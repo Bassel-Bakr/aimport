@@ -196,25 +196,17 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
 
 /// Says how a bot that falls rests lower on the ground than in Aimbeast, if it does.
 fn rest_caveat(profile: &Profile) -> Option<&'static str> {
-    if added_height(profile) != Range::default() {
-        return Some("it falls down to the ground, but its target stays above that in Aimbeast");
-    }
-    is_ball(profile).then_some("it rests lower on the ground than in Aimbeast, by its own radius")
-}
-
-/// Tells whether a bot is a ball, whose body that moves is twice as large as its
-/// target.
-fn is_ball(profile: &Profile) -> bool {
-    profile.text("BotType").eq_ignore_ascii_case("SPHERE")
+    let is_raised = added_height(profile) != Range::default();
+    is_raised.then_some("it falls down to the ground, but its target stays above that in Aimbeast")
 }
 
 /// Reads how high the target of a bot is where it appears. The target can be above
-/// the body that moves, which is twice as large as a ball
-/// (docs/porting-open-questions.md, question 4).
+/// the body that moves, which is as high (docs/porting-open-questions.md,
+/// question 4).
 fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
     let keeps = profile.flag("KeepSpawnHeightFromGround?");
     let in_air = profile.flag("SpawnInAir?");
-    let half = hitbox.height / if is_ball(profile) { 1.0 } else { 2.0 };
+    let half = hitbox.height / 2.0;
     let gap = profile.number("CapsuleHeightMin");
     let body = match (keeps, in_air) {
         (_, false) => gap + half,

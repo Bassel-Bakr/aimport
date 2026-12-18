@@ -5,8 +5,9 @@ use super::*;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, Value};
 use crate::games::aimbeast::schema::CLASSES;
-use crate::games::find_nothing;
 use crate::games::kovaaks::Kovaaks;
+use crate::games::{FileName, Game, find_nothing};
+use crate::model::Scenario;
 
 /// Settings of every scenario here.
 const TOP: &str = "Name=Box\nPlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
@@ -309,24 +310,44 @@ fn reasons(files: &Files, section: &str) -> String {
     found.remove(0).1
 }
 
-/// The body of a ball is twice as large as its target in Aimbeast, so the target
-/// rests higher. A ball with a head becomes a capsule, which is not.
+/// Reads the files of a converted scenario.
+fn read_back(text: &str) -> Scenario {
+    let result =
+        crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File", &find_nothing);
+    let (new, _) = result.expect("the needed names are there");
+    let find_file = |name: &FileName| {
+        let mut parts = new.parts.iter();
+        let part = parts.find(|part| part.file_name() == name.to_string())?;
+        Some(part.content.clone())
+    };
+    let found = Aimbeast.read(&new.content, "File", &find_file);
+    found.expect("the new files are valid").0
+}
+
+/// The body of a ball is as large as its target, so one that falls rests where it
+/// does in the source. It also starts there, unless it would be in the ground, of
+/// which the top is at 100 here. Reading the new files gives the same ball.
 #[test]
-fn balls_rest_higher() {
-    let ball = "MainBBType=Spheroid";
-    let head = format!("{ball}\nMainBBHasHead=true");
-    for (body, is_higher) in [
-        (ball, true),
-        (&format!("{ball}\nGravity=0"), false),
-        (&format!("{ball}\nIsFlyer=true"), false),
-        (&head, false),
-        ("MainBBType=Cuboid", false),
-    ] {
-        let files = convert_with("Body", body);
-        let reasons = reasons(&files, "[Character Profile] Body");
-        let found = reasons.contains("rests higher on the ground");
-        assert_eq!(found, is_higher, "{body}: {reasons}");
+fn falling_balls_keep_their_height() {
+    let ball = with(PROFILES, "Body", "MainBBType=Spheroid\nMainBBRadius=50");
+    let floor = r#"{"type":"brush","name":"Default","mesh":"Cube","rotation":"0.0, 0.0, 0.0",
+        "location":"-1000.0, -1000.0, 0.0","scale":"20.0, 20.0, 1.0"}"#;
+    for (height, expected) in [(500, 500.0), (160, 160.0), (110, 152.0)] {
+        let points = [spawn_point(1, 0, 300), spawn_point(2, 500, height)];
+        let text = place_text(&ball, &format!("{floor},{}", points.join(",")));
+        let files = convert_text(&text);
+        files.assert_section("[Character Profile] Body", Outcome::Converted, "");
         files.assert_records("Box - A.bot", &[("HeightFromGroundMin", float(0.0))]);
+        let found = read_back(&text);
+        let map = found.geometry.expect("the map is there").value;
+        let place = map.spawn_groups[0].areas[0].position;
+        assert_eq!([place.x, place.z], [500.0, expected], "{height}");
+        let bot = found.bots.value.kinds[0].profile.as_ref();
+        let bot = bot.expect("the bot is there");
+        assert_eq!(bot.value.character.hitbox.height, 100.0);
+        assert!(!bot.value.character.movement.floats());
+        let mut caveats = bot.caveats.iter();
+        assert!(caveats.all(|it| !it.contains("ground")), "{height}");
     }
 }
 
@@ -426,20 +447,26 @@ fn directions_are_converted() {
     files.assert_records("Box - A.bot", &expected);
 }
 
+/// Returns a spawn point of a team, so many centimetres ahead and above 0.
+fn spawn_point(team: u32, ahead: u32, height: u32) -> String {
+    format!(
+        r#"{{"type":"gameObject","name":"SpawnPoint","location":"{ahead}.0, 0.0, {height}.0",
+        "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
+        "properties":[{{"name":"TeamMask","value":{team}}}]}}"#
+    )
+}
+
+/// Returns a scenario with these sections and objects in its map. The player is in
+/// team 1, and the bots are in team 2.
+fn place_text(sections: &str, objects: &str) -> String {
+    format!("{TOP}PlayerTeam=1\nBotTeams=2\n{sections}[Map Data]\n{{\"objects\":[{objects}]}}")
+}
+
 /// Converts the common profiles in a map with a place for the player, and one for
 /// the bot so many centimetres ahead.
 fn convert_start(sections: &str, distance: u32) -> Files {
-    let point = |team: u32, ahead: u32| {
-        format!(
-            r#"{{"type":"gameObject","name":"SpawnPoint","location":"{ahead}.0, 0.0, 100.0",
-            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
-            "properties":[{{"name":"TeamMask","value":{team}}}]}}"#
-        )
-    };
-    let points = [point(1, 0), point(2, distance)].join(",");
-    convert_text(&format!(
-        "{TOP}PlayerTeam=1\nBotTeams=2\n{sections}[Map Data]\n{{\"objects\":[{points}]}}"
-    ))
+    let points = [spawn_point(1, 0, 100), spawn_point(2, distance, 100)];
+    convert_text(&place_text(sections, &points.join(",")))
 }
 
 /// A bot that left its distance crosses all of it in Aimbeast, so it only gets
@@ -755,12 +782,12 @@ fn helpers_are_left_out() {
     files.assert_records("", &[("Bots", texts(&["Box - B"]))]);
 }
 
-/// A helper that is left out does not push the other bots anymore, so those that
-/// gravity pulls down fall.
+/// No bot pushes the others anymore, whether it is a helper that is left out or a
+/// bot that is kept. So the others fall if gravity pulls them down.
 #[test]
 fn lost_pushes_are_reported() {
     let [up, aside] = ["FlatKnockbackVertical=-40", "FlatKnockbackHorizontal=760"];
-    for (file, push, body, is_lost) in [
+    let cases = [
         ("Knock.abilmelee", up, "", true),
         ("Knock.abilmelee", aside, "", true),
         ("Knock.abilmelee", "FlatKnockbackVertical=0", "", false),
@@ -768,17 +795,24 @@ fn lost_pushes_are_reported() {
         ("Other.abilmelee", up, "", false),
         ("Knock.abilmelee", up, "Gravity=0", false),
         ("Knock.abilmelee", up, "IsFlyer=true", false),
-    ] {
+    ];
+    for (is_helper, (file, push, body, is_lost)) in [true, false]
+        .into_iter()
+        .flat_map(|is_helper| cases.map(|case| (is_helper, case)))
+    {
         let sections = with(PROFILES, "Body", body);
-        let helper = format!(
-            "[Bot Profile]\nName=B\nUntargetable=true\nCharacterProfile=Helper\n\
+        let pusher = format!(
+            "[Bot Profile]\nName=B\nUntargetable={is_helper}\nCharacterProfile=Helper\n\
              [Character Profile]\nName=Helper\nAbilityProfileNames=;{file};;\n\
              [Melee Ability Profile]\nName=Knock\n{push}\n"
         );
-        let files = convert("AddedBots=A.bot;B.bot", &format!("{sections}{helper}"));
+        let files = convert("AddedBots=A.bot;B.bot", &format!("{sections}{pusher}"));
         let reasons = reasons(&files, "[Bot Profile] B");
         let found = reasons.contains("some of them fall to the ground");
-        assert_eq!(found, is_lost, "{file}, {push}, {body}: {reasons}");
+        assert_eq!(
+            found, is_lost,
+            "{is_helper}, {file}, {push}, {body}: {reasons}"
+        );
     }
 }
 

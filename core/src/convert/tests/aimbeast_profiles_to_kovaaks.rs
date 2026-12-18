@@ -691,16 +691,16 @@ fn falling_speeds_are_converted() {
     }
 }
 
-/// The body of a ball is twice as large as its target in Aimbeast, so the target
-/// rests lower here, unless it is raised in some other way.
+/// A target that stays above its body in Aimbeast comes down here. A ball is as
+/// large as its body, so it rests at the same height.
 #[test]
-fn balls_rest_lower() {
+fn raised_targets_come_down() {
     let falls = ("GravityScale", number(1.0));
     let raised = ("HeightFromGroundMin", number(100.0));
     let keeps = ("KeepSpawnHeightFromGround?", flag(true));
     let cube = ("BotType", text("BOX"));
     for (records, reason) in [
-        (vec![falls.clone()], "rests lower on the ground"),
+        (vec![falls.clone()], ""),
         (vec![falls.clone(), raised], "its target stays above that"),
         (vec![falls.clone(), keeps], ""),
         (vec![falls, cube], ""),
@@ -988,17 +988,17 @@ fn spawn_points_are_converted() {
     assert_eq!(new.places(1), [["-500.000000, 20.000000, 187.000000", ""]]);
     let expected = [
         ["500.000000, 10.000000, 400.000000", "A (group 1)"],
-        ["500.000000, 10.000000, 151.000000", "B"],
+        ["500.000000, 10.000000, 126.000000", "B"],
         ["600.000000, 20.000000, 400.000000", "A (group 2)"],
     ];
     assert_eq!(new.places(2), expected);
     new.assert_source("Box.map", Outcome::Approximated, "on top of the ground");
 }
 
-/// A bot on the ground is as high as half its capsule, which is twice as large as
-/// a ball. One that keeps the height of its spawn point has its target above
-/// itself, by as much as that point is above the ground. Any other height is
-/// added, and may be random. Such a target never comes down.
+/// A bot on the ground is as high as half its capsule, which is as large as a ball.
+/// One that keeps the height of its spawn point has its target above itself, by as
+/// much as that point is above the ground. Any other height is added, and may be
+/// random. Such a target never comes down.
 #[test]
 fn targets_have_their_height() {
     let keeps = ("KeepSpawnHeightFromGround?", flag(true));
@@ -1015,17 +1015,17 @@ fn targets_have_their_height() {
     let point = "1.000000, 1.000000, 1.000000";
     let volume = "0.000000, 0.000000, 1.000000";
     for (bot, name, height, scale, gravity) in [
-        (vec![on_ground.clone()], "SpawnPoint", 151, point, "2.0"),
+        (vec![on_ground.clone()], "SpawnPoint", 126, point, "2.0"),
         (
             vec![keeps.clone(), on_ground],
             "SpawnPoint",
-            451,
+            426,
             point,
             "0.0",
         ),
         (vec![keeps], "SpawnPoint", 401, point, "0.0"),
         (heights.to_vec(), "SpawnPoint", 500, point, "2.0"),
-        (random, "SpawnVolume", 351, volume, "0.0"),
+        (random, "SpawnVolume", 326, volume, "0.0"),
     ] {
         let map = map(&[], &[(1, [500.0, 10.0, 400.0])]);
         let bot_records = change(bot, &[("GravityScale", number(2.0))]);
