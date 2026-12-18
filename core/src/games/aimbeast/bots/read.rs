@@ -11,7 +11,7 @@ use crate::games::aimbeast::map::read::{Height, Need};
 use crate::games::aimbeast::movement;
 use crate::games::aimbeast::presets::BOT_RECORDS;
 use crate::games::aimbeast::schema::BOT;
-use crate::model::profiles::{Bot, Character, Head, Hitbox, Movement, Range, Shape};
+use crate::model::profiles::{Bot, Character, Directions, Head, Hitbox, Movement, Range, Shape};
 use crate::model::{BotKind, Sourced};
 
 /// Radius that stands for the one of a human body.
@@ -339,6 +339,7 @@ fn physics(profile: &Profile, rules: &Rules) -> Movement {
     let is_forced = profile.flag("ForceMaxAirAcceleration?");
     let own = Movement {
         speed: profile.number("MovementSpeed"),
+        directions: Directions::default(),
         crouch_speed: profile.number("MovementSpeed"),
         acceleration: profile.number("MovementAcceleration"),
         friction: profile.number("GroundFriction"),

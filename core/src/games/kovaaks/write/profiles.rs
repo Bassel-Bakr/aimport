@@ -6,7 +6,8 @@ use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
 use super::{format_number, movement, weapons};
 use crate::model::profiles::{
-    Bot, Character, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
+    Bot, Character, Directions, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
+    weighted_mean,
 };
 use crate::model::{BotKind, HitDamage, Scenario, Sourced};
 use crate::report::Report;
@@ -27,6 +28,10 @@ pub(super) const NAME_ONLY: &str = "the source has only a name for it, so a plai
 /// Reason for a bot without a head that only takes headshots in the source.
 const NO_HEAD: &str = "only hits on the head count in the source, but this bot has none, so all \
                        hits count";
+
+/// Reason for a character that moves another way ahead than back while it moves sideways.
+const ONE_PART: &str = "KovaaKs has one number for ahead and back, so how far it moves that way \
+                        while it moves sideways is a mean";
 
 /// The bots of a new scenario.
 pub(super) struct NewBots {
@@ -126,6 +131,50 @@ pub(super) fn have_heads(model: &Scenario) -> bool {
     kinds.all(|kind| bot(kind).value.character.hitbox.head.is_some())
 }
 
+/// Returns how far a character moves ahead and back for each part sideways, with the same
+/// weight for both.
+fn both_parts(directions: Directions) -> Vec<(f64, f64)> {
+    vec![(directions.ahead_part, 1.0), (directions.back_part, 1.0)]
+}
+
+/// Returns how far a bot moves ahead and back for each part sideways, with how often it
+/// does. It is empty for a bot that never moves sideways and another way at once.
+fn parts_in_use(bot: &Bot) -> Vec<(f64, f64)> {
+    let movement = &bot.character.movement;
+    let Directions {
+        ahead_part,
+        back_part,
+        ..
+    } = movement.directions;
+    let patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+    let diagonal = patterns.filter(|it| it.sideways.is_some() && movement.speed > 0.0);
+    let parts = diagonal.flat_map(|pattern| {
+        let [_, ahead, back] = pattern.shares();
+        let parts = [(ahead_part, ahead), (back_part, back)].into_iter();
+        parts.filter_map(|(part, share)| Some((part, pattern.weight * share?)))
+    });
+    parts.collect()
+}
+
+/// Returns the number that gives a character the mean of its speeds ahead or back, and
+/// sideways, from how far it moves for each part sideways and how often it does.
+fn forward_part(parts: &[(f64, f64)]) -> f64 {
+    let mean = |speed: fn(f64) -> f64| {
+        let speeds = parts.iter();
+        let speeds = speeds.map(|(part, weight)| (speed(*part) / part.hypot(1.0), *weight));
+        weighted_mean(&speeds.collect::<Vec<_>>()).unwrap_or(1.0)
+    };
+    mean(|part| part) / mean(|_| 1.0)
+}
+
+/// Returns the reason if not all of these numbers are the same.
+fn part_reason(parts: &[(f64, f64)]) -> Option<&'static str> {
+    let mut others = parts.iter().skip(1);
+    others
+        .any(|(part, _)| *part != parts[0].0)
+        .then_some(ONE_PART)
+}
+
 /// Writes the player and the weapons, and returns the name of the character.
 pub(super) fn write_player(
     model: &Scenario,
@@ -138,7 +187,9 @@ pub(super) fn write_player(
     let weapons = &player.value.weapons;
     let weapons = weapons::write(weapons, needs_heads, sections, report);
     let character = &player.value.character;
+    let parts = both_parts(character.movement.directions);
     let role = Role {
+        forward_part: forward_part(&parts),
         weapons: &weapons,
         respawn_delay: Range::default(),
         free_radius: 0.0,
@@ -148,7 +199,8 @@ pub(super) fn write_player(
     };
     let pairs = bodies::character(character, &role);
     let name = sections.add(&CHARACTER, &model.character.value, pairs);
-    report.add_value(player, Some(show(&CHARACTER, &name)), &[]);
+    let reasons = Vec::from_iter(part_reason(&parts));
+    report.add_value(player, Some(show(&CHARACTER, &name)), &reasons);
     name
 }
 
@@ -176,7 +228,13 @@ pub(super) fn write_bots(
         if only_headshots && !has_head {
             reasons.push(NO_HEAD);
         }
+        let mut parts = parts_in_use(&bot.value);
+        reasons.extend(part_reason(&parts));
+        if parts.is_empty() {
+            parts = both_parts(bot.value.character.movement.directions);
+        }
         let role = Role {
+            forward_part: forward_part(&parts),
             weapons: &[],
             respawn_delay: bot.value.respawn_delay,
             free_radius: bot.value.free_radius,

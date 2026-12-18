@@ -17,6 +17,9 @@ const ENDLESS: f64 = 999.0;
 /// Lowest limit for the speed of falling that is written, because 0 means none.
 const SLOWEST_FALL: f64 = 0.001;
 
+/// Smallest way ahead for each part sideways that is written, because 0 means 1.
+const SMALLEST_PART: f64 = 0.01;
+
 /// What a character profile says besides the character itself.
 pub(super) struct Role<'a> {
     /// Names of the weapons.
@@ -27,6 +30,8 @@ pub(super) struct Role<'a> {
     pub free_radius: f64,
     /// Whether hits on the body do nothing.
     pub only_headshots: bool,
+    /// How far it moves ahead or back for each part sideways, if it does both at once.
+    pub forward_part: f64,
     /// Whether the character can crouch.
     pub can_crouch: bool,
     /// Whether the profile says that nothing takes health away.
@@ -58,7 +63,7 @@ pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
         ("HealthRegenPerSec", format_number(character.regeneration)),
     ];
     pairs.extend(hitbox(&character.hitbox));
-    pairs.extend(movement(&character.movement));
+    pairs.extend(movement(&character.movement, role.forward_part));
     pairs
 }
 
@@ -104,11 +109,15 @@ fn hitbox(hitbox: &Hitbox) -> Vec<Pair> {
     pairs
 }
 
-/// Returns the settings for how a character moves.
-fn movement(movement: &Movement) -> Vec<Pair> {
+/// Returns the settings for how a character moves, and how far it does ahead or back for
+/// each part sideways.
+fn movement(movement: &Movement, forward_part: f64) -> Vec<Pair> {
     let braking = movement.braking_deceleration;
     let numbers = [
         ("MaxSpeed", movement.speed),
+        ("StrafeSpeedMult", movement.directions.sideways),
+        ("BackSpeedMult", movement.directions.back),
+        ("ForwardSpeedBias", forward_part.max(SMALLEST_PART)),
         ("MaxCrouchSpeed", movement.crouch_speed),
         ("Acceleration", movement.acceleration),
         ("CrouchingAcceleration", movement.acceleration),

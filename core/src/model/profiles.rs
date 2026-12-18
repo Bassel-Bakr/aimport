@@ -6,6 +6,10 @@
 
 use super::{HitDamage, Sourced};
 
+/// Distance from the player from which on no bot is too far away, because hardly any
+/// map is that wide.
+pub const FARTHEST: f64 = 10_000.0;
+
 /// The lowest and highest of some values, of which a game picks one at random.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Range {
@@ -33,6 +37,17 @@ impl Range {
     pub fn mean(self) -> f64 {
         f64::midpoint(self.min, self.max)
     }
+}
+
+/// Returns the mean of some values by their weights, which are equal if all are 0.
+pub(crate) fn weighted_mean(values: &[(f64, f64)]) -> Option<f64> {
+    let total: f64 = values.iter().map(|(_, weight)| weight).sum();
+    let sum: f64 = values.iter().map(|(value, weight)| value * weight).sum();
+    if total > 0.0 {
+        return Some(sum / total);
+    }
+    let sum: f64 = values.iter().map(|(value, _)| value).sum();
+    (!values.is_empty()).then(|| sum / values.len() as f64)
 }
 
 /// What the player and the bots have in common.
@@ -96,6 +111,8 @@ pub struct Head {
 pub struct Movement {
     /// Highest speed.
     pub speed: f64,
+    /// What the direction changes about its way.
+    pub directions: Directions,
     /// Highest speed while crouching.
     pub crouch_speed: f64,
     /// Acceleration.
@@ -126,6 +143,36 @@ impl Movement {
     /// Tells whether nothing pulls the character down.
     pub fn floats(&self) -> bool {
         self.flight.is_some() || self.gravity == 0.0
+    }
+}
+
+/// How the direction changes the speed of a character along its way, and how its way
+/// lies between two directions. Ahead is where it looks. Each number is 1 if nothing
+/// depends on the direction.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Directions {
+    /// Factor of the speed while it only moves sideways.
+    pub sideways: f64,
+    /// Factor of the speed while it only moves back.
+    pub back: f64,
+    /// Factor of the speed while it moves back and sideways at once.
+    pub back_sideways: f64,
+    /// How far it moves ahead for each part sideways, if it does both at once.
+    pub ahead_part: f64,
+    /// How far it moves back for each part sideways, if it does both at once.
+    pub back_part: f64,
+}
+
+impl Default for Directions {
+    /// Returns directions that are all the same.
+    fn default() -> Self {
+        Self {
+            sideways: 1.0,
+            back: 1.0,
+            back_sideways: 1.0,
+            ahead_part: 1.0,
+            back_part: 1.0,
+        }
     }
 }
 
@@ -209,6 +256,32 @@ pub struct Pattern {
     /// Time from when a wall stops the bot until it turns around. Without it, a
     /// wall changes nothing.
     pub wall_delay: Option<Range>,
+}
+
+impl Pattern {
+    /// Returns how much of its time the bot moves neither ahead nor back, ahead, and
+    /// back. It is 0 for a direction that only leads back to the distance that the bot
+    /// keeps, and nothing for one that it never takes. A bot that keeps a single
+    /// distance is never there, so it always moves ahead or back.
+    pub fn shares(&self) -> [Option<f64>; 3] {
+        let distance = self.distance.unwrap_or(Range::new(0.0, FARTHEST));
+        let returns = [distance.max < FARTHEST, distance.min > 0.0];
+        let times = match self.forward {
+            _ if distance.min == distance.max => returns.map(f64::from),
+            Some(swing) if swing.there.max + swing.back.max > 0.0 => {
+                [swing.there.mean(), swing.back.mean()]
+            }
+            Some(_) => [1.0; 2],
+            None => [0.0; 2],
+        };
+        let total = times[0] + times[1];
+        let [ahead, back] = [0, 1].map(|way| {
+            let only_returns = returns[way].then_some(0.0);
+            let moves = times[way] > 0.0;
+            moves.then(|| times[way] / total).or(only_returns)
+        });
+        [(total == 0.0).then_some(1.0), ahead, back]
+    }
 }
 
 /// Movement in one direction and then in the opposite one.

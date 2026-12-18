@@ -531,6 +531,110 @@ fn distances_are_converted() {
     }
 }
 
+/// What a bot reaches from the end of its distance where it starts depends on how fast
+/// it is in that direction, and on how much of its way that is.
+#[test]
+fn distances_depend_on_the_direction() {
+    let band = "MinTargetDistance=1000\nMaxTargetDistance=2000\nToggleForwardBack=true\n\
+                MinFBTimeChange=0.5\nMaxFBTimeChange=1.5\nBackTimeMult=0.5";
+    let sections = with(PROFILES, "Dodge", band);
+    let sections = with(
+        &sections,
+        "Body",
+        "BackSpeedMult=0.7\nForwardSpeedBias=0.75",
+    );
+    for (start, [least, most]) in [(3000, [1700.0, 2000.0]), (500, [1000.0, 1120.0])] {
+        let expected = [
+            ("DistanceFromPlayerMin", float(least)),
+            ("DistanceFromPlayerMax", float(most)),
+        ];
+        convert_start(&sections, start).assert_records("Box - A.bot", &expected);
+    }
+}
+
+/// Part of the reason for a bot whose speed depends on the direction.
+const ONE_SPEED: &str = "equally fast in every direction";
+
+/// A bot has one speed for all directions: the mean of those in which it moves by
+/// itself. The reason is there exactly if any direction that it takes has another one.
+#[test]
+fn speeds_by_direction_are_converted() {
+    let [strafe, back] = ["StrafeSpeedMult=1.2", "BackSpeedMult=0.7"];
+    let both = "ToggleForwardBack=true";
+    let ahead = "ToggleForwardBack=true\nToggleLeftRight=false";
+    let far = "MaxTargetDistance=700";
+    let near = "MinTargetDistance=300";
+    let single = "MinTargetDistance=700\nMaxTargetDistance=700";
+    for (body, pattern, speed, is_lost) in [
+        (strafe, String::new(), 600.0, false),
+        (strafe, both.to_owned(), 500.0, false),
+        (strafe, ahead.to_owned(), 500.0, false),
+        (strafe, far.to_owned(), 600.0, true),
+        (strafe, near.to_owned(), 600.0, true),
+        (strafe, single.to_owned(), 500.0, false),
+        (strafe, "NoDodging=true".to_owned(), 500.0, false),
+        (back, String::new(), 500.0, false),
+        (back, both.to_owned(), 450.0, true),
+        (back, ahead.to_owned(), 425.0, true),
+        (back, format!("{both}\nBackTimeMult=0.25"), 480.0, true),
+        (back, format!("{both}\nForwardTimeMult=0"), 400.0, false),
+        (back, format!("{ahead}\nBackTimeMult=0"), 500.0, false),
+        (
+            back,
+            format!("{ahead}\nBackTimeMult=0\n{near}"),
+            500.0,
+            true,
+        ),
+        (back, far.to_owned(), 500.0, false),
+        (back, near.to_owned(), 500.0, true),
+        (back, single.to_owned(), 450.0, true),
+        (back, format!("ToggleLeftRight=false\n{near}"), 350.0, false),
+    ] {
+        let profile = if pattern.starts_with("NoDodging") {
+            "A"
+        } else {
+            "Dodge"
+        };
+        let files = convert("", &with(&with(PROFILES, "Body", body), profile, &pattern));
+        files.assert_records("Box - A.bot", &[("MovementSpeed", float(speed))]);
+        let reasons = reasons(&files, "[Character Profile] Body");
+        let found = reasons.contains(ONE_SPEED);
+        assert_eq!(found, is_lost, "{body}, {pattern}: {reasons}");
+    }
+}
+
+/// The speed of a bot with several movement profiles is the mean by their weights.
+#[test]
+fn speeds_of_several_profiles_are_mixed() {
+    let settings = "DodgeProfileNames=Dodge;Other\nDodgeProfileWeights=1;3";
+    let bot = PROFILES.replace("DodgeProfileNames=Dodge", settings);
+    let other = "[Dodge Profile]\nName=Other\nToggleForwardBack=true\n";
+    let bot = with(&bot, "Body", "StrafeSpeedMult=2");
+    let files = convert("", &format!("{bot}{other}"));
+    files.assert_records("Box - A.bot", &[("MovementSpeed", float(625.0))]);
+    let body = "[Character Profile] Body";
+    files.assert_section(body, Outcome::Approximated, ONE_SPEED);
+}
+
+/// How much a bot moves ahead and back for each part sideways stays the same, where 0
+/// means 1.
+#[test]
+fn diagonals_are_kept() {
+    for (bias, expected) in [("0.7", 0.7), ("1.5", 1.5), ("0", 1.0)] {
+        let body = format!("ForwardSpeedBias={bias}\nMainBBType=Spheroid");
+        let sections = with(PROFILES, "Dodge", "ToggleForwardBack=true");
+        let files = convert("", &with(&sections, "Body", &body));
+        let expected = [
+            ("MovementSpeed", float(500.0)),
+            ("ForwardAngleMultiplier", float(expected)),
+            ("BackAngleMultiplier", float(expected)),
+            ("GameVersion", float(1.8)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        files.assert_section("[Character Profile] Body", Outcome::Converted, "");
+    }
+}
+
 /// The player may come closer if it can move, so the bot keeps its whole
 /// distance then.
 #[test]
@@ -953,6 +1057,23 @@ fn players_are_converted() {
     }
     let files = convert("", PROFILES);
     files.assert_records("", &[("DisablePlayerMovement?", flag(true))]);
+}
+
+/// The speed of a player who can move no longer depends on the direction.
+#[test]
+fn speeds_of_the_player_are_reported() {
+    for (settings, is_lost) in [
+        ("MaxSpeed=600\nStrafeSpeedMult=0.8", true),
+        ("MaxSpeed=600\nBackSpeedMult=0.8", true),
+        ("MaxSpeed=600\nForwardSpeedBias=0.8", true),
+        ("MaxSpeed=600\nForwardSpeedBias=0", false),
+        ("StrafeSpeedMult=0.8", false),
+    ] {
+        let files = convert_with("Me", settings);
+        let reasons = reasons(&files, "[Character Profile] Me");
+        let found = reasons.contains("equally fast ahead, back and to the sides");
+        assert_eq!(found, is_lost, "{settings}: {reasons}");
+    }
 }
 
 /// The player only has the first weapon, or a harmless one if there is none.

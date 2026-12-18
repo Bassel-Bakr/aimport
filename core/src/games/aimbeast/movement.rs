@@ -8,7 +8,7 @@ use super::parts::{NamedValue, Parts, number, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
 use crate::model::Sourced;
-use crate::model::profiles::{Bot, Jetpack, Jumps, Movement, Pattern, Range};
+use crate::model::profiles::{Bot, Jetpack, Jumps, Movement, Pattern, Range, weighted_mean};
 use crate::report::Report;
 
 mod read;
@@ -25,6 +25,10 @@ const NOTICE: f64 = 0.1;
 const ALIKE: &str = "flight, pauses, distance and turns at walls are the same for all its \
                      movement profiles";
 
+/// Reason for a bot whose speed depends on the direction.
+const ONE_SPEED: &str =
+    "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
+
 /// Records of a bot for the name and the weight of each movement profile.
 const PROFILES: [[&str; 2]; 10] = [
     ["MovementProfile01", "MovementProfileWeight01"],
@@ -40,8 +44,8 @@ const PROFILES: [[&str; 2]; 10] = [
 ];
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
-/// its movement. One without profiles stays where it is. The start is how far from
-/// a player who does not move it appears, if that is known.
+/// its movement and its speed. One without profiles stays where it is. The start is
+/// how far from a player who does not move it appears, if that is known.
 pub(super) fn write(
     bot: &Bot,
     start: Option<Range>,
@@ -51,13 +55,16 @@ pub(super) fn write(
 ) -> Result<Vec<NamedValue>, Box<dyn Error>> {
     let patterns = most_common(&bot.patterns, report);
     let main = patterns.iter().copied().reduce(heavier);
-    let Some(main) = main.map(|pattern| &pattern.value) else {
-        return Ok(Vec::new());
-    };
     let movement = &bot.character.movement;
+    let Some(main) = main.map(|pattern| &pattern.value) else {
+        return Ok(vec![("MovementSpeed", number(movement.speed))]);
+    };
+    let speed = only_speed(&patterns, movement, reasons);
     let mut records = shared_records(main, movement, reasons);
     if let Some(distance) = main.distance {
-        records.extend(distance_records(main, distance, movement, start, reasons));
+        records.extend(distance_records(
+            main, distance, movement, speed, start, reasons,
+        ));
     }
     let share = |pattern: &Pattern| {
         let pause = pattern.sideways.map(|swing| swing.pause);
@@ -93,6 +100,12 @@ pub(super) fn write(
     }
     let in_order = several && bot.patterns_in_order;
     records.extend([
+        ("MovementSpeed", number(speed)),
+        (
+            "ForwardAngleMultiplier",
+            number(movement.directions.ahead_part),
+        ),
+        ("BackAngleMultiplier", number(movement.directions.back_part)),
         ("EnableBotMovement?", Value::Bool(true)),
         ("MovementProfilesCount", number(patterns.len() as f64)),
         ("SwapMovementProfiles?", Value::Bool(several)),
@@ -133,6 +146,54 @@ fn most_common<'a>(
     }
     patterns.sort_by_key(|(index, _)| *index);
     patterns.into_iter().map(|(_, pattern)| pattern).collect()
+}
+
+/// Returns the only speed that a bot has in the game: the mean of those in the
+/// directions that it takes, by how long it does.
+fn only_speed(
+    patterns: &[&Sourced<Pattern>],
+    movement: &Movement,
+    reasons: &mut Vec<&'static str>,
+) -> f64 {
+    let speeds = patterns.iter();
+    let speeds: Vec<_> = speeds
+        .flat_map(|pattern| speeds_in_use(&pattern.value, movement))
+        .collect();
+    if speeds.iter().any(|(speed, _)| *speed != speeds[0].0) {
+        reasons.push(ONE_SPEED);
+    }
+    weighted_mean(&speeds).unwrap_or(movement.speed)
+}
+
+/// Returns the speed in each direction that a bot takes, with how often it does.
+fn speeds_in_use(
+    pattern: &Pattern,
+    movement: &Movement,
+) -> impl Iterator<Item = (f64, f64)> + use<> {
+    let is_diagonal = pattern.sideways.is_some();
+    let [level, ahead, back] = pattern.shares();
+    let speed = movement.speed;
+    let weight = pattern.weight;
+    [
+        (
+            speed * movement.directions.sideways,
+            level.filter(|_| is_diagonal),
+        ),
+        (speed, ahead),
+        (speed * back_factor(movement, is_diagonal), back),
+    ]
+    .into_iter()
+    .filter_map(move |(speed, share)| Some((speed, weight * share?)))
+}
+
+/// Returns the factor of the speed of a bot that moves back, and may move sideways at
+/// the same time.
+fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
+    if is_diagonal {
+        movement.directions.back_sideways
+    } else {
+        movement.directions.back
+    }
 }
 
 /// Returns the records of a bot that count for all its movement profiles.
@@ -208,11 +269,13 @@ fn jetpack_records(jetpack: Jetpack, Jumps { interval, chance }: Jumps) -> [Name
 /// Returns the records for the distance that a bot keeps. One that left it
 /// crosses all of it before it turns around, or stops at once if it has no own
 /// movement ahead and back. So it only gets the part that it reaches from the end
-/// where it starts (docs/porting-open-questions.md, question 6).
+/// where it starts (docs/porting-open-questions.md, question 6). With its new speed,
+/// it must not cross that before it decides again.
 fn distance_records(
     pattern: &Pattern,
     distance: Range,
     movement: &Movement,
+    new_speed: f64,
     start: Option<Range>,
     reasons: &mut Vec<&'static str>,
 ) -> [NamedValue; 3] {
@@ -224,12 +287,22 @@ fn distance_records(
         });
     }
     let swing = pattern.forward.unwrap_or_default();
-    let speed = speed_ahead(movement.speed, pattern.sideways.map(|_| 1.0));
-    let reach = |time: Range| speed * time.mean().max(NOTICE);
+    let is_diagonal = pattern.sideways.is_some();
+    let reach = |time: Range, factor: f64, part: f64| {
+        let part = is_diagonal.then_some(part);
+        let own = speed_ahead(movement.speed * factor, part) * time.mean();
+        own.max(speed_ahead(new_speed, part) * NOTICE)
+    };
+    let ahead = reach(swing.there, 1.0, movement.directions.ahead_part);
+    let back = reach(
+        swing.back,
+        back_factor(movement, is_diagonal),
+        movement.directions.back_part,
+    );
     let Range { min, max } = distance;
     let kept = match start {
-        Some(start) if start.min >= max => Range::new(min.max(max - reach(swing.there)), max),
-        Some(start) if start.max <= min => Range::new(min, max.min(min + reach(swing.back))),
+        Some(start) if start.min >= max => Range::new(min.max(max - ahead), max),
+        Some(start) if start.max <= min => Range::new(min, max.min(min + back)),
         _ => distance,
     };
     [

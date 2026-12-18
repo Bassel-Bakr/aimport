@@ -6,7 +6,8 @@ use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER};
 use crate::games::aimbeast::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use crate::games::aimbeast::schema::{CHARACTER, WEAPON};
 use crate::model::profiles::{
-    Character, Hitbox, Magazine, Movement, Player, Projectile, Range, Recoil, Shape, Spread, Weapon,
+    Character, Directions, Hitbox, Magazine, Movement, Player, Projectile, Range, Recoil, Shape,
+    Spread, Weapon,
 };
 use crate::model::{HitDamage, Sourced};
 
@@ -96,6 +97,7 @@ fn character(name: &str, profile: &Profile) -> Character {
         invincible: profile.flag("Invincible?"),
         movement: Movement {
             speed: profile.number("MovSpeed"),
+            directions: Directions::default(),
             crouch_speed: profile.number("CrouchMovSpeed"),
             acceleration: profile.number("MovAcceleration"),
             friction: profile.number("GroundFriction"),

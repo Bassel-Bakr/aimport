@@ -7,7 +7,7 @@ use super::format::Value;
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use super::schema::{CHARACTER, WEAPON};
-use crate::model::profiles::{Player, Weapon};
+use crate::model::profiles::{Directions, Player, Weapon};
 use crate::model::{Scenario, Sourced};
 use crate::report::Report;
 
@@ -51,6 +51,9 @@ pub(super) fn write(
     }
     if movement.fall_speed.is_some() && !movement.floats() && !is_still(&player.value) {
         reasons.push("an Aimbeast player has no highest speed of falling");
+    }
+    if movement.directions != Directions::default() && !is_still(&player.value) {
+        reasons.push("an Aimbeast player moves equally fast ahead, back and to the sides");
     }
     let changes = vec![
         ("Health", number(character.health)),

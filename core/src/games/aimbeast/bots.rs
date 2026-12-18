@@ -343,14 +343,13 @@ fn health_records(character: &Character) -> Vec<NamedValue> {
     records
 }
 
-/// Returns the records for what moves or stops a bot. Nothing pulls down a
-/// flying one.
+/// Returns the records for what moves or stops a bot, besides its speed. Nothing pulls
+/// down a flying one.
 fn physics_records(movement: &Movement) -> Vec<NamedValue> {
     let floats = movement.floats();
     let gravity = if floats { 0.0 } else { movement.gravity };
     let mut records = vec![
         ("JumpVelocity", number(movement.jump_speed)),
-        ("MovementSpeed", number(movement.speed)),
         ("MovementAcceleration", number(movement.acceleration)),
         ("GroundFriction", number(movement.friction)),
         ("BrakingFriction", number(movement.braking_friction)),

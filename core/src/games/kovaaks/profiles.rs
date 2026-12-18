@@ -8,17 +8,13 @@ use super::format::{Line, Section};
 use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
 use super::read::split_extension;
 use crate::model::profiles::{
-    Bot, Character, Falloff, Flight, Head, Hitbox, Jetpack, Jumps, Magazine, Movement, Pattern,
-    Player, Projectile, Range, Recoil, Shape, Spread, Swing, Weapon,
+    Bot, Character, Directions, FARTHEST, Falloff, Flight, Head, Hitbox, Jetpack, Jumps, Magazine,
+    Movement, Pattern, Player, Projectile, Range, Recoil, Shape, Spread, Swing, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
 use crate::report::Report;
 use crate::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
-
-/// Highest distance that still makes a bot come closer to the player. Files
-/// that do not care about the distance have a much higher one.
-const FARTHEST: f64 = 10_000.0;
 
 /// Delay in seconds that nobody notices.
 const FRAME: f64 = 0.02;
@@ -494,6 +490,7 @@ fn movement(profile: &Settings) -> Movement {
     let old_jump = profile.number("JumpVelocity");
     Movement {
         speed: number("MaxSpeed"),
+        directions: directions(profile),
         crouch_speed: number("MaxCrouchSpeed"),
         acceleration: number("Acceleration"),
         friction: number("Friction"),
@@ -515,6 +512,25 @@ fn movement(profile: &Settings) -> Movement {
             speed: number("JetpackMaxZVelocity"),
             air_control: number("JetpackAirControlWithThrust"),
         }),
+    }
+}
+
+/// Reads how the direction changes the speed and the way of a character. Ahead,
+/// nothing does, and on a way back and sideways a third of what is lost on the way
+/// back comes again (docs/porting-followup.md, C-008).
+fn directions(profile: &Settings) -> Directions {
+    let factor = |key| profile.number(key).unwrap_or(1.0);
+    let back = factor("BackSpeedMult");
+    let part = match factor("ForwardSpeedBias") {
+        bias if bias > 0.0 => bias,
+        _ => 1.0,
+    };
+    Directions {
+        sideways: factor("StrafeSpeedMult"),
+        back,
+        back_sideways: back + (1.0 - back) / 3.0,
+        ahead_part: part,
+        back_part: part,
     }
 }
 

@@ -155,6 +155,9 @@ pub(super) static CHARACTER: Kind = Kind {
             ("InvinciblePlayer", "false"),
             ("InvincibleBots", "false"),
             ("MaxSpeed", "0"),
+            ("StrafeSpeedMult", "1"),
+            ("BackSpeedMult", "1"),
+            ("ForwardSpeedBias", "1"),
             ("MaxCrouchSpeed", "500"),
             ("Acceleration", "9000"),
             ("Friction", "8"),
@@ -192,14 +195,6 @@ pub(super) static CHARACTER: Kind = Kind {
         Group::left_out(
             "abilities are not converted yet",
             &[("AbilityProfileNames", "")],
-        ),
-        Group::left_out(
-            "speeds that depend on the direction are not converted yet",
-            &[
-                ("StrafeSpeedMult", "1"),
-                ("BackSpeedMult", "1"),
-                ("ForwardSpeedBias", "1"),
-            ],
         ),
         Group::left_out(
             "friction in the air is not converted yet",

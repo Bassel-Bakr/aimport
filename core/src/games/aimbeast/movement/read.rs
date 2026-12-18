@@ -7,7 +7,7 @@ use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
 use crate::games::aimbeast::schema::{MOVEMENT, RECORDING};
 use crate::model::Sourced;
-use crate::model::profiles::{Flight, Jetpack, Jumps, Movement, Pattern, Range, Swing};
+use crate::model::profiles::{Directions, Flight, Jetpack, Jumps, Movement, Pattern, Range, Swing};
 
 /// Acceleration of bots that events move up and down.
 const EVENT_ACCELERATION: f64 = 4096.0;
@@ -92,14 +92,20 @@ struct Vertical {
     swing: Swing,
 }
 
-/// Reads the movement of a bot, and adds its flight and its jetpack to what it
-/// can do.
+/// Reads the movement of a bot, and adds its directions, its flight and its jetpack to
+/// what it can do.
 pub(in crate::games::aimbeast) fn read(
     bot: &Profile,
     movement: &mut Movement,
     files: &mut Files,
     caveats: &mut Vec<&'static str>,
 ) -> Read {
+    let [ahead_part, back_part] = factors(bot);
+    movement.directions = Directions {
+        ahead_part,
+        back_part,
+        ..Directions::default()
+    };
     let vertical = vertical(bot, movement, files, caveats);
     if let Some(vertical) = &vertical {
         movement.gravity = 0.0;
@@ -252,11 +258,6 @@ fn pattern(
         let stops = !is_recorded && stops_in_its_distance(&profile);
         if let Some(distance) = found.value.distance.filter(|_| !stops) {
             found = cross(found, distance, movement.speed, factors);
-        }
-        let moves = found.value.forward.is_some() || found.value.distance.is_some();
-        if moves && factors.is_some_and(|factors| factors != [1.0; 2]) {
-            found =
-                found.caveat("how much it moves ahead and back while it moves sideways may differ");
         }
     }
     found.value.name = name.to_owned();

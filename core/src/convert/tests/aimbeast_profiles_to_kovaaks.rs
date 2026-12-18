@@ -536,6 +536,58 @@ fn distances_are_crossed() {
     }
 }
 
+/// A bot moves as much ahead and back for each part sideways as in Aimbeast. If both
+/// differ and it does both, it gets the mean by their times. Nothing of a way ahead is
+/// left as 0.01, because 0 would mean 1.
+#[test]
+fn diagonals_are_converted() {
+    let mean = "one number for ahead and back";
+    for (ahead, back, version, times, bias, reason) in [
+        (0.5, 0.5, 1.8, [0.5, 0.5], "0.5", ""),
+        (0.75, 0.0, 1.8, [0.5, 0.5], "0.333333", mean),
+        (0.75, 0.0, 1.8, [0.5, 0.25], "0.461538", mean),
+        (0.75, 0.25, 1.5, [0.5, 0.5], "0.75", ""),
+        (0.75, 0.25, 1.8, [0.5, 0.0], "0.75", ""),
+        (0.75, 0.25, 1.8, [0.0, 0.5], "0.25", ""),
+        (0.0, 0.25, 1.8, [0.5, 0.0], "0.01", ""),
+    ] {
+        let angles = [
+            ("ForwardAngleMultiplier", number(ahead)),
+            ("BackAngleMultiplier", number(back)),
+            ("GameVersion", number(version)),
+        ];
+        let pattern = [
+            ("ForwardMinTime", number(times[0])),
+            ("ForwardMaxTime", number(times[0])),
+            ("BackMinTime", number(times[1])),
+            ("BackMaxTime", number(times[1])),
+            ("ForcedFB?", flag(true)),
+        ];
+        let files = [
+            ("A.bot", change(moving(&["Slow"]), &angles)),
+            (
+                "Slow.lmp",
+                change(strafes([0.4, 0.8], [0.4, 0.8]), &pattern),
+            ),
+        ];
+        let new = convert(&[], &files);
+        let expected = [
+            ("ForwardSpeedBias", bias),
+            ("StrafeSpeedMult", "1.0"),
+            ("BackSpeedMult", "1.0"),
+            ("MaxSpeed", "500.0"),
+        ];
+        new.assert_profile("Character", "A", &expected);
+        new.assert_source("Slow.lmp", Outcome::Converted, "");
+        let outcome = if reason.is_empty() {
+            Outcome::Converted
+        } else {
+            Outcome::Approximated
+        };
+        new.assert_source("A.bot", outcome, reason);
+    }
+}
+
 /// A bot with a single distance never crosses it, and one that stops at once
 /// when it is back stays there. Without a search for walls, the game does not
 /// look at the distance.

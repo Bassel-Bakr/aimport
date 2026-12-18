@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use aimport_core::model::map::{Map, Surface};
-use aimport_core::model::profiles::{Bot, Character, Pattern, Range, Swing, Weapon};
+use aimport_core::model::profiles::{Bot, Character, Movement, Pattern, Range, Swing, Weapon};
 use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::Report;
@@ -68,7 +68,7 @@ impl Trip<'_> {
             return BTreeSet::new();
         };
         let note = self.note(&before.sources, &sources(between));
-        let bodies = [before, after].map(|player| body(&player.value.character));
+        let bodies = [before, after].map(|player| body(&player.value.character, [true; 5]));
         let mut found: BTreeSet<_> = show(note, "player", &bodies).collect();
         if before.value.weapons.len() != after.value.weapons.len() {
             found.insert(format!("{note}: weapons: count"));
@@ -95,7 +95,8 @@ impl Trip<'_> {
         let own = [&before.sources[..], &first.bots.sources].concat();
         let other = [sources(between.as_ref()), second.bots.sources.clone()].concat();
         let note = self.note(&own, &other);
-        let bots = [before, after].map(|it| bot(&it.value));
+        let ways = ways(&before.value);
+        let bots = [before, after].map(|it| bot(&it.value, ways));
         let mut found: Vec<_> = show(note, "bot", &bots).collect();
         let patterns = before.value.patterns.iter().zip(&after.value.patterns);
         for (index, (before, after)) in patterns.enumerate() {
@@ -165,14 +166,55 @@ fn differences(before: &[Fact], after: &[Fact]) -> BTreeSet<&'static str> {
     changed.map(|((name, _), _)| *name).collect()
 }
 
-/// Lists the numbers of a character.
-fn body(character: &Character) -> Vec<Fact> {
+/// Tells which directions a bot takes: only to a side, only ahead, only back, ahead and
+/// to a side, and back and to a side.
+fn ways(bot: &Bot) -> [bool; 5] {
+    let mut found = [false; 5];
+    for pattern in &bot.patterns {
+        let is_diagonal = pattern.value.sideways.is_some();
+        let [level, ahead, back] = pattern.value.shares().map(|share| share.is_some());
+        let used = [
+            level && is_diagonal,
+            ahead && !is_diagonal,
+            back && !is_diagonal,
+            ahead && is_diagonal,
+            back && is_diagonal,
+        ];
+        found = [0, 1, 2, 3, 4].map(|way| found[way] || used[way]);
+    }
+    found
+}
+
+/// Lists how fast a character is in some directions, and 0 for the others.
+fn speeds(movement: &Movement, ways: [bool; 5]) -> Vec<Fact> {
+    let directions = movement.directions;
+    let split = |factor: f64, part: f64| [part, 1.0].map(|it| factor * it / part.hypot(1.0));
+    let ahead = split(1.0, directions.ahead_part);
+    let back = split(directions.back_sideways, directions.back_part);
+    let facts = [
+        ("speed to a side", directions.sideways, ways[0]),
+        ("speed ahead", 1.0, ways[1]),
+        ("speed back", directions.back, ways[2]),
+        ("speed ahead on a diagonal", ahead[0], ways[3]),
+        ("speed to a side on a way ahead", ahead[1], ways[3]),
+        ("speed back on a diagonal", back[0], ways[4]),
+        ("speed to a side on a way back", back[1], ways[4]),
+    ];
+    let facts = facts.into_iter();
+    facts
+        .map(|(name, factor, is_used)| (name, movement.speed * factor * f64::from(is_used)))
+        .collect()
+}
+
+/// Lists the numbers of a character who takes some directions.
+fn body(character: &Character, ways: [bool; 5]) -> Vec<Fact> {
     let hitbox = &character.hitbox;
     let head = hitbox.head.map(|head| (head.radius, head.offset));
     let (head_radius, head_offset) = head.unwrap_or_default();
     let movement = &character.movement;
     let flight = movement.flight;
-    vec![
+    let mut facts = speeds(movement, ways);
+    facts.extend([
         ("shape", f64::from(hitbox.shape as u8)),
         ("radius", hitbox.radius),
         ("height", hitbox.height),
@@ -183,7 +225,6 @@ fn body(character: &Character) -> Vec<Fact> {
         ("health", character.health),
         ("regeneration", character.regeneration),
         ("invincible", f64::from(character.invincible)),
-        ("speed", movement.speed),
         ("crouch speed", movement.crouch_speed),
         ("acceleration", movement.acceleration),
         ("friction", movement.friction),
@@ -198,16 +239,17 @@ fn body(character: &Character) -> Vec<Fact> {
         ("up speed", flight.map_or(0.0, |flight| flight.up_speed)),
         ("down speed", flight.map_or(0.0, |flight| flight.down_speed)),
         ("jetpack", f64::from(movement.jetpack.is_some())),
-    ]
+    ]);
+    facts
 }
 
 /// Speeds that do not matter for a bot that stands still.
 const SPEEDS: [&str; 4] = ["crouch speed", "air control", "up speed", "down speed"];
 
-/// Lists the numbers of a bot without its movement. The order and the time of
-/// patterns only matter if there are several.
-fn bot(bot: &Bot) -> Vec<Fact> {
-    let mut facts = body(&bot.character);
+/// Lists the numbers of a bot without its movement, for the directions that it takes
+/// first. The order and the time of patterns only matter if there are several.
+fn bot(bot: &Bot, ways: [bool; 5]) -> Vec<Fact> {
+    let mut facts = body(&bot.character, ways);
     let has_several = bot.patterns.len() > 1;
     let time = if has_several {
         bot.pattern_time
