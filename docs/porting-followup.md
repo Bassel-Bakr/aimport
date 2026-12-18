@@ -592,3 +592,67 @@ set without any effect in 47.
 
 **Unresolved.** The names of other factors of the speed, which are the same in every direction except
 for one, probably sprinting. Nothing was measured in the running games.
+
+## C-009: KovaaKs knockback of weapons
+
+Addresses in this and the next section are from the analysed exe (built 2026-09-28).
+
+**[confirmed]** `FUN_141203a50(victim, source, a, b)` adds this to the velocity of the victim, in cm/s:
+
+`normalize(victim - source) * damage * factor * DamageKnockbackFactor`
+
+- `a` is the damage of the hit, and `b` is `KnockbackFactor` if the victim stands or walks on the
+  ground, or `KnockbackFactorAir` if it falls or flies. `DamageKnockbackFactor` is the victim's
+  (character+0x65c).
+- The function multiplies by 100 and calls `AddImpulse` of the movement component (the call
+  `+0x810`), which divides by `Mass`. The constructor sets `Mass` to 100, so both cancel out.
+- The direction has three dimensions and starts at the root of the shooter, or at the blast.
+- Example: damage 25, factor 4 and `DamageKnockbackFactor` 8 give 800 cm/s.
+- `FlatKnockbackHorizontal` and `FlatKnockbackVertical` of the weapon come on top, as in C-010.
+
+## C-010: Helper bots that keep a target in the air
+
+**The push [confirmed]** (`FUN_1412038d0`). Each hit of a melee ability adds
+`FlatKnockbackVertical` to the vertical speed (above 0 is up) and `FlatKnockbackHorizontal` to the
+horizontal speed, away from the helper, in cm/s. Each is drawn between its `...Min` and itself. The
+damage, the surface and `DamageKnockbackFactor` play no part, and a damage of 0 still pushes.
+
+**How often [confirmed].** With all its timers at 0.01, a helper pushes 50 times per second at 100 or
+more frames per second, and at half the frame rate below that.
+
+**Whom it reaches [confirmed].** Characters of other teams that touch a ball with `HurtboxRadius` in
+centimetres, right in front of the helper, if the line between both is free. `MapScale` does not
+change the radius.
+
+**The targets lift themselves [confirmed].** While the jump key is held and the vertical speed is below
+`JetpackMaxZVelocity`, `JetpackThrust * dt` is added to it (`FUN_14120cbf0`). A bot holds the key for
+a whole interval of `MinJumpTime` to `MaxJumpTime` with the chance `JumpFrequency` (`FUN_1411d0b30`).
+The helpers only push near the floor, the ceiling and the walls.
+
+**Corpus.** 93 scenarios have bots that push a target that falls:
+
+| Target | Scenarios |
+|---|---|
+| has a jetpack, and sinks without the pushes | 68 |
+| has a jetpack, and stays up without them | 6 |
+| jumps again in the air, such as VT Pasu | 16 |
+| has no lift of its own, and is only pushed sideways | 3 |
+
+A jetpack stays up by itself if `JumpFrequency * JetpackThrust >= Gravity * 980`. In the long run the
+pushes make up for the difference, because the target neither rises nor sinks for ever.
+
+**Simulated, not measured** (240 frames per second, only vertical, helpers right above and below the
+target): VT Controlsphere Intermediate S5 goes up for 4.3 s and down for 3.4 s at 300 cm/s in the
+median. Without helpers and with the chance that balances gravity (0.61), the median is 157 cm/s. For
+VT Raw Control Intermediate S5 it is 336 with and 301 without them, and for RawControlSphere, with
+0.40, 180 and 138.
+
+**The installed exe (built 2026-12-10)** has the same formulas and constants for C-009 and C-010,
+compared by instructions: flat push 0x141063300, knockback 0x141063480, jetpack 0x14106c440, jump key
+0x141030280, use of the ability 0x14103cfc0, its ball 0x14103c790, whom it hits 0x14103cac0. Its
+`FPSCharacter` Blueprint does not change `Mass`. One rule is new there (0x141041090, 0x1410410f0): a
+push only lifts a target off the ground if it is above `Gravity * 980 / 60`. The pushes of VT Raw
+Control (7.2, with a limit of 14.7) are not, so only the jetpack lifts that target off the floor.
+
+**Unresolved.** Which shape of the target the ball of the helper has to touch, and how closely moving
+helpers follow the target.
