@@ -1,9 +1,9 @@
-//! Aimbeast, its `.scen` scenarios, and the bots, characters, weapons and maps
-//! that they need.
+//! Aimbeast, its `.scen` scenarios, and the bots, characters, weapons, movement
+//! profiles and maps that they need.
 
 use std::error::Error;
 
-use super::Game;
+use super::{Game, NewScenario};
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};
 use crate::report::Report;
@@ -11,7 +11,12 @@ use crate::report::Report;
 use format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
 use schema::{CLASSES, Class, SCENARIO};
 
+mod bots;
+mod characters;
 pub mod format;
+mod movement;
+mod parts;
+mod presets;
 mod read;
 pub mod schema;
 mod write;
@@ -46,9 +51,10 @@ impl Game for Aimbeast {
         SCENARIO.extension
     }
 
-    /// Returns the extensions of bots, characters, weapons and maps.
+    /// Returns the extensions of bots, characters, weapons, movement profiles
+    /// and maps.
     fn part_extensions(&self) -> &'static [&'static str] {
-        &["bot", "char", "weap", "map"]
+        &["bot", "char", "weap", "lmp", "map"]
     }
 
     /// Decodes the file, which has no oddities if that works.
@@ -89,10 +95,14 @@ impl Game for Aimbeast {
         Ok(read::read(&parse(file, &SCENARIO)?, name)?)
     }
 
-    /// Writes a file with all settings.
-    fn write(&self, scenario: &Scenario, report: &mut Report) -> Result<Vec<u8>, Box<dyn Error>> {
-        let payload = write::write(scenario, report).encode()?;
-        Ok(Container::from(payload).write()?)
+    /// Writes a file with all settings, and files for the player, the weapon and
+    /// the bots.
+    fn write(
+        &self,
+        scenario: &Scenario,
+        report: &mut Report,
+    ) -> Result<NewScenario, Box<dyn Error>> {
+        write::write(scenario, report)
     }
 }
 

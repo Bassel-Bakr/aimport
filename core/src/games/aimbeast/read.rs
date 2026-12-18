@@ -464,7 +464,7 @@ impl Source<'_> {
         let in_turn = self.settings.flag("SpawnInOrderBots?");
         let mut bots = Bots {
             count: count as i32,
-            kinds: Vec::new(),
+            ..Bots::default()
         };
         for (index, name) in names.iter().enumerate() {
             let weight = weights.get(index).copied().unwrap_or_default();

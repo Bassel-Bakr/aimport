@@ -7,13 +7,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use aimport_core::games::aimbeast::format::{
     Container, SaveObject, StructArray, Tag, TagValue, Value,
 };
-use aimport_core::games::aimbeast::schema::{CLASSES, Class, SCENARIO};
+use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, SCENARIO};
 use aimport_core::games::kovaaks::format::{Document, Line, decode_text};
-use aimport_core::games::{GAMES, find};
+use aimport_core::games::{GAMES, NewScenario, find};
 use aimport_core::report::Report;
 
 mod common;
@@ -43,6 +44,8 @@ struct Corpus {
     list_settings: fn(&[u8]) -> BTreeSet<String>,
     /// Describes the name and type of everything in a file, in order.
     describe_schema: fn(&[u8]) -> Vec<String>,
+    /// Checks the files that a new scenario needs.
+    check_parts: fn(&NewScenario) -> Result<(), String>,
 }
 
 /// The installed scenarios of each game.
@@ -52,12 +55,14 @@ static CORPORA: [Corpus; 2] = [
         paths: &KOVAAKS_PATHS,
         list_settings: list_sce_settings,
         describe_schema: describe_sce_schema,
+        check_parts: |_| Ok(()),
     },
     Corpus {
         extension: "scen",
         paths: &AIMBEAST_PATHS,
         list_settings: list_scen_settings,
-        describe_schema: describe_scen_schema,
+        describe_schema: |file| describe_save_schema(&SCENARIO, file),
+        check_parts: check_aimbeast_parts,
     },
 ];
 
@@ -181,7 +186,8 @@ fn list_opaque_types(text: &str) -> BTreeSet<String> {
 }
 
 /// Converts one file to another game and back. The new file must have the schema
-/// of a file from the game, and every setting must be in the report.
+/// of a file from the game, every file that it needs must be there, and every
+/// setting must be in the report.
 fn check_conversion(
     source: &Corpus,
     target: &str,
@@ -190,10 +196,13 @@ fn check_conversion(
 ) -> Result<BTreeSet<String>, String> {
     let target = find(target).expect("the game is known");
     let game = find(source.extension).expect("the game is known");
-    let (content, report) = common::check_conversion(game, target, file)?;
-    let schema = find_corpus(target.extension()).map(|corpus| (corpus.describe_schema)(&content));
-    if schema.is_some_and(|schema| !schemas.is_empty() && !schemas.contains(&schema)) {
-        return Err("the schema differs from all files of the game".to_owned());
+    let (new, report) = common::check_conversion(game, target, file)?;
+    if let Some(corpus) = find_corpus(target.extension()) {
+        let schema = (corpus.describe_schema)(&new.content);
+        if !schemas.is_empty() && !schemas.contains(&schema) {
+            return Err("the schema differs from all files of the game".to_owned());
+        }
+        (corpus.check_parts)(&new)?;
     }
     check_report(&(source.list_settings)(file), &report)?;
     let kept = common::check_round_trip(game, target, file)?;
@@ -248,22 +257,105 @@ fn describe_sce_schema(file: &[u8]) -> Vec<String> {
     keys.collect()
 }
 
-/// Decodes a `.scen` file that is known to be valid.
-fn parse_scen(file: &[u8]) -> SaveObject {
+/// Decodes an Aimbeast file that is known to be valid.
+fn parse_save(class: &Class, file: &[u8]) -> SaveObject {
     let container = Container::read(file).expect("the file is valid");
-    SaveObject::decode(&container.payload, &SCENARIO).expect("the file is valid")
+    SaveObject::decode(&container.payload, class).expect("the file is valid")
+}
+
+/// Movement profile that the game itself has.
+const SHIPPED_MOVEMENT: &str = "FAST STRAFES 01";
+
+/// Weapon that the game itself has.
+const SHIPPED_WEAPON: &str = "PISTOL";
+
+/// Layouts of the newest installed files, by extension.
+static NEWEST: LazyLock<BTreeMap<&str, BTreeSet<Vec<String>>>> = LazyLock::new(|| {
+    let classes = CLASSES.iter().filter(|class| class.extension != "map");
+    classes
+        .map(|class| (class.extension, newest_schemas(class)))
+        .collect()
+});
+
+/// Collects the layouts with the most records of all installed files.
+fn newest_schemas(class: &Class) -> BTreeSet<Vec<String>> {
+    let files = find_files(&AIMBEAST_PATHS, class.extension).into_iter();
+    let files = files.map(|file| fs::read(file).expect("the file is readable"));
+    let mut schemas: BTreeSet<_> = files
+        .map(|file| describe_save_schema(class, &file))
+        .collect();
+    let most = schemas.iter().map(Vec::len).max();
+    schemas.retain(|schema| Some(schema.len()) == most);
+    schemas
+}
+
+/// Checks that the files of a new scenario have the newest layout, that each
+/// name in them is the one of a file that is there or that the game has, and
+/// that all files are needed.
+fn check_aimbeast_parts(new: &NewScenario) -> Result<(), String> {
+    let mut needed = BTreeSet::new();
+    let scenario = parse_save(&SCENARIO, &new.content);
+    for name in names(&scenario, "Bots") {
+        needed.insert(format!("{name}.bot"));
+    }
+    for name in names(&scenario, "CharacterProfile") {
+        needed.insert(format!("{name}.char"));
+    }
+    for part in &new.parts {
+        let mut classes = CLASSES.iter();
+        let class = classes.find(|class| class.extension == part.extension);
+        let class = class.expect("the kind of file is known");
+        let schema = describe_save_schema(class, &part.content);
+        let newest = &NEWEST[part.extension];
+        if !newest.is_empty() && !newest.contains(&schema) {
+            return Err(format!("{} has another layout", part.file_name()));
+        }
+        let object = parse_save(class, &part.content);
+        if part.extension == CHARACTER.extension {
+            let weapons = names(&object, "Weapon");
+            needed.extend(weapons.iter().map(|name| format!("{name}.weap")));
+        }
+        if part.extension == BOT.extension {
+            if names(&object, "Weapon") != [SHIPPED_WEAPON] {
+                return Err(format!("{} has a weapon", part.file_name()));
+            }
+            let profiles =
+                (1..=10).flat_map(|it| names(&object, &format!("MovementProfile{it:02}")));
+            let profiles = profiles.filter(|name| name != SHIPPED_MOVEMENT);
+            needed.extend(profiles.map(|name| format!("{name}.lmp")));
+        }
+    }
+    let files: BTreeSet<_> = new.parts.iter().map(|part| part.file_name()).collect();
+    if files == needed {
+        Ok(())
+    } else {
+        Err(format!(
+            "the files are {files:?}, but {needed:?} are needed"
+        ))
+    }
+}
+
+/// Returns the texts in a record.
+fn names(object: &SaveObject, key: &str) -> Vec<String> {
+    let mut records = object.records.iter();
+    let record = records.find(|record| record.name.to_string() == key);
+    match &record.expect("the record is there").value {
+        Value::Str(name) => vec![name.to_string()],
+        Value::Strs(names) => names.iter().map(ToString::to_string).collect(),
+        _ => panic!("{key} is no text"),
+    }
 }
 
 /// Lists the names of the records.
 fn list_scen_settings(file: &[u8]) -> BTreeSet<String> {
-    let records = parse_scen(file).records.into_iter();
+    let records = parse_save(&SCENARIO, file).records.into_iter();
     records
         .map(|record| record.name.to_string().to_lowercase())
         .collect()
 }
 
 /// Describes the name and type of each record, in their order.
-fn describe_scen_schema(file: &[u8]) -> Vec<String> {
+fn describe_save_schema(class: &Class, file: &[u8]) -> Vec<String> {
     let describe = |value: &Value| match value {
         Value::Bool(_) => "Bool".to_owned(),
         Value::Int(_) => "Int".to_owned(),
@@ -276,7 +368,7 @@ fn describe_scen_schema(file: &[u8]) -> Vec<String> {
         Value::Structs(array) => describe_structs(array),
         Value::Raw(_) => "Raw".to_owned(),
     };
-    let records = parse_scen(file).records.into_iter();
+    let records = parse_save(class, file).records.into_iter();
     records
         .map(|record| format!("{}: {}", record.name, describe(&record.value)))
         .collect()

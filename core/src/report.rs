@@ -27,18 +27,21 @@ pub struct Report {
 
 impl Report {
     /// Adds an entry for some sources, or for the scenario as a whole if there
-    /// are none.
+    /// are none. An entry that is there already is not added again.
     pub(crate) fn add(
         &mut self,
         sources: &[String],
         target: Option<String>,
         reasons: &[&'static str],
     ) {
-        self.entries.push(Entry {
+        let entry = Entry {
             sources: without_repeats(sources),
             target,
             reasons: without_repeats(reasons),
-        });
+        };
+        if !self.entries.contains(&entry) {
+            self.entries.push(entry);
+        }
     }
 
     /// Adds what became of a value, unless no setting of the source decided it.

@@ -5,6 +5,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::model::Sourced;
+use crate::model::profiles::Range;
 use crate::report::Report;
 
 /// Longest part of a value that a report shows.
@@ -42,6 +43,14 @@ pub(crate) struct Group {
 }
 
 impl Group {
+    /// Returns the settings of a group that are numbers, because their default
+    /// is one.
+    pub fn numbers(&self) -> impl Iterator<Item = &'static str> {
+        let keys = self.keys.iter();
+        keys.filter(|(_, default)| parse_signed(default).is_some())
+            .map(|(key, _)| *key)
+    }
+
     /// Builds a group of settings that the model has.
     pub const fn in_model(keys: &'static [(&'static str, &'static str)]) -> Self {
         Self {
@@ -73,12 +82,15 @@ impl Group {
     }
 }
 
+/// Reads a number that is not too large for the games.
+pub(crate) fn parse_signed(value: &str) -> Option<f64> {
+    let number: f64 = value.trim().parse().ok()?;
+    (number.abs() <= f64::from(f32::MAX)).then_some(number)
+}
+
 /// Reads a number that is neither negative nor too large for the games.
 pub(crate) fn parse_number(value: &str) -> Option<f64> {
-    let number = value.trim().parse().ok()?;
-    (0.0..=f64::from(f32::MAX))
-        .contains(&number)
-        .then_some(number)
+    parse_signed(value).filter(|number| *number >= 0.0)
 }
 
 /// Reads a true or false value, which may also be a number.
@@ -96,7 +108,7 @@ fn means_default(value: &str, default: &str) -> bool {
         "true" | "false" => parse_flag(value) == parse_flag(default),
         _ => value.split(';').all(|item| {
             item.eq_ignore_ascii_case(default)
-                || parse_number(item).is_some_and(|number| parse_number(default) == Some(number))
+                || parse_signed(item).is_some_and(|number| parse_signed(default) == Some(number))
         }),
     }
 }
@@ -143,7 +155,7 @@ impl Settings {
             let mut numbers = lowest.iter();
             numbers
                 .find(|(number, _)| number.eq_ignore_ascii_case(key))
-                .is_some_and(|(_, lowest)| parse_number(value).is_none_or(|n| n < *lowest))
+                .is_some_and(|(_, lowest)| parse_signed(value).is_none_or(|n| n < *lowest))
         });
         Self {
             pairs,
@@ -176,6 +188,16 @@ impl Settings {
     /// Returns a number, if it is usable.
     pub fn number(&self, key: &str) -> Option<f64> {
         parse_number(self.text(key))
+    }
+
+    /// Returns a number that may be negative, or 0 if it is not usable.
+    pub fn signed(&self, key: &str) -> f64 {
+        parse_signed(self.text(key)).unwrap_or_default()
+    }
+
+    /// Returns the range between two numbers. Unusable ones are 0.
+    pub fn range(&self, min: &str, max: &str) -> Range {
+        Range::new(self.signed(min), self.signed(max))
     }
 
     /// Returns a true or false value.
@@ -211,6 +233,25 @@ impl Settings {
         self.sourced(self.number(key).unwrap_or_default(), &[key])
     }
 
+    /// Returns the reasons of all settings that have an effect, but no place in
+    /// the model.
+    pub fn losses(&self) -> Vec<&'static str> {
+        let changed = |group: &&Group| group.keys.iter().any(|(key, _)| !self.is_default(key));
+        let groups = self.groups.iter().filter(|group| self.is_on(group));
+        let mut reasons: Vec<_> = groups
+            .filter(changed)
+            .filter_map(|group| group.reason)
+            .collect();
+        if !self.unusable.is_empty() {
+            reasons.push("it has an unusable number, so a default is used");
+        }
+        let mut keys = self.pairs.iter().map(|(key, _)| key);
+        if keys.any(|key| self.default_of(key).is_none()) {
+            reasons.push("it has a setting that is not known");
+        }
+        reasons
+    }
+
     /// Reports every setting that the model does not have, and notes the others
     /// for the writer.
     pub fn account_for_all(&self, report: &mut Report) {
@@ -230,13 +271,22 @@ impl Settings {
         report.defaults += keys.filter(|key| self.is_default(key)).count();
     }
 
+    /// Tells whether the settings of a group have an effect.
+    fn is_on(&self, group: &Group) -> bool {
+        let mut switches = group.switches.iter();
+        group.switches.is_empty() || switches.any(|key| !self.is_default(key))
+    }
+
     /// Reports the settings of one group, or notes them for the writer.
     fn account_for_group(&self, group: &Group, report: &mut Report) {
         let keys: Vec<_> = group.keys.iter().map(|(key, _)| *key).collect();
         let sources = self.describe(&keys);
-        let mut switches = group.switches.iter();
-        let on = group.switches.is_empty() || switches.any(|key| !self.is_default(key));
-        match if on { group.reason } else { Some(group.idle) } {
+        let reason = if self.is_on(group) {
+            group.reason
+        } else {
+            Some(group.idle)
+        };
+        match reason {
             Some(reason) if !sources.is_empty() => report.add(&sources, None, &[reason]),
             Some(_) => {}
             None => report.expect(sources),

@@ -2,11 +2,12 @@
 
 use std::fs::{self, File};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::game_file::{GameFile, find_scenario_game};
 
-/// Converts a file and returns the report. The output must not exist yet.
+/// Converts a file and returns the report. Other files that the new scenario
+/// needs are written next to it. None of them may exist yet.
 pub fn convert(input: &Path, output: &Path) -> Result<String, String> {
     let target = find_scenario_game(output)?;
     find_scenario_game(input)?;
@@ -18,13 +19,42 @@ pub fn convert(input: &Path, output: &Path) -> Result<String, String> {
     }
     let name = input.file_stem().unwrap_or_default().to_string_lossy();
     let converted = aimport_core::convert::convert(file.game, target, &file.content, &name);
-    let (content, report) = converted.map_err(|error| format!("{}: {error}", input.display()))?;
-    create(output, |file| file.write_all(&content))?;
+    let (new, report) = converted.map_err(|error| format!("{}: {error}", input.display()))?;
+    let parts = new.parts.into_iter();
+    let parts = parts.map(|part| (output.with_file_name(part.file_name()), part.content));
+    let mut files: Vec<_> = parts.collect();
+    files.push((output.to_owned(), new.content));
+    create_all(&files)?;
+    let written = files.iter();
+    let written = written.map(|(path, _)| format!("wrote {}\n", path.display()));
     Ok(format!(
-        "{}{report}wrote {}\n",
+        "{}{report}{}",
         file.warning_lines(input),
-        output.display()
+        written.collect::<String>()
     ))
+}
+
+/// Creates all files or none. Files that exist already stay as they are.
+fn create_all(files: &[(PathBuf, Vec<u8>)]) -> Result<(), String> {
+    if let Some((path, _)) = files.iter().find(|(path, _)| path.exists()) {
+        return Err(format!("{}: the file exists already", path.display()));
+    }
+    for (index, (path, content)) in files.iter().enumerate() {
+        create(path, |file| file.write_all(content))
+            .map_err(|error| remove_all(&files[..index], error))?;
+    }
+    Ok(())
+}
+
+/// Removes files that were created before an error, and adds those that stay to
+/// the error.
+fn remove_all(files: &[(PathBuf, Vec<u8>)], error: String) -> String {
+    let remaining = files
+        .iter()
+        .filter(|(path, _)| fs::remove_file(path).is_err());
+    remaining.fold(error, |error, (path, _)| {
+        format!("{error}, and {} is still there", path.display())
+    })
 }
 
 /// Creates a file and removes it again if it cannot be written. An existing
@@ -60,5 +90,29 @@ mod tests {
         let error = result.expect_err("the write fails");
         assert!(error.ends_with("the disk is full"), "{error}");
         assert!(!path.exists());
+    }
+
+    /// A file that cannot be written leaves none of the others.
+    #[test]
+    fn create_all_writes_all_files_or_none() {
+        let folder = format!("aimport-all-or-none-{}", std::process::id());
+        let folder = std::env::temp_dir().join(folder);
+        fs::create_dir(&folder).expect("the folder is new");
+        let first = folder.join("a.bot");
+        let missing = folder.join("missing").join("b.scen");
+        let files = [(first.clone(), vec![1]), (missing, vec![2])];
+        create_all(&files).expect_err("the folder is missing");
+        assert!(!first.exists());
+        let existing = folder.join("c.scen");
+        fs::write(&existing, "old").expect("the folder exists");
+        let files = [(first.clone(), vec![1]), (existing.clone(), vec![2])];
+        let error = create_all(&files).expect_err("the last file exists");
+        assert!(
+            error.ends_with("c.scen: the file exists already"),
+            "{error}"
+        );
+        assert!(!first.exists());
+        assert_eq!(fs::read(&existing).expect("the file stays"), b"old");
+        fs::remove_dir_all(&folder).expect("only this test uses the folder");
     }
 }

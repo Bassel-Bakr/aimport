@@ -1,0 +1,183 @@
+//! Writes the player as a `.char` file, with a `.weap` file for the weapon
+//! (docs/aimbeast-sgo-format.md, sections 7 and 8).
+
+use std::error::Error;
+
+use super::format::Value;
+use super::parts::{NamedValue, Parts, number, text};
+use super::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
+use super::schema::{CHARACTER, WEAPON};
+use crate::model::profiles::{Player, Weapon};
+use crate::model::{Scenario, Sourced};
+use crate::report::Report;
+
+/// Number that Aimbeast divides a spread by to get degrees.
+const SPREAD_PER_DEGREE: f64 = 20.0;
+
+/// Seconds in a minute, for which a fire rate counts the shots.
+const MINUTE: f64 = 60.0;
+
+/// Shortest time between two shots.
+const SHORTEST_INTERVAL: f64 = 0.001;
+
+/// Writes the player and the first weapon, and returns the character's name.
+pub(super) fn write(
+    player: &Sourced<Player>,
+    parts: &mut Parts,
+    report: &mut Report,
+) -> Result<String, Box<dyn Error>> {
+    let Player { character, weapons } = &player.value;
+    let mut reasons = vec!["every Aimbeast player has the same size and eye height"];
+    let weapon = match weapons.first() {
+        Some(weapon) => write_weapon(weapon, parts, report)?,
+        None => {
+            reasons.push("Aimbeast needs a weapon, so the player gets one that does no damage");
+            parts.add(&WEAPON, "no weapon", &WEAPON_RECORDS, Vec::new())?
+        }
+    };
+    for weapon in weapons.iter().skip(1) {
+        report.add_value(weapon, None, &["an Aimbeast character only has one weapon"]);
+    }
+    let movement = &character.movement;
+    if character.regeneration != 0.0 {
+        reasons.push("the health of an Aimbeast player does not change by itself");
+    }
+    if movement.flight.is_some() || movement.jetpack.is_some() {
+        reasons.push("an Aimbeast player cannot fly");
+    }
+    let changes = vec![
+        ("Health", number(character.health)),
+        ("MovSpeed", number(movement.speed)),
+        ("ADSMovSpeed", number(movement.speed)),
+        ("CrouchMovSpeed", number(movement.crouch_speed)),
+        ("ADSCrouchMovSpeed", number(movement.crouch_speed)),
+        ("MovAcceleration", number(movement.acceleration)),
+        ("JumpVelocity", number(movement.jump_speed)),
+        ("AirControl", number(movement.air_control)),
+        ("GroundFriction", number(movement.friction)),
+        ("BrakingFriction", number(movement.braking_friction)),
+        ("BrakingDeceleration", number(movement.braking_deceleration)),
+        ("GravityScale", number(movement.gravity)),
+        ("MaxStepHeight", number(movement.step_height)),
+        ("Invincible?", Value::Bool(character.invincible)),
+        ("Weapon", text(&weapon)),
+    ];
+    let name = parts.add(&CHARACTER, &character.name, &CHARACTER_RECORDS, changes)?;
+    let mut target = format!("{name}.{}", CHARACTER.extension);
+    if is_still(&player.value) {
+        target.push_str(", DisablePlayerMovement? = true");
+    }
+    report.add_value(player, Some(target), &reasons);
+    Ok(name)
+}
+
+/// Tells whether the player cannot walk.
+pub(super) fn is_still(player: &Player) -> bool {
+    player.character.movement.speed == 0.0
+}
+
+/// Returns the only weapon that the new player has, if it is known.
+pub(super) fn first_weapon(model: &Scenario) -> Option<&Weapon> {
+    let player = &model.player.as_ref()?.value;
+    Some(&player.weapons.first()?.value)
+}
+
+/// Returns how many bullets of a shot become one. Automatic weapons here only
+/// shoot single ones.
+pub(super) fn merged_bullets(weapon: &Weapon) -> f64 {
+    if weapon.is_automatic {
+        weapon.bullets
+    } else {
+        1.0
+    }
+}
+
+/// Writes a weapon and returns its name.
+fn write_weapon(
+    weapon: &Sourced<Weapon>,
+    parts: &mut Parts,
+    report: &mut Report,
+) -> Result<String, Box<dyn Error>> {
+    let mut reasons = Vec::new();
+    let changes = weapon_records(&weapon.value, &mut reasons);
+    let name = parts.add(&WEAPON, &weapon.value.name, &WEAPON_RECORDS, changes)?;
+    let target = format!("{name}.{}", WEAPON.extension);
+    report.add_value(weapon, Some(target), &reasons);
+    Ok(name)
+}
+
+/// Returns the records of a weapon that differ from the table, and adds the
+/// reasons for what is not the same.
+fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+    let merged = merged_bullets(weapon);
+    if weapon.falloff.is_some() || weapon.reach.is_some() {
+        reasons.push("Aimbeast bullets go on forever and do the same damage everywhere");
+    }
+    if merged > 1.0 {
+        reasons.push("an automatic Aimbeast weapon shoots single bullets, so one does all damage");
+    }
+    let category = if weapon.is_automatic {
+        "FULL AUTO"
+    } else {
+        "SEMI AUTO"
+    };
+    let interval = weapon.shot_interval.max(SHORTEST_INTERVAL);
+    let mut records = vec![
+        ("WeaponCategory", text(category)),
+        ("FireRate", number(MINUTE / interval)),
+        ("BulletsPerShot", number(weapon.bullets / merged)),
+        ("BodyDamage", number(weapon.damage.body * merged)),
+        ("HeadDamage", number(weapon.damage.head * merged)),
+    ];
+    if let Some(magazine) = weapon.magazine {
+        let refills = magazine.shots_per_kill > 0.0;
+        records.extend([
+            ("InfiniteAmmo?", Value::Bool(false)),
+            ("AmmoCount", number(magazine.shots.floor().max(1.0))),
+            ("ReloadTime", number(magazine.reload_time)),
+            ("RefillAmmoOnKill?", Value::Bool(refills)),
+        ]);
+        if refills {
+            reasons.push("a kill may put back another number of bullets");
+        }
+    }
+    if let Some(projectile) = weapon.projectile {
+        reasons.push("the size of Aimbeast projectiles is fixed");
+        records.extend([
+            ("WeaponType", text("PROJECTILE")),
+            ("ProjectileVelocity", number(projectile.speed)),
+            ("ProjectileGravityScale", number(projectile.gravity)),
+            ("ProjectileSplashRange", number(projectile.explosion_radius)),
+        ]);
+    }
+    records.extend(aim_records(weapon, reasons));
+    records
+}
+
+/// Returns the records for the spread and the recoil of a weapon that has any.
+fn aim_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+    let mut records = Vec::new();
+    if weapon.spread.standing > 0.0 || weapon.spread.moving > 0.0 {
+        reasons.push("the strength of the spread is an estimate");
+        let spread = |degrees: f64| number(degrees * SPREAD_PER_DEGREE);
+        records.extend([
+            ("Spread", spread(weapon.spread.standing)),
+            ("SpreadMoving", spread(weapon.spread.moving)),
+            ("SpreadADS", number(1.0)),
+            ("SpreadCrouch", number(1.0)),
+            ("SpreadADSCrouch", number(1.0)),
+        ]);
+    }
+    if let Some(recoil) = weapon.recoil {
+        reasons.push("the strength of the recoil is an estimate");
+        records.extend([
+            ("EnableRecoil?", Value::Bool(true)),
+            ("MinRecoilVerticalStrength", number(recoil.up.min)),
+            ("MaxRecoilVerticalStrength", number(recoil.up.max)),
+            ("MinRecoilHorizontalStrength", number(recoil.sideways.min)),
+            ("MaxRecoilHorizontalStrength", number(recoil.sideways.max)),
+            ("ResetRecoil?", Value::Bool(recoil.returns)),
+        ]);
+    }
+    records
+}

@@ -19,8 +19,8 @@ pub trait Game: Sync {
     fn extension(&self) -> &'static str;
 
     /// Returns the extensions of the files that its scenarios need, such as
-    /// maps, without the dot. They can be checked and described, but not
-    /// converted.
+    /// maps, without the dot. They can be checked and described, and are only
+    /// converted together with a scenario.
     fn part_extensions(&self) -> &'static [&'static str] {
         &[]
     }
@@ -39,7 +39,38 @@ pub trait Game: Sync {
     fn read(&self, file: &[u8], name: &str) -> Result<(Scenario, Report), Box<dyn Error>>;
 
     /// Writes a new scenario, and reports what became of every value of the model.
-    fn write(&self, scenario: &Scenario, report: &mut Report) -> Result<Vec<u8>, Box<dyn Error>>;
+    fn write(
+        &self,
+        scenario: &Scenario,
+        report: &mut Report,
+    ) -> Result<NewScenario, Box<dyn Error>>;
+}
+
+/// A new scenario, and the files that it needs next to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewScenario {
+    /// Content of the scenario's file.
+    pub content: Vec<u8>,
+    /// The other files. No two have the same name on Windows.
+    pub parts: Vec<Part>,
+}
+
+/// A file that a new scenario needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    /// Name that other files use, which is valid on Windows.
+    pub name: String,
+    /// Extension, without the dot.
+    pub extension: &'static str,
+    /// Content of the file.
+    pub content: Vec<u8>,
+}
+
+impl Part {
+    /// Returns the name with the extension.
+    pub fn file_name(&self) -> String {
+        format!("{}.{}", self.name, self.extension)
+    }
 }
 
 /// Every known game.

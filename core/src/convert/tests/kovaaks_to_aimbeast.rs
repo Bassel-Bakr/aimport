@@ -18,8 +18,8 @@ const PLAYER: &str = "[Character Profile]\nName=Me\nWeaponProfileNames=Gun;;\n\
 fn try_convert(settings: &str, sections: &str) -> Result<(SaveObject, Report), String> {
     let text = format!("{settings}{sections}[Map Data]\nreflex map version 8");
     let result = crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File");
-    let (content, report) = result.map_err(|error| error.to_string())?;
-    let container = Container::read(&content).expect("the new file is valid");
+    let (new, report) = result.map_err(|error| error.to_string())?;
+    let container = Container::read(&new.content).expect("the new file is valid");
     let scenario =
         SaveObject::decode(&container.payload, &SCENARIO).expect("the new file is valid");
     Ok((scenario, report))
@@ -189,33 +189,46 @@ fn profiles_are_found_like_in_kovaaks() {
     assert_eq!(points(&scenario), [0.0, 4.0, 8.0]);
 }
 
-/// Without one fixed damage, each hit counts as 1 damage.
+/// Without one fixed damage, the first weapon decides, or each hit counts as 1
+/// damage if there is none.
 #[test]
-fn unclear_damage_counts_as_one() {
+fn unclear_damage_depends_on_the_weapon() {
     let changes = [
-        ("Name=Me", "Name=You"),
-        ("Name=Gun", "Name=Bow"),
-        ("=Gun;;", "=Gun;Bow;"),
-        ("=Gun;;", "=;;"),
-        ("AbilityProfileNames=;;", "AbilityProfileNames=Dash.abmov;"),
-        ("DamagePerShot=4.0", "DamagePerShot=much"),
-        ("DamageAtMaxRange=4.0", "DamageAtMaxRange=1.0"),
+        ("Name=Me", "Name=You", [2.0, 2.0]),
+        ("Name=Gun", "Name=Bow", [2.0, 2.0]),
+        ("=Gun;;", "=Gun;Bow;", [8.0, 16.0]),
+        ("=Gun;;", "=;;", [2.0, 2.0]),
+        (
+            "AbilityProfileNames=;;",
+            "AbilityProfileNames=Dash.abmov;",
+            [8.0, 16.0],
+        ),
+        ("DamagePerShot=4.0", "DamagePerShot=much", [2.0, 4.0]),
+        ("DamageAtMaxRange=4.0", "DamageAtMaxRange=1.0", [8.0, 16.0]),
         (
             "DamageAtMaxRange=4.0",
             "DamageAtMaxRange=1.0\nDamageFalloffStartDistance=3000",
+            [8.0, 16.0],
         ),
-        ("HeadshotMultiplier=2.0", "HeadshotMultiplier=big"),
-        ("Name=Gun", "Name=Gun\nExplosive=true"),
-        ("Name=Gun", "Name=Gun\nCategory=Charge"),
-        ("Name=Gun", "Name=Gun\nAlsoShoot=Bow"),
-        ("Name=Gun", "Name=Gun\nADSShoot=Bow"),
+        (
+            "HeadshotMultiplier=2.0",
+            "HeadshotMultiplier=big",
+            [8.0, 16.0],
+        ),
+        ("Name=Gun", "Name=Gun\nExplosive=true", [8.0, 16.0]),
+        ("Name=Gun", "Name=Gun\nCategory=Charge", [8.0, 16.0]),
+        ("Name=Gun", "Name=Gun\nAlsoShoot=Bow", [8.0, 16.0]),
+        ("Name=Gun", "Name=Gun\nADSShoot=Bow", [8.0, 16.0]),
     ];
-    for (from, to) in changes {
+    for (from, to, [body, head]) in changes {
         let (scenario, report) = convert_with("ScorePerDamage=2\n", &PLAYER.replace(from, to));
-        assert_eq!(points(&scenario), [0.0, 2.0, 2.0], "{to}");
+        assert_eq!(points(&scenario), [0.0, body, head], "{to}");
         let found = entries(&report, "ScorePerDamage=2");
         assert_eq!(found.len(), 2, "{to}");
-        assert!(found[0].1.contains("counts as 1 damage"), "{to}");
+        assert!(
+            found[0].1.contains("do not all do one known damage"),
+            "{to}"
+        );
     }
 }
 
@@ -458,7 +471,6 @@ fn settings_without_equivalent_are_reported() {
         ("MBSEnable=true", "not converted yet"),
         ("LockFOVRange=true", "not converted yet"),
         ("IsTimeDilationActive=true", "adaptive difficulty"),
-        ("Name=Mine", "after its file"),
         ("Mystery=1", "not known"),
     ] {
         let (scenario, report) = convert(&format!("ScorePerKill=1\n{setting}\n"));
@@ -508,16 +520,20 @@ fn last_repeated_key_counts() {
     assert_entry(&report, "ScorePerKill=7", Outcome::Converted, "");
 }
 
-/// The names of the character, map and bots are copied without extensions.
+/// The names of the character, map and bots lose their extensions, and all but
+/// the map get the name of the scenario.
 #[test]
 fn names_are_copied() {
     let bots = "AddedBots=X.bot;y.rot;x.BOT;";
     let names = format!("PlayerProfile=V1.5\nMapName=A.b.JSON\n{bots}\n");
     let (scenario, report) = try_convert(&names, "").expect("the names are there");
     for (record, expected) in [
-        ("CharacterProfile", Value::Str("V1.5".into())),
+        ("CharacterProfile", Value::Str("File - V1.5".into())),
         ("Map", Value::Str("A.b".into())),
-        ("Bots", Value::Strs(vec!["X".into(), "y".into()])),
+        (
+            "Bots",
+            Value::Strs(vec!["File - X".into(), "File - y".into()]),
+        ),
         ("BotsWeight", Value::Floats(vec![2.0, 1.0])),
         ("BotsGroups", Value::Ints(vec![1, 1])),
         ("BotNumber", Value::Int(3)),
@@ -525,9 +541,12 @@ fn names_are_copied() {
         assert_eq!(value(&scenario, record), &expected, "{record}");
     }
     let reason = "Aimbeast needs one with this name";
-    assert_entry(&report, "PlayerProfile=V1.5", Outcome::Approximated, reason);
     assert_entry(&report, "MapName=A.b.JSON", Outcome::Approximated, reason);
-    assert_entry(&report, bots, Outcome::Approximated, "rotation");
+    let (scenario, report) = convert("Name=Mine\n");
+    let expected = Value::Str("Mine - Me".into());
+    assert_eq!(value(&scenario, "CharacterProfile"), &expected);
+    let reason = "after its file";
+    assert_entry(&report, "Name=Mine", Outcome::NotConverted, reason);
 }
 
 /// A scenario without a player, map or bots cannot be converted.
@@ -541,22 +560,6 @@ fn missing_names_are_errors() {
             let error = try_convert(&settings, "").expect_err("a name is missing");
             assert_eq!(error, format!("the scenario has no {key}"));
         }
-    }
-}
-
-/// Every section is reported with the names of its profiles.
-#[test]
-fn sections_are_reported() {
-    let sections = format!("{PLAYER}[Bot Profile]\nName=A\n[Mystery]\n[Bot Profile]\nName=B\n");
-    let (_, report) = convert_with("", &sections);
-    for (section, reason) in [
-        ("[Character Profile] Me", "characters are not converted"),
-        ("[Weapon Profile] Gun", "weapons are not converted"),
-        ("[Bot Profile] A, B", "bots are not converted"),
-        ("[Mystery] (no name)", "not known"),
-        ("[Map Data]", "maps are not converted"),
-    ] {
-        assert_entry(&report, section, Outcome::NotConverted, reason);
     }
 }
 
@@ -577,12 +580,17 @@ fn report_is_readable() {
     let settings = format!("ScorePerKill=5\nTimescale=1\nDescription={description}\n");
     let (_, report) = convert(&settings);
     let expected = format!(
-        "Converted:\n  ScorePerKill=5 -> ScorePerKill = 5\n\
-         Approximated:\n  PlayerProfile=Me -> CharacterProfile = Me\n      characters are not \
-         converted yet, so Aimbeast needs one with this name\n  MapName=Box.map -> Map = Box\n      \
-         maps are not converted yet, so Aimbeast needs one with this name\n  AddedBots=A.bot -> \
-         BotNumber = 1, Bots = A\n      bots are not converted yet, so Aimbeast needs ones with \
-         these names\n\
+        "Converted:\n  ScorePerKill=5 -> ScorePerKill = 5\n  PlayerProfile=Me -> \
+         CharacterProfile = File - Me\n  AddedBots=A.bot -> BotNumber = 1, Bots = File - A, \
+         CustomSpawnDelay = 1\n\
+         Approximated:\n  PlayerProfile=Me -> File - Me.char, DisablePlayerMovement? = true\n      \
+         the file has no profile with this name, so a plain one is used\n      every Aimbeast \
+         player has the same size and eye height\n      Aimbeast needs a weapon, so the player \
+         gets one that does no damage\n  AddedBots=A.bot -> File - A.bot\n      the file has no \
+         profile with this name, so a plain one is used\n      the size of Aimbeast's shapes is \
+         an estimate, which may be off by a fifth\n      a cylinder gets round ends\n  \
+         MapName=Box.map -> Map = Box\n      maps are not converted yet, so Aimbeast needs one \
+         with this name\n\
          Not converted:\n  Description={}...\n      it only describes the scenario\n  \
          [Map Data]\n      maps are not converted yet\n\
          1 settings are at their defaults.\n",

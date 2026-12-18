@@ -197,22 +197,46 @@ fn free_path(name: &str) -> PathBuf {
     path
 }
 
-/// Converting writes a valid file and prints the warnings and the report.
+/// Makes the paths free that converting [`SCE`] from a file with this name
+/// writes, and returns them with the scenario last.
+fn free_paths(name: &str, output: &str) -> [PathBuf; 4] {
+    let parts = ["no weapon.weap", "Me.char", "A.bot"];
+    let [weapon, character, bot] = parts.map(|part| free_path(&format!("{name} - {part}")));
+    [weapon, character, bot, free_path(output)]
+}
+
+/// Converting writes valid files and prints the warnings and the report.
 #[test]
 fn convert_writes_scen() {
     let input = write_file("convert.sce", SCE);
-    let output = free_path("convert.scen");
-    let (success, text, error) = run("convert", &[&input, &output]);
+    let outputs = free_paths("convert", "new.scen");
+    let output = &outputs[3];
+    let (success, text, error) = run("convert", &[&input, output]);
     assert!(success, "{error}");
     assert!(text.contains("line 2: repeated key"), "{text}");
     assert!(
         text.contains("ScorePerKill=5 -> ScorePerKill = 5\n"),
         "{text}"
     );
-    assert!(text.ends_with("convert.scen\n"), "{text}");
-    let (success, text, _) = run("inspect", &[&output]);
+    let written = outputs
+        .iter()
+        .map(|path| format!("wrote {}\n", path.display()));
+    assert!(text.ends_with(&written.collect::<String>()), "{text}");
+    for path in &outputs {
+        let (_, text, _) = run("validate", &[path]);
+        assert!(text.ends_with("valid, 0 warnings\n"), "{text}");
+    }
+    let (success, text, _) = run("inspect", &[output]);
     assert!(success);
     assert!(text.contains("  Map [Str] = \"Box\"\n"), "{text}");
+    assert!(
+        text.contains("  CharacterProfile [Str] = \"convert - Me\"\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  Bots [Strs] = [\"convert - A\"]\n"),
+        "{text}"
+    );
 }
 
 /// Converting works in the other direction too, and names the scenario after
@@ -220,7 +244,7 @@ fn convert_writes_scen() {
 #[test]
 fn convert_writes_sce() {
     let input = write_file("there.sce", SCE);
-    let middle = free_path("back.scen");
+    let [.., middle] = free_paths("there", "back.scen");
     let (success, _, error) = run("convert", &[&input, &middle]);
     assert!(success, "{error}");
     let output = free_path("back.SCE");
@@ -248,15 +272,24 @@ fn help_lists_the_games() {
     assert!(text.contains(".map  Aimbeast\n"), "{text}");
 }
 
-/// Converting never replaces a file.
+/// Converting never replaces a file, and writes nothing if any of its files
+/// exists.
 #[test]
 fn convert_keeps_existing_files() {
     let input = write_file("keep.sce", SCE);
-    let output = write_file("keep.scen", b"mine");
-    let (success, _, error) = run("convert", &[&input, &output]);
-    assert!(!success);
-    assert!(error.contains("keep.scen: "), "{error}");
-    assert_eq!(fs::read(output).expect("the file exists"), b"mine");
+    for index in 0..4 {
+        let outputs = free_paths("keep", "keep.scen");
+        fs::write(&outputs[index], b"mine").expect("the test folder is writable");
+        let (success, text, error) = run("convert", &[&input, &outputs[3]]);
+        assert!(!success);
+        assert_eq!(text, "");
+        assert!(error.ends_with(": the file exists already\n"), "{error}");
+        for (other, path) in outputs.iter().enumerate() {
+            assert_eq!(path.exists(), other == index);
+        }
+        let content = fs::read(&outputs[index]).expect("the file exists");
+        assert_eq!(content, b"mine");
+    }
 }
 
 /// Files that cannot be converted fail with a reason and leave no output.

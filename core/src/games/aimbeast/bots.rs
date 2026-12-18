@@ -1,0 +1,270 @@
+//! Writes the bots as `.bot` files, with a `.lmp` file for each movement profile
+//! (docs/aimbeast-sgo-format.md, section 6).
+//!
+//! Distances and speeds are the same numbers in every Unreal Engine game. Sizes
+//! are factors of shapes whose real size is not known. Scenarios that exist in
+//! Aimbeast and elsewhere have equal angular sizes if a ball of size 1 has a
+//! radius of about 32 cm.
+
+use std::error::Error;
+
+use super::format::Value;
+use super::movement;
+use super::parts::{NamedValue, Parts, number, text};
+use super::presets::BOT_RECORDS;
+use super::schema::BOT;
+use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
+use crate::model::{BotKind, Scenario, Sourced};
+use crate::report::Report;
+
+/// Radius of a ball, or of the body of a capsule, with the size 1.
+const BODY_RADIUS: f64 = 32.0;
+
+/// Height of the straight part of a capsule with the size 1.
+const CAPSULE_LENGTH: f64 = 64.0;
+
+/// Radius of a head with the size 1.
+const HEAD_RADIUS: f64 = 25.0;
+
+/// Smallest size of a capsule's straight part that a known file has.
+const SHORTEST: f64 = 0.02;
+
+/// Delay in seconds from which a bot never comes back within a run.
+const NEVER: f64 = 100.0;
+
+/// Delay in seconds that nobody notices, because it is about one frame long.
+const FRAME: f64 = 0.02;
+
+/// Time in seconds after which a bot regains health again.
+const HEALTH_INTERVAL: f64 = 0.5;
+
+/// Reason for bots that only help others, which the player cannot hit.
+const HELPER: &str = "Aimbeast has no bots that the player cannot hit, so this helper is left out";
+
+/// The bots of a new scenario.
+pub(super) struct NewBots {
+    /// Name of each kind.
+    pub names: Vec<String>,
+    /// How often each kind appears compared to the others.
+    pub weights: Vec<f32>,
+    /// How many bots there are at the same time.
+    pub count: i32,
+    /// Whether the kinds appear in their order.
+    pub in_turn: bool,
+    /// Whether hits on the body of any bot do nothing.
+    pub only_headshots: bool,
+    /// Time before a bot appears, if there is any.
+    pub delay: Option<Range>,
+}
+
+/// Writes every bot that the player can hit, and returns what the scenario must
+/// say about them.
+pub(super) fn write(
+    model: &Scenario,
+    parts: &mut Parts,
+    report: &mut Report,
+) -> Result<NewBots, Box<dyn Error>> {
+    let bots = &model.bots.value;
+    let kinds = without_helpers(&bots.kinds, report);
+    let mut profiles = kinds.iter().filter_map(|kind| kind.profile.as_ref());
+    let is_known = profiles.clone().next().is_some();
+    let only_headshots = is_known && profiles.all(|bot| bot.value.character.hitbox.only_headshots);
+    let mut names: Vec<String> = Vec::new();
+    for kind in &kinds {
+        names.push(match &kind.profile {
+            Some(bot) => write_bot(&kind.name, bot, only_headshots, parts, report)?,
+            None => kind.name.clone(),
+        });
+    }
+    let share = total_weight(&kinds) / total_weight(&bots.kinds.iter().collect::<Vec<_>>());
+    let count = (f64::from(bots.count) * share).round().max(1.0) as i32;
+    let mut reasons = Vec::new();
+    if !is_known {
+        reasons.push("bots are not converted yet, so Aimbeast needs ones with these names");
+    } else if kinds.len() > 1 && count > 1 {
+        reasons.push("Aimbeast chooses a bot for every spawn, so the number of each bot varies");
+    }
+    let delay = spawn_delay(&kinds, count, &mut reasons);
+    let mut target = format!("BotNumber = {count}, Bots = {}", names.join(", "));
+    if let Some(delay) = delay {
+        target.push_str(&format!(", CustomSpawnDelay = {}", delay.min));
+    }
+    report.add_value(&model.bots, Some(target), &reasons);
+    Ok(NewBots {
+        names,
+        weights: kinds.iter().map(|kind| kind.weight as f32).collect(),
+        count,
+        in_turn: bots.in_turn,
+        only_headshots,
+        delay,
+    })
+}
+
+/// Adds up how often some bots appear.
+fn total_weight(kinds: &[&BotKind]) -> f64 {
+    kinds.iter().map(|kind| kind.weight).sum()
+}
+
+/// Leaves out the bots that the player cannot hit, unless there are no others.
+fn without_helpers<'a>(kinds: &'a [BotKind], report: &mut Report) -> Vec<&'a BotKind> {
+    let is_helper = |kind: &&BotKind| {
+        let bot = kind.profile.as_ref();
+        bot.is_some_and(|bot| bot.value.is_helper)
+    };
+    let (helpers, others): (Vec<_>, Vec<_>) = kinds.iter().partition(is_helper);
+    if others.is_empty() {
+        return helpers;
+    }
+    for bot in helpers.iter().filter_map(|kind| kind.profile.as_ref()) {
+        report.add_value(bot, None, &[HELPER]);
+        for pattern in &bot.value.patterns {
+            report.add_value(pattern, None, &[HELPER]);
+        }
+    }
+    others
+}
+
+/// Returns the time before each spawn, which all bots share. The most common
+/// bot decides it.
+fn spawn_delay(kinds: &[&BotKind], count: i32, reasons: &mut Vec<&'static str>) -> Option<Range> {
+    let delays = kinds.iter().filter_map(|kind| {
+        let delay = kind.profile.as_ref()?.value.respawn_delay;
+        Some((kind.weight, delay))
+    });
+    let delays: Vec<_> = delays.collect();
+    let delay = delays
+        .iter()
+        .copied()
+        .reduce(|best, next| if next.0 > best.0 { next } else { best });
+    let (_, delay) = delay?;
+    if delays.iter().any(|(_, other)| *other != delay) {
+        reasons.push("all Aimbeast bots share one spawn delay, so the most common one is used");
+    }
+    if delay.max >= NEVER {
+        reasons.push("Aimbeast bots always come back, but these never do");
+        return None;
+    }
+    if delay.max == 0.0 {
+        return None;
+    }
+    if count > 1 && delay.max > FRAME {
+        reasons.push("Aimbeast waits for the delay before every spawn, one bot after the other");
+    }
+    Some(delay)
+}
+
+/// Writes a bot with its movement profiles, and returns its name.
+fn write_bot(
+    name: &str,
+    bot: &Sourced<Bot>,
+    only_headshots: bool,
+    parts: &mut Parts,
+    report: &mut Report,
+) -> Result<String, Box<dyn Error>> {
+    let mut reasons = Vec::new();
+    let character = &bot.value.character;
+    let mut records = body_records(&character.hitbox, &mut reasons);
+    if character.hitbox.only_headshots && !only_headshots {
+        reasons.push("hits on the body count too, because not all bots ignore them");
+    }
+    records.extend(health_records(character));
+    records.extend(physics_records(&character.movement));
+    records.extend(movement::write(&bot.value, parts, report, &mut reasons)?);
+    if !bot.value.scores {
+        let multipliers = [
+            "KillScoreMultiplier",
+            "BodyHitScoreMultiplier",
+            "HeadshotScoreMultiplier",
+        ];
+        records.extend(multipliers.map(|name| (name, number(0.0))));
+    }
+    let name = parts.add(&BOT, name, &BOT_RECORDS, records)?;
+    let target = format!("{name}.{}", BOT.extension);
+    report.add_value(bot, Some(target), &reasons);
+    Ok(name)
+}
+
+/// Returns the records for the shape and size of a bot. A ball with a head is a
+/// capsule without a straight part, because only capsules have heads.
+fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+    reasons.push("the size of Aimbeast's shapes is an estimate, which may be off by a fifth");
+    let radius = number(hitbox.radius / BODY_RADIUS);
+    if hitbox.shape == Shape::Sphere && hitbox.head.is_none() {
+        return vec![
+            ("BotType", text("SPHERE")),
+            ("SphereRadiusMin", radius.clone()),
+            ("SphereRadiusMax", radius),
+        ];
+    }
+    match hitbox.shape {
+        Shape::Sphere => {}
+        Shape::Cylinder => reasons.push("a cylinder gets round ends"),
+        Shape::Box => reasons.push("a box becomes a capsule"),
+    }
+    let length = (hitbox.height - 2.0 * hitbox.radius) / CAPSULE_LENGTH;
+    if length < 0.0 {
+        reasons.push("a body that is wider than high becomes a ball");
+    }
+    let length = number(length.max(SHORTEST));
+    let mut records = vec![
+        ("BotType", text("CAPSULE")),
+        ("CapsuleRadiusMin", radius.clone()),
+        ("CapsuleRadiusMax", radius),
+        ("CapsuleHeightMin", length.clone()),
+        ("CapsuleHeightMax", length),
+    ];
+    if let Some(head) = hitbox.head {
+        let radius = number(head.radius / HEAD_RADIUS);
+        records.extend([
+            ("CapsuleHideHead?", Value::Bool(false)),
+            ("CapsuleHeadRadiusMin", radius.clone()),
+            ("CapsuleHeadRadiusMax", radius),
+            ("CapsuleHeadVerticalOffset", number(head.offset)),
+        ]);
+    }
+    records
+}
+
+/// Returns the records for the health of a bot. One that loses its health by
+/// itself has a life time instead.
+fn health_records(character: &Character) -> Vec<NamedValue> {
+    let gain = character.regeneration;
+    let mut records = vec![
+        ("Invincible?", Value::Bool(character.invincible)),
+        ("Health", number(character.health)),
+    ];
+    if gain < 0.0 {
+        records.extend([
+            ("LifeTime?", Value::Bool(true)),
+            ("LifeTime", number(character.health / -gain)),
+        ]);
+    }
+    if gain > 0.0 {
+        records.extend([
+            ("EnableHealthRegen?", Value::Bool(true)),
+            ("HealthRegenAmount", number(gain * HEALTH_INTERVAL)),
+            ("HealthRegenInterval", number(HEALTH_INTERVAL)),
+        ]);
+    }
+    records
+}
+
+/// Returns the records for what moves or stops a bot. Nothing pulls down a
+/// flying one.
+fn physics_records(movement: &Movement) -> Vec<NamedValue> {
+    let flies = movement.flight.is_some();
+    let gravity = if flies { 0.0 } else { movement.gravity };
+    vec![
+        ("JumpVelocity", number(movement.jump_speed)),
+        ("MovementSpeed", number(movement.speed)),
+        ("MovementAcceleration", number(movement.acceleration)),
+        ("GroundFriction", number(movement.friction)),
+        ("BrakingFriction", number(movement.braking_friction)),
+        ("BrakingDeceleration", number(movement.braking_deceleration)),
+        ("MaxStepHeight", number(movement.step_height)),
+        ("AirControl", number(movement.air_control)),
+        ("GravityScale", number(gravity)),
+        ("SpawnInAir?", Value::Bool(gravity == 0.0)),
+        ("ForceMaxAirAcceleration?", Value::Bool(flies)),
+    ]
+}

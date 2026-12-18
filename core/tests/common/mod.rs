@@ -1,7 +1,9 @@
 //! Checks that work for every two games.
 
+use std::collections::BTreeSet;
+
 use aimport_core::convert::convert;
-use aimport_core::games::Game;
+use aimport_core::games::{Game, NewScenario};
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::{Outcome, Report, UNHANDLED};
 
@@ -130,24 +132,32 @@ fn factor(report: &Report) -> f64 {
     })
 }
 
-/// Converts a file. The new file must be valid and have no oddities, and the
-/// writer must have reported every value of the model.
+/// Converts a file. The new files must be valid and have no oddities, no two may
+/// have the same name on Windows, and the writer must have reported every value
+/// of the model.
 pub fn check_conversion(
     source: &dyn Game,
     target: &dyn Game,
     file: &[u8],
-) -> Result<(Vec<u8>, Report), String> {
-    let (content, report) = convert(source, target, file, "File").map_err(|e| e.to_string())?;
-    let warnings = target.check(&content, target.extension());
-    let warnings = warnings.map_err(|e| e.to_string())?;
-    if !warnings.is_empty() {
-        return Err(format!("the new file has oddities: {warnings:?}"));
+) -> Result<(NewScenario, Report), String> {
+    let (new, report) = convert(source, target, file, "File").map_err(|e| e.to_string())?;
+    let parts = new.parts.iter().map(|part| (&part.content, part.extension));
+    for (content, extension) in parts.chain([(&new.content, target.extension())]) {
+        let warnings = target.check(content, extension);
+        let warnings = warnings.map_err(|e| e.to_string())?;
+        if !warnings.is_empty() {
+            return Err(format!("a .{extension} file has oddities: {warnings:?}"));
+        }
+    }
+    let names = new.parts.iter().map(|part| part.file_name().to_lowercase());
+    if names.collect::<BTreeSet<_>>().len() < new.parts.len() {
+        return Err("two files have the same name".to_owned());
     }
     let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
     if reasons.any(|reason| *reason == UNHANDLED) {
         return Err(format!("the writer left out a value:\n{report}"));
     }
-    Ok((content, report))
+    Ok((new, report))
 }
 
 /// Converts a file to another game and back. Every value whose settings were
@@ -159,10 +169,11 @@ pub fn check_round_trip(source: &dyn Game, other: &dyn Game, file: &[u8]) -> Res
         result.map(|(scenario, _)| fields(&scenario))
     };
     let (there, report) = check_conversion(source, other, file)?;
+    let there = there.content;
     let (back, report_back) = check_conversion(other, source, &there)?;
     let values = read(source, file)?.into_iter();
     let between = read(other, &there)?.into_iter();
-    let after = read(source, &back)?.into_iter();
+    let after = read(source, &back.content)?.into_iter();
     let scale = factor(&report) * factor(&report_back);
     let mut kept = 0;
     for ((before, between), after) in values.zip(between).zip(after) {

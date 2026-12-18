@@ -121,7 +121,12 @@ const CHANGES: &[(&str, Change)] = &[
 /// Writes a scenario as a file of a game.
 fn write(game: &dyn Game, scenario: &Scenario) -> Vec<u8> {
     let content = game.write(scenario, &mut Report::default());
-    content.expect("the scenario can be written")
+    content.expect("the scenario can be written").content
+}
+
+/// Tells whether a name is the same, or also has the name of the scenario.
+fn is_name(found: &str, name: &str) -> bool {
+    found == name || found == format!("Scenario - {name}")
 }
 
 /// Calls a check with every two games, and with each game twice.
@@ -143,16 +148,22 @@ fn basic_settings_are_kept() {
         scenario.kill_limit.value = Some(20.0);
         scenario.multipliers.accuracy.value = 1.0;
         let file = write(source, &scenario);
-        let (content, _) = common::check_conversion(source, target, &file).expect(pair);
-        let (found, _) = target.read(&content, "File").expect(pair);
+        let (new, _) = common::check_conversion(source, target, &file).expect(pair);
+        let (found, _) = target.read(&new.content, "File").expect(pair);
         assert_eq!(found.time_limit.value, 45.0, "{pair}");
         assert_eq!(found.time_scale.value, 0.75, "{pair}");
         assert_eq!(found.kill_limit.value, Some(20.0), "{pair}");
         assert_eq!(found.points.per_kill.value, 10.0, "{pair}");
         assert_eq!(found.multipliers.accuracy.value, 1.0, "{pair}");
-        assert_eq!(found.character.value, "Character", "{pair}");
+        assert!(is_name(&found.character.value, "Character"), "{pair}");
         assert_eq!(found.map.value, "Map", "{pair}");
-        assert_eq!(found.bots.value, scenario.bots.value, "{pair}");
+        let bots = &scenario.bots.value;
+        assert_eq!(found.bots.value.count, bots.count, "{pair}");
+        assert_eq!(found.bots.value.kinds.len(), bots.kinds.len(), "{pair}");
+        for (found, bot) in found.bots.value.kinds.iter().zip(&bots.kinds) {
+            assert!(is_name(&found.name, &bot.name), "{pair}");
+            assert_eq!(found.weight, bot.weight, "{pair}");
+        }
     });
 }
 

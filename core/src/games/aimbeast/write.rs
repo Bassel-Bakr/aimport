@@ -5,9 +5,17 @@
 //! (docs/aimbeast-scen-format.md, section 7). Records that no rule sets have a
 //! value that real files use or that turns the feature off.
 
-use super::format::{FString, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value};
+use std::error::Error;
+
+use super::bots::{self, NewBots};
+use super::characters;
+use super::format::{FString, StructArray, Tag, TagValue, Value};
+use super::parts::{NamedValue, Parts, encode, number, text};
+use super::schema::SCENARIO;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
-use crate::model::{BotKind, Multipliers, Points, Scenario as Model, Sourced};
+use crate::games::NewScenario;
+use crate::model::profiles::Range;
+use crate::model::{Multipliers, Points, Scenario as Model, Sourced};
 use crate::report::{NO_POINTS, Report};
 
 /// Factors that can make points whole, smallest first.
@@ -33,38 +41,46 @@ const EVENT_GUID: [u8; 16] = 0xb049_fbc3_65b9_9c49_9a85_d08f_e83e_1915_u128.to_b
 /// Identifier of the effect struct.
 const EFFECT_GUID: [u8; 16] = 0x0afd_4a4e_913b_0c4a_a494_5a3b_d8a4_3a8b_u128.to_be_bytes();
 
-/// Writes a scenario and reports what each value became.
-pub(super) fn write(model: &Model, report: &mut Report) -> SaveObject {
+/// Writes a scenario with the files that it needs, and reports what each value
+/// became.
+pub(super) fn write(model: &Model, report: &mut Report) -> Result<NewScenario, Box<dyn Error>> {
+    let mut parts = Parts::new(&model.name.value);
     let score = Score::new(model, report);
+    let character = convert_character(model, &mut parts, report)?;
+    let bots = bots::write(model, &mut parts, report)?;
     let records = [
-        session_records(model, report),
-        bot_records(model, report),
-        spawn_records(),
+        session_records(model, &character, &bots, report),
+        bot_records(&bots),
+        spawn_records(&bots),
         score.records(model),
         movement_score_records(),
-        player_records(),
-        end_records(model, report),
+        player_records(model),
+        end_records(model, &bots, report),
         score.event_records(),
     ];
-    SaveObject {
-        header: SaveHeader::default(),
-        records: records
-            .into_iter()
-            .flatten()
-            .map(|(name, value)| Record {
-                name: name.into(),
-                value,
-            })
-            .collect(),
-    }
+    Ok(NewScenario {
+        content: encode(&SCENARIO, records.concat())?,
+        parts: parts.into_files(),
+    })
 }
 
-/// A record's name and value.
-type NamedValue = (&'static str, Value);
-
-/// Builds a text value.
-fn text(text: &str) -> Value {
-    Value::Str(text.into())
+/// Writes the player, if there is more than a name, and returns the name of the
+/// character.
+fn convert_character(
+    model: &Model,
+    parts: &mut Parts,
+    report: &mut Report,
+) -> Result<String, Box<dyn Error>> {
+    let (name, reasons) = match &model.player {
+        Some(player) => (characters::write(player, parts, report)?, [].as_slice()),
+        None => (
+            model.character.value.clone(),
+            ["characters are not converted yet, so Aimbeast needs one with this name"].as_slice(),
+        ),
+    };
+    let target = format!("CharacterProfile = {name}");
+    report_value(report, &model.character, target, reasons);
+    Ok(name)
 }
 
 /// Reports a value that became something in Aimbeast.
@@ -99,7 +115,12 @@ fn kill_limit(model: &Model) -> Sourced<Option<f64>> {
 }
 
 /// Builds the records about the session, the character and the map.
-fn session_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
+fn session_records(
+    model: &Model,
+    character: &str,
+    bots: &NewBots,
+    report: &mut Report,
+) -> Vec<NamedValue> {
     let time_limit = time_limit(model);
     let time_scale = model.time_scale.value as f32;
     report_time_limit(model, time_limit, report);
@@ -107,23 +128,21 @@ fn session_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
     report_value(report, &model.time_scale, target, &[]);
     let kill_limit = report_kill_limit(model, report);
     let headshots = &model.points.only_headshots;
-    let target = format!("OnlyHeadshot? = {}", headshots.value);
+    let only_headshots = headshots.value || bots.only_headshots;
+    let target = format!("OnlyHeadshot? = {only_headshots}");
     report.add_value(headshots, Some(target), &[]);
     let reason = "Aimbeast names a scenario after its file";
     report.add_value(&model.name, None, &[reason]);
-    let target = format!("CharacterProfile = {}", model.character.value);
-    let reason = "characters are not converted yet, so Aimbeast needs one with this name";
-    report_value(report, &model.character, target, &[reason]);
     let target = format!("Map = {}", model.map.value);
     let reason = "maps are not converted yet, so Aimbeast needs one with this name";
     report_value(report, &model.map, target, &[reason]);
     vec![
         ("ScenarioType", text("CLICKING")),
         ("Difficulty", text("MEDIUM")),
-        ("CharacterProfile", text(&model.character.value)),
+        ("CharacterProfile", text(character)),
         ("TimeScale", Value::Float(time_scale)),
         ("GravityMultiplier", Value::Float(1.0)),
-        ("OnlyHeadshot?", Value::Bool(headshots.value)),
+        ("OnlyHeadshot?", Value::Bool(only_headshots)),
         ("InfiniteTime?", Value::Bool(model.infinite_time.value)),
         ("TimeLimit", Value::Float(time_limit)),
         ("KillLimit?", Value::Bool(kill_limit.is_some())),
@@ -166,39 +185,29 @@ fn report_kill_limit(model: &Model, report: &mut Report) -> Option<f32> {
 }
 
 /// Builds the records that name the bots.
-fn bot_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
-    let count = model.bots.value.count;
-    let bots = &model.bots.value.kinds;
-    let names: Vec<_> = bots.iter().map(|bot| bot.name.as_str()).collect();
-    let target = format!("BotNumber = {count}, Bots = {}", names.join(", "));
-    let reason = "bots are not converted yet, so Aimbeast needs ones with these names";
-    report_value(report, &model.bots, target, &[reason]);
-    let weight = |bot: &BotKind| bot.weight as f32;
+fn bot_records(bots: &NewBots) -> Vec<NamedValue> {
+    let names = bots.names.iter().map(|name| FString::from(name.as_str()));
     vec![
-        (
-            "Bots",
-            Value::Strs(names.into_iter().map(FString::from).collect()),
-        ),
-        (
-            "BotsWeight",
-            Value::Floats(bots.iter().map(weight).collect()),
-        ),
-        ("BotNumber", Value::Int(count)),
+        ("Bots", Value::Strs(names.collect())),
+        ("BotsWeight", Value::Floats(bots.weights.clone())),
+        ("BotNumber", Value::Int(bots.count)),
     ]
 }
 
-/// Builds the records about spawning: at once, and without a special order.
-fn spawn_records() -> Vec<NamedValue> {
+/// Builds the records about spawning. The delay does not count for the first
+/// bot.
+fn spawn_records(bots: &NewBots) -> Vec<NamedValue> {
+    let delay = bots.delay.unwrap_or(Range::new(0.25, 0.25));
     vec![
         ("SpawningSystem", text("NORMAL")),
-        ("CustomSpawnDelay?", Value::Bool(false)),
-        ("CustomSpawnDelay", Value::Float(0.25)),
-        ("CustomSpawnDelayMax", Value::Float(0.25)),
-        ("SkipFirstSpawnDelay?", Value::Bool(false)),
+        ("CustomSpawnDelay?", Value::Bool(bots.delay.is_some())),
+        ("CustomSpawnDelay", number(delay.min)),
+        ("CustomSpawnDelayMax", number(delay.max)),
+        ("SkipFirstSpawnDelay?", Value::Bool(bots.delay.is_some())),
         ("Enable Spawn Bots Threshold?", Value::Bool(false)),
         ("Spawn Bots Threshold", Value::Float(0.0)),
         ("SpawnInOrderID?", Value::Bool(false)),
-        ("SpawnInOrderBots?", Value::Bool(false)),
+        ("SpawnInOrderBots?", Value::Bool(bots.in_turn)),
         ("CycleBotProfiles?", Value::Bool(false)),
         ("OnBotCycleFinished", text("RESET CYCLE")),
         ("DisableSpawnOverlapProtection?", Value::Bool(false)),
@@ -275,7 +284,7 @@ impl Score {
         };
         report.add_value(&points.per_second_left, None, &[reason]);
         let per_kill = points.per_kill.clone().with(&points.by_lifetime);
-        let [per_body_hit, per_headshot] = hit_points(points);
+        let [per_body_hit, per_headshot] = hit_points(model);
         let per_miss = &model.losses.per_miss;
         let factor = convert_factor([&per_kill, &per_body_hit, &per_headshot], per_miss, report);
         let mut scale = |name: &str, points: &Sourced<f64>, reasons: &[&'static str]| {
@@ -345,10 +354,25 @@ fn gives_other_points(points: &Points) -> bool {
 }
 
 /// Returns the points for hits on the body and the head, which include the
-/// points for the damage of such a hit.
-fn hit_points(points: &Points) -> [Sourced<f64>; 2] {
-    let damage = points.hit_damage.map(|hit| [hit.body, hit.head]);
-    let [body, head] = damage.unwrap_or([1.0, 1.0]);
+/// points for the damage of such a hit. If that varies, the new weapon decides.
+fn hit_points(model: &Model) -> [Sourced<f64>; 2] {
+    let points = &model.points;
+    let weapon = characters::first_weapon(model);
+    let bullets = weapon.map_or(1.0, characters::merged_bullets);
+    let damage = points.hit_damage.or(weapon.map(|weapon| weapon.damage));
+    let damage = damage.map_or([1.0; 2], |hit| [hit.body, hit.head]);
+    let [body, head] = damage.map(|damage| damage * bullets);
+    let caveat = match (points.hit_damage, weapon) {
+        (Some(_), _) if bullets == 1.0 => None,
+        (Some(_), _) => Some("a hit scores for all bullets of a shot, which are one here"),
+        (None, Some(_)) => Some(
+            "the player's hits do not all do one known damage, so each scores like a close one of \
+             the first weapon",
+        ),
+        (None, None) => {
+            Some("the player's hits do not all do one known damage, so each hit counts as 1 damage")
+        }
+    };
     let add_damage = |hit: &Sourced<f64>, amount: f64| {
         let per_damage = &points.per_damage;
         if per_damage.value == 0.0 {
@@ -356,11 +380,7 @@ fn hit_points(points: &Points) -> [Sourced<f64>; 2] {
         }
         let mut hit = hit.clone().with(per_damage);
         hit.value += per_damage.value * amount;
-        if damage.is_none() {
-            let caveat = "the player's hits do not all do one known damage, so each hit counts as 1 \
-                          damage";
-            hit = hit.caveat(caveat);
-        }
+        hit = caveat.into_iter().fold(hit, Sourced::caveat);
         if points.capped_damage.value {
             let caveat = "the hit that kills scores in full, not only for the health that was left";
             hit = hit.with(&points.capped_damage).caveat(caveat);
@@ -498,11 +518,13 @@ fn movement_score_records() -> Vec<NamedValue> {
     ]
 }
 
-/// Builds the records about the player. They leave movement to the character
-/// and do not limit the field of view.
-fn player_records() -> Vec<NamedValue> {
+/// Builds the records about the player, who may be unable to move. They do not
+/// limit the field of view.
+fn player_records(model: &Model) -> Vec<NamedValue> {
+    let player = model.player.as_ref();
+    let is_still = player.is_some_and(|player| characters::is_still(&player.value));
     vec![
-        ("DisablePlayerMovement?", Value::Bool(false)),
+        ("DisablePlayerMovement?", Value::Bool(is_still)),
         ("DisableThirdPerson?", Value::Bool(true)),
         ("RandomizeInitialPlayerSpawnPoint", Value::Bool(false)),
         ("FixedHFOVRange?", Value::Bool(false)),
@@ -513,7 +535,7 @@ fn player_records() -> Vec<NamedValue> {
 
 /// Builds the records that can end a run, except for the limits of the time and
 /// kills, and the spawn group of each bot.
-fn end_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
+fn end_records(model: &Model, bots: &NewBots, report: &mut Report) -> Vec<NamedValue> {
     let misses = &model.miss_limit;
     let target = misses
         .value
@@ -525,7 +547,7 @@ fn end_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
     report.add_value(&model.time_per_kill, None, &[reason]);
     let on_death = convert_player_lives(&model.player_lives, report);
     let miss_count = misses.value.unwrap_or(1.0).ceil() as f32;
-    let groups = vec![1; model.bots.value.kinds.len()];
+    let groups = vec![1; bots.names.len()];
     vec![
         ("EnableTimeCap?", Value::Bool(false)),
         ("TimeCap", Value::Float(60.0)),

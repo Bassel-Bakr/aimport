@@ -1,0 +1,808 @@
+//! Tests for the conversion of the player, the weapons and the bots from KovaaKs
+//! to Aimbeast, one rule at a time.
+
+use super::*;
+use crate::games::aimbeast::Aimbeast;
+use crate::games::aimbeast::format::{Container, SaveObject, Value};
+use crate::games::aimbeast::schema::CLASSES;
+use crate::games::kovaaks::Kovaaks;
+
+/// Settings of every scenario here.
+const TOP: &str = "Name=Box\nPlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
+
+/// A player with a weapon, and a bot that moves to both sides.
+const PROFILES: &str = "\
+    [Character Profile]\nName=Me\nWeaponProfileNames=Gun;;\n\
+    [Weapon Profile]\nName=Gun\n\
+    [Bot Profile]\nName=A\nCharacterProfile=Body\nDodgeProfileNames=Dodge\n\
+    [Character Profile]\nName=Body\nMaxSpeed=500\n\
+    [Dodge Profile]\nName=Dodge\n";
+
+/// The files of a converted scenario.
+struct Files {
+    /// The scenario.
+    scenario: SaveObject,
+    /// The other files with their names.
+    parts: Vec<(String, SaveObject)>,
+    /// What became of every setting.
+    report: Report,
+}
+
+impl Files {
+    /// Returns a file by its name.
+    #[track_caller]
+    fn part(&self, name: &str) -> &SaveObject {
+        let mut parts = self.parts.iter();
+        let part = parts.find(|(found, _)| found == name);
+        &part.expect("the file is there").1
+    }
+
+    /// Returns the names of all files.
+    fn names(&self) -> Vec<&str> {
+        self.parts.iter().map(|(name, _)| name.as_str()).collect()
+    }
+
+    /// Asserts the values of some records of a file. An empty name stands for
+    /// the scenario.
+    #[track_caller]
+    fn assert_records(&self, name: &str, expected: &[(&str, Value)]) {
+        let file = match name {
+            "" => &self.scenario,
+            name => self.part(name),
+        };
+        for (key, expected) in expected {
+            let mut records = file.records.iter();
+            let record = records.find(|record| record.name.to_string() == *key);
+            let found = &record.expect("the record is there").value;
+            assert_eq!(found, expected, "{key} in {}", self.report);
+        }
+    }
+
+    /// Asserts that a section has one entry, with this outcome and a reason with
+    /// a text.
+    #[track_caller]
+    fn assert_section(&self, section: &str, outcome: Outcome, reason: &str) {
+        assert_entry(&self.report, section, outcome, reason);
+    }
+}
+
+/// Decodes an Aimbeast file.
+fn decode(extension: &str, content: &[u8]) -> SaveObject {
+    let mut classes = CLASSES.iter();
+    let class = classes.find(|class| class.extension == extension);
+    let class = class.expect("the kind of file is known");
+    let container = Container::read(content).expect("the new file is valid");
+    SaveObject::decode(&container.payload, class).expect("the new file is valid")
+}
+
+/// Converts settings and sections.
+fn convert(settings: &str, sections: &str) -> Files {
+    let text = format!("{TOP}{settings}\n{sections}[Map Data]\nreflex map version 8");
+    let result = crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File");
+    let (new, report) = result.expect("the needed names are there");
+    let parts = new.parts.iter();
+    Files {
+        scenario: decode("scen", &new.content),
+        parts: parts
+            .map(|part| (part.file_name(), decode(part.extension, &part.content)))
+            .collect(),
+        report,
+    }
+}
+
+/// Converts the common profiles, after adding settings to the one with a name.
+fn convert_with(name: &str, settings: &str) -> Files {
+    convert("", &with(PROFILES, name, settings))
+}
+
+/// Adds settings to the section with a name.
+#[track_caller]
+fn with(sections: &str, name: &str, settings: &str) -> String {
+    let line = format!("\nName={name}\n");
+    assert!(sections.contains(&line), "{name}");
+    sections.replace(&line, &format!("{line}{settings}\n"))
+}
+
+/// Builds a number value.
+fn float(number: f32) -> Value {
+    Value::Float(number)
+}
+
+/// Builds a text value.
+fn text(text: &str) -> Value {
+    Value::Str(text.into())
+}
+
+/// Builds a value with several texts.
+fn texts(texts: &[&str]) -> Value {
+    Value::Strs(texts.iter().map(|text| (*text).into()).collect())
+}
+
+/// Builds a true or false value.
+const fn flag(flag: bool) -> Value {
+    Value::Bool(flag)
+}
+
+/// Every file has the scenario's name, and the others refer to it by that.
+#[test]
+fn files_refer_to_each_other() {
+    let files = convert("", PROFILES);
+    let names = [
+        "Box - Gun.weap",
+        "Box - Me.char",
+        "Box - Dodge.lmp",
+        "Box - A.bot",
+    ];
+    assert_eq!(files.names(), names);
+    for name in names {
+        files.assert_records(name, &[("GameVersion", float(1.8))]);
+    }
+    let expected = [
+        ("CharacterProfile", text("Box - Me")),
+        ("Bots", texts(&["Box - A"])),
+    ];
+    files.assert_records("", &expected);
+    files.assert_records("Box - Me.char", &[("Weapon", text("Box - Gun"))]);
+    let expected = [
+        ("MovementProfile01", text("Box - Dodge")),
+        ("MovementProfile02", text("FAST STRAFES 01")),
+        ("MovementProfilesCount", float(1.0)),
+        ("SwapMovementProfiles?", flag(false)),
+        ("CanShoot?", flag(false)),
+        ("Weapon", text("PISTOL")),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+}
+
+/// A ball with the radius 32 has the size 1, and other shapes become capsules.
+#[test]
+fn bodies_are_converted() {
+    let head = "MainBBHasHead=true\nMainBBHeadRadius=50\nMainBBHeadOffset=-7";
+    for (body, reason, expected) in [
+        (
+            "MainBBType=Spheroid\nMainBBRadius=16\nMainBBHeight=500".to_owned(),
+            "the size of Aimbeast's shapes is an estimate",
+            vec![
+                ("BotType", text("SPHERE")),
+                ("SphereRadiusMin", float(0.5)),
+                ("SphereRadiusMax", float(0.5)),
+            ],
+        ),
+        (
+            "MainBBType=Cylindrical\nMainBBRadius=32\nMainBBHeight=192".to_owned(),
+            "a cylinder gets round ends",
+            vec![
+                ("BotType", text("CAPSULE")),
+                ("CapsuleRadiusMin", float(1.0)),
+                ("CapsuleHeightMax", float(2.0)),
+                ("CapsuleHideHead?", flag(true)),
+            ],
+        ),
+        (
+            "MainBBType=Cuboid\nMainBBRadius=64\nMainBBHeight=64".to_owned(),
+            "a box becomes a capsule; a body that is wider than high becomes a ball",
+            vec![
+                ("BotType", text("CAPSULE")),
+                ("CapsuleRadiusMax", float(2.0)),
+                ("CapsuleHeightMin", float(0.02)),
+            ],
+        ),
+        (
+            format!("MainBBType=Spheroid\nMainBBRadius=32\n{head}"),
+            "",
+            vec![
+                ("BotType", text("CAPSULE")),
+                ("CapsuleHeightMin", float(0.02)),
+                ("CapsuleHideHead?", flag(false)),
+                ("CapsuleHeadRadiusMin", float(2.0)),
+                ("CapsuleHeadRadiusMax", float(2.0)),
+                ("CapsuleHeadVerticalOffset", float(-7.0)),
+            ],
+        ),
+    ] {
+        let files = convert_with("Body", &body);
+        files.assert_records("Box - A.bot", &expected);
+        files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+    }
+}
+
+/// A bot that loses health has a life time, and one can be invincible by itself
+/// or like all others.
+#[test]
+fn health_is_converted() {
+    let files = convert_with("Body", "MaxHealth=300\nHealthRegenPerSec=-60");
+    let expected = [
+        ("Health", float(300.0)),
+        ("LifeTime?", flag(true)),
+        ("LifeTime", float(5.0)),
+        ("EnableHealthRegen?", flag(false)),
+        ("Invincible?", flag(false)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let files = convert_with("Body", "HealthRegenPerSec=10\nInvincibleBots=true");
+    let expected = [
+        ("LifeTime?", flag(false)),
+        ("EnableHealthRegen?", flag(true)),
+        ("HealthRegenAmount", float(5.0)),
+        ("HealthRegenInterval", float(0.5)),
+        ("Invincible?", flag(true)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let files = convert("InvincibleBots=true\nInvinciblePlayer=true", PROFILES);
+    files.assert_records("Box - A.bot", &[("Invincible?", flag(true))]);
+    files.assert_records("Box - Me.char", &[("Invincible?", flag(true))]);
+}
+
+/// Speeds and other movement numbers stay the same.
+#[test]
+fn movement_numbers_are_kept() {
+    let numbers = "MaxSpeed=700\nAcceleration=5000\nFriction=4\nBrakingFrictionFactor=1\n\
+                   BrakingDeceleration=100\nAirControl=0.5\nGravity=2\nStepUpHeight=30\n";
+    let jump = "JumpVelocityMin=600\nJumpVelocityMax=900";
+    let body = PROFILES.replace("MaxSpeed=500", &format!("{numbers}{jump}"));
+    let files = convert("", &body);
+    let expected = [
+        ("MovementSpeed", float(700.0)),
+        ("MovementAcceleration", float(5000.0)),
+        ("GroundFriction", float(4.0)),
+        ("BrakingFriction", float(1.0)),
+        ("BrakingDeceleration", float(100.0)),
+        ("AirControl", float(0.5)),
+        ("GravityScale", float(2.0)),
+        ("MaxStepHeight", float(30.0)),
+        ("JumpVelocity", float(900.0)),
+        ("SpawnInAir?", flag(false)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let reason = "the height of its jumps varies";
+    files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+    let files = convert_with("Body", "JumpVelocity=500");
+    files.assert_records("Box - A.bot", &[("JumpVelocity", float(500.0))]);
+}
+
+/// A bot that cannot move needs no movement profile.
+#[test]
+fn static_bots_have_no_movement_profile() {
+    let still = PROFILES.replace("MaxSpeed=500", "MaxSpeed=0");
+    let told = with(PROFILES, "A", "NoDodging=true");
+    for sections in [still, told] {
+        let files = convert("", &sections);
+        assert_eq!(files.parts.len(), 3);
+        let expected = [
+            ("EnableBotMovement?", flag(false)),
+            ("MovementProfile01", text("FAST STRAFES 01")),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        let reason = "nothing in the new scenario needs them";
+        files.assert_section("[Dodge Profile] 1 not used", Outcome::NotConverted, reason);
+    }
+}
+
+/// The times for each direction are converted with their factors.
+#[test]
+fn directions_are_converted() {
+    let sideways = "MinLRTimeChange=0.5\nMaxLRTimeChange=1\nRightStrafeTimeMult=2\n\
+                    StrafeSwapMinPause=0.1\nStrafeSwapMaxPause=0.2";
+    let files = convert_with("Dodge", sideways);
+    let expected = [
+        ("LeftMinTime", float(0.5)),
+        ("LeftMaxTime", float(1.0)),
+        ("RightMinTime", float(1.0)),
+        ("RightMaxTime", float(2.0)),
+        ("LeftWeight", float(1.0)),
+        ("ForwardWeight", float(0.0)),
+        ("ForcedLR?", flag(true)),
+        ("ForcedFB?", flag(false)),
+        ("CanJump?", flag(false)),
+    ];
+    files.assert_records("Box - Dodge.lmp", &expected);
+    let expected = [
+        ("EnableBotMovement?", flag(true)),
+        ("EnableMovement/FlyDodgeCooldown", flag(true)),
+        ("Movement/FlyDodgeCooldownMin", float(0.1)),
+        ("Movement/FlyDodgeCooldownMax", float(0.2)),
+        ("KeepDistanceFromPlayer?", flag(false)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let forward = "ToggleLeftRight=false\nToggleForwardBack=true\nMinFBTimeChange=2\n\
+                   MaxFBTimeChange=1\nBackTimeMult=0.5\nMinTargetDistance=300\n\
+                   MaxTargetDistance=800";
+    let files = convert_with("Dodge", forward);
+    let expected = [
+        ("ForwardMinTime", float(1.0)),
+        ("ForwardMaxTime", float(2.0)),
+        ("BackMinTime", float(0.5)),
+        ("BackMaxTime", float(1.0)),
+        ("LeftWeight", float(0.0)),
+        ("ForcedLR?", flag(false)),
+        ("ForcedFB?", flag(true)),
+    ];
+    files.assert_records("Box - Dodge.lmp", &expected);
+    let expected = [
+        ("EnableMovement/FlyDodgeCooldown", flag(false)),
+        ("KeepDistanceFromPlayer?", flag(true)),
+        ("DistanceFromPlayerMin", float(300.0)),
+        ("DistanceFromPlayerMax", float(800.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+}
+
+/// Jumps belong to the movement profile, and need some strength.
+#[test]
+fn jumps_are_converted() {
+    let jumps = "JumpFrequency=0.7\nMinJumpTime=0.5\nMaxJumpTime=1.5";
+    let files = convert_with("Dodge", jumps);
+    let expected = [
+        ("CanJump?", flag(true)),
+        ("JumpTimer", float(1.0)),
+        ("JumpChance", float(0.7)),
+    ];
+    files.assert_records("Box - Dodge.lmp", &expected);
+    let weak = with(PROFILES, "Dodge", jumps);
+    let weak = with(&weak, "Body", "JumpVelocityMin=0\nJumpVelocityMax=0");
+    let files = convert("", &weak);
+    files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
+    let crouching = with(PROFILES, "Dodge", "CrouchOnGroundFrequency=1");
+    let files = convert("", &with(&crouching, "Body", "CanCrouch=true"));
+    let reason = "crouching is not converted yet";
+    files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+}
+
+/// A flying bot has no weight, and swings up and down if it does both.
+#[test]
+fn flight_is_converted() {
+    let body = "IsFlyer=true\nFlightVelocityUp=300\nFlightVelocityDown=400\n\
+                FlightAccelUp=1000\nFlightAccelDown=2000\nBrakingDeceleration=3000";
+    let flyer = with(PROFILES, "Body", body);
+    let files = convert("", &flyer);
+    let level = [
+        ("GravityScale", float(0.0)),
+        ("SpawnInAir?", flag(true)),
+        ("ForceMaxAirAcceleration?", flag(true)),
+        ("Fly System", text("DISABLED")),
+    ];
+    files.assert_records("Box - A.bot", &level);
+    let swing = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=1\nToggleUpDownMaxTime=2\n\
+                 UpDownSwapPauseMinTime=0.5\nUpDownSwapPauseMaxTime=0.6";
+    let files = convert("", &with(&flyer, "Dodge", swing));
+    let expected = [
+        ("GravityScale", float(0.0)),
+        ("Fly System", text("V2 (LMP)")),
+        ("FlyUpMinTime", float(1.0)),
+        ("FlyUpMaxTime", float(2.0)),
+        ("FlyDownMinTime", float(1.0)),
+        ("FlyUpSpeed", float(300.0)),
+        ("FlyDownSpeed", float(400.0)),
+        ("FlyUpAcceleration", float(1000.0)),
+        ("FlyDownAcceleration", float(2000.0)),
+        ("FlyUpDeceleration", float(3000.0)),
+        ("Movement/FlyDodgeCooldownMin", float(0.5)),
+        ("Movement/FlyDodgeCooldownMax", float(0.6)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let both = "JumpFrequency=0.5\nCrouchInAirFrequency=0.5\nMinJumpTime=1\nMaxJumpTime=2\n\
+                MinCrouchTime=3\nMaxCrouchTime=4";
+    let files = convert("", &with(&flyer, "Dodge", both));
+    let expected = [
+        ("Fly System", text("V2 (LMP)")),
+        ("FlyUpMaxTime", float(2.0)),
+        ("FlyDownMaxTime", float(4.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let reason = "in turn instead of by chance";
+    files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+    let files = convert("", &with(&flyer, "Dodge", "JumpFrequency=0.5"));
+    files.assert_records("Box - A.bot", &level);
+    files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
+    let reason = "stays at its height";
+    files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+}
+
+/// A jetpack starts where the bot would jump.
+#[test]
+fn jetpacks_are_converted() {
+    let body = "HasJetpack=true\nJetpackThrust=5000\nJetpackMaxZVelocity=350\nGravity=2";
+    let jetpack = with(PROFILES, "Body", body);
+    let files = convert("", &with(&jetpack, "Dodge", "JumpFrequency=0.8"));
+    let expected = [
+        ("Fly System", text("JETPACK")),
+        ("GravityScale", float(2.0)),
+        ("JetpackActivationIntervalMin", float(0.3)),
+        ("JetpackForceDurationMax", float(0.6)),
+        ("JetpackActivationChance", float(0.8)),
+        ("JetpackForceMin", float(5000.0)),
+        ("JetpackForceMax", float(5000.0)),
+        ("JetpackMaxSpeed", float(350.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
+    let reason = "how the jetpack starts and stops is an estimate";
+    files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+    let files = convert("", &jetpack);
+    files.assert_records("Box - A.bot", &[("Fly System", text("DISABLED"))]);
+}
+
+/// Several movement profiles keep their weights and their order.
+#[test]
+fn movement_profiles_are_swapped() {
+    let settings = "DodgeProfileNames=Dodge;Other;Never\nDodgeProfileWeights=1;3;0\n\
+                    DodgeProfileMinChangeTime=2\nDodgeProfileMaxChangeTime=4";
+    let bot = PROFILES.replace("DodgeProfileNames=Dodge", settings);
+    let other = "[Dodge Profile]\nName=Other\nMinTargetDistance=100\n";
+    let files = convert("", &format!("{bot}{other}"));
+    let expected = [
+        ("MovementProfilesCount", float(2.0)),
+        ("MovementProfile01", text("Box - Dodge")),
+        ("MovementProfile02", text("Box - Other")),
+        ("MovementProfileWeight01", float(1.0)),
+        ("MovementProfileWeight02", float(3.0)),
+        ("SwapMovementProfiles?", flag(true)),
+        ("CycleMovementProfiles?", flag(false)),
+        ("SwapProfileTimeMin", float(2.0)),
+        ("SwapProfileTimeMax", float(4.0)),
+        ("DistanceFromPlayerMin", float(100.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let reason = "are the same for all its movement profiles";
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+    let in_order = with(&bot, "A", "RandomizeDodgeProfiles=false");
+    let files = convert("", &format!("{in_order}{other}"));
+    let expected = [("CycleMovementProfiles?", flag(true))];
+    files.assert_records("Box - A.bot", &expected);
+}
+
+/// Only the ten most common movement profiles have a place.
+#[test]
+fn rare_movement_profiles_are_left_out() {
+    let names: Vec<_> = (1..=11).map(|it| format!("D{it}")).collect();
+    let names = names.join(";");
+    let settings = format!("DodgeProfileNames={names}\nDodgeProfileWeights=2;1;2");
+    let mut sections = PROFILES.replace("DodgeProfileNames=Dodge", &settings);
+    for number in 1..=11 {
+        sections += &format!("[Dodge Profile]\nName=D{number}\nMinLRTimeChange=0.{number}\n");
+    }
+    let files = convert("", &sections);
+    let expected = [
+        ("MovementProfilesCount", float(10.0)),
+        ("MovementProfile01", text("Box - D1")),
+        ("MovementProfile10", text("Box - D10")),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let reason = "at most 10 movement profiles";
+    files.assert_section("[Dodge Profile] D11", Outcome::NotConverted, reason);
+}
+
+/// Bots that take turns stay in order only if the scenario has one slot and the
+/// weights do not matter.
+#[test]
+fn rotations_are_converted() {
+    let rotation = "[Bot Rotation Profile]\nName=Turns\nProfileNames=A;B;A\n";
+    let sections = format!("{PROFILES}[Bot Profile]\nName=B\nCharacterProfile=Body\n{rotation}");
+    let files = convert("AddedBots=Turns.rot", &sections);
+    let expected = [
+        ("Bots", texts(&["Box - A", "Box - B", "Box - A"])),
+        ("SpawnInOrderBots?", flag(true)),
+        ("BotNumber", Value::Int(1)),
+        ("BotsGroups", Value::Ints(vec![1; 3])),
+    ];
+    files.assert_records("", &expected);
+    assert_eq!(files.names().len(), 5);
+    let random = with(&sections, "Turns", "Randomized=true\nProfileWeights=1;3;0");
+    let files = convert("AddedBots=Turns.rot;A.bot", &random);
+    let expected = [
+        ("Bots", texts(&["Box - A", "Box - B"])),
+        ("BotsWeight", Value::Floats(vec![1.25, 0.75])),
+        ("SpawnInOrderBots?", flag(false)),
+        ("BotNumber", Value::Int(2)),
+    ];
+    files.assert_records("", &expected);
+    let reason = "the number of each bot varies";
+    files.assert_section(
+        "[Bot Rotation Profile] Turns",
+        Outcome::Approximated,
+        reason,
+    );
+    for (bots, change) in [
+        ("AddedBots=Turns.rot;A.bot", ""),
+        ("AddedBots=Turns.rot", "ProfileWeights=1;3;1"),
+    ] {
+        let files = convert(bots, &with(&sections, "Turns", change));
+        files.assert_records("", &[("SpawnInOrderBots?", flag(false))]);
+        let reason = "not in turn";
+        files.assert_section(
+            "[Bot Rotation Profile] Turns",
+            Outcome::Approximated,
+            reason,
+        );
+    }
+}
+
+/// Bots that cannot be hit are left out with their slots, unless there are no
+/// others.
+#[test]
+fn helpers_are_left_out() {
+    let helper = "[Bot Profile]\nName=B\nUntargetable=true\nCharacterProfile=Body\n";
+    let sections = format!("{PROFILES}{helper}");
+    let files = convert("AddedBots=A.bot;B.bot;B.bot;A.bot", &sections);
+    let expected = [("Bots", texts(&["Box - A"])), ("BotNumber", Value::Int(2))];
+    files.assert_records("", &expected);
+    let reason = "this helper is left out";
+    files.assert_section("[Bot Profile] B", Outcome::NotConverted, reason);
+    let files = convert("AddedBots=B.bot", &sections);
+    files.assert_records("", &[("Bots", texts(&["Box - B"]))]);
+}
+
+/// A bot that gives no points has multipliers of 0, and others have 1.
+#[test]
+fn bots_without_points_are_converted() {
+    let multipliers = |number| {
+        [
+            ("KillScoreMultiplier", float(number)),
+            ("BodyHitScoreMultiplier", float(number)),
+            ("HeadshotScoreMultiplier", float(number)),
+        ]
+    };
+    convert("", PROFILES).assert_records("Box - A.bot", &multipliers(1.0));
+    let files = convert_with("A", "DisableScoring=true");
+    files.assert_records("Box - A.bot", &multipliers(0.0));
+}
+
+/// Only the head counts if that is true for all bots.
+#[test]
+fn headshot_only_is_for_all_bots() {
+    let head = with(PROFILES, "Body", "HeadshotOnly=true");
+    let files = convert("", &head);
+    files.assert_records("", &[("OnlyHeadshot?", flag(true))]);
+    let files = convert("AddedBots=A.bot;B.bot", &head);
+    files.assert_records("", &[("OnlyHeadshot?", flag(false))]);
+    let reason = "hits on the body count too";
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+}
+
+/// All bots share the spawn delay of the most common one.
+#[test]
+fn respawn_delays_are_converted() {
+    let delay = |min, max| format!("MinRespawnDelay={min}\nMaxRespawnDelay={max}");
+    let other = format!(
+        "[Bot Profile]\nName=B\nCharacterProfile=C\n[Character Profile]\nName=C\n{}\n",
+        delay(3.0, 3.0)
+    );
+    let sections = with(PROFILES, "Body", &delay(0.5, 2.0));
+    let expected = |on, min, max| {
+        [
+            ("CustomSpawnDelay?", flag(on)),
+            ("SkipFirstSpawnDelay?", flag(on)),
+            ("CustomSpawnDelay", float(min)),
+            ("CustomSpawnDelayMax", float(max)),
+        ]
+    };
+    let files = convert("", &sections);
+    files.assert_records("", &expected(true, 0.5, 2.0));
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, "");
+    let files = convert("AddedBots=A.bot;B.bot;B.bot", &format!("{sections}{other}"));
+    files.assert_records("", &expected(true, 3.0, 3.0));
+    for reason in ["the most common one is used", "one bot after the other"] {
+        let bots = "AddedBots=A.bot;B.bot;B.bot";
+        files.assert_section(bots, Outcome::Approximated, reason);
+    }
+    for (min, max) in [(0.0, 0.0), (9999.0, 9999.0)] {
+        let files = convert_with("Body", &delay(min, max));
+        files.assert_records("", &expected(false, 0.25, 0.25));
+    }
+}
+
+/// The player's movement is kept, and a player without speed cannot move.
+#[test]
+fn players_are_converted() {
+    let settings = "MaxSpeed=600\nMaxCrouchSpeed=250\nAcceleration=7000\nJumpVelocity=850\n\
+                    Gravity=2.5\nMaxHealth=150\nHealthRegenPerSec=1\nIsFlyer=true";
+    let files = convert_with("Me", settings);
+    let expected = [
+        ("Health", float(150.0)),
+        ("MovSpeed", float(600.0)),
+        ("ADSMovSpeed", float(600.0)),
+        ("CrouchMovSpeed", float(250.0)),
+        ("MovAcceleration", float(7000.0)),
+        ("JumpVelocity", float(850.0)),
+        ("GravityScale", float(2.5)),
+        ("Invincible?", flag(false)),
+    ];
+    files.assert_records("Box - Me.char", &expected);
+    files.assert_records("", &[("DisablePlayerMovement?", flag(false))]);
+    for reason in [
+        "the same size and eye height",
+        "does not change by itself",
+        "cannot fly",
+    ] {
+        files.assert_section("[Character Profile] Me", Outcome::Approximated, reason);
+    }
+    let files = convert("", PROFILES);
+    files.assert_records("", &[("DisablePlayerMovement?", flag(true))]);
+}
+
+/// The player only has the first weapon, or a harmless one if there is none.
+#[test]
+fn only_the_first_weapon_is_kept() {
+    let second = "[Weapon Profile]\nName=Bow\n";
+    let sections = PROFILES.replace("=Gun;;", "=Gun;Bow;Gun");
+    let files = convert("", &format!("{sections}{second}"));
+    files.assert_records("Box - Me.char", &[("Weapon", text("Box - Gun"))]);
+    let reason = "only has one weapon";
+    files.assert_section("[Weapon Profile] Bow", Outcome::NotConverted, reason);
+    files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
+    let files = convert("", &PROFILES.replace("=Gun;;", "=;;"));
+    files.assert_records("Box - Me.char", &[("Weapon", text("Box - no weapon"))]);
+    files.assert_records("Box - no weapon.weap", &[("BodyDamage", float(0.0))]);
+}
+
+/// The kind, the rate and the damage of a weapon are converted.
+#[test]
+fn weapons_are_converted() {
+    let plain = [
+        ("WeaponType", text("HITSCAN")),
+        ("WeaponCategory", text("FULL AUTO")),
+        ("FireRate", float(1200.0)),
+        ("BulletsPerShot", float(1.0)),
+        ("BodyDamage", float(1.0)),
+        ("HeadDamage", float(1.0)),
+        ("InfiniteAmmo?", flag(true)),
+        ("EnableRecoil?", flag(false)),
+        ("Spread", float(0.0)),
+    ];
+    convert("", PROFILES).assert_records("Box - Gun.weap", &plain);
+    let pellets = "ShotsPerClick=10\nDamagePerShot=3\nHeadshotCapable=true\nTimeBetweenShots=0.5\n\
+                   DamageAtMaxRange=3";
+    let files = convert_with("Gun", &format!("Category=SemiAuto\n{pellets}"));
+    let expected = [
+        ("WeaponCategory", text("SEMI AUTO")),
+        ("FireRate", float(120.0)),
+        ("BulletsPerShot", float(10.0)),
+        ("BodyDamage", float(3.0)),
+        ("HeadDamage", float(6.0)),
+    ];
+    files.assert_records("Box - Gun.weap", &expected);
+    let files = convert("ScorePerDamage=1", &with(PROFILES, "Gun", pellets));
+    let expected = [
+        ("BulletsPerShot", float(1.0)),
+        ("BodyDamage", float(30.0)),
+        ("HeadDamage", float(60.0)),
+    ];
+    files.assert_records("Box - Gun.weap", &expected);
+    files.assert_records("", &[("ScorePerBodyHit", float(30.0))]);
+    let reason = "an automatic Aimbeast weapon shoots single bullets";
+    files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+}
+
+/// A magazine counts shots, and a kill may refill it.
+#[test]
+fn magazines_are_converted() {
+    let magazine = "MagazineMax=30\nAmmoPerShot=4\nReloadTimeFromEmpty=1.5";
+    let files = convert_with("Gun", magazine);
+    let expected = [
+        ("InfiniteAmmo?", flag(false)),
+        ("AmmoCount", float(7.0)),
+        ("ReloadTime", float(1.5)),
+        ("RefillAmmoOnKill?", flag(false)),
+    ];
+    files.assert_records("Box - Gun.weap", &expected);
+    files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
+    let files = convert_with("Gun", &format!("{magazine}\nAmmoReloadedOnKill=8"));
+    files.assert_records("Box - Gun.weap", &[("RefillAmmoOnKill?", flag(true))]);
+    let reason = "a kill may put back another number of bullets";
+    files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+    let files = convert_with("Gun", "MagazineMax=30\nAmmoPerShot=0");
+    files.assert_records("Box - Gun.weap", &[("InfiniteAmmo?", flag(true))]);
+}
+
+/// Projectiles keep their speed, weight and explosion.
+#[test]
+fn projectiles_are_converted() {
+    let projectile = "Type=Projectile\nMuzzleVelocityMin=X=3000.000 Y=0.000 Z=4000.000\n\
+                      MuzzleVelocityMax=X=3000.000 Y=0.000 Z=4000.000\nGravityScale=0.5\n\
+                      Explosive=true\nRadius=200";
+    let files = convert_with("Gun", projectile);
+    let expected = [
+        ("WeaponType", text("PROJECTILE")),
+        ("ProjectileVelocity", float(5000.0)),
+        ("ProjectileGravityScale", float(0.5)),
+        ("ProjectileSplashRange", float(200.0)),
+    ];
+    files.assert_records("Box - Gun.weap", &expected);
+    let reason = "the size of Aimbeast projectiles is fixed";
+    files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+}
+
+/// A degree of spread is 20 in Aimbeast, and a degree of recoil is 1.
+#[test]
+fn spread_and_recoil_are_converted() {
+    let aim = "SpreadSSH=0.1,5,0,0.5\nSpreadMSH=0.1,5,0,2\nMinRecoilUp=1\nMaxRecoilUp=2\n\
+               MinRecoilHoriz=-0.5\nMaxRecoilHoriz=0.5\nRecoilAutoReset=true";
+    let files = convert_with("Gun", aim);
+    let expected = [
+        ("Spread", float(10.0)),
+        ("SpreadMoving", float(40.0)),
+        ("SpreadCrouch", float(1.0)),
+        ("EnableRecoil?", flag(true)),
+        ("MinRecoilVerticalStrength", float(1.0)),
+        ("MaxRecoilVerticalStrength", float(2.0)),
+        ("MinRecoilHorizontalStrength", float(-0.5)),
+        ("MaxRecoilHorizontalStrength", float(0.5)),
+        ("ResetRecoil?", flag(true)),
+    ];
+    files.assert_records("Box - Gun.weap", &expected);
+    for reason in ["spread is an estimate", "recoil is an estimate"] {
+        files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+    }
+}
+
+/// What a profile loses is in its entry.
+#[test]
+fn lost_settings_are_reported() {
+    let distance = "bullets go on forever";
+    for (name, setting, reason) in [
+        ("Gun", "MaxHitscanRange=2000", distance),
+        (
+            "Gun",
+            "DamageFalloffStartDistance=900\nDamageAtMaxRange=0.5",
+            distance,
+        ),
+        ("Gun", "Category=Charge", "instead of charging"),
+        ("Gun", "IsBurstWeapon=true", "burst fire"),
+        ("Gun", "TimeBetweenShots=soon", "unusable number"),
+        ("Gun", "Mystery=1", "a setting that is not known"),
+        ("A", "SpawnGroup=2", "spawn groups"),
+        ("Body", "VerticalSpawnOffset=-20", "spawn point"),
+        ("Dodge", "WaypointLogic=Follow", "waypoints"),
+    ] {
+        let files = convert_with(name, setting);
+        let kind = match name {
+            "Gun" => "Weapon",
+            "A" => "Bot",
+            "Body" => "Character",
+            _ => "Dodge",
+        };
+        let section = format!("[{kind} Profile] {name}");
+        files.assert_section(&section, Outcome::Approximated, reason);
+    }
+    let armed = PROFILES.replace("MaxSpeed=500", "WeaponProfileNames=Gun");
+    let files = convert("", &with(&armed, "A", "UseWeapons=true"));
+    let reason = "bots do not shoot yet";
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+}
+
+/// References to nothing get plain profiles.
+#[test]
+fn missing_profiles_are_replaced() {
+    let reason = "the file has no profile with this name";
+    for (section, parts) in [
+        ("[Bot Profile]\nName=A\n", 4),
+        ("[Bot Profile]\nName=A\nCharacterProfile=Nobody\n", 4),
+        ("[Bot Profile]\nName=A\nDodgeProfileNames=Nothing\n", 4),
+        ("[Character Profile]\nName=Me\nWeaponProfileNames=Air\n", 3),
+        ("", 3),
+    ] {
+        let files = convert("", section);
+        let mut reasons = files.report.entries.iter().flat_map(|it| &it.reasons);
+        assert!(reasons.any(|it| it.contains(reason)), "{}", files.report);
+        assert!(files.parts.len() <= parts, "{:?}", files.names());
+        files.part("Box - A.bot");
+        files.part("Box - Me.char");
+    }
+}
+
+/// Unused profiles are only counted, and other sections are named.
+#[test]
+fn unused_sections_are_reported() {
+    let others = "[Bot Profile]\nName=B\n[Bot Profile]\nName=C\n[Aim Profile]\nName=Aim\n\
+                  [Movement Ability Profile]\nName=Dash\n[Mystery]\n";
+    let files = convert("", &format!("{PROFILES}{others}"));
+    for (section, reason) in [
+        ("[Bot Profile] 2 not used", "nothing in the new scenario"),
+        ("[Aim Profile] Aim", "do not shoot"),
+        ("[Movement Ability Profile] Dash", "abilities"),
+        ("[Mystery] (no name)", "not known"),
+    ] {
+        files.assert_section(section, Outcome::NotConverted, reason);
+    }
+    assert_general(&files.report, "looks, sounds and some details");
+}

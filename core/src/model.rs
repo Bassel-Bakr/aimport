@@ -1,11 +1,16 @@
 //! Shared scenario model, independent of any game. It says what the source
 //! scenario does, and each writer decides whether its game can do the same.
 //!
-//! It has the session, the score rules, what ends a run, and the names of the
-//! map, character and bots. Every value carries the source settings that
-//! decided it, so a writer can report what became of them.
+//! It has the session, the score rules, what ends a run, the player, the bots,
+//! and the name of the map. Every value carries the source settings that decided
+//! it, so a writer can report what became of them.
 //!
-//! All times are in real seconds, whatever the time scale is.
+//! All times are in real seconds, whatever the time scale is, except for those
+//! in [`profiles`].
+
+pub mod profiles;
+
+use profiles::{Bot, Player};
 
 /// A value and where it came from.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -26,6 +31,15 @@ impl<T> Sourced<T> {
             value,
             sources: Vec::new(),
             caveats: Vec::new(),
+        }
+    }
+
+    /// Replaces the value by one that comes from it.
+    pub fn map<U>(self, change: impl FnOnce(T) -> U) -> Sourced<U> {
+        Sourced {
+            value: change(self.value),
+            sources: self.sources,
+            caveats: self.caveats,
         }
     }
 
@@ -80,6 +94,8 @@ pub struct Scenario {
     pub multipliers: Multipliers,
     /// Name of the player's character.
     pub character: Sourced<String>,
+    /// The player, if the reader knows more than the name.
+    pub player: Option<Sourced<Player>>,
     /// Name of the map.
     pub map: Sourced<String>,
     /// The bots.
@@ -177,8 +193,11 @@ pub struct Multipliers {
 pub struct Bots {
     /// How many bots there are at the same time, at least 1.
     pub count: i32,
-    /// The different bots, at least one.
+    /// The different bots, at least one. If they appear in turn, the same one may
+    /// be there several times.
     pub kinds: Vec<BotKind>,
+    /// Whether the bots appear in their order instead of at random.
+    pub in_turn: bool,
 }
 
 impl Bots {
@@ -191,6 +210,7 @@ impl Bots {
             None => self.kinds.push(BotKind {
                 name: name.to_owned(),
                 weight,
+                profile: None,
             }),
         }
     }
@@ -203,4 +223,6 @@ pub struct BotKind {
     pub name: String,
     /// How often it appears compared to the others, more than 0.
     pub weight: f64,
+    /// The bot itself, if the reader knows more than the name.
+    pub profile: Option<Sourced<Bot>>,
 }

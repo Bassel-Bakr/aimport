@@ -1,0 +1,574 @@
+//! Reads the player, the bots and the weapons from the profile sections of a
+//! KovaaKs scenario (docs/kovaaks-sce-format.md, sections 3.4 and 4.2 to 4.6).
+
+use std::collections::BTreeSet;
+
+use super::OUT_OF_REACH;
+use super::format::{Line, Section};
+use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, ROTATION, WEAPON};
+use super::read::split_extension;
+use crate::model::profiles::{
+    Bot, Character, Falloff, Flight, Head, Hitbox, Jetpack, Jumps, Magazine, Movement, Pattern,
+    Player, Projectile, Range, Recoil, Shape, Spread, Swing, Weapon,
+};
+use crate::model::{BotKind, Bots, HitDamage, Scenario, Sourced};
+use crate::report::Report;
+use crate::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
+
+/// Highest distance that still makes a bot come closer to the player. Files
+/// that do not care about the distance have a much higher one.
+const FARTHEST: f64 = 10_000.0;
+
+/// Reason for a profile that the file does not have.
+const MISSING: &str = "the file has no profile with this name, so a plain one is used";
+
+/// Returns the items of a list that are not empty.
+pub(super) fn split_names(list: &str) -> Vec<&str> {
+    list.split(';').filter(|name| !name.is_empty()).collect()
+}
+
+/// Returns the names in a list with their weights. Names without a usable
+/// weight have the weight 1, and those with the weight 0 are left out, unless
+/// that leaves none.
+fn weighted<'a>(profile: &'a Settings, names: &str, weights: &str) -> Vec<(&'a str, f64)> {
+    let weights = profile.text(weights).split(';');
+    let weights = weights.map(|weight| parse_number(weight).unwrap_or(1.0));
+    let names = profile.text(names).split(';');
+    let names = names.zip(weights.chain(std::iter::repeat(1.0)));
+    let mut entries: Vec<_> = names.filter(|(name, _)| !name.is_empty()).collect();
+    if entries.iter().all(|(_, weight)| *weight == 0.0) {
+        entries.iter_mut().for_each(|(_, weight)| *weight = 1.0);
+    }
+    entries.retain(|(_, weight)| *weight > 0.0);
+    entries
+}
+
+/// Returns the length of a vector such as `X=3000.000 Y=0.000 Z=0.000`.
+fn vector_length(vector: &str) -> f64 {
+    let axes = vector.split_whitespace();
+    let axes = axes.filter_map(|axis| parse_signed(axis.split_once('=')?.1));
+    axes.map(|axis| axis * axis).sum::<f64>().sqrt()
+}
+
+/// Returns the name of a section.
+fn section_name(section: &Section) -> &str {
+    let mut lines = section.lines.iter().rev();
+    let name = lines.find_map(|line| match line {
+        Line::Pair { key, value } if key.eq_ignore_ascii_case("Name") => Some(value.as_str()),
+        _ => None,
+    });
+    name.unwrap_or_default()
+}
+
+/// Shows a section as a report does.
+fn show(kind: &str, section: &Section) -> String {
+    let name = match section_name(section) {
+        "" => "(no name)",
+        name => name,
+    };
+    format!("[{}] {}", shorten(kind), shorten(name))
+}
+
+/// The profile sections of a scenario.
+pub(super) struct Profiles<'a> {
+    /// All sections in their order.
+    sections: &'a [Section],
+}
+
+impl<'a> Profiles<'a> {
+    /// Takes the sections of a file.
+    pub fn new(sections: &'a [Section]) -> Self {
+        Self { sections }
+    }
+
+    /// Finds a profile. An exact match of the name wins over one that only
+    /// differs in case.
+    pub fn section(&self, kind: &Kind, name: &str) -> Option<&'a Section> {
+        let sections = self.sections.iter();
+        let mut sections = sections.filter(|section| section.name == kind.name);
+        let exact = sections.clone().find(|found| section_name(found) == name);
+        exact.or_else(|| sections.find(|found| section_name(found).eq_ignore_ascii_case(name)))
+    }
+
+    /// Reads a profile, with everything that the model cannot have as caveats.
+    /// If it is missing, the settings with its name are the sources, and
+    /// everything is at its default.
+    fn find(&self, kind: &Kind, name: &str, named_by: &[String]) -> Sourced<Settings> {
+        let section = self.section(kind, name);
+        let profile = kind.read(section);
+        match section {
+            Some(section) => Sourced {
+                sources: vec![show(kind.name, section)],
+                caveats: profile.losses(),
+                value: profile,
+            },
+            None => Sourced {
+                sources: named_by.to_vec(),
+                caveats: vec![MISSING],
+                value: profile,
+            },
+        }
+    }
+
+    /// Reads the profile of a character.
+    fn body(&self, name: &str, named_by: &[String]) -> Sourced<Settings> {
+        let found = self.find(&CHARACTER, name, named_by);
+        let jump = found.value.range("JumpVelocityMin", "JumpVelocityMax");
+        let varies = found.value.is_default("JumpVelocity") && jump.min < jump.max;
+        if varies {
+            found.caveat("the height of its jumps varies, so the highest is used")
+        } else {
+            found
+        }
+    }
+
+    /// Reads the player.
+    pub fn player(&self, top: &Settings) -> Sourced<Player> {
+        let named_by = top.describe(&["PlayerProfile"]);
+        let found = self.body(top.text("PlayerProfile"), &named_by);
+        let profile = &found.value;
+        let key = "InvinciblePlayer";
+        let invincible = top.sourced(top.flag(key) || profile.flag(key), &[key]);
+        let mut weapons: Vec<Sourced<Weapon>> = Vec::new();
+        for name in split_names(profile.text("WeaponProfileNames")) {
+            let weapon = self.weapon(name, &found.sources);
+            if !weapons.contains(&weapon) {
+                weapons.push(weapon);
+            }
+        }
+        let player = Player {
+            character: character(top.text("PlayerProfile"), profile, invincible.value),
+            weapons,
+        };
+        found.map(|_| player).with(&invincible)
+    }
+
+    /// Reads a weapon.
+    fn weapon(&self, name: &str, named_by: &[String]) -> Sourced<Weapon> {
+        let found = self.find(&WEAPON, name, named_by);
+        let profile = &found.value;
+        let is_projectile = profile.text("Type").eq_ignore_ascii_case("Projectile");
+        let number = |key| profile.number(key).unwrap_or_default();
+        let shots = |key| number(key) / number("AmmoPerShot").max(1.0);
+        let reach = number("MaxHitscanRange");
+        let recoil = Recoil {
+            up: profile.range("MinRecoilUp", "MaxRecoilUp"),
+            sideways: profile.range("MinRecoilHoriz", "MaxRecoilHoriz"),
+            returns: profile.flag("RecoilAutoReset"),
+        };
+        let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
+        let weapon = Weapon {
+            name: name.to_owned(),
+            damage: weapon_damage(profile),
+            falloff: falloff(profile),
+            reach: (!is_projectile && reach < OUT_OF_REACH).then_some(reach),
+            bullets: number("ShotsPerClick").max(1.0),
+            shot_interval: number("TimeBetweenShots"),
+            is_automatic: profile.text("Category").eq_ignore_ascii_case("FullyAuto"),
+            magazine: (shots("MagazineMax") > 0.0 && number("AmmoPerShot") > 0.0).then(|| {
+                Magazine {
+                    shots: shots("MagazineMax"),
+                    reload_time: number("ReloadTimeFromEmpty"),
+                    shots_per_kill: shots("AmmoReloadedOnKill"),
+                }
+            }),
+            projectile: is_projectile.then(|| projectile(profile)),
+            spread: Spread {
+                standing: highest_spread(profile.text("SpreadSSH")),
+                moving: highest_spread(profile.text("SpreadMSH")),
+            },
+            recoil: has_recoil.then_some(recoil),
+        };
+        let is_charged = profile.text("Category") == "Charge";
+        let has_spread = weapon.spread != Spread::default();
+        let mut weapon = found.map(|_| weapon);
+        if is_charged {
+            weapon = weapon.caveat("it shoots at once instead of charging first");
+        }
+        if has_spread {
+            weapon = weapon.caveat("the spread is always at its largest instead of growing");
+        }
+        weapon
+    }
+
+    /// Reads the bot in each slot. The weight of a bot is its number of slots,
+    /// and the bots of a rotation share theirs.
+    pub fn bots(&self, top: &Settings) -> Result<Sourced<Bots>, MissingKey> {
+        let key = "AddedBots";
+        let slots = split_names(top.text(key));
+        let mut bots = top.sourced(Bots::default(), &[key]);
+        let named_by = bots.sources.clone();
+        for slot in &slots {
+            let (name, extension) = split_extension(slot, &["bot", "rot"]);
+            let rotation = extension.eq_ignore_ascii_case("rot");
+            let rotation = rotation.then(|| self.rotation(name)).flatten();
+            match rotation {
+                Some(rotation) if rotation.value.in_turn && slots.len() == 1 => {
+                    bots.value = rotation.value.clone();
+                    bots = bots.with(&rotation);
+                }
+                Some(rotation) => {
+                    for kind in &rotation.value.kinds {
+                        bots.value.add(&kind.name, kind.weight);
+                    }
+                    bots = bots.with(&rotation);
+                    if rotation.value.in_turn {
+                        bots = bots.caveat("bots of a rotation appear at random, not in turn");
+                    }
+                }
+                None => bots.value.add(name, 1.0),
+            }
+            bots.value.count += 1;
+        }
+        if bots.value.kinds.is_empty() {
+            return Err(MissingKey(key));
+        }
+        for kind in &mut bots.value.kinds {
+            kind.profile = Some(self.bot(&kind.name, &named_by, top));
+        }
+        Ok(bots)
+    }
+
+    /// Reads the bots of a rotation, with weights that add up to 1. They only
+    /// appear in turn if no weight matters.
+    fn rotation(&self, name: &str) -> Option<Sourced<Bots>> {
+        self.section(&ROTATION, name)?;
+        let found = self.find(&ROTATION, name, &[]);
+        let entries = weighted(&found.value, "ProfileNames", "ProfileWeights");
+        let total: f64 = entries.iter().map(|(_, weight)| weight).sum();
+        let first = entries.first()?.1;
+        let is_even = entries.iter().all(|(_, weight)| *weight == first);
+        let is_random = found.value.flag("Randomized");
+        let kinds = entries.iter().map(|(name, weight)| BotKind {
+            name: (*name).to_owned(),
+            weight: weight / total,
+            profile: None,
+        });
+        let bots = Bots {
+            kinds: kinds.collect(),
+            in_turn: !is_random && is_even,
+            count: 0,
+        };
+        let bots = found.map(|_| bots);
+        Some(if is_random || is_even {
+            bots
+        } else {
+            bots.caveat("bots of a rotation appear at random by their weight, not in turn")
+        })
+    }
+
+    /// Reads a bot.
+    fn bot(&self, name: &str, named_by: &[String], top: &Settings) -> Sourced<Bot> {
+        let found = self.find(&BOT, name, named_by);
+        let profile = &found.value;
+        let body_name = profile.text("CharacterProfile");
+        let body = self.body(body_name, &found.sources);
+        let key = "InvincibleBots";
+        let invincible = top.sourced(top.flag(key) || body.value.flag(key), &[key]);
+        let character = character(body_name, &body.value, invincible.value);
+        let shoots = profile.flag("UseWeapons")
+            && !split_names(body.value.text("WeaponProfileNames")).is_empty();
+        let bot = Bot {
+            patterns: self.patterns(&found, &body.value, &character.movement),
+            character,
+            patterns_in_order: !profile.flag("RandomizeDodgeProfiles"),
+            pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
+            respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
+            is_helper: profile.flag("Untargetable"),
+            scores: !profile.flag("DisableScoring"),
+        };
+        let bot = found.map(|_| bot).with(&body).with(&invincible);
+        if shoots {
+            bot.caveat("bots do not shoot yet")
+        } else {
+            bot
+        }
+    }
+
+    /// Reads the movement patterns of a bot, or none if it never moves.
+    fn patterns(
+        &self,
+        bot: &Sourced<Settings>,
+        body: &Settings,
+        movement: &Movement,
+    ) -> Vec<Sourced<Pattern>> {
+        if bot.value.flag("NoDodging") {
+            return Vec::new();
+        }
+        let entries = weighted(&bot.value, "DodgeProfileNames", "DodgeProfileWeights");
+        let patterns = entries.into_iter().map(|(name, weight)| {
+            let found = self.find(&DODGE, name, &bot.sources);
+            let pattern = pattern(name, weight, &found.value, movement);
+            let caveat = vertical_caveat(&found.value, body);
+            let found = found.map(|_| pattern);
+            caveat.into_iter().fold(found, Sourced::caveat)
+        });
+        let mut patterns: Vec<_> = patterns.collect();
+        let mut vertical = patterns.iter().map(|pattern| &pattern.value);
+        if movement.speed == 0.0 && vertical.all(|p| p.jumps.is_none() && p.upward.is_none()) {
+            patterns.clear();
+        }
+        patterns
+    }
+
+    /// Reports the sections that the scenario does not have. The writer reports
+    /// the others.
+    pub fn account_for_all(&self, scenario: &Scenario, report: &mut Report) {
+        let used = used_sections(scenario);
+        let mut left_out: Vec<(&str, Vec<String>)> = Vec::new();
+        for section in self.sections {
+            let shown = show(&section.name, section);
+            if used.contains(&shown) {
+                continue;
+            }
+            match left_out.iter_mut().find(|(kind, _)| *kind == section.name) {
+                Some((_, all)) => all.push(shown),
+                None => left_out.push((&section.name, vec![shown])),
+            }
+        }
+        for (kind, sections) in left_out {
+            let count = format!("[{}] {} not used", shorten(kind), sections.len());
+            match left_out_reason(kind) {
+                Some(reason) => report.add(&sections, None, &[reason]),
+                None => report.add(&[count], None, &["nothing in the new scenario needs them"]),
+            }
+        }
+        report.expect(used.into_iter().collect());
+        if !self.sections.is_empty() {
+            report.add(&[], None, &[DETAILS]);
+        }
+    }
+}
+
+/// Lists the sections that a scenario comes from.
+fn used_sections(scenario: &Scenario) -> BTreeSet<String> {
+    let mut sources = scenario.bots.sources.clone();
+    if let Some(player) = &scenario.player {
+        sources.extend_from_slice(&player.sources);
+        for weapon in &player.value.weapons {
+            sources.extend_from_slice(&weapon.sources);
+        }
+    }
+    let kinds = scenario.bots.value.kinds.iter();
+    for bot in kinds.filter_map(|kind| kind.profile.as_ref()) {
+        sources.extend_from_slice(&bot.sources);
+        for pattern in &bot.value.patterns {
+            sources.extend_from_slice(&pattern.sources);
+        }
+    }
+    sources.retain(|source| source.starts_with('['));
+    sources.into_iter().collect()
+}
+
+/// Says why a kind of section is never converted, or nothing if it is.
+fn left_out_reason(kind: &str) -> Option<&'static str> {
+    if [&BOT, &ROTATION, &CHARACTER, &DODGE, &WEAPON]
+        .iter()
+        .any(|known| known.name == kind)
+    {
+        return None;
+    }
+    Some(match kind {
+        "Aim Profile" => "bots do not shoot yet",
+        "Weapon Ability Profile"
+        | "Movement Ability Profile"
+        | "Melee Ability Profile"
+        | "Sprint Ability Profile" => "abilities are not converted yet",
+        _ => "this section is not known",
+    })
+}
+
+/// Reads what the player and the bots have in common.
+fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
+    Character {
+        name: name.to_owned(),
+        hitbox: hitbox(profile),
+        health: profile.number("MaxHealth").unwrap_or_default(),
+        regeneration: profile.signed("HealthRegenPerSec"),
+        invincible,
+        movement: movement(profile),
+    }
+}
+
+/// Reads the main hitbox. A ball ignores its height.
+fn hitbox(profile: &Settings) -> Hitbox {
+    let number = |key| profile.number(key).unwrap_or_default();
+    let radius = number("MainBBRadius");
+    let shape = match profile.text("MainBBType") {
+        "Spheroid" => Shape::Sphere,
+        "Cuboid" => Shape::Box,
+        _ => Shape::Cylinder,
+    };
+    Hitbox {
+        shape,
+        radius,
+        height: if shape == Shape::Sphere {
+            radius * 2.0
+        } else {
+            number("MainBBHeight")
+        },
+        head: profile.flag("MainBBHasHead").then(|| Head {
+            radius: number("MainBBHeadRadius"),
+            offset: profile.signed("MainBBHeadOffset"),
+        }),
+        only_headshots: profile.flag("HeadshotOnly"),
+    }
+}
+
+/// Reads how a character moves.
+fn movement(profile: &Settings) -> Movement {
+    let number = |key| profile.number(key).unwrap_or_default();
+    let old_jump = profile.number("JumpVelocity");
+    Movement {
+        speed: number("MaxSpeed"),
+        crouch_speed: number("MaxCrouchSpeed"),
+        acceleration: number("Acceleration"),
+        friction: number("Friction"),
+        braking_friction: number("BrakingFrictionFactor"),
+        braking_deceleration: number("BrakingDeceleration"),
+        air_control: number("AirControl"),
+        gravity: number("Gravity"),
+        jump_speed: old_jump.unwrap_or_else(|| number("JumpVelocityMax")),
+        step_height: number("StepUpHeight"),
+        flight: profile.flag("IsFlyer").then(|| Flight {
+            up_speed: number("FlightVelocityUp"),
+            down_speed: number("FlightVelocityDown"),
+            up_acceleration: number("FlightAccelUp"),
+            down_acceleration: number("FlightAccelDown"),
+        }),
+        jetpack: profile.flag("HasJetpack").then(|| Jetpack {
+            acceleration: number("JetpackThrust"),
+            speed: number("JetpackMaxZVelocity"),
+        }),
+    }
+}
+
+/// Reads a movement pattern for a bot that moves in some way. It jumps and uses
+/// a jetpack with the same input, and flies up and down with the inputs for
+/// jumping and crouching.
+fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> Pattern {
+    let swing = |toggle, keys: [&str; 2], factors: [&str; 2]| {
+        let time = profile.range(keys[0], keys[1]);
+        let factor = |key| profile.number(key).unwrap_or(1.0);
+        profile.flag(toggle).then(|| Swing {
+            there: time.times(factor(factors[0])),
+            back: time.times(factor(factors[1])),
+            pause: Range::default(),
+        })
+    };
+    let sideways = swing(
+        "ToggleLeftRight",
+        ["MinLRTimeChange", "MaxLRTimeChange"],
+        ["LeftStrafeTimeMult", "RightStrafeTimeMult"],
+    );
+    let distance = profile.range("MinTargetDistance", "MaxTargetDistance");
+    let keeps_distance = distance.min > 0.0 || distance.max < FARTHEST;
+    let chance = profile.number("JumpFrequency").unwrap_or_default().min(1.0);
+    let can_jump = movement.jetpack.is_some() || movement.jump_speed > 0.0;
+    Pattern {
+        name: name.to_owned(),
+        weight,
+        sideways: sideways.map(|swing| Swing {
+            pause: profile.range("StrafeSwapMinPause", "StrafeSwapMaxPause"),
+            ..swing
+        }),
+        forward: swing(
+            "ToggleForwardBack",
+            ["MinFBTimeChange", "MaxFBTimeChange"],
+            ["ForwardTimeMult", "BackTimeMult"],
+        ),
+        upward: movement.flight.and_then(|_| upward(profile)),
+        jumps: (movement.flight.is_none() && can_jump && chance > 0.0).then(|| Jumps {
+            interval: profile.range("MinJumpTime", "MaxJumpTime"),
+            chance,
+        }),
+        distance: keeps_distance.then_some(distance),
+    }
+}
+
+/// Says what is lost of how a bot crouches or flies up and down. The same
+/// settings decide both.
+fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'static str> {
+    let is_used = |key| !profile.is_default(key);
+    let goes_down = is_used("CrouchInAirFrequency");
+    if !body.flag("IsFlyer") {
+        let crouches = body.flag("CanCrouch") && (goes_down || is_used("CrouchOnGroundFrequency"));
+        return crouches.then_some("crouching is not converted yet");
+    }
+    match (is_used("JumpFrequency"), goes_down) {
+        _ if profile.flag("AlterateJumpCrouchInput") => None,
+        (true, true) => Some("it flies up and down in turn instead of by chance"),
+        (false, false) => None,
+        _ => Some("a bot that only flies up or only down stays at its height"),
+    }
+}
+
+/// Reads how a flying bot moves up and down, if it does both.
+fn upward(profile: &Settings) -> Option<Swing> {
+    if profile.flag("AlterateJumpCrouchInput") {
+        let time = profile.range("ToggleUpDownMinTime", "ToggleUpDownMaxTime");
+        return Some(Swing {
+            there: time,
+            back: time,
+            pause: profile.range("UpDownSwapPauseMinTime", "UpDownSwapPauseMaxTime"),
+        });
+    }
+    let inputs = ["JumpFrequency", "CrouchInAirFrequency"];
+    let does_both = inputs.iter().all(|key| !profile.is_default(key));
+    does_both.then(|| Swing {
+        there: profile.range("MinJumpTime", "MaxJumpTime"),
+        back: profile.range("MinCrouchTime", "MaxCrouchTime"),
+        pause: Range::default(),
+    })
+}
+
+/// Reads the damage of a bullet.
+fn weapon_damage(profile: &Settings) -> HitDamage {
+    let body = profile.number("DamagePerShot").unwrap_or_default();
+    let factor = if profile.flag("HeadshotCapable") {
+        profile.number("HeadshotMultiplier").unwrap_or(1.0)
+    } else {
+        1.0
+    };
+    HitDamage {
+        body,
+        head: body * factor,
+    }
+}
+
+/// Reads how a weapon loses damage, if that starts within reach.
+fn falloff(profile: &Settings) -> Option<Falloff> {
+    let number = |key| profile.number(key).unwrap_or_default();
+    let falloff = Falloff {
+        start: number("DamageFalloffStartDistance"),
+        end: number("DamageFalloffStopDistance"),
+        damage: profile.number("DamageAtMaxRange")?,
+    };
+    let matters = falloff.start < OUT_OF_REACH && falloff.damage != number("DamagePerShot");
+    matters.then_some(falloff)
+}
+
+/// Reads what a weapon shoots.
+fn projectile(profile: &Settings) -> Projectile {
+    let number = |key| profile.number(key).unwrap_or_default();
+    let speeds = ["MuzzleVelocityMin", "MuzzleVelocityMax"];
+    let speeds = speeds.map(|key| vector_length(profile.text(key)));
+    Projectile {
+        speed: Range::new(speeds[0], speeds[1]).mean(),
+        gravity: number("GravityScale"),
+        radius: number("ProjectileEnemyHitRadius"),
+        explosion_radius: if profile.flag("Explosive") {
+            number("Radius")
+        } else {
+            0.0
+        },
+    }
+}
+
+/// Returns the largest angle of a spread. The four numbers seem to be its
+/// growth with each shot, its recovery in a second, and its lowest and highest
+/// angle.
+fn highest_spread(spread: &str) -> f64 {
+    let highest = spread.split(',').nth(3).and_then(parse_number);
+    highest.unwrap_or_default()
+}

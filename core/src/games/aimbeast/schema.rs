@@ -48,7 +48,7 @@ impl Class {
 }
 
 /// Every known class.
-pub static CLASSES: [&Class; 5] = [&SCENARIO, &BOT, &CHARACTER, &WEAPON, &MAP];
+pub static CLASSES: [&Class; 6] = [&SCENARIO, &BOT, &CHARACTER, &WEAPON, &MOVEMENT, &MAP];
 
 /// Scenarios.
 pub static SCENARIO: Class = Class {
@@ -637,6 +637,56 @@ pub static WEAPON: Class = Class {
             ],
         ),
         (Kind::Structs, &["RecoilPattern"]),
+    ],
+};
+
+/// Movement profiles of bots.
+pub static MOVEMENT: Class = Class {
+    extension: "lmp",
+    path: "/Game/Aimbeast/SGOs/LMP.LMP_C",
+    properties: &[
+        (
+            Kind::Bool,
+            &[
+                "CanCrouch?",
+                "CanIdle?",
+                "CanJump?",
+                "ForcedLR?",
+                "ForcedFB?",
+                "AvoidRepeatingDodgeDirections",
+            ],
+        ),
+        (
+            Kind::Float,
+            &[
+                "LeftWeight",
+                "RightWeight",
+                "ForwardWeight",
+                "BackWeight",
+                "IdleTimer",
+                "IdleChance",
+                "IdleTimeMin",
+                "IdleTimeMax",
+                "JumpTimer",
+                "JumpChance",
+                "CrouchTimer",
+                "CrouchChance",
+                "CrouchTimeMin",
+                "CrouchTimeMax",
+                "CrouchHeightMultiplier",
+                "CrouchSpeedMultiplier",
+                "LeftMinTime",
+                "LeftMaxTime",
+                "RightMinTime",
+                "RightMaxTime",
+                "ForwardMinTime",
+                "ForwardMaxTime",
+                "BackMinTime",
+                "BackMaxTime",
+                "GameVersion",
+            ],
+        ),
+        (Kind::Int, &["JumpMaxCount"]),
     ],
 };
 

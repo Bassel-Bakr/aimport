@@ -42,8 +42,8 @@ fn try_convert(records: Vec<Named>) -> Result<(Document, Report), String> {
     let file = Container::from(payload).write();
     let file = file.expect("memory does not fail");
     let result = crate::convert::convert(&Aimbeast, &Kovaaks, &file, "File");
-    let (content, report) = result.map_err(|error| error.to_string())?;
-    let content = String::from_utf8(content).expect("the new file is UTF-8");
+    let (new, report) = result.map_err(|error| error.to_string())?;
+    let content = String::from_utf8(new.content).expect("the new file is UTF-8");
     let document = Document::parse(&content).expect("the new file is valid");
     Ok((document, report))
 }

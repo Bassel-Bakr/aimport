@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use super::Game;
+use super::{Game, NewScenario};
 use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
@@ -10,11 +10,17 @@ use crate::report::Report;
 use format::{Document, Encoding, Line, Map, decode_text};
 
 pub mod format;
+mod kinds;
+mod profiles;
 mod read;
 mod write;
 
 /// Time limit in game seconds from which KovaaKs authors mean "no time limit".
 const INFINITE_TIME: f64 = 100_000.0;
+
+/// Distance at which nearly all real weapons start to lose damage, which is
+/// farther than any map is wide.
+const OUT_OF_REACH: f64 = 100_000.0;
 
 /// Reason for the challenge mode, which KovaaKs stores and other games may not.
 const CHALLENGE: &str = "aimport treats every scenario as a challenge with a time limit";
@@ -63,8 +69,15 @@ impl Game for Kovaaks {
     }
 
     /// Writes a file with all settings, but no profiles and an empty map.
-    fn write(&self, scenario: &Scenario, report: &mut Report) -> Result<Vec<u8>, Box<dyn Error>> {
-        Ok(write::write(scenario, report).to_string().into_bytes())
+    fn write(
+        &self,
+        scenario: &Scenario,
+        report: &mut Report,
+    ) -> Result<NewScenario, Box<dyn Error>> {
+        Ok(NewScenario {
+            content: write::write(scenario, report).to_string().into_bytes(),
+            parts: Vec::new(),
+        })
     }
 }
 
@@ -107,11 +120,13 @@ mod tests {
         };
         scenario.bots.value.add("A", 1.0);
         let file = Kovaaks.write(&scenario, &mut Report::default());
-        let file = file.expect("the scenario can be written");
-        let text = String::from_utf8_lossy(&file);
+        let new = file.expect("the scenario can be written");
+        let text = String::from_utf8_lossy(&new.content);
         assert!(text.contains("\r\nScorePerTime=5.0\r\n"), "{text}");
         assert!(text.contains("\r\nTimelimit=48.0\r\n"), "{text}");
-        let (found, _) = Kovaaks.read(&file, "File").expect("the file is valid");
+        let (found, _) = Kovaaks
+            .read(&new.content, "File")
+            .expect("the file is valid");
         assert_eq!(found.points.per_second_left.value, 4.0);
         assert_eq!(found.time_limit.value, 60.0);
     }

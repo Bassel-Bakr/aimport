@@ -1,0 +1,290 @@
+//! The bots, the player and the weapons of a scenario.
+//!
+//! Distances are in centimetres, the unit of games with the Unreal Engine, and
+//! angles are in degrees. Times are in seconds of the game, of which the time
+//! scale says how many pass in a real second.
+
+use super::{HitDamage, Sourced};
+
+/// The lowest and highest of some values, of which a game picks one at random.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Range {
+    /// Lowest value.
+    pub min: f64,
+    /// Highest value.
+    pub max: f64,
+}
+
+impl Range {
+    /// Builds a range from two values in any order.
+    pub fn new(one: f64, other: f64) -> Self {
+        Self {
+            min: one.min(other),
+            max: one.max(other),
+        }
+    }
+
+    /// Multiplies both ends.
+    pub fn times(self, factor: f64) -> Self {
+        Self::new(self.min * factor, self.max * factor)
+    }
+
+    /// Returns the middle of the range.
+    pub fn mean(self) -> f64 {
+        f64::midpoint(self.min, self.max)
+    }
+}
+
+/// What the player and the bots have in common.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Character {
+    /// Name of the character.
+    pub name: String,
+    /// Where it can be hit.
+    pub hitbox: Hitbox,
+    /// Health after a spawn.
+    pub health: f64,
+    /// Health that it gains each second. A negative number is a loss, which
+    /// kills it in the end.
+    pub regeneration: f64,
+    /// Whether nothing takes health away.
+    pub invincible: bool,
+    /// How it moves.
+    pub movement: Movement,
+}
+
+/// The part of a character that can be hit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hitbox {
+    /// Shape of the body.
+    pub shape: Shape,
+    /// Radius of the body, or half the width of a box.
+    pub radius: f64,
+    /// Height of the body, which is twice the radius for a sphere.
+    pub height: f64,
+    /// The head, if it is separate from the body.
+    pub head: Option<Head>,
+    /// Whether hits on the body do nothing.
+    pub only_headshots: bool,
+}
+
+/// Shape of a body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    /// A ball.
+    Sphere,
+    /// An upright cylinder, with round ends in some games.
+    Cylinder,
+    /// An upright box.
+    Box,
+}
+
+/// A round head.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Head {
+    /// Radius of the head.
+    pub radius: f64,
+    /// How far its centre is above the top of the body.
+    pub offset: f64,
+}
+
+/// How a character moves by itself. Friction, gravity and air control are
+/// factors of the Unreal Engine.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Movement {
+    /// Highest speed.
+    pub speed: f64,
+    /// Highest speed while crouching.
+    pub crouch_speed: f64,
+    /// Acceleration.
+    pub acceleration: f64,
+    /// Friction on the ground.
+    pub friction: f64,
+    /// Factor of the friction while stopping.
+    pub braking_friction: f64,
+    /// Deceleration while stopping.
+    pub braking_deceleration: f64,
+    /// Share of the acceleration that is left in the air.
+    pub air_control: f64,
+    /// Gravity, where 1 is normal.
+    pub gravity: f64,
+    /// Upward speed at the start of a jump.
+    pub jump_speed: f64,
+    /// Highest step that it walks up.
+    pub step_height: f64,
+    /// How it flies, if it does.
+    pub flight: Option<Flight>,
+    /// Its jetpack, if it has one.
+    pub jetpack: Option<Jetpack>,
+}
+
+/// Vertical movement of a flying character.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flight {
+    /// Highest speed upwards.
+    pub up_speed: f64,
+    /// Highest speed downwards.
+    pub down_speed: f64,
+    /// Acceleration upwards.
+    pub up_acceleration: f64,
+    /// Acceleration downwards.
+    pub down_acceleration: f64,
+}
+
+/// A jetpack.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Jetpack {
+    /// Acceleration upwards while it is on.
+    pub acceleration: f64,
+    /// Highest speed upwards.
+    pub speed: f64,
+}
+
+/// The player.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Player {
+    /// The player's character.
+    pub character: Character,
+    /// The weapons, with the one in hand first.
+    pub weapons: Vec<Sourced<Weapon>>,
+}
+
+/// A bot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bot {
+    /// The bot's character.
+    pub character: Character,
+    /// How the bot moves. Without any pattern it stands still.
+    pub patterns: Vec<Sourced<Pattern>>,
+    /// Whether the patterns follow each other in their order.
+    pub patterns_in_order: bool,
+    /// Time until the bot takes another pattern.
+    pub pattern_time: Range,
+    /// Time between the death and the next spawn.
+    pub respawn_delay: Range,
+    /// Whether the player cannot hit the bot, so that it only helps the others.
+    pub is_helper: bool,
+    /// Whether the bot gives points.
+    pub scores: bool,
+}
+
+/// A pattern of movement.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Pattern {
+    /// Name of the pattern.
+    pub name: String,
+    /// How often it is used compared to the others of the bot.
+    pub weight: f64,
+    /// Movement to the left, then to the right.
+    pub sideways: Option<Swing>,
+    /// Movement forward, then back.
+    pub forward: Option<Swing>,
+    /// Movement up, then down. Only a flying bot has it.
+    pub upward: Option<Swing>,
+    /// Jumps, or the use of a jetpack.
+    pub jumps: Option<Jumps>,
+    /// Distance from the player that the bot keeps, if it does.
+    pub distance: Option<Range>,
+}
+
+/// Movement in one direction and then in the opposite one.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Swing {
+    /// Time in the first direction.
+    pub there: Range,
+    /// Time in the other direction.
+    pub back: Range,
+    /// Time without movement after each change.
+    pub pause: Range,
+}
+
+/// How a bot jumps. It decides again after each interval.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Jumps {
+    /// Time between two decisions.
+    pub interval: Range,
+    /// Chance of each decision to jump, from 0 to 1.
+    pub chance: f64,
+}
+
+/// A weapon of the player.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Weapon {
+    /// Name of the weapon.
+    pub name: String,
+    /// Damage of each bullet, next to the shooter.
+    pub damage: HitDamage,
+    /// Loss of damage with the distance, if there is any.
+    pub falloff: Option<Falloff>,
+    /// Distance that bullets reach, if it is limited.
+    pub reach: Option<f64>,
+    /// Bullets of one shot.
+    pub bullets: f64,
+    /// Time from one shot to the next.
+    pub shot_interval: f64,
+    /// Whether it goes on shooting while the button is held.
+    pub is_automatic: bool,
+    /// The magazine, unless the weapon never runs out.
+    pub magazine: Option<Magazine>,
+    /// What it shoots, if a shot does not hit at once.
+    pub projectile: Option<Projectile>,
+    /// How far shots miss the crosshair.
+    pub spread: Spread,
+    /// How the view moves with each shot, if it does.
+    pub recoil: Option<Recoil>,
+}
+
+/// Loss of damage with the distance.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Falloff {
+    /// Distance at which the loss starts.
+    pub start: f64,
+    /// Distance at which it ends.
+    pub end: f64,
+    /// Damage that is left from there on.
+    pub damage: f64,
+}
+
+/// A magazine.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Magazine {
+    /// Shots until it is empty.
+    pub shots: f64,
+    /// Time to reload it.
+    pub reload_time: f64,
+    /// Shots that a kill puts back.
+    pub shots_per_kill: f64,
+}
+
+/// A bullet that flies.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Projectile {
+    /// Speed.
+    pub speed: f64,
+    /// Gravity, where 1 is normal.
+    pub gravity: f64,
+    /// Radius of the bullet.
+    pub radius: f64,
+    /// Radius of its explosion, or 0.
+    pub explosion_radius: f64,
+}
+
+/// Largest angles between the crosshair and a shot from the hip.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Spread {
+    /// Angle while standing.
+    pub standing: f64,
+    /// Angle while moving.
+    pub moving: f64,
+}
+
+/// How far each shot turns the view.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Recoil {
+    /// Angle upwards.
+    pub up: Range,
+    /// Angle to the right, negative to the left.
+    pub sideways: Range,
+    /// Whether the view goes back by itself.
+    pub returns: bool,
+}

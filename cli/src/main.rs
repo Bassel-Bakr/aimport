@@ -31,12 +31,15 @@ struct Cli {
 enum Command {
     /// Convert a scenario to another game and report what was lost.
     ///
-    /// The extensions of both files choose the games. Only the session settings,
-    /// the score rules and the end conditions are converted so far.
+    /// The extensions of both files choose the games. The session settings, the
+    /// score rules and the end conditions are converted. The player, the weapons
+    /// and the bots are converted if both games can do that already, and maps
+    /// are not converted yet.
     Convert {
         /// The scenario file to read.
         input: PathBuf,
-        /// The scenario file to write, which must not exist yet.
+        /// The scenario file to write. Other files that it needs get similar
+        /// names next to it. None of them may exist yet.
         output: PathBuf,
     },
     /// Dump a file decoded.
