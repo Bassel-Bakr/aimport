@@ -621,3 +621,274 @@ Notes:
 - `DecompFull.java` is a copy of `DecompFn.java` with the truncation limit lifted to 60,000 chars (the numeric arg of
   `DecompFn.java` had no effect — see §7). All temp files lived under `%TEMP%/kov-score/` and were removed after
   this section was written; only this document was modified in the repo.
+
+---
+
+## 9. Timelimit/Timescale, TimeRefilledByKill, PlayerMaxLives/BotMaxLives (third pass)
+
+Scope: the two open questions from §8.7 items 2 and 3 plus the `TimeRefilledByKill` consumer. Labels: **confirmed**
+= read directly in decompiled code (or measured by the corpus script); **inferred** = follows from code shape or
+nearby evidence but a link is untraced; **unresolved** = not settled. Runtime scenario pointer is
+`*(longlong*)(DAT_14532a740 + 0x1b8)` (the manager global is `DAT_14532a740`); profile base is `scenario + 0x30`.
+Runtime offsets used here (§8.6): `Timelimit` +0xd8 (profile +0xa8), `IsChallenge` byte +0xd0 (profile +0xa0),
+`PlayerMaxLives` +0x100 (profile +0xd0), `BotMaxLives` data/Num/Max +0x108/+0x110/+0x114 (profile
++0xd8/+0xe0/+0xe4), `AddedBots` +0xf0/+0xf8, `BotTeams` +0x120/+0x128, `PlayerCharacters` +0x60/+0x68,
+`Timescale` +0x1cc (profile +0x19c), `TimeRefilledByKill` +0x1d4 (profile +0x1a4). Raw decompiles and scans are
+in `C:/Users/basse/AppData/Local/Temp/kov-timer/` (see §9.5).
+
+### 9.1 Answer: `Timelimit` is in `Timescale`-scaled game seconds
+
+**Answer (confirmed):** the run's real wall-clock duration is `Timelimit / Timescale`, i.e. `Timelimit` counts
+game seconds at the current `Timescale`. `Timelimit=60` with `Timescale=2` ends after **30 real seconds** (= 60
+game seconds at 2x speed). `Timelimit=60` with `Timescale=1` ends after 60 real seconds.
+
+Evidence:
+
+- **Timer start `FUN_1413827a0(manager, ...)` (confirmed):** guards active scenario (`FUN_14137d6c0(scenario)`),
+  then calls `FUN_142dfd880(*manager, *(undefined4*)(scenario + 0x1cc))` to apply `Timescale`, and reads
+  `fVar5 = *(float*)(scenario + 0xd8)`. Code: `if (scenario + 0x1cc != 0) fVar5 /= scenario + 0x1cc; if (fVar5 <= 0)
+  fVar5 = 0;` then stores `(double)fVar5` as the **total real duration** at `manager + 0x590`, and stores the wall-clock
+  deadline `QPC * DAT_145383ed8 + DAT_143e07af8 + total` at `manager + 0x598`; sets active byte `manager + 0x5a8 = 1`
+  and snapshots frozen-remaining `manager + 0x5a0`.
+- **Timer layout (confirmed):** base `manager + 0x590`: `+0x0` total real duration (double), `+0x8` QPC deadline
+  (double), `+0x10` frozen remaining (double, `+0x5a0`), `+0x18` active byte (`+0x5a8`), `+0x19` paused byte
+  (`+0x5a9`). Wall clock is `QueryPerformanceCounter * DAT_145383ed8 + DAT_143e07af8`.
+- **Remaining time `FUN_141387940(timer)` (confirmed):** returns 0 if inactive; returns frozen value `+0x10` when
+  paused; otherwise `deadline - (QPC * scale + offset)`, clamped `>= 0`. All in real seconds.
+- **Expiry tick `FUN_14138d300` (`"ScenarioManager.Tick"`, confirmed; §4):** when active and not paused compares
+  `manager + 0x598` deadline against current QPC wall clock and calls `FUN_1413844f0(manager)` when the deadline
+  passes. The tick does **not** scale any per-frame delta by `Timescale`; the division happened once at timer start.
+- **Pause/unpause `FUN_141387d20(manager, char pause)` (confirmed):** pause (`param_2 == 1`) copies remaining
+  (`FUN_141387940`) into `+0x5a0` and sets `+0x5a9 = 1`; in the same branch, if the scenario is active with
+  `+0x312 == 0`, it reads config float `FUN_1411dca20(FUN_1414bbae0(), DAT_14532f230)` and, when `> 0`, calls
+  `FUN_14138c320(manager, value, 0, 0)`. Unpause (`param_2 != 1`) clears `+0x5a9` and recomputes the QPC deadline
+  `+0x598` as `now + frozen remaining (+0x5a0)`.
+- **`Timescale` application `FUN_142dfd880(object, float timescale)` (inferred meaning):** resolves
+  `FUN_1431cfd20(DAT_145533750, object, 1)` then `FUN_143228f70(..., 0, 1)` and calls engine virtual
+  `(**(code**)(*plVar2 + 0x650))(plVar2, timescale)`. Called from `FUN_1413827a0` (timer start) among other
+  callers. This is engine-level time dilation (gameplay/world speed), not the challenge wall-clock timer; the
+  challenge timer always runs on real QPC time with the pre-divided duration.
+- **Getter mapping (confirmed; BlueprintPure wrappers resolve to these impls):**
+
+| UFunction | impl | returns |
+|---|---|---|
+| `GetChallengeTimeLimit` | `FUN_14141bca0` | raw `scenario+0xd8` (game seconds) |
+| `GetRealTimeTimeLimit` | `FUN_14141bd40` | `scenario+0xd8 / scenario+0x1cc` (real seconds) |
+| `GetChallengeTotalTime` | `FUN_141387580` | `Timelimit / Timescale` (real seconds) |
+| `GetChallengeTimeRemaining` | `FUN_141387500` | remaining real seconds (`FUN_141387940`) |
+| `GetGameplayDisplayTime` | `FUN_141387500` | remaining real seconds |
+| `GetChallengeTimeElapsed` | `FUN_1413874d0` | `total - remaining` real seconds |
+| `GetRealtimeChallengeTimeLength` | `FUN_141387900` / `FUN_141241cb0` | tracker `*(double*)(obj+0x220)` if flag `+0x228` (`FUN_141387900`); `*(double*)(param+0x40) / Timescale` (`FUN_141241cb0`) |
+| `GetTimeLimitText` | `FUN_141468b40` | text: `Timelimit / Timescale` |
+| `FUN_141387520(manager)` (score side) | — | `remaining_real * Timescale` (game seconds; callers `FUN_141423c70`, `FUN_14141fdb0`) |
+
+- **Display (confirmed):** `FUN_141468b40` (`GetTimeLimitText`) computes `fVar3 = scenario+0x1cc`;
+  `fVar12 = fVar3 != 0 ? scenario+0xd8 / fVar3 : 0`. If `fVar3 == 1.0f` (`DAT_143e07ae0`) it shows the plain
+  number (`FUN_141670980`); otherwise it formats `"{0}*"` with FText namespace `"SandboxUI"`, key
+  `"TimeLimitTextScaled"` (string `0x144133db0`) — the trailing `*` marks a `Timescale`-scaled display. The UI
+  info struct builder `FUN_14141b660` likewise stores `scenario+0xd8 / scenario+0x1cc` as the real limit (and
+  `PlayerMaxLives` `+0x100`, bot-life sum `FUN_14137d370`, bot names `FUN_14137d410`).
+- **Corpus verification of the "319 scenarios" note (measured; one-file difference unresolved):** reusable script
+  `scripts/kov_scen_timescale.py` (uses `kov_scen_dump.load` over the same roots as `check_kovaaks.DEFAULT_PATHS`)
+  finds **1885** `.sce` files total, **320** with `Timescale != 1.0` (not 319): 65 of 413 in
+  `Saved/SaveGames/Scenarios` (installed/local), 255 of 1470 in the Steam Workshop root `content/824270`, 0 of 2
+  in `ModelTest.sce`/`Saved/tmp`. The 1-file discrepancy from the owner's 319 is **unresolved** (corpus drift or
+  a counting convention); `Timescale` ranges 0.25..2.0 with 1565 files at `1.0`. Most non-unit scenarios keep
+  `Timelimit ≈ 60 × Timescale` (e.g. `0.85×51`, `0.9×54`, `0.8×48`, `0.75×45`, `0.7×42`, `0.95×57`, `1.8×108`,
+  `2.0×120`; exceptions like `0.7×60`, `2.0×60`, `2.0×200000` exist) — consistent with authors keeping ~60 s real
+  time while `Timelimit` stores game seconds (confirmed formula + confirmed corpus pattern).
+- **`AddChallengeTime(float)` (confirmed):** impl `FUN_141383140(manager, float delta)` does
+  `dVar1 = remaining_real + (double)delta; if (dVar1 <= 0) dVar1 = 0;`, writes it back as the new total, recomputes
+  the QPC deadline when unpaused (or frozen `+0x5a0` when paused) and sets active `+0x5a8 = 1`. It adds **raw real
+  seconds** (no `Timescale` divide or multiply). Its only static caller is UFunction wrapper `FUN_1415a94a0`
+  (entry `0x1441fc770`; a second `AddChallengeTime` wrapper is `FUN_1415a72a0`, entry `0x1441fb0d8`), so it is
+  invoked from reflection/Blueprint.
+
+### 9.2 `TimeRefilledByKill` — native consumer not found
+
+- **Unresolved:** no native gameplay reader of `scenario+0x1d4` / profile `+0x1a4`. Scan of all 212 functions
+  referencing the manager global `DAT_14532a740` for displacement `0x1d4`: **0 hits**. Whole-module displacement
+  scans found only `.sce` serializer/writer paths, profile copy helpers, and unrelated struct offsets (e.g.
+  `FUN_14145b6d0` copies a settings struct, `FUN_141203740` reads an unrelated object at `+0x1d4`). The exe
+  contains the `TimeRefilledByKill` field plumbing (profile `+0x1a4` loader/writer/copy → runtime `+0x1d4`) but
+  not the kill→time application; likely Blueprint or reflection-side (exe has `AddChallengeTime` and getters only).
+- **Native piece that exists (confirmed):** `AddChallengeTime` impl `FUN_141383140` (§9.1) adds the supplied delta as
+  **real seconds** unscaled by `Timescale`; if Blueprint passes `TimeRefilledByKill` raw, it is real seconds; whether
+  the Blueprint side scales it by `Timescale` is **unresolved**.
+- **Corpus (measured):** all 11 `.sce` files with `TimeRefilledByKill != 0` have `Timescale == 1.0`, so the
+  scaled-refill case is not exercised by the corpus (unresolved by observation as well). The `mechanics.md`
+  empirical formula (`run length = Timelimit / (1 − refill · killrate)`, Speed Build 20 + 143×0.27) holds with
+  `Timescale = 1`.
+
+### 9.3 Answer: `PlayerMaxLives = 0` / `BotMaxLives = 0` mean unlimited lives
+
+**Answer (confirmed):** `0` means **unlimited lives** for both players and bots (and `BotMaxLives` entries `0`
+likewise mean unlimited for that bot slot). The lives counter is an `int` that starts at the configured value and
+is decremented on each death; a `0` start becomes `-1` on the first death and therefore never hits `0`, which is
+the only value that triggers the lives-exhausted gate. Display text for `0` is `"∞"` (`L"∞"`, U+221E, bytes at
+`DAT_144133de4`). A nonzero `PlayerMaxLives = N` or `BotMaxLives[i] = N` starts the character's lives counter at `N`.
+
+Key functions and offsets:
+
+- **Lives counter is character field `+0x550`** (`FUN_1412128c0` = `SetLives` impl:
+  `*(undefined4*)(param_1 + 0x550) = param_2; return;`). `SetLives` UFunction wrapper `FUN_141573dd0` (entry
+  `0x1441bef90`; lazy thunk `FUN_14156c570` / entry `0x1441ba348`); other callers: spawn `FUN_1411d4d00` and
+  cancel `FUN_141383960` (sets 0).
+- **`PlayerMaxLives` consumers:**
+  - `FUN_141214080(character)` (state reset; sole caller is `FUN_1412111d0` Respawn): if `character+0x5f0 != 0`
+    and `FUN_1413890e0(DAT_14532a740) == '\0'` and current scenario `!= 0`, it sets
+    `uVar7 = (scenario+0xd0 != 0) ? *(undefined4*)(scenario + 0x100) : 0; *(undefined4*)(character + 0x550) = uVar7;`
+    i.e. lives are initialised to `PlayerMaxLives` only when the challenge is **not** active (`FUN_1413890e0` returns
+    1 iff scenario active and `scenario+0x312 != 0`, confirmed). During an active run this reset does **not** run;
+    the decrement persists across deaths.
+  - `FUN_14120e130(player, ...)` (called from `FUN_141203d80`, scenario/player init): when `FUN_141247db0()` true,
+    scenario non-null, `player+0x5f0 != 0`: if `scenario+0xd0 != 0` sets `player+0x550 = scenario+0x100` (then loops
+    `player+0x940/+0x948` via `FUN_141234100`).
+  - `FUN_141205860(player, ...)` death handler (confirmed): calls cleanup/events (`FUN_141215b80`, `FUN_14156e070`
+    "SetColors", `FUN_14120bbf0`), then `piVar1 = (int*)(player + 0x550); *piVar1 += -1;`
+    `if ((*piVar1 == 0) && (cVar4 = FUN_14156df60(player), cVar4 == '\0')) return;` (`FUN_14156df60` is UFunction
+    `"RanOutOfLives"`, bool return; FName `DAT_1453365d0`, string `0x1441b2f08`). If it does not return:
+    `*(int*)(player + 0x9cc) += 1; FUN_141389820(DAT_14532a740, player);` then cleanup
+    (`FUN_141220af0`, `FUN_14156dee0` "InputJumpReleased", reset mesh fields `0xc4/0xcc/0x150`, `FUN_141212770`,
+    `FUN_14156e170` "UpdateVisibility", `FUN_14156e0b0` "SpawnDummyCameraBP" branch, etc.) and respawn scheduling
+    (`FUN_141213aa0(player)` or `FUN_141204630` + `FUN_1411caa70(*(player+0x8c8))` when `player+0x8c8 != 0`; a
+    delayed delegate uses floats `player+0x63c/+0x638` and flag `player+0x556`).
+  - `FUN_141389820(manager, character)` (called from the death handler and UFunction wrapper `FUN_1415aa610`):
+    requires scenario active and `scenario+0x312 != 0`; `lVar3 = FUN_14120a040(character)` (returns component at
+    `character+0x258` when class `FUN_14157d360` matches, else 0). If `lVar3 == 0 || *(int*)(character+0x550) != 0`
+    it polls `FUN_1413819f0(..., 5)` waiting for an object with byte `+0x528 == 0`; if that wait succeeds it returns
+    without ending the challenge, else it calls `FUN_1413844f0(manager)` (end challenge). If `lVar3 != 0 && lives == 0`
+    it skips the poll and calls `FUN_1413844f0(manager)` immediately — so a player with a valid component whose lives
+    reached 0 ends the challenge at that death. Trigger resolved: this is the lives-exhausted end path (pending the
+    exact meaning of the polled `+0x528` flag, unresolved).
+  - `FUN_141468460` (`GetLivesDisplayText`): `iVar7 = *(int*)(scenario + 0x100)`; builds numeric text, and if
+    `iVar7 == 0` returns the `"∞"` text (`DAT_144133de4`).
+  - `FUN_14141b660` (UI info struct): copies `scenario+0x100` into `local_210`.
+  - `FUN_14120c0e0(character)`: sets `character+0x550 = 0` (character reset/deactivate path; static callers none,
+    reflection/virtual use).
+- **`BotMaxLives` consumers:**
+  - `FUN_14137d370(scenario)`: SIMD-unrolled sum of `*(int*)(scenario+0x108)` for `*(int*)(scenario+0x110)` elements.
+    Callers: `FUN_14141b660` and `FUN_141468230`.
+  - `FUN_14137ebc0(profile)`: same sum over profile `+0xd8/+0xe0`, returns `sum > 0`. Sole caller UFunction wrapper
+    `FUN_1415a4990` (`Get_HasLimitedBotLives`, entry `0x1441f72a0`; second lazy thunk `FUN_1415a4440`, entry
+    `0x1441f71a8`). So `HasLimitedBotLives` is true iff any `BotMaxLives` entry is positive.
+  - `FUN_141468230` (`GetBotLifeCountText`): default text is `"∞"`; if scenario active and `FUN_14137d370(scenario) > 0`
+    shows numeric text, else `"∞"`.
+  - `FUN_14137dc60(scenario)` — **gameplay spawn-slot consumer**: returns early if `FUN_141247db0() == 0`. Reads
+    `cVar1 = *(char*)(scenario + 0x311)`:
+    - if `cVar1 == 1` and `scenario+0xd0 == 0`: spawns one slot from `PlayerCharacters` (`scenario+0x60` ptr /
+      `+0x68` count; when count < 1 passes an empty string) via `FUN_1411d7e20(scenario, name, 0, 0)` (team 0,
+      lives 0) and returns.
+    - if `cVar1 == 0` or `cVar1 == 2` (or `1` with `scenario+0xd0 != 0`): loops `i = 0 .. scenario+0xf8 - 1`
+      (`AddedBots` count); `if (scenario+0x110 <= i) return;` (`BotMaxLives` Num bounds the loop — extra
+      `AddedBots` slots beyond the array are not spawned); `if (scenario+0x128 <= i) return;` (`BotTeams` count);
+      calls `FUN_1411d7e20(scenario, AddedBots[i] = i*0x10 + *(scenario+0xf0), *(int*)(*(scenario+0x120) + i*4),
+      *(int*)(*(scenario+0x108) + i*4))`. The 4th arg is `BotMaxLives[i]` → lives for that bot slot.
+    - any other `cVar1` returns.
+    Callers: `FUN_14137d8c0` (challenge start; invoked at end of timer start `FUN_1413827a0` as
+    `FUN_14137d8c0(scenario, 1)`), `FUN_14137d9b0` (when setting `scenario+0x311` to 1), `FUN_141385100`.
+  - `FUN_1411d7e20(owner, FString name, team, lives)` (slot factory): creates the slot object
+    (`FUN_1431cfd20(DAT_145533750, param_1, 1)`, `FUN_142ebb1c0`, class check `FUN_1415c4790`), sets
+    `*(lVar1 + 0x470) = name`, `*(lVar1 + 0x510) = team`, `*(lVar1 + 0x340) = lives` and calls `FUN_142b62730`.
+    Callers: `FUN_14137dc60`, `FUN_141448800`, `FUN_1415c8810`, `FUN_141448ac0`.
+  - `FUN_1411d4d00(owner)` (character spawn): `FUN_141240410(DAT_145326308, L"FPSCharacter", 0)` + `FUN_142ebb1c0`;
+    applies profile `owner+0x418` (`FUN_14120ff10(character, owner+0x418)`), then
+    `FUN_1412128c0(character, *(int*)(owner + 0x340))` — the spawned bot's lives `+0x550` = slot lives
+    (`BotMaxLives[i]`). Callers: bot spawner init/selection `FUN_1411cb5e0`, `FUN_1411d2b70`, `FUN_1411d32b0`
+    (they call it when `*(owner + 0x508) == 0`).
+  - Slot constructor `FUN_1411c4630` initialises `owner+0x340 = 0` and `owner+0x550 = 0`; slot setter
+    `FUN_1411d7e20` writes `+0x340`.
+- **`scenario+0xd0` (profile `+0xa0`) = `IsChallenge` byte (confirmed):** reader `FUN_141353240` reads
+  `uVar19 = *(undefined1*)(param_4 + 0xa08)` (source `ScenarioProfile`'s `IsChallenge`; key string `"IsChallenge"`),
+  then writes `*(undefined1*)(param_1 + 0xa0) = uVar11` (override from the key/value map if present, else `uVar19`).
+  Loader stack defaults `FUN_141353cb0`: `local_288 = 0` (offset `0xa0`, the byte; adjacent `local_284 = 0.25f` at
+  `0xa4` = `OvershotProtectionTimer`, `local_280[0] = 60.0f` at `0xa8` = `Timelimit`); writer `FUN_141366100`
+  emits `IsChallenge` from `param_2+0xa0` (§1.1). Readers of the runtime byte: `FUN_141214080`, `FUN_14120e130`,
+  `FUN_141248920`, `FUN_14137dc60`. All 413 installed corpus `.sce` files have `IsChallenge=true`, so in normal
+  play `scenario+0xd0 == 1` and the lives mechanisms apply.
+- **Role of `scenario+0x311` / `+0x312` (partly resolved):** `+0x312` is the challenge-running flag:
+  `FUN_1413890e0(scenario)` returns 1 iff `FUN_14137d6c0(scenario)` (scenario active: byte `+0x311` in {0,2}) and
+  `scenario+0x312 != 0`; consumed by `FUN_141214080`, `FUN_141389820`, `FUN_1413899f0`, `FUN_141389970`,
+  `FUN_141248920`. `FUN_14137d9b0(scenario, byte)` is the `+0x311` setter (clears `+0x312` on change, calls
+  `FUN_1412111d0(respawn)` and, when the new value is 1, `FUN_14137dc60`). The state enum's state names remain
+  **unresolved**.
+- **Respawn chain (confirmed):** `FUN_1412111d0(player, flag)` (`Respawn` impl; callers include `FUN_141213aa0`,
+  `FUN_141203d80`, `FUN_14137d9b0`, UFunction wrapper `FUN_141573480`) branches on
+  `FUN_141247db0(player)` (a sandbox/“kovaaksandbox” mode predicate, confirmed by string read in `FUN_141247db0`):
+  normal branch resets state, then calls `FUN_141214080(player)` (conditional lives reset above) and
+  `FUN_141204b10(player, flag)`. It does not write `+0x550` directly.
+- **Unresolved details of bot lives:** the per-death decrement uses the same character field `+0x550` and handler
+  `FUN_141205860`; how a bot with remaining lives is respawned after a death (whether the slot spawner creates a new
+  character and re-reads `slot+0x340`, or the existing actor is reset without going through the conditional
+  `PlayerMaxLives` reset) was not traced, nor the exact object/flag `+0x528` polled by `FUN_141389820`.
+
+### 9.4 Status of §8.7 open items after this pass
+
+- Item 2 (`PlayerMaxLives`/`BotMaxLives` + `FUN_141389820` trigger): **resolved** (§9.3): 0 = unlimited; nonzero N =
+  N lives; decrement in `FUN_141205860`; end path `FUN_141389820` → `FUN_1413844f0` when lives reach 0; bot lives
+  handed to slot spawner via `FUN_14137dc60` → `FUN_1411d7e20` → `FUN_1411d4d00` → `FUN_1412128c0`.
+- Item 3 (`Timescale` vs `Timelimit` / `TimeRefilledByKill`): **Timelimit resolved** (§9.1: real duration =
+  `Timelimit / Timescale`); **TimeRefilledByKill consumer unresolved** (§9.2: no native reader; `AddChallengeTime`
+  adds raw real seconds; all nonzero-refill corpus files have `Timescale = 1.0`).
+- Remaining open from this pass: `scenario+0x311` state enum meaning; `+0x528` polled flag; bot respawn lifecycle
+  after non-fatal death; Blueprint-side kill→`AddChallengeTime` wiring (and any `Timescale` factor on
+  `TimeRefilledByKill`); 319-vs-320 corpus count difference.
+
+### 9.5 Reproducible commands (third pass)
+
+Temp dir used: `C:/Users/basse/AppData/Local/Temp/kov-timer/` (scripts kept there during the pass; repo additions:
+`scripts/kov_scen_timescale.py`, this section, and cross-reference notes in `docs/kovaaks-semantics.md`). Helper
+scripts in `.../kov-timer/scripts/`: `DecompFull.java` (`[maxChars:N] [out:path] 0xA 0xB ...`), `Xref.java`
+(`[nodecomp] [maxChars:N] [out:path] 0x... ...`), `DispFns.java` (`[global:0xADDR] [lo:ADDR] [hi:ADDR]
+[need:0xN] [any:0xN] [out:path] [lines] [decomp]`), `pefind.py` (PE section/VA + string helper). Note:
+`analyzeHeadless` splits script arguments on commas, so multi-value `need:`/`any:` lists do not reach the script as
+one argument (pass one value per invocation); in `DispFns.java` the `need:` and `any:` filters are effectively ORed.
+`scriptPath` must be a single directory (a `;`-separated list breaks the `.bat` argument parsing).
+
+```bash
+# 1) corpus Timescale / Timelimit / TimeRefilledByKill statistics (reusable script)
+python scripts/kov_scen_timescale.py
+python scripts/kov_scen_timescale.py --json out.json
+
+# 2) Ghidra headless: decompile timer, getters, display, lives, loader, spawner functions
+HL="C:/Tools/ghidra_12.1.4_PUBLIC/support/analyzeHeadless.bat"
+PRJ="D:/Projects/aimbeast-reverse-engineer/ghidra"
+SP="C:/Users/basse/AppData/Local/Temp/kov-timer/scripts"
+"$HL" "$PRJ" KovaaKs -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly -scriptPath "$SP" \
+  -postScript DecompFull.java maxChars:40000 out:batch5.txt 0x141353cb0 0x1413827a0 0x141387940 0x141383140 \
+  0x141468b40 0x14141bd40 0x141387580 0x141205860 0x141214080 0x14120e130 0x14137d370 0x14137ebc0 0x14137dc60 \
+  0x1411d7e20 0x1411d4d00 0x141353240 0x1412111d0 0x141213aa0 0x1413890e0 0x141247db0 0x14120a040
+
+# 3) displacement scans (single value per any: arg)
+"$HL" "$PRJ" KovaaKs -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly -scriptPath "$SP" \
+  -postScript DispFns.java global:0x14532a740 any:0x1d4 lines out:refill_scen.txt
+"$HL" "$PRJ" KovaaKs -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly -scriptPath "$SP" \
+  -postScript DispFns.java global:0x14532a740 any:0xd0 lines out:challengeflag.txt
+"$HL" "$PRJ" KovaaKs -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly -scriptPath "$SP" \
+  -postScript DispFns.java lo:0x141000000 hi:0x141800000 any:0x110 lines out:off110.txt
+"$HL" "$PRJ" KovaaKs -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly -scriptPath "$SP" \
+  -postScript DispFns.java lo:0x1411c0000 hi:0x1411d8000 any:0x340 lines out:spawn340.txt
+"$HL" "$PRJ" KovaaKs -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly -scriptPath "$SP" \
+  -postScript DispFns.java lo:0x141000000 hi:0x141800000 any:0x550 lines out:off550.txt
+
+# 4) FName lookup for UFunction names (LEA RDX,[utf16]; LEA RCX,[FNameGlobal]; JMP FName ctor) + string check
+python - <<'EOF'   # run from .../kov-timer/scripts (uses pefind.py)
+import pefind
+d=open(pefind.EXE,'rb').read()
+for s in ["TimeRefilled","AddChallengeTime","TimeLimitTextScaled"]:
+    for enc in ("ascii","utf-16-le"):
+        b=s.encode(enc); p=d.find(b)
+        if p>=0: print(s, enc, hex(p))
+EOF
+```
+
+Notes:
+- Raw evidence files from this pass (in `.../kov-timer/`): `batch2.txt` (death handler/`FUN_141389820`),
+  `batch3.txt` (`FUN_1411d4d00`, `FUN_141213aa0`, UFunction wrappers), `batch4.txt` (`FUN_141214080`,
+  `FUN_14120e130`), `batch5.txt` (loader `FUN_141353cb0` + spawner callers), `batch6.txt` (`FUN_14137d370`,
+  `FUN_14137ebc0`, `FUN_141248920`), `batch7.txt` (`FUN_1411d05f0`, `FUN_1411d3520`), `batch8.txt`
+  (`FUN_141353240` `IsChallenge` read/write), `batch9.txt` (`FUN_1411d7e20`, `FUN_14137dc60`,
+  `FUN_141381c50`), `batch10.txt` (`FUN_14120c0e0`, `FUN_14137d9b0`, `FUN_141385100`), `batch11.txt`
+  (`FUN_1413890e0`, `FUN_141247db0`, `FUN_14120a040`), `challengeflag.txt`, `off550.txt`, `spawn340.txt`,
+  `off110.txt`, `botlives_all.txt`, `refill_scen.txt`, `refill_game_all.txt`, `refill_all.txt`, `fnames.txt`,
+  `table.txt` (UFunction name → wrapper thunk table), `a08.txt`.

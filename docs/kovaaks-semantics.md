@@ -117,9 +117,9 @@ installed `.sce` files (mostly third-party Workshop scenarios, not built-in ones
 
 | `.sce` key | type | UDS default | corpus values (n) | meaning / evidence |
 |---|---|---|---|---|
-| `Timelimit` | Float (s) | `60.0` | 15..200000; `60.0`×315, `30.0`×14, `51..57`..; >1000 only 2 scenarios (100000/200000 = "endless", e.g. Piano Tiles, Geometry Dash) | Run clock [V field name `TimeLimit` in exe/UDS; note `.sce` spells `Timelimit`]. Whether scaled by `Timescale` is [U]. |
+| `Timelimit` | Float (s) | `60.0` | 15..200000; `60.0`×315, `30.0`×14, `51..57`..; >1000 only 2 scenarios (100000/200000 = "endless", e.g. Piano Tiles, Geometry Dash) | Run clock [V field name `TimeLimit` in exe/UDS; note `.sce` spells `Timelimit`]. Scaled by `Timescale`: real run duration = `Timelimit / Timescale` [V decompiled, kovaaks-decompiled.md §9.1]. |
 | `Timescale` | Float | `1.0` | 0.25..2.0; `1.0`×348, `0.85`×19, `0.9`×8 | Global game-speed multiplier [V field name; semantic = name]. Aimbeast `TimeScale`. |
-| `TimeRefilledByKill` | Float (s) | `0.0` | `0.0`×411, `0.125`×1, `0.27`×1 | Seconds added to remaining time per kill [V exe field; empirically confirmed in mechanics.md: run length = Timelimit/(1−refill·killrate), Speed Build: 20 + 143×0.27 = 58.6 s]. |
+| `TimeRefilledByKill` | Float (s) | `0.0` | `0.0`×411, `0.125`×1, `0.27`×1 | Seconds added to remaining time per kill [V exe field; empirically confirmed in mechanics.md: run length = Timelimit/(1−refill·killrate), Speed Build: 20 + 143×0.27 = 58.6 s; native `AddChallengeTime` adds raw real seconds unscaled, kill→refill wiring not in native code — unresolved, all nonzero-refill files have `Timescale=1`, see kovaaks-decompiled.md §9.2]. |
 | `ScoreToWin` | Float | `0.0` | `1000.0`×153, `1.0`×134, `0.0`×86, `100000`×9, `1e10`×7 | Target score that ends the run (`0` = not used) [I from name + corpus pairing with `ScorePerKill=1`/`ScoreToWin=1`; mechanics.md: "ScoreToWin=1.0" appears as nearly-no-op threshold]. |
 | `EndChallengeAfterKills` | Float | `0.0` | `0.0`×338, `5.0`×12, `1.0`×1 | End run on reaching N kills (`0` = off) [I from name + usage; not present in 4.27-era UDS but in exe? key exists in 3.2.3+ corpus]. |
 | `EndChallengeAfterDamage` | Float | `0.0` | `0.0`×344, `50000.0`×6, `5000.0`×1 | End run on cumulative damage dealt (`0` = off) [I from name]. |
@@ -174,8 +174,8 @@ KovaaK's has no single "scoring system" enum key; the scoring mode is composed f
 | `PlayerCharacters` | (ScenarioProfile meta) | `AddedBots` independent; e.g. `survivor` | List of player character names used (1 per scenario in corpus) [V corpus; skill doc: top-section data]. |
 | `AddedBots` | Array\<Str\> (empty) | 413 files, per-slot list separated by `;` | One entry per bot slot: `name.bot` (Bot Profile) or `name.rot` (Bot Rotation Profile) [V skill mechanics.md; exe field `AddedBots`]. There are **no per-slot weights here** (weights live in `[Bot Rotation Profile] ProfileWeights`). |
 | `BotCharacters` | (ScenarioProfile meta) | de-duplicated set of `.bot` names, then `.rot` names | Used for validation/editor; not a spawn list [V skill mechanics.md `.sce anatomy`]. |
-| `BotMaxLives` | Array\<Int\> (empty) | parallel to `AddedBots`: all `0` (180+ variants) or e.g. `5`×13, `1`×4, `9`, `8`, `21`, `1;1;1;0` | Per-bot-slot life count; `0` = unlimited lives [V exe field + `.sce` length equals `AddedBots` length; 0=unlimited is I from default/corpus]. |
-| `PlayerMaxLives` | Int `0` | `0`×403, `1`×10 | Player lives; `0` = unlimited/no death, `1` = one life [I from corpus: all `1` cases are "NeverMiss"/"flick pressure" one-mistake scenarios]. |
+| `BotMaxLives` | Array\<Int\> (empty) | parallel to `AddedBots`: all `0` (180+ variants) or e.g. `5`×13, `1`×4, `9`, `8`, `21`, `1;1;1;0` | Per-bot-slot life count; `0` = unlimited lives [V decompiled §9.3: counter starts 0, decremented per death, 0 never triggers the lives-exhausted end, HUD shows `∞`; `.sce` length equals `AddedBots` length]. |
+| `PlayerMaxLives` | Int `0` | `0`×403, `1`×10 | Player lives; `0` = unlimited lives (no lives-exhaustion end, HUD shows `∞`), `1` = one life (decremented on death, run ends at 0) [V decompiled §9.3; corpus: all `1` cases are "NeverMiss"/"flick pressure" one-mistake scenarios]. |
 | `PlayerTeam`, `BotTeams` | Int 0 / Array\<Int\> | PlayerTeam 1×383, 2×30; BotTeams per-slot `2`, `2;2;...`, `0;0;...` | Team ids per participant (bot list parallel to `AddedBots`) [V exe fields; team-based friendly-fire/opponent grouping I]. |
 | `InvinciblePlayer`, `InvincibleBots` | Bool false/false (UDS names `InvulnerablePlayers/Bots`) | InvinciblePlayer true 256 / false 157; InvincibleBots true 100 / false 313 | Whether player/bots can take damage/be killed [V exe + UDS defaults; name]. |
 | `LockFOVRange`, `LockedFOVMin`, `LockedFOVMax`, `LockedFOVScale` | false, `60.0`, `120.0`, `ClampedHorizontal` | LockFOVRange true 306/false 81; Min 103×282, 60×81, 70..100; Max 140×108, 120×89, 103×52, 160/170..; Scale always `Clamped Horizontal` | Clamp the player's effective FOV to a range, in horizontal degrees (`LockedFOVScale` enum `EFovScaleTarget`, display `Clamped Horizontal` = clamp using horizontal FOV semantics) [V UDS defaults + exe enum; unit confirmed by corpus pairs 103/179.9 and enum name]. |
@@ -234,10 +234,15 @@ is in these profile sections, not in the header.
 
 ## 3. Scoring / timing / bot-spawn logic (what the data proves)
 
-- **Timing**: run duration is `Timelimit` seconds, extended per kill by `TimeRefilledByKill` seconds
-  (confirmed by mechanics.md Speed Build measurement: 143 kills × 0.27 = 58.6 s vs 58.3 s observed).
-  Both `ScoreToWin` and `EndChallengeAfterKills`/`EndChallengeAfterDamage` are alternative end
-  conditions; `0` means disabled [I]. `Timescale` scales game speed globally.
+- **Timing**: run duration is `Timelimit` game seconds at the current `Timescale`, i.e.
+  `Timelimit / Timescale` real seconds [V decompiled §9.1: timer stores `Timelimit / Timescale` and compares a
+  QPC wall-clock deadline; `Timelimit=60, Timescale=2` ends after 30 real s; HUD marks scaled limits with `*`],
+  extended per kill by `TimeRefilledByKill` seconds (confirmed by mechanics.md Speed Build measurement:
+  143 kills × 0.27 = 58.6 s vs 58.3 s observed; native `AddChallengeTime` adds raw real seconds unscaled, the
+  kill→refill wiring is not native and a `Timescale` factor is unresolved — all nonzero-refill corpus files
+  have `Timescale=1`, §9.2). Both `ScoreToWin` and `EndChallengeAfterKills`/`EndChallengeAfterDamage` are
+  alternative end conditions; `0` means disabled [I]. `Timescale` scales game speed globally (engine time
+  dilation) [V decompiled §9.1, mechanism inferred].
 - **Scoring model**: score = sum of event rewards (`ScorePerKill`, `ScorePerDamage`, `ScorePerHit`,
   direct-hit bonuses, `ScorePerTime`, `ScorePerDistance`) − penalties (`ScoreLoss*`) with optional
   multiplicative factors (accuracy, sqrt accuracy, damage efficiency, kill efficiency) and optional
@@ -269,8 +274,8 @@ is in these profile sections, not in the header.
 | `MBSEnable` + `MBSTime1..3` + `MBSTime1..3Mult` + `MBSFBInstead` + `MaxMBSScore` | `ScoringSystem` = `MOVEMENT BASED (L/R)` or `(F/B)` (values from T_HUD decompile; only `NORMAL` observed in sample files); `MB_TimeRange_1..4`, `MB_RangeMultiplier_1..4`, `MB_MinValidTime`, `MB_ValidTimeLimit`, `MB_BonusPoints`, `MB_CheckInterval` | **Pitfall**: KvK has 3 tiers, Aimbeast 4 tiers plus min/valid time, bonus points and check interval. Map `MBSTime1..3`/`MBSTime1..3Mult` to `MB_TimeRange_1..3`/`MB_RangeMultiplier_1..3`; make tier 4 inert (`MB_TimeRange_4` large, `MB_RangeMultiplier_4=0`). Choose `MB_MinValidTime`/`MB_ValidTimeLimit`/`MB_BonusPoints`/`MB_CheckInterval` defaults (Aimbeast sample: 0.1 / 1.0 / 10.0 / 0.05). `MBSFBInstead=true` -> `(F/B)`, else `(L/R)`. `MBSRequireEnemyAlive` and `MaxMBSScore` have no Aimbeast fields (drop or approximate via bonus/interval). Only 11 corpus scenarios enable MBS. |
 | `DistanceScoreCondition` + `ScorePerDistance` + `MaxDistanceTraveledScore` + `DistScoreCondAcceptTime` | `ScoringSystem="CONDITIONAL (AIMER7)"`, `CS_Bot*Mov`, `CS_BonusPoints`, `CS_CheckInterval`, `DistanceTraveledLimit` (sample 0) | **Pitfall**: semantics differ. KvK expresses a mirror/anti-mirror relation between player and bot movement; Aimbeast expresses a required player direction (`LEFT/RIGHT/ANY IS VALID`) per bot movement direction on 8 axes. Convert Mirror -> player same direction, AntiMirror -> opposite, filling all 8 `CS_Bot*Mov`; strict/loose has no Aimbeast parameter. |
 | `EndChallengeAfterKills` | `KillLimit?=1` + `KillLimit` | `EndChallengeAfterKills=N` -> `KillLimit?=1`, `KillLimit=N` (corpus: 12 scenarios use 5.0). `ScoreToWin` is a score target, not a kill limit, and has no Aimbeast equivalent — drop with a warning (do NOT convert it to `KillLimit`). `EnableTimeCap?`/`TimeCap` is a session-time cap, not a score target. `EndChallengeAfterDamage` has no Aimbeast equivalent (7 scenarios). |
-| `TimeRefilledByKill` | none | Aimbeast has no time-refill-on-kill; drop (2 scenarios nonzero). `EnableTimeCap?`/`TimeCap` is unrelated (cap on total session time). |
-| `PlayerMaxLives`, `BotMaxLives`, `BotTeams`, `PlayerTeam` | `OnPlayerDeath` (Str, only `RESPAWN` observed), `BotsGroups` (Array\<Int\>, group id per bot profile, observed 1..23), `EndGameOnMiss?`/`EndGameOnMissCount` | Aimbeast scenario has no per-bot lives, no team ids and no player-life count. `PlayerMaxLives=1` (10 scenarios, one-mistake) is closest to `EndGameOnMiss?=1`/`EndGameOnMissCount=1`; `OnPlayerDeath` only has `RESPAWN` observed. `BotMaxLives` per-slot lives have no Aimbeast Scenario field (lives would have to be pushed into `.bot` profiles, if at all). `BotTeams` could map to `BotsGroups` id per bot profile [I]; `PlayerTeam` has no counterpart. |
+| `TimeRefilledByKill` | none | Aimbeast has no time-refill-on-kill; drop (2 installed-corpus scenarios nonzero; all nonzero-refill files have `Timescale=1`; native kill→refill wiring unresolved, kovaaks-decompiled.md §9.2). `EnableTimeCap?`/`TimeCap` is unrelated (cap on total session time). |
+| `PlayerMaxLives`, `BotMaxLives`, `BotTeams`, `PlayerTeam` | `OnPlayerDeath` (Str, only `RESPAWN` observed), `BotsGroups` (Array\<Int\>, group id per bot profile, observed 1..23), `EndGameOnMiss?`/`EndGameOnMissCount` | Aimbeast scenario has no per-bot lives, no team ids and no player-life count. `PlayerMaxLives=0` and per-slot `BotMaxLives=0` mean unlimited lives [V decompiled §9.3]; `PlayerMaxLives=1` (10 scenarios, one-mistake) is closest to `EndGameOnMiss?=1`/`EndGameOnMissCount=1`; `OnPlayerDeath` only has `RESPAWN` observed. `BotMaxLives` per-slot lives have no Aimbeast Scenario field (lives would have to be pushed into `.bot` profiles, if at all). `BotTeams` could map to `BotsGroups` id per bot profile [I]; `PlayerTeam` has no counterpart. |
 | `InvinciblePlayer`, `InvincibleBots` | none in Aimbeast Scenario schema | Aimbeast has `Invincible?` only in the Character profile (`.char`, §9), not in the Scenario SGO. Scenario-level flags (256 / 100 corpus scenarios) are dropped or mapped to converted character profiles. |
 | `LockFOVRange`, `LockedFOVMin/Max`, `LockedFOVScale` | `FixedHFOVRange?`, `HFOVRangeMin`, `HFOVRangeMax` | Direct for `Clamped Horizontal` (<-> HFOV degrees). Reject/normalize other `EFovScaleTarget` values (Battlefield/PUBG/... scaling curves have no Aimbeast equivalent). |
 | `MapName`, `MapScale` (`[Map Data]` JSON) | `Map`, `MapScale` | Name -> name; map geometry (JSON in KvK) must be converted to Aimbeast `.map` independently. |
@@ -305,10 +310,11 @@ is in these profile sections, not in the header.
 **Unknown / unverified**
 1. Exact gameplay formulas: MBS tier mechanics, `OvershotProtectionTimer` behavior, `ScoreToWin` and
    `EndChallengeAfterDamage` end-of-run timing, `ScorePerTime` (seconds remaining at end vs accrual),
-   `ScorePerDistance` unit and `DistanceScoreCondition` strict/loose tolerance, `MBSRequireEnemyAlive`,
-   `PlayerMaxLives=0` semantics (0 = unlimited vs zero lives), `BotMaxLives=0` (assumed unlimited).
-2. Whether `Timelimit` counts real seconds or scaled game time under `Timescale`, and how
-   `TimeRefilledByKill` interacts with `Timescale`.
+   `ScorePerDistance` unit and `DistanceScoreCondition` strict/loose tolerance, `MBSRequireEnemyAlive`.
+   (Resolved since first pass, see kovaaks-decompiled.md §9: `PlayerMaxLives=0`/`BotMaxLives=0` = unlimited
+   lives; `Timelimit` is `Timescale`-scaled game time, real duration = `Timelimit / Timescale`.)
+2. How `TimeRefilledByKill` interacts with `Timescale`: native `AddChallengeTime` adds raw real seconds and
+   the kill→refill wiring is not in native code; all nonzero-refill corpus files have `Timescale=1` (§9.2).
 3. Clamp/sanitise ranges: none stored in assets; only observed corpus ranges (section 2).
 4. Whether headshot hits differ in scoring (`ScorePerHit` vs Aimbeast body/head split); head damage is
    in Weapon Profile (`BodyDamage`/`HeadDamage`) and Bot Profile (`Headshottable`/`HeadshotOnly`).
