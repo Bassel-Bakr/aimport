@@ -529,7 +529,7 @@ fn names_are_copied() {
     let (scenario, report) = try_convert(&names, "").expect("the names are there");
     for (record, expected) in [
         ("CharacterProfile", Value::Str("File - V1.5".into())),
-        ("Map", Value::Str("A.b".into())),
+        ("Map", Value::Str("File - A.b".into())),
         (
             "Bots",
             Value::Strs(vec!["File - X".into(), "File - y".into()]),
@@ -540,8 +540,7 @@ fn names_are_copied() {
     ] {
         assert_eq!(value(&scenario, record), &expected, "{record}");
     }
-    let reason = "Aimbeast needs one with this name";
-    assert_entry(&report, "MapName=A.b.JSON", Outcome::Approximated, reason);
+    assert_entry(&report, "MapName=A.b.JSON", Outcome::Converted, "");
     let (scenario, report) = convert("Name=Mine\n");
     let expected = Value::Str("Mine - Me".into());
     assert_eq!(value(&scenario, "CharacterProfile"), &expected);
@@ -582,17 +581,17 @@ fn report_is_readable() {
     let expected = format!(
         "Converted:\n  ScorePerKill=5 -> ScorePerKill = 5\n  PlayerProfile=Me -> \
          CharacterProfile = File - Me\n  AddedBots=A.bot -> BotNumber = 1, Bots = File - A, \
-         CustomSpawnDelay = 1\n\
+         CustomSpawnDelay = 1\n  MapName=Box.map -> Map = File - Box\n\
          Approximated:\n  PlayerProfile=Me -> File - Me.char, DisablePlayerMovement? = true\n      \
          the file has no profile with this name, so a plain one is used\n      every Aimbeast \
          player has the same size and eye height\n      Aimbeast needs a weapon, so the player \
          gets one that does no damage\n  AddedBots=A.bot -> File - A.bot\n      the file has no \
-         profile with this name, so a plain one is used\n      the size of Aimbeast's shapes is \
-         an estimate, which may be off by a fifth\n      a cylinder gets round ends\n  \
-         MapName=Box.map -> Map = Box\n      maps are not converted yet, so Aimbeast needs one \
-         with this name\n\
-         Not converted:\n  Description={}...\n      it only describes the scenario\n  \
-         [Map Data]\n      maps are not converted yet\n\
+         profile with this name, so a plain one is used\n      a cylinder gets round ends\n  \
+         [Map Data] -> File - Box.map with 1 blocks, 0 invisible ones, 1 spawn points for bots\n\
+         \u{20}     there is nothing solid in the map, so it gets a plain floor\n      the map has \
+         no spawn point for the player, so it gets one\n      the map has no spawn point for \
+         bots, so they appear in front of the player\n\
+         Not converted:\n  Description={}...\n      it only describes the scenario\n\
          1 settings are at their defaults.\n",
         &description[..60]
     );

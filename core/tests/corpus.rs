@@ -12,11 +12,12 @@ use std::sync::LazyLock;
 use aimport_core::games::aimbeast::format::{
     Container, SaveObject, StructArray, Tag, TagValue, Value,
 };
-use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, SCENARIO};
+use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
 use aimport_core::games::kovaaks::format::{Document, Line, decode_text};
 use aimport_core::games::{GAMES, NewScenario, find};
 use aimport_core::report::Report;
 
+mod aimbeast_map;
 mod common;
 
 /// KovaaKs scenario locations, the same as in `scripts/check_kovaaks.py`.
@@ -44,8 +45,9 @@ struct Corpus {
     list_settings: fn(&[u8]) -> BTreeSet<String>,
     /// Describes the name and type of everything in a file, in order.
     describe_schema: fn(&[u8]) -> Vec<String>,
-    /// Checks the files that a new scenario needs.
-    check_parts: fn(&NewScenario) -> Result<(), String>,
+    /// Checks the files that a new scenario needs, and returns what is worth
+    /// counting.
+    check_parts: fn(&NewScenario) -> Result<BTreeSet<String>, String>,
 }
 
 /// The installed scenarios of each game.
@@ -55,7 +57,7 @@ static CORPORA: [Corpus; 2] = [
         paths: &KOVAAKS_PATHS,
         list_settings: list_sce_settings,
         describe_schema: describe_sce_schema,
-        check_parts: |_| Ok(()),
+        check_parts: |_| Ok(BTreeSet::new()),
     },
     Corpus {
         extension: "scen",
@@ -197,12 +199,13 @@ fn check_conversion(
     let target = find(target).expect("the game is known");
     let game = find(source.extension).expect("the game is known");
     let (new, report) = common::check_conversion(game, target, file)?;
+    let mut found = BTreeSet::new();
     if let Some(corpus) = find_corpus(target.extension()) {
         let schema = (corpus.describe_schema)(&new.content);
         if !schemas.is_empty() && !schemas.contains(&schema) {
             return Err("the schema differs from all files of the game".to_owned());
         }
-        (corpus.check_parts)(&new)?;
+        found = (corpus.check_parts)(&new)?;
     }
     check_report(&(source.list_settings)(file), &report)?;
     let kept = common::check_round_trip(game, target, file)?;
@@ -212,7 +215,7 @@ fn check_conversion(
         reasons.map(move |reason| format!("{outcome}: {reason}"))
     });
     let kept = format!("There and back: {kept:2} settings kept");
-    Ok(reasons.chain([kept]).collect())
+    Ok(reasons.chain([kept]).chain(found).collect())
 }
 
 /// Checks that everything in a file is either counted as a default or in an
@@ -269,9 +272,12 @@ const SHIPPED_MOVEMENT: &str = "FAST STRAFES 01";
 /// Weapon that the game itself has.
 const SHIPPED_WEAPON: &str = "PISTOL";
 
-/// Layouts of the newest installed files, by extension.
+/// Layouts of the newest installed files, by extension. Those of maps depend on
+/// the number of blocks, so they have their own check.
 static NEWEST: LazyLock<BTreeMap<&str, BTreeSet<Vec<String>>>> = LazyLock::new(|| {
-    let classes = CLASSES.iter().filter(|class| class.extension != "map");
+    let classes = CLASSES
+        .iter()
+        .filter(|class| class.extension != MAP.extension);
     classes
         .map(|class| (class.extension, newest_schemas(class)))
         .collect()
@@ -291,9 +297,10 @@ fn newest_schemas(class: &Class) -> BTreeSet<Vec<String>> {
 
 /// Checks that the files of a new scenario have the newest layout, that each
 /// name in them is the one of a file that is there or that the game has, and
-/// that all files are needed.
-fn check_aimbeast_parts(new: &NewScenario) -> Result<(), String> {
+/// that all files are needed. It returns what the check of the map found.
+fn check_aimbeast_parts(new: &NewScenario) -> Result<BTreeSet<String>, String> {
     let mut needed = BTreeSet::new();
+    let mut found = BTreeSet::new();
     let scenario = parse_save(&SCENARIO, &new.content);
     for name in names(&scenario, "Bots") {
         needed.insert(format!("{name}.bot"));
@@ -301,10 +308,18 @@ fn check_aimbeast_parts(new: &NewScenario) -> Result<(), String> {
     for name in names(&scenario, "CharacterProfile") {
         needed.insert(format!("{name}.char"));
     }
+    for name in names(&scenario, "Map") {
+        needed.insert(format!("{name}.map"));
+    }
     for part in &new.parts {
         let mut classes = CLASSES.iter();
         let class = classes.find(|class| class.extension == part.extension);
         let class = class.expect("the kind of file is known");
+        if class.extension == MAP.extension {
+            let groups = aimbeast_map::numbers(&scenario, "BotsGroups")?;
+            found = aimbeast_map::check(&parse_save(class, &part.content), &groups)?;
+            continue;
+        }
         let schema = describe_save_schema(class, &part.content);
         let newest = &NEWEST[part.extension];
         if !newest.is_empty() && !newest.contains(&schema) {
@@ -327,7 +342,7 @@ fn check_aimbeast_parts(new: &NewScenario) -> Result<(), String> {
     }
     let files: BTreeSet<_> = new.parts.iter().map(|part| part.file_name()).collect();
     if files == needed {
-        Ok(())
+        Ok(found)
     } else {
         Err(format!(
             "the files are {files:?}, but {needed:?} are needed"

@@ -42,6 +42,8 @@ pub struct Character {
     pub name: String,
     /// Where it can be hit.
     pub hitbox: Hitbox,
+    /// How far the eyes are above the middle of the body.
+    pub eye_height: f64,
     /// Health after a spawn.
     pub health: f64,
     /// Health that it gains each second. A negative number is a loss, which
@@ -116,6 +118,13 @@ pub struct Movement {
     pub flight: Option<Flight>,
     /// Its jetpack, if it has one.
     pub jetpack: Option<Jetpack>,
+}
+
+impl Movement {
+    /// Tells whether nothing pulls the character down.
+    pub fn floats(&self) -> bool {
+        self.flight.is_some() || self.gravity == 0.0
+    }
 }
 
 /// Vertical movement of a flying character.

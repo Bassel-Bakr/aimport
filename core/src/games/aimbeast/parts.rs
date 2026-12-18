@@ -104,7 +104,17 @@ impl Parts {
         presets: &'static [(&'static str, Preset)],
         changes: Vec<NamedValue>,
     ) -> Result<String, Box<dyn Error>> {
-        let content = encode(class, fill(presets, changes))?;
+        self.add_records(class, profile, fill(presets, changes))
+    }
+
+    /// Adds a file with some records like [`Self::add`], which says the rest.
+    pub fn add_records(
+        &mut self,
+        class: &Class,
+        profile: &str,
+        records: Vec<NamedValue>,
+    ) -> Result<String, Box<dyn Error>> {
+        let content = encode(class, records)?;
         let first = file_name(&self.scenario, profile);
         let mut name = first.clone();
         let mut number = 1;

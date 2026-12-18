@@ -11,6 +11,7 @@ use format::{Document, Encoding, Line, Map, decode_text};
 
 pub mod format;
 mod kinds;
+mod map;
 mod profiles;
 mod read;
 mod write;

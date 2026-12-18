@@ -2,7 +2,7 @@
 //! new game is checked as soon as it is there.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use aimport_core::games::{GAMES, Game, extensions, find};
 use aimport_core::model::{Bots, Points, Scenario, Sourced};
@@ -156,7 +156,7 @@ fn basic_settings_are_kept() {
         assert_eq!(found.points.per_kill.value, 10.0, "{pair}");
         assert_eq!(found.multipliers.accuracy.value, 1.0, "{pair}");
         assert!(is_name(&found.character.value, "Character"), "{pair}");
-        assert_eq!(found.map.value, "Map", "{pair}");
+        assert!(is_name(&found.map.value, "Map"), "{pair}");
         let bots = &scenario.bots.value;
         assert_eq!(found.bots.value.count, bots.count, "{pair}");
         assert_eq!(found.bots.value.kinds.len(), bots.kinds.len(), "{pair}");
@@ -227,6 +227,16 @@ fn games_are_found_by_extension() {
     assert!(find("").is_none());
 }
 
+/// Lists the files at or below a path.
+fn files(path: &Path) -> Vec<PathBuf> {
+    if path.is_file() {
+        return vec![path.to_owned()];
+    }
+    let entries = fs::read_dir(path).expect("the folder is readable");
+    let paths = entries.map(|entry| entry.expect("the folder is readable").path());
+    paths.flat_map(|path| files(&path)).collect()
+}
+
 /// The code of a game, with the reasons that it gives, never names another
 /// game. Each game has a folder with its name.
 #[test]
@@ -234,8 +244,7 @@ fn games_do_not_know_each_other() {
     let games = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/games");
     for game in GAMES {
         let folder = games.join(game.name().to_lowercase());
-        for file in fs::read_dir(folder).expect("the game has a folder") {
-            let path = file.expect("the folder is readable").path();
+        for path in files(&folder) {
             let code = fs::read_to_string(&path).expect("the code is readable");
             let code = code.to_lowercase();
             for other in GAMES.iter().filter(|other| other.name() != game.name()) {

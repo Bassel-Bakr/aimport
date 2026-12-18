@@ -7,6 +7,7 @@
 
 use super::format::Document;
 use super::kinds::{CHARACTER, WEAPON, pairs};
+use super::map::Layout;
 use super::profiles::{Profiles, split_names};
 use super::{CHALLENGE, INFINITE_TIME, OUT_OF_REACH};
 use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced};
@@ -17,7 +18,7 @@ use crate::settings::{Group, MissingKey, NOT_YET, Settings, parse_number};
 const POSITIVE: f64 = f32::MIN_POSITIVE as f64;
 
 /// Settings that must be numbers, with the lowest usable value of each.
-const NUMBERS: [(&str, f64); 18] = [
+const NUMBERS: [(&str, f64); 19] = [
     ("Timelimit", POSITIVE),
     ("Timescale", POSITIVE),
     ("TimeRefilledByKill", 0.0),
@@ -36,6 +37,7 @@ const NUMBERS: [(&str, f64); 18] = [
     ("EndChallengeAfterKills", 0.0),
     ("EndChallengeAfterDamage", 0.0),
     ("PlayerMaxLives", 0.0),
+    ("MapScale", POSITIVE),
 ];
 
 /// Every known top-level setting.
@@ -67,6 +69,9 @@ static GROUPS: &[Group] = &[
         ("PlayerProfile", ""),
         ("AddedBots", ""),
         ("MapName", ""),
+        ("MapScale", "1"),
+        ("PlayerTeam", "0"),
+        ("BotTeams", ""),
         ("InvinciblePlayer", "false"),
         ("InvincibleBots", "false"),
     ]),
@@ -154,11 +159,6 @@ static GROUPS: &[Group] = &[
         &[("PlayerCharacters", ""), ("BotCharacters", "")],
     ),
     Group::left_out(
-        "teams are not converted yet",
-        &[("PlayerTeam", "0"), ("BotTeams", "")],
-    ),
-    Group::left_out("maps are not converted yet", &[("MapScale", "0")]),
-    Group::left_out(
         NOT_YET,
         &[
             ("IsHeightLocked", "false"),
@@ -208,12 +208,14 @@ pub(super) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
         profiles: Profiles::new(&document.sections),
         top: Settings::new(pairs(&document.top), GROUPS, &NUMBERS),
     };
-    let scenario = source.read(file_name)?;
+    let mut scenario = source.read(file_name)?;
+    let layout = Layout::read(&document.map);
+    let map = layout.convert(&source.top, &source.profiles, &scenario.bots.value);
+    scenario.geometry = Some(map);
     let mut report = Report::default();
     source.top.account_for_all(&mut report);
     source.profiles.account_for_all(&scenario, &mut report);
-    let map = "[Map Data]".to_owned();
-    report.add(&[map], None, &["maps are not converted yet"]);
+    layout.account_for_all(&mut report);
     Ok((scenario, report))
 }
 

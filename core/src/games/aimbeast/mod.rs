@@ -14,6 +14,7 @@ use schema::{CLASSES, Class, SCENARIO};
 mod bots;
 mod characters;
 pub mod format;
+mod map;
 mod movement;
 mod parts;
 mod presets;

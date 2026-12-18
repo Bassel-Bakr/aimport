@@ -1,0 +1,406 @@
+//! Reads the map of a KovaaKs scenario, which is either a JSON object or a
+//! Reflex map (docs/kovaaks-sce-format.md, section 5).
+//!
+//! One unit is 1 cm if `MapScale` is 1, which scales everything in the map, but
+//! no characters. A spawn point is where the middle of a body is.
+
+use std::collections::BTreeMap;
+
+use super::format;
+use super::profiles::{Profiles, vector};
+use crate::model::map::{Area, Map, Solid, Spawn, SpawnGroup};
+use crate::model::space::{Point, Rotation};
+use crate::model::{Bots, Sourced};
+use crate::report::Report;
+use crate::settings::{Settings, parse_number, shorten};
+
+mod json;
+mod meshes;
+mod reflex;
+
+/// The map's section, as a report shows it.
+const MAP_DATA: &str = "[Map Data]";
+
+/// Most places that the bots may have together. A file can repeat the same ones
+/// for many bots.
+const MOST_PLACES: usize = 200_000;
+
+/// What is in a map, before anything is known about the characters.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct Layout {
+    /// Everything that stops something.
+    solids: Vec<Solid>,
+    /// Where characters can appear.
+    places: Vec<Place>,
+    /// Names of the objects that are left out, with the reason and how many
+    /// there are.
+    left_out: BTreeMap<(String, &'static str), usize>,
+    /// Ways in which the map may differ from what the file means.
+    caveats: Vec<&'static str>,
+}
+
+/// A place where characters can appear.
+#[derive(Debug, Clone, PartialEq)]
+struct Place {
+    /// The place itself.
+    area: Area,
+    /// The teams that use it.
+    teams: Teams,
+    /// Names of the characters that use it, or none if all do.
+    characters: Vec<String>,
+}
+
+/// Some teams, with a bit for each one. The first team has the lowest bit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Teams(u32);
+
+impl Teams {
+    /// Reads the number of a team, where 0 is no team.
+    fn of(number: &str) -> Self {
+        match parse_number(number).unwrap_or_default() as u32 {
+            number @ 1..=32 => Self(1 << (number - 1)),
+            _ => Self(0),
+        }
+    }
+
+    /// Adds other teams.
+    fn with(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// Tells whether one of the teams may use a place. Places without a team are
+    /// for all.
+    fn may_use(self, place: &Place) -> bool {
+        place.teams.0 == 0 || place.teams.0 & self.0 != 0
+    }
+}
+
+/// What decides where a bot appears.
+#[derive(Debug, PartialEq)]
+struct Rule {
+    /// Indices of its places.
+    places: Vec<usize>,
+    /// Where the bot appears next to a place.
+    step: Step,
+}
+
+/// Where a character appears next to its spawn point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Step {
+    /// Distance to the middle of a box.
+    middle: Point,
+    /// Size of the box, in which the character appears at random.
+    size: Point,
+}
+
+impl Step {
+    /// Reads the fixed and the random distance.
+    fn read(profile: &Settings) -> Self {
+        let keys = ["SpawnXOffset", "SpawnYOffset", "VerticalSpawnOffset"];
+        let fixed = Point::from(keys.map(|key| profile.signed(key)));
+        let [low, high] = ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| vector(profile.text(key)));
+        Self {
+            middle: fixed + (low + high) * 0.5,
+            size: Point::from((high - low).axes().map(f64::abs)),
+        }
+    }
+
+    /// Tells whether the character appears at its spawn point.
+    fn is_nothing(self) -> bool {
+        [self.middle, self.size] == [Point::default(); 2]
+    }
+}
+
+impl Layout {
+    /// Reads a map. One that cannot be read is empty.
+    pub fn read(map: &format::Map) -> Self {
+        match map {
+            format::Map::Json(text) => json::read(text),
+            format::Map::Reflex(text) => reflex::read(text),
+        }
+    }
+
+    /// Notes that an object is left out.
+    fn leave_out(&mut self, name: &str, reason: &'static str) {
+        *self.left_out.entry((shorten(name), reason)).or_default() += 1;
+    }
+
+    /// Adds a caveat that may be there already.
+    fn add_caveat(&mut self, caveat: &'static str) {
+        if !self.caveats.contains(&caveat) {
+            self.caveats.push(caveat);
+        }
+    }
+
+    /// Reports the objects that are left out, and notes the map for the writer.
+    pub fn account_for_all(&self, report: &mut Report) {
+        for ((name, reason), count) in &self.left_out {
+            let source = format!("{MAP_DATA} {count} x {name}");
+            report.add(&[source], None, &[reason]);
+        }
+        report.expect(vec![MAP_DATA.to_owned()]);
+    }
+
+    /// Builds the map of a scenario with these bots.
+    pub fn convert(&self, top: &Settings, profiles: &Profiles, bots: &Bots) -> Sourced<Map> {
+        let scale = top.number("MapScale").unwrap_or(1.0);
+        let (rules, is_complete) = self.rules(top, profiles, bots);
+        let is_moved = rules.iter().any(|(rule, _)| !rule.step.is_nothing());
+        let groups = rules.into_iter().map(|(rule, bots)| SpawnGroup {
+            areas: self.areas(&rule, scale),
+            bots,
+        });
+        let map = Map {
+            spawn_groups: groups.collect(),
+            solids: self.solids.iter().map(|s| scaled(s, scale)).collect(),
+            player_spawns: self.player_spawns(top, profiles, scale),
+        };
+        let mut map = top.sourced(map, &["MapScale", "PlayerTeam", "BotTeams"]);
+        map.sources.insert(0, MAP_DATA.to_owned());
+        map.caveats.extend(&self.caveats);
+        if !is_complete {
+            map = map.caveat("some bots have no spawn point of their own, so they use others");
+        }
+        if scale != 1.0 && is_moved {
+            map = map.caveat("the distance of bots from their spawn points is not scaled");
+        }
+        map
+    }
+
+    /// Returns where the player appears, with the places that no bot uses first.
+    /// Without any, all places are possible.
+    fn player_spawns(&self, top: &Settings, profiles: &Profiles, scale: f64) -> Vec<Spawn> {
+        let team = Teams::of(top.text("PlayerTeam"));
+        let name = top.text("PlayerProfile");
+        let mut places = self.find(|place| team.may_use(place) && place.is_for(name));
+        if places.is_empty() {
+            places = self.find(|_| true);
+        }
+        places.sort_by_key(|index| self.places[*index].teams != team);
+        let step = Step::read(&profiles.character(name));
+        let spawns = places.into_iter().map(|index| {
+            let area = &self.places[index].area;
+            Spawn {
+                position: area.position * scale + step.middle,
+                rotation: area.rotation.upright(),
+            }
+        });
+        spawns.collect()
+    }
+
+    /// Finds where every bot appears, and tells whether each one has places of
+    /// its own. Bots that appear at the same places are together.
+    fn rules(
+        &self,
+        top: &Settings,
+        profiles: &Profiles,
+        bots: &Bots,
+    ) -> (Vec<(Rule, Vec<String>)>, bool) {
+        let mut rules: Vec<(Rule, Vec<String>)> = Vec::new();
+        let mut is_complete = true;
+        let mut count = 0;
+        for kind in &bots.kinds {
+            let bot = kind.profile.as_ref();
+            let character = bot.map_or("", |bot| bot.value.character.name.as_str());
+            let teams = bot_teams(top, profiles, &kind.name);
+            let (places, is_own) = self.bot_places(top, teams, character);
+            is_complete &= is_own;
+            let rule = Rule {
+                places,
+                step: Step::read(&profiles.character(character)),
+            };
+            if let Some((_, bots)) = rules.iter_mut().find(|(other, _)| *other == rule) {
+                bots.push(kind.name.clone());
+                continue;
+            }
+            count += rule.places.len();
+            if count > MOST_PLACES {
+                return (rules, false);
+            }
+            if !rule.places.is_empty() {
+                rules.push((rule, vec![kind.name.clone()]));
+            }
+        }
+        (rules, is_complete)
+    }
+
+    /// Finds the places of a bot, and tells whether they are its own. Others are
+    /// those of other bots, or else those of the player. Bots without a team do
+    /// not use the player's places.
+    fn bot_places(&self, top: &Settings, teams: Teams, character: &str) -> (Vec<usize>, bool) {
+        let player = Teams::of(top.text("PlayerTeam"));
+        let is_players = |place: &Place| place.teams == player && player.0 != 0;
+        let own = self.find(|place| {
+            let is_open = teams.0 == 0 && !is_players(place);
+            (is_open || teams.may_use(place)) && place.is_for(character)
+        });
+        if !own.is_empty() || self.places.is_empty() {
+            return (own, true);
+        }
+        let others = self.find(|place| !is_players(place));
+        if others.is_empty() {
+            (self.find(|_| true), false)
+        } else {
+            (others, false)
+        }
+    }
+
+    /// Returns the indices of some places.
+    fn find(&self, is_wanted: impl Fn(&Place) -> bool) -> Vec<usize> {
+        let places = self.places.iter().enumerate();
+        let places = places.filter(|(_, place)| is_wanted(place));
+        places.map(|(index, _)| index).collect()
+    }
+
+    /// Returns the places in which a bot appears.
+    fn areas(&self, rule: &Rule, scale: f64) -> Vec<Area> {
+        let areas = rule.places.iter().map(|index| {
+            let area = self.places[*index].area;
+            Area {
+                position: area.position * scale + rule.step.middle,
+                size: area.size * scale + turned_box(rule.step.size, area.rotation),
+                ..area
+            }
+        });
+        areas.collect()
+    }
+}
+
+impl Place {
+    /// Tells whether a character may appear here.
+    fn is_for(&self, character: &str) -> bool {
+        let mut names = self.characters.iter();
+        self.characters.is_empty() || names.any(|name| name.eq_ignore_ascii_case(character))
+    }
+}
+
+/// Returns a solid with its place and size multiplied.
+fn scaled(solid: &Solid, scale: f64) -> Solid {
+    Solid {
+        position: solid.position * scale,
+        size: solid.size * scale,
+        ..solid.clone()
+    }
+}
+
+/// Returns the size of a turned box that a box along the axes fits in.
+fn turned_box(size: Point, rotation: Rotation) -> Point {
+    Point::from(rotation.axes().map(|axis| {
+        let lengths = axis.scaled(size).axes().map(f64::abs);
+        lengths.iter().sum()
+    }))
+}
+
+/// Returns the teams of a bot in all of its slots.
+fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
+    let teams = top.text("BotTeams").split(';').chain(std::iter::repeat(""));
+    let slots = top.text("AddedBots").split(';').zip(teams);
+    let slots = slots.filter(|(slot, _)| {
+        let mut names = profiles.slot(slot).into_iter();
+        names.any(|found| found.eq_ignore_ascii_case(name))
+    });
+    slots.fold(Teams(0), |all, (_, team)| all.with(Teams::of(team)))
+}
+
+/// Tests for the places of characters.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::games::{Game, kovaaks::Kovaaks};
+    use crate::model::Scenario;
+
+    /// A scenario with three bots, of which two share a character.
+    const SCENARIO: &str = "Timelimit=60\nPlayerProfile=Me\nMapName=m.json\nMapScale=2\n\
+        AddedBots=a.bot;b.bot;mix.rot\nPlayerTeam=1\nBotTeams=2;3;2\n\
+        [Bot Profile]\nName=a\nCharacterProfile=Body\n\
+        [Bot Profile]\nName=b\nCharacterProfile=Body\n\
+        [Bot Profile]\nName=c\nCharacterProfile=Other\n\
+        [Bot Rotation Profile]\nName=mix\nProfileNames=a;c\nProfileWeights=1;1\n\
+        [Character Profile]\nName=Me\nSpawnXOffset=-5\n\
+        [Character Profile]\nName=Body\nVerticalSpawnOffset=10\n\
+        SpawnOffsetMin=X=-10.0 Y=0.0 Z=0.0\nSpawnOffsetMax=X=30.0 Y=0.0 Z=0.0\n\
+        [Character Profile]\nName=Other\n[Map Data]\n";
+
+    /// Builds the JSON of a spawn point.
+    fn point(location: &str, yaw: i32, team: i32, characters: &str) -> String {
+        format!(
+            r#"{{"type":"gameObject","name":"SpawnPoint","location":"{location}",
+            "rotation":"0.0, 0.0, {yaw}.0","scale":"0.2, 0.2, 0.2","properties":[
+            {{"name":"TeamMask","value":{team}}},
+            {{"name":"PermittedCharacterProfiles","value":"{characters}"}}]}}"#
+        )
+    }
+
+    /// Reads the test scenario with some objects in its map.
+    fn read(objects: &[String]) -> Scenario {
+        let file = format!("{SCENARIO}{{\"objects\":[{}]}}", objects.join(","));
+        let (scenario, _) = Kovaaks
+            .read(file.as_bytes(), "Test")
+            .expect("the test scenario is valid");
+        scenario
+    }
+
+    /// Returns the map of a scenario.
+    fn map(scenario: &Scenario) -> &Sourced<Map> {
+        scenario.geometry.as_ref().expect("KovaaKs has a map")
+    }
+
+    /// Teams, permitted characters, offsets and the scale decide where everyone
+    /// appears.
+    #[test]
+    fn everyone_has_places() {
+        let scenario = read(&[
+            point("100.0, 50.0, 10.0", 90, 1, ""),
+            point("200.0, 60.0, 20.0", 0, 2, ""),
+            point("300.0, 70.0, 30.0", 0, 2, "Other, Another"),
+            point("400.0, 80.0, 40.0", 0, 4, ""),
+        ]);
+        let map = &map(&scenario).value;
+        assert_eq!(map.player_spawns.len(), 1);
+        let player = map.player_spawns[0];
+        assert_eq!(player.position, Point::new(195.0, 100.0, 20.0));
+        let front = player.rotation.apply(Point::new(1.0, 0.0, 0.0));
+        assert!((front - Point::new(0.0, 1.0, 0.0)).length() < 1e-9);
+        let names: Vec<_> = map.spawn_groups.iter().map(|group| &group.bots).collect();
+        assert_eq!(names, [&["a"], &["b"], &["c"]]);
+        let places = |index: usize| {
+            let areas = map.spawn_groups[index].areas.iter();
+            areas.map(|area| (area.position, area.size)).collect()
+        };
+        let places: Vec<Vec<_>> = (0..3).map(places).collect();
+        let size = Point::new(40.0, 0.0, 0.0);
+        assert_eq!(places[0], [(Point::new(410.0, 120.0, 50.0), size)]);
+        assert_eq!(places[1], [(Point::new(810.0, 160.0, 90.0), size)]);
+        let none = Point::default();
+        let points = [(400.0, 120.0, 40.0), (600.0, 140.0, 60.0)];
+        assert_eq!(
+            places[2],
+            points.map(|(x, y, z)| (Point::new(x, y, z), none))
+        );
+    }
+
+    /// Bots without a place of their own use those of other bots, or else those
+    /// of the player.
+    #[test]
+    fn bots_always_have_places() {
+        let player = point("100.0, 0.0, 0.0", 0, 1, "");
+        let other = point("200.0, 0.0, 0.0", 0, 4, "Nobody");
+        for (objects, expected) in [(vec![player.clone(), other], 410.0), (vec![player], 210.0)] {
+            let scenario = read(&objects);
+            let map = map(&scenario);
+            let caveats = map.caveats.join(" ");
+            assert!(caveats.contains("so they use others"), "{caveats}");
+            let place = map.value.spawn_groups[0].areas[0];
+            assert_eq!(place.position.x, expected);
+        }
+        assert_eq!(map(&read(&[])).value, Map::default());
+    }
+
+    /// A box along the axes also fits in a turned one.
+    #[test]
+    fn boxes_are_turned() {
+        let size = Point::new(100.0, 20.0, 5.0);
+        let turned = turned_box(size, Rotation::from_degrees(0.0, 0.0, 90.0));
+        assert!((turned - Point::new(20.0, 100.0, 5.0)).length() < 1e-9);
+    }
+}

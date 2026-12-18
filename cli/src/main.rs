@@ -32,9 +32,8 @@ enum Command {
     /// Convert a scenario to another game and report what was lost.
     ///
     /// The extensions of both files choose the games. The session settings, the
-    /// score rules and the end conditions are converted. The player, the weapons
-    /// and the bots are converted if both games can do that already, and maps
-    /// are not converted yet.
+    /// score rules and the end conditions are converted. The player, the weapons,
+    /// the bots and the map are converted if both games can do that already.
     Convert {
         /// The scenario file to read.
         input: PathBuf,

@@ -394,6 +394,10 @@ impl Writer<'_> {
         let map = format!("{}.json", clean(&model.map.value));
         let reason = "maps are not converted yet, so the new file has an empty one";
         self.convert(&model.map, "MapName", map, &[reason]);
+        if let Some(geometry) = &model.geometry {
+            self.report
+                .add_value(geometry, None, &["maps are not converted yet"]);
+        }
         self.write_bots(&model.bots);
     }
 

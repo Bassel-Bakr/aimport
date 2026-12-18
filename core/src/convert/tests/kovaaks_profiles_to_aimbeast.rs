@@ -77,7 +77,12 @@ fn decode(extension: &str, content: &[u8]) -> SaveObject {
 
 /// Converts settings and sections.
 fn convert(settings: &str, sections: &str) -> Files {
-    let text = format!("{TOP}{settings}\n{sections}[Map Data]\nreflex map version 8");
+    let map = "[Map Data]\nreflex map version 8";
+    convert_text(&format!("{TOP}{settings}\n{sections}{map}"))
+}
+
+/// Converts the text of a scenario.
+fn convert_text(text: &str) -> Files {
     let result = crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File");
     let (new, report) = result.expect("the needed names are there");
     let parts = new.parts.iter();
@@ -132,6 +137,7 @@ fn files_refer_to_each_other() {
         "Box - Me.char",
         "Box - Dodge.lmp",
         "Box - A.bot",
+        "Box - Box.map",
     ];
     assert_eq!(files.names(), names);
     for name in names {
@@ -140,6 +146,7 @@ fn files_refer_to_each_other() {
     let expected = [
         ("CharacterProfile", text("Box - Me")),
         ("Bots", texts(&["Box - A"])),
+        ("Map", text("Box - Box")),
     ];
     files.assert_records("", &expected);
     files.assert_records("Box - Me.char", &[("Weapon", text("Box - Gun"))]);
@@ -154,55 +161,63 @@ fn files_refer_to_each_other() {
     files.assert_records("Box - A.bot", &expected);
 }
 
-/// A ball with the radius 32 has the size 1, and other shapes become capsules.
+/// A ball with the radius 25 has the size 1, a box is twice that long, and other
+/// shapes become capsules. So does everything with a head.
 #[test]
 fn bodies_are_converted() {
-    let head = "MainBBHasHead=true\nMainBBHeadRadius=50\nMainBBHeadOffset=-7";
-    for (body, reason, expected) in [
+    let head = "MainBBHasHead=true\nMainBBHeadRadius=35\nMainBBHeadOffset=-7";
+    for (body, result, expected) in [
         (
-            "MainBBType=Spheroid\nMainBBRadius=16\nMainBBHeight=500".to_owned(),
-            "the size of Aimbeast's shapes is an estimate",
+            "MainBBType=Spheroid\nMainBBRadius=50\nMainBBHeight=500".to_owned(),
+            Ok(()),
             vec![
                 ("BotType", text("SPHERE")),
-                ("SphereRadiusMin", float(0.5)),
-                ("SphereRadiusMax", float(0.5)),
+                ("SphereRadiusMin", float(2.0)),
+                ("SphereRadiusMax", float(2.0)),
             ],
         ),
         (
-            "MainBBType=Cylindrical\nMainBBRadius=32\nMainBBHeight=192".to_owned(),
-            "a cylinder gets round ends",
+            "MainBBType=Cylindrical\nMainBBRadius=35\nMainBBHeight=220".to_owned(),
+            Err("a cylinder gets round ends"),
             vec![
                 ("BotType", text("CAPSULE")),
                 ("CapsuleRadiusMin", float(1.0)),
-                ("CapsuleHeightMax", float(2.0)),
+                ("CapsuleHeightMax", float(1.5)),
                 ("CapsuleHideHead?", flag(true)),
             ],
         ),
         (
-            "MainBBType=Cuboid\nMainBBRadius=64\nMainBBHeight=64".to_owned(),
-            "a box becomes a capsule; a body that is wider than high becomes a ball",
+            "MainBBType=Cuboid\nMainBBRadius=50\nMainBBHeight=25".to_owned(),
+            Ok(()),
             vec![
-                ("BotType", text("CAPSULE")),
-                ("CapsuleRadiusMax", float(2.0)),
-                ("CapsuleHeightMin", float(0.02)),
+                ("BotType", text("BOX")),
+                ("BoxWidthMin", float(2.0)),
+                ("BoxLengthMax", float(2.0)),
+                ("BoxHeightMin", float(0.5)),
+                ("BoxHeightMax", float(0.5)),
             ],
         ),
         (
-            format!("MainBBType=Spheroid\nMainBBRadius=32\n{head}"),
-            "",
+            format!("MainBBType=Spheroid\nMainBBRadius=70\n{head}"),
+            Err("how high the head is above the body is an estimate"),
             vec![
                 ("BotType", text("CAPSULE")),
                 ("CapsuleHeightMin", float(0.02)),
                 ("CapsuleHideHead?", flag(false)),
+                ("CapsuleRadiusMax", float(2.0)),
                 ("CapsuleHeadRadiusMin", float(2.0)),
                 ("CapsuleHeadRadiusMax", float(2.0)),
-                ("CapsuleHeadVerticalOffset", float(-7.0)),
+                ("CapsuleHeadVerticalOffset", float(-60.0)),
             ],
         ),
     ] {
         let files = convert_with("Body", &body);
         files.assert_records("Box - A.bot", &expected);
-        files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+        let (outcome, reason) = match result {
+            Ok(()) => (Outcome::Converted, ""),
+            Err(reason) => (Outcome::Approximated, reason),
+        };
+        files.assert_section("[Character Profile] Body", outcome, reason);
     }
 }
 
@@ -251,7 +266,7 @@ fn movement_numbers_are_kept() {
         ("GravityScale", float(2.0)),
         ("MaxStepHeight", float(30.0)),
         ("JumpVelocity", float(900.0)),
-        ("SpawnInAir?", flag(false)),
+        ("SpawnInAir?", flag(true)),
     ];
     files.assert_records("Box - A.bot", &expected);
     let reason = "the height of its jumps varies";
@@ -267,7 +282,7 @@ fn static_bots_have_no_movement_profile() {
     let told = with(PROFILES, "A", "NoDodging=true");
     for sections in [still, told] {
         let files = convert("", &sections);
-        assert_eq!(files.parts.len(), 3);
+        assert_eq!(files.parts.len(), 4);
         let expected = [
             ("EnableBotMovement?", flag(false)),
             ("MovementProfile01", text("FAST STRAFES 01")),
@@ -438,6 +453,7 @@ fn movement_profiles_are_swapped() {
         ("MovementProfileWeight02", float(3.0)),
         ("SwapMovementProfiles?", flag(true)),
         ("CycleMovementProfiles?", flag(false)),
+        ("RandomizeProfileOnSpawn?", flag(true)),
         ("SwapProfileTimeMin", float(2.0)),
         ("SwapProfileTimeMax", float(4.0)),
         ("DistanceFromPlayerMin", float(100.0)),
@@ -447,7 +463,10 @@ fn movement_profiles_are_swapped() {
     files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
     let in_order = with(&bot, "A", "RandomizeDodgeProfiles=false");
     let files = convert("", &format!("{in_order}{other}"));
-    let expected = [("CycleMovementProfiles?", flag(true))];
+    let expected = [
+        ("CycleMovementProfiles?", flag(true)),
+        ("RandomizeProfileOnSpawn?", flag(false)),
+    ];
     files.assert_records("Box - A.bot", &expected);
 }
 
@@ -486,7 +505,7 @@ fn rotations_are_converted() {
         ("BotsGroups", Value::Ints(vec![1; 3])),
     ];
     files.assert_records("", &expected);
-    assert_eq!(files.names().len(), 5);
+    assert_eq!(files.names().len(), 6);
     let random = with(&sections, "Turns", "Randomized=true\nProfileWeights=1;3;0");
     let files = convert("AddedBots=Turns.rot;A.bot", &random);
     let expected = [
@@ -751,7 +770,7 @@ fn lost_settings_are_reported() {
         ("Gun", "TimeBetweenShots=soon", "unusable number"),
         ("Gun", "Mystery=1", "a setting that is not known"),
         ("A", "SpawnGroup=2", "spawn groups"),
-        ("Body", "VerticalSpawnOffset=-20", "spawn point"),
+        ("Body", "BlockSpawnDistance=20", "using a spawn point"),
         ("Dodge", "WaypointLogic=Follow", "waypoints"),
     ] {
         let files = convert_with(name, setting);
@@ -770,16 +789,104 @@ fn lost_settings_are_reported() {
     files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
 }
 
+/// Converts the common profiles in a map with some objects.
+fn convert_map(objects: &str) -> Files {
+    let json = format!("{{\"objects\":[{objects}]}}");
+    convert_text(&format!("{TOP}{PROFILES}[Map Data]\n{json}"))
+}
+
+/// Returns a brush of a map.
+fn brush(name: &str, mesh: &str) -> String {
+    format!(
+        r#"{{"type":"brush","name":"{name}","mesh":"{mesh}","location":"0.0, 900.0, 0.0",
+        "rotation":"0.0, 0.0, 0.0","scale":"1.0, 2.0, 3.0"}}"#
+    )
+}
+
+/// Walls that Aimbeast does not have are in the report, and only boxes can be
+/// invisible. One more is below the player.
+#[test]
+fn invisible_walls_are_converted() {
+    let path = |kind: &str| format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C");
+    for (name, mesh, walls, invisible, target) in [
+        ("Default", "Cube", 1, 1, "1 blocks"),
+        ("Clip", "Cube", 0, 2, "2 invisible"),
+        (
+            "FullClip",
+            "Cube",
+            0,
+            2,
+            "1 invisible walls that shots pass",
+        ),
+        ("WeaponClip", "Cube", 0, 1, "1 walls that only stop shots"),
+        (
+            "Clip",
+            "Tube",
+            0,
+            17,
+            "1 invisible walls built from several",
+        ),
+    ] {
+        let files = convert_map(&brush(name, mesh));
+        let count = |list: &str, kind: &str| {
+            let mut records = files.part("Box - Box.map").records.iter();
+            let record = records.find(|record| record.name.to_string() == list);
+            let Value::Strs(blocks) = &record.expect("the record is there").value else {
+                panic!("{list} has the wrong type");
+            };
+            let is_kind = |block: &String| *block == path(kind);
+            blocks
+                .iter()
+                .map(ToString::to_string)
+                .filter(is_kind)
+                .count()
+        };
+        assert_eq!(count("Objects", "SM_Cube_1x1"), walls, "{name} {mesh}");
+        let found = count("InvisibleWalls", "Invisible_Block");
+        assert_eq!(found, invisible, "{name} {mesh}");
+        let entries = files.report.entries.iter();
+        let mut targets = entries.filter_map(|entry| entry.target.as_ref());
+        let is_there = targets.any(|found| found.contains(target));
+        assert!(is_there, "{}", files.report);
+    }
+}
+
+/// A map without anything usable still gives a file with a floor and with a place
+/// for everyone.
+#[test]
+fn unusable_maps_are_replaced() {
+    let nested = format!(
+        "{{\"objects\":{}{}}}",
+        "[".repeat(10_000),
+        "]".repeat(10_000)
+    );
+    for map in ["{}", "{\"objects\":[{\"type\":7}]}", "reflex map", &nested] {
+        let files = convert_text(&format!("{TOP}{PROFILES}[Map Data]\n{map}"));
+        let blocks = texts(&["/Game/Aimbeast/Editor/Blocks/SM_Cube_1x1.SM_Cube_1x1_C"]);
+        let bots = texts(&["/Game/Aimbeast/Editor/Blocks/AI_Spawn.AI_Spawn_C"]);
+        let player = texts(&["/Game/Aimbeast/Editor/Blocks/P_Spawn.P_Spawn_C"]);
+        let expected = [
+            ("Objects", blocks),
+            ("AISpawnPoints", bots),
+            ("AISpawnPointsGroups", Value::Ints(vec![1])),
+            ("PSpawnPoints", player),
+        ];
+        files.assert_records("Box - Box.map", &expected);
+        let reason = "it gets a plain floor";
+        files.assert_section("[Map Data]", Outcome::Approximated, reason);
+    }
+}
+
 /// References to nothing get plain profiles.
 #[test]
 fn missing_profiles_are_replaced() {
     let reason = "the file has no profile with this name";
     for (section, parts) in [
-        ("[Bot Profile]\nName=A\n", 4),
-        ("[Bot Profile]\nName=A\nCharacterProfile=Nobody\n", 4),
-        ("[Bot Profile]\nName=A\nDodgeProfileNames=Nothing\n", 4),
-        ("[Character Profile]\nName=Me\nWeaponProfileNames=Air\n", 3),
-        ("", 3),
+        ("[Bot Profile]\nName=A\n", 5),
+        ("[Bot Profile]\nName=A\nCharacterProfile=Nobody\n", 5),
+        ("[Bot Profile]\nName=A\nDodgeProfileNames=Nothing\n", 5),
+        ("[Character Profile]\nName=Me\nWeaponProfileNames=Air\n", 4),
+        ("", 4),
     ] {
         let files = convert("", section);
         let mut reasons = files.report.entries.iter().flat_map(|it| &it.reasons);

@@ -70,6 +70,10 @@ pub(super) fn write(
         ("MovementProfilesCount", number(patterns.len() as f64)),
         ("SwapMovementProfiles?", Value::Bool(several)),
         ("CycleMovementProfiles?", Value::Bool(in_order)),
+        (
+            "RandomizeProfileOnSpawn?",
+            Value::Bool(several && !in_order),
+        ),
         ("SwapProfileTimeMin", number(bot.pattern_time.min)),
         ("SwapProfileTimeMax", number(bot.pattern_time.max)),
     ]);

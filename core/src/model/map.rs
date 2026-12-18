@@ -1,0 +1,401 @@
+//! The map of a scenario: what is solid, and where the player and the bots
+//! appear.
+//!
+//! Distances are in centimetres, forward, to the right and up, as in the Unreal
+//! Engine.
+
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
+
+use super::profiles::Range;
+use super::space::{Point, Rotation, bounds, hull};
+
+/// Number of flat sides that stand for a full circle.
+const CIRCLE_SIDES: usize = 16;
+
+/// Number of flat sides that stand for a quarter of a large circle.
+const QUARTER_SIDES: usize = 8;
+
+/// Gap in centimetres that still counts as no gap.
+const TOUCH: f64 = 0.1;
+
+/// Number that only differs from 0 because numbers are rounded.
+const ROUNDING: f64 = 1e-6;
+
+/// A map. It may be empty if the source's map cannot be read.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Map {
+    /// Everything that stops something.
+    pub solids: Vec<Solid>,
+    /// Where the player can appear.
+    pub player_spawns: Vec<Spawn>,
+    /// Where the bots can appear.
+    pub spawn_groups: Vec<SpawnGroup>,
+}
+
+/// A solid shape. Each [`Shape`] fills a box around the origin that is 1 long
+/// in every direction, which is stretched to the size and then turned.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Solid {
+    /// Its shape.
+    pub shape: Shape,
+    /// Middle of its box.
+    pub position: Point,
+    /// How it is turned.
+    pub rotation: Rotation,
+    /// Length of its box in each direction before the turn, more than 0.
+    pub size: Point,
+    /// What it stops.
+    pub surface: Surface,
+}
+
+/// Shape of a solid within a box from -0.5 to 0.5.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Shape {
+    /// The whole box.
+    Box,
+    /// The smallest convex body around some points.
+    Convex(Vec<Point>),
+    /// A round pillar that stands upright.
+    Cylinder,
+    /// A round wall that stands upright, with the share of its width that is
+    /// empty.
+    Tube(f64),
+    /// A cone that stands on its base.
+    Cone,
+    /// A ball.
+    Ball,
+    /// A quarter of an upright pillar of radius 1, with its axis at the lowest
+    /// distances forward and to the right.
+    Quarter,
+    /// What is left of the box without a quarter of a pillar. The axis of that
+    /// one is at the highest distances forward and to the right.
+    Cove,
+}
+
+/// What a solid stops.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Surface {
+    /// Characters, shots and looks.
+    Wall,
+    /// Characters and shots, but nobody sees it.
+    Glass,
+    /// Only characters.
+    CharacterClip,
+    /// Only shots.
+    ShotClip,
+}
+
+/// A place where the player appears.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Spawn {
+    /// Where the middle of the body is.
+    pub position: Point,
+    /// Where the player looks.
+    pub rotation: Rotation,
+}
+
+/// Places that the same bots use. Every place is equally likely.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpawnGroup {
+    /// Names of the bots. Each bot is in one group at most.
+    pub bots: Vec<String>,
+    /// The places, at least one.
+    pub areas: Vec<Area>,
+}
+
+/// A box in which bots appear at random, or a point if it has no size.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Area {
+    /// Middle of the box, which is also where the middle of a body is if the box
+    /// has no size.
+    pub position: Point,
+    /// How the box is turned, and where the bots look.
+    pub rotation: Rotation,
+    /// Length of the box in each direction before the turn.
+    pub size: Point,
+}
+
+impl Shape {
+    /// Returns the corners of convex bodies that fill the shape together. Round
+    /// sides are flat between points on the circle.
+    fn bodies(&self) -> Vec<Vec<Point>> {
+        let circle = |radius: f64, side: usize| {
+            let (sin, cos) = (TAU * side as f64 / CIRCLE_SIDES as f64).sin_cos();
+            (radius * cos, radius * sin)
+        };
+        match self {
+            Self::Box => vec![prism(&[(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)])],
+            Self::Convex(corners) => vec![corners.clone()],
+            Self::Cylinder => {
+                let outline: Vec<_> = (0..CIRCLE_SIDES).map(|side| circle(0.5, side)).collect();
+                vec![prism(&outline)]
+            }
+            Self::Tube(inner) => (0..CIRCLE_SIDES)
+                .map(|side| {
+                    let edge = |radius, side| circle(radius, side);
+                    let inner = inner / 2.0;
+                    prism(&[
+                        edge(inner, side),
+                        edge(0.5, side),
+                        edge(0.5, side + 1),
+                        edge(inner, side + 1),
+                    ])
+                })
+                .collect(),
+            Self::Cone => {
+                let base = (0..CIRCLE_SIDES).map(|side| circle(0.5, side));
+                let base = base.map(|(x, y)| Point::new(x, y, -0.5));
+                vec![base.chain([Point::new(0.0, 0.0, 0.5)]).collect()]
+            }
+            Self::Ball => vec![ball()],
+            Self::Quarter => {
+                let arc = (0..=QUARTER_SIDES).map(arc);
+                let arc = arc.map(|(x, y)| (x - 0.5, y - 0.5));
+                vec![prism(&arc.chain([(-0.5, -0.5)]).collect::<Vec<_>>())]
+            }
+            Self::Cove => (0..QUARTER_SIDES)
+                .map(|side| {
+                    let [one, other] = [side, side + 1].map(|side| {
+                        let (x, y) = arc(side);
+                        (0.5 - x, 0.5 - y)
+                    });
+                    prism(&[(-0.5, -0.5), one, other])
+                })
+                .collect(),
+        }
+    }
+}
+
+/// Returns a point on the first quarter of a circle of radius 1.
+fn arc(side: usize) -> (f64, f64) {
+    let (sin, cos) = (FRAC_PI_2 * side as f64 / QUARTER_SIDES as f64).sin_cos();
+    (cos, sin)
+}
+
+/// Returns the corners of an upright body with the same outline everywhere.
+fn prism(outline: &[(f64, f64)]) -> Vec<Point> {
+    let ends = [-0.5, 0.5].into_iter();
+    ends.flat_map(|z| outline.iter().map(move |(x, y)| Point::new(*x, *y, z)))
+        .collect()
+}
+
+/// Returns points on a ball: both poles, the equator and a circle between it
+/// and each pole.
+fn ball() -> Vec<Point> {
+    let mut points = vec![Point::new(0.0, 0.0, -0.5), Point::new(0.0, 0.0, 0.5)];
+    for height in [-FRAC_PI_4, 0.0, FRAC_PI_4] {
+        for side in 0..8 {
+            let (sin, cos) = (FRAC_PI_4 * f64::from(side)).sin_cos();
+            let radius = height.cos() / 2.0;
+            let up = height.sin() / 2.0;
+            points.push(Point::new(radius * cos, radius * sin, up));
+        }
+    }
+    points
+}
+
+impl Solid {
+    /// Returns where a point of the shape's box is in the map.
+    pub fn place(&self, point: Point) -> Point {
+        self.position + self.rotation.apply(point.scaled(self.size))
+    }
+
+    /// Returns the corners in the map of convex bodies that fill the solid
+    /// together.
+    pub fn bodies(&self) -> Vec<Vec<Point>> {
+        let bodies = self.shape.bodies().into_iter();
+        bodies
+            .map(|corners| corners.into_iter().map(|c| self.place(c)).collect())
+            .collect()
+    }
+}
+
+impl Surface {
+    /// Tells whether characters cannot pass.
+    pub fn stops_characters(self) -> bool {
+        self != Self::ShotClip
+    }
+}
+
+impl Map {
+    /// Returns everything that stops characters.
+    pub fn obstacles(&self) -> Obstacles {
+        let solids = self.solids.iter();
+        let solids = solids.filter(|solid| solid.surface.stops_characters());
+        let bodies = solids.flat_map(Solid::bodies);
+        Obstacles {
+            bodies: bodies.map(|corners| Body::new(&corners)).collect(),
+        }
+    }
+}
+
+/// Everything that stops characters, ready to be searched.
+#[derive(Debug, Default)]
+pub struct Obstacles {
+    /// The convex bodies that it consists of.
+    bodies: Vec<Body>,
+}
+
+/// A convex body.
+#[derive(Debug)]
+struct Body {
+    /// Lowest distance along each axis.
+    low: Point,
+    /// Highest distance along each axis.
+    high: Point,
+    /// Direction of each side, and its distance from the origin.
+    sides: Vec<(Point, f64)>,
+}
+
+impl Body {
+    /// Builds the smallest body around some points.
+    fn new(corners: &[Point]) -> Self {
+        let (low, high) = bounds(corners);
+        let sides = hull(corners).into_iter();
+        Self {
+            low,
+            high,
+            sides: sides.map(|side| (side.normal, side.distance)).collect(),
+        }
+    }
+
+    /// Returns the heights between which the body is above a point.
+    fn column(&self, x: f64, y: f64) -> Option<Range> {
+        let is_near =
+            (self.low.x..=self.high.x).contains(&x) && (self.low.y..=self.high.y).contains(&y);
+        if !is_near {
+            return None;
+        }
+        let mut heights = Range::new(self.low.z, self.high.z);
+        for (normal, distance) in &self.sides {
+            let left = distance - normal.x * x - normal.y * y;
+            if normal.z.abs() < ROUNDING {
+                if left < -ROUNDING {
+                    return None;
+                }
+            } else if normal.z > 0.0 {
+                heights.max = heights.max.min(left / normal.z);
+            } else {
+                heights.min = heights.min.max(left / normal.z);
+            }
+        }
+        (heights.min <= heights.max).then_some(heights)
+    }
+}
+
+impl Obstacles {
+    /// Returns the heights at which something is above or below a point, with
+    /// the lowest first. Touching bodies count as one.
+    pub fn column(&self, x: f64, y: f64) -> Vec<Range> {
+        let bodies = self.bodies.iter();
+        let mut found: Vec<_> = bodies.filter_map(|body| body.column(x, y)).collect();
+        found.sort_by(|a, b| a.min.total_cmp(&b.min));
+        let mut merged: Vec<Range> = Vec::new();
+        for next in found {
+            match merged.last_mut() {
+                Some(last) if next.min <= last.max + TOUCH => last.max = last.max.max(next.max),
+                _ => merged.push(next),
+            }
+        }
+        merged
+    }
+}
+
+/// Tests for the solids of a map.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Builds a map with one solid that is 200 long, 100 wide and 40 high.
+    fn map(shape: Shape, rotation: Rotation) -> Map {
+        Map {
+            solids: vec![Solid {
+                shape,
+                position: Point::new(1000.0, 0.0, 20.0),
+                rotation,
+                size: Point::new(200.0, 100.0, 40.0),
+                surface: Surface::Wall,
+            }],
+            ..Map::default()
+        }
+    }
+
+    /// Asserts that the solids of a map are at these heights above a point.
+    #[track_caller]
+    fn assert_column(map: &Map, [x, y]: [f64; 2], expected: &[[f64; 2]]) {
+        let found = map.obstacles().column(x, y);
+        let is_near = |(found, expected): (&Range, &[f64; 2])| {
+            (found.min - expected[0]).abs() < 0.5 && (found.max - expected[1]).abs() < 0.5
+        };
+        assert_eq!(found.len(), expected.len(), "{found:?} {expected:?}");
+        assert!(
+            found.iter().zip(expected).all(is_near),
+            "{found:?} {expected:?}"
+        );
+    }
+
+    /// A box is where its size and turn say.
+    #[test]
+    fn boxes_are_placed() {
+        let straight = map(Shape::Box, Rotation::default());
+        assert_column(&straight, [1090.0, 40.0], &[[0.0, 40.0]]);
+        assert_column(&straight, [1040.0, 90.0], &[]);
+        let turned = map(Shape::Box, Rotation::from_degrees(0.0, 0.0, 90.0));
+        assert_column(&turned, [1090.0, 40.0], &[]);
+        assert_column(&turned, [1040.0, 90.0], &[[0.0, 40.0]]);
+    }
+
+    /// Each round shape fills the right part of its box.
+    #[test]
+    fn round_shapes_are_filled() {
+        let none = Rotation::default();
+        let full = [[0.0, 40.0]];
+        for (shape, points, expected) in [
+            (Shape::Cylinder, [1000.0, 0.0], &full[..]),
+            (Shape::Cylinder, [1090.0, 45.0], &[]),
+            (Shape::Tube(0.5), [1000.0, 0.0], &[]),
+            (Shape::Tube(0.5), [1075.0, 0.0], &full),
+            (Shape::Tube(0.5), [1000.0, -37.0], &full),
+            (Shape::Cone, [1000.0, 0.0], &full),
+            (Shape::Cone, [1050.0, 0.0], &[[0.0, 20.0]]),
+            (Shape::Ball, [1000.0, 0.0], &full),
+            (Shape::Ball, [1090.0, 45.0], &[]),
+            (Shape::Quarter, [910.0, -45.0], &full),
+            (Shape::Quarter, [1090.0, 45.0], &[]),
+            (Shape::Quarter, [1090.0, -45.0], &full),
+            (Shape::Cove, [910.0, -45.0], &full),
+            (Shape::Cove, [1000.0, 0.0], &[]),
+            (Shape::Cove, [1090.0, 45.0], &[]),
+            (Shape::Cove, [902.0, 30.0], &full),
+        ] {
+            assert_column(&map(shape, none), points, expected);
+        }
+    }
+
+    /// A ramp is high at its back, and solids that stop only shots are no
+    /// obstacles.
+    #[test]
+    fn convex_shapes_have_slopes() {
+        let outline = [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5)];
+        let corners = outline
+            .into_iter()
+            .flat_map(|(x, z)| [-0.5, 0.5].map(|y| Point::new(x, y, z)));
+        let mut ramp = map(Shape::Convex(corners.collect()), Rotation::default());
+        assert_column(&ramp, [925.0, 10.0], &[[0.0, 35.0]]);
+        assert_column(&ramp, [1075.0, 10.0], &[[0.0, 5.0]]);
+        ramp.solids[0].surface = Surface::ShotClip;
+        assert_column(&ramp, [925.0, 10.0], &[]);
+    }
+
+    /// Solids that touch count as one, and others are in their order.
+    #[test]
+    fn columns_are_merged() {
+        let mut tower = map(Shape::Box, Rotation::default());
+        for height in [200.0, 60.0] {
+            let mut next = tower.solids[0].clone();
+            next.position.z = height;
+            tower.solids.push(next);
+        }
+        assert_column(&tower, [1000.0, 0.0], &[[0.0, 80.0], [180.0, 220.0]]);
+    }
+}

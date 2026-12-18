@@ -1,15 +1,18 @@
 //! Shared scenario model, independent of any game. It says what the source
 //! scenario does, and each writer decides whether its game can do the same.
 //!
-//! It has the session, the score rules, what ends a run, the player, the bots,
-//! and the name of the map. Every value carries the source settings that decided
+//! It has the session, the score rules, what ends a run, the player, the bots
+//! and the map. Every value carries the source settings that decided
 //! it, so a writer can report what became of them.
 //!
 //! All times are in real seconds, whatever the time scale is, except for those
 //! in [`profiles`].
 
+pub mod map;
 pub mod profiles;
+pub mod space;
 
+use map::Map;
 use profiles::{Bot, Player};
 
 /// A value and where it came from.
@@ -98,6 +101,8 @@ pub struct Scenario {
     pub player: Option<Sourced<Player>>,
     /// Name of the map.
     pub map: Sourced<String>,
+    /// The map itself, if the reader knows more than the name.
+    pub geometry: Option<Sourced<Map>>,
     /// The bots.
     pub bots: Sourced<Bots>,
 }

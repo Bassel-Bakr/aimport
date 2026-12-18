@@ -2,9 +2,8 @@
 //! (docs/aimbeast-sgo-format.md, section 6).
 //!
 //! Distances and speeds are the same numbers in every Unreal Engine game. Sizes
-//! are factors of shapes whose real size is not known. Scenarios that exist in
-//! Aimbeast and elsewhere have equal angular sizes if a ball of size 1 has a
-//! radius of about 32 cm.
+//! are factors of shapes whose real size comes from the game's own bot and its
+//! meshes.
 
 use std::error::Error;
 
@@ -17,14 +16,22 @@ use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
 use crate::model::{BotKind, Scenario, Sourced};
 use crate::report::Report;
 
-/// Radius of a ball, or of the body of a capsule, with the size 1.
-const BODY_RADIUS: f64 = 32.0;
+/// Radius in centimetres of a ball with the size 1, and half the length of such a
+/// box.
+const BODY_RADIUS: f64 = 25.0;
+
+/// Radius of the body of a capsule with the size 1.
+const CAPSULE_RADIUS: f64 = 35.0;
 
 /// Height of the straight part of a capsule with the size 1.
-const CAPSULE_LENGTH: f64 = 64.0;
+const CAPSULE_LENGTH: f64 = 100.0;
 
 /// Radius of a head with the size 1.
-const HEAD_RADIUS: f64 = 25.0;
+const HEAD_RADIUS: f64 = 17.5;
+
+/// Distance between the top of a body and the bottom of its head for each size 1
+/// of the body, if the offset of the head is 1.
+const HEAD_STEP: f64 = 0.35;
 
 /// Smallest size of a capsule's straight part that a known file has.
 const SHORTEST: f64 = 0.02;
@@ -42,7 +49,9 @@ const HEALTH_INTERVAL: f64 = 0.5;
 const HELPER: &str = "Aimbeast has no bots that the player cannot hit, so this helper is left out";
 
 /// The bots of a new scenario.
-pub(super) struct NewBots {
+pub(super) struct NewBots<'a> {
+    /// The kinds that are kept. The lists below are in the same order.
+    pub kinds: Vec<&'a BotKind>,
     /// Name of each kind.
     pub names: Vec<String>,
     /// How often each kind appears compared to the others.
@@ -59,11 +68,11 @@ pub(super) struct NewBots {
 
 /// Writes every bot that the player can hit, and returns what the scenario must
 /// say about them.
-pub(super) fn write(
-    model: &Scenario,
+pub(super) fn write<'a>(
+    model: &'a Scenario,
     parts: &mut Parts,
     report: &mut Report,
-) -> Result<NewBots, Box<dyn Error>> {
+) -> Result<NewBots<'a>, Box<dyn Error>> {
     let bots = &model.bots.value;
     let kinds = without_helpers(&bots.kinds, report);
     let mut profiles = kinds.iter().filter_map(|kind| kind.profile.as_ref());
@@ -97,6 +106,7 @@ pub(super) fn write(
         in_turn: bots.in_turn,
         only_headshots,
         delay,
+        kinds,
     })
 }
 
@@ -184,18 +194,36 @@ fn write_bot(
     Ok(name)
 }
 
-/// Returns the records for the shape and size of a bot. A ball with a head is a
-/// capsule without a straight part, because only capsules have heads.
+/// Returns the records for the shape and size of a bot. With a head, every body
+/// is a capsule, because only capsules have heads.
 fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
-    reasons.push("the size of Aimbeast's shapes is an estimate, which may be off by a fifth");
     let radius = number(hitbox.radius / BODY_RADIUS);
-    if hitbox.shape == Shape::Sphere && hitbox.head.is_none() {
-        return vec![
+    match hitbox.shape {
+        Shape::Sphere if hitbox.head.is_none() => vec![
             ("BotType", text("SPHERE")),
             ("SphereRadiusMin", radius.clone()),
             ("SphereRadiusMax", radius),
-        ];
+        ],
+        Shape::Box if hitbox.head.is_none() => {
+            let height = number(hitbox.height / 2.0 / BODY_RADIUS);
+            vec![
+                ("BotType", text("BOX")),
+                ("BoxWidthMin", radius.clone()),
+                ("BoxWidthMax", radius.clone()),
+                ("BoxLengthMin", radius.clone()),
+                ("BoxLengthMax", radius),
+                ("BoxHeightMin", height.clone()),
+                ("BoxHeightMax", height),
+            ]
+        }
+        _ => capsule_records(hitbox, reasons),
     }
+}
+
+/// Returns the records for a capsule. One that stands for a ball has no straight
+/// part.
+fn capsule_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+    let radius = number(hitbox.radius / CAPSULE_RADIUS);
     match hitbox.shape {
         Shape::Sphere => {}
         Shape::Cylinder => reasons.push("a cylinder gets round ends"),
@@ -214,12 +242,16 @@ fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedVa
         ("CapsuleHeightMax", length),
     ];
     if let Some(head) = hitbox.head {
+        reasons.push("how high the head is above the body is an estimate");
+        let gap = head.offset - head.radius;
+        let size = hitbox.radius.max(f64::EPSILON) / CAPSULE_RADIUS;
+        let offset = gap / (size * HEAD_STEP);
         let radius = number(head.radius / HEAD_RADIUS);
         records.extend([
             ("CapsuleHideHead?", Value::Bool(false)),
             ("CapsuleHeadRadiusMin", radius.clone()),
             ("CapsuleHeadRadiusMax", radius),
-            ("CapsuleHeadVerticalOffset", number(head.offset)),
+            ("CapsuleHeadVerticalOffset", number(offset)),
         ]);
     }
     records
@@ -252,8 +284,8 @@ fn health_records(character: &Character) -> Vec<NamedValue> {
 /// Returns the records for what moves or stops a bot. Nothing pulls down a
 /// flying one.
 fn physics_records(movement: &Movement) -> Vec<NamedValue> {
-    let flies = movement.flight.is_some();
-    let gravity = if flies { 0.0 } else { movement.gravity };
+    let floats = movement.floats();
+    let gravity = if floats { 0.0 } else { movement.gravity };
     vec![
         ("JumpVelocity", number(movement.jump_speed)),
         ("MovementSpeed", number(movement.speed)),
@@ -264,7 +296,9 @@ fn physics_records(movement: &Movement) -> Vec<NamedValue> {
         ("MaxStepHeight", number(movement.step_height)),
         ("AirControl", number(movement.air_control)),
         ("GravityScale", number(gravity)),
-        ("SpawnInAir?", Value::Bool(gravity == 0.0)),
-        ("ForceMaxAirAcceleration?", Value::Bool(flies)),
+        (
+            "ForceMaxAirAcceleration?",
+            Value::Bool(movement.flight.is_some()),
+        ),
     ]
 }

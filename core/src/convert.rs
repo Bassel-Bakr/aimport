@@ -7,8 +7,8 @@ use crate::report::Report;
 
 /// Converts a file called `name` (without its extension) to the files of another
 /// game. The session settings, the score rules and the end conditions are
-/// converted, and also the player, the weapons and the bots if both games can
-/// do that already. Of the map, only the name is copied.
+/// converted, and also the player, the weapons, the bots and the map if both
+/// games can do that already.
 pub fn convert(
     source: &dyn Game,
     target: &dyn Game,

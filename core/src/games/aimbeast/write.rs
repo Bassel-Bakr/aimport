@@ -10,6 +10,7 @@ use std::error::Error;
 use super::bots::{self, NewBots};
 use super::characters;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
+use super::map::{self, NewMap};
 use super::parts::{NamedValue, Parts, encode, number, text};
 use super::schema::SCENARIO;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
@@ -48,14 +49,15 @@ pub(super) fn write(model: &Model, report: &mut Report) -> Result<NewScenario, B
     let score = Score::new(model, report);
     let character = convert_character(model, &mut parts, report)?;
     let bots = bots::write(model, &mut parts, report)?;
+    let map = map::write(model, &bots.kinds, &mut parts, report)?;
     let records = [
-        session_records(model, &character, &bots, report),
+        session_records(model, &character, &bots, &map, report),
         bot_records(&bots),
         spawn_records(&bots),
         score.records(model),
         movement_score_records(),
         player_records(model),
-        end_records(model, &bots, report),
+        end_records(model, &map, report),
         score.event_records(),
     ];
     Ok(NewScenario {
@@ -119,6 +121,7 @@ fn session_records(
     model: &Model,
     character: &str,
     bots: &NewBots,
+    map: &NewMap,
     report: &mut Report,
 ) -> Vec<NamedValue> {
     let time_limit = time_limit(model);
@@ -133,9 +136,6 @@ fn session_records(
     report.add_value(headshots, Some(target), &[]);
     let reason = "Aimbeast names a scenario after its file";
     report.add_value(&model.name, None, &[reason]);
-    let target = format!("Map = {}", model.map.value);
-    let reason = "maps are not converted yet, so Aimbeast needs one with this name";
-    report_value(report, &model.map, target, &[reason]);
     vec![
         ("ScenarioType", text("CLICKING")),
         ("Difficulty", text("MEDIUM")),
@@ -147,7 +147,7 @@ fn session_records(
         ("TimeLimit", Value::Float(time_limit)),
         ("KillLimit?", Value::Bool(kill_limit.is_some())),
         ("KillLimit", Value::Float(kill_limit.unwrap_or(50.0))),
-        ("Map", text(&model.map.value)),
+        ("Map", text(&map.name)),
         ("MapScale", Value::Float(1.0)),
     ]
 }
@@ -535,7 +535,7 @@ fn player_records(model: &Model) -> Vec<NamedValue> {
 
 /// Builds the records that can end a run, except for the limits of the time and
 /// kills, and the spawn group of each bot.
-fn end_records(model: &Model, bots: &NewBots, report: &mut Report) -> Vec<NamedValue> {
+fn end_records(model: &Model, map: &NewMap, report: &mut Report) -> Vec<NamedValue> {
     let misses = &model.miss_limit;
     let target = misses
         .value
@@ -547,13 +547,12 @@ fn end_records(model: &Model, bots: &NewBots, report: &mut Report) -> Vec<NamedV
     report.add_value(&model.time_per_kill, None, &[reason]);
     let on_death = convert_player_lives(&model.player_lives, report);
     let miss_count = misses.value.unwrap_or(1.0).ceil() as f32;
-    let groups = vec![1; bots.names.len()];
     vec![
         ("EnableTimeCap?", Value::Bool(false)),
         ("TimeCap", Value::Float(60.0)),
         ("EndGameOnMiss?", Value::Bool(misses.value.is_some())),
         ("EndGameOnMissCount", Value::Float(miss_count)),
-        ("BotsGroups", Value::Ints(groups)),
+        ("BotsGroups", Value::Ints(map.groups.clone())),
         ("OnPlayerDeath", text(on_death)),
         ("DistanceTraveledLimit", Value::Float(0.0)),
     ]

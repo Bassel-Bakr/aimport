@@ -1,0 +1,572 @@
+//! Decides where the player and the bots of a new map appear.
+//!
+//! A character appears with its middle where its spawn point is, and falls from
+//! there if it does not float. The player is always 170 cm high, and falls even
+//! if unable to walk.
+
+use super::blocks::{Block, build};
+use super::box_solid;
+use crate::games::aimbeast::characters;
+use crate::model::BotKind;
+use crate::model::map::{Area, Map, Obstacles, Spawn, Surface};
+use crate::model::profiles::{Player, Range};
+use crate::model::space::Point;
+
+/// Half the height of the player in centimetres.
+const HALF_PLAYER: f64 = 85.0;
+
+/// How far the player's eyes are above the middle of the body.
+const EYE_HEIGHT: f64 = 75.0;
+
+/// Gap in centimetres between a character and what is above or below.
+const GAP: f64 = 2.0;
+
+/// How deep in centimetres a character may be in the ground and is still raised
+/// out of it.
+const DEEPEST: f64 = 200.0;
+
+/// Most spawn points for bots. The largest known map has 1,887.
+const MOST_POINTS: usize = 2000;
+
+/// Smallest distance in centimetres between the points that stand for an area.
+const CLOSEST: f64 = 25.0;
+
+/// Distance in centimetres between the player and the bots in a map that has no
+/// place for them.
+const IN_FRONT: f64 = 1000.0;
+
+/// Size of the block for a player who does not fall in the source.
+const GROUND_BLOCK: Point = Point::new(100.0, 100.0, 20.0);
+
+/// Distance in centimetres that a player may fall who floats in the source.
+const HIGHEST_FALL: f64 = 10.0;
+
+/// Where bots appear.
+#[derive(Debug, Default)]
+pub(super) struct Points {
+    /// The points.
+    pub all: Vec<Spawn>,
+    /// Number of the bots that use each point.
+    pub groups: Vec<i32>,
+}
+
+/// The free heights around a character.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Room {
+    /// Top of what is below.
+    ground: Option<f64>,
+    /// Bottom of what is above.
+    ceiling: Option<f64>,
+}
+
+impl Room {
+    /// Finds the room between some solids for a body whose middle is at `z`, with
+    /// half its height to each side. One that is partly in a solid is on top of
+    /// it, but one that is deep inside has no room.
+    fn find(column: &[Range], z: f64, half: f64) -> Option<Self> {
+        let below = column.partition_point(|solid| solid.min <= z);
+        let reaches_first = column.first().is_some_and(|solid| solid.min < z + half);
+        let below = below.max(usize::from(reaches_first));
+        let ground = below.checked_sub(1).map(|index| column[index].max);
+        let is_deep = ground.is_some_and(|ground| ground - z > DEEPEST.max(2.0 * half));
+        (!is_deep).then(|| Self {
+            ground,
+            ceiling: column.get(below).map(|solid| solid.min),
+        })
+    }
+
+    /// Returns the height nearest to `z` for the middle of a body with half its
+    /// height to each side, and whether the whole body fits there.
+    fn fit(self, z: f64, half: f64) -> (f64, bool) {
+        let step = half + GAP;
+        let lowest = self
+            .ground
+            .map_or(f64::NEG_INFINITY, |ground| ground + step);
+        let highest = self.ceiling.map_or(f64::INFINITY, |ceiling| ceiling - step);
+        (z.max(lowest).min(highest), lowest <= highest)
+    }
+}
+
+/// A place for the player.
+#[derive(Debug, Clone, Copy)]
+struct Place {
+    /// Where the player appears.
+    spawn: Spawn,
+    /// How far up or down that is from where the source has the player.
+    step: f64,
+    /// Top of what is below.
+    ground: Option<f64>,
+    /// Whether the body is in nothing solid.
+    has_room: bool,
+}
+
+impl Place {
+    /// Finds the place at a spawn point. Only the eyes of a floating player, or
+    /// the feet of another one, can be where the source has them.
+    fn new(spawn: &Spawn, player: Option<&Player>, obstacles: &Obstacles) -> Self {
+        let Point { x, y, z } = spawn.position;
+        let character = player.map(|player| &player.character);
+        let floating = character.filter(|character| character.movement.floats());
+        let half = match (floating, character) {
+            (Some(_), _) => 0.0,
+            (None, Some(character)) => character.hitbox.height / 2.0,
+            (None, None) => HALF_PLAYER,
+        };
+        let room = Room::find(&obstacles.column(x, y), z, half);
+        let ground = room.and_then(|room| room.ground);
+        let feet = ground.map_or(z - half, |ground| ground.max(z - half));
+        let wanted = floating.map_or(feet + HALF_PLAYER, |character| {
+            z + character.eye_height - EYE_HEIGHT
+        });
+        let (height, has_room) = room.map_or((wanted, false), |room| room.fit(wanted, HALF_PLAYER));
+        Self {
+            spawn: Spawn {
+                position: Point::new(x, y, height),
+                ..*spawn
+            },
+            step: height - wanted,
+            ground,
+            has_room,
+        }
+    }
+}
+
+/// Finds where the player appears: at the first point with ground below and
+/// enough room. A player who does not fall in the source gets an invisible block
+/// to stand on, and so does one without any ground.
+pub(super) fn place_player(
+    player: Option<&Player>,
+    map: &Map,
+    obstacles: &Obstacles,
+    reasons: &mut Vec<&'static str>,
+) -> (Spawn, Option<Block>) {
+    let top = obstacles.column(0.0, 0.0).last().map_or(0.0, |top| top.max);
+    let default = [Spawn {
+        position: Point::new(0.0, 0.0, top + HALF_PLAYER),
+        ..Spawn::default()
+    }];
+    let spawns = match map.player_spawns.as_slice() {
+        [] => {
+            reasons.push("the map has no spawn point for the player, so it gets one");
+            &default
+        }
+        [spawn] => std::slice::from_ref(spawn),
+        spawns => {
+            reasons.push("only one of the spawn points of the player is used");
+            spawns
+        }
+    };
+    let places = spawns
+        .iter()
+        .map(|spawn| Place::new(spawn, player, obstacles));
+    let rank = |place: &Place| (!place.has_room, place.ground.is_none());
+    let best = places.min_by_key(rank);
+    let place = best.unwrap_or_else(|| Place::new(&default[0], player, obstacles));
+    if !place.has_room {
+        reasons.push("there is not enough room for the player, who may be stuck");
+    } else if place.step.abs() > 2.0 * GAP {
+        reasons.push("the player's eyes are higher or lower, because every player is 170 cm high");
+    }
+    let feet = place.spawn.position.z - HALF_PLAYER;
+    let floats = player
+        .is_some_and(|player| characters::is_still(player) && player.character.movement.floats());
+    let needs_block = place
+        .ground
+        .is_none_or(|ground| floats && feet - ground > HIGHEST_FALL);
+    if !needs_block || !place.has_room {
+        return (place.spawn, None);
+    }
+    reasons.push("the player would fall, so there is an invisible block to stand on");
+    let below = Point::new(0.0, 0.0, HALF_PLAYER + GAP + GROUND_BLOCK.z / 2.0);
+    let block = box_solid(
+        place.spawn.position - below,
+        GROUND_BLOCK,
+        Surface::CharacterClip,
+    );
+    (place.spawn, build(&block).pop())
+}
+
+/// Bots that share spawn points.
+struct Crowd<'a> {
+    /// Where they appear.
+    areas: &'a [Area],
+    /// Whether nothing pulls them down.
+    floats: bool,
+    /// Half the height of the tallest one.
+    half: f64,
+}
+
+impl Crowd<'_> {
+    /// Returns how many points the areas need.
+    fn need(&self) -> usize {
+        let grids = self
+            .areas
+            .iter()
+            .map(|area| grid(area, self.floats, MOST_POINTS));
+        grids.map(|grid| grid.iter().product::<usize>()).sum()
+    }
+}
+
+/// Divides the bots by what their spawn points must be like, and returns the
+/// number of each kind's crowd. Bots for the same areas only share points if all
+/// or none of them float.
+fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Crowd<'a>>, Vec<i32>) {
+    let mut keys: Vec<(usize, bool)> = Vec::new();
+    let mut crowds: Vec<Crowd> = Vec::new();
+    let mut numbers = Vec::new();
+    for kind in kinds {
+        let mut groups = map.spawn_groups.iter();
+        let group = groups.position(|group| group.bots.contains(&kind.name));
+        let group = group.unwrap_or_default();
+        let character = kind.profile.as_ref().map(|bot| &bot.value.character);
+        let floats = character.is_none_or(|character| character.movement.floats());
+        let half = character.map_or(0.0, |character| character.hitbox.height / 2.0);
+        let known = keys.iter().position(|key| *key == (group, floats));
+        let index = known.unwrap_or_else(|| {
+            keys.push((group, floats));
+            let areas = map.spawn_groups.get(group);
+            crowds.push(Crowd {
+                areas: areas.map_or(default, |group| group.areas.as_slice()),
+                floats,
+                half,
+            });
+            crowds.len() - 1
+        });
+        crowds[index].half = crowds[index].half.max(half);
+        numbers.push(index as i32 + 1);
+    }
+    (crowds, numbers)
+}
+
+/// Builds the spawn points of the bots, and returns the number of those that
+/// each kind uses.
+pub(super) fn place_bots(
+    map: &Map,
+    kinds: &[&BotKind],
+    obstacles: &Obstacles,
+    player: Spawn,
+    reasons: &mut Vec<&'static str>,
+) -> (Points, Vec<i32>) {
+    if map.spawn_groups.is_empty() {
+        reasons.push("the map has no spawn point for bots, so they appear in front of the player");
+    }
+    let default = [default_area(player)];
+    let (crowds, numbers) = crowds(kinds, &default, map);
+    let needs: Vec<_> = crowds.iter().map(Crowd::need).collect();
+    let shares = share(&needs, MOST_POINTS).into_iter();
+    let mut points = Points::default();
+    for (number, (crowd, share)) in (1..).zip(crowds.iter().zip(shares)) {
+        let mut found = spread(crowd.areas, crowd.floats, share, reasons);
+        if !crowd.floats {
+            for spawn in &mut found {
+                raise(spawn, crowd.half, obstacles, reasons);
+            }
+        }
+        points.groups.extend(vec![number; found.len()]);
+        points.all.extend(found);
+    }
+    (points, numbers)
+}
+
+/// Returns a place in front of the player.
+fn default_area(player: Spawn) -> Area {
+    let [front, ..] = player.rotation.axes();
+    Area {
+        position: player.position + front * IN_FRONT,
+        rotation: player.rotation,
+        size: Point::default(),
+    }
+}
+
+/// Divides a number of points by what each group needs, so that small groups get
+/// all of theirs.
+fn share(needs: &[usize], most: usize) -> Vec<usize> {
+    let mut order: Vec<_> = (0..needs.len()).collect();
+    order.sort_by_key(|index| needs[*index]);
+    let mut shares = vec![0; needs.len()];
+    let mut left = most;
+    for (done, index) in order.into_iter().enumerate() {
+        let even = left / (needs.len() - done);
+        shares[index] = needs[index].min(even.max(1));
+        left = left.saturating_sub(shares[index]);
+    }
+    shares
+}
+
+/// Returns how many points stand for an area in each direction. Bots that do not
+/// float only need one layer.
+fn grid(area: &Area, floats: bool, most: usize) -> [usize; 3] {
+    let mut size = area.size;
+    if !floats {
+        size.z = 0.0;
+    }
+    let mut distance = CLOSEST;
+    loop {
+        let counts = size
+            .axes()
+            .map(|length| (length / distance).ceil().max(1.0));
+        if counts.iter().product::<f64>() <= most.max(1) as f64 {
+            return counts.map(|count| count as usize);
+        }
+        distance *= 1.1;
+    }
+}
+
+/// Builds at most `most` points in some areas. Those of small areas are there
+/// several times, because bots are equally likely to appear in each area.
+fn spread(
+    areas: &[Area],
+    floats: bool,
+    most: usize,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<Spawn> {
+    if areas.iter().any(|area| area.size != Point::default()) {
+        let reason = "bots appear at the points of a grid, not anywhere in an area";
+        add_once(reasons, reason);
+    }
+    let grids = areas
+        .iter()
+        .map(|area| grid(area, floats, most / areas.len()));
+    let grids: Vec<_> = grids.collect();
+    let count = |grid: &[usize; 3]| grid.iter().product::<usize>();
+    let largest = grids.iter().map(count).max().unwrap_or_default();
+    let points = areas.iter().zip(&grids).flat_map(|(area, grid)| {
+        let points = fill(area, *grid);
+        let times = largest / points.len();
+        points.repeat(times)
+    });
+    let points: Vec<_> = points.collect();
+    if points.len() <= most {
+        return points;
+    }
+    let reason = "there are more than 2000 spawn points for bots, so some are left out";
+    add_once(reasons, reason);
+    let kept = (0..most).map(|index| points[index * points.len() / most]);
+    kept.collect()
+}
+
+/// Divides an area into equal boxes, and returns the middle of each.
+fn fill(area: &Area, counts: [usize; 3]) -> Vec<Spawn> {
+    let points = (0..counts.iter().product()).map(|index| {
+        let steps = [
+            index % counts[0],
+            index / counts[0] % counts[1],
+            index / counts[0] / counts[1],
+        ];
+        let share = |axis: usize| (steps[axis] as f64 + 0.5) / counts[axis] as f64 - 0.5;
+        let step = area.size.scaled(Point::from([0, 1, 2].map(share)));
+        Spawn {
+            position: area.position + area.rotation.apply(step),
+            rotation: area.rotation,
+        }
+    });
+    points.collect()
+}
+
+/// Adds a reason that may be there already.
+fn add_once(reasons: &mut Vec<&'static str>, reason: &'static str) {
+    if !reasons.contains(&reason) {
+        reasons.push(reason);
+    }
+}
+
+/// Moves a spawn point of bots with half this height out of the ground.
+fn raise(spawn: &mut Spawn, half: f64, obstacles: &Obstacles, reasons: &mut Vec<&'static str>) {
+    let Point { x, y, z } = spawn.position;
+    let room = Room::find(&obstacles.column(x, y), z, half);
+    let reason = match room {
+        None => "some spawn points of bots are deep in a wall",
+        Some(Room { ground: None, .. }) => "there is no ground below some spawn points of bots",
+        Some(room) => {
+            spawn.position.z = room.fit(z, half).0;
+            return;
+        }
+    };
+    add_once(reasons, reason);
+}
+
+/// Tests for the places of the player and the bots.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Sourced;
+    use crate::model::map::SpawnGroup;
+    use crate::model::profiles::{Bot, Character, Hitbox, Movement, Shape};
+
+    /// Builds a character that falls, unless its gravity is 0.
+    fn character(height: f64, gravity: f64) -> Character {
+        Character {
+            name: String::new(),
+            hitbox: Hitbox {
+                shape: Shape::Cylinder,
+                radius: 10.0,
+                height,
+                head: None,
+                only_headshots: false,
+            },
+            eye_height: 10.0,
+            health: 100.0,
+            regeneration: 0.0,
+            invincible: false,
+            movement: Movement {
+                gravity,
+                ..Movement::default()
+            },
+        }
+    }
+
+    /// Builds a map with a floor whose top is at 0 and a ceiling, and with some
+    /// spawn points of the player at these heights.
+    fn map(ceiling: f64, heights: &[f64]) -> Map {
+        let size = Point::new(1000.0, 1000.0, 20.0);
+        let slab = |z| box_solid(Point::new(0.0, 0.0, z), size, Surface::Wall);
+        let spawns = heights.iter().map(|height| Spawn {
+            position: Point::new(0.0, 0.0, *height),
+            ..Spawn::default()
+        });
+        Map {
+            solids: vec![slab(-10.0), slab(ceiling + 10.0)],
+            player_spawns: spawns.collect(),
+            ..Map::default()
+        }
+    }
+
+    /// The feet of a player who falls and the eyes of one who floats are where
+    /// the source has them, if the body fits.
+    #[test]
+    fn players_are_placed() {
+        for (height, gravity, ceiling, spawn, expected, reason) in [
+            (100.0, 1.0, 900.0, 50.0, 87.0, None),
+            (100.0, 1.0, 900.0, 250.0, 285.0, None),
+            (320.0, 1.0, 900.0, 0.0, 87.0, None),
+            (320.0, 1.0, 900.0, -150.0, 87.0, None),
+            (2.0, 0.0, 900.0, 400.0, 335.0, Some("would fall")),
+            (2.0, 0.0, 900.0, 160.0, 95.0, None),
+            (2.0, 0.0, 900.0, 20.0, 87.0, Some("higher or lower")),
+            (2.0, 0.0, 900.0, 880.0, 813.0, Some("would fall")),
+            (2.0, 0.0, 160.0, 80.0, 73.0, Some("enough room")),
+        ] {
+            let map = map(ceiling, &[spawn]);
+            let player = Player {
+                character: character(height, gravity),
+                weapons: Vec::new(),
+            };
+            let mut reasons = Vec::new();
+            let (found, block) = place_player(Some(&player), &map, &map.obstacles(), &mut reasons);
+            let name = format!("{height} {gravity} {spawn}");
+            assert_eq!(found.position.z, expected, "{name}");
+            assert_eq!(block.is_some(), reason == Some("would fall"), "{name}");
+            match (reason, reasons.as_slice()) {
+                (None, []) => {}
+                (Some(reason), [found]) => assert!(found.contains(reason), "{name}: {found}"),
+                _ => panic!("{name}: {reasons:?}"),
+            }
+        }
+    }
+
+    /// A place with room and ground is better than the first one, and a map may
+    /// have none.
+    #[test]
+    fn best_place_is_used() {
+        let mut map = map(100.0, &[50.0, -500.0, 200.0]);
+        let place = |map: &Map| {
+            let mut reasons = Vec::new();
+            let (spawn, block) = place_player(None, map, &map.obstacles(), &mut reasons);
+            (spawn.position.z, block.is_some(), reasons.len())
+        };
+        assert_eq!(place(&map), (207.0, false, 1));
+        map.player_spawns.pop();
+        assert_eq!(place(&map), (-500.0, true, 2));
+        map.player_spawns.clear();
+        assert_eq!(place(&map), (207.0, false, 1));
+    }
+
+    /// Builds a kind of bots that fall or float.
+    fn kind(name: &str, gravity: f64) -> BotKind {
+        let bot = Bot {
+            character: character(100.0, gravity),
+            patterns: Vec::new(),
+            patterns_in_order: false,
+            pattern_time: Range::default(),
+            respawn_delay: Range::default(),
+            is_helper: false,
+            scores: true,
+        };
+        BotKind {
+            name: name.to_owned(),
+            weight: 1.0,
+            profile: Some(Sourced::unsourced(bot)),
+        }
+    }
+
+    /// Builds a place for bots at a height, with the same size in each direction.
+    fn area(x: f64, z: f64, size: f64) -> Area {
+        Area {
+            position: Point::new(x, 0.0, z),
+            size: Point::new(size, size, size),
+            ..Area::default()
+        }
+    }
+
+    /// Bots for the same areas share points if they all fall or all float. Those
+    /// that fall are raised out of the ground and only need one layer.
+    #[test]
+    fn bots_are_placed() {
+        let mut map = map(900.0, &[]);
+        map.spawn_groups = vec![
+            SpawnGroup {
+                bots: vec!["a".to_owned(), "b".to_owned(), "c".to_owned()],
+                areas: vec![area(0.0, 10.0, 50.0)],
+            },
+            SpawnGroup {
+                bots: vec!["d".to_owned()],
+                areas: vec![area(300.0, 700.0, 0.0)],
+            },
+        ];
+        let kinds = [
+            kind("a", 1.0),
+            kind("b", 0.0),
+            kind("c", 1.0),
+            kind("d", 1.0),
+        ];
+        let kinds: Vec<_> = kinds.iter().collect();
+        let obstacles = map.obstacles();
+        let mut reasons = Vec::new();
+        let place = |map: &Map, reasons: &mut _| {
+            place_bots(map, &kinds, &obstacles, Spawn::default(), reasons)
+        };
+        let (points, numbers) = place(&map, &mut reasons);
+        assert_eq!(numbers, [1, 2, 1, 3]);
+        assert_eq!(points.groups, [[1; 4].as_slice(), &[2; 8], &[3]].concat());
+        let heights: Vec<_> = points.all.iter().map(|spawn| spawn.position.z).collect();
+        assert_eq!(heights[..4], [52.0; 4]);
+        assert_eq!(heights[4..8], [-2.5; 4]);
+        assert_eq!(heights[12], 700.0);
+        assert_eq!(points.all[0].position, Point::new(-12.5, -12.5, 52.0));
+        assert_eq!(reasons.len(), 1);
+        map.spawn_groups.clear();
+        let (points, numbers) = place(&map, &mut reasons);
+        assert_eq!(numbers, [1, 2, 1, 1]);
+        assert_eq!(points.all[1].position, Point::new(1000.0, 0.0, 0.0));
+    }
+
+    /// Each area has nearly the same number of points, and there are never more
+    /// than allowed.
+    #[test]
+    fn points_are_limited() {
+        let mut reasons = Vec::new();
+        let areas = [area(0.0, 0.0, 0.0), area(0.0, 0.0, 75.0)];
+        assert_eq!(spread(&areas, true, 100, &mut reasons).len(), 54);
+        assert_eq!(spread(&areas, false, 100, &mut reasons).len(), 18);
+        assert_eq!(reasons.len(), 1);
+        let points = spread(&[area(0.0, 0.0, 1e300)], true, 100, &mut reasons);
+        assert!((50..=100).contains(&points.len()), "{}", points.len());
+        let many: Vec<_> = (0..300).map(|x| area(f64::from(x), 0.0, 0.0)).collect();
+        let points = spread(&many, true, 100, &mut reasons);
+        assert_eq!(points.len(), 100);
+        assert_eq!(points[99].position.x, 297.0);
+        assert_eq!(reasons.len(), 2);
+        assert_eq!(share(&[500, 10, 900], 1000), [495, 10, 495]);
+        assert_eq!(share(&[5, 10], 1000), [5, 10]);
+    }
+}

@@ -1,0 +1,452 @@
+//! Points, turns and convex bodies in the space of a map.
+
+use std::ops::{Add, Mul, Sub};
+
+/// Share of a body's size by which a corner may miss a flat side.
+const FLATNESS: f64 = 1e-3;
+
+/// Distance in centimetres by which a corner may always miss a flat side.
+const ROUNDING: f64 = 0.02;
+
+/// Share of its length by which a corner may miss the line between its
+/// neighbours.
+const STRAIGHTNESS: f64 = 1e-3;
+
+/// A point, or a step from one to another.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Point {
+    /// Distance forward.
+    pub x: f64,
+    /// Distance to the right.
+    pub y: f64,
+    /// Distance up.
+    pub z: f64,
+}
+
+impl Point {
+    /// Builds a point.
+    pub const fn new(x: f64, y: f64, z: f64) -> Self {
+        Self { x, y, z }
+    }
+
+    /// Returns the distances forward, to the right and up.
+    pub fn axes(self) -> [f64; 3] {
+        [self.x, self.y, self.z]
+    }
+
+    /// Multiplies each distance by that of another point.
+    pub fn scaled(self, by: Self) -> Self {
+        Self::new(self.x * by.x, self.y * by.y, self.z * by.z)
+    }
+
+    /// Returns the dot product.
+    pub fn dot(self, other: Self) -> f64 {
+        self.scaled(other).axes().iter().sum()
+    }
+
+    /// Returns the cross product.
+    pub fn cross(self, other: Self) -> Self {
+        Self::new(
+            self.y * other.z - self.z * other.y,
+            self.z * other.x - self.x * other.z,
+            self.x * other.y - self.y * other.x,
+        )
+    }
+
+    /// Returns the length.
+    pub fn length(self) -> f64 {
+        self.dot(self).sqrt()
+    }
+
+    /// Returns the step of length 1 in the same direction. Nothing stays
+    /// nothing.
+    pub fn unit(self) -> Self {
+        let length = self.length();
+        if length > 0.0 {
+            self * (1.0 / length)
+        } else {
+            self
+        }
+    }
+}
+
+impl From<[f64; 3]> for Point {
+    /// Takes the distances forward, to the right and up.
+    fn from([x, y, z]: [f64; 3]) -> Self {
+        Self::new(x, y, z)
+    }
+}
+
+impl Add for Point {
+    type Output = Self;
+
+    /// Adds each distance.
+    fn add(self, other: Self) -> Self {
+        Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
+    }
+}
+
+impl Sub for Point {
+    type Output = Self;
+
+    /// Returns the step from another point to this one.
+    fn sub(self, other: Self) -> Self {
+        self + other * -1.0
+    }
+}
+
+impl Mul<f64> for Point {
+    type Output = Self;
+
+    /// Multiplies each distance.
+    fn mul(self, factor: f64) -> Self {
+        Self::new(self.x * factor, self.y * factor, self.z * factor)
+    }
+}
+
+/// A turn, as a unit quaternion.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rotation {
+    /// Part along the axis forward.
+    pub x: f64,
+    /// Part along the axis to the right.
+    pub y: f64,
+    /// Part along the axis up.
+    pub z: f64,
+    /// Part without an axis.
+    pub w: f64,
+}
+
+impl Default for Rotation {
+    /// Returns no turn.
+    fn default() -> Self {
+        Self {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            w: 1.0,
+        }
+    }
+}
+
+impl Rotation {
+    /// Builds a turn from angles in degrees as the Unreal Engine does: a roll
+    /// about the axis forward, then a pitch that raises the front, then a yaw
+    /// from forward to the right.
+    pub fn from_degrees(roll: f64, pitch: f64, yaw: f64) -> Self {
+        let [roll, pitch, yaw] =
+            [roll, pitch, yaw].map(|angle| (angle.to_radians() / 2.0).sin_cos());
+        let (sr, cr) = roll;
+        let (sp, cp) = pitch;
+        let (sy, cy) = yaw;
+        Self {
+            x: cr * sp * sy - sr * cp * cy,
+            y: -cr * sp * cy - sr * cp * sy,
+            z: cr * cp * sy - sr * sp * cy,
+            w: cr * cp * cy + sr * sp * sy,
+        }
+    }
+
+    /// Builds the turn that moves the axes forward, to the right and up to
+    /// three others, which must be at right angles and of length 1. The third
+    /// one must be the cross product of the first two.
+    pub fn from_axes([x, y, z]: [Point; 3]) -> Self {
+        let trace = [
+            x.x + y.y + z.z,
+            x.x - y.y - z.z,
+            y.y - x.x - z.z,
+            z.z - x.x - y.y,
+        ];
+        let largest = (1..4).fold(0, |best, i| if trace[i] > trace[best] { i } else { best });
+        let root = (1.0 + trace[largest]).max(0.0).sqrt() * 2.0;
+        let part = |sum: f64| sum / root;
+        let [x, y, z, w] = match largest {
+            0 => [y.z - z.y, z.x - x.z, x.y - y.x, root * root / 4.0],
+            1 => [root * root / 4.0, x.y + y.x, z.x + x.z, y.z - z.y],
+            2 => [x.y + y.x, root * root / 4.0, y.z + z.y, z.x - x.z],
+            _ => [z.x + x.z, y.z + z.y, root * root / 4.0, x.y - y.x],
+        }
+        .map(part);
+        Self { x, y, z, w }
+    }
+
+    /// Turns a point about the origin.
+    pub fn apply(self, point: Point) -> Point {
+        let axis = Point::new(self.x, self.y, self.z);
+        let side = axis.cross(point);
+        point + side * (2.0 * self.w) + axis.cross(side) * 2.0
+    }
+
+    /// Returns where the axes forward, to the right and up are after the turn.
+    pub fn axes(self) -> [Point; 3] {
+        let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        axes.map(|axis| self.apply(axis.into()))
+    }
+
+    /// Returns this turn after another one.
+    pub fn after(self, first: Self) -> Self {
+        Self::from_axes(first.axes().map(|axis| self.apply(axis)))
+    }
+
+    /// Returns the opposite turn.
+    pub fn inverse(self) -> Self {
+        Self {
+            x: -self.x,
+            y: -self.y,
+            z: -self.z,
+            w: self.w,
+        }
+    }
+
+    /// Returns the same direction to look in, without a tilt to a side.
+    pub fn upright(self) -> Self {
+        let [front, ..] = self.axes();
+        let pitch = front.z.clamp(-1.0, 1.0).asin().to_degrees();
+        Self::from_degrees(0.0, pitch, front.y.atan2(front.x).to_degrees())
+    }
+}
+
+/// A flat side of a convex body.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Face {
+    /// Direction away from the body, of length 1.
+    pub normal: Point,
+    /// Distance from the origin along the normal.
+    pub distance: f64,
+    /// Corners in their order, at least three. Seen along the normal, they turn
+    /// from the axis forward to the one to the right.
+    pub corners: Vec<Point>,
+}
+
+/// Finds the sides of the smallest convex body around some points. A flat body
+/// has the same side twice, and points in a line have none. The time grows with
+/// the third power of the number of points, so there must be few.
+pub fn hull(points: &[Point]) -> Vec<Face> {
+    let (low, high) = bounds(points);
+    let margin = (high - low).length() * FLATNESS + ROUNDING;
+    let mut faces: Vec<Face> = Vec::new();
+    let mut members: Vec<Vec<usize>> = Vec::new();
+    for a in 0..points.len() {
+        for b in a + 1..points.len() {
+            for c in b + 1..points.len() {
+                let is_known = |face: &Vec<usize>| [a, b, c].iter().all(|i| face.contains(i));
+                if members.iter().any(is_known) {
+                    continue;
+                }
+                let corners = [a, b, c].map(|index| points[index]);
+                let Some((normals, member)) = side(points, corners, margin) else {
+                    continue;
+                };
+                members.push(member.clone());
+                for normal in normals {
+                    let corners: Vec<_> = member.iter().map(|index| points[*index]).collect();
+                    faces.extend(face(normal, &corners));
+                }
+            }
+        }
+    }
+    faces
+}
+
+/// Returns the lowest and highest distance of some points along each axis.
+pub fn bounds(points: &[Point]) -> (Point, Point) {
+    let far = Point::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
+    points.iter().fold((far, far * -1.0), |(low, high), point| {
+        let low = Point::new(low.x.min(point.x), low.y.min(point.y), low.z.min(point.z));
+        let high = Point::new(
+            high.x.max(point.x),
+            high.y.max(point.y),
+            high.z.max(point.z),
+        );
+        (low, high)
+    })
+}
+
+/// Checks whether three corners are in one side of the body around some points.
+/// It returns the directions away from the body, of which a flat one has two,
+/// and the points in that side.
+fn side(points: &[Point], corners: [Point; 3], margin: f64) -> Option<(Vec<Point>, Vec<usize>)> {
+    let [a, b, c] = corners;
+    let edges = [b - a, c - a, c - b].map(Point::length);
+    let longest = edges.into_iter().fold(0.0, f64::max);
+    let normal = (b - a).cross(c - a);
+    if normal.length() <= margin * longest {
+        return None;
+    }
+    let normal = normal.unit();
+    let mut member = Vec::new();
+    let (mut is_below, mut is_above) = (false, false);
+    for (index, point) in points.iter().enumerate() {
+        let height = (*point - a).dot(normal);
+        is_below |= height < -margin;
+        is_above |= height > margin;
+        if is_below && is_above {
+            return None;
+        }
+        if height.abs() <= margin {
+            member.push(index);
+        }
+    }
+    let normals = match (is_below, is_above) {
+        (true, _) => vec![normal],
+        (_, true) => vec![normal * -1.0],
+        _ => vec![normal, normal * -1.0],
+    };
+    Some((normals, member))
+}
+
+/// Builds a side from its corners in any order.
+fn face(normal: Point, points: &[Point]) -> Option<Face> {
+    let centre = points
+        .iter()
+        .fold(Point::default(), |sum, point| sum + *point);
+    let centre = centre * (1.0 / points.len() as f64);
+    let steps = points.iter().map(|point| *point - centre);
+    let farthest = steps.fold(Point::default(), |best, step| {
+        if step.length() > best.length() {
+            step
+        } else {
+            best
+        }
+    });
+    let right = farthest.unit();
+    let up = normal.cross(right);
+    let angle = |point: &Point| {
+        let step = *point - centre;
+        step.dot(up).atan2(step.dot(right))
+    };
+    let mut corners = points.to_vec();
+    corners.sort_by(|a, b| angle(a).total_cmp(&angle(b)));
+    while let Some(index) = needless_corner(&corners, normal) {
+        corners.remove(index);
+    }
+    (corners.len() >= 3).then_some(Face {
+        normal,
+        distance: centre.dot(normal),
+        corners,
+    })
+}
+
+/// Finds a corner that is on the line between its neighbours, or inside it.
+fn needless_corner(corners: &[Point], normal: Point) -> Option<usize> {
+    let count = corners.len();
+    (0..count).find(|index| {
+        let [before, here, after] = [count - 1, 0, 1].map(|step| corners[(index + step) % count]);
+        let edge = after - before;
+        let distance = (here - before).cross(edge).dot(normal);
+        distance <= edge.dot(edge) * STRAIGHTNESS
+    })
+}
+
+/// Tests for turns and convex bodies.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The axis forward.
+    const X: Point = Point::new(1.0, 0.0, 0.0);
+
+    /// The axis to the right.
+    const Y: Point = Point::new(0.0, 1.0, 0.0);
+
+    /// The axis up.
+    const Z: Point = Point::new(0.0, 0.0, 1.0);
+
+    /// Asserts that two points are nearly the same.
+    #[track_caller]
+    fn assert_near(found: Point, expected: Point) {
+        assert!((found - expected).length() < 1e-9, "{found:?} {expected:?}");
+    }
+
+    /// Each angle turns the way that the engine documents, and they are applied
+    /// in its order.
+    #[test]
+    fn angles_turn_like_the_engine() {
+        let yaw = Rotation::from_degrees(0.0, 0.0, 90.0);
+        assert_near(yaw.apply(X), Y);
+        assert_near(yaw.apply(Y), X * -1.0);
+        let pitch = Rotation::from_degrees(0.0, 90.0, 0.0);
+        assert_near(pitch.apply(X), Z);
+        let roll = Rotation::from_degrees(90.0, 0.0, 0.0);
+        assert_near(roll.apply(Y), Z * -1.0);
+        let all = Rotation::from_degrees(30.0, 40.0, 50.0);
+        let steps = [(0.0, 0.0, 50.0), (0.0, 40.0, 0.0), (30.0, 0.0, 0.0)];
+        let [yaw, pitch, roll] = steps.map(|(r, p, y)| Rotation::from_degrees(r, p, y));
+        let point = Point::new(1.0, 2.0, 3.0);
+        assert_near(all.apply(point), yaw.apply(pitch.apply(roll.apply(point))));
+    }
+
+    /// A turn can be rebuilt from its axes, combined and undone.
+    #[test]
+    fn turns_can_be_combined() {
+        for angles in [
+            [0.0, 0.0, 0.0],
+            [180.0, 0.0, 0.0],
+            [0.0, 0.0, 180.0],
+            [0.0, 180.0, 0.0],
+            [10.0, 20.0, 150.0],
+            [-100.0, 70.0, -20.0],
+        ] {
+            let turn = Rotation::from_degrees(angles[0], angles[1], angles[2]);
+            let point = Point::new(1.0, 2.0, 3.0);
+            let rebuilt = Rotation::from_axes([X, Y, Z].map(|axis| turn.apply(axis)));
+            assert_near(rebuilt.apply(point), turn.apply(point));
+            assert_near(turn.inverse().apply(turn.apply(point)), point);
+            let other = Rotation::from_degrees(5.0, -30.0, 80.0);
+            let both = other.after(turn);
+            assert_near(both.apply(point), other.apply(turn.apply(point)));
+        }
+    }
+
+    /// Only the tilt to a side is taken out of a direction.
+    #[test]
+    fn directions_can_be_upright() {
+        let turn = Rotation::from_degrees(25.0, 40.0, 130.0);
+        let upright = turn.upright();
+        assert_near(upright.apply(X), turn.apply(X));
+        assert!(upright.apply(Y).z.abs() < 1e-9);
+    }
+
+    /// A wedge has five sides that face away from it, with ordered corners.
+    #[test]
+    fn wedges_have_five_sides() {
+        let outline = [(0.0, 0.0), (300.0, 0.0), (0.0, 100.0)];
+        let points: Vec<_> = [0.0, 50.0]
+            .into_iter()
+            .flat_map(|y| outline.map(|(x, z)| Point::new(x, y, z)))
+            .collect();
+        let faces = hull(&points);
+        let mut counts: Vec<_> = faces.iter().map(|face| face.corners.len()).collect();
+        counts.sort_unstable();
+        assert_eq!(counts, [3, 3, 4, 4, 4]);
+        for face in &faces {
+            let heights = points.iter().map(|point| point.dot(face.normal));
+            assert!(heights.fold(f64::MIN, f64::max) <= face.distance + 1e-9);
+            let corners = &face.corners;
+            let turn = (corners[1] - corners[0]).cross(corners[2] - corners[1]);
+            assert!(turn.dot(face.normal) > 0.0);
+        }
+    }
+
+    /// Points in the middle of a side or an edge are no corners, a flat body has two equal
+    /// sides, and a line or a point has none.
+    #[test]
+    fn odd_bodies_are_found() {
+        let square = [
+            (0.0, 0.0),
+            (50.0, 0.0),
+            (100.0, 0.0),
+            (100.0, 90.0),
+            (0.0, 90.0),
+            (48.0, 36.0),
+        ];
+        let square = square.map(|(x, y)| Point::new(x, y, 7.0));
+        let faces = hull(&square);
+        assert_eq!(faces.len(), 2);
+        assert!(faces.iter().all(|face| face.corners.len() == 4));
+        assert_eq!(faces[0].normal, faces[1].normal * -1.0);
+        assert_eq!(hull(&square[..3]), []);
+        assert_eq!(hull(&[square[0]; 4]), []);
+        assert_eq!(hull(&[]), []);
+    }
+}

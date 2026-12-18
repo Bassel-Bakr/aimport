@@ -11,6 +11,7 @@ use crate::model::profiles::{
     Bot, Character, Falloff, Flight, Head, Hitbox, Jetpack, Jumps, Magazine, Movement, Pattern,
     Player, Projectile, Range, Recoil, Shape, Spread, Swing, Weapon,
 };
+use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Scenario, Sourced};
 use crate::report::Report;
 use crate::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
@@ -43,11 +44,13 @@ fn weighted<'a>(profile: &'a Settings, names: &str, weights: &str) -> Vec<(&'a s
     entries
 }
 
-/// Returns the length of a vector such as `X=3000.000 Y=0.000 Z=0.000`.
-fn vector_length(vector: &str) -> f64 {
-    let axes = vector.split_whitespace();
-    let axes = axes.filter_map(|axis| parse_signed(axis.split_once('=')?.1));
-    axes.map(|axis| axis * axis).sum::<f64>().sqrt()
+/// Reads a vector such as `X=3000.000 Y=0.000 Z=0.000`. Numbers that are missing
+/// or not usable are 0.
+pub(super) fn vector(text: &str) -> Point {
+    let axes = text.split_whitespace();
+    let axes = axes.map(|axis| parse_signed(axis.split_once('=')?.1));
+    let mut axes = axes.map(Option::unwrap_or_default);
+    Point::from([(); 3].map(|()| axes.next().unwrap_or_default()))
 }
 
 /// Returns the name of a section.
@@ -119,6 +122,25 @@ impl<'a> Profiles<'a> {
             found.caveat("the height of its jumps varies, so the highest is used")
         } else {
             found
+        }
+    }
+
+    /// Reads the settings of a character. If it is missing, they are at their
+    /// defaults.
+    pub fn character(&self, name: &str) -> Settings {
+        CHARACTER.read(self.section(&CHARACTER, name))
+    }
+
+    /// Returns the names of the bots that can be in a slot.
+    pub fn slot(&self, slot: &str) -> Vec<String> {
+        let (name, extension) = split_extension(slot, &["bot", "rot"]);
+        let is_rotation = extension.eq_ignore_ascii_case("rot");
+        match is_rotation.then(|| self.rotation(name)).flatten() {
+            Some(rotation) => {
+                let kinds = rotation.value.kinds.into_iter();
+                kinds.map(|kind| kind.name).collect()
+            }
+            None => vec![name.to_owned()],
         }
     }
 
@@ -383,6 +405,7 @@ fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
     Character {
         name: name.to_owned(),
         hitbox: hitbox(profile),
+        eye_height: vector(profile.text("CameraOffset")).z,
         health: profile.number("MaxHealth").unwrap_or_default(),
         regeneration: profile.signed("HealthRegenPerSec"),
         invincible,
@@ -552,7 +575,7 @@ fn falloff(profile: &Settings) -> Option<Falloff> {
 fn projectile(profile: &Settings) -> Projectile {
     let number = |key| profile.number(key).unwrap_or_default();
     let speeds = ["MuzzleVelocityMin", "MuzzleVelocityMax"];
-    let speeds = speeds.map(|key| vector_length(profile.text(key)));
+    let speeds = speeds.map(|key| vector(profile.text(key)).length());
     Projectile {
         speed: Range::new(speeds[0], speeds[1]).mean(),
         gravity: number("GravityScale"),
