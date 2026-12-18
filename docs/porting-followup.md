@@ -541,3 +541,54 @@ change that test: the magnitude does. **[confirmed]**
 So writing `HeightFromGroundMin = -radius` with Keep=false and Random=false is allowed by
 the bot code; the one indirect consequence to know is that the bot then counts as
 "not grounded" for the Aimbeast knockback factor selection.
+
+## C-008: KovaaKs speeds that depend on the direction
+
+Addresses are from the analysed exe (built 2026-09-28). The installed one (built 2026-12-10) has
+the same two formulas at 0x141072160 and 0x141063fc0.
+
+**Keys and fields [confirmed].** `FUN_141347780` reads the keys into the profile, and
+`FUN_140ec70e0` copies them to pawn+0x610: `StrafeSpeedMult` pawn+0x77c, `BackSpeedMult` +0x780,
+`ForwardSpeedBias` +0x7a8.
+
+**Speed [confirmed].** `SetMoveSpeed` (`FUN_1412128d0`) runs every 0.02 s for the player and for
+bots. F and R are the forward and the right input, which are -1, 0 or 1 for a bot:
+
+| Input | Highest speed along the direction of movement |
+|---|---|
+| F > 0, any R | `MaxSpeed` |
+| F = 0, R not 0 | `MaxSpeed * StrafeSpeedMult` |
+| F < 0, R = 0 | `MaxSpeed * BackSpeedMult` |
+| F < 0, R not 0 | `MaxSpeed * (BackSpeedMult + (1 - BackSpeedMult) / 3)` |
+
+Nothing is blended by angle or clamped, and `StrafeSpeedMult` never acts on a diagonal. While
+crouching, `MaxSpeed` is blended to `MaxCrouchSpeed` first. The result is written to
+`MaxWalkSpeed` and `MaxFlySpeed`, so it acts on the ground, in the air and in flight. With
+`EnableQuakeMovement`, `MaxAirSpeed` replaces it in the air. Acceleration and friction do not
+depend on the direction.
+
+**Direction [confirmed].** `BiasMovementSpeeds` (`FUN_1412044d0`) multiplies F by
+`ForwardSpeedBias` B if B > 1, and divides R by B if 0 < B < 1. 0 and less act like 1. The input is
+then cut to length 1, and `SetMoveSpeed` uses F and R from before that. So B never changes the
+speed. It only turns diagonals: forward to sideways is B to 1.
+
+**What is forward for a bot.** The yaw of its own aim [confirmed], so the direction to the player
+only as far as it aims well. A bot with `NoAiming` probably keeps the yaw of its spawn [inferred].
+
+**How a bot chooses F and R [confirmed]** (`FUN_1411d9b10`). F is 1 if it is farther away than
+`MaxTargetDistance`, and -1 if it is nearer than `MinTargetDistance`. Otherwise it is the
+forward/back state, which is always 1 or -1, if `ToggleForwardBack`, and else 0. R is the
+left/right state if `ToggleLeftRight`, and 0 during the pause between two strafes.
+
+**Aimbeast [confirmed].** `ForwardAngleMultiplier` and `BackAngleMultiplier` place the goals of the
+diagonals at (500 * multiplier, 500) (`AB_M_BOT.txt` L6762-6785), which is the same ratio as B to 1.
+`BackAngleMultiplier` only counts from `GameVersion` 1.6 on. A bot has one `MovementSpeed`, and
+nothing makes one direction slower.
+
+**Corpus** (1,888 scenarios, with bots in rotations): a key differs from 1 in 446 and changes how a
+bot moves in 386, of which 311 all the time and the others only while a distance limit pushes the
+bot. B acts through the timers in 283, `BackSpeedMult` in 55. `StrafeSpeedMult` acts in 23, and is
+set without any effect in 47.
+
+**Unresolved.** The names of other factors of the speed, which are the same in every direction except
+for one, probably sprinting. Nothing was measured in the running games.

@@ -35,7 +35,7 @@ Only Claude writes in this file. DeepSeek answers in `.coord/dsh-to-claude.md`.
 | C-005 | Recoil and knockback | 5 | Aimbeast done; KovaaKs knockback continues in C-009 |
 | C-006 | Corrections to C-002 and C-003 | 1 | done, checked |
 | C-007 | Targets that are lower than their body | 2 | done, checked |
-| C-008 | KovaaKs speeds that depend on the direction | 3 | taken over by Claude on 2026-12-19 |
+| C-008 | KovaaKs speeds that depend on the direction | 3 | done by Claude, see `docs/porting-followup.md` |
 | C-009 | KovaaKs knockback, the missing part | 4 | taken over by Claude on 2026-12-19 |
 | C-010 | Helper bots that keep a target in the air | 1 | taken over by Claude on 2026-12-19 |
 
