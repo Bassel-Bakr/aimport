@@ -92,6 +92,7 @@ fn plain_bot(name: &str) -> Bot {
         patterns_in_order: false,
         pattern_time: Range::default(),
         respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
+        free_radius: 0.0,
         is_helper: false,
         scores: true,
     }
@@ -139,6 +140,7 @@ pub(super) fn write_player(
     let role = Role {
         weapons: &weapons,
         respawn_delay: Range::default(),
+        free_radius: 0.0,
         only_headshots: character.hitbox.only_headshots,
         can_crouch: character.movement.crouch_speed > 0.0,
         invincible: character.invincible,
@@ -176,6 +178,7 @@ pub(super) fn write_bots(
         let role = Role {
             weapons: &[],
             respawn_delay: bot.value.respawn_delay,
+            free_radius: bot.value.free_radius,
             only_headshots: only_headshots && has_head,
             can_crouch: false,
             invincible: bot.value.character.invincible && !invincible,

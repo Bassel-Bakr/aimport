@@ -471,7 +471,7 @@ fn settings_without_equivalent_are_reported() {
         ("ScorePerAnyDirect=1", "direct hits"),
         ("ScorePerDistance=1", "not converted yet"),
         ("MBSEnable=true", "not converted yet"),
-        ("LockFOVRange=true", "not converted yet"),
+        ("LockedFOVMax=103.0", "no effect without LockFOVRange"),
         ("IsTimeDilationActive=true", "adaptive difficulty"),
         ("Mystery=1", "not known"),
     ] {
@@ -479,6 +479,31 @@ fn settings_without_equivalent_are_reported() {
         assert_eq!(scenario, plain, "{setting}");
         assert_entry(&report, setting, Outcome::NotConverted, reason);
     }
+}
+
+/// Both games limit the same horizontal angle, so it is copied. No other way to
+/// measure it is known.
+#[test]
+fn field_of_view_is_copied() {
+    let limit = |scenario: &SaveObject| {
+        let is_on = value(scenario, "FixedHFOVRange?") == &Value::Bool(true);
+        let ends = ["HFOVRangeMin", "HFOVRangeMax"].map(|name| float(scenario, name));
+        (is_on, ends)
+    };
+    let settings = "LockFOVRange=true\nLockedFOVMin=103.0\nLockedFOVMax=179.899994\n";
+    let known = "LockedFOVScale=Clamped Horizontal\n";
+    let (scenario, report) = convert(&format!("{settings}{known}"));
+    assert_eq!(limit(&scenario), (true, [103.0, 179.9]));
+    for source in settings.lines() {
+        assert_entry(&report, source, Outcome::Converted, "");
+    }
+    let (scenario, report) = convert("LockFOVRange=true\nLockedFOVScale=Vertical\n");
+    assert_eq!(limit(&scenario), (true, [60.0, 120.0]));
+    let reason = "counts as a horizontal angle";
+    let source = "LockedFOVScale=Vertical";
+    assert_entry(&report, source, Outcome::NotConverted, reason);
+    let (scenario, _) = convert("LockedFOVMin=103.0\n");
+    assert_eq!(limit(&scenario), (false, [90.0, 120.0]));
 }
 
 /// Defaults are counted, however they are written.
@@ -506,6 +531,7 @@ fn bad_numbers_are_replaced() {
         "ScorePerKill=1e300",
         "ScorePerHit=-1",
         "EndChallengeAfterKills=-3",
+        "LockedFOVMin=wide",
     ] {
         let (scenario, report) = convert(&format!("{setting}\n"));
         assert_eq!(scenario, good, "{setting}");

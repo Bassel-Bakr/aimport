@@ -20,8 +20,21 @@ use crate::settings::{MissingKey, Settings, parse_number, parse_signed, shorten}
 /// that do not care about the distance have a much higher one.
 const FARTHEST: f64 = 10_000.0;
 
+/// Delay in seconds that nobody notices.
+const FRAME: f64 = 0.02;
+
+/// Seconds of fuel that last for a whole run.
+const ENDLESS: f64 = 100.0;
+
 /// Reason for a profile that the file does not have.
 const MISSING: &str = "the file has no profile with this name, so a plain one is used";
+
+/// Reason for a bot with a rule that may not block the points near others.
+const INVERTED: &str =
+    "what its inverted rule for spawn points does is not known, so it may appear near other bots";
+
+/// Reason for a profile whose rule for the first direction is not known.
+const UNKNOWN_RESET: &str = "whether the bot turns around when it changes to this profile is not known, so it goes on as before";
 
 /// Returns the items of a list that are not empty.
 pub(super) fn split_names(list: &str) -> Vec<&str> {
@@ -162,7 +175,11 @@ impl<'a> Profiles<'a> {
             character: character(top.text("PlayerProfile"), profile, invincible.value),
             weapons,
         };
-        found.map(|_| player).with(&invincible)
+        let keeps_away = profile.signed("BlockedSpawnRadius") > 0.0;
+        let caveat = "nothing keeps other characters away from where the player appears";
+        let caveat = keeps_away.then_some(caveat);
+        let player = found.map(|_| player).with(&invincible);
+        caveat.into_iter().fold(player, Sourced::caveat)
     }
 
     /// Reads a weapon.
@@ -295,21 +312,23 @@ impl<'a> Profiles<'a> {
         let character = character(body_name, &body.value, invincible.value);
         let shoots = profile.flag("UseWeapons")
             && !split_names(body.value.text("WeaponProfileNames")).is_empty();
+        let radius = body.value.number("BlockedSpawnRadius").unwrap_or_default();
+        let is_inverted = body.value.flag("InvertBlockedSpawn");
         let bot = Bot {
             patterns: self.patterns(&found, &body.value, &character.movement),
             character,
             patterns_in_order: !profile.flag("RandomizeDodgeProfiles"),
             pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
+            free_radius: if is_inverted { 0.0 } else { radius },
             is_helper: profile.flag("Untargetable"),
             scores: !profile.flag("DisableScoring"),
         };
+        let shooting = shoots.then_some("bots do not shoot yet");
+        let inverted = (is_inverted && radius > 0.0).then_some(INVERTED);
+        let caveats = jetpack_caveats(&bot, &body.value).chain(inverted);
         let bot = found.map(|_| bot).with(&body).with(&invincible);
-        if shoots {
-            bot.caveat("bots do not shoot yet")
-        } else {
-            bot
-        }
+        caveats.chain(shooting).fold(bot, Sourced::caveat)
     }
 
     /// Reads the movement patterns of a bot, or none if it never moves.
@@ -323,12 +342,17 @@ impl<'a> Profiles<'a> {
             return Vec::new();
         }
         let entries = weighted(&bot.value, "DodgeProfileNames", "DodgeProfileWeights");
+        let changes = entries.len() > 1;
         let patterns = entries.into_iter().map(|(name, weight)| {
             let found = self.find(&DODGE, name, &bot.sources);
             let pattern = pattern(name, weight, &found.value, movement);
-            let caveat = vertical_caveat(&found.value, body);
+            let is_unknown = changes && reset(&found.value) == "SwapDodgeProfile";
+            let caveats = [
+                vertical_caveat(&found.value, body),
+                is_unknown.then_some(UNKNOWN_RESET),
+            ];
             let found = found.map(|_| pattern);
-            caveat.into_iter().fold(found, Sourced::caveat)
+            caveats.into_iter().flatten().fold(found, Sourced::caveat)
         });
         let mut patterns: Vec<_> = patterns.collect();
         let mut vertical = patterns.iter().map(|pattern| &pattern.value);
@@ -427,17 +451,21 @@ fn hitbox(profile: &Settings) -> Hitbox {
         "Cuboid" => Shape::Box,
         _ => Shape::Cylinder,
     };
+    let given_height = number("MainBBHeight");
+    let height = if shape == Shape::Sphere {
+        radius * 2.0
+    } else {
+        given_height
+    };
+    let head_radius = number("MainBBHeadRadius");
+    let gap = profile.signed("MainBBHeadOffset") + (given_height - height) / 2.0;
     Hitbox {
         shape,
         radius,
-        height: if shape == Shape::Sphere {
-            radius * 2.0
-        } else {
-            number("MainBBHeight")
-        },
-        head: profile.flag("MainBBHasHead").then(|| Head {
-            radius: number("MainBBHeadRadius"),
-            offset: profile.signed("MainBBHeadOffset"),
+        height,
+        head: profile.flag("MainBBHasHead").then_some(Head {
+            radius: head_radius,
+            offset: gap + head_radius,
         }),
         only_headshots: profile.flag("HeadshotOnly"),
     }
@@ -467,6 +495,7 @@ fn movement(profile: &Settings) -> Movement {
         jetpack: profile.flag("HasJetpack").then(|| Jetpack {
             acceleration: number("JetpackThrust"),
             speed: number("JetpackMaxZVelocity"),
+            air_control: number("JetpackAirControlWithThrust"),
         }),
     }
 }
@@ -489,7 +518,8 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
         ["MinLRTimeChange", "MaxLRTimeChange"],
         ["LeftStrafeTimeMult", "RightStrafeTimeMult"],
     );
-    let distance = profile.range("MinTargetDistance", "MaxTargetDistance");
+    let [min, max] = ["MinTargetDistance", "MaxTargetDistance"].map(|key| profile.signed(key));
+    let distance = Range::new(min, max.max(min));
     let keeps_distance = distance.min > 0.0 || distance.max < FARTHEST;
     let chance = profile.number("JumpFrequency").unwrap_or_default().min(1.0);
     let can_jump = movement.jetpack.is_some() || movement.jump_speed > 0.0;
@@ -511,7 +541,30 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
             chance,
         }),
         distance: keeps_distance.then_some(distance),
+        turns: reset(profile) == "EverySpawn",
+        wall_delay: wall_delay(profile),
     }
+}
+
+/// Returns the time until a bot turns around that a wall stops. It either turns
+/// when it hits the wall, or when it has been slow for a time.
+fn wall_delay(profile: &Settings) -> Option<Range> {
+    if profile.flag("CounterStrafeOnCollision") {
+        return Some(Range::default());
+    }
+    let speed = profile.number("BlockedMovementPercent");
+    let reacts = speed.is_some_and(|speed| speed > 0.0);
+    reacts.then(|| profile.range("BlockedMovementReactionMin", "BlockedMovementReactionMax"))
+}
+
+/// Returns when a bot chooses its first direction again. Sideways movement
+/// matters more than movement ahead and back.
+fn reset(profile: &Settings) -> &str {
+    profile.text(if profile.flag("ToggleLeftRight") {
+        "InitialLeftRightStrafeResetBehavior"
+    } else {
+        "InitialForwardBackStrafeResetBehavior"
+    })
 }
 
 /// Says what is lost of how a bot crouches or flies up and down. The same
@@ -529,6 +582,23 @@ fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'static str> 
         (false, false) => None,
         _ => Some("a bot that only flies up or only down stays at its height"),
     }
+}
+
+/// Says what is lost of the jetpack of a bot, if it uses one.
+fn jetpack_caveats(bot: &Bot, body: &Settings) -> impl Iterator<Item = &'static str> + use<> {
+    let mut patterns = bot.patterns.iter();
+    let is_used = bot.character.movement.jetpack.is_some()
+        && patterns.any(|pattern| pattern.value.jumps.is_some());
+    let number = |key| body.number(key).unwrap_or_default();
+    let starts_late = number("JetpackActivationDelay") > FRAME;
+    let ends = number("JetpackFullFuelTime") < ENDLESS;
+    [
+        (starts_late, "its jetpack starts without a delay"),
+        (ends, "the fuel of its jetpack never ends"),
+    ]
+    .into_iter()
+    .filter(move |(is_lost, _)| is_used && *is_lost)
+    .map(|(_, caveat)| caveat)
 }
 
 /// Reads how a flying bot moves up and down, if it does both.

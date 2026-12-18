@@ -28,6 +28,9 @@ pub(super) fn write(
     names.collect()
 }
 
+/// Share of its highest speed below which a wall counts as having stopped a bot.
+const BLOCKED: f64 = 0.5;
+
 /// Returns the settings of a pattern that differ from the template.
 fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     let mut pairs = vec![
@@ -59,6 +62,30 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     if let Some(distance) = pattern.distance {
         pairs.extend(range(["MinTargetDistance", "MaxTargetDistance"], distance));
     }
+    pairs.extend(at_walls(pattern.wall_delay));
+    if pattern.turns {
+        let keys = [
+            "InitialLeftRightStrafeResetBehavior",
+            "InitialForwardBackStrafeResetBehavior",
+        ];
+        pairs.extend(keys.map(|key| (key, "EverySpawn".to_owned())));
+    }
+    pairs
+}
+
+/// Returns the settings for what a bot does at a wall. One that turns around at
+/// once reacts to the hit, because a bot that reacts to its own low speed needs
+/// time to start.
+fn at_walls(delay: Option<Range>) -> Vec<Pair> {
+    let waits = delay.is_some_and(|delay| delay.max > 0.0);
+    let speed = if waits { BLOCKED } else { 0.0 };
+    let at_once = delay.is_some() && !waits;
+    let mut pairs = vec![
+        ("BlockedMovementPercent", format_number(speed)),
+        ("CounterStrafeOnCollision", at_once.to_string()),
+    ];
+    let times = ["BlockedMovementReactionMin", "BlockedMovementReactionMax"];
+    pairs.extend(range(times, delay.unwrap_or_default()));
     pairs
 }
 
@@ -150,9 +177,23 @@ mod tests {
             "StrafeSwapMaxPause=0.5",
             "MinTargetDistance=200.0",
             "MaxTargetDistance=900.0",
+            "BlockedMovementPercent=0.0",
+            "CounterStrafeOnCollision=false",
+            "BlockedMovementReactionMin=0.0",
+            "BlockedMovementReactionMax=0.0",
         ];
         assert_eq!(pairs, expected);
         assert_eq!(reasons, Vec::<&str>::new());
+    }
+
+    /// A bot reacts to its low speed after some time, but to a hit at once.
+    #[test]
+    fn bots_turn_at_walls() {
+        let show = |delay| at_walls(Some(delay)).into_iter().map(|(_, value)| value);
+        let later: Vec<_> = show(Range::new(0.1, 0.2)).collect();
+        assert_eq!(later, ["0.5", "false", "0.1", "0.2"]);
+        let at_once: Vec<_> = show(Range::default()).collect();
+        assert_eq!(at_once, ["0.0", "true", "0.0", "0.0"]);
     }
 
     /// What KovaaKs cannot have is close to the source and has a reason.

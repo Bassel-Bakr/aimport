@@ -7,7 +7,7 @@
 
 use super::format::{Document, Line, Map};
 use super::{CHALLENGE, INFINITE_TIME};
-use crate::model::profiles::Player;
+use crate::model::profiles::{Player, Range};
 use crate::model::{Losses, Multipliers, Points, Scenario, Sourced, map};
 use crate::report::{NO_POINTS, Report};
 use profiles::{NAME_ONLY, NewBots};
@@ -214,6 +214,7 @@ impl Writer<'_> {
         self.convert_limit(&model.damage_limit, "EndChallengeAfterDamage");
         let reason = "KovaaKs cannot end a run after a number of misses";
         self.leave_out(&model.miss_limit, &[reason]);
+        self.write_field_of_view(&model.field_of_view);
         let lives = model.player_lives.value.unwrap_or_default();
         self.convert(
             &model.player_lives,
@@ -221,6 +222,19 @@ impl Writer<'_> {
             lives.to_string(),
             &[],
         );
+    }
+
+    /// Writes the limits of the horizontal field of view.
+    fn write_field_of_view(&mut self, limits: &Sourced<Option<Range>>) {
+        let Some(Range { min, max }) = limits.value else {
+            return self.leave_out(limits, &[]);
+        };
+        let [min, max] = [min, max].map(format_number);
+        let target = format!("LockFOVRange = true, LockedFOVMin = {min}, LockedFOVMax = {max}");
+        self.report.add_value(limits, Some(target), &[]);
+        self.set("LockFOVRange", true.to_string());
+        self.set("LockedFOVMin", min);
+        self.set("LockedFOVMax", max);
     }
 
     /// Writes the time limit in game seconds, which is very long if a run has

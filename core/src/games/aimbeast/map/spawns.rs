@@ -4,6 +4,8 @@
 //! there if it does not float. The player is always 170 cm high, and falls even
 //! if unable to walk.
 
+use std::collections::BTreeSet;
+
 use super::blocks::{Block, build};
 use super::box_solid;
 use crate::games::aimbeast::characters;
@@ -48,6 +50,27 @@ pub(super) struct Points {
     pub all: Vec<Spawn>,
     /// Number of the bots that use each point.
     pub groups: Vec<i32>,
+}
+
+impl Points {
+    /// Tells whether there is always a free point in every group, even if all
+    /// other bots block as many as they can within a radius.
+    pub fn last(&self, bots: i32, radius: f64) -> bool {
+        let others = usize::try_from(bots).unwrap_or_default().saturating_sub(1);
+        let numbers: BTreeSet<_> = self.groups.iter().copied().collect();
+        let lasts = |number| {
+            let points = self.all.iter().zip(&self.groups);
+            let group = points.filter(|(_, group)| **group == number);
+            let group: Vec<_> = group.map(|(point, _)| point.position).collect();
+            let blocked = |center: &Spawn| {
+                let steps = group.iter().map(|point| *point - center.position);
+                steps.filter(|step| step.length() <= radius).count()
+            };
+            let most = self.all.iter().map(blocked).max().unwrap_or_default();
+            others.saturating_mul(most) < group.len()
+        };
+        others == 0 || numbers.into_iter().all(lasts)
+    }
 }
 
 /// The free heights around a character.
@@ -489,6 +512,7 @@ mod tests {
             patterns_in_order: false,
             pattern_time: Range::default(),
             respawn_delay: Range::default(),
+            free_radius: 0.0,
             is_helper: false,
             scores: true,
         };
@@ -548,6 +572,28 @@ mod tests {
         let (points, numbers) = place(&map, &mut reasons);
         assert_eq!(numbers, [1, 2, 1, 1]);
         assert_eq!(points.all[1].position, Point::new(1000.0, 0.0, 0.0));
+    }
+
+    /// Points last if the other bots cannot block all of any group, wherever they
+    /// appear.
+    #[test]
+    fn points_last() {
+        let place = |x| Spawn {
+            position: Point::new(x, 0.0, 0.0),
+            ..Spawn::default()
+        };
+        let mut points = Points {
+            all: [0.0, 100.0, 200.0, 300.0, 400.0, 100.0].map(place).to_vec(),
+            groups: vec![1, 1, 1, 1, 1, 2],
+        };
+        assert!(points.last(1, 1000.0));
+        assert!(!points.last(2, 0.0));
+        points.groups = vec![1; 6];
+        assert!(points.last(2, 100.0));
+        assert!(!points.last(3, 100.0));
+        assert!(!points.last(2, 400.0));
+        assert!(points.last(3, 99.0));
+        assert!(!points.last(i32::MAX, 0.0));
     }
 
     /// Each area has nearly the same number of points, and there are never more

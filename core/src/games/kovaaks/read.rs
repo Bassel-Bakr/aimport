@@ -10,6 +10,7 @@ use super::kinds::{CHARACTER, WEAPON, pairs};
 use super::map::Layout;
 use super::profiles::{Profiles, split_names};
 use super::{CHALLENGE, INFINITE_TIME, OUT_OF_REACH};
+use crate::model::profiles::Range;
 use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced};
 use crate::report::Report;
 use crate::settings::{Group, MissingKey, NOT_YET, Settings, parse_number};
@@ -18,7 +19,7 @@ use crate::settings::{Group, MissingKey, NOT_YET, Settings, parse_number};
 const POSITIVE: f64 = f32::MIN_POSITIVE as f64;
 
 /// Settings that must be numbers, with the lowest usable value of each.
-const NUMBERS: [(&str, f64); 19] = [
+const NUMBERS: [(&str, f64); 21] = [
     ("Timelimit", POSITIVE),
     ("Timescale", POSITIVE),
     ("TimeRefilledByKill", 0.0),
@@ -38,6 +39,8 @@ const NUMBERS: [(&str, f64); 19] = [
     ("EndChallengeAfterDamage", 0.0),
     ("PlayerMaxLives", 0.0),
     ("MapScale", POSITIVE),
+    ("LockedFOVMin", 0.0),
+    ("LockedFOVMax", 0.0),
 ];
 
 /// Every known top-level setting.
@@ -121,14 +124,16 @@ static GROUPS: &[Group] = &[
         &["ScorePerDistance"],
         "it has no effect without ScorePerDistance",
     ),
+    Group::in_model(&[
+        ("LockFOVRange", "false"),
+        ("LockedFOVMin", "60"),
+        ("LockedFOVMax", "120"),
+    ])
+    .switched_by(&["LockFOVRange"], "it has no effect without LockFOVRange"),
     Group::left_out(
-        "the field of view is not converted yet",
-        &[
-            ("LockFOVRange", "false"),
-            ("LockedFOVMin", "60"),
-            ("LockedFOVMax", "120"),
-            ("LockedFOVScale", "Clamped Horizontal"),
-        ],
+        "aimport does not know this way to measure the field of view, so it counts as a horizontal \
+         angle",
+        &[("LockedFOVScale", "Clamped Horizontal")],
     )
     .switched_by(&["LockFOVRange"], "it has no effect without LockFOVRange"),
     Group::left_out(
@@ -249,6 +254,7 @@ impl Source<'_> {
             multipliers: self.multipliers(),
             character: self.name("PlayerProfile", &[])?,
             player: Some(self.profiles.player(&self.top)),
+            field_of_view: self.field_of_view(),
             map: self.name("MapName", &["json", "map"])?,
             bots: self.profiles.bots(&self.top)?,
             ..Scenario::default()
@@ -272,6 +278,16 @@ impl Source<'_> {
         let mut points = self.top.sourced_number("ScorePerTime");
         points.value *= self.number("Timescale");
         points
+    }
+
+    /// Reads the limits of the horizontal field of view.
+    fn field_of_view(&self) -> Sourced<Option<Range>> {
+        let [switch, min, max] = ["LockFOVRange", "LockedFOVMin", "LockedFOVMax"];
+        if !self.top.flag(switch) {
+            return Sourced::default();
+        }
+        let limits = Some(self.top.range(min, max));
+        self.top.sourced(limits, &[switch, min, max])
     }
 
     /// Reads a number that limits a run, where 0 means no limit.

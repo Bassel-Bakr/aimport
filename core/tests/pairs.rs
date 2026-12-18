@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use aimport_core::games::{GAMES, Game, NewScenario, extensions, find, find_nothing};
+use aimport_core::model::profiles::Range;
 use aimport_core::model::{Bots, Points, Scenario, Sourced};
 use aimport_core::report::Report;
 
@@ -110,6 +111,9 @@ const CHANGES: &[(&str, Change)] = &[
     ("two multipliers", |s| {
         s.multipliers.critical_rate.value = 1.0;
         s.multipliers.damage_done.value = 1.0;
+    }),
+    ("field of view", |s| {
+        s.field_of_view.value = Some(Range::new(98.0, 103.0));
     }),
     ("more multipliers", |s| {
         s.multipliers.accuracy.value = 1.0;

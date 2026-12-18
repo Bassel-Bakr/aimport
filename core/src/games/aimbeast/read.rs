@@ -8,6 +8,7 @@
 use super::bots::read::{Entry, ReadBots, Rules, read_all};
 use super::files::Files;
 use super::format::{self, Tag, TagValue, Value};
+use super::map::MARKER;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, map};
 use crate::games::FindFile;
 use crate::model::profiles::{Player, Range};
@@ -16,7 +17,7 @@ use crate::report::Report;
 use crate::settings::{Group, MissingKey, NOT_YET, Settings, parse_number};
 
 /// Records that must be numbers, with the lowest usable value of each.
-const NUMBERS: [(&str, f64); 8] = [
+const NUMBERS: [(&str, f64); 10] = [
     ("TimeLimit", 1.0),
     ("TimeScale", 0.0001),
     ("KillLimit", 0.0),
@@ -25,6 +26,8 @@ const NUMBERS: [(&str, f64); 8] = [
     ("ScorePerBodyHit", 0.0),
     ("ScorePerHeadshot", 0.0),
     ("BotNumber", 1.0),
+    ("HFOVRangeMin", 0.0),
+    ("HFOVRangeMax", 0.0),
 ];
 
 /// Records that decide when a bot appears if there is a delay.
@@ -143,30 +146,39 @@ static GROUPS: &[Group] = &[
         &["CustomSpawnDelay?"],
         "it has no effect without CustomSpawnDelay?",
     ),
+    Group::in_model(&[
+        (BLOCKING[0], "false"),
+        (BLOCKING[1], "TIME"),
+        (BLOCKING[2], "1"),
+        (BLOCKING[3], "0"),
+        (BLOCKING[4], "0"),
+        (BLOCKING[5], "0"),
+        (BLOCKING[6], "false"),
+    ]),
     Group::left_out(
-        "how bots spawn is not converted yet",
+        "no other known game waits with new bots until only a few are left",
         &[
             ("Enable Spawn Bots Threshold?", "false"),
             ("Spawn Bots Threshold", "0"),
-            ("SpawnInOrderID?", "false"),
-            ("DisableSpawnOverlapProtection?", "false"),
-            ("SpawnOverlapProtectionDurationType", "TIME"),
-            ("SpawnOverlapProtectionTime", "1"),
-            ("SpawnOverlapProtectionShape", "0"),
-            ("SpawnOverlapProtectionRadius", "0"),
-            ("SpawnOverlapProtectionBoxScale", "0"),
-            ("SpawnOverlapProtectionRefreshBeforeSpawning?", "false"),
-            ("SpawnCollisionHandling", "ALWAYS SPAWN, IGNORE COLLISIONS"),
-        ],
-    ),
-    Group::left_out(
-        "the field of view is not converted yet",
-        &[
-            ("FixedHFOVRange?", "false"),
-            ("HFOVRangeMin", "90"),
-            ("HFOVRangeMax", "120"),
         ],
     )
+    .switched_by(
+        &["Enable Spawn Bots Threshold?"],
+        "it has no effect without Enable Spawn Bots Threshold?",
+    ),
+    Group::left_out(
+        "no other known game uses the spawn points in their order",
+        &[("SpawnInOrderID?", "false")],
+    ),
+    Group::left_out(
+        "no other known game has a rule for bots that would appear inside something",
+        &[("SpawnCollisionHandling", "ALWAYS SPAWN, IGNORE COLLISIONS")],
+    ),
+    Group::in_model(&[
+        ("FixedHFOVRange?", "false"),
+        ("HFOVRangeMin", "90"),
+        ("HFOVRangeMax", "120"),
+    ])
     .switched_by(
         &["FixedHFOVRange?"],
         "it has no effect without FixedHFOVRange?",
@@ -186,6 +198,47 @@ static GROUPS: &[Group] = &[
         ],
     ),
 ];
+
+/// Records about the spawn points that are blocked.
+const BLOCKING: [&str; 7] = [
+    "DisableSpawnOverlapProtection?",
+    "SpawnOverlapProtectionDurationType",
+    "SpawnOverlapProtectionTime",
+    "SpawnOverlapProtectionShape",
+    "SpawnOverlapProtectionRadius",
+    "SpawnOverlapProtectionBoxScale",
+    "SpawnOverlapProtectionRefreshBeforeSpawning?",
+];
+
+/// Time in seconds that nobody notices. A spawn point that is blocked for no
+/// longer is always free.
+const FRAME: f64 = 0.02;
+
+/// How an Aimbeast scenario blocks the spawn points near its bots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Blocking {
+    /// Only a point with a bot on it is not used.
+    Occupied,
+    /// No point is blocked.
+    Nothing,
+    /// For a time after a bot appeared or died nearby.
+    Timed,
+    /// As long as the bot lives that appeared nearby.
+    Lifetime,
+    /// As long as a bot is near.
+    Near,
+}
+
+/// Reason for a blocked area that is not round.
+const NARROW: &str = "only the narrowest part of the blocked box around a bot is kept";
+
+/// Reason for spawn points that stay blocked as long as a bot lives.
+const LEFT: &str =
+    "Aimbeast blocks the spawn points near the one of a bot, even if it has moved away";
+
+/// Reason for spawn points that are blocked for a time.
+const TIMED: &str = "Aimbeast blocks the spawn points where a bot appeared or died for a time, \
+                     not those near a bot";
 
 /// Joins the items of a list like a report shows them.
 fn join<T: ToString>(items: &[T]) -> String {
@@ -285,6 +338,7 @@ impl Source<'_> {
             points: self.points(),
             multipliers: self.multipliers(report),
             character: self.name("CharacterProfile")?,
+            field_of_view: self.field_of_view(),
             map: self.name("Map")?,
             bots: self.bots()?,
             ..Scenario::default()
@@ -303,6 +357,7 @@ impl Source<'_> {
             gravity,
             only_headshots: scenario.points.only_headshots.value,
             delay: self.spawn_delay(),
+            free_radius: self.free_radius(),
         };
         self.change_player(&mut player.value, gravity);
         scenario.player = Some(player.with(&self.settings.sourced((), &PLAYER_MOVEMENT)));
@@ -311,6 +366,9 @@ impl Source<'_> {
             needs,
             factors,
         } = read_all(&self.entries(), &rules, files);
+        let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
+        let moves = bots.any(|bot| !bot.value.patterns.is_empty());
+        scenario.bots.caveats.extend(self.block_caveats(moves));
         scenario.bots.value.kinds = kinds;
         multiply(&mut scenario.points, &factors);
         let key = "RandomizeInitialPlayerSpawnPoint";
@@ -378,6 +436,16 @@ impl Source<'_> {
         let count = count.unwrap_or_default().trunc().max(1.0);
         let keys = ["EndGameOnMiss?", "EndGameOnMissCount"];
         self.settings.sourced(Some(count), &keys)
+    }
+
+    /// Reads the limits of the horizontal field of view.
+    fn field_of_view(&self) -> Sourced<Option<Range>> {
+        let [switch, min, max] = ["FixedHFOVRange?", "HFOVRangeMin", "HFOVRangeMax"];
+        if !self.settings.flag(switch) {
+            return Sourced::default();
+        }
+        let limits = Some(self.settings.range(min, max));
+        self.settings.sourced(limits, &[switch, min, max])
     }
 
     /// Reads whether the player has only one life.
@@ -499,6 +567,66 @@ impl Source<'_> {
         }
     }
 
+    /// Returns how the scenario blocks spawn points.
+    fn blocking(&self) -> Blocking {
+        let kind = self.settings.text("SpawnOverlapProtectionDurationType");
+        let time = self.settings.number("SpawnOverlapProtectionTime");
+        if self.settings.flag("DisableSpawnOverlapProtection?") {
+            Blocking::Occupied
+        } else if kind.eq_ignore_ascii_case("BOT LIFETIME") {
+            Blocking::Lifetime
+        } else if self.settings.flag(BLOCKING[6]) {
+            Blocking::Near
+        } else if time.is_some_and(|time| time > FRAME) {
+            Blocking::Timed
+        } else {
+            Blocking::Nothing
+        }
+    }
+
+    /// Returns how far a spawn point must be from every bot to be used.
+    fn free_radius(&self) -> f64 {
+        let radius = self.settings.number("SpawnOverlapProtectionRadius");
+        match self.blocking() {
+            Blocking::Nothing => 0.0,
+            Blocking::Occupied => MARKER,
+            _ if self.blocks_a_box() => self.narrowest_side() + MARKER,
+            _ => radius.unwrap_or_default() + MARKER,
+        }
+    }
+
+    /// Tells whether the blocked area around a bot is a box.
+    fn blocks_a_box(&self) -> bool {
+        self.settings.number("SpawnOverlapProtectionShape") == Some(1.0)
+    }
+
+    /// Returns the distance from the middle of the blocked box to its nearest side.
+    fn narrowest_side(&self) -> f64 {
+        let Some(Value::Vector(sides)) = self.value("SpawnOverlapProtectionBoxScale") else {
+            return 0.0;
+        };
+        let sides = sides.iter().map(|side| f64::from(*side));
+        let usable = sides.map(|side| if side.is_finite() { side.abs() } else { 0.0 });
+        usable.reduce(f64::min).unwrap_or_default()
+    }
+
+    /// Says how the blocked spawn points differ from those that are near a bot at
+    /// the moment. The bots may move.
+    fn block_caveats(&self, moves: bool) -> Vec<&'static str> {
+        let blocking = self.blocking();
+        let has_area = !matches!(blocking, Blocking::Occupied | Blocking::Nothing);
+        let mut reasons = Vec::new();
+        if has_area && self.blocks_a_box() {
+            reasons.push(NARROW);
+        }
+        match blocking {
+            Blocking::Timed => reasons.push(TIMED),
+            Blocking::Lifetime if moves => reasons.push(LEFT),
+            _ => {}
+        }
+        reasons
+    }
+
     /// Tells whether the bots appear in their order.
     fn in_turn(&self) -> bool {
         self.settings.flag("SpawnInOrderBots?")
@@ -533,6 +661,7 @@ impl Source<'_> {
             "SpawningSystem",
             "CustomSpawnDelay?",
         ];
+        keys.extend(BLOCKING);
         if is_delayed {
             keys.extend(DELAY);
         }

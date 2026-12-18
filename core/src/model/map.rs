@@ -218,6 +218,22 @@ impl Surface {
 }
 
 impl Map {
+    /// Returns the shortest and the longest way from a place of the player to one
+    /// of a bot, if both have some.
+    pub fn distances(&self, bot: &str) -> Option<Range> {
+        let groups = self.spawn_groups.iter();
+        let mut groups = groups.filter(|group| group.bots.iter().any(|name| name == bot));
+        let areas = &groups.next()?.areas;
+        let ways = self.player_spawns.iter().flat_map(|player| {
+            areas.iter().map(|area| {
+                let way = (area.position - player.position).length();
+                let reach = area.size.length() / 2.0;
+                Range::new((way - reach).max(0.0), way + reach)
+            })
+        });
+        ways.reduce(|one, other| Range::new(one.min.min(other.min), one.max.max(other.max)))
+    }
+
     /// Returns everything that stops characters.
     pub fn obstacles(&self) -> Obstacles {
         let solids = self.solids.iter();

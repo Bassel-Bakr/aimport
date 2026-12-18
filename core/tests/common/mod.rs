@@ -89,6 +89,10 @@ fn fields(scenario: &Scenario) -> Vec<Field> {
     ] {
         fields.push(field(name, value, limit(value), false));
     }
+    let view = &scenario.field_of_view;
+    let ends = view.value.unwrap_or_default();
+    fields.push(field("least field of view", view, ends.min, false));
+    fields.push(field("most field of view", view, ends.max, false));
     for (name, value) in [
         ("time for a kill", &scenario.time_per_kill),
         ("time scale", &scenario.time_scale),

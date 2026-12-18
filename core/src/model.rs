@@ -14,7 +14,7 @@ pub mod profiles;
 pub mod space;
 
 use map::Map;
-use profiles::{Bot, Player};
+use profiles::{Bot, Player, Range};
 
 /// A value and where it came from.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -100,6 +100,9 @@ pub struct Scenario {
     pub character: Sourced<String>,
     /// The player, if the reader knows more than the name.
     pub player: Option<Sourced<Player>>,
+    /// Smallest and largest horizontal field of view in degrees that the player
+    /// can have, if the scenario limits it.
+    pub field_of_view: Sourced<Option<Range>>,
     /// Name of the map.
     pub map: Sourced<String>,
     /// The map itself, if the reader knows more than the name.

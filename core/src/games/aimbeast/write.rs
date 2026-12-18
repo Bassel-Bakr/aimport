@@ -10,7 +10,7 @@ use std::error::Error;
 use super::bots::{self, NewBots};
 use super::characters;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
-use super::map::{self, NewMap};
+use super::map::{self, MARKER, NewMap};
 use super::parts::{NamedValue, Parts, encode, number, text};
 use super::schema::SCENARIO;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
@@ -49,14 +49,14 @@ pub(super) fn write(model: &Model, report: &mut Report) -> Result<NewScenario, B
     let score = Score::new(model, report);
     let character = convert_character(model, &mut parts, report)?;
     let bots = bots::write(model, &mut parts, report)?;
-    let map = map::write(model, &bots.kinds, &mut parts, report)?;
+    let map = map::write(model, &bots, &mut parts, report)?;
     let records = [
         session_records(model, &character, &bots, &map, report),
         bot_records(&bots),
-        spawn_records(&bots),
+        spawn_records(&bots, &map),
         score.records(model),
         movement_score_records(),
-        player_records(model),
+        player_records(model, report),
         end_records(model, &map, report),
         score.event_records(),
     ];
@@ -194,10 +194,19 @@ fn bot_records(bots: &NewBots) -> Vec<NamedValue> {
     ]
 }
 
+/// Time in seconds for which spawn points near a bot are blocked. The game looks
+/// for a free one every 0.02 seconds, and 0 would block a point for ever.
+const BLOCKED: f64 = 0.02;
+
 /// Builds the records about spawning. The delay does not count for the first
-/// bot.
-fn spawn_records(bots: &NewBots) -> Vec<NamedValue> {
+/// bot. Spawn points near the bots are blocked each time that a bot appears.
+fn spawn_records(bots: &NewBots, map: &NewMap) -> Vec<NamedValue> {
     let delay = bots.delay.unwrap_or(Range::new(0.25, 0.25));
+    let radius = if map.has_enough_points {
+        (bots.free_radius - MARKER).max(0.0)
+    } else {
+        0.0
+    };
     vec![
         ("SpawningSystem", text("NORMAL")),
         ("CustomSpawnDelay?", Value::Bool(bots.delay.is_some())),
@@ -212,13 +221,13 @@ fn spawn_records(bots: &NewBots) -> Vec<NamedValue> {
         ("OnBotCycleFinished", text("RESET CYCLE")),
         ("DisableSpawnOverlapProtection?", Value::Bool(false)),
         ("SpawnOverlapProtectionDurationType", text("TIME")),
-        ("SpawnOverlapProtectionTime", Value::Float(1.0)),
+        ("SpawnOverlapProtectionTime", number(BLOCKED)),
         ("SpawnOverlapProtectionShape", Value::Int(0)),
-        ("SpawnOverlapProtectionRadius", Value::Float(0.0)),
+        ("SpawnOverlapProtectionRadius", number(radius)),
         ("SpawnOverlapProtectionBoxScale", Value::Vector([0.0; 3])),
         (
             "SpawnOverlapProtectionRefreshBeforeSpawning?",
-            Value::Bool(false),
+            Value::Bool(map.has_enough_points),
         ),
         (
             "SpawnCollisionHandling",
@@ -518,18 +527,22 @@ fn movement_score_records() -> Vec<NamedValue> {
     ]
 }
 
-/// Builds the records about the player, who may be unable to move. They do not
-/// limit the field of view.
-fn player_records(model: &Model) -> Vec<NamedValue> {
+/// Builds the records about the player, who may be unable to move, and about the
+/// limits of the horizontal field of view.
+fn player_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
     let player = model.player.as_ref();
+    let limits = &model.field_of_view;
+    let Range { min, max } = limits.value.unwrap_or(Range::new(90.0, 120.0));
+    let target = format!("FixedHFOVRange? = true, HFOVRangeMin = {min}, HFOVRangeMax = {max}");
+    report.add_value(limits, limits.value.map(|_| target), &[]);
     let is_still = player.is_some_and(|player| characters::is_still(&player.value));
     vec![
         ("DisablePlayerMovement?", Value::Bool(is_still)),
         ("DisableThirdPerson?", Value::Bool(true)),
         ("RandomizeInitialPlayerSpawnPoint", Value::Bool(false)),
-        ("FixedHFOVRange?", Value::Bool(false)),
-        ("HFOVRangeMin", Value::Float(90.0)),
-        ("HFOVRangeMax", Value::Float(120.0)),
+        ("FixedHFOVRange?", Value::Bool(limits.value.is_some())),
+        ("HFOVRangeMin", number(min)),
+        ("HFOVRangeMax", number(max)),
     ]
 }
 

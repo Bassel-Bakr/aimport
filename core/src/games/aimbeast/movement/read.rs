@@ -1,7 +1,7 @@
 //! Reads how a bot moves: its `.lmp` and `.tds` movement profiles, its flight and
 //! its jetpack.
 
-use super::PROFILES;
+use super::{PROFILES, speed_ahead};
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
@@ -30,8 +30,45 @@ const PATTERN_LOSSES: Losses = &[
     ),
 ];
 
-/// Reason for bots whose movement depends on the walls around them.
-const WALLS: &str = "bots turn around before they reach a wall in Aimbeast, which is not converted";
+/// Reason for bots that look for walls.
+const WALLS: &str = "it turns around shortly before a wall in Aimbeast, not at the wall";
+
+/// Version of the game from which bots have their own factor for the way back.
+const TWO_FACTORS: f64 = 1.6;
+
+/// Reason for a jetpack that is not on and off by a single chance.
+const RHYTHM: &str =
+    "its jetpack is on and off for as long as in Aimbeast on average, but at other times";
+
+/// Records of a jetpack that the model has no place for.
+const JETPACK_LOSSES: Losses = &[
+    (
+        "its jetpack always has the mean of the random forces in Aimbeast",
+        &["JetpackRandomizeForce"],
+    ),
+    (
+        "its jetpack does not start by itself close to the ground",
+        &[
+            "JetpackMinFloorClearance",
+            "JetpackForceActivateWhenGrounded",
+        ],
+    ),
+    (
+        "its jetpack does not stop by itself close to the ceiling",
+        &["JetpackMinCeilingClearance"],
+    ),
+    (
+        "its jetpack does not stop a fall faster than its force does",
+        &["JetpackFallingBrakingSpeedSpin"],
+    ),
+    (
+        "it does not jump before its jetpack starts",
+        &["JetpackJumpBeforeActivation"],
+    ),
+];
+
+/// Reason for bots that cross the distance that they keep.
+const CROSSING: &str = "the time that it takes from one end of its distance to the other is an estimate, and it moves another way until it has left its distance once";
 
 /// Reason for directions that are chosen at random.
 const RANDOM_DIRECTION: &str =
@@ -91,13 +128,9 @@ pub(in crate::games::aimbeast) fn read(
             "Movement/FlyDodgeCooldownMax",
         )
     });
-    let distance = bot
-        .flag("KeepDistanceFromPlayer?")
-        .then(|| bot.range("DistanceFromPlayerMin", "DistanceFromPlayerMax"));
     for pattern in &mut found.patterns {
         let pattern = &mut pattern.value;
         pattern.upward = vertical.as_ref().map(|vertical| vertical.swing);
-        pattern.distance = distance;
         if jets.is_some() {
             pattern.jumps = jets;
         }
@@ -124,6 +157,8 @@ fn profiles(
     let count = bot.number("MovementProfilesCount").round() as usize;
     let swaps = count > 1 && bot.flag("SwapMovementProfiles?");
     let in_order = swaps && bot.flag("CycleMovementProfiles?");
+    let turns = swaps && !finishes(bot);
+    let looks = !bot.flag("DisableWallDetection?");
     let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
     let mut patterns = Vec::new();
     if bot.flag("EnableBotMovement?") {
@@ -135,24 +170,29 @@ fn profiles(
             };
             if weight > 0.0 {
                 let name = bot.text(profile);
-                patterns.push(pattern(&name, weight, is_recorded, bot, movement, files));
+                let mut found = pattern(&name, weight, is_recorded, bot, movement, files);
+                found.value.turns = turns;
+                found.value.wall_delay = looks.then(Range::default);
+                patterns.push(found);
             }
         }
-        if !bot.flag("DisableWallDetection?") {
+        if looks {
             caveats.push(WALLS);
         }
         add_swap_caveats(bot, swaps, in_order, caveats);
     }
     let time = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax");
     Read {
-        time: if bot.flag("FinishDodgeBeforeSwap?") {
-            finish(time, &patterns)
-        } else {
-            time
-        },
+        time: if turns { time } else { finish(time, &patterns) },
         patterns,
         in_order,
     }
+}
+
+/// Tells whether a bot first finishes its way in one direction before it changes
+/// its movement profile. Old files do not say it, and then it does not.
+fn finishes(bot: &Profile) -> bool {
+    matches!(bot.value("FinishDodgeBeforeSwap?"), Some(Value::Bool(true)))
 }
 
 /// Returns the time until the next movement profile if a bot first finishes its
@@ -180,12 +220,7 @@ fn add_swap_caveats(bot: &Profile, swaps: bool, in_order: bool, caveats: &mut Ve
     if in_order == bot.flag("RandomizeProfileOnSpawn?") {
         caveats.push("which movement profile it starts with may differ");
     }
-    if bot.flag("FinishDodgeBeforeSwap?")
-        || bot.flag("ChooseOppositeDirectionOnSwapLR?")
-        || bot.flag("ChooseOppositeDirectionOnSwapFB?")
-    {
-        caveats.push("its direction after a change of the movement profile may differ");
-    }
+    caveats.push("its direction after a change of the movement profile may differ");
     let has_own_time = |number| bot.flag(&format!("MovementProfile{number:02}OverrideSwapTime"));
     if (1..=PROFILES.len()).any(has_own_time) {
         caveats.push("all its movement profiles last equally long");
@@ -209,15 +244,79 @@ fn pattern(
     } else {
         chosen(&profile, movement)
     };
-    let shares = ["ForwardAngleMultiplier", "BackAngleMultiplier"].map(|key| bot.number(key));
-    if shares == [0.0; 2] {
+    let factors = found.value.sideways.map(|_| factors(bot));
+    if factors == Some([0.0; 2]) {
         found.value.forward = None;
-    } else if found.value.forward.is_some() && shares != [1.0; 2] {
-        found = found.caveat("how much it moves ahead and back while it moves sideways may differ");
+    } else {
+        found.value.distance = distance(bot);
+        let stops = !is_recorded && stops_in_its_distance(&profile);
+        if let Some(distance) = found.value.distance.filter(|_| !stops) {
+            found = cross(found, distance, movement.speed, factors);
+        }
+        let moves = found.value.forward.is_some() || found.value.distance.is_some();
+        if moves && factors.is_some_and(|factors| factors != [1.0; 2]) {
+            found =
+                found.caveat("how much it moves ahead and back while it moves sideways may differ");
+        }
     }
     found.value.name = name.to_owned();
     found.value.weight = weight;
     found
+}
+
+/// Returns how far a bot moves ahead and back for each part of its way if it
+/// moves sideways at the same time. Old bots have one number for both.
+fn factors(bot: &Profile) -> [f64; 2] {
+    let ahead = bot.number("ForwardAngleMultiplier");
+    if bot.number("GameVersion") < TWO_FACTORS {
+        [ahead; 2]
+    } else {
+        [ahead, bot.number("BackAngleMultiplier")]
+    }
+}
+
+/// Returns the distance that a bot keeps, which it only looks at together with
+/// the walls around it.
+fn distance(bot: &Profile) -> Option<Range> {
+    let keeps = bot.flag("KeepDistanceFromPlayer?") && !bot.flag("DisableWallDetection?");
+    keeps.then(|| bot.range("DistanceFromPlayerMin", "DistanceFromPlayerMax"))
+}
+
+/// Tells whether a bot that comes back to its distance stops there. It then
+/// chooses to go nowhere, which never ends because it takes no time.
+fn stops_in_its_distance(profile: &Profile) -> bool {
+    let takes_time = |key| profile.number(key) > 0.0;
+    profile.flag("AvoidRepeatingDodgeDirections")
+        && !profile.flag("ForcedFB?")
+        && !["ForwardMaxTime", "BackMaxTime"]
+            .into_iter()
+            .any(takes_time)
+}
+
+/// Lets a bot move from one end of its distance to the other and back, which it
+/// does as soon as it left its distance once
+/// (docs/porting-open-questions.md, question 6).
+fn cross(
+    mut found: Sourced<Pattern>,
+    distance: Range,
+    speed: f64,
+    factors: Option<[f64; 2]>,
+) -> Sourced<Pattern> {
+    let way = distance.max - distance.min;
+    if way == 0.0 || speed == 0.0 {
+        return found;
+    }
+    let [there, back] = [0, 1].map(|end| {
+        let speed = speed_ahead(speed, factors.map(|factors| factors[end]));
+        let time = if speed > 0.0 { way / speed } else { 0.0 };
+        Range::new(time, time)
+    });
+    found.value.forward = Some(Swing {
+        there,
+        back,
+        pause: Range::default(),
+    });
+    found.caveat(CROSSING)
 }
 
 /// Reads a movement profile that chooses its directions. Directions without any
@@ -343,22 +442,49 @@ fn jetpack(
     movement.jetpack = Some(Jetpack {
         acceleration: force.mean(),
         speed: bot.number("JetpackMaxSpeed"),
+        air_control: if bot.flag("JetpackOverrideAirControl") {
+            bot.number("JetpackAirControl")
+        } else {
+            movement.air_control
+        },
     });
-    caveats.push("how the jetpack starts and stops is an estimate");
+    caveats.extend(bot.losses(JETPACK_LOSSES));
+    if bot.number("JetpackTimeToFullForce") > 0.0 {
+        caveats.push("its jetpack has its full force at once");
+    }
     let duration = bot.range("JetpackForceDurationMin", "JetpackForceDurationMax");
     let interval = bot.switched_range(
         "JetpackRandomizeActivationInterval",
         "JetpackActivationIntervalMin",
         "JetpackActivationIntervalMax",
     );
-    let share = if interval.mean() > 0.0 {
-        (duration.mean() / interval.mean()).min(1.0)
+    let [starts, stops] = ["JetpackActivationChance", "JetpackDeactivationChance"]
+        .map(|key| bot.number(key).min(1.0));
+    if interval != duration || (starts + stops - 1.0).abs() > 1e-6 {
+        caveats.push(RHYTHM);
+    }
+    decisions([interval, duration], [starts, stops])
+}
+
+/// Returns the decisions after which a jetpack is as long on and off on average as
+/// one that waits for an interval until it starts by a chance, and burns for
+/// another one until it stops by a chance. They are the same if it decides like
+/// this anyway.
+fn decisions([interval, duration]: [Range; 2], [starts, stops]: [f64; 2]) -> Option<Jumps> {
+    let [off, on] = [interval.mean() / starts, duration.mean() / stops];
+    let chance = if on.is_infinite() {
+        1.0
+    } else {
+        on / (on + off)
+    };
+    let shorter = if chance < 1.0 {
+        (1.0 - chance) / stops
     } else {
         1.0
     };
-    Some(Jumps {
-        interval: duration,
-        chance: bot.number("JetpackActivationChance").min(1.0) * share,
+    (chance > 0.0).then(|| Jumps {
+        interval: duration.times(shorter),
+        chance,
     })
 }
 

@@ -31,8 +31,9 @@ const CAPSULE_LENGTH: f64 = 100.0;
 /// Radius of a head with the size 1.
 const HEAD_RADIUS: f64 = 17.5;
 
-/// Distance between the top of a body and the bottom of its head for each size 1
-/// of the body, if the offset of the head is 1.
+/// Distance between the top of a capsule and the bottom of its head for each size 1
+/// of the body, if the offset of the head is 1 (docs/porting-open-questions.md,
+/// question 7).
 const HEAD_STEP: f64 = 0.35;
 
 /// Smallest size of a capsule's straight part that a known file has.
@@ -74,6 +75,8 @@ pub(super) struct NewBots<'a> {
     pub only_headshots: bool,
     /// Time before a bot appears, if there is any.
     pub delay: Option<Range>,
+    /// Radius around each bot in which no other one appears.
+    pub free_radius: f64,
 }
 
 /// Writes every bot that the player can hit, and returns what the scenario must
@@ -91,7 +94,10 @@ pub(super) fn write<'a>(
     let mut names: Vec<String> = Vec::new();
     for kind in &kinds {
         names.push(match &kind.profile {
-            Some(bot) => write_bot(&kind.name, bot, only_headshots, parts, report)?,
+            Some(bot) => {
+                let start = start(model, &kind.name);
+                write_bot(&kind.name, bot, only_headshots, start, parts, report)?
+            }
             None => kind.name.clone(),
         });
     }
@@ -104,6 +110,10 @@ pub(super) fn write<'a>(
         reasons.push("Aimbeast chooses a bot for every spawn, so the number of each bot varies");
     }
     let delay = spawn_delay(&kinds, count, &mut reasons);
+    let (free_radius, differs) = shared(&kinds, |bot| bot.free_radius).unwrap_or_default();
+    if differs {
+        reasons.push("all Aimbeast bots share one blocked area, so the most common one is used");
+    }
     let mut target = format!("BotNumber = {count}, Bots = {}", names.join(", "));
     if let Some(delay) = delay {
         target.push_str(&format!(", CustomSpawnDelay = {}", delay.min));
@@ -116,6 +126,7 @@ pub(super) fn write<'a>(
         in_turn: bots.order == Order::InTurn,
         only_headshots,
         delay,
+        free_radius,
         kinds,
     })
 }
@@ -144,20 +155,23 @@ fn without_helpers<'a>(kinds: &'a [BotKind], report: &mut Report) -> Vec<&'a Bot
     others
 }
 
+/// Returns what the most common bot says about something that all bots share, and
+/// whether others say something else.
+fn shared<T: Copy + PartialEq>(kinds: &[&BotKind], get: impl Fn(&Bot) -> T) -> Option<(T, bool)> {
+    let known = kinds
+        .iter()
+        .filter_map(|kind| Some((kind.weight, get(&kind.profile.as_ref()?.value))));
+    let known: Vec<_> = known.collect();
+    let heavier = |best: (f64, T), next: (f64, T)| if next.0 > best.0 { next } else { best };
+    let (_, best) = known.iter().copied().reduce(heavier)?;
+    Some((best, known.iter().any(|(_, other)| *other != best)))
+}
+
 /// Returns the time before each spawn, which all bots share. The most common
 /// bot decides it.
 fn spawn_delay(kinds: &[&BotKind], count: i32, reasons: &mut Vec<&'static str>) -> Option<Range> {
-    let delays = kinds.iter().filter_map(|kind| {
-        let delay = kind.profile.as_ref()?.value.respawn_delay;
-        Some((kind.weight, delay))
-    });
-    let delays: Vec<_> = delays.collect();
-    let delay = delays
-        .iter()
-        .copied()
-        .reduce(|best, next| if next.0 > best.0 { next } else { best });
-    let (_, delay) = delay?;
-    if delays.iter().any(|(_, other)| *other != delay) {
+    let (delay, differs) = shared(kinds, |bot| bot.respawn_delay)?;
+    if differs {
         reasons.push("all Aimbeast bots share one spawn delay, so the most common one is used");
     }
     if delay.max >= NEVER {
@@ -173,11 +187,20 @@ fn spawn_delay(kinds: &[&BotKind], count: i32, reasons: &mut Vec<&'static str>) 
     Some(delay)
 }
 
+/// Returns how far from the player a bot starts, unless the player can move.
+fn start(model: &Scenario, bot: &str) -> Option<Range> {
+    let player = &model.player.as_ref()?.value;
+    let map = &model.geometry.as_ref()?.value;
+    let is_still = player.character.movement.speed == 0.0;
+    is_still.then(|| map.distances(bot)).flatten()
+}
+
 /// Writes a bot with its movement profiles, and returns its name.
 fn write_bot(
     name: &str,
     bot: &Sourced<Bot>,
     only_headshots: bool,
+    start: Option<Range>,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
@@ -189,7 +212,13 @@ fn write_bot(
     }
     records.extend(health_records(character));
     records.extend(physics_records(&character.movement));
-    records.extend(movement::write(&bot.value, parts, report, &mut reasons)?);
+    records.extend(movement::write(
+        &bot.value,
+        start,
+        parts,
+        report,
+        &mut reasons,
+    )?);
     if !bot.value.scores {
         records.extend(SCORE_MULTIPLIERS.map(|name| (name, number(0.0))));
     }
@@ -225,6 +254,11 @@ fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedVa
     }
 }
 
+/// Returns the height of a capsule with this radius and size of its straight part.
+fn capsule_height(radius: f64, length: f64) -> f64 {
+    2.0 * radius + CAPSULE_LENGTH * length
+}
+
 /// Returns the records for a capsule. One that stands for a ball has no straight
 /// part.
 fn capsule_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
@@ -238,17 +272,17 @@ fn capsule_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<Name
     if length < 0.0 {
         reasons.push("a body that is wider than high becomes a ball");
     }
-    let length = number(length.max(SHORTEST));
+    let length = length.max(SHORTEST);
     let mut records = vec![
         ("BotType", text("CAPSULE")),
         ("CapsuleRadiusMin", radius.clone()),
         ("CapsuleRadiusMax", radius),
-        ("CapsuleHeightMin", length.clone()),
-        ("CapsuleHeightMax", length),
+        ("CapsuleHeightMin", number(length)),
+        ("CapsuleHeightMax", number(length)),
     ];
     if let Some(head) = hitbox.head {
-        reasons.push("how high the head is above the body is an estimate");
-        let gap = head.offset - head.radius;
+        let longer = capsule_height(hitbox.radius, length) - hitbox.height;
+        let gap = head.offset - head.radius - longer / 2.0;
         let size = hitbox.radius.max(f64::EPSILON) / CAPSULE_RADIUS;
         let offset = gap / (size * HEAD_STEP);
         let radius = number(head.radius / HEAD_RADIUS);

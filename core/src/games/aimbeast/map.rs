@@ -6,12 +6,13 @@
 
 use std::error::Error;
 
+use super::bots::NewBots;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
 use super::parts::{NamedValue, Parts, text};
 use super::schema::MAP;
 use crate::model::map::{Map, Obstacles, Shape, Solid, Spawn, Surface};
 use crate::model::space::{Point, Rotation};
-use crate::model::{BotKind, Scenario, Sourced};
+use crate::model::{Scenario, Sourced};
 use crate::report::Report;
 use blocks::{Block, INVISIBLE, build};
 use spawns::{Points, place_bots, place_player};
@@ -25,6 +26,14 @@ pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER};
 
 /// Scale of every spawn point in a known file.
 const MARKER_SCALE: f64 = 0.2;
+
+/// Radius in centimetres of the ball that marks a spawn point. A blocked area
+/// that touches it blocks the point.
+pub(super) const MARKER: f64 = 50.0 * MARKER_SCALE;
+
+/// Reason for bots that do not block any spawn points.
+const TOO_FEW: &str = "there are too few spawn points to block those near other bots, because \
+                       Aimbeast bots only appear at free ones";
 
 /// Length in centimetres of the ground that a map without any gets.
 const GROUND: f64 = 4000.0;
@@ -57,12 +66,14 @@ pub(super) struct NewMap {
     pub name: String,
     /// Number of the spawn points that each kind of bots uses.
     pub groups: Vec<i32>,
+    /// Whether the bots may block spawn points without using them all up.
+    pub has_enough_points: bool,
 }
 
-/// Writes the map for some kinds of bots, if there is more than a name.
+/// Writes the map for some bots, if there is more than a name.
 pub(super) fn write(
     model: &Scenario,
-    kinds: &[&BotKind],
+    bots: &NewBots,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewMap, Box<dyn Error>> {
@@ -72,7 +83,8 @@ pub(super) fn write(
         report.add_value(&model.map, Some(format!("Map = {name}")), &[reason]);
         return Ok(NewMap {
             name: name.clone(),
-            groups: vec![1; kinds.len()],
+            groups: vec![1; bots.kinds.len()],
+            has_enough_points: true,
         });
     };
     let mut reasons = Vec::new();
@@ -82,7 +94,11 @@ pub(super) fn write(
     let player = model.player.as_ref().map(|player| &player.value);
     let (player, ground) = place_player(player, &map, &obstacles, &mut reasons);
     invisible.extend(ground);
-    let (points, groups) = place_bots(&map, kinds, &obstacles, player, &mut reasons);
+    let (points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
+    let has_enough_points = points.last(bots.count, bots.free_radius.max(MARKER));
+    if bots.free_radius > 0.0 && !has_enough_points {
+        reasons.push(TOO_FEW);
+    }
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let records = records(&walls, &invisible, &points, player);
     let name = parts.add_records(&MAP, name, records)?;
@@ -93,7 +109,11 @@ pub(super) fn write(
     );
     report.add_value(geometry, Some(target), &reasons);
     report_surfaces(geometry, report);
-    Ok(NewMap { name, groups })
+    Ok(NewMap {
+        name,
+        groups,
+        has_enough_points,
+    })
 }
 
 /// Returns the map with a ground if it has nothing solid.

@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 
 use super::{
-    BODY_RADIUS, CAPSULE_LENGTH, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, SCORE_MULTIPLIERS,
-    SHORTEST,
+    BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, SCORE_MULTIPLIERS, SHORTEST,
+    capsule_height,
 };
 use crate::games::aimbeast::files::{Files, Losses, Profile};
-use crate::games::aimbeast::map::read::Need;
+use crate::games::aimbeast::map::read::{Height, Need};
 use crate::games::aimbeast::movement;
 use crate::games::aimbeast::presets::BOT_RECORDS;
 use crate::games::aimbeast::schema::BOT;
@@ -42,10 +42,6 @@ const LOSSES: Losses = &[
         "the bot does not bump into others yet",
         &["EnableBotCollisions?"],
     ),
-    (
-        "the height at which the bot appears is not random yet",
-        &["RandomHeightFromGround?"],
-    ),
 ];
 
 /// Records of a bot that only matter if it moves, and that the model has no place
@@ -71,6 +67,8 @@ pub(in crate::games::aimbeast) struct Rules {
     pub only_headshots: bool,
     /// Time before each spawn.
     pub delay: Range,
+    /// Radius around each bot in which no other one appears.
+    pub free_radius: f64,
 }
 
 /// A bot in the list of a scenario.
@@ -100,9 +98,8 @@ pub(in crate::games::aimbeast) struct ReadBots {
 struct ReadBot {
     /// The bot.
     bot: Sourced<Bot>,
-    /// Half the height of its body if it appears on the ground below its spawn
-    /// point.
-    on_ground: Option<f64>,
+    /// How high its target is where it appears.
+    height: Height,
     /// Factors of the points for a kill, a hit on the body and a hit on the head.
     factors: [f64; 3],
 }
@@ -141,7 +138,7 @@ pub(in crate::games::aimbeast) fn read_all(
         };
         let need = Need {
             group: *group,
-            on_ground: found.on_ground,
+            height: found.height,
         };
         all.needs.push((name.clone(), need));
         all.kinds.push(BotKind {
@@ -165,8 +162,10 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let factors = SCORE_MULTIPLIERS.map(|key| profile.number(key));
     let health = profile.number("Health");
     let hitbox = hitbox(&profile, &mut caveats);
-    let is_on_ground = !profile.flag("SpawnInAir?") && !profile.flag("KeepSpawnHeightFromGround?");
-    let on_ground = is_on_ground.then_some(hitbox.height / 2.0);
+    let height = height(&profile, &hitbox);
+    if movement.gravity > 0.0 && added_height(&profile) != Range::default() {
+        caveats.push("it falls down to the ground, but its target stays above that in Aimbeast");
+    }
     let bot = Bot {
         character: Character {
             name: name.to_owned(),
@@ -184,14 +183,57 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         patterns_in_order: moves.in_order,
         pattern_time: moves.time,
         respawn_delay: rules.delay,
+        free_radius: rules.free_radius,
         is_helper: false,
         scores: factors != [0.0; 3],
     };
     ReadBot {
         bot: profile.sourced(bot, caveats),
-        on_ground,
+        height,
         factors,
     }
+}
+
+/// Reads how high the target of a bot is where it appears. The target can be above
+/// the body that moves, which is twice as large as a ball
+/// (docs/porting-open-questions.md, question 4).
+fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
+    let keeps = profile.flag("KeepSpawnHeightFromGround?");
+    let in_air = profile.flag("SpawnInAir?");
+    let is_ball = profile.text("BotType").eq_ignore_ascii_case("SPHERE");
+    let half = hitbox.height / if is_ball { 1.0 } else { 2.0 };
+    let gap = profile.number("CapsuleHeightMin");
+    let body = match (keeps, in_air) {
+        (_, false) => gap + half,
+        (true, true) => gap,
+        (false, true) => 0.0,
+    };
+    let added = added_height(profile);
+    Height {
+        is_from_ground: !keeps && !in_air,
+        above: Range::new(body + added.min, body + added.max),
+    }
+}
+
+/// Returns how far the target of a bot always is above the body that moves,
+/// besides the height of the spawn point.
+fn added_height(profile: &Profile) -> Range {
+    if profile.flag("KeepSpawnHeightFromGround?") {
+        return Range::default();
+    }
+    let [switch, min, max] = [
+        "RandomHeightFromGround?",
+        "HeightFromGroundMin",
+        "HeightFromGroundMax",
+    ];
+    profile.switched_range(switch, min, max)
+}
+
+/// Tells whether the target of a bot stays above the ground on which the bot
+/// itself stands.
+fn stays_up(profile: &Profile) -> bool {
+    let is_raised = !profile.flag("SpawnInAir?") && added_height(profile) != Range::default();
+    profile.flag("KeepSpawnHeightFromGround?") || is_raised
 }
 
 /// Reads the shape and size of a bot.
@@ -253,27 +295,20 @@ fn capsule(
         caveats.push("its body has round ends in Aimbeast");
     }
     let head_radius = HEAD_RADIUS * size("CapsuleHeadRadius");
+    let full = capsule_height(radius, length);
+    let (shape, height) = if is_ball {
+        (Shape::Sphere, 2.0 * radius)
+    } else {
+        (Shape::Cylinder, full)
+    };
     let gap = profile.signed("CapsuleHeadVerticalOffset") * HEAD_STEP * width;
-    let has_head = !profile.flag("CapsuleHideHead?");
-    if has_head {
-        caveats.push("how high the head is above the body is an estimate");
-    }
     Hitbox {
-        shape: if is_ball {
-            Shape::Sphere
-        } else {
-            Shape::Cylinder
-        },
+        shape,
         radius,
-        height: 2.0 * radius
-            + if is_ball {
-                0.0
-            } else {
-                CAPSULE_LENGTH * length
-            },
-        head: has_head.then_some(Head {
+        height,
+        head: (!profile.flag("CapsuleHideHead?")).then_some(Head {
             radius: head_radius,
-            offset: gap + head_radius,
+            offset: gap + (full - height) / 2.0 + head_radius,
         }),
         only_headshots: false,
     }
@@ -294,7 +329,7 @@ fn regeneration(profile: &Profile, health: f64) -> f64 {
 }
 
 /// Reads what moves or stops a bot. Some bots walk like the player, and those
-/// that keep the height of their spawn point float.
+/// whose target stays above the ground float.
 fn physics(profile: &Profile, rules: &Rules) -> Movement {
     let is_forced = profile.flag("ForceMaxAirAcceleration?");
     let own = Movement {
@@ -309,7 +344,7 @@ fn physics(profile: &Profile, rules: &Rules) -> Movement {
         } else {
             profile.number("AirControl")
         },
-        gravity: if profile.flag("KeepSpawnHeightFromGround?") {
+        gravity: if stays_up(profile) {
             0.0
         } else {
             profile.number("GravityScale") * rules.gravity

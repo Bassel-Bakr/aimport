@@ -44,7 +44,8 @@ pub(super) fn encode(class: &Class, records: Vec<NamedValue>) -> Result<Vec<u8>,
     Ok(Container::from(object.encode()?).write()?)
 }
 
-/// Returns the records of a table with some of the values replaced.
+/// Returns the records of a table with some of the values replaced, and others
+/// that are only in files that need them.
 fn fill(presets: &'static [(&'static str, Preset)], changes: Vec<NamedValue>) -> Vec<NamedValue> {
     let value = |preset: &Preset| match *preset {
         Preset::Flag(flag) => Value::Bool(flag),
@@ -64,9 +65,10 @@ fn fill(presets: &'static [(&'static str, Preset)], changes: Vec<NamedValue>) ->
         .map(|(name, preset)| (*name, value(preset)))
         .collect();
     for (name, value) in changes {
-        let mut records = records.iter_mut();
-        let record = records.find(|(known, _)| *known == name);
-        record.expect("the table has every record").1 = value;
+        match records.iter_mut().find(|(known, _)| *known == name) {
+            Some(record) => record.1 = value,
+            None => records.push((name, value)),
+        }
     }
     records
 }

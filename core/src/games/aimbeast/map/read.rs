@@ -10,6 +10,7 @@ use crate::games::aimbeast::schema::MAP;
 use crate::model::Sourced;
 use crate::model::map::{Area, Map, Obstacles, Solid, Spawn, SpawnGroup, Surface};
 use crate::model::mesh::Placement;
+use crate::model::profiles::Range;
 use crate::model::space::{Point, Rotation};
 use crate::report::Report;
 use crate::settings::shorten;
@@ -54,8 +55,18 @@ pub(in crate::games::aimbeast) struct ReadMap {
 pub(in crate::games::aimbeast) struct Need {
     /// Number of the spawn points that it uses.
     pub group: i32,
-    /// Half the height of its body if it appears on the ground.
-    pub on_ground: Option<f64>,
+    /// How high its target is.
+    pub height: Height,
+}
+
+/// How high the target of a bot is where it appears.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(in crate::games::aimbeast) struct Height {
+    /// Whether it depends on the ground below the spawn point, and not on that
+    /// point.
+    pub is_from_ground: bool,
+    /// How far the middle of the target is above that, which can be random.
+    pub above: Range,
 }
 
 /// Reads a map. One that cannot be read is empty.
@@ -239,7 +250,9 @@ impl ReadMap {
             if points.is_empty() {
                 continue;
             }
-            let areas = points.iter().map(|spawn| area(spawn, *need, &obstacles));
+            let areas = points
+                .iter()
+                .map(|spawn| area(spawn, need.height, &obstacles));
             let group = SpawnGroup {
                 bots: vec![name.clone()],
                 areas: areas.collect(),
@@ -268,20 +281,33 @@ fn raise(mut spawn: Spawn, obstacles: &Obstacles) -> Spawn {
     spawn
 }
 
-/// Returns where a bot appears at a spawn point: there, or on the ground below.
-fn area(spawn: &Spawn, need: Need, obstacles: &Obstacles) -> Area {
+/// Returns where the target of a bot appears at a spawn point.
+fn area(
+    spawn: &Spawn,
+    Height {
+        is_from_ground,
+        above,
+    }: Height,
+    obstacles: &Obstacles,
+) -> Area {
     let mut position = spawn.position;
-    if let Some(half) = need.on_ground {
-        let column = obstacles.column(position.x, position.y);
-        let below = column.iter().rev().find(|solid| solid.min <= position.z);
-        let ground = below.map(|solid| solid.max.min(position.z));
-        if let Some(ground) = ground.filter(|ground| position.z - ground <= DEEPEST) {
-            position.z = ground + half;
-        }
+    if is_from_ground {
+        position.z = ground(position, obstacles);
     }
+    position.z += above.mean();
     Area {
         position,
         rotation: spawn.rotation,
-        size: Point::default(),
+        size: Point::new(0.0, 0.0, above.max - above.min),
     }
+}
+
+/// Returns the height of the ground below a spawn point. Without any, the game
+/// uses the point itself.
+fn ground(point: Point, obstacles: &Obstacles) -> f64 {
+    let column = obstacles.column(point.x, point.y);
+    let below = column.iter().rev().find(|solid| solid.min <= point.z);
+    let ground = below.map(|solid| solid.max.min(point.z));
+    let near = ground.filter(|ground| point.z - ground <= DEEPEST);
+    near.unwrap_or(point.z)
 }

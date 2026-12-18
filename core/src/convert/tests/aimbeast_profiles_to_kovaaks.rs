@@ -299,9 +299,23 @@ fn bodies_have_their_size() {
         ("MainBBHeight", "120.0"),
         ("MainBBHasHead", "true"),
         ("MainBBHeadRadius", "35.0"),
-        ("MainBBHeadOffset", "38.5"),
+        ("MainBBHeadOffset", "3.5"),
     ];
     capsule.assert_profile("Character", "A", &expected);
+    let ball = convert_bot(vec![
+        ("BotType", text("CAPSULE")),
+        ("CapsuleRadiusMin", number(0.8)),
+        ("CapsuleHeightMin", number(0.02)),
+        ("CapsuleHideHead?", flag(false)),
+    ]);
+    ball.assert_source("A.bot", Outcome::Converted, "");
+    let expected = [
+        ("MainBBType", "Spheroid"),
+        ("MainBBRadius", "28.0"),
+        ("MainBBHeadRadius", "17.5"),
+        ("MainBBHeadOffset", "-6.0"),
+    ];
+    ball.assert_profile("Character", "A", &expected);
     let cube = convert_bot(vec![
         ("BotType", text("BOX")),
         ("BoxRandomDimensions?", flag(true)),
@@ -376,8 +390,6 @@ fn movement_profiles_are_converted() {
             ("SwapProfileTimeMin", number(0.1)),
             ("SwapProfileTimeMax", number(2.0)),
             ("FinishDodgeBeforeSwap?", flag(finishes)),
-            ("KeepDistanceFromPlayer?", flag(true)),
-            ("DistanceFromPlayerMin", number(300.0)),
         ];
         change(moving(&["Slow", "Fast"]), &changes)
     };
@@ -407,8 +419,9 @@ fn movement_profiles_are_converted() {
         ("MaxLRTimeChange", "1.2"),
         ("LeftStrafeTimeMult", "1.0"),
         ("RightStrafeTimeMult", "0.25"),
-        ("MinTargetDistance", "300.0"),
-        ("MaxTargetDistance", "600.0"),
+        ("MaxTargetDistance", "100000.0"),
+        ("InitialLeftRightStrafeResetBehavior", "EverySpawn"),
+        ("InitialForwardBackStrafeResetBehavior", "EverySpawn"),
     ];
     new.assert_profile("Dodge", "Slow", &expected);
     new.assert_source("Slow.lmp", Outcome::Converted, "");
@@ -419,7 +432,83 @@ fn movement_profiles_are_converted() {
         ("DodgeProfileMinChangeTime", "0.3"),
         ("DodgeProfileMaxChangeTime", "2.0"),
     ];
-    convert_swaps(true).assert_profile("Bot", "A", &expected);
+    let new = convert_swaps(true);
+    new.assert_profile("Bot", "A", &expected);
+    let expected = [("InitialLeftRightStrafeResetBehavior", "InitialSpawn")];
+    new.assert_profile("Dodge", "Slow", &expected);
+}
+
+/// Converts a bot that keeps a distance of 4 to 7 metres, after changing its
+/// records and those of its movement profile.
+fn convert_keeper(changes: &[Named], pattern: &[Named]) -> New {
+    let keeps = [
+        ("KeepDistanceFromPlayer?", flag(true)),
+        ("DistanceFromPlayerMin", number(400.0)),
+        ("DistanceFromPlayerMax", number(700.0)),
+        ("DisableWallDetection?", flag(false)),
+    ];
+    let bot = change(change(moving(&["Slow"]), &keeps), changes);
+    let times = change(
+        strafes([0.4, 0.8], [0.4, 0.8]),
+        &[("AvoidRepeatingDodgeDirections", flag(false))],
+    );
+    let files = [("A.bot", bot), ("Slow.lmp", change(times, pattern))];
+    convert(&[], &files)
+}
+
+/// A bot that left its distance crosses all 300 cm of it before it turns around,
+/// at the speed that is left while it also moves sideways.
+#[test]
+fn distances_are_crossed() {
+    let no_sides = ["LeftWeight", "RightWeight"].map(|key| (key, number(0.0)));
+    let angles = [
+        ("ForwardAngleMultiplier", number(0.75)),
+        ("BackAngleMultiplier", number(0.0)),
+    ];
+    let old = [angles[0].clone(), ("GameVersion", number(1.5))];
+    for (changes, pattern, time, back) in [
+        (&[][..], &no_sides[..], "0.6", "1.0"),
+        (&angles, &[], "1.0", "0.0"),
+        (&old, &[], "1.0", "1.0"),
+    ] {
+        let new = convert_keeper(changes, pattern);
+        let expected = [
+            ("MinTargetDistance", "400.0"),
+            ("MaxTargetDistance", "700.0"),
+            ("ToggleForwardBack", "true"),
+            ("MinFBTimeChange", time),
+            ("MaxFBTimeChange", time),
+            ("ForwardTimeMult", "1.0"),
+            ("BackTimeMult", back),
+        ];
+        new.assert_profile("Dodge", "Slow", &expected);
+        let reason = "from one end of its distance to the other";
+        new.assert_source("Slow.lmp", Outcome::Approximated, reason);
+    }
+}
+
+/// A bot with a single distance never crosses it, and one that stops at once
+/// when it is back stays there. Without a search for walls, the game does not
+/// look at the distance.
+#[test]
+fn distances_are_kept() {
+    let single = [("DistanceFromPlayerMin", number(700.0))];
+    let stops = [("AvoidRepeatingDodgeDirections", flag(true))];
+    let blind = [("DisableWallDetection?", flag(true))];
+    for (changes, pattern, min, max) in [
+        (&single[..], &[][..], "700.0", "700.0"),
+        (&[], &stops, "400.0", "700.0"),
+        (&blind, &[], "0.0", "100000.0"),
+    ] {
+        let new = convert_keeper(changes, pattern);
+        let expected = [
+            ("MinTargetDistance", min),
+            ("MaxTargetDistance", max),
+            ("ToggleForwardBack", "false"),
+        ];
+        new.assert_profile("Dodge", "Slow", &expected);
+        new.assert_source("Slow.lmp", Outcome::Converted, "");
+    }
 }
 
 /// A bot that does not swap its movement profile always has the first one, and one
@@ -468,7 +557,63 @@ fn recorded_movement_becomes_random() {
     new.assert_source("Tape.tds", Outcome::Approximated, "similar times");
 }
 
-/// Bots fly by their own times, with a jetpack, or because an event moves them.
+/// A jetpack that starts by some chance after an interval, and stops by another one
+/// after a time, is as long on and off on average. It is the same if both times
+/// and the chances fit together.
+#[test]
+fn jetpacks_are_converted() {
+    let convert = |[interval, duration]: [[f32; 2]; 2], [starts, stops]: [f32; 2]| {
+        let records = [
+            ("Fly System", text("JETPACK")),
+            ("GravityScale", number(1.0)),
+            ("AirControl", number(0.5)),
+            ("JetpackTimeToFullForce", number(0.0)),
+            ("JetpackActivationIntervalMin", number(interval[0])),
+            ("JetpackActivationIntervalMax", number(interval[1])),
+            ("JetpackForceDurationMin", number(duration[0])),
+            ("JetpackForceDurationMax", number(duration[1])),
+            ("JetpackActivationChance", number(starts)),
+            ("JetpackDeactivationChance", number(stops)),
+        ];
+        convert_bot(change(moving(&["Slow"]), &records))
+    };
+    let [short, long] = [[0.2, 0.4], [0.4, 0.8]];
+    let reason = "as long as in Aimbeast on average";
+    for (times, chances, [least, most, chance], result) in [
+        ([short, short], [0.75, 0.25], ["0.2", "0.4", "0.75"], Ok(())),
+        (
+            [short, long],
+            [0.75, 0.5],
+            ["0.2", "0.4", "0.75"],
+            Err(reason),
+        ),
+        ([long, long], [1.0, 1.0], ["0.2", "0.4", "0.5"], Err(reason)),
+        ([long, long], [1.0, 0.0], ["0.4", "0.8", "1.0"], Ok(())),
+    ] {
+        let new = convert(times, chances);
+        let expected = [
+            ("HasJetpack", "true"),
+            ("JetpackThrust", "4000.0"),
+            ("JetpackMaxZVelocity", "500.0"),
+            ("JetpackAirControlWithThrust", "0.5"),
+            ("Gravity", "1.0"),
+        ];
+        new.assert_profile("Character", "A", &expected);
+        let expected = [
+            ("JumpFrequency", chance),
+            ("MinJumpTime", least),
+            ("MaxJumpTime", most),
+        ];
+        new.assert_profile("Dodge", "Slow", &expected);
+        let (outcome, reason) = match result {
+            Ok(()) => (Outcome::Converted, ""),
+            Err(reason) => (Outcome::Approximated, reason),
+        };
+        new.assert_source("A.bot", outcome, reason);
+    }
+}
+
+/// Bots fly by their own times, or because an event moves them.
 #[test]
 fn flight_is_converted() {
     let convert = |changes: &[Named]| {
@@ -495,14 +640,6 @@ fn flight_is_converted() {
         ("ToggleUpDownMaxTime", "1.0"),
     ];
     own.assert_profile("Dodge", "Slow", &expected);
-    let jets = convert(&[("Fly System", text("JETPACK"))]);
-    let expected = [
-        ("HasJetpack", "true"),
-        ("JetpackThrust", "4000.0"),
-        ("JetpackMaxZVelocity", "500.0"),
-        ("Gravity", "1.0"),
-    ];
-    jets.assert_profile("Character", "A", &expected);
     let event = convert(&[
         ("EnableEvents?", flag(true)),
         ("EventsCount", number(2.0)),
@@ -539,6 +676,79 @@ fn spawn_delay_is_the_bots_own() {
     };
     assert_eq!(delay("NORMAL"), ["0.5", "0.75"]);
     assert_eq!(delay("INSTANT"), ["0.001", "0.001"]);
+}
+
+/// A bot does not appear within the blocked area around another one, which
+/// reaches to the edge of the ball that marks a point.
+#[test]
+fn spawn_points_near_bots_are_blocked() {
+    let area = [
+        ("SpawnOverlapProtectionShape", Value::Int(1)),
+        (
+            "SpawnOverlapProtectionBoxScale",
+            Value::Vector([5000.0, 75.0, 80.0]),
+        ),
+    ];
+    let wide = ("SpawnOverlapProtectionRadius", number(200.0));
+    let follows = ("SpawnOverlapProtectionRefreshBeforeSpawning?", flag(true));
+    let off = ("DisableSpawnOverlapProtection?", flag(true));
+    let lasts = ("SpawnOverlapProtectionDurationType", text("BOT LIFETIME"));
+    let short = ("SpawnOverlapProtectionTime", number(0.02));
+    let moves = moving(&["Slow"]);
+    for (rules, bot, radius, reason) in [
+        (&[][..], &[][..], "10.0", "for a time"),
+        (&[short], &[], "0.0", ""),
+        (std::slice::from_ref(&wide), &[], "210.0", "for a time"),
+        (&[wide.clone(), follows.clone()], &[], "210.0", ""),
+        (&[wide.clone(), off], &[], "10.0", ""),
+        (&[wide.clone(), lasts.clone()], &[], "210.0", ""),
+        (
+            &[wide.clone(), lasts],
+            &moves,
+            "210.0",
+            "even if it has moved away",
+        ),
+        (&[&area[..], &[follows]].concat(), &[], "85.0", "narrowest"),
+    ] {
+        let files = [
+            ("A.bot", bot.to_vec()),
+            ("Slow.lmp", strafes([1.0; 2], [1.0; 2])),
+        ];
+        let new = convert(rules, &files);
+        new.assert_profile("Character", "A", &[("BlockedSpawnRadius", radius)]);
+        let outcome = if reason.is_empty() {
+            Outcome::Converted
+        } else {
+            Outcome::Approximated
+        };
+        new.assert_source("Bots=A", outcome, reason);
+    }
+    let rules = [("SpawnCollisionHandling", text("DO NOT SPAWN"))];
+    let new = convert(&rules, &[("A.bot", Vec::new())]);
+    let source = "SpawnCollisionHandling=DO NOT SPAWN";
+    new.assert_source(source, Outcome::NotConverted, "no other known game");
+}
+
+/// A bot turns around when it comes to a wall, unless it does not look for walls.
+#[test]
+fn turns_at_walls_are_converted() {
+    for (is_blind, turns) in [(false, "true"), (true, "false")] {
+        let looks = [("DisableWallDetection?", flag(is_blind))];
+        let bot = change(moving(&["Slow"]), &looks);
+        let files = [("A.bot", bot), ("Slow.lmp", strafes([1.0; 2], [1.0; 2]))];
+        let new = convert(&[], &files);
+        let expected = [
+            ("CounterStrafeOnCollision", turns),
+            ("BlockedMovementPercent", "0.0"),
+        ];
+        new.assert_profile("Dodge", "Slow", &expected);
+        let (outcome, reason) = if is_blind {
+            (Outcome::Converted, "")
+        } else {
+            (Outcome::Approximated, "shortly before a wall")
+        };
+        new.assert_source("A.bot", outcome, reason);
+    }
 }
 
 /// Points include the factor that all bots have, and have a reason if the bots
@@ -673,11 +883,56 @@ fn spawn_points_are_converted() {
     assert_eq!(new.places(1), [["-500.000000, 20.000000, 187.000000", ""]]);
     let expected = [
         ["500.000000, 10.000000, 400.000000", "A (group 1)"],
-        ["500.000000, 10.000000, 125.000000", "B"],
+        ["500.000000, 10.000000, 151.000000", "B"],
         ["600.000000, 20.000000, 400.000000", "A (group 2)"],
     ];
     assert_eq!(new.places(2), expected);
     new.assert_source("Box.map", Outcome::Approximated, "on top of the ground");
+}
+
+/// A bot on the ground is as high as half its capsule, which is twice as large as
+/// a ball. One that keeps the height of its spawn point has its target above
+/// itself, by as much as that point is above the ground. Any other height is
+/// added, and may be random. Such a target never comes down.
+#[test]
+fn targets_have_their_height() {
+    let keeps = ("KeepSpawnHeightFromGround?", flag(true));
+    let on_ground = ("SpawnInAir?", flag(false));
+    let heights = [
+        ("HeightFromGroundMin", number(100.0)),
+        ("HeightFromGroundMax", number(300.0)),
+    ];
+    let random = [
+        &heights[..],
+        &[("RandomHeightFromGround?", flag(true)), on_ground.clone()],
+    ]
+    .concat();
+    let point = "1.000000, 1.000000, 1.000000";
+    let volume = "0.000000, 0.000000, 1.000000";
+    for (bot, name, height, scale, gravity) in [
+        (vec![on_ground.clone()], "SpawnPoint", 151, point, "2.0"),
+        (
+            vec![keeps.clone(), on_ground],
+            "SpawnPoint",
+            451,
+            point,
+            "0.0",
+        ),
+        (vec![keeps], "SpawnPoint", 401, point, "0.0"),
+        (heights.to_vec(), "SpawnPoint", 500, point, "2.0"),
+        (random, "SpawnVolume", 351, volume, "0.0"),
+    ] {
+        let map = map(&[], &[(1, [500.0, 10.0, 400.0])]);
+        let bot_records = change(bot, &[("GravityScale", number(2.0))]);
+        let new = convert(&[], &[("Box.map", map), ("A.bot", bot_records)]);
+        let place = new.objects(name).pop().expect("the bot has a place");
+        assert_eq!(
+            place["location"],
+            format!("500.000000, 10.000000, {height}.000000")
+        );
+        assert_eq!(place["scale"], scale);
+        new.assert_profile("Character", "A", &[("Gravity", gravity)]);
+    }
 }
 
 /// What a map has no place for is added, and unknown things are reported.

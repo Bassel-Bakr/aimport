@@ -164,7 +164,8 @@ fn files_refer_to_each_other() {
 }
 
 /// A ball with the radius 25 has the size 1, a box is twice that long, and other
-/// shapes become capsules. So does everything with a head.
+/// shapes become capsules. So does everything with a head, whose offset is from
+/// the top of the body to the bottom of the head.
 #[test]
 fn bodies_are_converted() {
     let head = "MainBBHasHead=true\nMainBBHeadRadius=35\nMainBBHeadOffset=-7";
@@ -200,8 +201,8 @@ fn bodies_are_converted() {
             ],
         ),
         (
-            format!("MainBBType=Spheroid\nMainBBRadius=70\n{head}"),
-            Err("how high the head is above the body is an estimate"),
+            format!("MainBBType=Spheroid\nMainBBRadius=70\nMainBBHeight=140\n{head}"),
+            Ok(()),
             vec![
                 ("BotType", text("CAPSULE")),
                 ("CapsuleHeightMin", float(0.02)),
@@ -209,7 +210,7 @@ fn bodies_are_converted() {
                 ("CapsuleRadiusMax", float(2.0)),
                 ("CapsuleHeadRadiusMin", float(2.0)),
                 ("CapsuleHeadRadiusMax", float(2.0)),
-                ("CapsuleHeadVerticalOffset", float(-60.0)),
+                ("CapsuleHeadVerticalOffset", float(-8.0 / 0.7)),
             ],
         ),
     ] {
@@ -248,6 +249,29 @@ fn health_is_converted() {
     let files = convert("InvincibleBots=true\nInvinciblePlayer=true", PROFILES);
     files.assert_records("Box - A.bot", &[("Invincible?", flag(true))]);
     files.assert_records("Box - Me.char", &[("Invincible?", flag(true))]);
+}
+
+/// A bot that a wall only stops does not look for walls, unless it keeps its
+/// distance. Any other bot turns around a bit earlier.
+#[test]
+fn turns_at_walls_are_converted() {
+    let blind = "BlockedMovementPercent=0";
+    let keeps = format!("{blind}\nMaxTargetDistance=700");
+    for (settings, looks) in [
+        (String::new(), true),
+        (blind.to_owned(), false),
+        (format!("{blind}\nCounterStrafeOnCollision=true"), true),
+        (keeps.clone(), true),
+    ] {
+        let files = convert_with("Dodge", &settings);
+        files.assert_records("Box - A.bot", &[("DisableWallDetection?", flag(!looks))]);
+    }
+    let files = convert("", PROFILES);
+    let reason = "shortly before a wall";
+    files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+    let files = convert_with("Dodge", &keeps);
+    let reason = "also turns around before a wall";
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
 }
 
 /// Speeds and other movement numbers stay the same.
@@ -344,6 +368,97 @@ fn directions_are_converted() {
     files.assert_records("Box - A.bot", &expected);
 }
 
+/// Converts the common profiles in a map with a place for the player, and one for
+/// the bot so many centimetres ahead.
+fn convert_start(sections: &str, distance: u32) -> Files {
+    let point = |team: u32, ahead: u32| {
+        format!(
+            r#"{{"type":"gameObject","name":"SpawnPoint","location":"{ahead}.0, 0.0, 100.0",
+            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
+            "properties":[{{"name":"TeamMask","value":{team}}}]}}"#
+        )
+    };
+    let points = [point(1, 0), point(2, distance)].join(",");
+    convert_text(&format!(
+        "{TOP}PlayerTeam=1\nBotTeams=2\n{sections}[Map Data]\n{{\"objects\":[{points}]}}"
+    ))
+}
+
+/// A bot that left its distance crosses all of it in Aimbeast, so it only gets
+/// the part that it reaches from the end where it starts: as far as it moves in
+/// one direction, or in 0.1 s. While it also moves sideways, it is slower by the
+/// square root of 2.
+#[test]
+fn distances_are_converted() {
+    let times = "ToggleForwardBack=true\nMinFBTimeChange=0.5\nMaxFBTimeChange=1.5\n\
+                 BackTimeMult=0.5";
+    let ahead = format!("{times}\nToggleLeftRight=false");
+    let pushes = Err("in short pushes, which takes longer");
+    let crosses = Err("from one end of its distance to the other");
+    let diagonal = 500.0 / 2.0_f64.sqrt();
+    let ball = with(PROFILES, "Body", "MainBBType=Spheroid");
+    for (start, pattern, [min, max], [least, most], forced, result) in [
+        (
+            3000,
+            ahead.as_str(),
+            [1000, 2000],
+            [1500.0, 2000.0],
+            true,
+            crosses,
+        ),
+        (500, &ahead, [1000, 2000], [1000.0, 1250.0], true, crosses),
+        (1500, &ahead, [1000, 2000], [1000.0, 2000.0], true, crosses),
+        (
+            3000,
+            times,
+            [1000, 2000],
+            [2000.0 - diagonal, 2000.0],
+            true,
+            crosses,
+        ),
+        (3000, times, [1900, 2000], [1900.0, 2000.0], true, crosses),
+        (
+            3000,
+            "",
+            [1000, 2000],
+            [2000.0 - diagonal / 10.0, 2000.0],
+            false,
+            pushes,
+        ),
+        (1500, "", [1000, 2000], [1000.0, 2000.0], false, pushes),
+        (1500, "", [2000, 2000], [2000.0, 2000.0], true, Ok(())),
+        (1500, "", [1000, 900], [1000.0, 1000.0], true, Ok(())),
+    ] {
+        let band = format!("MinTargetDistance={min}\nMaxTargetDistance={max}\n{pattern}");
+        let files = convert_start(&with(&ball, "Dodge", &band), start);
+        let expected = [
+            ("KeepDistanceFromPlayer?", flag(true)),
+            ("DistanceFromPlayerMin", float(least as f32)),
+            ("DistanceFromPlayerMax", float(most as f32)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        files.assert_records("Box - Dodge.lmp", &[("ForcedFB?", flag(forced))]);
+        let (outcome, reason) = match result {
+            Ok(()) => (Outcome::Converted, ""),
+            Err(reason) => (Outcome::Approximated, reason),
+        };
+        files.assert_section("[Bot Profile] A", outcome, reason);
+    }
+}
+
+/// The player may come closer if it can move, so the bot keeps its whole
+/// distance then.
+#[test]
+fn distances_from_a_moving_player_are_kept() {
+    let band = with(
+        PROFILES,
+        "Dodge",
+        "MinTargetDistance=1000\nMaxTargetDistance=2000",
+    );
+    let files = convert_start(&with(&band, "Me", "MaxSpeed=600"), 3000);
+    files.assert_records("Box - A.bot", &[("DistanceFromPlayerMin", float(1000.0))]);
+}
+
 /// Jumps belong to the movement profile, and need some strength.
 #[test]
 fn jumps_are_converted() {
@@ -415,10 +530,14 @@ fn flight_is_converted() {
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
 }
 
-/// A jetpack starts where the bot would jump.
+/// A bot decides after each interval whether its jetpack is on, so it starts by
+/// this chance, and stops by the opposite one. Its fuel, its delay and a jump from
+/// the ground are lost.
 #[test]
 fn jetpacks_are_converted() {
-    let body = "HasJetpack=true\nJetpackThrust=5000\nJetpackMaxZVelocity=350\nGravity=2";
+    let body = "HasJetpack=true\nJetpackThrust=5000\nJetpackMaxZVelocity=350\nGravity=2\n\
+                JetpackActivationDelay=0.2\nJetpackFullFuelTime=5\nAirControl=0.25\n\
+                JetpackAirControlWithThrust=1\nJumpVelocityMin=800\nJumpVelocityMax=800";
     let jetpack = with(PROFILES, "Body", body);
     let files = convert("", &with(&jetpack, "Dodge", "JumpFrequency=0.8"));
     let expected = [
@@ -427,14 +546,28 @@ fn jetpacks_are_converted() {
         ("JetpackActivationIntervalMin", float(0.3)),
         ("JetpackForceDurationMax", float(0.6)),
         ("JetpackActivationChance", float(0.8)),
+        ("JetpackDeactivationChance", float(0.2)),
+        ("JetpackTimeToFullForce", float(0.0)),
+        ("JetpackOverrideAirControl", flag(true)),
+        ("JetpackAirControl", float(1.0)),
         ("JetpackForceMin", float(5000.0)),
         ("JetpackForceMax", float(5000.0)),
         ("JetpackMaxSpeed", float(350.0)),
     ];
     files.assert_records("Box - A.bot", &expected);
     files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
-    let reason = "how the jetpack starts and stops is an estimate";
-    files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+    for reason in [
+        "without a delay",
+        "never ends",
+        "does not jump off the ground",
+    ] {
+        files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+    }
+    let exact = "JetpackActivationDelay=0.01\nJetpackFullFuelTime=999\n\
+                 JumpVelocityMin=0\nJumpVelocityMax=0\nMainBBType=Spheroid";
+    let exact = with(PROFILES, "Body", &format!("HasJetpack=true\n{exact}"));
+    let files = convert("", &with(&exact, "Dodge", "JumpFrequency=0.8"));
+    files.assert_section("[Character Profile] Body", Outcome::Converted, "");
     let files = convert("", &jetpack);
     files.assert_records("Box - A.bot", &[("Fly System", text("DISABLED"))]);
 }
@@ -459,10 +592,21 @@ fn movement_profiles_are_swapped() {
         ("SwapProfileTimeMin", float(2.0)),
         ("SwapProfileTimeMax", float(4.0)),
         ("DistanceFromPlayerMin", float(100.0)),
+        ("FinishDodgeBeforeSwap?", flag(true)),
     ];
     files.assert_records("Box - A.bot", &expected);
     let reason = "are the same for all its movement profiles";
     files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+    let turning = format!("{other}InitialLeftRightStrafeResetBehavior=EverySpawn\n");
+    let files = convert("", &format!("{bot}{turning}"));
+    files.assert_records("Box - A.bot", &[("FinishDodgeBeforeSwap?", flag(false))]);
+    let reason = "turns around at every change of its movement profile or at none";
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+    let unknown = turning.replace("EverySpawn", "SwapDodgeProfile");
+    let files = convert("", &format!("{bot}{unknown}"));
+    files.assert_records("Box - A.bot", &[("FinishDodgeBeforeSwap?", flag(true))]);
+    let reason = "when it changes to this profile is not known";
+    files.assert_section("[Dodge Profile] Other", Outcome::Approximated, reason);
     let in_order = with(&bot, "A", "RandomizeDodgeProfiles=false");
     let files = convert("", &format!("{in_order}{other}"));
     let expected = [
@@ -610,6 +754,57 @@ fn respawn_delays_are_converted() {
         let files = convert_with("Body", &delay(min, max));
         files.assert_records("", &expected(false, 0.25, 0.25));
     }
+}
+
+/// Converts some bots for a number of spawn points that are 300 cm apart.
+fn convert_points(points: i32, bots: &str, body: &str) -> Files {
+    let places: String = (0..points)
+        .map(|place| {
+            let position = place * 300;
+            format!("entity\ntype PlayerSpawn\nVector3 position {position}.0 0.0 0.0\n")
+        })
+        .collect();
+    let sections = with(PROFILES, "Body", body);
+    let other = "[Bot Profile]\nName=B\nCharacterProfile=C\n[Character Profile]\nName=C\n";
+    convert_text(&format!(
+        "{TOP}AddedBots={bots}\n{sections}{other}[Map Data]\nreflex map version 8\n{places}"
+    ))
+}
+
+/// A bot never appears near another one, unless the points could run out: two
+/// bots block up to three points each. The ball that marks a point has a radius
+/// of 10 cm. A point that nobody stands on is free again at once.
+#[test]
+fn spawn_points_near_bots_are_blocked() {
+    let expected = |radius, looks| {
+        [
+            ("DisableSpawnOverlapProtection?", flag(false)),
+            ("SpawnOverlapProtectionDurationType", text("TIME")),
+            ("SpawnOverlapProtectionTime", float(0.02)),
+            ("SpawnOverlapProtectionShape", Value::Int(0)),
+            ("SpawnOverlapProtectionRadius", float(radius)),
+            ("SpawnOverlapProtectionRefreshBeforeSpawning?", flag(looks)),
+        ]
+    };
+    let three = "A.bot;A.bot;A.bot";
+    let body = "BlockedSpawnRadius=350";
+    convert_points(7, three, body).assert_records("", &expected(340.0, true));
+    let few = convert_points(6, three, body);
+    few.assert_records("", &expected(0.0, false));
+    few.assert_section("[Map Data]", Outcome::Approximated, "too few spawn points");
+    convert_points(6, three, "").assert_records("", &expected(0.0, true));
+    convert_points(2, three, "").assert_records("", &expected(0.0, false));
+    let mixed = "A.bot;B.bot;B.bot";
+    let files = convert_points(7, mixed, body);
+    files.assert_records("", &expected(0.0, true));
+    let reason = "share one blocked area";
+    files.assert_section(&format!("AddedBots={mixed}"), Outcome::Approximated, reason);
+    let files = convert_points(7, three, &format!("{body}\nInvertBlockedSpawn=true"));
+    files.assert_records("", &expected(0.0, true));
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, "inverted rule");
+    let files = convert_with("Me", "BlockedSpawnRadius=700");
+    let reason = "where the player appears";
+    files.assert_section("[Character Profile] Me", Outcome::Approximated, reason);
 }
 
 /// The player's movement is kept, and a player without speed cannot move.
@@ -772,7 +967,7 @@ fn lost_settings_are_reported() {
         ("Gun", "TimeBetweenShots=soon", "unusable number"),
         ("Gun", "Mystery=1", "a setting that is not known"),
         ("A", "SpawnGroup=2", "spawn groups"),
-        ("Body", "BlockSpawnDistance=20", "using a spawn point"),
+        ("Body", "BlockSpawnDistance=20", "blocks spawn points"),
         ("Dodge", "WaypointLogic=Follow", "waypoints"),
     ] {
         let files = convert_with(name, setting);

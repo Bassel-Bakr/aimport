@@ -450,6 +450,13 @@ fn newest_schemas(class: &Class) -> BTreeSet<Vec<String>> {
     schemas
 }
 
+/// Records that the game reads, although no installed file has them
+/// (docs/porting-open-questions.md, question 8).
+const RARE: [&str; 2] = [
+    "JetpackOverrideAirControl: Bool",
+    "JetpackAirControl: Float",
+];
+
 /// Checks that the files of a new scenario have the newest layout, that each
 /// name in them is the one of a file that is there or that the game has, and
 /// that all files are needed. It returns what the check of the map found.
@@ -475,7 +482,8 @@ fn check_aimbeast_parts(new: &NewScenario) -> Result<BTreeSet<String>, String> {
             found = aimbeast_map::check(&parse_save(class, &part.content), &groups)?;
             continue;
         }
-        let schema = describe_save_schema(class, &part.content);
+        let mut schema = describe_save_schema(class, &part.content);
+        schema.retain(|record| !RARE.contains(&record.as_str()));
         let newest = &NEWEST[part.extension];
         if !newest.is_empty() && !newest.contains(&schema) {
             return Err(format!("{} has another layout", part.file_name()));

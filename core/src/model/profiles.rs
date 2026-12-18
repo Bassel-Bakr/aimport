@@ -147,6 +147,8 @@ pub struct Jetpack {
     pub acceleration: f64,
     /// Highest speed upwards.
     pub speed: f64,
+    /// Share of the acceleration that the character has in the air while it is on.
+    pub air_control: f64,
 }
 
 /// The player.
@@ -171,6 +173,8 @@ pub struct Bot {
     pub pattern_time: Range,
     /// Time between the death and the next spawn.
     pub respawn_delay: Range,
+    /// Radius around the other bots in which this one does not appear.
+    pub free_radius: f64,
     /// Whether the player cannot hit the bot, so that it only helps the others.
     pub is_helper: bool,
     /// Whether the bot gives points.
@@ -192,8 +196,15 @@ pub struct Pattern {
     pub upward: Option<Swing>,
     /// Jumps, or the use of a jetpack.
     pub jumps: Option<Jumps>,
-    /// Distance from the player that the bot keeps, if it does.
+    /// Distance from the player that the bot keeps, if it does. Outside of it, the
+    /// bot moves back to the nearest end, whatever its pattern is.
     pub distance: Option<Range>,
+    /// Whether the bot chooses a new direction as soon as it changes to this
+    /// pattern. If not, it first goes on as before.
+    pub turns: bool,
+    /// Time from when a wall stops the bot until it turns around. Without it, a
+    /// wall changes nothing.
+    pub wall_delay: Option<Range>,
 }
 
 /// Movement in one direction and then in the opposite one.

@@ -8,7 +8,7 @@ use super::parts::{NamedValue, Parts, number, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
 use crate::model::Sourced;
-use crate::model::profiles::{Bot, Jumps, Movement, Pattern};
+use crate::model::profiles::{Bot, Jetpack, Jumps, Movement, Pattern, Range};
 use crate::report::Report;
 
 mod read;
@@ -17,6 +17,13 @@ pub(super) use read::read;
 
 /// Shortest time in seconds between two decisions to jump that a known file has.
 const SHORTEST_JUMP: f64 = 0.05;
+
+/// Time in seconds after which a bot that left its distance decides again.
+const NOTICE: f64 = 0.1;
+
+/// Reason for a bot whose movement profiles differ in what they share.
+const ALIKE: &str = "flight, pauses, distance and turns at walls are the same for all its \
+                     movement profiles";
 
 /// Records of a bot for the name and the weight of each movement profile.
 const PROFILES: [[&str; 2]; 10] = [
@@ -33,9 +40,11 @@ const PROFILES: [[&str; 2]; 10] = [
 ];
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
-/// its movement. One without profiles stays where it is.
+/// its movement. One without profiles stays where it is. The start is how far from
+/// a player who does not move it appears, if that is known.
 pub(super) fn write(
     bot: &Bot,
+    start: Option<Range>,
     parts: &mut Parts,
     report: &mut Report,
     reasons: &mut Vec<&'static str>,
@@ -47,27 +56,41 @@ pub(super) fn write(
     };
     let movement = &bot.character.movement;
     let mut records = shared_records(main, movement, reasons);
+    if let Some(distance) = main.distance {
+        records.extend(distance_records(main, distance, movement, start, reasons));
+    }
     let share = |pattern: &Pattern| {
         let pause = pattern.sideways.map(|swing| swing.pause);
         let jumps = pattern.jumps.filter(|_| movement.jetpack.is_some());
-        (pattern.upward, pattern.distance, pause, jumps)
+        let turns = pattern.wall_delay.is_some();
+        (pattern.upward, pattern.distance, pause, jumps, turns)
     };
     if patterns
         .iter()
         .any(|other| share(&other.value) != share(main))
     {
-        reasons.push("flight, pauses and distance are the same for all its movement profiles");
+        reasons.push(ALIKE);
     }
     for (pattern, [profile, weight]) in patterns.iter().zip(PROFILES) {
         let changes = pattern_records(&pattern.value, movement);
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
-        let reason = "Aimbeast may choose directions and pauses in another way";
-        report.add_value(pattern, Some(target), &[reason]);
+        let mut reasons = vec!["Aimbeast may choose directions and pauses in another way"];
+        if pattern.value.wall_delay.is_some() {
+            reasons.push("it turns around shortly before a wall in Aimbeast, not at the wall");
+        }
+        report.add_value(pattern, Some(target), &reasons);
         records.push((profile, text(&name)));
         records.push((weight, number(pattern.value.weight)));
     }
     let several = patterns.len() > 1;
+    if patterns.iter().any(|other| other.value.turns != main.turns) {
+        reasons.push("it turns around at every change of its movement profile or at none");
+    }
+    let looks = main.wall_delay.is_some() || main.distance.is_some();
+    if main.wall_delay.is_none() && main.distance.is_some() {
+        reasons.push("it also turns around before a wall, like every Aimbeast bot with a distance");
+    }
     let in_order = several && bot.patterns_in_order;
     records.extend([
         ("EnableBotMovement?", Value::Bool(true)),
@@ -78,6 +101,8 @@ pub(super) fn write(
             "RandomizeProfileOnSpawn?",
             Value::Bool(several && !in_order),
         ),
+        ("FinishDodgeBeforeSwap?", Value::Bool(!main.turns)),
+        ("DisableWallDetection?", Value::Bool(!looks)),
         ("SwapProfileTimeMin", number(bot.pattern_time.min)),
         ("SwapProfileTimeMax", number(bot.pattern_time.max)),
     ]);
@@ -118,14 +143,6 @@ fn shared_records(
 ) -> Vec<NamedValue> {
     let mut records = Vec::new();
     let mut pause = pattern.sideways.unwrap_or_default().pause;
-    if let Some(distance) = pattern.distance {
-        reasons.push("how it keeps its distance to the player is an estimate");
-        records.extend([
-            ("KeepDistanceFromPlayer?", Value::Bool(true)),
-            ("DistanceFromPlayerMin", number(distance.min)),
-            ("DistanceFromPlayerMax", number(distance.max)),
-        ]);
-    }
     if let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) {
         if pause.max == 0.0 {
             pause = swing.pause;
@@ -146,20 +163,16 @@ fn shared_records(
         ]);
     }
     if let (Some(jetpack), Some(jumps)) = (movement.jetpack, pattern.jumps) {
-        reasons.push("how the jetpack starts and stops is an estimate, and its fuel never ends");
-        let Jumps { interval, chance } = jumps;
-        records.extend([
-            ("Fly System", text("JETPACK")),
-            ("JetpackActivationIntervalMin", number(interval.min)),
-            ("JetpackActivationIntervalMax", number(interval.max)),
-            ("JetpackActivationChance", number(chance)),
-            ("JetpackForceMin", number(jetpack.acceleration)),
-            ("JetpackForceMax", number(jetpack.acceleration)),
-            ("JetpackTimeToFullForce", number(0.0)),
-            ("JetpackForceDurationMin", number(interval.min)),
-            ("JetpackForceDurationMax", number(interval.max)),
-            ("JetpackMaxSpeed", number(jetpack.speed)),
-        ]);
+        records.extend(jetpack_records(jetpack, jumps));
+        if movement.jump_speed > 0.0 {
+            reasons.push("it does not jump off the ground before its jetpack starts");
+        }
+        if jetpack.air_control != movement.air_control {
+            records.extend([
+                ("JetpackOverrideAirControl", Value::Bool(true)),
+                ("JetpackAirControl", number(jetpack.air_control)),
+            ]);
+        }
     }
     if pause.max > 0.0 {
         records.extend([
@@ -169,6 +182,74 @@ fn shared_records(
         ]);
     }
     records
+}
+
+/// Returns the records of a jetpack. A bot in the model decides again after each
+/// interval whether it is on, so in the game it starts by that chance, and else
+/// stops (docs/porting-open-questions.md, question 8).
+fn jetpack_records(jetpack: Jetpack, Jumps { interval, chance }: Jumps) -> [NamedValue; 12] {
+    let longest = interval.max.max(SHORTEST_JUMP);
+    [
+        ("Fly System", text("JETPACK")),
+        ("JetpackActivationIntervalMin", number(interval.min)),
+        ("JetpackActivationIntervalMax", number(longest)),
+        ("JetpackActivationChance", number(chance)),
+        ("JetpackDeactivationChance", number(1.0 - chance)),
+        ("JetpackForceMin", number(jetpack.acceleration)),
+        ("JetpackForceMax", number(jetpack.acceleration)),
+        ("JetpackTimeToFullForce", number(0.0)),
+        ("JetpackForceDurationMin", number(interval.min)),
+        ("JetpackForceDurationMax", number(longest)),
+        ("JetpackMaxSpeed", number(jetpack.speed)),
+        ("JetpackRandomizeForce", Value::Bool(false)),
+    ]
+}
+
+/// Returns the records for the distance that a bot keeps. One that left it
+/// crosses all of it before it turns around, or stops at once if it has no own
+/// movement ahead and back. So it only gets the part that it reaches from the end
+/// where it starts (docs/porting-open-questions.md, question 6).
+fn distance_records(
+    pattern: &Pattern,
+    distance: Range,
+    movement: &Movement,
+    start: Option<Range>,
+    reasons: &mut Vec<&'static str>,
+) -> [NamedValue; 3] {
+    if distance.min < distance.max {
+        reasons.push(if pattern.forward.is_some() {
+            "once it has left its distance, Aimbeast moves it from one end of its distance to the other, whatever its times are"
+        } else {
+            "Aimbeast moves it back to its distance in short pushes, which takes longer"
+        });
+    }
+    let swing = pattern.forward.unwrap_or_default();
+    let speed = speed_ahead(movement.speed, pattern.sideways.map(|_| 1.0));
+    let reach = |time: Range| speed * time.mean().max(NOTICE);
+    let Range { min, max } = distance;
+    let kept = match start {
+        Some(start) if start.min >= max => Range::new(min.max(max - reach(swing.there)), max),
+        Some(start) if start.max <= min => Range::new(min, max.min(min + reach(swing.back))),
+        _ => distance,
+    };
+    [
+        ("KeepDistanceFromPlayer?", Value::Bool(true)),
+        ("DistanceFromPlayerMin", number(kept.min)),
+        ("DistanceFromPlayerMax", number(kept.max)),
+    ]
+}
+
+/// Returns how fast a bot moves ahead or back. If it moves sideways at the same
+/// time, the factor is how far it moves ahead for each part of that.
+fn speed_ahead(speed: f64, factor: Option<f64>) -> f64 {
+    factor.map_or(speed, |factor| speed * factor / factor.hypot(1.0))
+}
+
+/// Tells whether a bot moves ahead and back without a pause when it left its
+/// distance: by its own pattern, or because it never reaches a single distance.
+fn is_forced(pattern: &Pattern) -> bool {
+    let is_single = |distance: Range| distance.min == distance.max;
+    pattern.forward.is_some() || pattern.distance.is_some_and(is_single)
 }
 
 /// Returns the records of a movement profile.
@@ -190,7 +271,7 @@ fn pattern_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
         ("BackMinTime", number(forward.back.min)),
         ("BackMaxTime", number(forward.back.max)),
         ("ForcedLR?", Value::Bool(pattern.sideways.is_some())),
-        ("ForcedFB?", Value::Bool(pattern.forward.is_some())),
+        ("ForcedFB?", Value::Bool(is_forced(pattern))),
     ];
     if let (Some(jumps), None) = (pattern.jumps, movement.jetpack) {
         let timer = jumps.interval.mean().max(SHORTEST_JUMP);

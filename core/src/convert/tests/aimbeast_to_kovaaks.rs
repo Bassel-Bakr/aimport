@@ -398,14 +398,13 @@ fn records_without_equivalent_are_reported() {
             "0.5",
             "no effect in the game",
         ),
-        ("SpawnCollisionHandling", text("X"), "X", "how bots spawn"),
+        ("SpawnCollisionHandling", text("X"), "X", "inside something"),
         (
             "CustomSpawnDelay",
             Value::Float(2.0),
             "2",
             "no effect without",
         ),
-        ("FixedHFOVRange?", Value::Bool(true), "true", "view"),
         ("HFOVRangeMin", Value::Float(98.0), "98", "no effect"),
         ("Difficulty", text("HARD"), "HARD", "only describes"),
         (
@@ -420,6 +419,26 @@ fn records_without_equivalent_are_reported() {
         let source = format!("{name}={shown}");
         assert_entry(&report, &source, Outcome::NotConverted, reason);
     }
+}
+
+/// Both games limit the same horizontal angle, so it is copied. Without the
+/// switch it has no effect.
+#[test]
+fn field_of_view_is_copied() {
+    let keys = ["LockFOVRange", "LockedFOVMin", "LockedFOVMax"];
+    let (document, report) = convert(&[
+        ("FixedHFOVRange?", Value::Bool(true)),
+        ("HFOVRangeMin", Value::Float(98.0)),
+        ("HFOVRangeMax", Value::Float(103.5)),
+    ]);
+    let found = keys.map(|key| value(&document, key));
+    assert_eq!(found, ["true", "98.0", "103.5"]);
+    assert_eq!(value(&document, "LockedFOVScale"), "Clamped Horizontal");
+    assert_entry(&report, "FixedHFOVRange?=true", Outcome::Converted, "");
+    assert_entry(&report, "HFOVRangeMin=98", Outcome::Converted, "");
+    let (document, _) = convert(&[("FixedHFOVRange?", Value::Bool(true))]);
+    let found = keys.map(|key| value(&document, key));
+    assert_eq!(found, ["true", "90.0", "120.0"]);
 }
 
 /// Defaults are counted, in both spellings of a record.
@@ -484,9 +503,11 @@ fn names_are_copied() {
     ] {
         assert_entry(&report, source, Outcome::Approximated, reason);
     }
-    for source in ["CharacterProfile=V1.5", "Map=A.bc", "Bots=X;1;y;x;1"] {
+    for source in ["CharacterProfile=V1.5", "Map=A.bc"] {
         assert_entry(&report, source, Outcome::Converted, "");
     }
+    let reason = "blocks the spawn points";
+    assert_entry(&report, "Bots=X;1;y;x;1", Outcome::Approximated, reason);
 }
 
 /// Bots appear at random by their weight, or in their order. Unusable weights

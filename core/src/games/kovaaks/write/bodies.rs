@@ -20,6 +20,8 @@ pub(super) struct Role<'a> {
     pub weapons: &'a [String],
     /// Time before a spawn.
     pub respawn_delay: Range,
+    /// Radius around other characters in which it does not appear.
+    pub free_radius: f64,
     /// Whether hits on the body do nothing.
     pub only_headshots: bool,
     /// Whether the character can crouch.
@@ -44,6 +46,7 @@ pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
         ("WeaponProfileNames", weapons.join(";")),
         ("MinRespawnDelay", delay(role.respawn_delay.min)),
         ("MaxRespawnDelay", delay(role.respawn_delay.max)),
+        ("BlockedSpawnRadius", format_number(role.free_radius)),
         ("CameraOffset", vector([0.0, 0.0, character.eye_height])),
         ("HeadshotOnly", role.only_headshots.to_string()),
         ("CanCrouch", role.can_crouch.to_string()),
@@ -92,7 +95,7 @@ fn hitbox(hitbox: &Hitbox) -> Vec<Pair> {
             ["ProjBBHeadRadius", "ProjBBHeadOffset"],
         ] {
             pairs.push((radius, format_number(head.radius)));
-            pairs.push((offset, format_number(head.offset)));
+            pairs.push((offset, format_number(head.offset - head.radius)));
         }
     }
     pairs
@@ -132,6 +135,10 @@ fn movement(movement: &Movement) -> Vec<Pair> {
             ("HasJetpack", true.to_string()),
             ("JetpackThrust", format_number(jetpack.acceleration)),
             ("JetpackMaxZVelocity", format_number(jetpack.speed)),
+            (
+                "JetpackAirControlWithThrust",
+                format_number(jetpack.air_control),
+            ),
             ("JetpackActivationDelay", format_number(SHORTEST_DELAY)),
             ("JetpackFullFuelTime", format_number(ENDLESS)),
             ("JetpackFuelIncPerSec", format_number(ENDLESS)),
