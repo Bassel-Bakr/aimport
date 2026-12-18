@@ -633,13 +633,16 @@ The helpers only push near the floor, the ceiling and the walls.
 
 | Target | Scenarios |
 |---|---|
-| has a jetpack, and sinks without the pushes | 68 |
-| has a jetpack, and stays up without them | 6 |
-| jumps again in the air, such as VT Pasu | 16 |
+| has a jetpack, and sinks without the pushes | 66 |
+| has a jetpack, and rises without them (Leisphere) | 4 |
+| jumps again in the air, such as VT Pasu and Pasu Revosect | 20 |
 | has no lift of its own, and is only pushed sideways | 3 |
 
-A jetpack stays up by itself if `JumpFrequency * JetpackThrust >= Gravity * 980`. In the long run the
-pushes make up for the difference, because the target neither rises nor sinks for ever.
+Whether a jetpack stays up by itself depends on more than `JumpFrequency * JetpackThrust` and
+`Gravity * 980`, because the speed has two limits: `JetpackMaxZVelocity` up and `TerminalVelocity`
+down. RawControlSphere rises at 200 cm/s at most and falls at up to 800, so it sinks at 294 cm/s in
+the mean, although its jetpack is strong enough (0.30 against 0.27). Without a floor and a ceiling, it
+needs a chance of 0.50 to stay at one height, and the VT scenarios need 0.51 to 0.61 (simulated).
 
 **Simulated, not measured** (240 frames per second, only vertical, helpers right above and below the
 target): VT Controlsphere Intermediate S5 goes up for 4.3 s and down for 3.4 s at 300 cm/s in the
