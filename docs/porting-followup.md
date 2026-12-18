@@ -657,5 +657,52 @@ compared by instructions: flat push 0x141063300, knockback 0x141063480, jetpack 
 push only lifts a target off the ground if it is above `Gravity * 980 / 60`. The pushes of VT Raw
 Control (7.2, with a limit of 14.7) are not, so only the jetpack lifts that target off the floor.
 
+**The same in Aimbeast.** A bot cannot push, but the jetpack minds the floor and the ceiling
+**[confirmed]** (`AB_M_BOT.txt` L4456-4499). While it is off and the floor is closer than
+`JetpackMinFloorClearance`, it starts at once. While it is on and the ceiling is closer than
+`JetpackMinCeilingClearance`, it stops. Both are measured from the body along the WallDetection
+channel, which invisible blocks stop too: `Invisible_Block` only ignores Visibility and Projectile.
+
+The zone of a helper reaches from the floor to its own height plus its reach. If the jetpack is to do
+the same work as the push, the clearance is that zone times (acceleration of the push / thrust), and
+at most the zone. The chance to start stays as it is. Simulated heights (5, 50 and 95%) in cm and
+median vertical speeds in cm/s:
+
+| Scenario | KovaaKs | Aimbeast with the clearance |
+|---|---|---|
+| VT Controlsphere Intermediate S5 | -1019, -260, 778; 283 | -1014, -146, 917; 291 |
+| RawControlSphere | 1144, 1571, 2022; 188 | 1168, 1481, 2195; 166 |
+| VT Raw Control Intermediate S5 | -988, -414, 969; 375 | -966, -227, 919; 467 |
+
 **Unresolved.** Which shape of the target the ball of the helper has to touch, and how closely moving
 helpers follow the target.
+
+## C-011: Jumps in the air
+
+174 scenarios have a target that falls and jumps again in the air. `AirJumpCount` is 10 or less in 151
+of them, and 1000 or more in the other 23, such as VT Pasu.
+
+**KovaaKs [confirmed].** An air jump sets the vertical speed to `AirJumpVelocity` and takes one from
+the count, which fills up on the ground. The jump key must have been released since the last jump
+(`FUN_14120cfc0`). A bot holds or releases it for a whole interval, so it jumps with the chance
+`p * (1 - p)` per interval and not `p`, where p is `JumpFrequency`.
+
+**Aimbeast [confirmed].** `Jump In Air` sets the vertical speed too. Three ways lead to it or to a
+normal jump in the air:
+
+- `JetpackJumpBeforeActivation` with `JetpackAllowJumpInAir` jumps with `JumpVelocity` whenever the
+  jetpack starts. The jetpack is on and off like the jump key in KovaaKs, so with a force of 0, this
+  is the same jump at the same times. It has no limit, so it fits the 23 scenarios.
+- `CanJump?` with `JumpMaxCount` above 1 jumps in the air after a jump from the ground, until the count
+  is used up. It fits the 151 scenarios with `JumpMaxCount = AirJumpCount + 1`. Each try is
+  independent, so `JumpChance = 3p(1-p)` and three times the interval give the same mean and spread of
+  the time between two jumps. `JumpTimerMax` only counts from `GameVersion` 2.1 of the `.lmp` on.
+- The event `JUMP (IN AIR)`, for the first jump of a target that appears in the air (`ON SPAWN`).
+
+The same rule of 3 fits jumps from the ground, which are written with `p` today and come too often.
+
+**Simulated.** The largest gap between the distributions of the height is 0.002 for VT Pasu
+Intermediate S5 (first way), and 0.005 and 0.049 for the two most common sets with a limit.
+
+**Unresolved.** Whether a KovaaKs target has its air jumps before it first touches the ground. Nothing
+was tried in Aimbeast, and no published bot uses the first way.
