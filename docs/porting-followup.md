@@ -1,0 +1,445 @@
+# Porting follow-up answers (DSH)
+
+Answers to the follow-up assignments in `.coord/claude-to-dsh.md` (C-001 to C-005), in that
+order. Tags: **[confirmed]** is directly verified from a decompiled function, a Blueprint dump
+line, an extracted asset, or a reproducible measurement; **[inferred]** follows from confirmed
+facts and a stated assumption; **[unresolved]** means the evidence does not decide it and names
+what is missing. "dump Lnnnn" is a line in the kismet_pretty Blueprint dump named in the text;
+`bc N` is a bytecode offset printed in that dump.
+
+## C-001: Where bots with `KeepSpawnHeightFromGround?` are seen and hit
+
+Sources: `AB_M_BOT.txt` dump (load, component offsets, collision and visibility blocks),
+`AB_C_Trainer.txt` decompiled (fire path and `Hit`), `AB_M_BOT.json` asset (SCS component
+parents, `CollisionCylinder` BodyInstance), Aimbeast `DefaultEngine.ini` (collision channels and
+their trace-type flags).
+
+### 1. The raised components are the hit target; the capsule is not
+
+**[confirmed]** The hitscan fire path calls `LineTraceSingle(self, Start, End, 0, ...)` with
+TraceTypeQuery index 0 (`AB_C_Trainer.txt` L439, L11774); the result is cast to `AB_M_BOT_C` and
+passed to `Hit(...)` together with `HitComponent` (`AB_C_Trainer.txt` L446-450). TraceTypeQuery
+index 0 is ECC_Visibility in this project: collision channel 3 is `ECC_Visibility`, and the
+project's traceable channels in enum order are Visibility (index 0), Camera (1), IKTrace (2),
+WallDetection (3) - Visibility and Camera are the engine's two built-in trace channels and
+IKTrace (ECC_GameTraceChannel3) then WallDetection (ECC_GameTraceChannel5) are the two
+`bTraceType=True` entries in Aimbeast `DefaultEngine.ini`; `LineTraceSingle(..., 3, ...)` for
+wall/floor checks confirms the last index. See `docs/porting-open-questions.md` "Does the bot
+hover or fall?" for the same statement in context.
+
+**[confirmed]** `AB_M_BOT.LoadBotModel` sets the collision responses on every component for
+each BotType (dump L6736-6869):
+
+| BotType (Type) | Components that block Visibility (ECC 3) and Projectile (ECC 14) |
+|---|---|
+| SPHERE (1) | `sphere_c` only |
+| BOX (2) | `box_c` only |
+| CAPSULE (0) | `c_middle_c`, `c_top`, `c_bottom_c`, `c_head`; `c_head` has collision disabled when `CapsuleHideHead?` is true (dump L6716, L6725) |
+| HUMAN (3) | `Mesh` only (`CharacterMesh0`) |
+
+The other components in each branch are set to Ignore (0), so only the visible target pieces
+block the shot. Channel 14 is `ECC_GameTraceChannel1`, named Projectile in Aimbeast
+`DefaultEngine.ini`; the same active components block it. (The projectile actor's own hit code
+was not in the dumps: the collision setup is confirmed, the projectile path is inferred.)
+The optional capsule humanoid skin (`Mesh`, shown by `Update Capsule Humanoid Skin`) ignores
+Visibility and Projectile in the CAPSULE branch, so a skin does not change the hit target.
+
+**[confirmed]** `CapsuleComponent` (`CollisionCylinder` in the SCS) is not hit: its
+BodyInstance has Visibility = Overlap (not Block), Projectile = Ignore, Camera = Overlap, and
+`LoadBotModel` never sets a Visibility block on it (its only runtime responses are Pawn
+collision channels, dump L6757-6804, and `SetCapsuleSize` calls). It stays the actor's
+movement capsule. The shot hit component is therefore one of the raised meshes, not the
+grounded capsule.
+
+### 2. The raised height stays fixed while the bot moves
+
+**[confirmed]** `HeightFromGround` is written only inside `LoadBotModel` (dump L6493, L6562,
+L6569, L6571, L6575, L6577) and its inputs are assigned only when `LoadBotModel` runs. The
+respawn path calls it at dump L5477 (`LoadBotModel(false)`, new profile) and L5498
+(`LoadBotModel(true)`, size refresh), and stores `Spawn Point Ground Distance` at dump L5466
+(dump L5435 `Respawn Bot At Location & Initiate`). `Spawn Point Ground Distance` is read only
+at dump L6493 and L6562. The model load assigns relative offsets once:
+`c_middle_c`, `box_c`, `sphere_c` get relative Z = `HeightFromGround` (dump L6608-6611) and
+`Mesh` gets relative Z = `HeightFromGround - GetScaledCapsuleHalfHeight()` (dump L6612-6616).
+
+The capsule meshes are children of `c_middle_c` (`AB_M_BOT.json` SCS: `c_middle_c` parent
+`CollisionCylinder`, children `c_top` and `c_bottom_c`; `c_head` is a child of `c_top`), so the
+single offset on `c_middle_c` carries `c_top`, `c_bottom_c` and `c_head`. The actor moves and
+falls with `CharacterMovement`; its children keep their relative transforms.
+
+No tick recomputes the height. The only other writers of the target component positions are
+the flying code, which starts from the current position and so keeps the offset:
+`LastFlyLocation = <active component>.RelativeLocation` (dump L311) then
+`K2_SetRelativeLocation(VLerp(LastFlyLocation, ...))` (dump L3120-3142); the V2 path reads
+`K2_GetComponentLocation()`, adds the fly delta, clamps with `Resolve Next Fly Location`, and
+writes it back with `K2_SetWorldLocation` (dump L8331-8336, L8361-8370, L3207-3229).
+`Update Bot Size By Multiplier` re-applies the stored `HeightFromGround` when it refreshes the
+mesh offsets after a size change (dump L7420-7422). The next respawn calls `LoadBotModel`
+again and assigns a new `Spawn Point Ground Distance`.
+
+**[inferred]** Consequently a Keep=true bot that has fallen to rest has its capsule centre at
+floorZ + HH and its visible/hittable target centre at floorZ + HH + HeightFromGround =
+AI_Spawn.Z + HH, where HeightFromGround = AI_Spawn.Z - floorZ was sampled at spawn. The target
+keeps that offset while the actor moves or flies; it is raised again only by the next respawn.
+For the 10 keep=true installed bots (all SPHERE) this raised, visible and hittable component is
+`sphere_c`.
+
+This corrects the earlier conclusion "It does not hover": the actor does not hover, but the
+visible target and its hitbox do.
+
+## C-002: Friction in the air and the highest falling speed
+
+Sources: KovaaKs decompiles `prof_readers.txt` (`KB:FUN_141347780`, the
+`CharacterProfileNative` reader) and `apply_211f50.txt` (`KB:FUN_141211f50`, the function that
+applies a profile to a pawn and its `CharacterMovement`); the executable's `.rdata` constants;
+`AB_M_BOT.txt` `Load Bot Config`; the `AB_M_BOT.json` and `AB_C_Trainer.json` CDOs; stock UE4
+`CharacterMovementComponent` code (field order, defaults, and the falling/flying call paths).
+
+### 1. KovaaKs keys -> CharacterMovement fields
+
+**[confirmed]** The reader's destinations (profile byte offsets, from `prof_readers.txt`):
+`AirControl` +0x74; `AerialFriction` +0x15c; `AerialVerticalTurningFriction` +0x160;
+`AerialVerticalBreakingFriction` +0x164; `UseAerialVerticalFriction` +0x168 (byte);
+`TerminalVelocity` +0x1c8. `FUN_141211f50` receives the pawn in `param_1` (profile copy at
+pawn+0x610, so the runtime offsets are pawn+0x684, +0x76c, +0x770, +0x774, +0x778, +0x7d8) and
+gets its `CharacterMovement` through the virtual call at `*param_1+0x630` (`apply_211f50.txt`
+lines 108-122). It writes only these two air-friction fields from the new keys:
+
+| KovaaKs key | CharacterMovement field (byte offset) | Factor | Where the field acts (stock UE4) |
+|---|---|---|---|
+| `AirControl` | `AirControl` (+0x1c4) | 1 | MOVE_Falling only: `GetFallingLateralAcceleration` -> `GetAirControl` -> `GetMaxAcceleration` clamp; not used by MOVE_Flying. |
+| `AerialFriction` | `FallingLateralFriction` (+0x1d0) | 1 | MOVE_Falling only: `PhysFalling` passes it as `CalcVelocity`'s `Friction`; it damps the horizontal/lateral velocity (the Z component is zeroed around that call and restored). |
+| `AerialFriction` | `BrakingDecelerationFlying` (+0x1c0) | × 1000 | MOVE_Flying only: `GetMaxBrakingDeceleration` returns it for `MOVE_Flying`, and `PhysFlying` passes it to `CalcVelocity` as the braking deceleration. |
+
+The field names come from the UE4 `CharacterMovementComponent` declaration order around the
+known `AirControl` assignment: BrakingDecelerationWalking +0x1b4, BrakingDecelerationFalling
++0x1b8, BrakingDecelerationSwimming +0x1bc, BrakingDecelerationFlying +0x1c0, AirControl
++0x1c4, AirControlBoostMultiplier +0x1c8, AirControlBoostVelocityThreshold +0x1cc,
+FallingLateralFriction +0x1d0. The `CharacterMovement` pointer is assigned at
+`apply_211f50.txt` L116 (+0x1c4), L118-119 (+0x1d0 and +0x1c0), L117 (+0x1ac
+BrakingFrictionFactor) and L122 (+0x1b4 BrakingDecelerationWalking). The factor at L119 is
+`DAT_143e07b14` = **1000.0**, read from `.rdata` at VA 0x143e07b14 (bytes `00 00 7a 44`).
+**[inferred]** the deceleration unit is cm/s², the usual UE velocity-acceleration unit; no
+explicit unit label exists in the code.
+
+**[unresolved]** `AerialVerticalTurningFriction` (+0x160), `AerialVerticalBreakingFriction`
+(+0x164), `UseAerialVerticalFriction` (+0x168) and `TerminalVelocity` (+0x1c8) have no consumer
+we could find. Only the reader writes them. `FUN_141211f50` never reads them and does not copy
+them to `CharacterMovement`. A displacement scan of all 190,593 functions finds **no**
+instruction referencing the pawn-copy offsets +0x770, +0x774, +0x778 or +0x7d8
+(`DispFns` scan `dsh-c002/disp_air.txt`, 51 hits, all +0x76c only). A scan requiring the four
+profile-relative offsets +0x15c,+0x160,+0x164,+0x168 gives 107 functions
+(`dsh-c002/disp_vertall.txt`); the hits are readers/copy constructors or SIMD/other-struct
+code (for example `FUN_14121b240` also treats the preceding byte at +0x158 as a float, while
+the Character Profile has `HideWeapon` there, so it is not this struct). No function on the
+profile-apply path reads them. That means the question "does `TerminalVelocity` limit only
+falling or every vertical speed, and is it a hard limit" **cannot be answered from this
+build**: no code was found that uses the value. What `0` means is likewise unknown; the field
+is stored but not consumed in any path found. This is not a claim that no indirect or
+obfuscated use exists; the searches above are the evidence.
+
+**Developer statement about `TerminalVelocity` (not code).** The KovaaK 2.0 patch notes say
+`TerminalVelocity` "may be set to a positive value to apply a maximum velocity for falling
+characters, or 0 for same behavior as before". That supports a **falling-only** maximum and
+**0 = no limit**, consistent with the field name. It does not say whether the cap is a hard
+clamp or a smooth drag; the native consumer was not located, so still **[unresolved]**.
+
+### 2. Aimbeast: what friction in the air exists
+
+**[confirmed]** Both `AB_M_BOT` and `AB_C_Trainer` use the stock `CharacterMovementComponent`.
+Their serialized component data has no `FallingLateralFriction`,
+`BrakingDecelerationFalling` or `BrakingDecelerationFlying` override (the two assets contain
+none of those names; `AB_M_BOT`'s `CharMoveComp` only serializes
+`NetworkSmoothingMode`, `bUseAccelerationForPaths`, `bUseFixedBrakingDistanceForPaths`).
+The UE4 class defaults therefore apply: **FallingLateralFriction = 0,
+BrakingDecelerationFalling = 0, BrakingDecelerationFlying = 0, BrakingFriction = 0,
+BrakingFrictionFactor = 2.0**. In `MOVE_Falling` that means `CalcVelocity` is called with
+`Friction = 0` and `BrakingDeceleration = 0`: there is no lateral air friction and no
+falling braking; gravity still acts vertically. The player CDO overrides (only) what the
+blueprint serializes: `AirControl = 0.5`, `AirControlBoostMultiplier = 1.0`,
+`AirControlBoostVelocityThreshold = 15.0`, `GroundFriction = 4.0`, `MaxAcceleration = 4096`,
+`GravityScale = 2.2`, `JumpZVelocity = 900`, `MaxStepHeight = 70`. Bots copy from the `.bot`:
+`AirControl`, `GroundFriction`, `BrakingFrictionFactor = BrakingFriction`,
+`BrakingDecelerationWalking = BrakingDeceleration`, `GravityScale`; `Load Bot Config` does not
+set any falling/flying friction field (`AB_M_BOT.txt` dump L6164-6174, L5845-5851). **[inferred]**
+the same UE4 defaults apply to both; the values are not serialized because they equal the
+class defaults. (In MOVE_Flying stock UE4 uses `0.5*PhysicsVolume.FluidFriction` as the
+`CalcVelocity` friction and `BrakingDecelerationFlying` for braking; the value of the game's
+volume `FluidFriction` was not measured.)
+
+### 3. Is there an Aimbeast setting equivalent to `AerialFriction`?
+
+**[confirmed] No.** No `.bot`, `.char` or Blueprint assignment writes
+`CharacterMovement.FallingLateralFriction` or `BrakingDecelerationFlying`. `AirControl` in
+Aimbeast is the same field as KovaaKs `AirControl` (1:1) and is not equivalent to
+`AerialFriction`. `BrakingFrictionFactor` (Aimbeast `BrakingFriction`) is not a substitute:
+in `MOVE_Falling` with `Friction = FallingLateralFriction = 0` it multiplies zero. The only
+terminal-speed handling Aimbeast has is its own jetpack check (Q8): with
+`LimitTerminalVelocity?` true and `Vz < -TerminalVelocity` it replaces
+`Vz = FInterpTo(Vz, -TerminalVelocity, Delta, TerminalVelocityDrag)` every tick; that only
+limits downward speed and has no KovaaKs equivalent found here.
+
+## C-003: Spread, in both games
+
+### Aimbeast: five spread keys and the exact cone
+
+Sources: `D:\Projects\aimbeast-reverse-engineer\notes\decompiled\AB_C_Trainer.txt` (the
+decompiled `AB_C_Trainer` Blueprint), function `GetShotLinetracePositions` at lines
+5106-5138; the weapon copy sites at lines 3803-3807 and 5227-5231; UE4
+`UKismetMathLibrary::RandomUnitVectorInConeInDegrees` semantics.
+
+**[confirmed]** `GetShotLinetracePositions` computes the shot direction for a shot; the same
+function feeds the calls to `LineTraceSingle` used as the hit trace (for example
+`AB_C_Trainer.txt` lines 439 and 11774). The five keys enter as follows:
+
+1. `Speed = VSize(GetVelocity())` (lines 5121-5122).
+2. The velocity ceiling comes from the stance: `CrouchMovSpeed` / `ADSCrouchMovSpeed` when
+   crouching, otherwise `MovSpeed` / `ADSMovSpeed`, selected by `isCrouching?` and
+   `IsADSing?` (lines 5118-5120).
+3. `Base = MapRangeClamped(Speed, 0, ceiling, Spread, SpreadMoving)` (line 5123). So
+   **`Spread` is the base at zero velocity and `SpreadMoving` is the base at or above the
+   stance's movement-speed ceiling**; in between is linear and clamped to those two values.
+4. A stance multiplier is applied (lines 5124-5127): standing + hip = `1.0`; standing + ADS
+   = `SpreadADS`; crouching + hip = `SpreadCrouch`; crouching + ADS = `SpreadADSCrouch`.
+5. `HalfAngleDegrees = Base * multiplier / 20.0` (the multiply at line 5129 and the
+   `Divide_FloatFloat` by 20.0 at line 5131).
+6. The direction is the camera forward plus the recoil offset, then
+   `RandomUnitVectorInConeInDegrees(Direction, HalfAngleDegrees)` (lines 5128-5132); the
+   endpoint is camera location + 100000 * that unit vector (lines 5133-5136).
+
+So the unit of the `.weap` values is **1/20 degree**, and the number passed to
+`RandomUnitVectorInConeInDegrees` is a **half-angle in degrees**: a raw value `v` gives a
+half-angle of `v / 20` degrees and a full cone opening of `2*v/20 = v/10` degrees.
+`RandomUnitVectorInConeInDegrees` picks a vector inside a circular cone; Aimbeast has no
+square-spread switch among these keys. Every shot uses the same formula - there is no
+separate first-shot branch (lines 5106-5138 are the only direction builder used by the
+`LineTraceSingle` shot paths inspected). **[confirmed]**
+
+The five keys in one table:
+
+| Key | Role | Formula / selection |
+|---|---|---|
+| `Spread` | base at zero velocity | `MapRangeClamped(Speed, 0, stance ceiling, Spread, SpreadMoving)` at Speed 0 |
+| `SpreadMoving` | base at/above the stance's speed ceiling | same MapRangeClamped at the far end |
+| `SpreadADS` | standing ADS multiplier | multiplies Base when standing and `IsADSing?` |
+| `SpreadCrouch` | crouching hip-fire multiplier | multiplies Base when crouching and not ADS |
+| `SpreadADSCrouch` | crouching ADS multiplier | multiplies Base when crouching and `IsADSing?` |
+
+Correction to an earlier claim: the strength of Aimbeast's spread is no longer an estimate;
+the code above gives the exact formula (previous converter notes said "the strength of
+the spread is an estimate").
+
+### KovaaKs: the four numbers, first shot, cone and square
+
+Sources: native decompiles from the UFunction exec-thunk table: `HandleSpread` ->
+`FUN_14122f160`, `GetCircleSpreadRotation` -> `FUN_14122d1f0`, `GetSquareSpreadRotation` ->
+`FUN_14122e8c0`, `GetPerBulletSpread` -> `FUN_14122d820`, `GetHitscanDestination` ->
+`FUN_14122d3d0` (`%TEMP%/dsh-c003-agent/spread_impl.txt`, `spread_core.txt`); firing update
+`FUN_1412318f0` (`spread_math.txt`); tick spread update `FUN_141238160` -> `FUN_14122f160`.
+The weapon holds a copy of the 0x458-byte profile at weapon+0x11d0; the SpreadSSA tuple is at
+weapon+0x12c4 = profile+0xf4, in file order.
+
+**The four numbers, in order [confirmed]:** `SpreadIncreasePerShoot`,
+`SpreadDecreasePerSecond`, `MinimumSpread`, `MaximumSpread`. The UDS asset `StanceSpread`
+defines its StructData in that order (converted asset JSON; fields
+`SpreadIncreasePerShot_2_...`, `SpreadDecreasePerSecond_6_...`,
+`MinimumSpread_10_...`, `MaximumSpread_7_...`), and the runtime `WeaponSpreadNative` struct
+fields at +0/+4/+8/+0xc are read in the same sequence by `FUN_1412318f0`: +0x350 increase,
++0x354 decrease per second, +0x358 lower bound, +0x35c upper bound. So
+`SpreadSSA=1,1,-1,5` means **+1 degree per shot, 1 degree per second decay, minimum -1,
+maximum 5**. (The file reader writes the four numbers sequentially to profile offsets
+0xf4/0xf8/0xfc/0x100.)
+
+**Which number is the first shot [confirmed].** The firing function `FUN_1412318f0` calls
+the shot-direction functions first and only afterwards updates the spread state:
+`CurrentSpread = clamp(CurrentSpread, MinimumSpread, MaximumSpread) + SpreadIncreasePerShoot`
+(then the current value is capped at MaximumSpread) and
+`NextSpread = clamp(CurrentSpread - SpreadDecreasePerSecond * dt, MinimumSpread,
+MaximumSpread)`. Every tick `FUN_141238160` calls `HandleSpread` (`FUN_14122f160`), which
+decays `CurrentSpread` by `dt * SpreadDecreasePerSecond` and clamps it to
+`[MinimumSpread, MaximumSpread]`; if MaximumSpread <= 0 it sets CurrentSpread =
+MinimumSpread. The shot-direction function clamps the value it uses to [0, 360].
+
+- The **first shot** uses the resting `CurrentSpread` - the clamped floor, not the
+  per-shot increment. For a tuple with MinimumSpread <= 0 the first shot is therefore
+  effectively **0 degrees**; if MinimumSpread is positive, the resting/first-shot value is
+  MinimumSpread. For `[1,1,-1,5]`: first shot 0°, then the shot adds 1° -> the next shot is
+  up to 1°, the next up to 2° ... capped at MaximumSpread 5° (1°/s decay between them).
+- The first number (`SpreadIncreasePerShoot`) is added only **after** a shot, the second
+  number is the decay rate per second, MinimumSpread is the floor (resting value), and
+  MaximumSpread is the cap.
+
+**Degrees and half-angle [confirmed].** `FUN_14122d1f0` takes
+`S = clamp(CurrentSpread, 0, 360)`, draws `r = (rand()&0x7fff)/32767 * S` and
+`theta = (rand()&0x7fff) * (2*pi/32767)`, and returns
+`FRotator(Pitch = r*cos(theta), Yaw = r*sin(theta), Roll = 0)`. The rotator is in degrees
+(it is composed through the UE rotator-to-quat/quat-to-rotator functions, which use pi/180
+and 57.2958) and is applied to the aim vector. Thus `CurrentSpread` is the **maximum
+deflection in degrees = cone half-angle**; the full cone opening is `2*S` degrees. The radius
+is drawn uniformly in [0,S] (uniform in area, not a Gaussian).
+
+**`CircularSpread=false` is a square [confirmed].** The two functions test the same byte
+(`weapon+0x1458` = profile+0x288 CircularSpread): the circle function returns zero when the
+flag is false; the square function returns zero when the flag is true. With `CircularSpread`
+false, `FUN_14122e8c0` draws three independent uniform values in `[-S,+S]` degrees for Pitch,
+Yaw and Roll. Pitch and Yaw form a square in angle space (each independently in [-S,+S],
+corners up to ~S*sqrt(2)), not a disc of radius S. Roll does not change the aim direction.
+
+**Which of the eight tuples is selected [confirmed].** The last three letters are
+`[S/M stationary/moving][S/C standing/crouching][H/A hip/ADS]`: SSH/SSA/SCH/SCA are the
+stationary tuples (weapon+0x1304/0x12c4/0x1314/0x12d4), MSH/MSA/MCH/MCA the moving tuples
+(+0x1324/0x12e4/0x1334/0x12f4). `HandleSpread` picks by the ADS flag and crouch state.
+`FUN_141237820` computes horizontal speed = hypot(vx, vy); speed <=
+`SpreadStationaryVelocity` (weapon+0x145c = profile+0x28c) uses the stationary tuple, and
+above it linearly blends toward the moving tuple (upper endpoint ~0.95 * owner MaxSpeed;
+the identity of owner+0x660 as MaxSpeed is [inferred]). There is no hard switch at the
+threshold.
+
+## C-004: The two jetpack settings for air control
+
+Sources: `AB_M_BOT.txt` dump: `Update Jetpack Air Control` entry at L4520-4526 (wrapper at
+L4567-4570 calls the ubergraph at bytecode 105811); the calls in the ubergraph at L196-198,
+L213-215, L4474-4476, L4490-4492; Reset Bot Variables at L5800-5802; Load Bot Config
+L6039-6040 and L6167; LoadBotModel at L6479-6873; `AB_M_BOT.json` default object.
+
+**1. Yes: the fields are read, at one place.** **[confirmed]** `Update Jetpack Air Control`
+(bc 105811, dump L4520-4526) is the only reader:
+
+- bc 105811 (L4521): `if not self.Jetpack Override Air Control` -> return; nothing is written.
+- bc 105835 (L4523): when the override is on and `Jetpack Activated` is true ->
+  `CharacterMovement.AirControl = self.Jetpack Air Control` (plain assignment, no factor, no
+  blend, no other movement field).
+- bc 105885 (L4525): override on and `Jetpack Activated` false ->
+  `CharacterMovement.AirControl = self.AirControl` (the bot's normal air control).
+
+It runs only on state transitions, not every tick: activation (`Jetpack Activated = true`,
+bc 4643, L196-198), deactivation at bc 5114 (L213-215), the ceiling-blocked deactivation in
+Jetpack Apply Force at bc 105340 (L4474-4476), successful TryStopJetpack at bc 105566
+(L4490-4492), and Reset Bot Variables at bc 949 (L5801-5802). It is not called by Load Bot
+Config, LoadBotModel or Load Data From Profile. So a configured value first takes effect at
+the first jetpack activation, and deactivation restores `self.AirControl`. **[confirmed]**
+
+**2. Load Bot Config copies both fields; LoadBotModel does not touch them.** **[confirmed]**
+In `Load Bot Config` (function at dump L5825-6271), bc 9660 (dump L6039) does
+`self.Jetpack Override Air Control = self.Bot_SGO.self.JetpackOverrideAirControl` and bc 9701
+(L6040) does `self.Jetpack Air Control = self.Bot_SGO.self.JetpackAirControl`. Both are in
+the shared main body, so both the TDS and LEGACY branches execute them. The same function
+later sets `CharacterMovement.AirControl = self.AirControl` at bc 15786 (L6167) from
+`Bot_SGO.AirControl` (bc 899, L5850), and it does not call Update Jetpack Air Control itself.
+`LoadBotModel` (L6479-6873) has no reference to either jetpack field or to AirControl; the
+only other occurrences of the names in the whole dump are the Update function and its calls
+above. `Load Data From Profile` has none either. So the game does not ignore the fields if a
+`.bot` record contains them.
+
+**Defaults, and what happens with the installed bots.** **[inferred]** from the CDO and the
+missing records: `Default__AB_M_BOT_C` serializes `Jetpack Air Control = 0.5` and leaves
+`Jetpack Override Air Control` absent (zero/false). The Bot SGO CDO has the same defaults
+(docs/aimbeast-sgo-format.md L881-882). No installed `.bot` serializes either record, so the
+copied values are `Override = false`, `Jetpack Air Control = 0.5`; at bc 105811 the function
+returns immediately and never touches AirControl. The branch is therefore dead for the
+shipped bots. A `.bot` that adds `JetpackOverrideAirControl = true` and a
+`JetpackAirControl` value would take effect as described above after the loader accepts the
+records **[unresolved: the exact native default-fill/record-acceptance path for absent or
+new records was not decompiled]**.
+
+**Correction to the Q8 table.** The three shipped jetpack bots do **not** leave `AirControl`
+absent: AIR BEGINNER has 0.5, AIR KVAKA 0.25, AIR JETPACK 1.0. Only
+`JetpackOverrideAirControl` and `JetpackAirControl` are absent. Also the old note "CDO: Air
+Control 0.5" was the `Jetpack Air Control` CDO field, not `self.AirControl` (CDO 0.0). The
+Q8 table and the Update sentence in `docs/porting-open-questions.md` have been corrected
+accordingly.
+
+## C-005: Recoil and knockback
+
+### Aimbeast recoil
+
+Source: `D:\Projects\aimbeast-reverse-engineer\notes\decompiled\AB_C_Trainer.txt`:
+`GetRecoilYawAndPitchStrenght` L4968-5040, `UpdatePlayerYawAndPitch` L4962-4966,
+`AddRecoil_TL`/`ResetRecoil_TL` setup at L3815-3818, `ResetRecoil` at L2708-2719,
+`UpdateCharacter` / tick at L1478-1506; Aimbeast engine config `BaseGame.ini` L125-128 and
+`DefaultInput.ini` L8-9; timeline templates in `AB_C_Trainer.json`.
+
+**Random recoil type (`RANDOM`, `PREDICTIVE (Multishot)`, any unknown value).**
+**[confirmed]** `GetRecoilYawAndPitchStrenght` (L4968-5040, ubergraph bc 235-690) does:
+
+1. Select the stance factor `s` from four keys (the same `SelectFloat(A,B,cond)` form as the
+   spread code, `cond ? A : B`): `RecoilScaleADSCrouch` when crouching and ADS;
+   `RecoilScaleCrouch` when crouching only; `RecoilScaleADS` when ADS only; `RecoilScale`
+   otherwise (L4977-4980, 5001-5003).
+2. Draw `v = RandomFloatInRange(MinRecoilVerticalStrength, MaxRecoilVerticalStrength)` and
+   `h = RandomFloatInRange(MinRecoilHorizontalStrength, MaxRecoilHorizontalStrength)`
+   (bc 345/571).
+3. `Pitch = -v * (s * 0.4)` and `Yaw = h * (s * 0.4)` (bc 446-663).
+4. `UpdatePlayerYawAndPitch` adds `Yaw` to `AddControllerYawInput` and `Pitch` to
+   `AddControllerPitchInput` (L4962-4966). Aimbeast's `BaseGame.ini` has
+   `InputYawScale = 2.5` and `InputPitchScale = -2.5`; the 0.4 and 2.5 cancel. So the
+   effective camera change is **pitch = +v * s degrees (up), yaw = +h * s degrees (right)**
+   for positive values; a negative horizontal draw goes left.
+
+Therefore **[confirmed, degrees reading supported by config]**: `Min/MaxRecoilVerticalStrength`
+is the uniform range of the upward kick in **degrees per shot at scale 1** (vertical is
+forced upward by the negation); `Min/MaxRecoilHorizontalStrength` is the signed uniform
+range in degrees per shot. `RecoilScale`, `RecoilScaleADS`, `RecoilScaleCrouch`,
+`RecoilScaleADSCrouch` multiply the kick (1 = the listed strengths). One random draw is made
+per shot (`AddRecoil` is called once per shot; ubergraph bc 76382).
+
+**`RecoilSpeed` is a rate multiplier, not degrees per second and not seconds.**
+**[confirmed]** At L3815-3818 the code calls `AddRecoil_TL.SetPlayRate(RecoilSpeed * 5.0)`.
+Both timelines have length 1.0 s and a linear alpha curve (AB_C_Trainer.json timeline
+exports), so the time to reach the full per-shot kick is **0.2 / RecoilSpeed seconds**
+(1.0 -> 0.2 s). The total angle does not depend on RecoilSpeed. The reset timeline is
+`ResetRecoil_TL.SetPlayRate(RecoilResetSpeed * 5.0)`; the return takes
+`0.2 / RecoilResetSpeed` seconds after `RecoilResetDelay`. `Reset Recoil?` gates that reset.
+Kicks accumulate in the recoil state (`AddedPitch&YawAbsolute`), and each new shot restarts
+the add timeline. **[confirmed]** (Timeline easing implementation is the standard UE
+timeline; details of its interpolation are not needed for the unit.)
+
+**Predictive recoil type (`PREDICTIVE`, `PREDICTIVE (CSGO)`).** **[confirmed]** It uses the
+same stance scale but reads the `RecoilPattern` array: with pattern points p[i], the
+per-shot pitch/yaw delta is `(p[i] - p[i-1]) / 500 * s * 5`; after the camera's 2.5 input
+scale that is `(p[i] - p[i-1]) * s * 0.025` degrees (loop from `RecoilLoopEnd` back to
+`RecoilLoopStart`). All 62 installed `.weap` files have an empty pattern and
+`EnableRecoil? = false`, so this path is unused by the shipped corpus.
+
+### Aimbeast knockback
+
+**[confirmed]** `ApplyKnockback(StartPoint, ImpactPoint, Target)` at
+`AB_C_Trainer.txt` L4199-4213 is called immediately after the hitscan `Hit(...)` only when
+the hit actor is an `AB_M_BOT` (L446-452):
+
+1. `grounded = NearlyEqual_FloatFloat(Target.HeightFromGround, 0.0, 0.5)`.
+   `k = SelectFloat(GroundKnockback, AirKnockback, grounded)` (grounded -> GroundKnockback,
+   otherwise AirKnockback); if `k == 0` it returns.
+2. `dir = GetDirectionUnitVector(StartPoint, ImpactPoint)` = normalize(ImpactPoint -
+   StartPoint).
+3. `vec = dir * (k * 100.0)`; `Target.LaunchCharacter(vec, false, false)`.
+
+So the launch velocity is **`100 * k` cm/s along the shot ray** (StartPoint is
+`FHitResult.TraceStart`, the camera; ImpactPoint is the hit point). `LaunchCharacter` with
+both override flags false adds `vec` to the bot's existing velocity; the cm/s unit is the
+UE convention **[inferred]**, the 100.0 factor is in the bytecode. The `grounded` test is
+**not** a floor or movement-mode test: `HeightFromGround` is the bot's stored spawn-height
+offset from C-001 (0 for ordinary spawns, nonzero when Keep/random offset was applied), so
+"AirKnockback" is selected by that stored offset. For projectile weapons the code copies
+`GroundKnockback` and `AirKnockback` to the spawned `AB_Projectile` (L409-410), but the
+projectile actor was not in the six decompiled dumps: that consumer remains **[unresolved]**.
+In the installed weapons (62 `.weap` records scanned) both fields are 0, so this is a no-op
+for the shipped content.
+
+### KovaaKs recoil and knockback: only a lead
+
+The C-003 work located the weapon firing/tick code, so this was checked but not finished.
+**[confirmed code, unresolved formula]** In the tick `FUN_141238160`
+(`%TEMP%/dsh-c003-agent/spread_core.txt` L495-539) the recoil state machine uses:
+`TimeToRecoilPeak` at weapon+0x135c (= profile+0x18c) in the per-tick increment when state
+1 is active, and `TimeToRecoilReset` at weapon+0x1360 (= profile+0x190) when state 2
+(reset) runs; state at +0x2d8 (1 = peak, 2 = reset), timer +0x2d4, pitch/yaw magnitudes
++0x2dc/+0x2e0, accumulators +0x2e4/+0x2e8; it calls `FUN_141225970` (pitch) and
+`FUN_141225b10` (yaw). `HandlePerShotRecoil` -> `FUN_14122edb0` also exists. This shows the
+two time keys are consumed as durations (seconds by code shape, [inferred]), but how
+`MaxRecoilUp`/`MinRecoilUp`/`MaxRecoilHoriz`/`MinRecoilHoriz` (weapon+0x1344.., profile
++0x174..0x180) become the state magnitudes +0x2dc/+0x2e0 was **not traced**. The knockback
+sender was **not found**: a displacement scan for the runtime copy offsets of
+`KnockbackFactor`/`KnockbackFactorAir` (weapon+0x11ec/0x13dc, profile+0x1c/0x20c) gave only
+unrelated hits. Their exact formulas remain **[unresolved]** as recorded in
+`docs/porting-open-questions.md` section 11.
