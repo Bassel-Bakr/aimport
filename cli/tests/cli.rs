@@ -1,7 +1,6 @@
 //! Runs the `aimport` command on small files built here.
 
 use std::fs;
-use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -48,18 +47,7 @@ fn scen_file() -> Vec<u8> {
         value,
     };
     let scenario = Scenario {
-        header: SaveHeader {
-            unknown_7: 7,
-            ue4_version: 522,
-            major: 4,
-            minor: 27,
-            patch: 2,
-            changelist: 0,
-            branch: "++UE4+Release-4.27".into(),
-            unknown_0: 0,
-            unknown_1: 1,
-            class_path: "/Game/Aimbeast/SGOs/Scenario.Scenario_C".into(),
-        },
+        header: SaveHeader::default(),
         records: vec![
             record("ScenarioType", Value::Str("CLICKING".into())),
             record("Bots", Value::Strs(vec!["A".into(), "B".into()])),
@@ -67,10 +55,8 @@ fn scen_file() -> Vec<u8> {
             record("Mystery", Value::Raw(vec![1, 255])),
         ],
     };
-    let container = Container {
-        chunk_size: NonZeroUsize::new(0x20000).expect("the size is not zero"),
-        payload: scenario.encode().expect("the scenario is small"),
-    };
+    let payload = scenario.encode().expect("the scenario is small");
+    let container = Container::from(payload);
     container.write().expect("memory does not fail")
 }
 
@@ -142,13 +128,78 @@ fn validate_rejects_invalid_files() {
     }
 }
 
-/// Converting fails with a clear message.
+/// A small `.sce` file that can be converted.
+const SCE: &[u8] = b"ScorePerKill=5\nScorePerKill=5\nPlayerProfile=Me\nAddedBots=A.bot\n\
+                     MapName=Box.map\n[Map Data]\nreflex map version 8";
+
+/// Returns a path in the test folder where no file is.
+fn free_path(name: &str) -> PathBuf {
+    let path = write_file(name, b"");
+    fs::remove_file(&path).expect("the test folder is writable");
+    path
+}
+
+/// Converting writes a valid file and prints the warnings and the report.
 #[test]
-fn convert_is_not_implemented() {
-    let (success, _, error) = run("convert", &[Path::new("a.sce"), Path::new("b.scen")]);
-    assert!(!success);
-    assert_eq!(
-        error,
-        "error: cannot convert a.sce to b.scen: convert is not implemented yet\n"
+fn convert_writes_scen() {
+    let input = write_file("convert.sce", SCE);
+    let output = free_path("convert.scen");
+    let (success, text, error) = run("convert", &[&input, &output]);
+    assert!(success, "{error}");
+    assert!(text.contains("line 2: repeated key"), "{text}");
+    assert!(
+        text.contains("ScorePerKill=5 -> ScorePerKill = 5\n"),
+        "{text}"
     );
+    assert!(text.ends_with("convert.scen\n"), "{text}");
+    let (success, text, _) = run("inspect", &[&output]);
+    assert!(success);
+    assert!(text.contains("  Map [Str] = \"Box\"\n"), "{text}");
+}
+
+/// Converting never replaces a file.
+#[test]
+fn convert_keeps_existing_files() {
+    let input = write_file("keep.sce", SCE);
+    let output = write_file("keep.scen", b"mine");
+    let (success, _, error) = run("convert", &[&input, &output]);
+    assert!(!success);
+    assert!(error.contains("keep.scen: "), "{error}");
+    assert_eq!(fs::read(output).expect("the file exists"), b"mine");
+}
+
+/// Files that cannot be converted fail with a reason and leave no output.
+#[test]
+fn convert_rejects_other_files() {
+    let sce = write_file("reject.sce", SCE);
+    let empty = write_file("empty.sce", b"[Map Data]\nreflex map version 8");
+    let scen = write_file("reject.scen", &scen_file());
+    for (input, output, expected) in [
+        (
+            &scen,
+            "out.sce",
+            "converting .scen to .sce is not implemented yet",
+        ),
+        (
+            &sce,
+            "out.sce",
+            "convert writes a .sce file as a .scen file",
+        ),
+        (
+            &scen,
+            "out.scen",
+            "convert writes a .sce file as a .scen file",
+        ),
+        (
+            &empty,
+            "out.scen",
+            "empty.sce: the scenario has no PlayerProfile",
+        ),
+    ] {
+        let output = free_path(output);
+        let (success, _, error) = run("convert", &[input, &output]);
+        assert!(!success);
+        assert!(error.contains(expected), "{error}");
+        assert!(!output.exists());
+    }
 }

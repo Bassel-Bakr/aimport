@@ -1,5 +1,6 @@
-//! The `aimport` command, which inspects and validates scenario files.
+//! The `aimport` command, which converts, inspects and validates scenario files.
 
+mod convert;
 mod scenario_file;
 
 use std::io::{self, Write};
@@ -26,11 +27,14 @@ struct Cli {
 /// The available subcommands.
 #[derive(Subcommand)]
 enum Command {
-    /// Convert a scenario between games (not implemented yet).
+    /// Convert a KovaaKs scenario to Aimbeast and report what was lost.
+    ///
+    /// Only the session settings, the score rules and the kill limit are
+    /// converted so far.
     Convert {
-        /// Scenario file to read.
+        /// A .sce file.
         input: PathBuf,
-        /// Scenario file to write.
+        /// The .scen file to write, which must not exist yet.
         output: PathBuf,
     },
     /// Dump a scenario file decoded.
@@ -49,11 +53,7 @@ enum Command {
 /// code.
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
-        Command::Convert { input, output } => Err(format!(
-            "cannot convert {} to {}: convert is not implemented yet",
-            input.display(),
-            output.display()
-        )),
+        Command::Convert { input, output } => convert::convert(&input, &output),
         Command::Inspect { input } => ScenarioFile::load(&input).map(|file| file.dump()),
         Command::Validate { input } => ScenarioFile::load(&input).map(|file| report(&input, &file)),
     };
@@ -68,14 +68,12 @@ fn main() -> ExitCode {
 
 /// Describes a file that was read without errors, with its warnings first.
 fn report(path: &Path, file: &ScenarioFile) -> String {
-    let path = path.display();
-    let warnings = file.warnings();
-    let mut text: String = warnings
-        .iter()
-        .map(|warning| format!("warning: {path}: {warning}\n"))
-        .collect();
-    text.push_str(&format!("{path}: valid, {} warnings\n", warnings.len()));
-    text
+    format!(
+        "{}{}: valid, {} warnings\n",
+        file.warning_lines(path),
+        path.display(),
+        file.warnings().len()
+    )
 }
 
 /// Writes text to standard output, which may be closed early.

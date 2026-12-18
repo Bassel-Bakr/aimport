@@ -1,6 +1,5 @@
 //! Scenario files of either game, and their readable dumps.
 
-use std::ffi::OsStr;
 use std::fs;
 use std::path::Path;
 
@@ -21,10 +20,12 @@ pub enum ScenarioFile {
 impl ScenarioFile {
     /// Reads a file in the format that its extension names.
     pub fn load(path: &Path) -> Result<Self, String> {
-        let read = match path.extension().and_then(OsStr::to_str) {
-            Some(extension) if extension.eq_ignore_ascii_case("sce") => read_kovaaks,
-            Some(extension) if extension.eq_ignore_ascii_case("scen") => read_aimbeast,
-            _ => return Err(format!("{}: not a .sce or .scen file", path.display())),
+        let read = if has_extension(path, "sce") {
+            read_kovaaks
+        } else if has_extension(path, "scen") {
+            read_aimbeast
+        } else {
+            return Err(format!("{}: not a .sce or .scen file", path.display()));
         };
         let file = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
         read(&file).map_err(|problem| format!("{}: {problem}", path.display()))
@@ -38,6 +39,16 @@ impl ScenarioFile {
         }
     }
 
+    /// Writes the oddities as one line each, with the file's path.
+    pub fn warning_lines(&self, path: &Path) -> String {
+        let path = path.display();
+        let warnings = self.warnings();
+        let lines = warnings
+            .iter()
+            .map(|warning| format!("warning: {path}: {warning}\n"));
+        lines.collect()
+    }
+
     /// Describes the whole content as readable text.
     pub fn dump(&self) -> String {
         let mut lines = match self {
@@ -47,6 +58,12 @@ impl ScenarioFile {
         lines.push(String::new());
         lines.join("\n")
     }
+}
+
+/// Tells whether a path has an extension, in upper or lower case.
+pub fn has_extension(path: &Path, extension: &str) -> bool {
+    path.extension()
+        .is_some_and(|found| found.eq_ignore_ascii_case(extension))
 }
 
 /// Reads a `.sce` file.

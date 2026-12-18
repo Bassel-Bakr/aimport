@@ -29,6 +29,9 @@ const STRUCT_TYPE: &str = "StructProperty";
 /// Most struct arrays that may be nested in each other. Scenarios nest two.
 const MAX_DEPTH: usize = 16;
 
+/// Payload bytes in each compressed record of every known file.
+const CHUNK_SIZE: NonZeroUsize = NonZeroUsize::new(0x2_0000).unwrap();
+
 /// The compressed outer layer of an Aimbeast save file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Container {
@@ -37,6 +40,16 @@ pub struct Container {
     pub chunk_size: NonZeroUsize,
     /// Decompressed content of all records.
     pub payload: Vec<u8>,
+}
+
+impl From<Vec<u8>> for Container {
+    /// Holds a payload in records of the usual size.
+    fn from(payload: Vec<u8>) -> Self {
+        Self {
+            chunk_size: CHUNK_SIZE,
+            payload,
+        }
+    }
 }
 
 impl Container {
@@ -161,6 +174,24 @@ pub struct SaveHeader {
     pub unknown_1: u8,
     /// Blueprint class of the saved object.
     pub class_path: FString,
+}
+
+impl Default for SaveHeader {
+    /// Builds the header that the newest known files have.
+    fn default() -> Self {
+        Self {
+            unknown_7: 7,
+            ue4_version: 522,
+            major: 4,
+            minor: 27,
+            patch: 2,
+            changelist: 0,
+            branch: "++UE4+Release-4.27".into(),
+            unknown_0: 0,
+            unknown_1: 1,
+            class_path: SCENARIO_CLASS.into(),
+        }
+    }
 }
 
 impl SaveHeader {
@@ -943,18 +974,7 @@ mod tests {
     /// Builds a scenario from its properties.
     fn scenario(records: Vec<Record>) -> Scenario {
         Scenario {
-            header: SaveHeader {
-                unknown_7: 7,
-                ue4_version: 522,
-                major: 4,
-                minor: 27,
-                patch: 2,
-                changelist: 0,
-                branch: "++UE4+Release-4.27".into(),
-                unknown_0: 0,
-                unknown_1: 1,
-                class_path: SCENARIO_CLASS.into(),
-            },
+            header: SaveHeader::default(),
             records,
         }
     }
