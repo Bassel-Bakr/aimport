@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use aimport_core::formats::aimbeast::{
+use aimport_core::games::aimbeast::format::{
     Container, Record, SaveHeader, Scenario, StructArray, Tag, TagValue, Value,
 };
 
@@ -157,6 +157,38 @@ fn convert_writes_scen() {
     assert!(text.contains("  Map [Str] = \"Box\"\n"), "{text}");
 }
 
+/// Converting works in the other direction too, and names the scenario after
+/// its file.
+#[test]
+fn convert_writes_sce() {
+    let input = write_file("there.sce", SCE);
+    let middle = free_path("back.scen");
+    let (success, _, error) = run("convert", &[&input, &middle]);
+    assert!(success, "{error}");
+    let output = free_path("back.SCE");
+    let (success, text, error) = run("convert", &[&middle, &output]);
+    assert!(success, "{error}");
+    assert!(
+        text.contains("ScorePerKill=5 -> ScorePerKill = 5.0\n"),
+        "{text}"
+    );
+    let (success, text, _) = run("inspect", &[&output]);
+    assert!(success);
+    assert!(text.contains("  Name = \"back\"\n"), "{text}");
+    assert!(text.contains("  MapName = \"Box.json\"\n"), "{text}");
+    let (_, text, _) = run("validate", &[&output]);
+    assert!(text.ends_with("valid, 0 warnings\n"), "{text}");
+}
+
+/// The help lists every known game.
+#[test]
+fn help_lists_the_games() {
+    let (success, text, _) = run("--help", &[]);
+    assert!(success);
+    assert!(text.contains(".sce  KovaaKs\n"), "{text}");
+    assert!(text.contains(".scen  Aimbeast\n"), "{text}");
+}
+
 /// Converting never replaces a file.
 #[test]
 fn convert_keeps_existing_files() {
@@ -178,18 +210,15 @@ fn convert_rejects_other_files() {
         (
             &scen,
             "out.sce",
-            "converting .scen to .sce is not implemented yet",
+            "reject.scen: the scenario has no TimeLimit",
         ),
-        (
-            &sce,
-            "out.sce",
-            "convert writes a .sce file as a .scen file",
-        ),
+        (&sce, "out.sce", "out.sce: the input is already for KovaaKs"),
         (
             &scen,
             "out.scen",
-            "convert writes a .sce file as a .scen file",
+            "out.scen: the input is already for Aimbeast",
         ),
+        (&sce, "out.txt", "out.txt: not a .sce or .scen file"),
         (
             &empty,
             "out.scen",

@@ -1,6 +1,9 @@
-//! aimport-core: format codecs (KovaaKs .sce, Aimbeast .scen), the shared
-//! scenario IR, and the mapping between them.
+//! aimport-core: the codec, reader and writer of each aim trainer, the scenario
+//! model they share, and the conversion between any two of them.
 
 pub mod convert;
-pub mod formats;
+pub mod games;
 pub mod model;
+pub mod problem;
+pub mod report;
+mod settings;

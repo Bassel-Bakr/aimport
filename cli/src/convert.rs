@@ -4,43 +4,26 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::Path;
 
-use aimport_core::convert::{Report, kovaaks_to_aimbeast};
-use aimport_core::formats::aimbeast::Container;
-use aimport_core::formats::kovaaks::Document;
-
-use crate::scenario_file::{ScenarioFile, has_extension};
+use crate::scenario_file::{ScenarioFile, find_game};
 
 /// Converts a file and returns the report. The output must not exist yet.
 pub fn convert(input: &Path, output: &Path) -> Result<String, String> {
+    let target = find_game(output)?;
     let file = ScenarioFile::load(input)?;
-    let (content, report) = match &file {
-        ScenarioFile::Kovaaks(_, document) if has_extension(output, "scen") => {
-            to_scen(document).map_err(|error| format!("{}: {error}", input.display()))?
-        }
-        ScenarioFile::Aimbeast(_) if has_extension(output, "sce") => {
-            return Err("converting .scen to .sce is not implemented yet".to_owned());
-        }
-        _ => {
-            let path = output.display();
-            return Err(format!(
-                "{path}: convert writes a .sce file as a .scen file"
-            ));
-        }
-    };
+    if file.game.extension() == target.extension() {
+        let path = output.display();
+        let game = target.name();
+        return Err(format!("{path}: the input is already for {game}"));
+    }
+    let name = input.file_stem().unwrap_or_default().to_string_lossy();
+    let converted = aimport_core::convert::convert(file.game, target, &file.content, &name);
+    let (content, report) = converted.map_err(|error| format!("{}: {error}", input.display()))?;
     create(output, |file| file.write_all(&content))?;
     Ok(format!(
         "{}{report}wrote {}\n",
         file.warning_lines(input),
         output.display()
     ))
-}
-
-/// Converts a KovaaKs scenario to the bytes of an Aimbeast file.
-fn to_scen(document: &Document) -> Result<(Vec<u8>, Report), String> {
-    let (scenario, report) = kovaaks_to_aimbeast(document).map_err(|error| error.to_string())?;
-    let payload = scenario.encode().map_err(|problem| problem.to_string())?;
-    let file = Container::from(payload).write();
-    Ok((file.map_err(|error| error.to_string())?, report))
 }
 
 /// Creates a file and removes it again if it cannot be written. An existing

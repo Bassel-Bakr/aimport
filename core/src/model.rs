@@ -1,95 +1,192 @@
-//! Shared scenario model, independent of either game. Every value records the
-//! source keys it came from, so a writer can report what became of them.
+//! Shared scenario model, independent of any game. It says what the source
+//! scenario does, and each writer decides whether its game can do the same.
 //!
-//! It only has the settings that are converted so far: the session, the score
-//! and the kill limit, and the names of the map, character and bots.
+//! It has the session, the score rules, what ends a run, and the names of the
+//! map, character and bots. Every value carries the source settings that
+//! decided it, so a writer can report what became of them.
 
 /// A value and where it came from.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Sourced<T> {
     /// The value itself.
     pub value: T,
-    /// Keys in the source file that decided the value.
-    pub keys: Vec<&'static str>,
+    /// Settings in the source file that decided the value, as the report shows
+    /// them. Settings at their defaults are left out.
+    pub sources: Vec<String>,
     /// Ways in which the value may differ from what the source means.
     pub caveats: Vec<&'static str>,
 }
 
 impl<T> Sourced<T> {
-    /// Builds a value that means the same as its source.
-    pub fn new(value: T, keys: &[&'static str]) -> Self {
+    /// Builds a value that no setting of the source decided.
+    pub fn unsourced(value: T) -> Self {
         Self {
             value,
-            keys: keys.to_vec(),
+            sources: Vec::new(),
             caveats: Vec::new(),
         }
     }
 
-    /// Adds a caveat, unless it is there already, and the key that causes it.
-    pub fn add_caveat(&mut self, key: &'static str, caveat: &'static str) {
-        if !self.caveats.contains(&caveat) {
-            self.keys.push(key);
-            self.caveats.push(caveat);
-        }
+    /// Adds a caveat.
+    pub fn caveat(mut self, caveat: &'static str) -> Self {
+        self.caveats.push(caveat);
+        self
+    }
+
+    /// Adds the sources and caveats of another value that also decides this
+    /// one.
+    pub fn with<U>(mut self, other: &Sourced<U>) -> Self {
+        self.sources.extend_from_slice(&other.sources);
+        self.caveats.extend_from_slice(&other.caveats);
+        self
     }
 }
 
-/// A scenario.
-#[derive(Debug, Clone, PartialEq)]
+/// A scenario. The default has no effect on the score or the end of a run, so a
+/// reader only sets what its game has. Every reader must set the time limit,
+/// time scale, character, map and bots.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Scenario {
+    /// Name of the scenario.
+    pub name: Sourced<String>,
     /// Length of a run in seconds.
     pub time_limit: Sourced<f64>,
     /// Whether a run goes on after the time limit.
     pub infinite_time: Sourced<bool>,
+    /// Seconds that a kill adds to the time left.
+    pub time_per_kill: Sourced<f64>,
     /// Speed of the game, where 1 is normal.
     pub time_scale: Sourced<f64>,
     /// Number of kills that ends a run. It may have a fraction, which only the
     /// next whole kill reaches.
     pub kill_limit: Sourced<Option<f64>>,
-    /// What gives and takes points.
+    /// Amount of damage that ends a run.
+    pub damage_limit: Sourced<Option<f64>>,
+    /// Number of misses that ends a run.
+    pub miss_limit: Sourced<Option<f64>>,
+    /// Number of lives of the player, if they are limited.
+    pub player_lives: Sourced<Option<f64>>,
+    /// Number of lives of the bot in each slot, where 0 is no limit.
+    pub bot_lives: Sourced<Vec<f64>>,
+    /// What gives points.
     pub points: Points,
-    /// How the accuracy changes the score.
-    pub accuracy: Sourced<Accuracy>,
+    /// What takes points away.
+    pub losses: Losses,
+    /// What the score is multiplied by.
+    pub multipliers: Multipliers,
     /// Name of the player's character.
     pub character: Sourced<String>,
     /// Name of the map.
     pub map: Sourced<String>,
-    /// Bots by the number of slots they fill. There is at least one.
-    pub bots: Sourced<Vec<BotSlots>>,
+    /// The bots.
+    pub bots: Sourced<Bots>,
 }
 
-/// What gives and takes points. No value is negative.
-#[derive(Debug, Clone, PartialEq)]
+/// What gives points. No value is negative.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Points {
     /// Points for a kill.
     pub per_kill: Sourced<f64>,
+    /// Whether the points for a kill are divided by the seconds that the bot
+    /// was alive.
+    pub by_lifetime: Sourced<bool>,
     /// Points for a hit on the body.
     pub per_body_hit: Sourced<f64>,
     /// Points for a hit on the head.
     pub per_headshot: Sourced<f64>,
-    /// Points that a miss takes away.
-    pub lost_per_miss: Sourced<f64>,
-    /// Points for each second left at the end of a run. Nothing else gives
-    /// points if this does.
+    /// Whether hits on the body do nothing.
+    pub only_headshots: Sourced<bool>,
+    /// Points for each point of damage.
+    pub per_damage: Sourced<f64>,
+    /// Whether damage beyond the health that a bot has left gives no points.
+    pub capped_damage: Sourced<bool>,
+    /// Damage of the player's hits, if it is always the same.
+    pub hit_damage: Option<HitDamage>,
+    /// Points for a direct hit on a bot in the air.
+    pub per_midair_direct: Sourced<f64>,
+    /// Points for any direct hit.
+    pub per_any_direct: Sourced<f64>,
+    /// Points for each second left at the end of a run.
     pub per_second_left: Sourced<f64>,
+    /// Whether anything that the model does not have gives points too.
+    pub others: bool,
 }
 
-/// How the accuracy changes the score.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Accuracy {
-    /// It does not.
-    Ignored,
-    /// The score is multiplied by the accuracy.
-    Multiplies,
-    /// The score is multiplied by the square root of the accuracy.
-    MultipliesByRoot,
+/// Damage of every hit of the player.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HitDamage {
+    /// Damage of a hit on the body.
+    pub body: f64,
+    /// Damage of a hit on the head.
+    pub head: f64,
 }
 
-/// A bot and how often it is in the scenario.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BotSlots {
+/// What takes points away. No value is negative.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Losses {
+    /// Points that a miss takes away.
+    pub per_miss: Sourced<f64>,
+    /// Points that each point of damage to the player takes away.
+    pub per_damage_taken: Sourced<f64>,
+    /// Points that a death of the player takes away.
+    pub per_death: Sourced<f64>,
+    /// Points that a direct hit on the player in the air takes away.
+    pub per_midair_direct_taken: Sourced<f64>,
+    /// Points that any direct hit on the player takes away.
+    pub per_any_direct_taken: Sourced<f64>,
+    /// Points that reloading takes away.
+    pub per_reload: Sourced<f64>,
+}
+
+/// What the score is multiplied by. Each value is a power: 0 if the score is
+/// not multiplied, 0.5 for the square root, and 2 if it is multiplied twice.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Multipliers {
+    /// Share of the shots that hit.
+    pub accuracy: Sourced<f64>,
+    /// Share of the possible damage that was done.
+    pub damage_efficiency: Sourced<f64>,
+    /// Share of the possible kills that were made.
+    pub kill_efficiency: Sourced<f64>,
+    /// Share of the hits that were on the head.
+    pub critical_rate: Sourced<f64>,
+    /// Damage that was done.
+    pub damage_done: Sourced<f64>,
+    /// Kills for each death.
+    pub kills_per_death: Sourced<f64>,
+    /// Seconds left at the end of a run.
+    pub time_left: Sourced<f64>,
+}
+
+/// The bots of a scenario.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Bots {
+    /// How many bots there are at the same time, at least 1.
+    pub count: i32,
+    /// The different bots, at least one.
+    pub kinds: Vec<BotKind>,
+}
+
+impl Bots {
+    /// Adds a bot, or raises its weight if it is there already. Names that only
+    /// differ in case are the same bot.
+    pub fn add(&mut self, name: &str, weight: f64) {
+        let mut kinds = self.kinds.iter_mut();
+        match kinds.find(|kind| kind.name.eq_ignore_ascii_case(name)) {
+            Some(kind) => kind.weight += weight,
+            None => self.kinds.push(BotKind {
+                name: name.to_owned(),
+                weight,
+            }),
+        }
+    }
+}
+
+/// A bot, and how often it is in the scenario.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BotKind {
     /// Name of the bot.
     pub name: String,
-    /// How many bots of this name there are at the same time.
-    pub slots: i32,
+    /// How often it appears compared to the others, more than 0.
+    pub weight: f64,
 }

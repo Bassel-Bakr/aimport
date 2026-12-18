@@ -1,10 +1,7 @@
-//! Codecs for the games' scenario files, and the problem type they share.
+//! What can be wrong in a scenario file of any game.
 
 use std::error::Error;
 use std::fmt;
-
-pub mod aimbeast;
-pub mod kovaaks;
 
 /// Something wrong in a scenario file, and where it is.
 #[derive(Debug, Clone, PartialEq, Eq)]

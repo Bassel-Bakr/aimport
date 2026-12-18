@@ -12,7 +12,7 @@ use std::num::NonZeroUsize;
 use flate2::Compression;
 use flate2::bufread::{ZlibDecoder, ZlibEncoder};
 
-use super::{Location, Problem};
+use crate::problem::{Location, Problem};
 
 /// First eight bytes of every container record, read as a little-endian number.
 const MAGIC: u64 = 0x9E2A_83C1;

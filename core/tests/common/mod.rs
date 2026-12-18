@@ -1,0 +1,178 @@
+//! Checks that work for every two games.
+
+use aimport_core::convert::convert;
+use aimport_core::games::Game;
+use aimport_core::model::{Scenario, Sourced};
+use aimport_core::report::{Outcome, Report, UNHANDLED};
+
+/// Largest difference of two numbers that mean the same, compared to the
+/// larger one. The games store numbers with at least six digits.
+const PRECISION: f64 = 1e-5;
+
+/// Start of the report of a factor that all points were multiplied by.
+const FACTOR: &str = "all points multiplied by ";
+
+/// A value of the model that a game can keep or lose.
+struct Field {
+    /// Name of the value.
+    name: &'static str,
+    /// The value as a number.
+    number: f64,
+    /// Whether a common factor may change the value.
+    is_points: bool,
+    /// Settings that decided the value.
+    sources: Vec<String>,
+}
+
+/// Builds a field.
+fn field<T>(name: &'static str, value: &Sourced<T>, number: f64, is_points: bool) -> Field {
+    Field {
+        name,
+        number,
+        is_points,
+        sources: value.sources.clone(),
+    }
+}
+
+/// Lists all values of a scenario, except for names. Points for damage count as
+/// points for hits, all hits share their settings because a game may have one value
+/// for them, and a time limit only counts if it ends runs.
+fn fields(scenario: &Scenario) -> Vec<Field> {
+    let points = &scenario.points;
+    let losses = &scenario.losses;
+    let multipliers = &scenario.multipliers;
+    let damage = points
+        .hit_damage
+        .map_or([1.0; 2], |hit| [hit.body, hit.head]);
+    let mut hits = points.per_body_hit.clone().with(&points.per_headshot);
+    hits = hits.with(&points.only_headshots);
+    if points.per_damage.value > 0.0 {
+        hits = hits.with(&points.per_damage).with(&points.capped_damage);
+    }
+    let hit_points = |hit: &Sourced<f64>, damage: f64| hit.value + points.per_damage.value * damage;
+    let body = hit_points(&points.per_body_hit, damage[0]);
+    let head = hit_points(&points.per_headshot, damage[1]);
+    let limit = |limit: &Sourced<Option<f64>>| limit.value.unwrap_or_default().ceil();
+    let time_limit = if scenario.infinite_time.value {
+        0.0
+    } else {
+        scenario.time_limit.value
+    };
+    let mut fields = vec![
+        field("time limit", &scenario.time_limit, time_limit, false),
+        field("body hit", &hits, body, true),
+        field("headshot", &hits, head, true),
+    ];
+    for (name, value) in [
+        ("infinite time", &scenario.infinite_time),
+        ("by lifetime", &points.by_lifetime),
+        ("only headshots", &points.only_headshots),
+    ] {
+        fields.push(field(name, value, f64::from(value.value), false));
+    }
+    for (name, value) in [
+        ("kill limit", &scenario.kill_limit),
+        ("damage limit", &scenario.damage_limit),
+        ("miss limit", &scenario.miss_limit),
+        ("player lives", &scenario.player_lives),
+    ] {
+        fields.push(field(name, value, limit(value), false));
+    }
+    for (name, value) in [
+        ("time for a kill", &scenario.time_per_kill),
+        ("time scale", &scenario.time_scale),
+        ("accuracy", &multipliers.accuracy),
+        ("damage efficiency", &multipliers.damage_efficiency),
+        ("kill efficiency", &multipliers.kill_efficiency),
+        ("critical rate", &multipliers.critical_rate),
+        ("damage done", &multipliers.damage_done),
+        ("kills for a death", &multipliers.kills_per_death),
+        ("time left", &multipliers.time_left),
+    ] {
+        fields.push(field(name, value, value.value, false));
+    }
+    for (name, value) in [
+        ("kill", &points.per_kill),
+        ("midair direct hit", &points.per_midair_direct),
+        ("direct hit", &points.per_any_direct),
+        ("second left", &points.per_second_left),
+        ("miss", &losses.per_miss),
+        ("damage taken", &losses.per_damage_taken),
+        ("death", &losses.per_death),
+        ("midair direct hit taken", &losses.per_midair_direct_taken),
+        ("direct hit taken", &losses.per_any_direct_taken),
+        ("reload", &losses.per_reload),
+    ] {
+        fields.push(field(name, value, value.value, true));
+    }
+    fields
+}
+
+/// Tells whether no entry says that one of the sources was lost or changed.
+fn is_converted(report: &Report, sources: &[String]) -> bool {
+    let entries = report.entries.iter();
+    let mut lossy = entries.filter(|entry| entry.outcome() != Outcome::Converted);
+    !lossy.any(|entry| entry.sources.iter().any(|source| sources.contains(source)))
+}
+
+/// Returns the factor that a report says all points were multiplied by.
+fn factor(report: &Report) -> f64 {
+    let entries = report.entries.iter();
+    let mut targets = entries.filter_map(|entry| entry.target.as_ref());
+    let factor = targets.find_map(|target| target.strip_prefix(FACTOR)?.split(' ').next());
+    factor.map_or(1.0, |factor| {
+        factor.parse().expect("the factor is a number")
+    })
+}
+
+/// Converts a file. The new file must be valid and have no oddities, and the
+/// writer must have reported every value of the model.
+pub fn check_conversion(
+    source: &dyn Game,
+    target: &dyn Game,
+    file: &[u8],
+) -> Result<(Vec<u8>, Report), String> {
+    let (content, report) = convert(source, target, file, "File").map_err(|e| e.to_string())?;
+    let warnings = target.check(&content).map_err(|e| e.to_string())?;
+    if !warnings.is_empty() {
+        return Err(format!("the new file has oddities: {warnings:?}"));
+    }
+    let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
+    if reasons.any(|reason| *reason == UNHANDLED) {
+        return Err(format!("the writer left out a value:\n{report}"));
+    }
+    Ok((content, report))
+}
+
+/// Converts a file to another game and back. Every value whose settings were
+/// reported as converted in both steps must be the same. Returns how many
+/// settings of the file that covers.
+pub fn check_round_trip(source: &dyn Game, other: &dyn Game, file: &[u8]) -> Result<usize, String> {
+    let read = |game: &dyn Game, file: &[u8]| {
+        let result = game.read(file, "File").map_err(|error| error.to_string());
+        result.map(|(scenario, _)| fields(&scenario))
+    };
+    let (there, report) = check_conversion(source, other, file)?;
+    let (back, report_back) = check_conversion(other, source, &there)?;
+    let values = read(source, file)?.into_iter();
+    let between = read(other, &there)?.into_iter();
+    let after = read(source, &back)?.into_iter();
+    let scale = factor(&report) * factor(&report_back);
+    let mut kept = 0;
+    for ((before, between), after) in values.zip(between).zip(after) {
+        if !is_converted(&report, &before.sources) || !is_converted(&report_back, &between.sources)
+        {
+            continue;
+        }
+        let expected = before.number * if before.is_points { scale } else { 1.0 };
+        let difference = (expected - after.number).abs();
+        if difference > PRECISION * expected.abs().max(after.number.abs()) {
+            return Err(format!(
+                "{} was {expected} and is {}\n{report}\n{report_back}",
+                before.name, after.number
+            ));
+        }
+        kept += before.sources.len();
+    }
+    Ok(kept)
+}

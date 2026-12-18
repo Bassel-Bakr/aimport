@@ -5,11 +5,10 @@
 //! (docs/aimbeast-scen-format.md, section 7). Records that no rule sets have a
 //! value that real files use or that turns the feature off.
 
-use super::Report;
-use crate::formats::aimbeast::{
-    FString, Record, SaveHeader, Scenario, StructArray, Tag, TagValue, Value,
-};
-use crate::model::{Accuracy, BotSlots, Points, Scenario as Model, Sourced};
+use super::format::{FString, Record, SaveHeader, Scenario, StructArray, Tag, TagValue, Value};
+use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
+use crate::model::{BotKind, Multipliers, Points, Scenario as Model, Sourced};
+use crate::report::{NO_POINTS, Report};
 
 /// Factors that can make points whole, smallest first.
 const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
@@ -33,10 +32,10 @@ pub(super) fn write(model: &Model, report: &mut Report) -> Scenario {
         session_records(model, report),
         bot_records(model, report),
         spawn_records(),
-        score.records(),
+        score.records(model),
         movement_score_records(),
         player_records(),
-        end_records(model.bots.value.len()),
+        end_records(model, report),
         score.event_records(),
     ];
     Scenario {
@@ -60,16 +59,14 @@ fn text(text: &str) -> Value {
     Value::Str(text.into())
 }
 
-/// Adds what a value became to the report, with the value's own caveats and
-/// the ones that only apply to Aimbeast.
+/// Reports a value that became something in Aimbeast.
 fn report_value<T>(
     report: &mut Report,
     value: &Sourced<T>,
     target: String,
     reasons: &[&'static str],
 ) {
-    let reasons = [value.caveats.as_slice(), reasons].concat();
-    report.add(&value.keys, Some(target), &reasons);
+    report.add_value(value, Some(target), reasons);
 }
 
 /// Builds the records about the session, the character and the map.
@@ -80,10 +77,13 @@ fn session_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
     report_time_limit(model, report);
     let target = format!("TimeScale = {time_scale}");
     report_value(report, &model.time_scale, target, &[]);
-    if let Some(kills) = kill_limit {
-        let target = format!("KillLimit = {kills}");
-        report_value(report, &model.kill_limit, target, &[]);
-    }
+    let target = kill_limit.map(|kills| format!("KillLimit = {kills}"));
+    report.add_value(&model.kill_limit, target, &[]);
+    let headshots = &model.points.only_headshots;
+    let target = format!("OnlyHeadshot? = {}", headshots.value);
+    report.add_value(headshots, Some(target), &[]);
+    let reason = "Aimbeast names a scenario after its file";
+    report.add_value(&model.name, None, &[reason]);
     let target = format!("CharacterProfile = {}", model.character.value);
     let reason = "characters are not converted yet, so Aimbeast needs one with this name";
     report_value(report, &model.character, target, &[reason]);
@@ -96,7 +96,7 @@ fn session_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
         ("CharacterProfile", text(&model.character.value)),
         ("TimeScale", Value::Float(time_scale)),
         ("GravityMultiplier", Value::Float(1.0)),
-        ("OnlyHeadshot?", Value::Bool(false)),
+        ("OnlyHeadshot?", Value::Bool(headshots.value)),
         ("InfiniteTime?", Value::Bool(model.infinite_time.value)),
         ("TimeLimit", Value::Float(time_limit)),
         ("KillLimit?", Value::Bool(kill_limit.is_some())),
@@ -113,24 +113,27 @@ fn report_time_limit(model: &Model, report: &mut Report) {
         let target = "InfiniteTime? = true".to_owned();
         report_value(report, &model.infinite_time, target, &[]);
     } else {
-        let cut: &[_] = if limit.value.fract() == 0.0 {
-            &[]
-        } else {
-            &["Aimbeast only counts whole seconds"]
-        };
-        report_value(report, limit, format!("TimeLimit = {}", limit.value), cut);
+        let mut reasons = Vec::new();
+        if limit.value.fract() != 0.0 {
+            reasons.push(WHOLE_SECONDS);
+        }
+        if limit.value >= HOUR {
+            reasons.push(NO_HOURS);
+        }
+        let target = format!("TimeLimit = {}", limit.value);
+        report_value(report, limit, target, &reasons);
     }
 }
 
 /// Builds the records that name the bots.
 fn bot_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
-    let bots = &model.bots.value;
+    let count = model.bots.value.count;
+    let bots = &model.bots.value.kinds;
     let names: Vec<_> = bots.iter().map(|bot| bot.name.as_str()).collect();
-    let count = bots.iter().map(|bot| bot.slots).sum();
     let target = format!("BotNumber = {count}, Bots = {}", names.join(", "));
     let reason = "bots are not converted yet, so Aimbeast needs ones with these names";
     report_value(report, &model.bots, target, &[reason]);
-    let weight = |bot: &BotSlots| bot.slots as f32;
+    let weight = |bot: &BotKind| bot.weight as f32;
     vec![
         (
             "Bots",
@@ -185,85 +188,79 @@ struct Score {
     per_headshot: f64,
     /// Points that a miss takes away.
     lost_per_miss: f64,
-    /// Whether the accuracy multiplies the score.
-    by_accuracy: bool,
-    /// Whether the time left multiplies the score.
-    by_time_left: bool,
+    /// Primary and secondary multiplier.
+    multipliers: [&'static str; 2],
 }
 
 impl Score {
-    /// Converts the score rules.
+    /// Converts the score rules. The time left can only be scored by itself.
     fn new(model: &Model, report: &mut Report) -> Self {
-        let by_accuracy = convert_accuracy(&model.accuracy, report);
-        let has_kill_limit = model.kill_limit.value.is_some();
-        if has_kill_limit && model.points.per_second_left.value > 0.0 {
-            Self::for_time_left(&model.points, by_accuracy, report)
+        let points = &model.points;
+        let is_race = points.per_second_left.value > 0.0
+            && model.kill_limit.value.is_some()
+            && !gives_other_points(points);
+        let multipliers = convert_multipliers(&model.multipliers, is_race, report);
+        report_missing_rules(model, report);
+        if is_race {
+            Self::for_time_left(model, multipliers, report)
         } else {
-            Self::for_events(&model.points, by_accuracy, report)
+            Self::for_events(model, multipliers, report)
         }
     }
 
     /// Scores the time left. As each finished run has the same kills, one point
     /// for a kill makes the time left decide.
-    fn for_time_left(points: &Points, by_accuracy: bool, report: &mut Report) -> Self {
+    fn for_time_left(model: &Model, multipliers: [&'static str; 2], report: &mut Report) -> Self {
         let target = "ScorePerKill = 1, multiplied by TIME REMAINING".to_owned();
         let reason = "this ranks finished runs by the whole seconds left";
-        report_value(report, &points.per_second_left, target, &[reason]);
-        if points.lost_per_miss.value > 0.0 {
-            let reason = "Aimbeast cannot take points for misses from the time left";
-            report.add(&points.lost_per_miss.keys, None, &[reason]);
-        }
+        report_value(report, &model.points.per_second_left, target, &[reason]);
+        let reason = "Aimbeast cannot take points for misses from the time left";
+        report.add_value(&model.losses.per_miss, None, &[reason]);
         Self {
             per_kill: 1.0,
             per_body_hit: 0.0,
             per_headshot: 0.0,
             lost_per_miss: 0.0,
-            by_accuracy,
-            by_time_left: true,
+            multipliers,
         }
     }
 
     /// Scores kills, hits and misses.
-    fn for_events(points: &Points, by_accuracy: bool, report: &mut Report) -> Self {
-        if points.per_second_left.value > 0.0 {
-            let reason = "Aimbeast can only rank runs by time if they end at a number of kills";
-            report.add(&points.per_second_left.keys, None, &[reason]);
-        }
-        let factor = convert_factor(points, report);
+    fn for_events(model: &Model, multipliers: [&'static str; 2], report: &mut Report) -> Self {
+        let points = &model.points;
+        let reason = if gives_other_points(points) {
+            "Aimbeast cannot add points for the time left to other points"
+        } else {
+            "Aimbeast can only rank runs by time if they end at a number of kills"
+        };
+        report.add_value(&points.per_second_left, None, &[reason]);
+        let per_kill = points.per_kill.clone().with(&points.by_lifetime);
+        let [per_body_hit, per_headshot] = hit_points(points);
+        let per_miss = &model.losses.per_miss;
+        let factor = convert_factor([&per_kill, &per_body_hit, &per_headshot], per_miss, report);
         let mut scale = |name: &str, points: &Sourced<f64>, reasons: &[&'static str]| {
             let scaled = points.value * factor;
-            if scaled > 0.0 {
-                let target = format!("{name} = {}", scaled as f32);
-                report_value(report, points, target, reasons);
-            }
+            let target = format!("{name} = {}", scaled as f32);
+            report_value(report, points, target, reasons);
             scaled
         };
         Self {
-            per_kill: scale("ScorePerKill", &points.per_kill, &[]),
-            per_body_hit: scale("ScorePerBodyHit", &points.per_body_hit, &[]),
-            per_headshot: scale("ScorePerHeadshot", &points.per_headshot, &[]),
-            lost_per_miss: scale(
-                "POINTS PENALTY event for each miss",
-                &points.lost_per_miss,
-                &["Aimbeast never lets the score fall below zero"],
-            ),
-            by_accuracy,
-            by_time_left: false,
+            per_kill: scale("ScorePerKill", &per_kill, &[]),
+            per_body_hit: scale("ScorePerBodyHit", &per_body_hit, &[]),
+            per_headshot: scale("ScorePerHeadshot", &per_headshot, &[]),
+            lost_per_miss: scale("POINTS PENALTY event for each miss", per_miss, &[NO_DEBT]),
+            multipliers,
         }
     }
 
     /// Builds the score records.
-    fn records(&self) -> Vec<NamedValue> {
-        let [primary, secondary] = match (self.by_accuracy, self.by_time_left) {
-            (false, false) => ["NONE", "NONE"],
-            (true, false) => ["ACCURACY", "NONE"],
-            (false, true) => ["TIME REMAINING", "NONE"],
-            (true, true) => ["ACCURACY", "TIME REMAINING"],
-        };
+    fn records(&self, model: &Model) -> Vec<NamedValue> {
+        let [primary, secondary] = self.multipliers;
+        let by_lifetime = model.points.by_lifetime.value;
         vec![
             ("ScoringSystem", text("NORMAL")),
             ("ScorePerKill", Value::Float(self.per_kill as f32)),
-            ("DivideByLifetime(ScorePerKill)", Value::Bool(false)),
+            ("DivideByLifetime(ScorePerKill)", Value::Bool(by_lifetime)),
             ("ScorePerBodyHit", Value::Float(self.per_body_hit as f32)),
             ("ScorePerHeadshot", Value::Float(self.per_headshot as f32)),
             ("PrimaryScoreMultiplier", text(primary)),
@@ -294,40 +291,131 @@ impl Score {
     }
 }
 
-/// Reports the accuracy multiplier and tells whether there is one.
-fn convert_accuracy(accuracy: &Sourced<Accuracy>, report: &mut Report) -> bool {
-    let reasons: &[_] = match accuracy.value {
-        Accuracy::Ignored => return false,
-        Accuracy::Multiplies => &[],
-        Accuracy::MultipliesByRoot => {
-            &["Aimbeast multiplies by the accuracy itself, not by its square root"]
+/// Tells whether anything but the time left gives points.
+fn gives_other_points(points: &Points) -> bool {
+    let others = [
+        &points.per_kill,
+        &points.per_body_hit,
+        &points.per_headshot,
+        &points.per_damage,
+        &points.per_midair_direct,
+        &points.per_any_direct,
+    ];
+    points.others || others.iter().any(|points| points.value > 0.0)
+}
+
+/// Returns the points for hits on the body and the head, which include the
+/// points for the damage of such a hit.
+fn hit_points(points: &Points) -> [Sourced<f64>; 2] {
+    let damage = points.hit_damage.map(|hit| [hit.body, hit.head]);
+    let [body, head] = damage.unwrap_or([1.0, 1.0]);
+    let add_damage = |hit: &Sourced<f64>, amount: f64| {
+        let per_damage = &points.per_damage;
+        if per_damage.value == 0.0 {
+            return hit.clone();
         }
+        let mut hit = hit.clone().with(per_damage);
+        hit.value += per_damage.value * amount;
+        if damage.is_none() {
+            let caveat = "the player's hits do not all do one known damage, so each hit counts as 1 \
+                          damage";
+            hit = hit.caveat(caveat);
+        }
+        if points.capped_damage.value {
+            let caveat = "the hit that kills scores in full, not only for the health that was left";
+            hit = hit.with(&points.capped_damage).caveat(caveat);
+        }
+        hit
     };
-    let target = "PrimaryScoreMultiplier = ACCURACY".to_owned();
-    report_value(report, accuracy, target, reasons);
-    true
+    [
+        add_damage(&points.per_body_hit, body),
+        add_damage(&points.per_headshot, head),
+    ]
+}
+
+/// Reports score rules that Aimbeast has nothing for.
+fn report_missing_rules(model: &Model, report: &mut Report) {
+    let points = &model.points;
+    for direct in [&points.per_midair_direct, &points.per_any_direct] {
+        let reason = "Aimbeast has no extra points for direct hits";
+        report.add_value(direct, None, &[reason]);
+    }
+    let losses = &model.losses;
+    for loss in [
+        &losses.per_damage_taken,
+        &losses.per_death,
+        &losses.per_midair_direct_taken,
+        &losses.per_any_direct_taken,
+        &losses.per_reload,
+    ] {
+        let reason = "an Aimbeast scenario cannot take points away for this";
+        report.add_value(loss, None, &[reason]);
+    }
+    let multipliers = &model.multipliers;
+    for missing in [&multipliers.damage_efficiency, &multipliers.kill_efficiency] {
+        report.add_value(missing, None, &["Aimbeast has no such score multiplier"]);
+    }
+}
+
+/// Fills the two multiplier slots. The last one is for the time left if
+/// nothing else is scored.
+fn convert_multipliers(
+    multipliers: &Multipliers,
+    is_race: bool,
+    report: &mut Report,
+) -> [&'static str; 2] {
+    let mut names = Vec::new();
+    for (multiplier, name) in [
+        (&multipliers.accuracy, "ACCURACY"),
+        (&multipliers.critical_rate, "CRITICAL RATE"),
+        (&multipliers.damage_done, "DAMAGE DONE"),
+        (&multipliers.kills_per_death, "KILLS/DEATHS"),
+        (&multipliers.time_left, "TIME REMAINING"),
+    ] {
+        let power = multiplier.value;
+        let times = power.ceil() as usize;
+        if names.len() + times > 2 - usize::from(is_race) {
+            report.add_value(multiplier, None, &["Aimbeast only has two multipliers"]);
+            continue;
+        }
+        names.extend(vec![name; times]);
+        let target = format!("score multiplied by {}", vec![name; times].join(" and "));
+        let reasons: &[_] = if power.fract() == 0.0 {
+            &[]
+        } else {
+            &["Aimbeast multiplies by this itself, not by its square root"]
+        };
+        report_value(report, multiplier, target, reasons);
+    }
+    if is_race {
+        names.push("TIME REMAINING");
+    }
+    names.resize(2, "NONE");
+    [names[0], names[1]]
 }
 
 /// Chooses the factor that makes all points whole and reports it. Without
 /// anything that gives points, it reports that instead.
-fn convert_factor(points: &Points, report: &mut Report) -> f64 {
-    let gains = [&points.per_kill, &points.per_body_hit, &points.per_headshot];
+fn convert_factor(gains: [&Sourced<f64>; 3], loss: &Sourced<f64>, report: &mut Report) -> f64 {
     if gains.iter().all(|points| points.value == 0.0) {
-        let reason = "nothing that gives points was converted, so every run scores 0";
-        report.add(&[], None, &[reason]);
+        report.add(&[], None, &[NO_POINTS]);
     }
-    let all = [gains.as_slice(), &[&points.lost_per_miss]].concat();
+    let all = [gains.as_slice(), &[loss]].concat();
     let values: Vec<_> = all.iter().map(|points| points.value).collect();
     let exact = whole_factor(&values);
     let factor = exact.unwrap_or(1000.0);
     if factor != 1.0 {
-        let keys: Vec<_> = all.iter().flat_map(|points| points.keys.clone()).collect();
+        let sources: Vec<_> = all
+            .iter()
+            .flat_map(|points| points.sources.clone())
+            .collect();
         let target = format!("all points multiplied by {factor} to make them whole");
-        let reasons: &[_] = match exact {
-            Some(_) => &[],
-            None => &["Aimbeast rounds the points for each hit, kill and miss to whole numbers"],
+        let reasons: &[_] = if exact.is_some() {
+            &[]
+        } else {
+            &[WHOLE_POINTS]
         };
-        report.add(&keys, Some(target), reasons);
+        report.add(&sources, Some(target), reasons);
     }
     factor
 }
@@ -383,15 +471,29 @@ fn player_records() -> Vec<NamedValue> {
     ]
 }
 
-/// Builds the records that can end a run, all off, and the spawn group of each
-/// bot.
-fn end_records(bots: usize) -> Vec<NamedValue> {
+/// Builds the records that can end a run, except for the limits of the time and
+/// kills, and the spawn group of each bot.
+fn end_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
+    let misses = &model.miss_limit;
+    let target = misses
+        .value
+        .map(|count| format!("EndGameOnMissCount = {count}"));
+    report.add_value(misses, target, &[]);
+    let reason = "Aimbeast cannot end a run after an amount of damage";
+    report.add_value(&model.damage_limit, None, &[reason]);
+    let reason = "an Aimbeast scenario cannot add time for a kill";
+    report.add_value(&model.time_per_kill, None, &[reason]);
+    let reason = "lives are not converted yet";
+    report.add_value(&model.player_lives, None, &[reason]);
+    report.add_value(&model.bot_lives, None, &[reason]);
+    let miss_count = misses.value.unwrap_or(1.0).ceil() as f32;
+    let groups = vec![1; model.bots.value.kinds.len()];
     vec![
         ("EnableTimeCap?", Value::Bool(false)),
         ("TimeCap", Value::Float(60.0)),
-        ("EndGameOnMiss?", Value::Bool(false)),
-        ("EndGameOnMissCount", Value::Float(1.0)),
-        ("BotsGroups", Value::Ints(vec![1; bots])),
+        ("EndGameOnMiss?", Value::Bool(misses.value.is_some())),
+        ("EndGameOnMissCount", Value::Float(miss_count)),
+        ("BotsGroups", Value::Ints(groups)),
         ("OnPlayerDeath", text("RESPAWN")),
         ("DistanceTraveledLimit", Value::Float(0.0)),
     ]

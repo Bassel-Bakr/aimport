@@ -9,7 +9,7 @@ use std::fmt;
 
 use serde_json::value::RawValue;
 
-use super::{Location, Problem};
+use crate::problem::{Location, Problem};
 
 /// Byte order mark of a UTF-8 file.
 const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";

@@ -1,39 +1,18 @@
-//! Conversion between the games' scenarios, and the report of what was lost.
+//! The report of what a conversion kept, changed and lost.
 
 use std::collections::HashSet;
-use std::error::Error;
 use std::fmt;
+use std::hash::Hash;
+use std::mem;
 
-use crate::formats::aimbeast;
-use crate::formats::kovaaks::Document;
+use crate::model::Sourced;
 
-mod from_kovaaks;
-mod to_aimbeast;
+/// Reason for a setting that the writer did not report, because its game has
+/// nothing for this part of the model.
+pub const UNHANDLED: &str = "aimport does not convert this setting to the new file's game yet";
 
-/// Converts a KovaaKs scenario's session settings, scoring and kill limit. The
-/// names of its map, character and bots are copied, but not their content.
-pub fn kovaaks_to_aimbeast(
-    document: &Document,
-) -> Result<(aimbeast::Scenario, Report), MissingKey> {
-    let mut report = Report::default();
-    let source = from_kovaaks::Source::new(document);
-    let scenario = to_aimbeast::write(&source.read(&mut report)?, &mut report);
-    source.account_for_rest(&mut report);
-    Ok((scenario, report))
-}
-
-/// A key without which the new file could not be loaded is missing or empty.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MissingKey(pub &'static str);
-
-impl fmt::Display for MissingKey {
-    /// Names the key.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the scenario has no {}", self.0)
-    }
-}
-
-impl Error for MissingKey {}
+/// Reason for a scenario in which nothing gives points anymore.
+pub(crate) const NO_POINTS: &str = "nothing that gives points was converted, so every run scores 0";
 
 /// What became of every setting and section of the source.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -42,22 +21,61 @@ pub struct Report {
     pub entries: Vec<Entry>,
     /// How many settings are at their defaults.
     pub defaults: usize,
+    /// Sources that are in the model and that no entry may have yet.
+    expected: Vec<String>,
 }
 
 impl Report {
-    /// Adds an entry for source keys.
-    fn add(&mut self, keys: &[&str], target: Option<String>, reasons: &[&'static str]) {
-        let mut seen = HashSet::new();
+    /// Adds an entry for some sources, or for the scenario as a whole if there
+    /// are none.
+    pub(crate) fn add(
+        &mut self,
+        sources: &[String],
+        target: Option<String>,
+        reasons: &[&'static str],
+    ) {
         self.entries.push(Entry {
-            sources: keys
-                .iter()
-                .filter(|key| seen.insert(**key))
-                .map(|key| (*key).to_owned())
-                .collect(),
+            sources: without_repeats(sources),
             target,
-            reasons: reasons.to_vec(),
+            reasons: without_repeats(reasons),
         });
     }
+
+    /// Adds what became of a value, unless no setting of the source decided it.
+    /// The caveats of the value are reasons too.
+    pub(crate) fn add_value<T>(
+        &mut self,
+        value: &Sourced<T>,
+        target: Option<String>,
+        reasons: &[&'static str],
+    ) {
+        if !value.sources.is_empty() {
+            let reasons = [value.caveats.as_slice(), reasons].concat();
+            self.add(&value.sources, target, &reasons);
+        }
+    }
+
+    /// Notes sources that are in the model, so the writer must report them.
+    pub(crate) fn expect(&mut self, sources: Vec<String>) {
+        self.expected.extend(sources);
+    }
+
+    /// Reports the expected sources that the writer left out.
+    pub(crate) fn finish(&mut self) {
+        for source in mem::take(&mut self.expected) {
+            let mut entries = self.entries.iter();
+            if !entries.any(|entry| entry.sources.contains(&source)) {
+                self.add(&[source], None, &[UNHANDLED]);
+            }
+        }
+    }
+}
+
+/// Copies the first one of equal items.
+fn without_repeats<T: Clone + Eq + Hash>(items: &[T]) -> Vec<T> {
+    let mut seen = HashSet::new();
+    let items = items.iter().filter(|item| seen.insert(*item));
+    items.cloned().collect()
 }
 
 impl fmt::Display for Report {
@@ -139,6 +157,3 @@ impl fmt::Display for Outcome {
         })
     }
 }
-
-#[cfg(test)]
-mod tests;

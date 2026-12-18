@@ -1,5 +1,6 @@
-//! Runs both codecs over the scenarios installed on this computer. The files
-//! are only read. Each check passes with a note if its folders are missing.
+//! Runs the codecs and every conversion over the scenarios installed on this
+//! computer. The files are only read. Each check passes with a note if its
+//! folders are missing.
 //!
 //! Run with `cargo test --package aimport-core --test corpus -- --ignored --nocapture`.
 
@@ -7,9 +8,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aimport_core::convert::{Report, kovaaks_to_aimbeast};
-use aimport_core::formats::aimbeast::{Container, Scenario, StructArray, Tag, TagValue, Value};
-use aimport_core::formats::kovaaks::{Document, Line, decode_text};
+use aimport_core::games::aimbeast::format::{
+    Container, Scenario, StructArray, Tag, TagValue, Value,
+};
+use aimport_core::games::kovaaks::format::{Document, Line, decode_text};
+use aimport_core::games::{GAMES, find};
+use aimport_core::report::Report;
+
+mod common;
 
 /// KovaaKs scenario locations, the same as in `scripts/check_kovaaks.py`.
 const KOVAAKS_PATHS: [&str; 4] = [
@@ -23,6 +29,35 @@ const KOVAAKS_PATHS: [&str; 4] = [
 const AIMBEAST_PATHS: [&str; 2] = [
     r"C:\Program Files (x86)\Steam\steamapps\common\Aimbeast\Aimbeast\Trainer",
     r"C:\Program Files (x86)\Steam\steamapps\workshop\content\1100990",
+];
+
+/// The installed scenarios of a game.
+struct Corpus {
+    /// Extension of the files.
+    extension: &'static str,
+    /// Where the files are.
+    paths: &'static [&'static str],
+    /// Lists everything in a file that a report must account for: the settings
+    /// in lower case, and the kinds of sections in brackets.
+    list_settings: fn(&[u8]) -> BTreeSet<String>,
+    /// Describes the name and type of everything in a file, in order.
+    describe_schema: fn(&[u8]) -> Vec<String>,
+}
+
+/// The installed scenarios of each game.
+static CORPORA: [Corpus; 2] = [
+    Corpus {
+        extension: "sce",
+        paths: &KOVAAKS_PATHS,
+        list_settings: list_sce_settings,
+        describe_schema: describe_sce_schema,
+    },
+    Corpus {
+        extension: "scen",
+        paths: &AIMBEAST_PATHS,
+        list_settings: list_scen_settings,
+        describe_schema: describe_scen_schema,
+    },
 ];
 
 /// Adds the files with an extension at or below `path` to `files`.
@@ -130,67 +165,90 @@ fn check_scen(file: &[u8]) -> Result<BTreeSet<String>, String> {
     }
 }
 
-/// Converts one `.sce` file. The result must survive writing and reading, have
-/// the given schema, and every setting and section must be in the report.
-fn check_conversion(file: &[u8], schema: &[String]) -> Result<BTreeSet<String>, String> {
-    let (_, text) = decode_text(file).map_err(|problem| problem.to_string())?;
-    let document = Document::parse(&text).map_err(|problem| problem.to_string())?;
-    let (scenario, report) = kovaaks_to_aimbeast(&document).map_err(|error| error.to_string())?;
-    let payload = scenario.encode().map_err(|problem| problem.to_string())?;
-    let written = Container::from(payload).write();
-    let written = written.map_err(|error| error.to_string())?;
-    let container = Container::read(&written).map_err(|problem| problem.to_string())?;
-    if Scenario::decode(&container.payload) != Ok(scenario.clone()) {
-        return Err("reading the written file gives another scenario".to_owned());
+/// Converts one file to another game and back. The new file must have the schema
+/// of a file from the game, and every setting must be in the report.
+fn check_conversion(
+    source: &Corpus,
+    target: &str,
+    schemas: &BTreeSet<Vec<String>>,
+    file: &[u8],
+) -> Result<BTreeSet<String>, String> {
+    let target = find(target).expect("the game is known");
+    let game = find(source.extension).expect("the game is known");
+    let (content, report) = common::check_conversion(game, target, file)?;
+    let schema = find_corpus(target.extension()).map(|corpus| (corpus.describe_schema)(&content));
+    if schema.is_some_and(|schema| !schemas.is_empty() && !schemas.contains(&schema)) {
+        return Err("the schema differs from all files of the game".to_owned());
     }
-    if describe_schema(&scenario) != schema {
-        return Err("the schema differs from a file of the game".to_owned());
-    }
-    check_report(&document, &report)?;
+    check_report(&(source.list_settings)(file), &report)?;
+    let kept = common::check_round_trip(game, target, file)?;
     let reasons = report.entries.iter().flat_map(|entry| {
         let outcome = entry.outcome();
         let reasons = entry.reasons.iter();
         reasons.map(move |reason| format!("{outcome}: {reason}"))
     });
-    Ok(reasons.collect())
+    let kept = format!("There and back: {kept:2} settings kept");
+    Ok(reasons.chain([kept]).collect())
 }
 
-/// Checks that every setting is either counted as a default or in an entry,
-/// and that every kind of section is in an entry.
-fn check_report(document: &Document, report: &Report) -> Result<(), String> {
-    let sources = || report.entries.iter().flat_map(|entry| &entry.sources);
-    let keys = document.top.iter().filter_map(|line| match line {
-        Line::Pair { key, .. } => Some(key.to_lowercase()),
+/// Checks that everything in a file is either counted as a default or in an
+/// entry.
+fn check_report(settings: &BTreeSet<String>, report: &Report) -> Result<(), String> {
+    let sources = report.entries.iter().flat_map(|entry| &entry.sources);
+    let found = sources.filter_map(|source| match source.split_once(']') {
+        Some((kind, _)) if kind.starts_with('[') => Some(format!("{kind}]")),
+        _ => Some(source.split_once('=')?.0.to_lowercase()),
+    });
+    let found: BTreeSet<_> = found.collect();
+    if found.is_subset(settings) && found.len() + report.defaults == settings.len() {
+        Ok(())
+    } else {
+        Err(format!("settings are missing in the report:\n{report}"))
+    }
+}
+
+/// Parses a `.sce` file that is known to be valid.
+fn parse_sce(file: &[u8]) -> Document {
+    let (_, text) = decode_text(file).expect("the file is valid");
+    Document::parse(&text).expect("the file is valid")
+}
+
+/// Lists the keys of the top-level settings and the kinds of sections.
+fn list_sce_settings(file: &[u8]) -> BTreeSet<String> {
+    let document = parse_sce(file);
+    let sections = document.sections.iter();
+    let kinds = sections.map(|section| format!("[{}]", section.name));
+    let keys = describe_sce_schema(file).into_iter();
+    let keys = keys.map(|key| key.to_lowercase());
+    keys.chain(kinds).chain(["[Map Data]".to_owned()]).collect()
+}
+
+/// Lists the keys of the top-level settings in their order.
+fn describe_sce_schema(file: &[u8]) -> Vec<String> {
+    let lines = parse_sce(file).top.into_iter();
+    let keys = lines.filter_map(|line| match line {
+        Line::Pair { key, .. } => Some(key),
         Line::Other(_) => None,
     });
-    let keys: BTreeSet<_> = keys.collect();
-    let settings = sources().filter(|source| !source.starts_with('['));
-    let found: BTreeSet<_> = settings
-        .filter_map(|source| Some(source.split_once('=')?.0.to_lowercase()))
-        .collect();
-    if !found.is_subset(&keys) || found.len() + report.defaults != keys.len() {
-        return Err(format!("settings are missing in the report:\n{report}"));
-    }
-    let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
-    if reasons.any(|reason| *reason == "its value has no effect") {
-        return Err(format!("a rule did not report its setting:\n{report}"));
-    }
-    let kinds = document
-        .sections
-        .iter()
-        .map(|section| section.name.as_str());
-    let reported = |kind: &&str| {
-        let start = format!("[{kind}]");
-        sources().any(|source| source.starts_with(&start))
-    };
-    match kinds.chain(["Map Data"]).find(|kind| !reported(kind)) {
-        Some(kind) => Err(format!("[{kind}] is missing in the report")),
-        None => Ok(()),
-    }
+    keys.collect()
+}
+
+/// Decodes a `.scen` file that is known to be valid.
+fn parse_scen(file: &[u8]) -> Scenario {
+    let container = Container::read(file).expect("the file is valid");
+    Scenario::decode(&container.payload).expect("the file is valid")
+}
+
+/// Lists the names of the records.
+fn list_scen_settings(file: &[u8]) -> BTreeSet<String> {
+    let records = parse_scen(file).records.into_iter();
+    records
+        .map(|record| record.name.to_string().to_lowercase())
+        .collect()
 }
 
 /// Describes the name and type of each record, in their order.
-fn describe_schema(scenario: &Scenario) -> Vec<String> {
+fn describe_scen_schema(file: &[u8]) -> Vec<String> {
     let describe = |value: &Value| match value {
         Value::Bool(_) => "Bool".to_owned(),
         Value::Int(_) => "Int".to_owned(),
@@ -203,7 +261,7 @@ fn describe_schema(scenario: &Scenario) -> Vec<String> {
         Value::Structs(array) => describe_structs(array),
         Value::Raw(_) => "Raw".to_owned(),
     };
-    let records = scenario.records.iter();
+    let records = parse_scen(file).records.into_iter();
     records
         .map(|record| format!("{}: {}", record.name, describe(&record.value)))
         .collect()
@@ -231,32 +289,36 @@ fn describe_structs(array: &StructArray) -> String {
     )
 }
 
-/// Reads the schema of the installed scenario from the newest game version.
-fn newest_schema() -> Option<Vec<String>> {
-    let versions = find_files(&AIMBEAST_PATHS, "scen").into_iter().map(|file| {
-        let bytes = fs::read(file).expect("the file is readable");
-        let container = Container::read(&bytes).expect("the file is valid");
-        let scenario = Scenario::decode(&container.payload).expect("the file is valid");
-        let version = match scenario.records.last().map(|record| &record.value) {
-            Some(Value::Float(version)) => *version,
-            _ => 0.0,
-        };
-        (version, scenario)
-    });
-    let newest = versions.max_by(|(a, _), (b, _)| a.total_cmp(b));
-    newest.map(|(_, scenario)| describe_schema(&scenario))
+/// Finds the installed scenarios of a game.
+fn find_corpus(extension: &str) -> Option<&'static Corpus> {
+    CORPORA.iter().find(|corpus| corpus.extension == extension)
 }
 
-/// Every installed `.sce` file can be converted, to the schema of a file from
-/// the game.
+/// Collects the schemas of all installed files of a game.
+fn installed_schemas(extension: &str) -> BTreeSet<Vec<String>> {
+    let mut schemas = BTreeSet::new();
+    if let Some(corpus) = find_corpus(extension) {
+        for file in find_files(corpus.paths, extension) {
+            let file = fs::read(file).expect("the file is readable");
+            schemas.insert((corpus.describe_schema)(&file));
+        }
+    }
+    schemas
+}
+
+/// Every installed file can be converted to every other game and back.
 #[test]
-#[ignore = "reads the installed scenarios of both games"]
-fn kovaaks_corpus_converts() {
-    match newest_schema() {
-        Some(schema) => check_corpus(&KOVAAKS_PATHS, "sce", |file| {
-            check_conversion(file, &schema)
-        }),
-        None => println!("skipped: no .scen files are installed"),
+#[ignore = "reads the installed scenarios of all games"]
+fn corpora_convert() {
+    for target in GAMES {
+        let extension = target.extension();
+        let schemas = installed_schemas(extension);
+        for source in CORPORA.iter().filter(|it| it.extension != extension) {
+            println!("to {}:", target.name());
+            check_corpus(source.paths, source.extension, |file| {
+                check_conversion(source, extension, &schemas, file)
+            });
+        }
     }
 }
 

@@ -16,7 +16,8 @@ use scenario_file::ScenarioFile;
 #[command(
     name = "aimport",
     version,
-    about = "Port aim-training scenarios between KovaaKs and Aimbeast"
+    about = "Port scenarios between aim trainers",
+    after_help = scenario_file::list_games()
 )]
 struct Cli {
     /// What to do.
@@ -27,24 +28,24 @@ struct Cli {
 /// The available subcommands.
 #[derive(Subcommand)]
 enum Command {
-    /// Convert a KovaaKs scenario to Aimbeast and report what was lost.
+    /// Convert a scenario to another game and report what was lost.
     ///
-    /// Only the session settings, the score rules and the kill limit are
-    /// converted so far.
+    /// The extensions of both files choose the games. Only the session settings,
+    /// the score rules and the end conditions are converted so far.
     Convert {
-        /// A .sce file.
+        /// The scenario file to read.
         input: PathBuf,
-        /// The .scen file to write, which must not exist yet.
+        /// The scenario file to write, which must not exist yet.
         output: PathBuf,
     },
     /// Dump a scenario file decoded.
     Inspect {
-        /// A .sce or .scen file.
+        /// A scenario file of any known game.
         input: PathBuf,
     },
     /// Check that a scenario file is valid.
     Validate {
-        /// A .sce or .scen file.
+        /// A scenario file of any known game.
         input: PathBuf,
     },
 }
@@ -54,7 +55,7 @@ enum Command {
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Convert { input, output } => convert::convert(&input, &output),
-        Command::Inspect { input } => ScenarioFile::load(&input).map(|file| file.dump()),
+        Command::Inspect { input } => inspect(&input),
         Command::Validate { input } => ScenarioFile::load(&input).map(|file| report(&input, &file)),
     };
     match result.and_then(|text| print(&text)) {
@@ -66,13 +67,20 @@ fn main() -> ExitCode {
     }
 }
 
+/// Describes the whole content of a file.
+fn inspect(path: &Path) -> Result<String, String> {
+    let file = ScenarioFile::load(path)?;
+    let text = file.game.describe(&file.content);
+    text.map_err(|problem| format!("{}: {problem}", path.display()))
+}
+
 /// Describes a file that was read without errors, with its warnings first.
 fn report(path: &Path, file: &ScenarioFile) -> String {
     format!(
         "{}{}: valid, {} warnings\n",
         file.warning_lines(path),
         path.display(),
-        file.warnings().len()
+        file.warnings.len()
     )
 }
 
