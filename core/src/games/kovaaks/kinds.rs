@@ -339,6 +339,17 @@ const CHARACTER_DETAILS: Group = Group::in_model(&[
     ("AirAcceleration", ""),
 ]);
 
+/// Melee abilities, of which only the pushes matter. In all known files, the keys
+/// for the weakest push are 0 if these are.
+pub(super) static MELEE: Kind = Kind {
+    name: "Melee Ability Profile",
+    groups: &[Group::in_model(&[
+        ("Name", ""),
+        ("FlatKnockbackHorizontal", "0"),
+        ("FlatKnockbackVertical", "0"),
+    ])],
+};
+
 /// Movement of bots.
 pub(super) static DODGE: Kind = Kind {
     name: "Dodge Profile",

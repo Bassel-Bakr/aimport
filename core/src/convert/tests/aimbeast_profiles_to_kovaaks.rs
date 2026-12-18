@@ -270,7 +270,13 @@ fn weapons_are_converted() {
     let only_head = convert_weapon(&[("BodyDamage", number(0.0))]);
     let expected = [("DamagePerShot", "20.0"), ("HeadshotMultiplier", "1.0")];
     only_head.assert_profile("Weapon", "LG", &expected);
-    let wide = convert_weapon(&[("Spread", number(14.0)), ("SpreadMoving", number(30.0))]);
+    let wide = convert_weapon(&[
+        ("Spread", number(14.0)),
+        ("SpreadMoving", number(30.0)),
+        ("SpreadADS", number(1.0)),
+        ("SpreadCrouch", number(1.0)),
+        ("SpreadADSCrouch", number(1.0)),
+    ]);
     wide.assert_source("LG.weap", Outcome::Converted, "");
     let expected = [
         ("SpreadSSH", "1.0,1.0,0.7,0.7"),
@@ -278,6 +284,41 @@ fn weapons_are_converted() {
         ("CircularSpread", "true"),
     ];
     wide.assert_profile("Weapon", "LG", &expected);
+}
+
+/// A spread that changes while the player aims down sights or crouches is
+/// reported, unless the weapon has none or the scenario does not allow that.
+#[test]
+fn lost_spread_is_reported() {
+    let locked = ("FixedHFOVRange?", flag(true));
+    let still = ("DisablePlayerMovement?", flag(true));
+    for (spread, factor, rules, is_lost) in [
+        ("Spread", ("SpreadADS", 1.0), None, false),
+        ("Spread", ("SpreadADS", 0.5), None, true),
+        ("Spread", ("SpreadCrouch", 0.0), None, true),
+        ("SpreadMoving", ("SpreadADSCrouch", 2.0), None, true),
+        ("SpreadMoving", ("SpreadADS", 0.5), Some(&still), true),
+        ("Spread", ("SpreadCrouch", 0.5), Some(&locked), true),
+        ("Spread", ("SpreadADS", 0.5), Some(&locked), false),
+        ("Spread", ("SpreadCrouch", 0.5), Some(&still), false),
+        ("Spread", ("SpreadADSCrouch", 0.5), Some(&locked), false),
+        ("Spread", ("SpreadADSCrouch", 0.5), Some(&still), false),
+        ("BodyDamage", ("SpreadADS", 0.5), None, false),
+    ] {
+        let same = ["SpreadADS", "SpreadCrouch", "SpreadADSCrouch"].map(|key| (key, number(1.0)));
+        let weapon = change(same.to_vec(), &[(factor.0, number(factor.1))]);
+        let weapon = change(weapon, &[(spread, number(10.0))]);
+        let new = convert(
+            rules.map_or(&[], std::slice::from_ref),
+            &[("LG.weap", weapon)],
+        );
+        let (outcome, reason) = if is_lost {
+            (Outcome::Approximated, "its spread does not change")
+        } else {
+            (Outcome::Converted, "")
+        };
+        new.assert_source("LG.weap", outcome, reason);
+    }
 }
 
 /// Each kind of body has the size that it has in Aimbeast.

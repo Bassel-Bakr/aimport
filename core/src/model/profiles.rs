@@ -179,6 +179,8 @@ pub struct Bot {
     pub free_radius: f64,
     /// Whether the player cannot hit the bot, so that it only helps the others.
     pub is_helper: bool,
+    /// Whether the bot pushes others, which can keep them in the air.
+    pub pushes: bool,
     /// Whether the bot gives points.
     pub scores: bool,
 }

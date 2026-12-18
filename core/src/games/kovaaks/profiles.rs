@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use super::OUT_OF_REACH;
 use super::format::{Line, Section};
-use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, ROTATION, WEAPON};
+use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
 use super::read::split_extension;
 use crate::model::profiles::{
     Bot, Character, Falloff, Flight, Head, Hitbox, Jetpack, Jumps, Magazine, Movement, Pattern,
@@ -328,6 +328,7 @@ impl<'a> Profiles<'a> {
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
             free_radius: if is_inverted { 0.0 } else { radius },
             is_helper: profile.flag("Untargetable"),
+            pushes: self.pushes(&body.value),
             scores: !profile.flag("DisableScoring"),
         };
         let shooting = shoots.then_some("bots do not shoot yet");
@@ -335,6 +336,16 @@ impl<'a> Profiles<'a> {
         let caveats = jetpack_caveats(&bot, &body.value).chain(inverted);
         let bot = found.map(|_| bot).with(&body).with(&invincible);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
+    }
+
+    /// Tells whether a character has a melee ability that pushes others.
+    fn pushes(&self, body: &Settings) -> bool {
+        let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
+        let abilities = abilities.map(|name| split_extension(name, &["abilmelee"]));
+        let melee = abilities.filter(|(_, extension)| !extension.is_empty());
+        let mut melee = melee.map(|(name, _)| MELEE.read(self.section(&MELEE, name)));
+        let keys = ["FlatKnockbackHorizontal", "FlatKnockbackVertical"];
+        melee.any(|ability| keys.iter().any(|key| ability.signed(key) != 0.0))
     }
 
     /// Reads the movement patterns of a bot, or none if it never moves.

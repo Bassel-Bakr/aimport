@@ -13,7 +13,7 @@ use crate::report::Report;
 
 mod read;
 
-pub(super) use read::read;
+pub(super) use read::{Stances, read};
 
 /// Number that Aimbeast divides a spread by to get degrees.
 const SPREAD_PER_DEGREE: f64 = 20.0;

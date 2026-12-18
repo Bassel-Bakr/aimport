@@ -8,10 +8,11 @@ use std::collections::BTreeSet;
 
 use super::blocks::{Block, build};
 use super::box_solid;
+use crate::games::aimbeast::bots::is_ball;
 use crate::games::aimbeast::characters;
 use crate::model::BotKind;
 use crate::model::map::{Area, Map, Obstacles, Spawn, Surface};
-use crate::model::profiles::{Player, Range};
+use crate::model::profiles::{Hitbox, Player, Range};
 use crate::model::space::Point;
 
 /// Half the height of the player in centimetres.
@@ -215,7 +216,7 @@ struct Crowd<'a> {
     areas: &'a [Area],
     /// Whether nothing pulls them down.
     floats: bool,
-    /// Half the height of the tallest one.
+    /// Half the height of the tallest body that moves.
     half: f64,
 }
 
@@ -243,7 +244,7 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
         let group = group.unwrap_or_default();
         let character = kind.profile.as_ref().map(|bot| &bot.value.character);
         let floats = character.is_none_or(|character| character.movement.floats());
-        let half = character.map_or(0.0, |character| character.hitbox.height / 2.0);
+        let half = character.map_or(0.0, |character| half_body(&character.hitbox));
         let known = keys.iter().position(|key| *key == (group, floats));
         let index = known.unwrap_or_else(|| {
             keys.push((group, floats));
@@ -259,6 +260,11 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
         numbers.push(index as i32 + 1);
     }
     (crowds, numbers)
+}
+
+/// Returns half the height of the body that moves for a bot with this target.
+fn half_body(target: &Hitbox) -> f64 {
+    target.height / if is_ball(target) { 1.0 } else { 2.0 }
 }
 
 /// Builds the spawn points of the bots, and returns the number of those that
@@ -414,7 +420,7 @@ mod tests {
     use super::*;
     use crate::model::Sourced;
     use crate::model::map::SpawnGroup;
-    use crate::model::profiles::{Bot, Character, Hitbox, Movement, Shape};
+    use crate::model::profiles::{Bot, Character, Head, Hitbox, Movement, Shape};
 
     /// Builds a character that falls, unless its gravity is 0.
     fn character(height: f64, gravity: f64) -> Character {
@@ -514,6 +520,7 @@ mod tests {
             respawn_delay: Range::default(),
             free_radius: 0.0,
             is_helper: false,
+            pushes: false,
             scores: true,
         };
         BotKind {
@@ -572,6 +579,39 @@ mod tests {
         let (points, numbers) = place(&map, &mut reasons);
         assert_eq!(numbers, [1, 2, 1, 1]);
         assert_eq!(points.all[1].position, Point::new(1000.0, 0.0, 0.0));
+    }
+
+    /// The body of a ball that falls is twice as large as its target, so it needs
+    /// more room above the ground. A ball with a head becomes a capsule, and one
+    /// that floats stays where it is.
+    #[test]
+    fn falling_balls_need_more_room() {
+        let head = Head {
+            radius: 10.0,
+            offset: 0.0,
+        };
+        for (shape, head, gravity, height, expected) in [
+            (Shape::Sphere, None, 1.0, 10.0, 102.0),
+            (Shape::Sphere, None, 1.0, 80.0, 102.0),
+            (Shape::Sphere, None, 1.0, 500.0, 500.0),
+            (Shape::Sphere, None, 0.0, 10.0, 10.0),
+            (Shape::Sphere, Some(head), 1.0, 10.0, 52.0),
+            (Shape::Box, None, 1.0, 10.0, 52.0),
+        ] {
+            let mut kind = kind("a", gravity);
+            let bot = kind.profile.as_mut().expect("the bot is known");
+            bot.value.character.hitbox.shape = shape;
+            bot.value.character.hitbox.head = head;
+            let mut map = map(900.0, &[]);
+            map.spawn_groups = vec![SpawnGroup {
+                bots: vec!["a".to_owned()],
+                areas: vec![area(0.0, height, 0.0)],
+            }];
+            let player = Spawn::default();
+            let (points, _) = place_bots(&map, &[&kind], &map.obstacles(), player, &mut Vec::new());
+            let found = points.all[0].position.z;
+            assert_eq!(found, expected, "{shape:?} {head:?} {gravity} {height}");
+        }
     }
 
     /// Points last if the other bots cannot block all of any group, wherever they

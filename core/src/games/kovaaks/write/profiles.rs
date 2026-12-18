@@ -94,6 +94,7 @@ fn plain_bot(name: &str) -> Bot {
         respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
         free_radius: 0.0,
         is_helper: false,
+        pushes: false,
         scores: true,
     }
 }

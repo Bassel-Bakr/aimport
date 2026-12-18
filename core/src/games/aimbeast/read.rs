@@ -350,7 +350,7 @@ impl Source<'_> {
 
     /// Reads the files of the player, the bots and the map.
     fn read_files(&self, scenario: &mut Scenario, files: &mut Files) {
-        let mut player = characters::read(&scenario.character.value, files);
+        let mut player = characters::read(&scenario.character.value, self.stances(), files);
         let gravity = self.settings.signed("GravityMultiplier");
         let rules = Rules {
             player: player.value.character.movement.clone(),
@@ -375,6 +375,15 @@ impl Source<'_> {
         let map = map::read::read(&scenario.map.value, files);
         let map = map.convert(&needs, self.settings.flag(key));
         scenario.geometry = Some(map.with(&self.settings.sourced((), &[key])));
+    }
+
+    /// Returns what the player can do. Nobody can aim down sights with a fixed
+    /// field of view, or crouch without being able to move.
+    fn stances(&self) -> characters::Stances {
+        characters::Stances {
+            aims: !self.settings.flag("FixedHFOVRange?"),
+            crouches: !self.settings.flag("DisablePlayerMovement?"),
+        }
     }
 
     /// Applies the rules of the scenario to the player's movement.

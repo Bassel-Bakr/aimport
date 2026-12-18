@@ -59,6 +59,9 @@ const SCORE_MULTIPLIERS: [&str; 3] = [
 /// Reason for bots that only help others, which the player cannot hit.
 const HELPER: &str = "Aimbeast has no bots that the player cannot hit, so this helper is left out";
 
+/// Reason for a helper that pushes others, if gravity pulls some of them down.
+const NO_PUSHES: &str = "it pushes other bots, and without that some of them fall to the ground";
+
 /// Reason for a ball that falls, because its body that moves is twice as large as
 /// its target.
 const RESTS_HIGHER: &str = "an Aimbeast ball rests higher on the ground, by its own radius";
@@ -150,8 +153,15 @@ fn without_helpers<'a>(kinds: &'a [BotKind], report: &mut Report) -> Vec<&'a Bot
     if others.is_empty() {
         return helpers;
     }
+    let mut known = others.iter().filter_map(|kind| kind.profile.as_ref());
+    let some_fall = known.any(|bot| !bot.value.character.movement.floats());
     for bot in helpers.iter().filter_map(|kind| kind.profile.as_ref()) {
-        report.add_value(bot, None, &[HELPER]);
+        let reasons: &[_] = if bot.value.pushes && some_fall {
+            &[HELPER, NO_PUSHES]
+        } else {
+            &[HELPER]
+        };
+        report.add_value(bot, None, reasons);
         for pattern in &bot.value.patterns {
             report.add_value(pattern, None, &[HELPER]);
         }
@@ -211,8 +221,7 @@ fn write_bot(
     let mut reasons = Vec::new();
     let character = &bot.value.character;
     let mut records = body_records(&character.hitbox, &mut reasons);
-    let is_ball = character.hitbox.shape == Shape::Sphere && character.hitbox.head.is_none();
-    if is_ball && !character.movement.floats() {
+    if is_ball(&character.hitbox) && !character.movement.floats() {
         reasons.push(RESTS_HIGHER);
     }
     if character.hitbox.only_headshots && !only_headshots {
@@ -234,6 +243,12 @@ fn write_bot(
     let target = format!("{name}.{}", BOT.extension);
     report.add_value(bot, Some(target), &reasons);
     Ok(name)
+}
+
+/// Tells whether a bot becomes a ball, whose body that moves is twice as large as
+/// its target. One with a head becomes a capsule.
+pub(super) fn is_ball(hitbox: &Hitbox) -> bool {
+    hitbox.shape == Shape::Sphere && hitbox.head.is_none()
 }
 
 /// Returns the records for the shape and size of a bot. With a head, every body

@@ -48,8 +48,21 @@ const WEAPON_LOSSES: Losses = &[
     ),
 ];
 
+/// What the player can do besides standing and shooting from the hip.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::games::aimbeast) struct Stances {
+    /// Whether the player can aim down sights.
+    pub aims: bool,
+    /// Whether the player can crouch.
+    pub crouches: bool,
+}
+
 /// Reads the player with the weapon, as the files have them.
-pub(in crate::games::aimbeast) fn read(name: &str, files: &mut Files) -> Sourced<Player> {
+pub(in crate::games::aimbeast) fn read(
+    name: &str,
+    stances: Stances,
+    files: &mut Files,
+) -> Sourced<Player> {
     let profile = files.load(&CHARACTER, &CHARACTER_RECORDS, name);
     let mut caveats = profile.losses(CHARACTER_LOSSES);
     if ["", "Crouch"].iter().any(|kind| {
@@ -61,7 +74,7 @@ pub(in crate::games::aimbeast) fn read(name: &str, files: &mut Files) -> Sourced
     let weapon = profile.text("Weapon");
     let player = Player {
         character: character(name, &profile),
-        weapons: vec![read_weapon(&weapon, files)],
+        weapons: vec![read_weapon(&weapon, stances, files)],
     };
     profile.sourced(player, caveats)
 }
@@ -100,7 +113,7 @@ fn character(name: &str, profile: &Profile) -> Character {
 }
 
 /// Reads a weapon. One without a file kills a new bot with one shot.
-fn read_weapon(name: &str, files: &mut Files) -> Sourced<Weapon> {
+fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapon> {
     let profile = &files.load(&WEAPON, &WEAPON_RECORDS, name);
     let damage = |key| {
         if profile.is_plain() {
@@ -125,6 +138,7 @@ fn read_weapon(name: &str, files: &mut Files) -> Sourced<Weapon> {
         standing: profile.number("Spread") / SPREAD_PER_DEGREE,
         moving: profile.number("SpreadMoving") / SPREAD_PER_DEGREE,
     };
+    caveats.extend(spread_caveat(profile, stances));
     let recoil = profile.flag("EnableRecoil?").then(|| recoil(profile));
     if recoil.is_some() {
         caveats.push("the strength of the recoil is an estimate");
@@ -151,6 +165,23 @@ fn read_weapon(name: &str, files: &mut Files) -> Sourced<Weapon> {
         recoil,
     };
     profile.sourced(weapon, caveats)
+}
+
+/// Says that the spread is always the same, if aiming down sights or crouching
+/// changes it in Aimbeast (docs/porting-followup.md, C-003).
+fn spread_caveat(profile: &Profile, stances: Stances) -> Option<&'static str> {
+    let mut spreads = ["Spread", "SpreadMoving"].iter();
+    let has_spread = spreads.any(|key| profile.number(key) > 0.0);
+    let Stances { aims, crouches } = stances;
+    let mut factors = [
+        ("SpreadADS", aims),
+        ("SpreadCrouch", crouches),
+        ("SpreadADSCrouch", aims && crouches),
+    ]
+    .into_iter();
+    let changes = factors.any(|(key, can_happen)| can_happen && profile.number(key) != 1.0);
+    (has_spread && changes)
+        .then_some("its spread does not change while aiming down sights or crouching yet")
 }
 
 /// Reads the magazine. A kill fills it again if it does anything.

@@ -226,6 +226,7 @@ fn bot(bot: &Bot) -> Vec<Fact> {
         ("most respawn delay", bot.respawn_delay.max),
         ("free radius", bot.free_radius),
         ("helper", f64::from(bot.is_helper)),
+        ("pushes", f64::from(bot.pushes)),
         ("scores", f64::from(bot.scores)),
     ]);
     for (name, number) in &mut facts {

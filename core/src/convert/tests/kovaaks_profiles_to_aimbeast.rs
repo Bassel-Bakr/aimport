@@ -755,6 +755,33 @@ fn helpers_are_left_out() {
     files.assert_records("", &[("Bots", texts(&["Box - B"]))]);
 }
 
+/// A helper that is left out does not push the other bots anymore, so those that
+/// gravity pulls down fall.
+#[test]
+fn lost_pushes_are_reported() {
+    let [up, aside] = ["FlatKnockbackVertical=-40", "FlatKnockbackHorizontal=760"];
+    for (file, push, body, is_lost) in [
+        ("Knock.abilmelee", up, "", true),
+        ("Knock.abilmelee", aside, "", true),
+        ("Knock.abilmelee", "FlatKnockbackVertical=0", "", false),
+        ("Knock.abilmov", up, "", false),
+        ("Other.abilmelee", up, "", false),
+        ("Knock.abilmelee", up, "Gravity=0", false),
+        ("Knock.abilmelee", up, "IsFlyer=true", false),
+    ] {
+        let sections = with(PROFILES, "Body", body);
+        let helper = format!(
+            "[Bot Profile]\nName=B\nUntargetable=true\nCharacterProfile=Helper\n\
+             [Character Profile]\nName=Helper\nAbilityProfileNames=;{file};;\n\
+             [Melee Ability Profile]\nName=Knock\n{push}\n"
+        );
+        let files = convert("AddedBots=A.bot;B.bot", &format!("{sections}{helper}"));
+        let reasons = reasons(&files, "[Bot Profile] B");
+        let found = reasons.contains("some of them fall to the ground");
+        assert_eq!(found, is_lost, "{file}, {push}, {body}: {reasons}");
+    }
+}
+
 /// A bot that gives no points has multipliers of 0, and others have 1.
 #[test]
 fn bots_without_points_are_converted() {
