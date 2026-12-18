@@ -1,7 +1,8 @@
-//! Aimbeast .scen codec (format spec: docs/aimbeast-scen-format.md).
+//! Codec of Aimbeast save files: scenarios (docs/aimbeast-scen-format.md), bots,
+//! characters, weapons and maps (docs/aimbeast-sgo-format.md).
 //!
 //! A file is a [`Container`] of compressed chunks around one payload, and the
-//! payload is a [`Scenario`]. Sizes, counts and offsets are checked on reading
+//! payload is a [`SaveObject`]. Sizes, counts and offsets are checked on reading
 //! and recomputed on writing; everything else is kept as stored, so decoding
 //! and encoding a payload gives back the same bytes.
 
@@ -12,13 +13,11 @@ use std::num::NonZeroUsize;
 use flate2::Compression;
 use flate2::bufread::{ZlibDecoder, ZlibEncoder};
 
+use super::schema::{Class, Kind, SCENARIO};
 use crate::problem::{Location, Problem};
 
 /// First eight bytes of every container record, read as a little-endian number.
 const MAGIC: u64 = 0x9E2A_83C1;
-
-/// Class of every scenario payload.
-const SCENARIO_CLASS: &str = "/Game/Aimbeast/SGOs/Scenario.Scenario_C";
 
 /// Name that ends a list of tags.
 const END_OF_TAGS: &str = "None";
@@ -26,7 +25,14 @@ const END_OF_TAGS: &str = "None";
 /// Type name of a struct tag, and of the elements of a struct array.
 const STRUCT_TYPE: &str = "StructProperty";
 
-/// Most struct arrays that may be nested in each other. Scenarios nest two.
+/// Identifier of the structs that belong to the engine.
+const NO_GUID: [u8; 16] = [0; 16];
+
+/// Structs that the engine stores as bare numbers instead of fields. No known
+/// file has a list of them that is not empty.
+const BARE_STRUCTS: [&str; 4] = ["Vector2D", "Vector", "Rotator", "Quat"];
+
+/// Most structs that may be nested in each other. Known files nest two.
 const MAX_DEPTH: usize = 16;
 
 /// Payload bytes in each compressed record of every known file.
@@ -103,26 +109,26 @@ fn inflate(stream: &[u8], size: u64) -> Result<Vec<u8>, String> {
     Ok(output)
 }
 
-/// A decoded scenario payload.
+/// A decoded payload.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Scenario {
+pub struct SaveObject {
     /// Engine and class information before the records.
     pub header: SaveHeader,
-    /// Scenario properties in file order.
+    /// Properties in file order.
     pub records: Vec<Record>,
 }
 
-impl Scenario {
-    /// Decodes a decompressed payload.
-    pub fn decode(payload: &[u8]) -> Result<Self, Problem> {
+impl SaveObject {
+    /// Decodes a decompressed payload, which must be of the given class.
+    pub fn decode(payload: &[u8], class: &Class) -> Result<Self, Problem> {
         let mut reader = Reader::new(payload, Location::PayloadOffset);
         let size = payload.len() as u64;
         reader.expect_size(size, 4, |reader| reader.u32().map(u64::from))?;
-        let header = reader.save_header()?;
+        let header = reader.save_header(class)?;
         reader.expect_size(size, 8, Reader::u64)?;
         let count = reader.u64()?;
         let records = (0..count)
-            .map(|_| reader.record())
+            .map(|_| reader.record(class))
             .collect::<Result<_, _>>()?;
         if reader.rest != [0; 4] {
             let message = "expected four zero bytes and the end after the last record";
@@ -177,7 +183,7 @@ pub struct SaveHeader {
 }
 
 impl Default for SaveHeader {
-    /// Builds the header that the newest known files have.
+    /// Builds the header that the newest known scenarios have.
     fn default() -> Self {
         Self {
             unknown_7: 7,
@@ -189,7 +195,7 @@ impl Default for SaveHeader {
             branch: "++UE4+Release-4.27".into(),
             unknown_0: 0,
             unknown_1: 1,
-            class_path: SCENARIO_CLASS.into(),
+            class_path: SCENARIO.path.into(),
         }
     }
 }
@@ -203,7 +209,7 @@ impl SaveHeader {
     }
 }
 
-/// One scenario property.
+/// One property.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Record {
     /// Property name, with its exact spelling.
@@ -212,7 +218,7 @@ pub struct Record {
     pub value: Value,
 }
 
-/// Value of a scenario property. The property's name decides its type.
+/// Value of a property. The class and the property's name decide its type.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     /// True or false.
@@ -266,15 +272,23 @@ pub struct Tag {
 /// Value of a struct field. The file states its type.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TagValue {
+    /// True or false.
+    Bool(bool),
     /// Text.
     Str(FString),
     /// Whole number.
     Int(i32),
     /// Decimal number.
     Float(f32),
+    /// X, Y and Z.
+    Vector([f32; 3]),
+    /// A rotation as X, Y, Z and W.
+    Quat([f32; 4]),
+    /// Fields of a rotation, a translation and a scale.
+    Transform(Vec<Tag>),
     /// List of structs.
     Structs(StructArray),
-    /// A type that scenarios are not known to use, kept as bytes.
+    /// Any other type, kept as bytes.
     Opaque {
         /// Type name, such as `StructProperty`.
         type_name: FString,
@@ -436,6 +450,15 @@ impl<'a> Reader<'a> {
         self.array().map(f32::from_le_bytes)
     }
 
+    /// Reads `N` 32-bit decimal numbers.
+    fn numbers<const N: usize>(&mut self) -> Result<[f32; N], Problem> {
+        let mut numbers = [0.0; N];
+        for number in &mut numbers {
+            *number = self.f32()?;
+        }
+        Ok(numbers)
+    }
+
     /// Reads a byte that must be 0 or 1.
     fn bool(&mut self) -> Result<bool, Problem> {
         let offset = self.offset;
@@ -540,7 +563,7 @@ impl<'a> Reader<'a> {
     }
 
     /// Reads the payload header between its two derived size fields.
-    fn save_header(&mut self) -> Result<SaveHeader, Problem> {
+    fn save_header(&mut self, class: &Class) -> Result<SaveHeader, Problem> {
         Ok(SaveHeader {
             unknown_7: self.u32()?,
             ue4_version: self.u32()?,
@@ -551,23 +574,24 @@ impl<'a> Reader<'a> {
             branch: self.string()?,
             unknown_0: self.u32()?,
             unknown_1: self.u8()?,
-            class_path: self.scenario_class()?,
+            class_path: self.class_path(class)?,
         })
     }
 
-    /// Reads the class path, which must be the scenario class.
-    fn scenario_class(&mut self) -> Result<FString, Problem> {
+    /// Reads the class path, which must be the one of the class.
+    fn class_path(&mut self, class: &Class) -> Result<FString, Problem> {
         let offset = self.offset;
         let class_path = self.string()?;
-        if class_path.known_name() == SCENARIO_CLASS {
+        if class_path.known_name() == class.path {
             return Ok(class_path);
         }
-        let message = format!("\"{class_path}\" is not the scenario class");
+        let extension = class.extension;
+        let message = format!("\"{class_path}\" is not the class of .{extension} files");
         Err(self.problem_at(offset, message))
     }
 
     /// Reads one property. Its stored position is four less than its end.
-    fn record(&mut self) -> Result<Record, Problem> {
+    fn record(&mut self, class: &Class) -> Result<Record, Problem> {
         let name = self.string()?;
         let position_offset = self.offset;
         let position = self.u64()?;
@@ -580,107 +604,29 @@ impl<'a> Reader<'a> {
                 self.problem_at(position_offset, message)
             })?;
         let mut body = self.region(size)?;
-        let value = body.value(name.known_name())?;
+        let value = body.value(class.kind(name.known_name()))?;
         body.finish()?;
         Ok(Record { name, value })
     }
 
-    /// Reads the value of the property called `name`.
-    fn value(&mut self, name: &str) -> Result<Value, Problem> {
-        match name {
-            "OnlyHeadshot?"
-            | "InfiniteTime?"
-            | "KillLimit?"
-            | "CustomSpawnDelay?"
-            | "SkipFirstSpawnDelay?"
-            | "Enable Spawn Bots Threshold?"
-            | "SpawnInOrderID?"
-            | "SpawnInOrderBots?"
-            | "CycleBotProfiles?"
-            | "DisableSpawnOverlapProtection?"
-            | "SpawnOverlapProtectionRefreshBeforeSpawning?"
-            | "DivideByLifetime(ScorePerKill)"
-            | "DisablePlayerMovement?"
-            | "DisableThirdPerson?"
-            | "RandomizeInitialPlayerSpawnPoint"
-            | "FixedHFOVRange?"
-            | "EnableTimeCap?"
-            | "EndGameOnMiss?"
-            | "Enable Events?"
-            | "Cycle Bot Profiles Only with Events?"
-            | "Cycle Bot Profiles Only With Events?" => self.bool().map(Value::Bool),
-            "BotNumber" | "SpawnOverlapProtectionShape" | "Events Amount" => {
-                self.i32().map(Value::Int)
-            }
-            "TimeScale"
-            | "GravityMultiplier"
-            | "TimeLimit"
-            | "KillLimit"
-            | "MapScale"
-            | "CustomSpawnDelay"
-            | "CustomSpawnDelayMax"
-            | "Spawn Bots Threshold"
-            | "SpawnOverlapProtectionTime"
-            | "SpawnOverlapProtectionRadius"
-            | "ScorePerKill"
-            | "ScorePerBodyHit"
-            | "ScorePerHeadshot"
-            | "MB_TimeRange_1"
-            | "MB_TimeRange_2"
-            | "MB_TimeRange_3"
-            | "MB_TimeRange_4"
-            | "MB_RangeMultiplier_1"
-            | "MB_RangeMultiplier_2"
-            | "MB_RangeMultiplier_3"
-            | "MB_RangeMultiplier_4"
-            | "MB_MinValidTime"
-            | "MB_ValidTimeLimit"
-            | "MB_BonusPoints"
-            | "MB_CheckInterval"
-            | "CS_BonusPoints"
-            | "CS_CheckInterval"
-            | "HFOVRangeMin"
-            | "HFOVRangeMax"
-            | "TimeCap"
-            | "EndGameOnMissCount"
-            | "DistanceTraveledLimit"
-            | "GameVersion" => self.f32().map(Value::Float),
-            "ScenarioType"
-            | "Difficulty"
-            | "CharacterProfile"
-            | "Map"
-            | "SpawningSystem"
-            | "OnBotCycleFinished"
-            | "SpawnOverlapProtectionDurationType"
-            | "SpawnCollisionHandling"
-            | "ScoringSystem"
-            | "PrimaryScoreMultiplier"
-            | "SecondaryScoreMultiplier"
-            | "CS_BotLeftMov"
-            | "CS_BotRightMov"
-            | "CS_BotForwardMov"
-            | "CS_BotForwardLeftMov"
-            | "CS_BotForwardRightMov"
-            | "CS_BotBackMov"
-            | "CS_BotBackLeftMov"
-            | "CS_BotBackRightMov"
-            | "OnPlayerDeath" => self.string().map(Value::Str),
-            "SpawnOverlapProtectionBoxScale" => {
-                Ok(Value::Vector([self.f32()?, self.f32()?, self.f32()?]))
-            }
-            "BotsGroups" => self.list(Self::i32).map(Value::Ints),
-            "BotsWeight" => self.list(Self::f32).map(Value::Floats),
-            "Bots" => self.list(Self::string).map(Value::Strs),
-            "Events" => self.struct_array(MAX_DEPTH).map(Value::Structs),
-            _ => Ok(Value::Raw(self.take_rest())),
+    /// Reads a value of some type. Without one, it keeps all bytes.
+    fn value(&mut self, kind: Option<Kind>) -> Result<Value, Problem> {
+        match kind {
+            Some(Kind::Bool) => self.bool().map(Value::Bool),
+            Some(Kind::Int) => self.i32().map(Value::Int),
+            Some(Kind::Float) => self.f32().map(Value::Float),
+            Some(Kind::Str) => self.string().map(Value::Str),
+            Some(Kind::Vector) => self.numbers().map(Value::Vector),
+            Some(Kind::Ints) => self.list(Self::i32).map(Value::Ints),
+            Some(Kind::Floats) => self.list(Self::f32).map(Value::Floats),
+            Some(Kind::Strs) => self.list(Self::string).map(Value::Strs),
+            Some(Kind::Structs) => self.struct_array(MAX_DEPTH).map(Value::Structs),
+            None => Ok(Value::Raw(self.take_rest())),
         }
     }
 
-    /// Reads a list of structs that may hold `depth` more levels of lists.
+    /// Reads a list of structs, with `depth` levels of structs at most.
     fn struct_array(&mut self, depth: usize) -> Result<StructArray, Problem> {
-        let depth = depth
-            .checked_sub(1)
-            .ok_or_else(|| self.problem("too many nested struct arrays"))?;
         let count = self.u32()?;
         let name = self.string()?;
         let type_offset = self.offset;
@@ -691,7 +637,12 @@ impl<'a> Reader<'a> {
         }
         let size = self.length()?;
         let array_index = self.i32()?;
+        let struct_offset = self.offset;
         let struct_name = self.string()?;
+        if count > 0 && BARE_STRUCTS.contains(&struct_name.known_name()) {
+            let message = format!("lists of {struct_name} structs are not supported");
+            return Err(self.problem_at(struct_offset, message));
+        }
         let guid = self.array()?;
         self.no_property_guid()?;
         let mut body = self.region(size)?;
@@ -708,8 +659,12 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// Reads struct fields up to the name that ends them.
+    /// Reads struct fields up to the name that ends them. There may be `depth`
+    /// levels of structs, with this one.
     fn tags(&mut self, depth: usize) -> Result<Vec<Tag>, Problem> {
+        let depth = depth
+            .checked_sub(1)
+            .ok_or_else(|| self.problem("too many nested structs"))?;
         let mut tags = Vec::new();
         loop {
             let name = self.string()?;
@@ -728,13 +683,16 @@ impl<'a> Reader<'a> {
         let (type_header, inner_type) = self.type_header(type_name.known_name())?;
         self.no_property_guid()?;
         let mut body = self.region(size)?;
-        let value = match type_name.known_name() {
-            "StrProperty" => TagValue::Str(body.string()?),
-            "IntProperty" => TagValue::Int(body.i32()?),
-            "FloatProperty" => TagValue::Float(body.f32()?),
-            "ArrayProperty" if inner_type.known_name() == STRUCT_TYPE => {
-                TagValue::Structs(body.struct_array(depth)?)
-            }
+        let has_no_guid = type_header.ends_with(&NO_GUID);
+        let value = match (type_name.known_name(), inner_type.known_name()) {
+            ("BoolProperty", _) => TagValue::Bool(type_header == [1]),
+            ("StrProperty", _) => TagValue::Str(body.string()?),
+            ("IntProperty", _) => TagValue::Int(body.i32()?),
+            ("FloatProperty", _) => TagValue::Float(body.f32()?),
+            ("ArrayProperty", STRUCT_TYPE) => TagValue::Structs(body.struct_array(depth)?),
+            (STRUCT_TYPE, "Vector") if has_no_guid => TagValue::Vector(body.numbers()?),
+            (STRUCT_TYPE, "Quat") if has_no_guid => TagValue::Quat(body.numbers()?),
+            (STRUCT_TYPE, "Transform") if has_no_guid => TagValue::Transform(body.tags(depth)?),
             _ => TagValue::Opaque {
                 type_name,
                 type_header,
@@ -750,15 +708,19 @@ impl<'a> Reader<'a> {
     }
 
     /// Reads the bytes that only `type_name` has before its value, and returns
-    /// them with the type name they start with, if any.
+    /// them with the type name they start with, if any. For a bool, they are
+    /// the value itself.
     fn type_header(&mut self, type_name: &str) -> Result<(Vec<u8>, FString), Problem> {
         let start = self.rest;
         let mut inner_type = FString::from("");
-        if matches!(type_name, STRUCT_TYPE | "ArrayProperty") {
-            inner_type = self.string()?;
-        }
-        if type_name == STRUCT_TYPE {
-            self.array::<16>()?;
+        match type_name {
+            "BoolProperty" => _ = self.bool()?,
+            "ArrayProperty" | "ByteProperty" | "EnumProperty" => inner_type = self.string()?,
+            STRUCT_TYPE => {
+                inner_type = self.string()?;
+                self.array::<16>()?;
+            }
+            _ => {}
         }
         let header = &start[..start.len() - self.rest.len()];
         Ok((header.to_vec(), inner_type))
@@ -848,7 +810,7 @@ impl Writer {
             Value::Int(value) => self.put(value.to_le_bytes()),
             Value::Float(value) => self.put(value.to_le_bytes()),
             Value::Str(value) => self.string(value)?,
-            Value::Vector(axes) => axes.iter().for_each(|axis| self.put(axis.to_le_bytes())),
+            Value::Vector(axes) => self.numbers(axes),
             Value::Ints(values) => self.list(values, |writer, value| {
                 writer.put(value.to_le_bytes());
                 Ok(())
@@ -882,6 +844,18 @@ impl Writer {
         Ok(())
     }
 
+    /// Appends decimal numbers without their count.
+    fn numbers(&mut self, numbers: &[f32]) {
+        numbers.iter().for_each(|it| self.put(it.to_le_bytes()));
+    }
+
+    /// Appends the name and identifier of a struct that belongs to the engine.
+    fn engine_struct(&mut self, name: &str) -> Result<(), Problem> {
+        self.string(&name.into())?;
+        self.put(NO_GUID);
+        Ok(())
+    }
+
     /// Appends struct fields and the name that ends them.
     fn tags(&mut self, tags: &[Tag]) -> Result<(), Problem> {
         tags.iter().try_for_each(|tag| self.tag(tag))?;
@@ -893,6 +867,10 @@ impl Writer {
         let mut header = Self::default();
         let mut body = Self::default();
         let type_name = match &tag.value {
+            TagValue::Bool(value) => {
+                header.put([u8::from(*value)]);
+                "BoolProperty".into()
+            }
             TagValue::Str(value) => {
                 body.string(value)?;
                 "StrProperty".into()
@@ -904,6 +882,21 @@ impl Writer {
             TagValue::Float(value) => {
                 body.put(value.to_le_bytes());
                 "FloatProperty".into()
+            }
+            TagValue::Vector(axes) => {
+                header.engine_struct("Vector")?;
+                body.numbers(axes);
+                STRUCT_TYPE.into()
+            }
+            TagValue::Quat(axes) => {
+                header.engine_struct("Quat")?;
+                body.numbers(axes);
+                STRUCT_TYPE.into()
+            }
+            TagValue::Transform(tags) => {
+                header.engine_struct("Transform")?;
+                body.tags(tags)?;
+                STRUCT_TYPE.into()
             }
             TagValue::Structs(array) => {
                 header.string(&STRUCT_TYPE.into())?;
@@ -931,10 +924,11 @@ impl Writer {
     }
 }
 
-/// Tests for the `.scen` codec.
+/// Tests for the codec of save files.
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::games::aimbeast::schema::{CLASSES, MAP, WEAPON};
 
     /// Builds a property.
     fn record(name: &str, value: Value) -> Record {
@@ -971,19 +965,35 @@ mod tests {
         })
     }
 
+    /// Builds a transform that only moves.
+    fn transform(translation: [f32; 3]) -> TagValue {
+        TagValue::Transform(vec![
+            tag("Rotation", TagValue::Quat([0.0, 0.0, 0.0, 1.0])),
+            tag("Translation", TagValue::Vector(translation)),
+            tag("Scale3D", TagValue::Vector([1.0; 3])),
+        ])
+    }
+
+    /// Builds a save object of a class.
+    fn object(class: &Class, records: Vec<Record>) -> SaveObject {
+        let mut object = scenario(records);
+        object.header.class_path = class.path.into();
+        object
+    }
+
     /// Builds a scenario from its properties.
-    fn scenario(records: Vec<Record>) -> Scenario {
-        Scenario {
+    fn scenario(records: Vec<Record>) -> SaveObject {
+        SaveObject {
             header: SaveHeader::default(),
             records,
         }
     }
 
     /// Builds a scenario with every kind of property and struct field.
-    fn sample() -> Scenario {
+    fn sample() -> SaveObject {
         let opaque = TagValue::Opaque {
             type_name: STRUCT_TYPE.into(),
-            type_header: b"\x05\0\0\0Quat\0fedcba9876543210".to_vec(),
+            type_header: b"\x05\0\0\0Axis\0fedcba9876543210".to_vec(),
             body: vec![9; 16],
         };
         let texts = TagValue::Opaque {
@@ -996,6 +1006,11 @@ mod tests {
             type_header: Vec::new(),
             body: b"\x02\0\0\0B\0".to_vec(),
         };
+        let choice = TagValue::Opaque {
+            type_name: "ByteProperty".into(),
+            type_header: b"\x06\0\0\0EEase\0".to_vec(),
+            body: b"\x04\0\0\0Out\0".to_vec(),
+        };
         let triggered = structs(
             "EventsTriggered_28",
             vec![
@@ -1004,6 +1019,10 @@ mod tests {
                     tag("Rotation", opaque),
                     tag("Texts", texts),
                     tag("Id", name),
+                    tag("Ease", choice),
+                    tag("IsOn?", TagValue::Bool(true)),
+                    tag("IsOff?", TagValue::Bool(false)),
+                    tag("Transform_2", transform([1.0, -2.0, 0.5])),
                 ],
             ],
         );
@@ -1033,7 +1052,7 @@ mod tests {
     }
 
     /// Encodes a scenario that must be valid.
-    fn encode(scenario: &Scenario) -> Vec<u8> {
+    fn encode(scenario: &SaveObject) -> Vec<u8> {
         scenario.encode().expect("the scenario is small")
     }
 
@@ -1050,7 +1069,7 @@ mod tests {
 
     /// Asserts that decoding reports a problem at a payload offset.
     fn assert_problem(payload: &[u8], offset: usize, message: &str) {
-        let problem = Scenario::decode(payload).expect_err("the payload is invalid");
+        let problem = SaveObject::decode(payload, &SCENARIO).expect_err("the payload is invalid");
         assert_eq!(problem.location, Location::PayloadOffset(offset));
         assert!(problem.message.contains(message), "{problem}");
     }
@@ -1079,7 +1098,7 @@ mod tests {
     fn payload_round_trips() {
         let scenario = sample();
         let payload = encode(&scenario);
-        assert_eq!(Scenario::decode(&payload), Ok(scenario));
+        assert_eq!(SaveObject::decode(&payload, &SCENARIO), Ok(scenario));
     }
 
     /// Strings keep the form they were stored in, even one the engine would
@@ -1096,7 +1115,10 @@ mod tests {
         ];
         for form in forms {
             let scenario = scenario(vec![record("Map", Value::Str(form))]);
-            assert_eq!(Scenario::decode(&encode(&scenario)), Ok(scenario));
+            assert_eq!(
+                SaveObject::decode(&encode(&scenario), &SCENARIO),
+                Ok(scenario)
+            );
         }
         assert_eq!(FString::Narrow(b"caf\xe9\0".to_vec()).to_string(), "café");
         assert_eq!(FString::from("Zażółć").to_string(), "Zażółć");
@@ -1107,7 +1129,10 @@ mod tests {
     fn truncated_payload_is_a_problem() {
         let payload = encode(&sample());
         for end in 0..payload.len() {
-            assert!(Scenario::decode(&payload[..end]).is_err(), "cut at {end}");
+            assert!(
+                SaveObject::decode(&payload[..end], &SCENARIO).is_err(),
+                "cut at {end}"
+            );
         }
     }
 
@@ -1120,7 +1145,7 @@ mod tests {
             for byte in [0x00, 0x01, 0x7f, 0x80, 0xff, payload[index] ^ 1] {
                 let mut changed = payload.clone();
                 changed[index] = byte;
-                if let Ok(scenario) = Scenario::decode(&changed) {
+                if let Ok(scenario) = SaveObject::decode(&changed, &SCENARIO) {
                     assert_eq!(encode(&scenario), changed, "byte {index} set to {byte}");
                 }
             }
@@ -1132,7 +1157,7 @@ mod tests {
     fn damaged_fields_give_their_offset() {
         let payload = encode(&sample());
         let (class, _) = patch(&payload, b"Scenario.Scenario_C", b"Scenario.Scenario_X");
-        assert_problem(&class, 50, "is not the scenario class");
+        assert_problem(&class, 50, "is not the class of .scen files");
         let (terminator, start) = patch(&payload, b"\x09\0\0\0CLICKING\0", b"\x09\0\0\0CLICKING!");
         assert_problem(&terminator, start, "no closing zero");
         let (count, start) = patch(
@@ -1147,7 +1172,7 @@ mod tests {
             b"IntProperty\0\xff\xff\xff\xff",
         );
         assert_problem(&size, start + 12, "the size -1 is negative");
-        let (text, start) = patch(&payload, b"\x05\0\0\0Quat\0", b"\xff\xff\0\0Quat\0");
+        let (text, start) = patch(&payload, b"\x05\0\0\0Axis\0", b"\xff\xff\0\0Axis\0");
         assert_problem(&text, start + 4, "expected 65535 bytes");
         let mut tail = payload.clone();
         *tail.last_mut().expect("the payload has bytes") = 1;
@@ -1160,9 +1185,97 @@ mod tests {
     fn deep_nesting_is_a_problem() {
         let deep = |depth| scenario(vec![record("Events", Value::Structs(nested(depth)))]);
         let allowed = deep(MAX_DEPTH);
-        assert_eq!(Scenario::decode(&encode(&allowed)), Ok(allowed));
-        let problem = Scenario::decode(&encode(&deep(MAX_DEPTH + 1))).expect_err("it is too deep");
+        assert_eq!(
+            SaveObject::decode(&encode(&allowed), &SCENARIO),
+            Ok(allowed)
+        );
+        let problem = SaveObject::decode(&encode(&deep(MAX_DEPTH + 1)), &SCENARIO)
+            .expect_err("it is too deep");
         assert!(problem.message.contains("too many nested"), "{problem}");
+    }
+
+    /// Transforms may hold other structs, so they count as a level.
+    #[test]
+    fn deep_transforms_are_a_problem() {
+        let deep = |depth| {
+            let inner = (1..depth).fold(Vec::new(), |inner, _| {
+                vec![tag("Inner", TagValue::Transform(inner))]
+            });
+            let events = structs("Events", vec![inner]);
+            scenario(vec![record("Events", Value::Structs(events))])
+        };
+        let decode = |object: &SaveObject| SaveObject::decode(&encode(object), &SCENARIO);
+        let allowed = deep(MAX_DEPTH);
+        assert_eq!(decode(&allowed), Ok(allowed));
+        assert!(decode(&deep(MAX_DEPTH + 1)).is_err());
+    }
+
+    /// Structs of maps have the layout in the spec, and their sizes.
+    #[test]
+    fn map_structs_match_the_spec() {
+        let TagValue::Transform(fields) = transform([0.0; 3]) else {
+            panic!("it is a transform");
+        };
+        let mut writer = Writer::default();
+        writer.tags(&fields).expect("the transform is small");
+        assert_eq!(writer.0.len(), 253);
+        let rotation = [
+            b"\x09\0\0\0Rotation\0\x0f\0\0\0StructProperty\0\x10\0\0\0\0\0\0\0".as_slice(),
+            b"\x05\0\0\0Quat\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0",
+            b"\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x80\x3f",
+        ];
+        assert!(writer.0.starts_with(&rotation.concat()));
+        let mut writer = Writer::default();
+        let flag = tag("On?", TagValue::Bool(true));
+        writer.tag(&flag).expect("the flag is small");
+        let expected = b"\x04\0\0\0On?\0\x0d\0\0\0BoolProperty\0\0\0\0\0\0\0\0\0\x01\0";
+        assert_eq!(writer.0, expected);
+    }
+
+    /// The class decides the type of a property, and only its own files can be
+    /// read.
+    #[test]
+    fn classes_have_their_own_properties() {
+        let transforms = StructArray {
+            struct_name: "Transform".into(),
+            guid: NO_GUID,
+            ..structs("ObjectsTransform", Vec::new())
+        };
+        let map = object(
+            &MAP,
+            vec![
+                record("Objects", Value::Strs(vec!["/Game/A.A_C".into()])),
+                record("ObjectsTransform", Value::Structs(transforms)),
+                record("AISpawnPointsGroups", Value::Ints(vec![1])),
+                record("TimeLimit", Value::Raw(vec![0; 4])),
+                record("GameVersion", Value::Float(1.8)),
+            ],
+        );
+        let payload = encode(&map);
+        assert_eq!(SaveObject::decode(&payload, &MAP), Ok(map));
+        for class in CLASSES.iter().filter(|class| class.extension != "map") {
+            let problem = SaveObject::decode(&payload, class).expect_err("it is a map");
+            assert_eq!(problem.location, Location::PayloadOffset(50));
+        }
+    }
+
+    /// Structs without fields can only be in empty lists.
+    #[test]
+    fn bare_structs_are_a_problem() {
+        let pattern = |elements| StructArray {
+            struct_name: "Vector2D".into(),
+            ..structs("RecoilPattern", elements)
+        };
+        let weapon = |elements| {
+            let pattern = Value::Structs(pattern(elements));
+            object(&WEAPON, vec![record("RecoilPattern", pattern)])
+        };
+        let empty = weapon(Vec::new());
+        assert_eq!(SaveObject::decode(&encode(&empty), &WEAPON), Ok(empty));
+        let payload = encode(&weapon(vec![Vec::new()]));
+        let problem = SaveObject::decode(&payload, &WEAPON).expect_err("it has a struct");
+        let message = "lists of Vector2D structs are not supported";
+        assert_eq!(problem.message, message);
     }
 
     /// Payloads are split at the chunk size and joined again.

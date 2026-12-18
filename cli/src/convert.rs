@@ -4,12 +4,13 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::Path;
 
-use crate::scenario_file::{ScenarioFile, find_game};
+use crate::game_file::{GameFile, find_scenario_game};
 
 /// Converts a file and returns the report. The output must not exist yet.
 pub fn convert(input: &Path, output: &Path) -> Result<String, String> {
-    let target = find_game(output)?;
-    let file = ScenarioFile::load(input)?;
+    let target = find_scenario_game(output)?;
+    find_scenario_game(input)?;
+    let file = GameFile::load(input)?;
     if file.game.extension() == target.extension() {
         let path = output.display();
         let game = target.name();

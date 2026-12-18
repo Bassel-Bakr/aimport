@@ -36,7 +36,8 @@ fn field<T>(name: &'static str, value: &Sourced<T>, number: f64, is_points: bool
 
 /// Lists all values of a scenario, except for names. Points for damage count as
 /// points for hits, all hits share their settings because a game may have one value
-/// for them, and a time limit only counts if it ends runs.
+/// for them, a time limit only counts if it ends runs, and the lives of all bots
+/// also limit the kills.
 fn fields(scenario: &Scenario) -> Vec<Field> {
     let points = &scenario.points;
     let losses = &scenario.losses;
@@ -58,6 +59,10 @@ fn fields(scenario: &Scenario) -> Vec<Field> {
     } else {
         scenario.time_limit.value
     };
+    let mut kill_limit = scenario.kill_limit.clone();
+    if scenario.total_bot_lives().is_some() {
+        kill_limit = kill_limit.with(&scenario.bot_lives);
+    }
     let mut fields = vec![
         field("time limit", &scenario.time_limit, time_limit, false),
         field("body hit", &hits, body, true),
@@ -71,7 +76,7 @@ fn fields(scenario: &Scenario) -> Vec<Field> {
         fields.push(field(name, value, f64::from(value.value), false));
     }
     for (name, value) in [
-        ("kill limit", &scenario.kill_limit),
+        ("kill limit", &kill_limit),
         ("damage limit", &scenario.damage_limit),
         ("miss limit", &scenario.miss_limit),
         ("player lives", &scenario.player_lives),
@@ -133,7 +138,8 @@ pub fn check_conversion(
     file: &[u8],
 ) -> Result<(Vec<u8>, Report), String> {
     let (content, report) = convert(source, target, file, "File").map_err(|e| e.to_string())?;
-    let warnings = target.check(&content).map_err(|e| e.to_string())?;
+    let warnings = target.check(&content, target.extension());
+    let warnings = warnings.map_err(|e| e.to_string())?;
     if !warnings.is_empty() {
         return Err(format!("the new file has oddities: {warnings:?}"));
     }

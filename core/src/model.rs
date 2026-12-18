@@ -4,6 +4,8 @@
 //! It has the session, the score rules, what ends a run, and the names of the
 //! map, character and bots. Every value carries the source settings that
 //! decided it, so a writer can report what became of them.
+//!
+//! All times are in real seconds, whatever the time scale is.
 
 /// A value and where it came from.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -49,11 +51,11 @@ impl<T> Sourced<T> {
 pub struct Scenario {
     /// Name of the scenario.
     pub name: Sourced<String>,
-    /// Length of a run in seconds.
+    /// Length of a run in real seconds.
     pub time_limit: Sourced<f64>,
     /// Whether a run goes on after the time limit.
     pub infinite_time: Sourced<bool>,
-    /// Seconds that a kill adds to the time left.
+    /// Real seconds that a kill adds to the time left.
     pub time_per_kill: Sourced<f64>,
     /// Speed of the game, where 1 is normal.
     pub time_scale: Sourced<f64>,
@@ -64,9 +66,11 @@ pub struct Scenario {
     pub damage_limit: Sourced<Option<f64>>,
     /// Number of misses that ends a run.
     pub miss_limit: Sourced<Option<f64>>,
-    /// Number of lives of the player, if they are limited.
+    /// Number of lives of the player, if they are limited. The last death ends a
+    /// run.
     pub player_lives: Sourced<Option<f64>>,
-    /// Number of lives of the bot in each slot, where 0 is no limit.
+    /// Number of lives of the bot in each slot, where 0 is no limit. A run ends
+    /// once no bot has a life left.
     pub bot_lives: Sourced<Vec<f64>>,
     /// What gives points.
     pub points: Points,
@@ -80,6 +84,16 @@ pub struct Scenario {
     pub map: Sourced<String>,
     /// The bots.
     pub bots: Sourced<Bots>,
+}
+
+impl Scenario {
+    /// Returns the lives of all bots together, if every slot has a limit.
+    pub fn total_bot_lives(&self) -> Option<f64> {
+        let lives = &self.bot_lives.value;
+        let slots = usize::try_from(self.bots.value.count);
+        let limited = slots == Ok(lives.len()) && lives.iter().all(|lives| *lives > 0.0);
+        limited.then(|| lives.iter().sum())
+    }
 }
 
 /// What gives points. No value is negative.
@@ -106,7 +120,7 @@ pub struct Points {
     pub per_midair_direct: Sourced<f64>,
     /// Points for any direct hit.
     pub per_any_direct: Sourced<f64>,
-    /// Points for each second left at the end of a run.
+    /// Points for each real second left at the end of a run.
     pub per_second_left: Sourced<f64>,
     /// Whether anything that the model does not have gives points too.
     pub others: bool,
@@ -154,7 +168,7 @@ pub struct Multipliers {
     pub damage_done: Sourced<f64>,
     /// Kills for each death.
     pub kills_per_death: Sourced<f64>,
-    /// Seconds left at the end of a run.
+    /// Real seconds left at the end of a run.
     pub time_left: Sourced<f64>,
 }
 

@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::games::aimbeast::Aimbeast;
-use crate::games::aimbeast::format::{Container, Scenario, TagValue, Value};
+use crate::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
+use crate::games::aimbeast::schema::SCENARIO;
 use crate::games::kovaaks::Kovaaks;
 
 /// Settings that a scenario needs, all others missing.
@@ -14,34 +15,35 @@ const PLAYER: &str = "[Character Profile]\nName=Me\nWeaponProfileNames=Gun;;\n\
      DamageAtMaxRange=4.0\nHeadshotCapable=true\nHeadshotMultiplier=2.0\n";
 
 /// Converts settings and sections, or returns the error as text.
-fn try_convert(settings: &str, sections: &str) -> Result<(Scenario, Report), String> {
+fn try_convert(settings: &str, sections: &str) -> Result<(SaveObject, Report), String> {
     let text = format!("{settings}{sections}[Map Data]\nreflex map version 8");
     let result = crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File");
     let (content, report) = result.map_err(|error| error.to_string())?;
     let container = Container::read(&content).expect("the new file is valid");
-    let scenario = Scenario::decode(&container.payload).expect("the new file is valid");
+    let scenario =
+        SaveObject::decode(&container.payload, &SCENARIO).expect("the new file is valid");
     Ok((scenario, report))
 }
 
 /// Converts settings together with the needed names.
-fn convert(settings: &str) -> (Scenario, Report) {
+fn convert(settings: &str) -> (SaveObject, Report) {
     convert_with(settings, "")
 }
 
 /// Converts settings and sections together with the needed names.
-fn convert_with(settings: &str, sections: &str) -> (Scenario, Report) {
+fn convert_with(settings: &str, sections: &str) -> (SaveObject, Report) {
     try_convert(&format!("{NAMES}{settings}"), sections).expect("the names are there")
 }
 
 /// Returns the value of a record.
-fn value<'a>(scenario: &'a Scenario, name: &str) -> &'a Value {
+fn value<'a>(scenario: &'a SaveObject, name: &str) -> &'a Value {
     let mut records = scenario.records.iter();
     let record = records.find(|record| record.name.to_string() == name);
     &record.expect("the record exists").value
 }
 
 /// Returns the value of a number record.
-fn float(scenario: &Scenario, name: &str) -> f32 {
+fn float(scenario: &SaveObject, name: &str) -> f32 {
     match value(scenario, name) {
         Value::Float(number) => *number,
         other => panic!("{name} is {other:?}"),
@@ -49,17 +51,17 @@ fn float(scenario: &Scenario, name: &str) -> f32 {
 }
 
 /// Returns the points for a kill, a body hit and a headshot.
-fn points(scenario: &Scenario) -> [f32; 3] {
+fn points(scenario: &SaveObject) -> [f32; 3] {
     ["ScorePerKill", "ScorePerBodyHit", "ScorePerHeadshot"].map(|name| float(scenario, name))
 }
 
 /// Returns both score multipliers.
-fn multipliers(scenario: &Scenario) -> [Value; 2] {
+fn multipliers(scenario: &SaveObject) -> [Value; 2] {
     ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"].map(|name| value(scenario, name).clone())
 }
 
 /// Returns the trigger and the penalty of the first event, if events are on.
-fn first_event(scenario: &Scenario) -> Option<(String, i32)> {
+fn first_event(scenario: &SaveObject) -> Option<(String, i32)> {
     let (Value::Bool(true), Value::Structs(events)) =
         (value(scenario, "Enable Events?"), value(scenario, "Events"))
     else {
@@ -99,14 +101,40 @@ fn missing_settings_use_defaults() {
     assert_eq!(report.defaults, 0);
 }
 
-/// Another time scale keeps the time limit, with a warning.
+/// The time limit becomes real seconds, without warning about the error of the
+/// division. A time scale of 0 does not change it.
 #[test]
-fn time_scale_makes_the_time_limit_uncertain() {
-    let (scenario, report) = convert("Timelimit=30\nTimescale=0.5\n");
+fn time_limit_is_divided_by_the_time_scale() {
+    for (limit, scale, expected) in [
+        ("30", "0.5", 60.0),
+        ("51", "0.85", 60.0),
+        ("62.999996", "1.05", 60.0),
+        ("75", "1.25", 60.0),
+    ] {
+        let (scenario, report) = convert(&format!("Timelimit={limit}\nTimescale={scale}\n"));
+        assert_eq!(float(&scenario, "TimeLimit"), expected);
+        assert_eq!(float(&scenario, "TimeScale").to_string(), scale);
+        let source = format!("Timelimit={limit}");
+        assert_entry(&report, &source, Outcome::Converted, "");
+    }
+    let (scenario, report) = convert("Timescale=0.8\n");
+    assert_eq!(float(&scenario, "TimeLimit"), 75.0);
+    let converted = (Outcome::Converted, String::new());
+    let expected = [converted.clone(), converted];
+    assert_eq!(entries(&report, "Timescale=0.8"), expected);
+    let (scenario, report) = convert("Timelimit=33\nTimescale=1.2\n");
+    assert_eq!(float(&scenario, "TimeLimit"), 27.5);
+    let reason = "whole seconds";
+    assert_entry(&report, "Timelimit=33", Outcome::Approximated, reason);
+    let (scenario, _) = convert("Timelimit=30\nTimescale=0\n");
     assert_eq!(float(&scenario, "TimeLimit"), 30.0);
-    assert_eq!(float(&scenario, "TimeScale"), 0.5);
-    let reason = "scaled seconds";
-    assert_entry(&report, "Timelimit=30", Outcome::Approximated, reason);
+}
+
+/// A time limit that is divided by a tiny time scale still fits in the file.
+#[test]
+fn huge_time_limits_are_cut() {
+    let (scenario, _) = convert("Timelimit=1e38\nTimescale=0.0001\n");
+    assert_eq!(float(&scenario, "TimeLimit"), f32::MAX);
 }
 
 /// A huge time limit means that there is none, and a fraction is cut off.
@@ -306,6 +334,68 @@ fn time_points_need_a_kill_limit() {
     assert_eq!(multipliers(&scenario), expected);
 }
 
+/// A run ends at as many kills as the bots have lives, if all are limited and
+/// no lower kill limit ends it first.
+#[test]
+fn bot_lives_become_a_kill_limit() {
+    let convert = |settings: &str| convert(&format!("AddedBots=A.bot;B.bot\n{settings}\n"));
+    let limit = |scenario: &SaveObject| {
+        let is_on = value(scenario, "KillLimit?") == &Value::Bool(true);
+        is_on.then(|| float(scenario, "KillLimit"))
+    };
+    let reason = "takes one of the bots' lives";
+    for (kills, lives, expected) in [
+        ("0", "2;3", 5.0),
+        ("9", "2;3", 5.0),
+        ("4", "2;3", 4.0),
+        ("3.5", "2;3", 4.0),
+    ] {
+        let settings = format!("EndChallengeAfterKills={kills}\nBotMaxLives={lives}");
+        let (scenario, report) = convert(&settings);
+        assert_eq!(limit(&scenario), Some(expected), "{settings}");
+        let source = format!("BotMaxLives={lives}");
+        assert_entry(&report, &source, Outcome::Approximated, reason);
+        if kills != "0" {
+            let source = format!("EndChallengeAfterKills={kills}");
+            assert_entry(&report, &source, Outcome::Approximated, reason);
+        }
+    }
+    for lives in ["0;3", "5", "2;x"] {
+        let (scenario, report) = convert(&format!("BotMaxLives={lives}"));
+        assert_eq!(limit(&scenario), None, "{lives}");
+        let source = format!("BotMaxLives={lives}");
+        let reason = "cannot limit the lives of bots";
+        assert_entry(&report, &source, Outcome::NotConverted, reason);
+    }
+    let (scenario, report) = convert("BotMaxLives=2;3\nInvincibleBots=true");
+    assert_eq!(limit(&scenario), None);
+    let reason = "never lose a life";
+    assert_entry(&report, "BotMaxLives=2;3", Outcome::NotConverted, reason);
+    let (scenario, report) = convert("ScorePerTime=1\nBotMaxLives=2;3");
+    assert_eq!(points(&scenario), [1.0, 0.0, 0.0]);
+    assert_eq!(
+        multipliers(&scenario)[0],
+        Value::Str("TIME REMAINING".into())
+    );
+    assert!(!report.to_string().contains("scores 0"), "{report}");
+}
+
+/// The run ends at the player's death if there is only one life. Other numbers
+/// of lives have no equivalent.
+#[test]
+fn one_player_life_ends_the_run() {
+    let (scenario, report) = convert("PlayerMaxLives=1\n");
+    let record = "OnPlayerDeath";
+    assert_eq!(value(&scenario, record), &Value::Str("END SESSION".into()));
+    assert_entry(&report, "PlayerMaxLives=1", Outcome::Converted, "");
+    let (scenario, report) = convert("PlayerMaxLives=3\n");
+    assert_eq!(value(&scenario, record), &Value::Str("RESPAWN".into()));
+    let reason = "only end a run at the first death of the player";
+    assert_entry(&report, "PlayerMaxLives=3", Outcome::NotConverted, reason);
+    let (scenario, _) = convert("PlayerMaxLives=0\n");
+    assert_eq!(value(&scenario, record), &Value::Str("RESPAWN".into()));
+}
+
 /// Points for the time left are dropped if anything else gives points.
 #[test]
 fn time_points_do_not_mix_with_others() {
@@ -362,8 +452,6 @@ fn settings_without_equivalent_are_reported() {
             "does not convert this setting yet",
         ),
         ("TimeRefilledByKill=1", "add time"),
-        ("PlayerMaxLives=1", "lives are not converted yet"),
-        ("BotMaxLives=0;3", "lives are not converted yet"),
         ("ScorePerMidairDirect=1", "direct hits"),
         ("ScorePerAnyDirect=1", "direct hits"),
         ("ScorePerDistance=1", "not converted yet"),

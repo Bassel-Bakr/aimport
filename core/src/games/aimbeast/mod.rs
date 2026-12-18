@@ -1,16 +1,19 @@
-//! Aimbeast and its `.scen` scenarios.
+//! Aimbeast, its `.scen` scenarios, and the bots, characters, weapons and maps
+//! that they need.
 
 use std::error::Error;
 
 use super::Game;
 use crate::model::Scenario;
-use crate::problem::Problem;
+use crate::problem::{Location, Problem};
 use crate::report::Report;
 
-use format::{Container, FString, StructArray, Tag, TagValue, Value};
+use format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
+use schema::{CLASSES, Class, SCENARIO};
 
 pub mod format;
 mod read;
+pub mod schema;
 mod write;
 
 /// Seconds in an hour, which Aimbeast does not count in a time limit.
@@ -40,18 +43,23 @@ impl Game for Aimbeast {
 
     /// Returns the extension of scenario files.
     fn extension(&self) -> &'static str {
-        "scen"
+        SCENARIO.extension
+    }
+
+    /// Returns the extensions of bots, characters, weapons and maps.
+    fn part_extensions(&self) -> &'static [&'static str] {
+        &["bot", "char", "weap", "map"]
     }
 
     /// Decodes the file, which has no oddities if that works.
-    fn check(&self, file: &[u8]) -> Result<Vec<Problem>, Problem> {
-        parse(file).map(|_| Vec::new())
+    fn check(&self, file: &[u8], extension: &str) -> Result<Vec<Problem>, Problem> {
+        parse(file, find_class(extension)?).map(|_| Vec::new())
     }
 
     /// Describes the header and every record.
-    fn describe(&self, file: &[u8]) -> Result<String, Problem> {
-        let scenario = parse(file)?;
-        let header = &scenario.header;
+    fn describe(&self, file: &[u8], extension: &str) -> Result<String, Problem> {
+        let object = parse(file, find_class(extension)?)?;
+        let header = &object.header;
         let mut lines = vec![
             format!("class: {}", header.class_path),
             format!(
@@ -67,9 +75,9 @@ impl Game for Aimbeast {
                 "unknown header numbers: {} {} {}",
                 header.unknown_7, header.unknown_0, header.unknown_1
             ),
-            format!("records: {}", scenario.records.len()),
+            format!("records: {}", object.records.len()),
         ];
-        for record in &scenario.records {
+        for record in &object.records {
             describe_value(&record.name, &record.value, &mut lines);
         }
         lines.push(String::new());
@@ -78,7 +86,7 @@ impl Game for Aimbeast {
 
     /// Reads the settings. The file name is the scenario's name.
     fn read(&self, file: &[u8], name: &str) -> Result<(Scenario, Report), Box<dyn Error>> {
-        Ok(read::read(&parse(file)?, name)?)
+        Ok(read::read(&parse(file, &SCENARIO)?, name)?)
     }
 
     /// Writes a file with all settings.
@@ -88,9 +96,19 @@ impl Game for Aimbeast {
     }
 }
 
-/// Reads the bytes of a file.
-fn parse(file: &[u8]) -> Result<format::Scenario, Problem> {
-    format::Scenario::decode(&Container::read(file)?.payload)
+/// Finds the class of the files with an extension, in any case.
+fn find_class(extension: &str) -> Result<&'static Class, Problem> {
+    let mut classes = CLASSES.into_iter();
+    let class = classes.find(|class| class.extension.eq_ignore_ascii_case(extension));
+    class.ok_or_else(|| {
+        let message = format!("Aimbeast has no .{extension} files");
+        Problem::new(Location::FileOffset(0), message)
+    })
+}
+
+/// Reads the bytes of a file, which must be of the given class.
+fn parse(file: &[u8], class: &Class) -> Result<SaveObject, Problem> {
+    SaveObject::decode(&Container::read(file)?.payload, class)
 }
 
 /// Adds the description of one property to `lines`.
@@ -124,9 +142,14 @@ fn describe_structs(name: &FString, array: &StructArray, depth: usize, lines: &m
     ));
     for (index, tags) in array.elements.iter().enumerate() {
         lines.push(format!("{indent}  #{index}"));
-        for tag in tags {
-            describe_tag(tag, depth + 2, lines);
-        }
+        describe_tags(tags, depth + 2, lines);
+    }
+}
+
+/// Adds the description of struct fields to `lines`, indented by `depth` steps.
+fn describe_tags(tags: &[Tag], depth: usize, lines: &mut Vec<String>) {
+    for tag in tags {
+        describe_tag(tag, depth, lines);
     }
 }
 
@@ -134,9 +157,16 @@ fn describe_structs(name: &FString, array: &StructArray, depth: usize, lines: &m
 /// steps.
 fn describe_tag(tag: &Tag, depth: usize, lines: &mut Vec<String>) {
     let description = match &tag.value {
+        TagValue::Bool(value) => format!("[Bool] = {value}"),
         TagValue::Str(value) => format!("[Str] = {:?}", value.to_string()),
         TagValue::Int(value) => format!("[Int] = {value}"),
         TagValue::Float(value) => format!("[Float] = {value:?}"),
+        TagValue::Vector(axes) => format!("[Vector] = {axes:?}"),
+        TagValue::Quat(axes) => format!("[Quat] = {axes:?}"),
+        TagValue::Transform(tags) => {
+            lines.push(format!("{}{} [Transform]", "  ".repeat(depth), tag.name));
+            return describe_tags(tags, depth + 1, lines);
+        }
         TagValue::Structs(array) => return describe_structs(&tag.name, array, depth, lines),
         TagValue::Opaque {
             type_name, body, ..

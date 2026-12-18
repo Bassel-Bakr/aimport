@@ -13,12 +13,8 @@ pub mod format;
 mod read;
 mod write;
 
-/// Time limit in seconds from which KovaaKs authors mean "no time limit".
+/// Time limit in game seconds from which KovaaKs authors mean "no time limit".
 const INFINITE_TIME: f64 = 100_000.0;
-
-/// Reason for a time limit at another time scale.
-const SCALED_TIME: &str =
-    "KovaaKs may count scaled seconds, so the run may last too long or too short";
 
 /// Reason for the challenge mode, which KovaaKs stores and other games may not.
 const CHALLENGE: &str = "aimport treats every scenario as a challenge with a time limit";
@@ -38,12 +34,12 @@ impl Game for Kovaaks {
     }
 
     /// Parses the file and lists its oddities.
-    fn check(&self, file: &[u8]) -> Result<Vec<Problem>, Problem> {
+    fn check(&self, file: &[u8], _: &str) -> Result<Vec<Problem>, Problem> {
         parse(file).map(|(_, document)| document.warnings())
     }
 
     /// Describes every line, with only a summary of the map.
-    fn describe(&self, file: &[u8]) -> Result<String, Problem> {
+    fn describe(&self, file: &[u8], _: &str) -> Result<String, Problem> {
         let (encoding, document) = parse(file)?;
         let mut lines = vec![format!("encoding: {encoding}"), "top".to_owned()];
         lines.extend(document.top.iter().filter_map(describe_line));
@@ -84,5 +80,39 @@ fn describe_line(line: &Line) -> Option<String> {
         Line::Pair { key, value } => Some(format!("  {key} = {value:?}")),
         Line::Other(text) if text.trim().is_empty() => None,
         Line::Other(text) => Some(format!("  (no key) {text:?}")),
+    }
+}
+
+/// Tests for rules that no conversion to another game shows.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Bots, Sourced};
+
+    /// The file has the points for a game second, and the model has those for a
+    /// real second.
+    #[test]
+    fn points_for_the_time_left_depend_on_the_time_scale() {
+        let mut scenario = Scenario {
+            time_limit: Sourced::unsourced(60.0),
+            time_scale: Sourced::unsourced(0.8),
+            character: Sourced::unsourced("Me".to_owned()),
+            map: Sourced::unsourced("Box".to_owned()),
+            ..Scenario::default()
+        };
+        scenario.points.per_second_left.value = 4.0;
+        scenario.bots.value = Bots {
+            count: 1,
+            ..Bots::default()
+        };
+        scenario.bots.value.add("A", 1.0);
+        let file = Kovaaks.write(&scenario, &mut Report::default());
+        let file = file.expect("the scenario can be written");
+        let text = String::from_utf8_lossy(&file);
+        assert!(text.contains("\r\nScorePerTime=5.0\r\n"), "{text}");
+        assert!(text.contains("\r\nTimelimit=48.0\r\n"), "{text}");
+        let (found, _) = Kovaaks.read(&file, "File").expect("the file is valid");
+        assert_eq!(found.points.per_second_left.value, 4.0);
+        assert_eq!(found.time_limit.value, 60.0);
     }
 }

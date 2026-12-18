@@ -5,13 +5,21 @@
 //! (docs/aimbeast-scen-format.md, section 7). Records that no rule sets have a
 //! value that real files use or that turns the feature off.
 
-use super::format::{FString, Record, SaveHeader, Scenario, StructArray, Tag, TagValue, Value};
+use super::format::{FString, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value};
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
 use crate::model::{BotKind, Multipliers, Points, Scenario as Model, Sourced};
 use crate::report::{NO_POINTS, Report};
 
 /// Factors that can make points whole, smallest first.
 const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
+
+/// Distance from a whole second up to which a time limit only has a fraction
+/// because numbers are rounded. The game keeps about six digits.
+const ROUNDING_ERROR: f64 = 0.001;
+
+/// Reason for a kill limit that stands for the lives of the bots.
+const BOT_LIVES: &str = "each kill takes one of the bots' lives, so this many kills end a run, but \
+                         in Aimbeast all bots come back until then";
 
 /// Number of event entries in every known file.
 const EVENT_COUNT: usize = 10;
@@ -26,7 +34,7 @@ const EVENT_GUID: [u8; 16] = 0xb049_fbc3_65b9_9c49_9a85_d08f_e83e_1915_u128.to_b
 const EFFECT_GUID: [u8; 16] = 0x0afd_4a4e_913b_0c4a_a494_5a3b_d8a4_3a8b_u128.to_be_bytes();
 
 /// Writes a scenario and reports what each value became.
-pub(super) fn write(model: &Model, report: &mut Report) -> Scenario {
+pub(super) fn write(model: &Model, report: &mut Report) -> SaveObject {
     let score = Score::new(model, report);
     let records = [
         session_records(model, report),
@@ -38,7 +46,7 @@ pub(super) fn write(model: &Model, report: &mut Report) -> Scenario {
         end_records(model, report),
         score.event_records(),
     ];
-    Scenario {
+    SaveObject {
         header: SaveHeader::default(),
         records: records
             .into_iter()
@@ -69,16 +77,35 @@ fn report_value<T>(
     report.add_value(value, Some(target), reasons);
 }
 
+/// Returns the time limit. One that is nearly whole becomes whole, because the
+/// game cuts off the fraction.
+fn time_limit(model: &Model) -> f32 {
+    let limit = model.time_limit.value.min(f64::from(f32::MAX));
+    let whole = limit.round();
+    let is_whole = (limit - whole).abs() < ROUNDING_ERROR;
+    (if is_whole { whole } else { limit }) as f32
+}
+
+/// Returns the number of kills that ends a run, also if that is because no bot
+/// has a life left then.
+fn kill_limit(model: &Model) -> Sourced<Option<f64>> {
+    let mut limit = model.kill_limit.clone();
+    if let Some(lives) = model.total_bot_lives() {
+        let kills = limit.value.map_or(lives, |kills| kills.min(lives));
+        limit.value = Some(kills);
+        limit = limit.with(&model.bot_lives).caveat(BOT_LIVES);
+    }
+    limit
+}
+
 /// Builds the records about the session, the character and the map.
 fn session_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
-    let time_limit = model.time_limit.value as f32;
+    let time_limit = time_limit(model);
     let time_scale = model.time_scale.value as f32;
-    let kill_limit = model.kill_limit.value.map(|kills| kills.ceil() as f32);
-    report_time_limit(model, report);
+    report_time_limit(model, time_limit, report);
     let target = format!("TimeScale = {time_scale}");
     report_value(report, &model.time_scale, target, &[]);
-    let target = kill_limit.map(|kills| format!("KillLimit = {kills}"));
-    report.add_value(&model.kill_limit, target, &[]);
+    let kill_limit = report_kill_limit(model, report);
     let headshots = &model.points.only_headshots;
     let target = format!("OnlyHeadshot? = {}", headshots.value);
     report.add_value(headshots, Some(target), &[]);
@@ -106,23 +133,36 @@ fn session_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
     ]
 }
 
-/// Reports the time limit, or that there is none.
-fn report_time_limit(model: &Model, report: &mut Report) {
-    let limit = &model.time_limit;
+/// Reports the time limit that is written, or that there is none.
+fn report_time_limit(model: &Model, limit: f32, report: &mut Report) {
     if model.infinite_time.value {
         let target = "InfiniteTime? = true".to_owned();
         report_value(report, &model.infinite_time, target, &[]);
     } else {
         let mut reasons = Vec::new();
-        if limit.value.fract() != 0.0 {
+        if limit.fract() != 0.0 {
             reasons.push(WHOLE_SECONDS);
         }
-        if limit.value >= HOUR {
+        if f64::from(limit) >= HOUR {
             reasons.push(NO_HOURS);
         }
-        let target = format!("TimeLimit = {}", limit.value);
-        report_value(report, limit, target, &reasons);
+        let target = format!("TimeLimit = {limit}");
+        report_value(report, &model.time_limit, target, &reasons);
     }
+}
+
+/// Reports what a limit of the kills or of the bots' lives became, and returns
+/// the number of kills that is written.
+fn report_kill_limit(model: &Model, report: &mut Report) -> Option<f32> {
+    let limit = kill_limit(model);
+    let kills = limit.value.map(|kills| kills.ceil() as f32);
+    let target = kills.map(|kills| format!("KillLimit = {kills}"));
+    report.add_value(&limit, target, &[]);
+    if model.total_bot_lives().is_none() {
+        let reason = "Aimbeast cannot limit the lives of bots";
+        report.add_value(&model.bot_lives, None, &[reason]);
+    }
+    kills
 }
 
 /// Builds the records that name the bots.
@@ -197,7 +237,7 @@ impl Score {
     fn new(model: &Model, report: &mut Report) -> Self {
         let points = &model.points;
         let is_race = points.per_second_left.value > 0.0
-            && model.kill_limit.value.is_some()
+            && kill_limit(model).value.is_some()
             && !gives_other_points(points);
         let multipliers = convert_multipliers(&model.multipliers, is_race, report);
         report_missing_rules(model, report);
@@ -483,9 +523,7 @@ fn end_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
     report.add_value(&model.damage_limit, None, &[reason]);
     let reason = "an Aimbeast scenario cannot add time for a kill";
     report.add_value(&model.time_per_kill, None, &[reason]);
-    let reason = "lives are not converted yet";
-    report.add_value(&model.player_lives, None, &[reason]);
-    report.add_value(&model.bot_lives, None, &[reason]);
+    let on_death = convert_player_lives(&model.player_lives, report);
     let miss_count = misses.value.unwrap_or(1.0).ceil() as f32;
     let groups = vec![1; model.bots.value.kinds.len()];
     vec![
@@ -494,9 +532,23 @@ fn end_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
         ("EndGameOnMiss?", Value::Bool(misses.value.is_some())),
         ("EndGameOnMissCount", Value::Float(miss_count)),
         ("BotsGroups", Value::Ints(groups)),
-        ("OnPlayerDeath", text("RESPAWN")),
+        ("OnPlayerDeath", text(on_death)),
         ("DistanceTraveledLimit", Value::Float(0.0)),
     ]
+}
+
+/// Returns what the player's death does, which can only end the run if it is
+/// the first one.
+fn convert_player_lives(lives: &Sourced<Option<f64>>, report: &mut Report) -> &'static str {
+    if lives.value == Some(1.0) {
+        let action = "END SESSION";
+        report_value(report, lives, format!("OnPlayerDeath = {action}"), &[]);
+        action
+    } else {
+        let reason = "Aimbeast can only end a run at the first death of the player";
+        report.add_value(lives, None, &[reason]);
+        "RESPAWN"
+    }
 }
 
 /// Builds a struct field.

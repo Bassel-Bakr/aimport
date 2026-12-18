@@ -226,7 +226,7 @@ fn number_field(tags: &[Tag], name: &str) -> f64 {
 /// Reads a scenario into the model, and reports the records that the model has
 /// no place for.
 pub(super) fn read(
-    scenario: &format::Scenario,
+    scenario: &format::SaveObject,
     file_name: &str,
 ) -> Result<(Scenario, Report), MissingKey> {
     let records = scenario.records.iter();
@@ -243,7 +243,7 @@ pub(super) fn read(
 /// An Aimbeast scenario that is being read.
 struct Source<'a> {
     /// The whole scenario.
-    scenario: &'a format::Scenario,
+    scenario: &'a format::SaveObject,
     /// Every record as text.
     settings: Settings,
 }

@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use aimport_core::games::aimbeast::format::{
-    Container, Record, SaveHeader, Scenario, StructArray, Tag, TagValue, Value,
+    Container, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
 };
+use aimport_core::games::aimbeast::schema::MAP;
 
 /// Writes a file for one test and returns its path.
 fn write_file(name: &str, content: &[u8]) -> PathBuf {
@@ -29,6 +30,44 @@ fn run(subcommand: &str, paths: &[&Path]) -> (bool, String, String) {
     )
 }
 
+/// Builds a small `.map` file.
+fn map_file() -> Vec<u8> {
+    let transform = vec![Tag {
+        name: "Translation".into(),
+        array_index: 0,
+        value: TagValue::Vector([0.0, -1.5, 2.0]),
+    }];
+    let pad = [
+        ("Transform_2", TagValue::Transform(transform)),
+        ("ShowinGame?_5", TagValue::Bool(true)),
+    ];
+    let pad = pad.map(|(name, value)| Tag {
+        name: name.into(),
+        array_index: 0,
+        value,
+    });
+    let pads = StructArray {
+        name: "JumpPads".into(),
+        array_index: 0,
+        struct_name: "Jump_Pad_Struct".into(),
+        guid: [0; 16],
+        elements: vec![pad.to_vec()],
+    };
+    let map = SaveObject {
+        header: SaveHeader {
+            class_path: MAP.path.into(),
+            ..SaveHeader::default()
+        },
+        records: vec![Record {
+            name: "JumpPads".into(),
+            value: Value::Structs(pads),
+        }],
+    };
+    let payload = map.encode().expect("the map is small");
+    let container = Container::from(payload);
+    container.write().expect("memory does not fail")
+}
+
 /// Builds a small `.scen` file.
 fn scen_file() -> Vec<u8> {
     let events = StructArray {
@@ -46,7 +85,7 @@ fn scen_file() -> Vec<u8> {
         name: name.into(),
         value,
     };
-    let scenario = Scenario {
+    let scenario = SaveObject {
         header: SaveHeader::default(),
         records: vec![
             record("ScenarioType", Value::Str("CLICKING".into())),
@@ -89,6 +128,20 @@ fn inspect_dumps_scen() {
     );
 }
 
+/// A `.map` dump shows flags and transforms.
+#[test]
+fn inspect_dumps_maps() {
+    let path = write_file("inspect.map", &map_file());
+    let (success, output, _) = run("inspect", &[&path]);
+    assert!(success);
+    let records = output.split_once("records: 1\n").expect("there is a count");
+    assert_eq!(
+        records.1,
+        "  JumpPads [Structs Jump_Pad_Struct] = 1\n    #0\n      Transform_2 [Transform]\n        \
+         Translation [Vector] = [0.0, -1.5, 2.0]\n      ShowinGame?_5 [Bool] = true\n"
+    );
+}
+
 /// A readable file is valid, and its oddities are only warnings.
 #[test]
 fn validate_accepts_valid_files() {
@@ -101,9 +154,12 @@ fn validate_accepts_valid_files() {
     assert!(output.contains("line 2: repeated key \"Name\""), "{output}");
     assert!(output.ends_with("valid, 1 warnings\n"), "{output}");
     let scen = write_file("valid.scen", &scen_file());
-    let (success, output, _) = run("validate", &[&scen]);
-    assert!(success);
-    assert!(output.ends_with("valid, 0 warnings\n"), "{output}");
+    let map = write_file("valid.MAP", &map_file());
+    for path in [scen, map] {
+        let (success, output, _) = run("validate", &[&path]);
+        assert!(success);
+        assert!(output.ends_with("valid, 0 warnings\n"), "{output}");
+    }
 }
 
 /// Damaged, missing and foreign files fail with their location.
@@ -113,12 +169,14 @@ fn validate_rejects_invalid_files() {
     let mut damaged = scen_file();
     damaged.truncate(60);
     let scen = write_file("invalid.scen", &damaged);
+    let bot = write_file("invalid.bot", &map_file());
     let other = write_file("other.txt", b"");
     let missing = Path::new("missing.sce");
     for (path, expected) in [
         (sce.as_path(), "line 3: invalid JSON map"),
         (&scen, "file offset 0x30: expected"),
-        (&other, "not a .sce or .scen file"),
+        (&bot, "Map_C\" is not the class of .bot files"),
+        (&other, "other.txt: not a .sce or .scen or .bot or"),
         (missing, "missing.sce: "),
     ] {
         let (success, output, error) = run("validate", &[path]);
@@ -187,6 +245,7 @@ fn help_lists_the_games() {
     assert!(success);
     assert!(text.contains(".sce  KovaaKs\n"), "{text}");
     assert!(text.contains(".scen  Aimbeast\n"), "{text}");
+    assert!(text.contains(".map  Aimbeast\n"), "{text}");
 }
 
 /// Converting never replaces a file.
@@ -206,6 +265,8 @@ fn convert_rejects_other_files() {
     let sce = write_file("reject.sce", SCE);
     let empty = write_file("empty.sce", b"[Map Data]\nreflex map version 8");
     let scen = write_file("reject.scen", &scen_file());
+    let map = write_file("reject.map", &map_file());
+    let renamed = write_file("renamed.scen", &map_file());
     for (input, output, expected) in [
         (
             &scen,
@@ -218,7 +279,22 @@ fn convert_rejects_other_files() {
             "out.scen",
             "out.scen: the input is already for Aimbeast",
         ),
-        (&sce, "out.txt", "out.txt: not a .sce or .scen file"),
+        (
+            &sce,
+            "out.txt",
+            "out.txt: only scenarios can be converted, which are .sce or .scen files",
+        ),
+        (&sce, "out.map", "out.map: only scenarios can be converted"),
+        (
+            &map,
+            "out.sce",
+            "reject.map: only scenarios can be converted",
+        ),
+        (
+            &renamed,
+            "out.sce",
+            "renamed.scen: payload offset 0x32: \"/Game/Aimbeast/SGOs/Map.Map_C\" is not",
+        ),
         (
             &empty,
             "out.scen",

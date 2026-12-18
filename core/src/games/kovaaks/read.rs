@@ -1,10 +1,12 @@
 //! Reads a KovaaKs scenario into the shared model, and reports every setting
 //! and section that the model has no place for.
 //!
-//! Defaults and score rules follow docs/kovaaks-decompiled.md, section 8.
+//! Defaults and score rules follow docs/kovaaks-decompiled.md, section 8, and
+//! times and lives follow section 9. KovaaKs counts the time limit and the time
+//! left in game seconds, of which `Timescale` pass in a real second.
 
 use super::format::{Document, Line, Section};
-use super::{CHALLENGE, INFINITE_TIME, SCALED_TIME};
+use super::{CHALLENGE, INFINITE_TIME};
 use crate::model::{Bots, HitDamage, Losses, Multipliers, Points, Scenario, Sourced};
 use crate::report::Report;
 use crate::settings::{Group, MissingKey, NOT_YET, Settings, parse_number, shorten};
@@ -269,15 +271,18 @@ impl Source<'_> {
         self.top.number(key).unwrap_or_default()
     }
 
-    /// Reads the time limit, whose meaning is uncertain at other time scales.
+    /// Reads the time limit. At a time scale of 0, which counts as the default
+    /// 1, the game does not divide it either.
     fn time_limit(&self) -> Sourced<f64> {
-        let limit = self.number("Timelimit");
-        if self.top.is_default("Timescale") {
-            self.top.sourced(limit, &["Timelimit"])
-        } else {
-            let limit = self.top.sourced(limit, &["Timelimit", "Timescale"]);
-            limit.caveat(SCALED_TIME)
-        }
+        let limit = self.number("Timelimit") / self.number("Timescale");
+        self.top.sourced(limit, &["Timelimit", "Timescale"])
+    }
+
+    /// Reads the points for the time left.
+    fn per_second_left(&self) -> Sourced<f64> {
+        let mut points = self.top.sourced_number("ScorePerTime");
+        points.value *= self.number("Timescale");
+        points
     }
 
     /// Reads a number that limits a run, where 0 means no limit.
@@ -286,9 +291,14 @@ impl Source<'_> {
         self.top.sourced(limit, &[key])
     }
 
-    /// Reads the lives of the bot in each slot.
+    /// Reads the lives of the bot in each slot. Invincible bots have no limit,
+    /// as they never lose one.
     fn bot_lives(&self) -> Sourced<Vec<f64>> {
         let key = "BotMaxLives";
+        if self.top.flag("InvincibleBots") {
+            let lives = self.top.sourced(Vec::new(), &[key]);
+            return lives.caveat("the bots are invincible, so they never lose a life");
+        }
         let lives = self.top.text(key).split(';');
         let lives = lives.map(|lives| parse_number(lives).unwrap_or_default());
         self.top.sourced(lives.collect(), &[key])
@@ -308,7 +318,7 @@ impl Source<'_> {
             hit_damage: self.hit_damage(),
             per_midair_direct: self.top.sourced_number("ScorePerMidairDirect"),
             per_any_direct: self.top.sourced_number("ScorePerAnyDirect"),
-            per_second_left: self.top.sourced_number("ScorePerTime"),
+            per_second_left: self.per_second_left(),
             others: others.iter().any(|key| !self.top.is_default(key)),
             ..Points::default()
         }

@@ -10,7 +10,7 @@ use crate::report::Report;
 pub mod aimbeast;
 pub mod kovaaks;
 
-/// An aim trainer, and what aimport can do with its scenario files.
+/// An aim trainer, and what aimport can do with its files.
 pub trait Game: Sync {
     /// Returns the name of the game.
     fn name(&self) -> &'static str;
@@ -18,26 +18,41 @@ pub trait Game: Sync {
     /// Returns the extension of its scenario files, without the dot.
     fn extension(&self) -> &'static str;
 
-    /// Checks that a file is valid, and lists oddities that do not stop it from
-    /// being read.
-    fn check(&self, file: &[u8]) -> Result<Vec<Problem>, Problem>;
+    /// Returns the extensions of the files that its scenarios need, such as
+    /// maps, without the dot. They can be checked and described, but not
+    /// converted.
+    fn part_extensions(&self) -> &'static [&'static str] {
+        &[]
+    }
 
-    /// Describes the whole content of a file as readable text.
-    fn describe(&self, file: &[u8]) -> Result<String, Problem>;
+    /// Checks that a file with one of these extensions is valid, and lists
+    /// oddities that do not stop it from being read.
+    fn check(&self, file: &[u8], extension: &str) -> Result<Vec<Problem>, Problem>;
 
-    /// Reads a file called `name`, without its extension. The report has every
-    /// setting that the model has no place for, and must not name another game.
+    /// Describes the whole content of a file with one of these extensions as
+    /// readable text.
+    fn describe(&self, file: &[u8], extension: &str) -> Result<String, Problem>;
+
+    /// Reads a scenario called `name`, without its extension. The report has
+    /// every setting that the model has no place for, and must not name another
+    /// game.
     fn read(&self, file: &[u8], name: &str) -> Result<(Scenario, Report), Box<dyn Error>>;
 
-    /// Writes a new file, and reports what became of every value of the model.
+    /// Writes a new scenario, and reports what became of every value of the model.
     fn write(&self, scenario: &Scenario, report: &mut Report) -> Result<Vec<u8>, Box<dyn Error>>;
 }
 
 /// Every known game.
 pub static GAMES: &[&dyn Game] = &[&kovaaks::Kovaaks, &aimbeast::Aimbeast];
 
-/// Finds the game whose scenario files have an extension, in any case.
+/// Returns the extensions of all files of a game, with the scenarios first.
+pub fn extensions(game: &dyn Game) -> Vec<&'static str> {
+    [&[game.extension()], game.part_extensions()].concat()
+}
+
+/// Finds the game that has files with an extension, in any case.
 pub fn find(extension: &str) -> Option<&'static dyn Game> {
+    let is_it = |known: &&str| known.eq_ignore_ascii_case(extension);
     let mut games = GAMES.iter().copied();
-    games.find(|game| game.extension().eq_ignore_ascii_case(extension))
+    games.find(|game| extensions(*game).iter().any(is_it))
 }

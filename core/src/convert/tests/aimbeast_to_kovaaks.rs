@@ -3,7 +3,7 @@
 use super::*;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{
-    Container, Record, SaveHeader, Scenario, StructArray, Tag, TagValue, Value,
+    Container, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
 };
 use crate::games::kovaaks::Kovaaks;
 use crate::games::kovaaks::format::{Document, Line};
@@ -34,7 +34,7 @@ fn try_convert(records: Vec<Named>) -> Result<(Document, Report), String> {
         name: name.into(),
         value,
     });
-    let scenario = Scenario {
+    let scenario = SaveObject {
         header: SaveHeader::default(),
         records: records.collect(),
     };
@@ -120,17 +120,37 @@ fn session_settings_are_copied() {
     assert_general(&report, "as a challenge");
 }
 
-/// Another time scale keeps the time limit, with a warning even if the limit is
-/// the usual one.
+/// The time limit is in game seconds, also if it is the usual one.
 #[test]
-fn time_scale_makes_the_time_limit_uncertain() {
-    let (document, report) = convert(&[("TimeScale", Value::Float(1.25))]);
-    assert_eq!(value(&document, "Timelimit"), "60.0");
-    assert_eq!(value(&document, "Timescale"), "1.25");
-    let found = entries(&report, "TimeScale=1.25");
-    assert!(found.contains(&(Outcome::Converted, String::new())));
-    let mut reasons = found.iter().map(|(_, reason)| reason);
-    assert!(reasons.any(|reason| reason.contains("scaled seconds")));
+fn time_limit_is_multiplied_by_the_time_scale() {
+    for (scale, limit, expected) in [
+        (1.25, 60.0, "75.0"),
+        (0.85, 60.0, "51.0"),
+        (0.7, 47.0, "32.9"),
+    ] {
+        let (document, report) = convert(&[
+            ("TimeScale", Value::Float(scale)),
+            ("TimeLimit", Value::Float(limit)),
+        ]);
+        assert_eq!(value(&document, "Timelimit"), expected);
+        assert_eq!(value(&document, "Timescale"), scale.to_string());
+        let found = entries(&report, &format!("TimeScale={scale}"));
+        let converted = (Outcome::Converted, String::new());
+        assert_eq!(found, [converted.clone(), converted]);
+    }
+}
+
+/// A run that ends at the player's death means one life.
+#[test]
+fn a_death_that_ends_the_run_is_one_life() {
+    for (action, expected) in [("END SESSION", "1"), ("end session", "1"), ("RESPAWN", "0")] {
+        let (document, report) = convert(&[("OnPlayerDeath", text(action))]);
+        assert_eq!(value(&document, "PlayerMaxLives"), expected);
+        if expected == "1" {
+            let source = format!("OnPlayerDeath={action}");
+            assert_entry(&report, &source, Outcome::Converted, "");
+        }
+    }
 }
 
 /// A run without an end gets a very long limit, and parts of a limit that do
@@ -354,7 +374,6 @@ fn records_without_equivalent_are_reported() {
     for (name, value, shown, reason) in [
         ("ScoringSystem", text("X"), "X", "extra points"),
         ("EndGameOnMiss?", Value::Bool(true), "true", "of misses"),
-        ("OnPlayerDeath", text("END SESSION"), "END SESSION", "lives"),
         ("GravityMultiplier", Value::Float(0.5), "0.5", "moves"),
         ("SpawningSystem", text("INSTANT"), "INSTANT", "bots spawn"),
         ("BotsGroups", Value::Ints(vec![1, 2]), "1;2", "bots spawn"),

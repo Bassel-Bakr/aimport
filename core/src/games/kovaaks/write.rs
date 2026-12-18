@@ -6,7 +6,7 @@
 //! their defaults.
 
 use super::format::{Document, Line, Map};
-use super::{CHALLENGE, INFINITE_TIME, SCALED_TIME};
+use super::{CHALLENGE, INFINITE_TIME};
 use crate::model::{Bots, Losses, Multipliers, Points, Scenario, Sourced};
 use crate::report::{NO_POINTS, Report};
 
@@ -221,23 +221,28 @@ impl Writer<'_> {
         self.convert_limit(&model.damage_limit, "EndChallengeAfterDamage");
         let reason = "KovaaKs cannot end a run after a number of misses";
         self.leave_out(&model.miss_limit, &[reason]);
-        let reason = "lives are not converted yet";
-        self.leave_out(&model.player_lives, &[reason]);
+        let lives = model.player_lives.value.unwrap_or_default();
+        self.convert(
+            &model.player_lives,
+            "PlayerMaxLives",
+            lives.to_string(),
+            &[],
+        );
+        let reason = "the lives of bots are not converted yet";
         self.leave_out(&model.bot_lives, &[reason]);
     }
 
-    /// Writes the time limit, which is very long if a run has no end.
+    /// Writes the time limit in game seconds, which is very long if a run has
+    /// no end.
     fn write_time_limit(&mut self, model: &Scenario) {
         let key = "Timelimit";
+        let limit = model.time_limit.value * model.time_scale.value;
         if model.infinite_time.value {
-            let limit = model.time_limit.value.max(INFINITE_TIME);
-            self.convert(&model.infinite_time, key, format_number(limit), &[]);
-        } else if model.time_scale.value == 1.0 {
-            self.convert_number(&model.time_limit, key);
+            let text = format_number(limit.max(INFINITE_TIME));
+            self.convert(&model.infinite_time, key, text, &[]);
         } else {
-            let limit = model.time_limit.clone().with(&model.time_scale);
-            let text = format_number(limit.value);
-            self.convert(&limit, key, text, &[SCALED_TIME]);
+            let sources = model.time_limit.clone().with(&model.time_scale);
+            self.convert(&sources, key, format_number(limit), &[]);
         }
     }
 
@@ -302,7 +307,9 @@ impl Writer<'_> {
             &[]
         };
         self.convert(&kill, "ScorePerKill", text, reasons);
-        self.convert_number(&points.per_second_left, "ScorePerTime");
+        let per_game_second = points.per_second_left.value / model.time_scale.value;
+        let text = format_number(per_game_second);
+        self.convert(&points.per_second_left, "ScorePerTime", text, &[]);
         self.convert_number(&model.losses.per_miss, "ScoreLossPerMiss");
         let reason = "KovaaKs can add points for the time left, but not multiply by it";
         self.leave_out(&model.multipliers.time_left, &[reason]);

@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::Path;
 
-use aimport_core::games::{GAMES, Game, find};
+use aimport_core::games::{GAMES, Game, extensions, find};
 use aimport_core::model::{Bots, Points, Scenario, Sourced};
 use aimport_core::report::Report;
 
@@ -46,6 +46,7 @@ const CHANGES: &[(&str, Change)] = &[
     ("damage limit", |s| s.damage_limit.value = Some(500.0)),
     ("miss limit", |s| s.miss_limit.value = Some(3.0)),
     ("player lives", |s| s.player_lives.value = Some(1.0)),
+    ("more player lives", |s| s.player_lives.value = Some(3.0)),
     ("bot lives", |s| s.bot_lives.value = vec![1.0; 3]),
     ("no points", |s| s.points.per_kill.value = 0.0),
     ("small points", |s| s.points.per_kill.value = 0.25),
@@ -76,6 +77,12 @@ const CHANGES: &[(&str, Change)] = &[
         s.points.per_second_left.value = 5.0;
         s.losses.per_miss.value = 1.0;
         s.kill_limit.value = Some(20.0);
+    }),
+    ("slow race without a kill limit", |s| {
+        s.time_scale.value = 0.8;
+        s.points.per_kill.value = 0.0;
+        s.points.per_second_left.value = 5.0;
+        s.bot_lives.value = vec![1.0; 3];
     }),
     ("multiplied race", |s| {
         s.multipliers.time_left.value = 1.0;
@@ -132,13 +139,14 @@ fn for_every_pair(check: impl Fn(&dyn Game, &dyn Game, &str)) {
 fn basic_settings_are_kept() {
     for_every_pair(|source, target, pair| {
         let mut scenario = basic();
+        scenario.time_scale.value = 0.75;
         scenario.kill_limit.value = Some(20.0);
         scenario.multipliers.accuracy.value = 1.0;
         let file = write(source, &scenario);
         let (content, _) = common::check_conversion(source, target, &file).expect(pair);
         let (found, _) = target.read(&content, "File").expect(pair);
         assert_eq!(found.time_limit.value, 45.0, "{pair}");
-        assert_eq!(found.time_scale.value, 1.0, "{pair}");
+        assert_eq!(found.time_scale.value, 0.75, "{pair}");
         assert_eq!(found.kill_limit.value, Some(20.0), "{pair}");
         assert_eq!(found.points.per_kill.value, 10.0, "{pair}");
         assert_eq!(found.multipliers.accuracy.value, 1.0, "{pair}");
@@ -170,19 +178,39 @@ fn damaged_files_are_errors() {
         let file = write(*game, &basic());
         for length in [0, 1, file.len() / 2, file.len() - 1] {
             let name = game.name();
-            assert!(game.check(&file[..length]).is_err(), "{name} {length}");
-            assert!(game.describe(&file[..length]).is_err(), "{name} {length}");
-            assert!(game.read(&file[..length], "").is_err(), "{name} {length}");
+            let damaged = &file[..length];
+            for extension in extensions(*game) {
+                assert!(game.check(damaged, extension).is_err(), "{name} {length}");
+                assert!(
+                    game.describe(damaged, extension).is_err(),
+                    "{name} {length}"
+                );
+            }
+            assert!(game.read(damaged, "").is_err(), "{name} {length}");
         }
     }
 }
 
-/// Every game has its own extension, which may be in any case.
+/// A scenario is not valid as another kind of file of its game.
+#[test]
+fn scenarios_are_no_parts() {
+    for game in GAMES {
+        let file = write(*game, &basic());
+        assert!(game.check(&file, game.extension()).is_ok());
+        for part in game.part_extensions() {
+            assert!(game.check(&file, part).is_err(), "{} {part}", game.name());
+        }
+    }
+}
+
+/// Every game has its own extensions, which may be in any case.
 #[test]
 fn games_are_found_by_extension() {
     for game in GAMES {
-        let found = find(&game.extension().to_uppercase()).expect("the game is found");
-        assert_eq!(found.name(), game.name());
+        for extension in extensions(*game) {
+            let found = find(&extension.to_uppercase()).expect("the game is found");
+            assert_eq!(found.name(), game.name());
+        }
     }
     assert!(find("txt").is_none());
     assert!(find("").is_none());

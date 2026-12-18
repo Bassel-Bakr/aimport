@@ -9,8 +9,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use aimport_core::games::aimbeast::format::{
-    Container, Scenario, StructArray, Tag, TagValue, Value,
+    Container, SaveObject, StructArray, Tag, TagValue, Value,
 };
+use aimport_core::games::aimbeast::schema::{CLASSES, Class, SCENARIO};
 use aimport_core::games::kovaaks::format::{Document, Line, decode_text};
 use aimport_core::games::{GAMES, find};
 use aimport_core::report::Report;
@@ -145,12 +146,13 @@ fn check_sce(file: &[u8]) -> Result<BTreeSet<String>, String> {
     Ok(BTreeSet::from([format!("{encoding}: {bytes}")]))
 }
 
-/// Decodes and encodes one `.scen` file. The payload must stay the same, also
+/// Decodes and encodes one Aimbeast file. The payload must stay the same, also
 /// after compressing it again, and every property must be known.
-fn check_scen(file: &[u8]) -> Result<BTreeSet<String>, String> {
+fn check_save(class: &Class, file: &[u8]) -> Result<BTreeSet<String>, String> {
     let container = Container::read(file).map_err(|problem| problem.to_string())?;
-    let scenario = Scenario::decode(&container.payload).map_err(|problem| problem.to_string())?;
-    let payload = scenario.encode().map_err(|problem| problem.to_string())?;
+    let object = SaveObject::decode(&container.payload, class);
+    let object = object.map_err(|problem| problem.to_string())?;
+    let payload = object.encode().map_err(|problem| problem.to_string())?;
     if payload != container.payload {
         return Err("the encoded payload differs".to_owned());
     }
@@ -158,11 +160,24 @@ fn check_scen(file: &[u8]) -> Result<BTreeSet<String>, String> {
     if Container::read(&written) != Ok(container) {
         return Err("reading the written file gives another payload".to_owned());
     }
-    let mut records = scenario.records.iter();
+    let game = find(class.extension).expect("the game is known");
+    let text = game.describe(file, class.extension);
+    let text = text.map_err(|problem| problem.to_string())?;
+    let mut records = object.records.iter();
     match records.find(|record| matches!(record.value, Value::Raw(_))) {
         Some(record) => Err(format!("unknown property {}", record.name)),
-        None => Ok(BTreeSet::from(["same payload".to_owned()])),
+        None => Ok(list_opaque_types(&text)),
     }
+}
+
+/// Lists the types that a description only shows as bytes.
+fn list_opaque_types(text: &str) -> BTreeSet<String> {
+    let types = text
+        .lines()
+        .filter_map(|line| line.split_once("Property] = "));
+    let types = types.filter_map(|(start, _)| start.rsplit_once('['));
+    let types = types.map(|(_, name)| format!("with undecoded {name}Property"));
+    types.chain(["same payload".to_owned()]).collect()
 }
 
 /// Converts one file to another game and back. The new file must have the schema
@@ -234,9 +249,9 @@ fn describe_sce_schema(file: &[u8]) -> Vec<String> {
 }
 
 /// Decodes a `.scen` file that is known to be valid.
-fn parse_scen(file: &[u8]) -> Scenario {
+fn parse_scen(file: &[u8]) -> SaveObject {
     let container = Container::read(file).expect("the file is valid");
-    Scenario::decode(&container.payload).expect("the file is valid")
+    SaveObject::decode(&container.payload, &SCENARIO).expect("the file is valid")
 }
 
 /// Lists the names of the records.
@@ -271,6 +286,10 @@ fn describe_scen_schema(file: &[u8]) -> Vec<String> {
 fn describe_structs(array: &StructArray) -> String {
     let describe = |tag: &Tag| {
         let kind = match &tag.value {
+            TagValue::Bool(_) => "Bool".to_owned(),
+            TagValue::Vector(_) => "Vector".to_owned(),
+            TagValue::Quat(_) => "Quat".to_owned(),
+            TagValue::Transform(_) => "Transform".to_owned(),
             TagValue::Str(_) => "Str".to_owned(),
             TagValue::Int(_) => "Int".to_owned(),
             TagValue::Float(_) => "Float".to_owned(),
@@ -329,9 +348,12 @@ fn kovaaks_corpus_round_trips() {
     check_corpus(&KOVAAKS_PATHS, "sce", check_sce);
 }
 
-/// Every installed `.scen` file survives reading and writing.
+/// Every installed file of Aimbeast survives reading and writing.
 #[test]
-#[ignore = "reads the installed Aimbeast scenarios"]
+#[ignore = "reads the installed Aimbeast files"]
 fn aimbeast_corpus_round_trips() {
-    check_corpus(&AIMBEAST_PATHS, "scen", check_scen);
+    for class in CLASSES {
+        let check = |file: &[u8]| check_save(class, file);
+        check_corpus(&AIMBEAST_PATHS, class.extension, check);
+    }
 }
