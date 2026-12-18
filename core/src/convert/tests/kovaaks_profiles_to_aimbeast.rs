@@ -171,7 +171,7 @@ fn bodies_are_converted() {
     let head = "MainBBHasHead=true\nMainBBHeadRadius=35\nMainBBHeadOffset=-7";
     for (body, result, expected) in [
         (
-            "MainBBType=Spheroid\nMainBBRadius=50\nMainBBHeight=500".to_owned(),
+            "MainBBType=Spheroid\nMainBBRadius=50\nMainBBHeight=500\nGravity=0".to_owned(),
             Ok(()),
             vec![
                 ("BotType", text("SPHERE")),
@@ -301,6 +301,64 @@ fn movement_numbers_are_kept() {
     files.assert_records("Box - A.bot", &[("JumpVelocity", float(500.0))]);
 }
 
+/// Returns the reasons in the only entry of a section.
+#[track_caller]
+fn reasons(files: &Files, section: &str) -> String {
+    let mut found = entries(&files.report, section);
+    assert_eq!(found.len(), 1, "{section} in {}", files.report);
+    found.remove(0).1
+}
+
+/// The body of a ball is twice as large as its target in Aimbeast, so the target
+/// rests higher. A ball with a head becomes a capsule, which is not.
+#[test]
+fn balls_rest_higher() {
+    let ball = "MainBBType=Spheroid";
+    let head = format!("{ball}\nMainBBHasHead=true");
+    for (body, is_higher) in [
+        (ball, true),
+        (&format!("{ball}\nGravity=0"), false),
+        (&format!("{ball}\nIsFlyer=true"), false),
+        (&head, false),
+        ("MainBBType=Cuboid", false),
+    ] {
+        let files = convert_with("Body", body);
+        let reasons = reasons(&files, "[Character Profile] Body");
+        let found = reasons.contains("rests higher on the ground");
+        assert_eq!(found, is_higher, "{body}: {reasons}");
+        files.assert_records("Box - A.bot", &[("HeightFromGroundMin", float(0.0))]);
+    }
+}
+
+/// A bot never falls faster than in the source. A player does, which only matters
+/// for one that can walk off something and fall.
+#[test]
+fn falling_speeds_are_converted() {
+    let limit = "TerminalVelocity=750";
+    let files = convert_with("Body", &format!("{limit}\nMainBBType=Cuboid"));
+    let expected = [
+        ("LimitTerminalVelocity?", flag(true)),
+        ("TerminalVelocity", float(750.0)),
+        ("TerminalVelocityDrag", float(0.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    files.assert_section("[Character Profile] Body", Outcome::Converted, "");
+    let files = convert_with("Body", "TerminalVelocity=0");
+    files.assert_records("Box - A.bot", &[("LimitTerminalVelocity?", flag(false))]);
+    for (player, is_lost) in [
+        (format!("{limit}\nMaxSpeed=600"), true),
+        (format!("{limit}\nMaxSpeed=600\nGravity=0"), false),
+        (format!("{limit}\nMaxSpeed=600\nIsFlyer=true"), false),
+        (limit.to_owned(), false),
+        ("MaxSpeed=600".to_owned(), false),
+    ] {
+        let files = convert_with("Me", &player);
+        let reasons = reasons(&files, "[Character Profile] Me");
+        let found = reasons.contains("has no highest speed of falling");
+        assert_eq!(found, is_lost, "{player}: {reasons}");
+    }
+}
+
 /// A bot that cannot move needs no movement profile.
 #[test]
 fn static_bots_have_no_movement_profile() {
@@ -396,7 +454,7 @@ fn distances_are_converted() {
     let pushes = Err("in short pushes, which takes longer");
     let crosses = Err("from one end of its distance to the other");
     let diagonal = 500.0 / 2.0_f64.sqrt();
-    let ball = with(PROFILES, "Body", "MainBBType=Spheroid");
+    let ball = with(PROFILES, "Body", "MainBBType=Spheroid\nGravity=0");
     for (start, pattern, [min, max], [least, most], forced, result) in [
         (
             3000,
@@ -564,7 +622,7 @@ fn jetpacks_are_converted() {
         files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
     }
     let exact = "JetpackActivationDelay=0.01\nJetpackFullFuelTime=999\n\
-                 JumpVelocityMin=0\nJumpVelocityMax=0\nMainBBType=Spheroid";
+                 JumpVelocityMin=0\nJumpVelocityMax=0\nMainBBType=Cuboid";
     let exact = with(PROFILES, "Body", &format!("HasJetpack=true\n{exact}"));
     let files = convert("", &with(&exact, "Dodge", "JumpFrequency=0.8"));
     files.assert_section("[Character Profile] Body", Outcome::Converted, "");
@@ -931,7 +989,7 @@ fn projectiles_are_converted() {
 /// A degree of spread is 20 in Aimbeast, and a degree of recoil is 1.
 #[test]
 fn spread_and_recoil_are_converted() {
-    let aim = "SpreadSSH=0.1,5,0,0.5\nSpreadMSH=0.1,5,0,2\nMinRecoilUp=1\nMaxRecoilUp=2\n\
+    let aim = "SpreadSSH=1,1,0.5,0.5\nSpreadMSH=1,1,2,2\nMinRecoilUp=1\nMaxRecoilUp=2\n\
                MinRecoilHoriz=-0.5\nMaxRecoilHoriz=0.5\nRecoilAutoReset=true";
     let files = convert_with("Gun", aim);
     let expected = [
@@ -946,9 +1004,54 @@ fn spread_and_recoil_are_converted() {
         ("ResetRecoil?", flag(true)),
     ];
     files.assert_records("Box - Gun.weap", &expected);
-    for reason in ["spread is an estimate", "recoil is an estimate"] {
-        files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+    let reason = "recoil is an estimate";
+    files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+}
+
+/// A spread has the angle that is left after many shots without a break: each one
+/// adds the first number, and each second takes the second one away, between the
+/// other two. Numbers that are not usable give none.
+#[test]
+fn growing_spread_is_converted() {
+    let grows = "always as large as after many shots";
+    for (spread, pause, angle, reason) in [
+        ("1,1,-1,5", "1.0", 0.0, None),
+        ("0,10,-1,1", "0.15", 0.0, None),
+        ("3,27,-7,1.5", "0.15", 0.0, None),
+        ("4,0.5,2,8", "0.12", 7.94, Some(grows)),
+        ("2,5.5,0,3", "0.1", 2.45, Some(grows)),
+        ("1,1,2,2", "0.1", 2.0, None),
+        ("1.0,1.0,0.7,0.7", "0.1", 0.7, None),
+        ("1.0,1.0,0.7,0.7", "3", 0.7, None),
+        ("1,1,2,5", "1", 2.0, None),
+        ("1,1,3,0", "0.1", 3.0, None),
+        ("1,1,-5,-2", "0.1", 0.0, None),
+        ("9,1,3,2", "0.1", 3.0, None),
+        ("1,1,0", "0.1", 0.0, None),
+        ("1,1,none,5", "0.1", 0.0, None),
+        ("1,1,0,NaN", "0.1", 0.0, None),
+        ("", "0.1", 0.0, None),
+    ] {
+        let outcome = reason.map_or(Outcome::Converted, |_| Outcome::Approximated);
+        for (key, record) in [("SpreadSSH", "Spread"), ("SpreadMSH", "SpreadMoving")] {
+            let files = convert_with("Gun", &format!("TimeBetweenShots={pause}\n{key}={spread}"));
+            let expected = [(record, float((angle * 20.0) as f32))];
+            files.assert_records("Box - Gun.weap", &expected);
+            let reason = reason.unwrap_or_default();
+            files.assert_section("[Weapon Profile] Gun", outcome, reason);
+        }
     }
+}
+
+/// Only a weapon with a spread loses the square that its shots fill.
+#[test]
+fn square_spread_is_reported() {
+    let square = "CircularSpread=false";
+    let files = convert_with("Gun", square);
+    files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
+    let files = convert_with("Gun", &format!("{square}\nSpreadMSH=1,1,2,2"));
+    let reason = "a circle instead of a square";
+    files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
 }
 
 /// What a profile loses is in its entry.
@@ -968,6 +1071,7 @@ fn lost_settings_are_reported() {
         ("Gun", "Mystery=1", "a setting that is not known"),
         ("A", "SpawnGroup=2", "spawn groups"),
         ("Body", "BlockSpawnDistance=20", "blocks spawn points"),
+        ("Body", "AerialFriction=2", "friction in the air is not"),
         ("Dodge", "WaypointLogic=Follow", "waypoints"),
     ] {
         let files = convert_with(name, setting);

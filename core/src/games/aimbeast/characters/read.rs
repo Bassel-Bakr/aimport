@@ -91,6 +91,7 @@ fn character(name: &str, profile: &Profile) -> Character {
             air_control: profile.number("AirControl"),
             gravity: profile.number("GravityScale"),
             jump_speed: profile.number("JumpVelocity"),
+            fall_speed: None,
             step_height: profile.number("MaxStepHeight"),
             flight: None,
             jetpack: None,
@@ -124,9 +125,6 @@ fn read_weapon(name: &str, files: &mut Files) -> Sourced<Weapon> {
         standing: profile.number("Spread") / SPREAD_PER_DEGREE,
         moving: profile.number("SpreadMoving") / SPREAD_PER_DEGREE,
     };
-    if spread != Spread::default() {
-        caveats.push("the strength of the spread is an estimate");
-    }
     let recoil = profile.flag("EnableRecoil?").then(|| recoil(profile));
     if recoil.is_some() {
         caveats.push("the strength of the recoil is an estimate");

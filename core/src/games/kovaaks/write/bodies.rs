@@ -14,6 +14,9 @@ const SHORTEST_DELAY: f64 = 0.001;
 /// Seconds of fuel, and of new fuel in each second, that never runs out.
 const ENDLESS: f64 = 999.0;
 
+/// Lowest limit for the speed of falling that is written, because 0 means none.
+const SLOWEST_FALL: f64 = 0.001;
+
 /// What a character profile says besides the character itself.
 pub(super) struct Role<'a> {
     /// Names of the weapons.
@@ -121,6 +124,10 @@ fn movement(movement: &Movement) -> Vec<Pair> {
     let mut pairs = numbers
         .map(|(key, value)| (key, format_number(value)))
         .to_vec();
+    if let Some(speed) = movement.fall_speed {
+        let speed = format_number(speed.max(SLOWEST_FALL));
+        pairs.push(("TerminalVelocity", speed));
+    }
     if let Some(flight) = movement.flight {
         pairs.extend([
             ("IsFlyer", true.to_string()),

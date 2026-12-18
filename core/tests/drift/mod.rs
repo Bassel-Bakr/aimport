@@ -192,6 +192,7 @@ fn body(character: &Character) -> Vec<Fact> {
         ("air control", movement.air_control),
         ("gravity", movement.gravity),
         ("jump speed", movement.jump_speed),
+        ("falling speed", movement.fall_speed.unwrap_or_default()),
         ("step height", movement.step_height),
         ("flying", f64::from(flight.is_some())),
         ("up speed", flight.map_or(0.0, |flight| flight.up_speed)),

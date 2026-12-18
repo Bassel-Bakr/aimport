@@ -162,6 +162,7 @@ pub(super) static CHARACTER: Kind = Kind {
             ("BrakingDeceleration", "2048"),
             ("AirControl", "0.25"),
             ("Gravity", "3"),
+            ("TerminalVelocity", "0"),
             ("StepUpHeight", "75"),
             ("JumpVelocity", ""),
             ("JumpVelocityMin", "800"),
@@ -201,12 +202,11 @@ pub(super) static CHARACTER: Kind = Kind {
             ],
         ),
         Group::left_out(
-            "friction in the air and the highest falling speed are not converted yet",
+            "friction in the air is not converted yet",
             &[
                 ("AerialFriction", "0"),
                 ("UseAerialVerticalFriction", "false"),
                 ("ContinuousAirFriction", "0"),
-                ("TerminalVelocity", "0"),
             ],
         ),
         Group::left_out(
@@ -478,6 +478,7 @@ pub(super) static WEAPON: Kind = Kind {
             ("Radius", "0"),
             ("SpreadSSH", ""),
             ("SpreadMSH", ""),
+            ("CircularSpread", "true"),
             ("MinRecoilUp", "0"),
             ("MaxRecoilUp", "0"),
             ("MinRecoilHoriz", "0"),
@@ -638,7 +639,6 @@ const WEAPON_DETAILS: Group = Group::in_model(&[
     ("PSRCapLeft", ""),
     ("PSRTimeToPeak", ""),
     ("PSRResetDegreesPerSec", ""),
-    ("CircularSpread", ""),
     ("SpreadStationaryVelocity", ""),
     ("PassiveCharging", ""),
     ("BurstFullyAuto", ""),

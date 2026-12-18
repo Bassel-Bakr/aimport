@@ -270,6 +270,14 @@ fn weapons_are_converted() {
     let only_head = convert_weapon(&[("BodyDamage", number(0.0))]);
     let expected = [("DamagePerShot", "20.0"), ("HeadshotMultiplier", "1.0")];
     only_head.assert_profile("Weapon", "LG", &expected);
+    let wide = convert_weapon(&[("Spread", number(14.0)), ("SpreadMoving", number(30.0))]);
+    wide.assert_source("LG.weap", Outcome::Converted, "");
+    let expected = [
+        ("SpreadSSH", "1.0,1.0,0.7,0.7"),
+        ("SpreadMSH", "1.0,1.0,1.5,1.5"),
+        ("CircularSpread", "true"),
+    ];
+    wide.assert_profile("Weapon", "LG", &expected);
 }
 
 /// Each kind of body has the size that it has in Aimbeast.
@@ -564,6 +572,7 @@ fn recorded_movement_becomes_random() {
 fn jetpacks_are_converted() {
     let convert = |[interval, duration]: [[f32; 2]; 2], [starts, stops]: [f32; 2]| {
         let records = [
+            ("BotType", text("BOX")),
             ("Fly System", text("JETPACK")),
             ("GravityScale", number(1.0)),
             ("AirControl", number(0.5)),
@@ -610,6 +619,61 @@ fn jetpacks_are_converted() {
             Err(reason) => (Outcome::Approximated, reason),
         };
         new.assert_source("A.bot", outcome, reason);
+    }
+}
+
+/// A bot has the highest speed of falling that it has in Aimbeast, where it may
+/// slow down to it after a while. KovaaKs has no limit if it is 0.
+#[test]
+fn falling_speeds_are_converted() {
+    let gradually = Err("slows down gradually");
+    for (limits, speed, drag, gravity, expected, result) in [
+        (true, 360.0, 0.0, 1.0, "360.0", Ok(())),
+        (true, 360.0, 40.0, 1.0, "360.0", gradually),
+        (true, 360.0, 40.0, 0.0, "360.0", Ok(())),
+        (true, 0.0, 0.0, 1.0, "0.001", Ok(())),
+        (false, 360.0, 40.0, 1.0, "0.0", Ok(())),
+    ] {
+        let new = convert_bot(vec![
+            ("BotType", text("BOX")),
+            ("GravityScale", number(gravity)),
+            ("LimitTerminalVelocity?", flag(limits)),
+            ("TerminalVelocity", number(speed)),
+            ("TerminalVelocityDrag", number(drag)),
+        ]);
+        new.assert_profile("Character", "A", &[("TerminalVelocity", expected)]);
+        let (outcome, reason) = match result {
+            Ok(()) => (Outcome::Converted, ""),
+            Err(reason) => (Outcome::Approximated, reason),
+        };
+        new.assert_source("A.bot", outcome, reason);
+    }
+}
+
+/// The body of a ball is twice as large as its target in Aimbeast, so the target
+/// rests lower here, unless it is raised in some other way.
+#[test]
+fn balls_rest_lower() {
+    let falls = ("GravityScale", number(1.0));
+    let raised = ("HeightFromGroundMin", number(100.0));
+    let keeps = ("KeepSpawnHeightFromGround?", flag(true));
+    let cube = ("BotType", text("BOX"));
+    for (records, reason) in [
+        (vec![falls.clone()], "rests lower on the ground"),
+        (vec![falls.clone(), raised], "its target stays above that"),
+        (vec![falls.clone(), keeps], ""),
+        (vec![falls, cube], ""),
+        (Vec::new(), ""),
+    ] {
+        let new = convert_bot(records);
+        let found = entries(&new.report, "A.bot");
+        let count = usize::from(!reason.is_empty());
+        assert_eq!(found.len(), 1, "{}", new.report);
+        assert!(found[0].1.contains(reason), "{}", new.report);
+        assert_eq!(
+            found[0].1.split("; ").filter(|it| !it.is_empty()).count(),
+            count
+        );
     }
 }
 

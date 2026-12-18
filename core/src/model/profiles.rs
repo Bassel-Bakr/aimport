@@ -112,6 +112,8 @@ pub struct Movement {
     pub gravity: f64,
     /// Upward speed at the start of a jump.
     pub jump_speed: f64,
+    /// Highest speed of falling, if it is limited.
+    pub fall_speed: Option<f64>,
     /// Highest step that it walks up.
     pub step_height: f64,
     /// How it flies, if it does.

@@ -196,13 +196,16 @@ impl<'a> Profiles<'a> {
             returns: profile.flag("RecoilAutoReset"),
         };
         let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
+        let pause = number("TimeBetweenShots");
+        let growths = ["SpreadSSH", "SpreadMSH"].map(|key| Growth::read(profile.text(key)));
+        let [standing, moving] = growths.each_ref().map(|growth| growth.last(pause));
         let weapon = Weapon {
             name: name.to_owned(),
             damage: weapon_damage(profile),
             falloff: falloff(profile),
             reach: (!is_projectile && reach < OUT_OF_REACH).then_some(reach),
             bullets: number("ShotsPerClick").max(1.0),
-            shot_interval: number("TimeBetweenShots"),
+            shot_interval: pause,
             is_automatic: profile.text("Category").eq_ignore_ascii_case("FullyAuto"),
             magazine: (shots("MagazineMax") > 0.0 && number("AmmoPerShot") > 0.0).then(|| {
                 Magazine {
@@ -212,20 +215,23 @@ impl<'a> Profiles<'a> {
                 }
             }),
             projectile: is_projectile.then(|| projectile(profile)),
-            spread: Spread {
-                standing: highest_spread(profile.text("SpreadSSH")),
-                moving: highest_spread(profile.text("SpreadMSH")),
-            },
+            spread: Spread { standing, moving },
             recoil: has_recoil.then_some(recoil),
         };
         let is_charged = profile.text("Category") == "Charge";
+        let grows = growths.iter().any(|it| it.last(pause) > it.first());
         let has_spread = weapon.spread != Spread::default();
+        let is_square = has_spread && !profile.flag("CircularSpread");
         let mut weapon = found.map(|_| weapon);
         if is_charged {
             weapon = weapon.caveat("it shoots at once instead of charging first");
         }
-        if has_spread {
-            weapon = weapon.caveat("the spread is always at its largest instead of growing");
+        if grows {
+            let caveat = "the spread is always as large as after many shots instead of growing";
+            weapon = weapon.caveat(caveat);
+        }
+        if is_square {
+            weapon = weapon.caveat("the spread is a circle instead of a square");
         }
         weapon
     }
@@ -485,6 +491,7 @@ fn movement(profile: &Settings) -> Movement {
         air_control: number("AirControl"),
         gravity: number("Gravity"),
         jump_speed: old_jump.unwrap_or_else(|| number("JumpVelocityMax")),
+        fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
         step_height: number("StepUpHeight"),
         flight: profile.flag("IsFlyer").then(|| Flight {
             up_speed: number("FlightVelocityUp"),
@@ -663,10 +670,46 @@ fn projectile(profile: &Settings) -> Projectile {
     }
 }
 
-/// Returns the largest angle of a spread. The four numbers seem to be its
-/// growth with each shot, its recovery in a second, and its lowest and highest
-/// angle.
-fn highest_spread(spread: &str) -> f64 {
-    let highest = spread.split(',').nth(3).and_then(parse_number);
-    highest.unwrap_or_default()
+/// How the angle of a spread changes, in degrees (docs/porting-followup.md, C-003).
+#[derive(Default)]
+struct Growth {
+    /// What each shot adds, after it has used the angle.
+    per_shot: f64,
+    /// What each second takes away.
+    recovery: f64,
+    /// Smallest angle. A negative one counts as 0.
+    min: f64,
+    /// Largest angle. If it is not above 0, the angle is always the smallest one.
+    max: f64,
+}
+
+impl Growth {
+    /// Reads the four numbers. There is no spread if one is missing or not usable.
+    fn read(spread: &str) -> Self {
+        let numbers = spread.split(',').take(4).map(parse_signed);
+        match numbers.collect::<Option<Vec<_>>>().as_deref() {
+            Some(&[per_shot, recovery, min, max]) => Self {
+                per_shot,
+                recovery,
+                min,
+                max,
+            },
+            _ => Self::default(),
+        }
+    }
+
+    /// Returns the angle of the first shot.
+    fn first(&self) -> f64 {
+        self.min.max(0.0)
+    }
+
+    /// Returns the angle after many shots with this time between them.
+    fn last(&self, pause: f64) -> f64 {
+        let lost = self.recovery * pause;
+        if self.max > 0.0 && self.per_shot > lost {
+            (self.max - lost).min(self.max).max(self.first())
+        } else {
+            self.first()
+        }
+    }
 }

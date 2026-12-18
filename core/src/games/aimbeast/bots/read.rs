@@ -33,10 +33,6 @@ const LOSSES: Losses = &[
         "the size of the bot does not change yet",
         &["EnableSizeShifting?"],
     ),
-    (
-        "how fast the bot can fall has no limit yet",
-        &["LimitTerminalVelocity?"],
-    ),
     ("the bot is not slower or faster yet", &["TimeScale"]),
     (
         "the bot does not bump into others yet",
@@ -163,8 +159,11 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let health = profile.number("Health");
     let hitbox = hitbox(&profile, &mut caveats);
     let height = height(&profile, &hitbox);
-    if movement.gravity > 0.0 && added_height(&profile) != Range::default() {
-        caveats.push("it falls down to the ground, but its target stays above that in Aimbeast");
+    if movement.gravity > 0.0 {
+        caveats.extend(rest_caveat(&profile));
+        if movement.fall_speed.is_some() && profile.number("TerminalVelocityDrag") > 0.0 {
+            caveats.push("it slows down gradually to its highest speed of falling in Aimbeast");
+        }
     }
     let bot = Bot {
         character: Character {
@@ -194,14 +193,27 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     }
 }
 
+/// Says how a bot that falls rests lower on the ground than in Aimbeast, if it does.
+fn rest_caveat(profile: &Profile) -> Option<&'static str> {
+    if added_height(profile) != Range::default() {
+        return Some("it falls down to the ground, but its target stays above that in Aimbeast");
+    }
+    is_ball(profile).then_some("it rests lower on the ground than in Aimbeast, by its own radius")
+}
+
+/// Tells whether a bot is a ball, whose body that moves is twice as large as its
+/// target.
+fn is_ball(profile: &Profile) -> bool {
+    profile.text("BotType").eq_ignore_ascii_case("SPHERE")
+}
+
 /// Reads how high the target of a bot is where it appears. The target can be above
 /// the body that moves, which is twice as large as a ball
 /// (docs/porting-open-questions.md, question 4).
 fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
     let keeps = profile.flag("KeepSpawnHeightFromGround?");
     let in_air = profile.flag("SpawnInAir?");
-    let is_ball = profile.text("BotType").eq_ignore_ascii_case("SPHERE");
-    let half = hitbox.height / if is_ball { 1.0 } else { 2.0 };
+    let half = hitbox.height / if is_ball(profile) { 1.0 } else { 2.0 };
     let gap = profile.number("CapsuleHeightMin");
     let body = match (keeps, in_air) {
         (_, false) => gap + half,
@@ -350,6 +362,9 @@ fn physics(profile: &Profile, rules: &Rules) -> Movement {
             profile.number("GravityScale") * rules.gravity
         },
         jump_speed: profile.number("JumpVelocity"),
+        fall_speed: profile
+            .flag("LimitTerminalVelocity?")
+            .then(|| profile.number("TerminalVelocity")),
         step_height: profile.number("MaxStepHeight"),
         flight: None,
         jetpack: None,

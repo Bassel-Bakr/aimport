@@ -59,6 +59,10 @@ const SCORE_MULTIPLIERS: [&str; 3] = [
 /// Reason for bots that only help others, which the player cannot hit.
 const HELPER: &str = "Aimbeast has no bots that the player cannot hit, so this helper is left out";
 
+/// Reason for a ball that falls, because its body that moves is twice as large as
+/// its target.
+const RESTS_HIGHER: &str = "an Aimbeast ball rests higher on the ground, by its own radius";
+
 /// The bots of a new scenario.
 pub(super) struct NewBots<'a> {
     /// The kinds that are kept. The lists below are in the same order.
@@ -207,6 +211,10 @@ fn write_bot(
     let mut reasons = Vec::new();
     let character = &bot.value.character;
     let mut records = body_records(&character.hitbox, &mut reasons);
+    let is_ball = character.hitbox.shape == Shape::Sphere && character.hitbox.head.is_none();
+    if is_ball && !character.movement.floats() {
+        reasons.push(RESTS_HIGHER);
+    }
     if character.hitbox.only_headshots && !only_headshots {
         reasons.push("hits on the body count too, because not all bots ignore them");
     }
@@ -325,7 +333,7 @@ fn health_records(character: &Character) -> Vec<NamedValue> {
 fn physics_records(movement: &Movement) -> Vec<NamedValue> {
     let floats = movement.floats();
     let gravity = if floats { 0.0 } else { movement.gravity };
-    vec![
+    let mut records = vec![
         ("JumpVelocity", number(movement.jump_speed)),
         ("MovementSpeed", number(movement.speed)),
         ("MovementAcceleration", number(movement.acceleration)),
@@ -339,5 +347,13 @@ fn physics_records(movement: &Movement) -> Vec<NamedValue> {
             "ForceMaxAirAcceleration?",
             Value::Bool(movement.flight.is_some()),
         ),
-    ]
+    ];
+    if let Some(speed) = movement.fall_speed {
+        records.extend([
+            ("LimitTerminalVelocity?", Value::Bool(true)),
+            ("TerminalVelocity", number(speed)),
+            ("TerminalVelocityDrag", number(0.0)),
+        ]);
+    }
+    records
 }

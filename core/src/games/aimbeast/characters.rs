@@ -49,6 +49,9 @@ pub(super) fn write(
     if movement.flight.is_some() || movement.jetpack.is_some() {
         reasons.push("an Aimbeast player cannot fly");
     }
+    if movement.fall_speed.is_some() && !movement.floats() && !is_still(&player.value) {
+        reasons.push("an Aimbeast player has no highest speed of falling");
+    }
     let changes = vec![
         ("Health", number(character.health)),
         ("MovSpeed", number(movement.speed)),
@@ -162,7 +165,6 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
 fn aim_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
     let mut records = Vec::new();
     if weapon.spread.standing > 0.0 || weapon.spread.moving > 0.0 {
-        reasons.push("the strength of the spread is an estimate");
         let spread = |degrees: f64| number(degrees * SPREAD_PER_DEGREE);
         records.extend([
             ("Spread", spread(weapon.spread.standing)),
