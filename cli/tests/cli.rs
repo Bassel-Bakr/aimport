@@ -1,0 +1,154 @@
+//! Runs the `aimport` command on small files built here.
+
+use std::fs;
+use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use aimport_core::formats::aimbeast::{
+    Container, Record, SaveHeader, Scenario, StructArray, Tag, TagValue, Value,
+};
+
+/// Writes a file for one test and returns its path.
+fn write_file(name: &str, content: &[u8]) -> PathBuf {
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    fs::write(&path, content).expect("the test folder is writable");
+    path
+}
+
+/// Runs the command and returns its success, output and error output.
+fn run(subcommand: &str, paths: &[&Path]) -> (bool, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_aimport"))
+        .arg(subcommand)
+        .args(paths)
+        .output()
+        .expect("the command starts");
+    (
+        output.status.success(),
+        String::from_utf8(output.stdout).expect("the output is UTF-8"),
+        String::from_utf8(output.stderr).expect("the error output is UTF-8"),
+    )
+}
+
+/// Builds a small `.scen` file.
+fn scen_file() -> Vec<u8> {
+    let events = StructArray {
+        name: "Events".into(),
+        array_index: 0,
+        struct_name: "Entry".into(),
+        guid: [0; 16],
+        elements: vec![vec![Tag {
+            name: "EventChance_6".into(),
+            array_index: 0,
+            value: TagValue::Float(0.5),
+        }]],
+    };
+    let record = |name: &str, value| Record {
+        name: name.into(),
+        value,
+    };
+    let scenario = Scenario {
+        header: SaveHeader {
+            unknown_7: 7,
+            ue4_version: 522,
+            major: 4,
+            minor: 27,
+            patch: 2,
+            changelist: 0,
+            branch: "++UE4+Release-4.27".into(),
+            unknown_0: 0,
+            unknown_1: 1,
+            class_path: "/Game/Aimbeast/SGOs/Scenario.Scenario_C".into(),
+        },
+        records: vec![
+            record("ScenarioType", Value::Str("CLICKING".into())),
+            record("Bots", Value::Strs(vec!["A".into(), "B".into()])),
+            record("Events", Value::Structs(events)),
+            record("Mystery", Value::Raw(vec![1, 255])),
+        ],
+    };
+    let container = Container {
+        chunk_size: NonZeroUsize::new(0x20000).expect("the size is not zero"),
+        payload: scenario.encode().expect("the scenario is small"),
+    };
+    container.write().expect("memory does not fail")
+}
+
+/// A `.sce` dump shows every key, with outer spaces visible.
+#[test]
+fn inspect_dumps_sce() {
+    let text = b"Name= A \r\n\r\n[Bot Profile]\r\nName=B\r\nstray\r\n[Map Data]\r\n{\r\n}";
+    let path = write_file("inspect.sce", text);
+    let (success, output, _) = run("inspect", &[&path]);
+    assert!(success);
+    assert_eq!(
+        output,
+        "encoding: UTF-8\ntop\n  Name = \" A \"\n[Bot Profile]\n  Name = \"B\"\n  \
+         (no key) \"stray\"\n[Map Data] JSON, 2 lines\n"
+    );
+}
+
+/// A `.scen` dump shows every property, nested structs and unknown bytes.
+#[test]
+fn inspect_dumps_scen() {
+    let path = write_file("inspect.SCEN", &scen_file());
+    let (success, output, _) = run("inspect", &[&path]);
+    assert!(success);
+    let records = output.split_once("records: 4\n").expect("there is a count");
+    assert_eq!(
+        records.1,
+        "  ScenarioType [Str] = \"CLICKING\"\n  Bots [Strs] = [\"A\", \"B\"]\n  \
+         Events [Structs Entry] = 1\n    #0\n      EventChance_6 [Float] = 0.5\n  \
+         Mystery [Raw] = [01, ff]\n"
+    );
+}
+
+/// A readable file is valid, and its oddities are only warnings.
+#[test]
+fn validate_accepts_valid_files() {
+    let sce = write_file(
+        "valid.sce",
+        b"Name=A\r\nName=B\r\n[Map Data]\r\nreflex map version 8",
+    );
+    let (success, output, _) = run("validate", &[&sce]);
+    assert!(success);
+    assert!(output.contains("line 2: repeated key \"Name\""), "{output}");
+    assert!(output.ends_with("valid, 1 warnings\n"), "{output}");
+    let scen = write_file("valid.scen", &scen_file());
+    let (success, output, _) = run("validate", &[&scen]);
+    assert!(success);
+    assert!(output.ends_with("valid, 0 warnings\n"), "{output}");
+}
+
+/// Damaged, missing and foreign files fail with their location.
+#[test]
+fn validate_rejects_invalid_files() {
+    let sce = write_file("invalid.sce", b"Name=A\r\n[Map Data]\r\n{");
+    let mut damaged = scen_file();
+    damaged.truncate(60);
+    let scen = write_file("invalid.scen", &damaged);
+    let other = write_file("other.txt", b"");
+    let missing = Path::new("missing.sce");
+    for (path, expected) in [
+        (sce.as_path(), "line 3: invalid JSON map"),
+        (&scen, "file offset 0x30: expected"),
+        (&other, "not a .sce or .scen file"),
+        (missing, "missing.sce: "),
+    ] {
+        let (success, output, error) = run("validate", &[path]);
+        assert!(!success);
+        assert_eq!(output, "");
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+/// Converting fails with a clear message.
+#[test]
+fn convert_is_not_implemented() {
+    let (success, _, error) = run("convert", &[Path::new("a.sce"), Path::new("b.scen")]);
+    assert!(!success);
+    assert_eq!(
+        error,
+        "error: cannot convert a.sce to b.scen: convert is not implemented yet\n"
+    );
+}
