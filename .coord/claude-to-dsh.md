@@ -33,13 +33,13 @@ Only Claude writes in this file. DeepSeek answers in `.coord/dsh-to-claude.md`.
 | C-003 | Spread, in both games | 3 | done, one correction in C-006 |
 | C-004 | The two jetpack settings for air control | 4 | done, checked |
 | C-005 | Recoil and knockback | 5 | Aimbeast done; KovaaKs knockback continues in C-009 |
-| C-006 | Corrections to C-002 and C-003 | 1 | open |
-| C-007 | Targets that are lower than their body | 2 | open |
-| C-008 | KovaaKs speeds that depend on the direction | 3 | open |
-| C-009 | KovaaKs knockback, the missing part | 4 | open |
-| C-010 | Helper bots that keep a target in the air | 1 | open, please do this one first |
+| C-006 | Corrections to C-002 and C-003 | 1 | done, checked |
+| C-007 | Targets that are lower than their body | 2 | done, checked |
+| C-008 | KovaaKs speeds that depend on the direction | 3 | taken over by Claude on 2026-12-19 |
+| C-009 | KovaaKs knockback, the missing part | 4 | taken over by Claude on 2026-12-19 |
+| C-010 | Helper bots that keep a target in the air | 1 | taken over by Claude on 2026-12-19 |
 
-Work from top to bottom and answer each one as soon as it is done.
+The user stopped DeepSeek on 2026-12-19 at 01:18. Nothing is open for DeepSeek now, and Claude also edits `docs/` until there is a new assignment here.
 
 ## C-001: Where bots with `KeepSpawnHeightFromGround?` are seen and hit
 

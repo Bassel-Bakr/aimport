@@ -167,17 +167,32 @@ class defaults. (In MOVE_Flying stock UE4 uses `0.5*PhysicsVolume.FluidFriction`
 `CalcVelocity` friction and `BrakingDecelerationFlying` for braking; the value of the game's
 volume `FluidFriction` was not measured.)
 
+**[confirmed]** Aimbeast's own terminal-velocity limiter is separate from these
+`CharacterMovement` fields and is not jetpack-only. `AB_M_BOT.ReceiveTick` calls
+`Check & Limit Terminal Velocity` every tick for every bot (`AB_M_BOT.txt` dump L2452-2456,
+bc 59632; the function body is L8026-8041). At bc 0 it returns unless the bot's
+`LimitTerminalVelocity?` is true; it does not check `Fly System` or `Jetpack Activated`.
+When `Velocity.Z < 0` and `abs(Velocity.Z) > TerminalVelocity`, it writes
+`Velocity.Z = FInterpTo(Velocity.Z, -TerminalVelocity, Delta, TerminalVelocityDrag)` back
+into `CharacterMovement.Velocity`, leaving X and Y unchanged. In UE, `FInterpTo` with an
+interp speed <= 0 returns its target, so `TerminalVelocityDrag = 0` is a **hard clamp** to
+exactly `-TerminalVelocity` on the first tick; a positive drag approaches the limit
+exponentially. This acts whenever the bot has downward vertical velocity, in any movement
+mode.
+
 ### 3. Is there an Aimbeast setting equivalent to `AerialFriction`?
 
 **[confirmed] No.** No `.bot`, `.char` or Blueprint assignment writes
 `CharacterMovement.FallingLateralFriction` or `BrakingDecelerationFlying`. `AirControl` in
 Aimbeast is the same field as KovaaKs `AirControl` (1:1) and is not equivalent to
 `AerialFriction`. `BrakingFrictionFactor` (Aimbeast `BrakingFriction`) is not a substitute:
-in `MOVE_Falling` with `Friction = FallingLateralFriction = 0` it multiplies zero. The only
-terminal-speed handling Aimbeast has is its own jetpack check (Q8): with
-`LimitTerminalVelocity?` true and `Vz < -TerminalVelocity` it replaces
-`Vz = FInterpTo(Vz, -TerminalVelocity, Delta, TerminalVelocityDrag)` every tick; that only
-limits downward speed and has no KovaaKs equivalent found here.
+in `MOVE_Falling` with `Friction = FallingLateralFriction = 0` it multiplies zero. Aimbeast's
+terminal limit is the separate `Check & Limit Terminal Velocity` in `AB_M_BOT.ReceiveTick`
+(not jetpack-only; see above): every tick, for any bot with `LimitTerminalVelocity?` true
+and downward speed above `TerminalVelocity`, it clamps or interpolates `Velocity.Z` to
+`-TerminalVelocity` using `TerminalVelocityDrag` (0 = hard clamp). KovaaKs also has a
+`TerminalVelocity` key; its native consumer was not located (see section 1), but the
+developer patch notes describe it as a falling-character maximum with 0 = no limit.
 
 ## C-003: Spread, in both games
 
@@ -253,18 +268,22 @@ maximum 5**. (The file reader writes the four numbers sequentially to profile of
 **Which number is the first shot [confirmed].** The firing function `FUN_1412318f0` calls
 the shot-direction functions first and only afterwards updates the spread state:
 `CurrentSpread = clamp(CurrentSpread, MinimumSpread, MaximumSpread) + SpreadIncreasePerShoot`
-(then the current value is capped at MaximumSpread) and
-`NextSpread = clamp(CurrentSpread - SpreadDecreasePerSecond * dt, MinimumSpread,
-MaximumSpread)`. Every tick `FUN_141238160` calls `HandleSpread` (`FUN_14122f160`), which
-decays `CurrentSpread` by `dt * SpreadDecreasePerSecond` and clamps it to
-`[MinimumSpread, MaximumSpread]`; if MaximumSpread <= 0 it sets CurrentSpread =
-MinimumSpread. The shot-direction function clamps the value it uses to [0, 360].
+and stores it at weapon+0x2d0 **without capping the stored value** at MaximumSpread. It then
+caps a local copy at MaximumSpread, subtracts `SpreadDecreasePerSecond * dt`, and clamps
+that to `[MinimumSpread, MaximumSpread]` to write `NextSpread` (weapon+0x2f0). The next
+tick, `FUN_141238160` -> `HandleSpread` (`FUN_14122f160`), decays the stored CurrentSpread by
+`dt * SpreadDecreasePerSecond` and clamps it to `[MinimumSpread, MaximumSpread]`; if
+MaximumSpread <= 0 it sets CurrentSpread = MinimumSpread. So the spread after a shot can
+be above MaximumSpread by the increment until the next tick; the cap is applied then, not
+at once in `FUN_1412318f0`. The shot-direction function clamps the value it uses to
+[0, 360].
 
 - The **first shot** uses the resting `CurrentSpread` - the clamped floor, not the
   per-shot increment. For a tuple with MinimumSpread <= 0 the first shot is therefore
   effectively **0 degrees**; if MinimumSpread is positive, the resting/first-shot value is
   MinimumSpread. For `[1,1,-1,5]`: first shot 0°, then the shot adds 1° -> the next shot is
-  up to 1°, the next up to 2° ... capped at MaximumSpread 5° (1°/s decay between them).
+  at most 1°; the next adds to at most 2° ... up to the MaximumSpread 5° cap applied on the
+  following tick (with 1°/s decay between them).
 - The first number (`SpreadIncreasePerShoot`) is added only **after** a shot, the second
   number is the decay rate per second, MinimumSpread is the floor (resting value), and
   MaximumSpread is the cap.
@@ -276,7 +295,19 @@ MinimumSpread. The shot-direction function clamps the value it uses to [0, 360].
 (it is composed through the UE rotator-to-quat/quat-to-rotator functions, which use pi/180
 and 57.2958) and is applied to the aim vector. Thus `CurrentSpread` is the **maximum
 deflection in degrees = cone half-angle**; the full cone opening is `2*S` degrees. The radius
-is drawn uniformly in [0,S] (uniform in area, not a Gaussian).
+`r` is drawn uniformly in [0,S] and `theta` uniformly in [0,2*pi), without a square root, so
+the shots are uniform in the angle from the centre and **not** uniform in area: half of them
+are within S/2, which is a quarter of the area.
+
+**Aimbeast's `RandomUnitVectorInConeInDegrees` is the stock UE4 function.**
+**[confirmed from the UE4 engine source; same function present in the Aimbeast exe]** The
+Blueprint node `RandomUnitVectorInConeInDegrees(ConeDir, halfAngleDeg)` calls
+`RandomUnitVectorInConeInRadians` -> `FMath::VRandCone(Dir, halfAngleRad)`: draw
+`Theta = 2*pi*U` and `Phi = acos(2*V - 1)`, then fold `Phi = fmod(Phi, halfAngleRad)` and
+rotate Dir around the two axes. The `Phi` distribution is the sphere-point density folded
+onto [0, halfAngle]; for the tiny Aimbeast spread angles this is almost uniform in the
+angle, not uniform in solid angle. So for small angles both games spread their shots in the
+same way, and only the largest angle has to be converted.
 
 **`CircularSpread=false` is a square [confirmed].** The two functions test the same byte
 (`weapon+0x1458` = profile+0x288 CircularSpread): the circle function returns zero when the
@@ -443,3 +474,71 @@ sender was **not found**: a displacement scan for the runtime copy offsets of
 `KnockbackFactor`/`KnockbackFactorAir` (weapon+0x11ec/0x13dc, profile+0x1c/0x20c) gave only
 unrelated hits. Their exact formulas remain **[unresolved]** as recorded in
 `docs/porting-open-questions.md` section 11.
+
+## C-006: Corrections to C-002 and C-003
+
+All three corrections are applied in place above.
+
+1. **[confirmed] Aimbeast's terminal-velocity check is not jetpack-only.**
+   `AB_M_BOT.ReceiveTick` calls `Check & Limit Terminal Velocity` every tick for every bot
+   (`AB_M_BOT.txt` L2452-2456, bc 59632; function L8026-8041). The function returns only if
+   `LimitTerminalVelocity?` is false or `Velocity.Z >= 0` or `abs(Velocity.Z) <= TerminalVelocity`;
+   otherwise it sets `Velocity.Z = FInterpTo(Velocity.Z, -TerminalVelocity, Delta,
+   TerminalVelocityDrag)` and writes it to `CharacterMovement.Velocity`. It is the counterpart
+   of KovaaKs `TerminalVelocity`. UE's `FInterpTo` returns Target when InterpSpeed <= 0, so
+   `TerminalVelocityDrag = 0` is a **hard limit** to exactly `-TerminalVelocity` on that tick;
+   positive drag approaches it exponentially. Corrected in C-002 sections 2 and 3.
+2. **[confirmed] Aimbeast's cone vector is the stock UE4 `FMath::VRandCone` distribution.**
+   `UKismetMathLibrary::RandomUnitVectorInConeInDegrees` -> `RandomUnitVectorInConeInRadians`
+   -> `FMath::VRandCone(Dir, halfAngleRad)`: `Theta = 2*pi*U`, `Phi = acos(2*V - 1)`, then
+   `Phi = fmod(Phi, halfAngleRad)`, then the two rotations. This is not uniform in solid angle
+   or area; the folded distribution is almost uniform in the angle for small half-angles.
+   The Aimbeast exe contains the same UFunction names; the implementation matches the stock
+   engine function. Corrected in C-003's "Degrees and half-angle" paragraph.
+3. **[confirmed] KovaaKs `CurrentSpread` is not capped immediately.** `FUN_1412318f0` stores
+   `clamp(CurrentSpread, Min, Max) + SpreadIncreasePerShoot` at weapon+0x2d0 without capping it.
+   It caps only a local copy to compute `NextSpread` (+0x2f0) = `clamp(copy - DecreasePerSecond*dt,
+   Min, Max)`. The next tick, `HandleSpread` (`FUN_14122f160`) subtracts
+   `dt * SpreadDecreasePerSecond` and clamps stored CurrentSpread to `[Min, Max]` (or sets it
+   to Min if Max <= 0). Corrected in C-003's "Which number is the first shot" paragraph.
+
+## C-007: Targets that are lower than their body
+
+Sources: `AB_M_BOT.txt` full text search: every occurrence of `HeightFromGround` is in
+LoadBotModel (L6492-6577, 6592-6616), Update Bot Size By Multiplier (L7420-7422), the flight
+code's stored current-position reads (L311-3142, 8331-8370), and the selection of the target
+component; `AB_C_Trainer.txt` L4202 and L4206 (the only comparisons).
+
+**No clamp and no `> 0` test exists.** **[confirmed]** A full search of the 8,585-line AB_M_BOT
+dump finds these occurrences of `HeightFromGround` / `HeightFromGroundMin`:
+`LoadBotModel` copies `HeightFromGroundMin` / `HeightFromGroundMax` from Bot_SGO (L6553-6554),
+selects `HeightFromGround = RandomHeightFromGround? ? RandomRange(Min,Max) : Min` at L6561-6577
+for Keep=false, and uses the same value with no sign check; the input is a plain float and
+there is no `FClamp`, `FMax`, `> 0` or `>= 0` test on it. It is used directly as relative Z:
+`c_middle_c`, `box_c`, `sphere_c` get `(0,0,HeightFromGround)` (L6608-6611) and `Mesh` gets
+`HeightFromGround - GetScaledCapsuleHalfHeight()` (L6612-6616). Those calls are
+`K2_SetRelativeLocation(..., false, ..., true)` - no sweep, teleport - so the negative
+offset is not blocked. A negative value simply puts the visible/hittable target that far
+below the actor. The capsule of a `SPHERE` bot has a half height of 2 target radii
+(`docs/porting-open-questions.md`, section 4), so
+`HeightFromGround = -radius` puts the centre of the target 1 radius above the floor, and the
+target touches the floor.
+
+The other code does not treat a negative differently: **Update Bot Size By Multiplier**
+(L7420-7422) computes `HeightFromGround - fitted relative Z * 90` with no clamp; the flight
+code starts V1 from `LastFlyLocation = <active component>.RelativeLocation` (L311) and V2
+from `K2_GetComponentLocation()` (L8331-8370, L3207-3229), both include the negative offset,
+and `Resolve Next Fly Location` (L7560-7583) only clamps absolute Z to `GroundWallZ + 2` /
+`TopWallZ - 2` - there is no zero check and no `HeightFromGround > 0` branch. The wall
+distance code (`CheckWallDistance` entry L3148; `Get Wall Detection Vectors New` L8487)
+does not read HeightFromGround at all; it traces from the relevant sockets/components. The
+only comparisons of HeightFromGround in the decompiled code are the two
+`NearlyEqual_FloatFloat(Target.HeightFromGround, 0, 0.5)` tests in
+`AB_C_Trainer.ApplyKnockback` (L4202, L4206): |HeightFromGround| <= 0.5
+is "grounded" for choosing GroundKnockback; any larger magnitude, positive or negative
+(including -radius when radius > 0.5), chooses **AirKnockback**. The sign itself does not
+change that test: the magnitude does. **[confirmed]**
+
+So writing `HeightFromGroundMin = -radius` with Keep=false and Random=false is allowed by
+the bot code; the one indirect consequence to know is that the bot then counts as
+"not grounded" for the Aimbeast knockback factor selection.
