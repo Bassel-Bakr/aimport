@@ -519,10 +519,9 @@ there is no `FClamp`, `FMax`, `> 0` or `>= 0` test on it. It is used directly as
 `HeightFromGround - GetScaledCapsuleHalfHeight()` (L6612-6616). Those calls are
 `K2_SetRelativeLocation(..., false, ..., true)` - no sweep, teleport - so the negative
 offset is not blocked. A negative value simply puts the visible/hittable target that far
-below the actor. The capsule of a `SPHERE` bot has a half height of 2 target radii
-(`docs/porting-open-questions.md`, section 4), so
-`HeightFromGround = -radius` puts the centre of the target 1 radius above the floor, and the
-target touches the floor.
+below the actor. The capsule of a `SPHERE` bot is exactly as large as its target
+(`docs/porting-open-questions.md`, section 7), so with 0 the target touches the floor, and
+`HeightFromGround = -radius` would put its centre on the floor.
 
 The other code does not treat a negative differently: **Update Bot Size By Multiplier**
 (L7420-7422) computes `HeightFromGround - fitted relative Z * 90` with no clamp; the flight
