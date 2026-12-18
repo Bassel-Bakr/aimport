@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use super::{Game, NewScenario};
+use super::{FindFile, Game, NewScenario};
 use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
@@ -63,13 +63,19 @@ impl Game for Kovaaks {
         Ok(lines.join("\n"))
     }
 
-    /// Reads the settings. The file name only counts if the file has no name.
-    fn read(&self, file: &[u8], name: &str) -> Result<(Scenario, Report), Box<dyn Error>> {
+    /// Reads the settings, the profiles and the map, which are all in the file. Its
+    /// name only counts if it has none inside.
+    fn read(
+        &self,
+        file: &[u8],
+        name: &str,
+        _: FindFile,
+    ) -> Result<(Scenario, Report), Box<dyn Error>> {
         let (_, document) = parse(file)?;
         Ok(read::read(&document, name)?)
     }
 
-    /// Writes a file with all settings, but no profiles and an empty map.
+    /// Writes one file with the settings, the profiles and the map.
     fn write(
         &self,
         scenario: &Scenario,
@@ -101,6 +107,7 @@ fn describe_line(line: &Line) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::games::find_nothing;
     use crate::model::{Bots, Sourced};
 
     /// The file has the points for a game second, and the model has those for a
@@ -126,7 +133,7 @@ mod tests {
         assert!(text.contains("\r\nScorePerTime=5.0\r\n"), "{text}");
         assert!(text.contains("\r\nTimelimit=48.0\r\n"), "{text}");
         let (found, _) = Kovaaks
-            .read(&new.content, "File")
+            .read(&new.content, "File", &find_nothing)
             .expect("the file is valid");
         assert_eq!(found.points.per_second_left.value, 4.0);
         assert_eq!(found.time_limit.value, 60.0);

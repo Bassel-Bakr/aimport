@@ -1,0 +1,349 @@
+//! Compares what a scenario is like with what is left of it after a conversion
+//! there and back.
+
+use std::collections::BTreeSet;
+
+use aimport_core::model::map::{Map, Surface};
+use aimport_core::model::profiles::{Bot, Character, Pattern, Range, Swing, Weapon};
+use aimport_core::model::space::{Point, bounds};
+use aimport_core::model::{Scenario, Sourced};
+use aimport_core::report::Report;
+
+/// Largest difference between equal numbers, as a share of the larger one.
+const NEAR: f64 = 0.001;
+
+/// Largest difference in centimetres between equal places in a map. A character
+/// may be 2 cm above the ground.
+const NEAR_PLACE: f64 = 2.5;
+
+/// A name and a number that should not change.
+type Fact = (&'static str, f64);
+
+/// A conversion there and back.
+pub struct Trip<'a> {
+    /// What the scenario was like first, after one conversion and at the end.
+    pub scenarios: &'a [Scenario; 3],
+    /// What both conversions reported.
+    pub reports: &'a [Report; 2],
+}
+
+impl Trip<'_> {
+    /// Lists what differs at the end, and whether a report has a reason for
+    /// something in the same profile.
+    pub fn differences(&self) -> BTreeSet<String> {
+        let [before, between, after] = self.scenarios;
+        let mut found = self.player();
+        if before.bots.value.count != after.bots.value.count {
+            let [before, between] = [before, between].map(all_bots);
+            found.insert(format!("{}: bots: count", self.note(&before, &between)));
+        }
+        for kind in &before.bots.value.kinds {
+            let find = |scenario: &Scenario| {
+                let mut kinds = scenario.bots.value.kinds.iter();
+                let kind = kinds.find(|other| is_name(&other.name, &kind.name));
+                kind.and_then(|kind| kind.profile.clone())
+            };
+            match (&kind.profile, find(after)) {
+                (Some(bot), Some(after)) => found.extend(self.bot(bot, find(between), &after)),
+                (Some(bot), None) => {
+                    let note = self.note(&bot.sources, &all_bots(between));
+                    found.insert(format!("{note}: bots: one is missing"));
+                }
+                (None, _) => {}
+            }
+        }
+        if let (Some(before), Some(after)) = (&before.geometry, &after.geometry) {
+            let note = self.note(&before.sources, &sources(between.geometry.as_ref()));
+            let places = places(&before.value, &after.value).into_iter();
+            found.extend(places.map(|place| format!("{note}: map: {place}")));
+        }
+        found
+    }
+
+    /// Lists what differs for the player and the weapons.
+    fn player(&self) -> BTreeSet<String> {
+        let [Some(before), between, Some(after)] =
+            self.scenarios.each_ref().map(|it| it.player.as_ref())
+        else {
+            return BTreeSet::new();
+        };
+        let note = self.note(&before.sources, &sources(between));
+        let bodies = [before, after].map(|player| body(&player.value.character));
+        let mut found: BTreeSet<_> = show(note, "player", &bodies).collect();
+        if before.value.weapons.len() != after.value.weapons.len() {
+            found.insert(format!("{note}: weapons: count"));
+        }
+        for (index, weapon) in before.value.weapons.iter().enumerate() {
+            let between = between.and_then(|player| player.value.weapons.get(index));
+            if let Some(after) = after.value.weapons.get(index) {
+                let note = self.note(&weapon.sources, &sources(between));
+                let weapons = [weapon, after].map(|weapon| self::weapon(&weapon.value));
+                found.extend(show(note, "weapon", &weapons));
+            }
+        }
+        found
+    }
+
+    /// Lists what differs for a bot and its movement.
+    fn bot(
+        &self,
+        before: &Sourced<Bot>,
+        between: Option<Sourced<Bot>>,
+        after: &Sourced<Bot>,
+    ) -> Vec<String> {
+        let [first, second, _] = self.scenarios;
+        let own = [&before.sources[..], &first.bots.sources].concat();
+        let other = [sources(between.as_ref()), second.bots.sources.clone()].concat();
+        let note = self.note(&own, &other);
+        let bots = [before, after].map(|it| bot(&it.value));
+        let mut found: Vec<_> = show(note, "bot", &bots).collect();
+        let patterns = before.value.patterns.iter().zip(&after.value.patterns);
+        for (index, (before, after)) in patterns.enumerate() {
+            let between = between.as_ref();
+            let between = between.and_then(|bot| bot.value.patterns.get(index));
+            let note = self.note(&before.sources, &sources(between));
+            let patterns = [before, after].map(|it| pattern(&it.value));
+            found.extend(show(note, "movement", &patterns));
+        }
+        found
+    }
+
+    /// Says which conversion has a reason in an entry with one of these sources.
+    fn note(&self, before: &[String], between: &[String]) -> &'static str {
+        let has_reason = |wanted: &[String], report: &Report| {
+            report.entries.iter().any(|entry| {
+                let mut sources = entry.sources.iter();
+                !entry.reasons.is_empty() && sources.any(|source| wanted.contains(source))
+            })
+        };
+        if has_reason(before, &self.reports[0]) {
+            "Differs, with a reason there"
+        } else if has_reason(between, &self.reports[1]) {
+            "Differs, with a reason back"
+        } else {
+            "Differs, WITHOUT A REASON"
+        }
+    }
+}
+
+/// Returns the sources of a value that may be missing.
+fn sources<T>(value: Option<&Sourced<T>>) -> Vec<String> {
+    value.map_or_else(Vec::new, |value| value.sources.clone())
+}
+
+/// Returns the sources of all bots and of their slots.
+fn all_bots(scenario: &Scenario) -> Vec<String> {
+    let bots = &scenario.bots;
+    let kinds = bots.value.kinds.iter();
+    let profiles = kinds.flat_map(|kind| sources(kind.profile.as_ref()));
+    profiles.chain(bots.sources.clone()).collect()
+}
+
+/// Shows the facts that differ between two lists.
+fn show(note: &str, kind: &str, [before, after]: &[Vec<Fact>; 2]) -> impl Iterator<Item = String> {
+    let facts = differences(before, after).into_iter();
+    let start = format!("{note}: {kind}");
+    facts.map(move |fact| format!("{start}: {fact}"))
+}
+
+/// Tells whether a name is the same, apart from characters that a game does not
+/// allow and from the names of scenarios before it.
+fn is_name(found: &str, name: &str) -> bool {
+    let plain = |name: &str| -> String {
+        let letters = name.chars().filter(|letter| letter.is_alphanumeric());
+        letters.flat_map(char::to_lowercase).collect()
+    };
+    plain(found).ends_with(&plain(name))
+}
+
+/// Returns the names of the numbers that differ.
+fn differences(before: &[Fact], after: &[Fact]) -> BTreeSet<&'static str> {
+    let facts = before.iter().zip(after);
+    let changed = facts.filter(|((_, before), (_, after))| {
+        (before - after).abs() > NEAR * before.abs().max(after.abs()).max(1.0)
+    });
+    changed.map(|((name, _), _)| *name).collect()
+}
+
+/// Lists the numbers of a character.
+fn body(character: &Character) -> Vec<Fact> {
+    let hitbox = &character.hitbox;
+    let head = hitbox.head.map(|head| (head.radius, head.offset));
+    let (head_radius, head_offset) = head.unwrap_or_default();
+    let movement = &character.movement;
+    let flight = movement.flight;
+    vec![
+        ("shape", f64::from(hitbox.shape as u8)),
+        ("radius", hitbox.radius),
+        ("height", hitbox.height),
+        ("head radius", head_radius),
+        ("head offset", head_offset),
+        ("only headshots", f64::from(hitbox.only_headshots)),
+        ("eye height", character.eye_height),
+        ("health", character.health),
+        ("regeneration", character.regeneration),
+        ("invincible", f64::from(character.invincible)),
+        ("speed", movement.speed),
+        ("crouch speed", movement.crouch_speed),
+        ("acceleration", movement.acceleration),
+        ("friction", movement.friction),
+        ("braking friction", movement.braking_friction),
+        ("braking", movement.braking_deceleration),
+        ("air control", movement.air_control),
+        ("gravity", movement.gravity),
+        ("jump speed", movement.jump_speed),
+        ("step height", movement.step_height),
+        ("flying", f64::from(flight.is_some())),
+        ("up speed", flight.map_or(0.0, |flight| flight.up_speed)),
+        ("down speed", flight.map_or(0.0, |flight| flight.down_speed)),
+        ("jetpack", f64::from(movement.jetpack.is_some())),
+    ]
+}
+
+/// Speeds that do not matter for a bot that stands still.
+const SPEEDS: [&str; 4] = ["crouch speed", "air control", "up speed", "down speed"];
+
+/// Lists the numbers of a bot without its movement. The order and the time of
+/// patterns only matter if there are several.
+fn bot(bot: &Bot) -> Vec<Fact> {
+    let mut facts = body(&bot.character);
+    let has_several = bot.patterns.len() > 1;
+    let time = if has_several {
+        bot.pattern_time
+    } else {
+        Range::default()
+    };
+    facts.extend([
+        ("patterns", bot.patterns.len() as f64),
+        (
+            "pattern order",
+            f64::from(has_several && bot.patterns_in_order),
+        ),
+        ("least pattern time", time.min),
+        ("most pattern time", time.max),
+        ("least respawn delay", bot.respawn_delay.min),
+        ("most respawn delay", bot.respawn_delay.max),
+        ("helper", f64::from(bot.is_helper)),
+        ("scores", f64::from(bot.scores)),
+    ]);
+    for (name, number) in &mut facts {
+        if bot.patterns.is_empty() && SPEEDS.contains(name) {
+            *number = 0.0;
+        }
+    }
+    facts
+}
+
+/// Lists the numbers of a movement pattern.
+fn pattern(pattern: &Pattern) -> Vec<Fact> {
+    let swing = |swing: &Option<Swing>| {
+        let swing = swing.unwrap_or_default();
+        [swing.there.mean(), swing.back.mean(), swing.pause.mean()]
+    };
+    let [left, right, side_pause] = swing(&pattern.sideways);
+    let [ahead, back, ahead_pause] = swing(&pattern.forward);
+    let [up, down, up_pause] = swing(&pattern.upward);
+    let distance = pattern.distance.unwrap_or_default();
+    let jumps = pattern.jumps;
+    vec![
+        ("time to the left", left),
+        ("time to the right", right),
+        ("pause at the sides", side_pause),
+        ("time ahead", ahead),
+        ("time back", back),
+        ("pause ahead or back", ahead_pause),
+        ("time up", up),
+        ("time down", down),
+        ("pause up or down", up_pause),
+        ("least distance", distance.min),
+        ("most distance", distance.max),
+        ("jumps", jumps.map_or(0.0, |jumps| jumps.chance)),
+        (
+            "jump time",
+            jumps.map_or(0.0, |jumps| jumps.interval.mean()),
+        ),
+    ]
+}
+
+/// Lists the numbers of a weapon.
+fn weapon(weapon: &Weapon) -> Vec<Fact> {
+    let magazine = weapon.magazine;
+    let projectile = weapon.projectile;
+    let recoil = weapon.recoil.map(|recoil| recoil.up);
+    vec![
+        ("body damage", weapon.damage.body),
+        ("head damage", weapon.damage.head),
+        ("falloff", f64::from(weapon.falloff.is_some())),
+        ("reach", weapon.reach.unwrap_or_default()),
+        ("bullets", weapon.bullets),
+        ("shot interval", weapon.shot_interval),
+        ("automatic", f64::from(weapon.is_automatic)),
+        ("magazine", magazine.map_or(0.0, |magazine| magazine.shots)),
+        ("reload time", magazine.map_or(0.0, |it| it.reload_time)),
+        ("bullet speed", projectile.map_or(0.0, |it| it.speed)),
+        ("spread", weapon.spread.standing),
+        ("recoil", recoil.unwrap_or_default().mean()),
+    ]
+}
+
+/// Tells whether a place is only further up than another one.
+fn is_higher(before: Point, after: Point) -> bool {
+    let step = after - before;
+    step.x.abs().max(step.y.abs()) < NEAR_PLACE && step.z > 0.0
+}
+
+/// Lists what differs between the places in two maps.
+fn places(before: &Map, after: &Map) -> BTreeSet<&'static str> {
+    let mut found = BTreeSet::new();
+    let is_near = |one: Point, other: Point| (one - other).length() < NEAR_PLACE;
+    for (name, surface) in [
+        ("bounds of the walls", Surface::Wall),
+        ("bounds of the invisible walls", Surface::Glass),
+        ("bounds for characters only", Surface::CharacterClip),
+        ("bounds for shots only", Surface::ShotClip),
+    ] {
+        let corners = |map: &Map| {
+            let solids = map.solids.iter().filter(|solid| solid.surface == surface);
+            let corners: Vec<_> = solids.flat_map(|solid| solid.bodies().concat()).collect();
+            (!corners.is_empty()).then(|| bounds(&corners))
+        };
+        let is_same = match (corners(before), corners(after)) {
+            (Some(before), Some(after)) => is_near(before.0, after.0) && is_near(before.1, after.1),
+            (before, after) => before == after,
+        };
+        if !is_same {
+            found.insert(name);
+        }
+    }
+    let spawns = before.player_spawns.iter().zip(&after.player_spawns);
+    for (before, after) in spawns.take(1) {
+        if !is_near(before.position, after.position) {
+            found.insert(if is_higher(before.position, after.position) {
+                "the player is higher"
+            } else {
+                "place of the player"
+            });
+        }
+        let ahead = Point::new(100.0, 0.0, 0.0);
+        if !is_near(before.rotation.apply(ahead), after.rotation.apply(ahead)) {
+            found.insert("where the player looks");
+        }
+    }
+    let middle = |map: &Map| {
+        let areas = map.spawn_groups.iter().flat_map(|group| &group.areas);
+        let places: Vec<_> = areas.map(|area| area.position).collect();
+        (!places.is_empty()).then(|| bounds(&places))
+    };
+    match (middle(before), middle(after)) {
+        (Some(before), Some(after)) if is_near(before.0, after.0) && is_near(before.1, after.1) => {
+        }
+        (Some((low, _)), Some((new_low, _))) if is_higher(low, new_low) => {
+            found.insert("the bots are higher");
+        }
+        (None, None) => {}
+        _ => {
+            found.insert("places of the bots");
+        }
+    }
+    found
+}

@@ -25,7 +25,7 @@ const STRIP: f64 = 50.0;
 const STRIPS: [f64; 2] = [3.0, 40.0];
 
 /// Share of the width that is empty in the game's round wall.
-const HOLE: f64 = 0.75;
+pub(super) const HOLE: f64 = 0.75;
 
 /// A kind of blocks, with the box around its mesh in centimetres.
 #[derive(Debug, Clone, Copy, PartialEq)]

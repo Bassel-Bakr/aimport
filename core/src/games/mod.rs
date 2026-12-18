@@ -8,7 +8,13 @@ use crate::problem::Problem;
 use crate::report::Report;
 
 pub mod aimbeast;
+mod file_name;
 pub mod kovaaks;
+
+pub use file_name::FileName;
+
+/// Finds the content of a file that a scenario needs, if it is there.
+pub type FindFile<'a> = &'a dyn Fn(&FileName) -> Option<Vec<u8>>;
 
 /// An aim trainer, and what aimport can do with its files.
 pub trait Game: Sync {
@@ -25,6 +31,19 @@ pub trait Game: Sync {
         &[]
     }
 
+    /// Returns the names of the folders that have the files of
+    /// [`Self::part_extensions`] when the game is installed. They are next to
+    /// the folder with the scenarios.
+    fn part_folders(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Returns the folder that has the [`Self::part_folders`] of the game's own
+    /// files, seen from the `steamapps` folder of a Steam library.
+    fn installed_folder(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Checks that a file with one of these extensions is valid, and lists
     /// oddities that do not stop it from being read.
     fn check(&self, file: &[u8], extension: &str) -> Result<Vec<Problem>, Problem>;
@@ -33,10 +52,15 @@ pub trait Game: Sync {
     /// readable text.
     fn describe(&self, file: &[u8], extension: &str) -> Result<String, Problem>;
 
-    /// Reads a scenario called `name`, without its extension. The report has
-    /// every setting that the model has no place for, and must not name another
-    /// game.
-    fn read(&self, file: &[u8], name: &str) -> Result<(Scenario, Report), Box<dyn Error>>;
+    /// Reads a scenario called `name`, without its extension, and the files that
+    /// it needs. The report has every setting that the model has no place for,
+    /// and must not name another game.
+    fn read(
+        &self,
+        file: &[u8],
+        name: &str,
+        find_file: FindFile,
+    ) -> Result<(Scenario, Report), Box<dyn Error>>;
 
     /// Writes a new scenario, and reports what became of every value of the model.
     fn write(
@@ -71,6 +95,11 @@ impl Part {
     pub fn file_name(&self) -> String {
         format!("{}.{}", self.name, self.extension)
     }
+}
+
+/// Finds no file, for scenarios that are read alone.
+pub fn find_nothing(_: &FileName) -> Option<Vec<u8>> {
+    None
 }
 
 /// Every known game.

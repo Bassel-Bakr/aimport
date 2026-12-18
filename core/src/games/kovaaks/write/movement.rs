@@ -1,0 +1,190 @@
+//! Writes the movement of bots as dodge profiles (docs/kovaaks-sce-format.md,
+//! section 4.5).
+
+use super::format_number;
+use super::sections::{Pair, Sections, show};
+use super::templates::DODGE;
+use crate::model::Sourced;
+use crate::model::profiles::{Pattern, Range, Swing};
+use crate::report::Report;
+
+/// Largest difference between two times that count as the same, as a share of the
+/// longest one.
+const NEAR: f64 = 0.01;
+
+/// Writes the patterns of a bot and returns their names.
+pub(super) fn write(
+    patterns: &[Sourced<Pattern>],
+    sections: &mut Sections,
+    report: &mut Report,
+) -> Vec<String> {
+    let names = patterns.iter().map(|pattern| {
+        let mut reasons = Vec::new();
+        let pairs = dodge(&pattern.value, &mut reasons);
+        let name = sections.add(&DODGE, &pattern.value.name, pairs);
+        report.add_value(pattern, Some(show(&DODGE, &name)), &reasons);
+        name
+    });
+    names.collect()
+}
+
+/// Returns the settings of a pattern that differ from the template.
+fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
+    let mut pairs = vec![
+        ("ToggleLeftRight", pattern.sideways.is_some().to_string()),
+        ("ToggleForwardBack", pattern.forward.is_some().to_string()),
+    ];
+    if let Some(swing) = &pattern.sideways {
+        let times = ["MinLRTimeChange", "MaxLRTimeChange"];
+        let factors = ["LeftStrafeTimeMult", "RightStrafeTimeMult"];
+        pairs.extend(changes(swing, times, factors, reasons));
+        let pauses = ["StrafeSwapMinPause", "StrafeSwapMaxPause"];
+        pairs.extend(range(pauses, swing.pause));
+    }
+    if let Some(swing) = &pattern.forward {
+        let times = ["MinFBTimeChange", "MaxFBTimeChange"];
+        let factors = ["ForwardTimeMult", "BackTimeMult"];
+        pairs.extend(changes(swing, times, factors, reasons));
+        if swing.pause.max > 0.0 {
+            reasons.push("KovaaKs has no pause between the movement ahead and back");
+        }
+    }
+    if let Some(swing) = &pattern.upward {
+        pairs.extend(upward(swing, reasons));
+    }
+    if let Some(jumps) = &pattern.jumps {
+        pairs.push(("JumpFrequency", format_number(jumps.chance)));
+        pairs.extend(range(["MinJumpTime", "MaxJumpTime"], jumps.interval));
+    }
+    if let Some(distance) = pattern.distance {
+        pairs.extend(range(["MinTargetDistance", "MaxTargetDistance"], distance));
+    }
+    pairs
+}
+
+/// Returns the settings for flying up and down in turn.
+fn upward(swing: &Swing, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
+    if swing.there != swing.back {
+        reasons.push("it flies up as long as down, because KovaaKs has one time for both");
+    }
+    let time = Range::new(
+        f64::midpoint(swing.there.min, swing.back.min),
+        f64::midpoint(swing.there.max, swing.back.max),
+    );
+    let mut pairs = vec![("AlterateJumpCrouchInput", true.to_string())];
+    pairs.extend(range(["ToggleUpDownMinTime", "ToggleUpDownMaxTime"], time));
+    let pauses = ["UpDownSwapPauseMinTime", "UpDownSwapPauseMaxTime"];
+    pairs.extend(range(pauses, swing.pause));
+    pairs
+}
+
+/// Returns the settings for the ends of a range.
+fn range([min, max]: [&'static str; 2], range: Range) -> [Pair; 2] {
+    [
+        (min, format_number(range.min)),
+        (max, format_number(range.max)),
+    ]
+}
+
+/// Returns the settings for the times in two directions: those of the longer one
+/// and a factor for each.
+fn changes(
+    swing: &Swing,
+    times: [&'static str; 2],
+    factors: [&'static str; 2],
+    reasons: &mut Vec<&'static str>,
+) -> Vec<Pair> {
+    let both = [swing.there, swing.back];
+    let longest = both[usize::from(both[0].mean() < both[1].mean())];
+    let mut pairs = range(times, longest).to_vec();
+    for (key, time) in factors.into_iter().zip(both) {
+        let factor = if longest.mean() > 0.0 {
+            time.mean() / longest.mean()
+        } else {
+            1.0
+        };
+        let kept = longest.times(factor);
+        let step = (kept.min - time.min).abs().max((kept.max - time.max).abs());
+        if step > NEAR * longest.max {
+            reasons.push("KovaaKs has the same spread of times for both directions");
+        }
+        pairs.push((key, format_number(factor)));
+    }
+    pairs
+}
+
+/// Tests for the settings of patterns.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::profiles::Jumps;
+
+    /// Returns the settings of a pattern as text, and the reasons.
+    fn show_dodge(pattern: &Pattern) -> (Vec<String>, Vec<&'static str>) {
+        let mut reasons = Vec::new();
+        let pairs = dodge(pattern, &mut reasons).into_iter();
+        let pairs = pairs.map(|(key, value)| format!("{key}={value}"));
+        (pairs.collect(), reasons)
+    }
+
+    /// Directions with different times share the times of the longer one.
+    #[test]
+    fn directions_have_factors() {
+        let (pairs, reasons) = show_dodge(&Pattern {
+            sideways: Some(Swing {
+                there: Range::new(0.1, 0.3),
+                back: Range::new(0.4, 1.2),
+                pause: Range::new(0.0, 0.5),
+            }),
+            distance: Some(Range::new(200.0, 900.0)),
+            ..Pattern::default()
+        });
+        let expected = [
+            "ToggleLeftRight=true",
+            "ToggleForwardBack=false",
+            "MinLRTimeChange=0.4",
+            "MaxLRTimeChange=1.2",
+            "LeftStrafeTimeMult=0.25",
+            "RightStrafeTimeMult=1.0",
+            "StrafeSwapMinPause=0.0",
+            "StrafeSwapMaxPause=0.5",
+            "MinTargetDistance=200.0",
+            "MaxTargetDistance=900.0",
+        ];
+        assert_eq!(pairs, expected);
+        assert_eq!(reasons, Vec::<&str>::new());
+    }
+
+    /// What KovaaKs cannot have is close to the source and has a reason.
+    #[test]
+    fn other_times_are_approximated() {
+        let swing = Swing {
+            there: Range::new(1.0, 1.0),
+            back: Range::new(0.0, 4.0),
+            pause: Range::new(0.1, 0.1),
+        };
+        let (pairs, reasons) = show_dodge(&Pattern {
+            forward: Some(swing),
+            upward: Some(swing),
+            jumps: Some(Jumps {
+                interval: Range::new(0.5, 0.75),
+                chance: 0.25,
+            }),
+            ..Pattern::default()
+        });
+        for pair in [
+            "MaxFBTimeChange=4.0",
+            "ForwardTimeMult=0.5",
+            "BackTimeMult=1.0",
+            "AlterateJumpCrouchInput=true",
+            "ToggleUpDownMinTime=0.5",
+            "ToggleUpDownMaxTime=2.5",
+            "UpDownSwapPauseMaxTime=0.1",
+            "JumpFrequency=0.25",
+            "MaxJumpTime=0.75",
+        ] {
+            assert!(pairs.contains(&pair.to_owned()), "{pair} {pairs:?}");
+        }
+        assert_eq!(reasons.len(), 3, "{reasons:?}");
+    }
+}

@@ -1,0 +1,142 @@
+//! Writes the bodies of the player and the bots as character profiles
+//! (docs/kovaaks-sce-format.md, section 4.4).
+
+use super::format_number;
+use super::sections::Pair;
+use crate::model::profiles::{Character, Hitbox, Movement, Range, Shape};
+
+/// Number of weapons that a character can carry.
+const WEAPONS: usize = 8;
+
+/// Shortest time in seconds before something happens that is written.
+const SHORTEST_DELAY: f64 = 0.001;
+
+/// Seconds of fuel, and of new fuel in each second, that never runs out.
+const ENDLESS: f64 = 999.0;
+
+/// What a character profile says besides the character itself.
+pub(super) struct Role<'a> {
+    /// Names of the weapons.
+    pub weapons: &'a [String],
+    /// Time before a spawn.
+    pub respawn_delay: Range,
+    /// Whether hits on the body do nothing.
+    pub only_headshots: bool,
+    /// Whether the character can crouch.
+    pub can_crouch: bool,
+    /// Whether the profile says that nothing takes health away.
+    pub invincible: bool,
+}
+
+/// Writes three distances.
+pub(super) fn vector([x, y, z]: [f64; 3]) -> String {
+    format!("X={x:.3} Y={y:.3} Z={z:.3}")
+}
+
+/// Returns the settings of a character that differ from the template.
+pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
+    let mut weapons = role.weapons.to_vec();
+    weapons.resize(WEAPONS, String::new());
+    let delay = |time: f64| format_number(time.max(SHORTEST_DELAY));
+    let invincible = role.invincible.to_string();
+    let mut pairs = vec![
+        ("MaxHealth", format_number(character.health)),
+        ("WeaponProfileNames", weapons.join(";")),
+        ("MinRespawnDelay", delay(role.respawn_delay.min)),
+        ("MaxRespawnDelay", delay(role.respawn_delay.max)),
+        ("CameraOffset", vector([0.0, 0.0, character.eye_height])),
+        ("HeadshotOnly", role.only_headshots.to_string()),
+        ("CanCrouch", role.can_crouch.to_string()),
+        ("InvinciblePlayer", invincible.clone()),
+        ("InvincibleBots", invincible),
+        ("HealthRegenPerSec", format_number(character.regeneration)),
+    ];
+    pairs.extend(hitbox(&character.hitbox));
+    pairs.extend(movement(&character.movement));
+    pairs
+}
+
+/// Returns the settings of both hitboxes: for shots that hit at once and for
+/// projectiles.
+fn hitbox(hitbox: &Hitbox) -> Vec<Pair> {
+    let shape = match hitbox.shape {
+        Shape::Sphere => "Spheroid",
+        Shape::Cylinder => "Cylindrical",
+        Shape::Box => "Cuboid",
+    };
+    let mut pairs = Vec::new();
+    for [kind, height, radius, has_head] in [
+        [
+            "MainBBType",
+            "MainBBHeight",
+            "MainBBRadius",
+            "MainBBHasHead",
+        ],
+        [
+            "ProjBBType",
+            "ProjBBHeight",
+            "ProjBBRadius",
+            "ProjBBHasHead",
+        ],
+    ] {
+        pairs.extend([
+            (kind, shape.to_owned()),
+            (height, format_number(hitbox.height)),
+            (radius, format_number(hitbox.radius)),
+            (has_head, hitbox.head.is_some().to_string()),
+        ]);
+    }
+    if let Some(head) = hitbox.head {
+        for [radius, offset] in [
+            ["MainBBHeadRadius", "MainBBHeadOffset"],
+            ["ProjBBHeadRadius", "ProjBBHeadOffset"],
+        ] {
+            pairs.push((radius, format_number(head.radius)));
+            pairs.push((offset, format_number(head.offset)));
+        }
+    }
+    pairs
+}
+
+/// Returns the settings for how a character moves.
+fn movement(movement: &Movement) -> Vec<Pair> {
+    let braking = movement.braking_deceleration;
+    let numbers = [
+        ("MaxSpeed", movement.speed),
+        ("MaxCrouchSpeed", movement.crouch_speed),
+        ("Acceleration", movement.acceleration),
+        ("CrouchingAcceleration", movement.acceleration),
+        ("Friction", movement.friction),
+        ("BrakingFrictionFactor", movement.braking_friction),
+        ("BrakingDeceleration", braking),
+        ("AirControl", movement.air_control),
+        ("Gravity", movement.gravity),
+        ("JumpVelocityMin", movement.jump_speed),
+        ("JumpVelocityMax", movement.jump_speed),
+        ("StepUpHeight", movement.step_height),
+    ];
+    let mut pairs = numbers
+        .map(|(key, value)| (key, format_number(value)))
+        .to_vec();
+    if let Some(flight) = movement.flight {
+        pairs.extend([
+            ("IsFlyer", true.to_string()),
+            ("FlightVelocityUp", format_number(flight.up_speed)),
+            ("FlightVelocityDown", format_number(flight.down_speed)),
+            ("FlightAccelUp", format_number(flight.up_acceleration)),
+            ("FlightAccelDown", format_number(flight.down_acceleration)),
+        ]);
+    }
+    if let Some(jetpack) = movement.jetpack {
+        pairs.extend([
+            ("HasJetpack", true.to_string()),
+            ("JetpackThrust", format_number(jetpack.acceleration)),
+            ("JetpackMaxZVelocity", format_number(jetpack.speed)),
+            ("JetpackActivationDelay", format_number(SHORTEST_DELAY)),
+            ("JetpackFullFuelTime", format_number(ENDLESS)),
+            ("JetpackFuelIncPerSec", format_number(ENDLESS)),
+            ("JetpackFuelRegensInAir", true.to_string()),
+        ]);
+    }
+    pairs
+}

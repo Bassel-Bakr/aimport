@@ -6,7 +6,7 @@ use aimbeast_map::{Block, Vector, blocks, check, turn};
 use aimport_core::convert::convert;
 use aimport_core::games::aimbeast::format::{Container, SaveObject};
 use aimport_core::games::aimbeast::schema::MAP;
-use aimport_core::games::{NewScenario, find};
+use aimport_core::games::{NewScenario, find, find_nothing};
 use aimport_core::model::map::{Map, Shape, Solid, Spawn, Surface};
 use aimport_core::model::space::{Point, Rotation};
 use aimport_core::model::{Bots, Scenario, Sourced};
@@ -281,7 +281,7 @@ fn convert_map(name: &str, settings: &str, map: &str) -> SaveObject {
          [Map Data]\n{map}"
     );
     let [source, target] = ["sce", "scen"].map(|game| find(game).expect("the game is known"));
-    let result = convert(source, target, file.as_bytes(), "File");
+    let result = convert(source, target, file.as_bytes(), "File", &find_nothing);
     decode(&result.expect("the scenario is valid").0)
 }
 

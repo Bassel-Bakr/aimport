@@ -5,14 +5,16 @@ use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{
     Container, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
 };
+use crate::games::aimbeast::schema::{Class, SCENARIO};
 use crate::games::kovaaks::Kovaaks;
 use crate::games::kovaaks::format::{Document, Line};
+use crate::games::{FindFile, find_nothing};
 
 /// A record's name and value.
-type Named = (&'static str, Value);
+pub(super) type Named = (&'static str, Value);
 
 /// Builds a text value.
-fn text(text: &str) -> Value {
+pub(super) fn text(text: &str) -> Value {
     Value::Str(text.into())
 }
 
@@ -28,20 +30,31 @@ fn needed() -> Vec<Named> {
     ]
 }
 
-/// Converts records, or returns the error as text.
-fn try_convert(records: Vec<Named>) -> Result<(Document, Report), String> {
+/// Writes records as a file of a class.
+pub(super) fn encode(class: &Class, records: Vec<Named>) -> Vec<u8> {
     let records = records.into_iter().map(|(name, value)| Record {
         name: name.into(),
         value,
     });
-    let scenario = SaveObject {
-        header: SaveHeader::default(),
+    let object = SaveObject {
+        header: SaveHeader {
+            class_path: class.path.into(),
+            ..SaveHeader::default()
+        },
         records: records.collect(),
     };
-    let payload = scenario.encode().expect("the scenario is small");
+    let payload = object.encode().expect("the file is small");
     let file = Container::from(payload).write();
-    let file = file.expect("memory does not fail");
-    let result = crate::convert::convert(&Aimbeast, &Kovaaks, &file, "File");
+    file.expect("memory does not fail")
+}
+
+/// Converts records with other files, or returns the error as text.
+pub(super) fn try_convert(
+    records: Vec<Named>,
+    find_file: FindFile,
+) -> Result<(Document, Report), String> {
+    let file = encode(&SCENARIO, records);
+    let result = crate::convert::convert(&Aimbeast, &Kovaaks, &file, "File", find_file);
     let (new, report) = result.map_err(|error| error.to_string())?;
     let content = String::from_utf8(new.content).expect("the new file is UTF-8");
     let document = Document::parse(&content).expect("the new file is valid");
@@ -50,14 +63,20 @@ fn try_convert(records: Vec<Named>) -> Result<(Document, Report), String> {
 
 /// Converts records together with the needed ones, which they replace.
 fn convert(changes: &[Named]) -> (Document, Report) {
+    convert_with(changes, &find_nothing)
+}
+
+/// Converts records with other files, together with the needed ones, which they
+/// replace.
+pub(super) fn convert_with(changes: &[Named], find_file: FindFile) -> (Document, Report) {
     let mut records = needed();
     records.retain(|(name, _)| !changes.iter().any(|(changed, _)| changed == name));
     records.extend_from_slice(changes);
-    try_convert(records).expect("the needed records are there")
+    try_convert(records, find_file).expect("the needed records are there")
 }
 
 /// Returns the value of a setting.
-fn value<'a>(document: &'a Document, name: &str) -> &'a str {
+pub(super) fn value<'a>(document: &'a Document, name: &str) -> &'a str {
     let mut settings = document.top.iter();
     let found = settings.find_map(|line| match line {
         Line::Pair { key, value } if key == name => Some(value.as_str()),
@@ -181,7 +200,6 @@ fn kill_points_are_copied() {
     let (document, report) = convert(std::slice::from_ref(&kill));
     assert_eq!(value(&document, "ScorePerKill"), "722.0");
     assert_entry(&report, "ScorePerKill=722", Outcome::Converted, "");
-    assert_general(&report, "each bot's own file");
     let key = "DivideByLifetime(ScorePerKill)";
     let source = format!("{key}=true");
     let (document, report) = convert(&[kill, (key, Value::Bool(true))]);
@@ -214,7 +232,7 @@ fn hit_points_need_one_value() {
     let only = ("OnlyHeadshot?", Value::Bool(true));
     let (document, report) = convert(&[hits(4.0, 8.0), vec![only.clone()]].concat());
     assert_eq!(value(&document, "ScorePerHit"), "8.0");
-    let reason = "must only take headshots";
+    let reason = "some bots have no head";
     assert_entry(&report, "OnlyHeadshot?=true", Outcome::Approximated, reason);
     let (document, report) = convert(&[only]);
     assert_eq!(value(&document, "ScorePerHit"), "0.0");
@@ -374,9 +392,19 @@ fn records_without_equivalent_are_reported() {
     for (name, value, shown, reason) in [
         ("ScoringSystem", text("X"), "X", "extra points"),
         ("EndGameOnMiss?", Value::Bool(true), "true", "of misses"),
-        ("GravityMultiplier", Value::Float(0.5), "0.5", "moves"),
-        ("SpawningSystem", text("INSTANT"), "INSTANT", "bots spawn"),
-        ("BotsGroups", Value::Ints(vec![1, 2]), "1;2", "bots spawn"),
+        (
+            "MapScale",
+            Value::Float(0.5),
+            "0.5",
+            "no effect in the game",
+        ),
+        ("SpawnCollisionHandling", text("X"), "X", "how bots spawn"),
+        (
+            "CustomSpawnDelay",
+            Value::Float(2.0),
+            "2",
+            "no effect without",
+        ),
         ("FixedHFOVRange?", Value::Bool(true), "true", "view"),
         ("HFOVRangeMin", Value::Float(98.0), "98", "no effect"),
         ("Difficulty", text("HARD"), "HARD", "only describes"),
@@ -425,8 +453,8 @@ fn bad_numbers_are_replaced() {
     }
 }
 
-/// The names of the character, map and bots are copied. The files behind them
-/// are still missing.
+/// The names of the character, map and bots are copied. Plain ones stand for the
+/// files that are missing.
 #[test]
 fn names_are_copied() {
     let bots = ["X;1", "y", "x;1"].map(|name| name.into());
@@ -441,47 +469,55 @@ fn names_are_copied() {
         ("PlayerCharacters", "V1.5"),
         ("PlayerProfile", "V1.5"),
         ("MapName", "A.b__c.json"),
-        ("AddedBots", "X_1.bot;X_1.bot;X_1.bot;y.bot"),
-        ("BotCharacters", "X_1.bot;y.bot"),
+        ("AddedBots", "Bots.rot;Bots.rot;Bots.rot;Bots.rot"),
+        ("BotCharacters", "X_1.bot;y.bot;Bots.rot"),
         ("BotMaxLives", "0;0;0;0"),
         ("BotTeams", "2;2;2;2"),
     ] {
         assert_eq!(value(&document, key), expected, "{key}");
     }
     for (source, reason) in [
-        ("CharacterProfile=V1.5", "none with this name"),
-        ("Map=A.bc", "an empty one"),
-        ("BotNumber=4", "none with these names"),
-        ("Bots=X;1;y;x;1", "chooses a bot for every spawn"),
+        ("V1.5.char", "not found"),
+        ("A.bc.map", "no file can have this name"),
+        ("X;1.bot", "not found"),
+        ("y.bot", "not found"),
     ] {
         assert_entry(&report, source, Outcome::Approximated, reason);
     }
+    for source in ["CharacterProfile=V1.5", "Map=A.bc", "Bots=X;1;y;x;1"] {
+        assert_entry(&report, source, Outcome::Converted, "");
+    }
 }
 
-/// Slots are shared by weight. Bots may end up without one, and unusable
-/// weights mean that the first bot is the only one.
+/// Bots appear at random by their weight, or in their order. Unusable weights
+/// mean that the first bot is the only one.
 #[test]
 fn bots_share_the_slots() {
     let share = |count, weights: &[f32], in_turn| {
-        let bots = ["A", "B", "C"].map(|name| name.into());
-        let (document, report) = convert(&[
+        let bots = ["A", "B", "A"].map(|name| name.into());
+        let (document, _) = convert(&[
             ("Bots", Value::Strs(bots.to_vec())),
             ("BotsWeight", Value::Floats(weights.to_vec())),
             ("BotNumber", Value::Int(count)),
             ("SpawnInOrderBots?", Value::Bool(in_turn)),
         ]);
-        let bots = value(&document, "AddedBots").replace(".bot", "");
-        let lost = report.to_string().contains("some bots have no place");
-        (bots.replace(';', ""), lost)
+        let mut sections = document.sections.iter();
+        let rotation = sections.find(|section| section.name == "Bot Rotation Profile");
+        let lines = rotation.map_or(&[][..], |rotation| &rotation.lines);
+        let lines = lines.iter().map(ToString::to_string).collect::<Vec<_>>();
+        (value(&document, "AddedBots").to_owned(), lines.join(" "))
     };
-    let expect = |bots: &str, lost| (bots.to_owned(), lost);
-    assert_eq!(share(3, &[1.0; 3], false), expect("ABC", false));
-    assert_eq!(share(4, &[1.0, 2.0, 1.0], false), expect("ABBC", false));
-    assert_eq!(share(5, &[1.0; 3], false), expect("AABBC", false));
-    assert_eq!(share(2, &[1.0; 3], false), expect("AB", true));
-    assert_eq!(share(3, &[0.0, 5.0, 5.0], true), expect("ABC", false));
+    let (slots, rotation) = share(2, &[1.0, 2.0, 2.5], false);
+    assert_eq!(slots, "Bots.rot;Bots.rot");
+    let expected = "ProfileNames=A;B ProfileWeights=3.5;2.0 Randomized=true";
+    assert!(rotation.contains(expected), "{rotation}");
+    let (slots, rotation) = share(1, &[], true);
+    assert_eq!(slots, "Bots.rot");
+    let expected = "ProfileNames=A;B;A ProfileWeights=1.0;1.0;1.0 Randomized=false";
+    assert!(rotation.contains(expected), "{rotation}");
     for weights in [&[][..], &[3.0], &[0.0; 3], &[f32::NAN; 3], &[-1.0; 3]] {
-        assert_eq!(share(2, weights, false), expect("AA", false));
+        let expected = ("A.bot;A.bot".to_owned(), String::new());
+        assert_eq!(share(2, weights, false), expected);
     }
 }
 
@@ -503,7 +539,8 @@ fn missing_records_are_errors() {
         records.filter(move |(name, _)| *name != key)
     };
     for (key, _) in needed() {
-        let error = try_convert(without(key).collect()).expect_err("a record is missing");
+        let error =
+            try_convert(without(key).collect(), &find_nothing).expect_err("a record is missing");
         assert_eq!(error, format!("the scenario has no {key}"));
     }
     for (key, value) in [
@@ -513,7 +550,7 @@ fn missing_records_are_errors() {
         ("BotNumber", Value::Int(0)),
     ] {
         let records = without(key).chain([(key, value)]).collect();
-        let error = try_convert(records).expect_err("a record is empty");
+        let error = try_convert(records, &find_nothing).expect_err("a record is empty");
         assert_eq!(error, format!("the scenario has no {key}"));
     }
 }
@@ -540,7 +577,8 @@ fn output_looks_like_the_game() {
         "Name=File\r\nPlayerCharacters=Me\r\n",
         "\r\nTimescale=0.1\r\n",
         "\r\nScorePerKill=1000000.0\r\n",
-        "\r\nScenarioVersion=Initial\r\n\r\n[Map Data]\r\n{",
+        "\r\nScenarioVersion=Initial\r\n\r\n[Aim Profile]\r\nName=Default\r\n",
+        "\r\n\r\n[Map Data]\r\n{\r\n    \"materialSets\": [\r\n        {\r\n",
     ] {
         assert!(text.contains(part), "{text}");
     }

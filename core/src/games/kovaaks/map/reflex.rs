@@ -2,9 +2,9 @@
 //! the right, up and forward.
 
 use super::json::{DECORATION, MOST_CORNERS, TRANSPORT, UNKNOWN};
-use super::meshes::{Part, Placement};
 use super::{Layout, Place, Teams};
 use crate::model::map::{Area, Surface};
+use crate::model::mesh::{Part, Placement};
 use crate::model::space::{Point, Rotation};
 use crate::settings::parse_signed;
 
@@ -120,7 +120,7 @@ impl Brush {
                 let place = Placement {
                     position: Point::default(),
                     rotation: Rotation::default(),
-                    scale: Point::new(0.01, 0.01, 0.01),
+                    scale: Point::new(1.0, 1.0, 1.0),
                 };
                 let surface = self.surface.unwrap_or(Surface::Wall);
                 let solid = Part::convex(&corners).place(&place, surface);

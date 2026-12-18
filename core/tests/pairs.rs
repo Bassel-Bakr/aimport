@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aimport_core::games::{GAMES, Game, extensions, find};
+use aimport_core::games::{GAMES, Game, NewScenario, extensions, find, find_nothing};
 use aimport_core::model::{Bots, Points, Scenario, Sourced};
 use aimport_core::report::Report;
 
@@ -118,15 +118,15 @@ const CHANGES: &[(&str, Change)] = &[
     }),
 ];
 
-/// Writes a scenario as a file of a game.
-fn write(game: &dyn Game, scenario: &Scenario) -> Vec<u8> {
-    let content = game.write(scenario, &mut Report::default());
-    content.expect("the scenario can be written").content
+/// Writes a scenario as files of a game.
+fn write(game: &dyn Game, scenario: &Scenario) -> NewScenario {
+    let new = game.write(scenario, &mut Report::default());
+    new.expect("the scenario can be written")
 }
 
-/// Tells whether a name is the same, or also has the name of the scenario.
+/// Tells whether a name is the same, or also has the names of scenarios.
 fn is_name(found: &str, name: &str) -> bool {
-    found == name || found == format!("Scenario - {name}")
+    found == name || found.ends_with(&format!(" - {name}"))
 }
 
 /// Calls a check with every two games, and with each game twice.
@@ -148,8 +148,11 @@ fn basic_settings_are_kept() {
         scenario.kill_limit.value = Some(20.0);
         scenario.multipliers.accuracy.value = 1.0;
         let file = write(source, &scenario);
-        let (new, _) = common::check_conversion(source, target, &file).expect(pair);
-        let (found, _) = target.read(&new.content, "File").expect(pair);
+        let find_file = common::find_in(&file);
+        let converted = common::check_conversion(source, target, &file.content, &find_file);
+        let (new, _) = converted.expect(pair);
+        let found = target.read(&new.content, "File", &common::find_in(&new));
+        let (found, _) = found.expect(pair);
         assert_eq!(found.time_limit.value, 45.0, "{pair}");
         assert_eq!(found.time_scale.value, 0.75, "{pair}");
         assert_eq!(found.kill_limit.value, Some(20.0), "{pair}");
@@ -175,8 +178,9 @@ fn every_rule_is_kept_or_reported() {
             let mut scenario = basic();
             change(&mut scenario);
             let file = write(source, &scenario);
-            let result = common::check_round_trip(source, target, &file);
-            let kept = result.unwrap_or_else(|error| panic!("{name}, {pair}: {error}"));
+            let find_file = common::find_in(&file);
+            let result = common::check_round_trip(source, target, &file.content, &find_file);
+            let (kept, ..) = result.unwrap_or_else(|error| panic!("{name}, {pair}: {error}"));
             assert!(*name != "nothing" || kept >= 2, "{pair} keeps {kept}");
         }
     });
@@ -186,7 +190,7 @@ fn every_rule_is_kept_or_reported() {
 #[test]
 fn damaged_files_are_errors() {
     for game in GAMES {
-        let file = write(*game, &basic());
+        let file = write(*game, &basic()).content;
         for length in [0, 1, file.len() / 2, file.len() - 1] {
             let name = game.name();
             let damaged = &file[..length];
@@ -197,7 +201,10 @@ fn damaged_files_are_errors() {
                     "{name} {length}"
                 );
             }
-            assert!(game.read(damaged, "").is_err(), "{name} {length}");
+            assert!(
+                game.read(damaged, "", &find_nothing).is_err(),
+                "{name} {length}"
+            );
         }
     }
 }
@@ -206,7 +213,7 @@ fn damaged_files_are_errors() {
 #[test]
 fn scenarios_are_no_parts() {
     for game in GAMES {
-        let file = write(*game, &basic());
+        let file = write(*game, &basic()).content;
         assert!(game.check(&file, game.extension()).is_ok());
         for part in game.part_extensions() {
             assert!(game.check(&file, part).is_err(), "{} {part}", game.name());

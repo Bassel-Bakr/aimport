@@ -1,0 +1,224 @@
+//! Writes the player and the bots with everything that they need.
+
+use super::bodies::{self, Role};
+use super::map_data::Body;
+use super::sections::{Pair, Sections, show};
+use super::templates::{AIM, BOT, CHARACTER};
+use super::{format_number, movement, weapons};
+use crate::model::profiles::{
+    Bot, Character, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
+};
+use crate::model::{BotKind, HitDamage, Scenario, Sourced};
+use crate::report::Report;
+
+/// Name of the profile for how bots aim, which all bots share.
+const AIMING: &str = "Default";
+
+/// Health, and damage of a shot, if the source only has names.
+const PLAIN_HEALTH: f64 = 100.0;
+
+/// Time in seconds between two shots, or before a spawn, if the source only has
+/// names.
+const PLAIN_TIME: f64 = 1.0;
+
+/// Reason for what the source only has a name of.
+pub(super) const NAME_ONLY: &str = "the source has only a name for it, so a plain one is used";
+
+/// Reason for a bot without a head that only takes headshots in the source.
+const NO_HEAD: &str = "only hits on the head count in the source, but this bot has none, so all \
+                       hits count";
+
+/// The bots of a new scenario.
+pub(super) struct NewBots {
+    /// Name of each kind of bots.
+    pub names: Vec<String>,
+    /// What the map must know about each kind.
+    pub bodies: Vec<Body>,
+    /// Whether nothing takes health away from any bot.
+    pub invincible: bool,
+}
+
+/// Builds a character that cannot move.
+fn plain_character(name: &str, shape: Shape, [radius, height]: [f64; 2]) -> Character {
+    Character {
+        name: name.to_owned(),
+        hitbox: Hitbox {
+            shape,
+            radius,
+            height,
+            head: None,
+            only_headshots: false,
+        },
+        eye_height: 0.0,
+        health: PLAIN_HEALTH,
+        regeneration: 0.0,
+        invincible: false,
+        movement: Movement::default(),
+    }
+}
+
+/// Builds a player with a simple weapon.
+fn plain_player(name: &str) -> Player {
+    let weapon = Weapon {
+        name: "Plain".to_owned(),
+        damage: HitDamage {
+            body: PLAIN_HEALTH,
+            head: PLAIN_HEALTH,
+        },
+        falloff: None,
+        reach: None,
+        bullets: 1.0,
+        shot_interval: PLAIN_TIME / 10.0,
+        is_automatic: false,
+        magazine: None,
+        projectile: None,
+        spread: Spread::default(),
+        recoil: None,
+    };
+    Player {
+        character: Character {
+            eye_height: 75.0,
+            ..plain_character(name, Shape::Cylinder, [25.0, 170.0])
+        },
+        weapons: vec![Sourced::unsourced(weapon)],
+    }
+}
+
+/// Builds a bot that is a ball and stands still.
+fn plain_bot(name: &str) -> Bot {
+    Bot {
+        character: plain_character(name, Shape::Sphere, [25.0, 50.0]),
+        patterns: Vec::new(),
+        patterns_in_order: false,
+        pattern_time: Range::default(),
+        respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
+        is_helper: false,
+        scores: true,
+    }
+}
+
+/// Returns the player, who is a plain one if the source only has a name.
+pub(super) fn player(model: &Scenario) -> Sourced<Player> {
+    let player = model.player.clone();
+    player.unwrap_or_else(|| Sourced::unsourced(plain_player(&model.character.value)))
+}
+
+/// Returns a bot, which is a plain one if the source only has a name.
+fn bot(kind: &BotKind) -> Sourced<Bot> {
+    let bot = kind.profile.clone();
+    bot.unwrap_or_else(|| Sourced::unsourced(plain_bot(&kind.name)))
+}
+
+/// Tells whether hits on the body of a bot do nothing in the source.
+fn ignores_body_hits(model: &Scenario, player: &Player, bot: &Bot) -> bool {
+    let mut weapons = player.weapons.iter();
+    let hits_only_heads = weapons
+        .next()
+        .is_some_and(|weapon| weapons::hits_only_heads(&weapon.value));
+    hits_only_heads || model.points.only_headshots.value || bot.character.hitbox.only_headshots
+}
+
+/// Tells whether all bots have a head.
+pub(super) fn have_heads(model: &Scenario) -> bool {
+    let mut kinds = model.bots.value.kinds.iter();
+    kinds.all(|kind| bot(kind).value.character.hitbox.head.is_some())
+}
+
+/// Writes the player and the weapons, and returns the name of the character.
+pub(super) fn write_player(
+    model: &Scenario,
+    player: &Sourced<Player>,
+    sections: &mut Sections,
+    report: &mut Report,
+) -> String {
+    let mut kinds = model.bots.value.kinds.iter();
+    let needs_heads = kinds.any(|kind| ignores_body_hits(model, &player.value, &bot(kind).value));
+    let weapons = &player.value.weapons;
+    let weapons = weapons::write(weapons, needs_heads, sections, report);
+    let character = &player.value.character;
+    let role = Role {
+        weapons: &weapons,
+        respawn_delay: Range::default(),
+        only_headshots: character.hitbox.only_headshots,
+        can_crouch: character.movement.crouch_speed > 0.0,
+        invincible: character.invincible,
+    };
+    let pairs = bodies::character(character, &role);
+    let name = sections.add(&CHARACTER, &model.character.value, pairs);
+    report.add_value(player, Some(show(&CHARACTER, &name)), &[]);
+    name
+}
+
+/// Writes all bots with their movement.
+pub(super) fn write_bots(
+    model: &Scenario,
+    player: &Player,
+    sections: &mut Sections,
+    report: &mut Report,
+) -> NewBots {
+    sections.add(&AIM, AIMING, Vec::new());
+    let kinds = &model.bots.value.kinds;
+    let mut bots = kinds.iter().map(bot);
+    let invincible = bots.all(|bot| bot.value.character.invincible);
+    let mut new = NewBots {
+        names: Vec::new(),
+        bodies: Vec::new(),
+        invincible,
+    };
+    for kind in kinds {
+        let bot = bot(kind);
+        let mut reasons = Vec::new();
+        let only_headshots = ignores_body_hits(model, player, &bot.value);
+        let has_head = bot.value.character.hitbox.head.is_some();
+        if only_headshots && !has_head {
+            reasons.push(NO_HEAD);
+        }
+        let role = Role {
+            weapons: &[],
+            respawn_delay: bot.value.respawn_delay,
+            only_headshots: only_headshots && has_head,
+            can_crouch: false,
+            invincible: bot.value.character.invincible && !invincible,
+        };
+        let pairs = bodies::character(&bot.value.character, &role);
+        let character = sections.add(&CHARACTER, &kind.name, pairs);
+        let patterns = movement::write(&bot.value.patterns, sections, report);
+        let pairs = settings(&bot.value, &character, &patterns);
+        let name = sections.add(&BOT, &kind.name, pairs);
+        let target = format!("{}, {}", show(&BOT, &name), show(&CHARACTER, &character));
+        report.add_value(&bot, Some(target), &reasons);
+        new.names.push(name);
+        new.bodies.push(Body {
+            bot: kind.name.clone(),
+            character,
+        });
+    }
+    new
+}
+
+/// Returns the settings of a bot that differ from the template. The time that a
+/// single pattern takes does not matter.
+fn settings(bot: &Bot, character: &str, patterns: &[String]) -> Vec<Pair> {
+    let weights = bot.patterns.iter();
+    let weights = weights.map(|pattern| format_number(pattern.value.weight));
+    let mut pairs = vec![
+        ("CharacterProfile", character.to_owned()),
+        ("DodgeProfileNames", patterns.join(";")),
+        ("DodgeProfileWeights", weights.collect::<Vec<_>>().join(";")),
+        (
+            "RandomizeDodgeProfiles",
+            (!bot.patterns_in_order).to_string(),
+        ),
+        ("NoDodging", patterns.is_empty().to_string()),
+        ("Untargetable", bot.is_helper.to_string()),
+        ("DisableScoring", (!bot.scores).to_string()),
+    ];
+    if patterns.len() > 1 {
+        let time = bot.pattern_time;
+        pairs.extend([
+            ("DodgeProfileMinChangeTime", format_number(time.min)),
+            ("DodgeProfileMaxChangeTime", format_number(time.max)),
+        ]);
+    }
+    pairs
+}

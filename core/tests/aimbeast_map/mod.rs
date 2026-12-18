@@ -234,7 +234,7 @@ pub fn check(map: &SaveObject, groups: &[i32]) -> Result<BTreeSet<String>, Strin
 }
 
 /// Says between which powers of ten a number is.
-fn size_class(count: usize) -> &'static str {
+pub fn size_class(count: usize) -> &'static str {
     match count {
         0 => "     no",
         1..=99 => "    <100",

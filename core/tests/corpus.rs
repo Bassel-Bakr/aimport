@@ -13,12 +13,13 @@ use aimport_core::games::aimbeast::format::{
     Container, SaveObject, StructArray, Tag, TagValue, Value,
 };
 use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
-use aimport_core::games::kovaaks::format::{Document, Line, decode_text};
-use aimport_core::games::{GAMES, NewScenario, find};
+use aimport_core::games::kovaaks::format::{Document, Line, Map, Section, decode_text};
+use aimport_core::games::{FileName, GAMES, Game, NewScenario, find, find_nothing};
 use aimport_core::report::Report;
 
 mod aimbeast_map;
 mod common;
+mod drift;
 
 /// KovaaKs scenario locations, the same as in `scripts/check_kovaaks.py`.
 const KOVAAKS_PATHS: [&str; 4] = [
@@ -57,7 +58,7 @@ static CORPORA: [Corpus; 2] = [
         paths: &KOVAAKS_PATHS,
         list_settings: list_sce_settings,
         describe_schema: describe_sce_schema,
-        check_parts: |_| Ok(BTreeSet::new()),
+        check_parts: check_kovaaks_profiles,
     },
     Corpus {
         extension: "scen",
@@ -101,7 +102,7 @@ fn find_files(paths: &[&str], extension: &str) -> Vec<PathBuf> {
 fn check_corpus(
     paths: &[&str],
     extension: &str,
-    check: impl Fn(&[u8]) -> Result<BTreeSet<String>, String>,
+    check: impl Fn(&Path, &[u8]) -> Result<BTreeSet<String>, String>,
 ) {
     let files = find_files(paths, extension);
     if files.is_empty() {
@@ -112,7 +113,7 @@ fn check_corpus(
     let mut failures = Vec::new();
     for file in &files {
         let bytes = fs::read(file).expect("the file is readable");
-        match check(&bytes) {
+        match check(file, &bytes) {
             Ok(found) => {
                 for outcome in found {
                     *outcomes.entry(outcome).or_default() += 1;
@@ -134,7 +135,7 @@ fn check_corpus(
 
 /// Parses and writes one `.sce` file. The written text must equal the decoded
 /// text, and reading it again must give the same document.
-fn check_sce(file: &[u8]) -> Result<BTreeSet<String>, String> {
+fn check_sce(_: &Path, file: &[u8]) -> Result<BTreeSet<String>, String> {
     let (encoding, text) = decode_text(file).map_err(|problem| problem.to_string())?;
     let document = Document::parse(&text).map_err(|problem| problem.to_string())?;
     let written = document.to_string();
@@ -187,6 +188,20 @@ fn list_opaque_types(text: &str) -> BTreeSet<String> {
     types.chain(["same payload".to_owned()]).collect()
 }
 
+/// Finds a file that a scenario needs: in its own folder, or in those of the
+/// installed game.
+fn find_part(game: &dyn Game, scenario: &Path, name: &FileName) -> Option<Vec<u8>> {
+    let installed = find_corpus(game.extension())?.paths[0];
+    let folders = game.part_folders().iter();
+    let folders = folders.map(|folder| Path::new(installed).join(folder));
+    let mut folders = scenario
+        .parent()
+        .map(Path::to_owned)
+        .into_iter()
+        .chain(folders);
+    folders.find_map(|folder| fs::read(folder.join(name.to_string())).ok())
+}
+
 /// Converts one file to another game and back. The new file must have the schema
 /// of a file from the game, every file that it needs must be there, and every
 /// setting must be in the report.
@@ -194,11 +209,13 @@ fn check_conversion(
     source: &Corpus,
     target: &str,
     schemas: &BTreeSet<Vec<String>>,
+    path: &Path,
     file: &[u8],
 ) -> Result<BTreeSet<String>, String> {
     let target = find(target).expect("the game is known");
     let game = find(source.extension).expect("the game is known");
-    let (new, report) = common::check_conversion(game, target, file)?;
+    let find_file = |name: &_| find_part(game, path, name);
+    let (new, report) = common::check_conversion(game, target, file, &find_file)?;
     let mut found = BTreeSet::new();
     if let Some(corpus) = find_corpus(target.extension()) {
         let schema = (corpus.describe_schema)(&new.content);
@@ -208,13 +225,18 @@ fn check_conversion(
         found = (corpus.check_parts)(&new)?;
     }
     check_report(&(source.list_settings)(file), &report)?;
-    let kept = common::check_round_trip(game, target, file)?;
+    let (kept, scenarios, reports) = common::check_round_trip(game, target, file, &find_file)?;
+    let trip = drift::Trip {
+        scenarios: &scenarios,
+        reports: &reports,
+    };
     let reasons = report.entries.iter().flat_map(|entry| {
         let outcome = entry.outcome();
         let reasons = entry.reasons.iter();
         reasons.map(move |reason| format!("{outcome}: {reason}"))
     });
     let kept = format!("There and back: {kept:2} settings kept");
+    let found = found.into_iter().chain(trip.differences());
     Ok(reasons.chain([kept]).chain(found).collect())
 }
 
@@ -258,6 +280,139 @@ fn describe_sce_schema(file: &[u8]) -> Vec<String> {
         Line::Other(_) => None,
     });
     keys.collect()
+}
+
+/// Returns the parts of a list in a setting, without empty ones.
+fn parts<'a>(lines: &'a [Line], key: &str) -> Vec<&'a str> {
+    let values = lines.iter().filter_map(|line| match line {
+        Line::Pair { key: found, value } if found == key => Some(value.split(';')),
+        _ => None,
+    });
+    values.flatten().filter(|part| !part.is_empty()).collect()
+}
+
+/// Checks that every name in a new scenario is the one of a section, that all
+/// sections are needed, and that the map has room for everyone. It returns what is
+/// worth counting.
+fn check_kovaaks_profiles(new: &NewScenario) -> Result<BTreeSet<String>, String> {
+    let document = parse_sce(&new.content);
+    let top = parts(&document.top, "BotCharacters").into_iter();
+    let mut needed: BTreeSet<String> = top
+        .map(|file| match file.rsplit_once('.') {
+            Some((name, "bot")) => format!("[Bot Profile] {name}"),
+            Some((name, "rot")) => format!("[Bot Rotation Profile] {name}"),
+            _ => format!("the file {file}"),
+        })
+        .collect();
+    needed.insert("[Aim Profile] Default".to_owned());
+    let listed: BTreeSet<_> = parts(&document.top, "BotCharacters").into_iter().collect();
+    let mut characters = BTreeSet::new();
+    let add = |needed: &mut BTreeSet<String>, kind: &str, lines: &[Line], key: &str| {
+        let names = parts(lines, key).into_iter();
+        needed.extend(names.map(|name| format!("[{kind}] {name}")));
+    };
+    for key in ["PlayerCharacters", "PlayerProfile"] {
+        add(&mut needed, "Character Profile", &document.top, key);
+    }
+    for Section { name, lines } in &document.sections {
+        match name.as_str() {
+            "Bot Profile" => {
+                add(&mut needed, "Character Profile", lines, "CharacterProfile");
+                add(&mut needed, "Dodge Profile", lines, "DodgeProfileNames");
+                add(&mut needed, "Aim Profile", lines, "AimingProfileNames");
+                characters.extend(parts(lines, "CharacterProfile"));
+            }
+            "Bot Rotation Profile" => add(&mut needed, "Bot Profile", lines, "ProfileNames"),
+            "Character Profile" => {
+                add(&mut needed, "Weapon Profile", lines, "WeaponProfileNames");
+            }
+            _ => {}
+        }
+    }
+    let sections = document.sections.iter();
+    let found = sections.map(|section| {
+        let name = parts(&section.lines, "Name").join(";");
+        format!("[{}] {name}", section.name)
+    });
+    let found: Vec<_> = found.collect();
+    let unique: BTreeSet<_> = found.iter().cloned().collect();
+    if unique.len() != found.len() || unique != needed {
+        return Err(format!(
+            "the sections are {found:?}, but {needed:?} are needed"
+        ));
+    }
+    if let Some(file) = parts(&document.top, "AddedBots")
+        .into_iter()
+        .find(|file| !listed.contains(file))
+    {
+        return Err(format!("{file} is not in BotCharacters"));
+    }
+    check_kovaaks_map(&new.content, &document, &characters)
+}
+
+/// Checks that the map has a place for the player and for every bot. Returns how
+/// large it is, and what is wrong with the player's place.
+fn check_kovaaks_map(
+    file: &[u8],
+    document: &Document,
+    characters: &BTreeSet<&str>,
+) -> Result<BTreeSet<String>, String> {
+    let Map::Json(text) = &document.map else {
+        return Err("the map is no JSON".to_owned());
+    };
+    for name in permitted(text) {
+        if !characters.contains(name) {
+            return Err(format!("{name} has a spawn point but is no bot"));
+        }
+    }
+    let game = find("sce").expect("the game is known");
+    let (scenario, _) = game
+        .read(file, "File", &find_nothing)
+        .map_err(|error| error.to_string())?;
+    let map = scenario.geometry.ok_or("the map cannot be read")?.value;
+    let [player] = map.player_spawns.as_slice() else {
+        return Err(format!("the player has {} places", map.player_spawns.len()));
+    };
+    let mut kinds = scenario.bots.value.kinds.iter();
+    let places: Vec<_> = map.spawn_groups.iter().flat_map(|it| &it.bots).collect();
+    if let Some(lost) = kinds.find(|kind| !places.contains(&&kind.name)) {
+        return Err(format!("{} has no spawn point", lost.name));
+    }
+    let hitbox = scenario.player.ok_or("the player is missing")?.value;
+    let half = hitbox.character.hitbox.height / 2.0;
+    let mut outcomes = BTreeSet::from([format!(
+        "Map: {} brushes",
+        aimbeast_map::size_class(map.solids.len())
+    )]);
+    let place = player.position;
+    let obstacles = map.obstacles().column(place.x, place.y);
+    if obstacles
+        .iter()
+        .any(|it| it.min < place.z + half - 1.0 && it.max > place.z - half + 1.0)
+    {
+        outcomes.insert("Map: the player is in a brush".to_owned());
+    }
+    if !obstacles.iter().any(|it| it.min < place.z - half) {
+        outcomes.insert("Map: there is nothing below the player".to_owned());
+    }
+    Ok(outcomes)
+}
+
+/// Lists the characters that the spawn points of a map name.
+fn permitted(map: &str) -> BTreeSet<&str> {
+    let mut lines = map.lines();
+    let mut found = BTreeSet::new();
+    while let Some(line) = lines.next() {
+        if line.contains("\"PermittedCharacterProfiles\"") {
+            let value = lines.next().unwrap_or_default();
+            let value = value
+                .trim()
+                .trim_start_matches("\"value\": ")
+                .trim_matches('"');
+            found.extend(value.split(',').filter(|name| !name.is_empty()));
+        }
+    }
+    found
 }
 
 /// Decodes an Aimbeast file that is known to be valid.
@@ -441,8 +596,8 @@ fn corpora_convert() {
         let schemas = installed_schemas(extension);
         for source in CORPORA.iter().filter(|it| it.extension != extension) {
             println!("to {}:", target.name());
-            check_corpus(source.paths, source.extension, |file| {
-                check_conversion(source, extension, &schemas, file)
+            check_corpus(source.paths, source.extension, |path, file| {
+                check_conversion(source, extension, &schemas, path, file)
             });
         }
     }
@@ -460,7 +615,7 @@ fn kovaaks_corpus_round_trips() {
 #[ignore = "reads the installed Aimbeast files"]
 fn aimbeast_corpus_round_trips() {
     for class in CLASSES {
-        let check = |file: &[u8]| check_save(class, file);
+        let check = |_: &Path, file: &[u8]| check_save(class, file);
         check_corpus(&AIMBEAST_PATHS, class.extension, check);
     }
 }

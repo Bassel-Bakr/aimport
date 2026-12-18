@@ -1,5 +1,5 @@
-//! Writes the shared model as a KovaaKs scenario, and reports what each value
-//! became.
+//! Writes the shared model as a KovaaKs scenario, which has everything in one
+//! file, and reports what each value became.
 //!
 //! The settings are those of a file from KovaaKs 3.9.10, in its order
 //! (docs/kovaaks-sce-format.md, section 2). Settings that no rule sets keep
@@ -7,15 +7,20 @@
 
 use super::format::{Document, Line, Map};
 use super::{CHALLENGE, INFINITE_TIME};
-use crate::model::{Bots, Losses, Multipliers, Points, Scenario, Sourced};
+use crate::model::profiles::Player;
+use crate::model::{Losses, Multipliers, Points, Scenario, Sourced, map};
 use crate::report::{NO_POINTS, Report};
+use profiles::{NAME_ONLY, NewBots};
+use sections::Sections;
 
-/// Most slots for bots that are written.
-const MOST_SLOTS: i32 = 1000;
-
-/// Map without any geometry.
-const EMPTY_MAP: &str =
-    "{\r\n    \"materialSets\": [],\r\n    \"objects\": [],\r\n    \"version\": \"1.0.0\"\r\n}";
+mod bodies;
+mod map_data;
+mod movement;
+mod profiles;
+mod sections;
+mod slots;
+mod templates;
+mod weapons;
 
 /// Every setting with its default, in the order of the game.
 const HEADER: [(&str, &str); 90] = [
@@ -65,7 +70,7 @@ const HEADER: [(&str, &str); 90] = [
     ("MultSqrtDamageEff", "false"),
     ("EnableOverDamage", "true"),
     ("MapName", ""),
-    ("MapScale", "4.0"),
+    ("MapScale", "1.0"),
     ("BlockProjectilePredictors", "false"),
     ("BlockCheats", "true"),
     ("InvinciblePlayer", "false"),
@@ -117,17 +122,22 @@ pub(super) fn write(model: &Scenario, report: &mut Report) -> Document {
         header: HEADER.map(|(key, value)| (key, value.to_owned())),
         report,
     };
+    let mut sections = Sections::default();
     writer.write_score(model);
     writer.write_session(model);
-    writer.write_names(model);
+    writer.convert(&model.name, "Name", clean(&model.name.value), &[]);
+    let player = profiles::player(model);
+    writer.write_player(model, &player, &mut sections);
+    let bots = writer.write_bots(model, &player.value, &mut sections);
+    let map = writer.write_map(model, &player.value, &bots);
     let pairs = writer.header.into_iter().map(|(key, value)| Line::Pair {
         key: key.to_owned(),
         value,
     });
     Document {
         top: pairs.chain([Line::Other(String::new())]).collect(),
-        sections: Vec::new(),
-        map: Map::Json(EMPTY_MAP.to_owned()),
+        sections: sections.into_sections(),
+        map: Map::Json(map),
     }
 }
 
@@ -142,23 +152,6 @@ fn format_number(number: f64) -> String {
 /// Replaces characters that would end a line.
 fn clean(name: &str) -> String {
     name.replace(char::is_control, "_")
-}
-
-/// Divides the slots between the bots by weight. The bots with the largest
-/// remainders get the slots that are left.
-fn share_slots(bots: &Bots, slots: i32) -> Vec<usize> {
-    let total: f64 = bots.kinds.iter().map(|kind| kind.weight).sum();
-    let exact = |kind: usize| bots.kinds[kind].weight / total * f64::from(slots);
-    let mut shares: Vec<_> = (0..bots.kinds.len())
-        .map(|kind| exact(kind) as usize)
-        .collect();
-    let mut order: Vec<_> = (0..shares.len()).collect();
-    order.sort_by(|a, b| exact(*b).fract().total_cmp(&exact(*a).fract()));
-    let left = (slots as usize).saturating_sub(shares.iter().sum());
-    for kind in order.into_iter().take(left) {
-        shares[kind] += 1;
-    }
-    shares
 }
 
 /// A scenario that is being written.
@@ -228,8 +221,6 @@ impl Writer<'_> {
             lives.to_string(),
             &[],
         );
-        let reason = "the lives of bots are not converted yet";
-        self.leave_out(&model.bot_lives, &[reason]);
     }
 
     /// Writes the time limit in game seconds, which is very long if a run has
@@ -249,7 +240,7 @@ impl Writer<'_> {
     /// Writes what gives points, takes them away and multiplies them.
     fn write_score(&mut self, model: &Scenario) {
         let points = &model.points;
-        let hit = self.write_hits(points);
+        let hit = self.write_hits(model);
         self.convert_number(&points.per_damage, "ScorePerDamage");
         let over_damage = !points.capped_damage.value;
         let text = over_damage.to_string();
@@ -317,13 +308,18 @@ impl Writer<'_> {
 
     /// Writes the points for hits and returns them. KovaaKs gives the same
     /// points wherever a hit lands.
-    fn write_hits(&mut self, points: &Points) -> f64 {
+    fn write_hits(&mut self, model: &Scenario) -> f64 {
+        let points: &Points = &model.points;
         let (body, head) = (&points.per_body_hit, &points.per_headshot);
         let both = body.clone().with(head).with(&points.only_headshots);
         let (hit, reasons): (_, &[_]) = if points.only_headshots.value {
-            let reason = "only headshots count, so the bots must only take headshots, but bots are \
-                          not converted yet";
-            (head.value, &[reason])
+            if profiles::have_heads(model) {
+                (head.value, &[])
+            } else {
+                let reason = "only headshots count, but some bots have no head, so all hits on \
+                              them count";
+                (head.value, &[reason])
+            }
         } else if body.value != head.value {
             let reason = "KovaaKs gives the same points for all hits, so headshots count as body \
                           hits";
@@ -384,48 +380,78 @@ impl Writer<'_> {
         }
     }
 
-    /// Writes the names of the scenario, the character, the map and the bots.
-    fn write_names(&mut self, model: &Scenario) {
-        self.convert(&model.name, "Name", clean(&model.name.value), &[]);
-        let character = clean(&model.character.value);
-        self.set("PlayerCharacters", character.clone());
-        let reason = "characters are not converted yet, so the new file has none with this name";
-        self.convert(&model.character, "PlayerProfile", character, &[reason]);
-        let map = format!("{}.json", clean(&model.map.value));
-        let reason = "maps are not converted yet, so the new file has an empty one";
-        self.convert(&model.map, "MapName", map, &[reason]);
-        if let Some(geometry) = &model.geometry {
-            self.report
-                .add_value(geometry, None, &["maps are not converted yet"]);
-        }
-        self.write_bots(&model.bots);
+    /// Writes the player with the weapons.
+    fn write_player(
+        &mut self,
+        model: &Scenario,
+        player: &Sourced<Player>,
+        sections: &mut Sections,
+    ) {
+        let name = profiles::write_player(model, player, sections, self.report);
+        let reasons: &[_] = if model.player.is_some() {
+            &[]
+        } else {
+            &[NAME_ONLY]
+        };
+        self.set("PlayerCharacters", name.clone());
+        self.convert(&model.character, "PlayerProfile", name, reasons);
     }
 
-    /// Writes one name for each slot, and settings for each slot that mean the
-    /// same as none.
-    fn write_bots(&mut self, bots: &Sourced<Bots>) {
-        let slots = bots.value.count.min(MOST_SLOTS);
-        let shares = share_slots(&bots.value, slots);
-        let kinds = bots.value.kinds.iter();
-        let files = kinds.map(|kind| format!("{}.bot", clean(&kind.name).replace(';', "_")));
-        let used = files.zip(shares.iter().copied());
-        let used: Vec<(String, usize)> = used.filter(|(_, share)| *share > 0).collect();
-        let added: Vec<_> = used
-            .iter()
-            .flat_map(|(file, share)| vec![file.as_str(); *share])
-            .collect();
-        let files: Vec<_> = used.iter().map(|(file, _)| file.as_str()).collect();
-        let mut reasons =
-            vec!["bots are not converted yet, so the new file has none with these names"];
-        if shares.contains(&0) {
-            reasons.push("KovaaKs has one bot in each slot, so some bots have no place");
+    /// Writes the bots, what is in each slot, and the settings for each slot.
+    fn write_bots(
+        &mut self,
+        model: &Scenario,
+        player: &Player,
+        sections: &mut Sections,
+    ) -> NewBots {
+        let new = profiles::write_bots(model, player, sections, self.report);
+        let bots = &model.bots;
+        let mut slots = slots::fill(&bots.value, &new.names, sections);
+        if bots.value.kinds.iter().any(|kind| kind.profile.is_none()) {
+            slots.reasons.push(NAME_ONLY);
         }
-        if slots < bots.value.count {
-            reasons.push("aimport writes at most 1000 bots");
+        let count = slots.added.len();
+        self.convert(bots, "AddedBots", slots.added.join(";"), &slots.reasons);
+        self.set("BotCharacters", slots.all.join(";"));
+        self.set("BotTeams", vec!["2"; count].join(";"));
+        self.set("InvincibleBots", new.invincible.to_string());
+        self.write_bot_lives(&model.bot_lives, count);
+        new
+    }
+
+    /// Writes how often the bot in each slot comes back. No limit is 0.
+    fn write_bot_lives(&mut self, lives: &Sourced<Vec<f64>>, count: usize) {
+        let first = lives.value.first().copied().unwrap_or_default();
+        let is_even = lives.value.iter().all(|lives| *lives == first);
+        let (lives_of_all, reasons): (_, &[_]) = if is_even {
+            (first, &[])
+        } else {
+            let reason = "the bots have different numbers of lives, so they come back without end";
+            (0.0, &[reason])
+        };
+        let text = vec![format!("{lives_of_all:.0}"); count].join(";");
+        self.convert(lives, "BotMaxLives", text, reasons);
+    }
+
+    /// Writes the name of the map and returns its content.
+    fn write_map(&mut self, model: &Scenario, player: &Player, bots: &NewBots) -> String {
+        let name = format!("{}.json", clean(&model.map.value));
+        let mut reasons = Vec::new();
+        let half_player = player.character.hitbox.height / 2.0;
+        let empty = map::Map::default();
+        let source = model.geometry.as_ref().map_or(&empty, |map| &map.value);
+        let new = map_data::write(source, half_player, &bots.bodies, &mut reasons);
+        match &model.geometry {
+            Some(geometry) => {
+                self.convert(&model.map, "MapName", name, &[]);
+                let target = format!("[Map Data] {}", new.summary);
+                self.report.add_value(geometry, Some(target), &reasons);
+            }
+            None => {
+                let reasons = [vec![NAME_ONLY], reasons].concat();
+                self.convert(&model.map, "MapName", name, &reasons);
+            }
         }
-        self.convert(bots, "AddedBots", added.join(";"), &reasons);
-        self.set("BotCharacters", files.join(";"));
-        self.set("BotMaxLives", vec!["0"; added.len()].join(";"));
-        self.set("BotTeams", vec!["2"; added.len()].join(";"));
+        new.text
     }
 }

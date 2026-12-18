@@ -5,6 +5,7 @@ use super::*;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, Value};
 use crate::games::aimbeast::schema::CLASSES;
+use crate::games::find_nothing;
 use crate::games::kovaaks::Kovaaks;
 
 /// Settings of every scenario here.
@@ -83,7 +84,8 @@ fn convert(settings: &str, sections: &str) -> Files {
 
 /// Converts the text of a scenario.
 fn convert_text(text: &str) -> Files {
-    let result = crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File");
+    let result =
+        crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File", &find_nothing);
     let (new, report) = result.expect("the needed names are there");
     let parts = new.parts.iter();
     Files {

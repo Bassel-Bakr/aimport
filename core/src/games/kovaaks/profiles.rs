@@ -12,7 +12,7 @@ use crate::model::profiles::{
     Player, Projectile, Range, Recoil, Shape, Spread, Swing, Weapon,
 };
 use crate::model::space::Point;
-use crate::model::{BotKind, Bots, HitDamage, Scenario, Sourced};
+use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
 use crate::report::Report;
 use crate::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
 
@@ -225,7 +225,7 @@ impl<'a> Profiles<'a> {
             let rotation = extension.eq_ignore_ascii_case("rot");
             let rotation = rotation.then(|| self.rotation(name)).flatten();
             match rotation {
-                Some(rotation) if rotation.value.in_turn && slots.len() == 1 => {
+                Some(rotation) if rotation.value.order == Order::InTurn && slots.len() == 1 => {
                     bots.value = rotation.value.clone();
                     bots = bots.with(&rotation);
                 }
@@ -234,7 +234,8 @@ impl<'a> Profiles<'a> {
                         bots.value.add(&kind.name, kind.weight);
                     }
                     bots = bots.with(&rotation);
-                    if rotation.value.in_turn {
+                    bots.value.order = Order::Random;
+                    if rotation.value.order == Order::InTurn {
                         bots = bots.caveat("bots of a rotation appear at random, not in turn");
                     }
                 }
@@ -268,7 +269,11 @@ impl<'a> Profiles<'a> {
         });
         let bots = Bots {
             kinds: kinds.collect(),
-            in_turn: !is_random && is_even,
+            order: if !is_random && is_even {
+                Order::InTurn
+            } else {
+                Order::Random
+            },
             count: 0,
         };
         let bots = found.map(|_| bots);

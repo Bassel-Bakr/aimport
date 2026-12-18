@@ -4,6 +4,7 @@ use super::*;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
 use crate::games::aimbeast::schema::SCENARIO;
+use crate::games::find_nothing;
 use crate::games::kovaaks::Kovaaks;
 
 /// Settings that a scenario needs, all others missing.
@@ -17,7 +18,8 @@ const PLAYER: &str = "[Character Profile]\nName=Me\nWeaponProfileNames=Gun;;\n\
 /// Converts settings and sections, or returns the error as text.
 fn try_convert(settings: &str, sections: &str) -> Result<(SaveObject, Report), String> {
     let text = format!("{settings}{sections}[Map Data]\nreflex map version 8");
-    let result = crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File");
+    let result =
+        crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File", &find_nothing);
     let (new, report) = result.map_err(|error| error.to_string())?;
     let container = Container::read(&new.content).expect("the new file is valid");
     let scenario =

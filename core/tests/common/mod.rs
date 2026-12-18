@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use aimport_core::convert::convert;
-use aimport_core::games::{Game, NewScenario};
+use aimport_core::games::{FileName, FindFile, Game, NewScenario};
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::{Outcome, Report, UNHANDLED};
 
@@ -38,7 +38,7 @@ fn field<T>(name: &'static str, value: &Sourced<T>, number: f64, is_points: bool
 
 /// Lists all values of a scenario, except for names. Points for damage count as
 /// points for hits, all hits share their settings because a game may have one value
-/// for them, a time limit only counts if it ends runs, and the lives of all bots
+/// for them, body hits have no points if only headshots count, a time limit only counts if it ends runs, and the lives of all bots
 /// also limit the kills.
 fn fields(scenario: &Scenario) -> Vec<Field> {
     let points = &scenario.points;
@@ -53,7 +53,11 @@ fn fields(scenario: &Scenario) -> Vec<Field> {
         hits = hits.with(&points.per_damage).with(&points.capped_damage);
     }
     let hit_points = |hit: &Sourced<f64>, damage: f64| hit.value + points.per_damage.value * damage;
-    let body = hit_points(&points.per_body_hit, damage[0]);
+    let body = if points.only_headshots.value {
+        0.0
+    } else {
+        hit_points(&points.per_body_hit, damage[0])
+    };
     let head = hit_points(&points.per_headshot, damage[1]);
     let limit = |limit: &Sourced<Option<f64>>| limit.value.unwrap_or_default().ceil();
     let time_limit = if scenario.infinite_time.value {
@@ -132,6 +136,15 @@ fn factor(report: &Report) -> f64 {
     })
 }
 
+/// Returns a function that finds a file among those that a new scenario needs.
+pub fn find_in(new: &NewScenario) -> impl Fn(&FileName) -> Option<Vec<u8>> {
+    move |name| {
+        let mut parts = new.parts.iter();
+        let part = parts.find(|part| part.file_name().eq_ignore_ascii_case(&name.to_string()));
+        part.map(|part| part.content.clone())
+    }
+}
+
 /// Converts a file. The new files must be valid and have no oddities, no two may
 /// have the same name on Windows, and the writer must have reported every value
 /// of the model.
@@ -139,8 +152,10 @@ pub fn check_conversion(
     source: &dyn Game,
     target: &dyn Game,
     file: &[u8],
+    find_file: FindFile,
 ) -> Result<(NewScenario, Report), String> {
-    let (new, report) = convert(source, target, file, "File").map_err(|e| e.to_string())?;
+    let converted = convert(source, target, file, "File", find_file);
+    let (new, report) = converted.map_err(|e| e.to_string())?;
     let parts = new.parts.iter().map(|part| (&part.content, part.extension));
     for (content, extension) in parts.chain([(&new.content, target.extension())]) {
         let warnings = target.check(content, extension);
@@ -162,18 +177,26 @@ pub fn check_conversion(
 
 /// Converts a file to another game and back. Every value whose settings were
 /// reported as converted in both steps must be the same. Returns how many
-/// settings of the file that covers.
-pub fn check_round_trip(source: &dyn Game, other: &dyn Game, file: &[u8]) -> Result<usize, String> {
-    let read = |game: &dyn Game, file: &[u8]| {
-        let result = game.read(file, "File").map_err(|error| error.to_string());
-        result.map(|(scenario, _)| fields(&scenario))
+/// settings of the file that covers, what each file says and both reports.
+pub fn check_round_trip(
+    source: &dyn Game,
+    other: &dyn Game,
+    file: &[u8],
+    find_file: FindFile,
+) -> Result<(usize, [Scenario; 3], [Report; 2]), String> {
+    let read = |game: &dyn Game, file: &[u8], find_file: FindFile| {
+        let result = game.read(file, "File", find_file);
+        let result = result.map_err(|error| error.to_string());
+        result.map(|(scenario, _)| scenario)
     };
-    let (there, report) = check_conversion(source, other, file)?;
-    let there = there.content;
-    let (back, report_back) = check_conversion(other, source, &there)?;
-    let values = read(source, file)?.into_iter();
-    let between = read(other, &there)?.into_iter();
-    let after = read(source, &back.content)?.into_iter();
+    let (there, report) = check_conversion(source, other, file, find_file)?;
+    let (back, report_back) = check_conversion(other, source, &there.content, &find_in(&there))?;
+    let scenarios = [
+        read(source, file, find_file)?,
+        read(other, &there.content, &find_in(&there))?,
+        read(source, &back.content, &find_in(&back))?,
+    ];
+    let [values, between, after] = scenarios.each_ref().map(|it| fields(it).into_iter());
     let scale = factor(&report) * factor(&report_back);
     let mut kept = 0;
     for ((before, between), after) in values.zip(between).zip(after) {
@@ -191,5 +214,5 @@ pub fn check_round_trip(source: &dyn Game, other: &dyn Game, file: &[u8]) -> Res
         }
         kept += before.sources.len();
     }
-    Ok(kept)
+    Ok((kept, scenarios, [report, report_back]))
 }

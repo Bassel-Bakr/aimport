@@ -1,0 +1,537 @@
+//! Reads how a bot moves: its `.lmp` and `.tds` movement profiles, its flight and
+//! its jetpack.
+
+use super::PROFILES;
+use crate::games::aimbeast::files::{Files, Losses, Profile};
+use crate::games::aimbeast::format::{FString, Value};
+use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
+use crate::games::aimbeast::schema::{MOVEMENT, RECORDING};
+use crate::model::Sourced;
+use crate::model::profiles::{Flight, Jetpack, Jumps, Movement, Pattern, Range, Swing};
+
+/// Acceleration of bots that events move up and down.
+const EVENT_ACCELERATION: f64 = 4096.0;
+
+/// Acceleration of bots that get their whole speed at once.
+const AT_ONCE: f64 = 10_000.0;
+
+/// Most events that a bot has.
+const MOST_EVENTS: usize = 5;
+
+/// Records of a movement profile that the model has no place for.
+const PATTERN_LOSSES: Losses = &[
+    (
+        "the bot does not stop and crouch by chance yet",
+        &["CanIdle?", "CanCrouch?"],
+    ),
+    (
+        "the bot does not jump again in the air yet",
+        &["JumpMaxCount"],
+    ),
+];
+
+/// Reason for bots whose movement depends on the walls around them.
+const WALLS: &str = "bots turn around before they reach a wall in Aimbeast, which is not converted";
+
+/// Reason for directions that are chosen at random.
+const RANDOM_DIRECTION: &str =
+    "Aimbeast chooses the next direction at random, but here the directions alternate";
+
+/// How a bot moves.
+pub(in crate::games::aimbeast) struct Read {
+    /// The movement profiles.
+    pub patterns: Vec<Sourced<Pattern>>,
+    /// Whether they follow each other in their order.
+    pub in_order: bool,
+    /// Time until the next one.
+    pub time: Range,
+}
+
+/// What happens to a bot up and down, whatever its movement profile is.
+struct Vertical {
+    /// How fast it flies.
+    flight: Flight,
+    /// When it flies up and down.
+    swing: Swing,
+}
+
+/// Reads the movement of a bot, and adds its flight and its jetpack to what it
+/// can do.
+pub(in crate::games::aimbeast) fn read(
+    bot: &Profile,
+    movement: &mut Movement,
+    files: &mut Files,
+    caveats: &mut Vec<&'static str>,
+) -> Read {
+    let vertical = vertical(bot, movement, files, caveats);
+    if let Some(vertical) = &vertical {
+        movement.gravity = 0.0;
+        movement.flight = Some(vertical.flight);
+    } else if movement.gravity == 0.0 && bot.flag("ForceMaxAirAcceleration?") {
+        movement.flight = Some(Flight {
+            up_speed: movement.speed,
+            down_speed: movement.speed,
+            up_acceleration: movement.acceleration,
+            down_acceleration: movement.acceleration,
+        });
+    }
+    let jets = jetpack(bot, movement, caveats);
+    let mut found = profiles(bot, movement, files, caveats);
+    if found.patterns.is_empty() && (vertical.is_some() || jets.is_some()) {
+        let pattern = Pattern {
+            name: "Flight".to_owned(),
+            weight: 1.0,
+            ..Pattern::default()
+        };
+        found.patterns.push(bot.sourced(pattern, Vec::new()));
+    }
+    let pause = bot.flag("EnableMovement/FlyDodgeCooldown").then(|| {
+        bot.range(
+            "Movement/FlyDodgeCooldownMin",
+            "Movement/FlyDodgeCooldownMax",
+        )
+    });
+    let distance = bot
+        .flag("KeepDistanceFromPlayer?")
+        .then(|| bot.range("DistanceFromPlayerMin", "DistanceFromPlayerMax"));
+    for pattern in &mut found.patterns {
+        let pattern = &mut pattern.value;
+        pattern.upward = vertical.as_ref().map(|vertical| vertical.swing);
+        pattern.distance = distance;
+        if jets.is_some() {
+            pattern.jumps = jets;
+        }
+        let swings = [
+            &mut pattern.sideways,
+            &mut pattern.forward,
+            &mut pattern.upward,
+        ];
+        for swing in swings.into_iter().flatten() {
+            swing.pause = pause.unwrap_or(swing.pause);
+        }
+    }
+    found
+}
+
+/// Reads the movement profiles that a bot uses. They only change if the bot swaps
+/// them: each in turn, or at random.
+fn profiles(
+    bot: &Profile,
+    movement: &Movement,
+    files: &mut Files,
+    caveats: &mut Vec<&'static str>,
+) -> Read {
+    let count = bot.number("MovementProfilesCount").round() as usize;
+    let swaps = count > 1 && bot.flag("SwapMovementProfiles?");
+    let in_order = swaps && bot.flag("CycleMovementProfiles?");
+    let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
+    let mut patterns = Vec::new();
+    if bot.flag("EnableBotMovement?") {
+        for [profile, weight] in PROFILES.iter().take(if swaps { count } else { 1 }) {
+            let weight = if swaps && !in_order {
+                bot.number(weight)
+            } else {
+                1.0
+            };
+            if weight > 0.0 {
+                let name = bot.text(profile);
+                patterns.push(pattern(&name, weight, is_recorded, bot, movement, files));
+            }
+        }
+        if !bot.flag("DisableWallDetection?") {
+            caveats.push(WALLS);
+        }
+        add_swap_caveats(bot, swaps, in_order, caveats);
+    }
+    let time = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax");
+    Read {
+        time: if bot.flag("FinishDodgeBeforeSwap?") {
+            finish(time, &patterns)
+        } else {
+            time
+        },
+        patterns,
+        in_order,
+    }
+}
+
+/// Returns the time until the next movement profile if a bot first finishes its
+/// way in one direction, which takes as long as the mean of all profiles.
+fn finish(time: Range, patterns: &[Sourced<Pattern>]) -> Range {
+    let ways = patterns.iter().filter_map(|pattern| {
+        let swing = pattern.value.sideways.or(pattern.value.forward)?;
+        let is_back = swing.back.mean() > swing.there.mean();
+        Some(if is_back { swing.back } else { swing.there })
+    });
+    let ways: Vec<_> = ways.collect();
+    let count = ways.len().max(1) as f64;
+    let mean = |end: fn(&Range) -> f64| ways.iter().map(end).sum::<f64>() / count;
+    Range::new(
+        time.min.max(mean(|way| way.min)),
+        time.max.max(mean(|way| way.max)),
+    )
+}
+
+/// Adds what is lost of how a bot changes its movement profile.
+fn add_swap_caveats(bot: &Profile, swaps: bool, in_order: bool, caveats: &mut Vec<&'static str>) {
+    if !swaps {
+        return;
+    }
+    if in_order == bot.flag("RandomizeProfileOnSpawn?") {
+        caveats.push("which movement profile it starts with may differ");
+    }
+    if bot.flag("FinishDodgeBeforeSwap?")
+        || bot.flag("ChooseOppositeDirectionOnSwapLR?")
+        || bot.flag("ChooseOppositeDirectionOnSwapFB?")
+    {
+        caveats.push("its direction after a change of the movement profile may differ");
+    }
+    let has_own_time = |number| bot.flag(&format!("MovementProfile{number:02}OverrideSwapTime"));
+    if (1..=PROFILES.len()).any(has_own_time) {
+        caveats.push("all its movement profiles last equally long");
+    }
+}
+
+/// Reads one movement profile. The times ahead and back only count if the bot
+/// moves in these directions at all.
+fn pattern(
+    name: &str,
+    weight: f64,
+    is_recorded: bool,
+    bot: &Profile,
+    movement: &Movement,
+    files: &mut Files,
+) -> Sourced<Pattern> {
+    let class = if is_recorded { &RECORDING } else { &MOVEMENT };
+    let profile = files.load(class, &MOVEMENT_RECORDS, name);
+    let mut found = if is_recorded && !profile.is_plain() {
+        recorded(&profile)
+    } else {
+        chosen(&profile, movement)
+    };
+    let shares = ["ForwardAngleMultiplier", "BackAngleMultiplier"].map(|key| bot.number(key));
+    if shares == [0.0; 2] {
+        found.value.forward = None;
+    } else if found.value.forward.is_some() && shares != [1.0; 2] {
+        found = found.caveat("how much it moves ahead and back while it moves sideways may differ");
+    }
+    found.value.name = name.to_owned();
+    found.value.weight = weight;
+    found
+}
+
+/// Reads a movement profile that chooses its directions. Directions without any
+/// time move the bot nowhere.
+fn chosen(profile: &Profile, movement: &Movement) -> Sourced<Pattern> {
+    let mut caveats = profile.losses(PATTERN_LOSSES);
+    let mut swing = |there: &str, back: &str, forced: &str| {
+        let time = |direction: &str| {
+            let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
+            let time = profile.range(&min, &max);
+            let is_used = profile.number(&format!("{direction}Weight")) > 0.0;
+            if is_used { time } else { Range::default() }
+        };
+        let times = [time(there), time(back)];
+        if times.iter().all(|time| time.max > 0.0) && !profile.flag(forced) {
+            caveats.push(RANDOM_DIRECTION);
+        }
+        times.iter().any(|time| time.max > 0.0).then(|| Swing {
+            there: times[0],
+            back: times[1],
+            pause: Range::default(),
+        })
+    };
+    let sideways = swing("Left", "Right", "ForcedLR?");
+    let forward = swing("Forward", "Back", "ForcedFB?");
+    let timer = profile.number("JumpTimer");
+    let jumps = profile.flag("CanJump?") && movement.jump_speed > 0.0;
+    let pattern = Pattern {
+        sideways,
+        forward,
+        jumps: jumps.then(|| Jumps {
+            interval: Range::new(timer, timer),
+            chance: profile.number("JumpChance").min(1.0),
+        }),
+        ..Pattern::default()
+    };
+    profile.sourced(pattern, caveats)
+}
+
+/// Reads a movement profile that repeats what a person did. Only how long each
+/// direction lasts is kept, unless that is no usable time.
+fn recorded(profile: &Profile) -> Sourced<Pattern> {
+    let actions = match profile.value("A_Idle_Actions") {
+        Some(Value::Strs(actions)) => actions.iter().map(FString::to_string).collect(),
+        _ => Vec::new(),
+    };
+    let starts = match profile.value("A_Idle_Times") {
+        Some(Value::Floats(starts)) => starts.as_slice(),
+        _ => &[],
+    };
+    let steps = starts.windows(2).map(|pair| f64::from(pair[1] - pair[0]));
+    let is_usable = |time: f64| time > 0.0 && time.is_finite();
+    let steps = steps.map(|time| if is_usable(time) { time } else { 0.0 });
+    let steps: Vec<_> = actions.iter().map(String::as_str).zip(steps).collect();
+    let pattern = Pattern {
+        sideways: recorded_swing(&steps, ["Left", "Right"]),
+        forward: recorded_swing(&steps, ["Forward", "Back"]),
+        ..Pattern::default()
+    };
+    let mut caveats = vec!["the recorded movement becomes a random one with similar times"];
+    let happens = |key| matches!(profile.value(key), Some(Value::Float(chance)) if *chance > 0.0);
+    if ["JumpChance", "CrouchChance", "IdleChance"]
+        .into_iter()
+        .any(happens)
+    {
+        caveats.push("the bot does not jump, crouch or stop by chance yet");
+    }
+    profile.sourced(pattern, caveats)
+}
+
+/// Returns how long a recorded movement goes in one of two opposite directions,
+/// if it does. Steps in the same direction count as one, and the time in neither
+/// is a pause after each change.
+fn recorded_swing(steps: &[(&str, f64)], directions: [&str; 2]) -> Option<Swing> {
+    let mut times = [Vec::new(), Vec::new()];
+    let mut idle = 0.0;
+    let mut last = None;
+    for (action, time) in steps {
+        let direction = directions.iter().position(|name| action.contains(name));
+        match direction {
+            None => idle += time,
+            Some(direction) if last == Some(direction) => {
+                if let Some(longest) = times[direction].last_mut() {
+                    *longest += time;
+                }
+            }
+            Some(direction) => times[direction].push(*time),
+        }
+        last = direction;
+    }
+    let changes = times[0].len() + times[1].len();
+    let [there, back] = times.map(|times| similar(&times));
+    (changes > 0).then(|| Swing {
+        there,
+        back,
+        pause: Range::new(0.0, 2.0 * idle / changes as f64),
+    })
+}
+
+/// Returns the range with the same mean and deviation as some times.
+fn similar(times: &[f64]) -> Range {
+    let count = times.len().max(1) as f64;
+    let mean = times.iter().sum::<f64>() / count;
+    let squares = times.iter().map(|time| (time - mean).powi(2)).sum::<f64>();
+    let half = (3.0 * squares / count).sqrt().min(mean);
+    Range::new(mean - half, mean + half)
+}
+
+/// Reads the jetpack of a bot, and returns when it uses it.
+fn jetpack(
+    bot: &Profile,
+    movement: &mut Movement,
+    caveats: &mut Vec<&'static str>,
+) -> Option<Jumps> {
+    if !bot.text("Fly System").eq_ignore_ascii_case("JETPACK") {
+        return None;
+    }
+    let force = bot.switched_range(
+        "JetpackRandomizeForce",
+        "JetpackForceMin",
+        "JetpackForceMax",
+    );
+    movement.jetpack = Some(Jetpack {
+        acceleration: force.mean(),
+        speed: bot.number("JetpackMaxSpeed"),
+    });
+    caveats.push("how the jetpack starts and stops is an estimate");
+    let duration = bot.range("JetpackForceDurationMin", "JetpackForceDurationMax");
+    let interval = bot.switched_range(
+        "JetpackRandomizeActivationInterval",
+        "JetpackActivationIntervalMin",
+        "JetpackActivationIntervalMax",
+    );
+    let share = if interval.mean() > 0.0 {
+        (duration.mean() / interval.mean()).min(1.0)
+    } else {
+        1.0
+    };
+    Some(Jumps {
+        interval: duration,
+        chance: bot.number("JetpackActivationChance").min(1.0) * share,
+    })
+}
+
+/// Reads how a bot flies up and down: by its own times, or because an event moves
+/// it. All other events are reported.
+fn vertical(
+    bot: &Profile,
+    movement: &Movement,
+    files: &mut Files,
+    caveats: &mut Vec<&'static str>,
+) -> Option<Vertical> {
+    let has_times = bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)");
+    let mut found = has_times.then(|| flown(bot));
+    if bot.flag("EnableEvents?") {
+        let count = bot.number("EventsCount").round() as usize;
+        for number in 1..=count.min(MOST_EVENTS) {
+            let event = Event::read(bot, number);
+            let vertical = event.vertical(bot, movement);
+            if found.is_none() && vertical.is_some() {
+                caveats.push("how events move it up and down is an estimate");
+                found = vertical;
+            } else {
+                let Event {
+                    trigger, effect, ..
+                } = event;
+                let source = format!("{}: {trigger}, {effect}", bot.source);
+                let reason = "this event is not converted yet";
+                files.report.add(&[source], None, &[reason]);
+            }
+        }
+    }
+    found
+}
+
+/// Reads the flight of a bot that has its own times for it.
+fn flown(bot: &Profile) -> Vertical {
+    let time = |direction: &str| {
+        let is_used = bot.number(&format!("Fly{direction}Weight")) > 0.0;
+        let [min, max] = ["Min", "Max"].map(|end| format!("Fly{direction}{end}Time"));
+        if is_used {
+            bot.range(&min, &max)
+        } else {
+            Range::default()
+        }
+    };
+    let speed = |direction: &str| {
+        let [switch, min, max] =
+            ["SpeedRandomize?", "Speed", "MaxSpeed"].map(|end| format!("Fly{direction}{end}"));
+        bot.switched_range(&switch, &min, &max).mean()
+    };
+    let pause = bot.flag("FlyPauseSwap");
+    Vertical {
+        flight: Flight {
+            up_speed: speed("Up"),
+            down_speed: speed("Down"),
+            up_acceleration: bot.number("FlyUpAcceleration"),
+            down_acceleration: bot.number("FlyDownAcceleration"),
+        },
+        swing: Swing {
+            there: time("Up"),
+            back: time("Down"),
+            pause: if pause {
+                bot.range("FlyPauseTimeMin", "FlyPauseTimeMax")
+            } else {
+                Range::default()
+            },
+        },
+    }
+}
+
+/// Something that happens to a bot.
+struct Event {
+    /// What starts it.
+    trigger: String,
+    /// What it does.
+    effect: String,
+    /// Time between two decisions of a timer.
+    interval: Range,
+    /// Chance of each decision.
+    chance: f64,
+    /// Strength, which may be negative. Every value between both is equally
+    /// likely.
+    power: Range,
+}
+
+impl Event {
+    /// Reads the event with a number.
+    fn read(bot: &Profile, number: usize) -> Self {
+        let key = |name: &str| format!("Event{name}_{number}");
+        let power = bot.signed(&key("PowerMin"));
+        let is_random = bot.flag(&format!("{}?", key("IsRandomized")));
+        Self {
+            trigger: bot.text(&key("Trigger")).to_ascii_uppercase(),
+            effect: bot.text(&key("Triggered")).to_ascii_uppercase(),
+            interval: bot.switched_range(
+                &format!("{}?", key("RandomizeInterval")),
+                &key("Interval"),
+                &key("IntervalMax"),
+            ),
+            chance: bot.number(&key("Chance")).min(1.0),
+            power: if is_random {
+                Range::new(power, bot.signed(&key("PowerMax")))
+            } else {
+                Range::new(power, power)
+            },
+        }
+    }
+
+    /// Returns the longest way up and the longest way down.
+    fn reach(&self) -> [f64; 2] {
+        [self.power.max, -self.power.min].map(|power| power.max(0.0))
+    }
+
+    /// Returns how a timer moves the bot up and down, if it does.
+    fn vertical(&self, bot: &Profile, movement: &Movement) -> Option<Vertical> {
+        let moves = self.trigger == "TIMER" && self.chance > 0.0 && self.reach() != [0.0; 2];
+        match self.effect.as_str() {
+            "FLY UP/DOWN" if moves => self.way(bot),
+            "JUMP (IN AIR)" if moves && movement.gravity == 0.0 => Some(self.push()),
+            _ => None,
+        }
+    }
+
+    /// Returns the movement of a bot that flies a way up or down at each event.
+    /// The next event waits until it is done.
+    fn way(&self, bot: &Profile) -> Option<Vertical> {
+        let speed = bot.number("FlyMovementSpeed");
+        let shortest = bot.number("MinimumDistanceThreshold");
+        let [there, back] = self.reach().map(|reach| {
+            let way = Range::new(shortest.min(reach), reach);
+            way.times(1.0 / speed.max(1.0))
+        });
+        (speed > 0.0).then_some(Vertical {
+            flight: Flight {
+                up_speed: speed,
+                down_speed: speed,
+                up_acceleration: EVENT_ACCELERATION,
+                down_acceleration: EVENT_ACCELERATION,
+            },
+            swing: Swing {
+                there,
+                back,
+                pause: Range::new(0.0, self.interval.max / self.chance),
+            },
+        })
+    }
+
+    /// Returns the movement of a bot that gets a push up or down at each event.
+    /// Nothing slows it down until the next one.
+    fn push(&self) -> Vertical {
+        let [up, down] = self.reach();
+        let both = up > 0.0 && down > 0.0;
+        let mean = |reach: f64| {
+            if both {
+                reach / 2.0
+            } else {
+                self.power.mean().abs().min(reach)
+            }
+        };
+        let time = Range::new(self.interval.min, self.interval.max / self.chance);
+        let used = |reach: f64| if reach > 0.0 { time } else { Range::default() };
+        Vertical {
+            flight: Flight {
+                up_speed: mean(up),
+                down_speed: mean(down),
+                up_acceleration: AT_ONCE,
+                down_acceleration: AT_ONCE,
+            },
+            swing: Swing {
+                there: used(up),
+                back: used(down),
+                pause: Range::default(),
+            },
+        }
+    }
+}

@@ -265,6 +265,46 @@ fn convert_writes_sce() {
     assert!(text.ends_with("valid, 0 warnings\n"), "{text}");
 }
 
+/// The files that a scenario needs may be in another folder, and converting works
+/// without them too.
+#[test]
+fn convert_finds_files_elsewhere() {
+    let input = write_file("away.sce", SCE);
+    let [weapon, character, bot, map, middle] = free_paths("away", "away.scen");
+    let (success, _, error) = run("convert", &[&input, &middle]);
+    assert!(success, "{error}");
+    let library = Path::new(env!("CARGO_TARGET_TMPDIR")).join("library");
+    let places = [
+        (weapon, "Weapons"),
+        (character, "Characters"),
+        (bot, "Bots"),
+        (map, "Maps"),
+    ];
+    for (file, folder) in places {
+        let folder = library.join(folder);
+        fs::create_dir_all(&folder).expect("the test folder is writable");
+        let name = file.file_name().expect("it is a file");
+        fs::rename(&file, folder.join(name)).expect("the file was written");
+    }
+    let output = free_path("home.sce");
+    let (success, text, error) = run("convert", &[&middle, &output]);
+    assert!(success, "{error}");
+    assert_eq!(text.matches("this file was not found").count(), 4, "{text}");
+    let option = Path::new("--files");
+    let output = free_path("home.sce");
+    let (success, text, error) = run("convert", &[&middle, &output, option, &library]);
+    assert!(success, "{error}");
+    assert!(!text.contains("this file was not found"), "{text}");
+    let output = free_path("home.sce");
+    let (success, _, error) = run("convert", &[&middle, &output, option, &middle]);
+    assert!(!success);
+    assert!(
+        error.ends_with("away.scen: this is not a folder\n"),
+        "{error}"
+    );
+    assert!(!output.exists());
+}
+
 /// The help lists every known game.
 #[test]
 fn help_lists_the_games() {

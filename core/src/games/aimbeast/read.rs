@@ -1,13 +1,17 @@
-//! Reads an Aimbeast scenario into the shared model, and reports every record
-//! that the model has no place for.
+//! Reads an Aimbeast scenario and the files that it names into the shared model,
+//! and reports every record that the model has no place for.
 //!
 //! Score rules and end conditions follow docs/aimbeast-decompiled-gaps.md,
 //! section 4. A record counts as a default if it has the value that a new
 //! scenario gets or that does nothing.
 
+use super::bots::read::{Entry, ReadBots, Rules, read_all};
+use super::files::Files;
 use super::format::{self, Tag, TagValue, Value};
-use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
-use crate::model::{Bots, Losses, Multipliers, Points, Scenario, Sourced};
+use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, map};
+use crate::games::FindFile;
+use crate::model::profiles::{Player, Range};
+use crate::model::{Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
 use crate::report::Report;
 use crate::settings::{Group, MissingKey, NOT_YET, Settings, parse_number};
 
@@ -23,6 +27,20 @@ const NUMBERS: [(&str, f64); 8] = [
     ("BotNumber", 1.0),
 ];
 
+/// Records that decide when a bot appears if there is a delay.
+const DELAY: [&str; 3] = [
+    "CustomSpawnDelay",
+    "CustomSpawnDelayMax",
+    "SkipFirstSpawnDelay?",
+];
+
+/// Records that change how the player moves.
+const PLAYER_MOVEMENT: [&str; 2] = ["GravityMultiplier", "DisablePlayerMovement?"];
+
+/// Most entries in the list of bots that are read. The longest known one has
+/// 188.
+const MOST_BOTS: usize = 1000;
+
 /// Every known record.
 static GROUPS: &[Group] = &[
     Group::in_model(&[
@@ -36,6 +54,13 @@ static GROUPS: &[Group] = &[
         ("Bots", ""),
         ("BotsWeight", "1"),
         ("BotNumber", ""),
+        ("BotsGroups", "1"),
+        ("SpawnInOrderBots?", "false"),
+        ("SpawningSystem", "NORMAL"),
+        ("CustomSpawnDelay?", "false"),
+        ("GravityMultiplier", "1"),
+        ("DisablePlayerMovement?", "false"),
+        ("RandomizeInitialPlayerSpawnPoint", "false"),
         ("ScorePerKill", "0"),
         ("ScorePerBodyHit", "0"),
         ("ScorePerHeadshot", "0"),
@@ -109,15 +134,11 @@ static GROUPS: &[Group] = &[
         &["CycleBotProfiles?"],
         "it has no effect without CycleBotProfiles?",
     ),
-    Group::left_out(
-        "spawn delays are not converted yet",
-        &[
-            ("CustomSpawnDelay?", "false"),
-            ("CustomSpawnDelay", "0.25"),
-            ("CustomSpawnDelayMax", "0.25"),
-            ("SkipFirstSpawnDelay?", "false"),
-        ],
-    )
+    Group::in_model(&[
+        ("CustomSpawnDelay", "0.25"),
+        ("CustomSpawnDelayMax", "0.25"),
+        ("SkipFirstSpawnDelay?", "false"),
+    ])
     .switched_by(
         &["CustomSpawnDelay?"],
         "it has no effect without CustomSpawnDelay?",
@@ -125,11 +146,9 @@ static GROUPS: &[Group] = &[
     Group::left_out(
         "how bots spawn is not converted yet",
         &[
-            ("SpawningSystem", "NORMAL"),
             ("Enable Spawn Bots Threshold?", "false"),
             ("Spawn Bots Threshold", "0"),
             ("SpawnInOrderID?", "false"),
-            ("SpawnInOrderBots?", "false"),
             ("DisableSpawnOverlapProtection?", "false"),
             ("SpawnOverlapProtectionDurationType", "TIME"),
             ("SpawnOverlapProtectionTime", "1"),
@@ -138,15 +157,6 @@ static GROUPS: &[Group] = &[
             ("SpawnOverlapProtectionBoxScale", "0"),
             ("SpawnOverlapProtectionRefreshBeforeSpawning?", "false"),
             ("SpawnCollisionHandling", "ALWAYS SPAWN, IGNORE COLLISIONS"),
-            ("BotsGroups", "1"),
-        ],
-    ),
-    Group::left_out(
-        "how the player moves and spawns is not converted yet",
-        &[
-            ("GravityMultiplier", "1"),
-            ("DisablePlayerMovement?", "false"),
-            ("RandomizeInitialPlayerSpawnPoint", "false"),
         ],
     ),
     Group::left_out(
@@ -166,7 +176,7 @@ static GROUPS: &[Group] = &[
         "it has no effect without EnableTimeCap?",
     ),
     Group::left_out(NOT_YET, &[("DisableThirdPerson?", "true")]),
-    Group::left_out("maps are not converted yet", &[("MapScale", "1")]),
+    Group::left_out("it has no effect in the game", &[("MapScale", "1")]),
     Group::left_out(
         "it only describes the scenario",
         &[
@@ -223,11 +233,12 @@ fn number_field(tags: &[Tag], name: &str) -> f64 {
     }
 }
 
-/// Reads a scenario into the model, and reports the records that the model has
-/// no place for.
+/// Reads a scenario and the files that it names into the model, and reports what
+/// the model has no place for.
 pub(super) fn read(
     scenario: &format::SaveObject,
     file_name: &str,
+    find_file: FindFile,
 ) -> Result<(Scenario, Report), MissingKey> {
     let records = scenario.records.iter();
     let pairs = records.map(|record| (record.name.to_string(), text_of(&record.value)));
@@ -237,7 +248,7 @@ pub(super) fn read(
     };
     let mut report = Report::default();
     source.settings.account_for_all(&mut report);
-    Ok((source.read(file_name, &mut report)?, report))
+    Ok((source.read(file_name, find_file, &mut report)?, report))
 }
 
 /// An Aimbeast scenario that is being read.
@@ -249,8 +260,13 @@ struct Source<'a> {
 }
 
 impl Source<'_> {
-    /// Reads the records that the model has.
-    fn read(&self, file_name: &str, report: &mut Report) -> Result<Scenario, MissingKey> {
+    /// Reads the records that the model has, and the files that they name.
+    fn read(
+        &self,
+        file_name: &str,
+        find_file: FindFile,
+        report: &mut Report,
+    ) -> Result<Scenario, MissingKey> {
         for key in ["TimeLimit", "TimeScale"] {
             self.value(key).ok_or(MissingKey(key))?;
         }
@@ -266,7 +282,7 @@ impl Source<'_> {
             kill_limit: self.kill_limit(),
             miss_limit: self.miss_limit(),
             player_lives: self.player_lives(),
-            points: self.points(report),
+            points: self.points(),
             multipliers: self.multipliers(report),
             character: self.name("CharacterProfile")?,
             map: self.name("Map")?,
@@ -274,7 +290,44 @@ impl Source<'_> {
             ..Scenario::default()
         };
         self.read_events(&mut scenario.points, &mut scenario.losses, report);
+        self.read_files(&mut scenario, &mut Files::new(find_file, report));
         Ok(scenario)
+    }
+
+    /// Reads the files of the player, the bots and the map.
+    fn read_files(&self, scenario: &mut Scenario, files: &mut Files) {
+        let mut player = characters::read(&scenario.character.value, files);
+        let gravity = self.settings.signed("GravityMultiplier");
+        let rules = Rules {
+            player: player.value.character.movement.clone(),
+            gravity,
+            only_headshots: scenario.points.only_headshots.value,
+            delay: self.spawn_delay(),
+        };
+        self.change_player(&mut player.value, gravity);
+        scenario.player = Some(player.with(&self.settings.sourced((), &PLAYER_MOVEMENT)));
+        let ReadBots {
+            kinds,
+            needs,
+            factors,
+        } = read_all(&self.entries(), &rules, files);
+        scenario.bots.value.kinds = kinds;
+        multiply(&mut scenario.points, &factors);
+        let key = "RandomizeInitialPlayerSpawnPoint";
+        let map = map::read::read(&scenario.map.value, files);
+        let map = map.convert(&needs, self.settings.flag(key));
+        scenario.geometry = Some(map.with(&self.settings.sourced((), &[key])));
+    }
+
+    /// Applies the rules of the scenario to the player's movement.
+    fn change_player(&self, player: &mut Player, gravity: f64) {
+        let movement = &mut player.character.movement;
+        movement.gravity *= gravity;
+        if self.settings.flag("DisablePlayerMovement?") {
+            movement.speed = 0.0;
+            movement.crouch_speed = 0.0;
+            movement.jump_speed = 0.0;
+        }
     }
 
     /// Returns the value of a record. The last one of repeated records counts.
@@ -334,13 +387,12 @@ impl Source<'_> {
         self.settings.sourced(ends.then_some(1.0), &[key])
     }
 
-    /// Reads what gives points, except for events. Aimbeast multiplies these
-    /// points by numbers of each bot.
-    fn points(&self, report: &mut Report) -> Points {
+    /// Reads what gives points, except for events.
+    fn points(&self) -> Points {
         let per_kill = self.settings.sourced_number("ScorePerKill");
         let key = "DivideByLifetime(ScorePerKill)";
         let by_lifetime = per_kill.value > 0.0 && self.settings.flag(key);
-        let points = Points {
+        Points {
             per_kill: if by_lifetime {
                 per_kill
             } else {
@@ -356,14 +408,7 @@ impl Source<'_> {
                 .sourced(self.settings.flag("OnlyHeadshot?"), &["OnlyHeadshot?"]),
             others: !self.settings.is_default("ScoringSystem"),
             ..Points::default()
-        };
-        let all = [&points.per_kill, &points.per_body_hit, &points.per_headshot];
-        if all.iter().any(|points| !points.sources.is_empty()) {
-            let reason = "Aimbeast multiplies the points by numbers in each bot's own file, which \
-                          are not applied yet";
-            report.add(&[], None, &[reason]);
         }
-        points
     }
 
     /// Reads points, which Aimbeast rounds each time that it adds them.
@@ -446,44 +491,160 @@ impl Source<'_> {
         }
     }
 
-    /// Reads the bots. Aimbeast chooses one for every spawn: by weight, or each
-    /// in turn. Without usable weights it is always the first one.
-    fn bots(&self) -> Result<Sourced<Bots>, MissingKey> {
-        let names = match self.value("Bots") {
+    /// Returns the names in the list of bots.
+    fn bot_names(&self) -> Vec<String> {
+        match self.value("Bots") {
             Some(Value::Strs(names)) => names.iter().map(format::FString::to_string).collect(),
             _ => Vec::new(),
-        };
-        let first = names.iter().find(|name| !name.is_empty());
-        let first = first.ok_or(MissingKey("Bots"))?;
+        }
+    }
+
+    /// Tells whether the bots appear in their order.
+    fn in_turn(&self) -> bool {
+        self.settings.flag("SpawnInOrderBots?")
+    }
+
+    /// Reads what the scenario says about the bots, without the bots themselves.
+    /// Aimbeast chooses one for every spawn.
+    fn bots(&self) -> Result<Sourced<Bots>, MissingKey> {
+        let names = self.bot_names();
+        if names.iter().all(String::is_empty) {
+            return Err(MissingKey("Bots"));
+        }
         let count = self.settings.number("BotNumber");
         let count = count.ok_or(MissingKey("BotNumber"))?;
+        let order = if self.in_turn() {
+            Order::InTurn
+        } else {
+            Order::Random
+        };
+        let bots = Bots {
+            count: count as i32,
+            kinds: Vec::new(),
+            order,
+        };
+        let is_delayed = self.settings.flag("CustomSpawnDelay?");
+        let mut keys = vec![
+            "Bots",
+            "BotsWeight",
+            "BotNumber",
+            "BotsGroups",
+            "SpawnInOrderBots?",
+            "SpawningSystem",
+            "CustomSpawnDelay?",
+        ];
+        if is_delayed {
+            keys.extend(DELAY);
+        }
+        let mut bots = self.settings.sourced(bots, &keys);
+        if names.len() > MOST_BOTS {
+            bots = bots.caveat("aimport reads at most 1000 bots");
+        }
+        if is_delayed && self.spawns_at_once() {
+            bots = bots.caveat("Aimbeast ignores the spawn delay if bots spawn instantly");
+        } else if is_delayed {
+            if !self.settings.flag("SkipFirstSpawnDelay?") {
+                bots = bots.caveat("bots also wait at the start of a run in Aimbeast");
+            }
+            if count > 1.0 {
+                let caveat = "Aimbeast waits for the delay before every spawn, one bot after the \
+                              other";
+                bots = bots.caveat(caveat);
+            }
+        }
+        Ok(bots)
+    }
+
+    /// Returns the bots in the list that appear, with their weights and the
+    /// numbers of their spawn points. Without usable weights it is always the
+    /// first one.
+    fn entries(&self) -> Vec<Entry> {
+        let in_turn = self.in_turn();
         let weights: &[f32] = match self.value("BotsWeight") {
             Some(Value::Floats(weights)) if weights.len() > 1 => weights,
             _ => &[],
         };
-        let in_turn = self.settings.flag("SpawnInOrderBots?");
-        let mut bots = Bots {
-            count: count as i32,
-            ..Bots::default()
+        let groups = match self.value("BotsGroups") {
+            Some(Value::Ints(groups)) => groups.as_slice(),
+            _ => &[],
         };
-        for (index, name) in names.iter().enumerate() {
-            let weight = weights.get(index).copied().unwrap_or_default();
-            let weight = if in_turn { 1.0 } else { weight };
-            if weight > 0.0 && weight.is_finite() && !name.is_empty() {
-                bots.add(name, f64::from(weight));
-            }
-        }
-        if bots.kinds.is_empty() {
-            bots.add(first, 1.0);
-        }
-        let several = bots.kinds.len() > 1;
-        let bots = self
-            .settings
-            .sourced(bots, &["Bots", "BotsWeight", "BotNumber"]);
-        Ok(if several {
-            bots.caveat("Aimbeast chooses a bot for every spawn, so the number of each bot varies")
+        let names = self.bot_names().into_iter().take(MOST_BOTS).enumerate();
+        let entries = names.map(|(index, name)| Entry {
+            name,
+            weight: if in_turn {
+                1.0
+            } else {
+                f64::from(weights.get(index).copied().unwrap_or_default())
+            },
+            group: groups.get(index).copied().unwrap_or(1),
+        });
+        let mut entries: Vec<_> = entries.filter(|entry| !entry.name.is_empty()).collect();
+        let is_usable = |entry: &Entry| entry.weight > 0.0 && entry.weight.is_finite();
+        if entries.iter().any(is_usable) {
+            entries.retain(is_usable);
         } else {
-            bots
-        })
+            entries.truncate(1);
+            entries.iter_mut().for_each(|entry| entry.weight = 1.0);
+        }
+        if in_turn {
+            entries
+        } else {
+            without_repeats(entries)
+        }
+    }
+
+    /// Tells whether bots appear without any delay.
+    fn spawns_at_once(&self) -> bool {
+        let system = self.settings.text("SpawningSystem");
+        system.eq_ignore_ascii_case("INSTANT")
+    }
+
+    /// Reads the time before each spawn.
+    fn spawn_delay(&self) -> Range {
+        if !self.settings.flag("CustomSpawnDelay?") || self.spawns_at_once() {
+            return Range::default();
+        }
+        self.settings
+            .range("CustomSpawnDelay", "CustomSpawnDelayMax")
+    }
+}
+
+/// Adds up the weights of entries for the same bot and spawn points.
+fn without_repeats(entries: Vec<Entry>) -> Vec<Entry> {
+    let mut merged: Vec<Entry> = Vec::new();
+    for entry in entries {
+        let is_same = |other: &&mut Entry| {
+            other.group == entry.group && other.name.eq_ignore_ascii_case(&entry.name)
+        };
+        match merged.iter_mut().find(is_same) {
+            Some(other) => other.weight += entry.weight,
+            None => merged.push(entry),
+        }
+    }
+    merged
+}
+
+/// Multiplies the points by the factors of the bots for a kill, a hit on the body
+/// and one on the head, if all bots have the same ones.
+fn multiply(points: &mut Points, factors: &[[f64; 3]]) {
+    let Some(first) = factors.first() else {
+        return;
+    };
+    let is_even = factors.iter().all(|factors| factors == first);
+    let all = [
+        &mut points.per_kill,
+        &mut points.per_body_hit,
+        &mut points.per_headshot,
+    ];
+    for (index, points) in all.into_iter().enumerate() {
+        if !is_even {
+            let caveat = "the bots have different factors for points, which are not converted yet";
+            points.caveats.push(caveat);
+        } else if first[index] != 1.0 {
+            points.value = (points.value * first[index]).round();
+            points
+                .caveats
+                .push("the bots' own factor for these points is included");
+        }
     }
 }

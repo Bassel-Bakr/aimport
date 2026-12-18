@@ -1,5 +1,5 @@
 //! Writes the player as a `.char` file, with a `.weap` file for the weapon
-//! (docs/aimbeast-sgo-format.md, sections 7 and 8).
+//! (docs/aimbeast-sgo-format.md, sections 7 and 8), and reads such files.
 
 use std::error::Error;
 
@@ -10,6 +10,10 @@ use super::schema::{CHARACTER, WEAPON};
 use crate::model::profiles::{Player, Weapon};
 use crate::model::{Scenario, Sourced};
 use crate::report::Report;
+
+mod read;
+
+pub(super) use read::read;
 
 /// Number that Aimbeast divides a spread by to get degrees.
 const SPREAD_PER_DEGREE: f64 = 20.0;

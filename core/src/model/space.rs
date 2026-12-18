@@ -204,6 +204,16 @@ impl Rotation {
         let pitch = front.z.clamp(-1.0, 1.0).asin().to_degrees();
         Self::from_degrees(0.0, pitch, front.y.atan2(front.x).to_degrees())
     }
+
+    /// Returns the roll, the pitch and the yaw in degrees that build this turn.
+    pub fn degrees(self) -> [f64; 3] {
+        let [front, right, _] = self.axes();
+        let pitch = front.z.clamp(-1.0, 1.0).asin().to_degrees();
+        let yaw = front.y.atan2(front.x).to_degrees();
+        let [_, level, up] = Self::from_degrees(0.0, pitch, yaw).axes();
+        let roll = (-right.dot(up)).atan2(right.dot(level)).to_degrees();
+        [roll, pitch, yaw]
+    }
 }
 
 /// A flat side of a convex body.
@@ -396,6 +406,35 @@ mod tests {
             let both = other.after(turn);
             assert_near(both.apply(point), other.apply(turn.apply(point)));
         }
+    }
+
+    /// The angles of a turn build it again, also if it looks straight up or down.
+    #[test]
+    fn turns_have_angles() {
+        for angles in [
+            [0.0, 0.0, 0.0],
+            [10.0, 20.0, 150.0],
+            [-100.0, 70.0, -20.0],
+            [170.0, -35.0, 100.0],
+            [30.0, 90.0, 40.0],
+            [0.0, -90.0, 0.0],
+            [180.0, 0.0, 180.0],
+        ] {
+            let turn = Rotation::from_degrees(angles[0], angles[1], angles[2]);
+            let [roll, pitch, yaw] = turn.degrees();
+            let rebuilt = Rotation::from_degrees(roll, pitch, yaw);
+            for axis in [X, Y, Z] {
+                assert!(
+                    (rebuilt.apply(axis) - turn.apply(axis)).length() < 1e-6,
+                    "{angles:?}"
+                );
+            }
+        }
+        let [roll, pitch, yaw] = Rotation::from_degrees(-100.0, 70.0, -20.0).degrees();
+        assert_near(
+            Point::new(roll, pitch, yaw),
+            Point::new(-100.0, 70.0, -20.0),
+        );
     }
 
     /// Only the tilt to a side is taken out of a direction.

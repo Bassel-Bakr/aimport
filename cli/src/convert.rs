@@ -5,10 +5,12 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::game_file::{GameFile, find_scenario_game};
+use crate::library::Library;
 
-/// Converts a file and returns the report. Other files that the new scenario
-/// needs are written next to it. None of them may exist yet.
-pub fn convert(input: &Path, output: &Path) -> Result<String, String> {
+/// Converts a file and returns the report. Files that the old scenario needs may
+/// also be in another folder. Those that the new one needs are written next to
+/// it. None of them may exist yet.
+pub fn convert(input: &Path, output: &Path, files: Option<&Path>) -> Result<String, String> {
     let target = find_scenario_game(output)?;
     find_scenario_game(input)?;
     let file = GameFile::load(input)?;
@@ -17,8 +19,14 @@ pub fn convert(input: &Path, output: &Path) -> Result<String, String> {
         let game = target.name();
         return Err(format!("{path}: the input is already for {game}"));
     }
+    if let Some(folder) = files.filter(|folder| !folder.is_dir()) {
+        return Err(format!("{}: this is not a folder", folder.display()));
+    }
+    let library = Library::new(file.game, input, files);
+    let find_file = |name: &_| library.find(name);
     let name = input.file_stem().unwrap_or_default().to_string_lossy();
-    let converted = aimport_core::convert::convert(file.game, target, &file.content, &name);
+    let converted =
+        aimport_core::convert::convert(file.game, target, &file.content, &name, &find_file);
     let (new, report) = converted.map_err(|error| format!("{}: {error}", input.display()))?;
     let parts = new.parts.into_iter();
     let parts = parts.map(|part| (output.with_file_name(part.file_name()), part.content));

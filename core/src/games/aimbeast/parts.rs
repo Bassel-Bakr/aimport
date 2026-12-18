@@ -6,19 +6,13 @@ use super::format::{Container, Record, SaveHeader, SaveObject, StructArray, Valu
 use super::presets::Preset;
 use super::schema::Class;
 use crate::games::Part;
+use crate::games::file_name::{is_allowed, is_device};
 
 /// Longest part of a scenario's name in the name of another file.
 const SCENARIO_CHARACTERS: usize = 100;
 
 /// Longest part of a profile's name in the name of its file.
 const PROFILE_CHARACTERS: usize = 80;
-
-/// Characters that Windows does not allow in file names.
-const FORBIDDEN: &str = "<>:\"/\\|?*";
-
-/// File names that Windows keeps for devices, whatever the extension is. The
-/// numbered ones are not here.
-const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
 
 /// A record's name and value.
 pub(super) type NamedValue = (&'static str, Value);
@@ -165,22 +159,13 @@ fn file_name(scenario: &str, profile: &str) -> String {
 fn shorten(name: &str, characters: usize) -> String {
     let name = name.trim().chars().take(characters);
     let name = name.map(|character| {
-        if FORBIDDEN.contains(character) || character.is_control() {
-            '_'
-        } else {
+        if is_allowed(character) {
             character
+        } else {
+            '_'
         }
     });
     name.collect::<String>().trim().to_owned()
-}
-
-/// Tells whether Windows takes a file name for a device.
-fn is_device(name: &str) -> bool {
-    let stem = name.split('.').next().unwrap_or_default();
-    let stem = stem.trim_end().to_uppercase();
-    let port = stem.strip_prefix("COM").or(stem.strip_prefix("LPT"));
-    let is_port = port.is_some_and(|port| port.chars().count() == 1);
-    is_port || DEVICES.contains(&stem.as_str())
 }
 
 /// Tests for the names of the files.

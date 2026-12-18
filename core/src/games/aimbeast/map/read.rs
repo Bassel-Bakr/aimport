@@ -1,0 +1,287 @@
+//! Reads the map of a scenario from a `.map` file.
+
+use std::collections::BTreeMap;
+
+use super::meshes::{is_simplified, parts};
+use super::spawns::{HALF_PLAYER, Room};
+use crate::games::aimbeast::files::{Files, Profile};
+use crate::games::aimbeast::format::{FString, Tag, TagValue, Value};
+use crate::games::aimbeast::schema::MAP;
+use crate::model::Sourced;
+use crate::model::map::{Area, Map, Obstacles, Solid, Spawn, SpawnGroup, Surface};
+use crate::model::mesh::Placement;
+use crate::model::space::{Point, Rotation};
+use crate::report::Report;
+use crate::settings::shorten;
+
+/// Most places that the bots may have together.
+const MOST_PLACES: usize = 100_000;
+
+/// How far in centimetres the game looks for the ground below a spawn point.
+const DEEPEST: f64 = 10_000.0;
+
+/// Reason for blocks whose shape or effect is not known.
+const UNKNOWN: &str = "aimport does not know what this block looks like or does";
+
+/// Reason for blocks with a negative size.
+const MIRRORED: &str = "a mirrored block is not converted yet";
+
+/// Reason for a player who would be partly in the ground.
+const RAISED: &str = "the spawn point is so low that the player is put on top of the ground";
+
+/// Things of a map that are not converted, with the reason.
+const LEFT_OUT: [(&str, &str); 4] = [
+    ("JumpPads", "jump pads are not converted yet"),
+    ("Teleporters", "teleporters are not converted yet"),
+    ("Containers", "containers of blocks are not converted yet"),
+    ("Image Planes", "it is only for decoration"),
+];
+
+/// A map before anything is known about the bots.
+pub(in crate::games::aimbeast) struct ReadMap {
+    /// Where the map comes from.
+    source: Sourced<()>,
+    /// Everything solid.
+    solids: Vec<Solid>,
+    /// Where the player can appear.
+    player_spawns: Vec<Spawn>,
+    /// Where bots can appear, with the number of those that do.
+    points: Vec<(Spawn, i32)>,
+}
+
+/// What a bot needs to appear.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(in crate::games::aimbeast) struct Need {
+    /// Number of the spawn points that it uses.
+    pub group: i32,
+    /// Half the height of its body if it appears on the ground.
+    pub on_ground: Option<f64>,
+}
+
+/// Reads a map. One that cannot be read is empty.
+pub(in crate::games::aimbeast) fn read(name: &str, files: &mut Files) -> ReadMap {
+    let profile = files.load(&MAP, &[], name);
+    let mut caveats = Vec::new();
+    let mut solids = Vec::new();
+    let mut left_out = BTreeMap::new();
+    for (objects, surface) in [
+        ("Objects", Surface::Wall),
+        ("InvisibleWalls", Surface::CharacterClip),
+    ] {
+        for (kind, place) in blocks(&profile, objects) {
+            match build(&kind, &place, surface) {
+                Ok(parts) => solids.extend(parts),
+                Err(reason) => *left_out.entry((shorten(&kind), reason)).or_default() += 1,
+            }
+            if is_simplified(&kind) {
+                caveats.push("some blocks become simpler ones that differ a little");
+            }
+        }
+    }
+    caveats.dedup();
+    for (objects, reason) in LEFT_OUT {
+        if let Some(Value::Structs(found)) = profile.value(objects)
+            && !found.elements.is_empty()
+        {
+            left_out.insert((objects.to_owned(), reason), found.elements.len());
+        }
+    }
+    report_left_out(&profile.source, &left_out, files.report);
+    let groups = match profile.value("AISpawnPointsGroups") {
+        Some(Value::Ints(groups)) => groups.as_slice(),
+        _ => &[],
+    };
+    let points = blocks(&profile, "AISpawnPoints").map(|(_, place)| spawn(&place));
+    let groups = groups.iter().copied().chain(std::iter::repeat(1));
+    ReadMap {
+        points: points.zip(groups).collect(),
+        player_spawns: blocks(&profile, "PSpawnPoints")
+            .map(|(_, place)| spawn(&place))
+            .collect(),
+        solids,
+        source: profile.sourced((), caveats),
+    }
+}
+
+/// Reports the things that are left out, with their number.
+fn report_left_out(
+    source: &str,
+    left_out: &BTreeMap<(String, &'static str), usize>,
+    report: &mut Report,
+) {
+    for ((name, reason), count) in left_out {
+        report.add(&[format!("{source}: {count} x {name}")], None, &[reason]);
+    }
+}
+
+/// Returns the kind of each block in a list, and where it is. Those without a
+/// place are left out.
+fn blocks<'a>(
+    profile: &'a Profile,
+    name: &str,
+) -> impl Iterator<Item = (String, Placement)> + use<'a> {
+    let classes = match profile.value(name) {
+        Some(Value::Strs(classes)) => classes.as_slice(),
+        _ => &[],
+    };
+    let transforms = match profile.value(&format!("{name}Transform")) {
+        Some(Value::Structs(transforms)) => transforms.elements.as_slice(),
+        _ => &[],
+    };
+    let blocks = classes.iter().zip(transforms);
+    blocks.map(|(class, transform)| (kind(class), placement(transform)))
+}
+
+/// Returns the name of a kind from the path of its class.
+fn kind(class: &FString) -> String {
+    let class = class.to_string();
+    let name = class.rsplit('/').next().unwrap_or_default();
+    name.split('.').next().unwrap_or_default().to_owned()
+}
+
+/// Reads a transform. Numbers that are missing or not usable are those of a
+/// block that is not moved, turned or stretched.
+fn placement(transform: &[Tag]) -> Placement {
+    let find = |name: &str| {
+        let mut tags = transform.iter();
+        let tag = tags.find(|tag| tag.name.to_string() == name);
+        tag.map(|tag| &tag.value)
+    };
+    let vector = |name: &str, default: f64| {
+        let axes = match find(name) {
+            Some(TagValue::Vector(axes)) if axes.iter().all(|axis| axis.is_finite()) => {
+                axes.map(f64::from)
+            }
+            _ => [default; 3],
+        };
+        Point::from(axes)
+    };
+    Placement {
+        position: vector("Translation", 0.0),
+        rotation: match find("Rotation") {
+            Some(TagValue::Quat(parts)) => rotation(parts.map(f64::from)),
+            _ => Rotation::default(),
+        },
+        scale: vector("Scale3D", 1.0),
+    }
+}
+
+/// Builds a turn from a quaternion of any length.
+fn rotation(parts: [f64; 4]) -> Rotation {
+    let length = parts.iter().map(|part| part * part).sum::<f64>().sqrt();
+    if !(length.is_finite() && length > 1e-6) {
+        return Rotation::default();
+    }
+    let [x, y, z, w] = parts.map(|part| part / length);
+    Rotation { x, y, z, w }
+}
+
+/// Returns where a spawn point is, and where it looks.
+fn spawn(place: &Placement) -> Spawn {
+    Spawn {
+        position: place.position,
+        rotation: place.rotation.upright(),
+    }
+}
+
+/// Builds the solids of a block.
+fn build(kind: &str, place: &Placement, surface: Surface) -> Result<Vec<Solid>, &'static str> {
+    let parts = parts(kind).ok_or(UNKNOWN)?;
+    if place.scale.axes().iter().any(|length| *length < 0.0) {
+        return Err(MIRRORED);
+    }
+    Ok(parts
+        .iter()
+        .map(|part| part.place(place, surface))
+        .collect())
+}
+
+impl ReadMap {
+    /// Builds the map for some bots. Those with the same needs share their
+    /// places, and bots without a spawn point of their own use all of them.
+    pub fn convert(self, bots: &[(String, Need)], uses_all: bool) -> Sourced<Map> {
+        let mut map = Map {
+            solids: self.solids,
+            player_spawns: self.player_spawns,
+            ..Map::default()
+        };
+        if !uses_all {
+            map.player_spawns.truncate(1);
+        }
+        let mut result = self.source;
+        let obstacles = map.obstacles();
+        for spawn in &mut map.player_spawns {
+            let raised = raise(*spawn, &obstacles);
+            if raised != *spawn && !result.caveats.contains(&RAISED) {
+                result = result.caveat(RAISED);
+            }
+            *spawn = raised;
+        }
+        let mut needs: Vec<(Need, SpawnGroup)> = Vec::new();
+        let mut left = MOST_PLACES;
+        for (name, need) in bots {
+            if let Some((_, group)) = needs.iter_mut().find(|(other, _)| other == need) {
+                if !group.bots.contains(name) {
+                    group.bots.push(name.clone());
+                }
+                continue;
+            }
+            let mut points = find(&self.points, |group| group == need.group);
+            if points.is_empty() && !self.points.is_empty() {
+                points = find(&self.points, |_| true);
+                result = result.caveat("some bots have no spawn point, so they use all of them");
+            }
+            if points.len() > left {
+                points.truncate(left);
+                result = result.caveat("the bots have too many spawn points, so some are left out");
+            }
+            left -= points.len();
+            if points.is_empty() {
+                continue;
+            }
+            let areas = points.iter().map(|spawn| area(spawn, *need, &obstacles));
+            let group = SpawnGroup {
+                bots: vec![name.clone()],
+                areas: areas.collect(),
+            };
+            needs.push((*need, group));
+        }
+        map.spawn_groups = needs.into_iter().map(|(_, group)| group).collect();
+        result.map(|()| map)
+    }
+}
+
+/// Returns the spawn points of some groups.
+fn find(points: &[(Spawn, i32)], is_wanted: impl Fn(i32) -> bool) -> Vec<Spawn> {
+    let points = points.iter().filter(|(_, group)| is_wanted(*group));
+    points.map(|(spawn, _)| *spawn).collect()
+}
+
+/// Moves a spawn point so far up that the player is not in the ground, if there is
+/// room.
+fn raise(mut spawn: Spawn, obstacles: &Obstacles) -> Spawn {
+    let Point { x, y, z } = spawn.position;
+    let room = Room::find(&obstacles.column(x, y), z, HALF_PLAYER);
+    if let Some((height, true)) = room.map(|room| room.fit(z, HALF_PLAYER)) {
+        spawn.position.z = height;
+    }
+    spawn
+}
+
+/// Returns where a bot appears at a spawn point: there, or on the ground below.
+fn area(spawn: &Spawn, need: Need, obstacles: &Obstacles) -> Area {
+    let mut position = spawn.position;
+    if let Some(half) = need.on_ground {
+        let column = obstacles.column(position.x, position.y);
+        let below = column.iter().rev().find(|solid| solid.min <= position.z);
+        let ground = below.map(|solid| solid.max.min(position.z));
+        if let Some(ground) = ground.filter(|ground| position.z - ground <= DEEPEST) {
+            position.z = ground + half;
+        }
+    }
+    Area {
+        position,
+        rotation: spawn.rotation,
+        size: Point::default(),
+    }
+}

@@ -1,5 +1,5 @@
 //! Writes the map of a scenario as a `.map` file (docs/aimbeast-sgo-format.md,
-//! section 9).
+//! section 9), and reads such files.
 //!
 //! The scale of a scenario's map has no effect in the game, so every block has
 //! its final size.
@@ -17,7 +17,11 @@ use blocks::{Block, INVISIBLE, build};
 use spawns::{Points, place_bots, place_player};
 
 mod blocks;
+mod meshes;
+pub(super) mod read;
 mod spawns;
+
+pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER};
 
 /// Scale of every spawn point in a known file.
 const MARKER_SCALE: f64 = 0.2;

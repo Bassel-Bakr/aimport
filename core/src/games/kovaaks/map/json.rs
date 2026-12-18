@@ -2,9 +2,10 @@
 
 use serde_json::Value;
 
-use super::meshes::{Part, Placement, is_simplified, parts};
+use super::meshes::{LENGTH, is_simplified, parts};
 use super::{Layout, Place, Teams};
 use crate::model::map::{Area, Surface};
+use crate::model::mesh::{Part, Placement};
 use crate::model::space::{Point, Rotation, bounds};
 use crate::settings::parse_signed;
 
@@ -25,7 +26,7 @@ pub(super) const DECORATION: &str = "it is only for decoration";
 pub(super) const TRANSPORT: &str = "teleporters and jump pads are not converted yet";
 
 /// Length in centimetres of a spawn volume in each direction.
-const VOLUME: f64 = 200.0;
+pub(in crate::games::kovaaks) const VOLUME: f64 = 200.0;
 
 /// Reads the objects of a map.
 pub(super) fn read(text: &str) -> Layout {
@@ -98,7 +99,8 @@ fn add_brush(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'st
         "DefaultNoCollision" => return Err("it stops nothing, so it is only for decoration"),
         _ => return Err(UNKNOWN),
     };
-    let placement = placement(object).ok_or(UNUSABLE)?;
+    let mut placement = placement(object).ok_or(UNUSABLE)?;
+    placement.scale = placement.scale * LENGTH;
     let mesh = object["mesh"].as_str().unwrap_or_default();
     let parts = match &object["procedural"] {
         Value::Null => parts(mesh).ok_or(UNKNOWN)?,

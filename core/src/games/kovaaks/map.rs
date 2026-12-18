@@ -14,8 +14,8 @@ use crate::model::{Bots, Sourced};
 use crate::report::Report;
 use crate::settings::{Settings, parse_number, shorten};
 
-mod json;
-mod meshes;
+pub(super) mod json;
+pub(super) mod meshes;
 mod reflex;
 
 /// The map's section, as a report shows it.
@@ -29,7 +29,7 @@ const MOST_PLACES: usize = 200_000;
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Layout {
     /// Everything that stops something.
-    solids: Vec<Solid>,
+    pub(super) solids: Vec<Solid>,
     /// Where characters can appear.
     places: Vec<Place>,
     /// Names of the objects that are left out, with the reason and how many
@@ -306,7 +306,7 @@ fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::{Game, kovaaks::Kovaaks};
+    use crate::games::{Game, find_nothing, kovaaks::Kovaaks};
     use crate::model::Scenario;
 
     /// A scenario with three bots, of which two share a character.
@@ -335,7 +335,7 @@ mod tests {
     fn read(objects: &[String]) -> Scenario {
         let file = format!("{SCENARIO}{{\"objects\":[{}]}}", objects.join(","));
         let (scenario, _) = Kovaaks
-            .read(file.as_bytes(), "Test")
+            .read(file.as_bytes(), "Test", &find_nothing)
             .expect("the test scenario is valid");
         scenario
     }

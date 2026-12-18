@@ -6,14 +6,12 @@
 
 use std::f64::consts::TAU;
 
-use crate::model::map::{Shape, Solid, Surface};
-use crate::model::space::{Point, Rotation, bounds};
+use crate::model::map::Shape;
+use crate::model::mesh::{Axis, Part};
+use crate::model::space::Point;
 
-/// Length in centimetres of most meshes.
-const LENGTH: f64 = 100.0;
-
-/// Smallest length of a solid. Some brushes are flat.
-const THINNEST: f64 = 1.0;
+/// Length in centimetres of most meshes, which the parts are measured in.
+pub(in crate::games::kovaaks) const LENGTH: f64 = 100.0;
 
 /// Number of steps of every staircase.
 const STEPS: u32 = 6;
@@ -34,102 +32,13 @@ const DOME_RINGS: [f64; 5] = [0.0, 0.18, 0.36, 0.54, 0.72];
 /// Square of the radius of a dome's inside.
 const DOME_INSIDE: f64 = 0.81;
 
-/// A simple part of a mesh, in lengths of 100 cm.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct Part {
-    /// Its shape.
-    shape: Shape,
-    /// Corner with the lowest distances.
-    low: Point,
-    /// Corner with the highest distances.
-    high: Point,
-    /// Which axis of the mesh each axis of the shape is.
-    axes: [usize; 3],
-}
-
-/// Where a brush is.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Placement {
-    /// Where the origin of its mesh is.
-    pub position: Point,
-    /// How it is turned.
-    pub rotation: Rotation,
-    /// How much longer than the mesh it is in each direction.
-    pub scale: Point,
-}
-
-impl Part {
-    /// Builds a part whose shape is not turned.
-    fn new(shape: Shape, low: [f64; 3], high: [f64; 3]) -> Self {
-        Self {
-            shape,
-            low: low.into(),
-            high: high.into(),
-            axes: [0, 1, 2],
-        }
-    }
-
-    /// Builds a round part that stands in the middle between two heights.
-    fn round(shape: Shape, radius: f64, bottom: f64, top: f64) -> Self {
-        Self::new(shape, [-radius, -radius, bottom], [radius, radius, top])
-    }
-
-    /// Builds the smallest convex body around some points.
-    pub fn convex(corners: &[Point]) -> Self {
-        let (low, high) = bounds(corners);
-        let middle = (low + high) * 0.5;
-        let share = |length: f64| if length > 0.0 { 1.0 / length } else { 0.0 };
-        let shares = Point::from((high - low).axes().map(share));
-        let corners = corners
-            .iter()
-            .map(|corner| (*corner - middle).scaled(shares));
-        let shape = Shape::Convex(corners.collect());
-        Self::new(shape, low.axes(), high.axes())
-    }
-
-    /// Builds a convex body with the same outline everywhere along one axis. The
-    /// outline has the distances along the two others, in their order.
-    fn extruded(axis: usize, outline: &[[f64; 2]]) -> Self {
-        let corners = [0.0, 1.0].into_iter().flat_map(|end| {
-            outline.iter().map(move |[one, other]| {
-                Point::from(match axis {
-                    0 => [end, *one, *other],
-                    1 => [*one, end, *other],
-                    _ => [*one, *other, end],
-                })
-            })
-        });
-        Self::convex(&corners.collect::<Vec<_>>())
-    }
-
-    /// Turns the shape in the same box.
-    fn turned(self, axes: [usize; 3]) -> Self {
-        Self { axes, ..self }
-    }
-
-    /// Places the part in a map.
-    pub fn place(&self, brush: &Placement, surface: Surface) -> Solid {
-        let scale = brush.scale * LENGTH;
-        let middle = (self.low + self.high) * 0.5;
-        let lengths = (self.high - self.low).scaled(scale).axes();
-        let axes = self.axes.map(|axis| Rotation::default().axes()[axis]);
-        Solid {
-            shape: self.shape.clone(),
-            position: brush.position + brush.rotation.apply(middle.scaled(scale)),
-            rotation: brush.rotation.after(Rotation::from_axes(axes)),
-            size: Point::from(self.axes.map(|axis| lengths[axis].max(THINNEST))),
-            surface,
-        }
-    }
-}
-
 /// Tells whether the parts of a mesh are not quite the same as the mesh.
 pub(super) fn is_simplified(mesh: &str) -> bool {
     SIMPLIFIED.contains(&mesh)
 }
 
 /// Returns the parts of a mesh, or nothing if its shape is not known.
-pub(super) fn parts(mesh: &str) -> Option<Vec<Part>> {
+pub(in crate::games::kovaaks) fn parts(mesh: &str) -> Option<Vec<Part>> {
     let full = |shape| Part::new(shape, [0.0; 3], [1.0; 3]);
     let pillar = |shape| Part::round(shape, 0.5, 0.0, 1.0);
     Some(match mesh {
@@ -141,18 +50,24 @@ pub(super) fn parts(mesh: &str) -> Option<Vec<Part>> {
         "Torus" => vec![Part::round(Shape::Tube(TORUS_HOLE), 0.5, -0.125, 0.125)],
         "Pipe" => {
             let (low, high) = ([-0.125, 0.0, -0.125], [0.125, 0.5, 0.125]);
-            vec![Part::new(Shape::Cylinder, low, high).turned([2, 0, 1])]
+            vec![Part::new(Shape::Cylinder, low, high).turned([Axis::Z, Axis::X, Axis::Y])]
         }
         "Concave" => vec![full(Shape::Cove)],
-        "RampConcave" => vec![full(Shape::Cove).turned([1, 2, 0])],
-        "RampConvex" => vec![full(Shape::Quarter).turned([1, 2, 0])],
+        "RampConcave" => vec![full(Shape::Cove).turned([Axis::Y, Axis::Z, Axis::X])],
+        "RampConvex" => vec![full(Shape::Quarter).turned([Axis::Y, Axis::Z, Axis::X])],
         "NarrowCapsule" => capsule(0.25),
         "WideCapsule" => capsule(0.5),
         "Dome" => dome(),
         "Hemisphere" => vec![half_ball(8)],
         "QuarterHemisphere" => vec![half_ball(2)],
         "StairsA" => steps(|low, high| Part::new(Shape::Box, [0.0, low, low], [1.0, 1.0, high])),
-        "StairsB" => steps(|low, high| Part::extruded(0, &[[low, low], [low, high], [high, high]])),
+        "StairsB" => steps(|low, high| {
+            Part::extruded(
+                Axis::X,
+                [0.0, 1.0],
+                &[[low, low], [low, high], [high, high]],
+            )
+        }),
         "StairsConvex" => steps(|low, high| {
             let radius = 1.0 - low;
             Part::new(Shape::Quarter, [0.0, 0.0, low], [radius, radius, high])
@@ -164,19 +79,19 @@ pub(super) fn parts(mesh: &str) -> Option<Vec<Part>> {
 /// Returns a mesh that has the same outline everywhere.
 fn wedge(mesh: &str) -> Option<Part> {
     let (axis, outline): (_, &[_]) = match mesh {
-        "Ramp" => (0, &[[0.0, 0.0], [0.0, 1.0], [1.0, 0.0]]),
-        "HalfRamp" => (0, &[[0.0, 0.0], [0.0, 1.0], [0.5, 1.0], [1.0, 0.0]]),
-        "DiagonalRamp" => (0, &[[0.0, 1.0], [0.5, 0.0], [0.5, 1.0], [1.0, 0.0]]),
-        "DoubleRamp" => (1, &[[-0.5, 0.0], [0.5, 0.0], [0.0, 1.0]]),
+        "Ramp" => (Axis::X, &[[0.0, 0.0], [0.0, 1.0], [1.0, 0.0]]),
+        "HalfRamp" => (Axis::X, &[[0.0, 0.0], [0.0, 1.0], [0.5, 1.0], [1.0, 0.0]]),
+        "DiagonalRamp" => (Axis::X, &[[0.0, 1.0], [0.5, 0.0], [0.5, 1.0], [1.0, 0.0]]),
+        "DoubleRamp" => (Axis::Y, &[[-0.5, 0.0], [0.5, 0.0], [0.0, 1.0]]),
         "Trim" => (
-            0,
+            Axis::X,
             &[[0.0, 0.0], [0.5, 0.0], [0.5, 0.25], [0.25, 0.5], [0.0, 0.5]],
         ),
-        "WedgeA" => (2, &[[-0.5, 0.0], [0.5, 0.0], [0.0, 1.0]]),
-        "WedgeB" => (2, &[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        "WedgeA" => (Axis::Z, &[[-0.5, 0.0], [0.5, 0.0], [0.0, 1.0]]),
+        "WedgeB" => (Axis::Z, &[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
         _ => return None,
     };
-    Some(Part::extruded(axis, outline))
+    Some(Part::extruded(axis, [0.0, 1.0], outline))
 }
 
 /// Returns a mesh that is a convex body with other sides.
@@ -302,7 +217,9 @@ fn half_ball(eighths: u32) -> Part {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::map::Map;
+    use crate::model::map::{Map, Surface};
+    use crate::model::mesh::Placement;
+    use crate::model::space::Rotation;
 
     /// A point as shares of the brush's lengths from its origin, and the heights
     /// between which the mesh is there.
@@ -423,7 +340,7 @@ mod tests {
         let brush = Placement {
             position: Point::new(1000.0, 2000.0, 300.0),
             rotation,
-            scale: Point::new(2.0, 4.0, 1.0),
+            scale: Point::new(2.0, 4.0, 1.0) * LENGTH,
         };
         let parts = parts(mesh).expect("the mesh is known");
         let solids = parts.iter().map(|part| part.place(&brush, Surface::Wall));
@@ -481,7 +398,7 @@ mod tests {
         let brush = Placement {
             position: Point::default(),
             rotation: Rotation::default(),
-            scale: Point::new(1.0, 0.0, 2.0),
+            scale: Point::new(1.0, 0.0, 2.0) * LENGTH,
         };
         let solid = parts("Cube").expect("a cube is known")[0].place(&brush, Surface::Wall);
         assert_eq!(solid.size, Point::new(100.0, 1.0, 200.0));

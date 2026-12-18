@@ -1,0 +1,335 @@
+//! Reads the bots from their `.bot` files.
+
+use std::collections::BTreeMap;
+
+use super::{
+    BODY_RADIUS, CAPSULE_LENGTH, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, SCORE_MULTIPLIERS,
+    SHORTEST,
+};
+use crate::games::aimbeast::files::{Files, Losses, Profile};
+use crate::games::aimbeast::map::read::Need;
+use crate::games::aimbeast::movement;
+use crate::games::aimbeast::presets::BOT_RECORDS;
+use crate::games::aimbeast::schema::BOT;
+use crate::model::profiles::{Bot, Character, Head, Hitbox, Movement, Range, Shape};
+use crate::model::{BotKind, Sourced};
+
+/// Radius that stands for the one of a human body.
+const HUMAN_RADIUS: f64 = 45.0;
+
+/// Height that stands for the one of a human body.
+const HUMAN_HEIGHT: f64 = 180.0;
+
+/// Records of a bot that the model has no place for.
+const LOSSES: Losses = &[
+    ("the bot does not blink yet", &["EnableBlink?"]),
+    ("the bot does not leap yet", &["EnableLeap?"]),
+    ("the bot does not shoot yet", &["CanShoot?"]),
+    (
+        "the bot does not jump several times in a row yet",
+        &["EnableMultipleJump?"],
+    ),
+    (
+        "the size of the bot does not change yet",
+        &["EnableSizeShifting?"],
+    ),
+    (
+        "how fast the bot can fall has no limit yet",
+        &["LimitTerminalVelocity?"],
+    ),
+    ("the bot is not slower or faster yet", &["TimeScale"]),
+    (
+        "the bot does not bump into others yet",
+        &["EnableBotCollisions?"],
+    ),
+    (
+        "the height at which the bot appears is not random yet",
+        &["RandomHeightFromGround?"],
+    ),
+];
+
+/// Records of a bot that only matter if it moves, and that the model has no place
+/// for.
+const MOVING_LOSSES: Losses = &[
+    (
+        "the bot always looks the same way in Aimbeast, so its directions do not follow the player",
+        &["LockRotationOnSpawn?"],
+    ),
+    (
+        "the bot does not need room above it to jump yet",
+        &["MinJumpCeilingClearance"],
+    ),
+];
+
+/// What the scenario says about all its bots.
+pub(in crate::games::aimbeast) struct Rules {
+    /// Movement of the player, which some bots copy.
+    pub player: Movement,
+    /// Factor of the gravity.
+    pub gravity: f64,
+    /// Whether hits on the body do nothing.
+    pub only_headshots: bool,
+    /// Time before each spawn.
+    pub delay: Range,
+}
+
+/// A bot in the list of a scenario.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::games::aimbeast) struct Entry {
+    /// Name of its file.
+    pub name: String,
+    /// How often it appears compared to the others.
+    pub weight: f64,
+    /// Number of the spawn points that it uses.
+    pub group: i32,
+}
+
+/// All bots of a scenario.
+#[derive(Debug, Default)]
+pub(in crate::games::aimbeast) struct ReadBots {
+    /// The bots in their order.
+    pub kinds: Vec<BotKind>,
+    /// What each kind needs to appear.
+    pub needs: Vec<(String, Need)>,
+    /// Factors of the points for a kill, a hit on the body and a hit on the head
+    /// of the bots that give any.
+    pub factors: Vec<[f64; 3]>,
+}
+
+/// A bot with what the scenario must know about its file.
+struct ReadBot {
+    /// The bot.
+    bot: Sourced<Bot>,
+    /// Half the height of its body if it appears on the ground below its spawn
+    /// point.
+    on_ground: Option<f64>,
+    /// Factors of the points for a kill, a hit on the body and a hit on the head.
+    factors: [f64; 3],
+}
+
+/// Reads all bots. One that uses several groups of spawn points becomes a kind
+/// for each of them.
+pub(in crate::games::aimbeast) fn read_all(
+    entries: &[Entry],
+    rules: &Rules,
+    files: &mut Files,
+) -> ReadBots {
+    let mut known: BTreeMap<String, ReadBot> = BTreeMap::new();
+    let mut all = ReadBots::default();
+    for Entry {
+        name,
+        weight,
+        group,
+    } in entries
+    {
+        let key = name.to_ascii_lowercase();
+        let found = known.entry(key).or_insert_with(|| {
+            let found = read(name, rules, files);
+            if found.bot.value.scores {
+                all.factors.push(found.factors);
+            }
+            found
+        });
+        let mut others = entries.iter();
+        let several =
+            others.any(|other| other.name.eq_ignore_ascii_case(name) && other.group != *group);
+        let name = &found.bot.value.character.name;
+        let name = if several {
+            format!("{name} (group {group})")
+        } else {
+            name.clone()
+        };
+        let need = Need {
+            group: *group,
+            on_ground: found.on_ground,
+        };
+        all.needs.push((name.clone(), need));
+        all.kinds.push(BotKind {
+            name,
+            weight: *weight,
+            profile: Some(found.bot.clone()),
+        });
+    }
+    all
+}
+
+/// Reads a bot.
+fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
+    let profile = files.load(&BOT, &BOT_RECORDS, name);
+    let mut caveats = profile.losses(LOSSES);
+    let mut movement = physics(&profile, rules);
+    let moves = movement::read(&profile, &mut movement, files, &mut caveats);
+    if !moves.patterns.is_empty() {
+        caveats.extend(profile.losses(MOVING_LOSSES));
+    }
+    let factors = SCORE_MULTIPLIERS.map(|key| profile.number(key));
+    let health = profile.number("Health");
+    let hitbox = hitbox(&profile, &mut caveats);
+    let is_on_ground = !profile.flag("SpawnInAir?") && !profile.flag("KeepSpawnHeightFromGround?");
+    let on_ground = is_on_ground.then_some(hitbox.height / 2.0);
+    let bot = Bot {
+        character: Character {
+            name: name.to_owned(),
+            hitbox: Hitbox {
+                only_headshots: rules.only_headshots,
+                ..hitbox
+            },
+            eye_height: 0.0,
+            health,
+            regeneration: regeneration(&profile, health),
+            invincible: profile.flag("Invincible?"),
+            movement,
+        },
+        patterns: moves.patterns,
+        patterns_in_order: moves.in_order,
+        pattern_time: moves.time,
+        respawn_delay: rules.delay,
+        is_helper: false,
+        scores: factors != [0.0; 3],
+    };
+    ReadBot {
+        bot: profile.sourced(bot, caveats),
+        on_ground,
+        factors,
+    }
+}
+
+/// Reads the shape and size of a bot.
+fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitbox {
+    let kind = profile.text("BotType").to_ascii_uppercase();
+    let switch = match kind.as_str() {
+        "SPHERE" => "SphereRandomRadius?",
+        "BOX" => "BoxRandomDimensions?",
+        "HUMAN" => "HumanRandomDimensions?",
+        _ => "CapsuleRandomDimensions?",
+    };
+    if profile.flag(switch) {
+        caveats.push("its size is the mean of the random ones in Aimbeast");
+    }
+    let size = |name: &str| {
+        let [min, max] = ["Min", "Max"].map(|end| format!("{name}{end}"));
+        profile.switched_range(switch, &min, &max).mean()
+    };
+    let body = |shape, radius, height| Hitbox {
+        shape,
+        radius,
+        height,
+        head: None,
+        only_headshots: false,
+    };
+    match kind.as_str() {
+        "SPHERE" => {
+            let radius = BODY_RADIUS * size("SphereRadius");
+            body(Shape::Sphere, radius, 2.0 * radius)
+        }
+        "BOX" => {
+            let [width, length] = ["BoxWidth", "BoxLength"].map(size);
+            if width != length {
+                caveats.push("its body gets the same length and width");
+            }
+            let radius = BODY_RADIUS * f64::midpoint(width, length);
+            body(Shape::Box, radius, 2.0 * BODY_RADIUS * size("BoxHeight"))
+        }
+        "HUMAN" => {
+            caveats.push("its human body becomes a cylinder of about the same size");
+            let scale = size("HumanBodyScale");
+            body(Shape::Cylinder, HUMAN_RADIUS * scale, HUMAN_HEIGHT * scale)
+        }
+        _ => capsule(profile, size, caveats),
+    }
+}
+
+/// Reads a capsule, which is a ball if it has no straight part.
+fn capsule(
+    profile: &Profile,
+    size: impl Fn(&str) -> f64,
+    caveats: &mut Vec<&'static str>,
+) -> Hitbox {
+    let width = size("CapsuleRadius");
+    let radius = CAPSULE_RADIUS * width;
+    let length = size("CapsuleHeight");
+    let is_ball = length as f32 <= SHORTEST as f32;
+    if !is_ball {
+        caveats.push("its body has round ends in Aimbeast");
+    }
+    let head_radius = HEAD_RADIUS * size("CapsuleHeadRadius");
+    let gap = profile.signed("CapsuleHeadVerticalOffset") * HEAD_STEP * width;
+    let has_head = !profile.flag("CapsuleHideHead?");
+    if has_head {
+        caveats.push("how high the head is above the body is an estimate");
+    }
+    Hitbox {
+        shape: if is_ball {
+            Shape::Sphere
+        } else {
+            Shape::Cylinder
+        },
+        radius,
+        height: 2.0 * radius
+            + if is_ball {
+                0.0
+            } else {
+                CAPSULE_LENGTH * length
+            },
+        head: has_head.then_some(Head {
+            radius: head_radius,
+            offset: gap + head_radius,
+        }),
+        only_headshots: false,
+    }
+}
+
+/// Reads how much health a bot gains in a second. One with a life time loses all
+/// of it until then.
+fn regeneration(profile: &Profile, health: f64) -> f64 {
+    let life = profile.number("LifeTime");
+    if profile.flag("LifeTime?") && life > 0.0 {
+        return -health / life;
+    }
+    let interval = profile.number("HealthRegenInterval");
+    if profile.flag("EnableHealthRegen?") && interval > 0.0 {
+        return profile.number("HealthRegenAmount") / interval;
+    }
+    0.0
+}
+
+/// Reads what moves or stops a bot. Some bots walk like the player, and those
+/// that keep the height of their spawn point float.
+fn physics(profile: &Profile, rules: &Rules) -> Movement {
+    let is_forced = profile.flag("ForceMaxAirAcceleration?");
+    let own = Movement {
+        speed: profile.number("MovementSpeed"),
+        crouch_speed: profile.number("MovementSpeed"),
+        acceleration: profile.number("MovementAcceleration"),
+        friction: profile.number("GroundFriction"),
+        braking_friction: profile.number("BrakingFriction"),
+        braking_deceleration: profile.number("BrakingDeceleration"),
+        air_control: if is_forced {
+            1.0
+        } else {
+            profile.number("AirControl")
+        },
+        gravity: if profile.flag("KeepSpawnHeightFromGround?") {
+            0.0
+        } else {
+            profile.number("GravityScale") * rules.gravity
+        },
+        jump_speed: profile.number("JumpVelocity"),
+        step_height: profile.number("MaxStepHeight"),
+        flight: None,
+        jetpack: None,
+    };
+    if !profile.flag("UseCharMovSettings?") {
+        return own;
+    }
+    let player = &rules.player;
+    Movement {
+        speed: player.speed,
+        crouch_speed: player.crouch_speed,
+        acceleration: player.acceleration,
+        friction: player.friction,
+        braking_friction: player.braking_friction,
+        braking_deceleration: player.braking_deceleration,
+        ..own
+    }
+}

@@ -13,10 +13,10 @@ use crate::model::profiles::{Player, Range};
 use crate::model::space::Point;
 
 /// Half the height of the player in centimetres.
-const HALF_PLAYER: f64 = 85.0;
+pub(in crate::games::aimbeast) const HALF_PLAYER: f64 = 85.0;
 
 /// How far the player's eyes are above the middle of the body.
-const EYE_HEIGHT: f64 = 75.0;
+pub(in crate::games::aimbeast) const EYE_HEIGHT: f64 = 75.0;
 
 /// Gap in centimetres between a character and what is above or below.
 const GAP: f64 = 2.0;
@@ -52,7 +52,7 @@ pub(super) struct Points {
 
 /// The free heights around a character.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Room {
+pub(super) struct Room {
     /// Top of what is below.
     ground: Option<f64>,
     /// Bottom of what is above.
@@ -63,7 +63,7 @@ impl Room {
     /// Finds the room between some solids for a body whose middle is at `z`, with
     /// half its height to each side. One that is partly in a solid is on top of
     /// it, but one that is deep inside has no room.
-    fn find(column: &[Range], z: f64, half: f64) -> Option<Self> {
+    pub fn find(column: &[Range], z: f64, half: f64) -> Option<Self> {
         let below = column.partition_point(|solid| solid.min <= z);
         let reaches_first = column.first().is_some_and(|solid| solid.min < z + half);
         let below = below.max(usize::from(reaches_first));
@@ -77,7 +77,7 @@ impl Room {
 
     /// Returns the height nearest to `z` for the middle of a body with half its
     /// height to each side, and whether the whole body fits there.
-    fn fit(self, z: f64, half: f64) -> (f64, bool) {
+    pub fn fit(self, z: f64, half: f64) -> (f64, bool) {
         let step = half + GAP;
         let lowest = self
             .ground

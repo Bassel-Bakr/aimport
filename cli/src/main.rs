@@ -3,6 +3,7 @@
 
 mod convert;
 mod game_file;
+mod library;
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -32,14 +33,23 @@ enum Command {
     /// Convert a scenario to another game and report what was lost.
     ///
     /// The extensions of both files choose the games. The session settings, the
-    /// score rules and the end conditions are converted. The player, the weapons,
-    /// the bots and the map are converted if both games can do that already.
+    /// score rules, the end conditions, the player, the weapons, the bots and the
+    /// map are converted.
+    ///
+    /// If the scenario needs other files, they are looked for next to it, in the
+    /// folders of its game next to that folder, in the folder of `--files` and in
+    /// the game's own folder if the scenario is in a Steam library. The report
+    /// lists those that are missing.
     Convert {
         /// The scenario file to read.
         input: PathBuf,
         /// The scenario file to write. Other files that it needs get similar
         /// names next to it. None of them may exist yet.
         output: PathBuf,
+        /// Another folder with files that the scenario needs. It may also be the
+        /// one that has the game's folders for them.
+        #[arg(long, value_name = "FOLDER")]
+        files: Option<PathBuf>,
     },
     /// Dump a file decoded.
     Inspect {
@@ -57,7 +67,11 @@ enum Command {
 /// code.
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
-        Command::Convert { input, output } => convert::convert(&input, &output),
+        Command::Convert {
+            input,
+            output,
+            files,
+        } => convert::convert(&input, &output, files.as_deref()),
         Command::Inspect { input } => inspect(&input),
         Command::Validate { input } => GameFile::load(&input).map(|file| report(&input, &file)),
     };

@@ -1,5 +1,5 @@
 //! Writes the bots as `.bot` files, with a `.lmp` file for each movement profile
-//! (docs/aimbeast-sgo-format.md, section 6).
+//! (docs/aimbeast-sgo-format.md, section 6), and reads such files.
 //!
 //! Distances and speeds are the same numbers in every Unreal Engine game. Sizes
 //! are factors of shapes whose real size comes from the game's own bot and its
@@ -13,8 +13,10 @@ use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
 use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
-use crate::model::{BotKind, Scenario, Sourced};
+use crate::model::{BotKind, Order, Scenario, Sourced};
 use crate::report::Report;
+
+pub(super) mod read;
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a
 /// box.
@@ -44,6 +46,14 @@ const FRAME: f64 = 0.02;
 
 /// Time in seconds after which a bot regains health again.
 const HEALTH_INTERVAL: f64 = 0.5;
+
+/// Records with the factors of the points for a kill, a hit on the body and a hit
+/// on the head.
+const SCORE_MULTIPLIERS: [&str; 3] = [
+    "KillScoreMultiplier",
+    "BodyHitScoreMultiplier",
+    "HeadshotScoreMultiplier",
+];
 
 /// Reason for bots that only help others, which the player cannot hit.
 const HELPER: &str = "Aimbeast has no bots that the player cannot hit, so this helper is left out";
@@ -103,7 +113,7 @@ pub(super) fn write<'a>(
         names,
         weights: kinds.iter().map(|kind| kind.weight as f32).collect(),
         count,
-        in_turn: bots.in_turn,
+        in_turn: bots.order == Order::InTurn,
         only_headshots,
         delay,
         kinds,
@@ -181,12 +191,7 @@ fn write_bot(
     records.extend(physics_records(&character.movement));
     records.extend(movement::write(&bot.value, parts, report, &mut reasons)?);
     if !bot.value.scores {
-        let multipliers = [
-            "KillScoreMultiplier",
-            "BodyHitScoreMultiplier",
-            "HeadshotScoreMultiplier",
-        ];
-        records.extend(multipliers.map(|name| (name, number(0.0))));
+        records.extend(SCORE_MULTIPLIERS.map(|name| (name, number(0.0))));
     }
     let name = parts.add(&BOT, name, &BOT_RECORDS, records)?;
     let target = format!("{name}.{}", BOT.extension);

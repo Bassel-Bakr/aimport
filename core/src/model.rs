@@ -9,6 +9,7 @@
 //! in [`profiles`].
 
 pub mod map;
+pub mod mesh;
 pub mod profiles;
 pub mod space;
 
@@ -201,8 +202,21 @@ pub struct Bots {
     /// The different bots, at least one. If they appear in turn, the same one may
     /// be there several times.
     pub kinds: Vec<BotKind>,
-    /// Whether the bots appear in their order instead of at random.
-    pub in_turn: bool,
+    /// Which bot appears next.
+    pub order: Order,
+}
+
+/// What decides which bot appears at the next spawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Order {
+    /// The same bot comes back each time, so there is always the same number of
+    /// each one.
+    #[default]
+    Fixed,
+    /// Every spawn picks a bot at random by its weight.
+    Random,
+    /// The bots follow each other in their order.
+    InTurn,
 }
 
 impl Bots {

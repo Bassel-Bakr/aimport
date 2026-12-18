@@ -1,5 +1,5 @@
 //! Writes how a bot moves: a `.lmp` file for each movement profile, and the
-//! records of the bot that all its profiles share.
+//! records of the bot that all its profiles share. It also reads them.
 
 use std::error::Error;
 
@@ -10,6 +10,10 @@ use super::schema::MOVEMENT;
 use crate::model::Sourced;
 use crate::model::profiles::{Bot, Jumps, Movement, Pattern};
 use crate::report::Report;
+
+mod read;
+
+pub(super) use read::read;
 
 /// Shortest time in seconds between two decisions to jump that a known file has.
 const SHORTEST_JUMP: f64 = 0.05;

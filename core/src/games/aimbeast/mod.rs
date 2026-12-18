@@ -3,7 +3,7 @@
 
 use std::error::Error;
 
-use super::{Game, NewScenario};
+use super::{FindFile, Game, NewScenario};
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};
 use crate::report::Report;
@@ -13,6 +13,7 @@ use schema::{CLASSES, Class, SCENARIO};
 
 mod bots;
 mod characters;
+mod files;
 pub mod format;
 mod map;
 mod movement;
@@ -55,7 +56,7 @@ impl Game for Aimbeast {
     /// Returns the extensions of bots, characters, weapons, movement profiles
     /// and maps.
     fn part_extensions(&self) -> &'static [&'static str] {
-        &["bot", "char", "weap", "lmp", "map"]
+        &["bot", "char", "weap", "lmp", "tds", "map"]
     }
 
     /// Decodes the file, which has no oddities if that works.
@@ -91,9 +92,33 @@ impl Game for Aimbeast {
         Ok(lines.join("\n"))
     }
 
-    /// Reads the settings. The file name is the scenario's name.
-    fn read(&self, file: &[u8], name: &str) -> Result<(Scenario, Report), Box<dyn Error>> {
-        Ok(read::read(&parse(file, &SCENARIO)?, name)?)
+    /// Returns the folders of bots, movement profiles, characters, maps and
+    /// weapons.
+    fn part_folders(&self) -> &'static [&'static str] {
+        &[
+            "Bots",
+            "Bots/LMP",
+            "Bots/TDS",
+            "Characters",
+            "Maps",
+            "Weapons",
+        ]
+    }
+
+    /// Returns the folder that has the files that come with the game.
+    fn installed_folder(&self) -> Option<&'static str> {
+        Some("common/Aimbeast/Aimbeast/Trainer")
+    }
+
+    /// Reads the settings, and the files of the bots, the player, the weapon and
+    /// the map. The file name is the scenario's name.
+    fn read(
+        &self,
+        file: &[u8],
+        name: &str,
+        find_file: FindFile,
+    ) -> Result<(Scenario, Report), Box<dyn Error>> {
+        Ok(read::read(&parse(file, &SCENARIO)?, name, find_file)?)
     }
 
     /// Writes a file with all settings, and files for the player, the weapon and

@@ -48,7 +48,9 @@ impl Class {
 }
 
 /// Every known class.
-pub static CLASSES: [&Class; 6] = [&SCENARIO, &BOT, &CHARACTER, &WEAPON, &MOVEMENT, &MAP];
+pub static CLASSES: [&Class; 7] = [
+    &SCENARIO, &BOT, &CHARACTER, &WEAPON, &MOVEMENT, &RECORDING, &MAP,
+];
 
 /// Scenarios.
 pub static SCENARIO: Class = Class {
@@ -687,6 +689,57 @@ pub static MOVEMENT: Class = Class {
             ],
         ),
         (Kind::Int, &["JumpMaxCount"]),
+    ],
+};
+
+/// Recorded movement of bots. The times are the seconds from the start at which
+/// each action begins.
+pub static RECORDING: Class = Class {
+    extension: "tds",
+    path: "/Game/Aimbeast/SGOs/TDS.TDS_C",
+    properties: &[
+        (
+            Kind::Float,
+            &[
+                "JumpChance",
+                "CrouchChance",
+                "CrouchMinTime",
+                "CrouchMaxTime",
+                "TotalTimeRecorded",
+                "IdleChance",
+                "IdleMinTime",
+                "IdleMaxTime",
+                "GameVersion",
+            ],
+        ),
+        (
+            Kind::Floats,
+            &[
+                "A_Idle_Times",
+                "A_Right_Times",
+                "A_Left_Times",
+                "A_Forward_Times",
+                "A_Backwards_Times",
+                "A_Right_Forward_Times",
+                "A_Left_Forward_Times",
+                "A_Right_Backwards_Times",
+                "A_Left_Backwards_Times",
+            ],
+        ),
+        (
+            Kind::Strs,
+            &[
+                "A_Idle_Actions",
+                "A_Right_Actions",
+                "A_Left_Actions",
+                "A_Forward_Actions",
+                "A_Backwards_Actions",
+                "A_Right_Forward_Actions",
+                "A_Left_Forward_Actions",
+                "A_Right_Backwards_Actions",
+                "A_Left_Backwards_Actions",
+            ],
+        ),
     ],
 };
 
