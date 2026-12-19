@@ -48,7 +48,7 @@ const HALF: &str =
 const NO_PUSH: &str = "a push lifts a bot into the air, where it would slide away or could not jump, so these hits do not push any";
 
 /// Reason for a weapon whose pushes would let a bot drift that floats and stands still.
-const NEXT_BOT: &str = "a push would also move the next bot, and nothing stops one that floats, so these hits do not push any";
+const NEXT_BOT: &str = "a push would also move the next bot, and nothing stops one that floats and stands still, so these hits do not push any";
 
 /// Reason for a bot that gets full control in the air.
 const FREE: &str =
@@ -139,11 +139,12 @@ fn only_walks(bot: &Bot) -> bool {
 }
 
 /// Tells whether a bot stays at its place in the air, where nothing would stop it. One that cannot
-/// speed up there does too, whatever its movement profiles are.
+/// speed up there does too, whatever its movement profiles are, and one that waits for a hit does
+/// until then.
 fn hovers(bot: &Bot) -> bool {
     let movement = &bot.character.movement;
     let steers = bot.moves_level() && movement.acceleration * movement.air_control > 0.0;
-    movement.floats() && !steers && !bot.moves_up()
+    movement.floats() && (bot.waits || !steers && !bot.moves_up())
 }
 
 /// How the hits of a weapon push the bots of a scenario.

@@ -93,7 +93,7 @@ pub struct Target {
     /// Speed in centimetres per second that a hit of a projectile adds to it along the way of the
     /// shot, while it is on the ground and while it is in the air. It is 0 if the hit kills it.
     pub push: [f64; 2],
-    /// Whether it floats and cannot move by itself.
+    /// Whether it floats and cannot move by itself, at least until something hits it.
     pub hovers: bool,
 }
 

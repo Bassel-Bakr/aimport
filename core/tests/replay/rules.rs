@@ -528,7 +528,7 @@ fn judge_blast(old: Projectile, new: Projectile) -> Vec<Finding> {
 }
 
 /// Compares how hard a hit of a projectile pushes each bot that survives it. In Aimbeast, the push
-/// of the last hit also moves the next bot, which never stops if it floats and cannot move by itself.
+/// of the last hit also moves the next bot, which does not stop if it floats and cannot move by itself.
 /// So no hit may push if there is such a bot.
 fn judge_pushes(before: &World, after: &World) -> Vec<Finding> {
     let mut found = Vec::new();

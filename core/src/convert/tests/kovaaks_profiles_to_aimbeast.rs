@@ -2635,7 +2635,8 @@ const HALF: &str = "so it is only half as hard";
 const NO_PUSH: &str = "where it would slide away or could not jump, so these hits do not push any";
 
 /// Part of the reason for a push that is left out because of a bot that floats and stands still.
-const NEXT_BOT: &str = "a push would also move the next bot, and nothing stops one that floats";
+const NEXT_BOT: &str =
+    "a push would also move the next bot, and nothing stops one that floats and stands still";
 
 /// A bot that jumps again as soon as it lands.
 const ALWAYS_JUMPS: &str = "JumpFrequency=0.5\nMinJumpTime=0.00001\nMaxJumpTime=0.0001";
@@ -2911,6 +2912,23 @@ fn knockback_ignores_helpers() {
     let settings = "InvincibleBots=true\nAddedBots=A.bot;B.bot";
     let files = convert(settings, &sections);
     assert_knockback(&files, 0.08, &[HALF], "a target and a helper");
+}
+
+/// A bot that waits for a hit stands still until then, so a push would let it drift if it floats.
+#[test]
+fn knockback_ends_if_a_floating_bot_waits() {
+    for (body, expected, reason) in [
+        ("Gravity=0", 0.0, NEXT_BOT),
+        ("IsFlyer=true", 0.0, NEXT_BOT),
+        ("", 0.08, HALF),
+    ] {
+        let body = format!("DamageKnockbackFactor=8\n{body}");
+        let sections = with(PROFILES, "Body", &body);
+        let sections = with(&sections, "A", "StandStillUntilHurt=true");
+        let sections = with(&sections, "Dodge", "ToggleLeftRight=true");
+        let files = convert("", &with(&sections, "Gun", PUSHING));
+        assert_knockback(&files, expected, &[reason], &body);
+    }
 }
 
 /// Nothing changes how hard a hit pushes between two files of the same game.

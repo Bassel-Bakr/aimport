@@ -534,7 +534,8 @@ impl Judge<'_> {
             is_helper: is_mate || !counts && is_invincible,
             places: places.collect(),
             push: push.map(|speed| if survives { speed * factor } else { 0.0 }),
-            hovers: floats(character) && !can_steer(character),
+            hovers: floats(character)
+                && (flag(bot, "StandStillUntilHurt") || !can_steer(character)),
             hits: hits(damage),
             head_hits: hits(self.damage[1]),
             hit_points: points(number(top, "ScorePerHit") + per_damage * damage),
