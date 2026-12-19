@@ -5,7 +5,7 @@ use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::DODGE;
 use crate::model::Sourced;
-use crate::model::profiles::{Change, Held, Jumps, Pattern, Range, Reaction, Swing};
+use crate::model::profiles::{Change, Crouching, Held, Jumps, Pattern, Range, Reaction, Swing};
 use crate::report::Report;
 
 /// Largest difference between two times that count as the same, as a share of the
@@ -60,8 +60,20 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
             reasons.push("KovaaKs has no pause between the movement ahead and back");
         }
     }
-    if let Some(swing) = pattern.upward.or(pattern.jumps.and_then(turns)) {
+    let jumps = pattern.jumps.map(|it| (it.interval, it.held));
+    let keys = jumps.or(pattern.crouching.map(|it| (it.interval, it.held)));
+    if let Some(swing) = pattern.upward.or(keys.and_then(turns)) {
         pairs.extend(upward(&swing, reasons));
+    }
+    if let Some(Crouching {
+        interval,
+        held: Held::ByChance(chance),
+        ..
+    }) = pattern.crouching
+    {
+        let keys = ["CrouchOnGroundFrequency", "CrouchInAirFrequency"];
+        pairs.extend(keys.map(|key| (key, format_number(chance))));
+        pairs.extend(range(["MinCrouchTime", "MaxCrouchTime"], interval));
     }
     if let Some(Jumps {
         interval,
@@ -143,12 +155,12 @@ fn at_hits(reaction: Reaction, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
 }
 
 /// Returns the times of a bot that holds its keys for jumping and crouching in turns.
-fn turns(jumps: Jumps) -> Option<Swing> {
-    match jumps.held {
+fn turns((interval, held): (Range, Held)) -> Option<Swing> {
+    match held {
         Held::ByChance(_) => None,
         Held::InTurns { pause } => Some(Swing {
-            there: jumps.interval,
-            back: jumps.interval,
+            there: interval,
+            back: interval,
             pause,
         }),
     }

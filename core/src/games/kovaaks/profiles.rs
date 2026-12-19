@@ -3,12 +3,12 @@
 
 use std::collections::BTreeSet;
 
-use super::OUT_OF_REACH;
 use super::format::{Line, Section};
 use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
 use super::map::is_mate;
 use super::read::split_extension;
 use super::rise::Rise;
+use super::{OUT_OF_REACH, crouching};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, Directions, FARTHEST, Falloff, Flight, Head, Held, Hitbox,
     Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push, Range,
@@ -326,7 +326,8 @@ impl<'a> Profiles<'a> {
         let body = self.body(body_name, &found.sources);
         let key = "InvincibleBots";
         let invincible = top.sourced(top.flag(key) || body.value.flag(key), &[key]);
-        let character = character(body_name, &body.value, invincible.value);
+        let mut character = character(body_name, &body.value, invincible.value);
+        let patterns = self.patterns(&found, &body.value, &mut character);
         let is_mate = is_mate(top, self, name);
         let teams = ["PlayerTeam", "BotTeams"];
         let teams = top.sourced((), if is_mate { &teams } else { &[] });
@@ -336,7 +337,7 @@ impl<'a> Profiles<'a> {
         let radius = body.value.number("BlockedSpawnRadius").unwrap_or_default();
         let is_inverted = body.value.flag("InvertBlockedSpawn");
         let bot = Bot {
-            patterns: self.patterns(&found, &body.value, &character.movement),
+            patterns,
             character,
             patterns_in_order: !profile.flag("RandomizeDodgeProfiles"),
             pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
@@ -366,12 +367,13 @@ impl<'a> Profiles<'a> {
             .collect()
     }
 
-    /// Reads the movement patterns of a bot, or none if it never moves.
+    /// Reads the movement patterns of a bot, or none if it neither moves nor crouches. One that
+    /// crouches with all of them always has the speed for that.
     fn patterns(
         &self,
         bot: &Sourced<Settings>,
         body: &Settings,
-        movement: &Movement,
+        character: &mut Character,
     ) -> Vec<Sourced<Pattern>> {
         if bot.value.flag("NoDodging") {
             return Vec::new();
@@ -380,8 +382,21 @@ impl<'a> Profiles<'a> {
         let changes = entries.len() > 1;
         let patterns = entries.into_iter().map(|(name, weight)| {
             let found = self.find(&DODGE, name, &bot.sources);
-            let pattern = pattern(name, weight, &found.value, movement);
+            let pattern = pattern(name, weight, &found.value, &character.movement);
+            (found, pattern)
+        });
+        let patterns: Vec<_> = patterns.collect();
+        let is_constant = |(found, pattern): &(Sourced<Settings>, Pattern)| {
+            crouching::is_constant(&found.value, body, pattern.jumps.is_some())
+        };
+        if !patterns.is_empty() && patterns.iter().all(is_constant) {
+            crouching::slow_down(&mut character.movement, body);
+        }
+        let patterns = patterns.into_iter().map(|(found, pattern)| {
+            let jumps = pattern.jumps.is_some();
+            let (crouching, losses) = crouching::read(&found.value, body, character, jumps);
             let pattern = Pattern {
+                crouching,
                 time: pattern.time.filter(|_| changes),
                 reaction: pattern
                     .reaction
@@ -394,11 +409,14 @@ impl<'a> Profiles<'a> {
                 is_unknown.then_some(UNKNOWN_RESET),
             ];
             let found = found.map(|_| pattern);
-            caveats.into_iter().flatten().fold(found, Sourced::caveat)
+            let caveats = caveats.into_iter().flatten().chain(losses);
+            caveats.fold(found, Sourced::caveat)
         });
         let mut patterns: Vec<_> = patterns.collect();
-        let mut vertical = patterns.iter().map(|pattern| &pattern.value);
-        if movement.speed == 0.0 && vertical.all(|p| p.jumps.is_none() && p.upward.is_none()) {
+        let mut others = patterns.iter().map(|pattern| &pattern.value);
+        let is_still =
+            |it: &Pattern| it.jumps.is_none() && it.upward.is_none() && it.crouching.is_none();
+        if character.movement.speed == 0.0 && others.all(is_still) {
             patterns.clear();
         }
         patterns
@@ -648,6 +666,7 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
         ),
         upward: movement.flight.and_then(|_| upward(profile)),
         jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
+        crouching: None,
         distance: keeps_distance.then_some(distance),
         turns: reset(profile) == "EverySpawn",
         wall_delay: wall_delay(profile),
@@ -733,7 +752,7 @@ fn jumps(profile: &Settings) -> Option<Jumps> {
 }
 
 /// Reads the times of a bot that holds its keys for jumping and crouching in turns.
-fn turns(profile: &Settings) -> Option<Swing> {
+pub(super) fn turns(profile: &Settings) -> Option<Swing> {
     let time = profile.range("ToggleUpDownMinTime", "ToggleUpDownMaxTime");
     profile.flag("AlterateJumpCrouchInput").then(|| Swing {
         there: time,
@@ -742,19 +761,12 @@ fn turns(profile: &Settings) -> Option<Swing> {
     })
 }
 
-/// Says what is lost of how a bot crouches or flies up and down. The same
-/// settings decide both.
+/// Says what is lost of how a bot flies up and down, if it flies.
 fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'static str> {
     let is_used = |key| !profile.is_default(key);
-    let goes_down = is_used("CrouchInAirFrequency");
     let in_turns = profile.flag("AlterateJumpCrouchInput");
-    if !body.flag("IsFlyer") {
-        let presses = in_turns || goes_down || is_used("CrouchOnGroundFrequency");
-        let crouches = body.flag("CanCrouch") && presses;
-        return crouches.then_some("crouching is not converted yet");
-    }
-    match (is_used("JumpFrequency"), goes_down) {
-        _ if in_turns => None,
+    match (is_used("JumpFrequency"), is_used("CrouchInAirFrequency")) {
+        _ if in_turns || !body.flag("IsFlyer") => None,
         (true, true) => Some("it flies up and down in turn instead of by chance"),
         (false, false) => None,
         _ => Some("a bot that only flies up or only down stays at its height"),

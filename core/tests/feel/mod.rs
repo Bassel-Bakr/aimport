@@ -92,10 +92,29 @@ const DISTANCE: Kind = Kind {
     words: &[],
 };
 
-/// Highest speed of a target in one of the directions that it takes.
+/// Height of a target while it crouches, with the pattern that makes it lowest.
+const CROUCHED: Kind = Kind {
+    name: "height of a target while it crouches (cm)",
+    words: &["does not crouch", "while it crouches"],
+};
+
+/// Highest speed of a target in one of the directions that it takes, also while it crouches.
 const SPEED: Kind = Kind {
     name: "highest speed of a target (cm/s)",
-    words: &["every direction", "how far it moves", "flight", "jetpack"],
+    words: &[
+        "every direction",
+        "how far it moves",
+        "flight",
+        "jetpack",
+        "mean of its speeds",
+    ],
+};
+
+/// Mean speed of a target while it moves to a side, ahead or back, with the time in which it
+/// crouches.
+const MEAN_SPEED: Kind = Kind {
+    name: "mean speed of a target (cm/s)",
+    words: &["every direction", "at most 10"],
 };
 
 /// Hits that a target survives, and the last one. They are endless if nothing kills it.
@@ -287,11 +306,55 @@ fn target(
         (SIZE, angle(hitbox.height / 2.0)),
         (HITS, hits(scenario, bot)),
     ];
+    let crouches = bot.patterns.iter().filter_map(|it| it.value.crouching);
+    let lowest = crouches.clone().map(|it| it.height).fold(1.0, f64::min);
+    facts.push((CROUCHED, hitbox.height * lowest));
+    let fastest = crouches.map(|it| it.speed).fold(1.0, f64::max);
+    let moves = f64::from(bot.moves_level());
     let level = drift::speeds(&bot.character.movement, ways).into_iter();
-    let level = level.map(|(_, speed)| speed * f64::from(bot.moves_level()));
+    let level = level.map(|(_, speed)| speed * fastest * moves);
     let speeds = level.chain(upright_speeds(bot));
-    facts.extend(speeds.map(|speed| (SPEED, speed * scenario.time_scale.value)));
+    let speeds = speeds.map(|speed| (SPEED, speed));
+    let speeds = speeds.chain([(MEAN_SPEED, mean_speed(bot) * moves)]);
+    facts.extend(speeds.map(|(kind, speed)| (kind, speed * scenario.time_scale.value)));
     facts
+}
+
+/// Returns the mean speed of a bot in the directions that its patterns take, by how long it does.
+/// Those that only lead back to its distance from the player count if there are no others.
+fn mean_speed(bot: &Bot) -> f64 {
+    let movement = &bot.character.movement;
+    let speeds = bot.patterns.iter().flat_map(|pattern| {
+        let pattern = &pattern.value;
+        let is_diagonal = pattern.sideways.is_some();
+        let [level, ahead, back] = pattern.shares();
+        let directions = movement.directions;
+        let back_factor = if is_diagonal {
+            directions.back_sideways
+        } else {
+            directions.back
+        };
+        let ways = [
+            (directions.sideways, level.filter(|_| is_diagonal)),
+            (1.0, ahead),
+            (back_factor, back),
+        ];
+        let part = movement.speed * pattern.mean_speed();
+        let weight = bot.share(pattern);
+        let ways = ways.into_iter();
+        ways.filter_map(move |(factor, share)| Some((part * factor, share? * weight)))
+    });
+    let speeds: Vec<_> = speeds.collect();
+    let total: f64 = speeds.iter().map(|(_, weight)| weight).sum();
+    if total > 0.0 {
+        speeds
+            .iter()
+            .map(|(speed, weight)| speed * weight)
+            .sum::<f64>()
+            / total
+    } else {
+        mean(speeds.iter().map(|(speed, _)| *speed))
+    }
 }
 
 /// Returns the mean of some numbers, or 0 if there are none.

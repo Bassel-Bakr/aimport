@@ -685,10 +685,252 @@ fn jumps_are_converted() {
     let weak = with(&weak, "Body", "JumpVelocityMin=0\nJumpVelocityMax=0");
     let files = convert("", &weak);
     files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
-    let crouching = with(PROFILES, "Dodge", "CrouchOnGroundFrequency=1");
-    let files = convert("", &with(&crouching, "Body", "CanCrouch=true"));
-    let reason = "crouching is not converted yet";
+}
+
+/// A dodge profile with which a bot crouches for about a third of its time.
+const CROUCHES: &str = "CrouchOnGroundFrequency=0.35\nCrouchInAirFrequency=0.35\n\
+                        MinCrouchTime=0.3\nMaxCrouchTime=0.6";
+
+/// A body that has two fifths of its speed and is lower while it crouches.
+const LOW: &str = "CanCrouch=true\nCanCrouchInAir=true\nCanJumpFromCrouch=true\n\
+                   MaxCrouchSpeed=200\nCrouchHeightModifier=0.8\nCrouchAnimationSpeed=100";
+
+/// Part of the reason for a bot whose single times of crouching differ.
+const TIMES: &str = "as often and as long on average";
+
+/// Part of the reason for a bot that does not crouch in the new scenario.
+const MEAN_SPEED: &str = "so it always has the mean of its speeds";
+
+/// Converts a bot with these settings of its body and of its dodge profile.
+fn convert_croucher(body: &str, dodge: &str) -> Files {
+    convert("", &with(&with(PROFILES, "Dodge", dodge), "Body", body))
+}
+
+/// A bot that decides again after each interval whether it crouches gets the timer, the chance and
+/// the time that lead to the same mean times. Its round ends stay, so the part between them loses
+/// all of the height.
+#[test]
+fn crouching_is_converted() {
+    let often = "CrouchOnGroundFrequency=0.5\nMinCrouchTime=0.25\nMaxCrouchTime=0.25";
+    let short = "CrouchOnGroundFrequency=0.5\nMinCrouchTime=0.01\nMaxCrouchTime=0.01";
+    for (dodge, timer, chance, time) in [
+        (CROUCHES, 0.053_121_633, 0.040_683_964, 0.551_216_3),
+        (often, 0.053_694_468, 0.103_258_593, 0.342_166_8),
+        (short, 0.048, 0.4, 0.068),
+    ] {
+        let files = convert_croucher(LOW, dodge);
+        let expected = [
+            ("CanCrouch?", flag(true)),
+            ("CrouchTimer", float(timer)),
+            ("CrouchChance", float(chance)),
+            ("CrouchTimeMin", float(time)),
+            ("CrouchTimeMax", float(time)),
+            ("CrouchSpeedMultiplier", float(0.4)),
+            ("CrouchHeightMultiplier", float(74.0 / 120.0)),
+        ];
+        files.assert_records("Box - Dodge.lmp", &expected);
+        files.assert_records("Box - A.bot", &[("MovementSpeed", float(500.0))]);
+        files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, TIMES);
+        let body = reasons(&files, "[Character Profile] Body");
+        assert!(!body.contains("crouch"), "{body}");
+    }
+    for (lowest, part) in [("0", 0.0), ("1", 1.0)] {
+        let body = LOW.replace("=0.8", &format!("={lowest}"));
+        let files = convert_croucher(&body, CROUCHES);
+        files.assert_records(
+            "Box - Dodge.lmp",
+            &[("CrouchHeightMultiplier", float(part))],
+        );
+    }
+}
+
+/// A bot that always crouches gets the speed and the acceleration that it has then. It only
+/// crouches in the game if that makes it lower.
+#[test]
+fn constant_crouching_is_converted() {
+    let always = "CrouchOnGroundFrequency=1\nMinCrouchTime=0.5\nMaxCrouchTime=2";
+    let body = format!("{LOW}\nCrouchingAcceleration=1234");
+    for (body, is_lower) in [(body.clone(), true), (body.replace("=0.8", "=1"), false)] {
+        let files = convert_croucher(&body, always);
+        let expected = [
+            ("MovementSpeed", float(200.0)),
+            ("MovementAcceleration", float(1234.0)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        files.assert_records("Box - Dodge.lmp", &[("CanCrouch?", flag(is_lower))]);
+        if is_lower {
+            let expected = [
+                ("CrouchTimer", float(0.05)),
+                ("CrouchChance", float(1.0)),
+                ("CrouchTimeMin", float(0.07)),
+                ("CrouchSpeedMultiplier", float(1.0)),
+            ];
+            files.assert_records("Box - Dodge.lmp", &expected);
+        }
+        let found = reasons(&files, "[Dodge Profile] Dodge");
+        assert!(!found.contains("crouch"), "{found}");
+    }
+}
+
+/// Some bodies never crouch, and others do not change when they do. They keep their speed.
+#[test]
+fn useless_crouching_changes_nothing() {
+    let flies = LOW.replace("CanCrouchInAir=true\n", "") + "\nIsFlyer=true";
+    for body in [
+        LOW.replace("CanCrouch=true", "CanCrouch=false"),
+        format!("{LOW}\nMainBBType=Spheroid"),
+        flies.clone(),
+        flies.replace("IsFlyer=true", "Gravity=0"),
+        LOW.replace("=200", "=500").replace("=0.8", "=1"),
+        LOW.replace("=200", "=500") + "\nMainBBRadius=115",
+    ] {
+        let files = convert_croucher(&body, CROUCHES);
+        files.assert_records("Box - A.bot", &[("MovementSpeed", float(500.0))]);
+        files.assert_records("Box - Dodge.lmp", &[("CanCrouch?", flag(false))]);
+        let found = reasons(&files, "[Dodge Profile] Dodge");
+        assert!(!found.contains("crouch"), "{body}: {found}");
+    }
+}
+
+/// A bot that cannot crouch as it should always has the mean of its speeds. Crouching would start
+/// one that waits, only capsules do it, and none does it in turns with jumping.
+#[test]
+fn lost_crouching_changes_the_speed() {
+    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\n\
+                 ToggleUpDownMaxTime=0.5\nUpDownSwapPauseMinTime=0.25\n\
+                 UpDownSwapPauseMaxTime=0.25";
+    let waits = with(PROFILES, "A", "StandStillUntilHurt=true");
+    let heavy = "JumpVelocity=0";
+    for (sections, body, dodge, speed) in [
+        (PROFILES, "MainBBType=Cuboid", CROUCHES, 395.0),
+        (&waits, "", CROUCHES, 395.0),
+        (PROFILES, heavy, turns, 400.0),
+    ] {
+        let body = format!("{LOW}\n{body}");
+        let files = convert("", &with(&with(sections, "Dodge", dodge), "Body", &body));
+        files.assert_records("Box - A.bot", &[("MovementSpeed", float(speed))]);
+        files.assert_records("Box - Dodge.lmp", &[("CanCrouch?", flag(false))]);
+        let body = "[Character Profile] Body";
+        files.assert_section(body, Outcome::Approximated, MEAN_SPEED);
+        let found = reasons(&files, "[Dodge Profile] Dodge");
+        assert!(!found.contains(TIMES), "{found}");
+    }
+}
+
+/// The game goes on trying to crouch with a new movement profile even if that one does not
+/// allow it, so its chance is 0. No other bot needs that.
+#[test]
+fn crouching_ends_with_its_profile() {
+    let bot = PROFILES.replace(
+        "DodgeProfileNames=Dodge",
+        "DodgeProfileNames=Dodge;Other\nDodgeProfileWeights=1;1",
+    );
+    let bot = format!("{bot}[Dodge Profile]\nName=Other\n");
+    for (dodge, chance, height) in [(CROUCHES, 0.0, 1.0), ("", 0.2, 0.6)] {
+        let files = convert("", &with(&with(&bot, "Dodge", dodge), "Body", LOW));
+        let expected = [
+            ("CanCrouch?", flag(false)),
+            ("CrouchChance", float(chance)),
+            ("CrouchHeightMultiplier", float(height)),
+        ];
+        files.assert_records("Box - Other.lmp", &expected);
+    }
+}
+
+/// Everything that is only about the same while a bot crouches has a reason, and nothing else.
+#[test]
+fn losses_of_crouching_are_reported() {
+    let jumps = format!("{CROUCHES}\nJumpFrequency=0.5");
+    let in_air = "jumps and being in the air do not change when it crouches";
+    let faster = "it accelerates as well while it crouches as when it stands";
+    let feet = "it also pulls up its feet when it crouches in the air";
+    for (body, dodge, reason, is_lost) in [
+        (LOW.to_owned(), &*jumps, in_air, false),
+        (
+            LOW.replace("CanJumpFromCrouch=true", ""),
+            &jumps,
+            in_air,
+            true,
+        ),
+        (LOW.replace("CanCrouchInAir=true", ""), &jumps, in_air, true),
+        (
+            LOW.replace("CanCrouchInAir=true", ""),
+            CROUCHES,
+            in_air,
+            false,
+        ),
+        (
+            format!("{LOW}\nCrouchingAcceleration=9000"),
+            CROUCHES,
+            faster,
+            false,
+        ),
+        (
+            format!("{LOW}\nCrouchingAcceleration=8000"),
+            CROUCHES,
+            faster,
+            true,
+        ),
+        (LOW.to_owned(), CROUCHES, feet, false),
+        (LOW.to_owned(), &jumps, feet, true),
+        (
+            LOW.replace("=100", "=1"),
+            CROUCHES,
+            "goes down and up faster",
+            false,
+        ),
+        (
+            LOW.replace("=100", "=0.1"),
+            CROUCHES,
+            "goes down and up faster",
+            true,
+        ),
+    ] {
+        let files = convert_croucher(&body, dodge);
+        let found = reasons(&files, "[Dodge Profile] Dodge");
+        assert_eq!(found.contains(reason), is_lost, "{body}, {dodge}: {found}");
+    }
+}
+
+/// A bot that only moves while it crouches stays where it is, but still crouches.
+#[test]
+fn bots_without_speed_crouch() {
+    let stopped = PROFILES.replace("MaxSpeed=500", "MaxSpeed=0");
+    let files = convert("", &with(&with(&stopped, "Dodge", CROUCHES), "Body", LOW));
+    files.assert_records("Box - A.bot", &[("MovementSpeed", float(0.0))]);
+    files.assert_records("Box - Dodge.lmp", &[("CanCrouch?", flag(true))]);
+    let reason = "it does not move while it crouches";
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+}
+
+/// Reading the new files gives a bot that crouches as often, as long, as fast and as low.
+#[test]
+fn crouching_comes_back() {
+    let always = CROUCHES.replace("=0.35", "=1");
+    for (dodge, chance) in [(CROUCHES, 0.35), (&always, 1.0)] {
+        let sections = with(&with(PROFILES, "Dodge", dodge), "Body", LOW);
+        let sections = sections.replace("Names=Dodge", "Names=Dodge;Other");
+        let sections = format!("{sections}[Dodge Profile]\nName=Other\n");
+        let text = format!("{TOP}\n{sections}[Map Data]\nreflex map version 8");
+        let bot = read_back(&text).bots.value.kinds[0].profile.clone();
+        let patterns = bot.expect("the bot is there").value.patterns;
+        let found = patterns[0].value.crouching.expect("the bot crouches");
+        let Held::ByChance(found_chance) = found.held else {
+            panic!("the bot crouches by chance");
+        };
+        let mut numbers = vec![
+            (found_chance, chance),
+            (found.speed, 0.4),
+            (found.height, 0.8),
+        ];
+        if chance < 1.0 {
+            numbers.push((found.interval.mean(), 0.45));
+        }
+        for (found, expected) in numbers {
+            assert!((found - expected).abs() < 1e-3, "{found}, not {expected}");
+        }
+        assert_eq!(patterns[1].value.crouching, None);
+    }
 }
 
 /// Converts a bot with these settings of its body, its chance to hold the jump key, and the
@@ -784,10 +1026,6 @@ fn keys_in_turns_are_converted() {
             Err(reason) => (Outcome::Approximated, reason),
         };
         files.assert_section("[Character Profile] Body", outcome, reason);
-        let crouching = "crouching is not converted yet";
-        assert!(!reasons(&files, "[Dodge Profile] Dodge").contains(crouching));
-        let files = convert("", &with(&sections, "Body", "CanCrouch=true"));
-        files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, crouching);
     }
 }
 

@@ -14,6 +14,7 @@ use profiles::{NAME_ONLY, NewBots};
 use sections::Sections;
 
 mod bodies;
+mod crouching;
 mod map_data;
 mod movement;
 mod profiles;

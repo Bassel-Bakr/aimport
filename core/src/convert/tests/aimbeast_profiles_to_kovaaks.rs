@@ -1642,6 +1642,157 @@ fn flight_is_converted() {
     event.assert_source(second, Outcome::NotConverted, "not converted yet");
 }
 
+/// Returns the records of a movement profile that tries to crouch after each time by a chance, for
+/// a time between two ends.
+fn crouching(timer: f32, chance: f32, [min, max]: [f32; 2]) -> Vec<Named> {
+    let crouching = [
+        ("CanCrouch?", flag(true)),
+        ("CrouchTimer", number(timer)),
+        ("CrouchChance", number(chance)),
+        ("CrouchTimeMin", number(min)),
+        ("CrouchTimeMax", number(max)),
+        ("CrouchSpeedMultiplier", number(0.5)),
+        ("CrouchHeightMultiplier", number(0.6)),
+    ];
+    change(strafes([0.5, 1.0], [0.5, 1.0]), &crouching)
+}
+
+/// Returns the records of a bot that moves with some movement profiles and has a capsule as its
+/// body, which is 170 high with its round ends.
+fn capsule(profiles: &[&'static str]) -> Vec<Named> {
+    change(moving(profiles), &[("BotType", text("CAPSULE"))])
+}
+
+/// Asserts some numbers of a profile.
+#[track_caller]
+fn assert_numbers(new: &New, kind: &str, name: &str, expected: &[(&str, f64)]) {
+    for (key, expected) in expected {
+        assert_near(new.get(kind, name, key), &expected.to_string());
+    }
+}
+
+/// A bot crouches as often and as long on average as in Aimbeast, and is as fast and as low
+/// meanwhile. A success while it crouches starts the time anew.
+#[test]
+fn crouching_is_converted() {
+    for (timer, chance, time, interval, frequency) in [
+        (2.0, 0.25, [0.5, 1.5], 0.875, 0.125),
+        (2.0, 1.0, [0.5, 1.5], 0.5, 0.5),
+        (0.5, 0.5, [0.75, 0.75], 0.468_75, 0.625),
+        (0.5, 1.0, [1.0, 1.0], 0.5, 1.0),
+    ] {
+        let slow = crouching(timer, chance, time);
+        let new = convert(&[], &[("A.bot", capsule(&["Slow"])), ("Slow.lmp", slow)]);
+        let expected = [
+            ("CanCrouch", "true"),
+            ("CanCrouchInAir", "true"),
+            ("CanJumpFromCrouch", "true"),
+            ("CrouchAnimationSpeed", "100.0"),
+        ];
+        new.assert_profile("Character", "A", &expected);
+        let expected = [
+            ("MaxSpeed", 500.0),
+            ("MaxCrouchSpeed", 250.0),
+            ("CrouchHeightModifier", 130.0 / 170.0),
+        ];
+        assert_numbers(&new, "Character", "A", &expected);
+        let expected = [
+            ("CrouchOnGroundFrequency", frequency),
+            ("CrouchInAirFrequency", frequency),
+            ("MinCrouchTime", interval),
+            ("MaxCrouchTime", interval),
+        ];
+        assert_numbers(&new, "Dodge", "Slow", &expected);
+        let differs = !entries(&new.report, "Slow.lmp")[0].1.is_empty();
+        assert_eq!(differs, frequency < 1.0, "{}", new.report);
+    }
+}
+
+/// Only some bodies crouch in Aimbeast, and they need a timer, a chance and a change for that.
+#[test]
+fn useless_crouching_changes_nothing() {
+    let nothing = [
+        ("CrouchSpeedMultiplier", number(1.0)),
+        ("CrouchHeightMultiplier", number(1.0)),
+    ];
+    for (kind, changes) in [
+        ("SPHERE", Vec::new()),
+        ("BOX", Vec::new()),
+        ("CAPSULE", vec![("CanCrouch?", flag(false))]),
+        ("CAPSULE", vec![("CrouchTimer", number(0.0))]),
+        ("CAPSULE", vec![("CrouchChance", number(0.0))]),
+        ("CAPSULE", nothing.to_vec()),
+    ] {
+        let bot = change(moving(&["Slow"]), &[("BotType", text(kind))]);
+        let slow = change(crouching(2.0, 0.25, [0.5, 1.5]), &changes);
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", slow)]);
+        let expected = [("CanCrouch", "false"), ("MaxSpeed", "500.0")];
+        new.assert_profile("Character", "A", &expected);
+        new.assert_source("Slow.lmp", Outcome::Converted, "");
+    }
+}
+
+/// A bot can have its own numbers for crouching, which replace those of its movement profiles.
+#[test]
+fn bots_crouch_by_their_own_numbers() {
+    let own = [
+        ("OverrideCrouchSpeedM?", flag(true)),
+        ("OverrideCrouchSpeed", number(0.75)),
+        ("OverrideCrouchHeightM?", flag(true)),
+        ("OverrideCrouchHeight", number(0.0)),
+    ];
+    let bot = change(capsule(&["Slow"]), &own);
+    let slow = crouching(2.0, 0.25, [0.5, 1.5]);
+    let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", slow)]);
+    let expected = [
+        ("MaxCrouchSpeed", 375.0),
+        ("CrouchHeightModifier", 70.0 / 170.0),
+    ];
+    assert_numbers(&new, "Character", "A", &expected);
+}
+
+/// A bot is equally fast and low with all its movement profiles while it crouches in KovaaKs. The
+/// mean counts by how long it crouches with each.
+#[test]
+fn crouching_speeds_are_mixed() {
+    let slow = crouching(2.0, 0.25, [0.5, 1.5]);
+    let often = crouching(2.0, 1.0, [0.5, 1.0]);
+    let fast = change(often, &[("CrouchSpeedMultiplier", number(0.9))]);
+    let files = [
+        ("A.bot", capsule(&["Slow", "Fast"])),
+        ("Slow.lmp", slow),
+        ("Fast.lmp", fast),
+    ];
+    let new = convert(&[], &files);
+    assert_numbers(&new, "Character", "A", &[("MaxCrouchSpeed", 400.0)]);
+    let reason = "equally fast and low with all its movement profiles while it crouches";
+    new.assert_source("A.bot", Outcome::Approximated, reason);
+}
+
+/// The key for crouching moves a flying bot down, so it does not crouch and always has the mean
+/// of its speeds.
+#[test]
+fn flying_bots_do_not_crouch() {
+    let flies = [
+        ("Fly System", text("V2 (LMP)")),
+        ("FlyUpMinTime", number(0.5)),
+        ("FlyDownMinTime", number(0.5)),
+        ("GravityScale", number(1.0)),
+    ];
+    let slow = crouching(2.0, 0.25, [0.5, 1.5]);
+    let files = [
+        ("A.bot", change(capsule(&["Slow"]), &flies)),
+        ("Slow.lmp", slow),
+    ];
+    let new = convert(&[], &files);
+    new.assert_profile("Character", "A", &[("CanCrouch", "false")]);
+    assert_numbers(&new, "Character", "A", &[("MaxSpeed", 468.75)]);
+    let reason = "so it always has the mean of its speeds";
+    new.assert_source("A.bot", Outcome::Approximated, reason);
+    let expected = [("CrouchInAirFrequency", "0.0")];
+    new.assert_profile("Dodge", "Slow", &expected);
+}
+
 /// Returns the records of a bot that moves to both sides with this gravity and this control
 /// in the air, and that may take new directions there.
 fn steering(gravity: f32, control: f32, steers: bool) -> Vec<Named> {

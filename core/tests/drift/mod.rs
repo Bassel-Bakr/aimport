@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use aimport_core::model::map::{Map, Surface};
 use aimport_core::model::profiles::{
-    Bot, Change, Character, Held, Jumps, Magazine, Movement, Pattern, Range, Reaction, Swing,
-    Weapon,
+    Bot, Change, Character, Crouching, Held, Jumps, Magazine, Movement, Pattern, Range, Reaction,
+    Swing, Weapon,
 };
 use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
@@ -356,6 +356,7 @@ fn pattern(pattern: &Pattern) -> Vec<Fact> {
         ("turns at walls", f64::from(pattern.wall_delay.is_some())),
     ];
     facts.extend(jump_key(pattern.jumps));
+    facts.extend(crouching(pattern.crouching));
     facts.extend(turns_at_hits(pattern.reaction));
     facts
 }
@@ -389,6 +390,27 @@ fn jump_key(jumps: Option<Jumps>) -> [Fact; 4] {
         ("jump time", time),
         ("jumps in turns", in_turns),
         ("pause between two keys", pause),
+    ]
+}
+
+/// Lists the numbers for how a bot crouches. One that never does has all of its speed and its
+/// height. The interval does not matter if it always does.
+fn crouching(crouching: Option<Crouching>) -> [Fact; 5] {
+    let share = crouching.map_or(0.0, |it| it.share());
+    let time = crouching.map_or(0.0, |it| it.interval.mean());
+    let in_turns = crouching.is_some_and(|it| matches!(it.held, Held::InTurns { .. }));
+    [
+        ("crouches", share),
+        ("crouch time", if share < 1.0 { time } else { 0.0 }),
+        ("crouches in turns", f64::from(in_turns)),
+        (
+            "speed while it crouches",
+            crouching.map_or(1.0, |it| it.speed),
+        ),
+        (
+            "height while it crouches",
+            crouching.map_or(1.0, |it| it.height),
+        ),
     ]
 }
 

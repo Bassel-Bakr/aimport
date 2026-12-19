@@ -13,6 +13,7 @@ use crate::model::profiles::{Bot, Jetpack, Movement, Pattern, Range, weighted_me
 use crate::report::Report;
 use jumps::Way;
 
+mod crouching;
 mod events;
 mod jumps;
 mod reactions;
@@ -101,6 +102,7 @@ pub(super) fn write(
         let jumps = jumps::bot_records(main.jumps, movement, &mut events, reasons);
         records.extend(jumps);
     }
+    reasons.extend(crouching::loss(bot));
     events.extend(waiting::events(bot, can_hurt));
     reasons.extend(early_moves(bot));
     events.extend(reactions::events(&patterns, bot, shots, reasons));
@@ -123,10 +125,11 @@ pub(super) fn write(
         reasons.push(ALIKE);
     }
     for (pattern, [profile, weight, has_time, min, max]) in patterns.iter().zip(PROFILES) {
-        let changes = pattern_records(&pattern.value, movement);
+        let mut reasons = vec!["Aimbeast may choose directions and pauses in another way"];
+        let mut changes = pattern_records(&pattern.value, movement);
+        changes.extend(crouching::records(&pattern.value, bot, &mut reasons));
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
-        let mut reasons = vec!["Aimbeast may choose directions and pauses in another way"];
         if pattern.value.wall_delay.is_some() {
             reasons.push("it turns around shortly before a wall in Aimbeast, not at the wall");
         }
@@ -225,18 +228,24 @@ fn most_common<'a>(bot: &'a Bot, report: &mut Report) -> Vec<&'a Sourced<Pattern
     patterns.into_iter().map(|(_, pattern)| pattern).collect()
 }
 
-/// Returns the only speed that a bot has in the game: the mean of those in the
+/// Returns the only speed that a bot has in the game unless it crouches: the mean of those in the
 /// directions that it takes, by how long it does.
 fn only_speed(patterns: &[&Sourced<Pattern>], bot: &Bot, reasons: &mut Vec<&'static str>) -> f64 {
     let movement = &bot.character.movement;
     let speeds = patterns.iter().map(|pattern| &pattern.value);
     let speeds: Vec<_> = speeds
-        .flat_map(|pattern| speeds_in_use(pattern, bot.share(pattern), movement))
+        .flat_map(|pattern| {
+            let part = crouching::lasting_speed(pattern, bot);
+            let speeds = speeds_in_use(pattern, bot.share(pattern), movement);
+            speeds.map(move |(speed, share)| (speed, part, share))
+        })
         .collect();
-    if speeds.iter().any(|(speed, _)| *speed != speeds[0].0) {
+    if speeds.iter().any(|(speed, ..)| *speed != speeds[0].0) {
         reasons.push(ONE_SPEED);
     }
-    weighted_mean(&speeds).unwrap_or(movement.speed)
+    let speeds = speeds.iter();
+    let speeds = speeds.map(|(speed, part, share)| (speed * part, *share));
+    weighted_mean(&speeds.collect::<Vec<_>>()).unwrap_or(movement.speed)
 }
 
 /// Returns the speed in each direction that a bot takes with a movement profile, with how long
@@ -327,9 +336,10 @@ fn distance_records(
     }
     let swing = pattern.forward.unwrap_or_default();
     let is_diagonal = pattern.sideways.is_some();
+    let speed = movement.speed * pattern.mean_speed();
     let reach = |time: Range, factor: f64, part: f64| {
         let part = is_diagonal.then_some(part);
-        let own = speed_ahead(movement.speed * factor, part) * time.mean();
+        let own = speed_ahead(speed * factor, part) * time.mean();
         own.max(speed_ahead(new_speed, part) * NOTICE)
     };
     let ahead = reach(swing.there, 1.0, movement.directions.ahead_part);

@@ -270,17 +270,22 @@ fn write_bot(
     Ok(name)
 }
 
-/// Returns the records for the shape and size of a bot. With a head, every body
-/// is a capsule, because only capsules have heads.
+/// Tells whether a body becomes a capsule. With a head, every one does, because only capsules have
+/// heads.
+pub(super) fn is_capsule(hitbox: &Hitbox) -> bool {
+    hitbox.shape == Shape::Cylinder || hitbox.head.is_some()
+}
+
+/// Returns the records for the shape and size of a bot.
 fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
     let radius = number(hitbox.radius / BODY_RADIUS);
     match hitbox.shape {
-        Shape::Sphere if hitbox.head.is_none() => vec![
+        Shape::Sphere if !is_capsule(hitbox) => vec![
             ("BotType", text("SPHERE")),
             ("SphereRadiusMin", radius.clone()),
             ("SphereRadiusMax", radius),
         ],
-        Shape::Box if hitbox.head.is_none() => {
+        Shape::Box if !is_capsule(hitbox) => {
             let height = number(hitbox.height / 2.0 / BODY_RADIUS);
             vec![
                 ("BotType", text("BOX")),

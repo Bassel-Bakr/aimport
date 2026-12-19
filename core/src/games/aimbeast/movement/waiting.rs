@@ -25,10 +25,15 @@ const START: NewEvent = NewEvent {
 /// Reason for a bot that waits, but not with everything that it does.
 const EARLY: &str = "it also jumps or flies up and down before the first hit in Aimbeast";
 
+/// Tells whether a bot needs events because it waits and then moves.
+pub(super) fn is_needed(bot: &Bot) -> bool {
+    bot.waits && bot.moves_level()
+}
+
 /// Returns the events of a bot that waits and then moves. If no hit leaves it alive, it only has
 /// to stop.
 pub(super) fn events(bot: &Bot, can_hurt: bool) -> impl Iterator<Item = NewEvent> + use<> {
-    let waits = bot.waits && bot.moves_level();
+    let waits = is_needed(bot);
     let events = [(STOP, waits), (START, waits && can_hurt)];
     let events = events.into_iter().filter(|(_, is_needed)| *is_needed);
     events.map(|(event, _)| event)

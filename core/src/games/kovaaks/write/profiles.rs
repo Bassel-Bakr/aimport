@@ -4,7 +4,7 @@ use super::bodies::{self, Role};
 use super::map_data::Body;
 use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
-use super::{format_number, movement, weapons};
+use super::{crouching, format_number, movement, weapons};
 use crate::model::profiles::{
     Bot, Character, Directions, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
     weighted_mean,
@@ -247,8 +247,9 @@ pub(super) fn write_bots(
         invincible,
     };
     for kind in kinds {
-        let bot = bot(kind);
+        let mut bot = bot(kind);
         let mut reasons = Vec::new();
+        crouching::fit(&mut bot.value, &mut reasons);
         let only_headshots = ignores_body_hits(model, player, &bot.value);
         let has_head = bot.value.character.hitbox.head.is_some();
         if only_headshots && !has_head {
@@ -269,7 +270,8 @@ pub(super) fn write_bots(
             can_crouch: false,
             invincible: bot.value.character.invincible && !invincible,
         };
-        let pairs = bodies::character(&bot.value.character, &role);
+        let mut pairs = bodies::character(&bot.value.character, &role);
+        pairs.extend(crouching::character(&bot.value, &mut reasons));
         let character = sections.add(&CHARACTER, &kind.name, pairs);
         let patterns = movement::write(&bot.value.patterns, sections, report);
         let pairs = settings(&bot.value, &character, &patterns);

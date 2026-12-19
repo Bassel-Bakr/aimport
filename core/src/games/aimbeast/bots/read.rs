@@ -160,13 +160,13 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let profile = files.load(&BOT, &BOT_RECORDS, name);
     let mut caveats = profile.losses(LOSSES);
     let mut movement = physics(&profile, rules);
-    let moves = movement::read(&profile, &mut movement, files, &mut caveats);
+    let hitbox = hitbox(&profile, &mut caveats);
+    let moves = movement::read(&profile, &hitbox, &mut movement, files, &mut caveats);
     if !moves.patterns.is_empty() {
         caveats.extend(profile.losses(MOVING_LOSSES));
     }
     let factors = SCORE_MULTIPLIERS.map(|key| profile.number(key));
     let health = profile.number("Health");
-    let hitbox = hitbox(&profile, &mut caveats);
     let height = height(&profile, &hitbox);
     if movement.gravity > 0.0 {
         caveats.extend(rest_caveat(&profile));

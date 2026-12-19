@@ -175,6 +175,11 @@ pub(super) static CHARACTER: Kind = Kind {
             ("AirJumpVelocity", "800"),
             ("CanPogoJump", "false"),
             ("CanCrouch", "false"),
+            ("CanCrouchInAir", "false"),
+            ("CanJumpFromCrouch", "false"),
+            ("CrouchHeightModifier", "1"),
+            ("CrouchAnimationSpeed", "1"),
+            ("CrouchingAcceleration", ""),
             ("IsFlyer", "false"),
             ("FlightVelocityUp", "800"),
             ("FlightVelocityDown", "800"),
@@ -244,12 +249,7 @@ pub(super) static CHARACTER: Kind = Kind {
 /// Looks, sounds and details of what other reasons name, or of what has no effect
 /// here. [`DETAILS`] reports them once for a whole scenario.
 const CHARACTER_DETAILS: Group = Group::in_model(&[
-    ("CrouchHeightModifier", ""),
-    ("CrouchAnimationSpeed", ""),
-    ("CrouchingAcceleration", ""),
-    ("CanCrouchInAir", ""),
     ("CrouchInAirRaisesFeet", ""),
-    ("CanJumpFromCrouch", ""),
     ("EnemyBodyColor", ""),
     ("EnemyBodyColorOnHit", ""),
     ("EnemyBodyColorOnLookAt", ""),

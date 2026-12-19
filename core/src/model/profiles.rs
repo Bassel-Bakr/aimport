@@ -317,6 +317,8 @@ pub struct Pattern {
     pub upward: Option<Swing>,
     /// Jumps, or the use of a jetpack.
     pub jumps: Option<Jumps>,
+    /// When the bot crouches, if that changes its speed or its height.
+    pub crouching: Option<Crouching>,
     /// Distance from the player that the bot keeps, if it does. Outside of it, the
     /// bot moves back to the nearest end, whatever its pattern is.
     pub distance: Option<Range>,
@@ -363,6 +365,15 @@ impl Pattern {
             moves.then(|| times[way] / total).or(only_returns)
         });
         [(total == 0.0).then_some(1.0), ahead, back]
+    }
+
+    /// Returns the part of its highest speed that the bot has on average, because it is slower or
+    /// faster while it crouches.
+    pub fn mean_speed(&self) -> f64 {
+        self.crouching.map_or(1.0, |crouching| {
+            let share = crouching.share();
+            1.0 - share + share * crouching.speed
+        })
     }
 }
 
@@ -418,12 +429,41 @@ pub struct Jumps {
     pub held: Held,
 }
 
-/// In which intervals a bot holds its jump key.
+/// How a bot crouches. It does so for whole intervals, of which the first one starts when it
+/// appears or takes the pattern.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Crouching {
+    /// Length of an interval.
+    pub interval: Range,
+    /// In which intervals it crouches.
+    pub held: Held,
+    /// Part of its highest speed that it has meanwhile.
+    pub speed: f64,
+    /// Part of its height that it has meanwhile. Its feet stay where they are.
+    pub height: f64,
+}
+
+impl Crouching {
+    /// Returns how much of its time the bot crouches.
+    pub fn share(&self) -> f64 {
+        match self.held {
+            Held::ByChance(chance) => chance,
+            Held::InTurns { pause } => {
+                let time = self.interval.mean();
+                let round = 2.0 * (time + pause.mean());
+                if round > 0.0 { time / round } else { 0.0 }
+            }
+        }
+    }
+}
+
+/// In which intervals a bot holds its key for jumping or for crouching.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Held {
     /// In each by this chance, from 0 to 1.
     ByChance(f64),
-    /// In the first one and then in every second one. In the others, it holds another key.
+    /// In every second one. In the others, it holds the other key, and it starts with the one for
+    /// jumping.
     InTurns {
         /// Time without any key after each interval.
         pause: Range,

@@ -3,14 +3,14 @@
 
 use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
-use super::{PROFILES, reactions, speed_ahead, waiting};
+use super::{PROFILES, crouching, reactions, speed_ahead, waiting};
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
 use crate::games::aimbeast::schema::{MOVEMENT, RECORDING};
 use crate::model::Sourced;
 use crate::model::profiles::{
-    Directions, Flight, Held, Jetpack, Jumps, Movement, Pattern, Range, Swing,
+    Directions, Flight, Held, Hitbox, Jetpack, Jumps, Movement, Pattern, Range, Swing,
 };
 
 /// Acceleration of bots that events move up and down.
@@ -23,10 +23,7 @@ const AT_ONCE: f64 = 10_000.0;
 const MOST_EVENTS: usize = 5;
 
 /// Records of a movement profile that the model has no place for.
-const PATTERN_LOSSES: Losses = &[(
-    "the bot does not stop and crouch by chance yet",
-    &["CanIdle?", "CanCrouch?"],
-)];
+const PATTERN_LOSSES: Losses = &[("the bot does not stop by chance yet", &["CanIdle?"])];
 
 /// Reason for bots that look for walls.
 const WALLS: &str = "it turns around shortly before a wall in Aimbeast, not at the wall";
@@ -92,10 +89,11 @@ struct Vertical {
     swing: Swing,
 }
 
-/// Reads the movement of a bot, and adds its directions, its flight, its jumps and its
-/// jetpack to what it can do.
+/// Reads the movement of a bot with this body, and adds its directions, its flight, its jumps and
+/// its jetpack to what it can do.
 pub(in crate::games::aimbeast) fn read(
     bot: &Profile,
+    hitbox: &Hitbox,
     movement: &mut Movement,
     files: &mut Files,
     caveats: &mut Vec<&'static str>,
@@ -106,7 +104,7 @@ pub(in crate::games::aimbeast) fn read(
         back_part,
         ..Directions::default()
     };
-    let (mut found, tries) = profiles(bot, movement, files, caveats);
+    let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
     let mut events = events(bot);
     let key = jumps::read_key(bot, &tries, &mut events, movement);
     let jets = key.or_else(|| jetpack(bot, movement, caveats));
@@ -179,6 +177,7 @@ fn flies_level(movement: &Movement) -> bool {
 /// change if the bot swaps them: each in turn, or at random.
 fn profiles(
     bot: &Profile,
+    hitbox: &Hitbox,
     movement: &Movement,
     files: &mut Files,
     caveats: &mut Vec<&'static str>,
@@ -202,7 +201,7 @@ fn profiles(
             if weight > 0.0 {
                 let name = bot.text(profile);
                 let (mut found, own_tries) =
-                    pattern(&name, weight, is_recorded, bot, movement, files);
+                    pattern(&name, weight, is_recorded, bot, hitbox, movement, files);
                 let has_time = swaps && bot.flag(has_time);
                 found.value.time = has_time.then(|| bot.range(min, max));
                 found.value.turns = turns;
@@ -284,6 +283,7 @@ fn pattern(
     weight: f64,
     is_recorded: bool,
     bot: &Profile,
+    hitbox: &Hitbox,
     movement: &Movement,
     files: &mut Files,
 ) -> (Sourced<Pattern>, Option<Tries>) {
@@ -293,7 +293,7 @@ fn pattern(
         (recorded(&profile), None)
     } else {
         let tries = Tries::read(&profile, movement.jump_speed);
-        (chosen(&profile), tries)
+        (chosen(&profile, bot, hitbox), tries)
     };
     let factors = found.value.sideways.map(|_| factors(bot));
     if factors == Some([0.0; 2]) {
@@ -302,7 +302,8 @@ fn pattern(
         found.value.distance = distance(bot);
         let stops = !is_recorded && stops_in_its_distance(&profile);
         if let Some(distance) = found.value.distance.filter(|_| !stops) {
-            found = cross(found, distance, movement.speed, factors);
+            let speed = movement.speed * found.value.mean_speed();
+            found = cross(found, distance, speed, factors);
         }
     }
     found.value.name = name.to_owned();
@@ -365,9 +366,9 @@ fn cross(
     found.caveat(CROSSING)
 }
 
-/// Reads a movement profile that chooses its directions. Directions without any
-/// time move the bot nowhere.
-fn chosen(profile: &Profile) -> Sourced<Pattern> {
+/// Reads a movement profile with which a bot with this body chooses its directions. Directions
+/// without any time move the bot nowhere.
+fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern> {
     let mut caveats = profile.losses(PATTERN_LOSSES);
     let mut swing = |there: &str, back: &str, forced: &str| {
         let time = |direction: &str| {
@@ -388,9 +389,12 @@ fn chosen(profile: &Profile) -> Sourced<Pattern> {
     };
     let sideways = swing("Left", "Right", "ForcedLR?");
     let forward = swing("Forward", "Back", "ForcedFB?");
+    let crouching = crouching::read(profile, bot, hitbox);
+    caveats.extend(crouching::caveat(crouching));
     let pattern = Pattern {
         sideways,
         forward,
+        crouching,
         ..Pattern::default()
     };
     profile.sourced(pattern, caveats)
