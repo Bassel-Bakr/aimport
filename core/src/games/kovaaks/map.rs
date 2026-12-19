@@ -97,13 +97,17 @@ struct Step {
 }
 
 impl Step {
-    /// Reads the fixed and the random distance.
+    /// Reads the random distance, or the fixed one of older files if an end of it is missing.
     fn read(profile: &Settings) -> Self {
-        let keys = ["SpawnXOffset", "SpawnYOffset", "VerticalSpawnOffset"];
-        let fixed = Point::from(keys.map(|key| profile.signed(key)));
-        let [low, high] = ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| vector(profile.text(key)));
+        let ends = ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| profile.get(key).map(vector));
+        let fixed = ["SpawnXOffset", "SpawnYOffset", "VerticalSpawnOffset"];
+        let fixed = Point::from(fixed.map(|key| profile.signed(key)));
+        let [low, high] = match ends {
+            [Some(low), Some(high)] => [low, high],
+            _ => [fixed; 2],
+        };
         Self {
-            middle: fixed + (low + high) * 0.5,
+            middle: (low + high) * 0.5,
             size: Point::from((high - low).axes().map(f64::abs)),
             rise: Rise::read(profile).body(),
         }
@@ -344,10 +348,10 @@ mod tests {
         [Bot Profile]\nName=b\nCharacterProfile=Body\n\
         [Bot Profile]\nName=c\nCharacterProfile=Other\n\
         [Bot Rotation Profile]\nName=mix\nProfileNames=a;c\nProfileWeights=1;1\n\
-        [Character Profile]\nName=Me\nSpawnXOffset=-5\n\
-        [Character Profile]\nName=Body\nVerticalSpawnOffset=10\n\
-        SpawnOffsetMin=X=-10.0 Y=0.0 Z=0.0\nSpawnOffsetMax=X=30.0 Y=0.0 Z=0.0\n\
-        [Character Profile]\nName=Other\n[Map Data]\n";
+        [Character Profile]\nName=Me\nMainBBHasHead=false\nSpawnXOffset=-5\n\
+        [Character Profile]\nName=Body\nMainBBHasHead=false\n\
+        SpawnOffsetMin=X=-10.0 Y=0.0 Z=10.0\nSpawnOffsetMax=X=30.0 Y=0.0 Z=10.0\n\
+        [Character Profile]\nName=Other\nMainBBHasHead=false\n[Map Data]\n";
 
     /// Builds the JSON of a spawn point.
     fn point(location: &str, yaw: i32, team: i32, characters: &str) -> String {
@@ -435,7 +439,7 @@ mod tests {
             let file = format!(
                 "PlayerProfile=Me\nMapName=m.json\nMapScale=2\nAddedBots=a.bot\nPlayerTeam=1\n\
                  BotTeams=2\n[Bot Profile]\nName=a\nCharacterProfile=Me\n\
-                 [Character Profile]\nName=Me\n{body}{camera}[Map Data]\n{{\"objects\":[{}]}}",
+                 [Character Profile]\nName=Me\nMainBBHasHead=false\n{body}{camera}[Map Data]\n{{\"objects\":[{}]}}",
                 points.join(",")
             );
             let scenario = Kovaaks.read(file.as_bytes(), "Test", &find_nothing);
@@ -474,16 +478,8 @@ mod tests {
     /// random numbers.
     #[test]
     fn bodies_appear_where_the_game_puts_them() {
-        let mixed = Known {
-            reason: "old and new keys for the distance do not add up",
-            has: |row| {
-                let has = |key| row.text(key) != "-";
-                let new = ["SpawnOffsetMin", "SpawnOffsetMax"].map(has);
-                new == [true; 2] && has("SpawnXOffset") || new[0] != new[1]
-            },
-        };
-        Table::read("c015_c018_place").check(&[mixed], 0, |row| {
-            let step = Step::read(&row.settings(&CHARACTER, &[]));
+        Table::read("c015_c018_place").check(&[], 0, |row| {
+            let step = Step::read(&row.settings(&CHARACTER, &[("MainBBHasHead", "false")]));
             let [low, high] = ["lowest dice", "highest dice"].map(|key| row.point(key).axes());
             let ends = [-0.5, 0.5].map(|end| (step.to_body() + step.size * end).axes());
             let lowest = [0, 1, 2].map(|axis| low[axis].min(high[axis]));
@@ -512,7 +508,7 @@ mod tests {
             let file = format!(
                 "PlayerProfile=Me\nMapName=m.json\nAddedBots=a.bot\n[Bot Profile]\nName=a\n\
                  CharacterProfile=Me\n[Character Profile]\nName=Me\nMainBBHeight={height}\n\
-                 {offset}\n[Map Data]\n{{\"objects\":[{object}]}}"
+                 MainBBHasHead=false\n{offset}\n[Map Data]\n{{\"objects\":[{object}]}}"
             );
             let scenario = Kovaaks.read(file.as_bytes(), "Test", &find_nothing);
             let (scenario, _) = scenario.expect("the test scenario is valid");

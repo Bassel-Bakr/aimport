@@ -203,7 +203,7 @@ fn profiles_are_found_like_in_kovaaks() {
 fn unclear_damage_depends_on_the_weapon() {
     let changes = [
         ("Name=Me", "Name=You", [2.0, 2.0]),
-        ("Name=Gun", "Name=Bow", [2.0, 2.0]),
+        ("Name=Gun", "Name=Bow", [40.0, 80.0]),
         ("=Gun;;", "=Gun;Bow;", [8.0, 16.0]),
         ("=Gun;;", "=;;", [2.0, 2.0]),
         (
@@ -211,7 +211,7 @@ fn unclear_damage_depends_on_the_weapon() {
             "AbilityProfileNames=Dash.abmov;",
             [8.0, 16.0],
         ),
-        ("DamagePerShot=4.0", "DamagePerShot=much", [2.0, 4.0]),
+        ("DamagePerShot=4.0", "DamagePerShot=much", [40.0, 80.0]),
         ("DamageAtMaxRange=4.0", "DamageAtMaxRange=1.0", [8.0, 16.0]),
         (
             "DamageAtMaxRange=4.0",
@@ -617,15 +617,14 @@ fn report_is_readable() {
         "Converted:\n  ScorePerKill=5 -> ScorePerKill = 5\n  PlayerProfile=Me -> \
          CharacterProfile = File - Me\n  AddedBots=A.bot -> BotNumber = 1, Bots = File - A, \
          CustomSpawnDelay = 1\n  MapName=Box.map -> Map = File - Box\n\
-         Approximated:\n  PlayerProfile=Me -> File - Me.char, DisablePlayerMovement? = true\n      \
+         Approximated:\n  PlayerProfile=Me -> File - Me.char\n      \
          the file has no profile with this name, so a plain one is used\n      every Aimbeast \
          player has the same size and eye height\n      Aimbeast needs a weapon, so the player \
          gets one that does no damage\n  AddedBots=A.bot -> File - A.bot\n      the file has no \
          profile with this name, so a plain one is used\n      a cylinder gets round ends\n  \
          [Map Data] -> File - Box.map with 1 blocks, 0 invisible ones, 1 spawn points for bots\n\
          \u{20}     there is nothing solid in the map, so it gets a plain floor\n      the map has \
-         no spawn point for the player, so it gets one\n      the player's eyes are higher or \
-         lower, because every player is 170 cm high\n      the map has no spawn point for bots, \
+         no spawn point for the player, so it gets one\n      the map has no spawn point for bots, \
          so they appear in front of the player\n\
          Not converted:\n  Description={}...\n      it only describes the scenario\n\
          1 settings are at their defaults.\n",

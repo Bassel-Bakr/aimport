@@ -301,10 +301,10 @@ fn large_cones_have_a_tip() {
 fn convert_map(name: &str, settings: &str, map: &str) -> SaveObject {
     let file = format!(
         "PlayerProfile=Me\nAddedBots=Bot.bot\nPlayerTeam=1\nBotTeams=2\nMapName={name}\n{settings}\n\
-         [Character Profile]\nName=Me\nMaxSpeed=0\nGravity=0\n\
+         [Character Profile]\nName=Me\nMainBBHasHead=false\nMaxSpeed=0\nGravity=0\n\
          CameraOffset=X=0.0 Y=0.0 Z=20.0\n\
          [Bot Profile]\nName=Bot\nCharacterProfile=Body\n\
-         [Character Profile]\nName=Body\nGravity=0\nVerticalSpawnOffset=5\n\
+         [Character Profile]\nName=Body\nMainBBHasHead=false\nGravity=0\nVerticalSpawnOffset=5\n\
          [Map Data]\n{map}"
     );
     let [source, target] = ["sce", "scen"].map(|game| find(game).expect("the game is known"));

@@ -798,7 +798,7 @@ pub(super) fn turns(profile: &Settings) -> Option<Swing> {
 
 /// Says what is lost of how a bot flies up and down, if it flies.
 fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'static str> {
-    let is_used = |key| !profile.is_default(key);
+    let is_used = |key| profile.signed(key) > 0.0;
     let in_turns = profile.flag("AlterateJumpCrouchInput");
     match (is_used("JumpFrequency"), is_used("CrouchInAirFrequency")) {
         _ if in_turns || !body.flag("IsFlyer") => None,
@@ -837,7 +837,7 @@ fn jetpack_caveats(bot: &Bot, body: &Settings) -> impl Iterator<Item = &'static 
 /// Reads how a flying bot moves up and down, if it does both.
 fn upward(profile: &Settings) -> Option<Swing> {
     let inputs = ["JumpFrequency", "CrouchInAirFrequency"];
-    let does_both = inputs.iter().all(|key| !profile.is_default(key));
+    let does_both = inputs.iter().all(|key| profile.signed(key) > 0.0);
     let by_chance = does_both.then(|| Swing {
         there: profile.range("MinJumpTime", "MaxJumpTime"),
         back: profile.range("MinCrouchTime", "MaxCrouchTime"),

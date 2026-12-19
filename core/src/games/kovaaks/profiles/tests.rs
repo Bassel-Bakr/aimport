@@ -187,14 +187,7 @@ fn speed_depends_on_the_direction() {
 /// A hit pushes its target away from the shooter.
 #[test]
 fn hits_push_their_target() {
-    let factor = Known {
-        reason: "the default of DamageKnockbackFactor is wrong",
-        has: |row| {
-            let pushes = row.number("KnockbackFactor of the weapon") > 0.0;
-            row.text("DamageKnockbackFactor of the target") == "-" && pushes
-        },
-    };
-    Table::read("c009_push").check(&[factor], 0, |row| {
+    Table::read("c009_push").check(&[], 0, |row| {
         let weapon = [
             ("DamagePerShot", row.text("damage")),
             ("KnockbackFactor", row.text("KnockbackFactor of the weapon")),
@@ -538,7 +531,8 @@ fn bots_appear_away_from_others() {
             "InvertBlockedSpawn",
         ];
         let body = keys.map(|key| format!("{key}={}", row.text(key)));
-        let body = format!("{}\nVerticalSpawnOffset=-230", body.join("\n"));
+        let place = "MainBBHasHead=false\nVerticalSpawnOffset=-230";
+        let body = format!("{}\n{place}", body.join("\n"));
         let scenario = scenario("", "", &body);
         let player = scenario.player.as_ref().expect("the player is there");
         let view = player.value.clear_view;
@@ -589,7 +583,7 @@ fn bodies_above_their_points_block_less() {
             150.0,
         ),
     ] {
-        let scenario = scenario("", "", body);
+        let scenario = scenario("", "", &format!("MainBBHasHead=false\n{body}"));
         assert_eq!(bot(&scenario).free_radius, radius, "{body}");
     }
 }

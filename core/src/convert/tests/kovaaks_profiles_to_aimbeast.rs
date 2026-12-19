@@ -21,6 +21,29 @@ const PROFILES: &str = "\
     [Character Profile]\nName=Body\nMaxSpeed=500\n\
     [Dodge Profile]\nName=Dodge\n";
 
+/// What most tests expect of each kind of section: something simple that does nothing by itself. It
+/// comes first in each section, so that a setting of the test replaces it.
+const PLAIN: [(&str, &str); 3] = [
+    (
+        "[Character Profile]\n",
+        "MainBBRadius=55\nMainBBHasHead=false\nMaxHealth=100\nDamageKnockbackFactor=0\n\
+         MaxRespawnDelay=1\nMaxSpeed=0\nAcceleration=9000\nCanCrouch=false\n\
+         CanCrouchInAir=false\nCrouchHeightModifier=1\nJetpackThrust=6000\n",
+    ),
+    (
+        "[Weapon Profile]\n",
+        "DamagePerShot=1\nHeadshotCapable=false\nTimeBetweenShots=0.05\nMagazineMax=0\n\
+         ReloadTimeFromEmpty=0.5\nRadius=0\nCircularSpread=true\nKnockbackFactor=0\n\
+         KnockbackFactorAir=0\n",
+    ),
+    (
+        "[Dodge Profile]\n",
+        "JumpFrequency=0\nMinTargetDistance=0\nMaxTargetDistance=100000\n\
+         ToggleForwardBack=false\nDamageReactionChangesDirection=false\n\
+         DamageReactionResetTimer=0.1\n",
+    ),
+];
+
 /// Height of a body without a setting for it. Its middle is as far above its spawn point.
 const BODY_HEIGHT: i32 = 230;
 
@@ -87,8 +110,17 @@ fn convert(settings: &str, sections: &str) -> Files {
     convert_text(&format!("{TOP}{settings}\n{sections}{map}"))
 }
 
-/// Converts the text of a scenario.
+/// Adds the plain settings to each section of a scenario.
+fn with_plain(text: &str) -> String {
+    let settings = PLAIN.iter();
+    settings.fold(text.to_owned(), |text, (name, settings)| {
+        text.replace(name, &format!("{name}{settings}"))
+    })
+}
+
+/// Converts the text of a scenario, with the plain settings in each section.
 fn convert_text(text: &str) -> Files {
+    let text = with_plain(text);
     let result = crate::convert::convert(
         &Kovaaks,
         &Aimbeast,
@@ -322,6 +354,7 @@ fn reasons(files: &Files, section: &str) -> String {
 
 /// Reads the files of a converted scenario.
 fn read_back(text: &str) -> Scenario {
+    let text = with_plain(text);
     let result = crate::convert::convert(
         &Kovaaks,
         &Aimbeast,
@@ -1341,6 +1374,19 @@ fn lost_jumps_are_reported() {
         let files = convert_jumps(&format!("{body}\nMainBBType=Cuboid"), 0.0, [0.5, 1.0]);
         files.assert_section("[Character Profile] Body", Outcome::Converted, "");
     }
+}
+
+/// A bot of a file without the settings for its acceleration up and down has those of the game.
+#[test]
+fn flight_has_the_acceleration_of_the_game() {
+    let swing = "AlterateJumpCrouchInput=true";
+    let sections = with(&with(PROFILES, "Dodge", swing), "Body", "IsFlyer=true");
+    let expected = [
+        ("Fly System", text("V2 (LMP)")),
+        ("FlyUpAcceleration", float(800.0)),
+        ("FlyDownAcceleration", float(800.0)),
+    ];
+    convert("", &sections).assert_records("Box - A.bot", &expected);
 }
 
 /// A flying bot has no weight, and swings up and down if it does both.

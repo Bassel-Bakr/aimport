@@ -54,13 +54,13 @@ fn scenario() -> String {
         "Name=Small\nPlayerProfile=Me\nAddedBots=One.bot;Two.bot\nPlayerTeam=1\nBotTeams=2;2\n\
          MapName=Small.map\nScorePerKill=10\n\
          [Character Profile]\nName=Me\nWeaponProfileNames=Gun\nMainBBHeight=170\nMainBBRadius=30\n\
-         CameraOffset=X=0.0 Y=0.0 Z=75.0\nGravity=1\nMaxSpeed=0\n\
+         MainBBHasHead=false\nCameraOffset=X=0.0 Y=0.0 Z=75.0\nGravity=1\nMaxSpeed=0\n\
          [Weapon Profile]\nName=Gun\nMagazineMax=6\nAmmoPerShot=1\nAmmoReloadedOnKill=6\n\
          DamagePerShot=100\n\
          [Bot Profile]\nName=One\nCharacterProfile=Body\n\
          [Bot Profile]\nName=Two\nCharacterProfile=Body\n\
          [Character Profile]\nName=Body\nMaxHealth=100\nMainBBHeight=100\nMainBBRadius=20\n\
-         Gravity=0\nMaxSpeed=0\n\
+         MainBBHasHead=false\nGravity=0\nMaxSpeed=0\n\
          [Map Data]\n{{\"objects\":[{}]}}",
         objects.join(",")
     )
