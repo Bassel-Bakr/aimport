@@ -795,7 +795,7 @@ Column definitions are in §5; `[code]` marks behavior confirmed in decompiled B
 | 263 | `FlyDownAcceleration` | F | 244,266,271,276,280 | 4096.0 | 1024.0..8000.0; distinct 5; top: 4096.0×33, 1024.0×1, 2048.0×1, 2300.0×1, 8000.0×1 | Fly-down acceleration (uu/s²). |
 | 264 | `FlyUpDeceleration` | F | 244,266,271,276,280 | 2048.0 | 2048.0..8000.0; distinct 3; top: 2048.0×35, 2200.0×1, 8000.0×1 | Fly-up deceleration (uu/s²). |
 | 265 | `FlyDownDeceleration` | F | 244,266,271,276,280 | 2048.0 | 2048.0..8000.0; distinct 3; top: 2048.0×35, 2200.0×1, 8000.0×1 | Fly-down deceleration (uu/s²). |
-| 266 | `FlyPauseSwap` | B | 244,266,271,276,280 | — | always false (37) | Allow profile swap during fly pause. |
+| 266 | `FlyPauseSwap` | B | 244,266,271,276,280 | — | always false (37) | Pause between up and down (C-028). |
 | 267 | `FlyPauseTimeMin` | F | 244,266,271,276,280 | 0.25 | always 0.25; distinct 1; top: 0.25×37 | Min fly pause time (s). |
 | 268 | `FlyPauseTimeMax` | F | 244,266,271,276,280 | 0.5 | always 0.5; distinct 1; top: 0.5×37 | Max fly pause time (s). |
 | 269 | `FlyNormalizeMovementSpeed` | B | 276,280 | — | true×1, false×26 | Normalize movement speed during fly. |
@@ -813,7 +813,7 @@ Column definitions are in §5; `[code]` marks behavior confirmed in decompiled B
 | 281 | `KillScoreMultiplier` | F | 244,266,271,276,280 | 1.0 | always 1.0; distinct 1; top: 1.0×37 | Score multiplier when this bot is killed. [code] |
 | 282 | `BodyHitScoreMultiplier` | F | 244,266,271,276,280 | 1.0 | 0.0..1.0; distinct 2; top: 1.0×35, 0.0×2 | Score multiplier for body hits. [code] |
 | 283 | `HeadshotScoreMultiplier` | F | 244,266,271,276,280 | 1.0 | 0.5..1.0; distinct 2; top: 1.0×35, 0.5×2 | Score multiplier for headshots. [code] |
-| 284 | `EnableMovement/FlyDodgeCooldown` | B | 266,271,276,280 | — | true×2, false×34 | Enable cooldown after movement/fly dodge. |
+| 284 | `EnableMovement/FlyDodgeCooldown` | B | 266,271,276,280 | — | true×2, false×34 | Postpone a change of direction shortly after one on another axis. Never a pause (C-028). |
 | 285 | `Movement/FlyDodgeCooldownMin` | F | 266,271,276,280 | — | 0.0..0.36; distinct 4; top: 0.0×32, 0.36×2, 0.1×1, 0.16×1 | Min dodge cooldown (s). |
 | 286 | `Movement/FlyDodgeCooldownMax` | F | 266,271,276,280 | 0.25 | 0.1..0.36; distinct 4; top: 0.25×32, 0.36×2, 0.1×1, 0.16×1 | Max dodge cooldown (s). |
 | 287 | `TimeScale` | F | 266,271,276,280 | 1.0 | 0.5..1.0; distinct 2; top: 1.0×34, 0.5×2 | Bot-local time scale. |
@@ -833,7 +833,7 @@ Column definitions are in §5; `[code]` marks behavior confirmed in decompiled B
 | 301 | `JetpackForceActivateWhenGrounded` | B | 266,271,276,280 | — | always false (36) | Force jetpack activation while grounded. |
 | 302 | `JetpackMaxSpeed` | F | 266,271,276,280 | 500.0 | 90.0..500.0; distinct 4; top: 500.0×31, 200.0×3, 90.0×1, 150.0×1 | Jetpack max speed (uu/s). |
 | 303 | `JetpackMinFloorClearance` | F | 271,276,280 | — | 0.0..50.0; distinct 3; top: 0.0×26, 25.0×1, 50.0×1 | Min floor clearance for jetpack (uu). |
-| 304 | `FlySpeedScaledAccelerationDeceleration` | B | 276,280 | — | true×1, false×26 | Scale fly acceleration/deceleration with speed. |
+| 304 | `FlySpeedScaledAccelerationDeceleration` | B | 276,280 | — | true×1, false×26 | The accelerations and decelerations of flights count as they are. Without it, they are multiplied by speed / 500 (C-028). |
 | 305 | `EnableJoinDirectionsBelowCooldown` | B | 276,280 | — | true×1, false×26 | Join directions below cooldown. |
 | 306 | `JetpackJumpBeforeActivation` | B | 280 | — | always false (10) | Jump before jetpack activates. |
 | 307 | `JetpackActivationDelayAfterJumpMin` | F | 280 | 0.1 | always 0.1; distinct 1; top: 0.1×10 | Min delay from jump to jetpack activation (s). |
@@ -1141,7 +1141,7 @@ Writer rule: preserve the source variant's record list and order exactly. 45 and
 | 16 | `ProjectileVelocity` | F | all | — | always 2000.0; distinct 1; top: 2000.0×59 | Projectile speed (uu/s). |
 | 17 | `ProjectileGravityScale` | F | all | — | 0.0..0.5; distinct 2; top: 0.0×56, 0.5×3 | Projectile gravity multiplier. |
 | 18 | `ProjectileBulletType` | S | all | — | 2 distinct: `BALL`×43, ""×16 | Projectile visual type (string enum; observed `BALL` or empty). |
-| 19 | `ProjectileBulletRenderScale` | F | all | — | 0.1..1.0; distinct 2; top: 1.0×56, 0.1×3 | Projectile render scale. |
+| 19 | `ProjectileBulletRenderScale` | F | all | — | 0.1..1.0; distinct 2; top: 1.0×56, 0.1×3 | Size of a projectile, which hits within 50 cm times this (C-028). |
 | 20 | `ProjectileShowTrails?` | B | all | — | always true (59) | Show projectile trails. |
 | 21 | `ProjectileSplashRange` | F | all | — | 0.0..100.0; distinct 2; top: 0.0×56, 100.0×3 | Splash radius (uu). |
 | 22 | `ProjectileScaleKnockbackForce?` | B | all | — | true×3, false×56 | Scale knockback force by projectile. |

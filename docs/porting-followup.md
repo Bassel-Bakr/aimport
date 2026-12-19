@@ -461,8 +461,8 @@ UE convention **[inferred]**, the 100.0 factor is in the bytecode. The `grounded
 **not** a floor or movement-mode test: `HeightFromGround` is the bot's stored spawn-height
 offset from C-001 (0 for ordinary spawns, nonzero when Keep/random offset was applied), so
 "AirKnockback" is selected by that stored offset. For projectile weapons the code copies
-`GroundKnockback` and `AirKnockback` to the spawned `AB_Projectile` (L409-410), but the
-projectile actor was not in the six decompiled dumps: that consumer remains **[unresolved]**.
+`GroundKnockback` and `AirKnockback` to the spawned `AB_Projectile` (L409-410), which pushes by the
+same factor but chooses by whether the bot is on the ground (C-028).
 In the installed weapons (62 `.weap` records scanned) both fields are 0, so this is a no-op
 for the shipped content.
 
@@ -938,8 +938,10 @@ back at once.
 
 **From KovaaKs to Aimbeast.** With `T` as the time between shots and `x = min(1, T / D)`, the amount is
 `max(M, H x / (1 - H (1 - x)))` and the duration `D / 2`. A stun is the amount 0 for its own time. In a
-simulation with the most common values (2, 0.85, 0.5), the mean speed is 0.515 instead of 0.536. Without the
-conversion, the target keeps its whole speed. This shows in 14 scenarios.
+simulation with the most common values (2, 0.85, 0.5), the mean speed is 0.515 instead of 0.536. Without
+the conversion, the target keeps its whole speed. This shows in 14 scenarios. In Aimbeast, a slow-down by
+the hit that kills would last into the next life (C-028), so an `ON SPAWN` event with `SPEED UP/DOWN` and
+the power 1 gives the bot its whole speed. 14 installed scenarios have it.
 
 **From Aimbeast to KovaaKs.** Both factors are the amount, and the duration is doubled. The amount 0 becomes a
 stun. No known Aimbeast weapon slows anything down.
@@ -985,16 +987,18 @@ Aimbeast, a random height goes straight up, also from a tilted point.
 
 ## C-019: Hits that put bullets back
 
-**Aimbeast [confirmed]**. `RefillAmmoOnHit?` fills the whole magazine at each hit, and `RefillAmmoOnKill?` at
-each kill.
+**Aimbeast [confirmed]**. `RefillAmmoOnHit?` fills the whole magazine at each hit, and
+`RefillAmmoOnKill?` at each kill. Without these switches, `RefillAmmoOnHitAmount` and
+`RefillAmmoOnKillAmount` put back a whole number of bullets (C-028).
 
 **KovaaKs [confirmed]**. Only a kill puts bullets back (`AmmoReloadedOnKill`), as many as the setting says.
 
-**Conversion.** To KovaaKs, a hit that fills the magazine becomes a kill that does. This is the same for all 8
-installed scenarios with the setting, because each hit kills there. If a bot survives a hit, the report says
-that something is lost. To Aimbeast, a kill fills the whole magazine, and the report only mentions it if
-KovaaKs puts back less. Whether KovaaKs takes the bullet of the last shot away before or after a kill puts
-bullets back is not known, so one may be missing after a kill **[unresolved]**.
+**Conversion.** To KovaaKs, a hit that fills the magazine becomes a kill that does. This is the same for
+all 8 installed scenarios with the setting, because each hit kills there. If a bot survives a hit, the
+report says that something is lost. To Aimbeast, a kill puts back the same number of shots. 30 installed
+scenarios put back part of a shot, which is rounded, and the report says so. Whether KovaaKs takes the
+bullet of the last shot away before or after a kill puts bullets back is not known, so one may be missing
+after a kill **[unresolved]**.
 
 ## C-020: Which bots are helpers
 
@@ -1093,10 +1097,11 @@ average and none falls on the swap, and `JumpChance` is the number of jumps divi
 `CanPogoJump` get n/(1-p) tries with the chance p. For long profiles, this is the rule of C-011. The way
 back counts how many whole timers fit into the swap time of the file.
 
-**Counts.** 20 installed scenarios changed. Before, 14 had a different number of jumps without a reason in
-the report, and the bots of LDDH, MSS Insanity Raspberry and LG56 AIMGOD never jumped. Now 5 differ by more
-than 5%, all because Aimbeast keeps 10 of 21 profiles. LDDH and odb MFSI still jump about 0.82 and 0.86
-times as often in a simulation, because their jumps last about as long as their profiles.
+**Counts.** 20 installed scenarios changed. Before, 14 had a different number of jumps without a reason
+in the report, and the bots of LDDH, MSS Insanity Raspberry and LG56 AIMGOD never jumped. Now 5 differ by
+more than 5%, all because Aimbeast keeps 10 of 21 profiles. LDDH and odb MFSI still jump about 0.82 and
+0.86 times as often in a simulation, because their jumps last about as long as their profiles. Since
+then, no installed scenario has a jump timer that is longer than its longest profile.
 
 ## C-024: Visible blocks that stop nothing
 
@@ -1203,7 +1208,11 @@ the projectile are from an export of 2026-10-11.
 
 **Score [confirmed]** (`T_HUD.txt` L799-876, L2296-2360). The score is the square root of `points^2 *
 first multiplier * second multiplier`. So one `ACCURACY` multiplies by the square root of the accuracy,
-as `MultSqrtAcc` does in KovaaKs, and `ACCURACY` twice by the accuracy itself.
+as `MultSqrtAcc` does in KovaaKs, and `ACCURACY` twice by the accuracy itself. So the accuracy of KovaaKs
+takes both multipliers, and the square root of it takes one, which changed 182 scenarios. 14 that also
+multiply by the efficiency of kills or of damage keep the accuracy and lose the other one, and 10 have
+only such a multiplier, which Aimbeast does not know. A race has `TIME REMAINING` twice, or once next to
+the accuracy. Then the score is the root of that in KovaaKs, which ranks runs in the same order.
 
 **Bullets [confirmed]** (`AB_C_Trainer.txt` L2443-2445, L2803-2805). Without `RefillAmmoOnHit?`, each hit
 puts `RefillAmmoOnHitAmount` bullets back, and each kill `RefillAmmoOnKillAmount` without
@@ -1212,25 +1221,50 @@ puts `RefillAmmoOnHitAmount` bullets back, and each kill `RefillAmmoOnKillAmount
 **Projectiles [confirmed].** The radius that hits is `ProjectileBulletRenderScale * 50` cm. Each bot
 within the splash radius takes the whole damage once. A hit pushes by `100 * GroundKnockback` or
 `AirKnockback` along the way from the start to the hit, added to the speed, and less with the distance if
-`ProjectileScaleKnockbackForce?` is on.
+`ProjectileScaleKnockbackForce?` is on. The visible ball is as large as that. Before, all converted
+projectiles had a radius of 50 cm, but the 18 installed weapons of KovaaKs have 0.1 to 2 cm. So converted
+projectiles are hard to see, too.
 
 **Cooldown of dodges [confirmed].** `EnableMovement/FlyDodgeCooldown` never stops a bot. It only
 postpones a change on one axis that is due within the cooldown after a change on another. With
 `EnableJoinDirectionsBelowCooldown`, both change at once. Real pauses have their own keys: `LR/FB Swap
-Pause Chance`, its times, and `FlyPauseSwap`.
+Pause Chance`, its times, and `FlyPauseSwap`. The ones for left, right, ahead and back are in the `.lmp`,
+those for flights in the `.bot`.
+
+**Pauses [confirmed in the bytecode].** A pause comes after the time of a direction and before the next
+one. A chance of 1 always pauses, and the first direction has no pause before it. aimport writes these
+keys since it no longer uses the cooldown, which changed 307 scenarios. No installed `.lmp` has them, and
+no installed `.weap` has the two numbers of bullets above, so nobody has seen the game read them from a
+file **[inferred]**. If it does not, bots turn around without a pause and no bullets come back.
+
+**Directions [confirmed].** The next direction is only certain with both `ForcedLR?` (or `ForcedFB?`) and
+`AvoidRepeatingDodgeDirections`. With the second one alone, a bot goes nowhere half of the time and then
+takes either side. 38 of 116 installed `.lmp` files lack it, and the game then has it off **[inferred
+from the class of 2026-10-11]**. aimport had taken it as on.
 
 **Flying [confirmed for version 1.8].** Without `FlySpeedScaledAccelerationDeceleration`, the
-acceleration up and down is `setting * speed / 500`. With it, the setting is in cm/s^2.
+acceleration up and down is `setting * speed / 500`. With it, the setting is in cm/s^2. aimport switches
+it on. A bot that turns around first slows down with its own deceleration, so without a pause, aimport
+writes the acceleration of the next direction there. That this is the same movement as in KovaaKs follows
+from how Unreal moves bodies **[inferred]**. 166 bots of installed scenarios fly.
 
 **Slow-down and lives [confirmed].** A slow-down replaces the one before. At its end, the bot gets its
 whole `MovementSpeed`, also while it crouches or has a `SPEED` event. A hit gives points first, then
 slows down, then does its damage. A respawn with the same profile does not load the speed again, so a
-slow-down lasts into the next life unless an `ON SPAWN` event sets the speed.
+slow-down lasts into the next life unless an `ON SPAWN` event sets the speed. That rests on two
+assumptions about parts which are not exported: the spawner passes the same profile, and
+`ClearLatentActions` of a plugin also stops the end of the slow-down **[inferred]**.
 
 **Recoil [confirmed].** The strength 1 is 1 degree. `RecoilSpeed` only changes how fast the view gets
-there.
+there. So aimport no longer calls it an estimate.
 
 **Jumps.** `InAirJumpTimer` counts from `GameVersion` 2.2 on, for tries after a jump.
+
+**Tests.** The tables are in `core/tests/recorded/aimbeast`. 21 are from the installed bot, and a test
+that only runs on demand notices an update of its file. 11 are from the older export, which that test
+says. The trainer, the score and projectiles have to be exported again to check these.
+
+**Not in the reports.** A bot gains no health for 0.25 s after a hit.
 
 **Not covered.** The spawner, the controller of the bots and the blocks of maps are not exported. A
 projectile vanishes without an explosion at anything without the tag `PROJECTILE_BLOCK`, and whether
