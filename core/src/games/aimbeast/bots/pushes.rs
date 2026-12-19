@@ -1,7 +1,7 @@
 //! Decides what becomes of the pushes that bots give each other, which Aimbeast does
 //! not have.
 //!
-//! Near the floor and the ceiling, a jetpack can do the same work. It starts at once if
+//! Near the floor and the ceiling, a jetpack can replace them. It starts at once if
 //! there is less room than one setting below the bot, and stops if there is less than
 //! another one above it.
 
@@ -113,8 +113,10 @@ impl<'a> Pushes<'a> {
     }
 
     /// Returns how close to the floor the jetpack of a bot must start, or how close to the
-    /// ceiling it must stop if the way is -1 and not 1. It does as much work as the pushes
-    /// in that way together, but not beyond the highest zone.
+    /// ceiling it must stop if the way is -1 and not 1. This lies in the geometric middle
+    /// between the highest zone of the pushes in that way, and the zone in which the jetpack
+    /// does as much work as all of them. In simulations, that comes closest to their heights
+    /// and speeds together (docs/porting-followup.md, C-010).
     fn clearance(&self, target: &BotKind, way: f64) -> f64 {
         let bot = target.profile.as_ref();
         let Some(jetpack) = bot.and_then(|bot| used_jetpack(&bot.value)) else {
@@ -129,7 +131,7 @@ impl<'a> Pushes<'a> {
         let highest = zones.iter().map(|zone| zone.height).fold(0.0, f64::max);
         let work = zones.iter().map(|zone| zone.height * zone.acceleration);
         let work = work.fold(0.0, |sum, work| sum + work);
-        highest.min(work / jetpack.acceleration)
+        highest.min((highest * work / jetpack.acceleration).sqrt())
     }
 
     /// Returns the zone from the floor below a bot, or from the ceiling above it, to the

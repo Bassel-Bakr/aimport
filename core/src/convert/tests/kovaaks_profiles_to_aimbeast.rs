@@ -1363,27 +1363,27 @@ fn assert_clearances(files: &Files, expected: [f64; 2], case: &str) {
     assert!(is_near, "{case}: {found:?} instead of {expected:?}");
 }
 
-/// Near the floor and the ceiling, a jetpack does the same work as the pushes. The
-/// floor is at 0 and the ceiling at 1000 here, and a push reaches 210 cm from where
-/// the other bot appears. A stronger push than that of the jetpack does not make the
-/// zone larger, and several pushes add up.
+/// Near the floor and the ceiling, a jetpack does what the pushes do. The floor is at 0
+/// and the ceiling at 1000 here, and a push reaches 210 cm from where the other bot
+/// appears. Its zone becomes smaller by the root of its strength for each part of the
+/// jetpack's, but a stronger one does not make it larger. Several pushes add up.
 #[test]
 fn jetpacks_replace_pushes() {
     let room = [-100, 1000];
     for (pushers, slabs, expected) in [
         (vec![(-50, lift(10.0))], &room[..], [160.0, 0.0]),
         (vec![(-50, lift(20.0))], &room, [160.0, 0.0]),
-        (vec![(-50, lift(2.5))], &room, [40.0, 0.0]),
+        (vec![(-50, lift(2.5))], &room, [80.0, 0.0]),
         (vec![(1040, lift(-10.0))], &room, [0.0, 170.0]),
         (
             vec![(-50, lift(20.0)), (1040, lift(-5.0))],
             &room,
-            [160.0, 85.0],
+            [160.0, 170.0 * 0.5_f64.sqrt()],
         ),
         (
             vec![(-50, lift(2.5)), (-150, lift(5.0))],
             &room,
-            [70.0, 0.0],
+            [(160.0_f64 * 70.0).sqrt(), 0.0],
         ),
         (
             vec![(-50, lift(10.0)), (-150, lift(10.0))],
@@ -1404,7 +1404,7 @@ fn jetpacks_replace_pushes() {
         (
             vec![(-50, format!("{TIMERS}\nFlatKnockbackVertical=5"))],
             &room,
-            [40.0, 0.0],
+            [80.0, 0.0],
         ),
         (
             vec![(-50, format!("{TIMERS}\nFlatKnockbackHorizontal=5"))],
@@ -1513,7 +1513,7 @@ fn timers_decide_the_strength_of_pushes() {
         let text = pushed_text(&target, &[(-50, ability.clone())], &[-100]);
         let tries = format!("AbilityUseTimer={tries}");
         let files = convert_text(&text.replace("AbilityUseTimer=0.01", &tries));
-        let clearance = 160.0 * 5.0 / expected / 5000.0;
+        let clearance = 160.0 * (5.0_f64 / expected / 5000.0).sqrt();
         assert_clearances(&files, [clearance, 0.0], &format!("{tries} {ability}"));
     }
 }
