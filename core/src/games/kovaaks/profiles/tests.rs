@@ -232,7 +232,8 @@ fn bots_hold_their_jump_key_by_chance() {
 #[test]
 fn jump_key_must_be_new() {
     let ground = Known {
-        reason: "without AllowBufferedJumps, the key must be up on the ground before it counts there",
+        reason: "a key that is still held at the landing does not count there, which makes the \
+                 jumps of most bots a few percent rarer and depends on the whole flight",
         has: |row| {
             let keys = ["AllowBufferedJumps", "place", "jump key", "crouch key"];
             let is_released = keys.map(|key| row.text(key)) == ["false", "air", "up", "up"];
