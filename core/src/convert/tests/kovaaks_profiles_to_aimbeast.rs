@@ -3234,6 +3234,18 @@ fn unusable_maps_are_replaced() {
     }
 }
 
+/// The floor of a map without any is below the bodies of all bots.
+#[test]
+fn plain_floors_are_below_everybody() {
+    let body = with(PROFILES, "Body", "Gravity=0\nMainBBHeight=400");
+    let points = [spawn_point(1, 0, 100), spawn_point(2, 500, -900)].join(",");
+    let found = read_back(&place_text(&body, &points));
+    let map = found.geometry.expect("the map is there").value;
+    assert_eq!(map.spawn_groups[0].areas[0].position.z, -500.0);
+    let floor = map.obstacles().column(1000.0, 1000.0);
+    assert!(floor[0].max <= -700.0, "{floor:?}");
+}
+
 /// References to nothing get plain profiles.
 #[test]
 fn missing_profiles_are_replaced() {

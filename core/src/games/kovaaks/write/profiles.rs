@@ -282,6 +282,7 @@ pub(super) fn write_bots(
         new.bodies.push(Body {
             bot: kind.name.clone(),
             character,
+            half: bot.value.character.hitbox.height / 2.0,
         });
     }
     new

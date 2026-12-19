@@ -18,6 +18,9 @@ const QUARTER_SIDES: usize = 8;
 /// Gap in centimetres that still counts as no gap.
 const TOUCH: f64 = 0.1;
 
+/// Size in centimetres of the floor that a map without anything solid gets.
+const FLOOR: Point = Point::new(4000.0, 4000.0, 100.0);
+
 /// Number that only differs from 0 because numbers are rounded.
 const ROUNDING: f64 = 1e-6;
 
@@ -224,6 +227,14 @@ impl Surface {
     }
 }
 
+impl Area {
+    /// Returns the lowest height in the box.
+    fn lowest(&self) -> f64 {
+        let edges = self.rotation.axes().map(|axis| axis.z.abs());
+        self.position.z - Point::from(edges).dot(self.size) / 2.0
+    }
+}
+
 impl Map {
     /// Returns the places where a bot can appear.
     pub fn areas(&self, bot: &str) -> &[Area] {
@@ -244,6 +255,22 @@ impl Map {
             })
         });
         ways.reduce(|one, other| Range::new(one.min.min(other.min), one.max.max(other.max)))
+    }
+
+    /// Returns a plain floor if nothing is solid. It is at 0, or lower if somebody is there whose
+    /// body reaches this far down.
+    pub fn missing_floor(&self, reach: f64) -> Option<Solid> {
+        let spawns = self.player_spawns.iter().map(|spawn| spawn.position.z);
+        let areas = self.spawn_groups.iter().flat_map(|group| &group.areas);
+        let places = spawns.chain(areas.map(Area::lowest));
+        let top = places.map(|place| place - reach).fold(0.0, f64::min);
+        self.solids.is_empty().then_some(Solid {
+            shape: Shape::Box,
+            position: Point::new(0.0, 0.0, top - FLOOR.z / 2.0),
+            rotation: Rotation::default(),
+            size: FLOOR,
+            surface: Surface::Wall,
+        })
     }
 
     /// Returns everything that stops characters.

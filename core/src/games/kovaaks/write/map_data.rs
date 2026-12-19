@@ -40,9 +40,6 @@ const MOST_BRUSHES: usize = 50_000;
 /// Most letters in the lists of characters of all spawn points together.
 const MOST_LETTERS: usize = 20_000_000;
 
-/// Length in centimetres of the ground that a map without any gets.
-const GROUND: f64 = 4000.0;
-
 /// Distance in centimetres between the player and the bots in a map that has no
 /// place for them.
 const IN_FRONT: f64 = 1000.0;
@@ -68,6 +65,8 @@ pub(super) struct Body {
     pub bot: String,
     /// Name of its character in the new file.
     pub character: String,
+    /// Half its height.
+    pub half: f64,
 }
 
 /// A map that is ready to be written.
@@ -86,7 +85,8 @@ pub(super) fn write(
     bots: &[Body],
     reasons: &mut Vec<&'static str>,
 ) -> NewMap {
-    let map = complete(map, half_player, reasons);
+    let half = bots.iter().map(|bot| bot.half).fold(half_player, f64::max);
+    let map = complete(map, [half_player, half], reasons);
     let mut objects = Vec::new();
     let meshes = known_meshes();
     for solid in &map.solids {
@@ -111,18 +111,13 @@ pub(super) fn write(
     }
 }
 
-/// Returns the map with a ground and with places for everyone.
-fn complete(map: &Map, half_player: f64, reasons: &mut Vec<&'static str>) -> Map {
+/// Returns the map with a ground and with places for everyone. The heights are half of those of the
+/// player and of the highest body.
+fn complete(map: &Map, [half_player, half]: [f64; 2], reasons: &mut Vec<&'static str>) -> Map {
     let mut map = map.clone();
-    if map.solids.is_empty() {
+    if let Some(floor) = map.missing_floor(half) {
         reasons.push("there is nothing solid in the map, so it gets a plain floor");
-        map.solids.push(Solid {
-            shape: Shape::Box,
-            position: Point::new(0.0, 0.0, -LENGTH / 2.0),
-            rotation: Rotation::default(),
-            size: Point::new(GROUND, GROUND, LENGTH),
-            surface: Surface::Wall,
-        });
+        map.solids.push(floor);
     }
     if map.player_spawns.is_empty() {
         reasons.push("the map has no spawn point for the player, so it gets one");

@@ -12,11 +12,11 @@ use super::parts::{NamedValue, Parts, text};
 use super::schema::MAP;
 use crate::model::map::{Map, Obstacles, Shape, Solid, Spawn, Surface};
 use crate::model::space::{Point, Rotation};
-use crate::model::{Scenario, Sourced};
+use crate::model::{BotKind, Scenario, Sourced};
 use crate::report::Report;
 use blocks::{Block, INVISIBLE, build};
 use scenery::{Changes, settle};
-use spawns::{Points, place_bots, place_player};
+use spawns::{Points, half_body, place_bots, place_player};
 
 mod blocks;
 mod meshes;
@@ -36,9 +36,6 @@ pub(super) const MARKER: f64 = 50.0 * MARKER_SCALE;
 /// Reason for bots that do not block any spawn points.
 const TOO_FEW: &str = "there are too few spawn points to block those near other bots, because \
                        Aimbeast bots only appear at free ones";
-
-/// Length in centimetres of the ground that a map without any gets.
-const GROUND: f64 = 4000.0;
 
 /// Identifier of the engine's own structs.
 const ENGINE: [u8; 16] = [0; 16];
@@ -92,7 +89,7 @@ pub(super) fn write(
     let mut reasons = Vec::new();
     let player = model.player.as_ref().map(|player| &player.value);
     let (map, changes) = settle(&geometry.value, player, &bots.kinds);
-    let map = with_ground(map, &mut reasons);
+    let map = with_ground(map, &bots.kinds, &mut reasons);
     let (walls, mut invisible) = blocks(&map);
     let obstacles = obstacles(&map, &invisible);
     let (player, ground) = place_player(player, &map, &obstacles, &mut reasons);
@@ -119,15 +116,14 @@ pub(super) fn write(
     })
 }
 
-/// Returns the map with a ground if it has nothing solid.
-fn with_ground(mut map: Map, reasons: &mut Vec<&'static str>) -> Map {
-    if map.solids.is_empty() {
+/// Returns the map with a ground if it has nothing solid. It is so low that the player's eyes can be
+/// at the spawn point.
+fn with_ground(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>) -> Map {
+    let bodies = kinds.iter().filter_map(|kind| kind.profile.as_ref());
+    let bodies = bodies.map(|bot| half_body(&bot.value.character.hitbox));
+    if let Some(floor) = map.missing_floor(bodies.fold(2.0 * HALF_PLAYER, f64::max)) {
         reasons.push("there is nothing solid in the map, so it gets a plain floor");
-        map.solids.push(box_solid(
-            Point::new(0.0, 0.0, -50.0),
-            Point::new(GROUND, GROUND, 100.0),
-            Surface::Wall,
-        ));
+        map.solids.push(floor);
     }
     map
 }

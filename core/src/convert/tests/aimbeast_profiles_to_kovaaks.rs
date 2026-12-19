@@ -2301,4 +2301,8 @@ fn odd_maps_are_completed() {
     empty.assert_source("Box.map", Outcome::Approximated, "plain floor");
     assert_eq!(empty.objects("Default").len(), 1);
     assert_eq!([1, 2].map(|team| empty.places(team).len()), [1, 1]);
+    let places = map(&[], &[(1, [500.0, 0.0, -900.0])]).split_off(2);
+    let low = convert(&[], &[("Box.map", places)]);
+    let floor = low.objects("Default")[0]["location"].clone();
+    assert_eq!(floor, "-2000.000000, -2000.000000, -1085.000000");
 }
