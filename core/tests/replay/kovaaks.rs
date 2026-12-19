@@ -34,8 +34,8 @@ struct Spawn {
     half: Vector,
     /// A bit for each team that uses it, or none if all do.
     teams: u64,
-    /// The characters that use it in lower case, or none if all do.
-    characters: Vec<String>,
+    /// Names of the characters that use it in lower case. Without a list, all do.
+    characters: Option<Vec<String>>,
 }
 
 /// What a map contains.
@@ -232,14 +232,16 @@ impl Layout {
             return;
         };
         let names = property(object, "PermittedCharacterProfiles").as_str();
-        let names = names.unwrap_or_default().split([';', ',']).map(str::trim);
-        let names = names.filter(|name| !name.is_empty());
+        let names = names.filter(|names| !names.is_empty()).map(|names| {
+            let names = names.split(',').filter(|name| !name.is_empty());
+            names.map(str::to_ascii_lowercase).collect()
+        });
         self.spawns.push(Spawn {
             middle,
             turn: Turn::rotator(angles),
             half: times(size, length / 2.0),
             teams: property(object, "TeamMask").as_u64().unwrap_or_default(),
-            characters: names.map(str::to_lowercase).collect(),
+            characters: names,
         });
     }
 
@@ -324,7 +326,7 @@ fn reflex_spawn(block: &[Vec<&str>]) -> Spawn {
         turn: Turn::rotator([0.0, 0.0, yaw.unwrap_or_default()]),
         half: [0.0; 3],
         teams: 3 & !u64::from(is_off("teamA")) & !(u64::from(is_off("teamB")) << 1),
-        characters: Vec::new(),
+        characters: None,
     }
 }
 
@@ -435,9 +437,10 @@ impl Judge<'_> {
     /// Returns the places of a character of a team. If it has none, all places are possible. What the
     /// game does without a team is not known, so then only the places of the player's team are not.
     fn places(&self, teams: u64, character: &str) -> Vec<&Spawn> {
-        let name = character.trim().to_lowercase();
+        let name = character.to_ascii_lowercase();
         let is_for = |spawn: &&Spawn| {
-            let is_open = spawn.characters.is_empty() || spawn.characters.contains(&name);
+            let names = spawn.characters.as_ref();
+            let is_open = names.is_none_or(|names| names.contains(&name));
             let is_free = teams == 0 && spawn.teams != self.team;
             is_open && (is_free || spawn.teams == 0 || spawn.teams & teams != 0)
         };

@@ -47,8 +47,8 @@ struct Place {
     area: Area,
     /// The teams that use it.
     teams: Teams,
-    /// Names of the characters that use it, or none if all do.
-    characters: Vec<String>,
+    /// Names of the characters that use it with commas between them, or nothing if all do.
+    characters: String,
 }
 
 /// Some teams, with a bit for each one. The first team has the lowest bit.
@@ -287,7 +287,7 @@ impl Layout {
 impl Place {
     /// Tells whether a character may appear here.
     fn is_for(&self, character: &str) -> bool {
-        let mut names = self.characters.iter();
+        let mut names = self.characters.split(',').filter(|name| !name.is_empty());
         self.characters.is_empty() || names.any(|name| name.eq_ignore_ascii_case(character))
     }
 }

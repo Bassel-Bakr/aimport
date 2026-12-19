@@ -1,0 +1,15 @@
+# What the game keeps of a line of a section
+# recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
+# functions: 3.9.16 1411a0ff0 = 3.9.10 14133f5f0
+# compare with: core/src/games/kovaaks/format.rs Line::parse
+# line	key	value
+"Name=One"	"Name"	"One"
+"Name=One "	"Name"	"One "
+"Name=One  "	"Name"	"One  "
+"Name= One"	"Name"	" One"
+"Name =One"	"Name "	"One"
+" Name=One"	" Name"	"One"
+"Name="	"Name"	""
+"Name= "	"Name"	" "
+"Name=One=Two"	"Name"	"One=Two"
+"Name=One\t"	"Name"	"One\t"

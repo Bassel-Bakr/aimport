@@ -146,6 +146,11 @@ impl<'a> Row<'a> {
         &self.cells[index]
     }
 
+    /// Returns the text of a cell that has quotes around it.
+    pub fn quoted(&self, column: &str) -> String {
+        serde_json::from_str(self.text(column)).expect("the cell has quotes")
+    }
+
     /// Returns a number. A missing one is 0.
     pub fn number(&self, column: &str) -> f64 {
         parse_signed(self.text(column)).unwrap_or_default()

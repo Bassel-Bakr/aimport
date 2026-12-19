@@ -51,11 +51,6 @@ pub static TO_AIMBEAST: Limits = Limits {
             findings: &[PLACES],
             scenarios: &["CatClick Medium", "cA x-axis flick"],
         },
-        Known {
-            cause: "a name that ends with a space is not found",
-            findings: &[PLACES],
-            scenarios: &["Frog Simulator - @wa11p1per"],
-        },
     ],
     unchecked: &[
         ("start and view", 0.035),

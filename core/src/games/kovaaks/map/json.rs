@@ -151,8 +151,6 @@ fn add_game_object(object: &Value, name: &str, layout: &mut Layout) -> Result<()
     let placement = placement(object).ok_or(UNUSABLE)?;
     let teams = property(object, "TeamMask").as_u64().unwrap_or_default();
     let names = property(object, "PermittedCharacterProfiles").as_str();
-    let names = names.unwrap_or_default().split([';', ',']).map(str::trim);
-    let names = names.filter(|name| !name.is_empty());
     let weight = property(object, "Weight").as_f64();
     if weight.is_some_and(|weight| weight != 1.0) {
         layout.add_caveat("every spawn point is equally likely");
@@ -169,7 +167,7 @@ fn add_game_object(object: &Value, name: &str, layout: &mut Layout) -> Result<()
             size: placement.scale * size,
         },
         teams: Teams(u32::try_from(teams).unwrap_or_default()),
-        characters: names.map(str::to_owned).collect(),
+        characters: names.unwrap_or_default().to_owned(),
     });
     Ok(())
 }
@@ -178,6 +176,7 @@ fn add_game_object(object: &Value, name: &str, layout: &mut Layout) -> Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::games::kovaaks::recorded::{Table, compare_equal};
     use crate::model::map::{Map, Shape};
 
     /// Reads a map with one object, which has these fields.
@@ -191,6 +190,35 @@ mod tests {
             r#""type":"brush","name":"{name}","mesh":"Cube","location":"{location}",
             "rotation":"0.0, 0.0, 0.0","scale":"{scale}"{more}"#
         )
+    }
+
+    /// Reads a spawn point with a list of names, which has quotes around it.
+    fn spawn_point(names: &str) -> Place {
+        let mut layout = read_object(&format!(
+            r#""type":"gameObject","name":"SpawnPoint","location":"0.0, 0.0, 0.0",
+            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0","properties":[
+            {{"name":"PermittedCharacterProfiles","value":{names}}}]"#
+        ));
+        layout.places.remove(0)
+    }
+
+    /// A list of names at a spawn point decides who may appear there.
+    #[test]
+    fn spawn_points_are_for_some_characters() {
+        Table::read("spawn_point_names").check(&[], 0, |row| {
+            let place = spawn_point(row.text("PermittedCharacterProfiles"));
+            let is_for = place.is_for(&row.quoted("Name"));
+            compare_equal(is_for, row.text("may spawn there") == "yes")
+        });
+    }
+
+    /// Nothing of the names at a spawn point is trimmed.
+    #[test]
+    fn names_at_spawn_points_are_kept() {
+        Table::read("spawn_point_text").check(&[], 0, |row| {
+            let place = spawn_point(row.text("value"));
+            compare_equal(place.characters, row.quoted("text in the point"))
+        });
     }
 
     /// The name of a brush says what it stops, and its place is that of a corner.

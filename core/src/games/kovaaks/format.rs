@@ -358,6 +358,7 @@ fn check_json(text: &str, first: usize) -> Result<(), Problem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::games::kovaaks::recorded::{Table, compare_equal};
 
     /// A small scenario with the quirks of real files: repeated sections,
     /// repeated and unknown keys, outer spaces, a comment, a blank line, a
@@ -375,6 +376,15 @@ mod tests {
         ADSResetsChargetrue\r\n\
         [Map Data]\r\n\
         {\r\n \"objects\": []\r\n}\r\n";
+
+    /// The key and the value of a line keep their spaces.
+    #[test]
+    fn lines_are_split_like_in_the_game() {
+        Table::read("section_lines").check(&[], 0, |row| {
+            let [key, value] = ["key", "value"].map(|column| row.quoted(column));
+            compare_equal(Line::parse(&row.quoted("line")), Line::Pair { key, value })
+        });
+    }
 
     /// Parses text that must be valid.
     fn parse(text: &str) -> Document {

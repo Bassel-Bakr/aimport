@@ -202,7 +202,7 @@ impl Entity {
                         ..Area::default()
                     },
                     teams: self.teams,
-                    characters: Vec::new(),
+                    characters: String::new(),
                 });
                 return;
             }

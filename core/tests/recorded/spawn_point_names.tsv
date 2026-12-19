@@ -1,0 +1,55 @@
+# Whether a spawn point is for a character
+# recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
+# functions: 3.9.16 14111aa10 = 3.9.10 1412bfd00
+# compare with: core/src/games/kovaaks/map/json.rs add_game_object; core/src/games/kovaaks/map.rs Place::is_for
+# PermittedCharacterProfiles of the point	Name of the character	may spawn there
+""	"One"	yes
+""	""	yes
+"One"	"One"	yes
+"One"	"one"	yes
+"ONE"	"oNe"	yes
+"One"	"One "	no
+"One "	"One"	no
+"One "	"One "	yes
+"One "	"ONE "	yes
+" One"	"One"	no
+"One"	" One"	no
+" One"	" One"	yes
+"One  "	"One "	no
+"One\t"	"One"	no
+"One"	"On"	no
+"One"	"Once"	no
+"One"	"Two"	no
+"One"	""	no
+" "	""	no
+" "	" "	yes
+" "	"One"	no
+","	"One"	no
+","	""	no
+",,"	""	no
+", "	" "	yes
+"One,Two"	"One"	yes
+"One,Two"	"Two"	yes
+"One,Two"	"two"	yes
+"One,Two"	"Three"	no
+"One,Two"	"One,Two"	no
+"One, Two"	"Two"	no
+"One, Two"	" Two"	yes
+"One ,Two"	"One"	no
+"One ,Two"	"One "	yes
+"One,Two "	"Two"	no
+"One,Two "	"Two "	yes
+"One,,Two"	"Two"	yes
+"One,,Two"	""	no
+",One"	"One"	yes
+"One,"	"One"	yes
+"One;Two"	"One"	no
+"One;Two"	"Two"	no
+"One;Two"	"One;Two"	yes
+"One; Two"	"Two"	no
+"A,A ,A  "	"A"	yes
+"A,A ,A  "	"A "	yes
+"A,A ,A  "	"A  "	yes
+"A,A ,A  "	"A   "	no
+"Été"	"été"	no
+"Été"	"Été"	yes
