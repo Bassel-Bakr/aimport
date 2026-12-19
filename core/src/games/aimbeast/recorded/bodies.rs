@@ -28,9 +28,6 @@ const END: f64 = 4.0;
 /// Step of the time in that table.
 const STEP: f64 = 0.02;
 
-/// Time after a hit in which a bot gains no health.
-const PAUSE: f64 = 0.25;
-
 /// Number of tries to crouch for a mean time.
 const TRIES: usize = 400_000;
 
@@ -99,8 +96,8 @@ fn bodies_have_the_same_size() {
     });
 }
 
-/// Hits take the same health away, and it comes back equally fast in the steps of the setting.
-/// aimport does not say that none comes back for [`PAUSE`] after a hit.
+/// Hits take the same health away, and it comes back equally fast in the steps of the setting, but
+/// not in the pause after a hit.
 #[test]
 fn health_changes_the_same_way() {
     let known = [Known {
@@ -135,7 +132,7 @@ fn health_changes_the_same_way() {
             let gained = (health + bot.regeneration * interval).min(bot.health);
             if happens((time / interval).round() * interval)
                 && (gained - health).abs() > 1e-6
-                && time > last_hit + PAUSE
+                && time > last_hit + bot.hit_pause
             {
                 health = gained;
                 found.push(format!("{time:.2}:{}", shown(health)));

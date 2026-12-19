@@ -284,14 +284,36 @@ fn health_is_converted() {
     let expected = [
         ("LifeTime?", flag(false)),
         ("EnableHealthRegen?", flag(true)),
-        ("HealthRegenAmount", float(5.0)),
-        ("HealthRegenInterval", float(0.5)),
+        ("HealthRegenAmount", float(1.0)),
+        ("HealthRegenInterval", float(0.1)),
         ("Invincible?", flag(true)),
     ];
     files.assert_records("Box - A.bot", &expected);
     let files = convert("InvincibleBots=true\nInvinciblePlayer=true", PROFILES);
     files.assert_records("Box - A.bot", &[("Invincible?", flag(true))]);
     files.assert_records("Box - Me.char", &[("Invincible?", flag(true))]);
+}
+
+/// Each hit stops the health gain of an Aimbeast bot for a time. The report only says so if a bot
+/// survives a hit and loses another part of its gain in KovaaKs.
+#[test]
+fn hits_stop_the_gain_of_health() {
+    let stops = "each hit stops its gain of health for 0.25 s instead of not at all";
+    let differs = "each hit stops its gain of health for 0.25 s instead of the time in its profile";
+    for (settings, expected) in [
+        ("HealthRegenPerSec=10", Some(stops)),
+        ("HealthRegenPerSec=10\nHealthRegenDelay=0.05", Some(differs)),
+        ("HealthRegenPerSec=10\nHealthRegenDelay=0.2", None),
+        ("HealthRegenPerSec=10\nMaxHealth=1", None),
+        ("HealthRegenPerSec=10\nInvincibleBots=true", None),
+        ("HealthRegenPerSec=-10", None),
+        ("HealthRegenDelay=0.05", None),
+    ] {
+        let files = convert("", &PROFILES.replace("MaxSpeed=500", settings));
+        let reasons = reasons(&files, "[Bot Profile] A");
+        let found = reasons.split("; ").find(|it| it.contains("gain of health"));
+        assert_eq!(found, expected, "{settings}: {reasons}");
+    }
 }
 
 /// A bot that a wall only stops does not look for walls, unless it keeps its

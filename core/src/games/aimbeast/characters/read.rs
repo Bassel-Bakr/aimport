@@ -89,6 +89,7 @@ fn character(name: &str, profile: &Profile) -> Character {
         eye_height: EYE_HEIGHT,
         health: profile.number("Health"),
         regeneration: 0.0,
+        hit_pause: 0.0,
         invincible: profile.flag("Invincible?"),
         knockback: 0.0,
         movement: Movement {

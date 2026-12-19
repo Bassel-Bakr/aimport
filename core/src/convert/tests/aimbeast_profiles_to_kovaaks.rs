@@ -592,6 +592,20 @@ fn life_time_takes_the_health() {
     bot.assert_profile("Character", "A", &[("HealthRegenPerSec", "-25.0")]);
 }
 
+/// A hit stops the gain of health for as long as in Aimbeast, with the step of KovaaKs after it.
+#[test]
+fn hits_stop_the_gain_of_health() {
+    let gains = vec![
+        ("EnableHealthRegen?", flag(true)),
+        ("HealthRegenAmount", number(5.0)),
+        ("HealthRegenInterval", number(0.5)),
+    ];
+    for (records, delay) in [(gains, "0.2"), (Vec::new(), "0.0")] {
+        let expected = [("HealthRegenDelay", delay)];
+        convert_bot(records).assert_profile("Character", "A", &expected);
+    }
+}
+
 /// If only headshots count, the bots only take those, unless they have no head.
 #[test]
 fn only_headshots_need_a_head() {

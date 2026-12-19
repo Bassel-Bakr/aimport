@@ -486,6 +486,7 @@ pub(super) mod tests {
             eye_height: 10.0,
             health: 100.0,
             regeneration: 0.0,
+            hit_pause: 0.0,
             invincible: false,
             knockback: 0.0,
             movement: Movement {

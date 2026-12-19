@@ -232,6 +232,7 @@ fn heads_belong_to_the_body() {
         eye_height: 390.5,
         health: 100.0,
         regeneration: 0.0,
+        hit_pause: 0.0,
         invincible: false,
         knockback: 1.0,
         movement: Movement {

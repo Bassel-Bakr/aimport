@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::{
-    BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, SCORE_MULTIPLIERS, SHORTEST,
+    BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, HIT_PAUSE, SCORE_MULTIPLIERS, SHORTEST,
     capsule_height, slowing,
 };
 use crate::games::aimbeast::files::{Files, Losses, Profile};
@@ -184,6 +184,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
             eye_height: 0.0,
             health,
             regeneration: regeneration(&profile, health),
+            hit_pause: HIT_PAUSE,
             invincible: profile.flag("Invincible?"),
             knockback: rules.knockback[usize::from(is_off_ground(&profile))],
             movement,

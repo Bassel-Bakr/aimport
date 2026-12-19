@@ -54,8 +54,12 @@ const NEVER: f64 = 100.0;
 /// Delay in seconds that nobody notices, because it is about one frame long.
 const FRAME: f64 = 0.02;
 
-/// Time in seconds after which a bot regains health again.
-const HEALTH_INTERVAL: f64 = 0.5;
+/// Time in seconds after which a bot regains health again. It is so short that the health changes
+/// evenly.
+const HEALTH_INTERVAL: f64 = 0.1;
+
+/// Time in seconds after a hit in which a bot gains no health.
+pub(super) const HIT_PAUSE: f64 = 0.25;
 
 /// Records with the factors of the points for a kill, a hit on the body and a hit
 /// on the head.
@@ -254,6 +258,7 @@ fn write_bot(
         reasons.push("hits on the body count too, because not all bots ignore them");
     }
     records.extend(health_records(character));
+    reasons.extend(gain_loss(character, player.can_hurt));
     records.extend(physics_records(&character.movement));
     records.extend(movement::write(
         &bot.value,
@@ -367,6 +372,18 @@ fn health_records(character: &Character) -> Vec<NamedValue> {
         ]);
     }
     records
+}
+
+/// Returns the reason for a bot whose gain of health stops for another time after a hit, if it can
+/// survive one. Less than a step of the gain makes no difference.
+fn gain_loss(character: &Character, can_hurt: bool) -> Option<&'static str> {
+    let gains = character.regeneration > 0.0 && !character.invincible && can_hurt;
+    let is_same = (character.hit_pause - HIT_PAUSE).abs() < HEALTH_INTERVAL;
+    (gains && !is_same).then_some(if character.hit_pause > 0.0 {
+        "each hit stops its gain of health for 0.25 s instead of the time in its profile"
+    } else {
+        "each hit stops its gain of health for 0.25 s instead of not at all"
+    })
 }
 
 /// Returns the records for what moves or stops a bot, besides its speed. Nothing pulls

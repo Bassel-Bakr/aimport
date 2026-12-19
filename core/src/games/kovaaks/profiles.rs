@@ -8,7 +8,7 @@ use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON
 use super::map::{distance_to_body, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
-use super::{OUT_OF_REACH, crouching};
+use super::{HEALTH_STEP, OUT_OF_REACH, crouching};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, Flight, Head, Held,
     Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push,
@@ -581,9 +581,21 @@ fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
         eye_height: vector(profile.text("CameraOffset")).z + Rise::read(profile).camera(),
         health: profile.number("MaxHealth").unwrap_or_default(),
         regeneration: profile.signed("HealthRegenPerSec"),
+        hit_pause: hit_pause(profile),
         invincible,
         knockback: profile.number("DamageKnockbackFactor").unwrap_or_default(),
         movement: movement(profile),
+    }
+}
+
+/// Reads how much of its gain of health a character loses by a hit. Without a delay, hits do not
+/// touch the gain. With one, the steps start again after it, so half a step is lost on top.
+fn hit_pause(profile: &Settings) -> f64 {
+    let delay = profile.number("HealthRegenDelay").unwrap_or_default();
+    if delay > 0.0 {
+        delay + HEALTH_STEP / 2.0
+    } else {
+        0.0
     }
 }
 

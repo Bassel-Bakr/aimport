@@ -68,6 +68,8 @@ pub struct Character {
     /// Health that it gains each second. A negative number is a loss, which
     /// kills it in the end.
     pub regeneration: f64,
+    /// Seconds of its gain of health that a hit takes away, on average.
+    pub hit_pause: f64,
     /// Whether nothing takes health away.
     pub invincible: bool,
     /// How strongly hits push it compared to others, where 1 is normal.

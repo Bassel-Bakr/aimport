@@ -3,6 +3,7 @@
 
 use super::format_number;
 use super::sections::Pair;
+use crate::games::kovaaks::HEALTH_STEP;
 use crate::games::kovaaks::rise::Rise;
 use crate::model::profiles::{Character, ClearView, Hitbox, Movement, Range, Shape};
 
@@ -71,6 +72,7 @@ pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
         ("InvinciblePlayer", invincible.clone()),
         ("InvincibleBots", invincible),
         ("HealthRegenPerSec", format_number(character.regeneration)),
+        ("HealthRegenDelay", format_number(regain_delay(character))),
         ("DamageKnockbackFactor", format_number(character.knockback)),
     ];
     if let Some(view) = role.clear_view {
@@ -80,6 +82,16 @@ pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
     pairs.extend(hitbox(&character.hitbox));
     pairs.extend(movement(&character.movement, role.forward_part));
     pairs
+}
+
+/// Returns the delay after a hit that costs a character as much of its gain of health. It only
+/// counts for a gain, because hits never stop a loss in the model.
+fn regain_delay(character: &Character) -> f64 {
+    if character.regeneration > 0.0 {
+        (character.hit_pause - HEALTH_STEP / 2.0).max(0.0)
+    } else {
+        0.0
+    }
 }
 
 /// Returns the settings of both hitboxes: for shots that hit at once and for

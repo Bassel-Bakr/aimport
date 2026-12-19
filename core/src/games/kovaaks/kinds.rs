@@ -145,6 +145,7 @@ pub(super) static CHARACTER: Kind = Kind {
             ("HeadshotOnly", "false"),
             ("MaxHealth", "300"),
             ("HealthRegenPerSec", "0"),
+            ("HealthRegenDelay", "0"),
             ("DamageKnockbackFactor", "4"),
             ("MinRespawnDelay", "1"),
             ("MaxRespawnDelay", "5"),
@@ -224,11 +225,6 @@ pub(super) static CHARACTER: Kind = Kind {
             "recorded movement is not converted yet",
             &[("PlaybackOnSpawn", "")],
         ),
-        Group::left_out(
-            "the pause before health changes is not converted yet",
-            &[("HealthRegenDelay", "0")],
-        )
-        .switched_by(&["HealthRegenPerSec"], ""),
         CHARACTER_DETAILS,
     ],
 };

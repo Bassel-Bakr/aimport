@@ -61,6 +61,7 @@ fn plain_character(name: &str, shape: Shape, [radius, height]: [f64; 2]) -> Char
         eye_height: 0.0,
         health: PLAIN_HEALTH,
         regeneration: 0.0,
+        hit_pause: 0.0,
         invincible: false,
         knockback: 0.0,
         movement: Movement::default(),
