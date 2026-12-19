@@ -310,8 +310,12 @@ fn shell(faces: &[Face], plate: impl Fn(&Face, f64) -> Vec<Block>) -> Vec<Block>
 }
 
 /// Returns how long a body is behind a side, if its outline is the same
-/// everywhere behind it.
+/// everywhere behind it. Then it has one more side for each edge of this one. A pillar can have
+/// equal sides opposite to each other too, but it is wider between them.
 fn length_behind(face: &Face, faces: &[Face]) -> Option<f64> {
+    if faces.len() != face.corners.len() + 2 {
+        return None;
+    }
     let is_opposite = |other: &&Face| {
         other.normal.dot(face.normal) < -0.999_99 && other.corners.len() == face.corners.len()
     };

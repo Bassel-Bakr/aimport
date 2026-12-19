@@ -56,6 +56,19 @@ fn trapezoid() -> Shape {
     prism(&corners, Point::new)
 }
 
+/// Returns a pillar with six sides, two of which are exactly opposite to each other.
+fn hexagon() -> Shape {
+    let sides = [
+        [-0.5, 0.0],
+        [-0.25, -0.5],
+        [0.25, -0.5],
+        [0.5, 0.0],
+        [0.25, 0.5],
+        [-0.25, 0.5],
+    ];
+    prism(&sides, Point::new)
+}
+
 /// Corners of a pyramid with three sides, whose top is not above its middle.
 const PYRAMID: [Vector; 4] = [
     [-0.5, -0.5, -0.5],
@@ -117,6 +130,10 @@ fn shapes() -> Vec<(Shape, Depth)> {
         (trapezoid(), |[x, y, z]| {
             let [left, right] = [x + 0.5 - 0.2 * (y + 0.5), 0.5 - x - 0.3 * (y + 0.5)];
             least([left, right, 0.5 - y.abs(), 0.5 - z.abs()])
+        }),
+        (hexagon(), |[x, y, z]| {
+            let slope = (1.0 - 2.0 * x.abs() - y.abs()) / 5.0_f64.sqrt();
+            least([slope, 0.5 - y.abs(), 0.5 - z.abs()])
         }),
         (pyramid(), pyramid_depth),
     ]
@@ -235,7 +252,8 @@ fn is_closed(blocks: &[Block], start: Point, way: Point) -> bool {
 }
 
 /// Shapes without a block of their own are hollow, but nothing gets through their
-/// sides and nothing is outside of them.
+/// sides and nothing is outside of them. Only the plates of a cove fill it, because it is thin at
+/// its ends.
 #[test]
 fn shells_are_closed() {
     for surface in [Surface::Wall, Surface::CharacterClip] {
@@ -256,6 +274,8 @@ fn shells_are_closed() {
                 assert!(!found, "{name} is at {point:?}");
             }
             let start = solid.place(start);
+            let is_thin = solid.shape == Shape::Cove;
+            assert!(is_thin || !is_solid(&blocks, start), "{name} is full");
             for way in directions() {
                 let side = way.cross(Point::new(0.1, 0.2, 1.0)).unit();
                 let sides = [side, way.cross(side)];
