@@ -1,7 +1,8 @@
 //! Tells where the body and the eyes of a character are when it appears.
 //!
 //! The game puts the middle of a capsule above the spawn point, by the height of the body and
-//! wherever the ground is. The body and its head fill that capsule together, so a head makes the
+//! wherever the ground is. A ball that is written lower than it is wide counts as high as it is
+//! wide. The body and its head fill that capsule together, so a head makes the
 //! body lower. The camera is in the middle of the capsule, or of the head if there is one.
 
 use crate::model::profiles::Hitbox;
@@ -9,7 +10,7 @@ use crate::settings::Settings;
 
 /// The sizes that decide it.
 pub(super) struct Rise {
-    /// Height of the body as a file has it, also for a ball.
+    /// Height of the body as a file has it, but of a ball at least its width.
     height: f64,
     /// How far the top of the body is above its middle.
     top: f64,
@@ -30,14 +31,15 @@ impl Rise {
     pub fn read(profile: &Settings) -> Self {
         let number = |key| profile.number(key).unwrap_or_default();
         let height = number("MainBBHeight");
-        let is_ball = profile.text("MainBBType") == "Spheroid";
+        let radius = number("MainBBRadius");
+        let (height, top) = if profile.text("MainBBType") == "Spheroid" {
+            (height.max(2.0 * radius), radius)
+        } else {
+            (height, height / 2.0)
+        };
         Self {
             height,
-            top: if is_ball {
-                number("MainBBRadius")
-            } else {
-                height / 2.0
-            },
+            top,
             head: profile.flag("MainBBHasHead").then(|| Head {
                 radius: number("MainBBHeadRadius"),
                 gap: profile.signed("MainBBHeadOffset"),

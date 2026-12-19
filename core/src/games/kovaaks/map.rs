@@ -402,7 +402,7 @@ mod tests {
     }
 
     /// The middle of a body is above its point by its whole height, which the scale of the map
-    /// does not change. With a head it is lower by half of what the head adds, and the eyes are
+    /// does not change. A ball is at least as high as it is wide. With a head it is lower by half of what the head adds, and the eyes are
     /// at the head.
     #[test]
     fn bodies_are_above_their_points() {
@@ -417,6 +417,11 @@ mod tests {
             (
                 "MainBBType=Spheroid\nMainBBHeight=80\nMainBBRadius=30\n".to_owned(),
                 100.0,
+                15.0,
+            ),
+            (
+                "MainBBType=Spheroid\nMainBBHeight=60\nMainBBRadius=50\n".to_owned(),
+                120.0,
                 15.0,
             ),
         ] {
