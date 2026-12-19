@@ -277,6 +277,7 @@ impl Layout {
             Area {
                 position: area.position * scale + rule.step.to_body(),
                 size: area.size * scale + step.size_along(area.turn),
+                spread: step.size,
                 ..area
             }
         });
@@ -518,13 +519,66 @@ mod tests {
             let area = group.areas[0];
             let dice = Point::from([0, 1, 2].map(|axis| row.dice()[axis] - 0.5));
             let place = area.position + area.size.scaled(dice);
-            let [pitch, yaw, roll] = row.point("pitch,yaw,roll of the body").axes();
-            let expected = Rotation::from_degrees(roll, pitch, yaw).axes();
-            let axes = area.rotation.axes().into_iter().zip(expected);
-            let turn: f64 = axes.map(|(one, other)| (one - other).length()).sum();
+            let turn = turn_to(area.rotation, row.point("pitch,yaw,roll of the body"));
             let found = [&place.axes()[..], &[turn]].concat();
             let expected = row.point("place of the body").axes();
             compare_within(2e-3, &found, &[&expected[..], &[0.0]].concat())
+        });
+    }
+
+    /// Returns how far the axes of a turn are from those of one by its pitch, yaw and roll.
+    fn turn_to(turn: Rotation, other: Point) -> f64 {
+        let [pitch, yaw, roll] = other.axes();
+        let other = Rotation::from_degrees(roll, pitch, yaw).axes();
+        let axes = turn.axes().into_iter().zip(other);
+        axes.map(|(one, other)| (one - other).length()).sum()
+    }
+
+    /// A body appears anywhere in the turned box of a volume, and then moves along the axes of the
+    /// map. Volumes with a mesh of another size have no rule, as only the one of the game matters.
+    #[test]
+    fn volumes_put_bodies_where_the_game_does() {
+        Table::read("c018_volume_place").check(&[], 21, |row| {
+            let mesh = ["middle of its mesh", "half size of its mesh"].map(|key| row.point(key));
+            if mesh
+                != [
+                    Point::default(),
+                    Point::new(1.0, 1.0, 1.0) * (json::VOLUME / 2.0),
+                ]
+            {
+                return Finding::NoRule;
+            }
+            let [pitch, yaw, roll] = row.point("pitch,yaw,roll of the volume").axes();
+            let [location, scale] =
+                ["place of the volume", "scale of the volume"].map(|key| row.text(key));
+            let layout = json::read(&format!(
+                r#"{{"objects":[{{"type":"gameObject","name":"SpawnVolume","location":"{location}",
+                "rotation":"{roll}, {pitch}, {yaw}","scale":"{scale}"}}]}}"#
+            ));
+            let ends = ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| {
+                let [x, y, z] = row.point(key).axes();
+                (key, format!("X={x} Y={y} Z={z}"))
+            });
+            let [low, high] = ends.each_ref().map(|(key, end)| (*key, end.as_str()));
+            let settings = row.settings(&CHARACTER, &[low, high, ("MainBBHasHead", "false")]);
+            let rule = Rule {
+                places: vec![0],
+                step: Step::read(&settings),
+            };
+            let area = layout.areas(&rule, 1.0)[0];
+            let step = row.point("place of the body") - area.position;
+            if !area.reaches(step) {
+                return Finding::Different("it is out of reach".to_owned());
+            }
+            let dice = ["dice in the volume", "dice of the offset"].map(|key| {
+                let dice = row.dice_of(key);
+                Point::new(dice[0], dice[1], dice[2]) - Point::new(0.5, 0.5, 0.5)
+            });
+            let found =
+                area.turn.apply(area.fixed_size().scaled(dice[0])) + area.spread.scaled(dice[1]);
+            let turn = turn_to(area.rotation, row.point("pitch,yaw,roll of the view"));
+            let found = [&found.axes()[..], &[turn]].concat();
+            compare_within(1e-2, &found, &[&step.axes()[..], &[0.0]].concat())
         });
     }
 

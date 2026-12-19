@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{EYES, FALLS, Finding, PLACES};
+use super::rules::{EYES, FALLS, Finding};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -45,11 +45,6 @@ pub static TO_AIMBEAST: Limits = Limits {
             cause: "eyes below the ground of the body get above it",
             findings: &[EYES],
             scenarios: &["High Ground Tracking a+ Easy"],
-        },
-        Known {
-            cause: "one box is around a turned volume and the random distances on top of it",
-            findings: &[PLACES],
-            scenarios: &["CatClick Medium", "cA x-axis flick"],
         },
     ],
     unchecked: &[

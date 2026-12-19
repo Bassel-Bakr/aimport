@@ -165,6 +165,7 @@ fn add_game_object(object: &Value, name: &str, layout: &mut Layout) -> Result<()
                 Rotation::default()
             },
             size: placement.scale * size,
+            ..Area::default()
         },
         teams: Teams(u32::try_from(teams).unwrap_or_default()),
         characters: names.unwrap_or_default().to_owned(),

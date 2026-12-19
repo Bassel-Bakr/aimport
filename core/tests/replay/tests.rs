@@ -5,6 +5,8 @@ use aimport_core::games::aimbeast::schema::{Class, MAP, SCENARIO, WEAPON};
 use aimport_core::games::{NewScenario, Part, find, find_nothing};
 
 use super::known::TO_AIMBEAST;
+use super::space::{Turn, add};
+use super::world::Place;
 use super::{Outcome, rules};
 use crate::common;
 
@@ -262,6 +264,28 @@ fn walls_that_stop_nothing_are_noticed() {
     assert_eq!(outcome.findings.len(), 1, "{:?}", outcome.findings);
     let [_, solid] = with_conversion(&with_wall("Default", 400.0));
     assert_mistakes(&compare("sce", [&source, &solid]), &[rules::LINES]);
+}
+
+/// A turned line and a level square allow every sum of their steps, and nothing else.
+#[test]
+fn places_are_sums_of_two_boxes() {
+    let turn = Turn::rotator([0.0, 0.0, 30.0]);
+    let place = Place {
+        middle: [500.0, 0.0, 0.0],
+        turn,
+        half: [100.0, 0.0, 0.0],
+        spread: [10.0, 10.0, 0.0],
+    };
+    for (along, aside, expected) in [
+        ([100.0, 0.0, 0.0], [10.0, -10.0, 0.0], 0.0),
+        ([100.0, 0.0, 0.0], [-10.0, 10.0, 0.0], 0.0),
+        ([0.0, 30.0, 0.0], [-10.0, 10.0, 0.0], 30.0),
+        ([0.0, 0.0, 0.0], [-40.0, 40.0, 0.0], 40.98),
+    ] {
+        let point = add(place.middle, add(turn.apply(along), aside));
+        let gap = place.gap(point);
+        assert!((gap - expected).abs() < 0.1, "{along:?} {aside:?}: {gap}");
+    }
 }
 
 /// A new mistake fails the check of all scenarios, and so does a known one that is gone.

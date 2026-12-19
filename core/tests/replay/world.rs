@@ -105,22 +105,33 @@ pub struct Place {
     pub spread: Vector,
 }
 
+/// Most tries to find the nearest place. Each one gets closer to it.
+const TRIES: usize = 100;
+
 /// Returns what is left of a step after the part that a box allows.
 fn beyond(step: Vector, half: Vector) -> Vector {
     [0, 1, 2].map(|axis| step[axis] - step[axis].clamp(-half[axis], half[axis]))
 }
 
 impl Place {
-    /// Returns how far a point is away, without looking at the height.
+    /// Returns how far a point is away, without looking at the height. The boxes take turns to allow
+    /// as much of the step to it as they can.
     pub fn gap(&self, point: Vector) -> f64 {
         let step = sub(point, self.middle);
         let in_box = |step| self.turn.apply(beyond(self.turn.undo(step), self.half));
-        let ways = [
-            in_box(beyond(step, self.spread)),
-            beyond(in_box(step), self.spread),
-        ];
-        let gaps = ways.map(|[x, y, _]| x.hypot(y));
-        gaps[0].min(gaps[1])
+        let mut moved = [0.0; 3];
+        let mut gap = f64::INFINITY;
+        for _ in 0..TRIES {
+            let rest = add(in_box(sub(step, moved)), moved);
+            let left = beyond(rest, self.spread);
+            moved = sub(rest, left);
+            let closer = left[0].hypot(left[1]);
+            if closer >= gap {
+                break;
+            }
+            gap = closer;
+        }
+        gap
     }
 }
 

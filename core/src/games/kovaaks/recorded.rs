@@ -169,7 +169,12 @@ impl<'a> Row<'a> {
 
     /// Returns the random numbers of a row, from 0 to 1.
     pub fn dice(&self) -> Vec<f64> {
-        let dice = self.numbers("dice").into_iter();
+        self.dice_of("dice")
+    }
+
+    /// Returns the random numbers in one of the columns for them, from 0 to 1.
+    pub fn dice_of(&self, column: &str) -> Vec<f64> {
+        let dice = self.numbers(column).into_iter();
         dice.map(|number| number / HIGHEST_DICE).collect()
     }
 

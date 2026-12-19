@@ -413,9 +413,10 @@ fn spread(
     kept.collect()
 }
 
-/// Divides an area into equal boxes, and returns the middle of each.
+/// Divides an area into equal boxes, and returns the middle of each that bots get to. If there is
+/// none, it is the middle of the area.
 fn fill(area: &Area, counts: [usize; 3]) -> Vec<Spawn> {
-    let points = (0..counts.iter().product()).map(|index| {
+    let steps = (0..counts.iter().product()).map(|index| {
         let steps = [
             index % counts[0],
             index / counts[0] % counts[1],
@@ -423,10 +424,15 @@ fn fill(area: &Area, counts: [usize; 3]) -> Vec<Spawn> {
         ];
         let share = |axis: usize| (steps[axis] as f64 + 0.5) / counts[axis] as f64 - 0.5;
         let step = area.size.scaled(Point::from([0, 1, 2].map(share)));
-        Spawn {
-            position: area.position + area.turn.apply(step),
-            rotation: area.rotation,
-        }
+        area.turn.apply(step)
+    });
+    let mut steps: Vec<_> = steps.filter(|step| area.reaches(*step)).collect();
+    if steps.is_empty() {
+        steps.push(Point::default());
+    }
+    let points = steps.into_iter().map(|step| Spawn {
+        position: area.position + step,
+        rotation: area.rotation,
     });
     points.collect()
 }
@@ -462,6 +468,7 @@ pub(super) mod tests {
     use crate::model::Sourced;
     use crate::model::map::SpawnGroup;
     use crate::model::profiles::{Bot, Character, Head, Hitbox, Movement, Shape};
+    use crate::model::space::Rotation;
 
     /// Builds a character that cannot walk and falls, unless its gravity is 0.
     pub fn character(height: f64, gravity: f64) -> Character {
@@ -589,6 +596,37 @@ pub(super) mod tests {
             size: Point::new(size, size, size),
             ..Area::default()
         }
+    }
+
+    /// A turned box with a random step along the axes of the map has no points in the corners that
+    /// nothing gets to, but always at least one.
+    #[test]
+    fn corners_out_of_reach_have_no_points() {
+        let level = |length: f64| Point::new(length, length, 0.0);
+        for (own, step) in [(200.0, 0.0), (0.0, 200.0), (200.0, 100.0)] {
+            let turn = Rotation::from_degrees(0.0, 0.0, 45.0);
+            let spread = level(step);
+            let size = level(own) + level(step * 2.0_f64.sqrt());
+            let area = Area {
+                turn,
+                size,
+                spread,
+                ..Area::default()
+            };
+            let points = fill(&area, grid(&area, true, MOST_POINTS));
+            let ahead = points.iter().map(|point| point.position.x);
+            let farthest = ahead.fold(0.0, f64::max);
+            let end = own / 2.0_f64.sqrt() + step / 2.0;
+            assert!(farthest <= end + 0.1, "{own} {step}: {farthest}");
+            assert!(farthest > end - CLOSEST, "{own} {step}: {farthest}");
+        }
+        let line = Area {
+            turn: Rotation::from_degrees(0.0, 0.0, 1.0),
+            size: Point::new(200.0, 2.0, 0.0),
+            spread: Point::new(0.0, 0.1, 0.0),
+            ..Area::default()
+        };
+        assert!(!fill(&line, [1, 2, 1]).is_empty());
     }
 
     /// Bots for the same areas share points if they all fall or all float. Those

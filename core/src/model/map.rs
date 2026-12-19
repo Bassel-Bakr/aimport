@@ -120,6 +120,9 @@ pub struct Area {
     pub turn: Rotation,
     /// Length of the box in each direction before the turn.
     pub size: Point,
+    /// Length along each axis of the map of a random step that the size has in it. Bots do not
+    /// appear in the corners of a turned box that are out of its reach.
+    pub spread: Point,
 }
 
 impl Shape {
@@ -237,6 +240,36 @@ impl Area {
             let parts = edges.map(|edge| axis.dot(edge).abs());
             Point::from(parts).dot(self.size)
         }))
+    }
+
+    /// Returns the size without the random step.
+    pub fn fixed_size(&self) -> Point {
+        let steps = Self {
+            size: self.spread,
+            ..Self::default()
+        };
+        self.size - steps.size_along(self.turn)
+    }
+
+    /// Tells whether bots appear at a distance from the middle. The box and the random step make a
+    /// shape together, of which each side is along an axis of both or along two of one.
+    pub fn reaches(&self, distance: Point) -> bool {
+        let axes = [self.turn, Rotation::default()]
+            .map(Rotation::axes)
+            .concat();
+        let lengths = [self.fixed_size(), self.spread].map(Point::axes).concat();
+        let is_within = |side: Point| {
+            let edges = axes.iter().zip(&lengths);
+            let reach: f64 = edges
+                .map(|(axis, length)| side.dot(*axis).abs() * length)
+                .sum();
+            side.dot(distance).abs() <= reach / 2.0 + TOUCH
+        };
+        let mut sides = axes.iter().flat_map(|one| {
+            let others = axes.iter();
+            others.map(|other| one.cross(*other).unit())
+        });
+        sides.all(is_within)
     }
 
     /// Returns the lowest height in the box.
