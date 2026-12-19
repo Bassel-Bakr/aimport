@@ -1145,3 +1145,45 @@ of the asset `ProfileDefaults`, which is not extracted. This matters for `JumpVe
 `JumpVelocityMax` (left out in 1050 files), `FlightAccelUp` and `FlightAccelDown` (266) and
 `ForwardSpeedBias` (6) **[unresolved]**. What the Blueprints do, collision, and whether there is room for
 a body cannot be run this way.
+
+## C-028: Aimbeast's own bytecode, run outside the game
+
+The exported bytecode of Aimbeast's Blueprints can be run by a small interpreter outside this repository,
+which writes tables like those of C-027. The bot is from the installed build. The trainer, the score and
+the projectile are from an export of 2026-10-11.
+
+**Score [confirmed]** (`T_HUD.txt` L799-876, L2296-2360). The score is the square root of `points^2 *
+first multiplier * second multiplier`. So one `ACCURACY` multiplies by the square root of the accuracy,
+as `MultSqrtAcc` does in KovaaKs, and `ACCURACY` twice by the accuracy itself.
+
+**Bullets [confirmed]** (`AB_C_Trainer.txt` L2443-2445, L2803-2805). Without `RefillAmmoOnHit?`, each hit
+puts `RefillAmmoOnHitAmount` bullets back, and each kill `RefillAmmoOnKillAmount` without
+`RefillAmmoOnKill?`. That stops a reload.
+
+**Projectiles [confirmed].** The radius that hits is `ProjectileBulletRenderScale * 50` cm. Each bot
+within the splash radius takes the whole damage once. A hit pushes by `100 * GroundKnockback` or
+`AirKnockback` along the way from the start to the hit, added to the speed, and less with the distance if
+`ProjectileScaleKnockbackForce?` is on.
+
+**Cooldown of dodges [confirmed].** `EnableMovement/FlyDodgeCooldown` never stops a bot. It only
+postpones a change on one axis that is due within the cooldown after a change on another. With
+`EnableJoinDirectionsBelowCooldown`, both change at once. Real pauses have their own keys: `LR/FB Swap
+Pause Chance`, its times, and `FlyPauseSwap`.
+
+**Flying [confirmed for version 1.8].** Without `FlySpeedScaledAccelerationDeceleration`, the
+acceleration up and down is `setting * speed / 500`. With it, the setting is in cm/s^2.
+
+**Slow-down and lives [confirmed].** A slow-down replaces the one before. At its end, the bot gets its
+whole `MovementSpeed`, also while it crouches or has a `SPEED` event. A hit gives points first, then
+slows down, then does its damage. A respawn with the same profile does not load the speed again, so a
+slow-down lasts into the next life unless an `ON SPAWN` event sets the speed.
+
+**Recoil [confirmed].** The strength 1 is 1 degree. `RecoilSpeed` only changes how fast the view gets
+there.
+
+**Jumps.** `InAirJumpTimer` counts from `GameVersion` 2.2 on, for tries after a jump.
+
+**Not covered.** The spawner, the controller of the bots and the blocks of maps are not exported. A
+projectile vanishes without an explosion at anything without the tag `PROJECTILE_BLOCK`, and whether
+walls have it is not known **[unresolved]**. Walking, traces, the jump of the engine and the order within
+a frame are machine code.

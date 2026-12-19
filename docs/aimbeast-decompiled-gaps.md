@@ -122,7 +122,7 @@ Final score (`T_HUD.CalculateScore`, `notes/decompiled/T_HUD.txt:799-876`, bytec
 final = float(CurrentScore + ExtraScore)                      # int add, then int->float
 if ScoringSystem == "DISTANCE TRAVELED" (StriStri):
     final += DistanceTraveled                                 # float, already clamped by ResolveDistanceTraveled
-final *= 2.0
+final = final ** 2                                            # MultiplyMultiply_FloatFloat is the power
 # primary multiplier (StriStri chain, first match; NONE/unknown -> unchanged)
 # secondary multiplier: identical chain, applied after primary
 # order proven by push/pop flow: 24151 push 24987; 24156 push 25002; 24161 push 25067
@@ -177,7 +177,7 @@ Scoring-system timers (`T_HUD.StartScoringTimers` / `StopScoringTimers` / `Movem
 - Conditional timer: requires `CurrentPlayerMovement != "NONE"` and `CurrentConditionalMovement != "NONE"` (both `NotEqual_StrStr`, case-sensitive); if `CurrentConditionalMovement == "ANY IS VALID"` (StriStri) → pay, else pay only if `CurrentPlayerMovement == CurrentConditionalMovement` (StriStri); pay = `ExtraScore += FTrunc(CS_BonusPoints)` once per tick. Panel brush green when paid, red otherwise. **confirmed**
 - `CMCheckTimer`: maps `CurrentBotMovement` (StriStri) `"LEFT"→CS_BotLeftMov`, `"RIGHT"→CS_BotRightMov`, `"FORWARD"→CS_BotForwardMov`, `"BACKWARD"→CS_BotBackMov`, `"BACKWARD + RIGHT"→CS_BotBackRightMov`, `"BACKWARD + LEFT"→CS_BotBackLeftMov`, `"FORWARD + RIGHT"→CS_BotForwardRightMov`, `"FORWARD + LEFT"→CS_BotForwardLeftMov`, `"NONE"→"NONE"`; other strings leave `CurrentConditionalMovement` unchanged. **confirmed**
 - `UpdateScoringExtraUI` (StriStri): `"NORMAL"` / `"DISTANCE TRAVELED"` → `Mov_Scoring_SB` hidden; `"MOVEMENT BASED (L/R)"` / `"MOVEMENT BASED (F/B)"` → visible, `Movement_Scoring_WS` index 0; `"CONDITIONAL (AIMER7)"` → visible, index 1; then `UpdateScoringSystemConfig()`. **confirmed**
-- Scoring-system strings are compared case-insensitively (`StriStri`); the canonical literals are `"NORMAL"`, `"DISTANCE TRAVELED"`, `"MOVEMENT BASED (L/R)"`, `"MOVEMENT BASED (F/B)"`, `"CONDITIONAL (AIMER7)"`. An unknown/empty `ScoringSystem` still computes `sqrt((CurrentScore+ExtraScore)*2 * primary? * secondary?)` (ExtraScore stays 0, no MB/CS timers). **confirmed**/**inferred** for the resulting value
+- Scoring-system strings are compared case-insensitively (`StriStri`); the canonical literals are `"NORMAL"`, `"DISTANCE TRAVELED"`, `"MOVEMENT BASED (L/R)"`, `"MOVEMENT BASED (F/B)"`, `"CONDITIONAL (AIMER7)"`. An unknown/empty `ScoringSystem` still computes `sqrt((CurrentScore+ExtraScore)^2 * primary? * secondary?)` (ExtraScore stays 0, no MB/CS timers). **confirmed**/**inferred** for the resulting value
 
 `DivideByLifetime*` flags: `ReloadScenario` (T_HUD 4699 region; `T_HUD.txt:147-191`) copies `Divide by Lifetime(Score Per Kill) = ScenarioSGO.DivideByLifetime(ScorePerKill)` — i.e. each per-hit/kill `DivideByLifetime*` flag is stored on `T_HUD` as its own bool during `ReloadScenario`; `UpdateScoreKill` reads `Divide by Lifetime(Score Per Kill)`. The flag is applied only in `UpdateScoreKill` (body/headshot have no lifetime division in `UpdateScoreBody`/`UpdateScoreHeadshot`). **confirmed** for the kill path; body/headshot `DivideByLifetime*` flags are stored but **unresolved** whether any other code path divides by lifetime (none found in `UpdateScoreBody`/`UpdateScoreHeadshot`).
 

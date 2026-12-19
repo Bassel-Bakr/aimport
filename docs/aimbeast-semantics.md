@@ -106,7 +106,7 @@ copies the scoring fields from the Scenario SGO (T_HUD:161-165) and starts scori
 ```
 FinalScore = float(CurrentScore + ExtraScore)
 if ScoringSystem == "DISTANCE TRAVELED": FinalScore += DistanceTraveled   // clamped by ResolveDistanceTraveled if DistanceTraveledLimit > 0
-FinalScore = FinalScore * 2.0          // node name MultiplyMultiply_FloatFloat(x, 2.0)
+FinalScore = FinalScore ^ 2            // MultiplyMultiply_FloatFloat(x, 2.0) is the engine's power
 apply PrimaryScoreMultiplier:          // if/else-if chain, first match only
   ACCURACY       -> FinalScore *= Accuracy / 100
   CRITICAL RATE  -> FinalScore *= CriticalRate / 100
@@ -120,7 +120,7 @@ UpdateCurrentScoreFormulas()
 ```
 
 Notes: (a) `ExtraScore` (MB_*/CS_* ticks, and any other extra) is included in the base and is
-therefore also doubled and multiplied. (b) `UpdateScoreBonus(amount)` from events does
+therefore also squared and multiplied. (b) `UpdateScoreBonus(amount)` from events does
 `CurrentScore += amount`; `UpdateScorePenalty(amount)` does `CurrentScore = max(CurrentScore - amount, 0)`
 (T_HUD:51-54, 1514-1518). (c) `Accuracy = Hits/(Hits+Misses)*100` (AB_C_Trainer:1773-1785);
 `CriticalRate = Headshots/Hits*100` (AB_C_Trainer:1302-1307).
@@ -390,14 +390,14 @@ code adds:
   comma; write the exact strings from §3. Comparisons in the hot paths are case-insensitive
   `StriStri`, but `CONDITIONAL (AIMER7)` uses case-sensitive `StrStr` in the timer — keep the
   documented casing exactly.
-- **Scoring.** Base score is `(CurrentScore + ExtraScore) * 2.0`, then primary and secondary
-  multipliers, then `sqrt`. If both multipliers are set they compose (e.g. ACCURACY twice =
-  square of accuracy fraction). `KILLS/DEATHS` multiplies by `Kills/Deaths` (0 deaths = inf/huge
+- **Scoring.** The score is `sqrt((CurrentScore + ExtraScore)^2 * primary * secondary)`, so without
+  multipliers it is the sum itself. One ACCURACY multiplies it by the square root of the accuracy,
+  and ACCURACY twice by the accuracy itself. The same holds for the other multipliers. `KILLS/DEATHS` multiplies by `Kills/Deaths` (0 deaths = inf/huge
   -> avoid `KILLS/DEATHS` unless the scenario guarantees deaths, e.g. `OnPlayerDeath = "END SESSION"`
   or high `EndGameOnMissCount`). `TIME REMAINING` multiplies by `TimeLimit - Time Elapsed`
   (can go negative if time is extended; prefer finite-time sessions). Movement-based
   (`MB_*`/`CS_*`) points go into `ExtraScore` per check tick (20/s at 0.05 s), so they are
-  doubled and multiplied too; keep `MB_CheckInterval` / `CS_CheckInterval` > 0 (0 would be a
+  squared and multiplied too; keep `MB_CheckInterval` / `CS_CheckInterval` > 0 (0 would be a
   degenerate timer).
 - **Score per hit** uses bot-profile multipliers (`Body Hit Score Multiplier`,
   `Headshot Score Multiplier`) supplied by the target bot; with `0` in `ScorePerBodyHit` /
@@ -458,8 +458,8 @@ code adds:
     code (native RamaSaveSystem plugin).
 11. **Default `Events` contents** — the CDO's 10-entry default `Events` array was skipped by
     size (13,953 bytes); its field values were not decoded.
-12. **`MultiplyMultiply_FloatFloat`** — a macro/function node used as `x * 2.0` at two sites
-    (T_HUD:807 and GetTimerTime T_HUD:2305); assumed plain multiplication by 2.0.
+12. **`MultiplyMultiply_FloatFloat`** — solved: it is the engine's `Power (float)`, so `x ^ 2` at both
+    sites (T_HUD:807 and GetScore T_HUD:2305). The text of the formula in the game shows a square too.
 13. **`SpawnOverlapProtectionShape` 0/1** — inferred sphere/box from the radius vs. box fields
     passed to the bot's `DisableSpawn`; the bot-side shape implementation was not inspected.
 14. **Game-build differences** (4.26.1 vs 4.27.2 files, missing optional records) — runtime
