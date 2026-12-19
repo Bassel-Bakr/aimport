@@ -30,12 +30,28 @@ const SHORTEST_JUMP: f64 = 0.05;
 const NOTICE: f64 = 0.1;
 
 /// Reason for a bot whose movement profiles differ in what they share.
-const ALIKE: &str = "flight, endless jumps, pauses, distance and turns at walls are the same for \
-                     all its movement profiles";
+const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \
+                     movement profiles";
 
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
+
+/// Records of a movement profile for the stops between left and right, and between ahead and back:
+/// their chance, and the ends of their time. The bot of the installed game takes them from its
+/// movement profile, but no known file has them (docs/porting-followup.md, C-028).
+const PAUSES: [[&str; 3]; 2] = [
+    [
+        "LR Swap Pause Chance",
+        "LR Swap Pause Time",
+        "LR Swap Pause Time Max",
+    ],
+    [
+        "FB Swap Pause Chance",
+        "FB Swap Pause Time",
+        "FB Swap Pause Time Max",
+    ],
+];
 
 /// Returns the records of a bot for the movement profile with a number: its name, its weight,
 /// whether it has its own time until the next one, and the ends of that.
@@ -113,10 +129,9 @@ pub(super) fn write(
         ));
     }
     let share = |pattern: &Pattern| {
-        let pause = pattern.sideways.map(|swing| swing.pause);
         let jumps = pattern.jumps.filter(|_| Way::new(movement) != Way::Tries);
         let turns = pattern.wall_delay.is_some();
-        (pattern.upward, pattern.distance, pause, jumps, turns)
+        (pattern.upward, pattern.distance, jumps, turns)
     };
     if patterns
         .iter()
@@ -280,41 +295,38 @@ fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
     }
 }
 
-/// Returns the records of a bot for its flight and its pauses, which count for all its
-/// movement profiles. Before it turns around, a flying bot of the game first slows down. One that
-/// makes no pause does so with the acceleration of its next direction, as in the source.
+/// Returns the records of a bot for its flight, which count for all its movement profiles. Before
+/// it turns around, a flying bot of the game first slows down. One that makes no pause does so with
+/// the acceleration of its next direction, as in the source.
 fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
-    let mut records = Vec::new();
-    let mut pause = pattern.sideways.unwrap_or_default().pause;
-    if let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) {
-        if pause.max == 0.0 {
-            pause = swing.pause;
-        }
-        let slows = if swing.pause.max > 0.0 {
-            [movement.braking_deceleration; 2]
-        } else {
-            [flight.down_acceleration, flight.up_acceleration]
-        };
+    let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) else {
+        return Vec::new();
+    };
+    let stops = swing.pause.max > 0.0;
+    let slows = if stops {
+        [movement.braking_deceleration; 2]
+    } else {
+        [flight.down_acceleration, flight.up_acceleration]
+    };
+    let mut records = vec![
+        ("Fly System", text("V2 (LMP)")),
+        ("FlyUpMinTime", number(swing.there.min)),
+        ("FlyUpMaxTime", number(swing.there.max)),
+        ("FlyDownMinTime", number(swing.back.min)),
+        ("FlyDownMaxTime", number(swing.back.max)),
+        ("FlyUpSpeed", number(flight.up_speed)),
+        ("FlyDownSpeed", number(flight.down_speed)),
+        ("FlyUpAcceleration", number(flight.up_acceleration)),
+        ("FlyDownAcceleration", number(flight.down_acceleration)),
+        ("FlyUpDeceleration", number(slows[0])),
+        ("FlyDownDeceleration", number(slows[1])),
+        ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
+    ];
+    if stops {
         records.extend([
-            ("Fly System", text("V2 (LMP)")),
-            ("FlyUpMinTime", number(swing.there.min)),
-            ("FlyUpMaxTime", number(swing.there.max)),
-            ("FlyDownMinTime", number(swing.back.min)),
-            ("FlyDownMaxTime", number(swing.back.max)),
-            ("FlyUpSpeed", number(flight.up_speed)),
-            ("FlyDownSpeed", number(flight.down_speed)),
-            ("FlyUpAcceleration", number(flight.up_acceleration)),
-            ("FlyDownAcceleration", number(flight.down_acceleration)),
-            ("FlyUpDeceleration", number(slows[0])),
-            ("FlyDownDeceleration", number(slows[1])),
-            ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
-        ]);
-    }
-    if pause.max > 0.0 {
-        records.extend([
-            ("EnableMovement/FlyDodgeCooldown", Value::Bool(true)),
-            ("Movement/FlyDodgeCooldownMin", number(pause.min)),
-            ("Movement/FlyDodgeCooldownMax", number(pause.max)),
+            ("FlyPauseSwap", Value::Bool(true)),
+            ("FlyPauseTimeMin", number(swing.pause.min)),
+            ("FlyPauseTimeMax", number(swing.pause.max)),
         ]);
     }
     records
@@ -385,7 +397,7 @@ fn pattern_records(pattern: &Pattern) -> Vec<NamedValue> {
     let sideways = pattern.sideways.unwrap_or_default();
     let forward = pattern.forward.unwrap_or_default();
     let weight = |on: bool| number(f64::from(on));
-    vec![
+    let mut records = vec![
         ("LeftWeight", weight(pattern.sideways.is_some())),
         ("RightWeight", weight(pattern.sideways.is_some())),
         ("ForwardWeight", weight(pattern.forward.is_some())),
@@ -400,5 +412,15 @@ fn pattern_records(pattern: &Pattern) -> Vec<NamedValue> {
         ("BackMaxTime", number(forward.back.max)),
         ("ForcedLR?", Value::Bool(pattern.sideways.is_some())),
         ("ForcedFB?", Value::Bool(is_forced(pattern))),
-    ]
+    ];
+    for (swing, [chance, min, max]) in [sideways, forward].into_iter().zip(PAUSES) {
+        if swing.pause.max > 0.0 {
+            records.extend([
+                (chance, number(1.0)),
+                (min, number(swing.pause.min)),
+                (max, number(swing.pause.max)),
+            ]);
+        }
+    }
+    records
 }

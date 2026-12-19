@@ -486,13 +486,14 @@ fn directions_are_converted() {
         ("ForcedLR?", flag(true)),
         ("ForcedFB?", flag(false)),
         ("CanJump?", flag(false)),
+        ("LR Swap Pause Chance", float(1.0)),
+        ("LR Swap Pause Time", float(0.1)),
+        ("LR Swap Pause Time Max", float(0.2)),
     ];
     files.assert_records("Box - Dodge.lmp", &expected);
     let expected = [
         ("EnableBotMovement?", flag(true)),
-        ("EnableMovement/FlyDodgeCooldown", flag(true)),
-        ("Movement/FlyDodgeCooldownMin", float(0.1)),
-        ("Movement/FlyDodgeCooldownMax", float(0.2)),
+        ("EnableMovement/FlyDodgeCooldown", flag(false)),
         ("KeepDistanceFromPlayer?", flag(false)),
     ];
     files.assert_records("Box - A.bot", &expected);
@@ -1420,8 +1421,10 @@ fn flight_is_converted() {
         ("FlySpeedScaledAccelerationDeceleration", flag(true)),
         ("FlyUpDeceleration", float(3000.0)),
         ("FlyDownDeceleration", float(3000.0)),
-        ("Movement/FlyDodgeCooldownMin", float(0.5)),
-        ("Movement/FlyDodgeCooldownMax", float(0.6)),
+        ("FlyPauseSwap", flag(true)),
+        ("FlyPauseTimeMin", float(0.5)),
+        ("FlyPauseTimeMax", float(0.6)),
+        ("EnableMovement/FlyDodgeCooldown", flag(false)),
     ];
     files.assert_records("Box - A.bot", &expected);
     let both = "JumpFrequency=0.5\nCrouchInAirFrequency=0.5\nMinJumpTime=1\nMaxJumpTime=2\n\

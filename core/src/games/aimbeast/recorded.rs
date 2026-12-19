@@ -44,9 +44,9 @@ fn record(class: &Class, name: &'static str, cell: &str) -> NamedValue {
 }
 
 impl Row<'_> {
-    /// Returns the records of a row for some settings that its columns name.
+    /// Returns the records of a row for some settings that its columns name, if it has them.
     pub(super) fn records(&self, class: &Class, names: &[&'static str]) -> Vec<NamedValue> {
-        let names = names.iter();
+        let names = names.iter().filter(|name| self.text(name) != "-");
         let records = names.map(|name| record(class, name, self.text(name)));
         records.collect()
     }

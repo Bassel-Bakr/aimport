@@ -256,16 +256,7 @@ fn bots_keep_the_same_distance() {
 /// one was just before it, which aimport reports.
 #[test]
 fn bots_turn_at_the_same_times() {
-    let known = [Known {
-        reason: "aimport takes the cooldown for a pause after each change",
-        has: |row| {
-            let has_cooldown = row.is_on("EnableMovement/FlyDodgeCooldown");
-            has_cooldown
-                && row.text("its ways") == "left and right"
-                && !row.is_on("flies up and down")
-        },
-    }];
-    Table::read("aimbeast/pauses").check(&known, 20, |row| {
+    Table::read("aimbeast/pauses").check(&[], 20, |row| {
         let flies = row.is_on("flies up and down");
         let ahead = row.text("its ways").split(" for ").nth(1);
         let ahead = ahead.map(|end| {
@@ -277,7 +268,8 @@ fn bots_turn_at_the_same_times() {
         if has_cooldown && (flies || ahead.is_some()) {
             return Finding::NoRule;
         }
-        let mut bot = vec![("EnableMovement/FlyDodgeCooldown", Value::Bool(has_cooldown))];
+        let mut bot = flying(flies);
+        bot.push(("EnableMovement/FlyDodgeCooldown", Value::Bool(has_cooldown)));
         let cooldown = [
             "Movement/FlyDodgeCooldownMin",
             "Movement/FlyDodgeCooldownMax",
@@ -288,35 +280,79 @@ fn bots_turn_at_the_same_times() {
                 .into_iter()
                 .flat_map(|time| both(cooldown, *time)),
         );
-        if flies {
-            bot.push(("Fly System", text("V2 (LMP)")));
-            bot.extend(both(["FlyUpMinTime", "FlyUpMaxTime"], 1.1));
-            bot.extend(both(["FlyDownMinTime", "FlyDownMaxTime"], 1.1));
-        }
-        let mut profile = Vec::new();
-        profile.extend(both(["LeftMinTime", "LeftMaxTime"], 1.0));
-        profile.extend(both(["RightMinTime", "RightMaxTime"], 1.0));
-        profile.extend(both(
-            ["ForwardMinTime", "ForwardMaxTime"],
-            ahead.unwrap_or(0.0),
-        ));
-        profile.extend(both(["BackMinTime", "BackMaxTime"], ahead.unwrap_or(0.0)));
-        let pattern = read_pattern(bot, profile).value;
-        let columns = ["left and right", "ahead and back", "up and down"];
-        let mut found = [turns(pattern.sideways), turns(pattern.forward)].concat();
-        let flies = pattern
-            .upward
-            .map(|_| turns(pattern.upward))
-            .unwrap_or_default();
-        found.push(0.0);
-        found.extend(flies.iter().map(|time| time + START));
-        found.retain(|time| *time < END + STEP / 2.0);
-        let cells = columns
-            .into_iter()
-            .flat_map(|column| changes(row.text(column)));
-        let expected: Vec<_> = cells.map(|(time, _)| time).collect();
-        compare_within(STEP, &found, &expected)
+        let pattern = read_pattern(bot, ways(ahead.unwrap_or(0.0)));
+        compare_within(STEP, &starts(&pattern.value), &recorded_starts(row))
     });
+}
+
+/// A bot makes the same pauses before it goes on in the other direction.
+#[test]
+fn pauses_are_the_same() {
+    let on_the_ground = [
+        "LR Swap Pause Chance",
+        "LR Swap Pause Time",
+        "LR Swap Pause Time Max",
+        "FB Swap Pause Chance",
+        "FB Swap Pause Time",
+        "FB Swap Pause Time Max",
+    ];
+    let in_flight = ["FlyPauseSwap", "FlyPauseTimeMin", "FlyPauseTimeMax"];
+    Table::read("aimbeast/swap_pauses").check(&[], 0, |row| {
+        let has = |column: &str| row.text(column) != "-";
+        let mut bot = flying(has("FlyPauseSwap"));
+        bot.extend(row.records(&BOT, &in_flight));
+        let ahead = if has("FB Swap Pause Chance") {
+            0.7
+        } else {
+            0.0
+        };
+        let profile = [ways(ahead), row.records(&MOVEMENT, &on_the_ground)].concat();
+        let pattern = read_pattern(bot, profile).value;
+        compare_within(2.0 * STEP, &starts(&pattern), &recorded_starts(row))
+    });
+}
+
+/// Returns the records of a bot that flies up and down, if it does.
+fn flying(flies: bool) -> Vec<NamedValue> {
+    if !flies {
+        return Vec::new();
+    }
+    let mut records = vec![("Fly System", text("V2 (LMP)"))];
+    records.extend(both(["FlyUpMinTime", "FlyUpMaxTime"], 1.1));
+    records.extend(both(["FlyDownMinTime", "FlyDownMaxTime"], 1.1));
+    records
+}
+
+/// Returns the records of a movement profile that goes left and right for a second each, and ahead
+/// and back for some time each.
+fn ways(ahead: f64) -> Vec<NamedValue> {
+    let mut records = Vec::new();
+    records.extend(both(["LeftMinTime", "LeftMaxTime"], 1.0));
+    records.extend(both(["RightMinTime", "RightMaxTime"], 1.0));
+    records.extend(both(["ForwardMinTime", "ForwardMaxTime"], ahead));
+    records.extend(both(["BackMinTime", "BackMaxTime"], ahead));
+    records
+}
+
+/// Returns when a bot starts to go in each direction: to its sides, then ahead and back, and then
+/// up and down.
+fn starts(pattern: &Pattern) -> Vec<f64> {
+    let mut found = [turns(pattern.sideways), turns(pattern.forward), vec![0.0]].concat();
+    if pattern.upward.is_some() {
+        found.extend(turns(pattern.upward).iter().map(|time| time + START));
+    }
+    found.retain(|time| *time < END + STEP / 2.0);
+    found
+}
+
+/// Returns when the bot of a row starts to go in each direction, without the pauses in between.
+fn recorded_starts(row: &Row) -> Vec<f64> {
+    let columns = ["left and right", "ahead and back", "up and down"];
+    let cells = columns
+        .into_iter()
+        .flat_map(|column| changes(row.text(column)));
+    let starts = cells.filter(|(time, way)| *time == 0.0 || *way != "None");
+    starts.map(|(time, _)| time).collect()
 }
 
 /// Returns when a movement in two directions begins and changes. One that the bot does not have is

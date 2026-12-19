@@ -3,7 +3,7 @@
 
 use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
-use super::{PROFILES, crouching, reactions, speed_ahead, waiting};
+use super::{PAUSES, PROFILES, crouching, reactions, speed_ahead, waiting};
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
@@ -64,6 +64,13 @@ const JETPACK_LOSSES: Losses = &[
 
 /// Reason for bots that cross the distance that they keep.
 const CROSSING: &str = "the time that it takes from one end of its distance to the other is an estimate, and it moves another way until it has left its distance once";
+
+/// Reason for a bot that does not stop at each change of its direction.
+const SOME_PAUSES: &str = "it only stops at some changes of its direction in Aimbeast, but here it always does for less time";
+
+/// Reason for a bot that waits with changes.
+const COOLDOWN: &str =
+    "in Aimbeast, it changes a direction a bit later if it has just changed another one";
 
 /// Reason for directions that are chosen at random.
 const RANDOM_DIRECTION: &str =
@@ -136,24 +143,15 @@ pub(in crate::games::aimbeast) fn read(
         };
         found.patterns.push(bot.sourced(pattern, Vec::new()));
     }
-    let pause = bot.flag("EnableMovement/FlyDodgeCooldown").then(|| {
-        bot.range(
-            "Movement/FlyDodgeCooldownMin",
-            "Movement/FlyDodgeCooldownMax",
-        )
-    });
+    let waits = bot.flag("EnableMovement/FlyDodgeCooldown");
     let own_jumps = own_jumps.into_iter().chain([None]);
-    for (pattern, own_jumps) in found.patterns.iter_mut().zip(own_jumps) {
-        let pattern = &mut pattern.value;
+    for (found, own_jumps) in found.patterns.iter_mut().zip(own_jumps) {
+        let pattern = &mut found.value;
         pattern.upward = vertical.as_ref().map(|vertical| vertical.swing);
         pattern.jumps = jets.or(own_jumps);
-        let swings = [
-            &mut pattern.sideways,
-            &mut pattern.forward,
-            &mut pattern.upward,
-        ];
-        for swing in swings.into_iter().flatten() {
-            swing.pause = pause.unwrap_or(swing.pause);
+        let swings = [pattern.sideways, pattern.forward, pattern.upward];
+        if waits && swings.into_iter().flatten().count() > 1 {
+            found.caveats.push(COOLDOWN);
         }
     }
     found
@@ -381,7 +379,7 @@ fn cross(
 /// without any time move the bot nowhere.
 fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern> {
     let mut caveats = profile.losses(PATTERN_LOSSES);
-    let mut swing = |there: &str, back: &str, forced: &str| {
+    let mut swing = |there: &str, back: &str, forced: &str, pause: [&str; 3]| {
         let time = |direction: &str| {
             let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
             let time = profile.range(&min, &max);
@@ -392,14 +390,23 @@ fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern>
         if times.iter().all(|time| time.max > 0.0) && !profile.flag(forced) {
             caveats.push(RANDOM_DIRECTION);
         }
-        times.iter().any(|time| time.max > 0.0).then(|| Swing {
+        if times.iter().all(|time| time.max == 0.0) {
+            return None;
+        }
+        let [chance, min, max] = pause;
+        let chance = profile.number(chance).min(1.0);
+        let pause = profile.range(min, max).times(chance);
+        if chance < 1.0 && pause.max > 0.0 {
+            caveats.push(SOME_PAUSES);
+        }
+        Some(Swing {
             there: times[0],
             back: times[1],
-            pause: Range::default(),
+            pause,
         })
     };
-    let sideways = swing("Left", "Right", "ForcedLR?");
-    let forward = swing("Forward", "Back", "ForcedFB?");
+    let sideways = swing("Left", "Right", "ForcedLR?", PAUSES[0]);
+    let forward = swing("Forward", "Back", "ForcedFB?", PAUSES[1]);
     let crouching = crouching::read(profile, bot, hitbox);
     caveats.extend(crouching::caveat(crouching));
     let pattern = Pattern {

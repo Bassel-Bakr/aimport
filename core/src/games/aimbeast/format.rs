@@ -928,7 +928,7 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::aimbeast::schema::{CLASSES, MAP, WEAPON};
+    use crate::games::aimbeast::schema::{CLASSES, MAP, MOVEMENT, WEAPON};
 
     /// Builds a property.
     fn record(name: &str, value: Value) -> Record {
@@ -1257,6 +1257,23 @@ mod tests {
             let problem = SaveObject::decode(&payload, class).expect_err("it is a map");
             assert_eq!(problem.location, Location::PayloadOffset(50));
         }
+    }
+
+    /// A number is stored in the same way if its name has spaces. No known file has such a number,
+    /// but the game reads some.
+    #[test]
+    fn names_may_have_spaces() {
+        let names = ["CrouchHeightMultiplier", "FB Swap Pause Time Max"];
+        let [plain, spaced] = names.map(|name| {
+            let file = object(&MOVEMENT, vec![record(name, Value::Float(0.5))]);
+            let payload = encode(&file);
+            assert_eq!(SaveObject::decode(&payload, &MOVEMENT), Ok(file));
+            payload
+        });
+        let start = plain.windows(22).position(|it| it == names[0].as_bytes());
+        let start = start.expect("the name is in the file");
+        let renamed = [&plain[..start], names[1].as_bytes(), &plain[start + 22..]].concat();
+        assert_eq!(spaced, renamed);
     }
 
     /// Structs without fields can only be in empty lists.

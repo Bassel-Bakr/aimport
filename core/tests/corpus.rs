@@ -541,10 +541,16 @@ fn newest_schemas(class: &Class) -> BTreeSet<Vec<String>> {
 }
 
 /// Records that the game reads, although no installed file has them
-/// (docs/porting-open-questions.md, question 8).
-const RARE: [&str; 2] = [
+/// (docs/porting-open-questions.md, question 8, and docs/porting-followup.md, C-028).
+const RARE: [&str; 8] = [
     "JetpackOverrideAirControl: Bool",
     "JetpackAirControl: Float",
+    "LR Swap Pause Chance: Float",
+    "LR Swap Pause Time: Float",
+    "LR Swap Pause Time Max: Float",
+    "FB Swap Pause Chance: Float",
+    "FB Swap Pause Time: Float",
+    "FB Swap Pause Time Max: Float",
 ];
 
 /// Ends of the records for the own time of each movement profile, which the game also reads

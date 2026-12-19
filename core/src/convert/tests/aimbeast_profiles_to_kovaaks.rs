@@ -878,6 +878,53 @@ fn unused_movement_is_left_out() {
     random.assert_profile("Bot", "A", &expected);
 }
 
+/// A bot that stops before it turns around does so in KovaaKs, too. One that only does it by a
+/// chance stops for less time instead. A cooldown is no pause.
+#[test]
+fn pauses_are_converted() {
+    let cooldown = [
+        ("EnableMovement/FlyDodgeCooldown", flag(true)),
+        ("Movement/FlyDodgeCooldownMin", number(0.5)),
+        ("Movement/FlyDodgeCooldownMax", number(0.5)),
+    ];
+    let ahead = [("ForwardMaxTime", 1.0), ("BackMaxTime", 1.0)];
+    let ahead = ahead.map(|(key, time)| (key, number(time)));
+    let stops = |chance: f32| {
+        vec![
+            ("LR Swap Pause Chance", number(chance)),
+            ("LR Swap Pause Time", number(0.25)),
+            ("LR Swap Pause Time Max", number(0.5)),
+        ]
+    };
+    for (bot, profile, pause, reason) in [
+        (&[][..], stops(1.0), ["0.25", "0.5"], ""),
+        (&[], stops(0.0), ["0.0", "0.0"], ""),
+        (
+            &[],
+            stops(0.5),
+            ["0.125", "0.25"],
+            "only stops at some changes",
+        ),
+        (&cooldown, Vec::new(), ["0.0", "0.0"], ""),
+        (
+            &cooldown,
+            ahead.to_vec(),
+            ["0.0", "0.0"],
+            "a bit later if it has just changed another one",
+        ),
+    ] {
+        let bot = change(moving(&["Slow"]), bot);
+        let profile = change(strafes([0.5, 1.0], [0.5, 1.0]), &profile);
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", profile)]);
+        let keys = ["StrafeSwapMinPause", "StrafeSwapMaxPause"];
+        let expected = [(keys[0], pause[0]), (keys[1], pause[1])];
+        new.assert_profile("Dodge", "Slow", &expected);
+        let found = entries(&new.report, "Slow.lmp");
+        assert!(found[0].1.contains(reason), "{}", new.report);
+        assert_eq!(found[0].1.is_empty(), reason.is_empty(), "{}", new.report);
+    }
+}
+
 /// A recorded movement gets the times between its changes, of which one that never
 /// ends does not count.
 #[test]
