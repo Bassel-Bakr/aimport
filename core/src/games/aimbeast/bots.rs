@@ -104,6 +104,7 @@ pub(super) fn write<'a>(
     let only_headshots = is_known && profiles.all(|bot| bot.value.character.hitbox.only_headshots);
     let mut names: Vec<String> = Vec::new();
     let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
+    let is_slowed = slowing::is_used(model);
     for kind in &kinds {
         names.push(match &kind.profile {
             Some(bot) => {
@@ -113,6 +114,7 @@ pub(super) fn write<'a>(
                     can_hurt: hits
                         .as_ref()
                         .is_none_or(|hits| hits.is_survivor(&bot.value)),
+                    is_slowed,
                 };
                 let mut effect = pushes.effect(kind, &kinds);
                 let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);

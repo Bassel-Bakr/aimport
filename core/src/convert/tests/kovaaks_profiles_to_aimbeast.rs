@@ -3208,6 +3208,54 @@ fn slowing_hits_are_converted() {
     }
 }
 
+/// Hits that slow down every bot.
+const SLOWING: &str = "TaggingDuration=1\nTaggingHitFactor=0.5\nTaggingMaxFactor=0.4";
+
+/// The event that gives a bot its whole speed when it appears.
+const WHOLE_SPEED: [&str; 2] = ["ON SPAWN", "SPEED UP/DOWN"];
+
+/// A bot that hits slow down gets its whole speed when it appears again. One that waits for a hit
+/// stops then, and one that stays where it is has no speed.
+#[test]
+fn slowed_bots_appear_with_their_whole_speed() {
+    let waits = "StandStillUntilHurt=true";
+    for (gun, bot, body, events) in [
+        (SLOWING, "", "", &[WHOLE_SPEED][..]),
+        ("", "", "", &[]),
+        (SLOWING, "", "MaxSpeed=0", &[]),
+        (SLOWING, waits, "", &WAITING),
+    ] {
+        let speed = "MaxSpeed=500\n";
+        let sections = PROFILES.replace(speed, &format!("{speed}{body}\n"));
+        let files = convert("", &with(&with(&sections, "A", bot), "Gun", gun));
+        assert_events(&files, events);
+    }
+    let files = convert_knockback([SLOWING, "", ""]);
+    files.assert_records("Box - A.bot", &[("EventPowerMin_1", float(1.0))]);
+}
+
+/// The event for the whole speed has a place next to two for jumps in the air and two for turns at
+/// hits.
+#[test]
+fn whole_speed_fits_with_all_other_events() {
+    let often = "JumpFrequency=0.2\nMinJumpTime=0.1\nMaxJumpTime=0.1";
+    let ahead = TURNS_AT_HITS.replace("ChangesDirection", "ChangesFB");
+    let ahead = format!("{ahead}\nToggleForwardBack=true\n{often}");
+    let sections = two_movement_profiles([TURNS_AT_HITS, &ahead]);
+    let body = "JumpVelocity=300\nAirJumpCount=3\nAirJumpVelocity=230";
+    let files = convert("", &with(&with(&sections, "Body", body), "Gun", SLOWING));
+    let expected = [
+        ["ON SPAWN", "JUMP (IN AIR)"],
+        ["ON JUMP", "JUMP"],
+        WHOLE_SPEED,
+        ["ON HIT", "SWITCH DIRECTION (L/R)"],
+        ["ON HIT", "SWITCH DIRECTION (F/B)"],
+    ];
+    assert_events(&files, &expected);
+    let found = reasons(&files, "[Bot Profile] A");
+    assert!(!found.contains("bot has at most 5 events"), "{found}");
+}
+
 /// Hits do to a bot without any others what they do to a target, also if it gives no points and
 /// cannot be hurt.
 #[test]

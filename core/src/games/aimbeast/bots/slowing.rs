@@ -40,13 +40,9 @@ pub(in crate::games::aimbeast) fn records(
     let Some([part, time]) = part_and_time(weapon) else {
         return Vec::new();
     };
-    let hits = Hits::new(weapon, model);
-    let bots = model.bots.value.kinds.iter();
-    let bots = bots.filter_map(|kind| Some(&kind.profile.as_ref()?.value));
-    let survivors: Vec<_> = bots.filter(|bot| hits.is_survivor(bot)).collect();
-    let is_shown = survivors.iter().any(|bot| bot.moves_level());
+    let is_shown = is_shown(weapon, model);
     let is_gradual = matches!(weapon.slowdown, Some(Slowdown::Gradual { .. }));
-    let jumps = survivors.iter().any(|bot| bot.moves_up());
+    let jumps = survivors(weapon, model).any(Bot::moves_up);
     reasons.extend((is_shown && is_gradual).then_some(AT_ONCE));
     reasons.extend((jumps && weapon.stun.is_some()).then_some(STILL_JUMPS));
     if !is_shown {
@@ -57,6 +53,25 @@ pub(in crate::games::aimbeast) fn records(
         ("SlowEnemyOnHitAmount", number(part)),
         ("SlowEnemyOnHitDuration", number(time)),
     ]
+}
+
+/// Tells whether hits of the new weapon slow down the bots. It does that to all of them or to
+/// none, also to those that a single hit kills.
+pub(super) fn is_used(model: &Scenario) -> bool {
+    first_weapon(model).is_some_and(|it| part_and_time(it).is_some() && is_shown(it, model))
+}
+
+/// Tells whether a bot that survives a hit moves in a way that a slow-down changes.
+fn is_shown(weapon: &Weapon, model: &Scenario) -> bool {
+    survivors(weapon, model).any(Bot::moves_level)
+}
+
+/// Returns the targets that a single hit does not kill.
+fn survivors<'a>(weapon: &'a Weapon, model: &'a Scenario) -> impl Iterator<Item = &'a Bot> {
+    let hits = Hits::new(weapon, model);
+    let bots = model.bots.value.kinds.iter();
+    let bots = bots.filter_map(|kind| Some(&kind.profile.as_ref()?.value));
+    bots.filter(move |bot| hits.is_survivor(bot))
 }
 
 /// Returns the reason for a bot that waits for a hit, if hits of the new weapon should also slow

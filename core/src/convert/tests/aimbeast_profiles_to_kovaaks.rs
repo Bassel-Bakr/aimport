@@ -1434,6 +1434,21 @@ fn waiting_is_converted() {
     }
 }
 
+/// An event that gives a bot its own speed when it appears changes nothing in KovaaKs, where a bot
+/// always has that.
+#[test]
+fn whole_speed_at_the_start_is_not_lost() {
+    for (power, is_lost) in [(1.0, false), (1.5, true)] {
+        let bot = change(
+            moving(&["Slow"]),
+            &jump_events(&[(SPEED_AT_SPAWN, 1.0, power)]),
+        );
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", Vec::new())]);
+        let found = entries(&new.report, "A.bot: ON SPAWN, SPEED UP/DOWN");
+        assert_eq!(!found.is_empty(), is_lost, "{power}: {}", new.report);
+    }
+}
+
 /// The events of a waiting bot change nothing about its jumps, and here it does not jump before
 /// the first hit. Other events are still lost.
 #[test]

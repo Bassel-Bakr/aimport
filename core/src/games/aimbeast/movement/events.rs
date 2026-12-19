@@ -36,8 +36,8 @@ const TOO_MANY: &str = "hits do not turn it around between ahead and back, becau
                         bot has at most 5 events";
 
 /// Returns the records of the events of a bot. It may need two for its jumps, two to wait for a
-/// hit, and two to turn around at hits. The last one of all these, which turns it around between
-/// ahead and back, is left out if there is no place for it.
+/// hit or one for its whole speed, and two to turn around at hits. The last one of all these, which
+/// turns it around between ahead and back, is left out if there is no place for it.
 pub(super) fn records(
     mut events: Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,

@@ -90,6 +90,8 @@ pub(super) struct FromPlayer {
     pub shots: Option<Shots>,
     /// Whether a single hit can leave the bot alive.
     pub can_hurt: bool,
+    /// Whether hits slow the bot down for a time.
+    pub is_slowed: bool,
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
@@ -100,6 +102,7 @@ pub(super) fn write(
         start,
         shots,
         can_hurt,
+        is_slowed,
     }: FromPlayer,
     parts: &mut Parts,
     report: &mut Report,
@@ -119,7 +122,7 @@ pub(super) fn write(
         records.extend(jumps);
     }
     reasons.extend(crouching::loss(bot));
-    events.extend(waiting::events(bot, can_hurt));
+    events.extend(waiting::events(bot, can_hurt, is_slowed));
     reasons.extend(early_moves(bot));
     events.extend(reactions::events(&patterns, bot, shots, reasons));
     records.extend(events::records(events, reasons));
