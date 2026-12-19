@@ -365,7 +365,7 @@ impl<'a> Profiles<'a> {
             scores,
         };
         let shooting = shoots.then_some("bots do not shoot yet");
-        let caveats = jetpack_caveats(&bot, &body.value);
+        let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let bot = found.map(|_| bot).with(&body).with(&invincible);
         let bot = bot.with(&teams);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
@@ -810,6 +810,15 @@ fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'static str> 
         (false, false) => None,
         _ => Some("a bot that only flies up or only down stays at its height"),
     }
+}
+
+/// Says what is lost if the jumps in the air also turn the movement of a bot.
+fn air_jump_caveat(bot: &Bot, body: &Settings) -> Option<&'static str> {
+    let mut patterns = bot.patterns.iter();
+    let has_jumps = bot.character.movement.air_jumps.is_some()
+        && patterns.any(|pattern| pattern.value.jumps.is_some());
+    let turns = has_jumps && bot.moves_level() && body.signed("AirJumpExtraControl") != 0.0;
+    turns.then_some("its jumps in the air do not turn it to its new direction at once")
 }
 
 /// Says what is lost of the jetpack of a bot, if it uses one.

@@ -2360,6 +2360,26 @@ fn spread_of_a_crouching_player_is_reported() {
     }
 }
 
+/// A jump in the air that turns the movement is only lost by a bot that moves and has such jumps.
+#[test]
+fn turns_by_jumps_in_the_air_are_reported() {
+    let jumps = "JumpFrequency=0.5\nMinJumpTime=0.2\nMaxJumpTime=0.2";
+    for (pattern, count, control, speed, is_lost) in [
+        (jumps, 3, 1.0, 500, true),
+        (jumps, 3, 0.0, 500, false),
+        (jumps, 0, 1.0, 500, false),
+        (jumps, 3, 1.0, 0, false),
+        ("JumpFrequency=0", 3, 1.0, 500, false),
+    ] {
+        let body = format!("AirJumpCount={count}\nAirJumpExtraControl={control}");
+        let profiles = PROFILES.replace("MaxSpeed=500", &format!("MaxSpeed={speed}"));
+        let sections = with(&with(&profiles, "Dodge", pattern), "Body", &body);
+        let report = convert("", &sections).report.to_string();
+        let found = report.contains("turn it to its new direction at once");
+        assert_eq!(found, is_lost, "{pattern} {body} {speed}");
+    }
+}
+
 /// Only a weapon with a spread loses the square that its shots fill.
 #[test]
 fn square_spread_is_reported() {
