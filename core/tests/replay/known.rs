@@ -97,11 +97,6 @@ pub static TO_AIMBEAST: Limits = Limits {
             scenarios: &["High Ground Tracking a+ Easy"],
         },
         Known {
-            cause: "an invisible cone has no tip",
-            findings: &[EYES],
-            scenarios: &["Smooth Horizontal Tracking Adapt"],
-        },
-        Known {
             cause: "a name that ends with a space is not found",
             findings: &[PLACES],
             scenarios: &["Frog Simulator - @wa11p1per"],

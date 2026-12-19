@@ -5,6 +5,8 @@
 //! thin boxes. Visible shapes without a block of their own are tiled with
 //! triangular ones, which is exact.
 
+use std::f64::consts::SQRT_2;
+
 use crate::model::map::{Shape, Solid, Surface};
 use crate::model::space::{Face, Point, Rotation, hull};
 
@@ -23,6 +25,10 @@ const STRIP: f64 = 50.0;
 
 /// Fewest and most strips of a shell's side.
 const STRIPS: [f64; 2] = [3.0, 40.0];
+
+/// Widths of the boxes that fill the tip of an invisible cone, as shares of its own. The sides leave
+/// a hole there that is smaller than the first one.
+const TIP: [f64; 7] = [0.32, 0.16, 0.08, 0.04, 0.02, 0.01, 0.005];
 
 /// Share of the width that is empty in the game's round wall.
 pub(super) const HOLE: f64 = 0.75;
@@ -164,6 +170,21 @@ fn build_invisible(solid: &Solid) -> Vec<Block> {
             bodies.flat_map(|corners| boxed(&hull(&corners))).collect()
         }
     }
+}
+
+/// Fills the tip of an invisible cone, where its sides leave a hole, with boxes from its base up to
+/// its sides. Other solids have none.
+pub(super) fn tip(solid: &Solid) -> impl Iterator<Item = Block> {
+    let widths = TIP.into_iter().filter(|width| {
+        let is_hollow = matches!(solid.surface, Surface::Glass | Surface::CharacterClip);
+        is_hollow && solid.shape == Shape::Cone && width * solid.size.x.min(solid.size.y) > TINY
+    });
+    widths.map(|width| {
+        let height = 1.0 - SQRT_2 * width;
+        let middle = solid.place(Point::new(0.0, 0.0, (height - 1.0) / 2.0));
+        let size = solid.size.scaled(Point::new(width, width, height));
+        INVISIBLE.fill(middle, solid.rotation, size)
+    })
 }
 
 /// Builds a round wall from walls in each other, because the share of the width

@@ -270,6 +270,32 @@ fn shells_are_closed() {
     }
 }
 
+/// A large invisible cone has no hole at its tip, where somebody can stand on it. The steps there
+/// are so low that everybody can climb them, and nothing is above the cone.
+#[test]
+fn large_cones_have_a_tip() {
+    let cone = Solid {
+        rotation: Rotation::default(),
+        size: Point::new(3000.0, 3000.0, 300.0),
+        ..solid(Shape::Cone, Surface::CharacterClip)
+    };
+    let blocks = build(cone.clone());
+    let tip = cone.position + Point::new(0.0, 0.0, 150.0);
+    for (x, y) in (-15..=15).flat_map(|x| (-15..=15).map(move |y| (x, y))) {
+        let [x, y] = [x, y].map(|step| f64::from(step) * 10.0 + 0.3);
+        let drop = x.hypot(y) * 300.0 / 1500.0;
+        let is_found = |below: f64| is_solid(&blocks, tip + Point::new(x, y, -drop - below));
+        assert!(!is_found(-0.5), "something is above {x}, {y}");
+        let mut depths = (0..90).map(|step| f64::from(step) / 2.0);
+        let depth = depths.find(|depth| is_found(*depth));
+        let least = if x.hypot(y) < 1.0 { 3.0 } else { 45.0 };
+        assert!(
+            depth.is_some_and(|depth| depth < least),
+            "{x}, {y}: {depth:?}"
+        );
+    }
+}
+
 /// Converts a KovaaKs scenario with this map, and returns the map. All bodies are 230 cm high,
 /// and their middle is as far above their spawn point.
 fn convert_map(name: &str, settings: &str, map: &str) -> SaveObject {
@@ -359,6 +385,25 @@ fn json_maps_are_converted() {
         [1200.0, -200.0, 375.0],
         [-1.0, 0.0, 0.0],
     );
+}
+
+/// The tips of two invisible cones meet at the eyes of a player who floats. The new body is so tall
+/// that it hangs into the lower one, which keeps its hole then.
+#[test]
+fn tips_leave_room_for_the_player() {
+    let cone = |height: i32, roll: i32| {
+        format!(
+            r#"{{"type":"brush","name":"Clip","mesh":"Cone","location":"0.0, 0.0, {height}.0","rotation":"{roll}.0, 0.0, 0.0","scale":"30.0, 30.0, 3.0"}}"#
+        )
+    };
+    let spawn = r#"{"type":"gameObject","name":"SpawnPoint","location":"0.0, 0.0, 0.0","rotation":"0.0, 0.0, 0.0","scale":"0.2, 0.2, 0.2"}"#;
+    let objects = [cone(-50, 0), cone(550, 180), spawn.to_owned()];
+    let map = format!(r#"{{"objects":[{}]}}"#, objects.join(","));
+    let map = convert_map("Map.json", "MapScale=1", &map);
+    assert_room(&map);
+    let free = [95.0, 175.0, 255.0].map(|height| ([0.0, 0.0, height], false));
+    assert_solid(&map, &free);
+    assert_spawn(&map, "PSpawnPoints", [0.0, 0.0, 175.0], [1.0, 0.0, 0.0]);
 }
 
 /// The axes of a Reflex map are in another order.

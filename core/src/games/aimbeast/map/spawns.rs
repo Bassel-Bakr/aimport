@@ -41,7 +41,7 @@ const IN_FRONT: f64 = 1000.0;
 const GROUND_BLOCK: Point = Point::new(100.0, 100.0, 20.0);
 
 /// Distance in centimetres that a player may fall who cannot walk.
-const HIGHEST_FALL: f64 = 10.0;
+const HIGHEST_FALL: f64 = 5.0;
 
 /// Where bots appear.
 #[derive(Debug, Default)]
@@ -156,6 +156,15 @@ impl Place {
             has_room,
         }
     }
+}
+
+/// Tells whether the player has enough room at any spawn point, if there are some.
+pub(super) fn is_free(player: Option<&Player>, map: &Map, obstacles: &Obstacles) -> bool {
+    let mut places = map
+        .player_spawns
+        .iter()
+        .map(|spawn| Place::new(spawn, player, obstacles));
+    map.player_spawns.is_empty() || places.any(|place| place.has_room)
 }
 
 /// Finds where the player appears: at the first point with ground below and
@@ -484,10 +493,10 @@ pub(super) mod tests {
             (0.0, 400.0, 1.0, 900.0, 200.0, 135.0, Some("would fall")),
             (0.0, 400.0, 1.0, 900.0, 500.0, 135.0, Some("would fall")),
             (0.0, 400.0, 1.0, 900.0, 150.0, 135.0, Some("would fall")),
-            (0.0, 320.0, 1.0, 900.0, 160.0, 95.0, None),
+            (0.0, 320.0, 1.0, 900.0, 160.0, 95.0, Some("would fall")),
             (0.0, 100.0, 1.0, 900.0, 250.0, 87.0, Some("higher or lower")),
             (0.0, 2.0, 0.0, 900.0, 400.0, 335.0, Some("would fall")),
-            (0.0, 2.0, 0.0, 900.0, 160.0, 95.0, None),
+            (0.0, 2.0, 0.0, 900.0, 153.0, 88.0, None),
             (500.0, 2.0, 0.0, 900.0, 400.0, 335.0, None),
             (0.0, 2.0, 0.0, 900.0, 20.0, 87.0, Some("higher or lower")),
             (0.0, 2.0, 0.0, 900.0, 880.0, 813.0, Some("would fall")),

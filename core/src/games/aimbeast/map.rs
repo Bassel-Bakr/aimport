@@ -11,12 +11,13 @@ use super::format::{FString, StructArray, Tag, TagValue, Value};
 use super::parts::{NamedValue, Parts, text};
 use super::schema::MAP;
 use crate::model::map::{Map, Obstacles, Shape, Solid, Spawn, Surface};
+use crate::model::profiles::Player;
 use crate::model::space::{Point, Rotation};
 use crate::model::{BotKind, Scenario, Sourced};
 use crate::report::Report;
-use blocks::{Block, INVISIBLE, build};
+use blocks::{Block, INVISIBLE, build, tip};
 use scenery::{Changes, settle};
-use spawns::{Points, half_body, place_bots, place_player};
+use spawns::{Points, half_body, is_free, place_bots, place_player};
 
 mod blocks;
 mod meshes;
@@ -90,7 +91,8 @@ pub(super) fn write(
     let player = model.player.as_ref().map(|player| &player.value);
     let (map, changes) = settle(&geometry.value, player, &bots.kinds);
     let map = with_ground(map, &bots.kinds, &mut reasons);
-    let (walls, mut invisible) = blocks(&map);
+    let (walls, invisible) = blocks(&map);
+    let mut invisible = with_tips(invisible, &map, player);
     let obstacles = obstacles(&map, &invisible);
     let (player, ground) = place_player(player, &map, &obstacles, &mut reasons);
     invisible.extend(ground);
@@ -151,6 +153,21 @@ fn blocks(map: &Map) -> (Vec<Block>, Vec<Block>) {
         }
     }
     (walls, invisible)
+}
+
+/// Returns the invisible blocks of a map with the tips of its cones, unless a tip takes the room of
+/// the player. The new body may be taller than the old one and hang into a cone.
+fn with_tips(invisible: Vec<Block>, map: &Map, player: Option<&Player>) -> Vec<Block> {
+    let tips: Vec<_> = map.solids.iter().flat_map(tip).collect();
+    if tips.is_empty() {
+        return invisible;
+    }
+    let all = [invisible.as_slice(), &tips].concat();
+    if is_free(player, map, &obstacles(map, &all)) {
+        all
+    } else {
+        invisible
+    }
 }
 
 /// Returns what stops characters in the new map, where most invisible shapes are
