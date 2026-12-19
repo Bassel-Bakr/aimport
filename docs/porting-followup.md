@@ -644,11 +644,9 @@ down. RawControlSphere rises at 200 cm/s at most and falls at up to 800, so it s
 the mean, although its jetpack is strong enough (0.30 against 0.27). Without a floor and a ceiling, it
 needs a chance of 0.50 to stay at one height, and the VT scenarios need 0.51 to 0.61 (simulated).
 
-**Simulated, not measured** (240 frames per second, only vertical, helpers right above and below the
-target): VT Controlsphere Intermediate S5 goes up for 4.3 s and down for 3.4 s at 300 cm/s in the
-median. Without helpers and with the chance that balances gravity (0.61), the median is 157 cm/s. For
-VT Raw Control Intermediate S5 it is 336 with and 301 without them, and for RawControlSphere, with
-0.40, 180 and 138.
+**When the jetpack is on.** Most of these targets, such as those of VT Controlsphere, VT Raw Control and
+RawControlSphere, press jump and crouch in turns (see C-011). Their jetpack is on for one time and off
+for the next, whatever `JumpFrequency` is. The chances above only matter for the others.
 
 **The installed exe (built 2026-12-10)** has the same formulas and constants for C-009 and C-010,
 compared by instructions: flat push 0x141063300, knockback 0x141063480, jetpack 0x14106c440, jump key
@@ -663,16 +661,31 @@ Control (7.2, with a limit of 14.7) are not, so only the jetpack lifts that targ
 `JetpackMinCeilingClearance`, it stops. Both are measured from the body along the WallDetection
 channel, which invisible blocks stop too: `Invisible_Block` only ignores Visibility and Projectile.
 
-The zone of a helper reaches from the floor to its own height plus its reach. If the jetpack is to do
-the same work as the push, the clearance is that zone times (acceleration of the push / thrust), and
-at most the zone. The chance to start stays as it is. Simulated heights (5, 50 and 95%) in cm and
-median vertical speeds in cm/s:
+The zone of a helper reaches from the floor to its own height plus its reach. With that zone times
+(acceleration of the push / thrust), the jetpack does the same work as the push. With the whole zone, it
+does more. The converter takes the geometric middle of both, so the zone times the root of that ratio,
+and at most the zone. This was the best balance in a simulation of 57 scenarios (median and worst tenth
+of the difference to KovaaKs; heights as a share of the room, speeds as a share of the mean):
+
+| Clearance | Heights | Speeds |
+|---|---|---|
+| none | 27%, 31% | 30%, 49% |
+| same work | 10%, 20% | 9%, 18% |
+| geometric middle | 8%, 12% | 7%, 15% |
+| whole zone | 7%, 12% | 11%, 22% |
+
+Simulated heights (5, 50 and 95%) in cm and median vertical speeds in cm/s, for lives of 20 s:
 
 | Scenario | KovaaKs | Aimbeast with the clearance |
 |---|---|---|
-| VT Controlsphere Intermediate S5 | -1019, -260, 778; 283 | -1014, -146, 917; 291 |
-| RawControlSphere | 1144, 1571, 2022; 188 | 1168, 1481, 2195; 166 |
-| VT Raw Control Intermediate S5 | -988, -414, 969; 375 | -966, -227, 919; 467 |
+| VT Controlsphere Intermediate S5 | -877, 34, 652; 214 | -1012, -287, 706; 228 |
+| VT Controlsphere Advanced S5 | -907, -50, 628; 219 | -1012, -362, 714; 233 |
+| VT Raw Control Intermediate S5 | -952, -91, 632; 353 | -963, -355, 775; 385 |
+| VT Raw Control Advanced S5 | -972, -140, 640; 368 | -968, -376, 801; 426 |
+| RawControlSphere | 1429, 1881, 2058; 121 | 1419, 1951, 2244; 111 |
+
+The targets are lower in Aimbeast, partly because its jetpack first waits for one time when a target
+appears, while KovaaKs starts with the jump key held. No setting or event of a bot starts it earlier.
 
 The converter does this for 69 of the 74 scenarios in which a target with a jetpack is pushed up or
 down (some of them also jump in the air). It takes the middle of the first place where a bot appears,
@@ -696,6 +709,18 @@ the count, which fills up on the ground. The jump key must have been released si
 (`FUN_14120cfc0`). A bot holds or releases it for a whole interval, so it jumps with the chance
 `p * (1 - p)` per interval and not `p`, where p is `JumpFrequency`.
 
+With `AlterateJumpCrouchInput`, `JumpFrequency`, `MinJumpTime` and `MaxJumpTime` do not count, also for
+bots that do not fly. The bot holds the jump key for `ToggleUpDownMinTime` to `ToggleUpDownMaxTime`,
+waits for `UpDownSwapPauseMinTime` to `UpDownSwapPauseMaxTime`, does the same with the crouch key, and
+starts again (`FUN_1411c98e0`, `FUN_1411c9b10`). 92 scenarios do this: the 12 of VT Popcorn, and 80 with
+a jetpack, such as VT Controlsphere, VT Raw Control, VT FlyTS and VT Floating Heads. So a target of VT
+Popcorn jumps again about 0.2 s after it lands [simulated]. In Aimbeast, a jetpack with the chance 1 to
+start and to stop is on and off in turns too, and a jump from the ground gets the chance 1 and twice the
+time of a key.
+
+`BounceOffWalls` mirrors the speed at whatever a bot hits in the air, without loss, but not at a floor
+that it can stand on (`FUN_1412104e0`). 101 scenarios have such targets.
+
 **Aimbeast [confirmed].** `Jump In Air` sets the vertical speed too. Three ways lead to it or to a
 normal jump in the air:
 
@@ -708,10 +733,21 @@ normal jump in the air:
   the time between two jumps. `JumpTimerMax` only counts from `GameVersion` 2.1 of the `.lmp` on.
 - The event `JUMP (IN AIR)`, for the first jump of a target that appears in the air (`ON SPAWN`).
 
-The same rule of 3 fits jumps from the ground, which are written with `p` today and come too often.
+The same rule of 3 fits jumps from the ground. `CanPogoJump` is the exception: a held key then jumps at
+each landing, so `p` stays as it is, and the time is `1 - p` of the interval. No time is shorter than
+0.05 s; such a try gets the chance of all those that it stands for.
 
 **Simulated.** The largest gap between the distributions of the height is 0.002 for VT Pasu
 Intermediate S5 (first way), and 0.005 and 0.049 for the two most common sets with a limit.
+
+The converter does all of this, and reads it back. It writes `ON SPAWN` for every bot with jumps in the
+air, because KovaaKs also decides at once, and `ON JUMP` with `JUMP` if jumps from the ground have
+another speed. The `.lmp` keeps `GameVersion` 1.8, so `JumpTimerMax` is not written. In 249 scenarios,
+targets only jump from the ground. Their simulated jumps per second are 1.4% off in the median, and 37%
+in the worst of them (Smooth Tracking), where a landing and the next try rarely meet.
+
+Clearances do not help a jetpack that stands for the jump key, so pushed targets such as those of VT
+Pasu keep the note about pushes.
 
 **Unresolved.** Whether a KovaaKs target has its air jumps before it first touches the ground. Nothing
 was tried in Aimbeast, and no published bot uses the first way.
