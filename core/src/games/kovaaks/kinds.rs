@@ -121,18 +121,13 @@ const BOT_DETAILS: Group = Group::in_model(&[
 /// Bots that take turns in one slot.
 pub(super) static ROTATION: Kind = Kind {
     name: "Bot Rotation Profile",
-    groups: &[
-        Group::in_model(&[
-            ("Name", ""),
-            ("ProfileNames", ""),
-            ("ProfileWeights", ""),
-            ("Randomized", "false"),
-        ]),
-        Group::left_out(
-            "a bot of the rotation may appear twice in a row here",
-            &[("AllowRepeatEntries", "true")],
-        ),
-    ],
+    groups: &[Group::in_model(&[
+        ("Name", ""),
+        ("ProfileNames", ""),
+        ("ProfileWeights", ""),
+        ("Randomized", "false"),
+        ("AllowRepeatEntries", "true"),
+    ])],
 };
 
 /// Bodies of the player and the bots.
@@ -165,6 +160,7 @@ pub(super) static CHARACTER: Kind = Kind {
             ("BrakingFrictionFactor", "2"),
             ("BrakingDeceleration", "2048"),
             ("AirControl", "0.25"),
+            ("AerialFriction", "0"),
             ("Gravity", "3"),
             ("TerminalVelocity", "0"),
             ("StepUpHeight", "75"),
@@ -203,14 +199,6 @@ pub(super) static CHARACTER: Kind = Kind {
         Group::left_out(
             "abilities are not converted yet",
             &[("AbilityProfileNames", "")],
-        ),
-        Group::left_out(
-            "friction in the air is not converted yet",
-            &[
-                ("AerialFriction", "0"),
-                ("UseAerialVerticalFriction", "false"),
-                ("ContinuousAirFriction", "0"),
-            ],
         ),
         Group::left_out(
             "bouncing off walls is not converted yet",
@@ -273,6 +261,8 @@ const CHARACTER_DETAILS: Group = Group::in_model(&[
     ("JetpackFuelRegensInAir", ""),
     ("JetpackAirControlWithThrust", ""),
     ("HideWeapon", ""),
+    ("UseAerialVerticalFriction", ""),
+    ("ContinuousAirFriction", ""),
     ("AerialVerticalTurningFriction", ""),
     ("AerialVerticalBreakingFriction", ""),
     ("RespawnInvulnTime", ""),
@@ -494,6 +484,8 @@ pub(super) static WEAPON: Kind = Kind {
             ("TaggingDuration", "0"),
             ("TaggingHitFactor", "1"),
             ("TaggingMaxFactor", "1"),
+            ("AccelSpeedModifier", "1"),
+            ("MaxSpeedModifier", "1"),
         ]),
         Group::left_out(
             "burst fire is not converted yet",
@@ -533,14 +525,6 @@ pub(super) static WEAPON: Kind = Kind {
             &[("Pierces", "false")],
         ),
         Group::left_out(
-            "how a weapon changes the player's speed or view is not converted yet",
-            &[
-                ("AccelSpeedModifier", "1"),
-                ("MaxSpeedModifier", "1"),
-                ("AimPunchAmount", "0"),
-            ],
-        ),
-        Group::left_out(
             "reloading bullet by bullet is not converted yet",
             &[("UseIncReload", "false")],
         ),
@@ -561,6 +545,7 @@ pub(super) static WEAPON: Kind = Kind {
 /// Looks, sounds and details of what other reasons name, or of what has no effect
 /// here. [`DETAILS`] reports them once for a whole scenario.
 const WEAPON_DETAILS: Group = Group::in_model(&[
+    ("AimPunchAmount", ""),
     ("BurstShotCount", ""),
     ("TimeBetweenBursts", ""),
     ("ChargeStartDamage", ""),

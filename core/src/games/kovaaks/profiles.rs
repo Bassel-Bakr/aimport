@@ -45,8 +45,17 @@ const INVERTED: &str = "new bots appear anywhere, not only where the player look
 /// Share of its radius that a body keeps away from others in any case.
 const OWN_ROOM: f64 = 1.5;
 
-/// Reason for a profile whose rule for the first direction is not known.
-const UNKNOWN_RESET: &str = "whether the bot turns around when it changes to this profile is not known, so it goes on as before";
+/// Reason for a bot that always takes the same first direction.
+const FIRST_DIRECTION: &str = "its first direction is random instead of always the same";
+
+/// Reason for a bot that uses weapons.
+const SHOOTING: &str = "bots do not shoot yet";
+
+/// Reason for a character that moves in the air with friction.
+const AIR_FRICTION: &str = "friction in the air is not converted yet";
+
+/// Reason for a section of a kind that no known file has.
+const UNKNOWN_SECTION: &str = "this section is not known";
 
 /// Returns the items of a list that are not empty.
 pub(super) fn split_names(list: &str) -> Vec<&str> {
@@ -178,7 +187,7 @@ impl<'a> Profiles<'a> {
         let invincible = top.sourced(top.flag(key) || profile.flag(key), &[key]);
         let mut weapons: Vec<Sourced<Weapon>> = Vec::new();
         for name in split_names(profile.text("WeaponProfileNames")) {
-            let weapon = self.weapon(name, &found.sources, profile.flag("CanCrouch"));
+            let weapon = self.weapon(name, &found.sources, profile);
             if !weapons.contains(&weapon) {
                 weapons.push(weapon);
             }
@@ -193,12 +202,16 @@ impl<'a> Profiles<'a> {
         let caveat = "nothing keeps other characters away from where the player appears";
         let caveat = keeps_away.then_some(caveat);
         let caveats = caveat.into_iter().chain(has_inverted.then_some(INVERTED));
+        let movement = &player.character.movement;
+        let is_in_air = movement.floats() || movement.jump_speed > 0.0;
+        let friction = air_friction(profile, movement).filter(|_| is_in_air);
+        let caveats = caveats.chain(friction);
         let player = found.map(|_| player).with(&invincible);
         caveats.fold(player, Sourced::caveat)
     }
 
-    /// Reads a weapon of a player who may be able to crouch.
-    fn weapon(&self, name: &str, named_by: &[String], can_crouch: bool) -> Sourced<Weapon> {
+    /// Reads a weapon of a player with these settings.
+    fn weapon(&self, name: &str, named_by: &[String], player: &Settings) -> Sourced<Weapon> {
         let found = self.find(&WEAPON, name, named_by);
         let profile = &found.value;
         let is_projectile = profile.text("Type").eq_ignore_ascii_case("Projectile");
@@ -243,6 +256,9 @@ impl<'a> Profiles<'a> {
             .any(|it| it.last(pause, PLAYED_FRAME) > it.first());
         let has_spread = weapon.spread != Spread::default();
         let is_square = has_spread && !profile.flag("CircularSpread");
+        let can_walk = player.number("MaxSpeed") != Some(0.0);
+        let mut factors = ["AccelSpeedModifier", "MaxSpeedModifier"].into_iter();
+        let slows = can_walk && factors.any(|key| !profile.is_default(key));
         let mut weapon = found.map(|_| weapon);
         if is_charged {
             weapon = weapon.caveat("it shoots at once instead of charging first");
@@ -254,8 +270,11 @@ impl<'a> Profiles<'a> {
         if is_square {
             weapon = weapon.caveat("the spread is a circle instead of a square");
         }
-        if can_crouch && crouched != [standing, moving] {
+        if player.flag("CanCrouch") && crouched != [standing, moving] {
             weapon = weapon.caveat("the spread stays the same while the player crouches");
+        }
+        if slows {
+            weapon = weapon.caveat("how it changes the player's speed is not converted yet");
         }
         weapon
     }
@@ -324,7 +343,13 @@ impl<'a> Profiles<'a> {
             },
             count: 0,
         };
-        let bots = found.map(|_| bots);
+        let first = entries.first()?.0;
+        let has_others = entries.iter().any(|(name, _)| *name != first);
+        let repeats = is_random && has_others && !found.value.flag("AllowRepeatEntries");
+        let mut bots = found.map(|_| bots);
+        if repeats {
+            bots = bots.caveat("a bot of the rotation may appear twice in a row here");
+        }
         Some(if is_random || is_even {
             bots
         } else {
@@ -360,8 +385,10 @@ impl<'a> Profiles<'a> {
             pushes: self.pushes(profile, &body.value),
             scores,
         };
-        let shooting = shoots.then_some("bots do not shoot yet");
+        let shooting = shoots.then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
+        let friction = air_friction(&body.value, &bot.character.movement);
+        let caveats = caveats.chain(friction.filter(|_| is_slowed_in_air(&bot)));
         let bot = found.map(|_| bot).with(&body).with(&invincible);
         let bot = bot.with(&teams);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
@@ -414,10 +441,11 @@ impl<'a> Profiles<'a> {
                     .filter(|it| changes || it.change != Change::Pattern),
                 ..pattern
             };
-            let is_unknown = changes && reset(&found.value) == "SwapDodgeProfile";
+            let has_first = pattern.has_direction() && has_first_direction(&found.value);
+            let has_first = has_first && character.movement.speed > 0.0;
             let caveats = [
                 vertical_caveat(&found.value, body),
-                is_unknown.then_some(UNKNOWN_RESET),
+                has_first.then_some(FIRST_DIRECTION),
             ];
             let found = found.map(|_| pattern);
             let caveats = caveats.into_iter().flatten().chain(losses);
@@ -437,6 +465,7 @@ impl<'a> Profiles<'a> {
     /// the others.
     pub fn account_for_all(&self, scenario: &Scenario, report: &mut Report) {
         let used = used_sections(scenario);
+        let losses = losses(scenario);
         let mut left_out: Vec<(&str, Vec<String>)> = Vec::new();
         for section in self.sections {
             let shown = show(&section.name, section);
@@ -450,7 +479,7 @@ impl<'a> Profiles<'a> {
         }
         for (kind, sections) in left_out {
             let count = format!("[{}] {} not used", shorten(kind), sections.len());
-            match left_out_reason(kind) {
+            match left_out_reason(kind, &losses) {
                 Some(reason) => report.add(&sections, None, &[reason]),
                 None => report.add(&[count], None, &["nothing in the new scenario needs them"]),
             }
@@ -491,22 +520,33 @@ fn used_sections(scenario: &Scenario) -> BTreeSet<String> {
     sources.into_iter().collect()
 }
 
-/// Says why a kind of section is never converted, or nothing if it is.
-fn left_out_reason(kind: &str) -> Option<&'static str> {
+/// Returns what is lost of the player and the bots of a scenario.
+fn losses(scenario: &Scenario) -> Vec<&'static str> {
+    let kinds = scenario.bots.value.kinds.iter();
+    let bots = kinds.filter_map(|kind| kind.profile.as_ref());
+    let bots = bots.flat_map(|bot| &bot.caveats);
+    let player = scenario.player.iter().flat_map(|player| &player.caveats);
+    player.chain(bots).copied().collect()
+}
+
+/// Says why a kind of section is never converted. There is no reason if it is, or if the losses
+/// of the scenario show that it does not need such a section.
+fn left_out_reason(kind: &str, losses: &[&str]) -> Option<&'static str> {
     if [&BOT, &ROTATION, &CHARACTER, &DODGE, &WEAPON]
         .iter()
         .any(|known| known.name == kind)
     {
         return None;
     }
-    Some(match kind {
-        "Aim Profile" => "bots do not shoot yet",
+    let reason = match kind {
+        "Aim Profile" => SHOOTING,
         "Weapon Ability Profile"
         | "Movement Ability Profile"
         | "Melee Ability Profile"
         | "Sprint Ability Profile" => "abilities are not converted yet",
-        _ => "this section is not known",
-    })
+        _ => UNKNOWN_SECTION,
+    };
+    (reason == UNKNOWN_SECTION || losses.contains(&reason)).then_some(reason)
 }
 
 /// Tells whether points in or out of the player's view are blocked.
@@ -757,6 +797,39 @@ fn change_by_hits(profile: &Settings) -> Option<Change> {
         (true, _) => profile.flag("ToggleLeftRight").then_some(Change::Sideways),
         (false, true) => profile.flag("ToggleForwardBack").then_some(Change::Forward),
         (false, false) => None,
+    }
+}
+
+/// Tells whether a bot always takes the same first direction, which a missing setting means too.
+fn has_first_direction(profile: &Settings) -> bool {
+    profile.text(if profile.flag("ToggleLeftRight") {
+        "InitialRightMovementState"
+    } else {
+        "InitialForwardMovementState"
+    }) != "Random"
+}
+
+/// Returns the reason for a character with friction in the air, if it moves to a side at all.
+fn air_friction(profile: &Settings, movement: &Movement) -> Option<&'static str> {
+    let has_friction = !profile.is_default("AerialFriction");
+    (has_friction && movement.speed > 0.0).then_some(AIR_FRICTION)
+}
+
+/// Tells whether friction in the air slows a bot down: always if it floats, jumps or is pushed,
+/// and only while it stops if it flies (docs/porting-followup.md, C-002 and C-012).
+fn is_slowed_in_air(bot: &Bot) -> bool {
+    let movement = &bot.character.movement;
+    let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+    let stops = |pattern: &Pattern| match pattern.sideways {
+        Some(swing) => swing.pause.max > 0.0,
+        None => pattern.distance.is_some(),
+    };
+    if movement.flight.is_some() {
+        patterns.any(|pattern| pattern.forward.is_none() && stops(pattern))
+    } else {
+        movement.gravity == 0.0
+            || bot.character.knockback != 0.0
+            || patterns.any(|pattern| pattern.jumps.is_some())
     }
 }
 

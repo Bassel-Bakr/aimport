@@ -172,6 +172,6 @@ mod tests {
         };
         assert_eq!(movement(&read(&new).0), movement(&scenario));
         let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
-        assert!(!reasons.any(|reason| reason.contains("direction")));
+        assert!(!reasons.any(|reason| reason.contains("in every direction")));
     }
 }

@@ -1551,11 +1551,22 @@ fn movement_profiles_are_swapped() {
     files.assert_records("Box - A.bot", &[("FinishDodgeBeforeSwap?", flag(false))]);
     let reason = "turns around at every change of its movement profile or at none";
     files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
-    let unknown = turning.replace("EverySpawn", "SwapDodgeProfile");
-    let files = convert("", &format!("{bot}{unknown}"));
+    let both = with(
+        &format!("{bot}{turning}"),
+        "Dodge",
+        "InitialLeftRightStrafeResetBehavior=EverySpawn",
+    );
+    let reason = "turns around at every change of its movement profile, not back to its first";
+    let files = convert("", &both);
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+    let other_reset = turning.replace("EverySpawn", "SwapDodgeProfile");
+    let files = convert("", &format!("{bot}{other_reset}"));
     files.assert_records("Box - A.bot", &[("FinishDodgeBeforeSwap?", flag(true))]);
-    let reason = "when it changes to this profile is not known";
-    files.assert_section("[Dodge Profile] Other", Outcome::Approximated, reason);
+    assert!(
+        !files.report.to_string().contains("not known"),
+        "{}",
+        files.report
+    );
     let in_order = with(&bot, "A", "RandomizeDodgeProfiles=false");
     let files = convert("", &format!("{in_order}{other}"));
     let expected = [
@@ -1682,6 +1693,20 @@ fn rotations_are_converted() {
         Outcome::Approximated,
         reason,
     );
+    for (change, is_lost) in [
+        ("Randomized=true\nAllowRepeatEntries=false", true),
+        ("Randomized=true\nAllowRepeatEntries=true", false),
+        ("AllowRepeatEntries=false", false),
+        (
+            "Randomized=true\nAllowRepeatEntries=false\nProfileWeights=1;0;1",
+            false,
+        ),
+    ] {
+        let files = convert("AddedBots=Turns.rot", &with(&sections, "Turns", change));
+        let reasons = reasons(&files, "[Bot Rotation Profile] Turns");
+        let found = reasons.contains("twice in a row here");
+        assert_eq!(found, is_lost, "{change}: {reasons}");
+    }
     for (bots, change) in [
         ("AddedBots=Turns.rot;A.bot", ""),
         ("AddedBots=Turns.rot", "ProfileWeights=1;3;1"),
@@ -2191,6 +2216,36 @@ fn players_are_converted() {
     }
     let files = convert("", PROFILES);
     files.assert_records("", &[("DisablePlayerMovement?", flag(true))]);
+}
+
+/// The size of the player only matters for one who walks, because the eyes of any other stay
+/// where they are.
+#[test]
+fn size_of_the_player_matters_on_the_way() {
+    let same = "MainBBHeight=170\nMainBBRadius=26\nCameraOffset=X=0.0 Y=0.0 Z=75.0";
+    for (settings, is_lost) in [
+        ("MaxSpeed=600".to_owned(), true),
+        (format!("MaxSpeed=600\n{same}"), false),
+        (format!("MaxSpeed=600\n{same}\nMainBBRadius=50"), true),
+        ("MaxSpeed=0".to_owned(), false),
+    ] {
+        let reasons = reasons(&convert_with("Me", &settings), "[Character Profile] Me");
+        let found = reasons.contains("the same size and eye height");
+        assert_eq!(found, is_lost, "{settings}: {reasons}");
+    }
+}
+
+/// A player whom nothing pulls down stays in the air without a block to stand on.
+#[test]
+fn only_falling_players_get_a_block() {
+    let points = [spawn_point(1, 0, 500), spawn_point(2, 900, 500)];
+    let objects = format!("{},{}", points.join(","), brush("Default", "Cube"));
+    for (settings, blocks) in [("Gravity=3", 1), ("Gravity=0", 0)] {
+        let sections = with(PROFILES, "Me", settings);
+        let files = convert_text(&place_text(&sections, &objects));
+        let found = block_count(&files, "InvisibleWalls", "Invisible_Block");
+        assert_eq!(found, blocks, "{settings}: {}", files.report);
+    }
 }
 
 /// The speed of a player who can move no longer depends on the direction.
@@ -3353,7 +3408,6 @@ fn lost_settings_are_reported() {
             "BlockSpawnDistance=20\nBlockSpawnFOV=9\nInvertBlockedSpawn=true",
             "not only where the player looks",
         ),
-        ("Body", "AerialFriction=2", "friction in the air is not"),
         ("Dodge", "WaypointLogic=Follow", "waypoints"),
     ] {
         let files = convert_with(name, setting);
@@ -3366,10 +3420,124 @@ fn lost_settings_are_reported() {
         let section = format!("[{kind} Profile] {name}");
         files.assert_section(&section, Outcome::Approximated, reason);
     }
-    let armed = PROFILES.replace("MaxSpeed=500", "WeaponProfileNames=Gun");
-    let files = convert("", &with(&armed, "A", "UseWeapons=true"));
+}
+
+/// Bots only shoot if they use weapons and have some. Their way to aim does not matter otherwise.
+#[test]
+fn only_bots_with_weapons_shoot() {
     let reason = "bots do not shoot yet";
-    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+    let aim = "[Aim Profile]\nName=Aim\n";
+    let armed = PROFILES.replace("MaxSpeed=500", "WeaponProfileNames=Gun");
+    for (sections, uses, shoots) in [
+        (armed.as_str(), "true", true),
+        (armed.as_str(), "false", false),
+        (PROFILES, "true", false),
+    ] {
+        let sections = with(sections, "A", &format!("UseWeapons={uses}"));
+        let files = convert("", &format!("{sections}{aim}"));
+        let found = reasons(&files, "[Bot Profile] A").contains(reason);
+        assert_eq!(found, shoots, "{uses}: {}", files.report);
+        let (section, reason) = if shoots {
+            ("[Aim Profile] Aim", reason)
+        } else {
+            ("[Aim Profile] 1 not used", "nothing in the new scenario")
+        };
+        files.assert_section(section, Outcome::NotConverted, reason);
+    }
+}
+
+/// Returns the common profiles with settings of the bot's body that count instead of others.
+fn with_body(settings: &str) -> String {
+    PROFILES.replace("MaxSpeed=500", &format!("MaxSpeed=500\n{settings}"))
+}
+
+/// Friction in the air only matters for characters that move there. One that flies slows down
+/// with it while it pauses.
+#[test]
+fn friction_in_the_air_matters_there() {
+    let pauses = "ToggleLeftRight=true\nStrafeSwapMaxPause=1";
+    for (name, body, dodge, is_lost) in [
+        ("Body", "DamageKnockbackFactor=0", "", false),
+        ("Body", "JumpVelocity=800", "JumpFrequency=1", true),
+        ("Body", "Gravity=0", "", true),
+        ("Body", "Gravity=0\nMaxSpeed=0", "", false),
+        ("Body", "DamageKnockbackFactor=1", "", true),
+        ("Body", "IsFlyer=true", "ToggleLeftRight=true", false),
+        ("Body", "IsFlyer=true", pauses, true),
+        ("Me", "", "", false),
+        ("Me", "MaxSpeed=600\nJumpVelocity=0", "", false),
+        ("Me", "MaxSpeed=600\nJumpVelocity=800", "", true),
+    ] {
+        let body = format!("AerialFriction=2\nUseAerialVerticalFriction=true\n{body}");
+        let sections = match name {
+            "Me" => with(PROFILES, name, &body),
+            _ => with_body(&body),
+        };
+        let files = convert("", &with(&sections, "Dodge", dodge));
+        let section = if name == "Me" { "Character" } else { "Bot" };
+        let section = format!(
+            "[{section} Profile] {}",
+            if name == "Me" { "Me" } else { "A" }
+        );
+        let reasons = reasons(&files, &section);
+        let found = reasons.contains("friction in the air is not");
+        assert_eq!(found, is_lost, "{body} {dodge}: {reasons}");
+    }
+}
+
+/// A weapon can only change the speed of a player who walks.
+#[test]
+fn weapons_slow_down_players_who_walk() {
+    for (player, is_lost) in [("", false), ("MaxSpeed=600", true)] {
+        let sections = with(PROFILES, "Gun", "MaxSpeedModifier=0.5");
+        let files = convert("", &with(&sections, "Me", player));
+        let reasons = reasons(&files, "[Weapon Profile] Gun");
+        let found = reasons.contains("changes the player's speed");
+        assert_eq!(found, is_lost, "{player}: {reasons}");
+    }
+}
+
+/// A bot of the other game starts in one of two directions by chance, and turns around at each
+/// change of its movement profile.
+#[test]
+fn fixed_directions_are_reported() {
+    let sideways = "ToggleLeftRight=true";
+    let both = "ToggleLeftRight=false\nToggleForwardBack=true";
+    for (body, dodge, is_lost) in [
+        ("", sideways.to_owned(), true),
+        (
+            "MaxSpeed=0\nGravity=0\nIsFlyer=true",
+            format!("{sideways}\nAlterateJumpCrouchInput=true"),
+            false,
+        ),
+        (
+            "",
+            format!("{sideways}\nInitialRightMovementState=Left"),
+            true,
+        ),
+        (
+            "",
+            format!("{sideways}\nInitialRightMovementState=Random"),
+            false,
+        ),
+        (
+            "",
+            format!("{both}\nInitialRightMovementState=Random"),
+            true,
+        ),
+        (
+            "",
+            format!("{both}\nInitialForwardMovementState=Random"),
+            false,
+        ),
+        ("", "ToggleLeftRight=false".to_owned(), false),
+    ] {
+        let files = convert("", &with(&with_body(body), "Dodge", &dodge));
+        let reasons = reasons(&files, "[Dodge Profile] Dodge");
+        let found = reasons.contains("its first direction is random");
+        assert_eq!(found, is_lost, "{body} {dodge}: {reasons}");
+        assert!(!reasons.contains("in another way"), "{reasons}");
+    }
 }
 
 /// Converts the common profiles in a map with some objects.
@@ -3386,11 +3554,23 @@ fn brush(name: &str, mesh: &str) -> String {
     )
 }
 
+/// Counts the blocks of a kind in a list of the new map.
+#[track_caller]
+fn block_count(files: &Files, list: &str, kind: &str) -> usize {
+    let mut records = files.part("Box - Box.map").records.iter();
+    let record = records.find(|record| record.name.to_string() == list);
+    let Value::Strs(blocks) = &record.expect("the record is there").value else {
+        panic!("{list} has the wrong type");
+    };
+    let path = format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C");
+    let blocks = blocks.iter().map(ToString::to_string);
+    blocks.filter(|block| *block == path).count()
+}
+
 /// Walls that Aimbeast does not have are in the report, and only boxes can be
 /// invisible. One more is below the player.
 #[test]
 fn invisible_walls_are_converted() {
-    let path = |kind: &str| format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C");
     for (name, mesh, walls, invisible, target) in [
         ("Default", "Cube", 1, 1, "1 blocks"),
         ("Clip", "Cube", 0, 2, "2 invisible"),
@@ -3411,21 +3591,9 @@ fn invisible_walls_are_converted() {
         ),
     ] {
         let files = convert_map(&brush(name, mesh));
-        let count = |list: &str, kind: &str| {
-            let mut records = files.part("Box - Box.map").records.iter();
-            let record = records.find(|record| record.name.to_string() == list);
-            let Value::Strs(blocks) = &record.expect("the record is there").value else {
-                panic!("{list} has the wrong type");
-            };
-            let is_kind = |block: &String| *block == path(kind);
-            blocks
-                .iter()
-                .map(ToString::to_string)
-                .filter(is_kind)
-                .count()
-        };
-        assert_eq!(count("Objects", "SM_Cube_1x1"), walls, "{name} {mesh}");
-        let found = count("InvisibleWalls", "Invisible_Block");
+        let found = block_count(&files, "Objects", "SM_Cube_1x1");
+        assert_eq!(found, walls, "{name} {mesh}");
+        let found = block_count(&files, "InvisibleWalls", "Invisible_Block");
         assert_eq!(found, invisible, "{name} {mesh}");
         let entries = files.report.entries.iter();
         let mut targets = entries.filter_map(|entry| entry.target.as_ref());
@@ -3519,13 +3687,15 @@ fn missing_profiles_are_replaced() {
 /// Unused profiles are only counted, and other sections are named.
 #[test]
 fn unused_sections_are_reported() {
-    let others = "[Bot Profile]\nName=B\n[Bot Profile]\nName=C\n[Aim Profile]\nName=Aim\n\
+    let others = "[Bot Profile]\nName=B\n[Bot Profile]\nName=C\n\
                   [Movement Ability Profile]\nName=Dash\n[Mystery]\n";
     let files = convert("", &format!("{PROFILES}{others}"));
     for (section, reason) in [
         ("[Bot Profile] 2 not used", "nothing in the new scenario"),
-        ("[Aim Profile] Aim", "do not shoot"),
-        ("[Movement Ability Profile] Dash", "abilities"),
+        (
+            "[Movement Ability Profile] 1 not used",
+            "nothing in the new scenario",
+        ),
         ("[Mystery] (no name)", "not known"),
     ] {
         files.assert_section(section, Outcome::NotConverted, reason);

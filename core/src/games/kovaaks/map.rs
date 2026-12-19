@@ -113,11 +113,6 @@ impl Step {
         }
     }
 
-    /// Tells whether the profile moves the character away from its spawn point.
-    fn is_nothing(self) -> bool {
-        [self.middle, self.size] == [Point::default(); 2]
-    }
-
     /// Returns the distance from the spawn point to the middle of the body.
     fn to_body(self) -> Point {
         self.middle + Point::new(0.0, 0.0, self.rise)
@@ -158,7 +153,6 @@ impl Layout {
     pub fn convert(&self, top: &Settings, profiles: &Profiles, bots: &Bots) -> Sourced<Map> {
         let scale = top.number("MapScale").unwrap_or(1.0);
         let (rules, is_complete) = self.rules(top, profiles, bots);
-        let is_moved = rules.iter().any(|(rule, _)| !rule.step.is_nothing());
         let groups = rules.into_iter().map(|(rule, bots)| SpawnGroup {
             areas: self.areas(&rule, scale),
             bots,
@@ -173,9 +167,6 @@ impl Layout {
         map.caveats.extend(&self.caveats);
         if !is_complete {
             map = map.caveat("some bots have no spawn point of their own, so they use others");
-        }
-        if scale != 1.0 && is_moved {
-            map = map.caveat("the distance of bots from their spawn points is not scaled");
         }
         map
     }
@@ -379,7 +370,8 @@ mod tests {
     }
 
     /// Teams, permitted characters, offsets and the scale decide where everyone
-    /// appears. Each body here is 230 cm high.
+    /// appears. The scale changes the points, but as in the game no offset from them
+    /// (docs/porting-followup.md, C-018). Each body here is 230 cm high.
     #[test]
     fn everyone_has_places() {
         let scenario = read(&[
@@ -388,7 +380,9 @@ mod tests {
             point("300.0, 70.0, 30.0", 0, 2, "Other, Another"),
             point("400.0, 80.0, 40.0", 0, 4, ""),
         ]);
-        let map = &map(&scenario).value;
+        let found = map(&scenario);
+        assert_eq!(found.caveats, [""; 0]);
+        let map = &found.value;
         assert_eq!(map.player_spawns.len(), 1);
         let player = map.player_spawns[0];
         assert_eq!(player.position, Point::new(195.0, 100.0, 250.0));
@@ -451,8 +445,6 @@ mod tests {
                 map.value.spawn_groups[0].areas[0].position.z, middle,
                 "{body}"
             );
-            let caveats = map.caveats.join(" ");
-            assert!(!caveats.contains("not scaled"), "{caveats}");
             let player = scenario.player.expect("the player is there").value;
             assert_eq!(player.character.eye_height, eyes, "{body}");
         }

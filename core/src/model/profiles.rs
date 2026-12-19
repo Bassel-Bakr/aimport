@@ -353,6 +353,11 @@ pub struct Pattern {
 }
 
 impl Pattern {
+    /// Tells whether the bot moves to the sides, or ahead and back.
+    pub fn has_direction(&self) -> bool {
+        self.sideways.is_some() || self.forward.is_some()
+    }
+
     /// Returns the movement in the two directions between which a change turns the bot around, if
     /// it does that and the bot moves there.
     pub fn turned_swing(&self, change: Change) -> Option<Swing> {

@@ -662,8 +662,12 @@ fn movement_profiles_are_converted() {
         ("MaxTargetDistance", "100000.0"),
         ("InitialLeftRightStrafeResetBehavior", "EverySpawn"),
         ("InitialForwardBackStrafeResetBehavior", "EverySpawn"),
+        ("InitialRightMovementState", "Random"),
+        ("InitialForwardMovementState", "Random"),
     ];
     new.assert_profile("Dodge", "Slow", &expected);
+    let turns = "always turns around when its movement profile changes in Aimbeast";
+    new.assert_source("A.bot", Outcome::Approximated, turns);
     new.assert_source("Slow.lmp", Outcome::Converted, "");
     let expected = [("ToggleForwardBack", "true"), ("MaxFBTimeChange", "0.5")];
     new.assert_profile("Dodge", "Fast", &expected);
@@ -779,7 +783,7 @@ fn distances_are_crossed() {
             ("BackTimeMult", back),
         ];
         new.assert_profile("Dodge", "Slow", &expected);
-        let reason = "from one end of its distance to the other";
+        let reason = "by the time of the way between the ends of its distance";
         new.assert_source("Slow.lmp", Outcome::Approximated, reason);
     }
 }
@@ -1849,7 +1853,8 @@ fn flight_is_converted() {
         ("UpDownSwapPauseMaxTime", "2.0"),
     ];
     event.assert_profile("Dodge", "Slow", &expected);
-    event.assert_source("A.bot", Outcome::Approximated, "up and down is an estimate");
+    let reason = "up and down at random in Aimbeast, but here in turn";
+    event.assert_source("A.bot", Outcome::Approximated, reason);
     let second = "A.bot: TIMER, FLY UP/DOWN";
     event.assert_source(second, Outcome::NotConverted, "not converted yet");
 }

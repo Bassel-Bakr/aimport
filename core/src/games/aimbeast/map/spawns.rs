@@ -1,8 +1,8 @@
 //! Decides where the player and the bots of a new map appear.
 //!
 //! A character appears with its middle where its spawn point is, and falls from
-//! there if it does not float. The player is always 170 cm high, and falls even
-//! if unable to walk.
+//! there if something pulls it down, even if it cannot walk. The player is always
+//! 170 cm high.
 
 use std::collections::BTreeSet;
 
@@ -189,8 +189,8 @@ pub(super) fn is_free(player: Option<&Player>, map: &Map, obstacles: &Obstacles)
 }
 
 /// Finds where the player appears: at the first point with ground below and
-/// enough room. A player who cannot walk gets an invisible block to stand on if the
-/// ground is too low for the eyes, and so does any player without ground.
+/// enough room. A player who falls gets an invisible block to stand on if there is no
+/// ground, or if it is too low for the eyes of one who cannot walk.
 pub(super) fn place_player(
     player: Option<&Player>,
     map: &Map,
@@ -221,14 +221,16 @@ pub(super) fn place_player(
     let place = best.unwrap_or_else(|| Place::new(&default[0], player, obstacles));
     if !place.has_room {
         reasons.push("there is not enough room for the player, who may be stuck");
-    } else if place.step.abs() > 2.0 * GAP {
+    }
+    let falls = player.is_none_or(|player| player.character.movement.gravity > 0.0);
+    let gets_away = falls && !place.has_room;
+    if gets_away || place.step.abs() > 2.0 * GAP {
         reasons.push("the player's eyes are higher or lower, because every player is 170 cm high");
     }
     let feet = place.spawn.position.z - HALF_PLAYER;
     let is_still = player.is_some_and(characters::is_still);
-    let needs_block = place
-        .ground
-        .is_none_or(|ground| is_still && feet - ground > HIGHEST_FALL);
+    let is_too_high = |ground: f64| is_still && feet - ground > HIGHEST_FALL;
+    let needs_block = falls && place.ground.is_none_or(is_too_high);
     if !needs_block || !place.has_room {
         return (place.spawn, None);
     }
@@ -510,25 +512,29 @@ pub(super) mod tests {
     }
 
     /// The feet of a player who walks and falls are where the source has them, and the eyes of
-    /// any other are where they come to rest there, if the body fits.
+    /// any other are where they come to rest there, if the body fits. Nobody without gravity
+    /// needs a block to stand on.
     #[test]
     fn players_are_placed() {
-        for (speed, height, gravity, ceiling, spawn, expected, reason) in [
-            (500.0, 100.0, 1.0, 900.0, 50.0, 87.0, None),
-            (500.0, 100.0, 1.0, 900.0, 250.0, 285.0, None),
-            (500.0, 320.0, 1.0, 900.0, 0.0, 87.0, None),
-            (500.0, 320.0, 1.0, 900.0, -150.0, 87.0, None),
-            (0.0, 400.0, 1.0, 900.0, 200.0, 135.0, Some("would fall")),
-            (0.0, 400.0, 1.0, 900.0, 500.0, 135.0, Some("would fall")),
-            (0.0, 400.0, 1.0, 900.0, 150.0, 135.0, Some("would fall")),
-            (0.0, 320.0, 1.0, 900.0, 160.0, 95.0, Some("would fall")),
-            (0.0, 100.0, 1.0, 900.0, 250.0, 87.0, Some("higher or lower")),
-            (0.0, 2.0, 0.0, 900.0, 400.0, 335.0, Some("would fall")),
-            (0.0, 2.0, 0.0, 900.0, 153.0, 88.0, None),
-            (500.0, 2.0, 0.0, 900.0, 400.0, 335.0, None),
-            (0.0, 2.0, 0.0, 900.0, 20.0, 87.0, Some("higher or lower")),
-            (0.0, 2.0, 0.0, 900.0, 880.0, 813.0, Some("would fall")),
-            (0.0, 2.0, 0.0, 160.0, 80.0, 73.0, Some("enough room")),
+        let falls = &["would fall"][..];
+        let eyes = &["higher or lower"][..];
+        let stuck = &["enough room", "higher or lower"][..];
+        for (speed, height, gravity, ceiling, spawn, expected, reasons) in [
+            (500.0, 100.0, 1.0, 900.0, 50.0, 87.0, &[][..]),
+            (500.0, 100.0, 1.0, 900.0, 250.0, 285.0, &[]),
+            (500.0, 320.0, 1.0, 900.0, 0.0, 87.0, &[]),
+            (500.0, 320.0, 1.0, 900.0, -150.0, 87.0, &[]),
+            (0.0, 400.0, 1.0, 900.0, 200.0, 135.0, falls),
+            (0.0, 400.0, 1.0, 900.0, 500.0, 135.0, falls),
+            (0.0, 400.0, 1.0, 900.0, 150.0, 135.0, falls),
+            (0.0, 320.0, 1.0, 900.0, 160.0, 95.0, falls),
+            (0.0, 100.0, 1.0, 900.0, 250.0, 87.0, eyes),
+            (0.0, 2.0, 0.0, 900.0, 400.0, 335.0, &[]),
+            (0.0, 2.0, 0.0, 900.0, 153.0, 88.0, &[]),
+            (500.0, 2.0, 0.0, 900.0, 400.0, 335.0, &[]),
+            (0.0, 2.0, 0.0, 900.0, 20.0, 87.0, eyes),
+            (0.0, 2.0, 0.0, 900.0, 880.0, 813.0, &[]),
+            (0.0, 2.0, 0.0, 160.0, 80.0, 73.0, stuck),
         ] {
             let map = map(ceiling, &[spawn]);
             let mut character = character(height, gravity);
@@ -538,16 +544,34 @@ pub(super) mod tests {
                 weapons: Vec::new(),
                 clear_view: None,
             };
-            let mut reasons = Vec::new();
-            let (found, block) = place_player(Some(&player), &map, &map.obstacles(), &mut reasons);
+            let mut given = Vec::new();
+            let (found, block) = place_player(Some(&player), &map, &map.obstacles(), &mut given);
             let name = format!("{speed} {height} {gravity} {spawn}");
             assert_eq!(found.position.z, expected, "{name}");
-            assert_eq!(block.is_some(), reason == Some("would fall"), "{name}");
-            match (reason, reasons.as_slice()) {
-                (None, []) => {}
-                (Some(reason), [found]) => assert!(found.contains(reason), "{name}: {found}"),
-                _ => panic!("{name}: {reasons:?}"),
-            }
+            assert_eq!(block.is_some(), reasons == falls, "{name}");
+            let mut pairs = given.iter().zip(reasons);
+            let are_equal = pairs.all(|(given, reason)| given.contains(reason));
+            let count = reasons.len();
+            assert!(are_equal && given.len() == count, "{name}: {given:?}");
+        }
+    }
+
+    /// A player who falls does not stay in a place without room, so the eyes get to another height.
+    /// Without gravity they stay.
+    #[test]
+    fn places_without_room_move_the_eyes() {
+        for (gravity, expected) in [(1.0, 2), (0.0, 1)] {
+            let mut map = map(900.0, &[0.0]);
+            map.solids[0].size.z = 1000.0;
+            let player = Player {
+                character: character(100.0, gravity),
+                weapons: Vec::new(),
+                clear_view: None,
+            };
+            let mut reasons = Vec::new();
+            place_player(Some(&player), &map, &map.obstacles(), &mut reasons);
+            assert_eq!(reasons.len(), expected, "{gravity}: {reasons:?}");
+            assert!(reasons[0].contains("enough room"), "{reasons:?}");
         }
     }
 

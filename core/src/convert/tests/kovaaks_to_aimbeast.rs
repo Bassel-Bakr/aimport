@@ -466,7 +466,7 @@ fn miss_penalty_becomes_an_event() {
 fn settings_without_equivalent_are_reported() {
     let (plain, _) = convert("ScorePerKill=1\n");
     for (setting, reason) in [
-        ("ScoreToWin=1.0", "ignored"),
+        ("ScoreToWin=1.0", "does not end runs"),
         ("ScoreMultDamageEfficiency=true", "multiplier"),
         ("ScoreMultKillEfficiency=true", "multiplier"),
         ("EndChallengeAfterDamage=100", "amount of damage"),

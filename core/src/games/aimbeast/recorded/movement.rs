@@ -118,8 +118,8 @@ fn directions_follow_each_other() {
     });
 }
 
-/// Tells whether a row says what follows one of the two directions. aimport reports that the first
-/// one and the one after a change of the movement profile may differ.
+/// Tells whether a row says what follows one of the two directions. The first one is random, and
+/// aimport reports what differs after a change of the movement profile.
 fn has_rule(row: &Row) -> bool {
     row.text("direction before") != "None" && !row.is_on("has to change after a swap")
 }

@@ -92,7 +92,7 @@ static GROUPS: &[Group] = &[
     ),
     Group::left_out(CHALLENGE, &[("IsChallenge", "")]),
     Group::left_out(
-        "it does not seem to end runs in KovaaKs, so it is ignored",
+        "it does not end runs in KovaaKs, so it has no effect",
         &[("ScoreToWin", "0")],
     ),
     Group::left_out(

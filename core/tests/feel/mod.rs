@@ -81,11 +81,11 @@ const BODY: Kind = Kind {
     words: &[],
 };
 
-/// Angle that a target fills, seen from the start. The body, the distance and the height of the
-/// eyes decide it.
+/// Angle that a target fills, seen from the start. The body, the distance from each place and the
+/// height of the eyes decide it.
 const SIZE: Kind = Kind {
     name: "size of a target (degrees)",
-    words: &["eye"],
+    words: &["eye", "points of a grid", "spawn points for bots, so some"],
 };
 
 /// Distance to a target from the start, for eyes at the same height, which are compared on their

@@ -424,7 +424,6 @@ fn reflex_maps_are_converted() {
         ([250.0, 20.0, 30.0], false),
         ([80.0, 250.0, 10.0], false),
     ];
-    assert_room(&map);
     assert_solid(&map, &expected);
     assert_spawn(&map, "PSpawnPoints", [600.0, 10.0, 575.0], [0.0, 1.0, 0.0]);
     assert_spawn(

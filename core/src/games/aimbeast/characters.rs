@@ -5,16 +5,17 @@ use std::error::Error;
 
 use super::bots::{knockback, slowing};
 use super::format::Value;
+use super::map::{EYE_HEIGHT, HALF_PLAYER};
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use super::schema::{CHARACTER, WEAPON};
-use crate::model::profiles::{Directions, Magazine, Player, Weapon};
+use crate::model::profiles::{Character, Directions, Hitbox, Magazine, Player, Weapon};
 use crate::model::{Scenario, Sourced};
 use crate::report::Report;
 
 mod read;
 
-use read::PROJECTILE_RADIUS;
+use read::{PLAYER_RADIUS, PROJECTILE_RADIUS};
 pub(super) use read::{Stances, read, split_knockback};
 
 /// Records of a weapon for the bullets that a hit and a kill put back: the switch for all of them,
@@ -45,7 +46,10 @@ pub(super) fn write(
         weapons,
         clear_view: _,
     } = &player.value;
-    let mut reasons = vec!["every Aimbeast player has the same size and eye height"];
+    let mut reasons = Vec::new();
+    if !is_still(&player.value) && !is_as_big(character) {
+        reasons.push("every Aimbeast player has the same size and eye height");
+    }
     let weapon = match weapons.first() {
         Some(weapon) => write_weapon(model, weapon, parts, report)?,
         None => {
@@ -100,6 +104,12 @@ pub(super) fn write(
     }
     report.add_value(player, Some(target), &reasons);
     Ok(name)
+}
+
+/// Tells whether a character is as big as every player, with the eyes as high.
+fn is_as_big(character: &Character) -> bool {
+    let Hitbox { radius, height, .. } = character.hitbox;
+    [radius, height, character.eye_height] == [PLAYER_RADIUS, 2.0 * HALF_PLAYER, EYE_HEIGHT]
 }
 
 /// Tells whether the player cannot walk.

@@ -31,6 +31,13 @@ const WALLS: &str = "it turns around shortly before a wall in Aimbeast, not at t
 /// Version of the game from which bots have their own factor for the way back.
 const TWO_FACTORS: f64 = 1.6;
 
+/// Reason for a bot that repeats the movement of a player.
+const RECORDED: &str = "the recorded movement becomes a random one with similar times";
+
+/// Reason for a bot that always turns around when its movement profile changes.
+const TURNS: &str = "it always turns around when its movement profile changes in Aimbeast, but here \
+                     it takes a random direction";
+
 /// Reason for a jetpack that is not on and off by a single chance or in turns.
 const RHYTHM: &str =
     "its jetpack is on and off for as long as in Aimbeast on average, but at other times";
@@ -63,7 +70,10 @@ const JETPACK_LOSSES: Losses = &[
 ];
 
 /// Reason for bots that cross the distance that they keep.
-const CROSSING: &str = "the time that it takes from one end of its distance to the other is an estimate, and it moves another way until it has left its distance once";
+const CROSSING: &str = "it turns around by the time of the way between the ends of its distance, not at these ends, and even before it has left its distance once";
+
+/// Reason for a bot that events move up and down.
+const BY_EVENTS: &str = "events move it up and down at random in Aimbeast, but here in turn";
 
 /// Reason for a bot that does not stop at each change of its direction.
 const SOME_PAUSES: &str = "it only stops at some changes of its direction in Aimbeast, but here it always does for less time";
@@ -217,7 +227,10 @@ fn profiles(
         if looks {
             caveats.push(WALLS);
         }
-        add_swap_caveats(bot, swaps, in_order, caveats);
+        if swaps {
+            caveats.extend(first_profile_caveat(bot, in_order));
+            caveats.extend((turns && patterns.iter().any(turns_around)).then_some(TURNS));
+        }
     }
     let time = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax");
     for (tries, pattern) in tries.iter_mut().zip(&patterns) {
@@ -274,15 +287,23 @@ fn at_least(time: Range, ways: &[Range]) -> Range {
     )
 }
 
-/// Adds what is lost of how a bot changes its movement profile.
-fn add_swap_caveats(bot: &Profile, swaps: bool, in_order: bool, caveats: &mut Vec<&'static str>) {
-    if !swaps {
-        return;
+/// Returns the reason for a bot that changes its movement profile, but starts with another one
+/// than its order says.
+fn first_profile_caveat(bot: &Profile, in_order: bool) -> Option<&'static str> {
+    match (in_order, bot.flag("RandomizeProfileOnSpawn?")) {
+        (true, true) => Some("it starts with its first movement profile, not with a random one"),
+        (false, false) => {
+            Some("it starts with a random movement profile, not always with the first one")
+        }
+        _ => None,
     }
-    if in_order == bot.flag("RandomizeProfileOnSpawn?") {
-        caveats.push("which movement profile it starts with may differ");
-    }
-    caveats.push("its direction after a change of the movement profile may differ");
+}
+
+/// Tells whether a bot always turns around when it changes to a movement profile. One that takes
+/// any direction by a chance does it in both games.
+fn turns_around(pattern: &Sourced<Pattern>) -> bool {
+    let mut caveats = pattern.caveats.iter();
+    pattern.value.has_direction() && !caveats.any(|it| [RANDOM_DIRECTION, RECORDED].contains(it))
 }
 
 /// Reads one movement profile, and how a bot tries to jump with it. The times ahead and back
@@ -446,7 +467,7 @@ fn recorded(profile: &Profile) -> Sourced<Pattern> {
         forward: recorded_swing(&steps, ["Forward", "Back"]),
         ..Pattern::default()
     };
-    let mut caveats = vec!["the recorded movement becomes a random one with similar times"];
+    let mut caveats = vec![RECORDED];
     let happens = |key| matches!(profile.value(key), Some(Value::Float(chance)) if *chance > 0.0);
     if ["JumpChance", "CrouchChance", "IdleChance"]
         .into_iter()
@@ -588,7 +609,7 @@ fn vertical(
     for event in events {
         let vertical = event.vertical(bot, movement);
         if found.is_none() && vertical.is_some() {
-            caveats.push("how events move it up and down is an estimate");
+            caveats.extend(event.is_random().then_some(BY_EVENTS));
             found = vertical;
         } else {
             let Event {
@@ -701,6 +722,11 @@ impl Event {
     pub fn power_of(&self, names: [&str; 2]) -> Option<f64> {
         let Range { min, max } = self.power;
         (self.is(names) && min == max && min > 0.0).then_some(min)
+    }
+
+    /// Tells whether only a chance decides when the event comes, or which way it moves a bot.
+    fn is_random(&self) -> bool {
+        self.chance < 1.0 || self.power.min != self.power.max
     }
 
     /// Returns the longest way up and the longest way down.

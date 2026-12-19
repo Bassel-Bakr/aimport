@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use aimport_core::model::map::{Map, Surface};
 use aimport_core::model::profiles::{
-    Bot, Change, Character, Crouching, Held, Jumps, Magazine, Movement, Pattern, Range, Reaction,
-    Swing, Weapon,
+    Bot, Change, Character, Crouching, Held, Jumps, Magazine, Movement, Pattern, Player, Range,
+    Reaction, Swing, Weapon,
 };
 use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
@@ -64,9 +64,43 @@ impl Trip<'_> {
         if let (Some(before), Some(after)) = (&before.geometry, &after.geometry) {
             let note = self.note(&before.sources, &sources(between.geometry.as_ref()));
             let places = places(&before.value, &after.value, marks).into_iter();
-            found.extend(places.map(|place| format!("{note}: map: {place}")));
+            found.extend(places.map(|place| {
+                let note = self.justified(place).unwrap_or(note);
+                format!("{note}: map: {place}")
+            }));
         }
         found
+    }
+
+    /// Names the kind of a difference between the maps that is right although the entry of the
+    /// map has no reason.
+    fn justified(&self, place: &str) -> Option<&'static str> {
+        let bots = all_bots(&self.scenarios[0]);
+        let has_less = has_reason(&self.reports[0], &bots, &["helper is left out"]);
+        match place {
+            BOTS if has_less => Some("Differs, because helpers are left out"),
+            HIGHER_BOTS if self.has_bots_in_blocks() => {
+                Some("Differs, because the source has bots in a block")
+            }
+            _ => None,
+        }
+    }
+
+    /// Tells whether a bot that falls first appears with a part of its body in a block.
+    fn has_bots_in_blocks(&self) -> bool {
+        let scenario = &self.scenarios[0];
+        let Some(map) = scenario.geometry.as_ref().map(|map| &map.value) else {
+            return false;
+        };
+        let obstacles = map.obstacles();
+        scenario.bots.value.kinds.iter().any(|kind| {
+            let bot = kind.profile.as_ref().map(|bot| &bot.value.character);
+            let falling = bot.filter(|character| !character.movement.floats());
+            let mut areas = map.areas(&kind.name).iter();
+            falling.is_some_and(|character| {
+                areas.any(|area| Start::new(area.position, character, &obstacles).is_in_block)
+            })
+        })
     }
 
     /// Lists what differs for the player and the weapons.
@@ -77,9 +111,16 @@ impl Trip<'_> {
             return BTreeSet::new();
         };
         let note = self.note(&before.sources, &sources(between));
-        let bodies = [before, after].map(|player| body(&player.value.character, [true; 5]));
+        let mut bodies = [before, after].map(|player| body(&player.value.character, [true; 5]));
+        if before.value.character.movement.speed == 0.0 {
+            for facts in &mut bodies {
+                clear(facts, &UNSEEN);
+            }
+        }
         let mut found: BTreeSet<_> = show(note, "player", &bodies).collect();
         if before.value.weapons.len() != after.value.weapons.len() {
+            let weapons = [Some(before), between].map(all_weapons);
+            let note = self.note(&weapons[0], &weapons[1]);
             found.insert(format!("{note}: weapons: count"));
         }
         for (index, weapon) in before.value.weapons.iter().enumerate() {
@@ -121,7 +162,8 @@ impl Trip<'_> {
         for (index, (before, after)) in patterns.enumerate() {
             let between = between.as_ref();
             let between = between.and_then(|bot| bot.value.patterns.get(index));
-            let note = self.note(&before.sources, &sources(between));
+            let before_all = [&before.sources[..], &own].concat();
+            let note = self.note(&before_all, &[sources(between), other.clone()].concat());
             let patterns = [before, after].map(|it| pattern(&it.value));
             found.extend(show(note, "movement", &patterns));
         }
@@ -154,6 +196,13 @@ pub fn has_reason(report: &Report, wanted: &[String], words: &[&str]) -> bool {
 /// Returns the sources of a value that may be missing.
 pub fn sources<T>(value: Option<&Sourced<T>>) -> Vec<String> {
     value.map_or_else(Vec::new, |value| value.sources.clone())
+}
+
+/// Returns the sources of all weapons of a player.
+fn all_weapons(player: Option<&Sourced<Player>>) -> Vec<String> {
+    let weapons = player.into_iter().flat_map(|player| &player.value.weapons);
+    let sources = weapons.flat_map(|weapon| &weapon.sources);
+    sources.cloned().collect()
 }
 
 /// Returns the sources of all bots and of their slots.
@@ -269,6 +318,19 @@ fn body(character: &Character, ways: [bool; 5]) -> Vec<Fact> {
     facts
 }
 
+/// What does not matter for a player who cannot walk, and so cannot crouch or jump either. Where
+/// the eyes are is compared on its own.
+const UNSEEN: [&str; 8] = [
+    "shape",
+    "radius",
+    "height",
+    "head radius",
+    "head offset",
+    "eye height",
+    "crouch speed",
+    "jump speed",
+];
+
 /// Speeds that do not matter for a bot that stands still.
 const SPEEDS: [&str; 4] = ["crouch speed", "air control", "up speed", "down speed"];
 
@@ -302,12 +364,16 @@ fn bot(bot: &Bot, ways: [bool; 5]) -> Vec<Fact> {
         ("scores", f64::from(bot.scores)),
     ]);
     facts.extend(air_jumps(bot));
-    for (name, number) in &mut facts {
-        if bot.patterns.is_empty() && SPEEDS.contains(name) {
-            *number = 0.0;
-        }
+    if bot.patterns.is_empty() {
+        clear(&mut facts, &SPEEDS);
     }
     facts
+}
+
+/// Sets the numbers with some names to 0.
+fn clear(facts: &mut [Fact], names: &[&str]) {
+    let wanted = facts.iter_mut().filter(|(name, _)| names.contains(name));
+    wanted.for_each(|(_, number)| *number = 0.0);
 }
 
 /// Lists the numbers for the jumps of a bot, which are 0 if it never jumps.
@@ -447,6 +513,24 @@ fn weapon(weapon: &Weapon, survives: bool) -> Vec<Fact> {
     ]
 }
 
+/// Returns the bounds of the solids in a map with some surfaces, if there are any.
+fn corners(map: &Map, surfaces: &[Surface]) -> Option<(Point, Point)> {
+    let solids = map
+        .solids
+        .iter()
+        .filter(|it| surfaces.contains(&it.surface));
+    let corners: Vec<_> = solids.flat_map(|solid| solid.bodies().concat()).collect();
+    (!corners.is_empty()).then(|| bounds(&corners))
+}
+
+/// Tells whether bounds are around others, or nearly.
+fn is_around(outer: (Point, Point), inner: (Point, Point)) -> bool {
+    let steps = [inner.0 - outer.0, outer.1 - inner.1];
+    steps
+        .iter()
+        .all(|step| step.axes().iter().all(|axis| *axis > -NEAR_PLACE))
+}
+
 /// Tells whether a place is only further up than another one.
 fn is_higher(before: Point, after: Point) -> bool {
     let step = after - before;
@@ -472,8 +556,14 @@ fn marks(before: &Scenario, after: &Scenario) -> [Point; 2] {
     [before, after].map(|it| Point::new(0.0, 0.0, mark(it).unwrap_or_default()))
 }
 
+/// Name of the difference in where the bots appear.
+const BOTS: &str = "places of the bots";
+
+/// Name of the difference in how high the bots appear.
+const HIGHER_BOTS: &str = "the bots are higher";
+
 /// Lists what differs between the places in two maps, where these parts of the player are
-/// compared.
+/// compared. What everybody sees but nobody gets to may be a wall after a conversion.
 fn places(before: &Map, after: &Map, marks: [Point; 2]) -> BTreeSet<&'static str> {
     let mut found = BTreeSet::new();
     let is_near = |one: Point, other: Point| (one - other).length() < NEAR_PLACE;
@@ -483,14 +573,16 @@ fn places(before: &Map, after: &Map, marks: [Point; 2]) -> BTreeSet<&'static str
         ("bounds for characters only", Surface::CharacterClip),
         ("bounds for shots only", Surface::ShotClip),
     ] {
-        let corners = |map: &Map| {
-            let solids = map.solids.iter().filter(|solid| solid.surface == surface);
-            let corners: Vec<_> = solids.flat_map(|solid| solid.bodies().concat()).collect();
-            (!corners.is_empty()).then(|| bounds(&corners))
+        let [least, last] = [before, after].map(|map| corners(map, &[surface]));
+        let most = match surface {
+            Surface::Wall => corners(before, &[surface, Surface::Scenery]),
+            _ => least,
         };
-        let is_same = match (corners(before), corners(after)) {
-            (Some(before), Some(after)) => is_near(before.0, after.0) && is_near(before.1, after.1),
-            (before, after) => before == after,
+        let is_same = match (least, most, last) {
+            (Some(least), Some(most), Some(last)) => {
+                is_around(last, least) && is_around(most, last)
+            }
+            _ => least == last,
         };
         if !is_same {
             found.insert(name);
@@ -520,11 +612,11 @@ fn places(before: &Map, after: &Map, marks: [Point; 2]) -> BTreeSet<&'static str
         (Some(before), Some(after)) if is_near(before.0, after.0) && is_near(before.1, after.1) => {
         }
         (Some((low, _)), Some((new_low, _))) if is_higher(low, new_low) => {
-            found.insert("the bots are higher");
+            found.insert(HIGHER_BOTS);
         }
         (None, None) => {}
         _ => {
-            found.insert("places of the bots");
+            found.insert(BOTS);
         }
     }
     found

@@ -143,7 +143,7 @@ pub(super) fn write(
         reasons.push(ALIKE);
     }
     for (pattern, [profile, weight, has_time, min, max]) in patterns.iter().zip(PROFILES) {
-        let mut reasons = vec!["Aimbeast may choose directions and pauses in another way"];
+        let mut reasons = Vec::new();
         let mut changes = pattern_records(&pattern.value);
         changes.extend(jumps::pattern_records(&pattern.value, bot));
         changes.extend(crouching::records(&pattern.value, bot, &mut reasons));
@@ -167,6 +167,11 @@ pub(super) fn write(
     let several = patterns.len() > 1;
     if patterns.iter().any(|other| other.value.turns != main.turns) {
         reasons.push("it turns around at every change of its movement profile or at none");
+    } else if several && main.turns && speed > 0.0 && main.has_direction() {
+        reasons.push(
+            "it turns around at every change of its movement profile, not back to its first \
+             direction",
+        );
     }
     let looks = main.wall_delay.is_some() || main.distance.is_some();
     if main.wall_delay.is_none() && main.distance.is_some() {
