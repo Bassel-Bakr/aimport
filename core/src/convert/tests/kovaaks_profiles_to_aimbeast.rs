@@ -2301,9 +2301,10 @@ fn spread_and_recoil_are_converted() {
     files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
 }
 
-/// A spread has the angle that is left after many shots without a break: each one
-/// adds the first number, and each second takes the second one away, between the
-/// other two. Numbers that are not usable give none.
+/// A spread has the angle that is left after many shots without a break: each one adds the first
+/// number, and each second takes the second one away, between the other two. At the largest angle,
+/// nothing is taken away in the first 240th of a second after a shot. Numbers that are not usable
+/// give none.
 #[test]
 fn growing_spread_is_converted() {
     let grows = "always as large as after many shots";
@@ -2311,8 +2312,8 @@ fn growing_spread_is_converted() {
         ("1,1,-1,5", "1.0", 0.0, None),
         ("0,10,-1,1", "0.15", 0.0, None),
         ("3,27,-7,1.5", "0.15", 0.0, None),
-        ("4,0.5,2,8", "0.12", 7.94, Some(grows)),
-        ("2,5.5,0,3", "0.1", 2.45, Some(grows)),
+        ("4,0.5,2,8", "0.12", 7.942_083_333, Some(grows)),
+        ("2,5.5,0,3", "0.1", 2.472_916_667, Some(grows)),
         ("1,1,2,2", "0.1", 2.0, None),
         ("1.0,1.0,0.7,0.7", "0.1", 0.7, None),
         ("1.0,1.0,0.7,0.7", "3", 0.7, None),

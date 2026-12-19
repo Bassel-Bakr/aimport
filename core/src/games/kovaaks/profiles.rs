@@ -26,6 +26,10 @@ const FRAME: f64 = 0.02;
 /// tries once in a frame.
 const SHORTEST_TRY: f64 = 0.01;
 
+/// Time in seconds of one frame in the game. Players decide about it, and many who train to aim have
+/// a screen for 240 frames in a second.
+const PLAYED_FRAME: f64 = 1.0 / 240.0;
+
 /// Share of the time between two tries that only comes from rounded numbers.
 const ROUNDING: f64 = 1e-6;
 
@@ -209,7 +213,9 @@ impl<'a> Profiles<'a> {
         let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
         let pause = number("TimeBetweenShots");
         let growths = ["SpreadSSH", "SpreadMSH"].map(|key| Growth::read(profile.text(key)));
-        let [standing, moving] = growths.each_ref().map(|growth| growth.last(pause));
+        let [standing, moving] = growths
+            .each_ref()
+            .map(|growth| growth.last(pause, PLAYED_FRAME));
         let weapon = Weapon {
             name: name.to_owned(),
             damage: weapon_damage(profile),
@@ -234,7 +240,9 @@ impl<'a> Profiles<'a> {
             slowdown: slowdown(profile),
         };
         let is_charged = profile.text("Category") == "Charge";
-        let grows = growths.iter().any(|it| it.last(pause) > it.first());
+        let grows = growths
+            .iter()
+            .any(|it| it.last(pause, PLAYED_FRAME) > it.first());
         let has_spread = weapon.spread != Spread::default();
         let is_square = has_spread && !profile.flag("CircularSpread");
         let mut weapon = found.map(|_| weapon);
@@ -937,10 +945,11 @@ impl Growth {
         self.min.max(0.0)
     }
 
-    /// Returns the angle after many shots with this time between them.
-    fn last(&self, pause: f64) -> f64 {
-        let lost = self.recovery * pause;
-        if self.max > 0.0 && self.per_shot > lost {
+    /// Returns the angle after many shots with this time between them. The first frame after a shot
+    /// is cut off at the largest angle, so the recovery does not count in it.
+    fn last(&self, pause: f64, frame: f64) -> f64 {
+        let lost = self.recovery * (pause - frame).max(0.0);
+        if self.max > 0.0 && self.per_shot > self.recovery * pause {
             (self.max - lost).min(self.max).max(self.first())
         } else {
             self.first()
