@@ -299,6 +299,7 @@ fn area(
         position,
         rotation: spawn.rotation,
         size: Point::new(0.0, 0.0, above.max - above.min),
+        ..Area::default()
     }
 }
 

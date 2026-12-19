@@ -401,7 +401,7 @@ fn points(area: &Area) -> Vec<Point> {
         .iter()
         .flat_map(|x| steps.iter().map(move |y| (*x, *y)));
     let points = columns.flat_map(|(x, y)| steps.iter().map(move |z| Point::new(x, y, *z)));
-    let place = |step: Point| area.position + area.rotation.apply(step.scaled(area.size));
+    let place = |step: Point| area.position + area.turn.apply(step.scaled(area.size));
     points.map(place).collect()
 }
 

@@ -199,7 +199,7 @@ impl Entity {
                     area: Area {
                         position: self.position,
                         rotation: Rotation::from_degrees(0.0, 0.0, self.yaw),
-                        size: Point::default(),
+                        ..Area::default()
                     },
                     teams: self.teams,
                     characters: Vec::new(),

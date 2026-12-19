@@ -2232,6 +2232,36 @@ fn spawn_points_are_converted() {
     new.assert_source("Box.map", Outcome::Approximated, "on top of the ground");
 }
 
+/// A random height goes straight up, also from a spawn point that is tilted. A KovaaKs volume is
+/// turned with its bots, so it is not tilted either.
+#[test]
+fn random_heights_are_upright() {
+    let mut records = map(&[], &[(1, [500.0, 10.0, 400.0])]);
+    let tilted = (
+        "AI_Spawn",
+        [500.0, 10.0, 400.0],
+        [0.0, 0.5, 0.0, 0.75_f32.sqrt()],
+        [0.2; 3],
+    );
+    let names = ["AISpawnPoints", "AISpawnPointsTransform"];
+    records.retain(|(name, _)| !names.contains(name));
+    records.extend(blocks(names, &[tilted]));
+    let random = [
+        ("HeightFromGroundMin", number(100.0)),
+        ("HeightFromGroundMax", number(300.0)),
+        ("RandomHeightFromGround?", flag(true)),
+        ("SpawnInAir?", flag(false)),
+    ];
+    let new = convert(&[], &[("Box.map", records), ("A.bot", random.to_vec())]);
+    let place = new
+        .objects("SpawnVolume")
+        .pop()
+        .expect("the bot has a place");
+    assert_eq!(place["scale"], "0.000000, 0.000000, 1.000000");
+    let rotation = place["rotation"].as_str().expect("it is text");
+    assert_eq!(rotation.replace('-', ""), "0.000000, 0.000000, 0.000000");
+}
+
 /// A bot on the ground is as high as half its capsule, which is as large as a ball.
 /// One that keeps the height of its spawn point has its target above itself, by as
 /// much as that point is above the ground. Any other height is added, and may be

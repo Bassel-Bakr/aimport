@@ -321,7 +321,7 @@ fn default_area(player: Spawn) -> Area {
     Area {
         position: player.position + front * IN_FRONT,
         rotation: player.rotation,
-        size: Point::default(),
+        ..Area::default()
     }
 }
 
@@ -403,7 +403,7 @@ fn fill(area: &Area, counts: [usize; 3]) -> Vec<Spawn> {
         let share = |axis: usize| (steps[axis] as f64 + 0.5) / counts[axis] as f64 - 0.5;
         let step = area.size.scaled(Point::from([0, 1, 2].map(share)));
         Spawn {
-            position: area.position + area.rotation.apply(step),
+            position: area.position + area.turn.apply(step),
             rotation: area.rotation,
         }
     });

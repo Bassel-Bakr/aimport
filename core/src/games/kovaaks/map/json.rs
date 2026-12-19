@@ -140,9 +140,9 @@ fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
 
 /// Adds an object that does something. Only spawn points are converted.
 fn add_game_object(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'static str> {
-    let size = match name {
-        "SpawnPoint" => 0.0,
-        "SpawnVolume" => VOLUME,
+    let (size, is_turned) = match name {
+        "SpawnPoint" => (0.0, false),
+        "SpawnVolume" => (VOLUME, true),
         "Waypoint" => return Err("bots do not follow paths yet"),
         "Hurt" => return Err("zones that hurt or kill are not converted yet"),
         "Teleporter" | "JumpPad" => return Err(TRANSPORT),
@@ -161,6 +161,11 @@ fn add_game_object(object: &Value, name: &str, layout: &mut Layout) -> Result<()
         area: Area {
             position: placement.position,
             rotation: placement.rotation,
+            turn: if is_turned {
+                placement.rotation
+            } else {
+                Rotation::default()
+            },
             size: placement.scale * size,
         },
         teams: Teams(u32::try_from(teams).unwrap_or_default()),

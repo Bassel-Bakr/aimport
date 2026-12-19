@@ -114,8 +114,10 @@ pub struct Area {
     /// Middle of the box, which is also where the middle of a body is if the box
     /// has no size.
     pub position: Point,
-    /// How the box is turned, and where the bots look.
+    /// Where the bots look.
     pub rotation: Rotation,
+    /// How the box is turned.
+    pub turn: Rotation,
     /// Length of the box in each direction before the turn.
     pub size: Point,
 }
@@ -228,10 +230,18 @@ impl Surface {
 }
 
 impl Area {
+    /// Returns the size of the smallest box with another turn that this box fits in.
+    pub fn size_along(&self, turn: Rotation) -> Point {
+        let edges = self.turn.axes();
+        Point::from(turn.axes().map(|axis| {
+            let parts = edges.map(|edge| axis.dot(edge).abs());
+            Point::from(parts).dot(self.size)
+        }))
+    }
+
     /// Returns the lowest height in the box.
     fn lowest(&self) -> f64 {
-        let edges = self.rotation.axes().map(|axis| axis.z.abs());
-        self.position.z - Point::from(edges).dot(self.size) / 2.0
+        self.position.z - self.size_along(Rotation::default()).z / 2.0
     }
 }
 
@@ -423,6 +433,23 @@ impl Obstacles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A box also fits in one that is turned another way, whichever of them is turned.
+    #[test]
+    fn boxes_fit_in_turned_ones() {
+        let size = Point::new(100.0, 20.0, 5.0);
+        let turns = [0.0, 90.0].map(|yaw| Rotation::from_degrees(0.0, 0.0, yaw));
+        for (own, other) in [(turns[0], turns[1]), (turns[1], turns[0])] {
+            let area = Area {
+                turn: own,
+                size,
+                ..Area::default()
+            };
+            let found = area.size_along(other);
+            assert!((found - Point::new(20.0, 100.0, 5.0)).length() < 1e-9);
+            assert!((area.size_along(own) - size).length() < 1e-9);
+        }
+    }
 
     /// Builds a map with one solid that is 200 long, 100 wide and 40 high.
     fn map(shape: Shape, rotation: Rotation) -> Map {

@@ -3234,6 +3234,30 @@ fn unusable_maps_are_replaced() {
     }
 }
 
+/// The random distance from a spawn point goes along the axes of the map. The spawn point only turns
+/// the bot, also one that is tilted.
+#[test]
+fn random_distances_are_not_turned() {
+    let offsets =
+        "Gravity=0\nSpawnOffsetMin=X=-200.0 Y=0.0 Z=0.0\nSpawnOffsetMax=X=200.0 Y=0.0 Z=0.0";
+    let body = with(PROFILES, "Body", offsets);
+    for rotation in ["0.0, 0.0, 45.0", "20.0, 30.0, 45.0"] {
+        let point = spawn_point(2, 500, 100).replace("0.0, 0.0, 0.0", rotation);
+        let points = [spawn_point(1, 0, 100), point].join(",");
+        let found = read_back(&place_text(&body, &points));
+        let map = found.geometry.expect("the map is there").value;
+        let places = map.spawn_groups[0].areas.iter();
+        let places: Vec<_> = places.map(|area| area.position).collect();
+        assert_eq!(places.len(), 16, "{rotation}");
+        for place in places {
+            let is_near = place.y.abs() < 1e-3 && (place.x - 500.0).abs() < 200.0;
+            assert!(is_near, "{rotation}: {place:?}");
+        }
+        let front = map.spawn_groups[0].areas[0].rotation.axes()[0];
+        assert!((front.x - front.y).abs() < 1e-3, "{rotation}: {front:?}");
+    }
+}
+
 /// The floor of a map without any is below the bodies of all bots.
 #[test]
 fn plain_floors_are_below_everybody() {

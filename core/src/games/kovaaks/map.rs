@@ -10,7 +10,7 @@ use super::format;
 use super::profiles::{Profiles, vector};
 use super::rise::Rise;
 use crate::model::map::{Area, Map, Solid, Spawn, SpawnGroup};
-use crate::model::space::{Point, Rotation};
+use crate::model::space::Point;
 use crate::model::{Bots, Sourced};
 use crate::report::Report;
 use crate::settings::{Settings, parse_number, shorten};
@@ -261,13 +261,18 @@ impl Layout {
         places.map(|(index, _)| index).collect()
     }
 
-    /// Returns the places in which a bot appears.
+    /// Returns the places in which a bot appears. The random distance goes along the axes of the map
+    /// wherever the spawn point looks (docs/porting-followup.md, C-018).
     fn areas(&self, rule: &Rule, scale: f64) -> Vec<Area> {
+        let step = Area {
+            size: rule.step.size,
+            ..Area::default()
+        };
         let areas = rule.places.iter().map(|index| {
             let area = self.places[*index].area;
             Area {
                 position: area.position * scale + rule.step.to_body(),
-                size: area.size * scale + turned_box(rule.step.size, area.rotation),
+                size: area.size * scale + step.size_along(area.turn),
                 ..area
             }
         });
@@ -290,14 +295,6 @@ fn scaled(solid: &Solid, scale: f64) -> Solid {
         size: solid.size * scale,
         ..solid.clone()
     }
-}
-
-/// Returns the size of a turned box that a box along the axes fits in.
-fn turned_box(size: Point, rotation: Rotation) -> Point {
-    Point::from(rotation.axes().map(|axis| {
-        let lengths = axis.scaled(size).axes().map(f64::abs);
-        lengths.iter().sum()
-    }))
 }
 
 /// Returns the team of a bot in each of its slots.
@@ -402,8 +399,8 @@ mod tests {
     }
 
     /// The middle of a body is above its point by its whole height, which the scale of the map
-    /// does not change. A ball is at least as high as it is wide. With a head it is lower by half of what the head adds, and the eyes are
-    /// at the head.
+    /// does not change. A ball is at least as high as it is wide. With a head it is lower by half of
+    /// what the head adds, and the eyes are at the head.
     #[test]
     fn bodies_are_above_their_points() {
         let points = [
@@ -462,13 +459,5 @@ mod tests {
             assert_eq!(place.position.x, expected);
         }
         assert_eq!(map(&read(&[])).value, Map::default());
-    }
-
-    /// A box along the axes also fits in a turned one.
-    #[test]
-    fn boxes_are_turned() {
-        let size = Point::new(100.0, 20.0, 5.0);
-        let turned = turned_box(size, Rotation::from_degrees(0.0, 0.0, 90.0));
-        assert!((turned - Point::new(20.0, 100.0, 5.0)).length() < 1e-9);
     }
 }

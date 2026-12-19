@@ -352,6 +352,17 @@ fn player_spawn(place: &Spawn) -> Value {
     spawn(PLAYER, place.position, place.rotation, Point::default(), "")
 }
 
+/// Returns where the bots of an area look, and the size of its box with the same turn. KovaaKs turns
+/// both together, so the box is never tilted.
+fn turned_box(area: &Area) -> (Rotation, Point) {
+    if area.size == Point::default() {
+        return (area.rotation, area.size);
+    }
+    let [_, _, yaw] = area.rotation.degrees();
+    let rotation = Rotation::from_degrees(0.0, 0.0, yaw);
+    (rotation, area.size_along(rotation))
+}
+
 /// Adds the spawn points of the bots. If some bots use other ones, each point
 /// names the characters that may appear there.
 fn bot_spawns(
@@ -385,7 +396,8 @@ fn bot_spawns(
                 reasons.push("there are too many spawn points for different bots");
                 return;
             }
-            let spawn = spawn(BOTS, area.position, area.rotation, area.size, &characters);
+            let (rotation, size) = turned_box(area);
+            let spawn = spawn(BOTS, area.position, rotation, size, &characters);
             objects.push(show(&spawn));
         }
     }
