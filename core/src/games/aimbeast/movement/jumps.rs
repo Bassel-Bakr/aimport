@@ -11,7 +11,8 @@
 //!
 //! That is for a bot that keeps its movement profile. If it changes it, the model decides about the
 //! key at once. In the game, the bot first waits for the whole time after a change, and never jumps
-//! if the next one comes before. So [`tries_in`] fits the time into that of the profile.
+//! if the next one comes before. So [`tries_in`] fits the time into that of the profile, and
+//! [`keys_in`] does the opposite.
 
 use super::SHORTEST_JUMP;
 use super::events::NewEvent;
@@ -19,6 +20,7 @@ use super::read::{Event, take};
 use crate::games::aimbeast::files::Profile;
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::parts::{NamedValue, number, text};
+use crate::model::Sourced;
 use crate::model::profiles::{
     AirJumps, Bot, Held, Jetpack, Jumps, Movement, Pattern, Range, Stay, stay,
 };
@@ -48,6 +50,10 @@ const GRAVITY: f64 = 980.0;
 
 /// Largest difference between equal chances or times.
 const ROUNDING: f64 = 1e-4;
+
+/// How often the chances to hold the key are found anew, because each movement profile needs those
+/// of the others. They hardly change any more after a few times.
+const ROUNDS: usize = 30;
 
 /// Highest chance of several tries in one. Only a key that is never up has the chance 1.
 const ALMOST_SURE: f64 = 1.0 - ROUNDING;
@@ -420,15 +426,15 @@ impl Tries {
             self.presses()
         };
         let stay = stay.zip(self.swap_time).filter(|_| !is_always);
-        let [time, part] = stay.map_or([time, 1.0], |(stay, swap_time)| {
+        let [time, chance] = stay.map_or([time, chance], |(stay, swap_time)| {
             let part = whole_times(swap_time, self.timer) * self.timer / swap_time.mean();
-            interval_in(stay, time / part)
+            keys_in(stay, time / part, chance, keeps_jumping)
         });
-        let (time, held) = if self.chance == 1.0 && !is_always && part > 0.0 {
+        let (time, held) = if chance == 1.0 && !is_always {
             let pause = Range::default();
             (time / 2.0, Held::InTurns { pause })
         } else {
-            (time, Held::ByChance(chance * part))
+            (time, Held::ByChance(chance))
         };
         Jumps {
             interval: Range::new(time, time),
@@ -451,16 +457,36 @@ impl Tries {
     }
 }
 
-/// Returns the interval of a bot that only keeps its movement profile for some time, from the one
-/// that leads to as many jumps if it keeps it for good, and the factor of its chance. This is the
-/// way back of [`tries_in`]. Each change of the profile has a decision, even if that is too many.
-fn interval_in(Stay { time, changes, .. }: Stay, endless: f64) -> [f64; 2] {
-    let decisions = time.mean() / endless;
+/// Returns the interval and the chance to hold the key of a bot that only keeps its movement profile
+/// for some time, from those that lead to as many jumps if it keeps it for good. This is the way
+/// back of [`tries_in`]. Each change of the profile has a decision, even if that is too many.
+fn keys_in(stay: Stay, endless: f64, chance: f64, keeps_jumping: bool) -> [f64; 2] {
+    let time = stay.time.mean();
+    let decisions = time / endless;
     if !decisions.is_normal() {
         return [0.0; 2];
     }
-    let most = decisions.max(changes);
-    [time.mean() / (most - changes / 2.0), decisions / most]
+    let most = decisions.max(stay.changes);
+    let chance = if chance == 1.0 {
+        1.0
+    } else if keeps_jumping {
+        let jumps = decisions * chance / (1.0 - chance);
+        jumps / (jumps + most)
+    } else {
+        chance_in(stay, most, decisions * chance * (1.0 - chance))
+    };
+    [time / (most - stay.changes / 2.0), chance]
+}
+
+/// Returns the chance to hold the key by which a bot that must release it jumps this often with this
+/// many decisions, while it keeps its movement profile. After a change, its key is up unless the
+/// profile before holds it, and later by the opposite of the chance. Of two chances that lead to the
+/// same jumps, this is the lower one.
+fn chance_in(Stay { changes, held, .. }: Stay, decisions: f64, jumps: f64) -> f64 {
+    let later = decisions - changes;
+    let most = changes * (1.0 - held) + later;
+    let root = (most * most - 4.0 * later * jumps).max(0.0).sqrt();
+    2.0 * jumps / (most + root)
 }
 
 /// Returns how many whole times fit into one from a range on average.
@@ -476,11 +502,34 @@ fn whole_times(range: Range, time: f64) -> f64 {
     }
 }
 
+/// Returns when a bot holds its jump key with each of its movement profiles, of which those without
+/// an own time have the usual one.
+fn held_keys(
+    tries: &[Option<Tries>],
+    (patterns, usual): (&[Sourced<Pattern>], Range),
+    keeps_jumping: bool,
+) -> Vec<Option<Jumps>> {
+    let mut patterns = patterns.to_vec();
+    for _ in 0..ROUNDS {
+        let jumps = tries.iter().zip(&patterns).map(|(tries, pattern)| {
+            let stay = stay(&patterns, usual, &pattern.value);
+            Some((*tries)?.jumps(keeps_jumping, stay))
+        });
+        let jumps: Vec<_> = jumps.collect();
+        for (pattern, jumps) in patterns.iter_mut().zip(jumps) {
+            pattern.value.jumps = jumps;
+        }
+    }
+    let jumps = patterns.into_iter().map(|pattern| pattern.value.jumps);
+    jumps.collect()
+}
+
 /// Reads when a bot holds its jump key with each movement profile, and adds to its movement
-/// how it jumps. The events that belong to that are taken out of the list.
+/// how it jumps. The events that belong to that are taken out of the list. The movement profiles
+/// come with the time of those without an own one.
 pub(super) fn read(
     tries: &[Option<Tries>],
-    stays: &[Option<Stay>],
+    patterns: (&[Sourced<Pattern>], Range),
     events: &mut Vec<Event>,
     movement: &mut Movement,
     caveats: &mut Vec<&'static str>,
@@ -504,9 +553,7 @@ pub(super) fn read(
         movement.jump_speed = power;
     }
     let keeps_jumping = movement.keeps_jumping;
-    let jumps = tries.iter().zip(stays);
-    let jumps = jumps.map(|(it, stay)| Some((*it)?.jumps(keeps_jumping, *stay)));
-    let mut jumps: Vec<_> = jumps.collect();
+    let mut jumps = held_keys(tries, patterns, keeps_jumping);
     if !keeps_jumping {
         read_start(&mut jumps, events, speed, most > 0);
     }
