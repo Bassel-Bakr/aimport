@@ -14,9 +14,9 @@
 //! if the next one comes before. So [`tries_in`] fits the time into that of the profile, and
 //! [`keys_in`] does the opposite.
 
-use super::SHORTEST_JUMP;
 use super::events::NewEvent;
 use super::read::{Event, take};
+use super::{GRAVITY, SHORTEST_JUMP};
 use crate::games::aimbeast::files::Profile;
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::parts::{NamedValue, number, text};
@@ -44,9 +44,6 @@ const MOST: f64 = 0.75;
 /// Share of its time that a bot with a jetpack is taken to be in the air, because it only
 /// comes down to the ground now and then.
 const WITH_JETPACK: f64 = 0.95;
-
-/// Acceleration of a fall with the gravity 1.
-const GRAVITY: f64 = 980.0;
 
 /// Largest difference between equal chances or times.
 const ROUNDING: f64 = 1e-4;

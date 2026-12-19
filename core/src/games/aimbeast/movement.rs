@@ -23,6 +23,9 @@ mod waiting;
 pub(super) use read::read;
 pub(super) use waiting::early_moves;
 
+/// Acceleration of a fall with the gravity 1.
+pub(super) const GRAVITY: f64 = 980.0;
+
 /// Shortest time in seconds between two decisions to jump that a known file has.
 const SHORTEST_JUMP: f64 = 0.05;
 
@@ -201,12 +204,13 @@ pub(super) fn write(
     Ok(records)
 }
 
-/// Returns the jetpack that lifts a new bot, if its most common movement profile uses it.
-pub(super) fn used_jetpack(bot: &Bot) -> Option<Jetpack> {
+/// Returns the jetpack that lifts a new bot and the share of time in which it is on, if its most
+/// common movement profile uses it.
+pub(super) fn used_jetpack(bot: &Bot) -> Option<(Jetpack, f64)> {
     let main = longest_used(bot, &bot.patterns)?;
-    main.value.jumps?;
+    let jumps = main.value.jumps?;
     match Way::new(&bot.character.movement) {
-        Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => Some(jetpack),
+        Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => Some((jetpack, jumps.share())),
         _ => None,
     }
 }

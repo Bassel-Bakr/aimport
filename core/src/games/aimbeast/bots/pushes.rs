@@ -6,10 +6,10 @@
 //! another one above it.
 
 use crate::games::aimbeast::map::Room;
-use crate::games::aimbeast::movement::used_jetpack;
+use crate::games::aimbeast::movement::{GRAVITY, used_jetpack};
 use crate::games::aimbeast::parts::{NamedValue, number};
 use crate::model::map::{Map, Obstacles};
-use crate::model::profiles::{Movement, Push};
+use crate::model::profiles::{Jetpack, Movement, Push};
 use crate::model::space::Point;
 use crate::model::{BotKind, Scenario};
 
@@ -31,12 +31,96 @@ pub(super) struct Effect {
     pub reasons: Vec<&'static str>,
 }
 
-/// The zone in which a bot pushes another one.
+/// The zone in which a bot is pushed away from the floor or from the ceiling.
+#[derive(Clone, Copy)]
 struct Zone {
-    /// Its height, from the floor up or from the ceiling down.
+    /// Its height, from the floor up or from the ceiling down. It is 0 if there are no pushes.
     height: f64,
     /// How strong the pushes are, whatever their direction is.
     acceleration: f64,
+}
+
+impl Zone {
+    /// Joins zones into the highest one of them, in which the pushes do the work of all.
+    fn join(zones: &[Self]) -> Self {
+        let height = zones.iter().map(|zone| zone.height).fold(0.0, f64::max);
+        let parts = zones
+            .iter()
+            .map(|zone| zone.height / height * zone.acceleration);
+        Self {
+            height,
+            acceleration: parts.fold(0.0, |sum, part| sum + part),
+        }
+    }
+
+    /// Returns the geometric middle between the zone and the one in which a jetpack does as much
+    /// work as the pushes, but no more than the zone.
+    fn middle(self, thrust: f64) -> f64 {
+        self.height * (self.acceleration / thrust).sqrt().min(1.0)
+    }
+}
+
+/// What moves a bot up and down between a floor and a ceiling, if its jetpack is strong enough to
+/// lift it.
+struct Fall {
+    /// Height from the floor to the ceiling.
+    room: f64,
+    /// Acceleration of its fall.
+    gravity: f64,
+    /// Highest speed of its fall, if it is limited.
+    speed: Option<f64>,
+    /// Acceleration of its jetpack upwards while it is on.
+    thrust: f64,
+    /// Mean acceleration of its jetpack over the time that it is on and off.
+    lift: f64,
+}
+
+impl Fall {
+    /// Takes a bot with its jetpack, the share of time in which that is on, and its room.
+    fn new(movement: &Movement, jetpack: Jetpack, share: f64, room: Room) -> Option<Self> {
+        let room = room.ceiling? - room.ground?;
+        let gravity = movement.gravity * GRAVITY;
+        let thrust = jetpack.acceleration;
+        let turns = !movement.floats() && (0.0..thrust).contains(&gravity);
+        turns.then_some(Self {
+            room,
+            gravity,
+            speed: movement.fall_speed,
+            thrust,
+            lift: share * thrust,
+        })
+    }
+
+    /// Returns how close to the floor the jetpack must start. A bot that falls from the middle
+    /// between both zones then turns around at the same height as with the pushes, or at the
+    /// floor. In simulations, half of the way there from [`Zone::middle`] is better than all of
+    /// it, and nothing below that is (docs/porting-followup.md, C-010).
+    fn floor(&self, [below, above]: [Zone; 2]) -> f64 {
+        let braking = below.acceleration + self.lift - self.gravity;
+        let depth = if braking > 0.0 {
+            let energy = self.energy(self.room - below.height - above.height);
+            below.height.min(energy / braking)
+        } else {
+            below.height
+        };
+        let turn = below.height + depth * (braking / (self.thrust - self.gravity) - 1.0);
+        let middle = below.middle(self.thrust);
+        ((turn.max(middle) + middle) / 2.0).min(self.room)
+    }
+
+    /// Returns half of the squared speed of a bot that falls through half of a gap.
+    fn energy(&self, gap: f64) -> f64 {
+        let energy = self.gravity * gap.max(0.0) / 2.0;
+        let highest = self.speed.map(|speed| speed * speed / 2.0);
+        highest.map_or(energy, |highest| energy.min(highest))
+    }
+
+    /// Returns how close to the ceiling the jetpack must stop. Gravity then does the work of all
+    /// that brings the bot down in the zone of the pushes, if it is strong enough.
+    fn ceiling(&self, above: Zone) -> f64 {
+        let braking = above.acceleration + self.gravity - self.lift;
+        above.height * (braking / self.gravity).clamp(0.0, 1.0)
+    }
 }
 
 /// The bots of a scenario that push each other, and their map.
@@ -66,20 +150,16 @@ impl<'a> Pushes<'a> {
     /// Returns what all pushes mean for one of the bots that are kept.
     pub fn effect(&self, bot: &BotKind, kept: &[&BotKind]) -> Effect {
         let mut reasons: Vec<_> = self.losses(bot, kept).collect();
-        let clearances = [1.0, -1.0].map(|way| self.clearance(bot, way));
-        if clearances == [0.0; 2] {
-            return Effect {
-                records: Vec::new(),
-                reasons,
-            };
-        }
-        reasons.push(BY_JETPACK);
-        let [floor, ceiling] = clearances.map(number);
+        let clearances = self.clearances(bot);
+        reasons.extend(clearances.map(|_| BY_JETPACK));
+        let records = clearances.map(|[floor, ceiling]| {
+            vec![
+                ("JetpackMinFloorClearance", number(floor)),
+                ("JetpackMinCeilingClearance", number(ceiling)),
+            ]
+        });
         Effect {
-            records: vec![
-                ("JetpackMinFloorClearance", floor),
-                ("JetpackMinCeilingClearance", ceiling),
-            ],
+            records: records.unwrap_or_default(),
             reasons,
         }
     }
@@ -112,26 +192,30 @@ impl<'a> Pushes<'a> {
         falls && vertical.any(|push| !has_jetpack || self.zone(pusher, push, target).is_none())
     }
 
-    /// Returns how close to the floor the jetpack of a bot must start, or how close to the
-    /// ceiling it must stop if the way is -1 and not 1. This lies in the geometric middle
-    /// between the highest zone of the pushes in that way, and the zone in which the jetpack
-    /// does as much work as all of them. In simulations, that comes closest to their heights
-    /// and speeds together (docs/porting-followup.md, C-010).
-    fn clearance(&self, target: &BotKind, way: f64) -> f64 {
-        let bot = target.profile.as_ref();
-        let Some(jetpack) = bot.and_then(|bot| used_jetpack(&bot.value)) else {
-            return 0.0;
-        };
+    /// Returns how close to the floor the jetpack of a bot must start, and how close to the
+    /// ceiling it must stop, if any pushes reach the bot there. Without a [`Fall`] to compare,
+    /// both are the [`Zone::middle`].
+    fn clearances(&self, target: &BotKind) -> Option<[f64; 2]> {
+        let (jetpack, share) = used_jetpack(&target.profile.as_ref()?.value)?;
+        let zones = [1.0, -1.0].map(|way| self.joined_zone(target, way));
+        let room = self.room(target)?;
+        let fall = Fall::new(movement(target)?, jetpack, share, room);
+        let is_pushed = zones.iter().any(|zone| zone.height > 0.0);
+        is_pushed.then(|| match fall {
+            Some(fall) => [fall.floor(zones), fall.ceiling(zones[1])],
+            None => zones.map(|zone| zone.middle(jetpack.acceleration)),
+        })
+    }
+
+    /// Returns the zone of all pushes that a bot gets, upwards if the way is 1 and downwards if
+    /// it is -1.
+    fn joined_zone(&self, target: &BotKind, way: f64) -> Zone {
         let pushers = self.kinds.iter().filter(|kind| kind.name != target.name);
         let zones = pushers.flat_map(|pusher| {
             let pushes = pushes(pusher).iter().filter(|push| push.up * way > 0.0);
             pushes.filter_map(|push| self.zone(pusher, push, target))
         });
-        let zones: Vec<_> = zones.collect();
-        let highest = zones.iter().map(|zone| zone.height).fold(0.0, f64::max);
-        let work = zones.iter().map(|zone| zone.height * zone.acceleration);
-        let work = work.fold(0.0, |sum, work| sum + work);
-        highest.min((highest * work / jetpack.acceleration).sqrt())
+        Zone::join(&zones.collect::<Vec<_>>())
     }
 
     /// Returns the zone from the floor below a bot, or from the ceiling above it, to the
@@ -140,9 +224,7 @@ impl<'a> Pushes<'a> {
     /// its first area.
     fn zone(&self, pusher: &BotKind, push: &Push, target: &BotKind) -> Option<Zone> {
         let source = self.place(pusher)?.z;
-        let Point { x, y, z } = self.place(target)?;
-        let half = target.profile.as_ref()?.value.character.hitbox.height / 2.0;
-        let room = Room::find(&self.obstacles.column(x, y), z, half)?;
+        let room = self.room(target)?;
         let height = if push.up > 0.0 {
             source + push.reach - room.ground?
         } else {
@@ -152,6 +234,13 @@ impl<'a> Pushes<'a> {
             height,
             acceleration: push.up.abs(),
         })
+    }
+
+    /// Returns the free heights around a bot where it appears.
+    fn room(&self, target: &BotKind) -> Option<Room> {
+        let Point { x, y, z } = self.place(target)?;
+        let half = target.profile.as_ref()?.value.character.hitbox.height / 2.0;
+        Room::find(&self.obstacles.column(x, y), z, half)
     }
 
     /// Returns the middle of the first area in which a bot appears.

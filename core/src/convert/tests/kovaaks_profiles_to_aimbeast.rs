@@ -1913,20 +1913,21 @@ fn assert_clearances(files: &Files, expected: [f64; 2], case: &str) {
 
 /// Near the floor and the ceiling, a jetpack does what the pushes do. The floor is at 0
 /// and the ceiling at 1000 here, and a push reaches 210 cm from where the other bot
-/// appears. Its zone becomes smaller by the root of its strength for each part of the
-/// jetpack's, but a stronger one does not make it larger. Several pushes add up.
+/// appears. If one of both is missing, its zone becomes smaller by the root of its strength
+/// for each part of the jetpack's, but a stronger one does not make it larger. Several pushes
+/// add up.
 #[test]
 fn jetpacks_replace_pushes() {
     let room = [-100, 1000];
     for (pushers, slabs, expected) in [
-        (vec![(-50, lift(10.0))], &room[..], [160.0, 0.0]),
-        (vec![(-50, lift(20.0))], &room, [160.0, 0.0]),
+        (vec![(-50, lift(10.0))], &room[..], [218.252, 0.0]),
+        (vec![(-50, lift(20.0))], &room, [387.583, 0.0]),
         (vec![(-50, lift(2.5))], &room, [80.0, 0.0]),
         (vec![(1040, lift(-10.0))], &room, [0.0, 170.0]),
         (
             vec![(-50, lift(20.0)), (1040, lift(-5.0))],
             &room,
-            [160.0, 170.0 * 0.5_f64.sqrt()],
+            [341.524, 170.0],
         ),
         (
             vec![(-50, lift(2.5)), (-150, lift(5.0))],
@@ -1936,7 +1937,7 @@ fn jetpacks_replace_pushes() {
         (
             vec![(-50, lift(10.0)), (-150, lift(10.0))],
             &room,
-            [160.0, 0.0],
+            [291.068, 0.0],
         ),
         (vec![(-300, lift(10.0))], &room, [0.0, 0.0]),
         (
@@ -1969,6 +1970,85 @@ fn jetpacks_replace_pushes() {
     }
 }
 
+/// Between a floor at 0 and a ceiling, a jetpack starts halfway between where it does the work of
+/// the pushes, and where a falling target turns around at the same height as with them. That depends
+/// on the force and the gravity, on how far and how fast the target falls, and on the share of time
+/// in which it holds its jump key. The jetpack stops where gravity does as much as the pushes
+/// from above, if those are stronger than the mean force of the jetpack.
+#[test]
+fn jetpacks_turn_falling_bots() {
+    let body = "JetpackThrust=500\nGravity=0.3";
+    let slow = "JetpackThrust=500\nGravity=0.3\nTerminalVelocity=300";
+    let usual = "JetpackThrust=480\nGravity=0.3\nTerminalVelocity=1350";
+    let [rarely, often] = ["JumpFrequency=0.3", "JumpFrequency=0.9"];
+    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=1.5\n\
+                 UpDownSwapPauseMinTime=1\nUpDownSwapPauseMaxTime=1";
+    let both = |speed: f64| vec![(-50, lift(speed)), (1040, lift(-speed))];
+    let strong = || vec![(-50, lift(20.0)), (1040, lift(-2.5))];
+    for (body, dodge, pushers, ceiling, expected) in [
+        (
+            usual,
+            "JumpFrequency=0.5",
+            vec![(276, lift(8.0)), (1900, lift(-8.0))],
+            2176,
+            [673.860, 486.0],
+        ),
+        (body, rarely, vec![(-50, lift(20.0))], 650, [292.756, 0.0]),
+        (slow, rarely, vec![(-50, lift(10.0))], 1000, [206.021, 0.0]),
+        (body, rarely, both(2.5), 1000, [80.0, 155.544]),
+        (body, turns, strong(), 1000, [339.793, 170.0]),
+        (body, often, vec![(1040, lift(-2.5))], 1000, [0.0, 0.0]),
+        (
+            "JetpackThrust=290\nGravity=0.3",
+            rarely,
+            both(2.5),
+            1000,
+            [105.045, 111.610],
+        ),
+        (
+            "JetpackThrust=500\nGravity=0",
+            rarely,
+            both(5.0),
+            1000,
+            [113.137, 120.208],
+        ),
+        (
+            "JetpackThrust=300\nGravity=0.3",
+            rarely,
+            vec![(400, lift(20.0))],
+            650,
+            [650.0, 0.0],
+        ),
+        (
+            body,
+            rarely,
+            vec![(350, lift(10.0)), (650, lift(-10.0))],
+            1000,
+            [560.0, 560.0],
+        ),
+    ] {
+        let target = with(PROFILES, "Body", &format!("HasJetpack=true\n{body}"));
+        let target = with(&target, "Dodge", dodge);
+        let files = convert_text(&pushed_text(&target, &pushers, &[-100, ceiling]));
+        let case = format!("{body} {dodge} {pushers:?} {ceiling}");
+        assert_clearances(&files, expected, &case);
+        let reason = "instead of the pushes of other bots";
+        files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+    }
+}
+
+/// The share of time with the jump key is that of the movement profile that the target has for
+/// most of its time.
+#[test]
+fn the_most_common_profile_turns_falling_bots() {
+    let settings = "DodgeProfileNames=Dodge;Other\nDodgeProfileWeights=1;3";
+    let target = jetpack_target().replace("DodgeProfileNames=Dodge", settings);
+    let target = format!("{target}[Dodge Profile]\nName=Other\nJumpFrequency=0.8\n");
+    let pushers = [(-50, lift(20.0)), (1040, lift(-2.5))];
+    let files = convert_text(&pushed_text(&target, &pushers, &[-100, 1000]));
+    assert_clearances(&files, [354.528, 10.986], &target);
+}
+
 /// A push is only lost for a target with a jetpack if there is no floor or ceiling, or if
 /// it ends before that. It is always lost for a target that does not use a jetpack.
 #[test]
@@ -1981,7 +2061,7 @@ fn pushes_without_a_jetpack_are_lost() {
             jetpack_target(),
             near,
             &room[..],
-            [160.0, 170.0],
+            [218.252, 170.0],
             [false; 2],
         ),
         (

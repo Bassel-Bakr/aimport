@@ -493,8 +493,7 @@ pub fn stay(patterns: &[Sourced<Pattern>], usual: Range, pattern: &Pattern) -> O
     let total: f64 = all.clone().map(|other| other.weight).sum();
     let others = all.filter(|other| other.name != pattern.name);
     let held = others.map(|other| {
-        let jumps = other.jumps;
-        let held = jumps.map_or(0.0, |jumps| jumps.held.share(jumps.interval));
+        let held = other.jumps.map_or(0.0, |jumps| jumps.share());
         (held, other.weight)
     });
     let held: Vec<_> = held.collect();
@@ -515,6 +514,13 @@ pub struct Jumps {
     pub interval: Range,
     /// In which intervals it holds the key.
     pub held: Held,
+}
+
+impl Jumps {
+    /// Returns how much of its time the bot holds the key.
+    pub fn share(&self) -> f64 {
+        self.held.share(self.interval)
+    }
 }
 
 /// How a bot crouches. It does so for whole intervals, of which the first one starts when it
