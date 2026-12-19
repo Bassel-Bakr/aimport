@@ -2407,7 +2407,8 @@ fn magazines_are_converted() {
 fn projectiles_are_converted() {
     let projectile = "Type=Projectile\nMuzzleVelocityMin=X=3000.000 Y=0.000 Z=4000.000\n\
                       MuzzleVelocityMax=X=3000.000 Y=0.000 Z=4000.000\nGravityScale=0.5\n\
-                      Explosive=true\nRadius=200\nProjectileEnemyHitRadius=2";
+                      Explosive=true\nRadius=200\nDamageAtCenter=1\nDamageAtEdge=1\n\
+                      SelfDamageMultiplier=0\nProjectileEnemyHitRadius=2";
     let files = convert_with("Gun", projectile);
     let expected = [
         ("WeaponType", text("PROJECTILE")),
@@ -2418,6 +2419,53 @@ fn projectiles_are_converted() {
     ];
     files.assert_records("Box - Gun.weap", &expected);
     files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
+}
+
+/// A projectile only explodes when it hits a bot if its switch is on, but always at a wall. There,
+/// nobody is hurt in Aimbeast. What else differs about explosions is reported, too.
+#[test]
+fn explosions_are_converted() {
+    let wall = "does not explode at a wall";
+    let player = "explosions do not hurt the player";
+    let distance = "same damage at any distance";
+    let invincible = "InvinciblePlayer=true\n";
+    for (top, settings, radius, parts) in [
+        ("", "DamageAtEdge=1", 200.0, &[][..]),
+        ("", "DamageAtEdge=0.5", 200.0, &[distance]),
+        ("", "DamageAtCenter=2\nDamageAtEdge=2", 200.0, &[distance]),
+        ("", "Radius=0\nDamageAtEdge=0.5", 0.0, &[]),
+        ("", "SelfDamageMultiplier=0.5", 200.0, &[player]),
+        (invincible, "SelfDamageMultiplier=0.5", 200.0, &[]),
+        ("", "ExplodesOnContactWithEnemy=false", 0.0, &[wall]),
+        (
+            "",
+            "ExplodesOnContactWithEnemy=false\nExplodesOnContactWithWorld=false\n\
+             SelfDamageMultiplier=10\nDamageAtEdge=0.5",
+            0.0,
+            &[wall, player],
+        ),
+        ("", "Explosive=false\nSelfDamageMultiplier=10", 0.0, &[]),
+        (
+            "",
+            "Type=Hitscan\nSelfDamageMultiplier=10",
+            0.0,
+            &["its bullets do not explode yet"],
+        ),
+    ] {
+        let explosive = "Type=Projectile\nExplosive=true\nRadius=200\nDamageAtCenter=1\n\
+                         DamageAtEdge=1\nSelfDamageMultiplier=0";
+        let gun = with(PROFILES, "Gun", &format!("{explosive}\n{settings}"));
+        let files = convert(top, &gun);
+        files.assert_records(
+            "Box - Gun.weap",
+            &[("ProjectileSplashRange", float(radius))],
+        );
+        let found = reasons(&files, "[Weapon Profile] Gun");
+        let count = found.split("; ").filter(|it| !it.is_empty()).count();
+        assert_eq!(count, parts.len(), "{settings}: {found}");
+        let has_all = parts.iter().all(|part| found.contains(part));
+        assert!(has_all, "{settings}: {found}");
+    }
 }
 
 /// A degree of spread is 20 in Aimbeast, and a degree of recoil is 1.
@@ -2695,7 +2743,10 @@ fn knockback_without_effect_is_left_out() {
         ("DamageKnockbackFactor=0", 0.0),
     ] {
         let projectile = format!("{PUSHING}\nType=Projectile");
-        let explosive = format!("{projectile}\nExplosive=true\nRadius=200");
+        let explosive = format!(
+            "{projectile}\nExplosive=true\nRadius=200\nDamageAtCenter=2\nDamageAtEdge=2\n\
+             SelfDamageMultiplier=0"
+        );
         for (gun, parts) in [
             (PUSHING, &[HALF][..]),
             (&projectile, &[HALF]),

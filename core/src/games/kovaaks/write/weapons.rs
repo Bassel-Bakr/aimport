@@ -240,6 +240,7 @@ fn projectile(bullet: Projectile, damage: f64) -> Vec<Pair> {
         ("Radius", bullet.explosion_radius),
         ("DamageAtCenter", damage),
         ("DamageAtEdge", damage),
+        ("SelfDamageMultiplier", 0.0),
     ];
     pairs.extend(numbers.map(|(key, value)| (key, format_number(value))));
     pairs

@@ -8,8 +8,8 @@ use aimport_core::games::kovaaks::format::decode_text;
 use serde_json::Value;
 
 use super::shapes::mesh;
-use super::space::{Body, Turn, Vector, add, times};
-use super::world::{Person, Place, Solid, Target, Weapon, World};
+use super::space::{Body, Turn, Vector, add, length, times};
+use super::world::{Person, Place, Projectile, Solid, Target, Weapon, World};
 
 /// Settings of a section by their name.
 type Settings = BTreeMap<String, String>;
@@ -431,6 +431,8 @@ struct Judge<'a> {
     team: u64,
     /// Damage of a shot to the body and to the head.
     damage: [f64; 2],
+    /// Speed that a projectile adds on the ground and in the air to a bot with the factor 1.
+    push: [f64; 2],
 }
 
 impl Judge<'_> {
@@ -513,10 +515,18 @@ impl Judge<'_> {
             half: times(spawn.half, self.scale),
             spread: build.spread,
         });
+        let factor = number(character, "DamageKnockbackFactor");
+        let push = if floats(character) {
+            [self.push[1]; 2]
+        } else {
+            self.push
+        };
+        let survives = hits(damage) > 1.0;
         Some(Target {
             name: name.to_owned(),
             is_helper: is_mate || !counts && is_invincible,
             places: places.collect(),
+            push: push.map(|speed| if survives { speed * factor } else { 0.0 }),
             hits: hits(damage),
             head_hits: hits(self.damage[1]),
             hit_points: points(number(top, "ScorePerHit") + per_damage * damage),
@@ -541,12 +551,55 @@ impl Judge<'_> {
     }
 }
 
-/// Reads the first weapon of a character, and the damage of a shot to the body and to the head.
-/// Only a kill puts bullets back (C-019), which may be a part of a shot.
-fn weapon(source: &Source) -> Option<(Weapon, [f64; 2])> {
+/// Returns the player and the first weapon.
+fn player(source: &Source) -> Option<[&Settings; 2]> {
     let player = source.find("Character Profile", source.top.get("PlayerProfile")?)?;
     let mut names = list(player, "WeaponProfileNames").into_iter();
     let weapon = source.find("Weapon Profile", names.find(|name| !name.is_empty())?)?;
+    Some([player, weapon])
+}
+
+/// Reads what a weapon shoots, or none for rays. It explodes when it hits a bot if its switch is on
+/// (`FUN_141218d00`), and always at walls (`FUN_1412186c0`), where its own switch does nothing. An
+/// explosion hurts everybody with the damage for the distance, except for the bot that was hit, and
+/// the player with a factor (`FUN_14122b330`).
+fn projectile(source: &Source) -> Option<Projectile> {
+    let [player, weapon] = player(source)?;
+    if !weapon.get("Type")?.eq_ignore_ascii_case("Projectile") {
+        return None;
+    }
+    let speeds = ["MuzzleVelocityMin", "MuzzleVelocityMax"];
+    let speeds = speeds.map(|key| vector(weapon, key).map_or(0.0, length));
+    let reach = number(weapon, "Radius");
+    let explodes = flag(weapon, "Explosive") && reach > 0.0;
+    let hits = flag(weapon, "ExplodesOnContactWithEnemy");
+    let damage = ["DamageAtCenter", "DamageAtEdge"].map(|key| number(weapon, key));
+    let is_safe = [&source.top, player].map(|settings| flag(settings, "InvinciblePlayer"));
+    let own_damage = damage[0].max(damage[1]) * number(weapon, "SelfDamageMultiplier");
+    Some(Projectile {
+        radius: number(weapon, "ProjectileEnemyHitRadius"),
+        speed: (speeds[0] + speeds[1]) / 2.0,
+        gravity: number(weapon, "GravityScale"),
+        blast: if explodes && hits { reach } else { 0.0 },
+        blast_damage: damage.map(|damage| damage / number(weapon, "DamagePerShot")),
+        only_at_walls: explodes && !hits,
+        hurts_player: explodes && own_damage > 0.0 && is_safe == [false; 2],
+    })
+}
+
+/// Returns the speed that a hit of a projectile adds to a bot with the factor 1, while it is on the
+/// ground and while it is in the air (`FUN_141203a50`, C-009).
+fn push(source: &Source, damage: f64) -> [f64; 2] {
+    let weapon = projectile(source).and_then(|_| player(source));
+    weapon.map_or([0.0; 2], |[_, weapon]| {
+        ["KnockbackFactor", "KnockbackFactorAir"].map(|key| damage * number(weapon, key))
+    })
+}
+
+/// Reads the first weapon of a character, and the damage of a shot to the body and to the head.
+/// Only a kill puts bullets back (C-019), which may be a part of a shot.
+fn weapon(source: &Source) -> Option<(Weapon, [f64; 2])> {
+    let [_, weapon] = player(source)?;
     let cost = weapon
         .get("AmmoPerShot")
         .map_or(1.0, |_| number(weapon, "AmmoPerShot"));
@@ -564,6 +617,7 @@ fn weapon(source: &Source) -> Option<(Weapon, [f64; 2])> {
         } else {
             0.0
         },
+        projectile: projectile(source),
     };
     let damage = number(weapon, "DamagePerShot") * number(weapon, "ShotsPerClick").max(1.0);
     let has_factor = flag(weapon, "HeadshotCapable") && weapon.contains_key("HeadshotMultiplier");
@@ -607,12 +661,14 @@ pub fn read(file: &[u8]) -> Result<World, String> {
         .map_or(1.0, |_| number(&source.top, "MapScale"));
     let layout = Layout::read(&source.map, scale);
     let weapon = weapon(&source);
+    let damage = weapon.map_or([1.0; 2], |(_, damage)| damage);
     let judge = Judge {
         source: &source,
         spawns: &layout.spawns,
         scale,
         team: team(source.top.get("PlayerTeam").map_or("1", String::as_str)),
-        damage: weapon.map_or([1.0; 2], |(_, damage)| damage),
+        damage,
+        push: push(&source, damage[0]),
     };
     let (targets, count) = judge.targets();
     let mut world = World {

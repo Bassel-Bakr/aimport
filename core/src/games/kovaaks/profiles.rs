@@ -188,6 +188,8 @@ impl<'a> Profiles<'a> {
         let mut weapons: Vec<Sourced<Weapon>> = Vec::new();
         for name in split_names(profile.text("WeaponProfileNames")) {
             let weapon = self.weapon(name, &found.sources, profile);
+            let losses = explosion_losses(self.section(&WEAPON, name), invincible.value);
+            let weapon = losses.fold(weapon, Sourced::caveat);
             if !weapons.contains(&weapon) {
                 weapons.push(weapon);
             }
@@ -1004,6 +1006,39 @@ fn falloff(profile: &Settings) -> Option<Falloff> {
     matters.then_some(falloff)
 }
 
+/// Lists what is lost about the explosions of a weapon. They are always there at walls, and for
+/// projectiles that hit a bot only with a switch (docs/porting-followup.md, C-029).
+fn explosion_losses(
+    section: Option<&Section>,
+    is_invincible: bool,
+) -> impl Iterator<Item = &'static str> {
+    let profile = WEAPON.read(section);
+    let number = |key| profile.number(key).unwrap_or_default();
+    let [center, edge] = ["DamageAtCenter", "DamageAtEdge"].map(number);
+    let explodes = profile.flag("Explosive") && number("Radius") > 0.0;
+    let is_projectile = profile.text("Type").eq_ignore_ascii_case("Projectile");
+    let hits = profile.flag("ExplodesOnContactWithEnemy");
+    let hurts_player = center.max(edge) * number("SelfDamageMultiplier") > 0.0 && !is_invincible;
+    let varies = [center, edge] != [number("DamagePerShot"); 2];
+    let losses = [
+        (!is_projectile, "its bullets do not explode yet"),
+        (
+            is_projectile && !hits,
+            "a shot that misses does not explode at a wall yet, where it would hit bots nearby",
+        ),
+        (
+            is_projectile && hurts_player,
+            "explosions do not hurt the player yet",
+        ),
+        (
+            is_projectile && hits && varies,
+            "explosions do the same damage at any distance",
+        ),
+    ];
+    let losses = losses.into_iter();
+    losses.filter_map(move |(is_lost, loss)| (explodes && is_lost).then_some(loss))
+}
+
 /// Reads what a weapon shoots.
 fn projectile(profile: &Settings) -> Projectile {
     let number = |key| profile.number(key).unwrap_or_default();
@@ -1013,7 +1048,8 @@ fn projectile(profile: &Settings) -> Projectile {
         speed: Range::new(speeds[0], speeds[1]).mean(),
         gravity: number("GravityScale"),
         radius: number("ProjectileEnemyHitRadius"),
-        explosion_radius: if profile.flag("Explosive") {
+        explosion_radius: if profile.flag("Explosive") && profile.flag("ExplodesOnContactWithEnemy")
+        {
             number("Radius")
         } else {
             0.0

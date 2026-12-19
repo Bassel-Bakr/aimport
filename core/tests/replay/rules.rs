@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use super::aimbeast;
 use super::space::{Vector, directions, length, sub, times};
-use super::world::{Person, Place, Rest, Solid, Target, World};
+use super::world::{Person, Place, Projectile, Rest, Solid, Target, World};
 
 /// Something in which a conversion differs from its source.
 #[derive(Debug)]
@@ -84,6 +84,15 @@ pub const BULLETS: &str = "bullets do not come back";
 /// Name of the opposite difference in the bullets.
 pub const MORE: &str = "more bullets come back";
 
+/// Name of the difference in how shots fly.
+pub const FLIGHT: &str = "shots fly in another way";
+
+/// Name of the difference in what an explosion does to others than the bot that was hit.
+pub const BLAST: &str = "explosions hurt others in another way";
+
+/// Name of the difference in how hard a hit of a projectile pushes.
+pub const PUSH: &str = "a hit pushes a bot in another way";
+
 /// Reason for a map without anything, where a player of Aimbeast would fall.
 const NEW_FLOOR: &str = "a map without blocks gets a floor";
 
@@ -103,6 +112,7 @@ pub fn judge(before: &World, after: &World) -> Vec<Finding> {
         found.extend(judge_points(before, after));
     }
     found.extend(judge_bullets(before, after));
+    found.extend(judge_projectile(before, after));
     found
 }
 
@@ -445,6 +455,91 @@ fn judge_bullets(before: &World, after: &World) -> Vec<Finding> {
             new.back_after_hit, old.back_after_hit
         );
         found.push(Finding::wrong(BULLETS, detail));
+    }
+    found
+}
+
+/// Compares how projectiles fly, what their explosions do, and how hard they push.
+fn judge_projectile(before: &World, after: &World) -> Vec<Finding> {
+    let (Some(old), Some(new)) = (before.weapon, after.weapon) else {
+        return Vec::new();
+    };
+    let [old, new] = [old, new].map(|weapon| weapon.projectile);
+    let (Some(old), Some(new)) = (old, new) else {
+        let is_same = old.is_none() && new.is_none();
+        let detail = format!("{} instead of {}", describe(new), describe(old));
+        return Vec::from_iter((!is_same).then(|| Finding::wrong(FLIGHT, detail)));
+    };
+    let flight = [
+        ("radius", old.radius, new.radius),
+        ("speed", old.speed, new.speed),
+        ("gravity", old.gravity, new.gravity),
+    ];
+    let flight = flight.into_iter().filter(|it| !is_same(it.1, it.2));
+    let flight = flight
+        .map(|(what, old, new)| Finding::wrong(FLIGHT, format!("{what} {new} instead of {old}")));
+    let mut found: Vec<_> = flight.collect();
+    found.extend(judge_blast(old, new));
+    found.extend(judge_pushes(before, after));
+    found
+}
+
+/// Describes whether shots are projectiles.
+fn describe(projectile: Option<Projectile>) -> &'static str {
+    projectile.map_or("rays", |_| "projectiles")
+}
+
+/// Compares what the explosions of two projectiles do. In Aimbeast, a projectile that explodes at
+/// walls also does when it hits a bot, so one without an explosion there has none at all.
+fn judge_blast(old: Projectile, new: Projectile) -> Vec<Finding> {
+    let detail = format!("within {} cm instead of {}", new.blast, old.blast);
+    if !is_same(old.blast, new.blast) {
+        return vec![Finding::wrong(BLAST, detail)];
+    }
+    let damage = old.blast_damage.iter().zip(new.blast_damage);
+    let is_other = old.blast > 0.0 && damage.into_iter().any(|(old, new)| !is_same(*old, new));
+    let is_whole = new.blast_damage == [1.0; 2];
+    let differences = [
+        (
+            is_other,
+            is_whole.then_some("Aimbeast does the whole damage at any distance"),
+            "another damage",
+        ),
+        (
+            old.only_at_walls != new.only_at_walls,
+            old.only_at_walls
+                .then_some("Aimbeast cannot have explosions only at walls"),
+            "explosions at walls",
+        ),
+        (
+            old.hurts_player != new.hurts_player,
+            old.hurts_player
+                .then_some("the explosions of an Aimbeast player only hurt bots"),
+            "damage to the player",
+        ),
+    ];
+    let differences = differences.into_iter().filter(|(differs, ..)| *differs);
+    let differences = differences.map(|(_, reason, detail)| Finding {
+        name: BLAST,
+        reason,
+        detail: detail.to_owned(),
+    });
+    differences.collect()
+}
+
+/// Compares how hard a hit of a projectile pushes each bot that survives it.
+fn judge_pushes(before: &World, after: &World) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for target in before.targets.iter().filter(|it| !it.is_helper) {
+        for other in find(after, target) {
+            let pushes = target.push.iter().zip(other.push);
+            let Some((old, new)) = pushes.into_iter().find(|(old, new)| !is_same(**old, *new))
+            else {
+                continue;
+            };
+            let detail = format!("{}: {new} cm/s instead of {old}", target.name);
+            found.push(Finding::wrong(PUSH, detail));
+        }
     }
     found
 }

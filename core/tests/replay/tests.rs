@@ -1,5 +1,7 @@
 //! Puts mistakes that the converter once made back into small conversions. Each has to be noticed.
 
+use std::collections::BTreeSet;
+
 use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagValue, Value};
 use aimport_core::games::aimbeast::schema::{Class, MAP, SCENARIO, WEAPON};
 use aimport_core::games::{NewScenario, Part, find, find_nothing};
@@ -263,6 +265,95 @@ fn parts_of_bullets_are_rounded() {
             }
         });
         assert_mistakes(&compare("sce", [&source, &new]), mistakes);
+    }
+}
+
+/// Sets a record of the weapon.
+fn set_weapon(scenario: &mut NewScenario, name: &str, value: &Value) {
+    edit(part(scenario, &WEAPON), &WEAPON, |record| {
+        if record.name.to_string() == name {
+            record.value = value.clone();
+        }
+    });
+}
+
+/// Returns the small scenario with a weapon whose projectiles explode, and the settings.
+fn with_projectile(settings: &str) -> String {
+    let projectile = "Type=Projectile\nMuzzleVelocityMin=X=5000.000 Y=0.000 Z=0.000\n\
+                      MuzzleVelocityMax=X=5000.000 Y=0.000 Z=0.000\nGravityScale=1.0\n\
+                      ProjectileEnemyHitRadius=2.0\nExplosive=true\nRadius=300\n\
+                      ExplodesOnContactWithEnemy=true\nDamageAtCenter=100\nDamageAtEdge=100\n\
+                      SelfDamageMultiplier=0\nDamagePerShot=100";
+    let projectile = format!("{settings}\n{projectile}");
+    let mut seen = BTreeSet::new();
+    let lines = projectile.lines();
+    let lines = lines.filter(|line| seen.insert(line.split('=').next()));
+    let lines = lines.collect::<Vec<_>>().join("\n");
+    scenario().replace("DamagePerShot=100", &lines)
+}
+
+/// Every mistake in the way a projectile flies or explodes is noticed, in both directions.
+#[test]
+fn other_projectiles_are_noticed() {
+    let [source, new] = with_conversion(&with_projectile(""));
+    assert_mistakes(&compare("sce", [&source, &new]), &[]);
+    let back = convert("scen", &new, "sce");
+    assert_mistakes(&compare("scen", [&new, &back]), &[]);
+    for (name, value, mistake) in [
+        ("WeaponType", Value::Str("HITSCAN".into()), rules::FLIGHT),
+        (
+            "ProjectileBulletRenderScale",
+            Value::Float(1.0),
+            rules::FLIGHT,
+        ),
+        ("ProjectileVelocity", Value::Float(2000.0), rules::FLIGHT),
+        ("ProjectileGravityScale", Value::Float(0.0), rules::FLIGHT),
+        ("ProjectileSplashRange", Value::Float(0.0), rules::BLAST),
+    ] {
+        let mut wrong = new.clone();
+        set_weapon(&mut wrong, name, &value);
+        assert_mistakes(&compare("sce", [&source, &wrong]), &[mistake]);
+        assert_mistakes(&compare("scen", [&wrong, &back]), &[mistake]);
+    }
+}
+
+/// A projectile that only explodes at walls must not hurt the bots around the one that it hits, and
+/// one that explodes does the whole damage everywhere in Aimbeast.
+#[test]
+fn other_explosions_are_noticed() {
+    for (settings, differences) in [
+        ("ExplodesOnContactWithEnemy=false", 1),
+        ("SelfDamageMultiplier=10", 1),
+        ("DamageAtEdge=1", 1),
+        (
+            "ExplodesOnContactWithEnemy=false\nSelfDamageMultiplier=10\nDamageAtEdge=1",
+            2,
+        ),
+    ] {
+        let [source, mut new] = with_conversion(&with_projectile(settings));
+        let outcome = compare("sce", [&source, &new]);
+        assert_mistakes(&outcome, &[]);
+        assert_eq!(outcome.findings.len(), differences, "{settings}");
+        if settings.starts_with("Explodes") {
+            set_weapon(&mut new, "ProjectileSplashRange", &Value::Float(300.0));
+            assert_mistakes(&compare("sce", [&source, &new]), &[rules::BLAST]);
+        }
+    }
+}
+
+/// A push is noticed if it is gone or too strong. The bots here float, so they get all of it.
+#[test]
+fn other_pushes_are_noticed() {
+    let text = with_projectile("KnockbackFactor=1\nKnockbackFactorAir=1\nDamagePerShot=10");
+    let text = text.replace("MaxHealth=100", "MaxHealth=1000\nDamageKnockbackFactor=8");
+    let [source, mut new] = with_conversion(&text);
+    assert_mistakes(&compare("sce", [&source, &new]), &[]);
+    for push in [0.0, 4.0] {
+        for name in ["GroundKnockback", "AirKnockback"] {
+            set_weapon(&mut new, name, &Value::Float(push));
+        }
+        let expected = [rules::PUSH; 2];
+        assert_mistakes(&compare("sce", [&source, &new]), &expected);
     }
 }
 

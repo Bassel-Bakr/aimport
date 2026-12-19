@@ -311,6 +311,29 @@ fn weapons_are_converted() {
     wide.assert_profile("Weapon", "LG", &expected);
 }
 
+/// An explosion does the same damage at any distance, also behind walls, but none to the player.
+#[test]
+fn explosions_spare_the_player() {
+    let weapon = vec![
+        ("WeaponType", text("PROJECTILE")),
+        ("BodyDamage", number(8.0)),
+        ("HeadDamage", number(8.0)),
+        ("ProjectileSplashRange", number(200.0)),
+    ];
+    let launcher = convert(&[], &[("LG.weap", weapon)]);
+    launcher.assert_source("LG.weap", Outcome::Converted, "");
+    let expected = [
+        ("Explosive", "true"),
+        ("Radius", "200.0"),
+        ("ExplodesOnContactWithEnemy", "true"),
+        ("DamageAtCenter", "8.0"),
+        ("DamageAtEdge", "8.0"),
+        ("SelfDamageMultiplier", "0.0"),
+        ("BlockedByWorld", "false"),
+    ];
+    launcher.assert_profile("Weapon", "LG", &expected);
+}
+
 /// Each hit pushes a bot equally hard in Aimbeast, and the height of its target decides by
 /// which record. Here the damage and the bot decide it.
 #[test]

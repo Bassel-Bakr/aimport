@@ -90,6 +90,9 @@ pub struct Target {
     pub hit_points: f64,
     /// Points for its death.
     pub kill_points: f64,
+    /// Speed in centimetres per second that a hit of a projectile adds to it along the way of the
+    /// shot, while it is on the ground and while it is in the air. It is 0 if the hit kills it.
+    pub push: [f64; 2],
 }
 
 /// Where something appears at random.
@@ -144,6 +147,27 @@ pub struct Weapon {
     pub back_after_hit: f64,
     /// Shots that a kill puts back.
     pub back_after_kill: f64,
+    /// What it shoots, or none for rays.
+    pub projectile: Option<Projectile>,
+}
+
+/// A shot that needs time to get somewhere.
+#[derive(Debug, Clone, Copy)]
+pub struct Projectile {
+    /// Distance in centimetres from its middle at which it hits something.
+    pub radius: f64,
+    /// Speed in centimetres per second.
+    pub speed: f64,
+    /// Part of the normal gravity that pulls it down.
+    pub gravity: f64,
+    /// Distance in centimetres at which it also hurts others when it hits a bot, or 0.
+    pub blast: f64,
+    /// Damage to others next to the hit and at the largest distance, as parts of that of the hit.
+    pub blast_damage: [f64; 2],
+    /// Whether it explodes at walls although it does not when it hits a bot.
+    pub only_at_walls: bool,
+    /// Whether its explosion can hurt the player.
+    pub hurts_player: bool,
 }
 
 /// How deep in centimetres a point may be in a block because numbers are rounded.

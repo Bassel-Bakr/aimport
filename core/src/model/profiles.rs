@@ -652,7 +652,7 @@ pub struct Projectile {
     pub gravity: f64,
     /// Radius of the bullet.
     pub radius: f64,
-    /// Radius of its explosion, or 0.
+    /// Radius of its explosion when it hits somebody, or 0.
     pub explosion_radius: f64,
 }
 

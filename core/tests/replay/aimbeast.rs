@@ -11,13 +11,19 @@ use aimport_core::games::{FileName, FindFile};
 
 use super::shapes::block;
 use super::space::{Turn, Vector};
-use super::world::{Person, Place, Solid, Target, Weapon, World};
+use super::world::{Person, Place, Projectile, Solid, Target, Weapon, World};
 
 /// Half the height of every player.
 pub const HALF: f64 = 85.0;
 
 /// How far the eyes of every player are above the middle of the body.
 pub const EYES: f64 = 75.0;
+
+/// Radius in centimetres at which a projectile with the scale 1 hits something.
+const PROJECTILE: f64 = 50.0;
+
+/// Speed in centimetres per second that a push of 1 adds.
+const PUSH: f64 = 100.0;
 
 /// Where something is, how it is turned, and its scale.
 struct Transform {
@@ -157,6 +163,30 @@ fn add_blocks(world: &mut World, map: &Records) {
     }
 }
 
+/// Reads what a weapon shoots, or none for rays. An explosion does the whole damage to every bot
+/// that it reaches, and none to the player who shot (the own function of AB_Projectile for what it
+/// touches, steps 74 to 99).
+fn projectile(weapon: &Records) -> Option<Projectile> {
+    let is_one = weapon.text("WeaponType").eq_ignore_ascii_case("PROJECTILE");
+    is_one.then(|| Projectile {
+        radius: PROJECTILE * weapon.number("ProjectileBulletRenderScale", 1.0),
+        speed: weapon.number("ProjectileVelocity", 0.0),
+        gravity: weapon.number("ProjectileGravityScale", 0.0),
+        blast: weapon.number("ProjectileSplashRange", 0.0),
+        blast_damage: [1.0; 2],
+        only_at_walls: false,
+        hurts_player: false,
+    })
+}
+
+/// Returns the speed that a hit of a projectile adds to a bot on the ground and in the air.
+fn push(weapon: &Records) -> [f64; 2] {
+    projectile(weapon).map_or([0.0; 2], |_| {
+        let bullets = weapon.number("BulletsPerShot", 1.0).max(1.0);
+        ["GroundKnockback", "AirKnockback"].map(|key| PUSH * bullets * weapon.number(key, 0.0))
+    })
+}
+
 /// Reads the weapon of the player, and its damage to the body and to the head.
 fn weapon(weapon: &Records) -> (Weapon, [f64; 2]) {
     let shots = if weapon.flag("InfiniteAmmo?") {
@@ -175,6 +205,7 @@ fn weapon(weapon: &Records) -> (Weapon, [f64; 2]) {
         shots,
         back_after_hit: back("Hit"),
         back_after_kill: back("Kill"),
+        projectile: projectile(weapon),
     };
     let bullets = weapon.number("BulletsPerShot", 1.0).max(1.0);
     let damage = ["BodyDamage", "HeadDamage"].map(|key| weapon.number(key, 0.0) * bullets);
@@ -182,12 +213,12 @@ fn weapon(weapon: &Records) -> (Weapon, [f64; 2]) {
 }
 
 /// Reads a bot. The game rounds the points for each event (T_HUD, offsets 14722 to 14952). If the
-/// body gives none, the player has to hit the head.
+/// body gives none, the player has to hit the head. Without gravity, the bot is always in the air.
 fn target(
     scenario: &Records,
     name: &str,
     bot: &Records,
-    damage: [f64; 2],
+    [damage, push]: [[f64; 2]; 2],
     places: Vec<Place>,
 ) -> Target {
     let points =
@@ -200,13 +231,17 @@ fn target(
             hits.max(1.0)
         }
     });
+    let gravity = bot.number("GravityScale", 1.0) * scenario.number("GravityMultiplier", 1.0);
+    let push = if gravity == 0.0 { [push[1]; 2] } else { push };
     let only_head = scenario.flag("OnlyHeadshot?");
     let body = points("ScorePerBodyHit", "BodyHitScoreMultiplier");
     let head = points("ScorePerHeadshot", "HeadshotScoreMultiplier");
+    let survives = hits[usize::from(only_head)] > 1.0;
     Target {
         name: name.to_owned(),
         is_helper: false,
         places,
+        push: push.map(|speed| if survives { speed } else { 0.0 }),
         hits: hits[usize::from(only_head)],
         head_hits: hits[1],
         hit_points: if only_head || body == 0.0 { head } else { body },
@@ -214,12 +249,13 @@ fn target(
     }
 }
 
-/// Reads the bots, which appear at the points of their group.
+/// Reads the bots, which appear at the points of their group. A shot has a damage to the body and
+/// to the head, and a push on the ground and in the air.
 fn add_targets(
     world: &mut World,
     scenario: &Records,
     map: &Records,
-    damage: [f64; 2],
+    shot: [[f64; 2]; 2],
     files: FindFile,
 ) {
     let groups = scenario.numbers("BotsGroups");
@@ -239,7 +275,7 @@ fn add_targets(
             half: [0.0; 3],
             spread: [0.0; 3],
         });
-        let target = target(scenario, name, &bot, damage, places.collect());
+        let target = target(scenario, name, &bot, shot, places.collect());
         world.add_target(target);
     }
 }
@@ -271,11 +307,11 @@ pub fn read(file: &[u8], files: FindFile) -> Result<World, String> {
         world.unknown.insert("player without a file".to_owned());
         return Ok(world);
     };
-    let mut damage = [1.0; 2];
+    let mut shot = [[1.0; 2], [0.0; 2]];
     if let Some(records) = Records::find(&character.text("Weapon"), &WEAPON, files) {
         let (found, strength) = weapon(&records);
         world.weapon = Some(found);
-        damage = strength;
+        shot = [strength, push(&records)];
     }
     let Some(map) = Records::find(&scenario.text("Map"), &MAP, files) else {
         world.unknown.insert("map without a file".to_owned());
@@ -294,6 +330,6 @@ pub fn read(file: &[u8], files: FindFile) -> Result<World, String> {
         moves: can_walk && character.number("MovSpeed", 0.0) > 0.0,
     });
     world.starts = starts.collect();
-    add_targets(&mut world, &scenario, &map, damage, files);
+    add_targets(&mut world, &scenario, &map, shot, files);
     Ok(world)
 }
