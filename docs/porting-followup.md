@@ -1050,3 +1050,30 @@ back counts how many whole timers fit into the swap time of the file.
 the report, and the bots of LDDH, MSS Insanity Raspberry and LG56 AIMGOD never jumped. Now 5 differ by more
 than 5%, all because Aimbeast keeps 10 of 21 profiles. LDDH and odb MFSI still jump about 0.82 and 0.86
 times as often in a simulation, because their jumps last about as long as their profiles.
+
+## C-024: Visible blocks that stop nothing
+
+**KovaaKs.** The game creates the same mesh for every brush (`FUN_1412bdbf0`), and its name only picks a
+material and a collision profile **[confirmed]**. `DefaultNoCollision` has no collision, so bodies and
+shots pass it. In the installed files, it has materials for its sides as `Default` has, so it is drawn
+like a wall **[confirmed]**. `Clip` lets shots pass, and `WeaponClip` stops only them
+(`DefaultEngine.ini` L184-218) **[confirmed]**. The table that links the names to the profiles is not
+extracted, so the profiles of `Default` and `FullClip` are **[inferred]**.
+
+**Aimbeast.** Every visible block of the editor that aimport writes is solid. An image block may be
+visible without stopping anything, but this was never tried in the game **[unresolved]**.
+
+**Conversion.** Such a block becomes a wall or is left out. Rays show where the bots and a walking player
+can get to. If one flat side of the block has all these places in front of it, the block becomes a wall
+without a line in the report, because only shots that miss notice it. If somebody can get to it, it
+becomes a wall too, and the report says it, because a hole in the room is worse. It is left out, also
+with a line, if it would stop a shot at a bot that nothing stops in KovaaKs. If the player sees no bot at
+the start, every place that somebody can get to counts as a target. The rays turn once, so a room behind
+more corners can be missed.
+
+**Counts.** 194 installed scenarios have such blocks, and 189 changed. 99 need no line in the report, 90
+have solid blocks that somebody can get to, and 12 lack some blocks. VT Controlsphere Intermediate S5 has
+its floor and ceiling again, which were 69% of the view. In Frog Simulator, the player stands on leaves
+of 4 cm, so the eyes are 4 cm higher. 24 scenarios still lack blocks with more than 32 corners. In
+Vertical Smoothing 60 and 120 Altered, the tube is missing, because the middle of the bot is inside its
+wall by the size of the hole that aimport uses **[unresolved]**.
