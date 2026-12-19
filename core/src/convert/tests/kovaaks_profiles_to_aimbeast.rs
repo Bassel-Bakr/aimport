@@ -2307,22 +2307,22 @@ fn magazines_are_converted() {
     files.assert_records("Box - Gun.weap", &[("InfiniteAmmo?", flag(true))]);
 }
 
-/// Projectiles keep their speed, weight and explosion.
+/// Projectiles keep their size, speed, weight and explosion.
 #[test]
 fn projectiles_are_converted() {
     let projectile = "Type=Projectile\nMuzzleVelocityMin=X=3000.000 Y=0.000 Z=4000.000\n\
                       MuzzleVelocityMax=X=3000.000 Y=0.000 Z=4000.000\nGravityScale=0.5\n\
-                      Explosive=true\nRadius=200";
+                      Explosive=true\nRadius=200\nProjectileEnemyHitRadius=2";
     let files = convert_with("Gun", projectile);
     let expected = [
         ("WeaponType", text("PROJECTILE")),
         ("ProjectileVelocity", float(5000.0)),
         ("ProjectileGravityScale", float(0.5)),
         ("ProjectileSplashRange", float(200.0)),
+        ("ProjectileBulletRenderScale", float(0.04)),
     ];
     files.assert_records("Box - Gun.weap", &expected);
-    let reason = "the size of Aimbeast projectiles is fixed";
-    files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+    files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
 }
 
 /// A degree of spread is 20 in Aimbeast, and a degree of recoil is 1.
@@ -2576,7 +2576,7 @@ fn pushed_bots_move_in_the_air() {
         (PUSHING, pushed, "JumpFrequency=0.1", 0.25),
         (PUSHING, "DamageKnockbackFactor=8\nMaxSpeed=0", "", 0.25),
         ("FlatKnockbackVertical=40", pushed, "", 0.25),
-        (&projectile, pushed, "", 0.25),
+        (&projectile, pushed, "", 1.0),
         ("", pushed, "", 0.25),
     ] {
         let files = convert_knockback([gun, body, dodge]);
@@ -2600,16 +2600,20 @@ fn knockback_without_effect_is_left_out() {
         ),
         ("DamageKnockbackFactor=0", 0.0),
     ] {
-        let is_pushed = expected > 0.0;
-        let files = convert_knockback([PUSHING, body, ""]);
-        let parts = if is_pushed { &[HALF][..] } else { &[] };
-        assert_knockback(&files, expected, parts, body);
-        let gun = format!("{PUSHING}\nType=Projectile");
-        let files = convert_knockback([&gun, body, ""]);
-        files.assert_records("Box - Gun.weap", &[("GroundKnockback", float(0.0))]);
-        let found = reasons(&files, "[Weapon Profile] Gun");
-        let is_lost = found.contains("projectiles push a target is not known");
-        assert_eq!(is_lost, is_pushed, "{body}: {found}");
+        let projectile = format!("{PUSHING}\nType=Projectile");
+        let explosive = format!("{projectile}\nExplosive=true\nRadius=200");
+        for (gun, parts) in [
+            (PUSHING, &[HALF][..]),
+            (&projectile, &[HALF]),
+            (
+                &explosive,
+                &[HALF, "along the shot and not away from the explosion"],
+            ),
+        ] {
+            let files = convert_knockback([gun, body, ""]);
+            let parts = if expected > 0.0 { parts } else { &[] };
+            assert_knockback(&files, expected, parts, body);
+        }
     }
 }
 

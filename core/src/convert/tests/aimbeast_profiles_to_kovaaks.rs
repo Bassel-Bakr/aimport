@@ -270,17 +270,21 @@ fn weapons_are_converted() {
         ("WeaponCategory", text("SEMI AUTO")),
         ("WeaponType", text("PROJECTILE")),
         ("ProjectileVelocity", number(3000.0)),
+        ("ProjectileBulletRenderScale", number(0.5)),
         ("InfiniteAmmo?", flag(false)),
         ("AmmoCount", number(6.0)),
         ("ReloadTime", number(1.5)),
         ("Spread", number(10.0)),
         ("SpreadMoving", number(0.0)),
     ]);
-    launcher.assert_source("LG.weap", Outcome::Approximated, "size of its projectiles");
+    let reason = "its spread does not change while aiming down sights or crouching yet";
+    launcher.assert_source("LG.weap", Outcome::Approximated, reason);
+    assert!(!launcher.report.to_string().contains("projectiles"));
     let expected = [
         ("Type", "Projectile"),
         ("Category", "SemiAuto"),
         ("MuzzleVelocityMax", "X=3000.000 Y=0.000 Z=0.000"),
+        ("ProjectileEnemyHitRadius", "25.0"),
         ("MagazineMax", "6"),
         ("ReloadTimeFromEmpty", "1.5"),
         ("SpreadSSA", "1.0,1.0,0.5,0.5"),
@@ -339,10 +343,15 @@ fn knockback_is_converted() {
     }
 }
 
-/// Pushes that do not fit the damage are reported, and so are those of projectiles.
+/// Pushes that do not fit the damage are reported, and so are those that get weaker with the
+/// distance from an explosion.
 #[test]
 fn lost_knockback_is_reported() {
-    let projectile = ("WeaponType", text("PROJECTILE"));
+    let explosive = [
+        ("WeaponType", text("PROJECTILE")),
+        ("ProjectileSplashRange", number(200.0)),
+        ("ProjectileScaleKnockbackForce?", flag(true)),
+    ];
     for (body, head, kind, expected, reason) in [
         (
             8.0,
@@ -356,9 +365,9 @@ fn lost_knockback_is_reported() {
         (
             8.0,
             8.0,
-            Some(projectile),
-            "0.0",
-            "its projectiles push a bot is not known",
+            Some(explosive),
+            "25.0",
+            "its explosions push as hard at any distance",
         ),
     ] {
         let mut weapon = vec![
@@ -366,7 +375,7 @@ fn lost_knockback_is_reported() {
             ("HeadDamage", number(head)),
             ("GroundKnockback", number(2.0)),
         ];
-        weapon.extend(kind);
+        weapon.extend(kind.into_iter().flatten());
         let new = convert(&[], &[("LG.weap", weapon)]);
         new.assert_profile("Weapon", "LG", &[("KnockbackFactor", expected)]);
         let outcome = if reason.is_empty() {

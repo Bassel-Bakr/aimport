@@ -15,8 +15,8 @@ use crate::model::{HitDamage, Sourced};
 /// Radius of every player.
 const PLAYER_RADIUS: f64 = 26.0;
 
-/// Radius that stands for the one of projectiles, which is not known.
-const PROJECTILE_RADIUS: f64 = 10.0;
+/// Radius of a projectile with a scale of 1. Its ball looks as big as it is.
+pub(super) const PROJECTILE_RADIUS: f64 = 50.0;
 
 /// Damage of a weapon without a file, which is the health of a new bot.
 const PLAIN_DAMAGE: f64 = 100.0;
@@ -128,9 +128,6 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
     if !["FULL AUTO", "SEMI AUTO"].contains(&category.as_str()) {
         caveats.push("it does not shoot several times for a click yet");
     }
-    if is_projectile {
-        caveats.push("the size of its projectiles is an estimate");
-    }
     let magazine = (!profile.flag("InfiniteAmmo?")).then(|| magazine(profile));
     let spread = Spread {
         standing: profile.number("Spread") / SPREAD_PER_DEGREE,
@@ -142,8 +139,9 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         caveats.push("the strength of the recoil is an estimate");
     }
     let knockback = knockback(profile);
-    if is_projectile && knockback.is_some() {
-        caveats.push("how hard its projectiles push a bot is not known, so they do not");
+    let is_explosive = is_projectile && profile.number("ProjectileSplashRange") > 0.0;
+    if is_explosive && knockback.is_some() && profile.flag("ProjectileScaleKnockbackForce?") {
+        caveats.push("its explosions push as hard at any distance");
     }
     if profile.flag("SlowEnemyOnHit?") && profile.number("SlowEnemyOnHitAmount") > 1.0 {
         caveats.push("hits do not make a bot faster");
@@ -163,12 +161,12 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         projectile: is_projectile.then(|| Projectile {
             speed: profile.number("ProjectileVelocity"),
             gravity: profile.number("ProjectileGravityScale"),
-            radius: PROJECTILE_RADIUS,
+            radius: PROJECTILE_RADIUS * profile.number("ProjectileBulletRenderScale"),
             explosion_radius: profile.number("ProjectileSplashRange"),
         }),
         spread,
         recoil,
-        knockback: knockback.filter(|_| !is_projectile),
+        knockback,
         stun: None,
         slowdown: slowdown(profile),
     };
@@ -197,10 +195,11 @@ fn slowdown(profile: &Profile) -> Option<Slowdown> {
 /// Makes the player's weapon push equally hard on the ground and in the air. Returns how
 /// strongly it pushes a bot whose target appears at the height of its body, and any other
 /// bot. Only that decides it in the game, wherever the bot is later (docs/porting-followup.md,
-/// C-005).
+/// C-005). Projectiles stay as they are, because for them the place of the bot decides.
 pub(in crate::games::aimbeast) fn split_knockback(player: &mut Player) -> [f64; 2] {
-    let mut weapons = player.weapons.iter_mut();
-    let Some(knockback) = weapons.find_map(|weapon| weapon.value.knockback.as_mut()) else {
+    let weapons = player.weapons.iter_mut().map(|weapon| &mut weapon.value);
+    let mut rays = weapons.filter(|weapon| weapon.projectile.is_none());
+    let Some(knockback) = rays.find_map(|weapon| weapon.knockback.as_mut()) else {
         return [1.0; 2];
     };
     let speeds = [knockback.ground, knockback.air];

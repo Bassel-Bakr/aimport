@@ -14,6 +14,7 @@ use crate::report::Report;
 
 mod read;
 
+use read::PROJECTILE_RADIUS;
 pub(super) use read::{Stances, read, split_knockback};
 
 /// Number that Aimbeast divides a spread by to get degrees.
@@ -159,12 +160,15 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
         records.extend(magazine_records(magazine, reasons));
     }
     if let Some(projectile) = weapon.projectile {
-        reasons.push("the size of Aimbeast projectiles is fixed");
         records.extend([
             ("WeaponType", text("PROJECTILE")),
             ("ProjectileVelocity", number(projectile.speed)),
             ("ProjectileGravityScale", number(projectile.gravity)),
             ("ProjectileSplashRange", number(projectile.explosion_radius)),
+            (
+                "ProjectileBulletRenderScale",
+                number(projectile.radius / PROJECTILE_RADIUS),
+            ),
         ]);
     }
     records.extend(aim_records(weapon, reasons));

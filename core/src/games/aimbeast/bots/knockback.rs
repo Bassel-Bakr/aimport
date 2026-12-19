@@ -3,7 +3,8 @@
 //! In the game, every hit on a bot adds the same speed along the shot, whatever its damage is.
 //! One record of the weapon counts for bots whose target appears at the height of their body,
 //! and another one for all others. Every new bot is of the first kind, but both records get the
-//! same number (docs/porting-followup.md, C-005).
+//! same number (docs/porting-followup.md, C-005). For projectiles, the first one counts for bots
+//! on the ground.
 //!
 //! A hit also lifts the bot off the ground until it lands again, where nothing slows it down and
 //! it cannot jump. So a bot that only walks gets half of the push and moves freely in the air.
@@ -49,9 +50,8 @@ const FREE: &str =
 /// Reason for a weapon whose hits on the head push harder.
 const HEADS: &str = "a hit on the head pushes it only as hard as one on the body";
 
-/// Reason for a weapon that shoots projectiles.
-const PROJECTILES: &str =
-    "how hard Aimbeast projectiles push a target is not known, so these do not push any";
+/// Reason for a weapon whose projectiles explode.
+const EXPLOSIONS: &str = "Aimbeast pushes a bot along the shot and not away from the explosion";
 
 /// Reason for a weapon whose pushes are level.
 const LEVEL: &str = "Aimbeast pushes a bot along the shot and not level";
@@ -78,10 +78,6 @@ pub(in crate::games::aimbeast) fn records(
     if !hits.bots().any(|bot| hits.moves(bot)) {
         return Vec::new();
     }
-    if weapon.projectile.is_some() {
-        reasons.push(PROJECTILES);
-        return Vec::new();
-    }
     reasons.extend(differs.then_some(SHARED));
     let Some(speed) = speed else {
         reasons.push(NO_PUSH);
@@ -89,7 +85,12 @@ pub(in crate::games::aimbeast) fn records(
     };
     let is_half = |bot| only_walks(bot) && hits.speed(bot) == Some(speed);
     let Knockback { level, up, .. } = hits.knockback;
+    let bullet = weapon.projectile;
     let losses = [
+        (
+            bullet.is_some_and(|it| it.explosion_radius > 0.0),
+            EXPLOSIONS,
+        ),
         (speed != 0.0 && hits.bots().any(is_half), HALF),
         (hits.bots().any(|bot| hits.depends_on_part(bot)), HEADS),
         (level != Range::default(), LEVEL),
@@ -199,9 +200,7 @@ impl<'a> PushingHits<'a> {
     fn lift(&self, bot: &Bot) -> bool {
         let is_target = self.hits.is_survivor(bot) && only_walks(bot);
         let speed = self.shared_speed().and_then(|(speed, _)| speed);
-        is_target
-            && self.hits.weapon.projectile.is_none()
-            && speed.is_some_and(|speed| speed != 0.0)
+        is_target && speed.is_some_and(|speed| speed != 0.0)
     }
 
     /// Tells whether hits on the head and on the body count for a bot, survive both, and push

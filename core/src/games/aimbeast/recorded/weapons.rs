@@ -370,11 +370,7 @@ fn projectiles_are_the_same() {
         "ProjectileGravityScale",
         "ProjectileSplashRange",
     ];
-    let known = [Known {
-        reason: "aimport takes 10 cm for the radius of each one",
-        has: |row| row.number("radius that hits") != 10.0,
-    }];
-    Table::read("aimbeast/projectile_sizes").check(&known, 0, |row| {
+    Table::read("aimbeast/projectile_sizes").check(&[], 0, |row| {
         let mut records = row.records(&WEAPON, &settings);
         records.push(("WeaponType", text("PROJECTILE")));
         let found = read_weapon(records).value.projectile.expect("it has one");
@@ -394,23 +390,19 @@ fn projectiles_are_the_same() {
     });
 }
 
-/// A projectile pushes a bot equally hard along its way. Nothing in aimport says that a push
-/// depends on the distance.
+/// A projectile pushes a bot along its way, and only the place of the bot decides how hard.
+/// Nothing in aimport says that a push depends on the distance.
 #[test]
 fn projectiles_push_bots() {
-    let known = [Known {
-        reason: "aimport does not let projectiles push",
-        has: |row| {
-            !row.is_on("ProjectileScaleKnockbackForce?") && row.text("added speed") != "0,0,0"
-        },
-    }];
-    Table::read("aimbeast/projectile_pushes").check(&known, 16, |row| {
+    Table::read("aimbeast/projectile_pushes").check(&[], 16, |row| {
         if row.is_on("ProjectileScaleKnockbackForce?") {
             return Finding::NoRule;
         }
         let mut records = row.records(&WEAPON, &["GroundKnockback", "AirKnockback"]);
         records.push(("WeaponType", text("PROJECTILE")));
-        let knockback = read_weapon(records).value.knockback.unwrap_or_default();
+        let mut player = read_player(records).value;
+        assert_eq!(split_knockback(&mut player), [1.0; 2]);
+        let knockback = player.weapons[0].value.knockback.unwrap_or_default();
         let speed = if row.is_on("bot is on the ground") {
             knockback.ground
         } else {
