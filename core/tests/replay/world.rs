@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use super::flights::Climber;
 use super::space::{Body, Turn, Vector, add, sub};
 
 /// A scenario as one of the games plays it.
@@ -97,6 +98,8 @@ pub struct Target {
     pub hovers: bool,
     /// All dashes that it makes again and again.
     pub dashes: Vec<Dash>,
+    /// What moves it up and down, if something pulls it down.
+    pub climber: Option<Climber>,
 }
 
 /// A fast move of a bot that comes again and again.
@@ -256,6 +259,13 @@ impl World {
         let below = sub(point, [0.0, 0.0, ROUNDING]);
         let hit = self.first(below, [0.0, 0.0, 1.0], |solid| solid.stops_bodies);
         hit.map(|(way, _)| below[2] + way)
+    }
+
+    /// Returns the height of the room in which a target appears first, which may be endless.
+    pub fn room(&self, target: &Target) -> f64 {
+        let middle = target.places.first().map(|place| place.middle);
+        let height = middle.and_then(|it| Some(self.ceiling(it)? - self.ground(it)?));
+        height.unwrap_or(f64::INFINITY)
     }
 
     /// Lets a character fall on what is below its middle.

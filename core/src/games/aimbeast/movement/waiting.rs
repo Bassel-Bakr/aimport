@@ -18,6 +18,7 @@ const STOP: NewEvent = NewEvent {
     names: ["ON SPAWN", "SPEED UP/DOWN"],
     chance: 1.0,
     power: Some(0.0),
+    interval: None,
 };
 
 /// The event that gives a bot its whole speed when it is hit.
@@ -25,6 +26,7 @@ const START: NewEvent = NewEvent {
     names: ["ON HIT", "SPEED UP/DOWN"],
     chance: 1.0,
     power: Some(1.0),
+    interval: None,
 };
 
 /// The event that gives a bot its whole speed when it appears.

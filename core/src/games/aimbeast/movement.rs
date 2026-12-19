@@ -13,6 +13,7 @@ use crate::model::profiles::{Bot, Jetpack, Movement, Pattern, Range, weighted_me
 use crate::report::Report;
 use jumps::Way;
 
+mod boosts;
 mod crouching;
 mod events;
 mod jumps;
@@ -20,6 +21,7 @@ mod reactions;
 mod read;
 mod waiting;
 
+pub(super) use boosts::losses as boost_losses;
 pub(super) use read::read;
 pub(super) use waiting::early_moves;
 
@@ -98,7 +100,7 @@ pub(super) struct FromPlayer {
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
-/// its movement and its speed. One without profiles stays where it is.
+/// its movement and its speed. One without profiles stays where it is, or only pushes itself up.
 pub(super) fn write(
     bot: &Bot,
     FromPlayer {
@@ -114,14 +116,16 @@ pub(super) fn write(
     let patterns = most_common(bot, report);
     let main = longest_used(bot, patterns.iter().copied());
     let movement = &bot.character.movement;
+    let mut events = Vec::from_iter(boosts::event(bot));
     let Some(main) = main.map(|pattern| &pattern.value) else {
-        return Ok(vec![("MovementSpeed", number(movement.speed))]);
+        let mut records = events::records(events, reasons);
+        records.push(("MovementSpeed", number(movement.speed)));
+        return Ok(records);
     };
     let speed = only_speed(&patterns, bot, reasons);
     let mut records = shared_records(main, movement);
-    let mut events = Vec::new();
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
-        let jumps = jumps::bot_records(main.jumps, movement, &mut events, reasons);
+        let jumps = jumps::bot_records(main.jumps, bot, &mut events, reasons);
         records.extend(jumps);
     }
     reasons.extend(crouching::loss(bot));
@@ -225,7 +229,8 @@ pub(super) fn time_in_air(bot: &Bot) -> f64 {
         let share = jumps::time_in_air(&pattern.value, bot);
         (share, bot.share(&pattern.value))
     });
-    weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default()
+    let jumps = weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default();
+    jumps.max(boosts::time_in_air(bot))
 }
 
 /// Returns the movement profile that a bot uses for most of its time, or the first such one.

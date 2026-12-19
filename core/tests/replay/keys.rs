@@ -1,0 +1,381 @@
+//! Plays what lifts a bot of KovaaKs: its jump key, its jetpack and the abilities that push it up.
+//!
+//! The bot holds its jump key for whole intervals by a chance, and a change to another dodge
+//! profile releases it and draws anew (docs/porting-followup.md, C-023). Which key makes it jump is
+//! recorded in `c011_jumps.tsv`. The jetpack needs the same key and some fuel, and is blocked for a
+//! time after each jump (`FUN_14120cbf0`, `FUN_14120cfc0`). An ability without a duration sets the
+//! speed once (`FUN_1411debe0`).
+
+use super::dashes::{Ability, Draws, Mood, Stock, Wish, abilities, number_or};
+use super::flights::{Body, Climber, Engine, FASTEST_FALL, FRAME, Pilot};
+use super::kovaaks::{Settings, Source, flag, floats, list, number};
+
+/// Fuel in seconds of a jetpack right after it has run dry.
+const DRY: f64 = -0.25;
+
+/// What lifts a bot.
+#[derive(Debug, Clone)]
+pub struct Keys {
+    /// Speed up of a jump off the ground.
+    jump: f64,
+    /// Speed up of a jump in the air.
+    air_jump: f64,
+    /// Jumps in the air until it lands.
+    air_jumps: f64,
+    /// Whether it jumps at each landing while it holds its key.
+    keeps_jumping: bool,
+    /// Whether a key that it pressed in the air counts when it lands.
+    remembers: bool,
+    /// Its jetpack, if it has one.
+    jetpack: Option<Jetpack>,
+    /// When it holds its key.
+    dodges: Vec<Dodge>,
+    /// Whether its dodge profiles follow each other in their order.
+    in_order: bool,
+    /// When it wants to use its abilities.
+    wish: Wish,
+    /// The abilities that push it up.
+    pushes: Vec<Push>,
+}
+
+/// A jetpack.
+#[derive(Debug, Clone)]
+struct Jetpack {
+    /// Its acceleration.
+    thrust: f64,
+    /// Speed up from which on it does nothing.
+    speed: f64,
+    /// Time in which it does nothing after a jump.
+    delay: f64,
+    /// Time for which its fuel lasts.
+    fuel: f64,
+    /// Fuel that comes back in a second.
+    refill: f64,
+    /// Whether it also comes back in the air.
+    refills_in_air: bool,
+    /// Whether the bot is never faster upwards than that while it is on.
+    caps: bool,
+}
+
+/// When a bot holds its jump key with a dodge profile.
+#[derive(Debug, Clone)]
+struct Dodge {
+    /// How often the bot takes the profile compared to the others.
+    weight: f64,
+    /// Shortest and longest time until it takes the next one.
+    time: [f64; 2],
+    /// Share of the intervals in which it holds its key.
+    chance: f64,
+    /// Shortest and longest interval.
+    interval: [f64; 2],
+}
+
+/// An ability that pushes the bot up.
+#[derive(Debug, Clone)]
+struct Push {
+    /// When it is ready.
+    ability: Ability,
+    /// Speed up that it adds.
+    speed: f64,
+    /// Whether it works on the ground and in the air.
+    places: [bool; 2],
+    /// Whether it first takes the speed up or down away.
+    stops: bool,
+}
+
+/// Reads the time that a bot keeps a dodge profile, which may have its own.
+fn time(dodge: &Settings, bot: &Settings) -> [f64; 2] {
+    let own = ["MinProfileChangeTime", "MaxProfileChangeTime"].map(|key| number(dodge, key));
+    if own[1] > 0.0 {
+        return own;
+    }
+    [
+        number_or(bot, "DodgeProfileMinChangeTime", 1.0),
+        number_or(bot, "DodgeProfileMaxChangeTime", 5.0),
+    ]
+}
+
+/// Reads the dodge profiles of a bot. One without any never presses its key.
+fn dodges(source: &Source, bot: &Settings) -> Vec<Dodge> {
+    if flag(bot, "NoDodging") {
+        return Vec::new();
+    }
+    let weights = list(bot, "DodgeProfileWeights").into_iter();
+    let weights = weights.map(|weight| weight.parse().unwrap_or(1.0));
+    let weights = weights.chain(std::iter::repeat(1.0));
+    let dodges = list(bot, "DodgeProfileNames").into_iter().zip(weights);
+    let dodges = dodges.filter_map(|(name, weight)| {
+        let dodge = source.find("Dodge Profile", name)?;
+        Some(Dodge {
+            weight,
+            time: time(dodge, bot),
+            chance: number_or(dodge, "JumpFrequency", 0.02),
+            interval: [
+                number_or(dodge, "MinJumpTime", 0.3),
+                number_or(dodge, "MaxJumpTime", 0.6),
+            ],
+        })
+    });
+    dodges.collect()
+}
+
+/// Reads the abilities that push a bot up again and again. One that only works once the bot is hurt
+/// counts too, because the player hurts it at once.
+fn pushes(source: &Source, character: &Settings) -> Vec<Push> {
+    let found = abilities(source, character).filter(|it| {
+        number(it, "AbilityDuration") == 0.0
+            && number(it, "UpVelocity") > 0.0
+            && !flag(it, "AIDamageReaction")
+    });
+    let found = found.map(|it| Push {
+        ability: Ability::read(it),
+        speed: number(it, "UpVelocity"),
+        places: ["AIUseOnGround", "AIUseInAir"].map(|key| flag(it, key)),
+        stops: flag(it, "NegateGravityForDuration"),
+    });
+    found.collect()
+}
+
+/// Reads what moves a bot up and down, or none if nothing pulls it down.
+pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Option<Climber> {
+    if floats(character) {
+        return None;
+    }
+    let new_jump = number_or(character, "JumpVelocityMax", 800.0);
+    let wish = Wish::read(bot);
+    let pushes = pushes(source, character);
+    let pushes_itself = wish.chance > 0.0 && !pushes.is_empty();
+    let keys = Keys {
+        jump: number_or(character, "JumpVelocity", new_jump),
+        air_jump: number_or(character, "AirJumpVelocity", 800.0),
+        air_jumps: number(character, "AirJumpCount"),
+        keeps_jumping: flag(character, "CanPogoJump"),
+        remembers: !character.contains_key("AllowBufferedJumps")
+            || flag(character, "AllowBufferedJumps"),
+        jetpack: flag(character, "HasJetpack").then(|| Jetpack {
+            thrust: number_or(character, "JetpackThrust", 4000.0),
+            speed: number_or(character, "JetpackMaxZVelocity", 400.0),
+            delay: number(character, "JetpackActivationDelay"),
+            fuel: number(character, "JetpackFullFuelTime"),
+            refill: number(character, "JetpackFuelIncPerSec"),
+            refills_in_air: flag(character, "JetpackFuelRegensInAir"),
+            caps: false,
+        }),
+        dodges: dodges(source, bot),
+        in_order: bot.contains_key("RandomizeDodgeProfiles")
+            && !flag(bot, "RandomizeDodgeProfiles"),
+        wish,
+        pushes,
+    };
+    let fall_speed = number(character, "TerminalVelocity");
+    Some(Climber {
+        gravity: number_or(character, "Gravity", 3.0),
+        fall_speed: if fall_speed > 0.0 {
+            fall_speed
+        } else {
+            FASTEST_FALL
+        },
+        engine: Engine::Keys(keys),
+        pushes_itself,
+    })
+}
+
+/// Chooses one of several things by their weights.
+pub(super) fn choose(weights: impl Iterator<Item = f64> + Clone, draws: &mut Draws) -> usize {
+    let mut left = draws.next() * weights.clone().sum::<f64>();
+    let mut weights = weights;
+    let found = weights.position(|weight| {
+        left -= weight;
+        left < 0.0
+    });
+    found.unwrap_or_default()
+}
+
+/// What a bot does with its keys now.
+pub struct Hand<'a> {
+    /// Its settings.
+    keys: &'a Keys,
+    /// The dodge profile that it has, if it has chosen one.
+    dodge: Option<usize>,
+    /// When it chooses the next one.
+    next_dodge: f64,
+    /// Whether it holds its jump key.
+    is_held: bool,
+    /// When it draws anew whether it does.
+    next_key: f64,
+    /// Whether its key was already used for a jump off the ground, and for one in the air.
+    used: [bool; 2],
+    /// Jumps in the air that are left.
+    air_jumps: f64,
+    /// Time until which the jetpack is blocked.
+    blocked: f64,
+    /// Fuel that is left.
+    fuel: f64,
+    /// Whether it wants to use its abilities.
+    mood: Mood,
+    /// When it tries them.
+    next_try: f64,
+    /// Which of them are ready.
+    stocks: Vec<Stock>,
+}
+
+impl Keys {
+    /// Returns the bot with a jetpack like those of Aimbeast, if it has one. That never runs out of
+    /// fuel, starts at once and without a jump, and caps the speed up, whatever led to it. With one,
+    /// the pushes have no pause.
+    pub(super) fn with_plain_jetpack(&self) -> Option<Self> {
+        let jetpack = Jetpack {
+            delay: 0.0,
+            fuel: f64::INFINITY,
+            caps: true,
+            ..self.jetpack.clone()?
+        };
+        let pushes = self.pushes.iter().map(|push| Push {
+            ability: push.ability.without_pause(),
+            ..push.clone()
+        });
+        Some(Self {
+            jump: 0.0,
+            jetpack: Some(jetpack),
+            pushes: pushes.collect(),
+            ..self.clone()
+        })
+    }
+
+    /// Returns a new bot.
+    pub(super) fn start(&self) -> Hand<'_> {
+        Hand {
+            keys: self,
+            dodge: None,
+            next_dodge: 0.0,
+            is_held: false,
+            next_key: 0.0,
+            used: [false; 2],
+            air_jumps: 0.0,
+            blocked: 0.0,
+            fuel: self.jetpack.as_ref().map_or(0.0, |it| it.fuel),
+            mood: Mood::default(),
+            next_try: 0.0,
+            stocks: self
+                .pushes
+                .iter()
+                .map(|it| Stock::new(&it.ability))
+                .collect(),
+        }
+    }
+}
+
+impl Hand<'_> {
+    /// Changes the dodge profile and the key if it is time for that. The same profile again changes
+    /// nothing.
+    fn decide(&mut self, now: f64, draws: &mut Draws) {
+        let dodges = &self.keys.dodges;
+        if dodges.is_empty() {
+            return;
+        }
+        if now >= self.next_dodge {
+            let next = match self.dodge {
+                Some(last) if self.keys.in_order => (last + 1) % dodges.len(),
+                None if self.keys.in_order => 0,
+                _ => choose(dodges.iter().map(|it| it.weight), draws),
+            };
+            self.next_dodge = now + draws.between(dodges[next].time).max(FRAME);
+            if self.dodge != Some(next) {
+                (self.dodge, self.next_key) = (Some(next), now);
+            }
+        }
+        let dodge = &dodges[self.dodge.unwrap_or_default()];
+        if now >= self.next_key {
+            self.is_held = draws.next() < dodge.chance;
+            self.next_key = now + draws.between(dodge.interval).max(FRAME);
+        }
+    }
+
+    /// Returns the speed of a jump if the key leads to one.
+    fn jump(&mut self, body: &Body) -> Option<f64> {
+        if body.is_down {
+            self.air_jumps = self.keys.air_jumps;
+        }
+        if !self.is_held {
+            let is_up = body.is_down || self.keys.remembers;
+            self.used = [self.used[0] && !is_up, false];
+            return None;
+        }
+        let is_blocked = if body.is_down {
+            self.used[0]
+        } else {
+            self.used[1] || self.air_jumps < 1.0
+        };
+        if is_blocked || self.keys.jump == 0.0 {
+            return None;
+        }
+        self.used = [self.used[0] || !self.keys.keeps_jumping, true];
+        if body.is_down {
+            return Some(self.keys.jump);
+        }
+        self.air_jumps -= 1.0;
+        Some(self.keys.air_jump)
+    }
+
+    /// Returns the speed of a bot after a frame with its jetpack.
+    fn thrust(&mut self, now: f64, body: &Body, speed: f64) -> f64 {
+        let Some(jetpack) = &self.keys.jetpack else {
+            return speed;
+        };
+        if !self.is_held || now < self.blocked || self.fuel < 0.0 {
+            if body.is_down || jetpack.refills_in_air {
+                self.fuel = (self.fuel + jetpack.refill * FRAME).min(jetpack.fuel);
+            }
+            return speed;
+        }
+        self.fuel -= FRAME;
+        if self.fuel <= 0.0 {
+            self.fuel = DRY;
+        }
+        let added = if body.speed < jetpack.speed {
+            jetpack.thrust * FRAME
+        } else {
+            0.0
+        };
+        let highest = if jetpack.caps {
+            jetpack.speed
+        } else {
+            f64::INFINITY
+        };
+        (speed + added).min(highest)
+    }
+
+    /// Tries the abilities, and returns the speed up after their pushes.
+    fn push(&mut self, now: f64, body: &Body, draws: &mut Draws) -> Option<f64> {
+        let wants = self.mood.wants(now, &self.keys.wish, draws);
+        for (stock, push) in self.stocks.iter_mut().zip(&self.keys.pushes) {
+            stock.fill(&push.ability, FRAME);
+        }
+        if now < self.next_try {
+            return None;
+        }
+        self.next_try += self.keys.wish.step;
+        let pushes = self.stocks.iter_mut().zip(&self.keys.pushes);
+        let mut speed = None;
+        for (stock, push) in pushes {
+            let works = push.places[usize::from(!body.is_down)];
+            if wants && works && stock.is_used(&push.ability, now) {
+                let own = if push.stops { 0.0 } else { 2.0 * body.speed };
+                speed = Some(own + push.speed);
+            }
+        }
+        speed
+    }
+}
+
+impl Pilot for Hand<'_> {
+    fn steer(&mut self, now: f64, body: &Body, draws: &mut Draws) -> f64 {
+        self.decide(now, draws);
+        let jump = self.jump(body);
+        if let Some((_, jetpack)) = jump.zip(self.keys.jetpack.as_ref()) {
+            self.blocked = now + jetpack.delay;
+        }
+        let push = self.push(now, body, draws);
+        self.thrust(now, body, push.or(jump).unwrap_or(body.speed))
+    }
+}

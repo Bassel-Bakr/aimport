@@ -547,8 +547,9 @@ fn usual_schema(class: &Class, file: &[u8]) -> Vec<String> {
 }
 
 /// Records that the game reads, although no installed file has them
-/// (docs/porting-open-questions.md, question 8, and docs/porting-followup.md, C-028).
-const RARE: [&str; 10] = [
+/// (docs/porting-open-questions.md, question 8, and docs/porting-followup.md, C-028). It reads those
+/// for the times between two jumps when it loads a movement profile (`AB_M_BOT`, `InitLMP`).
+const RARE: [&str; 13] = [
     "JetpackOverrideAirControl: Bool",
     "JetpackAirControl: Float",
     "LR Swap Pause Chance: Float",
@@ -557,6 +558,9 @@ const RARE: [&str; 10] = [
     "FB Swap Pause Chance: Float",
     "FB Swap Pause Time: Float",
     "FB Swap Pause Time Max: Float",
+    "JumpTimerMax: Float",
+    "InAirJumpTimer: Float",
+    "InAirJumpTimerMax: Float",
     "RefillAmmoOnHitAmount: Int",
     "RefillAmmoOnKillAmount: Int",
 ];

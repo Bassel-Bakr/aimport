@@ -10,7 +10,7 @@ use super::kinds::{
 use super::map::{distance_to_body, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
-use super::{HEALTH_STEP, OUT_OF_REACH, crouching, dashes};
+use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, Flight, Head, Held,
     Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push,
@@ -389,16 +389,19 @@ impl<'a> Profiles<'a> {
             free_radius: free_radius(&body.value),
             is_helper: is_mate || (!scores && invincible.value),
             pushes: self.pushes(profile, &body.value),
+            boost: None,
             dash: None,
             scores,
         };
+        bot.boost = boosts::read(&abilities, profile, &bot);
         bot.dash = dashes::read(abilities, profile, &bot);
         let shooting = shoots.then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let friction = air_friction(&body.value, &bot.character.movement);
         let caveats = caveats.chain(friction.filter(|_| is_slowed_in_air(&bot)));
         let abilities = split_names(body.value.text("AbilityProfileNames")).len();
-        let loses_none = bot.dash.is_some() && abilities == 1;
+        let is_converted = bot.boost.is_some() || bot.dash.is_some();
+        let loses_none = is_converted && abilities == 1;
         let mut bot = found.map(|_| bot).with(&body).with(&invincible);
         if loses_none {
             bot.caveats.retain(|caveat| *caveat != ABILITIES);
@@ -546,6 +549,9 @@ fn used_sections(scenario: &Scenario) -> BTreeSet<String> {
         sources.extend_from_slice(&bot.sources);
         for pattern in &bot.value.patterns {
             sources.extend_from_slice(&pattern.sources);
+        }
+        if let Some(boost) = &bot.value.boost {
+            sources.extend_from_slice(&boost.sources);
         }
         if let Some(dash) = &bot.value.dash {
             sources.extend_from_slice(&dash.sources);

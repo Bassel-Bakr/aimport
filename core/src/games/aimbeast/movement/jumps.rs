@@ -13,7 +13,10 @@
 //! key at once. In the game, the bot first waits for the whole time after a change, and never jumps
 //! if the next one comes before. So [`tries_in`] fits the time into that of the profile, and
 //! [`keys_in`] does the opposite.
+//!
+//! If the jumps also stand for pushes up, [`boosts`] says when they come.
 
+use super::boosts;
 use super::events::NewEvent;
 use super::read::{Event, take};
 use super::{GRAVITY, SHORTEST_JUMP};
@@ -125,13 +128,14 @@ impl Way {
 /// that it needs for that. The jumps are those of its most common one, if that has some.
 pub(super) fn bot_records(
     jumps: Option<Jumps>,
-    movement: &Movement,
+    bot: &Bot,
     events: &mut Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
+    let movement = &bot.character.movement;
     let way = Way::new(movement);
     let records = match (way, jumps) {
-        (Way::Tries, _) => try_records(jumps, movement, events),
+        (Way::Tries, _) => try_records(jumps, bot, events),
         (Way::Key(speed), Some(jumps)) => key_records(speed, jumps, movement.air_control, events),
         (Way::Jetpack(it), Some(jumps)) => jetpack_records(it, jumps, movement.air_control),
         (_, None) => return Vec::new(),
@@ -167,12 +171,12 @@ fn losses(
 
 /// Returns the records of a bot that jumps with its movement profile. That one first waits,
 /// and only knows jumps of a single speed, so events do the rest. A bot that never lets go of
-/// its key only jumps when it appears.
-fn try_records(
-    jumps: Option<Jumps>,
-    movement: &Movement,
-    events: &mut Vec<NewEvent>,
-) -> Vec<NamedValue> {
+/// its key only jumps when it appears. If its jumps stand for pushes up, the faster of both decides
+/// the speed off the ground.
+fn try_records(jumps: Option<Jumps>, bot: &Bot, events: &mut Vec<NewEvent>) -> Vec<NamedValue> {
+    let movement = &bot.character.movement;
+    let boost = boosts::jumped(bot).map_or(0.0, |boost| boost.speed);
+    let start = movement.jump_speed.max(boost);
     let air = movement.air_jumps;
     let speed = air.map_or(movement.jump_speed, |air| air.speed);
     let never_up = |held| held == Held::ByChance(1.0) && !movement.keeps_jumping;
@@ -180,8 +184,8 @@ fn try_records(
     if let Some(held) = jumps.map(|jumps| jumps.held).filter(starts) {
         events.push(jump(ON_SPAWN, first_chance(held), speed));
     }
-    if speed != movement.jump_speed {
-        events.push(jump(ON_JUMP, 1.0, movement.jump_speed));
+    if speed != start {
+        events.push(jump(ON_JUMP, 1.0, start));
     }
     vec![("JumpVelocity", number(speed))]
 }
@@ -192,6 +196,7 @@ fn jump(names: [&'static str; 2], chance: f64, speed: f64) -> NewEvent {
         names,
         chance,
         power: Some(speed),
+        interval: None,
     }
 }
 
@@ -211,12 +216,17 @@ pub(super) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
         return Vec::new();
     };
     let count = movement.air_jumps.map_or(0, |air| air.count);
-    vec![
+    let timers = boosts::jumped(bot).map_or_else(
+        || vec![("JumpTimer", number(timer))],
+        |boost| boosts::timers(boost, timer, chance),
+    );
+    let mut records = vec![
         ("CanJump?", Value::Bool(true)),
-        ("JumpTimer", number(timer)),
         ("JumpChance", number(chance)),
         ("JumpMaxCount", Value::Int(count as i32 + 1)),
-    ]
+    ];
+    records.extend(timers);
+    records
 }
 
 /// Tells whether a bot must let go of its jump key before it can jump again.
@@ -389,12 +399,20 @@ pub(super) struct Tries {
 }
 
 impl Tries {
-    /// Reads the tries of a movement profile for a bot whose jumps have some speed.
+    /// Reads the tries of a movement profile for a bot whose jumps have some speed. If it has another
+    /// time for those in the air, that one counts for a bot that has some.
     pub fn read(profile: &Profile, speed: f64) -> Option<Self> {
+        let air_jumps = (profile.number("JumpMaxCount") as u32).saturating_sub(1);
+        let has_two = profile.number("GameVersion") >= boosts::TWO_TIMERS - ROUNDING;
+        let timer = if has_two && air_jumps > 0 {
+            profile.range("InAirJumpTimer", "InAirJumpTimerMax").mean()
+        } else {
+            profile.number("JumpTimer")
+        };
         (profile.flag("CanJump?") && speed > 0.0).then(|| Self {
-            timer: profile.number("JumpTimer"),
+            timer,
             chance: profile.number("JumpChance").min(1.0),
-            air_jumps: (profile.number("JumpMaxCount") as u32).saturating_sub(1),
+            air_jumps,
             swap_time: None,
         })
     }

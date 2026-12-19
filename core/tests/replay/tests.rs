@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagValue, Value};
-use aimport_core::games::aimbeast::schema::{BOT, Class, MAP, SCENARIO, WEAPON};
+use aimport_core::games::aimbeast::schema::{BOT, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
 use aimport_core::games::{NewScenario, Part, find, find_nothing};
 
 use super::known::{Known, Limits};
@@ -448,6 +448,101 @@ fn only_one_dash_is_right() {
     let [source, new] = with_conversion(&with_dash());
     let unused = replace(&source, "AIUseInCombat=true", "AIUseInCombat=false");
     assert_mistakes(&compare("sce", [&unused, &new]), &[rules::DASH; 2]);
+}
+
+/// Returns the small scenario with bots that push themselves up from the ground. They have this
+/// gravity and more settings for their bodies, and can jump with a key.
+fn with_boost(gravity: f64, body: &str) -> String {
+    let bot = "CharacterProfile=Body\nAbilityUseTimer=0.1\nUseAbilityFrequency=1\n\
+               UseAbilityFreqMinTime=0.3\nUseAbilityFreqMaxTime=0.5\nDodgeProfileNames=Ways";
+    let names = format!("Name=Body\nAbilityProfileNames=Up.abilmov\n{body}\n");
+    let sections = "[Dodge Profile]\nName=Ways\nMinTargetDistance=0\nMaxTargetDistance=100000\n\
+                    ToggleForwardBack=false\nJumpFrequency=0.5\nMinJumpTime=0.2\nMaxJumpTime=0.4\n\
+                    [Movement Ability Profile]\nName=Up\nMainVelocity=0\nUpVelocity=900\n\
+                    AbilityDuration=0\nMaxCharges=1\nChargeTimer=3\nDelayAfterUse=0\n\
+                    AIReuseTimer=0.01\nAIUseInCombat=true\nAIUseOnGround=true\n\
+                    AIUseInAir=false\n[Map Data]";
+    let text = scenario().replace("CharacterProfile=Body", bot);
+    let text = text.replace("Name=Body\n", &names);
+    let falls = format!("HasHead=false\nGravity={gravity}");
+    let text = text.replace("HasHead=false\nGravity=0", &falls);
+    text.replace("[Map Data]", sections)
+}
+
+/// Asserts that a comparison notices each wrong value in the files of a kind.
+#[track_caller]
+fn assert_noticed(text: &str, class: &Class, wrong: &[(&str, Value)]) {
+    let [source, new] = with_conversion(text);
+    assert_mistakes(&compare("sce", [&source, &new]), &[]);
+    for (name, value) in wrong {
+        let mut other = new.clone();
+        let parts = other.parts.iter_mut();
+        for part in parts.filter(|part| part.extension == class.extension) {
+            edit(&mut part.content, class, |record| {
+                if record.name.to_string() == *name {
+                    record.value = value.clone();
+                }
+            });
+        }
+        let found = compare("sce", [&source, &other]).findings;
+        let mistakes = found.iter().filter(|it| it.reason.is_none());
+        let names: Vec<_> = mistakes.map(|it| it.name).collect();
+        assert_eq!(names, [rules::CLIMB; 2], "{name}: {found:?}");
+    }
+}
+
+/// Every mistake in the speed, the time or the number of the pushes up is noticed, whether events or
+/// the jumps of a bot stand for them.
+#[test]
+fn other_pushes_up_are_noticed() {
+    assert_noticed(
+        &with_boost(1.0, "JumpVelocity=0"),
+        &BOT,
+        &[
+            ("EnableEvents?", Value::Bool(false)),
+            ("EventTrigger_1", Value::Str("ON SPAWN".into())),
+            ("EventChance_1", Value::Float(0.3)),
+            ("EventPowerMin_1", Value::Float(600.0)),
+            ("EventInterval_1", Value::Float(1.0)),
+        ],
+    );
+    assert_noticed(
+        &with_boost(0.2, "JumpVelocity=900\nAirJumpVelocity=900\nAirJumpCount=1"),
+        &MOVEMENT,
+        &[
+            ("CanJump?", Value::Bool(false)),
+            ("GameVersion", Value::Float(2.0)),
+            ("JumpTimerMax", Value::Float(30.0)),
+            ("JumpChance", Value::Float(0.01)),
+        ],
+    );
+}
+
+/// A jetpack of KovaaKs runs out of fuel, so a bot with one leaves the floor in another way. That is
+/// only fine as long as nothing else differs.
+#[test]
+fn fuel_explains_other_pushes_up() {
+    let text = with_boost(
+        1.0,
+        "HasJetpack=true\nJetpackThrust=3000\nJetpackMaxZVelocity=300\nJetpackFullFuelTime=1\n\
+         JetpackFuelIncPerSec=0.2\nJetpackFuelRegensInAir=true\nJumpVelocity=400",
+    );
+    let [source, mut new] = with_conversion(&text);
+    let outcome = compare("sce", [&source, &new]);
+    assert_mistakes(&outcome, &[]);
+    assert_eq!(outcome.findings.len(), 2, "{:?}", outcome.findings);
+    for bot in new
+        .parts
+        .iter_mut()
+        .filter(|it| it.extension == BOT.extension)
+    {
+        edit(&mut bot.content, &BOT, |record| {
+            if record.name.to_string() == "EventsCount" {
+                record.value = Value::Int(0);
+            }
+        });
+    }
+    assert_mistakes(&compare("sce", [&source, &new]), &[rules::CLIMB; 2]);
 }
 
 /// A wall that stops nothing is kept, unless it would stop shots. Anything else is noticed.

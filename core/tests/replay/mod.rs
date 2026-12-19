@@ -14,12 +14,15 @@ use aimport_core::games::FindFile;
 
 mod aimbeast;
 mod dashes;
+mod flights;
+mod keys;
 pub mod known;
 mod kovaaks;
 pub mod rules;
 mod shapes;
 mod space;
 mod tests;
+mod tries;
 mod world;
 
 use rules::Finding;

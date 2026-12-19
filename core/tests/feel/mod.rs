@@ -191,7 +191,9 @@ pub fn judge(
         let Some(bot) = &kind.profile else { continue };
         let patterns = bot.value.patterns.iter();
         let own = patterns.flat_map(|pattern| &pattern.sources);
-        let own: Vec<_> = own.chain(&bot.sources).chain(&shared).cloned().collect();
+        let boost = bot.value.boost.iter().flat_map(|boost| &boost.sources);
+        let own = own.chain(boost).chain(&bot.sources).chain(&shared);
+        let own: Vec<_> = own.cloned().collect();
         let ways = drift::ways(&bot.value, false);
         let facts = match find(after, &kind.name) {
             Some((name, other)) => [
@@ -333,7 +335,8 @@ fn target(
     let moves = f64::from(bot.moves_level());
     let level = drift::speeds(&bot.character.movement, ways).into_iter();
     let level = level.map(|(_, speed)| speed * fastest * moves);
-    let speeds = level.chain(upright_speeds(bot));
+    let push = jumps::push_speed(name, bot, files);
+    let speeds = level.chain(upright_speeds(bot, push));
     let speeds = speeds.map(|speed| (SPEED, speed));
     let speeds = speeds.chain([(MEAN_SPEED, mean_speed(bot) * moves)]);
     facts.extend(speeds.map(|(kind, speed)| (kind, speed * scenario.time_scale.value)));
@@ -405,8 +408,8 @@ fn points(area: &Area) -> Vec<Point> {
     points.map(place).collect()
 }
 
-/// Returns how fast a bot goes up and down by itself at most.
-fn upright_speeds(bot: &Bot) -> [f64; 2] {
+/// Returns how fast a bot goes up and down by itself at most, if it pushes itself up with this speed.
+fn upright_speeds(bot: &Bot, push: f64) -> [f64; 2] {
     let movement = &bot.character.movement;
     let has = |get: fn(&Pattern) -> bool| bot.patterns.iter().any(|it| get(&it.value));
     let flight = movement.flight.filter(|_| has(|it| it.upward.is_some()));
@@ -419,7 +422,7 @@ fn upright_speeds(bot: &Bot) -> [f64; 2] {
         0.0
     };
     [
-        flight.map_or(jump, |flight| flight.up_speed),
+        flight.map_or(jump, |flight| flight.up_speed).max(push),
         flight.map_or(0.0, |flight| flight.down_speed),
     ]
 }

@@ -4202,6 +4202,188 @@ fn dashes_of_others_are_reported() {
     assert_entry(&report, DASH, Outcome::NotConverted, "does not dash yet");
 }
 
+/// Settings of an ability that pushes a bot up off the ground.
+const BOOST: &str = "AbilityDuration=0\nMainVelocity=0\nUpVelocity=900\nAIUseInAir=false";
+
+/// Converts a bot that pushes itself up, with more settings for it, its character, its movement
+/// profile and its ability.
+fn convert_boost(settings: [&str; 3], ability: &str) -> Files {
+    convert_dash(settings, &format!("{BOOST}\n{ability}"))
+}
+
+/// Returns the first event of a bot that comes by its timer and makes it jump.
+fn timed_jump(power: f32, [min, max]: [f32; 2]) -> [(&'static str, Value); 10] {
+    [
+        ("EnableEvents?", Value::Bool(true)),
+        ("EventTrigger_1", text("TIMER")),
+        ("EventTriggered_1", text("JUMP")),
+        ("EventChance_1", float(1.0)),
+        ("EventIsRandomized_1?", Value::Bool(false)),
+        ("EventPowerMin_1", float(power)),
+        ("EventPowerMax_1", float(power)),
+        ("EventRandomizeInterval_1?", Value::Bool(min < max)),
+        ("EventInterval_1", float(min)),
+        ("EventIntervalMax_1", float(max)),
+    ]
+}
+
+/// A push up is an event with its own timer, so it neither depends on the movement profiles nor
+/// changes the jumps. The bot has it without a movement profile, too.
+#[test]
+fn pushes_up_become_events() {
+    for dodge in ["", "JumpFrequency=0.5\nMinJumpTime=0.2\nMaxJumpTime=0.4"] {
+        let files = convert_boost(["", "JumpVelocity=700", dodge], "");
+        files.assert_records("Box - A.bot", &timed_jump(900.0, [3.0, 3.0]));
+        files.assert_section(DASH, Outcome::Converted, "");
+        assert_eq!(reasons(&files, DASH), "", "{dodge}");
+        assert!(!loses_abilities(&files), "{}", files.report);
+    }
+    let files = convert_boost(["DodgeProfileNames=", "", ""], "");
+    files.assert_records("Box - A.bot", &timed_jump(900.0, [3.0, 3.0]));
+    files.assert_records("Box - A.bot", &[("EventsCount", float(1.0))]);
+}
+
+/// The time between two pushes is that of a dash. A bot that is in the air for longer than that
+/// pushes itself up as soon as it has landed and wants to.
+#[test]
+fn pushes_up_come_at_the_right_time() {
+    let moody = "AbilityUseTimer=0.2\nUseAbilityFrequency=0.5\nUseAbilityFreqMinTime=0.4\n\
+                 UseAbilityFreqMaxTime=0.6";
+    for (bot, body, ability, interval) in [
+        ("", "", "ChargeTimer=5", [5.0, 5.0]),
+        ("", "", "ChargeTimer=0.1\nDelayAfterUse=4", [4.2, 4.2]),
+        (moody, "", "", [3.0, 3.85]),
+        ("", "Gravity=0.1", "", [0.1, 0.1]),
+        (moody, "Gravity=0.1", "", [1.05, 1.05]),
+        (moody, "HasJetpack=true", "", [1.05, 1.05]),
+    ] {
+        let files = convert_boost([bot, body, ""], ability);
+        files.assert_records("Box - A.bot", &timed_jump(900.0, interval));
+    }
+}
+
+/// Only its own jump lets a bot jump in the air, so its jumps stand for its pushes, too. They come
+/// right after each landing, and those in the air as often as without a push. The faster one of both
+/// decides the speed off the ground.
+#[test]
+fn jumps_stand_for_pushes_up() {
+    let dodge = "JumpFrequency=0.5\nMinJumpTime=0.2\nMaxJumpTime=0.4";
+    for (own, reason) in [(900.0, ""), (700.0, "as fast as its pushes up")] {
+        let body = format!(
+            "Gravity=0.3\nJumpVelocity={own}\nAirJumpVelocity=500\nAirJumpCount=2\n\
+             MaxSpeed=500"
+        );
+        let before = convert_dash(["", &body, dodge], "MaxCharges=0");
+        let files = convert_boost(["", &body, dodge], "");
+        let name = files
+            .names()
+            .into_iter()
+            .find(|name| name.ends_with(".lmp"));
+        let name = name.expect("the bot moves").to_owned();
+        let old = before.part(&name).records.iter();
+        let timer = old.clone().find(|it| it.name.to_string() == "JumpTimer");
+        let timer = timer.expect("the bot jumps").value.clone();
+        files.assert_records(
+            &name,
+            &[
+                ("CanJump?", Value::Bool(true)),
+                ("GameVersion", float(2.2)),
+                ("JumpTimer", float(0.05)),
+                ("JumpTimerMax", float(0.05)),
+                ("InAirJumpTimer", timer.clone()),
+                ("InAirJumpTimerMax", timer),
+                ("JumpMaxCount", Value::Int(3)),
+            ],
+        );
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("JumpVelocity", float(500.0)),
+                ("EventsCount", float(2.0)),
+                ("EventTrigger_2", text("ON JUMP")),
+                ("EventTriggered_2", text("JUMP")),
+                ("EventPowerMin_2", float(900.0)),
+            ],
+        );
+        assert!(reasons(&files, DASH).contains(reason), "{}", files.report);
+        assert_eq!(reasons(&files, DASH).is_empty(), reason.is_empty());
+    }
+}
+
+/// The report says what a bot loses of its pushes up.
+#[test]
+fn lost_parts_of_pushes_up_are_reported() {
+    let dodge = "JumpFrequency=0.5\nMinJumpTime=0.2\nMaxJumpTime=0.4";
+    let jetpack = "HasJetpack=true\nJetpackThrust=4000\nJetpackMaxZVelocity=300";
+    for (body, dodge, ability, reason) in [
+        (
+            "",
+            "",
+            "ChargesOnSpawn=1",
+            "before it pushes itself up for the first time",
+        ),
+        ("", "", "AIMaxSelfHealth=99", "its limits for the distance"),
+        ("", "", "AIDamageReaction=true", "hits do not push it up"),
+        (
+            "",
+            "",
+            "MaxCharges=2\nChargesOnSpawn=2",
+            "no extra pushes up at the start",
+        ),
+        (
+            "AirJumpCount=1\nJumpVelocity=500",
+            dodge,
+            "",
+            "not jump in the air after it has",
+        ),
+        (jetpack, dodge, "", "not faster than its jetpack"),
+    ] {
+        let files = convert_boost(["", body, dodge], ability);
+        files.assert_records("Box - A.bot", &timed_jump(900.0, [3.0, 3.0])[..4]);
+        let found = reasons(&files, DASH);
+        assert!(found.contains(reason), "{reason}: {}", files.report);
+    }
+}
+
+/// An ability that also works in the air or along, or that never pushes the bot up, stays lost.
+#[test]
+fn other_abilities_push_nothing_up() {
+    for (bot, body, ability) in [
+        ("", "", "AIUseInAir=true"),
+        ("", "", "AIUseOnGround=false"),
+        ("", "", "MainVelocity=400"),
+        ("", "", "UpVelocity=-900"),
+        ("", "", "AIUseInCombat=false"),
+        ("UseAbilityFrequency=0", "", ""),
+        ("", "Gravity=0", ""),
+    ] {
+        let files = convert_boost([bot, body, ""], ability);
+        files.assert_records("Box - A.bot", &[("EnableEvents?", Value::Bool(false))]);
+        files.assert_section(
+            DASH,
+            Outcome::NotConverted,
+            "abilities are not converted yet",
+        );
+        assert!(loses_abilities(&files), "{}", files.report);
+    }
+}
+
+/// Of several pushes up, a bot keeps the strongest. A dash is converted next to one.
+#[test]
+fn only_one_push_up_is_kept() {
+    let weak = BOOST.replace("900", "400");
+    let files = convert_dashes(["", "", ""], &[("Weak", &weak), ("Dash", BOOST)]);
+    files.assert_records("Box - A.bot", &timed_jump(900.0, [3.0, 3.0]));
+    let reason = "only the strongest of its pushes up";
+    assert!(reasons(&files, DASH).contains(reason), "{}", files.report);
+    assert!(loses_abilities(&files), "{}", files.report);
+    let files = convert_dashes(["", "", ""], &[("Side", ""), ("Dash", BOOST)]);
+    files.assert_records("Box - A.bot", &timed_jump(900.0, [3.0, 3.0]));
+    files.assert_records("Box - A.bot", &[("EnableBlink?", Value::Bool(true))]);
+    files.assert_section(DASH, Outcome::Converted, "");
+    files.assert_section("[Movement Ability Profile] Side", Outcome::Converted, "");
+}
+
 /// The floor of a map without any is below the bodies of all bots. The player falls on it and is
 /// 170 cm high.
 #[test]

@@ -111,6 +111,7 @@ fn plain_bot(name: &str) -> Bot {
         free_radius: 0.0,
         is_helper: false,
         pushes: Vec::new(),
+        boost: None,
         dash: None,
         scores: true,
     }
@@ -283,6 +284,9 @@ pub(super) fn write_bots(
         let name = sections.add(&BOT, &kind.name, pairs);
         let target = format!("{}, {}", show(&BOT, &name), show(&CHARACTER, &character));
         report.add_value(&bot, Some(target), &reasons);
+        if let Some(boost) = &bot.value.boost {
+            report.add_value(boost, None, &["it does not push itself up yet"]);
+        }
         if let Some(dash) = &bot.value.dash {
             report.add_value(dash, None, &["it does not dash yet"]);
         }

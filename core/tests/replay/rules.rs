@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::aimbeast;
+use super::flights::Flight;
 use super::space::{Vector, directions, length, sub, times};
 use super::world::{Dash, Heading, Person, Place, Projectile, Rest, Solid, Target, World};
 
@@ -60,6 +61,12 @@ const SAME_NUMBER: f64 = 0.02;
 /// Largest share by which the mean time between two dashes may differ, which is a random one.
 const SAME_PAUSE: f64 = 0.1;
 
+/// Largest share by which the number of random jumps and their mean speed may differ.
+const SAME_JUMPS: f64 = 0.1;
+
+/// Largest difference in the share of its time that a bot is on the floor.
+const SAME_SHARE: f64 = 0.1;
+
 /// Name of the difference in what a player sees.
 pub const VIEW: &str = "the player sees something else";
 
@@ -98,6 +105,13 @@ pub const PUSH: &str = "a hit pushes a bot in another way";
 
 /// Name of the difference in the dashes of a bot.
 pub const DASH: &str = "a bot dashes in another way";
+
+/// Name of the difference in how a bot that pushes itself up leaves the floor.
+pub const CLIMB: &str = "a bot that pushes itself up leaves the floor in another way";
+
+/// Reason for a bot with a jetpack that only differs because those of the games do.
+const PLAIN_JETPACK: &str = "a jetpack of Aimbeast has endless fuel, starts without a jump and cuts \
+                             off faster pushes, which have no pause";
 
 /// Reason for a map without anything, where a player of Aimbeast would fall.
 const NEW_FLOOR: &str = "a map without blocks gets a floor";
@@ -347,6 +361,7 @@ fn judge_targets(before: &World, after: &World) -> Vec<Finding> {
         for other in others {
             found.extend(judge_target(target, other));
             found.extend(judge_dashes(target, other));
+            found.extend(judge_climb(target, other, before.room(target)));
         }
     }
     let known: Vec<_> = before.targets.iter().filter(|it| !it.is_helper).collect();
@@ -416,6 +431,33 @@ fn judge_dashes(target: &Target, other: &Target) -> Option<Finding> {
         reason,
         detail: format!("{}: {new:?} instead of {:?}", target.name, target.dashes),
     })
+}
+
+/// Compares how a bot leaves the floor in a room with this height, if it pushes itself up in KovaaKs.
+fn judge_climb(target: &Target, other: &Target, room: f64) -> Option<Finding> {
+    let climber = target.climber.as_ref().filter(|it| it.pushes_itself)?;
+    let old = climber.play(room);
+    let new = other.climber.as_ref()?.play(room);
+    let plain = climber.with_plain_jetpack().map(|it| it.play(room));
+    (!is_same_flight(old, new)).then(|| Finding {
+        name: CLIMB,
+        reason: plain
+            .is_some_and(|plain| is_same_flight(plain, new))
+            .then_some(PLAIN_JETPACK),
+        detail: format!(
+            "{}: {new} instead of {old}{}",
+            target.name,
+            plain.map_or(String::new(), |it| format!(", with a plain jetpack {it}"))
+        ),
+    })
+}
+
+/// Tells whether two bots leave the floor in the same way.
+fn is_same_flight(old: Flight, new: Flight) -> bool {
+    let is_near = |one: f64, other: f64| (one - other).abs() <= SAME_JUMPS * one.max(other);
+    is_near(old.starts, new.starts)
+        && is_near(old.speed, new.speed)
+        && (old.on_floor - new.on_floor).abs() <= SAME_SHARE
 }
 
 /// Tells whether two dashes look the same.

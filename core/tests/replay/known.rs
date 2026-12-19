@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{DASH, Finding};
+use super::rules::{CLIMB, DASH, Finding};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -27,13 +27,31 @@ pub struct Known {
 }
 
 /// What is accepted from KovaaKs to Aimbeast. Today, the shares of what is unchecked are 0.030,
-/// 0.066 and 0.088.
+/// 0.066, 0.088 and 0.003.
 pub static TO_AIMBEAST: Limits = Limits {
-    known: &[],
+    known: &[
+        Known {
+            cause: "bots of Aimbeast do not push themselves up in the air or along yet",
+            findings: &[CLIMB],
+            scenarios: &[
+                "LDDH Fixed",
+                "LDDH Slow",
+                "Skeet Tracking",
+                "Skeet Tracking 45s",
+                "Skeet Tracking Goated",
+            ],
+        },
+        Known {
+            cause: "a jetpack works as with the most common movement profile with all of them",
+            findings: &[CLIMB],
+            scenarios: &["Leisphere Angelic"],
+        },
+    ],
     unchecked: &[
         ("start and view", 0.035),
         ("points", 0.075),
         ("look of", 0.095),
+        ("pushes up", 0.004),
     ],
 };
 
@@ -45,6 +63,7 @@ pub static TO_KOVAAKS: Limits = Limits {
         scenarios: &[
             "GROUND BENCHMARK",
             "GROUND DEMONIC",
+            "Kov2Beast LDDH Fixed",
             "PASU TRACK XYZ (EZ) - RANKED",
             "RTH HARD 15S",
         ],

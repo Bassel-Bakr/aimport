@@ -275,6 +275,8 @@ pub struct Bot {
     pub is_helper: bool,
     /// How the bot pushes others, which can keep them in the air.
     pub pushes: Vec<Push>,
+    /// How the bot pushes itself up again and again, if it does.
+    pub boost: Option<Sourced<Boost>>,
     /// How the bot dashes again and again, if it does.
     pub dash: Option<Sourced<Dash>>,
     /// Whether the bot gives points.
@@ -300,16 +302,32 @@ impl Bot {
         moves && self.character.movement.speed > 0.0
     }
 
-    /// Tells whether the bot jumps, uses a jetpack or flies up and down with any of its patterns.
+    /// Tells whether the bot jumps, uses a jetpack or flies up and down with any of its patterns, or
+    /// pushes itself up.
     pub fn moves_up(&self) -> bool {
         let mut patterns = self.patterns.iter().map(|pattern| &pattern.value);
-        patterns.any(|pattern| pattern.jumps.is_some() || pattern.upward.is_some())
+        self.boost.is_some()
+            || patterns.any(|pattern| pattern.jumps.is_some() || pattern.upward.is_some())
     }
 
     /// Tells whether the bot is still alive after so much damage at once.
     pub fn survives(&self, damage: f64) -> bool {
         self.character.invincible || self.character.health > damage
     }
+}
+
+/// A push that a bot gives itself again and again, but only while it stands on the ground. It then
+/// falls as after a jump.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Boost {
+    /// Speed up right after it.
+    pub speed: f64,
+    /// Time from one push to the next if the bot has landed by then.
+    pub pause: Range,
+    /// Time from a landing to the next push if the pause is over by then.
+    pub delay: Range,
+    /// Whether the bot waits for the pause before its first push, each time that it appears.
+    pub waits: bool,
 }
 
 /// A fast and even move that a bot makes again and again, whatever else it does.

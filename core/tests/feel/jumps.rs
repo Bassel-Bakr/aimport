@@ -18,6 +18,9 @@ const ALONE: f64 = 1.0;
 /// Shortest time in seconds in which a game notices a key, which is about a frame.
 const FRAME: f64 = 0.005;
 
+/// First version of a movement profile with another time for the jumps in the air.
+const TWO_TIMERS: f64 = 2.199;
+
 /// Number of jumps in the air from which on a jetpack makes them.
 const ENDLESS: u32 = 100;
 
@@ -94,6 +97,31 @@ pub fn per_minute(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
     60.0 / (flight + rate.recip())
 }
 
+/// Returns the speed with which a bot pushes itself up from the ground, or 0 if it does not. In the
+/// files of an Aimbeast scenario, that is an event with a timer.
+pub fn push_speed(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
+    let Some(files) = files else {
+        return bot.boost.as_ref().map_or(0.0, |boost| boost.value.speed);
+    };
+    let file = FileName::new(name, BOT.extension).and_then(|name| files(&name));
+    let Some(bot) = file.map(|file| parse_save(&BOT, &file)) else {
+        return 0.0;
+    };
+    let is_on = number(&bot, "EnableEvents?") > 0.0;
+    let events = if is_on {
+        number(&bot, "EventsCount")
+    } else {
+        0.0
+    };
+    let names = ["EventTrigger", "EventTriggered"];
+    let pushes = (1..=events as usize).filter(|slot| {
+        let words = names.map(|name| text(&bot, &format!("{name}_{slot}")));
+        words == ["TIMER", "JUMP"].map(|word| Some(word.to_owned()))
+    });
+    let speeds = pushes.map(|slot| number(&bot, &format!("EventPowerMax_{slot}")));
+    speeds.fold(0.0, f64::max)
+}
+
 /// Returns how often a KovaaKs bot presses its jump key so that it jumps.
 fn with_key(bot: &Bot) -> f64 {
     let movement = &bot.character.movement;
@@ -158,7 +186,8 @@ fn key(jumps: Option<Jumps>, must_release: bool) -> Key {
     }
 }
 
-/// Returns how often a try of an Aimbeast bot to jump works.
+/// Returns how often a try of an Aimbeast bot to jump works. If it has another time for those in the
+/// air, that one counts, because the time on the ground is then that of its pushes up.
 fn with_timers(name: &str, files: FindFile) -> f64 {
     let load = |name: &str, class: &Class| {
         let file = files(&FileName::new(name, class.extension)?)?;
@@ -182,11 +211,16 @@ fn with_timers(name: &str, files: FindFile) -> f64 {
         let name = text(&bot, &own("")).unwrap_or_default();
         let rule = load(&name, &MOVEMENT).filter(|it| number(it, "CanJump?") > 0.0);
         let number_of = |key| rule.as_ref().map_or(0.0, |rule| number(rule, key));
+        let timer = if number_of("GameVersion") >= TWO_TIMERS {
+            "InAirJumpTimer"
+        } else {
+            "JumpTimer"
+        };
         Stay {
             weight: number(&bot, &format!("MovementProfileWeight{place:02}")),
             time: Range::new(min, max),
             rule: Tries {
-                timer: number_of("JumpTimer").max(FRAME),
+                timer: number_of(timer).max(FRAME),
                 chance: number_of("JumpChance").min(1.0),
             },
             name,

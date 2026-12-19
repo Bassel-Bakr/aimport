@@ -20,6 +20,10 @@ const BEHIND: f64 = 180.0;
 /// Health of a character that nothing has hurt, in percent.
 const UNHURT: f64 = 100.0;
 
+/// Reason for the limits of an ability.
+pub(super) const NO_LIMITS: &str =
+    "its limits for the distance, the angle and the health do not count";
+
 /// Returns the length of the dash of an ability.
 fn way(ability: &Settings) -> f64 {
     ability.signed("MainVelocity").abs() * ability.number("AbilityDuration").unwrap_or_default()
@@ -33,12 +37,34 @@ fn is_along(ability: &Settings) -> bool {
 /// Tells whether a bot uses an ability without being hurt, and whether that moves it for some time.
 /// One against its keys is left out, because no known file has it.
 fn is_dash(ability: &Settings, bot: &Settings) -> bool {
-    let is_used = |keys: [&str; 2]| keys.iter().any(|key| ability.flag(key));
     let moves = way(ability) > 0.0 && (!is_along(ability) || ability.signed("MainVelocity") > 0.0);
-    moves
-        && bot.signed("UseAbilityFrequency") > 0.0
-        && is_used(["AIUseInCombat", "AIUseOutOfCombat"])
-        && is_used(["AIUseOnGround", "AIUseInAir"])
+    let works = ["AIUseOnGround", "AIUseInAir"]
+        .iter()
+        .any(|key| ability.flag(key));
+    moves && works && is_used(ability, bot)
+}
+
+/// Tells whether a bot ever wants to use an ability without being hurt.
+pub(super) fn is_used(ability: &Settings, bot: &Settings) -> bool {
+    let places = ["AIUseInCombat", "AIUseOutOfCombat"];
+    bot.signed("UseAbilityFrequency") > 0.0 && places.iter().any(|key| ability.flag(key))
+}
+
+/// Tells whether an ability only works at some distances, at some angles or with some health.
+pub(super) fn is_limited(ability: &Settings) -> bool {
+    let number = |key| ability.number(key).unwrap_or_default();
+    let lowest = ["AIMinTargDist", "AIMinSelfHealth", "AIMinTargHealth"];
+    let health = ["AIMaxSelfHealth", "AIMaxTargHealth"];
+    number("AIMaxTargDist") < FARTHEST
+        || number("AIMaxTargFOV") < BEHIND
+        || lowest.iter().any(|key| number(key) > 0.0)
+        || health.iter().any(|key| number(key) < UNHURT)
+}
+
+/// Tells whether hits make a bot use an ability.
+pub(super) fn hurts(ability: &Settings) -> bool {
+    let ignored = ability.number("AIDamageReactionIgnoreChance");
+    ability.flag("AIDamageReaction") && ignored.unwrap_or_default() < 1.0
 }
 
 /// Returns where a dash leads, if the bot moves along its keys or does not.
@@ -54,10 +80,9 @@ fn heading(ability: &Settings, has_keys: bool) -> Heading {
 
 /// Returns the time from one dash to the next. With several charges, the time for a new one decides
 /// how many dashes there are, whatever the tries are.
-fn pause(ability: &Settings, bot: &Settings) -> Range {
+pub(super) fn pause(ability: &Settings, bot: &Settings) -> Range {
     let number = |key| ability.number(key).unwrap_or_default();
-    let step = bot.number("AbilityUseTimer").unwrap_or_default();
-    let step = step.max(SHORTEST_TRY);
+    let step = step(bot);
     let block = step * tries_after(number("AIReuseTimer"), step);
     let ready = block * tries_after(number("DelayAfterUse"), block);
     let charge = number("ChargeTimer");
@@ -70,10 +95,16 @@ fn pause(ability: &Settings, bot: &Settings) -> Range {
     Range::new(shortest, shortest + 2.0 * wait(bot, step))
 }
 
+/// Returns the time between two tries of a bot to use its abilities.
+pub(super) fn step(bot: &Settings) -> f64 {
+    let step = bot.number("AbilityUseTimer").unwrap_or_default();
+    step.max(SHORTEST_TRY)
+}
+
 /// Returns the mean time that a bot with this time between two tries does not want to use an ability
 /// that is ready. It waits for the rest of the time until it draws anew, and then for all draws
 /// against it. A draw lasts at least until the next try.
-fn wait(bot: &Settings, step: f64) -> f64 {
+pub(super) fn wait(bot: &Settings, step: f64) -> f64 {
     let chance = bot.signed("UseAbilityFrequency").min(1.0);
     let draw = bot.range("UseAbilityFreqMinTime", "UseAbilityFreqMaxTime");
     let draw = draw.mean().max(step);
@@ -151,16 +182,6 @@ fn dash(ability: &Settings, bot: &Settings, has_keys: bool) -> Dash {
 /// Says what the model cannot have of a dash, and whether that applies to the bot.
 fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> [(bool, &'static str); 8] {
     let number = |key| ability.number(key).unwrap_or_default();
-    let is_limited = number("AIMinTargDist") > 0.0
-        || number("AIMaxTargDist") < FARTHEST
-        || number("AIMaxTargFOV") < BEHIND
-        || ["AIMinSelfHealth", "AIMinTargHealth"]
-            .iter()
-            .any(|key| number(key) > 0.0)
-        || ["AIMaxSelfHealth", "AIMaxTargHealth"]
-            .iter()
-            .any(|key| number(key) < UNHURT);
-    let reacts = ability.flag("AIDamageReaction") && number("AIDamageReactionIgnoreChance") < 1.0;
     let rest = number("EndVelocityFactor") * dash.way / dash.time;
     let climbs = ability.flag("MainVelocityCanGoVertical") || ability.signed("UpVelocity") != 0.0;
     let turns = dash.heading == Heading::Moving && !ability.flag("LockDirectionForDuration");
@@ -172,12 +193,9 @@ fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> [(bool, &'static str); 8
             number("ChargesOnSpawn") > 1.0,
             "it has no extra dashes at the start",
         ),
+        (is_limited(ability), NO_LIMITS),
         (
-            is_limited,
-            "its limits for the distance, the angle and the health do not count",
-        ),
-        (
-            reacts && !bot.character.invincible,
+            hurts(ability) && !bot.character.invincible,
             "hits do not make it dash",
         ),
         (

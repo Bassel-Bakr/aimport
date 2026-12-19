@@ -72,6 +72,7 @@ pub(super) fn events(
                 names: [ON_HIT, effect],
                 chance,
                 power: None,
+                interval: None,
             });
         }
     }

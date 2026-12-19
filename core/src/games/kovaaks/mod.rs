@@ -9,6 +9,7 @@ use crate::report::Report;
 
 use format::{Document, Encoding, Line, Map, decode_text};
 
+mod boosts;
 mod crouching;
 mod dashes;
 pub mod format;

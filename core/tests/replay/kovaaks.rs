@@ -8,6 +8,7 @@ use aimport_core::games::kovaaks::format::decode_text;
 use serde_json::Value;
 
 use super::dashes;
+use super::keys;
 use super::shapes::mesh;
 use super::space::{Body, Turn, Vector, add, length, times};
 use super::world::{Person, Place, Projectile, Solid, Target, Weapon, World};
@@ -51,6 +52,9 @@ struct Layout {
     /// Other things that are not known.
     unknown: Vec<String>,
 }
+
+/// What is not compared if other bots push one that pushes itself up.
+const SHOVED: &str = "pushes up of a bot that others push, too";
 
 /// Length in centimetres of a mesh, and of a volume in which characters appear.
 const LENGTHS: [f64; 2] = [100.0, 200.0];
@@ -538,11 +542,38 @@ impl Judge<'_> {
             hovers: floats(character)
                 && (flag(bot, "StandStillUntilHurt") || !can_steer(character)),
             dashes: dashes::read(self.source, bot, character),
+            climber: keys::read(self.source, bot, character),
             hits: hits(damage),
             head_hits: hits(self.damage[1]),
             hit_points: points(number(top, "ScorePerHit") + per_damage * damage),
             kill_points: points(number(top, "ScorePerKill")),
         })
+    }
+
+    /// Tells whether a bot pushes others away that touch it.
+    fn shoves(&self, name: &str) -> bool {
+        let body = self.source.find("Bot Profile", name);
+        let body = body.and_then(|bot| bot.get("CharacterProfile"));
+        let body = body.and_then(|body| self.source.find("Character Profile", body));
+        let names = body.map_or_else(Vec::new, |body| list(body, "AbilityProfileNames"));
+        let names = names.iter().filter_map(|it| it.strip_suffix(".abilmelee"));
+        let mut melee = names.filter_map(|it| self.source.find("Melee Ability Profile", it));
+        melee.any(|it| {
+            let keys = ["FlatKnockbackHorizontal", "FlatKnockbackVertical"];
+            keys.iter().any(|key| number(it, key) != 0.0)
+        })
+    }
+
+    /// Forgets what moves the targets up and down if a bot that others push also pushes itself up,
+    /// because nothing here plays both. Returns whether there is such a bot.
+    fn forget_shoved(&self, targets: &mut [Target]) -> bool {
+        let pushes_itself = |it: &Target| it.climber.as_ref().is_some_and(|it| it.pushes_itself);
+        let is_shoved =
+            targets.iter().any(pushes_itself) && targets.iter().any(|it| self.shoves(&it.name));
+        if is_shoved {
+            targets.iter_mut().for_each(|it| it.climber = None);
+        }
+        is_shoved
     }
 
     /// Reads all bots. If all are helpers, they are targets.
@@ -681,7 +712,8 @@ pub fn read(file: &[u8]) -> Result<World, String> {
         damage,
         push: push(&source, damage[0]),
     };
-    let (targets, count) = judge.targets();
+    let (mut targets, count) = judge.targets();
+    let is_shoved = judge.forget_shoved(&mut targets);
     let mut world = World {
         starts: judge.starts(),
         count,
@@ -693,6 +725,9 @@ pub fn read(file: &[u8]) -> Result<World, String> {
         unknown_shapes: layout.unknown_shapes.into_iter().collect(),
         ..World::default()
     };
+    if is_shoved {
+        world.unknown.insert(SHOVED.to_owned());
+    }
     for target in targets {
         world.add_target(target);
     }

@@ -6,11 +6,14 @@
 use std::collections::BTreeMap;
 
 use aimport_core::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
-use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, Class, MAP, SCENARIO, WEAPON};
+use aimport_core::games::aimbeast::schema::{
+    BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON,
+};
 use aimport_core::games::{FileName, FindFile};
 
 use super::shapes::block;
 use super::space::{Turn, Vector};
+use super::tries;
 use super::world::{Dash, Heading, Person, Place, Projectile, Solid, Target, Weapon, World};
 
 /// Half the height of every player.
@@ -40,7 +43,7 @@ struct Transform {
 }
 
 /// The values of a file by their name.
-struct Records(BTreeMap<String, Value>);
+pub(super) struct Records(BTreeMap<String, Value>);
 
 impl Records {
     /// Reads a file.
@@ -61,7 +64,7 @@ impl Records {
     }
 
     /// Returns a number, or another one if the file does not have it.
-    fn number(&self, name: &str, other: f64) -> f64 {
+    pub(super) fn number(&self, name: &str, other: f64) -> f64 {
         match self.0.get(name) {
             Some(Value::Float(number)) => f64::from(*number),
             Some(Value::Int(number)) => f64::from(*number),
@@ -70,12 +73,12 @@ impl Records {
     }
 
     /// Returns a switch.
-    fn flag(&self, name: &str) -> bool {
+    pub(super) fn flag(&self, name: &str) -> bool {
         matches!(self.0.get(name), Some(Value::Bool(true)))
     }
 
     /// Returns a text.
-    fn text(&self, name: &str) -> String {
+    pub(super) fn text(&self, name: &str) -> String {
         match self.0.get(name) {
             Some(Value::Str(text)) => text.to_string(),
             _ => String::new(),
@@ -290,6 +293,7 @@ fn target(
         hovers: gravity == 0.0
             && (!bot.flag("EnableBotMovement?") || bot.number("AirControl", 1.0) == 0.0),
         dashes: blink(bot).into_iter().collect(),
+        climber: None,
         hits: hits[usize::from(only_head)],
         head_hits: hits[1],
         hit_points: if only_head || body == 0.0 { head } else { body },
@@ -323,7 +327,8 @@ fn add_targets(
             half: [0.0; 3],
             spread: [0.0; 3],
         });
-        let target = target(scenario, name, &bot, shot, places.collect());
+        let mut target = target(scenario, name, &bot, shot, places.collect());
+        target.climber = tries::read(&bot, |name| Records::find(name, &MOVEMENT, files));
         world.add_target(target);
     }
 }

@@ -21,17 +21,53 @@ const USES: usize = 600;
 const TRIES: usize = 20_000_000;
 
 /// How often a bot wants to use its abilities.
-struct Wish {
+#[derive(Debug, Clone)]
+pub(super) struct Wish {
     /// Time from one try to the next.
-    step: f64,
+    pub(super) step: f64,
     /// Share of the draws after which it wants to.
-    chance: f64,
+    pub(super) chance: f64,
     /// Shortest and longest time until it draws anew.
     change: [f64; 2],
 }
 
+impl Wish {
+    /// Reads the settings of a bot.
+    pub(super) fn read(bot: &Settings) -> Self {
+        Self {
+            step: number_or(bot, "AbilityUseTimer", 0.1).max(FRAME),
+            chance: number_or(bot, "UseAbilityFrequency", 1.0),
+            change: [
+                number_or(bot, "UseAbilityFreqMinTime", 0.3),
+                number_or(bot, "UseAbilityFreqMaxTime", 0.6),
+            ],
+        }
+    }
+}
+
+/// Whether a bot wants to use its abilities now.
+#[derive(Debug, Default)]
+pub(super) struct Mood {
+    /// Whether it does.
+    wants: bool,
+    /// When it draws anew.
+    next_draw: f64,
+}
+
+impl Mood {
+    /// Makes all draws until now, and tells whether the bot wants to use its abilities.
+    pub(super) fn wants(&mut self, now: f64, wish: &Wish, draws: &mut Draws) -> bool {
+        while self.next_draw <= now {
+            self.wants = draws.next() < wish.chance;
+            self.next_draw += draws.between(wish.change).max(FRAME);
+        }
+        self.wants
+    }
+}
+
 /// How often an ability is ready.
-struct Ability {
+#[derive(Debug, Clone)]
+pub(super) struct Ability {
     /// Most charges that it can have.
     charges: f64,
     /// Time until a charge is back.
@@ -42,12 +78,58 @@ struct Ability {
     block: f64,
 }
 
+/// Whether an ability is ready now.
+#[derive(Debug)]
+pub(super) struct Stock {
+    /// Charges that are there.
+    charges: f64,
+    /// Time after which the next try may come.
+    next_try: f64,
+    /// Time after which it is ready again.
+    next_use: f64,
+}
+
+impl Stock {
+    /// Returns the stock of a new bot, with all charges.
+    pub(super) fn new(ability: &Ability) -> Self {
+        Self {
+            charges: ability.charges,
+            next_try: -1.0,
+            next_use: -1.0,
+        }
+    }
+
+    /// Brings the charges back that come in some time.
+    pub(super) fn fill(&mut self, ability: &Ability, time: f64) {
+        self.charges = (self.charges + time / ability.charge.max(TINY)).min(ability.charges);
+    }
+
+    /// Tries to use the ability, and tells whether that worked.
+    pub(super) fn is_used(&mut self, ability: &Ability, now: f64) -> bool {
+        if now <= self.next_try + TINY {
+            return false;
+        }
+        self.next_try = now + ability.block;
+        if self.charges < 1.0 - TINY || now <= self.next_use + TINY {
+            return false;
+        }
+        self.next_use = now + ability.delay;
+        self.charges -= 1.0;
+        true
+    }
+}
+
 /// Numbers from 0 to 1 that look random but are the same each time.
-struct Draws(u64);
+pub(super) struct Draws(pub(super) u64);
 
 impl Draws {
+    /// Returns a number between two ends, or the first one if the second is lower.
+    pub(super) fn between(&mut self, [min, max]: [f64; 2]) -> f64 {
+        min + (max - min).max(0.0) * self.next()
+    }
+
     /// Returns the next number.
-    fn next(&mut self) -> f64 {
+    pub(super) fn next(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mixed = (self.0 ^ (self.0 >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -56,30 +138,38 @@ impl Draws {
 }
 
 impl Ability {
+    /// Returns the ability without any time between two uses.
+    pub(super) fn without_pause(&self) -> Self {
+        Self {
+            charge: 0.0,
+            delay: 0.0,
+            block: 0.0,
+            ..self.clone()
+        }
+    }
+
+    /// Reads the settings of an ability.
+    pub(super) fn read(ability: &Settings) -> Self {
+        Self {
+            charges: number_or(ability, "MaxCharges", 1.0).max(1.0),
+            charge: number(ability, "ChargeTimer"),
+            delay: number(ability, "DelayAfterUse"),
+            block: number(ability, "AIReuseTimer"),
+        }
+    }
+
     /// Plays the tries of a bot and returns the mean time between two uses, or none if it does not
     /// use the ability often enough to tell.
     fn mean_pause(&self, wish: &Wish) -> Option<f64> {
         let mut draws = Draws(0);
-        let (mut charges, mut wants) = (self.charges, false);
-        let [mut next_draw, mut next_try, mut next_use] = [0.0, -1.0, -1.0];
+        let (mut mood, mut stock) = (Mood::default(), Stock::new(self));
         let mut uses = Vec::new();
         for index in 0..TRIES {
             let now = index as f64 * wish.step;
-            charges = (charges + wish.step / self.charge.max(TINY)).min(self.charges);
-            while next_draw <= now {
-                wants = draws.next() < wish.chance;
-                let [min, max] = wish.change;
-                next_draw += (min + (max - min).max(0.0) * draws.next()).max(FRAME);
-            }
-            if !wants || now <= next_try + TINY {
+            stock.fill(self, wish.step);
+            if !mood.wants(now, wish, &mut draws) || !stock.is_used(self, now) {
                 continue;
             }
-            next_try = now + self.block;
-            if charges < 1.0 - TINY || now <= next_use + TINY {
-                continue;
-            }
-            next_use = now + self.delay;
-            charges -= 1.0;
             uses.push(now);
             if uses.len() > USES {
                 let first = uses[USES / 3];
@@ -91,7 +181,7 @@ impl Ability {
 }
 
 /// Reads a number, or another one if the setting is not there.
-fn number_or(settings: &Settings, key: &str, other: f64) -> f64 {
+pub(super) fn number_or(settings: &Settings, key: &str, other: f64) -> f64 {
     if settings.contains_key(key) {
         number(settings, key)
     } else {
@@ -120,30 +210,30 @@ fn states(source: &Source, bot: &Settings, character: &Settings) -> [bool; 2] {
     [!floats(character), floats(character) || jumps]
 }
 
-/// Reads the dashes that a bot makes again and again without being hurt. One against its keys is
-/// something else, and so is one that only lasts a moment.
-pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Vec<Dash> {
-    let wish = Wish {
-        step: number_or(bot, "AbilityUseTimer", 0.1).max(FRAME),
-        chance: number_or(bot, "UseAbilityFrequency", 1.0),
-        change: [
-            number_or(bot, "UseAbilityFreqMinTime", 0.3),
-            number_or(bot, "UseAbilityFreqMaxTime", 0.6),
-        ],
-    };
-    let states = states(source, bot, character);
-    let has_keys = has_keys(source, bot);
+/// Returns the movement abilities of a character that its bots use.
+pub(super) fn abilities<'a>(
+    source: &'a Source,
+    character: &'a Settings,
+) -> impl Iterator<Item = &'a Settings> {
     let names = list(character, "AbilityProfileNames").into_iter();
     let names = names.filter_map(|name| name.strip_suffix(".abilmov"));
     let abilities = names.filter_map(|name| source.find("Movement Ability Profile", name));
-    let abilities = abilities.filter(|it| {
-        let places = ["AIUseOnGround", "AIUseInAir"].map(|key| flag(it, key));
+    abilities.filter(|it| {
         let is_used = ["AIUseInCombat", "AIUseOutOfCombat"].map(|key| flag(it, key));
         is_used != [false; 2]
-            && places
-                .iter()
-                .zip(states)
-                .any(|(used, is_there)| *used && is_there)
+    })
+}
+
+/// Reads the dashes that a bot makes again and again without being hurt. One against its keys is
+/// something else, and so is one that only lasts a moment.
+pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Vec<Dash> {
+    let wish = Wish::read(bot);
+    let states = states(source, bot, character);
+    let has_keys = has_keys(source, bot);
+    let abilities = abilities(source, character).filter(|it| {
+        let places = ["AIUseOnGround", "AIUseInAir"].map(|key| flag(it, key));
+        let mut places = places.iter().zip(states);
+        places.any(|(used, is_there)| *used && is_there)
     });
     let dashes = abilities.filter_map(|it| {
         let [speed, time] = ["MainVelocity", "AbilityDuration"].map(|key| number(it, key));
@@ -151,12 +241,6 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Vec<Dash> 
         if speed * time == 0.0 || wish.chance <= 0.0 || is_along && speed < 0.0 {
             return None;
         }
-        let ability = Ability {
-            charges: number_or(it, "MaxCharges", 1.0).max(1.0),
-            charge: number(it, "ChargeTimer"),
-            delay: number(it, "DelayAfterUse"),
-            block: number(it, "AIReuseTimer"),
-        };
         Some(Dash {
             heading: match (is_along && has_keys, speed > 0.0) {
                 (true, _) => Heading::Moving,
@@ -165,7 +249,7 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Vec<Dash> 
             },
             way: (speed * time).abs(),
             time,
-            pause: ability.mean_pause(&wish)?,
+            pause: Ability::read(it).mean_pause(&wish)?,
         })
     });
     dashes.collect()

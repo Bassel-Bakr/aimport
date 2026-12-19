@@ -197,6 +197,9 @@ fn without_helpers<'a>(
         for pattern in &bot.value.patterns {
             report.add_value(pattern, None, &[HELPER]);
         }
+        if let Some(boost) = &bot.value.boost {
+            report.add_value(boost, None, &[HELPER]);
+        }
         if let Some(dash) = &bot.value.dash {
             report.add_value(dash, None, &[HELPER]);
         }
@@ -279,6 +282,10 @@ fn write_bot(
     }
     let name = parts.add(&BOT, name, &BOT_RECORDS, records)?;
     let target = format!("{name}.{}", BOT.extension);
+    if let Some(boost) = &bot.value.boost {
+        let losses: Vec<_> = movement::boost_losses(&boost.value, &bot.value).collect();
+        report.add_value(boost, Some(target.clone()), &losses);
+    }
     if let Some(dash) = dash {
         let losses: Vec<_> = blinks::losses(&dash.value, &bot.value).collect();
         report.add_value(dash, Some(target.clone()), &losses);
