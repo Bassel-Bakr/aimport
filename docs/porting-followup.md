@@ -1524,3 +1524,40 @@ has no cubes in it. Blocks other than cubes are checked in `core/tests/replay/sh
 
 **Origin of movement.** The middle of the body, in both games. C-018 says where it appears, C-021 where
 the eyes of the player are, and C-012 which way is forward for a bot.
+
+## C-034: Pushes up of bots
+
+**KovaaKs [read in the code of 3.9.10, not run].** A movement ability whose `AbilityDuration` is 0 is one
+push: `UpVelocity` up, and `MainVelocity` along the keys or the view. The bot tries it like a dash
+(C-031), so after `AbilityUseTimer`, with `UseAbilityFrequency`, and when the ability is ready. 45
+installed scenarios have a target that pushes itself up by a timer, 35 of them only up and 10 also along.
+Until now, the conversion left that out.
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt`). An event with the trigger TIMER and the effect JUMP lets a bot
+jump with a power of its own after each `EventInterval_1` to `EventIntervalMax_1`, but only on the
+ground. From `GameVersion` 2.2 on, a movement profile has `JumpTimer` to `JumpTimerMax` for jumps off the
+ground, and `InAirJumpTimer` to `InAirJumpTimerMax` for those in the air (L1068-1070, L6405-6410). No
+installed file has the last three keys.
+
+**Conversion from the ground, only up (`AIUseInAir` false, `MainVelocity` 0).** An event with its own
+timer does it, so changes of the movement profile do not disturb it, and the jumps keep their own speed.
+After an event, a bot has no jumps in the air. So bots with those (9 files) use their own jumps for the
+pushes, with both timers. 36 installed scenarios change. Take-offs per minute and the share of time on
+the floor, played by the replay:
+
+| Target | Before | Now | KovaaKs |
+|---|---|---|---|
+| Ground Tracking Flicker 3/4 | 0, 100% | 11.1, 82% | 11.5, 81% |
+| Overwatch 2 and Houston Outlaws, Ground Tracking | 0, 100% | 23.1, 80% | the same |
+| Smoothbot Voltaic | 14.0, 24% | 18.5, 3% | 18.3, 1% |
+| SmoothBot Perfected | 15.9, 24% | 19.2, 3% | 20.7, 1% |
+| VT AirStrafe Advanced (with a jetpack) | 12.5, 5% | 12.7, 3% | 38.6, 12% |
+| 1w2ts Pasu Perfected (with a jetpack) | 0.9, 0% | 0.9, 0% | 27.0, 7% |
+
+**Still different.** 18 targets that also have a jetpack fly much too high, as before. Aimbeast's jetpack
+never runs out of fuel, starts without a jump, and cuts off pushes that are faster than its top speed.
+KovaaKs played with such a jetpack gives the values of Aimbeast, so this is the whole difference.
+
+**Not converted yet.** Pushes in the air or along, for example in LDDH Fixed (2500 cm/s up and 400 along,
+at most every 10 s, only once it was hurt) and Skeet Tracking. A leap of Aimbeast could do that. No
+installed Aimbeast bot uses one.
