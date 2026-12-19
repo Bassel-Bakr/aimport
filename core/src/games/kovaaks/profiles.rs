@@ -205,13 +205,9 @@ impl<'a> Profiles<'a> {
         let number = |key| profile.number(key).unwrap_or_default();
         let shots = |key| number(key) / number("AmmoPerShot").max(1.0);
         let reach = number("MaxHitscanRange");
-        let recoil = Recoil {
-            up: profile.range("MinRecoilUp", "MaxRecoilUp"),
-            sideways: profile.range("MinRecoilHoriz", "MaxRecoilHoriz"),
-            returns: profile.flag("RecoilAutoReset"),
-        };
-        let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
         let pause = number("TimeBetweenShots");
+        let recoil = recoil(profile, pause);
+        let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
         let growths = |keys: [&str; 2]| keys.map(|key| Growth::read(profile.text(key)));
         let angles =
             |growths: &[Growth; 2]| growths.each_ref().map(|it| it.last(pause, PLAYED_FRAME));
@@ -848,6 +844,20 @@ fn upward(profile: &Settings) -> Option<Swing> {
         pause: Range::default(),
     });
     turns(profile).or(by_chance)
+}
+
+/// Reads the recoil of a weapon with this time between its shots. A new shot drops what is left of
+/// the last kick.
+fn recoil(profile: &Settings, pause: f64) -> Recoil {
+    let peak = profile.number("TimeToRecoilPeak").unwrap_or_default();
+    let share = if peak > pause { pause / peak } else { 1.0 };
+    Recoil {
+        up: profile.range("MinRecoilUp", "MaxRecoilUp").times(share),
+        sideways: profile
+            .range("MinRecoilHoriz", "MaxRecoilHoriz")
+            .times(share),
+        returns: profile.flag("RecoilAutoReset"),
+    }
 }
 
 /// Reads the damage of a bullet.

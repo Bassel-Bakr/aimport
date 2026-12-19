@@ -135,14 +135,11 @@ fn recoil_turns_the_view() {
 #[test]
 fn recoil_adds_up() {
     let cut = Known {
-        reason: "a new shot drops what is left of the last kick",
+        reason: "a new shot stops the way back of the last kick, but with the installed weapons \
+                 only if the player clicks as fast as they can shoot",
         has: |row| {
-            let back = if row.text("RecoilAutoReset") == "true" {
-                row.number("TimeToRecoilReset")
-            } else {
-                0.0
-            };
-            row.number("TimeBetweenShots") < row.number("TimeToRecoilPeak") + back
+            let whole = row.number("TimeToRecoilPeak") + row.number("TimeToRecoilReset");
+            row.text("RecoilAutoReset") == "true" && row.number("TimeBetweenShots") < whole
         },
     };
     Table::read("c005_recoil_shots").check(&[cut], 0, |row| {

@@ -2301,6 +2301,24 @@ fn spread_and_recoil_are_converted() {
     files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
 }
 
+/// A new shot drops what is left of the last kick, so a weapon with fast shots only gets a part of
+/// each.
+#[test]
+fn fast_shots_cut_off_the_recoil() {
+    let recoil = "MinRecoilUp=1\nMaxRecoilUp=1.6\nMinRecoilHoriz=-0.5\nMaxRecoilHoriz=0.8";
+    for (pause, peak, share) in [(0.1, 0.4, 0.25), (0.4, 0.1, 1.0), (0.1, 0.0, 1.0)] {
+        let time = format!("TimeBetweenShots={pause}\nTimeToRecoilPeak={peak}");
+        let files = convert_with("Gun", &format!("{recoil}\n{time}"));
+        let expected = [
+            ("MinRecoilVerticalStrength", float(share)),
+            ("MaxRecoilVerticalStrength", float(1.6 * share)),
+            ("MinRecoilHorizontalStrength", float(-0.5 * share)),
+            ("MaxRecoilHorizontalStrength", float(0.8 * share)),
+        ];
+        files.assert_records("Box - Gun.weap", &expected);
+    }
+}
+
 /// A spread has the angle that is left after many shots without a break: each one adds the first
 /// number, and each second takes the second one away, between the other two. At the largest angle,
 /// nothing is taken away in the first 240th of a second after a shot. Numbers that are not usable
