@@ -940,8 +940,18 @@ takes back exactly this height. A head makes the body lower inside the same caps
 then at the head. For a ball, the height is the larger of `MainBBHeight` and `2 * MainBBRadius`. The
 offset, fixed or random, goes along the axes of the map. The rotation and the scale of a spawn point
 change neither the offset nor the place, only where the body looks. The game's own functions gave this in
-the builds 3.9.10 and 3.9.16. A `SpawnVolume` chooses a place in its turned box first, and that function
-was not run **[unresolved]**.
+the builds 3.9.10 and 3.9.16.
+
+**Volumes [confirmed]** (`FUN_1412c10f0`, 0x14111be00 in 3.9.16). A `SpawnVolume` chooses a place in its
+box, which is scaled and then turned. The offset is added afterwards along the axes of the map, then
+`MainBBHeight`. The size of the box, 100 cm to each side times the scale, comes from a Blueprint and was
+not checked **[unresolved]**.
+
+**Whom a point is for [confirmed]** (`FUN_1412bfd00`, 0x14111aa10 in 3.9.16). An empty
+`PermittedCharacterProfiles` means everyone. Otherwise it is split at commas only, empty parts are
+dropped, and one part must equal the whole name of the character. Spaces at the ends count, and upper and
+lower case are the same for A to Z. A text of only commas is for nobody. Nothing on the way from the file
+trims a name.
 
 **Seen in the game** on 2026-12-19, with conversions that took the point for the middle of the body: the
 player fell by 164 to 166 cm (170 to 172 expected) in 1 WALL 6 TARGETS and GRIDSHOT 3X3, and targets without
@@ -954,8 +964,9 @@ LINEAR CLICK), and bots from KovaaKs were too low in Aimbeast. Where KovaaKs put
 a block is not known **[unresolved]**. In four scenarios, the player of Aimbeast does not fit between the
 ground and the ceiling, which the report says. The box of random distances is no longer turned with the
 spawn point, which moved the places of 81 scenarios. If a turned volume also has random distances, one
-box is put around both, which is up to 63 cm too large (CatClick Medium, cA x-axis flick). In Aimbeast, a
-random height goes straight up, also from a tilted point.
+box is put around both, which reaches up to 111 cm too far at the corners in CatClick Medium and 75 cm in
+cA x-axis flick, the only two installed scenarios with this. In Aimbeast, a random height goes straight
+up, also from a tilted point.
 
 ## C-019: Hits that put bullets back
 
