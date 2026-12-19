@@ -1079,6 +1079,38 @@ fn flight_is_converted() {
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
 }
 
+/// Every bot takes new directions in the air, and a flying one has all of its acceleration
+/// there. Reading the new files gives bots that move the same way. One that floats with all of
+/// its acceleration is the same as one that flies at one height.
+#[test]
+fn movement_in_the_air_is_converted() {
+    for (body, dodge, control, flies) in [
+        ("", "", 0.25, false),
+        ("AirControl=0.5", "JumpFrequency=0.5", 0.5, false),
+        ("HasJetpack=true", "JumpFrequency=0.5", 0.25, false),
+        ("Gravity=0", "", 0.25, false),
+        ("Gravity=0\nAirControl=1", "", 1.0, true),
+        ("IsFlyer=true", "", 1.0, true),
+        ("IsFlyer=true\nAirControl=0", "", 1.0, true),
+    ] {
+        let body = format!("Acceleration=3000\n{body}");
+        let sections = with(&with(PROFILES, "Body", &body), "Dodge", dodge);
+        let expected = [
+            ("ForceMaxAirAcceleration?", flag(true)),
+            ("AirControl", float(control)),
+            ("MovementAcceleration", float(3000.0)),
+        ];
+        convert("", &sections).assert_records("Box - A.bot", &expected);
+        let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
+        let found = read_back(&text).bots.value.kinds.remove(0).profile;
+        let movement = found.expect("the bot is there").value.character.movement;
+        let numbers = [movement.air_control, movement.acceleration];
+        assert_eq!(numbers, [f64::from(control), 3000.0], "{body}");
+        assert_eq!(movement.flight.is_some(), flies, "{body}");
+        assert!(!movement.keeps_direction, "{body}");
+    }
+}
+
 /// A bot decides after each interval whether its jetpack is on, so it starts by
 /// this chance, and stops by the opposite one. Its fuel, its delay and a jump from
 /// the ground are lost.

@@ -19,7 +19,7 @@ pub(super) fn text(text: &str) -> Value {
 }
 
 /// Returns the records that a scenario needs, all others missing.
-fn needed() -> Vec<Named> {
+pub(super) fn needed() -> Vec<Named> {
     vec![
         ("CharacterProfile", text("Me")),
         ("TimeScale", Value::Float(1.0)),

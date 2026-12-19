@@ -12,6 +12,7 @@
 
 use super::shared;
 use crate::games::aimbeast::characters::{first_weapon, merged_bullets};
+use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::movement::time_in_air;
 use crate::games::aimbeast::parts::{NamedValue, number};
 use crate::model::profiles::{Bot, Knockback, Range, Weapon};
@@ -112,7 +113,10 @@ pub(super) fn bot_records(
         return Vec::new();
     }
     reasons.push(FREE);
-    vec![("AirControl", number(FULL_CONTROL))]
+    vec![
+        ("AirControl", number(FULL_CONTROL)),
+        ("ForceMaxAirAcceleration?", Value::Bool(true)),
+    ]
 }
 
 /// Tells whether a bot moves and never leaves the ground by itself. Without any pattern, it

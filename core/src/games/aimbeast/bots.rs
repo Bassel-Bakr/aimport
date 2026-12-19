@@ -348,7 +348,8 @@ fn health_records(character: &Character) -> Vec<NamedValue> {
 }
 
 /// Returns the records for what moves or stops a bot, besides its speed. Nothing pulls
-/// down a flying one.
+/// down a flying one. Any bot keeps its last direction in the air unless
+/// `ForceMaxAirAcceleration?` is on (docs/porting-followup.md, C-012).
 fn physics_records(movement: &Movement) -> Vec<NamedValue> {
     let floats = movement.floats();
     let gravity = if floats { 0.0 } else { movement.gravity };
@@ -363,7 +364,7 @@ fn physics_records(movement: &Movement) -> Vec<NamedValue> {
         ("GravityScale", number(gravity)),
         (
             "ForceMaxAirAcceleration?",
-            Value::Bool(movement.flight.is_some()),
+            Value::Bool(!movement.keeps_direction),
         ),
     ];
     if let Some(speed) = movement.fall_speed {

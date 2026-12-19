@@ -3,11 +3,12 @@
 
 use std::cell::RefCell;
 
-use super::aimbeast_to_kovaaks::{Named, convert_with, encode, text, value};
+use super::aimbeast_to_kovaaks::{Named, convert_with, encode, needed, text, value};
 use super::*;
 use crate::games::FileName;
-use crate::games::aimbeast::format::{StructArray, Tag, TagValue, Value};
-use crate::games::aimbeast::schema::CLASSES;
+use crate::games::aimbeast::Aimbeast;
+use crate::games::aimbeast::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
+use crate::games::aimbeast::schema::{BOT, CLASSES, SCENARIO};
 use crate::games::kovaaks::format::{Document, Line, Map};
 
 /// A file that a scenario needs: its name with the extension, and its records.
@@ -84,17 +85,35 @@ impl New {
     }
 }
 
+/// Writes the file with a name, if it is one of these.
+fn find_file(files: &[File], name: &FileName) -> Option<Vec<u8>> {
+    let name = name.to_string();
+    let (_, records) = files.iter().find(|(file, _)| *file == name)?;
+    let mut classes = CLASSES.iter();
+    let class = classes.find(|class| name.ends_with(&format!(".{}", class.extension)))?;
+    Some(encode(class, records.clone()))
+}
+
 /// Converts a scenario with some changed records and some files.
 fn convert(changes: &[Named], files: &[File]) -> New {
-    let find_file = |name: &FileName| {
-        let name = name.to_string();
-        let (_, records) = files.iter().find(|(file, _)| *file == name)?;
-        let mut classes = CLASSES.iter();
-        let class = classes.find(|class| name.ends_with(&format!(".{}", class.extension)))?;
-        Some(encode(class, records.clone()))
-    };
-    let (document, report) = convert_with(changes, &find_file);
+    let (document, report) = convert_with(changes, &|name: &FileName| find_file(files, name));
     New { document, report }
+}
+
+/// Converts a scenario with one bot and some files to the same game, and returns the value of a
+/// record of the new bot.
+fn convert_to_itself(files: &[File], key: &str) -> Value {
+    let find_file = |name: &FileName| find_file(files, name);
+    let scenario = encode(&SCENARIO, needed());
+    let result = crate::convert::convert(&Aimbeast, &Aimbeast, &scenario, "File", &find_file);
+    let (new, _) = result.expect("the needed records are there");
+    let mut parts = new.parts.iter();
+    let bot = parts.find(|part| part.extension == BOT.extension);
+    let bot = Container::read(&bot.expect("the bot is there").content);
+    let bot = SaveObject::decode(&bot.expect("the new file is valid").payload, &BOT);
+    let mut records = bot.expect("the new file is valid").records.into_iter();
+    let record = records.find(|record| record.name.to_string() == key);
+    record.expect("the record is there").value
 }
 
 /// Converts a scenario with one bot.
@@ -738,6 +757,7 @@ fn convert_jetpack([interval, duration]: [[f32; 2]; 2], [starts, stops]: [f32; 2
         ("Fly System", text("JETPACK")),
         ("GravityScale", number(1.0)),
         ("AirControl", number(0.5)),
+        ("ForceMaxAirAcceleration?", flag(true)),
         ("JetpackTimeToFullForce", number(0.0)),
         ("JetpackActivationIntervalMin", number(interval[0])),
         ("JetpackActivationIntervalMax", number(interval[1])),
@@ -1244,6 +1264,141 @@ fn flight_is_converted() {
     event.assert_source("A.bot", Outcome::Approximated, "up and down is an estimate");
     let second = "A.bot: TIMER, FLY UP/DOWN";
     event.assert_source(second, Outcome::NotConverted, "not converted yet");
+}
+
+/// Returns the records of a bot that moves to both sides with this gravity and this control
+/// in the air, and that may take new directions there.
+fn steering(gravity: f32, control: f32, steers: bool) -> Vec<Named> {
+    let records = [
+        ("BotType", text("BOX")),
+        ("GravityScale", number(gravity)),
+        ("JumpVelocity", number(230.0)),
+        ("AirControl", number(control)),
+        ("MovementAcceleration", number(4000.0)),
+        ("ForceMaxAirAcceleration?", flag(steers)),
+    ];
+    change(moving(&["Slow"]), &records)
+}
+
+/// A body that floats only has a part of its acceleration, which does not count for a flight
+/// here. One that walks below its target has all of it.
+#[test]
+fn control_in_the_air_is_converted() {
+    let flies = ("Fly System", text("V2 (LMP)"));
+    let keeps = ("KeepSpawnHeightFromGround?", flag(true));
+    let on_ground = ("SpawnInAir?", flag(false));
+    for (bot, changes, [is_flyer, control, acceleration]) in [
+        (
+            steering(0.0, 0.25, true),
+            vec![],
+            ["false", "0.25", "4000.0"],
+        ),
+        (steering(0.0, 1.0, true), vec![], ["true", "1.0", "4000.0"]),
+        (
+            steering(0.0, 0.0, false),
+            vec![],
+            ["false", "0.0", "4000.0"],
+        ),
+        (steering(1.0, 0.5, true), vec![], ["false", "0.5", "4000.0"]),
+        (
+            steering(0.0, 0.25, true),
+            vec![flies.clone()],
+            ["true", "1.0", "1000.0"],
+        ),
+        (
+            steering(1.0, 0.0, false),
+            vec![flies.clone()],
+            ["true", "1.0", "4000.0"],
+        ),
+        (
+            steering(1.0, 0.0, false),
+            vec![keeps.clone(), on_ground.clone()],
+            ["true", "1.0", "4000.0"],
+        ),
+        (
+            steering(1.0, 0.0, false),
+            vec![keeps, on_ground, flies],
+            ["true", "1.0", "4000.0"],
+        ),
+    ] {
+        let files = [
+            ("A.bot", change(bot, &changes)),
+            ("Slow.lmp", strafes([1.0; 2], [1.0; 2])),
+        ];
+        let new = convert(&[], &files);
+        let expected = [
+            ("IsFlyer", is_flyer),
+            ("AirControl", control),
+            ("Acceleration", acceleration),
+        ];
+        new.assert_profile("Character", "A", &expected);
+        new.assert_source("A.bot", Outcome::Converted, "");
+    }
+}
+
+/// A jetpack only changes the control in the air if it has its own one.
+#[test]
+fn control_with_a_jetpack_is_converted() {
+    for (has_own, expected) in [(false, "0.5"), (true, "0.75")] {
+        let jetpack = [
+            ("Fly System", text("JETPACK")),
+            ("JetpackOverrideAirControl", flag(has_own)),
+            ("JetpackAirControl", number(0.75)),
+        ];
+        let new = convert_bot(change(steering(1.0, 0.5, true), &jetpack));
+        let expected = [
+            ("AirControl", "0.5"),
+            ("JetpackAirControlWithThrust", expected),
+        ];
+        new.assert_profile("Character", "A", &expected);
+    }
+}
+
+/// A bot that keeps its last direction in the air takes new ones there after the conversion,
+/// which only matters if it is there and can move to a side.
+#[test]
+fn lost_directions_in_the_air_are_reported() {
+    let jumps = ("CanJump?", flag(true));
+    for (bot, pattern, is_lost) in [
+        (steering(0.0, 0.5, false), None, true),
+        (steering(0.0, 0.5, true), None, false),
+        (steering(0.0, 0.0, false), None, false),
+        (steering(1.0, 0.5, false), None, false),
+        (steering(1.0, 0.5, false), Some(jumps.clone()), true),
+        (steering(1.0, 0.5, true), Some(jumps.clone()), false),
+        (steering(1.0, 0.0, false), Some(jumps), false),
+    ] {
+        let mut slow = strafes([1.0; 2], [1.0; 2]);
+        slow.extend(pattern);
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", slow)]);
+        let (outcome, reason) = if is_lost {
+            let reason = "it also takes new directions in the air";
+            (Outcome::Approximated, reason)
+        } else {
+            (Outcome::Converted, "")
+        };
+        new.assert_source("A.bot", outcome, reason);
+    }
+}
+
+/// Between two files of the same game, a bot that keeps its last direction in the air still
+/// does. Only one that walks and that hits lift off the ground must turn around there.
+#[test]
+fn kept_directions_stay_the_same() {
+    for (knockback, steers) in [(0.0, false), (2.0, true)] {
+        let weapon = vec![
+            ("BodyDamage", number(8.0)),
+            ("GroundKnockback", number(knockback)),
+        ];
+        let bot = change(steering(1.0, 0.0, false), &[("Health", number(100.0))]);
+        let files = [
+            ("LG.weap", weapon),
+            ("A.bot", bot),
+            ("Slow.lmp", strafes([1.0; 2], [1.0; 2])),
+        ];
+        let found = convert_to_itself(&files, "ForceMaxAirAcceleration?");
+        assert_eq!(found, flag(steers), "{knockback}");
+    }
 }
 
 /// The delay of the scenario is the one of every bot, but not if they spawn at

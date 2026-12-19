@@ -496,8 +496,10 @@ fn hitbox(profile: &Settings) -> Hitbox {
 }
 
 /// Reads how a character moves. One that cannot jump off the ground has no jumps in the air
-/// either.
+/// either, and a flying one has all of its acceleration whatever its control in the air is
+/// (docs/porting-followup.md, C-002).
 fn movement(profile: &Settings) -> Movement {
+    let flies = profile.flag("IsFlyer");
     let number = |key| profile.number(key).unwrap_or_default();
     let old_jump = profile.number("JumpVelocity");
     let jump_speed = old_jump.unwrap_or_else(|| number("JumpVelocityMax"));
@@ -513,14 +515,15 @@ fn movement(profile: &Settings) -> Movement {
         friction: number("Friction"),
         braking_friction: number("BrakingFrictionFactor"),
         braking_deceleration: number("BrakingDeceleration"),
-        air_control: number("AirControl"),
+        air_control: if flies { 1.0 } else { number("AirControl") },
+        keeps_direction: false,
         gravity: number("Gravity"),
         jump_speed,
         air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed > 0.0),
         keeps_jumping: profile.flag("CanPogoJump"),
         fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
         step_height: number("StepUpHeight"),
-        flight: profile.flag("IsFlyer").then(|| Flight {
+        flight: flies.then(|| Flight {
             up_speed: number("FlightVelocityUp"),
             down_speed: number("FlightVelocityDown"),
             up_acceleration: number("FlightAccelUp"),

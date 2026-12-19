@@ -125,8 +125,10 @@ pub struct Movement {
     pub braking_friction: f64,
     /// Deceleration while stopping.
     pub braking_deceleration: f64,
-    /// Share of the acceleration that is left in the air.
+    /// Share of the acceleration that is left in the air, which is all of it if it flies.
     pub air_control: f64,
+    /// Whether it keeps its last direction while it is in the air, whatever its pattern is.
+    pub keeps_direction: bool,
     /// Gravity, where 1 is normal.
     pub gravity: f64,
     /// Upward speed at the start of a jump.

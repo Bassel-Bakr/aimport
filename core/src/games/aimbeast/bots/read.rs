@@ -349,10 +349,11 @@ fn regeneration(profile: &Profile, health: f64) -> f64 {
     0.0
 }
 
-/// Reads what moves or stops a bot. Some bots walk like the player, and those
-/// whose target stays above the ground float.
+/// Reads what moves or stops a bot. Some bots walk like the player. Those whose target stays
+/// above the ground float, but their body below it moves as well as on the ground. Any other one
+/// only takes new directions in the air if its file says so (docs/porting-followup.md, C-012).
 fn physics(profile: &Profile, rules: &Rules) -> Movement {
-    let is_forced = profile.flag("ForceMaxAirAcceleration?");
+    let stays_up = stays_up(profile);
     let own = Movement {
         speed: profile.number("MovementSpeed"),
         directions: Directions::default(),
@@ -361,12 +362,13 @@ fn physics(profile: &Profile, rules: &Rules) -> Movement {
         friction: profile.number("GroundFriction"),
         braking_friction: profile.number("BrakingFriction"),
         braking_deceleration: profile.number("BrakingDeceleration"),
-        air_control: if is_forced {
+        air_control: if stays_up {
             1.0
         } else {
             profile.number("AirControl")
         },
-        gravity: if stays_up(profile) {
+        keeps_direction: !stays_up && !profile.flag("ForceMaxAirAcceleration?"),
+        gravity: if stays_up {
             0.0
         } else {
             profile.number("GravityScale") * rules.gravity

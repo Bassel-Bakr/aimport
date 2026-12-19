@@ -33,6 +33,10 @@ const NO_HEAD: &str = "only hits on the head count in the source, but this bot h
 const ONE_PART: &str = "KovaaKs has one number for ahead and back, so how far it moves that way \
                         while it moves sideways is a mean";
 
+/// Reason for a bot that keeps its last direction while it is in the air.
+const TURNS: &str =
+    "it also takes new directions in the air, where it keeps its last one in the source";
+
 /// The bots of a new scenario.
 pub(super) struct NewBots {
     /// Name of each kind of bots.
@@ -158,6 +162,21 @@ fn parts_in_use(bot: &Bot) -> Vec<(f64, f64)> {
     parts.collect()
 }
 
+/// Tells whether a bot that keeps its last direction in the air gets new ones there, because it
+/// moves to a side, ahead or back with any of its patterns while it floats, jumps or uses its
+/// jetpack.
+fn turns_in_air(bot: &Bot) -> bool {
+    let movement = &bot.character.movement;
+    let with_jetpack = movement.jetpack.map_or(0.0, |jetpack| jetpack.air_control);
+    let can_move = movement.air_control.max(with_jetpack) > 0.0;
+    let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+    let turns = patterns.any(|pattern| {
+        let is_in_air = movement.floats() || pattern.jumps.is_some();
+        is_in_air && (pattern.sideways.is_some() || pattern.forward.is_some())
+    });
+    movement.keeps_direction && can_move && turns
+}
+
 /// Returns the number that gives a character the mean of its speeds ahead or back, and
 /// sideways, from how far it moves for each part sideways and how often it does.
 fn forward_part(parts: &[(f64, f64)]) -> f64 {
@@ -230,6 +249,7 @@ pub(super) fn write_bots(
         if only_headshots && !has_head {
             reasons.push(NO_HEAD);
         }
+        reasons.extend(turns_in_air(&bot.value).then_some(TURNS));
         let mut parts = parts_in_use(&bot.value);
         reasons.extend(part_reason(&parts));
         if parts.is_empty() {

@@ -110,9 +110,8 @@ pub(in crate::games::aimbeast) fn read(
     let own_jumps = jumps::read(&tries, &mut events, movement, caveats);
     let vertical = vertical(bot, movement, &events, files, caveats);
     if let Some(vertical) = &vertical {
-        movement.gravity = 0.0;
-        movement.flight = Some(vertical.flight);
-    } else if movement.gravity == 0.0 && bot.flag("ForceMaxAirAcceleration?") {
+        fly(bot, movement, vertical.flight);
+    } else if flies_level(movement) {
         movement.flight = Some(Flight {
             up_speed: movement.speed,
             down_speed: movement.speed,
@@ -149,6 +148,26 @@ pub(in crate::games::aimbeast) fn read(
         }
     }
     found
+}
+
+/// Lets a bot fly up and down. In the game, only its target does, and its body stays below. A
+/// body that floats has a share of its acceleration, and any other one walks with all of it and
+/// takes every new direction.
+fn fly(bot: &Profile, movement: &mut Movement, flight: Flight) {
+    if movement.gravity == 0.0 && bot.flag("SpawnInAir?") {
+        movement.acceleration *= movement.air_control;
+    } else {
+        movement.keeps_direction = false;
+    }
+    movement.air_control = 1.0;
+    movement.gravity = 0.0;
+    movement.flight = Some(flight);
+}
+
+/// Tells whether a bot that stays at its height moves there like one that flies: with all of its
+/// acceleration and in every new direction.
+fn flies_level(movement: &Movement) -> bool {
+    movement.floats() && movement.air_control == 1.0 && !movement.keeps_direction
 }
 
 /// Reads the movement profiles that a bot uses, and how it tries to jump with each. They only
