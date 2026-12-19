@@ -263,6 +263,7 @@ fn brush(surface: Surface, mesh: &str, placement: &Placement, surfaces: &str) ->
         Surface::Glass => "FullClip",
         Surface::CharacterClip => "Clip",
         Surface::ShotClip => "WeaponClip",
+        Surface::Scenery => "DefaultNoCollision",
     };
     json!({
         "location": vector(placement.position),
@@ -473,6 +474,7 @@ mod tests {
             (Surface::Glass, "FullClip"),
             (Surface::CharacterClip, "Clip"),
             (Surface::ShotClip, "WeaponClip"),
+            (Surface::Scenery, "DefaultNoCollision"),
         ];
         for (surface, name) in surfaces {
             let ball = Solid {

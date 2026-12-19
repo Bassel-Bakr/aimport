@@ -32,6 +32,8 @@ pub struct World {
 pub struct Solid {
     /// Its shape in the map.
     pub body: Body,
+    /// Number of its block.
+    pub block: usize,
     /// Kind and mesh of its block.
     pub name: String,
     /// Whether everybody sees it.
@@ -157,7 +159,7 @@ impl World {
         &self,
         eye: Vector,
         direction: Vector,
-        is_wanted: fn(&Solid) -> bool,
+        is_wanted: impl Fn(&Solid) -> bool,
     ) -> Option<(f64, &Solid)> {
         let solids = self.solids.iter().filter(|solid| is_wanted(solid));
         let hits = solids.filter_map(|solid| Some((solid.body.enter(eye, direction)?, solid)));

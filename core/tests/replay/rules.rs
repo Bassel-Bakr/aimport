@@ -1,8 +1,10 @@
 //! What a player notices in a conversion, and which of it is fine. Nothing is fine because the
 //! report mentions it. Every reason here has its own check and its own limit.
 
+use std::collections::BTreeSet;
+
 use super::aimbeast;
-use super::space::{Vector, directions, sub};
+use super::space::{Vector, directions, length, sub, times};
 use super::world::{Person, Place, Rest, Solid, Target, World};
 
 /// Something in which a conversion differs from its source.
@@ -49,6 +51,9 @@ const NEAR: f64 = 30.0;
 /// have flat sides here and edges are never the same.
 const SAME_VIEW: f64 = 0.01;
 
+/// Room in centimetres that a target needs behind its middle.
+const TARGET: f64 = 60.0;
+
 /// Largest share by which numbers that mean the same may differ.
 const SAME_NUMBER: f64 = 0.02;
 
@@ -57,6 +62,9 @@ pub const VIEW: &str = "the player sees something else";
 
 /// Name of the difference that only comes from blocks without collision.
 pub const DECORATION: &str = "blocks that stop nothing are gone";
+
+/// Name of the difference in what stops shots.
+pub const LINES: &str = "something new stops shots at a target";
 
 /// Name of the difference in the height of the eyes.
 pub const EYES: &str = "the eyes are at another height";
@@ -124,7 +132,36 @@ fn judge_start(before: &World, after: &World, start: &Person) -> Vec<Finding> {
     }
     found.extend(judge_eyes(before, after, source, rests));
     found.extend(judge_view(before, after, rests[1].eyes));
+    found.extend(judge_lines(before, after, rests[1].eyes));
     found
+}
+
+/// Returns the length of the way to each place of the targets after the conversion, its direction,
+/// and whether a shot gets there in the source.
+fn lines<'a>(
+    before: &'a World,
+    after: &'a World,
+    eyes: Vector,
+) -> impl Iterator<Item = (f64, Vector, bool)> + 'a {
+    let targets = after.targets.iter().filter(|it| !it.is_helper);
+    let ways = targets.flat_map(move |it| it.places.iter().map(move |it| sub(it.middle, eyes)));
+    ways.map(move |way| {
+        let far = length(way);
+        let direction = times(way, 1.0 / far.max(SAME_PLACE));
+        let hit = before.first(eyes, direction, |solid| solid.stops_shots);
+        let is_free = hit.is_none_or(|(way, _)| way >= far - SAME_PLACE);
+        (far, direction, is_free)
+    })
+}
+
+/// Finds a target that shots reach in the source, but not after the conversion.
+fn judge_lines(before: &World, after: &World, eyes: Vector) -> Option<Finding> {
+    let mut lines = lines(before, after, eyes).filter(|(_, _, is_free)| *is_free);
+    lines.find_map(|(far, direction, _)| {
+        let (way, solid) = after.first(eyes, direction, |solid| solid.stops_shots)?;
+        let detail = format!("{} at {way:.0} of {far:.0} cm", solid.name);
+        (way < far - SAME_PLACE).then(|| Finding::wrong(LINES, detail))
+    })
 }
 
 /// Compares the height of the eyes once the player no longer falls.
@@ -185,18 +222,43 @@ fn is_decoration(solid: &Solid) -> bool {
     solid.is_seen && !solid.stops_bodies && !solid.stops_shots
 }
 
+/// Finds the blocks that are only there to be seen, and that would stop shots at a target of the
+/// conversion if they were solid. Every block that is seen in Aimbeast is solid. If shots reach no
+/// target at the start, the targets come into sight later, so any line counts then.
+fn blocks_in_the_way(before: &World, after: &World, eyes: Vector) -> BTreeSet<usize> {
+    let mut lines: Vec<_> = lines(before, after, eyes).collect();
+    if lines.iter().any(|(_, _, is_free)| *is_free) {
+        lines.retain(|(_, _, is_free)| *is_free);
+    }
+    let is_crossed = |solid: &&Solid| {
+        lines.iter().any(|(far, direction, _)| {
+            let way = solid.body.enter(eyes, *direction);
+            way.is_some_and(|way| way < far + TARGET)
+        })
+    };
+    let solids = before.solids.iter().filter(|solid| is_decoration(solid));
+    solids.filter(is_crossed).map(|solid| solid.block).collect()
+}
+
 /// Compares what is seen from the same eyes.
 fn judge_view(before: &World, after: &World, eyes: Vector) -> Option<Finding> {
     let (share, detail) = compare_views(before, after, eyes, |solid| solid.is_seen);
     if share <= SAME_VIEW {
         return None;
     }
+    let in_the_way = blocks_in_the_way(before, after, eyes);
     let (rest, _) = compare_views(before, after, eyes, |solid| {
-        solid.is_seen && !is_decoration(solid)
+        solid.is_seen && !(is_decoration(solid) && in_the_way.contains(&solid.block))
     });
+    let is_fine = rest <= SAME_VIEW;
+    let reason = "they would stop shots at the targets";
     Some(Finding {
-        name: if rest <= SAME_VIEW { DECORATION } else { VIEW },
-        reason: before.solids.is_empty().then_some(NEW_FLOOR),
+        name: if is_fine { DECORATION } else { VIEW },
+        reason: if is_fine {
+            Some(reason)
+        } else {
+            before.solids.is_empty().then_some(NEW_FLOOR)
+        },
         detail,
     })
 }
@@ -206,10 +268,10 @@ fn compare_views(
     before: &World,
     after: &World,
     eyes: Vector,
-    is_seen: fn(&Solid) -> bool,
+    is_seen: impl Fn(&Solid) -> bool,
 ) -> (f64, String) {
     let views = directions(RAYS).into_iter().map(|direction| {
-        let [old, new] = [before, after].map(|world| world.first(eyes, direction, is_seen));
+        let [old, new] = [before, after].map(|world| world.first(eyes, direction, &is_seen));
         match (old, new) {
             (None, None) => None,
             (Some((far, solid)), None) => Some(format!("no {} at {far:.0} cm", solid.name)),

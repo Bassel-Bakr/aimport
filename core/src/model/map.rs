@@ -83,6 +83,8 @@ pub enum Surface {
     CharacterClip,
     /// Only shots.
     ShotClip,
+    /// Only looks, so everybody sees it and nothing hits it.
+    Scenery,
 }
 
 /// A place where the player appears.
@@ -213,7 +215,12 @@ impl Solid {
 impl Surface {
     /// Tells whether characters cannot pass.
     pub fn stops_characters(self) -> bool {
-        self != Self::ShotClip
+        !matches!(self, Self::ShotClip | Self::Scenery)
+    }
+
+    /// Tells whether shots cannot pass.
+    pub fn stops_shots(self) -> bool {
+        !matches!(self, Self::CharacterClip | Self::Scenery)
     }
 }
 
@@ -242,15 +249,11 @@ impl Map {
     /// Returns everything that stops characters.
     pub fn obstacles(&self) -> Obstacles {
         let solids = self.solids.iter();
-        let solids = solids.filter(|solid| solid.surface.stops_characters());
-        let bodies = solids.flat_map(Solid::bodies);
-        Obstacles {
-            bodies: bodies.map(|corners| Body::new(&corners)).collect(),
-        }
+        Obstacles::new(solids.filter(|solid| solid.surface.stops_characters()))
     }
 }
 
-/// Everything that stops characters, ready to be searched.
+/// Some solids, ready to be searched.
 #[derive(Debug, Default)]
 pub struct Obstacles {
     /// The convex bodies that it consists of.
@@ -302,9 +305,76 @@ impl Body {
         }
         (heights.min <= heights.max).then_some(heights)
     }
+
+    /// Tells whether a point is in the box around the body, or nearly.
+    fn is_near(&self, point: Point) -> bool {
+        let [low, high] = [point - self.low, self.high - point].map(Point::axes);
+        low.iter().chain(&high).all(|distance| *distance >= -TOUCH)
+    }
+
+    /// Tells whether a point is in the body.
+    fn contains(&self, point: Point) -> bool {
+        let mut sides = self.sides.iter();
+        self.is_near(point) && sides.all(|(normal, distance)| normal.dot(point) <= *distance)
+    }
+
+    /// Returns how far a point is from the body in a direction, unless it is inside.
+    fn way(&self, from: Point, direction: Point) -> Option<f64> {
+        let mut way = Range::new(f64::NEG_INFINITY, f64::INFINITY);
+        for (normal, distance) in &self.sides {
+            let left = distance - normal.dot(from);
+            let speed = normal.dot(direction);
+            if speed.abs() < ROUNDING {
+                if left < 0.0 {
+                    return None;
+                }
+            } else if speed < 0.0 {
+                way.min = way.min.max(left / speed);
+            } else {
+                way.max = way.max.min(left / speed);
+            }
+        }
+        let is_hit = way.min > 0.0 && way.min <= way.max + ROUNDING;
+        (is_hit && self.is_near(from + direction * way.min)).then_some(way.min)
+    }
+
+    /// Tells whether one flat side has all points in front of it.
+    fn is_behind(&self, points: &[Point]) -> bool {
+        self.sides.iter().any(|(normal, distance)| {
+            let mut points = points.iter();
+            points.all(|point| normal.dot(*point) >= distance - TOUCH)
+        })
+    }
 }
 
 impl Obstacles {
+    /// Collects some solids.
+    pub fn new<'a>(solids: impl IntoIterator<Item = &'a Solid>) -> Self {
+        let bodies = solids.into_iter().flat_map(Solid::bodies);
+        Self {
+            bodies: bodies.map(|corners| Body::new(&corners)).collect(),
+        }
+    }
+
+    /// Returns how far a point can move in a direction of length 1 until it gets into something.
+    /// What it is already in does not count.
+    pub fn way(&self, from: Point, direction: Point) -> Option<f64> {
+        let ways = self.bodies.iter();
+        let ways = ways.filter_map(|body| body.way(from, direction));
+        ways.min_by(f64::total_cmp)
+    }
+
+    /// Tells whether something is around a point.
+    pub fn contains(&self, point: Point) -> bool {
+        self.bodies.iter().any(|body| body.contains(point))
+    }
+
+    /// Tells whether everything has a flat side with all points in front of it, so that nobody who
+    /// only gets to these points and between them touches anything.
+    pub fn is_behind(&self, points: &[Point]) -> bool {
+        self.bodies.iter().all(|body| body.is_behind(points))
+    }
+
     /// Returns the heights at which something is above or below a point, with
     /// the lowest first. Touching bodies count as one.
     pub fn column(&self, x: f64, y: f64) -> Vec<Range> {
@@ -406,6 +476,42 @@ mod tests {
         assert_column(&ramp, [1075.0, 10.0], &[[0.0, 5.0]]);
         ramp.solids[0].surface = Surface::ShotClip;
         assert_column(&ramp, [925.0, 10.0], &[]);
+    }
+
+    /// A straight way ends at the nearest solid that the point is not in, and only points around
+    /// which something is are in it.
+    #[test]
+    fn ways_end_at_solids() {
+        let mut two = map(Shape::Box, Rotation::from_degrees(0.0, 0.0, 90.0));
+        let mut far = two.solids[0].clone();
+        far.position.x = 2000.0;
+        two.solids.push(far);
+        let obstacles = two.obstacles();
+        let way = |x, y, forward| {
+            let found = obstacles.way(Point::new(x, y, 20.0), Point::new(forward, 0.0, 0.0));
+            found.map(f64::round)
+        };
+        assert_eq!(way(0.0, 0.0, 1.0), Some(950.0));
+        assert_eq!(way(0.0, 110.0, 1.0), None);
+        assert_eq!(way(1000.0, 0.0, 1.0), Some(950.0));
+        assert_eq!(way(1500.0, 0.0, -1.0), Some(450.0));
+        assert_eq!(way(0.0, 0.0, -1.0), None);
+        assert!(obstacles.contains(Point::new(2040.0, 90.0, 30.0)));
+        assert!(!obstacles.contains(Point::new(2060.0, 90.0, 30.0)));
+    }
+
+    /// Something is behind some points if they are all on the outer side of one of its sides, which
+    /// may touch it.
+    #[test]
+    fn solids_are_behind_points() {
+        let obstacles = map(Shape::Box, Rotation::default()).obstacles();
+        let [before, above, beyond] =
+            [[0.0, 20.0], [1000.0, 40.0], [2000.0, 20.0]].map(|[x, z]| Point::new(x, 0.0, z));
+        assert!(obstacles.is_behind(&[before]));
+        assert!(obstacles.is_behind(&[above, Point::new(0.0, 0.0, 41.0)]));
+        assert!(!obstacles.is_behind(&[before, above]));
+        assert!(!obstacles.is_behind(&[before, beyond]));
+        assert!(!obstacles.is_behind(&[Point::new(1000.0, 0.0, 20.0)]));
     }
 
     /// Solids that touch count as one, and others are in their order.

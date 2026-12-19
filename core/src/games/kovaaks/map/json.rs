@@ -96,7 +96,7 @@ fn add_brush(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'st
         "FullClip" => Surface::Glass,
         "Clip" => Surface::CharacterClip,
         "WeaponClip" => Surface::ShotClip,
-        "DefaultNoCollision" => return Err("it stops nothing, so it is only for decoration"),
+        "DefaultNoCollision" => Surface::Scenery,
         _ => return Err(UNKNOWN),
     };
     let mut placement = placement(object).ok_or(UNUSABLE)?;
@@ -196,6 +196,7 @@ mod tests {
             ("FullClip", Surface::Glass),
             ("Clip", Surface::CharacterClip),
             ("WeaponClip", Surface::ShotClip),
+            ("DefaultNoCollision", Surface::Scenery),
         ] {
             let layout = read_object(&brush(name, "10.0, 20.0, 30.0", "1.0, 2.0, 4.0", ""));
             assert_eq!(layout.solids.len(), 1, "{:?}", layout.left_out);
@@ -249,10 +250,7 @@ mod tests {
                 r#""type":"prop","name":"Tree","EnableCollision":true"#,
                 "does not know",
             ),
-            (
-                r#""type":"brush","name":"DefaultNoCollision""#,
-                "stops nothing",
-            ),
+            (r#""type":"brush","name":"Water""#, "does not know"),
             (r#""type":"brush","name":"Default","mesh":"Cube""#, "usable"),
             (&brush("Default", "1.0, nan, 1.0", one, ""), "usable"),
             (&brush("Default", one, "1.0, 1.0, -1.0", ""), "usable"),

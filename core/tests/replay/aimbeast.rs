@@ -125,7 +125,8 @@ impl Records {
     }
 }
 
-/// Adds the blocks of a map. Everybody sees the objects, and nobody sees the others.
+/// Adds the blocks of a map. Everybody sees the objects. Nobody sees the others, and shots pass
+/// them (docs/porting-followup.md, C-010).
 fn add_blocks(world: &mut World, map: &Records) {
     for (list, is_seen) in [("Objects", true), ("InvisibleWalls", false)] {
         let places = map.transforms(&format!("{list}Transform"));
@@ -136,14 +137,16 @@ fn add_blocks(world: &mut World, map: &Records) {
                 world.unknown_shapes.insert(format!("block {name}"));
                 continue;
             };
+            let block = world.solids.last().map_or(0, |last| last.block + 1);
             let bodies = bodies.iter();
             let bodies = bodies.map(|body| body.placed(at.scale, &at.turn, at.place));
             world.solids.extend(bodies.map(|body| Solid {
                 body,
+                block,
                 name: format!("{list} {name}"),
                 is_seen,
                 stops_bodies: true,
-                stops_shots: true,
+                stops_shots: is_seen,
             }));
         }
     }

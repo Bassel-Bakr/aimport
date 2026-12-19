@@ -418,14 +418,14 @@ fn raise(spawn: &mut Spawn, half: f64, obstacles: &Obstacles, reasons: &mut Vec<
 
 /// Tests for the places of the player and the bots.
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::model::Sourced;
     use crate::model::map::SpawnGroup;
     use crate::model::profiles::{Bot, Character, Hitbox, Movement, Shape};
 
     /// Builds a character that cannot walk and falls, unless its gravity is 0.
-    fn character(height: f64, gravity: f64) -> Character {
+    pub fn character(height: f64, gravity: f64) -> Character {
         Character {
             name: String::new(),
             hitbox: Hitbox {
@@ -522,7 +522,7 @@ mod tests {
     }
 
     /// Builds a kind of bots that fall or float.
-    fn kind(name: &str, gravity: f64) -> BotKind {
+    pub fn kind(name: &str, gravity: f64) -> BotKind {
         let bot = Bot {
             character: character(100.0, gravity),
             patterns: Vec::new(),

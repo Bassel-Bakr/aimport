@@ -1,7 +1,7 @@
 //! Compares where the player starts in a scenario and in its conversion.
 
 use aimport_core::model::Scenario;
-use aimport_core::model::map::{Map, Obstacles, Spawn};
+use aimport_core::model::map::{Map, Obstacles, Spawn, Surface};
 use aimport_core::model::profiles::{Character, Range};
 use aimport_core::model::space::Point;
 
@@ -12,6 +12,10 @@ const NEAR: f64 = 2.5;
 /// Largest distance in centimetres that the eyes of a player who cannot walk may be lower on the
 /// ground than in the source.
 const LOWEST: f64 = 10.0;
+
+/// Largest distance in centimetres above the ground of the source at which the player may stand on
+/// a visible block that stops nothing there.
+const THICKEST: f64 = 10.0;
 
 /// How deep in centimetres a body may be in a block because numbers are rounded.
 pub const TOUCH: f64 = 1.0;
@@ -130,6 +134,18 @@ pub fn eyes(before: &Scenario, after: &Scenario) -> Option<[Point; 2]> {
     place(before, after).map(|places| places.map(|placed| placed.eyes()))
 }
 
+/// Tells whether the player of a conversion, who would fall like this in the source, stands on a
+/// thin block there that everybody sees and that stops nothing. All visible blocks are solid in
+/// Aimbeast.
+fn on_scenery([first, last]: &[Placed; 2], on_old_map: &Start) -> bool {
+    let solids = first.map.solids.iter();
+    let solids =
+        solids.filter(|it| it.surface.stops_characters() || it.surface == Surface::Scenery);
+    let start = Start::new(last.spawn.position, last.player, &Obstacles::new(solids));
+    let is_fine = |fall: Option<f64>, most| fall.is_some_and(|fall| fall <= most);
+    is_fine(on_old_map.fall, THICKEST) && is_fine(start.fall, NEAR)
+}
+
 /// Compares the start of the player in a conversion to the source, if both have a place: the
 /// height of the feet above the ground, or the height of the eyes of a player who floats or cannot
 /// walk. Only the size of the new body may change that, because it has to be on the ground of the
@@ -163,6 +179,8 @@ pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static st
         Some("is moved out of a block")
     } else if step > 0.0 && stands {
         Some("is higher to stand on the ground")
+    } else if step > 0.0 && falls_little && on_scenery(&places, &on_old_map) {
+        Some("is higher to stand on a thin block that stops nothing in the source")
     } else if only_looks && !new.movement.floats() && (-LOWEST..0.0).contains(&step) {
         Some("has the eyes a little lower to stand on the ground")
     } else if step < 0.0 && is_near(last.gap) {

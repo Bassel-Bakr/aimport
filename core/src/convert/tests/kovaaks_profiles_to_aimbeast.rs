@@ -369,6 +369,27 @@ fn falling_balls_keep_their_height() {
     }
 }
 
+/// The report mentions visible blocks that stop nothing if they are gone or if somebody can get to
+/// them. The first one here is between the player and the bot, and the other one is beside them.
+#[test]
+fn visible_blocks_that_stop_nothing_are_reported() {
+    let still = with(PROFILES, "Me", "MaxSpeed=0");
+    let points = [spawn_point(1, 0, 100), spawn_point(2, 1000, 100)].join(",");
+    for (right, reason) in [
+        (-50, "stop shots at the bots"),
+        (500, "somebody can get to"),
+    ] {
+        let block = format!(
+            r#"{{"type":"brush","name":"DefaultNoCollision","mesh":"Cube",
+            "rotation":"0.0, 0.0, 0.0","location":"500.0, {right}.0, 0.0","scale":"1.0, 1.0, 5.0"}}"#
+        );
+        let files = convert_text(&place_text(&still, &format!("{block},{points}")));
+        let found = entries(&files.report, "[Map Data]");
+        let mentions = found.iter().filter(|(_, reasons)| reasons.contains(reason));
+        assert_eq!(mentions.count(), 1, "{right} in {}", files.report);
+    }
+}
+
 /// A bot never falls faster than in the source. A player does, which only matters
 /// for one that can walk off something and fall.
 #[test]

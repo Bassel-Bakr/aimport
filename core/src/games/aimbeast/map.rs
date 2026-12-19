@@ -15,11 +15,13 @@ use crate::model::space::{Point, Rotation};
 use crate::model::{Scenario, Sourced};
 use crate::report::Report;
 use blocks::{Block, INVISIBLE, build};
+use scenery::{Changes, settle};
 use spawns::{Points, place_bots, place_player};
 
 mod blocks;
 mod meshes;
 pub(super) mod read;
+mod scenery;
 mod spawns;
 
 pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER, Room};
@@ -88,10 +90,11 @@ pub(super) fn write(
         });
     };
     let mut reasons = Vec::new();
-    let map = with_ground(&geometry.value, &mut reasons);
+    let player = model.player.as_ref().map(|player| &player.value);
+    let (map, changes) = settle(&geometry.value, player, &bots.kinds);
+    let map = with_ground(map, &mut reasons);
     let (walls, mut invisible) = blocks(&map);
     let obstacles = obstacles(&map, &invisible);
-    let player = model.player.as_ref().map(|player| &player.value);
     let (player, ground) = place_player(player, &map, &obstacles, &mut reasons);
     invisible.extend(ground);
     let (points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
@@ -108,7 +111,7 @@ pub(super) fn write(
         MAP.extension, counts[0], counts[1], counts[2]
     );
     report.add_value(geometry, Some(target), &reasons);
-    report_surfaces(geometry, report);
+    report_surfaces(geometry, &changes, report);
     Ok(NewMap {
         name,
         groups,
@@ -117,8 +120,7 @@ pub(super) fn write(
 }
 
 /// Returns the map with a ground if it has nothing solid.
-fn with_ground(map: &Map, reasons: &mut Vec<&'static str>) -> Map {
-    let mut map = map.clone();
+fn with_ground(mut map: Map, reasons: &mut Vec<&'static str>) -> Map {
     if map.solids.is_empty() {
         reasons.push("there is nothing solid in the map, so it gets a plain floor");
         map.solids.push(box_solid(
@@ -141,14 +143,15 @@ fn box_solid(position: Point, size: Point, surface: Surface) -> Solid {
     }
 }
 
-/// Builds the visible and the invisible blocks of a map.
+/// Builds the visible and the invisible blocks of a map, in which nothing visible is left that
+/// stops nothing.
 fn blocks(map: &Map) -> (Vec<Block>, Vec<Block>) {
     let (mut walls, mut invisible) = (Vec::new(), Vec::new());
     for solid in &map.solids {
         match solid.surface {
             Surface::Wall => walls.extend(build(solid)),
             Surface::Glass | Surface::CharacterClip => invisible.extend(build(solid)),
-            Surface::ShotClip => {}
+            Surface::ShotClip | Surface::Scenery => {}
         }
     }
     (walls, invisible)
@@ -169,8 +172,9 @@ fn obstacles(map: &Map, invisible: &[Block]) -> Obstacles {
     map.obstacles()
 }
 
-/// Reports the solids that the game has nothing equal for.
-fn report_surfaces(geometry: &Sourced<Map>, report: &mut Report) {
+/// Reports the solids that the game has nothing equal for, with what became of those that stop
+/// nothing.
+fn report_surfaces(geometry: &Sourced<Map>, changes: &Changes, report: &mut Report) {
     let solids = geometry.value.solids.iter();
     let count = |surface| solids.clone().filter(|s| s.surface == surface).count();
     let glass = count(Surface::Glass);
@@ -184,6 +188,23 @@ fn report_surfaces(geometry: &Sourced<Map>, report: &mut Report) {
         let target = format!("{clips} walls that only stop shots are left out");
         let reason = "Aimbeast has no walls that only stop shots";
         report.add_value(geometry, Some(target), &[reason]);
+    }
+    for (count, change, reason) in [
+        (
+            changes.reached,
+            "are solid",
+            "everything visible in Aimbeast is solid, and somebody can get to these",
+        ),
+        (
+            changes.left_out,
+            "are left out",
+            "everything visible in Aimbeast is solid, and these would stop shots at the bots",
+        ),
+    ] {
+        if count > 0 {
+            let target = format!("{count} visible blocks that stop nothing {change}");
+            report.add_value(geometry, Some(target), &[reason]);
+        }
     }
     let is_rebuilt = |solid: &&Solid| {
         matches!(solid.surface, Surface::Glass | Surface::CharacterClip) && build(solid).len() > 1

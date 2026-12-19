@@ -168,8 +168,10 @@ impl Layout {
     /// Adds the parts of a brush.
     fn add(&mut self, [name, mesh]: [&str; 2], bodies: impl Iterator<Item = Body>) {
         let [is_seen, stops_bodies, stops_shots] = surface(name).unwrap_or_default();
+        let block = self.solids.last().map_or(0, |last| last.block + 1);
         self.solids.extend(bodies.map(|body| Solid {
             body,
+            block,
             name: format!("{name} {mesh}"),
             is_seen,
             stops_bodies,

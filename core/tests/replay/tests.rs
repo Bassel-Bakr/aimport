@@ -78,12 +78,27 @@ fn convert(from: &str, source: &NewScenario, to: &str) -> NewScenario {
 /// Returns the small scenario and its conversion to Aimbeast.
 #[track_caller]
 fn to_aimbeast() -> [NewScenario; 2] {
+    with_conversion(&scenario())
+}
+
+/// Returns a scenario and its conversion to Aimbeast.
+#[track_caller]
+fn with_conversion(text: &str) -> [NewScenario; 2] {
     let source = NewScenario {
-        content: scenario().into_bytes(),
+        content: text.as_bytes().to_vec(),
         parts: Vec::new(),
     };
     let new = convert("sce", &source, "scen");
     [source, new]
+}
+
+/// Returns the small scenario with a wall across the player's way that is this far ahead. Its name
+/// is one of those of brushes.
+fn with_wall(name: &str, ahead: f64) -> String {
+    let place = format!("{ahead:.1}, -400.0, 0.0");
+    let cube = r#""mesh":"Cube""#;
+    let wall = object("brush", name, [&place, "0.1, 8.0, 6.0"], cube);
+    scenario().replacen("\"objects\":[", &format!("\"objects\":[{wall},"), 1)
 }
 
 /// Changes the records of an Aimbeast file.
@@ -228,6 +243,25 @@ fn missing_bullets_are_noticed() {
     assert_mistakes(&compare("scen", [&new, &back]), &[]);
     let empty = replace(&back, "AmmoReloadedOnKill=6", "AmmoReloadedOnKill=0");
     assert_mistakes(&compare("scen", [&new, &empty]), &[rules::BULLETS]);
+}
+
+/// A wall that stops nothing is kept, unless it would stop shots. Anything else is noticed.
+#[test]
+fn walls_that_stop_nothing_are_noticed() {
+    let name = "DefaultNoCollision";
+    for ahead in [-900.0, 900.0] {
+        let [source, new] = with_conversion(&with_wall(name, ahead));
+        let outcome = compare("sce", [&source, &new]);
+        assert!(outcome.findings.is_empty(), "{:?}", outcome.findings);
+        let [_, without] = to_aimbeast();
+        assert_mistakes(&compare("sce", [&source, &without]), &[rules::VIEW]);
+    }
+    let [source, new] = with_conversion(&with_wall(name, 400.0));
+    let outcome = compare("sce", [&source, &new]);
+    assert_mistakes(&outcome, &[]);
+    assert_eq!(outcome.findings.len(), 1, "{:?}", outcome.findings);
+    let [_, solid] = with_conversion(&with_wall("Default", 400.0));
+    assert_mistakes(&compare("sce", [&source, &solid]), &[rules::LINES]);
 }
 
 /// A new mistake fails the check of all scenarios, and so does a known one that is gone.
