@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::Finding;
+use super::rules::{DASH, Finding};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -39,7 +39,16 @@ pub static TO_AIMBEAST: Limits = Limits {
 
 /// What is accepted from Aimbeast to KovaaKs. Today, the share of what is unchecked is 0.087.
 pub static TO_KOVAAKS: Limits = Limits {
-    known: &[],
+    known: &[Known {
+        cause: "bots of KovaaKs do not dash yet",
+        findings: &[DASH],
+        scenarios: &[
+            "GROUND BENCHMARK",
+            "GROUND DEMONIC",
+            "PASU TRACK XYZ (EZ) - RANKED",
+            "RTH HARD 15S",
+        ],
+    }],
     unchecked: &[("", 0.15)],
 };
 

@@ -720,6 +720,7 @@ pub(super) mod tests {
             free_radius: 0.0,
             is_helper: false,
             pushes: Vec::new(),
+            dash: None,
             scores: true,
         };
         BotKind {

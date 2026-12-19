@@ -111,6 +111,7 @@ fn plain_bot(name: &str) -> Bot {
         free_radius: 0.0,
         is_helper: false,
         pushes: Vec::new(),
+        dash: None,
         scores: true,
     }
 }
@@ -282,6 +283,9 @@ pub(super) fn write_bots(
         let name = sections.add(&BOT, &kind.name, pairs);
         let target = format!("{}, {}", show(&BOT, &name), show(&CHARACTER, &character));
         report.add_value(&bot, Some(target), &reasons);
+        if let Some(dash) = &bot.value.dash {
+            report.add_value(dash, None, &["it does not dash yet"]);
+        }
         new.names.push(name);
         new.bodies.push(Body {
             bot: kind.name.clone(),

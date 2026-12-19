@@ -4,11 +4,13 @@
 use std::collections::BTreeSet;
 
 use super::format::{Line, Section};
-use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
+use super::kinds::{
+    ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON,
+};
 use super::map::{distance_to_body, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
-use super::{HEALTH_STEP, OUT_OF_REACH, crouching};
+use super::{HEALTH_STEP, OUT_OF_REACH, crouching, dashes};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, Flight, Head, Held,
     Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push,
@@ -24,14 +26,14 @@ const FRAME: f64 = 0.02;
 
 /// Shortest time in seconds between two tries of a bot to use an ability, because it only
 /// tries once in a frame.
-const SHORTEST_TRY: f64 = 0.01;
+pub(super) const SHORTEST_TRY: f64 = 0.01;
 
 /// Time in seconds of one frame in the game. Players decide about it, and many who train to aim have
 /// a screen for 240 frames in a second.
 const PLAYED_FRAME: f64 = 1.0 / 240.0;
 
 /// Share of the time between two tries that only comes from rounded numbers.
-const ROUNDING: f64 = 1e-6;
+pub(super) const ROUNDING: f64 = 1e-6;
 
 /// Seconds of fuel that last for a whole run.
 const ENDLESS: f64 = 100.0;
@@ -368,14 +370,16 @@ impl<'a> Profiles<'a> {
         let key = "InvincibleBots";
         let invincible = top.sourced(top.flag(key) || body.value.flag(key), &[key]);
         let mut character = character(body_name, &body.value, invincible.value);
-        let patterns = self.patterns(&found, &body.value, &mut character);
+        let abilities = self.movement_abilities(&found, &body.value);
+        let needs_keys = dashes::needs_keys(&abilities, profile);
+        let patterns = self.patterns(&found, &body.value, &mut character, needs_keys);
         let is_mate = is_mate(top, self, name);
         let teams = ["PlayerTeam", "BotTeams"];
         let teams = top.sourced((), if is_mate { &teams } else { &[] });
         let scores = !is_mate && !profile.flag("DisableScoring");
         let shoots = profile.flag("UseWeapons")
             && !split_names(body.value.text("WeaponProfileNames")).is_empty();
-        let bot = Bot {
+        let mut bot = Bot {
             patterns,
             character,
             patterns_in_order: !profile.flag("RandomizeDodgeProfiles"),
@@ -385,13 +389,20 @@ impl<'a> Profiles<'a> {
             free_radius: free_radius(&body.value),
             is_helper: is_mate || (!scores && invincible.value),
             pushes: self.pushes(profile, &body.value),
+            dash: None,
             scores,
         };
+        bot.dash = dashes::read(abilities, profile, &bot);
         let shooting = shoots.then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let friction = air_friction(&body.value, &bot.character.movement);
         let caveats = caveats.chain(friction.filter(|_| is_slowed_in_air(&bot)));
-        let bot = found.map(|_| bot).with(&body).with(&invincible);
+        let abilities = split_names(body.value.text("AbilityProfileNames")).len();
+        let loses_none = bot.dash.is_some() && abilities == 1;
+        let mut bot = found.map(|_| bot).with(&body).with(&invincible);
+        if loses_none {
+            bot.caveats.retain(|caveat| *caveat != ABILITIES);
+        }
         let bot = bot.with(&teams);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
     }
@@ -407,13 +418,30 @@ impl<'a> Profiles<'a> {
             .collect()
     }
 
-    /// Reads the movement patterns of a bot, or none if it neither moves nor crouches. One that
-    /// crouches with all of them always has the speed for that.
+    /// Reads the movement abilities of a bot with this character that the scenario has.
+    fn movement_abilities(
+        &self,
+        bot: &Sourced<Settings>,
+        body: &Settings,
+    ) -> Vec<Sourced<Settings>> {
+        let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
+        let abilities = abilities.map(|name| split_extension(name, &["abilmov"]));
+        let abilities = abilities.filter(|(name, extension)| {
+            !extension.is_empty() && self.section(&DASH, name).is_some()
+        });
+        let abilities = abilities.map(|(name, _)| self.find(&DASH, name, &bot.sources));
+        abilities.collect()
+    }
+
+    /// Reads the movement patterns of a bot, or none if it neither moves nor crouches, unless
+    /// something else needs their directions. One that crouches with all of them always has the speed
+    /// for that.
     fn patterns(
         &self,
         bot: &Sourced<Settings>,
         body: &Settings,
         character: &mut Character,
+        needs_keys: bool,
     ) -> Vec<Sourced<Pattern>> {
         if bot.value.flag("NoDodging") {
             return Vec::new();
@@ -455,8 +483,10 @@ impl<'a> Profiles<'a> {
         });
         let mut patterns: Vec<_> = patterns.collect();
         let mut others = patterns.iter().map(|pattern| &pattern.value);
-        let is_still =
-            |it: &Pattern| it.jumps.is_none() && it.upward.is_none() && it.crouching.is_none();
+        let is_still = |it: &Pattern| {
+            let has_keys = needs_keys && it.has_direction();
+            !has_keys && it.jumps.is_none() && it.upward.is_none() && it.crouching.is_none()
+        };
         if character.movement.speed == 0.0 && others.all(is_still) {
             patterns.clear();
         }
@@ -517,6 +547,9 @@ fn used_sections(scenario: &Scenario) -> BTreeSet<String> {
         for pattern in &bot.value.patterns {
             sources.extend_from_slice(&pattern.sources);
         }
+        if let Some(dash) = &bot.value.dash {
+            sources.extend_from_slice(&dash.sources);
+        }
     }
     sources.retain(|source| source.starts_with('['));
     sources.into_iter().collect()
@@ -545,7 +578,7 @@ fn left_out_reason(kind: &str, losses: &[&str]) -> Option<&'static str> {
         "Weapon Ability Profile"
         | "Movement Ability Profile"
         | "Melee Ability Profile"
-        | "Sprint Ability Profile" => "abilities are not converted yet",
+        | "Sprint Ability Profile" => ABILITIES,
         _ => UNKNOWN_SECTION,
     };
     (reason == UNKNOWN_SECTION || losses.contains(&reason)).then_some(reason)
@@ -713,9 +746,14 @@ fn push_interval(ability: &Settings, bot: &Settings) -> f64 {
     let step = step.max(SHORTEST_TRY);
     let timers = ["AIReuseTimer", "DelayAfterUse", "AbilityDuration"].map(number);
     let blocked = timers.into_iter().fold(0.0, f64::max);
-    let tries = (blocked / step + ROUNDING).floor() + 1.0;
     let charge = (number("ChargeTimer") / step - ROUNDING).ceil();
-    step * tries.max(charge)
+    step * tries_after(blocked, step).max(charge)
+}
+
+/// Returns which try is the first one after a time that started at a try, with this time between two
+/// tries. One at the end of the time comes too early.
+pub(super) fn tries_after(time: f64, step: f64) -> f64 {
+    (time / step + ROUNDING).floor() + 1.0
 }
 
 /// Reads a movement pattern for a bot that moves in some way. It jumps and uses

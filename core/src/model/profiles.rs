@@ -275,6 +275,8 @@ pub struct Bot {
     pub is_helper: bool,
     /// How the bot pushes others, which can keep them in the air.
     pub pushes: Vec<Push>,
+    /// How the bot dashes again and again, if it does.
+    pub dash: Option<Sourced<Dash>>,
     /// Whether the bot gives points.
     pub scores: bool,
 }
@@ -308,6 +310,33 @@ impl Bot {
     pub fn survives(&self, damage: f64) -> bool {
         self.character.invincible || self.character.health > damage
     }
+}
+
+/// A fast and even move that a bot makes again and again, whatever else it does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Dash {
+    /// Where it leads.
+    pub heading: Heading,
+    /// How far it leads, unless a wall is in the way.
+    pub way: f64,
+    /// How long it takes.
+    pub time: f64,
+    /// Time from the start of one dash to the start of the next one.
+    pub pause: Range,
+    /// Whether the bot waits that long before its first dash, each time that it appears.
+    pub waits: bool,
+}
+
+/// Where a dash leads. It is always level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heading {
+    /// The way that the bot moves with its patterns at the start of the dash, or ahead if it makes a
+    /// pause.
+    Moving,
+    /// The way that the bot looks.
+    Ahead,
+    /// Away from where the bot looks.
+    Back,
 }
 
 /// Pushes that a bot gives the others near it again and again.

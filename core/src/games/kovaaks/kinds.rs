@@ -12,8 +12,11 @@ use super::format::{Line, Section};
 pub(super) const DETAILS: &str =
     "looks, sounds and some details of movement and weapons are not converted yet";
 
+/// Reason for the abilities of characters that are lost.
+pub(super) const ABILITIES: &str = "abilities are not converted yet";
+
 /// Settings that may be negative. All other numbers must not be.
-const SIGNED: [&str; 12] = [
+const SIGNED: [&str; 14] = [
     "HealthRegenPerSec",
     "MainBBHeadOffset",
     "SpawnXOffset",
@@ -26,6 +29,8 @@ const SIGNED: [&str; 12] = [
     "FlatKnockbackHorizontalMin",
     "FlatKnockbackVertical",
     "FlatKnockbackVerticalMin",
+    "MainVelocity",
+    "UpVelocity",
 ];
 
 /// A kind of profile sections.
@@ -104,9 +109,9 @@ const BOT_DETAILS: Group = Group::in_model(&[
     ("SeeThroughWalls", ""),
     ("NoAiming", ""),
     ("AbilityUseTimer", "0.1"),
-    ("UseAbilityFrequency", ""),
-    ("UseAbilityFreqMinTime", ""),
-    ("UseAbilityFreqMaxTime", ""),
+    ("UseAbilityFrequency", "1"),
+    ("UseAbilityFreqMinTime", "0.3"),
+    ("UseAbilityFreqMaxTime", "0.6"),
     ("ShowLaser", ""),
     ("LaserRgb", ""),
     ("LaserAlpha", ""),
@@ -197,10 +202,7 @@ pub(super) static CHARACTER: Kind = Kind {
             ("BlockSpawnDistance", "0"),
             ("InvertBlockedSpawn", "false"),
         ]),
-        Group::left_out(
-            "abilities are not converted yet",
-            &[("AbilityProfileNames", "")],
-        ),
+        Group::left_out(ABILITIES, &[("AbilityProfileNames", "")]),
         Group::left_out(
             "bouncing off walls is not converted yet",
             &[("BounceOffWalls", "false")],
@@ -331,6 +333,68 @@ pub(super) static MELEE: Kind = Kind {
         ("FlatKnockbackVerticalMin", "0"),
     ])],
 };
+
+/// Movement abilities, of which only dashes are converted.
+pub(super) static DASH: Kind = Kind {
+    name: "Movement Ability Profile",
+    groups: &[
+        Group::in_model(&[
+            ("Name", ""),
+            ("AbilityDuration", "0"),
+            ("MainVelocity", "0"),
+            ("MainVelocitySetToMovementKeys", "true"),
+            ("MainVelocityCanGoVertical", "false"),
+            ("UpVelocity", "0"),
+            ("EndVelocityFactor", "1"),
+            ("LockDirectionForDuration", "true"),
+            ("MaxCharges", "1"),
+            ("ChargesOnSpawn", "1"),
+            ("ChargeTimer", "3"),
+            ("DelayAfterUse", "0"),
+            ("AIReuseTimer", "1"),
+            ("AIUseInCombat", "true"),
+            ("AIUseOutOfCombat", "false"),
+            ("AIUseOnGround", "true"),
+            ("AIUseInAir", "true"),
+            ("AIMinSelfHealth", "0"),
+            ("AIMaxSelfHealth", "100"),
+            ("AIMinTargHealth", "0"),
+            ("AIMaxTargHealth", "100"),
+            ("AIMinTargDist", "0"),
+            ("AIMaxTargDist", "2000"),
+            ("AIMaxTargFOV", "15"),
+            ("AIDamageReaction", "false"),
+            ("AIDamageReactionIgnoreChance", "0"),
+        ]),
+        DASH_DETAILS,
+    ],
+};
+
+/// What hardly matters for the dash of a bot, or what the reason for hits already names. [`DETAILS`]
+/// reports it once for a whole scenario.
+const DASH_DETAILS: Group = Group::in_model(&[
+    ("ChargesRefundedOnKill", ""),
+    ("FullyAuto", ""),
+    ("NegateGravityForDuration", ""),
+    ("Hurtbox", ""),
+    ("HurtboxRadius", ""),
+    ("HurtboxDamage", ""),
+    ("HurtboxGroundKnockbackFactor", ""),
+    ("HurtboxAirKnockbackFactor", ""),
+    ("AbilityBlocksTurning", ""),
+    ("AbilityBlocksMovement", ""),
+    ("AbilityBlocksAttack", ""),
+    ("AttackCancelsAbility", ""),
+    ("AbilityReloadsWeapon", ""),
+    ("HealthRestore", ""),
+    ("AIDamageReactionMinDelay", ""),
+    ("AIDamageReactionMaxDelay", ""),
+    ("AIDamageReactionCooldown", ""),
+    ("AIDamageReactionThreshold", ""),
+    ("AIDamageReactionResetTimer", ""),
+    ("CancelDashOnGreaterThan45Collisions", ""),
+    ("CancelDashVelocityFactor", ""),
+]);
 
 /// Movement of bots.
 pub(super) static DODGE: Kind = Kind {

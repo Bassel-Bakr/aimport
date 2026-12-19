@@ -11,7 +11,7 @@ use aimport_core::games::{FileName, FindFile};
 
 use super::shapes::block;
 use super::space::{Turn, Vector};
-use super::world::{Person, Place, Projectile, Solid, Target, Weapon, World};
+use super::world::{Dash, Heading, Person, Place, Projectile, Solid, Target, Weapon, World};
 
 /// Half the height of every player.
 pub const HALF: f64 = 85.0;
@@ -24,6 +24,10 @@ const PROJECTILE: f64 = 50.0;
 
 /// Speed in centimetres per second that a push of 1 adds.
 const PUSH: f64 = 100.0;
+
+/// Distance in centimetres before the end of its way at which a blink ends (`AB_M_BOT`, the place
+/// behind a hit is also added without one).
+const BLINK_END: f64 = 2.0;
 
 /// Where something is, how it is turned, and its scale.
 struct Transform {
@@ -212,6 +216,47 @@ fn weapon(weapon: &Records) -> (Weapon, [f64; 2]) {
     (found, damage)
 }
 
+/// Reads where the blinks of a bot lead. Those along its movement need some (`AB_M_BOT`).
+fn heading(bot: &Records) -> Option<Heading> {
+    if bot.flag("BlinkTowardsMovDir?") {
+        return bot.flag("EnableBotMovement?").then_some(Heading::Moving);
+    }
+    let sides = [
+        "Left",
+        "LeftForward",
+        "LeftBack",
+        "Right",
+        "RightForward",
+        "RightBack",
+    ];
+    let weight = |way: &str| bot.number(&format!("Blink{way}Weight"), 0.0);
+    let aside: f64 = sides.iter().map(|way| weight(way)).sum();
+    match [aside, weight("Forward"), weight("Back")].map(|weight| weight > 0.0) {
+        [false, true, false] => Some(Heading::Ahead),
+        [false, false, true] => Some(Heading::Back),
+        [false, false, false] => None,
+        _ => Some(Heading::Other),
+    }
+}
+
+/// Reads the blinks of a bot that come again and again.
+fn blink(bot: &Records) -> Option<Dash> {
+    let is_one = bot.flag("EnableBlink?") && !bot.flag("BlinkOnHit?");
+    let heading = heading(bot).filter(|_| is_one)?;
+    let mean = |[min, max]: [&str; 2]| (bot.number(min, 0.0) + bot.number(max, 0.0)) / 2.0;
+    let wait = if bot.flag("BlinkRandomizeInterval") {
+        mean(["BlinkInterval", "BlinkIntervalMax"])
+    } else {
+        bot.number("BlinkInterval", 0.0)
+    };
+    Some(Dash {
+        heading,
+        way: mean(["BlinkDistanceMin", "BlinkDistanceMax"]) - BLINK_END,
+        time: bot.number("BlinkDuration", 0.0),
+        pause: wait / bot.number("BlinkChance", 0.0),
+    })
+}
+
 /// Reads a bot. The game rounds the points for each event (T_HUD, offsets 14722 to 14952). If the
 /// body gives none, the player has to hit the head. Without gravity, the bot is always in the air.
 fn target(
@@ -244,6 +289,7 @@ fn target(
         push: push.map(|speed| if survives { speed } else { 0.0 }),
         hovers: gravity == 0.0
             && (!bot.flag("EnableBotMovement?") || bot.number("AirControl", 1.0) == 0.0),
+        dashes: blink(bot).into_iter().collect(),
         hits: hits[usize::from(only_head)],
         head_hits: hits[1],
         hit_points: if only_head || body == 0.0 { head } else { body },

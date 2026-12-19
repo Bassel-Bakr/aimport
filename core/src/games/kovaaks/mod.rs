@@ -10,6 +10,7 @@ use crate::report::Report;
 use format::{Document, Encoding, Line, Map, decode_text};
 
 mod crouching;
+mod dashes;
 pub mod format;
 mod kinds;
 mod map;

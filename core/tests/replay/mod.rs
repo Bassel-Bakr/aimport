@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 use aimport_core::games::FindFile;
 
 mod aimbeast;
+mod dashes;
 pub mod known;
 mod kovaaks;
 pub mod rules;

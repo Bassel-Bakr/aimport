@@ -19,6 +19,7 @@ use crate::report::Report;
 use hits::Hits;
 use pushes::{Effect, Pushes};
 
+mod blinks;
 mod hits;
 pub(super) mod knockback;
 mod pushes;
@@ -196,6 +197,9 @@ fn without_helpers<'a>(
         for pattern in &bot.value.patterns {
             report.add_value(pattern, None, &[HELPER]);
         }
+        if let Some(dash) = &bot.value.dash {
+            report.add_value(dash, None, &[HELPER]);
+        }
     }
     others
 }
@@ -268,11 +272,17 @@ fn write_bot(
         &mut reasons,
     )?);
     records.extend(pushes.records);
+    let dash = bot.value.dash.as_ref();
+    records.extend(dash.map_or(Vec::new(), |dash| blinks::records(&dash.value)));
     if !bot.value.scores {
         records.extend(SCORE_MULTIPLIERS.map(|name| (name, number(0.0))));
     }
     let name = parts.add(&BOT, name, &BOT_RECORDS, records)?;
     let target = format!("{name}.{}", BOT.extension);
+    if let Some(dash) = dash {
+        let losses: Vec<_> = blinks::losses(&dash.value, &bot.value).collect();
+        report.add_value(dash, Some(target.clone()), &losses);
+    }
     report.add_value(bot, Some(target), &reasons);
     Ok(name)
 }

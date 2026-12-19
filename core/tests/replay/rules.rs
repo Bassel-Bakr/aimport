@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use super::aimbeast;
 use super::space::{Vector, directions, length, sub, times};
-use super::world::{Person, Place, Projectile, Rest, Solid, Target, World};
+use super::world::{Dash, Heading, Person, Place, Projectile, Rest, Solid, Target, World};
 
 /// Something in which a conversion differs from its source.
 #[derive(Debug)]
@@ -57,6 +57,9 @@ const TARGET: f64 = 60.0;
 /// Largest share by which numbers that mean the same may differ.
 const SAME_NUMBER: f64 = 0.02;
 
+/// Largest share by which the mean time between two dashes may differ, which is a random one.
+const SAME_PAUSE: f64 = 0.1;
+
 /// Name of the difference in what a player sees.
 pub const VIEW: &str = "the player sees something else";
 
@@ -92,6 +95,9 @@ pub const BLAST: &str = "explosions hurt others in another way";
 
 /// Name of the difference in how hard a hit of a projectile pushes.
 pub const PUSH: &str = "a hit pushes a bot in another way";
+
+/// Name of the difference in the dashes of a bot.
+pub const DASH: &str = "a bot dashes in another way";
 
 /// Reason for a map without anything, where a player of Aimbeast would fall.
 const NEW_FLOOR: &str = "a map without blocks gets a floor";
@@ -340,6 +346,7 @@ fn judge_targets(before: &World, after: &World) -> Vec<Finding> {
         }
         for other in others {
             found.extend(judge_target(target, other));
+            found.extend(judge_dashes(target, other));
         }
     }
     let known: Vec<_> = before.targets.iter().filter(|it| !it.is_helper).collect();
@@ -383,6 +390,41 @@ fn judge_target(target: &Target, other: &Target) -> Vec<Finding> {
         });
     }
     found
+}
+
+/// Compares the dashes of a bot. Those of KovaaKs can have several, and the fastest one over time
+/// counts. If some lead ahead and others back, the distance to the player decides between them, so
+/// none counts.
+fn judge_dashes(target: &Target, other: &Target) -> Option<Finding> {
+    let leads = |heading| target.dashes.iter().any(|it| it.heading == heading);
+    let is_both = leads(Heading::Ahead) && leads(Heading::Back);
+    let pace = |dash: &&Dash| dash.way / dash.pause;
+    let dashes = target.dashes.iter();
+    let best = dashes.max_by(|one, other| pace(one).total_cmp(&pace(other)));
+    let new = other.dashes.first();
+    let reason = match (best, new) {
+        (None, None) => return None,
+        (Some(_), None) if is_both => Some("an Aimbeast bot cannot choose by the distance"),
+        (Some(old), Some(new)) if !is_both && is_same_dash(old, new) => match target.dashes[..] {
+            [_] => return None,
+            _ => Some("an Aimbeast bot only has one way to dash"),
+        },
+        _ => None,
+    };
+    Some(Finding {
+        name: DASH,
+        reason,
+        detail: format!("{}: {new:?} instead of {:?}", target.name, target.dashes),
+    })
+}
+
+/// Tells whether two dashes look the same.
+fn is_same_dash(old: &Dash, new: &Dash) -> bool {
+    let gap = (old.pause - new.pause).abs();
+    old.heading == new.heading
+        && is_same(old.way, new.way)
+        && is_same(old.time, new.time)
+        && gap <= SAME_PAUSE * old.pause.max(new.pause)
 }
 
 /// Tells whether two numbers mean the same.

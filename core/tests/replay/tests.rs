@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagValue, Value};
-use aimport_core::games::aimbeast::schema::{Class, MAP, SCENARIO, WEAPON};
+use aimport_core::games::aimbeast::schema::{BOT, Class, MAP, SCENARIO, WEAPON};
 use aimport_core::games::{NewScenario, Part, find, find_nothing};
 
 use super::known::{Known, Limits};
@@ -378,6 +378,76 @@ fn other_pushes_are_noticed() {
         let expected = [rules::PUSH; 2];
         assert_mistakes(&compare("sce", [&source, &new]), &expected);
     }
+}
+
+/// Returns the small scenario with bots that dash.
+fn with_dash() -> String {
+    let bot = "CharacterProfile=Body\nAbilityUseTimer=0.1\nUseAbilityFrequency=0.5\n\
+               UseAbilityFreqMinTime=0.3\nUseAbilityFreqMaxTime=0.5\nDodgeProfileNames=Ways";
+    let names = "Name=Body\nAbilityProfileNames=Dash.abilmov;Back.abilmov\n";
+    let sections = "[Dodge Profile]\nName=Ways\nToggleLeftRight=true\nToggleForwardBack=false\n\
+                    MinTargetDistance=0\nMaxTargetDistance=100000\n\
+                    [Movement Ability Profile]\nName=Dash\nMainVelocity=6000\n\
+                    AbilityDuration=0.1\nMainVelocitySetToMovementKeys=true\nMaxCharges=1\n\
+                    ChargeTimer=3\nDelayAfterUse=0\nAIReuseTimer=0.01\nAIUseInCombat=true\n\
+                    AIUseOnGround=true\nAIUseInAir=true\n[Map Data]";
+    let text = scenario().replace("CharacterProfile=Body", bot);
+    let text = text.replace("Name=Body\n", names);
+    text.replace("[Map Data]", sections)
+}
+
+/// Every mistake in the way, the time, the direction or the number of the dashes is noticed.
+#[test]
+fn other_dashes_are_noticed() {
+    let [source, new] = with_conversion(&with_dash());
+    let outcome = compare("sce", [&source, &new]);
+    assert!(outcome.findings.is_empty(), "{:?}", outcome.findings);
+    for (name, value) in [
+        ("EnableBlink?", Value::Bool(false)),
+        ("BlinkOnHit?", Value::Bool(true)),
+        ("BlinkTowardsMovDir?", Value::Bool(false)),
+        ("EnableBotMovement?", Value::Bool(false)),
+        ("BlinkDistanceMin", Value::Float(500.0)),
+        ("BlinkDuration", Value::Float(0.05)),
+        ("BlinkChance", Value::Float(0.5)),
+        ("BlinkInterval", Value::Float(1.0)),
+        ("BlinkRandomizeInterval", Value::Bool(false)),
+    ] {
+        let mut wrong = new.clone();
+        let parts = wrong.parts.iter_mut();
+        for bot in parts.filter(|part| part.extension == BOT.extension) {
+            edit(&mut bot.content, &BOT, |record| {
+                if record.name.to_string() == name {
+                    record.value = value.clone();
+                }
+            });
+        }
+        let outcome = compare("sce", [&source, &wrong]);
+        assert_mistakes(&outcome, &[rules::DASH; 2]);
+    }
+}
+
+/// A bot without a dash must not get one. Only the fastest of several is right, and none is if the
+/// distance decides between them.
+#[test]
+fn only_one_dash_is_right() {
+    let [first, rest] = ["[Movement Ability Profile]", "[Map Data]"];
+    let text = with_dash();
+    let start = text.find(first).expect("the dash is there");
+    let end = text.find(rest).expect("the map is there");
+    let second = text[start..end].replace("Name=Dash\nMainVelocity=", "Name=Back\nMainVelocity=-9");
+    let second = second.replace("MovementKeys=true", "MovementKeys=false");
+    let text = format!("{}{second}{}", &text[..end], &text[end..]);
+    let ahead = text.replace("MovementKeys=true", "MovementKeys=false");
+    let still = text.replace("ToggleLeftRight=true", "ToggleLeftRight=false");
+    for text in [text, ahead, still] {
+        let outcome = compare("sce", with_conversion(&text).each_ref());
+        assert_mistakes(&outcome, &[]);
+        assert_eq!(outcome.findings.len(), 2, "{:?}", outcome.findings);
+    }
+    let [source, new] = with_conversion(&with_dash());
+    let unused = replace(&source, "AIUseInCombat=true", "AIUseInCombat=false");
+    assert_mistakes(&compare("sce", [&unused, &new]), &[rules::DASH; 2]);
 }
 
 /// A wall that stops nothing is kept, unless it would stop shots. Anything else is noticed.

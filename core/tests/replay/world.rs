@@ -95,6 +95,34 @@ pub struct Target {
     pub push: [f64; 2],
     /// Whether it floats and cannot move by itself, at least until something hits it.
     pub hovers: bool,
+    /// All dashes that it makes again and again.
+    pub dashes: Vec<Dash>,
+}
+
+/// A fast move of a bot that comes again and again.
+#[derive(Debug, Clone, Copy)]
+pub struct Dash {
+    /// Where it leads.
+    pub heading: Heading,
+    /// How far it leads without a wall in the way.
+    pub way: f64,
+    /// How long it takes.
+    pub time: f64,
+    /// Mean time from one to the next.
+    pub pause: f64,
+}
+
+/// Where a dash leads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heading {
+    /// The way that the bot walks.
+    Moving,
+    /// The way that the bot looks.
+    Ahead,
+    /// Away from where the bot looks.
+    Back,
+    /// Another way, or a random one of several.
+    Other,
 }
 
 /// Where something appears at random.

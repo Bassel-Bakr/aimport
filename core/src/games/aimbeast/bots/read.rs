@@ -197,6 +197,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         free_radius: rules.free_radius,
         is_helper: false,
         pushes: Vec::new(),
+        dash: None,
         scores: factors != [0.0; 3],
     };
     caveats.extend(movement::early_moves(&bot));

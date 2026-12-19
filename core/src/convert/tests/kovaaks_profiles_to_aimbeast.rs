@@ -23,7 +23,7 @@ const PROFILES: &str = "\
 
 /// What most tests expect of each kind of section: something simple that does nothing by itself. It
 /// comes first in each section, so that a setting of the test replaces it.
-const PLAIN: [(&str, &str); 3] = [
+const PLAIN: [(&str, &str); 4] = [
     (
         "[Character Profile]\n",
         "MainBBRadius=55\nMainBBHasHead=false\nMaxHealth=100\nDamageKnockbackFactor=0\n\
@@ -41,6 +41,16 @@ const PLAIN: [(&str, &str); 3] = [
         "JumpFrequency=0\nMinTargetDistance=0\nMaxTargetDistance=100000\n\
          ToggleForwardBack=false\nDamageReactionChangesDirection=false\n\
          DamageReactionResetTimer=0.1\n",
+    ),
+    (
+        "[Movement Ability Profile]\n",
+        "AbilityDuration=0.1\nMainVelocity=6000\nMainVelocitySetToMovementKeys=true\n\
+         LockDirectionForDuration=true\nMainVelocityCanGoVertical=false\nUpVelocity=0\n\
+         EndVelocityFactor=0\nMaxCharges=1\nChargesOnSpawn=0\nChargeTimer=3\n\
+         DelayAfterUse=0\nAIReuseTimer=0.1\nAIUseInCombat=true\nAIUseOutOfCombat=false\n\
+         AIUseOnGround=true\nAIUseInAir=true\nAIMinSelfHealth=0\nAIMaxSelfHealth=100\n\
+         AIMinTargHealth=0\nAIMaxTargHealth=100\nAIMinTargDist=0\nAIMaxTargDist=1000000\n\
+         AIMaxTargFOV=360\nAIDamageReaction=false\n",
     ),
 ];
 
@@ -3788,6 +3798,328 @@ fn random_distances_are_not_turned() {
         let front = map.spawn_groups[0].areas[0].rotation.axes()[0];
         assert!((front.x - front.y).abs() < 1e-3, "{rotation}: {front:?}");
     }
+}
+
+/// The entry of the only dash of a bot in a report.
+const DASH: &str = "[Movement Ability Profile] Dash";
+
+/// Converts a bot with abilities, each with a name and its settings. The other settings are for the
+/// bot, its character and its movement profile.
+fn convert_dashes([bot, body, dodge]: [&str; 3], abilities: &[(&str, &str)]) -> Files {
+    let names = abilities.iter().map(|(name, _)| format!("{name}.abilmov"));
+    let names = names.collect::<Vec<_>>().join(";");
+    let sections = with(PROFILES, "A", bot);
+    let body = format!("AbilityProfileNames={names};;\n{body}");
+    let mut sections = with(&with(&sections, "Body", &body), "Dodge", dodge);
+    for (name, settings) in abilities {
+        let section = format!("[Movement Ability Profile]\nName={name}\n{settings}\n");
+        sections.push_str(&section);
+    }
+    convert("", &sections)
+}
+
+/// Converts a bot with a single dash.
+fn convert_dash(settings: [&str; 3], ability: &str) -> Files {
+    convert_dashes(settings, &[("Dash", ability)])
+}
+
+/// Tells whether the entry of the bot says that some of its abilities are lost.
+#[track_caller]
+fn loses_abilities(files: &Files) -> bool {
+    reasons(files, "[Bot Profile] A").contains("abilities are not converted yet")
+}
+
+/// Asserts that a bot does not blink.
+#[track_caller]
+fn assert_no_blink(files: &Files) {
+    files.assert_records("Box - A.bot", &[("EnableBlink?", Value::Bool(false))]);
+}
+
+/// A bot that dashes along its keys blinks the same way in the same time, with an even speed. The
+/// game stops a blink 2 cm before its end.
+#[test]
+fn dashes_become_blinks() {
+    let files = convert_dash(["", "", ""], "");
+    files.assert_records(
+        "Box - A.bot",
+        &[
+            ("EnableBlink?", Value::Bool(true)),
+            ("BlinkTowardsMovDir?", Value::Bool(true)),
+            ("BlinkChance", float(1.0)),
+            ("BlinkInterval", float(3.0)),
+            ("BlinkIntervalMax", float(3.0)),
+            ("BlinkRandomizeInterval", Value::Bool(false)),
+            ("BlinkDistanceMin", float(602.0)),
+            ("BlinkDistanceMax", float(602.0)),
+            ("BlinkDuration", float(0.1)),
+            ("BlinkInterpolationType", text("LINEAR")),
+            ("BlinkAngleMin", float(0.0)),
+            ("BlinkAngleMax", float(0.0)),
+            ("BlinkForwardAngleMultiplier", float(1.0)),
+            ("BlinkBackAngleMultiplier", float(1.0)),
+            ("EnableBlinkWallDetection?", Value::Bool(false)),
+            ("OverrideActiveBlink?", Value::Bool(false)),
+            ("Override Movement Dir To Blink Dir?", Value::Bool(false)),
+            ("BlinkOnHit?", Value::Bool(false)),
+        ],
+    );
+    files.assert_section(DASH, Outcome::Converted, "");
+    assert_eq!(reasons(&files, DASH), "");
+    assert!(!loses_abilities(&files), "{}", files.report);
+}
+
+/// A dash goes where the bot moves or looks. Without any key for a direction, it goes ahead. A bot
+/// without a speed of its own still has keys.
+#[test]
+fn dashes_keep_their_direction() {
+    let view = "MainVelocitySetToMovementKeys=false";
+    let back = "MainVelocitySetToMovementKeys=false\nMainVelocity=-6000";
+    let still = "ToggleLeftRight=false";
+    for (bot, body, dodge, ability, weights) in [
+        ("", "", "", "", None),
+        ("", "MaxSpeed=0", "", "", None),
+        (
+            "",
+            "",
+            "ToggleLeftRight=false\nToggleForwardBack=true",
+            "",
+            None,
+        ),
+        (
+            "",
+            "",
+            "ToggleLeftRight=false\nMinTargetDistance=500",
+            "",
+            None,
+        ),
+        ("", "", still, "", Some([1.0, 0.0])),
+        ("NoDodging=true", "", "", "", Some([1.0, 0.0])),
+        ("", "", "", view, Some([1.0, 0.0])),
+        ("", "MaxSpeed=0", "", view, Some([1.0, 0.0])),
+        ("", "", "", back, Some([0.0, 1.0])),
+    ] {
+        let files = convert_dash([bot, body, dodge], ability);
+        let mut expected = vec![
+            ("EnableBlink?", Value::Bool(true)),
+            ("BlinkTowardsMovDir?", Value::Bool(weights.is_none())),
+        ];
+        if let Some([ahead, back]) = weights {
+            let others = [
+                "BlinkLeftWeight",
+                "BlinkLeftForwardWeight",
+                "BlinkLeftBackWeight",
+                "BlinkRightWeight",
+                "BlinkRightForwardWeight",
+                "BlinkRightBackWeight",
+            ];
+            expected.extend(others.map(|key| (key, float(0.0))));
+            expected.push(("BlinkForwardWeight", float(ahead)));
+            expected.push(("BlinkBackWeight", float(back)));
+        } else {
+            expected.push(("EnableBotMovement?", Value::Bool(true)));
+        }
+        files.assert_records("Box - A.bot", &expected);
+    }
+}
+
+/// A bot tries its ability again and again. Each try blocks it for a time, and one at the end of
+/// that time comes too early. With one charge, the next dash comes with the first try after the new
+/// charge. With several, the charges decide how many there are. If the bot only dashes by a chance,
+/// it waits longer at random.
+#[test]
+fn dashes_keep_their_times() {
+    let chance = "UseAbilityFrequency=0.5\nUseAbilityFreqMinTime=0.3\nUseAbilityFreqMaxTime=0.5";
+    let rare = "AbilityUseTimer=1\nUseAbilityFrequency=0.75\nUseAbilityFreqMinTime=0.1\n\
+                UseAbilityFreqMaxTime=0.5";
+    for (bot, ability, [min, max]) in [
+        ("", "ChargeTimer=2.5\nAIReuseTimer=1", [3.3, 3.3]),
+        ("", "ChargeTimer=0.5\nAIReuseTimer=1", [1.1, 1.1]),
+        (
+            "",
+            "ChargeTimer=2.5\nAIReuseTimer=1\nMaxCharges=2",
+            [2.5, 2.5],
+        ),
+        ("", "ChargeTimer=0.5\nDelayAfterUse=2", [2.2, 2.2]),
+        ("", "ChargeTimer=0\nAIReuseTimer=0.01", [0.1, 0.1]),
+        (
+            "AbilityUseTimer=1",
+            "ChargeTimer=3\nAIReuseTimer=0.01",
+            [3.0, 3.0],
+        ),
+        (
+            "AbilityUseTimer=0.0001",
+            "ChargeTimer=0.5\nAIReuseTimer=0.1",
+            [0.55, 0.55],
+        ),
+        (chance, "", [3.0, 3.65]),
+        (rare, "ChargeTimer=1\nAIReuseTimer=0.01", [1.0, 5.0 / 3.0]),
+    ] {
+        let files = convert_dash([bot, "", ""], ability);
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("BlinkInterval", float(min)),
+                ("BlinkIntervalMax", float(max)),
+                ("BlinkRandomizeInterval", Value::Bool(min < max)),
+            ],
+        );
+    }
+}
+
+/// What a blink cannot do has a reason, but only if it applies to the bot.
+#[test]
+fn lost_parts_of_dashes_are_reported() {
+    let limits = "its limits for the distance, the angle and the health do not count";
+    let jumps = "JumpFrequency=0.5\nMinJumpTime=0.1\nMaxJumpTime=0.1";
+    let locked = "LockDirectionForDuration=false";
+    for (body, dodge, ability, reason) in [
+        (
+            "",
+            "",
+            "ChargesOnSpawn=1",
+            "its first dash comes after a whole pause",
+        ),
+        (
+            "",
+            "",
+            "MaxCharges=3\nChargesOnSpawn=3",
+            "no extra dashes at the start",
+        ),
+        ("", "", "AIMinTargDist=1500", limits),
+        ("", "", "AIMaxTargDist=2000", limits),
+        ("", "", "AIMaxTargFOV=15", limits),
+        ("", "", "AIMaxSelfHealth=50", limits),
+        ("", "", "AIMaxTargHealth=25", limits),
+        ("", jumps, "AIUseInAir=false", "it also dashes in the air"),
+        (
+            "",
+            jumps,
+            "AIUseOnGround=false",
+            "it also dashes on the ground",
+        ),
+        ("", "", "AIDamageReaction=true", "hits do not make it dash"),
+        (
+            "",
+            "",
+            "EndVelocityFactor=0.5",
+            "the speed that is left after a dash is lost",
+        ),
+        ("", "", "UpVelocity=200", "its dashes stay level"),
+        (
+            "",
+            "",
+            "MainVelocityCanGoVertical=true",
+            "its dashes stay level",
+        ),
+        ("", "", locked, "a new direction does not turn a dash"),
+        (
+            "",
+            "StrafeSwapMaxPause=0.5",
+            "",
+            "it does not dash while it makes a pause",
+        ),
+    ] {
+        let files = convert_dash(["", body, dodge], ability);
+        files.assert_section(DASH, Outcome::Approximated, reason);
+        files.assert_records("Box - A.bot", &[("EnableBlink?", Value::Bool(true))]);
+    }
+    for (body, dodge, ability) in [
+        ("", "", "AIUseInAir=false"),
+        ("Gravity=0", "", "AIUseOnGround=false"),
+        ("", "", "AIMaxTargDist=10000\nAIMaxTargFOV=180"),
+        ("", "", "EndVelocityFactor=0.05"),
+        (
+            "",
+            "",
+            "AIDamageReaction=true\nAIDamageReactionIgnoreChance=1",
+        ),
+        ("", "ToggleLeftRight=false", locked),
+        ("", "StrafeSwapMaxPause=0.5\nToggleForwardBack=true", ""),
+    ] {
+        let files = convert_dash(["", body, dodge], ability);
+        assert_eq!(reasons(&files, DASH), "", "{body} {dodge} {ability}");
+    }
+}
+
+/// An ability that a bot only uses when it is hurt, never uses, or that does not move it for some
+/// time along its keys or its view, is not converted yet.
+#[test]
+fn other_abilities_are_no_dashes() {
+    for (bot, ability) in [
+        ("", "AbilityDuration=0"),
+        ("", "MainVelocity=0\nUpVelocity=900"),
+        ("", "MainVelocity=-6000"),
+        ("", "AIUseInCombat=false\nAIDamageReaction=true"),
+        ("", "AIUseOnGround=false\nAIUseInAir=false"),
+        ("", "AIUseOnGround=false"),
+        ("UseAbilityFrequency=0", ""),
+    ] {
+        let files = convert_dash([bot, "", ""], ability);
+        assert_no_blink(&files);
+        let reason = "abilities are not converted yet";
+        files.assert_section(DASH, Outcome::NotConverted, reason);
+        assert!(loses_abilities(&files), "{}", files.report);
+    }
+}
+
+/// Of several dashes, a bot keeps the one that moves it the farthest over time. If some lead ahead
+/// and others back, its distance to the player decides, so it keeps none.
+#[test]
+fn only_one_dash_is_kept() {
+    let view = "MainVelocitySetToMovementKeys=false";
+    let back = "MainVelocitySetToMovementKeys=false\nMainVelocity=-9000\nAIMaxTargDist=1000";
+    let kept = "only this one of its dashes is converted";
+    for (other, kept_name, way) in [
+        ("MainVelocity=9000", "Other", 902.0),
+        ("MainVelocity=9000\nChargeTimer=6", "Dash", 602.0),
+        (back, "Other", 902.0),
+        ("AbilityDuration=0", "Dash", 602.0),
+    ] {
+        let files = convert_dashes(["", "", ""], &[("Dash", ""), ("Other", other)]);
+        files.assert_records("Box - A.bot", &[("BlinkDistanceMax", float(way))]);
+        let kept = if other == "AbilityDuration=0" {
+            ""
+        } else {
+            kept
+        };
+        let found = reasons(&files, &format!("[Movement Ability Profile] {kept_name}"));
+        assert!(found.contains(kept), "{other}: {found}");
+        let lost = if kept_name == "Dash" { "Other" } else { "Dash" };
+        let lost = format!("[Movement Ability Profile] {lost}");
+        files.assert_section(
+            &lost,
+            Outcome::NotConverted,
+            "abilities are not converted yet",
+        );
+        assert!(loses_abilities(&files), "{}", files.report);
+    }
+    let files = convert_dashes(["", "", ""], &[("Dash", view), ("Other", back)]);
+    assert_no_blink(&files);
+}
+
+/// The dash of a bot that is left out is reported with it, and one between two files of the same
+/// game is reported as lost.
+#[test]
+fn dashes_of_others_are_reported() {
+    let helper = "[Bot Profile]\nName=B\nCharacterProfile=Other\nDisableScoring=true\n\
+                  [Character Profile]\nName=Other\nAbilityProfileNames=Dash.abilmov\n\
+                  [Movement Ability Profile]\nName=Dash\n";
+    let sections = format!("{PROFILES}{helper}");
+    let files = convert("InvincibleBots=true\nAddedBots=A.bot;B.bot", &sections);
+    files.assert_section(DASH, Outcome::NotConverted, "this helper is left out");
+    let sections = sections.replace("DisableScoring=true", "DisableScoring=false");
+    let text = format!("{TOP}AddedBots=B.bot\n{sections}[Map Data]\nreflex map version 8");
+    let text = with_plain(&text);
+    let result = crate::convert::convert(
+        &Kovaaks,
+        &Kovaaks,
+        text.as_bytes(),
+        "File",
+        "Box",
+        &find_nothing,
+    );
+    let (_, report) = result.expect("the needed names are there");
+    assert_entry(&report, DASH, Outcome::NotConverted, "does not dash yet");
 }
 
 /// The floor of a map without any is below the bodies of all bots. The player falls on it and is

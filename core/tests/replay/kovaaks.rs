@@ -7,15 +7,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use aimport_core::games::kovaaks::format::decode_text;
 use serde_json::Value;
 
+use super::dashes;
 use super::shapes::mesh;
 use super::space::{Body, Turn, Vector, add, length, times};
 use super::world::{Person, Place, Projectile, Solid, Target, Weapon, World};
 
 /// Settings of a section by their name.
-type Settings = BTreeMap<String, String>;
+pub(super) type Settings = BTreeMap<String, String>;
 
 /// A scenario before anything is placed.
-struct Source {
+pub(super) struct Source {
     /// The settings before the first section.
     top: Settings,
     /// The sections by their kind and the name in lower case.
@@ -55,20 +56,20 @@ struct Layout {
 const LENGTHS: [f64; 2] = [100.0, 200.0];
 
 /// Reads a number, or 0.
-fn number(settings: &Settings, key: &str) -> f64 {
+pub(super) fn number(settings: &Settings, key: &str) -> f64 {
     let text = settings.get(key).map(String::as_str).unwrap_or_default();
     text.trim().parse().unwrap_or_default()
 }
 
 /// Reads a switch.
-fn flag(settings: &Settings, key: &str) -> bool {
+pub(super) fn flag(settings: &Settings, key: &str) -> bool {
     settings
         .get(key)
         .is_some_and(|text| text.trim().eq_ignore_ascii_case("true"))
 }
 
 /// Reads the parts of a list.
-fn list<'a>(settings: &'a Settings, key: &str) -> Vec<&'a str> {
+pub(super) fn list<'a>(settings: &'a Settings, key: &str) -> Vec<&'a str> {
     let text = settings.get(key).map(String::as_str).unwrap_or_default();
     text.split(';').map(str::trim).collect()
 }
@@ -122,7 +123,7 @@ impl Source {
     }
 
     /// Finds a section by its name.
-    fn find(&self, kind: &str, name: &str) -> Option<&Settings> {
+    pub(super) fn find(&self, kind: &str, name: &str) -> Option<&Settings> {
         self.profiles
             .get(&(kind.to_owned(), name.trim().to_lowercase()))
     }
@@ -414,7 +415,7 @@ impl Build {
 }
 
 /// Tells whether nothing pulls a character down.
-fn floats(character: &Settings) -> bool {
+pub(super) fn floats(character: &Settings) -> bool {
     character.contains_key("Gravity") && number(character, "Gravity") == 0.0
         || flag(character, "IsFlyer")
 }
@@ -536,6 +537,7 @@ impl Judge<'_> {
             push: push.map(|speed| if survives { speed * factor } else { 0.0 }),
             hovers: floats(character)
                 && (flag(bot, "StandStillUntilHurt") || !can_steer(character)),
+            dashes: dashes::read(self.source, bot, character),
             hits: hits(damage),
             head_hits: hits(self.damage[1]),
             hit_points: points(number(top, "ScorePerHit") + per_damage * damage),
