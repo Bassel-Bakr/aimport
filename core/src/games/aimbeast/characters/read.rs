@@ -8,7 +8,7 @@ use crate::games::aimbeast::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use crate::games::aimbeast::schema::{CHARACTER, WEAPON};
 use crate::model::profiles::{
     Character, Directions, Hitbox, Knockback, Magazine, Movement, Player, Projectile, Range,
-    Recoil, Shape, Spread, Weapon,
+    Recoil, Shape, Slowdown, Spread, Weapon,
 };
 use crate::model::{HitDamage, Sourced};
 
@@ -41,8 +41,8 @@ const WEAPON_LOSSES: Losses = &[
         &["RefillAmmoOnHit?"],
     ),
     (
-        "what a hit does to the aim or speed of a bot is not converted yet",
-        &["AimPunchBody", "AimPunchHead", "SlowEnemyOnHit?"],
+        "what a hit does to the aim of a bot is not converted yet",
+        &["AimPunchBody", "AimPunchHead"],
     ),
 ];
 
@@ -150,6 +150,9 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
     if is_projectile && knockback.is_some() {
         caveats.push("how hard its projectiles push a bot is not known, so they do not");
     }
+    if profile.flag("SlowEnemyOnHit?") && profile.number("SlowEnemyOnHitAmount") > 1.0 {
+        caveats.push("hits do not make a bot faster");
+    }
     let weapon = Weapon {
         name: name.to_owned(),
         damage: HitDamage {
@@ -171,6 +174,8 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         spread,
         recoil,
         knockback: knockback.filter(|_| !is_projectile),
+        stun: None,
+        slowdown: slowdown(profile),
     };
     profile.sourced(weapon, caveats)
 }
@@ -184,6 +189,14 @@ fn knockback(profile: &Profile) -> Option<Knockback> {
         ..Knockback::default()
     };
     knockback.if_any()
+}
+
+/// Reads how a hit slows down a bot, if it does.
+fn slowdown(profile: &Profile) -> Option<Slowdown> {
+    let part = profile.number("SlowEnemyOnHitAmount");
+    let time = profile.number("SlowEnemyOnHitDuration");
+    let slows = profile.flag("SlowEnemyOnHit?") && part < 1.0 && time > 0.0;
+    slows.then_some(Slowdown::Steady { part, time })
 }
 
 /// Makes the player's weapon push equally hard on the ground and in the air. Returns how

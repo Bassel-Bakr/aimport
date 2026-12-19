@@ -2566,6 +2566,206 @@ fn reactions_to_hits_stay_the_same() {
     }
 }
 
+/// Names of the events that stop a bot when it appears, and that let it go at the first hit.
+const WAITING: [[&str; 2]; 2] = [["ON SPAWN", "SPEED UP/DOWN"], ["ON HIT", "SPEED UP/DOWN"]];
+
+/// Part of the reason for a bot that does not wait with everything.
+const EARLY: &str = "it also jumps or flies up and down before the first hit";
+
+/// Asserts the names of all events of the common bot in their order.
+#[track_caller]
+fn assert_events(files: &Files, expected: &[[&str; 2]]) {
+    let has_events = [("EnableEvents?", flag(!expected.is_empty()))];
+    files.assert_records("Box - A.bot", &has_events);
+    for (number, [trigger, effect]) in (1..).zip(expected) {
+        let [trigger_key, effect_key] =
+            ["Trigger", "Triggered"].map(|end| format!("Event{end}_{number}"));
+        let expected = [
+            ("EventsCount", float(expected.len() as f32)),
+            (trigger_key.as_str(), text(trigger)),
+            (effect_key.as_str(), text(effect)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+    }
+}
+
+/// A bot that waits until it is hurt is stopped when it appears, and gets its speed at each hit.
+/// It only needs the first event if a hit always kills it, and none if it does not walk.
+#[test]
+fn waiting_bots_are_converted() {
+    let files = convert_with("A", "StandStillUntilHurt=true");
+    let expected = [
+        ("EventChance_1", float(1.0)),
+        ("EventIsRandomized_1?", flag(false)),
+        ("EventPowerMin_1", float(0.0)),
+        ("EventPowerMax_1", float(0.0)),
+        ("EventChance_2", float(1.0)),
+        ("EventIsRandomized_2?", flag(false)),
+        ("EventPowerMin_2", float(1.0)),
+        ("EventPowerMax_2", float(1.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let flies = "JumpFrequency=0.5\nCrouchInAirFrequency=0.5";
+    let sections = with(PROFILES, "A", "StandStillUntilHurt=true");
+    for (body, dodge, events, is_early) in [
+        ("", "", &WAITING[..], false),
+        ("MaxHealth=1", "", &WAITING[..1], false),
+        ("MaxSpeed=0", "", &[], false),
+        ("", "ToggleLeftRight=false", &[], false),
+        ("", "JumpFrequency=0.1", &WAITING, true),
+        ("MaxSpeed=0", "JumpFrequency=0.1", &[], true),
+        ("IsFlyer=true", flies, &WAITING, true),
+    ] {
+        let speed = "MaxSpeed=500\n";
+        let sections = sections.replace(speed, &format!("{speed}{body}\n"));
+        let files = convert("", &with(&sections, "Dodge", dodge));
+        assert_events(&files, events);
+        let found = reasons(&files, "[Bot Profile] A");
+        assert_eq!(found.contains(EARLY), is_early, "{body} {dodge}: {found}");
+    }
+}
+
+/// A bot has five events. If it needs six, hits only turn it around between left and right.
+#[test]
+fn waiting_counts_more_than_turning_around() {
+    let body = "JumpVelocity=300\nAirJumpCount=3\nAirJumpVelocity=230";
+    let ahead = TURNS_AT_HITS.replace("ChangesDirection", "ChangesFB");
+    let ahead = format!("{ahead}\nToggleForwardBack=true");
+    let [jumps, turns, turns_ahead] = [
+        [["ON SPAWN", "JUMP (IN AIR)"], ["ON JUMP", "JUMP"]],
+        [["ON HIT", "SWITCH DIRECTION (L/R)"]; 2],
+        [["ON HIT", "SWITCH DIRECTION (F/B)"]; 2],
+    ];
+    let needed = [&jumps[..], &WAITING, &turns[..1], &turns_ahead[..1]].concat();
+    for (other, count) in [("", 5), (ahead.as_str(), 6)] {
+        let other = format!("{other}\nJumpFrequency=0.2\nMinJumpTime=0.1\nMaxJumpTime=0.1");
+        let sections = two_movement_profiles([TURNS_AT_HITS, &other]);
+        let sections = with(&sections, "A", "StandStillUntilHurt=true");
+        let files = convert("", &with(&sections, "Body", body));
+        assert_events(&files, &needed[..5]);
+        let found = reasons(&files, "[Bot Profile] A");
+        let is_lost = found.contains("bot has at most 5 events");
+        assert_eq!(is_lost, count > 5, "{other}: {found}");
+    }
+}
+
+/// Part of the reason for a weapon whose targets do not get their speed back evenly.
+const AT_ONCE: &str = "its whole speed comes back at once";
+
+/// Each hit takes a part of the speed that is left, which then comes back evenly. The new weapon
+/// has the speed that is left after many shots, for half of the time. One that stops a bot does
+/// nothing else. If no bot can show it, nothing is written or said.
+#[test]
+fn slowing_hits_are_converted() {
+    let slow = "TaggingDuration=1\nTaggingHitFactor=0.5\nTaggingMaxFactor=0.4";
+    let steady = "TaggingDuration=2\nTaggingHitFactor=0.85\nTaggingMaxFactor=0.5";
+    for (gun, body, expected, is_gradual) in [
+        (
+            &format!("{steady}\nTimeBetweenShots=0.0116"),
+            "",
+            Some([0.5, 1.0]),
+            true,
+        ),
+        (
+            &format!("{slow}\nTimeBetweenShots=1.2"),
+            "",
+            Some([0.5, 0.5]),
+            true,
+        ),
+        (
+            &format!("{steady}\nTaggingMaxFactor=0.1\nTimeBetweenShots=1"),
+            "",
+            Some([0.739_130_44, 1.0]),
+            true,
+        ),
+        (
+            &format!("{slow}\nStunDuration=0.3"),
+            "",
+            Some([0.0, 0.3]),
+            true,
+        ),
+        (&"StunDuration=0.3".to_owned(), "", Some([0.0, 0.3]), false),
+        (&format!("{slow}\nTaggingDuration=0"), "", None, false),
+        (&format!("{slow}\nTaggingHitFactor=1"), "", None, false),
+        (&format!("{slow}\nTaggingMaxFactor=1"), "", None, false),
+        (&slow.to_owned(), "MaxHealth=1", None, false),
+        (&slow.to_owned(), "MaxSpeed=0", None, false),
+    ] {
+        let files = convert_knockback([gun, body, ""]);
+        let mut records = vec![("SlowEnemyOnHit?", flag(expected.is_some()))];
+        if let Some([amount, time]) = expected {
+            records.push(("SlowEnemyOnHitAmount", float(amount)));
+            records.push(("SlowEnemyOnHitDuration", float(time)));
+        }
+        files.assert_records("Box - Gun.weap", &records);
+        let found = reasons(&files, "[Weapon Profile] Gun");
+        assert_eq!(found.contains(AT_ONCE), is_gradual, "{gun} {body}: {found}");
+    }
+}
+
+/// A hit that stops a bot does not keep it from jumping, which matters if it survives.
+#[test]
+fn stopped_bots_still_jump() {
+    let reason = "a hit that stops a bot does not keep it from jumping";
+    for (body, dodge, is_lost) in [
+        ("", "", false),
+        ("", "JumpFrequency=0.1", true),
+        ("MaxSpeed=0", "JumpFrequency=0.1", true),
+        ("MaxHealth=1", "JumpFrequency=0.1", false),
+    ] {
+        let files = convert_knockback(["StunDuration=0.3", body, dodge]);
+        let found = reasons(&files, "[Weapon Profile] Gun");
+        assert_eq!(found.contains(reason), is_lost, "{body} {dodge}: {found}");
+    }
+}
+
+/// Each hit gives a bot that waited its whole speed, so no hit can slow it down.
+#[test]
+fn waiting_bots_are_not_slowed() {
+    let reason = "hits do not slow it down";
+    let slow = "TaggingDuration=1\nTaggingHitFactor=0.5\nTaggingMaxFactor=0.4";
+    let waits = "StandStillUntilHurt=true";
+    for (bot, gun, body, is_lost) in [
+        (waits, slow, "", true),
+        (waits, "StunDuration=1", "", true),
+        (waits, slow, "MaxHealth=1", false),
+        (waits, "", "", false),
+        ("", slow, "", false),
+    ] {
+        let speed = "MaxSpeed=500\n";
+        let sections = PROFILES.replace(speed, &format!("{speed}{body}\n"));
+        let files = convert("", &with(&with(&sections, "A", bot), "Gun", gun));
+        let found = reasons(&files, "[Bot Profile] A");
+        assert_eq!(found.contains(reason), is_lost, "{bot} {gun}: {found}");
+    }
+}
+
+/// Reading the new files gives a bot that waits, and a weapon whose hits leave the same speed.
+/// Nothing changes between two files of the same game.
+#[test]
+fn waiting_and_slowing_come_back() {
+    let gun = "TaggingDuration=2\nTaggingHitFactor=0.85\nTaggingMaxFactor=0.5\nStunDuration=0";
+    let sections = with(PROFILES, "A", "StandStillUntilHurt=true");
+    let sections = with(&sections, "Gun", gun);
+    let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
+    let same = Kovaaks.read(text.as_bytes(), "File", &find_nothing);
+    let same = same.expect("the file is valid").0;
+    for (scenario, factor) in [(same, "0.85"), (read_back(&text), "0.5")] {
+        let new = Kovaaks.write(&scenario, &mut Report::default());
+        let content = new.expect("the scenario can be written").content;
+        let content = String::from_utf8(content).expect("the new file is UTF-8");
+        for setting in [
+            "StandStillUntilHurt=true",
+            "StunDuration=0.0",
+            "TaggingDuration=2.0",
+            "TaggingMaxFactor=0.5",
+            &format!("TaggingHitFactor={factor}"),
+        ] {
+            assert!(content.contains(&format!("\n{setting}")), "{setting}");
+        }
+    }
+}
+
 /// What a profile loses is in its entry.
 #[test]
 fn lost_settings_are_reported() {

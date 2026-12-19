@@ -23,6 +23,7 @@ mod hits;
 pub(super) mod knockback;
 mod pushes;
 pub(super) mod read;
+pub(super) mod slowing;
 
 pub(super) use hits::Shots;
 
@@ -108,10 +109,14 @@ pub(super) fn write<'a>(
                 let player = FromPlayer {
                     start: start(model, &kind.name),
                     shots: hits.as_ref().and_then(|hits| hits.shots(&bot.value)),
+                    can_hurt: hits
+                        .as_ref()
+                        .is_none_or(|hits| hits.is_survivor(&bot.value)),
                 };
                 let mut effect = pushes.effect(kind, &kinds);
                 let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);
                 effect.records.extend(lifted);
+                effect.reasons.extend(slowing::loss(&bot.value, model));
                 write_bot(
                     &kind.name,
                     bot,

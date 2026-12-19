@@ -1178,6 +1178,156 @@ fn turns_at_hits_stay_the_same() {
     }
 }
 
+/// An event that changes the speed of a bot when it appears.
+const SPEED_AT_SPAWN: [&str; 2] = ["ON SPAWN", "SPEED UP/DOWN"];
+
+/// An event that changes the speed of a bot when it is hit.
+const SPEED_AT_HITS: [&str; 2] = ["ON HIT", "SPEED UP/DOWN"];
+
+/// A bot that always stops when it appears and always gets its speed when it is hit waits for a
+/// hit. Any other events that change its speed are lost.
+#[test]
+fn waiting_is_converted() {
+    let stop = (SPEED_AT_SPAWN, 1.0, 0.0);
+    let start = (SPEED_AT_HITS, 1.0, 1.0);
+    let random = vec![
+        ("EventIsRandomized_2?", flag(true)),
+        ("EventPowerMax_2", number(2.0)),
+    ];
+    for (events, others, waits) in [
+        ([stop, start], Vec::new(), true),
+        ([start, stop], Vec::new(), true),
+        ([stop, start], random, false),
+        ([stop, (SPEED_AT_HITS, 0.5, 1.0)], Vec::new(), false),
+        ([stop, (SPEED_AT_HITS, 1.0, 1.5)], Vec::new(), false),
+        ([(SPEED_AT_SPAWN, 1.0, 0.5), start], Vec::new(), false),
+    ] {
+        let events = change(jump_events(&events), &others);
+        let bot = change(moving(&["Slow"]), &events);
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", Vec::new())]);
+        let expected = [("StandStillUntilHurt", if waits { "true" } else { "false" })];
+        new.assert_profile("Bot", "A", &expected);
+        for source in ["ON SPAWN", "ON HIT"] {
+            let source = format!("A.bot: {source}, SPEED UP/DOWN");
+            let is_lost = !entries(&new.report, &source).is_empty();
+            assert_eq!(is_lost, !waits, "{events:?}: {}", new.report);
+        }
+    }
+}
+
+/// The events of a waiting bot change nothing about its jumps, and here it does not jump before
+/// the first hit. Other events are still lost.
+#[test]
+fn waiting_jumpers_are_reported() {
+    let events = jump_events(&[(SPEED_AT_SPAWN, 1.0, 0.0), (SPEED_AT_HITS, 1.0, 1.0)]);
+    let new = convert_jumper(&events, &[]);
+    new.assert_profile("Bot", "A", &[("StandStillUntilHurt", "true")]);
+    let reason = "it also jumps or flies up and down before the first hit";
+    new.assert_source("A.bot", Outcome::Approximated, reason);
+    let new = convert_jumper(&events, &[("CanJump?", flag(false))]);
+    new.assert_source("A.bot", Outcome::Converted, "");
+}
+
+/// A bot that a hit slows down gets its speed back evenly here, which takes twice as long. One
+/// that stops for a time also does so here. It is only reported if a bot shows the difference.
+#[test]
+fn slowing_hits_are_converted() {
+    let keys = [
+        "StunDuration",
+        "TaggingDuration",
+        "TaggingHitFactor",
+        "TaggingMaxFactor",
+    ];
+    let nothing = ["0.0", "0.0", "1.0", "1.0"];
+    let [evenly, jumps] = [
+        "its speed comes back evenly",
+        "also keeps it from jumping and flying up and down",
+    ];
+    let still = vec![("EnableBotMovement?", flag(false))];
+    let weak = vec![("Health", number(8.0))];
+    let strong = [
+        ("Health", number(100.0)),
+        ("GravityScale", number(1.0)),
+        ("JumpVelocity", number(230.0)),
+    ];
+    let jumping = vec![("CanJump?", flag(true))];
+    for ([amount, time], bot, pattern, expected, reason) in [
+        (
+            [0.5, 1.5],
+            vec![],
+            vec![],
+            ["0.0", "3.0", "0.5", "0.5"],
+            evenly,
+        ),
+        ([0.5, 1.5], still, vec![], ["0.0", "3.0", "0.5", "0.5"], ""),
+        ([0.5, 1.5], weak, vec![], ["0.0", "3.0", "0.5", "0.5"], ""),
+        ([0.0, 1.5], vec![], vec![], ["1.5", "0.0", "1.0", "1.0"], ""),
+        (
+            [0.0, 1.5],
+            vec![],
+            jumping,
+            ["1.5", "0.0", "1.0", "1.0"],
+            jumps,
+        ),
+        ([0.5, 0.0], vec![], vec![], nothing, ""),
+        ([1.0, 1.5], vec![], vec![], nothing, ""),
+        (
+            [1.5, 1.5],
+            vec![],
+            vec![],
+            nothing,
+            "hits do not make a bot faster",
+        ),
+    ] {
+        let weapon = vec![
+            ("BodyDamage", number(8.0)),
+            ("HeadDamage", number(8.0)),
+            ("SlowEnemyOnHit?", flag(true)),
+            ("SlowEnemyOnHitAmount", number(amount)),
+            ("SlowEnemyOnHitDuration", number(time)),
+        ];
+        let bot = change(change(moving(&["Slow"]), &strong), &bot);
+        let files = [("LG.weap", weapon), ("A.bot", bot), ("Slow.lmp", pattern)];
+        let new = convert(&[], &files);
+        let expected: Vec<_> = keys.into_iter().zip(expected).collect();
+        new.assert_profile("Weapon", "LG", &expected);
+        let outcome = if reason.is_empty() {
+            Outcome::Converted
+        } else {
+            Outcome::Approximated
+        };
+        new.assert_source("LG.weap", outcome, reason);
+    }
+}
+
+/// Each hit gives a bot that waited its whole speed again, so it is not slowed down in the
+/// source, but here it is. Nothing changes its events between two files of the same game.
+#[test]
+fn waiting_bots_are_slowed() {
+    let events = jump_events(&[(SPEED_AT_SPAWN, 1.0, 0.0), (SPEED_AT_HITS, 1.0, 1.0)]);
+    let bot = change(moving(&["Slow"]), &events);
+    let bot = change(bot, &[("Health", number(100.0))]);
+    for (slows, outcome, reason) in [
+        (true, Outcome::Approximated, "hits do not slow it down"),
+        (false, Outcome::Converted, ""),
+    ] {
+        let weapon = vec![
+            ("BodyDamage", number(8.0)),
+            ("SlowEnemyOnHit?", flag(slows)),
+        ];
+        let files = [
+            ("LG.weap", weapon),
+            ("A.bot", bot.clone()),
+            ("Slow.lmp", Vec::new()),
+        ];
+        convert(&[], &files).assert_source("A.bot", outcome, reason);
+        for (key, expected) in &events {
+            let found = convert_to_itself(&files, key);
+            assert_eq!(found, *expected, "{key}");
+        }
+    }
+}
+
 /// Returns the records of a jetpack that only stands for the jump key.
 fn jump_key() -> Vec<Named> {
     let mut records = vec![

@@ -28,19 +28,30 @@ macro_rules! slot {
     };
 }
 
-/// Records of the events that a bot may need: two for its jumps, and two for hits.
-const SLOTS: [[&str; 6]; 4] = [slot!("1"), slot!("2"), slot!("3"), slot!("4")];
+/// Records of all events that a bot can have.
+const SLOTS: [[&str; 6]; 5] = [slot!("1"), slot!("2"), slot!("3"), slot!("4"), slot!("5")];
 
-/// Returns the records of all events of a bot.
-pub(super) fn records(events: &[NewEvent]) -> Vec<NamedValue> {
+/// Reason for a bot that needs one more event than it can have.
+const TOO_MANY: &str = "hits do not turn it around between ahead and back, because an Aimbeast \
+                        bot has at most 5 events";
+
+/// Returns the records of the events of a bot. It may need two for its jumps, two to wait for a
+/// hit, and two to turn around at hits. The last one of all these, which turns it around between
+/// ahead and back, is left out if there is no place for it.
+pub(super) fn records(
+    mut events: Vec<NewEvent>,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<NamedValue> {
     if events.is_empty() {
         return Vec::new();
     }
+    reasons.extend((events.len() > SLOTS.len()).then_some(TOO_MANY));
+    events.truncate(SLOTS.len());
     let mut records = vec![
         ("EnableEvents?", Value::Bool(true)),
         ("EventsCount", number(events.len() as f64)),
     ];
-    for ([trigger, effect, chance, is_random, min, max], event) in SLOTS.iter().zip(events) {
+    for ([trigger, effect, chance, is_random, min, max], event) in SLOTS.iter().zip(&events) {
         records.extend([
             (*trigger, text(event.names[0])),
             (*effect, text(event.names[1])),

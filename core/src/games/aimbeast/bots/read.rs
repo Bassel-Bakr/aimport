@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::{
     BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, SCORE_MULTIPLIERS, SHORTEST,
-    capsule_height,
+    capsule_height, slowing,
 };
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::map::read::{Height, Need};
@@ -72,6 +72,8 @@ pub(in crate::games::aimbeast) struct Rules {
     /// How strongly hits push a bot whose target appears at the height of its body, and any
     /// other bot.
     pub knockback: [f64; 2],
+    /// Whether hits slow down the bots.
+    pub slows: bool,
 }
 
 /// A bot in the list of a scenario.
@@ -189,12 +191,15 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         patterns: moves.patterns,
         patterns_in_order: moves.in_order,
         pattern_time: moves.time,
+        waits: moves.waits,
         respawn_delay: rules.delay,
         free_radius: rules.free_radius,
         is_helper: false,
         pushes: Vec::new(),
         scores: factors != [0.0; 3],
     };
+    caveats.extend(movement::early_moves(&bot));
+    caveats.extend((rules.slows && bot.waits).then_some(slowing::NOT_SLOWED));
     ReadBot {
         bot: profile.sourced(bot, caveats),
         height,

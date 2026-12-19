@@ -85,6 +85,8 @@ fn plain_player(name: &str) -> Player {
         spread: Spread::default(),
         recoil: None,
         knockback: None,
+        stun: None,
+        slowdown: None,
     };
     Player {
         character: Character {
@@ -102,6 +104,7 @@ fn plain_bot(name: &str) -> Bot {
         patterns: Vec::new(),
         patterns_in_order: false,
         pattern_time: Range::default(),
+        waits: false,
         respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
         free_radius: 0.0,
         is_helper: false,
@@ -203,10 +206,12 @@ pub(super) fn write_player(
     sections: &mut Sections,
     report: &mut Report,
 ) -> String {
-    let mut kinds = model.bots.value.kinds.iter();
-    let needs_heads = kinds.any(|kind| ignores_body_hits(model, &player.value, &bot(kind).value));
+    let kinds = model.bots.value.kinds.iter();
+    let bots: Vec<_> = kinds.map(|kind| bot(kind).value).collect();
+    let mut targets = bots.iter();
+    let needs_heads = targets.any(|bot| ignores_body_hits(model, &player.value, bot));
     let weapons = &player.value.weapons;
-    let weapons = weapons::write(weapons, needs_heads, sections, report);
+    let weapons = weapons::write(weapons, &bots, needs_heads, sections, report);
     let character = &player.value.character;
     let parts = both_parts(character.movement.directions);
     let role = Role {
@@ -294,6 +299,7 @@ fn settings(bot: &Bot, character: &str, patterns: &[String]) -> Vec<Pair> {
             (!bot.patterns_in_order).to_string(),
         ),
         ("NoDodging", patterns.is_empty().to_string()),
+        ("StandStillUntilHurt", bot.waits.to_string()),
         ("Untargetable", bot.is_helper.to_string()),
         ("DisableScoring", (!bot.scores).to_string()),
     ];

@@ -353,6 +353,8 @@ impl Source<'_> {
         let mut player = characters::read(&scenario.character.value, self.stances(), files);
         let gravity = self.settings.signed("GravityMultiplier");
         let knockback = characters::split_knockback(&mut player.value);
+        let mut weapons = player.value.weapons.iter();
+        let slows = weapons.any(|weapon| weapon.value.slowdown.is_some());
         let rules = Rules {
             player: player.value.character.movement.clone(),
             gravity,
@@ -360,6 +362,7 @@ impl Source<'_> {
             delay: self.spawn_delay(),
             free_radius: self.free_radius(),
             knockback,
+            slows,
         };
         self.change_player(&mut player.value, gravity);
         scenario.player = Some(player.with(&self.settings.sourced((), &PLAYER_MOVEMENT)));

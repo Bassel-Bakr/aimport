@@ -518,6 +518,7 @@ mod tests {
             patterns: Vec::new(),
             patterns_in_order: false,
             pattern_time: Range::default(),
+            waits: false,
             respawn_delay: Range::default(),
             free_radius: 0.0,
             is_helper: false,

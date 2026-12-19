@@ -72,7 +72,6 @@ impl<'a> Hits<'a> {
 
     /// Tells whether a bot survives some bullets that hit its head, or its body.
     fn survives(&self, bot: &Bot, on_head: bool, bullets: f64) -> bool {
-        let character = &bot.character;
-        character.invincible || character.health > self.damage(on_head) * bullets
+        bot.survives(self.damage(on_head) * bullets)
     }
 }

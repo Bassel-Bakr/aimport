@@ -85,14 +85,11 @@ pub(super) static BOT: Kind = Kind {
             ("DodgeProfileMaxChangeTime", "5"),
             ("RandomizeDodgeProfiles", "true"),
             ("NoDodging", "false"),
+            ("StandStillUntilHurt", "false"),
             ("UseWeapons", "false"),
             ("Untargetable", "false"),
             ("DisableScoring", "false"),
         ]),
-        Group::left_out(
-            "a bot does not wait until it is hit yet",
-            &[("StandStillUntilHurt", "false")],
-        ),
         Group::left_out("spawn groups are not converted yet", &[("SpawnGroup", "0")]),
         BOT_DETAILS,
     ],
@@ -495,6 +492,10 @@ pub(super) static WEAPON: Kind = Kind {
             ("FlatKnockbackHorizontalMin", "0"),
             ("FlatKnockbackVertical", "0"),
             ("FlatKnockbackVerticalMin", "0"),
+            ("StunDuration", "0"),
+            ("TaggingDuration", "0"),
+            ("TaggingHitFactor", "1"),
+            ("TaggingMaxFactor", "1"),
         ]),
         Group::left_out(
             "burst fire is not converted yet",
@@ -532,10 +533,6 @@ pub(super) static WEAPON: Kind = Kind {
         Group::left_out(
             "shots through a bot are not converted yet",
             &[("Pierces", "false")],
-        ),
-        Group::left_out(
-            "slowing down what is hit is not converted yet",
-            &[("StunDuration", "0"), ("TaggingDuration", "0")],
         ),
         Group::left_out(
             "how a weapon changes the player's speed or view is not converted yet",
@@ -644,8 +641,6 @@ const WEAPON_DETAILS: Group = Group::in_model(&[
     ("BurstFullyAuto", ""),
     ("HitscanRadius", ""),
     ("HitscanVisualRadius", ""),
-    ("TaggingMaxFactor", ""),
-    ("TaggingHitFactor", ""),
     ("RecoilCrouchScale", ""),
     ("RecoilADSScale", ""),
     ("PSRCrouchScale", ""),

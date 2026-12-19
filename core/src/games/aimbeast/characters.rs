@@ -3,7 +3,7 @@
 
 use std::error::Error;
 
-use super::bots::knockback;
+use super::bots::{knockback, slowing};
 use super::format::Value;
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
@@ -121,6 +121,7 @@ fn write_weapon(
     let mut reasons = Vec::new();
     let mut changes = weapon_records(&weapon.value, &mut reasons);
     changes.extend(knockback::records(&weapon.value, model, &mut reasons));
+    changes.extend(slowing::records(&weapon.value, model, &mut reasons));
     let name = parts.add(&WEAPON, &weapon.value.name, &WEAPON_RECORDS, changes)?;
     let target = format!("{name}.{}", WEAPON.extension);
     report.add_value(weapon, Some(target), &reasons);

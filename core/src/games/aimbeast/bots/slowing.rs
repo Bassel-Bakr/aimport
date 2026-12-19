@@ -1,0 +1,89 @@
+//! Decides how the hits of a new weapon slow down the bots.
+//!
+//! In the game, a hit leaves a bot a part of its whole speed for a time, whatever its speed was,
+//! and then all of it comes back at once. In the model, each hit may also multiply the speed by a
+//! factor `H`, down to a least part `M`, and what is lost comes back evenly in the time `D`. With
+//! the time `T` between two shots, the part `x = min(1, T / D)` of it is back at the next hit. If
+//! all shots hit, the part of the speed after each one becomes:
+//!
+//! `max(M, H x / (1 - H (1 - x)))`
+//!
+//! The new weapon has this part for half of the time, because that loses as much of the way as a
+//! speed that comes back evenly in all of it.
+
+use super::hits::Hits;
+use crate::games::aimbeast::characters::{SHORTEST_INTERVAL, first_weapon};
+use crate::games::aimbeast::format::Value;
+use crate::games::aimbeast::parts::{NamedValue, number};
+use crate::model::Scenario;
+use crate::model::profiles::{Bot, Slowdown, Weapon};
+
+/// Reason for a bot that waits for a hit and that hits should slow down.
+pub(super) const NOT_SLOWED: &str =
+    "hits do not slow it down in Aimbeast, because each one gives it its whole speed again";
+
+/// Reason for a weapon whose targets get their speed back in another way.
+const AT_ONCE: &str =
+    "once a hit has slowed down a bot, its whole speed comes back at once and not evenly";
+
+/// Reason for a weapon whose hits stop what they hit.
+const STILL_JUMPS: &str =
+    "a hit that stops a bot does not keep it from jumping or flying up and down";
+
+/// Returns the records of a weapon for how it slows down the bots, and adds the reasons for what
+/// is not the same. There are none if it slows down no bot that survives a hit.
+pub(in crate::games::aimbeast) fn records(
+    weapon: &Weapon,
+    model: &Scenario,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<NamedValue> {
+    let Some([part, time]) = part_and_time(weapon) else {
+        return Vec::new();
+    };
+    let hits = Hits::new(weapon, model);
+    let bots = model.bots.value.kinds.iter();
+    let bots = bots.filter_map(|kind| Some(&kind.profile.as_ref()?.value));
+    let survivors: Vec<_> = bots.filter(|bot| hits.is_survivor(bot)).collect();
+    let is_shown = survivors.iter().any(|bot| bot.moves_level());
+    let is_gradual = matches!(weapon.slowdown, Some(Slowdown::Gradual { .. }));
+    let jumps = survivors.iter().any(|bot| bot.moves_up());
+    reasons.extend((is_shown && is_gradual).then_some(AT_ONCE));
+    reasons.extend((jumps && weapon.stun.is_some()).then_some(STILL_JUMPS));
+    if !is_shown {
+        return Vec::new();
+    }
+    vec![
+        ("SlowEnemyOnHit?", Value::Bool(true)),
+        ("SlowEnemyOnHitAmount", number(part)),
+        ("SlowEnemyOnHitDuration", number(time)),
+    ]
+}
+
+/// Returns the reason for a bot that waits for a hit, if hits of the new weapon should also slow
+/// it down.
+pub(super) fn loss(bot: &Bot, model: &Scenario) -> Option<&'static str> {
+    let weapon = first_weapon(model)?;
+    part_and_time(weapon)?;
+    let is_lost = bot.waits && bot.moves_level() && Hits::new(weapon, model).is_survivor(bot);
+    is_lost.then_some(NOT_SLOWED)
+}
+
+/// Returns the part of its speed that a hit leaves a bot, and for how long. A weapon that also
+/// stops its targets only does that.
+fn part_and_time(weapon: &Weapon) -> Option<[f64; 2]> {
+    if let Some(time) = weapon.stun {
+        return Some([0.0, time]);
+    }
+    Some(match weapon.slowdown? {
+        Slowdown::Steady { part, time } => [part, time],
+        Slowdown::Gradual {
+            factor,
+            least,
+            time,
+        } => {
+            let returned = (weapon.shot_interval.max(SHORTEST_INTERVAL) / time).min(1.0);
+            let part = factor * returned / (1.0 - factor * (1.0 - returned));
+            [part.max(least), time / 2.0]
+        }
+    })
+}

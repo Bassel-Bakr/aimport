@@ -271,6 +271,10 @@ fn bot(bot: &Bot, ways: [bool; 5]) -> Vec<Fact> {
         ("most pattern time", time.max),
         ("least respawn delay", bot.respawn_delay.min),
         ("most respawn delay", bot.respawn_delay.max),
+        (
+            "waits for a hit",
+            f64::from(bot.waits && (bot.moves_level() || bot.moves_up())),
+        ),
         ("free radius", bot.free_radius),
         ("helper", f64::from(bot.is_helper)),
         ("pushes", bot.pushes.len() as f64),

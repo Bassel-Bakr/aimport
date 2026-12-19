@@ -10,7 +10,7 @@ use super::read::split_extension;
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, Directions, FARTHEST, Falloff, Flight, Head, Held, Hitbox,
     Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push, Range,
-    Reaction, Recoil, Shape, Spread, Swing, Weapon,
+    Reaction, Recoil, Shape, Slowdown, Spread, Swing, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -222,6 +222,8 @@ impl<'a> Profiles<'a> {
             spread: Spread { standing, moving },
             recoil: has_recoil.then_some(recoil),
             knockback: knockback(profile),
+            stun: Some(number("StunDuration")).filter(|time| *time > 0.0),
+            slowdown: slowdown(profile),
         };
         let is_charged = profile.text("Category") == "Charge";
         let grows = growths.iter().any(|it| it.last(pause) > it.first());
@@ -330,6 +332,7 @@ impl<'a> Profiles<'a> {
             character,
             patterns_in_order: !profile.flag("RandomizeDodgeProfiles"),
             pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
+            waits: profile.flag("StandStillUntilHurt"),
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
             free_radius: if is_inverted { 0.0 } else { radius },
             is_helper: profile.flag("Untargetable"),
@@ -801,6 +804,19 @@ fn knockback(profile: &Settings) -> Option<Knockback> {
         up: profile.range(up[0], up[1]),
     };
     knockback.if_any()
+}
+
+/// Reads how a hit slows down its target. It only does that if both factors are below 1.
+fn slowdown(profile: &Settings) -> Option<Slowdown> {
+    let time = profile.number("TaggingDuration")?;
+    let factor = profile.number("TaggingHitFactor")?;
+    let least = profile.number("TaggingMaxFactor")?;
+    let slows = time > 0.0 && factor < 1.0 && least < 1.0;
+    slows.then_some(Slowdown::Gradual {
+        factor,
+        least,
+        time,
+    })
 }
 
 /// Reads how a weapon loses damage, if that starts within reach.

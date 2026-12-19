@@ -1,8 +1,9 @@
 //! Reads how a bot moves: its `.lmp` and `.tds` movement profiles, its flight and
 //! its jetpack.
 
+use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
-use super::{PROFILES, reactions, speed_ahead};
+use super::{PROFILES, reactions, speed_ahead, waiting};
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
@@ -79,6 +80,8 @@ pub(in crate::games::aimbeast) struct Read {
     pub in_order: bool,
     /// Time until the next one, for those without an own time.
     pub time: Range,
+    /// Whether the bot waits for a hit before it moves.
+    pub waits: bool,
 }
 
 /// What happens to a bot up and down, whatever its movement profile is.
@@ -108,6 +111,7 @@ pub(in crate::games::aimbeast) fn read(
     let key = jumps::read_key(bot, &tries, &mut events, movement);
     let jets = key.or_else(|| jetpack(bot, movement, caveats));
     let own_jumps = jumps::read(&tries, &mut events, movement, caveats);
+    found.waits = waiting::read(&mut events);
     reactions::read(&mut events, &mut found.patterns);
     let vertical = vertical(bot, movement, &events, files, caveats);
     if let Some(vertical) = &vertical {
@@ -221,6 +225,7 @@ fn profiles(
         },
         patterns,
         in_order,
+        waits: false,
     };
     (found, tries)
 }
@@ -644,6 +649,12 @@ impl Event {
     /// Tells whether an event has these names for what starts it and what it does.
     pub fn is(&self, [trigger, effect]: [&str; 2]) -> bool {
         self.trigger == trigger && self.effect == effect
+    }
+
+    /// Tells whether an event does exactly what a new one does.
+    pub fn is_same(&self, other: &NewEvent) -> bool {
+        let power = other.power.map(|power| Range::new(power, power));
+        self.is(other.names) && self.chance == other.chance && power == Some(self.power)
     }
 
     /// Returns the strength of an event with these names, if that is upwards and always the same.

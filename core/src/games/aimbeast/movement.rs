@@ -17,8 +17,10 @@ mod events;
 mod jumps;
 mod reactions;
 mod read;
+mod waiting;
 
 pub(super) use read::read;
+pub(super) use waiting::early_moves;
 
 /// Shortest time in seconds between two decisions to jump that a known file has.
 const SHORTEST_JUMP: f64 = 0.05;
@@ -69,13 +71,19 @@ pub(super) struct FromPlayer {
     pub start: Option<Range>,
     /// The shots that hit the bot, if it survives one.
     pub shots: Option<Shots>,
+    /// Whether a single hit can leave the bot alive.
+    pub can_hurt: bool,
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
 /// its movement and its speed. One without profiles stays where it is.
 pub(super) fn write(
     bot: &Bot,
-    FromPlayer { start, shots }: FromPlayer,
+    FromPlayer {
+        start,
+        shots,
+        can_hurt,
+    }: FromPlayer,
     parts: &mut Parts,
     report: &mut Report,
     reasons: &mut Vec<&'static str>,
@@ -93,8 +101,10 @@ pub(super) fn write(
         let jumps = jumps::bot_records(main.jumps, movement, &mut events, reasons);
         records.extend(jumps);
     }
+    events.extend(waiting::events(bot, can_hurt));
+    reasons.extend(early_moves(bot));
     events.extend(reactions::events(&patterns, bot, shots, reasons));
-    records.extend(events::records(&events));
+    records.extend(events::records(events, reasons));
     if let Some(distance) = main.distance {
         records.extend(distance_records(
             main, distance, movement, speed, start, reasons,

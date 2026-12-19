@@ -6,7 +6,7 @@ use super::sections::{Pair, Sections, show};
 use super::templates::WEAPON;
 use crate::games::kovaaks::OUT_OF_REACH;
 use crate::model::Sourced;
-use crate::model::profiles::{Falloff, Knockback, Projectile, Weapon};
+use crate::model::profiles::{Bot, Falloff, Knockback, Projectile, Slowdown, Weapon};
 use crate::report::Report;
 
 /// Shortest time in seconds between two shots that is written.
@@ -19,15 +19,28 @@ const BY_DAMAGE: &str =
 /// Reason for a weapon that pushes without any damage.
 const NO_DAMAGE: &str = "a hit without damage does not push its target in KovaaKs";
 
+/// Time in which a speed comes back evenly, for each second of one that comes back at once. Both
+/// lose about as much.
+const EVENLY: f64 = 2.0;
+
+/// Reason for a weapon whose targets get their speed back in another way.
+const NOT_AT_ONCE: &str =
+    "once a hit has slowed down a bot, its speed comes back evenly and not at once";
+
+/// Reason for a weapon whose hits stop what they hit.
+const NO_JUMPS: &str =
+    "a hit that stops a bot also keeps it from jumping and flying up and down in KovaaKs";
+
 /// Tells whether a weapon only does damage to heads.
 pub(super) fn hits_only_heads(weapon: &Weapon) -> bool {
     weapon.damage.body == 0.0 && weapon.damage.head > 0.0
 }
 
-/// Writes the weapons of the player and returns their names. They can hit heads
+/// Writes the weapons of the player for some bots and returns their names. They can hit heads
 /// if that matters, also because bots only take headshots.
 pub(super) fn write(
     weapons: &[Sourced<Weapon>],
+    bots: &[Bot],
     only_headshots: bool,
     sections: &mut Sections,
     report: &mut Report,
@@ -35,7 +48,11 @@ pub(super) fn write(
     let names = weapons.iter().map(|weapon| {
         let pairs = settings(&weapon.value, only_headshots);
         let name = sections.add(&WEAPON, &weapon.value.name, pairs);
-        let reasons = Vec::from_iter(knockback_loss(&weapon.value));
+        let losses = [
+            knockback_loss(&weapon.value),
+            slowdown_loss(&weapon.value, bots, only_headshots),
+        ];
+        let reasons: Vec<_> = losses.into_iter().flatten().collect();
         report.add_value(weapon, Some(show(&WEAPON, &name)), &reasons);
         name
     });
@@ -74,7 +91,53 @@ fn settings(weapon: &Weapon, only_headshots: bool) -> Vec<Pair> {
     if let Some(knockback) = weapon.knockback {
         pairs.extend(push(knockback, weapon));
     }
+    pairs.extend(slowdown(weapon));
     pairs
+}
+
+/// Returns the settings for how hits slow down or stop their target.
+fn slowdown(weapon: &Weapon) -> [Pair; 4] {
+    let stun = weapon.stun.unwrap_or_default();
+    let [stun, time, factor, least] = match weapon.slowdown {
+        None => [stun, 0.0, 1.0, 1.0],
+        Some(Slowdown::Steady { part: 0.0, time }) => [stun.max(time), 0.0, 1.0, 1.0],
+        Some(Slowdown::Steady { part, time }) => [stun, EVENLY * time, part, part],
+        Some(Slowdown::Gradual {
+            factor,
+            least,
+            time,
+        }) => [stun, time, factor, least],
+    };
+    let numbers = [
+        ("StunDuration", stun),
+        ("TaggingDuration", time),
+        ("TaggingHitFactor", factor),
+        ("TaggingMaxFactor", least),
+    ];
+    numbers.map(|(key, value)| (key, format_number(value)))
+}
+
+/// Says what changes about how hits slow down or stop their target, if a bot shows it.
+fn slowdown_loss(weapon: &Weapon, bots: &[Bot], only_headshots: bool) -> Option<&'static str> {
+    let Slowdown::Steady { part, .. } = weapon.slowdown? else {
+        return None;
+    };
+    let stops = part == 0.0;
+    let is_shown = bots.iter().any(|bot| {
+        let on_head = only_headshots && bot.character.hitbox.head.is_some();
+        let damage = if on_head {
+            weapon.damage.head
+        } else {
+            written_damage(weapon)
+        };
+        let moves = if stops {
+            bot.moves_up()
+        } else {
+            bot.moves_level()
+        };
+        moves && !bot.is_helper && bot.survives(damage)
+    });
+    is_shown.then_some(if stops { NO_JUMPS } else { NOT_AT_ONCE })
 }
 
 /// Returns the damage of a hit as the weapon has it, which is the one on the head if no other

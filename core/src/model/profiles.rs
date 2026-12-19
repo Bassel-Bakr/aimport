@@ -242,6 +242,8 @@ pub struct Bot {
     pub patterns_in_order: bool,
     /// Time until the bot takes another pattern, unless the pattern has its own time.
     pub pattern_time: Range,
+    /// Whether the bot does not move by itself until a hit hurts it, each time that it appears.
+    pub waits: bool,
     /// Time between the death and the next spawn.
     pub respawn_delay: Range,
     /// Radius around the other bots in which this one does not appear.
@@ -261,6 +263,27 @@ impl Bot {
         let length = |time: Range| time.mean().max(SHORTEST_PATTERN);
         let usual = length(self.pattern_time);
         pattern.weight * pattern.time.map_or(1.0, |time| length(time) / usual)
+    }
+
+    /// Tells whether the bot moves to a side, ahead or back with any of its patterns.
+    pub fn moves_level(&self) -> bool {
+        let mut patterns = self.patterns.iter().map(|pattern| &pattern.value);
+        let moves = patterns.any(|pattern| {
+            let swings = [pattern.sideways, pattern.forward];
+            pattern.distance.is_some() || swings.iter().any(Option::is_some)
+        });
+        moves && self.character.movement.speed > 0.0
+    }
+
+    /// Tells whether the bot jumps, uses a jetpack or flies up and down with any of its patterns.
+    pub fn moves_up(&self) -> bool {
+        let mut patterns = self.patterns.iter().map(|pattern| &pattern.value);
+        patterns.any(|pattern| pattern.jumps.is_some() || pattern.upward.is_some())
+    }
+
+    /// Tells whether the bot is still alive after so much damage at once.
+    pub fn survives(&self, damage: f64) -> bool {
+        self.character.invincible || self.character.health > damage
     }
 }
 
@@ -433,6 +456,32 @@ pub struct Weapon {
     pub recoil: Option<Recoil>,
     /// How each bullet pushes what it hits, if it does.
     pub knockback: Option<Knockback>,
+    /// Time after a hit in which its target neither moves nor jumps by itself, if there is any.
+    pub stun: Option<f64>,
+    /// How each bullet slows down what it hits, if it does.
+    pub slowdown: Option<Slowdown>,
+}
+
+/// How a hit slows down its target, which still jumps and flies up and down as before. Each hit
+/// starts the time anew.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Slowdown {
+    /// The target has a part of its speed for a time, and then all of it at once.
+    Steady {
+        /// Part of its whole speed that is left, from 0 to 1.
+        part: f64,
+        /// Time until its whole speed comes back.
+        time: f64,
+    },
+    /// Each hit takes a part of the speed that is left, which then comes back evenly.
+    Gradual {
+        /// Factor of the speed for each hit, from 0 to 1.
+        factor: f64,
+        /// Part of its whole speed that the target keeps after any number of hits.
+        least: f64,
+        /// Time from the last hit until its whole speed is back.
+        time: f64,
+    },
 }
 
 /// How a hit pushes its target away from the shooter, before any loss of damage with the
