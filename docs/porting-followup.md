@@ -634,6 +634,15 @@ push, 30 the whole one, and 34 none: 31 with targets that jump now and then, and
 still. If targets differ, the most common one decides, because the push belongs to the weapon. Not tried
 in the game yet.
 
+**The push of the last hit moves the next bot.** A shot calls `Hit` and then `ApplyKnockback`
+(`AB_C_Trainer.txt`, offsets 12475 and 12724). If it kills, the bot is already switched off, so its push
+waits until the same body becomes the next bot, which then starts with that speed **[confirmed in the
+code, and fits what a user saw]**: the balls of KovaaKs Sandbox Intro Scenario drifted, and never move in
+KovaaKs. Friction or the bot's own movement end that soon, but nothing stops a bot that floats and stands
+still, or that floats and cannot steer. If a scenario has one, the weapon pushes no bot at all. That
+concerns 8 files. In 6 of them, such as eth Triflick Speed and Valorant Vertical Flicks, a floating bot
+loses pushes that it gets in KovaaKs. 111 scenarios still push.
+
 ## C-010: Helper bots that keep a target in the air
 
 **The push [confirmed]** (`FUN_1412038d0`). Each hit of a melee ability adds
@@ -1326,3 +1335,21 @@ distance (2) and bullets that explode (1). Launchers from Aimbeast get a `SelfDa
 
 None of the 62 installed weapons of Aimbeast shoots projectiles, so that direction rests on tests alone.
 So do pushes of projectiles that a bot survives, which no installed file has.
+
+## C-030: Nothing below 0 in Aimbeast
+
+**Seen in the game.** The target of VT Controlsphere Intermediate S5 could not be hit in the lower half
+of its room, which was below 0.
+
+**Why.** The level has an actor with the tag `M_E_GRID` (mesh `SM_M_E_Grid`, flat, 250 m to each side).
+Loading a scenario only hides it, and nothing in `Main_GI.txt` (L1897-1909) turns its collision off
+**[confirmed]**. So it probably lies at 0 and stops shots **[inferred]**. None of 40 maps made in
+Aimbeast has a block or a spawn point below 0.
+
+**Conversion.** The whole map goes up by whole centimetres until no body at its spawn point and no block
+is below 0, and the report names the distance. That concerns 1775 of 1889 scenarios, by 1152 cm in the
+median. A block only counts down to 500 m below the lowest body, because five maps such as TornadoTrack
+have walls that go down for 40 km. The largest lift is 496 m.
+
+**Left.** In 34 scenarios, such as Skeet Tracking, a bot can still fall or fly below 0, because there is
+no floor below one of its spawn points.
