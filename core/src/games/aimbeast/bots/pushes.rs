@@ -31,6 +31,11 @@ pub(super) struct Effect {
     pub reasons: Vec<&'static str>,
 }
 
+/// How far the jetpack starts from [`Zone::middle`] towards the place where a falling bot turns around
+/// as with the pushes. In simulations, going all the way is worse, and so is half of it
+/// (docs/porting-followup.md, C-010).
+const CORRECTION: f64 = 0.75;
+
 /// The zone in which a bot is pushed away from the floor or from the ceiling.
 #[derive(Clone, Copy)]
 struct Zone {
@@ -93,8 +98,8 @@ impl Fall {
 
     /// Returns how close to the floor the jetpack must start. A bot that falls from the middle
     /// between both zones then turns around at the same height as with the pushes, or at the
-    /// floor. In simulations, half of the way there from [`Zone::middle`] is better than all of
-    /// it, and nothing below that is (docs/porting-followup.md, C-010).
+    /// floor. It goes only a part of the way there, the [`CORRECTION`], and never below
+    /// [`Zone::middle`].
     fn floor(&self, [below, above]: [Zone; 2]) -> f64 {
         let braking = below.acceleration + self.lift - self.gravity;
         let depth = if braking > 0.0 {
@@ -105,7 +110,7 @@ impl Fall {
         };
         let turn = below.height + depth * (braking / (self.thrust - self.gravity) - 1.0);
         let middle = below.middle(self.thrust);
-        ((turn.max(middle) + middle) / 2.0).min(self.room)
+        (middle + CORRECTION * (turn - middle).max(0.0)).min(self.room)
     }
 
     /// Returns half of the squared speed of a bot that falls through half of a gap.
