@@ -1,0 +1,37 @@
+# What a hit does, in its order
+# recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
+# functions: Hit (own function, from 0); CalculateHit (from 48430)
+# compare with: core/src/games/aimbeast/bots/hits.rs, bots/slowing.rs, docs/porting-followup.md C-017
+# part that is hit	name of the bone	OnlyHeadshot?	SlowEnemyOnHit?	HeadDamage	BodyDamage	what happens	counted hits	counted headshots
+head	None	no	no	3.5	2	points of the head x 2, then damage 3.5	1	1
+head	None	no	no	1	2	points of the head x 2, then damage 1	1	1
+head	None	no	yes	3.5	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 3.5	1	1
+head	None	no	yes	1	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 1	1	1
+head	None	yes	no	3.5	2	points of the head x 2, then damage 3.5	1	1
+head	None	yes	no	1	2	points of the head x 2, then damage 1	1	1
+head	None	yes	yes	3.5	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 3.5	1	1
+head	None	yes	yes	1	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 1	1	1
+head	head	no	no	3.5	2	points of the head x 2, then damage 3.5	1	1
+head	head	no	no	1	2	points of the head x 2, then damage 1	1	1
+head	head	no	yes	3.5	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 3.5	1	1
+head	head	no	yes	1	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 1	1	1
+head	head	yes	no	3.5	2	points of the head x 2, then damage 3.5	1	1
+head	head	yes	no	1	2	points of the head x 2, then damage 1	1	1
+head	head	yes	yes	3.5	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 3.5	1	1
+head	head	yes	yes	1	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 1	1	1
+body	None	no	no	3.5	2	points of the body x 1, then damage 2	1	0
+body	None	no	no	1	2	points of the body x 1, then damage 2	1	0
+body	None	no	yes	3.5	2	points of the body x 1, then slow 0.25 for 0.75 s, then damage 2	1	0
+body	None	no	yes	1	2	points of the body x 1, then slow 0.25 for 0.75 s, then damage 2	1	0
+body	None	yes	no	3.5	2	-	0	0
+body	None	yes	no	1	2	-	0	0
+body	None	yes	yes	3.5	2	-	0	0
+body	None	yes	yes	1	2	-	0	0
+body	head	no	no	3.5	2	points of the head x 2, then damage 3.5	1	1
+body	head	no	no	1	2	points of the head x 2, then damage 1	1	1
+body	head	no	yes	3.5	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 3.5	1	1
+body	head	no	yes	1	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 1	1	1
+body	head	yes	no	3.5	2	points of the head x 2, then damage 3.5	1	1
+body	head	yes	no	1	2	points of the head x 2, then damage 1	1	1
+body	head	yes	yes	3.5	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 3.5	1	1
+body	head	yes	yes	1	2	points of the head x 2, then slow 0.25 for 0.75 s, then damage 1	1	1

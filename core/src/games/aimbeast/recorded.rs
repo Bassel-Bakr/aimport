@@ -1,0 +1,170 @@
+//! Compares aimport with tables that were recorded from Aimbeast's bytecode
+//! (docs/porting-followup.md, C-028). They are in `core/tests/recorded/aimbeast`. The header of a
+//! table says whether it comes from the installed game or from an older export.
+//!
+//! Each row becomes a file with its settings. Tests compare what aimport reads from that, or what
+//! it writes, with what the game does.
+
+use super::bots::read::{Entry, ReadBots, Rules, read_all};
+use super::characters::{self, Stances};
+use super::files::{Files, Profile};
+use super::format::Value;
+use super::parts::{NamedValue, encode, number, text};
+use super::presets::{BOT_RECORDS, Preset};
+use super::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
+use crate::games::{FileName, Part};
+use crate::model::profiles::{Bot, Movement, Player, Range, Weapon};
+use crate::model::{BotKind, Bots, Scenario, Sourced};
+use crate::report::Report;
+
+pub(super) use crate::games::recorded::{
+    Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn,
+};
+
+mod bodies;
+mod movement;
+mod scores;
+mod weapons;
+
+/// Name of every file.
+const NAME: &str = "file";
+
+/// The presets of a new file.
+type Presets = &'static [(&'static str, Preset)];
+
+/// Builds a record from the text of a table, with the type that its class says.
+fn record(class: &Class, name: &'static str, cell: &str) -> NamedValue {
+    let value = match class.kind(name) {
+        Some(Kind::Bool) => Value::Bool(["yes", "1"].contains(&cell)),
+        Some(Kind::Int) => Value::Int(cell.parse().expect("the cell is a whole number")),
+        Some(Kind::Float) => number(cell.parse().expect("the cell is a number")),
+        _ => text(cell),
+    };
+    (name, value)
+}
+
+impl Row<'_> {
+    /// Returns the records of a row for some settings that its columns name.
+    pub(super) fn records(&self, class: &Class, names: &[&'static str]) -> Vec<NamedValue> {
+        let names = names.iter();
+        let records = names.map(|name| record(class, name, self.text(name)));
+        records.collect()
+    }
+
+    /// Tells whether a cell says yes.
+    pub(super) fn is_on(&self, column: &str) -> bool {
+        self.text(column) == "yes"
+    }
+}
+
+/// Builds a record for both ends of a range.
+fn both([min, max]: [&'static str; 2], value: f64) -> [NamedValue; 2] {
+    [(min, number(value)), (max, number(value))]
+}
+
+/// Builds a file with some records.
+fn file(class: &Class, records: Vec<NamedValue>) -> Part {
+    Part {
+        name: NAME.to_owned(),
+        extension: class.extension,
+        content: encode(class, records).expect("the records are small"),
+    }
+}
+
+/// Gives a function the files of a scenario.
+fn with_files<T>(files: &[Part], read: impl FnOnce(&mut Files) -> T) -> T {
+    let find = |name: &FileName| {
+        let mut files = files.iter();
+        let found =
+            files.find(|file| format!("{}.{}", file.name, file.extension) == name.to_string());
+        found.map(|file| file.content.clone())
+    };
+    read(&mut Files::new(&find, &mut Report::default()))
+}
+
+/// Reads a bot with these records whose movement profiles all have some others.
+fn read_bots(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> ReadBots {
+    let entries = [Entry {
+        name: NAME.to_owned(),
+        weight: 1.0,
+        group: 0,
+    }];
+    let rules = Rules {
+        player: Movement::default(),
+        gravity: 1.0,
+        only_headshots: false,
+        delay: Range::default(),
+        free_radius: 0.0,
+        knockback: [1.0, 0.0],
+        slows: false,
+    };
+    with_files(&[file(&BOT, bot), file(&MOVEMENT, profile)], |files| {
+        read_all(&entries, &rules, files)
+    })
+}
+
+/// Reads such a bot alone.
+fn read_bot(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> Sourced<Bot> {
+    let kind = read_bots(bot, profile).kinds.remove(0);
+    kind.profile.expect("the bot is there")
+}
+
+/// Returns the records of a bot that only moves with its movement profile.
+fn moving() -> Vec<NamedValue> {
+    vec![
+        ("EnableBotMovement?", Value::Bool(true)),
+        ("MovementProfile01", text(NAME)),
+        ("MovementSpeed", number(1000.0)),
+        ("JumpVelocity", number(600.0)),
+        ("DisableWallDetection?", Value::Bool(true)),
+    ]
+}
+
+/// Reads a player with a weapon that has these records.
+fn read_player(weapon: Vec<NamedValue>) -> Sourced<Player> {
+    let character = vec![("Weapon", text(NAME))];
+    let stances = Stances {
+        aims: true,
+        crouches: true,
+    };
+    with_files(
+        &[file(&CHARACTER, character), file(&WEAPON, weapon)],
+        |files| characters::read(NAME, stances, files),
+    )
+}
+
+/// Reads such a weapon alone.
+fn read_weapon(weapon: Vec<NamedValue>) -> Sourced<Weapon> {
+    read_player(weapon).value.weapons.remove(0)
+}
+
+/// Returns a scenario with one bot, and a player who has a weapon.
+fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
+    let mut player = read_player(Vec::new());
+    player.value.weapons = vec![Sourced::unsourced(weapon)];
+    let kind = BotKind {
+        name: NAME.to_owned(),
+        weight: 1.0,
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    Scenario {
+        player: Some(player),
+        bots: Sourced::unsourced(Bots {
+            count: 1,
+            kinds: vec![kind],
+            ..Bots::default()
+        }),
+        ..Scenario::default()
+    }
+}
+
+/// Writes a scenario and returns its first file of a class.
+fn written(model: &Scenario, class: &'static Class, presets: Presets) -> Profile {
+    let new = super::write::write(model, &mut Report::default());
+    let files = new.expect("the scenario can be written").parts;
+    let mut names = files
+        .iter()
+        .filter(|file| file.extension == class.extension);
+    let name = names.next().expect("there is such a file").name.clone();
+    with_files(&files, |files| files.load(class, presets, &name))
+}

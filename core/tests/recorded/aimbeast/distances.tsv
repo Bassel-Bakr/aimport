@@ -1,0 +1,65 @@
+# What a bot does that keeps a distance, with its own times of 0.6 s ahead and 0.8 s back or with none; the distance does not change here
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: EnvironmentCheck (from 67367); UpdateNextMovementFB (from 69971)
+# compare with: core/src/games/aimbeast/movement.rs distance_records
+# DistanceFromPlayerMin	DistanceFromPlayerMax	place of the player (the bot is at 0,0,0)	moves ahead and back by itself	ForcedFB?	the dice say yes	changes of its way ahead or back (second:direction)
+500	1000	400,0,0	yes	yes	yes	0.00:Back
+500	1000	400,0,0	yes	yes	no	0.00:Back
+500	1000	400,0,0	no	no	yes	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+500	1000	400,0,0	no	no	no	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+500	1000	499.5,0,0	yes	yes	yes	0.00:Back
+500	1000	499.5,0,0	yes	yes	no	0.00:Back
+500	1000	499.5,0,0	no	no	yes	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+500	1000	499.5,0,0	no	no	no	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+500	1000	500,0,0	yes	yes	yes	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward
+500	1000	500,0,0	yes	yes	no	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward
+500	1000	500,0,0	no	no	yes	0.00:None
+500	1000	500,0,0	no	no	no	0.00:None
+500	1000	750,0,0	yes	yes	yes	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward
+500	1000	750,0,0	yes	yes	no	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward
+500	1000	750,0,0	no	no	yes	0.00:None
+500	1000	750,0,0	no	no	no	0.00:None
+500	1000	1000,0,0	yes	yes	yes	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward
+500	1000	1000,0,0	yes	yes	no	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward
+500	1000	1000,0,0	no	no	yes	0.00:None
+500	1000	1000,0,0	no	no	no	0.00:None
+500	1000	1000.5,0,0	yes	yes	yes	0.00:Back 0.06:Forward
+500	1000	1000.5,0,0	yes	yes	no	0.00:Back 0.06:Forward
+500	1000	1000.5,0,0	no	no	yes	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+500	1000	1000.5,0,0	no	no	no	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+500	1000	1500,0,0	yes	yes	yes	0.00:Back 0.06:Forward
+500	1000	1500,0,0	yes	yes	no	0.00:Back 0.06:Forward
+500	1000	1500,0,0	no	no	yes	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+500	1000	1500,0,0	no	no	no	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+500	1000	300,0,390	yes	yes	yes	0.00:Back
+500	1000	300,0,390	yes	yes	no	0.00:Back
+500	1000	300,0,390	no	no	yes	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+500	1000	300,0,390	no	no	no	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+500	1000	300,0,410	yes	yes	yes	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward
+500	1000	300,0,410	yes	yes	no	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward
+500	1000	300,0,410	no	no	yes	0.00:None
+500	1000	300,0,410	no	no	no	0.00:None
+500	1000	900,0,500	yes	yes	yes	0.00:Back 0.06:Forward
+500	1000	900,0,500	yes	yes	no	0.00:Back 0.06:Forward
+500	1000	900,0,500	no	no	yes	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+500	1000	900,0,500	no	no	no	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+700	700	600,0,0	no	yes	yes	0.00:Back
+700	700	600,0,0	no	yes	no	0.00:Back
+700	700	600,0,0	no	no	yes	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+700	700	600,0,0	no	no	no	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+700	700	699.9,0,0	no	yes	yes	0.00:Back
+700	700	699.9,0,0	no	yes	no	0.00:Back
+700	700	699.9,0,0	no	no	yes	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+700	700	699.9,0,0	no	no	no	0.00:None 0.06:Back 0.16:None 0.26:Back 0.36:None 0.46:Back 0.56:None 0.66:Back 0.76:None 0.86:Back 0.96:None 1.06:Back 1.16:None 1.26:Back 1.36:None 1.46:Back 1.56:None 1.66:Back 1.76:None 1.86:Back 1.96:None 2.06:Back 2.16:None 2.26:Back 2.36:None 2.46:Back 2.56:None 2.66:Back 2.76:None 2.86:Back 2.96:None
+700	700	700,0,0	no	yes	yes	0.00:Back 0.01:Forward
+700	700	700,0,0	no	yes	no	0.00:Back 0.01:Forward
+700	700	700,0,0	no	no	yes	0.00:None
+700	700	700,0,0	no	no	no	0.00:None
+700	700	700.1,0,0	no	yes	yes	0.00:Back 0.06:Forward
+700	700	700.1,0,0	no	yes	no	0.00:Back 0.06:Forward
+700	700	700.1,0,0	no	no	yes	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+700	700	700.1,0,0	no	no	no	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+700	700	800,0,0	no	yes	yes	0.00:Back 0.06:Forward
+700	700	800,0,0	no	yes	no	0.00:Back 0.06:Forward
+700	700	800,0,0	no	no	yes	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None
+700	700	800,0,0	no	no	no	0.00:None 0.06:Forward 0.16:None 0.26:Forward 0.36:None 0.46:Forward 0.56:None 0.66:Forward 0.76:None 0.86:Forward 0.96:None 1.06:Forward 1.16:None 1.26:Forward 1.36:None 1.46:Forward 1.56:None 1.66:Forward 1.76:None 1.86:Forward 1.96:None 2.06:Forward 2.16:None 2.26:Forward 2.36:None 2.46:Forward 2.56:None 2.66:Forward 2.76:None 2.86:Forward 2.96:None

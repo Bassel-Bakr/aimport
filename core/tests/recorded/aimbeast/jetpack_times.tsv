@@ -1,0 +1,45 @@
+# When a jetpack is on, for the answers of the dice; the bot is in the air, steps of 0.01 s
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: JetpackATimer (from 104404); TryActivateJetpack (from 104634); TryStopJetpack (from 105512)
+# compare with: core/src/games/aimbeast/movement/jumps.rs jetpack_records, key_records, docs/porting-followup.md C-011
+# JetpackActivationInterval,JetpackForceDuration	JetpackJumpBeforeActivation	JetpackAllowJumpInAir	answers of the dice (to start or to stop), then always no	when it is on and off	times of the draws	pushes up by jumps
+0.5,1	no	no	y	on 0.50	0.50	-
+0.5,1	no	no	yy	on 0.50 off 1.50	0.50 1.50	-
+0.5,1	no	no	ynny	on 0.50 off 3.50	0.50 1.50 2.50 3.50	-
+0.5,1	no	no	nyy	on 1.00 off 2.00	0.50 1.00 2.00	-
+0.5,1	no	no	yyyyyy	on 0.50 off 1.50 on 2.00 off 3.00 on 3.50 off 4.50	0.50 1.50 2.00 3.00 3.50 4.50	-
+0.5,1	no	yes	y	on 0.50	0.50	-
+0.5,1	no	yes	yy	on 0.50 off 1.50	0.50 1.50	-
+0.5,1	no	yes	ynny	on 0.50 off 3.50	0.50 1.50 2.50 3.50	-
+0.5,1	no	yes	nyy	on 1.00 off 2.00	0.50 1.00 2.00	-
+0.5,1	no	yes	yyyyyy	on 0.50 off 1.50 on 2.00 off 3.00 on 3.50 off 4.50	0.50 1.50 2.00 3.00 3.50 4.50	-
+0.5,1	yes	no	y	-	0.50	-
+0.5,1	yes	no	yy	-	0.50 1.00	-
+0.5,1	yes	no	ynny	-	0.50 1.00 1.50 2.00	-
+0.5,1	yes	no	nyy	-	0.50 1.00 1.50	-
+0.5,1	yes	no	yyyyyy	-	0.50 1.00 1.50 2.00 2.50 3.00	-
+0.5,1	yes	yes	y	on 0.60	0.50	600
+0.5,1	yes	yes	yy	on 0.60 off 1.60	0.50 1.60	600
+0.5,1	yes	yes	ynny	on 0.60 off 3.60	0.50 1.60 2.60 3.60	600
+0.5,1	yes	yes	nyy	on 1.10 off 2.10	0.50 1.00 2.10	600
+0.5,1	yes	yes	yyyyyy	on 0.60 off 1.60 on 2.20 off 3.20 on 3.80 off 4.80	0.50 1.60 2.10 3.20 3.70 4.80	600,600,600
+0.3,0.3	no	no	y	on 0.30	0.30	-
+0.3,0.3	no	no	yy	on 0.30 off 0.60	0.30 0.60	-
+0.3,0.3	no	no	ynny	on 0.30 off 1.20	0.30 0.60 0.90 1.20	-
+0.3,0.3	no	no	nyy	on 0.60 off 0.90	0.30 0.60 0.90	-
+0.3,0.3	no	no	yyyyyy	on 0.30 off 0.60 on 0.90 off 1.20 on 1.50 off 1.80	0.30 0.60 0.90 1.20 1.50 1.80	-
+0.3,0.3	no	yes	y	on 0.30	0.30	-
+0.3,0.3	no	yes	yy	on 0.30 off 0.60	0.30 0.60	-
+0.3,0.3	no	yes	ynny	on 0.30 off 1.20	0.30 0.60 0.90 1.20	-
+0.3,0.3	no	yes	nyy	on 0.60 off 0.90	0.30 0.60 0.90	-
+0.3,0.3	no	yes	yyyyyy	on 0.30 off 0.60 on 0.90 off 1.20 on 1.50 off 1.80	0.30 0.60 0.90 1.20 1.50 1.80	-
+0.3,0.3	yes	no	y	-	0.30	-
+0.3,0.3	yes	no	yy	-	0.30 0.60	-
+0.3,0.3	yes	no	ynny	-	0.30 0.60 0.90 1.20	-
+0.3,0.3	yes	no	nyy	-	0.30 0.60 0.90	-
+0.3,0.3	yes	no	yyyyyy	-	0.30 0.60 0.90 1.20 1.50 1.80	-
+0.3,0.3	yes	yes	y	on 0.40	0.30	600
+0.3,0.3	yes	yes	yy	on 0.40 off 0.70	0.30 0.70	600
+0.3,0.3	yes	yes	ynny	on 0.40 off 1.30	0.30 0.70 1.00 1.30	600
+0.3,0.3	yes	yes	nyy	on 0.70 off 1.00	0.30 0.60 1.00	600
+0.3,0.3	yes	yes	yyyyyy	on 0.40 off 0.70 on 1.10 off 1.40 on 1.80 off 2.10	0.30 0.70 1.00 1.40 1.70 2.10	600,600,600

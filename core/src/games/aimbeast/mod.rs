@@ -20,6 +20,8 @@ mod movement;
 mod parts;
 mod presets;
 mod read;
+#[cfg(test)]
+mod recorded;
 pub mod schema;
 mod write;
 

@@ -42,8 +42,14 @@ const KOVAAKS_PATHS: [&str; 4] = [
 /// The program of KovaaKs.
 const KOVAAKS_PROGRAM: &str = r"C:\Program Files (x86)\Steam\steamapps\common\FPSAimTrainer\FPSAimTrainer\Binaries\Win64\FPSAimTrainer-Win64-Shipping.exe";
 
+/// File of Aimbeast with the Blueprint of its bots.
+const AIMBEAST_BOTS: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Aimbeast\Aimbeast\Content\Paks\pakchunk102-WindowsNoEditor.pak";
+
 /// The tables with what the functions of KovaaKs return.
 const RECORDED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/recorded");
+
+/// The tables with what the bytecode of Aimbeast does.
+const RECORDED_AIMBEAST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/recorded/aimbeast");
 
 /// Aimbeast scenario locations, the same as in `docs/aimbeast-scen-format.md`.
 const AIMBEAST_PATHS: [&str; 2] = [
@@ -846,30 +852,54 @@ fn aimbeast_corpus_round_trips() {
 #[test]
 #[ignore = "reads the installed program of KovaaKs"]
 fn recorded_tables_are_from_the_installed_game() {
-    if !Path::new(KOVAAKS_PROGRAM).is_file() {
-        println!("not checked: KovaaKs is not installed");
-        return;
-    }
-    let installed = sha256(KOVAAKS_PROGRAM);
-    for table in fs::read_dir(RECORDED).expect("the tables are there") {
-        let table = table.expect("the folder is readable").path();
-        let text = fs::read_to_string(&table).expect("the table is readable");
-        assert_eq!(
-            recorded_in(&text),
-            installed,
-            "KovaaKs was updated, record the tables again: {}",
-            table.display()
-        );
-    }
+    check_tables("KovaaKs", RECORDED, KOVAAKS_PROGRAM, 0);
 }
 
-/// Returns the SHA-256 of the program that a table was recorded in. Its header has the newest first.
-fn recorded_in(table: &str) -> &str {
+/// The tables about the bots of Aimbeast are from the installed game. Those about the player's
+/// weapons, the score and projectiles are from an older export.
+#[test]
+#[ignore = "reads the installed files of Aimbeast"]
+fn recorded_tables_are_from_the_installed_aimbeast() {
+    check_tables("Aimbeast", RECORDED_AIMBEAST, AIMBEAST_BOTS, 11);
+}
+
+/// Checks that the tables in a folder are from a file of the installed game, except a number of
+/// older ones that say so.
+fn check_tables(game: &str, folder: &str, file: &str, most_older: usize) {
+    if !Path::new(file).is_file() {
+        println!("not checked: {game} is not installed");
+        return;
+    }
+    let installed = sha256(file);
+    let tables = fs::read_dir(folder).expect("the tables are there");
+    let tables = tables.map(|table| table.expect("the folder is readable").path());
+    let mut older = 0;
+    for table in tables.filter(|table| table.is_file()) {
+        let text = fs::read_to_string(&table).expect("the table is readable");
+        let Some(sum) = recorded_in(&text) else {
+            older += 1;
+            continue;
+        };
+        let table = table.display();
+        assert_eq!(
+            sum, installed,
+            "{game} was updated, record the tables again: {table}"
+        );
+    }
+    println!("not checked: {older} tables from an older export of {game}");
+    assert!(
+        older <= most_older,
+        "too many tables are from an older export"
+    );
+}
+
+/// Returns the SHA-256 of the file that a table was recorded from, if its header has one. The
+/// newest is the first.
+fn recorded_in(table: &str) -> Option<&str> {
     let mut lines = table.lines();
-    let header = lines.find(|line| line.starts_with("# recorded in KovaaKs"));
-    let sum = header.and_then(|line| line.split_once("(sha256 "));
-    let sum = sum.and_then(|(_, rest)| rest.split_once(')'));
-    sum.expect("the table names its program").0
+    let header = lines.find(|line| line.starts_with("# recorded "))?;
+    let (_, rest) = header.split_once("(sha256 ")?;
+    Some(rest.split_once(')')?.0)
 }
 
 /// Returns the SHA-256 of a file, which a tool of Windows finds out.

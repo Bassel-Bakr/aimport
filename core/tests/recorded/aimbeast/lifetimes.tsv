@@ -1,0 +1,21 @@
+# When a bot with a lifetime goes away, if it ever does within 3 s
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: StartLifetime (from 62689); Disable Bot (own function, from 0)
+# compare with: core/src/games/aimbeast/bots.rs
+# LifeTime?	LifeTime	is hit once	second in which it is gone
+no	0.5	no	-
+no	0.5	yes	-
+no	1.5	no	-
+no	1.5	yes	-
+no	0	no	-
+no	0	yes	-
+no	-1	no	-
+no	-1	yes	-
+yes	0.5	no	0.5
+yes	0.5	yes	0.5
+yes	1.5	no	1.5
+yes	1.5	yes	1.5
+yes	0	no	0.01
+yes	0	yes	0.01
+yes	-1	no	0.01
+yes	-1	yes	0.01

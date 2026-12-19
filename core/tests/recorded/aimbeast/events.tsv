@@ -1,0 +1,125 @@
+# What one event does; the bot has the speed 1000 and 100 health, a hit takes 10
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: InitEvents (from 88219); Event1OnHit (from 95732); Event1OnJump (from 95742); Event1Timer (from 95747)
+# compare with: core/src/games/aimbeast/movement/events.rs, movement/reactions.rs, movement/waiting.rs, docs/porting-followup.md C-014 and C-016
+# EventTrigger_1	EventTriggered_1	EventPowerMin_1 and Max	is on the ground	ForceMaxAirAcceleration?	draws of the chance in 1.2 s	pushes up	MaxWalkSpeed at once	health at once	MaxWalkSpeed 0.6 s later	health 0.6 s later	walks another way left or right	walks another way ahead or back	is gone
+ON SPAWN	JUMP	700	yes	no	1	700	1000	100	1000	100	no	no	no
+ON SPAWN	JUMP	700	no	no	1	-	1000	100	1000	100	no	no	no
+ON SPAWN	JUMP (IN AIR)	700	yes	no	1	700	1000	100	1000	100	no	no	no
+ON SPAWN	JUMP (IN AIR)	700	no	no	1	700	1000	100	1000	100	no	no	no
+ON SPAWN	SPEED UP/DOWN	0	yes	no	1	-	0	100	0	100	no	no	no
+ON SPAWN	SPEED UP/DOWN	0	no	no	1	-	0	100	0	100	no	no	no
+ON SPAWN	SPEED UP/DOWN	1.5	yes	no	1	-	1500	100	1500	100	no	no	no
+ON SPAWN	SPEED UP/DOWN	1.5	no	no	1	-	1500	100	1500	100	no	no	no
+ON SPAWN	FREEZE	0.5	yes	no	1	-	0	100	1000	100	no	no	no
+ON SPAWN	FREEZE	0.5	no	no	1	-	0	100	1000	100	no	no	no
+ON SPAWN	SWITCH DIRECTION (L/R)	1	yes	no	1	-	1000	100	1000	100	yes	no	no
+ON SPAWN	SWITCH DIRECTION (L/R)	1	yes	yes	1	-	1000	100	1000	100	yes	no	no
+ON SPAWN	SWITCH DIRECTION (L/R)	1	no	no	1	-	1000	100	1000	100	no	no	no
+ON SPAWN	SWITCH DIRECTION (L/R)	1	no	yes	1	-	1000	100	1000	100	yes	no	no
+ON SPAWN	SWITCH DIRECTION (F/B)	1	yes	no	1	-	1000	100	1000	100	no	yes	no
+ON SPAWN	SWITCH DIRECTION (F/B)	1	yes	yes	1	-	1000	100	1000	100	no	yes	no
+ON SPAWN	SWITCH DIRECTION (F/B)	1	no	no	1	-	1000	100	1000	100	no	no	no
+ON SPAWN	SWITCH DIRECTION (F/B)	1	no	yes	1	-	1000	100	1000	100	no	yes	no
+ON SPAWN	UPDATE HEALTH	-60	yes	no	1	-	1000	40	1000	40	no	no	no
+ON SPAWN	UPDATE HEALTH	-60	no	no	1	-	1000	40	1000	40	no	no	no
+ON SPAWN	UPDATE HEALTH	30	yes	no	1	-	1000	100	1000	100	no	no	no
+ON SPAWN	UPDATE HEALTH	30	no	no	1	-	1000	100	1000	100	no	no	no
+ON SPAWN	DESTROY	1	yes	no	1	-	1000	100	1000	100	no	no	yes
+ON SPAWN	DESTROY	1	no	no	1	-	1000	100	1000	100	no	no	yes
+ON HIT	JUMP	700	yes	no	1	700	1000	90	1000	90	no	no	no
+ON HIT	JUMP	700	no	no	1	-	1000	90	1000	90	no	no	no
+ON HIT	JUMP (IN AIR)	700	yes	no	1	700	1000	90	1000	90	no	no	no
+ON HIT	JUMP (IN AIR)	700	no	no	1	700	1000	90	1000	90	no	no	no
+ON HIT	SPEED UP/DOWN	0	yes	no	1	-	0	90	0	90	no	no	no
+ON HIT	SPEED UP/DOWN	0	no	no	1	-	0	90	0	90	no	no	no
+ON HIT	SPEED UP/DOWN	1.5	yes	no	1	-	1500	90	1500	90	no	no	no
+ON HIT	SPEED UP/DOWN	1.5	no	no	1	-	1500	90	1500	90	no	no	no
+ON HIT	FREEZE	0.5	yes	no	1	-	0	90	1000	90	no	no	no
+ON HIT	FREEZE	0.5	no	no	1	-	0	90	1000	90	no	no	no
+ON HIT	SWITCH DIRECTION (L/R)	1	yes	no	1	-	1000	90	1000	90	yes	no	no
+ON HIT	SWITCH DIRECTION (L/R)	1	yes	yes	1	-	1000	90	1000	90	yes	no	no
+ON HIT	SWITCH DIRECTION (L/R)	1	no	no	1	-	1000	90	1000	90	no	no	no
+ON HIT	SWITCH DIRECTION (L/R)	1	no	yes	1	-	1000	90	1000	90	yes	no	no
+ON HIT	SWITCH DIRECTION (F/B)	1	yes	no	1	-	1000	90	1000	90	no	yes	no
+ON HIT	SWITCH DIRECTION (F/B)	1	yes	yes	1	-	1000	90	1000	90	no	yes	no
+ON HIT	SWITCH DIRECTION (F/B)	1	no	no	1	-	1000	90	1000	90	no	no	no
+ON HIT	SWITCH DIRECTION (F/B)	1	no	yes	1	-	1000	90	1000	90	no	yes	no
+ON HIT	UPDATE HEALTH	-60	yes	no	1	-	1000	30	1000	30	no	no	no
+ON HIT	UPDATE HEALTH	-60	no	no	1	-	1000	30	1000	30	no	no	no
+ON HIT	UPDATE HEALTH	30	yes	no	1	-	1000	100	1000	100	no	no	no
+ON HIT	UPDATE HEALTH	30	no	no	1	-	1000	100	1000	100	no	no	no
+ON HIT	DESTROY	1	yes	no	1	-	1000	90	1000	90	no	no	yes
+ON HIT	DESTROY	1	no	no	1	-	1000	90	1000	90	no	no	yes
+ON JUMP	JUMP	700	yes	no	1	700	1000	100	1000	100	no	no	no
+ON JUMP	JUMP	700	no	no	1	-	1000	100	1000	100	no	no	no
+ON JUMP	JUMP (IN AIR)	700	yes	no	1	700	1000	100	1000	100	no	no	no
+ON JUMP	JUMP (IN AIR)	700	no	no	1	700	1000	100	1000	100	no	no	no
+ON JUMP	SPEED UP/DOWN	0	yes	no	1	-	0	100	0	100	no	no	no
+ON JUMP	SPEED UP/DOWN	0	no	no	1	-	0	100	0	100	no	no	no
+ON JUMP	SPEED UP/DOWN	1.5	yes	no	1	-	1500	100	1500	100	no	no	no
+ON JUMP	SPEED UP/DOWN	1.5	no	no	1	-	1500	100	1500	100	no	no	no
+ON JUMP	FREEZE	0.5	yes	no	1	-	0	100	1000	100	no	no	no
+ON JUMP	FREEZE	0.5	no	no	1	-	0	100	1000	100	no	no	no
+ON JUMP	SWITCH DIRECTION (L/R)	1	yes	no	1	-	1000	100	1000	100	yes	no	no
+ON JUMP	SWITCH DIRECTION (L/R)	1	yes	yes	1	-	1000	100	1000	100	yes	no	no
+ON JUMP	SWITCH DIRECTION (L/R)	1	no	no	1	-	1000	100	1000	100	no	no	no
+ON JUMP	SWITCH DIRECTION (L/R)	1	no	yes	1	-	1000	100	1000	100	yes	no	no
+ON JUMP	SWITCH DIRECTION (F/B)	1	yes	no	1	-	1000	100	1000	100	no	yes	no
+ON JUMP	SWITCH DIRECTION (F/B)	1	yes	yes	1	-	1000	100	1000	100	no	yes	no
+ON JUMP	SWITCH DIRECTION (F/B)	1	no	no	1	-	1000	100	1000	100	no	no	no
+ON JUMP	SWITCH DIRECTION (F/B)	1	no	yes	1	-	1000	100	1000	100	no	yes	no
+ON JUMP	UPDATE HEALTH	-60	yes	no	1	-	1000	40	1000	40	no	no	no
+ON JUMP	UPDATE HEALTH	-60	no	no	1	-	1000	40	1000	40	no	no	no
+ON JUMP	UPDATE HEALTH	30	yes	no	1	-	1000	100	1000	100	no	no	no
+ON JUMP	UPDATE HEALTH	30	no	no	1	-	1000	100	1000	100	no	no	no
+ON JUMP	DESTROY	1	yes	no	1	-	1000	100	1000	100	no	no	yes
+ON JUMP	DESTROY	1	no	no	1	-	1000	100	1000	100	no	no	yes
+TIMER	JUMP	700	yes	no	1	700	1000	100	1000	100	no	no	no
+TIMER	JUMP	700	no	no	1	-	1000	100	1000	100	no	no	no
+TIMER	JUMP (IN AIR)	700	yes	no	1	700	1000	100	1000	100	no	no	no
+TIMER	JUMP (IN AIR)	700	no	no	1	700	1000	100	1000	100	no	no	no
+TIMER	SPEED UP/DOWN	0	yes	no	1	-	1000	100	1000	100	no	no	no
+TIMER	SPEED UP/DOWN	0	no	no	1	-	1000	100	1000	100	no	no	no
+TIMER	SPEED UP/DOWN	1.5	yes	no	1	-	1000	100	1000	100	no	no	no
+TIMER	SPEED UP/DOWN	1.5	no	no	1	-	1000	100	1000	100	no	no	no
+TIMER	FREEZE	0.5	yes	no	1	-	1000	100	1000	100	no	no	no
+TIMER	FREEZE	0.5	no	no	1	-	1000	100	1000	100	no	no	no
+TIMER	SWITCH DIRECTION (L/R)	1	yes	no	1	-	1000	100	1000	100	yes	no	no
+TIMER	SWITCH DIRECTION (L/R)	1	yes	yes	1	-	1000	100	1000	100	yes	no	no
+TIMER	SWITCH DIRECTION (L/R)	1	no	no	1	-	1000	100	1000	100	no	no	no
+TIMER	SWITCH DIRECTION (L/R)	1	no	yes	1	-	1000	100	1000	100	yes	no	no
+TIMER	SWITCH DIRECTION (F/B)	1	yes	no	1	-	1000	100	1000	100	no	yes	no
+TIMER	SWITCH DIRECTION (F/B)	1	yes	yes	1	-	1000	100	1000	100	no	yes	no
+TIMER	SWITCH DIRECTION (F/B)	1	no	no	1	-	1000	100	1000	100	no	no	no
+TIMER	SWITCH DIRECTION (F/B)	1	no	yes	1	-	1000	100	1000	100	no	yes	no
+TIMER	UPDATE HEALTH	-60	yes	no	1	-	1000	100	1000	100	no	no	no
+TIMER	UPDATE HEALTH	-60	no	no	1	-	1000	100	1000	100	no	no	no
+TIMER	UPDATE HEALTH	30	yes	no	1	-	1000	100	1000	100	no	no	no
+TIMER	UPDATE HEALTH	30	no	no	1	-	1000	100	1000	100	no	no	no
+TIMER	DESTROY	1	yes	no	1	-	1000	100	1000	100	no	no	yes
+TIMER	DESTROY	1	no	no	1	-	1000	100	1000	100	no	no	yes
+ON LANDED	JUMP	700	yes	no	1	700	1000	100	1000	100	no	no	no
+ON LANDED	JUMP	700	no	no	1	-	1000	100	1000	100	no	no	no
+ON LANDED	JUMP (IN AIR)	700	yes	no	1	700	1000	100	1000	100	no	no	no
+ON LANDED	JUMP (IN AIR)	700	no	no	1	700	1000	100	1000	100	no	no	no
+ON LANDED	SPEED UP/DOWN	0	yes	no	1	-	0	100	0	100	no	no	no
+ON LANDED	SPEED UP/DOWN	0	no	no	1	-	0	100	0	100	no	no	no
+ON LANDED	SPEED UP/DOWN	1.5	yes	no	1	-	1500	100	1500	100	no	no	no
+ON LANDED	SPEED UP/DOWN	1.5	no	no	1	-	1500	100	1500	100	no	no	no
+ON LANDED	FREEZE	0.5	yes	no	1	-	0	100	1000	100	no	no	no
+ON LANDED	FREEZE	0.5	no	no	1	-	0	100	1000	100	no	no	no
+ON LANDED	SWITCH DIRECTION (L/R)	1	yes	no	1	-	1000	100	1000	100	yes	no	no
+ON LANDED	SWITCH DIRECTION (L/R)	1	yes	yes	1	-	1000	100	1000	100	yes	no	no
+ON LANDED	SWITCH DIRECTION (L/R)	1	no	no	1	-	1000	100	1000	100	no	no	no
+ON LANDED	SWITCH DIRECTION (L/R)	1	no	yes	1	-	1000	100	1000	100	yes	no	no
+ON LANDED	SWITCH DIRECTION (F/B)	1	yes	no	1	-	1000	100	1000	100	no	yes	no
+ON LANDED	SWITCH DIRECTION (F/B)	1	yes	yes	1	-	1000	100	1000	100	no	yes	no
+ON LANDED	SWITCH DIRECTION (F/B)	1	no	no	1	-	1000	100	1000	100	no	no	no
+ON LANDED	SWITCH DIRECTION (F/B)	1	no	yes	1	-	1000	100	1000	100	no	yes	no
+ON LANDED	UPDATE HEALTH	-60	yes	no	1	-	1000	40	1000	40	no	no	no
+ON LANDED	UPDATE HEALTH	-60	no	no	1	-	1000	40	1000	40	no	no	no
+ON LANDED	UPDATE HEALTH	30	yes	no	1	-	1000	100	1000	100	no	no	no
+ON LANDED	UPDATE HEALTH	30	no	no	1	-	1000	100	1000	100	no	no	no
+ON LANDED	DESTROY	1	yes	no	1	-	1000	100	1000	100	no	no	yes
+ON LANDED	DESTROY	1	no	no	1	-	1000	100	1000	100	no	no	yes

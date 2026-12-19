@@ -1,0 +1,83 @@
+# When a bot goes down and up again; its timer starts at 0 s, steps of 0.01 s
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: CrouchATimer (from 73304); CrouchTimerEvent (from 104036)
+# compare with: core/src/games/aimbeast/movement/crouching.rs Tries::intervals (C-022)
+# CrouchTimer	CrouchTimeMin and Max	answers of the dice (y: it crouches), then always no	moves
+0.5	0.2	y	down 0.50 up 0.70
+0.5	0.2	ny	down 1.00 up 1.20
+0.5	0.2	yn	down 0.50 up 0.70
+0.5	0.2	yyn	down 0.50 up 0.70 down 1.00 up 1.20
+0.5	0.2	yny	down 0.50 up 0.70 down 1.50 up 1.70
+0.5	0.2	ynny	down 0.50 up 0.70 down 2.00 up 2.20
+0.5	0.2	yyyy	down 0.50 up 0.70 down 1.00 up 1.20 down 1.50 up 1.70 down 2.00 up 2.20
+0.5	0.2	nnyn	down 1.50 up 1.70
+0.5	0.2	ynynyn	down 0.50 up 0.70 down 1.50 up 1.70 down 2.50 up 2.70
+0.5	0.2	ynnnyn	down 0.50 up 0.70 down 2.50 up 2.70
+0.5	0.5	y	down 0.50 up 1.00
+0.5	0.5	ny	down 1.00 up 1.50
+0.5	0.5	yn	down 0.50 up 1.00
+0.5	0.5	yyn	down 0.50 up 1.50
+0.5	0.5	yny	down 0.50 up 1.00 down 1.50 up 2.00
+0.5	0.5	ynny	down 0.50 up 1.00 down 2.00 up 2.50
+0.5	0.5	yyyy	down 0.50 up 2.50
+0.5	0.5	nnyn	down 1.50 up 2.00
+0.5	0.5	ynynyn	down 0.50 up 1.00 down 1.50 up 2.00 down 2.50 up 3.00
+0.5	0.5	ynnnyn	down 0.50 up 1.00 down 2.50 up 3.00
+0.5	0.7	y	down 0.50 up 1.20
+0.5	0.7	ny	down 1.00 up 1.70
+0.5	0.7	yn	down 0.50 up 1.20
+0.5	0.7	yyn	down 0.50 up 1.70
+0.5	0.7	yny	down 0.50 up 1.20 down 1.50 up 2.20
+0.5	0.7	ynny	down 0.50 up 1.20 down 2.00 up 2.70
+0.5	0.7	yyyy	down 0.50 up 2.70
+0.5	0.7	nnyn	down 1.50 up 2.20
+0.5	0.7	ynynyn	down 0.50 up 1.20 down 1.50 up 2.20 down 2.50 up 3.20
+0.5	0.7	ynnnyn	down 0.50 up 1.20 down 2.50 up 3.20
+0.5	1.1	y	down 0.50 up 1.60
+0.5	1.1	ny	down 1.00 up 2.10
+0.5	1.1	yn	down 0.50 up 1.60
+0.5	1.1	yyn	down 0.50 up 2.10
+0.5	1.1	yny	down 0.50 up 2.60
+0.5	1.1	ynny	down 0.50 up 1.60 down 2.00 up 3.10
+0.5	1.1	yyyy	down 0.50 up 3.10
+0.5	1.1	nnyn	down 1.50 up 2.60
+0.5	1.1	ynynyn	down 0.50 up 3.60
+0.5	1.1	ynnnyn	down 0.50 up 1.60 down 2.50 up 3.60
+0.05	0.07	y	down 0.05 up 0.12
+0.05	0.07	ny	down 0.10 up 0.17
+0.05	0.07	yn	down 0.05 up 0.12
+0.05	0.07	yyn	down 0.05 up 0.17
+0.05	0.07	yny	down 0.05 up 0.12 down 0.15 up 0.22
+0.05	0.07	ynny	down 0.05 up 0.12 down 0.20 up 0.27
+0.05	0.07	yyyy	down 0.05 up 0.27
+0.05	0.07	nnyn	down 0.15 up 0.22
+0.05	0.07	ynynyn	down 0.05 up 0.12 down 0.15 up 0.22 down 0.25 up 0.32
+0.05	0.07	ynnnyn	down 0.05 up 0.12 down 0.25 up 0.32
+0.05	0.22	y	down 0.05 up 0.27
+0.05	0.22	ny	down 0.10 up 0.32
+0.05	0.22	yn	down 0.05 up 0.27
+0.05	0.22	yyn	down 0.05 up 0.32
+0.05	0.22	yny	down 0.05 up 0.37
+0.05	0.22	ynny	down 0.05 up 0.42
+0.05	0.22	yyyy	down 0.05 up 0.42
+0.05	0.22	nnyn	down 0.15 up 0.37
+0.05	0.22	ynynyn	down 0.05 up 0.47
+0.05	0.22	ynnnyn	down 0.05 up 0.47
+2	0.75	y	down 2.00 up 2.75
+2	0.75	ny	down 4.00 up 4.75
+2	0.75	yn	down 2.00 up 2.75
+2	0.75	yyn	down 2.00 up 2.75 down 4.00 up 4.75
+2	0.75	yny	down 2.00 up 2.75 down 6.00 up 6.75
+2	0.75	ynny	down 2.00 up 2.75 down 8.00 up 8.75
+2	0.75	yyyy	down 2.00 up 2.75 down 4.00 up 4.75 down 6.00 up 6.75 down 8.00 up 8.75
+2	0.75	nnyn	down 6.00 up 6.75
+2	0.75	ynynyn	down 2.00 up 2.75 down 6.00 up 6.75 down 10.00 up 10.75
+2	0.75	ynnnyn	down 2.00 up 2.75 down 10.00 up 10.75
+0.5 for CAPSULE, CanCrouch? no	1	always	never tries
+0.5 for CAPSULE, CanCrouch? yes	1	always	tries
+0.5 for HUMAN, CanCrouch? no	1	always	never tries
+0.5 for HUMAN, CanCrouch? yes	1	always	tries
+0.5 for SPHERE, CanCrouch? no	1	always	never tries
+0.5 for SPHERE, CanCrouch? yes	1	always	never tries
+0.5 for BOX, CanCrouch? no	1	always	never tries
+0.5 for BOX, CanCrouch? yes	1	always	never tries

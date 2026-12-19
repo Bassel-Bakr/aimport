@@ -10,6 +10,8 @@ use crate::report::Report;
 pub mod aimbeast;
 mod file_name;
 pub mod kovaaks;
+#[cfg(test)]
+mod recorded;
 
 pub use file_name::FileName;
 

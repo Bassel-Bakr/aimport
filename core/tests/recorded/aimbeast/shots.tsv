@@ -1,0 +1,101 @@
+# When a weapon shoots and when it reloads; 2 s in steps of 0.01 s
+# recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
+# functions: InpActEvt_Fire_K2Node_InputActionEvent_18 (from 62366); InpActEvt_Fire_K2Node_InputActionEvent_19 (from 59997); Fire (from 33382); ReloadWeapon (from 68016)
+# compare with: core/src/games/aimbeast/characters.rs weapon_records, magazine_records
+# WeaponCategory	FireRate	InfiniteAmmo?	AmmoCount	ReloadTime	ReloadTimeMax (the dice give the middle)	GameVersion	the mouse is	times of the shots	when it reloads
+FULL AUTO	600	yes	30	0.5	0.5	1.8	held	0.00 0.10 0.20 0.30 0.40 0.50 0.60 0.70 0.80 0.90 1.00 1.10 1.20 1.30 1.40 1.50 1.60 1.70 1.80 1.90 2.00	-
+FULL AUTO	600	yes	30	0.5	0.5	1.8	held until 0.35 s	0.00 0.10 0.20 0.30	-
+FULL AUTO	600	yes	30	0.5	0.5	1.8	clicked every 0.06 s	0.00 0.12 0.24 0.36 0.48 0.60 0.72 0.84 0.96 1.08 1.20 1.32 1.44 1.56 1.68 1.80 1.92	-
+FULL AUTO	600	no	3	0.55	0.55	1.8	held	0.00 0.10 0.20 0.76 0.86 0.96 1.52 1.62 1.72	from 0.20 to 0.76 from 0.96 to 1.52 from 1.72
+FULL AUTO	600	no	3	0.55	0.55	1.8	held until 0.35 s	0.00 0.10 0.20	from 0.20 to 0.76
+FULL AUTO	600	no	3	0.55	0.55	1.8	clicked every 0.06 s	0.00 0.12 0.24 0.84 0.96 1.08 1.68 1.80 1.92	from 0.24 to 0.80 from 1.08 to 1.64 from 1.92
+FULL AUTO	600	no	2.4	0.25	0.75	1.8	held	0.00 0.10 0.35 0.45 0.70 0.80 1.05 1.15 1.40 1.50 1.75 1.85	from 0.10 to 0.35 from 0.45 to 0.70 from 0.80 to 1.05 from 1.15 to 1.40 from 1.50 to 1.75 from 1.85
+FULL AUTO	600	no	2.4	0.25	0.75	1.8	held until 0.35 s	0.00 0.10 0.35	from 0.10 to 0.35
+FULL AUTO	600	no	2.4	0.25	0.75	1.8	clicked every 0.06 s	0.00 0.12 0.48 0.60 0.96 1.08 1.44 1.56 1.92	from 0.12 to 0.37 from 0.60 to 0.85 from 1.08 to 1.33 from 1.56 to 1.81
+FULL AUTO	600	no	2.4	0.25	0.75	2.1	held	0.00 0.10 0.60 0.70 1.20 1.30 1.80 1.90	from 0.10 to 0.60 from 0.70 to 1.20 from 1.30 to 1.80 from 1.90
+FULL AUTO	600	no	2.4	0.25	0.75	2.1	held until 0.35 s	0.00 0.10	from 0.10 to 0.60
+FULL AUTO	600	no	2.4	0.25	0.75	2.1	clicked every 0.06 s	0.00 0.12 0.72 0.84 1.44 1.56	from 0.12 to 0.62 from 0.84 to 1.34 from 1.56
+FULL AUTO	600	no	2.5	0.25	0.25	1.8	held	0.00 0.10 0.20 0.45 0.55 0.65 0.90 1.00 1.10 1.35 1.45 1.55 1.80 1.90 2.00	from 0.20 to 0.45 from 0.65 to 0.90 from 1.10 to 1.35 from 1.55 to 1.80 from 2.00
+FULL AUTO	600	no	2.5	0.25	0.25	1.8	held until 0.35 s	0.00 0.10 0.20	from 0.20 to 0.45
+FULL AUTO	600	no	2.5	0.25	0.25	1.8	clicked every 0.06 s	0.00 0.12 0.24 0.60 0.72 0.84 1.20 1.32 1.44 1.80 1.92	from 0.24 to 0.49 from 0.84 to 1.09 from 1.44 to 1.69
+FULL AUTO	600	no	1	0.55	0.55	1.8	held	0.00 0.56 1.12 1.68	from 0.00
+FULL AUTO	600	no	1	0.55	0.55	1.8	held until 0.35 s	0.00	from 0.00 to 0.56
+FULL AUTO	600	no	1	0.55	0.55	1.8	clicked every 0.06 s	0.00 0.60 1.20 1.80	from 0.00 to 0.56 from 0.60 to 1.16 from 1.20 to 1.76 from 1.80
+FULL AUTO	600	no	0.3	0.33	0.33	1.8	held	0.00 0.34 0.68 1.02 1.36 1.70	from 0.00
+FULL AUTO	600	no	0.3	0.33	0.33	1.8	held until 0.35 s	0.00 0.34	from 0.00 to 0.68
+FULL AUTO	600	no	0.3	0.33	0.33	1.8	clicked every 0.06 s	0.00 0.36 0.72 1.08 1.44 1.80	from 0.00 to 0.34 from 0.36 to 0.70 from 0.72 to 1.06 from 1.08 to 1.42 from 1.44 to 1.78 from 1.80
+FULL AUTO	600	no	3	0	0	1.8	held	0.00 0.10 0.20 0.21 0.31 0.41 0.42 0.52 0.62 0.63 0.73 0.83 0.84 0.94 1.04 1.05 1.15 1.25 1.26 1.36 1.46 1.47 1.57 1.67 1.68 1.78 1.88 1.89 1.99	from 0.20 to 0.21 from 0.41 to 0.42 from 0.62 to 0.63 from 0.83 to 0.84 from 1.04 to 1.05 from 1.25 to 1.26 from 1.46 to 1.47 from 1.67 to 1.68 from 1.88 to 1.89
+FULL AUTO	600	no	3	0	0	1.8	held until 0.35 s	0.00 0.10 0.20 0.21 0.31	from 0.20 to 0.21
+FULL AUTO	600	no	3	0	0	1.8	clicked every 0.06 s	0.00 0.12 0.24 0.36 0.48 0.60 0.72 0.84 0.96 1.08 1.20 1.32 1.44 1.56 1.68 1.80 1.92	from 0.24 to 0.25 from 0.60 to 0.61 from 0.96 to 0.97 from 1.32 to 1.33 from 1.68 to 1.69
+FULL AUTO	240	yes	30	0.5	0.5	1.8	held	0.00 0.25 0.50 0.75 1.00 1.25 1.50 1.75 2.00	-
+FULL AUTO	240	yes	30	0.5	0.5	1.8	held until 0.35 s	0.00 0.25	-
+FULL AUTO	240	yes	30	0.5	0.5	1.8	clicked every 0.06 s	0.00 0.30 0.60 0.90 1.20 1.50 1.80	-
+FULL AUTO	240	no	3	0.55	0.55	1.8	held	0.00 0.25 0.50 1.06 1.31 1.56	from 0.50 to 1.06 from 1.56
+FULL AUTO	240	no	3	0.55	0.55	1.8	held until 0.35 s	0.00 0.25	-
+FULL AUTO	240	no	3	0.55	0.55	1.8	clicked every 0.06 s	0.00 0.30 0.60 1.16 1.44 1.74	from 0.60 to 1.16 from 1.74
+FULL AUTO	240	no	2.4	0.25	0.75	1.8	held	0.00 0.25 0.50 0.75 1.00 1.25 1.50 1.75 2.00	from 0.25 to 0.50 from 0.75 to 1.00 from 1.25 to 1.50 from 1.75 to 2.00
+FULL AUTO	240	no	2.4	0.25	0.75	1.8	held until 0.35 s	0.00 0.25	from 0.25 to 0.50
+FULL AUTO	240	no	2.4	0.25	0.75	1.8	clicked every 0.06 s	0.00 0.30 0.60 0.90 1.20 1.50 1.80	from 0.30 to 0.55 from 0.90 to 1.15 from 1.50 to 1.75
+FULL AUTO	240	no	2.4	0.25	0.75	2.1	held	0.00 0.25 0.75 1.00 1.50 1.75	from 0.25 to 0.75 from 1.00 to 1.50 from 1.75
+FULL AUTO	240	no	2.4	0.25	0.75	2.1	held until 0.35 s	0.00 0.25	from 0.25 to 0.75
+FULL AUTO	240	no	2.4	0.25	0.75	2.1	clicked every 0.06 s	0.00 0.30 0.90 1.20 1.80	from 0.30 to 0.80 from 1.20 to 1.70
+FULL AUTO	240	no	2.5	0.25	0.25	1.8	held	0.00 0.25 0.50 0.75 1.00 1.25 1.50 1.75 2.00	from 0.50 to 0.75 from 1.25 to 1.50 from 2.00
+FULL AUTO	240	no	2.5	0.25	0.25	1.8	held until 0.35 s	0.00 0.25	-
+FULL AUTO	240	no	2.5	0.25	0.25	1.8	clicked every 0.06 s	0.00 0.30 0.60 0.90 1.20 1.50 1.80	from 0.60 to 0.85 from 1.50 to 1.75
+FULL AUTO	240	no	1	0.55	0.55	1.8	held	0.00 0.56 1.12 1.68	from 0.00
+FULL AUTO	240	no	1	0.55	0.55	1.8	held until 0.35 s	0.00	from 0.00 to 0.56
+FULL AUTO	240	no	1	0.55	0.55	1.8	clicked every 0.06 s	0.00 0.56 1.14 1.70	from 0.00 to 1.12 from 1.14
+FULL AUTO	240	no	0.3	0.33	0.33	1.8	held	0.00 0.34 0.68 1.02 1.36 1.70	from 0.00
+FULL AUTO	240	no	0.3	0.33	0.33	1.8	held until 0.35 s	0.00 0.34	from 0.00 to 0.68
+FULL AUTO	240	no	0.3	0.33	0.33	1.8	clicked every 0.06 s	0.00 0.60 1.20 1.80	from 0.00 to 0.34 from 0.60 to 0.94 from 1.20 to 1.54 from 1.80
+FULL AUTO	240	no	3	0	0	1.8	held	0.00 0.25 0.50 0.51 0.76 1.01 1.02 1.27 1.52 1.53 1.78	from 0.50 to 0.51 from 1.01 to 1.02 from 1.52 to 1.53
+FULL AUTO	240	no	3	0	0	1.8	held until 0.35 s	0.00 0.25	-
+FULL AUTO	240	no	3	0	0	1.8	clicked every 0.06 s	0.00 0.30 0.60 0.90 1.20 1.50 1.80	from 0.60 to 0.61 from 1.50 to 1.51
+SEMI AUTO	600	yes	30	0.5	0.5	1.8	held	0.00	-
+SEMI AUTO	600	yes	30	0.5	0.5	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	600	yes	30	0.5	0.5	1.8	clicked every 0.06 s	0.00 0.12 0.24 0.36 0.48 0.60 0.72 0.84 0.96 1.08 1.20 1.32 1.44 1.56 1.68 1.80 1.92	-
+SEMI AUTO	600	no	3	0.55	0.55	1.8	held	0.00	-
+SEMI AUTO	600	no	3	0.55	0.55	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	600	no	3	0.55	0.55	1.8	clicked every 0.06 s	0.00 0.12 0.24 0.84 0.96 1.08 1.68 1.80 1.92	from 0.24 to 0.80 from 1.08 to 1.64 from 1.92
+SEMI AUTO	600	no	2.4	0.25	0.75	1.8	held	0.00	-
+SEMI AUTO	600	no	2.4	0.25	0.75	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	600	no	2.4	0.25	0.75	1.8	clicked every 0.06 s	0.00 0.12 0.48 0.60 0.96 1.08 1.44 1.56 1.92	from 0.12 to 0.37 from 0.60 to 0.85 from 1.08 to 1.33 from 1.56 to 1.81
+SEMI AUTO	600	no	2.4	0.25	0.75	2.1	held	0.00	-
+SEMI AUTO	600	no	2.4	0.25	0.75	2.1	held until 0.35 s	0.00	-
+SEMI AUTO	600	no	2.4	0.25	0.75	2.1	clicked every 0.06 s	0.00 0.12 0.72 0.84 1.44 1.56	from 0.12 to 0.62 from 0.84 to 1.34 from 1.56
+SEMI AUTO	600	no	2.5	0.25	0.25	1.8	held	0.00	-
+SEMI AUTO	600	no	2.5	0.25	0.25	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	600	no	2.5	0.25	0.25	1.8	clicked every 0.06 s	0.00 0.12 0.24 0.60 0.72 0.84 1.20 1.32 1.44 1.80 1.92	from 0.24 to 0.49 from 0.84 to 1.09 from 1.44 to 1.69
+SEMI AUTO	600	no	1	0.55	0.55	1.8	held	0.00 0.56 1.12 1.68	from 0.00
+SEMI AUTO	600	no	1	0.55	0.55	1.8	held until 0.35 s	0.00	from 0.00 to 0.56
+SEMI AUTO	600	no	1	0.55	0.55	1.8	clicked every 0.06 s	0.00 0.60 1.20 1.80	from 0.00 to 0.56 from 0.60 to 1.16 from 1.20 to 1.76 from 1.80
+SEMI AUTO	600	no	0.3	0.33	0.33	1.8	held	0.00 0.34 0.68 1.02 1.36 1.70	from 0.00
+SEMI AUTO	600	no	0.3	0.33	0.33	1.8	held until 0.35 s	0.00 0.34	from 0.00 to 0.68
+SEMI AUTO	600	no	0.3	0.33	0.33	1.8	clicked every 0.06 s	0.00 0.36 0.72 1.08 1.44 1.80	from 0.00 to 0.34 from 0.36 to 0.70 from 0.72 to 1.06 from 1.08 to 1.42 from 1.44 to 1.78 from 1.80
+SEMI AUTO	600	no	3	0	0	1.8	held	0.00	-
+SEMI AUTO	600	no	3	0	0	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	600	no	3	0	0	1.8	clicked every 0.06 s	0.00 0.12 0.24 0.36 0.48 0.60 0.72 0.84 0.96 1.08 1.20 1.32 1.44 1.56 1.68 1.80 1.92	from 0.24 to 0.25 from 0.60 to 0.61 from 0.96 to 0.97 from 1.32 to 1.33 from 1.68 to 1.69
+SEMI AUTO	240	yes	30	0.5	0.5	1.8	held	0.00	-
+SEMI AUTO	240	yes	30	0.5	0.5	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	240	yes	30	0.5	0.5	1.8	clicked every 0.06 s	0.00 0.30 0.60 0.90 1.20 1.50 1.80	-
+SEMI AUTO	240	no	3	0.55	0.55	1.8	held	0.00	-
+SEMI AUTO	240	no	3	0.55	0.55	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	240	no	3	0.55	0.55	1.8	clicked every 0.06 s	0.00 0.30 0.60 1.16 1.44 1.74	from 0.60 to 1.16 from 1.74
+SEMI AUTO	240	no	2.4	0.25	0.75	1.8	held	0.00	-
+SEMI AUTO	240	no	2.4	0.25	0.75	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	240	no	2.4	0.25	0.75	1.8	clicked every 0.06 s	0.00 0.30 0.60 0.90 1.20 1.50 1.80	from 0.30 to 0.55 from 0.90 to 1.15 from 1.50 to 1.75
+SEMI AUTO	240	no	2.4	0.25	0.75	2.1	held	0.00	-
+SEMI AUTO	240	no	2.4	0.25	0.75	2.1	held until 0.35 s	0.00	-
+SEMI AUTO	240	no	2.4	0.25	0.75	2.1	clicked every 0.06 s	0.00 0.30 0.90 1.20 1.80	from 0.30 to 0.80 from 1.20 to 1.70
+SEMI AUTO	240	no	2.5	0.25	0.25	1.8	held	0.00	-
+SEMI AUTO	240	no	2.5	0.25	0.25	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	240	no	2.5	0.25	0.25	1.8	clicked every 0.06 s	0.00 0.30 0.60 0.90 1.20 1.50 1.80	from 0.60 to 0.85 from 1.50 to 1.75
+SEMI AUTO	240	no	1	0.55	0.55	1.8	held	0.00 0.56 1.12 1.68	from 0.00
+SEMI AUTO	240	no	1	0.55	0.55	1.8	held until 0.35 s	0.00	from 0.00 to 0.56
+SEMI AUTO	240	no	1	0.55	0.55	1.8	clicked every 0.06 s	0.00 0.56 1.14 1.70	from 0.00 to 1.12 from 1.14
+SEMI AUTO	240	no	0.3	0.33	0.33	1.8	held	0.00 0.34 0.68 1.02 1.36 1.70	from 0.00
+SEMI AUTO	240	no	0.3	0.33	0.33	1.8	held until 0.35 s	0.00 0.34	from 0.00 to 0.68
+SEMI AUTO	240	no	0.3	0.33	0.33	1.8	clicked every 0.06 s	0.00 0.60 1.20 1.80	from 0.00 to 0.34 from 0.60 to 0.94 from 1.20 to 1.54 from 1.80
+SEMI AUTO	240	no	3	0	0	1.8	held	0.00	-
+SEMI AUTO	240	no	3	0	0	1.8	held until 0.35 s	0.00	-
+SEMI AUTO	240	no	3	0	0	1.8	clicked every 0.06 s	0.00 0.30 0.60 0.90 1.20 1.50 1.80	from 0.60 to 0.61 from 1.50 to 1.51

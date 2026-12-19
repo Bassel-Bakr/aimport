@@ -1,0 +1,41 @@
+# The speed that a projectile or its explosion adds to a bot; it starts at 0,0,0
+# recorded from the bytecode of AB_Projectile as it was on 2026-10-11, which may be older than the installed game
+# functions: ApplyKnockback (own function, from 0)
+# compare with: core/src/games/aimbeast/bots/knockback.rs, docs/porting-followup.md C-005
+# GroundKnockback	AirKnockback	ProjectileSplashRange	ProjectileScaleKnockbackForce?	bot is on the ground	place of the hit	added speed	replaces the level speed	replaces the speed up
+3	7	0	no	yes	10,0,0	300,0,0	no	no
+3	7	0	no	no	10,0,0	700,0,0	no	no
+3	7	200	no	yes	10,0,0	300,0,0	no	no
+3	7	200	no	yes	60,80,0	180,240,0	no	no
+3	7	200	no	yes	0,120,160	0,180,240	no	no
+3	7	200	no	yes	300,0,0	300,0,0	no	no
+3	7	200	no	no	10,0,0	700,0,0	no	no
+3	7	200	no	no	60,80,0	420,560,0	no	no
+3	7	200	no	no	0,120,160	0,420,560	no	no
+3	7	200	no	no	300,0,0	700,0,0	no	no
+3	7	200	yes	yes	10,0,0	285,0,0	no	no
+3	7	200	yes	yes	60,80,0	90,120,0	no	no
+3	7	200	yes	yes	0,120,160	0,0,0	no	no
+3	7	200	yes	yes	300,0,0	-150,0,0	no	no
+3	7	200	yes	no	10,0,0	665,0,0	no	no
+3	7	200	yes	no	60,80,0	210,280,0	no	no
+3	7	200	yes	no	0,120,160	0,0,0	no	no
+3	7	200	yes	no	300,0,0	-350,0,0	no	no
+0	7	0	no	yes	10,0,0	0,0,0	no	no
+0	7	0	no	no	10,0,0	700,0,0	no	no
+0	7	200	no	yes	10,0,0	0,0,0	no	no
+0	7	200	no	yes	60,80,0	0,0,0	no	no
+0	7	200	no	yes	0,120,160	0,0,0	no	no
+0	7	200	no	yes	300,0,0	0,0,0	no	no
+0	7	200	no	no	10,0,0	700,0,0	no	no
+0	7	200	no	no	60,80,0	420,560,0	no	no
+0	7	200	no	no	0,120,160	0,420,560	no	no
+0	7	200	no	no	300,0,0	700,0,0	no	no
+0	7	200	yes	yes	10,0,0	0,0,0	no	no
+0	7	200	yes	yes	60,80,0	0,0,0	no	no
+0	7	200	yes	yes	0,120,160	0,0,0	no	no
+0	7	200	yes	yes	300,0,0	0,0,0	no	no
+0	7	200	yes	no	10,0,0	665,0,0	no	no
+0	7	200	yes	no	60,80,0	210,280,0	no	no
+0	7	200	yes	no	0,120,160	0,0,0	no	no
+0	7	200	yes	no	300,0,0	-350,0,0	no	no

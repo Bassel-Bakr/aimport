@@ -1,0 +1,35 @@
+# The directions of a bot that goes left and right for 1 s each, with and without the cooldown of its changes; each change as second:direction, steps of 0.01 s
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971); Add Movement Dodge Cooldowns (own function, from 0)
+# compare with: core/src/games/aimbeast/movement.rs shared_records, movement/read.rs
+# its ways	flies up and down for 1.1 s each (V2)	EnableMovement/FlyDodgeCooldown	Movement/FlyDodgeCooldownMin and Max	EnableJoinDirectionsBelowCooldown	left and right	ahead and back	up and down
+left and right	no	no	-	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None
+left and right	yes	no	-	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None 0.15:Down 1.25:Up 2.35:Down 3.45:Up 4.55:Down 5.65:Up
+left and right	no	yes	0.3	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None
+left and right	yes	yes	0.3	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.30:Left 5.30:Right	0.00:None	0.00:None 0.15:Down 1.55:Up 2.65:Down 3.75:Up 4.85:Down 5.95:Up
+left and right	no	yes	0.3	yes	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None
+left and right	yes	yes	0.3	yes	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None 0.15:Down 1.00:Up 2.00:Down 3.00:Up 4.00:Down 5.00:Up 6.00:Down
+left and right	no	yes	0.6	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None
+left and right	yes	yes	0.6	no	0.00:Left 1.00:Right 2.60:Left 4.20:Right 5.20:Left	0.00:None	0.00:None 0.15:Down 1.85:Up 3.55:Down 5.85:Up
+left and right	no	yes	0.6	yes	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None
+left and right	yes	yes	0.6	yes	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None 0.15:Down 1.00:Up 2.00:Down 3.00:Up 4.00:Down 5.00:Up 6.00:Down
+left and right, ahead and back for 1.2 s each	no	no	-	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:Back 1.20:Forward 2.40:Back 3.60:Forward 4.80:Back 6.00:Forward	0.00:None
+left and right, ahead and back for 1.2 s each	yes	no	-	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:Back 1.20:Forward 2.40:Back 3.60:Forward 4.80:Back 6.00:Forward	0.00:None 0.15:Down 1.25:Up 2.35:Down 3.45:Up 4.55:Down 5.65:Up
+left and right, ahead and back for 1.2 s each	no	yes	0.3	no	0.00:Left 1.00:Right 2.00:Left 3.30:Right 4.30:Left 5.60:Right	0.00:Back 1.50:Forward 2.70:Back 3.90:Forward 5.10:Back	0.00:None
+left and right, ahead and back for 1.2 s each	yes	yes	0.3	no	0.00:Left 1.00:Right 2.30:Left 3.60:Right 4.90:Left	0.00:Back 1.50:Forward 2.70:Back 3.90:Forward 5.40:Back	0.00:None 0.15:Down 1.85:Up 3.25:Down 4.35:Up 5.75:Down
+left and right, ahead and back for 1.2 s each	no	yes	0.3	yes	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:Back 1.00:Forward 2.00:Back 3.00:Forward 4.00:Back 5.00:Forward 6.00:Back	0.00:None
+left and right, ahead and back for 1.2 s each	yes	yes	0.3	yes	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:Back 1.00:Forward 2.00:Back 3.00:Forward 4.00:Back 5.00:Forward 6.00:Back	0.00:None 0.15:Down 1.00:Up 2.00:Down 3.00:Up 4.00:Down 5.00:Up 6.00:Down
+left and right, ahead and back for 1.2 s each	no	yes	0.6	no	0.00:Left 1.00:Right 2.60:Left 3.60:Right 5.20:Left	0.00:Back 1.80:Forward 4.20:Back 6.00:Forward	0.00:None
+left and right, ahead and back for 1.2 s each	yes	yes	0.6	no	0.00:Left 1.00:Right 3.20:Left 4.80:Right	0.00:Back 1.80:Forward 5.40:Back	0.00:None 0.15:Down 2.45:Up 4.15:Down
+left and right, ahead and back for 1.2 s each	no	yes	0.6	yes	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:Back 1.00:Forward 2.00:Back 3.00:Forward 4.00:Back 5.00:Forward 6.00:Back	0.00:None
+left and right, ahead and back for 1.2 s each	yes	yes	0.6	yes	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:Back 1.00:Forward 2.00:Back 3.00:Forward 4.00:Back 5.00:Forward 6.00:Back	0.00:None 0.15:Down 1.00:Up 2.00:Down 3.00:Up 4.00:Down 5.00:Up 6.00:Down
+left and right, ahead and back for 0.7 s each	no	no	-	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:Back 0.70:Forward 1.40:Back 2.10:Forward 2.80:Back 3.50:Forward 4.20:Back 4.90:Forward 5.60:Back	0.00:None
+left and right, ahead and back for 0.7 s each	yes	no	-	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:Back 0.70:Forward 1.40:Back 2.10:Forward 2.80:Back 3.50:Forward 4.20:Back 4.90:Forward 5.60:Back	0.00:None 0.15:Down 1.25:Up 2.35:Down 3.45:Up 4.55:Down 5.65:Up
+left and right, ahead and back for 0.7 s each	no	yes	0.3	no	0.00:Left 1.30:Right 2.30:Left 3.30:Right 4.30:Left 5.30:Right	0.00:Back 0.70:Forward 1.70:Back 2.70:Forward 3.70:Back 4.70:Forward 5.70:Back	0.00:None
+left and right, ahead and back for 0.7 s each	yes	yes	0.3	no	0.00:Left 1.60:Right 3.20:Left 4.80:Right	0.00:Back 0.70:Forward 2.00:Back 2.70:Forward 3.70:Back 4.40:Forward 5.70:Back	0.00:None 0.15:Down 1.25:Up 2.35:Down 4.05:Up 5.15:Down
+left and right, ahead and back for 0.7 s each	no	yes	0.3	yes	0.00:Left 0.70:Right 1.40:Left 2.10:Right 2.80:Left 3.50:Right 4.20:Left 4.90:Right 5.60:Left	0.00:Back 0.70:Forward 1.40:Back 2.10:Forward 2.80:Back 3.50:Forward 4.20:Back 4.90:Forward 5.60:Back	0.00:None
+left and right, ahead and back for 0.7 s each	yes	yes	0.3	yes	0.00:Left 0.70:Right 1.70:Left 2.70:Right 3.45:Left 4.15:Right 5.15:Left	0.00:Back 0.70:Forward 1.25:Back 1.70:Forward 2.35:Back 3.05:Forward 3.45:Back 4.15:Forward 4.55:Back 5.15:Forward 5.65:Back	0.00:None 0.15:Down 1.25:Up 2.35:Down 3.45:Up 4.55:Down 5.65:Up
+left and right, ahead and back for 0.7 s each	no	yes	0.6	no	0.00:Left 3.40:Right	0.00:Back 0.70:Forward 1.40:Back 2.10:Forward 2.80:Back 4.10:Forward 4.80:Back 5.50:Forward	0.00:None
+left and right, ahead and back for 0.7 s each	yes	yes	0.6	no	0.00:Left 1.00:Right 3.80:Left	0.00:Back 2.50:Forward 3.20:Back 4.50:Forward 5.20:Back 5.90:Forward	0.00:None 0.15:Down 1.85:Up
+left and right, ahead and back for 0.7 s each	no	yes	0.6	yes	0.00:Left 0.70:Right 1.40:Left 2.10:Right 2.80:Left 3.50:Right 4.20:Left 4.90:Right 5.60:Left	0.00:Back 0.70:Forward 1.40:Back 2.10:Forward 2.80:Back 3.50:Forward 4.20:Back 4.90:Forward 5.60:Back	0.00:None
+left and right, ahead and back for 0.7 s each	yes	yes	0.6	yes	0.00:Left 0.85:Right 1.55:Left 2.25:Right 2.95:Left 3.65:Right 4.35:Left 5.05:Right 5.75:Left	0.00:Back 0.15:Forward 0.85:Back 1.55:Forward 2.25:Back 2.95:Forward 3.65:Back 4.35:Forward 5.05:Back 5.75:Forward	0.00:None 0.15:Down 0.85:Up 1.55:Down 2.25:Up 2.95:Down 3.65:Up 4.35:Down 5.05:Up 5.75:Down
