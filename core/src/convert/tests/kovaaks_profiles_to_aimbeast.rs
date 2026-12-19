@@ -2019,13 +2019,13 @@ fn convert_points(points: i32, bots: &str, body: &str) -> Files {
     let places: String = (0..points)
         .map(|place| {
             let position = place * 300;
-            format!("entity\ntype PlayerSpawn\nVector3 position {position}.0 0.0 0.0\n")
+            format!("\tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position {position}.0 0.0 0.0\n")
         })
         .collect();
     let sections = with(PROFILES, "Body", body);
     let other = "[Bot Profile]\nName=B\nCharacterProfile=C\n[Character Profile]\nName=C\n";
     convert_text(&format!(
-        "{TOP}AddedBots={bots}\n{sections}{other}[Map Data]\nreflex map version 8\n{places}"
+        "{TOP}AddedBots={bots}\n{sections}{other}[Map Data]\nreflex map version 8\nglobal\n{places}"
     ))
 }
 

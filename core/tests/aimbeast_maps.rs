@@ -365,12 +365,13 @@ fn json_maps_are_converted() {
 #[test]
 fn reflex_maps_are_converted() {
     let map = "reflex map version 8\nglobal\n\tbrush\n\t\tvertices\n\
-        0.0 0.0 0.0\n100.0 0.0 0.0\n100.0 50.0 0.0\n\
-        0.0 0.0 300.0\n100.0 0.0 300.0\n100.0 50.0 300.0\n\
-        \t\tfaces\n0.0 0.0 1.0 1.0 0.0 0 1 2 0x00000000 wall\n\
-        entity\ntype PlayerSpawn\nVector3 position 10.0 400.0 600.0\n\
-        Vector3 angles 90.0 0.0 0.0\nBool8 teamB 0\n\
-        entity\ntype PlayerSpawn\nVector3 position -30.0 200.0 700.0\nBool8 teamA 0\n";
+        \t\t\t0.0 0.0 0.0\n\t\t\t100.0 0.0 0.0\n\t\t\t100.0 50.0 0.0\n\
+        \t\t\t0.0 0.0 300.0\n\t\t\t100.0 0.0 300.0\n\t\t\t100.0 50.0 300.0\n\
+        \t\tfaces\n\t\t\t0.0 0.0 1.0 1.0 0.0 0 1 2 0x00000000 wall\n\
+        \tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position 10.0 400.0 600.0\n\
+        \t\tVector3 angles 90.0 0.0 0.0\n\t\tBool8 teamB 0\n\
+        \tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position -30.0 200.0 700.0\n\
+        \t\tBool8 teamA 0\n";
     let map = convert_map("Map.map", "", map);
     let expected = [
         ([250.0, 80.0, 30.0], true),

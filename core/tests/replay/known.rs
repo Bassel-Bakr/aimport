@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{EYES, FALLS, Finding, LINES, PLACES, VIEW};
+use super::rules::{EYES, FALLS, Finding, LINES, PLACES};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -100,11 +100,6 @@ pub static TO_AIMBEAST: Limits = Limits {
             cause: "an invisible cone has no tip",
             findings: &[EYES],
             scenarios: &["Smooth Horizontal Tracking Adapt"],
-        },
-        Known {
-            cause: "lines after a comment belong to the block before it",
-            findings: &[VIEW, PLACES],
-            scenarios: &["Smooth Tracking a+ Easy"],
         },
         Known {
             cause: "the floor that a map without blocks gets is above some bots",

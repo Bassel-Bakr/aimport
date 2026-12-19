@@ -244,9 +244,10 @@ impl Layout {
     }
 
     /// Reads a map of Reflex, whose axes are right, up and forward. Any other line with at most one
-    /// tab ends a block, so nobody reads the lines after a comment that replaced `entity`
-    /// (`FUN_1412bd450`).
+    /// tab ends a block, so nobody reads the lines after a comment that replaced `entity`. Nothing
+    /// before `global` counts (`FUN_1412bd450`).
     fn read_reflex(&mut self, text: &str, scale: f64) {
+        let text = text.split_once("\nglobal").map_or("", |(_, text)| text);
         let mut block: Vec<Vec<&str>> = Vec::new();
         for line in text.lines().chain(["\tentity"]) {
             let words: Vec<_> = line.split_whitespace().collect();

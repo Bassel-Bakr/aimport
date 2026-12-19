@@ -19,8 +19,10 @@ const MOST_WORDS: usize = 64;
 enum Block {
     /// A solid.
     Brush(Brush),
-    /// Anything else.
+    /// An object.
     Entity(Entity),
+    /// Lines that the game ignores.
+    Hidden,
 }
 
 /// A solid as the file has it.
@@ -47,16 +49,20 @@ struct Entity {
     teams: Teams,
 }
 
-/// Reads the blocks of a map. Unknown lines have no effect.
+/// Reads the blocks of a map. Those that are not in `global` do not count, and unknown lines have no
+/// effect.
 pub(super) fn read(text: &str) -> Layout {
+    let mut is_global = false;
     let mut blocks: Vec<Block> = Vec::new();
-    for line in text.lines() {
-        let words: Vec<_> = line.split_whitespace().take(MOST_WORDS).collect();
-        match (words.as_slice(), blocks.last_mut()) {
-            (["entity"], _) => blocks.push(Block::Entity(Entity::new())),
-            (["brush"], _) => blocks.push(Block::Brush(Brush::default())),
-            (words, Some(Block::Brush(brush))) => brush.read(words),
-            (words, Some(Block::Entity(entity))) => entity.read(words),
+    for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        let depth = line.len() - line.trim_start_matches('\t').len();
+        match (depth, blocks.last_mut()) {
+            (0, _) => {
+                is_global = is_start(line, "global");
+                blocks.push(Block::Hidden);
+            }
+            (1, _) if is_global => blocks.push(Block::new(line)),
+            (_, Some(block)) => block.read(line),
             (_, None) => {}
         }
     }
@@ -65,9 +71,39 @@ pub(super) fn read(text: &str) -> Layout {
         match block {
             Block::Brush(brush) => brush.add_to(&mut layout),
             Block::Entity(entity) => entity.add_to(&mut layout),
+            Block::Hidden => {}
         }
     }
     layout
+}
+
+/// Tells whether a line starts with a name, as the game does. A note may follow.
+fn is_start(line: &str, name: &str) -> bool {
+    let start = line.trim_start().get(..name.len());
+    start.is_some_and(|start| start.eq_ignore_ascii_case(name))
+}
+
+impl Block {
+    /// Starts the block of a line. Any line but the name of a block hides the lines below it.
+    fn new(line: &str) -> Self {
+        if is_start(line, "entity") {
+            Self::Entity(Entity::new())
+        } else if is_start(line, "brush") {
+            Self::Brush(Brush::default())
+        } else {
+            Self::Hidden
+        }
+    }
+
+    /// Reads a line of the block.
+    fn read(&mut self, line: &str) {
+        let words: Vec<_> = line.split_whitespace().take(MOST_WORDS).collect();
+        match self {
+            Self::Brush(brush) => brush.read(&words),
+            Self::Entity(entity) => entity.read(&words),
+            Self::Hidden => {}
+        }
+    }
 }
 
 /// Says what a face stops, which the name of its material at the end of the line
@@ -231,9 +267,11 @@ mod tests {
     #[test]
     fn spawn_points_are_read() {
         let layout = read(
-            "reflex map version 8\nentity\ntype PlayerSpawn\nVector3 position 10.0 20.0 30.0\n\
-             Vector3 angles 90.0 0.0 0.0\nBool8 teamB 0\nentity\ntype PlayerSpawn\nBool8 TeamA 0\n\
-             // a note\nentity\ntype PlayerSpawn\nentity\ntype CameraPath\nentity\ntype WorldSpawn\n",
+            "reflex map version 8\nglobal\n\tentity\n\t\ttype PlayerSpawn\n\
+             \t\tVector3 position 10.0 20.0 30.0\n\t\tVector3 angles 90.0 0.0 0.0\n\
+             \t\tBool8 teamB 0\n\tentity\n\t\ttype PlayerSpawn\n\t\tBool8 TeamA 0\n\
+             \t\t// a note\n\tentity\n\t\ttype PlayerSpawn\n\
+             \tentity\n\t\ttype CameraPath\n\tentity\n\t\ttype WorldSpawn\n",
         );
         let places = layout.places.iter();
         let found: Vec<_> = places
@@ -248,12 +286,28 @@ mod tests {
         assert_eq!(layout.left_out.len(), 1);
     }
 
+    /// A note after the start of a block changes nothing. One before it hides the block, without
+    /// changing the one above. So does anything that is not in `global`.
+    #[test]
+    fn blocks_can_be_hidden() {
+        let layout = read(
+            "reflex map version 8\nprefab box\n\tentity\n\t\ttype PlayerSpawn\nglobal\n\
+             \tentity //a\n\t\ttype PlayerSpawn\n\t\tVector3 position 1.0 2.0 3.0\n\
+             \t//entity //b\n\t\ttype PlayerSpawn\n\t\tVector3 position 4.0 5.0 6.0\n",
+        );
+        let places: Vec<_> = layout.places.iter().map(|it| it.area.position).collect();
+        assert_eq!(places, [Point::new(3.0, 1.0, 2.0)]);
+    }
+
     /// Broken brushes are left out, and lines outside of any block are ignored.
     #[test]
     fn broken_brushes_are_left_out() {
         let many = "0.0 0.0 0.0\n".repeat(10_000);
         for corners in ["", "1.0 2.0\n", "a b c\n1 2 3\n1 2 3\n1 2 3\n", &many] {
-            let layout = read(&format!("1 2 3\nbrush\nvertices\n{corners}faces\n0 1 2\n"));
+            let layout = read(&format!(
+                "1 2 3\nglobal\n\tbrush\n\t\tvertices\n{}\t\tfaces\n\t\t\t0 1 2\n",
+                corners.replace('\n', "\n\t\t\t")
+            ));
             assert_eq!(layout.solids, [], "{corners}");
             assert_eq!(layout.left_out.len(), 1, "{corners}");
         }
