@@ -402,8 +402,8 @@ fn judge_points(before: &World, after: &World) -> Vec<Finding> {
             }
         }
     }
-    if before.multiplies_accuracy != after.multiplies_accuracy {
-        let detail = format!("{} before", before.multiplies_accuracy);
+    if before.accuracy != after.accuracy {
+        let detail = format!("power {} instead of {}", after.accuracy, before.accuracy);
         found.push(Finding::wrong("misses count in another way", detail));
     }
     found

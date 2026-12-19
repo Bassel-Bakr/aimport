@@ -244,14 +244,22 @@ fn add_targets(
     }
 }
 
+/// Reads the power of the accuracy. The score has the square root of each multiplier.
+fn accuracy(scenario: &Records) -> f64 {
+    let keys = ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"];
+    let names = keys.map(|key| scenario.text(key));
+    let used = names
+        .iter()
+        .filter(|name| name.eq_ignore_ascii_case("ACCURACY"));
+    used.count() as f64 / 2.0
+}
+
 /// Reads a scenario with the files that it needs.
 pub fn read(file: &[u8], files: FindFile) -> Result<World, String> {
     let scenario = Records::read(file, &SCENARIO)?;
     let mut world = World {
         count: scenario.number("BotNumber", 0.0),
-        multiplies_accuracy: ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"]
-            .iter()
-            .any(|key| scenario.text(key).eq_ignore_ascii_case("ACCURACY")),
+        accuracy: accuracy(&scenario),
         ..World::default()
     };
     let system = scenario.text("ScoringSystem");

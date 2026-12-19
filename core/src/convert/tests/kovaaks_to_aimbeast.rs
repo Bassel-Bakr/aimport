@@ -300,21 +300,23 @@ fn unscalable_points_are_reported() {
     assert!(found.iter().any(rounded), "{report}");
 }
 
-/// The accuracy multiplies the score, also in place of its square root.
+/// The accuracy needs both multipliers, and its square root needs one.
 #[test]
 fn accuracy_becomes_a_multiplier() {
     let kill = "ScorePerKill=1\n";
     let (scenario, report) = convert(&format!("{kill}ScoreMultAccuracy=true\n"));
     assert_eq!(
         multipliers(&scenario),
-        [Value::Str("ACCURACY".into()), Value::Str("NONE".into())]
+        [Value::Str("ACCURACY".into()), Value::Str("ACCURACY".into())]
     );
     assert_entry(&report, "ScoreMultAccuracy=true", Outcome::Converted, "");
     let root = format!("{kill}ScoreMultAccuracy=true\nMultSqrtAcc=true\n");
     let (scenario, report) = convert(&root);
-    assert_eq!(multipliers(&scenario)[0], Value::Str("ACCURACY".into()));
-    let reason = "square root";
-    assert_entry(&report, "MultSqrtAcc=true", Outcome::Approximated, reason);
+    assert_eq!(
+        multipliers(&scenario),
+        [Value::Str("ACCURACY".into()), Value::Str("NONE".into())]
+    );
+    assert_entry(&report, "MultSqrtAcc=true", Outcome::Converted, "");
     let (scenario, report) = convert(&format!("{kill}MultSqrtAcc=true\n"));
     assert_eq!(multipliers(&scenario)[0], Value::Str("NONE".into()));
     let reason = "no effect without ScoreMultAccuracy";
@@ -342,7 +344,10 @@ fn time_points_need_a_kill_limit() {
     let time_left = Value::Str("TIME REMAINING".into());
     let (scenario, report) = convert(race);
     assert_eq!(points(&scenario), [1.0, 0.0, 0.0]);
-    assert_eq!(multipliers(&scenario)[0], time_left);
+    assert_eq!(
+        multipliers(&scenario),
+        [time_left.clone(), time_left.clone()]
+    );
     let reason = "ranks finished runs";
     assert_entry(&report, "ScorePerTime=5", Outcome::Approximated, reason);
     let (scenario, report) = convert("ScorePerTime=5\n");
@@ -350,9 +355,11 @@ fn time_points_need_a_kill_limit() {
     assert_eq!(multipliers(&scenario)[0], Value::Str("NONE".into()));
     let reason = "end at a number of kills";
     assert_entry(&report, "ScorePerTime=5", Outcome::NotConverted, reason);
-    let (scenario, _) = convert(&format!("{race}ScoreMultAccuracy=true\n"));
-    let expected = [Value::Str("ACCURACY".into()), time_left];
+    let (scenario, report) = convert(&format!("{race}ScoreMultAccuracy=true\n"));
+    let expected = [time_left, Value::Str("ACCURACY".into())];
     assert_eq!(multipliers(&scenario), expected);
+    let reason = "the score is the root";
+    assert_entry(&report, "ScorePerTime=5", Outcome::Approximated, reason);
 }
 
 /// A run ends at as many kills as the bots have lives, if all are limited and

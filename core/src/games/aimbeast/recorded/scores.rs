@@ -53,11 +53,7 @@ fn factor(multipliers: &Multipliers) -> f64 {
 /// A run gets the same score.
 #[test]
 fn scores_are_the_same() {
-    let known = [Known {
-        reason: "aimport takes a multiplier for the number itself, but it is the square root",
-        has: |row| row.text("ScoringSystem") == "NORMAL" && row.number("final score") != POINTS,
-    }];
-    Table::read("aimbeast/scores").check(&known, 2, |row| {
+    Table::read("aimbeast/scores").check(&[], 2, |row| {
         if row.text("ScoringSystem") != "NORMAL" {
             return Finding::NoRule;
         }
@@ -66,6 +62,55 @@ fn scores_are_the_same() {
         let found = POINTS * factor(&model.multipliers);
         compare(&[found], &[row.number("final score")])
     });
+}
+
+/// Returns a scenario that gives points for kills and multiplies them by powers of the accuracy
+/// and of another part, which is 0 for both at the start.
+fn scored(accuracy: f64, critical_rate: f64) -> Scenario {
+    let mut model = scenario(
+        read_bot(moving(), Vec::new()).value,
+        read_weapon(Vec::new()).value,
+    );
+    model.points.per_kill.value = 10.0;
+    model.multipliers.accuracy.value = accuracy;
+    model.multipliers.critical_rate.value = critical_rate;
+    model
+}
+
+/// Writes a scenario, reads it again, and returns what multiplies its score.
+fn rewritten(model: &Scenario) -> Multipliers {
+    let new = Aimbeast.write(model, &mut Report::default());
+    let new = new.expect("the scenario can be written");
+    let found = Aimbeast.read(&new.content, NAME, &|_| None);
+    found.expect("the scenario can be read").0.multipliers
+}
+
+/// A new scenario multiplies by the same power, if two square roots are enough for that.
+#[test]
+fn new_scenarios_multiply_by_the_same() {
+    for powers in [[0.0; 2], [0.5, 0.0], [1.0, 0.0], [0.5, 0.5], [0.0, 1.0]] {
+        let found = rewritten(&scored(powers[0], powers[1]));
+        assert_eq!([found.accuracy.value, found.critical_rate.value], powers);
+    }
+    let found = rewritten(&scored(1.0, 1.0));
+    assert_eq!(
+        [found.accuracy.value, found.critical_rate.value],
+        [1.0, 0.0]
+    );
+}
+
+/// A run that is scored by its time left has that as its score. If the accuracy counts too, the
+/// score is the square root of both, which ranks runs in the same order.
+#[test]
+fn new_races_rank_runs_by_the_same() {
+    for (accuracy, expected) in [(0.0, [0.0, 1.0]), (1.0, [0.5, 0.5])] {
+        let mut model = scored(accuracy, 0.0);
+        model.points.per_kill.value = 0.0;
+        model.points.per_second_left.value = 1.0;
+        model.kill_limit.value = Some(20.0);
+        let found = rewritten(&model);
+        assert_eq!([found.accuracy.value, found.time_left.value], expected);
+    }
 }
 
 /// Returns the points of a row and the factor of its bot.

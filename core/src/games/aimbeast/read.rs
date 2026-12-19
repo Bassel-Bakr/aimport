@@ -503,7 +503,8 @@ impl Source<'_> {
         points
     }
 
-    /// Reads both multipliers, which may be the same.
+    /// Reads both multipliers, which may be the same. The score has the square root of each
+    /// (docs/porting-followup.md, C-028).
     fn multipliers(&self, report: &mut Report) -> Multipliers {
         let mut multipliers = Multipliers::default();
         for key in ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"] {
@@ -521,7 +522,7 @@ impl Source<'_> {
                     continue;
                 }
             };
-            multiplier.value += 1.0;
+            multiplier.value += 0.5;
             multiplier.sources.extend(sources);
         }
         multipliers

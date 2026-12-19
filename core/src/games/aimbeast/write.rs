@@ -33,6 +33,9 @@ const BOT_LIVES: &str = "each kill takes one of the bots' lives, so this many ki
 /// Number of event entries in every known file.
 const EVENT_COUNT: usize = 10;
 
+/// Name of the multiplier for the seconds that are left.
+const TIME_LEFT: &str = "TIME REMAINING";
+
 /// Number of effects of each event in every known file.
 const EFFECT_COUNT: usize = 4;
 
@@ -277,9 +280,15 @@ impl Score {
     /// Scores the time left. As each finished run has the same kills, one point
     /// for a kill makes the time left decide.
     fn for_time_left(model: &Model, multipliers: [&'static str; 2], report: &mut Report) -> Self {
-        let target = "ScorePerKill = 1, multiplied by TIME REMAINING".to_owned();
-        let reason = "this ranks finished runs by the whole seconds left";
-        report_value(report, &model.points.per_second_left, target, &[reason]);
+        let is_whole = multipliers == [TIME_LEFT; 2];
+        let factor = if is_whole { "" } else { "the root of " };
+        let target = format!("ScorePerKill = 1, multiplied by {factor}{TIME_LEFT}");
+        let reasons = [
+            "this ranks finished runs by the whole seconds left",
+            "the score is the root of that in the source, which ranks runs in the same order",
+        ];
+        let reasons = &reasons[..2 - usize::from(is_whole)];
+        report_value(report, &model.points.per_second_left, target, reasons);
         let reason = "Aimbeast cannot take points for misses from the time left";
         report.add_value(&model.losses.per_miss, None, &[reason]);
         Self {
@@ -434,40 +443,45 @@ fn report_missing_rules(model: &Model, report: &mut Report) {
     }
 }
 
-/// Fills the two multiplier slots. The last one is for the time left if
-/// nothing else is scored.
+/// Fills the two multiplier slots. The score only has the square root of each, so a whole power
+/// needs both (docs/porting-followup.md, C-028). In a race, each finished run has the same kills,
+/// so the root of everything ranks them in the same order, and one slot for the time left is
+/// enough. It also gets the other one if nothing else needs that.
 fn convert_multipliers(
     multipliers: &Multipliers,
     is_race: bool,
     report: &mut Report,
 ) -> [&'static str; 2] {
-    let mut names = Vec::new();
+    let (mut names, per_power, rest) = if is_race {
+        (vec![TIME_LEFT], 1.0, TIME_LEFT)
+    } else {
+        (Vec::new(), 2.0, "NONE")
+    };
     for (multiplier, name) in [
         (&multipliers.accuracy, "ACCURACY"),
         (&multipliers.critical_rate, "CRITICAL RATE"),
         (&multipliers.damage_done, "DAMAGE DONE"),
         (&multipliers.kills_per_death, "KILLS/DEATHS"),
-        (&multipliers.time_left, "TIME REMAINING"),
+        (&multipliers.time_left, TIME_LEFT),
     ] {
-        let power = multiplier.value;
-        let times = power.ceil() as usize;
-        if names.len() + times > 2 - usize::from(is_race) {
-            report.add_value(multiplier, None, &["Aimbeast only has two multipliers"]);
-            continue;
-        }
-        names.extend(vec![name; times]);
-        let target = format!("score multiplied by {}", vec![name; times].join(" and "));
-        let reasons: &[_] = if power.fract() == 0.0 {
-            &[]
-        } else {
-            &["Aimbeast multiplies by this itself, not by its square root"]
+        let needed = per_power * multiplier.value;
+        let slots = (needed.ceil() as usize).min(2 - names.len());
+        let target = match slots {
+            0 => None,
+            1 => Some(format!("score multiplied by the root of {name}")),
+            _ => Some(format!("score multiplied by {name}")),
         };
-        report_value(report, multiplier, target, reasons);
+        let reasons: &[_] = if needed > slots as f64 {
+            &["Aimbeast only has two multipliers, and each multiplies by a square root"]
+        } else if needed < slots as f64 {
+            &["it counts more against the time left than in the source"]
+        } else {
+            &[]
+        };
+        names.extend(vec![name; slots]);
+        report.add_value(multiplier, target, reasons);
     }
-    if is_race {
-        names.push("TIME REMAINING");
-    }
-    names.resize(2, "NONE");
+    names.resize(2, rest);
     [names[0], names[1]]
 }
 

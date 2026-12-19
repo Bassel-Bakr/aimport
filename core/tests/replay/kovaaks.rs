@@ -589,6 +589,15 @@ fn unknown_points(top: &Settings) -> BTreeSet<String> {
     keys.chain(moving).collect()
 }
 
+/// Reads the power of the accuracy that multiplies the points.
+fn accuracy(top: &Settings) -> f64 {
+    match ["ScoreMultAccuracy", "MultSqrtAcc"].map(|key| flag(top, key)) {
+        [false, _] => 0.0,
+        [true, false] => 1.0,
+        [true, true] => 0.5,
+    }
+}
+
 /// Reads a scenario.
 pub fn read(file: &[u8]) -> Result<World, String> {
     let source = Source::read(file)?;
@@ -610,7 +619,7 @@ pub fn read(file: &[u8]) -> Result<World, String> {
         starts: judge.starts(),
         count,
         weapon: weapon.map(|(weapon, _)| weapon),
-        multiplies_accuracy: flag(&source.top, "ScoreMultAccuracy"),
+        accuracy: accuracy(&source.top),
         solids: layout.solids,
         unknown: layout.unknown.into_iter().collect(),
         unknown_points: unknown_points(&source.top),

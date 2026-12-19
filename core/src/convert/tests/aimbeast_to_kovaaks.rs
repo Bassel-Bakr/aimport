@@ -281,23 +281,24 @@ fn fractional_points_are_rounded() {
     }
 }
 
-/// The accuracy multiplies the score, whichever slot it is in.
+/// The score has the square root of the accuracy, whichever slot it is in, and the accuracy itself
+/// if it is in both.
 #[test]
 fn accuracy_becomes_a_multiplier() {
     let slots = ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"];
     for key in slots {
         let (document, report) = convert(&[(key, text("accuracy"))]);
         assert_eq!(value(&document, "ScoreMultAccuracy"), "true");
-        assert_eq!(value(&document, "MultSqrtAcc"), "false");
+        assert_eq!(value(&document, "MultSqrtAcc"), "true");
         let source = format!("{key}=accuracy");
         assert_entry(&report, &source, Outcome::Converted, "");
     }
     let (document, report) = convert(&slots.map(|key| (key, text("ACCURACY"))));
     assert_eq!(value(&document, "ScoreMultAccuracy"), "true");
+    assert_eq!(value(&document, "MultSqrtAcc"), "false");
     for key in slots {
         let source = format!("{key}=ACCURACY");
-        let reason = "does it twice";
-        assert_entry(&report, &source, Outcome::Approximated, reason);
+        assert_entry(&report, &source, Outcome::Converted, "");
     }
 }
 

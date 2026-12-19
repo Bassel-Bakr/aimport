@@ -17,8 +17,8 @@ pub struct World {
     pub count: f64,
     /// What the player shoots with first.
     pub weapon: Option<Weapon>,
-    /// Whether misses take points away at the end.
-    pub multiplies_accuracy: bool,
+    /// Power of the accuracy that multiplies the points at the end, and 0 if it does not.
+    pub accuracy: f64,
     /// What cannot be compared, because nothing here knows what the game does with it.
     pub unknown: BTreeSet<String>,
     /// Shapes in the map that are not known, so that no view of it is right.

@@ -148,6 +148,8 @@ fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
         profile: Some(Sourced::unsourced(bot)),
     };
     Scenario {
+        character: Sourced::unsourced(NAME.to_owned()),
+        map: Sourced::unsourced(NAME.to_owned()),
         player: Some(player),
         bots: Sourced::unsourced(Bots {
             count: 1,
