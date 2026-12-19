@@ -157,7 +157,7 @@ fn parts_in_use(bot: &Bot) -> Vec<(f64, f64)> {
     let parts = diagonal.flat_map(|pattern| {
         let [_, ahead, back] = pattern.shares();
         let parts = [(ahead_part, ahead), (back_part, back)].into_iter();
-        parts.filter_map(|(part, share)| Some((part, pattern.weight * share?)))
+        parts.filter_map(|(part, share)| Some((part, bot.share(pattern) * share?)))
     });
     parts.collect()
 }

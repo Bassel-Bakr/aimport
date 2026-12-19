@@ -312,6 +312,7 @@ fn pattern(pattern: &Pattern) -> Vec<Fact> {
     let [ahead, back, ahead_pause] = swing(&pattern.forward);
     let [up, down, up_pause] = swing(&pattern.upward);
     let distance = pattern.distance.unwrap_or_default();
+    let time = pattern.time.unwrap_or_default();
     let mut facts = vec![
         ("time to the left", left),
         ("time to the right", right),
@@ -324,6 +325,8 @@ fn pattern(pattern: &Pattern) -> Vec<Fact> {
         ("pause up or down", up_pause),
         ("least distance", distance.min),
         ("most distance", distance.max),
+        ("least own time", time.min),
+        ("most own time", time.max),
         ("turns at a change", f64::from(pattern.turns)),
         ("turns at walls", f64::from(pattern.wall_delay.is_some())),
     ];

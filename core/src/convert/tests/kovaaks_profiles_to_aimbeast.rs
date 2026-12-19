@@ -8,7 +8,7 @@ use crate::games::aimbeast::schema::CLASSES;
 use crate::games::kovaaks::Kovaaks;
 use crate::games::{FileName, Game, find_nothing};
 use crate::model::Scenario;
-use crate::model::profiles::Held;
+use crate::model::profiles::{Held, Range};
 
 /// Settings of every scenario here.
 const TOP: &str = "Name=Box\nPlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
@@ -1195,6 +1195,72 @@ fn movement_profiles_are_swapped() {
         ("RandomizeProfileOnSpawn?", flag(false)),
     ];
     files.assert_records("Box - A.bot", &expected);
+}
+
+/// Builds the profiles of a bot that takes two movement profiles by the weights 1 and 3, for 1 to
+/// 3 seconds each, after adding settings to both. The second one keeps a distance.
+fn two_movement_profiles([first, second]: [&str; 2]) -> String {
+    let settings = "DodgeProfileNames=Dodge;Other\nDodgeProfileWeights=1;3\n\
+                    DodgeProfileMinChangeTime=1\nDodgeProfileMaxChangeTime=3";
+    let bot = PROFILES.replace("DodgeProfileNames=Dodge", settings);
+    let bot = with(&bot, "Dodge", first);
+    format!("{bot}[Dodge Profile]\nName=Other\nMinTargetDistance=100\n{second}\n")
+}
+
+/// A movement profile that has its own longest time lasts as long as it says, and any other one
+/// as long as the bot says. Reading the new files gives the same times.
+#[test]
+fn movement_profiles_keep_their_own_times() {
+    let own = "MinProfileChangeTime=5\nMaxProfileChangeTime=4";
+    let sections = two_movement_profiles([own, "MinProfileChangeTime=7"]);
+    let files = convert("", &sections);
+    let expected = [
+        ("MovementProfile01OverrideSwapTime", flag(true)),
+        ("MovementProfile01SwapTimeMin", float(4.0)),
+        ("MovementProfile01SwapTimeMax", float(5.0)),
+        ("SwapProfileTimeMin", float(1.0)),
+        ("SwapProfileTimeMax", float(3.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
+    let found = read_back(&text).bots.value.kinds.remove(0).profile;
+    let bot = found.expect("the bot is there").value;
+    let times: Vec<_> = bot.patterns.iter().map(|it| it.value.time).collect();
+    assert_eq!(times, [Some(Range::new(4.0, 5.0)), None]);
+    assert_eq!(bot.pattern_time, Range::new(1.0, 3.0));
+}
+
+/// The own time of a movement profile is no loss, whether it is the only one or not. Its
+/// cooldown is one.
+#[test]
+fn own_times_are_not_lost() {
+    let section = "[Dodge Profile] Dodge";
+    let own = "MinProfileChangeTime=4\nMaxProfileChangeTime=5";
+    let usual = reasons(&convert("", PROFILES), section);
+    assert_eq!(reasons(&convert_with("Dodge", own), section), usual);
+    let several = convert("", &two_movement_profiles([own, ""]));
+    assert_eq!(reasons(&several, section), usual);
+    let files = convert_with("Dodge", "CooldownTime=10");
+    files.assert_section(section, Outcome::Approximated, "cooldown");
+}
+
+/// A movement profile counts by the time that a bot spends with it: by its weight, and by how
+/// long it lasts. So the rarer one decides what both share if it lasts long enough.
+#[test]
+fn movement_profiles_count_by_their_time() {
+    for (time, speed, keeps_distance) in
+        [(2.0, 625.0, true), (4.0, 700.0, true), (18.0, 875.0, false)]
+    {
+        let own = format!("MinProfileChangeTime={time}\nMaxProfileChangeTime={time}");
+        let sections = two_movement_profiles([&own, "ToggleForwardBack=true"]);
+        let files = convert("", &with(&sections, "Body", "StrafeSpeedMult=2"));
+        let bot = files.part("Box - A.bot");
+        let is_kept = |key: &str| key == "KeepDistanceFromPlayer?";
+        let mut records = bot.records.iter();
+        let found = records.any(|it| is_kept(&it.name.to_string()) && it.value == flag(true));
+        assert_eq!(found, keeps_distance, "{time}");
+        files.assert_records("Box - A.bot", &[("MovementSpeed", float(speed))]);
+    }
 }
 
 /// Only the ten most common movement profiles have a place.

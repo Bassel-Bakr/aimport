@@ -10,6 +10,10 @@ use super::{HitDamage, Sourced};
 /// map is that wide.
 pub const FARTHEST: f64 = 10_000.0;
 
+/// Shortest time in seconds that a bot takes a pattern, because it only changes it once in a
+/// frame.
+const SHORTEST_PATTERN: f64 = 0.01;
+
 /// The lowest and highest of some values, of which a game picks one at random.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Range {
@@ -236,7 +240,7 @@ pub struct Bot {
     pub patterns: Vec<Sourced<Pattern>>,
     /// Whether the patterns follow each other in their order.
     pub patterns_in_order: bool,
-    /// Time until the bot takes another pattern.
+    /// Time until the bot takes another pattern, unless the pattern has its own time.
     pub pattern_time: Range,
     /// Time between the death and the next spawn.
     pub respawn_delay: Range,
@@ -248,6 +252,16 @@ pub struct Bot {
     pub pushes: Vec<Push>,
     /// Whether the bot gives points.
     pub scores: bool,
+}
+
+impl Bot {
+    /// Returns how much of its time the bot takes a pattern compared to its others: by how often
+    /// it does, and how long each time.
+    pub fn share(&self, pattern: &Pattern) -> f64 {
+        let length = |time: Range| time.mean().max(SHORTEST_PATTERN);
+        let usual = length(self.pattern_time);
+        pattern.weight * pattern.time.map_or(1.0, |time| length(time) / usual)
+    }
 }
 
 /// Pushes that a bot gives the others near it again and again.
@@ -268,6 +282,9 @@ pub struct Pattern {
     pub name: String,
     /// How often it is used compared to the others of the bot.
     pub weight: f64,
+    /// Time until the bot takes another pattern, if it is not the one that the bot has for all.
+    /// It is only there if the bot has several patterns.
+    pub time: Option<Range>,
     /// Movement to the left, then to the right.
     pub sideways: Option<Swing>,
     /// Movement forward, then back.

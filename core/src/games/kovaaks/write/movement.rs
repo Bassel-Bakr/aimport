@@ -66,6 +66,12 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     if let Some(distance) = pattern.distance {
         pairs.extend(range(["MinTargetDistance", "MaxTargetDistance"], distance));
     }
+    if let Some(time) = pattern.time {
+        pairs.extend(range(
+            ["MinProfileChangeTime", "MaxProfileChangeTime"],
+            time,
+        ));
+    }
     pairs.extend(at_walls(pattern.wall_delay));
     if pattern.turns {
         let keys = [

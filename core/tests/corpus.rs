@@ -457,6 +457,23 @@ const RARE: [&str; 2] = [
     "JetpackAirControl: Float",
 ];
 
+/// Ends of the records for the own time of each movement profile, which the game also reads
+/// although no installed file has them (docs/porting-followup.md, C-013).
+const RARE_TIMES: [&str; 3] = [
+    "OverrideSwapTime: Bool",
+    "SwapTimeMin: Float",
+    "SwapTimeMax: Float",
+];
+
+/// Tells whether the game reads a record that no installed file has.
+fn is_rare(record: &str) -> bool {
+    let is_time = |number| {
+        let end = record.strip_prefix(&format!("MovementProfile{number:02}"));
+        end.is_some_and(|end| RARE_TIMES.contains(&end))
+    };
+    RARE.contains(&record) || (1..=10).any(is_time)
+}
+
 /// Checks that the files of a new scenario have the newest layout, that each
 /// name in them is the one of a file that is there or that the game has, and
 /// that all files are needed. It returns what the check of the map found.
@@ -483,7 +500,7 @@ fn check_aimbeast_parts(new: &NewScenario) -> Result<BTreeSet<String>, String> {
             continue;
         }
         let mut schema = describe_save_schema(class, &part.content);
-        schema.retain(|record| !RARE.contains(&record.as_str()));
+        schema.retain(|record| !is_rare(record));
         let newest = &NEWEST[part.extension];
         if !newest.is_empty() && !newest.contains(&schema) {
             return Err(format!("{} has another layout", part.file_name()));

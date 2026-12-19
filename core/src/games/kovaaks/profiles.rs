@@ -369,6 +369,10 @@ impl<'a> Profiles<'a> {
         let patterns = entries.into_iter().map(|(name, weight)| {
             let found = self.find(&DODGE, name, &bot.sources);
             let pattern = pattern(name, weight, &found.value, movement);
+            let pattern = Pattern {
+                time: pattern.time.filter(|_| changes),
+                ..pattern
+            };
             let is_unknown = changes && reset(&found.value) == "SwapDodgeProfile";
             let caveats = [
                 vertical_caveat(&found.value, body),
@@ -608,6 +612,7 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
     Pattern {
         name: name.to_owned(),
         weight,
+        time: own_time(profile),
         sideways: sideways.map(|swing| Swing {
             pause: profile.range("StrafeSwapMinPause", "StrafeSwapMaxPause"),
             ..swing
@@ -623,6 +628,14 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
         turns: reset(profile) == "EverySpawn",
         wall_delay: wall_delay(profile),
     }
+}
+
+/// Returns how long a bot takes a pattern that has its own time for that. Only its longest time
+/// decides whether it does (docs/porting-followup.md, C-013).
+fn own_time(profile: &Settings) -> Option<Range> {
+    let [min, max] = ["MinProfileChangeTime", "MaxProfileChangeTime"];
+    let counts = profile.number(max).is_some_and(|max| max > 0.0);
+    counts.then(|| profile.range(min, max))
 }
 
 /// Returns the time until a bot turns around that a wall stops. It either turns

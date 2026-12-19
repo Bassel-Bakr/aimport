@@ -578,6 +578,63 @@ fn movement_profiles_are_converted() {
     new.assert_profile("Dodge", "Slow", &expected);
 }
 
+/// A movement profile with its own time keeps it, and is no loss. If the bot finishes its way
+/// first, each time is as long as the ways of the profiles that it counts for.
+#[test]
+fn own_times_of_movement_profiles_are_converted() {
+    for (finishes, own, shared) in [
+        (false, ["0.1", "0.8"], ["0.1", "2.0"]),
+        (true, ["0.4", "1.2"], ["0.2", "2.0"]),
+    ] {
+        let changes = [
+            ("SwapProfileTimeMin", number(0.1)),
+            ("SwapProfileTimeMax", number(2.0)),
+            ("MovementProfile01OverrideSwapTime", flag(true)),
+            ("MovementProfile01SwapTimeMin", number(0.1)),
+            ("MovementProfile01SwapTimeMax", number(0.8)),
+            ("FinishDodgeBeforeSwap?", flag(finishes)),
+        ];
+        let files = [
+            ("Slow.lmp", strafes([0.4, 1.2], [0.1, 0.3])),
+            ("Fast.lmp", strafes([0.2, 0.4], [0.2, 0.4])),
+            ("A.bot", change(moving(&["Slow", "Fast"]), &changes)),
+        ];
+        let new = convert(&[], &files);
+        let keys = ["MinProfileChangeTime", "MaxProfileChangeTime"];
+        assert_eq!(keys.map(|key| new.get("Dodge", "Slow", key)), own);
+        assert_eq!(keys.map(|key| new.get("Dodge", "Fast", key)), ["0.0"; 2]);
+        let keys = ["DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"];
+        assert_eq!(keys.map(|key| new.get("Bot", "A", key)), shared);
+        let found = entries(&new.report, "A.bot").remove(0).1;
+        assert!(!found.contains("equally long"), "{found}");
+    }
+}
+
+/// The mean of how far a bot moves ahead and back for each part sideways counts every movement
+/// profile by its time: here, the way ahead lasts twice as long as the way back.
+#[test]
+fn diagonals_count_by_their_time() {
+    let ahead = [("ForwardMaxTime", number(0.5)), ("ForcedFB?", flag(true))];
+    let back = [("BackMaxTime", number(0.5)), ("ForcedFB?", flag(true))];
+    let changes = [
+        ("ForwardAngleMultiplier", number(0.75)),
+        ("BackAngleMultiplier", number(0.0)),
+        ("SwapProfileTimeMin", number(1.0)),
+        ("SwapProfileTimeMax", number(1.0)),
+        ("MovementProfile01OverrideSwapTime", flag(true)),
+        ("MovementProfile01SwapTimeMin", number(2.0)),
+        ("MovementProfile01SwapTimeMax", number(2.0)),
+    ];
+    let times = strafes([0.4, 0.8], [0.4, 0.8]);
+    let files = [
+        ("Ahead.lmp", change(times.clone(), &ahead)),
+        ("Back.lmp", change(times, &back)),
+        ("A.bot", change(moving(&["Ahead", "Back"]), &changes)),
+    ];
+    let new = convert(&[], &files);
+    new.assert_profile("Character", "A", &[("ForwardSpeedBias", "0.461538")]);
+}
+
 /// Converts a bot that keeps a distance of 4 to 7 metres, after changing its
 /// records and those of its movement profile.
 fn convert_keeper(changes: &[Named], pattern: &[Named]) -> New {

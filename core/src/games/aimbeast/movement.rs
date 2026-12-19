@@ -31,18 +31,32 @@ const ALIKE: &str = "flight, endless jumps, pauses, distance and turns at walls 
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
 
-/// Records of a bot for the name and the weight of each movement profile.
-const PROFILES: [[&str; 2]; 10] = [
-    ["MovementProfile01", "MovementProfileWeight01"],
-    ["MovementProfile02", "MovementProfileWeight02"],
-    ["MovementProfile03", "MovementProfileWeight03"],
-    ["MovementProfile04", "MovementProfileWeight04"],
-    ["MovementProfile05", "MovementProfileWeight05"],
-    ["MovementProfile06", "MovementProfileWeight06"],
-    ["MovementProfile07", "MovementProfileWeight07"],
-    ["MovementProfile08", "MovementProfileWeight08"],
-    ["MovementProfile09", "MovementProfileWeight09"],
-    ["MovementProfile10", "MovementProfileWeight10"],
+/// Returns the records of a bot for the movement profile with a number: its name, its weight,
+/// whether it has its own time until the next one, and the ends of that.
+macro_rules! slot {
+    ($number:literal) => {
+        [
+            concat!("MovementProfile", $number),
+            concat!("MovementProfileWeight", $number),
+            concat!("MovementProfile", $number, "OverrideSwapTime"),
+            concat!("MovementProfile", $number, "SwapTimeMin"),
+            concat!("MovementProfile", $number, "SwapTimeMax"),
+        ]
+    };
+}
+
+/// Records of a bot for each movement profile.
+const PROFILES: [[&str; 5]; 10] = [
+    slot!("01"),
+    slot!("02"),
+    slot!("03"),
+    slot!("04"),
+    slot!("05"),
+    slot!("06"),
+    slot!("07"),
+    slot!("08"),
+    slot!("09"),
+    slot!("10"),
 ];
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
@@ -55,13 +69,13 @@ pub(super) fn write(
     report: &mut Report,
     reasons: &mut Vec<&'static str>,
 ) -> Result<Vec<NamedValue>, Box<dyn Error>> {
-    let patterns = most_common(&bot.patterns, report);
-    let main = patterns.iter().copied().reduce(heavier);
+    let patterns = most_common(bot, report);
+    let main = longest_used(bot, patterns.iter().copied());
     let movement = &bot.character.movement;
     let Some(main) = main.map(|pattern| &pattern.value) else {
         return Ok(vec![("MovementSpeed", number(movement.speed))]);
     };
-    let speed = only_speed(&patterns, movement, reasons);
+    let speed = only_speed(&patterns, bot, reasons);
     let mut records = shared_records(main, movement);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         records.extend(jumps::bot_records(main.jumps, movement, reasons));
@@ -83,7 +97,7 @@ pub(super) fn write(
     {
         reasons.push(ALIKE);
     }
-    for (pattern, [profile, weight]) in patterns.iter().zip(PROFILES) {
+    for (pattern, [profile, weight, has_time, min, max]) in patterns.iter().zip(PROFILES) {
         let changes = pattern_records(&pattern.value, movement);
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
@@ -94,6 +108,13 @@ pub(super) fn write(
         report.add_value(pattern, Some(target), &reasons);
         records.push((profile, text(&name)));
         records.push((weight, number(pattern.value.weight)));
+        if let Some(time) = pattern.value.time {
+            records.extend([
+                (has_time, Value::Bool(true)),
+                (min, number(time.min)),
+                (max, number(time.max)),
+            ]);
+        }
     }
     let several = patterns.len() > 1;
     if patterns.iter().any(|other| other.value.turns != main.turns) {
@@ -129,7 +150,7 @@ pub(super) fn write(
 
 /// Returns the jetpack that lifts a new bot, if its most common movement profile uses it.
 pub(super) fn used_jetpack(bot: &Bot) -> Option<Jetpack> {
-    let main = bot.patterns.iter().reduce(heavier)?;
+    let main = longest_used(bot, &bot.patterns)?;
     main.value.jumps?;
     match Way::new(&bot.character.movement) {
         Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => Some(jetpack),
@@ -146,28 +167,29 @@ pub(super) fn time_in_air(bot: &Bot) -> f64 {
     let shares = bot.patterns.iter().map(|pattern| {
         let jumps = pattern.value.jumps;
         let share = jumps.map_or(0.0, |jumps| jumps::time_in_air(jumps, movement));
-        (share, pattern.value.weight)
+        (share, bot.share(&pattern.value))
     });
     weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default()
 }
 
-/// Returns the movement profile that a bot uses more often, or the first one.
-fn heavier<'a>(one: &'a Sourced<Pattern>, other: &'a Sourced<Pattern>) -> &'a Sourced<Pattern> {
-    if other.value.weight > one.value.weight {
-        other
-    } else {
-        one
-    }
+/// Returns the movement profile that a bot uses for most of its time, or the first such one.
+fn longest_used<'a>(
+    bot: &Bot,
+    patterns: impl IntoIterator<Item = &'a Sourced<Pattern>>,
+) -> Option<&'a Sourced<Pattern>> {
+    let longer = |one: &'a Sourced<Pattern>, other: &'a Sourced<Pattern>| {
+        let is_longer = bot.share(&other.value) > bot.share(&one.value);
+        if is_longer { other } else { one }
+    };
+    patterns.into_iter().reduce(longer)
 }
 
-/// Returns the most common movement profiles in their order, as many as a bot
-/// can have.
-fn most_common<'a>(
-    patterns: &'a [Sourced<Pattern>],
-    report: &mut Report,
-) -> Vec<&'a Sourced<Pattern>> {
-    let mut patterns: Vec<_> = patterns.iter().enumerate().collect();
-    patterns.sort_by(|(_, one), (_, other)| other.value.weight.total_cmp(&one.value.weight));
+/// Returns the movement profiles that a bot uses for most of its time in their order, as many
+/// as a bot can have.
+fn most_common<'a>(bot: &'a Bot, report: &mut Report) -> Vec<&'a Sourced<Pattern>> {
+    let share = |pattern: &Sourced<Pattern>| bot.share(&pattern.value);
+    let mut patterns: Vec<_> = bot.patterns.iter().enumerate().collect();
+    patterns.sort_by(|(_, one), (_, other)| share(other).total_cmp(&share(one)));
     let left_out = patterns.split_off(patterns.len().min(PROFILES.len()));
     for (_, pattern) in left_out {
         let reason = "an Aimbeast bot has at most 10 movement profiles";
@@ -179,14 +201,11 @@ fn most_common<'a>(
 
 /// Returns the only speed that a bot has in the game: the mean of those in the
 /// directions that it takes, by how long it does.
-fn only_speed(
-    patterns: &[&Sourced<Pattern>],
-    movement: &Movement,
-    reasons: &mut Vec<&'static str>,
-) -> f64 {
-    let speeds = patterns.iter();
+fn only_speed(patterns: &[&Sourced<Pattern>], bot: &Bot, reasons: &mut Vec<&'static str>) -> f64 {
+    let movement = &bot.character.movement;
+    let speeds = patterns.iter().map(|pattern| &pattern.value);
     let speeds: Vec<_> = speeds
-        .flat_map(|pattern| speeds_in_use(&pattern.value, movement))
+        .flat_map(|pattern| speeds_in_use(pattern, bot.share(pattern), movement))
         .collect();
     if speeds.iter().any(|(speed, _)| *speed != speeds[0].0) {
         reasons.push(ONE_SPEED);
@@ -194,15 +213,16 @@ fn only_speed(
     weighted_mean(&speeds).unwrap_or(movement.speed)
 }
 
-/// Returns the speed in each direction that a bot takes, with how often it does.
+/// Returns the speed in each direction that a bot takes with a movement profile, with how long
+/// it does, if the profile has this share of its time.
 fn speeds_in_use(
     pattern: &Pattern,
+    pattern_share: f64,
     movement: &Movement,
 ) -> impl Iterator<Item = (f64, f64)> + use<> {
     let is_diagonal = pattern.sideways.is_some();
     let [level, ahead, back] = pattern.shares();
     let speed = movement.speed;
-    let weight = pattern.weight;
     [
         (
             speed * movement.directions.sideways,
@@ -212,7 +232,7 @@ fn speeds_in_use(
         (speed * back_factor(movement, is_diagonal), back),
     ]
     .into_iter()
-    .filter_map(move |(speed, share)| Some((speed, weight * share?)))
+    .filter_map(move |(speed, share)| Some((speed, pattern_share * share?)))
 }
 
 /// Returns the factor of the speed of a bot that moves back, and may move sideways at

@@ -389,6 +389,8 @@ pub(super) static DODGE: Kind = Kind {
             ("BlockedMovementReactionMin", "0.125"),
             ("BlockedMovementReactionMax", "0.2"),
             ("CounterStrafeOnCollision", "false"),
+            ("MinProfileChangeTime", "0"),
+            ("MaxProfileChangeTime", "0"),
         ]),
         Group::left_out(
             "reactions of a bot to damage are not converted yet",
@@ -415,12 +417,8 @@ pub(super) static DODGE: Kind = Kind {
             &[("PlaybackProfile", "")],
         ),
         Group::left_out(
-            "the time that a single movement pattern takes is not converted yet",
-            &[
-                ("MinProfileChangeTime", "0"),
-                ("MaxProfileChangeTime", "0"),
-                ("CooldownTime", "0"),
-            ],
+            "the cooldown of a movement pattern is not converted yet",
+            &[("CooldownTime", "0")],
         ),
         DODGE_DETAILS,
     ],

@@ -77,7 +77,7 @@ pub(in crate::games::aimbeast) struct Read {
     pub patterns: Vec<Sourced<Pattern>>,
     /// Whether they follow each other in their order.
     pub in_order: bool,
-    /// Time until the next one.
+    /// Time until the next one, for those without an own time.
     pub time: Range,
 }
 
@@ -187,7 +187,8 @@ fn profiles(
     let mut patterns = Vec::new();
     let mut tries = Vec::new();
     if bot.flag("EnableBotMovement?") {
-        for [profile, weight] in PROFILES.iter().take(if swaps { count } else { 1 }) {
+        let slots = PROFILES.iter().take(if swaps { count } else { 1 });
+        for [profile, weight, has_time, min, max] in slots {
             let weight = if swaps && !in_order {
                 bot.number(weight)
             } else {
@@ -197,6 +198,8 @@ fn profiles(
                 let name = bot.text(profile);
                 let (mut found, own_tries) =
                     pattern(&name, weight, is_recorded, bot, movement, files);
+                let has_time = swaps && bot.flag(has_time);
+                found.value.time = has_time.then(|| bot.range(min, max));
                 found.value.turns = turns;
                 found.value.wall_delay = looks.then(Range::default);
                 patterns.push(found);
@@ -210,7 +213,11 @@ fn profiles(
     }
     let time = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax");
     let found = Read {
-        time: if turns { time } else { finish(time, &patterns) },
+        time: if turns {
+            time
+        } else {
+            finish(time, &mut patterns)
+        },
         patterns,
         in_order,
     };
@@ -223,15 +230,28 @@ fn finishes(bot: &Profile) -> bool {
     matches!(bot.value("FinishDodgeBeforeSwap?"), Some(Value::Bool(true)))
 }
 
-/// Returns the time until the next movement profile if a bot first finishes its
-/// way in one direction, which takes as long as the mean of all profiles.
-fn finish(time: Range, patterns: &[Sourced<Pattern>]) -> Range {
-    let ways = patterns.iter().filter_map(|pattern| {
-        let swing = pattern.value.sideways.or(pattern.value.forward)?;
-        let is_back = swing.back.mean() > swing.there.mean();
-        Some(if is_back { swing.back } else { swing.there })
-    });
-    let ways: Vec<_> = ways.collect();
+/// Raises the own times of movement profiles if a bot first finishes its way in one direction,
+/// and returns the time for all others.
+fn finish(time: Range, patterns: &mut [Sourced<Pattern>]) -> Range {
+    for pattern in patterns.iter_mut() {
+        let way = Vec::from_iter(longer_way(&pattern.value));
+        pattern.value.time = pattern.value.time.map(|time| at_least(time, &way));
+    }
+    let others = patterns.iter().filter(|it| it.value.time.is_none());
+    let ways: Vec<_> = others.filter_map(|it| longer_way(&it.value)).collect();
+    at_least(time, &ways)
+}
+
+/// Returns how long a bot goes in the direction for which it takes longer, with a movement
+/// profile that moves it.
+fn longer_way(pattern: &Pattern) -> Option<Range> {
+    let swing = pattern.sideways.or(pattern.forward)?;
+    let is_back = swing.back.mean() > swing.there.mean();
+    Some(if is_back { swing.back } else { swing.there })
+}
+
+/// Returns a time that is raised to the mean of some others.
+fn at_least(time: Range, ways: &[Range]) -> Range {
     let count = ways.len().max(1) as f64;
     let mean = |end: fn(&Range) -> f64| ways.iter().map(end).sum::<f64>() / count;
     Range::new(
@@ -249,10 +269,6 @@ fn add_swap_caveats(bot: &Profile, swaps: bool, in_order: bool, caveats: &mut Ve
         caveats.push("which movement profile it starts with may differ");
     }
     caveats.push("its direction after a change of the movement profile may differ");
-    let has_own_time = |number| bot.flag(&format!("MovementProfile{number:02}OverrideSwapTime"));
-    if (1..=PROFILES.len()).any(has_own_time) {
-        caveats.push("all its movement profiles last equally long");
-    }
 }
 
 /// Reads one movement profile, and how a bot tries to jump with it. The times ahead and back
