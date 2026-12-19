@@ -1140,11 +1140,18 @@ than `BlockSpawnDistance`, or with yaw or pitch beyond `BlockSpawnFOV`. `InvertB
 test around within that distance. These three come from the character of the player, so they mean nothing
 for a bot. Within the best group, the draw goes by `Weight`.
 
-**Not covered.** The default values of characters and weapons, because the game replaces them with those
-of the asset `ProfileDefaults`, which is not extracted. This matters for `JumpVelocityMin` and
-`JumpVelocityMax` (left out in 1050 files), `FlightAccelUp` and `FlightAccelDown` (266) and
-`ForwardSpeedBias` (6) **[unresolved]**. What the Blueprints do, collision, and whether there is room for
-a body cannot be run this way.
+**Values that a file leaves out [confirmed]** (3.9.16). A character or a weapon takes them from the asset
+`ProfileDefaults`, which only stores what differs from the constructor. The asset changes these of the
+constructor: `StrafeSpeedMult`, `BackSpeedMult` and `ForwardSpeedBias` are 1, `AllowBufferedJumps` is on,
+`MaxRespawnDelay` is 5 and `JetpackThrust` is 4000. `JumpVelocityMin` and `JumpVelocityMax` stay 800,
+`FlightAccelUp` and `FlightAccelDown` 800. The asset is not in this repository.
+
+In the 1887 installed scenarios, this matters in few places. All files without `JumpVelocityMin` have the
+old `JumpVelocity`. 236 leave out the acceleration of flights, but bots fly in only two of them: DTS
+Static Clicking and Fireworks Flick Small. Five leave out `AllowBufferedJumps`, POPCORN among them.
+
+**Not covered.** What the Blueprints do, collision, and whether there is room for a body cannot be run
+this way.
 
 ## C-028: Aimbeast's own bytecode, run outside the game
 
