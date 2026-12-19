@@ -145,23 +145,6 @@ fn weapons_shoot_at_the_same_times() {
     });
 }
 
-/// Name of the setting that fills a magazine after an event.
-fn switch(event: &str) -> &'static str {
-    match event {
-        "kill" => "RefillAmmoOnKill?",
-        _ => "RefillAmmoOnHit?",
-    }
-}
-
-/// Tells whether an event puts back a number of bullets instead of all of them.
-fn is_number(row: &Row, event: &str) -> bool {
-    let number = match event {
-        "kill" => "RefillAmmoOnKillAmount",
-        _ => "RefillAmmoOnHitAmount",
-    };
-    !row.is_on(switch(event)) && row.number(number) > 0.0
-}
-
 /// Reads a magazine with the settings of a row about refills.
 fn magazine(row: &Row, shots: f64) -> Magazine {
     let mut records = row.records(
@@ -182,11 +165,7 @@ fn magazine(row: &Row, shots: f64) -> Magazine {
 /// A hit or a kill puts back as many bullets. Nothing is missing after a whole reload.
 #[test]
 fn hits_and_kills_put_bullets_back() {
-    let known = [Known {
-        reason: "aimport does not know the numbers without their switch",
-        has: |row| is_number(row, row.text("event")),
-    }];
-    Table::read("aimbeast/refills").check(&known, 0, |row| {
+    Table::read("aimbeast/refills").check(&[], 0, |row| {
         let magazine = magazine(row, SHOTS);
         let back = match row.text("event") {
             "kill" => magazine.shots_per_kill,
@@ -203,16 +182,7 @@ fn hits_and_kills_put_bullets_back() {
 /// The last shot of a magazine puts back as many bullets.
 #[test]
 fn last_bullets_come_back() {
-    let known = [Known {
-        reason: "aimport does not know the numbers without their switch",
-        has: |row| {
-            let fills = |event| row.is_on(switch(event));
-            let kills = row.is_on("the hit kills");
-            let is_full = fills("hit") || (kills && fills("kill"));
-            !is_full && (is_number(row, "hit") || (kills && is_number(row, "kill")))
-        },
-    }];
-    Table::read("aimbeast/last_bullets").check(&known, 0, |row| {
+    Table::read("aimbeast/last_bullets").check(&[], 0, |row| {
         let shots = row.number("AmmoCount");
         let magazine = magazine(row, shots);
         let for_kill = if row.is_on("the hit kills") {

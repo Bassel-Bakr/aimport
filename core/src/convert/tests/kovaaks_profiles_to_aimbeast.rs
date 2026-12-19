@@ -2291,7 +2291,7 @@ fn weapons_are_converted() {
     files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
 }
 
-/// A magazine counts shots, and a kill may refill it.
+/// A magazine counts shots, and a kill may put back some or all of them.
 #[test]
 fn magazines_are_converted() {
     let magazine = "MagazineMax=30\nAmmoPerShot=4\nReloadTimeFromEmpty=1.5";
@@ -2305,8 +2305,18 @@ fn magazines_are_converted() {
     files.assert_records("Box - Gun.weap", &expected);
     files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
     let files = convert_with("Gun", &format!("{magazine}\nAmmoReloadedOnKill=8"));
-    files.assert_records("Box - Gun.weap", &[("RefillAmmoOnKill?", flag(true))]);
-    let reason = "a kill may put back another number of bullets";
+    let expected = [
+        ("RefillAmmoOnKill?", flag(false)),
+        ("RefillAmmoOnKillAmount", Value::Int(2)),
+    ];
+    files.assert_records("Box - Gun.weap", &expected);
+    files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
+    let files = convert_with("Gun", &format!("{magazine}\nAmmoReloadedOnKill=10"));
+    files.assert_records(
+        "Box - Gun.weap",
+        &[("RefillAmmoOnKillAmount", Value::Int(3))],
+    );
+    let reason = "Aimbeast only puts back whole bullets";
     files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
     let files = convert_with("Gun", &format!("{magazine}\nAmmoReloadedOnKill=30"));
     files.assert_records("Box - Gun.weap", &[("RefillAmmoOnKill?", flag(true))]);

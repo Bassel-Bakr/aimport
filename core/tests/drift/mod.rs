@@ -423,7 +423,7 @@ fn refills(magazine: Option<Magazine>) -> [f64; 2] {
 }
 
 /// Lists the numbers of a weapon. What a hit does that does not kill only matters if a bot
-/// survives one.
+/// survives one, and nobody can shoot what is left in a magazine for less than a shot.
 fn weapon(weapon: &Weapon, survives: bool) -> Vec<Fact> {
     let magazine = weapon.magazine;
     let [refill, last_refill] = refills(magazine);
@@ -437,7 +437,7 @@ fn weapon(weapon: &Weapon, survives: bool) -> Vec<Fact> {
         ("bullets", weapon.bullets),
         ("shot interval", weapon.shot_interval),
         ("automatic", f64::from(weapon.is_automatic)),
-        ("magazine", magazine.map_or(0.0, |magazine| magazine.shots)),
+        ("magazine", magazine.map_or(0.0, |it| it.shots.floor())),
         ("reload time", magazine.map_or(0.0, |it| it.reload_time)),
         ("bullets back for a hit", refill * f64::from(survives)),
         ("bullets back for a kill", last_refill),

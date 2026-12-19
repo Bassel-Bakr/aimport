@@ -247,6 +247,25 @@ fn missing_bullets_are_noticed() {
     assert_mistakes(&compare("scen", [&new, &empty]), &[rules::BULLETS]);
 }
 
+/// Aimbeast only puts back whole bullets, so part of a shot may be rounded, but nothing else may
+/// differ.
+#[test]
+fn parts_of_bullets_are_rounded() {
+    let text = scenario().replace("AmmoPerShot=1\n", "AmmoPerShot=2\n");
+    let text = text.replace("AmmoReloadedOnKill=6", "AmmoReloadedOnKill=3");
+    let [source, mut new] = with_conversion(&text);
+    for (amount, mistakes) in [(2, &[][..]), (1, &[rules::BULLETS]), (3, &[rules::MORE])] {
+        edit(part(&mut new, &WEAPON), &WEAPON, |record| {
+            match record.name.to_string().as_str() {
+                "RefillAmmoOnKill?" => record.value = Value::Bool(false),
+                "RefillAmmoOnKillAmount" => record.value = Value::Int(amount),
+                _ => {}
+            }
+        });
+        assert_mistakes(&compare("sce", [&source, &new]), mistakes);
+    }
+}
+
 /// A wall that stops nothing is kept, unless it would stop shots. Anything else is noticed.
 #[test]
 fn walls_that_stop_nothing_are_noticed() {

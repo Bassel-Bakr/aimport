@@ -81,6 +81,9 @@ pub const PLACES: &str = "a target appears elsewhere";
 /// Name of the difference in the bullets.
 pub const BULLETS: &str = "bullets do not come back";
 
+/// Name of the opposite difference in the bullets.
+pub const MORE: &str = "more bullets come back";
+
 /// Reason for a map without anything, where a player of Aimbeast would fall.
 const NEW_FLOOR: &str = "a map without blocks gets a floor";
 
@@ -428,13 +431,11 @@ fn judge_bullets(before: &World, after: &World) -> Vec<Finding> {
         .all(|it| it.is_helper || it.hits <= 1.0);
     let back = [old, new].map(|it| (it.back_after_hit + it.back_after_kill).min(it.shots));
     let detail = format!("{} instead of {} after a kill", back[1], back[0]);
-    if back[1] < back[0] && !is_same(back[0], back[1]) {
-        found.push(Finding::wrong(BULLETS, detail));
-    } else if back[1] > back[0] && !is_same(back[0], back[1]) {
+    if !is_same(back[0], back[1]) {
+        let is_rounded = back[1] == back[0].round();
         found.push(Finding {
-            name: "more bullets come back",
-            reason: (back[0] > 0.0 && new.back_after_kill == new.shots)
-                .then_some("a kill can only fill the whole magazine in Aimbeast"),
+            name: if back[1] < back[0] { BULLETS } else { MORE },
+            reason: is_rounded.then_some("Aimbeast only puts back whole bullets"),
             detail,
         });
     }

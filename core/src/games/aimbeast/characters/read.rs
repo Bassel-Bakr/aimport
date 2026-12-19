@@ -1,6 +1,6 @@
 //! Reads the player from a `.char` file, and the weapon from a `.weap` file.
 
-use super::{MINUTE, SPREAD_PER_DEGREE};
+use super::{MINUTE, REFILLS, SPREAD_PER_DEGREE};
 use crate::games::aimbeast::bots::knockback::SPEED;
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER};
@@ -230,15 +230,21 @@ fn spread_caveat(profile: &Profile, stances: Stances) -> Option<&'static str> {
         .then_some("its spread does not change while aiming down sights or crouching yet")
 }
 
-/// Reads the magazine. A hit or a kill fills all of it again if it does anything.
+/// Reads the magazine. A hit or a kill may fill all of it again, or put back some bullets.
 fn magazine(profile: &Profile) -> Magazine {
     let shots = profile.number("AmmoCount").floor().max(1.0);
-    let refill = |key| if profile.flag(key) { shots } else { 0.0 };
+    let [shots_per_hit, shots_per_kill] = REFILLS.map(|[switch, amount]| {
+        if profile.flag(switch) {
+            shots
+        } else {
+            profile.number(amount)
+        }
+    });
     Magazine {
         shots,
         reload_time: profile.number("ReloadTime"),
-        shots_per_hit: refill("RefillAmmoOnHit?"),
-        shots_per_kill: refill("RefillAmmoOnKill?"),
+        shots_per_hit,
+        shots_per_kill,
     }
 }
 

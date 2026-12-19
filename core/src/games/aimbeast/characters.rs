@@ -17,6 +17,13 @@ mod read;
 use read::PROJECTILE_RADIUS;
 pub(super) use read::{Stances, read, split_knockback};
 
+/// Records of a weapon for the bullets that a hit and a kill put back: the switch for all of them,
+/// and the number that counts without it.
+const REFILLS: [[&str; 2]; 2] = [
+    ["RefillAmmoOnHit?", "RefillAmmoOnHitAmount"],
+    ["RefillAmmoOnKill?", "RefillAmmoOnKillAmount"],
+];
+
 /// Number that Aimbeast divides a spread by to get degrees.
 const SPREAD_PER_DEGREE: f64 = 20.0;
 
@@ -175,36 +182,27 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
     records
 }
 
-/// Returns the records of a magazine. A hit or a kill can only fill all of it again.
-fn magazine_records(magazine: Magazine, reasons: &mut Vec<&'static str>) -> [NamedValue; 5] {
+/// Returns the records of a magazine. A hit or a kill fills all of it again if its switch is on,
+/// and else puts back a whole number of bullets.
+fn magazine_records(magazine: Magazine, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
     let shots = magazine.shots.floor().max(1.0);
-    for (back, reason) in [
-        (
-            magazine.shots_per_hit,
-            "a hit may put back another number of bullets",
-        ),
-        (
-            magazine.shots_per_kill,
-            "a kill may put back another number of bullets",
-        ),
-    ] {
-        if back > 0.0 && back < shots {
-            reasons.push(reason);
-        }
-    }
-    [
+    let mut records = vec![
         ("InfiniteAmmo?", Value::Bool(false)),
         ("AmmoCount", number(shots)),
         ("ReloadTime", number(magazine.reload_time)),
-        (
-            "RefillAmmoOnHit?",
-            Value::Bool(magazine.shots_per_hit > 0.0),
-        ),
-        (
-            "RefillAmmoOnKill?",
-            Value::Bool(magazine.shots_per_kill > 0.0),
-        ),
-    ]
+    ];
+    let refills = [magazine.shots_per_hit, magazine.shots_per_kill];
+    for (back, [switch, amount]) in refills.into_iter().zip(REFILLS) {
+        let is_all = back >= shots;
+        records.push((switch, Value::Bool(is_all)));
+        if back > 0.0 && !is_all {
+            records.push((amount, Value::Int(back.round() as i32)));
+            if back.fract() != 0.0 {
+                reasons.push("Aimbeast only puts back whole bullets");
+            }
+        }
+    }
+    records
 }
 
 /// Returns the records for the spread and the recoil of a weapon that has any.

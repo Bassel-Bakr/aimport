@@ -542,7 +542,7 @@ impl Judge<'_> {
 }
 
 /// Reads the first weapon of a character, and the damage of a shot to the body and to the head.
-/// Only a kill puts bullets back (C-019).
+/// Only a kill puts bullets back (C-019), which may be a part of a shot.
 fn weapon(source: &Source) -> Option<(Weapon, [f64; 2])> {
     let player = source.find("Character Profile", source.top.get("PlayerProfile")?)?;
     let mut names = list(player, "WeaponProfileNames").into_iter();
@@ -550,11 +550,11 @@ fn weapon(source: &Source) -> Option<(Weapon, [f64; 2])> {
     let cost = weapon
         .get("AmmoPerShot")
         .map_or(1.0, |_| number(weapon, "AmmoPerShot"));
-    let shots = |key| (number(weapon, key) / cost).floor();
+    let shots = |key| number(weapon, key) / cost;
     let has_magazine = cost > 0.0 && number(weapon, "MagazineMax") > 0.0;
     let found = Weapon {
         shots: if has_magazine {
-            shots("MagazineMax")
+            shots("MagazineMax").floor()
         } else {
             f64::INFINITY
         },

@@ -525,16 +525,19 @@ fn bodies_appear_at_their_points() {
     new.assert_profile("Character", "Me", &expected);
 }
 
-/// A hit that kills fills the magazine again, whether a hit or a kill does that in the source.
-/// Only for bots that survive a hit something is lost.
+/// A hit that kills fills the magazine again, whether a hit or a kill does that in the source. It
+/// may also put back some bullets. Only for bots that survive a hit something is lost.
 #[test]
 fn refills_are_converted() {
     let [hit, kill] = ["RefillAmmoOnHit?", "RefillAmmoOnKill?"].map(|key| (key, flag(true)));
+    let two = ("RefillAmmoOnKillAmount", Value::Int(2));
     for (refills, health, shots, reason) in [
         (vec![], 5.0, "0", ""),
         (vec![hit.clone()], 5.0, "3", ""),
         (vec![hit.clone()], 6.0, "3", "only a hit that kills"),
         (vec![kill.clone()], 6.0, "3", ""),
+        (vec![two.clone()], 6.0, "2", ""),
+        (vec![two, kill.clone()], 6.0, "3", ""),
         (vec![hit, kill], 5.0, "3", ""),
     ] {
         let weapon = vec![
