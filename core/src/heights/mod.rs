@@ -7,6 +7,7 @@
 pub mod body;
 pub mod dice;
 pub mod look;
+pub mod memory;
 pub mod pushed;
 pub mod search;
 

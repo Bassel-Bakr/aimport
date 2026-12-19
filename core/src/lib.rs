@@ -5,6 +5,7 @@ pub mod convert;
 pub mod games;
 mod heights;
 pub mod model;
+pub mod parallel;
 pub mod problem;
 pub mod report;
 mod settings;

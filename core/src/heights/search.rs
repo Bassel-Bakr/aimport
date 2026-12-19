@@ -4,11 +4,8 @@
 //! compares them with their parents in their order. So the result does not depend on the number of
 //! threads.
 
-use std::num::NonZero;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread;
-
 use super::dice::Dice;
+use crate::parallel::in_parallel;
 
 /// Seed of the search.
 const SEED: u64 = 1;
@@ -19,6 +16,9 @@ const RELATIVES: usize = 9;
 /// How far the genes of the relatives are from those of the first one.
 const NEAR: [f64; 2] = [0.75, 1.25];
 
+/// Share of the lowest cost below which a generation has to come, or it has gained nothing.
+const GAIN: f64 = 0.99;
+
 /// Number of the best people of which a child gets one as its model.
 const MODELS: usize = 6;
 
@@ -28,9 +28,6 @@ const STRENGTH: [f64; 2] = [0.4, 0.9];
 /// Share of the genes of a child that change.
 const CHANGES: [f64; 2] = [0.4, 1.0];
 
-/// Number of cores that are left free for others.
-const FREE_CORES: usize = 2;
-
 /// The numbers that are searched.
 pub type Genes<const N: usize> = [f64; N];
 
@@ -39,8 +36,34 @@ pub type Genes<const N: usize> = [f64; N];
 pub struct Size {
     /// Number of people in each generation.
     pub people: usize,
-    /// Number of generations after the first one.
+    /// Highest number of generations after the first one.
     pub generations: usize,
+    /// Number of generations in a row without a gain after which the search ends, for a cost of 1. A
+    /// search that has come closer ends earlier.
+    pub patience: f64,
+}
+
+/// How long a search has been without a gain.
+#[derive(Debug)]
+struct Progress {
+    /// The lowest cost at the last gain.
+    lowest: f64,
+    /// Number of generations since then.
+    idle: usize,
+}
+
+impl Progress {
+    /// Takes note of a generation, and tells whether the search ends with it.
+    fn ends<const N: usize>(&mut self, people: &[Person<N>], patience: f64) -> bool {
+        let costs = people.iter().map(|person| person.costs[1]);
+        let lowest = costs.fold(f64::INFINITY, f64::min);
+        if lowest < self.lowest * GAIN {
+            *self = Self { lowest, idle: 0 };
+        } else {
+            self.idle += 1;
+        }
+        self.idle as f64 >= patience * lowest
+    }
 }
 
 /// One try.
@@ -53,22 +76,29 @@ struct Person<const N: usize> {
 }
 
 /// Searches for the numbers with the lowest cost, and returns all people of the last generation
-/// with the best ones first. The first person has the numbers to start from, and all others stay
+/// with the best ones first. The first people have the numbers to start from, and all others stay
 /// inside the limits. A number whose limits are equal never changes.
 ///
 /// The judge returns the cost in a first part of the test, and in all of it. It also gets the cost
 /// in the first part that a person has to beat, so it can skip the rest for a hopeless one.
 pub fn search<const N: usize>(
-    start: &Genes<N>,
+    starts: &[Genes<N>],
     limits: &[[f64; 2]; N],
     size: Size,
     judge: impl Fn(&Genes<N>, f64) -> [f64; 2] + Sync,
 ) -> Vec<Genes<N>> {
     let mut dice = Dice(SEED);
     let first =
-        (0..size.people).map(|index| (founder(index, start, limits, &mut dice), f64::INFINITY));
+        (0..size.people).map(|index| (founder(index, starts, limits, &mut dice), f64::INFINITY));
     let mut people = judge_all(&first.collect::<Vec<_>>(), &judge);
+    let mut progress = Progress {
+        lowest: f64::INFINITY,
+        idle: 0,
+    };
     for _ in 0..size.generations {
+        if progress.ends(&people, size.patience) {
+            break;
+        }
         let ranking = rank(&people);
         let children = (0..people.len()).map(|index| {
             let genes = child(index, &people, &ranking, limits, &mut dice);
@@ -94,21 +124,23 @@ fn rank<const N: usize>(people: &[Person<N>]) -> Vec<usize> {
     places
 }
 
-/// Returns the genes of somebody in the first generation: the start, one of its relatives, or
-/// somebody from anywhere inside the limits.
+/// Returns the genes of somebody in the first generation: one of the starts, a relative of the first
+/// start, or somebody from anywhere inside the limits.
 fn founder<const N: usize>(
     index: usize,
-    start: &Genes<N>,
+    starts: &[Genes<N>],
     limits: &[[f64; 2]; N],
     dice: &mut Dice,
 ) -> Genes<N> {
-    std::array::from_fn(|gene| match index {
-        0 => start[gene],
-        1..=RELATIVES => {
-            let [low, high] = limits[gene];
-            (start[gene] * dice.span(NEAR)).clamp(low, high)
+    if let Some(start) = starts.get(index) {
+        return *start;
+    }
+    std::array::from_fn(|gene| {
+        if index >= starts.len() + RELATIVES {
+            return dice.span(limits[gene]);
         }
-        _ => dice.span(limits[gene]),
+        let [low, high] = limits[gene];
+        (starts[0][gene] * dice.span(NEAR)).clamp(low, high)
     })
 }
 
@@ -146,49 +178,17 @@ fn judge_all<const N: usize>(
     })
 }
 
-/// Does the same work for each item on most cores, and returns the results in the order of the
-/// items.
-pub fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let cores = thread::available_parallelism().map_or(1, NonZero::get);
-    let threads = cores
-        .saturating_sub(FREE_CORES)
-        .clamp(1, items.len().max(1));
-    share_out(items, threads, work)
-}
-
-/// Does the same work for each item on so many threads. Each takes the next item as soon as it is
-/// done with its last one.
-fn share_out<T: Sync, R: Send>(
-    items: &[T],
-    threads: usize,
-    work: impl Fn(&T) -> R + Sync,
-) -> Vec<R> {
-    let next = AtomicUsize::new(0);
-    let take = || {
-        let places = std::iter::repeat_with(|| next.fetch_add(1, Ordering::Relaxed));
-        let own = places.map_while(|place| Some((place, work(items.get(place)?))));
-        own.collect::<Vec<_>>()
-    };
-    let mut found = thread::scope(|scope| {
-        let others: Vec<_> = (1..threads).map(|_| scope.spawn(take)).collect();
-        let mut found = take();
-        for other in others {
-            found.extend(other.join().expect("the work does not panic"));
-        }
-        found
-    });
-    found.sort_by_key(|(place, _)| *place);
-    found.into_iter().map(|(_, result)| result).collect()
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Genes, Size, search, share_out};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::{Genes, Size, search};
 
     /// A small search.
     const SIZE: Size = Size {
         people: 24,
         generations: 60,
+        patience: f64::INFINITY,
     };
 
     /// Limits of all numbers, of which the last one is fixed.
@@ -208,7 +208,7 @@ mod tests {
     /// each time.
     #[test]
     fn searches_find_the_best_numbers() {
-        let run = || search(&START, &LIMITS, SIZE, |genes, _| [cost(genes); 2]);
+        let run = || search(&[START], &LIMITS, SIZE, |genes, _| [cost(genes); 2]);
         let found = run();
         assert_eq!(found, run());
         assert_eq!(found.len(), SIZE.people);
@@ -227,8 +227,26 @@ mod tests {
             generations: 0,
             ..SIZE
         };
-        let found = search(&START, &LIMITS, size, |genes, _| [cost(genes); 2]);
+        let found = search(&[START], &LIMITS, size, |genes, _| [cost(genes); 2]);
         assert!(found.contains(&START));
+    }
+
+    /// A search ends after some generations without a gain, and begins with all starts.
+    #[test]
+    fn searches_end_without_a_gain() {
+        let best = [2.0, 1.0, 1.0, 3.0];
+        let judged = AtomicUsize::new(0);
+        let judge = |genes: &Genes<4>, _| {
+            judged.fetch_add(1, Ordering::Relaxed);
+            [cost(genes); 2]
+        };
+        let size = Size {
+            patience: 2.5 / cost(&best),
+            ..SIZE
+        };
+        let found = search(&[START, best], &LIMITS, size, judge);
+        assert_eq!(found[0], best);
+        assert_eq!(judged.into_inner(), 4 * size.people);
     }
 
     /// Somebody who is hopeless after the first part of the test never replaces a parent.
@@ -238,18 +256,7 @@ mod tests {
             let cost = cost(genes);
             [cost, if cost > highest { f64::INFINITY } else { cost }]
         };
-        let found = search(&START, &LIMITS, SIZE, judge);
+        let found = search(&[START], &LIMITS, SIZE, judge);
         assert!(cost(&found[0]) < 45.1, "{:?}", found[0]);
-    }
-
-    /// The results are in the order of the items with any number of threads.
-    #[test]
-    fn threads_do_not_change_the_order() {
-        let items: Vec<_> = (0..100).collect();
-        let expected: Vec<_> = items.iter().map(|item| item * 2).collect();
-        for threads in [1, 2, 7] {
-            assert_eq!(share_out(&items, threads, |item| item * 2), expected);
-        }
-        assert!(share_out(&[], 1, |item: &i32| *item).is_empty());
     }
 }

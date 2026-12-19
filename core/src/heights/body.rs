@@ -1,7 +1,7 @@
 //! A body that moves up and down between a floor and a ceiling.
 //!
 //! It goes from one event to the next: an edge is reached, a speed is reached, or the time is over.
-//! Between two events its way is a parabola, so nothing has to be played frame by frame.
+//! Between two events its way has a formula, so nothing has to be played frame by frame.
 
 use super::{LENGTH, STEP};
 
@@ -9,8 +9,11 @@ use super::{LENGTH, STEP};
 /// than this are the same.
 pub const PAST: f64 = 1e-6;
 
-/// Longest time to the next event while a fall is braked, because that depends on the speed.
-const FRAME: f64 = 1.0 / 60.0;
+/// Two times that are closer than this are the same.
+const SAME: f64 = 1e-10;
+
+/// Most steps to find a time. Usually 3 to 5 are enough.
+const STEPS: usize = 30;
 
 /// What moves a body until the next event. All numbers are accelerations upwards but for the speed.
 #[derive(Debug, Clone, Copy)]
@@ -26,26 +29,46 @@ pub struct Drive {
 }
 
 impl Drive {
-    /// Tells whether the jetpack brakes a body with this speed.
-    fn brakes(&self, speed: f64) -> bool {
-        self.braking > 0.0 && self.thrust > 0.0 && speed < 0.0
+    /// Tells whether the jetpack brakes a body that falls.
+    fn brakes(&self) -> bool {
+        self.braking > 0.0 && self.thrust > 0.0
     }
 
-    /// Returns the acceleration of a body with this speed. The jetpack holds one at its top speed
-    /// there, and does nothing for a faster one.
+    /// Returns the acceleration of a body with this speed, without the braking. The jetpack holds one
+    /// at its top speed there, and does nothing for a faster one.
     fn force(&self, speed: f64) -> f64 {
         let extra = speed - self.fastest;
-        let force = if extra < -PAST {
+        if extra < -PAST {
             self.pull + self.thrust
         } else if extra <= PAST {
             (self.pull + self.thrust).min(0.0).max(self.pull)
         } else {
             self.pull
-        };
-        if self.brakes(speed) {
-            force - speed * self.braking
+        }
+    }
+
+    /// Returns how a body with this speed moves.
+    fn motion(&self, speed: f64) -> Motion {
+        let force = self.force(speed);
+        let falls = speed < 0.0 || speed == 0.0 && force < 0.0;
+        let braking = if falls && self.brakes() {
+            self.braking
         } else {
-            force
+            0.0
+        };
+        Motion {
+            speed,
+            force,
+            braking,
+        }
+    }
+
+    /// Returns the time until a fall starts or ends, if the jetpack brakes it.
+    fn time_to_turn(&self, motion: &Motion) -> f64 {
+        if self.brakes() && motion.speed * motion.force < 0.0 {
+            motion.time_to_speed(0.0)
+        } else {
+            f64::INFINITY
         }
     }
 
@@ -59,6 +82,85 @@ impl Drive {
         } else {
             f64::INFINITY
         }
+    }
+}
+
+/// How a body moves from now on, as long as nothing happens.
+#[derive(Debug, Clone, Copy)]
+struct Motion {
+    /// Its speed up now.
+    speed: f64,
+    /// Its acceleration up without the braking.
+    force: f64,
+    /// Share of the speed that it loses in each second, at any moment. It is 0 unless it falls.
+    braking: f64,
+}
+
+impl Motion {
+    /// Returns its acceleration now.
+    fn acceleration(&self) -> f64 {
+        self.force - self.speed * self.braking
+    }
+
+    /// Returns the speed that a braked fall comes closer and closer to.
+    fn last_speed(&self) -> f64 {
+        self.force / self.braking
+    }
+
+    /// Returns the way up and the speed after some time.
+    fn after(&self, time: f64) -> (f64, f64) {
+        if self.braking == 0.0 {
+            let way = (self.speed + self.force * time / 2.0) * time;
+            return (way, self.speed + self.force * time);
+        }
+        let last = self.last_speed();
+        let extra = self.speed - last;
+        let lost = -(-self.braking * time).exp_m1();
+        (
+            last * time + extra * lost / self.braking,
+            self.speed - extra * lost,
+        )
+    }
+
+    /// Returns the time until it has another speed, which may be never.
+    fn time_to_speed(&self, speed: f64) -> f64 {
+        let time = if self.braking == 0.0 {
+            (speed - self.speed) / self.force
+        } else {
+            let last = self.last_speed();
+            ((self.speed - last) / (speed - last)).ln() / self.braking
+        };
+        if time >= 0.0 { time } else { f64::INFINITY }
+    }
+
+    /// Returns the time until it has gone a way, which must be down for a braked fall, if that takes
+    /// less than the given time.
+    fn time_to_way(&self, way: f64, most: f64) -> Option<f64> {
+        if self.braking > 0.0 {
+            return (self.after(most).0 < way).then(|| self.time_of_fall(way, most));
+        }
+        let root = (self.speed * self.speed + 2.0 * self.force * way).sqrt();
+        let time = 2.0 * way / (self.speed + way.signum() * root);
+        (time > 0.0 && time < most).then_some(time)
+    }
+
+    /// Returns the time in which a braked fall goes a way that it reaches in the given time. The
+    /// speed only rises or only drops on that way, so each step comes closer from the same side.
+    fn time_of_fall(&self, way: f64, most: f64) -> f64 {
+        let mut time = if self.speed < 0.0 {
+            (way / self.speed).min(most)
+        } else {
+            most
+        };
+        for _ in 0..STEPS {
+            let (gone, speed) = self.after(time);
+            let step = (way - gone) / speed;
+            time += step;
+            if step.abs() < SAME {
+                break;
+            }
+        }
+        time
     }
 }
 
@@ -114,43 +216,43 @@ impl<'a> Body<'a> {
     /// Moves on to the next event, but at most for some time, and returns how long that took. Two
     /// edges besides the floor and the ceiling are events, too.
     pub fn advance(&mut self, drive: &Drive, edges: [f64; 2], most: f64) -> f64 {
-        let most = if drive.brakes(self.speed) {
-            most.min(FRAME)
-        } else {
-            most
-        };
-        let force = self.settle(drive.force(self.speed));
+        let motion = self.settle(drive.motion(self.speed));
         let most = most
-            .min(self.time_to_terminal(force))
-            .min(drive.time_to_top(self.speed, force));
-        let (time, edge) = self.next_edge(force, edges, most);
-        self.record(time, force);
-        self.go(time, force, edge);
+            .min(self.time_to_terminal(&motion))
+            .min(drive.time_to_top(self.speed, motion.force))
+            .min(drive.time_to_turn(&motion));
+        let (time, edge) = self.next_edge(&motion, edges, most);
+        self.record(time, &motion);
+        self.go(time, &motion, edge);
         time
     }
 
-    /// Stops the body at the floor, at the ceiling and at its highest speed down, and returns the
-    /// acceleration that is left.
-    fn settle(&mut self, force: f64) -> f64 {
+    /// Stops the body at the floor, at the ceiling and at its highest speed down, and returns how it
+    /// moves then.
+    fn settle(&mut self, motion: Motion) -> Motion {
+        let force = motion.acceleration();
         let rests = |at: f64, way: f64| {
             let parts = [self.height - at, self.speed, force];
             parts.iter().all(|part| part * way >= 0.0)
         };
         if rests(self.bounds[0], -1.0) || rests(self.bounds[1], 1.0) {
             self.speed = 0.0;
-            return 0.0;
-        }
-        if self.speed <= -self.terminal && force < 0.0 {
+        } else if self.speed <= PAST - self.terminal && force < 0.0 {
             self.speed = -self.terminal;
-            return 0.0;
+        } else {
+            return motion;
         }
-        force
+        Motion {
+            speed: self.speed,
+            force: 0.0,
+            braking: 0.0,
+        }
     }
 
     /// Returns the time until it falls as fast as it can.
-    fn time_to_terminal(&self, force: f64) -> f64 {
-        if force < 0.0 && self.terminal.is_finite() {
-            (-self.terminal - self.speed) / force
+    fn time_to_terminal(&self, motion: &Motion) -> f64 {
+        if motion.acceleration() < 0.0 && self.terminal.is_finite() {
+            motion.time_to_speed(-self.terminal)
         } else {
             f64::INFINITY
         }
@@ -158,20 +260,18 @@ impl<'a> Body<'a> {
 
     /// Returns the time until it reaches the next edge, and the edge. If it does not in the given
     /// time, that is the time.
-    fn next_edge(&self, force: f64, edges: [f64; 2], most: f64) -> (f64, Option<f64>) {
+    fn next_edge(&self, motion: &Motion, edges: [f64; 2], most: f64) -> (f64, Option<f64>) {
         let all = [self.bounds[0], self.bounds[1], edges[0], edges[1]];
         let below = all.iter().copied().filter(|edge| *edge < self.height);
         let above = all.iter().copied().filter(|edge| *edge > self.height);
         let nearest = [
-            (below.fold(f64::NEG_INFINITY, f64::max), -1.0),
-            (above.fold(f64::INFINITY, f64::min), 1.0),
+            below.fold(f64::NEG_INFINITY, f64::max),
+            above.fold(f64::INFINITY, f64::min),
         ];
+        let ways = if motion.braking > 0.0 { 1 } else { 2 };
         let mut next = (most, None);
-        for (edge, side) in nearest {
-            let way = edge - self.height;
-            let root = (self.speed * self.speed + 2.0 * force * way).sqrt();
-            let time = 2.0 * way / (self.speed + side * root);
-            if time > 0.0 && time < next.0 {
+        for edge in nearest.into_iter().take(ways) {
+            if let Some(time) = motion.time_to_way(edge - self.height, next.0) {
                 next = (time, Some(edge));
             }
         }
@@ -179,20 +279,20 @@ impl<'a> Body<'a> {
     }
 
     /// Writes down the heights of the next part of the way.
-    fn record(&mut self, time: f64, force: f64) {
+    fn record(&mut self, time: f64, motion: &Motion) {
         let end = self.now + time;
         while self.seen < LENGTH && self.seen as f64 * STEP < end {
-            let time = self.seen as f64 * STEP - self.now;
-            let height = self.height + (self.speed + force * time / 2.0) * time;
-            self.pattern.push(height as f32);
+            let (way, _) = motion.after(self.seen as f64 * STEP - self.now);
+            self.pattern.push((self.height + way) as f32);
             self.seen += 1;
         }
     }
 
     /// Goes the next part of the way, which may end at an edge.
-    fn go(&mut self, time: f64, force: f64, edge: Option<f64>) {
-        self.height += (self.speed + force * time / 2.0) * time;
-        self.speed += force * time;
+    fn go(&mut self, time: f64, motion: &Motion, edge: Option<f64>) {
+        let (way, speed) = motion.after(time);
+        self.height += way;
+        self.speed = if speed.abs() < PAST { 0.0 } else { speed };
         self.now += time;
         if let Some(edge) = edge {
             self.height = edge + self.speed.signum() * PAST;
@@ -360,5 +460,57 @@ mod tests {
         }
         assert_eq!(pattern.len(), 2 * LENGTH);
         assert_eq!([pattern[0], pattern[LENGTH]], [1000.0, 2000.0]);
+    }
+
+    /// A jetpack that is weaker than the pull and brakes a fall.
+    const WEAK: Drive = Drive {
+        thrust: 40.0,
+        braking: 0.5,
+        ..FALL
+    };
+
+    /// Returns the way of a fall from rest that a jetpack brakes: the speed comes closer and closer to
+    /// 120 cm/s.
+    fn braked_way(time: f64) -> f64 {
+        120.0 * time - 240.0 * (1.0 - (-0.5 * time).exp())
+    }
+
+    /// A jetpack takes away the same share of the speed of a fall at any moment.
+    #[test]
+    fn braked_falls_lose_a_share_of_their_speed() {
+        let found = play([0.0, 9000.0], f64::INFINITY, [8000.0, 0.0], &WEAK);
+        assert_way(&found, |time| 8000.0 - braked_way(time));
+        let strong = Drive {
+            thrust: 200.0,
+            ..WEAK
+        };
+        let found = play([0.0, 9e6], f64::INFINITY, [5000.0, -300.0], &strong);
+        let fall = |time: f64| 5000.0 + 200.0 * time - 1000.0 * (1.0 - (-0.5 * time).exp());
+        let stop = 2.0 * 2.5_f64.ln();
+        assert_way(&found, |time| {
+            let rest = (time - stop).max(0.0);
+            fall(time.min(stop)) + 50.0 * rest * rest
+        });
+    }
+
+    /// The braking begins at the top of the way of a body that still rises.
+    #[test]
+    fn braking_begins_with_the_fall() {
+        let found = play([0.0, 9000.0], f64::INFINITY, [7000.0, 300.0], &WEAK);
+        assert_way(&found, |time| {
+            let rise = time.min(5.0);
+            7000.0 + (300.0 - 30.0 * rise) * rise - braked_way(time - rise)
+        });
+    }
+
+    /// A braked fall gets no faster than the highest speed down, and reaches it.
+    #[test]
+    fn braked_falls_have_a_highest_speed() {
+        let found = play([0.0, 9000.0], 90.0, [8000.0, 0.0], &WEAK);
+        let until = 2.0 * 4.0_f64.ln();
+        assert_way(&found, |time| {
+            let rest = (time - until).max(0.0);
+            8000.0 - braked_way(time.min(until)) - 90.0 * rest
+        });
     }
 }

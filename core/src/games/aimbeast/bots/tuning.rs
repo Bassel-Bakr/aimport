@@ -4,16 +4,22 @@
 //! the bot with its pushes and one with a jetpack of the game, and searches for the settings with
 //! which they move most alike (docs/porting-followup.md, C-010).
 
+use std::collections::BTreeMap;
+use std::ops::Range;
+
 use crate::convert::Effort;
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::movement::{GRAVITY, Rhythm};
 use crate::games::aimbeast::parts::{NamedValue, number};
 use crate::heights::body::{Body, Drive};
 use crate::heights::dice::Dice;
-use crate::heights::look::{Look, Scales};
+use crate::heights::look::{Counts, Look, Scales};
+use crate::heights::memory::Memory;
 use crate::heights::pushed::{Pushed, ends};
-use crate::heights::search::{Genes, Size, in_parallel, search};
+use crate::heights::search::{Genes, Size, search};
 use crate::heights::{FASTEST_FALL, LENGTH, SOON};
+use crate::parallel::in_parallel;
+use crate::tables::{self, Table};
 
 /// Number of runs that show how the bot moves with its pushes.
 const SOURCE_RUNS: usize = 2000;
@@ -268,23 +274,41 @@ struct Plan {
 impl Plan {
     /// Returns the search for an effort, if it allows any.
     fn new(effort: Effort) -> Option<Self> {
-        let [people, generations, runs] = match effort {
+        let ([people, generations, runs], patience) = match effort {
             Effort::Quick => return None,
-            Effort::Usual => [48, 60, 150],
-            Effort::Thorough => [96, 200, 300],
+            Effort::Usual => ([48, 100, 150], 100.0),
+            Effort::Thorough => ([96, 200, 300], 400.0),
         };
         let size = Size {
             people,
             generations,
+            patience,
         };
         Some(Self { size, runs })
     }
 }
 
-/// A bot, and how it moves with its pushes.
-struct Target<'a> {
-    /// The bot with its pushes.
-    pushed: &'a Pushed<'a>,
+/// The best known genes for some targets, in the order of [`Target::genes`]. Similar targets need
+/// similar ones, so each search begins with them.
+static SOLVED: Table<BTreeMap<&'static str, Genes<GENES>>> =
+    Table::new(|| tables::read(include_str!("solved.json")));
+
+/// What the searches have found so far.
+static FOUND: Memory<Option<Settings>> = Memory::new();
+
+/// A bot, and how it moves with its pushes. This is all that a search depends on.
+#[derive(Debug)]
+struct Target {
+    /// Lowest and highest place of its middle.
+    bounds: [f64; 2],
+    /// Height above the floor at which its middle appears.
+    start: f64,
+    /// Height from the floor to the ceiling.
+    room: f64,
+    /// The acceleration of its fall.
+    gravity: f64,
+    /// The acceleration of its jetpack.
+    acceleration: f64,
     /// What its pattern looks like.
     look: Look,
     /// The highest values in that.
@@ -295,9 +319,9 @@ struct Target<'a> {
     keeps_fall: bool,
 }
 
-impl<'a> Target<'a> {
+impl Target {
     /// Plays a bot with its pushes. There is nothing to compare if it does not move.
-    fn new(pushed: &'a Pushed<'a>, formula: Settings, keeps_fall: bool) -> Option<Self> {
+    fn new(pushed: &Pushed, formula: Settings, keeps_fall: bool) -> Option<Self> {
         let mut dice = Dice(SOURCE_SEED);
         let mut pattern = Vec::with_capacity(SOURCE_RUNS * LENGTH);
         for _ in 0..SOURCE_RUNS {
@@ -316,7 +340,11 @@ impl<'a> Target<'a> {
             time: SCALES[1] * time,
         };
         Some(Self {
-            pushed,
+            bounds: pushed.bounds(),
+            start: pushed.start,
+            room,
+            gravity: pushed.gravity,
+            acceleration: pushed.jetpack.acceleration,
             look: Look::new(&pattern, pushed.bounds(), &scales),
             scales,
             formula,
@@ -327,32 +355,44 @@ impl<'a> Target<'a> {
     /// Returns how far some settings are from the bot with its pushes. Each run has its own seed, so
     /// all settings get the same luck.
     fn cost(&self, settings: &Settings, runs: usize, seed: u64) -> f64 {
-        let mut pattern = Vec::with_capacity(runs * LENGTH);
-        let bounds = self.pushed.bounds();
-        for run in 0..runs {
+        let mut counts = Counts::new();
+        self.count(&mut counts, settings, 0..runs, seed);
+        self.gap(&counts)
+    }
+
+    /// Plays some runs and adds what occurs in them to the counts.
+    fn count(&self, counts: &mut Counts, settings: &Settings, runs: Range<usize>, seed: u64) {
+        let mut pattern = Vec::with_capacity(runs.len() * LENGTH);
+        for run in runs {
             let mut dice = Dice((seed + run as u64).wrapping_mul(SPREAD));
-            settings.play(bounds, self.pushed.start, &mut dice, &mut pattern);
+            settings.play(self.bounds, self.start, &mut dice, &mut pattern);
         }
-        Look::new(&pattern, bounds, &self.scales).gap(&self.look, &self.scales)
+        counts.add(&pattern, self.bounds, &self.scales);
+    }
+
+    /// Returns how far what was counted is from the bot with its pushes.
+    fn gap(&self, counts: &Counts) -> f64 {
+        counts.look().gap(&self.look, &self.scales)
     }
 
     /// Returns the cost of some settings in the first runs of the search and in all of them. Those
     /// that are hopeless after the first runs do not play the others.
     fn race(&self, settings: &Settings, runs: usize, highest: f64) -> [f64; 2] {
-        let first = self.cost(settings, runs / FIRST_PART, SEARCH_SEED);
+        let part = runs / FIRST_PART;
+        let mut counts = Counts::new();
+        self.count(&mut counts, settings, 0..part, SEARCH_SEED);
+        let first = self.gap(&counts);
         if first > highest * HOPELESS {
             return [first, f64::INFINITY];
         }
-        [first, self.cost(settings, runs, SEARCH_SEED)]
+        self.count(&mut counts, settings, part..runs, SEARCH_SEED);
+        [first, self.gap(&counts)]
     }
 
     /// Returns the highest speed that the bot can reach in its room.
     fn speed(&self) -> f64 {
-        let Pushed {
-            gravity, jetpack, ..
-        } = *self.pushed;
-        let fastest = gravity.max(jetpack.acceleration - gravity);
-        (2.0 * fastest * self.pushed.room).sqrt()
+        let fastest = self.gravity.max(self.acceleration - self.gravity);
+        (2.0 * fastest * self.room).sqrt()
     }
 
     /// Turns the settings of the formula into genes: both clearances, then the middle and the spread of
@@ -369,9 +409,9 @@ impl<'a> Target<'a> {
             }
         };
         let genes = [
-            settings.floor / self.pushed.room,
-            settings.ceiling / self.pushed.room,
-            middle(settings.force) / self.pushed.jetpack.acceleration,
+            settings.floor / self.room,
+            settings.ceiling / self.room,
+            middle(settings.force) / self.acceleration,
             spread(settings.force),
             middle(settings.on),
             spread(settings.on),
@@ -380,7 +420,7 @@ impl<'a> Target<'a> {
             settings.starts,
             settings.stops,
             settings.fastest / self.speed(),
-            settings.gravity / self.pushed.gravity,
+            settings.gravity / self.gravity,
             settings.terminal / self.speed(),
             settings.braking,
         ];
@@ -401,14 +441,14 @@ impl<'a> Target<'a> {
             [self.formula.gravity, self.formula.terminal]
         } else {
             [
-                genes[GRAVITY_GENE] * self.pushed.gravity,
+                genes[GRAVITY_GENE] * self.gravity,
                 speed(genes[TERMINAL_GENE], FASTEST_FALL).min(FASTEST_FALL),
             ]
         };
         Settings {
-            floor: genes[0] * self.pushed.room,
-            ceiling: genes[1] * self.pushed.room,
-            force: range(genes[2] * self.pushed.jetpack.acceleration, genes[3]),
+            floor: genes[0] * self.room,
+            ceiling: genes[1] * self.room,
+            force: range(genes[2] * self.acceleration, genes[3]),
             on: range(genes[4], genes[5]),
             off: range(genes[6], genes[7]),
             starts: genes[8],
@@ -435,7 +475,8 @@ impl<'a> Target<'a> {
     /// runs that the search has not seen, and there is no result if it is still the best.
     fn tune(&self, Plan { size, runs }: Plan) -> Option<Settings> {
         let start = self.genes();
-        let found = search(&start, &self.limits(&start), size, |genes, highest| {
+        let limits = self.limits(&start);
+        let found = search(&starts(start, &limits), &limits, size, |genes, highest| {
             self.race(&self.express(genes), runs, highest)
         });
         let best = found
@@ -452,9 +493,20 @@ impl<'a> Target<'a> {
     }
 }
 
+/// Returns the genes with which a search begins: those of its formula, and all that are known for
+/// other targets.
+fn starts(formula: Genes<GENES>, limits: &[[f64; 2]; GENES]) -> Vec<Genes<GENES>> {
+    let inside = |genes: &Genes<GENES>| {
+        std::array::from_fn(|gene| genes[gene].clamp(limits[gene][0], limits[gene][1]))
+    };
+    let solved = SOLVED.values().map(inside);
+    [formula].into_iter().chain(solved).collect()
+}
+
 /// Searches for settings with which a bot moves more like with its pushes than with those of the
 /// formula. There are none if the effort allows no search, or if it finds nothing better. The fall
-/// can stay as it is, if something else than the jetpack also moves the bot up or down.
+/// can stay as it is, if something else than the jetpack also moves the bot up or down. Bots that
+/// move in the same way are searched for only once.
 pub(super) fn tune(
     pushed: &Pushed,
     formula: Settings,
@@ -462,7 +514,8 @@ pub(super) fn tune(
     effort: Effort,
 ) -> Option<Settings> {
     let plan = Plan::new(effort)?;
-    Target::new(pushed, formula, keeps_fall)?.tune(plan)
+    let target = Target::new(pushed, formula, keeps_fall)?;
+    FOUND.get(format!("{plan:?} {target:?}"), || target.tune(plan))
 }
 
 #[cfg(test)]
@@ -512,6 +565,7 @@ mod tests {
         size: Size {
             people: 24,
             generations: 12,
+            patience: f64::INFINITY,
         },
         runs: 60,
     };
