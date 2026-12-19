@@ -528,16 +528,22 @@ static NEWEST: LazyLock<BTreeMap<&str, BTreeSet<Vec<String>>>> = LazyLock::new(|
         .collect()
 });
 
-/// Collects the layouts with the most records of all installed files.
+/// Collects the layouts with the most records of all installed files. Installed conversions may have
+/// the rare records too, which count for neither side.
 fn newest_schemas(class: &Class) -> BTreeSet<Vec<String>> {
     let files = find_files(&AIMBEAST_PATHS, class.extension).into_iter();
     let files = files.map(|file| fs::read(file).expect("the file is readable"));
-    let mut schemas: BTreeSet<_> = files
-        .map(|file| describe_save_schema(class, &file))
-        .collect();
+    let mut schemas: BTreeSet<_> = files.map(|file| usual_schema(class, &file)).collect();
     let most = schemas.iter().map(Vec::len).max();
     schemas.retain(|schema| Some(schema.len()) == most);
     schemas
+}
+
+/// Returns the layout of a file without the rare records.
+fn usual_schema(class: &Class, file: &[u8]) -> Vec<String> {
+    let mut schema = describe_save_schema(class, file);
+    schema.retain(|record| !is_rare(record));
+    schema
 }
 
 /// Records that the game reads, although no installed file has them
@@ -597,8 +603,7 @@ fn check_aimbeast_parts(new: &NewScenario) -> Result<BTreeSet<String>, String> {
             found = aimbeast_map::check(&parse_save(class, &part.content), &groups)?;
             continue;
         }
-        let mut schema = describe_save_schema(class, &part.content);
-        schema.retain(|record| !is_rare(record));
+        let schema = usual_schema(class, &part.content);
         let newest = &NEWEST[part.extension];
         if !newest.is_empty() && !newest.contains(&schema) {
             return Err(format!("{} has another layout", part.file_name()));
