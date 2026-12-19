@@ -1678,7 +1678,8 @@ fn raised_targets_come_down() {
     }
 }
 
-/// Bots fly by their own times, or because an event moves them.
+/// Bots fly by their own times, or because an event moves them. A slow one also accelerates
+/// slowly.
 #[test]
 fn flight_is_converted() {
     let convert = |changes: &[Named]| {
@@ -1696,7 +1697,8 @@ fn flight_is_converted() {
         ("Gravity", "0.0"),
         ("FlightVelocityUp", "300.0"),
         ("FlightVelocityDown", "500.0"),
-        ("FlightAccelUp", "4096.0"),
+        ("FlightAccelUp", "2457.6"),
+        ("FlightAccelDown", "4096.0"),
     ];
     own.assert_profile("Character", "A", &expected);
     let expected = [

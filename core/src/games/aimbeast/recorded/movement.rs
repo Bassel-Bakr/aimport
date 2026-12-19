@@ -413,10 +413,6 @@ fn slow_hits(cell: &str) -> Vec<SlowHit> {
 /// row, because the model has no number for it.
 #[test]
 fn bots_fly_as_fast() {
-    let known = [Known {
-        reason: "aimport does not scale the acceleration with the speed",
-        has: |row| !row.is_on("FlySpeedScaledAccelerationDeceleration"),
-    }];
     let settings = [
         "FlyUpSpeed",
         "FlyDownSpeed",
@@ -424,7 +420,7 @@ fn bots_fly_as_fast() {
         "FlyDownAcceleration",
         "FlySpeedScaledAccelerationDeceleration",
     ];
-    Table::read("aimbeast/flight_speeds").check(&known, 0, |row| {
+    Table::read("aimbeast/flight_speeds").check(&[], 0, |row| {
         let mut records = row.records(&BOT, &settings);
         records.push(("Fly System", text("V2 (LMP)")));
         let movement = read_bot([moving(), records].concat(), Vec::new())

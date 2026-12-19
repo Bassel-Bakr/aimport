@@ -69,6 +69,9 @@ const CROSSING: &str = "the time that it takes from one end of its distance to t
 const RANDOM_DIRECTION: &str =
     "Aimbeast chooses the next direction at random, but here the directions alternate";
 
+/// Speed at which a flying bot has its whole acceleration if that depends on the speed.
+const SPEED_OF_WHOLE: f64 = 500.0;
+
 /// How a bot moves.
 pub(in crate::games::aimbeast) struct Read {
     /// The movement profiles.
@@ -584,7 +587,8 @@ fn vertical(
     found
 }
 
-/// Reads the flight of a bot that has its own times for it.
+/// Reads the flight of a bot that has its own times for it. Its accelerations may depend on its
+/// speeds.
 fn flown(bot: &Profile) -> Vertical {
     let time = |direction: &str| {
         let is_used = bot.number(&format!("Fly{direction}Weight")) > 0.0;
@@ -600,13 +604,22 @@ fn flown(bot: &Profile) -> Vertical {
             ["SpeedRandomize?", "Speed", "MaxSpeed"].map(|end| format!("Fly{direction}{end}"));
         bot.switched_range(&switch, &min, &max).mean()
     };
+    let is_fixed = bot.flag("FlySpeedScaledAccelerationDeceleration");
+    let [up_speed, down_speed] = ["Up", "Down"].map(speed);
+    let part = |speed: f64| {
+        if is_fixed {
+            1.0
+        } else {
+            speed / SPEED_OF_WHOLE
+        }
+    };
     let pause = bot.flag("FlyPauseSwap");
     Vertical {
         flight: Flight {
-            up_speed: speed("Up"),
-            down_speed: speed("Down"),
-            up_acceleration: bot.number("FlyUpAcceleration"),
-            down_acceleration: bot.number("FlyDownAcceleration"),
+            up_speed,
+            down_speed,
+            up_acceleration: bot.number("FlyUpAcceleration") * part(up_speed),
+            down_acceleration: bot.number("FlyDownAcceleration") * part(down_speed),
         },
         swing: Swing {
             there: time("Up"),

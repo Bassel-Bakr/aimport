@@ -281,7 +281,8 @@ fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
 }
 
 /// Returns the records of a bot for its flight and its pauses, which count for all its
-/// movement profiles.
+/// movement profiles. Before it turns around, a flying bot of the game first slows down. One that
+/// makes no pause does so with the acceleration of its next direction, as in the source.
 fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
     let mut records = Vec::new();
     let mut pause = pattern.sideways.unwrap_or_default().pause;
@@ -289,7 +290,11 @@ fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
         if pause.max == 0.0 {
             pause = swing.pause;
         }
-        let braking = number(movement.braking_deceleration);
+        let slows = if swing.pause.max > 0.0 {
+            [movement.braking_deceleration; 2]
+        } else {
+            [flight.down_acceleration, flight.up_acceleration]
+        };
         records.extend([
             ("Fly System", text("V2 (LMP)")),
             ("FlyUpMinTime", number(swing.there.min)),
@@ -300,8 +305,9 @@ fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
             ("FlyDownSpeed", number(flight.down_speed)),
             ("FlyUpAcceleration", number(flight.up_acceleration)),
             ("FlyDownAcceleration", number(flight.down_acceleration)),
-            ("FlyUpDeceleration", braking.clone()),
-            ("FlyDownDeceleration", braking),
+            ("FlyUpDeceleration", number(slows[0])),
+            ("FlyDownDeceleration", number(slows[1])),
+            ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
         ]);
     }
     if pause.max > 0.0 {
