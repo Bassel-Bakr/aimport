@@ -22,7 +22,7 @@ mod meshes;
 pub(super) mod read;
 mod spawns;
 
-pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER};
+pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER, Room};
 
 /// Scale of every spawn point in a known file.
 const MARKER_SCALE: f64 = 0.2;

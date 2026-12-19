@@ -448,7 +448,7 @@ fn directions_are_converted() {
 }
 
 /// Returns a spawn point of a team, so many centimetres ahead and above 0.
-fn spawn_point(team: u32, ahead: u32, height: u32) -> String {
+fn spawn_point(team: u32, ahead: u32, height: i32) -> String {
     format!(
         r#"{{"type":"gameObject","name":"SpawnPoint","location":"{ahead}.0, 0.0, {height}.0",
         "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
@@ -886,37 +886,256 @@ fn helpers_are_left_out() {
     files.assert_records("", &[("Bots", texts(&["Box - B"]))]);
 }
 
+/// Builds a bot that the player can hit or not, and that pushes others with a melee
+/// ability. Its body has a radius of 10 cm.
+fn pusher(name: &str, is_hidden: bool, ability: &str) -> String {
+    format!(
+        "[Bot Profile]\nName={name}\nUntargetable={is_hidden}\nAbilityUseTimer=0.01\n\
+         CharacterProfile={name} Body\n\
+         [Character Profile]\nName={name} Body\nMainBBRadius=10\n\
+         AbilityProfileNames=;{name} Knock.abilmelee;;\n\
+         [Melee Ability Profile]\nName={name} Knock\nHurtboxRadius=100\n{ability}\n"
+    )
+}
+
 /// No bot pushes the others anymore, whether it is a helper that is left out or a
-/// bot that is kept. So the others fall if gravity pulls them down.
+/// bot that is kept. So the others fall if gravity pulls them down and nothing else
+/// than a push up or down keeps them in the air. A push to the side is lost for all
+/// that move.
 #[test]
 fn lost_pushes_are_reported() {
-    let [up, aside] = ["FlatKnockbackVertical=-40", "FlatKnockbackHorizontal=760"];
+    let [down, aside] = ["FlatKnockbackVertical=-40", "FlatKnockbackHorizontal=760"];
+    let random = "FlatKnockbackHorizontalMin=-50\nFlatKnockbackHorizontal=50";
+    let both = format!("{down}\n{aside}");
+    let knock = "B Knock.abilmelee";
     let cases = [
-        ("Knock.abilmelee", up, "", true),
-        ("Knock.abilmelee", aside, "", true),
-        ("Knock.abilmelee", "FlatKnockbackVertical=0", "", false),
-        ("Knock.abilmov", up, "", false),
-        ("Other.abilmelee", up, "", false),
-        ("Knock.abilmelee", up, "Gravity=0", false),
-        ("Knock.abilmelee", up, "IsFlyer=true", false),
+        (knock, down, "", true, false),
+        (knock, aside, "", false, true),
+        (knock, random, "", false, true),
+        (knock, &both, "", true, true),
+        (knock, "FlatKnockbackVertical=0", "", false, false),
+        ("B Knock.abilmov", &both, "", false, false),
+        ("Other.abilmelee", &both, "", false, false),
+        (knock, &both, "Gravity=0", false, true),
+        (knock, &both, "IsFlyer=true", false, true),
+        (knock, &both, "MaxSpeed=0", true, false),
     ];
-    for (is_helper, (file, push, body, is_lost)) in [true, false]
+    for (is_hidden, (file, push, body, falls, is_moved)) in [true, false]
         .into_iter()
-        .flat_map(|is_helper| cases.map(|case| (is_helper, case)))
+        .flat_map(|is_hidden| cases.map(|case| (is_hidden, case)))
     {
-        let sections = with(PROFILES, "Body", body);
-        let pusher = format!(
-            "[Bot Profile]\nName=B\nUntargetable={is_helper}\nCharacterProfile=Helper\n\
-             [Character Profile]\nName=Helper\nAbilityProfileNames=;{file};;\n\
-             [Melee Ability Profile]\nName=Knock\n{push}\n"
-        );
-        let files = convert("AddedBots=A.bot;B.bot", &format!("{sections}{pusher}"));
+        let target = PROFILES.replace("MaxSpeed=500", &format!("MaxSpeed=500\n{body}"));
+        let pusher = pusher("B", is_hidden, push).replace(knock, file);
+        let files = convert("AddedBots=A.bot;B.bot", &format!("{target}{pusher}"));
         let reasons = reasons(&files, "[Bot Profile] B");
-        let found = reasons.contains("some of them fall to the ground");
+        let found = ["some of them do not stay at their height", "to the side"];
+        let found = found.map(|reason| reasons.contains(reason));
+        let case = format!("{is_hidden}, {file}, {push}, {body}: {reasons}");
+        assert_eq!(found, [falls, is_moved], "{case}");
+    }
+}
+
+/// Timers of an ability that can be used again at every second try.
+const TIMERS: &str =
+    "AIReuseTimer=0.01\nDelayAfterUse=0.01\nAbilityDuration=0.01\nChargeTimer=0.01";
+
+/// A bot with a jetpack that gives it 500 cm/s more in a second.
+fn jetpack_target() -> String {
+    let body = "HasJetpack=true\nJetpackThrust=500\nGravity=0.3";
+    with(&with(PROFILES, "Body", body), "Dodge", "JumpFrequency=0.3")
+}
+
+/// Builds an ability whose pushes upwards are all the same.
+fn lift(speed: f64) -> String {
+    format!("{TIMERS}\nFlatKnockbackVerticalMin={speed}\nFlatKnockbackVertical={speed}")
+}
+
+/// Returns a block that is 20 m long and wide and 1 m high, with its lowest side at this
+/// height.
+fn slab(height: i32) -> String {
+    format!(
+        r#"{{"type":"brush","name":"Clip","mesh":"Cube","rotation":"0.0, 0.0, 0.0",
+        "location":"-1000.0, -1000.0, {height}.0","scale":"20.0, 20.0, 1.0"}}"#
+    )
+}
+
+/// Returns a scenario with a target that appears 500 cm above 0, and with bots that push
+/// it from these heights, in a map with blocks at some other heights.
+fn pushed_text(target: &str, pushers: &[(i32, String)], slabs: &[i32]) -> String {
+    let point = |team: u32, height| spawn_point(1 << (team - 1), 500, height);
+    let mut objects: Vec<_> = slabs.iter().copied().map(slab).collect();
+    objects.extend([point(1, 100), point(2, 500)]);
+    let mut sections = target.to_owned();
+    let [mut bots, mut teams] = ["AddedBots=A.bot", "BotTeams=2"].map(str::to_owned);
+    for (team, (height, ability)) in (3..).zip(pushers) {
+        bots += &format!(";P{team}.bot");
+        teams += &format!(";{team}");
+        objects.push(point(team, *height));
+        sections += &pusher(&format!("P{team}"), true, ability);
+    }
+    let text = place_text(&sections, &objects.join(","));
+    let text = text.replace("AddedBots=A.bot", &bots);
+    text.replace("BotTeams=2", &teams)
+}
+
+/// Asserts how close to the floor the jetpack of the target starts by itself, and how
+/// close to the ceiling it stops.
+#[track_caller]
+fn assert_clearances(files: &Files, expected: [f64; 2], case: &str) {
+    let bot = files.part("Box - A.bot");
+    let names = ["JetpackMinFloorClearance", "JetpackMinCeilingClearance"];
+    let found = names.map(|name| {
+        let mut records = bot.records.iter();
+        let record = records.find(|record| record.name.to_string() == name);
+        match record.expect("the record is there").value {
+            Value::Float(number) => f64::from(number),
+            _ => panic!("{name} is no number"),
+        }
+    });
+    assert!(
+        found.iter().all(|number| number.is_sign_positive()),
+        "{case}: {found:?}"
+    );
+    let is_near = found
+        .iter()
+        .zip(expected)
+        .all(|(a, b)| (a - b).abs() < 0.01);
+    assert!(is_near, "{case}: {found:?} instead of {expected:?}");
+}
+
+/// Near the floor and the ceiling, a jetpack does the same work as the pushes. The
+/// floor is at 0 and the ceiling at 1000 here, and a push reaches 210 cm from where
+/// the other bot appears. A stronger push than that of the jetpack does not make the
+/// zone larger, and several pushes add up.
+#[test]
+fn jetpacks_replace_pushes() {
+    let room = [-100, 1000];
+    for (pushers, slabs, expected) in [
+        (vec![(-50, lift(10.0))], &room[..], [160.0, 0.0]),
+        (vec![(-50, lift(20.0))], &room, [160.0, 0.0]),
+        (vec![(-50, lift(2.5))], &room, [40.0, 0.0]),
+        (vec![(1040, lift(-10.0))], &room, [0.0, 170.0]),
+        (
+            vec![(-50, lift(20.0)), (1040, lift(-5.0))],
+            &room,
+            [160.0, 85.0],
+        ),
+        (
+            vec![(-50, lift(2.5)), (-150, lift(5.0))],
+            &room,
+            [70.0, 0.0],
+        ),
+        (
+            vec![(-50, lift(10.0)), (-150, lift(10.0))],
+            &room,
+            [160.0, 0.0],
+        ),
+        (vec![(-300, lift(10.0))], &room, [0.0, 0.0]),
+        (
+            vec![(-50, lift(10.0)), (1040, lift(-10.0))],
+            &room[1..],
+            [0.0, 170.0],
+        ),
+        (
+            vec![(-50, lift(10.0)), (1040, lift(-10.0))],
+            &room[..1],
+            [160.0, 0.0],
+        ),
+        (
+            vec![(-50, format!("{TIMERS}\nFlatKnockbackVertical=5"))],
+            &room,
+            [40.0, 0.0],
+        ),
+        (
+            vec![(-50, format!("{TIMERS}\nFlatKnockbackHorizontal=5"))],
+            &room,
+            [0.0, 0.0],
+        ),
+    ] {
+        let files = convert_text(&pushed_text(&jetpack_target(), &pushers, slabs));
+        let case = format!("{pushers:?} {slabs:?}");
+        assert_clearances(&files, expected, &case);
+        let reasons = reasons(&files, "[Character Profile] Body");
+        let found = reasons.contains("instead of the pushes of other bots");
+        assert_eq!(found, expected != [0.0; 2], "{case}: {reasons}");
+    }
+}
+
+/// A push is only lost for a target with a jetpack if there is no floor or ceiling, or if
+/// it ends before that. It is always lost for a target that does not use a jetpack.
+#[test]
+fn pushes_without_a_jetpack_are_lost() {
+    let room = [-100, 1000];
+    let idle = jetpack_target().replace("JumpFrequency=0.3", "JumpFrequency=0");
+    let [near, far] = [[-50, 1040], [-300, 1300]];
+    for (target, heights, slabs, expected, lost) in [
+        (
+            jetpack_target(),
+            near,
+            &room[..],
+            [160.0, 170.0],
+            [false; 2],
+        ),
+        (
+            jetpack_target(),
+            near,
+            &room[1..],
+            [0.0, 170.0],
+            [true, false],
+        ),
+        (
+            jetpack_target(),
+            near,
+            &room[..1],
+            [160.0, 0.0],
+            [false, true],
+        ),
+        (jetpack_target(), far, &room, [0.0, 0.0], [true, true]),
+        (idle, near, &room, [0.0, 0.0], [true, true]),
+        (PROFILES.to_owned(), near, &room, [0.0, 0.0], [true, true]),
+    ] {
+        let pushers = [(heights[0], lift(10.0)), (heights[1], lift(-10.0))];
+        let files = convert_text(&pushed_text(&target, &pushers, slabs));
+        assert_clearances(&files, expected, &target);
+        let found = ["[Bot Profile] P3", "[Bot Profile] P4"].map(|name| {
+            let reasons = reasons(&files, name);
+            reasons.contains("some of them do not stay at their height")
+        });
         assert_eq!(
-            found, is_lost,
-            "{is_helper}, {file}, {push}, {body}: {reasons}"
+            found, lost,
+            "{target} {heights:?} {slabs:?}: {}",
+            files.report
         );
+    }
+}
+
+/// A bot tries to use its ability again and again, at most once in a frame of 0.01 s.
+/// The time between two pushes is that of the first try after all other timers have
+/// ended.
+#[test]
+fn timers_decide_the_strength_of_pushes() {
+    for (tries, [reuse, delay, duration, charge], expected) in [
+        (0.01, [0.01, 0.01, 0.01, 0.01], 0.02),
+        (0.01, [0.0, 0.0, 0.0, 0.0], 0.01),
+        (0.0001, [0.001, 0.0, 0.001, 0.001], 0.01),
+        (0.02, [0.05, 0.02, 0.02, 0.02], 0.06),
+        (0.01, [0.05, 0.01, 0.01, 0.01], 0.06),
+        (0.05, [0.25, 0.25, 0.25, 0.25], 0.3),
+        (0.05, [0.01, 0.15, 0.01, 0.01], 0.2),
+        (0.01, [0.01, 0.01, 0.025, 0.01], 0.03),
+        (0.01, [0.01, 0.01, 0.01, 0.1], 0.1),
+        (0.04, [0.01, 0.01, 0.01, 0.1], 0.12),
+    ] {
+        let ability = format!(
+            "AIReuseTimer={reuse}\nDelayAfterUse={delay}\nAbilityDuration={duration}\n\
+             ChargeTimer={charge}\nFlatKnockbackVerticalMin=4\nFlatKnockbackVertical=6"
+        );
+        let target = jetpack_target().replace("JetpackThrust=500", "JetpackThrust=5000");
+        let text = pushed_text(&target, &[(-50, ability.clone())], &[-100]);
+        let tries = format!("AbilityUseTimer={tries}");
+        let files = convert_text(&text.replace("AbilityUseTimer=0.01", &tries));
+        let clearance = 160.0 * 5.0 / expected / 5000.0;
+        assert_clearances(&files, [clearance, 0.0], &format!("{tries} {ability}"));
     }
 }
 

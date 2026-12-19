@@ -15,7 +15,9 @@ use super::schema::BOT;
 use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
 use crate::model::{BotKind, Order, Scenario, Sourced};
 use crate::report::Report;
+use pushes::{Effect, Pushes};
 
+mod pushes;
 pub(super) mod read;
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a
@@ -59,9 +61,6 @@ const SCORE_MULTIPLIERS: [&str; 3] = [
 /// Reason for bots that only help others, which the player cannot hit.
 const HELPER: &str = "Aimbeast has no bots that the player cannot hit, so this helper is left out";
 
-/// Reason for a bot that pushes others, if gravity pulls some of them down.
-const NO_PUSHES: &str = "it pushes other bots, and without that some of them fall to the ground";
-
 /// The bots of a new scenario.
 pub(super) struct NewBots<'a> {
     /// The kinds that are kept. The lists below are in the same order.
@@ -90,7 +89,8 @@ pub(super) fn write<'a>(
     report: &mut Report,
 ) -> Result<NewBots<'a>, Box<dyn Error>> {
     let bots = &model.bots.value;
-    let kinds = without_helpers(&bots.kinds, report);
+    let pushes = Pushes::new(model);
+    let kinds = without_helpers(&bots.kinds, &pushes, report);
     let mut profiles = kinds.iter().filter_map(|kind| kind.profile.as_ref());
     let is_known = profiles.clone().next().is_some();
     let only_headshots = is_known && profiles.all(|bot| bot.value.character.hitbox.only_headshots);
@@ -99,8 +99,16 @@ pub(super) fn write<'a>(
         names.push(match &kind.profile {
             Some(bot) => {
                 let start = start(model, &kind.name);
-                let lost = lost_pushes(kind, &kinds);
-                write_bot(&kind.name, bot, only_headshots, start, lost, parts, report)?
+                let effect = pushes.effect(kind, &kinds);
+                write_bot(
+                    &kind.name,
+                    bot,
+                    only_headshots,
+                    start,
+                    effect,
+                    parts,
+                    report,
+                )?
             }
             None => kind.name.clone(),
         });
@@ -141,7 +149,11 @@ fn total_weight(kinds: &[&BotKind]) -> f64 {
 }
 
 /// Leaves out the bots that the player cannot hit, unless there are no others.
-fn without_helpers<'a>(kinds: &'a [BotKind], report: &mut Report) -> Vec<&'a BotKind> {
+fn without_helpers<'a>(
+    kinds: &'a [BotKind],
+    pushes: &Pushes,
+    report: &mut Report,
+) -> Vec<&'a BotKind> {
     let is_helper = |kind: &&BotKind| {
         let bot = kind.profile.as_ref();
         bot.is_some_and(|bot| bot.value.is_helper)
@@ -155,25 +167,13 @@ fn without_helpers<'a>(kinds: &'a [BotKind], report: &mut Report) -> Vec<&'a Bot
             continue;
         };
         let mut reasons = vec![HELPER];
-        reasons.extend(lost_pushes(helper, &others));
+        reasons.extend(pushes.losses(helper, &others));
         report.add_value(bot, None, &reasons);
         for pattern in &bot.value.patterns {
             report.add_value(pattern, None, &[HELPER]);
         }
     }
     others
-}
-
-/// Returns the reason for a bot that pushes others, if gravity pulls down any of
-/// the kept bots besides itself.
-fn lost_pushes(pusher: &BotKind, kept: &[&BotKind]) -> Option<&'static str> {
-    let falls = |kind: &&BotKind| {
-        let bot = kind.profile.as_ref();
-        bot.is_some_and(|bot| !bot.value.character.movement.floats())
-    };
-    let mut others = kept.iter().filter(|kind| kind.name != pusher.name);
-    let pushes = pusher.profile.as_ref().is_some_and(|bot| bot.value.pushes);
-    (pushes && others.any(falls)).then_some(NO_PUSHES)
 }
 
 /// Returns what the most common bot says about something that all bots share, and
@@ -216,18 +216,18 @@ fn start(model: &Scenario, bot: &str) -> Option<Range> {
     is_still.then(|| map.distances(bot)).flatten()
 }
 
-/// Writes a bot with its movement profiles, and returns its name. Its pushes may be
-/// lost for a reason.
+/// Writes a bot with its movement profiles and what becomes of all pushes for it, and
+/// returns its name.
 fn write_bot(
     name: &str,
     bot: &Sourced<Bot>,
     only_headshots: bool,
     start: Option<Range>,
-    lost_pushes: Option<&'static str>,
+    pushes: Effect,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
-    let mut reasons = Vec::from_iter(lost_pushes);
+    let mut reasons = pushes.reasons;
     let character = &bot.value.character;
     let mut records = body_records(&character.hitbox, &mut reasons);
     if character.hitbox.only_headshots && !only_headshots {
@@ -242,6 +242,7 @@ fn write_bot(
         report,
         &mut reasons,
     )?);
+    records.extend(pushes.records);
     if !bot.value.scores {
         records.extend(SCORE_MULTIPLIERS.map(|name| (name, number(0.0))));
     }

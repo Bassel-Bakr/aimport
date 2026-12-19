@@ -9,7 +9,7 @@ use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON
 use super::read::split_extension;
 use crate::model::profiles::{
     Bot, Character, Directions, FARTHEST, Falloff, Flight, Head, Hitbox, Jetpack, Jumps, Magazine,
-    Movement, Pattern, Player, Projectile, Range, Recoil, Shape, Spread, Swing, Weapon,
+    Movement, Pattern, Player, Projectile, Push, Range, Recoil, Shape, Spread, Swing, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -18,6 +18,13 @@ use crate::settings::{MissingKey, Settings, parse_number, parse_signed, shorten}
 
 /// Delay in seconds that nobody notices.
 const FRAME: f64 = 0.02;
+
+/// Shortest time in seconds between two tries of a bot to use an ability, because it only
+/// tries once in a frame.
+const SHORTEST_TRY: f64 = 0.01;
+
+/// Share of the time between two tries that only comes from rounded numbers.
+const ROUNDING: f64 = 1e-6;
 
 /// Seconds of fuel that last for a whole run.
 const ENDLESS: f64 = 100.0;
@@ -324,7 +331,7 @@ impl<'a> Profiles<'a> {
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
             free_radius: if is_inverted { 0.0 } else { radius },
             is_helper: profile.flag("Untargetable"),
-            pushes: self.pushes(&body.value),
+            pushes: self.pushes(profile, &body.value),
             scores: !profile.flag("DisableScoring"),
         };
         let shooting = shoots.then_some("bots do not shoot yet");
@@ -334,14 +341,15 @@ impl<'a> Profiles<'a> {
         caveats.chain(shooting).fold(bot, Sourced::caveat)
     }
 
-    /// Tells whether a character has a melee ability that pushes others.
-    fn pushes(&self, body: &Settings) -> bool {
+    /// Reads the melee abilities of a bot with this character that push others.
+    fn pushes(&self, bot: &Settings, body: &Settings) -> Vec<Push> {
         let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
         let abilities = abilities.map(|name| split_extension(name, &["abilmelee"]));
         let melee = abilities.filter(|(_, extension)| !extension.is_empty());
-        let mut melee = melee.map(|(name, _)| MELEE.read(self.section(&MELEE, name)));
-        let keys = ["FlatKnockbackHorizontal", "FlatKnockbackVertical"];
-        melee.any(|ability| keys.iter().any(|key| ability.signed(key) != 0.0))
+        let melee = melee.map(|(name, _)| MELEE.read(self.section(&MELEE, name)));
+        melee
+            .filter_map(|ability| push(&ability, bot, body))
+            .collect()
     }
 
     /// Reads the movement patterns of a bot, or none if it never moves.
@@ -532,6 +540,33 @@ fn directions(profile: &Settings) -> Directions {
         ahead_part: part,
         back_part: part,
     }
+}
+
+/// Reads the pushes of a melee ability, if it has any. They reach all that touches a ball
+/// right in front of the bot (docs/porting-followup.md, C-010).
+fn push(ability: &Settings, bot: &Settings, body: &Settings) -> Option<Push> {
+    let number = |settings: &Settings, key| settings.number(key).unwrap_or_default();
+    let upward = ability.range("FlatKnockbackVerticalMin", "FlatKnockbackVertical");
+    let sideways = ability.range("FlatKnockbackHorizontalMin", "FlatKnockbackHorizontal");
+    let push = Push {
+        up: upward.mean() / push_interval(ability, bot),
+        sideways: sideways != Range::default(),
+        reach: number(body, "MainBBRadius") + 2.0 * number(ability, "HurtboxRadius"),
+    };
+    (push.up != 0.0 || push.sideways).then_some(push)
+}
+
+/// Returns the time between two uses of an ability. A bot uses it at its first try after
+/// the other timers have ended.
+fn push_interval(ability: &Settings, bot: &Settings) -> f64 {
+    let number = |key| ability.number(key).unwrap_or_default();
+    let step = bot.number("AbilityUseTimer").unwrap_or_default();
+    let step = step.max(SHORTEST_TRY);
+    let timers = ["AIReuseTimer", "DelayAfterUse", "AbilityDuration"].map(number);
+    let blocked = timers.into_iter().fold(0.0, f64::max);
+    let tries = (blocked / step + ROUNDING).floor() + 1.0;
+    let charge = (number("ChargeTimer") / step - ROUNDING).ceil();
+    step * tries.max(charge)
 }
 
 /// Reads a movement pattern for a bot that moves in some way. It jumps and uses

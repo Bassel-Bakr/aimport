@@ -226,10 +226,21 @@ pub struct Bot {
     pub free_radius: f64,
     /// Whether the player cannot hit the bot, so that it only helps the others.
     pub is_helper: bool,
-    /// Whether the bot pushes others, which can keep them in the air.
-    pub pushes: bool,
+    /// How the bot pushes others, which can keep them in the air.
+    pub pushes: Vec<Push>,
     /// Whether the bot gives points.
     pub scores: bool,
+}
+
+/// Pushes that a bot gives the others near it again and again.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Push {
+    /// Mean acceleration upwards that they give together. A negative one is downwards.
+    pub up: f64,
+    /// Whether they also move the others to the side.
+    pub sideways: bool,
+    /// How far they reach from the middle of the bot.
+    pub reach: f64,
 }
 
 /// A pattern of movement.

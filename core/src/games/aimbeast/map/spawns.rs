@@ -75,11 +75,11 @@ impl Points {
 
 /// The free heights around a character.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Room {
+pub(in crate::games::aimbeast) struct Room {
     /// Top of what is below.
-    ground: Option<f64>,
+    pub ground: Option<f64>,
     /// Bottom of what is above.
-    ceiling: Option<f64>,
+    pub ceiling: Option<f64>,
 }
 
 impl Room {
@@ -520,7 +520,7 @@ mod tests {
             respawn_delay: Range::default(),
             free_radius: 0.0,
             is_helper: false,
-            pushes: false,
+            pushes: Vec::new(),
             scores: true,
         };
         BotKind {

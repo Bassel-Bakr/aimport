@@ -13,7 +13,7 @@ pub(super) const DETAILS: &str =
     "looks, sounds and some details of movement and weapons are not converted yet";
 
 /// Settings that may be negative. All other numbers must not be.
-const SIGNED: [&str; 9] = [
+const SIGNED: [&str; 10] = [
     "HealthRegenPerSec",
     "MainBBHeadOffset",
     "SpawnXOffset",
@@ -23,6 +23,7 @@ const SIGNED: [&str; 9] = [
     "FlatKnockbackHorizontal",
     "FlatKnockbackHorizontalMin",
     "FlatKnockbackVertical",
+    "FlatKnockbackVerticalMin",
 ];
 
 /// A kind of profile sections.
@@ -104,7 +105,7 @@ const BOT_DETAILS: Group = Group::in_model(&[
     ("WeaponSwitchTime", ""),
     ("SeeThroughWalls", ""),
     ("NoAiming", ""),
-    ("AbilityUseTimer", ""),
+    ("AbilityUseTimer", "0.1"),
     ("UseAbilityFrequency", ""),
     ("UseAbilityFreqMinTime", ""),
     ("UseAbilityFreqMaxTime", ""),
@@ -334,14 +335,20 @@ const CHARACTER_DETAILS: Group = Group::in_model(&[
     ("AirAcceleration", ""),
 ]);
 
-/// Melee abilities, of which only the pushes matter. In all known files, the keys
-/// for the weakest push are 0 if these are.
+/// Melee abilities, of which only the pushes matter.
 pub(super) static MELEE: Kind = Kind {
     name: "Melee Ability Profile",
     groups: &[Group::in_model(&[
         ("Name", ""),
+        ("HurtboxRadius", "275"),
+        ("AIReuseTimer", "0.01"),
+        ("DelayAfterUse", "0.01"),
+        ("AbilityDuration", "0.01"),
+        ("ChargeTimer", "0.01"),
         ("FlatKnockbackHorizontal", "0"),
+        ("FlatKnockbackHorizontalMin", "0"),
         ("FlatKnockbackVertical", "0"),
+        ("FlatKnockbackVerticalMin", "0"),
     ])],
 };
 

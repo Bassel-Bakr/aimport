@@ -184,7 +184,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         respawn_delay: rules.delay,
         free_radius: rules.free_radius,
         is_helper: false,
-        pushes: false,
+        pushes: Vec::new(),
         scores: factors != [0.0; 3],
     };
     ReadBot {

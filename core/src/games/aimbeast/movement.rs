@@ -122,6 +122,12 @@ pub(super) fn write(
     Ok(records)
 }
 
+/// Returns the jetpack of a bot, if its most common movement profile uses it.
+pub(super) fn used_jetpack(bot: &Bot) -> Option<Jetpack> {
+    let main = bot.patterns.iter().reduce(heavier)?;
+    main.value.jumps.and(bot.character.movement.jetpack)
+}
+
 /// Returns the movement profile that a bot uses more often, or the first one.
 fn heavier<'a>(one: &'a Sourced<Pattern>, other: &'a Sourced<Pattern>) -> &'a Sourced<Pattern> {
     if other.value.weight > one.value.weight {

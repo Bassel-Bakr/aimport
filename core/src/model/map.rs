@@ -218,12 +218,17 @@ impl Surface {
 }
 
 impl Map {
+    /// Returns the places where a bot can appear.
+    pub fn areas(&self, bot: &str) -> &[Area] {
+        let mut groups = self.spawn_groups.iter();
+        let group = groups.find(|group| group.bots.iter().any(|name| name == bot));
+        group.map_or(&[], |group| &group.areas)
+    }
+
     /// Returns the shortest and the longest way from a place of the player to one
     /// of a bot, if both have some.
     pub fn distances(&self, bot: &str) -> Option<Range> {
-        let groups = self.spawn_groups.iter();
-        let mut groups = groups.filter(|group| group.bots.iter().any(|name| name == bot));
-        let areas = &groups.next()?.areas;
+        let areas = self.areas(bot);
         let ways = self.player_spawns.iter().flat_map(|player| {
             areas.iter().map(|area| {
                 let way = (area.position - player.position).length();
