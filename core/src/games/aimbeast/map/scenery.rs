@@ -90,7 +90,7 @@ impl Scene {
     /// then the player may aim at any place.
     fn new(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> Self {
         let obstacles = map.obstacles();
-        let (start, _) = place_player(player, map, &obstacles, &mut Vec::new());
+        let start = place_player(player, map, &obstacles, &mut Vec::new()).spawn;
         let eyes = start.position + Point::new(0.0, 0.0, EYE_HEIGHT);
         let [mut movers, others] = bots(map, kinds, &obstacles, start);
         let spawns = [&movers[..], &others[..]].concat();

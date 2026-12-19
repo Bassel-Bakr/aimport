@@ -4,49 +4,32 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{EYES, FALLS, Finding};
+use super::rules::Finding;
 
 /// What is accepted in one direction.
 pub struct Limits {
     /// All known mistakes. The first one that fits is the cause of a finding.
-    known: &'static [Known],
+    pub known: &'static [Known],
     /// What may stay unchecked by the start of its description, with the largest share of the
     /// scenarios.
-    unchecked: &'static [(&'static str, f64)],
+    pub unchecked: &'static [(&'static str, f64)],
 }
 
 /// A mistake of the converter that is not fixed yet. One that no longer happens fails the check, so
 /// it has to be removed.
-struct Known {
+pub struct Known {
     /// Why the conversion differs.
-    cause: &'static str,
+    pub cause: &'static str,
     /// Names of the findings that it causes.
-    findings: &'static [&'static str],
+    pub findings: &'static [&'static str],
     /// The scenarios that have it. These are the names of the files without the extension.
-    scenarios: &'static [&'static str],
+    pub scenarios: &'static [&'static str],
 }
 
 /// What is accepted from KovaaKs to Aimbeast. Today, the shares of what is unchecked are 0.030,
 /// 0.066 and 0.088.
 pub static TO_AIMBEAST: Limits = Limits {
-    known: &[
-        Known {
-            cause: "the player gets into another room if the body of 170 cm does not fit",
-            findings: &[FALLS, EYES],
-            scenarios: &[
-                "Anti-Centering",
-                "Anti-Centering Easy",
-                "Anti-Centering Trippy",
-                "Sliding Sphere apex",
-                "iiTzTimmy - Tile Frenzy 180 Strafing 400Prct Track",
-            ],
-        },
-        Known {
-            cause: "eyes below the ground of the body get above it",
-            findings: &[EYES],
-            scenarios: &["High Ground Tracking a+ Easy"],
-        },
-    ],
+    known: &[],
     unchecked: &[
         ("start and view", 0.035),
         ("points", 0.075),

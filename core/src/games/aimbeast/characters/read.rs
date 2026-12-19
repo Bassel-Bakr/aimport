@@ -13,7 +13,7 @@ use crate::model::profiles::{
 use crate::model::{HitDamage, Sourced};
 
 /// Radius of every player.
-pub(super) const PLAYER_RADIUS: f64 = 26.0;
+pub(in crate::games::aimbeast) const PLAYER_RADIUS: f64 = 26.0;
 
 /// Radius of a projectile with a scale of 1. Its ball looks as big as it is.
 pub(super) const PROJECTILE_RADIUS: f64 = 50.0;

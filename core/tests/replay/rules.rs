@@ -67,7 +67,7 @@ pub const DECORATION: &str = "blocks that stop nothing are gone";
 pub const LINES: &str = "something new stops shots at a target";
 
 /// Name of the difference in the height of the eyes.
-pub const EYES: &str = "the eyes are at another height";
+const EYES: &str = "the eyes are at another height";
 
 /// Name of the difference in how far the player falls.
 pub const FALLS: &str = "the player falls at the start";

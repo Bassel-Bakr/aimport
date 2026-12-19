@@ -15,7 +15,7 @@ use crate::model::profiles::Player;
 use crate::model::space::{Point, Rotation};
 use crate::model::{BotKind, Scenario, Sourced};
 use crate::report::Report;
-use blocks::{Block, INVISIBLE, build, tip};
+use blocks::{Block, INVISIBLE, build, cut, tip};
 use scenery::{Changes, settle};
 use spawns::{Points, half_body, is_free, place_bots, place_player};
 
@@ -118,8 +118,12 @@ pub(super) fn write(
     let (walls, invisible) = blocks(&map);
     let mut invisible = with_tips(invisible, &map, player);
     let obstacles = obstacles(&map, &invisible);
-    let (player, ground) = place_player(player, &map, &obstacles, &mut reasons);
-    invisible.extend(ground);
+    let start = place_player(player, &map, &obstacles, &mut reasons);
+    if let Some(hole) = &start.hole {
+        invisible = invisible.iter().flat_map(|it| cut(it, hole)).collect();
+    }
+    invisible.extend(start.ground);
+    let player = start.spawn;
     let (points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
     let eyes = player.position + Point::new(0.0, 0.0, EYE_HEIGHT);
     let seen = view.map_or(0.0, |view| points.seen_radius(view, eyes));

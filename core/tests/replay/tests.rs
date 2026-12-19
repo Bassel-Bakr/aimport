@@ -4,7 +4,7 @@ use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagVa
 use aimport_core::games::aimbeast::schema::{Class, MAP, SCENARIO, WEAPON};
 use aimport_core::games::{NewScenario, Part, find, find_nothing};
 
-use super::known::TO_AIMBEAST;
+use super::known::{Known, Limits};
 use super::space::{Turn, add};
 use super::world::Place;
 use super::{Outcome, rules};
@@ -307,19 +307,31 @@ fn places_are_sums_of_two_boxes() {
     }
 }
 
+/// A list with one known mistake in one scenario.
+static EXAMPLE: Limits = Limits {
+    known: &[Known {
+        cause: "an example",
+        findings: &[rules::TARGETS],
+        scenarios: &["Example"],
+    }],
+    unchecked: &[],
+};
+
 /// A new mistake fails the check of all scenarios, and so does a known one that is gone.
 #[test]
 fn known_mistakes_have_to_stay_true() {
     let [source, mut new] = to_aimbeast();
-    let fixed = ("Anti-Centering".to_owned(), compare("sce", [&source, &new]));
-    let mut failures = TO_AIMBEAST.judge(&[fixed]);
-    failures.retain(|it| it.starts_with("Anti-Centering"));
+    let fixed = ("Example".to_owned(), compare("sce", [&source, &new]));
+    let failures = EXAMPLE.judge(&[fixed]);
     assert_eq!(failures.len(), 1, "{failures:?}");
     edit(&mut new.content, &SCENARIO, |record| {
         remove_first(record, "Bots")
     });
-    let broken = ("Small".to_owned(), compare("sce", [&source, &new]));
-    let mut failures = TO_AIMBEAST.judge(&[broken]);
-    failures.retain(|it| it.starts_with("Small"));
+    let broken = || compare("sce", [&source, &new]);
+    let failures = EXAMPLE.judge(&[("Example".to_owned(), broken())]);
+    assert!(failures.is_empty(), "{failures:?}");
+    let all = ["Example", "Small"].map(|name| (name.to_owned(), broken()));
+    let failures = EXAMPLE.judge(&all);
     assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(failures[0].starts_with("Small"), "{failures:?}");
 }

@@ -25,7 +25,8 @@ pub struct Start {
     /// Height of the feet.
     feet: f64,
     /// Height of the eyes once the body floats, or stands on the highest block that is below the
-    /// middle of the capsule and does not reach its top.
+    /// middle of the capsule and does not reach its top. A body that is deep in something stands on
+    /// the next block below.
     pub eyes: f64,
     /// How far the feet are above what is below, or 0 for feet that are in it. The game pushes
     /// such a body out.
@@ -52,8 +53,14 @@ impl Start {
         let ground = below.last().map(|solid| solid.max);
         let floats = character.movement.floats();
         let carries = |solid: &&Range| !floats && solid.min <= middle.z && solid.max < top;
-        let support = column.iter().rfind(carries);
-        let drop = support.map_or(0.0, |support| feet - support.max);
+        let is_deep = |solid: &Range| solid.min <= middle.z && solid.max >= top;
+        let support = if !floats && column.iter().any(is_deep) {
+            let way = obstacles.way(middle, Point::new(0.0, 0.0, -1.0));
+            way.map(|way| middle.z - way)
+        } else {
+            column.iter().rfind(carries).map(|solid| solid.max)
+        };
+        let drop = support.map_or(0.0, |support| feet - support);
         Self {
             feet,
             eyes: body.z + character.eye_height - drop,
@@ -213,20 +220,15 @@ fn floor(top: f64) -> Solid {
     }
 }
 
-/// A body under a floor whose head is above that floor is in it. The middle of its capsule is above
-/// the floor, so it comes to rest there and does not fall to the ground below.
-#[test]
-fn heads_belong_to_the_body() {
-    let character = Character {
+/// Returns a body that falls, whose head with this radius sits this far above its middle.
+fn body_with_head(radius: f64, offset: f64) -> Character {
+    Character {
         name: "Ball".to_owned(),
         hitbox: Hitbox {
             shape: profiles::Shape::Sphere,
             radius: 0.5,
             height: 1.0,
-            head: Some(Head {
-                radius: 100.0,
-                offset: 310.0,
-            }),
+            head: Some(Head { radius, offset }),
             only_headshots: false,
         },
         eye_height: 390.5,
@@ -239,9 +241,27 @@ fn heads_belong_to_the_body() {
             gravity: 1.0,
             ..Movement::default()
         },
-    };
+    }
+}
+
+/// A body under a floor whose head is above that floor is in it. The middle of its capsule is above
+/// the floor, so it comes to rest there and does not fall to the ground below.
+#[test]
+fn heads_belong_to_the_body() {
+    let character = body_with_head(100.0, 310.0);
     let obstacles = Obstacles::new(&[0.0, 960.0].map(floor));
     let start = Start::new(Point::new(0.0, 0.0, 756.0), &character, &obstacles);
     assert!(start.is_in_block);
     assert_eq!(start.eyes, 1351.0);
+}
+
+/// A body that is deep in a block falls out of it onto the next block below, also if both touch. It
+/// does not fall through that one to the ground.
+#[test]
+fn bodies_do_not_fall_through_touching_blocks() {
+    let character = body_with_head(10.0, 0.0);
+    let obstacles = Obstacles::new(&[0.0, 900.0, 1000.0].map(floor));
+    let start = Start::new(Point::new(0.0, 0.0, 950.0), &character, &obstacles);
+    assert!(start.is_in_block);
+    assert_eq!(start.eyes, 1291.0);
 }

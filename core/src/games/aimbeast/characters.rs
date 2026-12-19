@@ -15,7 +15,9 @@ use crate::report::Report;
 
 mod read;
 
-use read::{PLAYER_RADIUS, PROJECTILE_RADIUS};
+use read::PROJECTILE_RADIUS;
+
+pub(super) use read::PLAYER_RADIUS;
 pub(super) use read::{Stances, read, split_knockback};
 
 /// Records of a weapon for the bullets that a hit and a kill put back: the switch for all of them,
