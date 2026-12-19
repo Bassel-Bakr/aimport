@@ -92,22 +92,13 @@ fn pick(weights: &[f64], dice: f64) -> usize {
 /// takes the directions by chance, it always does.
 #[test]
 fn directions_follow_each_other() {
-    let known = [
-        Known {
-            reason: "aimport does not say that forced directions can repeat",
-            has: |row| {
-                let repeats = !row.is_on("AvoidRepeatingDodgeDirections");
-                has_rule(row) && row.is_on("Forced?") && repeats && !has_no_weight(row)
-            },
+    let known = [Known {
+        reason: "the game does not always leave a direction with the weight 0 out. No known file has one",
+        has: |row| {
+            let weights = row.numbers("their weights");
+            has_rule(row) && has_no_weight(row) && chance(row, next(row, &weights)) < 1.0
         },
-        Known {
-            reason: "the game does not always leave a direction with the weight 0 out. No known file has one",
-            has: |row| {
-                let weights = row.numbers("their weights");
-                has_rule(row) && has_no_weight(row) && chance(row, next(row, &weights)) < 1.0
-            },
-        },
-    ];
+    }];
     Table::read("aimbeast/directions").check(&known, 100, |row| {
         if !has_rule(row) {
             return Finding::NoRule;
@@ -158,7 +149,7 @@ fn has_no_weight(row: &Row) -> bool {
     row.numbers("their weights").contains(&0.0)
 }
 
-/// Reads the movement of a row about directions.
+/// Reads the movement of a row about directions. The bot does not move any other way.
 fn read_directions(row: &Row) -> Sourced<Pattern> {
     let is_sideways = row.text("way") == "LR";
     let names = if is_sideways {
@@ -177,6 +168,7 @@ fn read_directions(row: &Row) -> Sourced<Pattern> {
     let forced = if is_sideways {
         "ForcedLR?"
     } else {
+        records.extend(["LeftWeight", "RightWeight"].map(|weight| (weight, number(0.0))));
         "ForcedFB?"
     };
     records.push((forced, Value::Bool(row.is_on("Forced?"))));

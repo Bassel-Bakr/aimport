@@ -2361,8 +2361,7 @@ fn spread_and_recoil_are_converted() {
         ("ResetRecoil?", flag(true)),
     ];
     files.assert_records("Box - Gun.weap", &expected);
-    let reason = "recoil is an estimate";
-    files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+    files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
 }
 
 /// A new shot drops what is left of the last kick, so a weapon with fast shots only gets a part of

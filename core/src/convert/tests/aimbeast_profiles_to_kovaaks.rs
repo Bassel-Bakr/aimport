@@ -159,13 +159,14 @@ fn moving(profiles: &[&'static str]) -> Vec<Named> {
 }
 
 /// Returns the records of a movement profile with these times to the left and to
-/// the right.
+/// the right, which follow each other.
 fn strafes(left: [f32; 2], right: [f32; 2]) -> Vec<Named> {
     vec![
         ("LeftMinTime", number(left[0])),
         ("LeftMaxTime", number(left[1])),
         ("RightMinTime", number(right[0])),
         ("RightMaxTime", number(right[1])),
+        ("AvoidRepeatingDodgeDirections", flag(true)),
     ]
 }
 
@@ -835,6 +836,63 @@ fn diagonals_are_converted() {
     }
 }
 
+/// The next direction is only sure if the bot always takes one and never the last one again. The
+/// game has the switch for that off if an old file lacks it.
+#[test]
+fn random_directions_are_reported() {
+    for (forced, avoids, is_sure) in [
+        (true, Some(true), true),
+        (true, Some(false), false),
+        (true, None, false),
+        (false, Some(true), false),
+        (false, Some(false), false),
+    ] {
+        let mut pattern = change(
+            strafes([0.4, 0.8], [0.4, 0.8]),
+            &[("ForcedLR?", flag(forced))],
+        );
+        pattern.retain(|(name, _)| *name != "AvoidRepeatingDodgeDirections");
+        pattern.extend(avoids.map(|avoids| ("AvoidRepeatingDodgeDirections", flag(avoids))));
+        let files = [("A.bot", moving(&["Slow"])), ("Slow.lmp", pattern)];
+        let new = convert(&[], &files);
+        if is_sure {
+            new.assert_source("Slow.lmp", Outcome::Converted, "");
+        } else {
+            new.assert_source("Slow.lmp", Outcome::Approximated, "at random");
+        }
+    }
+}
+
+/// The game rounds the bullets of a magazine. From version 2.1 on, each reload takes another time
+/// between two limits.
+#[test]
+fn magazines_and_reloads_are_read() {
+    let reason = "another time to reload each time";
+    for (version, longest, time, caveat) in [
+        (2.0, 2.5, "1.5", ""),
+        (2.1, 2.5, "2.0", reason),
+        (2.1, 1.5, "1.5", ""),
+    ] {
+        let weapon = vec![
+            ("InfiniteAmmo?", flag(false)),
+            ("AmmoCount", number(5.6)),
+            ("ReloadTime", number(1.5)),
+            ("ReloadTimeMax", number(longest)),
+            ("GameVersion", number(version)),
+            ("EnableRecoil?", flag(true)),
+        ];
+        let new = convert(&[], &[("LG.weap", weapon)]);
+        let expected = [("MagazineMax", "6"), ("ReloadTimeFromEmpty", time)];
+        new.assert_profile("Weapon", "LG", &expected);
+        let outcome = if caveat.is_empty() {
+            Outcome::Converted
+        } else {
+            Outcome::Approximated
+        };
+        new.assert_source("LG.weap", outcome, caveat);
+    }
+}
+
 /// A bot with a single distance never crosses it, and one that stops at once
 /// when it is back stays there. Without a search for walls, the game does not
 /// look at the distance.
@@ -843,10 +901,11 @@ fn distances_are_kept() {
     let single = [("DistanceFromPlayerMin", number(700.0))];
     let stops = [("AvoidRepeatingDodgeDirections", flag(true))];
     let blind = [("DisableWallDetection?", flag(true))];
-    for (changes, pattern, min, max) in [
-        (&single[..], &[][..], "700.0", "700.0"),
-        (&[], &stops, "400.0", "700.0"),
-        (&blind, &[], "0.0", "100000.0"),
+    let random = (Outcome::Approximated, "at random");
+    for (changes, pattern, min, max, (outcome, reason)) in [
+        (&single[..], &[][..], "700.0", "700.0", random),
+        (&[], &stops, "400.0", "700.0", (Outcome::Converted, "")),
+        (&blind, &[], "0.0", "100000.0", random),
     ] {
         let new = convert_keeper(changes, pattern);
         let expected = [
@@ -855,7 +914,7 @@ fn distances_are_kept() {
             ("ToggleForwardBack", "false"),
         ];
         new.assert_profile("Dodge", "Slow", &expected);
-        new.assert_source("Slow.lmp", Outcome::Converted, "");
+        new.assert_source("Slow.lmp", outcome, reason);
     }
 }
 
@@ -1050,8 +1109,11 @@ fn convert_jumper(bot: &[Named], pattern: &[Named]) -> New {
         ("JumpVelocity", number(230.0)),
     ];
     let bot = change(change(moving(&["Slow"]), &jumper), bot);
-    let pattern = change(vec![("CanJump?", flag(true))], pattern);
-    convert(&[], &[("A.bot", bot), ("Slow.lmp", pattern)])
+    let jumps = vec![
+        ("CanJump?", flag(true)),
+        ("AvoidRepeatingDodgeDirections", flag(true)),
+    ];
+    convert(&[], &[("A.bot", bot), ("Slow.lmp", change(jumps, pattern))])
 }
 
 /// Returns the records of the event with a number, which makes a bot jump.

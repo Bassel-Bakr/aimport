@@ -21,6 +21,9 @@ pub(super) const PROJECTILE_RADIUS: f64 = 50.0;
 /// Damage of a weapon without a file, which is the health of a new bot.
 const PLAIN_DAMAGE: f64 = 100.0;
 
+/// Version of a weapon from which it takes another time to reload each time, as files store it.
+const RELOAD_RANGE: f64 = 2.1_f32 as f64;
+
 /// Records of a character that the model has no place for.
 const CHARACTER_LOSSES: Losses = &[
     ("the player's leaps are not converted yet", &["EnableLeap?"]),
@@ -129,15 +132,16 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         caveats.push("it does not shoot several times for a click yet");
     }
     let magazine = (!profile.flag("InfiniteAmmo?")).then(|| magazine(profile));
+    let reload = reload_time(profile);
+    if magazine.is_some() && reload.min != reload.max {
+        caveats.push("it takes another time to reload each time in Aimbeast");
+    }
     let spread = Spread {
         standing: profile.number("Spread") / SPREAD_PER_DEGREE,
         moving: profile.number("SpreadMoving") / SPREAD_PER_DEGREE,
     };
     caveats.extend(spread_caveat(profile, stances));
     let recoil = profile.flag("EnableRecoil?").then(|| recoil(profile));
-    if recoil.is_some() {
-        caveats.push("the strength of the recoil is an estimate");
-    }
     let knockback = knockback(profile);
     let is_explosive = is_projectile && profile.number("ProjectileSplashRange") > 0.0;
     if is_explosive && knockback.is_some() && profile.flag("ProjectileScaleKnockbackForce?") {
@@ -232,7 +236,7 @@ fn spread_caveat(profile: &Profile, stances: Stances) -> Option<&'static str> {
 
 /// Reads the magazine. A hit or a kill may fill all of it again, or put back some bullets.
 fn magazine(profile: &Profile) -> Magazine {
-    let shots = profile.number("AmmoCount").floor().max(1.0);
+    let shots = profile.number("AmmoCount").round().max(1.0);
     let [shots_per_hit, shots_per_kill] = REFILLS.map(|[switch, amount]| {
         if profile.flag(switch) {
             shots
@@ -242,10 +246,21 @@ fn magazine(profile: &Profile) -> Magazine {
     });
     Magazine {
         shots,
-        reload_time: profile.number("ReloadTime"),
+        reload_time: reload_time(profile).mean(),
         shots_per_hit,
         shots_per_kill,
     }
+}
+
+/// Reads how long it takes to reload. Older weapons always take the shortest time.
+fn reload_time(profile: &Profile) -> Range {
+    let is_range = profile.number("GameVersion") >= RELOAD_RANGE;
+    let max = if is_range {
+        "ReloadTimeMax"
+    } else {
+        "ReloadTime"
+    };
+    profile.range("ReloadTime", max)
 }
 
 /// Reads the recoil.

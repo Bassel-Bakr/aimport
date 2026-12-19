@@ -342,11 +342,18 @@ fn distance(bot: &Profile) -> Option<Range> {
 /// chooses to go nowhere, which never ends because it takes no time.
 fn stops_in_its_distance(profile: &Profile) -> bool {
     let takes_time = |key| profile.number(key) > 0.0;
-    profile.flag("AvoidRepeatingDodgeDirections")
+    avoids_repeating(profile)
         && !profile.flag("ForcedFB?")
         && !["ForwardMaxTime", "BackMaxTime"]
             .into_iter()
             .any(takes_time)
+}
+
+/// Tells whether a bot never takes the same direction twice in a row. The game has the switch for
+/// that off if a file from before lacks it.
+fn avoids_repeating(profile: &Profile) -> bool {
+    let key = "AvoidRepeatingDodgeDirections";
+    (profile.is_plain() || profile.value(key).is_some()) && profile.flag(key)
 }
 
 /// Lets a bot move from one end of its distance to the other and back, which it
@@ -387,7 +394,8 @@ fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern>
             if is_used { time } else { Range::default() }
         };
         let times = [time(there), time(back)];
-        if times.iter().all(|time| time.max > 0.0) && !profile.flag(forced) {
+        let is_sure = profile.flag(forced) && avoids_repeating(profile);
+        if times.iter().all(|time| time.max > 0.0) && !is_sure {
             caveats.push(RANDOM_DIRECTION);
         }
         if times.iter().all(|time| time.max == 0.0) {

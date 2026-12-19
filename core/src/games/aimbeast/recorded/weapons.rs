@@ -97,12 +97,6 @@ fn shots(weapon: &Weapon, mouse: Mouse) -> Vec<f64> {
     found
 }
 
-/// Tells whether a weapon shoots more than twice in a row of the table about that, so that it has
-/// reloaded.
-fn shoots_often(row: &Row) -> bool {
-    row.text("times of the shots").split(' ').count() > 2
-}
-
 /// A weapon shoots and reloads at the same times.
 #[test]
 fn weapons_shoot_at_the_same_times() {
@@ -115,28 +109,7 @@ fn weapons_shoot_at_the_same_times() {
         "ReloadTimeMax",
         "GameVersion",
     ];
-    let known = [
-        Known {
-            reason: "aimport does not round the number of shots",
-            has: |row| {
-                shoots_often(row)
-                    && row.number("AmmoCount") == 2.5
-                    && row.number("FireRate") == 600.0
-            },
-        },
-        Known {
-            reason: "aimport does not know the longest time to reload",
-            has: |row| {
-                let ends = ["ReloadTime", "ReloadTimeMax"].map(|name| row.number(name));
-                let is_fast =
-                    row.number("FireRate") == 600.0 && row.text("WeaponCategory") == "FULL AUTO";
-                row.number("GameVersion") >= 2.1
-                    && ends[0] != ends[1]
-                    && (is_fast || shoots_often(row))
-            },
-        },
-    ];
-    Table::read("aimbeast/shots").check(&known, 0, |row| {
+    Table::read("aimbeast/shots").check(&[], 0, |row| {
         let weapon = read_weapon(row.records(&WEAPON, &settings)).value;
         let found = shots(&weapon, Mouse::read(row.text("the mouse is")));
         let times = row.text("times of the shots").split(' ');

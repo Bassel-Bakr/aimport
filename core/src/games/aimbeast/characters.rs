@@ -178,7 +178,7 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
             ),
         ]);
     }
-    records.extend(aim_records(weapon, reasons));
+    records.extend(aim_records(weapon));
     records
 }
 
@@ -206,7 +206,7 @@ fn magazine_records(magazine: Magazine, reasons: &mut Vec<&'static str>) -> Vec<
 }
 
 /// Returns the records for the spread and the recoil of a weapon that has any.
-fn aim_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+fn aim_records(weapon: &Weapon) -> Vec<NamedValue> {
     let mut records = Vec::new();
     if weapon.spread.standing > 0.0 || weapon.spread.moving > 0.0 {
         let spread = |degrees: f64| number(degrees * SPREAD_PER_DEGREE);
@@ -219,7 +219,6 @@ fn aim_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedVal
         ]);
     }
     if let Some(recoil) = weapon.recoil {
-        reasons.push("the strength of the recoil is an estimate");
         records.extend([
             ("EnableRecoil?", Value::Bool(true)),
             ("MinRecoilVerticalStrength", number(recoil.up.min)),
