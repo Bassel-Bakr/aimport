@@ -8,6 +8,10 @@
 //! | by a chance p, and must be released before the next jump | 3m | 3p(1 - p) |
 //! | by a chance p, and the bot jumps at each landing meanwhile | m(1 - p) | p |
 //! | in turns with another key | 2m, with two pauses | 1 |
+//!
+//! That is for a bot that keeps its movement profile. If it changes it, the model decides about the
+//! key at once. In the game, the bot first waits for the whole time after a change, and never jumps
+//! if the next one comes before. So [`tries_in`] fits the time into that of the profile.
 
 use super::SHORTEST_JUMP;
 use super::events::NewEvent;
@@ -15,7 +19,9 @@ use super::read::{Event, take};
 use crate::games::aimbeast::files::Profile;
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::parts::{NamedValue, number, text};
-use crate::model::profiles::{AirJumps, Held, Jetpack, Jumps, Movement, Range};
+use crate::model::profiles::{
+    AirJumps, Bot, Held, Jetpack, Jumps, Movement, Pattern, Range, Stay, stay,
+};
 
 /// Number of jumps in the air from which on a bot never runs out of them. No known file has
 /// a number between 10 and 1000.
@@ -194,13 +200,14 @@ fn first_chance(held: Held) -> f64 {
     }
 }
 
-/// Returns the records of a movement profile for its jumps.
-pub(super) fn pattern_records(jumps: Jumps, movement: &Movement) -> Vec<NamedValue> {
-    if Way::new(movement) != Way::Tries {
+/// Returns the records of a movement profile of a bot for its jumps.
+pub(super) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
+    let movement = &bot.character.movement;
+    let tries = tries(pattern, bot).filter(|_| Way::new(movement) == Way::Tries);
+    let Some([timer, chance]) = tries else {
         return Vec::new();
-    }
+    };
     let count = movement.air_jumps.map_or(0, |air| air.count);
-    let [timer, chance] = tries(jumps, must_release(movement));
     vec![
         ("CanJump?", Value::Bool(true)),
         ("JumpTimer", number(timer)),
@@ -214,22 +221,74 @@ fn must_release(movement: &Movement) -> bool {
     movement.air_jumps.is_some_and(|air| air.count > 0) || !movement.keeps_jumping
 }
 
-/// Returns how much of its time a bot that falls and uses its jump key is in the air. Without
+/// Returns how much of its time a bot that falls is in the air with a movement profile. Without
 /// a jetpack, a try to jump only counts after it has landed. Jumps in the air would make that
 /// time a bit longer.
-pub(super) fn time_in_air(jumps: Jumps, movement: &Movement) -> f64 {
+pub(super) fn time_in_air(pattern: &Pattern, bot: &Bot) -> f64 {
+    let movement = &bot.character.movement;
+    let Some([timer, chance]) = tries(pattern, bot) else {
+        return 0.0;
+    };
     if movement.jetpack.is_some() {
         return WITH_JETPACK;
     }
-    let [timer, chance] = tries(jumps, must_release(movement));
     let time = 2.0 * movement.jump_speed / (movement.gravity * GRAVITY);
     let missed = (time / timer).ceil().max(1.0) - 1.0;
     time / (timer * (missed + chance.recip()))
 }
 
-/// Returns the time between two tries to jump, and the chance of each. If that time would be
-/// too short for the game, a longer one has the chance of all tries in it.
-fn tries(Jumps { interval, held }: Jumps, must_release: bool) -> [f64; 2] {
+/// Returns the time between two tries of a bot to jump with a movement profile, and the chance of
+/// each. One that jumps at each landing does so however long it keeps the profile.
+fn tries(pattern: &Pattern, bot: &Bot) -> Option<[f64; 2]> {
+    let jumps = pattern.jumps?;
+    let must_release = must_release(&bot.character.movement);
+    let is_always = jumps.held == Held::ByChance(1.0) && !must_release;
+    let stay = stay(&bot.patterns, bot.pattern_time, pattern).filter(|_| !is_always);
+    Some(match stay {
+        Some(stay) => tries_in(stay, jumps, must_release),
+        None => endless_tries(jumps, must_release),
+    })
+}
+
+/// Returns the time between two tries of a bot to jump, and the chance of each, if it only keeps
+/// its movement profile for some time. That is a number of whole times and a half one, so on
+/// average as many tries happen until the next profile, whether that comes early or late. There
+/// are at least as many as [`endless_tries`] would have, and more if the chance would be too high.
+///
+/// The model decides about the key at each change of the profile and after each interval. Since
+/// that cuts an interval short, a change adds half a decision. The first one only leads to a jump
+/// if the key was up with the profile before.
+fn tries_in(stay: Stay, Jumps { interval, held }: Jumps, must_release: bool) -> [f64; 2] {
+    let Stay { time, changes, .. } = stay;
+    let time = time.mean();
+    let decisions = |interval: f64| (time / interval.max(ROUNDING) + changes / 2.0).max(changes);
+    let [tries, jumps] = match held {
+        Held::InTurns { pause } => {
+            let tries = decisions(2.0 * (interval.mean() + pause.mean()));
+            return [(time / (tries + 0.5)).max(SHORTEST_JUMP), 1.0];
+        }
+        Held::ByChance(chance) if must_release => {
+            let decisions = decisions(interval.mean());
+            let is_up = changes * (1.0 - stay.held) + (decisions - changes) * (1.0 - chance);
+            [
+                (decisions / INTERVALS).max(chance * is_up / MOST),
+                chance * is_up,
+            ]
+        }
+        Held::ByChance(chance) => {
+            let tries = decisions(interval.mean()) / (1.0 - chance);
+            [tries, tries * chance]
+        }
+    };
+    let most = time / SHORTEST_JUMP - 0.5;
+    let tries = (tries - ROUNDING).ceil().min(most).max(1.0);
+    [time / (tries + 0.5), (jumps / tries).min(ALMOST_SURE)]
+}
+
+/// Returns the time between two tries to jump, and the chance of each, for a bot that keeps its
+/// movement profile. If that time would be too short for the game, a longer one has the chance of
+/// all tries in it.
+fn endless_tries(Jumps { interval, held }: Jumps, must_release: bool) -> [f64; 2] {
     let time = interval.mean();
     let [time, chance] = match held {
         Held::InTurns { pause } => [2.0 * (time + pause.mean()), 1.0],
@@ -321,6 +380,9 @@ pub(super) struct Tries {
     chance: f64,
     /// How many jumps the bot has in the air until it lands.
     air_jumps: u32,
+    /// Time until the bot swaps its movement profile, if it does. Then the first try needs the
+    /// whole time again.
+    pub swap_time: Option<Range>,
 }
 
 impl Tries {
@@ -330,6 +392,7 @@ impl Tries {
             timer: profile.number("JumpTimer"),
             chance: profile.number("JumpChance").min(1.0),
             air_jumps: (profile.number("JumpMaxCount") as u32).saturating_sub(1),
+            swap_time: None,
         })
     }
 
@@ -345,30 +408,31 @@ impl Tries {
         self.air_jumps == 0 && self.chance > MOST && self.is_shortest() == (self.chance == 1.0)
     }
 
-    /// Returns when a bot that jumps as often holds its key.
-    fn jumps(self, keeps_jumping: bool) -> Jumps {
-        let [time, chance] = if self.chance == 1.0 && !self.keeps_jumping() {
-            return self.turns();
-        } else if self.chance == 1.0 {
+    /// Returns when a bot that jumps as often holds its key, if it keeps its movement profile like
+    /// this or for good.
+    fn jumps(self, keeps_jumping: bool, stay: Option<Stay>) -> Jumps {
+        let is_always = self.chance == 1.0 && self.keeps_jumping();
+        let [time, chance] = if self.chance == 1.0 {
             [self.timer, 1.0]
         } else if keeps_jumping {
             [self.timer / (1.0 - self.chance), self.chance]
         } else {
             self.presses()
         };
+        let stay = stay.zip(self.swap_time).filter(|_| !is_always);
+        let [time, part] = stay.map_or([time, 1.0], |(stay, swap_time)| {
+            let part = whole_times(swap_time, self.timer) * self.timer / swap_time.mean();
+            interval_in(stay, time / part)
+        });
+        let (time, held) = if self.chance == 1.0 && !is_always && part > 0.0 {
+            let pause = Range::default();
+            (time / 2.0, Held::InTurns { pause })
+        } else {
+            (time, Held::ByChance(chance * part))
+        };
         Jumps {
             interval: Range::new(time, time),
-            held: Held::ByChance(chance),
-        }
-    }
-
-    /// Returns when a bot that is sure to jump after each time holds its key.
-    fn turns(self) -> Jumps {
-        let time = self.timer / 2.0;
-        let pause = Range::default();
-        Jumps {
-            interval: Range::new(time, time),
-            held: Held::InTurns { pause },
+            held,
         }
     }
 
@@ -387,10 +451,36 @@ impl Tries {
     }
 }
 
+/// Returns the interval of a bot that only keeps its movement profile for some time, from the one
+/// that leads to as many jumps if it keeps it for good, and the factor of its chance. This is the
+/// way back of [`tries_in`]. Each change of the profile has a decision, even if that is too many.
+fn interval_in(Stay { time, changes, .. }: Stay, endless: f64) -> [f64; 2] {
+    let decisions = time.mean() / endless;
+    if !decisions.is_normal() {
+        return [0.0; 2];
+    }
+    let most = decisions.max(changes);
+    [time.mean() / (most - changes / 2.0), decisions / most]
+}
+
+/// Returns how many whole times fit into one from a range on average.
+fn whole_times(range: Range, time: f64) -> f64 {
+    let sum = |end: f64| {
+        let count = (end / time).floor();
+        count * (end - time * (count + 1.0) / 2.0)
+    };
+    if range.max - range.min > ROUNDING {
+        (sum(range.max) - sum(range.min)) / (range.max - range.min)
+    } else {
+        (range.max / time).floor()
+    }
+}
+
 /// Reads when a bot holds its jump key with each movement profile, and adds to its movement
 /// how it jumps. The events that belong to that are taken out of the list.
 pub(super) fn read(
     tries: &[Option<Tries>],
+    stays: &[Option<Stay>],
     events: &mut Vec<Event>,
     movement: &mut Movement,
     caveats: &mut Vec<&'static str>,
@@ -414,7 +504,8 @@ pub(super) fn read(
         movement.jump_speed = power;
     }
     let keeps_jumping = movement.keeps_jumping;
-    let jumps = tries.iter().map(|it| Some((*it)?.jumps(keeps_jumping)));
+    let jumps = tries.iter().zip(stays);
+    let jumps = jumps.map(|(it, stay)| Some((*it)?.jumps(keeps_jumping, *stay)));
     let mut jumps: Vec<_> = jumps.collect();
     if !keeps_jumping {
         read_start(&mut jumps, events, speed, most > 0);

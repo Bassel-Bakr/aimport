@@ -419,8 +419,40 @@ pub enum Change {
     Unfollow,
 }
 
+/// How a bot keeps one of its several patterns each time that it takes it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stay {
+    /// Time until it takes the next one.
+    pub time: Range,
+    /// How often it has another pattern before, from 0 to 1. It may also take the same one again.
+    pub changes: f64,
+    /// Chance that it holds its jump key at the end of another pattern.
+    pub held: f64,
+}
+
+/// Returns how a bot keeps one of these patterns, with the usual time for those that have none. It
+/// keeps its only one for good, and also one whose time is 0.
+pub fn stay(patterns: &[Sourced<Pattern>], usual: Range, pattern: &Pattern) -> Option<Stay> {
+    let all = patterns.iter().map(|other| &other.value);
+    let total: f64 = all.clone().map(|other| other.weight).sum();
+    let others = all.filter(|other| other.name != pattern.name);
+    let held = others.map(|other| {
+        let jumps = other.jumps;
+        let held = jumps.map_or(0.0, |jumps| jumps.held.share(jumps.interval));
+        (held, other.weight)
+    });
+    let held: Vec<_> = held.collect();
+    let weight: f64 = held.iter().map(|(_, weight)| weight).sum();
+    let time = pattern.time.unwrap_or(usual);
+    (patterns.len() > 1 && time.max > 0.0).then(|| Stay {
+        time,
+        changes: weight / total,
+        held: weighted_mean(&held).unwrap_or_default(),
+    })
+}
+
 /// How a bot uses its jump key, which is also the one of a jetpack. It holds the key for whole
-/// intervals, of which the first one starts when it appears.
+/// intervals, of which the first one starts when it appears or takes the pattern after another one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Jumps {
     /// Length of an interval.
@@ -446,14 +478,7 @@ pub struct Crouching {
 impl Crouching {
     /// Returns how much of its time the bot crouches.
     pub fn share(&self) -> f64 {
-        match self.held {
-            Held::ByChance(chance) => chance,
-            Held::InTurns { pause } => {
-                let time = self.interval.mean();
-                let round = 2.0 * (time + pause.mean());
-                if round > 0.0 { time / round } else { 0.0 }
-            }
-        }
+        self.held.share(self.interval)
     }
 }
 
@@ -468,6 +493,20 @@ pub enum Held {
         /// Time without any key after each interval.
         pause: Range,
     },
+}
+
+impl Held {
+    /// Returns for how much of its time a bot holds the key, if it does so for such intervals.
+    fn share(self, interval: Range) -> f64 {
+        match self {
+            Self::ByChance(chance) => chance,
+            Self::InTurns { pause } => {
+                let time = interval.mean();
+                let round = 2.0 * (time + pause.mean());
+                if round > 0.0 { time / round } else { 0.0 }
+            }
+        }
+    }
 }
 
 /// A weapon of the player.

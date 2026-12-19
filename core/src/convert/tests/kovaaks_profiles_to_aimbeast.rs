@@ -967,6 +967,44 @@ fn tries_to_jump_are_converted() {
     }
 }
 
+/// A bot that soon changes its movement profile tries to jump as often as it presses its key
+/// before that: a number of whole times and a half one fit into the time of the profile. Each
+/// change also decides about the key, which must be up before. The other profile comes before in 3
+/// of 4 cases.
+#[test]
+fn tries_to_jump_fit_into_short_profiles() {
+    let key = |chance: f64, [least, most]: [f64; 2]| {
+        format!("JumpFrequency={chance}\nMinJumpTime={least}\nMaxJumpTime={most}")
+    };
+    let short = |chance, interval| {
+        let key = key(chance, interval);
+        format!("{key}\nMinProfileChangeTime=0.2\nMaxProfileChangeTime=0.6")
+    };
+    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=1.5\n\
+                 UpDownSwapPauseMinTime=0.25\nUpDownSwapPauseMaxTime=0.25";
+    let slow = key(0.5, [0.5, 1.5]);
+    for (body, first, second, timer, chance) in [
+        ("", slow.clone(), 0.0, 0.8, 0.390_625),
+        ("CanPogoJump=true", slow.clone(), 0.0, 2.0 / 5.5, 0.475),
+        ("CanPogoJump=true", key(1.0, [0.5, 1.5]), 0.0, 0.05, 1.0),
+        ("", short(0.6, [0.5, 1.5]), 0.2, 0.4 / 1.5, 0.366),
+        ("", short(0.5, [0.01, 0.01]), 0.0, 0.05, 0.9999),
+        ("", key(1.0, [5.0, 5.0]), 0.5, 2.0 / 1.5, 0.375),
+        ("", turns.to_owned(), 0.0, 1.194_029_8, 1.0),
+    ] {
+        let second = key(second, [0.5, 1.5]);
+        let sections = two_movement_profiles([&first, &second]);
+        let body = format!("MainBBType=Cuboid\nJumpVelocity=500\n{body}");
+        let files = convert("", &with(&sections, "Body", &body));
+        let expected = [
+            ("CanJump?", flag(true)),
+            ("JumpTimer", float(timer)),
+            ("JumpChance", float(chance)),
+        ];
+        files.assert_records("Box - Dodge.lmp", &expected);
+    }
+}
+
 /// A bot that never lets go of its jump key only jumps once, when it appears. One without
 /// weight never stands on the ground, so it does not jump at all.
 #[test]

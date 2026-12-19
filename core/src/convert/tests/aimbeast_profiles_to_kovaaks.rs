@@ -1116,6 +1116,80 @@ fn sure_jumps_are_converted() {
     }
 }
 
+/// A bot that soon swaps its movement profile tries to jump less often than its timer says,
+/// because that starts anew. It presses its key as often, also at each change of the profile,
+/// and never if the profile always ends before the first try.
+#[test]
+fn jumps_with_short_profiles_are_converted() {
+    let convert_swapping = |timer, chance, [least, most]: [f32; 2]| {
+        let bot = [
+            ("JumpVelocity", number(230.0)),
+            ("SwapProfileTimeMin", number(least)),
+            ("SwapProfileTimeMax", number(most)),
+        ];
+        let pattern = vec![
+            ("CanJump?", flag(true)),
+            ("JumpTimer", number(timer)),
+            ("JumpChance", number(chance)),
+        ];
+        let bot = change(moving(&["Slow", "Fast"]), &bot);
+        convert(
+            &[],
+            &[("A.bot", bot), ("Slow.lmp", pattern), ("Fast.lmp", vec![])],
+        )
+    };
+    for (timer, chance, times, interval, expected) in [
+        (0.8, 0.48, [1.0, 3.0], 2.0 / 5.75, 0.2),
+        (0.4, 0.48, [1.0, 1.0], 1.0 / 5.75, 0.2),
+        (2.5, 0.48, [1.0, 3.0], 4.0, 0.2),
+        (2.8, 0.48, [1.0, 3.0], 8.0, 0.12),
+    ] {
+        let new = convert_swapping(timer, chance, times);
+        let expected = [
+            ("MinJumpTime", interval),
+            ("MaxJumpTime", interval),
+            ("JumpFrequency", expected),
+        ];
+        assert_numbers(&new, "Dodge", "Slow", &expected);
+    }
+    let new = convert_swapping(4.0, 0.48, [1.0, 3.0]);
+    assert_numbers(&new, "Dodge", "Slow", &[("JumpFrequency", 0.0)]);
+    let new = convert_swapping(1.0, 1.0, [1.0, 3.0]);
+    new.assert_profile("Dodge", "Slow", &[("AlterateJumpCrouchInput", "true")]);
+    assert_numbers(&new, "Dodge", "Slow", &[("ToggleUpDownMinTime", 0.8)]);
+}
+
+/// A bot that first finishes its way keeps its directions for longer, but its time until the next
+/// try to jump starts anew at the swap. So it loses as many tries as one that does not finish.
+#[test]
+fn jumps_of_bots_that_finish_their_way_are_converted() {
+    let bot = [
+        ("JumpVelocity", number(230.0)),
+        ("SwapProfileTimeMin", number(1.0)),
+        ("SwapProfileTimeMax", number(3.0)),
+        ("FinishDodgeBeforeSwap?", flag(true)),
+    ];
+    let jumps = [
+        ("CanJump?", flag(true)),
+        ("JumpTimer", number(0.8)),
+        ("JumpChance", number(0.48)),
+    ];
+    let way = strafes([100.0, 100.0], [100.0, 100.0]);
+    let files = [
+        ("A.bot", change(moving(&["Slow", "Fast"]), &bot)),
+        ("Slow.lmp", change(way.clone(), &jumps)),
+        ("Fast.lmp", way),
+    ];
+    let new = convert(&[], &files);
+    let interval = 100.0 / 299.75;
+    let expected = [
+        ("MinJumpTime", interval),
+        ("MaxJumpTime", interval),
+        ("JumpFrequency", 0.2),
+    ];
+    assert_numbers(&new, "Dodge", "Slow", &expected);
+}
+
 /// Asserts that two numbers are almost the same.
 #[track_caller]
 fn assert_near(found: &str, expected: &str) {

@@ -126,7 +126,8 @@ pub(super) fn write(
     }
     for (pattern, [profile, weight, has_time, min, max]) in patterns.iter().zip(PROFILES) {
         let mut reasons = vec!["Aimbeast may choose directions and pauses in another way"];
-        let mut changes = pattern_records(&pattern.value, movement);
+        let mut changes = pattern_records(&pattern.value);
+        changes.extend(jumps::pattern_records(&pattern.value, bot));
         changes.extend(crouching::records(&pattern.value, bot, &mut reasons));
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
@@ -194,8 +195,7 @@ pub(super) fn time_in_air(bot: &Bot) -> f64 {
         return 1.0;
     }
     let shares = bot.patterns.iter().map(|pattern| {
-        let jumps = pattern.value.jumps;
-        let share = jumps.map_or(0.0, |jumps| jumps::time_in_air(jumps, movement));
+        let share = jumps::time_in_air(&pattern.value, bot);
         (share, bot.share(&pattern.value))
     });
     weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default()
@@ -374,12 +374,12 @@ fn is_forced(pattern: &Pattern) -> bool {
     pattern.forward.is_some() || pattern.distance.is_some_and(is_single)
 }
 
-/// Returns the records of a movement profile.
-fn pattern_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
+/// Returns the records of a movement profile for its directions.
+fn pattern_records(pattern: &Pattern) -> Vec<NamedValue> {
     let sideways = pattern.sideways.unwrap_or_default();
     let forward = pattern.forward.unwrap_or_default();
     let weight = |on: bool| number(f64::from(on));
-    let mut records = vec![
+    vec![
         ("LeftWeight", weight(pattern.sideways.is_some())),
         ("RightWeight", weight(pattern.sideways.is_some())),
         ("ForwardWeight", weight(pattern.forward.is_some())),
@@ -394,9 +394,5 @@ fn pattern_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
         ("BackMaxTime", number(forward.back.max)),
         ("ForcedLR?", Value::Bool(pattern.sideways.is_some())),
         ("ForcedFB?", Value::Bool(is_forced(pattern))),
-    ];
-    if let Some(jumps) = pattern.jumps {
-        records.extend(jumps::pattern_records(jumps, movement));
-    }
-    records
+    ]
 }

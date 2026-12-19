@@ -15,7 +15,7 @@ use aimport_core::games::aimbeast::format::{
 };
 use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
 use aimport_core::games::kovaaks::format::{Document, Line, Map, Section, decode_text};
-use aimport_core::games::{FileName, GAMES, Game, NewScenario, find, find_nothing};
+use aimport_core::games::{FileName, FindFile, GAMES, Game, NewScenario, find, find_nothing};
 use aimport_core::report::Report;
 
 mod aimbeast_map;
@@ -299,7 +299,13 @@ fn check_conversion(
     let start = starts::compare(&scenarios[0], &scenarios[1]).transpose();
     let start = start?.map(|start| format!("Start: the player {start}"));
     let found = found.into_iter().chain(start).chain(trip.differences());
-    let felt = feel::judge(&scenarios[0], &scenarios[1], &report);
+    let new_files = common::find_in(&new);
+    let files: [Option<FindFile>; 2] = if target.extension() == SCENARIO.extension {
+        [None, Some(&new_files)]
+    } else {
+        [Some(&find_file), None]
+    };
+    let felt = feel::judge([&scenarios[0], &scenarios[1]], files, &report);
     if let Some(lost) = felt.iter().find(|it| !it.is_explained) {
         return Err(format!("the report has no reason for the {lost}"));
     }

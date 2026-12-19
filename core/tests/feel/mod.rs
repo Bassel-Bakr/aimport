@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use aimport_core::games::FindFile;
 use aimport_core::model::map::{Area, Map};
 use aimport_core::model::profiles::{Bot, Pattern};
 use aimport_core::model::space::Point;
@@ -11,6 +12,8 @@ use aimport_core::model::{BotKind, Scenario};
 use aimport_core::report::Report;
 
 use crate::{drift, starts};
+
+mod jumps;
 
 /// Largest difference that nobody notices, as a share of the larger number. People tell lengths
 /// apart from about 3% on and speeds and times from about 5%, if they compare them side by side.
@@ -117,6 +120,12 @@ const MEAN_SPEED: Kind = Kind {
     words: &["every direction", "at most 10"],
 };
 
+/// Jumps of a target in each minute, with the timers that the files have.
+const JUMPS: Kind = Kind {
+    name: "jumps of a target per minute",
+    words: &["at most 10"],
+};
+
 /// Hits that a target survives, and the last one. They are endless if nothing kills it.
 const HITS: Kind = Kind {
     name: "hits to kill",
@@ -165,8 +174,13 @@ impl fmt::Display for Difference {
     }
 }
 
-/// Lists what a player notices about a conversion, with the largest difference of each kind.
-pub fn judge(before: &Scenario, after: &Scenario, report: &Report) -> Vec<Difference> {
+/// Lists what a player notices about a conversion, with the largest difference of each kind. The
+/// one of both scenarios that is for Aimbeast has the files that it needs.
+pub fn judge(
+    [before, after]: [&Scenario; 2],
+    files: [Option<FindFile>; 2],
+    report: &Report,
+) -> Vec<Difference> {
     let eyes = starts::eyes(before, after).unwrap_or_default();
     let level = Point::new(eyes[1].x, eyes[1].y, eyes[0].z);
     let shared = shared_sources(before);
@@ -181,8 +195,8 @@ pub fn judge(before: &Scenario, after: &Scenario, report: &Report) -> Vec<Differ
         let ways = drift::ways(&bot.value, false);
         let facts = match find(after, &kind.name) {
             Some((name, other)) => [
-                target(before, [eyes[0]; 2], &kind.name, &bot.value, ways),
-                target(after, [eyes[1], level], name, other, ways),
+                target(before, files[0], [eyes[0]; 2], &kind.name, &bot.value, ways),
+                target(after, files[1], [eyes[1], level], name, other, ways),
             ],
             None => [1.0, 0.0].map(|count| vec![(COUNT, count)]),
         };
@@ -282,9 +296,11 @@ fn session(scenario: &Scenario, eyes: Point) -> Vec<Fact> {
 }
 
 /// Lists what a player notices about a target, for the directions that it takes in the source.
-/// The second place of the eyes is at the same height for the source and the conversion.
+/// The second place of the eyes is at the same height for the source and the conversion. Only a
+/// scenario for Aimbeast has files.
 fn target(
     scenario: &Scenario,
+    files: Option<FindFile>,
     [eyes, level_eyes]: [Point; 2],
     name: &str,
     bot: &Bot,
@@ -305,6 +321,10 @@ fn target(
         (SIZE, angle(hitbox.radius)),
         (SIZE, angle(hitbox.height / 2.0)),
         (HITS, hits(scenario, bot)),
+        (
+            JUMPS,
+            jumps::per_minute(name, bot, files) * scenario.time_scale.value,
+        ),
     ];
     let crouches = bot.patterns.iter().filter_map(|it| it.value.crouching);
     let lowest = crouches.clone().map(|it| it.height).fold(1.0, f64::min);

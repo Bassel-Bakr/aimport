@@ -10,7 +10,7 @@ use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
 use crate::games::aimbeast::schema::{MOVEMENT, RECORDING};
 use crate::model::Sourced;
 use crate::model::profiles::{
-    Directions, Flight, Held, Hitbox, Jetpack, Jumps, Movement, Pattern, Range, Swing,
+    Directions, Flight, Held, Hitbox, Jetpack, Jumps, Movement, Pattern, Range, Swing, stay,
 };
 
 /// Acceleration of bots that events move up and down.
@@ -108,7 +108,10 @@ pub(in crate::games::aimbeast) fn read(
     let mut events = events(bot);
     let key = jumps::read_key(bot, &tries, &mut events, movement);
     let jets = key.or_else(|| jetpack(bot, movement, caveats));
-    let own_jumps = jumps::read(&tries, &mut events, movement, caveats);
+    let stays = found.patterns.iter();
+    let stays = stays.map(|pattern| stay(&found.patterns, found.time, &pattern.value));
+    let stays: Vec<_> = stays.collect();
+    let own_jumps = jumps::read(&tries, &stays, &mut events, movement, caveats);
     found.waits = waiting::read(&mut events);
     reactions::read(&mut events, &mut found.patterns);
     let vertical = vertical(bot, movement, &events, files, caveats);
@@ -216,6 +219,11 @@ fn profiles(
         add_swap_caveats(bot, swaps, in_order, caveats);
     }
     let time = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax");
+    for (tries, pattern) in tries.iter_mut().zip(&patterns) {
+        if let Some(tries) = tries.as_mut().filter(|_| swaps) {
+            tries.swap_time = Some(pattern.value.time.unwrap_or(time));
+        }
+    }
     let found = Read {
         time: if turns {
             time
