@@ -8,8 +8,9 @@ use super::format::{Line, Section};
 use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
 use super::read::split_extension;
 use crate::model::profiles::{
-    Bot, Character, Directions, FARTHEST, Falloff, Flight, Head, Hitbox, Jetpack, Jumps, Magazine,
-    Movement, Pattern, Player, Projectile, Push, Range, Recoil, Shape, Spread, Swing, Weapon,
+    AirJumps, Bot, Character, Directions, FARTHEST, Falloff, Flight, Head, Held, Hitbox, Jetpack,
+    Jumps, Magazine, Movement, Pattern, Player, Projectile, Push, Range, Recoil, Shape, Spread,
+    Swing, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -492,10 +493,16 @@ fn hitbox(profile: &Settings) -> Hitbox {
     }
 }
 
-/// Reads how a character moves.
+/// Reads how a character moves. One that cannot jump off the ground has no jumps in the air
+/// either.
 fn movement(profile: &Settings) -> Movement {
     let number = |key| profile.number(key).unwrap_or_default();
     let old_jump = profile.number("JumpVelocity");
+    let jump_speed = old_jump.unwrap_or_else(|| number("JumpVelocityMax"));
+    let air_jumps = AirJumps {
+        count: number("AirJumpCount") as u32,
+        speed: number("AirJumpVelocity"),
+    };
     Movement {
         speed: number("MaxSpeed"),
         directions: directions(profile),
@@ -506,7 +513,9 @@ fn movement(profile: &Settings) -> Movement {
         braking_deceleration: number("BrakingDeceleration"),
         air_control: number("AirControl"),
         gravity: number("Gravity"),
-        jump_speed: old_jump.unwrap_or_else(|| number("JumpVelocityMax")),
+        jump_speed,
+        air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed > 0.0),
+        keeps_jumping: profile.flag("CanPogoJump"),
         fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
         step_height: number("StepUpHeight"),
         flight: profile.flag("IsFlyer").then(|| Flight {
@@ -590,7 +599,6 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
     let [min, max] = ["MinTargetDistance", "MaxTargetDistance"].map(|key| profile.signed(key));
     let distance = Range::new(min, max.max(min));
     let keeps_distance = distance.min > 0.0 || distance.max < FARTHEST;
-    let chance = profile.number("JumpFrequency").unwrap_or_default().min(1.0);
     let can_jump = movement.jetpack.is_some() || movement.jump_speed > 0.0;
     Pattern {
         name: name.to_owned(),
@@ -605,10 +613,7 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
             ["ForwardTimeMult", "BackTimeMult"],
         ),
         upward: movement.flight.and_then(|_| upward(profile)),
-        jumps: (movement.flight.is_none() && can_jump && chance > 0.0).then(|| Jumps {
-            interval: profile.range("MinJumpTime", "MaxJumpTime"),
-            chance,
-        }),
+        jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
         distance: keeps_distance.then_some(distance),
         turns: reset(profile) == "EverySpawn",
         wall_delay: wall_delay(profile),
@@ -636,17 +641,45 @@ fn reset(profile: &Settings) -> &str {
     })
 }
 
+/// Reads how a bot that does not fly uses its jump key, if it does. If it takes turns with the
+/// key for crouching, its chances do not matter (docs/porting-followup.md).
+fn jumps(profile: &Settings) -> Option<Jumps> {
+    if let Some(Swing { there, pause, .. }) = turns(profile) {
+        return Some(Jumps {
+            interval: there,
+            held: Held::InTurns { pause },
+        });
+    }
+    let chance = profile.number("JumpFrequency")?.min(1.0);
+    (chance > 0.0).then(|| Jumps {
+        interval: profile.range("MinJumpTime", "MaxJumpTime"),
+        held: Held::ByChance(chance),
+    })
+}
+
+/// Reads the times of a bot that holds its keys for jumping and crouching in turns.
+fn turns(profile: &Settings) -> Option<Swing> {
+    let time = profile.range("ToggleUpDownMinTime", "ToggleUpDownMaxTime");
+    profile.flag("AlterateJumpCrouchInput").then(|| Swing {
+        there: time,
+        back: time,
+        pause: profile.range("UpDownSwapPauseMinTime", "UpDownSwapPauseMaxTime"),
+    })
+}
+
 /// Says what is lost of how a bot crouches or flies up and down. The same
 /// settings decide both.
 fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'static str> {
     let is_used = |key| !profile.is_default(key);
     let goes_down = is_used("CrouchInAirFrequency");
+    let in_turns = profile.flag("AlterateJumpCrouchInput");
     if !body.flag("IsFlyer") {
-        let crouches = body.flag("CanCrouch") && (goes_down || is_used("CrouchOnGroundFrequency"));
+        let presses = in_turns || goes_down || is_used("CrouchOnGroundFrequency");
+        let crouches = body.flag("CanCrouch") && presses;
         return crouches.then_some("crouching is not converted yet");
     }
     match (is_used("JumpFrequency"), goes_down) {
-        _ if profile.flag("AlterateJumpCrouchInput") => None,
+        _ if in_turns => None,
         (true, true) => Some("it flies up and down in turn instead of by chance"),
         (false, false) => None,
         _ => Some("a bot that only flies up or only down stays at its height"),
@@ -672,21 +705,14 @@ fn jetpack_caveats(bot: &Bot, body: &Settings) -> impl Iterator<Item = &'static 
 
 /// Reads how a flying bot moves up and down, if it does both.
 fn upward(profile: &Settings) -> Option<Swing> {
-    if profile.flag("AlterateJumpCrouchInput") {
-        let time = profile.range("ToggleUpDownMinTime", "ToggleUpDownMaxTime");
-        return Some(Swing {
-            there: time,
-            back: time,
-            pause: profile.range("UpDownSwapPauseMinTime", "UpDownSwapPauseMaxTime"),
-        });
-    }
     let inputs = ["JumpFrequency", "CrouchInAirFrequency"];
     let does_both = inputs.iter().all(|key| !profile.is_default(key));
-    does_both.then(|| Swing {
+    let by_chance = does_both.then(|| Swing {
         there: profile.range("MinJumpTime", "MaxJumpTime"),
         back: profile.range("MinCrouchTime", "MaxCrouchTime"),
         pause: Range::default(),
-    })
+    });
+    turns(profile).or(by_chance)
 }
 
 /// Reads the damage of a bullet.

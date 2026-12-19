@@ -658,27 +658,54 @@ fn recorded_movement_becomes_random() {
     new.assert_source("Tape.tds", Outcome::Approximated, "similar times");
 }
 
+/// Converts a bot with a jetpack: its times until it starts and until it stops, and the
+/// chance of each.
+fn convert_jetpack([interval, duration]: [[f32; 2]; 2], [starts, stops]: [f32; 2]) -> New {
+    let records = [
+        ("BotType", text("BOX")),
+        ("Fly System", text("JETPACK")),
+        ("GravityScale", number(1.0)),
+        ("AirControl", number(0.5)),
+        ("JetpackTimeToFullForce", number(0.0)),
+        ("JetpackActivationIntervalMin", number(interval[0])),
+        ("JetpackActivationIntervalMax", number(interval[1])),
+        ("JetpackForceDurationMin", number(duration[0])),
+        ("JetpackForceDurationMax", number(duration[1])),
+        ("JetpackActivationChance", number(starts)),
+        ("JetpackDeactivationChance", number(stops)),
+    ];
+    convert_bot(change(moving(&["Slow"]), &records))
+}
+
+/// A jetpack that always starts and always stops after its times has a key that is held in
+/// turns with another one. The time that it is off for longer is the pause before and after
+/// that one.
+#[test]
+fn jetpacks_in_turns_are_converted() {
+    let [short, long] = [[0.25, 0.5], [0.5, 1.0]];
+    for (times, [least, most], [shortest, longest]) in [
+        ([long, long], ["0.5", "1.0"], ["0.0", "0.0"]),
+        ([long, short], ["0.25", "0.5"], ["0.125", "0.25"]),
+    ] {
+        let new = convert_jetpack(times, [1.0, 1.0]);
+        new.assert_profile("Character", "A", &[("HasJetpack", "true")]);
+        let expected = [
+            ("AlterateJumpCrouchInput", "true"),
+            ("ToggleUpDownMinTime", least),
+            ("ToggleUpDownMaxTime", most),
+            ("UpDownSwapPauseMinTime", shortest),
+            ("UpDownSwapPauseMaxTime", longest),
+        ];
+        new.assert_profile("Dodge", "Slow", &expected);
+        new.assert_source("A.bot", Outcome::Converted, "");
+    }
+}
+
 /// A jetpack that starts by some chance after an interval, and stops by another one
 /// after a time, is as long on and off on average. It is the same if both times
 /// and the chances fit together.
 #[test]
 fn jetpacks_are_converted() {
-    let convert = |[interval, duration]: [[f32; 2]; 2], [starts, stops]: [f32; 2]| {
-        let records = [
-            ("BotType", text("BOX")),
-            ("Fly System", text("JETPACK")),
-            ("GravityScale", number(1.0)),
-            ("AirControl", number(0.5)),
-            ("JetpackTimeToFullForce", number(0.0)),
-            ("JetpackActivationIntervalMin", number(interval[0])),
-            ("JetpackActivationIntervalMax", number(interval[1])),
-            ("JetpackForceDurationMin", number(duration[0])),
-            ("JetpackForceDurationMax", number(duration[1])),
-            ("JetpackActivationChance", number(starts)),
-            ("JetpackDeactivationChance", number(stops)),
-        ];
-        convert_bot(change(moving(&["Slow"]), &records))
-    };
     let [short, long] = [[0.2, 0.4], [0.4, 0.8]];
     let reason = "as long as in Aimbeast on average";
     for (times, chances, [least, most, chance], result) in [
@@ -689,10 +716,15 @@ fn jetpacks_are_converted() {
             ["0.2", "0.4", "0.75"],
             Err(reason),
         ),
-        ([long, long], [1.0, 1.0], ["0.2", "0.4", "0.5"], Err(reason)),
+        (
+            [short, long],
+            [1.0, 1.0],
+            ["0.133333", "0.266667", "0.666667"],
+            Err(reason),
+        ),
         ([long, long], [1.0, 0.0], ["0.4", "0.8", "1.0"], Ok(())),
     ] {
-        let new = convert(times, chances);
+        let new = convert_jetpack(times, chances);
         let expected = [
             ("HasJetpack", "true"),
             ("JetpackThrust", "4000.0"),
@@ -713,6 +745,331 @@ fn jetpacks_are_converted() {
         };
         new.assert_source("A.bot", outcome, reason);
     }
+}
+
+/// Converts a bot that jumps, with changes to itself and to its movement profile.
+fn convert_jumper(bot: &[Named], pattern: &[Named]) -> New {
+    let jumper = [
+        ("BotType", text("BOX")),
+        ("GravityScale", number(1.0)),
+        ("JumpVelocity", number(230.0)),
+    ];
+    let bot = change(change(moving(&["Slow"]), &jumper), bot);
+    let pattern = change(vec![("CanJump?", flag(true))], pattern);
+    convert(&[], &[("A.bot", bot), ("Slow.lmp", pattern)])
+}
+
+/// Returns the records of the event with a number, which makes a bot jump.
+fn jump_event(number: usize, names: [&str; 2], chance: f32, power: f32) -> Vec<Named> {
+    const KEYS: [[&str; 6]; 2] = [
+        [
+            "EventTrigger_1",
+            "EventTriggered_1",
+            "EventIsRandomized_1?",
+            "EventChance_1",
+            "EventPowerMin_1",
+            "EventPowerMax_1",
+        ],
+        [
+            "EventTrigger_2",
+            "EventTriggered_2",
+            "EventIsRandomized_2?",
+            "EventChance_2",
+            "EventPowerMin_2",
+            "EventPowerMax_2",
+        ],
+    ];
+    let [trigger, effect, random, own_chance, least, most] = KEYS[number - 1];
+    vec![
+        (trigger, text(names[0])),
+        (effect, text(names[1])),
+        (random, flag(false)),
+        (own_chance, Value::Float(chance)),
+        (least, Value::Float(power)),
+        (most, Value::Float(power)),
+    ]
+}
+
+/// Returns the records of all events of a bot.
+fn jump_events(events: &[([&str; 2], f32, f32)]) -> Vec<Named> {
+    let count = events.len() as f32;
+    let mut records = vec![
+        ("EnableEvents?", flag(true)),
+        ("EventsCount", number(count)),
+    ];
+    for (index, (names, chance, power)) in events.iter().enumerate() {
+        records.extend(jump_event(index + 1, *names, *chance, *power));
+    }
+    records
+}
+
+/// A bot that appears and then jumps.
+const ON_SPAWN: [&str; 2] = ["ON SPAWN", "JUMP (IN AIR)"];
+
+/// A bot that gets another speed for each jump off the ground.
+const ON_JUMP: [&str; 2] = ["ON JUMP", "JUMP"];
+
+/// A bot that tries to jump again and again holds its key for an interval that is three
+/// times shorter, with a chance that leads to the same time between two jumps. A higher
+/// chance than that can have needs a bot that jumps at each landing while it holds its key, or
+/// only stands for several tries in the shortest time.
+#[test]
+fn jumps_are_converted() {
+    for ([timer, chance], count, expected) in [
+        ([3.0, 0.63], 1, ["1.0", "0.3", "0", "false"]),
+        ([0.3, 0.48], 4, ["0.1", "0.2", "3", "false"]),
+        ([0.5, 0.75], 1, ["0.166667", "0.5", "0", "false"]),
+        ([0.5, 0.8], 1, ["2.5", "0.8", "0", "true"]),
+        ([0.5, 0.9], 3, ["0.138889", "0.5", "2", "false"]),
+        ([0.05, 1.0], 1, ["0.05", "1.0", "0", "true"]),
+        ([0.05, 0.984_375], 1, ["0.005556", "0.5", "0", "false"]),
+    ] {
+        let pattern = [
+            ("JumpTimer", number(timer)),
+            ("JumpChance", number(chance)),
+            ("JumpMaxCount", Value::Int(count)),
+        ];
+        let new = convert_jumper(&[], &pattern);
+        let found = new.get("Dodge", "Slow", "MinJumpTime");
+        assert_eq!(new.get("Dodge", "Slow", "MaxJumpTime"), found);
+        assert_near(found, expected[0]);
+        assert_near(new.get("Dodge", "Slow", "JumpFrequency"), expected[1]);
+        let mut body = vec![
+            ("AirJumpCount", expected[2]),
+            ("CanPogoJump", expected[3]),
+            ("JumpVelocityMax", "230.0"),
+            ("HasJetpack", "false"),
+        ];
+        if count > 1 {
+            body.push(("AirJumpVelocity", "230.0"));
+        }
+        new.assert_profile("Character", "A", &body);
+        new.assert_source("A.bot", Outcome::Converted, "");
+        new.assert_source("Slow.lmp", Outcome::Converted, "");
+    }
+}
+
+/// A bot that always jumps after its time holds its jump key in every second interval of half
+/// that time. Only at the shortest time, one without jumps in the air never lets go of it.
+#[test]
+fn sure_jumps_are_converted() {
+    for (timer, count, time) in [(0.5, 1, "0.25"), (0.5, 3, "0.25"), (0.05, 3, "0.025")] {
+        let pattern = [
+            ("JumpTimer", number(timer)),
+            ("JumpChance", number(1.0)),
+            ("JumpMaxCount", Value::Int(count)),
+        ];
+        let new = convert_jumper(&[], &pattern);
+        let expected = [
+            ("AlterateJumpCrouchInput", "true"),
+            ("UpDownSwapPauseMinTime", "0.0"),
+            ("UpDownSwapPauseMaxTime", "0.0"),
+        ];
+        new.assert_profile("Dodge", "Slow", &expected);
+        assert_near(new.get("Dodge", "Slow", "ToggleUpDownMinTime"), time);
+        assert_near(new.get("Dodge", "Slow", "ToggleUpDownMaxTime"), time);
+        let air_jumps = (count - 1).to_string();
+        let expected = [
+            ("AirJumpCount", air_jumps.as_str()),
+            ("CanPogoJump", "false"),
+            ("CanCrouch", "false"),
+        ];
+        new.assert_profile("Character", "A", &expected);
+        new.assert_source("A.bot", Outcome::Converted, "");
+        new.assert_source("Slow.lmp", Outcome::Converted, "");
+    }
+}
+
+/// Asserts that two numbers are almost the same.
+#[track_caller]
+fn assert_near(found: &str, expected: &str) {
+    let [one, other] = [found, expected].map(|it| it.parse::<f64>().expect("it is a number"));
+    assert!((one - other).abs() < 1e-5, "{found} instead of {expected}");
+}
+
+/// One event stands for the speed of the jumps off the ground, and one for the first
+/// decision of a bot. It also says which of two chances the bot has. Any other event is not
+/// what a held key does.
+#[test]
+fn events_of_jumps_are_converted() {
+    let pattern = |chance, count| {
+        [
+            ("JumpTimer", number(0.3)),
+            ("JumpChance", number(chance)),
+            ("JumpMaxCount", Value::Int(count)),
+        ]
+    };
+    for (events, (chance, count), [own_chance, ground], lost) in [
+        (
+            vec![(ON_SPAWN, 0.2, 230.0), (ON_JUMP, 1.0, 300.0)],
+            (0.48, 4),
+            ["0.2", "300.0"],
+            [false; 2],
+        ),
+        (
+            vec![(ON_SPAWN, 0.8, 230.0), (ON_JUMP, 1.0, 300.0)],
+            (0.48, 4),
+            ["0.8", "300.0"],
+            [false; 2],
+        ),
+        (
+            vec![(ON_SPAWN, 1.0, 230.0)],
+            (0.0, 1),
+            ["1.0", "230.0"],
+            [false; 2],
+        ),
+        (
+            vec![(ON_SPAWN, 0.4, 230.0), (ON_JUMP, 0.5, 300.0)],
+            (0.48, 4),
+            ["0.2", "230.0"],
+            [true; 2],
+        ),
+        (
+            vec![(ON_SPAWN, 0.2, 500.0), (ON_JUMP, 1.0, -300.0)],
+            (0.48, 4),
+            ["0.2", "230.0"],
+            [true; 2],
+        ),
+        (
+            vec![(ON_SPAWN, 0.2, 230.0)],
+            (0.48, 1),
+            ["0.2", "230.0"],
+            [true, false],
+        ),
+    ] {
+        let new = convert_jumper(&jump_events(&events), &pattern(chance, count));
+        assert_near(new.get("Dodge", "Slow", "JumpFrequency"), own_chance);
+        new.assert_profile("Character", "A", &[("JumpVelocityMax", ground)]);
+        let names = ["A.bot: ON SPAWN, JUMP (IN AIR)", "A.bot: ON JUMP, JUMP"];
+        let found = names.map(|name| !entries(&new.report, name).is_empty());
+        assert_eq!(found, lost, "{events:?}: {}", new.report);
+    }
+}
+
+/// Returns the records of a jetpack that only stands for the jump key.
+fn jump_key() -> Vec<Named> {
+    let mut records = vec![
+        ("Fly System", text("JETPACK")),
+        ("JetpackJumpBeforeActivation", flag(true)),
+        ("JetpackActivationDelayAfterJumpMin", number(0.0)),
+        ("JetpackActivationDelayAfterJumpMax", number(0.0)),
+        ("JetpackActivationIntervalMin", number(0.5)),
+        ("JetpackActivationIntervalMax", number(1.0)),
+        ("JetpackForceDurationMin", number(0.5)),
+        ("JetpackForceDurationMax", number(1.0)),
+        ("JetpackActivationChance", number(0.75)),
+        ("JetpackDeactivationChance", number(0.25)),
+        ("JetpackForceMin", number(0.0)),
+        ("JetpackForceMax", number(0.0)),
+        ("JetpackTimeToFullForce", number(0.0)),
+        ("JetpackMaxSpeed", number(1_000_000.0)),
+    ];
+    records.extend(jump_events(&[(ON_SPAWN, 0.75, 230.0)]));
+    records
+}
+
+/// A jetpack without force that makes the bot jump each time it starts is its jump key, and
+/// a bot with such a key never runs out of jumps. Any difference makes it a jetpack.
+#[test]
+fn endless_jumps_are_converted() {
+    let still = [("CanJump?", flag(false))];
+    let new = convert_jumper(&jump_key(), &still);
+    let expected = [
+        ("HasJetpack", "false"),
+        ("AirJumpCount", "1000"),
+        ("AirJumpVelocity", "230.0"),
+        ("JumpVelocityMax", "230.0"),
+        ("CanPogoJump", "false"),
+    ];
+    new.assert_profile("Character", "A", &expected);
+    let expected = [
+        ("JumpFrequency", "0.75"),
+        ("MinJumpTime", "0.5"),
+        ("MaxJumpTime", "1.0"),
+    ];
+    new.assert_profile("Dodge", "Slow", &expected);
+    new.assert_source("A.bot", Outcome::Converted, "");
+    let spawn = "A.bot: ON SPAWN, JUMP (IN AIR)";
+    assert!(entries(&new.report, spawn).is_empty(), "{}", new.report);
+    let turns = [
+        ("JetpackActivationChance", number(1.0)),
+        ("JetpackDeactivationChance", number(1.0)),
+        ("EventChance_1", number(1.0)),
+    ];
+    let new = convert_jumper(&change(jump_key(), &turns), &still);
+    let expected = [("HasJetpack", "false"), ("AirJumpCount", "1000")];
+    new.assert_profile("Character", "A", &expected);
+    let expected = [
+        ("AlterateJumpCrouchInput", "true"),
+        ("ToggleUpDownMinTime", "0.5"),
+        ("ToggleUpDownMaxTime", "1.0"),
+    ];
+    new.assert_profile("Dodge", "Slow", &expected);
+    assert!(entries(&new.report, spawn).is_empty(), "{}", new.report);
+    for (bot, pattern) in [
+        (("JetpackForceMax", number(100.0)), still[0].clone()),
+        (("JetpackAllowJumpInAir", flag(false)), still[0].clone()),
+        (("JetpackDeactivationChance", number(0.5)), still[0].clone()),
+        (("JetpackForceDurationMax", number(2.0)), still[0].clone()),
+        (("JetpackMinFloorClearance", number(9.0)), still[0].clone()),
+        (
+            ("JetpackMinCeilingClearance", number(9.0)),
+            still[0].clone(),
+        ),
+        (
+            ("JetpackForceActivateWhenGrounded", flag(true)),
+            still[0].clone(),
+        ),
+        (("JetpackMaxSpeed", number(100.0)), still[0].clone()),
+        (("JumpVelocity", number(0.0)), still[0].clone()),
+        (
+            ("JetpackActivationDelayAfterJumpMax", number(0.2)),
+            still[0].clone(),
+        ),
+        (
+            ("JetpackMaxSpeed", number(1_000_000.0)),
+            ("CanJump?", flag(true)),
+        ),
+    ] {
+        let name = format!("{} {}", bot.0, pattern.0);
+        let new = convert_jumper(&change(jump_key(), &[bot]), &[pattern]);
+        assert_eq!(new.get("Character", "A", "HasJetpack"), "true", "{name}");
+        assert_eq!(new.get("Character", "A", "AirJumpCount"), "0", "{name}");
+        let reason = "does not jump before its jetpack starts";
+        new.assert_source("A.bot", Outcome::Approximated, reason);
+        assert_eq!(entries(&new.report, spawn).len(), 1, "{name}");
+    }
+}
+
+/// What differs between the jumps of a bot and those here is reported.
+#[test]
+fn lost_jumps_are_reported() {
+    let pattern = |count| {
+        vec![
+            ("CanJump?", flag(true)),
+            ("JumpMaxCount", Value::Int(count)),
+        ]
+    };
+    let jumper = [
+        ("GravityScale", number(1.0)),
+        ("JumpVelocity", number(230.0)),
+    ];
+    let bot = change(moving(&["Slow", "Fast"]), &jumper);
+    let files = [
+        ("A.bot", bot.clone()),
+        ("Slow.lmp", pattern(2)),
+        ("Fast.lmp", pattern(4)),
+    ];
+    let new = convert(&[], &files);
+    new.assert_profile("Character", "A", &[("AirJumpCount", "3")]);
+    let reason = "as many jumps in the air with each movement profile";
+    new.assert_source("A.bot", Outcome::Approximated, reason);
+    let jetpack = change(bot, &[("Fly System", text("JETPACK"))]);
+    let new = convert(&[], &[("A.bot", jetpack), ("Slow.lmp", pattern(2))]);
+    let expected = [("AirJumpCount", "0"), ("HasJetpack", "true")];
+    new.assert_profile("Character", "A", &expected);
+    let reason = "only uses its jetpack and does not also jump";
+    new.assert_source("A.bot", Outcome::Approximated, reason);
 }
 
 /// A bot has the highest speed of falling that it has in Aimbeast, where it may

@@ -5,7 +5,7 @@ use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::DODGE;
 use crate::model::Sourced;
-use crate::model::profiles::{Pattern, Range, Swing};
+use crate::model::profiles::{Held, Jumps, Pattern, Range, Swing};
 use crate::report::Report;
 
 /// Largest difference between two times that count as the same, as a share of the
@@ -52,12 +52,16 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
             reasons.push("KovaaKs has no pause between the movement ahead and back");
         }
     }
-    if let Some(swing) = &pattern.upward {
-        pairs.extend(upward(swing, reasons));
+    if let Some(swing) = pattern.upward.or(pattern.jumps.and_then(turns)) {
+        pairs.extend(upward(&swing, reasons));
     }
-    if let Some(jumps) = &pattern.jumps {
-        pairs.push(("JumpFrequency", format_number(jumps.chance)));
-        pairs.extend(range(["MinJumpTime", "MaxJumpTime"], jumps.interval));
+    if let Some(Jumps {
+        interval,
+        held: Held::ByChance(chance),
+    }) = pattern.jumps
+    {
+        pairs.push(("JumpFrequency", format_number(chance)));
+        pairs.extend(range(["MinJumpTime", "MaxJumpTime"], interval));
     }
     if let Some(distance) = pattern.distance {
         pairs.extend(range(["MinTargetDistance", "MaxTargetDistance"], distance));
@@ -89,7 +93,19 @@ fn at_walls(delay: Option<Range>) -> Vec<Pair> {
     pairs
 }
 
-/// Returns the settings for flying up and down in turn.
+/// Returns the times of a bot that holds its keys for jumping and crouching in turns.
+fn turns(jumps: Jumps) -> Option<Swing> {
+    match jumps.held {
+        Held::ByChance(_) => None,
+        Held::InTurns { pause } => Some(Swing {
+            there: jumps.interval,
+            back: jumps.interval,
+            pause,
+        }),
+    }
+}
+
+/// Returns the settings for flying up and down in turn, or for jumping and crouching.
 fn upward(swing: &Swing, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     if swing.there != swing.back {
         reasons.push("it flies up as long as down, because KovaaKs has one time for both");
@@ -144,7 +160,6 @@ fn changes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::profiles::Jumps;
 
     /// Returns the settings of a pattern as text, and the reasons.
     fn show_dodge(pattern: &Pattern) -> (Vec<String>, Vec<&'static str>) {
@@ -209,7 +224,7 @@ mod tests {
             upward: Some(swing),
             jumps: Some(Jumps {
                 interval: Range::new(0.5, 0.75),
-                chance: 0.25,
+                held: Held::ByChance(0.25),
             }),
             ..Pattern::default()
         });

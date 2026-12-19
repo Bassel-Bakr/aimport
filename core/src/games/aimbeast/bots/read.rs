@@ -356,6 +356,8 @@ fn physics(profile: &Profile, rules: &Rules) -> Movement {
             profile.number("GravityScale") * rules.gravity
         },
         jump_speed: profile.number("JumpVelocity"),
+        air_jumps: None,
+        keeps_jumping: false,
         fall_speed: profile
             .flag("LimitTerminalVelocity?")
             .then(|| profile.number("TerminalVelocity")),

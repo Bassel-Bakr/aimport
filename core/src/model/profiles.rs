@@ -129,6 +129,11 @@ pub struct Movement {
     pub gravity: f64,
     /// Upward speed at the start of a jump.
     pub jump_speed: f64,
+    /// Its jumps in the air, if it can jump again there.
+    pub air_jumps: Option<AirJumps>,
+    /// Whether it jumps again at each landing while it holds its jump key. Any other jump
+    /// needs a new press of the key.
+    pub keeps_jumping: bool,
     /// Highest speed of falling, if it is limited.
     pub fall_speed: Option<f64>,
     /// Highest step that it walks up.
@@ -144,6 +149,15 @@ impl Movement {
     pub fn floats(&self) -> bool {
         self.flight.is_some() || self.gravity == 0.0
     }
+}
+
+/// Jumps of a character in the air.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AirJumps {
+    /// How many it has until it lands.
+    pub count: u32,
+    /// Upward speed at the start of each.
+    pub speed: f64,
 }
 
 /// How the direction changes the speed of a character along its way, and how its way
@@ -306,13 +320,26 @@ pub struct Swing {
     pub pause: Range,
 }
 
-/// How a bot jumps. It decides again after each interval.
+/// How a bot uses its jump key, which is also the one of a jetpack. It holds the key for whole
+/// intervals, of which the first one starts when it appears.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Jumps {
-    /// Time between two decisions.
+    /// Length of an interval.
     pub interval: Range,
-    /// Chance of each decision to jump, from 0 to 1.
-    pub chance: f64,
+    /// In which intervals it holds the key.
+    pub held: Held,
+}
+
+/// In which intervals a bot holds its jump key.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Held {
+    /// In each by this chance, from 0 to 1.
+    ByChance(f64),
+    /// In the first one and then in every second one. In the others, it holds another key.
+    InTurns {
+        /// Time without any key after each interval.
+        pause: Range,
+    },
 }
 
 /// A weapon of the player.

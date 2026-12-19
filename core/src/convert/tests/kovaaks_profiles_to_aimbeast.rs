@@ -8,6 +8,7 @@ use crate::games::aimbeast::schema::CLASSES;
 use crate::games::kovaaks::Kovaaks;
 use crate::games::{FileName, Game, find_nothing};
 use crate::model::Scenario;
+use crate::model::profiles::Held;
 
 /// Settings of every scenario here.
 const TOP: &str = "Name=Box\nPlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
@@ -648,17 +649,21 @@ fn distances_from_a_moving_player_are_kept() {
     files.assert_records("Box - A.bot", &[("DistanceFromPlayerMin", float(1000.0))]);
 }
 
-/// Jumps belong to the movement profile, and need some strength.
+/// Jumps belong to the movement profile, and need some strength. A bot that has to let go
+/// of its jump key before it jumps again gets three times the interval and the chance for
+/// that.
 #[test]
 fn jumps_are_converted() {
     let jumps = "JumpFrequency=0.7\nMinJumpTime=0.5\nMaxJumpTime=1.5";
     let files = convert_with("Dodge", jumps);
     let expected = [
         ("CanJump?", flag(true)),
-        ("JumpTimer", float(1.0)),
-        ("JumpChance", float(0.7)),
+        ("JumpTimer", float(3.0)),
+        ("JumpChance", float(0.63)),
+        ("JumpMaxCount", Value::Int(1)),
     ];
     files.assert_records("Box - Dodge.lmp", &expected);
+    files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
     let weak = with(PROFILES, "Dodge", jumps);
     let weak = with(&weak, "Body", "JumpVelocityMin=0\nJumpVelocityMax=0");
     let files = convert("", &weak);
@@ -667,6 +672,361 @@ fn jumps_are_converted() {
     let files = convert("", &with(&crouching, "Body", "CanCrouch=true"));
     let reason = "crouching is not converted yet";
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+}
+
+/// Converts a bot with these settings of its body, its chance to hold the jump key, and the
+/// interval after which it decides that.
+fn convert_jumps(body: &str, chance: f64, [least, most]: [f64; 2]) -> Files {
+    let jumps = format!("JumpFrequency={chance}\nMinJumpTime={least}\nMaxJumpTime={most}");
+    convert("", &with(&with(PROFILES, "Dodge", &jumps), "Body", body))
+}
+
+/// A bot that jumps at each landing while it holds its key waits less the more often it holds
+/// it, and not at all if it never lets go. The game has no shorter time than 0.05 s between
+/// two tries, so a shorter one gets a higher chance, which only is 1 if the key is never up.
+#[test]
+fn tries_to_jump_are_converted() {
+    let keeps = "CanPogoJump=true\nMainBBType=Cuboid";
+    for (body, chance, interval, timer, expected) in [
+        (keeps, 0.7, [0.5, 1.5], 0.3, 0.7),
+        (keeps, 1.0, [0.5, 1.5], 0.05, 1.0),
+        (keeps, 0.5, [0.02, 0.03], 0.05, 0.9375),
+        (keeps, 1.0, [0.0, 0.0], 0.05, 1.0),
+        ("MainBBType=Cuboid", 0.5, [0.01, 0.04], 0.075, 0.75),
+        ("MainBBType=Cuboid", 0.5, [0.005, 0.005], 0.05, 0.990_156_9),
+        ("MainBBType=Cuboid", 0.5, [0.0001, 0.0001], 0.05, 0.9999),
+    ] {
+        let files = convert_jumps(body, chance, interval);
+        let expected = [
+            ("CanJump?", flag(true)),
+            ("JumpTimer", float(timer)),
+            ("JumpChance", float(expected)),
+        ];
+        files.assert_records("Box - Dodge.lmp", &expected);
+        files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
+        files.assert_section("[Character Profile] Body", Outcome::Converted, "");
+    }
+}
+
+/// A bot that never lets go of its jump key only jumps once, when it appears. One without
+/// weight never stands on the ground, so it does not jump at all.
+#[test]
+fn held_keys_jump_once() {
+    let files = convert_jumps("JumpVelocity=500", 1.0, [0.1, 0.1]);
+    files.assert_records("Box - Dodge.lmp", &[("JumpChance", float(0.0))]);
+    let expected = [
+        ("EnableEvents?", flag(true)),
+        ("EventsCount", float(1.0)),
+        ("EventTrigger_1", text("ON SPAWN")),
+        ("EventTriggered_1", text("JUMP (IN AIR)")),
+        ("EventChance_1", float(1.0)),
+        ("EventPowerMin_1", float(500.0)),
+        ("EventPowerMax_1", float(500.0)),
+        ("EventIsRandomized_1?", flag(false)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let files = convert_jumps("Gravity=0", 1.0, [0.1, 0.1]);
+    files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
+}
+
+/// A bot that presses its jump key and its crouch key in turns does so whatever its chance to
+/// jump is. It tries to jump as often as it presses the key, and also when it appears if it
+/// can jump in the air.
+#[test]
+fn keys_in_turns_are_converted() {
+    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.1\nToggleUpDownMaxTime=0.3\n\
+                 MinJumpTime=5\nMaxJumpTime=9";
+    let never = format!("{turns}\nJumpFrequency=0");
+    let pause = "JumpFrequency=1\nUpDownSwapPauseMinTime=0.05\nUpDownSwapPauseMaxTime=0.15";
+    let pause = format!("{turns}\n{pause}");
+    let air = "AirJumpCount=3\nAirJumpVelocity=500";
+    let landing = "does not jump at once when it lands";
+    for (pattern, body, timer, count, result) in [
+        (&never, "", 0.4, 1, Ok(())),
+        (&pause, "", 0.6, 1, Ok(())),
+        (&never, air, 0.4, 4, Ok(())),
+        (&never, "CanPogoJump=true", 0.4, 1, Err(landing)),
+    ] {
+        let body = format!("MainBBType=Cuboid\nJumpVelocity=500\n{body}");
+        let sections = with(&with(PROFILES, "Dodge", pattern), "Body", &body);
+        let files = convert("", &sections);
+        let expected = [
+            ("CanJump?", flag(true)),
+            ("JumpTimer", float(timer)),
+            ("JumpChance", float(1.0)),
+            ("JumpMaxCount", Value::Int(count)),
+        ];
+        files.assert_records("Box - Dodge.lmp", &expected);
+        let starts = count > 1;
+        files.assert_records("Box - A.bot", &[("EnableEvents?", flag(starts))]);
+        if starts {
+            files.assert_records("Box - A.bot", &[("EventChance_1", float(1.0))]);
+        }
+        let (outcome, reason) = match result {
+            Ok(()) => (Outcome::Converted, ""),
+            Err(reason) => (Outcome::Approximated, reason),
+        };
+        files.assert_section("[Character Profile] Body", outcome, reason);
+        let crouching = "crouching is not converted yet";
+        assert!(!reasons(&files, "[Dodge Profile] Dodge").contains(crouching));
+        let files = convert("", &with(&sections, "Body", "CanCrouch=true"));
+        files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, crouching);
+    }
+}
+
+/// A jetpack whose key takes turns with another one is always on for one time and off for the
+/// next, to which the pauses before and after the other key belong. That one starts with the
+/// time in which it is off. A jetpack that stands for the jump key does the same.
+#[test]
+fn jetpacks_in_turns_are_converted() {
+    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=1\n\
+                 UpDownSwapPauseMinTime=0.125\nUpDownSwapPauseMaxTime=0.25";
+    let own = "HasJetpack=true\nJetpackActivationDelay=0.01\nJetpackFullFuelTime=999\n\
+               JumpVelocity=0";
+    let key = "AirJumpCount=1000\nAirJumpVelocity=800\nJumpVelocity=800";
+    let late = "waits before it uses its jetpack for the first time";
+    for (body, is_key) in [(own, false), (key, true)] {
+        let body = format!("MainBBType=Cuboid\n{body}");
+        let files = convert("", &with(&with(PROFILES, "Dodge", turns), "Body", &body));
+        let expected = [
+            ("Fly System", text("JETPACK")),
+            ("JetpackActivationIntervalMin", float(0.75)),
+            ("JetpackActivationIntervalMax", float(1.5)),
+            ("JetpackActivationChance", float(1.0)),
+            ("JetpackForceDurationMin", float(0.5)),
+            ("JetpackForceDurationMax", float(1.0)),
+            ("JetpackDeactivationChance", float(1.0)),
+            ("EnableEvents?", flag(is_key)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        let (outcome, reason) = if is_key {
+            (Outcome::Converted, "")
+        } else {
+            (Outcome::Approximated, late)
+        };
+        files.assert_section("[Character Profile] Body", outcome, reason);
+    }
+}
+
+/// Reading the new files gives the same turns with the same pauses, except for those of a bot
+/// that jumps by itself, which become a part of its times.
+#[test]
+fn keys_in_turns_come_back() {
+    let few = "JumpVelocity=300\nAirJumpCount=3\nAirJumpVelocity=230";
+    let endless = "JumpVelocity=900\nAirJumpCount=1000\nAirJumpVelocity=900";
+    let own = "JumpVelocity=0\nHasJetpack=true\nJetpackThrust=500";
+    for (body, pause) in [
+        ("JumpVelocity=800", 0.0),
+        (few, 0.0),
+        (endless, 0.125),
+        (own, 0.125),
+    ] {
+        let turns = format!(
+            "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=0.5\n\
+             UpDownSwapPauseMinTime={pause}\nUpDownSwapPauseMaxTime={pause}"
+        );
+        let sections = with(&with(PROFILES, "Dodge", &turns), "Body", body);
+        let text = format!("{TOP}\n{sections}[Map Data]\nreflex map version 8");
+        let first = Kovaaks.read(text.as_bytes(), "File", &find_nothing);
+        let first = first.expect("the scenario is valid").0;
+        let [before, after] = [first, read_back(&text)].map(|scenario| {
+            let bot = scenario.bots.value.kinds[0].profile.clone();
+            let bot = bot.expect("the bot is there").value;
+            let movement = bot.character.movement;
+            let jumps = bot.patterns[0].value.jumps.expect("the bot jumps");
+            (
+                jumps,
+                movement.jump_speed,
+                movement.air_jumps,
+                movement.keeps_jumping,
+                movement.jetpack.map(|jetpack| jetpack.acceleration),
+            )
+        });
+        assert_eq!(before, after, "{body}");
+    }
+}
+
+/// A bot with a few jumps in the air has one more until it lands, and may jump when it
+/// appears. All jumps are equally fast, so an event changes those off the ground if needed.
+#[test]
+fn jumps_in_the_air_are_converted() {
+    let body = "MainBBType=Cuboid\nAirJumpCount=3\nAirJumpVelocity=230";
+    for ground in [300.0, 230.0] {
+        let jump = format!("{body}\nJumpVelocity={ground}");
+        let files = convert_jumps(&jump, 0.2, [0.1, 0.1]);
+        let expected = [
+            ("CanJump?", flag(true)),
+            ("JumpTimer", float(0.3)),
+            ("JumpChance", float(0.48)),
+            ("JumpMaxCount", Value::Int(4)),
+        ];
+        files.assert_records("Box - Dodge.lmp", &expected);
+        let differs = ground != 230.0;
+        let expected = [
+            ("JumpVelocity", float(230.0)),
+            ("EnableEvents?", flag(true)),
+            ("EventsCount", float(if differs { 2.0 } else { 1.0 })),
+            ("EventTrigger_1", text("ON SPAWN")),
+            ("EventTriggered_1", text("JUMP (IN AIR)")),
+            ("EventChance_1", float(0.2)),
+            ("EventPowerMin_1", float(230.0)),
+            ("EventPowerMax_1", float(230.0)),
+            ("EventIsRandomized_1?", flag(false)),
+            ("Fly System", text("DISABLED")),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        files.assert_section("[Character Profile] Body", Outcome::Converted, "");
+        if differs {
+            let expected = [
+                ("EventTrigger_2", text("ON JUMP")),
+                ("EventTriggered_2", text("JUMP")),
+                ("EventChance_2", float(1.0)),
+                ("EventPowerMin_2", float(300.0)),
+                ("EventPowerMax_2", float(300.0)),
+                ("EventIsRandomized_2?", flag(false)),
+            ];
+            files.assert_records("Box - A.bot", &expected);
+        }
+    }
+    let files = convert_jumps(&format!("{body}\nJumpVelocity=0"), 0.2, [0.1, 0.1]);
+    files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
+    files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
+}
+
+/// A bot that hardly ever runs out of jumps in the air presses its key with a jetpack that
+/// has no force. No time of it may be shorter than 0.05 s.
+#[test]
+fn endless_jumps_are_converted() {
+    let body = "MainBBType=Cuboid\nAirJumpCount=1000\nAirJumpVelocity=1250\nJumpVelocity=1250";
+    let files = convert_jumps(body, 0.4, [0.02, 1.0]);
+    let expected = [
+        ("Fly System", text("JETPACK")),
+        ("JumpVelocity", float(1250.0)),
+        ("JetpackJumpBeforeActivation", flag(true)),
+        ("JetpackAllowJumpInAir", flag(true)),
+        ("JetpackActivationDelayAfterJumpMin", float(0.0)),
+        ("JetpackActivationDelayAfterJumpMax", float(0.0)),
+        ("JetpackRandomizeActivationInterval", flag(true)),
+        ("JetpackActivationIntervalMin", float(0.05)),
+        ("JetpackActivationIntervalMax", float(1.0)),
+        ("JetpackActivationChance", float(0.4)),
+        ("JetpackForceDurationMin", float(0.05)),
+        ("JetpackForceDurationMax", float(1.0)),
+        ("JetpackDeactivationChance", float(0.6)),
+        ("JetpackForceMin", float(0.0)),
+        ("JetpackForceMax", float(0.0)),
+        ("JetpackTimeToFullForce", float(0.0)),
+        ("JetpackMaxSpeed", float(1_000_000.0)),
+        ("EnableEvents?", flag(true)),
+        ("EventsCount", float(1.0)),
+        ("EventTrigger_1", text("ON SPAWN")),
+        ("EventTriggered_1", text("JUMP (IN AIR)")),
+        ("EventChance_1", float(0.4)),
+        ("EventPowerMin_1", float(1250.0)),
+        ("EventIsRandomized_1?", flag(false)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
+    files.assert_section("[Character Profile] Body", Outcome::Converted, "");
+}
+
+/// Reading the new files gives the same jumps. Only a bot that jumps at each landing by a low
+/// chance becomes one that has to press its key again, and one that never lets go of its key
+/// always gets the shortest interval.
+#[test]
+fn jumps_come_back() {
+    let few = "JumpVelocity=300\nAirJumpCount=3\nAirJumpVelocity=230";
+    let endless = "JumpVelocity=900\nAirJumpCount=1000\nAirJumpVelocity=900";
+    for (body, chance, interval) in [
+        ("JumpVelocity=800", 0.2, 0.3),
+        ("JumpVelocity=800", 0.5, 0.3),
+        ("JumpVelocity=800", 1.0, 0.3),
+        ("JumpVelocity=800", 0.5, 0.01),
+        ("JumpVelocity=800\nCanPogoJump=true", 0.8, 0.3),
+        ("JumpVelocity=800\nCanPogoJump=true", 1.0, 0.05),
+        (few, 0.2, 0.3),
+        (few, 0.65, 0.3),
+        (few, 1.0, 0.3),
+        (endless, 0.44, 0.75),
+        (endless, 1.0, 0.75),
+    ] {
+        let jumps =
+            format!("JumpFrequency={chance}\nMinJumpTime={interval}\nMaxJumpTime={interval}");
+        let sections = with(&with(PROFILES, "Dodge", &jumps), "Body", body);
+        let text = format!("{TOP}\n{sections}[Map Data]\nreflex map version 8");
+        let first = Kovaaks.read(text.as_bytes(), "File", &find_nothing);
+        let first = first.expect("the scenario is valid").0;
+        let [before, after] = [first, read_back(&text)].map(|scenario| {
+            let bot = scenario.bots.value.kinds[0].profile.clone();
+            let bot = bot.expect("the bot is there").value;
+            let movement = bot.character.movement;
+            let jumps = bot.patterns[0].value.jumps.expect("the bot jumps");
+            let Held::ByChance(found) = jumps.held else {
+                panic!("{body}: {jumps:?}");
+            };
+            assert!((found - chance).abs() < 1e-6, "{body}: {jumps:?}");
+            let time = jumps.interval.mean();
+            assert!((time - interval).abs() < 1e-6, "{body}: {jumps:?}");
+            (
+                movement.jump_speed,
+                movement.air_jumps,
+                movement.keeps_jumping,
+                movement.jetpack,
+            )
+        });
+        assert_eq!(before, after, "{body}, {chance}");
+    }
+}
+
+/// The speed of the jumps in the air does not depend on the most common movement profile,
+/// even if a bot does not jump with that. It does not jump when it appears then.
+#[test]
+fn rare_jumps_in_the_air_are_converted() {
+    let settings = "DodgeProfileNames=Dodge;Other\nDodgeProfileWeights=3;1";
+    let bot = PROFILES.replace("DodgeProfileNames=Dodge", settings);
+    let body = "JumpVelocity=300\nAirJumpCount=3\nAirJumpVelocity=230";
+    let other = "[Dodge Profile]\nName=Other\nJumpFrequency=0.5\n";
+    let files = convert("", &format!("{}{other}", with(&bot, "Body", body)));
+    files.assert_records("Box - Other.lmp", &[("JumpMaxCount", Value::Int(4))]);
+    let expected = [
+        ("JumpVelocity", float(230.0)),
+        ("EventsCount", float(1.0)),
+        ("EventTrigger_1", text("ON JUMP")),
+        ("EventPowerMin_1", float(300.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+}
+
+/// What a bot loses of its jumps is reported, but only if it jumps.
+#[test]
+fn lost_jumps_are_reported() {
+    let few = "AirJumpCount=2\nAirJumpVelocity=800";
+    let endless = "AirJumpCount=1000\nAirJumpVelocity=800";
+    let jetpack = "HasJetpack=true\nJetpackActivationDelay=0.01\nJetpackFullFuelTime=999";
+    for (body, reason) in [
+        (
+            format!("{few}\n{jetpack}"),
+            "either jumps in the air or has a jetpack",
+        ),
+        (format!("{endless}\n{jetpack}"), "it loses its jetpack"),
+        (
+            format!("{endless}\nJumpVelocity=900"),
+            "off the ground are as fast as",
+        ),
+        (
+            format!("{few}\nCanPogoJump=true"),
+            "does not jump at once when it lands",
+        ),
+        (
+            format!("{endless}\nCanPogoJump=true"),
+            "does not jump at once when it lands",
+        ),
+    ] {
+        let files = convert_jumps(&body, 0.4, [0.5, 1.0]);
+        files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+        let files = convert_jumps(&format!("{body}\nMainBBType=Cuboid"), 0.0, [0.5, 1.0]);
+        files.assert_section("[Character Profile] Body", Outcome::Converted, "");
+    }
 }
 
 /// A flying bot has no weight, and swings up and down if it does both.
@@ -1109,6 +1469,25 @@ fn pushes_without_a_jetpack_are_lost() {
     }
 }
 
+/// A jetpack without any force does no work, and neither does one that only stands for the
+/// jump key.
+#[test]
+fn weak_jetpacks_do_not_replace_pushes() {
+    let room = [-100, 1000];
+    let pushers = [(-50, lift(10.0)), (1040, lift(-10.0))];
+    let none = jetpack_target().replace("JetpackThrust=500", "JetpackThrust=0");
+    let jumper = with(&jetpack_target(), "Body", "AirJumpCount=1000");
+    for target in [none, jumper] {
+        let files = convert_text(&pushed_text(&target, &pushers, &room));
+        assert_clearances(&files, [0.0; 2], &target);
+        for pusher in ["[Bot Profile] P3", "[Bot Profile] P4"] {
+            let reasons = reasons(&files, pusher);
+            let found = reasons.contains("some of them do not stay at their height");
+            assert!(found, "{target}: {reasons}");
+        }
+    }
+}
+
 /// A bot tries to use its ability again and again, at most once in a frame of 0.01 s.
 /// The time between two pushes is that of the first try after all other timers have
 /// ended.
@@ -1292,6 +1671,34 @@ fn speeds_of_the_player_are_reported() {
         let reasons = reasons(&files, "[Character Profile] Me");
         let found = reasons.contains("equally fast ahead, back and to the sides");
         assert_eq!(found, is_lost, "{settings}: {reasons}");
+    }
+}
+
+/// The player only loses the jumps in the air, and those with a held key, if there are any.
+#[test]
+fn jumps_of_the_player_are_reported() {
+    let moves = "MaxSpeed=600\nJumpVelocity=800";
+    for (settings, expected) in [
+        (format!("{moves}\nAirJumpCount=1"), [true, false]),
+        (format!("{moves}\nCanPogoJump=true"), [false, true]),
+        (moves.to_owned(), [false; 2]),
+        (
+            "JumpVelocity=800\nAirJumpCount=1\nCanPogoJump=true".to_owned(),
+            [false; 2],
+        ),
+        (
+            "MaxSpeed=600\nJumpVelocity=0\nAirJumpCount=1\nCanPogoJump=true".to_owned(),
+            [false; 2],
+        ),
+    ] {
+        let files = convert_with("Me", &settings);
+        let reasons = reasons(&files, "[Character Profile] Me");
+        let found = [
+            "cannot jump in the air",
+            "press the key again for each jump",
+        ];
+        let found = found.map(|reason| reasons.contains(reason));
+        assert_eq!(found, expected, "{settings}: {reasons}");
     }
 }
 

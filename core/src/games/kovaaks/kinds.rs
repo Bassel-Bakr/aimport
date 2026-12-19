@@ -171,6 +171,9 @@ pub(super) static CHARACTER: Kind = Kind {
             ("JumpVelocity", ""),
             ("JumpVelocityMin", "800"),
             ("JumpVelocityMax", "800"),
+            ("AirJumpCount", "0"),
+            ("AirJumpVelocity", "800"),
+            ("CanPogoJump", "false"),
             ("CanCrouch", "false"),
             ("IsFlyer", "false"),
             ("FlightVelocityUp", "800"),
@@ -206,10 +209,6 @@ pub(super) static CHARACTER: Kind = Kind {
             ],
         ),
         Group::left_out(
-            "extra jumps in the air are not converted yet",
-            &[("AirJumpCount", "0")],
-        ),
-        Group::left_out(
             "bouncing off walls is not converted yet",
             &[("BounceOffWalls", "false")],
         ),
@@ -218,7 +217,6 @@ pub(super) static CHARACTER: Kind = Kind {
             &[
                 ("EnableQuakeMovement", "false"),
                 ("EnableQuakeJump", "false"),
-                ("CanPogoJump", "false"),
                 ("JumpSkipsFriction", "false"),
             ],
         ),
@@ -276,7 +274,6 @@ const CHARACTER_DETAILS: Group = Group::in_model(&[
     ("JetpackFuelIncPerSec", ""),
     ("JetpackFuelRegensInAir", ""),
     ("JetpackAirControlWithThrust", ""),
-    ("AirJumpVelocity", ""),
     ("HideWeapon", ""),
     ("AerialVerticalTurningFriction", ""),
     ("AerialVerticalBreakingFriction", ""),

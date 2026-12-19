@@ -55,6 +55,13 @@ pub(super) fn write(
     if movement.directions != Directions::default() && !is_still(&player.value) {
         reasons.push("an Aimbeast player moves equally fast ahead, back and to the sides");
     }
+    let jumps = movement.jump_speed > 0.0 && !is_still(&player.value);
+    if jumps && movement.air_jumps.is_some() {
+        reasons.push("an Aimbeast player cannot jump in the air");
+    }
+    if jumps && movement.keeps_jumping {
+        reasons.push("the player has to press the key again for each jump");
+    }
     let changes = vec![
         ("Health", number(character.health)),
         ("MovSpeed", number(movement.speed)),

@@ -106,6 +106,8 @@ fn character(name: &str, profile: &Profile) -> Character {
             air_control: profile.number("AirControl"),
             gravity: profile.number("GravityScale"),
             jump_speed: profile.number("JumpVelocity"),
+            air_jumps: None,
+            keeps_jumping: false,
             fall_speed: None,
             step_height: profile.number("MaxStepHeight"),
             flight: None,

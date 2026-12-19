@@ -8,9 +8,11 @@ use super::parts::{NamedValue, Parts, number, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
 use crate::model::Sourced;
-use crate::model::profiles::{Bot, Jetpack, Jumps, Movement, Pattern, Range, weighted_mean};
+use crate::model::profiles::{Bot, Jetpack, Movement, Pattern, Range, weighted_mean};
 use crate::report::Report;
+use jumps::Way;
 
+mod jumps;
 mod read;
 
 pub(super) use read::read;
@@ -22,8 +24,8 @@ const SHORTEST_JUMP: f64 = 0.05;
 const NOTICE: f64 = 0.1;
 
 /// Reason for a bot whose movement profiles differ in what they share.
-const ALIKE: &str = "flight, pauses, distance and turns at walls are the same for all its \
-                     movement profiles";
+const ALIKE: &str = "flight, endless jumps, pauses, distance and turns at walls are the same for \
+                     all its movement profiles";
 
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
@@ -60,7 +62,10 @@ pub(super) fn write(
         return Ok(vec![("MovementSpeed", number(movement.speed))]);
     };
     let speed = only_speed(&patterns, movement, reasons);
-    let mut records = shared_records(main, movement, reasons);
+    let mut records = shared_records(main, movement);
+    if patterns.iter().any(|it| it.value.jumps.is_some()) {
+        records.extend(jumps::bot_records(main.jumps, movement, reasons));
+    }
     if let Some(distance) = main.distance {
         records.extend(distance_records(
             main, distance, movement, speed, start, reasons,
@@ -68,7 +73,7 @@ pub(super) fn write(
     }
     let share = |pattern: &Pattern| {
         let pause = pattern.sideways.map(|swing| swing.pause);
-        let jumps = pattern.jumps.filter(|_| movement.jetpack.is_some());
+        let jumps = pattern.jumps.filter(|_| Way::new(movement) != Way::Tries);
         let turns = pattern.wall_delay.is_some();
         (pattern.upward, pattern.distance, pause, jumps, turns)
     };
@@ -122,10 +127,14 @@ pub(super) fn write(
     Ok(records)
 }
 
-/// Returns the jetpack of a bot, if its most common movement profile uses it.
+/// Returns the jetpack that lifts a new bot, if its most common movement profile uses it.
 pub(super) fn used_jetpack(bot: &Bot) -> Option<Jetpack> {
     let main = bot.patterns.iter().reduce(heavier)?;
-    main.value.jumps.and(bot.character.movement.jetpack)
+    main.value.jumps?;
+    match Way::new(&bot.character.movement) {
+        Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => Some(jetpack),
+        _ => None,
+    }
 }
 
 /// Returns the movement profile that a bot uses more often, or the first one.
@@ -202,12 +211,9 @@ fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
     }
 }
 
-/// Returns the records of a bot that count for all its movement profiles.
-fn shared_records(
-    pattern: &Pattern,
-    movement: &Movement,
-    reasons: &mut Vec<&'static str>,
-) -> Vec<NamedValue> {
+/// Returns the records of a bot for its flight and its pauses, which count for all its
+/// movement profiles.
+fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
     let mut records = Vec::new();
     let mut pause = pattern.sideways.unwrap_or_default().pause;
     if let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) {
@@ -229,18 +235,6 @@ fn shared_records(
             ("FlyDownDeceleration", braking),
         ]);
     }
-    if let (Some(jetpack), Some(jumps)) = (movement.jetpack, pattern.jumps) {
-        records.extend(jetpack_records(jetpack, jumps));
-        if movement.jump_speed > 0.0 {
-            reasons.push("it does not jump off the ground before its jetpack starts");
-        }
-        if jetpack.air_control != movement.air_control {
-            records.extend([
-                ("JetpackOverrideAirControl", Value::Bool(true)),
-                ("JetpackAirControl", number(jetpack.air_control)),
-            ]);
-        }
-    }
     if pause.max > 0.0 {
         records.extend([
             ("EnableMovement/FlyDodgeCooldown", Value::Bool(true)),
@@ -249,27 +243,6 @@ fn shared_records(
         ]);
     }
     records
-}
-
-/// Returns the records of a jetpack. A bot in the model decides again after each
-/// interval whether it is on, so in the game it starts by that chance, and else
-/// stops (docs/porting-open-questions.md, question 8).
-fn jetpack_records(jetpack: Jetpack, Jumps { interval, chance }: Jumps) -> [NamedValue; 12] {
-    let longest = interval.max.max(SHORTEST_JUMP);
-    [
-        ("Fly System", text("JETPACK")),
-        ("JetpackActivationIntervalMin", number(interval.min)),
-        ("JetpackActivationIntervalMax", number(longest)),
-        ("JetpackActivationChance", number(chance)),
-        ("JetpackDeactivationChance", number(1.0 - chance)),
-        ("JetpackForceMin", number(jetpack.acceleration)),
-        ("JetpackForceMax", number(jetpack.acceleration)),
-        ("JetpackTimeToFullForce", number(0.0)),
-        ("JetpackForceDurationMin", number(interval.min)),
-        ("JetpackForceDurationMax", number(longest)),
-        ("JetpackMaxSpeed", number(jetpack.speed)),
-        ("JetpackRandomizeForce", Value::Bool(false)),
-    ]
 }
 
 /// Returns the records for the distance that a bot keeps. One that left it
@@ -352,13 +325,8 @@ fn pattern_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
         ("ForcedLR?", Value::Bool(pattern.sideways.is_some())),
         ("ForcedFB?", Value::Bool(is_forced(pattern))),
     ];
-    if let (Some(jumps), None) = (pattern.jumps, movement.jetpack) {
-        let timer = jumps.interval.mean().max(SHORTEST_JUMP);
-        records.extend([
-            ("CanJump?", Value::Bool(true)),
-            ("JumpTimer", number(timer)),
-            ("JumpChance", number(jumps.chance)),
-        ]);
+    if let Some(jumps) = pattern.jumps {
+        records.extend(jumps::pattern_records(jumps, movement));
     }
     records
 }

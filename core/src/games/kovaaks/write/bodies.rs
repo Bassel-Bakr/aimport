@@ -133,6 +133,11 @@ fn movement(movement: &Movement, forward_part: f64) -> Vec<Pair> {
     let mut pairs = numbers
         .map(|(key, value)| (key, format_number(value)))
         .to_vec();
+    pairs.push(("CanPogoJump", movement.keeps_jumping.to_string()));
+    if let Some(air) = movement.air_jumps {
+        pairs.push(("AirJumpCount", air.count.to_string()));
+        pairs.push(("AirJumpVelocity", format_number(air.speed)));
+    }
     if let Some(speed) = movement.fall_speed {
         let speed = format_number(speed.max(SLOWEST_FALL));
         pairs.push(("TerminalVelocity", speed));

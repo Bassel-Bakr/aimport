@@ -4,7 +4,9 @@
 use std::collections::BTreeSet;
 
 use aimport_core::model::map::{Map, Surface};
-use aimport_core::model::profiles::{Bot, Character, Movement, Pattern, Range, Swing, Weapon};
+use aimport_core::model::profiles::{
+    Bot, Character, Held, Jumps, Movement, Pattern, Range, Swing, Weapon,
+};
 use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::Report;
@@ -15,6 +17,9 @@ const NEAR: f64 = 0.001;
 /// Largest difference in centimetres between equal places in a map. A character
 /// may be 2 cm above the ground.
 const NEAR_PLACE: f64 = 2.5;
+
+/// Number of jumps in the air that no bot uses up before it lands.
+const ENDLESS: u32 = 100;
 
 /// A name and a number that should not change.
 type Fact = (&'static str, f64);
@@ -271,12 +276,30 @@ fn bot(bot: &Bot, ways: [bool; 5]) -> Vec<Fact> {
         ("pushes", bot.pushes.len() as f64),
         ("scores", f64::from(bot.scores)),
     ]);
+    facts.extend(air_jumps(bot));
     for (name, number) in &mut facts {
         if bot.patterns.is_empty() && SPEEDS.contains(name) {
             *number = 0.0;
         }
     }
     facts
+}
+
+/// Lists the numbers for the jumps of a bot, which are 0 if it never jumps.
+fn air_jumps(bot: &Bot) -> [Fact; 3] {
+    let mut patterns = bot.patterns.iter();
+    let is_used = patterns.any(|pattern| pattern.value.jumps.is_some());
+    let movement = &bot.character.movement;
+    let air = movement.air_jumps.filter(|_| is_used);
+    let keeps_jumping = is_used && movement.keeps_jumping;
+    [
+        (
+            "jumps in the air",
+            air.map_or(0.0, |air| f64::from(air.count.min(ENDLESS))),
+        ),
+        ("speed in the air", air.map_or(0.0, |air| air.speed)),
+        ("jumps at each landing", f64::from(keeps_jumping)),
+    ]
 }
 
 /// Lists the numbers of a movement pattern.
@@ -289,8 +312,7 @@ fn pattern(pattern: &Pattern) -> Vec<Fact> {
     let [ahead, back, ahead_pause] = swing(&pattern.forward);
     let [up, down, up_pause] = swing(&pattern.upward);
     let distance = pattern.distance.unwrap_or_default();
-    let jumps = pattern.jumps;
-    vec![
+    let mut facts = vec![
         ("time to the left", left),
         ("time to the right", right),
         ("pause at the sides", side_pause),
@@ -304,11 +326,26 @@ fn pattern(pattern: &Pattern) -> Vec<Fact> {
         ("most distance", distance.max),
         ("turns at a change", f64::from(pattern.turns)),
         ("turns at walls", f64::from(pattern.wall_delay.is_some())),
-        ("jumps", jumps.map_or(0.0, |jumps| jumps.chance)),
-        (
-            "jump time",
-            jumps.map_or(0.0, |jumps| jumps.interval.mean()),
-        ),
+    ];
+    facts.extend(jump_key(pattern.jumps));
+    facts
+}
+
+/// Lists the numbers for the jump key of a bot, which are 0 if it never uses it. The interval
+/// does not matter if it never lets go of the key.
+fn jump_key(jumps: Option<Jumps>) -> [Fact; 4] {
+    let time = jumps.map_or(0.0, |jumps| jumps.interval.mean());
+    let [chance, time, in_turns, pause] = match jumps.map(|jumps| jumps.held) {
+        None => [0.0; 4],
+        Some(Held::ByChance(1.0)) => [1.0, 0.0, 0.0, 0.0],
+        Some(Held::ByChance(chance)) => [chance, time, 0.0, 0.0],
+        Some(Held::InTurns { pause }) => [0.0, time, 1.0, pause.mean()],
+    };
+    [
+        ("jumps", chance),
+        ("jump time", time),
+        ("jumps in turns", in_turns),
+        ("pause between two keys", pause),
     ]
 }
 
