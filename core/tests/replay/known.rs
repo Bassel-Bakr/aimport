@@ -102,11 +102,6 @@ pub static TO_AIMBEAST: Limits = Limits {
             scenarios: &["Smooth Horizontal Tracking Adapt"],
         },
         Known {
-            cause: "long thin brushes become flat",
-            findings: &[VIEW],
-            scenarios: &["Gridshot", "Tile Frenzy Flick 15second"],
-        },
-        Known {
             cause: "lines after a comment belong to the block before it",
             findings: &[VIEW, PLACES],
             scenarios: &["Smooth Tracking a+ Easy"],

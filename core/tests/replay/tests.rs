@@ -268,9 +268,9 @@ fn walls_that_stop_nothing_are_noticed() {
 #[test]
 fn known_mistakes_have_to_stay_true() {
     let [source, mut new] = to_aimbeast();
-    let fixed = ("Gridshot".to_owned(), compare("sce", [&source, &new]));
+    let fixed = ("Anti-Centering".to_owned(), compare("sce", [&source, &new]));
     let mut failures = TO_AIMBEAST.judge(&[fixed]);
-    failures.retain(|it| it.starts_with("Gridshot"));
+    failures.retain(|it| it.starts_with("Anti-Centering"));
     assert_eq!(failures.len(), 1, "{failures:?}");
     edit(&mut new.content, &SCENARIO, |record| {
         remove_first(record, "Bots")

@@ -2,15 +2,15 @@
 
 use std::ops::{Add, Mul, Sub};
 
-/// Share of a body's size by which a corner may miss a flat side.
+/// Share of the length by which a corner may miss a flat side or a straight edge.
 const FLATNESS: f64 = 1e-3;
+
+/// Most centimetres by which a corner may miss a long side or edge, so that long thin bodies keep
+/// their sides. No corner of an installed map misses its side by more than 0.72.
+const MOST_FLATNESS: f64 = 1.0;
 
 /// Distance in centimetres by which a corner may always miss a flat side.
 const ROUNDING: f64 = 0.02;
-
-/// Share of its length by which a corner may miss the line between its
-/// neighbours.
-const STRAIGHTNESS: f64 = 1e-3;
 
 /// A point, or a step from one to another.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -233,7 +233,7 @@ pub struct Face {
 /// the third power of the number of points, so there must be few.
 pub fn hull(points: &[Point]) -> Vec<Face> {
     let (low, high) = bounds(points);
-    let margin = (high - low).length() * FLATNESS + ROUNDING;
+    let margin = tolerance(high - low) + ROUNDING;
     let mut faces: Vec<Face> = Vec::new();
     let mut members: Vec<Vec<usize>> = Vec::new();
     for a in 0..points.len() {
@@ -256,6 +256,11 @@ pub fn hull(points: &[Point]) -> Vec<Face> {
         }
     }
     faces
+}
+
+/// Returns how far a corner may be from a side or an edge that reaches this far.
+fn tolerance(reach: Point) -> f64 {
+    (reach.length() * FLATNESS).min(MOST_FLATNESS)
 }
 
 /// Returns the lowest and highest distance of some points along each axis.
@@ -344,7 +349,7 @@ fn needless_corner(corners: &[Point], normal: Point) -> Option<usize> {
         let [before, here, after] = [count - 1, 0, 1].map(|step| corners[(index + step) % count]);
         let edge = after - before;
         let distance = (here - before).cross(edge).dot(normal);
-        distance <= edge.dot(edge) * STRAIGHTNESS
+        distance <= edge.length() * tolerance(edge)
     })
 }
 
@@ -465,6 +470,21 @@ mod tests {
             let turn = (corners[1] - corners[0]).cross(corners[2] - corners[1]);
             assert!(turn.dot(face.normal) > 0.0);
         }
+    }
+
+    /// A long body keeps all of its sides, even if it is much thinner than long.
+    #[test]
+    fn long_bodies_are_not_flat() {
+        let size = Point::new(1_000_000.0, 3000.0, 64.0);
+        let corners = [0.0, 1.0].into_iter().flat_map(|x| {
+            [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+                .map(|(y, z)| Point::new(x, y, z).scaled(size))
+        });
+        let faces = hull(&corners.collect::<Vec<_>>());
+        let mut distances: Vec<_> = faces.iter().map(|face| face.distance.round()).collect();
+        distances.sort_by(f64::total_cmp);
+        assert_eq!(distances, [0.0, 0.0, 0.0, 64.0, 3000.0, 1_000_000.0]);
+        assert!(faces.iter().all(|face| face.corners.len() == 4));
     }
 
     /// Points in the middle of a side or an edge are no corners, a flat body has two equal
