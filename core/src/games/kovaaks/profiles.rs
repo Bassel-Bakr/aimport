@@ -7,6 +7,7 @@ use super::OUT_OF_REACH;
 use super::format::{Line, Section};
 use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
 use super::read::split_extension;
+use super::rise::Rise;
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, Directions, FARTHEST, Falloff, Flight, Head, Held, Hitbox,
     Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push, Range,
@@ -215,6 +216,7 @@ impl<'a> Profiles<'a> {
                 Magazine {
                     shots: shots("MagazineMax"),
                     reload_time: number("ReloadTimeFromEmpty"),
+                    shots_per_hit: 0.0,
                     shots_per_kill: shots("AmmoReloadedOnKill"),
                 }
             }),
@@ -467,7 +469,7 @@ fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
     Character {
         name: name.to_owned(),
         hitbox: hitbox(profile),
-        eye_height: vector(profile.text("CameraOffset")).z,
+        eye_height: vector(profile.text("CameraOffset")).z + Rise::read(profile).camera(),
         health: profile.number("MaxHealth").unwrap_or_default(),
         regeneration: profile.signed("HealthRegenPerSec"),
         invincible,

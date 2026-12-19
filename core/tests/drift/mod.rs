@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 
 use aimport_core::model::map::{Map, Surface};
 use aimport_core::model::profiles::{
-    Bot, Change, Character, Held, Jumps, Movement, Pattern, Range, Reaction, Swing, Weapon,
+    Bot, Change, Character, Held, Jumps, Magazine, Movement, Pattern, Range, Reaction, Swing,
+    Weapon,
 };
 use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
@@ -57,9 +58,10 @@ impl Trip<'_> {
                 (None, _) => {}
             }
         }
+        let marks = marks(before, after);
         if let (Some(before), Some(after)) = (&before.geometry, &after.geometry) {
             let note = self.note(&before.sources, &sources(between.geometry.as_ref()));
-            let places = places(&before.value, &after.value).into_iter();
+            let places = places(&before.value, &after.value, marks).into_iter();
             found.extend(places.map(|place| format!("{note}: map: {place}")));
         }
         found
@@ -82,11 +84,21 @@ impl Trip<'_> {
             let between = between.and_then(|player| player.value.weapons.get(index));
             if let Some(after) = after.value.weapons.get(index) {
                 let note = self.note(&weapon.sources, &sources(between));
-                let weapons = [weapon, after].map(|weapon| self::weapon(&weapon.value));
+                let survives = self.survives(&weapon.value);
+                let weapons = [weapon, after].map(|weapon| self::weapon(&weapon.value, survives));
                 found.extend(show(note, "weapon", &weapons));
             }
         }
         found
+    }
+
+    /// Tells whether any bot first survives a hit of a weapon on its body.
+    fn survives(&self, weapon: &Weapon) -> bool {
+        let mut kinds = self.scenarios[0].bots.value.kinds.iter();
+        kinds.any(|kind| {
+            let bot = kind.profile.as_ref().map(|bot| &bot.value);
+            bot.is_some_and(|bot| !bot.is_helper && bot.survives(weapon.damage.body))
+        })
     }
 
     /// Lists what differs for a bot and its movement.
@@ -371,9 +383,19 @@ fn jump_key(jumps: Option<Jumps>) -> [Fact; 4] {
     ]
 }
 
-/// Lists the numbers of a weapon.
-fn weapon(weapon: &Weapon) -> Vec<Fact> {
+/// Returns how many shots a hit puts back that does not kill, and one that does.
+fn refills(magazine: Option<Magazine>) -> [f64; 2] {
+    magazine.map_or([0.0; 2], |magazine| {
+        let hit = magazine.shots_per_hit;
+        [hit, hit + magazine.shots_per_kill].map(|shots| shots.min(magazine.shots))
+    })
+}
+
+/// Lists the numbers of a weapon. What a hit does that does not kill only matters if a bot
+/// survives one.
+fn weapon(weapon: &Weapon, survives: bool) -> Vec<Fact> {
     let magazine = weapon.magazine;
+    let [refill, last_refill] = refills(magazine);
     let projectile = weapon.projectile;
     let recoil = weapon.recoil.map(|recoil| recoil.up);
     vec![
@@ -386,6 +408,8 @@ fn weapon(weapon: &Weapon) -> Vec<Fact> {
         ("automatic", f64::from(weapon.is_automatic)),
         ("magazine", magazine.map_or(0.0, |magazine| magazine.shots)),
         ("reload time", magazine.map_or(0.0, |it| it.reload_time)),
+        ("bullets back for a hit", refill * f64::from(survives)),
+        ("bullets back for a kill", last_refill),
         ("bullet speed", projectile.map_or(0.0, |it| it.speed)),
         ("spread", weapon.spread.standing),
         ("recoil", recoil.unwrap_or_default().mean()),
@@ -398,8 +422,26 @@ fn is_higher(before: Point, after: Point) -> bool {
     step.x.abs().max(step.y.abs()) < NEAR_PLACE && step.z > 0.0
 }
 
-/// Lists what differs between the places in two maps.
-fn places(before: &Map, after: &Map) -> BTreeSet<&'static str> {
+/// Returns how far the part of the player that keeps its height is above the middle of the body,
+/// before and after a conversion: the eyes of one who floats first, and the feet of any other.
+fn marks(before: &Scenario, after: &Scenario) -> [Point; 2] {
+    let characters = [before, after].map(|it| Some(&it.player.as_ref()?.value.character));
+    let floats = characters[0].is_some_and(|player| player.movement.floats());
+    characters.map(|player| {
+        let height = player.map_or(0.0, |player| {
+            if floats {
+                player.eye_height
+            } else {
+                -player.hitbox.height / 2.0
+            }
+        });
+        Point::new(0.0, 0.0, height)
+    })
+}
+
+/// Lists what differs between the places in two maps, where these parts of the player are
+/// compared.
+fn places(before: &Map, after: &Map, marks: [Point; 2]) -> BTreeSet<&'static str> {
     let mut found = BTreeSet::new();
     let is_near = |one: Point, other: Point| (one - other).length() < NEAR_PLACE;
     for (name, surface) in [
@@ -423,8 +465,9 @@ fn places(before: &Map, after: &Map) -> BTreeSet<&'static str> {
     }
     let spawns = before.player_spawns.iter().zip(&after.player_spawns);
     for (before, after) in spawns.take(1) {
-        if !is_near(before.position, after.position) {
-            found.insert(if is_higher(before.position, after.position) {
+        let [first, last] = [before.position + marks[0], after.position + marks[1]];
+        if !is_near(first, last) {
+            found.insert(if is_higher(first, last) {
                 "the player is higher"
             } else {
                 "place of the player"

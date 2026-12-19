@@ -1,0 +1,72 @@
+//! Tells where the body and the eyes of a character are when it appears.
+//!
+//! The game puts the middle of a capsule above the spawn point, by the height of the body and
+//! wherever the ground is. The body and its head fill that capsule together, so a head makes the
+//! body lower. The camera is in the middle of the capsule, or of the head if there is one.
+
+use crate::model::profiles::Hitbox;
+use crate::settings::Settings;
+
+/// The sizes that decide it.
+pub(super) struct Rise {
+    /// Height of the body as a file has it, also for a ball.
+    height: f64,
+    /// How far the top of the body is above its middle.
+    top: f64,
+    /// The head, if it is separate from the body.
+    head: Option<Head>,
+}
+
+/// A head as a file has it.
+struct Head {
+    /// Its radius.
+    radius: f64,
+    /// Distance from the top of the body to the bottom of the head.
+    gap: f64,
+}
+
+impl Rise {
+    /// Reads the sizes from a character profile.
+    pub fn read(profile: &Settings) -> Self {
+        let number = |key| profile.number(key).unwrap_or_default();
+        let height = number("MainBBHeight");
+        let is_ball = profile.text("MainBBType") == "Spheroid";
+        Self {
+            height,
+            top: if is_ball {
+                number("MainBBRadius")
+            } else {
+                height / 2.0
+            },
+            head: profile.flag("MainBBHasHead").then(|| Head {
+                radius: number("MainBBHeadRadius"),
+                gap: profile.signed("MainBBHeadOffset"),
+            }),
+        }
+    }
+
+    /// Takes the sizes of a hitbox that is written.
+    pub fn of(hitbox: &Hitbox) -> Self {
+        Self {
+            height: hitbox.height,
+            top: hitbox.height / 2.0,
+            head: hitbox.head.map(|head| Head {
+                radius: head.radius,
+                gap: head.offset - head.radius,
+            }),
+        }
+    }
+
+    /// Returns how far the middle of the body is above the spawn point.
+    pub fn body(&self) -> f64 {
+        let head = self.head.as_ref();
+        self.height - head.map_or(0.0, |head| head.radius + head.gap / 2.0)
+    }
+
+    /// Returns how far the place of the camera without an offset is above the middle of the
+    /// body.
+    pub fn camera(&self) -> f64 {
+        let head = self.head.as_ref();
+        head.map_or(0.0, |head| self.top + head.gap + head.radius)
+    }
+}

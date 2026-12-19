@@ -270,7 +270,8 @@ fn shells_are_closed() {
     }
 }
 
-/// Converts a KovaaKs scenario with this map, and returns the map.
+/// Converts a KovaaKs scenario with this map, and returns the map. All bodies are 230 cm high,
+/// and their middle is as far above their spawn point.
 fn convert_map(name: &str, settings: &str, map: &str) -> SaveObject {
     let file = format!(
         "PlayerProfile=Me\nAddedBots=Bot.bot\nPlayerTeam=1\nBotTeams=2\nMapName={name}\n{settings}\n\
@@ -349,13 +350,13 @@ fn json_maps_are_converted() {
     assert_spawn(
         &map,
         "PSpawnPoints",
-        [-400.0, 600.0, 245.0],
+        [-400.0, 600.0, 475.0],
         [0.0, 1.0, 0.0],
     );
     assert_spawn(
         &map,
         "AISpawnPoints",
-        [1200.0, -200.0, 145.0],
+        [1200.0, -200.0, 375.0],
         [-1.0, 0.0, 0.0],
     );
 }
@@ -379,11 +380,11 @@ fn reflex_maps_are_converted() {
     ];
     assert_room(&map);
     assert_solid(&map, &expected);
-    assert_spawn(&map, "PSpawnPoints", [600.0, 10.0, 345.0], [0.0, 1.0, 0.0]);
+    assert_spawn(&map, "PSpawnPoints", [600.0, 10.0, 575.0], [0.0, 1.0, 0.0]);
     assert_spawn(
         &map,
         "AISpawnPoints",
-        [700.0, -30.0, 205.0],
+        [700.0, -30.0, 435.0],
         [1.0, 0.0, 0.0],
     );
 }

@@ -8,7 +8,7 @@ use super::*;
 use crate::games::FileName;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
-use crate::games::aimbeast::schema::{BOT, CLASSES, SCENARIO};
+use crate::games::aimbeast::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
 use crate::games::kovaaks::format::{Document, Line, Map};
 
 /// A file that a scenario needs: its name with the extension, and its records.
@@ -101,18 +101,18 @@ fn convert(changes: &[Named], files: &[File]) -> New {
 }
 
 /// Converts a scenario with one bot and some files to the same game, and returns the value of a
-/// record of the new bot.
-fn convert_to_itself(files: &[File], key: &str) -> Value {
+/// record of the first new file of a class.
+fn convert_to_itself(files: &[File], class: &Class, key: &str) -> Value {
     let find_file = |name: &FileName| find_file(files, name);
     let scenario = encode(&SCENARIO, needed());
     let result =
         crate::convert::convert(&Aimbeast, &Aimbeast, &scenario, "File", "File", &find_file);
     let (new, _) = result.expect("the needed records are there");
     let mut parts = new.parts.iter();
-    let bot = parts.find(|part| part.extension == BOT.extension);
-    let bot = Container::read(&bot.expect("the bot is there").content);
-    let bot = SaveObject::decode(&bot.expect("the new file is valid").payload, &BOT);
-    let mut records = bot.expect("the new file is valid").records.into_iter();
+    let part = parts.find(|part| part.extension == class.extension);
+    let part = Container::read(&part.expect("the file is there").content);
+    let object = SaveObject::decode(&part.expect("the new file is valid").payload, class);
+    let mut records = object.expect("the new file is valid").records.into_iter();
     let record = records.find(|record| record.name.to_string() == key);
     record.expect("the record is there").value
 }
@@ -474,6 +474,92 @@ fn bodies_have_their_size() {
         ("MainBBHeight", "50.0"),
     ];
     cube.assert_profile("Character", "A", &expected);
+}
+
+/// The game puts everyone above the spawn point: the middle of a body by its whole height, or
+/// the middle of the body with its head. Each character takes that back, so that its body is
+/// where it is in the source.
+#[test]
+fn bodies_appear_at_their_points() {
+    let head = [
+        ("CapsuleHideHead?", flag(false)),
+        ("CapsuleHeadRadiusMin", number(2.0)),
+        ("CapsuleHeadVerticalOffset", number(10.0)),
+    ];
+    let capsule = [
+        ("BotType", text("CAPSULE")),
+        ("CapsuleHeightMin", number(0.5)),
+    ];
+    let with_head = [&capsule[..], &head].concat();
+    for (bot, height, offset) in [
+        (
+            vec![("SphereRadiusMin", number(2.0))],
+            "100.0",
+            "X=0.000 Y=0.000 Z=-100.000",
+        ),
+        (capsule.to_vec(), "120.0", "X=0.000 Y=0.000 Z=-120.000"),
+        (with_head, "120.0", "X=0.000 Y=0.000 Z=-83.250"),
+    ] {
+        let new = convert_bot(bot);
+        let expected = [
+            ("MainBBHeight", height),
+            ("SpawnOffsetMin", offset),
+            ("SpawnOffsetMax", offset),
+        ];
+        new.assert_profile("Character", "A", &expected);
+    }
+    let new = convert(&[], &[("Me.char", Vec::new())]);
+    let expected = [
+        ("SpawnOffsetMin", "X=0.000 Y=0.000 Z=-170.000"),
+        ("SpawnOffsetMax", "X=0.000 Y=0.000 Z=-170.000"),
+    ];
+    new.assert_profile("Character", "Me", &expected);
+}
+
+/// A hit that kills fills the magazine again, whether a hit or a kill does that in the source.
+/// Only for bots that survive a hit something is lost.
+#[test]
+fn refills_are_converted() {
+    let [hit, kill] = ["RefillAmmoOnHit?", "RefillAmmoOnKill?"].map(|key| (key, flag(true)));
+    for (refills, health, shots, reason) in [
+        (vec![], 5.0, "0", ""),
+        (vec![hit.clone()], 5.0, "3", ""),
+        (vec![hit.clone()], 6.0, "3", "only a hit that kills"),
+        (vec![kill.clone()], 6.0, "3", ""),
+        (vec![hit, kill], 5.0, "3", ""),
+    ] {
+        let weapon = vec![
+            ("InfiniteAmmo?", flag(false)),
+            ("AmmoCount", number(3.0)),
+            ("BodyDamage", number(5.0)),
+            ("HeadDamage", number(10.0)),
+        ];
+        let files = [
+            ("LG.weap", change(weapon, &refills)),
+            ("A.bot", vec![("Health", number(health))]),
+        ];
+        let new = convert(&[], &files);
+        new.assert_profile("Weapon", "LG", &[("AmmoReloadedOnKill", shots)]);
+        let outcome = if reason.is_empty() {
+            Outcome::Converted
+        } else {
+            Outcome::Approximated
+        };
+        new.assert_source("LG.weap", outcome, reason);
+    }
+}
+
+/// A hit and a kill each have their own setting for the magazine here.
+#[test]
+fn refills_stay_apart() {
+    let keys = ["RefillAmmoOnHit?", "RefillAmmoOnKill?"];
+    for refills in [[true, false], [false, true], [true, true], [false, false]] {
+        let mut weapon = vec![("InfiniteAmmo?", flag(false)), ("AmmoCount", number(3.0))];
+        weapon.extend(keys.into_iter().zip(refills.map(flag)));
+        let files = [("LG.weap", weapon)];
+        let found = keys.map(|key| convert_to_itself(&files, &WEAPON, key));
+        assert_eq!(found, refills.map(flag));
+    }
 }
 
 /// Bots that only live for a while lose their health until then.
@@ -1174,7 +1260,7 @@ fn turns_at_hits_stay_the_same() {
         ("EventChance_1", number(0.3)),
     ];
     for (key, expected) in expected {
-        assert_eq!(convert_to_itself(&files, key), expected, "{key}");
+        assert_eq!(convert_to_itself(&files, &BOT, key), expected, "{key}");
     }
 }
 
@@ -1322,7 +1408,7 @@ fn waiting_bots_are_slowed() {
         ];
         convert(&[], &files).assert_source("A.bot", outcome, reason);
         for (key, expected) in &events {
-            let found = convert_to_itself(&files, key);
+            let found = convert_to_itself(&files, &BOT, key);
             assert_eq!(found, *expected, "{key}");
         }
     }
@@ -1686,7 +1772,7 @@ fn kept_directions_stay_the_same() {
             ("A.bot", bot),
             ("Slow.lmp", strafes([1.0; 2], [1.0; 2])),
         ];
-        let found = convert_to_itself(&files, "ForceMaxAirAcceleration?");
+        let found = convert_to_itself(&files, &BOT, "ForceMaxAirAcceleration?");
         assert_eq!(found, flag(steers), "{knockback}");
     }
 }

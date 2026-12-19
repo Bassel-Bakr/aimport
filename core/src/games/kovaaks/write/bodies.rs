@@ -3,6 +3,7 @@
 
 use super::format_number;
 use super::sections::Pair;
+use crate::games::kovaaks::rise::Rise;
 use crate::model::profiles::{Character, Hitbox, Movement, Range, Shape};
 
 /// Number of weapons that a character can carry.
@@ -49,13 +50,20 @@ pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
     weapons.resize(WEAPONS, String::new());
     let delay = |time: f64| format_number(time.max(SHORTEST_DELAY));
     let invincible = role.invincible.to_string();
+    let rise = Rise::of(&character.hitbox);
+    let offset = vector([0.0, 0.0, -rise.body()]);
     let mut pairs = vec![
         ("MaxHealth", format_number(character.health)),
         ("WeaponProfileNames", weapons.join(";")),
         ("MinRespawnDelay", delay(role.respawn_delay.min)),
         ("MaxRespawnDelay", delay(role.respawn_delay.max)),
         ("BlockedSpawnRadius", format_number(role.free_radius)),
-        ("CameraOffset", vector([0.0, 0.0, character.eye_height])),
+        (
+            "CameraOffset",
+            vector([0.0, 0.0, character.eye_height - rise.camera()]),
+        ),
+        ("SpawnOffsetMin", offset.clone()),
+        ("SpawnOffsetMax", offset),
         ("HeadshotOnly", role.only_headshots.to_string()),
         ("CanCrouch", role.can_crouch.to_string()),
         ("InvinciblePlayer", invincible.clone()),

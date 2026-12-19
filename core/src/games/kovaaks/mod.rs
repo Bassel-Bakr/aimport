@@ -14,6 +14,7 @@ mod kinds;
 mod map;
 mod profiles;
 mod read;
+mod rise;
 mod write;
 
 /// Time limit in game seconds from which KovaaKs authors mean "no time limit".

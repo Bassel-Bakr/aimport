@@ -20,6 +20,7 @@ use aimport_core::report::Report;
 mod aimbeast_map;
 mod common;
 mod drift;
+mod starts;
 
 /// KovaaKs scenario locations, the same as in `scripts/check_kovaaks.py`.
 const KOVAAKS_PATHS: [&str; 4] = [
@@ -236,7 +237,9 @@ fn check_conversion(
         reasons.map(move |reason| format!("{outcome}: {reason}"))
     });
     let kept = format!("There and back: {kept:2} settings kept");
-    let found = found.into_iter().chain(trip.differences());
+    let start = starts::compare(&scenarios[0], &scenarios[1]).transpose();
+    let start = start?.map(|start| format!("Start: the player {start}"));
+    let found = found.into_iter().chain(start).chain(trip.differences());
     Ok(reasons.chain([kept]).chain(found).collect())
 }
 

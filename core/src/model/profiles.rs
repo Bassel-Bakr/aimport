@@ -530,7 +530,9 @@ pub struct Magazine {
     pub shots: f64,
     /// Time to reload it.
     pub reload_time: f64,
-    /// Shots that a kill puts back.
+    /// Shots that a hit puts back, also one that kills.
+    pub shots_per_hit: f64,
+    /// Shots that a kill puts back besides those for the hit.
     pub shots_per_kill: f64,
 }
 

@@ -6,7 +6,7 @@ use super::sections::{Pair, Sections, show};
 use super::templates::WEAPON;
 use crate::games::kovaaks::OUT_OF_REACH;
 use crate::model::Sourced;
-use crate::model::profiles::{Bot, Falloff, Knockback, Projectile, Slowdown, Weapon};
+use crate::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
 use crate::report::Report;
 
 /// Shortest time in seconds between two shots that is written.
@@ -31,6 +31,9 @@ const NOT_AT_ONCE: &str =
 const NO_JUMPS: &str =
     "a hit that stops a bot also keeps it from jumping and flying up and down in KovaaKs";
 
+/// Reason for a weapon whose hits put bullets back, also those that do not kill.
+const NO_REFILL: &str = "only a hit that kills puts bullets back in KovaaKs";
+
 /// Tells whether a weapon only does damage to heads.
 pub(super) fn hits_only_heads(weapon: &Weapon) -> bool {
     weapon.damage.body == 0.0 && weapon.damage.head > 0.0
@@ -51,6 +54,7 @@ pub(super) fn write(
         let losses = [
             knockback_loss(&weapon.value),
             slowdown_loss(&weapon.value, bots, only_headshots),
+            refill_loss(&weapon.value, bots, only_headshots),
         ];
         let reasons: Vec<_> = losses.into_iter().flatten().collect();
         report.add_value(weapon, Some(show(&WEAPON, &name)), &reasons);
@@ -82,7 +86,7 @@ fn settings(weapon: &Weapon, only_headshots: bool) -> Vec<Pair> {
             ("MagazineMax", whole(magazine.shots.max(1.0))),
             ("ReloadTimeFromEmpty", reload_time.clone()),
             ("ReloadTimeFromPartial", reload_time),
-            ("AmmoReloadedOnKill", whole(magazine.shots_per_kill)),
+            ("AmmoReloadedOnKill", whole(refill(magazine))),
         ]);
     }
     if let Some(bullet) = weapon.projectile {
@@ -93,6 +97,33 @@ fn settings(weapon: &Weapon, only_headshots: bool) -> Vec<Pair> {
     }
     pairs.extend(slowdown(weapon));
     pairs
+}
+
+/// Returns how many shots a hit that kills puts back.
+fn refill(magazine: Magazine) -> f64 {
+    let shots = magazine.shots_per_hit + magazine.shots_per_kill;
+    shots.min(magazine.shots)
+}
+
+/// Says that some hits do not put bullets back anymore, if a bot survives one.
+fn refill_loss(weapon: &Weapon, bots: &[Bot], only_headshots: bool) -> Option<&'static str> {
+    let refills = weapon.magazine?.shots_per_hit > 0.0;
+    let is_lost = refills
+        && bots
+            .iter()
+            .any(|bot| is_survivor(weapon, bot, only_headshots));
+    is_lost.then_some(NO_REFILL)
+}
+
+/// Tells whether the player can hit a bot and does not kill it with a single hit.
+fn is_survivor(weapon: &Weapon, bot: &Bot, only_headshots: bool) -> bool {
+    let on_head = only_headshots && bot.character.hitbox.head.is_some();
+    let damage = if on_head {
+        weapon.damage.head
+    } else {
+        written_damage(weapon)
+    };
+    !bot.is_helper && bot.survives(damage)
 }
 
 /// Returns the settings for how hits slow down or stop their target.
@@ -124,18 +155,12 @@ fn slowdown_loss(weapon: &Weapon, bots: &[Bot], only_headshots: bool) -> Option<
     };
     let stops = part == 0.0;
     let is_shown = bots.iter().any(|bot| {
-        let on_head = only_headshots && bot.character.hitbox.head.is_some();
-        let damage = if on_head {
-            weapon.damage.head
-        } else {
-            written_damage(weapon)
-        };
         let moves = if stops {
             bot.moves_up()
         } else {
             bot.moves_level()
         };
-        moves && !bot.is_helper && bot.survives(damage)
+        moves && is_survivor(weapon, bot, only_headshots)
     });
     is_shown.then_some(if stops { NO_JUMPS } else { NOT_AT_ONCE })
 }

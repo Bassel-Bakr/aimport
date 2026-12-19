@@ -21,6 +21,9 @@ const PROFILES: &str = "\
     [Character Profile]\nName=Body\nMaxSpeed=500\n\
     [Dodge Profile]\nName=Dodge\n";
 
+/// Height of a body without a setting for it. Its middle is as far above its spawn point.
+const BODY_HEIGHT: i32 = 230;
+
 /// The files of a converted scenario.
 struct Files {
     /// The scenario.
@@ -338,14 +341,16 @@ fn read_back(text: &str) -> Scenario {
 }
 
 /// The body of a ball is as large as its target, so one that falls rests where it
-/// does in the source. It also starts there, unless it would be in the ground, of
-/// which the top is at 100 here. Reading the new files gives the same ball.
+/// does in the source. It also starts there, which is above the spawn point by its
+/// height, unless it would be in the ground, of which the top is at 100 here. Reading
+/// the new files gives the same ball.
 #[test]
 fn falling_balls_keep_their_height() {
-    let ball = with(PROFILES, "Body", "MainBBType=Spheroid\nMainBBRadius=50");
+    let ball = "MainBBType=Spheroid\nMainBBRadius=50\nMainBBHeight=100";
+    let ball = with(PROFILES, "Body", ball);
     let floor = r#"{"type":"brush","name":"Default","mesh":"Cube","rotation":"0.0, 0.0, 0.0",
         "location":"-1000.0, -1000.0, 0.0","scale":"20.0, 20.0, 1.0"}"#;
-    for (height, expected) in [(500, 500.0), (160, 160.0), (110, 152.0)] {
+    for (height, expected) in [(400, 500.0), (60, 160.0), (10, 152.0)] {
         let points = [spawn_point(1, 0, 300), spawn_point(2, 500, height)];
         let text = place_text(&ball, &format!("{floor},{}", points.join(",")));
         let files = convert_text(&text);
@@ -1432,7 +1437,7 @@ fn slab(height: i32) -> String {
 /// Returns a scenario with a target that appears 500 cm above 0, and with bots that push
 /// it from these heights, in a map with blocks at some other heights.
 fn pushed_text(target: &str, pushers: &[(i32, String)], slabs: &[i32]) -> String {
-    let point = |team: u32, height| spawn_point(1 << (team - 1), 500, height);
+    let point = |team: u32, height| spawn_point(1 << (team - 1), 500, height - BODY_HEIGHT);
     let mut objects: Vec<_> = slabs.iter().copied().map(slab).collect();
     objects.extend([point(1, 100), point(2, 500)]);
     let mut sections = target.to_owned();
@@ -1882,6 +1887,9 @@ fn magazines_are_converted() {
     files.assert_records("Box - Gun.weap", &[("RefillAmmoOnKill?", flag(true))]);
     let reason = "a kill may put back another number of bullets";
     files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
+    let files = convert_with("Gun", &format!("{magazine}\nAmmoReloadedOnKill=30"));
+    files.assert_records("Box - Gun.weap", &[("RefillAmmoOnKill?", flag(true))]);
+    files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
     let files = convert_with("Gun", "MagazineMax=30\nAmmoPerShot=0");
     files.assert_records("Box - Gun.weap", &[("InfiniteAmmo?", flag(true))]);
 }

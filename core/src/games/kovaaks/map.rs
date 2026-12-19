@@ -2,12 +2,13 @@
 //! Reflex map (docs/kovaaks-sce-format.md, section 5).
 //!
 //! One unit is 1 cm if `MapScale` is 1, which scales everything in the map, but
-//! no characters. A spawn point is where the middle of a body is.
+//! no characters. A body appears above its spawn point by its own height.
 
 use std::collections::BTreeMap;
 
 use super::format;
 use super::profiles::{Profiles, vector};
+use super::rise::Rise;
 use crate::model::map::{Area, Map, Solid, Spawn, SpawnGroup};
 use crate::model::space::{Point, Rotation};
 use crate::model::{Bots, Sourced};
@@ -91,6 +92,8 @@ struct Step {
     middle: Point,
     /// Size of the box, in which the character appears at random.
     size: Point,
+    /// How far the middle of the body is above that.
+    rise: f64,
 }
 
 impl Step {
@@ -102,12 +105,18 @@ impl Step {
         Self {
             middle: fixed + (low + high) * 0.5,
             size: Point::from((high - low).axes().map(f64::abs)),
+            rise: Rise::read(profile).body(),
         }
     }
 
-    /// Tells whether the character appears at its spawn point.
+    /// Tells whether the profile moves the character away from its spawn point.
     fn is_nothing(self) -> bool {
         [self.middle, self.size] == [Point::default(); 2]
+    }
+
+    /// Returns the distance from the spawn point to the middle of the body.
+    fn to_body(self) -> Point {
+        self.middle + Point::new(0.0, 0.0, self.rise)
     }
 }
 
@@ -181,7 +190,7 @@ impl Layout {
         let spawns = places.into_iter().map(|index| {
             let area = &self.places[index].area;
             Spawn {
-                position: area.position * scale + step.middle,
+                position: area.position * scale + step.to_body(),
                 rotation: area.rotation.upright(),
             }
         });
@@ -257,7 +266,7 @@ impl Layout {
         let areas = rule.places.iter().map(|index| {
             let area = self.places[*index].area;
             Area {
-                position: area.position * scale + rule.step.middle,
+                position: area.position * scale + rule.step.to_body(),
                 size: area.size * scale + turned_box(rule.step.size, area.rotation),
                 ..area
             }
@@ -346,7 +355,7 @@ mod tests {
     }
 
     /// Teams, permitted characters, offsets and the scale decide where everyone
-    /// appears.
+    /// appears. Each body here is 230 cm high.
     #[test]
     fn everyone_has_places() {
         let scenario = read(&[
@@ -358,7 +367,7 @@ mod tests {
         let map = &map(&scenario).value;
         assert_eq!(map.player_spawns.len(), 1);
         let player = map.player_spawns[0];
-        assert_eq!(player.position, Point::new(195.0, 100.0, 20.0));
+        assert_eq!(player.position, Point::new(195.0, 100.0, 250.0));
         let front = player.rotation.apply(Point::new(1.0, 0.0, 0.0));
         assert!((front - Point::new(0.0, 1.0, 0.0)).length() < 1e-9);
         let names: Vec<_> = map.spawn_groups.iter().map(|group| &group.bots).collect();
@@ -369,14 +378,55 @@ mod tests {
         };
         let places: Vec<Vec<_>> = (0..3).map(places).collect();
         let size = Point::new(40.0, 0.0, 0.0);
-        assert_eq!(places[0], [(Point::new(410.0, 120.0, 50.0), size)]);
-        assert_eq!(places[1], [(Point::new(810.0, 160.0, 90.0), size)]);
+        assert_eq!(places[0], [(Point::new(410.0, 120.0, 280.0), size)]);
+        assert_eq!(places[1], [(Point::new(810.0, 160.0, 320.0), size)]);
         let none = Point::default();
-        let points = [(400.0, 120.0, 40.0), (600.0, 140.0, 60.0)];
+        let points = [(400.0, 120.0, 270.0), (600.0, 140.0, 290.0)];
         assert_eq!(
             places[2],
             points.map(|(x, y, z)| (Point::new(x, y, z), none))
         );
+    }
+
+    /// The middle of a body is above its point by its whole height, which the scale of the map
+    /// does not change. With a head it is lower by half of what the head adds, and the eyes are
+    /// at the head.
+    #[test]
+    fn bodies_are_above_their_points() {
+        let points = [
+            point("0.0, 0.0, 10.0", 0, 1, ""),
+            point("0.0, 0.0, 10.0", 0, 2, ""),
+        ];
+        let head = "MainBBHasHead=true\nMainBBHeadRadius=20\nMainBBHeadOffset=-6\n";
+        for (body, middle, eyes) in [
+            ("MainBBHeight=200\n".to_owned(), 220.0, 15.0),
+            (format!("MainBBHeight=200\n{head}"), 203.0, 129.0),
+            (
+                "MainBBType=Spheroid\nMainBBHeight=80\nMainBBRadius=30\n".to_owned(),
+                100.0,
+                15.0,
+            ),
+        ] {
+            let camera = "CameraOffset=X=0.0 Y=0.0 Z=15.0\n";
+            let file = format!(
+                "PlayerProfile=Me\nMapName=m.json\nMapScale=2\nAddedBots=a.bot\nPlayerTeam=1\n\
+                 BotTeams=2\n[Bot Profile]\nName=a\nCharacterProfile=Me\n\
+                 [Character Profile]\nName=Me\n{body}{camera}[Map Data]\n{{\"objects\":[{}]}}",
+                points.join(",")
+            );
+            let scenario = Kovaaks.read(file.as_bytes(), "Test", &find_nothing);
+            let (scenario, _) = scenario.expect("the test scenario is valid");
+            let map = map(&scenario);
+            assert_eq!(map.value.player_spawns[0].position.z, middle, "{body}");
+            assert_eq!(
+                map.value.spawn_groups[0].areas[0].position.z, middle,
+                "{body}"
+            );
+            let caveats = map.caveats.join(" ");
+            assert!(!caveats.contains("not scaled"), "{caveats}");
+            let player = scenario.player.expect("the player is there").value;
+            assert_eq!(player.character.eye_height, eyes, "{body}");
+        }
     }
 
     /// Bots without a place of their own use those of other bots, or else those

@@ -35,16 +35,10 @@ const CHARACTER_LOSSES: Losses = &[
 ];
 
 /// Records of a weapon that the model has no place for.
-const WEAPON_LOSSES: Losses = &[
-    (
-        "bullets that a hit puts back are not converted yet",
-        &["RefillAmmoOnHit?"],
-    ),
-    (
-        "what a hit does to the aim of a bot is not converted yet",
-        &["AimPunchBody", "AimPunchHead"],
-    ),
-];
+const WEAPON_LOSSES: Losses = &[(
+    "what a hit does to the aim of a bot is not converted yet",
+    &["AimPunchBody", "AimPunchHead"],
+)];
 
 /// What the player can do besides standing and shooting from the hip.
 #[derive(Debug, Clone, Copy)]
@@ -136,7 +130,7 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
     if is_projectile {
         caveats.push("the size of its projectiles is an estimate");
     }
-    let magazine = (!profile.flag("InfiniteAmmo?")).then(|| magazine(profile, &mut caveats));
+    let magazine = (!profile.flag("InfiniteAmmo?")).then(|| magazine(profile));
     let spread = Spread {
         standing: profile.number("Spread") / SPREAD_PER_DEGREE,
         moving: profile.number("SpreadMoving") / SPREAD_PER_DEGREE,
@@ -236,17 +230,15 @@ fn spread_caveat(profile: &Profile, stances: Stances) -> Option<&'static str> {
         .then_some("its spread does not change while aiming down sights or crouching yet")
 }
 
-/// Reads the magazine. A kill fills it again if it does anything.
-fn magazine(profile: &Profile, caveats: &mut Vec<&'static str>) -> Magazine {
+/// Reads the magazine. A hit or a kill fills all of it again if it does anything.
+fn magazine(profile: &Profile) -> Magazine {
     let shots = profile.number("AmmoCount").floor().max(1.0);
-    let refills = profile.flag("RefillAmmoOnKill?");
-    if refills {
-        caveats.push("that a kill fills the whole magazine is an estimate");
-    }
+    let refill = |key| if profile.flag(key) { shots } else { 0.0 };
     Magazine {
         shots,
         reload_time: profile.number("ReloadTime"),
-        shots_per_kill: if refills { shots } else { 0.0 },
+        shots_per_hit: refill("RefillAmmoOnHit?"),
+        shots_per_kill: refill("RefillAmmoOnKill?"),
     }
 }
 

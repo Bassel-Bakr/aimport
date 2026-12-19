@@ -8,7 +8,7 @@ use super::format::Value;
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use super::schema::{CHARACTER, WEAPON};
-use crate::model::profiles::{Directions, Player, Weapon};
+use crate::model::profiles::{Directions, Magazine, Player, Weapon};
 use crate::model::{Scenario, Sourced};
 use crate::report::Report;
 
@@ -152,16 +152,7 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
         ("HeadDamage", number(weapon.damage.head * merged)),
     ];
     if let Some(magazine) = weapon.magazine {
-        let refills = magazine.shots_per_kill > 0.0;
-        records.extend([
-            ("InfiniteAmmo?", Value::Bool(false)),
-            ("AmmoCount", number(magazine.shots.floor().max(1.0))),
-            ("ReloadTime", number(magazine.reload_time)),
-            ("RefillAmmoOnKill?", Value::Bool(refills)),
-        ]);
-        if refills {
-            reasons.push("a kill may put back another number of bullets");
-        }
+        records.extend(magazine_records(magazine, reasons));
     }
     if let Some(projectile) = weapon.projectile {
         reasons.push("the size of Aimbeast projectiles is fixed");
@@ -174,6 +165,38 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
     }
     records.extend(aim_records(weapon, reasons));
     records
+}
+
+/// Returns the records of a magazine. A hit or a kill can only fill all of it again.
+fn magazine_records(magazine: Magazine, reasons: &mut Vec<&'static str>) -> [NamedValue; 5] {
+    let shots = magazine.shots.floor().max(1.0);
+    for (back, reason) in [
+        (
+            magazine.shots_per_hit,
+            "a hit may put back another number of bullets",
+        ),
+        (
+            magazine.shots_per_kill,
+            "a kill may put back another number of bullets",
+        ),
+    ] {
+        if back > 0.0 && back < shots {
+            reasons.push(reason);
+        }
+    }
+    [
+        ("InfiniteAmmo?", Value::Bool(false)),
+        ("AmmoCount", number(shots)),
+        ("ReloadTime", number(magazine.reload_time)),
+        (
+            "RefillAmmoOnHit?",
+            Value::Bool(magazine.shots_per_hit > 0.0),
+        ),
+        (
+            "RefillAmmoOnKill?",
+            Value::Bool(magazine.shots_per_kill > 0.0),
+        ),
+    ]
 }
 
 /// Returns the records for the spread and the recoil of a weapon that has any.
