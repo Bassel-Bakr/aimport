@@ -883,3 +883,38 @@ far as is known. In Aimbeast, the capsule of a `SPHERE` bot has the radius of it
 552 scenarios with such targets. In the other two, VT B180TI Intermediate and tamTargetSwitch Control
 Intermediate, the ball is lower (34.5) than wide (120). A capsule cannot be, so there it may rest higher
 **[unresolved]**.
+
+## C-016: Bots that wait until they are hurt
+
+**KovaaKs [confirmed]** (`FUN_1411cd490`). With `StandStillUntilHurt`, a bot does not move to any side, jump
+or hold its keys in turns until the first hit that does not come from itself. This starts anew at each spawn.
+Crouching by chance goes on.
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L1148-1152, L3017-3041). No setting does this, but two events do:
+`ON SPAWN` with `SPEED UP/DOWN` and power 0, and `ON HIT` with the same effect and power 1. This effect has no
+end, and `ON SPAWN` also happens at each respawn. `FREEZE` ends by itself, so it does not fit.
+
+**Conversion.** Both directions are converted, for 49 scenarios. In 14 of them, the bot also jumps or flies up
+and down before the first hit in Aimbeast, which the events cannot stop. The second event sets the whole speed
+at each hit, so hits cannot also slow such a bot down. Crouching sets the speed too, so `CanCrouch?` has to
+stay off for these bots. A bot has five events at most: two for jumps, two for waiting, and what is left for
+turning around at hits (C-014).
+
+## C-017: Hits that slow down their target
+
+**KovaaKs [confirmed]** (`FPSCharacter.txt` L259-265, `range.txt` L47590-47670). With `TaggingDuration` `D`,
+`TaggingHitFactor` `H` and `TaggingMaxFactor` `M`, each hit sets the factor of the speed to
+`max(M, factor * H)`, and then it goes back to 1 evenly over `D`. Both factors have to be below 1.
+`StunDuration` stops all movement of the target for that time. Further hits start it anew.
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L1063, L4001-4004). `SlowEnemyOnHitAmount` is the part of the speed
+that is left. Hits do not add up, each one starts `SlowEnemyOnHitDuration` anew, and then the whole speed is
+back at once.
+
+**From KovaaKs to Aimbeast.** With `T` as the time between shots and `x = min(1, T / D)`, the amount is
+`max(M, H x / (1 - H (1 - x)))` and the duration `D / 2`. A stun is the amount 0 for its own time. In a
+simulation with the most common values (2, 0.85, 0.5), the mean speed is 0.515 instead of 0.536. Without the
+conversion, the target keeps its whole speed. This shows in 14 scenarios.
+
+**From Aimbeast to KovaaKs.** Both factors are the amount, and the duration is doubled. The amount 0 becomes a
+stun. No known Aimbeast weapon slows anything down.
