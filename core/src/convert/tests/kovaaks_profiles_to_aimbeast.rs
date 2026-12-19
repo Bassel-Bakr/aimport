@@ -2337,6 +2337,29 @@ fn growing_spread_is_converted() {
     }
 }
 
+/// The spread while the player crouches only matters if it is another one and the player can crouch.
+#[test]
+fn spread_of_a_crouching_player_is_reported() {
+    let grows = "1,1,-1,5";
+    for (can_crouch, pause, standing, crouched, is_lost) in [
+        (true, 0.1, "0,0.1,0,0", grows, true),
+        (true, 0.1, grows, "0,0.1,0,0", true),
+        (true, 0.1, grows, grows, false),
+        (true, 1.0, "0,0.1,0,0", grows, false),
+        (false, 0.1, "0,0.1,0,0", grows, false),
+    ] {
+        for [still, low] in [["SpreadSSH", "SpreadSCH"], ["SpreadMSH", "SpreadMCH"]] {
+            let gun = format!("TimeBetweenShots={pause}\n{still}={standing}\n{low}={crouched}");
+            let sections = with(PROFILES, "Me", &format!("CanCrouch={can_crouch}"));
+            let report = convert("", &with(&sections, "Gun", &gun))
+                .report
+                .to_string();
+            let found = report.contains("stays the same while the player crouches");
+            assert_eq!(found, is_lost, "{can_crouch} {gun}");
+        }
+    }
+}
+
 /// Only a weapon with a spread loses the square that its shots fill.
 #[test]
 fn square_spread_is_reported() {

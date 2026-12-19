@@ -178,7 +178,7 @@ impl<'a> Profiles<'a> {
         let invincible = top.sourced(top.flag(key) || profile.flag(key), &[key]);
         let mut weapons: Vec<Sourced<Weapon>> = Vec::new();
         for name in split_names(profile.text("WeaponProfileNames")) {
-            let weapon = self.weapon(name, &found.sources);
+            let weapon = self.weapon(name, &found.sources, profile.flag("CanCrouch"));
             if !weapons.contains(&weapon) {
                 weapons.push(weapon);
             }
@@ -197,8 +197,8 @@ impl<'a> Profiles<'a> {
         caveats.fold(player, Sourced::caveat)
     }
 
-    /// Reads a weapon.
-    fn weapon(&self, name: &str, named_by: &[String]) -> Sourced<Weapon> {
+    /// Reads a weapon of a player who may be able to crouch.
+    fn weapon(&self, name: &str, named_by: &[String], can_crouch: bool) -> Sourced<Weapon> {
         let found = self.find(&WEAPON, name, named_by);
         let profile = &found.value;
         let is_projectile = profile.text("Type").eq_ignore_ascii_case("Projectile");
@@ -212,10 +212,12 @@ impl<'a> Profiles<'a> {
         };
         let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
         let pause = number("TimeBetweenShots");
-        let growths = ["SpreadSSH", "SpreadMSH"].map(|key| Growth::read(profile.text(key)));
-        let [standing, moving] = growths
-            .each_ref()
-            .map(|growth| growth.last(pause, PLAYED_FRAME));
+        let growths = |keys: [&str; 2]| keys.map(|key| Growth::read(profile.text(key)));
+        let angles =
+            |growths: &[Growth; 2]| growths.each_ref().map(|it| it.last(pause, PLAYED_FRAME));
+        let upright = growths(["SpreadSSH", "SpreadMSH"]);
+        let [standing, moving] = angles(&upright);
+        let crouched = angles(&growths(["SpreadSCH", "SpreadMCH"]));
         let weapon = Weapon {
             name: name.to_owned(),
             damage: weapon_damage(profile),
@@ -240,7 +242,7 @@ impl<'a> Profiles<'a> {
             slowdown: slowdown(profile),
         };
         let is_charged = profile.text("Category") == "Charge";
-        let grows = growths
+        let grows = upright
             .iter()
             .any(|it| it.last(pause, PLAYED_FRAME) > it.first());
         let has_spread = weapon.spread != Spread::default();
@@ -255,6 +257,9 @@ impl<'a> Profiles<'a> {
         }
         if is_square {
             weapon = weapon.caveat("the spread is a circle instead of a square");
+        }
+        if can_crouch && crouched != [standing, moving] {
+            weapon = weapon.caveat("the spread stays the same while the player crouches");
         }
         weapon
     }

@@ -17,7 +17,7 @@ const SHORTEST_DELAY: f64 = 0.001;
 /// Reads a weapon from the settings of a row and some others.
 fn weapon(row: &Row, others: &[(&str, &str)]) -> Sourced<Weapon> {
     let sections = [row.section(&WEAPON, others)];
-    Profiles::new(&sections).weapon("", &[])
+    Profiles::new(&sections).weapon("", &[], false)
 }
 
 /// Reads a scenario with one bot that has the same character as the player.
