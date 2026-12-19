@@ -1,0 +1,288 @@
+//! Reads an Aimbeast scenario the way the game does, without the reader of the converter
+//! (docs/aimbeast-semantics.md). Only the save format is parsed with it. A mistake there would not
+//! stay hidden, because the names of the records are in the files and all installed files survive
+//! reading and writing.
+
+use std::collections::BTreeMap;
+
+use aimport_core::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
+use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, Class, MAP, SCENARIO, WEAPON};
+use aimport_core::games::{FileName, FindFile};
+
+use super::shapes::block;
+use super::space::{Turn, Vector};
+use super::world::{Person, Place, Solid, Target, Weapon, World};
+
+/// Half the height of every player.
+pub const HALF: f64 = 85.0;
+
+/// How far the eyes of every player are above the middle of the body.
+pub const EYES: f64 = 75.0;
+
+/// Where something is, how it is turned, and its scale.
+struct Transform {
+    /// Its place.
+    place: Vector,
+    /// How it is turned.
+    turn: Turn,
+    /// Scale along each of its own axes.
+    scale: Vector,
+}
+
+/// The values of a file by their name.
+struct Records(BTreeMap<String, Value>);
+
+impl Records {
+    /// Reads a file.
+    fn read(file: &[u8], class: &Class) -> Result<Self, String> {
+        let container = Container::read(file).map_err(|problem| problem.to_string())?;
+        let object = SaveObject::decode(&container.payload, class);
+        let records = object.map_err(|problem| problem.to_string())?.records;
+        let records = records.into_iter();
+        Ok(Self(
+            records.map(|it| (it.name.to_string(), it.value)).collect(),
+        ))
+    }
+
+    /// Finds the file with a name and reads it.
+    fn find(name: &str, class: &Class, find_file: FindFile) -> Option<Self> {
+        let file = find_file(&FileName::new(name, class.extension)?)?;
+        Self::read(&file, class).ok()
+    }
+
+    /// Returns a number, or another one if the file does not have it.
+    fn number(&self, name: &str, other: f64) -> f64 {
+        match self.0.get(name) {
+            Some(Value::Float(number)) => f64::from(*number),
+            Some(Value::Int(number)) => f64::from(*number),
+            _ => other,
+        }
+    }
+
+    /// Returns a switch.
+    fn flag(&self, name: &str) -> bool {
+        matches!(self.0.get(name), Some(Value::Bool(true)))
+    }
+
+    /// Returns a text.
+    fn text(&self, name: &str) -> String {
+        match self.0.get(name) {
+            Some(Value::Str(text)) => text.to_string(),
+            _ => String::new(),
+        }
+    }
+
+    /// Returns a list of texts.
+    fn texts(&self, name: &str) -> Vec<String> {
+        match self.0.get(name) {
+            Some(Value::Strs(texts)) => texts.iter().map(ToString::to_string).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Returns a list of whole numbers.
+    fn numbers(&self, name: &str) -> Vec<i32> {
+        match self.0.get(name) {
+            Some(Value::Ints(numbers)) => numbers.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Returns a list of places.
+    fn transforms(&self, name: &str) -> Vec<Transform> {
+        let Some(Value::Structs(array)) = self.0.get(name) else {
+            return Vec::new();
+        };
+        let elements = array.elements.iter().map(|tags| {
+            let mut found = Transform {
+                place: [0.0; 3],
+                turn: Turn::NONE,
+                scale: [1.0; 3],
+            };
+            for tag in tags {
+                let name = tag.name.to_string();
+                match (&tag.value, name.split('_').next()) {
+                    (TagValue::Quat(parts), _) => {
+                        found.turn = Turn::quaternion(parts.map(f64::from));
+                    }
+                    (TagValue::Vector(parts), Some("Translation")) => {
+                        found.place = parts.map(f64::from);
+                    }
+                    (TagValue::Vector(parts), Some("Scale3D")) => {
+                        found.scale = parts.map(f64::from);
+                    }
+                    _ => {}
+                }
+            }
+            found
+        });
+        elements.collect()
+    }
+
+    /// Tells whether a list has anything.
+    fn has_any(&self, name: &str) -> bool {
+        matches!(self.0.get(name), Some(Value::Structs(array)) if !array.elements.is_empty())
+    }
+}
+
+/// Adds the blocks of a map. Everybody sees the objects, and nobody sees the others.
+fn add_blocks(world: &mut World, map: &Records) {
+    for (list, is_seen) in [("Objects", true), ("InvisibleWalls", false)] {
+        let places = map.transforms(&format!("{list}Transform"));
+        for (path, at) in map.texts(list).iter().zip(places) {
+            let name = path.rsplit('.').next().unwrap_or_default();
+            let name = name.strip_suffix("_C").unwrap_or(name);
+            let Some(bodies) = block(name) else {
+                world.unknown_shapes.insert(format!("block {name}"));
+                continue;
+            };
+            let bodies = bodies.iter();
+            let bodies = bodies.map(|body| body.placed(at.scale, &at.turn, at.place));
+            world.solids.extend(bodies.map(|body| Solid {
+                body,
+                name: format!("{list} {name}"),
+                is_seen,
+                stops_bodies: true,
+                stops_shots: true,
+            }));
+        }
+    }
+    for list in ["JumpPads", "Teleporters", "Containers"] {
+        if map.has_any(list) {
+            world.unknown.insert(format!("{list} in the map"));
+        }
+    }
+}
+
+/// Reads the weapon of the player, and its damage to the body and to the head.
+fn weapon(weapon: &Records) -> (Weapon, [f64; 2]) {
+    let shots = if weapon.flag("InfiniteAmmo?") {
+        f64::INFINITY
+    } else {
+        weapon.number("AmmoCount", 0.0)
+    };
+    let back = |event: &str| {
+        if weapon.flag(&format!("RefillAmmoOn{event}?")) {
+            shots
+        } else {
+            weapon.number(&format!("RefillAmmoOn{event}Amount"), 0.0)
+        }
+    };
+    let found = Weapon {
+        shots,
+        back_after_hit: back("Hit"),
+        back_after_kill: back("Kill"),
+    };
+    let bullets = weapon.number("BulletsPerShot", 1.0).max(1.0);
+    let damage = ["BodyDamage", "HeadDamage"].map(|key| weapon.number(key, 0.0) * bullets);
+    (found, damage)
+}
+
+/// Reads a bot. The game rounds the points for each event (T_HUD, offsets 14722 to 14952). If the
+/// body gives none, the player has to hit the head.
+fn target(
+    scenario: &Records,
+    name: &str,
+    bot: &Records,
+    damage: [f64; 2],
+    places: Vec<Place>,
+) -> Target {
+    let points =
+        |event: &str, factor: &str| (scenario.number(event, 0.0) * bot.number(factor, 1.0)).round();
+    let hits = damage.map(|damage| {
+        let hits = (bot.number("Health", 1.0) / damage - 1e-3).ceil();
+        if bot.flag("Invincible?") {
+            f64::INFINITY
+        } else {
+            hits.max(1.0)
+        }
+    });
+    let only_head = scenario.flag("OnlyHeadshot?");
+    let body = points("ScorePerBodyHit", "BodyHitScoreMultiplier");
+    let head = points("ScorePerHeadshot", "HeadshotScoreMultiplier");
+    Target {
+        name: name.to_owned(),
+        is_helper: false,
+        places,
+        hits: hits[usize::from(only_head)],
+        head_hits: hits[1],
+        hit_points: if only_head || body == 0.0 { head } else { body },
+        kill_points: points("ScorePerKill", "KillScoreMultiplier"),
+    }
+}
+
+/// Reads the bots, which appear at the points of their group.
+fn add_targets(
+    world: &mut World,
+    scenario: &Records,
+    map: &Records,
+    damage: [f64; 2],
+    files: FindFile,
+) {
+    let groups = scenario.numbers("BotsGroups");
+    let points = map.transforms("AISpawnPointsTransform");
+    let point_groups = map.numbers("AISpawnPointsGroups");
+    for (index, name) in scenario.texts("Bots").iter().enumerate() {
+        let Some(bot) = Records::find(name, &BOT, files) else {
+            world.unknown.insert("bot without a file".to_owned());
+            continue;
+        };
+        let is_for_it = |point: usize| point_groups.get(point) == groups.get(index);
+        let places = points.iter().enumerate();
+        let places = places.filter(|(point, _)| is_for_it(*point));
+        let places = places.map(|(_, at)| Place {
+            middle: at.place,
+            turn: at.turn,
+            half: [0.0; 3],
+            spread: [0.0; 3],
+        });
+        let target = target(scenario, name, &bot, damage, places.collect());
+        world.add_target(target);
+    }
+}
+
+/// Reads a scenario with the files that it needs.
+pub fn read(file: &[u8], files: FindFile) -> Result<World, String> {
+    let scenario = Records::read(file, &SCENARIO)?;
+    let mut world = World {
+        count: scenario.number("BotNumber", 0.0),
+        multiplies_accuracy: ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"]
+            .iter()
+            .any(|key| scenario.text(key).eq_ignore_ascii_case("ACCURACY")),
+        ..World::default()
+    };
+    let system = scenario.text("ScoringSystem");
+    if !["", "NORMAL"].contains(&system.as_str()) {
+        world.unknown_points.insert(system);
+    }
+    let character = Records::find(&scenario.text("CharacterProfile"), &CHARACTER, files);
+    let Some(character) = character else {
+        world.unknown.insert("player without a file".to_owned());
+        return Ok(world);
+    };
+    let mut damage = [1.0; 2];
+    if let Some(records) = Records::find(&character.text("Weapon"), &WEAPON, files) {
+        let (found, strength) = weapon(&records);
+        world.weapon = Some(found);
+        damage = strength;
+    }
+    let Some(map) = Records::find(&scenario.text("Map"), &MAP, files) else {
+        world.unknown.insert("map without a file".to_owned());
+        return Ok(world);
+    };
+    add_blocks(&mut world, &map);
+    let gravity = character.number("GravityScale", 1.0) * scenario.number("GravityMultiplier", 1.0);
+    let can_walk = !scenario.flag("DisablePlayerMovement?");
+    let points = map.transforms("PSpawnPointsTransform").into_iter();
+    let starts = points.map(|at| Person {
+        middle: at.place,
+        yaw: at.turn.yaw(),
+        half: HALF,
+        eyes: EYES,
+        floats: gravity == 0.0,
+        moves: can_walk && character.number("MovSpeed", 0.0) > 0.0,
+    });
+    world.starts = starts.collect();
+    add_targets(&mut world, &scenario, &map, damage, files);
+    Ok(world)
+}

@@ -6,9 +6,11 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{fs, iter, thread};
 
 use aimport_core::games::aimbeast::format::{
     Container, SaveObject, StructArray, Tag, TagValue, Value,
@@ -18,10 +20,13 @@ use aimport_core::games::kovaaks::format::{Document, Line, Map, Section, decode_
 use aimport_core::games::{FileName, FindFile, GAMES, Game, NewScenario, find, find_nothing};
 use aimport_core::report::Report;
 
+use replay::known::{TO_AIMBEAST, TO_KOVAAKS};
+
 mod aimbeast_map;
 mod common;
 mod drift;
 mod feel;
+mod replay;
 mod sense;
 mod starts;
 
@@ -741,6 +746,75 @@ fn readings_make_sense() {
         check_sense(corpus)
     });
     let failures: Vec<_> = failures.collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Converts a scenario and compares how both play.
+fn replay(game: &dyn Game, target: &dyn Game, path: &Path) -> Result<replay::Outcome, String> {
+    let file = fs::read(path).expect("the file is readable");
+    let find_file = |name: &_| find_part(game, path, name);
+    let (new, _) = common::check_conversion(game, target, &file, &find_file)?;
+    let new_files = common::find_in(&new);
+    replay::compare(
+        (game.extension(), &file, &find_file),
+        (target.extension(), &new.content, &new_files),
+    )
+}
+
+/// Does something with every file, with all processors, and returns the results in the same order.
+fn for_all<T: Send>(files: &[PathBuf], work: impl Fn(&Path) -> T + Sync) -> Vec<T> {
+    let workers = thread::available_parallelism().map_or(1, NonZeroUsize::get);
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let indices = iter::repeat_with(|| next.fetch_add(1, Ordering::Relaxed));
+        let files = indices.map_while(|index| Some((index, files.get(index)?)));
+        files
+            .map(|(index, file)| (index, work(file)))
+            .collect::<Vec<_>>()
+    };
+    let mut found: Vec<(usize, T)> = thread::scope(|scope| {
+        let threads: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
+        let found = threads.into_iter();
+        let found = found.flat_map(|it| it.join().expect("no check panics"));
+        found.collect()
+    });
+    found.sort_by_key(|(index, _)| *index);
+    found.into_iter().map(|(_, result)| result).collect()
+}
+
+/// Every installed scenario plays like its conversion, as far as the code of both games tells it
+/// (see [`replay`]).
+#[test]
+#[ignore = "reads the installed scenarios of all games"]
+fn conversions_play_the_same() {
+    let mut failures = Vec::new();
+    for source in &CORPORA {
+        let game = find(source.extension).expect("the game is known");
+        let files = find_files(source.paths, source.extension);
+        for target in GAMES.iter().filter(|it| it.extension() != source.extension) {
+            let compared = for_all(&files, |path| {
+                let name = path.file_stem().unwrap_or_default().to_string_lossy();
+                (name.into_owned(), replay(game, *target, path))
+            });
+            let mut outcomes = Vec::new();
+            for (name, outcome) in compared {
+                match outcome {
+                    Ok(outcome) => outcomes.push((name, outcome)),
+                    Err(error) => failures.push(format!("{name}: {error}")),
+                }
+            }
+            let limits = if target.extension() == SCENARIO.extension {
+                &TO_AIMBEAST
+            } else {
+                &TO_KOVAAKS
+            };
+            println!("{} scenarios to {}:", outcomes.len(), target.name());
+            for (line, count) in limits.count(&outcomes) {
+                println!("  {count} {line}");
+            }
+            failures.extend(limits.judge(&outcomes));
+        }
+    }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

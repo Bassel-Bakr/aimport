@@ -1,0 +1,387 @@
+//! What a player notices in a conversion, and which of it is fine. Nothing is fine because the
+//! report mentions it. Every reason here has its own check and its own limit.
+
+use super::aimbeast;
+use super::space::{Vector, directions, sub};
+use super::world::{Person, Place, Rest, Solid, Target, World};
+
+/// Something in which a conversion differs from its source.
+#[derive(Debug)]
+pub struct Finding {
+    /// What differs, with the same words in every scenario.
+    pub name: &'static str,
+    /// Why that is fine, or none if it is a mistake.
+    pub reason: Option<&'static str>,
+    /// What differs here.
+    pub detail: String,
+}
+
+impl Finding {
+    /// Describes a mistake.
+    fn wrong(name: &'static str, detail: String) -> Self {
+        Self {
+            name,
+            reason: None,
+            detail,
+        }
+    }
+}
+
+/// Largest distance in centimetres between things that are at the same place.
+const SAME_PLACE: f64 = 5.0;
+
+/// Largest angle in degrees between the same directions.
+const SAME_ANGLE: f64 = 1.0;
+
+/// How much farther in centimetres a player may fall than in the source.
+const FALL: f64 = 20.0;
+
+/// Number of directions in which the player looks.
+const RAYS: usize = 600;
+
+/// Share of the distance to something seen that is too little to notice.
+const NEAR_SHARE: f64 = 0.1;
+
+/// Distance in centimetres that is too little to notice.
+const NEAR: f64 = 30.0;
+
+/// Share of the directions in which another sight is too little to notice, because round things
+/// have flat sides here and edges are never the same.
+const SAME_VIEW: f64 = 0.01;
+
+/// Largest share by which numbers that mean the same may differ.
+const SAME_NUMBER: f64 = 0.02;
+
+/// Name of the difference in what a player sees.
+pub const VIEW: &str = "the player sees something else";
+
+/// Name of the difference that only comes from blocks without collision.
+pub const DECORATION: &str = "blocks that stop nothing are gone";
+
+/// Name of the difference in the height of the eyes.
+pub const EYES: &str = "the eyes are at another height";
+
+/// Name of the difference in how far the player falls.
+pub const FALLS: &str = "the player falls at the start";
+
+/// Name of the difference in the targets.
+pub const TARGETS: &str = "a target is gone";
+
+/// Name of the difference in where the targets appear.
+pub const PLACES: &str = "a target appears elsewhere";
+
+/// Name of the difference in the bullets.
+pub const BULLETS: &str = "bullets do not come back";
+
+/// Reason for a map without anything, where a player of Aimbeast would fall.
+const NEW_FLOOR: &str = "a map without blocks gets a floor";
+
+/// Lists everything that a player notices in a conversion.
+pub fn judge(before: &World, after: &World) -> Vec<Finding> {
+    let mut found = Vec::new();
+    if before.unknown_shapes.is_empty() && after.unknown_shapes.is_empty() {
+        for start in &after.starts {
+            found.extend(judge_start(before, after, start));
+        }
+        if after.starts.is_empty() && !before.starts.is_empty() {
+            found.push(Finding::wrong("the player has no start", String::new()));
+        }
+    }
+    found.extend(judge_targets(before, after));
+    if before.unknown_points.is_empty() && after.unknown_points.is_empty() {
+        found.extend(judge_points(before, after));
+    }
+    found.extend(judge_bullets(before, after));
+    found
+}
+
+/// Compares a start with the nearest one of the source, and what is seen from it.
+fn judge_start(before: &World, after: &World, start: &Person) -> Vec<Finding> {
+    let gap = |one: &Person| {
+        let [x, y, _] = sub(one.middle, start.middle);
+        x.hypot(y)
+    };
+    let mut starts: Vec<_> = before.starts.iter().collect();
+    starts.sort_by(|one, other| gap(one).total_cmp(&gap(other)));
+    let Some(source) = starts.first() else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    if gap(source) > SAME_PLACE {
+        let detail = format!("{:.0} cm away", gap(source));
+        found.push(Finding::wrong("the player starts elsewhere", detail));
+    }
+    let turn = (source.yaw - start.yaw + 540.0).rem_euclid(360.0) - 180.0;
+    if turn.abs() > SAME_ANGLE {
+        let detail = format!("by {turn:.0} degrees");
+        found.push(Finding::wrong("the player looks elsewhere", detail));
+    }
+    let rests = [before.rest(source), after.rest(start)];
+    let falls = rests.map(|rest| rest.fall.max(0.0));
+    if falls[1] > falls[0] + FALL {
+        let detail = format!("{:.0} cm instead of {:.0}", falls[1], falls[0]);
+        found.push(Finding::wrong(FALLS, detail));
+    }
+    found.extend(judge_eyes(before, after, source, rests));
+    found.extend(judge_view(before, after, rests[1].eyes));
+    found
+}
+
+/// Compares the height of the eyes once the player no longer falls.
+fn judge_eyes(before: &World, after: &World, source: &Person, rests: [Rest; 2]) -> Option<Finding> {
+    let [old, new] = rests;
+    let higher = new.eyes[2] - old.eyes[2];
+    (higher.abs() > SAME_PLACE).then(|| Finding {
+        name: EYES,
+        reason: eye_reason([before, after], source, rests, higher),
+        detail: format!("{higher:.0} cm higher"),
+    })
+}
+
+/// Returns why the eyes have to be at another height. Every player of Aimbeast has the same body,
+/// which is the only reason. So if the player does not walk, the difference is never larger than
+/// this body.
+fn eye_reason(
+    [before, after]: [&World; 2],
+    source: &Person,
+    [old, new]: [Rest; 2],
+    higher: f64,
+) -> Option<&'static str> {
+    let is_aimbeast = (new.eyes[2] - new.feet - aimbeast::HALF - aimbeast::EYES).abs() < 1.0;
+    let same = |one: f64, other: f64| (one - other).abs() <= SAME_PLACE;
+    if !is_aimbeast {
+        return None;
+    }
+    if source.moves && !source.floats && old.feet.is_finite() {
+        return same(old.feet, new.feet).then_some("who can walk keeps the feet on the ground");
+    }
+    if higher.abs() > 2.0 * aimbeast::HALF {
+        return None;
+    }
+    if before.solids.is_empty() {
+        return Some(NEW_FLOOR);
+    }
+    if !old.feet.is_finite() {
+        return Some("who falls for ever stands at the start in Aimbeast");
+    }
+    let grounds = [old.eyes, source.middle].map(|point| before.ground(point));
+    if higher > 0.0
+        && grounds
+            .iter()
+            .flatten()
+            .any(|ground| same(*ground, new.feet))
+    {
+        return Some("the body of 170 cm already stands on the ground");
+    }
+    let top = new.feet + 2.0 * aimbeast::HALF;
+    let is_below = after
+        .ceiling(new.eyes)
+        .is_some_and(|ceiling| same(ceiling, top));
+    (higher < 0.0 && is_below).then_some("the body of 170 cm already touches the ceiling")
+}
+
+/// Tells whether a block is only there to be seen.
+fn is_decoration(solid: &Solid) -> bool {
+    solid.is_seen && !solid.stops_bodies && !solid.stops_shots
+}
+
+/// Compares what is seen from the same eyes.
+fn judge_view(before: &World, after: &World, eyes: Vector) -> Option<Finding> {
+    let (share, detail) = compare_views(before, after, eyes, |solid| solid.is_seen);
+    if share <= SAME_VIEW {
+        return None;
+    }
+    let (rest, _) = compare_views(before, after, eyes, |solid| {
+        solid.is_seen && !is_decoration(solid)
+    });
+    Some(Finding {
+        name: if rest <= SAME_VIEW { DECORATION } else { VIEW },
+        reason: before.solids.is_empty().then_some(NEW_FLOOR),
+        detail,
+    })
+}
+
+/// Returns the share of the directions in which something else is seen, and what that is.
+fn compare_views(
+    before: &World,
+    after: &World,
+    eyes: Vector,
+    is_seen: fn(&Solid) -> bool,
+) -> (f64, String) {
+    let views = directions(RAYS).into_iter().map(|direction| {
+        let [old, new] = [before, after].map(|world| world.first(eyes, direction, is_seen));
+        match (old, new) {
+            (None, None) => None,
+            (Some((far, solid)), None) => Some(format!("no {} at {far:.0} cm", solid.name)),
+            (None, Some((far, solid))) => Some(format!("a new {} at {far:.0} cm", solid.name)),
+            (Some((far, solid)), Some((other, _))) => {
+                let differs = (far - other).abs() > NEAR.max(NEAR_SHARE * far);
+                differs.then(|| format!("{} at {far:.0} cm is at {other:.0} cm", solid.name))
+            }
+        }
+    });
+    let mut others: Vec<_> = views.flatten().collect();
+    let share = others.len() as f64 / RAYS as f64;
+    let middle = others.len() / 2;
+    let example = others.drain(..).nth(middle).unwrap_or_default();
+    (
+        share,
+        format!("{:.0} % of the view, {example}", share * 100.0),
+    )
+}
+
+/// Returns the letters and digits of a name in lower case.
+fn plain(name: &str) -> String {
+    let letters = name.chars().filter(|letter| letter.is_alphanumeric());
+    letters.flat_map(char::to_lowercase).collect()
+}
+
+/// Tells whether a bot came from one of the source. Its name may start with that of the scenario,
+/// and end with a group of places.
+fn is_from(found: &Target, source: &Target) -> bool {
+    let short = found.name.split(" (group ").next().unwrap_or_default();
+    let names = [&found.name, short].map(plain);
+    names
+        .iter()
+        .any(|name| name.ends_with(&plain(&source.name)))
+}
+
+/// Finds the bots that came from one of the source. If some names end with exactly its name, the
+/// others are different bots, and so are those with longer names.
+fn find<'a>(world: &'a World, source: &Target) -> Vec<&'a Target> {
+    let targets = world.targets.iter().filter(|it| is_from(it, source));
+    let distance = |it: &Target| (!it.name.contains(&source.name), it.name.len());
+    let least = targets.clone().map(distance).min();
+    targets.filter(|it| Some(distance(it)) == least).collect()
+}
+
+/// Compares who the targets are, how many there are, where they appear and what they survive.
+fn judge_targets(before: &World, after: &World) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for target in before.targets.iter().filter(|it| !it.is_helper) {
+        let others = find(after, target);
+        if others.iter().all(|other| other.is_helper) {
+            found.push(Finding::wrong(TARGETS, target.name.clone()));
+        }
+        for other in others {
+            found.extend(judge_target(target, other));
+        }
+    }
+    let known: Vec<_> = before.targets.iter().filter(|it| !it.is_helper).collect();
+    for other in after.targets.iter().filter(|it| !it.is_helper) {
+        if !known.iter().any(|it| is_from(other, it)) {
+            found.push(Finding::wrong("a bot is no target", other.name.clone()));
+        }
+    }
+    if !is_same(before.count, after.count) {
+        let detail = format!("{} instead of {}", after.count, before.count);
+        found.push(Finding::wrong("another number of targets", detail));
+    }
+    found
+}
+
+/// Returns how far a place is away from the nearest of some others.
+fn least_gap(places: &[Place], place: &Place) -> f64 {
+    let gaps = || places.iter().map(|it| it.gap(place.middle));
+    let near = gaps().find(|gap| *gap <= SAME_PLACE);
+    near.unwrap_or_else(|| gaps().fold(f64::INFINITY, f64::min))
+}
+
+/// Compares where a target appears and the hits that it survives.
+fn judge_target(target: &Target, other: &Target) -> Vec<Finding> {
+    let mut found = Vec::new();
+    let gaps = other.places.iter().map(|it| least_gap(&target.places, it));
+    let gap = gaps.fold(0.0, f64::max);
+    if gap > SAME_PLACE {
+        let detail = format!("{} {gap:.0} cm away", target.name);
+        found.push(Finding::wrong(PLACES, detail));
+    }
+    let same_hits = |hits: f64| {
+        hits == target.hits || (target.hits - hits).abs() <= 1.0 + SAME_NUMBER * target.hits
+    };
+    if !same_hits(other.hits) {
+        found.push(Finding {
+            name: "another number of hits kills",
+            reason: (same_hits(other.head_hits) && other.hits > target.hits)
+                .then_some("hits on the body count for every bot of Aimbeast or for none"),
+            detail: format!("{}: {} instead of {}", target.name, other.hits, target.hits),
+        });
+    }
+    found
+}
+
+/// Tells whether two numbers mean the same.
+fn is_same(one: f64, other: f64) -> bool {
+    one == other || (one - other).abs() <= SAME_NUMBER * one.abs().max(other.abs())
+}
+
+/// Returns the points for a target, until it dies or for one hit.
+fn points(target: &Target) -> f64 {
+    if target.hits.is_finite() {
+        target.hits * target.hit_points + target.kill_points
+    } else {
+        target.hit_points
+    }
+}
+
+/// Compares the points. Both games may count in other units, but the targets must be worth the
+/// same compared to each other.
+fn judge_points(before: &World, after: &World) -> Vec<Finding> {
+    let mut found = Vec::new();
+    let mut unit = None;
+    for target in before.targets.iter().filter(|it| !it.is_helper) {
+        for other in find(after, target) {
+            let [old, new] = [points(target), points(other)];
+            let detail = format!("{}: {new} instead of {old}", target.name);
+            if (old == 0.0) != (new == 0.0) {
+                found.push(Finding::wrong("another target gives points", detail));
+            } else if old != 0.0 && !is_same(new / old, *unit.get_or_insert(new / old)) {
+                found.push(Finding::wrong("a target is worth something else", detail));
+            }
+        }
+    }
+    if before.multiplies_accuracy != after.multiplies_accuracy {
+        let detail = format!("{} before", before.multiplies_accuracy);
+        found.push(Finding::wrong("misses count in another way", detail));
+    }
+    found
+}
+
+/// Compares the bullets in a magazine, and those that come back.
+fn judge_bullets(before: &World, after: &World) -> Vec<Finding> {
+    let (Some(old), Some(new)) = (before.weapon, after.weapon) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    if !is_same(old.shots, new.shots) {
+        let detail = format!("{} instead of {}", new.shots, old.shots);
+        found.push(Finding::wrong("another magazine", detail));
+    }
+    if old.shots.is_infinite() {
+        return found;
+    }
+    let dies_at_once = before
+        .targets
+        .iter()
+        .all(|it| it.is_helper || it.hits <= 1.0);
+    let back = [old, new].map(|it| (it.back_after_hit + it.back_after_kill).min(it.shots));
+    let detail = format!("{} instead of {} after a kill", back[1], back[0]);
+    if back[1] < back[0] && !is_same(back[0], back[1]) {
+        found.push(Finding::wrong(BULLETS, detail));
+    } else if back[1] > back[0] && !is_same(back[0], back[1]) {
+        found.push(Finding {
+            name: "more bullets come back",
+            reason: (back[0] > 0.0 && new.back_after_kill == new.shots)
+                .then_some("a kill can only fill the whole magazine in Aimbeast"),
+            detail,
+        });
+    }
+    if !dies_at_once && !is_same(old.back_after_hit, new.back_after_hit) {
+        let detail = format!(
+            "{} instead of {} after a hit",
+            new.back_after_hit, old.back_after_hit
+        );
+        found.push(Finding::wrong(BULLETS, detail));
+    }
+    found
+}

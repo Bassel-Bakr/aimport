@@ -1,0 +1,201 @@
+//! What a scenario says about its map, its player and its targets, the same for both games.
+
+use std::collections::BTreeSet;
+
+use super::space::{Body, Turn, Vector, add, sub};
+
+/// A scenario as one of the games plays it.
+#[derive(Debug, Default)]
+pub struct World {
+    /// The convex parts of all blocks.
+    pub solids: Vec<Solid>,
+    /// Every place where the player may start.
+    pub starts: Vec<Person>,
+    /// What the player shoots at.
+    pub targets: Vec<Target>,
+    /// Number of the targets that are there at once.
+    pub count: f64,
+    /// What the player shoots with first.
+    pub weapon: Option<Weapon>,
+    /// Whether misses take points away at the end.
+    pub multiplies_accuracy: bool,
+    /// What cannot be compared, because nothing here knows what the game does with it.
+    pub unknown: BTreeSet<String>,
+    /// Shapes in the map that are not known, so that no view of it is right.
+    pub unknown_shapes: BTreeSet<String>,
+    /// Points that are not known, so that none of them can be compared.
+    pub unknown_points: BTreeSet<String>,
+}
+
+/// A convex part of a block.
+#[derive(Debug, Clone)]
+pub struct Solid {
+    /// Its shape in the map.
+    pub body: Body,
+    /// Kind and mesh of its block.
+    pub name: String,
+    /// Whether everybody sees it.
+    pub is_seen: bool,
+    /// Whether nobody passes it.
+    pub stops_bodies: bool,
+    /// Whether no shot passes it.
+    pub stops_shots: bool,
+}
+
+/// A character at its start.
+#[derive(Debug, Clone, Copy)]
+pub struct Person {
+    /// Middle of the body.
+    pub middle: Vector,
+    /// Angle in degrees in which it looks, seen from above.
+    pub yaw: f64,
+    /// Half the height of the body.
+    pub half: f64,
+    /// How far the eyes are above the middle.
+    pub eyes: f64,
+    /// Whether nothing pulls it down.
+    pub floats: bool,
+    /// Whether it can walk or fly.
+    pub moves: bool,
+}
+
+/// Where a character is once it no longer falls.
+#[derive(Debug, Clone, Copy)]
+pub struct Rest {
+    /// Height of the feet.
+    pub feet: f64,
+    /// Place of the eyes.
+    pub eyes: Vector,
+    /// How far it fell, which is endless without a ground, and less than 0 if the ground pushed it
+    /// up.
+    pub fall: f64,
+}
+
+/// Something to shoot at.
+#[derive(Debug, Clone)]
+pub struct Target {
+    /// Name of the bot.
+    pub name: String,
+    /// Whether the bot is only there for something else than being shot.
+    pub is_helper: bool,
+    /// Boxes in which the middle of its body appears.
+    pub places: Vec<Place>,
+    /// Hits until it dies, or endless if nothing kills it.
+    pub hits: f64,
+    /// The same for hits on the head.
+    pub head_hits: f64,
+    /// Points for one hit.
+    pub hit_points: f64,
+    /// Points for its death.
+    pub kill_points: f64,
+}
+
+/// Where something appears at random.
+#[derive(Debug, Clone, Copy)]
+pub struct Place {
+    /// Its middle.
+    pub middle: Vector,
+    /// How its box is turned.
+    pub turn: Turn,
+    /// Half the size of its box, or nothing for a point.
+    pub half: Vector,
+    /// Half the size of a second box, which is not turned and moves each point of the first one.
+    pub spread: Vector,
+}
+
+/// Returns what is left of a step after the part that a box allows.
+fn beyond(step: Vector, half: Vector) -> Vector {
+    [0, 1, 2].map(|axis| step[axis] - step[axis].clamp(-half[axis], half[axis]))
+}
+
+impl Place {
+    /// Returns how far a point is away, without looking at the height.
+    pub fn gap(&self, point: Vector) -> f64 {
+        let step = sub(point, self.middle);
+        let in_box = |step| self.turn.apply(beyond(self.turn.undo(step), self.half));
+        let ways = [
+            in_box(beyond(step, self.spread)),
+            beyond(in_box(step), self.spread),
+        ];
+        let gaps = ways.map(|[x, y, _]| x.hypot(y));
+        gaps[0].min(gaps[1])
+    }
+}
+
+/// A weapon.
+#[derive(Debug, Clone, Copy)]
+pub struct Weapon {
+    /// Shots until it is empty, or endless.
+    pub shots: f64,
+    /// Shots that a hit puts back.
+    pub back_after_hit: f64,
+    /// Shots that a kill puts back.
+    pub back_after_kill: f64,
+}
+
+/// How deep in centimetres a point may be in a block because numbers are rounded.
+const ROUNDING: f64 = 1.0;
+
+impl World {
+    /// Adds a target. One with the same name is the same bot, which may have more places.
+    pub fn add_target(&mut self, target: Target) {
+        let is_it = |it: &&mut Target| it.name == target.name && it.is_helper == target.is_helper;
+        let Some(known) = self.targets.iter_mut().find(is_it) else {
+            self.targets.push(target);
+            return;
+        };
+        known.places.extend(target.places);
+        let order = |one: &Place, other: &Place| one.middle.partial_cmp(&other.middle);
+        known
+            .places
+            .sort_by(|one, other| order(one, other).expect("the places are numbers"));
+        known.places.dedup_by_key(|place| place.middle);
+    }
+
+    /// Returns the first block that a ray enters among some, with the way to it.
+    pub fn first(
+        &self,
+        eye: Vector,
+        direction: Vector,
+        is_wanted: fn(&Solid) -> bool,
+    ) -> Option<(f64, &Solid)> {
+        let solids = self.solids.iter().filter(|solid| is_wanted(solid));
+        let hits = solids.filter_map(|solid| Some((solid.body.enter(eye, direction)?, solid)));
+        hits.min_by(|one, other| one.0.total_cmp(&other.0))
+    }
+
+    /// Returns the height of the ground below a point.
+    pub fn ground(&self, point: Vector) -> Option<f64> {
+        let above = add(point, [0.0, 0.0, ROUNDING]);
+        let hit = self.first(above, [0.0, 0.0, -1.0], |solid| solid.stops_bodies);
+        hit.map(|(way, _)| above[2] - way)
+    }
+
+    /// Returns the height of the ceiling above a point.
+    pub fn ceiling(&self, point: Vector) -> Option<f64> {
+        let below = sub(point, [0.0, 0.0, ROUNDING]);
+        let hit = self.first(below, [0.0, 0.0, 1.0], |solid| solid.stops_bodies);
+        hit.map(|(way, _)| below[2] + way)
+    }
+
+    /// Lets a character fall on what is below its middle.
+    pub fn rest(&self, person: &Person) -> Rest {
+        let Person { middle, half, .. } = *person;
+        let ground = if person.floats {
+            Some(middle[2] - half)
+        } else {
+            self.ground(middle)
+        };
+        let feet = ground.unwrap_or(f64::NEG_INFINITY);
+        let height = if feet.is_finite() {
+            feet + half
+        } else {
+            middle[2]
+        };
+        Rest {
+            feet,
+            eyes: [middle[0], middle[1], height + person.eyes],
+            fall: middle[2] - half - feet,
+        }
+    }
+}
