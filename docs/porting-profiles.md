@@ -1746,7 +1746,7 @@ KovaaKs native:
 5. Playback integration (`PlaybackProfile`/`PlaybackOptions`, `NoDodging`, `StandStillUntilHurt`, `RestartDodgeProfileTimerOnRespawn`, `ResetDodgeProfileEntries`) and waypoint path following (`TickWaypointMovement`, `TickTetherMovement`, `Path` string grammar, `JumpPad`/`Teleporter` movement) [unresolved].
 
 Aimbeast:
-1. Class-only LMP fields defaults: `JumpTimerMax`, `InAirJumpTimer`, `InAirJumpTimerMax`, `LR/FB Swap Pause Time/Time Max/Chance` (assumed 0/false; `JumpTimerMax` appears in `LMP.uasset` NameMap) — inspect `LMP_C` CDO or runtime object [unresolved].
+1. Class-only LMP fields defaults: `JumpTimerMax`, `InAirJumpTimer`, `InAirJumpTimerMax`, `LR/FB Swap Pause Time/Time Max/Chance` are 0: the class of the installed game only stores `JumpMaxCount` = 1 [confirmed].
 2. `Array Chunk Max Lenght` default (not serialized in any `.tds`); exact TDS playback timing (whether `Times[i+1]-Times[i]` is scheduled before or after applying action `i+1`), and whether the 8 non-Idle tracks are ever populated by future `.tds` tools [unresolved].
 3. Meaning of `InitLMP/InitTDS(bool)` parameter, runtime effect of `FinishDodgeBeforeSwap?`, and interaction between `LoadMovementProfile(Swap=true)` and `Force Next ... Direction Change` [unresolved].
 4. FB swap-pause anomaly in the dump (bc 55341-55794 and 56548-57003 compare `NextMovementFB` to `"Left"/"Right"` and jump to LR commit offsets 55192/56445 while commits use "Forward"/"Back" at 57498/58910) — re-check via raw bytecode/editor or in-game [unresolved].

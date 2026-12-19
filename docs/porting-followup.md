@@ -1231,16 +1231,18 @@ postpones a change on one axis that is due within the cooldown after a change on
 Pause Chance`, its times, and `FlyPauseSwap`. The ones for left, right, ahead and back are in the `.lmp`,
 those for flights in the `.bot`.
 
-**Pauses [confirmed in the bytecode].** A pause comes after the time of a direction and before the next
-one. A chance of 1 always pauses, and the first direction has no pause before it. aimport writes these
-keys since it no longer uses the cooldown, which changed 307 scenarios. No installed `.lmp` has them, and
-no installed `.weap` has the two numbers of bullets above, so nobody has seen the game read them from a
-file **[inferred]**. If it does not, bots turn around without a pause and no bullets come back.
+**Pauses [confirmed].** A pause comes after the time of a direction and before the next one. A chance of
+1 always pauses, and the first direction has no pause before it. aimport writes these keys since it no
+longer uses the cooldown, which changed 307 scenarios. No installed `.lmp` has them, but the class `LMP`
+of the installed game (2026-12-06) has all six as floats, and `LoadMovementProfile` copies them from
+every file, whatever its `GameVersion` is (`AB_M_BOT.txt` L6440-6450). The class of 2026-10-11 lacks
+them, and `InAirJumpTimer` and `InAirJumpTimerMax`, too. The two numbers of bullets above are in the
+class of weapons, but no installed `.weap` has them. None of this was seen in the running game.
 
 **Directions [confirmed].** The next direction is only certain with both `ForcedLR?` (or `ForcedFB?`) and
 `AvoidRepeatingDodgeDirections`. With the second one alone, a bot goes nowhere half of the time and then
-takes either side. 38 of 116 installed `.lmp` files lack it, and the game then has it off **[inferred
-from the class of 2026-10-11]**. aimport had taken it as on.
+takes either side. 38 of 116 installed `.lmp` files lack it, and the game then has it off, because the
+installed class has no default value for it. aimport had taken it as on.
 
 **Flying [confirmed for version 1.8].** Without `FlySpeedScaledAccelerationDeceleration`, the
 acceleration up and down is `setting * speed / 500`. With it, the setting is in cm/s^2. aimport switches
