@@ -325,8 +325,12 @@ pub(super) fn is_mate(top: &Settings, profiles: &Profiles, name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::{Game, find_nothing, kovaaks::Kovaaks};
+    use crate::games::kovaaks::Kovaaks;
+    use crate::games::kovaaks::kinds::CHARACTER;
+    use crate::games::kovaaks::recorded::{Finding, Known, Row, Table, compare, compare_within};
+    use crate::games::{Game, find_nothing};
     use crate::model::Scenario;
+    use crate::model::space::Rotation;
 
     /// A scenario with three bots, of which two share a character.
     const SCENARIO: &str = "Timelimit=60\nPlayerProfile=Me\nMapName=m.json\nMapScale=2\n\
@@ -459,5 +463,83 @@ mod tests {
             assert_eq!(place.position.x, expected);
         }
         assert_eq!(map(&read(&[])).value, Map::default());
+    }
+
+    /// A body appears where the settings of its character say, with the lowest and the highest
+    /// random numbers.
+    #[test]
+    fn bodies_appear_where_the_game_puts_them() {
+        let mixed = Known {
+            reason: "old and new keys for the distance do not add up",
+            has: |row| {
+                let has = |key| row.text(key) != "-";
+                let new = ["SpawnOffsetMin", "SpawnOffsetMax"].map(has);
+                new == [true; 2] && has("SpawnXOffset") || new[0] != new[1]
+            },
+        };
+        Table::read("c015_c018_place").check(&[mixed], 0, |row| {
+            let step = Step::read(&row.settings(&CHARACTER, &[]));
+            let [low, high] = ["lowest dice", "highest dice"].map(|key| row.point(key).axes());
+            let ends = [-0.5, 0.5].map(|end| (step.to_body() + step.size * end).axes());
+            let lowest = [0, 1, 2].map(|axis| low[axis].min(high[axis]));
+            let highest = [0, 1, 2].map(|axis| low[axis].max(high[axis]));
+            compare(&ends.concat(), &[lowest, highest].concat())
+        });
+    }
+
+    /// A turn or the size of a spawn point does not change where a body appears. It looks where the
+    /// spawn point does.
+    #[test]
+    fn turned_points_do_not_turn_the_distance() {
+        let negative = Known {
+            reason: "no file has a spawn point with a negative scale, which is left out",
+            has: |row| row.text("scale").starts_with('-'),
+        };
+        Table::read("c018_turned_place").check(&[negative], 0, |row| {
+            let [pitch, yaw, roll] = row.point("pitch,yaw,roll of the spawn point").axes();
+            let [location, scale] = ["place of the spawn point", "scale"].map(|key| row.text(key));
+            let object = format!(
+                r#"{{"type":"gameObject","name":"SpawnPoint","location":"{location}",
+                "rotation":"{roll}, {pitch}, {yaw}","scale":"{scale}","properties":[]}}"#
+            );
+            let offset = offset(row);
+            let height = row.text("MainBBHeight");
+            let file = format!(
+                "PlayerProfile=Me\nMapName=m.json\nAddedBots=a.bot\n[Bot Profile]\nName=a\n\
+                 CharacterProfile=Me\n[Character Profile]\nName=Me\nMainBBHeight={height}\n\
+                 {offset}\n[Map Data]\n{{\"objects\":[{object}]}}"
+            );
+            let scenario = Kovaaks.read(file.as_bytes(), "Test", &find_nothing);
+            let (scenario, _) = scenario.expect("the test scenario is valid");
+            let Some(group) = map(&scenario).value.spawn_groups.first() else {
+                return Finding::Different("nothing".to_owned());
+            };
+            let area = group.areas[0];
+            let dice = Point::from([0, 1, 2].map(|axis| row.dice()[axis] - 0.5));
+            let place = area.position + area.size.scaled(dice);
+            let [pitch, yaw, roll] = row.point("pitch,yaw,roll of the body").axes();
+            let expected = Rotation::from_degrees(roll, pitch, yaw).axes();
+            let axes = area.rotation.axes().into_iter().zip(expected);
+            let turn: f64 = axes.map(|(one, other)| (one - other).length()).sum();
+            let found = [&place.axes()[..], &[turn]].concat();
+            let expected = row.point("place of the body").axes();
+            compare_within(2e-3, &found, &[&expected[..], &[0.0]].concat())
+        });
+    }
+
+    /// Returns the settings for the distance between the spawn point of a row and the body.
+    fn offset(row: &Row) -> String {
+        let [low, high] = ["smallest offset", "largest offset"].map(|key| row.point(key).axes());
+        let keys: Vec<_> = row.text("keys of the offset").split(", ").collect();
+        if let [min, max] = keys[..] {
+            let vector = |[x, y, z]: [f64; 3]| format!("X={x} Y={y} Z={z}");
+            format!("{min}={}\n{max}={}", vector(low), vector(high))
+        } else {
+            let lines = keys
+                .iter()
+                .zip(low)
+                .map(|(key, value)| format!("{key}={value}"));
+            lines.collect::<Vec<_>>().join("\n")
+        }
     }
 }

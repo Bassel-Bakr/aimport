@@ -15,6 +15,8 @@ mod kinds;
 mod map;
 mod profiles;
 mod read;
+#[cfg(test)]
+mod recorded;
 mod rise;
 mod write;
 

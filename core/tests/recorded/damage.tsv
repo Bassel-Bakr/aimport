@@ -1,0 +1,93 @@
+# Health after damage, and whether a bot notices it
+# recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
+# functions: 3.9.16 14106bbf0 = 3.9.10 14120c3a0
+# compare with: core/src/games/kovaaks/profiles.rs Profiles::bot and Profiles::player (invincible)
+# target	source	switch of the target	InvinciblePlayer or InvincibleBots of the scenario	damage	health before	MaxHealth	health after	what else happens
+player	other team	-	off	30	60	100	30	push, push
+player	other team	-	off	100	60	100	0	push, push, dies
+player	other team	-	off	-20	60	100	80	push
+player	other team	-	on	30	60	100	60	push, push
+player	other team	-	on	100	60	100	60	push, push
+player	other team	BlockSelfDamage	off	30	60	100	30	push, push
+player	other team	BlockSelfDamage	off	100	60	100	0	push, push, dies
+player	other team	BlockTeamDamage	off	30	60	100	30	push, push
+player	other team	BlockTeamDamage	off	100	60	100	0	push, push, dies
+player	other team	InvinciblePlayer	off	30	60	100	60	push, push
+player	other team	InvinciblePlayer	off	100	60	100	60	push, push
+player	same team	-	off	30	60	100	30	push, push
+player	same team	-	off	100	60	100	0	push, push, dies
+player	same team	-	off	-20	60	100	80	push
+player	same team	-	on	30	60	100	60	push, push
+player	same team	-	on	100	60	100	60	push, push
+player	same team	BlockSelfDamage	off	30	60	100	30	push, push
+player	same team	BlockSelfDamage	off	100	60	100	0	push, push, dies
+player	same team	BlockTeamDamage	off	30	60	100	60	push, push
+player	same team	BlockTeamDamage	off	100	60	100	60	push, push
+player	same team	InvinciblePlayer	off	30	60	100	60	push, push
+player	same team	InvinciblePlayer	off	100	60	100	60	push, push
+player	itself	-	off	30	60	100	30	push
+player	itself	-	off	100	60	100	0	push, dies
+player	itself	-	off	-20	60	100	80	push
+player	itself	-	on	30	60	100	60	push
+player	itself	-	on	100	60	100	60	push
+player	itself	BlockSelfDamage	off	30	60	100	60	push
+player	itself	BlockSelfDamage	off	100	60	100	60	push
+player	itself	BlockTeamDamage	off	30	60	100	30	push
+player	itself	BlockTeamDamage	off	100	60	100	0	push, dies
+player	itself	InvinciblePlayer	off	30	60	100	60	push
+player	itself	InvinciblePlayer	off	100	60	100	60	push
+player	nobody	-	off	30	60	100	30	push
+player	nobody	-	off	100	60	100	0	push, dies
+player	nobody	-	off	-20	60	100	80	push
+player	nobody	-	on	30	60	100	60	push
+player	nobody	-	on	100	60	100	60	push
+player	nobody	BlockSelfDamage	off	30	60	100	30	push
+player	nobody	BlockSelfDamage	off	100	60	100	0	push, dies
+player	nobody	BlockTeamDamage	off	30	60	100	30	push
+player	nobody	BlockTeamDamage	off	100	60	100	0	push, dies
+player	nobody	InvinciblePlayer	off	30	60	100	60	push
+player	nobody	InvinciblePlayer	off	100	60	100	60	push
+bot	other team	-	off	30	60	100	30	push, push, hurt
+bot	other team	-	off	100	60	100	0	push, push, hurt, dies
+bot	other team	-	off	-20	60	100	80	push
+bot	other team	-	on	30	60	100	60	push, push, hurt
+bot	other team	-	on	100	60	100	60	push, push, hurt
+bot	other team	BlockSelfDamage	off	30	60	100	30	push, push, hurt
+bot	other team	BlockSelfDamage	off	100	60	100	0	push, push, hurt, dies
+bot	other team	BlockTeamDamage	off	30	60	100	30	push, push, hurt
+bot	other team	BlockTeamDamage	off	100	60	100	0	push, push, hurt, dies
+bot	other team	InvincibleBots	off	30	60	100	60	push, push, hurt
+bot	other team	InvincibleBots	off	100	60	100	60	push, push, hurt
+bot	same team	-	off	30	60	100	30	push, push, hurt
+bot	same team	-	off	100	60	100	0	push, push, hurt, dies
+bot	same team	-	off	-20	60	100	80	push
+bot	same team	-	on	30	60	100	60	push, push, hurt
+bot	same team	-	on	100	60	100	60	push, push, hurt
+bot	same team	BlockSelfDamage	off	30	60	100	30	push, push, hurt
+bot	same team	BlockSelfDamage	off	100	60	100	0	push, push, hurt, dies
+bot	same team	BlockTeamDamage	off	30	60	100	60	push, push, hurt
+bot	same team	BlockTeamDamage	off	100	60	100	60	push, push, hurt
+bot	same team	InvincibleBots	off	30	60	100	60	push, push, hurt
+bot	same team	InvincibleBots	off	100	60	100	60	push, push, hurt
+bot	itself	-	off	30	60	100	30	push
+bot	itself	-	off	100	60	100	0	push, dies
+bot	itself	-	off	-20	60	100	80	push
+bot	itself	-	on	30	60	100	60	push
+bot	itself	-	on	100	60	100	60	push
+bot	itself	BlockSelfDamage	off	30	60	100	60	push
+bot	itself	BlockSelfDamage	off	100	60	100	60	push
+bot	itself	BlockTeamDamage	off	30	60	100	30	push
+bot	itself	BlockTeamDamage	off	100	60	100	0	push, dies
+bot	itself	InvincibleBots	off	30	60	100	60	push
+bot	itself	InvincibleBots	off	100	60	100	60	push
+bot	nobody	-	off	30	60	100	30	push, hurt
+bot	nobody	-	off	100	60	100	0	push, hurt, dies
+bot	nobody	-	off	-20	60	100	80	push
+bot	nobody	-	on	30	60	100	60	push, hurt
+bot	nobody	-	on	100	60	100	60	push, hurt
+bot	nobody	BlockSelfDamage	off	30	60	100	30	push, hurt
+bot	nobody	BlockSelfDamage	off	100	60	100	0	push, hurt, dies
+bot	nobody	BlockTeamDamage	off	30	60	100	30	push, hurt
+bot	nobody	BlockTeamDamage	off	100	60	100	0	push, hurt, dies
+bot	nobody	InvincibleBots	off	30	60	100	60	push, hurt
+bot	nobody	InvincibleBots	off	100	60	100	60	push, hurt

@@ -1,0 +1,37 @@
+# What a reaction does
+# recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
+# functions: 3.9.16 141027920 = 3.9.10 1411c81a0
+# compare with: core/src/games/kovaaks/profiles.rs change_by_hits
+# DamageReactionChangesDirection	DamageReactionChangesFB	DamageReactionTriggersProfileChange	TargetStrafeOverride (number: 0 Ignore, 1 and 2 follow the player, 3 other)	what happens
+false	false	false	0	nothing
+false	false	false	1	nothing
+false	false	false	2	nothing
+false	false	false	3	nothing
+false	false	true	0	nothing
+false	false	true	1	nothing
+false	false	true	2	nothing
+false	false	true	3	nothing
+false	true	false	0	turns ahead or back
+false	true	false	1	turns ahead or back
+false	true	false	2	turns ahead or back
+false	true	false	3	turns ahead or back
+false	true	true	0	turns ahead or back
+false	true	true	1	turns ahead or back
+false	true	true	2	turns ahead or back
+false	true	true	3	turns ahead or back
+true	false	false	0	turns left or right
+true	false	false	1	another profile without mimicking, times of the new profile, timer bot+ad8 after 0.5
+true	false	false	2	another profile without mimicking, times of the new profile, timer bot+ad8 after 0.5
+true	false	false	3	turns left or right
+true	false	true	0	another profile
+true	false	true	1	another profile without mimicking, times of the new profile, timer bot+ad8 after 0.5
+true	false	true	2	another profile without mimicking, times of the new profile, timer bot+ad8 after 0.5
+true	false	true	3	another profile
+true	true	false	0	turns left or right
+true	true	false	1	another profile without mimicking, times of the new profile, timer bot+ad8 after 0.5
+true	true	false	2	another profile without mimicking, times of the new profile, timer bot+ad8 after 0.5
+true	true	false	3	turns left or right
+true	true	true	0	another profile
+true	true	true	1	another profile without mimicking, times of the new profile, timer bot+ad8 after 0.5
+true	true	true	2	another profile without mimicking, times of the new profile, timer bot+ad8 after 0.5
+true	true	true	3	another profile

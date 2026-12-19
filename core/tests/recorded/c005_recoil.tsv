@@ -1,0 +1,257 @@
+# How far one shot turns the view, at the peak and after the way back
+# recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
+# functions: 3.9.16 141091260 = 3.9.10 1412318f0; 3.9.16 141097810 = 3.9.10 141237cf0; 3.9.16 141097c80 = 3.9.10 141238160
+# compare with: core/src/games/kovaaks/profiles.rs Profiles::weapon (Recoil); core/src/games/aimbeast/characters.rs aim_records
+# from	Category	MinRecoilUp	MaxRecoilUp	MinRecoilHoriz	MaxRecoilHoriz	FirstShotRecoilMult	RecoilAutoReset	TimeToRecoilPeak	TimeToRecoilReset	RecoilCrouchScale	RecoilADSScale	dice (up, aside)	shot	stance	charge	frames a second	degrees up at the peak	degrees aside at the peak	degrees up at the end	degrees aside at the end
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	0,0	first	stands	-	240	0.3	-0.3	0.01667	-0.01667
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	0,0	first	stands	-	60	0.3	-0.3	0.03333	-0.03333
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	0,0	later	stands	-	240	0.3	-0.3	0.01667	-0.01667
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	0,0	later	stands	-	60	0.3	-0.3	0.03333	-0.03333
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	16384,8192	first	stands	-	240	0.3	-0.15	0.01667	-0.00833
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	16384,8192	first	stands	-	60	0.3	-0.15	0.03333	-0.01667
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	16384,8192	later	stands	-	240	0.3	-0.15	0.01667	-0.00833
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	16384,8192	later	stands	-	60	0.3	-0.15	0.03333	-0.01667
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	32767,32767	first	stands	-	240	0.3	0.3	0.01667	0.01667
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	32767,32767	first	stands	-	60	0.3	0.3	0.03333	0.03333
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	32767,32767	later	stands	-	240	0.3	0.3	0.01667	0.01667
+installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	32767,32767	later	stands	-	60	0.3	0.3	0.03333	0.03333
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	0,0	first	stands	-	240	0.5	0.25	0.5	0.25
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	0,0	first	stands	-	60	0.5	0.25	0.5	0.25
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	0,0	later	stands	-	240	1	0.5	1	0.5
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	0,0	later	stands	-	60	1	0.5	1	0.5
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	16384,8192	first	stands	-	240	0.65	0.3	0.65	0.3
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	16384,8192	first	stands	-	60	0.65	0.3	0.65	0.3
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	16384,8192	later	stands	-	240	1.30001	0.6	1.30001	0.6
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	16384,8192	later	stands	-	60	1.30001	0.6	1.30001	0.6
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	32767,32767	first	stands	-	240	0.8	0.45	0.8	0.45
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	32767,32767	first	stands	-	60	0.8	0.45	0.8	0.45
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	32767,32767	later	stands	-	240	1.6	0.9	1.6	0.9
+installed	FullyAuto	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	1.0	1.0	32767,32767	later	stands	-	60	1.6	0.9	1.6	0.9
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	0,0	first	stands	-	240	4	0	0.02273	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	0,0	first	stands	-	60	4	0	0.06061	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	0,0	later	stands	-	240	4	0	0.02273	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	0,0	later	stands	-	60	4	0	0.06061	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	16384,8192	first	stands	-	240	4	0	0.02273	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	16384,8192	first	stands	-	60	4	0	0.06061	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	16384,8192	later	stands	-	240	4	0	0.02273	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	16384,8192	later	stands	-	60	4	0	0.06061	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	32767,32767	first	stands	-	240	4	0	0.02273	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	32767,32767	first	stands	-	60	4	0	0.06061	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	32767,32767	later	stands	-	240	4	0	0.02273	0
+installed	FullyAuto	4.0	4.0	0.0	0.0	1.0	true	0.05	0.44	1.0	1.0	32767,32767	later	stands	-	60	4	0	0.06061	0
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	0,0	first	stands	-	240	0.1	0.1	0	0
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	0,0	first	stands	-	60	0.1	0.1	0.03333	0.03333
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	0,0	later	stands	-	240	0.1	0.1	0	0
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	0,0	later	stands	-	60	0.1	0.1	0.03333	0.03333
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	16384,8192	first	stands	-	240	0.1	0.1	0	0
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	16384,8192	first	stands	-	60	0.1	0.1	0.03333	0.03333
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	16384,8192	later	stands	-	240	0.1	0.1	0	0
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	16384,8192	later	stands	-	60	0.1	0.1	0.03333	0.03333
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	32767,32767	first	stands	-	240	0.1	0.1	0	0
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	32767,32767	first	stands	-	60	0.1	0.1	0.03333	0.03333
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	32767,32767	later	stands	-	240	0.1	0.1	0	0
+installed	SemiAuto	0.1	0.1	0.1	0.1	1.0	true	0.05	0.05	1.0	1.0	32767,32767	later	stands	-	60	0.1	0.1	0.03333	0.03333
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	0,0	first	stands	-	240	1	0	0.00568	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	0,0	first	stands	-	60	1	0	0.01515	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	0,0	later	stands	-	240	1	0	0.00568	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	0,0	later	stands	-	60	1	0	0.01515	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	16384,8192	first	stands	-	240	1	0	0.00568	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	16384,8192	first	stands	-	60	1	0	0.01515	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	16384,8192	later	stands	-	240	1	0	0.00568	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	16384,8192	later	stands	-	60	1	0	0.01515	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	32767,32767	first	stands	-	240	1	0	0.00568	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	32767,32767	first	stands	-	60	1	0	0.01515	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	32767,32767	later	stands	-	240	1	0	0.00568	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.0	0.44	1.0	0.5	32767,32767	later	stands	-	60	1	0	0.01515	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	0,0	first	stands	-	240	1	0	0.00641	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	0,0	first	stands	-	60	1	0	0.03846	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	0,0	later	stands	-	240	1	0	0.00641	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	0,0	later	stands	-	60	1	0	0.03846	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	16384,8192	first	stands	-	240	1	0	0.00641	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	16384,8192	first	stands	-	60	1	0	0.03846	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	16384,8192	later	stands	-	240	1	0	0.00641	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	16384,8192	later	stands	-	60	1	0	0.03846	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	32767,32767	first	stands	-	240	1	0	0.00641	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	32767,32767	first	stands	-	60	1	0	0.03846	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	32767,32767	later	stands	-	240	1	0	0.00641	0
+installed	SemiAuto	1.0	1.0	0.0	0.0	1.0	true	0.001	0.26	1.0	1.0	32767,32767	later	stands	-	60	1	0	0.03846	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	0,0	first	stands	-	240	4	0	0.04167	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	0,0	first	stands	-	60	4	0	0.11111	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	0,0	later	stands	-	240	4	0	0.04167	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	0,0	later	stands	-	60	4	0	0.11111	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	16384,8192	first	stands	-	240	4	0	0.04167	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	16384,8192	first	stands	-	60	4	0	0.11111	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	16384,8192	later	stands	-	240	4	0	0.04167	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	16384,8192	later	stands	-	60	4	0	0.11111	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	32767,32767	first	stands	-	240	4	0	0.04167	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	32767,32767	first	stands	-	60	4	0	0.11111	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	32767,32767	later	stands	-	240	4	0	0.04167	0
+installed	SemiAuto	4.0	4.0	0.0	0.0	1.0	true	0.04	0.24	1.0	1.0	32767,32767	later	stands	-	60	4	0	0.11111	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	aims	0.25	240	0.025	-0.05	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	aims	0.25	60	0.025	-0.05	0.00119	-0.00238
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	crouched	0.25	240	0.0375	-0.075	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	crouched	0.25	60	0.0375	-0.075	0.00179	-0.00357
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	stands	0.25	240	0.0625	-0.125	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	stands	0.25	60	0.0625	-0.125	0.00298	-0.00595
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	later	stands	0.25	240	0.125	-0.25	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	later	stands	0.25	60	0.125	-0.25	0.00595	-0.0119
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	aims	0.25	240	0.0625	-0.03125	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	aims	0.25	60	0.0625	-0.03125	0.00298	-0.00149
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	crouched	0.25	240	0.09375	-0.04687	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	crouched	0.25	60	0.09375	-0.04687	0.00446	-0.00223
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	stands	0.25	240	0.15625	-0.07812	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	stands	0.25	60	0.15625	-0.07812	0.00744	-0.00372
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	later	stands	0.25	240	0.31251	-0.15625	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	later	stands	0.25	60	0.31251	-0.15625	0.01488	-0.00744
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	aims	0.25	240	0.1	0.025	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	aims	0.25	60	0.1	0.025	0.00476	0.00119
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	crouched	0.25	240	0.15	0.0375	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	crouched	0.25	60	0.15	0.0375	0.00714	0.00179
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	stands	0.25	240	0.25	0.0625	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	stands	0.25	60	0.25	0.0625	0.0119	0.00298
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	later	stands	0.25	240	0.5	0.125	0	0
+made up	Charge	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	later	stands	0.25	60	0.5	0.125	0.02381	0.00595
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	0,0	first	aims	-	240	0.1	-0.2	0.1	-0.2
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	0,0	first	aims	-	60	0.1	-0.2	0.1	-0.2
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	0,0	first	crouched	-	240	0.15	-0.3	0.15	-0.3
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	0,0	first	crouched	-	60	0.15	-0.3	0.15	-0.3
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	0,0	first	stands	-	240	0.25	-0.5	0.25	-0.5
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	0,0	first	stands	-	60	0.25	-0.5	0.25	-0.5
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	0,0	later	stands	-	240	0.5	-1	0.5	-1
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	0,0	later	stands	-	60	0.5	-1	0.5	-1
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	16384,8192	first	aims	-	240	0.25	-0.125	0.25	-0.125
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	16384,8192	first	aims	-	60	0.25	-0.125	0.25	-0.125
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	16384,8192	first	crouched	-	240	0.37501	-0.1875	0.37501	-0.1875
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	16384,8192	first	crouched	-	60	0.37501	-0.1875	0.37501	-0.1875
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	16384,8192	first	stands	-	240	0.62501	-0.31249	0.62501	-0.31249
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	16384,8192	first	stands	-	60	0.62501	-0.31249	0.62501	-0.31249
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	16384,8192	later	stands	-	240	1.25002	-0.62499	1.25002	-0.62499
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	16384,8192	later	stands	-	60	1.25002	-0.62499	1.25002	-0.62499
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	32767,32767	first	aims	-	240	0.4	0.1	0.4	0.1
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	32767,32767	first	aims	-	60	0.4	0.1	0.4	0.1
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	32767,32767	first	crouched	-	240	0.6	0.15	0.6	0.15
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	32767,32767	first	crouched	-	60	0.6	0.15	0.6	0.15
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	32767,32767	first	stands	-	240	1	0.25	1	0.25
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	32767,32767	first	stands	-	60	1	0.25	1	0.25
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	32767,32767	later	stands	-	240	2	0.5	2	0.5
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	false	0.12	0.35	0.6	0.4	32767,32767	later	stands	-	60	2	0.5	2	0.5
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	aims	-	240	0.1	-0.2	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	aims	-	60	0.1	-0.2	0.00476	-0.00952
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	crouched	-	240	0.15	-0.3	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	crouched	-	60	0.15	-0.3	0.00714	-0.01429
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	stands	-	240	0.25	-0.5	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	first	stands	-	60	0.25	-0.5	0.0119	-0.02381
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	later	stands	-	240	0.5	-1	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	0,0	later	stands	-	60	0.5	-1	0.02381	-0.04762
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	aims	-	240	0.25	-0.125	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	aims	-	60	0.25	-0.125	0.0119	-0.00595
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	crouched	-	240	0.37501	-0.1875	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	crouched	-	60	0.37501	-0.1875	0.01786	-0.00893
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	stands	-	240	0.62501	-0.31249	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	first	stands	-	60	0.62501	-0.31249	0.02976	-0.01488
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	later	stands	-	240	1.25002	-0.62499	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	16384,8192	later	stands	-	60	1.25002	-0.62499	0.05952	-0.02976
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	aims	-	240	0.4	0.1	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	aims	-	60	0.4	0.1	0.01905	0.00476
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	crouched	-	240	0.6	0.15	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	crouched	-	60	0.6	0.15	0.02857	0.00714
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	stands	-	240	1	0.25	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	first	stands	-	60	1	0.25	0.04762	0.0119
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	later	stands	-	240	2	0.5	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.05	0.35	0.6	0.4	32767,32767	later	stands	-	60	2	0.5	0.09524	0.02381
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	0,0	first	aims	-	240	0.1	-0.2	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	0,0	first	aims	-	60	0.1	-0.2	0.00476	-0.00952
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	0,0	first	crouched	-	240	0.15	-0.3	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	0,0	first	crouched	-	60	0.15	-0.3	0.00714	-0.01429
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	0,0	first	stands	-	240	0.25	-0.5	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	0,0	first	stands	-	60	0.25	-0.5	0.0119	-0.02381
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	0,0	later	stands	-	240	0.5	-1	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	0,0	later	stands	-	60	0.5	-1	0.02381	-0.04762
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	16384,8192	first	aims	-	240	0.25	-0.125	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	16384,8192	first	aims	-	60	0.25	-0.125	0.0119	-0.00595
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	16384,8192	first	crouched	-	240	0.37501	-0.1875	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	16384,8192	first	crouched	-	60	0.37501	-0.1875	0.01786	-0.00893
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	16384,8192	first	stands	-	240	0.62501	-0.31249	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	16384,8192	first	stands	-	60	0.62501	-0.31249	0.02976	-0.01488
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	16384,8192	later	stands	-	240	1.25002	-0.62499	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	16384,8192	later	stands	-	60	1.25002	-0.62499	0.05952	-0.02976
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	32767,32767	first	aims	-	240	0.4	0.1	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	32767,32767	first	aims	-	60	0.4	0.1	0.01905	0.00476
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	32767,32767	first	crouched	-	240	0.6	0.15	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	32767,32767	first	crouched	-	60	0.6	0.15	0.02857	0.00714
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	32767,32767	first	stands	-	240	1	0.25	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	32767,32767	first	stands	-	60	1	0.25	0.04762	0.0119
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	32767,32767	later	stands	-	240	2	0.5	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	0.5	true	0.12	0.35	0.6	0.4	32767,32767	later	stands	-	60	2	0.5	0.09524	0.02381
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	0,0	first	aims	-	240	0.3	-0.6	0.3	-0.6
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	0,0	first	aims	-	60	0.3	-0.6	0.3	-0.6
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	0,0	first	crouched	-	240	0.45	-0.9	0.45	-0.9
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	0,0	first	crouched	-	60	0.45	-0.9	0.45	-0.9
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	0,0	first	stands	-	240	0.75	-1.5	0.75	-1.5
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	0,0	first	stands	-	60	0.75	-1.5	0.75	-1.5
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	0,0	later	stands	-	240	0.5	-1	0.5	-1
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	0,0	later	stands	-	60	0.5	-1	0.5	-1
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	16384,8192	first	aims	-	240	0.75001	-0.37499	0.75001	-0.37499
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	16384,8192	first	aims	-	60	0.75001	-0.37499	0.75001	-0.37499
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	16384,8192	first	crouched	-	240	1.12502	-0.56249	1.12502	-0.56249
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	16384,8192	first	crouched	-	60	1.12502	-0.56249	1.12502	-0.56249
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	16384,8192	first	stands	-	240	1.87503	-0.93748	1.87503	-0.93748
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	16384,8192	first	stands	-	60	1.87503	-0.93748	1.87503	-0.93748
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	16384,8192	later	stands	-	240	1.25002	-0.62499	1.25002	-0.62499
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	16384,8192	later	stands	-	60	1.25002	-0.62499	1.25002	-0.62499
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	32767,32767	first	aims	-	240	1.2	0.3	1.2	0.3
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	32767,32767	first	aims	-	60	1.2	0.3	1.2	0.3
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	32767,32767	first	crouched	-	240	1.8	0.45	1.8	0.45
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	32767,32767	first	crouched	-	60	1.8	0.45	1.8	0.45
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	32767,32767	first	stands	-	240	3	0.75	3	0.75
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	32767,32767	first	stands	-	60	3	0.75	3	0.75
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	32767,32767	later	stands	-	240	2	0.5	2	0.5
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	false	0.12	0.35	0.6	0.4	32767,32767	later	stands	-	60	2	0.5	2	0.5
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	0,0	first	aims	-	240	0.3	-0.6	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	0,0	first	aims	-	60	0.3	-0.6	0.01429	-0.02857
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	0,0	first	crouched	-	240	0.45	-0.9	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	0,0	first	crouched	-	60	0.45	-0.9	0.02143	-0.04286
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	0,0	first	stands	-	240	0.75	-1.5	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	0,0	first	stands	-	60	0.75	-1.5	0.03571	-0.07143
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	0,0	later	stands	-	240	0.5	-1	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	0,0	later	stands	-	60	0.5	-1	0.02381	-0.04762
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	16384,8192	first	aims	-	240	0.75001	-0.37499	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	16384,8192	first	aims	-	60	0.75001	-0.37499	0.03571	-0.01786
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	16384,8192	first	crouched	-	240	1.12502	-0.56249	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	16384,8192	first	crouched	-	60	1.12502	-0.56249	0.05357	-0.02679
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	16384,8192	first	stands	-	240	1.87503	-0.93748	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	16384,8192	first	stands	-	60	1.87503	-0.93748	0.08929	-0.04464
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	16384,8192	later	stands	-	240	1.25002	-0.62499	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	16384,8192	later	stands	-	60	1.25002	-0.62499	0.05952	-0.02976
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	32767,32767	first	aims	-	240	1.2	0.3	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	32767,32767	first	aims	-	60	1.2	0.3	0.05714	0.01429
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	32767,32767	first	crouched	-	240	1.8	0.45	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	32767,32767	first	crouched	-	60	1.8	0.45	0.08571	0.02143
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	32767,32767	first	stands	-	240	3	0.75	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	32767,32767	first	stands	-	60	3	0.75	0.14286	0.03571
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	32767,32767	later	stands	-	240	2	0.5	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.05	0.35	0.6	0.4	32767,32767	later	stands	-	60	2	0.5	0.09524	0.02381
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	0,0	first	aims	-	240	0.3	-0.6	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	0,0	first	aims	-	60	0.3	-0.6	0.01429	-0.02857
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	0,0	first	crouched	-	240	0.45	-0.9	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	0,0	first	crouched	-	60	0.45	-0.9	0.02143	-0.04286
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	0,0	first	stands	-	240	0.75	-1.5	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	0,0	first	stands	-	60	0.75	-1.5	0.03571	-0.07143
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	0,0	later	stands	-	240	0.5	-1	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	0,0	later	stands	-	60	0.5	-1	0.02381	-0.04762
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	16384,8192	first	aims	-	240	0.75001	-0.37499	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	16384,8192	first	aims	-	60	0.75001	-0.37499	0.03571	-0.01786
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	16384,8192	first	crouched	-	240	1.12502	-0.56249	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	16384,8192	first	crouched	-	60	1.12502	-0.56249	0.05357	-0.02679
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	16384,8192	first	stands	-	240	1.87503	-0.93748	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	16384,8192	first	stands	-	60	1.87503	-0.93748	0.08929	-0.04464
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	16384,8192	later	stands	-	240	1.25002	-0.62499	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	16384,8192	later	stands	-	60	1.25002	-0.62499	0.05952	-0.02976
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	32767,32767	first	aims	-	240	1.2	0.3	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	32767,32767	first	aims	-	60	1.2	0.3	0.05714	0.01429
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	32767,32767	first	crouched	-	240	1.8	0.45	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	32767,32767	first	crouched	-	60	1.8	0.45	0.08571	0.02143
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	32767,32767	first	stands	-	240	3	0.75	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	32767,32767	first	stands	-	60	3	0.75	0.14286	0.03571
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	32767,32767	later	stands	-	240	2	0.5	0	0
+made up	FullyAuto	0.5	2.0	-1.0	0.5	1.5	true	0.12	0.35	0.6	0.4	32767,32767	later	stands	-	60	2	0.5	0.09524	0.02381

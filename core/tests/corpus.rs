@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{fs, iter, thread};
@@ -37,6 +38,12 @@ const KOVAAKS_PATHS: [&str; 4] = [
     r"C:\Program Files (x86)\Steam\steamapps\common\FPSAimTrainer\FPSAimTrainer\Saved\tmp",
     r"C:\Program Files (x86)\Steam\steamapps\workshop\content\824270",
 ];
+
+/// The program of KovaaKs.
+const KOVAAKS_PROGRAM: &str = r"C:\Program Files (x86)\Steam\steamapps\common\FPSAimTrainer\FPSAimTrainer\Binaries\Win64\FPSAimTrainer-Win64-Shipping.exe";
+
+/// The tables with what the functions of KovaaKs return.
+const RECORDED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/recorded");
 
 /// Aimbeast scenario locations, the same as in `docs/aimbeast-scen-format.md`.
 const AIMBEAST_PATHS: [&str; 2] = [
@@ -833,4 +840,46 @@ fn aimbeast_corpus_round_trips() {
         let check = |_: &Path, file: &[u8]| check_save(class, file);
         check_corpus(&AIMBEAST_PATHS, class.extension, check);
     }
+}
+
+/// The recorded tables are from the installed KovaaKs. They prove nothing about a newer one.
+#[test]
+#[ignore = "reads the installed program of KovaaKs"]
+fn recorded_tables_are_from_the_installed_game() {
+    if !Path::new(KOVAAKS_PROGRAM).is_file() {
+        println!("not checked: KovaaKs is not installed");
+        return;
+    }
+    let installed = sha256(KOVAAKS_PROGRAM);
+    for table in fs::read_dir(RECORDED).expect("the tables are there") {
+        let table = table.expect("the folder is readable").path();
+        let text = fs::read_to_string(&table).expect("the table is readable");
+        assert_eq!(
+            recorded_in(&text),
+            installed,
+            "KovaaKs was updated, record the tables again: {}",
+            table.display()
+        );
+    }
+}
+
+/// Returns the SHA-256 of the program that a table was recorded in. Its header has the newest first.
+fn recorded_in(table: &str) -> &str {
+    let mut lines = table.lines();
+    let header = lines.find(|line| line.starts_with("# recorded in KovaaKs"));
+    let sum = header.and_then(|line| line.split_once("(sha256 "));
+    let sum = sum.and_then(|(_, rest)| rest.split_once(')'));
+    sum.expect("the table names its program").0
+}
+
+/// Returns the SHA-256 of a file, which a tool of Windows finds out.
+fn sha256(path: &str) -> String {
+    let output = Command::new("certutil")
+        .args(["-hashfile", path, "SHA256"])
+        .output()
+        .expect("Windows has certutil");
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let is_sum = |line: &&str| line.len() == 64 && line.chars().all(|it| it.is_ascii_hexdigit());
+    let sum = text.lines().map(str::trim).find(is_sum);
+    sum.expect("certutil shows the sum").to_owned()
 }

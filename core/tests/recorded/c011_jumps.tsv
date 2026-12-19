@@ -1,0 +1,293 @@
+# Whether a key makes a body jump; speeds before are 100,-200,-300, MaxSpeed 600, key ahead, AirJumpVelocity 700, jump from the ground 800
+# recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
+# functions: 3.9.16 14106c810 = 3.9.10 14120cfc0; 3.9.16 14106e900 = 3.9.10 14120f070
+# compare with: core/src/games/kovaaks/profiles.rs movement (keeps_jumping, air_jumps); core/src/games/aimbeast/movement/jumps.rs
+# CanPogoJump	AllowBufferedJumps	AirJumpExtraControl	place	jump key	crouch key	air jumps left	ground key used	air key used	jump (velocity)	air jumps left after	ground key used after	air key used after
+false	false	0.0	ground	up	up	0	0	0	no jump	0	0	0
+false	false	0.0	ground	up	up	0	1	0	no jump	0	0	0
+false	false	0.0	ground	up	up	0	0	1	no jump	0	0	0
+false	false	0.0	ground	up	up	0	1	1	no jump	0	0	0
+false	false	0.0	ground	up	up	2	0	0	no jump	2	0	0
+false	false	0.0	ground	up	up	2	1	0	no jump	2	0	0
+false	false	0.0	ground	up	up	2	0	1	no jump	2	0	0
+false	false	0.0	ground	up	up	2	1	1	no jump	2	0	0
+false	false	0.0	ground	up	held	0	0	0	no jump	0	0	0
+false	false	0.0	ground	up	held	0	1	0	no jump	0	0	0
+false	false	0.0	ground	up	held	0	0	1	no jump	0	0	0
+false	false	0.0	ground	up	held	0	1	1	no jump	0	0	0
+false	false	0.0	ground	up	held	2	0	0	no jump	2	0	0
+false	false	0.0	ground	up	held	2	1	0	no jump	2	0	0
+false	false	0.0	ground	up	held	2	0	1	no jump	2	0	0
+false	false	0.0	ground	up	held	2	1	1	no jump	2	0	0
+false	false	0.0	ground	held	up	0	0	0	0,0,800	0	1	1
+false	false	0.0	ground	held	up	0	1	0	no jump	0	1	0
+false	false	0.0	ground	held	up	0	0	1	0,0,800	0	1	1
+false	false	0.0	ground	held	up	0	1	1	no jump	0	1	1
+false	false	0.0	ground	held	up	2	0	0	0,0,800	2	1	1
+false	false	0.0	ground	held	up	2	1	0	no jump	2	1	0
+false	false	0.0	ground	held	up	2	0	1	0,0,800	2	1	1
+false	false	0.0	ground	held	up	2	1	1	no jump	2	1	1
+false	false	0.0	ground	held	held	0	0	0	no jump	0	0	0
+false	false	0.0	ground	held	held	0	1	0	no jump	0	1	0
+false	false	0.0	ground	held	held	0	0	1	no jump	0	0	1
+false	false	0.0	ground	held	held	0	1	1	no jump	0	1	1
+false	false	0.0	ground	held	held	2	0	0	no jump	2	0	0
+false	false	0.0	ground	held	held	2	1	0	no jump	2	1	0
+false	false	0.0	ground	held	held	2	0	1	no jump	2	0	1
+false	false	0.0	ground	held	held	2	1	1	no jump	2	1	1
+false	false	0.0	air	up	up	0	0	0	no jump	0	0	0
+false	false	0.0	air	up	up	0	1	0	no jump	0	1	0
+false	false	0.0	air	up	up	0	0	1	no jump	0	0	0
+false	false	0.0	air	up	up	0	1	1	no jump	0	1	0
+false	false	0.0	air	up	up	2	0	0	no jump	2	0	0
+false	false	0.0	air	up	up	2	1	0	no jump	2	1	0
+false	false	0.0	air	up	up	2	0	1	no jump	2	0	0
+false	false	0.0	air	up	up	2	1	1	no jump	2	1	0
+false	false	0.0	air	up	held	0	0	0	no jump	0	0	0
+false	false	0.0	air	up	held	0	1	0	no jump	0	1	0
+false	false	0.0	air	up	held	0	0	1	no jump	0	0	0
+false	false	0.0	air	up	held	0	1	1	no jump	0	1	0
+false	false	0.0	air	up	held	2	0	0	no jump	2	0	0
+false	false	0.0	air	up	held	2	1	0	no jump	2	1	0
+false	false	0.0	air	up	held	2	0	1	no jump	2	0	0
+false	false	0.0	air	up	held	2	1	1	no jump	2	1	0
+false	false	0.0	air	held	up	0	0	0	no jump	0	0	0
+false	false	0.0	air	held	up	0	1	0	no jump	0	1	0
+false	false	0.0	air	held	up	0	0	1	no jump	0	0	1
+false	false	0.0	air	held	up	0	1	1	no jump	0	1	1
+false	false	0.0	air	held	up	2	0	0	100,-200,700 sideways too	1	1	1
+false	false	0.0	air	held	up	2	1	0	100,-200,700 sideways too	1	1	1
+false	false	0.0	air	held	up	2	0	1	no jump	2	0	1
+false	false	0.0	air	held	up	2	1	1	no jump	2	1	1
+false	false	0.0	air	held	held	0	0	0	no jump	0	0	0
+false	false	0.0	air	held	held	0	1	0	no jump	0	1	0
+false	false	0.0	air	held	held	0	0	1	no jump	0	0	1
+false	false	0.0	air	held	held	0	1	1	no jump	0	1	1
+false	false	0.0	air	held	held	2	0	0	no jump	2	0	0
+false	false	0.0	air	held	held	2	1	0	no jump	2	1	0
+false	false	0.0	air	held	held	2	0	1	no jump	2	0	1
+false	false	0.0	air	held	held	2	1	1	no jump	2	1	1
+false	false	0.5	air	held	up	2	0	0	350,-100,700 sideways too	1	1	1
+false	false	0.5	air	held	up	2	1	0	350,-100,700 sideways too	1	1	1
+false	false	0.5	air	held	up	2	0	1	no jump	2	0	1
+false	false	0.5	air	held	up	2	1	1	no jump	2	1	1
+false	false	0.5	air	held	held	2	0	0	no jump	2	0	0
+false	false	0.5	air	held	held	2	1	0	no jump	2	1	0
+false	false	0.5	air	held	held	2	0	1	no jump	2	0	1
+false	false	0.5	air	held	held	2	1	1	no jump	2	1	1
+false	true	0.0	ground	up	up	0	0	0	no jump	0	0	0
+false	true	0.0	ground	up	up	0	1	0	no jump	0	0	0
+false	true	0.0	ground	up	up	0	0	1	no jump	0	0	0
+false	true	0.0	ground	up	up	0	1	1	no jump	0	0	0
+false	true	0.0	ground	up	up	2	0	0	no jump	2	0	0
+false	true	0.0	ground	up	up	2	1	0	no jump	2	0	0
+false	true	0.0	ground	up	up	2	0	1	no jump	2	0	0
+false	true	0.0	ground	up	up	2	1	1	no jump	2	0	0
+false	true	0.0	ground	up	held	0	0	0	no jump	0	0	0
+false	true	0.0	ground	up	held	0	1	0	no jump	0	0	0
+false	true	0.0	ground	up	held	0	0	1	no jump	0	0	0
+false	true	0.0	ground	up	held	0	1	1	no jump	0	0	0
+false	true	0.0	ground	up	held	2	0	0	no jump	2	0	0
+false	true	0.0	ground	up	held	2	1	0	no jump	2	0	0
+false	true	0.0	ground	up	held	2	0	1	no jump	2	0	0
+false	true	0.0	ground	up	held	2	1	1	no jump	2	0	0
+false	true	0.0	ground	held	up	0	0	0	0,0,800	0	1	1
+false	true	0.0	ground	held	up	0	1	0	no jump	0	1	0
+false	true	0.0	ground	held	up	0	0	1	0,0,800	0	1	1
+false	true	0.0	ground	held	up	0	1	1	no jump	0	1	1
+false	true	0.0	ground	held	up	2	0	0	0,0,800	2	1	1
+false	true	0.0	ground	held	up	2	1	0	no jump	2	1	0
+false	true	0.0	ground	held	up	2	0	1	0,0,800	2	1	1
+false	true	0.0	ground	held	up	2	1	1	no jump	2	1	1
+false	true	0.0	ground	held	held	0	0	0	no jump	0	0	0
+false	true	0.0	ground	held	held	0	1	0	no jump	0	1	0
+false	true	0.0	ground	held	held	0	0	1	no jump	0	0	1
+false	true	0.0	ground	held	held	0	1	1	no jump	0	1	1
+false	true	0.0	ground	held	held	2	0	0	no jump	2	0	0
+false	true	0.0	ground	held	held	2	1	0	no jump	2	1	0
+false	true	0.0	ground	held	held	2	0	1	no jump	2	0	1
+false	true	0.0	ground	held	held	2	1	1	no jump	2	1	1
+false	true	0.0	air	up	up	0	0	0	no jump	0	0	0
+false	true	0.0	air	up	up	0	1	0	no jump	0	0	0
+false	true	0.0	air	up	up	0	0	1	no jump	0	0	0
+false	true	0.0	air	up	up	0	1	1	no jump	0	0	0
+false	true	0.0	air	up	up	2	0	0	no jump	2	0	0
+false	true	0.0	air	up	up	2	1	0	no jump	2	0	0
+false	true	0.0	air	up	up	2	0	1	no jump	2	0	0
+false	true	0.0	air	up	up	2	1	1	no jump	2	0	0
+false	true	0.0	air	up	held	0	0	0	no jump	0	0	0
+false	true	0.0	air	up	held	0	1	0	no jump	0	0	0
+false	true	0.0	air	up	held	0	0	1	no jump	0	0	0
+false	true	0.0	air	up	held	0	1	1	no jump	0	0	0
+false	true	0.0	air	up	held	2	0	0	no jump	2	0	0
+false	true	0.0	air	up	held	2	1	0	no jump	2	0	0
+false	true	0.0	air	up	held	2	0	1	no jump	2	0	0
+false	true	0.0	air	up	held	2	1	1	no jump	2	0	0
+false	true	0.0	air	held	up	0	0	0	no jump	0	0	0
+false	true	0.0	air	held	up	0	1	0	no jump	0	1	0
+false	true	0.0	air	held	up	0	0	1	no jump	0	0	1
+false	true	0.0	air	held	up	0	1	1	no jump	0	1	1
+false	true	0.0	air	held	up	2	0	0	100,-200,700 sideways too	1	1	1
+false	true	0.0	air	held	up	2	1	0	100,-200,700 sideways too	1	1	1
+false	true	0.0	air	held	up	2	0	1	no jump	2	0	1
+false	true	0.0	air	held	up	2	1	1	no jump	2	1	1
+false	true	0.0	air	held	held	0	0	0	no jump	0	0	0
+false	true	0.0	air	held	held	0	1	0	no jump	0	1	0
+false	true	0.0	air	held	held	0	0	1	no jump	0	0	1
+false	true	0.0	air	held	held	0	1	1	no jump	0	1	1
+false	true	0.0	air	held	held	2	0	0	no jump	2	0	0
+false	true	0.0	air	held	held	2	1	0	no jump	2	1	0
+false	true	0.0	air	held	held	2	0	1	no jump	2	0	1
+false	true	0.0	air	held	held	2	1	1	no jump	2	1	1
+false	true	0.5	air	held	up	2	0	0	350,-100,700 sideways too	1	1	1
+false	true	0.5	air	held	up	2	1	0	350,-100,700 sideways too	1	1	1
+false	true	0.5	air	held	up	2	0	1	no jump	2	0	1
+false	true	0.5	air	held	up	2	1	1	no jump	2	1	1
+false	true	0.5	air	held	held	2	0	0	no jump	2	0	0
+false	true	0.5	air	held	held	2	1	0	no jump	2	1	0
+false	true	0.5	air	held	held	2	0	1	no jump	2	0	1
+false	true	0.5	air	held	held	2	1	1	no jump	2	1	1
+true	false	0.0	ground	up	up	0	0	0	no jump	0	0	0
+true	false	0.0	ground	up	up	0	1	0	no jump	0	0	0
+true	false	0.0	ground	up	up	0	0	1	no jump	0	0	0
+true	false	0.0	ground	up	up	0	1	1	no jump	0	0	0
+true	false	0.0	ground	up	up	2	0	0	no jump	2	0	0
+true	false	0.0	ground	up	up	2	1	0	no jump	2	0	0
+true	false	0.0	ground	up	up	2	0	1	no jump	2	0	0
+true	false	0.0	ground	up	up	2	1	1	no jump	2	0	0
+true	false	0.0	ground	up	held	0	0	0	no jump	0	0	0
+true	false	0.0	ground	up	held	0	1	0	no jump	0	0	0
+true	false	0.0	ground	up	held	0	0	1	no jump	0	0	0
+true	false	0.0	ground	up	held	0	1	1	no jump	0	0	0
+true	false	0.0	ground	up	held	2	0	0	no jump	2	0	0
+true	false	0.0	ground	up	held	2	1	0	no jump	2	0	0
+true	false	0.0	ground	up	held	2	0	1	no jump	2	0	0
+true	false	0.0	ground	up	held	2	1	1	no jump	2	0	0
+true	false	0.0	ground	held	up	0	0	0	0,0,800	0	0	1
+true	false	0.0	ground	held	up	0	1	0	no jump	0	1	0
+true	false	0.0	ground	held	up	0	0	1	0,0,800	0	0	1
+true	false	0.0	ground	held	up	0	1	1	no jump	0	1	1
+true	false	0.0	ground	held	up	2	0	0	0,0,800	2	0	1
+true	false	0.0	ground	held	up	2	1	0	no jump	2	1	0
+true	false	0.0	ground	held	up	2	0	1	0,0,800	2	0	1
+true	false	0.0	ground	held	up	2	1	1	no jump	2	1	1
+true	false	0.0	ground	held	held	0	0	0	no jump	0	0	0
+true	false	0.0	ground	held	held	0	1	0	no jump	0	1	0
+true	false	0.0	ground	held	held	0	0	1	no jump	0	0	1
+true	false	0.0	ground	held	held	0	1	1	no jump	0	1	1
+true	false	0.0	ground	held	held	2	0	0	no jump	2	0	0
+true	false	0.0	ground	held	held	2	1	0	no jump	2	1	0
+true	false	0.0	ground	held	held	2	0	1	no jump	2	0	1
+true	false	0.0	ground	held	held	2	1	1	no jump	2	1	1
+true	false	0.0	air	up	up	0	0	0	no jump	0	0	0
+true	false	0.0	air	up	up	0	1	0	no jump	0	1	0
+true	false	0.0	air	up	up	0	0	1	no jump	0	0	0
+true	false	0.0	air	up	up	0	1	1	no jump	0	1	0
+true	false	0.0	air	up	up	2	0	0	no jump	2	0	0
+true	false	0.0	air	up	up	2	1	0	no jump	2	1	0
+true	false	0.0	air	up	up	2	0	1	no jump	2	0	0
+true	false	0.0	air	up	up	2	1	1	no jump	2	1	0
+true	false	0.0	air	up	held	0	0	0	no jump	0	0	0
+true	false	0.0	air	up	held	0	1	0	no jump	0	1	0
+true	false	0.0	air	up	held	0	0	1	no jump	0	0	0
+true	false	0.0	air	up	held	0	1	1	no jump	0	1	0
+true	false	0.0	air	up	held	2	0	0	no jump	2	0	0
+true	false	0.0	air	up	held	2	1	0	no jump	2	1	0
+true	false	0.0	air	up	held	2	0	1	no jump	2	0	0
+true	false	0.0	air	up	held	2	1	1	no jump	2	1	0
+true	false	0.0	air	held	up	0	0	0	no jump	0	0	0
+true	false	0.0	air	held	up	0	1	0	no jump	0	1	0
+true	false	0.0	air	held	up	0	0	1	no jump	0	0	1
+true	false	0.0	air	held	up	0	1	1	no jump	0	1	1
+true	false	0.0	air	held	up	2	0	0	100,-200,700 sideways too	1	0	1
+true	false	0.0	air	held	up	2	1	0	100,-200,700 sideways too	1	1	1
+true	false	0.0	air	held	up	2	0	1	no jump	2	0	1
+true	false	0.0	air	held	up	2	1	1	no jump	2	1	1
+true	false	0.0	air	held	held	0	0	0	no jump	0	0	0
+true	false	0.0	air	held	held	0	1	0	no jump	0	1	0
+true	false	0.0	air	held	held	0	0	1	no jump	0	0	1
+true	false	0.0	air	held	held	0	1	1	no jump	0	1	1
+true	false	0.0	air	held	held	2	0	0	no jump	2	0	0
+true	false	0.0	air	held	held	2	1	0	no jump	2	1	0
+true	false	0.0	air	held	held	2	0	1	no jump	2	0	1
+true	false	0.0	air	held	held	2	1	1	no jump	2	1	1
+true	false	0.5	air	held	up	2	0	0	350,-100,700 sideways too	1	0	1
+true	false	0.5	air	held	up	2	1	0	350,-100,700 sideways too	1	1	1
+true	false	0.5	air	held	up	2	0	1	no jump	2	0	1
+true	false	0.5	air	held	up	2	1	1	no jump	2	1	1
+true	false	0.5	air	held	held	2	0	0	no jump	2	0	0
+true	false	0.5	air	held	held	2	1	0	no jump	2	1	0
+true	false	0.5	air	held	held	2	0	1	no jump	2	0	1
+true	false	0.5	air	held	held	2	1	1	no jump	2	1	1
+true	true	0.0	ground	up	up	0	0	0	no jump	0	0	0
+true	true	0.0	ground	up	up	0	1	0	no jump	0	0	0
+true	true	0.0	ground	up	up	0	0	1	no jump	0	0	0
+true	true	0.0	ground	up	up	0	1	1	no jump	0	0	0
+true	true	0.0	ground	up	up	2	0	0	no jump	2	0	0
+true	true	0.0	ground	up	up	2	1	0	no jump	2	0	0
+true	true	0.0	ground	up	up	2	0	1	no jump	2	0	0
+true	true	0.0	ground	up	up	2	1	1	no jump	2	0	0
+true	true	0.0	ground	up	held	0	0	0	no jump	0	0	0
+true	true	0.0	ground	up	held	0	1	0	no jump	0	0	0
+true	true	0.0	ground	up	held	0	0	1	no jump	0	0	0
+true	true	0.0	ground	up	held	0	1	1	no jump	0	0	0
+true	true	0.0	ground	up	held	2	0	0	no jump	2	0	0
+true	true	0.0	ground	up	held	2	1	0	no jump	2	0	0
+true	true	0.0	ground	up	held	2	0	1	no jump	2	0	0
+true	true	0.0	ground	up	held	2	1	1	no jump	2	0	0
+true	true	0.0	ground	held	up	0	0	0	0,0,800	0	0	1
+true	true	0.0	ground	held	up	0	1	0	no jump	0	1	0
+true	true	0.0	ground	held	up	0	0	1	0,0,800	0	0	1
+true	true	0.0	ground	held	up	0	1	1	no jump	0	1	1
+true	true	0.0	ground	held	up	2	0	0	0,0,800	2	0	1
+true	true	0.0	ground	held	up	2	1	0	no jump	2	1	0
+true	true	0.0	ground	held	up	2	0	1	0,0,800	2	0	1
+true	true	0.0	ground	held	up	2	1	1	no jump	2	1	1
+true	true	0.0	ground	held	held	0	0	0	no jump	0	0	0
+true	true	0.0	ground	held	held	0	1	0	no jump	0	1	0
+true	true	0.0	ground	held	held	0	0	1	no jump	0	0	1
+true	true	0.0	ground	held	held	0	1	1	no jump	0	1	1
+true	true	0.0	ground	held	held	2	0	0	no jump	2	0	0
+true	true	0.0	ground	held	held	2	1	0	no jump	2	1	0
+true	true	0.0	ground	held	held	2	0	1	no jump	2	0	1
+true	true	0.0	ground	held	held	2	1	1	no jump	2	1	1
+true	true	0.0	air	up	up	0	0	0	no jump	0	0	0
+true	true	0.0	air	up	up	0	1	0	no jump	0	0	0
+true	true	0.0	air	up	up	0	0	1	no jump	0	0	0
+true	true	0.0	air	up	up	0	1	1	no jump	0	0	0
+true	true	0.0	air	up	up	2	0	0	no jump	2	0	0
+true	true	0.0	air	up	up	2	1	0	no jump	2	0	0
+true	true	0.0	air	up	up	2	0	1	no jump	2	0	0
+true	true	0.0	air	up	up	2	1	1	no jump	2	0	0
+true	true	0.0	air	up	held	0	0	0	no jump	0	0	0
+true	true	0.0	air	up	held	0	1	0	no jump	0	0	0
+true	true	0.0	air	up	held	0	0	1	no jump	0	0	0
+true	true	0.0	air	up	held	0	1	1	no jump	0	0	0
+true	true	0.0	air	up	held	2	0	0	no jump	2	0	0
+true	true	0.0	air	up	held	2	1	0	no jump	2	0	0
+true	true	0.0	air	up	held	2	0	1	no jump	2	0	0
+true	true	0.0	air	up	held	2	1	1	no jump	2	0	0
+true	true	0.0	air	held	up	0	0	0	no jump	0	0	0
+true	true	0.0	air	held	up	0	1	0	no jump	0	1	0
+true	true	0.0	air	held	up	0	0	1	no jump	0	0	1
+true	true	0.0	air	held	up	0	1	1	no jump	0	1	1
+true	true	0.0	air	held	up	2	0	0	100,-200,700 sideways too	1	0	1
+true	true	0.0	air	held	up	2	1	0	100,-200,700 sideways too	1	1	1
+true	true	0.0	air	held	up	2	0	1	no jump	2	0	1
+true	true	0.0	air	held	up	2	1	1	no jump	2	1	1
+true	true	0.0	air	held	held	0	0	0	no jump	0	0	0
+true	true	0.0	air	held	held	0	1	0	no jump	0	1	0
+true	true	0.0	air	held	held	0	0	1	no jump	0	0	1
+true	true	0.0	air	held	held	0	1	1	no jump	0	1	1
+true	true	0.0	air	held	held	2	0	0	no jump	2	0	0
+true	true	0.0	air	held	held	2	1	0	no jump	2	1	0
+true	true	0.0	air	held	held	2	0	1	no jump	2	0	1
+true	true	0.0	air	held	held	2	1	1	no jump	2	1	1
+true	true	0.5	air	held	up	2	0	0	350,-100,700 sideways too	1	0	1
+true	true	0.5	air	held	up	2	1	0	350,-100,700 sideways too	1	1	1
+true	true	0.5	air	held	up	2	0	1	no jump	2	0	1
+true	true	0.5	air	held	up	2	1	1	no jump	2	1	1
+true	true	0.5	air	held	held	2	0	0	no jump	2	0	0
+true	true	0.5	air	held	held	2	1	0	no jump	2	1	0
+true	true	0.5	air	held	held	2	0	1	no jump	2	0	1
+true	true	0.5	air	held	held	2	1	1	no jump	2	1	1

@@ -921,3 +921,7 @@ impl Growth {
         }
     }
 }
+
+/// Tests with the recorded tables.
+#[cfg(test)]
+mod tests;

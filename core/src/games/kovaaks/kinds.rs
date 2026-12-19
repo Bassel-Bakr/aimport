@@ -707,3 +707,44 @@ const WEAPON_DETAILS: Group = Group::in_model(&[
     ("ProjectileTrail", ""),
     ("ADSZoomFactor", ""),
 ]);
+
+/// Tests with the recorded tables.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::games::kovaaks::profiles::vector;
+    use crate::games::kovaaks::recorded::{Finding, Known, Table, compare, compare_equal};
+
+    /// Settings that the game sets to 0 first, and then to what its file `ProfileDefaults` has.
+    const REPLACED: [&str; 3] = ["BackSpeedMult", "ForwardSpeedBias", "StrafeSpeedMult"];
+
+    /// A key that a file leaves out has the value of the game.
+    #[test]
+    fn missing_keys_have_the_defaults_of_the_game() {
+        let wrong = Known {
+            reason: "these defaults are not those of the game yet",
+            has: |row| {
+                let keys = [
+                    "DamageKnockbackFactor",
+                    "MaxSpeed",
+                    "JumpFrequency",
+                    "DamageReactionResetTimer",
+                ];
+                keys.contains(&row.text("key"))
+            },
+        };
+        Table::read("reader_defaults").check(&[wrong], 3, |row| {
+            let kinds = [&CHARACTER, &DODGE].into_iter();
+            let mut kinds = kinds.filter(|kind| kind.name == row.text("section"));
+            let settings = kinds.next().expect("the kind is known").read(None);
+            let key = row.text("key");
+            if REPLACED.contains(&key) {
+                Finding::NoRule
+            } else if row.numbers("value").len() == 3 {
+                compare(&vector(settings.text(key)).axes(), &row.numbers("value"))
+            } else {
+                compare_equal(settings.number(key), Some(row.number("value")))
+            }
+        });
+    }
+}
