@@ -604,7 +604,8 @@ global
     (`Bool8 teamA` 389862 / `Bool8 TeamA` 53606 — **two casings**, `Bool8 teamB` 4332 / `TeamB` 24,
     `Bool8 modeCTF/modeFFA/modeTDM/mode1v1/modeRace/mode2v2` 249018 each), optional `Bool8
     initialSpawn` (4019), `String32 path` (242), `Bool8 loopingPath` (210). In `.sce` use these are the
-    player/bot spawn points (position is the top-down spawn; maps are authored for Reflex duel modes).
+    player/bot spawn points (a body appears above it by its `MainBBHeight`, see C-018 in
+    `docs/porting-followup.md`; maps are authored for Reflex duel modes).
   - `Target`: `Vector3 position` (590), `Vector3 angles` (579), `String32 name end` (550 of 590) —
     Reflex target entities; their role in KovaaK's (ignored vs converted to bot paths) is **unverified**.
   - `CameraPath`: `UInt8 posLerp` / `angleLerp` (795 each), optional `UInt32 entityIdAttachedTo` (649).

@@ -918,3 +918,36 @@ conversion, the target keeps its whole speed. This shows in 14 scenarios.
 
 **From Aimbeast to KovaaKs.** Both factors are the amount, and the duration is doubled. The amount 0 becomes a
 stun. No known Aimbeast weapon slows anything down.
+
+## C-018: How high a body appears above its spawn point
+
+**KovaaKs [confirmed]** (`FUN_141204b10`, `range.txt` L37062). The middle of the capsule is put at
+`spawn point + SpawnOffset + MainBBHeight`. The game does not look for the ground. So a body appears by its
+whole height above the point, and half of its height above the ground if the point is on the floor. This is
+where it is in 246 of the 388 installed scenarios whose player falls. The most common vertical offset takes
+back exactly this height. A head makes the body lower inside the same capsule, and the camera is then at the
+head.
+
+**Seen in the game** on 2026-12-19, with conversions that took the point for the middle of the body: the
+player fell by 164 to 166 cm (170 to 172 expected) in 1 WALL 6 TARGETS and GRIDSHOT 3X3, and targets without
+gravity were above their points by their height.
+
+**Conversion.** `core/src/games/kovaaks/rise.rs` holds this rule. Reading adds the height, and writing sets
+both offsets to minus the height, so that the point is the middle of the body as in Aimbeast. Before, all 46
+Aimbeast scenarios started 170 cm too high in KovaaKs, for good without gravity (143 LINEAR CLICK), and bots
+from KovaaKs were too low in Aimbeast. Where KovaaKs puts a body that appears in a block is not known
+**[unresolved]**. In four scenarios, the player of Aimbeast does not fit between the ground and the ceiling,
+which the report says.
+
+## C-019: Hits that put bullets back
+
+**Aimbeast [confirmed]**. `RefillAmmoOnHit?` fills the whole magazine at each hit, and `RefillAmmoOnKill?` at
+each kill.
+
+**KovaaKs [confirmed]**. Only a kill puts bullets back (`AmmoReloadedOnKill`), as many as the setting says.
+
+**Conversion.** To KovaaKs, a hit that fills the magazine becomes a kill that does. This is the same for all 8
+installed scenarios with the setting, because each hit kills there. If a bot survives a hit, the report says
+that something is lost. To Aimbeast, a kill fills the whole magazine, and the report only mentions it if
+KovaaKs puts back less. Whether KovaaKs takes the bullet of the last shot away before or after a kill puts
+bullets back is not known, so one may be missing after a kill **[unresolved]**.
