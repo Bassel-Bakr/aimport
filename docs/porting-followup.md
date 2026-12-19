@@ -806,3 +806,49 @@ L8472-8486). No known file uses the override.
 
 128 of 1,888 scenarios have a target with several profiles of which one has its own time that differs from
 the one of the bot. With only one profile, the time does not matter.
+
+## C-014: Reactions to damage
+
+**KovaaKs [confirmed]** (`FUN_1411cd490`, then `FUN_1411c81a0` after the delay). At a hit that does not come
+from the bot itself:
+
+1. During the cooldown, nothing happens, and the damage is not added up.
+2. The damage is added to a sum. Below `DamageReactionThreshold`, the sum is kept for `...ResetTimer`
+   after the last hit. With a timer of 0, each hit has to reach the threshold alone.
+3. At the threshold, the sum is cleared and the cooldown starts. A cooldown of 0 never ends.
+4. The bot reacts with the chance 1 - `...ChanceToIgnore`, after a delay between `...MinimumDelay` and
+   `...MaximumDelay`. If it changes direction left or right by itself before, the reaction is dropped.
+
+| Settings | Reaction |
+|---|---|
+| `ChangesDirection` | other way left or right, after the usual pause and for a new time |
+| `ChangesDirection` and `TriggersProfileChange` | another movement profile, in the same direction |
+| `ChangesFB` without `ChangesDirection` | other way ahead or back, without a pause |
+| `TriggersProfileChange` alone | none |
+| `ChangesDirection` with `TargetStrafeOverride` | a profile that does not mimic, and a change of direction at once |
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L2446-2451, L1941, L4117-4168). The event `ON HIT` happens after
+each hit of the player that does not kill. `EventChance_N` is drawn each time, and the effect follows at once:
+`EventInterval_N` only counts for `TIMER`. `SWITCH DIRECTION (L/R)` and `(F/B)` need this exact case. They
+include the usual pause and a new time, and do nothing during a pause. In the air, they need
+`ForceMaxAirAcceleration?` (C-012). No effect changes the movement profile.
+
+**From KovaaKs to Aimbeast.** With `h` as the time between hits, `D` as the damage of one, and `m` as the mean
+time between two changes of direction, including the pause:
+
+- `n = max(1, ceil(Threshold / D))` hits are needed. There is no reaction if `n > 1` and `ResetTimer <= h`.
+- `T = h * (max(1, ceil(Cooldown / h)) + n - 1)` is the time between two draws.
+- `K` is the mean of `max(0, 1 - d / m) * ChanceToIgnore ^ floor(d / T)` over the delays `d`: the part of
+  the reactions that nothing cancels.
+- `EventChance = (1 - ChanceToIgnore) * K * h / T`
+
+In a simulation of 114 settings, the number of changes per second is 6% off with it and 18% without any event
+if all shots hit, and 5% and 15% if 60% do. The delay is lost, and the changes are spread less evenly. For
+targets that mimic or oppose the player, the event hardly helps (13% instead of 16%).
+
+**From Aimbeast to KovaaKs [inferred]:** `ChanceToIgnore = 1 - EventChance`, no delay, threshold or reset
+timer, and a cooldown of 0.01. Both directions together cannot be expressed.
+
+**Counts.** 586 of 1,888 scenarios have one of the three switches on, but only 128 can show a reaction: 105
+left or right, 24 that mimic or oppose, 6 with another profile, and 4 ahead or back. In most others, a
+hit kills the target. Of the 81 known Aimbeast bots, none changes direction when it is hit.
