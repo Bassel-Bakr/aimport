@@ -331,6 +331,10 @@ threshold.
 minus the recovery in the pause between two shots without one frame. From 95% of `MaxSpeed` on, the
 moving numbers count alone. In a circle, up is `r*sin(theta)` and sideways `r*cos(theta)`.
 
+The spread only grows if a shot adds more than the recovery of the whole pause. aimport takes 240 frames
+a second for that one frame, which matters for 4 installed scenarios. A player who crouches keeps the
+spread of standing, which the report says in 450.
+
 ## C-004: The two jetpack settings for air control
 
 Sources: `AB_M_BOT.txt` dump: `Update Jetpack Air Control` entry at L4520-4526 (wrapper at
@@ -471,6 +475,11 @@ number. Both are multiplied by `FirstShotRecoilMult` for the first shot, by the 
 `RecoilAutoReset`, the view goes back evenly over `TimeToRecoilReset`, except for the part of the last
 frame. Each shot starts this anew and drops what is left of the kick before. The state is at weapon+0x2d8
 (1 is the kick, 2 the way back), the times are at weapon+0x135c and +0x1360. Knockback is in C-009.
+
+So with fast shots, each kick only counts by `min(1, TimeBetweenShots / TimeToRecoilPeak)`. Only D2 SMG
+Static Pressure Tracking is that fast. The same would hold for the way back of `RecoilAutoReset`, which
+only Surge Tags Training Clicking and Valorant Fireworks Flick Horizontal - Far reach if the player
+clicks as fast as possible. This is not converted.
 
 ## C-006: Corrections to C-002 and C-003
 
@@ -776,6 +785,11 @@ jump also moves the speed to the side toward the direction times `MaxSpeed` by `
 air jumps are filled by the Blueprint in every frame on the ground. A new body has none, so it cannot
 jump in the air before it first lands.
 
+A key that is still held at a landing makes jumps about 2.5% rarer in the middle of 63 scenarios, and 23%
+in Smooth Thin Strafes Raspberry. This depends on the whole flight and is not converted. Neither is
+`AirJumpExtraControl`, which matters for 5 scenarios: the three Pasu Revosect, Pasu Viscose Entry Small
+and inovaTrack.
+
 **Unresolved.** Nothing was tried in Aimbeast, and no published bot uses the first way.
 
 ## C-012: Directions and friction in the air
@@ -932,15 +946,17 @@ stun. No known Aimbeast weapon slows anything down.
 
 ## C-018: How high a body appears above its spawn point
 
-**KovaaKs [confirmed]** (`FUN_141204b10`, `range.txt` L37062). The middle of the capsule is put at
-`spawn point + SpawnOffset + MainBBHeight`. The game does not look for the ground. So a body appears by its
+**KovaaKs [confirmed]** (`FUN_141204b10`, `range.txt` L37062). The middle of the capsule is put at `spawn
+point + SpawnOffset + MainBBHeight`. The game does not look for the ground. So a body appears by its
 whole height above the point, and half of its height above the ground if the point is on the floor. This
 is where it is in 246 of the 388 installed scenarios whose player falls. The most common vertical offset
 takes back exactly this height. A head makes the body lower inside the same capsule, and the camera is
 then at the head. For a ball, the height is the larger of `MainBBHeight` and `2 * MainBBRadius`. The
 offset, fixed or random, goes along the axes of the map. The rotation and the scale of a spawn point
 change neither the offset nor the place, only where the body looks. The game's own functions gave this in
-the builds 3.9.10 and 3.9.16.
+the builds 3.9.10 and 3.9.16. If `SpawnOffsetMin` and `SpawnOffsetMax` are both there, the older
+`SpawnXOffset`, `SpawnYOffset` and `VerticalSpawnOffset` do not count. If only one is there, it does not
+count.
 
 **Volumes [confirmed]** (`FUN_1412c10f0`, 0x14111be00 in 3.9.16). A `SpawnVolume` chooses a place in its
 box, which is scaled and then turned. The offset is added afterwards along the axes of the map, then
@@ -963,10 +979,9 @@ Before, all 46 Aimbeast scenarios started 170 cm too high in KovaaKs, for good w
 LINEAR CLICK), and bots from KovaaKs were too low in Aimbeast. Where KovaaKs puts a body that appears in
 a block is not known **[unresolved]**. In four scenarios, the player of Aimbeast does not fit between the
 ground and the ceiling, which the report says. The box of random distances is no longer turned with the
-spawn point, which moved the places of 81 scenarios. If a turned volume also has random distances, one
-box is put around both, which reaches up to 111 cm too far at the corners in CatClick Medium and 75 cm in
-cA x-axis flick, the only two installed scenarios with this. In Aimbeast, a random height goes straight
-up, also from a tilted point.
+spawn point, which moved the places of 81 scenarios. If a turned volume also has random distances, the
+converter leaves out the points of its grid that no body gets to (CatClick Medium, cA x-axis flick). In
+Aimbeast, a random height goes straight up, also from a tilted point.
 
 ## C-019: Hits that put bullets back
 
@@ -1144,12 +1159,27 @@ the jump key (C-010, C-011), the own time of a profile (C-013), reactions to hit
 body appears (C-018), the slow-down after a hit (C-017), who scores (C-020), crouching (C-022), damage,
 projectiles, and the choice of a spawn point.
 
+The tables are in `core/tests/recorded`, and the tests compare aimport's own functions with them. Two are
+left out because aimport has no such rule: pushes that lift a body off the ground, and what a projectile
+does when it touches something. A test that only runs on demand compares the installed program with the
+`sha256` in the tables, so that an update of the game does not go unnoticed.
+
 **Spawn points [confirmed]** (`FUN_1412bfa90`, `FUN_141209170`; 0x14111a7a0 and 0x141068ac0 in 3.9.16). A
 point is the last resort if a body is within `max(1.5 * MainBBRadius, BlockedSpawnRadius)` of it. The
 radius is the one of the new body. Among the others, those out of the player's view come first: farther
 than `BlockSpawnDistance`, or with yaw or pitch beyond `BlockSpawnFOV`. `InvertBlockedSpawn` turns this
 test around within that distance. These three come from the character of the player, so they mean nothing
 for a bot. Within the best group, the draw goes by `Weight`.
+
+**Spawn points in Aimbeast.** A bot blocks the points within a radius for `SpawnOverlapProtectionTime`
+when it dies or appears. The radius is the rule above, made smaller by how far a body is above its point.
+For the player's view, the ball around the bot that just died is as wide as `BlockSpawnFOV` at the mean
+distance of the points. This works in 96 of the 1887 installed scenarios. 118 have too few points for it,
+so new bots may appear in view. In a simulation of VT 1w2ts Advanced S5, the angle between a dead bot and
+the next one is about 23 degrees, as in KovaaKs, and 16 to 17 without this. That the player looks at the
+same place for 0.25 s, and 0.1 s more time for the game to notice a death, are choices and not values of
+the games. The inverted rule, with bots only where the player looks, has no counterpart (137 scenarios,
+such as Air CELESTIAL and Air Pure Perfected).
 
 **Values that a file leaves out [confirmed]** (3.9.16). A character or a weapon takes them from the asset
 `ProfileDefaults`, which only stores what differs from the constructor. The asset changes these of the
@@ -1158,8 +1188,9 @@ constructor: `StrafeSpeedMult`, `BackSpeedMult` and `ForwardSpeedBias` are 1, `A
 `FlightAccelUp` and `FlightAccelDown` 800. The asset is not in this repository.
 
 In the 1887 installed scenarios, this matters in few places. All files without `JumpVelocityMin` have the
-old `JumpVelocity`. 236 leave out the acceleration of flights, but bots fly in only two of them: DTS
-Static Clicking and Fireworks Flick Small. Five leave out `AllowBufferedJumps`, POPCORN among them.
+old `JumpVelocity`. 236 leave out the acceleration of flights, but bots fly in only two of them, DTS
+Static Clicking and Fireworks Flick Small, and never press a key to go up or down. Five leave out
+`AllowBufferedJumps`, POPCORN among them.
 
 **Not covered.** What the Blueprints do, collision, and whether there is room for a body cannot be run
 this way.
