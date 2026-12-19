@@ -49,6 +49,13 @@ const IN_VIEW: &str = "new bots may appear where the player looks";
 /// are others.
 const LOOKS_ON: f64 = 0.25;
 
+/// Depth in centimetres below 0 that does not matter, because numbers are rounded.
+const ROUNDING: f64 = 0.01;
+
+/// Depth in centimetres below the lowest body from which on a block does not count. Some maps have
+/// walls that go down for kilometres, and only what is near the bodies can be in the way of a shot.
+const DEEPEST: f64 = 50_000.0;
+
 /// Identifier of the engine's own structs.
 const ENGINE: [u8; 16] = [0; 16];
 
@@ -115,7 +122,7 @@ pub(super) fn write(
     let view = player.and_then(|player| player.clear_view);
     let (map, changes) = settle(&geometry.value, player, &bots.kinds);
     let map = with_ground(map, &bots.kinds, &mut reasons);
-    let (walls, invisible) = blocks(&map);
+    let (mut walls, invisible) = blocks(&map);
     let mut invisible = with_tips(invisible, &map, player);
     let obstacles = obstacles(&map, &invisible);
     let start = place_player(player, &map, &obstacles, &mut reasons);
@@ -123,19 +130,23 @@ pub(super) fn write(
         invisible = invisible.iter().flat_map(|it| cut(it, hole)).collect();
     }
     invisible.extend(start.ground);
-    let player = start.spawn;
-    let (points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
+    let mut player = start.spawn;
+    let (mut points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
     let eyes = player.position + Point::new(0.0, 0.0, EYE_HEIGHT);
     let seen = view.map_or(0.0, |view| points.seen_radius(view, eyes));
     let blocked = blocked(&points, bots, seen, &mut reasons);
     let counts = [walls.len(), invisible.len(), points.all.len()];
+    let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
     let records = records(&walls, &invisible, &points, player);
     let name = parts.add_records(&MAP, name, records)?;
     report.add_value(&model.map, Some(format!("Map = {name}")), &[]);
-    let target = format!(
+    let mut target = format!(
         "{name}.{} with {} blocks, {} invisible ones, {} spawn points for bots",
         MAP.extension, counts[0], counts[1], counts[2]
     );
+    if lift > 0.0 {
+        target += &format!(", lifted by {lift} cm");
+    }
     report.add_value(geometry, Some(target), &reasons);
     report_surfaces(geometry, &changes, report);
     Ok(NewMap {
@@ -244,6 +255,31 @@ fn obstacles(map: &Map, invisible: &[Block]) -> Obstacles {
         ..Map::default()
     };
     map.obstacles()
+}
+
+/// Moves everything in a map up by the same whole number of centimetres, so that no body at its spawn
+/// point is below 0, and no block either, unless it is below [`DEEPEST`]. The level of the game seems
+/// to have an invisible plane at 0 that stops shots. Returns the distance, which is 0 if nothing is
+/// that low.
+fn lift(
+    walls: &mut [Block],
+    invisible: &mut [Block],
+    points: &mut Points,
+    player: &mut Spawn,
+) -> f64 {
+    let bots = points.all.iter().zip(&points.halves);
+    let bots = bots.map(|(spawn, half)| spawn.position.z - half);
+    let body = bots.fold(player.position.z - HALF_PLAYER, f64::min);
+    let blocks = walls.iter().chain(&*invisible).map(Block::lowest);
+    let lowest = blocks.fold(body, f64::min).max(body - DEEPEST);
+    let lift = (-lowest - ROUNDING).ceil().max(0.0);
+    for block in walls.iter_mut().chain(invisible) {
+        block.position.z += lift;
+    }
+    for spawn in points.all.iter_mut().chain([player]) {
+        spawn.position.z += lift;
+    }
+    lift
 }
 
 /// Reports the solids that the game has nothing equal for, with what became of those that stop
@@ -391,4 +427,78 @@ fn records(
     records.push(("LastEdited", text("01/01/2026")));
     records.push(("GameVersion", Value::Float(1.8)));
     records
+}
+
+/// Tests for the heights in a map.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Returns a spawn point at a height.
+    fn spawn(height: f64) -> Spawn {
+        Spawn {
+            position: Point::new(10.0, 20.0, height),
+            ..Spawn::default()
+        }
+    }
+
+    /// Lifts a map with a visible and an invisible cube whose middles are at the first two heights,
+    /// two spawn points for bots that are 100 and 300 high, and one for the player. Returns the
+    /// distance, and how far each of them went up.
+    fn lift_all(roll: f64, [wall, clip, small, tall, player]: [f64; 5]) -> (f64, [f64; 5]) {
+        let cube = |height, surface| {
+            let middle = Point::new(0.0, 0.0, height);
+            let mut solid = box_solid(middle, Point::new(100.0, 100.0, 100.0), surface);
+            solid.rotation = Rotation::from_degrees(roll, 0.0, 0.0);
+            build(&solid)
+        };
+        let mut walls = cube(wall, Surface::Wall);
+        let mut invisible = cube(clip, Surface::CharacterClip);
+        let mut points = Points {
+            all: [small, tall].map(spawn).to_vec(),
+            groups: vec![1, 2],
+            halves: vec![50.0, 150.0],
+        };
+        let mut player = spawn(player);
+        let places = |walls: &[Block], invisible: &[Block], points: &Points, player: Spawn| {
+            let blocks = [&walls[0], &invisible[0]].map(|block| block.position);
+            let bodies = [points.all[0], points.all[1], player].map(|spawn| spawn.position);
+            [blocks[0], blocks[1], bodies[0], bodies[1], bodies[2]]
+        };
+        let before = places(&walls, &invisible, &points, player);
+        let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
+        let after = places(&walls, &invisible, &points, player);
+        let steps = [0, 1, 2, 3, 4].map(|index| after[index] - before[index]);
+        assert!(steps.iter().all(|step| step.x == 0.0 && step.y == 0.0));
+        (lift, steps.map(|step| step.z))
+    }
+
+    /// Whatever is the lowest in a map, everything goes up by the same distance until nothing is
+    /// below 0: no corner of a block, also of a turned one, and no part of a body. A map without
+    /// anything below 0 stays as it is. What is far below all bodies may stay below 0.
+    #[test]
+    fn maps_are_lifted_as_a_whole() {
+        for (roll, heights, expected) in [
+            (0.0, [50.0, 50.0, 50.0, 150.0, 85.0], 0.0),
+            (0.0, [500.0, 600.0, 700.0, 800.0, 900.0], 0.0),
+            (0.0, [49.995, 50.0, 50.0, 150.0, 85.0], 0.0),
+            (0.0, [-5134.0, 0.0, 0.0, 0.0, -75.0], 5184.0),
+            (0.0, [0.0, -300.0, 200.0, 200.0, 200.0], 350.0),
+            (0.0, [50.0, 50.0, 20.0, 150.0, 85.0], 30.0),
+            (0.0, [50.0, 50.0, 50.0, 50.0, 85.0], 100.0),
+            (0.0, [50.0, 50.0, 50.0, 150.0, 15.0], 70.0),
+            (0.0, [49.5, 50.0, 50.0, 150.0, 85.0], 1.0),
+            (45.0, [71.0, 71.0, 50.0, 150.0, 85.0], 0.0),
+            (45.0, [60.0, 71.0, 50.0, 150.0, 85.0], 11.0),
+            (45.0, [71.0, 50.0, 50.0, 150.0, 85.0], 21.0),
+            (0.0, [-49_950.0, 50.0, 50.0, 150.0, 85.0], 50_000.0),
+            (0.0, [-4e6, 50.0, 50.0, 150.0, 85.0], 50_000.0),
+            (0.0, [50.0, -4e6, -50.0, 150.0, 85.0], 50_100.0),
+            (0.0, [-4e6, 50.0, 450.0, 450.0, 385.0], 49_700.0),
+            (0.0, [-4e6, 50.0, 6e4, 6e4, 6e4], 0.0),
+        ] {
+            let found = lift_all(roll, heights);
+            assert_eq!(found, (expected, [expected; 5]), "{roll} {heights:?}");
+        }
+    }
 }

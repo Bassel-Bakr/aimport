@@ -15,6 +15,10 @@ use crate::common;
 /// Height in centimetres by which the player once started too high.
 const TOO_HIGH: f32 = 170.0;
 
+/// Distance in centimetres by which the small scenario is higher in Aimbeast, where nothing may be
+/// below 0. Its floor is this thick.
+const LIFT: f64 = 50.0;
+
 /// Returns an object of a map.
 fn object(kind: &str, name: &str, [place, scale]: [&str; 2], more: &str) -> String {
     format!(
@@ -132,11 +136,13 @@ fn compare(from: &str, [before, after]: [&NewScenario; 2]) -> Outcome {
         super::compare(
             ("sce", &before.content, &find_nothing),
             ("scen", &after.content, &files),
+            LIFT,
         )
     } else {
         super::compare(
             ("scen", &before.content, &files),
             ("sce", &after.content, &find_nothing),
+            0.0,
         )
     };
     outcome.expect("both scenarios are valid")

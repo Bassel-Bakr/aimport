@@ -7,7 +7,9 @@
 
 use std::f64::consts::SQRT_2;
 
+use super::meshes::parts;
 use crate::model::map::{Shape, Solid, Surface};
+use crate::model::mesh::Placement;
 use crate::model::space::{Face, Point, Rotation, bounds, hull};
 
 /// Thickness in centimetres of the sides of a shell.
@@ -131,6 +133,21 @@ pub(super) struct Block {
     pub rotation: Rotation,
     /// How much longer than its mesh it is in each direction.
     pub scale: Point,
+}
+
+impl Block {
+    /// Returns the height of its lowest corner.
+    pub fn lowest(&self) -> f64 {
+        let mesh = Placement {
+            position: Point::default(),
+            rotation: Rotation::default(),
+            scale: Point::new(1.0, 1.0, 1.0),
+        };
+        let parts = parts(self.kind).into_iter().flatten();
+        let corners = parts.flat_map(|part| part.place(&mesh, Surface::Wall).bodies().concat());
+        let heights = corners.map(|it| self.rotation.apply(it.scaled(self.scale)).z);
+        self.position.z + heights.fold(f64::INFINITY, f64::min)
+    }
 }
 
 /// Builds a solid. What nobody sees gets invisible blocks.
@@ -499,6 +516,42 @@ mod tests {
             rotation: Rotation::from_degrees(0.0, 0.0, yaw),
             size: Point::new(length, length, length),
             surface: Surface::CharacterClip,
+        }
+    }
+
+    /// The lowest corner of a block depends on its turn and its shape. Half a box has none where
+    /// the other half would be, and a thin block is not thicker than it is.
+    #[test]
+    fn lowest_corners_are_found() {
+        let wedge = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]];
+        let wedge = wedge.map(|[x, y]| [-0.5, 0.5].map(|z| Point::new(x, y, z)));
+        let wedge = Shape::Convex(wedge.concat());
+        for (shape, height, degrees, depth) in [
+            (Shape::Box, 100.0, [0.0, 0.0, 0.0], 50.0),
+            (Shape::Box, 0.1, [0.0, 0.0, 30.0], 0.05),
+            (Shape::Box, 100.0, [45.0, 0.0, 0.0], 50.0 * SQRT_2),
+            (Shape::Box, 100.0, [0.0, 45.0, 0.0], 50.0 * SQRT_2),
+            (Shape::Box, 100.0, [180.0, 0.0, 0.0], 50.0),
+            (Shape::Ball, 100.0, [0.0, 0.0, 0.0], 50.0),
+            (Shape::Cone, 100.0, [180.0, 0.0, 0.0], 50.0),
+            (wedge.clone(), 100.0, [90.0, 0.0, 45.0], 0.0),
+            (wedge, 100.0, [-90.0, 0.0, 45.0], 50.0 * SQRT_2),
+        ] {
+            let [roll, pitch, yaw] = degrees;
+            let turn = Rotation::from_degrees(roll, pitch, 0.0);
+            let solid = Solid {
+                shape,
+                position: Point::new(300.0, -200.0, 1000.0),
+                rotation: turn.after(Rotation::from_degrees(0.0, 0.0, yaw)),
+                size: Point::new(100.0, 100.0, height),
+                surface: Surface::Wall,
+            };
+            let heights = build(&solid).into_iter().map(|block| block.lowest());
+            let lowest = heights.fold(f64::INFINITY, f64::min);
+            assert!(
+                (1000.0 - lowest - depth).abs() < 1e-6,
+                "{solid:?}: {lowest}"
+            );
         }
     }
 

@@ -779,11 +779,12 @@ fn readings_make_sense() {
 fn replay(game: &dyn Game, target: &dyn Game, path: &Path) -> Result<replay::Outcome, String> {
     let file = fs::read(path).expect("the file is readable");
     let find_file = |name: &_| find_part(game, path, name);
-    let (new, _) = common::check_conversion(game, target, &file, &find_file)?;
+    let (new, report) = common::check_conversion(game, target, &file, &find_file)?;
     let new_files = common::find_in(&new);
     replay::compare(
         (game.extension(), &file, &find_file),
         (target.extension(), &new.content, &new_files),
+        common::lift(&report),
     )
 }
 

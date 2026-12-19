@@ -14,6 +14,9 @@ const PRECISION: f64 = 1e-5;
 /// Start of the report of a factor that all points were multiplied by.
 const FACTOR: &str = "all points multiplied by ";
 
+/// Text in a report before the distance by which a whole map was lifted.
+const LIFTED: &str = ", lifted by ";
+
 /// A value of the model that a game can keep or lose.
 struct Field {
     /// Name of the value.
@@ -140,6 +143,29 @@ fn factor(report: &Report) -> f64 {
     })
 }
 
+/// Returns how many centimetres a report says the whole map was lifted.
+pub fn lift(report: &Report) -> f64 {
+    let entries = report.entries.iter();
+    let mut targets = entries.filter_map(|entry| entry.target.as_ref());
+    let lift = targets.find_map(|target| target.split_once(LIFTED)?.1.split(' ').next());
+    lift.map_or(0.0, |lift| lift.parse().expect("the lift is a number"))
+}
+
+/// Moves everything in the map of a scenario down by a distance.
+fn lower(scenario: &mut Scenario, distance: f64) {
+    let Some(map) = scenario.geometry.as_mut().map(|map| &mut map.value) else {
+        return;
+    };
+    let solids = map.solids.iter_mut().map(|solid| &mut solid.position);
+    let spawns = map.player_spawns.iter_mut();
+    let spawns = spawns.map(|spawn| &mut spawn.position);
+    let areas = map.spawn_groups.iter_mut().flat_map(|it| &mut it.areas);
+    let areas = areas.map(|area| &mut area.position);
+    for position in solids.chain(spawns).chain(areas) {
+        position.z -= distance;
+    }
+}
+
 /// Returns a function that finds a file among those that a new scenario needs.
 pub fn find_in(new: &NewScenario) -> impl Fn(&FileName) -> Option<Vec<u8>> {
     move |name| {
@@ -181,7 +207,8 @@ pub fn check_conversion(
 
 /// Converts a file to another game and back. Every value whose settings were
 /// reported as converted in both steps must be the same. Returns how many
-/// settings of the file that covers, what each file says and both reports.
+/// settings of the file that covers, what each file says and both reports. Maps that were lifted
+/// are down again, so that all heights can be compared.
 pub fn check_round_trip(
     source: &dyn Game,
     other: &dyn Game,
@@ -195,11 +222,13 @@ pub fn check_round_trip(
     };
     let (there, report) = check_conversion(source, other, file, find_file)?;
     let (back, report_back) = check_conversion(other, source, &there.content, &find_in(&there))?;
-    let scenarios = [
+    let mut scenarios = [
         read(source, file, find_file)?,
         read(other, &there.content, &find_in(&there))?,
         read(source, &back.content, &find_in(&back))?,
     ];
+    lower(&mut scenarios[1], lift(&report));
+    lower(&mut scenarios[2], lift(&report) + lift(&report_back));
     let [values, between, after] = scenarios.each_ref().map(|it| fields(it).into_iter());
     let scale = factor(&report) * factor(&report_back);
     let mut kept = 0;

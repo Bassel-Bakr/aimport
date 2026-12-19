@@ -50,6 +50,8 @@ pub(super) struct Points {
     pub all: Vec<Spawn>,
     /// Number of the bots that use each point.
     pub groups: Vec<i32>,
+    /// Half the height of the tallest body that appears at each point.
+    pub halves: Vec<f64>,
 }
 
 impl Points {
@@ -398,6 +400,7 @@ pub(super) fn place_bots(
             }
         }
         points.groups.extend(vec![number; found.len()]);
+        points.halves.extend(vec![crowd.half; found.len()]);
         points.all.extend(found);
     }
     (points, numbers)
@@ -881,6 +884,7 @@ pub(super) mod tests {
         let mut points = Points {
             all: [0.0, 100.0, 200.0, 300.0, 400.0, 100.0].map(place).to_vec(),
             groups: vec![1, 1, 1, 1, 1, 2],
+            ..Points::default()
         };
         assert!(points.last(1, 1000.0));
         assert!(!points.last(2, 0.0));
@@ -902,6 +906,7 @@ pub(super) mod tests {
         let points = Points {
             all: [100.0, 300.0, 1000.0].map(place).to_vec(),
             groups: vec![1; 3],
+            ..Points::default()
         };
         for (angle, reach, radius) in [
             (45.0, 300.0, 200.0),

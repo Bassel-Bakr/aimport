@@ -42,13 +42,16 @@ fn read(extension: &str, file: &[u8], files: FindFile) -> Result<World, String> 
 }
 
 /// Compares a scenario with its conversion. Both have their extension, the file and a way to find
-/// the files that it needs.
+/// the files that it needs. The whole map of the conversion may be higher by a distance, which
+/// nobody notices. Any other difference in height is still one.
 pub fn compare(
     before: (&str, &[u8], FindFile),
     after: (&str, &[u8], FindFile),
+    lift: f64,
 ) -> Result<Outcome, String> {
     let before = read(before.0, before.1, before.2)?;
-    let after = read(after.0, after.1, after.2)?;
+    let mut after = read(after.0, after.1, after.2)?;
+    after.lower(lift);
     let worlds = [&before, &after];
     let shapes = worlds.iter().flat_map(|world| &world.unknown_shapes);
     let shapes = shapes.map(|shape| format!("start and view, because of the {shape}"));

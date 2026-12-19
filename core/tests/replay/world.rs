@@ -189,6 +189,19 @@ impl World {
         known.places.dedup_by_key(|place| place.middle);
     }
 
+    /// Moves everything down by a distance.
+    pub fn lower(&mut self, distance: f64) {
+        let step = [0.0, 0.0, -distance];
+        for solid in &mut self.solids {
+            solid.body = solid.body.placed([1.0; 3], &Turn::NONE, step);
+        }
+        let starts = self.starts.iter_mut().map(|start| &mut start.middle);
+        let places = self.targets.iter_mut().flat_map(|it| &mut it.places);
+        for middle in starts.chain(places.map(|place| &mut place.middle)) {
+            *middle = add(*middle, step);
+        }
+    }
+
     /// Returns the first block that a ray enters among some, with the way to it.
     pub fn first(
         &self,

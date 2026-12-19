@@ -339,12 +339,13 @@ fn convert_map(name: &str, settings: &str, map: &str) -> SaveObject {
     decode(&result.expect("the scenario is valid").0)
 }
 
-/// Asserts which points of a map are in a block.
+/// Asserts which points of a map are in a block. The map is higher than in the source by a
+/// distance, and the points are from the source.
 #[track_caller]
-fn assert_solid(map: &SaveObject, expected: &[(Vector, bool)]) {
+fn assert_solid(map: &SaveObject, lift: f64, expected: &[(Vector, bool)]) {
     let blocks = blocks(map, "Objects").expect("the blocks are valid");
     for (point, expected) in expected {
-        let found = is_solid(&blocks, Point::from(*point));
+        let found = is_solid(&blocks, Point::from(*point) + Point::new(0.0, 0.0, lift));
         assert_eq!(found, *expected, "{point:?}");
     }
 }
@@ -363,7 +364,8 @@ fn assert_spawn(map: &SaveObject, name: &str, position: Vector, front: Vector) {
     assert!(is_near(found, front), "{name} looks to {found:?}");
 }
 
-/// A JSON map keeps its axes, turns and scale.
+/// A JSON map keeps its axes, turns and scale. It is lifted by the thickness of its floor, whose
+/// top is at 0 in the source.
 #[test]
 fn json_maps_are_converted() {
     let object = |fields: &str, location: &str, yaw: i32, scale: &str| {
@@ -391,24 +393,26 @@ fn json_maps_are_converted() {
         ([2900.0, 1100.0, -10.0], true),
         ([2900.0, 1300.0, -10.0], false),
     ];
+    let lift = 20.0;
     assert_room(&map);
-    assert_solid(&map, &expected);
+    assert_solid(&map, lift, &expected);
     assert_spawn(
         &map,
         "PSpawnPoints",
-        [-400.0, 600.0, 475.0],
+        [-400.0, 600.0, lift + 475.0],
         [0.0, 1.0, 0.0],
     );
     assert_spawn(
         &map,
         "AISpawnPoints",
-        [1200.0, -200.0, 375.0],
+        [1200.0, -200.0, lift + 375.0],
         [-1.0, 0.0, 0.0],
     );
 }
 
 /// The tips of two invisible cones meet at the eyes of a player who floats. The new body is so tall
-/// that it hangs into the lower one, which keeps its hole then.
+/// that it hangs into the lower one, which keeps its hole then. The base of that one is at -50, and
+/// the lower ends of its thin sides are a bit below it, so the map is lifted a bit more.
 #[test]
 fn tips_leave_room_for_the_player() {
     let cone = |height: i32, roll: i32| {
@@ -422,8 +426,10 @@ fn tips_leave_room_for_the_player() {
     let map = convert_map("Map.json", "MapScale=1", &map);
     assert_room(&map);
     let free = [95.0, 175.0, 255.0].map(|height| ([0.0, 0.0, height], false));
-    assert_solid(&map, &free);
-    assert_spawn(&map, "PSpawnPoints", [0.0, 0.0, 175.0], [1.0, 0.0, 0.0]);
+    let lift = 52.0;
+    assert_solid(&map, lift, &free);
+    let eyes = [0.0, 0.0, lift + 175.0];
+    assert_spawn(&map, "PSpawnPoints", eyes, [1.0, 0.0, 0.0]);
 }
 
 /// The axes of a Reflex map are in another order.
@@ -444,7 +450,7 @@ fn reflex_maps_are_converted() {
         ([250.0, 20.0, 30.0], false),
         ([80.0, 250.0, 10.0], false),
     ];
-    assert_solid(&map, &expected);
+    assert_solid(&map, 0.0, &expected);
     assert_spawn(&map, "PSpawnPoints", [600.0, 10.0, 575.0], [0.0, 1.0, 0.0]);
     assert_spawn(
         &map,

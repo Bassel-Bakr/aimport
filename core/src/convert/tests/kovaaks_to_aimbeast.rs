@@ -629,7 +629,8 @@ fn report_is_readable() {
          player has the same size and eye height\n      Aimbeast needs a weapon, so the player \
          gets one that does no damage\n  AddedBots=A.bot -> File - A.bot\n      the file has no \
          profile with this name, so a plain one is used\n      a cylinder gets round ends\n  \
-         [Map Data] -> File - Box.map with 1 blocks, 0 invisible ones, 1 spawn points for bots\n\
+         [Map Data] -> File - Box.map with 1 blocks, 0 invisible ones, 1 spawn points for bots, \
+         lifted by 100 cm\n\
          \u{20}     there is nothing solid in the map, so it gets a plain floor\n      the map has \
          no spawn point for the player, so it gets one\n      the map has no spawn point for bots, \
          so they appear in front of the player\n\

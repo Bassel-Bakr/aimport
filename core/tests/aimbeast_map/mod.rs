@@ -30,6 +30,18 @@ const HALF_PLAYER: f64 = 85.0;
 /// Number of heights at which a block is searched.
 const SAMPLES: u32 = 4000;
 
+/// Height in centimetres of the lowest body from which on blocks may go below 0.
+const DEEPEST: f64 = 50_000.0;
+
+/// Number of steps along each side of a block in which its lowest point is searched.
+const STEPS: usize = 20;
+
+/// Depth in centimetres below 0 that only comes from rounding numbers.
+const ROUNDING: f64 = 0.1;
+
+/// The same as a share of the distances in a block, which are large in odd maps.
+const ROUNDING_SHARE: f64 = 1e-6;
+
 /// Three distances.
 pub type Vector = [f64; 3];
 
@@ -80,7 +92,11 @@ impl Block {
         let [x, y, z, w] = self.rotation;
         let step = [0, 1, 2].map(|axis| point[axis] - self.position[axis]);
         let local = turn([-x, -y, -z, w], step);
-        let [x, y, z] = [0, 1, 2].map(|axis| local[axis] / self.scale[axis]);
+        self.fills([0, 1, 2].map(|axis| local[axis] / self.scale[axis]))
+    }
+
+    /// Tells whether a point of the mesh is in the block.
+    fn fills(&self, [x, y, z]: Vector) -> bool {
         let Some([low, high]) = mesh_box(&self.kind) else {
             return false;
         };
@@ -113,6 +129,26 @@ impl Block {
             }
         }
         bounds
+    }
+
+    /// Tells whether a part of the block is below 0 although the lowest body is not far above that.
+    /// A turned block may not fill the lowest corner of the box around its mesh, so points throughout
+    /// that box count then.
+    fn is_too_low(&self, body: f64) -> bool {
+        let [low, high] = self.bounds();
+        let size = low.iter().chain(&high).map(|axis| axis.abs());
+        let rounding = ROUNDING + ROUNDING_SHARE * size.fold(0.0, f64::max);
+        let [from, to] = mesh_box(&self.kind).unwrap_or_default();
+        let mut points = (0..(STEPS + 1).pow(3)).map(|index| {
+            let steps = [0, 1, 2].map(|axis| index / (STEPS + 1).pow(axis) % (STEPS + 1));
+            let share = steps.map(|step| step as f64 / STEPS as f64);
+            [0, 1, 2].map(|axis| from[axis] + (to[axis] - from[axis]) * share[axis])
+        });
+        let is_low = |point: Vector| {
+            let local = [0, 1, 2].map(|axis| point[axis] * self.scale[axis]);
+            self.position[2] + turn(self.rotation, local)[2] < -rounding && self.fills(point)
+        };
+        body < DEEPEST - rounding && low[2] < -rounding && points.any(is_low)
     }
 
     /// Lists heights at which the block is above or below a point.
@@ -219,6 +255,18 @@ pub fn check(map: &SaveObject, groups: &[i32]) -> Result<BTreeSet<String>, Strin
     };
     if !is_marker(player, "P_Spawn") || !bots.iter().all(|bot| is_marker(bot, "AI_Spawn")) {
         return Err("a spawn point has the wrong kind or size".to_owned());
+    }
+    let feet = player.position[2] - HALF_PLAYER;
+    let place = bots.iter().map(|bot| bot.position[2]).fold(feet, f64::min);
+    if place < -ROUNDING {
+        return Err(format!("somebody appears at {place}, which is below 0"));
+    }
+    if let Some(block) = solids.iter().find(|block| block.is_too_low(place)) {
+        let [low, high] = block.bounds();
+        return Err(format!(
+            "a {} from {low:?} to {high:?} is below 0, and somebody appears at {place}",
+            block.kind
+        ));
     }
     let point_groups = numbers(map, "AISpawnPointsGroups")?;
     let used: BTreeSet<_> = groups.iter().collect();
