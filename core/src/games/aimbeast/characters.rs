@@ -32,7 +32,11 @@ pub(super) fn write(
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
-    let Player { character, weapons } = &player.value;
+    let Player {
+        character,
+        weapons,
+        clear_view: _,
+    } = &player.value;
     let mut reasons = vec!["every Aimbeast player has the same size and eye height"];
     let weapon = match weapons.first() {
         Some(weapon) => write_weapon(model, weapon, parts, report)?,

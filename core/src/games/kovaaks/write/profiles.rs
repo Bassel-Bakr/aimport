@@ -94,6 +94,7 @@ fn plain_player(name: &str) -> Player {
             ..plain_character(name, Shape::Cylinder, [25.0, 170.0])
         },
         weapons: vec![Sourced::unsourced(weapon)],
+        clear_view: None,
     }
 }
 
@@ -219,6 +220,7 @@ pub(super) fn write_player(
         weapons: &weapons,
         respawn_delay: Range::default(),
         free_radius: 0.0,
+        clear_view: player.value.clear_view,
         only_headshots: character.hitbox.only_headshots,
         can_crouch: character.movement.crouch_speed > 0.0,
         invincible: character.invincible,
@@ -266,6 +268,7 @@ pub(super) fn write_bots(
             weapons: &[],
             respawn_delay: bot.value.respawn_delay,
             free_radius: bot.value.free_radius,
+            clear_view: None,
             only_headshots: only_headshots && has_head,
             can_crouch: false,
             invincible: bot.value.character.invincible && !invincible,

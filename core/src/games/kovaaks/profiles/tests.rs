@@ -531,37 +531,74 @@ fn switches_make_invincible() {
     });
 }
 
-/// A bot appears at a point with no other body near it, if there is one. Nothing in the model says
-/// which points the player sees.
+/// A bot appears at a point with no other body near it that the player does not see, if there is
+/// one. The bodies of the table have their middle at their spawn points. Nothing in the model
+/// stands for the inverted rule.
 #[test]
 fn bots_appear_away_from_others() {
-    let radius = Known {
-        reason: "1.5 times the radius of a bot keeps it away too",
-        has: |row| [75, 95].contains(&row.index),
-    };
-    Table::read("spawn_choice").check(&[radius], 120, |row| {
-        let sees = ["BlockSpawnDistance", "BlockSpawnFOV"]
-            .iter()
-            .all(|key| row.number(key) > 0.0);
-        if sees {
+    Table::read("spawn_choice").check(&[], 60, |row| {
+        let keys = [
+            "MainBBRadius",
+            "BlockedSpawnRadius",
+            "BlockSpawnDistance",
+            "BlockSpawnFOV",
+            "InvertBlockedSpawn",
+        ];
+        let body = keys.map(|key| format!("{key}={}", row.text(key)));
+        let body = format!("{}\nVerticalSpawnOffset=-230", body.join("\n"));
+        let scenario = scenario("", "", &body);
+        let player = scenario.player.as_ref().expect("the player is there");
+        let view = player.value.clear_view;
+        if view.is_none() && row.number("BlockSpawnFOV") * row.number("BlockSpawnDistance") > 0.0 {
             return Finding::NoRule;
         }
-        let keys = ["MainBBRadius", "BlockedSpawnRadius"];
-        let body = keys.map(|key| format!("{key}={}", row.text(key)));
-        let radius = bot(&scenario("", "", &body.join("\n"))).free_radius;
+        let radius = bot(&scenario).free_radius;
         let points: Vec<_> = row.text("points").split(';').map(numbers).collect();
         let others = row.text("other bodies").split(';').filter(|it| *it != "-");
         let others: Vec<_> = others.map(numbers).collect();
         let is_free = |point: &[f64]| others.iter().all(|other| distance(point, other) > radius);
-        let mut free: Vec<_> = (0..points.len())
-            .filter(|it| is_free(&points[*it]))
-            .collect();
-        if free.is_empty() {
-            free = (0..points.len()).collect();
-        }
-        let chosen = draw(&free, &points, row.dice()[0]);
+        let is_clear = |point: &[f64]| view.is_none_or(|view| !is_seen(row, view, point));
+        let all = 0..points.len();
+        let free = all.clone().filter(|it| is_free(&points[*it]));
+        let free: Vec<_> = free.collect();
+        let clear = free.iter().copied().filter(|it| is_clear(&points[*it]));
+        let groups = [clear.collect(), free.clone(), all.collect()];
+        let group = groups.iter().find(|group| !group.is_empty());
+        let chosen = draw(group.expect("there are points"), &points, row.dice()[0]);
         compare(&[chosen as f64], &[row.number("chosen point")])
     });
+}
+
+/// Tells whether a point is in the part of the player's view that stays clear.
+fn is_seen(row: &Row, view: ClearView, point: &[f64]) -> bool {
+    let player = numbers(row.text("place of the player"));
+    let [x, y, z] = [0, 1, 2].map(|axis| point[axis] - player[axis]);
+    let aim = numbers(row.text("view"));
+    let turns = [z.atan2(x.hypot(y)), y.atan2(x)].map(f64::to_degrees);
+    let is_near = |axis: usize| {
+        let turn = turns[axis] - aim[axis];
+        ((turn + 180.0).rem_euclid(360.0) - 180.0).abs() <= view.angle
+    };
+    distance(point, &player) <= view.reach && is_near(0) && is_near(1)
+}
+
+/// The game measures from the point to the middle of the other body, so one that is far above its
+/// own point does not block it.
+#[test]
+fn bodies_above_their_points_block_less() {
+    for (body, radius) in [
+        ("BlockedSpawnRadius=350\nMainBBHeight=210", 280.0),
+        ("BlockedSpawnRadius=350\nMainBBHeight=350", 0.0),
+        ("BlockedSpawnRadius=350\nMainBBHeight=400", 0.0),
+        ("MainBBRadius=100\nMainBBHeight=90", 120.0),
+        (
+            "MainBBRadius=100\nMainBBHeight=90\nVerticalSpawnOffset=-90",
+            150.0,
+        ),
+    ] {
+        let scenario = scenario("", "", body);
+        assert_eq!(bot(&scenario).free_radius, radius, "{body}");
+    }
 }
 
 /// Reads numbers with commas between them.

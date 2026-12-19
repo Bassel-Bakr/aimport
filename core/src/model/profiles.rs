@@ -238,6 +238,17 @@ pub struct Player {
     pub character: Character,
     /// The weapons, with the one in hand first.
     pub weapons: Vec<Sourced<Weapon>>,
+    /// What new bots keep away from, if anything.
+    pub clear_view: Option<ClearView>,
+}
+
+/// The part of the player's view in which no bot appears as long as there is another place.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClearView {
+    /// Angle in degrees to each side, and up and down.
+    pub angle: f64,
+    /// Distance from the player that it reaches to.
+    pub reach: f64,
 }
 
 /// A bot.

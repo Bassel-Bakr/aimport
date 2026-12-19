@@ -201,14 +201,19 @@ fn bot_records(bots: &NewBots) -> Vec<NamedValue> {
 /// for a free one every 0.02 seconds, and 0 would block a point for ever.
 const BLOCKED: f64 = 0.02;
 
+/// Time in seconds in which the game notices that a bot died and looks for a free point, with some
+/// to spare.
+const NOTICES: f64 = 0.1;
+
 /// Builds the records about spawning. The delay does not count for the first
 /// bot. Spawn points near the bots are blocked each time that a bot appears.
 fn spawn_records(bots: &NewBots, map: &NewMap) -> Vec<NamedValue> {
     let delay = bots.delay.unwrap_or(Range::new(0.25, 0.25));
-    let radius = if map.has_enough_points {
-        (bots.free_radius - MARKER).max(0.0)
+    let radius = (map.blocked.radius.unwrap_or_default() - MARKER).max(0.0);
+    let blocked = if map.blocked.outlasts {
+        bots.delay.map_or(0.0, |delay| delay.max) + NOTICES
     } else {
-        0.0
+        BLOCKED
     };
     vec![
         ("SpawningSystem", text("NORMAL")),
@@ -224,13 +229,13 @@ fn spawn_records(bots: &NewBots, map: &NewMap) -> Vec<NamedValue> {
         ("OnBotCycleFinished", text("RESET CYCLE")),
         ("DisableSpawnOverlapProtection?", Value::Bool(false)),
         ("SpawnOverlapProtectionDurationType", text("TIME")),
-        ("SpawnOverlapProtectionTime", number(BLOCKED)),
+        ("SpawnOverlapProtectionTime", number(blocked)),
         ("SpawnOverlapProtectionShape", Value::Int(0)),
         ("SpawnOverlapProtectionRadius", number(radius)),
         ("SpawnOverlapProtectionBoxScale", Value::Vector([0.0; 3])),
         (
             "SpawnOverlapProtectionRefreshBeforeSpawning?",
-            Value::Bool(map.has_enough_points),
+            Value::Bool(map.blocked.radius.is_some()),
         ),
         (
             "SpawnCollisionHandling",

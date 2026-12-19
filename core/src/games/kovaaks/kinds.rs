@@ -196,11 +196,10 @@ pub(super) static CHARACTER: Kind = Kind {
             ("SpawnYOffset", "0"),
             ("VerticalSpawnOffset", "0"),
             ("BlockedSpawnRadius", "0"),
+            ("BlockSpawnFOV", "0"),
+            ("BlockSpawnDistance", "0"),
+            ("InvertBlockedSpawn", "false"),
         ]),
-        Group::left_out(
-            "no other known game blocks spawn points by where a character looks or by its distance",
-            &[("BlockSpawnFOV", "0"), ("BlockSpawnDistance", "0")],
-        ),
         Group::left_out(
             "abilities are not converted yet",
             &[("AbilityProfileNames", "")],
@@ -289,7 +288,6 @@ const CHARACTER_DETAILS: Group = Group::in_model(&[
     ("TPSOffset", ""),
     ("CharacterModel", ""),
     ("CharacterSkin", ""),
-    ("InvertBlockedSpawn", ""),
     ("ViewBobTime", ""),
     ("ViewBobAngleAdjustment", ""),
     ("ViewBobCameraZOffset", ""),

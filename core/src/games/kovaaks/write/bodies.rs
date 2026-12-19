@@ -4,7 +4,7 @@
 use super::format_number;
 use super::sections::Pair;
 use crate::games::kovaaks::rise::Rise;
-use crate::model::profiles::{Character, Hitbox, Movement, Range, Shape};
+use crate::model::profiles::{Character, ClearView, Hitbox, Movement, Range, Shape};
 
 /// Number of weapons that a character can carry.
 const WEAPONS: usize = 8;
@@ -29,6 +29,8 @@ pub(super) struct Role<'a> {
     pub respawn_delay: Range,
     /// Radius around other characters in which it does not appear.
     pub free_radius: f64,
+    /// Part of the view of this character in which no other one appears.
+    pub clear_view: Option<ClearView>,
     /// Whether hits on the body do nothing.
     pub only_headshots: bool,
     /// How far it moves ahead or back for each part sideways, if it does both at once.
@@ -71,6 +73,10 @@ pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
         ("HealthRegenPerSec", format_number(character.regeneration)),
         ("DamageKnockbackFactor", format_number(character.knockback)),
     ];
+    if let Some(view) = role.clear_view {
+        pairs.push(("BlockSpawnFOV", format_number(view.angle)));
+        pairs.push(("BlockSpawnDistance", format_number(view.reach)));
+    }
     pairs.extend(hitbox(&character.hitbox));
     pairs.extend(movement(&character.movement, role.forward_part));
     pairs

@@ -314,6 +314,11 @@ fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
     teams.fold(Teams(0), Teams::with)
 }
 
+/// Returns how far the middle of a body is from its spawn point on average.
+pub(super) fn distance_to_body(profile: &Settings) -> f64 {
+    Step::read(profile).to_body().length()
+}
+
 /// Tells whether a bot is in the player's team in all of its slots.
 pub(super) fn is_mate(top: &Settings, profiles: &Profiles, name: &str) -> bool {
     let player = Teams::of(top.text("PlayerTeam"));

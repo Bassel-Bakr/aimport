@@ -67,6 +67,7 @@ pub(in crate::games::aimbeast) fn read(
     let player = Player {
         character: character(name, &profile),
         weapons: vec![read_weapon(&weapon, stances, files)],
+        clear_view: None,
     };
     profile.sourced(player, caveats)
 }

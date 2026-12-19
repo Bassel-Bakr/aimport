@@ -247,6 +247,7 @@ mod tests {
         let player = Player {
             character: shooter,
             weapons: Vec::new(),
+            clear_view: None,
         };
         let mut kind = kind("Bot", 0.0);
         let target = kind.profile.as_mut().expect("the bot is known");

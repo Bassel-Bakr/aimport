@@ -11,7 +11,7 @@ use super::box_solid;
 use crate::games::aimbeast::characters;
 use crate::model::BotKind;
 use crate::model::map::{Area, Map, Obstacles, Spawn, Surface};
-use crate::model::profiles::{Hitbox, Player, Range};
+use crate::model::profiles::{ClearView, Hitbox, Player, Range};
 use crate::model::space::Point;
 
 /// Half the height of the player in centimetres.
@@ -70,6 +70,27 @@ impl Points {
             others.saturating_mul(most) < group.len()
         };
         others == 0 || numbers.into_iter().all(lasts)
+    }
+
+    /// Returns how far what the player sees in a part of the view reaches to each side of a point,
+    /// on average for the points within its reach. It is 0 if there are none.
+    pub fn seen_radius(&self, view: ClearView, eyes: Point) -> f64 {
+        let distances = self
+            .all
+            .iter()
+            .map(|spawn| (spawn.position - eyes).length());
+        let seen: Vec<_> = distances.filter(|it| *it <= view.reach).collect();
+        if seen.is_empty() {
+            return 0.0;
+        }
+        let distance = seen.iter().sum::<f64>() / seen.len() as f64;
+        let is_whole = view.angle >= 90.0;
+        distance
+            * if is_whole {
+                f64::INFINITY
+            } else {
+                view.angle.to_radians().tan()
+            }
     }
 }
 
@@ -508,6 +529,7 @@ pub(super) mod tests {
             let player = Player {
                 character,
                 weapons: Vec::new(),
+                clear_view: None,
             };
             let mut reasons = Vec::new();
             let (found, block) = place_player(Some(&player), &map, &map.obstacles(), &mut reasons);
@@ -658,6 +680,7 @@ pub(super) mod tests {
         let player = Player {
             character,
             weapons: Vec::new(),
+            clear_view: None,
         };
         let mut map = map(900.0, &[-174.0]);
         map.spawn_groups = vec![SpawnGroup {
@@ -692,6 +715,28 @@ pub(super) mod tests {
         assert!(!points.last(2, 400.0));
         assert!(points.last(3, 99.0));
         assert!(!points.last(i32::MAX, 0.0));
+    }
+
+    /// The player sees a wider part of the points that are farther away, but only within reach.
+    #[test]
+    fn the_view_is_wider_far_away() {
+        let place = |x| Spawn {
+            position: Point::new(x, 0.0, 0.0),
+            ..Spawn::default()
+        };
+        let points = Points {
+            all: [100.0, 300.0, 1000.0].map(place).to_vec(),
+            groups: vec![1; 3],
+        };
+        for (angle, reach, radius) in [
+            (45.0, 300.0, 200.0),
+            (45.0, 100.0, 100.0),
+            (45.0, 99.0, 0.0),
+            (90.0, 300.0, f64::INFINITY),
+        ] {
+            let found = points.seen_radius(ClearView { angle, reach }, Point::default());
+            assert!(found == radius || (found - radius).abs() < 1e-9, "{found}");
+        }
     }
 
     /// Each area has nearly the same number of points, and there are never more

@@ -2014,19 +2014,37 @@ fn respawn_delays_are_converted() {
     }
 }
 
-/// Converts some bots for a number of spawn points that are 300 cm apart.
+/// Converts some bots with this body for a number of spawn points that are 300 cm apart.
 fn convert_points(points: i32, bots: &str, body: &str) -> Files {
+    convert_places(points, bots, &with(PROFILES, "Body", body))
+}
+
+/// Converts some bots for a number of spawn points that are 300 cm apart, with the first one below
+/// the player.
+fn convert_places(points: i32, bots: &str, sections: &str) -> Files {
     let places: String = (0..points)
         .map(|place| {
             let position = place * 300;
             format!("\tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position {position}.0 0.0 0.0\n")
         })
         .collect();
-    let sections = with(PROFILES, "Body", body);
     let other = "[Bot Profile]\nName=B\nCharacterProfile=C\n[Character Profile]\nName=C\n";
     convert_text(&format!(
         "{TOP}AddedBots={bots}\n{sections}{other}[Map Data]\nreflex map version 8\nglobal\n{places}"
     ))
+}
+
+/// Returns the records for spawn points that are blocked within a radius for a time, if bots look
+/// for free ones at all.
+fn blocked_points(radius: f32, time: f32, looks: bool) -> [(&'static str, Value); 6] {
+    [
+        ("DisableSpawnOverlapProtection?", flag(false)),
+        ("SpawnOverlapProtectionDurationType", text("TIME")),
+        ("SpawnOverlapProtectionTime", float(time)),
+        ("SpawnOverlapProtectionShape", Value::Int(0)),
+        ("SpawnOverlapProtectionRadius", float(radius)),
+        ("SpawnOverlapProtectionRefreshBeforeSpawning?", flag(looks)),
+    ]
 }
 
 /// A bot never appears near another one, unless the points could run out: two
@@ -2034,21 +2052,12 @@ fn convert_points(points: i32, bots: &str, body: &str) -> Files {
 /// of 10 cm. A point that nobody stands on is free again at once.
 #[test]
 fn spawn_points_near_bots_are_blocked() {
-    let expected = |radius, looks| {
-        [
-            ("DisableSpawnOverlapProtection?", flag(false)),
-            ("SpawnOverlapProtectionDurationType", text("TIME")),
-            ("SpawnOverlapProtectionTime", float(0.02)),
-            ("SpawnOverlapProtectionShape", Value::Int(0)),
-            ("SpawnOverlapProtectionRadius", float(radius)),
-            ("SpawnOverlapProtectionRefreshBeforeSpawning?", flag(looks)),
-        ]
-    };
+    let expected = |radius, looks| blocked_points(radius, 0.02, looks);
     let three = "A.bot;A.bot;A.bot";
-    let body = "BlockedSpawnRadius=350";
+    let body = "BlockedSpawnRadius=350\nVerticalSpawnOffset=-230";
     convert_points(7, three, body).assert_records("", &expected(340.0, true));
     let few = convert_points(6, three, body);
-    few.assert_records("", &expected(0.0, false));
+    few.assert_records("", &expected(0.0, true));
     few.assert_section("[Map Data]", Outcome::Approximated, "too few spawn points");
     convert_points(6, three, "").assert_records("", &expected(0.0, true));
     convert_points(2, three, "").assert_records("", &expected(0.0, false));
@@ -2058,11 +2067,47 @@ fn spawn_points_near_bots_are_blocked() {
     let reason = "share one blocked area";
     files.assert_section(&format!("AddedBots={mixed}"), Outcome::Approximated, reason);
     let files = convert_points(7, three, &format!("{body}\nInvertBlockedSpawn=true"));
-    files.assert_records("", &expected(0.0, true));
-    files.assert_section("[Bot Profile] A", Outcome::Approximated, "inverted rule");
+    files.assert_records("", &expected(340.0, true));
     let files = convert_with("Me", "BlockedSpawnRadius=700");
     let reason = "where the player appears";
     files.assert_section("[Character Profile] Me", Outcome::Approximated, reason);
+}
+
+/// New bots keep away from what the player sees around the last one, but only with enough points,
+/// and if the player still looks there. The eyes are 68 cm lower than most of these points, which
+/// are 912 cm away on average.
+#[test]
+fn bots_do_not_appear_in_view() {
+    let delay = |time: f64| format!("MinRespawnDelay={time}\nMaxRespawnDelay={time}");
+    let far = "BlockedSpawnRadius=350\nVerticalSpawnOffset=-230";
+    let (one, two) = ("A.bot", "A.bot;A.bot");
+    let copied = "the last one died";
+    let lost = "may appear where the player looks";
+    for (bots, reach, angle, body, radius, time, reason) in [
+        (two, 9999, 20, delay(0.0), 322.0847, 0.1, copied),
+        (two, 9999, 20, delay(0.2), 322.0847, 0.3, copied),
+        (two, 9999, 20, delay(0.5), 0.0, 0.02, lost),
+        (one, 9999, 20, delay(0.5), 322.0847, 0.6, copied),
+        (two, 9999, 60, delay(0.0), 0.0, 0.02, lost),
+        (two, 60, 20, delay(0.0), 0.0, 0.02, ""),
+        (
+            two,
+            9999,
+            20,
+            format!("{far}\n{}", delay(0.0)),
+            340.0,
+            0.1,
+            copied,
+        ),
+    ] {
+        let view = format!("BlockSpawnDistance={reach}\nBlockSpawnFOV={angle}");
+        let sections = with(&with(PROFILES, "Me", &view), "Body", &body);
+        let files = convert_places(7, bots, &sections);
+        files.assert_records("", &blocked_points(radius, time, true));
+        files.assert_section("[Map Data]", Outcome::Approximated, reason);
+        let is_lost = files.report.to_string().contains(lost);
+        assert_eq!(is_lost, reason == lost, "{reach} {angle} {body}");
+    }
 }
 
 /// The player's movement is kept, and a player without speed cannot move.
@@ -3126,7 +3171,11 @@ fn lost_settings_are_reported() {
         ("Gun", "TimeBetweenShots=soon", "unusable number"),
         ("Gun", "Mystery=1", "a setting that is not known"),
         ("A", "SpawnGroup=2", "spawn groups"),
-        ("Body", "BlockSpawnDistance=20", "blocks spawn points"),
+        (
+            "Me",
+            "BlockSpawnDistance=20\nBlockSpawnFOV=9\nInvertBlockedSpawn=true",
+            "not only where the player looks",
+        ),
         ("Body", "AerialFriction=2", "friction in the air is not"),
         ("Dodge", "WaypointLogic=Follow", "waypoints"),
     ] {
@@ -3134,7 +3183,7 @@ fn lost_settings_are_reported() {
         let kind = match name {
             "Gun" => "Weapon",
             "A" => "Bot",
-            "Body" => "Character",
+            "Body" | "Me" => "Character",
             _ => "Dodge",
         };
         let section = format!("[{kind} Profile] {name}");

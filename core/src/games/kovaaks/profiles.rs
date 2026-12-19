@@ -5,14 +5,14 @@ use std::collections::BTreeSet;
 
 use super::format::{Line, Section};
 use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
-use super::map::is_mate;
+use super::map::{distance_to_body, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
 use super::{OUT_OF_REACH, crouching};
 use crate::model::profiles::{
-    AirJumps, Bot, Change, Character, Directions, FARTHEST, Falloff, Flight, Head, Held, Hitbox,
-    Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push, Range,
-    Reaction, Recoil, Shape, Slowdown, Spread, Swing, Weapon,
+    AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, Flight, Head, Held,
+    Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push,
+    Range, Reaction, Recoil, Shape, Slowdown, Spread, Swing, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -35,9 +35,11 @@ const ENDLESS: f64 = 100.0;
 /// Reason for a profile that the file does not have.
 const MISSING: &str = "the file has no profile with this name, so a plain one is used";
 
-/// Reason for a bot with a rule that may not block the points near others.
-const INVERTED: &str =
-    "what its inverted rule for spawn points does is not known, so it may appear near other bots";
+/// Reason for a player with the inverted rule for what is in view.
+const INVERTED: &str = "new bots appear anywhere, not only where the player looks if possible";
+
+/// Share of its radius that a body keeps away from others in any case.
+const OWN_ROOM: f64 = 1.5;
 
 /// Reason for a profile whose rule for the first direction is not known.
 const UNKNOWN_RESET: &str = "whether the bot turns around when it changes to this profile is not known, so it goes on as before";
@@ -180,12 +182,15 @@ impl<'a> Profiles<'a> {
         let player = Player {
             character: character(top.text("PlayerProfile"), profile, invincible.value),
             weapons,
+            clear_view: clear_view(profile),
         };
+        let has_inverted = profile.flag("InvertBlockedSpawn") && blocks_view(profile);
         let keeps_away = profile.signed("BlockedSpawnRadius") > 0.0;
         let caveat = "nothing keeps other characters away from where the player appears";
         let caveat = keeps_away.then_some(caveat);
+        let caveats = caveat.into_iter().chain(has_inverted.then_some(INVERTED));
         let player = found.map(|_| player).with(&invincible);
-        caveat.into_iter().fold(player, Sourced::caveat)
+        caveats.fold(player, Sourced::caveat)
     }
 
     /// Reads a weapon.
@@ -334,8 +339,6 @@ impl<'a> Profiles<'a> {
         let scores = !is_mate && !profile.flag("DisableScoring");
         let shoots = profile.flag("UseWeapons")
             && !split_names(body.value.text("WeaponProfileNames")).is_empty();
-        let radius = body.value.number("BlockedSpawnRadius").unwrap_or_default();
-        let is_inverted = body.value.flag("InvertBlockedSpawn");
         let bot = Bot {
             patterns,
             character,
@@ -343,14 +346,13 @@ impl<'a> Profiles<'a> {
             pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
             waits: profile.flag("StandStillUntilHurt"),
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
-            free_radius: if is_inverted { 0.0 } else { radius },
+            free_radius: free_radius(&body.value),
             is_helper: is_mate || (!scores && invincible.value),
             pushes: self.pushes(profile, &body.value),
             scores,
         };
         let shooting = shoots.then_some("bots do not shoot yet");
-        let inverted = (is_inverted && radius > 0.0).then_some(INVERTED);
-        let caveats = jetpack_caveats(&bot, &body.value).chain(inverted);
+        let caveats = jetpack_caveats(&bot, &body.value);
         let bot = found.map(|_| bot).with(&body).with(&invincible);
         let bot = bot.with(&teams);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
@@ -496,6 +498,30 @@ fn left_out_reason(kind: &str) -> Option<&'static str> {
         | "Sprint Ability Profile" => "abilities are not converted yet",
         _ => "this section is not known",
     })
+}
+
+/// Tells whether points in or out of the player's view are blocked.
+fn blocks_view(player: &Settings) -> bool {
+    let keys = ["BlockSpawnDistance", "BlockSpawnFOV"];
+    keys.iter().all(|key| player.signed(key) > 0.0)
+}
+
+/// Reads the part of the player's view in which no bot appears.
+fn clear_view(player: &Settings) -> Option<ClearView> {
+    let is_clear = blocks_view(player) && !player.flag("InvertBlockedSpawn");
+    is_clear.then(|| ClearView {
+        angle: player.signed("BlockSpawnFOV"),
+        reach: player.signed("BlockSpawnDistance"),
+    })
+}
+
+/// Returns the radius around the middle of a body in which no other one like it appears. The game
+/// measures from the spawn points, which are farther away from the bodies above them.
+fn free_radius(body: &Settings) -> f64 {
+    let own = OWN_ROOM * body.number("MainBBRadius").unwrap_or_default();
+    let radius = body.signed("BlockedSpawnRadius").max(own);
+    let distance = distance_to_body(body);
+    (radius.powi(2) - distance.powi(2)).max(0.0).sqrt()
 }
 
 /// Reads what the player and the bots have in common.
