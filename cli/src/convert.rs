@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use crate::game_file::{GameFile, find_scenario_game};
 use crate::library::Library;
 
-/// Converts a file and returns the report. Files that the old scenario needs may
+/// Converts a file and returns the report. The scenario and its parts are named
+/// after the output file. Files that the old scenario needs may
 /// also be in another folder. Those that the new one needs are written next to
 /// it. None of them may exist yet.
 pub fn convert(input: &Path, output: &Path, files: Option<&Path>) -> Result<String, String> {
@@ -25,8 +26,15 @@ pub fn convert(input: &Path, output: &Path, files: Option<&Path>) -> Result<Stri
     let library = Library::new(file.game, input, files);
     let find_file = |name: &_| library.find(name);
     let name = input.file_stem().unwrap_or_default().to_string_lossy();
-    let converted =
-        aimport_core::convert::convert(file.game, target, &file.content, &name, &find_file);
+    let new_name = output.file_stem().unwrap_or_default().to_string_lossy();
+    let converted = aimport_core::convert::convert(
+        file.game,
+        target,
+        &file.content,
+        &name,
+        &new_name,
+        &find_file,
+    );
     let (new, report) = converted.map_err(|error| format!("{}: {error}", input.display()))?;
     let parts = new.parts.into_iter();
     let parts = parts.map(|part| (output.with_file_name(part.file_name()), part.content));

@@ -54,7 +54,7 @@ pub(super) fn try_convert(
     find_file: FindFile,
 ) -> Result<(Document, Report), String> {
     let file = encode(&SCENARIO, records);
-    let result = crate::convert::convert(&Aimbeast, &Kovaaks, &file, "File", find_file);
+    let result = crate::convert::convert(&Aimbeast, &Kovaaks, &file, "File", "File", find_file);
     let (new, report) = result.map_err(|error| error.to_string())?;
     let content = String::from_utf8(new.content).expect("the new file is UTF-8");
     let document = Document::parse(&content).expect("the new file is valid");
@@ -124,6 +124,37 @@ fn events(active: i32, events: Vec<Vec<Tag>>) -> Vec<Named> {
         ("Events Amount", Value::Int(active)),
         ("Events", Value::Structs(structs(events))),
     ]
+}
+
+/// The new scenario gets the name that is given, also with spaces at the end,
+/// and the report says so only if the name differs.
+#[test]
+fn the_name_is_the_one_given() {
+    let file = encode(&SCENARIO, needed());
+    let run = |new_name| {
+        let result =
+            crate::convert::convert(&Aimbeast, &Kovaaks, &file, "File", new_name, &find_nothing);
+        let (new, report) = result.expect("the needed records are there");
+        let content = String::from_utf8(new.content).expect("the new file is UTF-8");
+        (
+            Document::parse(&content).expect("the new file is valid"),
+            report,
+        )
+    };
+    let (document, report) = run("GRIDSHOT 3X3 ");
+    assert_eq!(value(&document, "Name"), "GRIDSHOT 3X3 ");
+    let renamed = "the scenario is named after the new file";
+    let entry = report
+        .entries
+        .iter()
+        .find(|entry| entry.reasons.contains(&renamed));
+    let entry = entry.expect("the report says the name changed");
+    assert_eq!(entry.sources, ["file name File"]);
+    assert_eq!(entry.target.as_deref(), Some("Name = GRIDSHOT 3X3 "));
+    let (document, report) = run("File");
+    assert_eq!(value(&document, "Name"), "File");
+    let says = |entry: &crate::report::Entry| entry.reasons.contains(&renamed);
+    assert!(!report.entries.iter().any(says));
 }
 
 /// The time settings are copied, and the scenario is a challenge.

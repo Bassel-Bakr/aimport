@@ -197,9 +197,10 @@ fn free_path(name: &str) -> PathBuf {
     path
 }
 
-/// Makes the paths free that converting [`SCE`] from a file with this name
+/// Makes the paths free that converting [`SCE`] to a file with this name
 /// writes, and returns them with the scenario last.
-fn free_paths(name: &str, output: &str) -> [PathBuf; 5] {
+fn free_paths(output: &str) -> [PathBuf; 5] {
+    let name = output.rsplit_once('.').map_or(output, |(name, _)| name);
     let parts = ["no weapon.weap", "Me.char", "A.bot", "Box.map"];
     let [weapon, character, bot, map] = parts.map(|part| free_path(&format!("{name} - {part}")));
     [weapon, character, bot, map, free_path(output)]
@@ -209,7 +210,7 @@ fn free_paths(name: &str, output: &str) -> [PathBuf; 5] {
 #[test]
 fn convert_writes_scen() {
     let input = write_file("convert.sce", SCE);
-    let outputs = free_paths("convert", "new.scen");
+    let outputs = free_paths("new.scen");
     let output = &outputs[4];
     let (success, text, error) = run("convert", &[&input, output]);
     assert!(success, "{error}");
@@ -228,15 +229,12 @@ fn convert_writes_scen() {
     }
     let (success, text, _) = run("inspect", &[output]);
     assert!(success);
-    assert!(text.contains("  Map [Str] = \"convert - Box\"\n"), "{text}");
+    assert!(text.contains("  Map [Str] = \"new - Box\"\n"), "{text}");
     assert!(
-        text.contains("  CharacterProfile [Str] = \"convert - Me\"\n"),
+        text.contains("  CharacterProfile [Str] = \"new - Me\"\n"),
         "{text}"
     );
-    assert!(
-        text.contains("  Bots [Strs] = [\"convert - A\"]\n"),
-        "{text}"
-    );
+    assert!(text.contains("  Bots [Strs] = [\"new - A\"]\n"), "{text}");
 }
 
 /// Converting works in the other direction too, and names the scenario after
@@ -244,7 +242,7 @@ fn convert_writes_scen() {
 #[test]
 fn convert_writes_sce() {
     let input = write_file("there.sce", SCE);
-    let [.., middle] = free_paths("there", "back.scen");
+    let [.., middle] = free_paths("back.scen");
     let (success, _, error) = run("convert", &[&input, &middle]);
     assert!(success, "{error}");
     let output = free_path("back.SCE");
@@ -257,12 +255,58 @@ fn convert_writes_sce() {
     let (success, text, _) = run("inspect", &[&output]);
     assert!(success);
     assert!(text.contains("  Name = \"back\"\n"), "{text}");
-    assert!(
-        text.contains("  MapName = \"there - Box.json\"\n"),
-        "{text}"
-    );
+    assert!(text.contains("  MapName = \"back - Box.json\"\n"), "{text}");
     let (_, text, _) = run("validate", &[&output]);
     assert!(text.ends_with("valid, 0 warnings\n"), "{text}");
+}
+
+/// The new scenario and all its parts are named after the output file, and the
+/// report says that the name changed.
+#[test]
+fn convert_names_the_parts_after_the_output() {
+    let input = write_file("Kov2Old.sce", SCE);
+    let outputs = free_paths("Kov2Beast Old.scen");
+    let output = &outputs[4];
+    let (success, text, error) = run("convert", &[&input, output]);
+    assert!(success, "{error}");
+    assert!(
+        text.contains("the scenario is named after the new file\n"),
+        "{text}"
+    );
+    for path in &outputs {
+        assert!(path.exists(), "{}", path.display());
+    }
+    let (_, text, _) = run("inspect", &[output]);
+    assert!(text.contains("\"Kov2Beast Old - Box\""), "{text}");
+    assert!(text.contains("\"Kov2Beast Old - Me\""), "{text}");
+    assert!(text.contains("[\"Kov2Beast Old - A\"]"), "{text}");
+    assert!(!text.contains("Kov2Old"), "{text}");
+}
+
+/// A `.sce` gets the name of the output file, not the one inside the input.
+#[test]
+fn convert_names_the_sce_after_the_output() {
+    let input = write_file("Old Name.sce", SCE);
+    let [.., middle] = free_paths("Old Name.scen");
+    let (success, _, error) = run("convert", &[&input, &middle]);
+    assert!(success, "{error}");
+    let output = free_path("Beast2Kov Old Name.sce");
+    let (success, text, error) = run("convert", &[&middle, &output]);
+    assert!(success, "{error}");
+    let (_, text_inspected, _) = run("inspect", &[&output]);
+    assert!(
+        text_inspected.contains("  Name = \"Beast2Kov Old Name\"\n"),
+        "{text_inspected}"
+    );
+    assert!(!text_inspected.contains("\"Old Name\""), "{text_inspected}");
+    assert!(
+        text.contains("file name Old Name -> Name = Beast2Kov Old Name\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("the scenario is named after the new file\n"),
+        "{text}"
+    );
 }
 
 /// The files that a scenario needs may be in another folder, and converting works
@@ -270,7 +314,7 @@ fn convert_writes_sce() {
 #[test]
 fn convert_finds_files_elsewhere() {
     let input = write_file("away.sce", SCE);
-    let [weapon, character, bot, map, middle] = free_paths("away", "away.scen");
+    let [weapon, character, bot, map, middle] = free_paths("away.scen");
     let (success, _, error) = run("convert", &[&input, &middle]);
     assert!(success, "{error}");
     let library = Path::new(env!("CARGO_TARGET_TMPDIR")).join("library");
@@ -321,7 +365,7 @@ fn help_lists_the_games() {
 fn convert_keeps_existing_files() {
     let input = write_file("keep.sce", SCE);
     for index in 0..5 {
-        let outputs = free_paths("keep", "keep.scen");
+        let outputs = free_paths("keep.scen");
         fs::write(&outputs[index], b"mine").expect("the test folder is writable");
         let (success, text, error) = run("convert", &[&input, &outputs[4]]);
         assert!(!success);

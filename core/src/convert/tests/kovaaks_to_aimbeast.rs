@@ -18,8 +18,14 @@ const PLAYER: &str = "[Character Profile]\nName=Me\nWeaponProfileNames=Gun;;\n\
 /// Converts settings and sections, or returns the error as text.
 fn try_convert(settings: &str, sections: &str) -> Result<(SaveObject, Report), String> {
     let text = format!("{settings}{sections}[Map Data]\nreflex map version 8");
-    let result =
-        crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File", &find_nothing);
+    let result = crate::convert::convert(
+        &Kovaaks,
+        &Aimbeast,
+        text.as_bytes(),
+        "File",
+        "File",
+        &find_nothing,
+    );
     let (new, report) = result.map_err(|error| error.to_string())?;
     let container = Container::read(&new.content).expect("the new file is valid");
     let scenario =
@@ -570,10 +576,11 @@ fn names_are_copied() {
     }
     assert_entry(&report, "MapName=A.b.JSON", Outcome::Converted, "");
     let (scenario, report) = convert("Name=Mine\n");
-    let expected = Value::Str("Mine - Me".into());
+    let expected = Value::Str("File - Me".into());
     assert_eq!(value(&scenario, "CharacterProfile"), &expected);
     let reason = "after its file";
     assert_entry(&report, "Name=Mine", Outcome::NotConverted, reason);
+    assert_entry(&report, "Name=Mine", Outcome::NotConverted, "the new file");
 }
 
 /// A scenario without a player, map or bots cannot be converted.

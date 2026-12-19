@@ -86,8 +86,14 @@ fn convert(settings: &str, sections: &str) -> Files {
 
 /// Converts the text of a scenario.
 fn convert_text(text: &str) -> Files {
-    let result =
-        crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File", &find_nothing);
+    let result = crate::convert::convert(
+        &Kovaaks,
+        &Aimbeast,
+        text.as_bytes(),
+        "File",
+        "Box",
+        &find_nothing,
+    );
     let (new, report) = result.expect("the needed names are there");
     let parts = new.parts.iter();
     Files {
@@ -313,8 +319,14 @@ fn reasons(files: &Files, section: &str) -> String {
 
 /// Reads the files of a converted scenario.
 fn read_back(text: &str) -> Scenario {
-    let result =
-        crate::convert::convert(&Kovaaks, &Aimbeast, text.as_bytes(), "File", &find_nothing);
+    let result = crate::convert::convert(
+        &Kovaaks,
+        &Aimbeast,
+        text.as_bytes(),
+        "File",
+        "Box",
+        &find_nothing,
+    );
     let (new, _) = result.expect("the needed names are there");
     let find_file = |name: &FileName| {
         let mut parts = new.parts.iter();
@@ -2232,8 +2244,14 @@ fn knockback_stays_the_same() {
     let sections = with(PROFILES, "Gun", &gun);
     let sections = with(&sections, "Body", "DamageKnockbackFactor=8\nMaxHealth=1");
     let text = format!("{TOP}\n{sections}[Map Data]\nreflex map version 8");
-    let result =
-        crate::convert::convert(&Kovaaks, &Kovaaks, text.as_bytes(), "File", &find_nothing);
+    let result = crate::convert::convert(
+        &Kovaaks,
+        &Kovaaks,
+        text.as_bytes(),
+        "File",
+        "Box",
+        &find_nothing,
+    );
     let (new, report) = result.expect("the needed names are there");
     let content = String::from_utf8(new.content).expect("the new file is UTF-8");
     for setting in [
@@ -2519,8 +2537,14 @@ fn reactions_to_hits_stay_the_same() {
         let dodge = format!("{switches}\n{numbers}");
         let sections = two_movement_profiles([&dodge, ""]);
         let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
-        let result =
-            crate::convert::convert(&Kovaaks, &Kovaaks, text.as_bytes(), "File", &find_nothing);
+        let result = crate::convert::convert(
+            &Kovaaks,
+            &Kovaaks,
+            text.as_bytes(),
+            "File",
+            "Box",
+            &find_nothing,
+        );
         let (new, report) = result.expect("the needed names are there");
         let content = String::from_utf8(new.content).expect("the new file is UTF-8");
         let scenario = Kovaaks.read(content.as_bytes(), "File", &find_nothing);

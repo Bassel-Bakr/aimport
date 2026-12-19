@@ -43,8 +43,9 @@ enum Command {
     Convert {
         /// The scenario file to read.
         input: PathBuf,
-        /// The scenario file to write. Other files that it needs get similar
-        /// names next to it. None of them may exist yet.
+        /// The scenario file to write. The scenario is named after it, and other
+        /// files that it needs get names that start with it, next to it. None of
+        /// them may exist yet.
         output: PathBuf,
         /// Another folder with files that the scenario needs. It may also be the
         /// one that has the game's folders for them.

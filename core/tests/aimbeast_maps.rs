@@ -281,7 +281,14 @@ fn convert_map(name: &str, settings: &str, map: &str) -> SaveObject {
          [Map Data]\n{map}"
     );
     let [source, target] = ["sce", "scen"].map(|game| find(game).expect("the game is known"));
-    let result = convert(source, target, file.as_bytes(), "File", &find_nothing);
+    let result = convert(
+        source,
+        target,
+        file.as_bytes(),
+        "File",
+        "File",
+        &find_nothing,
+    );
     decode(&result.expect("the scenario is valid").0)
 }
 

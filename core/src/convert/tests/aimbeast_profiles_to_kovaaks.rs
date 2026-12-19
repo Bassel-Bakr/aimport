@@ -105,7 +105,8 @@ fn convert(changes: &[Named], files: &[File]) -> New {
 fn convert_to_itself(files: &[File], key: &str) -> Value {
     let find_file = |name: &FileName| find_file(files, name);
     let scenario = encode(&SCENARIO, needed());
-    let result = crate::convert::convert(&Aimbeast, &Aimbeast, &scenario, "File", &find_file);
+    let result =
+        crate::convert::convert(&Aimbeast, &Aimbeast, &scenario, "File", "File", &find_file);
     let (new, _) = result.expect("the needed records are there");
     let mut parts = new.parts.iter();
     let bot = parts.find(|part| part.extension == BOT.extension);

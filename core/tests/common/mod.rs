@@ -158,7 +158,7 @@ pub fn check_conversion(
     file: &[u8],
     find_file: FindFile,
 ) -> Result<(NewScenario, Report), String> {
-    let converted = convert(source, target, file, "File", find_file);
+    let converted = convert(source, target, file, "File", "File", find_file);
     let (new, report) = converted.map_err(|e| e.to_string())?;
     let parts = new.parts.iter().map(|part| (&part.content, part.extension));
     for (content, extension) in parts.chain([(&new.content, target.extension())]) {

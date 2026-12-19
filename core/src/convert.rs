@@ -3,10 +3,16 @@
 use std::error::Error;
 
 use crate::games::{FindFile, Game, NewScenario};
+use crate::model::Sourced;
 use crate::report::Report;
 
+/// Caveat of a name that the name of the new file replaced.
+const RENAMED: &str = "the scenario is named after the new file";
+
 /// Converts a file called `name` (without its extension) to the files of another
-/// game: the session settings, the score rules, the end conditions, the player,
+/// game, in which the scenario is called `new_name` (also without an extension),
+/// and so are its parts. If that differs from the old name, the report says so.
+/// The files have the session settings, the score rules, the end conditions, the player,
 /// the weapons, the bots and the map. `find_file` finds the other files that the
 /// source needs. Each one that is missing or damaged is reported, and the new
 /// scenario gets something plain instead.
@@ -15,12 +21,27 @@ pub fn convert(
     target: &dyn Game,
     file: &[u8],
     name: &str,
+    new_name: &str,
     find_file: FindFile,
 ) -> Result<(NewScenario, Report), Box<dyn Error>> {
-    let (scenario, mut report) = source.read(file, name, find_file)?;
+    let (mut scenario, mut report) = source.read(file, name, find_file)?;
+    rename(&mut scenario.name, new_name);
     let files = target.write(&scenario, &mut report)?;
     report.finish();
     Ok((files, report))
+}
+
+/// Gives a scenario its new name. If that is another name, the report says it,
+/// also if the old name came from no setting but from the file name.
+fn rename(name: &mut Sourced<String>, new_name: &str) {
+    if name.value == new_name {
+        return;
+    }
+    if name.sources.is_empty() {
+        name.sources.push(format!("file name {}", name.value));
+    }
+    name.caveats.push(RENAMED);
+    name.value = new_name.to_owned();
 }
 
 #[cfg(test)]
