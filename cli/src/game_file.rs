@@ -44,7 +44,7 @@ impl GameFile {
 }
 
 /// Returns the extension of a path, without the dot.
-fn extension_of(path: &Path) -> String {
+pub fn extension_of(path: &Path) -> String {
     let extension = path.extension().unwrap_or_default();
     extension.to_string_lossy().into_owned()
 }
@@ -59,14 +59,17 @@ fn find_game(path: &Path) -> Result<&'static dyn Game, String> {
 
 /// Finds the game that a file's extension names, if it is the one of scenarios.
 pub fn find_scenario_game(path: &Path) -> Result<&'static dyn Game, String> {
-    let mut games = GAMES.iter().copied();
-    let extension = extension_of(path);
-    let game = games.find(|game| game.extension().eq_ignore_ascii_case(&extension));
-    game.ok_or_else(|| {
+    scenario_game(&extension_of(path)).ok_or_else(|| {
         let known = join(GAMES.iter().map(|game| game.extension()));
         let path = path.display();
         format!("{path}: only scenarios can be converted, which are {known} files")
     })
+}
+
+/// Finds the game whose scenario files have an extension, in any case.
+pub fn scenario_game(extension: &str) -> Option<&'static dyn Game> {
+    let mut games = GAMES.iter().copied();
+    games.find(|game| game.extension().eq_ignore_ascii_case(extension))
 }
 
 /// Joins extensions for an error message.

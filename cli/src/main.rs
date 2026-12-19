@@ -2,6 +2,7 @@
 //! the files of all games.
 
 mod convert;
+mod convert_all;
 mod game_file;
 mod library;
 
@@ -12,6 +13,7 @@ use std::process::ExitCode;
 use aimport_core::convert::Effort;
 use clap::{Parser, Subcommand};
 
+use convert_all::{Request, convert_all};
 use game_file::GameFile;
 
 /// Command line arguments.
@@ -53,8 +55,32 @@ enum Command {
         #[arg(long, value_name = "FOLDER")]
         files: Option<PathBuf>,
         /// Search longer for settings with which some targets move even more like in
-        /// the source. This takes up to half a minute for each target that needs it,
-        /// such as those of VT Controlsphere, and nothing more for all others.
+        /// the source. This takes some seconds for each target that needs it, such as
+        /// those of VT Controlsphere, and nothing more for all others.
+        #[arg(long)]
+        thorough: bool,
+    },
+    /// Convert all scenarios in a folder and report what was lost.
+    ///
+    /// This is much faster than converting them one by one. It also finds those in
+    /// the folders of that folder, skips those that are already for the game, and
+    /// goes on if one of them cannot be converted.
+    ConvertAll {
+        /// The folder with the scenarios to read.
+        input: PathBuf,
+        /// The folder for all new files. None of them may exist yet. If several
+        /// scenarios have the same name, the others get a number.
+        output: PathBuf,
+        /// The extension of the scenarios to write, which chooses the game.
+        #[arg(long, value_name = "EXTENSION")]
+        to: String,
+        /// A text to put in front of the names of all new scenarios.
+        #[arg(long, default_value = "", hide_default_value = true)]
+        prefix: String,
+        /// Another folder with files that the scenarios need, as for `convert`.
+        #[arg(long, value_name = "FOLDER")]
+        files: Option<PathBuf>,
+        /// Search longer, as for `convert`.
         #[arg(long)]
         thorough: bool,
     },
@@ -80,6 +106,21 @@ fn main() -> ExitCode {
             files,
             thorough,
         } => convert::convert(&input, &output, files.as_deref(), effort(thorough)),
+        Command::ConvertAll {
+            input,
+            output,
+            to,
+            prefix,
+            files,
+            thorough,
+        } => convert_folder(&Request {
+            input: &input,
+            output: &output,
+            extension: &to,
+            prefix: &prefix,
+            files: files.as_deref(),
+            effort: effort(thorough),
+        }),
         Command::Inspect { input } => inspect(&input),
         Command::Validate { input } => GameFile::load(&input).map(|file| report(&input, &file)),
     };
@@ -99,6 +140,22 @@ fn effort(thorough: bool) -> Effort {
     } else {
         Effort::default()
     }
+}
+
+/// Converts all scenarios in a folder, and prints the reports. All that could not be converted are in
+/// one error, with a line for each.
+fn convert_folder(request: &Request) -> Result<String, String> {
+    let outcome = convert_all(request)?;
+    let done = outcome.reports.len();
+    let text = format!("{}converted scenarios: {done}\n", outcome.reports.concat());
+    if outcome.failures.is_empty() {
+        return Ok(text);
+    }
+    print(&text)?;
+    let failures = outcome.failures.join("\n");
+    Err(format!(
+        "some scenarios could not be converted:\n{failures}"
+    ))
 }
 
 /// Describes the whole content of a file.

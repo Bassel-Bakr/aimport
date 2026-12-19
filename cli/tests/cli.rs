@@ -397,6 +397,106 @@ fn convert_keeps_existing_files() {
     }
 }
 
+/// Returns the path of a folder of the test folder that is not there.
+fn free_folder(name: &str) -> PathBuf {
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    if path.exists() {
+        fs::remove_dir_all(&path).expect("the test folder is writable");
+    }
+    path
+}
+
+/// Returns the names of all files in a folder that have an extension, in their order.
+fn names(folder: &Path, extension: &str) -> Vec<String> {
+    let files = fs::read_dir(folder).expect("the folder is there");
+    let paths = files.map(|file| file.expect("the folder is readable").path());
+    let found = paths.filter(|path| path.extension().is_some_and(|it| it == extension));
+    let mut names: Vec<_> = found
+        .filter_map(|path| Some(path.file_stem()?.to_str()?.to_owned()))
+        .collect();
+    names.sort();
+    names
+}
+
+/// Converting a folder does the same as converting each scenario, also those in other folders of
+/// it. It leaves out what is for the game already, numbers names that occur twice, and goes on after
+/// a scenario that cannot be converted.
+#[test]
+fn convert_all_converts_folders() {
+    let [input, output] = ["folder-in", "folder-out"].map(free_folder);
+    fs::create_dir_all(input.join("more")).expect("the test folder is writable");
+    let broken = b"[Map Data]\nreflex map version 8";
+    for (name, content) in [
+        ("One.sce", SCE),
+        ("Broken.sce", broken),
+        ("more/one.sce", SCE),
+        ("more/Two.SCE", SCE),
+        ("more/Other.scen", &scen_file()),
+        ("more/notes.txt", b"mine"),
+    ] {
+        fs::write(input.join(name), content).expect("the test folder is writable");
+    }
+    let options = ["--to", "scen", "--prefix", "New "].map(Path::new);
+    let paths = [&[input.as_path(), &output], &options[..]].concat();
+    let (success, text, error) = run("convert-all", &paths);
+    assert!(!success);
+    assert_eq!(
+        names(&output, "scen"),
+        ["New One", "New Two", "New one (2)"]
+    );
+    assert!(
+        error.starts_with("error: some scenarios could not be converted:\n"),
+        "{error}"
+    );
+    assert!(
+        error.ends_with("Broken.sce: the scenario has no PlayerProfile\n"),
+        "{error}"
+    );
+    assert!(text.ends_with("converted scenarios: 3\n"), "{text}");
+    assert_eq!(
+        text.matches("ScorePerKill=5 -> ScorePerKill = 5\n").count(),
+        3
+    );
+    let alone = free_folder("folder-alone");
+    fs::create_dir(&alone).expect("the test folder is writable");
+    let (success, _, error) = run(
+        "convert",
+        &[&input.join("One.sce"), &alone.join("New One.scen")],
+    );
+    assert!(success, "{error}");
+    for file in fs::read_dir(&alone).expect("the folder is there") {
+        let file = file.expect("the folder is readable");
+        let content = fs::read(output.join(file.file_name())).ok();
+        assert_eq!(
+            content,
+            fs::read(file.path()).ok(),
+            "{:?}",
+            file.file_name()
+        );
+    }
+}
+
+/// Converting a folder needs a known game and a folder that is there.
+#[test]
+fn convert_all_needs_a_game_and_a_folder() {
+    let [missing, output] = ["folder-missing", "folder-unused"].map(free_folder);
+    for (extension, expected) in [
+        ("txt", "no game has .txt scenarios"),
+        ("scen", "folder-missing: "),
+    ] {
+        let options = [
+            missing.as_path(),
+            &output,
+            Path::new("--to"),
+            Path::new(extension),
+        ];
+        let (success, _, error) = run("convert-all", &options);
+        assert!(!success);
+        assert!(error.contains(expected), "{error}");
+        assert!(!output.exists());
+    }
+}
+
 /// Files that cannot be converted fail with a reason and leave no output.
 #[test]
 fn convert_rejects_other_files() {
