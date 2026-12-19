@@ -19,7 +19,7 @@ pub(super) type Settings = BTreeMap<String, String>;
 /// A scenario before anything is placed.
 pub(super) struct Source {
     /// The settings before the first section.
-    top: Settings,
+    pub(super) top: Settings,
     /// The sections by their kind and the name in lower case.
     profiles: BTreeMap<(String, String), Settings>,
     /// The text of the map.

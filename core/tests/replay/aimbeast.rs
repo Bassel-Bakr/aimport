@@ -219,33 +219,32 @@ fn weapon(weapon: &Records) -> (Weapon, [f64; 2]) {
     (found, damage)
 }
 
-/// Reads where the blinks of a bot lead. Those along its movement need some (`AB_M_BOT`).
-fn heading(bot: &Records) -> Option<Heading> {
-    if bot.flag("BlinkTowardsMovDir?") {
+/// Reads where the blinks or the leaps of a bot lead. Those along its movement need some
+/// (`AB_M_BOT`).
+pub(super) fn heading(bot: &Records, kind: &str) -> Option<Heading> {
+    if bot.flag(&format!("{kind}TowardsMovDir?")) {
         return bot.flag("EnableBotMovement?").then_some(Heading::Moving);
     }
-    let sides = [
-        "Left",
-        "LeftForward",
-        "LeftBack",
-        "Right",
-        "RightForward",
-        "RightBack",
+    let ways = [
+        ("Forward", Heading::Ahead),
+        ("Back", Heading::Back),
+        ("Left", Heading::Left),
+        ("Right", Heading::Right),
+        ("LeftForward", Heading::Other),
+        ("LeftBack", Heading::Other),
+        ("RightForward", Heading::Other),
+        ("RightBack", Heading::Other),
     ];
-    let weight = |way: &str| bot.number(&format!("Blink{way}Weight"), 0.0);
-    let aside: f64 = sides.iter().map(|way| weight(way)).sum();
-    match [aside, weight("Forward"), weight("Back")].map(|weight| weight > 0.0) {
-        [false, true, false] => Some(Heading::Ahead),
-        [false, false, true] => Some(Heading::Back),
-        [false, false, false] => None,
-        _ => Some(Heading::Other),
-    }
+    let weight = |way: &str| bot.number(&format!("{kind}{way}Weight"), 0.0);
+    let used = ways.into_iter().filter(|(way, _)| weight(way) > 0.0);
+    let headings = used.map(|(_, heading)| heading);
+    headings.reduce(|_, _| Heading::Other)
 }
 
 /// Reads the blinks of a bot that come again and again.
 fn blink(bot: &Records) -> Option<Dash> {
     let is_one = bot.flag("EnableBlink?") && !bot.flag("BlinkOnHit?");
-    let heading = heading(bot).filter(|_| is_one)?;
+    let heading = heading(bot, "Blink").filter(|_| is_one)?;
     let mean = |[min, max]: [&str; 2]| (bot.number(min, 0.0) + bot.number(max, 0.0)) / 2.0;
     let wait = if bot.flag("BlinkRandomizeInterval") {
         mean(["BlinkInterval", "BlinkIntervalMax"])

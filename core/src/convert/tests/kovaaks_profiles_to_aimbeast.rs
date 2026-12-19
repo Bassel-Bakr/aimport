@@ -1959,6 +1959,26 @@ fn searches_tune_pushed_targets() {
     assert!(alone.is_empty(), "{alone:?}");
 }
 
+/// The report says that a search changed the fall of a target, but only if it did.
+#[test]
+fn other_falls_are_reported() {
+    let pushers = [(-50, lift(20.0)), (1040, lift(-5.0))];
+    let still = "JumpVelocityMin=0\nJumpVelocityMax=0";
+    let jumps = "JumpVelocityMin=300\nJumpVelocityMax=300";
+    let reason = "its gravity and the highest speed of its fall are chosen";
+    for (body, effort, is_there) in [
+        (still, Effort::Usual, true),
+        (still, Effort::Quick, false),
+        (jumps, Effort::Usual, false),
+    ] {
+        let target = with(&jetpack_target(), "Body", body);
+        let text = pushed_text(&target, &pushers, &[-100, 1000]);
+        let found = reasons(&convert_text_with(&text, effort), "[Bot Profile] A");
+        assert!(found.contains("instead of the pushes"), "{found}");
+        assert_eq!(found.contains(reason), is_there, "{found}");
+    }
+}
+
 /// The fall of a target stays as it is if it also jumps.
 #[test]
 fn searches_keep_the_fall_of_jumping_targets() {
@@ -4276,6 +4296,19 @@ fn convert_boost(settings: [&str; 3], ability: &str) -> Files {
     convert_dash(settings, &format!("{BOOST}\n{ability}"))
 }
 
+/// Converts a bot that pushes itself up, but from sections of which some settings are others. It has
+/// more settings for its character, its movement profile and its ability.
+fn convert_other_boost(others: [&str; 2], [body, dodge, ability]: [&str; 3]) -> Files {
+    let body = format!("AbilityProfileNames=Dash.abilmov\n{body}");
+    let sections = with(&PROFILES.replace(others[0], others[1]), "Body", &body);
+    let sections = with(&sections, "Dodge", dodge);
+    let push = format!("[Movement Ability Profile]\nName=Dash\n{BOOST}\n{ability}\n");
+    convert("", &format!("{sections}{push}"))
+}
+
+/// What a bot without a movement profile does not have.
+const NO_DODGE: [&str; 2] = ["DodgeProfileNames=Dodge\n", ""];
+
 /// Returns the first event of a bot that comes by its timer and makes it jump.
 fn timed_jump(power: f32, [min, max]: [f32; 2]) -> [(&'static str, Value); 10] {
     [
@@ -4303,9 +4336,15 @@ fn pushes_up_become_events() {
         assert_eq!(reasons(&files, DASH), "", "{dodge}");
         assert!(!loses_abilities(&files), "{}", files.report);
     }
-    let files = convert_boost(["DodgeProfileNames=", "", ""], "");
+    let files = convert_other_boost(NO_DODGE, ["", "", ""]);
     files.assert_records("Box - A.bot", &timed_jump(900.0, [3.0, 3.0]));
-    files.assert_records("Box - A.bot", &[("EventsCount", float(1.0))]);
+    files.assert_records(
+        "Box - A.bot",
+        &[
+            ("EventsCount", float(1.0)),
+            ("EnableBotMovement?", Value::Bool(false)),
+        ],
+    );
 }
 
 /// The time between two pushes is that of a dash. A bot that is in the air for longer than that
@@ -4410,20 +4449,232 @@ fn lost_parts_of_pushes_up_are_reported() {
     }
 }
 
-/// An ability that also works in the air or along, or that never pushes the bot up, stays lost.
+/// Settings of a push that also leads along the keys of a bot and works in the air.
+const LEAP: &str = "MainVelocity=400\nAIUseInAir=true\nNegateGravityForDuration=true";
+
+/// Settings of a bot that flies to its right twice, and then is dead.
+const SKEET: &str = "MaxHealth=80";
+
+/// Settings of a push that takes half of the health of such a bot.
+const SKEET_PUSH: &str = "MainVelocity=480\nUpVelocity=640\nAIUseInAir=true\nChargeTimer=2\n\
+                          NegateGravityForDuration=true\nHealthRestore=-40\nChargesOnSpawn=1";
+
+/// Returns the records for how often a bot leaps to each side, if it only leaps to one.
+fn leaps_to(only: &str) -> [(String, Value); 8] {
+    let ways = [
+        "Forward",
+        "Back",
+        "Left",
+        "Right",
+        "LeftForward",
+        "LeftBack",
+        "RightForward",
+        "RightBack",
+    ];
+    ways.map(|way| {
+        let share = if way == only { 1.0 } else { 0.0 };
+        (format!("Leap{way}Weight"), float(share))
+    })
+}
+
+/// A push up and along is a leap with its own timer. It sets the whole speed, so it needs the own
+/// speed of the bot, too.
+#[test]
+fn pushes_along_become_leaps() {
+    let fast = ["MaxSpeed=500", "MaxSpeed=1300"];
+    let files = convert_other_boost(fast, ["JumpVelocity=0", "", LEAP]);
+    files.assert_records(
+        "Box - A.bot",
+        &[
+            ("EnableLeap?", Value::Bool(true)),
+            ("LeapChance", float(1.0)),
+            ("LeapInterval", float(3.0)),
+            ("LeapRandomizeInterval", Value::Bool(false)),
+            ("LeapTowardsMovDir?", Value::Bool(true)),
+            ("LeapDistanceMin", float(1700.0)),
+            ("LeapDistanceMax", float(1700.0)),
+            ("Leap Z Boost Min", float(900.0)),
+            ("Leap Z Boost Max", float(900.0)),
+            ("EnableEvents?", Value::Bool(false)),
+            ("LifeTime?", Value::Bool(false)),
+        ],
+    );
+    files.assert_section(DASH, Outcome::Converted, "");
+    assert!(!loses_abilities(&files), "{}", files.report);
+}
+
+/// Without a key for a direction, a push leads to where the bot looks, and its own speed does not
+/// count.
+#[test]
+fn pushes_along_lead_ahead_without_keys() {
+    let files = convert_other_boost(NO_DODGE, ["", "", LEAP]);
+    files.assert_records("Box - A.bot", &[("LeapDistanceMax", float(400.0))]);
+    let ways = leaps_to("Forward");
+    let ways: Vec<_> = ways.iter().map(|it| (&*it.0, it.1.clone())).collect();
+    files.assert_records("Box - A.bot", &ways);
+}
+
+/// A leap starts with a normal jump 0.2 s before. Its speed up is lower by what that already did, so
+/// the bot gets as high as with its push.
+#[test]
+fn leaps_get_as_high_as_pushes() {
+    for (body, speed) in [
+        ("Gravity=3\nJumpVelocity=0", 2500.0),
+        ("Gravity=3\nJumpVelocity=100", 2500.0),
+        ("Gravity=3\nJumpVelocity=800", 2378.0127),
+        ("Gravity=1\nJumpVelocity=800", 2444.3438),
+    ] {
+        let files = convert_boost(["", body, ""], &format!("{LEAP}\nUpVelocity=2500"));
+        let speed = float(speed);
+        let records = ["Leap Z Boost Min", "Leap Z Boost Max"].map(|name| (name, speed.clone()));
+        files.assert_records("Box - A.bot", &records);
+    }
+}
+
+/// A bot that pushes itself at once and dies of its second push leaps once in each life. Otherwise,
+/// the leaps come after each pause, and each takes as much of its health as the push.
+#[test]
+fn pushes_that_hurt_end_a_life() {
+    let hurts = [
+        ("EventTrigger_1", text("ON LEAP")),
+        ("EventTriggered_1", text("UPDATE HEALTH")),
+        ("EventChance_1", float(1.0)),
+        ("EventPowerMin_1", float(-40.0)),
+        ("EventPowerMax_1", float(-40.0)),
+        ("EventsCount", float(1.0)),
+    ];
+    for (body, ability, interval, lifetime) in [
+        ("", "", 0.0, Some(2.0)),
+        ("", "ChargesOnSpawn=0", 2.0, None),
+        ("MaxHealth=81", "", 2.0, None),
+        ("HealthRegenPerSec=1", "", 2.0, None),
+    ] {
+        let body = format!("{SKEET}\n{body}");
+        let files = convert_boost(["", &body, ""], &format!("{SKEET_PUSH}\n{ability}"));
+        files.assert_records("Box - A.bot", &hurts);
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("LeapInterval", float(interval)),
+                ("LifeTime?", Value::Bool(lifetime.is_some())),
+                ("LifeTime", float(lifetime.unwrap_or(1.0))),
+            ],
+        );
+        let is_late = interval > 0.0 && ability.is_empty();
+        let late = reasons(&files, DASH).contains("comes after a whole pause");
+        assert_eq!(late, is_late, "{}", files.report);
+    }
+    let files = convert_boost(["", "InvincibleBots=true", ""], SKEET_PUSH);
+    files.assert_records("Box - A.bot", &[("EnableEvents?", Value::Bool(false))]);
+}
+
+/// A bot that keeps the same side for a whole run always leaps to it, even without a speed of its
+/// own. Otherwise, the side is the one that it has.
+#[test]
+fn leaps_keep_the_only_side() {
+    let keeps = "MinLRTimeChange=0.01\nMaxLRTimeChange=0.01\nLeftStrafeTimeMult=10000\n\
+                 RightStrafeTimeMult=10000";
+    let turns = "RightStrafeTimeMult=100";
+    for (dodge, side) in [
+        ("", Some("Right")),
+        ("InitialRightMovementState=Right", Some("Right")),
+        ("InitialRightMovementState=Left", Some("Left")),
+        ("InitialRightMovementState=Random", None),
+        ("ToggleForwardBack=true", None),
+        (turns, None),
+    ] {
+        let dodge = format!("{keeps}\n{dodge}");
+        let still = ["MaxSpeed=500", "MaxSpeed=0"];
+        let files = convert_other_boost(still, [SKEET, &dodge, SKEET_PUSH]);
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("LeapDistanceMax", float(480.0)),
+                ("LeapTowardsMovDir?", Value::Bool(side.is_none())),
+                ("EnableBotMovement?", Value::Bool(true)),
+            ],
+        );
+        if let Some(side) = side {
+            let ways = leaps_to(side);
+            let ways: Vec<_> = ways.iter().map(|it| (&*it.0, it.1.clone())).collect();
+            files.assert_records("Box - A.bot", &ways);
+        }
+    }
+}
+
+/// A push straight up that also works in the air is an event that does, too.
+#[test]
+fn pushes_up_in_the_air_become_events() {
+    let ability = "AIUseInAir=true\nNegateGravityForDuration=true\nChargeTimer=1";
+    let files = convert_boost(["", "Gravity=0.1", ""], ability);
+    let mut expected = timed_jump(900.0, [1.0, 1.0]);
+    expected[2].1 = text("JUMP (IN AIR)");
+    files.assert_records("Box - A.bot", &expected);
+    files.assert_records("Box - A.bot", &[("EnableLeap?", Value::Bool(false))]);
+    files.assert_section(DASH, Outcome::Converted, "");
+}
+
+/// The report says what a bot loses of its leaps.
+#[test]
+fn lost_parts_of_leaps_are_reported() {
+    let both = "ToggleForwardBack=true";
+    let jumps = "JumpVelocity=800";
+    for (body, dodge, ability, reason) in [
+        ("", "", "ChargesOnSpawn=1", "comes after a whole pause"),
+        ("", "", "AIMaxSelfHealth=99", "its limits for the distance"),
+        ("", both, "", "ahead or back and to a side"),
+        (jumps, "", "", "jumps shortly before"),
+        ("", "StrafeSwapMaxPause=0.5", "", "while it makes a pause"),
+        (
+            "",
+            "",
+            "NegateGravityForDuration=false",
+            "does not add to the speed up that it has",
+        ),
+    ] {
+        let body = format!("JumpVelocity=0\n{body}");
+        let files = convert_boost(["", &body, dodge], &format!("{LEAP}\n{ability}"));
+        files.assert_records("Box - A.bot", &[("EnableLeap?", Value::Bool(true))]);
+        files.assert_section(DASH, Outcome::Approximated, reason);
+        assert_eq!(
+            reasons(&files, DASH).matches("; ").count(),
+            0,
+            "{}",
+            files.report
+        );
+    }
+    let files = convert_boost(["", "", ""], "HealthRestore=-40");
+    files.assert_section(DASH, Outcome::Approximated, "do not change its health");
+}
+
+/// An ability that only works in the air, that leads along but not in the air or not along the keys,
+/// or that never pushes the bot up, stays lost.
 #[test]
 fn other_abilities_push_nothing_up() {
     for (bot, body, ability) in [
-        ("", "", "AIUseInAir=true"),
         ("", "", "AIUseOnGround=false"),
+        ("", "", "AIUseOnGround=false\nAIUseInAir=true"),
         ("", "", "MainVelocity=400"),
+        ("", "", "MainVelocity=-400\nAIUseInAir=true"),
+        (
+            "",
+            "",
+            "MainVelocity=400\nAIUseInAir=true\nMainVelocitySetToMovementKeys=false",
+        ),
+        ("", "Gravity=0", LEAP),
         ("", "", "UpVelocity=-900"),
         ("", "", "AIUseInCombat=false"),
         ("UseAbilityFrequency=0", "", ""),
         ("", "Gravity=0", ""),
     ] {
         let files = convert_boost([bot, body, ""], ability);
-        files.assert_records("Box - A.bot", &[("EnableEvents?", Value::Bool(false))]);
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("EnableEvents?", Value::Bool(false)),
+                ("EnableLeap?", Value::Bool(false)),
+            ],
+        );
         files.assert_section(
             DASH,
             Outcome::NotConverted,

@@ -138,6 +138,10 @@ pub enum Heading {
     Ahead,
     /// Away from where the bot looks.
     Back,
+    /// To the left of the bot.
+    Left,
+    /// To the right of the bot.
+    Right,
     /// Another way, or a random one of several.
     Other,
 }

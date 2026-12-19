@@ -70,6 +70,8 @@ impl Mood {
 pub(super) struct Ability {
     /// Most charges that it can have.
     charges: f64,
+    /// Charges of a new bot.
+    first: f64,
     /// Time until a charge is back.
     charge: f64,
     /// Time after a use in which it is not ready.
@@ -90,10 +92,10 @@ pub(super) struct Stock {
 }
 
 impl Stock {
-    /// Returns the stock of a new bot, with all charges.
+    /// Returns the stock of a new bot.
     pub(super) fn new(ability: &Ability) -> Self {
         Self {
-            charges: ability.charges,
+            charges: ability.first.min(ability.charges),
             next_try: -1.0,
             next_use: -1.0,
         }
@@ -152,6 +154,7 @@ impl Ability {
     pub(super) fn read(ability: &Settings) -> Self {
         Self {
             charges: number_or(ability, "MaxCharges", 1.0).max(1.0),
+            first: number_or(ability, "ChargesOnSpawn", 1.0),
             charge: number(ability, "ChargeTimer"),
             delay: number(ability, "DelayAfterUse"),
             block: number(ability, "AIReuseTimer"),
@@ -190,7 +193,7 @@ pub(super) fn number_or(settings: &Settings, key: &str, other: f64) -> f64 {
 }
 
 /// Tells whether a bot presses a key for a direction at all, whatever its speed is.
-fn has_keys(source: &Source, bot: &Settings) -> bool {
+pub(super) fn has_keys(source: &Source, bot: &Settings) -> bool {
     let names = list(bot, "DodgeProfileNames").into_iter();
     let mut patterns = names.filter_map(|name| source.find("Dodge Profile", name));
     let turns = |it: &Settings| {
@@ -294,6 +297,7 @@ fn tries_are_played() {
         };
         let ability = Ability {
             charges,
+            first: charges,
             charge,
             delay,
             block,

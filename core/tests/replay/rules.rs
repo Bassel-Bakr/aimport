@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::aimbeast;
-use super::flights::Flight;
+use super::flights::{Flight, Way};
 use super::space::{Vector, directions, length, sub, times};
 use super::world::{Dash, Heading, Person, Place, Projectile, Rest, Solid, Target, World};
 
@@ -444,22 +444,38 @@ fn judge_climb(target: &Target, other: &Target, before: &World) -> Option<Findin
     let old = climber.play(room);
     let new = other.climber.as_ref()?.play(room);
     let plain = climber.with_plain_jetpack().map(|it| it.play(room));
-    (!is_same_flight(old, new)).then(|| Finding {
+    let ways = [climber.way, other.climber.as_ref()?.way];
+    let goes_there = is_same_way(ways);
+    (!goes_there || !is_same_flight(old, new)).then(|| Finding {
         name: CLIMB,
         reason: plain
-            .is_some_and(|plain| is_same_flight(plain, new))
+            .is_some_and(|plain| goes_there && is_same_flight(plain, new))
             .then_some(PLAIN_JETPACK),
         detail: format!(
-            "{}: {new} instead of {old}{}",
+            "{}: {new} instead of {old}{}, along {:?}",
             target.name,
-            plain.map_or(String::new(), |it| format!(", with a plain jetpack {it}"))
+            plain.map_or(String::new(), |it| format!(", with a plain jetpack {it}")),
+            ways
         ),
     })
 }
 
+/// Tells whether the pushes of two bots lead to the same side and equally fast, or only up.
+fn is_same_way(ways: [Option<Way>; 2]) -> bool {
+    match ways {
+        [None, None] => true,
+        [Some(old), Some(new)] => old.heading == new.heading && is_near(old.speed, new.speed),
+        _ => false,
+    }
+}
+
+/// Tells whether two numbers that depend on chance are about the same.
+fn is_near(one: f64, other: f64) -> bool {
+    (one - other).abs() <= SAME_JUMPS * one.max(other)
+}
+
 /// Tells whether two bots leave the floor in the same way.
 fn is_same_flight(old: Flight, new: Flight) -> bool {
-    let is_near = |one: f64, other: f64| (one - other).abs() <= SAME_JUMPS * one.max(other);
     is_near(old.starts, new.starts)
         && is_near(old.speed, new.speed)
         && (old.on_floor - new.on_floor).abs() <= SAME_SHARE

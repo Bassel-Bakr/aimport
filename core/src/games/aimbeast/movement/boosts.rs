@@ -1,8 +1,9 @@
-//! Writes how a bot pushes itself up from the ground.
+//! Writes how a bot pushes itself up.
 //!
 //! An event with its own timer does that, so it does not matter how often the bot changes its
 //! movement profile. If the bot always lands after its pause is over, the event comes again and again
-//! at once, and only works on the ground.
+//! at once, and only works on the ground. A push that also leads along is a leap instead (see
+//! `bots/leaps.rs`), and only needs an event if it changes the health of the bot.
 //!
 //! After an event, a bot of the game cannot jump in the air, because only its own jump counts as the
 //! first one. So one with jumps in the air jumps itself right after each landing instead. From
@@ -20,6 +21,12 @@ pub(super) const TWO_TIMERS: f64 = 2.2;
 /// Names of an event that makes a bot jump on the ground when its timer ends.
 const TIMER: [&str; 2] = ["TIMER", "JUMP"];
 
+/// Names of an event that makes a bot jump when its timer ends, even in the air.
+const AIR_TIMER: [&str; 2] = ["TIMER", "JUMP (IN AIR)"];
+
+/// Names of an event that changes the health of a bot when it leaps.
+const LEAP: [&str; 2] = ["ON LEAP", "UPDATE HEALTH"];
+
 /// Reason for a bot whose jetpack cuts its push off.
 const SLOWED: &str = "its pushes up are not faster than its jetpack while that is on";
 
@@ -36,10 +43,14 @@ const ONE_SPEED: &str =
 /// Reason for a bot that cannot jump in the air after an event.
 const NO_AIR_JUMPS: &str = "it does not jump in the air after it has pushed itself up";
 
+/// Reason for a bot that gets or loses health with each push straight up.
+const NO_HEALTH: &str = "its pushes up do not change its health";
+
 /// Tells whether a push comes right after each landing, because the bot is in the air for longer
 /// than its pause. One with a jetpack only comes down now and then.
 fn is_ready_at_landing(boost: &Boost, movement: &Movement) -> bool {
-    movement.jetpack.is_some() || flight(boost, movement) >= boost.pause.mean()
+    let stays_up = movement.jetpack.is_some() || flight(boost, movement) >= boost.pause.mean();
+    stays_up && !boost.in_air
 }
 
 /// Returns how long a bot is in the air after a push if nothing else lifts it.
@@ -57,9 +68,18 @@ pub(super) fn jumped(bot: &Bot) -> Option<&Boost> {
     (stands && is_ready_at_landing(boost, movement)).then_some(boost)
 }
 
-/// Returns the event that pushes a bot up, if its own jumps do not stand for that.
+/// Returns the event that pushes a bot up, if its own jumps do not stand for that, or the one that
+/// changes its health when it leaps.
 pub(super) fn event(bot: &Bot) -> Option<NewEvent> {
     let boost = &bot.boost.as_ref()?.value;
+    if boost.along.is_some() {
+        return (boost.health != 0.0).then_some(NewEvent {
+            names: LEAP,
+            chance: 1.0,
+            power: Some(boost.health),
+            interval: None,
+        });
+    }
     let interval = if is_ready_at_landing(boost, &bot.character.movement) {
         Range::new(boost.delay.max, boost.delay.max)
     } else {
@@ -67,7 +87,7 @@ pub(super) fn event(bot: &Bot) -> Option<NewEvent> {
     };
     let [min, max] = [interval.min, interval.max].map(|time| time.max(SHORTEST_JUMP));
     jumped(bot).is_none().then(|| NewEvent {
-        names: TIMER,
+        names: if boost.in_air { AIR_TIMER } else { TIMER },
         chance: 1.0,
         power: Some(boost.speed),
         interval: Some(Range::new(min, max)),
@@ -98,7 +118,7 @@ pub(super) fn time_in_air(bot: &Bot) -> f64 {
     share.unwrap_or_default()
 }
 
-/// Returns what a bot loses of its pushes up.
+/// Returns what a bot loses of its pushes straight up.
 pub(in crate::games::aimbeast) fn losses(
     boost: &Boost,
     bot: &Bot,
@@ -112,9 +132,10 @@ pub(in crate::games::aimbeast) fn losses(
         (!boost.waits && !is_ready_at_landing(boost, movement), LATE),
         (stands && movement.jump_speed != boost.speed, ONE_SPEED),
         (
-            movement.jetpack.is_some() && flight(boost, movement) < boost.pause.mean(),
+            is_ready_at_landing(boost, movement) && flight(boost, movement) < boost.pause.mean(),
             EARLY,
         ),
+        (boost.health != 0.0, NO_HEALTH),
         (has_air_jumps && !stands, NO_AIR_JUMPS),
         (limit.is_some_and(|it| it.speed < boost.speed), SLOWED),
     ];

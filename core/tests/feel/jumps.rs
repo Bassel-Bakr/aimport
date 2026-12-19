@@ -98,8 +98,12 @@ pub fn per_minute(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
 }
 
 /// Returns the speed with which a bot pushes itself up from the ground, or 0 if it does not. In the
-/// files of an Aimbeast scenario, that is an event with a timer.
+/// files of an Aimbeast scenario, that is an event with a timer or a leap. The same event only lets a
+/// bot that floats fly up and down.
 pub fn push_speed(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
+    if bot.character.movement.floats() {
+        return 0.0;
+    }
     let Some(files) = files else {
         return bot.boost.as_ref().map_or(0.0, |boost| boost.value.speed);
     };
@@ -116,10 +120,16 @@ pub fn push_speed(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
     let names = ["EventTrigger", "EventTriggered"];
     let pushes = (1..=events as usize).filter(|slot| {
         let words = names.map(|name| text(&bot, &format!("{name}_{slot}")));
-        words == ["TIMER", "JUMP"].map(|word| Some(word.to_owned()))
+        let is_jump = |word: &String| ["JUMP", "JUMP (IN AIR)"].contains(&&**word);
+        words[0].as_deref() == Some("TIMER") && words[1].as_ref().is_some_and(is_jump)
     });
     let speeds = pushes.map(|slot| number(&bot, &format!("EventPowerMax_{slot}")));
-    speeds.fold(0.0, f64::max)
+    let leap = if number(&bot, "EnableLeap?") > 0.0 {
+        number(&bot, "Leap Z Boost Max")
+    } else {
+        0.0
+    };
+    speeds.fold(leap, f64::max)
 }
 
 /// Returns how often a KovaaKs bot presses its jump key so that it jumps.

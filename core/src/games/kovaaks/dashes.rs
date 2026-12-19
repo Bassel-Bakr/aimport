@@ -30,7 +30,7 @@ fn way(ability: &Settings) -> f64 {
 }
 
 /// Tells whether an ability follows the keys of the bot and not its view.
-fn is_along(ability: &Settings) -> bool {
+pub(super) fn is_along(ability: &Settings) -> bool {
     ability.flag("MainVelocitySetToMovementKeys")
 }
 
@@ -67,8 +67,8 @@ pub(super) fn hurts(ability: &Settings) -> bool {
     ability.flag("AIDamageReaction") && ignored.unwrap_or_default() < 1.0
 }
 
-/// Returns where a dash leads, if the bot moves along its keys or does not.
-fn heading(ability: &Settings, has_keys: bool) -> Heading {
+/// Returns where an ability leads, if the bot moves along its keys or does not.
+pub(super) fn heading(ability: &Settings, has_keys: bool) -> Heading {
     if is_along(ability) && has_keys {
         Heading::Moving
     } else if ability.signed("MainVelocity") < 0.0 {
@@ -141,10 +141,8 @@ pub(super) fn read(
         let works = |(key, is_there): &(&str, bool)| *is_there && ability.value.flag(key);
         is_dash(&ability.value, settings) && states.iter().any(works)
     });
-    let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
-    let has_keys = patterns.any(|it| it.has_direction() || it.distance.is_some());
     let dashes = abilities.into_iter().map(|ability| {
-        let dash = dash(&ability.value, settings, has_keys);
+        let dash = dash(&ability.value, settings, bot.has_direction());
         (ability, dash)
     });
     let dashes: Vec<_> = dashes.collect();

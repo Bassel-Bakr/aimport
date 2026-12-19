@@ -292,14 +292,16 @@ impl Bot {
         pattern.weight * pattern.time.map_or(1.0, |time| length(time) / usual)
     }
 
+    /// Tells whether the bot wants to move to a side, ahead or back with any of its patterns, even if
+    /// it has no speed for that.
+    pub fn has_direction(&self) -> bool {
+        let mut patterns = self.patterns.iter().map(|pattern| &pattern.value);
+        patterns.any(|pattern| pattern.has_direction() || pattern.distance.is_some())
+    }
+
     /// Tells whether the bot moves to a side, ahead or back with any of its patterns.
     pub fn moves_level(&self) -> bool {
-        let mut patterns = self.patterns.iter().map(|pattern| &pattern.value);
-        let moves = patterns.any(|pattern| {
-            let swings = [pattern.sideways, pattern.forward];
-            pattern.distance.is_some() || swings.iter().any(Option::is_some)
-        });
-        moves && self.character.movement.speed > 0.0
+        self.has_direction() && self.character.movement.speed > 0.0
     }
 
     /// Tells whether the bot jumps, uses a jetpack or flies up and down with any of its patterns, or
@@ -316,18 +318,32 @@ impl Bot {
     }
 }
 
-/// A push that a bot gives itself again and again, but only while it stands on the ground. It then
-/// falls as after a jump.
+/// A push that a bot gives itself again and again. It then falls as after a jump.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Boost {
     /// Speed up right after it.
     pub speed: f64,
-    /// Time from one push to the next if the bot has landed by then.
+    /// Where it leads besides up, if it does.
+    pub along: Option<Along>,
+    /// Whether it also comes in the air, and not only while the bot stands on the ground.
+    pub in_air: bool,
+    /// Health that it gives the bot, which is negative if it takes some.
+    pub health: f64,
+    /// Time from one push to the next if the bot has landed by then, or if that does not matter.
     pub pause: Range,
     /// Time from a landing to the next push if the pause is over by then.
     pub delay: Range,
     /// Whether the bot waits for the pause before its first push, each time that it appears.
     pub waits: bool,
+}
+
+/// The level part of a push that a bot gives itself.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Along {
+    /// Where it leads.
+    pub heading: Heading,
+    /// Speed that it adds to the own one of the bot.
+    pub speed: f64,
 }
 
 /// A fast and even move that a bot makes again and again, whatever else it does.
@@ -345,16 +361,19 @@ pub struct Dash {
     pub waits: bool,
 }
 
-/// Where a dash leads. It is always level.
+/// Where a dash leads, or a push that a bot gives itself. It is always level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Heading {
-    /// The way that the bot moves with its patterns at the start of the dash, or ahead if it makes a
-    /// pause.
+    /// The way that the bot moves with its patterns at that moment, or ahead if it makes a pause.
     Moving,
     /// The way that the bot looks.
     Ahead,
     /// Away from where the bot looks.
     Back,
+    /// To its left.
+    Left,
+    /// To its right.
+    Right,
 }
 
 /// Pushes that a bot gives the others near it again and again.
@@ -405,6 +424,12 @@ impl Pattern {
     /// Tells whether the bot moves to the sides, or ahead and back.
     pub fn has_direction(&self) -> bool {
         self.sideways.is_some() || self.forward.is_some()
+    }
+
+    /// Tells whether the bot sometimes moves in no direction.
+    pub fn stands_still(&self) -> bool {
+        let mut swings = [self.sideways, self.forward].into_iter().flatten();
+        !swings.any(|swing| swing.pause.max == 0.0)
     }
 
     /// Returns the movement in the two directions between which a change turns the bot around, if

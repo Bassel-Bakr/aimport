@@ -31,15 +31,9 @@ pub struct Known {
 pub static TO_AIMBEAST: Limits = Limits {
     known: &[
         Known {
-            cause: "bots of Aimbeast do not push themselves up in the air or along yet",
+            cause: "jumps that last about as long as a movement profile are rarer in Aimbeast",
             findings: &[CLIMB],
-            scenarios: &[
-                "LDDH Fixed",
-                "LDDH Slow",
-                "Skeet Tracking",
-                "Skeet Tracking 45s",
-                "Skeet Tracking Goated",
-            ],
+            scenarios: &["LDDH Fixed", "LDDH Slow"],
         },
         Known {
             cause: "a jetpack works as with the most common movement profile with all of them",

@@ -23,6 +23,7 @@ use pushes::{Effect, Pushes};
 mod blinks;
 mod hits;
 pub(super) mod knockback;
+mod leaps;
 mod pushes;
 pub(super) mod read;
 pub(super) mod slowing;
@@ -278,6 +279,11 @@ fn write_bot(
         &mut reasons,
     )?);
     records.extend(pushes.records);
+    let leap = bot.value.boost.as_ref();
+    let leap = leap.and_then(|boost| Some((&boost.value, boost.value.along?)));
+    records.extend(leap.map_or(Vec::new(), |(boost, along)| {
+        leaps::records(boost, along, character)
+    }));
     let dash = bot.value.dash.as_ref();
     records.extend(dash.map_or(Vec::new(), |dash| blinks::records(&dash.value)));
     if !bot.value.scores {
@@ -286,7 +292,10 @@ fn write_bot(
     let name = parts.add(&BOT, name, &BOT_RECORDS, records)?;
     let target = format!("{name}.{}", BOT.extension);
     if let Some(boost) = &bot.value.boost {
-        let losses: Vec<_> = movement::boost_losses(&boost.value, &bot.value).collect();
+        let losses: Vec<_> = match leap {
+            Some((boost, along)) => leaps::losses(boost, along, &bot.value).collect(),
+            None => movement::boost_losses(&boost.value, &bot.value).collect(),
+        };
         report.add_value(boost, Some(target.clone()), &losses);
     }
     if let Some(dash) = dash {

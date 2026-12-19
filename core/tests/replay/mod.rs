@@ -19,6 +19,7 @@ mod habits;
 mod keys;
 pub mod known;
 mod kovaaks;
+mod leaps;
 pub mod rules;
 mod shapes;
 mod space;

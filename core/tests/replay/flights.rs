@@ -8,6 +8,7 @@ use super::dashes::Draws;
 use super::habits::{RUN, STEP, Stage};
 use super::keys::Keys;
 use super::tries::Tries;
+use super::world::Heading;
 
 /// Time in seconds of a frame.
 pub(super) const FRAME: f64 = 1.0 / 120.0;
@@ -72,6 +73,18 @@ impl Body {
 pub(super) trait Pilot {
     /// Returns the speed up that the bot has in the next frame, before gravity changes it.
     fn steer(&mut self, now: f64, body: &Body, draws: &mut Draws) -> f64;
+
+    /// Tells whether the bot has just died of something that it did itself.
+    fn is_dead(&self) -> bool;
+}
+
+/// Where a push of a bot leads besides up.
+#[derive(Debug, Clone, Copy)]
+pub struct Way {
+    /// Its direction.
+    pub heading: Heading,
+    /// The level speed of the bot right after it.
+    pub speed: f64,
 }
 
 /// What lifts a bot in one of the games.
@@ -94,6 +107,8 @@ pub struct Climber {
     pub(super) engine: Engine,
     /// Whether an ability of its own pushes it up again and again.
     pub(super) pushes_itself: bool,
+    /// Where its pushes lead, if they are not only up.
+    pub way: Option<Way>,
 }
 
 /// How a bot leaves the floor.
@@ -101,7 +116,7 @@ pub struct Climber {
 pub struct Flight {
     /// How often it does in a minute.
     pub starts: f64,
-    /// Its mean speed up when it does.
+    /// Its mean highest speed up each time until it is back.
     pub speed: f64,
     /// Share of its time on the floor.
     pub on_floor: f64,
@@ -184,22 +199,28 @@ impl Climber {
         heights
     }
 
-    /// Plays the bot in a room with this height until it has left the floor often enough.
+    /// Plays the bot in a room with this height until it has left the floor often enough. Each time
+    /// that it dies, it appears anew at once.
     pub fn play(&self, room: f64) -> Flight {
-        let mut pilot = self.pilot();
-        let mut body = Body {
+        let new_body = || Body {
             height: 0.0,
             speed: 0.0,
             is_down: true,
             has_landed: false,
             room,
         };
+        let (mut pilot, mut body) = (self.pilot(), new_body());
         let mut draws = Draws(0);
         let pull = self.gravity * GRAVITY * FRAME;
         let [mut frames, mut starts, mut speeds, mut down, mut heights] = [0.0; 5];
+        let [mut birth, mut highest] = [0.0; 2];
         while starts < ENOUGH && frames * FRAME < if starts > 0.0 { LONGEST } else { QUIET } {
-            let speed = pilot.steer(frames * FRAME, &body, &mut draws);
+            let speed = pilot.steer((frames - birth) * FRAME, &body, &mut draws);
             frames += 1.0;
+            if pilot.is_dead() {
+                (pilot, body, birth) = (self.pilot(), new_body(), frames);
+                continue;
+            }
             body.has_landed = false;
             if body.is_down && speed <= pull {
                 down += 1.0;
@@ -207,8 +228,10 @@ impl Climber {
             }
             if body.is_down {
                 starts += 1.0;
-                speeds += speed;
+                highest = 0.0;
             }
+            speeds += (speed - highest).max(0.0);
+            highest = speed.max(highest);
             body.fly(speed - pull, self.fall_speed);
             heights += body.height;
         }

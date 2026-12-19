@@ -28,12 +28,26 @@ const NO_SIDE_PUSHES: &str = "it pushes other bots to the side, which no Aimbeas
 /// Reason for a bot whose jetpack does the work of the pushes.
 const BY_JETPACK: &str = "its jetpack keeps it off the floor and the ceiling instead of the pushes of other bots, so it moves a bit differently there";
 
+/// Reason for a bot whose fall changes, too, so that it moves more like with the pushes.
+const OTHER_FALL: &str = "its gravity and the highest speed of its fall are chosen so that it moves like with those pushes";
+
 /// What the pushes of all bots mean for one that is kept.
+#[derive(Default)]
 pub(super) struct Effect {
     /// Records for what its jetpack does instead.
     pub records: Vec<NamedValue>,
     /// What is lost or differs.
     pub reasons: Vec<&'static str>,
+}
+
+impl Effect {
+    /// Takes the records of a jetpack that does the work of the pushes.
+    fn by_jetpack(records: Vec<NamedValue>) -> Self {
+        Self {
+            records,
+            reasons: vec![BY_JETPACK],
+        }
+    }
 }
 
 /// How far the jetpack starts from [`Zone::middle`] towards the place where a falling bot turns around
@@ -156,12 +170,10 @@ impl<'a> Pushes<'a> {
 
     /// Returns what all pushes mean for one of the bots that are kept.
     pub fn effect(&self, bot: &BotKind, kept: &[&BotKind]) -> Effect {
-        let mut reasons: Vec<_> = self.losses(bot, kept).collect();
-        let records = self.jetpack_records(bot);
-        reasons.extend(records.as_ref().map(|_| BY_JETPACK));
+        let Effect { records, reasons } = self.jetpack_effect(bot).unwrap_or_default();
         Effect {
-            records: records.unwrap_or_default(),
-            reasons,
+            records,
+            reasons: self.losses(bot, kept).chain(reasons).collect(),
         }
     }
 
@@ -193,10 +205,10 @@ impl<'a> Pushes<'a> {
         falls && vertical.any(|push| !has_jetpack || self.zone(pusher, push, target).is_none())
     }
 
-    /// Returns the records of the jetpack of a bot that does the work of the pushes, if any reach
-    /// the bot. It starts close to the floor, and stops close to the ceiling. Without a [`Fall`] to
-    /// compare, both distances are the [`Zone::middle`], and nothing is tuned.
-    fn jetpack_records(&self, target: &BotKind) -> Option<Vec<NamedValue>> {
+    /// Returns what the jetpack of a bot does instead of the pushes, if any reach the bot. It starts
+    /// close to the floor, and stops close to the ceiling. Without a [`Fall`] to compare, both
+    /// distances are the [`Zone::middle`], and nothing is tuned.
+    fn jetpack_effect(&self, target: &BotKind) -> Option<Effect> {
         let bot = &target.profile.as_ref()?.value;
         let (jetpack, jumps) = used_jetpack(bot)?;
         let zones = [1.0, -1.0].map(|way| self.joined_zone(target, way));
@@ -207,7 +219,7 @@ impl<'a> Pushes<'a> {
         let movement = &bot.character.movement;
         let Some(fall) = Fall::new(movement, jetpack, jumps.share(), room) else {
             let clearances = zones.map(|zone| zone.middle(jetpack.acceleration));
-            return Some(clearance_records(clearances));
+            return Some(Effect::by_jetpack(clearance_records(clearances)));
         };
         let clearances = [fall.floor(zones), fall.ceiling(zones[1])];
         let pushed = Pushed {
@@ -218,26 +230,22 @@ impl<'a> Pushes<'a> {
             start: self.place(target)?.z - room.ground?,
             zones,
         };
-        let tuned = self.tuned_records(&pushed, jumps, clearances);
-        Some(tuned.unwrap_or_else(|| clearance_records(clearances)))
+        let tuned = self.tuned_effect(&pushed, jumps, clearances);
+        Some(tuned.unwrap_or_else(|| Effect::by_jetpack(clearance_records(clearances))))
     }
 
     /// Searches for better settings of a jetpack than those of its bot with two clearances, and
-    /// returns the records if there are any. The fall only changes if nothing else depends on it.
-    fn tuned_records(
-        &self,
-        pushed: &Pushed,
-        jumps: Jumps,
-        clearances: [f64; 2],
-    ) -> Option<Vec<NamedValue>> {
+    /// returns what they do if there are any. The fall only changes if nothing else depends on it.
+    fn tuned_effect(&self, pushed: &Pushed, jumps: Jumps, clearances: [f64; 2]) -> Option<Effect> {
         let keeps_fall = leaves_floor(pushed.bot) || knockback::is_moved(pushed.bot, self.model);
         let formula = Settings::new(pushed, Rhythm::new(jumps), clearances);
         let settings = tuning::tune(pushed, formula, keeps_fall, self.effort)?;
-        let mut records = settings.jetpack_records();
+        let mut effect = Effect::by_jetpack(settings.jetpack_records());
         if !keeps_fall {
-            records.extend(settings.fall_records());
+            effect.records.extend(settings.fall_records());
+            effect.reasons.push(OTHER_FALL);
         }
-        Some(records)
+        Some(effect)
     }
 
     /// Returns the zone of all pushes that a bot gets, upwards if the way is 1 and downwards if

@@ -518,6 +518,53 @@ fn other_pushes_up_are_noticed() {
     );
 }
 
+/// Returns the small scenario with bots that push themselves up and along their keys, also in the
+/// air. The push has more settings, and the bots keep each side for this time.
+fn with_leap(push: &str, time: f64) -> String {
+    let along = format!(
+        "MainVelocity=400\nMainVelocitySetToMovementKeys=true\nNegateGravityForDuration=true\n{push}"
+    );
+    let sides =
+        format!("Name=Ways\nToggleLeftRight=true\nMinLRTimeChange={time}\nMaxLRTimeChange={time}");
+    let text = with_boost(1.0, "JumpVelocity=0").replace("MainVelocity=0", &along);
+    let text = text.replace("AIUseInAir=false", "AIUseInAir=true");
+    text.replace(
+        "[Dodge Profile]\nName=Ways",
+        &format!("[Dodge Profile]\n{sides}"),
+    )
+}
+
+/// Every mistake in the time, the speed and the direction of the leaps is noticed, and so is a wrong
+/// end of a life that they end.
+#[test]
+fn other_leaps_are_noticed() {
+    assert_noticed(
+        &with_leap("ChargesOnSpawn=0", 0.5),
+        &BOT,
+        &[
+            ("EnableLeap?", Value::Bool(false)),
+            ("LeapOnHit?", Value::Bool(true)),
+            ("LeapChance", Value::Float(0.3)),
+            ("LeapInterval", Value::Float(1.0)),
+            ("Leap Z Boost Min", Value::Float(300.0)),
+            ("LeapDistanceMin", Value::Float(100.0)),
+            ("LeapTowardsMovDir?", Value::Bool(false)),
+        ],
+    );
+    assert_noticed(
+        &with_leap("ChargesOnSpawn=1\nHealthRestore=-60", 100.0),
+        &BOT,
+        &[
+            ("LeapInterval", Value::Float(1.0)),
+            ("LeapLeftWeight", Value::Float(1.0)),
+            ("LifeTime?", Value::Bool(false)),
+            ("LifeTime", Value::Float(1.0)),
+            ("EventPowerMin_1", Value::Float(-200.0)),
+            ("EventTriggered_1", Value::Str("DESTROY".into())),
+        ],
+    );
+}
+
 /// A jetpack of KovaaKs runs out of fuel, so a bot with one leaves the floor in another way. That is
 /// only fine as long as nothing else differs.
 #[test]

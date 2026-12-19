@@ -4,13 +4,14 @@
 //! Its movement profile tries to jump after each whole timer, which starts anew with each profile.
 //! The first jump only works on the ground, and the others until the count is used up. From version
 //! 2.2 on, a profile has another timer for those in the air, and each landing starts the one for the
-//! ground anew. Events have their own timers, which no profile changes. Both set the speed up, and a
-//! jetpack adds to it.
+//! ground anew. Events have their own timers, which no profile changes, and so have leaps. All set the
+//! speed up, and a jetpack adds to it.
 
 use super::aimbeast::Records;
 use super::dashes::Draws;
 use super::flights::{Body, Climber, Engine, FASTEST_FALL, FRAME, Pilot};
 use super::keys::choose;
+use super::leaps::{self, Clock, Leap, Step};
 
 /// Longest time without another one, for what never happens.
 const NEVER: f64 = f64::INFINITY;
@@ -31,8 +32,14 @@ pub struct Tries {
     changes: bool,
     /// Whether they follow each other in their order.
     in_order: bool,
-    /// Its events that make it jump.
+    /// Its events that make it jump or hurt it.
     events: Vec<Event>,
+    /// How it leaps, if it does.
+    leap: Option<Leap>,
+    /// Its health, which is endless if nothing hurts it.
+    health: f64,
+    /// Time until it disappears.
+    lifetime: f64,
     /// Its jetpack, if it has one.
     jetpack: Option<Jetpack>,
 }
@@ -57,19 +64,32 @@ struct Profile {
     count: f64,
 }
 
-/// An event that makes a bot jump.
+/// What an event does to a bot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Effect {
+    /// It jumps, but only on the ground.
+    Jump,
+    /// It jumps, even in the air.
+    AirJump,
+    /// Its health changes.
+    Health,
+    /// It disappears.
+    Destroy,
+}
+
+/// An event of a bot.
 #[derive(Debug, Clone)]
 struct Event {
     /// What starts it.
     trigger: String,
-    /// Whether it also works in the air.
-    in_air: bool,
+    /// What it does.
+    effect: Effect,
     /// Share of the times in which it does.
     chance: f64,
     /// Shortest and longest time between two of them, if a timer starts it.
     interval: [f64; 2],
-    /// Lowest and highest speed up.
-    speed: [f64; 2],
+    /// Lowest and highest speed up, or change of the health.
+    power: [f64; 2],
 }
 
 /// A jetpack.
@@ -102,7 +122,7 @@ fn range(records: &Records, switch: &str, [min, max]: [&str; 2]) -> [f64; 2] {
     [min, if records.flag(switch) { max } else { min }]
 }
 
-/// Reads the events of a bot that make it jump.
+/// Reads the events of a bot that make it jump or hurt it.
 fn events(bot: &Records) -> Vec<Event> {
     let count = if bot.flag("EnableEvents?") {
         bot.number("EventsCount", 0.0) as usize
@@ -110,14 +130,16 @@ fn events(bot: &Records) -> Vec<Event> {
         0
     };
     let events = (1..=count).filter_map(|slot| {
-        let in_air = match bot.text(&format!("EventTriggered_{slot}")).as_str() {
-            "JUMP" => false,
-            "JUMP (IN AIR)" => true,
+        let effect = match bot.text(&format!("EventTriggered_{slot}")).as_str() {
+            "JUMP" => Effect::Jump,
+            "JUMP (IN AIR)" => Effect::AirJump,
+            "UPDATE HEALTH" => Effect::Health,
+            "DESTROY" => Effect::Destroy,
             _ => return None,
         };
         Some(Event {
             trigger: bot.text(&format!("EventTrigger_{slot}")),
-            in_air,
+            effect,
             chance: bot.number(&format!("EventChance_{slot}"), 0.0),
             interval: range(
                 bot,
@@ -127,7 +149,7 @@ fn events(bot: &Records) -> Vec<Event> {
                     &format!("EventIntervalMax_{slot}"),
                 ],
             ),
-            speed: range(
+            power: range(
                 bot,
                 &format!("EventIsRandomized_{slot}?"),
                 [
@@ -214,6 +236,17 @@ pub(super) fn read(bot: &Records, find: impl Fn(&str) -> Option<Records>) -> Opt
         changes: bot.flag("SwapMovementProfiles?"),
         in_order: bot.flag("CycleMovementProfiles?"),
         events: events(bot),
+        leap: leaps::read(bot),
+        health: if bot.flag("Invincible?") {
+            NEVER
+        } else {
+            bot.number("Health", 0.0)
+        },
+        lifetime: if bot.flag("LifeTime?") {
+            bot.number("LifeTime", NEVER)
+        } else {
+            NEVER
+        },
         jetpack: jetpack(bot),
     };
     Some(Climber {
@@ -223,6 +256,7 @@ pub(super) fn read(bot: &Records, find: impl Fn(&str) -> Option<Records>) -> Opt
         } else {
             FASTEST_FALL
         },
+        way: tries.leap.as_ref().map(|it| it.way),
         engine: Engine::Tries(tries),
         pushes_itself: false,
     })
@@ -244,6 +278,10 @@ pub struct Timers<'a> {
     jumps: f64,
     /// When each event comes whose timer starts it.
     next_events: Vec<f64>,
+    /// When it leaps.
+    clock: Clock,
+    /// Health that is left.
+    health: f64,
     /// Acceleration of its jetpack since its last start, if it is on.
     force: Option<f64>,
     /// When that tries to start.
@@ -268,6 +306,8 @@ impl Tries {
             next_jump: NEVER,
             jumps: 0.0,
             next_events: Vec::new(),
+            clock: Clock::new(None, &mut Draws(0)),
+            health: self.health,
             force: None,
             next_start: NEVER,
             next_stop: NEVER,
@@ -284,6 +324,7 @@ impl Timers<'_> {
             _ => NEVER,
         });
         self.next_events = next.collect();
+        self.clock = Clock::new(self.tries.leap.as_ref(), draws);
         let jetpack = self.tries.jetpack.as_ref();
         self.next_start = jetpack.map_or(NEVER, |it| draws.between(it.interval));
         self.is_new = false;
@@ -325,10 +366,23 @@ impl Timers<'_> {
     }
 
     /// Returns the speed that the events of a kind lead to, if one works.
-    fn happen(&self, trigger: &str, body: &Body, draws: &mut Draws) -> Option<f64> {
+    fn happen(&mut self, trigger: &str, body: &Body, draws: &mut Draws) -> Option<f64> {
         let events = self.tries.events.iter();
         let events = events.filter(|it| it.trigger == trigger);
-        events.fold(None, |speed, it| it.speed(body, draws).or(speed))
+        events.fold(None, |speed, it| {
+            it.act(&mut self.health, body, draws).or(speed)
+        })
+    }
+
+    /// Returns the speed after the part of a leap that comes now, if it changes that.
+    fn leap(&mut self, now: f64, body: &Body, draws: &mut Draws) -> Option<f64> {
+        match self.clock.step(self.tries.leap.as_ref()?, now, draws)? {
+            Step::Jump => (body.is_down && self.tries.jump > 0.0).then_some(self.tries.jump),
+            Step::Launch(speed) => {
+                self.happen("ON LEAP", body, draws);
+                Some(speed)
+            }
+        }
     }
 
     /// Returns the speed of a jump of the movement profile, if it is time for a try that works.
@@ -367,7 +421,7 @@ impl Timers<'_> {
         for (next, event) in self.next_events.iter_mut().zip(&self.tries.events) {
             if now >= *next {
                 *next = now + draws.between(event.interval).max(FRAME);
-                speed = event.speed(body, draws).or(speed);
+                speed = event.act(&mut self.health, body, draws).or(speed);
             }
         }
         speed
@@ -434,10 +488,18 @@ impl Timers<'_> {
 }
 
 impl Event {
-    /// Returns the speed up that the event leads to, if it works.
-    fn speed(&self, body: &Body, draws: &mut Draws) -> Option<f64> {
-        let works = draws.next() < self.chance && (self.in_air || body.is_down);
-        works.then(|| draws.between(self.speed))
+    /// Lets the event happen by its chance, and returns the speed up that it leads to, if any.
+    fn act(&self, health: &mut f64, body: &Body, draws: &mut Draws) -> Option<f64> {
+        if draws.next() >= self.chance || self.effect == Effect::Jump && !body.is_down {
+            return None;
+        }
+        let power = draws.between(self.power);
+        match self.effect {
+            Effect::Jump | Effect::AirJump => return Some(power),
+            Effect::Health => *health += power,
+            Effect::Destroy => *health = 0.0,
+        }
+        None
     }
 }
 
@@ -458,7 +520,15 @@ impl Pilot for Timers<'_> {
         }
         let jump = self.jump(now, body, draws);
         let event = self.ring(now, body, draws);
-        let speed = event.or(jump).or(speed).unwrap_or(body.speed);
+        let leap = self.leap(now, body, draws);
+        let speed = leap.or(event).or(jump).or(speed).unwrap_or(body.speed);
+        if now >= self.tries.lifetime {
+            self.health = 0.0;
+        }
         self.thrust(now, body, draws, speed)
+    }
+
+    fn is_dead(&self) -> bool {
+        self.health <= 0.0
     }
 }

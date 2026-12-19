@@ -6,9 +6,10 @@
 //! time after each jump (`FUN_14120cbf0`, `FUN_14120cfc0`). An ability without a duration sets the
 //! speed once (`FUN_1411debe0`).
 
-use super::dashes::{Ability, Draws, Mood, Stock, Wish, abilities, number_or};
-use super::flights::{Body, Climber, Engine, FASTEST_FALL, FRAME, Pilot};
+use super::dashes::{Ability, Draws, Mood, Stock, Wish, abilities, has_keys, number_or};
+use super::flights::{Body, Climber, Engine, FASTEST_FALL, FRAME, Pilot, Way};
 use super::kovaaks::{Settings, Source, flag, floats, list, number};
+use super::world::Heading;
 
 /// Fuel in seconds of a jetpack right after it has run dry.
 const DRY: f64 = -0.25;
@@ -36,6 +37,8 @@ pub struct Keys {
     wish: Wish,
     /// The abilities that push it up.
     pushes: Vec<Push>,
+    /// Its health, which is endless if nothing hurts it.
+    health: f64,
 }
 
 /// A jetpack.
@@ -84,6 +87,8 @@ struct Push {
     places: [bool; 2],
     /// Whether it first takes the speed up or down away.
     stops: bool,
+    /// Health that it takes, which is negative if it gives some back.
+    cost: f64,
 }
 
 /// Reads the time that a bot keeps a dodge profile, which may have its own.
@@ -143,8 +148,53 @@ fn pushes(source: &Source, character: &Settings) -> Vec<Push> {
         speed: number(it, "UpVelocity"),
         places: ["AIUseOnGround", "AIUseInAir"].map(|key| flag(it, key)),
         stops: flag(it, "NegateGravityForDuration"),
+        cost: -number(it, "HealthRestore"),
     });
     found.collect()
+}
+
+/// Returns the side to which a bot always moves, if its only dodge profile keeps the first one for a
+/// whole run.
+fn only_side(source: &Source, bot: &Settings) -> Option<Heading> {
+    let [name] = list(bot, "DodgeProfileNames")[..] else {
+        return None;
+    };
+    let dodge = source.find("Dodge Profile", name)?;
+    let (side, factor) = match dodge.get("InitialRightMovementState").map(String::as_str) {
+        Some("Random") => return None,
+        Some("Left") => (Heading::Left, "LeftStrafeTimeMult"),
+        _ => (Heading::Right, "RightStrafeTimeMult"),
+    };
+    let time = number(dodge, "MinLRTimeChange") * number_or(dodge, factor, 1.0);
+    let is_level = flag(dodge, "ToggleLeftRight") && !flag(dodge, "ToggleForwardBack");
+    let keeps_distance = number_or(dodge, "MaxTargetDistance", 0.0) < 10_000.0;
+    let is_always = time >= number_or(&source.top, "Timelimit", 60.0);
+    (is_level && !keeps_distance && is_always).then_some(side)
+}
+
+/// Returns where a push leads besides up. It adds to the speed of the bot, if both go the same way
+/// (`FUN_1411debe0`, `FUN_1411deca0`).
+fn way(source: &Source, bot: &Settings, character: &Settings) -> Option<Way> {
+    let push = abilities(source, character)
+        .find(|it| number(it, "AbilityDuration") == 0.0 && number(it, "UpVelocity") > 0.0)?;
+    let speed = number(push, "MainVelocity");
+    let is_along = flag(push, "MainVelocitySetToMovementKeys") && has_keys(source, bot);
+    let way = if is_along {
+        Way {
+            heading: only_side(source, bot).unwrap_or(Heading::Moving),
+            speed: speed + number(character, "MaxSpeed"),
+        }
+    } else {
+        Way {
+            heading: if speed > 0.0 {
+                Heading::Ahead
+            } else {
+                Heading::Back
+            },
+            speed: speed.abs(),
+        }
+    };
+    (speed != 0.0).then_some(way)
 }
 
 /// Reads what moves a bot up and down, or none if nothing pulls it down.
@@ -177,6 +227,11 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Option<Cli
             && !flag(bot, "RandomizeDodgeProfiles"),
         wish,
         pushes,
+        health: if flag(character, "InvincibleBots") || flag(&source.top, "InvincibleBots") {
+            f64::INFINITY
+        } else {
+            number(character, "MaxHealth")
+        },
     };
     let fall_speed = number(character, "TerminalVelocity");
     Some(Climber {
@@ -188,6 +243,7 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Option<Cli
         },
         engine: Engine::Keys(keys),
         pushes_itself,
+        way: way(source, bot, character),
     })
 }
 
@@ -232,6 +288,8 @@ pub struct Hand<'a> {
     next_try: f64,
     /// Which of them are ready.
     stocks: Vec<Stock>,
+    /// Health that is left.
+    health: f64,
 }
 
 impl Keys {
@@ -283,6 +341,7 @@ impl Keys {
                 .iter()
                 .map(|it| Stock::new(&it.ability))
                 .collect(),
+            health: self.health,
         }
     }
 }
@@ -401,6 +460,7 @@ impl Hand<'_> {
         for (stock, push) in pushes {
             let works = push.places[usize::from(!body.is_down)];
             if wants && works && stock.is_used(&push.ability, now) {
+                self.health = (self.health - push.cost).min(self.keys.health);
                 let own = if push.stops { 0.0 } else { 2.0 * body.speed };
                 speed = Some(own + push.speed);
             }
@@ -418,5 +478,9 @@ impl Pilot for Hand<'_> {
         }
         let push = self.push(now, body, draws);
         self.thrust(now, body, push.or(jump).unwrap_or(body.speed))
+    }
+
+    fn is_dead(&self) -> bool {
+        self.health <= 0.0
     }
 }

@@ -12,9 +12,9 @@ use super::read::split_extension;
 use super::rise::Rise;
 use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes};
 use crate::model::profiles::{
-    AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, Flight, Head, Held,
-    Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push,
-    Range, Reaction, Recoil, Shape, Slowdown, Spread, Swing, Weapon,
+    AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, Flight, Head,
+    Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player,
+    Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Swing, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -371,8 +371,11 @@ impl<'a> Profiles<'a> {
         let invincible = top.sourced(top.flag(key) || body.value.flag(key), &[key]);
         let mut character = character(body_name, &body.value, invincible.value);
         let abilities = self.movement_abilities(&found, &body.value);
-        let needs_keys = dashes::needs_keys(&abilities, profile);
+        let needs_keys = dashes::needs_keys(&abilities, profile)
+            || !character.movement.floats() && boosts::needs_keys(&abilities, profile);
         let patterns = self.patterns(&found, &body.value, &mut character, needs_keys);
+        let run = top.number("Timelimit").unwrap_or_default();
+        let side = self.only_side(&patterns, &found.sources, run);
         let is_mate = is_mate(top, self, name);
         let teams = ["PlayerTeam", "BotTeams"];
         let teams = top.sourced((), if is_mate { &teams } else { &[] });
@@ -393,7 +396,7 @@ impl<'a> Profiles<'a> {
             dash: None,
             scores,
         };
-        bot.boost = boosts::read(&abilities, profile, &bot);
+        bot.boost = boosts::read(&abilities, profile, &bot, side);
         bot.dash = dashes::read(abilities, profile, &bot);
         let shooting = shoots.then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
@@ -434,6 +437,29 @@ impl<'a> Profiles<'a> {
         });
         let abilities = abilities.map(|(name, _)| self.find(&DASH, name, &bot.sources));
         abilities.collect()
+    }
+
+    /// Returns the side to which a bot moves for a whole run, if its only movement pattern always
+    /// starts with the same one and keeps it for that long.
+    fn only_side(
+        &self,
+        patterns: &[Sourced<Pattern>],
+        named_by: &[String],
+        run: f64,
+    ) -> Option<Heading> {
+        let [pattern] = patterns else {
+            return None;
+        };
+        let pattern = &pattern.value;
+        let turns = pattern.forward.is_some() || pattern.distance.is_some();
+        let swing = pattern.sideways.filter(|_| !turns)?;
+        let profile = self.find(&DODGE, &pattern.name, named_by).value;
+        let (side, time) = match profile.text("InitialRightMovementState") {
+            "Random" => return None,
+            "Left" => (Heading::Left, swing.there),
+            _ => (Heading::Right, swing.back),
+        };
+        (time.min >= run).then_some(side)
     }
 
     /// Reads the movement patterns of a bot, or none if it neither moves nor crouches, unless
