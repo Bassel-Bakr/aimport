@@ -313,8 +313,8 @@ from its pad centre (confirmed). Meaning of the rest is name-inferred.
   `SpawnGroup` (0..8), `ShowLaser`, `LaserAlpha`, `LaserRgb`/`LaserRGB`, `CharacterProfile`,
   ability usage: `AbilityUseTimer`, `UseAbilityFrequency`, `UseAbilityFreqMinTime`/`MaxTime`.
   `NoAiming=true` bots never fire at the player (used by target bots in clicking/tracking;
-  name/usage-inferred); `NoDodging=true` freezes movement; `Untargetable=true` excludes the bot from
-  the player's target scoring (used by "knocker"/helper bots, see example 4); `StandStillUntilHurt`,
+  name/usage-inferred); `NoDodging=true` freezes movement; `Untargetable=true` only keeps
+  other bots from choosing the bot as their target (porting-followup.md, C-020); `StandStillUntilHurt`,
   `SeeThroughWalls`, `ShowLaser` name-inferred.
 - Bot Rotation Profile (5 keys): `Name`, `ProfileNames`, `ProfileWeights`, `Randomized` (bool),
   `AllowRepeatEntries` (bool). Weighted pick / sequential rotation of Bot Profiles for one slot
@@ -641,9 +641,9 @@ suggested porting stance.
    Character physics keys (Quake movement, `KtJump`, `BounceOffWalls` etc.). The port should drive
    them from a single typed config and verify each against in-game behaviour (none were runtime-tested
    here; game never launched).
-5. **Bot Profile `NoAiming` / `NoDodging` / `Untargetable` / `UseWeapons` / `SeeThroughWalls`**:
-   usage-inferred from scenarios (target bots: NoAiming+NoDodging; helper knocker bots: Untargetable +
-   melee ability; `NoAiming=true` with `UseWeapons=true` bots still shoot? In Pasu knockers have
+5. **Bot Profile `NoAiming` / `NoDodging` / `UseWeapons` / `SeeThroughWalls`**:
+   usage-inferred from scenarios (target bots: NoAiming+NoDodging; helper knocker bots: the player's
+   team + melee ability; `NoAiming=true` with `UseWeapons=true` bots still shoot? In Pasu knockers have
    `NoAiming=true` and `UseAbilityFrequency=1.0` — they use an ability, not aimed shots). Exact
    trigger conditions unverified.
 6. **Binary wrapper** (24 files: 3 inst, 21 ws; section 1.1): a 12-byte header (`e6 ac 5b f5 01 00 00 00`

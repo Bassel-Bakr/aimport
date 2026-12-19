@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use super::OUT_OF_REACH;
 use super::format::{Line, Section};
 use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
+use super::map::is_mate;
 use super::read::split_extension;
 use super::rise::Rise;
 use crate::model::profiles::{
@@ -281,6 +282,7 @@ impl<'a> Profiles<'a> {
         for kind in &mut bots.value.kinds {
             kind.profile = Some(self.bot(&kind.name, &named_by, top));
         }
+        keep_targets(&mut bots.value.kinds);
         Ok(bots)
     }
 
@@ -316,7 +318,7 @@ impl<'a> Profiles<'a> {
         })
     }
 
-    /// Reads a bot.
+    /// Reads a bot. Hits on one in the player's team do not count.
     fn bot(&self, name: &str, named_by: &[String], top: &Settings) -> Sourced<Bot> {
         let found = self.find(&BOT, name, named_by);
         let profile = &found.value;
@@ -325,6 +327,10 @@ impl<'a> Profiles<'a> {
         let key = "InvincibleBots";
         let invincible = top.sourced(top.flag(key) || body.value.flag(key), &[key]);
         let character = character(body_name, &body.value, invincible.value);
+        let is_mate = is_mate(top, self, name);
+        let teams = ["PlayerTeam", "BotTeams"];
+        let teams = top.sourced((), if is_mate { &teams } else { &[] });
+        let scores = !is_mate && !profile.flag("DisableScoring");
         let shoots = profile.flag("UseWeapons")
             && !split_names(body.value.text("WeaponProfileNames")).is_empty();
         let radius = body.value.number("BlockedSpawnRadius").unwrap_or_default();
@@ -337,14 +343,15 @@ impl<'a> Profiles<'a> {
             waits: profile.flag("StandStillUntilHurt"),
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
             free_radius: if is_inverted { 0.0 } else { radius },
-            is_helper: profile.flag("Untargetable"),
+            is_helper: is_mate || (!scores && invincible.value),
             pushes: self.pushes(profile, &body.value),
-            scores: !profile.flag("DisableScoring"),
+            scores,
         };
         let shooting = shoots.then_some("bots do not shoot yet");
         let inverted = (is_inverted && radius > 0.0).then_some(INVERTED);
         let caveats = jetpack_caveats(&bot, &body.value).chain(inverted);
         let bot = found.map(|_| bot).with(&body).with(&invincible);
+        let bot = bot.with(&teams);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
     }
 
@@ -423,6 +430,15 @@ impl<'a> Profiles<'a> {
         if !self.sections.is_empty() {
             report.add(&[], None, &[DETAILS]);
         }
+    }
+}
+
+/// Makes all bots targets if every one is a helper, because then they help nobody.
+fn keep_targets(kinds: &mut [BotKind]) {
+    let bots = kinds.iter_mut().filter_map(|kind| kind.profile.as_mut());
+    let mut bots: Vec<_> = bots.map(|bot| &mut bot.value).collect();
+    if bots.iter().all(|bot| bot.is_helper) {
+        bots.iter_mut().for_each(|bot| bot.is_helper = false);
     }
 }
 

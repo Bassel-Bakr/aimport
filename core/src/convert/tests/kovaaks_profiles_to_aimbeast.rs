@@ -1346,28 +1346,53 @@ fn rotations_are_converted() {
     }
 }
 
-/// Bots that cannot be hit are left out with their slots, unless there are no
-/// others.
+/// Bots that are no targets are left out with their slots, unless there are no others. These are
+/// in the player's team in all of their slots, or they give no points and cannot be hurt. It does
+/// not matter whether other bots choose them as their target.
 #[test]
 fn helpers_are_left_out() {
-    let helper = "[Bot Profile]\nName=B\nUntargetable=true\nCharacterProfile=Body\n";
-    let sections = format!("{PROFILES}{helper}");
-    let files = convert("AddedBots=A.bot;B.bot;B.bot;A.bot", &sections);
-    let expected = [("Bots", texts(&["Box - A"])), ("BotNumber", Value::Int(2))];
-    files.assert_records("", &expected);
-    let reason = "this helper is left out";
-    files.assert_section("[Bot Profile] B", Outcome::NotConverted, reason);
-    let files = convert("AddedBots=B.bot", &sections);
-    files.assert_records("", &[("Bots", texts(&["Box - B"]))]);
+    let mates = "PlayerTeam=1\nBotTeams=2;1;1;2";
+    let slots = "AddedBots=A.bot;B.bot;B.bot;A.bot";
+    for (settings, profile, scores, is_helper) in [
+        ("", "", true, false),
+        ("", "Untargetable=true", true, false),
+        ("InvincibleBots=true", "Untargetable=true", true, false),
+        ("", "DisableScoring=true", false, false),
+        ("InvincibleBots=true", "DisableScoring=true", false, true),
+        (mates, "", false, true),
+        ("PlayerTeam=1\nBotTeams=2;1;3;2", "", true, false),
+        ("PlayerTeam=1\nBotTeams=2;1", "", true, false),
+        ("PlayerTeam=0\nBotTeams=2;0;0;2", "", true, false),
+    ] {
+        let bot = format!("[Bot Profile]\nName=B\n{profile}\nCharacterProfile=Body\n");
+        let sections = format!("{PROFILES}{bot}");
+        let files = convert(&format!("{settings}\n{slots}"), &sections);
+        let found = reasons(&files, "[Bot Profile] B").contains("this helper is left out");
+        assert_eq!(found, is_helper, "{settings} {profile}");
+        let (names, count) = if is_helper {
+            (&["Box - A"][..], 2)
+        } else {
+            (&["Box - A", "Box - B"][..], 4)
+        };
+        files.assert_records(
+            "",
+            &[("Bots", texts(names)), ("BotNumber", Value::Int(count))],
+        );
+        let only = settings.replace("2;1;1;2", "1");
+        let files = convert(&format!("{only}\nAddedBots=B.bot"), &sections);
+        files.assert_records("", &[("Bots", texts(&["Box - B"]))]);
+        let factor = [("KillScoreMultiplier", float(f32::from(scores)))];
+        files.assert_records("Box - B.bot", &factor);
+    }
 }
 
-/// Builds a bot that the player can hit or not, and that pushes others with a melee
-/// ability. Its body has a radius of 10 cm.
-fn pusher(name: &str, is_hidden: bool, ability: &str) -> String {
+/// Builds a bot that is a helper or a target, and that pushes others with a melee ability. Its
+/// body has a radius of 10 cm.
+fn pusher(name: &str, is_helper: bool, ability: &str) -> String {
     format!(
-        "[Bot Profile]\nName={name}\nUntargetable={is_hidden}\nAbilityUseTimer=0.01\n\
+        "[Bot Profile]\nName={name}\nDisableScoring={is_helper}\nAbilityUseTimer=0.01\n\
          CharacterProfile={name} Body\n\
-         [Character Profile]\nName={name} Body\nMainBBRadius=10\n\
+         [Character Profile]\nName={name} Body\nMainBBRadius=10\nInvincibleBots={is_helper}\n\
          AbilityProfileNames=;{name} Knock.abilmelee;;\n\
          [Melee Ability Profile]\nName={name} Knock\nHurtboxRadius=100\n{ability}\n"
     )
@@ -1395,17 +1420,17 @@ fn lost_pushes_are_reported() {
         (knock, &both, "IsFlyer=true", false, true),
         (knock, &both, "MaxSpeed=0", true, false),
     ];
-    for (is_hidden, (file, push, body, falls, is_moved)) in [true, false]
+    for (is_helper, (file, push, body, falls, is_moved)) in [true, false]
         .into_iter()
-        .flat_map(|is_hidden| cases.map(|case| (is_hidden, case)))
+        .flat_map(|is_helper| cases.map(|case| (is_helper, case)))
     {
         let target = PROFILES.replace("MaxSpeed=500", &format!("MaxSpeed=500\n{body}"));
-        let pusher = pusher("B", is_hidden, push).replace(knock, file);
+        let pusher = pusher("B", is_helper, push).replace(knock, file);
         let files = convert("AddedBots=A.bot;B.bot", &format!("{target}{pusher}"));
         let reasons = reasons(&files, "[Bot Profile] B");
         let found = ["some of them do not stay at their height", "to the side"];
         let found = found.map(|reason| reasons.contains(reason));
-        let case = format!("{is_hidden}, {file}, {push}, {body}: {reasons}");
+        let case = format!("{is_helper}, {file}, {push}, {body}: {reasons}");
         assert_eq!(found, [falls, is_moved], "{case}");
     }
 }
@@ -2708,6 +2733,20 @@ fn slowing_hits_are_converted() {
         files.assert_records("Box - Gun.weap", &records);
         let found = reasons(&files, "[Weapon Profile] Gun");
         assert_eq!(found.contains(AT_ONCE), is_gradual, "{gun} {body}: {found}");
+    }
+}
+
+/// Hits do to a bot without any others what they do to a target, also if it gives no points and
+/// cannot be hurt.
+#[test]
+fn bots_without_targets_are_no_helpers() {
+    let gun = with(PROFILES, "Gun", "StunDuration=0.3");
+    let helper = with(&gun, "A", "DisableScoring=true");
+    let target = "[Bot Profile]\nName=B\nCharacterProfile=Still\n[Character Profile]\nName=Still\n";
+    for (bots, is_slowed) in [("A.bot", true), ("A.bot;B.bot", false)] {
+        let settings = format!("InvincibleBots=true\nAddedBots={bots}");
+        let files = convert(&settings, &format!("{helper}{target}"));
+        files.assert_records("Box - Gun.weap", &[("SlowEnemyOnHit?", flag(is_slowed))]);
     }
 }
 

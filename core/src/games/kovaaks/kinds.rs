@@ -87,7 +87,6 @@ pub(super) static BOT: Kind = Kind {
             ("NoDodging", "false"),
             ("StandStillUntilHurt", "false"),
             ("UseWeapons", "false"),
-            ("Untargetable", "false"),
             ("DisableScoring", "false"),
         ]),
         Group::left_out("spawn groups are not converted yet", &[("SpawnGroup", "0")]),
@@ -116,6 +115,7 @@ const BOT_DETAILS: Group = Group::in_model(&[
     ("RestartDodgeProfileTimerOnRespawn", ""),
     ("LaserRGB", ""),
     ("ResetDodgeProfileEntries", ""),
+    ("Untargetable", "false"),
 ]);
 
 /// Bots that take turns in one slot.

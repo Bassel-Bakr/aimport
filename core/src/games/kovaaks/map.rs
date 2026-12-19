@@ -300,15 +300,28 @@ fn turned_box(size: Point, rotation: Rotation) -> Point {
     }))
 }
 
-/// Returns the teams of a bot in all of its slots.
-fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
+/// Returns the team of a bot in each of its slots.
+fn slot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Vec<Teams> {
     let teams = top.text("BotTeams").split(';').chain(std::iter::repeat(""));
     let slots = top.text("AddedBots").split(';').zip(teams);
     let slots = slots.filter(|(slot, _)| {
         let mut names = profiles.slot(slot).into_iter();
         names.any(|found| found.eq_ignore_ascii_case(name))
     });
-    slots.fold(Teams(0), |all, (_, team)| all.with(Teams::of(team)))
+    slots.map(|(_, team)| Teams::of(team)).collect()
+}
+
+/// Returns the teams of a bot in all of its slots.
+fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
+    let teams = slot_teams(top, profiles, name).into_iter();
+    teams.fold(Teams(0), Teams::with)
+}
+
+/// Tells whether a bot is in the player's team in all of its slots.
+pub(super) fn is_mate(top: &Settings, profiles: &Profiles, name: &str) -> bool {
+    let player = Teams::of(top.text("PlayerTeam"));
+    let mut teams = slot_teams(top, profiles, name).into_iter();
+    player != Teams(0) && teams.all(|team| team == player)
 }
 
 /// Tests for the places of characters.

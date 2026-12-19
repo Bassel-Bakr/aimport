@@ -248,7 +248,8 @@ pub struct Bot {
     pub respawn_delay: Range,
     /// Radius around the other bots in which this one does not appear.
     pub free_radius: f64,
-    /// Whether the player cannot hit the bot, so that it only helps the others.
+    /// Whether the bot is no target and only helps the others, if there are any. It is on the
+    /// player's side, or hits neither hurt it nor give points.
     pub is_helper: bool,
     /// How the bot pushes others, which can keep them in the air.
     pub pushes: Vec<Push>,

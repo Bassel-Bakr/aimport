@@ -300,7 +300,6 @@ fn settings(bot: &Bot, character: &str, patterns: &[String]) -> Vec<Pair> {
         ),
         ("NoDodging", patterns.is_empty().to_string()),
         ("StandStillUntilHurt", bot.waits.to_string()),
-        ("Untargetable", bot.is_helper.to_string()),
         ("DisableScoring", (!bot.scores).to_string()),
     ];
     if patterns.len() > 1 {

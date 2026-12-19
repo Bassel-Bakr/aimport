@@ -146,7 +146,7 @@ impl<'a> PushingHits<'a> {
         })
     }
 
-    /// Returns the bots that the player can hit and that a single hit does not kill.
+    /// Returns the targets that a single hit does not kill.
     fn survivors(&self) -> impl Iterator<Item = &'a BotKind> {
         self.kinds.iter().filter(|kind| {
             let bot = kind.profile.as_ref().map(|bot| &bot.value);

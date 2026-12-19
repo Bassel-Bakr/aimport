@@ -115,7 +115,7 @@ fn refill_loss(weapon: &Weapon, bots: &[Bot], only_headshots: bool) -> Option<&'
     is_lost.then_some(NO_REFILL)
 }
 
-/// Tells whether the player can hit a bot and does not kill it with a single hit.
+/// Tells whether a bot is a target that a single hit does not kill.
 fn is_survivor(weapon: &Weapon, bot: &Bot, only_headshots: bool) -> bool {
     let on_head = only_headshots && bot.character.hitbox.head.is_some();
     let damage = if on_head {

@@ -224,7 +224,7 @@ fn largest(mut found: Vec<Difference>) -> Vec<Difference> {
     found
 }
 
-/// Returns the bots that the player can hit, or all if there are none.
+/// Returns the bots that are no helpers, or all if there are none.
 fn targets(scenario: &Scenario) -> Vec<&BotKind> {
     let kinds = scenario.bots.value.kinds.iter();
     let is_helper = |kind: &&BotKind| {

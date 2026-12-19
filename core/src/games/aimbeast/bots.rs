@@ -65,8 +65,9 @@ const SCORE_MULTIPLIERS: [&str; 3] = [
     "HeadshotScoreMultiplier",
 ];
 
-/// Reason for bots that only help others, which the player cannot hit.
-const HELPER: &str = "Aimbeast has no bots that the player cannot hit, so this helper is left out";
+/// Reason for bots that only help others.
+const HELPER: &str =
+    "it is no target but would take the place of one in Aimbeast, so this helper is left out";
 
 /// The bots of a new scenario.
 pub(super) struct NewBots<'a> {
@@ -88,8 +89,8 @@ pub(super) struct NewBots<'a> {
     pub free_radius: f64,
 }
 
-/// Writes every bot that the player can hit, and returns what the scenario must
-/// say about them.
+/// Writes every bot that is no helper, and returns what the scenario must say
+/// about them.
 pub(super) fn write<'a>(
     model: &'a Scenario,
     parts: &mut Parts,
@@ -165,7 +166,7 @@ fn total_weight(kinds: &[&BotKind]) -> f64 {
     kinds.iter().map(|kind| kind.weight).sum()
 }
 
-/// Leaves out the bots that the player cannot hit, unless there are no others.
+/// Leaves out the helpers, unless there are no others.
 fn without_helpers<'a>(
     kinds: &'a [BotKind],
     pushes: &Pushes,

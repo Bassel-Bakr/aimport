@@ -32,7 +32,7 @@ impl<'a> Hits<'a> {
         }
     }
 
-    /// Tells whether the player can hit a bot and does not kill it with a single hit.
+    /// Tells whether a bot is a target that a single hit does not kill.
     pub fn is_survivor(&self, bot: &Bot) -> bool {
         !bot.is_helper && self.is_survived(bot, self.only_heads_count(bot))
     }
