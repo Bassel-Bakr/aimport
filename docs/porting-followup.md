@@ -951,3 +951,41 @@ installed scenarios with the setting, because each hit kills there. If a bot sur
 that something is lost. To Aimbeast, a kill fills the whole magazine, and the report only mentions it if
 KovaaKs puts back less. Whether KovaaKs takes the bullet of the last shot away before or after a kill puts
 bullets back is not known, so one may be missing after a kill **[unresolved]**.
+
+## C-020: Which bots are helpers
+
+**KovaaKs [confirmed]** (`FUN_14120ef40`, `range.txt` L44701-44720). `Untargetable` only keeps other bots from
+choosing this bot as their target. Only this function reads it, and its callers choose the target of a bot. It
+changes nothing for the player, who can hit such a bot and gets its points. 113 installed scenarios mark all
+their bots.
+
+**KovaaKs [confirmed]** (`FUN_1412186c0`, `range.txt` L51955-51969; `FUN_141218c10`, L52074-52097). Hits count
+for nothing if the bot has `DisableScoring`, or is in the team of the shooter and that team is not 0. The kill
+does not count either (`FUN_14120c3a0`, L43056). Only `BlockTeamDamage` blocks damage to team mates.
+
+**Conversion.** Aimbeast picks a bot by chance for every spawn, so a helper that is kept takes the place of a
+target. A bot is a helper if it is in the player's team in all its slots, or if it gives no points and is
+invincible. Helpers are left out, and their pushes are converted as before. If a scenario has no other bots,
+all of them stay. Bots without points that can be killed also stay, because some have to be shot in turn (VT
+PeekShot Valorant). Before, marked targets were left out in GliderTrack, Plaza Pure Revosect Int and others,
+and launchers without a mark were kept in about 23 scenarios. `Untargetable` is not written to KovaaKs.
+Whether the timers and buffers of a few scenarios should be left out too is open **[unresolved]**.
+
+## C-021: How high the eyes of a player are who cannot walk
+
+**KovaaKs.** A player who falls comes to rest with the feet on the ground, so the eyes are at
+`ground + MainBBHeight / 2 + CameraOffset`. This was measured in the game on 2026-12-19 for a player without a
+head: 262 cm in GRIDSHOT 3X3, where the formula gives 260 **[confirmed]**. The function that moves the camera
+was not found. Of the 1887 scenarios compared, 1644 have a player who cannot walk, and 219 of these fall.
+Their bodies are up to 600 cm high, and their eyes up to 665 cm above the middle.
+
+**Aimbeast.** Every player is 170 cm high, with the eyes 75 cm above the middle, and always falls.
+
+**Conversion.** For a player who cannot walk, only the view matters, so the eyes are put where they come to
+rest in KovaaKs. If that is higher than a body on the ground has them, the player stands on an invisible
+block, as one who floats does. If it is lower, the body stays on the ground, and the report says it. A player
+who can walk keeps the feet on the ground. The eyes are now at the right height for 1528 of the 1644 players,
+before for 1376. Most of the others have eyes that are too near the ground, and 11 have a solid above them
+(Sliding Sphere apex has only 150 cm of room). In Smooth Horizontal Tracking Adapt, the player starts at the
+tip of an invisible cone, where the plates that replace it leave a gap. How high the player stands there in
+the game is not known **[unresolved]**.
