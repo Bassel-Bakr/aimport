@@ -3,13 +3,18 @@
 //!
 //! Near the floor and the ceiling, a jetpack can replace them. It starts at once if
 //! there is less room than one setting below the bot, and stops if there is less than
-//! another one above it.
+//! another one above it. A formula gives both, and [`tuning`] then searches for better ones, and for
+//! other settings of the jetpack and of the fall.
 
+use super::knockback;
+use super::tuning::{self, Settings};
+use crate::convert::Effort;
 use crate::games::aimbeast::map::Room;
-use crate::games::aimbeast::movement::{GRAVITY, used_jetpack};
+use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_jetpack};
 use crate::games::aimbeast::parts::{NamedValue, number};
+use crate::heights::pushed::{Pushed, Zone};
 use crate::model::map::{Map, Obstacles};
-use crate::model::profiles::{Jetpack, Movement, Push};
+use crate::model::profiles::{Bot, Jetpack, Jumps, Movement, Push};
 use crate::model::space::Point;
 use crate::model::{BotKind, Scenario};
 
@@ -35,15 +40,6 @@ pub(super) struct Effect {
 /// as with the pushes. In simulations, going all the way is worse, and so is half of it
 /// (docs/porting-followup.md, C-010).
 const CORRECTION: f64 = 0.75;
-
-/// The zone in which a bot is pushed away from the floor or from the ceiling.
-#[derive(Clone, Copy)]
-struct Zone {
-    /// Its height, from the floor up or from the ceiling down. It is 0 if there are no pushes.
-    height: f64,
-    /// How strong the pushes are, whatever their direction is.
-    acceleration: f64,
-}
 
 impl Zone {
     /// Joins zones into the highest one of them, in which the pushes do the work of all.
@@ -130,6 +126,10 @@ impl Fall {
 
 /// The bots of a scenario that push each other, and their map.
 pub(super) struct Pushes<'a> {
+    /// The scenario.
+    model: &'a Scenario,
+    /// How long a search for better settings of a jetpack may take.
+    effort: Effort,
     /// All bots.
     kinds: &'a [BotKind],
     /// The map, if it is known.
@@ -140,12 +140,14 @@ pub(super) struct Pushes<'a> {
 
 impl<'a> Pushes<'a> {
     /// Takes the bots and the map of a scenario.
-    pub fn new(model: &'a Scenario) -> Self {
+    pub fn new(model: &'a Scenario, effort: Effort) -> Self {
         let kinds = &model.bots.value.kinds;
         let map = model.geometry.as_ref().map(|map| &map.value);
         let is_needed = kinds.iter().any(|kind| !pushes(kind).is_empty());
         let obstacles = map.filter(|_| is_needed).map(Map::obstacles);
         Self {
+            model,
+            effort,
             kinds,
             map,
             obstacles: obstacles.unwrap_or_default(),
@@ -155,14 +157,8 @@ impl<'a> Pushes<'a> {
     /// Returns what all pushes mean for one of the bots that are kept.
     pub fn effect(&self, bot: &BotKind, kept: &[&BotKind]) -> Effect {
         let mut reasons: Vec<_> = self.losses(bot, kept).collect();
-        let clearances = self.clearances(bot);
-        reasons.extend(clearances.map(|_| BY_JETPACK));
-        let records = clearances.map(|[floor, ceiling]| {
-            vec![
-                ("JetpackMinFloorClearance", number(floor)),
-                ("JetpackMinCeilingClearance", number(ceiling)),
-            ]
-        });
+        let records = self.jetpack_records(bot);
+        reasons.extend(records.as_ref().map(|_| BY_JETPACK));
         Effect {
             records: records.unwrap_or_default(),
             reasons,
@@ -197,19 +193,51 @@ impl<'a> Pushes<'a> {
         falls && vertical.any(|push| !has_jetpack || self.zone(pusher, push, target).is_none())
     }
 
-    /// Returns how close to the floor the jetpack of a bot must start, and how close to the
-    /// ceiling it must stop, if any pushes reach the bot there. Without a [`Fall`] to compare,
-    /// both are the [`Zone::middle`].
-    fn clearances(&self, target: &BotKind) -> Option<[f64; 2]> {
-        let (jetpack, share) = used_jetpack(&target.profile.as_ref()?.value)?;
+    /// Returns the records of the jetpack of a bot that does the work of the pushes, if any reach
+    /// the bot. It starts close to the floor, and stops close to the ceiling. Without a [`Fall`] to
+    /// compare, both distances are the [`Zone::middle`], and nothing is tuned.
+    fn jetpack_records(&self, target: &BotKind) -> Option<Vec<NamedValue>> {
+        let bot = &target.profile.as_ref()?.value;
+        let (jetpack, jumps) = used_jetpack(bot)?;
         let zones = [1.0, -1.0].map(|way| self.joined_zone(target, way));
         let room = self.room(target)?;
-        let fall = Fall::new(movement(target)?, jetpack, share, room);
-        let is_pushed = zones.iter().any(|zone| zone.height > 0.0);
-        is_pushed.then(|| match fall {
-            Some(fall) => [fall.floor(zones), fall.ceiling(zones[1])],
-            None => zones.map(|zone| zone.middle(jetpack.acceleration)),
-        })
+        if zones.iter().all(|zone| zone.height <= 0.0) {
+            return None;
+        }
+        let movement = &bot.character.movement;
+        let Some(fall) = Fall::new(movement, jetpack, jumps.share(), room) else {
+            let clearances = zones.map(|zone| zone.middle(jetpack.acceleration));
+            return Some(clearance_records(clearances));
+        };
+        let clearances = [fall.floor(zones), fall.ceiling(zones[1])];
+        let pushed = Pushed {
+            bot,
+            jetpack,
+            gravity: fall.gravity,
+            room: fall.room,
+            start: self.place(target)?.z - room.ground?,
+            zones,
+        };
+        let tuned = self.tuned_records(&pushed, jumps, clearances);
+        Some(tuned.unwrap_or_else(|| clearance_records(clearances)))
+    }
+
+    /// Searches for better settings of a jetpack than those of its bot with two clearances, and
+    /// returns the records if there are any. The fall only changes if nothing else depends on it.
+    fn tuned_records(
+        &self,
+        pushed: &Pushed,
+        jumps: Jumps,
+        clearances: [f64; 2],
+    ) -> Option<Vec<NamedValue>> {
+        let keeps_fall = leaves_floor(pushed.bot) || knockback::is_moved(pushed.bot, self.model);
+        let formula = Settings::new(pushed, Rhythm::new(jumps), clearances);
+        let settings = tuning::tune(pushed, formula, keeps_fall, self.effort)?;
+        let mut records = settings.jetpack_records();
+        if !keeps_fall {
+            records.extend(settings.fall_records());
+        }
+        Some(records)
     }
 
     /// Returns the zone of all pushes that a bot gets, upwards if the way is 1 and downwards if
@@ -253,6 +281,21 @@ impl<'a> Pushes<'a> {
         let areas = self.map?.areas(&bot.name);
         areas.first().map(|area| area.position)
     }
+}
+
+/// Returns the records for how close to the floor a jetpack starts, and how close to the ceiling it
+/// stops.
+fn clearance_records([floor, ceiling]: [f64; 2]) -> Vec<NamedValue> {
+    vec![
+        ("JetpackMinFloorClearance", number(floor)),
+        ("JetpackMinCeilingClearance", number(ceiling)),
+    ]
+}
+
+/// Tells whether something else than its jetpack and the pushes of others lifts a bot: its jumps or
+/// its own pushes.
+fn leaves_floor(bot: &Bot) -> bool {
+    bot.boost.is_some() || bot.character.movement.jump_speed > 0.0
 }
 
 /// Returns how a bot pushes others.

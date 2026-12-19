@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::convert::convert;
+use aimport_core::convert::{Effort, convert};
 use aimport_core::games::{FileName, FindFile, Game, NewScenario};
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::{Outcome, Report, UNHANDLED};
@@ -184,7 +184,15 @@ pub fn check_conversion(
     file: &[u8],
     find_file: FindFile,
 ) -> Result<(NewScenario, Report), String> {
-    let converted = convert(source, target, file, "File", "File", find_file);
+    let converted = convert(
+        source,
+        target,
+        file,
+        "File",
+        "File",
+        find_file,
+        Effort::default(),
+    );
     let (new, report) = converted.map_err(|e| e.to_string())?;
     let parts = new.parts.iter().map(|part| (&part.content, part.extension));
     for (content, extension) in parts.chain([(&new.content, target.extension())]) {

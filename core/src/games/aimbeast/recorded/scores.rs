@@ -1,6 +1,7 @@
 //! Compares points and scores.
 
 use super::*;
+use crate::convert::Effort;
 use crate::games::Game;
 use crate::games::aimbeast::{Aimbeast, schema::SCENARIO};
 use crate::model::Multipliers;
@@ -79,7 +80,7 @@ fn scored(accuracy: f64, critical_rate: f64) -> Scenario {
 
 /// Writes a scenario, reads it again, and returns what multiplies its score.
 fn rewritten(model: &Scenario) -> Multipliers {
-    let new = Aimbeast.write(model, &mut Report::default());
+    let new = Aimbeast.write(model, Effort::Quick, &mut Report::default());
     let new = new.expect("the scenario can be written");
     let found = Aimbeast.read(&new.content, NAME, &|_| None);
     found.expect("the scenario can be read").0.multipliers

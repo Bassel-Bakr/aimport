@@ -1,6 +1,7 @@
 //! Tests for the conversion from KovaaKs to Aimbeast, one rule at a time.
 
 use super::*;
+use crate::convert::Effort;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
 use crate::games::aimbeast::schema::SCENARIO;
@@ -25,6 +26,7 @@ fn try_convert(settings: &str, sections: &str) -> Result<(SaveObject, Report), S
         "File",
         "File",
         &find_nothing,
+        Effort::Quick,
     );
     let (new, report) = result.map_err(|error| error.to_string())?;
     let container = Container::read(&new.content).expect("the new file is valid");

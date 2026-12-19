@@ -4,14 +4,21 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use aimport_core::convert::Effort;
+
 use crate::game_file::{GameFile, find_scenario_game};
 use crate::library::Library;
 
 /// Converts a file and returns the report. The scenario and its parts are named
 /// after the output file. Files that the old scenario needs may
 /// also be in another folder. Those that the new one needs are written next to
-/// it. None of them may exist yet.
-pub fn convert(input: &Path, output: &Path, files: Option<&Path>) -> Result<String, String> {
+/// it. None of them may exist yet. The effort says how long the conversion may take.
+pub fn convert(
+    input: &Path,
+    output: &Path,
+    files: Option<&Path>,
+    effort: Effort,
+) -> Result<String, String> {
     let target = find_scenario_game(output)?;
     find_scenario_game(input)?;
     let file = GameFile::load(input)?;
@@ -34,6 +41,7 @@ pub fn convert(input: &Path, output: &Path, files: Option<&Path>) -> Result<Stri
         &name,
         &new_name,
         &find_file,
+        effort,
     );
     let (new, report) = converted.map_err(|error| format!("{}: {error}", input.display()))?;
     let parts = new.parts.into_iter();

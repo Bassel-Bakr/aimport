@@ -9,6 +9,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use aimport_core::convert::Effort;
 use clap::{Parser, Subcommand};
 
 use game_file::GameFile;
@@ -51,6 +52,11 @@ enum Command {
         /// one that has the game's folders for them.
         #[arg(long, value_name = "FOLDER")]
         files: Option<PathBuf>,
+        /// Search longer for settings with which some targets move even more like in
+        /// the source. This takes up to half a minute for each target that needs it,
+        /// such as those of VT Controlsphere, and nothing more for all others.
+        #[arg(long)]
+        thorough: bool,
     },
     /// Dump a file decoded.
     Inspect {
@@ -72,7 +78,8 @@ fn main() -> ExitCode {
             input,
             output,
             files,
-        } => convert::convert(&input, &output, files.as_deref()),
+            thorough,
+        } => convert::convert(&input, &output, files.as_deref(), effort(thorough)),
         Command::Inspect { input } => inspect(&input),
         Command::Validate { input } => GameFile::load(&input).map(|file| report(&input, &file)),
     };
@@ -82,6 +89,15 @@ fn main() -> ExitCode {
             eprintln!("error: {message}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Returns the effort of a conversion, which is thorough if the user wants that.
+fn effort(thorough: bool) -> Effort {
+    if thorough {
+        Effort::Thorough
+    } else {
+        Effort::default()
     }
 }
 

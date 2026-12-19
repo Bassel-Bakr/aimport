@@ -2,6 +2,7 @@
 //! to Aimbeast, one rule at a time.
 
 use super::*;
+use crate::convert::Effort;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, Value};
 use crate::games::aimbeast::schema::CLASSES;
@@ -128,8 +129,13 @@ fn with_plain(text: &str) -> String {
     })
 }
 
-/// Converts the text of a scenario, with the plain settings in each section.
+/// Converts the text of a scenario without any search, with the plain settings in each section.
 fn convert_text(text: &str) -> Files {
+    convert_text_with(text, Effort::Quick)
+}
+
+/// Does the same with an effort.
+fn convert_text_with(text: &str, effort: Effort) -> Files {
     let text = with_plain(text);
     let result = crate::convert::convert(
         &Kovaaks,
@@ -138,6 +144,7 @@ fn convert_text(text: &str) -> Files {
         "File",
         "Box",
         &find_nothing,
+        effort,
     );
     let (new, report) = result.expect("the needed names are there");
     let parts = new.parts.iter();
@@ -394,6 +401,7 @@ fn read_back(text: &str) -> Scenario {
         "File",
         "Box",
         &find_nothing,
+        Effort::Quick,
     );
     let (new, _) = result.expect("the needed names are there");
     let find_file = |name: &FileName| {
@@ -1911,6 +1919,60 @@ fn assert_clearances(files: &Files, expected: [f64; 2], case: &str) {
     assert!(is_near, "{case}: {found:?} instead of {expected:?}");
 }
 
+/// Converts a target that others push away from the floor at 0 and the ceiling at 1000, with and
+/// without a search, and returns the names of the records that differ.
+fn tuned_names(target: &str, pushers: &[(i32, String)], effort: Effort) -> Vec<String> {
+    let text = pushed_text(target, pushers, &[-100, 1000]);
+    let [plain, tuned] = [Effort::Quick, effort].map(|effort| {
+        let files = convert_text_with(&text, effort);
+        let records = files.part("Box - A.bot").records.iter();
+        let records = records.map(|it| (it.name.to_string(), format!("{:?}", it.value)));
+        records.collect::<Vec<_>>()
+    });
+    let names = tuned.into_iter().filter(|record| !plain.contains(record));
+    names.map(|(name, _)| name).collect()
+}
+
+/// Tells whether a record decides how a bot falls.
+fn is_fall(name: &str) -> bool {
+    name == "GravityScale" || name.contains("TerminalVelocity")
+}
+
+/// A search changes the jetpack of a pushed target and its fall, and nothing else. Without pushes,
+/// there is no search.
+#[test]
+fn searches_tune_pushed_targets() {
+    let pushers = [(-50, lift(20.0)), (1040, lift(-5.0))];
+    let still = "JumpVelocityMin=0\nJumpVelocityMax=0";
+    let target = with(&jetpack_target(), "Body", still);
+    let names = tuned_names(&target, &pushers, Effort::Usual);
+    for name in [
+        "JetpackMinFloorClearance",
+        "JetpackForceMax",
+        "GravityScale",
+    ] {
+        assert!(names.iter().any(|it| it == name), "{name}: {names:?}");
+    }
+    let is_known = |name: &String| name.starts_with("Jetpack") || is_fall(name);
+    assert!(names.iter().all(is_known), "{names:?}");
+    let alone = tuned_names(&target, &[], Effort::Usual);
+    assert!(alone.is_empty(), "{alone:?}");
+}
+
+/// The fall of a target stays as it is if it also jumps.
+#[test]
+fn searches_keep_the_fall_of_jumping_targets() {
+    let pushers = [(-50, lift(20.0)), (1040, lift(-5.0))];
+    let jumps = "JumpVelocityMin=300\nJumpVelocityMax=300";
+    let jumper = with(&jetpack_target(), "Body", jumps);
+    let names = tuned_names(&jumper, &pushers, Effort::Usual);
+    assert!(
+        names.iter().any(|it| it.starts_with("Jetpack")),
+        "{names:?}"
+    );
+    assert!(!names.iter().any(|it| is_fall(it)), "{names:?}");
+}
+
 /// Near the floor and the ceiling, a jetpack does what the pushes do. The floor is at 0
 /// and the ceiling at 1000 here, and a push reaches 210 cm from where the other bot
 /// appears. If one of both is missing, its zone becomes smaller by the root of its strength
@@ -3038,6 +3100,7 @@ fn knockback_stays_the_same() {
         "File",
         "Box",
         &find_nothing,
+        Effort::Quick,
     );
     let (new, report) = result.expect("the needed names are there");
     let content = String::from_utf8(new.content).expect("the new file is UTF-8");
@@ -3331,6 +3394,7 @@ fn reactions_to_hits_stay_the_same() {
             "File",
             "Box",
             &find_nothing,
+            Effort::Quick,
         );
         let (new, report) = result.expect("the needed names are there");
         let content = String::from_utf8(new.content).expect("the new file is UTF-8");
@@ -3600,7 +3664,7 @@ fn waiting_and_slowing_come_back() {
     let same = Kovaaks.read(text.as_bytes(), "File", &find_nothing);
     let same = same.expect("the file is valid").0;
     for (scenario, factor) in [(same, "0.85"), (read_back(&text), "0.5")] {
-        let new = Kovaaks.write(&scenario, &mut Report::default());
+        let new = Kovaaks.write(&scenario, Effort::Quick, &mut Report::default());
         let content = new.expect("the scenario can be written").content;
         let content = String::from_utf8(content).expect("the new file is UTF-8");
         for setting in [
@@ -4197,6 +4261,7 @@ fn dashes_of_others_are_reported() {
         "File",
         "Box",
         &find_nothing,
+        Effort::Quick,
     );
     let (_, report) = result.expect("the needed names are there");
     assert_entry(&report, DASH, Outcome::NotConverted, "does not dash yet");

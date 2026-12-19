@@ -317,34 +317,25 @@ fn endless_tries(Jumps { interval, held }: Jumps, must_release: bool) -> [f64; 2
     [SHORTEST_JUMP, all.min(ALMOST_SURE)]
 }
 
-/// Returns the records of a jetpack. A bot in the model that decides again after each
-/// interval whether it is on starts by that chance in the game, and else stops
-/// (docs/porting-open-questions.md, question 8). If it is on in turns, it always starts and
-/// always stops, and the pauses before and after the other key also pass until it starts.
-fn jetpack_records(
-    jetpack: Jetpack,
-    Jumps { interval, held }: Jumps,
-    air_control: f64,
-) -> Vec<NamedValue> {
-    let longest = interval.max.max(SHORTEST_JUMP);
-    let (pause, [starts, stops]) = match held {
-        Held::ByChance(chance) => (Range::default(), [chance, 1.0 - chance]),
-        Held::InTurns { pause } => (pause.times(2.0), [1.0; 2]),
-    };
+/// Returns the records of a jetpack.
+fn jetpack_records(jetpack: Jetpack, jumps: Jumps, air_control: f64) -> Vec<NamedValue> {
+    let Rhythm {
+        interval,
+        duration,
+        starts,
+        stops,
+    } = Rhythm::new(jumps);
     let mut records = vec![
         ("Fly System", text("JETPACK")),
-        (
-            "JetpackActivationIntervalMin",
-            number(interval.min + pause.min),
-        ),
-        ("JetpackActivationIntervalMax", number(longest + pause.max)),
+        ("JetpackActivationIntervalMin", number(interval.min)),
+        ("JetpackActivationIntervalMax", number(interval.max)),
         ("JetpackActivationChance", number(starts)),
         ("JetpackDeactivationChance", number(stops)),
         ("JetpackForceMin", number(jetpack.acceleration)),
         ("JetpackForceMax", number(jetpack.acceleration)),
         ("JetpackTimeToFullForce", number(0.0)),
-        ("JetpackForceDurationMin", number(interval.min)),
-        ("JetpackForceDurationMax", number(longest)),
+        ("JetpackForceDurationMin", number(duration.min)),
+        ("JetpackForceDurationMax", number(duration.max)),
         ("JetpackMaxSpeed", number(jetpack.speed)),
         ("JetpackRandomizeForce", Value::Bool(false)),
     ];
@@ -637,7 +628,7 @@ pub(super) fn read_key(
 
 /// When a jetpack is on and off.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Rhythm {
+pub(in crate::games::aimbeast) struct Rhythm {
     /// Time until it may start.
     pub interval: Range,
     /// Time until it may stop.
@@ -649,6 +640,30 @@ pub(super) struct Rhythm {
 }
 
 impl Rhythm {
+    /// Does what a bot does with its jump key. One in the model that decides again after each
+    /// interval whether its jetpack is on starts by that chance in the game, and else stops
+    /// (docs/porting-open-questions.md, question 8). If it is on in turns, it always starts and
+    /// always stops, and the pauses before and after the other key also pass until it starts.
+    pub fn new(Jumps { interval, held }: Jumps) -> Self {
+        let duration = Range {
+            max: interval.max.max(SHORTEST_JUMP),
+            ..interval
+        };
+        let (pause, [starts, stops]) = match held {
+            Held::ByChance(chance) => (Range::default(), [chance, 1.0 - chance]),
+            Held::InTurns { pause } => (pause.times(2.0), [1.0; 2]),
+        };
+        Self {
+            interval: Range {
+                min: duration.min + pause.min,
+                max: duration.max + pause.max,
+            },
+            duration,
+            starts,
+            stops,
+        }
+    }
+
     /// Reads the times and the chances of a bot.
     pub fn read(bot: &Profile) -> Self {
         Self {

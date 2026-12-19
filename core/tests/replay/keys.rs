@@ -68,6 +68,9 @@ struct Dodge {
     chance: f64,
     /// Shortest and longest interval.
     interval: [f64; 2],
+    /// Shortest and longest pause between its keys for jumping and crouching, if it holds them in
+    /// turns instead.
+    turns: Option<[f64; 2]>,
 }
 
 /// An ability that pushes the bot up.
@@ -106,14 +109,22 @@ fn dodges(source: &Source, bot: &Settings) -> Vec<Dodge> {
     let dodges = list(bot, "DodgeProfileNames").into_iter().zip(weights);
     let dodges = dodges.filter_map(|(name, weight)| {
         let dodge = source.find("Dodge Profile", name)?;
+        let takes_turns = flag(dodge, "AlterateJumpCrouchInput");
+        let interval = if takes_turns {
+            ["ToggleUpDownMinTime", "ToggleUpDownMaxTime"].map(|key| number(dodge, key))
+        } else {
+            [
+                number_or(dodge, "MinJumpTime", 0.3),
+                number_or(dodge, "MaxJumpTime", 0.6),
+            ]
+        };
+        let pause = ["UpDownSwapPauseMinTime", "UpDownSwapPauseMaxTime"];
         Some(Dodge {
             weight,
             time: time(dodge, bot),
             chance: number_or(dodge, "JumpFrequency", 0.02),
-            interval: [
-                number_or(dodge, "MinJumpTime", 0.3),
-                number_or(dodge, "MaxJumpTime", 0.6),
-            ],
+            interval,
+            turns: takes_turns.then(|| pause.map(|key| number(dodge, key))),
         })
     });
     dodges.collect()
@@ -201,6 +212,10 @@ pub struct Hand<'a> {
     next_dodge: f64,
     /// Whether it holds its jump key.
     is_held: bool,
+    /// Whether the jump key had the last turn.
+    had_turn: bool,
+    /// Whether it makes the pause between two keys.
+    is_pausing: bool,
     /// When it draws anew whether it does.
     next_key: f64,
     /// Whether its key was already used for a jump off the ground, and for one in the air.
@@ -242,6 +257,11 @@ impl Keys {
         })
     }
 
+    /// Tells whether the bot has a jetpack.
+    pub(super) fn has_jetpack(&self) -> bool {
+        self.jetpack.is_some()
+    }
+
     /// Returns a new bot.
     pub(super) fn start(&self) -> Hand<'_> {
         Hand {
@@ -249,6 +269,8 @@ impl Keys {
             dodge: None,
             next_dodge: 0.0,
             is_held: false,
+            had_turn: false,
+            is_pausing: true,
             next_key: 0.0,
             used: [false; 2],
             air_jumps: 0.0,
@@ -267,7 +289,8 @@ impl Keys {
 
 impl Hand<'_> {
     /// Changes the dodge profile and the key if it is time for that. The same profile again changes
-    /// nothing.
+    /// nothing. Profiles in their order do not release the key, because the game then compares the
+    /// new one with itself (`FUN_1411d8060`).
     fn decide(&mut self, now: f64, draws: &mut Draws) {
         let dodges = &self.keys.dodges;
         if dodges.is_empty() {
@@ -280,15 +303,33 @@ impl Hand<'_> {
                 _ => choose(dodges.iter().map(|it| it.weight), draws),
             };
             self.next_dodge = now + draws.between(dodges[next].time).max(FRAME);
-            if self.dodge != Some(next) {
-                (self.dodge, self.next_key) = (Some(next), now);
+            if self.dodge != Some(next) && !self.keys.in_order {
+                (self.next_key, self.is_pausing) = (now, true);
             }
+            self.dodge = Some(next);
         }
         let dodge = &dodges[self.dodge.unwrap_or_default()];
         if now >= self.next_key {
-            self.is_held = draws.next() < dodge.chance;
-            self.next_key = now + draws.between(dodge.interval).max(FRAME);
+            let time = self.turn(dodge, draws);
+            self.next_key = now + draws.between(time).max(FRAME);
         }
+    }
+
+    /// Takes the next key, or makes the pause before it, and returns for how long. After a pause, and
+    /// with a new dodge profile, the next key comes at once.
+    fn turn(&mut self, dodge: &Dodge, draws: &mut Draws) -> [f64; 2] {
+        let Some(pause) = dodge.turns else {
+            self.is_held = draws.next() < dodge.chance;
+            return dodge.interval;
+        };
+        self.is_pausing = !self.is_pausing && pause[1] > 0.0;
+        if self.is_pausing {
+            self.is_held = false;
+            return pause;
+        }
+        self.had_turn = !self.had_turn;
+        self.is_held = self.had_turn;
+        dodge.interval
     }
 
     /// Returns the speed of a jump if the key leads to one.

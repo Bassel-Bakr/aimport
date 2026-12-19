@@ -3,6 +3,7 @@
 //! here.
 
 use aimbeast_map::{Block, Vector, blocks, check, turn};
+use aimport_core::convert::Effort;
 use aimport_core::convert::convert;
 use aimport_core::games::aimbeast::format::{Container, SaveObject};
 use aimport_core::games::aimbeast::schema::MAP;
@@ -191,7 +192,7 @@ fn build(solid: Solid) -> Vec<Block> {
         ..Scenario::default()
     };
     let game = find("scen").expect("the game is known");
-    let new = game.write(&scenario, &mut Report::default());
+    let new = game.write(&scenario, Effort::Quick, &mut Report::default());
     let map = decode(&new.expect("the scenario can be written"));
     assert_room(&map);
     let [walls, invisible] = ["Objects", "InvisibleWalls"].map(|name| blocks(&map, name));
@@ -335,6 +336,7 @@ fn convert_map(name: &str, settings: &str, map: &str) -> SaveObject {
         "File",
         "File",
         &find_nothing,
+        Effort::Quick,
     );
     decode(&result.expect("the scenario is valid").0)
 }

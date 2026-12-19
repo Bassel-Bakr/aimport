@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use aimport_core::convert::Effort;
 use aimport_core::games::{GAMES, Game, NewScenario, extensions, find, find_nothing};
 use aimport_core::model::profiles::Range;
 use aimport_core::model::{Bots, Points, Scenario, Sourced};
@@ -124,7 +125,7 @@ const CHANGES: &[(&str, Change)] = &[
 
 /// Writes a scenario as files of a game.
 fn write(game: &dyn Game, scenario: &Scenario) -> NewScenario {
-    let new = game.write(scenario, &mut Report::default());
+    let new = game.write(scenario, Effort::Quick, &mut Report::default());
     new.expect("the scenario can be written")
 }
 

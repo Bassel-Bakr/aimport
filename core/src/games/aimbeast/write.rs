@@ -14,6 +14,7 @@ use super::map::{self, MARKER, NewMap};
 use super::parts::{NamedValue, Parts, encode, number, text};
 use super::schema::SCENARIO;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
+use crate::convert::Effort;
 use crate::games::NewScenario;
 use crate::model::profiles::Range;
 use crate::model::{Multipliers, Points, Scenario as Model, Sourced};
@@ -47,11 +48,15 @@ const EFFECT_GUID: [u8; 16] = 0x0afd_4a4e_913b_0c4a_a494_5a3b_d8a4_3a8b_u128.to_
 
 /// Writes a scenario with the files that it needs, and reports what each value
 /// became.
-pub(super) fn write(model: &Model, report: &mut Report) -> Result<NewScenario, Box<dyn Error>> {
+pub(super) fn write(
+    model: &Model,
+    effort: Effort,
+    report: &mut Report,
+) -> Result<NewScenario, Box<dyn Error>> {
     let mut parts = Parts::new(&model.name.value);
     let score = Score::new(model, report);
     let character = convert_character(model, &mut parts, report)?;
-    let bots = bots::write(model, &mut parts, report)?;
+    let bots = bots::write(model, effort, &mut parts, report)?;
     let map = map::write(model, &bots, &mut parts, report)?;
     let records = [
         session_records(model, &character, &bots, &map, report),

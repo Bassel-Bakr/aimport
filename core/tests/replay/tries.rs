@@ -83,12 +83,16 @@ struct Jetpack {
     duration: [f64; 2],
     /// Share of the tries in which it stops.
     stops: f64,
-    /// Its acceleration.
-    force: f64,
+    /// Its lowest and highest acceleration, of which each start draws one.
+    force: [f64; 2],
     /// Highest speed up while it is on, whatever led to it.
     speed: f64,
     /// Room above the bot below which it stops.
     ceiling: f64,
+    /// Room below the bot below which it starts at once.
+    floor: f64,
+    /// How fast it takes the speed of a fall away.
+    braking: f64,
 }
 
 /// Returns two numbers, or twice the first one if a switch is off.
@@ -152,9 +156,15 @@ fn jetpack(bot: &Records) -> Option<Jetpack> {
         starts: number("JetpackActivationChance"),
         duration: ["JetpackForceDurationMin", "JetpackForceDurationMax"].map(number),
         stops: number("JetpackDeactivationChance"),
-        force: number("JetpackForceMin"),
+        force: range(
+            bot,
+            "JetpackRandomizeForce",
+            ["JetpackForceMin", "JetpackForceMax"],
+        ),
         speed: number("JetpackMaxSpeed"),
         ceiling: number("JetpackMinCeilingClearance"),
+        floor: number("JetpackMinFloorClearance"),
+        braking: number("JetpackFallingBrakingSpeedSpin"),
     })
 }
 
@@ -234,13 +244,20 @@ pub struct Timers<'a> {
     jumps: f64,
     /// When each event comes whose timer starts it.
     next_events: Vec<f64>,
-    /// Whether its jetpack is on.
-    is_on: bool,
-    /// When that tries to start or to stop.
-    next_switch: f64,
+    /// Acceleration of its jetpack since its last start, if it is on.
+    force: Option<f64>,
+    /// When that tries to start.
+    next_start: f64,
+    /// When it tries to stop.
+    next_stop: f64,
 }
 
 impl Tries {
+    /// Tells whether the bot has a jetpack.
+    pub(super) fn has_jetpack(&self) -> bool {
+        self.jetpack.is_some()
+    }
+
     /// Returns a new bot.
     pub(super) fn start(&self) -> Timers<'_> {
         Timers {
@@ -251,8 +268,9 @@ impl Tries {
             next_jump: NEVER,
             jumps: 0.0,
             next_events: Vec::new(),
-            is_on: false,
-            next_switch: 0.0,
+            force: None,
+            next_start: NEVER,
+            next_stop: NEVER,
         }
     }
 }
@@ -267,7 +285,7 @@ impl Timers<'_> {
         });
         self.next_events = next.collect();
         let jetpack = self.tries.jetpack.as_ref();
-        self.next_switch = jetpack.map_or(NEVER, |it| draws.between(it.interval));
+        self.next_start = jetpack.map_or(NEVER, |it| draws.between(it.interval));
         self.is_new = false;
     }
 
@@ -355,35 +373,63 @@ impl Timers<'_> {
         speed
     }
 
+    /// Starts a jetpack.
+    fn turn_on(&mut self, now: f64, jetpack: &Jetpack, draws: &mut Draws) {
+        self.force = Some(draws.between(jetpack.force));
+        self.next_start = NEVER;
+        self.next_stop = now + draws.between(jetpack.duration).max(FRAME);
+    }
+
+    /// Stops a jetpack, which waits for its next start from now on.
+    fn turn_off(&mut self, now: f64, jetpack: &Jetpack, draws: &mut Draws) {
+        self.force = None;
+        self.next_start = now + draws.between(jetpack.interval).max(FRAME);
+    }
+
+    /// Does what the two timers of a jetpack want if they are over. The one for the next stop also goes
+    /// on after the ceiling has stopped the jetpack.
+    fn switch(&mut self, now: f64, jetpack: &Jetpack, draws: &mut Draws) {
+        if now >= self.next_stop {
+            if draws.next() < jetpack.stops {
+                self.next_stop = NEVER;
+                self.turn_off(now, jetpack, draws);
+            } else {
+                self.next_stop = now + draws.between(jetpack.duration).max(FRAME);
+            }
+        }
+        if now >= self.next_start {
+            if draws.next() < jetpack.starts {
+                self.turn_on(now, jetpack, draws);
+            } else {
+                self.next_start = now + draws.between(jetpack.interval).max(FRAME);
+            }
+        }
+    }
+
     /// Returns the speed of a bot after a frame with its jetpack. It also limits a speed that came
-    /// from something else.
+    /// from something else, and minds the floor only while it is off.
     fn thrust(&mut self, now: f64, body: &Body, draws: &mut Draws, speed: f64) -> f64 {
         let Some(jetpack) = &self.tries.jetpack else {
             return speed;
         };
-        if self.is_on && body.gap() < jetpack.ceiling {
-            self.is_on = false;
-            self.next_switch = now + draws.between(jetpack.interval).max(FRAME);
+        self.switch(now, jetpack, draws);
+        let Some(force) = self.force else {
+            if body.height() < jetpack.floor {
+                self.turn_on(now, jetpack, draws);
+            }
+            return speed;
+        };
+        if body.gap() < jetpack.ceiling {
+            self.turn_off(now, jetpack, draws);
+            return speed;
         }
-        if now >= self.next_switch {
-            let chance = if self.is_on {
-                jetpack.stops
-            } else {
-                jetpack.starts
-            };
-            self.is_on ^= draws.next() < chance;
-            let time = if self.is_on {
-                jetpack.duration
-            } else {
-                jetpack.interval
-            };
-            self.next_switch = now + draws.between(time).max(FRAME);
-        }
-        if self.is_on {
-            (speed + jetpack.force * FRAME).min(jetpack.speed)
+        let braking = (jetpack.braking * FRAME).min(1.0);
+        let braked = if speed < 0.0 {
+            speed * (1.0 - braking)
         } else {
             speed
-        }
+        };
+        (braked + force * FRAME).min(jetpack.speed)
     }
 }
 

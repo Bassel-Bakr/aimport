@@ -9,8 +9,9 @@ use super::parts::{NamedValue, Parts, number, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
 use crate::model::Sourced;
-use crate::model::profiles::{Bot, Jetpack, Movement, Pattern, Range, weighted_mean};
+use crate::model::profiles::{Bot, Jetpack, Jumps, Movement, Pattern, Range, weighted_mean};
 use crate::report::Report;
+pub(super) use jumps::Rhythm;
 use jumps::Way;
 
 mod boosts;
@@ -208,13 +209,13 @@ pub(super) fn write(
     Ok(records)
 }
 
-/// Returns the jetpack that lifts a new bot and the share of time in which it is on, if its most
-/// common movement profile uses it.
-pub(super) fn used_jetpack(bot: &Bot) -> Option<(Jetpack, f64)> {
+/// Returns the jetpack that lifts a new bot and when it is on, if its most common movement profile
+/// uses it.
+pub(super) fn used_jetpack(bot: &Bot) -> Option<(Jetpack, Jumps)> {
     let main = longest_used(bot, &bot.patterns)?;
     let jumps = main.value.jumps?;
     match Way::new(&bot.character.movement) {
-        Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => Some((jetpack, jumps.share())),
+        Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => Some((jetpack, jumps)),
         _ => None,
     }
 }

@@ -13,6 +13,7 @@ use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{fs, iter, thread};
 
+use aimport_core::convert::{Effort, convert};
 use aimport_core::games::aimbeast::format::{
     Container, SaveObject, StructArray, Tag, TagValue, Value,
 };
@@ -38,6 +39,9 @@ const KOVAAKS_PATHS: [&str; 4] = [
     r"C:\Program Files (x86)\Steam\steamapps\common\FPSAimTrainer\FPSAimTrainer\Saved\tmp",
     r"C:\Program Files (x86)\Steam\steamapps\workshop\content\824270",
 ];
+
+/// Extension of the scenarios of KovaaKs.
+const KOVAAKS: &str = "sce";
 
 /// The program of KovaaKs.
 const KOVAAKS_PROGRAM: &str = r"C:\Program Files (x86)\Steam\steamapps\common\FPSAimTrainer\FPSAimTrainer\Binaries\Win64\FPSAimTrainer-Win64-Shipping.exe";
@@ -847,6 +851,57 @@ fn conversions_play_the_same() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Plays the pushed bots of a scenario and of two conversions of it, with the formula and with a
+/// search. Returns nothing if it has no such bots.
+fn play_pushed(path: &Path) -> Vec<(String, Vec<replay::Habit>)> {
+    let file = fs::read(path).expect("the file is readable");
+    let [from, to] = [KOVAAKS, SCENARIO.extension].map(|it| find(it).expect("the game is known"));
+    if !replay::has_pushed(&file).is_ok_and(|has_any| has_any) {
+        return Vec::new();
+    }
+    let converted = [Effort::Quick, Effort::Usual].map(|effort| {
+        let new = convert(from, to, &file, "File", "File", &find_nothing, effort);
+        new.expect("the scenario converts").0
+    });
+    replay::play_pushed(&file, &converted.each_ref()).expect("both scenarios can be read")
+}
+
+/// Bots that others push in KovaaKs move more like there with the search than with the formula. The
+/// replay plays them frame by frame, with other luck and another measure than the search.
+#[test]
+#[ignore = "reads the installed KovaaKs scenarios"]
+fn searches_bring_pushed_bots_closer() {
+    let files = find_files(&KOVAAKS_PATHS, KOVAAKS);
+    let played = for_all(&files, |path| {
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        (name.into_owned(), play_pushed(path))
+    });
+    println!("gap: formula, search | near the floor, near the ceiling, lower half, speed: each");
+    let (mut gaps, mut worse) = (Vec::new(), Vec::new());
+    for (name, bots) in played {
+        for (bot, habits) in bots {
+            let [formula, search] = [1, 2].map(|index| habits[0].gap(&habits[index]));
+            let words: Vec<_> = habits.iter().map(ToString::to_string).collect();
+            println!(
+                "{formula:5.1} {search:5.1} | {} | {name}: {bot}",
+                words.join(" | ")
+            );
+            gaps.push([formula, search]);
+            if search > formula {
+                worse.push(format!("{name}: {bot} {search:.1} instead of {formula:.1}"));
+            }
+        }
+    }
+    let medians = [0, 1].map(|index| {
+        let mut all: Vec<_> = gaps.iter().map(|it| it[index]).collect();
+        all.sort_by(f64::total_cmp);
+        all[all.len() / 2]
+    });
+    println!("{} bots, median {medians:.1?}", gaps.len());
+    assert!(worse.is_empty(), "{}", worse.join("\n"));
+    assert!(medians[1] < 0.7 * medians[0], "{medians:?}");
 }
 
 /// Every installed `.sce` file survives reading and writing.

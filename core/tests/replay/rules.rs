@@ -343,7 +343,7 @@ fn is_from(found: &Target, source: &Target) -> bool {
 
 /// Finds the bots that came from one of the source. If some names end with exactly its name, the
 /// others are different bots, and so are those with longer names.
-fn find<'a>(world: &'a World, source: &Target) -> Vec<&'a Target> {
+pub(super) fn find<'a>(world: &'a World, source: &Target) -> Vec<&'a Target> {
     let targets = world.targets.iter().filter(|it| is_from(it, source));
     let distance = |it: &Target| (!it.name.contains(&source.name), it.name.len());
     let least = targets.clone().map(distance).min();
@@ -361,7 +361,7 @@ fn judge_targets(before: &World, after: &World) -> Vec<Finding> {
         for other in others {
             found.extend(judge_target(target, other));
             found.extend(judge_dashes(target, other));
-            found.extend(judge_climb(target, other, before.room(target)));
+            found.extend(judge_climb(target, other, before));
         }
     }
     let known: Vec<_> = before.targets.iter().filter(|it| !it.is_helper).collect();
@@ -433,9 +433,14 @@ fn judge_dashes(target: &Target, other: &Target) -> Option<Finding> {
     })
 }
 
-/// Compares how a bot leaves the floor in a room with this height, if it pushes itself up in KovaaKs.
-fn judge_climb(target: &Target, other: &Target, room: f64) -> Option<Finding> {
+/// Compares how a bot leaves the floor, if it pushes itself up in KovaaKs. One that others push, too,
+/// is compared in another way (see [`super::play_pushed`]).
+fn judge_climb(target: &Target, other: &Target, before: &World) -> Option<Finding> {
     let climber = target.climber.as_ref().filter(|it| it.pushes_itself)?;
+    if before.stage(target).is_some() {
+        return None;
+    }
+    let room = before.room(target);
     let old = climber.play(room);
     let new = other.climber.as_ref()?.play(room);
     let plain = climber.with_plain_jetpack().map(|it| it.play(room));

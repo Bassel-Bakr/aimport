@@ -6,7 +6,7 @@
 //! the try, so one at their end comes too early. Charges come back evenly (`FUN_1411f56b0`).
 
 use super::kovaaks::{Settings, Source, flag, floats, list, number};
-use super::world::{Dash, Heading};
+use super::world::{Dash, Heading, Shove};
 
 /// Shortest time in seconds between two tries, because there is one in a frame.
 const FRAME: f64 = 0.01;
@@ -253,6 +253,27 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Vec<Dash> 
         })
     });
     dashes.collect()
+}
+
+/// Reads how a bot pushes others up or down with its melee abilities. Each use hits all that a ball
+/// right in front of it touches.
+pub(super) fn shoves(source: &Source, bot: &Settings, character: &Settings) -> Vec<Shove> {
+    let wish = Wish::read(bot);
+    let names = list(character, "AbilityProfileNames").into_iter();
+    let names = names.filter_map(|name| name.strip_suffix(".abilmelee"));
+    let abilities = names.filter_map(|name| source.find("Melee Ability Profile", name));
+    let shoves = abilities.filter_map(|it| {
+        let most = number(it, "FlatKnockbackVertical");
+        let speed = (number_or(it, "FlatKnockbackVerticalMin", most) + most) / 2.0;
+        if speed == 0.0 || wish.chance <= 0.0 {
+            return None;
+        }
+        Some(Shove {
+            strength: speed / Ability::read(it).mean_pause(&wish)?,
+            reach: number(character, "MainBBRadius") + 2.0 * number(it, "HurtboxRadius"),
+        })
+    });
+    shoves.collect()
 }
 
 /// The tries of some abilities whose times are easy to count by hand.

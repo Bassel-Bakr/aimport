@@ -12,6 +12,7 @@ use super::format::Value;
 use super::parts::{NamedValue, encode, number, text};
 use super::presets::{BOT_RECORDS, Preset};
 use super::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
+use crate::convert::Effort;
 use crate::games::{FileName, Part};
 use crate::model::profiles::{Bot, Movement, Player, Range, Weapon};
 use crate::model::{BotKind, Bots, Scenario, Sourced};
@@ -162,7 +163,7 @@ fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
 
 /// Writes a scenario and returns its first file of a class.
 fn written(model: &Scenario, class: &'static Class, presets: Presets) -> Profile {
-    let new = super::write::write(model, &mut Report::default());
+    let new = super::write::write(model, Effort::Quick, &mut Report::default());
     let files = new.expect("the scenario can be written").parts;
     let mut names = files
         .iter()

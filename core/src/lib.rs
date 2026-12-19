@@ -3,6 +3,7 @@
 
 pub mod convert;
 pub mod games;
+mod heights;
 pub mod model;
 pub mod problem;
 pub mod report;

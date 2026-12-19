@@ -237,6 +237,24 @@ fn convert_writes_scen() {
     assert!(text.contains("  Bots [Strs] = [\"new - A\"]\n"), "{text}");
 }
 
+/// A thorough conversion does the same if there is nothing to search for, and the help says what it
+/// does.
+#[test]
+fn convert_can_be_thorough() {
+    let input = write_file("thorough.sce", SCE);
+    let [plain, thorough] = ["plain.scen", "thorough.scen"].map(free_paths);
+    let option = Path::new("--thorough");
+    for (paths, options) in [(&plain, vec![]), (&thorough, vec![option])] {
+        let files = [input.as_path(), paths[4].as_path()];
+        let (success, _, error) = run("convert", &[options, files.to_vec()].concat());
+        assert!(success, "{error}");
+    }
+    let [plain, thorough] = [&plain[2], &thorough[2]].map(|path| fs::read(path).ok());
+    assert!(plain.is_some() && plain == thorough);
+    let (_, text, _) = run("convert", &[Path::new("--help")]);
+    assert!(text.contains("--thorough"), "{text}");
+}
+
 /// Converting works in the other direction too, and names the scenario after
 /// its file.
 #[test]

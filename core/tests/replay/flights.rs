@@ -5,6 +5,7 @@
 use std::fmt;
 
 use super::dashes::Draws;
+use super::habits::{RUN, STEP, Stage};
 use super::keys::Keys;
 use super::tries::Tries;
 
@@ -43,6 +44,11 @@ pub(super) struct Body {
 }
 
 impl Body {
+    /// Returns its height above the floor.
+    pub(super) fn height(&self) -> f64 {
+        self.height
+    }
+
     /// Returns how far the ceiling is away.
     pub(super) fn gap(&self) -> f64 {
         self.room - self.height
@@ -132,12 +138,55 @@ impl Climber {
         })
     }
 
-    /// Plays the bot in a room with this height until it has left the floor often enough.
-    pub fn play(&self, room: f64) -> Flight {
-        let mut pilot: Box<dyn Pilot> = match &self.engine {
+    /// Tells whether the bot has a jetpack.
+    pub(super) fn has_jetpack(&self) -> bool {
+        match &self.engine {
+            Engine::Keys(keys) => keys.has_jetpack(),
+            Engine::Tries(tries) => tries.has_jetpack(),
+        }
+    }
+
+    /// Returns what lifts the bot when it appears.
+    fn pilot(&self) -> Box<dyn Pilot + '_> {
+        match &self.engine {
             Engine::Keys(keys) => Box::new(keys.start()),
             Engine::Tries(tries) => Box::new(tries.start()),
+        }
+    }
+
+    /// Plays a run of the bot between pushes away from the floor and the ceiling, and returns its
+    /// heights.
+    pub(super) fn heights(&self, stage: &Stage, run: u64) -> Vec<f64> {
+        let mut pilot = self.pilot();
+        let mut body = Body {
+            height: stage.start.clamp(0.0, stage.room),
+            speed: 0.0,
+            is_down: false,
+            has_landed: false,
+            room: stage.room,
         };
+        let mut draws = Draws(run << 32);
+        let between = (STEP / FRAME).round() as usize;
+        let frames = (RUN / FRAME).round() as usize;
+        let mut heights = Vec::with_capacity(frames / between);
+        for frame in 0..frames {
+            if frame % between == 0 {
+                heights.push(body.height);
+            }
+            let lift = (stage.lift([body.height, body.gap()]) - self.gravity * GRAVITY) * FRAME;
+            let speed = pilot.steer(frame as f64 * FRAME, &body, &mut draws) + lift;
+            if body.is_down && speed <= 0.0 {
+                body.has_landed = false;
+            } else {
+                body.fly(speed, self.fall_speed);
+            }
+        }
+        heights
+    }
+
+    /// Plays the bot in a room with this height until it has left the floor often enough.
+    pub fn play(&self, room: f64) -> Flight {
+        let mut pilot = self.pilot();
         let mut body = Body {
             height: 0.0,
             speed: 0.0,

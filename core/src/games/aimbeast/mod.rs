@@ -4,6 +4,7 @@
 use std::error::Error;
 
 use super::{FindFile, Game, NewScenario};
+use crate::convert::Effort;
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};
 use crate::report::Report;
@@ -128,9 +129,10 @@ impl Game for Aimbeast {
     fn write(
         &self,
         scenario: &Scenario,
+        effort: Effort,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
-        write::write(scenario, report)
+        write::write(scenario, effort, report)
     }
 }
 

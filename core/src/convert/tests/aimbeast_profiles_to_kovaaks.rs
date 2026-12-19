@@ -5,6 +5,7 @@ use std::cell::RefCell;
 
 use super::aimbeast_to_kovaaks::{Named, convert_with, encode, needed, text, value};
 use super::*;
+use crate::convert::Effort;
 use crate::games::FileName;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
@@ -105,8 +106,15 @@ fn convert(changes: &[Named], files: &[File]) -> New {
 fn convert_to_itself(files: &[File], class: &Class, key: &str) -> Value {
     let find_file = |name: &FileName| find_file(files, name);
     let scenario = encode(&SCENARIO, needed());
-    let result =
-        crate::convert::convert(&Aimbeast, &Aimbeast, &scenario, "File", "File", &find_file);
+    let result = crate::convert::convert(
+        &Aimbeast,
+        &Aimbeast,
+        &scenario,
+        "File",
+        "File",
+        &find_file,
+        Effort::Quick,
+    );
     let (new, _) = result.expect("the needed records are there");
     let mut parts = new.parts.iter();
     let part = parts.find(|part| part.extension == class.extension);

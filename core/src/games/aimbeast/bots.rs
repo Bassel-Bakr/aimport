@@ -13,6 +13,7 @@ use super::movement::{self, FromPlayer};
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
+use crate::convert::Effort;
 use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
 use crate::model::{BotKind, Order, Scenario, Sourced};
 use crate::report::Report;
@@ -25,6 +26,7 @@ pub(super) mod knockback;
 mod pushes;
 pub(super) mod read;
 pub(super) mod slowing;
+mod tuning;
 
 pub(super) use hits::Shots;
 
@@ -98,11 +100,12 @@ pub(super) struct NewBots<'a> {
 /// about them.
 pub(super) fn write<'a>(
     model: &'a Scenario,
+    effort: Effort,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewBots<'a>, Box<dyn Error>> {
     let bots = &model.bots.value;
-    let pushes = Pushes::new(model);
+    let pushes = Pushes::new(model, effort);
     let kinds = without_helpers(&bots.kinds, &pushes, report);
     let mut profiles = kinds.iter().filter_map(|kind| kind.profile.as_ref());
     let is_known = profiles.clone().next().is_some();

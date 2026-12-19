@@ -294,6 +294,8 @@ fn target(
             && (!bot.flag("EnableBotMovement?") || bot.number("AirControl", 1.0) == 0.0),
         dashes: blink(bot).into_iter().collect(),
         climber: None,
+        half: 0.0,
+        shoves: Vec::new(),
         hits: hits[usize::from(only_head)],
         head_hits: hits[1],
         hit_points: if only_head || body == 0.0 { head } else { body },

@@ -132,6 +132,12 @@ pub(super) fn bot_records(
     ]
 }
 
+/// Tells whether the hits of the first weapon move a bot in the source.
+pub(super) fn is_moved(bot: &Bot, model: &Scenario) -> bool {
+    let hits = first_weapon(model).and_then(|weapon| PushingHits::new(weapon, model));
+    hits.is_some_and(|hits| hits.hits.is_survivor(bot) && hits.moves(bot))
+}
+
 /// Tells whether a bot moves and never leaves the ground by itself. Without any pattern, it
 /// stands still.
 fn only_walks(bot: &Bot) -> bool {

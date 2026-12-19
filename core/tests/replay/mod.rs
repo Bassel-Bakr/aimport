@@ -10,11 +10,12 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::games::FindFile;
+use aimport_core::games::{FindFile, NewScenario};
 
 mod aimbeast;
 mod dashes;
 mod flights;
+mod habits;
 mod keys;
 pub mod known;
 mod kovaaks;
@@ -25,8 +26,11 @@ mod tests;
 mod tries;
 mod world;
 
+use flights::Climber;
+pub use habits::Habit;
+use habits::Stage;
 use rules::Finding;
-use world::World;
+use world::{Target, World};
 
 /// What the comparison of a scenario with its conversion found.
 pub struct Outcome {
@@ -43,6 +47,45 @@ fn read(extension: &str, file: &[u8], files: FindFile) -> Result<World, String> 
     } else {
         aimbeast::read(file, files)
     }
+}
+
+/// Tells whether any bot of a scenario gets pushed away from the floor or the ceiling while a jetpack
+/// lifts it.
+pub fn has_pushed(file: &[u8]) -> Result<bool, String> {
+    Ok(!pushed(&kovaaks::read(file)?).is_empty())
+}
+
+/// Returns the bots that are pushed while they can lift themselves with a jetpack.
+fn pushed(world: &World) -> Vec<(&Target, Stage)> {
+    let bots = world.targets.iter().filter(|it| !it.is_helper);
+    let bots = bots.filter(|it| it.climber.as_ref().is_some_and(Climber::has_jetpack));
+    bots.filter_map(|it| Some((it, world.stage(it)?))).collect()
+}
+
+/// Plays all pushed bots of a scenario of KovaaKs, and what became of them in some conversions. Each
+/// has its name and its habits, and those of every conversion.
+pub fn play_pushed(
+    file: &[u8],
+    conversions: &[&NewScenario],
+) -> Result<Vec<(String, Vec<Habit>)>, String> {
+    let before = kovaaks::read(file)?;
+    let after = conversions
+        .iter()
+        .map(|it| aimbeast::read(&it.content, &crate::common::find_in(it)));
+    let after = after.collect::<Result<Vec<_>, _>>()?;
+    let bots = pushed(&before).into_iter().map(|(target, stage)| {
+        let alone = stage.without_pushes();
+        let others = after.iter().map(|world| {
+            let found = rules::find(world, target);
+            let climber = found.first().and_then(|it| it.climber.as_ref());
+            climber.map(|it| Habit::new(it, &alone))
+        });
+        let others = others.collect::<Option<Vec<_>>>();
+        let others = others.ok_or_else(|| format!("{} is gone", target.name))?;
+        let own = target.climber.iter().map(|it| Habit::new(it, &stage));
+        Ok((target.name.clone(), own.chain(others).collect()))
+    });
+    bots.collect()
 }
 
 /// Compares a scenario with its conversion. Both have their extension, the file and a way to find

@@ -3,6 +3,7 @@
 use std::error::Error;
 
 use super::{FindFile, Game, NewScenario};
+use crate::convert::Effort;
 use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
@@ -84,10 +85,11 @@ impl Game for Kovaaks {
         Ok(read::read(&document, name)?)
     }
 
-    /// Writes one file with the settings, the profiles and the map.
+    /// Writes one file with the settings, the profiles and the map. There is nothing to search for.
     fn write(
         &self,
         scenario: &Scenario,
+        _: Effort,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
         Ok(NewScenario {
@@ -136,7 +138,7 @@ mod tests {
             ..Bots::default()
         };
         scenario.bots.value.add("A", 1.0);
-        let file = Kovaaks.write(&scenario, &mut Report::default());
+        let file = Kovaaks.write(&scenario, Effort::Quick, &mut Report::default());
         let new = file.expect("the scenario can be written");
         let text = String::from_utf8_lossy(&new.content);
         assert!(text.contains("\r\nScorePerTime=5.0\r\n"), "{text}");
@@ -165,7 +167,7 @@ mod tests {
             found.expect("the file is valid")
         };
         let (scenario, mut report) = read(text.as_bytes());
-        let new = Kovaaks.write(&scenario, &mut report);
+        let new = Kovaaks.write(&scenario, Effort::Quick, &mut report);
         let new = new.expect("the scenario can be written").content;
         let text = String::from_utf8_lossy(&new);
         for line in speeds.lines() {

@@ -9,13 +9,25 @@ use crate::report::Report;
 /// Caveat of a name that the name of the new file replaced.
 const RENAMED: &str = "the scenario is named after the new file";
 
+/// How much time a conversion may take to become more alike.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Effort {
+    /// Only formulas decide everything.
+    Quick,
+    /// Short searches improve what formulas cannot do well.
+    #[default]
+    Usual,
+    /// Long searches do that a bit better.
+    Thorough,
+}
+
 /// Converts a file called `name` (without its extension) to the files of another
 /// game, in which the scenario is called `new_name` (also without an extension),
 /// and so are its parts. If that differs from the old name, the report says so.
 /// The files have the session settings, the score rules, the end conditions, the player,
 /// the weapons, the bots and the map. `find_file` finds the other files that the
 /// source needs. Each one that is missing or damaged is reported, and the new
-/// scenario gets something plain instead.
+/// scenario gets something plain instead. The effort decides how long that may take.
 pub fn convert(
     source: &dyn Game,
     target: &dyn Game,
@@ -23,10 +35,11 @@ pub fn convert(
     name: &str,
     new_name: &str,
     find_file: FindFile,
+    effort: Effort,
 ) -> Result<(NewScenario, Report), Box<dyn Error>> {
     let (mut scenario, mut report) = source.read(file, name, find_file)?;
     rename(&mut scenario.name, new_name);
-    let files = target.write(&scenario, &mut report)?;
+    let files = target.write(&scenario, effort, &mut report)?;
     report.finish();
     Ok((files, report))
 }

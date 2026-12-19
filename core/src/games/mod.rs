@@ -3,6 +3,7 @@
 
 use std::error::Error;
 
+use crate::convert::Effort;
 use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
@@ -64,10 +65,12 @@ pub trait Game: Sync {
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>>;
 
-    /// Writes a new scenario, and reports what became of every value of the model.
+    /// Writes a new scenario, and reports what became of every value of the model. The effort says how
+    /// long it may search for something better than its formulas.
     fn write(
         &self,
         scenario: &Scenario,
+        effort: Effort,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>>;
 }

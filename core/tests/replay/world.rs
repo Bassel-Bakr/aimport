@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::flights::Climber;
+use super::habits::Stage;
 use super::space::{Body, Turn, Vector, add, sub};
 
 /// A scenario as one of the games plays it.
@@ -100,6 +101,19 @@ pub struct Target {
     pub dashes: Vec<Dash>,
     /// What moves it up and down, if something pulls it down.
     pub climber: Option<Climber>,
+    /// Half of its height.
+    pub half: f64,
+    /// How it pushes the others up and down.
+    pub shoves: Vec<Shove>,
+}
+
+/// How a bot pushes all others up, or down, that are near it.
+#[derive(Debug, Clone, Copy)]
+pub struct Shove {
+    /// The acceleration up, which is negative if it pushes them down.
+    pub strength: f64,
+    /// How far it reaches from its middle.
+    pub reach: f64,
 }
 
 /// A fast move of a bot that comes again and again.
@@ -266,6 +280,34 @@ impl World {
         let middle = target.places.first().map(|place| place.middle);
         let height = middle.and_then(|it| Some(self.ceiling(it)? - self.ground(it)?));
         height.unwrap_or(f64::INFINITY)
+    }
+
+    /// Returns the room of a target with the pushes of all other bots, or none if nothing pushes it
+    /// away from the floor or the ceiling there.
+    pub fn stage(&self, target: &Target) -> Option<Stage> {
+        let middle = target.places.first()?.middle;
+        let [ground, ceiling] = [self.ground(middle)?, self.ceiling(middle)?];
+        let others = self.targets.iter().filter(|it| it.name != target.name);
+        let [mut reach, mut strength] = [[0.0; 2]; 2];
+        for other in others {
+            let Some(place) = other.places.first() else {
+                continue;
+            };
+            let gaps = [place.middle[2] - ground, ceiling - place.middle[2]];
+            for shove in &other.shoves {
+                let end = usize::from(shove.strength < 0.0);
+                if gaps[end] + shove.reach > 0.0 {
+                    reach[end] = gaps[end] + shove.reach;
+                    strength[end] = shove.strength.abs();
+                }
+            }
+        }
+        (strength != [0.0; 2]).then_some(Stage {
+            room: ceiling - ground - 2.0 * target.half,
+            start: middle[2] - ground - target.half,
+            reach,
+            strength,
+        })
     }
 
     /// Lets a character fall on what is below its middle.
