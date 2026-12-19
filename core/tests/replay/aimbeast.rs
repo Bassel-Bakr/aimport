@@ -242,6 +242,8 @@ fn target(
         is_helper: false,
         places,
         push: push.map(|speed| if survives { speed } else { 0.0 }),
+        hovers: gravity == 0.0
+            && (!bot.flag("EnableBotMovement?") || bot.number("AirControl", 1.0) == 0.0),
         hits: hits[usize::from(only_head)],
         head_hits: hits[1],
         hit_points: if only_head || body == 0.0 { head } else { body },

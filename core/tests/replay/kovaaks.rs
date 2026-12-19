@@ -419,6 +419,13 @@ fn floats(character: &Settings) -> bool {
         || flag(character, "IsFlyer")
 }
 
+/// Tells whether a character that floats can move by itself. One that flies always has full control.
+fn can_steer(character: &Settings) -> bool {
+    let is_none = |key| character.contains_key(key) && number(character, key) == 0.0;
+    let has_control = flag(character, "IsFlyer") || !is_none("AirControl");
+    number(character, "MaxSpeed") > 0.0 && !is_none("Acceleration") && has_control
+}
+
 /// What the player of a scenario needs to judge its bots.
 struct Judge<'a> {
     /// The scenario.
@@ -527,6 +534,7 @@ impl Judge<'_> {
             is_helper: is_mate || !counts && is_invincible,
             places: places.collect(),
             push: push.map(|speed| if survives { speed * factor } else { 0.0 }),
+            hovers: floats(character) && !can_steer(character),
             hits: hits(damage),
             head_hits: hits(self.damage[1]),
             hit_points: points(number(top, "ScorePerHit") + per_damage * damage),

@@ -347,11 +347,21 @@ fn other_explosions_are_noticed() {
     }
 }
 
-/// A push is noticed if it is gone or too strong. The bots here float, so they get all of it.
+/// A push is noticed if it is gone or too strong. The bots here float, so they get all of it if they
+/// move by themselves, and else none for a reason.
 #[test]
 fn other_pushes_are_noticed() {
     let text = with_projectile("KnockbackFactor=1\nKnockbackFactorAir=1\nDamagePerShot=10");
     let text = text.replace("MaxHealth=100", "MaxHealth=1000\nDamageKnockbackFactor=8");
+    let outcome = compare("sce", with_conversion(&text).each_ref());
+    assert_mistakes(&outcome, &[]);
+    let pushes = outcome.findings.iter().filter(|it| it.name == rules::PUSH);
+    assert_eq!(pushes.count(), 2, "{:?}", outcome.findings);
+    let dodge = "[Dodge Profile]\nName=Ways\nToggleLeftRight=true\n[Map Data]";
+    let text = text.replace("[Map Data]", dodge);
+    let text = text.replace("Gravity=0\nMaxSpeed=0", "Gravity=0\nMaxSpeed=500");
+    let body = "CharacterProfile=Body";
+    let text = text.replace(body, &format!("{body}\nDodgeProfileNames=Ways"));
     let [source, mut new] = with_conversion(&text);
     assert_mistakes(&compare("sce", [&source, &new]), &[]);
     for push in [0.0, 4.0] {

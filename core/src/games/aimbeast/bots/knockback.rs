@@ -10,6 +10,10 @@
 //! it cannot jump. So a bot that only walks gets half of the push and moves freely in the air.
 //! One that stands still would slide away, and one that jumps now and then would jump less
 //! often, so these get none.
+//!
+//! The push of a hit that kills a bot waits until the same body becomes the next bot, which then
+//! starts with it. One that moves by itself or touches the ground soon loses that speed. One that
+//! floats and stands still keeps it for good, so no bot is pushed if there is one of these.
 
 use super::hits::Hits;
 use super::shared;
@@ -42,6 +46,9 @@ const HALF: &str =
 
 /// Reason for a weapon whose pushes would change how a bot stands or jumps.
 const NO_PUSH: &str = "a push lifts a bot into the air, where it would slide away or could not jump, so these hits do not push any";
+
+/// Reason for a weapon whose pushes would let a bot drift that floats and stands still.
+const NEXT_BOT: &str = "a push would also move the next bot, and nothing stops one that floats, so these hits do not push any";
 
 /// Reason for a bot that gets full control in the air.
 const FREE: &str =
@@ -76,6 +83,10 @@ pub(in crate::games::aimbeast) fn records(
         return Vec::new();
     };
     if !hits.bots().any(|bot| hits.moves(bot)) {
+        return Vec::new();
+    }
+    if speed.is_some_and(|speed| speed != 0.0) && hits.would_drift() {
+        reasons.push(NEXT_BOT);
         return Vec::new();
     }
     reasons.extend(differs.then_some(SHARED));
@@ -127,6 +138,14 @@ fn only_walks(bot: &Bot) -> bool {
     !bot.patterns.is_empty() && time_in_air(bot) == 0.0
 }
 
+/// Tells whether a bot stays at its place in the air, where nothing would stop it. One that cannot
+/// speed up there does too, whatever its movement profiles are.
+fn hovers(bot: &Bot) -> bool {
+    let movement = &bot.character.movement;
+    let steers = bot.moves_level() && movement.acceleration * movement.air_control > 0.0;
+    movement.floats() && !steers && !bot.moves_up()
+}
+
 /// How the hits of a weapon push the bots of a scenario.
 struct PushingHits<'a> {
     /// The hits.
@@ -167,6 +186,14 @@ impl<'a> PushingHits<'a> {
         shared(&self.survivors().collect::<Vec<_>>(), |bot| self.speed(bot))
     }
 
+    /// Tells whether any bot would drift for good if it started with a push. Bots that a single hit
+    /// kills count too, but not those that are left out.
+    fn would_drift(&self) -> bool {
+        let bots = self.kinds.iter().filter_map(|kind| kind.profile.as_ref());
+        let mut targets = bots.map(|bot| &bot.value).filter(|bot| !bot.is_helper);
+        targets.any(hovers)
+    }
+
     /// Returns the speed that a hit should add to a bot. There is none if the source pushes the
     /// bot, but here it would slide away or be kept from jumping.
     fn speed(&self, bot: &Bot) -> Option<f64> {
@@ -200,7 +227,7 @@ impl<'a> PushingHits<'a> {
     fn lift(&self, bot: &Bot) -> bool {
         let is_target = self.hits.is_survivor(bot) && only_walks(bot);
         let speed = self.shared_speed().and_then(|(speed, _)| speed);
-        is_target && speed.is_some_and(|speed| speed != 0.0)
+        is_target && speed.is_some_and(|speed| speed != 0.0) && !self.would_drift()
     }
 
     /// Tells whether hits on the head and on the body count for a bot, survive both, and push

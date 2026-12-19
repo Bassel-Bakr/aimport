@@ -2634,6 +2634,9 @@ const HALF: &str = "so it is only half as hard";
 /// Part of the reason for a push that is left out because of how a bot moves.
 const NO_PUSH: &str = "where it would slide away or could not jump, so these hits do not push any";
 
+/// Part of the reason for a push that is left out because of a bot that floats and stands still.
+const NEXT_BOT: &str = "a push would also move the next bot, and nothing stops one that floats";
+
 /// A bot that jumps again as soon as it lands.
 const ALWAYS_JUMPS: &str = "JumpFrequency=0.5\nMinJumpTime=0.00001\nMaxJumpTime=0.0001";
 
@@ -2652,6 +2655,7 @@ fn convert_knockback([gun, body, dodge]: [&str; 3]) -> Files {
 fn knockback_is_converted() {
     let sometimes = "JumpFrequency=0.5\nMinJumpTime=0.1\nMaxJumpTime=0.1";
     let [whole, half, none]: [&[&str]; 3] = [&[], &[HALF], &[NO_PUSH]];
+    let next: &[&str] = &[NEXT_BOT];
     for (body, dodge, expected, reasons) in [
         ("", "", 0.08, half),
         ("JumpVelocity=0", "JumpFrequency=0.5", 0.08, half),
@@ -2663,7 +2667,12 @@ fn knockback_is_converted() {
         ("Gravity=4\nJumpVelocity=2000", sometimes, 0.0, none),
         ("", "JumpFrequency=0.1", 0.0, none),
         ("MaxSpeed=0", "", 0.0, none),
-        ("MaxSpeed=0\nGravity=0", "", 0.32, whole),
+        ("MaxSpeed=0\nGravity=0", "", 0.0, next),
+        ("MaxSpeed=0\nIsFlyer=true", "", 0.0, next),
+        ("Gravity=0", "ToggleLeftRight=false", 0.0, next),
+        ("Gravity=0\nAirControl=0", "", 0.0, next),
+        ("Gravity=0\nAcceleration=0", "", 0.0, next),
+        ("IsFlyer=true\nAirControl=0", "", 0.32, whole),
     ] {
         let body = format!("DamageKnockbackFactor=8\n{body}");
         let files = convert_knockback([PUSHING, &body, dodge]);
@@ -2826,7 +2835,8 @@ fn knockback_of_bullets_is_added_up() {
 }
 
 /// The most common bot that survives a hit decides how hard all of them are pushed. Every bot
-/// that only walks and is pushed can turn around in the air.
+/// that only walks and is pushed can turn around in the air. If any bot floats and stands still,
+/// no bot is pushed, whether hits push that one or kill it at once.
 #[test]
 fn knockback_is_shared() {
     let shared = "all bots are pushed equally hard";
@@ -2852,6 +2862,30 @@ fn knockback_is_shared() {
             &[shared, NO_PUSH],
             [0.25, 0.25],
         ),
+        (
+            "DamageKnockbackFactor=8\nMaxSpeed=0\nMaxHealth=1",
+            0.08,
+            &[HALF],
+            [1.0, 0.25],
+        ),
+        (
+            "MaxSpeed=0\nGravity=0\nMaxHealth=1",
+            0.0,
+            &[NEXT_BOT],
+            [0.25, 0.25],
+        ),
+        (
+            "DamageKnockbackFactor=4\nMaxSpeed=0\nGravity=0",
+            0.0,
+            &[NEXT_BOT],
+            [0.25, 0.25],
+        ),
+        (
+            "DamageKnockbackFactor=0\nMaxSpeed=0\nGravity=0",
+            0.0,
+            &[shared],
+            [0.25, 0.25],
+        ),
     ] {
         let second = "[Bot Profile]\nName=B\nCharacterProfile=Other\nDodgeProfileNames=Dodge\n";
         let second = format!("{second}[Character Profile]\nName=Other\nMaxSpeed=500\n{other}\n");
@@ -2864,6 +2898,19 @@ fn knockback_is_shared() {
             files.assert_records(&file, &[("AirControl", float(control))]);
         }
     }
+}
+
+/// A bot that is left out because it is no target does not matter for pushes, even if it floats and
+/// stands still.
+#[test]
+fn knockback_ignores_helpers() {
+    let helper = "[Bot Profile]\nName=B\nCharacterProfile=Other\nDisableScoring=true\n\
+                  [Character Profile]\nName=Other\nMaxSpeed=0\nGravity=0\n";
+    let sections = with(PROFILES, "Body", "DamageKnockbackFactor=8");
+    let sections = format!("{}{helper}", with(&sections, "Gun", PUSHING));
+    let settings = "InvincibleBots=true\nAddedBots=A.bot;B.bot";
+    let files = convert(settings, &sections);
+    assert_knockback(&files, 0.08, &[HALF], "a target and a helper");
 }
 
 /// Nothing changes how hard a hit pushes between two files of the same game.

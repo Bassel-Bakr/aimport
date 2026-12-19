@@ -527,9 +527,12 @@ fn judge_blast(old: Projectile, new: Projectile) -> Vec<Finding> {
     differences.collect()
 }
 
-/// Compares how hard a hit of a projectile pushes each bot that survives it.
+/// Compares how hard a hit of a projectile pushes each bot that survives it. In Aimbeast, the push
+/// of the last hit also moves the next bot, which never stops if it floats and cannot move by itself.
+/// So no hit may push if there is such a bot.
 fn judge_pushes(before: &World, after: &World) -> Vec<Finding> {
     let mut found = Vec::new();
+    let any_hovers = before.targets.iter().any(|it| !it.is_helper && it.hovers);
     for target in before.targets.iter().filter(|it| !it.is_helper) {
         for other in find(after, target) {
             let pushes = target.push.iter().zip(other.push);
@@ -537,8 +540,12 @@ fn judge_pushes(before: &World, after: &World) -> Vec<Finding> {
             else {
                 continue;
             };
-            let detail = format!("{}: {new} cm/s instead of {old}", target.name);
-            found.push(Finding::wrong(PUSH, detail));
+            found.push(Finding {
+                name: PUSH,
+                reason: (any_hovers && other.push == [0.0; 2])
+                    .then_some("Aimbeast would also push the next bot, which floats"),
+                detail: format!("{}: {new} cm/s instead of {old}", target.name),
+            });
         }
     }
     found
