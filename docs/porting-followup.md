@@ -816,6 +816,11 @@ L8472-8486). No known file uses the override.
 128 of 1,888 scenarios have a target with several profiles of which one has its own time that differs from
 the one of the bot. With only one profile, the time does not matter.
 
+Both directions are converted. How much of its time a bot takes a profile is its weight times how long
+the profile lasts, and this now decides which profiles count most, for example for the only speed of an
+Aimbeast bot. An own time of 0 to 0 in an Aimbeast file would probably never end, while KovaaKs then uses
+the time of the bot **[inferred]**. No known file has that.
+
 ## C-014: Reactions to damage
 
 **KovaaKs [confirmed]** (`FUN_1411cd490`, then `FUN_1411c81a0` after the delay). At a hit that does not come
