@@ -9,11 +9,12 @@ use super::format::Document;
 use super::kinds::{CHARACTER, WEAPON, pairs};
 use super::map::Layout;
 use super::profiles::{Profiles, split_names};
-use super::{CHALLENGE, INFINITE_TIME, OUT_OF_REACH};
+use super::{INFINITE_TIME, OUT_OF_REACH};
 use crate::model::profiles::Range;
 use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced};
 use crate::report::Report;
-use crate::settings::{Group, MissingKey, NOT_YET, Settings, parse_number};
+use crate::settings::{Group, MissingKey, Settings, parse_number};
+use crate::tables::{self, Table};
 
 /// Lowest value of settings that must be more than 0.
 const POSITIVE: f64 = f32::MIN_POSITIVE as f64;
@@ -44,160 +45,8 @@ const NUMBERS: [(&str, f64); 21] = [
 ];
 
 /// Every known top-level setting.
-static GROUPS: &[Group] = &[
-    Group::in_model(&[
-        ("Name", ""),
-        ("Timelimit", "60"),
-        ("Timescale", "1"),
-        ("TimeRefilledByKill", "0"),
-        ("ScorePerKill", "0"),
-        ("ScorePerHit", "0"),
-        ("ScorePerDamage", "0"),
-        ("ScorePerMidairDirect", "0"),
-        ("ScorePerAnyDirect", "0"),
-        ("ScorePerTime", "0"),
-        ("ScoreLossPerMiss", "0"),
-        ("ScoreLossPerDamageTaken", "0"),
-        ("ScoreLossPerDeath", "0"),
-        ("ScoreLossPerMidairDirected", "0"),
-        ("ScoreLossPerAnyDirected", "0"),
-        ("ScoreLossPerReload", "0"),
-        ("ScoreMultAccuracy", "false"),
-        ("ScoreMultDamageEfficiency", "false"),
-        ("ScoreMultKillEfficiency", "false"),
-        ("EndChallengeAfterKills", "0"),
-        ("EndChallengeAfterDamage", "0"),
-        ("PlayerMaxLives", "0"),
-        ("BotMaxLives", "0"),
-        ("PlayerProfile", ""),
-        ("AddedBots", ""),
-        ("MapName", ""),
-        ("MapScale", "1"),
-        ("PlayerTeam", "0"),
-        ("BotTeams", ""),
-        ("InvinciblePlayer", "false"),
-        ("InvincibleBots", "false"),
-    ]),
-    Group::in_model(&[("EnableOverDamage", "true")]).switched_by(
-        &["ScorePerDamage"],
-        "it has no effect without ScorePerDamage",
-    ),
-    Group::in_model(&[("MultSqrtAcc", "false")]).switched_by(
-        &["ScoreMultAccuracy"],
-        "it has no effect without ScoreMultAccuracy",
-    ),
-    Group::in_model(&[("MultSqrtDamageEff", "false")]).switched_by(
-        &["ScoreMultDamageEfficiency"],
-        "it has no effect without ScoreMultDamageEfficiency",
-    ),
-    Group::left_out(CHALLENGE, &[("IsChallenge", "")]),
-    Group::left_out(
-        "it does not end runs in KovaaKs, so it has no effect",
-        &[("ScoreToWin", "0")],
-    ),
-    Group::left_out(
-        "movement-based scoring is not converted yet",
-        &[
-            ("MBSEnable", "false"),
-            ("MBSTime1", "0.5"),
-            ("MBSTime2", "1"),
-            ("MBSTime3", "1.5"),
-            ("MBSTime1Mult", "1"),
-            ("MBSTime2Mult", "2"),
-            ("MBSTime3Mult", "3"),
-            ("MBSFBInstead", "false"),
-            ("MBSRequireEnemyAlive", "false"),
-            ("MaxMBSScore", "0"),
-        ],
-    )
-    .switched_by(&["MBSEnable"], "it has no effect without MBSEnable"),
-    Group::left_out(
-        "distance scoring is not converted yet",
-        &[
-            ("ScorePerDistance", "0"),
-            ("MaxDistanceTraveledScore", "0"),
-            ("DistanceScoreCondition", "None"),
-            ("DistScoreCondAcceptTime", "0.2"),
-        ],
-    )
-    .switched_by(
-        &["ScorePerDistance"],
-        "it has no effect without ScorePerDistance",
-    ),
-    Group::in_model(&[
-        ("LockFOVRange", "false"),
-        ("LockedFOVMin", "60"),
-        ("LockedFOVMax", "120"),
-    ])
-    .switched_by(&["LockFOVRange"], "it has no effect without LockFOVRange"),
-    Group::left_out(
-        "aimport does not know this way to measure the field of view, so it counts as a horizontal \
-         angle",
-        &[("LockedFOVScale", "Clamped Horizontal")],
-    )
-    .switched_by(&["LockFOVRange"], "it has no effect without LockFOVRange"),
-    Group::left_out(
-        "adaptive difficulty is not converted yet",
-        &[
-            ("IsTimeDilationActive", "false"),
-            ("IsTargetSizeActive", "false"),
-            ("PerformanceMetricType", ""),
-            ("TimeDilationType", ""),
-            ("MaxTargetSizeMultiplier", "2"),
-            ("MinTargetSizeMultiplier", "0.1"),
-            ("MaxTargetSpeedMultiplier", "2"),
-            ("MinTargetSpeedMultiplier", "0.1"),
-            ("PerformanceTarget", "0.5"),
-            ("PerformanceThreshold", "0.01"),
-            ("TimeDilationBaseMultiplier", "1"),
-            ("TargetSizeBaseMultiplier", "1"),
-            ("AdjustmentRate", "0.05"),
-            ("AdjustmentInterval", "1.5"),
-        ],
-    )
-    .switched_by(
-        &["IsTimeDilationActive", "IsTargetSizeActive"],
-        "it has no effect without IsTimeDilationActive or IsTargetSizeActive",
-    ),
-    Group::left_out(
-        "it only lists characters that other settings name too",
-        &[("PlayerCharacters", ""), ("BotCharacters", "")],
-    ),
-    Group::left_out(
-        NOT_YET,
-        &[
-            ("IsHeightLocked", "false"),
-            ("OvershotProtectionTimer", "0.25"),
-            ("BlockProjectilePredictors", "false"),
-            ("BlockCheats", "true"),
-            ("BlockHealthbars", "false"),
-            ("BlockHitMarkers", "false"),
-            ("BlockHitSounds", "false"),
-            ("BlockMissSounds", "false"),
-            ("BlockFCT", "false"),
-            ("ForceParticleEffectsOn", "false"),
-            ("DisableCharacterSkinOverrides", ""),
-        ],
-    ),
-    Group::left_out(
-        "it only describes the scenario",
-        &[
-            ("Description", ""),
-            ("AimTypeTag", ""),
-            ("AimSubTypeTag", ""),
-            ("AimTypeFlicking", ""),
-            ("AimTypeProjectile", ""),
-            ("AimTypePlayerMovement", ""),
-            ("DifficultyTag", ""),
-            ("SearchTags", ""),
-            ("GameTag", ""),
-            ("WeaponHeroTag", ""),
-            ("AuthorsTag", ""),
-            ("GameVersion", ""),
-            ("ScenarioVersion", ""),
-        ],
-    ),
-];
+static GROUPS: Table<Vec<Group>> =
+    Table::new(|| tables::read(include_str!("settings/scenario.json")));
 
 /// Splits a name from its extension, if it has one of the given ones.
 pub(super) fn split_extension<'a>(name: &'a str, extensions: &[&str]) -> (&'a str, &'a str) {
@@ -211,7 +60,7 @@ pub(super) fn split_extension<'a>(name: &'a str, extensions: &[&str]) -> (&'a st
 pub(super) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Report), MissingKey> {
     let source = Source {
         profiles: Profiles::new(&document.sections),
-        top: Settings::new(pairs(&document.top), GROUPS, &NUMBERS),
+        top: Settings::new(pairs(&document.top), &GROUPS, &NUMBERS),
     };
     let mut scenario = source.read(file_name)?;
     let layout = Layout::read(&document.map);

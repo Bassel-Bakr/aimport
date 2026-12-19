@@ -14,7 +14,8 @@ use crate::games::FindFile;
 use crate::model::profiles::{Player, Range};
 use crate::model::{Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
 use crate::report::Report;
-use crate::settings::{Group, MissingKey, NOT_YET, Settings, parse_number};
+use crate::settings::{Group, MissingKey, Settings, parse_number};
+use crate::tables::{self, Table};
 
 /// Records that must be numbers, with the lowest usable value of each.
 const NUMBERS: [(&str, f64); 10] = [
@@ -45,159 +46,8 @@ const PLAYER_MOVEMENT: [&str; 2] = ["GravityMultiplier", "DisablePlayerMovement?
 const MOST_BOTS: usize = 1000;
 
 /// Every known record.
-static GROUPS: &[Group] = &[
-    Group::in_model(&[
-        ("CharacterProfile", ""),
-        ("TimeScale", "1"),
-        ("OnlyHeadshot?", "false"),
-        ("InfiniteTime?", "false"),
-        ("TimeLimit", "60"),
-        ("KillLimit?", "false"),
-        ("Map", ""),
-        ("Bots", ""),
-        ("BotsWeight", "1"),
-        ("BotNumber", ""),
-        ("BotsGroups", "1"),
-        ("SpawnInOrderBots?", "false"),
-        ("SpawningSystem", "NORMAL"),
-        ("CustomSpawnDelay?", "false"),
-        ("GravityMultiplier", "1"),
-        ("DisablePlayerMovement?", "false"),
-        ("RandomizeInitialPlayerSpawnPoint", "false"),
-        ("ScorePerKill", "0"),
-        ("ScorePerBodyHit", "0"),
-        ("ScorePerHeadshot", "0"),
-        ("PrimaryScoreMultiplier", "NONE"),
-        ("SecondaryScoreMultiplier", "NONE"),
-        ("EndGameOnMiss?", "false"),
-        ("OnPlayerDeath", "RESPAWN"),
-    ]),
-    Group::in_model(&[("KillLimit", "50")])
-        .switched_by(&["KillLimit?"], "it has no effect without KillLimit?"),
-    Group::in_model(&[("EndGameOnMissCount", "1")]).switched_by(
-        &["EndGameOnMiss?"],
-        "it has no effect without EndGameOnMiss?",
-    ),
-    Group::in_model(&[("DivideByLifetime(ScorePerKill)", "false")])
-        .switched_by(&["ScorePerKill"], "it has no effect without ScorePerKill"),
-    Group::left_out(
-        "the extra points of this scoring system are not converted yet",
-        &[
-            ("ScoringSystem", "NORMAL"),
-            ("DistanceTraveledLimit", "0"),
-            ("MB_TimeRange_1", "0.2"),
-            ("MB_TimeRange_2", "0.4"),
-            ("MB_TimeRange_3", "0.8"),
-            ("MB_TimeRange_4", "1"),
-            ("MB_RangeMultiplier_1", "2"),
-            ("MB_RangeMultiplier_2", "2"),
-            ("MB_RangeMultiplier_3", "0.5"),
-            ("MB_RangeMultiplier_4", "0"),
-            ("MB_MinValidTime", "0.1"),
-            ("MB_ValidTimeLimit", "1"),
-            ("MB_BonusPoints", "10"),
-            ("MB_CheckInterval", "0.05"),
-            ("CS_BotLeftMov", "RIGHT"),
-            ("CS_BotRightMov", "LEFT"),
-            ("CS_BotForwardMov", "ANY IS VALID"),
-            ("CS_BotForwardLeftMov", "RIGHT"),
-            ("CS_BotForwardRightMov", "LEFT"),
-            ("CS_BotBackMov", "ANY IS VALID"),
-            ("CS_BotBackLeftMov", "RIGHT"),
-            ("CS_BotBackRightMov", "LEFT"),
-            ("CS_BonusPoints", "10"),
-            ("CS_CheckInterval", "0.05"),
-        ],
-    )
-    .switched_by(
-        &["ScoringSystem"],
-        "it has no effect while ScoringSystem is NORMAL",
-    ),
-    Group::left_out(
-        "only events that take points for every miss are converted so far",
-        &[
-            ("Enable Events?", "false"),
-            ("Events Amount", "1"),
-            ("Events", ""),
-            ("Cycle Bot Profiles Only with Events?", "false"),
-        ],
-    )
-    .switched_by(
-        &["Enable Events?"],
-        "it has no effect without Enable Events?",
-    ),
-    Group::left_out(
-        "the order of the bots is not converted yet",
-        &[
-            ("CycleBotProfiles?", "false"),
-            ("OnBotCycleFinished", "RESET CYCLE"),
-        ],
-    )
-    .switched_by(
-        &["CycleBotProfiles?"],
-        "it has no effect without CycleBotProfiles?",
-    ),
-    Group::in_model(&[
-        ("CustomSpawnDelay", "0.25"),
-        ("CustomSpawnDelayMax", "0.25"),
-        ("SkipFirstSpawnDelay?", "false"),
-    ])
-    .switched_by(
-        &["CustomSpawnDelay?"],
-        "it has no effect without CustomSpawnDelay?",
-    ),
-    Group::in_model(&[
-        (BLOCKING[0], "false"),
-        (BLOCKING[1], "TIME"),
-        (BLOCKING[2], "1"),
-        (BLOCKING[3], "0"),
-        (BLOCKING[4], "0"),
-        (BLOCKING[5], "0"),
-        (BLOCKING[6], "false"),
-    ]),
-    Group::left_out(
-        "no other known game waits with new bots until only a few are left",
-        &[
-            ("Enable Spawn Bots Threshold?", "false"),
-            ("Spawn Bots Threshold", "0"),
-        ],
-    )
-    .switched_by(
-        &["Enable Spawn Bots Threshold?"],
-        "it has no effect without Enable Spawn Bots Threshold?",
-    ),
-    Group::left_out(
-        "no other known game uses the spawn points in their order",
-        &[("SpawnInOrderID?", "false")],
-    ),
-    Group::left_out(
-        "no other known game has a rule for bots that would appear inside something",
-        &[("SpawnCollisionHandling", "ALWAYS SPAWN, IGNORE COLLISIONS")],
-    ),
-    Group::in_model(&[
-        ("FixedHFOVRange?", "false"),
-        ("HFOVRangeMin", "90"),
-        ("HFOVRangeMax", "120"),
-    ])
-    .switched_by(
-        &["FixedHFOVRange?"],
-        "it has no effect without FixedHFOVRange?",
-    ),
-    Group::left_out(NOT_YET, &[("EnableTimeCap?", "false"), ("TimeCap", "60")]).switched_by(
-        &["EnableTimeCap?"],
-        "it has no effect without EnableTimeCap?",
-    ),
-    Group::left_out(NOT_YET, &[("DisableThirdPerson?", "true")]),
-    Group::left_out("it has no effect in the game", &[("MapScale", "1")]),
-    Group::left_out(
-        "it only describes the scenario",
-        &[
-            ("ScenarioType", ""),
-            ("Difficulty", ""),
-            ("GameVersion", ""),
-        ],
-    ),
-];
+static GROUPS: Table<Vec<Group>> =
+    Table::new(|| tables::read(include_str!("settings/scenario.json")));
 
 /// Records about the spawn points that are blocked.
 const BLOCKING: [&str; 7] = [
@@ -297,7 +147,7 @@ pub(super) fn read(
     let pairs = records.map(|record| (record.name.to_string(), text_of(&record.value)));
     let source = Source {
         scenario,
-        settings: Settings::new(pairs.collect(), GROUPS, &NUMBERS),
+        settings: Settings::new(pairs.collect(), &GROUPS, &NUMBERS),
     };
     let mut report = Report::default();
     source.settings.account_for_all(&mut report);

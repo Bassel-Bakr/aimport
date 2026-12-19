@@ -52,7 +52,7 @@ fn fill(presets: &'static [(&'static str, Preset)], changes: Vec<NamedValue>) ->
         Preset::Whole(number) => Value::Int(number),
         Preset::Number(number) => Value::Float(number),
         Preset::Text(value) => text(value),
-        Preset::NoStructs(name, struct_name) => Value::Structs(StructArray {
+        Preset::NoStructs { name, struct_name } => Value::Structs(StructArray {
             name: name.into(),
             array_index: 0,
             struct_name: struct_name.into(),

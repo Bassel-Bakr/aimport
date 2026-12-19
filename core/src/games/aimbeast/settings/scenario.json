@@ -1,0 +1,181 @@
+[
+  {
+    "keys": [
+      ["CharacterProfile", ""],
+      ["TimeScale", "1"],
+      ["OnlyHeadshot?", "false"],
+      ["InfiniteTime?", "false"],
+      ["TimeLimit", "60"],
+      ["KillLimit?", "false"],
+      ["Map", ""],
+      ["Bots", ""],
+      ["BotsWeight", "1"],
+      ["BotNumber", ""],
+      ["BotsGroups", "1"],
+      ["SpawnInOrderBots?", "false"],
+      ["SpawningSystem", "NORMAL"],
+      ["CustomSpawnDelay?", "false"],
+      ["GravityMultiplier", "1"],
+      ["DisablePlayerMovement?", "false"],
+      ["RandomizeInitialPlayerSpawnPoint", "false"],
+      ["ScorePerKill", "0"],
+      ["ScorePerBodyHit", "0"],
+      ["ScorePerHeadshot", "0"],
+      ["PrimaryScoreMultiplier", "NONE"],
+      ["SecondaryScoreMultiplier", "NONE"],
+      ["EndGameOnMiss?", "false"],
+      ["OnPlayerDeath", "RESPAWN"]
+    ]
+  },
+  {
+    "switches": ["KillLimit?"],
+    "idle": "it has no effect without KillLimit?",
+    "keys": [
+      ["KillLimit", "50"]
+    ]
+  },
+  {
+    "switches": ["EndGameOnMiss?"],
+    "idle": "it has no effect without EndGameOnMiss?",
+    "keys": [
+      ["EndGameOnMissCount", "1"]
+    ]
+  },
+  {
+    "switches": ["ScorePerKill"],
+    "idle": "it has no effect without ScorePerKill",
+    "keys": [
+      ["DivideByLifetime(ScorePerKill)", "false"]
+    ]
+  },
+  {
+    "switches": ["ScoringSystem"],
+    "idle": "it has no effect while ScoringSystem is NORMAL",
+    "reason": "the extra points of this scoring system are not converted yet",
+    "keys": [
+      ["ScoringSystem", "NORMAL"],
+      ["DistanceTraveledLimit", "0"],
+      ["MB_TimeRange_1", "0.2"],
+      ["MB_TimeRange_2", "0.4"],
+      ["MB_TimeRange_3", "0.8"],
+      ["MB_TimeRange_4", "1"],
+      ["MB_RangeMultiplier_1", "2"],
+      ["MB_RangeMultiplier_2", "2"],
+      ["MB_RangeMultiplier_3", "0.5"],
+      ["MB_RangeMultiplier_4", "0"],
+      ["MB_MinValidTime", "0.1"],
+      ["MB_ValidTimeLimit", "1"],
+      ["MB_BonusPoints", "10"],
+      ["MB_CheckInterval", "0.05"],
+      ["CS_BotLeftMov", "RIGHT"],
+      ["CS_BotRightMov", "LEFT"],
+      ["CS_BotForwardMov", "ANY IS VALID"],
+      ["CS_BotForwardLeftMov", "RIGHT"],
+      ["CS_BotForwardRightMov", "LEFT"],
+      ["CS_BotBackMov", "ANY IS VALID"],
+      ["CS_BotBackLeftMov", "RIGHT"],
+      ["CS_BotBackRightMov", "LEFT"],
+      ["CS_BonusPoints", "10"],
+      ["CS_CheckInterval", "0.05"]
+    ]
+  },
+  {
+    "switches": ["Enable Events?"],
+    "idle": "it has no effect without Enable Events?",
+    "reason": "only events that take points for every miss are converted so far",
+    "keys": [
+      ["Enable Events?", "false"],
+      ["Events Amount", "1"],
+      ["Events", ""],
+      ["Cycle Bot Profiles Only with Events?", "false"]
+    ]
+  },
+  {
+    "switches": ["CycleBotProfiles?"],
+    "idle": "it has no effect without CycleBotProfiles?",
+    "reason": "the order of the bots is not converted yet",
+    "keys": [
+      ["CycleBotProfiles?", "false"],
+      ["OnBotCycleFinished", "RESET CYCLE"]
+    ]
+  },
+  {
+    "switches": ["CustomSpawnDelay?"],
+    "idle": "it has no effect without CustomSpawnDelay?",
+    "keys": [
+      ["CustomSpawnDelay", "0.25"],
+      ["CustomSpawnDelayMax", "0.25"],
+      ["SkipFirstSpawnDelay?", "false"]
+    ]
+  },
+  {
+    "keys": [
+      ["DisableSpawnOverlapProtection?", "false"],
+      ["SpawnOverlapProtectionDurationType", "TIME"],
+      ["SpawnOverlapProtectionTime", "1"],
+      ["SpawnOverlapProtectionShape", "0"],
+      ["SpawnOverlapProtectionRadius", "0"],
+      ["SpawnOverlapProtectionBoxScale", "0"],
+      ["SpawnOverlapProtectionRefreshBeforeSpawning?", "false"]
+    ]
+  },
+  {
+    "switches": ["Enable Spawn Bots Threshold?"],
+    "idle": "it has no effect without Enable Spawn Bots Threshold?",
+    "reason": "no other known game waits with new bots until only a few are left",
+    "keys": [
+      ["Enable Spawn Bots Threshold?", "false"],
+      ["Spawn Bots Threshold", "0"]
+    ]
+  },
+  {
+    "reason": "no other known game uses the spawn points in their order",
+    "keys": [
+      ["SpawnInOrderID?", "false"]
+    ]
+  },
+  {
+    "reason": "no other known game has a rule for bots that would appear inside something",
+    "keys": [
+      ["SpawnCollisionHandling", "ALWAYS SPAWN, IGNORE COLLISIONS"]
+    ]
+  },
+  {
+    "switches": ["FixedHFOVRange?"],
+    "idle": "it has no effect without FixedHFOVRange?",
+    "keys": [
+      ["FixedHFOVRange?", "false"],
+      ["HFOVRangeMin", "90"],
+      ["HFOVRangeMax", "120"]
+    ]
+  },
+  {
+    "switches": ["EnableTimeCap?"],
+    "idle": "it has no effect without EnableTimeCap?",
+    "reason": "aimport does not convert this setting yet",
+    "keys": [
+      ["EnableTimeCap?", "false"],
+      ["TimeCap", "60"]
+    ]
+  },
+  {
+    "reason": "aimport does not convert this setting yet",
+    "keys": [
+      ["DisableThirdPerson?", "true"]
+    ]
+  },
+  {
+    "reason": "it has no effect in the game",
+    "keys": [
+      ["MapScale", "1"]
+    ]
+  },
+  {
+    "reason": "it only describes the scenario",
+    "keys": [
+      ["ScenarioType", ""],
+      ["Difficulty", ""],
+      ["GameVersion", ""]
+    ]
+  }
+]

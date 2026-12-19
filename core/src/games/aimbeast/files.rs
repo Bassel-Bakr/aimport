@@ -160,7 +160,7 @@ impl Profile {
             Some(Preset::Whole(number)) => self.signed(key) != f64::from(number),
             Some(Preset::Text(text)) => self.text(key) != text,
             Some(Preset::Flag(flag)) => self.flag(key) != flag,
-            Some(Preset::NoStructs(..)) | None => self.flag(key),
+            Some(Preset::NoStructs { .. }) | None => self.flag(key),
         }
     }
 

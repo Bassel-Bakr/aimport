@@ -1,0 +1,109 @@
+[
+  {
+    "keys": [
+      ["Name", ""],
+      ["ToggleLeftRight", "true"],
+      ["ToggleForwardBack", "true"],
+      ["MinLRTimeChange", "0.2"],
+      ["MaxLRTimeChange", "0.5"],
+      ["MinFBTimeChange", "0.2"],
+      ["MaxFBTimeChange", "0.5"],
+      ["LeftStrafeTimeMult", "1"],
+      ["RightStrafeTimeMult", "1"],
+      ["ForwardTimeMult", "1"],
+      ["BackTimeMult", "1"],
+      ["StrafeSwapMinPause", "0"],
+      ["StrafeSwapMaxPause", "0"],
+      ["ToggleUpDownMinTime", "0.2"],
+      ["ToggleUpDownMaxTime", "0.5"],
+      ["UpDownSwapPauseMinTime", "0"],
+      ["UpDownSwapPauseMaxTime", "0"],
+      ["JumpFrequency", "0.02"],
+      ["MinJumpTime", "0.3"],
+      ["MaxJumpTime", "0.6"],
+      ["CrouchInAirFrequency", "0"],
+      ["CrouchOnGroundFrequency", "0"],
+      ["MinCrouchTime", "0.3"],
+      ["MaxCrouchTime", "0.6"],
+      ["AlterateJumpCrouchInput", "false"],
+      ["MinTargetDistance", "250"],
+      ["MaxTargetDistance", "1000"],
+      ["InitialLeftRightStrafeResetBehavior", "InitialSpawn"],
+      ["InitialForwardBackStrafeResetBehavior", "InitialSpawn"],
+      ["BlockedMovementPercent", "0.5"],
+      ["BlockedMovementReactionMin", "0.125"],
+      ["BlockedMovementReactionMax", "0.2"],
+      ["CounterStrafeOnCollision", "false"],
+      ["MinProfileChangeTime", "0"],
+      ["MaxProfileChangeTime", "0"],
+      ["DamageReactionChangesDirection", "true"],
+      ["DamageReactionChangesFB", "false"],
+      ["DamageReactionTriggersProfileChange", "false"],
+      ["DamageReactionChanceToIgnore", "0.5"],
+      ["DamageReactionMinimumDelay", "0.125"],
+      ["DamageReactionMaximumDelay", "0.25"],
+      ["DamageReactionCooldown", "1"],
+      ["DamageReactionThreshold", "0"],
+      ["DamageReactionResetTimer", "0"]
+    ]
+  },
+  {
+    "reason": "reactions of a bot to what it sees are not converted yet",
+    "keys": [
+      ["LOSReactType", "None"],
+      ["LOSReactKillBot", "false"]
+    ]
+  },
+  {
+    "reason": "a bot does not react to the player's movement yet",
+    "keys": [
+      ["TargetStrafeOverride", "Ignore"]
+    ]
+  },
+  {
+    "reason": "paths along waypoints are not converted yet",
+    "keys": [
+      ["WaypointLogic", "Ignore"]
+    ]
+  },
+  {
+    "reason": "recorded movement is not converted yet",
+    "keys": [
+      ["PlaybackProfile", ""]
+    ]
+  },
+  {
+    "reason": "the cooldown of a movement pattern is not converted yet",
+    "keys": [
+      ["CooldownTime", "0"]
+    ]
+  },
+  {
+    "keys": [
+      ["TargetStrafeMinDelay", ""],
+      ["TargetStrafeMaxDelay", ""],
+      ["WaypointTurnRate", ""],
+      ["MinTimeBeforeShot", ""],
+      ["MaxTimeBeforeShot", ""],
+      ["IgnoreShotChance", ""],
+      ["LOSReactInitMin", ""],
+      ["LOSReactInitMax", ""],
+      ["LOSReactChanceIgnore", ""],
+      ["LOSReactCooldownTime", ""],
+      ["LOSReactDurationMin", ""],
+      ["LOSReactDurationMax", ""],
+      ["LOSReactKillBotTimerMin", ""],
+      ["LOSReactKillBotTimerMax", ""],
+      ["InitialForwardMovementState", ""],
+      ["InitialRightMovementState", ""],
+      ["PlaybackOptions.PlaybackMode", ""],
+      ["PlaybackOptions.OverrideRotation", ""],
+      ["PlaybackOptions.OverrideAbilities", ""],
+      ["PlaybackOptions.OverrideWeapons", ""],
+      ["PlaybackOptions.OverrideMovement", ""],
+      ["PlaybackOptions.OverrideDodgeTime", ""],
+      ["PlaybackOptions.LoopUponCompletion", ""],
+      ["PlaybackOptions.BreakToInputMode", ""]
+    ]
+  }
+]

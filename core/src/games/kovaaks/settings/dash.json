@@ -1,0 +1,57 @@
+[
+  {
+    "keys": [
+      ["Name", ""],
+      ["AbilityDuration", "0"],
+      ["MainVelocity", "0"],
+      ["MainVelocitySetToMovementKeys", "true"],
+      ["MainVelocityCanGoVertical", "false"],
+      ["UpVelocity", "0"],
+      ["EndVelocityFactor", "1"],
+      ["LockDirectionForDuration", "true"],
+      ["MaxCharges", "1"],
+      ["ChargesOnSpawn", "1"],
+      ["ChargeTimer", "3"],
+      ["DelayAfterUse", "0"],
+      ["AIReuseTimer", "1"],
+      ["AIUseInCombat", "true"],
+      ["AIUseOutOfCombat", "false"],
+      ["AIUseOnGround", "true"],
+      ["AIUseInAir", "true"],
+      ["AIMinSelfHealth", "0"],
+      ["AIMaxSelfHealth", "100"],
+      ["AIMinTargHealth", "0"],
+      ["AIMaxTargHealth", "100"],
+      ["AIMinTargDist", "0"],
+      ["AIMaxTargDist", "2000"],
+      ["AIMaxTargFOV", "15"],
+      ["AIDamageReaction", "false"],
+      ["AIDamageReactionIgnoreChance", "0"]
+    ]
+  },
+  {
+    "keys": [
+      ["ChargesRefundedOnKill", ""],
+      ["FullyAuto", ""],
+      ["NegateGravityForDuration", ""],
+      ["Hurtbox", ""],
+      ["HurtboxRadius", ""],
+      ["HurtboxDamage", ""],
+      ["HurtboxGroundKnockbackFactor", ""],
+      ["HurtboxAirKnockbackFactor", ""],
+      ["AbilityBlocksTurning", ""],
+      ["AbilityBlocksMovement", ""],
+      ["AbilityBlocksAttack", ""],
+      ["AttackCancelsAbility", ""],
+      ["AbilityReloadsWeapon", ""],
+      ["HealthRestore", ""],
+      ["AIDamageReactionMinDelay", ""],
+      ["AIDamageReactionMaxDelay", ""],
+      ["AIDamageReactionCooldown", ""],
+      ["AIDamageReactionThreshold", ""],
+      ["AIDamageReactionResetTimer", ""],
+      ["CancelDashOnGreaterThan45Collisions", ""],
+      ["CancelDashVelocityFactor", ""]
+    ]
+  }
+]

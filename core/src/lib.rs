@@ -8,3 +8,4 @@ pub mod model;
 pub mod problem;
 pub mod report;
 mod settings;
+mod tables;

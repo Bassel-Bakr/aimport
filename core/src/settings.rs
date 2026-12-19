@@ -4,16 +4,14 @@
 use std::error::Error;
 use std::fmt;
 
+use serde::Deserialize;
+
 use crate::model::Sourced;
 use crate::model::profiles::Range;
 use crate::report::Report;
 
 /// Longest part of a value that a report shows.
 const SHOWN_CHARACTERS: usize = 60;
-
-/// Reason for settings that have nothing to do with the score or the end of a
-/// run, and that no other reason fits.
-pub(crate) const NOT_YET: &str = "aimport does not convert this setting yet";
 
 /// A setting that every scenario needs is missing or empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,17 +27,23 @@ impl fmt::Display for MissingKey {
 impl Error for MissingKey {}
 
 /// Settings that a report treats in the same way.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Group {
     /// Settings that turn the group on. Without any, it is always on.
-    switches: &'static [&'static str],
+    #[serde(borrow, default)]
+    switches: Vec<&'static str>,
     /// Reason while every switch is at its default.
+    #[serde(default)]
     idle: &'static str,
     /// Reason while the group is on, or nothing if the settings are in the
     /// model, so that the writer reports them.
+    #[serde(borrow)]
     reason: Option<&'static str>,
     /// Each key, with the value that the game uses if it is missing. The value
     /// is empty if it is not known.
-    keys: &'static [(&'static str, &'static str)],
+    #[serde(borrow)]
+    keys: Vec<(&'static str, &'static str)>,
 }
 
 impl Group {
@@ -49,36 +53,6 @@ impl Group {
         let keys = self.keys.iter();
         keys.filter(|(_, default)| parse_signed(default).is_some())
             .map(|(key, _)| *key)
-    }
-
-    /// Builds a group of settings that the model has.
-    pub const fn in_model(keys: &'static [(&'static str, &'static str)]) -> Self {
-        Self {
-            switches: &[],
-            idle: "",
-            reason: None,
-            keys,
-        }
-    }
-
-    /// Builds a group of settings that the model does not have.
-    pub const fn left_out(
-        reason: &'static str,
-        keys: &'static [(&'static str, &'static str)],
-    ) -> Self {
-        Self {
-            reason: Some(reason),
-            ..Self::in_model(keys)
-        }
-    }
-
-    /// Gives the group switches, and the reason while they are all off.
-    pub const fn switched_by(self, switches: &'static [&'static str], idle: &'static str) -> Self {
-        Self {
-            switches,
-            idle,
-            ..self
-        }
     }
 }
 
@@ -174,7 +148,7 @@ impl Settings {
 
     /// Returns the default of a known setting.
     fn default_of(&self, key: &str) -> Option<&'static str> {
-        let mut known = self.groups.iter().flat_map(|group| group.keys);
+        let mut known = self.groups.iter().flat_map(|group| &group.keys);
         known
             .find(|(known, _)| known.eq_ignore_ascii_case(key))
             .map(|(_, default)| *default)

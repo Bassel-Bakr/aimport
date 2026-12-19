@@ -49,7 +49,7 @@ impl Row<'_> {
     }
 
     /// Reads such a section.
-    pub(super) fn settings(&self, kind: &Kind, others: &[(&str, &str)]) -> Settings {
+    pub(super) fn settings(&self, kind: &'static Kind, others: &[(&str, &str)]) -> Settings {
         kind.read(Some(&self.section(kind, others)))
     }
 }

@@ -132,7 +132,7 @@ impl<'a> Profiles<'a> {
     /// Reads a profile, with everything that the model cannot have as caveats.
     /// If it is missing, the settings with its name are the sources, and
     /// everything is at its default.
-    fn find(&self, kind: &Kind, name: &str, named_by: &[String]) -> Sourced<Settings> {
+    fn find(&self, kind: &'static Kind, name: &str, named_by: &[String]) -> Sourced<Settings> {
         let section = self.section(kind, name);
         let profile = kind.read(section);
         match section {

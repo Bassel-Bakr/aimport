@@ -5,4 +5,5 @@ edition.workspace = true
 
 [dependencies]
 flate2 = "1.1.11"
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }

@@ -1,0 +1,46 @@
+[
+  {
+    "keys": [
+      ["Name", ""],
+      ["CharacterProfile", ""],
+      ["DodgeProfileNames", ""],
+      ["DodgeProfileWeights", ""],
+      ["DodgeProfileMinChangeTime", "1"],
+      ["DodgeProfileMaxChangeTime", "5"],
+      ["RandomizeDodgeProfiles", "true"],
+      ["NoDodging", "false"],
+      ["StandStillUntilHurt", "false"],
+      ["UseWeapons", "false"],
+      ["DisableScoring", "false"]
+    ]
+  },
+  {
+    "reason": "spawn groups are not converted yet",
+    "keys": [
+      ["SpawnGroup", "0"]
+    ]
+  },
+  {
+    "keys": [
+      ["WeaponsProfileNames", ""],
+      ["WeaponProfileWeights", ""],
+      ["AimingProfileNames", ""],
+      ["WeaponSwitchTime", ""],
+      ["SeeThroughWalls", ""],
+      ["NoAiming", ""],
+      ["AbilityUseTimer", "0.1"],
+      ["UseAbilityFrequency", "1"],
+      ["UseAbilityFreqMinTime", "0.3"],
+      ["UseAbilityFreqMaxTime", "0.6"],
+      ["ShowLaser", ""],
+      ["LaserRgb", ""],
+      ["LaserAlpha", ""],
+      ["RepeatDodgeProfileEntries", ""],
+      ["UseMinimumRespawnTime", ""],
+      ["RestartDodgeProfileTimerOnRespawn", ""],
+      ["LaserRGB", ""],
+      ["ResetDodgeProfileEntries", ""],
+      ["Untargetable", "false"]
+    ]
+  }
+]

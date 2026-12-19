@@ -2,6 +2,7 @@
 
 use super::clean;
 use crate::games::kovaaks::format::{Line, Section};
+use crate::tables;
 
 /// A setting and its value.
 pub(super) type Pair = (&'static str, String);
@@ -21,10 +22,18 @@ pub(super) struct Template {
     /// Name of the sections, without the brackets.
     pub name: &'static str,
     /// Every key with its value, in the order of the game.
-    pub pairs: &'static [(&'static str, &'static str)],
+    pub pairs: Vec<(&'static str, &'static str)>,
 }
 
 impl Template {
+    /// Builds a template with the content of its table.
+    pub fn new(name: &'static str, table: &'static str) -> Self {
+        Self {
+            name,
+            pairs: tables::read(table),
+        }
+    }
+
     /// Returns the settings of a section, of which some are changed.
     fn fill(&self, changes: Vec<Pair>) -> Vec<Pair> {
         let pairs = self.pairs.iter();

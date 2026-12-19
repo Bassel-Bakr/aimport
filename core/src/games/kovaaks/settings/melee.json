@@ -1,0 +1,16 @@
+[
+  {
+    "keys": [
+      ["Name", ""],
+      ["HurtboxRadius", "275"],
+      ["AIReuseTimer", "0.01"],
+      ["DelayAfterUse", "0.01"],
+      ["AbilityDuration", "0.01"],
+      ["ChargeTimer", "0.01"],
+      ["FlatKnockbackHorizontal", "0"],
+      ["FlatKnockbackHorizontalMin", "0"],
+      ["FlatKnockbackVertical", "0"],
+      ["FlatKnockbackVerticalMin", "0"]
+    ]
+  }
+]

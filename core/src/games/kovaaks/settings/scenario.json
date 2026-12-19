@@ -1,0 +1,177 @@
+[
+  {
+    "keys": [
+      ["Name", ""],
+      ["Timelimit", "60"],
+      ["Timescale", "1"],
+      ["TimeRefilledByKill", "0"],
+      ["ScorePerKill", "0"],
+      ["ScorePerHit", "0"],
+      ["ScorePerDamage", "0"],
+      ["ScorePerMidairDirect", "0"],
+      ["ScorePerAnyDirect", "0"],
+      ["ScorePerTime", "0"],
+      ["ScoreLossPerMiss", "0"],
+      ["ScoreLossPerDamageTaken", "0"],
+      ["ScoreLossPerDeath", "0"],
+      ["ScoreLossPerMidairDirected", "0"],
+      ["ScoreLossPerAnyDirected", "0"],
+      ["ScoreLossPerReload", "0"],
+      ["ScoreMultAccuracy", "false"],
+      ["ScoreMultDamageEfficiency", "false"],
+      ["ScoreMultKillEfficiency", "false"],
+      ["EndChallengeAfterKills", "0"],
+      ["EndChallengeAfterDamage", "0"],
+      ["PlayerMaxLives", "0"],
+      ["BotMaxLives", "0"],
+      ["PlayerProfile", ""],
+      ["AddedBots", ""],
+      ["MapName", ""],
+      ["MapScale", "1"],
+      ["PlayerTeam", "0"],
+      ["BotTeams", ""],
+      ["InvinciblePlayer", "false"],
+      ["InvincibleBots", "false"]
+    ]
+  },
+  {
+    "switches": ["ScorePerDamage"],
+    "idle": "it has no effect without ScorePerDamage",
+    "keys": [
+      ["EnableOverDamage", "true"]
+    ]
+  },
+  {
+    "switches": ["ScoreMultAccuracy"],
+    "idle": "it has no effect without ScoreMultAccuracy",
+    "keys": [
+      ["MultSqrtAcc", "false"]
+    ]
+  },
+  {
+    "switches": ["ScoreMultDamageEfficiency"],
+    "idle": "it has no effect without ScoreMultDamageEfficiency",
+    "keys": [
+      ["MultSqrtDamageEff", "false"]
+    ]
+  },
+  {
+    "reason": "aimport treats every scenario as a challenge with a time limit",
+    "keys": [
+      ["IsChallenge", ""]
+    ]
+  },
+  {
+    "reason": "it does not end runs in KovaaKs, so it has no effect",
+    "keys": [
+      ["ScoreToWin", "0"]
+    ]
+  },
+  {
+    "switches": ["MBSEnable"],
+    "idle": "it has no effect without MBSEnable",
+    "reason": "movement-based scoring is not converted yet",
+    "keys": [
+      ["MBSEnable", "false"],
+      ["MBSTime1", "0.5"],
+      ["MBSTime2", "1"],
+      ["MBSTime3", "1.5"],
+      ["MBSTime1Mult", "1"],
+      ["MBSTime2Mult", "2"],
+      ["MBSTime3Mult", "3"],
+      ["MBSFBInstead", "false"],
+      ["MBSRequireEnemyAlive", "false"],
+      ["MaxMBSScore", "0"]
+    ]
+  },
+  {
+    "switches": ["ScorePerDistance"],
+    "idle": "it has no effect without ScorePerDistance",
+    "reason": "distance scoring is not converted yet",
+    "keys": [
+      ["ScorePerDistance", "0"],
+      ["MaxDistanceTraveledScore", "0"],
+      ["DistanceScoreCondition", "None"],
+      ["DistScoreCondAcceptTime", "0.2"]
+    ]
+  },
+  {
+    "switches": ["LockFOVRange"],
+    "idle": "it has no effect without LockFOVRange",
+    "keys": [
+      ["LockFOVRange", "false"],
+      ["LockedFOVMin", "60"],
+      ["LockedFOVMax", "120"]
+    ]
+  },
+  {
+    "switches": ["LockFOVRange"],
+    "idle": "it has no effect without LockFOVRange",
+    "reason": "aimport does not know this way to measure the field of view, so it counts as a horizontal angle",
+    "keys": [
+      ["LockedFOVScale", "Clamped Horizontal"]
+    ]
+  },
+  {
+    "switches": ["IsTimeDilationActive", "IsTargetSizeActive"],
+    "idle": "it has no effect without IsTimeDilationActive or IsTargetSizeActive",
+    "reason": "adaptive difficulty is not converted yet",
+    "keys": [
+      ["IsTimeDilationActive", "false"],
+      ["IsTargetSizeActive", "false"],
+      ["PerformanceMetricType", ""],
+      ["TimeDilationType", ""],
+      ["MaxTargetSizeMultiplier", "2"],
+      ["MinTargetSizeMultiplier", "0.1"],
+      ["MaxTargetSpeedMultiplier", "2"],
+      ["MinTargetSpeedMultiplier", "0.1"],
+      ["PerformanceTarget", "0.5"],
+      ["PerformanceThreshold", "0.01"],
+      ["TimeDilationBaseMultiplier", "1"],
+      ["TargetSizeBaseMultiplier", "1"],
+      ["AdjustmentRate", "0.05"],
+      ["AdjustmentInterval", "1.5"]
+    ]
+  },
+  {
+    "reason": "it only lists characters that other settings name too",
+    "keys": [
+      ["PlayerCharacters", ""],
+      ["BotCharacters", ""]
+    ]
+  },
+  {
+    "reason": "aimport does not convert this setting yet",
+    "keys": [
+      ["IsHeightLocked", "false"],
+      ["OvershotProtectionTimer", "0.25"],
+      ["BlockProjectilePredictors", "false"],
+      ["BlockCheats", "true"],
+      ["BlockHealthbars", "false"],
+      ["BlockHitMarkers", "false"],
+      ["BlockHitSounds", "false"],
+      ["BlockMissSounds", "false"],
+      ["BlockFCT", "false"],
+      ["ForceParticleEffectsOn", "false"],
+      ["DisableCharacterSkinOverrides", ""]
+    ]
+  },
+  {
+    "reason": "it only describes the scenario",
+    "keys": [
+      ["Description", ""],
+      ["AimTypeTag", ""],
+      ["AimSubTypeTag", ""],
+      ["AimTypeFlicking", ""],
+      ["AimTypeProjectile", ""],
+      ["AimTypePlayerMovement", ""],
+      ["DifficultyTag", ""],
+      ["SearchTags", ""],
+      ["GameTag", ""],
+      ["WeaponHeroTag", ""],
+      ["AuthorsTag", ""],
+      ["GameVersion", ""],
+      ["ScenarioVersion", ""]
+    ]
+  }
+]
