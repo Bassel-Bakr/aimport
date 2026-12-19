@@ -674,6 +674,15 @@ median vertical speeds in cm/s:
 | RawControlSphere | 1144, 1571, 2022; 188 | 1168, 1481, 2195; 166 |
 | VT Raw Control Intermediate S5 | -988, -414, 969; 375 | -966, -227, 919; 467 |
 
+The converter does this for 69 of the 74 scenarios in which a target with a jetpack is pushed up or
+down (some of them also jump in the air). It takes the middle of the first place where a bot appears,
+and a reach of `MainBBRadius + 2 * HurtboxRadius`. The other 5 keep a note in the report: the push
+ends below the domed floor of ControlTrack and TornadoTrack, and the first place of the target is
+inside a wall in the three Pasu Revosect scenarios.
+
+In 9 scenarios, such as Bounce House and Frog House, the pushing bots and the targets are in one team,
+so nobody is pushed. The model has no teams, so the report still says that pushes to the side are lost.
+
 **Unresolved.** Which shape of the target the ball of the helper has to touch, and how closely moving
 helpers follow the target.
 
