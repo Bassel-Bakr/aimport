@@ -989,3 +989,38 @@ before for 1376. Most of the others have eyes that are too near the ground, and 
 (Sliding Sphere apex has only 150 cm of room). In Smooth Horizontal Tracking Adapt, the player starts at the
 tip of an invisible cone, where the plates that replace it leave a gap. How high the player stands there in
 the game is not known **[unresolved]**.
+
+## C-022: Bots that crouch
+
+**KovaaKs [confirmed]** (`range.txt` L4515-4530, L12930-12985, L13407-13452). A bot decides anew after
+`MinCrouchTime` to `MaxCrouchTime` whether it holds its crouch key, by `CrouchOnGroundFrequency` or
+`CrouchInAirFrequency`. It also decides when it appears and at each change of its dodge profile. With the mean
+interval `a` and the chance `p`, it crouches for `a / (1 - p)` at once and stands for `a / p`. Its speed is
+then `MaxCrouchSpeed`, its acceleration `CrouchingAcceleration`, and its height
+`max(CrouchHeightModifier * MainBBHeight, 2 * MainBBRadius)`. Balls and bots without `CanCrouch` never crouch,
+and nobody does so in the air without `CanCrouchInAir`. With `AlterateJumpCrouchInput`, it crouches for
+`T / (2 (T + P))` of its time, where `T` is the time of a key and `P` the pause.
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L3065, L3525, L4280-4305, L6418-6428, L6474). Each time that
+`CrouchTimer` ends, a bot crouches by `CrouchChance` for `CrouchTimeMin` to `CrouchTimeMax`. A success while it
+crouches starts that time anew. Only capsules and humans do so. The straight part of a capsule gets
+`CrouchHeightMultiplier`, the round ends keep their size, and the head comes down with them. The timer starts
+anew with each movement profile. It does not look at `CanCrouch?`, so it goes on with a profile that does not
+allow crouching. In the air, the body shrinks around its middle **[inferred]**.
+
+**Conversion.** With the timer `t`, the chance `c`, the time `d`, `P` as the chance that no try within `d`
+succeeds and `r` as the rest of `d` after the last try, a bot crouches for `t (1 / P - 1) / c + r` at once and
+stands for `t / c - r`. Both directions use this. A new timer is about 0.05 s, because some bots change their
+profile after 0.03 to 0.35 s and would never crouch with a longer one. `d` is a whole number of timers and
+0.02 s. Profiles without crouching get the chance 0 and the height 1 if another one of the bot crouches. A bot
+that crouches with all its profiles all the time gets that speed and acceleration instead.
+
+Bots that wait until they are hurt (C-016), boxes, and bots that press both keys in turns do not crouch in
+Aimbeast, and neither do balls and flying bots in KovaaKs. They always have the mean of their speeds. The
+acceleration of Aimbeast bots does not change while they crouch.
+
+**Counts.** 45 installed scenarios changed. Before, the mean speed of a target was off by more than 5% in 36
+of 1889, now in 5. The 19 files of Snake Track were 7 to 33% too fast, and their mean speed is now the same.
+The other 5 have 21 profiles, of which Aimbeast keeps 10. 8 of the 11 scenarios with keys in turns fly without
+`CanCrouchInAir`, so they never crouch. How long a bot in KovaaKs takes to go down is not known, because
+`CrouchAnimationSpeed` is only the rate of a curve **[unresolved]**.
