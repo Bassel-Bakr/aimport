@@ -778,11 +778,20 @@ was tried in Aimbeast, and no published bot uses the first way.
 reads the setting. In KovaaKs, the keys of a bot also count in the air. 650 of 1,888 KovaaKs scenarios
 have targets that jump, use a jetpack or float, and that change direction.
 
+A bot that never lands gets no direction at all without the setting, because each spawn resets it to
+"None + None" **[inferred]**. So every bot from KovaaKs gets the setting. The other way round, KovaaKs
+cannot keep a direction in the air, which the report says.
+
 **`AirControl` of flying bots.** `AB_M_BOT` never sets a movement mode, so a bot in the air falls, with a
 gravity of 0 if it floats **[inferred]**, and `AirControl` scales its acceleration. A KovaaKs character with
 `IsFlyer` flies, where `AirControl` has no effect (C-002). 102 scenarios have flying targets with an
 `AirControl` below 1, mostly 0. Of the 73 known Aimbeast bots, the 9 that float with air control and
 without another way to fly have an `AirControl` of 1 and `ForceMaxAirAcceleration?` on.
+
+So a flying bot gets an `AirControl` of 1, and one from Aimbeast whose body floats has its acceleration
+times `AirControl`. Bots of which only the target is raised walk on the ground below it, with their whole
+acceleration, such as PASU RCT AIR BOT 1 with an `AirControl` of 0. A bot that floats with an `AirControl`
+of 1 and one that flies at one height move the same way, so files that go there and back may swap the two.
 
 **`AerialFriction` hardly matters for targets that fall [simulated].** Aimbeast has no friction in the air
 (C-002). It would only make a target turn a bit faster. Without it, the speed to the side is 0 to 4% off in
@@ -852,3 +861,13 @@ timer, and a cooldown of 0.01. Both directions together cannot be expressed.
 **Counts.** 586 of 1,888 scenarios have one of the three switches on, but only 128 can show a reaction: 105
 left or right, 24 that mimic or oppose, 6 with another profile, and 4 ahead or back. In most others, a
 hit kills the target. Of the 81 known Aimbeast bots, none changes direction when it is hit.
+
+## C-015: How high balls that fall rest above the floor
+
+In both games, the body of a ball is as high as the ball, so it touches the floor when it lies on it, as
+far as is known. In Aimbeast, the capsule of a `SPHERE` bot has the radius of its target (C-007)
+**[confirmed]**. In KovaaKs, the capsule gets `MainBBRadius` and half of `MainBBHeight`
+(`docs/porting-open-questions.md`, question 10) **[inferred]**. Nothing needs to be converted for 550 of the
+552 scenarios with such targets. In the other two, VT B180TI Intermediate and tamTargetSwitch Control
+Intermediate, the ball is lower (34.5) than wide (120). A capsule cannot be, so there it may rest higher
+**[unresolved]**.
