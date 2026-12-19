@@ -1,9 +1,9 @@
 //! Compares where the player starts in a scenario and in its conversion.
 
 use aimport_core::model::Scenario;
-use aimport_core::model::map::{Map, Obstacles, Spawn, Surface};
-use aimport_core::model::profiles::{Character, Range};
-use aimport_core::model::space::Point;
+use aimport_core::model::map::{self, Map, Obstacles, Solid, Spawn, Surface};
+use aimport_core::model::profiles::{self, Character, Head, Hitbox, Movement, Range};
+use aimport_core::model::space::{Point, Rotation};
 
 /// Largest difference in centimetres between equal heights. A player may be 2 cm above the
 /// ground.
@@ -24,8 +24,8 @@ pub const TOUCH: f64 = 1.0;
 pub struct Start {
     /// Height of the feet.
     feet: f64,
-    /// Height of the eyes once the body floats, or stands on the highest block that is below its
-    /// middle and does not reach its top.
+    /// Height of the eyes once the body floats, or stands on the highest block that is below the
+    /// middle of the capsule and does not reach its top.
     pub eyes: f64,
     /// How far the feet are above what is below, or 0 for feet that are in it. The game pushes
     /// such a body out.
@@ -37,9 +37,13 @@ pub struct Start {
 }
 
 impl Start {
-    /// Finds out where a character is whose middle appears somewhere between some obstacles.
-    pub fn new(middle: Point, character: &Character, obstacles: &Obstacles) -> Self {
-        let half = character.hitbox.height / 2.0;
+    /// Finds out where a character is whose body appears with its middle somewhere between some
+    /// obstacles. The body and its head fill one capsule (docs/porting-followup.md, C-018), so the
+    /// top and the middle of both count.
+    pub fn new(body: Point, character: &Character, obstacles: &Obstacles) -> Self {
+        let lift = character.hitbox.lift();
+        let half = character.hitbox.height / 2.0 + lift;
+        let middle = Point::new(body.x, body.y, body.z + lift);
         let [feet, top] = [middle.z - half, middle.z + half];
         let column = obstacles.column(middle.x, middle.y);
         let is_hit = |solid: &Range| solid.min < top - TOUCH && solid.max > feet + TOUCH;
@@ -52,7 +56,7 @@ impl Start {
         let drop = support.map_or(0.0, |support| feet - support.max);
         Self {
             feet,
-            eyes: middle.z + character.eye_height - drop,
+            eyes: body.z + character.eye_height - drop,
             fall: ground.map(|ground| (feet - ground).max(0.0)),
             gap: above.first().map(|solid| solid.min - top),
             is_in_block: column.iter().any(is_hit),
@@ -196,4 +200,47 @@ pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static st
             last.feet, last.eyes
         )
     }))
+}
+
+/// Returns a floor with its top at this height.
+fn floor(top: f64) -> Solid {
+    Solid {
+        shape: map::Shape::Box,
+        position: Point::new(0.0, 0.0, top - 50.0),
+        rotation: Rotation::default(),
+        size: Point::new(500.0, 500.0, 100.0),
+        surface: Surface::Wall,
+    }
+}
+
+/// A body under a floor whose head is above that floor is in it. The middle of its capsule is above
+/// the floor, so it comes to rest there and does not fall to the ground below.
+#[test]
+fn heads_belong_to_the_body() {
+    let character = Character {
+        name: "Ball".to_owned(),
+        hitbox: Hitbox {
+            shape: profiles::Shape::Sphere,
+            radius: 0.5,
+            height: 1.0,
+            head: Some(Head {
+                radius: 100.0,
+                offset: 310.0,
+            }),
+            only_headshots: false,
+        },
+        eye_height: 390.5,
+        health: 100.0,
+        regeneration: 0.0,
+        invincible: false,
+        knockback: 1.0,
+        movement: Movement {
+            gravity: 1.0,
+            ..Movement::default()
+        },
+    };
+    let obstacles = Obstacles::new(&[0.0, 960.0].map(floor));
+    let start = Start::new(Point::new(0.0, 0.0, 756.0), &character, &obstacles);
+    assert!(start.is_in_block);
+    assert_eq!(start.eyes, 1351.0);
 }

@@ -81,16 +81,6 @@ const TURNED: &[&str] = &[
 pub static TO_AIMBEAST: Limits = Limits {
     known: &[
         Known {
-            cause: "the room of the player is searched from the body without its head",
-            findings: &[FALLS, EYES],
-            scenarios: &[
-                "patCircleSwitch NR",
-                "patCircleSwitch easy NR",
-                "patTS Voltaic",
-                "patTS Voltaic Easy",
-            ],
-        },
-        Known {
             cause: "the player gets into another room if the body of 170 cm does not fit",
             findings: &[FALLS, EYES],
             scenarios: &[

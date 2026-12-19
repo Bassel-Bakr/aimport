@@ -91,6 +91,15 @@ pub struct Hitbox {
     pub only_headshots: bool,
 }
 
+impl Hitbox {
+    /// Returns how far the middle of the body together with its head is above the middle of the
+    /// body alone.
+    pub fn lift(&self) -> f64 {
+        self.head
+            .map_or(0.0, |head| (head.offset + head.radius) / 2.0)
+    }
+}
+
 /// Shape of a body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shape {

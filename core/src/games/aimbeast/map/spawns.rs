@@ -136,7 +136,8 @@ impl Place {
             Some(character) => character.hitbox.height / 2.0,
             None => HALF_PLAYER,
         };
-        let room = Room::find(&obstacles.column(x, y), z, half);
+        let lift = character.map_or(0.0, |character| character.hitbox.lift());
+        let room = Room::find(&obstacles.column(x, y), z + lift, half + lift);
         let ground = room.and_then(|room| room.ground);
         let feet = ground.map_or(z - half, |ground| ground.max(z - half));
         let rest = ground.filter(|_| !floats).map_or(z, |ground| ground + half);
@@ -219,6 +220,8 @@ struct Crowd<'a> {
     floats: bool,
     /// Half the height of the tallest body that moves.
     half: f64,
+    /// How far the middle with the head is above the middle of such a body at most.
+    lift: f64,
 }
 
 impl Crowd<'_> {
@@ -245,7 +248,9 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
         let group = group.unwrap_or_default();
         let character = kind.profile.as_ref().map(|bot| &bot.value.character);
         let floats = character.is_none_or(|character| character.movement.floats());
-        let half = character.map_or(0.0, |character| half_body(&character.hitbox));
+        let [half, lift] = character.map_or([0.0; 2], |character| {
+            [half_body(&character.hitbox), character.hitbox.lift()]
+        });
         let known = keys.iter().position(|key| *key == (group, floats));
         let index = known.unwrap_or_else(|| {
             keys.push((group, floats));
@@ -254,10 +259,12 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
                 areas: areas.map_or(default, |group| group.areas.as_slice()),
                 floats,
                 half,
+                lift,
             });
             crowds.len() - 1
         });
         crowds[index].half = crowds[index].half.max(half);
+        crowds[index].lift = crowds[index].lift.max(lift);
         numbers.push(index as i32 + 1);
     }
     (crowds, numbers)
@@ -290,7 +297,7 @@ pub(super) fn place_bots(
         let mut found = spread(crowd.areas, crowd.floats, share, reasons);
         if !crowd.floats {
             for spawn in &mut found {
-                raise(spawn, crowd.half, obstacles, reasons);
+                raise(spawn, crowd, obstacles, reasons);
             }
         }
         points.groups.extend(vec![number; found.len()]);
@@ -401,10 +408,12 @@ fn add_once(reasons: &mut Vec<&'static str>, reason: &'static str) {
     }
 }
 
-/// Moves a spawn point of bots with half this height out of the ground.
-fn raise(spawn: &mut Spawn, half: f64, obstacles: &Obstacles, reasons: &mut Vec<&'static str>) {
+/// Moves a spawn point of some bots out of the ground. The head only decides in which room they
+/// are.
+fn raise(spawn: &mut Spawn, crowd: &Crowd, obstacles: &Obstacles, reasons: &mut Vec<&'static str>) {
     let Point { x, y, z } = spawn.position;
-    let room = Room::find(&obstacles.column(x, y), z, half);
+    let Crowd { half, lift, .. } = *crowd;
+    let room = Room::find(&obstacles.column(x, y), z + lift, half + lift);
     let reason = match room {
         None => "some spawn points of bots are deep in a wall",
         Some(Room { ground: None, .. }) => "there is no ground below some spawn points of bots",
@@ -422,7 +431,7 @@ pub(super) mod tests {
     use super::*;
     use crate::model::Sourced;
     use crate::model::map::SpawnGroup;
-    use crate::model::profiles::{Bot, Character, Hitbox, Movement, Shape};
+    use crate::model::profiles::{Bot, Character, Head, Hitbox, Movement, Shape};
 
     /// Builds a character that cannot walk and falls, unless its gravity is 0.
     pub fn character(height: f64, gravity: f64) -> Character {
@@ -622,6 +631,36 @@ pub(super) mod tests {
             let found = points.all[0].position.z;
             assert_eq!(found, expected, "{shape:?} {radius} {gravity} {height}");
         }
+    }
+
+    /// A body whose head is in the room above the floor belongs there, even if the body itself is
+    /// below the floor. Both the player and the bot get out of it.
+    #[test]
+    fn heads_decide_the_room() {
+        let mut character = character(1.0, 1.0);
+        character.movement.speed = 500.0;
+        character.hitbox.head = Some(Head {
+            radius: 70.0,
+            offset: 280.0,
+        });
+        let mut kind = kind("a", 1.0);
+        let bot = kind.profile.as_mut().expect("the bot is known");
+        bot.value.character = character.clone();
+        let player = Player {
+            character,
+            weapons: Vec::new(),
+        };
+        let mut map = map(900.0, &[-174.0]);
+        map.spawn_groups = vec![SpawnGroup {
+            bots: vec!["a".to_owned()],
+            areas: vec![area(0.0, -174.0, 0.0)],
+        }];
+        let (obstacles, mut reasons) = (map.obstacles(), Vec::new());
+        let (spawn, _) = place_player(Some(&player), &map, &obstacles, &mut reasons);
+        let (points, _) = place_bots(&map, &[&kind], &obstacles, spawn, &mut reasons);
+        let found = [spawn, points.all[0]].map(|spawn| spawn.position.z);
+        assert_eq!(found, [87.0, 12.0]);
+        assert!(reasons.is_empty(), "{reasons:?}");
     }
 
     /// Points last if the other bots cannot block all of any group, wherever they
