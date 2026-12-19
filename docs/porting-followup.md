@@ -1428,3 +1428,99 @@ right at the start (64), the speed after a dash (42), dashes after a hit (12), a
 (32). LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval
 is 30 s or more, so their targets will hardly ever blink. Pushes up, single pushes, sprint and weapon
 abilities are not converted.
+
+## C-032: Searching the best jetpack for each target
+
+**State on 2026-12-19.** A tested prototype outside the repository. The converter still uses the formula
+of C-010. The plan is to run the search at each conversion, for each target that pushes keep between
+floor and ceiling (68 targets in 57 installed scenarios, 42 different ones).
+
+**Why.** The formula only sets the two clearances, and Aimbeast's jetpack must also do the work of the
+pushes. Near the floor, KovaaKs speeds VT Controlsphere Intermediate S5 up with 588 cm/s², and Aimbeast
+with 188 if the force stays the same. No pair of clearances can make up for that.
+
+**What else the jetpack of Aimbeast can do [confirmed]** (`AB_M_BOT.txt`).
+
+- Each start draws a force between `JetpackForceMin` and `JetpackForceMax` with `JetpackRandomizeForce`
+  (L197-215).
+- Each frame, it adds force times time to the speed up, but not beyond `JetpackMaxSpeed` (L4456-4485).
+- While it is on and the bot falls, `JetpackFallingBrakingSpeedSpin` brings the speed towards 0 with
+  `FInterpTo` (L8043-8062).
+- `LimitTerminalVelocity?` only acts on falls. With `TerminalVelocityDrag` 0, it is a hard limit
+  (L8026-8041).
+- `GravityScale` of the bot is free, too.
+
+**Simulation.** Both games are played from event to event: the end of a timer, the edge of a zone, the
+top speed, the floor. Between two events the height is a parabola, so nothing is played frame by frame. A
+run of 60 s takes 2.4 µs on one core, and 48 to 56 µs in the older simulator with 120 frames per second.
+That one was written independently. For the 42 targets, both agree in the mean speed up or down within
+3.3%, and in the time near the floor or the ceiling within 1.8 points.
+
+**Comparison.** The height is written down every 0.2 s. From these patterns come the distributions of the
+height, the speed, and the way and the time of each move up or down, and the shares of time near the
+floor, near the ceiling and in the lower half. The distance between two distributions is the area between
+their sums. That is the least that must be moved to turn one into the other, so the simplest case of a
+min-cost flow. The height counts twice, way and time of the moves half.
+
+**Search.** Differential evolution over 14 numbers: both clearances, the range of the force, of the time
+on and of the time off, both chances, the top speed, gravity, the terminal velocity and the brake. All
+candidates play the same random numbers, so luck decides nothing. One that is much worse in the first
+quarter of the runs does not play the rest. The best 8 play again with new random numbers. The formula is
+one of the first candidates. The same scenario always gives the same result.
+
+**Results [simulated].** The older simulator judged the winners with random numbers that the search had
+not seen. All 42 targets got closer to KovaaKs than with the formula. The first four columns are medians.
+The sum adds these four for each target, and the table has its mean and its worst tenth:
+
+| Settings | Height, of the room | Speed, of the mean | Near the floor, points | Near the ceiling, points | Sum | Time for a target |
+|---|---|---|---|---|---|---|
+| formula of C-010 | 1.9% | 9.2% | 0.7 | 0.6 | 19.9, 32.3 | none |
+| search: 48 candidates, 60 rounds, 150 runs | 1.1% | 3.9% | 0.4 | 0.2 | 6.6, 8.8 | 3 s |
+| search: 96 candidates, 200 rounds, 300 runs | 0.9% | 2.9% | 0.2 | 0.2 | 5.0, 7.1 | 33 s |
+| KovaaKs with other random numbers | 0.1% | 0.6% | 0.1 | 0.0 | 0.9, 1.3 | |
+
+The times are for one core. Without range of force, top speed, gravity, terminal velocity and brake, the
+mean sum stays at 11, and targets like WhisphereRawControl stay 22 to 29% too slow. More rounds help much
+less than these settings. Five times the weight on the height brings the time in the lower half closer
+(1.9 instead of 3.6 points off in the median), but makes the speed worse (5.1% instead of 3.9%).
+
+VT Controlsphere Intermediate S5, which a user saw too often in the lower half in the game:
+
+| | Lower half | Median height | Near the floor | Near the ceiling | Speed |
+|---|---|---|---|---|---|
+| KovaaKs | 51.8% | 1052 cm | 8.8% | 4.0% | 342 cm/s |
+| formula of C-010 | 54.5% | 1015 cm | 8.6% | 6.5% | 323 cm/s |
+| large search, time in the lower half counted twice | 52.6% | 1053 cm | 9.2% | 4.5% | 335 cm/s |
+
+**Limits.** Nothing of this was measured in the game. Single runs differ much more than these means: in
+KovaaKs, 8 of 10 runs of 60 s have a mean speed between 262 and 427 cm/s. Gravity and terminal velocity
+also act on jumps, pushes up and knockback, so they have to stay as in KovaaKs for targets that have any
+of these. The searched jetpack can be quite different from the one in KovaaKs: for the target above,
+gravity is 1.9 times as high, and the force is drawn between 1.2 and 2.1 times the one in KovaaKs.
+
+## C-033: Places, sizes and rotations, checked again
+
+A user asked whether a target looks smaller or bigger because of the scale of the map, the distance or
+the rotation. This was checked with a script that works the corners out by itself from both files.
+
+**VT Controlsphere Intermediate S5.** These are the same in both files: the radius of the target (39.1
+cm, size 1.564 in Aimbeast), the distance to the player at the start (1664 cm), the height of the room
+(2176 cm), where player and target look at the start (0° and 180° yaw), the allowed field of view (103 to
+140) and the times of the strafes with `ForwardTimeMult` 1.1. Each scenario allows a range for the field
+of view, so a target only looks as big as in the other game if the player uses the same one in both.
+
+**Rotation of blocks [confirmed by the corners].** KovaaKs writes a rotation as roll, pitch and yaw in
+degrees, and a cube turns around its location, which is one of its corners: it goes from there 100 cm
+along x, y and z, times its scale and `MapScale`. The cube of Aimbeast goes from its place along x, -y
+and z, and has a quaternion. So the converter has to move the place when it turns a cube.
+
+76 installed maps have cubes that are turned by other than quarter turns, 44 of them around two or three
+axes. In 37 of the 40 with the most turned cubes, 1033 turned cubes and 620 others are at the same place,
+and no corner is off by more than 0.01 cm. The other 30 cubes have no single cube as a counterpart: 22
+were reshaped in KovaaKs' editor (`procedural`) and become other blocks, 7 are clips in 3 maps whose
+report says that invisible walls are built from several boxes, and 1 only stops shots and is reported as
+left out. The other 3 maps could not be compared: 2 have no converted map under the expected name, and 1
+has no cubes in it. Blocks other than cubes are checked in `core/tests/replay/shapes.rs`.
+
+**Origin of movement.** The middle of the body, in both games. C-018 says where it appears, C-021 where
+the eyes of the player are, and C-012 which way is forward for a bot.
