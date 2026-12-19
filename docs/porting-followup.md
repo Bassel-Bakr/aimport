@@ -610,6 +610,24 @@ Addresses in this and the next section are from the analysed exe (built 2026-09-
 - Example: damage 25, factor 4 and `DamageKnockbackFactor` 8 give 800 cm/s.
 - `FlatKnockbackHorizontal` and `FlatKnockbackVertical` of the weapon come on top, as in C-010.
 
+**The same in Aimbeast.** `ApplyKnockback` (C-005) calls `LaunchCharacter` for any push but 0
+**[confirmed]**. In Unreal, that also lets the target fall until it lands again, for about 0.04 s with a
+gravity of 3 **[inferred]**. On the ground, this matters more than the push: the target only steers with
+its `AirControl` meanwhile, has no friction, and cannot start a jump. So the place of the target decides
+what is right **[simulated]**, with 60% of all shots hitting:
+
+| Target | In Aimbeast | Why |
+|---|---|---|
+| walks and never leaves the ground | half of the push for the ground, `AirControl` 1 | Its speed to the side is 1% off in the median, and its drift 15 cm/s. With the whole push and its own `AirControl`, that is 14% and 102 cm/s, and without any push 0% and 70 cm/s. |
+| stands still on the ground | no push | Nothing would slow it down in the air: the target of Revolving Tracking 180 Super Easy would drift with 104 cm/s instead of 2. |
+| is in the air at least 90% of the time | the push for the air | Jumps and drift are almost the same, such as for B180T Voltaic and VT bounceTS. |
+| jumps now and then | no push | Hits would keep it from jumping: Smoothbot Voltaic has 0.39 jumps per second, and would have 0.13. |
+
+Of the 1,888 KovaaKs scenarios, 151 have hits that push a target and do not kill it. 87 get half of the
+push, 30 the whole one, and 34 none: 31 with targets that jump now and then, and 3 with ones that stand
+still. If targets differ, the most common one decides, because the push belongs to the weapon. Not tried
+in the game yet.
+
 ## C-010: Helper bots that keep a target in the air
 
 **The push [confirmed]** (`FUN_1412038d0`). Each hit of a melee ability adds
@@ -751,3 +769,40 @@ Pasu keep the note about pushes.
 
 **Unresolved.** Whether a KovaaKs target has its air jumps before it first touches the ground. Nothing
 was tried in Aimbeast, and no published bot uses the first way.
+
+## C-012: Directions and friction in the air
+
+**Directions in Aimbeast [confirmed].** `UpdateNextMovementPosition` (`AB_M_BOT.txt` L2669-2724) runs every
+3 frames. It only takes over a new direction if the bot is on the ground, or if
+`ForceMaxAirAcceleration?` is on. Otherwise the bot keeps its last direction until it lands. Nothing else
+reads the setting. In KovaaKs, the keys of a bot also count in the air. 650 of 1,888 KovaaKs scenarios
+have targets that jump, use a jetpack or float, and that change direction.
+
+**`AirControl` of flying bots.** `AB_M_BOT` never sets a movement mode, so a bot in the air falls, with a
+gravity of 0 if it floats **[inferred]**, and `AirControl` scales its acceleration. A KovaaKs character with
+`IsFlyer` flies, where `AirControl` has no effect (C-002). 102 scenarios have flying targets with an
+`AirControl` below 1, mostly 0. Of the 73 known Aimbeast bots, the 9 that float with air control and
+without another way to fly have an `AirControl` of 1 and `ForceMaxAirAcceleration?` on.
+
+**`AerialFriction` hardly matters for targets that fall [simulated].** Aimbeast has no friction in the air
+(C-002). It would only make a target turn a bit faster. Without it, the speed to the side is 0 to 4% off in
+the median and 10 to 17% in the worst tenth, in 258 scenarios. A higher `AirControl` would halve that for a
+friction of up to 0.1, and cannot help the others, because most have an `AirControl` of 1 already.
+For targets that fly, it is the deceleration without a key, which only matters for pauses between two directions. Of the
+98 scenarios with such targets and a friction, 6 have these.
+
+## C-013: How long a movement profile lasts
+
+**[confirmed]** in KovaaKs (`FUN_1411cbfa0`, called whenever a profile starts, by `FUN_1411d5eb0` and
+`FUN_1411d22b0`): if the `MaxProfileChangeTime` of the movement profile (bot+0x5cc) is above 0, the profile
+lasts a random time between its own `MinProfileChangeTime` and that. Otherwise, the two times of the bot
+count (bot+0x3d8 and +0x3dc, `DodgeProfileMaxChangeTime` and `DodgeProfileMinChangeTime`). The profile
+changes at once if the result is 0.
+
+**[confirmed]** Aimbeast has the same rule: if `MovementProfileNNOverrideSwapTime` is on, the profile in
+the slot NN lasts between `MovementProfileNNSwapTimeMin` and `...Max`, and otherwise as long as
+`SwapProfileTimeMin` and `...Max` say (`Get Movement Profile Override Swap Times`, `AB_M_BOT.txt`
+L8472-8486). No known file uses the override.
+
+128 of 1,888 scenarios have a target with several profiles of which one has its own time that differs from
+the one of the bot. With only one profile, the time does not matter.

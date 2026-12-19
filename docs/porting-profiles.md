@@ -1402,7 +1402,7 @@ KovaaKs speed/acceleration units: the native reader for `[Character Profile]` (`
 
 #### 2.3.4 Dodge-profile selection and switching
 
-- Profile timers `KB:FUN_1411d6cd0`; profile apply `KB:FUN_1411d5d60`; profile pick `KB:FUN_1411cb4f0` (non-repeating) and `KB:FUN_1411cb5e0` (rotated/repeat); random change time `KB:FUN_1411cbfa0`; cooldown timers `KB:FUN_1411db000`; spawn/reset timers `KB:FUN_1411d5950` [C function roles from call graph]. Two change-time pairs exist: dodge `MinProfileChangeTime`/`MaxProfileChangeTime` and Bot Profile `DodgeProfileMinChangeTime`/`DodgeProfileMaxChangeTime`; which one terminates the active profile (or how both combine) is [unresolved].
+- Profile timers `KB:FUN_1411d6cd0`; profile apply `KB:FUN_1411d5d60`; profile pick `KB:FUN_1411cb4f0` (non-repeating) and `KB:FUN_1411cb5e0` (rotated/repeat); random change time `KB:FUN_1411cbfa0`; cooldown timers `KB:FUN_1411db000`; spawn/reset timers `KB:FUN_1411d5950` [C function roles from call graph]. Two change-time pairs exist: dodge `MinProfileChangeTime`/`MaxProfileChangeTime` and Bot Profile `DodgeProfileMinChangeTime`/`DodgeProfileMaxChangeTime`; the one of the dodge profile wins if its maximum is above 0 [confirmed, porting-followup.md C-013].
 - Bot Profile keys driving switching (`DOC:SCE §4.3`, `SCE-STAT`): DodgeProfileNames/DodgeProfileWeights, RandomizeDodgeProfiles (True 2361 / False 1090), RepeatDodgeProfileEntries (True 2788 / False 519), ResetDodgeProfileEntries (True 144), RestartDodgeProfileTimerOnRespawn (True 123), NoDodging (True 463 / False 3431), StandStillUntilHurt (True 93 / False 2897) [C stats; consumption functions [inferred]].
 
 #### 2.3.5 Reaction, waypoint and timing sub-systems of the dodge profile
