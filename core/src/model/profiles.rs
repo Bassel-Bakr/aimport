@@ -302,9 +302,21 @@ pub struct Pattern {
     /// Time from when a wall stops the bot until it turns around. Without it, a
     /// wall changes nothing.
     pub wall_delay: Option<Range>,
+    /// What hits make the bot do, if it reacts to them in a way that can show.
+    pub reaction: Option<Reaction>,
 }
 
 impl Pattern {
+    /// Returns the movement in the two directions between which a change turns the bot around, if
+    /// it does that and the bot moves there.
+    pub fn turned_swing(&self, change: Change) -> Option<Swing> {
+        match change {
+            Change::Sideways => self.sideways,
+            Change::Forward => self.forward,
+            Change::Pattern | Change::Unfollow => None,
+        }
+    }
+
     /// Returns how much of its time the bot moves neither ahead nor back, ahead, and
     /// back. It is 0 for a direction that only leads back to the distance that the bot
     /// keeps, and nothing for one that it never takes. A bot that keeps a single
@@ -339,6 +351,37 @@ pub struct Swing {
     pub back: Range,
     /// Time without movement after each change.
     pub pause: Range,
+}
+
+/// How a bot reacts to hits that do enough damage.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Reaction {
+    /// What it does.
+    pub change: Change,
+    /// Chance that it does, from 0 to 1.
+    pub chance: f64,
+    /// Time from the hit until it does.
+    pub delay: Range,
+    /// Time after a hit with enough damage in which the bot ignores all others.
+    pub cooldown: f64,
+    /// Damage that is enough. If it is 0, every hit is.
+    pub damage: f64,
+    /// Time until damage that was not enough is forgotten, counted from the last hit. If it is 0,
+    /// a single hit must do enough.
+    pub memory: f64,
+}
+
+/// What a hit makes a bot do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    /// It turns around between left and right.
+    Sideways,
+    /// It turns around between ahead and back.
+    Forward,
+    /// It takes another pattern.
+    Pattern,
+    /// It stops following the movement of the player, which no pattern does here.
+    Unfollow,
 }
 
 /// How a bot uses its jump key, which is also the one of a jetpack. It holds the key for whole

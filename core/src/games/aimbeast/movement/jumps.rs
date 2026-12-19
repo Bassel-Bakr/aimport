@@ -10,7 +10,8 @@
 //! | in turns with another key | 2m, with two pauses | 1 |
 
 use super::SHORTEST_JUMP;
-use super::read::Event;
+use super::events::NewEvent;
+use super::read::{Event, take};
 use crate::games::aimbeast::files::Profile;
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::parts::{NamedValue, number, text};
@@ -50,27 +51,6 @@ const ON_SPAWN: [&str; 2] = ["ON SPAWN", "JUMP (IN AIR)"];
 
 /// Names of an event that gives a jump off the ground another speed.
 const ON_JUMP: [&str; 2] = ["ON JUMP", "JUMP"];
-
-/// Records of the events that a bot may need: what starts them, what they do, whether their
-/// power is random, their chance, and their lowest and highest power.
-const EVENTS: [[&str; 6]; 2] = [
-    [
-        "EventTrigger_1",
-        "EventTriggered_1",
-        "EventIsRandomized_1?",
-        "EventChance_1",
-        "EventPowerMin_1",
-        "EventPowerMax_1",
-    ],
-    [
-        "EventTrigger_2",
-        "EventTriggered_2",
-        "EventIsRandomized_2?",
-        "EventChance_2",
-        "EventPowerMin_2",
-        "EventPowerMax_2",
-    ],
-];
 
 /// Records that are 0 if a jetpack only stands for the jump key.
 const NOTHING: [&str; 7] = [
@@ -132,17 +112,18 @@ impl Way {
     }
 }
 
-/// Returns the records of a bot that jumps with any of its movement profiles. The jumps are
-/// those of its most common one, if that has some.
+/// Returns the records of a bot that jumps with any of its movement profiles, and adds the events
+/// that it needs for that. The jumps are those of its most common one, if that has some.
 pub(super) fn bot_records(
     jumps: Option<Jumps>,
     movement: &Movement,
+    events: &mut Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
     let way = Way::new(movement);
     let records = match (way, jumps) {
-        (Way::Tries, _) => try_records(jumps, movement),
-        (Way::Key(speed), Some(jumps)) => key_records(speed, jumps, movement.air_control),
+        (Way::Tries, _) => try_records(jumps, movement, events),
+        (Way::Key(speed), Some(jumps)) => key_records(speed, jumps, movement.air_control, events),
         (Way::Jetpack(it), Some(jumps)) => jetpack_records(it, jumps, movement.air_control),
         (_, None) => return Vec::new(),
     };
@@ -178,21 +159,31 @@ fn losses(
 /// Returns the records of a bot that jumps with its movement profile. That one first waits,
 /// and only knows jumps of a single speed, so events do the rest. A bot that never lets go of
 /// its key only jumps when it appears.
-fn try_records(jumps: Option<Jumps>, movement: &Movement) -> Vec<NamedValue> {
+fn try_records(
+    jumps: Option<Jumps>,
+    movement: &Movement,
+    events: &mut Vec<NewEvent>,
+) -> Vec<NamedValue> {
     let air = movement.air_jumps;
     let speed = air.map_or(movement.jump_speed, |air| air.speed);
     let never_up = |held| held == Held::ByChance(1.0) && !movement.keeps_jumping;
     let starts = |held: &Held| (air.is_some() || never_up(*held)) && !movement.floats();
-    let mut events = Vec::new();
     if let Some(held) = jumps.map(|jumps| jumps.held).filter(starts) {
-        events.push((ON_SPAWN, first_chance(held), speed));
+        events.push(jump(ON_SPAWN, first_chance(held), speed));
     }
     if speed != movement.jump_speed {
-        events.push((ON_JUMP, 1.0, movement.jump_speed));
+        events.push(jump(ON_JUMP, 1.0, movement.jump_speed));
     }
-    let mut records = event_records(&events);
-    records.push(("JumpVelocity", number(speed)));
-    records
+    vec![("JumpVelocity", number(speed))]
+}
+
+/// Builds an event that makes a bot jump by this chance and with this speed.
+fn jump(names: [&'static str; 2], chance: f64, speed: f64) -> NewEvent {
+    NewEvent {
+        names,
+        chance,
+        power: Some(speed),
+    }
 }
 
 /// Returns the chance of a bot to hold its key when it appears.
@@ -296,7 +287,12 @@ fn jetpack_records(
 
 /// Returns the records of a jetpack without force that stands for the jump key. The bot
 /// jumps each time it starts, and the key is held for as long as it is on.
-fn key_records(speed: f64, jumps: Jumps, air_control: f64) -> Vec<NamedValue> {
+fn key_records(
+    speed: f64,
+    jumps: Jumps,
+    air_control: f64,
+    events: &mut Vec<NewEvent>,
+) -> Vec<NamedValue> {
     let [min, max] = [jumps.interval.min, jumps.interval.max].map(|it| it.max(SHORTEST_JUMP));
     let interval = Range::new(min, max);
     let jetpack = Jetpack {
@@ -312,33 +308,7 @@ fn key_records(speed: f64, jumps: Jumps, air_control: f64) -> Vec<NamedValue> {
         ("JetpackActivationDelayAfterJumpMin", number(0.0)),
         ("JetpackActivationDelayAfterJumpMax", number(0.0)),
     ]);
-    records.extend(event_records(&[(
-        ON_SPAWN,
-        first_chance(jumps.held),
-        speed,
-    )]));
-    records
-}
-
-/// Returns the records of some events with their names, their chance and their power.
-fn event_records(events: &[([&str; 2], f64, f64)]) -> Vec<NamedValue> {
-    if events.is_empty() {
-        return Vec::new();
-    }
-    let mut records = vec![
-        ("EnableEvents?", Value::Bool(true)),
-        ("EventsCount", number(events.len() as f64)),
-    ];
-    for (keys, ([trigger, effect], chance, power)) in EVENTS.iter().zip(events) {
-        records.extend([
-            (keys[0], text(trigger)),
-            (keys[1], text(effect)),
-            (keys[2], Value::Bool(false)),
-            (keys[3], number(*chance)),
-            (keys[4], number(*power)),
-            (keys[5], number(*power)),
-        ]);
-    }
+    events.push(jump(ON_SPAWN, first_chance(jumps.held), speed));
     records
 }
 
@@ -485,14 +455,6 @@ fn read_start(
             jumps.held = Held::ByChance(chance);
         }
     }
-}
-
-/// Takes the first event out of a list that has some value, and returns that.
-fn take<T>(events: &mut Vec<Event>, get: impl Fn(&Event) -> Option<T>) -> Option<T> {
-    let mut values = events.iter().map(get).enumerate();
-    let (index, value) = values.find_map(|(index, value)| Some((index, value?)))?;
-    events.remove(index);
-    Some(value)
 }
 
 /// Reads a jetpack that only stands for the jump key of a bot, adds to its movement how it

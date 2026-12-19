@@ -1095,6 +1095,88 @@ fn events_of_jumps_are_converted() {
     }
 }
 
+/// A hit that turns a bot around between left and right.
+const TURNS_SIDEWAYS: [&str; 2] = ["ON HIT", "SWITCH DIRECTION (L/R)"];
+
+/// A hit that turns a bot around between ahead and back.
+const TURNS_AHEAD: [&str; 2] = ["ON HIT", "SWITCH DIRECTION (F/B)"];
+
+/// A bot that turns around at any hit by a chance ignores the others. It only has one kind of
+/// reaction, so any other event for hits is lost, and so is one for a way that it never goes.
+#[test]
+fn turns_at_hits_are_converted() {
+    let sideways = ("DamageReactionChangesDirection", TURNS_SIDEWAYS);
+    let ahead = ("DamageReactionChangesFB", TURNS_AHEAD);
+    let walks = vec![
+        ("ForwardMaxTime", number(1.0)),
+        ("BackMaxTime", number(1.0)),
+    ];
+    let freezes = ["ON HIT", "FREEZE"];
+    for (events, pattern, expected, lost) in [
+        (vec![TURNS_SIDEWAYS], Vec::new(), Some(sideways), None),
+        (vec![TURNS_AHEAD], walks.clone(), Some(ahead), None),
+        (
+            vec![TURNS_SIDEWAYS, TURNS_AHEAD],
+            walks,
+            Some(sideways),
+            Some(TURNS_AHEAD),
+        ),
+        (
+            vec![TURNS_AHEAD, TURNS_SIDEWAYS],
+            Vec::new(),
+            Some(sideways),
+            Some(TURNS_AHEAD),
+        ),
+        (vec![freezes], Vec::new(), None, Some(freezes)),
+    ] {
+        let case = format!("{events:?}");
+        let events: Vec<_> = events.into_iter().map(|names| (names, 0.3, 1.0)).collect();
+        let bot = change(moving(&["Slow"]), &jump_events(&events));
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", pattern)]);
+        for (key, _) in [sideways, ahead] {
+            let is_on = expected.is_some_and(|(found, _)| found == key);
+            assert_eq!(new.get("Dodge", "Slow", key), is_on.to_string(), "{case}");
+        }
+        if expected.is_some() {
+            let expected = [
+                ("DamageReactionTriggersProfileChange", "false"),
+                ("TargetStrafeOverride", "Ignore"),
+                ("DamageReactionChanceToIgnore", "0.7"),
+                ("DamageReactionMinimumDelay", "0.0"),
+                ("DamageReactionMaximumDelay", "0.0"),
+                ("DamageReactionCooldown", "0.01"),
+                ("DamageReactionThreshold", "0.0"),
+                ("DamageReactionResetTimer", "0.0"),
+            ];
+            new.assert_profile("Dodge", "Slow", &expected);
+        }
+        for names in [TURNS_SIDEWAYS, TURNS_AHEAD, freezes] {
+            let source = format!("A.bot: {}, {}", names[0], names[1]);
+            let is_lost = !entries(&new.report, &source).is_empty();
+            assert_eq!(is_lost, lost == Some(names), "{case}: {}", new.report);
+        }
+    }
+}
+
+/// Nothing changes the chance to turn around at a hit between two files of the same game, if the
+/// bot survives one.
+#[test]
+fn turns_at_hits_stay_the_same() {
+    let mut records = jump_events(&[(TURNS_SIDEWAYS, 0.3, 1.0)]);
+    records.push(("Invincible?", flag(true)));
+    let bot = change(moving(&["Slow"]), &records);
+    let files = [("A.bot", bot), ("Slow.lmp", Vec::new())];
+    let expected = [
+        ("EnableEvents?", flag(true)),
+        ("EventTrigger_1", text("ON HIT")),
+        ("EventTriggered_1", text("SWITCH DIRECTION (L/R)")),
+        ("EventChance_1", number(0.3)),
+    ];
+    for (key, expected) in expected {
+        assert_eq!(convert_to_itself(&files, key), expected, "{key}");
+    }
+}
+
 /// Returns the records of a jetpack that only stands for the jump key.
 fn jump_key() -> Vec<Named> {
     let mut records = vec![

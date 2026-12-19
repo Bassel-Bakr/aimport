@@ -10,6 +10,7 @@
 //! One that stands still would slide away, and one that jumps now and then would jump less
 //! often, so these get none.
 
+use super::hits::Hits;
 use super::shared;
 use crate::games::aimbeast::characters::{first_weapon, merged_bullets};
 use crate::games::aimbeast::format::Value;
@@ -68,7 +69,7 @@ pub(in crate::games::aimbeast) fn records(
     model: &Scenario,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
-    let Some(hits) = Hits::new(weapon, model) else {
+    let Some(hits) = PushingHits::new(weapon, model) else {
         return Vec::new();
     };
     let Some((speed, differs)) = hits.shared_speed() else {
@@ -108,7 +109,7 @@ pub(super) fn bot_records(
     model: &Scenario,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
-    let hits = first_weapon(model).and_then(|weapon| Hits::new(weapon, model));
+    let hits = first_weapon(model).and_then(|weapon| PushingHits::new(weapon, model));
     if !hits.is_some_and(|hits| hits.lift(bot)) {
         return Vec::new();
     }
@@ -125,25 +126,22 @@ fn only_walks(bot: &Bot) -> bool {
     !bot.patterns.is_empty() && time_in_air(bot) == 0.0
 }
 
-/// The hits of a weapon on the bots of a scenario.
-struct Hits<'a> {
-    /// The weapon.
-    weapon: &'a Weapon,
+/// How the hits of a weapon push the bots of a scenario.
+struct PushingHits<'a> {
+    /// The hits.
+    hits: Hits<'a>,
     /// How they push.
     knockback: Knockback,
-    /// Whether hits on the body of any bot do nothing.
-    only_headshots: bool,
     /// All bots.
     kinds: &'a [BotKind],
 }
 
-impl<'a> Hits<'a> {
+impl<'a> PushingHits<'a> {
     /// Takes a weapon and the bots of a scenario, if its hits push at all.
     fn new(weapon: &'a Weapon, model: &'a Scenario) -> Option<Self> {
         Some(Self {
-            weapon,
+            hits: Hits::new(weapon, model),
             knockback: weapon.knockback?,
-            only_headshots: model.points.only_headshots.value,
             kinds: &model.bots.value.kinds,
         })
     }
@@ -152,7 +150,7 @@ impl<'a> Hits<'a> {
     fn survivors(&self) -> impl Iterator<Item = &'a BotKind> {
         self.kinds.iter().filter(|kind| {
             let bot = kind.profile.as_ref().map(|bot| &bot.value);
-            bot.is_some_and(|bot| self.is_survivor(bot))
+            bot.is_some_and(|bot| self.hits.is_survivor(bot))
         })
     }
 
@@ -160,25 +158,6 @@ impl<'a> Hits<'a> {
     fn bots(&self) -> impl Iterator<Item = &'a Bot> {
         let bots = self.survivors().filter_map(|kind| kind.profile.as_ref());
         bots.map(|bot| &bot.value)
-    }
-
-    /// Tells whether the player can hit a bot and does not kill it with a single hit.
-    fn is_survivor(&self, bot: &Bot) -> bool {
-        !bot.is_helper && self.is_survived(bot, self.only_heads_count(bot))
-    }
-
-    /// Tells whether a bot survives a hit on the head, or one on the body.
-    fn is_survived(&self, bot: &Bot, on_head: bool) -> bool {
-        let damage = self.weapon.damage;
-        let damage = if on_head { damage.head } else { damage.body };
-        let character = &bot.character;
-        character.invincible || character.health > damage * merged_bullets(self.weapon)
-    }
-
-    /// Tells whether only hits on the head of a bot count.
-    fn only_heads_count(&self, bot: &Bot) -> bool {
-        let hitbox = &bot.character.hitbox;
-        hitbox.head.is_some() && (self.only_headshots || hitbox.only_headshots)
     }
 
     /// Returns the speed that a hit adds to every bot, and whether some should get another one.
@@ -202,7 +181,7 @@ impl<'a> Hits<'a> {
 
     /// Returns the speeds that depend on the bot, on the ground and in the air.
     fn speeds(&self, bot: &Bot) -> [f64; 2] {
-        let part = if self.only_heads_count(bot) {
+        let part = if self.hits.only_heads_count(bot) {
             self.knockback.head_factor
         } else {
             1.0
@@ -218,16 +197,18 @@ impl<'a> Hits<'a> {
 
     /// Tells whether hits in the game lift a bot off the ground that only walks.
     fn lift(&self, bot: &Bot) -> bool {
-        let is_target = self.is_survivor(bot) && only_walks(bot);
+        let is_target = self.hits.is_survivor(bot) && only_walks(bot);
         let speed = self.shared_speed().and_then(|(speed, _)| speed);
-        is_target && self.weapon.projectile.is_none() && speed.is_some_and(|speed| speed != 0.0)
+        is_target
+            && self.hits.weapon.projectile.is_none()
+            && speed.is_some_and(|speed| speed != 0.0)
     }
 
     /// Tells whether hits on the head and on the body count for a bot, survive both, and push
     /// it differently.
     fn depends_on_part(&self, bot: &Bot) -> bool {
-        let has_both = bot.character.hitbox.head.is_some() && !self.only_heads_count(bot);
+        let has_both = bot.character.hitbox.head.is_some() && !self.hits.only_heads_count(bot);
         let differs = self.knockback.head_factor != 1.0 && self.speeds(bot) != [0.0; 2];
-        has_both && differs && self.is_survived(bot, true)
+        has_both && differs && self.hits.is_survived(bot, true)
     }
 }

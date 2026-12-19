@@ -2,7 +2,7 @@
 //! its jetpack.
 
 use super::jumps::{self, Rhythm, Tries};
-use super::{PROFILES, speed_ahead};
+use super::{PROFILES, reactions, speed_ahead};
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
@@ -108,6 +108,7 @@ pub(in crate::games::aimbeast) fn read(
     let key = jumps::read_key(bot, &tries, &mut events, movement);
     let jets = key.or_else(|| jetpack(bot, movement, caveats));
     let own_jumps = jumps::read(&tries, &mut events, movement, caveats);
+    reactions::read(&mut events, &mut found.patterns);
     let vertical = vertical(bot, movement, &events, files, caveats);
     if let Some(vertical) = &vertical {
         fly(bot, movement, vertical.flight);
@@ -530,6 +531,14 @@ fn events(bot: &Profile) -> Vec<Event> {
     numbers.map(|number| Event::read(bot, number)).collect()
 }
 
+/// Takes the first event out of a list that has some value, and returns that.
+pub(super) fn take<T>(events: &mut Vec<Event>, get: impl Fn(&Event) -> Option<T>) -> Option<T> {
+    let mut values = events.iter().map(get).enumerate();
+    let (index, value) = values.find_map(|(index, value)| Some((index, value?)))?;
+    events.remove(index);
+    Some(value)
+}
+
 /// Reads how a bot flies up and down: by its own times, or because one of some events moves
 /// it. All others are reported.
 fn vertical(
@@ -632,12 +641,15 @@ impl Event {
         }
     }
 
-    /// Returns the strength of an event with these names for what starts it and what it does,
-    /// if that is upwards and always the same.
-    pub fn power_of(&self, [trigger, effect]: [&str; 2]) -> Option<f64> {
+    /// Tells whether an event has these names for what starts it and what it does.
+    pub fn is(&self, [trigger, effect]: [&str; 2]) -> bool {
+        self.trigger == trigger && self.effect == effect
+    }
+
+    /// Returns the strength of an event with these names, if that is upwards and always the same.
+    pub fn power_of(&self, names: [&str; 2]) -> Option<f64> {
         let Range { min, max } = self.power;
-        let is_found = self.trigger == trigger && self.effect == effect;
-        (is_found && min == max && min > 0.0).then_some(min)
+        (self.is(names) && min == max && min > 0.0).then_some(min)
     }
 
     /// Returns the longest way up and the longest way down.

@@ -5,12 +5,20 @@ use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::DODGE;
 use crate::model::Sourced;
-use crate::model::profiles::{Held, Jumps, Pattern, Range, Swing};
+use crate::model::profiles::{Change, Held, Jumps, Pattern, Range, Reaction, Swing};
 use crate::report::Report;
 
 /// Largest difference between two times that count as the same, as a share of the
 /// longest one.
 const NEAR: f64 = 0.01;
+
+/// Shortest time in seconds in which a bot ignores hits after a reaction, as files have it. With
+/// 0, it would ignore them forever.
+const SHORTEST_COOLDOWN: f64 = 0.01;
+
+/// Reason for a bot that follows the movement of the player until a hit.
+const NO_FOLLOWER: &str =
+    "hits do not change its direction, because it does not follow the player's movement here";
 
 /// Writes the patterns of a bot and returns their names.
 pub(super) fn write(
@@ -73,6 +81,9 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
         ));
     }
     pairs.extend(at_walls(pattern.wall_delay));
+    if let Some(reaction) = pattern.reaction {
+        pairs.extend(at_hits(reaction, reasons));
+    }
     if pattern.turns {
         let keys = [
             "InitialLeftRightStrafeResetBehavior",
@@ -96,6 +107,38 @@ fn at_walls(delay: Option<Range>) -> Vec<Pair> {
     ];
     let times = ["BlockedMovementReactionMin", "BlockedMovementReactionMax"];
     pairs.extend(range(times, delay.unwrap_or_default()));
+    pairs
+}
+
+/// Returns the settings for how a bot reacts to hits. A change of the profile is a kind of change
+/// of the direction.
+fn at_hits(reaction: Reaction, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
+    let switches: &[&str] = match reaction.change {
+        Change::Sideways => &["DamageReactionChangesDirection"],
+        Change::Forward => &["DamageReactionChangesFB"],
+        Change::Pattern => &[
+            "DamageReactionChangesDirection",
+            "DamageReactionTriggersProfileChange",
+        ],
+        Change::Unfollow => {
+            reasons.push(NO_FOLLOWER);
+            return Vec::new();
+        }
+    };
+    let mut pairs: Vec<_> = switches
+        .iter()
+        .map(|key| (*key, true.to_string()))
+        .collect();
+    let cooldown = reaction.cooldown.max(SHORTEST_COOLDOWN);
+    let numbers = [
+        ("DamageReactionChanceToIgnore", 1.0 - reaction.chance),
+        ("DamageReactionCooldown", cooldown),
+        ("DamageReactionThreshold", reaction.damage),
+        ("DamageReactionResetTimer", reaction.memory),
+    ];
+    pairs.extend(numbers.map(|(key, number)| (key, format_number(number))));
+    let delays = ["DamageReactionMinimumDelay", "DamageReactionMaximumDelay"];
+    pairs.extend(range(delays, reaction.delay));
     pairs
 }
 

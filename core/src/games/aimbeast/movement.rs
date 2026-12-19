@@ -3,6 +3,7 @@
 
 use std::error::Error;
 
+use super::bots::Shots;
 use super::format::Value;
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::MOVEMENT_RECORDS;
@@ -12,7 +13,9 @@ use crate::model::profiles::{Bot, Jetpack, Movement, Pattern, Range, weighted_me
 use crate::report::Report;
 use jumps::Way;
 
+mod events;
 mod jumps;
+mod reactions;
 mod read;
 
 pub(super) use read::read;
@@ -59,12 +62,20 @@ const PROFILES: [[&str; 5]; 10] = [
     slot!("10"),
 ];
 
+/// What the player has to do with the movement of a bot.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct FromPlayer {
+    /// How far from a player who does not move the bot appears, if that is known.
+    pub start: Option<Range>,
+    /// The shots that hit the bot, if it survives one.
+    pub shots: Option<Shots>,
+}
+
 /// Writes the movement profiles of a bot, and returns the records of the bot for
-/// its movement and its speed. One without profiles stays where it is. The start is
-/// how far from a player who does not move it appears, if that is known.
+/// its movement and its speed. One without profiles stays where it is.
 pub(super) fn write(
     bot: &Bot,
-    start: Option<Range>,
+    FromPlayer { start, shots }: FromPlayer,
     parts: &mut Parts,
     report: &mut Report,
     reasons: &mut Vec<&'static str>,
@@ -77,9 +88,13 @@ pub(super) fn write(
     };
     let speed = only_speed(&patterns, bot, reasons);
     let mut records = shared_records(main, movement);
+    let mut events = Vec::new();
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
-        records.extend(jumps::bot_records(main.jumps, movement, reasons));
+        let jumps = jumps::bot_records(main.jumps, movement, &mut events, reasons);
+        records.extend(jumps);
     }
+    events.extend(reactions::events(&patterns, bot, shots, reasons));
+    records.extend(events::records(&events));
     if let Some(distance) = main.distance {
         records.extend(distance_records(
             main, distance, movement, speed, start, reasons,
@@ -105,6 +120,7 @@ pub(super) fn write(
         if pattern.value.wall_delay.is_some() {
             reasons.push("it turns around shortly before a wall in Aimbeast, not at the wall");
         }
+        reasons.extend(reactions::loss(&pattern.value, shots));
         report.add_value(pattern, Some(target), &reasons);
         records.push((profile, text(&name)));
         records.push((weight, number(pattern.value.weight)));

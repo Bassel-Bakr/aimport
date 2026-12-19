@@ -23,7 +23,7 @@ const SPREAD_PER_DEGREE: f64 = 20.0;
 const MINUTE: f64 = 60.0;
 
 /// Shortest time between two shots.
-const SHORTEST_INTERVAL: f64 = 0.001;
+pub(super) const SHORTEST_INTERVAL: f64 = 0.001;
 
 /// Writes the player of a scenario and the first weapon, and returns the character's name.
 pub(super) fn write(

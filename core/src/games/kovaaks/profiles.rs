@@ -8,9 +8,9 @@ use super::format::{Line, Section};
 use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON};
 use super::read::split_extension;
 use crate::model::profiles::{
-    AirJumps, Bot, Character, Directions, FARTHEST, Falloff, Flight, Head, Held, Hitbox, Jetpack,
-    Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push, Range, Recoil, Shape,
-    Spread, Swing, Weapon,
+    AirJumps, Bot, Change, Character, Directions, FARTHEST, Falloff, Flight, Head, Held, Hitbox,
+    Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push, Range,
+    Reaction, Recoil, Shape, Spread, Swing, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -371,6 +371,9 @@ impl<'a> Profiles<'a> {
             let pattern = pattern(name, weight, &found.value, movement);
             let pattern = Pattern {
                 time: pattern.time.filter(|_| changes),
+                reaction: pattern
+                    .reaction
+                    .filter(|it| changes || it.change != Change::Pattern),
                 ..pattern
             };
             let is_unknown = changes && reset(&found.value) == "SwapDodgeProfile";
@@ -627,6 +630,7 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
         distance: keeps_distance.then_some(distance),
         turns: reset(profile) == "EverySpawn",
         wall_delay: wall_delay(profile),
+        reaction: reaction(profile).filter(|_| movement.speed > 0.0),
     }
 }
 
@@ -647,6 +651,38 @@ fn wall_delay(profile: &Settings) -> Option<Range> {
     let speed = profile.number("BlockedMovementPercent");
     let reacts = speed.is_some_and(|speed| speed > 0.0);
     reacts.then(|| profile.range("BlockedMovementReactionMin", "BlockedMovementReactionMax"))
+}
+
+/// Reads how a bot reacts to hits, if it does that more than once and it can show
+/// (docs/porting-followup.md, C-014).
+fn reaction(profile: &Settings) -> Option<Reaction> {
+    let number = |key| profile.number(key).unwrap_or_default();
+    let reaction = Reaction {
+        change: change_by_hits(profile)?,
+        chance: 1.0 - number("DamageReactionChanceToIgnore").min(1.0),
+        delay: profile.range("DamageReactionMinimumDelay", "DamageReactionMaximumDelay"),
+        cooldown: number("DamageReactionCooldown"),
+        damage: number("DamageReactionThreshold"),
+        memory: number("DamageReactionResetTimer"),
+    };
+    (reaction.chance > 0.0 && reaction.cooldown > 0.0).then_some(reaction)
+}
+
+/// Reads what hits make a bot do. Only the first of several switches counts, and a change of the
+/// profile needs the one for the direction too.
+fn change_by_hits(profile: &Settings) -> Option<Change> {
+    let switch = |end| profile.flag(&format!("DamageReaction{end}"));
+    let strafes = profile.text("TargetStrafeOverride");
+    let follows = ["Mimic", "Oppose"]
+        .into_iter()
+        .any(|name| strafes.eq_ignore_ascii_case(name));
+    match (switch("ChangesDirection"), switch("ChangesFB")) {
+        (true, _) if follows => Some(Change::Unfollow),
+        (true, _) if switch("TriggersProfileChange") => Some(Change::Pattern),
+        (true, _) => profile.flag("ToggleLeftRight").then_some(Change::Sideways),
+        (false, true) => profile.flag("ToggleForwardBack").then_some(Change::Forward),
+        (false, false) => None,
+    }
 }
 
 /// Returns when a bot chooses its first direction again. Sideways movement

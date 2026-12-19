@@ -391,15 +391,16 @@ pub(super) static DODGE: Kind = Kind {
             ("CounterStrafeOnCollision", "false"),
             ("MinProfileChangeTime", "0"),
             ("MaxProfileChangeTime", "0"),
+            ("DamageReactionChangesDirection", "false"),
+            ("DamageReactionChangesFB", "false"),
+            ("DamageReactionTriggersProfileChange", "false"),
+            ("DamageReactionChanceToIgnore", "0.5"),
+            ("DamageReactionMinimumDelay", "0.125"),
+            ("DamageReactionMaximumDelay", "0.25"),
+            ("DamageReactionCooldown", "1"),
+            ("DamageReactionThreshold", "0"),
+            ("DamageReactionResetTimer", "0.1"),
         ]),
-        Group::left_out(
-            "reactions of a bot to damage are not converted yet",
-            &[
-                ("DamageReactionChangesDirection", "false"),
-                ("DamageReactionChangesFB", "false"),
-                ("DamageReactionTriggersProfileChange", "false"),
-            ],
-        ),
         Group::left_out(
             "reactions of a bot to what it sees are not converted yet",
             &[("LOSReactType", "None"), ("LOSReactKillBot", "false")],
@@ -427,12 +428,6 @@ pub(super) static DODGE: Kind = Kind {
 /// Looks, sounds and details of what other reasons name, or of what has no effect
 /// here. [`DETAILS`] reports them once for a whole scenario.
 const DODGE_DETAILS: Group = Group::in_model(&[
-    ("DamageReactionChanceToIgnore", ""),
-    ("DamageReactionMinimumDelay", ""),
-    ("DamageReactionMaximumDelay", ""),
-    ("DamageReactionCooldown", ""),
-    ("DamageReactionThreshold", ""),
-    ("DamageReactionResetTimer", ""),
     ("TargetStrafeMinDelay", ""),
     ("TargetStrafeMaxDelay", ""),
     ("WaypointTurnRate", ""),

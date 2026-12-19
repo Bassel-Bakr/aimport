@@ -7,19 +7,24 @@
 
 use std::error::Error;
 
+use super::characters::first_weapon;
 use super::format::Value;
-use super::movement;
+use super::movement::{self, FromPlayer};
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
 use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
 use crate::model::{BotKind, Order, Scenario, Sourced};
 use crate::report::Report;
+use hits::Hits;
 use pushes::{Effect, Pushes};
 
+mod hits;
 pub(super) mod knockback;
 mod pushes;
 pub(super) mod read;
+
+pub(super) use hits::Shots;
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a
 /// box.
@@ -96,10 +101,14 @@ pub(super) fn write<'a>(
     let is_known = profiles.clone().next().is_some();
     let only_headshots = is_known && profiles.all(|bot| bot.value.character.hitbox.only_headshots);
     let mut names: Vec<String> = Vec::new();
+    let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
     for kind in &kinds {
         names.push(match &kind.profile {
             Some(bot) => {
-                let start = start(model, &kind.name);
+                let player = FromPlayer {
+                    start: start(model, &kind.name),
+                    shots: hits.as_ref().and_then(|hits| hits.shots(&bot.value)),
+                };
                 let mut effect = pushes.effect(kind, &kinds);
                 let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);
                 effect.records.extend(lifted);
@@ -107,7 +116,7 @@ pub(super) fn write<'a>(
                     &kind.name,
                     bot,
                     only_headshots,
-                    start,
+                    player,
                     effect,
                     parts,
                     report,
@@ -225,7 +234,7 @@ fn write_bot(
     name: &str,
     bot: &Sourced<Bot>,
     only_headshots: bool,
-    start: Option<Range>,
+    player: FromPlayer,
     pushes: Effect,
     parts: &mut Parts,
     report: &mut Report,
@@ -240,7 +249,7 @@ fn write_bot(
     records.extend(physics_records(&character.movement));
     records.extend(movement::write(
         &bot.value,
-        start,
+        player,
         parts,
         report,
         &mut reasons,

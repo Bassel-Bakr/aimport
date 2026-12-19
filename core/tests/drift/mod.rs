@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use aimport_core::model::map::{Map, Surface};
 use aimport_core::model::profiles::{
-    Bot, Character, Held, Jumps, Movement, Pattern, Range, Swing, Weapon,
+    Bot, Change, Character, Held, Jumps, Movement, Pattern, Range, Reaction, Swing, Weapon,
 };
 use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
@@ -331,7 +331,22 @@ fn pattern(pattern: &Pattern) -> Vec<Fact> {
         ("turns at walls", f64::from(pattern.wall_delay.is_some())),
     ];
     facts.extend(jump_key(pattern.jumps));
+    facts.extend(turns_at_hits(pattern.reaction));
     facts
+}
+
+/// Lists the numbers for how hits turn a bot around, which are 0 if they do not.
+fn turns_at_hits(reaction: Option<Reaction>) -> [Fact; 3] {
+    let chance = |change| {
+        let reaction = reaction.filter(|it| it.change == change);
+        reaction.map_or(0.0, |reaction| reaction.chance)
+    };
+    let delay = reaction.map_or(0.0, |reaction| reaction.delay.mean());
+    [
+        ("turns to the other side at hits", chance(Change::Sideways)),
+        ("turns ahead or back at hits", chance(Change::Forward)),
+        ("delay of reactions to hits", delay),
+    ]
 }
 
 /// Lists the numbers for the jump key of a bot, which are 0 if it never uses it. The interval

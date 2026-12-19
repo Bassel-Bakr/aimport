@@ -8,7 +8,7 @@ use crate::games::aimbeast::schema::CLASSES;
 use crate::games::kovaaks::Kovaaks;
 use crate::games::{FileName, Game, find_nothing};
 use crate::model::Scenario;
-use crate::model::profiles::{Held, Range};
+use crate::model::profiles::{Change, Held, Range};
 
 /// Settings of every scenario here.
 const TOP: &str = "Name=Box\nPlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
@@ -2248,6 +2248,298 @@ fn knockback_stays_the_same() {
         assert!(content.contains(setting), "{setting} in {content}");
     }
     assert_entry(&report, "[Weapon Profile] Gun", Outcome::Converted, "");
+}
+
+/// A movement profile that turns a bot around at every hit by the chance 0.4.
+const TURNS_AT_HITS: &str = "DamageReactionChangesDirection=true\n\
+                             DamageReactionChanceToIgnore=0.6\nDamageReactionCooldown=0.01\n\
+                             DamageReactionMinimumDelay=0\nDamageReactionMaximumDelay=0";
+
+/// Part of the reason for a bot that does not react exactly like in the source.
+const RANDOM_TURNS: &str = "it changes direction at random hits, without a delay";
+
+/// Asserts the only event of the common bot: it turns around by this chance when it is hit. An
+/// empty effect stands for a bot without events.
+#[track_caller]
+fn assert_turns(files: &Files, effect: &str, chance: f32, case: &str) {
+    let has_event = !effect.is_empty();
+    files.assert_records("Box - A.bot", &[("EnableEvents?", flag(has_event))]);
+    if has_event {
+        let expected = [
+            ("EventsCount", float(1.0)),
+            ("EventTrigger_1", text("ON HIT")),
+            ("EventTriggered_1", text(effect)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        let found = event_chance(files, "EventChance_1");
+        assert!((found - chance).abs() < 1e-6, "{found} for {case}");
+    }
+}
+
+/// Returns a chance in the records of the common bot.
+#[track_caller]
+fn event_chance(files: &Files, key: &str) -> f32 {
+    let mut records = files.part("Box - A.bot").records.iter();
+    let record = records.find(|record| record.name.to_string() == key);
+    match record.expect("the record is there").value {
+        Value::Float(chance) => chance,
+        _ => panic!("{key} is no number"),
+    }
+}
+
+/// A bot that reacts to a part of the hits turns around at any hit by a lower chance. That one
+/// also counts the reactions that the bot does not finish, because it turns around by itself or
+/// reacts again before.
+#[test]
+fn reactions_to_hits_are_converted() {
+    let sideways = "SWITCH DIRECTION (L/R)";
+    let forward = "SWITCH DIRECTION (F/B)";
+    let slow = "DamageReactionThreshold=50\nDamageReactionResetTimer=0.5\n\
+                MinLRTimeChange=1\nMaxLRTimeChange=2.5";
+    let late = "MinLRTimeChange=0.4\nMaxLRTimeChange=0.4\nStrafeSwapMinPause=0.1\n\
+                StrafeSwapMaxPause=0.1\nDamageReactionCooldown=0.05\n\
+                DamageReactionMinimumDelay=0.1\nDamageReactionMaximumDelay=0.1";
+    let ahead = "ToggleForwardBack=true\nMinFBTimeChange=1\nMaxFBTimeChange=1\n\
+                 DamageReactionMinimumDelay=0.2\nDamageReactionMaximumDelay=0.2\n\
+                 DamageReactionCooldown=0.15";
+    let both = "DamageReactionChangesDirection=true\nDamageReactionChangesFB=true\n";
+    for (gun, dodge, effect, chance) in [
+        (
+            "DamagePerShot=6\nTimeBetweenShots=0.046",
+            format!("DamageReactionChangesDirection=true\n{slow}"),
+            sideways,
+            0.5 * (1.0 - 0.1875 / 1.75) / 30.0,
+        ),
+        (
+            "",
+            format!("DamageReactionChangesDirection=true\n{late}"),
+            sideways,
+            0.5 * 0.8 * 0.25,
+        ),
+        (
+            "",
+            format!("DamageReactionChangesFB=true\n{ahead}"),
+            forward,
+            0.5 * 0.8 * 0.5 / 3.0,
+        ),
+        ("", format!("{both}{ahead}\n{late}"), sideways, 0.1),
+    ] {
+        let sections = with(&with(PROFILES, "Gun", gun), "Dodge", &dodge);
+        let files = convert("", &sections);
+        assert_turns(&files, effect, chance, &dodge);
+        files.assert_section("[Bot Profile] A", Outcome::Approximated, RANDOM_TURNS);
+        let section = "[Dodge Profile] Dodge";
+        assert_eq!(
+            reasons(&files, section),
+            reasons(&convert("", PROFILES), section)
+        );
+    }
+}
+
+/// A bot that may turn around at once at every hit does so here too. Each bullet of a shot that
+/// does not become one has a part of the chance.
+#[test]
+fn reactions_to_every_hit_stay_the_same() {
+    let effect = "SWITCH DIRECTION (L/R)";
+    let both = "ShotsPerClick=2";
+    let single = format!("{both}\nCategory=SemiAuto");
+    for (gun, chance) in [("", 0.4), (both, 0.4), (&single, 1.0 - 0.6_f32.sqrt())] {
+        let sections = with(&with(PROFILES, "Gun", gun), "Dodge", TURNS_AT_HITS);
+        let files = convert("", &sections);
+        assert_turns(&files, effect, chance, gun);
+        let found = reasons(&files, "[Bot Profile] A");
+        assert!(!found.contains(RANDOM_TURNS), "{gun}: {found}");
+    }
+}
+
+/// A bot does not react if a hit kills it, if it does not move that way, if it ignores all hits,
+/// if they never do enough damage, or if it always turns around by itself before. That is no
+/// loss.
+#[test]
+fn reactions_without_effect_are_left_out() {
+    let delay = "DamageReactionMinimumDelay=2\nDamageReactionMaximumDelay=2";
+    let damage = "DamageReactionThreshold=2\nDamageReactionResetTimer=0.05";
+    for (settings, body, dodge, is_used) in [
+        ("", "", "", true),
+        ("", "MaxHealth=1", "", false),
+        ("InvincibleBots=true", "MaxHealth=1", "", true),
+        ("", "MaxSpeed=0", "", false),
+        ("", "", "ToggleLeftRight=false", false),
+        ("", "", "DamageReactionChanceToIgnore=1", false),
+        ("", "", "DamageReactionCooldown=0", false),
+        ("", "", "DamageReactionTriggersProfileChange=true", false),
+        ("", "", damage, false),
+        ("", "", "DamageReactionThreshold=1", true),
+        ("", "", delay, false),
+        ("", "", "DamageReactionChangesDirection=false", false),
+    ] {
+        let case = format!("{settings} {body} {dodge}");
+        let convert = |reaction: &str| {
+            let sections = with(PROFILES, "Dodge", &format!("{reaction}\n{dodge}"));
+            let speed = "MaxSpeed=500\n";
+            let body = sections.replace(speed, &format!("{speed}{body}\n"));
+            convert(settings, &body)
+        };
+        let files = convert(TURNS_AT_HITS);
+        files.assert_records("Box - A.bot", &[("EnableEvents?", flag(is_used))]);
+        if !is_used {
+            let without = convert("");
+            for section in ["[Bot Profile] A", "[Dodge Profile] Dodge"] {
+                let [found, expected] = [&files, &without].map(|it| entries(&it.report, section));
+                assert_eq!(found, expected, "{case}");
+            }
+        }
+    }
+}
+
+/// A hit that makes a bot take another movement profile or stop following the player only has a
+/// reason, and only if the bot survives it.
+#[test]
+fn lost_reactions_to_hits_are_reported() {
+    let other = "hits do not make it take another movement profile";
+    let follower = "hits do not change its direction, because it does not follow";
+    let change = "DamageReactionTriggersProfileChange=true";
+    for (dodge, reason) in [
+        (change.to_owned(), other),
+        ("TargetStrafeOverride=Mimic".to_owned(), follower),
+        (format!("{change}\nTargetStrafeOverride=Oppose"), follower),
+    ] {
+        let dodge = format!("{TURNS_AT_HITS}\n{dodge}");
+        let sections = two_movement_profiles([&dodge, ""]);
+        for (health, is_lost) in [(100, true), (1, false)] {
+            let body = format!("MaxHealth={health}");
+            let files = convert("", &with(&sections, "Body", &body));
+            files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
+            let found = reasons(&files, "[Dodge Profile] Dodge");
+            assert_eq!(found.contains(reason), is_lost, "{dodge}: {found}");
+            let found = reasons(&files, "[Bot Profile] A");
+            assert!(!found.contains("hits"), "{dodge}: {found}");
+        }
+    }
+    let only_switch = "DamageReactionTriggersProfileChange=true";
+    let files = convert("", &two_movement_profiles([only_switch, ""]));
+    let found = reasons(&files, "[Dodge Profile] Dodge");
+    assert!(!found.contains("hits"), "{found}");
+}
+
+/// If a bot always reacts again before it turns around, steady hits do not turn it. That it does
+/// so after the last one is lost, unless the first one kills it.
+#[test]
+fn reactions_after_the_last_hit_are_reported() {
+    let reason = "it does not change direction shortly after the last of several hits";
+    let dodge = "DamageReactionChangesDirection=true\nDamageReactionChanceToIgnore=0\n\
+                 DamageReactionCooldown=0.1";
+    let sections = with(PROFILES, "Dodge", dodge);
+    for (health, is_lost) in [(100, true), (1, false)] {
+        let speed = "MaxSpeed=500\n";
+        let body = sections.replace(speed, &format!("{speed}MaxHealth={health}\n"));
+        let files = convert("", &body);
+        files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
+        let found = reasons(&files, "[Dodge Profile] Dodge");
+        assert_eq!(found.contains(reason), is_lost, "{found}");
+    }
+}
+
+/// Events count for all movement profiles, so a bot turns around by the mean chance of those
+/// that move it in these directions, by how long it uses them. Here, the second one is used for
+/// three quarters of the time.
+#[test]
+fn reactions_of_several_profiles_are_mixed() {
+    let effects = ["SWITCH DIRECTION (L/R)", "SWITCH DIRECTION (F/B)"];
+    let equal = "hits change its direction equally often with each movement profile";
+    let only_ahead = "ToggleLeftRight=false\nToggleForwardBack=true";
+    let ahead = TURNS_AT_HITS.replace("ChangesDirection", "ChangesFB");
+    let ahead = format!("{ahead}\n{only_ahead}");
+    for (other, chances, differs) in [
+        (TURNS_AT_HITS, &[0.4][..], false),
+        ("", &[0.1], true),
+        (only_ahead, &[0.4], false),
+        (&ahead, &[0.4, 0.4], false),
+    ] {
+        let files = convert("", &two_movement_profiles([TURNS_AT_HITS, other]));
+        files.assert_records(
+            "Box - A.bot",
+            &[("EventsCount", float(chances.len() as f32))],
+        );
+        let keys = ["EventTriggered_1", "EventTriggered_2"];
+        let chance_keys = ["EventChance_1", "EventChance_2"];
+        for (index, chance) in chances.iter().enumerate() {
+            files.assert_records("Box - A.bot", &[(keys[index], text(effects[index]))]);
+            let found = event_chance(&files, chance_keys[index]);
+            assert!((found - chance).abs() < 1e-6, "{found} for {other}");
+        }
+        let found = reasons(&files, "[Bot Profile] A");
+        assert_eq!(found.contains(equal), differs, "{other}: {found}");
+    }
+}
+
+/// The events for hits come after those for jumps. Reading the new files gives the same jumps
+/// and reactions.
+#[test]
+fn reactions_share_the_events_with_jumps() {
+    let body = "JumpVelocity=300\nAirJumpCount=3\nAirJumpVelocity=230";
+    let jumps = "JumpFrequency=0.2\nMinJumpTime=0.1\nMaxJumpTime=0.1";
+    let dodge = format!("{TURNS_AT_HITS}\n{jumps}");
+    let sections = with(&with(PROFILES, "Body", body), "Dodge", &dodge);
+    let expected = [
+        ("EventsCount", float(3.0)),
+        ("EventTrigger_1", text("ON SPAWN")),
+        ("EventTrigger_2", text("ON JUMP")),
+        ("EventTrigger_3", text("ON HIT")),
+        ("EventTriggered_3", text("SWITCH DIRECTION (L/R)")),
+    ];
+    convert("", &sections).assert_records("Box - A.bot", &expected);
+    let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
+    let bot = read_back(&text).bots.value.kinds.remove(0).profile;
+    let bot = bot.expect("the bot is there").value;
+    assert_eq!(bot.character.movement.jump_speed, 300.0);
+    let pattern = &bot.patterns[0].value;
+    assert!(pattern.jumps.is_some());
+    let reaction = pattern.reaction.expect("the bot reacts");
+    assert_eq!(reaction.change, Change::Sideways);
+    assert!((reaction.chance - 0.4).abs() < 1e-6, "{reaction:?}");
+}
+
+/// Nothing changes how a bot reacts to hits between two files of the same game, but it no longer
+/// follows the player.
+#[test]
+fn reactions_to_hits_stay_the_same() {
+    let numbers = "DamageReactionChanceToIgnore=0.75\nDamageReactionMinimumDelay=0.1\n\
+                   DamageReactionMaximumDelay=0.2\nDamageReactionCooldown=2\n\
+                   DamageReactionThreshold=40\nDamageReactionResetTimer=0.3";
+    let [direction, ahead, change] = ["ChangesDirection", "ChangesFB", "TriggersProfileChange"]
+        .map(|end| format!("DamageReaction{end}=true"));
+    let lost = "because it does not follow the player's movement";
+    for (switches, is_kept) in [
+        (direction.clone(), true),
+        (format!("{ahead}\nToggleForwardBack=true"), true),
+        (format!("{direction}\n{change}"), true),
+        (format!("{direction}\nTargetStrafeOverride=Mimic"), false),
+    ] {
+        let dodge = format!("{switches}\n{numbers}");
+        let sections = two_movement_profiles([&dodge, ""]);
+        let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
+        let result =
+            crate::convert::convert(&Kovaaks, &Kovaaks, text.as_bytes(), "File", &find_nothing);
+        let (new, report) = result.expect("the needed names are there");
+        let content = String::from_utf8(new.content).expect("the new file is UTF-8");
+        let scenario = Kovaaks.read(content.as_bytes(), "File", &find_nothing);
+        let [before, after] = [
+            Kovaaks.read(text.as_bytes(), "File", &find_nothing),
+            scenario,
+        ]
+        .map(|found| {
+            let mut scenario = found.expect("the file is valid").0;
+            let bot = scenario.bots.value.kinds.remove(0).profile;
+            bot.expect("the bot is there").value.patterns[0]
+                .value
+                .reaction
+        });
+        assert!(before.is_some(), "{switches}");
+        assert_eq!(after == before, is_kept, "{switches}: {after:?}");
+        let found = entries(&report, "[Dodge Profile] Dodge");
+        assert_eq!(found[0].1.contains(lost), !is_kept, "{report}");
+    }
 }
 
 /// What a profile loses is in its entry.
