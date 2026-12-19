@@ -4,6 +4,7 @@
 //!
 //! Run with `cargo test --package aimport-core --test corpus -- --ignored --nocapture`.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,8 @@ use aimport_core::report::Report;
 mod aimbeast_map;
 mod common;
 mod drift;
+mod feel;
+mod sense;
 mod starts;
 
 /// KovaaKs scenario locations, the same as in `scripts/check_kovaaks.py`.
@@ -36,6 +39,45 @@ const AIMBEAST_PATHS: [&str; 2] = [
     r"C:\Program Files (x86)\Steam\steamapps\workshop\content\1100990",
 ];
 
+/// Least share of the KovaaKs scenarios in which a falling player must start near the ground.
+/// Today it is 0.814.
+const KOVAAKS_LOW_PLAYERS: f64 = 0.79;
+
+/// Least share of the KovaaKs scenarios in which falling bots must start near the ground. Today
+/// it is 0.422.
+const KOVAAKS_LOW_BOTS: f64 = 0.39;
+
+/// Least share of the KovaaKs scenarios in which nobody may appear in a block. Today it is
+/// 0.784.
+const KOVAAKS_ROOM: f64 = 0.76;
+
+/// Least share of the KovaaKs scenarios in which the player must see a target. Today it is
+/// 0.974.
+const KOVAAKS_SIGHT: f64 = 0.95;
+
+/// Least share of the KovaaKs scenarios in which no round body may be wider than high. Today it
+/// is 1.
+const KOVAAKS_UPRIGHT: f64 = 0.99;
+
+/// Least share of the Aimbeast scenarios in which a falling player must start near the ground.
+/// Today it is 0.969.
+const AIMBEAST_LOW_PLAYERS: f64 = 0.9;
+
+/// Least share of the Aimbeast scenarios in which falling bots must start near the ground. Today
+/// it is 0.556.
+const AIMBEAST_LOW_BOTS: f64 = 0.4;
+
+/// Least share of the Aimbeast scenarios in which nobody may appear in a block. Today it is
+/// 0.935.
+const AIMBEAST_ROOM: f64 = 0.88;
+
+/// Least share of the Aimbeast scenarios in which the player must see a target. Today it is 1.
+const AIMBEAST_SIGHT: f64 = 0.95;
+
+/// Least share of the Aimbeast scenarios in which no round body may be wider than high. Today it
+/// is 1.
+const AIMBEAST_UPRIGHT: f64 = 0.95;
+
 /// The installed scenarios of a game.
 struct Corpus {
     /// Extension of the files.
@@ -50,6 +92,8 @@ struct Corpus {
     /// Checks the files that a new scenario needs, and returns what is worth
     /// counting.
     check_parts: fn(&NewScenario) -> Result<BTreeSet<String>, String>,
+    /// Least share of the scenarios in which each of [`sense::NAMES`] must be true.
+    least_sense: [f64; sense::NAMES.len()],
 }
 
 /// The installed scenarios of each game.
@@ -60,6 +104,13 @@ static CORPORA: [Corpus; 2] = [
         list_settings: list_sce_settings,
         describe_schema: describe_sce_schema,
         check_parts: check_kovaaks_profiles,
+        least_sense: [
+            KOVAAKS_LOW_PLAYERS,
+            KOVAAKS_LOW_BOTS,
+            KOVAAKS_ROOM,
+            KOVAAKS_SIGHT,
+            KOVAAKS_UPRIGHT,
+        ],
     },
     Corpus {
         extension: "scen",
@@ -67,6 +118,13 @@ static CORPORA: [Corpus; 2] = [
         list_settings: list_scen_settings,
         describe_schema: |file| describe_save_schema(&SCENARIO, file),
         check_parts: check_aimbeast_parts,
+        least_sense: [
+            AIMBEAST_LOW_PLAYERS,
+            AIMBEAST_LOW_BOTS,
+            AIMBEAST_ROOM,
+            AIMBEAST_SIGHT,
+            AIMBEAST_UPRIGHT,
+        ],
     },
 ];
 
@@ -205,14 +263,15 @@ fn find_part(game: &dyn Game, scenario: &Path, name: &FileName) -> Option<Vec<u8
 
 /// Converts one file to another game and back. The new file must have the schema
 /// of a file from the game, every file that it needs must be there, and every
-/// setting must be in the report.
+/// setting must be in the report, and so must be a reason for everything that a
+/// player notices, which it also returns.
 fn check_conversion(
     source: &Corpus,
     target: &str,
     schemas: &BTreeSet<Vec<String>>,
     path: &Path,
     file: &[u8],
-) -> Result<BTreeSet<String>, String> {
+) -> Result<(BTreeSet<String>, Vec<feel::Difference>), String> {
     let target = find(target).expect("the game is known");
     let game = find(source.extension).expect("the game is known");
     let find_file = |name: &_| find_part(game, path, name);
@@ -240,7 +299,11 @@ fn check_conversion(
     let start = starts::compare(&scenarios[0], &scenarios[1]).transpose();
     let start = start?.map(|start| format!("Start: the player {start}"));
     let found = found.into_iter().chain(start).chain(trip.differences());
-    Ok(reasons.chain([kept]).chain(found).collect())
+    let felt = feel::judge(&scenarios[0], &scenarios[1], &report);
+    if let Some(lost) = felt.iter().find(|it| !it.is_explained) {
+        return Err(format!("the report has no reason for the {lost}"));
+    }
+    Ok((reasons.chain([kept]).chain(found).collect(), felt))
 }
 
 /// Checks that everything in a file is either counted as a default or in an
@@ -624,11 +687,55 @@ fn corpora_convert() {
         let schemas = installed_schemas(extension);
         for source in CORPORA.iter().filter(|it| it.extension != extension) {
             println!("to {}:", target.name());
+            let felt = RefCell::new(Vec::new());
             check_corpus(source.paths, source.extension, |path, file| {
-                check_conversion(source, extension, &schemas, path, file)
+                let (found, differences) =
+                    check_conversion(source, extension, &schemas, path, file)?;
+                let name = path.file_stem().unwrap_or_default().to_string_lossy();
+                felt.borrow_mut().push((name.into_owned(), differences));
+                Ok(found)
             });
+            println!("{}", feel::summarize(&felt.borrow()));
         }
     }
+}
+
+/// Prints in how many scenarios of a game each of [`sense::NAMES`] is true, and returns those that
+/// are not true often enough.
+fn check_sense(corpus: &Corpus) -> Vec<String> {
+    let game = find(corpus.extension).expect("the game is known");
+    let read = |path: PathBuf| {
+        let file = fs::read(&path).expect("the file is readable");
+        let scenario = game.read(&file, "File", &|name| find_part(game, &path, name));
+        sense::check(&scenario.expect("the file is valid").0)
+    };
+    let files = find_files(corpus.paths, corpus.extension).into_iter();
+    let found: Vec<_> = files.filter_map(read).collect();
+    let mut failures = Vec::new();
+    for (index, (name, least)) in sense::NAMES.iter().zip(corpus.least_sense).enumerate() {
+        let known: Vec<_> = found.iter().filter_map(|checks| checks[index]).collect();
+        let sensible = known.iter().filter(|is_true| **is_true).count();
+        let share = sensible as f64 / known.len().max(1) as f64;
+        let line = format!("{sensible} of {} ({share:.3}): {name}", known.len());
+        println!("  {line}");
+        if !known.is_empty() && share < least {
+            failures.push(format!("{}: {line}, not {least}", game.name()));
+        }
+    }
+    failures
+}
+
+/// What each game says about its installed scenarios makes sense. A wrong reading can survive a
+/// conversion there and back, but it cannot make so many scenarios playable.
+#[test]
+#[ignore = "reads the installed scenarios of all games"]
+fn readings_make_sense() {
+    let failures = CORPORA.iter().flat_map(|corpus| {
+        println!("{}:", corpus.extension);
+        check_sense(corpus)
+    });
+    let failures: Vec<_> = failures.collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Every installed `.sce` file survives reading and writing.

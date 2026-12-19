@@ -112,7 +112,7 @@ impl Trip<'_> {
         let own = [&before.sources[..], &first.bots.sources].concat();
         let other = [sources(between.as_ref()), second.bots.sources.clone()].concat();
         let note = self.note(&own, &other);
-        let ways = ways(&before.value);
+        let ways = ways(&before.value, true);
         let bots = [before, after].map(|it| bot(&it.value, ways));
         let mut found: Vec<_> = show(note, "bot", &bots).collect();
         let patterns = before.value.patterns.iter().zip(&after.value.patterns);
@@ -128,15 +128,9 @@ impl Trip<'_> {
 
     /// Says which conversion has a reason in an entry with one of these sources.
     fn note(&self, before: &[String], between: &[String]) -> &'static str {
-        let has_reason = |wanted: &[String], report: &Report| {
-            report.entries.iter().any(|entry| {
-                let mut sources = entry.sources.iter();
-                !entry.reasons.is_empty() && sources.any(|source| wanted.contains(source))
-            })
-        };
-        if has_reason(before, &self.reports[0]) {
+        if has_reason(&self.reports[0], before, &[""]) {
             "Differs, with a reason there"
-        } else if has_reason(between, &self.reports[1]) {
+        } else if has_reason(&self.reports[1], between, &[""]) {
             "Differs, with a reason back"
         } else {
             "Differs, WITHOUT A REASON"
@@ -144,13 +138,24 @@ impl Trip<'_> {
     }
 }
 
+/// Tells whether a report has a reason with one of some words for something with one of these
+/// sources.
+pub fn has_reason(report: &Report, wanted: &[String], words: &[&str]) -> bool {
+    report.entries.iter().any(|entry| {
+        let mut sources = entry.sources.iter();
+        let mut reasons = entry.reasons.iter();
+        reasons.any(|reason| words.iter().any(|word| reason.contains(word)))
+            && sources.any(|source| wanted.contains(source))
+    })
+}
+
 /// Returns the sources of a value that may be missing.
-fn sources<T>(value: Option<&Sourced<T>>) -> Vec<String> {
+pub fn sources<T>(value: Option<&Sourced<T>>) -> Vec<String> {
     value.map_or_else(Vec::new, |value| value.sources.clone())
 }
 
 /// Returns the sources of all bots and of their slots.
-fn all_bots(scenario: &Scenario) -> Vec<String> {
+pub fn all_bots(scenario: &Scenario) -> Vec<String> {
     let bots = &scenario.bots;
     let kinds = bots.value.kinds.iter();
     let profiles = kinds.flat_map(|kind| sources(kind.profile.as_ref()));
@@ -166,7 +171,7 @@ fn show(note: &str, kind: &str, [before, after]: &[Vec<Fact>; 2]) -> impl Iterat
 
 /// Tells whether a name is the same, apart from characters that a game does not
 /// allow and from the names of scenarios before it.
-fn is_name(found: &str, name: &str) -> bool {
+pub fn is_name(found: &str, name: &str) -> bool {
     let plain = |name: &str| -> String {
         let letters = name.chars().filter(|letter| letter.is_alphanumeric());
         letters.flat_map(char::to_lowercase).collect()
@@ -184,12 +189,14 @@ fn differences(before: &[Fact], after: &[Fact]) -> BTreeSet<&'static str> {
 }
 
 /// Tells which directions a bot takes: only to a side, only ahead, only back, ahead and
-/// to a side, and back and to a side.
-fn ways(bot: &Bot) -> [bool; 5] {
+/// to a side, and back and to a side. Directions that only lead back to its distance from the
+/// player count if `with_returns` is set.
+pub fn ways(bot: &Bot, with_returns: bool) -> [bool; 5] {
     let mut found = [false; 5];
     for pattern in &bot.patterns {
         let is_diagonal = pattern.value.sideways.is_some();
-        let [level, ahead, back] = pattern.value.shares().map(|share| share.is_some());
+        let is_taken = |share: f64| with_returns || share > 0.0;
+        let [level, ahead, back] = pattern.value.shares().map(|it| it.is_some_and(is_taken));
         let used = [
             level && is_diagonal,
             ahead && !is_diagonal,
@@ -203,7 +210,7 @@ fn ways(bot: &Bot) -> [bool; 5] {
 }
 
 /// Lists how fast a character is in some directions, and 0 for the others.
-fn speeds(movement: &Movement, ways: [bool; 5]) -> Vec<Fact> {
+pub fn speeds(movement: &Movement, ways: [bool; 5]) -> Vec<Fact> {
     let directions = movement.directions;
     let split = |factor: f64, part: f64| [part, 1.0].map(|it| factor * it / part.hypot(1.0));
     let ahead = split(1.0, directions.ahead_part);

@@ -1,45 +1,45 @@
 //! Compares where the player starts in a scenario and in its conversion.
 
 use aimport_core::model::Scenario;
-use aimport_core::model::map::{Map, Spawn};
+use aimport_core::model::map::{Map, Obstacles, Spawn};
 use aimport_core::model::profiles::{Character, Range};
+use aimport_core::model::space::Point;
 
 /// Largest difference in centimetres between equal heights. A player may be 2 cm above the
 /// ground.
 const NEAR: f64 = 2.5;
 
 /// How deep in centimetres a body may be in a block because numbers are rounded.
-const TOUCH: f64 = 1.0;
+pub const TOUCH: f64 = 1.0;
 
-/// Where a player is at the start.
-struct Start {
+/// Where a character is at the start.
+pub struct Start {
     /// Height of the feet.
     feet: f64,
     /// Height of the eyes.
     eyes: f64,
     /// How far the feet are above what is below, or 0 for feet that are in it. The game pushes
     /// such a body out.
-    fall: Option<f64>,
+    pub fall: Option<f64>,
     /// How far the top of the body is below what is above, or less than 0 if it is in it.
     gap: Option<f64>,
     /// Whether a part of the body is in a block.
-    is_in_block: bool,
+    pub is_in_block: bool,
 }
 
 impl Start {
-    /// Finds out where a player is who appears somewhere in a map.
-    fn new(spawn: &Spawn, player: &Character, map: &Map) -> Self {
-        let middle = spawn.position;
-        let half = player.hitbox.height / 2.0;
+    /// Finds out where a character is whose middle appears somewhere between some obstacles.
+    pub fn new(middle: Point, character: &Character, obstacles: &Obstacles) -> Self {
+        let half = character.hitbox.height / 2.0;
         let [feet, top] = [middle.z - half, middle.z + half];
-        let column = map.obstacles().column(middle.x, middle.y);
+        let column = obstacles.column(middle.x, middle.y);
         let is_hit = |solid: &Range| solid.min < top - TOUCH && solid.max > feet + TOUCH;
         let (below, above): (Vec<&Range>, Vec<&Range>) =
             column.iter().partition(|solid| solid.min <= feet + TOUCH);
         let ground = below.last().map(|solid| solid.max);
         Self {
             feet,
-            eyes: middle.z + player.eye_height,
+            eyes: middle.z + character.eye_height,
             fall: ground.map(|ground| (feet - ground).max(0.0)),
             gap: above.first().map(|solid| solid.min - top),
             is_in_block: column.iter().any(is_hit),
@@ -68,17 +68,61 @@ fn nearest<'a>(map: &'a Map, place: &Spawn) -> Option<&'a Spawn> {
     })
 }
 
+/// A player, with the map and the place in it.
+struct Placed<'a> {
+    /// The map.
+    map: &'a Map,
+    /// The player.
+    player: &'a Character,
+    /// Where the player appears.
+    spawn: &'a Spawn,
+}
+
+impl Placed<'_> {
+    /// Finds out where the player is.
+    fn start(&self) -> Start {
+        Start::new(self.spawn.position, self.player, &self.map.obstacles())
+    }
+
+    /// Returns where the eyes are.
+    fn eyes(&self) -> Point {
+        self.spawn.position + Point::new(0.0, 0.0, self.player.eye_height)
+    }
+}
+
+/// Returns the player in a scenario and in its conversion, if both have a place. The one in the
+/// source is at the place that the conversion kept.
+fn place<'a>(before: &'a Scenario, after: &'a Scenario) -> Option<[Placed<'a>; 2]> {
+    let map = |scenario: &'a Scenario| Some(&scenario.geometry.as_ref()?.value);
+    let player = |scenario: &'a Scenario| Some(&scenario.player.as_ref()?.value.character);
+    let spawn = map(after)?.player_spawns.first()?;
+    let last = Placed {
+        map: map(after)?,
+        player: player(after)?,
+        spawn,
+    };
+    let first = Placed {
+        map: map(before)?,
+        player: player(before)?,
+        spawn: nearest(map(before)?, spawn)?,
+    };
+    Some([first, last])
+}
+
+/// Returns where the eyes of the player are in a scenario and in its conversion, if both have a
+/// place.
+pub fn eyes(before: &Scenario, after: &Scenario) -> Option<[Point; 2]> {
+    place(before, after).map(|places| places.map(|placed| placed.eyes()))
+}
+
 /// Compares the start of the player in a conversion to the source, if both have a place: the
 /// height of the feet above the ground, or the height of the eyes of a player who floats. Only
 /// the size of the new body may change that, because it has to be on the ground and below a
 /// ceiling, or a block that the body is in at first. Returns what it found, or what is wrong.
 pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static str, String>> {
-    let [old_map, new_map] = [before, after].map(|it| Some(&it.geometry.as_ref()?.value));
-    let [old, new] = [before, after].map(|it| Some(&it.player.as_ref()?.value.character));
-    let (old_map, new_map, old, new) = (old_map?, new_map?, old?, new?);
-    let spawn = new_map.player_spawns.first()?;
-    let first = Start::new(nearest(old_map, spawn)?, old, old_map);
-    let last = Start::new(spawn, new, new_map);
+    let places = place(before, after)?;
+    let [first, last] = places.each_ref().map(Placed::start);
+    let [old, new] = places.map(|placed| placed.player);
     let floats = old.movement.floats();
     let step = match (floats, first.fall, last.fall) {
         (true, ..) => last.eyes - first.eyes,
