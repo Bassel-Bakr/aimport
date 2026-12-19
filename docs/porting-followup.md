@@ -880,10 +880,9 @@ that an Aimbeast bot can have. Targets that mimic or oppose, and changes of the 
 In both games, the body of a ball is as high as the ball, so it touches the floor when it lies on it, as
 far as is known. In Aimbeast, the capsule of a `SPHERE` bot has the radius of its target (C-007)
 **[confirmed]**. In KovaaKs, the capsule gets `MainBBRadius` and half of `MainBBHeight`
-(`docs/porting-open-questions.md`, question 10) **[inferred]**. Nothing needs to be converted for 550 of the
-552 scenarios with such targets. In the other two, VT B180TI Intermediate and tamTargetSwitch Control
-Intermediate, the ball is lower (34.5) than wide (120). A capsule cannot be, so there it may rest higher
-**[unresolved]**.
+(`docs/porting-open-questions.md`, question 10) **[inferred]**. Nothing needs to be converted. In a few
+scenarios, such as VT B180TI Intermediate and tamTargetSwitch Control Intermediate, the ball is written
+lower (60) than wide (69). The game then takes twice the radius as its height (C-018) **[confirmed]**.
 
 ## C-016: Bots that wait until they are hurt
 
@@ -924,21 +923,28 @@ stun. No known Aimbeast weapon slows anything down.
 
 **KovaaKs [confirmed]** (`FUN_141204b10`, `range.txt` L37062). The middle of the capsule is put at
 `spawn point + SpawnOffset + MainBBHeight`. The game does not look for the ground. So a body appears by its
-whole height above the point, and half of its height above the ground if the point is on the floor. This is
-where it is in 246 of the 388 installed scenarios whose player falls. The most common vertical offset takes
-back exactly this height. A head makes the body lower inside the same capsule, and the camera is then at the
-head.
+whole height above the point, and half of its height above the ground if the point is on the floor. This
+is where it is in 246 of the 388 installed scenarios whose player falls. The most common vertical offset
+takes back exactly this height. A head makes the body lower inside the same capsule, and the camera is
+then at the head. For a ball, the height is the larger of `MainBBHeight` and `2 * MainBBRadius`. The
+offset, fixed or random, goes along the axes of the map. The rotation and the scale of a spawn point
+change neither the offset nor the place, only where the body looks. The game's own functions gave this in
+the builds 3.9.10 and 3.9.16. A `SpawnVolume` chooses a place in its turned box first, and that function
+was not run **[unresolved]**.
 
 **Seen in the game** on 2026-12-19, with conversions that took the point for the middle of the body: the
 player fell by 164 to 166 cm (170 to 172 expected) in 1 WALL 6 TARGETS and GRIDSHOT 3X3, and targets without
 gravity were above their points by their height.
 
-**Conversion.** `core/src/games/kovaaks/rise.rs` holds this rule. Reading adds the height, and writing sets
-both offsets to minus the height, so that the point is the middle of the body as in Aimbeast. Before, all 46
-Aimbeast scenarios started 170 cm too high in KovaaKs, for good without gravity (143 LINEAR CLICK), and bots
-from KovaaKs were too low in Aimbeast. Where KovaaKs puts a body that appears in a block is not known
-**[unresolved]**. In four scenarios, the player of Aimbeast does not fit between the ground and the ceiling,
-which the report says.
+**Conversion.** `core/src/games/kovaaks/rise.rs` holds this rule. Reading adds the height, and writing
+sets both offsets to minus the height, so that the point is the middle of the body as in Aimbeast.
+Before, all 46 Aimbeast scenarios started 170 cm too high in KovaaKs, for good without gravity (143
+LINEAR CLICK), and bots from KovaaKs were too low in Aimbeast. Where KovaaKs puts a body that appears in
+a block is not known **[unresolved]**. In four scenarios, the player of Aimbeast does not fit between the
+ground and the ceiling, which the report says. The box of random distances is no longer turned with the
+spawn point, which moved the places of 81 scenarios. If a turned volume also has random distances, one
+box is put around both, which is up to 63 cm too large (CatClick Medium, cA x-axis flick). In Aimbeast, a
+random height goes straight up, also from a tilted point.
 
 ## C-019: Hits that put bullets back
 
@@ -980,16 +986,20 @@ head: 262 cm in GRIDSHOT 3X3, where the formula gives 260 **[confirmed]**. The f
 was not found. Of the 1887 scenarios compared, 1644 have a player who cannot walk, and 219 of these fall.
 Their bodies are up to 600 cm high, and their eyes up to 665 cm above the middle.
 
-**Aimbeast.** Every player is 170 cm high, with the eyes 75 cm above the middle, and always falls.
+**Aimbeast.** Every player is 170 cm high, with the eyes 75 cm above the middle. The game multiplies
+`GravityScale` of the character with `GravityMultiplier` of the scenario, so a player without gravity
+probably floats **[inferred]**. They get an invisible block below them anyway.
 
-**Conversion.** For a player who cannot walk, only the view matters, so the eyes are put where they come to
-rest in KovaaKs. If that is higher than a body on the ground has them, the player stands on an invisible
-block, as one who floats does. If it is lower, the body stays on the ground, and the report says it. A player
-who can walk keeps the feet on the ground. The eyes are now at the right height for 1528 of the 1644 players,
-before for 1376. Most of the others have eyes that are too near the ground, and 11 have a solid above them
-(Sliding Sphere apex has only 150 cm of room). In Smooth Horizontal Tracking Adapt, the player starts at the
-tip of an invisible cone, where the plates that replace it leave a gap. How high the player stands there in
-the game is not known **[unresolved]**.
+**Conversion.** For a player who cannot walk, only the view matters, so the eyes are put where they come
+to rest in KovaaKs. If that is higher than a body on the ground has them, the player stands on an
+invisible block, as one who floats does. If it is lower, the body stays on the ground, and the report
+says it. A player who can walk keeps the feet on the ground. The eyes are now at the right height for
+1528 of the 1644 players, before for 1376. Most of the others have eyes that are too near the ground, and
+some have a solid above them. The room is searched for the body together with its head, so a body below a
+floor with its head above it belongs to the room above. Sliding Sphere apex has only 150 cm of room
+there. The tip of an invisible cone is filled with boxes, so the player of Smooth Horizontal Tracking
+Adapt stands on it. It stays open where the new body would hang into it (Silo). A player who cannot walk
+falls by at most 5 cm.
 
 ## C-022: Bots that crouch
 
@@ -1071,9 +1081,31 @@ with a line, if it would stop a shot at a bot that nothing stops in KovaaKs. If 
 the start, every place that somebody can get to counts as a target. The rays turn once, so a room behind
 more corners can be missed.
 
-**Counts.** 194 installed scenarios have such blocks, and 189 changed. 99 need no line in the report, 90
-have solid blocks that somebody can get to, and 12 lack some blocks. VT Controlsphere Intermediate S5 has
+**Counts.** 194 installed scenarios have such blocks, and 189 changed. 99 need no line in the report, 86
+have solid blocks that somebody can get to, and 13 lack some blocks. VT Controlsphere Intermediate S5 has
 its floor and ceiling again, which were 69% of the view. In Frog Simulator, the player stands on leaves
 of 4 cm, so the eyes are 4 cm higher. 24 scenarios still lack blocks with more than 32 corners. In
 Vertical Smoothing 60 and 120 Altered, the tube is missing, because the middle of the bot is inside its
 wall by the size of the hole that aimport uses **[unresolved]**.
+
+The water of Fisher Simulator is at its true height since long thin brushes keep their sides (C-026). It
+is left out, because it would stop shots.
+
+## C-025: Which blocks of a Reflex map count
+
+**KovaaKs [confirmed]** (`FUN_1412bd450`). Only `entity` and `brush` blocks inside `global` count.
+Everything before it, such as `prefab` sections, is ignored. The start of a line decides, ignoring case,
+so `entity //center` is an entity and `//entity` is nothing. A line that is less deep ends a block. Blank
+lines have no effect.
+
+**Conversion.** aimport reads maps in the same way. Before, seven scenarios had blocks or spawn points
+that the game does not have.
+
+## C-026: Long thin brushes, and maps without blocks
+
+The corners of a brush may miss the plane of their side a little. In 8481 brushes of 274 installed Reflex
+maps, they do so by at most 0.712 cm. aimport allows 1 cm. Before, the limit grew with the length, so
+long walls up to 64 cm thick became flat.
+
+A map with nothing solid gets a plain floor, because a player of Aimbeast who falls needs something to
+stand on. It is below the body of the player and of every bot.
