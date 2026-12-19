@@ -867,6 +867,13 @@ timer, and a cooldown of 0.01. Both directions together cannot be expressed.
 left or right, 24 that mimic or oppose, 6 with another profile, and 4 ahead or back. In most others, a
 hit kills the target. Of the 81 known Aimbeast bots, none changes direction when it is hit.
 
+**Conversion.** Both directions are converted. An event counts for the whole bot, so its chance is the mean of
+the profiles that move it in these directions, by how much of its time it takes them. 97 scenarios get an
+event for left or right. 5 others (Trackstop) have delays that are longer than `T`, so each hit replaces the
+reaction before, and only the last one turns the target: they get none. In 3 more, no body hit counts, the
+threshold is never reached, or the target cannot be hit. The 4 profiles for ahead or back are beyond the 10
+that an Aimbeast bot can have. Targets that mimic or oppose, and changes of the profile, are reported as lost.
+
 ## C-015: How high balls that fall rest above the floor
 
 In both games, the body of a ball is as high as the ball, so it touches the floor when it lies on it, as
