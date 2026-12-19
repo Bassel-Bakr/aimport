@@ -409,9 +409,9 @@ if pcVar16[0] != 0: score *= fVar27                     // scenario+0x1f8
   `fVar27 = (lVar12+0x31c ? *(float*)(lVar12+0x318) : *(float*)(pcVar16+0x20))`. Names/semantics not identified
   (candidates: adaptive-difficulty target size/speed or custom challenge modifiers). This is the only consumer of
   `scenario+0x1f8` found this pass.
-- **Unresolved**: `ScoreToWin` (`scenario+0x130`) has only the getter (`0x1415ae0a0` → `FUN_141468b20`; no static
+- `ScoreToWin` (`scenario+0x130`) has only the getter (`0x1415ae0a0` → `FUN_141468b20`; no static
   callers — called through the UFunction table). No comparison of the calculated score against `ScoreToWin` was
-  located, so the "win" trigger itself is not proven.
+  located, and recorded runs of 820 scenarios have more points, so it does not end a run [confirmed].
 
 ### 8.4 MBS — movement-based scoring (confirmed; cue selection unresolved)
 
@@ -553,7 +553,7 @@ Two independent sources were extracted; they agree on every `.sce`-relevant key 
 
 ### 8.7 What remains open (unresolved)
 
-1. `ScoreToWin` check / win trigger (only getter located; no consumer of `scenario+0x130` found).
+1. What `ScoreToWin` is for (only getter located; it does not end a run).
 2. `PlayerMaxLives` / `BotMaxLives` (esp. 0 = unlimited?) and their consumers; `FUN_141389820`'s exact trigger.
 3. `Timescale` vs `Timelimit` / `TimeRefilledByKill`; `TimeRefilledByKill` consumer.
 4. `OvershotProtectionTimer` consumer (`IsOverShotProtectionActive`/`OvershotsFiredThisKill` strings exist at

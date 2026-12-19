@@ -804,6 +804,14 @@ A bot that never lands gets no direction at all without the setting, because eac
 "None + None" **[inferred]**. So every bot from KovaaKs gets the setting. The other way round, KovaaKs
 cannot keep a direction in the air, which the report says.
 
+**First directions [confirmed].** A KovaaKs bot always starts with `InitialRightMovementState` or
+`InitialForwardMovementState`, unless that is `Random`. It takes it again at each spawn with
+`EverySpawn`. `SwapDodgeProfile` does nothing, because the code only compares the setting with the other
+two values (`FUN_1411d0560`, `FUN_1411d04d0`, `FUN_1411d6320`, `FUN_1411d8710`). Aimbeast draws the first
+direction, and turns the bot around at every change of its movement profile (`AB_M_BOT`, offsets
+8450-8491 and 73548-73600). So a bot from Aimbeast gets `Random`, and the report names what differs for
+one from KovaaKs: the first direction in 1083 scenarios, and the change of the profile in 44.
+
 **`AirControl` of flying bots.** `AB_M_BOT` never sets a movement mode, so a bot in the air falls, with a
 gravity of 0 if it floats **[inferred]**, and `AirControl` scales its acceleration. A KovaaKs character with
 `IsFlyer` flies, where `AirControl` has no effect (C-002). 102 scenarios have flying targets with an
@@ -821,6 +829,9 @@ the median and 10 to 17% in the worst tenth, in 258 scenarios. A higher `AirCont
 friction of up to 0.1, and cannot help the others, because most have an `AirControl` of 1 already.
 For targets that fly, it is the deceleration without a key, which only matters for pauses between two directions. Of the
 98 scenarios with such targets and a friction, 6 have these.
+
+The report only names this friction where it matters, in 338 scenarios instead of 608. Like
+`UseAerialVerticalFriction` (C-002), `ContinuousAirFriction` has no reader that we could find.
 
 ## C-013: How long a movement profile lasts
 
@@ -955,10 +966,10 @@ is where it is in 246 of the 388 installed scenarios whose player falls. The mos
 takes back exactly this height. A head makes the body lower inside the same capsule, and the camera is
 then at the head. For a ball, the height is the larger of `MainBBHeight` and `2 * MainBBRadius`. The
 offset, fixed or random, goes along the axes of the map. The rotation and the scale of a spawn point
-change neither the offset nor the place, only where the body looks. The game's own functions gave this in
-the builds 3.9.10 and 3.9.16. If `SpawnOffsetMin` and `SpawnOffsetMax` are both there, the older
-`SpawnXOffset`, `SpawnYOffset` and `VerticalSpawnOffset` do not count. If only one is there, it does not
-count.
+change neither the offset nor the place, only where the body looks. `MapScale` moves the points, but
+scales no offset. The game's own functions gave this in the builds 3.9.10 and 3.9.16. If `SpawnOffsetMin`
+and `SpawnOffsetMax` are both there, the older `SpawnXOffset`, `SpawnYOffset` and `VerticalSpawnOffset`
+do not count. If only one is there, it does not count.
 
 **Volumes [confirmed]** (`FUN_1412c10f0`, 0x14111be00 in 3.9.16). A `SpawnVolume` chooses a place in its
 box, which is scaled and then turned. The offset is added afterwards along the axes of the map, then
@@ -1029,18 +1040,29 @@ Their bodies are up to 600 cm high, and their eyes up to 665 cm above the middle
 
 **Aimbeast.** Every player is 170 cm high, with the eyes 75 cm above the middle. The game multiplies
 `GravityScale` of the character with `GravityMultiplier` of the scenario, so a player without gravity
-probably floats **[inferred]**. They get an invisible block below them anyway.
+floats **[confirmed in the bytecode]**. It puts the player at the spawn point, loads the settings and
+freezes the player without a wait between these (`Main_GI.txt` L1887-1946). Each start of a run does the
+first and the last again, sets the speed to 0, and ends with the own gravity of the player (`T_HUD.txt`
+L580-594, L209; `AB_C_Trainer.txt` L2405-2410, L4084-4104). Nine of Aimbeast's own scenarios need this:
+the player is more than 1 m above the next block, and in AIR ANGELIC and INSTA CLICK V2 there is none.
 
 **Conversion.** For a player who cannot walk, only the view matters, so the eyes are put where they come
-to rest in KovaaKs. If that is higher than a body on the ground has them, the player stands on an
-invisible block, as one who floats does. If it is lower, the body stays on the ground, and the report
-says it. A player who can walk keeps the feet on the ground. The eyes are now at the right height for
-1528 of the 1644 players, before for 1376. Most of the others have eyes that are too near the ground, and
+to rest in KovaaKs. If that is higher than a body on the ground has them, a player who falls stands on an
+invisible block, which 160 scenarios need. One who floats needs none. If it is lower, the body stays on
+the ground, and the report says it. A player who can walk keeps the feet on the ground. The report names
+77 scenarios whose eyes are higher or lower. Most of them have eyes that are too near the ground, and
 some have a solid above them. The room is searched for the body together with its head, so a body below a
 floor with its head above it belongs to the room above. Sliding Sphere apex has only 150 cm of room
 there. The tip of an invisible cone is filled with boxes, so the player of Smooth Horizontal Tracking
 Adapt stands on it. It stays open where the new body would hang into it (Silo). A player who cannot walk
 falls by at most 5 cm.
+
+**Holes.** If only invisible blocks keep the body of a player who cannot walk from the right height, they
+get a hole of its size. A block becomes up to six boxes around it, and what is left below carries the
+player. This keeps the eyes where they are in 50 more scenarios, such as Anti-Centering and Sliding
+Sphere apex. From the new height, the rule of C-024 leaves out one visible block of iiTzTimmy - Tile
+Frenzy 180 Strafing 400Prct Track, because it would stop shots. How the engine treats a body next to such
+a hole was not seen **[unresolved]**.
 
 ## C-022: Bots that crouch
 
@@ -1152,6 +1174,12 @@ long walls up to 64 cm thick became flat.
 A map with nothing solid gets a plain floor, because a player of Aimbeast who falls needs something to
 stand on. It is below the body of the player and of every bot.
 
+**Pillars.** A body is written as a bar along one of its sides if the outline is the same all the way to
+the opposite side. That needs one side for each edge of the outline and two more. Before, two opposite
+sides of the same size were enough, so a pillar with six or more sides became a bar as wide as one of
+them. This was wrong in 58 scenarios, mostly for invisible cylinders, and for visible blocks in Clicking
+Dodgy.
+
 ## C-027: KovaaKs' own functions, run outside the game
 
 KovaaKs' functions can be run without the game. A small program outside this repository gives them our
@@ -1165,9 +1193,9 @@ body appears (C-018), the slow-down after a hit (C-017), who scores (C-020), cro
 projectiles, and the choice of a spawn point.
 
 The tables are in `core/tests/recorded`, and the tests compare aimport's own functions with them. Two are
-left out because aimport has no such rule: pushes that lift a body off the ground, and what a projectile
-does when it touches something. A test that only runs on demand compares the installed program with the
-`sha256` in the tables, so that an update of the game does not go unnoticed.
+left out: pushes that lift a body off the ground, for which aimport has no rule, and what a projectile
+does when it touches something (C-029). A test that only runs on demand compares the installed program
+with the `sha256` in the tables, so that an update of the game does not go unnoticed.
 
 **Spawn points [confirmed]** (`FUN_1412bfa90`, `FUN_141209170`; 0x14111a7a0 and 0x141068ac0 in 3.9.16). A
 point is the last resort if a body is within `max(1.5 * MainBBRadius, BlockedSpawnRadius)` of it. The
@@ -1266,9 +1294,35 @@ there. So aimport no longer calls it an estimate.
 that only runs on demand notices an update of its file. 11 are from the older export, which that test
 says. The trainer, the score and projectiles have to be exported again to check these.
 
-**Not in the reports.** A bot gains no health for 0.25 s after a hit.
+**Health after a hit [confirmed].** An Aimbeast bot gains no health for 0.25 s after a hit
+(`AB_M_BOT.txt` L1940-1946, L2531-2532). In KovaaKs, health comes every 0.1 s, and a hit only stops that
+if `HealthRegenDelay` is above 0. The steps then start again after the delay, which costs half a step
+more on average. aimport writes the same steps of 0.1 s, and reports the difference for bots that gain
+health and survive a hit, in 84 scenarios. A bot from Aimbeast gets a delay of 0.2 s, which costs as
+much.
 
 **Not covered.** The spawner, the controller of the bots and the blocks of maps are not exported. A
 projectile vanishes without an explosion at anything without the tag `PROJECTILE_BLOCK`, and whether
 walls have it is not known **[unresolved]**. Walking, traces, the jump of the engine and the order within
 a frame are machine code.
+
+## C-029: Explosions of projectiles
+
+**KovaaKs [confirmed for 3.9.10].** A projectile with `Explosive` explodes when it hits a bot only if
+`ExplodesOnContactWithEnemy` is on (`FUN_141218d00`), and at a wall in any case (`FUN_1412186c0`).
+`ExplodesOnContactWithWorld` has no reader that we could find. The explosion leaves out the bot that was
+hit. The damage to the others goes evenly from `DamageAtCenter` to `DamageAtEdge` at the distance
+`Radius`, and the player who shot takes it times `SelfDamageMultiplier` (`FUN_14122b330`). Bullets
+without a way to fly can explode too (`FUN_141235fb0`).
+
+**Aimbeast [confirmed].** Each bot within `ProjectileSplashRange` takes the whole damage once, and the
+player none (C-028).
+
+**Conversion.** Only a projectile that explodes when it hits a bot gets a splash. Before, those of 12
+scenarios such as 1w4tsmaller Voltaic Nevermiss had one of 100 m, so each hit would have hurt every bot.
+There, a shot that misses hurts the player and every bot within 100 m in KovaaKs, which Aimbeast cannot
+do, and the report says so. It also names damage to the player (13 scenarios), damage that depends on the
+distance (2) and bullets that explode (1). Launchers from Aimbeast get a `SelfDamageMultiplier` of 0.
+
+None of the 62 installed weapons of Aimbeast shoots projectiles, so that direction rests on tests alone.
+So do pushes of projectiles that a bot survives, which no installed file has.
