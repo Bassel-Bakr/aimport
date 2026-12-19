@@ -54,7 +54,7 @@ const COUNT: Kind = Kind {
     words: &["is left out"],
 };
 
-/// Height of the eyes at the start.
+/// Height of the eyes once the player no longer falls.
 const EYES: Kind = Kind {
     name: "height of the eyes (cm)",
     words: &["eye"],

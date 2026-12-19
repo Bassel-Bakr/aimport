@@ -9,6 +9,10 @@ use aimport_core::model::space::Point;
 /// ground.
 const NEAR: f64 = 2.5;
 
+/// Largest distance in centimetres that the eyes of a player who cannot walk may be lower on the
+/// ground than in the source.
+const LOWEST: f64 = 10.0;
+
 /// How deep in centimetres a body may be in a block because numbers are rounded.
 pub const TOUCH: f64 = 1.0;
 
@@ -16,8 +20,9 @@ pub const TOUCH: f64 = 1.0;
 pub struct Start {
     /// Height of the feet.
     feet: f64,
-    /// Height of the eyes.
-    eyes: f64,
+    /// Height of the eyes once the body floats, or stands on the highest block that is below its
+    /// middle and does not reach its top.
+    pub eyes: f64,
     /// How far the feet are above what is below, or 0 for feet that are in it. The game pushes
     /// such a body out.
     pub fall: Option<f64>,
@@ -37,9 +42,13 @@ impl Start {
         let (below, above): (Vec<&Range>, Vec<&Range>) =
             column.iter().partition(|solid| solid.min <= feet + TOUCH);
         let ground = below.last().map(|solid| solid.max);
+        let floats = character.movement.floats();
+        let carries = |solid: &&Range| !floats && solid.min <= middle.z && solid.max < top;
+        let support = column.iter().rfind(carries);
+        let drop = support.map_or(0.0, |support| feet - support.max);
         Self {
             feet,
-            eyes: middle.z + character.eye_height,
+            eyes: middle.z + character.eye_height - drop,
             fall: ground.map(|ground| (feet - ground).max(0.0)),
             gap: above.first().map(|solid| solid.min - top),
             is_in_block: column.iter().any(is_hit),
@@ -53,6 +62,11 @@ impl Start {
         };
         fall + body + gap < height + 2.0 * NEAR
     }
+}
+
+/// Tells whether only the view of a player matters, who floats or cannot walk.
+pub fn only_looks(player: &Character) -> bool {
+    player.movement.floats() || player.movement.speed == 0.0
 }
 
 /// Returns the spawn point of a map that is nearest to a place, seen from above.
@@ -84,9 +98,10 @@ impl Placed<'_> {
         Start::new(self.spawn.position, self.player, &self.map.obstacles())
     }
 
-    /// Returns where the eyes are.
+    /// Returns where the eyes are once the player no longer falls.
     fn eyes(&self) -> Point {
-        self.spawn.position + Point::new(0.0, 0.0, self.player.eye_height)
+        let Point { x, y, .. } = self.spawn.position;
+        Point::new(x, y, self.start().eyes)
     }
 }
 
@@ -109,22 +124,27 @@ fn place<'a>(before: &'a Scenario, after: &'a Scenario) -> Option<[Placed<'a>; 2
     Some([first, last])
 }
 
-/// Returns where the eyes of the player are in a scenario and in its conversion, if both have a
-/// place.
+/// Returns where the eyes of the player are in a scenario and in its conversion once the player no
+/// longer falls, if both have a place.
 pub fn eyes(before: &Scenario, after: &Scenario) -> Option<[Point; 2]> {
     place(before, after).map(|places| places.map(|placed| placed.eyes()))
 }
 
 /// Compares the start of the player in a conversion to the source, if both have a place: the
-/// height of the feet above the ground, or the height of the eyes of a player who floats. Only
-/// the size of the new body may change that, because it has to be on the ground and below a
-/// ceiling, or a block that the body is in at first. Returns what it found, or what is wrong.
+/// height of the feet above the ground, or the height of the eyes of a player who floats or cannot
+/// walk. Only the size of the new body may change that, because it has to be on the ground of the
+/// source and below a ceiling, or a block that the body is in at first. Returns what it found, or
+/// what is wrong.
 pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static str, String>> {
     let places = place(before, after)?;
     let [first, last] = places.each_ref().map(Placed::start);
-    let [old, new] = places.map(|placed| placed.player);
-    let floats = old.movement.floats();
-    let step = match (floats, first.fall, last.fall) {
+    let [old, new] = places.each_ref().map(|placed| placed.player);
+    let only_looks = only_looks(old);
+    let on_old_map = Start::new(places[1].spawn.position, new, &places[0].map.obstacles());
+    let most = if only_looks { LOWEST } else { NEAR };
+    let falls_little = last.fall.is_some_and(|fall| fall <= most);
+    let stands = falls_little && on_old_map.fall.is_none_or(|fall| fall <= NEAR);
+    let step = match (only_looks, first.fall, last.fall) {
         (true, ..) => last.eyes - first.eyes,
         (false, Some(first), Some(last)) => last - first,
         (false, ..) => last.feet - first.feet,
@@ -135,14 +155,16 @@ pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static st
         Some("is in a block, as in the source")
     } else if last.is_in_block {
         is_too_low.then_some("does not fit between the ground and the ceiling")
-    } else if step.abs() <= NEAR && floats {
+    } else if step.abs() <= NEAR && only_looks {
         Some("has the eyes at the same height")
     } else if step.abs() <= NEAR {
         Some("has the feet at the same height above the ground")
-    } else if first.is_in_block && (is_near(last.fall) || is_near(last.gap)) {
+    } else if first.is_in_block && (stands || is_near(last.gap)) {
         Some("is moved out of a block")
-    } else if step > 0.0 && is_near(last.fall) {
+    } else if step > 0.0 && stands {
         Some("is higher to stand on the ground")
+    } else if only_looks && !new.movement.floats() && (-LOWEST..0.0).contains(&step) {
+        Some("has the eyes a little lower to stand on the ground")
     } else if step < 0.0 && is_near(last.gap) {
         Some("is lower to fit below a ceiling")
     } else {

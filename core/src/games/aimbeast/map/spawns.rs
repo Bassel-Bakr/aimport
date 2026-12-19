@@ -37,10 +37,10 @@ const CLOSEST: f64 = 25.0;
 /// place for them.
 const IN_FRONT: f64 = 1000.0;
 
-/// Size of the block for a player who does not fall in the source.
+/// Size of the invisible block below a player.
 const GROUND_BLOCK: Point = Point::new(100.0, 100.0, 20.0);
 
-/// Distance in centimetres that a player may fall who floats in the source.
+/// Distance in centimetres that a player may fall who cannot walk.
 const HIGHEST_FALL: f64 = 10.0;
 
 /// Where bots appear.
@@ -124,22 +124,25 @@ struct Place {
 }
 
 impl Place {
-    /// Finds the place at a spawn point. Only the eyes of a floating player, or
-    /// the feet of another one, can be where the source has them.
+    /// Finds the place at a spawn point. Only the eyes or the feet can be where
+    /// the source has them. These are the feet of a player who walks and falls. The
+    /// eyes of any other are where they come to rest in the source.
     fn new(spawn: &Spawn, player: Option<&Player>, obstacles: &Obstacles) -> Self {
         let Point { x, y, z } = spawn.position;
         let character = player.map(|player| &player.character);
-        let floating = character.filter(|character| character.movement.floats());
-        let half = match (floating, character) {
-            (Some(_), _) => 0.0,
-            (None, Some(character)) => character.hitbox.height / 2.0,
-            (None, None) => HALF_PLAYER,
+        let floats = character.is_some_and(|character| character.movement.floats());
+        let half = match character {
+            _ if floats => 0.0,
+            Some(character) => character.hitbox.height / 2.0,
+            None => HALF_PLAYER,
         };
         let room = Room::find(&obstacles.column(x, y), z, half);
         let ground = room.and_then(|room| room.ground);
         let feet = ground.map_or(z - half, |ground| ground.max(z - half));
-        let wanted = floating.map_or(feet + HALF_PLAYER, |character| {
-            z + character.eye_height - EYE_HEIGHT
+        let rest = ground.filter(|_| !floats).map_or(z, |ground| ground + half);
+        let watcher = player.filter(|player| floats || characters::is_still(player));
+        let wanted = watcher.map_or(feet + HALF_PLAYER, |player| {
+            rest + player.character.eye_height - EYE_HEIGHT
         });
         let (height, has_room) = room.map_or((wanted, false), |room| room.fit(wanted, HALF_PLAYER));
         Self {
@@ -155,8 +158,8 @@ impl Place {
 }
 
 /// Finds where the player appears: at the first point with ground below and
-/// enough room. A player who does not fall in the source gets an invisible block
-/// to stand on, and so does one without any ground.
+/// enough room. A player who cannot walk gets an invisible block to stand on if the
+/// ground is too low for the eyes, and so does any player without ground.
 pub(super) fn place_player(
     player: Option<&Player>,
     map: &Map,
@@ -191,11 +194,10 @@ pub(super) fn place_player(
         reasons.push("the player's eyes are higher or lower, because every player is 170 cm high");
     }
     let feet = place.spawn.position.z - HALF_PLAYER;
-    let floats = player
-        .is_some_and(|player| characters::is_still(player) && player.character.movement.floats());
+    let is_still = player.is_some_and(characters::is_still);
     let needs_block = place
         .ground
-        .is_none_or(|ground| floats && feet - ground > HIGHEST_FALL);
+        .is_none_or(|ground| is_still && feet - ground > HIGHEST_FALL);
     if !needs_block || !place.has_room {
         return (place.spawn, None);
     }
@@ -422,7 +424,7 @@ mod tests {
     use crate::model::map::SpawnGroup;
     use crate::model::profiles::{Bot, Character, Hitbox, Movement, Shape};
 
-    /// Builds a character that falls, unless its gravity is 0.
+    /// Builds a character that cannot walk and falls, unless its gravity is 0.
     fn character(height: f64, gravity: f64) -> Character {
         Character {
             name: String::new(),
@@ -461,29 +463,37 @@ mod tests {
         }
     }
 
-    /// The feet of a player who falls and the eyes of one who floats are where
-    /// the source has them, if the body fits.
+    /// The feet of a player who walks and falls are where the source has them, and the eyes of
+    /// any other are where they come to rest there, if the body fits.
     #[test]
     fn players_are_placed() {
-        for (height, gravity, ceiling, spawn, expected, reason) in [
-            (100.0, 1.0, 900.0, 50.0, 87.0, None),
-            (100.0, 1.0, 900.0, 250.0, 285.0, None),
-            (320.0, 1.0, 900.0, 0.0, 87.0, None),
-            (320.0, 1.0, 900.0, -150.0, 87.0, None),
-            (2.0, 0.0, 900.0, 400.0, 335.0, Some("would fall")),
-            (2.0, 0.0, 900.0, 160.0, 95.0, None),
-            (2.0, 0.0, 900.0, 20.0, 87.0, Some("higher or lower")),
-            (2.0, 0.0, 900.0, 880.0, 813.0, Some("would fall")),
-            (2.0, 0.0, 160.0, 80.0, 73.0, Some("enough room")),
+        for (speed, height, gravity, ceiling, spawn, expected, reason) in [
+            (500.0, 100.0, 1.0, 900.0, 50.0, 87.0, None),
+            (500.0, 100.0, 1.0, 900.0, 250.0, 285.0, None),
+            (500.0, 320.0, 1.0, 900.0, 0.0, 87.0, None),
+            (500.0, 320.0, 1.0, 900.0, -150.0, 87.0, None),
+            (0.0, 400.0, 1.0, 900.0, 200.0, 135.0, Some("would fall")),
+            (0.0, 400.0, 1.0, 900.0, 500.0, 135.0, Some("would fall")),
+            (0.0, 400.0, 1.0, 900.0, 150.0, 135.0, Some("would fall")),
+            (0.0, 320.0, 1.0, 900.0, 160.0, 95.0, None),
+            (0.0, 100.0, 1.0, 900.0, 250.0, 87.0, Some("higher or lower")),
+            (0.0, 2.0, 0.0, 900.0, 400.0, 335.0, Some("would fall")),
+            (0.0, 2.0, 0.0, 900.0, 160.0, 95.0, None),
+            (500.0, 2.0, 0.0, 900.0, 400.0, 335.0, None),
+            (0.0, 2.0, 0.0, 900.0, 20.0, 87.0, Some("higher or lower")),
+            (0.0, 2.0, 0.0, 900.0, 880.0, 813.0, Some("would fall")),
+            (0.0, 2.0, 0.0, 160.0, 80.0, 73.0, Some("enough room")),
         ] {
             let map = map(ceiling, &[spawn]);
+            let mut character = character(height, gravity);
+            character.movement.speed = speed;
             let player = Player {
-                character: character(height, gravity),
+                character,
                 weapons: Vec::new(),
             };
             let mut reasons = Vec::new();
             let (found, block) = place_player(Some(&player), &map, &map.obstacles(), &mut reasons);
-            let name = format!("{height} {gravity} {spawn}");
+            let name = format!("{speed} {height} {gravity} {spawn}");
             assert_eq!(found.position.z, expected, "{name}");
             assert_eq!(block.is_some(), reason == Some("would fall"), "{name}");
             match (reason, reasons.as_slice()) {

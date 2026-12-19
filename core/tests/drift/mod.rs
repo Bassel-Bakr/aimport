@@ -12,6 +12,8 @@ use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::Report;
 
+use crate::starts::{self, Start};
+
 /// Largest difference between equal numbers, as a share of the larger one.
 const NEAR: f64 = 0.001;
 
@@ -429,21 +431,23 @@ fn is_higher(before: Point, after: Point) -> bool {
     step.x.abs().max(step.y.abs()) < NEAR_PLACE && step.z > 0.0
 }
 
-/// Returns how far the part of the player that keeps its height is above the middle of the body,
-/// before and after a conversion: the eyes of one who floats first, and the feet of any other.
+/// Returns how far the part of the player that keeps its height is above the first spawn point,
+/// before and after a conversion: the eyes of one who first floats or cannot walk, once the body
+/// rests, and the feet of any other.
 fn marks(before: &Scenario, after: &Scenario) -> [Point; 2] {
-    let characters = [before, after].map(|it| Some(&it.player.as_ref()?.value.character));
-    let floats = characters[0].is_some_and(|player| player.movement.floats());
-    characters.map(|player| {
-        let height = player.map_or(0.0, |player| {
-            if floats {
-                player.eye_height
-            } else {
-                -player.hitbox.height / 2.0
-            }
-        });
-        Point::new(0.0, 0.0, height)
-    })
+    let player = |it: &Scenario| Some(it.player.as_ref()?.value.character.clone());
+    let only_looks = player(before).is_some_and(|player| starts::only_looks(&player));
+    let mark = |scenario: &Scenario| {
+        let player = player(scenario)?;
+        if !only_looks {
+            return Some(-player.hitbox.height / 2.0);
+        }
+        let map = &scenario.geometry.as_ref()?.value;
+        let place = map.player_spawns.first()?.position;
+        let start = Start::new(place, &player, &map.obstacles());
+        Some(start.eyes - place.z)
+    };
+    [before, after].map(|it| Point::new(0.0, 0.0, mark(it).unwrap_or_default()))
 }
 
 /// Lists what differs between the places in two maps, where these parts of the player are
