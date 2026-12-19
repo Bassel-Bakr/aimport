@@ -32,6 +32,13 @@ const INTERVALS: f64 = 3.0;
 /// Highest chance of a try to jump if the key must be released.
 const MOST: f64 = 0.75;
 
+/// Share of its time that a bot with a jetpack is taken to be in the air, because it only
+/// comes down to the ground now and then.
+const WITH_JETPACK: f64 = 0.95;
+
+/// Acceleration of a fall with the gravity 1.
+const GRAVITY: f64 = 980.0;
+
 /// Largest difference between equal chances or times.
 const ROUNDING: f64 = 1e-4;
 
@@ -202,14 +209,31 @@ pub(super) fn pattern_records(jumps: Jumps, movement: &Movement) -> Vec<NamedVal
         return Vec::new();
     }
     let count = movement.air_jumps.map_or(0, |air| air.count);
-    let must_release = count > 0 || !movement.keeps_jumping;
-    let [timer, chance] = tries(jumps, must_release);
+    let [timer, chance] = tries(jumps, must_release(movement));
     vec![
         ("CanJump?", Value::Bool(true)),
         ("JumpTimer", number(timer)),
         ("JumpChance", number(chance)),
         ("JumpMaxCount", Value::Int(count as i32 + 1)),
     ]
+}
+
+/// Tells whether a bot must let go of its jump key before it can jump again.
+fn must_release(movement: &Movement) -> bool {
+    movement.air_jumps.is_some_and(|air| air.count > 0) || !movement.keeps_jumping
+}
+
+/// Returns how much of its time a bot that falls and uses its jump key is in the air. Without
+/// a jetpack, a try to jump only counts after it has landed. Jumps in the air would make that
+/// time a bit longer.
+pub(super) fn time_in_air(jumps: Jumps, movement: &Movement) -> f64 {
+    if movement.jetpack.is_some() {
+        return WITH_JETPACK;
+    }
+    let [timer, chance] = tries(jumps, must_release(movement));
+    let time = 2.0 * movement.jump_speed / (movement.gravity * GRAVITY);
+    let missed = (time / timer).ceil().max(1.0) - 1.0;
+    time / (timer * (missed + chance.recip()))
 }
 
 /// Returns the time between two tries to jump, and the chance of each. If that time would be

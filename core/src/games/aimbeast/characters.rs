@@ -3,6 +3,7 @@
 
 use std::error::Error;
 
+use super::bots::knockback;
 use super::format::Value;
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
@@ -13,7 +14,7 @@ use crate::report::Report;
 
 mod read;
 
-pub(super) use read::{Stances, read};
+pub(super) use read::{Stances, read, split_knockback};
 
 /// Number that Aimbeast divides a spread by to get degrees.
 const SPREAD_PER_DEGREE: f64 = 20.0;
@@ -24,8 +25,9 @@ const MINUTE: f64 = 60.0;
 /// Shortest time between two shots.
 const SHORTEST_INTERVAL: f64 = 0.001;
 
-/// Writes the player and the first weapon, and returns the character's name.
+/// Writes the player of a scenario and the first weapon, and returns the character's name.
 pub(super) fn write(
+    model: &Scenario,
     player: &Sourced<Player>,
     parts: &mut Parts,
     report: &mut Report,
@@ -33,7 +35,7 @@ pub(super) fn write(
     let Player { character, weapons } = &player.value;
     let mut reasons = vec!["every Aimbeast player has the same size and eye height"];
     let weapon = match weapons.first() {
-        Some(weapon) => write_weapon(weapon, parts, report)?,
+        Some(weapon) => write_weapon(model, weapon, parts, report)?,
         None => {
             reasons.push("Aimbeast needs a weapon, so the player gets one that does no damage");
             parts.add(&WEAPON, "no weapon", &WEAPON_RECORDS, Vec::new())?
@@ -109,14 +111,16 @@ pub(super) fn merged_bullets(weapon: &Weapon) -> f64 {
     }
 }
 
-/// Writes a weapon and returns its name.
+/// Writes a weapon for the bots of a scenario and returns its name.
 fn write_weapon(
+    model: &Scenario,
     weapon: &Sourced<Weapon>,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
     let mut reasons = Vec::new();
-    let changes = weapon_records(&weapon.value, &mut reasons);
+    let mut changes = weapon_records(&weapon.value, &mut reasons);
+    changes.extend(knockback::records(&weapon.value, model, &mut reasons));
     let name = parts.add(&WEAPON, &weapon.value.name, &WEAPON_RECORDS, changes)?;
     let target = format!("{name}.{}", WEAPON.extension);
     report.add_value(weapon, Some(target), &reasons);

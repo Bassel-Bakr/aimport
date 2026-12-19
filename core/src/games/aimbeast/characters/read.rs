@@ -1,13 +1,14 @@
 //! Reads the player from a `.char` file, and the weapon from a `.weap` file.
 
 use super::{MINUTE, SPREAD_PER_DEGREE};
+use crate::games::aimbeast::bots::knockback::SPEED;
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER};
 use crate::games::aimbeast::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use crate::games::aimbeast::schema::{CHARACTER, WEAPON};
 use crate::model::profiles::{
-    Character, Directions, Hitbox, Magazine, Movement, Player, Projectile, Range, Recoil, Shape,
-    Spread, Weapon,
+    Character, Directions, Hitbox, Knockback, Magazine, Movement, Player, Projectile, Range,
+    Recoil, Shape, Spread, Weapon,
 };
 use crate::model::{HitDamage, Sourced};
 
@@ -42,10 +43,6 @@ const WEAPON_LOSSES: Losses = &[
     (
         "what a hit does to the aim or speed of a bot is not converted yet",
         &["AimPunchBody", "AimPunchHead", "SlowEnemyOnHit?"],
-    ),
-    (
-        "bots are not pushed away by hits yet",
-        &["GroundKnockback", "AirKnockback"],
     ),
 ];
 
@@ -95,6 +92,7 @@ fn character(name: &str, profile: &Profile) -> Character {
         health: profile.number("Health"),
         regeneration: 0.0,
         invincible: profile.flag("Invincible?"),
+        knockback: 0.0,
         movement: Movement {
             speed: profile.number("MovSpeed"),
             directions: Directions::default(),
@@ -147,6 +145,10 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
     if recoil.is_some() {
         caveats.push("the strength of the recoil is an estimate");
     }
+    let knockback = knockback(profile);
+    if is_projectile && knockback.is_some() {
+        caveats.push("how hard its projectiles push a bot is not known, so they do not");
+    }
     let weapon = Weapon {
         name: name.to_owned(),
         damage: HitDamage {
@@ -167,8 +169,40 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         }),
         spread,
         recoil,
+        knockback: knockback.filter(|_| !is_projectile),
     };
     profile.sourced(weapon, caveats)
+}
+
+/// Reads how a hit pushes a bot, which does not depend on the damage.
+fn knockback(profile: &Profile) -> Option<Knockback> {
+    let knockback = Knockback {
+        ground: SPEED * profile.signed("GroundKnockback"),
+        air: SPEED * profile.signed("AirKnockback"),
+        head_factor: 1.0,
+        ..Knockback::default()
+    };
+    knockback.if_any()
+}
+
+/// Makes the player's weapon push equally hard on the ground and in the air. Returns how
+/// strongly it pushes a bot whose target appears at the height of its body, and any other
+/// bot. Only that decides it in the game, wherever the bot is later (docs/porting-followup.md,
+/// C-005).
+pub(in crate::games::aimbeast) fn split_knockback(player: &mut Player) -> [f64; 2] {
+    let mut weapons = player.weapons.iter_mut();
+    let Some(knockback) = weapons.find_map(|weapon| weapon.value.knockback.as_mut()) else {
+        return [1.0; 2];
+    };
+    let speeds = [knockback.ground, knockback.air];
+    let speed = if speeds[0] == 0.0 {
+        speeds[1]
+    } else {
+        speeds[0]
+    };
+    knockback.ground = speed;
+    knockback.air = speed;
+    speeds.map(|own| own / speed)
 }
 
 /// Says that the spread is always the same, if aiming down sights or crouching

@@ -61,6 +61,7 @@ pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
         ("InvinciblePlayer", invincible.clone()),
         ("InvincibleBots", invincible),
         ("HealthRegenPerSec", format_number(character.regeneration)),
+        ("DamageKnockbackFactor", format_number(character.knockback)),
     ];
     pairs.extend(hitbox(&character.hitbox));
     pairs.extend(movement(&character.movement, role.forward_part));

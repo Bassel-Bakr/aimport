@@ -66,6 +66,8 @@ pub struct Character {
     pub regeneration: f64,
     /// Whether nothing takes health away.
     pub invincible: bool,
+    /// How strongly hits push it compared to others, where 1 is normal.
+    pub knockback: f64,
     /// How it moves.
     pub movement: Movement,
 }
@@ -367,6 +369,36 @@ pub struct Weapon {
     pub spread: Spread,
     /// How the view moves with each shot, if it does.
     pub recoil: Option<Recoil>,
+    /// How each bullet pushes what it hits, if it does.
+    pub knockback: Option<Knockback>,
+}
+
+/// How a hit pushes its target away from the shooter, before any loss of damage with the
+/// distance. The target's own factor changes the speeds on the ground and in the air, but not
+/// the others.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Knockback {
+    /// Speed along the shot that a hit on the body adds to a target on the ground.
+    pub ground: f64,
+    /// Speed along the shot that a hit on the body adds to a target that falls or flies.
+    pub air: f64,
+    /// Factor of both for a hit on the head.
+    pub head_factor: f64,
+    /// Level speed that each hit adds to any target. A negative one is towards the shooter.
+    pub level: Range,
+    /// Upward speed that each hit adds to any target. A negative one is downwards.
+    pub up: Range,
+}
+
+impl Knockback {
+    /// Returns nothing if hits never push.
+    pub fn if_any(self) -> Option<Self> {
+        let nothing = Self {
+            head_factor: self.head_factor,
+            ..Self::default()
+        };
+        (self != nothing).then_some(self)
+    }
 }
 
 /// Loss of damage with the distance.

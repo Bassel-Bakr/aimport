@@ -9,8 +9,8 @@ use super::kinds::{BOT, CHARACTER, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON
 use super::read::split_extension;
 use crate::model::profiles::{
     AirJumps, Bot, Character, Directions, FARTHEST, Falloff, Flight, Head, Held, Hitbox, Jetpack,
-    Jumps, Magazine, Movement, Pattern, Player, Projectile, Push, Range, Recoil, Shape, Spread,
-    Swing, Weapon,
+    Jumps, Knockback, Magazine, Movement, Pattern, Player, Projectile, Push, Range, Recoil, Shape,
+    Spread, Swing, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -221,6 +221,7 @@ impl<'a> Profiles<'a> {
             projectile: is_projectile.then(|| projectile(profile)),
             spread: Spread { standing, moving },
             recoil: has_recoil.then_some(recoil),
+            knockback: knockback(profile),
         };
         let is_charged = profile.text("Category") == "Charge";
         let grows = growths.iter().any(|it| it.last(pause) > it.first());
@@ -460,6 +461,7 @@ fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
         health: profile.number("MaxHealth").unwrap_or_default(),
         regeneration: profile.signed("HealthRegenPerSec"),
         invincible,
+        knockback: profile.number("DamageKnockbackFactor").unwrap_or_default(),
         movement: movement(profile),
     }
 }
@@ -727,6 +729,26 @@ fn weapon_damage(profile: &Settings) -> HitDamage {
         body,
         head: body * factor,
     }
+}
+
+/// Reads how a hit pushes its target. Only a part of that depends on the damage
+/// (docs/porting-followup.md, C-009).
+fn knockback(profile: &Settings) -> Option<Knockback> {
+    let damage = weapon_damage(profile);
+    let level = ["FlatKnockbackHorizontalMin", "FlatKnockbackHorizontal"];
+    let up = ["FlatKnockbackVerticalMin", "FlatKnockbackVertical"];
+    let knockback = Knockback {
+        ground: damage.body * profile.signed("KnockbackFactor"),
+        air: damage.body * profile.signed("KnockbackFactorAir"),
+        head_factor: if damage.body > 0.0 {
+            damage.head / damage.body
+        } else {
+            1.0
+        },
+        level: profile.range(level[0], level[1]),
+        up: profile.range(up[0], up[1]),
+    };
+    knockback.if_any()
 }
 
 /// Reads how a weapon loses damage, if that starts within reach.

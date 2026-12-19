@@ -1862,6 +1862,296 @@ fn square_spread_is_reported() {
     files.assert_section("[Weapon Profile] Gun", Outcome::Approximated, reason);
 }
 
+/// Asserts how hard each hit pushes a bot, in both records of the weapon, and all reasons of
+/// the weapon.
+#[track_caller]
+fn assert_knockback(files: &Files, expected: f32, parts: &[&str], case: &str) {
+    let gun = files.part("Box - Gun.weap");
+    for key in ["GroundKnockback", "AirKnockback"] {
+        let mut records = gun.records.iter();
+        let record = records.find(|record| record.name.to_string() == key);
+        let found = &record.expect("the record is there").value;
+        assert_eq!(
+            *found,
+            float(expected),
+            "{key} of {case} in {}",
+            files.report
+        );
+    }
+    let found = reasons(files, "[Weapon Profile] Gun");
+    let count = found
+        .split("; ")
+        .filter(|reason| !reason.is_empty())
+        .count();
+    assert_eq!(count, parts.len(), "{case}: {found}");
+    assert!(
+        parts.iter().all(|part| found.contains(part)),
+        "{case}: {found}"
+    );
+}
+
+/// A weapon whose hits push a bot twice as hard in the air.
+const PUSHING: &str = "DamagePerShot=2\nKnockbackFactor=1\nKnockbackFactorAir=2";
+
+/// Part of the reason for a push that is only half as hard.
+const HALF: &str = "so it is only half as hard";
+
+/// Part of the reason for a push that is left out because of how a bot moves.
+const NO_PUSH: &str = "where it would slide away or could not jump, so these hits do not push any";
+
+/// A bot that jumps again as soon as it lands.
+const ALWAYS_JUMPS: &str = "JumpFrequency=0.5\nMinJumpTime=0.00001\nMaxJumpTime=0.0001";
+
+/// Converts a weapon, a body and a movement profile with these settings, which count more than
+/// the common ones.
+fn convert_knockback([gun, body, dodge]: [&str; 3]) -> Files {
+    let speed = "MaxSpeed=500\n";
+    let sections = with(PROFILES, "Gun", gun).replace(speed, &format!("{speed}{body}\n"));
+    convert("", &with(&sections, "Dodge", dodge))
+}
+
+/// A hit pushes by its damage and the factors of the weapon and the bot. It also lifts a bot
+/// off the ground, so one that only walks gets half of the push, one that is nearly always in
+/// the air gets all of it, and one that stands still or jumps now and then gets none.
+#[test]
+fn knockback_is_converted() {
+    let sometimes = "JumpFrequency=0.5\nMinJumpTime=0.1\nMaxJumpTime=0.1";
+    let [whole, half, none]: [&[&str]; 3] = [&[], &[HALF], &[NO_PUSH]];
+    for (body, dodge, expected, reasons) in [
+        ("", "", 0.08, half),
+        ("JumpVelocity=0", "JumpFrequency=0.5", 0.08, half),
+        ("HasJetpack=true", "", 0.08, half),
+        ("Gravity=0", "", 0.32, whole),
+        ("IsFlyer=true", "", 0.32, whole),
+        ("Gravity=4\nJumpVelocity=1750", ALWAYS_JUMPS, 0.32, whole),
+        ("HasJetpack=true", "JumpFrequency=0.5", 0.32, whole),
+        ("Gravity=4\nJumpVelocity=2000", sometimes, 0.0, none),
+        ("", "JumpFrequency=0.1", 0.0, none),
+        ("MaxSpeed=0", "", 0.0, none),
+        ("MaxSpeed=0\nGravity=0", "", 0.32, whole),
+    ] {
+        let body = format!("DamageKnockbackFactor=8\n{body}");
+        let files = convert_knockback([PUSHING, &body, dodge]);
+        assert_knockback(&files, expected, reasons, &format!("{body} {dodge}"));
+    }
+    let only_air = PUSHING.replace("Factor=1", "Factor=0");
+    for (body, dodge, reasons) in [
+        ("", "JumpFrequency=0.1", none),
+        ("", "", whole),
+        ("MaxSpeed=0", "", whole),
+    ] {
+        let body = format!("DamageKnockbackFactor=8\n{body}");
+        let files = convert_knockback([&only_air, &body, dodge]);
+        assert_knockback(&files, 0.0, reasons, "a push in the air only");
+    }
+}
+
+/// A jetpack that a bot uses with all its movement profiles counts as much as with one.
+#[test]
+fn knockback_with_several_jetpack_profiles_is_converted() {
+    let names = "Dodge;Dodge2;Dodge3";
+    let sections = PROFILES.replace(
+        "DodgeProfileNames=Dodge",
+        &format!("DodgeProfileNames={names}"),
+    );
+    let sections = with(&sections, "Gun", PUSHING);
+    let sections = with(
+        &sections,
+        "Body",
+        "DamageKnockbackFactor=8\nHasJetpack=true",
+    );
+    let jumps = "JumpFrequency=0.5";
+    let sections = with(&sections, "Dodge", jumps);
+    let others =
+        ["Dodge2", "Dodge3"].map(|name| format!("[Dodge Profile]\nName={name}\n{jumps}\n"));
+    let files = convert("", &format!("{sections}{}", others.concat()));
+    assert_knockback(&files, 0.32, &[], names);
+}
+
+/// A bot that only walks and that hits lift off the ground can still turn around there. All
+/// others keep how well they move in the air.
+#[test]
+fn pushed_bots_move_in_the_air() {
+    let lifted = "pushes lift it off the ground";
+    let pushed = "DamageKnockbackFactor=8";
+    let projectile = format!("{PUSHING}\nType=Projectile");
+    for (gun, body, dodge, expected) in [
+        (PUSHING, pushed, "", 1.0),
+        (PUSHING, "DamageKnockbackFactor=0", "", 0.25),
+        (PUSHING, "DamageKnockbackFactor=8\nMaxHealth=2", "", 0.25),
+        (PUSHING, "DamageKnockbackFactor=8\nGravity=0", "", 0.25),
+        (PUSHING, pushed, "JumpFrequency=0.1", 0.25),
+        (PUSHING, "DamageKnockbackFactor=8\nMaxSpeed=0", "", 0.25),
+        ("FlatKnockbackVertical=40", pushed, "", 0.25),
+        (&projectile, pushed, "", 0.25),
+        ("", pushed, "", 0.25),
+    ] {
+        let files = convert_knockback([gun, body, dodge]);
+        files.assert_records("Box - A.bot", &[("AirControl", float(expected))]);
+        let found = reasons(&files, "[Bot Profile] A");
+        let case = format!("{gun} {body} {dodge}: {found}");
+        assert_eq!(found.contains(lifted), expected == 1.0, "{case}");
+    }
+}
+
+/// The push of a bot that a hit kills at once does not matter, and neither does one that
+/// does not move it.
+#[test]
+fn knockback_without_effect_is_left_out() {
+    for (body, expected) in [
+        ("DamageKnockbackFactor=8\nMaxHealth=2", 0.0),
+        ("DamageKnockbackFactor=8\nMaxHealth=2.5", 0.08),
+        (
+            "DamageKnockbackFactor=8\nMaxHealth=2\nInvincibleBots=true",
+            0.08,
+        ),
+        ("DamageKnockbackFactor=0", 0.0),
+    ] {
+        let is_pushed = expected > 0.0;
+        let files = convert_knockback([PUSHING, body, ""]);
+        let parts = if is_pushed { &[HALF][..] } else { &[] };
+        assert_knockback(&files, expected, parts, body);
+        let gun = format!("{PUSHING}\nType=Projectile");
+        let files = convert_knockback([&gun, body, ""]);
+        files.assert_records("Box - Gun.weap", &[("GroundKnockback", float(0.0))]);
+        let found = reasons(&files, "[Weapon Profile] Gun");
+        let is_lost = found.contains("projectiles push a target is not known");
+        assert_eq!(is_lost, is_pushed, "{body}: {found}");
+    }
+}
+
+/// A push that does not depend on the damage moves every bot. It is along the shot and not
+/// level, and its part upwards is lost.
+#[test]
+fn level_knockback_is_converted() {
+    let level = |min: f64, max: f64| {
+        format!("FlatKnockbackHorizontalMin={min}\nFlatKnockbackHorizontal={max}")
+    };
+    let [along, varies, up] = [
+        "along the shot and not level",
+        "each hit pushes it equally hard",
+        "does not push it up or down",
+    ];
+    for (gun, expected, reasons) in [
+        (level(500.0, 500.0), 2.5, &[HALF, along][..]),
+        (level(-5000.0, -5000.0), -25.0, &[HALF, along]),
+        (level(100.0, 300.0), 1.0, &[HALF, along, varies]),
+        ("FlatKnockbackVertical=40".to_owned(), 0.0, &[up]),
+    ] {
+        let files = convert_with("Gun", &gun);
+        assert_knockback(&files, expected, reasons, &gun);
+        let files = convert_knockback([&gun, "Gravity=0", ""]);
+        let rest: Vec<_> = reasons.iter().copied().filter(|it| *it != HALF).collect();
+        assert_knockback(&files, expected * 2.0, &rest, &gun);
+        let files = convert_knockback([&gun, "", "JumpFrequency=0.1"]);
+        let lost = if expected == 0.0 { up } else { NO_PUSH };
+        assert_knockback(&files, 0.0, &[lost], &gun);
+        let files = convert_knockback([&gun, "MaxHealth=1", ""]);
+        assert_knockback(&files, 0.0, &[], &gun);
+    }
+}
+
+/// A hit on the head pushes harder in the source, which is only kept if no other hit counts.
+#[test]
+fn knockback_of_headshots_is_converted() {
+    let gun = format!("{PUSHING}\nHeadshotCapable=true\nHeadshotMultiplier=2.5");
+    let lost = "a hit on the head pushes it only as hard as one on the body";
+    for (body, expected, reasons) in [
+        ("", 0.08, &[HALF][..]),
+        ("MainBBHasHead=true", 0.08, &[HALF, lost]),
+        ("MainBBHasHead=true\nMaxHealth=5", 0.08, &[HALF]),
+        ("MainBBHasHead=true\nHeadshotOnly=true", 0.2, &[HALF]),
+        (
+            "MainBBHasHead=true\nHeadshotOnly=true\nMaxHealth=5",
+            0.0,
+            &[],
+        ),
+    ] {
+        let files = convert_knockback([&gun, &format!("DamageKnockbackFactor=8\n{body}"), ""]);
+        assert_knockback(&files, expected, reasons, body);
+    }
+}
+
+/// Bullets that become one also push as hard as one.
+#[test]
+fn knockback_of_bullets_is_added_up() {
+    for (category, expected) in [("FullyAuto", 0.8), ("SemiAuto", 0.08)] {
+        let gun = format!("{PUSHING}\nShotsPerClick=10\nCategory={category}");
+        let files = convert_knockback([&gun, "DamageKnockbackFactor=8", ""]);
+        let expected = [("GroundKnockback", float(expected))];
+        files.assert_records("Box - Gun.weap", &expected);
+    }
+}
+
+/// The most common bot that survives a hit decides how hard all of them are pushed. Every bot
+/// that only walks and is pushed can turn around in the air.
+#[test]
+fn knockback_is_shared() {
+    let shared = "all bots are pushed equally hard";
+    for (other, expected, reasons, controls) in [
+        ("DamageKnockbackFactor=8", 0.08, &[HALF][..], [1.0, 1.0]),
+        ("DamageKnockbackFactor=4", 0.04, &[HALF, shared], [1.0, 1.0]),
+        ("DamageKnockbackFactor=0", 0.0, &[shared], [0.25, 0.25]),
+        (
+            "DamageKnockbackFactor=4\nMaxHealth=1",
+            0.08,
+            &[HALF],
+            [1.0, 0.25],
+        ),
+        (
+            "DamageKnockbackFactor=4\nGravity=0",
+            0.16,
+            &[shared],
+            [1.0, 0.25],
+        ),
+        (
+            "DamageKnockbackFactor=8\nMaxSpeed=0",
+            0.0,
+            &[shared, NO_PUSH],
+            [0.25, 0.25],
+        ),
+    ] {
+        let second = "[Bot Profile]\nName=B\nCharacterProfile=Other\nDodgeProfileNames=Dodge\n";
+        let second = format!("{second}[Character Profile]\nName=Other\nMaxSpeed=500\n{other}\n");
+        let sections = with(PROFILES, "Body", "DamageKnockbackFactor=8");
+        let sections = format!("{}{second}", with(&sections, "Gun", PUSHING));
+        let files = convert("AddedBots=A.bot;B.bot;B.bot", &sections);
+        assert_knockback(&files, expected, reasons, other);
+        for (name, control) in ["A", "B"].into_iter().zip(controls) {
+            let file = format!("Box - {name}.bot");
+            files.assert_records(&file, &[("AirControl", float(control))]);
+        }
+    }
+}
+
+/// Nothing changes how hard a hit pushes between two files of the same game.
+#[test]
+fn knockback_stays_the_same() {
+    let gun = format!(
+        "{PUSHING}\nFlatKnockbackHorizontalMin=-3\nFlatKnockbackHorizontal=4\n\
+         FlatKnockbackVerticalMin=5\nFlatKnockbackVertical=6"
+    );
+    let sections = with(PROFILES, "Gun", &gun);
+    let sections = with(&sections, "Body", "DamageKnockbackFactor=8\nMaxHealth=1");
+    let text = format!("{TOP}\n{sections}[Map Data]\nreflex map version 8");
+    let result =
+        crate::convert::convert(&Kovaaks, &Kovaaks, text.as_bytes(), "File", &find_nothing);
+    let (new, report) = result.expect("the needed names are there");
+    let content = String::from_utf8(new.content).expect("the new file is UTF-8");
+    for setting in [
+        "\nKnockbackFactor=1.0",
+        "\nKnockbackFactorAir=2.0",
+        "\nDamageKnockbackFactor=8.0",
+        "\nFlatKnockbackHorizontalMin=-3.0",
+        "\nFlatKnockbackHorizontal=4.0",
+        "\nFlatKnockbackVerticalMin=5.0",
+        "\nFlatKnockbackVertical=6.0",
+    ] {
+        assert!(content.contains(setting), "{setting} in {content}");
+    }
+    assert_entry(&report, "[Weapon Profile] Gun", Outcome::Converted, "");
+}
+
 /// What a profile loses is in its entry.
 #[test]
 fn lost_settings_are_reported() {

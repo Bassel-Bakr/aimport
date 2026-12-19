@@ -74,7 +74,10 @@ fn convert_character(
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
     let (name, reasons) = match &model.player {
-        Some(player) => (characters::write(player, parts, report)?, [].as_slice()),
+        Some(player) => (
+            characters::write(model, player, parts, report)?,
+            [].as_slice(),
+        ),
         None => (
             model.character.value.clone(),
             ["characters are not converted yet, so Aimbeast needs one with this name"].as_slice(),

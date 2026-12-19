@@ -13,13 +13,15 @@ pub(super) const DETAILS: &str =
     "looks, sounds and some details of movement and weapons are not converted yet";
 
 /// Settings that may be negative. All other numbers must not be.
-const SIGNED: [&str; 10] = [
+const SIGNED: [&str; 12] = [
     "HealthRegenPerSec",
     "MainBBHeadOffset",
     "SpawnXOffset",
     "SpawnYOffset",
     "VerticalSpawnOffset",
     "MinRecoilHoriz",
+    "KnockbackFactor",
+    "KnockbackFactorAir",
     "FlatKnockbackHorizontal",
     "FlatKnockbackHorizontalMin",
     "FlatKnockbackVertical",
@@ -151,6 +153,7 @@ pub(super) static CHARACTER: Kind = Kind {
             ("HeadshotOnly", "false"),
             ("MaxHealth", "100"),
             ("HealthRegenPerSec", "0"),
+            ("DamageKnockbackFactor", "0"),
             ("MinRespawnDelay", "1"),
             ("MaxRespawnDelay", "1"),
             ("InvinciblePlayer", "false"),
@@ -246,7 +249,6 @@ pub(super) static CHARACTER: Kind = Kind {
 const CHARACTER_DETAILS: Group = Group::in_model(&[
     ("CrouchHeightModifier", ""),
     ("CrouchAnimationSpeed", ""),
-    ("DamageKnockbackFactor", ""),
     ("CrouchingAcceleration", ""),
     ("CanCrouchInAir", ""),
     ("CrouchInAirRaisesFeet", ""),
@@ -494,6 +496,12 @@ pub(super) static WEAPON: Kind = Kind {
             ("MinRecoilHoriz", "0"),
             ("MaxRecoilHoriz", "0"),
             ("RecoilAutoReset", "false"),
+            ("KnockbackFactor", "0"),
+            ("KnockbackFactorAir", "0"),
+            ("FlatKnockbackHorizontal", "0"),
+            ("FlatKnockbackHorizontalMin", "0"),
+            ("FlatKnockbackVertical", "0"),
+            ("FlatKnockbackVerticalMin", "0"),
         ]),
         Group::left_out(
             "burst fire is not converted yet",
@@ -531,17 +539,6 @@ pub(super) static WEAPON: Kind = Kind {
         Group::left_out(
             "shots through a bot are not converted yet",
             &[("Pierces", "false")],
-        ),
-        Group::left_out(
-            "knockback is not converted yet",
-            &[
-                ("KnockbackFactor", "0"),
-                ("KnockbackFactorAir", "0"),
-                ("FlatKnockbackHorizontal", "0"),
-                ("FlatKnockbackHorizontalMin", "0"),
-                ("FlatKnockbackVertical", "0"),
-                ("FlatKnockbackVerticalMin", "0"),
-            ],
         ),
         Group::left_out(
             "slowing down what is hit is not converted yet",

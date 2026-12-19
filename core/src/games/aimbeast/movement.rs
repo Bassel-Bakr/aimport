@@ -137,6 +137,20 @@ pub(super) fn used_jetpack(bot: &Bot) -> Option<Jetpack> {
     }
 }
 
+/// Returns how much of its time a bot is in the air, with all its movement profiles.
+pub(super) fn time_in_air(bot: &Bot) -> f64 {
+    let movement = &bot.character.movement;
+    if movement.floats() {
+        return 1.0;
+    }
+    let shares = bot.patterns.iter().map(|pattern| {
+        let jumps = pattern.value.jumps;
+        let share = jumps.map_or(0.0, |jumps| jumps::time_in_air(jumps, movement));
+        (share, pattern.value.weight)
+    });
+    weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default()
+}
+
 /// Returns the movement profile that a bot uses more often, or the first one.
 fn heavier<'a>(one: &'a Sourced<Pattern>, other: &'a Sourced<Pattern>) -> &'a Sourced<Pattern> {
     if other.value.weight > one.value.weight {

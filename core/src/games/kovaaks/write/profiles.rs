@@ -58,6 +58,7 @@ fn plain_character(name: &str, shape: Shape, [radius, height]: [f64; 2]) -> Char
         health: PLAIN_HEALTH,
         regeneration: 0.0,
         invincible: false,
+        knockback: 0.0,
         movement: Movement::default(),
     }
 }
@@ -79,6 +80,7 @@ fn plain_player(name: &str) -> Player {
         projectile: None,
         spread: Spread::default(),
         recoil: None,
+        knockback: None,
     };
     Player {
         character: Character {

@@ -1,0 +1,229 @@
+//! Decides how hard the hits of a new weapon push the bots.
+//!
+//! In the game, every hit on a bot adds the same speed along the shot, whatever its damage is.
+//! One record of the weapon counts for bots whose target appears at the height of their body,
+//! and another one for all others. Every new bot is of the first kind, but both records get the
+//! same number (docs/porting-followup.md, C-005).
+//!
+//! A hit also lifts the bot off the ground until it lands again, where nothing slows it down and
+//! it cannot jump. So a bot that only walks gets half of the push and moves freely in the air.
+//! One that stands still would slide away, and one that jumps now and then would jump less
+//! often, so these get none.
+
+use super::shared;
+use crate::games::aimbeast::characters::{first_weapon, merged_bullets};
+use crate::games::aimbeast::movement::time_in_air;
+use crate::games::aimbeast::parts::{NamedValue, number};
+use crate::model::profiles::{Bot, Knockback, Range, Weapon};
+use crate::model::{BotKind, Scenario};
+
+/// Speed in centimetres per second that a hit adds for each 1 in a record.
+pub(in crate::games::aimbeast) const SPEED: f64 = 100.0;
+
+/// Share of its time in the air from which a bot is hardly ever on the ground.
+const NEARLY_ALWAYS: f64 = 0.9;
+
+/// Part of its push that a bot gets if it only walks. In simulations, it then goes about as
+/// far as one that stays on the ground.
+const LIFTED: f64 = 0.5;
+
+/// Control in the air of a bot that moves there as it does on the ground.
+const FULL_CONTROL: f64 = 1.0;
+
+/// Reason for bots that hits push differently.
+const SHARED: &str = "all bots are pushed equally hard, so the most common one decides how hard";
+
+/// Reason for a weapon whose pushes lift bots that only walk.
+const HALF: &str =
+    "a push also lifts a bot into the air, where nothing slows it down, so it is only half as hard";
+
+/// Reason for a weapon whose pushes would change how a bot stands or jumps.
+const NO_PUSH: &str = "a push lifts a bot into the air, where it would slide away or could not jump, so these hits do not push any";
+
+/// Reason for a bot that gets full control in the air.
+const FREE: &str =
+    "it moves as well in the air as on the ground, because pushes lift it off the ground";
+
+/// Reason for a weapon whose hits on the head push harder.
+const HEADS: &str = "a hit on the head pushes it only as hard as one on the body";
+
+/// Reason for a weapon that shoots projectiles.
+const PROJECTILES: &str =
+    "how hard Aimbeast projectiles push a target is not known, so these do not push any";
+
+/// Reason for a weapon whose pushes are level.
+const LEVEL: &str = "Aimbeast pushes a bot along the shot and not level";
+
+/// Reason for a weapon whose level pushes are random.
+const VARIES: &str = "each hit pushes it equally hard, with the mean of the random speeds";
+
+/// Reason for a weapon that also pushes up or down.
+const UPWARD: &str = "a hit does not push it up or down by itself";
+
+/// Returns the records of a weapon for how hard it pushes the bots, and adds the reasons for
+/// what is not the same. There are none if it moves no bot that survives a hit.
+pub(in crate::games::aimbeast) fn records(
+    weapon: &Weapon,
+    model: &Scenario,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<NamedValue> {
+    let Some(hits) = Hits::new(weapon, model) else {
+        return Vec::new();
+    };
+    let Some((speed, differs)) = hits.shared_speed() else {
+        return Vec::new();
+    };
+    if !hits.bots().any(|bot| hits.moves(bot)) {
+        return Vec::new();
+    }
+    if weapon.projectile.is_some() {
+        reasons.push(PROJECTILES);
+        return Vec::new();
+    }
+    reasons.extend(differs.then_some(SHARED));
+    let Some(speed) = speed else {
+        reasons.push(NO_PUSH);
+        return Vec::new();
+    };
+    let is_half = |bot| only_walks(bot) && hits.speed(bot) == Some(speed);
+    let Knockback { level, up, .. } = hits.knockback;
+    let losses = [
+        (speed != 0.0 && hits.bots().any(is_half), HALF),
+        (hits.bots().any(|bot| hits.depends_on_part(bot)), HEADS),
+        (level != Range::default(), LEVEL),
+        (level.min != level.max, VARIES),
+        (up != Range::default(), UPWARD),
+    ];
+    let losses = losses.into_iter().filter(|(is_lost, _)| *is_lost);
+    reasons.extend(losses.map(|(_, reason)| reason));
+    let speed = number(speed * merged_bullets(weapon) / SPEED);
+    vec![("GroundKnockback", speed.clone()), ("AirKnockback", speed)]
+}
+
+/// Returns the records of a bot that the hits of the new weapon lift off the ground although it
+/// only walks, and adds the reason. Others need none.
+pub(super) fn bot_records(
+    bot: &Bot,
+    model: &Scenario,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<NamedValue> {
+    let hits = first_weapon(model).and_then(|weapon| Hits::new(weapon, model));
+    if !hits.is_some_and(|hits| hits.lift(bot)) {
+        return Vec::new();
+    }
+    reasons.push(FREE);
+    vec![("AirControl", number(FULL_CONTROL))]
+}
+
+/// Tells whether a bot moves and never leaves the ground by itself. Without any pattern, it
+/// stands still.
+fn only_walks(bot: &Bot) -> bool {
+    !bot.patterns.is_empty() && time_in_air(bot) == 0.0
+}
+
+/// The hits of a weapon on the bots of a scenario.
+struct Hits<'a> {
+    /// The weapon.
+    weapon: &'a Weapon,
+    /// How they push.
+    knockback: Knockback,
+    /// Whether hits on the body of any bot do nothing.
+    only_headshots: bool,
+    /// All bots.
+    kinds: &'a [BotKind],
+}
+
+impl<'a> Hits<'a> {
+    /// Takes a weapon and the bots of a scenario, if its hits push at all.
+    fn new(weapon: &'a Weapon, model: &'a Scenario) -> Option<Self> {
+        Some(Self {
+            weapon,
+            knockback: weapon.knockback?,
+            only_headshots: model.points.only_headshots.value,
+            kinds: &model.bots.value.kinds,
+        })
+    }
+
+    /// Returns the bots that the player can hit and that a single hit does not kill.
+    fn survivors(&self) -> impl Iterator<Item = &'a BotKind> {
+        self.kinds.iter().filter(|kind| {
+            let bot = kind.profile.as_ref().map(|bot| &bot.value);
+            bot.is_some_and(|bot| self.is_survivor(bot))
+        })
+    }
+
+    /// Returns the profiles of these bots.
+    fn bots(&self) -> impl Iterator<Item = &'a Bot> {
+        let bots = self.survivors().filter_map(|kind| kind.profile.as_ref());
+        bots.map(|bot| &bot.value)
+    }
+
+    /// Tells whether the player can hit a bot and does not kill it with a single hit.
+    fn is_survivor(&self, bot: &Bot) -> bool {
+        !bot.is_helper && self.is_survived(bot, self.only_heads_count(bot))
+    }
+
+    /// Tells whether a bot survives a hit on the head, or one on the body.
+    fn is_survived(&self, bot: &Bot, on_head: bool) -> bool {
+        let damage = self.weapon.damage;
+        let damage = if on_head { damage.head } else { damage.body };
+        let character = &bot.character;
+        character.invincible || character.health > damage * merged_bullets(self.weapon)
+    }
+
+    /// Tells whether only hits on the head of a bot count.
+    fn only_heads_count(&self, bot: &Bot) -> bool {
+        let hitbox = &bot.character.hitbox;
+        hitbox.head.is_some() && (self.only_headshots || hitbox.only_headshots)
+    }
+
+    /// Returns the speed that a hit adds to every bot, and whether some should get another one.
+    /// There is no speed if the most common bot must not be pushed.
+    fn shared_speed(&self) -> Option<(Option<f64>, bool)> {
+        shared(&self.survivors().collect::<Vec<_>>(), |bot| self.speed(bot))
+    }
+
+    /// Returns the speed that a hit should add to a bot. There is none if the source pushes the
+    /// bot, but here it would slide away or be kept from jumping.
+    fn speed(&self, bot: &Bot) -> Option<f64> {
+        let level = self.knockback.level.mean();
+        let [ground, air] = self.speeds(bot).map(|speed| speed + level);
+        let time_in_air = time_in_air(bot);
+        if only_walks(bot) || (time_in_air == 0.0 && ground == 0.0) {
+            return Some(LIFTED * ground);
+        }
+        let is_kept = time_in_air >= NEARLY_ALWAYS || [ground, air] == [0.0; 2];
+        is_kept.then_some(air)
+    }
+
+    /// Returns the speeds that depend on the bot, on the ground and in the air.
+    fn speeds(&self, bot: &Bot) -> [f64; 2] {
+        let part = if self.only_heads_count(bot) {
+            self.knockback.head_factor
+        } else {
+            1.0
+        };
+        let speeds = [self.knockback.ground, self.knockback.air];
+        speeds.map(|speed| speed * part * bot.character.knockback)
+    }
+
+    /// Tells whether a hit moves a bot in the source in any way.
+    fn moves(&self, bot: &Bot) -> bool {
+        self.speed(bot) != Some(0.0) || self.knockback.up != Range::default()
+    }
+
+    /// Tells whether hits in the game lift a bot off the ground that only walks.
+    fn lift(&self, bot: &Bot) -> bool {
+        let is_target = self.is_survivor(bot) && only_walks(bot);
+        let speed = self.shared_speed().and_then(|(speed, _)| speed);
+        is_target && self.weapon.projectile.is_none() && speed.is_some_and(|speed| speed != 0.0)
+    }
+
+    /// Tells whether hits on the head and on the body count for a bot, survive both, and push
+    /// it differently.
+    fn depends_on_part(&self, bot: &Bot) -> bool {
+        let has_both = bot.character.hitbox.head.is_some() && !self.only_heads_count(bot);
+        let differs = self.knockback.head_factor != 1.0 && self.speeds(bot) != [0.0; 2];
+        has_both && differs && self.is_survived(bot, true)
+    }
+}

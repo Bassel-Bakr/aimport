@@ -20,6 +20,10 @@ const HUMAN_RADIUS: f64 = 45.0;
 /// Height that stands for the one of a human body.
 const HUMAN_HEIGHT: f64 = 180.0;
 
+/// Highest distance between the target of a bot and its body for which hits push it as if it
+/// were on the ground.
+const ON_GROUND: f64 = 0.5;
+
 /// Records of a bot that the model has no place for.
 const LOSSES: Losses = &[
     ("the bot does not blink yet", &["EnableBlink?"]),
@@ -65,6 +69,9 @@ pub(in crate::games::aimbeast) struct Rules {
     pub delay: Range,
     /// Radius around each bot in which no other one appears.
     pub free_radius: f64,
+    /// How strongly hits push a bot whose target appears at the height of its body, and any
+    /// other bot.
+    pub knockback: [f64; 2],
 }
 
 /// A bot in the list of a scenario.
@@ -176,6 +183,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
             health,
             regeneration: regeneration(&profile, health),
             invincible: profile.flag("Invincible?"),
+            knockback: rules.knockback[usize::from(is_off_ground(&profile))],
             movement,
         },
         patterns: moves.patterns,
@@ -232,6 +240,14 @@ fn added_height(profile: &Profile) -> Range {
         "HeightFromGroundMax",
     ];
     profile.switched_range(switch, min, max)
+}
+
+/// Tells whether hits push a bot as if it were in the air, which only depends on where its
+/// target appears (docs/porting-followup.md, C-005).
+fn is_off_ground(profile: &Profile) -> bool {
+    let Range { min, max } = added_height(profile);
+    let highest = min.abs().max(max.abs());
+    profile.flag("KeepSpawnHeightFromGround?") || highest > ON_GROUND
 }
 
 /// Tells whether the target of a bot stays above the ground on which the bot

@@ -6,11 +6,18 @@ use super::sections::{Pair, Sections, show};
 use super::templates::WEAPON;
 use crate::games::kovaaks::OUT_OF_REACH;
 use crate::model::Sourced;
-use crate::model::profiles::{Falloff, Projectile, Weapon};
+use crate::model::profiles::{Falloff, Knockback, Projectile, Weapon};
 use crate::report::Report;
 
 /// Shortest time in seconds between two shots that is written.
 const SHORTEST_INTERVAL: f64 = 0.001;
+
+/// Reason for a weapon whose pushes do not grow with the damage on the head.
+const BY_DAMAGE: &str =
+    "a hit pushes harder the more damage it does, so hits on the head push differently";
+
+/// Reason for a weapon that pushes without any damage.
+const NO_DAMAGE: &str = "a hit without damage does not push its target in KovaaKs";
 
 /// Tells whether a weapon only does damage to heads.
 pub(super) fn hits_only_heads(weapon: &Weapon) -> bool {
@@ -28,7 +35,8 @@ pub(super) fn write(
     let names = weapons.iter().map(|weapon| {
         let pairs = settings(&weapon.value, only_headshots);
         let name = sections.add(&WEAPON, &weapon.value.name, pairs);
-        report.add_value(weapon, Some(show(&WEAPON, &name)), &[]);
+        let reasons = Vec::from_iter(knockback_loss(&weapon.value));
+        report.add_value(weapon, Some(show(&WEAPON, &name)), &reasons);
         name
     });
     names.collect()
@@ -63,7 +71,62 @@ fn settings(weapon: &Weapon, only_headshots: bool) -> Vec<Pair> {
     if let Some(bullet) = weapon.projectile {
         pairs.extend(projectile(bullet, weapon.damage.body));
     }
+    if let Some(knockback) = weapon.knockback {
+        pairs.extend(push(knockback, weapon));
+    }
     pairs
+}
+
+/// Returns the damage of a hit as the weapon has it, which is the one on the head if no other
+/// hit does any.
+fn written_damage(weapon: &Weapon) -> f64 {
+    if hits_only_heads(weapon) {
+        weapon.damage.head
+    } else {
+        weapon.damage.body
+    }
+}
+
+/// Returns the settings for how hits push their target. The speeds that depend on the target
+/// are for each point of damage here.
+fn push(knockback: Knockback, weapon: &Weapon) -> [Pair; 6] {
+    let damage = written_damage(weapon);
+    let part = if hits_only_heads(weapon) {
+        knockback.head_factor
+    } else {
+        1.0
+    };
+    let factor = |speed: f64| {
+        if damage > 0.0 {
+            speed * part / damage
+        } else {
+            0.0
+        }
+    };
+    let Knockback { level, up, .. } = knockback;
+    let numbers = [
+        ("KnockbackFactor", factor(knockback.ground)),
+        ("KnockbackFactorAir", factor(knockback.air)),
+        ("FlatKnockbackHorizontalMin", level.min),
+        ("FlatKnockbackHorizontal", level.max),
+        ("FlatKnockbackVerticalMin", up.min),
+        ("FlatKnockbackVertical", up.max),
+    ];
+    numbers.map(|(key, value)| (key, format_number(value)))
+}
+
+/// Says what is lost of how hits push their target.
+fn knockback_loss(weapon: &Weapon) -> Option<&'static str> {
+    let knockback = weapon.knockback?;
+    let damage = weapon.damage;
+    if knockback.ground == 0.0 && knockback.air == 0.0 {
+        return None;
+    }
+    if written_damage(weapon) == 0.0 {
+        return Some(NO_DAMAGE);
+    }
+    let is_same = hits_only_heads(weapon) || damage.head / damage.body == knockback.head_factor;
+    (!is_same).then_some(BY_DAMAGE)
 }
 
 /// Writes a number without a fraction.
@@ -97,13 +160,12 @@ fn projectile(bullet: Projectile, damage: f64) -> Vec<Pair> {
 /// Returns the settings for the damage. If only the head takes any, the bots say
 /// so.
 fn damage(weapon: &Weapon, only_headshots: bool) -> Vec<Pair> {
-    let damage = weapon.damage;
-    let body = if hits_only_heads(weapon) {
-        damage.head
+    let body = written_damage(weapon);
+    let factor = if body > 0.0 {
+        weapon.damage.head / body
     } else {
-        damage.body
+        1.0
     };
-    let factor = if body > 0.0 { damage.head / body } else { 1.0 };
     let falloff = weapon.falloff.unwrap_or(Falloff {
         start: OUT_OF_REACH,
         end: OUT_OF_REACH,

@@ -437,6 +437,7 @@ mod tests {
             health: 100.0,
             regeneration: 0.0,
             invincible: false,
+            knockback: 0.0,
             movement: Movement {
                 gravity,
                 ..Movement::default()

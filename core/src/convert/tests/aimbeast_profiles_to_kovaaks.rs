@@ -286,6 +286,78 @@ fn weapons_are_converted() {
     wide.assert_profile("Weapon", "LG", &expected);
 }
 
+/// Each hit pushes a bot equally hard in Aimbeast, and the height of its target decides by
+/// which record. Here the damage and the bot decide it.
+#[test]
+fn knockback_is_converted() {
+    let raised = ("HeightFromGroundMin", number(100.0));
+    let keeps = ("KeepSpawnHeightFromGround?", flag(true));
+    let nearly = ("HeightFromGroundMin", number(0.5));
+    for (ground, air, bot, expected) in [
+        (2.0, 5.0, None, ["25.0", "1.0"]),
+        (2.0, 5.0, Some(nearly), ["25.0", "1.0"]),
+        (2.0, 5.0, Some(raised.clone()), ["25.0", "2.5"]),
+        (2.0, 5.0, Some(keeps), ["25.0", "2.5"]),
+        (0.0, 5.0, None, ["62.5", "0.0"]),
+        (0.0, 5.0, Some(raised), ["62.5", "1.0"]),
+        (0.0, 0.0, None, ["0.0", "1.0"]),
+    ] {
+        let weapon = vec![
+            ("BodyDamage", number(8.0)),
+            ("HeadDamage", number(8.0)),
+            ("GroundKnockback", number(ground)),
+            ("AirKnockback", number(air)),
+        ];
+        let bot = Vec::from_iter(bot);
+        let new = convert(&[], &[("LG.weap", weapon), ("A.bot", bot)]);
+        new.assert_source("LG.weap", Outcome::Converted, "");
+        let [weapon, factor] = expected;
+        let expected = [("KnockbackFactor", weapon), ("KnockbackFactorAir", weapon)];
+        new.assert_profile("Weapon", "LG", &expected);
+        new.assert_profile("Character", "A", &[("DamageKnockbackFactor", factor)]);
+        new.assert_profile("Character", "Me", &[("DamageKnockbackFactor", "0.0")]);
+    }
+}
+
+/// Pushes that do not fit the damage are reported, and so are those of projectiles.
+#[test]
+fn lost_knockback_is_reported() {
+    let projectile = ("WeaponType", text("PROJECTILE"));
+    for (body, head, kind, expected, reason) in [
+        (
+            8.0,
+            20.0,
+            None,
+            "25.0",
+            "pushes harder the more damage it does",
+        ),
+        (0.0, 20.0, None, "10.0", ""),
+        (0.0, 0.0, None, "0.0", "a hit without damage does not push"),
+        (
+            8.0,
+            8.0,
+            Some(projectile),
+            "0.0",
+            "its projectiles push a bot is not known",
+        ),
+    ] {
+        let mut weapon = vec![
+            ("BodyDamage", number(body)),
+            ("HeadDamage", number(head)),
+            ("GroundKnockback", number(2.0)),
+        ];
+        weapon.extend(kind);
+        let new = convert(&[], &[("LG.weap", weapon)]);
+        new.assert_profile("Weapon", "LG", &[("KnockbackFactor", expected)]);
+        let outcome = if reason.is_empty() {
+            Outcome::Converted
+        } else {
+            Outcome::Approximated
+        };
+        new.assert_source("LG.weap", outcome, reason);
+    }
+}
+
 /// A spread that changes while the player aims down sights or crouches is
 /// reported, unless the weapon has none or the scenario does not allow that.
 #[test]

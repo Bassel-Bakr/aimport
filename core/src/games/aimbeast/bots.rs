@@ -17,6 +17,7 @@ use crate::model::{BotKind, Order, Scenario, Sourced};
 use crate::report::Report;
 use pushes::{Effect, Pushes};
 
+pub(super) mod knockback;
 mod pushes;
 pub(super) mod read;
 
@@ -99,7 +100,9 @@ pub(super) fn write<'a>(
         names.push(match &kind.profile {
             Some(bot) => {
                 let start = start(model, &kind.name);
-                let effect = pushes.effect(kind, &kinds);
+                let mut effect = pushes.effect(kind, &kinds);
+                let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);
+                effect.records.extend(lifted);
                 write_bot(
                     &kind.name,
                     bot,
