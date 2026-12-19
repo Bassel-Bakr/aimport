@@ -726,6 +726,8 @@ Simulated heights (5, 50 and 95%) in cm and median vertical speeds in cm/s, for 
 The targets are lower in Aimbeast, partly because its jetpack first waits for one time when a target
 appears, while KovaaKs starts with the jump key held. No setting or event of a bot starts it earlier.
 
+Since 2026-12-20, a search starts from the following rule and improves it (C-032).
+
 **The rule since 2026-12-19.** A target that falls from the middle between both zones should turn around
 at the same height in both games. With the thrust T, the gravity g in cm/s², the share p of time in which
 the jump key is down, and the zones Z with the pushes P:
@@ -1146,9 +1148,12 @@ The other 5 have 21 profiles, of which Aimbeast keeps 10. 8 of the 11 scenarios 
 ## C-023: Jumps of bots that swap their movement profile
 
 **KovaaKs [confirmed].** A change to another dodge profile releases the jump key, clears its timer and
-draws again at once (`FUN_1411d5eb0`, `FUN_1411d5950`, `FUN_1411d0b30`). The key must have been up before,
-so the new draw only leads to a jump if the last one did not hold it. The same profile again changes
-nothing. Bots that take their profiles in order probably do not draw again **[inferred]**.
+draws again at once (`FUN_1411d5eb0`, `FUN_1411d5950`, `FUN_1411d0b30`). The key must have been up
+before, so the new draw only leads to a jump if the last one did not hold it. The same profile again
+changes nothing. Bots that take their profiles in order do not release the key and do not draw again,
+because `FUN_1411d8060` stores the new place in `bot+0x738` before it calls `FUN_1411d5eb0`, which
+compares with it **[confirmed]** (version 3.9.10). The converter does not know that yet for the jumps of
+such bots, only for pushed targets.
 
 **Aimbeast [confirmed].** Each swap starts the jump timer anew (`LoadMovementProfile`, `InitLMP`,
 `JumpATimer`), also with `FinishDodgeBeforeSwap?`, where only the direction waits. The first try comes after
@@ -1431,9 +1436,11 @@ abilities are not converted.
 
 ## C-032: Searching the best jetpack for each target
 
-**State on 2026-12-19.** A tested prototype outside the repository. The converter still uses the formula
-of C-010. The plan is to run the search at each conversion, for each target that pushes keep between
-floor and ceiling (68 targets in 57 installed scenarios, 42 different ones).
+**State.** Since 2026-12-20, each conversion does this search for each target that pushes keep between
+floor and ceiling. The formula of C-010 is its first candidate, and stays if nothing is better with new
+random numbers. `aimport convert` searches for about a second, and with `--thorough` for about 5 seconds
+for each target on 14 cores. 68 of the 1,889 installed scenarios of KovaaKs have such a target. Only
+their jetpack, gravity and highest speed of a fall change.
 
 **Why.** The formula only sets the two clearances, and Aimbeast's jetpack must also do the work of the
 pushes. Near the floor, KovaaKs speeds VT Controlsphere Intermediate S5 up with 588 cm/s², and Aimbeast
@@ -1491,6 +1498,21 @@ VT Controlsphere Intermediate S5, which a user saw too often in the lower half i
 | KovaaKs | 51.8% | 1052 cm | 8.8% | 4.0% | 342 cm/s |
 | formula of C-010 | 54.5% | 1015 cm | 8.6% | 6.5% | 323 cm/s |
 | large search, time in the lower half counted twice | 52.6% | 1053 cm | 9.2% | 4.5% | 335 cm/s |
+
+**Check by the replay [simulated].** `core/tests/replay` plays the written files frame by frame, with its
+own reading of both games, other random numbers and its own measure (0 is the same movement). For all 68
+targets:
+
+| | Formula | Search | `--thorough` |
+|---|---|---|---|
+| mean gap | 17.7 | 6.8 | 5.1 |
+| worst gap | 151.9 | 11.1 | 8.0 |
+| time in the lower half, points off, median | 4.2 | 1.3 | 1.0 |
+| the same, worst target | 49.4 | 4.4 | 3.5 |
+
+No target is worse than with the formula. 14 of 68 are up to 2.3 worse with `--thorough` than with the
+usual search, by this measure. For VT Controlsphere, the time in the lower half got closer for 28 of 39
+targets, and for 11 only the movement as a whole did.
 
 **Limits.** Nothing of this was measured in the game. Single runs differ much more than these means: in
 KovaaKs, 8 of 10 runs of 60 s have a mean speed between 262 and 427 cm/s. Gravity and terminal velocity
@@ -1561,3 +1583,64 @@ KovaaKs played with such a jetpack gives the values of Aimbeast, so this is the 
 **Not converted yet.** Pushes in the air or along, for example in LDDH Fixed (2500 cm/s up and 400 along,
 at most every 10 s, only once it was hurt) and Skeet Tracking. A leap of Aimbeast could do that. No
 installed Aimbeast bot uses one.
+
+## C-035: Heights and speeds together, and other ways to move a target
+
+Tried outside the repository on 2026-12-19 and 20, with the 42 different targets of C-032. Nothing here
+is in the converter. These simulations let all bots start their keys anew when their profile changes,
+which is wrong for the 15 of the 68 targets that take their profiles in order (C-023), so their distances
+are only rough.
+
+**Measure: a min-cost flow.** C-032 compares heights and speeds one after the other. A target can match
+both and still be fast where it should be slow. So here, each pair of a height and a speed is a node with
+its share of the time, and the measure is the least work that turns the shares of one game into those of
+the other, with the prices of C-032 (a height counts twice). KovaaKs against itself with other random
+numbers has 0.6 in the mean.
+
+**Limit: what an ideal jetpack could do.** The same graph, with edges for all that gravity and force
+allow in 0.4 s, is the flow of a target over time. The solver (HiGHS in scipy) finds the switching that
+comes closest to KovaaKs. For VT Controlsphere Intermediate S5:
+
+| | Distance |
+|---|---|
+| formula of C-010 | 16.8 |
+| large search of C-032 | 10.1 |
+| ideal switching with the force and gravity of KovaaKs | 12.3 |
+| ideal switching with 1.5 times the force | 4.9 |
+| ideal switching with 1.9 times the force and 1.45 times the gravity | 1.9 |
+| KovaaKs with other random numbers | 0.5 |
+
+So the force of KovaaKs is not enough for any switching, which is why the search takes more. What remains
+is the switching itself: the jetpack of Aimbeast only knows timers and two heights, and not the speed.
+The flow cannot choose its settings, because no setting says "switch at this height and speed".
+
+**The measure as a goal of the search.** A fast form of it looks at heights and speeds together from four
+slanted directions. All 42 targets with 48 candidates, 60 rounds and 150 runs, by the distance of the
+flow:
+
+| Weight of the joint measure | Median | Mean | Closer than without it |
+|---|---|---|---|
+| 0 | 10.7 | 10.9 |  |
+| 1 | 9.7 | 10.1 | 28 of 42 |
+| 3 | 9.0 | 9.4 | 34 of 42 |
+| 8 | 8.4 | 9.0 | 38 of 42 |
+
+The usual sum of C-032, judged by the independent simulator, gets a bit worse at the same time: 6.4, 6.6,
+7.2 and 7.6 in the mean. So a small weight is a small gain. It will be tried in the converter, with the
+replay as the judge.
+
+**The second flying system of Aimbeast [confirmed]** (`AB_M_BOT.txt` L1990-2100, L2168-2212, L4265-4268,
+L8302-8360). `Fly System` `V2 (LMP)` has times up and down, and its own acceleration, braking and top
+speed for each way, much like the keys in KovaaKs. Within `Up Wall Detection Range` or `Down Wall
+Detection Range` of a ceiling or a floor, it flies away from that, and the time of this way starts when
+it has left. That is probably why it fits less: in KovaaKs, a target may turn again at any time after a
+push, but this one goes on for its whole time **[inferred]**. After searches of the same size with the
+weight 1 above, the 42 targets are 13.5 away from KovaaKs in the mean, and 10.1 with the jetpack. The
+flight is closer for 6 of them, and by more than a fifth for 2. It has no gravity, and nobody has checked
+its simulation with a second one. So pushed targets keep the jetpack.
+
+**Other ways to breed.** With the same number of runs (48 x 40 x 150), L-SHADE (it learns how far to
+step, and ends with few candidates) has a mean sum of 7.5, 7.3 and 7.4 for three seeds, the search of
+C-032 7.5, 7.6 and 7.5, and the worst tenth is 10.3, 9.9, 11.3 and 11.8, 10.9, 10.6. That is too close to
+change it. CMA-ES, which learns what must change together, has 13.0 and 12.7, and L-SHADE followed by
+CMA-ES 8.0 (one seed).
