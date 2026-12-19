@@ -748,7 +748,8 @@ normal jump in the air:
 - `CanJump?` with `JumpMaxCount` above 1 jumps in the air after a jump from the ground, until the count
   is used up. It fits the 151 scenarios with `JumpMaxCount = AirJumpCount + 1`. Each try is
   independent, so `JumpChance = 3p(1-p)` and three times the interval give the same mean and spread of
-  the time between two jumps. `JumpTimerMax` only counts from `GameVersion` 2.1 of the `.lmp` on.
+  the time between two jumps. This holds for bots that keep their profile; see C-023 for the others.
+  `JumpTimerMax` only counts from `GameVersion` 2.1 of the `.lmp` on.
 - The event `JUMP (IN AIR)`, for the first jump of a target that appears in the air (`ON SPAWN`).
 
 The same rule of 3 fits jumps from the ground. `CanPogoJump` is the exception: a held key then jumps at
@@ -1024,3 +1025,28 @@ of 1889, now in 5. The 19 files of Snake Track were 7 to 33% too fast, and their
 The other 5 have 21 profiles, of which Aimbeast keeps 10. 8 of the 11 scenarios with keys in turns fly without
 `CanCrouchInAir`, so they never crouch. How long a bot in KovaaKs takes to go down is not known, because
 `CrouchAnimationSpeed` is only the rate of a curve **[unresolved]**.
+
+## C-023: Jumps of bots that swap their movement profile
+
+**KovaaKs [confirmed].** A change to another dodge profile releases the jump key, clears its timer and
+draws again at once (`FUN_1411d5eb0`, `FUN_1411d5950`, `FUN_1411d0b30`). The key must have been up before,
+so the new draw only leads to a jump if the last one did not hold it. The same profile again changes
+nothing. Bots that take their profiles in order probably do not draw again **[inferred]**.
+
+**Aimbeast [confirmed].** Each swap starts the jump timer anew (`LoadMovementProfile`, `InitLMP`,
+`JumpATimer`), also with `FinishDodgeBeforeSwap?`, where only the direction waits. The first try comes after
+the whole `JumpTimer`, so a bot never jumps if its profiles are shorter. From `GameVersion` 2.2 of the
+`.lmp` on, landing starts the timer anew too; converted files have 1.8.
+
+**Conversion.** With the mean time D of a profile, the mean interval m and the share c of swaps that come
+from another profile, KovaaKs decides n = max(c, D/m + c/2) times. A bot that must release its key jumps
+p(c(1-q) + (1-p)(n-c)) times, where q is the chance that the key was down before. Aimbeast gets k tries:
+n/3 rounded up, or more if the chance would be above 0.75. `JumpTimer = D/(k + 1/2)`, so k tries fit on
+average and none falls on the swap, and `JumpChance` is the number of jumps divided by k. Bots with
+`CanPogoJump` get n/(1-p) tries with the chance p. For long profiles, this is the rule of C-011. The way
+back counts how many whole timers fit into the swap time of the file.
+
+**Counts.** 20 installed scenarios changed. Before, 14 had a different number of jumps without a reason in
+the report, and the bots of LDDH, MSS Insanity Raspberry and LG56 AIMGOD never jumped. Now 5 differ by more
+than 5%, all because Aimbeast keeps 10 of 21 profiles. LDDH and odb MFSI still jump about 0.82 and 0.86
+times as often in a simulation, because their jumps last about as long as their profiles.
