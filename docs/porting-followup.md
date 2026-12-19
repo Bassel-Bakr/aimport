@@ -639,9 +639,10 @@ in the game yet.
 waits until the same body becomes the next bot, which then starts with that speed **[confirmed in the
 code, and fits what a user saw]**: the balls of KovaaKs Sandbox Intro Scenario drifted, and never move in
 KovaaKs. Friction or the bot's own movement end that soon, but nothing stops a bot that floats and stands
-still, or that floats and cannot steer. If a scenario has one, the weapon pushes no bot at all. That
-concerns 8 files. In 6 of them, such as eth Triflick Speed and Valorant Vertical Flicks, a floating bot
-loses pushes that it gets in KovaaKs. 111 scenarios still push.
+still, that floats and cannot steer, or that floats and waits for the first hit. If a scenario has one,
+the weapon pushes no bot at all. That concerns 10 files. In 8 of them, such as eth Triflick Speed and
+Valorant Vertical Flicks, a floating bot loses pushes that it gets in KovaaKs. About 110 scenarios still
+push.
 
 ## C-010: Helper bots that keep a target in the air
 
@@ -1353,3 +1354,43 @@ have walls that go down for 40 km. The largest lift is 496 m.
 
 **Left.** In 34 scenarios, such as Skeet Tracking, a bot can still fall or fly below 0, because there is
 no floor below one of its spawn points.
+
+## C-031: Dashes of bots
+
+**KovaaKs [read in the code of 3.9.10, not run].** Every `AbilityUseTimer` seconds, a bot tries each
+ability of its character (`FUN_1411da0c0`), but only while it wants to. It draws that with the chance
+`UseAbilityFrequency`, anew after a random time between `UseAbilityFreqMinTime` and
+`UseAbilityFreqMaxTime` (`FUN_1411daf70`). A try also needs the right health, distance, angle
+(`AIMaxTargFOV`) and a free line to the target, and `AIUseOnGround` or `AIUseInAir`. Then the ability is
+blocked for `AIReuseTimer`, even if it was not ready. It is ready with a charge and if `DelayAfterUse` is
+over since its last use. One charge comes back each `ChargeTimer`.
+
+A movement ability with an `AbilityDuration` sets the speed to `MainVelocity` for that time, along the
+pressed keys, or where the bot looks if it presses none or without `MainVelocitySetToMovementKeys`
+(`FUN_1411df9f0`, `FUN_1411debe0`). So the way is the product of both. At the end, the speed is
+multiplied by `EndVelocityFactor`. Without a duration, it is one push.
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L3374-3507). `Blink ATimer` starts when the bot appears and
+again after each `BlinkInterval`, or a random time up to `BlinkIntervalMax` with
+`BlinkRandomizeInterval`. Each time, the bot blinks with `BlinkChance` by `BlinkDistanceMin` to
+`BlinkDistanceMax` within `BlinkDuration`, with an even speed if the type is LINEAR, and ends 2 cm before
+that. `BlinkTowardsMovDir?` takes the direction in which the bot moves, and then there is no blink while
+it stands. Otherwise, it draws one of eight directions by weights. The bot does not walk during a blink.
+With `BlinkOnHit?`, the timer does nothing.
+
+**Conversion.** Way, time and direction stay the same, and the chance is 1. The shortest interval is the
+time until the ability is ready again at a try: a try exactly at the end of a block comes too early, as
+in C-010. The longest one adds twice the mean time that the bot does not want to. For all 57 installed
+timings, the mean is at most 6% off a step by step simulation. Of several dashes, the one that moves the
+bot the farthest over time counts.
+
+**Counts.** 115 scenarios have a target that dashes with a duration and without being hurt, or would if
+it were used. 92 of them blink now, 80 of 87 along the keys and 12 of 31 forward or back. The others are
+16 with one dash forward and one back, which only the distance to the player tells apart, 4 that only
+dash when hurt, 2 whose flying bots can only dash on the ground, and 1 that does not use its bot.
+
+**Lost, and in the report.** The limits for distance, angle and health (64 scenarios), the first dash
+right at the start (64), the speed after a dash (42), dashes after a hit (12), and the vertical part
+(32). LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval
+is 30 s or more, so their targets will hardly ever blink. Pushes up, single pushes, sprint and weapon
+abilities are not converted.
