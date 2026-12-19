@@ -326,6 +326,11 @@ above it linearly blends toward the moving tuple (upper endpoint ~0.95 * owner M
 the identity of owner+0x660 as MaxSpeed is [inferred]). There is no hard switch at the
 threshold.
 
+**Run outside the game [confirmed]** (both builds, see C-027). `NextSpread` takes away
+`SpreadDecreasePerSecond * TimeBetweenShots`, not `dt`. With steady fire, the angle is the largest one
+minus the recovery in the pause between two shots without one frame. From 95% of `MaxSpeed` on, the
+moving numbers count alone. In a circle, up is `r*sin(theta)` and sideways `r*cos(theta)`.
+
 ## C-004: The two jetpack settings for air control
 
 Sources: `AB_M_BOT.txt` dump: `Update Jetpack Air Control` entry at L4520-4526 (wrapper at
@@ -457,23 +462,15 @@ projectile actor was not in the six decompiled dumps: that consumer remains **[u
 In the installed weapons (62 `.weap` records scanned) both fields are 0, so this is a no-op
 for the shipped content.
 
-### KovaaKs recoil and knockback: only a lead
+### KovaaKs recoil
 
-The C-003 work located the weapon firing/tick code, so this was checked but not finished.
-**[confirmed code, unresolved formula]** In the tick `FUN_141238160`
-(`%TEMP%/dsh-c003-agent/spread_core.txt` L495-539) the recoil state machine uses:
-`TimeToRecoilPeak` at weapon+0x135c (= profile+0x18c) in the per-tick increment when state
-1 is active, and `TimeToRecoilReset` at weapon+0x1360 (= profile+0x190) when state 2
-(reset) runs; state at +0x2d8 (1 = peak, 2 = reset), timer +0x2d4, pitch/yaw magnitudes
-+0x2dc/+0x2e0, accumulators +0x2e4/+0x2e8; it calls `FUN_141225970` (pitch) and
-`FUN_141225b10` (yaw). `HandlePerShotRecoil` -> `FUN_14122edb0` also exists. This shows the
-two time keys are consumed as durations (seconds by code shape, [inferred]), but how
-`MaxRecoilUp`/`MinRecoilUp`/`MaxRecoilHoriz`/`MinRecoilHoriz` (weapon+0x1344.., profile
-+0x174..0x180) become the state magnitudes +0x2dc/+0x2e0 was **not traced**. The knockback
-sender was **not found**: a displacement scan for the runtime copy offsets of
-`KnockbackFactor`/`KnockbackFactorAir` (weapon+0x11ec/0x13dc, profile+0x1c/0x20c) gave only
-unrelated hits. Their exact formulas remain **[unresolved]** as recorded in
-`docs/porting-open-questions.md` section 11.
+**Run outside the game [confirmed]** (both builds, see C-027). Each shot draws the kick up as
+`MinRecoilUp + (MaxRecoilUp - MinRecoilUp) * u`, and the one to the side in the same way with another
+number. Both are multiplied by `FirstShotRecoilMult` for the first shot, by the charge, and by
+`RecoilCrouchScale` and `RecoilADSScale`. The kick is spread evenly over `TimeToRecoilPeak`. With
+`RecoilAutoReset`, the view goes back evenly over `TimeToRecoilReset`, except for the part of the last
+frame. Each shot starts this anew and drops what is left of the kick before. The state is at weapon+0x2d8
+(1 is the kick, 2 the way back), the times are at weapon+0x135c and +0x1360. Knockback is in C-009.
 
 ## C-006: Corrections to C-002 and C-003
 
@@ -669,9 +666,14 @@ for the next, whatever `JumpFrequency` is. The chances above only matter for the
 **The installed exe (built 2026-12-10)** has the same formulas and constants for C-009 and C-010,
 compared by instructions: flat push 0x141063300, knockback 0x141063480, jetpack 0x14106c440, jump key
 0x141030280, use of the ability 0x14103cfc0, its ball 0x14103c790, whom it hits 0x14103cac0. Its
-`FPSCharacter` Blueprint does not change `Mass`. One rule is new there (0x141041090, 0x1410410f0): a
-push only lifts a target off the ground if it is above `Gravity * 980 / 60`. The pushes of VT Raw
-Control (7.2, with a limit of 14.7) are not, so only the jetpack lifts that target off the floor.
+`FPSCharacter` Blueprint does not change `Mass`.
+
+**Off the ground [confirmed]** (0x141041090, 0x1410410f0, only in 3.9.16, run outside the game with 432
+sets of numbers). Pushes up and down add to a sum that is never below 0. Each frame takes `Gravity * 980
+* dt` from it. A target on the ground starts to rise when the sum is above `Gravity * 980 * max(1/60,
+dt)`. One push is enough in 63 installed scenarios. In 12, the target never lifts: 11 of voidTrack and VT
+Raw Control (7.2 with a limit of 14.7), and WALLHACK - VertTrack. No installed target has several helpers
+that push it up, so the sum matters for none of them.
 
 **The same in Aimbeast.** A bot cannot push, but the jetpack minds the floor and the ceiling
 **[confirmed]** (`AB_M_BOT.txt` L4456-4499). While it is off and the floor is closer than
@@ -768,8 +770,13 @@ in the worst of them (Smooth Tracking), where a landing and the next try rarely 
 Clearances do not help a jetpack that stands for the jump key, so pushed targets such as those of VT
 Pasu keep the note about pushes.
 
-**Unresolved.** Whether a KovaaKs target has its air jumps before it first touches the ground. Nothing
-was tried in Aimbeast, and no published bot uses the first way.
+**Run outside the game [confirmed]** (both builds, see C-027). Without `AllowBufferedJumps` and
+`CanPogoJump`, the key must be up while the bot is on the ground before it counts there again. An air
+jump also moves the speed to the side toward the direction times `MaxSpeed` by `AirJumpExtraControl`. The
+air jumps are filled by the Blueprint in every frame on the ground. A new body has none, so it cannot
+jump in the air before it first lands.
+
+**Unresolved.** Nothing was tried in Aimbeast, and no published bot uses the first way.
 
 ## C-012: Directions and friction in the air
 
@@ -906,6 +913,10 @@ turning around at hits (C-014).
 `TaggingHitFactor` `H` and `TaggingMaxFactor` `M`, each hit sets the factor of the speed to
 `max(M, factor * H)`, and then it goes back to 1 evenly over `D`. Both factors have to be below 1.
 `StunDuration` stops all movement of the target for that time. Further hits start it anew.
+
+**Run outside the game [confirmed]** (both builds, see C-027). A hit only slows down a target that is
+alive and not in the team of the shooter (team 0 never counts as the same), if the duration is above 0
+and both factors are below 1.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L1063, L4001-4004). `SlowEnemyOnHitAmount` is the part of the speed
 that is left. Hits do not add up, each one starts `SlowEnemyOnHitDuration` anew, and then the whole speed is
@@ -1109,3 +1120,28 @@ long walls up to 64 cm thick became flat.
 
 A map with nothing solid gets a plain floor, because a player of Aimbeast who falls needs something to
 stand on. It is below the body of the player and of every bot.
+
+## C-027: KovaaKs' own functions, run outside the game
+
+KovaaKs' functions can be run without the game. A small program outside this repository gives them our
+numbers in an emulator and writes down what they return. It did so for the builds 3.9.10 and 3.9.16, with
+the same results for all functions that both have. Each table has the `sha256` of both programs and the
+addresses.
+
+**Covered:** spread (C-003), recoil (C-005), speed by direction (C-008), knockback (C-009), pushes and
+the jump key (C-010, C-011), the own time of a profile (C-013), reactions to hits (C-014, C-016), where a
+body appears (C-018), the slow-down after a hit (C-017), who scores (C-020), crouching (C-022), damage,
+projectiles, and the choice of a spawn point.
+
+**Spawn points [confirmed]** (`FUN_1412bfa90`, `FUN_141209170`; 0x14111a7a0 and 0x141068ac0 in 3.9.16). A
+point is the last resort if a body is within `max(1.5 * MainBBRadius, BlockedSpawnRadius)` of it. The
+radius is the one of the new body. Among the others, those out of the player's view come first: farther
+than `BlockSpawnDistance`, or with yaw or pitch beyond `BlockSpawnFOV`. `InvertBlockedSpawn` turns this
+test around within that distance. These three come from the character of the player, so they mean nothing
+for a bot. Within the best group, the draw goes by `Weight`.
+
+**Not covered.** The default values of characters and weapons, because the game replaces them with those
+of the asset `ProfileDefaults`, which is not extracted. This matters for `JumpVelocityMin` and
+`JumpVelocityMax` (left out in 1050 files), `FlightAccelUp` and `FlightAccelDown` (266) and
+`ForwardSpeedBias` (6) **[unresolved]**. What the Blueprints do, collision, and whether there is room for
+a body cannot be run this way.
