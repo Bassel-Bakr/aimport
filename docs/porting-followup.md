@@ -726,6 +726,37 @@ Simulated heights (5, 50 and 95%) in cm and median vertical speeds in cm/s, for 
 The targets are lower in Aimbeast, partly because its jetpack first waits for one time when a target
 appears, while KovaaKs starts with the jump key held. No setting or event of a bot starts it earlier.
 
+**The rule since 2026-12-19.** A target that falls from the middle between both zones should turn around
+at the same height in both games. With the thrust T, the gravity g in cm/s², the share p of time in which
+the jump key is down, and the zones Z with the pushes P:
+
+- Floor: in the zone, KovaaKs brakes the fall with K = P + pT - g in the mean, and Aimbeast with A = T -
+  g. The energy of the fall is E = g times half of the gap between both zones, but at most half of
+  `TerminalVelocity` squared. So the jetpack must start at Z + min(Z, E/K)(K/A - 1). The converter takes
+  the middle between that and the geometric middle above, and never less than the latter.
+- Ceiling: Z times (P + g - pT)/g, but at most Z. Then gravity does the work of all that brings the
+  target down.
+
+Without gravity, with a thrust below it, or without a floor or a ceiling, the geometric middle stays.
+
+In a simulation of all 68 targets (42 different ones, lives of 60 s), this rule made 28 of the 42 better
+and 1 worse. The table has the median and the worst tenth of the difference to KovaaKs, with the time
+within 7% of the room from the floor or the ceiling in points:
+
+| Clearances | Heights | Speeds | Near the floor | Near the ceiling |
+|---|---|---|---|---|
+| geometric middle | 5.1%, 6.5% | 15.9%, 25.8% | 1.3, 5.2 | 1.1, 2.0 |
+| this rule | 2.8%, 5.0% | 10.8%, 26.2% | 0.7, 4.6 | 0.8, 2.9 |
+| turning at the same height, not halfway | 2.3%, 4.6% | 9.4%, 26.9% | 0.4, 2.8 | 0.4, 5.6 |
+| best of all clearances for each target | 1.6%, 3.6% | 5.6%, 26.3% | 0.2, 1.5 | 1.3, 4.5 |
+
+The numbers further up are older. They leave out that a change to another dodge profile releases the jump
+key and starts its turns anew (`FUN_1411d5eb0`, C-023). The targets of VT Controlsphere Intermediate S5
+do that every 3 to 5 s, which makes them faster: 343 instead of 296 cm/s in the mean. With it, they are
+near the floor for 8.8% of the time and near the ceiling for 4.0%. Before this rule, Aimbeast had 11.3%,
+2.0% and 263 cm/s, and now it has 10.8%, 4.6% and 307 cm/s **[simulated]**. All of them still brake less
+hard than in KovaaKs, because the jetpack alone has to do what the pushes do there.
+
 The converter does this for 69 of the 74 scenarios in which a target with a jetpack is pushed up or
 down (some of them also jump in the air). It takes the middle of the first place where a bot appears,
 and a reach of `MainBBRadius + 2 * HurtboxRadius`. The other 5 keep a note in the report: the push
