@@ -154,6 +154,7 @@ pub(super) fn write(
         let mut reasons = Vec::new();
         let mut changes = pattern_records(&pattern.value);
         changes.extend(jumps::pattern_records(&pattern.value, bot));
+        reasons.extend(jumps::loss(&pattern.value, bot));
         changes.extend(crouching::records(&pattern.value, bot, &mut reasons));
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);

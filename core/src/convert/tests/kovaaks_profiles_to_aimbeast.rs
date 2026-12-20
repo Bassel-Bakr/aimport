@@ -1100,6 +1100,56 @@ fn tries_to_jump_fit_into_short_profiles() {
     }
 }
 
+/// A bot that takes its movement profiles in order does not touch its jump key at a change. The other
+/// profile either never jumps, or holds the key so long that its interval ends in half of the cases
+/// after the next change. Then the key is not up before that.
+#[test]
+fn tries_to_jump_fit_into_profiles_in_order() {
+    let key = |chance: f64, least: f64, most: f64| {
+        format!("JumpFrequency={chance}\nMinJumpTime={least}\nMaxJumpTime={most}")
+    };
+    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=1.5\n\
+                 UpDownSwapPauseMinTime=0.25\nUpDownSwapPauseMaxTime=0.25";
+    let slow = key(0.5, 0.5, 1.5);
+    let never = key(0.0, 0.5, 1.5);
+    let always = key(1.0, 4.0, 4.0);
+    for (body, first, second, timer, chance) in [
+        ("", &*slow, &*never, 0.8, 0.4375),
+        ("CanPogoJump=true", &slow, &never, 2.0 / 5.5, 0.5),
+        ("", &slow, &always, 2.0 / 1.5, 0.0625),
+        ("", &slow, &slow, 2.0 / 1.5, 0.5),
+        ("", turns, &never, 1.176_470_6, 1.0),
+    ] {
+        let sections = two_movement_profiles([first, second]);
+        let sections = with(&sections, "A", "RandomizeDodgeProfiles=false");
+        let body = format!("MainBBType=Cuboid\nJumpVelocity=500\n{body}");
+        let files = convert("", &with(&sections, "Body", &body));
+        let expected = [("JumpTimer", float(timer)), ("JumpChance", float(chance))];
+        files.assert_records("Box - Dodge.lmp", &expected);
+    }
+}
+
+/// A bot that lands long before its next try to jump jumps less often, which the report says. That is
+/// not so if it lands before the first one or shortly before any other, and hardly matters after a long
+/// flight. A jetpack that stands for the key does not try.
+#[test]
+fn rarer_jumps_are_reported() {
+    let reason = "only tries again some time after it lands";
+    let jetpack = "AirJumpCount=1000";
+    for (flight, body, is_rarer) in [
+        (1.0, "", false),
+        (1.3, "", true),
+        (1.3, jetpack, false),
+        (2.3, "", false),
+        (2.5, "", true),
+        (4.0, "", false),
+    ] {
+        let body = format!("Gravity=1\nJumpVelocity={}\n{body}", 490.0 * flight);
+        let report = convert_jumps(&body, 0.5, [0.2, 0.6]).report.to_string();
+        assert_eq!(report.contains(reason), is_rarer, "{flight} {body}");
+    }
+}
+
 /// A bot that never lets go of its jump key only jumps once, when it appears. One without
 /// weight never stands on the ground, so it does not jump at all.
 #[test]

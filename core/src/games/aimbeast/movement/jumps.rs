@@ -10,9 +10,9 @@
 //! | in turns with another key | 2m, with two pauses | 1 |
 //!
 //! That is for a bot that keeps its movement profile. If it changes it, the model decides about the
-//! key at once. In the game, the bot first waits for the whole time after a change, and never jumps
-//! if the next one comes before. So [`tries_in`] fits the time into that of the profile, and
-//! [`keys_in`] does the opposite.
+//! key at once, or after the running interval if the profiles come in order. In the game, the bot
+//! first waits for the whole time after a change, and never jumps if the next one comes before. So
+//! [`tries_in`] fits the time into that of the profile, and [`keys_in`] does the opposite.
 //!
 //! If the jumps also stand for pushes up, [`boosts`] says when they come.
 
@@ -51,8 +51,8 @@ const WITH_JETPACK: f64 = 0.95;
 /// Largest difference between equal chances or times.
 const ROUNDING: f64 = 1e-4;
 
-/// How often the chances to hold the key are found anew, because each movement profile needs those
-/// of the others. They hardly change any more after a few times.
+/// How often the intervals and the chances to hold the key are found anew, because each movement
+/// profile needs those of the others. They hardly change any more after a few times.
 const ROUNDS: usize = 30;
 
 /// Highest chance of several tries in one. Only a key that is never up has the chance 1.
@@ -97,6 +97,15 @@ const NO_JUMP: &str = "it does not jump off the ground before its jetpack starts
 
 /// Reason for a bot that does not jump equally often in the air with all its profiles.
 const MOST_JUMPS: &str = "it has as many jumps in the air with each movement profile";
+
+/// Reason for a bot that has to wait after its landing, but jumps again soon in the model.
+const RARER: &str = "it jumps less often, because it only tries again some time after it lands";
+
+/// Part of the time between two tries from which on a landing comes long before the next one.
+const LONG_BEFORE: f64 = 1.0 / 3.0;
+
+/// Times between two tries from which on a flight is so long that the wait after it hardly matters.
+const LONG_FLIGHT: f64 = 3.0;
 
 /// Reason for a bot that has a jetpack and also jumps by itself.
 const ONLY_JETPACK: &str = "it only uses its jetpack and does not also jump by itself";
@@ -245,9 +254,24 @@ pub(super) fn time_in_air(pattern: &Pattern, bot: &Bot) -> f64 {
     if movement.jetpack.is_some() {
         return WITH_JETPACK;
     }
-    let time = 2.0 * movement.jump_speed / (movement.gravity * GRAVITY);
+    let time = flight_time(movement);
     let missed = (time / timer).ceil().max(1.0) - 1.0;
     time / (timer * (missed + chance.recip()))
+}
+
+/// Returns the time from a jump off the ground to the landing.
+fn flight_time(movement: &Movement) -> f64 {
+    2.0 * movement.jump_speed / (movement.gravity * GRAVITY)
+}
+
+/// Says whether a bot jumps less often with a movement profile than in the model, because it lands long
+/// before its next try. If it already lands before the first one, the time between them is right.
+pub(super) fn loss(pattern: &Pattern, bot: &Bot) -> Option<&'static str> {
+    let movement = &bot.character.movement;
+    let [timer, _] = tries(pattern, bot).filter(|_| Way::new(movement) == Way::Tries)?;
+    let flight = flight_time(movement) / timer;
+    let is_long_before = flight.ceil() - flight > LONG_BEFORE;
+    ((1.0..LONG_FLIGHT).contains(&flight) && is_long_before).then_some(RARER)
 }
 
 /// Returns the time between two tries of a bot to jump with a movement profile, and the chance of
@@ -256,8 +280,13 @@ fn tries(pattern: &Pattern, bot: &Bot) -> Option<[f64; 2]> {
     let jumps = pattern.jumps?;
     let must_release = must_release(&bot.character.movement);
     let is_always = jumps.held == Held::ByChance(1.0) && !must_release;
-    let stay = stay(&bot.patterns, bot.pattern_time, pattern).filter(|_| !is_always);
-    Some(match stay {
+    let stay = stay(
+        &bot.patterns,
+        bot.pattern_time,
+        bot.patterns_in_order,
+        pattern,
+    );
+    Some(match stay.filter(|_| !is_always) {
         Some(stay) => tries_in(stay, jumps, must_release),
         None => endless_tries(jumps, must_release),
     })
@@ -268,20 +297,18 @@ fn tries(pattern: &Pattern, bot: &Bot) -> Option<[f64; 2]> {
 /// average as many tries happen until the next profile, whether that comes early or late. There
 /// are at least as many as [`endless_tries`] would have, and more if the chance would be too high.
 ///
-/// The model decides about the key at each change of the profile and after each interval. Since
-/// that cuts an interval short, a change adds half a decision. The first one only leads to a jump
-/// if the key was up with the profile before.
-fn tries_in(stay: Stay, Jumps { interval, held }: Jumps, must_release: bool) -> [f64; 2] {
-    let Stay { time, changes, .. } = stay;
-    let time = time.mean();
-    let decisions = |interval: f64| (time / interval.max(ROUNDING) + changes / 2.0).max(changes);
-    let [tries, jumps] = match held {
-        Held::InTurns { pause } => {
-            let tries = decisions(2.0 * (interval.mean() + pause.mean()));
-            return [(time / (tries + 0.5)).max(SHORTEST_JUMP), 1.0];
+/// The model decides about the key after the first decision with the profile, and then after each
+/// interval. Since the next profile cuts an interval short, the first one adds half a decision. It
+/// only leads to a jump if the key was up with the profile before.
+fn tries_in(stay: Stay, jumps: Jumps, must_release: bool) -> [f64; 2] {
+    let Stay { changes, left, .. } = stay;
+    let time = stay.time.mean();
+    let decisions = (left / jumps.round().max(ROUNDING) + changes / 2.0).max(changes);
+    let [tries, jumps] = match jumps.held {
+        Held::InTurns { .. } => {
+            return [(time / (decisions + 0.5)).max(SHORTEST_JUMP), 1.0];
         }
         Held::ByChance(chance) if must_release => {
-            let decisions = decisions(interval.mean());
             let is_up = changes * (1.0 - stay.held) + (decisions - changes) * (1.0 - chance);
             [
                 (decisions / INTERVALS).max(chance * is_up / MOST),
@@ -289,7 +316,7 @@ fn tries_in(stay: Stay, Jumps { interval, held }: Jumps, must_release: bool) -> 
             ]
         }
         Held::ByChance(chance) => {
-            let tries = decisions(interval.mean()) / (1.0 - chance);
+            let tries = decisions / (1.0 - chance);
             [tries, tries * chance]
         }
     };
@@ -481,11 +508,11 @@ fn keys_in(stay: Stay, endless: f64, chance: f64, keeps_jumping: bool) -> [f64; 
     } else {
         chance_in(stay, most, decisions * chance * (1.0 - chance))
     };
-    [time / (most - stay.changes / 2.0), chance]
+    [stay.left / (most - stay.changes / 2.0), chance]
 }
 
 /// Returns the chance to hold the key by which a bot that must release it jumps this often with this
-/// many decisions, while it keeps its movement profile. After a change, its key is up unless the
+/// many decisions, while it keeps its movement profile. Before the first one, its key is up unless the
 /// profile before holds it, and later by the opposite of the chance. Of two chances that lead to the
 /// same jumps, this is the lower one.
 fn chance_in(Stay { changes, held, .. }: Stay, decisions: f64, jumps: f64) -> f64 {
@@ -509,17 +536,18 @@ fn whole_times(range: Range, time: f64) -> f64 {
 }
 
 /// Returns when a bot holds its jump key with each of its movement profiles, of which those without
-/// an own time have the usual one.
+/// an own time have the usual one. It takes them in their order or at random.
 fn held_keys(
     tries: &[Option<Tries>],
-    (patterns, usual): (&[Sourced<Pattern>], Range),
+    (patterns, usual, in_order): (&[Sourced<Pattern>], Range, bool),
     keeps_jumping: bool,
 ) -> Vec<Option<Jumps>> {
     let mut patterns = patterns.to_vec();
     for _ in 0..ROUNDS {
         let jumps = tries.iter().zip(&patterns).map(|(tries, pattern)| {
-            let stay = stay(&patterns, usual, &pattern.value);
-            Some((*tries)?.jumps(keeps_jumping, stay))
+            let stay = stay(&patterns, usual, in_order, &pattern.value);
+            let jumps = (*tries)?.jumps(keeps_jumping, stay);
+            Some(damped(jumps, pattern.value.jumps))
         });
         let jumps: Vec<_> = jumps.collect();
         for (pattern, jumps) in patterns.iter_mut().zip(jumps) {
@@ -530,12 +558,23 @@ fn held_keys(
     jumps.collect()
 }
 
+/// Returns how a bot jumps with an interval between the new and the last one. Without that, the
+/// intervals of profiles in order would swing, because a longer one shortens the next one.
+fn damped(jumps: Jumps, last: Option<Jumps>) -> Jumps {
+    let last = last.map_or(jumps.interval, |last| last.interval);
+    let time = (jumps.interval.mean() + last.mean()) / 2.0;
+    Jumps {
+        interval: Range::new(time, time),
+        ..jumps
+    }
+}
+
 /// Reads when a bot holds its jump key with each movement profile, and adds to its movement
 /// how it jumps. The events that belong to that are taken out of the list. The movement profiles
-/// come with the time of those without an own one.
+/// come with the time of those without an own one, and whether they follow each other in their order.
 pub(super) fn read(
     tries: &[Option<Tries>],
-    patterns: (&[Sourced<Pattern>], Range),
+    patterns: (&[Sourced<Pattern>], Range, bool),
     events: &mut Vec<Event>,
     movement: &mut Movement,
     caveats: &mut Vec<&'static str>,

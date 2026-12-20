@@ -2,12 +2,14 @@
 //! a bot keeps its patterns, and takes the numbers as the files have them, so it does not depend on
 //! how the converter chooses them.
 
+use aimport_core::convert::{Effort, convert};
 use aimport_core::games::aimbeast::format::{SaveObject, Value};
 use aimport_core::games::aimbeast::schema::{BOT, Class, MOVEMENT};
-use aimport_core::games::{FileName, FindFile};
+use aimport_core::games::{FileName, FindFile, Game, find, find_nothing};
+use aimport_core::model::Scenario;
 use aimport_core::model::profiles::{Bot, Held, Jumps, Range};
 
-use crate::parse_save;
+use crate::{common, parse_save};
 
 /// How many times a bot takes a pattern until its jumps are counted.
 const STAYS: usize = 20_000;
@@ -53,14 +55,15 @@ struct Stay<T> {
     rule: T,
 }
 
-/// How KovaaKs presses the jump key. It decides at each change of the pattern and after each
-/// interval (`FUN_1411d5eb0` and `FUN_1411d0b30`).
+/// How KovaaKs presses the jump key. It decides after each interval (`FUN_1411d0b30`), and also at
+/// each change of the pattern (`FUN_1411d5eb0`) unless the patterns come in order: `FUN_1411d8060`
+/// then has stored the new one before, so the game sees no change.
 struct Key {
     /// Time until it decides again.
     interval: Range,
     /// Jumps for each decision, if the key is up before.
     jumps: f64,
-    /// Chance that the key is up before a decision that does not follow a change.
+    /// Chance that the key is up before a decision that is not the first one with this pattern.
     is_up: f64,
     /// Chance that the key is down at the end.
     is_down: f64,
@@ -143,21 +146,28 @@ fn with_key(bot: &Bot) -> f64 {
         time: pattern.time.unwrap_or(bot.pattern_time),
         rule: key(pattern.jumps, must_release),
     });
+    let in_order = bot.patterns_in_order;
     let [mut due, mut is_down] = [0.0; 2];
+    let mut is_first = true;
     count(
         stays.collect(),
-        bot.patterns_in_order,
+        in_order,
         |key: &Key, time, is_new, random| {
-            let mut jumps = 0.0;
-            if is_new {
-                due = random.pick(key.interval).max(FRAME);
-                let is_up = if key.must_release { 1.0 - is_down } else { 1.0 };
-                jumps += key.jumps * is_up;
-                is_down = key.is_down;
+            is_first |= is_new;
+            if is_new && !in_order {
+                due = 0.0;
             }
+            let mut jumps = 0.0;
             while due < time {
                 due += random.pick(key.interval).max(FRAME);
-                jumps += key.jumps * key.is_up;
+                let is_up = match (is_first, key.must_release) {
+                    (true, true) => 1.0 - is_down,
+                    (true, false) => 1.0,
+                    (false, _) => key.is_up,
+                };
+                jumps += key.jumps * is_up;
+                is_down = key.is_down;
+                is_first = false;
             }
             due -= time;
             jumps
@@ -309,4 +319,84 @@ fn value<'a>(object: &'a SaveObject, key: &str) -> Option<&'a Value> {
     let mut records = object.records.iter();
     let record = records.find(|record| record.name.to_string() == key)?;
     Some(&record.value)
+}
+
+/// Returns a scenario with a bot that takes two patterns in their order or at random. Each of them has
+/// the chance to hold the jump key, the mean time until the next decision, and its own mean time.
+fn two_patterns(patterns: [[f64; 3]; 2], in_order: bool) -> String {
+    let patterns = patterns.iter().zip(["A", "B"]);
+    let patterns = patterns.map(|([chance, interval, time], name)| {
+        let [least, most] = [0.75 * interval, 1.25 * interval];
+        let [shortest, longest] = [0.75 * time, 1.25 * time];
+        format!(
+            "[Dodge Profile]\nName={name}\nJumpFrequency={chance}\nMinJumpTime={least}\n\
+             MaxJumpTime={most}\nMinProfileChangeTime={shortest}\nMaxProfileChangeTime={longest}\n\
+             MaxTargetDistance=100000\n"
+        )
+    });
+    format!(
+        "Name=Jumps\nMapName=Jumps.map\nPlayerProfile=Body\nAddedBots=Bot.bot\nPlayerTeam=1\nBotTeams=2\n\
+         [Bot Profile]\nName=Bot\nCharacterProfile=Body\nDodgeProfileNames=A;B\n\
+         DodgeProfileWeights=1;1\nRandomizeDodgeProfiles={}\n\
+         [Character Profile]\nName=Body\nMaxHealth=100\nMainBBHeight=100\nMainBBRadius=20\n\
+         JumpVelocity=1\nGravity=3\nMaxSpeed=500\n{}[Map Data]\nreflex map version 8\n",
+        !in_order,
+        patterns.collect::<String>()
+    )
+}
+
+/// Returns the only bot of a scenario.
+fn only_bot(scenario: &Scenario) -> &Bot {
+    let mut kinds = scenario.bots.value.kinds.iter();
+    let bot = kinds.find_map(|kind| kind.profile.as_ref());
+    &bot.expect("the bot is there").value
+}
+
+/// A bot jumps as often in both games and after the way back, even if it takes its patterns about as
+/// often as it decides about its jump key. That key keeps its interval at each change between patterns
+/// in order, and a random change decides anew.
+#[test]
+fn short_patterns_have_as_many_jumps() {
+    let [from, to] = ["sce", "scen"].map(|extension| find(extension).expect("the game is known"));
+    for (patterns, in_order) in [
+        ([[0.5, 1.0, 2.0], [0.0, 1.0, 1.0]], true),
+        ([[0.5, 1.0, 0.5], [0.5, 1.0, 0.5]], true),
+        ([[0.5, 0.2, 2.0], [0.5, 2.0, 3.0]], true),
+        ([[0.2, 0.3, 4.0], [0.7, 1.5, 3.0]], true),
+        ([[0.5, 1.0, 0.5], [0.5, 1.0, 0.5]], false),
+        ([[0.2, 0.3, 4.0], [0.7, 1.5, 3.0]], false),
+    ] {
+        let text = two_patterns(patterns, in_order);
+        let file = text.as_bytes();
+        let new = convert(
+            from,
+            to,
+            file,
+            "Jumps",
+            "Jumps",
+            &find_nothing,
+            Effort::Quick,
+        );
+        let (new, _) = new.expect("the scenario is valid");
+        let files = common::find_in(&new);
+        let read = |game: &dyn Game, file, files| {
+            let scenario = game.read(file, "Jumps", files);
+            scenario.expect("the scenario is valid").0
+        };
+        let before = read(from, file, &find_nothing);
+        let after = read(to, &new.content, &files);
+        let mut parts = new.parts.iter();
+        let part = parts.find(|part| part.extension == BOT.extension);
+        let name = &part.expect("the bot is there").name;
+        let rates = [
+            per_minute(name, only_bot(&before), None),
+            per_minute(name, only_bot(&before), Some(&files)),
+            per_minute(name, only_bot(&after), None),
+        ];
+        let errors = [1, 2].map(|place| (rates[place] / rates[0] - 1.0).abs());
+        assert!(
+            errors.iter().all(|error| *error < 0.05),
+            "{patterns:?} {in_order}: {rates:?}"
+        );
+    }
 }

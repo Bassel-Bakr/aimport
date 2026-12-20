@@ -1289,7 +1289,9 @@ fn sure_jumps_are_converted() {
 /// A bot that soon swaps its movement profile tries to jump less often than its timer says,
 /// because that starts anew. It presses its key as often, also at each change of the profile,
 /// and never if the profile always ends before the first try. At a change, its key is up unless
-/// the other profile holds it. The last bot jumps at each landing while it holds its key.
+/// the other profile holds it. The last bot jumps at each landing while it holds its key. A bot that
+/// takes its profiles in order goes on with its interval at a change. If that is longer than the other
+/// profile, half of it or less is over at the next change.
 #[test]
 fn jumps_with_short_profiles_are_converted() {
     let jumps = |timer, chance| {
@@ -1299,9 +1301,12 @@ fn jumps_with_short_profiles_are_converted() {
             ("JumpChance", number(chance)),
         ]
     };
-    let convert_both = |slow, fast, [least, most]: [f32; 2]| {
+    let convert_both = |slow, fast, [least, most]: [f32; 2], in_order| {
         let bot = [
             ("JumpVelocity", number(230.0)),
+            ("CycleMovementProfiles?", flag(in_order)),
+            ("MovementProfileWeight01", number(1.0)),
+            ("MovementProfileWeight02", number(1.0)),
             ("SwapProfileTimeMin", number(least)),
             ("SwapProfileTimeMax", number(most)),
         ];
@@ -1311,15 +1316,22 @@ fn jumps_with_short_profiles_are_converted() {
             &[("A.bot", bot), ("Slow.lmp", slow), ("Fast.lmp", fast)],
         )
     };
-    let convert_swapping = |timer, chance, times| convert_both(jumps(timer, chance), vec![], times);
-    for (timer, chance, times, interval, expected) in [
-        (0.8, 0.48, [1.0, 3.0], 2.0 / 5.75, 0.194_776),
-        (0.4, 0.48, [1.0, 1.0], 1.0 / 5.75, 0.194_776),
-        (2.5, 0.48, [1.0, 3.0], 4.0, 0.169_587),
-        (2.8, 0.48, [1.0, 3.0], 8.0, 0.096),
-        (0.5, 0.9, [1.0, 1.0], 4.0, 1.8 / 2.3),
+    let convert_swapping = |timer, chance, times, in_order| {
+        convert_both(jumps(timer, chance), vec![], times, in_order)
+    };
+    for (timer, chance, times, in_order, interval, expected) in [
+        (0.8, 0.48, [1.0, 3.0], false, 2.0 / 5.75, 0.194_776),
+        (0.4, 0.48, [1.0, 1.0], false, 1.0 / 5.75, 0.194_776),
+        (2.5, 0.48, [1.0, 3.0], false, 4.0, 0.169_587),
+        (2.8, 0.48, [1.0, 3.0], false, 8.0, 0.096),
+        (0.5, 0.9, [1.0, 1.0], false, 4.0, 1.8 / 2.3),
+        (0.8, 0.48, [1.0, 3.0], true, 2.0 / 5.5, 0.190_122),
+        (0.4, 0.48, [1.0, 1.0], true, 1.0 / 5.5, 0.190_122),
+        (2.5, 0.48, [1.0, 3.0], true, 3.0, 0.125_227),
+        (2.8, 0.48, [1.0, 3.0], true, 3.0, 0.048_794),
+        (0.5, 0.9, [1.0, 1.0], true, 1.5, 1.8 / 2.8),
     ] {
-        let new = convert_swapping(timer, chance, times);
+        let new = convert_swapping(timer, chance, times, in_order);
         let expected = [
             ("MinJumpTime", interval),
             ("MaxJumpTime", interval),
@@ -1327,15 +1339,19 @@ fn jumps_with_short_profiles_are_converted() {
         ];
         assert_numbers(&new, "Dodge", "Slow", &expected);
     }
-    let new = convert_both(jumps(0.8, 0.48), jumps(0.8, 0.48), [1.0, 3.0]);
-    for name in ["Slow", "Fast"] {
-        assert_numbers(&new, "Dodge", name, &[("JumpFrequency", 0.2)]);
+    for (in_order, interval, turn) in [(false, 2.0 / 5.75, 0.8), (true, 2.0 / 6.0, 1.0)] {
+        let [slow, fast] = [0.8; 2].map(|timer| jumps(timer, 0.48));
+        let new = convert_both(slow, fast, [1.0, 3.0], in_order);
+        for name in ["Slow", "Fast"] {
+            let expected = [("JumpFrequency", 0.2), ("MinJumpTime", interval)];
+            assert_numbers(&new, "Dodge", name, &expected);
+        }
+        let new = convert_swapping(4.0, 0.48, [1.0, 3.0], in_order);
+        assert_numbers(&new, "Dodge", "Slow", &[("JumpFrequency", 0.0)]);
+        let new = convert_swapping(1.0, 1.0, [1.0, 3.0], in_order);
+        new.assert_profile("Dodge", "Slow", &[("AlterateJumpCrouchInput", "true")]);
+        assert_numbers(&new, "Dodge", "Slow", &[("ToggleUpDownMinTime", turn)]);
     }
-    let new = convert_swapping(4.0, 0.48, [1.0, 3.0]);
-    assert_numbers(&new, "Dodge", "Slow", &[("JumpFrequency", 0.0)]);
-    let new = convert_swapping(1.0, 1.0, [1.0, 3.0]);
-    new.assert_profile("Dodge", "Slow", &[("AlterateJumpCrouchInput", "true")]);
-    assert_numbers(&new, "Dodge", "Slow", &[("ToggleUpDownMinTime", 0.8)]);
 }
 
 /// A bot that first finishes its way keeps its directions for longer, but its time until the next
@@ -1360,11 +1376,11 @@ fn jumps_of_bots_that_finish_their_way_are_converted() {
         ("Fast.lmp", way),
     ];
     let new = convert(&[], &files);
-    let interval = 100.0 / 299.75;
+    let interval = 100.0 / 299.5;
     let expected = [
         ("MinJumpTime", interval),
         ("MaxJumpTime", interval),
-        ("JumpFrequency", 0.199_889),
+        ("JumpFrequency", 0.199_778),
     ];
     assert_numbers(&new, "Dodge", "Slow", &expected);
 }

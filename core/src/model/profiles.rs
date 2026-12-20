@@ -518,20 +518,73 @@ pub enum Change {
     Unfollow,
 }
 
-/// How a bot keeps one of its several patterns each time that it takes it.
+/// How a bot keeps one of its several patterns each time that it takes it, and when it decides about
+/// its jump key meanwhile.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stay {
     /// Time until it takes the next one.
     pub time: Range,
-    /// How often it has another pattern before, from 0 to 1. It may also take the same one again.
+    /// How often it makes a decision that follows one with another pattern, from 0 to 1.
     pub changes: f64,
-    /// Chance that it holds its jump key at the end of another pattern.
+    /// Chance that it holds its jump key before that decision.
     pub held: f64,
+    /// Mean time that is left after that decision, or all of it if there is none.
+    pub left: f64,
 }
 
-/// Returns how a bot keeps one of these patterns, with the usual time for those that have none. It
-/// keeps its only one for good, and also one whose time is 0.
-pub fn stay(patterns: &[Sourced<Pattern>], usual: Range, pattern: &Pattern) -> Option<Stay> {
+/// Returns how a bot keeps one of these patterns, which it takes in their order or at random, with the
+/// usual time for those that have none. It keeps its only one for good, and also one whose time is 0.
+pub fn stay(
+    patterns: &[Sourced<Pattern>],
+    usual: Range,
+    in_order: bool,
+    pattern: &Pattern,
+) -> Option<Stay> {
+    let time = pattern.time.unwrap_or(usual);
+    let stay = if in_order {
+        stay_in_order
+    } else {
+        stay_at_random
+    };
+    (patterns.len() > 1 && time.max > 0.0).then(|| stay(patterns, usual, pattern))
+}
+
+/// Returns how a bot keeps one of the patterns that it takes in their order. A change does not touch its
+/// jump key: it goes on with its interval, and only then decides by the new pattern. A short one can
+/// end before that.
+fn stay_in_order(patterns: &[Sourced<Pattern>], usual: Range, pattern: &Pattern) -> Stay {
+    let mut places = patterns.iter();
+    let place = places.position(|other| other.value.name == pattern.name);
+    let (later, earlier) = patterns.split_at(place.unwrap_or_default());
+    let before = earlier.iter().chain(later).map(|other| &other.value);
+    let [round, held] = before.fold([0.0; 2], |key, other| {
+        let [changes, _] = first_decision(other.time.unwrap_or(usual).mean(), key[0]);
+        let own = other.jumps.map_or([0.0; 2], |it| [it.round(), it.share()]);
+        [0, 1].map(|part| changes * own[part] + (1.0 - changes) * key[part])
+    });
+    let time = pattern.time.unwrap_or(usual);
+    let [changes, left] = first_decision(time.mean(), round);
+    Stay {
+        time,
+        changes,
+        held,
+        left,
+    }
+}
+
+/// Returns the chance that an interval from before ends within this time, and how much of the time is
+/// left then on average.
+fn first_decision(time: f64, interval: f64) -> [f64; 2] {
+    if time >= interval {
+        [1.0, time - interval / 2.0]
+    } else {
+        [time / interval, time * time / (2.0 * interval)]
+    }
+}
+
+/// Returns how a bot keeps one of the patterns that it takes at random. It decides about its jump key at
+/// each change, but may also take the same pattern again, which is none.
+fn stay_at_random(patterns: &[Sourced<Pattern>], usual: Range, pattern: &Pattern) -> Stay {
     let all = patterns.iter().map(|other| &other.value);
     let total: f64 = all.clone().map(|other| other.weight).sum();
     let others = all.filter(|other| other.name != pattern.name);
@@ -542,15 +595,17 @@ pub fn stay(patterns: &[Sourced<Pattern>], usual: Range, pattern: &Pattern) -> O
     let held: Vec<_> = held.collect();
     let weight: f64 = held.iter().map(|(_, weight)| weight).sum();
     let time = pattern.time.unwrap_or(usual);
-    (patterns.len() > 1 && time.max > 0.0).then(|| Stay {
+    Stay {
         time,
         changes: weight / total,
         held: weighted_mean(&held).unwrap_or_default(),
-    })
+        left: time.mean(),
+    }
 }
 
 /// How a bot uses its jump key, which is also the one of a jetpack. It holds the key for whole
-/// intervals, of which the first one starts when it appears or takes the pattern after another one.
+/// intervals. The first one starts when the bot appears or takes the pattern after another one, or
+/// follows the last one with another pattern if the bot takes them in their order.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Jumps {
     /// Length of an interval.
@@ -560,6 +615,15 @@ pub struct Jumps {
 }
 
 impl Jumps {
+    /// Returns the mean time from one decision about the key to the next one. With a key that is held in
+    /// turns with another one, that is the time from one jump to the next one.
+    pub fn round(&self) -> f64 {
+        match self.held {
+            Held::ByChance(_) => self.interval.mean(),
+            Held::InTurns { pause } => 2.0 * (self.interval.mean() + pause.mean()),
+        }
+    }
+
     /// Returns how much of its time the bot holds the key.
     pub fn share(&self) -> f64 {
         self.held.share(self.interval)

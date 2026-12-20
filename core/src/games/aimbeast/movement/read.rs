@@ -128,7 +128,7 @@ pub(in crate::games::aimbeast) fn read(
     let mut events = events(bot);
     let key = jumps::read_key(bot, &tries, &mut events, movement);
     let jets = key.or_else(|| jetpack(bot, movement, caveats));
-    let patterns = (&found.patterns[..], found.time);
+    let patterns = (&found.patterns[..], found.time, found.in_order);
     let own_jumps = jumps::read(&tries, patterns, &mut events, movement, caveats);
     found.waits = waiting::read(&mut events);
     reactions::read(&mut events, &mut found.patterns);
