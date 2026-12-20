@@ -3,15 +3,15 @@
 
 use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
-use super::{PAUSES, PROFILES, crouching, reactions, speed_ahead, waiting, walls};
+use super::{PAUSES, PROFILES, crouching, reactions, speed_ahead, timers, waiting, walls};
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
 use crate::games::aimbeast::schema::{MOVEMENT, RECORDING};
 use crate::model::Sourced;
 use crate::model::profiles::{
-    Directions, First, Flight, Half, Held, Hitbox, Jetpack, Jumps, Movement, Pattern, Range, Start,
-    Swing,
+    Boost, Directions, First, Flight, Freeze, Half, Held, Hitbox, Jetpack, Jumps, Movement,
+    Pattern, Range, Start, Swing,
 };
 
 /// Share of all weights from which on that of a direction makes it the first one.
@@ -103,6 +103,10 @@ pub(in crate::games::aimbeast) struct Read {
     pub time: Range,
     /// Whether the bot waits for a hit before it moves.
     pub waits: bool,
+    /// How a timer pushes the bot up again and again, if one does.
+    pub boost: Option<Sourced<Boost>>,
+    /// How a timer stops the bot again and again, if one does.
+    pub freeze: Option<Sourced<Freeze>>,
 }
 
 /// What happens to a bot up and down, whatever its movement profile is.
@@ -136,6 +140,8 @@ pub(in crate::games::aimbeast) fn read(
     let own_jumps = jumps::read(&tries, patterns, &mut events, movement, caveats);
     found.waits = waiting::read(&mut events);
     reactions::read(&mut events, &mut found.patterns);
+    found.boost = timers::boost(&mut events, bot, movement);
+    found.freeze = timers::freeze(&mut events, bot);
     let vertical = vertical(bot, movement, &events, files, caveats);
     if let Some(vertical) = &vertical {
         fly(bot, movement, vertical.flight);
@@ -247,6 +253,8 @@ fn profiles(
         patterns,
         in_order,
         waits: false,
+        boost: None,
+        freeze: None,
     };
     (found, tries)
 }
@@ -751,6 +759,23 @@ impl Event {
     pub fn power_of(&self, names: [&str; 2]) -> Option<f64> {
         let Range { min, max } = self.power;
         (self.is(names) && min == max && min > 0.0).then_some(min)
+    }
+
+    /// Returns the time from one event to the next and the power, if a timer brings the event with
+    /// these names. The mean time takes the chance into account.
+    pub fn timed(&self, names: [&str; 2]) -> Option<(Range, Range)> {
+        let Range { min, .. } = self.interval;
+        let pause = Range::new(min, 2.0 * self.interval.mean() / self.chance - min);
+        (self.is(names) && self.chance > 0.0).then_some((pause, self.power))
+    }
+
+    /// Wraps a value that the event of a bot decides, with the event as its source.
+    pub fn sourced<T>(&self, bot: &Profile, value: T) -> Sourced<T> {
+        Sourced {
+            value,
+            sources: vec![format!("{}: {}, {}", bot.source, self.trigger, self.effect)],
+            caveats: Vec::new(),
+        }
     }
 
     /// Tells whether only a chance decides when the event comes, or which way it moves a bot.

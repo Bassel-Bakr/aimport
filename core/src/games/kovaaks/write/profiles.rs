@@ -4,7 +4,7 @@ use super::bodies::{self, Role};
 use super::map_data::{Body, Frame};
 use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
-use super::{crouching, dashes, format_number, movement, weapons};
+use super::{abilities, crouching, format_number, movement, weapons};
 use crate::model::profiles::{
     Bot, Character, Directions, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
     weighted_mean,
@@ -113,6 +113,7 @@ fn plain_bot(name: &str) -> Bot {
         pushes: Vec::new(),
         boost: None,
         dash: None,
+        freeze: None,
         approach: None,
         blast: 0.0,
         scores: true,
@@ -280,18 +281,15 @@ pub(super) fn write_bots(
         };
         let mut pairs = bodies::character(&bot.value.character, &role);
         pairs.extend(crouching::character(&bot.value, &mut reasons));
-        let dash = dashes::write(&bot.value, &kind.name, sections, report);
-        pairs.extend(dash.character);
+        let abilities = abilities::write(&bot.value, &kind.name, sections, report);
+        pairs.extend(abilities.character);
         let character = sections.add(&CHARACTER, &kind.name, pairs);
         let patterns = movement::write(&bot.value.patterns, sections, report);
         let mut pairs = settings(&bot.value, &character, &patterns);
-        pairs.extend(dash.bot);
+        pairs.extend(abilities.bot);
         let name = sections.add(&BOT, &kind.name, pairs);
         let target = format!("{}, {}", show(&BOT, &name), show(&CHARACTER, &character));
         report.add_value(&bot, Some(target), &reasons);
-        if let Some(boost) = &bot.value.boost {
-            report.add_value(boost, None, &["it does not push itself up yet"]);
-        }
         new.names.push(name);
         new.bodies.push(Body {
             bot: kind.name.clone(),

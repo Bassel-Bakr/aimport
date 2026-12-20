@@ -1,22 +1,17 @@
 //! Writes the dash of a bot as a movement ability.
 //!
-//! The bot tries its ability in even steps. That only works once the ability has got its charge back,
-//! which starts with the last use, and while the bot wants to. If the times between two dashes are
-//! random, it decides about that at each step by a chance, so the mean time is right. A dash that hits
-//! make is a reaction to damage at once, and the bot never tries it (docs/porting-followup.md, C-046).
+//! The bot tries it like its other abilities (see [`super::abilities`]). If the times between two
+//! dashes are random, it decides about that at each step by a chance, so the mean time is right. A
+//! dash that hits make is a reaction to damage at once, and the bot never tries it
+//! (docs/porting-followup.md, C-046).
 
+use super::abilities::{Timing, Tries};
 use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::DASH;
 use crate::games::kovaaks::profiles::SHORTEST_TRY;
 use crate::model::profiles::{Bot, Dash, Heading, Pattern};
 use crate::report::Report;
-
-/// Time in seconds between two tries of a bot, as most files have it.
-const STEP: f64 = 0.1;
-
-/// What follows the name of the only ability in the list of a character, which has four places.
-const ONLY: &str = ".abilmov;;;";
 
 /// Reason for random times between two dashes.
 const SPREAD: &str = "the times between its dashes are random in another way, with the same mean";
@@ -33,79 +28,61 @@ const AHEAD: &str = "it dashes ahead while it makes a pause";
 /// Reason for a bot that moves on in another direction than that of its dash.
 const STOPS: &str = "it stands still for a moment after a dash";
 
-/// The settings of a bot for its dash.
-#[derive(Debug, Default)]
-pub(super) struct Settings {
-    /// Those of its profile.
-    pub bot: Vec<Pair>,
-    /// Those of its character.
-    pub character: Vec<Pair>,
+/// Returns how often a bot makes its dash by itself, if it does.
+pub(super) fn timing(bot: &Bot) -> Option<Timing> {
+    let dash = &bot.dash.as_ref()?.value;
+    let is_timed = dash.hits.is_none() && can_dash(dash, bot);
+    is_timed.then_some(Timing {
+        pause: dash.pause,
+        waits: dash.waits,
+    })
 }
 
-/// Writes the ability for the dash of a bot with this name, and returns the other settings for it.
+/// Tells whether a bot can make its dash: one to a side needs a direction.
+fn can_dash(dash: &Dash, bot: &Bot) -> bool {
+    !is_side(dash.heading) || bot.has_direction()
+}
+
+/// Writes the ability for the dash of a bot with this name, which tries its abilities like this, and
+/// returns the name of the ability.
 pub(super) fn write(
     bot: &Bot,
     name: &str,
+    tries: Option<Tries>,
     sections: &mut Sections,
     report: &mut Report,
-) -> Settings {
-    let Some(dash) = &bot.dash else {
-        return Settings::default();
-    };
-    if is_side(dash.value.heading) && !bot.has_direction() {
+) -> Option<String> {
+    let dash = bot.dash.as_ref()?;
+    if !can_dash(&dash.value, bot) {
         report.add_value(dash, None, &[NO_SIDES]);
-        return Settings::default();
+        return None;
     }
-    let step = step(&dash.value);
     let speed = bot.character.movement.speed;
-    let mut settings = ability(&dash.value, step, speed);
+    let mut settings = ability(&dash.value, speed);
     if let Some(chance) = dash.value.hits {
         settings.extend(reaction(&dash.value, chance));
+    } else if let (Some(tries), Some(timing)) = (tries, timing(bot)) {
+        settings.extend(tries.charge(timing));
     }
     let name = sections.add(&DASH, name, settings);
     let reasons = Vec::from_iter(losses(&dash.value, bot));
     report.add_value(dash, Some(show(&DASH, &name)), &reasons);
-    if dash.value.hits.is_some() {
-        let only = format!("{name}{ONLY}");
-        return Settings {
-            bot: Vec::new(),
-            character: vec![("AbilityProfileNames", only)],
-        };
-    }
-    let wait = (dash.value.pause.max - dash.value.pause.min) / 2.0;
-    let time = format_number(step);
-    Settings {
-        bot: vec![
-            ("AbilityUseTimer", time.clone()),
-            ("UseAbilityFrequency", format_number(step / (wait + step))),
-            ("UseAbilityFreqMinTime", time.clone()),
-            ("UseAbilityFreqMaxTime", time),
-        ],
-        character: vec![("AbilityProfileNames", format!("{name}{ONLY}"))],
-    }
-}
-
-/// Returns the time between two tries, of which a whole number fits into the shortest time between two
-/// dashes.
-fn step(dash: &Dash) -> f64 {
-    let count = (dash.pause.min / STEP).round().max(1.0);
-    (dash.pause.min / count).max(SHORTEST_TRY)
+    Some(name)
 }
 
 /// Tells whether a dash always leads to the same side.
-fn is_side(heading: Heading) -> bool {
+pub(super) fn is_side(heading: Heading) -> bool {
     matches!(heading, Heading::Left | Heading::Right)
 }
 
 /// Tells whether a dash follows the keys of the bot and not its view.
-fn is_along(heading: Heading) -> bool {
+pub(super) fn is_along(heading: Heading) -> bool {
     heading == Heading::Moving || is_side(heading)
 }
 
-/// Returns the settings of the ability, for a bot with this speed. Its charge is back half a step
-/// before the try that uses it, so that rounded times do not matter. After a dash along its movement,
-/// the bot goes on with its own speed.
-fn ability(dash: &Dash, step: f64, speed: f64) -> Vec<Pair> {
+/// Returns the settings of the ability without its charge, for a bot with this speed. After a dash
+/// along its movement, the bot goes on with its own speed.
+fn ability(dash: &Dash, speed: f64) -> Vec<Pair> {
     let time = dash.time.max(SHORTEST_TRY);
     let dash_speed = dash.way / time;
     let rest = if is_along(dash.heading) {
@@ -118,11 +95,7 @@ fn ability(dash: &Dash, step: f64, speed: f64) -> Vec<Pair> {
     } else {
         1.0
     };
-    let charge = (dash.pause.min - step / 2.0).max(0.0);
-    let charges = f64::from(!dash.waits);
     vec![
-        ("ChargesOnSpawn", format_number(charges)),
-        ("ChargeTimer", format_number(charge)),
         ("AbilityDuration", format_number(time)),
         ("MainVelocity", format_number(direction * dash_speed)),
         (

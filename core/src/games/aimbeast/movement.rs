@@ -28,12 +28,14 @@ mod jumps;
 mod lives;
 mod reactions;
 mod read;
+mod timers;
 mod waiting;
 mod walls;
 
 pub(super) use boosts::losses as boost_losses;
 pub(super) use distances::NewDistance;
 pub(super) use read::read;
+pub(super) use timers::losses as freeze_losses;
 pub(super) use waiting::early_moves;
 pub(super) use walls::{NewTurns, Turns};
 
@@ -143,6 +145,7 @@ pub(super) fn write(
     let main = longest_used(bot, patterns.iter().copied());
     let movement = &bot.character.movement;
     let mut events = Vec::from_iter(boosts::event(bot));
+    events.extend(timers::event(bot));
     events.extend(lives::event(&bot.character, penalty));
     let Some(main) = main.map(|pattern| &pattern.value) else {
         let mut records = events::records(events, reasons);

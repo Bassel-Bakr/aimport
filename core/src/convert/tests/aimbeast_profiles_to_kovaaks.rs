@@ -2837,3 +2837,193 @@ fn odd_maps_are_completed() {
     let floor = low.objects("Default")[0]["location"].clone();
     assert_eq!(floor, "-2000.000000, -2000.000000, -1085.000000");
 }
+
+/// Keys of the first three events of a bot: trigger, effect, whether the interval is random, its
+/// ends, whether the power is random, the chance, and the ends of the power.
+const TIMER_KEYS: [[&str; 9]; 3] = [
+    [
+        "EventTrigger_1",
+        "EventTriggered_1",
+        "EventRandomizeInterval_1?",
+        "EventInterval_1",
+        "EventIntervalMax_1",
+        "EventIsRandomized_1?",
+        "EventChance_1",
+        "EventPowerMin_1",
+        "EventPowerMax_1",
+    ],
+    [
+        "EventTrigger_2",
+        "EventTriggered_2",
+        "EventRandomizeInterval_2?",
+        "EventInterval_2",
+        "EventIntervalMax_2",
+        "EventIsRandomized_2?",
+        "EventChance_2",
+        "EventPowerMin_2",
+        "EventPowerMax_2",
+    ],
+    [
+        "EventTrigger_3",
+        "EventTriggered_3",
+        "EventRandomizeInterval_3?",
+        "EventInterval_3",
+        "EventIntervalMax_3",
+        "EventIsRandomized_3?",
+        "EventChance_3",
+        "EventPowerMin_3",
+        "EventPowerMax_3",
+    ],
+];
+
+/// Returns the records of a bot on the ground with events that its timers start, each with what it
+/// does, the ends of its interval and the ends of its power. Each always comes.
+fn timer_events(events: &[(&'static str, [f32; 2], [f32; 2])]) -> Vec<Named> {
+    let mut records = vec![
+        ("SpawnInAir?", flag(false)),
+        ("GravityScale", number(1.0)),
+        ("EnableEvents?", flag(true)),
+        ("EventsCount", number(events.len() as f32)),
+    ];
+    for (keys, (effect, interval, power)) in TIMER_KEYS.iter().zip(events) {
+        let [
+            trigger,
+            triggered,
+            random_time,
+            least_time,
+            most_time,
+            random,
+            chance,
+            least,
+            most,
+        ] = *keys;
+        records.extend([
+            (trigger, text("TIMER")),
+            (triggered, text(effect)),
+            (random_time, flag(interval[0] < interval[1])),
+            (least_time, number(interval[0])),
+            (most_time, number(interval[1])),
+            (random, flag(power[0] < power[1])),
+            (chance, number(1.0)),
+            (least, number(power[0])),
+            (most, number(power[1])),
+        ]);
+    }
+    records
+}
+
+/// A bot that a timer pushes up gets an ability for that, which it tries in even steps. The charge
+/// keeps the mean time between two pushes, and the first one needs a whole pause.
+#[test]
+fn timer_jumps_become_pushes_up() {
+    for (effect, in_air) in [("JUMP (IN AIR)", true), ("JUMP", false)] {
+        let events = timer_events(&[(effect, [4.0, 5.0], [1200.0, 1200.0])]);
+        let new = convert_strafing(change(moving(&["Slow"]), &events));
+        let names = [("AbilityProfileNames", "A Push.abilmov;;;")];
+        new.assert_profile("Character", "A", &names);
+        let expected = [
+            ("AIUseInAir", in_air.to_string()),
+            ("AIUseOnGround", "true".to_owned()),
+            ("NegateGravityForDuration", "true".to_owned()),
+        ];
+        for (key, value) in expected {
+            assert_eq!(
+                new.get("Movement Ability", "A Push", key),
+                value,
+                "{effect}"
+            );
+        }
+        let expected = [
+            ("UpVelocity", 1200.0),
+            ("MainVelocity", 0.0),
+            ("AbilityDuration", 0.0),
+            ("ChargesOnSpawn", 0.0),
+            ("ChargeTimer", 4.5 - 0.5 - 0.05),
+        ];
+        assert_numbers(&new, "Movement Ability", "A Push", &expected);
+        let expected = [("AbilityUseTimer", 0.1), ("UseAbilityFrequency", 0.1 / 0.6)];
+        assert_numbers(&new, "Bot", "A", &expected);
+        let source = format!("A.bot: TIMER, {effect}");
+        let report = new.report.to_string();
+        assert!(
+            !report.contains("this event is not converted yet"),
+            "{report}"
+        );
+        assert!(report.contains(&source), "{report}");
+    }
+}
+
+/// A bot that a timer stops gets an ability that keeps it in place for the mean time of a stop,
+/// while it still falls.
+#[test]
+fn timer_freezes_become_stops() {
+    let events = timer_events(&[("FREEZE", [2.0, 4.0], [0.2, 0.45])]);
+    let new = convert_strafing(change(moving(&["Slow"]), &events));
+    let names = [("AbilityProfileNames", "A Stop.abilmov;;;")];
+    new.assert_profile("Character", "A", &names);
+    let expected = [
+        ("NegateGravityForDuration", "false"),
+        ("AbilityBlocksMovement", "true"),
+        ("AIUseInAir", "true"),
+        ("AIUseOnGround", "true"),
+    ];
+    new.assert_profile("Movement Ability", "A Stop", &expected);
+    let expected = [
+        ("AbilityDuration", 0.325),
+        ("MainVelocity", 0.0),
+        ("UpVelocity", 0.0),
+        ("ChargeTimer", 3.0 - 1.0 - 0.05),
+    ];
+    assert_numbers(&new, "Movement Ability", "A Stop", &expected);
+    let expected = [("AbilityUseTimer", 0.1), ("UseAbilityFrequency", 0.1 / 1.1)];
+    assert_numbers(&new, "Bot", "A", &expected);
+    let report = new.report.to_string();
+    assert!(
+        !report.contains("this event is not converted yet"),
+        "{report}"
+    );
+    assert!(
+        report.contains("its stops all last as long as their mean"),
+        "{report}"
+    );
+}
+
+/// A bot with a dash, a push up and a stop gets all three abilities. They share the steps of its
+/// tries and the chance that it wants to, which the least random times decide, so each charge keeps
+/// the mean time of its ability.
+#[test]
+fn several_abilities_share_their_tries() {
+    let events = timer_events(&[
+        ("JUMP (IN AIR)", [4.0, 5.0], [1200.0, 1200.0]),
+        ("FREEZE", [2.0, 4.0], [0.3, 0.3]),
+    ]);
+    let new = convert_strafing(blinking(&events));
+    let names = "A.abilmov;A Push.abilmov;A Stop.abilmov;";
+    new.assert_profile("Character", "A", &[("AbilityProfileNames", names)]);
+    assert_numbers(&new, "Movement Ability", "A", &[("ChargeTimer", 2.95)]);
+    assert_numbers(&new, "Movement Ability", "A Push", &[("ChargeTimer", 4.45)]);
+    assert_numbers(&new, "Movement Ability", "A Stop", &[("ChargeTimer", 2.95)]);
+    let expected = [("AbilityUseTimer", 0.1), ("UseAbilityFrequency", 1.0)];
+    assert_numbers(&new, "Bot", "A", &expected);
+    let report = new.report.to_string();
+    assert!(report.contains("the times between its pushes up are random in another way"));
+    assert!(report.contains("the times between its stops are random in another way"));
+}
+
+/// Timer jumps and stops stay events between two files of the same game.
+#[test]
+fn timer_events_stay_the_same() {
+    let events = timer_events(&[
+        ("JUMP (IN AIR)", [4.0, 5.0], [1200.0, 1200.0]),
+        ("FREEZE", [2.0, 4.0], [0.3, 0.3]),
+    ]);
+    let files = [("A.bot", change(moving(&[]), &events))];
+    for (key, expected) in [
+        ("EventTriggered_1", text("JUMP (IN AIR)")),
+        ("EventTriggered_2", text("FREEZE")),
+        ("EventPowerMin_2", number(0.3)),
+        ("EventIntervalMax_2", number(4.0)),
+    ] {
+        assert_eq!(convert_to_itself(&files, &BOT, key), expected, "{key}");
+    }
+}

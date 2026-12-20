@@ -328,6 +328,8 @@ pub struct Bot {
     pub boost: Option<Sourced<Boost>>,
     /// How the bot dashes again and again, if it does.
     pub dash: Option<Sourced<Dash>>,
+    /// How the bot stops again and again, if it does.
+    pub freeze: Option<Sourced<Freeze>>,
     /// Its flight at the player, if it makes one. The bot dies by itself at the end of it.
     pub approach: Option<Approach>,
     /// Damage that the player takes when the bot loses its last health by itself.
@@ -415,6 +417,18 @@ pub struct Dash {
     /// Chance that a hit which leaves the bot alive makes it dash, if only hits do. Then the pause
     /// and the wait do not count.
     pub hits: Option<f64>,
+}
+
+/// A short time in which a bot does not move by itself, again and again, whatever else it does. It
+/// still falls.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Freeze {
+    /// How long it lasts.
+    pub time: Range,
+    /// Time from the start of one to the start of the next one.
+    pub pause: Range,
+    /// Whether the bot waits that long before its first one, each time that it appears.
+    pub waits: bool,
 }
 
 /// Where a dash leads, or a push that a bot gives itself. It is always level.

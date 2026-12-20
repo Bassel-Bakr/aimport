@@ -103,6 +103,7 @@ pub static SCENARIO: Class = Class {
                 "ScorePerKill",
                 "ScorePerBodyHit",
                 "ScorePerHeadshot",
+                "ScorePenaltyPerWeaponReload",
                 "MB_TimeRange_1",
                 "MB_TimeRange_2",
                 "MB_TimeRange_3",

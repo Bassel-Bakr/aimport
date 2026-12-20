@@ -159,6 +159,12 @@
     ]
   },
   {
+    "reason": "the points taken for each reload are not converted yet",
+    "keys": [
+      ["ScorePenaltyPerWeaponReload", "0"]
+    ]
+  },
+  {
     "reason": "aimport does not convert this setting yet",
     "keys": [
       ["DisableThirdPerson?", "true"]

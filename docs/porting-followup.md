@@ -2311,3 +2311,36 @@ once, without a duration: the Reactive Flick scenarios, Inclined Static Tracking
 Valorant Adapt push targets without gravity, or at hits, and Emotional Damage pushes a target with a jetpack. Melee
 hits are lost in 13 scenarios, shots of abilities in 10, for example the "smooth jump weapon" of the Whisphere
 scenarios. Nothing of it was tried in the game.
+
+## C-049: Pushes up and stops by a timer, and several abilities
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L1153-1160, L721, L7856-7861, and docs/aimbeast-decompiled-gaps.md, section 4).
+An event with the trigger TIMER and the effect FREEZE sets the speed of the bot to 0, waits for its power in seconds,
+drawn between both powers with `EventIsRandomized_i?`, and then sets the speed back to `MovementSpeed`. JUMP (IN AIR)
+sets the speed up to its power (`LaunchCharacter` that only replaces Z) if there is room above the bot, and JUMP does so
+only on the ground. The timer starts when the bot appears, so the first event needs a whole interval.
+
+**KovaaKs [read in the code of 3.9.10, not run]** (C-031, C-034). A movement ability with a duration sets the speed to
+`MainVelocity` for that time, so 0 keeps the bot in place, and with `NegateGravityForDuration=false` it still falls. One
+without a duration is one push up by `UpVelocity`, which replaces the speed up with `NegateGravityForDuration`. A
+character lists up to four abilities, separated by `;`. The bot tries each of them at every try, and its wish to use
+them, drawn by `UseAbilityFrequency`, is the same for all.
+
+**Conversion.** A timer push of a bot that falls becomes a push up of the model, and a timer stop becomes a new stop:
+its length, its pause, and whether it waits. With a chance below 1, the pause keeps its shortest time and gets the mean
+of the interval over the chance. Back to KovaaKs, the dash, the push up and the stop each become an ability of the
+character. They share the step of the tries, of which a whole number fits into the shortest pause, and the chance, which
+the least random pause decides. The charge of each ability is its mean pause less the mean wait and half a step, so
+each keeps its mean time. With only a dash, all values stay as they were. A stop lasts its mean time. Between two
+Aimbeast files, a stop stays a TIMER and FREEZE event with its mean time as the power. The new scenario property
+`ScorePenaltyPerWeaponReload` (a float, 0 by default) is known now, and any other value is reported.
+
+**Counts.** 2 Aimbeast scenarios change: ODB MFSI, with a push up at 1200 cm/s every 4 to 5 s and a stop of 0.2 to
+0.45 s every 2 to 4 s, and APEX BOT MID NLT, with a stop. Still lost of the events: speed changes at hits (5 bots) and by
+a timer (2), stops at blinks (4), and events for time and points.
+
+**Lost, and in the report.** Stops of random length all last their mean time, random pauses are random in another way
+with the same mean, and a bot that moves stops at once and not by braking. A push that only comes on the ground comes
+sooner after a landing. Nothing of it was tried in the game.
+
+**Left.** The KovaaKs reader does not read an ability with a duration and no speed as a stop yet.

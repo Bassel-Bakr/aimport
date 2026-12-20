@@ -243,6 +243,9 @@ fn without_helpers<'a>(
         if let Some(dash) = &bot.value.dash {
             report.add_value(dash, None, &[HELPER]);
         }
+        if let Some(freeze) = &bot.value.freeze {
+            report.add_value(freeze, None, &[HELPER]);
+        }
     }
     others
 }
@@ -355,6 +358,10 @@ fn write_bot(
     if let Some(dash) = dash {
         let losses: Vec<_> = blinks::losses(&dash.value, &bot.value).collect();
         report.add_value(dash, Some(target.clone()), &losses);
+    }
+    if let Some(freeze) = &bot.value.freeze {
+        let losses = movement::freeze_losses(&freeze.value);
+        report.add_value(freeze, Some(target.clone()), &losses);
     }
     report.add_value(bot, Some(target), &reasons);
     Ok(name)

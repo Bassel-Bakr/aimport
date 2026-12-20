@@ -75,10 +75,10 @@ A second weapon to choose comes last of all.
 
 Only 7 scenarios are installed, and 5 of them are conversions themselves, so counting says little.
 
-- Not built yet: bots that leap, shoot or push themselves up, and all events but points for a miss. Blinks at hits
-  are converted (C-046).
-- Only close: directions of dashes that are drawn by weights, random ways and times of dashes, and the
-  times at which a jetpack is on.
+- Not built yet: bots that leap or shoot, and all events but points for a miss and pushes up and stops by a timer
+  (C-049). Blinks at hits are converted (C-046).
+- Only close: directions of dashes that are drawn by weights, random ways and times of dashes, pushes up and stops,
+  stops of random length, and the times at which a jetpack is on.
 
 ## What was never tried in a game
 

@@ -455,6 +455,7 @@ impl<'a> Profiles<'a> {
             pushes: self.pushes(profile, &body.value),
             boost: None,
             dash: None,
+            freeze: None,
             approach: None,
             blast: 0.0,
             scores,

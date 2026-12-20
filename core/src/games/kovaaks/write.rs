@@ -13,9 +13,12 @@ use crate::report::{NO_POINTS, Report};
 use profiles::{NAME_ONLY, NewBots};
 use sections::Sections;
 
+mod abilities;
 mod bodies;
+mod boosts;
 mod crouching;
 mod dashes;
+mod freezes;
 mod map_data;
 mod movement;
 mod profiles;
