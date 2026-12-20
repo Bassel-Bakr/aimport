@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::games::recorded::shown;
-use crate::model::profiles::{AirJumps, Crouching, Held, Jumps, Shape, Slowdown};
+use crate::model::profiles::{Crouching, Held, Shape, Slowdown};
 
 /// Half the width of every part of a body with the scale 1.
 const HALF_PART: f64 = 50.0;
@@ -15,9 +15,6 @@ const DAMAGE: f64 = 40.0;
 
 /// Speed of the bots in the tables.
 const SPEED: f64 = 1000.0;
-
-/// Speed up of the jumps that events make in the tables.
-const JUMP: f64 = 700.0;
 
 /// Names of the event that gives a bot its whole speed.
 const WHOLE_SPEED: &str = "ON SPAWN SPEED UP/DOWN";
@@ -182,7 +179,7 @@ fn life_times_are_the_same() {
 /// before, because no new bot has an event that makes it faster.
 #[test]
 fn bots_appear_with_their_whole_speed() {
-    let is_reset = new_events(false, true) == WHOLE_SPEED;
+    let is_reset = new_events(true) == WHOLE_SPEED;
     Table::read("aimbeast/lives").check(&[], 18, |row| {
         let has_event = is_slowed(row) && is_reset;
         let is_faster = row.text("what happened before").contains("doubled");
@@ -193,39 +190,24 @@ fn bots_appear_with_their_whole_speed() {
     });
 }
 
-/// The events of a new bot that jumps in the air and those that give it its whole speed work
-/// together.
+/// The event of a new bot gives it its whole speed. Those that also make it jump in the air are not
+/// written.
 #[test]
-fn events_at_the_start_work_together() {
-    Table::read("aimbeast/second_lives").check(&[], 6, |row| {
+fn bots_start_with_their_whole_speed() {
+    Table::read("aimbeast/second_lives").check(&[], 8, |row| {
         let names = row.text("its events").trim_start_matches('-');
-        let jumps = names.contains("JUMP");
         let slows = row.is_on("the hit that killed it slowed it down");
-        if names != new_events(jumps, slows) {
+        if names != new_events(slows) {
             return Finding::NoRule;
         }
-        let pushes = if jumps { vec![JUMP] } else { Vec::new() };
-        let expected = [vec![row.number("MaxWalkSpeed")], row.numbers("pushes up")];
-        compare(&[vec![SPEED], pushes].concat(), &expected.concat())
+        compare(&[SPEED], &[row.number("MaxWalkSpeed")])
     });
 }
 
-/// Returns the names of the events of a new bot, which may jump in the air, and which hits may slow
-/// down.
-fn new_events(jumps: bool, slows: bool) -> String {
+/// Returns the names of the events of a new bot, which hits may slow down.
+fn new_events(slows: bool) -> String {
     let mut bot = read_bot(moving(), Vec::new()).value;
     bot.character.health = 100.0;
-    if jumps {
-        bot.character.movement.gravity = 1.0;
-        bot.character.movement.air_jumps = Some(AirJumps {
-            count: 3,
-            speed: JUMP / 2.0,
-        });
-        bot.patterns[0].value.jumps = Some(Jumps {
-            interval: Range::new(0.1, 0.1),
-            held: Held::ByChance(0.2),
-        });
-    }
     let mut weapon = read_weapon(Vec::new()).value;
     weapon.damage.body = DAMAGE;
     weapon.slowdown = slows.then_some(Slowdown::Steady {

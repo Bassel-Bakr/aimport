@@ -42,7 +42,7 @@ const SLOTS: [[&str; 9]; 5] = [slot!("1"), slot!("2"), slot!("3"), slot!("4"), s
 const TOO_MANY: &str = "hits do not turn it around between ahead and back, because an Aimbeast \
                         bot has at most 5 events";
 
-/// Returns the records of the events of a bot. It may need two for its jumps and its pushes up, two
+/// Returns the records of the events of a bot. It may need two for its pushes up and its jumps, two
 /// to wait for a hit or one for its whole speed, and two to turn around at hits. The last one of all
 /// these, which turns it around between ahead and back, is left out if there is no place for it.
 pub(super) fn records(

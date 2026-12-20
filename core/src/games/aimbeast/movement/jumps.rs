@@ -88,6 +88,14 @@ const LANDING: &str = "it does not jump at once when it lands with its jump key 
 const NO_JETPACK: &str =
     "it loses its jetpack, because Aimbeast needs one for this many jumps in the air";
 
+/// Reason for a bot whose key is never up, so that only one that stands on the ground at once can
+/// jump.
+const NEVER: &str = "it never jumps, not even once if it stands on the ground where it appears";
+
+/// Reason for a bot whose jetpack has to make its jumps in the air, also while it falls for the first
+/// time.
+const BEFORE_LANDING: &str = "it can already jump in the air before it has landed once";
+
 /// Reason for a bot whose jetpack makes all its jumps equally fast.
 const ONE_JUMP: &str = "its jumps off the ground are as fast as those in the air";
 
@@ -151,8 +159,8 @@ pub(super) fn bot_records(
     let way = Way::new(movement);
     let air_control = Steering::of_bot(bot).air_control;
     let records = match (way, jumps) {
-        (Way::Tries, _) => try_records(jumps, bot, events),
-        (Way::Key(speed), Some(jumps)) => key_records(speed, jumps, air_control, events),
+        (Way::Tries, _) => try_records(bot, events),
+        (Way::Key(speed), Some(jumps)) => key_records(speed, jumps, air_control),
         (Way::Jetpack(it), Some(jumps)) => jetpack_records(it, jumps, air_control),
         (_, None) => return Vec::new(),
     };
@@ -170,9 +178,16 @@ fn losses(
     let is_jetpack = matches!(way, Way::Jetpack(_));
     let has_air_jumps = movement.air_jumps.is_some();
     let in_turns = jumps.is_some_and(|jumps| matches!(jumps.held, Held::InTurns { .. }));
+    let never_up = jumps.is_some_and(|jumps| jumps.held == Held::ByChance(1.0));
+    let falls = !movement.floats();
     let found = [
         (is_key && movement.jetpack.is_some(), NO_JETPACK),
         (is_key && way != Way::Key(movement.jump_speed), ONE_JUMP),
+        (is_key && falls, BEFORE_LANDING),
+        (
+            way == Way::Tries && never_up && falls && !movement.keeps_jumping,
+            NEVER,
+        ),
         (
             !is_jetpack && (has_air_jumps || in_turns) && movement.keeps_jumping,
             LANDING,
@@ -186,20 +201,14 @@ fn losses(
 }
 
 /// Returns the records of a bot that jumps with its movement profile. That one first waits,
-/// and only knows jumps of a single speed, so events do the rest. A bot that never lets go of
-/// its key only jumps when it appears. If its jumps stand for pushes up, the faster of both decides
-/// the speed off the ground.
-fn try_records(jumps: Option<Jumps>, bot: &Bot, events: &mut Vec<NewEvent>) -> Vec<NamedValue> {
+/// and only knows jumps of a single speed, so an event gives those off the ground another one. If they
+/// stand for pushes up, the faster of both decides.
+fn try_records(bot: &Bot, events: &mut Vec<NewEvent>) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
     let boost = boosts::jumped(bot).map_or(0.0, |boost| boost.speed);
     let start = movement.jump_speed.max(boost);
     let air = movement.air_jumps;
     let speed = air.map_or(movement.jump_speed, |air| air.speed);
-    let never_up = |held| held == Held::ByChance(1.0) && !movement.keeps_jumping;
-    let starts = |held: &Held| (air.is_some() || never_up(*held)) && !movement.floats();
-    if let Some(held) = jumps.map(|jumps| jumps.held).filter(starts) {
-        events.push(jump(ON_SPAWN, first_chance(held), speed));
-    }
     if speed != start {
         events.push(jump(ON_JUMP, 1.0, start));
     }
@@ -384,12 +393,7 @@ fn jetpack_records(jetpack: Jetpack, jumps: Jumps, air_control: f64) -> Vec<Name
 
 /// Returns the records of a jetpack without force that stands for the jump key. The bot
 /// jumps each time it starts, and the key is held for as long as it is on.
-fn key_records(
-    speed: f64,
-    jumps: Jumps,
-    air_control: f64,
-    events: &mut Vec<NewEvent>,
-) -> Vec<NamedValue> {
+fn key_records(speed: f64, jumps: Jumps, air_control: f64) -> Vec<NamedValue> {
     let [min, max] = [jumps.interval.min, jumps.interval.max].map(|it| it.max(SHORTEST_JUMP));
     let interval = Range::new(min, max);
     let jetpack = Jetpack {
@@ -406,7 +410,6 @@ fn key_records(
         ("JetpackActivationDelayAfterJumpMin", number(0.0)),
         ("JetpackActivationDelayAfterJumpMax", number(0.0)),
     ]);
-    events.push(jump(ON_SPAWN, first_chance(jumps.held), speed));
     records
 }
 

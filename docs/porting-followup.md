@@ -807,7 +807,7 @@ normal jump in the air:
   independent, so `JumpChance = 3p(1-p)` and three times the interval give the same mean and spread of
   the time between two jumps. This holds for bots that keep their profile; see C-023 for the others.
   `JumpTimerMax` only counts from `GameVersion` 2.1 of the `.lmp` on.
-- The event `JUMP (IN AIR)`, for the first jump of a target that appears in the air (`ON SPAWN`).
+- The event `JUMP (IN AIR)`. The converter only uses it for pushes (C-034), never when a bot appears.
 
 The same rule of 3 fits jumps from the ground. `CanPogoJump` is the exception: a held key then jumps at
 each landing, so `p` stays as it is, and the time is `1 - p` of the interval. No time is shorter than
@@ -816,9 +816,11 @@ each landing, so `p` stays as it is, and the time is `1 - p` of the interval. No
 **Simulated.** The largest gap between the distributions of the height is 0.002 for VT Pasu
 Intermediate S5 (first way), and 0.005 and 0.049 for the two most common sets with a limit.
 
-The converter does all of this, and reads it back. It writes `ON SPAWN` for every bot with jumps in the
-air, because KovaaKs also decides at once, and `ON JUMP` with `JUMP` if jumps from the ground have
-another speed. The `.lmp` keeps `GameVersion` 1.8, so `JumpTimerMax` is not written. In 249 scenarios,
+The converter does all of this, and reads it back. It writes `ON JUMP` with `JUMP` if jumps from the
+ground have another speed. It writes no jump for `ON SPAWN`: KovaaKs puts a new body its own height above
+the place where it appears, and a body has no jumps in the air before it first lands (see below). Of 975
+jumping bots, 925 appear in the air. Until 2026-12-20, the converter wrote such a jump, so 172 installed
+bots jumped once too often. The `.lmp` keeps `GameVersion` 1.8, so `JumpTimerMax` is not written. In 249 scenarios,
 targets only jump from the ground. Their simulated jumps per second are 1.4% off in the median, and 37%
 in the worst of them (Smooth Tracking), where a landing and the next try rarely meet.
 
