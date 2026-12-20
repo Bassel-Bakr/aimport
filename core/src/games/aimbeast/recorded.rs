@@ -9,7 +9,7 @@ use super::bots::read::{Entry, ReadBots, Rules, read_all};
 use super::characters::{self, Stances};
 use super::files::{Files, Profile};
 use super::format::Value;
-use super::parts::{NamedValue, encode, number, text};
+use super::parts::{NamedValue, encode, number, scenario_text, text};
 use super::presets::{BOT_RECORDS, Preset};
 use super::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
 use crate::convert::Effort;
@@ -39,7 +39,7 @@ fn record(class: &Class, name: &'static str, cell: &str) -> NamedValue {
         Some(Kind::Bool) => Value::Bool(["yes", "1"].contains(&cell)),
         Some(Kind::Int) => Value::Int(cell.parse().expect("the cell is a whole number")),
         Some(Kind::Float) => number(cell.parse().expect("the cell is a number")),
-        _ => text(cell),
+        _ => scenario_text(cell),
     };
     (name, value)
 }

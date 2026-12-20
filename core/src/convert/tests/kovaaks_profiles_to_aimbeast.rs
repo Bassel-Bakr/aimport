@@ -176,12 +176,12 @@ fn float(number: f32) -> Value {
 }
 
 /// Builds a text value.
-fn text(text: &str) -> Value {
+fn text(text: &'static str) -> Value {
     Value::Str(text.into())
 }
 
 /// Builds a value with several texts.
-fn texts(texts: &[&str]) -> Value {
+fn texts(texts: &[&'static str]) -> Value {
     Value::Strs(texts.iter().map(|text| (*text).into()).collect())
 }
 
@@ -3199,7 +3199,7 @@ const RANDOM_TURNS: &str = "it changes direction at random hits, without a delay
 /// Asserts the only event of the common bot: it turns around by this chance when it is hit. An
 /// empty effect stands for a bot without events.
 #[track_caller]
-fn assert_turns(files: &Files, effect: &str, chance: f32, case: &str) {
+fn assert_turns(files: &Files, effect: &'static str, chance: f32, case: &str) {
     let has_event = !effect.is_empty();
     files.assert_records("Box - A.bot", &[("EnableEvents?", flag(has_event))]);
     if has_event {
@@ -3495,7 +3495,7 @@ const EARLY: &str = "it also jumps or flies up and down before the first hit";
 
 /// Asserts the names of all events of the common bot in their order.
 #[track_caller]
-fn assert_events(files: &Files, expected: &[[&str; 2]]) {
+fn assert_events(files: &Files, expected: &[[&'static str; 2]]) {
     let has_events = [("EnableEvents?", flag(!expected.is_empty()))];
     files.assert_records("Box - A.bot", &has_events);
     for (number, [trigger, effect]) in (1..).zip(expected) {

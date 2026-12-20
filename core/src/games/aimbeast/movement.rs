@@ -5,7 +5,7 @@ use std::error::Error;
 
 use super::bots::Shots;
 use super::format::Value;
-use super::parts::{NamedValue, Parts, number, text};
+use super::parts::{NamedValue, Parts, number, scenario_text, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
 use crate::model::Sourced;
@@ -163,7 +163,7 @@ pub(super) fn write(
         }
         reasons.extend(reactions::loss(&pattern.value, shots));
         report.add_value(pattern, Some(target), &reasons);
-        records.push((profile, text(&name)));
+        records.push((profile, scenario_text(&name)));
         records.push((weight, number(pattern.value.weight)));
         if let Some(time) = pattern.value.time {
             records.extend([

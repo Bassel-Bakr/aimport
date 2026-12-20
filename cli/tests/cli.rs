@@ -81,7 +81,7 @@ fn scen_file() -> Vec<u8> {
             value: TagValue::Float(0.5),
         }]],
     };
-    let record = |name: &str, value| Record {
+    let record = |name: &'static str, value| Record {
         name: name.into(),
         value,
     };

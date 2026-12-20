@@ -333,7 +333,7 @@ fn moves(timer: f64, time: f64, answers: impl IntoIterator<Item = bool>) -> Vec<
 /// Reads how a bot of some type crouches with these settings.
 fn crouching(kind: &str, can: bool, [timer, time, chance]: [f64; 3]) -> Option<Crouching> {
     let mut bot = moving();
-    bot.push(("BotType", text(kind)));
+    bot.push(("BotType", scenario_text(kind)));
     let mut profile = vec![
         ("CanCrouch?", Value::Bool(can)),
         ("CrouchTimer", number(timer)),

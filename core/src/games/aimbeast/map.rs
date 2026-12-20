@@ -329,11 +329,11 @@ fn report_surfaces(geometry: &Sourced<Map>, changes: &Changes, report: &mut Repo
 
 /// Returns the path of a block's class.
 fn class(kind: &str) -> FString {
-    FString::from(format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C").as_str())
+    FString::new(&format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C"))
 }
 
 /// Builds a field of a transform.
-fn field(name: &str, value: TagValue) -> Tag {
+fn field(name: &'static str, value: TagValue) -> Tag {
     Tag {
         name: name.into(),
         array_index: 0,

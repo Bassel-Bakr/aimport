@@ -8,7 +8,9 @@ use super::*;
 use crate::convert::Effort;
 use crate::games::FileName;
 use crate::games::aimbeast::Aimbeast;
-use crate::games::aimbeast::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
+use crate::games::aimbeast::format::{
+    Container, FString, SaveObject, StructArray, Tag, TagValue, Value,
+};
 use crate::games::aimbeast::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
 use crate::games::kovaaks::format::{Document, Line, Map};
 
@@ -1178,7 +1180,7 @@ const BLINK_WAYS: [&str; 8] = [
 ];
 
 /// Returns the records of the event with a number, which makes a bot jump.
-fn jump_event(number: usize, names: [&str; 2], chance: f32, power: f32) -> Vec<Named> {
+fn jump_event(number: usize, names: [&'static str; 2], chance: f32, power: f32) -> Vec<Named> {
     const KEYS: [[&str; 6]; 2] = [
         [
             "EventTrigger_1",
@@ -1209,7 +1211,7 @@ fn jump_event(number: usize, names: [&str; 2], chance: f32, power: f32) -> Vec<N
 }
 
 /// Returns the records of all events of a bot.
-fn jump_events(events: &[([&str; 2], f32, f32)]) -> Vec<Named> {
+fn jump_events(events: &[([&'static str; 2], f32, f32)]) -> Vec<Named> {
     let count = events.len() as f32;
     let mut records = vec![
         ("EnableEvents?", flag(true)),
@@ -2433,7 +2435,7 @@ fn kept_directions_stay_the_same() {
 /// once.
 #[test]
 fn spawn_delay_is_the_bots_own() {
-    let delay = |system: &str| {
+    let delay = |system: &'static str| {
         let rules = [
             ("SpawningSystem", text(system)),
             ("CustomSpawnDelay?", flag(true)),
@@ -2550,11 +2552,10 @@ const QUARTER: [f32; 4] = [0.0, 0.0, 0.707_106_77, 0.707_106_77];
 
 /// Builds both records for some blocks.
 fn blocks([kinds, places]: [&'static str; 2], blocks: &[Block]) -> Vec<Named> {
-    let classes = blocks.iter().map(|(kind, ..)| {
-        let path = format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C");
-        path.as_str().into()
-    });
-    let tag = |name: &str, value| Tag {
+    let classes = blocks
+        .iter()
+        .map(|(kind, ..)| FString::new(&format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C")));
+    let tag = |name: &'static str, value| Tag {
         name: name.into(),
         array_index: 0,
         value,

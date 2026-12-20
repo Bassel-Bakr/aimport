@@ -1,8 +1,7 @@
 //! Reads the JSON maps of KovaaKs (docs/kovaaks-sce-format.md, section 5).
 
-use serde_json::Value;
-
 use super::meshes::{LENGTH, is_simplified, parts};
+use super::value::Value;
 use super::{Layout, Place, Teams};
 use crate::model::map::{Area, Surface};
 use crate::model::mesh::{Part, Placement};
@@ -35,7 +34,7 @@ pub(super) fn read(text: &str) -> Layout {
         layout.add_caveat("the map cannot be read, so nothing of it is kept");
         return layout;
     };
-    for object in items(&map["objects"]) {
+    for object in map["objects"].items() {
         let name = object["name"].as_str().unwrap_or("object without a name");
         let result = match object["type"].as_str() {
             Some("brush") => add_brush(object, name, &mut layout),
@@ -53,20 +52,18 @@ pub(super) fn read(text: &str) -> Layout {
     layout
 }
 
-/// Returns the items of a list, or none if it is something else.
-fn items(list: &Value) -> impl Iterator<Item = &Value> {
-    list.as_array().into_iter().flatten()
-}
-
 /// Tells whether an object for decoration stops something.
 fn stops_something(object: &Value) -> bool {
     let key = "EnableCollision";
-    object[key] == true || *property(object, key) == true
+    [&object[key], property(object, key)]
+        .iter()
+        .any(|value| value.as_bool() == Some(true))
 }
 
 /// Returns the value of a property, or null if there is none.
-fn property<'a>(object: &'a Value, name: &str) -> &'a Value {
-    let property = items(&object["properties"]).find(|property| property["name"] == name);
+fn property<'a>(object: &'a Value, name: &str) -> &'a Value<'a> {
+    let mut properties = object["properties"].items().iter();
+    let property = properties.find(|property| property["name"].as_str() == Some(name));
     property.map_or(&Value::Null, |property| &property["value"])
 }
 
@@ -117,7 +114,8 @@ fn add_brush(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'st
 /// Reads a cube of which corners are cut off. Its corners are divided by the
 /// scale of the map, so the longest side must become 1 again.
 fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
-    let vertices = items(sections).flat_map(|section| items(&section["vertices"]));
+    let vertices = sections.items().iter();
+    let vertices = vertices.flat_map(|section| section["vertices"].items());
     let mut corners: Vec<Point> = Vec::new();
     for vertex in vertices {
         let corner = vector(&vertex["location"]).ok_or(UNUSABLE)?;

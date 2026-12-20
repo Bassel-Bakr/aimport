@@ -76,17 +76,23 @@ impl Container {
     /// Compresses the payload into a save file. The compressed bytes differ
     /// from the game's own, but decompress to the same payload.
     pub fn write(&self) -> io::Result<Vec<u8>> {
-        let mut file = Vec::new();
+        let mut file = Writer(Vec::with_capacity(self.payload.len() / 4 + 128));
         for chunk in self.payload.chunks(self.chunk_size.get()) {
-            let stream = deflate(chunk)?;
-            let sizes = [stream.len() as u64, chunk.len() as u64];
-            let header = [MAGIC, self.chunk_size.get() as u64];
-            for field in header.into_iter().chain(sizes).chain(sizes) {
-                file.extend(field.to_le_bytes());
+            file.put(MAGIC.to_le_bytes());
+            file.put((self.chunk_size.get() as u64).to_le_bytes());
+            let sizes = file.gap::<32>();
+            let start = file.0.len();
+            deflate(chunk, &mut file.0)?;
+            let compressed = (file.0.len() - start) as u64;
+            for (index, size) in [compressed, chunk.len() as u64]
+                .repeat(2)
+                .iter()
+                .enumerate()
+            {
+                file.fill(sizes + 8 * index, size.to_le_bytes());
             }
-            file.extend(stream);
         }
-        Ok(file)
+        Ok(file.0)
     }
 }
 
@@ -97,19 +103,16 @@ thread_local! {
         RefCell::new(Compress::new(Compression::default(), true));
 }
 
-/// Compresses bytes into one zlib stream.
-fn deflate(bytes: &[u8]) -> io::Result<Vec<u8>> {
+/// Compresses bytes into one zlib stream at the end of a file.
+fn deflate(bytes: &[u8], file: &mut Vec<u8>) -> io::Result<()> {
     COMPRESSOR.with_borrow_mut(|compressor| {
         compressor.reset();
-        let mut stream = Vec::with_capacity(bytes.len() / 4 + 64);
         let mut rest = bytes;
-        while compressor.compress_vec(rest, &mut stream, FlushCompress::Finish)?
-            != Status::StreamEnd
-        {
+        while compressor.compress_vec(rest, file, FlushCompress::Finish)? != Status::StreamEnd {
             rest = &bytes[compressor.total_in() as usize..];
-            stream.reserve(stream.len());
+            file.reserve(file.len().max(64));
         }
-        Ok(stream)
+        Ok(())
     })
 }
 
@@ -163,19 +166,18 @@ impl SaveObject {
     /// Encodes the payload. It fails only if a part is too long for its size
     /// field.
     pub fn encode(&self) -> Result<Vec<u8>, Problem> {
-        let mut records = Writer::default();
-        let records_offset = self.header.encoded_size()?;
-        for record in &self.records {
-            records.record(record, records_offset)?;
-        }
-        let size = records_offset + records.0.len() + 4;
         let mut writer = Writer::default();
-        writer.length(size - 4)?;
+        let size = writer.gap::<4>();
+        let start = writer.0.len();
         writer.save_header(&self.header)?;
-        writer.put((size as u64 - 8).to_le_bytes());
+        let long_size = writer.gap::<8>();
         writer.put((self.records.len() as u64).to_le_bytes());
-        writer.put(records.0);
+        for record in &self.records {
+            writer.record(record)?;
+        }
         writer.put([0; 4]);
+        writer.fill_size(size, start)?;
+        writer.fill(long_size, (writer.0.len() as u64 - 8).to_le_bytes());
         Ok(writer.0)
     }
 }
@@ -220,15 +222,6 @@ impl Default for SaveHeader {
             unknown_1: 1,
             class_path: SCENARIO.path.into(),
         }
-    }
-}
-
-impl SaveHeader {
-    /// Returns the size of the whole payload header, with its derived fields.
-    fn encoded_size(&self) -> Result<usize, Problem> {
-        let mut writer = Writer::default();
-        writer.save_header(self)?;
-        Ok(writer.0.len() + 4 + 8 + 8)
     }
 }
 
@@ -324,8 +317,11 @@ pub enum TagValue {
 
 /// An Unreal Engine string exactly as stored: its units include the closing
 /// zero, and an empty string may have no units at all.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Eq)]
 pub enum FString {
+    /// ASCII text of this program, which is not empty and has no closing zero. Files are never read
+    /// into it.
+    Known(&'static str),
     /// One byte per character.
     Narrow(Vec<u8>),
     /// UTF-16 units.
@@ -333,10 +329,22 @@ pub enum FString {
 }
 
 impl FString {
+    /// Stores text the way the engine does: ASCII as bytes, the rest as UTF-16.
+    pub fn new(text: &str) -> Self {
+        if text.is_empty() {
+            Self::Narrow(Vec::new())
+        } else if text.is_ascii() {
+            Self::Narrow([text.as_bytes(), &[0]].concat())
+        } else {
+            Self::Wide(text.encode_utf16().chain([0]).collect())
+        }
+    }
+
     /// Returns the text of a narrow ASCII string, which all known names are,
     /// and an empty text for any other string.
     fn known_name(&self) -> &str {
         match self {
+            Self::Known(text) => text,
             Self::Narrow(bytes) => bytes
                 .strip_suffix(b"\0")
                 .filter(|text| text.is_ascii())
@@ -347,15 +355,28 @@ impl FString {
     }
 }
 
-impl From<&str> for FString {
-    /// Stores text the way the engine does: ASCII as bytes, the rest as UTF-16.
-    fn from(text: &str) -> Self {
-        if text.is_empty() {
-            Self::Narrow(Vec::new())
-        } else if text.is_ascii() {
-            Self::Narrow(text.bytes().chain([0]).collect())
+impl From<&'static str> for FString {
+    /// Stores text of this program, without a copy if it is ASCII.
+    fn from(text: &'static str) -> Self {
+        if text.is_empty() || !text.is_ascii() {
+            Self::new(text)
         } else {
-            Self::Wide(text.encode_utf16().chain([0]).collect())
+            Self::Known(text)
+        }
+    }
+}
+
+impl PartialEq for FString {
+    /// Compares what is stored in a file.
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Known(text), Self::Known(other)) => text == other,
+            (Self::Narrow(bytes), Self::Narrow(other)) => bytes == other,
+            (Self::Wide(units), Self::Wide(other)) => units == other,
+            (Self::Known(text), Self::Narrow(bytes)) | (Self::Narrow(bytes), Self::Known(text)) => {
+                bytes.strip_suffix(b"\0") == Some(text.as_bytes())
+            }
+            _ => false,
         }
     }
 }
@@ -364,6 +385,7 @@ impl fmt::Display for FString {
     /// Writes the text without its closing zero.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text: String = match self {
+            Self::Known(text) => return f.write_str(text),
             Self::Narrow(bytes) => bytes.iter().copied().map(char::from).collect(),
             Self::Wide(units) => String::from_utf16_lossy(units),
         };
@@ -778,6 +800,7 @@ impl Writer {
     /// Appends a string.
     fn string(&mut self, string: &FString) -> Result<(), Problem> {
         match string {
+            FString::Known(text) => self.text(text)?,
             FString::Narrow(bytes) => {
                 self.length(bytes.len())?;
                 self.put(bytes);
@@ -794,7 +817,7 @@ impl Writer {
     /// Appends text as a string.
     fn text(&mut self, text: &str) -> Result<(), Problem> {
         if text.is_empty() || !text.is_ascii() {
-            return self.string(&text.into());
+            return self.string(&FString::new(text));
         }
         self.length(text.len() + 1)?;
         self.put(text);
@@ -844,12 +867,12 @@ impl Writer {
         self.string(&header.class_path)
     }
 
-    /// Appends one property. `start` is the payload offset of this writer.
-    fn record(&mut self, record: &Record, start: usize) -> Result<(), Problem> {
+    /// Appends one property.
+    fn record(&mut self, record: &Record) -> Result<(), Problem> {
         self.string(&record.name)?;
         let end = self.gap::<8>();
         self.value(&record.value)?;
-        let last = start + self.0.len() - 4;
+        let last = self.0.len() - 4;
         self.fill(end, (last as u64).to_le_bytes());
         Ok(())
     }
@@ -975,7 +998,7 @@ mod tests {
     use crate::games::aimbeast::schema::{CLASSES, MAP, MOVEMENT, WEAPON};
 
     /// Builds a property.
-    fn record(name: &str, value: Value) -> Record {
+    fn record(name: &'static str, value: Value) -> Record {
         Record {
             name: name.into(),
             value,
@@ -983,7 +1006,7 @@ mod tests {
     }
 
     /// Builds a struct field.
-    fn tag(name: &str, value: TagValue) -> Tag {
+    fn tag(name: &'static str, value: TagValue) -> Tag {
         Tag {
             name: name.into(),
             array_index: 0,
@@ -992,7 +1015,7 @@ mod tests {
     }
 
     /// Builds a struct array.
-    fn structs(name: &str, elements: Vec<Vec<Tag>>) -> StructArray {
+    fn structs(name: &'static str, elements: Vec<Vec<Tag>>) -> StructArray {
         StructArray {
             name: name.into(),
             array_index: 0,
@@ -1166,6 +1189,29 @@ mod tests {
         }
         assert_eq!(FString::Narrow(b"caf\xe9\0".to_vec()).to_string(), "café");
         assert_eq!(FString::from("Zażółć").to_string(), "Zażółć");
+    }
+
+    /// Text of the program is equal to the same text from a file, and to nothing else.
+    #[test]
+    fn known_text_is_like_stored_text() {
+        for text in ["", "Map", "Zażółć"] {
+            let [known, stored] = [FString::from(text), FString::new(text)];
+            assert_eq!(known, stored);
+            assert_eq!(stored, known);
+            assert_eq!(known.to_string(), text);
+            assert_eq!(known.known_name(), stored.known_name());
+        }
+        let known = FString::from("Map");
+        assert_eq!(known, FString::Known("Map"));
+        for other in [
+            FString::Known("map"),
+            FString::Narrow(b"Map".to_vec()),
+            FString::Narrow(b"Maps\0".to_vec()),
+            FString::Wide(vec![0x4d, 0x61, 0x70, 0]),
+        ] {
+            assert_ne!(known, other);
+            assert_ne!(other, known);
+        }
     }
 
     /// A payload cut anywhere is a problem.
@@ -1377,7 +1423,8 @@ mod tests {
     /// A compressed stream must be complete and fill its record.
     #[test]
     fn inflate_checks_the_whole_stream() {
-        let stream = deflate(b"0123456789").expect("bytes can be compressed");
+        let mut stream = Vec::new();
+        deflate(b"0123456789", &mut stream).expect("bytes can be compressed");
         assert_eq!(inflate(&stream, 10), Ok(b"0123456789".to_vec()));
         assert!(inflate(&stream, 9).is_err());
         assert!(inflate(&stream, 11).is_err());

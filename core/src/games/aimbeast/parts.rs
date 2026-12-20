@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use super::format::{Container, Record, SaveHeader, SaveObject, StructArray, Value};
+use super::format::{Container, FString, Record, SaveHeader, SaveObject, StructArray, Value};
 use super::presets::Preset;
 use super::schema::Class;
 use crate::games::Part;
@@ -17,9 +17,14 @@ const PROFILE_CHARACTERS: usize = 80;
 /// A record's name and value.
 pub(super) type NamedValue = (&'static str, Value);
 
-/// Builds a text value.
-pub(super) fn text(text: &str) -> Value {
+/// Builds a value from text of this program.
+pub(super) fn text(text: &'static str) -> Value {
     Value::Str(text.into())
+}
+
+/// Builds a value from text that a scenario has.
+pub(super) fn scenario_text(text: &str) -> Value {
+    Value::Str(FString::new(text))
 }
 
 /// Builds a number value. One that is too large becomes the largest.

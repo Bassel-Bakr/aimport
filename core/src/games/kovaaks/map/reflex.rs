@@ -54,6 +54,7 @@ struct Entity {
 pub(super) fn read(text: &str) -> Layout {
     let mut is_global = false;
     let mut blocks: Vec<Block> = Vec::new();
+    let mut words = Vec::new();
     for line in text.lines().filter(|line| !line.trim().is_empty()) {
         let depth = line.len() - line.trim_start_matches('\t').len();
         match (depth, blocks.last_mut()) {
@@ -62,7 +63,11 @@ pub(super) fn read(text: &str) -> Layout {
                 blocks.push(Block::Hidden);
             }
             (1, _) if is_global => blocks.push(Block::new(line)),
-            (_, Some(block)) => block.read(line),
+            (_, Some(block)) => {
+                words.clear();
+                words.extend(line.split_whitespace().take(MOST_WORDS));
+                block.read(&words);
+            }
             (_, None) => {}
         }
     }
@@ -96,11 +101,10 @@ impl Block {
     }
 
     /// Reads a line of the block.
-    fn read(&mut self, line: &str) {
-        let words: Vec<_> = line.split_whitespace().take(MOST_WORDS).collect();
+    fn read(&mut self, words: &[&str]) {
         match self {
-            Self::Brush(brush) => brush.read(&words),
-            Self::Entity(entity) => entity.read(&words),
+            Self::Brush(brush) => brush.read(words),
+            Self::Entity(entity) => entity.read(words),
             Self::Hidden => {}
         }
     }

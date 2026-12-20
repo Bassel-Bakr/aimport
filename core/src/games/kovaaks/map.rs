@@ -18,6 +18,7 @@ use crate::settings::{Settings, parse_number, shorten};
 pub(super) mod json;
 pub(super) mod meshes;
 mod reflex;
+mod value;
 
 /// The map's section, as a report shows it.
 const MAP_DATA: &str = "[Map Data]";

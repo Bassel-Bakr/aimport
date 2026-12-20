@@ -11,7 +11,7 @@ use super::bots::{self, NewBots};
 use super::characters;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
 use super::map::{self, MARKER, NewMap};
-use super::parts::{NamedValue, Parts, encode, number, text};
+use super::parts::{NamedValue, Parts, encode, number, scenario_text, text};
 use super::schema::SCENARIO;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
 use crate::convert::Effort;
@@ -150,7 +150,7 @@ fn session_records(
     vec![
         ("ScenarioType", text("CLICKING")),
         ("Difficulty", text("MEDIUM")),
-        ("CharacterProfile", text(character)),
+        ("CharacterProfile", scenario_text(character)),
         ("TimeScale", Value::Float(time_scale)),
         ("GravityMultiplier", Value::Float(1.0)),
         ("OnlyHeadshot?", Value::Bool(only_headshots)),
@@ -158,7 +158,7 @@ fn session_records(
         ("TimeLimit", Value::Float(time_limit)),
         ("KillLimit?", Value::Bool(kill_limit.is_some())),
         ("KillLimit", Value::Float(kill_limit.unwrap_or(50.0))),
-        ("Map", text(&map.name)),
+        ("Map", scenario_text(&map.name)),
         ("MapScale", Value::Float(1.0)),
     ]
 }
@@ -197,7 +197,7 @@ fn report_kill_limit(model: &Model, report: &mut Report) -> Option<f32> {
 
 /// Builds the records that name the bots.
 fn bot_records(bots: &NewBots) -> Vec<NamedValue> {
-    let names = bots.names.iter().map(|name| FString::from(name.as_str()));
+    let names = bots.names.iter().map(|name| FString::new(name));
     vec![
         ("Bots", Value::Strs(names.collect())),
         ("BotsWeight", Value::Floats(bots.weights.clone())),
@@ -613,7 +613,7 @@ fn convert_player_lives(lives: &Sourced<Option<f64>>, report: &mut Report) -> &'
 }
 
 /// Builds a struct field.
-fn tag(name: &str, value: TagValue) -> Tag {
+fn tag(name: &'static str, value: TagValue) -> Tag {
     Tag {
         name: name.into(),
         array_index: 0,
@@ -622,7 +622,7 @@ fn tag(name: &str, value: TagValue) -> Tag {
 }
 
 /// Builds an event that takes points away when it is triggered.
-fn event(trigger: &str, penalty: i32) -> Vec<Tag> {
+fn event(trigger: &'static str, penalty: i32) -> Vec<Tag> {
     let name = "EventsTriggered_28_DCCD4E0D455ADCBC8C04BCB937CC5FB6";
     let effects = StructArray {
         name: name.into(),

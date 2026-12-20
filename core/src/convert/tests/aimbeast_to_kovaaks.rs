@@ -4,7 +4,7 @@ use super::*;
 use crate::convert::Effort;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{
-    Container, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
+    Container, FString, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
 };
 use crate::games::aimbeast::schema::{Class, SCENARIO};
 use crate::games::kovaaks::Kovaaks;
@@ -15,7 +15,7 @@ use crate::games::{FindFile, find_nothing};
 pub(super) type Named = (&'static str, Value);
 
 /// Builds a text value.
-pub(super) fn text(text: &str) -> Value {
+pub(super) fn text(text: &'static str) -> Value {
     Value::Str(text.into())
 }
 
@@ -99,9 +99,9 @@ pub(super) fn value<'a>(document: &'a Document, name: &str) -> &'a str {
 }
 
 /// Builds an event with two effects, of which only the first one is active.
-fn event(trigger: &str, chance: f32, effect: &str, amount: i32) -> Vec<Tag> {
+fn event(trigger: &'static str, chance: f32, effect: &'static str, amount: i32) -> Vec<Tag> {
     let tag = |name: &str, value| Tag {
-        name: format!("{name}_1_ABC").as_str().into(),
+        name: FString::new(&format!("{name}_1_ABC")),
         array_index: 0,
         value,
     };
