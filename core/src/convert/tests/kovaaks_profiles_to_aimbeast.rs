@@ -333,8 +333,8 @@ fn hits_stop_the_gain_of_health() {
     }
 }
 
-/// A bot that a wall only stops does not look for walls, unless it keeps its
-/// distance. Any other bot turns around a bit earlier.
+/// A bot that a wall only stops does not look for walls. If it keeps its distance, it has to, but finds
+/// none. Any other bot turns around while a wall is close to its sides.
 #[test]
 fn turns_at_walls_are_converted() {
     let blind = "BlockedMovementPercent=0";
@@ -349,11 +349,99 @@ fn turns_at_walls_are_converted() {
         files.assert_records("Box - A.bot", &[("DisableWallDetection?", flag(!looks))]);
     }
     let files = convert("", PROFILES);
-    let reason = "shortly before a wall";
+    let records = [
+        ("Left Wall Detection Range", float(27.5)),
+        ("Right Wall Detection Range", float(27.5)),
+        ("Forward Wall Detection Range", float(0.0)),
+        ("Back Wall Detection Range", float(0.0)),
+        ("Wall Detection Horizontal Force Swap Threshold", float(2.0)),
+    ];
+    files.assert_records("Box - A.bot", &records);
+    let reason = "close to its side";
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
     let files = convert_with("Dodge", &keeps);
-    let reason = "also turns around before a wall";
-    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+    let ranges = ["Left", "Right", "Forward", "Back"];
+    for name in ranges.map(|side| format!("{side} Wall Detection Range")) {
+        files.assert_records("Box - A.bot", &[(&name, float(0.0))]);
+    }
+}
+
+/// All movement profiles of a bot look for walls like the one that it uses most.
+#[test]
+fn walls_concern_all_movement_profiles() {
+    let names = "DodgeProfileNames=Dodge;Other;\nDodgeProfileWeights=0.7;0.3;";
+    let both = PROFILES.replace("DodgeProfileNames=Dodge", names);
+    let blind = "BlockedMovementPercent=0";
+    for (first, second, range, reasons) in [
+        (
+            "",
+            blind,
+            27.5,
+            ["close to its side", "also turns around when"],
+        ),
+        (
+            blind,
+            "",
+            0.0,
+            ["always the same", "walls do not turn it around"],
+        ),
+    ] {
+        let sections = format!(
+            "{}[Dodge Profile]\nName=Other\n{second}\n",
+            with(&both, "Dodge", first)
+        );
+        let files = convert("", &sections);
+        if range > 0.0 {
+            let range = ("Left Wall Detection Range", float(range));
+            files.assert_records("Box - A.bot", &[range]);
+        } else {
+            files.assert_records("Box - A.bot", &[("DisableWallDetection?", flag(true))]);
+        }
+        for (name, reason) in ["Dodge", "Other"].into_iter().zip(reasons) {
+            let section = format!("[Dodge Profile] {name}");
+            files.assert_section(&section, Outcome::Approximated, reason);
+        }
+    }
+}
+
+/// A bot at its whole speed that counts as slow below that turns around about twice a second, whatever
+/// its own times are. A search finds that.
+#[test]
+fn real_times_are_converted() {
+    let slow = "BlockedMovementPercent=1\nBlockedMovementReactionMin=0\n\
+                BlockedMovementReactionMax=0\nMinLRTimeChange=9\nMaxLRTimeChange=9";
+    let ball = with(PROFILES, "Body", "MainBBType=Spheroid\nGravity=0");
+    let points = [spawn_point(1, 0, 100), spawn_point(2, 1500, 100)];
+    let text = place_text(&with(&ball, "Dodge", slow), &points.join(","));
+    let reason = "turns around by itself while it is slow";
+    for (effort, times, has_reason) in [
+        (Effort::Quick, [8.9, 9.1], false),
+        (Effort::Usual, [0.3, 0.8], true),
+        (Effort::Thorough, [0.3, 0.8], true),
+    ] {
+        let files = convert_text_with(&text, effort);
+        let time = |key: &str| {
+            let records = &files.part("Box - Dodge.lmp").records;
+            let record = records.iter().find(|record| record.name.to_string() == key);
+            match record.expect("the record is there").value {
+                Value::Float(time) => time,
+                _ => f32::NAN,
+            }
+        };
+        for [least, most] in [
+            ["LeftMinTime", "LeftMaxTime"],
+            ["RightMinTime", "RightMaxTime"],
+        ] {
+            let mean = time(least).midpoint(time(most));
+            assert!((times[0]..times[1]).contains(&mean), "{effort:?}: {mean}");
+        }
+        let reasons = reasons(&files, "[Dodge Profile] Dodge");
+        assert_eq!(
+            reasons.contains(reason),
+            has_reason,
+            "{effort:?}: {reasons}"
+        );
+    }
 }
 
 /// Speeds and other movement numbers stay the same.

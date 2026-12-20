@@ -418,9 +418,8 @@ pub struct Pattern {
     /// Whether the bot chooses a new direction as soon as it changes to this
     /// pattern. If not, it first goes on as before.
     pub turns: bool,
-    /// Time from when a wall stops the bot until it turns around. Without it, a
-    /// wall changes nothing.
-    pub wall_delay: Option<Range>,
+    /// When the bot turns around because of a wall. Without it, a wall changes nothing.
+    pub walls: Option<WallTurn>,
     /// What hits make the bot do, if it reacts to them in a way that can show.
     pub reaction: Option<Reaction>,
 }
@@ -479,6 +478,19 @@ impl Pattern {
             1.0 - share + share * crouching.speed
         })
     }
+}
+
+/// When a bot turns around because of a wall.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WallTurn {
+    /// Time from when the wall stops it until then.
+    pub delay: Range,
+    /// Share of its speed below which a wall stops it. Without it, each touch does that.
+    pub speed: Option<f64>,
+    /// How far from the wall it already counts as stopped.
+    pub gap: f64,
+    /// Whether it also turns around between ahead and back, not only to the sides.
+    pub ahead: bool,
 }
 
 /// Movement in one direction and then in the opposite one.

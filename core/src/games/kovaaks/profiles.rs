@@ -14,7 +14,7 @@ use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, Flight, Head,
     Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player,
-    Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Swing, Weapon,
+    Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Swing, WallTurn, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -821,7 +821,7 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
         crouching: None,
         distance: keeps_distance.then_some(distance),
         turns: reset(profile) == "EverySpawn",
-        wall_delay: wall_delay(profile),
+        walls: at_walls(profile),
         reaction: reaction(profile).filter(|_| movement.speed > 0.0),
     }
 }
@@ -834,15 +834,18 @@ fn own_time(profile: &Settings) -> Option<Range> {
     counts.then(|| profile.range(min, max))
 }
 
-/// Returns the time until a bot turns around that a wall stops. It either turns
-/// when it hits the wall, or when it has been slow for a time.
-fn wall_delay(profile: &Settings) -> Option<Range> {
-    if profile.flag("CounterStrafeOnCollision") {
-        return Some(Range::default());
-    }
+/// Returns when a bot turns around because of a wall. It reacts either to each touch, or to its own low
+/// speed.
+fn at_walls(profile: &Settings) -> Option<WallTurn> {
+    let is_touch = profile.flag("CounterStrafeOnCollision");
     let speed = profile.number("BlockedMovementPercent");
-    let reacts = speed.is_some_and(|speed| speed > 0.0);
-    reacts.then(|| profile.range("BlockedMovementReactionMin", "BlockedMovementReactionMax"))
+    let speed = speed.filter(|speed| !is_touch && *speed > 0.0);
+    (is_touch || speed.is_some()).then(|| WallTurn {
+        delay: profile.range("BlockedMovementReactionMin", "BlockedMovementReactionMax"),
+        speed,
+        gap: 0.0,
+        ahead: false,
+    })
 }
 
 /// Reads how a bot reacts to hits, if it does that more than once and it can show

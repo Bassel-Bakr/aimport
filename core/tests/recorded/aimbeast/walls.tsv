@@ -1,0 +1,45 @@
+# What a bot does near a wall, with its own times of 0.6 s to the left or back and 0.8 s to the right or ahead, while its distance from the wall changes evenly between some times; it looks every 0.01 s
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: EnvironmentCheck (from 67367); UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971)
+# compare with: core/src/games/aimbeast/movement/walls.rs
+# side of the wall	Wall Detection Range of each side	Wall Detection Horizontal Force Swap Threshold	distances from the wall (second:cm)	changes of its way along this direction (second:direction)
+Left	300	0.2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Left 0.60:Right 3.32:Left 3.92:Right 4.72:Left 5.32:Right
+Left	300	0.2	0:900 0.2:0 6:0	0.00:Left 0.24:Right
+Left	300	0.2	0:900 0.2:100 6:100	0.00:Left 0.60:Right
+Left	300	0.2	0:30 6:30	0.00:Left 0.06:Right
+Left	40	0.2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Left 0.60:Right 1.40:Left 1.55:Right 2.55:Left 3.15:Right 3.95:Left 4.55:Right 5.35:Left 5.95:Right
+Left	40	0.2	0:900 0.2:0 6:0	0.00:Left 0.25:Right
+Left	40	0.2	0:900 0.2:100 6:100	0.00:Left 0.60:Right 1.40:Left 2.00:Right 2.80:Left 3.40:Right 4.20:Left 4.80:Right 5.60:Left
+Left	40	0.2	0:30 6:30	0.00:Left 0.60:Right
+Left	40	1	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Left 0.60:Right 1.40:Left 1.48:Right 3.28:Left 3.88:Right 4.68:Left 5.28:Right
+Left	40	1	0:900 0.2:0 6:0	0.00:Left 0.20:Right
+Left	40	1	0:900 0.2:100 6:100	0.00:Left 0.60:Right 1.40:Left 2.00:Right 2.80:Left 3.40:Right 4.20:Left 4.80:Right 5.60:Left
+Left	40	1	0:30 6:30	0.00:Left 0.01:Right
+Left	40	2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Left 0.60:Right 1.40:Left 1.53:Right 3.33:Left 3.93:Right 4.73:Left 5.33:Right
+Left	40	2	0:900 0.2:0 6:0	0.00:Left 0.25:Right
+Left	40	2	0:900 0.2:100 6:100	0.00:Left 0.60:Right 1.40:Left 2.00:Right 2.80:Left 3.40:Right 4.20:Left 4.80:Right 5.60:Left
+Left	40	2	0:30 6:30	0.00:Left 0.06:Right
+Left	0	2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Left 0.60:Right 1.40:Left 2.00:Right 2.80:Left 3.40:Right 4.20:Left 4.80:Right 5.60:Left
+Left	0	2	0:900 0.2:0 6:0	0.00:Left 0.60:Right 1.40:Left 2.00:Right 2.80:Left 3.40:Right 4.20:Left 4.80:Right 5.60:Left
+Left	0	2	0:900 0.2:100 6:100	0.00:Left 0.60:Right 1.40:Left 2.00:Right 2.80:Left 3.40:Right 4.20:Left 4.80:Right 5.60:Left
+Left	0	2	0:30 6:30	0.00:Left 0.60:Right 1.40:Left 2.00:Right 2.80:Left 3.40:Right 4.20:Left 4.80:Right 5.60:Left
+Back	300	0.2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Back 0.60:Forward 3.32:Back 3.92:Forward 4.72:Back 5.32:Forward
+Back	300	0.2	0:900 0.2:0 6:0	0.00:Back 0.24:Forward
+Back	300	0.2	0:900 0.2:100 6:100	0.00:Back 0.60:Forward
+Back	300	0.2	0:30 6:30	0.00:Back 0.06:Forward
+Back	40	0.2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Back 0.60:Forward 1.40:Back 1.55:Forward 2.55:Back 3.15:Forward 3.95:Back 4.55:Forward 5.35:Back 5.95:Forward
+Back	40	0.2	0:900 0.2:0 6:0	0.00:Back 0.25:Forward
+Back	40	0.2	0:900 0.2:100 6:100	0.00:Back 0.60:Forward 1.40:Back 2.00:Forward 2.80:Back 3.40:Forward 4.20:Back 4.80:Forward 5.60:Back
+Back	40	0.2	0:30 6:30	0.00:Back 0.60:Forward
+Back	40	1	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Back 0.60:Forward 1.40:Back 1.48:Forward 3.28:Back 3.88:Forward 4.68:Back 5.28:Forward
+Back	40	1	0:900 0.2:0 6:0	0.00:Back 0.20:Forward
+Back	40	1	0:900 0.2:100 6:100	0.00:Back 0.60:Forward 1.40:Back 2.00:Forward 2.80:Back 3.40:Forward 4.20:Back 4.80:Forward 5.60:Back
+Back	40	1	0:30 6:30	0.00:Back 0.01:Forward
+Back	40	2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Back 0.60:Forward 1.40:Back 1.53:Forward 3.33:Back 3.93:Forward 4.73:Back 5.33:Forward
+Back	40	2	0:900 0.2:0 6:0	0.00:Back 0.25:Forward
+Back	40	2	0:900 0.2:100 6:100	0.00:Back 0.60:Forward 1.40:Back 2.00:Forward 2.80:Back 3.40:Forward 4.20:Back 4.80:Forward 5.60:Back
+Back	40	2	0:30 6:30	0.00:Back 0.06:Forward
+Back	0	2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Back 0.60:Forward 1.40:Back 2.00:Forward 2.80:Back 3.40:Forward 4.20:Back 4.80:Forward 5.60:Back
+Back	0	2	0:900 0.2:0 6:0	0.00:Back 0.60:Forward 1.40:Back 2.00:Forward 2.80:Back 3.40:Forward 4.20:Back 4.80:Forward 5.60:Back
+Back	0	2	0:900 0.2:100 6:100	0.00:Back 0.60:Forward 1.40:Back 2.00:Forward 2.80:Back 3.40:Forward 4.20:Back 4.80:Forward 5.60:Back
+Back	0	2	0:30 6:30	0.00:Back 0.60:Forward 1.40:Back 2.00:Forward 2.80:Back 3.40:Forward 4.20:Back 4.80:Forward 5.60:Back

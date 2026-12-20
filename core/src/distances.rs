@@ -19,16 +19,16 @@ const LANES: usize = 4;
 type Lanes<T> = [T; LANES];
 
 /// Number of frames between two distances that are written down.
-const SAMPLE: usize = 12;
+pub const SAMPLE: usize = 12;
 
 /// Seconds of a frame.
-const FRAME: f64 = STEP / SAMPLE as f64;
+pub const FRAME: f64 = STEP / SAMPLE as f64;
 
 /// Number of frames of a run.
-const FRAMES: usize = LENGTH * SAMPLE;
+pub const FRAMES: usize = LENGTH * SAMPLE;
 
 /// Where the numbers of the dice of each run begin.
-const SPREAD: u64 = 0xD1B5_4A32_D192_ED03;
+pub const SPREAD: u64 = 0xD1B5_4A32_D192_ED03;
 
 /// Part of the distance that counts, from its near end. Bots rarely get farther if there is no end.
 const DEEPEST: f64 = 1500.0;

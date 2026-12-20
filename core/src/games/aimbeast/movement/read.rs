@@ -3,7 +3,7 @@
 
 use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
-use super::{PAUSES, PROFILES, crouching, reactions, speed_ahead, waiting};
+use super::{PAUSES, PROFILES, crouching, reactions, speed_ahead, waiting, walls};
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
@@ -198,7 +198,7 @@ fn profiles(
     let swaps = count > 1 && bot.flag("SwapMovementProfiles?");
     let in_order = swaps && bot.flag("CycleMovementProfiles?");
     let turns = swaps && !finishes(bot);
-    let looks = !bot.flag("DisableWallDetection?");
+    let walls = walls::read(bot);
     let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
     let mut patterns = Vec::new();
     let mut tries = Vec::new();
@@ -217,14 +217,12 @@ fn profiles(
                 let has_time = swaps && bot.flag(has_time);
                 found.value.time = has_time.then(|| bot.range(min, max));
                 found.value.turns = turns;
-                found.value.wall_delay = looks.then(Range::default);
+                found.value.walls = walls;
                 patterns.push(found);
                 tries.push(own_tries);
             }
         }
-        if looks {
-            caveats.push(WALLS);
-        }
+        caveats.extend(walls.map(|_| WALLS));
         if swaps {
             caveats.extend(first_profile_caveat(bot, in_order));
             caveats.extend((turns && patterns.iter().any(turns_around)).then_some(TURNS));

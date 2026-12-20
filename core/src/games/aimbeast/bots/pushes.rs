@@ -219,7 +219,8 @@ pub(super) struct Pushes<'a> {
     kinds: &'a [BotKind],
     /// The map, if it is known.
     map: Option<&'a Map>,
-    /// What stops characters in the map. It is left empty if no bot pushes others.
+    /// What stops characters in the map. It is left empty if no bot pushes others or turns around at
+    /// walls.
     obstacles: Obstacles,
 }
 
@@ -228,7 +229,13 @@ impl<'a> Pushes<'a> {
     pub fn new(model: &'a Scenario, effort: Effort) -> Self {
         let kinds = &model.bots.value.kinds;
         let map = model.geometry.as_ref().map(|map| &map.value);
-        let is_needed = kinds.iter().any(|kind| !pushes(kind).is_empty());
+        let turns = |kind: &BotKind| {
+            let bot = kind.profile.as_ref();
+            let mut patterns = bot.iter().flat_map(|bot| &bot.value.patterns);
+            patterns.any(|pattern| pattern.value.walls.is_some())
+        };
+        let is_needed = |kind: &BotKind| turns(kind) || !pushes(kind).is_empty();
+        let is_needed = kinds.iter().any(is_needed);
         let obstacles = map.filter(|_| is_needed).map(Map::obstacles);
         Self {
             model,
@@ -375,6 +382,11 @@ impl<'a> Pushes<'a> {
     fn room(&self, target: &BotKind) -> Option<Room> {
         let half = target.profile.as_ref()?.value.character.hitbox.height / 2.0;
         Room::around(&self.obstacles, self.place(target)?, half)
+    }
+
+    /// Returns the map with what stops characters in it, if it is known.
+    pub fn surroundings(&self) -> Option<(&Map, &Obstacles)> {
+        Some((self.map?, &self.obstacles))
     }
 
     /// Returns the middle of the first area in which a bot appears.

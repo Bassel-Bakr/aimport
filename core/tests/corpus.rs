@@ -565,8 +565,9 @@ fn usual_schema(class: &Class, file: &[u8]) -> Vec<String> {
 
 /// Records that the game reads, although no installed file has them
 /// (docs/porting-open-questions.md, question 8, and docs/porting-followup.md, C-028). It reads those
-/// for the times between two jumps when it loads a movement profile (`AB_M_BOT`, `InitLMP`).
-const RARE: [&str; 13] = [
+/// for the times between two jumps when it loads a movement profile (`AB_M_BOT`, `InitLMP`), and those
+/// about walls when it loads a bot (`Load Bot Config`).
+const RARE: [&str; 18] = [
     "JetpackOverrideAirControl: Bool",
     "JetpackAirControl: Float",
     "LR Swap Pause Chance: Float",
@@ -580,6 +581,11 @@ const RARE: [&str; 13] = [
     "InAirJumpTimerMax: Float",
     "RefillAmmoOnHitAmount: Int",
     "RefillAmmoOnKillAmount: Int",
+    "Left Wall Detection Range: Float",
+    "Right Wall Detection Range: Float",
+    "Forward Wall Detection Range: Float",
+    "Back Wall Detection Range: Float",
+    "Wall Detection Horizontal Force Swap Threshold: Float",
 ];
 
 /// Ends of the records for the own time of each movement profile, which the game also reads

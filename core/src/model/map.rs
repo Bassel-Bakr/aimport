@@ -336,12 +336,19 @@ impl Map {
     }
 }
 
+/// An outline of something solid at some height: the direction out of each of its sides, and how far it
+/// reaches there from the origin.
+pub type Outline = Vec<([f64; 2], f64)>;
+
 /// Some solids, ready to be searched.
 #[derive(Debug, Default)]
 pub struct Obstacles {
     /// The convex bodies that it consists of.
     bodies: Vec<Body>,
 }
+
+/// Steepness of a side below which it counts as a floor or a ceiling, which no outline has.
+const FLAT: f64 = 0.01;
 
 /// A convex body.
 #[derive(Debug)]
@@ -462,6 +469,17 @@ impl Body {
         (is_hit && self.is_near(from + direction * way.min)).then_some(way.min)
     }
 
+    /// Returns its outline at a height, or at the nearest one that it has.
+    fn outline(&self, height: f64) -> Outline {
+        let height = height.clamp(self.low.z, self.high.z);
+        let sides = self.sides.iter().filter_map(|(normal, distance)| {
+            let length = normal.x.hypot(normal.y);
+            let direction = [normal.x / length, normal.y / length];
+            (length > FLAT).then(|| (direction, (distance - normal.z * height) / length))
+        });
+        sides.collect()
+    }
+
     /// Tells whether one flat side has all points in front of it.
     fn is_behind(&self, points: &[Point]) -> bool {
         self.sides.iter().any(|(normal, distance)| {
@@ -488,6 +506,14 @@ impl Obstacles {
             let way = is_open.then(|| body.way(from, direction)).flatten();
             way.into_iter().chain(nearest).min_by(f64::total_cmp)
         })
+    }
+
+    /// Returns the outlines of everything between two heights, each at some height or the nearest one that
+    /// it has.
+    pub fn outlines(&self, [low, high]: [f64; 2], height: f64) -> Vec<Outline> {
+        let bodies = self.bodies.iter();
+        let near = bodies.filter(|body| body.low.z < high && body.high.z > low);
+        near.map(|body| body.outline(height)).collect()
     }
 
     /// Tells whether something is around a point.

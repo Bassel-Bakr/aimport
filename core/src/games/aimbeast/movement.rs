@@ -12,7 +12,8 @@ use super::schema::MOVEMENT;
 use crate::convert::Effort;
 use crate::heights::pushed::Lift;
 use crate::model::Sourced;
-use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, weighted_mean};
+use crate::model::map::{Map, Obstacles};
+use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Swing, weighted_mean};
 use crate::report::Report;
 pub(super) use jumps::Rhythm;
 use jumps::Way;
@@ -25,11 +26,13 @@ mod jumps;
 mod reactions;
 mod read;
 mod waiting;
+mod walls;
 
 pub(super) use boosts::losses as boost_losses;
 pub(super) use distances::NewDistance;
 pub(super) use read::read;
 pub(super) use waiting::early_moves;
+pub(super) use walls::NewTurns;
 
 /// Acceleration of a fall with the gravity 1.
 pub(super) const GRAVITY: f64 = 980.0;
@@ -89,9 +92,11 @@ const PROFILES: [[&str; 5]; 10] = [
     slot!("10"),
 ];
 
-/// What the player has to do with the movement of a bot.
+/// What the player and the room have to do with the movement of a bot.
 #[derive(Debug)]
-pub(super) struct FromPlayer {
+pub(super) struct Influences {
+    /// How the bot turns around at walls.
+    pub turns: NewTurns,
     /// The distance from the player that the bot keeps, if it does.
     pub distance: Option<NewDistance>,
     /// The shots that hit the bot, if it survives one.
@@ -106,12 +111,13 @@ pub(super) struct FromPlayer {
 /// its movement and its speed. One without profiles stays where it is, or only pushes itself up.
 pub(super) fn write(
     bot: &Bot,
-    FromPlayer {
+    Influences {
+        turns,
         distance,
         shots,
         can_hurt,
         is_slowed,
-    }: FromPlayer,
+    }: Influences,
     parts: &mut Parts,
     report: &mut Report,
     reasons: &mut Vec<&'static str>,
@@ -142,7 +148,7 @@ pub(super) fn write(
     }
     let share = |pattern: &Pattern| {
         let jumps = pattern.jumps.filter(|_| Way::new(movement) != Way::Tries);
-        let turns = pattern.wall_delay.is_some();
+        let turns = pattern.walls.is_some();
         (pattern.upward, pattern.distance, jumps, turns)
     };
     if patterns
@@ -151,9 +157,12 @@ pub(super) fn write(
     {
         reasons.push(ALIKE);
     }
-    for (pattern, [profile, weight, has_time, min, max]) in patterns.iter().zip(PROFILES) {
-        let mut reasons = Vec::new();
-        let mut changes = pattern_records(&pattern.value);
+    let turns = turns.settle();
+    for (index, (pattern, slot)) in patterns.iter().zip(PROFILES).enumerate() {
+        let [profile, weight, has_time, min, max] = slot;
+        let mut reasons = turns.losses(index, &pattern.value);
+        let sideways = turns.sideways(index, &pattern.value);
+        let mut changes = pattern_records(&pattern.value, sideways);
         if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
             changes.extend(keeping.pauses());
         }
@@ -162,9 +171,6 @@ pub(super) fn write(
         changes.extend(crouching::records(&pattern.value, bot, &mut reasons));
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
-        if pattern.value.wall_delay.is_some() {
-            reasons.push("it turns around shortly before a wall in Aimbeast, not at the wall");
-        }
         reasons.extend(reactions::loss(&pattern.value, shots));
         report.add_value(pattern, Some(target), &reasons);
         records.push((profile, scenario_text(&name)));
@@ -186,10 +192,7 @@ pub(super) fn write(
              direction",
         );
     }
-    let looks = main.wall_delay.is_some() || main.distance.is_some();
-    if main.wall_delay.is_none() && main.distance.is_some() {
-        reasons.push("it also turns around before a wall, like every Aimbeast bot with a distance");
-    }
+    records.extend(turns.records(keeping.is_some()));
     let in_order = several && bot.patterns_in_order;
     records.extend([
         ("MovementSpeed", number(speed)),
@@ -207,7 +210,6 @@ pub(super) fn write(
             Value::Bool(several && !in_order),
         ),
         ("FinishDodgeBeforeSwap?", Value::Bool(!main.turns)),
-        ("DisableWallDetection?", Value::Bool(!looks)),
         ("SwapProfileTimeMin", number(bot.pattern_time.min)),
         ("SwapProfileTimeMax", number(bot.pattern_time.max)),
     ]);
@@ -222,6 +224,21 @@ pub(super) fn new_distance(bot: &Bot, start: Option<Range>, effort: Effort) -> O
     let speed = only_speed(&patterns, bot, &mut Vec::new());
     let movement = &bot.character.movement;
     NewDistance::new(&main.value, movement, speed, start, effort)
+}
+
+/// Returns how a bot in its room turns around at walls.
+pub(super) fn new_turns(
+    name: &str,
+    bot: &Bot,
+    room: Option<(&Map, &Obstacles)>,
+    effort: Effort,
+) -> NewTurns {
+    let patterns = most_common(bot, &mut Report::default());
+    let main = longest_used(bot, patterns.iter().copied());
+    let mut places = patterns.iter();
+    let main = places.position(|pattern| main.is_some_and(|main| ptr::eq(*pattern, main)));
+    let patterns: Vec<_> = patterns.iter().map(|pattern| &pattern.value).collect();
+    NewTurns::new(name, bot, &patterns, main.unwrap_or(0), room, effort)
 }
 
 /// Returns what lifts a new bot again and again in the air and when it does, if its most common
@@ -384,9 +401,9 @@ fn is_forced(pattern: &Pattern) -> bool {
     pattern.forward.is_some() || pattern.distance.is_some_and(is_single)
 }
 
-/// Returns the records of a movement profile for its directions.
-fn pattern_records(pattern: &Pattern) -> Vec<NamedValue> {
-    let sideways = pattern.sideways.unwrap_or_default();
+/// Returns the records of a movement profile for its directions, with some times to the sides.
+fn pattern_records(pattern: &Pattern, sideways: Option<Swing>) -> Vec<NamedValue> {
+    let sideways = sideways.unwrap_or_default();
     let forward = pattern.forward.unwrap_or_default();
     let weight = |on: bool| number(f64::from(on));
     let mut records = vec![

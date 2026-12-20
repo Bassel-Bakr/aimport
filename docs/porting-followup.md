@@ -1861,3 +1861,72 @@ distance, which fits the profile that it uses most, and only that one gets the p
 the game.
 
 The conversion of 1,539 workshop scenarios takes 5.1 s instead of 4.3 s.
+
+## C-039: Turns at walls
+
+**KovaaKs [read in the code].** There are two rules, and a bot has at most one of them. Both only change between
+left and right, also if the bot moves ahead and back.
+
+- `CounterStrafeOnCollision` (`FUN_1411d3ca0`): at each touch, the game compares the keys of the bot with the
+  opposite ones. If the opposite ones lead better away from the wall, the bot turns around after a time between
+  `BlockedMovementReactionMin` and `Max`.
+- `BlockedMovementPercent` (`FUN_1411d9a20`): every 0.02 s, the game looks whether the speed is below that
+  share of `MaxWalkSpeed`. If so, the bot turns around after the same time, and then nothing happens for
+  0.35 s. An own turn to a side also gives 0.35 s, one ahead or back does not.
+
+The second rule does not know about walls. Three things follow from that:
+
+- The speed counts in three dimensions. A bot that jumps at a wall is fast enough, so it stays there.
+- A bot that is slow for another reason turns around too, for example after each turn ahead or back.
+- With a share of 1, the rounding of numbers alone makes a bot at its whole speed count as slower, in 14% to 75%
+  of the looks. Such bots turn around about every half second. 52 scenarios of the workshop have them.
+
+**Aimbeast [run in the interpreter]** (`EnvironmentCheck`). A bot looks for a wall in four directions, each with
+its own range (`Left Wall Detection Range` and so on, 300 cm in a bot that says nothing). While a wall is within
+the range, the bot does not turn to it by its own times. If the distance is below a share of the range (`Wall
+Detection Horizontal Force Swap Threshold`, 0.2), it turns away after 0.05 s, and again every 0.1 s. A share of 2
+makes the whole range do that, and a range of 0 switches a direction off. No known file has these settings, but the
+bot reads them. A bot with ranges of 0 still keeps its distance to the player. The table `walls.tsv` has 40
+cases, and a test compares them with the rule of the converter.
+
+**What the converter does.** Ahead and back, the ranges are 0, because KovaaKs never turns there. For the sides, it
+plays both games in the room of the bot (`core/src/walls.rs`), and tries three ranges: half of the radius, which
+is where a round body touches a wall that it meets at an angle, 0, and 60 cm, which is what each bot had
+before. Each is tried with the own times of the bot, and with the times that it really has in KovaaKs, with every
+turn at a wall or while it was slow. Other times have to be better by 2 percent, so that chance does not decide.
+`--thorough` does the same with 16 runs of a minute instead of 8.
+
+**The difference** is that of C-035 and C-038, for the places across the room and in its depth. For 1,363 bots of
+the workshop, in percent, in 32 runs that the choice has not seen:
+
+| | Chance | Before | Now | `--thorough` | Genetic search |
+|---|---|---|---|---|---|
+| half of the bots are below | 2.1 | 2.8 | 2.4 | 2.2 | 2.2 |
+| mean | 2.3 | 6.4 | 3.4 | 3.3 | 3.2 |
+| nine of ten are below | 4.0 | 15.8 | 6.9 | 6.9 | 6.8 |
+| bots above 20 | 0 | 94 | 19 | 16 | 12 |
+
+Chance is the difference between two sets of runs of the same bot. The genetic search had seven numbers, the
+times and the range, and took 3 to 6 times as long for almost nothing, so it is not in the converter.
+
+**What was chosen** for the movement profiles of all installed scenarios: 1,568 look for walls, 311 are
+better without that, and 411 have the times that they really have.
+
+**Two traps.**
+
+- A bot that started far from every wall never met one later, because the simulation only looked at what was near
+  at its start. The numbers looked better (3.2 instead of 3.7) and were wrong. A unit test found it: a bot between
+  two walls has to cross the room in the time that its speed says.
+- With 8 runs, chance chose other times for bots that were fine, and 42 became worse by more than 3. The 2 percent
+  above leave 9 of them.
+
+**Open.** A bot that always moves for the same time keeps the place of its first turn. In KovaaKs, that turn can
+come early because the bot is still slow, so its whole way is beside that in Aimbeast. The numbers call that 25
+percent, and only the place differs. A bot with several movement profiles has one range, which fits the profile
+that it uses most. The player stands still. Nothing of it was tried in the game.
+
+**Back to KovaaKs,** a bot that looks for walls gets `CounterStrafeOnCollision` without a delay, because it turns
+before it touches the wall in Aimbeast.
+
+The conversion of the workshop scenarios takes 7.7 s instead of 5.2 s, and 28 s instead of 23 s with
+`--thorough`.

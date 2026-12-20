@@ -5,7 +5,9 @@ use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::DODGE;
 use crate::model::Sourced;
-use crate::model::profiles::{Change, Crouching, Held, Jumps, Pattern, Range, Reaction, Swing};
+use crate::model::profiles::{
+    Change, Crouching, Held, Jumps, Pattern, Range, Reaction, Swing, WallTurn,
+};
 use crate::report::Report;
 
 /// Largest difference between two times that count as the same, as a share of the
@@ -35,9 +37,6 @@ pub(super) fn write(
     });
     names.collect()
 }
-
-/// Share of its highest speed below which a wall counts as having stopped a bot.
-const BLOCKED: f64 = 0.5;
 
 /// Returns the settings of a pattern that differ from the template.
 fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
@@ -92,7 +91,7 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
             time,
         ));
     }
-    pairs.extend(at_walls(pattern.wall_delay));
+    pairs.extend(at_walls(pattern.walls));
     if let Some(reaction) = pattern.reaction {
         pairs.extend(at_hits(reaction, reasons));
     }
@@ -106,19 +105,22 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     pairs
 }
 
-/// Returns the settings for what a bot does at a wall. One that turns around at
-/// once reacts to the hit, because a bot that reacts to its own low speed needs
-/// time to start.
-fn at_walls(delay: Option<Range>) -> Vec<Pair> {
-    let waits = delay.is_some_and(|delay| delay.max > 0.0);
-    let speed = if waits { BLOCKED } else { 0.0 };
-    let at_once = delay.is_some() && !waits;
+/// Returns the settings for what a bot does at a wall. One that turns around before the wall does it at
+/// once when it touches the wall, because it is already late then.
+fn at_walls(walls: Option<WallTurn>) -> Vec<Pair> {
+    let speed = walls.and_then(|walls| walls.speed);
+    let is_touch = walls.is_some() && speed.is_none();
+    let late = walls.filter(|walls| walls.gap == 0.0);
+    let delay = late.map(|walls| walls.delay).unwrap_or_default();
     let mut pairs = vec![
-        ("BlockedMovementPercent", format_number(speed)),
-        ("CounterStrafeOnCollision", at_once.to_string()),
+        (
+            "BlockedMovementPercent",
+            format_number(speed.unwrap_or(0.0)),
+        ),
+        ("CounterStrafeOnCollision", is_touch.to_string()),
     ];
     let times = ["BlockedMovementReactionMin", "BlockedMovementReactionMax"];
-    pairs.extend(range(times, delay.unwrap_or_default()));
+    pairs.extend(range(times, delay));
     pairs
 }
 
@@ -262,14 +264,24 @@ mod tests {
         assert_eq!(reasons, Vec::<&str>::new());
     }
 
-    /// A bot reacts to its low speed after some time, but to a hit at once.
+    /// A bot reacts to its low speed or to a touch after its time. One that turns around before a wall
+    /// reacts to the touch at once.
     #[test]
     fn bots_turn_at_walls() {
-        let show = |delay| at_walls(Some(delay)).into_iter().map(|(_, value)| value);
-        let later: Vec<_> = show(Range::new(0.1, 0.2)).collect();
-        assert_eq!(later, ["0.5", "false", "0.1", "0.2"]);
-        let at_once: Vec<_> = show(Range::default()).collect();
-        assert_eq!(at_once, ["0.0", "true", "0.0", "0.0"]);
+        for (speed, gap, expected) in [
+            (Some(0.4), 0.0, ["0.4", "false", "0.1", "0.2"]),
+            (None, 0.0, ["0.0", "true", "0.1", "0.2"]),
+            (None, 60.0, ["0.0", "true", "0.0", "0.0"]),
+        ] {
+            let walls = WallTurn {
+                delay: Range::new(0.1, 0.2),
+                speed,
+                gap,
+                ahead: false,
+            };
+            let values = at_walls(Some(walls)).into_iter().map(|(_, value)| value);
+            assert_eq!(values.collect::<Vec<_>>(), expected);
+        }
     }
 
     /// What KovaaKs cannot have is close to the source and has a reason.

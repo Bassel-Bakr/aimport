@@ -11,3 +11,4 @@ pub mod problem;
 pub mod report;
 mod settings;
 mod tables;
+mod walls;

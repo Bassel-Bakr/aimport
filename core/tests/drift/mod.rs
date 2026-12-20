@@ -419,7 +419,7 @@ fn pattern(pattern: &Pattern) -> Vec<Fact> {
         ("least own time", time.min),
         ("most own time", time.max),
         ("turns at a change", f64::from(pattern.turns)),
-        ("turns at walls", f64::from(pattern.wall_delay.is_some())),
+        ("turns at walls", f64::from(pattern.walls.is_some())),
     ];
     facts.extend(jump_key(pattern.jumps));
     facts.extend(crouching(pattern.crouching));

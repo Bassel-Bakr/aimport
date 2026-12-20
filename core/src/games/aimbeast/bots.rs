@@ -10,7 +10,7 @@ use std::error::Error;
 use super::characters::first_weapon;
 use super::drag::{self, Steering};
 use super::format::Value;
-use super::movement::{self, FromPlayer, NewDistance};
+use super::movement::{self, Influences, NewDistance, NewTurns};
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
@@ -106,7 +106,12 @@ pub(super) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
     let searches = kinds.iter().flat_map(|kind| {
         let bot = kind.profile.as_ref();
         let kept = bot.and_then(|bot| distance(model, &kind.name, &bot.value, effort));
-        [pushes.search(kind), kept.and_then(NewDistance::search)]
+        let turns = bot.map(|bot| turns(&pushes, &kind.name, &bot.value, effort));
+        [
+            pushes.search(kind),
+            kept.and_then(NewDistance::search),
+            turns.and_then(NewTurns::search),
+        ]
     });
     searches.flatten().collect()
 }
@@ -131,7 +136,8 @@ pub(super) fn write<'a>(
     for kind in &kinds {
         names.push(match &kind.profile {
             Some(bot) => {
-                let player = FromPlayer {
+                let influences = Influences {
+                    turns: turns(&pushes, &kind.name, &bot.value, effort),
                     distance: distance(model, &kind.name, &bot.value, effort),
                     shots: hits.as_ref().and_then(|hits| hits.shots(&bot.value)),
                     can_hurt: hits
@@ -147,7 +153,7 @@ pub(super) fn write<'a>(
                     &kind.name,
                     bot,
                     only_headshots,
-                    player,
+                    influences,
                     effect,
                     parts,
                     report,
@@ -262,6 +268,11 @@ fn distance(model: &Scenario, name: &str, bot: &Bot, effort: Effort) -> Option<N
     movement::new_distance(bot, start(model, name), effort)
 }
 
+/// Returns how a bot turns around at walls.
+fn turns(pushes: &Pushes, name: &str, bot: &Bot, effort: Effort) -> NewTurns {
+    movement::new_turns(name, bot, pushes.surroundings(), effort)
+}
+
 /// Returns how far from the player a bot starts, unless the player can move.
 fn start(model: &Scenario, bot: &str) -> Option<Range> {
     let player = &model.player.as_ref()?.value;
@@ -276,7 +287,7 @@ fn write_bot(
     name: &str,
     bot: &Sourced<Bot>,
     only_headshots: bool,
-    player: FromPlayer,
+    influences: Influences,
     pushes: Effect,
     parts: &mut Parts,
     report: &mut Report,
@@ -288,7 +299,7 @@ fn write_bot(
         reasons.push("hits on the body count too, because not all bots ignore them");
     }
     records.extend(health_records(character));
-    reasons.extend(gain_loss(character, player.can_hurt));
+    reasons.extend(gain_loss(character, influences.can_hurt));
     records.extend(physics_records(
         &character.movement,
         Steering::of_bot(&bot.value),
@@ -296,7 +307,7 @@ fn write_bot(
     reasons.extend(drag::losses(&bot.value));
     records.extend(movement::write(
         &bot.value,
-        player,
+        influences,
         parts,
         report,
         &mut reasons,
