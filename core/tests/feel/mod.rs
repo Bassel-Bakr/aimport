@@ -111,6 +111,7 @@ const SPEED: Kind = Kind {
         "jetpack",
         "mean of its speeds",
         "speed and the times of its jumps",
+        "leap",
     ],
 };
 

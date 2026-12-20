@@ -144,6 +144,9 @@ pub(super) fn write<'a>(
                         .as_ref()
                         .is_none_or(|hits| hits.is_survivor(&bot.value)),
                     is_slowed,
+                    can_die: hits
+                        .as_ref()
+                        .is_none_or(|hits| hits.may_kill(&bot.value, model.time_limit.value)),
                 };
                 let mut effect = pushes.effect(kind, &kinds);
                 let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);

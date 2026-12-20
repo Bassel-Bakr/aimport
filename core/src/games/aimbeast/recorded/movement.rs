@@ -1,7 +1,7 @@
 //! Compares how bots walk, fly, jump and react.
 
 use super::*;
-use crate::model::profiles::{Change, Flight, Held, Jumps, Pattern, Slowdown, Swing};
+use crate::model::profiles::{Change, First, Flight, Half, Held, Jumps, Pattern, Slowdown, Swing};
 
 /// How far ahead or to a side of itself a bot chooses its next place.
 const AHEAD: f64 = 125.0;
@@ -26,6 +26,9 @@ const PROFILES: [[&str; 2]; 5] = [
     ["MovementProfile04", "MovementProfileWeight04"],
     ["MovementProfile05", "MovementProfileWeight05"],
 ];
+
+/// Chance from which on a first direction counts as certain.
+const SURE: f64 = 0.99;
 
 /// How far a bot looks for walls in each direction.
 const RANGES: [&str; 4] = [
@@ -104,7 +107,9 @@ fn directions_follow_each_other() {
         reason: "the game does not always leave a direction with the weight 0 out. No known file has one",
         has: |row| {
             let weights = row.numbers("their weights");
-            has_rule(row) && has_no_weight(row) && chance(row, next(row, &weights)) < 1.0
+            let is_sure = row.is_on("Forced?") && row.is_on("AvoidRepeatingDodgeDirections");
+            let is_next = chance(row, next(row, &weights)) == 1.0;
+            has_rule(row) && has_no_weight(row) && !is_next && (!is_sure || weights == [0.0; 2])
         },
     }];
     Table::read("aimbeast/directions").check(&known, 100, |row| {
@@ -123,6 +128,42 @@ fn directions_follow_each_other() {
             .iter()
             .any(|caveat| caveat.contains("at random"));
         compare_equal(says_chance, !is_sure)
+    });
+}
+
+/// A bot that takes both directions in turns starts with the same one, or with either of them.
+#[test]
+fn first_directions_are_the_same() {
+    Table::read("aimbeast/first_directions").check(&[], 0, |row| {
+        let weights = row.numbers("weights of left, right, ahead and back");
+        let names = ["LeftWeight", "RightWeight", "ForwardWeight", "BackWeight"];
+        let times = [
+            "LeftMaxTime",
+            "RightMaxTime",
+            "ForwardMaxTime",
+            "BackMaxTime",
+        ];
+        let mut records: Vec<_> = names
+            .into_iter()
+            .zip(weights.iter().map(|it| number(*it)))
+            .collect();
+        records.extend(times.map(|name| (name, number(1.0))));
+        let flags = ["ForcedLR?", "ForcedFB?", "AvoidRepeatingDodgeDirections"];
+        records.extend(flags.map(|name| (name, Value::Bool(true))));
+        let is_moving = weights.iter().any(|weight| *weight > 0.0);
+        let first = if is_moving {
+            read_pattern(Vec::new(), records).value.first
+        } else {
+            First::default()
+        };
+        let found = [first.sideways, first.forward].map(|start| start.map(|start| start.half));
+        let chances = row.numbers("chances");
+        let expected = [0, 2].map(|way| match chances[way..way + 2] {
+            [there, _] if there > SURE => Some(Half::There),
+            [_, back] if back > SURE => Some(Half::Back),
+            _ => None,
+        });
+        compare_equal(found, expected)
     });
 }
 

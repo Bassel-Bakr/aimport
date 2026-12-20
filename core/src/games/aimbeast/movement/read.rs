@@ -10,8 +10,12 @@ use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
 use crate::games::aimbeast::schema::{MOVEMENT, RECORDING};
 use crate::model::Sourced;
 use crate::model::profiles::{
-    Directions, Flight, Held, Hitbox, Jetpack, Jumps, Movement, Pattern, Range, Swing,
+    Directions, First, Flight, Half, Held, Hitbox, Jetpack, Jumps, Movement, Pattern, Range, Start,
+    Swing,
 };
+
+/// Share of all weights from which on that of a direction makes it the first one.
+const SURE: f64 = 0.99;
 
 /// Acceleration of bots that events move up and down.
 const EVENT_ACCELERATION: f64 = 4096.0;
@@ -403,15 +407,18 @@ fn cross(
 /// without any time move the bot nowhere.
 fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern> {
     let mut caveats = profile.losses(PATTERN_LOSSES);
+    let has_weight = |direction: &str| profile.number(&format!("{direction}Weight")) > 0.0;
+    let is_sure = |forced: &str| profile.flag(forced) && avoids_repeating(profile);
     let mut swing = |there: &str, back: &str, forced: &str, pause: [&str; 3]| {
+        let is_sure = is_sure(forced);
+        let takes_both = is_sure && (has_weight(there) || has_weight(back));
         let time = |direction: &str| {
             let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
             let time = profile.range(&min, &max);
-            let is_used = profile.number(&format!("{direction}Weight")) > 0.0;
+            let is_used = takes_both || has_weight(direction);
             if is_used { time } else { Range::default() }
         };
         let times = [time(there), time(back)];
-        let is_sure = profile.flag(forced) && avoids_repeating(profile);
         if times.iter().all(|time| time.max > 0.0) && !is_sure {
             caveats.push(RANDOM_DIRECTION);
         }
@@ -434,9 +441,29 @@ fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern>
     let forward = swing("Forward", "Back", "ForcedFB?", PAUSES[1]);
     let crouching = crouching::read(profile, bot, hitbox);
     caveats.extend(crouching::caveat(crouching));
+    let weights = |directions: [&str; 2]| {
+        directions.map(|direction| profile.number(&format!("{direction}Weight")).max(0.0))
+    };
+    let [sides, ends] = [["Left", "Right"], ["Forward", "Back"]].map(weights);
+    let start = |[there, back]: [f64; 2], others: f64, forced: &str| {
+        let all = there + back + others;
+        let is_first = |weight: f64| weight > SURE * all;
+        let half = match [there, back].map(is_first) {
+            [true, _] => Half::There,
+            [_, true] => Half::Back,
+            _ => return None,
+        };
+        let returns = true;
+        is_sure(forced).then_some(Start { half, returns })
+    };
+    let first = First {
+        sideways: start(sides, 0.0, "ForcedLR?"),
+        forward: start(ends, sides[0] + sides[1], "ForcedFB?"),
+    };
     let pattern = Pattern {
         sideways,
         forward,
+        first,
         crouching,
         ..Pattern::default()
     };

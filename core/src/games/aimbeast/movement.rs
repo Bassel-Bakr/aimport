@@ -13,7 +13,9 @@ use crate::convert::Effort;
 use crate::heights::pushed::Lift;
 use crate::model::Sourced;
 use crate::model::map::{Map, Obstacles};
-use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Swing, weighted_mean};
+use crate::model::profiles::{
+    Bot, First, Half, Jumps, Movement, Pattern, Range, Start, Swing, weighted_mean,
+};
 use crate::report::Report;
 pub(super) use jumps::Rhythm;
 use jumps::Way;
@@ -47,6 +49,14 @@ const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the 
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
+
+/// Reason for a bot that only starts its first life in the same direction each time.
+const FIRST_LIFE: &str =
+    "the direction in which its first life begins is random instead of always the same";
+
+/// Weight of left and right if the first direction ahead or back is known. The game divides the weights
+/// of ahead and back by the sum of all four, and those of left and right only by their own.
+const LIGHT: f64 = 1e-3;
 
 /// Records of a movement profile for the stops between left and right, and between ahead and back:
 /// their chance, and the ends of their time. The bot of the installed game takes them from its
@@ -105,6 +115,8 @@ pub(super) struct Influences {
     pub can_hurt: bool,
     /// Whether hits slow the bot down for a time.
     pub is_slowed: bool,
+    /// Whether the bot can die within a run.
+    pub can_die: bool,
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
@@ -117,6 +129,7 @@ pub(super) fn write(
         shots,
         can_hurt,
         is_slowed,
+        can_die,
     }: Influences,
     parts: &mut Parts,
     report: &mut Report,
@@ -162,7 +175,11 @@ pub(super) fn write(
         let [profile, weight, has_time, min, max] = slot;
         let mut reasons = turns.losses(index, &pattern.value);
         let sideways = turns.sideways(index, &pattern.value);
-        let mut changes = pattern_records(&pattern.value, sideways);
+        let first = start(&pattern.value, can_die);
+        if speed > 0.0 && first != pattern.value.first {
+            reasons.push(FIRST_LIFE);
+        }
+        let mut changes = pattern_records(&pattern.value, sideways, first);
         if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
             changes.extend(keeping.pauses());
         }
@@ -401,16 +418,39 @@ fn is_forced(pattern: &Pattern) -> bool {
     pattern.forward.is_some() || pattern.distance.is_some_and(is_single)
 }
 
+/// Returns the first directions that a bot gets. It takes them in each life, so one that can die only
+/// gets those that it does so in the source.
+fn start(pattern: &Pattern, can_die: bool) -> First {
+    let is_kept = |start: &Start| start.returns || !can_die;
+    First {
+        sideways: pattern.first.sideways.filter(is_kept),
+        forward: pattern.first.forward.filter(is_kept),
+    }
+}
+
+/// Returns the weights of the two directions of a movement, if there is one. They only count for the
+/// first direction, because the bot then takes both in turns (docs/porting-followup.md, C-040).
+fn weights(movement: Option<Swing>, first: Option<Start>) -> [f64; 2] {
+    match first.map(|start| start.half) {
+        _ if movement.is_none() => [0.0, 0.0],
+        Some(Half::There) => [1.0, 0.0],
+        Some(Half::Back) => [0.0, 1.0],
+        None => [1.0, 1.0],
+    }
+}
+
 /// Returns the records of a movement profile for its directions, with some times to the sides.
-fn pattern_records(pattern: &Pattern, sideways: Option<Swing>) -> Vec<NamedValue> {
+fn pattern_records(pattern: &Pattern, sideways: Option<Swing>, first: First) -> Vec<NamedValue> {
+    let [left, right] = weights(pattern.sideways, first.sideways);
+    let [ahead, back] = weights(pattern.forward, first.forward);
+    let scale = if first.forward.is_some() { LIGHT } else { 1.0 };
     let sideways = sideways.unwrap_or_default();
     let forward = pattern.forward.unwrap_or_default();
-    let weight = |on: bool| number(f64::from(on));
     let mut records = vec![
-        ("LeftWeight", weight(pattern.sideways.is_some())),
-        ("RightWeight", weight(pattern.sideways.is_some())),
-        ("ForwardWeight", weight(pattern.forward.is_some())),
-        ("BackWeight", weight(pattern.forward.is_some())),
+        ("LeftWeight", number(scale * left)),
+        ("RightWeight", number(scale * right)),
+        ("ForwardWeight", number(ahead)),
+        ("BackWeight", number(back)),
         ("LeftMinTime", number(sideways.there.min)),
         ("LeftMaxTime", number(sideways.there.max)),
         ("RightMinTime", number(sideways.back.min)),

@@ -857,8 +857,8 @@ cannot keep a direction in the air, which the report says.
 `EverySpawn`. `SwapDodgeProfile` does nothing, because the code only compares the setting with the other
 two values (`FUN_1411d0560`, `FUN_1411d04d0`, `FUN_1411d6320`, `FUN_1411d8710`). Aimbeast draws the first
 direction, and turns the bot around at every change of its movement profile (`AB_M_BOT`, offsets
-8450-8491 and 73548-73600). So a bot from Aimbeast gets `Random`, and the report names what differs for
-one from KovaaKs: the first direction in 1083 scenarios, and the change of the profile in 44.
+8450-8491 and 73548-73600). The report names the change of the profile in 44 scenarios. How the first
+direction stays the same is in C-040.
 
 **`AirControl` of flying bots.** `AB_M_BOT` never sets a movement mode, so a bot in the air falls, with a
 gravity of 0 if it floats **[inferred]**, and `AirControl` scales its acceleration. A KovaaKs character with
@@ -1930,3 +1930,32 @@ before it touches the wall in Aimbeast.
 
 The conversion of the workshop scenarios takes 7.7 s instead of 5.2 s, and 28 s instead of 23 s with
 `--thorough`.
+
+## C-040: First directions
+
+**KovaaKs [read in the code].** `FUN_1411d0050` begins the movement at each spawn and at each change of the
+movement profile. What it does with `InitialRightMovementState` and `InitialForwardMovementState` depends on
+`InitialLeftRightStrafeResetBehavior` and `InitialForwardBackStrafeResetBehavior`:
+
+| Setting | The first direction comes back |
+|---|---|
+| `InitialSpawn` | only in the first life; later, the bot goes on in the direction in which it died, for a new time |
+| `EverySpawn` | at each spawn |
+| `SwapDodgeProfile` | never |
+
+**Aimbeast [run in the interpreter].** After a spawn, `NextMovementLR` and `NextMovementFB` are "None", and only
+then the weights decide. With both `ForcedLR?` (or `ForcedFB?`) and `AvoidRepeatingDodgeDirections`, each later
+direction is the opposite of the last one, whatever the weights are. Nothing else sets the direction back
+during a life. So the weights 1 and 0 set the first direction exactly, and only that one.
+
+Left and right are divided by their own sum, but ahead and back by the sum of all four weights. If the first
+direction ahead or back is known, the weights of the sides are therefore 0.001, which leaves a chance of 0.1% for
+another one. `record_first.py` made the table `first_directions.tsv` with 28 cases.
+
+**What the converter does.** It sets the weights if the bot begins each life in the same direction, or if
+the player cannot kill it within the run. A bot that dies and has `InitialSpawn` begins at random, and the report
+says that the direction of its first life does too. Back to KovaaKs, weights that are nearly sure become the first
+direction with `EverySpawn`.
+
+That leaves 447 of 1,887 scenarios with a note about first directions instead of 1,082. In those, only the first
+life of each bot differs.

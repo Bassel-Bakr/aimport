@@ -408,6 +408,8 @@ pub struct Pattern {
     pub forward: Option<Swing>,
     /// Movement up, then down. Only a flying bot has it.
     pub upward: Option<Swing>,
+    /// Where it first moves when it appears.
+    pub first: First,
     /// Jumps, or the use of a jetpack.
     pub jumps: Option<Jumps>,
     /// When the bot crouches, if that changes its speed or its height.
@@ -478,6 +480,34 @@ impl Pattern {
             1.0 - share + share * crouching.speed
         })
     }
+}
+
+/// Which direction of each movement a bot first takes, if that is always the same.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct First {
+    /// The one of its movement to the left and the right.
+    pub sideways: Option<Start>,
+    /// The one of its movement ahead and back.
+    pub forward: Option<Start>,
+}
+
+/// The first direction of a movement to and fro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Start {
+    /// Which of the two it is.
+    pub half: Half,
+    /// Whether the bot takes it in each of its lives. If not, it only does in the first one, and then
+    /// goes on in the direction that it had when it died.
+    pub returns: bool,
+}
+
+/// One of the two directions of a movement to and fro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Half {
+    /// Its first direction.
+    There,
+    /// The opposite one.
+    Back,
 }
 
 /// When a bot turns around because of a wall.

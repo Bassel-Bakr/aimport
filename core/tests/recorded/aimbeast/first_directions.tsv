@@ -1,0 +1,33 @@
+# Chance of each first direction of a bot that then takes both in turns, for the weights of all four; 0 for a movement without weights
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971)
+# compare with: core/src/games/aimbeast/movement.rs weights, movement/read.rs chosen (docs/porting-followup.md, C-040)
+# weights of left, right, ahead and back	chances
+0,0,0,0	0,0,0,0
+0,0,1,1	0,0,0.5,0.5
+0,0,1,0	0,0,1,0
+0,0,0,1	0,0,0,1
+1,1,0,0	0.5,0.5,0,0
+1,1,1,1	0.5,0.5,0.5,0.5
+1,1,1,0	0.5,0.5,0.666667,0.333333
+1,1,0,1	0.5,0.5,0.333333,0.666667
+1,0,0,0	1,0,0,0
+1,0,1,1	1,0,0.5,0.5
+1,0,1,0	1,0,0.75,0.25
+1,0,0,1	1,0,0.25,0.75
+0,1,0,0	0,1,0,0
+0,1,1,1	0,1,0.5,0.5
+0,1,1,0	0,1,0.75,0.25
+0,1,0,1	0,1,0.25,0.75
+0.001,0.001,0,0	0.5,0.5,0,0
+0.001,0.001,1,1	0.5,0.5,0.5,0.5
+0.001,0.001,1,0	0.5,0.5,0.999002,0.000998
+0.001,0.001,0,1	0.5,0.5,0.000998,0.999002
+0.001,0,0,0	1,0,0,0
+0.001,0,1,1	1,0,0.5,0.5
+0.001,0,1,0	1,0,0.9995,0.0005
+0.001,0,0,1	1,0,0.0005,0.9995
+0,0.001,0,0	0,1,0,0
+0,0.001,1,1	0,1,0.5,0.5
+0,0.001,1,0	0,1,0.9995,0.0005
+0,0.001,0,1	0,1,0.0005,0.9995

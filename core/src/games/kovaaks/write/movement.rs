@@ -6,7 +6,7 @@ use super::sections::{Pair, Sections, show};
 use super::templates::DODGE;
 use crate::model::Sourced;
 use crate::model::profiles::{
-    Change, Crouching, Held, Jumps, Pattern, Range, Reaction, Swing, WallTurn,
+    Change, Crouching, First, Half, Held, Jumps, Pattern, Range, Reaction, Swing, WallTurn,
 };
 use crate::report::Report;
 
@@ -95,12 +95,32 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     if let Some(reaction) = pattern.reaction {
         pairs.extend(at_hits(reaction, reasons));
     }
-    if pattern.turns {
-        let keys = [
+    let First { sideways, forward } = pattern.first;
+    let starts = [
+        (
+            sideways,
+            ["Left", "Right"],
+            "InitialRightMovementState",
             "InitialLeftRightStrafeResetBehavior",
+        ),
+        (
+            forward,
+            ["Forward", "Back"],
+            "InitialForwardMovementState",
             "InitialForwardBackStrafeResetBehavior",
-        ];
-        pairs.extend(keys.map(|key| (key, "EverySpawn".to_owned())));
+        ),
+    ];
+    for (start, [there, back], direction, reset) in starts {
+        if let Some(start) = start {
+            let name = match start.half {
+                Half::There => there,
+                Half::Back => back,
+            };
+            pairs.push((direction, name.to_owned()));
+        }
+        if pattern.turns || start.is_some_and(|start| start.returns) {
+            pairs.push((reset, "EverySpawn".to_owned()));
+        }
     }
     pairs
 }

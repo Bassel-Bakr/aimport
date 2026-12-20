@@ -4055,46 +4055,83 @@ fn weapons_slow_down_players_who_walk() {
     }
 }
 
-/// A bot of the other game starts in one of two directions by chance, and turns around at each
-/// change of its movement profile.
+/// The weights of a bot's directions give the first one, which it takes in each life. One that dies and
+/// only starts its first life with it gets a random one.
 #[test]
-fn fixed_directions_are_reported() {
+fn first_directions_are_converted() {
     let sideways = "ToggleLeftRight=true";
-    let both = "ToggleLeftRight=false\nToggleForwardBack=true";
-    for (body, dodge, is_lost) in [
-        ("", sideways.to_owned(), true),
+    let ahead = "ToggleLeftRight=false\nToggleForwardBack=true";
+    let both = "ToggleLeftRight=true\nToggleForwardBack=true";
+    let each_life = "InitialLeftRightStrafeResetBehavior=EverySpawn\n\
+                     InitialForwardBackStrafeResetBehavior=EverySpawn";
+    let left = "InitialRightMovementState=Left";
+    let random = "InitialRightMovementState=Random";
+    let immortal = "InvincibleBots=true";
+    let equal = [1.0, 1.0, 0.0, 0.0];
+    for (top, body, dodge, weights, is_lost) in [
+        ("", "", sideways.to_owned(), equal, true),
+        ("", "MaxSpeed=0", sideways.to_owned(), equal, false),
+        ("", "", format!("{sideways}\n{random}"), equal, false),
         (
-            "MaxSpeed=0\nGravity=0\nIsFlyer=true",
-            format!("{sideways}\nAlterateJumpCrouchInput=true"),
+            "",
+            "",
+            format!("{sideways}\n{each_life}"),
+            [0.0, 1.0, 0.0, 0.0],
             false,
         ),
         (
             "",
-            format!("{sideways}\nInitialRightMovementState=Left"),
-            true,
+            "",
+            format!("{sideways}\n{left}\n{each_life}"),
+            [1.0, 0.0, 0.0, 0.0],
+            false,
         ),
         (
+            immortal,
             "",
-            format!("{sideways}\nInitialRightMovementState=Random"),
+            format!("{sideways}\n{left}"),
+            [1.0, 0.0, 0.0, 0.0],
             false,
         ),
         (
             "",
-            format!("{both}\nInitialRightMovementState=Random"),
-            true,
+            "",
+            format!("{ahead}\n{each_life}"),
+            [0.0, 0.0, 1.0, 0.0],
+            false,
         ),
         (
             "",
-            format!("{both}\nInitialForwardMovementState=Random"),
+            "",
+            format!("{ahead}\nInitialForwardMovementState=Back\n{each_life}"),
+            [0.0, 0.0, 0.0, 1.0],
             false,
         ),
-        ("", "ToggleLeftRight=false".to_owned(), false),
+        (
+            "",
+            "",
+            format!("{both}\n{each_life}"),
+            [0.0, 1e-3, 1.0, 0.0],
+            false,
+        ),
+        (
+            "",
+            "",
+            format!("{both}\n{random}\n{each_life}"),
+            [1e-3, 1e-3, 1.0, 0.0],
+            false,
+        ),
+        ("", "", "ToggleLeftRight=false".to_owned(), [0.0; 4], false),
     ] {
-        let files = convert("", &with(&with_body(body), "Dodge", &dodge));
-        let reasons = reasons(&files, "[Dodge Profile] Dodge");
-        let found = reasons.contains("its first direction is random");
-        assert_eq!(found, is_lost, "{body} {dodge}: {reasons}");
-        assert!(!reasons.contains("in another way"), "{reasons}");
+        let files = convert(top, &with(&with_body(body), "Dodge", &dodge));
+        let names = ["LeftWeight", "RightWeight", "ForwardWeight", "BackWeight"];
+        let expected: Vec<_> = names.into_iter().zip(weights.map(float)).collect();
+        let report = files.report.to_string();
+        let found = report.contains("the direction in which its first life begins is random");
+        assert_eq!(found, is_lost, "{body} {dodge}: {report}");
+        if files.names().contains(&"Box - Dodge.lmp") {
+            files.assert_records("Box - Dodge.lmp", &expected);
+        }
     }
 }
 

@@ -37,7 +37,7 @@ the last one only concerns the player **[read in the bytecode, not run]**.
 | What | Scenarios |
 |---|---|
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,052 |
-| The first direction is random | 1,082 |
+| The first direction of the first life is random for bots that die (C-040) | 447 |
 | How bots keep their distance to the player: other ends and pauses bring them close (C-038) | 998 |
 | Where and when bots appear | 902 |
 | Invisible walls, walls that only stop shots, round shapes | 698 |

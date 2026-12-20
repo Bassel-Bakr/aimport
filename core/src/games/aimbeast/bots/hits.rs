@@ -2,7 +2,7 @@
 
 use crate::games::aimbeast::characters::{SHORTEST_INTERVAL, merged_bullets};
 use crate::model::Scenario;
-use crate::model::profiles::{Bot, Weapon};
+use crate::model::profiles::{Bot, Character, Weapon};
 
 /// The hits of a weapon on the bots of a scenario.
 pub(super) struct Hits<'a> {
@@ -30,6 +30,21 @@ impl<'a> Hits<'a> {
             weapon,
             only_headshots: model.points.only_headshots.value,
         }
+    }
+
+    /// Tells whether a bot can die within a time, if all shots hit it or because it loses its health by
+    /// itself.
+    pub fn may_kill(&self, bot: &Bot, time: f64) -> bool {
+        let Character {
+            invincible,
+            health,
+            regeneration,
+            ..
+        } = bot.character;
+        let interval = self.weapon.shot_interval.max(SHORTEST_INTERVAL);
+        let damage = self.damage(self.only_heads_count(bot)) * self.weapon.bullets;
+        let loss = damage / interval - regeneration;
+        !invincible && loss * time >= health
     }
 
     /// Tells whether a bot is a target that a single hit does not kill.

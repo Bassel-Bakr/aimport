@@ -12,9 +12,10 @@ use super::read::split_extension;
 use super::rise::Rise;
 use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes};
 use crate::model::profiles::{
-    AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, Flight, Head,
-    Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Player,
-    Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Swing, WallTurn, Weapon,
+    AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
+    Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
+    Player, Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Start, Swing,
+    WallTurn, Weapon,
 };
 use crate::model::space::Point;
 use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
@@ -46,9 +47,6 @@ const INVERTED: &str = "new bots appear anywhere, not only where the player look
 
 /// Share of its radius that a body keeps away from others in any case.
 const OWN_ROOM: f64 = 1.5;
-
-/// Reason for a bot that always takes the same first direction.
-const FIRST_DIRECTION: &str = "its first direction is random instead of always the same";
 
 /// Reason for a bot that uses weapons.
 const SHOOTING: &str = "bots do not shoot yet";
@@ -491,14 +489,10 @@ impl<'a> Profiles<'a> {
                     .filter(|it| changes || it.change != Change::Pattern),
                 ..pattern
             };
-            let has_first = pattern.has_direction() && has_first_direction(&found.value);
-            let has_first = has_first && character.movement.speed > 0.0;
-            let caveats = [
-                vertical_caveat(&found.value, body),
-                has_first.then_some(FIRST_DIRECTION),
-            ];
+            let caveats = vertical_caveat(&found.value, body)
+                .into_iter()
+                .chain(losses);
             let found = found.map(|_| pattern);
-            let caveats = caveats.into_iter().flatten().chain(losses);
             caveats.fold(found, Sourced::caveat)
         });
         let mut patterns: Vec<_> = patterns.collect();
@@ -817,10 +811,11 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
             ["ForwardTimeMult", "BackTimeMult"],
         ),
         upward: movement.flight.and_then(|_| upward(profile)),
+        first: first(profile),
         jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
         crouching: None,
         distance: keeps_distance.then_some(distance),
-        turns: reset(profile) == "EverySpawn",
+        turns: returns(profile, profile.flag("ToggleLeftRight")),
         walls: at_walls(profile),
         reaction: reaction(profile).filter(|_| movement.speed > 0.0),
     }
@@ -880,23 +875,34 @@ fn change_by_hits(profile: &Settings) -> Option<Change> {
     }
 }
 
-/// Tells whether a bot always takes the same first direction, which a missing setting means too.
-fn has_first_direction(profile: &Settings) -> bool {
-    profile.text(if profile.flag("ToggleLeftRight") {
-        "InitialRightMovementState"
-    } else {
-        "InitialForwardMovementState"
-    }) != "Random"
+/// Returns the first directions of a bot, which a missing setting means too.
+fn first(profile: &Settings) -> First {
+    let start = |toggle, key, there, back, usual| {
+        let half = match profile.text(key) {
+            "Random" => return None,
+            text if text == there => Half::There,
+            text if text == back => Half::Back,
+            _ => usual,
+        };
+        let returns = returns(profile, toggle == "ToggleLeftRight");
+        profile.flag(toggle).then_some(Start { half, returns })
+    };
+    let sideways = "InitialRightMovementState";
+    let forward = "InitialForwardMovementState";
+    First {
+        sideways: start("ToggleLeftRight", sideways, "Left", "Right", Half::Back),
+        forward: start("ToggleForwardBack", forward, "Forward", "Back", Half::There),
+    }
 }
 
-/// Returns when a bot chooses its first direction again. Sideways movement
-/// matters more than movement ahead and back.
-fn reset<'a>(profile: &Settings<'a>) -> &'a str {
-    profile.text(if profile.flag("ToggleLeftRight") {
+/// Tells whether a bot takes its first direction to the sides, or ahead and back, again in each life
+/// and with each change of its profile.
+fn returns(profile: &Settings, sideways: bool) -> bool {
+    profile.text(if sideways {
         "InitialLeftRightStrafeResetBehavior"
     } else {
         "InitialForwardBackStrafeResetBehavior"
-    })
+    }) == "EverySpawn"
 }
 
 /// Reads how a bot that does not fly uses its jump key, if it does. If it takes turns with the

@@ -729,6 +729,32 @@ fn movement_profiles_are_converted() {
     new.assert_profile("Dodge", "Slow", &expected);
 }
 
+/// Weights only give the first direction of a bot that takes both in turns. It takes it in each life.
+#[test]
+fn first_directions_are_converted() {
+    let weights = |left, right| [("LeftWeight", number(left)), ("RightWeight", number(right))];
+    let turns = |is_on| [("AvoidRepeatingDodgeDirections", flag(is_on))];
+    for (weights, in_turns, first, reset, back) in [
+        (weights(1.0, 1.0), true, "Random", "InitialSpawn", "1.0"),
+        (weights(1.0, 0.0), true, "Left", "EverySpawn", "1.0"),
+        (weights(0.0, 1.0), true, "Right", "EverySpawn", "1.0"),
+        (weights(1.0, 0.0), false, "Random", "InitialSpawn", "0.0"),
+    ] {
+        let strafes = change(strafes([0.4, 0.8], [0.4, 0.8]), &weights);
+        let files = [
+            ("A.bot", moving(&["Slow"])),
+            ("Slow.lmp", change(strafes, &turns(in_turns))),
+        ];
+        let expected = [
+            ("ToggleLeftRight", "true"),
+            ("InitialRightMovementState", first),
+            ("InitialLeftRightStrafeResetBehavior", reset),
+            ("RightStrafeTimeMult", back),
+        ];
+        convert(&[], &files).assert_profile("Dodge", "Slow", &expected);
+    }
+}
+
 /// A movement profile with its own time keeps it, and is no loss. If the bot finishes its way
 /// first, each time is as long as the ways of the profiles that it counts for.
 #[test]
