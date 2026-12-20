@@ -644,6 +644,35 @@ fn distances_are_converted() {
     }
 }
 
+/// A bot that rests at the ends of its distance gets other ends and pauses before it turns around, if a
+/// search is allowed. A single distance needs none.
+#[test]
+fn searched_distances_have_pauses() {
+    let times = "ToggleForwardBack=true\nMinFBTimeChange=3\nMaxFBTimeChange=5";
+    let convert = |[min, max]: [u32; 2], effort| {
+        let band = format!("MinTargetDistance={min}\nMaxTargetDistance={max}\n{times}");
+        let points = [spawn_point(1, 0, 100), spawn_point(2, 1500, 100)].join(",");
+        let text = place_text(&with(PROFILES, "Dodge", &band), &points);
+        let files = convert_text_with(&text, effort);
+        let pauses = files.part("Box - Dodge.lmp").records.iter();
+        let mut pauses = pauses.filter(|it| it.name.to_string() == "FB Swap Pause Chance");
+        let is_paused = pauses.any(|pause| pause.value != float(0.0));
+        (is_paused, reasons(&files, "[Bot Profile] A"))
+    };
+    let (is_paused, found) = convert([1200, 1800], Effort::Usual);
+    assert!(
+        is_paused && found.contains("other ends and pauses"),
+        "{found}"
+    );
+    let (is_paused, found) = convert([1200, 1800], Effort::Quick);
+    assert!(
+        !is_paused && found.contains("whatever its times are"),
+        "{found}"
+    );
+    let (is_paused, found) = convert([1200, 1200], Effort::Usual);
+    assert!(!is_paused && !found.contains("other ends"), "{found}");
+}
+
 /// What a bot reaches from the end of its distance where it starts depends on how fast
 /// it is in that direction, and on how much of its way that is.
 #[test]

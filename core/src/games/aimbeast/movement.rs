@@ -2,12 +2,14 @@
 //! records of the bot that all its profiles share. It also reads them.
 
 use std::error::Error;
+use std::ptr;
 
 use super::bots::Shots;
 use super::format::Value;
 use super::parts::{NamedValue, Parts, number, scenario_text, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
+use crate::convert::Effort;
 use crate::heights::pushed::Lift;
 use crate::model::Sourced;
 use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, weighted_mean};
@@ -17,6 +19,7 @@ use jumps::Way;
 
 mod boosts;
 mod crouching;
+mod distances;
 mod events;
 mod jumps;
 mod reactions;
@@ -24,6 +27,7 @@ mod read;
 mod waiting;
 
 pub(super) use boosts::losses as boost_losses;
+pub(super) use distances::NewDistance;
 pub(super) use read::read;
 pub(super) use waiting::early_moves;
 
@@ -32,9 +36,6 @@ pub(super) const GRAVITY: f64 = 980.0;
 
 /// Shortest time in seconds between two decisions to jump that a known file has.
 const SHORTEST_JUMP: f64 = 0.05;
-
-/// Time in seconds after which a bot that left its distance decides again.
-const NOTICE: f64 = 0.1;
 
 /// Reason for a bot whose movement profiles differ in what they share.
 const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \
@@ -89,10 +90,10 @@ const PROFILES: [[&str; 5]; 10] = [
 ];
 
 /// What the player has to do with the movement of a bot.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 pub(super) struct FromPlayer {
-    /// How far from a player who does not move the bot appears, if that is known.
-    pub start: Option<Range>,
+    /// The distance from the player that the bot keeps, if it does.
+    pub distance: Option<NewDistance>,
     /// The shots that hit the bot, if it survives one.
     pub shots: Option<Shots>,
     /// Whether a single hit can leave the bot alive.
@@ -106,7 +107,7 @@ pub(super) struct FromPlayer {
 pub(super) fn write(
     bot: &Bot,
     FromPlayer {
-        start,
+        distance,
         shots,
         can_hurt,
         is_slowed,
@@ -135,10 +136,9 @@ pub(super) fn write(
     reasons.extend(early_moves(bot));
     events.extend(reactions::events(&patterns, bot, shots, reasons));
     records.extend(events::records(events, reasons));
-    if let Some(distance) = main.distance {
-        records.extend(distance_records(
-            main, distance, movement, speed, start, reasons,
-        ));
+    let keeping = distance.map(|distance| distance.settle(reasons));
+    if let Some(keeping) = &keeping {
+        records.extend(keeping.records());
     }
     let share = |pattern: &Pattern| {
         let jumps = pattern.jumps.filter(|_| Way::new(movement) != Way::Tries);
@@ -154,6 +154,9 @@ pub(super) fn write(
     for (pattern, [profile, weight, has_time, min, max]) in patterns.iter().zip(PROFILES) {
         let mut reasons = Vec::new();
         let mut changes = pattern_records(&pattern.value);
+        if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
+            changes.extend(keeping.pauses());
+        }
         changes.extend(jumps::pattern_records(&pattern.value, bot));
         reasons.extend(jumps::loss(&pattern.value, bot));
         changes.extend(crouching::records(&pattern.value, bot, &mut reasons));
@@ -209,6 +212,16 @@ pub(super) fn write(
         ("SwapProfileTimeMax", number(bot.pattern_time.max)),
     ]);
     Ok(records)
+}
+
+/// Returns the distance from the player that a bot gets, if it keeps one. It starts in some distance
+/// from a player who does not move, if that is known.
+pub(super) fn new_distance(bot: &Bot, start: Option<Range>, effort: Effort) -> Option<NewDistance> {
+    let patterns = most_common(bot, &mut Report::default());
+    let main = longest_used(bot, patterns.iter().copied())?;
+    let speed = only_speed(&patterns, bot, &mut Vec::new());
+    let movement = &bot.character.movement;
+    NewDistance::new(&main.value, movement, speed, start, effort)
 }
 
 /// Returns what lifts a new bot again and again in the air and when it does, if its most common
@@ -356,53 +369,6 @@ fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
         ]);
     }
     records
-}
-
-/// Returns the records for the distance that a bot keeps. One that left it
-/// crosses all of it before it turns around, or stops at once if it has no own
-/// movement ahead and back. So it only gets the part that it reaches from the end
-/// where it starts (docs/porting-open-questions.md, question 6). With its new speed,
-/// it must not cross that before it decides again.
-fn distance_records(
-    pattern: &Pattern,
-    distance: Range,
-    movement: &Movement,
-    new_speed: f64,
-    start: Option<Range>,
-    reasons: &mut Vec<&'static str>,
-) -> [NamedValue; 3] {
-    if distance.min < distance.max {
-        reasons.push(if pattern.forward.is_some() {
-            "once it has left its distance, Aimbeast moves it from one end of its distance to the other, whatever its times are"
-        } else {
-            "Aimbeast moves it back to its distance in short pushes, which takes longer"
-        });
-    }
-    let swing = pattern.forward.unwrap_or_default();
-    let is_diagonal = pattern.sideways.is_some();
-    let speed = movement.speed * pattern.mean_speed();
-    let reach = |time: Range, factor: f64, part: f64| {
-        let part = is_diagonal.then_some(part);
-        let own = speed_ahead(speed * factor, part) * time.mean();
-        own.max(speed_ahead(new_speed, part) * NOTICE)
-    };
-    let ahead = reach(swing.there, 1.0, movement.directions.ahead_part);
-    let back = reach(
-        swing.back,
-        back_factor(movement, is_diagonal),
-        movement.directions.back_part,
-    );
-    let Range { min, max } = distance;
-    let kept = match start {
-        Some(start) if start.min >= max => Range::new(min.max(max - ahead), max),
-        Some(start) if start.max <= min => Range::new(min, max.min(min + back)),
-        _ => distance,
-    };
-    [
-        ("KeepDistanceFromPlayer?", Value::Bool(true)),
-        ("DistanceFromPlayerMin", number(kept.min)),
-        ("DistanceFromPlayerMax", number(kept.max)),
-    ]
 }
 
 /// Returns how fast a bot moves ahead or back. If it moves sideways at the same

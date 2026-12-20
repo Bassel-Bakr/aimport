@@ -10,7 +10,7 @@ use std::error::Error;
 use super::characters::first_weapon;
 use super::drag::{self, Steering};
 use super::format::Value;
-use super::movement::{self, FromPlayer};
+use super::movement::{self, FromPlayer, NewDistance};
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
@@ -103,10 +103,12 @@ pub(super) struct NewBots<'a> {
 pub(super) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
     let pushes = Pushes::new(model, effort);
     let kinds = without_helpers(&model.bots.value.kinds, &pushes, &mut Report::default());
-    kinds
-        .iter()
-        .filter_map(|kind| pushes.search(kind))
-        .collect()
+    let searches = kinds.iter().flat_map(|kind| {
+        let bot = kind.profile.as_ref();
+        let kept = bot.and_then(|bot| distance(model, &kind.name, &bot.value, effort));
+        [pushes.search(kind), kept.and_then(NewDistance::search)]
+    });
+    searches.flatten().collect()
 }
 
 /// Writes every bot that is no helper, and returns what the scenario must say
@@ -130,7 +132,7 @@ pub(super) fn write<'a>(
         names.push(match &kind.profile {
             Some(bot) => {
                 let player = FromPlayer {
-                    start: start(model, &kind.name),
+                    distance: distance(model, &kind.name, &bot.value, effort),
                     shots: hits.as_ref().and_then(|hits| hits.shots(&bot.value)),
                     can_hurt: hits
                         .as_ref()
@@ -253,6 +255,11 @@ fn spawn_delay(kinds: &[&BotKind], count: i32, reasons: &mut Vec<&'static str>) 
         reasons.push("Aimbeast waits for the delay before every spawn, one bot after the other");
     }
     Some(delay)
+}
+
+/// Returns the distance from the player that a bot gets, if it keeps one.
+fn distance(model: &Scenario, name: &str, bot: &Bot, effort: Effort) -> Option<NewDistance> {
+    movement::new_distance(bot, start(model, name), effort)
 }
 
 /// Returns how far from the player a bot starts, unless the player can move.

@@ -2,6 +2,7 @@
 //! model they share, and the conversion between any two of them.
 
 pub mod convert;
+mod distances;
 pub mod games;
 mod heights;
 pub mod model;

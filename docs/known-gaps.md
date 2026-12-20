@@ -38,7 +38,7 @@ the last one only concerns the player **[read in the bytecode, not run]**.
 |---|---|
 | Bots turn around shortly before a wall, not at it | 1,393 |
 | The first direction is random | 1,082 |
-| How bots keep their distance to the player | 998 |
+| How bots keep their distance to the player: other ends and pauses bring them close (C-038) | 998 |
 | Where and when bots appear | 902 |
 | Invisible walls, walls that only stop shots, round shapes | 698 |
 | Cylinders have round ends | 568 |

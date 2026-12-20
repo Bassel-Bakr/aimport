@@ -1812,3 +1812,52 @@ at full speed compared to the acceleration. That gives a formula, and no search 
 Bots that walk most of the time and have no friction on the ground get up to 0.2% worse. A player only gets
 more control in the air, so walking stays the same. What is still lost: friction does not slow down a character
 in the air that uses no key, which the report says. Nothing of it was tried in the game.
+
+## C-038: The distance that bots keep
+
+**KovaaKs [read in the code].** A bot with `MinTargetDistance` and `MaxTargetDistance` moves ahead while it is
+too far away, back while it is too close, and by its own times in between (`FUN_1411d9b10`). Its times go on
+outside. So it often turns around in the middle, and if its time is longer than the way to an end, it rests
+there. It trembles then, because it turns around in every frame, but nobody sees that.
+
+**Aimbeast [run in the interpreter]** (`EnvironmentCheck`, `UpdateNextMovementFB`). A bot that was outside once
+remembers the end, and then moves to the other one whatever its times are. So it sweeps from end to end, and
+never rests. A pause by `FB Swap Pause Chance` comes before each turn, also before those at the ends. The table
+`kept_distances.tsv` has both for seven ways of the player, and a test compares them with the rule of the
+converter.
+
+**What the converter does.** Other ends and pauses let the bot move about like in the source. It plays both games
+(`core/src/distances.rs`, 60 frames per second, with the acceleration and friction of the engine), and
+searches for five numbers: both ends, the chance of a pause, and its shortest and longest time. Each search
+begins with 24 sets that are good for many bots (`movement/distances.json`). With `--thorough` it is larger.
+The result is compared with the old formula in runs that the search has not seen, and the better one is
+written.
+
+**The difference** is that of heights (C-035): how often a bot is at each place, its speed, the way and time of
+each visible move, and how long it is near the ends. The speed to the sides counts as well. For 445 bots of the
+workshop, in percent:
+
+| | Formula | Two ends | Ends and pauses |
+|---|---|---|---|
+| half of the bots are below | 14.7 | 8.0 | 6.7 |
+| mean | 18.5 | 11.9 | 7.9 |
+| nine of ten are below | 39.8 | 30.1 | 14.3 |
+
+Longer own times help by another 0.1 to 0.3, so they stay as they are. What the best settings have in common:
+
+- If the way in the mean time is below half of the distance, the bot only covers a part of it. The new ends are
+  close together, near the place where it starts. One bot went from 73% to 7%.
+- If it is more than five times the distance, the bot rests at the ends. Then the pause matters most: 43%
+  without a change, 35% with other ends, and 16% with pauses.
+- A bot that keeps a single distance stays as it is.
+
+**A trap.** A first version counted every change of direction, so it also counted the trembling, and the search
+found tiny distances in which a bot trembles as often. The numbers looked good (19% to 5%), and the movement was
+wrong. The spectrum of the speed showed it. It is not part of the search, so it is a good check: it differs by
+2.7% in the middle now and by 5.3% with the whole distance.
+
+**Open.** The player stands still here. Walls are left out. A bot with several movement profiles has one
+distance, which fits the profile that it uses most, and only that one gets the pauses. Nothing of it was tried in
+the game.
+
+The conversion of 1,539 workshop scenarios takes 5.1 s instead of 4.3 s.
