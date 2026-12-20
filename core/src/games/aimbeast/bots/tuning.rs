@@ -28,7 +28,10 @@ const SOURCE_RUNS: usize = 2000;
 const LAST_RUNS: usize = 1500;
 
 /// Number of the best settings that take part in that.
-const FINALISTS: usize = 8;
+const FINALISTS: usize = 4;
+
+/// How far the best known settings of most targets still are from them.
+const REACHABLE: f64 = 0.07;
 
 /// The first runs of a search are so much fewer than all of them.
 const FIRST_PART: usize = 4;
@@ -276,13 +279,14 @@ impl Plan {
     fn new(effort: Effort) -> Option<Self> {
         let ([people, generations, runs], patience) = match effort {
             Effort::Quick => return None,
-            Effort::Usual => ([48, 100, 150], 100.0),
-            Effort::Thorough => ([96, 200, 300], 400.0),
+            Effort::Usual => ([48, 100, 150], 300.0),
+            Effort::Thorough => ([96, 200, 300], 1200.0),
         };
         let size = Size {
             people,
             generations,
             patience,
+            reachable: REACHABLE,
         };
         Some(Self { size, runs })
     }
@@ -566,6 +570,7 @@ mod tests {
             people: 24,
             generations: 12,
             patience: f64::INFINITY,
+            reachable: 0.0,
         },
         runs: 60,
     };

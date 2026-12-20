@@ -38,9 +38,11 @@ pub struct Size {
     pub people: usize,
     /// Highest number of generations after the first one.
     pub generations: usize,
-    /// Number of generations in a row without a gain after which the search ends, for a cost of 1. A
-    /// search that has come closer ends earlier.
+    /// Number of generations in a row without a gain after which the search ends, if its lowest cost
+    /// is 1 more than the reachable one. A search that has come closer ends earlier.
     pub patience: f64,
+    /// A cost that searches rarely get below.
+    pub reachable: f64,
 }
 
 /// How long a search has been without a gain.
@@ -54,7 +56,7 @@ struct Progress {
 
 impl Progress {
     /// Takes note of a generation, and tells whether the search ends with it.
-    fn ends<const N: usize>(&mut self, people: &[Person<N>], patience: f64) -> bool {
+    fn ends<const N: usize>(&mut self, people: &[Person<N>], size: Size) -> bool {
         let costs = people.iter().map(|person| person.costs[1]);
         let lowest = costs.fold(f64::INFINITY, f64::min);
         if lowest < self.lowest * GAIN {
@@ -62,7 +64,8 @@ impl Progress {
         } else {
             self.idle += 1;
         }
-        self.idle as f64 >= patience * lowest
+        let patience = size.patience * (lowest - size.reachable);
+        self.idle as f64 >= patience.max(1.0)
     }
 }
 
@@ -96,7 +99,7 @@ pub fn search<const N: usize>(
         idle: 0,
     };
     for _ in 0..size.generations {
-        if progress.ends(&people, size.patience) {
+        if progress.ends(&people, size) {
             break;
         }
         let ranking = rank(&people);
@@ -189,6 +192,7 @@ mod tests {
         people: 24,
         generations: 60,
         patience: f64::INFINITY,
+        reachable: 0.0,
     };
 
     /// Limits of all numbers, of which the last one is fixed.
@@ -241,7 +245,8 @@ mod tests {
             [cost(genes); 2]
         };
         let size = Size {
-            patience: 2.5 / cost(&best),
+            patience: 5.0 / cost(&best),
+            reachable: cost(&best) / 2.0,
             ..SIZE
         };
         let found = search(&[START, best], &LIMITS, size, judge);
