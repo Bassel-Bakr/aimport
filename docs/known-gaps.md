@@ -6,7 +6,7 @@ be in several rows. `porting-followup.md` explains the single rules.
 
 ## KovaaKs to Aimbeast
 
-1,084 scenarios (57%) lack nothing, but most of them have small differences. 585 lack one thing, and 218 more
+1,103 scenarios (58%) lack nothing, but most of them have small differences. 574 lack one thing, and 210 more
 than one. Looks, sounds and small settings do not count here.
 
 ### Not built yet
@@ -16,7 +16,7 @@ nothing there. The last column says how many scenarios really play differently w
 
 | What | Notes | Play differently |
 |---|---|---|
-| Bots that hurt themselves, which is how targets vanish after a time (weapon abilities, weapons that explode) | in the next two rows | about 60 |
+| Targets that fly at the player and blow up (C-043) | in the next two rows | 27 |
 | Other abilities: dashes and blinks 44, pushes of helpers that nothing stands in for 22, sprints 12, melee 11 | 240 | about 80 |
 | Objects in a map that aimport does not know, or whose shape has too many corners | 96 | not counted yet |
 | Points for distance or movement | 50 | 50 |

@@ -14,6 +14,7 @@ use super::movement::{self, Influences, NewDistance, NewTurns};
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
+use super::write::penalty;
 use crate::convert::Effort;
 use crate::games::Search;
 use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
@@ -60,7 +61,7 @@ const SHORTEST: f64 = 0.02;
 const NEVER: f64 = 100.0;
 
 /// Delay in seconds that nobody notices, because it is about one frame long.
-const FRAME: f64 = 0.02;
+pub(super) const FRAME: f64 = 0.02;
 
 /// Time in seconds after which a bot regains health again. It is so short that the health changes
 /// evenly.
@@ -153,6 +154,7 @@ pub(super) fn write<'a>(
                         .as_ref()
                         .is_none_or(|hits| hits.may_kill(&bot.value, model.time_limit.value))
                         || fate.as_ref().is_some_and(|fate| fate.life().is_some()),
+                    penalty: penalty(model, &bot.value),
                 };
                 let mut effect = pushes.effect(kind, &kinds);
                 if let Some(fate) = fate {
@@ -434,11 +436,8 @@ fn health_records(character: &Character) -> Vec<NamedValue> {
         ("Invincible?", Value::Bool(character.invincible)),
         ("Health", number(character.health)),
     ];
-    if gain < 0.0 {
-        records.extend([
-            ("LifeTime?", Value::Bool(true)),
-            ("LifeTime", number(character.health / -gain)),
-        ]);
+    if let Some(life) = character.life() {
+        records.extend([("LifeTime?", Value::Bool(true)), ("LifeTime", number(life))]);
     }
     if gain > 0.0 {
         records.extend([

@@ -2083,3 +2083,52 @@ have such a player. These are more than the 86 above, because a hit can also pus
   stand still here, and nobody knows what makes them move in KovaaKs.
 
 Nothing of it was tried in the game.
+
+## C-043: Targets that kill themselves after a time
+
+Authors let a target vanish after a time with an ability that shoots a weapon (`[Weapon Ability Profile]`). What
+it shoots explodes next to the target and hurts it too.
+
+**KovaaKs [read in the code].**
+
+- A bot tries its abilities in steps of `AbilityUseTimer`, the first time one step after each spawn (C-031). A use needs
+  a charge (`ChargesOnSpawn`, one more each `ChargeTimer` s, at most `MaxCharges`), and `DelayAfterUse` must be over.
+  Each try blocks the next ones for `AIReuseTimer`, also if it did nothing. `BlockAbilityOnStartDuration` only counts
+  for the player.
+- A use pulls the trigger for 0.1 s (`FUN_1411e15f0`). The weapon shoots as soon as `TimeBetweenShots` after its last
+  shot is over, if that is within these 0.1 s, and then `DelayBeforeShot` later.
+- An explosive projectile explodes `DelayAfterSpawn` s after its shot. A shot without a flight ignores that and
+  explodes at once, at the place that it hits.
+- Everybody in the radius takes from `DamageAtCenter` to `DamageAtEdge`, the shooter that times
+  `SelfDamageMultiplier` (`FUN_14122b330`).
+- The damage that the player has taken is counted before the game asks whether the player is invincible
+  (`FUN_14120c3a0`). So `ScoreLossPerDamageTaken` takes points away with `InvinciblePlayer` too.
+
+**Aimbeast.** A bot has a `LifeTime`, and an event `TIMER` can take points away (`POINTS PENALTY`).
+
+**What the converter does.** `kovaaks/fuses.rs` plays the tries and the shots until the bot has no health left. That is
+its life time in the model, as a loss of health for each second. Blows in the first 0.15 s, before anybody can hit it,
+are taken off its health instead, so it needs as many hits as before. If an explosion reaches the player and costs
+points, an event takes them away 0.02 s before the end of the life. All points of a scenario are multiplied by
+the same factor, as always. It only does so if the bot dies like that whatever the player does: it always uses the
+ability, and neither a distance nor its health nor damage decides about it.
+
+| The weapon is called | Life time |
+|---|---|
+| selfdamage 250, 300, 400, 450, 500 ms | 0.36, 0.41, 0.51, 0.56, 0.61 s |
+| explode250ms, explode350ms, explode960ms | 0.35, 0.45, 1.0 s |
+| Fireworks | 2.11 s |
+
+The first try after 0.1 s makes most of them 0.1 s longer than their name says.
+
+**Counts.** 29 targets in 25 scenarios have a life time now, and 2 of these scenarios take points away. 19 more scenarios
+than before lack nothing.
+
+**Open.**
+
+- 27 scenarios such as "Pressure Aiming", "PulseShot" and "shimPressure" have targets that fly straight at the player.
+  They blow up on arrival, or fly back and blow up far away, and that costs points. Their life time depends on the way.
+- Aimbeast never lets the score fall below 0.
+- About 8 scenarios have explosions that hurt nobody, or that only follow damage.
+
+Nothing of it was tried in the game.

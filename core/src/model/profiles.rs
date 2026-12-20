@@ -261,6 +261,13 @@ pub struct ClearView {
     pub reach: f64,
 }
 
+impl Character {
+    /// Returns the time after which it dies by itself, if it loses health.
+    pub fn life(&self) -> Option<f64> {
+        (self.regeneration < 0.0).then(|| self.health / -self.regeneration)
+    }
+}
+
 /// A bot.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Bot {
@@ -287,6 +294,8 @@ pub struct Bot {
     pub boost: Option<Sourced<Boost>>,
     /// How the bot dashes again and again, if it does.
     pub dash: Option<Sourced<Dash>>,
+    /// Damage that the player takes when the bot loses its last health by itself.
+    pub blast: f64,
     /// Whether the bot gives points.
     pub scores: bool,
 }

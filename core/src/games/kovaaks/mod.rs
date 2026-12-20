@@ -14,6 +14,7 @@ mod boosts;
 mod crouching;
 mod dashes;
 pub mod format;
+mod fuses;
 mod kinds;
 mod map;
 mod profiles;

@@ -826,6 +826,7 @@ pub(super) mod tests {
             pushes: Vec::new(),
             boost: None,
             dash: None,
+            blast: 0.0,
             scores: true,
         };
         BotKind {

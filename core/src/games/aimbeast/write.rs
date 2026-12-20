@@ -16,12 +16,24 @@ use super::schema::SCENARIO;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
 use crate::convert::Effort;
 use crate::games::NewScenario;
-use crate::model::profiles::Range;
+use crate::model::profiles::{Bot, Range};
 use crate::model::{Multipliers, Points, Scenario as Model, Sourced};
 use crate::report::{NO_POINTS, Report};
 
 /// Factors that can make points whole, smallest first.
 const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
+
+/// Factor that is used if none of those makes all points whole.
+const MOST: f64 = 1000.0;
+
+/// Number of the kinds of events that give points.
+const GAINS: usize = 3;
+
+/// Reason for points that nothing takes away.
+const NO_LOSS: &str = "an Aimbeast scenario cannot take points away for this";
+
+/// What takes points away when a bot hurts the player by its own death.
+const BLAST: &str = "POINTS PENALTY event of each bot that dies by itself and hurts the player";
 
 /// Distance from a whole second up to which a time limit only has a fraction
 /// because numbers are rounded. The game keeps about six digits.
@@ -269,10 +281,7 @@ struct Score {
 impl Score {
     /// Converts the score rules. The time left can only be scored by itself.
     fn new(model: &Model, report: &mut Report) -> Self {
-        let points = &model.points;
-        let is_race = points.per_second_left.value > 0.0
-            && kill_limit(model).value.is_some()
-            && !gives_other_points(points);
+        let is_race = is_race(model);
         let multipliers = convert_multipliers(&model.multipliers, is_race, report);
         report_missing_rules(model, report);
         if is_race {
@@ -314,10 +323,11 @@ impl Score {
             "Aimbeast can only rank runs by time if they end at a number of kills"
         };
         report.add_value(&points.per_second_left, None, &[reason]);
-        let per_kill = points.per_kill.clone().with(&points.by_lifetime);
-        let [per_body_hit, per_headshot] = hit_points(model);
-        let per_miss = &model.losses.per_miss;
-        let factor = convert_factor([&per_kill, &per_body_hit, &per_headshot], per_miss, report);
+        let events = event_points(model);
+        let factor = convert_factor(&events, report);
+        let [per_kill, per_body_hit, per_headshot, per_miss, ..] = &events[..] else {
+            unreachable!("each scenario has these four")
+        };
         let mut scale = |name: &str, points: &Sourced<f64>, reasons: &[&'static str]| {
             let scaled = points.value * factor;
             let target = format!("{name} = {}", scaled as f32);
@@ -325,9 +335,9 @@ impl Score {
             scaled
         };
         Self {
-            per_kill: scale("ScorePerKill", &per_kill, &[]),
-            per_body_hit: scale("ScorePerBodyHit", &per_body_hit, &[]),
-            per_headshot: scale("ScorePerHeadshot", &per_headshot, &[]),
+            per_kill: scale("ScorePerKill", per_kill, &[]),
+            per_body_hit: scale("ScorePerBodyHit", per_body_hit, &[]),
+            per_headshot: scale("ScorePerHeadshot", per_headshot, &[]),
             lost_per_miss: scale("POINTS PENALTY event for each miss", per_miss, &[NO_DEBT]),
             multipliers,
         }
@@ -369,6 +379,14 @@ impl Score {
             ("GameVersion", Value::Float(2.1)),
         ]
     }
+}
+
+/// Tells whether only the time left after all kills gives points.
+fn is_race(model: &Model) -> bool {
+    let points = &model.points;
+    points.per_second_left.value > 0.0
+        && kill_limit(model).value.is_some()
+        && !gives_other_points(points)
 }
 
 /// Tells whether anything but the time left gives points.
@@ -432,15 +450,17 @@ fn report_missing_rules(model: &Model, report: &mut Report) {
         report.add_value(direct, None, &[reason]);
     }
     let losses = &model.losses;
+    let has_blasts = !is_race(model) && blasts(model).next().is_some();
+    let target = has_blasts.then(|| BLAST.to_owned());
+    let reason = if has_blasts { NO_DEBT } else { NO_LOSS };
+    report.add_value(&losses.per_damage_taken, target, &[reason]);
     for loss in [
-        &losses.per_damage_taken,
         &losses.per_death,
         &losses.per_midair_direct_taken,
         &losses.per_any_direct_taken,
         &losses.per_reload,
     ] {
-        let reason = "an Aimbeast scenario cannot take points away for this";
-        report.add_value(loss, None, &[reason]);
+        report.add_value(loss, None, &[NO_LOSS]);
     }
     let multipliers = &model.multipliers;
     for missing in [&multipliers.damage_efficiency, &multipliers.kill_efficiency] {
@@ -492,14 +512,12 @@ fn convert_multipliers(
 
 /// Chooses the factor that makes all points whole and reports it. Without
 /// anything that gives points, it reports that instead.
-fn convert_factor(gains: [&Sourced<f64>; 3], loss: &Sourced<f64>, report: &mut Report) -> f64 {
-    if gains.iter().all(|points| points.value == 0.0) {
+fn convert_factor(all: &[Sourced<f64>], report: &mut Report) -> f64 {
+    if all[..GAINS].iter().all(|points| points.value == 0.0) {
         report.add(&[], None, &[NO_POINTS]);
     }
-    let all = [gains.as_slice(), &[loss]].concat();
-    let values: Vec<_> = all.iter().map(|points| points.value).collect();
-    let exact = whole_factor(&values);
-    let factor = exact.unwrap_or(1000.0);
+    let exact = whole_factor(all);
+    let factor = exact.unwrap_or(MOST);
     if factor != 1.0 {
         let sources: Vec<_> = all
             .iter()
@@ -516,13 +534,57 @@ fn convert_factor(gains: [&Sourced<f64>; 3], loss: &Sourced<f64>, report: &mut R
     factor
 }
 
-/// Finds the smallest factor that makes all values whole.
-fn whole_factor(values: &[f64]) -> Option<f64> {
-    FACTORS.into_iter().find(|factor| {
-        values
-            .iter()
-            .all(|value| ((value * factor) as f32).fract() == 0.0)
-    })
+/// Finds the smallest factor that makes all points whole.
+fn whole_factor(all: &[Sourced<f64>]) -> Option<f64> {
+    let is_whole = |value: f64| (value as f32).fract() == 0.0;
+    let mut factors = FACTORS.into_iter();
+    factors.find(|factor| all.iter().all(|points| is_whole(points.value * factor)))
+}
+
+/// Returns the points that each kind of event gives or takes away: a kill, a hit on the body, one on
+/// the head, a miss, and then for each bot that it dies by itself.
+fn event_points(model: &Model) -> Vec<Sourced<f64>> {
+    let points = &model.points;
+    let per_kill = points.per_kill.clone().with(&points.by_lifetime);
+    let [per_body_hit, per_headshot] = hit_points(model);
+    let mut all = vec![
+        per_kill,
+        per_body_hit,
+        per_headshot,
+        model.losses.per_miss.clone(),
+    ];
+    all.extend(blasts(model));
+    all
+}
+
+/// Returns the points that the player loses for each bot that hurts it when it dies by itself.
+fn blasts(model: &Model) -> impl Iterator<Item = Sourced<f64>> {
+    let kinds = model.bots.value.kinds.iter();
+    let bots = kinds.filter_map(|kind| kind.profile.as_ref());
+    let blasts = bots.map(|bot| blast(model, &bot.value));
+    let lost = &model.losses.per_damage_taken;
+    let blasts = blasts.filter(|points| *points > 0.0);
+    blasts.map(|points| lost.clone().map(|_| points))
+}
+
+/// Returns the points that the player loses when a bot dies by itself. They are lost even if nothing
+/// can kill the player.
+fn blast(model: &Model, bot: &Bot) -> f64 {
+    if bot.is_helper {
+        0.0
+    } else {
+        model.losses.per_damage_taken.value * bot.blast
+    }
+}
+
+/// Returns the points that a new bot takes away when it dies by itself. Nothing does in a race.
+pub(super) fn penalty(model: &Model, bot: &Bot) -> f64 {
+    let factor = whole_factor(&event_points(model)).unwrap_or(MOST);
+    if is_race(model) {
+        0.0
+    } else {
+        (blast(model, bot) * factor).round()
+    }
 }
 
 /// Builds the records of the movement-based scoring systems, which are off. The

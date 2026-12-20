@@ -5052,3 +5052,133 @@ fn unused_sections_are_reported() {
     }
     assert_general(&files.report, "looks, sounds and some details");
 }
+
+/// Converts a bot that has an ability with an exploding weapon. The other settings are for the
+/// scenario, the bot, its character, its ability and its weapon.
+fn convert_fuse([top, bot, body, ability, weapon]: [&str; 5]) -> Files {
+    let sections = with(PROFILES, "A", &format!("UseAbilityFrequency=1\n{bot}"));
+    let body = format!("AbilityProfileNames=Fuse.abilwep;;\nMaxHealth=3\n{body}");
+    let sections = with(&sections, "Body", &body);
+    let ability = format!(
+        "[Weapon Ability Profile]\nName=Fuse\nWeaponProfile=Bomb\nChargeTimer=0.09\n\
+         AIReuseTimer=0.01\nAIUseOutOfCombat=true\nAIMaxTargDist=900000\nAIMaxTargFOV=360\n\
+         {ability}\n"
+    );
+    let weapon = format!(
+        "[Weapon Profile]\nName=Bomb\nType=Projectile\nCategory=SemiAuto\nExplosive=true\n\
+         TimeBetweenShots=0.4\nMaxTravelTime=0.3\nRadius=3\nDamageAtCenter=2\nDamageAtEdge=2\n\
+         SelfDamageMultiplier=1\nDelayAfterSpawn=0.01\nMuzzleVelocityMin=X=0.1 Y=0 Z=0\n{weapon}\n"
+    );
+    convert(top, &format!("{sections}{ability}{weapon}"))
+}
+
+/// Asserts the life time and the health of a bot, if it has a life time.
+#[track_caller]
+fn assert_life(files: &Files, life: Option<f32>, health: f32) {
+    let life_time = life.map(|life| ("LifeTime", float(life)));
+    files.assert_records("Box - A.bot", &Vec::from_iter(life_time));
+    files.assert_records(
+        "Box - A.bot",
+        &[
+            ("LifeTime?", Value::Bool(life.is_some())),
+            ("Health", float(health)),
+        ],
+    );
+}
+
+/// A bot whose own weapon kills it lives until its last explosion. One right after its spawn takes
+/// its health before anybody can hit it. A shot without a flight explodes at once.
+#[test]
+fn bots_that_kill_themselves_have_a_life_time() {
+    let far = "Type=Hitscan\nRadius=10000\nDamageAtCenter=1\nDamageAtEdge=1";
+    let slow = format!("{far}\nDelayBeforeShot=0.25");
+    for (bot, body, ability, weapon, life, health) in [
+        ("", "", "", "", 0.51, 1.0),
+        ("", "", "", "TimeBetweenShots=0.25", 0.36, 1.0),
+        ("", "", "AIReuseTimer=0.5", "", 0.71, 1.0),
+        ("", "", "ChargeTimer=0.95", "", 1.11, 1.0),
+        ("AbilityUseTimer=0.6", "MaxHealth=1", "", "", 0.61, 1.0),
+        ("", "MaxHealth=1", "", far, 0.1, 1.0),
+        ("", "MaxHealth=1", "", &slow, 0.35, 1.0),
+        (
+            "",
+            "MaxHealth=1",
+            "ChargesOnSpawn=0\nChargeTimer=0.96",
+            far,
+            1.0,
+            1.0,
+        ),
+    ] {
+        let files = convert_fuse(["", bot, body, ability, weapon]);
+        assert_life(&files, Some(life), health);
+        assert!(!loses_abilities(&files), "{}", files.report);
+        assert!(!reasons(&files, "[Bot Profile] A").contains("in steps"));
+    }
+    let files = convert_fuse([
+        "",
+        "",
+        "MaxHealth=25",
+        "",
+        "DamageAtCenter=5\nDamageAtEdge=5",
+    ]);
+    assert_life(&files, Some(1.71), 20.0);
+    assert!(
+        reasons(&files, "[Bot Profile] A").contains("in steps"),
+        "{}",
+        files.report
+    );
+}
+
+/// A bot only has a life time if its weapon kills it whatever the player does.
+#[test]
+fn bots_that_do_not_kill_themselves_live_on() {
+    for (bot, body, ability, weapon) in [
+        ("UseAbilityFrequency=0.5", "", "", ""),
+        ("", "", "AIMinTargDist=1000", ""),
+        ("", "", "AIMaxSelfHealth=50", ""),
+        ("", "", "AIDamageReaction=true", ""),
+        ("", "", "AIUseInAir=false", ""),
+        ("", "", "MaxCharges=0.5", ""),
+        ("", "", "", "Explosive=false"),
+        ("", "", "", "SelfDamageMultiplier=0"),
+        ("", "", "", "DelayAfterSpawn=0"),
+        ("", "", "", "DelayAfterSpawn=0.5"),
+        ("", "", "", "Type=Hitscan"),
+    ] {
+        let files = convert_fuse(["", bot, body, ability, weapon]);
+        assert_life(&files, None, 3.0);
+        assert!(loses_abilities(&files), "{}", files.report);
+    }
+}
+
+/// An explosion that reaches the player takes points away at the end of the life of a bot, also from
+/// a player that nothing can kill.
+#[test]
+fn bots_that_hurt_the_player_by_their_death_take_points_away() {
+    let far = "Type=Hitscan\nDelayBeforeShot=0.35\nRadius=10000\nDamageAtCenter=1\nDamageAtEdge=1";
+    let lost = "ScorePerKill=1\nScoreLossPerDamageTaken=0.5";
+    for top in [lost, &format!("{lost}\nInvinciblePlayer=true")] {
+        let files = convert_fuse([top, "", "MaxHealth=1", "", far]);
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("EventsCount", float(1.0)),
+                ("EventTrigger_1", text("TIMER")),
+                ("EventTriggered_1", text("POINTS PENALTY")),
+                ("EventPowerMin_1", float(5.0)),
+                ("EventInterval_1", float(0.43)),
+                ("LifeTime", float(0.45)),
+            ],
+        );
+        let target = "ScoreLossPerDamageTaken=0.5 -> POINTS PENALTY event";
+        assert!(
+            files.report.to_string().contains(target),
+            "{}",
+            files.report
+        );
+    }
+    for (top, weapon) in [("ScorePerKill=1", far), (lost, "")] {
+        let files = convert_fuse([top, "", "MaxHealth=1", "", weapon]);
+        files.assert_records("Box - A.bot", &[("EnableEvents?", Value::Bool(false))]);
+    }
+}

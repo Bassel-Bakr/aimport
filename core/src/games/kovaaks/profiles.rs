@@ -5,12 +5,12 @@ use std::collections::BTreeSet;
 
 use super::format::{Line, Section};
 use super::kinds::{
-    ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, Kind, MELEE, ROTATION, WEAPON,
+    ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, WEAPON,
 };
 use super::map::{distance_to_body, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
-use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes};
+use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, fuses};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
     Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
@@ -385,16 +385,28 @@ impl<'a> Profiles<'a> {
             pushes: self.pushes(profile, &body.value),
             boost: None,
             dash: None,
+            blast: 0.0,
             scores,
         };
+        let guns = self.guns(&found, &body.value);
+        let fuse = fuses::read(guns, profile, &bot.character);
+        if let Some(fuse) = &fuse {
+            let fuse = &fuse.value;
+            bot.character.health = fuse.health;
+            bot.character.regeneration = -fuse.health / fuse.life;
+            bot.blast = fuse.blast;
+        }
         bot.boost = boosts::read(&abilities, profile, &bot, side);
         bot.dash = dashes::read(abilities, profile, &bot);
         let shooting = shoots.then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let abilities = split_names(body.value.text("AbilityProfileNames")).len();
-        let is_converted = bot.boost.is_some() || bot.dash.is_some();
-        let loses_none = is_converted && abilities == 1;
+        let converted = [bot.boost.is_some(), bot.dash.is_some(), fuse.is_some()];
+        let loses_none = abilities == 1 && converted.contains(&true);
         let mut bot = found.map(|_| bot).with(&body).with(&invincible);
+        if let Some(fuse) = &fuse {
+            bot = bot.with(fuse);
+        }
         if loses_none {
             bot.caveats.retain(|caveat| *caveat != ABILITIES);
         }
@@ -425,6 +437,22 @@ impl<'a> Profiles<'a> {
             !extension.is_empty() && self.section(&DASH, name).is_some()
         });
         let abilities = abilities.map(|(name, _)| self.find(&DASH, name, &bot.sources));
+        abilities.collect()
+    }
+
+    /// Reads the abilities of a bot with this character that shoot a weapon, each with that weapon.
+    fn guns(&self, bot: &Sourced<Settings>, body: &Settings) -> Vec<[Sourced<Settings<'a>>; 2]> {
+        let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
+        let abilities = abilities.map(|name| split_extension(name, &["abilwep"]));
+        let abilities = abilities.filter(|(name, extension)| {
+            !extension.is_empty() && self.section(&GUN, name).is_some()
+        });
+        let abilities = abilities.map(|(name, _)| {
+            let ability = self.find(&GUN, name, &bot.sources);
+            let name = split_extension(ability.value.text("WeaponProfile"), &["wep"]).0;
+            let weapon = self.find(&WEAPON, name, &ability.sources);
+            [ability, weapon]
+        });
         abilities.collect()
     }
 

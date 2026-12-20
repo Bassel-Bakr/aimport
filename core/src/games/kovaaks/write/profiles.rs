@@ -113,6 +113,7 @@ fn plain_bot(name: &str) -> Bot {
         pushes: Vec::new(),
         boost: None,
         dash: None,
+        blast: 0.0,
         scores: true,
     }
 }

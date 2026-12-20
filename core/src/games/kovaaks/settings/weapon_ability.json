@@ -1,0 +1,40 @@
+[
+  {
+    "keys": [
+      ["Name", ""],
+      ["WeaponProfile", ""],
+      ["MaxCharges", "1"],
+      ["ChargesOnSpawn", "1"],
+      ["ChargeTimer", "3"],
+      ["DelayAfterUse", "0"],
+      ["AIReuseTimer", "1"],
+      ["AIUseInCombat", "true"],
+      ["AIUseOutOfCombat", "false"],
+      ["AIUseOnGround", "true"],
+      ["AIUseInAir", "true"],
+      ["AIMinSelfHealth", "0"],
+      ["AIMaxSelfHealth", "100"],
+      ["AIMinTargHealth", "0"],
+      ["AIMaxTargHealth", "100"],
+      ["AIMinTargDist", "0"],
+      ["AIMaxTargDist", "2000"],
+      ["AIMaxTargFOV", "15"],
+      ["AIDamageReaction", "false"],
+      ["AIDamageReactionIgnoreChance", "0"],
+      ["AbilityBlockedWhenAttacking", "false"]
+    ]
+  },
+  {
+    "keys": [
+      ["ChargesRefundedOnKill", ""],
+      ["FullyAuto", ""],
+      ["BlockAttackTimer", ""],
+      ["AmmoPerShot", ""],
+      ["AIDamageReactionMinDelay", ""],
+      ["AIDamageReactionMaxDelay", ""],
+      ["AIDamageReactionCooldown", ""],
+      ["AIDamageReactionThreshold", ""],
+      ["AIDamageReactionResetTimer", ""]
+    ]
+  }
+]

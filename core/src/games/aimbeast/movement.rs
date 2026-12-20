@@ -25,6 +25,7 @@ mod crouching;
 mod distances;
 mod events;
 mod jumps;
+mod lives;
 mod reactions;
 mod read;
 mod waiting;
@@ -117,6 +118,8 @@ pub(super) struct Influences {
     pub is_slowed: bool,
     /// Whether the bot can die within a run.
     pub can_die: bool,
+    /// Points that the player loses when the bot dies by itself.
+    pub penalty: f64,
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
@@ -130,6 +133,7 @@ pub(super) fn write(
         can_hurt,
         is_slowed,
         can_die,
+        penalty,
     }: Influences,
     parts: &mut Parts,
     report: &mut Report,
@@ -139,6 +143,7 @@ pub(super) fn write(
     let main = longest_used(bot, patterns.iter().copied());
     let movement = &bot.character.movement;
     let mut events = Vec::from_iter(boosts::event(bot));
+    events.extend(lives::event(&bot.character, penalty));
     let Some(main) = main.map(|pattern| &pattern.value) else {
         let mut records = events::records(events, reasons);
         records.push(("MovementSpeed", number(movement.speed)));

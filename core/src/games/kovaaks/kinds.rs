@@ -126,6 +126,14 @@ pub(super) static DASH: Table<Kind> = Table::new(|| {
     )
 });
 
+/// Abilities that shoot a weapon, of which only those count with which a bot kills itself.
+pub(super) static GUN: Table<Kind> = Table::new(|| {
+    Kind::new(
+        "Weapon Ability Profile",
+        include_str!("settings/weapon_ability.json"),
+    )
+});
+
 /// Movement of bots.
 pub(super) static DODGE: Table<Kind> =
     Table::new(|| Kind::new("Dodge Profile", include_str!("settings/dodge.json")));
