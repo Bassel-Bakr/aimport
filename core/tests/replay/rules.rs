@@ -409,7 +409,7 @@ fn judge_target(target: &Target, other: &Target) -> Vec<Finding> {
 
 /// Compares the dashes of a bot. Those of KovaaKs can have several, and the fastest one over time
 /// counts. If some lead ahead and others back, the distance to the player decides between them, so
-/// none counts.
+/// none counts. One that Aimbeast draws a direction for leads along the movement.
 fn judge_dashes(target: &Target, other: &Target) -> Option<Finding> {
     let leads = |heading| target.dashes.iter().any(|it| it.heading == heading);
     let is_both = leads(Heading::Ahead) && leads(Heading::Back);
@@ -424,6 +424,11 @@ fn judge_dashes(target: &Target, other: &Target) -> Option<Finding> {
             [_] => return None,
             _ => Some("an Aimbeast bot only has one way to dash"),
         },
+        (Some(old), Some(new)) if old.heading == Heading::Other => {
+            let heading = Heading::Moving;
+            let is_same = is_same_dash(&Dash { heading, ..*old }, new);
+            is_same.then_some("a KovaaKs bot cannot draw the direction of a dash")
+        }
         _ => None,
     };
     Some(Finding {

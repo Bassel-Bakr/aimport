@@ -4312,7 +4312,7 @@ fn only_one_dash_is_kept() {
 }
 
 /// The dash of a bot that is left out is reported with it, and one between two files of the same
-/// game is reported as lost.
+/// game stays.
 #[test]
 fn dashes_of_others_are_reported() {
     let helper = "[Bot Profile]\nName=B\nCharacterProfile=Other\nDisableScoring=true\n\
@@ -4334,7 +4334,7 @@ fn dashes_of_others_are_reported() {
         Effort::Quick,
     );
     let (_, report) = result.expect("the needed names are there");
-    assert_entry(&report, DASH, Outcome::NotConverted, "does not dash yet");
+    assert_entry(&report, DASH, Outcome::Converted, "");
 }
 
 /// Settings of an ability that pushes a bot up off the ground.

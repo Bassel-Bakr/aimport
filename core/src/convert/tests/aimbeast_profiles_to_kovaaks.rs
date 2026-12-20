@@ -1165,6 +1165,18 @@ fn convert_jumper(bot: &[Named], pattern: &[Named]) -> New {
     convert(&[], &[("A.bot", bot), ("Slow.lmp", change(jumps, pattern))])
 }
 
+/// Records with the weights of the directions of a blink.
+const BLINK_WAYS: [&str; 8] = [
+    "BlinkForwardWeight",
+    "BlinkBackWeight",
+    "BlinkLeftWeight",
+    "BlinkRightWeight",
+    "BlinkLeftForwardWeight",
+    "BlinkLeftBackWeight",
+    "BlinkRightForwardWeight",
+    "BlinkRightBackWeight",
+];
+
 /// Returns the records of the event with a number, which makes a bot jump.
 fn jump_event(number: usize, names: [&str; 2], chance: f32, power: f32) -> Vec<Named> {
     const KEYS: [[&str; 6]; 2] = [
@@ -1955,6 +1967,208 @@ fn capsule(profiles: &[&'static str]) -> Vec<Named> {
 fn assert_numbers(new: &New, kind: &str, name: &str, expected: &[(&str, f64)]) {
     for (key, expected) in expected {
         assert_near(new.get(kind, name, key), &expected.to_string());
+    }
+}
+
+/// Returns the records of a bot with a speed of 500 cm/s that strafes and blinks along its movement:
+/// 600 cm in 0.125 s, each 3 s.
+fn blinking(changes: &[Named]) -> Vec<Named> {
+    let blink = [
+        ("EnableBlink?", flag(true)),
+        ("BlinkTowardsMovDir?", flag(true)),
+        ("BlinkChance", number(1.0)),
+        ("BlinkInterval", number(3.0)),
+        ("BlinkDistanceMin", number(602.0)),
+        ("BlinkDistanceMax", number(602.0)),
+        ("BlinkDuration", number(0.125)),
+        ("BlinkInterpolationType", text("LINEAR")),
+    ];
+    change(change(moving(&["Slow"]), &blink), changes)
+}
+
+/// Converts a bot that strafes with these records.
+fn convert_strafing(bot: Vec<Named>) -> New {
+    let way = strafes([1.0, 1.0], [1.0, 1.0]);
+    convert(&[], &[("A.bot", bot), ("Slow.lmp", way)])
+}
+
+/// A bot that blinks along its movement gets an ability for that, which leads as far in the same time
+/// and leaves it with its own speed. It tries that in even steps of about 0.1 s, and the last one
+/// before the end of its pause just comes too early. The first dash needs a whole pause, too.
+#[test]
+fn blinks_become_dashes() {
+    let new = convert_strafing(blinking(&[]));
+    new.assert_profile("Character", "A", &[("AbilityProfileNames", "A.abilmov;;;")]);
+    let expected = [
+        ("MainVelocitySetToMovementKeys", "true"),
+        ("LockDirectionForDuration", "true"),
+        ("MaxCharges", "1.0"),
+        ("ChargesOnSpawn", "0.0"),
+        ("AIReuseTimer", "0.0"),
+        ("AIUseInCombat", "true"),
+        ("AIUseOutOfCombat", "true"),
+        ("AIUseOnGround", "true"),
+        ("AIUseInAir", "true"),
+        ("AIDamageReaction", "false"),
+    ];
+    new.assert_profile("Movement Ability", "A", &expected);
+    let expected = [
+        ("AbilityDuration", 0.125),
+        ("MainVelocity", 4800.0),
+        ("EndVelocityFactor", 500.0 / 4800.0),
+        ("ChargeTimer", 2.95),
+    ];
+    assert_numbers(&new, "Movement Ability", "A", &expected);
+    let expected = [("AbilityUseTimer", 0.1), ("UseAbilityFrequency", 1.0)];
+    assert_numbers(&new, "Bot", "A", &expected);
+    let report = new.report.to_string();
+    assert!(!report.contains("dash"), "{report}");
+}
+
+/// A pause that is no whole number of steps gets others. If it is random, or a blink only comes by a
+/// chance, the bot decides by a chance at each step after the shortest one, so that the mean time is
+/// the same.
+#[test]
+fn pauses_between_dashes_are_converted() {
+    for (pause, chance, step, frequency) in [
+        ([0.25, 0.25], 1.0, 0.25 / 3.0, 1.0),
+        ([0.01, 0.01], 1.0, 0.01, 1.0),
+        ([2.0, 4.0], 1.0, 0.1, 0.1 / 1.1),
+        ([2.0, 4.0], 0.5, 0.1, 0.1 / 4.1),
+        ([3.0, 3.0], 0.8, 0.1, 0.1 / 0.85),
+    ] {
+        let records = [
+            ("BlinkRandomizeInterval", flag(pause[0] < pause[1])),
+            ("BlinkInterval", number(pause[0])),
+            ("BlinkIntervalMax", number(pause[1])),
+            ("BlinkChance", number(chance)),
+        ];
+        let new = convert_strafing(blinking(&records));
+        let expected = [
+            ("AbilityUseTimer", step),
+            ("UseAbilityFrequency", frequency),
+            ("UseAbilityFreqMinTime", step),
+            ("UseAbilityFreqMaxTime", step),
+        ];
+        assert_numbers(&new, "Bot", "A", &expected);
+        let charge = [("ChargeTimer", f64::from(pause[0]) - step / 2.0)];
+        assert_numbers(&new, "Movement Ability", "A", &charge);
+        let report = new.report.to_string();
+        let varies = report.contains("the times between its dashes are random in another way");
+        assert_eq!(varies, frequency < 1.0, "{report}");
+    }
+}
+
+/// A blink in a single direction stays there if that is ahead or back. Any other one follows the keys
+/// of the bot, and one that draws its direction does, too.
+#[test]
+fn directions_of_blinks_are_converted() {
+    let side = "its dashes follow its movement and not always the same side";
+    let drawn = "its dashes follow its movement, not a direction that is drawn";
+    for (ways, along, speed, reason) in [
+        (
+            &["BlinkForwardWeight"][..],
+            "false",
+            4800.0,
+            "it stands still for a moment after a dash",
+        ),
+        (
+            &["BlinkBackWeight"],
+            "false",
+            -4800.0,
+            "it stands still for a moment after a dash",
+        ),
+        (&["BlinkLeftWeight"], "true", 4800.0, side),
+        (&["BlinkRightWeight"], "true", 4800.0, side),
+        (&["BlinkLeftForwardWeight"], "true", 4800.0, drawn),
+        (
+            &["BlinkLeftWeight", "BlinkRightWeight"],
+            "true",
+            4800.0,
+            drawn,
+        ),
+    ] {
+        let mut records = vec![("BlinkTowardsMovDir?", flag(false))];
+        records.extend(BLINK_WAYS.map(|way| (way, number(0.0))));
+        records.extend(ways.iter().map(|way| (*way, number(0.5))));
+        let new = convert_strafing(blinking(&records));
+        let keys = [("MainVelocitySetToMovementKeys", along)];
+        new.assert_profile("Movement Ability", "A", &keys);
+        let expected = [("MainVelocity", speed)];
+        assert_numbers(&new, "Movement Ability", "A", &expected);
+        let report = new.report.to_string();
+        assert!(report.contains(reason), "{report}");
+    }
+}
+
+/// A bot that has no direction to blink in does not dash.
+#[test]
+fn blinks_without_a_direction_do_nothing() {
+    let mut records = vec![("BlinkTowardsMovDir?", flag(false))];
+    records.extend(BLINK_WAYS.map(|way| (way, number(0.0))));
+    let new = convert_strafing(blinking(&records));
+    new.assert_profile("Character", "A", &[("AbilityProfileNames", ";;;")]);
+    let report = new.report.to_string();
+    assert!(!report.contains("dash"), "{report}");
+}
+
+/// Whatever a dash cannot do like a blink is reported, and only then.
+#[test]
+fn losses_of_blinks_are_reported() {
+    for (name, value, reason) in [
+        (
+            "BlinkDistanceMin",
+            number(302.0),
+            "its dashes are all equally long",
+        ),
+        (
+            "BlinkInterpolationType",
+            text("EASE OUT"),
+            "its dashes are equally fast from their start",
+        ),
+        (
+            "EnableBlinkWallDetection?",
+            flag(true),
+            "its dashes do not avoid walls",
+        ),
+        ("BlinkAngleMax", number(20.0), "its dashes stay level"),
+        ("EnableBotMovement?", flag(false), ""),
+        ("BlinkOnHit?", flag(true), "hits do not make it dash"),
+        ("BlinkChance", number(0.0), ""),
+    ] {
+        let new = convert_strafing(blinking(&[(name, value)]));
+        let report = new.report.to_string();
+        assert!(report.contains(reason), "{name}: {report}");
+        let dashes = new.get("Character", "A", "AbilityProfileNames") == "A.abilmov;;;";
+        let is_none = ["EnableBotMovement?", "BlinkOnHit?", "BlinkChance"].contains(&name);
+        assert_eq!(dashes, !is_none, "{name}");
+    }
+    for right in [0.0, 1.0] {
+        let mut records = vec![("BlinkTowardsMovDir?", flag(false))];
+        records.extend(BLINK_WAYS.map(|way| (way, number(0.0))));
+        records.push(("EnableBotMovement?", flag(false)));
+        let sides = [
+            ("BlinkLeftWeight", number(1.0)),
+            ("BlinkRightWeight", number(right)),
+        ];
+        let still = change(change(blinking(&[]), &records), &sides);
+        let report = convert_strafing(still).report.to_string();
+        assert!(report.contains("it does not dash to the sides"), "{report}");
+    }
+}
+
+/// A newer bot draws the time of each blink, or it has a speed instead.
+#[test]
+fn newer_blinks_have_other_times() {
+    for (kind, time) in [("TIME", 0.25), ("SPEED", 0.15)] {
+        let new = convert_strafing(blinking(&[
+            ("GameVersion", number(2.0)),
+            ("BlinkDurationMax", number(0.375)),
+            ("BlinkDurationType", text(kind)),
+            ("BlinkSpeedMin", number(3000.0)),
+            ("BlinkSpeedMax", number(5000.0)),
+        ]));
+        assert_numbers(&new, "Movement Ability", "A", &[("AbilityDuration", time)]);
     }
 }
 

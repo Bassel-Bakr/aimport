@@ -8,13 +8,14 @@ use crate::tables;
 pub(super) type Pair = (&'static str, String);
 
 /// Kinds of sections in the order of the game.
-const ORDER: [&str; 6] = [
+const ORDER: [&str; 7] = [
     "Aim Profile",
     "Bot Profile",
     "Bot Rotation Profile",
     "Character Profile",
     "Dodge Profile",
     "Weapon Profile",
+    "Movement Ability Profile",
 ];
 
 /// A kind of profile sections with the values that most files have.
@@ -136,7 +137,7 @@ fn profile_name(name: &str) -> String {
 /// Tests for the names and the order of sections.
 #[cfg(test)]
 mod tests {
-    use super::super::templates::{AIM, BOT, CHARACTER, DODGE, ROTATION, WEAPON};
+    use super::super::templates::{AIM, BOT, CHARACTER, DASH, DODGE, ROTATION, WEAPON};
     use super::*;
     use crate::games::kovaaks::kinds;
 
@@ -174,6 +175,7 @@ mod tests {
             (&CHARACTER, &kinds::CHARACTER),
             (&DODGE, &kinds::DODGE),
             (&WEAPON, &kinds::WEAPON),
+            (&DASH, &kinds::DASH),
         ] {
             assert_eq!(template.name, kind.name);
             let mut sections = Sections::default();

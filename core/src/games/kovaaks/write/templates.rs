@@ -35,6 +35,14 @@ pub(super) static CHARACTER: Table<Template> = Table::new(|| {
 pub(super) static DODGE: Table<Template> =
     Table::new(|| Template::new("Dodge Profile", include_str!("templates/dodge.json")));
 
+/// A dash.
+pub(super) static DASH: Table<Template> = Table::new(|| {
+    Template::new(
+        "Movement Ability Profile",
+        include_str!("templates/dash.json"),
+    )
+});
+
 /// A weapon.
 pub(super) static WEAPON: Table<Template> =
     Table::new(|| Template::new("Weapon Profile", include_str!("templates/weapon.json")));

@@ -15,6 +15,7 @@ use sections::Sections;
 
 mod bodies;
 mod crouching;
+mod dashes;
 mod map_data;
 mod movement;
 mod profiles;

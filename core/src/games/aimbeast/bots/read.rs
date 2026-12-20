@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::{
     BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, HIT_PAUSE, SCORE_MULTIPLIERS, SHORTEST,
-    capsule_height, slowing,
+    blinks, capsule_height, slowing,
 };
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::map::read::{Height, Need};
@@ -26,7 +26,6 @@ const ON_GROUND: f64 = 0.5;
 
 /// Records of a bot that the model has no place for.
 const LOSSES: Losses = &[
-    ("the bot does not blink yet", &["EnableBlink?"]),
     ("the bot does not leap yet", &["EnableLeap?"]),
     ("the bot does not shoot yet", &["CanShoot?"]),
     (
@@ -174,7 +173,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
             caveats.push("it slows down gradually to its highest speed of falling in Aimbeast");
         }
     }
-    let bot = Bot {
+    let mut bot = Bot {
         character: Character {
             name: name.to_owned(),
             hitbox: Hitbox {
@@ -201,6 +200,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         dash: None,
         scores: factors != [0.0; 3],
     };
+    bot.dash = blinks::read(&profile, &bot, &mut caveats);
     caveats.extend(movement::early_moves(&bot));
     caveats.extend((rules.slows && bot.waits).then_some(slowing::NOT_SLOWED));
     ReadBot {

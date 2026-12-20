@@ -450,6 +450,38 @@ fn only_one_dash_is_right() {
     assert_mistakes(&compare("sce", [&unused, &new]), &[rules::DASH; 2]);
 }
 
+/// Every mistake in the dash of one bot that came from Aimbeast is noticed. One with a drawn
+/// direction may only follow the movement, and that is named for both bots.
+#[test]
+fn other_dashes_from_aimbeast_are_noticed() {
+    let [_, mut source] = with_conversion(&with_dash());
+    for named in [0, 2] {
+        let back = convert("scen", &source, "sce");
+        let outcome = compare("scen", [&source, &back]);
+        assert_mistakes(&outcome, &[]);
+        assert_eq!(outcome.findings.len(), named, "{:?}", outcome.findings);
+        for (from, to) in [
+            (".abilmov", ".abilsprint"),
+            ("SetToMovementKeys=true", "SetToMovementKeys=false"),
+            ("AbilityDuration=0.1", "AbilityDuration=0.2"),
+            ("ChargeTimer=", "ChargeTimer=1"),
+            ("UseAbilityFrequency=0.", "UseAbilityFrequency=0.0"),
+            ("MainVelocity=", "MainVelocity=-"),
+        ] {
+            let outcome = compare("scen", [&source, &replace(&back, from, to)]);
+            assert_mistakes(&outcome, &[rules::DASH]);
+        }
+        let bots = source.parts.iter_mut();
+        for bot in bots.filter(|part| part.extension == BOT.extension) {
+            edit(&mut bot.content, &BOT, |record| {
+                if record.name.to_string() == "BlinkTowardsMovDir?" {
+                    record.value = Value::Bool(false);
+                }
+            });
+        }
+    }
+}
+
 /// Returns the small scenario with bots that push themselves up from the ground. They have this
 /// gravity and more settings for their bodies, and can jump with a key.
 fn with_boost(gravity: f64, body: &str) -> String {

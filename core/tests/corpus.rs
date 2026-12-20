@@ -419,6 +419,11 @@ fn check_kovaaks_profiles(new: &NewScenario) -> Result<BTreeSet<String>, String>
             "Bot Rotation Profile" => add(&mut needed, "Bot Profile", lines, "ProfileNames"),
             "Character Profile" => {
                 add(&mut needed, "Weapon Profile", lines, "WeaponProfileNames");
+                let abilities = parts(lines, "AbilityProfileNames").into_iter();
+                needed.extend(abilities.map(|file| match file.strip_suffix(".abilmov") {
+                    Some(name) => format!("[Movement Ability Profile] {name}"),
+                    None => format!("the ability {file}"),
+                }));
             }
             _ => {}
         }

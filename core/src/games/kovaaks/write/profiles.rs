@@ -4,7 +4,7 @@ use super::bodies::{self, Role};
 use super::map_data::Body;
 use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
-use super::{crouching, format_number, movement, weapons};
+use super::{crouching, dashes, format_number, movement, weapons};
 use crate::model::profiles::{
     Bot, Character, Directions, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
     weighted_mean,
@@ -278,17 +278,17 @@ pub(super) fn write_bots(
         };
         let mut pairs = bodies::character(&bot.value.character, &role);
         pairs.extend(crouching::character(&bot.value, &mut reasons));
+        let dash = dashes::write(&bot.value, &kind.name, sections, report);
+        pairs.extend(dash.character);
         let character = sections.add(&CHARACTER, &kind.name, pairs);
         let patterns = movement::write(&bot.value.patterns, sections, report);
-        let pairs = settings(&bot.value, &character, &patterns);
+        let mut pairs = settings(&bot.value, &character, &patterns);
+        pairs.extend(dash.bot);
         let name = sections.add(&BOT, &kind.name, pairs);
         let target = format!("{}, {}", show(&BOT, &name), show(&CHARACTER, &character));
         report.add_value(&bot, Some(target), &reasons);
         if let Some(boost) = &bot.value.boost {
             report.add_value(boost, None, &["it does not push itself up yet"]);
-        }
-        if let Some(dash) = &bot.value.dash {
-            report.add_value(dash, None, &["it does not dash yet"]);
         }
         new.names.push(name);
         new.bodies.push(Body {
