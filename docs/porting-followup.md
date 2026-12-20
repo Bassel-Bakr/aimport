@@ -1152,8 +1152,7 @@ draws again at once (`FUN_1411d5eb0`, `FUN_1411d5950`, `FUN_1411d0b30`). The key
 before, so the new draw only leads to a jump if the last one did not hold it. The same profile again
 changes nothing. Bots that take their profiles in order do not release the key and do not draw again,
 because `FUN_1411d8060` stores the new place in `bot+0x738` before it calls `FUN_1411d5eb0`, which
-compares with it **[confirmed]** (version 3.9.10). The converter does not know that yet for the jumps of
-such bots, only for pushed targets.
+compares with it **[confirmed]** (version 3.9.10). See "Profiles in their order" below.
 
 **Aimbeast [confirmed].** Each swap starts the jump timer anew (`LoadMovementProfile`, `InitLMP`,
 `JumpATimer`), also with `FinishDodgeBeforeSwap?`, where only the direction waits. The first try comes after
@@ -1173,6 +1172,22 @@ in the report, and the bots of LDDH, MSS Insanity Raspberry and LG56 AIMGOD neve
 more than 5%, all because Aimbeast keeps 10 of 21 profiles. LDDH and odb MFSI still jump about 0.82 and
 0.86 times as often in a simulation, because their jumps last about as long as their profiles. Since
 then, no installed scenario has a jump timer that is longer than its longest profile.
+
+**Profiles in their order (2026-12-20).** A change does not touch the key of such a bot. The running
+interval goes on, and only the next decision follows the new profile, which may end before that. Both
+directions of the conversion do this now. In a simulation of 145 random keys, the number of jumps was
+16% off in the median with the old rule and 56% in the worst tenth, and now 0.9% and 5.5%. No file of the
+1,889 installed scenarios changed: only 7 bots take profiles in order and also jump, and they decide much
+more often than they change. If a decision comes exactly as often as all profiles together, it falls into
+the same profile nearly each time, and the worst such case is still 36% off.
+
+**Jumps that end long before the next try [confirmed, rule of thumb].** Aimbeast only tries at the ticks
+of its timer. A jump that lasts a bit longer than one or two ticks loses nearly a whole one. LDDH flies
+for 0.54 s with a timer of 0.375 s, and Smooth Tracking, with a single profile, jumps 37% less often. The
+report says so if a flight takes 1 to 3 ticks and ends more than a third of a tick before the next one.
+45 installed scenarios have this line. Of 46 bots with it, 31 jump at least 5% less often in the replay
+and 15 do not, and 5 bots that jump more than 10% less often do not have it. A timer that fits flight and
+wait together would be better, and is not built yet.
 
 ## C-024: Visible blocks that stop nothing
 
@@ -1438,8 +1453,8 @@ abilities are not converted.
 
 **State.** Since 2026-12-20, each conversion does this search for each target that pushes keep between
 floor and ceiling. The formula of C-010 is its first candidate, and stays if nothing is better with new
-random numbers. `aimport convert` searches for about a second, and with `--thorough` for about 5 seconds
-for each target on 14 cores. 68 of the 1,889 installed scenarios of KovaaKs have such a target. Only
+random numbers. How it became faster and closer since then is in C-036, and the tables here are from
+before that. 68 of the 1,889 installed scenarios of KovaaKs have such a target. Only
 their jetpack, gravity and highest speed of a fall change.
 
 **Why.** The formula only sets the two clearances, and Aimbeast's jetpack must also do the work of the
@@ -1580,9 +1595,17 @@ the floor, played by the replay:
 never runs out of fuel, starts without a jump, and cuts off pushes that are faster than its top speed.
 KovaaKs played with such a jetpack gives the values of Aimbeast, so this is the whole difference.
 
-**Not converted yet.** Pushes in the air or along, for example in LDDH Fixed (2500 cm/s up and 400 along,
-at most every 10 s, only once it was hurt) and Skeet Tracking. A leap of Aimbeast could do that. No
-installed Aimbeast bot uses one.
+**Pushes that also lead along (2026-12-20).** They become a leap with its own timer. A leap starts as a
+normal jump, and shortly after that it sets the whole speed of the bot. With an interval of 0, the bot
+leaps once, right after it appears. That stands for a push that kills the bot the second time. 7 installed
+scenarios changed: LDDH (3) and Skeet Tracking (4). LDDH Fixed is on the floor 71% of the time instead of
+87% (KovaaKs: 70%), and Skeet Tracking moves as in KovaaKs **[simulated]**. The report says what a leap
+cannot do: the jump shows before it, and a bot that can push itself as soon as it appears has to wait. No
+bot that comes with Aimbeast leaps, and nobody has seen these two in the game yet.
+
+**Corrections.** A missing `ChargesOnSpawn` means 1. Pasu Viscose Entry Small and Pasu Revosect do not
+stay on the floor, as an earlier replay said: it did not know `JetpackJumpBeforeActivation`. 20 files with
+endless jumps in the air have the same gap, also all of VT Pasu S5.
 
 ## C-035: Heights and speeds together, and other ways to move a target
 
@@ -1644,3 +1667,84 @@ step, and ends with few candidates) has a mean sum of 7.5, 7.3 and 7.4 for three
 C-032 7.5, 7.6 and 7.5, and the worst tenth is 10.3, 9.9, 11.3 and 11.8, 10.9, 10.6. That is too close to
 change it. CMA-ES, which learns what must change together, has 13.0 and 12.7, and L-SHADE followed by
 CMA-ES 8.0 (one seed).
+
+## C-036: Fast conversion of many scenarios
+
+**State.** Since 2026-12-20, `aimport convert-all <folder> <folder> --to scen` converts a whole folder on
+all cores but two. All 1,887 installed scenarios of KovaaKs, 13,388 new files, on 8 cores with 16 threads:
+
+| | Usual | `--thorough` |
+|---|---|---|
+| one `aimport convert` after another | about 3 min | not measured |
+| first version of `convert-all` | 5.3 s | 27.7 s |
+| now | 3.7 s | 18 s |
+
+The files and reports are the same as from single conversions. This was checked by comparing all of them
+for the first version, and the files and lines of the report of each later version with the one before.
+
+**Solved targets.** Similar targets need similar settings. `solved.json` has the best known settings of 40
+different targets, and each search starts with all of them, with the formula, with relatives of that and
+with random ones. To find out what the table is worth for new targets, the same 40 were searched with
+their own row left out, and with all rows of their family left out. Distance to KovaaKs times 100, judged
+with 4,000 new runs, and thousands of runs for each search:
+
+| | Distance | Runs |
+|---|---|---|
+| formula alone | 42.5 | 0 |
+| search without a table | 13.2 | 226 |
+| target in the table | 8.7 | 30 |
+| own row left out | 10.3 | 85 |
+| whole family left out | 11.9 | 205 |
+| `--thorough` without a table | 10.3 | 2,689 |
+| `--thorough`, target in the table | 8.6 | 306 |
+| `--thorough`, own row left out | 8.8 | 957 |
+| `--thorough`, whole family left out | 9.8 | 1,651 |
+
+The table depends on the simulation. If that changes, it has to be made again.
+
+**Patience.** A search ends after some generations in a row that gain less than 1%. There are more of them
+the farther it still is from the distance that searches rarely get below, 7: `patience x (lowest cost -
+0.07)`. So a search that starts with a good solution is over at once, and a new kind of target gets time.
+The best 4 play again with new random numbers, not the best 8. Before both changes, the usual search for
+a known target took 42 thousand runs, with the same result (8.8). Counting from 8 takes 22, but is worse
+for new kinds of targets (12.2 instead of 11.9).
+
+**Braking.** A jetpack that brakes a fall was played in steps of 1/60 s. The speed of such a fall is an
+exponential function, so now its end is computed exactly. A run with a brake takes 3.9 instead of 15.1 µs,
+and the search can use the brake properly: the distance went from 13.7 to 13.2 without any other change.
+
+**Topological order.** Reading a scenario, each search, and writing the files are the steps of a graph. A
+scenario that needs no search is written at once. Each different search is done once, and a scenario
+follows as soon as the last search that it needs is done (Kahn's algorithm). No thread ever waits for
+another one. A search shares out its own work, so cores that have nothing left to do help the last ones.
+
+**Disk.** Windows creates files in a folder one after the other: 13,384 files take 3.7 s with one thread,
+2.9 s with 4 and 3.0 s with 14. With 14 folders, it is 1.5 s. So 4 threads only write files, and all others
+go on computing. Without the disk, all scenarios take 2.4 s, and 0.8 s without searches.
+
+**Plain conversion.** On one core, all scenarios took 9.0 s without searches, and 6.6 s now. What helped:
+
+| | Before | Now |
+|---|---|---|
+| files: one compressor for each thread, not for each file | 2.0 s | 1.7 s |
+| spawn points that bots block: points in order along an axis, and an end as soon as the answer is sure | 1.2 s | 0.4 s |
+| settings: a table of keys instead of a search for each | 0.8 s | 0.5 s |
+| places of bots: the sides of an area worked out once | 0.6 s | 0.4 s |
+
+Corners of walls are a set of bits in one number, boxes need no search for their sides, rays skip walls
+whose box they miss, and the writer of save files fills in sizes afterwards instead of copying each part.
+That and the above cut the number of allocations from 108 to 47 million.
+
+**What did not help, or is not used.**
+
+- An arena that starts over for each scenario instead of the allocator of Windows: 29% faster before the
+  changes above, and 21% after them. As the allocator of the whole program it needs unsafe code, and
+  nothing would check that the memory of a scenario is not used later. An arena like `bumpalo`, whose
+  memory the compiler checks, only helps for what is put there. So buffers are used again and values
+  borrowed first.
+- Threads that wait for the same search and lend their core meanwhile. With the topological order, none
+  has to wait.
+- A faster way to look for entries in a report: it only has 12 to 46 of them.
+- A longer search first: all cores are busy until the last 0.2 s, so no order can save more than that.
+- Vector instructions (SIMD) for a single run: each step depends on the one before. Several runs side by
+  side would be possible and are not tried yet.
