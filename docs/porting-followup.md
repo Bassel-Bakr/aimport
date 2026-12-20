@@ -1449,6 +1449,12 @@ right at the start (64), the speed after a dash (42), dashes after a hit (12), a
 is 30 s or more, so their targets will hardly ever blink. Pushes up, single pushes, sprint and weapon
 abilities are not converted.
 
+**Aimbeast to KovaaKs (2026-12-20).** A blink becomes a dash with the same way, time and direction. Its
+pause has the same shortest and mean time as the interval with its chance. KovaaKs has no directions that
+are drawn by weights, so such a dash follows the movement of the bot. Random ways, random times and an
+uneven speed become their means, and dashes stay level. A bot that only blinks when it is hit does not
+dash. All of this is in the report. Nothing of it was tried in the game.
+
 ## C-032: Searching the best jetpack for each target
 
 **State.** Since 2026-12-20, each conversion does this search for each target that pushes keep between
@@ -1677,7 +1683,7 @@ all cores but two. All 1,887 installed scenarios of KovaaKs, 13,388 new files, o
 |---|---|---|
 | one `aimport convert` after another | about 3 min | not measured |
 | first version of `convert-all` | 5.3 s | 27.7 s |
-| now | 3.7 s | 18 s |
+| with the topological order | 3.7 s | 18 s |
 
 The files and reports are the same as from single conversions. This was checked by comparing all of them
 for the first version, and the files and lines of the report of each later version with the one before.
@@ -1733,15 +1739,26 @@ go on computing. Without the disk, all scenarios take 2.4 s, and 0.8 s without s
 
 Corners of walls are a set of bits in one number, boxes need no search for their sides, rays skip walls
 whose box they miss, and the writer of save files fills in sizes afterwards instead of copying each part.
-That and the above cut the number of allocations from 108 to 47 million.
+That and the above cut the number of allocations from 108 to 47.6 million.
+
+**Memory.** Then values were borrowed and moved instead of copied, and buffers used again. All scenarios
+without searches, kept in memory:
+
+| | Allocations | 14 threads | One core |
+|---|---|---|---|
+| before | 47.6 million | 0.74 s | 8.1 s |
+| text of KovaaKs files borrowed | 37.0 million | 0.71 s | 7.7 s |
+| maps borrow their text, names of the program are not copied, one buffer for each save file | 17.3 million | 0.55 s | 6.6 s |
+
+The times of one core are from a busier computer than those above, so only compare them with each other.
 
 **What did not help, or is not used.**
 
-- An arena that starts over for each scenario instead of the allocator of Windows: 29% faster before the
-  changes above, and 21% after them. As the allocator of the whole program it needs unsafe code, and
-  nothing would check that the memory of a scenario is not used later. An arena like `bumpalo`, whose
-  memory the compiler checks, only helps for what is put there. So buffers are used again and values
-  borrowed first.
+- An arena that starts over for each scenario instead of the allocator of Windows: 29% faster at first,
+  21% with 47.6 million allocations, and at most 3% with 17.3 million, which is within the noise. As the
+  allocator of the whole program it needs unsafe code, and nothing would check that the memory of a
+  scenario is not used later. An arena like `bumpalo`, whose memory the compiler checks, only helps for
+  what is put there, so it can save even less.
 - Threads that wait for the same search and lend their core meanwhile. With the topological order, none
   has to wait.
 - A faster way to look for entries in a report: it only has 12 to 46 of them.
