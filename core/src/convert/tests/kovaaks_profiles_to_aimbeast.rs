@@ -4509,24 +4509,97 @@ fn lost_parts_of_dashes_are_reported() {
     }
 }
 
-/// An ability that a bot only uses when it is hurt, never uses, or that does not move it for some
-/// time along its keys or its view, is not converted yet.
+/// An ability that does not move a bot for some time along its keys or its view is not converted yet.
+/// One that the bot never uses, or only where it never is, does nothing.
 #[test]
 fn other_abilities_are_no_dashes() {
-    for (bot, ability) in [
-        ("", "AbilityDuration=0"),
-        ("", "MainVelocity=0\nUpVelocity=900"),
-        ("", "MainVelocity=-6000"),
-        ("", "AIUseInCombat=false\nAIDamageReaction=true"),
-        ("", "AIUseOnGround=false\nAIUseInAir=false"),
-        ("", "AIUseOnGround=false"),
-        ("UseAbilityFrequency=0", ""),
+    for (bot, ability, is_lost) in [
+        ("", "AbilityDuration=0", true),
+        ("", "MainVelocity=0\nUpVelocity=900", true),
+        ("", "MainVelocity=-6000", true),
+        ("", "AIUseOnGround=false\nAIUseInAir=false", false),
+        ("", "AIUseOnGround=false", false),
+        ("UseAbilityFrequency=0", "", false),
+        ("", "AIUseInCombat=false", false),
     ] {
         let files = convert_dash([bot, "", ""], ability);
         assert_no_blink(&files);
-        let reason = "abilities are not converted yet";
-        files.assert_section(DASH, Outcome::NotConverted, reason);
-        assert!(loses_abilities(&files), "{}", files.report);
+        assert_eq!(
+            loses_abilities(&files),
+            is_lost,
+            "{ability}: {}",
+            files.report
+        );
+        if is_lost {
+            let reason = "abilities are not converted yet";
+            files.assert_section(DASH, Outcome::Approximated, reason);
+        } else {
+            assert_unused_ability(&files);
+        }
+    }
+}
+
+/// Asserts that the report says that nothing needs the only movement ability.
+#[track_caller]
+fn assert_unused_ability(files: &Files) {
+    let count = "[Movement Ability Profile] 1 not used";
+    let reason = "nothing in the new scenario needs them";
+    files.assert_section(count, Outcome::NotConverted, reason);
+}
+
+/// Settings of a dash that only hits make, and one in four of them does not.
+const AT_HITS: &str = "AIUseInCombat=false\nAIUseOutOfCombat=false\nAIDamageReaction=true\n\
+                       AIDamageReactionIgnoreChance=0.25\nChargeTimer=0.1";
+
+/// A dash that only hits make becomes a blink at each hit that leaves the bot alive, by the same
+/// chance. Hits make it whatever its limits are, also where it has no use on the ground or in the air,
+/// and also if they do not hurt the bot.
+#[test]
+fn dashes_at_hits_become_blinks_at_hits() {
+    let anywhere = "AIUseOnGround=false\nAIUseInAir=false\nAIMaxTargDist=10";
+    for (body, more) in [("", ""), ("", anywhere), ("InvincibleBots=true", "")] {
+        let files = convert_dash(["", body, ""], &format!("{AT_HITS}\n{more}"));
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("EnableBlink?", Value::Bool(true)),
+                ("BlinkOnHit?", Value::Bool(true)),
+                ("BlinkTowardsMovDir?", Value::Bool(true)),
+                ("BlinkChance", float(0.75)),
+                ("BlinkDistanceMax", float(602.0)),
+                ("BlinkDuration", float(0.1)),
+            ],
+        );
+        assert_eq!(reasons(&files, DASH), "", "{more}");
+        assert!(!loses_abilities(&files), "{}", files.report);
+    }
+}
+
+/// A dash at hits comes at once, can come again at the next hit, and does not need any damage in
+/// Aimbeast. The report says so where that differs.
+#[test]
+fn lost_parts_of_dashes_at_hits_are_reported() {
+    for (ability, reason) in [
+        (
+            "AIDamageReactionMaxDelay=0.25",
+            "it dashes right at a hit, not after a short delay",
+        ),
+        (
+            "ChargeTimer=3",
+            "it can dash again at each hit, not only after a pause",
+        ),
+        (
+            "AIDamageReactionCooldown=1",
+            "it can dash again at each hit, not only after a pause",
+        ),
+        (
+            "AIDamageReactionThreshold=10",
+            "every hit makes it dash, whatever its damage",
+        ),
+    ] {
+        let files = convert_dash(["", "", ""], &format!("{AT_HITS}\n{ability}"));
+        files.assert_section(DASH, Outcome::Approximated, reason);
+        files.assert_records("Box - A.bot", &[("BlinkOnHit?", Value::Bool(true))]);
     }
 }
 
@@ -4554,12 +4627,14 @@ fn only_one_dash_is_kept() {
         assert!(found.contains(kept), "{other}: {found}");
         let lost = if kept_name == "Dash" { "Other" } else { "Dash" };
         let lost = format!("[Movement Ability Profile] {lost}");
-        files.assert_section(
-            &lost,
-            Outcome::NotConverted,
-            "abilities are not converted yet",
-        );
-        assert!(loses_abilities(&files), "{}", files.report);
+        let is_dash = other != "AbilityDuration=0";
+        let reason = if is_dash {
+            "another one of its dashes is converted instead"
+        } else {
+            "abilities are not converted yet"
+        };
+        files.assert_section(&lost, Outcome::Approximated, reason);
+        assert_eq!(loses_abilities(&files), !is_dash, "{}", files.report);
     }
     let files = convert_dashes(["", "", ""], &[("Dash", view), ("Other", back)]);
     assert_no_blink(&files);
@@ -4955,21 +5030,22 @@ fn lost_parts_of_leaps_are_reported() {
 /// or that never pushes the bot up, stays lost.
 #[test]
 fn other_abilities_push_nothing_up() {
-    for (bot, body, ability) in [
-        ("", "", "AIUseOnGround=false"),
-        ("", "", "AIUseOnGround=false\nAIUseInAir=true"),
-        ("", "", "MainVelocity=400"),
-        ("", "", "MainVelocity=-400\nAIUseInAir=true"),
+    for (bot, body, ability, is_lost) in [
+        ("", "", "AIUseOnGround=false", false),
+        ("", "", "AIUseOnGround=false\nAIUseInAir=true", false),
+        ("", "", "MainVelocity=400", true),
+        ("", "", "MainVelocity=-400\nAIUseInAir=true", true),
         (
             "",
             "",
             "MainVelocity=400\nAIUseInAir=true\nMainVelocitySetToMovementKeys=false",
+            true,
         ),
-        ("", "Gravity=0", LEAP),
-        ("", "", "UpVelocity=-900"),
-        ("", "", "AIUseInCombat=false"),
-        ("UseAbilityFrequency=0", "", ""),
-        ("", "Gravity=0", ""),
+        ("", "Gravity=0", LEAP, true),
+        ("", "", "UpVelocity=-900", true),
+        ("", "", "AIUseInCombat=false", false),
+        ("UseAbilityFrequency=0", "", "", false),
+        ("", "Gravity=0", "", false),
     ] {
         let files = convert_boost([bot, body, ""], ability);
         files.assert_records(
@@ -4979,12 +5055,18 @@ fn other_abilities_push_nothing_up() {
                 ("EnableLeap?", Value::Bool(false)),
             ],
         );
-        files.assert_section(
-            DASH,
-            Outcome::NotConverted,
-            "abilities are not converted yet",
+        assert_eq!(
+            loses_abilities(&files),
+            is_lost,
+            "{ability}: {}",
+            files.report
         );
-        assert!(loses_abilities(&files), "{}", files.report);
+        if is_lost {
+            let reason = "abilities are not converted yet";
+            files.assert_section(DASH, Outcome::Approximated, reason);
+        } else {
+            assert_unused_ability(&files);
+        }
     }
 }
 
@@ -5151,7 +5233,108 @@ fn bots_that_do_not_kill_themselves_live_on() {
     ] {
         let files = convert_fuse(["", bot, body, ability, weapon]);
         assert_life(&files, None, 3.0);
-        assert!(loses_abilities(&files), "{}", files.report);
+        let reasons = reasons(&files, "[Bot Profile] A");
+        assert!(reasons.contains(LOST_SHOTS), "{weapon}: {}", files.report);
+        assert!(!loses_abilities(&files), "{}", files.report);
+    }
+}
+
+/// Reason for the shots of abilities.
+const LOST_SHOTS: &str = "the shots of its abilities are lost";
+
+/// A weapon ability whose shots do not fly, do not explode and reach nobody does nothing.
+#[test]
+fn shots_that_reach_nobody_do_nothing() {
+    let weapon = "Type=Hitscan\nExplosive=false\nMaxHitscanRange=0.1";
+    let files = convert_fuse(["", "", "", "", weapon]);
+    assert_life(&files, None, 3.0);
+    let reasons = reasons(&files, "[Bot Profile] A");
+    assert!(!reasons.contains(LOST_SHOTS), "{}", files.report);
+    assert!(!loses_abilities(&files), "{}", files.report);
+}
+
+/// A movement ability that only takes health away gives a bot a life time, like a weapon that it kills
+/// itself with. A use before anybody can hit the bot is taken off its health.
+#[test]
+fn abilities_that_take_health_give_a_life_time() {
+    let drain = "AbilityDuration=0\nMainVelocity=0\nHealthRestore=-5\nChargesOnSpawn=1\n\
+                 ChargeTimer=0.5\nAIReuseTimer=0.01";
+    let files = convert_dash(["", "MaxHealth=10", ""], drain);
+    let expected = [
+        ("Health", float(5.0)),
+        ("LifeTime?", flag(true)),
+        ("LifeTime", float(0.7)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    assert!(!loses_abilities(&files), "{}", files.report);
+    let files = convert_dash(["UseAbilityFrequency=0.5", "MaxHealth=10", ""], drain);
+    let mean = "it dies after its mean life time, not after a random one";
+    assert!(
+        reasons(&files, "[Bot Profile] A").contains(mean),
+        "{}",
+        files.report
+    );
+}
+
+/// Converts a bot that sprints, with more settings for its character and its ability. It uses the
+/// ability every second, which makes it twice as fast for half of that.
+fn convert_sprint(body: &str, ability: &str) -> Files {
+    let body = format!("AbilityProfileNames=Run.abilsprint;;\n{body}");
+    let sections = with(PROFILES, "Body", &body);
+    let sprint = format!(
+        "[Sprint Ability Profile]\nName=Run\nSpeedModifier=2\nAbilityDuration=0.5\nChargeTimer=1\n\
+         DelayAfterUse=0\nAIReuseTimer=0.01\nAIDamageReaction=false\n{ability}\n"
+    );
+    convert("", &format!("{sections}{sprint}"))
+}
+
+/// A bot that sprints gets the mean speed for good. Ahead it always sprints, but sideways only if the
+/// ability allows that, and its acceleration limits how fast it gets within one sprint.
+#[test]
+fn sprints_change_the_speed() {
+    for (body, ability, speed) in [
+        ("", "90DegreeSprint=true", 750.0),
+        ("", "", 500.0),
+        ("Acceleration=500", "90DegreeSprint=true", 625.0),
+        ("", "90DegreeSprint=true\nSpeedModifier=0.5", 375.0),
+        (
+            "",
+            "90DegreeSprint=true\nAIUseInCombat=false\nAIUseOutOfCombat=false",
+            500.0,
+        ),
+    ] {
+        let files = convert_sprint(body, ability);
+        files.assert_records("Box - A.bot", &[("MovementSpeed", float(speed))]);
+        assert!(!loses_abilities(&files), "{}", files.report);
+        let steady = "its sprints become a steady speed";
+        let has = reasons(&files, "[Bot Profile] A").contains(steady);
+        assert_eq!(
+            has,
+            speed != 500.0 || ability.is_empty(),
+            "{ability}: {}",
+            files.report
+        );
+    }
+}
+
+/// The melee hits of a target reach the player, and those of a helper reach other bots. Only the
+/// pushes of a helper are converted.
+#[test]
+fn melee_hits_are_reported() {
+    for (is_helper, ability, is_lost) in [
+        (false, "FlatKnockbackHorizontal=760", true),
+        (false, "HurtboxDamage=10", true),
+        (false, "", false),
+        (true, "HurtboxDamage=10", true),
+        (true, "FlatKnockbackHorizontal=760", false),
+    ] {
+        let pusher = pusher("B", is_helper, ability);
+        let files = convert("AddedBots=A.bot;B.bot", &format!("{PROFILES}{pusher}"));
+        let reasons = reasons(&files, "[Bot Profile] B");
+        let lost = reasons.contains("its melee hits on others are lost");
+        assert_eq!(lost, is_lost, "{is_helper} {ability}: {reasons}");
+        let unconverted = reasons.contains("abilities are not converted yet");
+        assert!(!unconverted, "{is_helper} {ability}: {reasons}");
     }
 }
 

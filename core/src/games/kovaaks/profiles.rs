@@ -7,12 +7,13 @@ use super::flights::{Journey, Means};
 use super::format::{Line, Section};
 use super::fuses::AT_ONCE;
 use super::kinds::{
-    ABILITIES, AIM, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, WEAPON,
+    ABILITIES, AIM, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, SPRINT,
+    WEAPON,
 };
 use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
-use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, flights, fuses};
+use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, flights, fuses, sprints};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
     Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
@@ -56,6 +57,18 @@ const SHOOTING: &str = "bots do not shoot yet";
 /// Reason for a section of a kind that no known file has.
 const UNKNOWN_SECTION: &str = "this section is not known";
 
+/// Reason for melee abilities that hurt or push others, unless they are the pushes of a helper.
+const MELEE_HITS: &str = "its melee hits on others are lost";
+
+/// Reason for abilities of a bot that shoot, unless it only kills itself with them.
+const GUN_ABILITIES: &str = "the shots of its abilities are lost";
+
+/// Reason for a dash that is lost, because another one is converted.
+const OTHER_DASH: &str = "another one of its dashes is converted instead, which moves it farther";
+
+/// Distance in centimetres that a shot without a flight must reach to hit anybody.
+const NO_REACH: f64 = 1.0;
+
 /// Forgets for each bot that it hurts itself before it dies, if the player kills it with any hit anyway
 /// and the points for its damage, if there are any, do not depend on the health that is left.
 pub(super) fn forget_steps(scenario: &mut Scenario) {
@@ -90,7 +103,8 @@ fn fly(bot: Sourced<Bot>, flight: Sourced<Journey>) -> Sourced<Bot> {
         blast,
         shoots,
     } = flight.value;
-    let is_done = |caveat| caveat == ABILITIES || shoots && caveat == SHOOTING;
+    let is_done =
+        |caveat| caveat == ABILITIES || caveat == GUN_ABILITIES || shoots && caveat == SHOOTING;
     bot.caveats.retain(|caveat| !is_done(*caveat));
     bot.value.character.regeneration = -bot.value.character.health / approach.time();
     bot.value.approach = Some(approach);
@@ -417,7 +431,9 @@ impl<'a> Profiles<'a> {
         let key = "InvincibleBots";
         let invincible = top.sourced(top.flag(key) || body.value.flag(key), &[key]);
         let mut character = character(body_name, &body.value, invincible.value);
-        let abilities = self.movement_abilities(&found, &body.value);
+        let sprints = self.abilities(&found, &body.value, &SPRINT, "abilsprint");
+        let sprints = sprints::apply(&sprints, profile, &mut character);
+        let abilities = self.abilities(&found, &body.value, &DASH, "abilmov");
         let needs_keys = dashes::needs_keys(&abilities, profile)
             || !character.movement.floats() && boosts::needs_keys(&abilities, profile);
         let patterns = self.patterns(&found, &body.value, &mut character, needs_keys);
@@ -444,7 +460,8 @@ impl<'a> Profiles<'a> {
             scores,
         };
         let guns = self.guns(&found, &body.value);
-        let fuse = fuses::read(guns, profile, &bot.character);
+        let fuse = fuses::read(guns, profile, &bot.character)
+            .or_else(|| fuses::drain(&abilities, profile, &bot.character));
         if let Some(fuse) = &fuse {
             let fuse = &fuse.value;
             bot.character.health = fuse.health;
@@ -455,15 +472,25 @@ impl<'a> Profiles<'a> {
         bot.dash = dashes::read(abilities, profile, &bot);
         let shooting = self.shoots(profile, &body.value).then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
-        let abilities = split_names(body.value.text("AbilityProfileNames")).len();
-        let converted = [bot.boost.is_some(), bot.dash.is_some(), fuse.is_some()];
-        let loses_none = abilities == 1 && converted.contains(&true);
+        let boost = bot.boost.as_ref().map(|it| &it.sources);
+        let dash = bot.dash.as_ref().map(|it| &it.sources);
+        let fuse_sources = fuse.as_ref().map(|it| &it.sources);
+        let converted = [boost, dash, fuse_sources].into_iter().flatten().flatten();
+        let converted: Vec<_> = converted.cloned().collect();
+        let lost = self.lost_abilities(&bot, [profile, &body.value], &converted);
         let mut bot = found.map(|_| bot).with(&body).with(&invincible);
         if let Some(fuse) = &fuse {
             bot = bot.with(fuse);
         }
-        if loses_none {
-            bot.caveats.retain(|caveat| *caveat != ABILITIES);
+        if let Some(sprints) = &sprints {
+            bot = bot.with(sprints);
+        }
+        bot.caveats.retain(|caveat| *caveat != ABILITIES);
+        for (ability, reason) in lost {
+            bot = bot.with(&ability);
+            if let Some(reason) = reason.filter(|it| !bot.caveats.contains(it)) {
+                bot = bot.caveat(reason);
+            }
         }
         let bot = bot.with(&teams);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
@@ -494,19 +521,81 @@ impl<'a> Profiles<'a> {
             .collect()
     }
 
-    /// Reads the movement abilities of a bot with this character that the scenario has.
-    fn movement_abilities(
+    /// Reads the abilities of a kind with this extension of a bot with this character that the
+    /// scenario has.
+    fn abilities(
         &self,
         bot: &Sourced<Settings>,
         body: &Settings,
+        kind: &'static Kind,
+        extension: &str,
     ) -> Vec<Sourced<Settings<'a>>> {
         let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
-        let abilities = abilities.map(|name| split_extension(name, &["abilmov"]));
+        let abilities = abilities.map(|name| split_extension(name, &[extension]));
         let abilities = abilities.filter(|(name, extension)| {
-            !extension.is_empty() && self.section(&DASH, name).is_some()
+            !extension.is_empty() && self.section(kind, name).is_some()
         });
-        let abilities = abilities.map(|(name, _)| self.find(&DASH, name, &bot.sources));
+        let abilities = abilities.map(|(name, _)| self.find(kind, name, &bot.sources));
         abilities.collect()
+    }
+
+    /// Returns the abilities of a bot with these settings and this character that are not converted,
+    /// each with the reason why it is lost if it is. Those that the scenario lacks or that never do
+    /// anything are left out, and so are those that the sources of converted parts name.
+    fn lost_abilities(
+        &self,
+        bot: &Bot,
+        [profile, body]: [&Settings; 2],
+        converted: &[String],
+    ) -> Vec<(Sourced<Settings<'a>>, Option<&'static str>)> {
+        let names = split_names(body.text("AbilityProfileNames")).into_iter();
+        let lost = names.filter_map(|name| self.lost_ability(name, bot, [profile, body]));
+        let lost = lost.filter(|(ability, _)| {
+            let mut sources = ability.sources.iter();
+            !sources.any(|source| converted.contains(source))
+        });
+        lost.collect()
+    }
+
+    /// Reads an ability of a bot with these settings and this character by the name in its list, if
+    /// the scenario has it, it is no sprint, and it can do anything, with the reason why it is lost. A
+    /// melee ability of a helper is converted with its pushes.
+    fn lost_ability(
+        &self,
+        name: &str,
+        bot: &Bot,
+        [profile, body]: [&Settings; 2],
+    ) -> Option<(Sourced<Settings<'a>>, Option<&'static str>)> {
+        let extensions = ["abilmov", "abilmelee", "abilwep"];
+        let (stem, extension) = split_extension(name, &extensions);
+        let kind = match extension {
+            "abilmov" => &DASH,
+            "abilmelee" => &MELEE,
+            "abilwep" => &GUN,
+            _ => return None,
+        };
+        self.section(kind, stem)?;
+        let ability = self.find(kind, stem, &[]);
+        let settings = &ability.value;
+        let is_used = dashes::hurts(settings) || dashes::is_used(settings, profile);
+        let is_helper = bot.is_helper;
+        let pushes = extension == "abilmelee" && push(settings, profile, body).is_some();
+        let reason = match extension {
+            "abilmov" if !does_something(settings) || !dashes::can_work(settings, bot) => None,
+            "abilmov" if bot.dash.is_some() && dashes::is_any_dash(settings, profile) => {
+                Some(OTHER_DASH)
+            }
+            "abilmov" => Some(ABILITIES),
+            "abilmelee" if is_helper && pushes => None,
+            "abilmelee" => (pushes || settings.signed("HurtboxDamage") > 0.0).then_some(MELEE_HITS),
+            _ => {
+                let weapon = split_extension(settings.text("WeaponProfile"), &["wep"]).0;
+                let weapon = WEAPON.read(self.section(&WEAPON, weapon));
+                (!reaches_nobody(&weapon)).then_some(GUN_ABILITIES)
+            }
+        };
+        let is_kept = reason.is_some() || is_helper && pushes;
+        (is_used && is_kept).then_some((ability, reason))
     }
 
     /// Lets the bots of a scenario fly that do so until they die. That depends on their distance from
@@ -537,7 +626,7 @@ impl<'a> Profiles<'a> {
         let weapons = split_names(body.value.text("WeaponProfileNames"));
         let weapon = weapons.first().filter(|_| found.value.flag("UseWeapons"));
         let means = Means {
-            moves: self.movement_abilities(&found, &body.value),
+            moves: self.abilities(&found, &body.value, &DASH, "abilmov"),
             guns: self.guns(&found, &body.value),
             weapon: weapon.map(|name| self.find(&WEAPON, name, &body.sources)),
         };
@@ -877,6 +966,20 @@ fn directions(profile: &Settings) -> Directions {
         ahead_part: part,
         back_part: part,
     }
+}
+
+/// Tells whether a movement ability moves a bot or changes its health.
+fn does_something(ability: &Settings) -> bool {
+    let keys = ["MainVelocity", "UpVelocity", "HealthRestore"];
+    keys.iter().any(|key| ability.signed(key) != 0.0)
+}
+
+/// Tells whether a weapon hits nobody: what it shoots does not fly, does not explode, and does not
+/// reach far enough.
+fn reaches_nobody(weapon: &Settings) -> bool {
+    let flies = weapon.text("Type").eq_ignore_ascii_case("Projectile");
+    let reach = weapon.number("MaxHitscanRange").unwrap_or_default();
+    !flies && !weapon.flag("Explosive") && reach < NO_REACH
 }
 
 /// Reads the pushes of a melee ability, if it has any. They reach all that touches a ball

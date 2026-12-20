@@ -2,7 +2,9 @@
 //!
 //! A blink moves the bot evenly to a place, and walls stop it. The bot does not walk meanwhile. A
 //! timer starts when the bot appears, and each time that it ends, the bot blinks and the timer starts
-//! again. If the bot does not move at that moment, a blink along its movement is left out.
+//! again. If the bot does not move at that moment, a blink along its movement is left out. A bot that
+//! blinks when it is hit has no timer, and blinks at once after each hit that leaves it alive, unless it
+//! still blinks (docs/porting-followup.md, C-046).
 
 use crate::games::aimbeast::files::{Losses, Profile};
 use crate::games::aimbeast::format::Value;
@@ -36,9 +38,6 @@ const DRAWN: &str = "its dashes follow its movement, not a direction that is dra
 
 /// Reason for a bot that stands still and draws the direction of each dash.
 const NO_SIDES: &str = "it does not dash to the sides";
-
-/// Reason for a bot that only dashes when it is hit.
-const NOT_HURT: &str = "hits do not make it dash";
 
 /// Reason for a bot that can dash as soon as it appears.
 const LATE: &str = "its first dash comes after a whole pause, not at once";
@@ -93,10 +92,6 @@ pub(super) fn read(
     if !profile.flag("EnableBlink?") || chance == 0.0 || way <= 0.0 {
         return None;
     }
-    if profile.flag("BlinkOnHit?") {
-        caveats.push(NOT_HURT);
-        return None;
-    }
     let moves = bot.has_direction();
     let (heading, is_drawn) = heading(profile, moves)?;
     if is_drawn && !moves {
@@ -108,12 +103,18 @@ pub(super) fn read(
     losses.extend(is_drawn.then_some(DRAWN));
     losses.extend((is_random || ways.min < ways.max).then_some(VARIED));
     losses.extend((profile.text("BlinkInterpolationType").starts_with("EASE")).then_some(UNEVEN));
+    let on_hit = profile.flag("BlinkOnHit?");
     let dash = Dash {
         heading,
         way,
         time,
-        pause: pause(profile, chance),
-        waits: true,
+        pause: if on_hit {
+            Range::default()
+        } else {
+            pause(profile, chance)
+        },
+        waits: !on_hit,
+        hits: on_hit.then_some(chance.min(1.0)),
     };
     Some(profile.sourced(dash, losses))
 }
@@ -179,7 +180,8 @@ pub(super) fn records(dash: &Dash) -> Vec<NamedValue> {
     let way = number(dash.way + GAP);
     let mut records = vec![
         ("EnableBlink?", Value::Bool(true)),
-        ("BlinkChance", number(1.0)),
+        ("BlinkOnHit?", Value::Bool(dash.hits.is_some())),
+        ("BlinkChance", number(dash.hits.unwrap_or(1.0))),
         ("BlinkInterval", number(dash.pause.min)),
         ("BlinkIntervalMax", number(dash.pause.max)),
         (
@@ -199,7 +201,8 @@ pub(super) fn records(dash: &Dash) -> Vec<NamedValue> {
 pub(super) fn losses(dash: &Dash, bot: &Bot) -> impl Iterator<Item = &'static str> + use<> {
     let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
     let skips = dash.heading == Heading::Moving && patterns.any(Pattern::stands_still);
-    let reasons = [(!dash.waits, LATE), (skips, NOT_STILL)];
+    let is_late = !dash.waits && dash.hits.is_none();
+    let reasons = [(is_late, LATE), (skips, NOT_STILL)];
     let reasons = reasons.into_iter().filter(|(is_lost, _)| *is_lost);
     reasons.map(|(_, reason)| reason)
 }

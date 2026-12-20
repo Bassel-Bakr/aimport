@@ -10,7 +10,39 @@
       ["FlatKnockbackHorizontal", "0"],
       ["FlatKnockbackHorizontalMin", "0"],
       ["FlatKnockbackVertical", "0"],
-      ["FlatKnockbackVerticalMin", "0"]
+      ["FlatKnockbackVerticalMin", "0"],
+      ["HurtboxDamage", "0"],
+      ["AIUseInCombat", "true"],
+      ["AIUseOutOfCombat", "true"],
+      ["AIDamageReaction", "false"],
+      ["AIDamageReactionIgnoreChance", "0"]
+    ]
+  },
+  {
+    "keys": [
+      ["MaxCharges", ""],
+      ["ChargesOnSpawn", ""],
+      ["ChargesRefundedOnKill", ""],
+      ["AIUseOnGround", ""],
+      ["AIUseInAir", ""],
+      ["AIMinSelfHealth", ""],
+      ["AIMaxSelfHealth", ""],
+      ["AIMinTargHealth", ""],
+      ["AIMaxTargHealth", ""],
+      ["AIMinTargDist", ""],
+      ["AIMaxTargDist", ""],
+      ["AIMaxTargFOV", ""],
+      ["AIDamageReactionMinDelay", ""],
+      ["AIDamageReactionMaxDelay", ""],
+      ["AIDamageReactionCooldown", ""],
+      ["AIDamageReactionThreshold", ""],
+      ["AIDamageReactionResetTimer", ""],
+      ["HurtboxGroundKnockbackFactor", ""],
+      ["HurtboxAirKnockbackFactor", ""],
+      ["FullyAuto", ""],
+      ["BlockAttackTimer", ""],
+      ["AbilityBlockedWhenAttacking", ""],
+      ["AmmoPerShot", ""]
     ]
   }
 ]

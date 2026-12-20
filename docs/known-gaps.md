@@ -16,7 +16,7 @@ nothing there. The last column says how many scenarios really play differently w
 
 | What | Notes | Play differently |
 |---|---|---|
-| Other abilities: dashes and blinks 44, sprints 12, melee 11, pushes up or down that nothing stands in for 3 | 240 | about 80 |
+| Single pushes of a bot without gravity or at hits (C-048), pushes up or down that nothing stands in for 3 | 85 | 10 |
 | Objects in a map that aimport does not know, or whose shape has too many corners | 96 | not counted yet |
 | Points for distance or movement | 50 | 50 |
 | Paths along waypoints | 194 | 37 with bots that follow them and waypoints in the map |
@@ -37,6 +37,9 @@ A second weapon to choose comes last of all.
 | What | Scenarios |
 |---|---|
 | Pushes of other bots to the side: walls turn the target around farther away, some are faster (C-045) | 53 |
+| Sprints of bots become a steady speed (C-047) | 14 |
+| Dashes at hits: blinks come at once and without a cooldown (C-046) | 10 |
+| Abilities that take health become a life time (C-048) | 2 |
 | Targets that fly at the player grow in their place instead (C-044) | 28 |
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
 | Walls that throw bots back in the air only stop them (C-042) | 122 |
@@ -63,13 +66,17 @@ A second weapon to choose comes last of all.
 | Lives, and some ways to end a run | 177 |
 | Range of bullets, less damage far away, parts of bullets | 123 |
 | Bots that push other bots | 123 |
+| Melee hits of bots on the player or on other bots (C-048) | 13 |
+| Shots of abilities of bots, unless a bot only kills itself with them (C-048) | 10 |
+| A second dash of a bot, because a bot blinks in only one way (C-046) | 5 |
 | Another speed of a bot in each direction | 72 |
 
 ## Aimbeast to KovaaKs
 
 Only 7 scenarios are installed, and 5 of them are conversions themselves, so counting says little.
 
-- Not built yet: bots that leap, shoot or push themselves up, and all events but points for a miss.
+- Not built yet: bots that leap, shoot or push themselves up, and all events but points for a miss. Blinks at hits
+  are converted (C-046).
 - Only close: directions of dashes that are drawn by weights, random ways and times of dashes, and the
   times at which a jetpack is on.
 

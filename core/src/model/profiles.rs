@@ -412,6 +412,9 @@ pub struct Dash {
     pub pause: Range,
     /// Whether the bot waits that long before its first dash, each time that it appears.
     pub waits: bool,
+    /// Chance that a hit which leaves the bot alive makes it dash, if only hits do. Then the pause
+    /// and the wait do not count.
+    pub hits: Option<f64>,
 }
 
 /// Where a dash leads, or a push that a bot gives itself. It is always level.

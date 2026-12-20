@@ -4,7 +4,7 @@
 //! a random time. Each try blocks the ability for a time of its own, even if it was not ready. To be
 //! ready, it needs a charge, and some time must be over since its last use. Each use takes a charge,
 //! which comes back later. All these times start in the moment of a try, so another try at their end
-//! comes too early.
+//! comes too early. A bot that never tries a dash may still make it when a hit hurts it.
 
 use super::profiles::{ROUNDING, SHORTEST_TRY, tries_after};
 use crate::model::Sourced;
@@ -24,6 +24,18 @@ const UNHURT: f64 = 100.0;
 pub(super) const NO_LIMITS: &str =
     "its limits for the distance, the angle and the health do not count";
 
+/// Reason for a bot that dashes some time after a hit.
+const DELAYED: &str = "it dashes right at a hit, not after a short delay";
+
+/// Reason for a bot that can only dash again after some time.
+const AGAIN: &str = "it can dash again at each hit, not only after a pause";
+
+/// Reason for a bot that needs some damage before it dashes.
+const THRESHOLD: &str = "every hit makes it dash, whatever its damage";
+
+/// Delay in seconds that nobody notices.
+const FRAME: f64 = 0.02;
+
 /// Returns the length of the dash of an ability.
 fn way(ability: &Settings) -> f64 {
     ability.signed("MainVelocity").abs() * ability.number("AbilityDuration").unwrap_or_default()
@@ -42,6 +54,25 @@ fn is_dash(ability: &Settings, bot: &Settings) -> bool {
         .iter()
         .any(|key| ability.flag(key));
     moves && works && is_used(ability, bot)
+}
+
+/// Tells whether a bot only uses an ability when a hit hurts it, and whether that moves it for some
+/// time. Hits use it whatever its limits are, and also where it has no use on the ground or in the air
+/// (docs/porting-followup.md, C-046).
+fn is_hit_dash(ability: &Settings, bot: &Settings) -> bool {
+    let moves = way(ability) > 0.0 && (!is_along(ability) || ability.signed("MainVelocity") > 0.0);
+    moves && hurts(ability) && !is_used(ability, bot)
+}
+
+/// Tells whether an ability is a dash that a bot with these settings makes, by itself or at hits.
+pub(super) fn is_any_dash(ability: &Settings, bot: &Settings) -> bool {
+    is_dash(ability, bot) || is_hit_dash(ability, bot)
+}
+
+/// Tells whether a bot can ever use an ability: hits make it, or it is in a state where it can.
+pub(super) fn can_work(ability: &Settings, bot: &Bot) -> bool {
+    let works = |(key, is_there): (&str, bool)| is_there && ability.flag(key);
+    hurts(ability) || states(bot).into_iter().any(works)
 }
 
 /// Tells whether a bot ever wants to use an ability without being hurt.
@@ -116,7 +147,8 @@ pub(super) fn wait(bot: &Settings, step: f64) -> f64 {
 /// if it has no speed of its own.
 pub(super) fn needs_keys(abilities: &[Sourced<Settings>], bot: &Settings) -> bool {
     let mut abilities = abilities.iter().map(|ability| &ability.value);
-    abilities.any(|ability| is_along(ability) && is_dash(ability, bot))
+    abilities
+        .any(|ability| is_along(ability) && (is_dash(ability, bot) || is_hit_dash(ability, bot)))
 }
 
 /// Returns when an ability works, and whether the bot is ever in that state.
@@ -130,18 +162,21 @@ fn states(bot: &Bot) -> [(&'static str, bool); 2] {
 
 /// Reads the dash of a bot with these settings. Of several, it is the one that moves the bot the
 /// farthest over time. If some lead ahead and others back, there is none, because only the distance
-/// to the player decides between them.
+/// to the player decides between them. Without any, it may dash when it is hit.
 pub(super) fn read(
-    mut abilities: Vec<Sourced<Settings>>,
+    abilities: Vec<Sourced<Settings>>,
     settings: &Settings,
     bot: &Bot,
 ) -> Option<Sourced<Dash>> {
     let states = states(bot);
-    abilities.retain(|ability| {
+    let (timed, others): (Vec<_>, Vec<_>) = abilities.into_iter().partition(|ability| {
         let works = |(key, is_there): &(&str, bool)| *is_there && ability.value.flag(key);
         is_dash(&ability.value, settings) && states.iter().any(works)
     });
-    let dashes = abilities.into_iter().map(|ability| {
+    if timed.is_empty() {
+        return read_hit(others, settings, bot);
+    }
+    let dashes = timed.into_iter().map(|ability| {
         let dash = dash(&ability.value, settings, bot.has_direction());
         (ability, dash)
     });
@@ -150,20 +185,56 @@ pub(super) fn read(
     if leads(Heading::Ahead) && leads(Heading::Back) {
         return None;
     }
-    let is_only = dashes.len() == 1;
     let pace = |dash: &Dash| dash.way / dash.pause.mean();
-    let dashes = dashes.into_iter();
-    let (ability, dash) = dashes.reduce(|one, other| {
-        if pace(&other.1) > pace(&one.1) {
+    let best = choose(dashes, pace)?;
+    Some(caveats(best, bot))
+}
+
+/// Reads the dash of a bot with these settings that only hits make. Of several, it is the longest
+/// one. Hits count even if they do not hurt the bot.
+fn read_hit(
+    abilities: Vec<Sourced<Settings>>,
+    settings: &Settings,
+    bot: &Bot,
+) -> Option<Sourced<Dash>> {
+    let abilities = abilities.into_iter();
+    let found = abilities.filter(|ability| is_hit_dash(&ability.value, settings));
+    let dashes = found.map(|ability| {
+        let ignored = ability.value.number("AIDamageReactionIgnoreChance");
+        let dash = Dash {
+            pause: Range::default(),
+            waits: false,
+            hits: Some(1.0 - ignored.unwrap_or_default()),
+            ..dash(&ability.value, settings, bot.has_direction())
+        };
+        (ability, dash)
+    });
+    let best = choose(dashes.collect(), |dash: &Dash| dash.way)?;
+    Some(caveats(best, bot))
+}
+
+/// Returns the dash that is the best by a measure, with its ability, and whether it was the only one.
+fn choose(
+    dashes: Vec<(Sourced<Settings>, Dash)>,
+    measure: impl Fn(&Dash) -> f64,
+) -> Option<(Sourced<Settings>, Dash, bool)> {
+    let is_only = dashes.len() == 1;
+    let (ability, dash) = dashes.into_iter().reduce(|one, other| {
+        if measure(&other.1) > measure(&one.1) {
             other
         } else {
             one
         }
     })?;
+    Some((ability, dash, is_only))
+}
+
+/// Returns a dash with the reasons for what the model cannot have of it.
+fn caveats((ability, dash, is_only): (Sourced<Settings>, Dash, bool), bot: &Bot) -> Sourced<Dash> {
     let losses = losses(&ability.value, bot, dash);
     let losses = losses.into_iter().chain([(!is_only, ONLY_ONE)]);
     let losses = losses.filter_map(|(is_lost, caveat)| is_lost.then_some(caveat));
-    Some(losses.fold(ability.map(|_| dash), Sourced::caveat))
+    losses.fold(ability.map(|_| dash), Sourced::caveat)
 }
 
 /// Reads a dash of a bot that moves along its keys or does not.
@@ -174,21 +245,43 @@ fn dash(ability: &Settings, bot: &Settings, has_keys: bool) -> Dash {
         time: ability.number("AbilityDuration").unwrap_or_default(),
         pause: pause(ability, bot),
         waits: ability.signed("ChargesOnSpawn") < 1.0,
+        hits: None,
     }
 }
 
 /// Says what the model cannot have of a dash, and whether that applies to the bot.
-fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> [(bool, &'static str); 8] {
-    let number = |key| ability.number(key).unwrap_or_default();
-    let rest = number("EndVelocityFactor") * dash.way / dash.time;
+fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> Vec<(bool, &'static str)> {
+    let mut losses = Vec::from(motion_losses(ability, bot, dash));
+    match dash.hits {
+        Some(_) => losses.extend(reaction_losses(ability, dash)),
+        None => losses.extend(try_losses(ability, bot)),
+    }
+    losses
+}
+
+/// Says what the model cannot have of the movement of a dash.
+fn motion_losses(ability: &Settings, bot: &Bot, dash: Dash) -> [(bool, &'static str); 3] {
+    let rest = ability.number("EndVelocityFactor").unwrap_or_default() * dash.way / dash.time;
     let climbs = ability.flag("MainVelocityCanGoVertical") || ability.signed("UpVelocity") != 0.0;
     let turns = dash.heading == Heading::Moving && !ability.flag("LockDirectionForDuration");
+    [
+        (
+            rest > bot.character.movement.speed,
+            "the speed that is left after a dash is lost",
+        ),
+        (climbs, "its dashes stay level"),
+        (turns, "a new direction does not turn a dash"),
+    ]
+}
+
+/// Says what the model cannot have of the tries of a bot to dash.
+fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 5] {
     let [ground, air] = states(bot).map(|(key, is_there)| is_there && !ability.flag(key));
     [
         (ground, "it also dashes on the ground"),
         (air, "it also dashes in the air"),
         (
-            number("ChargesOnSpawn") > 1.0,
+            ability.number("ChargesOnSpawn").unwrap_or_default() > 1.0,
             "it has no extra dashes at the start",
         ),
         (is_limited(ability), NO_LIMITS),
@@ -196,11 +289,18 @@ fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> [(bool, &'static str); 8
             hurts(ability) && !bot.character.invincible,
             "hits do not make it dash",
         ),
-        (
-            rest > bot.character.movement.speed,
-            "the speed that is left after a dash is lost",
-        ),
-        (climbs, "its dashes stay level"),
-        (turns, "a new direction does not turn a dash"),
+    ]
+}
+
+/// Says what the model cannot have of a dash that hits make: its delay, the time until it is ready
+/// again, and the damage that it needs.
+fn reaction_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 3] {
+    let number = |key| ability.number(key).unwrap_or_default();
+    let keys = ["ChargeTimer", "DelayAfterUse", "AIDamageReactionCooldown"];
+    let ready = keys.map(number).into_iter().fold(0.0, f64::max);
+    [
+        (number("AIDamageReactionMaxDelay") > FRAME, DELAYED),
+        (ready > dash.time + FRAME, AGAIN),
+        (number("AIDamageReactionThreshold") > 0.0, THRESHOLD),
     ]
 }

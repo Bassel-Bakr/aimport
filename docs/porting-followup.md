@@ -2238,3 +2238,76 @@ pushes: the helpers reach little beyond the walls there.
   WALLHACK - VertTrack).
 
 Nothing of it was tried in the game.
+
+## C-046: Dashes at hits
+
+**KovaaKs [inferred from the files].** With `AIDamageReaction`, a hit makes a bot use an ability, unless
+`AIDamageReactionIgnoreChance` says no. 14 targets in 10 scenarios have a dash that nothing else uses: no use in combat or
+out of it, or `UseAbilityFrequency=0`. Most of them also have no use on the ground or in the air, or may only use it
+closer than 10 cm (Animicro Dash, Amare Micropace). Their authors built the scenarios around these dashes, so hits use
+an ability whatever its limits are. That was not read in the code. Invincible bots dash too (ADJUSTTRACK).
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L1941-1945, L3506-3508). After each hit that does not kill, the bot calls
+`Blink()` if `BlinkOnHit?` is set. That draws `BlinkChance` and blinks, unless a blink is still going on. There is no
+delay and no cooldown, and the timer of the blinks does nothing then.
+
+**Conversion.** A dash that only hits make becomes a blink at hits, with the same way, time and direction, and the
+chance `1 - AIDamageReactionIgnoreChance`. Of several, the longest one counts. The report names a delay above 0.02 s,
+a charge, `DelayAfterUse` or cooldown that is longer than the dash, and a damage threshold. Back to KovaaKs, a blink
+at hits becomes an ability that only hits use, with no delay and a charge and cooldown as long as the dash.
+
+**Counts.** 14 targets in 10 scenarios blink at hits now. A bot that dashes by itself keeps its timed dash, and hits
+still do not make it dash.
+
+**Lost, and in the report.** Of several dashes of one bot, only one is converted, because an Aimbeast bot blinks in only
+one way (5 scenarios, such as the MSS Insanity Raspberry ones). Nothing of it was tried in the game.
+
+## C-047: Sprints of bots
+
+**KovaaKs [inferred from the files].** A `[Sprint Ability Profile]` multiplies the highest speed of a bot by
+`SpeedModifier` for `AbilityDuration`. The bot tries it like a dash (C-031). The keys `90DegreeSprint`,
+`135DegreeSprint` and `180DegreeSprint` allow it sideways, back and sideways, and back. Ahead it always works, by the
+names of the keys. Its own acceleration limits how much faster or slower a bot gets within one sprint.
+
+**Aimbeast.** A bot has no sprints. The event `SPEED UP/DOWN` changes the speed for good, and no event ends it after a
+time.
+
+**Conversion.** The bot gets the mean speed in each direction for good. A sprint adds `share * (factor - 1)` to the
+speed, where the share is `AbilityDuration` over the mean pause of C-031, at most 1, and the factor is at most
+`1 + acceleration * AbilityDuration / speed` (or at least `1 -` that). Several sprints add up. A sprint that only works
+on the ground does nothing for a bot that floats, and one only in the air does nothing for one that does not.
+
+**Counts.** 14 scenarios. The MSS Insanity Raspberry targets strafe, and their sprints allow no side, so they hardly
+change. LDDH sprints for 0.05 s every 3 s. VSFSI Raspberry 85% and MSS Raspberry v2 have a sprint of 500 times the speed
+for 0.025 s, which their acceleration cuts down to a few percent.
+
+**Lost, and in the report.** The bursts themselves, sprints at hits (4 scenarios), and the limits for distance, angle
+and health. Nothing of it was tried in the game.
+
+## C-048: Abilities that take health, and the other abilities
+
+**Abilities that take health.** A movement ability without a speed and with a negative `HealthRestore` takes that much
+health at each use (Valorant Reflex Flick Strafing, Inclined Static Tracking). It becomes a life time like C-043: the
+tries are played until the bot has no health left. A bot that only uses it by a chance gets the mean time, and the
+report says so.
+
+**Each ability on its own.** The report used to say "abilities are not converted yet" for a bot as soon as its character
+had more than one ability, even if all were converted. Now each ability is either converted, or does nothing, or has a
+reason of its own:
+
+| Ability | Reason |
+|---|---|
+| a dash, push up, sprint or life time that is converted | none |
+| one the scenario lacks, that the bot never uses, or only where it never is | none, it does nothing |
+| melee pushes of a helper (C-010, C-045) | none |
+| other melee hits, which reach the player or other bots | lost: Aimbeast bots cannot hit or push anybody up close |
+| a weapon ability that does not kill the bot itself (C-043) | lost: Aimbeast bots have no abilities that shoot, and their weapons do not explode |
+| a weapon ability whose shots do not fly, do not explode and reach less than 1 cm | none, it does nothing |
+| a second dash | another one is converted instead: an Aimbeast bot blinks in only one way |
+| any other movement ability | not converted yet |
+
+**Counts.** 193 scenarios had the old note, and 33 still have it, 7 of them for targets. Those 7 push their targets
+once, without a duration: the Reactive Flick scenarios, Inclined Static Tracking, Flip off Flick Random and PulseShot
+Valorant Adapt push targets without gravity, or at hits, and Emotional Damage pushes a target with a jetpack. Melee
+hits are lost in 13 scenarios, shots of abilities in 10, for example the "smooth jump weapon" of the Whisphere
+scenarios. Nothing of it was tried in the game.

@@ -2,9 +2,11 @@
 //!
 //! A bot tries its abilities in even steps, as in [`super::dashes`]. A use of this one pulls the
 //! trigger for a moment, and the weapon shoots once its last shot is long enough ago. What it shoots
-//! explodes near the bot and also hurts itself. Authors give targets a short life that way.
+//! explodes near the bot and also hurts itself. Authors give targets a short life that way. Some take
+//! a movement ability instead, which only takes some health away at each use
+//! (docs/porting-followup.md, C-048).
 
-use super::dashes::{hurts, is_limited, is_used, step};
+use super::dashes::{hurts, is_limited, is_used, pause, step, wait};
 use super::profiles::{ROUNDING, SHORTEST_TRY, vector};
 use crate::model::Sourced;
 use crate::model::profiles::Character;
@@ -26,6 +28,9 @@ const TRIES: u32 = 100_000;
 /// Reason for a bot that hurts itself more than once while the player can hit it.
 pub(super) const AT_ONCE: &str =
     "it keeps its health until it dies, instead of losing some of it in steps";
+
+/// Reason for a bot that only uses an ability by a chance.
+const MEAN_LIFE: &str = "it dies after its mean life time, not after a random one";
 
 /// How a bot kills itself.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -178,6 +183,92 @@ pub(super) fn read(
     })
 }
 
+/// Reads how a bot with this character kills itself with a movement ability that only takes health
+/// away. Nothing else may change its health, and it must use the ability whatever the player does.
+pub(super) fn drain(
+    abilities: &[Sourced<Settings>],
+    bot: &Settings,
+    character: &Character,
+) -> Option<Sourced<Fuse>> {
+    if character.regeneration != 0.0 || character.invincible {
+        return None;
+    }
+    let ability = abilities.iter().find(|it| is_drain(&it.value, bot))?;
+    let hurt = -ability.value.signed("HealthRestore");
+    let count = (character.health / hurt).ceil().max(1.0) as usize;
+    let is_steady = bot.signed("UseAbilityFrequency") >= 1.0;
+    let ends = if is_steady {
+        steady_uses(&ability.value, bot, count)
+    } else {
+        mean_uses(&ability.value, bot, count)
+    };
+    let (fuse, has_steps) = fuse(&ends, count, character.health, hurt, 0.0)?;
+    let caveats = [(has_steps, AT_ONCE), (!is_steady, MEAN_LIFE)];
+    let caveats = caveats
+        .into_iter()
+        .filter_map(|(is_lost, it)| is_lost.then_some(it));
+    Some(Sourced {
+        value: fuse,
+        sources: ability.sources.clone(),
+        caveats: caveats.collect(),
+    })
+}
+
+/// Tells whether a movement ability only takes health away, and whether a bot with these settings
+/// uses it whatever the player does.
+fn is_drain(ability: &Settings, bot: &Settings) -> bool {
+    let places = ["AIUseOnGround", "AIUseInAir"];
+    let still = ["MainVelocity", "UpVelocity"].map(|key| ability.signed(key) == 0.0);
+    still == [true; 2]
+        && ability.signed("HealthRestore") < 0.0
+        && is_used(ability, bot)
+        && places.iter().all(|key| ability.flag(key))
+        && !is_limited(ability)
+        && !hurts(ability)
+}
+
+/// Returns the times of the first uses of an ability by a bot that always wants to use it.
+fn steady_uses(ability: &Settings, bot: &Settings, count: usize) -> Vec<f64> {
+    let mut charges = Charges::new(ability);
+    let step = step(bot);
+    let tries = (1..=TRIES).map(|number| f64::from(number) * step);
+    tries
+        .filter(|time| charges.take(*time))
+        .take(count)
+        .collect()
+}
+
+/// Returns the mean times of the first uses of an ability by a bot that only wants to use it by a
+/// chance.
+fn mean_uses(ability: &Settings, bot: &Settings, count: usize) -> Vec<f64> {
+    let step = step(bot);
+    let pause = pause(ability, bot).mean();
+    let first = if ability.signed("ChargesOnSpawn") >= 1.0 {
+        step + wait(bot, step)
+    } else {
+        pause
+    };
+    (0..count)
+        .map(|number| first + number as f64 * pause)
+        .collect()
+}
+
+/// Returns how a bot with so much health kills itself, if it is hurt that much at these times, and
+/// whether it is hurt more than once while the player can hit it. Each time also hurts the player.
+fn fuse(ends: &[f64], count: usize, health: f64, hurt: f64, blast: f64) -> Option<(Fuse, bool)> {
+    let life = *ends.last().filter(|_| ends.len() == count)?;
+    let early = ends[..count - 1]
+        .iter()
+        .filter(|end| **end <= UNSEEN)
+        .count();
+    let fuse = Fuse {
+        life,
+        health: health - hurt * early as f64,
+        blast: blast * count as f64,
+    };
+    Some((fuse, early + 1 < count))
+}
+
 /// Returns how a bot with so much health kills itself, and whether it hurts itself more than once
 /// while the player can hit it.
 fn burn(
@@ -192,16 +283,6 @@ fn burn(
     let step = step(bot);
     let shots = (1..=TRIES).filter_map(|number| gun.shoot(f64::from(number) * step));
     let ends: Vec<_> = shots.take(count).map(|shot| shot + delay).collect();
-    let life = *ends.last().filter(|_| ends.len() == count)?;
-    let early = ends[..count - 1]
-        .iter()
-        .filter(|end| **end <= UNSEEN)
-        .count();
     let blast = damage(weapon, ROOM).unwrap_or_default();
-    let fuse = Fuse {
-        life,
-        health: health - hurt * early as f64,
-        blast: blast * count as f64,
-    };
-    Some((fuse, early + 1 < count))
+    fuse(&ends, count, health, hurt, blast)
 }

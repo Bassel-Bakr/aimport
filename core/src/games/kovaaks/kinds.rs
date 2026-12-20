@@ -118,11 +118,19 @@ pub(super) static CHARACTER: Table<Kind> =
 pub(super) static MELEE: Table<Kind> =
     Table::new(|| Kind::new("Melee Ability Profile", include_str!("settings/melee.json")));
 
-/// Movement abilities, of which only dashes are converted.
+/// Movement abilities, of which dashes, pushes up and those that take health are converted.
 pub(super) static DASH: Table<Kind> = Table::new(|| {
     Kind::new(
         "Movement Ability Profile",
         include_str!("settings/dash.json"),
+    )
+});
+
+/// Abilities that change the speed of a bot for a time.
+pub(super) static SPRINT: Table<Kind> = Table::new(|| {
+    Kind::new(
+        "Sprint Ability Profile",
+        include_str!("settings/sprint.json"),
     )
 });
 

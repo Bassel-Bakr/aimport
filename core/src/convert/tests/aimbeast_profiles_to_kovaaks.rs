@@ -2183,14 +2183,13 @@ fn losses_of_blinks_are_reported() {
         ),
         ("BlinkAngleMax", number(20.0), "its dashes stay level"),
         ("EnableBotMovement?", flag(false), ""),
-        ("BlinkOnHit?", flag(true), "hits do not make it dash"),
         ("BlinkChance", number(0.0), ""),
     ] {
         let new = convert_strafing(blinking(&[(name, value)]));
         let report = new.report.to_string();
         assert!(report.contains(reason), "{name}: {report}");
         let dashes = new.get("Character", "A", "AbilityProfileNames") == "A.abilmov;;;";
-        let is_none = ["EnableBotMovement?", "BlinkOnHit?", "BlinkChance"].contains(&name);
+        let is_none = ["EnableBotMovement?", "BlinkChance"].contains(&name);
         assert_eq!(dashes, !is_none, "{name}");
     }
     for right in [0.0, 1.0] {
@@ -2205,6 +2204,32 @@ fn losses_of_blinks_are_reported() {
         let report = convert_strafing(still).report.to_string();
         assert!(report.contains("it does not dash to the sides"), "{report}");
     }
+}
+
+/// A bot that blinks at hits gets an ability that only hits use, at once and by the same chance. Its
+/// charge and its reaction are back by the end of the dash.
+#[test]
+fn blinks_at_hits_become_reactions() {
+    let changes = [("BlinkOnHit?", flag(true)), ("BlinkChance", number(0.5))];
+    let new = convert_strafing(blinking(&changes));
+    new.assert_profile("Character", "A", &[("AbilityProfileNames", "A.abilmov;;;")]);
+    let expected = [
+        ("AIUseInCombat", "false"),
+        ("AIUseOutOfCombat", "false"),
+        ("AIDamageReaction", "true"),
+    ];
+    new.assert_profile("Movement Ability", "A", &expected);
+    let expected = [
+        ("AIDamageReactionIgnoreChance", 0.5),
+        ("AIDamageReactionMaxDelay", 0.0),
+        ("AIDamageReactionCooldown", 0.125),
+        ("ChargeTimer", 0.125),
+        ("ChargesOnSpawn", 1.0),
+        ("AbilityDuration", 0.125),
+    ];
+    assert_numbers(&new, "Movement Ability", "A", &expected);
+    let report = new.report.to_string();
+    assert!(!report.contains("dash"), "{report}");
 }
 
 /// A newer bot draws the time of each blink, or it has a speed instead.

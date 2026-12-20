@@ -23,6 +23,7 @@ mod read;
 #[cfg(test)]
 mod recorded;
 mod rise;
+mod sprints;
 mod write;
 
 /// Time limit in game seconds from which KovaaKs authors mean "no time limit".

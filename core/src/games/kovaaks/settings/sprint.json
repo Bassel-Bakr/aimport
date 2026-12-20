@@ -1,0 +1,46 @@
+[
+  {
+    "keys": [
+      ["Name", ""],
+      ["MaxCharges", "1"],
+      ["ChargesOnSpawn", "1"],
+      ["ChargeTimer", "0.25"],
+      ["DelayAfterUse", "0.6"],
+      ["AbilityDuration", "0.325"],
+      ["SpeedModifier", "1"],
+      ["45DegreeSprint", "false"],
+      ["90DegreeSprint", "false"],
+      ["135DegreeSprint", "false"],
+      ["180DegreeSprint", "false"],
+      ["AIUseInCombat", "true"],
+      ["AIUseOutOfCombat", "true"],
+      ["AIUseOnGround", "true"],
+      ["AIUseInAir", "true"],
+      ["AIReuseTimer", "0.6"],
+      ["AIMinSelfHealth", "0"],
+      ["AIMaxSelfHealth", "100"],
+      ["AIMinTargHealth", "0"],
+      ["AIMaxTargHealth", "100"],
+      ["AIMinTargDist", "0"],
+      ["AIMaxTargDist", "20000"],
+      ["AIMaxTargFOV", "360"],
+      ["AIDamageReaction", "true"],
+      ["AIDamageReactionIgnoreChance", "0"]
+    ]
+  },
+  {
+    "keys": [
+      ["ChargesRefundedOnKill", ""],
+      ["FullyAuto", ""],
+      ["BlockAttackWhileSprinting", ""],
+      ["AbilityBlockedWhenAttacking", ""],
+      ["TapToSprint", ""],
+      ["Block45DegreesWhenSprinting", ""],
+      ["AIDamageReactionMinDelay", ""],
+      ["AIDamageReactionMaxDelay", ""],
+      ["AIDamageReactionCooldown", ""],
+      ["AIDamageReactionThreshold", ""],
+      ["AIDamageReactionResetTimer", ""]
+    ]
+  }
+]

@@ -2,7 +2,8 @@
 //!
 //! The bot tries its ability in even steps. That only works once the ability has got its charge back,
 //! which starts with the last use, and while the bot wants to. If the times between two dashes are
-//! random, it decides about that at each step by a chance, so the mean time is right.
+//! random, it decides about that at each step by a chance, so the mean time is right. A dash that hits
+//! make is a reaction to damage at once, and the bot never tries it (docs/porting-followup.md, C-046).
 
 use super::format_number;
 use super::sections::{Pair, Sections, show};
@@ -57,9 +58,20 @@ pub(super) fn write(
     }
     let step = step(&dash.value);
     let speed = bot.character.movement.speed;
-    let name = sections.add(&DASH, name, ability(&dash.value, step, speed));
+    let mut settings = ability(&dash.value, step, speed);
+    if let Some(chance) = dash.value.hits {
+        settings.extend(reaction(&dash.value, chance));
+    }
+    let name = sections.add(&DASH, name, settings);
     let reasons = Vec::from_iter(losses(&dash.value, bot));
     report.add_value(dash, Some(show(&DASH, &name)), &reasons);
+    if dash.value.hits.is_some() {
+        let only = format!("{name}{ONLY}");
+        return Settings {
+            bot: Vec::new(),
+            character: vec![("AbilityProfileNames", only)],
+        };
+    }
     let wait = (dash.value.pause.max - dash.value.pause.min) / 2.0;
     let time = format_number(step);
     Settings {
@@ -118,6 +130,24 @@ fn ability(dash: &Dash, step: f64, speed: f64) -> Vec<Pair> {
             is_along(dash.heading).to_string(),
         ),
         ("EndVelocityFactor", format_number(rest)),
+    ]
+}
+
+/// Returns the settings of an ability that only hits use, with a chance that each one does. Its charge
+/// is back by the end of the dash, and so is the reaction.
+fn reaction(dash: &Dash, chance: f64) -> Vec<Pair> {
+    let ready = format_number(dash.time.max(SHORTEST_TRY));
+    vec![
+        ("AIUseInCombat", false.to_string()),
+        ("AIUseOutOfCombat", false.to_string()),
+        ("ChargesOnSpawn", format_number(1.0)),
+        ("ChargeTimer", ready.clone()),
+        ("AIDamageReaction", true.to_string()),
+        ("AIDamageReactionIgnoreChance", format_number(1.0 - chance)),
+        ("AIDamageReactionMinDelay", format_number(0.0)),
+        ("AIDamageReactionMaxDelay", format_number(0.0)),
+        ("AIDamageReactionCooldown", ready),
+        ("AIDamageReactionThreshold", format_number(0.0)),
     ]
 }
 
