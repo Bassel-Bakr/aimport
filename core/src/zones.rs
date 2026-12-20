@@ -439,7 +439,7 @@ impl<'a> Run<'a> {
         let movement = &character.movement;
         let jumps = self.pattern.and_then(|it| it.jumps);
         self.climb
-            .step(movement, jumps, self.heights, now, &mut self.dice);
+            .step(movement, jumps, None, self.heights, now, &mut self.dice);
         let [x, y] = moved(self.body.place, *player, -1.0);
         let kept = self.pattern.and_then(|it| it.distance);
         let ahead = match kept {

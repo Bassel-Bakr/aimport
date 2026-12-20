@@ -434,8 +434,9 @@ pub enum Heading {
 pub struct Push {
     /// Mean acceleration upwards that they give together. A negative one is downwards.
     pub up: f64,
-    /// Whether they also move the others to the side.
-    pub sideways: bool,
+    /// Mean accelerations to the side that they give together, away from the bot. Each time, it is one of
+    /// these by chance. Negative ones are towards the bot.
+    pub aside: Range,
     /// How far they reach from the middle of the bot.
     pub reach: f64,
 }

@@ -1,7 +1,7 @@
 //! How bots turn around in their room, and how to compare two of them.
 //!
 //! A bot may turn around at walls, or each time that it is slow, which also happens without a wall. Walls may
-//! also throw it back while it is in the air.
+//! also throw it back while it is in the air, and other bots may push it away.
 //! Runs are played frame by frame between the outlines of what is solid around the bot. Its places are
 //! written down at fixed times and compared like heights. All chance comes from fixed seeds, so
 //! everything here gives the same result each time and on each computer.
@@ -14,6 +14,7 @@ use crate::heights::look::{Counts, Look, Scales};
 use crate::model::map::{Map, Obstacles, Outline};
 use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Swing, WallTurn};
 use crate::model::space::Point;
+use crate::pushing::Pushers;
 use crate::walking::{Body, Climb, Own, STRIDE, Walls, directions, distance, dot, moved, way_to};
 
 /// Height of a room without a ceiling.
@@ -50,16 +51,19 @@ const SOONEST: f64 = 0.001;
 /// How much a whole speed can be off by rounding, as a share.
 const ROUNDING: f64 = 1e-7;
 
+/// Number of frames between two looks at how others push a bot.
+const PUSH: usize = 3;
+
 /// How often a bot at its whole speed counts as slower than that by rounding. It is between 0.1 and 0.8
 /// for different speeds.
 const ROUNDED: f64 = 0.45;
 
-/// A side of the bot.
+/// A side of the bot, or an end of its way ahead and back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side {
-    /// Its left.
+    /// Its left, or ahead.
     Left,
-    /// Its right.
+    /// Its right, or back.
     Right,
 }
 
@@ -75,13 +79,29 @@ impl Side {
         }
     }
 
-    /// Returns how far a way to this side leads to the right.
+    /// Returns the side to which a bot moves by its keys, or will after a pause.
+    fn of(own: &Own) -> Self {
+        if own.is_back { Self::Right } else { Self::Left }
+    }
+
+    /// Returns how far a way to this side leads to the right, or back.
     fn sign(self) -> f64 {
         match self {
             Self::Left => -1.0,
             Self::Right => 1.0,
         }
     }
+}
+
+/// A room with bots.
+#[derive(Debug)]
+pub struct Room<'a> {
+    /// The map.
+    pub map: &'a Map,
+    /// What stops bots in it.
+    pub obstacles: &'a Obstacles,
+    /// The bots that push the one that this is about.
+    pub pushers: Pushers,
 }
 
 /// A bot in its room. Everything about its runs depends on this.
@@ -109,19 +129,23 @@ pub struct Walker {
     player: [f64; 2],
     /// Where it can start.
     starts: Vec<[f64; 2]>,
+    /// How high it starts.
+    height: f64,
     /// How far it can move down and up from there.
     heights: [f64; 2],
+    /// The bots that push it.
+    pushers: Pushers,
 }
 
 impl Walker {
-    /// Returns the bot for one of its patterns, if it moves to the sides and walls do something with it.
-    pub fn new(
-        name: &str,
-        bot: &Bot,
-        pattern: &Pattern,
-        map: &Map,
-        obstacles: &Obstacles,
-    ) -> Option<Self> {
+    /// Returns the bot for one of its patterns, if it moves to the sides and walls or other bots do
+    /// something with it.
+    pub fn new(name: &str, bot: &Bot, pattern: &Pattern, room: &Room) -> Option<Self> {
+        let Room {
+            map,
+            obstacles,
+            pushers,
+        } = room;
         let areas = map.areas(name);
         let place = areas.first()?.position;
         let player = map.player_spawns.first()?.position;
@@ -136,7 +160,8 @@ impl Walker {
         let drop = if movement.floats() { 0.0 } else { half - below };
         let middle = place.z + drop;
         let step = movement.step_height.clamp(1.0, half.max(1.0));
-        (moves && (walls.is_some() || movement.bounces)).then(|| Self {
+        let is_changed = walls.is_some() || movement.bounces || pushers.push_aside();
+        (moves && is_changed).then(|| Self {
             movement: movement.clone(),
             radius: bot.character.hitbox.radius,
             sideways,
@@ -151,7 +176,9 @@ impl Walker {
                 .iter()
                 .map(|it| [it.position.x, it.position.y])
                 .collect(),
+            height: place.z,
             heights: [(half - below).min(0.0), (above - half).max(0.0)],
+            pushers: pushers.clone(),
         })
     }
 
@@ -174,7 +201,7 @@ pub struct View<'a> {
     leads_away: Option<f64>,
     /// Its body.
     body: &'a Body,
-    /// Where its right is.
+    /// Where its right is, or its back.
     right: [f64; 2],
     /// Its radius.
     radius: f64,
@@ -197,8 +224,11 @@ impl View<'_> {
     }
 }
 
-/// Decides when a bot turns around between left and right besides its own times.
+/// Decides when a bot turns around between left and right besides its own times, or between ahead and back.
 pub trait Rule {
+    /// Whether other bots push it to the side. They push it up and down with every rule.
+    const IS_PUSHED: bool;
+
     /// Whether it can also turn the bot around during a pause, which begins anew then.
     const DURING_PAUSES: bool;
 
@@ -230,14 +260,14 @@ struct Turning {
 }
 
 impl Turning {
-    /// Returns the rule of a bot.
-    fn new(walker: &Walker) -> Self {
-        Self {
-            walls: walker.walls,
+    /// Returns the rules of a bot. It only turns around by its own times ahead and back.
+    fn both(walker: &Walker) -> [Self; 2] {
+        [walker.walls, None].map(|walls| Self {
+            walls,
             speed: walker.movement.speed,
             grace: 0.0,
             pending: f64::INFINITY,
-        }
+        })
     }
 
     /// Tells whether something makes the bot turn around.
@@ -256,6 +286,8 @@ impl Turning {
 }
 
 impl Rule for Turning {
+    const IS_PUSHED: bool = true;
+
     const DURING_PAUSES: bool = true;
 
     fn reach(&self) -> f64 {
@@ -402,7 +434,7 @@ pub struct Course<'a> {
 impl<'a> Course<'a> {
     /// Plays some runs of a bot with its own rule. There is nothing to compare if it does not move.
     pub fn new(walker: &'a Walker, runs: ops::Range<u64>) -> Option<Self> {
-        let rule = || Turning::new(walker);
+        let rule = || Turning::both(walker);
         let tape = play(
             walker,
             &walker.movement,
@@ -441,9 +473,14 @@ impl<'a> Course<'a> {
     }
 
     /// Returns how far the bot is from its own runs if it moves in another way, with other times and
-    /// another rule, as a share.
-    pub fn gap<R: Rule>(&self, movement: &Movement, sideways: &Swing, rule: impl Fn() -> R) -> f64 {
-        let tape = play(self.walker, movement, sideways, self.runs.clone(), rule);
+    /// other rules, as a share.
+    pub fn gap<R: Rule>(
+        &self,
+        movement: &Movement,
+        sideways: &Swing,
+        rules: impl Fn() -> [R; 2],
+    ) -> f64 {
+        let tape = play(self.walker, movement, sideways, self.runs.clone(), rules);
         let lines = self.lines.iter().zip(&tape.places);
         let gaps = lines.filter_map(|(line, places)| Some(line.as_ref()?.gap(places)));
         let gaps: Vec<_> = gaps.collect();
@@ -460,17 +497,17 @@ fn spread(times: &[f64]) -> Range {
     Range::new(mean - reach, mean + reach)
 }
 
-/// Plays some runs of a bot, each with a new rule.
+/// Plays some runs of a bot, each with new rules.
 fn play<R: Rule>(
     walker: &Walker,
     movement: &Movement,
     sideways: &Swing,
     runs: ops::Range<u64>,
-    rule: impl Fn() -> R,
+    rules: impl Fn() -> [R; 2],
 ) -> Tape {
     let mut tape = Tape::default();
     for run in runs {
-        Run::new(walker, movement, sideways, run, rule()).play(&mut tape);
+        Run::new(walker, movement, sideways, run, rules()).play(&mut tape);
     }
     tape
 }
@@ -481,8 +518,9 @@ struct Run<'a, R> {
     walker: &'a Walker,
     /// How it moves in this run.
     movement: &'a Movement,
-    /// The rule by which it turns around besides its own times.
-    rule: R,
+    /// The rules by which it turns around besides its own times: between left and right, and between ahead
+    /// and back.
+    rules: [R; 2],
     /// The chance for everything.
     dice: Dice,
     /// The directions ahead and to the right at its start.
@@ -501,6 +539,8 @@ struct Run<'a, R> {
     near: Vec<&'a Outline>,
     /// Where the bot was when they were collected.
     center: [f64; 2],
+    /// The mean acceleration by the pushes of other bots.
+    push: Point,
 }
 
 impl<'a, R: Rule> Run<'a, R> {
@@ -510,7 +550,7 @@ impl<'a, R: Rule> Run<'a, R> {
         movement: &'a Movement,
         sideways: &Swing,
         run: u64,
-        rule: R,
+        rules: [R; 2],
     ) -> Self {
         let mut dice = Dice(run.wrapping_mul(SPREAD));
         let place = walker.starts[dice.pick(walker.starts.len())];
@@ -524,7 +564,7 @@ impl<'a, R: Rule> Run<'a, R> {
         Self {
             walker,
             movement,
-            rule,
+            rules,
             dice,
             view: directions(walker.player, place),
             body: Body::new(place),
@@ -534,6 +574,7 @@ impl<'a, R: Rule> Run<'a, R> {
             leg,
             near: Vec::new(),
             center: [f64::INFINITY; 2],
+            push: Point::default(),
         }
     }
 
@@ -548,6 +589,9 @@ impl<'a, R: Rule> Run<'a, R> {
                 }
             }
             self.collect();
+            if frame.is_multiple_of(PUSH) && !self.walker.pushers.is_empty() {
+                self.push = self.pushes();
+            }
             self.pass(now);
             tape.pass(&mut self.leg, now, self.sides.way(now));
             self.step(now);
@@ -559,13 +603,14 @@ impl<'a, R: Rule> Run<'a, R> {
         moved(self.body.place, self.walker.player, -1.0)
     }
 
-    /// Returns the side to which the bot moves by its keys, or will after a pause.
-    fn side(&self) -> Side {
-        if self.sides.is_back {
-            Side::Right
-        } else {
-            Side::Left
-        }
+    /// Returns the mean acceleration by the pushes of other bots where it is.
+    fn pushes(&self) -> Point {
+        let [x, y] = self.body.place;
+        let place = Point::new(x, y, self.walker.height + self.climb.height);
+        let Walker {
+            pushers, radius, ..
+        } = self.walker;
+        pushers.push(place, *radius, R::IS_PUSHED)
     }
 
     /// Collects the outlines that are near, if the bot has moved far enough for that.
@@ -576,41 +621,45 @@ impl<'a, R: Rule> Run<'a, R> {
         }
         self.center = self.body.place;
         self.near.clear();
-        let span = self.walker.radius + self.rule.reach() + STRIDE;
+        let span = self.walker.radius + self.reach() + STRIDE;
         let outlines = self.walker.room.iter();
         let near = outlines.filter(|outline| distance(outline, self.center).0 < span);
         self.near.extend(near);
     }
 
+    /// Returns how far from its surface it looks for walls.
+    fn reach(&self) -> f64 {
+        self.rules.iter().map(Rule::reach).fold(0.0, f64::max)
+    }
+
     /// Lets it decide about its keys.
     fn pass(&mut self, now: f64) {
-        if now >= self.sides.until {
-            let turns = self.rule.allows(self.side().opposite());
-            let is_back = self.sides.is_back != turns;
-            self.sides.go(now, is_back, turns, &mut self.dice);
-            self.rule.turned(now);
-        }
-        self.ahead.pass(now, &mut self.dice);
+        let [at_sides, at_ends] = &mut self.rules;
+        end_time(&mut self.sides, at_sides, now, &mut self.dice);
+        end_time(&mut self.ahead, at_ends, now, &mut self.dice);
         let Walker { jumps, heights, .. } = self.walker;
+        let lift = (!self.walker.pushers.is_empty()).then_some(self.push.z);
         self.climb
-            .step(self.movement, *jumps, *heights, now, &mut self.dice);
+            .step(self.movement, *jumps, lift, *heights, now, &mut self.dice);
         let [x, y] = self.body.speed;
         let front = directions(self.walker.player, self.body.place);
-        let view = View {
+        let leads_away = self.leads_away(front);
+        let view = |own: &Own, right, leads_away| View {
             now,
-            side: self.side(),
+            side: Side::of(own),
             speed: x.hypot(y).hypot(self.climb.speed),
-            leads_away: self.leads_away(front),
+            leads_away,
             body: &self.body,
-            right: front[1],
+            right,
             radius: self.walker.radius,
             near: &self.near,
         };
-        let turn = self.rule.turn(&view, &mut self.dice);
-        if let Some(side) = turn.filter(|_| R::DURING_PAUSES || now >= self.sides.rests) {
-            let is_back = side == Side::Right;
-            let turns = is_back != self.sides.is_back;
-            self.sides.go(now, is_back, turns, &mut self.dice);
+        let [at_sides, at_ends] = &mut self.rules;
+        let seen = view(&self.sides, front[1], leads_away);
+        obey(&mut self.sides, at_sides, &seen, &mut self.dice);
+        if self.ahead.swing.is_some() {
+            let seen = view(&self.ahead, front[0].map(|part| -part), None);
+            obey(&mut self.ahead, at_ends, &seen, &mut self.dice);
         }
     }
 
@@ -623,7 +672,7 @@ impl<'a, R: Rule> Run<'a, R> {
             false => 1.0,
             true => -1.0,
         };
-        Some(self.side().sign() * dot(right, normal) + ahead * dot(front, normal))
+        Some(Side::of(&self.sides).sign() * dot(right, normal) + ahead * dot(front, normal))
     }
 
     /// Moves it for a frame.
@@ -643,10 +692,32 @@ impl<'a, R: Rule> Run<'a, R> {
         let walls = Walls {
             near: &self.near,
             radius: self.walker.radius,
-            reach: self.rule.reach(),
+            reach: self.reach(),
         };
+        if R::IS_PUSHED {
+            self.body.push([self.push.x, self.push.y]);
+        }
         self.body
             .go(self.movement, keys, front, self.climb.stands, walls);
+    }
+}
+
+/// Turns a bot around if its own time is over, as far as its rule allows that.
+fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice) {
+    if now < own.until {
+        return;
+    }
+    let turns = rule.allows(Side::of(own).opposite());
+    own.go(now, own.is_back != turns, turns, dice);
+    rule.turned(now);
+}
+
+/// Turns a bot around if its rule wants that for what it sees.
+fn obey<R: Rule>(own: &mut Own, rule: &mut R, view: &View, dice: &mut Dice) {
+    let turn = rule.turn(view, dice);
+    if let Some(side) = turn.filter(|_| R::DURING_PAUSES || view.now >= own.rests) {
+        let is_back = side == Side::Right;
+        own.go(view.now, is_back, is_back != own.is_back, dice);
     }
 }
 
@@ -685,7 +756,9 @@ mod tests {
             room: vec![vec![([1.0, 0.0], -1000.0)], vec![([-1.0, 0.0], -1000.0)]],
             player: [0.0, -100_000.0],
             starts: vec![[0.0; 2]],
+            height: 0.0,
             heights: [0.0, 1000.0],
+            pushers: Pushers::default(),
         }
     }
 
@@ -745,11 +818,11 @@ mod tests {
         let bot = walker(50.0, at(None));
         let course = Course::new(&bot, 0..4).expect("the bot moves");
         assert_eq!(
-            course.gap(&bot.movement, bot.sideways(), || Turning::new(&bot)),
+            course.gap(&bot.movement, bot.sideways(), || Turning::both(&bot)),
             0.0
         );
         let other = walker(50.0, at(Some(0.0)));
-        assert!(course.gap(&bot.movement, bot.sideways(), || Turning::new(&other)) > 0.2);
+        assert!(course.gap(&bot.movement, bot.sideways(), || Turning::both(&other)) > 0.2);
     }
 
     /// A bot that has little control in the air and turns around again and again only wobbles. It is
@@ -776,7 +849,7 @@ mod tests {
             bounces: false,
             ..bot.movement.clone()
         };
-        let gap = |movement| course.gap(movement, bot.sideways(), || Turning::new(&bot));
+        let gap = |movement| course.gap(movement, bot.sideways(), || Turning::both(&bot));
         assert_eq!(gap(&bot.movement), 0.0);
         assert!(gap(&plain) > 0.05, "{}", gap(&plain));
     }
@@ -793,7 +866,7 @@ mod tests {
             bounces: true,
             ..bot.movement.clone()
         };
-        let gap = course.gap(&thrown, bot.sideways(), || Turning::new(&bot));
+        let gap = course.gap(&thrown, bot.sideways(), || Turning::both(&bot));
         assert!(gap > 0.0, "{gap}");
     }
 

@@ -119,7 +119,7 @@ const SPEED: Kind = Kind {
 /// crouches.
 const MEAN_SPEED: Kind = Kind {
     name: "mean speed of a target (cm/s)",
-    words: &["every direction", "at most 10"],
+    words: &["every direction", "at most 10", "higher speed than its own"],
 };
 
 /// Jumps of a target in each minute, with the timers that the files have.

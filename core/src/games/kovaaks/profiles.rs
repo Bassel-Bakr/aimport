@@ -9,7 +9,7 @@ use super::fuses::AT_ONCE;
 use super::kinds::{
     ABILITIES, AIM, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, WEAPON,
 };
-use super::map::{distance_to_body, is_mate};
+use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
 use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, flights, fuses};
@@ -352,8 +352,19 @@ impl<'a> Profiles<'a> {
         if bots.value.kinds.is_empty() {
             return Err(MissingKey(key));
         }
+        let names: Vec<_> = bots
+            .value
+            .kinds
+            .iter()
+            .map(|kind| kind.name.clone())
+            .collect();
         for kind in &mut bots.value.kinds {
-            kind.profile = Some(self.bot(&kind.name, &named_by, top));
+            let mut bot = self.bot(&kind.name, &named_by, top);
+            let others = names.iter().filter(|name| **name != kind.name);
+            if !has_enemies(top, self, &kind.name, others.map(String::as_str)) {
+                bot.value.pushes.clear();
+            }
+            kind.profile = Some(bot);
         }
         keep_targets(&mut bots.value.kinds);
         Ok(bots)
@@ -874,12 +885,13 @@ fn push(ability: &Settings, bot: &Settings, body: &Settings) -> Option<Push> {
     let number = |settings: &Settings, key| settings.number(key).unwrap_or_default();
     let upward = ability.range("FlatKnockbackVerticalMin", "FlatKnockbackVertical");
     let sideways = ability.range("FlatKnockbackHorizontalMin", "FlatKnockbackHorizontal");
+    let interval = push_interval(ability, bot);
     let push = Push {
-        up: upward.mean() / push_interval(ability, bot),
-        sideways: sideways != Range::default(),
+        up: upward.mean() / interval,
+        aside: Range::new(sideways.min / interval, sideways.max / interval),
         reach: number(body, "MainBBRadius") + 2.0 * number(ability, "HurtboxRadius"),
     };
-    (push.up != 0.0 || push.sideways).then_some(push)
+    (push.up != 0.0 || push.aside != Range::default()).then_some(push)
 }
 
 /// Returns the time between two uses of an ability. A bot uses it at its first try after

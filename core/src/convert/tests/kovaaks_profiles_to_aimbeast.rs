@@ -5342,3 +5342,83 @@ fn other_bots_that_fly_at_the_player_do_not_grow() {
         files.assert_records("Box - A.bot", &[("EnableSizeShifting?", flag(false))]);
     }
 }
+
+/// Returns a block that is 20 m long and high and 1 m thick, with its side towards the middle at this
+/// distance to the right, or to the left if it is negative.
+fn side_wall(distance: i32) -> String {
+    let near = if distance < 0 {
+        distance - 100
+    } else {
+        distance
+    };
+    format!(
+        r#"{{"type":"brush","name":"Clip","mesh":"Cube","rotation":"0.0, 0.0, 0.0",
+        "location":"-1000.0, {near}.0, -1000.0","scale":"20.0, 1.0, 20.0"}}"#
+    )
+}
+
+/// Returns a scenario with a target between walls 800 cm to its left and right, and with bots that push it
+/// away from both walls. They stand behind them, and follow the target along them. Helpers in the team of
+/// the target push nobody.
+fn pushed_aside(ability: &str, teams: &str) -> String {
+    let target = with(PROFILES, "Dodge", "MinLRTimeChange=2\nMaxLRTimeChange=3");
+    let target = with(&target, "Body", "AirControl=1\nAcceleration=2000");
+    let mut objects = vec![side_wall(800), side_wall(-800), slab(-100)];
+    objects.extend([spawn_point(1, 0, 100), spawn_point(2, 500, 100)]);
+    let mut sections = target;
+    for (team, side) in [(3_u32, 900), (4, -900)] {
+        let point = spawn_point(1 << (team - 1), 500, 100);
+        objects.push(point.replace("500.0, 0.0,", &format!("500.0, {side}.0,")));
+        let name = format!("P{team}");
+        let helper = pusher(
+            &name,
+            true,
+            &format!("{TIMERS}\nHurtboxRadius=300\n{ability}"),
+        );
+        sections += &with(&helper, &format!("{name} Body"), "MaxSpeed=10000");
+    }
+    let text = place_text(&sections, &objects.join(","));
+    let text = text.replace("BotTeams=2", &format!("BotTeams={teams}"));
+    text.replace("AddedBots=A.bot", "AddedBots=A.bot;P3.bot;P4.bot")
+}
+
+/// Walls turn a target around farther away in Aimbeast, instead of the pushes of others to the side. Both
+/// sides see them equally far. Without a search, and with helpers that push nobody, nothing stands in for
+/// them, and the report says what is lost.
+#[test]
+fn pushes_to_the_side_are_imitated() {
+    let aside = "FlatKnockbackHorizontal=30";
+    let reason = "no other bot pushes it to the side in Aimbeast";
+    let lost = "pushes other bots to the side";
+    for (effort, teams, is_imitated) in [
+        (Effort::Usual, "2;3;4", true),
+        (Effort::Quick, "2;3;4", false),
+        (Effort::Usual, "2;2;2", false),
+    ] {
+        let files = convert_text_with(&pushed_aside(aside, teams), effort);
+        let target = reasons(&files, "[Bot Profile] A");
+        let helper = reasons(&files, "[Bot Profile] P3");
+        let case = format!("{effort:?} {teams}: {target} / {helper}");
+        assert_eq!(target.contains(reason), is_imitated, "{case}");
+        assert_eq!(
+            helper.contains(lost),
+            !is_imitated && teams != "2;2;2",
+            "{case}"
+        );
+        let bot = files.part("Box - A.bot");
+        let range = |name: &str| {
+            let mut records = bot.records.iter();
+            let record = records.find(|record| record.name.to_string() == name);
+            record.map(|record| format!("{:?}", record.value))
+        };
+        let sides = ["Left", "Right"].map(|side| range(&format!("{side} Wall Detection Range")));
+        assert_eq!(sides[0], sides[1], "{case}");
+        let speed = range("MovementSpeed").expect("the bot has a speed");
+        let is_faster = speed != format!("{:?}", float(500.0));
+        assert_eq!(
+            target.contains("it is faster"),
+            is_faster,
+            "{case}: {speed}"
+        );
+    }
+}

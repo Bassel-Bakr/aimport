@@ -443,6 +443,12 @@ impl Map {
         let solids = self.solids.iter();
         Obstacles::new(solids.filter(|solid| solid.surface.stops_characters()))
     }
+
+    /// Returns everything that nobody can see or shoot through.
+    pub fn screens(&self) -> Obstacles {
+        let solids = self.solids.iter();
+        Obstacles::new(solids.filter(|solid| solid.surface.stops_shots()))
+    }
 }
 
 /// An outline of something solid at some height: the direction out of each of its sides, and how far it
@@ -450,7 +456,7 @@ impl Map {
 pub type Outline = Vec<([f64; 2], f64)>;
 
 /// Some solids, ready to be searched.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Obstacles {
     /// The convex bodies that it consists of.
     bodies: Vec<Body>,
@@ -460,7 +466,7 @@ pub struct Obstacles {
 const FLAT: f64 = 0.01;
 
 /// A convex body.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Body {
     /// Lowest distance along each axis.
     low: Point,

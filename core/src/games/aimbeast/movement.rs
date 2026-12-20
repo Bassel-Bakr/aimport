@@ -12,11 +12,11 @@ use super::schema::MOVEMENT;
 use crate::convert::Effort;
 use crate::heights::pushed::Lift;
 use crate::model::Sourced;
-use crate::model::map::{Map, Obstacles};
 use crate::model::profiles::{
     Bot, First, Half, Jumps, Movement, Pattern, Range, Start, Swing, weighted_mean,
 };
 use crate::report::Report;
+use crate::walls::Room;
 pub(super) use jumps::Rhythm;
 use jumps::Way;
 
@@ -149,7 +149,7 @@ pub(super) fn write(
         records.push(("MovementSpeed", number(movement.speed)));
         return Ok(records);
     };
-    let speed = only_speed(&patterns, bot, reasons);
+    let speed = only_speed(&patterns, bot, reasons) * turns.speed();
     let mut records = shared_records(main, movement);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = jumps::bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
@@ -214,7 +214,7 @@ pub(super) fn write(
         );
     }
     records.extend(turns.records(keeping.is_some()));
-    reasons.extend(turns.losses_in_air());
+    reasons.extend(turns.losses_of_speed());
     let in_order = several && bot.patterns_in_order;
     records.extend([
         ("MovementSpeed", number(speed)),
@@ -249,12 +249,7 @@ pub(super) fn new_distance(bot: &Bot, start: Option<Range>, effort: Effort) -> O
 }
 
 /// Returns how a bot in its room turns around at walls.
-pub(super) fn new_turns(
-    name: &str,
-    bot: &Bot,
-    room: Option<(&Map, &Obstacles)>,
-    effort: Effort,
-) -> NewTurns {
+pub(super) fn new_turns(name: &str, bot: &Bot, room: Option<&Room>, effort: Effort) -> NewTurns {
     let patterns = most_common(bot, &mut Report::default());
     let main = longest_used(bot, patterns.iter().copied());
     let mut places = patterns.iter();

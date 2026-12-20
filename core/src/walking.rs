@@ -6,12 +6,17 @@
 use std::borrow::Borrow;
 
 use crate::distances::{FRAME, draw};
+use crate::heights::FASTEST_FALL;
 use crate::heights::dice::Dice;
 use crate::model::map::{GRAVITY, Outline};
 use crate::model::profiles::{Half, Held, Jumps, Movement, Range, Start, Swing};
 
 /// How far a bot moves until what is near it is collected again.
 pub const STRIDE: f64 = 300.0;
+
+/// How much faster than its highest speed a body has to be until it counts as too fast, as a share of the
+/// squares.
+const TOO_FAST: f64 = 1.01;
 
 /// A movement to and fro with its times.
 #[derive(Debug)]
@@ -87,6 +92,8 @@ pub struct Climb {
     is_held: bool,
     /// When it decides about the key again.
     until: f64,
+    /// When it last jumped.
+    jumped: f64,
     /// Its own movement up and down.
     upward: Own,
 }
@@ -101,24 +108,30 @@ impl Climb {
             left: 0,
             is_held: false,
             until: 0.0,
+            jumped: f64::NEG_INFINITY,
             upward: Own::new(upward, None, dice),
         }
     }
 
-    /// Moves it for a frame, as far down and up as it can get.
+    /// Moves it for a frame, as far down and up as it can get. Others may push it up or down, with a mean
+    /// acceleration.
     pub fn step(
         &mut self,
         movement: &Movement,
         jumps: Option<Jumps>,
+        pushes: Option<f64>,
         [low, high]: [f64; 2],
         now: f64,
         dice: &mut Dice,
     ) {
+        let lift = pushes.unwrap_or_default();
         if movement.flight.is_some() {
+            self.speed += lift * FRAME;
             self.fly(movement, now, dice);
-        } else if movement.gravity != 0.0 {
+        } else if movement.gravity != 0.0 || pushes.is_some() {
             let is_pressed = self.press(jumps, now, dice);
-            self.jump(movement, is_pressed);
+            self.jump(movement, is_pressed, now);
+            self.fall(movement, lift, now);
         }
         let height = self.height + self.speed * FRAME;
         self.height = height.clamp(low, high);
@@ -164,21 +177,56 @@ impl Climb {
         is_held && !was_held
     }
 
-    /// Lets it jump or fall.
-    fn jump(&mut self, movement: &Movement, is_pressed: bool) {
+    /// Lets it jump from the ground or in the air.
+    fn jump(&mut self, movement: &Movement, is_pressed: bool, now: f64) {
         if self.stands && (is_pressed || (self.is_held && movement.keeps_jumping)) {
             self.speed = movement.jump_speed;
             self.stands = false;
+            self.jumped = now;
         } else if let Some(jumps) = movement.air_jumps
             && is_pressed
             && self.left > 0
         {
             self.speed = jumps.speed;
             self.left -= 1;
+            self.jumped = now;
         }
+    }
+
+    /// Lets it fall. The pushes of others and its own jetpack can lift it.
+    fn fall(&mut self, movement: &Movement, lift: f64, now: f64) {
+        let jetpack = movement.jetpack.filter(|jetpack| {
+            self.is_held && self.speed < jetpack.speed && now >= self.jumped + jetpack.delay
+        });
+        let up = lift + jetpack.map_or(0.0, |jetpack| jetpack.acceleration);
+        let pull = movement.gravity * GRAVITY;
+        self.stands &= up <= pull;
         if !self.stands {
-            self.speed -= movement.gravity * GRAVITY * FRAME;
+            let fastest = movement.fall_speed.unwrap_or(FASTEST_FALL);
+            let speed = self.speed + (up - pull) * FRAME;
+            self.speed = speed.max(-fastest.min(FASTEST_FALL));
         }
+    }
+}
+
+/// What changes the speed of a body that uses its keys, or none.
+struct Grip {
+    /// Share of its speed that friction turns to the way of its keys in a second.
+    friction: f64,
+    /// Share of its speed that it loses in a second while it brakes.
+    braking: f64,
+    /// Speed that it loses in a second besides that.
+    deceleration: f64,
+    /// Speed that it gains in a second by its keys.
+    acceleration: f64,
+    /// Highest speed that it gains by them.
+    most: f64,
+}
+
+impl Grip {
+    /// Tells whether a speed is so high that a body brakes although it uses its keys.
+    fn is_too_fast(&self, speed: f64) -> bool {
+        speed * speed > self.most * self.most * TOO_FAST
     }
 }
 
@@ -218,6 +266,11 @@ impl Body {
         }
     }
 
+    /// Lets others push it for a frame, with a mean acceleration.
+    pub fn push(&mut self, acceleration: [f64; 2]) {
+        self.speed = moved(self.speed, acceleration, FRAME);
+    }
+
     /// Moves it for a frame by its keys, which are parts of the directions ahead and to the right. What is
     /// solid stops it, or throws it back if it does not stand and bounces.
     pub fn go(
@@ -240,7 +293,6 @@ impl Body {
 
     /// Changes its speed by its keys on the ground.
     fn drive(&mut self, movement: &Movement, [ahead, right]: [f64; 2], directions: [[f64; 2]; 2]) {
-        let speed = self.speed[0].hypot(self.speed[1]);
         let factors = movement.directions;
         let (part, most) = if ahead > 0.0 {
             (factors.ahead_part, 1.0)
@@ -252,56 +304,72 @@ impl Body {
             (1.0, factors.sideways)
         };
         let ahead = if right == 0.0 { ahead } else { ahead * part };
-        let length = ahead.hypot(right);
-        if length == 0.0 {
-            let braking = movement.friction * movement.braking_friction * FRAME;
-            let left = speed * (1.0 - braking) - movement.braking_deceleration * FRAME;
-            let factor = if speed > 0.0 {
-                left.max(0.0) / speed
-            } else {
-                0.0
-            };
-            self.speed = self.speed.map(|part| part * factor);
+        let grip = Grip {
+            friction: movement.friction,
+            braking: movement.friction * movement.braking_friction,
+            deceleration: movement.braking_deceleration,
+            acceleration: movement.acceleration,
+            most: most * movement.speed,
+        };
+        self.accelerate(&grip, way_of([ahead, right], directions));
+    }
+
+    /// Changes its speed by its keys in the air, where only its own control and friction of the air count.
+    /// If it flies, that friction does not turn it.
+    fn glide(&mut self, movement: &Movement, keys: [f64; 2], directions: [[f64; 2]; 2]) {
+        let grip = Grip {
+            friction: match movement.flight {
+                Some(_) => 0.0,
+                None => movement.air_friction,
+            },
+            braking: movement.air_friction * movement.braking_friction,
+            deceleration: 0.0,
+            acceleration: movement.acceleration * movement.air_control,
+            most: movement.speed,
+        };
+        self.accelerate(&grip, way_of(keys, directions));
+    }
+
+    /// Changes its speed for a frame by the way of its keys, if it uses some. One that is too fast brakes
+    /// instead of turning, but not below its highest speed as long as its keys do not lead back.
+    fn accelerate(&mut self, grip: &Grip, way: Option<[f64; 2]>) {
+        let speed = self.speed[0].hypot(self.speed[1]);
+        let is_too_fast = grip.is_too_fast(speed);
+        let Some(way) = way else {
+            self.brake(grip, speed, 0.0);
             return;
+        };
+        if is_too_fast {
+            let leads_on = dot(way, self.speed) > 0.0;
+            self.brake(grip, speed, if leads_on { grip.most } else { 0.0 });
+        } else {
+            let turned = (grip.friction * FRAME).min(1.0);
+            for (own, way) in self.speed.iter_mut().zip(way) {
+                *own += (way * speed - *own) * turned;
+            }
         }
-        let turned = (movement.friction * FRAME).min(1.0);
-        let gain = movement.acceleration * FRAME;
-        for (axis, own) in self.speed.iter_mut().enumerate() {
-            let way = (directions[0][axis] * ahead + directions[1][axis] * right) / length;
-            *own += (way * speed - *own) * turned + way * gain;
-        }
+        let speed = self.speed[0].hypot(self.speed[1]);
+        let most = if grip.is_too_fast(speed) {
+            speed
+        } else {
+            grip.most
+        };
+        self.speed = moved(self.speed, way, grip.acceleration * FRAME);
         let total = self.speed[0].hypot(self.speed[1]);
-        let most = most * movement.speed;
         if total > most {
             self.speed = self.speed.map(|part| part * most / total);
         }
     }
 
-    /// Changes its speed by its keys in the air, where only its own control and friction of the air count.
-    /// If it flies, that friction does not turn it.
-    fn glide(&mut self, movement: &Movement, [ahead, right]: [f64; 2], directions: [[f64; 2]; 2]) {
-        let speed = self.speed[0].hypot(self.speed[1]);
-        let length = ahead.hypot(right);
-        if length == 0.0 {
-            let braking = movement.air_friction * movement.braking_friction * FRAME;
-            self.speed = self.speed.map(|part| part * (1.0 - braking).max(0.0));
-            return;
-        }
-        let friction = match movement.flight {
-            Some(_) => 0.0,
-            None => movement.air_friction,
+    /// Brakes it for a frame from a speed, but not below another one.
+    fn brake(&mut self, grip: &Grip, speed: f64, least: f64) {
+        let left = speed * (1.0 - grip.braking * FRAME) - grip.deceleration * FRAME;
+        let factor = if speed > 0.0 {
+            left.max(least) / speed
+        } else {
+            0.0
         };
-        let turned = (friction * FRAME).min(1.0);
-        let gain = movement.acceleration * movement.air_control * FRAME;
-        for (axis, own) in self.speed.iter_mut().enumerate() {
-            let way = (directions[0][axis] * ahead + directions[1][axis] * right) / length;
-            *own += (way * speed - *own) * turned + way * gain;
-        }
-        let total = self.speed[0].hypot(self.speed[1]);
-        let most = movement.speed.max(speed);
-        if total > most {
-            self.speed = self.speed.map(|part| part * most / total);
-        }
+        self.speed = self.speed.map(|part| part * factor);
     }
 
     /// Moves it for a frame. What is solid stops the part of its speed that leads there. If there is a
@@ -339,6 +407,13 @@ impl Body {
             }
         }
     }
+}
+
+/// Returns the direction of some keys ahead and to the right, if any is used.
+fn way_of([ahead, right]: [f64; 2], directions: [[f64; 2]; 2]) -> Option<[f64; 2]> {
+    let length = ahead.hypot(right);
+    let way = |axis| (directions[0][axis] * ahead + directions[1][axis] * right) / length;
+    (length > 0.0).then(|| [0, 1].map(way))
 }
 
 /// Returns a point after a way in a direction.
@@ -389,6 +464,7 @@ pub fn directions(player: [f64; 2], place: [f64; 2]) -> [[f64; 2]; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::profiles::Jetpack;
 
     /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
     /// before. It uses no keys.
@@ -433,8 +509,93 @@ mod tests {
                 bounces,
                 ..Movement::default()
             };
-            climb.step(&movement, None, [-100.0, 1.0], 0.0, &mut dice);
+            climb.step(&movement, None, None, [-100.0, 1.0], 0.0, &mut dice);
             assert_eq!(climb.speed, expected);
+        }
+    }
+
+    /// Returns the speed of a body in the air after a frame. It is faster than its highest speed of 500 cm/s,
+    /// and its keys lead ahead, back or nowhere.
+    fn after_push(speed: f64, key: f64, braking_friction: f64) -> f64 {
+        let mut body = Body::new([0.0; 2]);
+        body.push([speed / FRAME, 0.0]);
+        let movement = Movement {
+            speed: 500.0,
+            acceleration: 600.0,
+            air_control: 1.0,
+            air_friction: 6.0,
+            braking_friction,
+            ..Movement::default()
+        };
+        let walls = Walls {
+            near: &[] as &[Outline],
+            radius: 0.0,
+            reach: 0.0,
+        };
+        let ahead = [[1.0, 0.0], [0.0, 1.0]];
+        body.go(&movement, [key, 0.0], ahead, false, walls);
+        body.speed[0]
+    }
+
+    /// A body that others push keeps a speed above its highest one, unless it brakes or uses its keys against
+    /// it. Braking ends at its highest speed as long as its keys lead on.
+    #[test]
+    fn pushed_bodies_keep_their_speed() {
+        for (speed, key, braking, expected) in [
+            (1000.0, 1.0, 0.0, 1000.0),
+            (1000.0, 1.0, 1.0, 900.0),
+            (510.0, 1.0, 1.0, 500.0),
+            (1000.0, -1.0, 0.0, 990.0),
+            (1000.0, -1.0, 1.0, 890.0),
+            (1000.0, 0.0, 1.0, 900.0),
+            (495.0, 1.0, 0.0, 500.0),
+        ] {
+            let found = after_push(speed, key, braking);
+            assert!(
+                (found - expected).abs() < 1e-6,
+                "{speed} {key} {braking}: {found}"
+            );
+        }
+    }
+
+    /// Pushes and a jetpack lift a bot off the floor if they are stronger than gravity, and a fall has a
+    /// highest speed.
+    #[test]
+    fn bots_are_lifted() {
+        let jetpack = Jetpack {
+            acceleration: 1500.0,
+            speed: 200.0,
+            air_control: 1.0,
+            delay: 0.0,
+        };
+        let jumps = Jumps {
+            held: Held::ByChance(1.0),
+            interval: Range::new(1.0, 1.0),
+        };
+        for (pushes, jetpack, start, expected) in [
+            (None, None, 0.0, 0.0),
+            (Some(500.0), None, 0.0, 0.0),
+            (Some(1500.0), None, 0.0, 520.0),
+            (None, Some(jetpack), 0.0, 200.0),
+            (None, None, -5000.0, -300.0),
+        ] {
+            let mut dice = Dice(1);
+            let mut climb = Climb::new(None, &mut dice);
+            (climb.speed, climb.stands) = (start, start == 0.0);
+            let movement = Movement {
+                gravity: 1.0,
+                fall_speed: Some(300.0),
+                jetpack,
+                ..Movement::default()
+            };
+            let low = if start == 0.0 { 0.0 } else { -10_000.0 };
+            for frame in 0..60 {
+                let now = f64::from(frame) * FRAME;
+                let room = [low, 10_000.0];
+                climb.step(&movement, Some(jumps), pushes, room, now, &mut dice);
+            }
+            let is_near = (climb.speed - expected).abs() < 10.0;
+            assert!(is_near, "{pushes:?} {jetpack:?}: {}", climb.speed);
         }
     }
 }

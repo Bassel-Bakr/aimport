@@ -2183,3 +2183,58 @@ converted file changed.
 - Aimbeast never lets the score fall below 0.
 
 Nothing of it was tried in the game.
+
+## C-045: Pushes of other bots to the side
+
+In VT Raw Control, VT Pasu, cloverRawControl, Flower and others, invisible helpers push the target away from the
+walls (C-010). Aimbeast bots cannot push.
+
+**KovaaKs [read in the code and in the files].**
+
+- A helper that moves flies forward along its aim, up and down too (`FlightObeysPitch`), until an invisible wall
+  stops it. So it stays right opposite the target, on the other side of its wall. One that does not move stays
+  where it appears.
+- The push is the flat push of C-010, away from the root of the helper, while the target is within the reach of
+  its ball and the line between both is free. Walls that stop shots block that line (likely). In the Pasu maps,
+  each helper looks out of a slit, so it reaches a wedge of the room: narrow at mid height, but up to the middle
+  near the floor and the ceiling.
+- A push can make the target faster than its highest speed. With the keys in the same direction, only braking
+  slows it down then, and not below that speed (`FUN_1411e1a30`, as in the engine: too fast means more than 1%
+  over the square). Almost all of these targets have `BrakingFrictionFactor=0`, so they keep the speed until
+  they turn or hit a wall. In Pasu Revosect, the target is faster than its own top speed most of the time.
+- A helper only pushes bots of other teams. Pushes that reach nobody are now left out when the file is read.
+
+**What the converter does.** `pushing.rs` puts the helpers into the room simulation of C-039 and C-042, but only
+on the side of the source. There, `walking.rs` now also has speeds above the highest one, jetpacks, pushes up and
+down, and the highest speed of a fall. The search then chooses for the Aimbeast bot, one after the other: how far
+it looks for walls at its sides, how far ahead and back, how much faster it is (up to twice), and both ranges once
+more. This is nearly as good as all combinations (6.7 against 6.6 percent) and takes 0.05 to 0.35 s per bot.
+
+**How close it is.** The gap of C-039 in 32 runs that the search has not seen, in percent. Chance is the gap
+between two sets of runs of the source.
+
+| Targets | Chance | Before | Now |
+|---|---|---|---|
+| all 42 different pushed targets, mean | 2.2 | 11.4 | 5.8 |
+| VT Raw Control, 9 kinds | 0.6 to 1.5 | 5.9 to 11.0 | 3.0 to 5.1 |
+| VT Pasu Intermediate, Advanced, Elite | 2.1 to 4.0 | 4.8 to 6.9 | 3.4 to 4.9 |
+| Flower, Curvesphere | 1.0 to 2.2 | 9.6 to 12.2 | 2.8 to 8.4 |
+| Pasu Revosect, Palace, VP, VT Pasu Viscose, with a higher speed | 1.9 to 4.8 | 10.8 to 14.3 | 5.9 to 11.3 |
+| VT Pasu Novice, Novice Tracking | 3.9, 4.1 | 12.4, 18.5 | 12.0, 16.9 |
+| cloverRawControl, RawControlSphere, Whisphere, MacroTrack | 1.1 to 2.5 | 2.6 to 7.4 | the same |
+
+Stronger control in the air and other times hardly helped and are not tried. The last row hardly depends on the
+pushes: the helpers reach little beyond the walls there.
+
+**Counts.** 53 scenarios have targets that others push to the side; their 142 notes about lost pushes are gone.
+6 targets are faster. Other bots in the air get slightly other turns at walls because of the new physics.
+
+**Open.**
+
+- The novice versions of VT Pasu stay far off, because their targets are often much faster than their top speed.
+- FlowerRawControl Easier keeps 24 m from the player and follows a path, so the pushes hardly reach it.
+- A helper that slides along walls at an angle is taken to be in a box around its place (Curvesphere).
+- Pushes up and down that nothing stands in for are left in 3 scenarios (ControlTrack, TornadoTrack,
+  WALLHACK - VertTrack).
+
+Nothing of it was tried in the game.

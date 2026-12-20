@@ -286,7 +286,7 @@ fn distance(model: &Scenario, name: &str, bot: &Bot, effort: Effort) -> Option<N
 
 /// Returns how a bot turns around at walls.
 fn turns(pushes: &Pushes, name: &str, bot: &Bot, effort: Effort) -> NewTurns {
-    movement::new_turns(name, bot, pushes.surroundings(), effort)
+    movement::new_turns(name, bot, pushes.surroundings(name).as_ref(), effort)
 }
 
 /// Returns how far from the player a bot starts, unless the player can move.

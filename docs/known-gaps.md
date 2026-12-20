@@ -16,7 +16,7 @@ nothing there. The last column says how many scenarios really play differently w
 
 | What | Notes | Play differently |
 |---|---|---|
-| Other abilities: dashes and blinks 44, pushes of helpers that nothing stands in for 22, sprints 12, melee 11 | 240 | about 80 |
+| Other abilities: dashes and blinks 44, sprints 12, melee 11, pushes up or down that nothing stands in for 3 | 240 | about 80 |
 | Objects in a map that aimport does not know, or whose shape has too many corners | 96 | not counted yet |
 | Points for distance or movement | 50 | 50 |
 | Paths along waypoints | 194 | 37 with bots that follow them and waypoints in the map |
@@ -36,6 +36,7 @@ A second weapon to choose comes last of all.
 
 | What | Scenarios |
 |---|---|
+| Pushes of other bots to the side: walls turn the target around farther away, some are faster (C-045) | 53 |
 | Targets that fly at the player grow in their place instead (C-044) | 28 |
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
 | Walls that throw bots back in the air only stop them (C-042) | 122 |

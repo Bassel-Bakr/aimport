@@ -16,9 +16,11 @@ use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_lift};
 use crate::games::aimbeast::parts::{NamedValue, number};
 use crate::heights::pushed::{Lift, Pushed, Zone};
 use crate::model::map::{Map, Obstacles};
-use crate::model::profiles::{Bot, Movement, Push};
+use crate::model::profiles::{Bot, Movement, Push, Range};
 use crate::model::space::Point;
 use crate::model::{BotKind, Scenario};
+use crate::pushing::Pushers;
+use crate::walls::Room as Surroundings;
 use crate::zones::Fate;
 
 /// Reason for a bot whose pushes keep others at their height, if nothing replaces them.
@@ -272,7 +274,12 @@ impl<'a> Pushes<'a> {
     ) -> impl Iterator<Item = &'static str> + use<> {
         let others = || kept.iter().filter(|kind| kind.name != pusher.name);
         let falls = others().any(|other| self.loses_height(pusher, other));
-        let is_sideways = pushes(pusher).iter().any(|push| push.sideways);
+        let has_rooms = self.map.is_some() && self.effort != Effort::Quick;
+        let is_lost = |push: &Push| {
+            let has_direction = push.aside.mean() != 0.0;
+            push.aside != Range::default() && !(has_rooms && has_direction)
+        };
+        let is_sideways = pushes(pusher).iter().any(is_lost);
         let moves = |kind: &&BotKind| movement(kind).is_some_and(|it| it.speed > 0.0);
         let is_moved = is_sideways && others().any(moves);
         [(falls, NO_PUSHES), (is_moved, NO_SIDE_PUSHES)]
@@ -387,9 +394,14 @@ impl<'a> Pushes<'a> {
         Room::around(&self.obstacles, self.place(target)?, half)
     }
 
-    /// Returns the map with what stops characters in it, if it is known.
-    pub fn surroundings(&self) -> Option<(&Map, &Obstacles)> {
-        Some((self.map?, &self.obstacles))
+    /// Returns the room of a bot with those that push it, if the map is known.
+    pub fn surroundings(&self, bot: &str) -> Option<Surroundings<'_>> {
+        let map = self.map?;
+        Some(Surroundings {
+            map,
+            obstacles: &self.obstacles,
+            pushers: Pushers::of(bot, self.kinds, map, &self.obstacles),
+        })
     }
 
     /// Returns what the zones of the map do to a bot, if there are any.
