@@ -13,7 +13,7 @@ use super::{INFINITE_TIME, OUT_OF_REACH};
 use crate::model::profiles::Range;
 use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced};
 use crate::report::Report;
-use crate::settings::{Group, MissingKey, Settings, parse_number};
+use crate::settings::{Group, MissingKey, Numbers, Settings, parse_number};
 use crate::tables::{self, Table};
 
 /// Lowest value of settings that must be more than 0.
@@ -60,7 +60,11 @@ pub(super) fn split_extension<'a>(name: &'a str, extensions: &[&str]) -> (&'a st
 pub(super) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Report), MissingKey> {
     let source = Source {
         profiles: Profiles::new(&document.sections),
-        top: Settings::new(pairs(&document.top), &GROUPS, &NUMBERS),
+        top: Settings::new(
+            pairs(&document.top, |_| true),
+            &GROUPS,
+            &Numbers::new(NUMBERS),
+        ),
     };
     let mut scenario = source.read(file_name)?;
     let layout = Layout::read(&document.map);

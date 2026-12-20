@@ -559,7 +559,7 @@ mod tests {
             };
             let area = layout.areas(&rule, 1.0)[0];
             let step = row.point("place of the body") - area.position;
-            if !area.reaches(step) {
+            if !area.reach().contains(step) {
                 return Finding::Different("it is out of reach".to_owned());
             }
             let dice = ["dice in the volume", "dice of the offset"].map(|key| {

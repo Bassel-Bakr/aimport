@@ -14,7 +14,7 @@ use crate::games::FindFile;
 use crate::model::profiles::{Player, Range};
 use crate::model::{Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
 use crate::report::Report;
-use crate::settings::{Group, MissingKey, Settings, parse_number};
+use crate::settings::{Group, MissingKey, Numbers, Settings, parse_number};
 use crate::tables::{self, Table};
 
 /// Records that must be numbers, with the lowest usable value of each.
@@ -147,7 +147,7 @@ pub(super) fn read(
     let pairs = records.map(|record| (record.name.to_string(), text_of(&record.value)));
     let source = Source {
         scenario,
-        settings: Settings::new(pairs.collect(), &GROUPS, &NUMBERS),
+        settings: Settings::new(pairs.collect(), &GROUPS, &Numbers::new(NUMBERS)),
     };
     let mut report = Report::default();
     source.settings.account_for_all(&mut report);

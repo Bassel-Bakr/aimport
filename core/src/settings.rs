@@ -1,8 +1,10 @@
 //! The settings of a source file, and the account of those that the model has
 //! no place for. Readers of all games share it.
 
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 
 use serde::Deserialize;
 
@@ -102,6 +104,57 @@ fn show(key: &str, value: &str) -> String {
     format!("{}={}", shorten(key), shorten(value))
 }
 
+/// A key. Those that only differ in case are the same.
+#[derive(Debug, Clone, Copy)]
+struct Key<'a>(&'a str);
+
+impl PartialEq for Key<'_> {
+    /// Compares them without their case.
+    fn eq(&self, other: &Self) -> bool {
+        self.0.eq_ignore_ascii_case(other.0)
+    }
+}
+
+impl Eq for Key<'_> {}
+
+impl Hash for Key<'_> {
+    /// Hashes it without its case.
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        for byte in self.0.bytes() {
+            state.write_u8(byte.to_ascii_lowercase());
+        }
+    }
+}
+
+/// The settings that must be numbers, with the lowest usable value of each.
+pub(crate) struct Numbers(HashMap<Key<'static>, f64>);
+
+impl Numbers {
+    /// Collects settings. Only the first one of repeated keys counts.
+    pub fn new(all: impl IntoIterator<Item = (&'static str, f64)>) -> Self {
+        let mut lowest = HashMap::new();
+        for (key, value) in all {
+            lowest.entry(Key(key)).or_insert(value);
+        }
+        Self(lowest)
+    }
+
+    /// Tells whether the value of a setting must be a number, and is none or too low.
+    fn rejects(&self, key: &str, value: &str) -> bool {
+        let lowest = self.0.get(&Key(key));
+        lowest.is_some_and(|lowest| parse_signed(value).is_none_or(|number| number < *lowest))
+    }
+}
+
+/// Tells for each setting whether no later one has the same key.
+fn are_last(pairs: &[(String, String)]) -> Vec<bool> {
+    let mut later = HashSet::with_capacity(pairs.len());
+    let keys = pairs.iter().rev().map(|(key, _)| Key(key));
+    let mut last: Vec<_> = keys.map(|key| later.insert(key)).collect();
+    last.reverse();
+    last
+}
+
 /// The settings of a scenario, or of one block of it. Keys may differ in case.
 pub(crate) struct Settings {
     /// Each key and value, without the unusable ones.
@@ -113,24 +166,12 @@ pub(crate) struct Settings {
 }
 
 impl Settings {
-    /// Collects settings. Only the last one of repeated keys counts. `lowest`
-    /// has the settings that must be numbers, with the lowest usable value.
-    pub fn new(
-        all: Vec<(String, String)>,
-        groups: &'static [Group],
-        lowest: &[(&str, f64)],
-    ) -> Self {
-        let mut pairs: Vec<(String, String)> = Vec::new();
-        for (key, value) in all {
-            pairs.retain(|(other, _)| !other.eq_ignore_ascii_case(&key));
-            pairs.push((key, value));
-        }
-        let (unusable, pairs) = pairs.into_iter().partition(|(key, value)| {
-            let mut numbers = lowest.iter();
-            numbers
-                .find(|(number, _)| number.eq_ignore_ascii_case(key))
-                .is_some_and(|(_, lowest)| parse_signed(value).is_none_or(|n| n < *lowest))
-        });
+    /// Collects settings. Only the last one of repeated keys counts.
+    pub fn new(all: Vec<(String, String)>, groups: &'static [Group], numbers: &Numbers) -> Self {
+        let last = are_last(&all);
+        let pairs = all.into_iter().zip(last).filter(|(_, is_last)| *is_last);
+        let pairs = pairs.map(|(pair, _)| pair);
+        let (unusable, pairs) = pairs.partition(|(key, value)| numbers.rejects(key, value));
         Self {
             pairs,
             unusable,

@@ -251,30 +251,43 @@ impl Area {
         self.size - steps.size_along(self.turn)
     }
 
-    /// Tells whether bots appear at a distance from the middle. The box and the random step make a
-    /// shape together, of which each side is along an axis of both or along two of one.
-    pub fn reaches(&self, distance: Point) -> bool {
+    /// Returns where bots appear. The box and the random step make a shape together, of which each
+    /// side is along an axis of both or along two of one.
+    pub fn reach(&self) -> Reach {
         let axes = [self.turn, Rotation::default()]
             .map(Rotation::axes)
             .concat();
         let lengths = [self.fixed_size(), self.spread].map(Point::axes).concat();
-        let is_within = |side: Point| {
+        let most = |side: Point| {
             let edges = axes.iter().zip(&lengths);
             let reach: f64 = edges
                 .map(|(axis, length)| side.dot(*axis).abs() * length)
                 .sum();
-            side.dot(distance).abs() <= reach / 2.0 + TOUCH
+            reach / 2.0 + TOUCH
         };
-        let mut sides = axes.iter().flat_map(|one| {
-            let others = axes.iter();
-            others.map(|other| one.cross(*other).unit())
+        let sides = (1..axes.len()).flat_map(|count| {
+            let (others, one) = (axes[..count].iter(), axes[count]);
+            others.map(move |other| one.cross(*other).unit())
         });
-        sides.all(is_within)
+        Reach(sides.map(|side| (side, most(side))).collect())
     }
 
     /// Returns the lowest height in the box.
     fn lowest(&self) -> f64 {
         self.position.z - self.size_along(Rotation::default()).z / 2.0
+    }
+}
+
+/// Where bots of an area appear, seen from its middle: the directions of its sides, with the highest
+/// distance along each.
+#[derive(Debug)]
+pub struct Reach(Vec<(Point, f64)>);
+
+impl Reach {
+    /// Tells whether bots appear at a distance from the middle.
+    pub fn contains(&self, distance: Point) -> bool {
+        let mut sides = self.0.iter();
+        sides.all(|(side, most)| side.dot(distance).abs() <= *most)
     }
 }
 
@@ -353,6 +366,34 @@ impl Body {
         }
     }
 
+    /// Builds the body of a box.
+    fn cuboid(solid: &Solid) -> Self {
+        let axes = solid.rotation.axes();
+        let half = (solid.size * 0.5).axes().map(f64::abs);
+        let sides = axes.into_iter().zip(half).flat_map(|(axis, half)| {
+            let middle = axis.dot(solid.position);
+            [(axis, half + middle), (axis * -1.0, half - middle)]
+        });
+        let edges = axes.into_iter().zip(half);
+        let reach = edges.fold(Point::default(), |sum, (axis, half)| {
+            sum + Point::from(axis.axes().map(f64::abs)) * half
+        });
+        Self {
+            low: solid.position - reach,
+            high: solid.position + reach,
+            sides: sides.collect(),
+        }
+    }
+
+    /// Builds the bodies of a solid.
+    fn all(solid: &Solid) -> Vec<Self> {
+        if solid.shape == Shape::Box {
+            return vec![Self::cuboid(solid)];
+        }
+        let bodies = solid.bodies().into_iter();
+        bodies.map(|corners| Self::new(&corners)).collect()
+    }
+
     /// Returns the heights between which the body is above a point.
     fn column(&self, x: f64, y: f64) -> Option<Range> {
         let is_near =
@@ -388,6 +429,19 @@ impl Body {
         self.is_near(point) && sides.all(|(normal, distance)| normal.dot(point) <= *distance)
     }
 
+    /// Returns how far a point is at least from anything that counts as near the body, in a direction
+    /// that is given by the inverse of each of its parts. It is not a number if the way misses that.
+    fn way_to_box(&self, from: Point, inverse: Point) -> f64 {
+        let margin = Point::new(TOUCH, TOUCH, TOUCH) * 2.0;
+        let low = (self.low - margin - from).scaled(inverse).axes();
+        let high = (self.high + margin - from).scaled(inverse).axes();
+        let ends = low.into_iter().zip(high);
+        let (start, end) = ends.fold((0.0_f64, f64::INFINITY), |(start, end), (low, high)| {
+            (start.max(low.min(high)), end.min(low.max(high)))
+        });
+        if start <= end { start } else { f64::NAN }
+    }
+
     /// Returns how far a point is from the body in a direction, unless it is inside.
     fn way(&self, from: Point, direction: Point) -> Option<f64> {
         let mut way = Range::new(f64::NEG_INFINITY, f64::INFINITY);
@@ -420,18 +474,20 @@ impl Body {
 impl Obstacles {
     /// Collects some solids.
     pub fn new<'a>(solids: impl IntoIterator<Item = &'a Solid>) -> Self {
-        let bodies = solids.into_iter().flat_map(Solid::bodies);
         Self {
-            bodies: bodies.map(|corners| Body::new(&corners)).collect(),
+            bodies: solids.into_iter().flat_map(Body::all).collect(),
         }
     }
 
     /// Returns how far a point can move in a direction of length 1 until it gets into something.
     /// What it is already in does not count.
     pub fn way(&self, from: Point, direction: Point) -> Option<f64> {
-        let ways = self.bodies.iter();
-        let ways = ways.filter_map(|body| body.way(from, direction));
-        ways.min_by(f64::total_cmp)
+        let inverse = Point::from(direction.axes().map(f64::recip));
+        self.bodies.iter().fold(None, |nearest, body| {
+            let is_open = body.way_to_box(from, inverse) <= nearest.unwrap_or(f64::INFINITY);
+            let way = is_open.then(|| body.way(from, direction)).flatten();
+            way.into_iter().chain(nearest).min_by(f64::total_cmp)
+        })
     }
 
     /// Tells whether something is around a point.

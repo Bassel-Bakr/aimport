@@ -6,12 +6,13 @@
 //! and recomputed on writing; everything else is kept as stored, so decoding
 //! and encoding a payload gives back the same bytes.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::io::{self, Read};
 use std::num::NonZeroUsize;
 
-use flate2::Compression;
-use flate2::bufread::{ZlibDecoder, ZlibEncoder};
+use flate2::bufread::ZlibDecoder;
+use flate2::{Compress, Compression, FlushCompress, Status};
 
 use super::schema::{Class, Kind, SCENARIO};
 use crate::problem::{Location, Problem};
@@ -77,8 +78,7 @@ impl Container {
     pub fn write(&self) -> io::Result<Vec<u8>> {
         let mut file = Vec::new();
         for chunk in self.payload.chunks(self.chunk_size.get()) {
-            let mut stream = Vec::new();
-            ZlibEncoder::new(chunk, Compression::default()).read_to_end(&mut stream)?;
+            let stream = deflate(chunk)?;
             let sizes = [stream.len() as u64, chunk.len() as u64];
             let header = [MAGIC, self.chunk_size.get() as u64];
             for field in header.into_iter().chain(sizes).chain(sizes) {
@@ -88,6 +88,29 @@ impl Container {
         }
         Ok(file)
     }
+}
+
+thread_local! {
+    /// The compressor of this thread. Most files are so small that a new one for each would take
+    /// longer than its work.
+    static COMPRESSOR: RefCell<Compress> =
+        RefCell::new(Compress::new(Compression::default(), true));
+}
+
+/// Compresses bytes into one zlib stream.
+fn deflate(bytes: &[u8]) -> io::Result<Vec<u8>> {
+    COMPRESSOR.with_borrow_mut(|compressor| {
+        compressor.reset();
+        let mut stream = Vec::with_capacity(bytes.len() / 4 + 64);
+        let mut rest = bytes;
+        while compressor.compress_vec(rest, &mut stream, FlushCompress::Finish)?
+            != Status::StreamEnd
+        {
+            rest = &bytes[compressor.total_in() as usize..];
+            stream.reserve(stream.len());
+        }
+        Ok(stream)
+    })
 }
 
 /// Decompresses one zlib stream that must produce exactly `size` bytes.
@@ -768,6 +791,35 @@ impl Writer {
         Ok(())
     }
 
+    /// Appends text as a string.
+    fn text(&mut self, text: &str) -> Result<(), Problem> {
+        if text.is_empty() || !text.is_ascii() {
+            return self.string(&text.into());
+        }
+        self.length(text.len() + 1)?;
+        self.put(text);
+        self.put([0]);
+        Ok(())
+    }
+
+    /// Appends zeros for something that is only known later, and returns where they start.
+    fn gap<const SIZE: usize>(&mut self) -> usize {
+        self.put([0; SIZE]);
+        self.0.len() - SIZE
+    }
+
+    /// Writes into an earlier gap.
+    fn fill<const SIZE: usize>(&mut self, gap: usize, bytes: [u8; SIZE]) {
+        self.0[gap..gap + SIZE].copy_from_slice(&bytes);
+    }
+
+    /// Writes the size of everything since `start` into an earlier gap.
+    fn fill_size(&mut self, gap: usize, start: usize) -> Result<(), Problem> {
+        let size = self.checked_length(self.0.len() - start)?;
+        self.fill(gap, size.to_le_bytes());
+        Ok(())
+    }
+
     /// Appends a count and that many items.
     fn list<T>(
         &mut self,
@@ -794,12 +846,11 @@ impl Writer {
 
     /// Appends one property. `start` is the payload offset of this writer.
     fn record(&mut self, record: &Record, start: usize) -> Result<(), Problem> {
-        let mut body = Self::default();
-        body.value(&record.value)?;
         self.string(&record.name)?;
-        let end = start + self.0.len() + 8 + body.0.len();
-        self.put((end as u64 - 4).to_le_bytes());
-        self.put(body.0);
+        let end = self.gap::<8>();
+        self.value(&record.value)?;
+        let last = start + self.0.len() - 4;
+        self.fill(end, (last as u64).to_le_bytes());
         Ok(())
     }
 
@@ -828,20 +879,18 @@ impl Writer {
 
     /// Appends a list of structs.
     fn struct_array(&mut self, array: &StructArray) -> Result<(), Problem> {
-        let mut body = Self::default();
-        for element in &array.elements {
-            body.tags(element)?;
-        }
         self.length(array.elements.len())?;
         self.string(&array.name)?;
-        self.string(&STRUCT_TYPE.into())?;
-        self.length(body.0.len())?;
+        self.text(STRUCT_TYPE)?;
+        let size = self.gap::<4>();
         self.put(array.array_index.to_le_bytes());
         self.string(&array.struct_name)?;
         self.put(array.guid);
         self.put([0]);
-        self.put(body.0);
-        Ok(())
+        let start = self.0.len();
+        let mut elements = array.elements.iter();
+        elements.try_for_each(|element| self.tags(element))?;
+        self.fill_size(size, start)
     }
 
     /// Appends decimal numbers without their count.
@@ -851,7 +900,7 @@ impl Writer {
 
     /// Appends the name and identifier of a struct that belongs to the engine.
     fn engine_struct(&mut self, name: &str) -> Result<(), Problem> {
-        self.string(&name.into())?;
+        self.text(name)?;
         self.put(NO_GUID);
         Ok(())
     }
@@ -859,67 +908,62 @@ impl Writer {
     /// Appends struct fields and the name that ends them.
     fn tags(&mut self, tags: &[Tag]) -> Result<(), Problem> {
         tags.iter().try_for_each(|tag| self.tag(tag))?;
-        self.string(&END_OF_TAGS.into())
+        self.text(END_OF_TAGS)
     }
 
     /// Appends one struct field.
     fn tag(&mut self, tag: &Tag) -> Result<(), Problem> {
-        let mut header = Self::default();
-        let mut body = Self::default();
-        let type_name = match &tag.value {
-            TagValue::Bool(value) => {
-                header.put([u8::from(*value)]);
-                "BoolProperty".into()
-            }
-            TagValue::Str(value) => {
-                body.string(value)?;
-                "StrProperty".into()
-            }
-            TagValue::Int(value) => {
-                body.put(value.to_le_bytes());
-                "IntProperty".into()
-            }
-            TagValue::Float(value) => {
-                body.put(value.to_le_bytes());
-                "FloatProperty".into()
-            }
-            TagValue::Vector(axes) => {
-                header.engine_struct("Vector")?;
-                body.numbers(axes);
-                STRUCT_TYPE.into()
-            }
-            TagValue::Quat(axes) => {
-                header.engine_struct("Quat")?;
-                body.numbers(axes);
-                STRUCT_TYPE.into()
-            }
-            TagValue::Transform(tags) => {
-                header.engine_struct("Transform")?;
-                body.tags(tags)?;
-                STRUCT_TYPE.into()
-            }
-            TagValue::Structs(array) => {
-                header.string(&STRUCT_TYPE.into())?;
-                body.struct_array(array)?;
-                "ArrayProperty".into()
-            }
-            TagValue::Opaque {
-                type_name,
-                type_header,
-                body: bytes,
-            } => {
-                header.put(type_header);
-                body.put(bytes);
-                type_name.clone()
-            }
-        };
         self.string(&tag.name)?;
-        self.string(&type_name)?;
-        self.length(body.0.len())?;
+        self.type_name(&tag.value)?;
+        let size = self.gap::<4>();
         self.put(tag.array_index.to_le_bytes());
-        self.put(header.0);
+        self.type_header(&tag.value)?;
         self.put([0]);
-        self.put(body.0);
+        let start = self.0.len();
+        self.tag_value(&tag.value)?;
+        self.fill_size(size, start)
+    }
+
+    /// Appends the name of the type of a struct field.
+    fn type_name(&mut self, value: &TagValue) -> Result<(), Problem> {
+        self.text(match value {
+            TagValue::Bool(_) => "BoolProperty",
+            TagValue::Str(_) => "StrProperty",
+            TagValue::Int(_) => "IntProperty",
+            TagValue::Float(_) => "FloatProperty",
+            TagValue::Vector(_) | TagValue::Quat(_) | TagValue::Transform(_) => STRUCT_TYPE,
+            TagValue::Structs(_) => "ArrayProperty",
+            TagValue::Opaque { type_name, .. } => return self.string(type_name),
+        })
+    }
+
+    /// Appends the bytes that only some types have before the value of a struct field.
+    fn type_header(&mut self, value: &TagValue) -> Result<(), Problem> {
+        match value {
+            TagValue::Bool(value) => self.put([u8::from(*value)]),
+            TagValue::Vector(_) => self.engine_struct("Vector")?,
+            TagValue::Quat(_) => self.engine_struct("Quat")?,
+            TagValue::Transform(_) => self.engine_struct("Transform")?,
+            TagValue::Structs(_) => self.text(STRUCT_TYPE)?,
+            TagValue::Opaque { type_header, .. } => self.put(type_header),
+            TagValue::Str(_) | TagValue::Int(_) | TagValue::Float(_) => {}
+        }
+        Ok(())
+    }
+
+    /// Appends the value of a struct field. That of a bool is in front of it.
+    fn tag_value(&mut self, value: &TagValue) -> Result<(), Problem> {
+        match value {
+            TagValue::Bool(_) => {}
+            TagValue::Str(value) => self.string(value)?,
+            TagValue::Int(value) => self.put(value.to_le_bytes()),
+            TagValue::Float(value) => self.put(value.to_le_bytes()),
+            TagValue::Vector(axes) => self.numbers(axes),
+            TagValue::Quat(axes) => self.numbers(axes),
+            TagValue::Transform(tags) => self.tags(tags)?,
+            TagValue::Structs(array) => self.struct_array(array)?,
+            TagValue::Opaque { body, .. } => self.put(body),
+        }
         Ok(())
     }
 }
@@ -1333,10 +1377,7 @@ mod tests {
     /// A compressed stream must be complete and fill its record.
     #[test]
     fn inflate_checks_the_whole_stream() {
-        let mut stream = Vec::new();
-        ZlibEncoder::new(b"0123456789".as_slice(), Compression::default())
-            .read_to_end(&mut stream)
-            .expect("memory does not fail");
+        let stream = deflate(b"0123456789").expect("bytes can be compressed");
         assert_eq!(inflate(&stream, 10), Ok(b"0123456789".to_vec()));
         assert!(inflate(&stream, 9).is_err());
         assert!(inflate(&stream, 11).is_err());

@@ -4,7 +4,7 @@
 //! A key that older files lack has the value that most files give it. The tests
 //! over the installed files show that no key is missing here.
 
-use crate::settings::{Group, Settings};
+use crate::settings::{Group, Numbers, Settings};
 use crate::tables::{self, Table};
 
 use super::format::{Line, Section};
@@ -41,24 +41,28 @@ pub(super) struct Kind {
     /// Every known key. The last group often has looks, sounds and details of what other reasons
     /// name, or of what has no effect here. [`DETAILS`] reports them once for a whole scenario.
     groups: Vec<Group>,
+    /// The keys that must have a number.
+    numbers: Numbers,
 }
 
 impl Kind {
     /// Builds a kind with the content of its table.
     fn new(name: &'static str, table: &'static str) -> Self {
+        let groups: Vec<Group> = tables::read(table);
+        let numbers = groups.iter().flat_map(Group::numbers);
+        let numbers = Numbers::new(numbers.map(|key| (key, lowest(key))));
         Self {
             name,
-            groups: tables::read(table),
+            groups,
+            numbers,
         }
     }
 
     /// Reads the settings of a section. Without one, all are at their defaults.
     pub fn read(&'static self, section: Option<&Section>) -> Settings {
-        let numbers = self.groups.iter().flat_map(Group::numbers);
-        let lowest: Vec<_> = numbers.map(|key| (key, lowest(key))).collect();
-        let mut pairs = section.map_or(Vec::new(), |section| pairs(&section.lines));
-        pairs.retain(|(key, _)| !is_numbered(key));
-        Settings::new(pairs, &self.groups, &lowest)
+        let lines = section.map_or(&[][..], |section| &section.lines);
+        let pairs = pairs(lines, |key| !is_numbered(key));
+        Settings::new(pairs, &self.groups, &self.numbers)
     }
 }
 
@@ -71,11 +75,11 @@ fn lowest(key: &str) -> f64 {
     }
 }
 
-/// Returns the keys and values of a block.
-pub(super) fn pairs(lines: &[Line]) -> Vec<(String, String)> {
+/// Returns the keys and values of a block, without those whose key does not count.
+pub(super) fn pairs(lines: &[Line], counts: impl Fn(&str) -> bool) -> Vec<(String, String)> {
     let pairs = lines.iter().filter_map(|line| match line {
-        Line::Pair { key, value } => Some((key.clone(), value.clone())),
-        Line::Other(_) => None,
+        Line::Pair { key, value } if counts(key) => Some((key.clone(), value.clone())),
+        _ => None,
     });
     pairs.collect()
 }

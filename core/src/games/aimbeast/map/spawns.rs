@@ -12,7 +12,7 @@ use crate::games::aimbeast::characters::{self, PLAYER_RADIUS};
 use crate::model::BotKind;
 use crate::model::map::{Area, Map, Obstacles, Solid, Spawn, Surface};
 use crate::model::profiles::{ClearView, Hitbox, Player, Range};
-use crate::model::space::Point;
+use crate::model::space::{Point, bounds};
 
 /// Half the height of the player in centimetres.
 pub(in crate::games::aimbeast) const HALF_PLAYER: f64 = 85.0;
@@ -43,6 +43,42 @@ const GROUND_BLOCK: Point = Point::new(100.0, 100.0, 20.0);
 /// Distance in centimetres that a player may fall who cannot walk.
 const HIGHEST_FALL: f64 = 5.0;
 
+/// Points in their order along one axis, so that those near each other are close together.
+struct Row {
+    /// Number of the axis along which they are farthest apart.
+    axis: usize,
+    /// The points.
+    points: Vec<Point>,
+}
+
+impl Row {
+    /// Sorts some points.
+    fn new(mut points: Vec<Point>) -> Self {
+        let (low, high) = bounds(&points);
+        let lengths = (high - low).axes();
+        let axis = (1..3).fold(0, |best, axis| {
+            if lengths[axis] > lengths[best] {
+                axis
+            } else {
+                best
+            }
+        });
+        points.sort_by(|a, b| a.axes()[axis].total_cmp(&b.axes()[axis]));
+        Self { axis, points }
+    }
+
+    /// Tells whether more than a number of them are within a radius around a center.
+    fn has_more(&self, number: usize, center: Point, radius: f64) -> bool {
+        let reach = radius * (1.0 + 1e-9);
+        let step = |point: &Point| point.axes()[self.axis] - center.axes()[self.axis];
+        let start = self.points.partition_point(|point| step(point) < -reach);
+        let near = self.points[start..].iter();
+        let near = near.take_while(|point| step(point) <= reach);
+        let mut blocked = near.filter(|point| (**point - center).length() <= radius);
+        blocked.nth(number).is_some()
+    }
+}
+
 /// Where bots appear.
 #[derive(Debug, Default)]
 pub(super) struct Points {
@@ -63,13 +99,10 @@ impl Points {
         let lasts = |number| {
             let points = self.all.iter().zip(&self.groups);
             let group = points.filter(|(_, group)| **group == number);
-            let group: Vec<_> = group.map(|(point, _)| point.position).collect();
-            let blocked = |center: &Spawn| {
-                let steps = group.iter().map(|point| *point - center.position);
-                steps.filter(|step| step.length() <= radius).count()
-            };
-            let most = self.all.iter().map(blocked).max().unwrap_or_default();
-            others.saturating_mul(most) < group.len()
+            let group = Row::new(group.map(|(point, _)| point.position).collect());
+            let most = (group.points.len() - 1) / others;
+            let mut centers = self.all.iter();
+            centers.all(|center| !group.has_more(most, center.position, radius))
         };
         others == 0 || numbers.into_iter().all(lasts)
     }
@@ -496,7 +529,8 @@ fn fill(area: &Area, counts: [usize; 3]) -> Vec<Spawn> {
         let step = area.size.scaled(Point::from([0, 1, 2].map(share)));
         area.turn.apply(step)
     });
-    let mut steps: Vec<_> = steps.filter(|step| area.reaches(*step)).collect();
+    let reach = area.reach();
+    let mut steps: Vec<_> = steps.filter(|step| reach.contains(*step)).collect();
     if steps.is_empty() {
         steps.push(Point::default());
     }

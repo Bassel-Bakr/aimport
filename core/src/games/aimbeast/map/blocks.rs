@@ -5,7 +5,9 @@
 //! thin boxes. Visible shapes without a block of their own are tiled with
 //! triangular ones, which is exact.
 
+use std::collections::BTreeMap;
 use std::f64::consts::SQRT_2;
+use std::sync::LazyLock;
 
 use super::meshes::parts;
 use crate::model::map::{Shape, Solid, Surface};
@@ -122,6 +124,35 @@ const TUBE: Kind = Kind::round("SM_Tube_2x2", 0.0);
 /// A ball.
 const BALL: Kind = Kind::round("SM_Sphere_2x2", -100.0);
 
+/// All kinds that are built here.
+const KINDS: [Kind; 9] = [
+    CUBE,
+    INVISIBLE,
+    WEDGE,
+    QUARTER_CONE,
+    QUARTER,
+    COVE,
+    CYLINDER,
+    TUBE,
+    BALL,
+];
+
+/// The corners of the mesh of each kind.
+static CORNERS: LazyLock<BTreeMap<&str, Vec<Point>>> =
+    LazyLock::new(|| KINDS.map(|kind| (kind.name, corners(kind.name))).into());
+
+/// Returns the corners of the mesh of a block.
+fn corners(kind: &str) -> Vec<Point> {
+    let mesh = Placement {
+        position: Point::default(),
+        rotation: Rotation::default(),
+        scale: Point::new(1.0, 1.0, 1.0),
+    };
+    let parts = parts(kind).into_iter().flatten();
+    let corners = parts.flat_map(|part| part.place(&mesh, Surface::Wall).bodies().concat());
+    corners.collect()
+}
+
 /// A block in a map.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Block {
@@ -138,13 +169,7 @@ pub(super) struct Block {
 impl Block {
     /// Returns the height of its lowest corner.
     pub fn lowest(&self) -> f64 {
-        let mesh = Placement {
-            position: Point::default(),
-            rotation: Rotation::default(),
-            scale: Point::new(1.0, 1.0, 1.0),
-        };
-        let parts = parts(self.kind).into_iter().flatten();
-        let corners = parts.flat_map(|part| part.place(&mesh, Surface::Wall).bodies().concat());
+        let corners = CORNERS.get(self.kind).into_iter().flatten();
         let heights = corners.map(|it| self.rotation.apply(it.scaled(self.scale)).z);
         self.position.z + heights.fold(f64::INFINITY, f64::min)
     }

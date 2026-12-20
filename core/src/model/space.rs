@@ -230,32 +230,57 @@ pub struct Face {
 
 /// Finds the sides of the smallest convex body around some points. A flat body
 /// has the same side twice, and points in a line have none. The time grows with
-/// the third power of the number of points, so there must be few.
+/// the third power of the number of points, of which there must be at most 64.
 pub fn hull(points: &[Point]) -> Vec<Face> {
+    assert!(points.len() <= 64, "a body has few corners");
     let (low, high) = bounds(points);
     let margin = tolerance(high - low) + ROUNDING;
     let mut faces: Vec<Face> = Vec::new();
-    let mut members: Vec<Vec<usize>> = Vec::new();
+    let mut members: Vec<Members> = Vec::new();
     for a in 0..points.len() {
         for b in a + 1..points.len() {
+            let mut known = Members::around(&members, [a, b]);
             for c in b + 1..points.len() {
-                let is_known = |face: &Vec<usize>| [a, b, c].iter().all(|i| face.contains(i));
-                if members.iter().any(is_known) {
+                if known.contains(c) {
                     continue;
                 }
                 let corners = [a, b, c].map(|index| points[index]);
                 let Some((normals, member)) = side(points, corners, margin) else {
                     continue;
                 };
-                members.push(member.clone());
-                for normal in normals {
-                    let corners: Vec<_> = member.iter().map(|index| points[*index]).collect();
-                    faces.extend(face(normal, &corners));
-                }
+                members.push(member);
+                known = Members::around(&members, [a, b]);
+                let corners = member.of(points);
+                faces.extend(normals.filter_map(|normal| face(normal, &corners)));
             }
         }
     }
     faces
+}
+
+/// Some points of a body, with one bit for each.
+#[derive(Debug, Clone, Copy, Default)]
+struct Members(u64);
+
+impl Members {
+    /// Returns the points that are in one side with both ends of an edge.
+    fn around(sides: &[Self], edge: [usize; 2]) -> Self {
+        let ends = Self(edge.iter().fold(0, |bits, end| bits | 1 << end));
+        let sides = sides.iter().filter(|side| side.0 & ends.0 == ends.0);
+        Self(sides.fold(0, |bits, side| bits | side.0))
+    }
+
+    /// Tells whether a point is one of them.
+    fn contains(self, index: usize) -> bool {
+        self.0 >> index & 1 == 1
+    }
+
+    /// Returns them in their order.
+    fn of(self, points: &[Point]) -> Vec<Point> {
+        let own = points.iter().enumerate();
+        let own = own.filter(|(index, _)| self.contains(*index));
+        own.map(|(_, point)| *point).collect()
+    }
 }
 
 /// Returns how far a corner may be from a side or an edge that reaches this far.
@@ -280,7 +305,11 @@ pub fn bounds(points: &[Point]) -> (Point, Point) {
 /// Checks whether three corners are in one side of the body around some points.
 /// It returns the directions away from the body, of which a flat one has two,
 /// and the points in that side.
-fn side(points: &[Point], corners: [Point; 3], margin: f64) -> Option<(Vec<Point>, Vec<usize>)> {
+fn side(
+    points: &[Point],
+    corners: [Point; 3],
+    margin: f64,
+) -> Option<(impl Iterator<Item = Point>, Members)> {
     let [a, b, c] = corners;
     let edges = [b - a, c - a, c - b].map(Point::length);
     let longest = edges.into_iter().fold(0.0, f64::max);
@@ -289,7 +318,7 @@ fn side(points: &[Point], corners: [Point; 3], margin: f64) -> Option<(Vec<Point
         return None;
     }
     let normal = normal.unit();
-    let mut member = Vec::new();
+    let mut member = Members::default();
     let (mut is_below, mut is_above) = (false, false);
     for (index, point) in points.iter().enumerate() {
         let height = (*point - a).dot(normal);
@@ -299,15 +328,15 @@ fn side(points: &[Point], corners: [Point; 3], margin: f64) -> Option<(Vec<Point
             return None;
         }
         if height.abs() <= margin {
-            member.push(index);
+            member.0 |= 1 << index;
         }
     }
     let normals = match (is_below, is_above) {
-        (true, _) => vec![normal],
-        (_, true) => vec![normal * -1.0],
-        _ => vec![normal, normal * -1.0],
+        (true, _) => [Some(normal), None],
+        (_, true) => [Some(normal * -1.0), None],
+        _ => [Some(normal), Some(normal * -1.0)],
     };
-    Some((normals, member))
+    Some((normals.into_iter().flatten(), member))
 }
 
 /// Builds a side from its corners in any order.
