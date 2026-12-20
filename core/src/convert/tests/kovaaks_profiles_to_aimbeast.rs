@@ -3959,25 +3959,29 @@ fn lost_settings_are_reported() {
     }
 }
 
-/// Bots only shoot if they use weapons and have some. Their way to aim does not matter otherwise.
+/// Bots only shoot if they use weapons and have some, and if they may shoot at any angle with the way
+/// to aim that belongs to the weapon. That does not matter otherwise.
 #[test]
 fn only_bots_with_weapons_shoot() {
     let reason = "bots do not shoot yet";
-    let aim = "[Aim Profile]\nName=Aim\n";
-    let armed = PROFILES.replace("MaxSpeed=500", "WeaponProfileNames=Gun");
+    let aim = "[Aim Profile]\nName=Aim\n[Aim Profile]\nName=Never\nShootFOV=0\n";
+    let armed = |guns| PROFILES.replace("MaxSpeed=500", &format!("WeaponProfileNames={guns}"));
+    let never = "true\nAimingProfileNames=Never;Aim";
     for (sections, uses, shoots) in [
-        (armed.as_str(), "true", true),
-        (armed.as_str(), "false", false),
-        (PROFILES, "true", false),
+        (armed("Gun"), "true", true),
+        (armed("Gun"), "false", false),
+        (armed("Gun"), never, false),
+        (armed("Gun;Gun"), never, true),
+        (PROFILES.to_owned(), "true", false),
     ] {
-        let sections = with(sections, "A", &format!("UseWeapons={uses}"));
+        let sections = with(&sections, "A", &format!("UseWeapons={uses}"));
         let files = convert("", &format!("{sections}{aim}"));
         let found = reasons(&files, "[Bot Profile] A").contains(reason);
         assert_eq!(found, shoots, "{uses}: {}", files.report);
         let (section, reason) = if shoots {
             ("[Aim Profile] Aim", reason)
         } else {
-            ("[Aim Profile] 1 not used", "nothing in the new scenario")
+            ("[Aim Profile] 2 not used", "nothing in the new scenario")
         };
         files.assert_section(section, Outcome::NotConverted, reason);
     }
@@ -5180,5 +5184,161 @@ fn bots_that_hurt_the_player_by_their_death_take_points_away() {
     for (top, weapon) in [("ScorePerKill=1", far), (lost, "")] {
         let files = convert_fuse([top, "", "MaxHealth=1", "", weapon]);
         files.assert_records("Box - A.bot", &[("EnableEvents?", Value::Bool(false))]);
+    }
+}
+
+/// An ability that sends a bot at the player, with most of its settings at what flying bots have.
+const APPROACH: &str = "\
+    [Movement Ability Profile]\nName=Go\nMainVelocity=5000\nAbilityDuration=1\nChargeTimer=60\n\
+    ChargesOnSpawn=1\nEndVelocityFactor=1\nMainVelocityCanGoVertical=true\n\
+    MainVelocitySetToMovementKeys=false\nAIMinTargDist=2000\nAIMaxTargFOV=1\n";
+
+/// A weapon that explodes when it touches the player.
+const CONTACT: &str = "\
+    [Weapon Profile]\nName=Touch\nType=Projectile\nExplosive=true\nRadius=25\n\
+    ExplodesOnContactWithEnemy=true\nDamageAtCenter=100\nDamageAtEdge=100\n\
+    SelfDamageMultiplier=10\n";
+
+/// Converts a bot that has abilities and that starts at a distance from the player. The other
+/// settings are for the scenario, the player, the bot and its character.
+fn convert_flight(distance: f64, [top, player, bot, body]: [&str; 4], others: &str) -> Files {
+    let sections = PROFILES.replace("MaxSpeed=500", "MaxSpeed=0\nGravity=0\nAerialFriction=0");
+    let sections = sections.replace("Gun;;\n", &format!("Gun;;\n{player}\n"));
+    let sections = with(&sections, "A", &format!("UseAbilityFrequency=1\n{bot}"));
+    let sections = sections.replace("AerialFriction=0\n", &format!("AerialFriction=0\n{body}\n"));
+    let place = |place, team| {
+        format!(
+            "\tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position 0.0 0.0 {place:.1}\n\
+             \t\tBool8 {team} 0\n"
+        )
+    };
+    let places = [place(0.0, "teamB"), place(distance, "teamA")].concat();
+    convert_text(&format!(
+        "{TOP}PlayerTeam=1\nBotTeams=2\n{top}\n{sections}{others}[Map Data]\n\
+         reflex map version 8\nglobal\n{places}"
+    ))
+}
+
+/// Asserts that a bot grows until it dies, and that nothing of its abilities is lost.
+#[track_caller]
+fn assert_flight(files: &Files, life: f32) {
+    files.assert_records(
+        "Box - A.bot",
+        &[
+            ("LifeTime?", flag(true)),
+            ("LifeTime", float(life)),
+            ("EnableSizeShifting?", flag(true)),
+            ("SizeShiftEndTrigger", text("NONE")),
+        ],
+    );
+    assert!(!loses_abilities(files), "{}", files.report);
+}
+
+/// A bot that flies at the player and explodes there grows in its place until then. It takes points
+/// away at the end.
+#[test]
+fn bots_that_fly_at_the_player_grow() {
+    let top = "ScorePerKill=1\nScoreLossPerDamageTaken=0.5";
+    let bot = "UseWeapons=true";
+    let body = "AbilityProfileNames=Go.abilmov;;\nWeaponProfileNames=Touch;;";
+    let others = format!("{APPROACH}{CONTACT}");
+    let files = convert_flight(10_000.0, [top, "", bot, body], &others);
+    assert_flight(&files, 2.078);
+    files.assert_records(
+        "Box - A.bot",
+        &[
+            ("EventTrigger_1", text("TIMER")),
+            ("EventTriggered_1", text("POINTS PENALTY")),
+            ("EventPowerMin_1", float(50.0)),
+        ],
+    );
+    assert!(!reasons(&files, "[Bot Profile] A").contains("do not shoot"));
+    let regains = format!("{body}\nHealthRegenPerSec=-100");
+    let files = convert_flight(10_000.0, [top, "", bot, &regains], &others);
+    assert_flight(&files, 1.0);
+}
+
+/// A bot that flies back when it is near, and only explodes when it is far away, does that too.
+#[test]
+fn bots_that_fly_back_grow_and_shrink() {
+    let back = APPROACH.replace("Name=Go", "Name=Back");
+    let back = back
+        .replace("=5000", "=-7500")
+        .replace("Duration=1", "Duration=0.5");
+    let back = format!("{back}AIMinTargDist=0\nAIMaxTargDist=1000\n");
+    let gun = |name, limits, radius, damage| {
+        format!(
+            "[Weapon Ability Profile]\nName={name}\nWeaponProfile={name}\n{limits}\n\
+             [Weapon Profile]\nName={name}\nType=Projectile\nExplosive=true\nMaxTravelTime=0.3\n\
+             Radius={radius}\nDamageAtCenter={damage}\nDamageAtEdge={damage}\n\
+             SelfDamageMultiplier=1\nDelayAfterSpawn=0.01\nMuzzleVelocityMin=X=0.1 Y=0 Z=0\n"
+        )
+    };
+    let hurt = gun(
+        "Hurt",
+        "AIMinSelfHealth=100\nAIMinTargDist=4000\nAIMaxTargDist=7000",
+        3,
+        50,
+    );
+    let end = "AIMaxSelfHealth=51\nAIMinTargDist=7000\nAIMaxTargDist=10000";
+    let end = gun("End", end, 10_000, 100);
+    let body = "AbilityProfileNames=Go.abilmov;Back.abilmov;Hurt.abilwep;End.abilwep";
+    let others = [APPROACH, &back, &hurt, &end].concat();
+    for (top, player, has_steps) in [
+        ("", "", true),
+        ("", "WeaponProfileNames=Strong", false),
+        (
+            "ScorePerDamage=1\nEnableOverDamage=true",
+            "WeaponProfileNames=Strong",
+            false,
+        ),
+        (
+            "ScorePerDamage=1\nEnableOverDamage=false",
+            "WeaponProfileNames=Strong",
+            true,
+        ),
+    ] {
+        let others = format!("{others}[Weapon Profile]\nName=Strong\nDamagePerShot=100\n");
+        let files = convert_flight(10_100.0, [top, player, "", body], &others);
+        assert_flight(&files, 2.91);
+        let found = reasons(&files, "[Bot Profile] A").contains("in steps");
+        assert_eq!(found, has_steps, "{}", files.report);
+    }
+}
+
+/// A bot does not grow if something else moves it or the player, or if it never dies.
+#[test]
+fn other_bots_that_fly_at_the_player_do_not_grow() {
+    let others = format!("{APPROACH}{CONTACT}");
+    let body = "AbilityProfileNames=Go.abilmov;;\nWeaponProfileNames=Touch;;";
+    let shoots = "UseWeapons=true";
+    for (player, bot, more, others) in [
+        ("MaxSpeed=500", shoots, "", others.clone()),
+        ("", "", "", others.clone()),
+        ("", shoots, "AerialFriction=1", others.clone()),
+        ("", shoots, "MaxSpeed=100", others.clone()),
+        ("", shoots, "InvincibleBots=true", others.clone()),
+        (
+            "",
+            shoots,
+            "",
+            others.replace("Velocity=5000", "Velocity=-5000"),
+        ),
+        (
+            "",
+            shoots,
+            "",
+            others.replace("Vertical=true", "Vertical=false"),
+        ),
+        (
+            "",
+            shoots,
+            "",
+            others.replace("Multiplier=10", "Multiplier=0"),
+        ),
+    ] {
+        let body = format!("{body}\n{more}");
+        let files = convert_flight(10_000.0, ["", player, bot, &body], &others);
+        files.assert_records("Box - A.bot", &[("EnableSizeShifting?", flag(false))]);
     }
 }

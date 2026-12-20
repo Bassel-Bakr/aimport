@@ -451,6 +451,53 @@ fn only_one_dash_is_right() {
     assert_mistakes(&compare("sce", [&unused, &new]), &[rules::DASH; 2]);
 }
 
+/// A bot that flies at the player and dies there must look like that. Every mistake in how it grows and
+/// when it dies is noticed.
+#[test]
+fn other_flights_are_noticed() {
+    let bot = "CharacterProfile=Body\nAbilityUseTimer=0.01\nUseAbilityFrequency=1\nUseWeapons=true";
+    let body =
+        "Name=Body\nAerialFriction=0\nAbilityProfileNames=Go.abilmov\nWeaponProfileNames=Touch\n";
+    let sections = "[Movement Ability Profile]\nName=Go\nMainVelocity=400\nAbilityDuration=1\n\
+                    MainVelocityCanGoVertical=true\nMainVelocitySetToMovementKeys=false\n\
+                    EndVelocityFactor=1\nMaxCharges=1\nChargeTimer=60\nDelayAfterUse=0\n\
+                    AIReuseTimer=0.01\nAIMinTargDist=0\nAIMaxTargDist=100000\nAIUseInCombat=true\n\
+                    AIUseOnGround=true\nAIUseInAir=true\n\
+                    [Weapon Profile]\nName=Touch\nType=Projectile\nExplosive=true\nRadius=25\n\
+                    ExplodesOnContactWithEnemy=true\nDamageAtCenter=100\nDamageAtEdge=100\n\
+                    SelfDamageMultiplier=10\n[Map Data]";
+    let text = scenario().replace("CharacterProfile=Body", bot);
+    let text = text
+        .replace("Name=Body\n", body)
+        .replace("[Map Data]", sections);
+    let [source, new] = with_conversion(&text);
+    let outcome = compare("sce", [&source, &new]);
+    assert_mistakes(&outcome, &[]);
+    assert_eq!(outcome.findings.len(), 2, "{:?}", outcome.findings);
+    for (name, value) in [
+        ("EnableSizeShifting?", Value::Bool(false)),
+        ("InitialSizeMultiplier", Value::Float(1.5)),
+        ("MidSizeMultiplier", Value::Float(1.2)),
+        ("EndSizeMultiplier", Value::Float(3.0)),
+        ("InitialSizeDuration", Value::Float(0.5)),
+        ("MidSizeDuration", Value::Float(2.0)),
+        ("LifeTime?", Value::Bool(false)),
+        ("LifeTime", Value::Float(1.5)),
+    ] {
+        let mut wrong = new.clone();
+        let parts = wrong.parts.iter_mut();
+        for bot in parts.filter(|part| part.extension == BOT.extension) {
+            edit(&mut bot.content, &BOT, |record| {
+                if record.name.to_string() == name {
+                    record.value = value.clone();
+                }
+            });
+        }
+        let outcome = compare("sce", [&source, &wrong]);
+        assert_mistakes(&outcome, &[rules::DASH; 2]);
+    }
+}
+
 /// Every mistake in the dash of one bot that came from Aimbeast is noticed. One with a drawn
 /// direction may only follow the movement, and that is named for both bots.
 #[test]

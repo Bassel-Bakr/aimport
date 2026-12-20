@@ -8,7 +8,7 @@
 use super::format::Document;
 use super::kinds::{CHARACTER, WEAPON, pairs};
 use super::map::Layout;
-use super::profiles::{Profiles, split_names};
+use super::profiles::{Profiles, forget_steps, split_names};
 use super::{INFINITE_TIME, OUT_OF_REACH};
 use crate::model::profiles::Range;
 use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced};
@@ -70,6 +70,8 @@ pub(super) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     let layout = Layout::read(&document.map);
     let map = layout.convert(&source.top, &source.profiles, &scenario.bots.value);
     scenario.geometry = Some(map);
+    source.profiles.add_flights(&mut scenario);
+    forget_steps(&mut scenario);
     let mut report = Report::default();
     source.top.account_for_all(&mut report);
     source.profiles.account_for_all(&scenario, &mut report);

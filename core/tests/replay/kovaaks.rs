@@ -367,6 +367,11 @@ fn cut_cube(sections: &Value) -> Option<Vec<Body>> {
     (longest > 0.0).then(|| Body::around(&corners).into_iter().collect())
 }
 
+/// Returns the radius of a body.
+fn radius(character: Option<&Settings>) -> f64 {
+    character.map_or(0.0, |it| number(it, "MainBBRadius"))
+}
+
 /// The size of a body, and where it appears next to its point.
 struct Build {
     /// Half the height of the body with its head.
@@ -495,6 +500,12 @@ impl Judge<'_> {
         names.filter_map(|name| self.target(name, team)).collect()
     }
 
+    /// Returns the character of the player.
+    fn player(&self) -> Option<&Settings> {
+        let name = self.source.top.get("PlayerProfile")?;
+        self.source.find("Character Profile", name)
+    }
+
     /// Reads a bot. Hits count for nothing if it has no points or is in the player's team
     /// (`FUN_1412186c0`, C-020).
     fn target(&self, name: &str, team: u64) -> Option<Target> {
@@ -539,6 +550,8 @@ impl Judge<'_> {
             hovers: floats(character)
                 && (flag(bot, "StandStillUntilHurt") || !can_steer(character)),
             dashes: dashes::read(self.source, bot, character),
+            contact: radius(Some(character)) + radius(self.player()),
+            growth: None,
             climber: keys::read(self.source, bot, character),
             half: build.half,
             shoves: dashes::shoves(self.source, bot, character),

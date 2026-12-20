@@ -826,6 +826,7 @@ pub(super) mod tests {
             pushes: Vec::new(),
             boost: None,
             dash: None,
+            approach: None,
             blast: 0.0,
             scores: true,
         };

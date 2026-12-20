@@ -2126,9 +2126,60 @@ than before lack nothing.
 
 **Open.**
 
-- 27 scenarios such as "Pressure Aiming", "PulseShot" and "shimPressure" have targets that fly straight at the player.
-  They blow up on arrival, or fly back and blow up far away, and that costs points. Their life time depends on the way.
+- Targets that fly at the player and blow up are in C-044.
 - Aimbeast never lets the score fall below 0.
 - About 8 scenarios have explosions that hurt nobody, or that only follow damage.
+
+Nothing of it was tried in the game.
+
+## C-044: Targets that fly at the player
+
+In "Pressure Aiming", "PulseShot" and "shimPressure", targets fly straight at the player. They blow up on arrival, or
+fly back once they are near and blow up far away. Both cost points.
+
+**KovaaKs [read in the code and in the files].**
+
+- These bots have no speed, no gravity and no friction. One ability (`MainVelocity`, `EndVelocityFactor=1`) sends them
+  off, and they keep its speed afterwards. A second one throws them back below a distance.
+- Weapon abilities hurt the bot itself at some distances and with some health. They share the tries and the charges
+  of C-043. A shot without a flight explodes at `MaxHitscanRange` at the latest, so a range of 0.1 cm hits the shooter.
+- A weapon with `ExplodesOnContactWithEnemy` kills the bot as soon as it touches the player.
+- A bot shoots the weapon in its hands only while the angle to its aim is below `ShootFov` (`FUN_1411d7ba0`). The angle
+  is never negative, so 0 means never. Each slot of `WeaponProfileNames` has the aim profile in the same slot of
+  `AimingProfileNames` (`FUN_1411d89c0`).
+
+**Aimbeast.** Bots walk level, so a flight at the eyes would drift on the screen. But a bot can change its size evenly
+in three steps (`EnableSizeShifting?`, `SizeShiftingType` = `SEQUENCE`): from the first size to the second, to the
+third, and back to the first.
+
+**What the converter does.** `kovaaks/flights.rs` plays the flight along the line to the player, from the mean distance
+of the places where the bot appears. That gives the parts of the flight, the life time and the damage to the player.
+The bot then stays in its place and grows (`aimbeast/bots/growth.rs`): a ball that is so many times nearer looks so many
+times larger. A short search chooses the sizes and times that come closest. It dies and takes points away like in C-043.
+
+It only does so if the player cannot move, nothing else moves the bot, and it dies within 60 s. Bots that never
+shoot have no note about that any more. The note about health that goes down in steps is gone where every weapon of
+the player kills with one hit.
+
+| Scenario | Life time |
+|---|---|
+| shimPressure, EASY, HARD, Micro | 2.05, 2.08, 1.91, 4.03 s |
+| PulseShot | 8.19 s |
+| Pressure Aiming, smallflicks | 4.61 s |
+| 1w4t Pressure Revosect Entry, Int, normal | 5.61, 5.01, 4.61 s |
+
+**How close it is.** On average, the size is 12 to 13 percent off in flights that end near the player, and 2 percent in
+one that stays far away. The last moments are the worst, because a real flight grows ever faster. A long random search
+found nothing better with three even changes.
+
+**Counts.** 28 scenarios have such targets. Five of them are installed twice, so 33 converted targets grow now. No other
+converted file changed.
+
+**Open.**
+
+- A target close to the side of another may overlap it while it grows. In KovaaKs, both fly on their own lines.
+- The time that a bot needs to turn to the player before its first use is not known, so the flight starts one try
+  after the spawn.
+- Aimbeast never lets the score fall below 0.
 
 Nothing of it was tried in the game.

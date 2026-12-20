@@ -198,6 +198,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         pushes: Vec::new(),
         boost: None,
         dash: None,
+        approach: None,
         blast: 0.0,
         scores: factors != [0.0; 3],
     };

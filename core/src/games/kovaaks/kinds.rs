@@ -134,6 +134,10 @@ pub(super) static GUN: Table<Kind> = Table::new(|| {
     )
 });
 
+/// The ways in which bots aim. They only count for whether a bot shoots.
+pub(super) static AIM: Table<Kind> =
+    Table::new(|| Kind::new("Aim Profile", include_str!("settings/aim.json")));
+
 /// Movement of bots.
 pub(super) static DODGE: Table<Kind> =
     Table::new(|| Kind::new("Dodge Profile", include_str!("settings/dodge.json")));

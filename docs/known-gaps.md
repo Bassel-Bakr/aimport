@@ -6,7 +6,7 @@ be in several rows. `porting-followup.md` explains the single rules.
 
 ## KovaaKs to Aimbeast
 
-1,103 scenarios (58%) lack nothing, but most of them have small differences. 574 lack one thing, and 210 more
+1,121 scenarios (59%) lack nothing, but most of them have small differences. 587 lack one thing, and 179 more
 than one. Looks, sounds and small settings do not count here.
 
 ### Not built yet
@@ -16,12 +16,11 @@ nothing there. The last column says how many scenarios really play differently w
 
 | What | Notes | Play differently |
 |---|---|---|
-| Targets that fly at the player and blow up (C-043) | in the next two rows | 27 |
 | Other abilities: dashes and blinks 44, pushes of helpers that nothing stands in for 22, sprints 12, melee 11 | 240 | about 80 |
 | Objects in a map that aimport does not know, or whose shape has too many corners | 96 | not counted yet |
 | Points for distance or movement | 50 | 50 |
 | Paths along waypoints | 194 | 37 with bots that follow them and waypoints in the map |
-| Bots that shoot | 115 | 28 in which that costs points |
+| Bots that shoot | 80 | 28 in which that costs points |
 | Bots that react to the movement or the sight of the player | 89 | about 30 |
 | Weapons: see [weapon-details.md](weapon-details.md) | 282 | about 25 |
 | Explosions that hurt the player, or at a wall | 14 | not counted yet |
@@ -37,6 +36,7 @@ A second weapon to choose comes last of all.
 
 | What | Scenarios |
 |---|---|
+| Targets that fly at the player grow in their place instead (C-044) | 28 |
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
 | Walls that throw bots back in the air only stop them (C-042) | 122 |
 | The first direction of the first life is random for bots that die (C-040) | 447 |

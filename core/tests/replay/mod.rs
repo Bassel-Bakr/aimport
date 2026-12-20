@@ -15,6 +15,7 @@ use aimport_core::games::{FindFile, NewScenario};
 mod aimbeast;
 mod dashes;
 mod flights;
+mod growth;
 mod habits;
 mod keys;
 pub mod known;

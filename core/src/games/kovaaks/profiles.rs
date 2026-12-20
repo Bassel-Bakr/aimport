@@ -3,14 +3,16 @@
 
 use std::collections::BTreeSet;
 
+use super::flights::{Journey, Means};
 use super::format::{Line, Section};
+use super::fuses::AT_ONCE;
 use super::kinds::{
-    ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, WEAPON,
+    ABILITIES, AIM, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, WEAPON,
 };
 use super::map::{distance_to_body, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
-use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, fuses};
+use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, flights, fuses};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
     Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
@@ -53,6 +55,49 @@ const SHOOTING: &str = "bots do not shoot yet";
 
 /// Reason for a section of a kind that no known file has.
 const UNKNOWN_SECTION: &str = "this section is not known";
+
+/// Forgets for each bot that it hurts itself before it dies, if the player kills it with any hit anyway
+/// and the points for its damage, if there are any, do not depend on the health that is left.
+pub(super) fn forget_steps(scenario: &mut Scenario) {
+    let player = scenario.player.iter();
+    let weapons = player.flat_map(|player| &player.value.weapons);
+    let damages = weapons.map(|weapon| match &weapon.value {
+        Weapon {
+            damage,
+            falloff: None,
+            ..
+        } => damage.body.min(damage.head),
+        _ => 0.0,
+    });
+    let damage = damages.reduce(f64::min).unwrap_or_default();
+    let points = &scenario.points;
+    if points.per_damage.value != 0.0 && points.capped_damage.value {
+        return;
+    }
+    let bots = &mut scenario.bots.value.kinds;
+    for bot in bots.iter_mut().filter_map(|kind| kind.profile.as_mut()) {
+        if bot.value.character.health <= damage {
+            bot.caveats.retain(|caveat| *caveat != AT_ONCE);
+        }
+    }
+}
+
+/// Lets a bot fly at the player until it dies, instead of what its abilities do alone.
+fn fly(bot: Sourced<Bot>, flight: Sourced<Journey>) -> Sourced<Bot> {
+    let mut bot = bot.with(&flight);
+    let Journey {
+        approach,
+        blast,
+        shoots,
+    } = flight.value;
+    let is_done = |caveat| caveat == ABILITIES || shoots && caveat == SHOOTING;
+    bot.caveats.retain(|caveat| !is_done(*caveat));
+    bot.value.character.regeneration = -bot.value.character.health / approach.time();
+    bot.value.approach = Some(approach);
+    bot.value.blast = blast;
+    (bot.value.boost, bot.value.dash) = (None, None);
+    bot
+}
 
 /// Returns the items of a list that are not empty.
 pub(super) fn split_names(list: &str) -> Vec<&str> {
@@ -371,8 +416,6 @@ impl<'a> Profiles<'a> {
         let teams = ["PlayerTeam", "BotTeams"];
         let teams = top.sourced((), if is_mate { &teams } else { &[] });
         let scores = !is_mate && !profile.flag("DisableScoring");
-        let shoots = profile.flag("UseWeapons")
-            && !split_names(body.value.text("WeaponProfileNames")).is_empty();
         let mut bot = Bot {
             patterns,
             character,
@@ -385,6 +428,7 @@ impl<'a> Profiles<'a> {
             pushes: self.pushes(profile, &body.value),
             boost: None,
             dash: None,
+            approach: None,
             blast: 0.0,
             scores,
         };
@@ -398,7 +442,7 @@ impl<'a> Profiles<'a> {
         }
         bot.boost = boosts::read(&abilities, profile, &bot, side);
         bot.dash = dashes::read(abilities, profile, &bot);
-        let shooting = shoots.then_some(SHOOTING);
+        let shooting = self.shoots(profile, &body.value).then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let abilities = split_names(body.value.text("AbilityProfileNames")).len();
         let converted = [bot.boost.is_some(), bot.dash.is_some(), fuse.is_some()];
@@ -412,6 +456,20 @@ impl<'a> Profiles<'a> {
         }
         let bot = bot.with(&teams);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
+    }
+
+    /// Tells whether a bot with this character ever shoots one of its weapons. Each weapon has its own
+    /// way to aim, and a bot only shoots while it aims closer to the player than at the angle of that.
+    fn shoots(&self, bot: &Settings, body: &Settings) -> bool {
+        let ways = bot.text("AimingProfileNames").split(';');
+        let weapons = body.text("WeaponProfileNames").split(';');
+        let weapons = weapons.zip(ways.chain(std::iter::repeat("")));
+        let mut ways = weapons.filter(|(weapon, _)| !weapon.is_empty());
+        bot.flag("UseWeapons")
+            && ways.any(|(_, way)| {
+                let way = AIM.read(self.section(&AIM, way));
+                way.number("ShootFov").is_some_and(|angle| angle > 0.0)
+            })
     }
 
     /// Reads the melee abilities of a bot with this character that push others.
@@ -438,6 +496,44 @@ impl<'a> Profiles<'a> {
         });
         let abilities = abilities.map(|(name, _)| self.find(&DASH, name, &bot.sources));
         abilities.collect()
+    }
+
+    /// Lets the bots of a scenario fly that do so until they die. That depends on their distance from
+    /// the player, who must stay in one place.
+    pub fn add_flights(&self, scenario: &mut Scenario) {
+        let player = scenario.player.as_ref();
+        let player = player.map(|player| &player.value.character);
+        let Some(player) = player.filter(|player| player.movement.speed == 0.0) else {
+            return;
+        };
+        let map = scenario.geometry.as_ref().map(|map| &map.value);
+        for kind in &mut scenario.bots.value.kinds {
+            let distance = map.and_then(|map| map.distances(&kind.name));
+            let (Some(distance), Some(bot)) = (distance, &kind.profile) else {
+                continue;
+            };
+            let contact = bot.value.character.hitbox.radius + player.hitbox.radius;
+            if let Some(flight) = self.flight(&kind.name, &bot.value, [distance.mean(), contact]) {
+                kind.profile = kind.profile.take().map(|bot| fly(bot, flight));
+            }
+        }
+    }
+
+    /// Reads the flight of a bot from a distance to the player, whom it touches at another one.
+    fn flight(&self, name: &str, bot: &Bot, distances: [f64; 2]) -> Option<Sourced<Journey>> {
+        let found = self.find(&BOT, name, &[]);
+        let body = self.body(found.value.text("CharacterProfile"), &found.sources);
+        let weapons = split_names(body.value.text("WeaponProfileNames"));
+        let weapon = weapons.first().filter(|_| found.value.flag("UseWeapons"));
+        let means = Means {
+            moves: self.movement_abilities(&found, &body.value),
+            guns: self.guns(&found, &body.value),
+            weapon: weapon.map(|name| self.find(&WEAPON, name, &body.sources)),
+        };
+        let abilities = split_names(body.value.text("AbilityProfileNames")).len();
+        let is_whole = means.moves.len() + means.guns.len() == abilities;
+        let flight = flights::read(means, &found.value, &bot.character, distances);
+        flight.filter(|_| is_whole)
     }
 
     /// Reads the abilities of a bot with this character that shoot a weapon, each with that weapon.

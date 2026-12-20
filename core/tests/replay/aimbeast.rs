@@ -11,6 +11,7 @@ use aimport_core::games::aimbeast::schema::{
 };
 use aimport_core::games::{FileName, FindFile};
 
+use super::growth::Growth;
 use super::shapes::block;
 use super::space::{Turn, Vector};
 use super::tries;
@@ -292,6 +293,8 @@ fn target(
         hovers: gravity == 0.0
             && (!bot.flag("EnableBotMovement?") || bot.number("AirControl", 1.0) == 0.0),
         dashes: blink(bot).into_iter().collect(),
+        contact: 0.0,
+        growth: Growth::read(bot),
         climber: None,
         half: 0.0,
         shoves: Vec::new(),

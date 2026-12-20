@@ -268,6 +268,40 @@ impl Character {
     }
 }
 
+/// A flight along the line from a bot to the eyes of the player.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Approach {
+    /// Distance from the player at which it starts. Different places have their mean.
+    pub start: f64,
+    /// Its parts, one after the other.
+    pub legs: Vec<Leg>,
+}
+
+/// A part of a flight with a steady speed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Leg {
+    /// How long it takes.
+    pub time: f64,
+    /// Speed towards the player. Below 0, it leads away.
+    pub speed: f64,
+}
+
+impl Approach {
+    /// Returns how long the flight takes.
+    pub fn time(&self) -> f64 {
+        self.legs.iter().map(|leg| leg.time).sum()
+    }
+
+    /// Returns the distance from the player a time after the start.
+    pub fn distance(&self, time: f64) -> f64 {
+        let way = |(left, way): (f64, f64), leg: &Leg| {
+            let time = leg.time.min(left);
+            (left - time, way + time * leg.speed)
+        };
+        self.start - self.legs.iter().fold((time, 0.0), way).1
+    }
+}
+
 /// A bot.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Bot {
@@ -294,6 +328,8 @@ pub struct Bot {
     pub boost: Option<Sourced<Boost>>,
     /// How the bot dashes again and again, if it does.
     pub dash: Option<Sourced<Dash>>,
+    /// Its flight at the player, if it makes one. The bot dies by itself at the end of it.
+    pub approach: Option<Approach>,
     /// Damage that the player takes when the bot loses its last health by itself.
     pub blast: f64,
     /// Whether the bot gives points.

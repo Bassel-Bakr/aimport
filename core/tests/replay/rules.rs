@@ -103,6 +103,9 @@ pub const BLAST: &str = "explosions hurt others in another way";
 /// Name of the difference in how hard a hit of a projectile pushes.
 pub const PUSH: &str = "a hit pushes a bot in another way";
 
+/// Reason for a bot that does not fly at the player.
+const GROWS: &str = "an Aimbeast bot cannot fly at the eyes, so it grows like one that does";
+
 /// Name of the difference in the dashes of a bot.
 pub const DASH: &str = "a bot dashes in another way";
 
@@ -360,7 +363,7 @@ fn judge_targets(before: &World, after: &World) -> Vec<Finding> {
         }
         for other in others {
             found.extend(judge_target(target, other));
-            found.extend(judge_dashes(target, other));
+            found.extend(judge_dashes(target, other, before));
             found.extend(judge_climb(target, other, before));
         }
     }
@@ -409,8 +412,9 @@ fn judge_target(target: &Target, other: &Target) -> Vec<Finding> {
 
 /// Compares the dashes of a bot. Those of KovaaKs can have several, and the fastest one over time
 /// counts. If some lead ahead and others back, the distance to the player decides between them, so
-/// none counts. One that Aimbeast draws a direction for leads along the movement.
-fn judge_dashes(target: &Target, other: &Target) -> Option<Finding> {
+/// none counts. One that Aimbeast draws a direction for leads along the movement. One that leads to the
+/// player until the bot dies there may become a growth instead.
+fn judge_dashes(target: &Target, other: &Target, before: &World) -> Option<Finding> {
     let leads = |heading| target.dashes.iter().any(|it| it.heading == heading);
     let is_both = leads(Heading::Ahead) && leads(Heading::Back);
     let pace = |dash: &&Dash| dash.way / dash.pause;
@@ -420,6 +424,13 @@ fn judge_dashes(target: &Target, other: &Target) -> Option<Finding> {
     let reason = match (best, new) {
         (None, None) => return None,
         (Some(_), None) if is_both => Some("an Aimbeast bot cannot choose by the distance"),
+        (Some(old), None) if old.heading == Heading::Ahead => {
+            let growth = other.growth.zip(mean_distance(target, before));
+            let is_same = growth.is_some_and(|(growth, distance)| {
+                growth.looks_like(old, [distance, target.contact])
+            });
+            is_same.then_some(GROWS)
+        }
         (Some(old), Some(new)) if !is_both && is_same_dash(old, new) => match target.dashes[..] {
             [_] => return None,
             _ => Some("an Aimbeast bot only has one way to dash"),
@@ -436,6 +447,22 @@ fn judge_dashes(target: &Target, other: &Target) -> Option<Finding> {
         reason,
         detail: format!("{}: {new:?} instead of {:?}", target.name, target.dashes),
     })
+}
+
+/// Returns the middle between the shortest and the longest distance from the player to where a target
+/// appears.
+fn mean_distance(target: &Target, world: &World) -> Option<f64> {
+    let starts = world.starts.iter();
+    let places = |start: &Person| {
+        target
+            .places
+            .iter()
+            .map(|it| length(sub(it.middle, start.middle)))
+            .collect::<Vec<_>>()
+    };
+    let mut distances: Vec<_> = starts.flat_map(places).collect();
+    distances.sort_by(f64::total_cmp);
+    Some((distances.first()? + distances.last()?) / 2.0)
 }
 
 /// Compares how a bot leaves the floor, if it pushes itself up in KovaaKs. One that others push, too,

@@ -1,0 +1,39 @@
+[
+  {
+    "keys": [
+      ["Name", ""],
+      ["ShootFov", "15"]
+    ]
+  },
+  {
+    "keys": [
+      ["MinReactionTime", ""],
+      ["MaxReactionTime", ""],
+      ["MinSelfMovementCorrectionTime", ""],
+      ["MaxSelfMovementCorrectionTime", ""],
+      ["FlickFov", ""],
+      ["FlickSpeed", ""],
+      ["FlickError", ""],
+      ["TrackSpeed", ""],
+      ["TrackError", ""],
+      ["MaxTurnAngleFromPadCenter", ""],
+      ["MinReCenterTime", ""],
+      ["MaxReCenterTime", ""],
+      ["OptimalAimFov", ""],
+      ["OuterAimPenalty", ""],
+      ["MaxError", ""],
+      ["VerticalAimOffset", ""],
+      ["MaxTolerableSpread", ""],
+      ["MinTolerableSpread", ""],
+      ["TolerableSpreadDist", ""],
+      ["MaxSpreadDistFactor", ""],
+      ["AimingStyle", ""],
+      ["ScanSpeedMultiplier", ""],
+      ["MaxSeekPitch", ""],
+      ["MaxSeekYaw", ""],
+      ["AimingSpeed", ""],
+      ["MinShootDelay", ""],
+      ["MaxShootDelay", ""]
+    ]
+  }
+]

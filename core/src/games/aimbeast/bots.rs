@@ -25,6 +25,7 @@ use hits::Hits;
 use pushes::{Effect, Pushes};
 
 mod blinks;
+mod growth;
 mod hits;
 pub(super) mod knockback;
 mod leaps;
@@ -333,6 +334,10 @@ fn write_bot(
     records.extend(leap.map_or(Vec::new(), |(boost, along)| {
         leaps::records(boost, along, character)
     }));
+    if let Some(approach) = &bot.value.approach {
+        records.extend(growth::records(approach));
+        reasons.push(growth::IN_PLACE);
+    }
     let dash = bot.value.dash.as_ref();
     records.extend(dash.map_or(Vec::new(), |dash| blinks::records(&dash.value)));
     if !bot.value.scores {

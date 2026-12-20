@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::flights::Climber;
+use super::growth::Growth;
 use super::habits::Stage;
 use super::space::{Body, Turn, Vector, add, sub};
 
@@ -99,6 +100,10 @@ pub struct Target {
     pub hovers: bool,
     /// All dashes that it makes again and again.
     pub dashes: Vec<Dash>,
+    /// How far its middle is from that of the player when it touches the player at the same height.
+    pub contact: f64,
+    /// How it changes its size, if it does.
+    pub growth: Option<Growth>,
     /// What moves it up and down, if something pulls it down.
     pub climber: Option<Climber>,
     /// Half of its height.
