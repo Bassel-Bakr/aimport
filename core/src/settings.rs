@@ -106,7 +106,7 @@ fn show(key: &str, value: &str) -> String {
 
 /// A key. Those that only differ in case are the same.
 #[derive(Debug, Clone, Copy)]
-struct Key<'a>(&'a str);
+pub(crate) struct Key<'a>(pub &'a str);
 
 impl PartialEq for Key<'_> {
     /// Compares them without their case.
@@ -147,7 +147,7 @@ impl Numbers {
 }
 
 /// Tells for each setting whether no later one has the same key.
-fn are_last(pairs: &[(String, String)]) -> Vec<bool> {
+fn are_last(pairs: &[(&str, &str)]) -> Vec<bool> {
     let mut later = HashSet::with_capacity(pairs.len());
     let keys = pairs.iter().rev().map(|(key, _)| Key(key));
     let mut last: Vec<_> = keys.map(|key| later.insert(key)).collect();
@@ -156,18 +156,18 @@ fn are_last(pairs: &[(String, String)]) -> Vec<bool> {
 }
 
 /// The settings of a scenario, or of one block of it. Keys may differ in case.
-pub(crate) struct Settings {
+pub(crate) struct Settings<'a> {
     /// Each key and value, without the unusable ones.
-    pairs: Vec<(String, String)>,
+    pairs: Vec<(&'a str, &'a str)>,
     /// Settings with a bad number. They count as missing.
-    unusable: Vec<(String, String)>,
+    unusable: Vec<(&'a str, &'a str)>,
     /// Every known setting. It is empty for a block that is not reported.
     groups: &'static [Group],
 }
 
-impl Settings {
+impl<'a> Settings<'a> {
     /// Collects settings. Only the last one of repeated keys counts.
-    pub fn new(all: Vec<(String, String)>, groups: &'static [Group], numbers: &Numbers) -> Self {
+    pub fn new(all: Vec<(&'a str, &'a str)>, groups: &'static [Group], numbers: &Numbers) -> Self {
         let last = are_last(&all);
         let pairs = all.into_iter().zip(last).filter(|(_, is_last)| *is_last);
         let pairs = pairs.map(|(pair, _)| pair);
@@ -180,11 +180,11 @@ impl Settings {
     }
 
     /// Returns the value of a key that is set.
-    pub fn get(&self, key: &str) -> Option<&str> {
+    pub fn get(&self, key: &str) -> Option<&'a str> {
         let mut pairs = self.pairs.iter();
         pairs
             .find(|(found, _)| found.eq_ignore_ascii_case(key))
-            .map(|(_, value)| value.as_str())
+            .map(|(_, value)| *value)
     }
 
     /// Returns the default of a known setting.
@@ -196,7 +196,7 @@ impl Settings {
     }
 
     /// Returns the value of a key or its default.
-    pub fn text(&self, key: &str) -> &str {
+    pub fn text(&self, key: &str) -> &'a str {
         self.get(key).or(self.default_of(key)).unwrap_or_default()
     }
 

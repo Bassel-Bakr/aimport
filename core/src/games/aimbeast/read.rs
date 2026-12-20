@@ -144,7 +144,9 @@ pub(super) fn read(
     find_file: FindFile,
 ) -> Result<(Scenario, Report), MissingKey> {
     let records = scenario.records.iter();
-    let pairs = records.map(|record| (record.name.to_string(), text_of(&record.value)));
+    let texts = records.map(|record| (record.name.to_string(), text_of(&record.value)));
+    let texts: Vec<_> = texts.collect();
+    let pairs = texts.iter().map(|(key, value)| (&**key, &**value));
     let source = Source {
         scenario,
         settings: Settings::new(pairs.collect(), &GROUPS, &Numbers::new(NUMBERS)),
@@ -159,7 +161,7 @@ struct Source<'a> {
     /// The whole scenario.
     scenario: &'a format::SaveObject,
     /// Every record as text.
-    settings: Settings,
+    settings: Settings<'a>,
 }
 
 impl Source<'_> {

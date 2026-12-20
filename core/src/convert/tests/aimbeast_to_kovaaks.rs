@@ -49,11 +49,17 @@ pub(super) fn encode(class: &Class, records: Vec<Named>) -> Vec<u8> {
     file.expect("memory does not fail")
 }
 
+/// Parses a new file, whose text stays in memory until the end of the tests.
+fn parse(content: Vec<u8>) -> Document<'static> {
+    let text = String::from_utf8(content).expect("the new file is UTF-8");
+    Document::parse(text.leak()).expect("the new file is valid")
+}
+
 /// Converts records with other files, or returns the error as text.
 pub(super) fn try_convert(
     records: Vec<Named>,
     find_file: FindFile,
-) -> Result<(Document, Report), String> {
+) -> Result<(Document<'static>, Report), String> {
     let file = encode(&SCENARIO, records);
     let result = crate::convert::convert(
         &Aimbeast,
@@ -65,19 +71,17 @@ pub(super) fn try_convert(
         Effort::Quick,
     );
     let (new, report) = result.map_err(|error| error.to_string())?;
-    let content = String::from_utf8(new.content).expect("the new file is UTF-8");
-    let document = Document::parse(&content).expect("the new file is valid");
-    Ok((document, report))
+    Ok((parse(new.content), report))
 }
 
 /// Converts records together with the needed ones, which they replace.
-fn convert(changes: &[Named]) -> (Document, Report) {
+fn convert(changes: &[Named]) -> (Document<'static>, Report) {
     convert_with(changes, &find_nothing)
 }
 
 /// Converts records with other files, together with the needed ones, which they
 /// replace.
-pub(super) fn convert_with(changes: &[Named], find_file: FindFile) -> (Document, Report) {
+pub(super) fn convert_with(changes: &[Named], find_file: FindFile) -> (Document<'static>, Report) {
     let mut records = needed();
     records.retain(|(name, _)| !changes.iter().any(|(changed, _)| changed == name));
     records.extend_from_slice(changes);
@@ -88,7 +92,7 @@ pub(super) fn convert_with(changes: &[Named], find_file: FindFile) -> (Document,
 pub(super) fn value<'a>(document: &'a Document, name: &str) -> &'a str {
     let mut settings = document.top.iter();
     let found = settings.find_map(|line| match line {
-        Line::Pair { key, value } if key == name => Some(value.as_str()),
+        Line::Pair { key, value } if key == name => Some(value.as_ref()),
         _ => None,
     });
     found.expect("the setting exists")
@@ -151,11 +155,7 @@ fn the_name_is_the_one_given() {
             Effort::Quick,
         );
         let (new, report) = result.expect("the needed records are there");
-        let content = String::from_utf8(new.content).expect("the new file is UTF-8");
-        (
-            Document::parse(&content).expect("the new file is valid"),
-            report,
-        )
+        (parse(new.content), report)
     };
     let (document, report) = run("GRIDSHOT 3X3 ");
     assert_eq!(value(&document, "Name"), "GRIDSHOT 3X3 ");

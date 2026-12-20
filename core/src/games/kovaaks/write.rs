@@ -119,7 +119,7 @@ const HEADER: [(&str, &str); 90] = [
 ];
 
 /// Writes a scenario and reports what each value became.
-pub(super) fn write(model: &Scenario, report: &mut Report) -> Document {
+pub(super) fn write(model: &Scenario, report: &mut Report) -> Document<'static> {
     let mut writer = Writer {
         header: HEADER.map(|(key, value)| (key, value.to_owned())),
         report,
@@ -133,13 +133,13 @@ pub(super) fn write(model: &Scenario, report: &mut Report) -> Document {
     let bots = writer.write_bots(model, &player.value, &mut sections);
     let map = writer.write_map(model, &player.value, &bots);
     let pairs = writer.header.into_iter().map(|(key, value)| Line::Pair {
-        key: key.to_owned(),
-        value,
+        key: key.into(),
+        value: value.into(),
     });
     Document {
-        top: pairs.chain([Line::Other(String::new())]).collect(),
+        top: pairs.chain([Line::Other("".into())]).collect(),
         sections: sections.into_sections(),
-        map: Map::Json(map),
+        map: Map::Json(map.into()),
     }
 }
 

@@ -162,7 +162,7 @@ mod tests {
         let rotations = sections.into_sections().into_iter().flat_map(|section| {
             let lines = section.lines.into_iter();
             lines.filter_map(|line| match line {
-                Line::Pair { key, value } if key == "ProfileNames" => Some(value),
+                Line::Pair { key, value } if key == "ProfileNames" => Some(value.into_owned()),
                 _ => None,
             })
         });

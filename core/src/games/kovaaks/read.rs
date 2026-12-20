@@ -61,7 +61,7 @@ pub(super) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     let source = Source {
         profiles: Profiles::new(&document.sections),
         top: Settings::new(
-            pairs(&document.top, |_| true),
+            pairs(&document.top).collect(),
             &GROUPS,
             &Numbers::new(NUMBERS),
         ),
@@ -82,7 +82,7 @@ struct Source<'a> {
     /// The profile sections.
     profiles: Profiles<'a>,
     /// Top-level settings.
-    top: Settings,
+    top: Settings<'a>,
 }
 
 impl Source<'_> {

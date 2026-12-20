@@ -36,21 +36,25 @@ impl Row<'_> {
     }
 
     /// Builds a section with some settings, and one for each column with its name.
-    pub(super) fn section(&self, kind: &Kind, others: &[(&str, &str)]) -> Section {
+    pub(super) fn section<'a>(&'a self, kind: &Kind, others: &[(&'a str, &'a str)]) -> Section<'a> {
         let lines = self.named_cells().chain(others.iter().copied());
         let lines = lines.map(|(key, value)| Line::Pair {
-            key: key.to_owned(),
-            value: value.to_owned(),
+            key: key.into(),
+            value: value.into(),
         });
         Section {
-            name: kind.name.to_owned(),
+            name: kind.name.into(),
             lines: lines.collect(),
         }
     }
 
-    /// Reads such a section.
-    pub(super) fn settings(&self, kind: &'static Kind, others: &[(&str, &str)]) -> Settings {
-        kind.read(Some(&self.section(kind, others)))
+    /// Reads the settings of such a section.
+    pub(super) fn settings<'a>(
+        &'a self,
+        kind: &'static Kind,
+        others: &[(&'a str, &'a str)],
+    ) -> Settings<'a> {
+        kind.settings(self.named_cells().chain(others.iter().copied()))
     }
 }
 

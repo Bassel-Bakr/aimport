@@ -4,12 +4,14 @@
 //! [`Document::parse`] splits the text. Writing is the [`Document`]'s `Display`
 //! text, stored as UTF-8 without a byte order mark.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fmt;
 
 use serde_json::value::RawValue;
 
 use crate::problem::{Location, Problem};
+use crate::settings::Key;
 
 /// Byte order mark of a UTF-8 file.
 const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";
@@ -71,22 +73,21 @@ impl fmt::Display for Encoding {
 }
 
 /// Extracts the scenario text from a `.sce` file's bytes.
-pub fn decode_text(file: &[u8]) -> Result<(Encoding, String), Problem> {
+pub fn decode_text(file: &[u8]) -> Result<(Encoding, Cow<'_, str>), Problem> {
     if let Some(text) = file.strip_prefix(UTF8_BOM) {
-        Ok((Encoding::Utf8Bom, decode_utf8(text, UTF8_BOM.len())?))
+        Ok((Encoding::Utf8Bom, decode_utf8(text, UTF8_BOM.len())?.into()))
     } else if let Some(units) = file.strip_prefix(UTF16_LE_BOM) {
-        Ok((Encoding::Utf16Le, decode_utf16(units)?))
+        Ok((Encoding::Utf16Le, decode_utf16(units)?.into()))
     } else if let Some(wrapped) = file.strip_prefix(WRAPPER_MAGIC) {
-        Ok((Encoding::Wrapped, decode_wrapped(wrapped)?))
+        Ok((Encoding::Wrapped, decode_wrapped(wrapped)?.into()))
     } else {
-        Ok((Encoding::Utf8, decode_utf8(file, 0)?))
+        Ok((Encoding::Utf8, decode_utf8(file, 0)?.into()))
     }
 }
 
 /// Decodes UTF-8 bytes that start at file offset `start`.
-fn decode_utf8(bytes: &[u8], start: usize) -> Result<String, Problem> {
+fn decode_utf8(bytes: &[u8], start: usize) -> Result<&str, Problem> {
     str::from_utf8(bytes)
-        .map(str::to_owned)
         .map_err(|error| file_problem(start + error.valid_up_to(), "the text is not valid UTF-8"))
 }
 
@@ -109,7 +110,7 @@ fn decode_utf16(bytes: &[u8]) -> Result<String, Problem> {
 }
 
 /// Decodes the text of a binary-wrapped file from the bytes after the magic.
-fn decode_wrapped(bytes: &[u8]) -> Result<String, Problem> {
+fn decode_wrapped(bytes: &[u8]) -> Result<&str, Problem> {
     let length_offset = WRAPPER_MAGIC.len();
     let (length, rest) = bytes
         .split_first_chunk::<4>()
@@ -143,20 +144,21 @@ fn line_problem(number: usize, message: impl Into<String>) -> Problem {
     Problem::new(Location::Line(number), message)
 }
 
-/// A parsed `.sce` file. It keeps every line in order, so nothing is lost.
+/// A parsed `.sce` file. It keeps every line in order, so nothing is lost. All that was read points
+/// into the text of the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Document {
+pub struct Document<'a> {
     /// Lines before the first section: the scenario's own settings.
-    pub top: Vec<Line>,
+    pub top: Vec<Line<'a>>,
     /// Profile sections in file order.
-    pub sections: Vec<Section>,
+    pub sections: Vec<Section<'a>>,
     /// Content of the final `[Map Data]` section.
-    pub map: Map,
+    pub map: Map<'a>,
 }
 
-impl Document {
+impl<'a> Document<'a> {
     /// Parses decoded `.sce` text. Lines may end in CRLF or LF.
-    pub fn parse(text: &str) -> Result<Self, Problem> {
+    pub fn parse(text: &'a str) -> Result<Self, Problem> {
         let mut top = Vec::new();
         let mut sections: Vec<Section> = Vec::new();
         let mut rest = text;
@@ -170,7 +172,7 @@ impl Document {
                     return Ok(Self { top, sections, map });
                 }
                 Some(name) => sections.push(Section {
-                    name: name.to_owned(),
+                    name: name.into(),
                     lines: Vec::new(),
                 }),
                 None => sections
@@ -193,7 +195,7 @@ impl Document {
         let mut warnings = block_warnings(&self.top, 1);
         let mut header = self.top.len() + 1;
         for section in &self.sections {
-            if !PROFILE_SECTIONS.contains(&section.name.as_str()) {
+            if !PROFILE_SECTIONS.contains(&section.name.as_ref()) {
                 warnings.push(line_problem(
                     header,
                     format!("unknown section [{}]", section.name),
@@ -206,7 +208,7 @@ impl Document {
     }
 }
 
-impl fmt::Display for Document {
+impl fmt::Display for Document<'_> {
     /// Writes the `.sce` text with CRLF line endings, as the game does.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write_lines(f, &self.top)?;
@@ -248,7 +250,7 @@ fn block_warnings(lines: &[Line], first: usize) -> Vec<Problem> {
                     let message = format!("the block starts with {key:?} instead of \"Name\"");
                     warnings.push(line_problem(number, message));
                 }
-                if !keys.insert(key.to_ascii_lowercase()) {
+                if !keys.insert(Key(key)) {
                     warnings.push(line_problem(number, format!("repeated key {key:?}")));
                 }
             }
@@ -263,41 +265,41 @@ fn block_warnings(lines: &[Line], first: usize) -> Vec<Problem> {
 
 /// A named block of settings, such as one `[Bot Profile]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Section {
+pub struct Section<'a> {
     /// Section name without its brackets.
-    pub name: String,
+    pub name: Cow<'a, str>,
     /// Lines after the header, up to the next one.
-    pub lines: Vec<Line>,
+    pub lines: Vec<Line<'a>>,
 }
 
 /// One line before `[Map Data]` that is not a section header.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Line {
+pub enum Line<'a> {
     /// A `Key=Value` line, split at its first `=`.
     Pair {
         /// Text before the `=`.
-        key: String,
+        key: Cow<'a, str>,
         /// Text after the `=`, with its spaces.
-        value: String,
+        value: Cow<'a, str>,
     },
     /// A line without `=`: blank, a comment or a malformed setting.
-    Other(String),
+    Other(Cow<'a, str>),
 }
 
-impl Line {
+impl<'a> Line<'a> {
     /// Splits a line without its line ending.
-    fn parse(line: &str) -> Self {
+    fn parse(line: &'a str) -> Self {
         match line.split_once('=') {
             Some((key, value)) => Self::Pair {
-                key: key.to_owned(),
-                value: value.to_owned(),
+                key: key.into(),
+                value: value.into(),
             },
-            None => Self::Other(line.to_owned()),
+            None => Self::Other(line.into()),
         }
     }
 }
 
-impl fmt::Display for Line {
+impl fmt::Display for Line<'_> {
     /// Writes the line as it was read, without a line ending.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -309,23 +311,23 @@ impl fmt::Display for Line {
 
 /// Map geometry, kept as the exact text after the `[Map Data]` line.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Map {
+pub enum Map<'a> {
     /// One JSON object.
-    Json(String),
+    Json(Cow<'a, str>),
     /// A Reflex Arena text map.
-    Reflex(String),
+    Reflex(Cow<'a, str>),
 }
 
-impl Map {
+impl<'a> Map<'a> {
     /// Recognizes the map text that starts at line `first`, and checks that a
     /// JSON map is complete. The Reflex format has no end marker to check.
-    fn parse(text: &str, first: usize) -> Result<Self, Problem> {
+    fn parse(text: &'a str, first: usize) -> Result<Self, Problem> {
         let start = text.trim_start();
         if start.starts_with('{') {
             check_json(text, first)?;
-            Ok(Self::Json(text.to_owned()))
+            Ok(Self::Json(text.into()))
         } else if start.starts_with("reflex map") {
-            Ok(Self::Reflex(text.to_owned()))
+            Ok(Self::Reflex(text.into()))
         } else {
             let message = "the map is neither a JSON object nor a Reflex map";
             Err(line_problem(first, message))
@@ -382,20 +384,21 @@ mod tests {
     fn lines_are_split_like_in_the_game() {
         Table::read("section_lines").check(&[], 0, |row| {
             let [key, value] = ["key", "value"].map(|column| row.quoted(column));
-            compare_equal(Line::parse(&row.quoted("line")), Line::Pair { key, value })
+            let expected = pair(&key, &value);
+            compare_equal(Line::parse(&row.quoted("line")), expected)
         });
     }
 
     /// Parses text that must be valid.
-    fn parse(text: &str) -> Document {
+    fn parse(text: &str) -> Document<'_> {
         Document::parse(text).expect("the text is valid")
     }
 
     /// Builds a `Key=Value` line.
-    fn pair(key: &str, value: &str) -> Line {
+    fn pair<'a>(key: &'a str, value: &'a str) -> Line<'a> {
         Line::Pair {
-            key: key.to_owned(),
-            value: value.to_owned(),
+            key: key.into(),
+            value: value.into(),
         }
     }
 
@@ -441,21 +444,21 @@ mod tests {
                 pair("Description", "30% smaller \r"),
                 pair("Mystery", "a=b"),
                 pair("Mystery", ""),
-                Line::Other(String::new()),
+                Line::Other("".into()),
             ]
         );
-        let names: Vec<_> = document.sections.iter().map(|s| s.name.as_str()).collect();
+        let names: Vec<_> = document.sections.iter().map(|s| s.name.as_ref()).collect();
         assert_eq!(names, ["Bot Profile", "Bot Profile"]);
         assert_eq!(
             document.sections[0].lines,
             [
                 pair("Name", "Angry Mosquito "),
-                Line::Other("// Note: a comment".to_owned()),
+                Line::Other("// Note: a comment".into()),
             ]
         );
         assert_eq!(
             document.map,
-            Map::Json("{\r\n \"objects\": []\r\n}\r\n".to_owned())
+            Map::Json("{\r\n \"objects\": []\r\n}\r\n".into())
         );
     }
 
@@ -479,16 +482,20 @@ mod tests {
         assert_eq!(parse(&written), document);
     }
 
+    /// Decodes a file that must be valid.
+    fn decode(file: &[u8]) -> (Encoding, Cow<'_, str>) {
+        decode_text(file).expect("the file is valid")
+    }
+
     /// Every stored form decodes to the same text.
     #[test]
     fn decode_handles_every_encoding() {
         let text = "Name=Zażółć 🎯";
         let with_bom = [UTF8_BOM, text.as_bytes()].concat();
-        let decoded = |file: &[u8]| decode_text(file).expect("the file is valid");
-        assert_eq!(decoded(text.as_bytes()), (Encoding::Utf8, text.to_owned()));
-        assert_eq!(decoded(&with_bom), (Encoding::Utf8Bom, text.to_owned()));
-        assert_eq!(decoded(&utf16(text)), (Encoding::Utf16Le, text.to_owned()));
-        assert_eq!(decoded(&wrap(text)), (Encoding::Wrapped, text.to_owned()));
+        assert_eq!(decode(text.as_bytes()), (Encoding::Utf8, text.into()));
+        assert_eq!(decode(&with_bom), (Encoding::Utf8Bom, text.into()));
+        assert_eq!(decode(&utf16(text)), (Encoding::Utf16Le, text.into()));
+        assert_eq!(decode(&wrap(text)), (Encoding::Wrapped, text.into()));
     }
 
     /// Undecodable bytes are reported at their offset in the file.

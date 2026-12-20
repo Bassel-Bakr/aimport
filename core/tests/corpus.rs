@@ -4,6 +4,7 @@
 //!
 //! Run with `cargo test --package aimport-core --test corpus -- --ignored --nocapture`.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
@@ -350,15 +351,20 @@ fn check_report(settings: &BTreeSet<String>, report: &Report) -> Result<(), Stri
     }
 }
 
-/// Parses a `.sce` file that is known to be valid.
-fn parse_sce(file: &[u8]) -> Document {
-    let (_, text) = decode_text(file).expect("the file is valid");
-    Document::parse(&text).expect("the file is valid")
+/// Returns the text of a `.sce` file that is known to be valid.
+fn read_sce(file: &[u8]) -> Cow<'_, str> {
+    decode_text(file).expect("the file is valid").1
+}
+
+/// Parses the text of such a file.
+fn parse_sce(text: &str) -> Document<'_> {
+    Document::parse(text).expect("the file is valid")
 }
 
 /// Lists the keys of the top-level settings and the kinds of sections.
 fn list_sce_settings(file: &[u8]) -> BTreeSet<String> {
-    let document = parse_sce(file);
+    let text = read_sce(file);
+    let document = parse_sce(&text);
     let sections = document.sections.iter();
     let kinds = sections.map(|section| format!("[{}]", section.name));
     let keys = describe_sce_schema(file).into_iter();
@@ -368,9 +374,10 @@ fn list_sce_settings(file: &[u8]) -> BTreeSet<String> {
 
 /// Lists the keys of the top-level settings in their order.
 fn describe_sce_schema(file: &[u8]) -> Vec<String> {
-    let lines = parse_sce(file).top.into_iter();
+    let text = read_sce(file);
+    let lines = parse_sce(&text).top.into_iter();
     let keys = lines.filter_map(|line| match line {
-        Line::Pair { key, .. } => Some(key),
+        Line::Pair { key, .. } => Some(key.into_owned()),
         Line::Other(_) => None,
     });
     keys.collect()
@@ -389,7 +396,8 @@ fn parts<'a>(lines: &'a [Line], key: &str) -> Vec<&'a str> {
 /// sections are needed, and that the map has room for everyone. It returns what is
 /// worth counting.
 fn check_kovaaks_profiles(new: &NewScenario) -> Result<BTreeSet<String>, String> {
-    let document = parse_sce(&new.content);
+    let text = read_sce(&new.content);
+    let document = parse_sce(&text);
     let top = parts(&document.top, "BotCharacters").into_iter();
     let mut needed: BTreeSet<String> = top
         .map(|file| match file.rsplit_once('.') {
@@ -409,7 +417,7 @@ fn check_kovaaks_profiles(new: &NewScenario) -> Result<BTreeSet<String>, String>
         add(&mut needed, "Character Profile", &document.top, key);
     }
     for Section { name, lines } in &document.sections {
-        match name.as_str() {
+        match name.as_ref() {
             "Bot Profile" => {
                 add(&mut needed, "Character Profile", lines, "CharacterProfile");
                 add(&mut needed, "Dodge Profile", lines, "DodgeProfileNames");

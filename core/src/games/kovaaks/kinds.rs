@@ -59,10 +59,18 @@ impl Kind {
     }
 
     /// Reads the settings of a section. Without one, all are at their defaults.
-    pub fn read(&'static self, section: Option<&Section>) -> Settings {
+    pub fn read<'a>(&'static self, section: Option<&'a Section>) -> Settings<'a> {
         let lines = section.map_or(&[][..], |section| &section.lines);
-        let pairs = pairs(lines, |key| !is_numbered(key));
-        Settings::new(pairs, &self.groups, &self.numbers)
+        self.settings(pairs(lines))
+    }
+
+    /// Takes the keys and values of a section.
+    pub fn settings<'a>(
+        &'static self,
+        pairs: impl Iterator<Item = (&'a str, &'a str)>,
+    ) -> Settings<'a> {
+        let pairs = pairs.filter(|(key, _)| !is_numbered(key));
+        Settings::new(pairs.collect(), &self.groups, &self.numbers)
     }
 }
 
@@ -75,13 +83,12 @@ fn lowest(key: &str) -> f64 {
     }
 }
 
-/// Returns the keys and values of a block, without those whose key does not count.
-pub(super) fn pairs(lines: &[Line], counts: impl Fn(&str) -> bool) -> Vec<(String, String)> {
-    let pairs = lines.iter().filter_map(|line| match line {
-        Line::Pair { key, value } if counts(key) => Some((key.clone(), value.clone())),
-        _ => None,
-    });
-    pairs.collect()
+/// Returns the keys and values of a block.
+pub(super) fn pairs<'a>(lines: &'a [Line]) -> impl Iterator<Item = (&'a str, &'a str)> {
+    lines.iter().filter_map(|line| match line {
+        Line::Pair { key, value } => Some((key.as_ref(), value.as_ref())),
+        Line::Other(_) => None,
+    })
 }
 
 /// Tells whether a key is for one shot or bullet, such as `PSR12`. Another

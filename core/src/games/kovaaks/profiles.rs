@@ -90,10 +90,10 @@ pub(super) fn vector(text: &str) -> Point {
 }
 
 /// Returns the name of a section.
-fn section_name(section: &Section) -> &str {
+fn section_name<'a>(section: &'a Section) -> &'a str {
     let mut lines = section.lines.iter().rev();
     let name = lines.find_map(|line| match line {
-        Line::Pair { key, value } if key.eq_ignore_ascii_case("Name") => Some(value.as_str()),
+        Line::Pair { key, value } if key.eq_ignore_ascii_case("Name") => Some(value.as_ref()),
         _ => None,
     });
     name.unwrap_or_default()
@@ -111,18 +111,18 @@ fn show(kind: &str, section: &Section) -> String {
 /// The profile sections of a scenario.
 pub(super) struct Profiles<'a> {
     /// All sections in their order.
-    sections: &'a [Section],
+    sections: &'a [Section<'a>],
 }
 
 impl<'a> Profiles<'a> {
     /// Takes the sections of a file.
-    pub fn new(sections: &'a [Section]) -> Self {
+    pub fn new(sections: &'a [Section<'a>]) -> Self {
         Self { sections }
     }
 
     /// Finds a profile. An exact match of the name wins over one that only
     /// differs in case.
-    pub fn section(&self, kind: &Kind, name: &str) -> Option<&'a Section> {
+    pub fn section(&self, kind: &Kind, name: &str) -> Option<&'a Section<'a>> {
         let sections = self.sections.iter();
         let mut sections = sections.filter(|section| section.name == kind.name);
         let exact = sections.clone().find(|found| section_name(found) == name);
@@ -132,7 +132,7 @@ impl<'a> Profiles<'a> {
     /// Reads a profile, with everything that the model cannot have as caveats.
     /// If it is missing, the settings with its name are the sources, and
     /// everything is at its default.
-    fn find(&self, kind: &'static Kind, name: &str, named_by: &[String]) -> Sourced<Settings> {
+    fn find(&self, kind: &'static Kind, name: &str, named_by: &[String]) -> Sourced<Settings<'a>> {
         let section = self.section(kind, name);
         let profile = kind.read(section);
         match section {
@@ -150,7 +150,7 @@ impl<'a> Profiles<'a> {
     }
 
     /// Reads the profile of a character.
-    fn body(&self, name: &str, named_by: &[String]) -> Sourced<Settings> {
+    fn body(&self, name: &str, named_by: &[String]) -> Sourced<Settings<'a>> {
         let found = self.find(&CHARACTER, name, named_by);
         let jump = found.value.range("JumpVelocityMin", "JumpVelocityMax");
         let varies = found.value.is_default("JumpVelocity") && jump.min < jump.max;
@@ -163,7 +163,7 @@ impl<'a> Profiles<'a> {
 
     /// Reads the settings of a character. If it is missing, they are at their
     /// defaults.
-    pub fn character(&self, name: &str) -> Settings {
+    pub fn character(&self, name: &str) -> Settings<'a> {
         CHARACTER.read(self.section(&CHARACTER, name))
     }
 
@@ -429,7 +429,7 @@ impl<'a> Profiles<'a> {
         &self,
         bot: &Sourced<Settings>,
         body: &Settings,
-    ) -> Vec<Sourced<Settings>> {
+    ) -> Vec<Sourced<Settings<'a>>> {
         let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
         let abilities = abilities.map(|name| split_extension(name, &["abilmov"]));
         let abilities = abilities.filter(|(name, extension)| {
@@ -919,7 +919,7 @@ fn is_slowed_in_air(bot: &Bot) -> bool {
 
 /// Returns when a bot chooses its first direction again. Sideways movement
 /// matters more than movement ahead and back.
-fn reset(profile: &Settings) -> &str {
+fn reset<'a>(profile: &Settings<'a>) -> &'a str {
     profile.text(if profile.flag("ToggleLeftRight") {
         "InitialLeftRightStrafeResetBehavior"
     } else {

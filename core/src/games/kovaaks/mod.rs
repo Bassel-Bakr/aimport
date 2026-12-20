@@ -8,7 +8,7 @@ use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
 
-use format::{Document, Encoding, Line, Map, decode_text};
+use format::{Document, Line, Map, decode_text};
 
 mod boosts;
 mod crouching;
@@ -52,12 +52,14 @@ impl Game for Kovaaks {
 
     /// Parses the file and lists its oddities.
     fn check(&self, file: &[u8], _: &str) -> Result<Vec<Problem>, Problem> {
-        parse(file).map(|(_, document)| document.warnings())
+        let (_, text) = decode_text(file)?;
+        Document::parse(&text).map(|document| document.warnings())
     }
 
     /// Describes every line, with only a summary of the map.
     fn describe(&self, file: &[u8], _: &str) -> Result<String, Problem> {
-        let (encoding, document) = parse(file)?;
+        let (encoding, text) = decode_text(file)?;
+        let document = Document::parse(&text)?;
         let mut lines = vec![format!("encoding: {encoding}"), "top".to_owned()];
         lines.extend(document.top.iter().filter_map(describe_line));
         for section in &document.sections {
@@ -81,8 +83,8 @@ impl Game for Kovaaks {
         name: &str,
         _: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
-        let (_, document) = parse(file)?;
-        Ok(read::read(&document, name)?)
+        let (_, text) = decode_text(file)?;
+        Ok(read::read(&Document::parse(&text)?, name)?)
     }
 
     /// Writes one file with the settings, the profiles and the map. There is nothing to search for.
@@ -97,12 +99,6 @@ impl Game for Kovaaks {
             parts: Vec::new(),
         })
     }
-}
-
-/// Reads the bytes of a file.
-fn parse(file: &[u8]) -> Result<(Encoding, Document), Problem> {
-    let (encoding, text) = decode_text(file)?;
-    Ok((encoding, Document::parse(&text)?))
 }
 
 /// Describes one line, or returns nothing if it is blank.

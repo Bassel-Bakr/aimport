@@ -99,18 +99,18 @@ impl Sections {
 
     /// Returns the sections in the order of the game, each with a blank line
     /// after it.
-    pub fn into_sections(mut self) -> Vec<Section> {
+    pub fn into_sections(mut self) -> Vec<Section<'static>> {
         let rank = |section: &NewSection| ORDER.iter().position(|kind| *kind == section.kind);
         self.all.sort_by_key(rank);
         let sections = self.all.into_iter().map(|section| {
             let name = section.name;
             let lines = section.pairs.into_iter().map(|(key, value)| Line::Pair {
-                value: if key == "Name" { name.clone() } else { value },
-                key: key.to_owned(),
+                value: if key == "Name" { name.clone() } else { value }.into(),
+                key: key.into(),
             });
             Section {
-                name: section.kind.to_owned(),
-                lines: lines.chain([Line::Other(String::new())]).collect(),
+                name: section.kind.into(),
+                lines: lines.chain([Line::Other("".into())]).collect(),
             }
         });
         sections.collect()
@@ -159,11 +159,11 @@ mod tests {
         let body = "Character Profile";
         assert_eq!(kinds, ["Bot Profile", body, body, body, "Dodge Profile"]);
         let name = Line::Pair {
-            key: "Name".to_owned(),
-            value: "x".to_owned(),
+            key: "Name".into(),
+            value: "x".into(),
         };
         assert_eq!(sections[0].lines[0], name);
-        assert_eq!(sections[0].lines.last(), Some(&Line::Other(String::new())));
+        assert_eq!(sections[0].lines.last(), Some(&Line::Other("".into())));
     }
 
     /// The reader knows every key of a template, and nothing in one is lost.

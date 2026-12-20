@@ -18,7 +18,7 @@ type File<'a> = (&'a str, Vec<Named>);
 /// A converted scenario.
 struct New {
     /// The new file.
-    document: Document,
+    document: Document<'static>,
     /// What became of every record.
     report: Report,
 }
@@ -26,7 +26,7 @@ struct New {
 /// Returns the value of the first setting with a key.
 fn find<'a>(lines: &'a [Line], wanted: &str) -> Option<&'a str> {
     lines.iter().find_map(|line| match line {
-        Line::Pair { key, value } if key == wanted => Some(value.as_str()),
+        Line::Pair { key, value } if key == wanted => Some(value.as_ref()),
         _ => None,
     })
 }
