@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use crate::convert::Effort;
+use crate::games::Search;
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::movement::{GRAVITY, Rhythm};
 use crate::games::aimbeast::parts::{NamedValue, number};
@@ -507,19 +508,47 @@ fn starts(formula: Genes<GENES>, limits: &[[f64; 2]; GENES]) -> Vec<Genes<GENES>
     [formula].into_iter().chain(solved).collect()
 }
 
-/// Searches for settings with which a bot moves more like with its pushes than with those of the
-/// formula. There are none if the effort allows no search, or if it finds nothing better. The fall
-/// can stay as it is, if something else than the jetpack also moves the bot up or down. Bots that
-/// move in the same way are searched for only once.
-pub(super) fn tune(
-    pushed: &Pushed,
-    formula: Settings,
-    keeps_fall: bool,
-    effort: Effort,
-) -> Option<Settings> {
-    let plan = Plan::new(effort)?;
-    let target = Target::new(pushed, formula, keeps_fall)?;
-    FOUND.get(format!("{plan:?} {target:?}"), || target.tune(plan))
+/// Settings with which a bot moves more like with its pushes than with those of the formula. They have
+/// to be searched for, but only once for all bots that move in the same way.
+pub(super) struct Wanted {
+    /// The bot.
+    target: Target,
+    /// How to search.
+    plan: Plan,
+}
+
+impl Wanted {
+    /// Describes what a bot needs, unless the effort allows no search. The fall can stay as it is, if
+    /// something else than the jetpack also moves the bot up or down.
+    pub fn new(
+        pushed: &Pushed,
+        formula: Settings,
+        keeps_fall: bool,
+        effort: Effort,
+    ) -> Option<Self> {
+        let plan = Plan::new(effort)?;
+        let target = Target::new(pushed, formula, keeps_fall)?;
+        Some(Self { target, plan })
+    }
+
+    /// Returns everything that the result depends on.
+    fn key(&self) -> String {
+        let Self { target, plan } = self;
+        format!("{plan:?} {target:?}")
+    }
+
+    /// Returns the settings, unless the search finds nothing better.
+    pub fn find(&self) -> Option<Settings> {
+        FOUND.get(self.key(), || self.target.tune(self.plan))
+    }
+
+    /// Returns the search for them.
+    pub fn search(self) -> Search {
+        Search {
+            key: self.key(),
+            run: Box::new(move || _ = self.find()),
+        }
+    }
 }
 
 #[cfg(test)]

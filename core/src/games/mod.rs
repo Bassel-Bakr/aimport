@@ -65,6 +65,12 @@ pub trait Game: Sync {
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>>;
 
+    /// Returns what [`Self::write`] has to find for a scenario. It remembers what was found before, so
+    /// that is done only once for all scenarios.
+    fn searches(&self, _: &Scenario, _: Effort) -> Vec<Search> {
+        Vec::new()
+    }
+
     /// Writes a new scenario, and reports what became of every value of the model. The effort says how
     /// long it may search for something better than its formulas.
     fn write(
@@ -73,6 +79,14 @@ pub trait Game: Sync {
         effort: Effort,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>>;
+}
+
+/// Something that takes long to find, and that many scenarios may need.
+pub struct Search {
+    /// Everything that the result depends on, written as text.
+    pub key: String,
+    /// Finds and remembers the result.
+    pub run: Box<dyn Fn() + Send + Sync>,
 }
 
 /// A new scenario, and the files that it needs next to it.

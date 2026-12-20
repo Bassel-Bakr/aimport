@@ -2,8 +2,8 @@
 
 use std::error::Error;
 
-use crate::games::{FindFile, Game, NewScenario};
-use crate::model::Sourced;
+use crate::games::{FindFile, Game, NewScenario, Search};
+use crate::model::{Scenario, Sourced};
 use crate::report::Report;
 
 /// Caveat of a name that the name of the new file replaced.
@@ -37,11 +37,54 @@ pub fn convert(
     find_file: FindFile,
     effort: Effort,
 ) -> Result<(NewScenario, Report), Box<dyn Error>> {
-    let (mut scenario, mut report) = source.read(file, name, find_file)?;
-    rename(&mut scenario.name, new_name);
-    let files = target.write(&scenario, effort, &mut report)?;
-    report.finish();
-    Ok((files, report))
+    let (scenario, report) = source.read(file, name, find_file)?;
+    Conversion::new(scenario, report, target, new_name, effort).write()
+}
+
+/// A scenario that has been read, and is to be written for another game.
+pub struct Conversion<'a> {
+    /// The scenario with its new name.
+    scenario: Scenario,
+    /// What became of its settings until now.
+    report: Report,
+    /// The other game.
+    target: &'a dyn Game,
+    /// How long it may take.
+    effort: Effort,
+}
+
+impl<'a> Conversion<'a> {
+    /// Takes a scenario that a game has read with its report, and renames it.
+    pub fn new(
+        mut scenario: Scenario,
+        report: Report,
+        target: &'a dyn Game,
+        new_name: &str,
+        effort: Effort,
+    ) -> Self {
+        rename(&mut scenario.name, new_name);
+        Self {
+            scenario,
+            report,
+            target,
+            effort,
+        }
+    }
+
+    /// Returns what takes long to find for it.
+    pub fn searches(&self) -> Vec<Search> {
+        self.target.searches(&self.scenario, self.effort)
+    }
+
+    /// Writes the files.
+    pub fn write(&self) -> Result<(NewScenario, Report), Box<dyn Error>> {
+        let mut report = self.report.clone();
+        let files = self
+            .target
+            .write(&self.scenario, self.effort, &mut report)?;
+        report.finish();
+        Ok((files, report))
+    }
 }
 
 /// Gives a scenario its new name. If that is another name, the report says it,

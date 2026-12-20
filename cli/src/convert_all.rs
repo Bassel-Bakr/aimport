@@ -1,14 +1,20 @@
 //! The `convert-all` subcommand.
 
-use std::collections::HashSet;
-use std::fs;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::{fs, iter, thread};
 
 use aimport_core::convert::Effort;
-use aimport_core::parallel::in_parallel;
+use aimport_core::games::Search;
+use aimport_core::parallel::{in_order, in_parallel};
 
-use crate::convert::convert;
+use crate::convert::{Unsaved, read};
 use crate::game_file::{extension_of, scenario_game};
+
+/// Number of threads that write files. More are not faster in one folder.
+const WRITERS: usize = 4;
 
 /// What to convert, and how.
 pub struct Request<'a> {
@@ -56,9 +62,8 @@ pub fn convert_all(request: &Request) -> Result<Outcome, String> {
     inputs.sort();
     fs::create_dir_all(request.output)
         .map_err(|error| format!("{}: {error}", request.output.display()))?;
-    let results = in_parallel(&name_all(inputs, request), |job| run(job, request));
     let mut outcome = Outcome::default();
-    for result in results {
+    for result in run(&name_all(inputs, request), request) {
         match result {
             Ok(report) => outcome.reports.push(report),
             Err(failure) => outcome.failures.push(failure),
@@ -67,10 +72,84 @@ pub fn convert_all(request: &Request) -> Result<Outcome, String> {
     Ok(outcome)
 }
 
-/// Converts one scenario, and puts its path in front of the report.
-fn run(job: &Job, request: &Request) -> Result<String, String> {
-    let report = convert(&job.input, &job.output, request.files, request.effort)?;
-    Ok(format!("{}:\n{report}", job.input.display()))
+/// A new scenario with its place in the list, or why there is none.
+type Made = (usize, Result<Unsaved, String>);
+
+/// Converts scenarios, and returns the report or the failure of each with its path in front. Some
+/// threads only write files, because creating many of them in a folder takes long however many do it.
+fn run(jobs: &[Job], request: &Request) -> Vec<Result<String, String>> {
+    let (sender, receiver) = mpsc::channel();
+    let receiver = Mutex::new(receiver);
+    let mut saved = thread::scope(|scope| {
+        let writers = [(); WRITERS].map(|()| scope.spawn(|| save_all(&receiver)));
+        make_all(jobs, request, sender);
+        let saved = writers.map(|writer| writer.join().expect("nothing here panics"));
+        saved.into_iter().flatten().collect::<Vec<_>>()
+    });
+    saved.sort_by_key(|(place, _)| *place);
+    let results = saved.into_iter().zip(jobs);
+    let results = results.map(|((_, result), job)| {
+        result.map(|report| format!("{}:\n{report}", job.input.display()))
+    });
+    results.collect()
+}
+
+/// Writes the files of new scenarios until no more come.
+fn save_all(receiver: &Mutex<Receiver<Made>>) -> Vec<(usize, Result<String, String>)> {
+    let next = || receiver.lock().expect("nothing here panics").recv().ok();
+    let made = iter::from_fn(next);
+    made.map(|(place, new)| (place, new.and_then(Unsaved::save)))
+        .collect()
+}
+
+/// Builds the files of all scenarios. First come those that need no search. Then each search that any
+/// of the others needs is done only once, and they follow as soon as they have all of theirs.
+fn make_all(jobs: &[Job], request: &Request, sender: Sender<Made>) {
+    let send = |made| sender.send(made).expect("the writers wait for all");
+    let places: Vec<_> = (0..jobs.len()).collect();
+    let waiting = in_parallel(&places, |place| {
+        let job = &jobs[*place];
+        let scenario = match read(&job.input, &job.output, request.files, request.effort) {
+            Ok(scenario) => scenario,
+            Err(failure) => {
+                send((*place, Err(failure)));
+                return None;
+            }
+        };
+        let searches = scenario.conversion.searches();
+        if searches.is_empty() {
+            send((*place, scenario.convert()));
+            return None;
+        }
+        Some(((*place, scenario), searches))
+    });
+    let (searches, steps) = without_repeats(waiting.into_iter().flatten());
+    in_order(
+        &searches,
+        &steps,
+        |search| (search.run)(),
+        |(place, scenario)| send((*place, scenario.convert())),
+    );
+}
+
+/// Returns each search once, and what needs them with their places.
+fn without_repeats<S>(
+    waiting: impl Iterator<Item = (S, Vec<Search>)>,
+) -> (Vec<Search>, Vec<(S, Vec<usize>)>) {
+    let mut places = HashMap::new();
+    let mut all = Vec::new();
+    let mut place = |search: Search| {
+        *places.entry(search.key.clone()).or_insert_with(|| {
+            all.push(search);
+            all.len() - 1
+        })
+    };
+    let steps = waiting.map(|(step, searches)| {
+        let needs = searches.into_iter().map(&mut place);
+        (step, needs.collect())
+    });
+    let steps = steps.collect();
+    (all, steps)
 }
 
 /// Lists all files in a folder and in the folders of it.

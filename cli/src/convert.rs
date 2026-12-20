@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use aimport_core::convert::Effort;
+use aimport_core::convert::{Conversion, Effort};
 
 use crate::game_file::{GameFile, find_scenario_game};
 use crate::library::Library;
@@ -19,6 +19,28 @@ pub fn convert(
     files: Option<&Path>,
     effort: Effort,
 ) -> Result<String, String> {
+    read(input, output, files, effort)?.convert()?.save()
+}
+
+/// A scenario that has been read, and is to be converted.
+pub struct Unwritten {
+    /// Its file.
+    pub input: PathBuf,
+    /// The scenario file to write.
+    output: PathBuf,
+    /// Lines about oddities of its file.
+    warnings: String,
+    /// The scenario.
+    pub conversion: Conversion<'static>,
+}
+
+/// Reads a scenario to [`convert`] it.
+pub fn read(
+    input: &Path,
+    output: &Path,
+    files: Option<&Path>,
+    effort: Effort,
+) -> Result<Unwritten, String> {
     let target = find_scenario_game(output)?;
     find_scenario_game(input)?;
     let file = GameFile::load(input)?;
@@ -34,28 +56,49 @@ pub fn convert(
     let find_file = |name: &_| library.find(name);
     let name = input.file_stem().unwrap_or_default().to_string_lossy();
     let new_name = output.file_stem().unwrap_or_default().to_string_lossy();
-    let converted = aimport_core::convert::convert(
-        file.game,
-        target,
-        &file.content,
-        &name,
-        &new_name,
-        &find_file,
-        effort,
-    );
-    let (new, report) = converted.map_err(|error| format!("{}: {error}", input.display()))?;
-    let parts = new.parts.into_iter();
-    let parts = parts.map(|part| (output.with_file_name(part.file_name()), part.content));
-    let mut files: Vec<_> = parts.collect();
-    files.push((output.to_owned(), new.content));
-    create_all(&files)?;
-    let written = files.iter();
-    let written = written.map(|(path, _)| format!("wrote {}\n", path.display()));
-    Ok(format!(
-        "{}{report}{}",
-        file.warning_lines(input),
-        written.collect::<String>()
-    ))
+    let found = file.game.read(&file.content, &name, &find_file);
+    let (scenario, report) = found.map_err(|error| format!("{}: {error}", input.display()))?;
+    Ok(Unwritten {
+        input: input.to_owned(),
+        output: output.to_owned(),
+        warnings: file.warning_lines(input),
+        conversion: Conversion::new(scenario, report, target, &new_name, effort),
+    })
+}
+
+impl Unwritten {
+    /// Builds the new files.
+    pub fn convert(&self) -> Result<Unsaved, String> {
+        let converted = self.conversion.write();
+        let (new, report) =
+            converted.map_err(|error| format!("{}: {error}", self.input.display()))?;
+        let parts = new.parts.into_iter();
+        let parts = parts.map(|part| (self.output.with_file_name(part.file_name()), part.content));
+        let mut files: Vec<_> = parts.collect();
+        files.push((self.output.clone(), new.content));
+        Ok(Unsaved {
+            files,
+            report: format!("{}{report}", self.warnings),
+        })
+    }
+}
+
+/// The files of a new scenario, which are not on the disk yet.
+pub struct Unsaved {
+    /// Where each file goes, and its content.
+    files: Vec<(PathBuf, Vec<u8>)>,
+    /// What became of the old scenario.
+    report: String,
+}
+
+impl Unsaved {
+    /// Writes the files, and returns the report with their paths.
+    pub fn save(self) -> Result<String, String> {
+        create_all(&self.files)?;
+        let written = self.files.iter();
+        let written = written.map(|(path, _)| format!("wrote {}\n", path.display()));
+        Ok(self.report + &written.collect::<String>())
+    }
 }
 
 /// Creates all files or none. Files that exist already stay as they are.

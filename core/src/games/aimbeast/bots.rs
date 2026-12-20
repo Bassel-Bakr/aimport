@@ -14,6 +14,7 @@ use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
 use crate::convert::Effort;
+use crate::games::Search;
 use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
 use crate::model::{BotKind, Order, Scenario, Sourced};
 use crate::report::Report;
@@ -95,6 +96,16 @@ pub(super) struct NewBots<'a> {
     pub delay: Option<Range>,
     /// Radius around each bot in which no other one appears.
     pub free_radius: f64,
+}
+
+/// Returns the searches that the bots need that are no helpers.
+pub(super) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
+    let pushes = Pushes::new(model, effort);
+    let kinds = without_helpers(&model.bots.value.kinds, &pushes, &mut Report::default());
+    kinds
+        .iter()
+        .filter_map(|kind| pushes.search(kind))
+        .collect()
 }
 
 /// Writes every bot that is no helper, and returns what the scenario must say

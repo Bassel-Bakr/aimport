@@ -3,7 +3,7 @@
 
 use std::error::Error;
 
-use super::{FindFile, Game, NewScenario};
+use super::{FindFile, Game, NewScenario, Search};
 use crate::convert::Effort;
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};
@@ -122,6 +122,11 @@ impl Game for Aimbeast {
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
         Ok(read::read(&parse(file, &SCENARIO)?, name, find_file)?)
+    }
+
+    /// Returns the searches for settings of jetpacks.
+    fn searches(&self, scenario: &Scenario, effort: Effort) -> Vec<Search> {
+        bots::searches(scenario, effort)
     }
 
     /// Writes a file with all settings, and files for the player, the weapon and
