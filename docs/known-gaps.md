@@ -7,13 +7,12 @@ be in several rows. `porting-followup.md` explains the single rules.
 ## KovaaKs to Aimbeast
 
 762 scenarios (40%) lack nothing, but most of them have small differences. The other 1,125 lack something:
-702 one thing, 322 two, and 101 three to five.
+702 one thing, 322 two, and 101 three to five. These numbers are from before friction in the air was imitated.
 
 ### Not built yet
 
 | What | Scenarios |
 |---|---|
-| Friction in the air | 338 |
 | Weapons: spread of each bullet, aim assistance, second weapon, aiming down sights, recoil of each shot, delays, bouncing or homing projectiles | 282 |
 | Abilities that are no dash and no push up | 240 |
 | Paths along waypoints | 194 |
@@ -49,6 +48,7 @@ the last one only concerns the player **[read in the bytecode, not run]**.
 | Flight, jumps and distance are the same for all movement profiles of a bot | 130 |
 | Jumps | 111 |
 | Dashes | 82 |
+| Friction in the air: turns are close (C-037), but nothing slows down a character without a key | 338 |
 
 ### No setting for it in Aimbeast, as far as is known
 

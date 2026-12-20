@@ -53,9 +53,6 @@ const FIRST_DIRECTION: &str = "its first direction is random instead of always t
 /// Reason for a bot that uses weapons.
 const SHOOTING: &str = "bots do not shoot yet";
 
-/// Reason for a character that moves in the air with friction.
-const AIR_FRICTION: &str = "friction in the air is not converted yet";
-
 /// Reason for a section of a kind that no known file has.
 const UNKNOWN_SECTION: &str = "this section is not known";
 
@@ -206,10 +203,6 @@ impl<'a> Profiles<'a> {
         let caveat = "nothing keeps other characters away from where the player appears";
         let caveat = keeps_away.then_some(caveat);
         let caveats = caveat.into_iter().chain(has_inverted.then_some(INVERTED));
-        let movement = &player.character.movement;
-        let is_in_air = movement.floats() || movement.jump_speed > 0.0;
-        let friction = air_friction(profile, movement).filter(|_| is_in_air);
-        let caveats = caveats.chain(friction);
         let player = found.map(|_| player).with(&invincible);
         caveats.fold(player, Sourced::caveat)
     }
@@ -400,8 +393,6 @@ impl<'a> Profiles<'a> {
         bot.dash = dashes::read(abilities, profile, &bot);
         let shooting = shoots.then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
-        let friction = air_friction(&body.value, &bot.character.movement);
-        let caveats = caveats.chain(friction.filter(|_| is_slowed_in_air(&bot)));
         let abilities = split_names(body.value.text("AbilityProfileNames")).len();
         let is_converted = bot.boost.is_some() || bot.dash.is_some();
         let loses_none = is_converted && abilities == 1;
@@ -716,6 +707,7 @@ fn movement(profile: &Settings) -> Movement {
         braking_friction: number("BrakingFrictionFactor"),
         braking_deceleration: number("BrakingDeceleration"),
         air_control: if flies { 1.0 } else { number("AirControl") },
+        air_friction: number("AerialFriction"),
         keeps_direction: false,
         gravity: number("Gravity"),
         jump_speed,
@@ -892,30 +884,6 @@ fn has_first_direction(profile: &Settings) -> bool {
     } else {
         "InitialForwardMovementState"
     }) != "Random"
-}
-
-/// Returns the reason for a character with friction in the air, if it moves to a side at all.
-fn air_friction(profile: &Settings, movement: &Movement) -> Option<&'static str> {
-    let has_friction = !profile.is_default("AerialFriction");
-    (has_friction && movement.speed > 0.0).then_some(AIR_FRICTION)
-}
-
-/// Tells whether friction in the air slows a bot down: always if it floats, jumps or is pushed,
-/// and only while it stops if it flies (docs/porting-followup.md, C-002 and C-012).
-fn is_slowed_in_air(bot: &Bot) -> bool {
-    let movement = &bot.character.movement;
-    let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
-    let stops = |pattern: &Pattern| match pattern.sideways {
-        Some(swing) => swing.pause.max > 0.0,
-        None => pattern.distance.is_some(),
-    };
-    if movement.flight.is_some() {
-        patterns.any(|pattern| pattern.forward.is_none() && stops(pattern))
-    } else {
-        movement.gravity == 0.0
-            || bot.character.knockback != 0.0
-            || patterns.any(|pattern| pattern.jumps.is_some())
-    }
 }
 
 /// Returns when a bot chooses its first direction again. Sideways movement

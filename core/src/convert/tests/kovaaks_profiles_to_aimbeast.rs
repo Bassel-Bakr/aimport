@@ -3876,22 +3876,25 @@ fn with_body(settings: &str) -> String {
     PROFILES.replace("MaxSpeed=500", &format!("MaxSpeed=500\n{settings}"))
 }
 
-/// Friction in the air only matters for characters that move there. One that flies slows down
-/// with it while it pauses.
+/// Friction in the air only matters for characters that move there. A stronger acceleration turns bots
+/// around instead. One that flies only slows down with it while it pauses.
 #[test]
 fn friction_in_the_air_matters_there() {
     let pauses = "ToggleLeftRight=true\nStrafeSwapMaxPause=1";
-    for (name, body, dodge, is_lost) in [
-        ("Body", "DamageKnockbackFactor=0", "", false),
-        ("Body", "JumpVelocity=800", "JumpFrequency=1", true),
-        ("Body", "Gravity=0", "", true),
-        ("Body", "Gravity=0\nMaxSpeed=0", "", false),
-        ("Body", "DamageKnockbackFactor=1", "", true),
-        ("Body", "IsFlyer=true", "ToggleLeftRight=true", false),
-        ("Body", "IsFlyer=true", pauses, true),
-        ("Me", "", "", false),
-        ("Me", "MaxSpeed=600\nJumpVelocity=0", "", false),
-        ("Me", "MaxSpeed=600\nJumpVelocity=800", "", true),
+    let [none, turns, drifts, both] = [[false, false], [true, false], [false, true], [true, true]];
+    for (name, body, dodge, expected) in [
+        ("Body", "DamageKnockbackFactor=0", "", none),
+        ("Body", "JumpVelocity=800", "JumpFrequency=1", turns),
+        ("Body", "Gravity=0", "", turns),
+        ("Body", "Gravity=0", pauses, both),
+        ("Body", "Gravity=0\nAirControl=0", "", drifts),
+        ("Body", "Gravity=0\nMaxSpeed=0", "", none),
+        ("Body", "DamageKnockbackFactor=1", "", turns),
+        ("Body", "IsFlyer=true", "ToggleLeftRight=true", none),
+        ("Body", "IsFlyer=true", pauses, drifts),
+        ("Me", "", "", none),
+        ("Me", "MaxSpeed=600\nJumpVelocity=0", "", none),
+        ("Me", "MaxSpeed=600\nJumpVelocity=800", "", drifts),
     ] {
         let body = format!("AerialFriction=2\nUseAerialVerticalFriction=true\n{body}");
         let sections = match name {
@@ -3905,8 +3908,43 @@ fn friction_in_the_air_matters_there() {
             if name == "Me" { "Me" } else { "A" }
         );
         let reasons = reasons(&files, &section);
-        let found = reasons.contains("friction in the air is not");
-        assert_eq!(found, is_lost, "{body} {dodge}: {reasons}");
+        let found = ["instead of friction in the air", "does not slow it down"];
+        let found = found.map(|reason| reasons.contains(reason));
+        assert_eq!(found, expected, "{body} {dodge}: {reasons}");
+    }
+}
+
+/// A bot with friction in the air first gets more control there. If that is already whole, its
+/// acceleration grows, and it keeps its turns and its stops on the ground with less friction.
+#[test]
+fn acceleration_replaces_friction_in_the_air() {
+    let body = "MaxSpeed=800\nAcceleration=4000\nFriction=4\nBrakingFrictionFactor=2\n\
+                AerialFriction=1\nGravity=0";
+    for (control, expected) in [
+        ("0.5", [4000.0, 4.0, 2.0, 0.6067]),
+        ("1", [4471.9, 2.3066, 8.0 / 2.3066, 1.0]),
+    ] {
+        let body = format!("{body}\nAirControl={control}");
+        let files = convert("", &PROFILES.replace("MaxSpeed=500", &body));
+        let bot = files.part("Box - A.bot");
+        let names = [
+            "MovementAcceleration",
+            "GroundFriction",
+            "BrakingFriction",
+            "AirControl",
+        ];
+        let found = names.map(|name| {
+            let record = bot.records.iter().find(|it| it.name.to_string() == name);
+            match record.map(|it| &it.value) {
+                Some(Value::Float(number)) => f64::from(*number),
+                other => panic!("{name}: {other:?}"),
+            }
+        });
+        let is_near = |(one, other): (&f64, &f64)| (one / other - 1.0).abs() < 1e-3;
+        assert!(
+            found.iter().zip(&expected).all(is_near),
+            "{control}: {found:?}"
+        );
     }
 }
 

@@ -8,6 +8,7 @@
 use std::error::Error;
 
 use super::characters::first_weapon;
+use super::drag::{self, Steering};
 use super::format::Value;
 use super::movement::{self, FromPlayer};
 use super::parts::{NamedValue, Parts, number, text};
@@ -281,7 +282,11 @@ fn write_bot(
     }
     records.extend(health_records(character));
     reasons.extend(gain_loss(character, player.can_hurt));
-    records.extend(physics_records(&character.movement));
+    records.extend(physics_records(
+        &character.movement,
+        Steering::of_bot(&bot.value),
+    ));
+    reasons.extend(drag::losses(&bot.value));
     records.extend(movement::write(
         &bot.value,
         player,
@@ -429,17 +434,17 @@ fn gain_loss(character: &Character, can_hurt: bool) -> Option<&'static str> {
 /// Returns the records for what moves or stops a bot, besides its speed. Nothing pulls
 /// down a flying one. Any bot keeps its last direction in the air unless
 /// `ForceMaxAirAcceleration?` is on (docs/porting-followup.md, C-012).
-fn physics_records(movement: &Movement) -> Vec<NamedValue> {
+fn physics_records(movement: &Movement, steering: Steering) -> Vec<NamedValue> {
     let floats = movement.floats();
     let gravity = if floats { 0.0 } else { movement.gravity };
     let mut records = vec![
         ("JumpVelocity", number(movement.jump_speed)),
-        ("MovementAcceleration", number(movement.acceleration)),
-        ("GroundFriction", number(movement.friction)),
-        ("BrakingFriction", number(movement.braking_friction)),
+        ("MovementAcceleration", number(steering.acceleration)),
+        ("GroundFriction", number(steering.friction)),
+        ("BrakingFriction", number(steering.braking_friction)),
         ("BrakingDeceleration", number(movement.braking_deceleration)),
         ("MaxStepHeight", number(movement.step_height)),
-        ("AirControl", number(movement.air_control)),
+        ("AirControl", number(steering.air_control)),
         ("GravityScale", number(gravity)),
         (
             "ForceMaxAirAcceleration?",

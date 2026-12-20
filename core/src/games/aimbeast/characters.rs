@@ -4,6 +4,7 @@
 use std::error::Error;
 
 use super::bots::{knockback, slowing};
+use super::drag::{self, Steering};
 use super::format::Value;
 use super::map::{EYE_HEIGHT, HALF_PLAYER};
 use super::parts::{NamedValue, Parts, number, scenario_text, text};
@@ -82,6 +83,10 @@ pub(super) fn write(
     if jumps && movement.keeps_jumping {
         reasons.push("the player has to press the key again for each jump");
     }
+    let is_in_air = movement.floats() || movement.jump_speed > 0.0;
+    if movement.air_friction > 0.0 && is_in_air && !is_still(&player.value) {
+        reasons.push(drag::DRIFTS);
+    }
     let changes = vec![
         ("Health", number(character.health)),
         ("MovSpeed", number(movement.speed)),
@@ -90,7 +95,7 @@ pub(super) fn write(
         ("ADSCrouchMovSpeed", number(movement.crouch_speed)),
         ("MovAcceleration", number(movement.acceleration)),
         ("JumpVelocity", number(movement.jump_speed)),
-        ("AirControl", number(movement.air_control)),
+        ("AirControl", number(Steering::player_control(movement))),
         ("GroundFriction", number(movement.friction)),
         ("BrakingFriction", number(movement.braking_friction)),
         ("BrakingDeceleration", number(movement.braking_deceleration)),

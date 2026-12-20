@@ -20,6 +20,7 @@ use super::boosts;
 use super::events::NewEvent;
 use super::read::{Event, take, uses};
 use super::{GRAVITY, SHORTEST_JUMP};
+use crate::games::aimbeast::drag::Steering;
 use crate::games::aimbeast::files::{Losses, Profile};
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::parts::{NamedValue, number, text};
@@ -148,10 +149,11 @@ pub(super) fn bot_records(
 ) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
     let way = Way::new(movement);
+    let air_control = Steering::of_bot(bot).air_control;
     let records = match (way, jumps) {
         (Way::Tries, _) => try_records(jumps, bot, events),
-        (Way::Key(speed), Some(jumps)) => key_records(speed, jumps, movement.air_control, events),
-        (Way::Jetpack(it), Some(jumps)) => jetpack_records(it, jumps, movement.air_control),
+        (Way::Key(speed), Some(jumps)) => key_records(speed, jumps, air_control, events),
+        (Way::Jetpack(it), Some(jumps)) => jetpack_records(it, jumps, air_control),
         (_, None) => return Vec::new(),
     };
     reasons.extend(losses(way, jumps, movement));

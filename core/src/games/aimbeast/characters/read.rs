@@ -101,6 +101,7 @@ fn character(name: &str, profile: &Profile) -> Character {
             braking_friction: profile.number("BrakingFriction"),
             braking_deceleration: profile.number("BrakingDeceleration"),
             air_control: profile.number("AirControl"),
+            air_friction: 0.0,
             keeps_direction: false,
             gravity: profile.number("GravityScale"),
             jump_speed: profile.number("JumpVelocity"),

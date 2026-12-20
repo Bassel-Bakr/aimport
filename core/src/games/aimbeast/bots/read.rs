@@ -375,6 +375,7 @@ fn physics(profile: &Profile, rules: &Rules) -> Movement {
         } else {
             profile.number("AirControl")
         },
+        air_friction: 0.0,
         keeps_direction: !stays_up && !profile.flag("ForceMaxAirAcceleration?"),
         gravity: if stays_up {
             0.0

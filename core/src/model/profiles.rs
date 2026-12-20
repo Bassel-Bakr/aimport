@@ -142,6 +142,9 @@ pub struct Movement {
     pub braking_deceleration: f64,
     /// Share of the acceleration that is left in the air, which is all of it if it flies.
     pub air_control: f64,
+    /// Friction in the air. It turns the speed to the direction of the keys, and takes it away without
+    /// any. If the character flies, it only does the latter.
+    pub air_friction: f64,
     /// Whether it keeps its last direction while it is in the air, whatever its pattern is.
     pub keeps_direction: bool,
     /// Gravity, where 1 is normal.

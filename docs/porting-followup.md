@@ -876,7 +876,7 @@ friction of up to 0.1, and cannot help the others, because most have an `AirCont
 For targets that fly, it is the deceleration without a key, which only matters for pauses between two directions. Of the
 98 scenarios with such targets and a friction, 6 have these.
 
-The report only names this friction where it matters, in 338 scenarios instead of 608. Like
+This is how it was until C-037, which imitates it. The friction only matters in 338 of 608 scenarios. Like
 `UseAerialVerticalFriction` (C-002), `ContinuousAirFriction` has no reader that we could find.
 
 ## C-013: How long a movement profile lasts
@@ -1765,3 +1765,48 @@ The times of one core are from a busier computer than those above, so only compa
 - A longer search first: all cores are busy until the last 0.2 s, so no order can save more than that.
 - Vector instructions (SIMD) for a single run: each step depends on the one before. Several runs side by
   side would be possible and are not tried yet.
+
+## C-037: Friction in the air
+
+**What it does [confirmed, see C-002].** `AerialFriction` turns the speed of a falling character to the
+direction of its keys, so it turns around faster. It does not slow down one that keeps its direction. Without
+a key, it takes the speed away. Aimbeast has nothing like it.
+
+**What can stand in for it [simulated].** 112 different bots in 188 scenarios jump and have this friction.
+They were played with the same keys in both games. A genetic search then looked for the best settings, once
+for each combination of five settings, for the 24 bots that were off the most. What was left of the difference:
+
+| Settings that may change | Left |
+|---|---|
+| acceleration | 58% |
+| control in the air | 77% |
+| speed | 86% |
+| friction on the ground | 96% |
+| times of the keys | 101% |
+| acceleration, speed | 47% |
+| acceleration, friction on the ground | 51% |
+| acceleration, control in the air | 52% |
+| acceleration, speed, friction on the ground | 41% |
+| acceleration, speed, friction on the ground, control in the air | 37% |
+
+So the acceleration does most of the work, and the best one only depends on `x`, the deceleration by friction
+at full speed compared to the acceleration. That gives a formula, and no search for each scenario:
+
+- A turn with friction takes `(t + 1) / 2` of the time without, where `t = ln(1 + 2x) / 2x`.
+- The way that it costs is `(t + d + 1/2) / 2` of that without, where `d = (1 - t) / 2x`.
+- The acceleration grows by the geometric middle of both, `2 / sqrt((t + 1)(t + d + 1/2))`. That is 1.06 times
+  for `x = 0.1` and 1.42 times for `x = 1`.
+
+`AirControl` gets the factor first, because it only counts in the air, but it cannot be more than 1. Then
+`MovementAcceleration` grows. `GroundFriction` gets smaller so that turns on the ground stay as they were, and
+`BrakingFriction` gets larger by as much, so that stops do, too.
+
+| With the same keys | Before | Formula | Search for each bot |
+|---|---|---|---|
+| mean difference of the speed | 2.3% | 1.2% | 0.9% |
+| mean difference of the place after one second | 23.5 cm | 14.5 cm | 10.3 cm |
+| in the worst tenth | 58 cm | 20 cm | 15 cm |
+
+Bots that walk most of the time and have no friction on the ground get up to 0.2% worse. A player only gets
+more control in the air, so walking stays the same. What is still lost: friction does not slow down a character
+in the air that uses no key, which the report says. Nothing of it was tried in the game.

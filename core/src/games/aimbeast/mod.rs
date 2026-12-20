@@ -14,6 +14,7 @@ use schema::{CLASSES, Class, SCENARIO};
 
 mod bots;
 mod characters;
+mod drag;
 mod files;
 pub mod format;
 mod map;

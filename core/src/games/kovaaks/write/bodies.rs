@@ -152,6 +152,7 @@ fn movement(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         ("BrakingFrictionFactor", movement.braking_friction),
         ("BrakingDeceleration", braking),
         ("AirControl", movement.air_control),
+        ("AerialFriction", movement.air_friction),
         ("Gravity", movement.gravity),
         ("JumpVelocityMin", movement.jump_speed),
         ("JumpVelocityMax", movement.jump_speed),
