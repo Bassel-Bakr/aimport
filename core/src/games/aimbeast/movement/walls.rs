@@ -5,16 +5,20 @@
 //! has made it slow, or turn around because it is slow without a wall. A range to look for walls and
 //! other times between its turns let the new bot move about like that. Some of them are tried, and the
 //! best ones are taken (docs/porting-followup.md, C-039).
+//!
+//! Walls of the source may also throw back a bot in the air. The new one has to gain its speed again
+//! there, which a stronger control in the air makes faster (C-042).
 
 use super::{NamedValue, PROFILES, number};
 use crate::convert::Effort;
 use crate::games::Search;
+use crate::games::aimbeast::drag::{Steering, is_in_air};
 use crate::games::aimbeast::files::Profile;
 use crate::games::aimbeast::format::Value;
 use crate::heights::dice::Dice;
 use crate::heights::memory::Memory;
 use crate::model::map::{Map, Obstacles};
-use crate::model::profiles::{Bot, Pattern, Range, Swing, WallTurn};
+use crate::model::profiles::{Bot, Movement, Pattern, Range, Swing, WallTurn};
 use crate::parallel::in_parallel;
 use crate::walls::{Course, Rule, Side, View, Walker};
 
@@ -40,8 +44,15 @@ const WHOLE: f64 = 2.0;
 /// the side at once is 0.41 of its radius from a wall when it touches the wall.
 const RANGE: f64 = 0.5;
 
-/// Another range that is tried, which is the one that a bot has by itself.
-const FAR: f64 = USUAL_RANGE * USUAL_SHARE;
+/// Other ranges that are tried, of which the last one is that of a bot by itself.
+const OTHERS: [f64; 2] = [0.0, USUAL_RANGE * USUAL_SHARE];
+
+/// More ranges for a bot that walls throw back in the source, and for a thorough search. They hardly help
+/// any other bot and take three times as long.
+const WIDE: [f64; 3] = [120.0, 200.0, 350.0];
+
+/// How many times stronger its control in the air can be.
+const STRENGTHS: [f64; 4] = [1.0, 2.0, 4.0, 12.0];
 
 /// Time in seconds from the moment in which the bot sees a wall until it turns around, and from there
 /// until it looks again.
@@ -50,8 +61,14 @@ const DELAY: f64 = 0.05;
 /// Number of runs with which settings are compared, and with which a thorough search does it.
 const RUNS: [u64; 2] = [8, 16];
 
-/// How much smaller the gap has to be with other times than with the own ones of the bot, so that chance
-/// does not decide about them.
+/// How many choices are compared again if there are more of them, so that chance does not decide.
+const FINALISTS: usize = 10;
+
+/// How many times more runs there are up to the end of the second comparison.
+const LONGER: u64 = 5;
+
+/// How much smaller the gap has to be with other times or a stronger control in the air than with the own
+/// ones of the bot, so that chance does not decide about them.
 const CLEARLY: f64 = 0.02;
 
 /// Reason for a bot that looks for walls.
@@ -67,6 +84,12 @@ const ALSO: &str =
 
 /// Reason for a bot with other times.
 const REAL_TIMES: &str = "it turns around by itself while it is slow, or at walls, so its times to the left and right are those that it really has then";
+
+/// Reason for a bot that walls throw back in the source.
+const STOPPED: &str = "walls only stop it in the air, where they throw it back in the source, so it turns around there";
+
+/// Reason for a bot that gains its speed faster because of that.
+const STRONGER: &str = "its control in the air is stronger, so that it leaves walls about as fast as if they threw it back";
 
 /// What has been found so far.
 static FOUND: Memory<Settings> = Memory::new();
@@ -90,6 +113,8 @@ pub(super) fn read(bot: &Profile) -> Option<WallTurn> {
 /// How a new bot turns around between left and right.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Settings {
+    /// How many times stronger its control in the air is.
+    strength: f64,
     /// How close a wall has to be until the bot turns away from it.
     range: f64,
     /// The times of its movement profiles, if they are not their own ones.
@@ -101,8 +126,10 @@ struct Settings {
 pub(in crate::games::aimbeast) struct NewTurns {
     /// When the one of the source does that at walls.
     walls: Option<WallTurn>,
-    /// How far it may look for walls, with the usual range first.
-    ranges: [f64; 3],
+    /// Whether walls throw that one back.
+    is_thrown: bool,
+    /// How far it looks for walls if nothing better is found.
+    range: f64,
     /// The bot in its room, if something better than the formula can be found.
     target: Option<Target>,
 }
@@ -121,23 +148,49 @@ impl NewTurns {
         let walls = patterns.get(main).and_then(|pattern| pattern.walls);
         let walker = |pattern: &&Pattern| {
             let (map, obstacles) = room.filter(|_| effort != Effort::Quick)?;
-            let is_late = pattern.walls.is_some_and(|walls| walls.gap == 0.0);
+            let is_late = pattern.walls.is_none_or(|walls| walls.gap == 0.0);
             let walker = Walker::new(name, bot, pattern, map, obstacles);
             walker.filter(|_| is_late)
         };
         let radius = bot.character.hitbox.radius;
-        let ranges = walls.map_or([0.0; 3], |_| [RANGE * radius, 0.0, FAR]);
+        let range = walls.map_or(0.0, |_| RANGE * radius);
+        let is_thrown = is_thrown_back(bot);
+        let strengths = if is_thrown {
+            &STRENGTHS[..]
+        } else {
+            &STRENGTHS[..1]
+        };
+        let is_wide = is_thrown || effort == Effort::Thorough;
+        let wider = if is_wide { &WIDE[..] } else { &[] };
+        let ranges = match walls {
+            None if !is_thrown => vec![0.0],
+            _ => [RANGE * radius]
+                .iter()
+                .chain(&OTHERS)
+                .chain(wider)
+                .copied()
+                .collect(),
+        };
+        let movements = strengths.iter().map(|strength| {
+            let movement = &bot.character.movement;
+            (
+                *strength,
+                Steering::of_bot(bot, *strength).applied(movement),
+            )
+        });
         let runs = RUNS[usize::from(effort == Effort::Thorough)];
         let walkers: Vec<_> = patterns.iter().map(walker).collect();
         let target = walkers.iter().any(Option::is_some).then_some(Target {
             walkers,
             main,
+            movements: movements.collect(),
             ranges,
             runs,
         });
         Self {
             walls,
-            ranges,
+            is_thrown,
+            range,
             target,
         }
     }
@@ -152,14 +205,16 @@ impl NewTurns {
     }
 
     /// Returns how the bot turns around.
-    pub(super) fn settle(&self) -> Turns {
+    pub fn settle(&self) -> Turns {
         let usual = Settings {
-            range: self.ranges[0],
+            strength: 1.0,
+            range: self.range,
             sideways: [None; PROFILES.len()],
         };
         let settings = self.target.as_ref().map_or(usual, Target::find);
         Turns {
             walls: self.walls,
+            is_thrown: self.is_thrown,
             settings,
         }
     }
@@ -167,9 +222,11 @@ impl NewTurns {
 
 /// How a bot turns around.
 #[derive(Debug)]
-pub(super) struct Turns {
+pub(in crate::games::aimbeast) struct Turns {
     /// When the one of the source does that at walls.
     walls: Option<WallTurn>,
+    /// Whether walls throw that one back.
+    is_thrown: bool,
     /// The settings for one that does it at the wall.
     settings: Settings,
 }
@@ -179,12 +236,11 @@ impl Turns {
     /// maybe finds none.
     pub fn records(&self, keeps_distance: bool) -> Vec<NamedValue> {
         let (range, ahead, share) = match self.walls {
-            None => (0.0, 0.0, WHOLE),
             Some(WallTurn { gap, ahead, .. }) if gap > 0.0 => {
                 let range = gap / USUAL_SHARE;
                 (range, if ahead { range } else { 0.0 }, USUAL_SHARE)
             }
-            Some(_) => (self.settings.range, 0.0, WHOLE),
+            _ => (self.settings.range, 0.0, WHOLE),
         };
         let looks = keeps_distance || range > 0.0;
         let mut records = vec![("DisableWallDetection?", Value::Bool(!looks))];
@@ -196,6 +252,19 @@ impl Turns {
         records
     }
 
+    /// Returns what is different for the whole bot because walls do not throw it back.
+    pub fn losses_in_air(&self) -> impl Iterator<Item = &'static str> {
+        let is_stronger = self.settings.strength > 1.0;
+        let found = [(self.is_thrown, STOPPED), (is_stronger, STRONGER)];
+        let found = found.into_iter();
+        found.filter_map(|(is_lost, reason)| is_lost.then_some(reason))
+    }
+
+    /// Returns how many times stronger the control of the bot in the air is.
+    pub fn strength(&self) -> f64 {
+        self.settings.strength
+    }
+
     /// Returns the own movement of a movement profile to the sides.
     pub fn sideways(&self, index: usize, pattern: &Pattern) -> Option<Swing> {
         self.settings.sideways[index].or(pattern.sideways)
@@ -203,9 +272,8 @@ impl Turns {
 
     /// Returns what is different for a movement profile.
     pub fn losses(&self, index: usize, pattern: &Pattern) -> Vec<&'static str> {
-        let looks = self
-            .walls
-            .is_some_and(|walls| walls.gap > 0.0 || self.settings.range > 0.0);
+        let is_early = self.walls.is_some_and(|walls| walls.gap > 0.0);
+        let looks = is_early || self.settings.range > 0.0;
         let at_walls = match pattern.walls {
             None => looks.then_some(ALSO),
             Some(walls) if walls.gap > 0.0 => None,
@@ -223,8 +291,10 @@ struct Target {
     walkers: Vec<Option<Walker>>,
     /// The one that it uses most.
     main: usize,
+    /// How it moves with each strength that it can have in the air.
+    movements: Vec<(f64, Movement)>,
     /// How far it may look for walls.
-    ranges: [f64; 3],
+    ranges: Vec<f64>,
     /// Number of runs with which settings are compared.
     runs: u64,
 }
@@ -240,38 +310,95 @@ impl Target {
         FOUND.get(self.key(), || self.tune())
     }
 
-    /// Chooses the range with the movement profile that the bot uses most, and then the times of each.
+    /// Chooses the range and the strength with the movement profile that the bot uses most, and then the
+    /// times of each.
     fn tune(&self) -> Settings {
         let main = self.walkers[self.main].as_ref();
-        let found = main.and_then(|walker| self.best(walker, &self.ranges));
-        let range = found.map_or(self.ranges[0], |(range, _)| range);
+        let found = main.and_then(|walker| self.best(walker, &self.movements, &self.ranges));
+        let (index, range) = found.map_or((0, self.ranges[0]), |it| (it.movement, it.range));
+        let movement = &self.movements[index..=index];
         let times = in_parallel(&self.walkers, |walker| {
-            self.best(walker.as_ref()?, &[range])?.1
+            self.best(walker.as_ref()?, movement, &[range])?.sideways
         });
         let mut sideways = [None; PROFILES.len()];
         for (new, times) in sideways.iter_mut().zip(times) {
             *new = times;
         }
-        Settings { range, sideways }
+        Settings {
+            strength: movement[0].0,
+            range,
+            sideways,
+        }
     }
 
-    /// Compares some ranges for a bot, each with its own times and with those that it really has. Returns
-    /// the best range with the times if they are not its own ones, or nothing if the bot does not move.
-    fn best(&self, walker: &Walker, ranges: &[f64]) -> Option<(f64, Option<Swing>)> {
+    /// Compares some ways to move and ranges for a bot, each with its own times and with those that it
+    /// really has. Returns the best of them, or nothing if the bot does not move.
+    fn best(
+        &self,
+        walker: &Walker,
+        movements: &[(f64, Movement)],
+        ranges: &[f64],
+    ) -> Option<Choice> {
         let course = Course::new(walker, 0..self.runs)?;
-        let all = ranges.iter().flat_map(|range| {
+        let all = (0..movements.len()).flat_map(|movement| {
             let times = [None, Some(course.times())];
-            times.map(|sideways| (*range, sideways))
+            let choice = move |(range, sideways): (&f64, _)| Choice {
+                movement,
+                range: *range,
+                sideways,
+            };
+            let pairs = ranges
+                .iter()
+                .flat_map(move |range| times.map(|it| (range, it)));
+            pairs.map(choice)
         });
-        let gap = |(range, sideways): (f64, Option<Swing>)| {
-            let times = sideways.unwrap_or(*walker.sideways());
-            let gap = course.gap(&times, || Looking::new(range));
-            gap + sideways.map_or(0.0, |_| CLEARLY)
-        };
-        let gaps = all.map(|settings| (settings, gap(settings)));
-        let best = gaps.min_by(|(_, one), (_, other)| one.total_cmp(other));
-        best.map(|(settings, _)| settings)
+        let mut ranked = ranked(&course, walker, movements, all.collect());
+        if ranked.len() > FINALISTS {
+            ranked.truncate(FINALISTS);
+            let longer = Course::new(walker, self.runs..self.runs * LONGER)?;
+            ranked = self::ranked(&longer, walker, movements, ranked);
+        }
+        ranked.first().copied()
     }
+}
+
+/// Tells whether walls throw a bot back because it is in the air while it moves.
+fn is_thrown_back(bot: &Bot) -> bool {
+    let movement = &bot.character.movement;
+    movement.bounces && movement.speed > 0.0 && (movement.flight.is_some() || is_in_air(bot))
+}
+
+/// One way in which a new bot can move.
+#[derive(Debug, Clone, Copy)]
+struct Choice {
+    /// The number of its movement.
+    movement: usize,
+    /// How close a wall has to be until it turns away from it.
+    range: f64,
+    /// Its times, if they are not its own ones.
+    sideways: Option<Swing>,
+}
+
+/// Returns some choices for a bot, with the one first that is most like its own runs.
+fn ranked(
+    course: &Course,
+    walker: &Walker,
+    movements: &[(f64, Movement)],
+    choices: Vec<Choice>,
+) -> Vec<Choice> {
+    let gaps = in_parallel(&choices, |choice| {
+        let times = choice.sideways.unwrap_or(*walker.sideways());
+        let movement = &movements[choice.movement].1;
+        let gap = course.gap(movement, &times, || Looking::new(choice.range));
+        let changes = [choice.sideways.is_some(), choice.movement > 0];
+        gap + changes
+            .map(|is_changed| f64::from(is_changed) * CLEARLY)
+            .iter()
+            .sum::<f64>()
+    });
+    let mut pairs: Vec<_> = choices.into_iter().zip(gaps).collect();
+    pairs.sort_by(|(_, one), (_, other)| one.total_cmp(other));
+    pairs.into_iter().map(|(choice, _)| choice).collect()
 }
 
 /// The rule of a bot in Aimbeast that turns around each time that a wall is close.
@@ -336,8 +463,9 @@ impl Rule for Looking {
 
 #[cfg(test)]
 mod tests {
-    use super::{Looking, WHOLE};
+    use super::{Looking, WHOLE, is_thrown_back};
     use crate::games::recorded::{Finding, Table};
+    use crate::heights::pushed::samples::sphere;
     use crate::walls::{Rule, Side};
 
     /// Seconds between two looks in the recorded table.
@@ -387,6 +515,25 @@ mod tests {
             }
         }
         turns
+    }
+
+    /// Only bots in the air are thrown back by walls.
+    #[test]
+    fn only_bots_in_the_air_bounce() {
+        let mut bot = sphere();
+        let movement = &mut bot.character.movement;
+        (movement.speed, movement.gravity, movement.flight) = (500.0, 1.0, None);
+        bot.character.knockback = 0.0;
+        for pattern in &mut bot.patterns {
+            pattern.value.jumps = None;
+        }
+        assert!(!is_thrown_back(&bot));
+        bot.character.movement.bounces = true;
+        assert!(!is_thrown_back(&bot), "it walks");
+        bot.character.movement.gravity = 0.0;
+        assert!(is_thrown_back(&bot));
+        bot.character.movement.speed = 0.0;
+        assert!(!is_thrown_back(&bot), "it is still");
     }
 
     /// A bot in Aimbeast turns around at the same times near a wall.

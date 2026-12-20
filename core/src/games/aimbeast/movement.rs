@@ -34,7 +34,7 @@ pub(super) use boosts::losses as boost_losses;
 pub(super) use distances::NewDistance;
 pub(super) use read::read;
 pub(super) use waiting::early_moves;
-pub(super) use walls::NewTurns;
+pub(super) use walls::{NewTurns, Turns};
 
 /// Acceleration of a fall with the gravity 1.
 pub(super) const GRAVITY: f64 = 980.0;
@@ -106,7 +106,7 @@ const PROFILES: [[&str; 5]; 10] = [
 #[derive(Debug)]
 pub(super) struct Influences {
     /// How the bot turns around at walls.
-    pub turns: NewTurns,
+    pub turns: Turns,
     /// The distance from the player that the bot keeps, if it does.
     pub distance: Option<NewDistance>,
     /// The shots that hit the bot, if it survives one.
@@ -147,7 +147,7 @@ pub(super) fn write(
     let speed = only_speed(&patterns, bot, reasons);
     let mut records = shared_records(main, movement);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
-        let jumps = jumps::bot_records(main.jumps, bot, &mut events, reasons);
+        let jumps = jumps::bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
         records.extend(jumps);
     }
     reasons.extend(crouching::loss(bot));
@@ -170,7 +170,6 @@ pub(super) fn write(
     {
         reasons.push(ALIKE);
     }
-    let turns = turns.settle();
     for (index, (pattern, slot)) in patterns.iter().zip(PROFILES).enumerate() {
         let [profile, weight, has_time, min, max] = slot;
         let mut reasons = turns.losses(index, &pattern.value);
@@ -210,6 +209,7 @@ pub(super) fn write(
         );
     }
     records.extend(turns.records(keeping.is_some()));
+    reasons.extend(turns.losses_in_air());
     let in_order = several && bot.patterns_in_order;
     records.extend([
         ("MovementSpeed", number(speed)),

@@ -148,16 +148,18 @@ impl Way {
 }
 
 /// Returns the records of a bot that jumps with any of its movement profiles, and adds the events
-/// that it needs for that. The jumps are those of its most common one, if that has some.
+/// that it needs for that. The jumps are those of its most common one, if that has some. Its control in
+/// the air is stronger by a factor.
 pub(super) fn bot_records(
     jumps: Option<Jumps>,
     bot: &Bot,
+    strength: f64,
     events: &mut Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
     let way = Way::new(movement);
-    let air_control = Steering::of_bot(bot).air_control;
+    let air_control = Steering::of_bot(bot, strength).air_control;
     let records = match (way, jumps) {
         (Way::Tries, _) => try_records(bot, events),
         (Way::Key(speed), Some(jumps)) => key_records(speed, jumps, air_control),

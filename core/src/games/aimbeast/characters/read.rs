@@ -109,6 +109,7 @@ fn character(name: &str, profile: &Profile) -> Character {
             keeps_jumping: false,
             fall_speed: None,
             step_height: profile.number("MaxStepHeight"),
+            bounces: false,
             flight: None,
             jetpack: None,
         },

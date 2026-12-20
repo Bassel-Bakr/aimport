@@ -42,13 +42,15 @@ impl Steering {
 
     /// Returns what a bot needs to turn around in the air about as fast as with friction. Its control
     /// in the air cannot be more than 1. Beyond that, its whole acceleration grows, and its friction on
-    /// the ground shrinks so that it turns there as before.
-    pub fn of_bot(bot: &Bot) -> Self {
+    /// the ground shrinks so that it turns there as before. All of it can be stronger by a factor.
+    pub fn of_bot(bot: &Bot, strength: f64) -> Self {
         let movement = &bot.character.movement;
         let plain = Self::plain(movement);
-        let Some(control) = wanted_control(movement).filter(|_| is_in_air(bot)) else {
+        let wanted = wanted_control(movement).filter(|_| is_in_air(bot));
+        if wanted.is_none() && strength == 1.0 {
             return plain;
-        };
+        }
+        let control = wanted.unwrap_or(movement.air_control.min(1.0)) * strength;
         let stronger = control.max(1.0);
         let acceleration = movement.acceleration * stronger;
         let friction = matching_friction(movement, acceleration);
@@ -62,6 +64,19 @@ impl Steering {
             friction,
             braking_friction: movement.braking_friction * share,
             air_control: control / stronger,
+        }
+    }
+
+    /// Returns how a character moves with it, without friction in the air and without bouncing.
+    pub fn applied(self, movement: &Movement) -> Movement {
+        Movement {
+            acceleration: self.acceleration,
+            friction: self.friction,
+            braking_friction: self.braking_friction,
+            air_control: self.air_control,
+            air_friction: 0.0,
+            bounces: false,
+            ..movement.clone()
         }
     }
 
@@ -90,7 +105,7 @@ pub(super) fn losses(bot: &Bot) -> impl Iterator<Item = &'static str> {
 
 /// Tells whether friction in the air changes how a bot turns around: if it floats, jumps or is pushed.
 /// One that flies only slows down with it while it stops (docs/porting-followup.md, C-002 and C-012).
-fn is_in_air(bot: &Bot) -> bool {
+pub(super) fn is_in_air(bot: &Bot) -> bool {
     let movement = &bot.character.movement;
     let jumps = bot.patterns.iter().any(|it| it.value.jumps.is_some());
     movement.flight.is_none()
@@ -147,6 +162,7 @@ fn matching_friction(movement: &Movement, acceleration: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::{LEAST, Steering, gain, matching_friction};
+    use crate::heights::pushed::samples::sphere;
     use crate::model::profiles::Movement;
 
     /// Time of a step in seconds.
@@ -221,6 +237,25 @@ mod tests {
             ..movement
         };
         assert_eq!(matching_friction(&smooth, 3600.0), 0.0);
+    }
+
+    /// A stronger control in the air first takes what is left of it, and then the whole acceleration grows.
+    /// On the ground, less friction makes up for that.
+    #[test]
+    fn control_in_the_air_can_be_stronger() {
+        let mut bot = sphere();
+        let movement = &mut bot.character.movement;
+        movement.speed = 800.0;
+        movement.acceleration = 3000.0;
+        movement.friction = 4.0;
+        movement.air_control = 0.5;
+        movement.air_friction = 0.0;
+        let found = [1.0, 2.0, 4.0].map(|strength| Steering::of_bot(&bot, strength));
+        assert_eq!(found.map(|it| it.air_control), [0.5, 1.0, 1.0]);
+        assert_eq!(found.map(|it| it.acceleration), [3000.0, 3000.0, 6000.0]);
+        assert!(found[2].friction < found[1].friction);
+        let applied = found[2].applied(&bot.character.movement);
+        assert_eq!((applied.acceleration, applied.bounces), (6000.0, false));
     }
 
     /// A player only gets more control in the air, and no more than the whole.

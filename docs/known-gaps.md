@@ -6,33 +6,39 @@ be in several rows. `porting-followup.md` explains the single rules.
 
 ## KovaaKs to Aimbeast
 
-762 scenarios (40%) lack nothing, but most of them have small differences. The other 1,125 lack something:
-702 one thing, 322 two, and 101 three to five. These numbers are from before friction in the air was imitated.
+1,084 scenarios (57%) lack nothing, but most of them have small differences. 585 lack one thing, and 218 more
+than one. Looks, sounds and small settings do not count here.
 
 ### Not built yet
 
-| What | Scenarios |
-|---|---|
-| Weapons: spread of each bullet, aim assistance, second weapon, aiming down sights, recoil of each shot, delays, bouncing or homing projectiles | 282 |
-| Abilities that are no dash and no push up | 240 |
-| Paths along waypoints | 194 |
-| Bouncing off walls | 157 |
-| Bots that shoot | 115 |
-| Objects in a map that aimport does not know, or whose shape has too many corners | 96 |
-| Bots that react to the movement or the sight of the player | 89 |
-| Points for distance or movement | 50 |
-| Explosions that hurt the player, or at a wall | 14 |
-| Recorded movement | 9 |
-| Health for a hit or a kill | 9 |
-| Spawn groups | 8 |
-| Adaptive difficulty | 8 |
-| Movement rules of other games, cooldown of a movement pattern | 6 |
+In the order of their effect. A note is in a report as soon as a scenario has the setting, but often it does
+nothing there. The last column says how many scenarios really play differently without it.
+
+| What | Notes | Play differently |
+|---|---|---|
+| Bots that hurt themselves, which is how targets vanish after a time (weapon abilities, weapons that explode) | in the next two rows | about 60 |
+| Other abilities: dashes and blinks 44, pushes of helpers that nothing stands in for 22, sprints 12, melee 11 | 240 | about 80 |
+| Objects in a map that aimport does not know, or whose shape has too many corners | 96 | not counted yet |
+| Points for distance or movement | 50 | 50 |
+| Paths along waypoints | 194 | 37 with bots that follow them and waypoints in the map |
+| Bots that shoot | 115 | 28 in which that costs points |
+| Bots that react to the movement or the sight of the player | 89 | about 30 |
+| Weapons: see [weapon-details.md](weapon-details.md) | 282 | about 25 |
+| Explosions that hurt the player, or at a wall | 14 | not counted yet |
+| Recorded movement | 9 | not counted yet |
+| Health for a hit or a kill | 9 | not counted yet |
+| Spawn groups | 8 | not counted yet |
+| Adaptive difficulty | 8 | not counted yet |
+| Movement rules of other games, cooldown of a movement pattern | 6 | not counted yet |
+
+A second weapon to choose comes last of all.
 
 ### Built, but only close
 
 | What | Scenarios |
 |---|---|
-| Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,052 |
+| Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
+| Walls that throw bots back in the air only stop them (C-042) | 122 |
 | The first direction of the first life is random for bots that die (C-040) | 447 |
 | How bots keep their distance to the player: other ends and pauses bring them close (C-038) | 998 |
 | Where and when bots appear | 902 |

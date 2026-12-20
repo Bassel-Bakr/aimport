@@ -404,13 +404,30 @@ fn walls_concern_all_movement_profiles() {
     }
 }
 
+/// Walls in Aimbeast only stop a bot that they throw back in the source. The report says so if the bot is
+/// in the air, where that happens, but not if it walks.
+#[test]
+fn bots_that_bounce_are_reported() {
+    let reason = "walls only stop it in the air, where they throw it back in the source";
+    for (gravity, is_lost) in [(0, true), (1, false)] {
+        let body = format!("Gravity={gravity}\nAirControl=1\nBounceOffWalls=true");
+        let files = convert_start(&with(PROFILES, "Body", &body), 1500);
+        let reasons = reasons(&files, "[Bot Profile] A");
+        assert_eq!(reasons.contains(reason), is_lost, "{gravity}: {reasons}");
+    }
+}
+
 /// A bot at its whole speed that counts as slow below that turns around about twice a second, whatever
 /// its own times are. A search finds that.
 #[test]
 fn real_times_are_converted() {
     let slow = "BlockedMovementPercent=1\nBlockedMovementReactionMin=0\n\
                 BlockedMovementReactionMax=0\nMinLRTimeChange=9\nMaxLRTimeChange=9";
-    let ball = with(PROFILES, "Body", "MainBBType=Spheroid\nGravity=0");
+    let ball = with(
+        PROFILES,
+        "Body",
+        "MainBBType=Spheroid\nGravity=0\nAirControl=1",
+    );
     let points = [spawn_point(1, 0, 100), spawn_point(2, 1500, 100)];
     let text = place_text(&with(&ball, "Dodge", slow), &points.join(","));
     let reason = "turns around by itself while it is slow";

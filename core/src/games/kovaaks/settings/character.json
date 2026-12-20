@@ -28,6 +28,7 @@
       ["BrakingDeceleration", "2048"],
       ["AirControl", "0.25"],
       ["AerialFriction", "0"],
+      ["BounceOffWalls", "false"],
       ["Gravity", "3"],
       ["TerminalVelocity", "0"],
       ["StepUpHeight", "75"],
@@ -68,12 +69,6 @@
     "reason": "abilities are not converted yet",
     "keys": [
       ["AbilityProfileNames", ""]
-    ]
-  },
-  {
-    "reason": "bouncing off walls is not converted yet",
-    "keys": [
-      ["BounceOffWalls", "false"]
     ]
   },
   {

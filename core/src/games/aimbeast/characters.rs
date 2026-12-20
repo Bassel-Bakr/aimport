@@ -87,6 +87,9 @@ pub(super) fn write(
     if movement.air_friction > 0.0 && is_in_air && !is_still(&player.value) {
         reasons.push(drag::DRIFTS);
     }
+    if movement.bounces && is_in_air && !is_still(&player.value) {
+        reasons.push("walls do not throw an Aimbeast player back");
+    }
     let changes = vec![
         ("Health", number(character.health)),
         ("MovSpeed", number(movement.speed)),

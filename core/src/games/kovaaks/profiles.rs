@@ -709,6 +709,7 @@ fn movement(profile: &Settings) -> Movement {
         keeps_jumping: profile.flag("CanPogoJump"),
         fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
         step_height: number("StepUpHeight"),
+        bounces: profile.flag("BounceOffWalls"),
         flight: flies.then(|| Flight {
             up_speed: number("FlightVelocityUp"),
             down_speed: number("FlightVelocityDown"),

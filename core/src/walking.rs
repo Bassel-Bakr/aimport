@@ -127,7 +127,8 @@ impl Climb {
             self.stands = !movement.floats();
             self.left = movement.air_jumps.map_or(0, |jumps| jumps.count);
         } else if height >= high {
-            self.speed = self.speed.min(0.0);
+            let back = if movement.bounces { -self.speed } else { 0.0 };
+            self.speed = self.speed.min(back);
         }
     }
 
@@ -181,6 +182,17 @@ impl Climb {
     }
 }
 
+/// What a body can hit.
+#[derive(Debug)]
+pub struct Walls<'a, O> {
+    /// The outlines that are near.
+    pub near: &'a [O],
+    /// The radius of the body.
+    pub radius: f64,
+    /// How far from its surface it has to know the walls.
+    pub reach: f64,
+}
+
 /// The body of a bot in its room.
 #[derive(Debug)]
 pub struct Body {
@@ -206,13 +218,28 @@ impl Body {
         }
     }
 
-    /// Changes its speed by its keys, which are parts of the directions ahead and to the right.
-    pub fn drive(
+    /// Moves it for a frame by its keys, which are parts of the directions ahead and to the right. What is
+    /// solid stops it, or throws it back if it does not stand and bounces.
+    pub fn go(
         &mut self,
         movement: &Movement,
-        [ahead, right]: [f64; 2],
+        keys: [f64; 2],
         directions: [[f64; 2]; 2],
+        stands: bool,
+        walls: Walls<impl Borrow<Outline>>,
     ) {
+        let before = self.speed;
+        if stands {
+            self.drive(movement, keys, directions);
+        } else {
+            self.glide(movement, keys, directions);
+        }
+        let mirrored = (movement.bounces && !stands).then_some(before);
+        self.step(walls, mirrored);
+    }
+
+    /// Changes its speed by its keys on the ground.
+    fn drive(&mut self, movement: &Movement, [ahead, right]: [f64; 2], directions: [[f64; 2]; 2]) {
         let speed = self.speed[0].hypot(self.speed[1]);
         let factors = movement.directions;
         let (part, most) = if ahead > 0.0 {
@@ -251,12 +278,8 @@ impl Body {
     }
 
     /// Changes its speed by its keys in the air, where only its own control and friction of the air count.
-    pub fn glide(
-        &mut self,
-        movement: &Movement,
-        [ahead, right]: [f64; 2],
-        directions: [[f64; 2]; 2],
-    ) {
+    /// If it flies, that friction does not turn it.
+    fn glide(&mut self, movement: &Movement, [ahead, right]: [f64; 2], directions: [[f64; 2]; 2]) {
         let speed = self.speed[0].hypot(self.speed[1]);
         let length = ahead.hypot(right);
         if length == 0.0 {
@@ -264,7 +287,11 @@ impl Body {
             self.speed = self.speed.map(|part| part * (1.0 - braking).max(0.0));
             return;
         }
-        let turned = (movement.air_friction * FRAME).min(1.0);
+        let friction = match movement.flight {
+            Some(_) => 0.0,
+            None => movement.air_friction,
+        };
+        let turned = (friction * FRAME).min(1.0);
         let gain = movement.acceleration * movement.air_control * FRAME;
         for (axis, own) in self.speed.iter_mut().enumerate() {
             let way = (directions[0][axis] * ahead + directions[1][axis] * right) / length;
@@ -277,8 +304,17 @@ impl Body {
         }
     }
 
-    /// Moves it for a frame. What is solid stops the part of its speed that leads there.
-    pub fn step(&mut self, near: &[impl Borrow<Outline>], radius: f64, reach: f64) {
+    /// Moves it for a frame. What is solid stops the part of its speed that leads there. If there is a
+    /// speed to be mirrored, the last wall that it hits gives it that one, seen in a mirror.
+    fn step(
+        &mut self,
+        Walls {
+            near,
+            radius,
+            reach,
+        }: Walls<impl Borrow<Outline>>,
+        mirrored: Option<[f64; 2]>,
+    ) {
         let way = self.speed[0].hypot(self.speed[1]) * FRAME;
         self.place = moved(self.place, self.speed, FRAME);
         self.free -= way;
@@ -294,7 +330,10 @@ impl Body {
             if far < radius {
                 self.place = moved(self.place, normal, radius - far);
                 if into < 0.0 {
-                    self.speed = moved(self.speed, normal, -into);
+                    self.speed = match mirrored {
+                        Some(speed) => moved(speed, normal, -2.0 * dot(speed, normal)),
+                        None => moved(self.speed, normal, -into),
+                    };
                     self.touches = Some(normal);
                 }
             }
@@ -344,4 +383,58 @@ pub fn directions(player: [f64; 2], place: [f64; 2]) -> [[f64; 2]; 2] {
     let length = way[0].hypot(way[1]).max(1.0);
     let [x, y] = way.map(|part| part / length);
     [[x, y], [-y, x]]
+}
+
+/// Tests for bodies that hit something.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
+    /// before. It uses no keys.
+    fn after_hit(bounces: bool, stands: bool) -> [f64; 2] {
+        let mut body = Body::new([0.0; 2]);
+        body.speed = [600.0, 0.0];
+        let half = 0.5_f64.sqrt();
+        let near = [vec![([-half, half], 0.0)]];
+        let movement = Movement {
+            bounces,
+            ..Movement::default()
+        };
+        let walls = Walls {
+            near: &near,
+            radius: 0.0,
+            reach: 0.0,
+        };
+        let ahead = [[1.0, 0.0], [0.0, 1.0]];
+        body.go(&movement, [0.0; 2], ahead, stands, walls);
+        body.speed
+    }
+
+    /// What is solid mirrors the speed of a body in the air that bounces. It only stops the part that leads
+    /// there if the body stands, or does not bounce.
+    #[test]
+    fn bodies_bounce_in_the_air() {
+        let close =
+            |one: [f64; 2], other: [f64; 2]| dot(moved(one, other, -1.0), [1.0, 1.0]).abs() < 1e-6;
+        assert!(close(after_hit(true, false), [0.0, 600.0]));
+        assert!(close(after_hit(false, false), [300.0, 300.0]));
+        assert!(close(after_hit(true, true), [300.0, 300.0]));
+    }
+
+    /// A ceiling throws a bot down at once if it bounces, and only stops any other.
+    #[test]
+    fn bots_bounce_at_ceilings() {
+        for (bounces, expected) in [(true, -500.0), (false, 0.0)] {
+            let mut dice = Dice(1);
+            let mut climb = Climb::new(None, &mut dice);
+            climb.speed = 500.0;
+            let movement = Movement {
+                bounces,
+                ..Movement::default()
+            };
+            climb.step(&movement, None, [-100.0, 1.0], 0.0, &mut dice);
+            assert_eq!(climb.speed, expected);
+        }
+    }
 }

@@ -142,7 +142,7 @@ pub(super) fn write<'a>(
         names.push(match &kind.profile {
             Some(bot) => {
                 let influences = Influences {
-                    turns: turns(&pushes, &kind.name, &bot.value, effort),
+                    turns: turns(&pushes, &kind.name, &bot.value, effort).settle(),
                     distance: distance(model, &kind.name, &bot.value, effort),
                     shots: hits.as_ref().and_then(|hits| hits.shots(&bot.value)),
                     can_hurt: hits
@@ -315,7 +315,7 @@ fn write_bot(
     reasons.extend(gain_loss(character, influences.can_hurt));
     records.extend(physics_records(
         &character.movement,
-        Steering::of_bot(&bot.value),
+        Steering::of_bot(&bot.value, influences.turns.strength()),
     ));
     reasons.extend(drag::losses(&bot.value));
     records.extend(movement::write(

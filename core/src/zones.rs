@@ -13,7 +13,7 @@ use crate::model::Sourced;
 use crate::model::map::{Area, Effect, Harm, Map, Obstacles, Outline, Passage, Spawn};
 use crate::model::profiles::{Bot, Character, Pattern, Range};
 use crate::model::space::Point;
-use crate::walking::{Body, Climb, Own, STRIDE, directions, distance, moved};
+use crate::walking::{Body, Climb, Own, STRIDE, Walls, directions, distance, moved};
 
 /// Number of runs that are played.
 const RUNS: u64 = 16;
@@ -449,12 +449,13 @@ impl<'a> Run<'a> {
         };
         let keys = [ahead, -self.sides.way(now)];
         let front = directions(*player, self.body.place);
-        if self.climb.stands || movement.floats() {
-            self.body.drive(movement, keys, front);
-        } else {
-            self.body.glide(movement, keys, front);
-        }
-        self.body.step(&self.near, character.hitbox.radius, 0.0);
+        let walls = Walls {
+            near: &self.near,
+            radius: character.hitbox.radius,
+            reach: 0.0,
+        };
+        self.body
+            .go(movement, keys, front, self.climb.stands, walls);
     }
 }
 

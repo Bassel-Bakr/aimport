@@ -160,6 +160,9 @@ pub struct Movement {
     pub fall_speed: Option<f64>,
     /// Highest step that it walks up.
     pub step_height: f64,
+    /// Whether what it hits in the air throws it back at its whole speed, like a mirror. On the ground,
+    /// nothing does.
+    pub bounces: bool,
     /// How it flies, if it does.
     pub flight: Option<Flight>,
     /// Its jetpack, if it has one.

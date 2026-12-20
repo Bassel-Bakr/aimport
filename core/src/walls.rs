@@ -1,6 +1,7 @@
 //! How bots turn around in their room, and how to compare two of them.
 //!
-//! A bot may turn around at walls, or each time that it is slow, which also happens without a wall.
+//! A bot may turn around at walls, or each time that it is slow, which also happens without a wall. Walls may
+//! also throw it back while it is in the air.
 //! Runs are played frame by frame between the outlines of what is solid around the bot. Its places are
 //! written down at fixed times and compared like heights. All chance comes from fixed seeds, so
 //! everything here gives the same result each time and on each computer.
@@ -13,13 +14,14 @@ use crate::heights::look::{Counts, Look, Scales};
 use crate::model::map::{Map, Obstacles, Outline};
 use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Swing, WallTurn};
 use crate::model::space::Point;
-use crate::walking::{Body, Climb, Own, STRIDE, directions, distance, dot, moved, way_to};
+use crate::walking::{Body, Climb, Own, STRIDE, Walls, directions, distance, dot, moved, way_to};
 
 /// Height of a room without a ceiling.
 const OPEN: f64 = 100_000.0;
 
-/// Smallest size of the places in one direction that is compared.
-const SMALLEST: f64 = 100.0;
+/// Smallest sizes of the places in one direction that is compared. The second one is for a bot that only
+/// wobbles, which does not get as far as the first one in any direction.
+const SMALLEST: [f64; 2] = [100.0, 1.0];
 
 /// How much room beside the places is looked at, as a share of their size.
 const MARGIN: f64 = 0.25;
@@ -99,8 +101,8 @@ pub struct Walker {
     jumps: Option<Jumps>,
     /// The distance from the player that it keeps.
     distance: Range,
-    /// When it turns around.
-    walls: WallTurn,
+    /// When it turns around, if it does.
+    walls: Option<WallTurn>,
     /// What is solid at its height.
     room: Vec<Outline>,
     /// Where the player is.
@@ -112,7 +114,7 @@ pub struct Walker {
 }
 
 impl Walker {
-    /// Returns the bot for one of its patterns, if it moves to the sides and turns around at walls.
+    /// Returns the bot for one of its patterns, if it moves to the sides and walls do something with it.
     pub fn new(
         name: &str,
         bot: &Bot,
@@ -129,12 +131,12 @@ impl Walker {
         let below = free(-1.0).unwrap_or(half);
         let above = free(1.0).unwrap_or(OPEN);
         let sideways = pattern.sideways?;
-        let walls = pattern.walls?;
+        let walls = pattern.walls;
         let moves = movement.speed > 0.0 && sideways.there.max + sideways.back.max > 0.0;
         let drop = if movement.floats() { 0.0 } else { half - below };
         let middle = place.z + drop;
         let step = movement.step_height.clamp(1.0, half.max(1.0));
-        moves.then(|| Self {
+        (moves && (walls.is_some() || movement.bounces)).then(|| Self {
             movement: movement.clone(),
             radius: bot.character.hitbox.radius,
             sideways,
@@ -217,8 +219,8 @@ pub trait Rule {
 /// its keys lead.
 #[derive(Debug)]
 struct Turning {
-    /// When it does that.
-    walls: WallTurn,
+    /// When it does that, if it does.
+    walls: Option<WallTurn>,
     /// Its highest speed.
     speed: f64,
     /// Until when it does not care about being slow.
@@ -240,7 +242,10 @@ impl Turning {
 
     /// Tells whether something makes the bot turn around.
     fn is_stopped(&self, view: &View, dice: &mut Dice) -> bool {
-        let Some(share) = self.walls.speed else {
+        let Some(walls) = self.walls else {
+            return false;
+        };
+        let Some(share) = walls.speed else {
             return view.leads_away.is_some_and(|away| away < 0.0);
         };
         let limit = share * self.speed;
@@ -259,7 +264,7 @@ impl Rule for Turning {
 
     fn turned(&mut self, now: f64) {
         self.grace = now + GRACE;
-        if self.walls.speed.is_some() {
+        if self.walls.is_some_and(|walls| walls.speed.is_some()) {
             self.pending = f64::INFINITY;
         }
     }
@@ -275,7 +280,8 @@ impl Rule for Turning {
             return Some(view.side.opposite());
         }
         if self.pending == f64::INFINITY && self.is_stopped(view, dice) {
-            self.pending = view.now + draw(self.walls.delay, dice).max(SOONEST);
+            let delay = self.walls.map_or(Range::default(), |walls| walls.delay);
+            self.pending = view.now + draw(delay, dice).max(SOONEST);
         }
         None
     }
@@ -336,12 +342,12 @@ struct Line {
 }
 
 impl Line {
-    /// Returns the line for some places, if the bot moves there.
-    fn new(places: &[f32]) -> Option<Self> {
+    /// Returns the line for some places, if they have some size.
+    fn new(places: &[f32], smallest: f64) -> Option<Self> {
         let low = places.iter().copied().fold(f32::INFINITY, f32::min);
         let high = places.iter().copied().fold(f32::NEG_INFINITY, f32::max);
         let size = f64::from(high - low);
-        if size < SMALLEST {
+        if size < smallest {
             return None;
         }
         let margin = MARGIN * size;
@@ -396,10 +402,17 @@ pub struct Course<'a> {
 impl<'a> Course<'a> {
     /// Plays some runs of a bot with its own rule. There is nothing to compare if it does not move.
     pub fn new(walker: &'a Walker, runs: ops::Range<u64>) -> Option<Self> {
-        let tape = play(walker, &walker.sideways, runs.clone(), || {
-            Turning::new(walker)
-        });
-        let lines = [0, 1].map(|axis| Line::new(&tape.places[axis]));
+        let rule = || Turning::new(walker);
+        let tape = play(
+            walker,
+            &walker.movement,
+            &walker.sideways,
+            runs.clone(),
+            rule,
+        );
+        let lines = |smallest| [0, 1].map(|axis| Line::new(&tape.places[axis], smallest));
+        let mut lines = SMALLEST.into_iter().map(lines);
+        let lines = lines.find(|lines| lines.iter().any(Option::is_some))?;
         let own = walker.sideways;
         let [there, back] = [(0, own.there), (1, own.back)].map(|(side, own)| {
             let ways = &tape.ways[side];
@@ -414,7 +427,7 @@ impl<'a> Course<'a> {
         } else {
             spread(&tape.rests)
         };
-        lines.iter().any(Option::is_some).then_some(Self {
+        Some(Self {
             walker,
             runs,
             lines,
@@ -427,9 +440,10 @@ impl<'a> Course<'a> {
         self.times
     }
 
-    /// Returns how far the bot is from its own runs with other times and another rule, as a share.
-    pub fn gap<R: Rule>(&self, sideways: &Swing, rule: impl Fn() -> R) -> f64 {
-        let tape = play(self.walker, sideways, self.runs.clone(), rule);
+    /// Returns how far the bot is from its own runs if it moves in another way, with other times and
+    /// another rule, as a share.
+    pub fn gap<R: Rule>(&self, movement: &Movement, sideways: &Swing, rule: impl Fn() -> R) -> f64 {
+        let tape = play(self.walker, movement, sideways, self.runs.clone(), rule);
         let lines = self.lines.iter().zip(&tape.places);
         let gaps = lines.filter_map(|(line, places)| Some(line.as_ref()?.gap(places)));
         let gaps: Vec<_> = gaps.collect();
@@ -449,13 +463,14 @@ fn spread(times: &[f64]) -> Range {
 /// Plays some runs of a bot, each with a new rule.
 fn play<R: Rule>(
     walker: &Walker,
+    movement: &Movement,
     sideways: &Swing,
     runs: ops::Range<u64>,
     rule: impl Fn() -> R,
 ) -> Tape {
     let mut tape = Tape::default();
     for run in runs {
-        Run::new(walker, sideways, run, rule()).play(&mut tape);
+        Run::new(walker, movement, sideways, run, rule()).play(&mut tape);
     }
     tape
 }
@@ -464,6 +479,8 @@ fn play<R: Rule>(
 struct Run<'a, R> {
     /// The bot in its room.
     walker: &'a Walker,
+    /// How it moves in this run.
+    movement: &'a Movement,
     /// The rule by which it turns around besides its own times.
     rule: R,
     /// The chance for everything.
@@ -488,7 +505,13 @@ struct Run<'a, R> {
 
 impl<'a, R: Rule> Run<'a, R> {
     /// Begins the run with a number.
-    fn new(walker: &'a Walker, sideways: &Swing, run: u64, rule: R) -> Self {
+    fn new(
+        walker: &'a Walker,
+        movement: &'a Movement,
+        sideways: &Swing,
+        run: u64,
+        rule: R,
+    ) -> Self {
         let mut dice = Dice(run.wrapping_mul(SPREAD));
         let place = walker.starts[dice.pick(walker.starts.len())];
         let sides = Own::new(Some(*sideways), None, &mut dice);
@@ -500,6 +523,7 @@ impl<'a, R: Rule> Run<'a, R> {
         };
         Self {
             walker,
+            movement,
             rule,
             dice,
             view: directions(walker.player, place),
@@ -567,14 +591,9 @@ impl<'a, R: Rule> Run<'a, R> {
             self.rule.turned(now);
         }
         self.ahead.pass(now, &mut self.dice);
-        let Walker {
-            movement,
-            jumps,
-            heights,
-            ..
-        } = self.walker;
+        let Walker { jumps, heights, .. } = self.walker;
         self.climb
-            .step(movement, *jumps, *heights, now, &mut self.dice);
+            .step(self.movement, *jumps, *heights, now, &mut self.dice);
         let [x, y] = self.body.speed;
         let front = directions(self.walker.player, self.body.place);
         let view = View {
@@ -621,9 +640,13 @@ impl<'a, R: Rule> Run<'a, R> {
         };
         let keys = [ahead, -self.sides.way(now)];
         let front = directions(self.walker.player, self.body.place);
-        self.body.drive(&self.walker.movement, keys, front);
-        let reach = self.rule.reach();
-        self.body.step(&self.near, self.walker.radius, reach);
+        let walls = Walls {
+            near: &self.near,
+            radius: self.walker.radius,
+            reach: self.rule.reach(),
+        };
+        self.body
+            .go(self.movement, keys, front, self.climb.stands, walls);
     }
 }
 
@@ -658,7 +681,7 @@ mod tests {
             upward: None,
             jumps: None,
             distance: Range::new(0.0, f64::INFINITY),
-            walls,
+            walls: Some(walls),
             room: vec![vec![([1.0, 0.0], -1000.0)], vec![([-1.0, 0.0], -1000.0)]],
             player: [0.0, -100_000.0],
             starts: vec![[0.0; 2]],
@@ -721,9 +744,57 @@ mod tests {
     fn gaps_are_there_only_for_other_bots() {
         let bot = walker(50.0, at(None));
         let course = Course::new(&bot, 0..4).expect("the bot moves");
-        assert_eq!(course.gap(bot.sideways(), || Turning::new(&bot)), 0.0);
+        assert_eq!(
+            course.gap(&bot.movement, bot.sideways(), || Turning::new(&bot)),
+            0.0
+        );
         let other = walker(50.0, at(Some(0.0)));
-        assert!(course.gap(bot.sideways(), || Turning::new(&other)) > 0.2);
+        assert!(course.gap(&bot.movement, bot.sideways(), || Turning::new(&other)) > 0.2);
+    }
+
+    /// A bot that has little control in the air and turns around again and again only wobbles. It is
+    /// compared as well, with the times that it really has.
+    #[test]
+    fn wobbling_bots_are_compared() {
+        let mut bot = walker(50.0, at(Some(1.0)));
+        bot.movement.gravity = 0.0;
+        bot.movement.air_control = 0.02;
+        let time = real_time(&bot);
+        assert!((0.3..0.8).contains(&time), "{time}");
+    }
+
+    /// A wall throws back a bot in the air that bounces. So it leaves the wall at once, and is farther away
+    /// soon afterwards than one that has to gain its speed again.
+    #[test]
+    fn bouncing_bots_leave_walls_at_once() {
+        let mut bot = walker(50.0, at(None));
+        bot.movement.gravity = 0.0;
+        bot.movement.air_control = 0.01;
+        bot.movement.bounces = true;
+        let course = Course::new(&bot, 0..4).expect("the bot moves");
+        let plain = Movement {
+            bounces: false,
+            ..bot.movement.clone()
+        };
+        let gap = |movement| course.gap(movement, bot.sideways(), || Turning::new(&bot));
+        assert_eq!(gap(&bot.movement), 0.0);
+        assert!(gap(&plain) > 0.05, "{}", gap(&plain));
+    }
+
+    /// A bot that does nothing at walls is also played if they throw it back.
+    #[test]
+    fn bots_without_turns_bounce() {
+        let mut bot = walker(5.0, at(None));
+        bot.walls = None;
+        bot.movement.gravity = 0.0;
+        bot.movement.air_control = 1.0;
+        let course = Course::new(&bot, 0..4).expect("the bot moves");
+        let thrown = Movement {
+            bounces: true,
+            ..bot.movement.clone()
+        };
+        let gap = course.gap(&thrown, bot.sideways(), || Turning::new(&bot));
+        assert!(gap > 0.0, "{gap}");
     }
 
     /// Outlines are found in a direction and around a point.

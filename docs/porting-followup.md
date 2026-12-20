@@ -794,7 +794,7 @@ start and to stop is on and off in turns too, and a jump from the ground gets th
 time of a key.
 
 `BounceOffWalls` mirrors the speed at whatever a bot hits in the air, without loss, but not at a floor
-that it can stand on (`FUN_1412104e0`). 101 scenarios have such targets.
+that it can stand on (`FUN_1412104e0`). C-042 says what becomes of that.
 
 **Aimbeast [confirmed].** `Jump In Air` sets the vertical speed too. Three ways lead to it or to a
 normal jump in the air:
@@ -2030,3 +2030,56 @@ played with the same numbers. Who gets into which zone, and who dies when, is th
   their middle.
 
 Nothing of it was tried in the game. No installed map in the Reflex format has teleporters or jump pads, so these are only reported.
+
+## C-042: Walls that throw bots back
+
+**KovaaKs [read in the code].** With `BounceOffWalls`, whatever a character hits while it does not stand mirrors
+the speed that it had at the start of the frame (`FUN_1412104e0`). Nothing of the speed is lost, and ceilings do it
+too. A character on the ground never bounces, and landing on a floor counts as standing.
+
+115 scenarios have moving targets with that setting. Only 86 of them have one in the air, and there it matters
+little if the target gains its speed quickly. In 40 of them, a turn in the air takes 0.5 s or longer.
+
+**Aimbeast.** Nothing mirrors a speed. A launch pad replaces all of it, and the event for a collision can only
+turn the bot around between left and right. So a wall stops the bot, and it has to gain its speed again.
+
+**What the converter does.** Bots in the air are now played with the physics of the air (`Body::go` in
+`walking.rs`). Before, the search for turns at walls used those of the ground for everybody. A bot that bounces is
+always played in its room, also if it never turns around at walls by itself. The search (C-039) tries two more
+things for it:
+
+- wider ranges in which it sees walls: 120, 200 and 350 cm, which a thorough search also tries for all others;
+- a control in the air that is 2, 4 or 12 times stronger. Above the whole control, the acceleration grows
+  instead, and less friction makes up for that on the ground.
+
+The ten best choices of 8 runs are compared again in 32 other runs, because chance decided before in some cases.
+Other times and a stronger control only win if the gap gets smaller by 2 percentage points for each of them.
+
+A bot that only wobbles, less than 1 m in each direction, is compared as well now. Before, it kept its own times, so
+it could cross the whole room.
+
+**How close it is.** The gap between the bot and its source in 32 runs that the search has not seen, in percent.
+Chance is the gap between two sets of 32 runs of the source itself.
+
+| | Bots | Chance, mean | Before, mean | After, mean | Above 10 |
+|---|---|---|---|---|---|
+| Bounce, and hit a wall at least once a minute | 83 | 7.3 | 8.8 | 4.3 | 13, now 8 |
+| All that bounce | 147 | 5.7 | 6.3 | 3.6 | 13, now 7 |
+| Others in the air that turn at walls | 596 | 2.9 | 4.1 | 4.0 | 36, now 29 |
+
+"Before" has the old ranges with the new physics. The last two rows had the wider ranges for all bots. They are only
+for bouncing bots now, because the others hardly gain anything from them.
+
+**Counts.** 122 scenarios have a bot that walls throw back, 6 of them with a stronger control, and 6
+have such a player. These are more than the 86 above, because a hit can also push a walking bot into the air.
+
+**Open.**
+
+- Targets that hit walls hundreds of times a minute, such as VT Penta Bounce, "Quaker Bot Long Strafes" and "Hand",
+  are still 4 to 12 percent off.
+- The simulation of jetpacks (C-034) does not let a bot bounce at the ceiling. 8 scenarios have a jetpack and
+  bounce.
+- Three scenarios such as "Floating Heads Timing 400%" have targets with neither gravity nor control in the air. They
+  stand still here, and nobody knows what makes them move in KovaaKs.
+
+Nothing of it was tried in the game.
