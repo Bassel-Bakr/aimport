@@ -247,6 +247,10 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Option<Cli
     })
 }
 
+/// Number of jumps in the air from which on a bot never runs out of them. No known file has a number
+/// between 10 and 1000.
+const ENDLESS: f64 = 100.0;
+
 /// Chooses one of several things by their weights.
 pub(super) fn choose(weights: impl Iterator<Item = f64> + Clone, draws: &mut Draws) -> usize {
     let mut left = draws.next() * weights.clone().sum::<f64>();
@@ -315,9 +319,10 @@ impl Keys {
         })
     }
 
-    /// Tells whether the bot has a jetpack.
-    pub(super) fn has_jetpack(&self) -> bool {
-        self.jetpack.is_some()
+    /// Tells whether the bot can rise in the air again and again, with a jetpack or with jumps that
+    /// never run out.
+    pub(super) fn rises(&self) -> bool {
+        self.jetpack.is_some() || self.air_jumps >= ENDLESS
     }
 
     /// Returns a new bot.

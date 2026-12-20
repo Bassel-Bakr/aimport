@@ -733,6 +733,7 @@ fn movement(profile: &Settings) -> Movement {
             acceleration: number("JetpackThrust"),
             speed: number("JetpackMaxZVelocity"),
             air_control: number("JetpackAirControlWithThrust"),
+            delay: number("JetpackActivationDelay"),
         }),
     }
 }

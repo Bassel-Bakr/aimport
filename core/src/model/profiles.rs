@@ -231,6 +231,8 @@ pub struct Jetpack {
     pub speed: f64,
     /// Share of the acceleration that the character has in the air while it is on.
     pub air_control: f64,
+    /// Time after a jump until it works.
+    pub delay: f64,
 }
 
 /// The player.

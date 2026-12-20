@@ -8,8 +8,9 @@ use super::format::Value;
 use super::parts::{NamedValue, Parts, number, scenario_text, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
+use crate::heights::pushed::Lift;
 use crate::model::Sourced;
-use crate::model::profiles::{Bot, Jetpack, Jumps, Movement, Pattern, Range, weighted_mean};
+use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, weighted_mean};
 use crate::report::Report;
 pub(super) use jumps::Rhythm;
 use jumps::Way;
@@ -210,13 +211,19 @@ pub(super) fn write(
     Ok(records)
 }
 
-/// Returns the jetpack that lifts a new bot and when it is on, if its most common movement profile
-/// uses it.
-pub(super) fn used_jetpack(bot: &Bot) -> Option<(Jetpack, Jumps)> {
+/// Returns what lifts a new bot again and again in the air and when it does, if its most common
+/// movement profile uses that.
+pub(super) fn used_lift(bot: &Bot) -> Option<(Lift, Jumps)> {
     let main = longest_used(bot, &bot.patterns)?;
     let jumps = main.value.jumps?;
     match Way::new(&bot.character.movement) {
-        Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => Some((jetpack, jumps)),
+        Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => {
+            Some((Lift::Jetpack(jetpack), jumps))
+        }
+        Way::Key(speed) if speed > 0.0 => {
+            let jetpack = bot.character.movement.jetpack;
+            Some((Lift::Jumps { speed, jetpack }, jumps))
+        }
         _ => None,
     }
 }

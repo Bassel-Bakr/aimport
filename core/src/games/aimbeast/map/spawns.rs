@@ -27,6 +27,9 @@ const GAP: f64 = 2.0;
 /// out of it.
 const DEEPEST: f64 = 200.0;
 
+/// Steps in centimetres from a point that can be just inside the side of a wall.
+const BESIDE: [[f64; 2]; 5] = [[0.0, 0.0], [0.1, 0.0], [-0.1, 0.0], [0.0, 0.1], [0.0, -0.1]];
+
 /// Most spawn points for bots. The largest known map has 1,887.
 const MOST_POINTS: usize = 2000;
 
@@ -139,6 +142,13 @@ pub(in crate::games::aimbeast) struct Room {
 }
 
 impl Room {
+    /// Finds the room for a body whose middle is at a point, with half its height to each side. A
+    /// point at the side of a wall is beside it, even if it is a bit inside because of rounding.
+    pub fn around(obstacles: &Obstacles, Point { x, y, z }: Point, half: f64) -> Option<Self> {
+        let mut steps = BESIDE.iter();
+        steps.find_map(|[dx, dy]| Self::find(&obstacles.column(x + dx, y + dy), z, half))
+    }
+
     /// Finds the room between some solids for a body whose middle is at `z`, with
     /// half its height to each side. One that is partly in a solid is on top of
     /// it, but one that is deep inside has no room.
@@ -611,6 +621,24 @@ pub(super) mod tests {
             solids: vec![slab(-10.0), slab(ceiling + 10.0)],
             player_spawns: spawns.collect(),
             ..Map::default()
+        }
+    }
+
+    /// A body at the side of a wall has the room beside it, even if its middle is a bit inside, but none
+    /// deeper in it.
+    #[test]
+    fn walls_leave_the_room_beside_them() {
+        let mut map = map(900.0, &[]);
+        let wall = Point::new(100.0, 100.0, 2000.0);
+        let place = Point::new(100.0, 0.0, 0.0);
+        map.solids.push(box_solid(place, wall, Surface::Wall));
+        let room = Room {
+            ground: Some(0.0),
+            ceiling: Some(900.0),
+        };
+        for (x, expected) in [(49.0, Some(room)), (50.0005, Some(room)), (60.0, None)] {
+            let found = Room::around(&map.obstacles(), Point::new(x, 0.0, 300.0), 50.0);
+            assert_eq!(found, expected, "{x}");
         }
     }
 

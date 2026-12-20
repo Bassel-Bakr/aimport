@@ -1,5 +1,5 @@
-//! Plays a bot that lifts itself with a jetpack, while others push it away from the floor and the
-//! ceiling.
+//! Plays a bot that lifts itself with a jetpack or with jumps in the air, while others push it away
+//! from the floor and the ceiling.
 
 use super::body::{Body, Drive};
 use super::dice::Dice;
@@ -15,13 +15,28 @@ pub struct Zone {
     pub acceleration: f64,
 }
 
-/// A bot with a jetpack, its room, and what pushes it there.
+/// What lifts a bot again and again in the air.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Lift {
+    /// A jetpack, as long as the bot holds its jump key.
+    Jetpack(Jetpack),
+    /// A jump in the air each time that the bot presses its jump key. A new bot has to land before the
+    /// first one.
+    Jumps {
+        /// Speed of each jump.
+        speed: f64,
+        /// A jetpack that works later while the bot still holds the key.
+        jetpack: Option<Jetpack>,
+    },
+}
+
+/// A bot that lifts itself, its room, and what pushes it there.
 #[derive(Debug, Clone, Copy)]
 pub struct Pushed<'a> {
     /// The bot.
     pub bot: &'a Bot,
-    /// Its jetpack.
-    pub jetpack: Jetpack,
+    /// What lifts it.
+    pub lift: Lift,
     /// The acceleration of its fall.
     pub gravity: f64,
     /// Height from the floor to the ceiling.
@@ -55,21 +70,15 @@ impl Pushed<'_> {
             highest - self.zones[1].height,
         ];
         let mut key = Key::new(self.bot, dice);
-        self.press(&mut body, key.is_held);
+        let mut legs = Legs::new(self);
+        legs.jump(&mut body, key.is_held, key.is_held);
         while body.time_left() > SOON {
-            let drive = self.drive(body.height, edges, key.is_held);
-            let most = key.time_left().min(body.time_left()).max(SOON);
-            let time = body.advance(&drive, edges, most);
+            let drive = self.drive(body.height, edges, key.is_held && legs.wait <= SOON);
+            let most = key.time_left().min(legs.time_left()).min(body.time_left());
+            let time = body.advance(&drive, edges, most.max(SOON));
             let is_pressed = key.pass(time, dice);
-            self.press(&mut body, is_pressed);
-        }
-    }
-
-    /// Lets the bot jump if it has just pressed its key on the floor.
-    fn press(&self, body: &mut Body, is_pressed: bool) {
-        let speed = self.bot.character.movement.jump_speed;
-        if is_pressed && speed > 0.0 && body.stands() {
-            body.jump(speed);
+            legs.wait -= time;
+            legs.jump(&mut body, is_pressed, key.is_held);
         }
     }
 
@@ -78,15 +87,70 @@ impl Pushed<'_> {
         let [below, above] = self.zones.map(|zone| zone.acceleration);
         let up = if height < low { below } else { 0.0 };
         let down = if height > high { above } else { 0.0 };
+        let [thrust, fastest] = match self.lift {
+            Lift::Jetpack(jetpack)
+            | Lift::Jumps {
+                jetpack: Some(jetpack),
+                ..
+            } if is_on => [jetpack.acceleration, jetpack.speed],
+            _ => [0.0, f64::INFINITY],
+        };
         Drive {
             pull: up - down - self.gravity,
-            thrust: if is_on {
-                self.jetpack.acceleration
-            } else {
-                0.0
-            },
-            fastest: self.jetpack.speed,
+            thrust,
+            fastest,
             braking: 0.0,
+        }
+    }
+}
+
+/// How a bot jumps.
+struct Legs<'a> {
+    /// The bot and its room.
+    pushed: &'a Pushed<'a>,
+    /// Whether it has stood on the floor before.
+    has_landed: bool,
+    /// Time until its jetpack works again after a jump.
+    wait: f64,
+}
+
+impl<'a> Legs<'a> {
+    /// Starts with a new bot.
+    fn new(pushed: &'a Pushed<'a>) -> Self {
+        Self {
+            pushed,
+            has_landed: false,
+            wait: 0.0,
+        }
+    }
+
+    /// Returns the time until its jetpack works again, if it does not now.
+    fn time_left(&self) -> f64 {
+        if self.wait > SOON {
+            self.wait
+        } else {
+            f64::INFINITY
+        }
+    }
+
+    /// Lets the bot jump if it has just pressed its key, or if it stands on the floor and jumps as long
+    /// as it holds the key.
+    fn jump(&mut self, body: &mut Body, is_pressed: bool, is_held: bool) {
+        self.has_landed |= body.stands();
+        let movement = &self.pushed.bot.character.movement;
+        let (own, delay) = match self.pushed.lift {
+            Lift::Jetpack(_) => (0.0, 0.0),
+            Lift::Jumps { speed, jetpack } => (speed, jetpack.map_or(0.0, |it| it.delay)),
+        };
+        let speed = if body.stands() {
+            let jumps = is_pressed || is_held && movement.keeps_jumping;
+            movement.jump_speed * f64::from(jumps)
+        } else {
+            own * f64::from(is_pressed && self.has_landed)
+        };
+        if speed > 0.0 {
+            body.jump(speed);
+            self.wait = delay;
         }
     }
 }
@@ -214,7 +278,7 @@ pub fn ends(range: Range) -> [f64; 2] {
 /// Bots for tests, and a player that shares nothing with the one above.
 #[cfg(test)]
 pub mod samples {
-    use super::{Pushed, Zone};
+    use super::{Lift, Pushed, Zone};
     use crate::heights::dice::Dice;
     use crate::heights::{LENGTH, STEP};
     use crate::model::Sourced;
@@ -289,6 +353,18 @@ pub mod samples {
         acceleration: 640.0,
         speed: 9999.0,
         air_control: 1.0,
+        delay: 0.0,
+    };
+
+    /// Jumps with a weak jetpack that works late.
+    pub const JUMPS: Lift = Lift::Jumps {
+        speed: 900.0,
+        jetpack: Some(Jetpack {
+            acceleration: 250.0,
+            speed: 500.0,
+            air_control: 1.0,
+            delay: 0.8,
+        }),
     };
 
     /// Puts it in its room with its pushes.
@@ -299,7 +375,7 @@ pub mod samples {
         };
         Pushed {
             bot,
-            jetpack: JETPACK,
+            lift: Lift::Jetpack(JETPACK),
             gravity: 392.0,
             room: 2176.0,
             start: 1088.0,
@@ -343,7 +419,7 @@ pub mod samples {
 
 #[cfg(test)]
 mod tests {
-    use super::samples::{gain, play_frames, pushed, sphere, sphere_with};
+    use super::samples::{JUMPS, gain, play_frames, pushed, sphere, sphere_with};
     use super::{Key, Pushed};
     use crate::heights::dice::Dice;
     use crate::heights::look::assert_alike;
@@ -440,6 +516,56 @@ mod tests {
             let down = if height + 31.0 > 1690.0 { 400.0 } else { 0.0 };
             gain(speed, up - down - 392.0 + if is_held { 640.0 } else { 0.0 })
         })
+    }
+
+    /// Plays the sphere frame by frame with jumps by chance: in the air at each new press after it has
+    /// landed, on the floor as long as it holds its key, and with a jetpack 0.8 s after the last jump.
+    fn jump_slowly(pushed: &Pushed, runs: u64) -> Vec<f32> {
+        let [mut next_key, mut jumped] = [0.0; 2];
+        let [mut is_held, mut has_landed] = [false; 2];
+        play_frames(pushed, 1500.0, runs, |now, height, speed, dice| {
+            if now == 0.0 {
+                (is_held, has_landed, next_key, jumped) = (false, false, 0.0, -1.0);
+            }
+            let was_held = is_held;
+            if now >= next_key {
+                (is_held, next_key) = (dice.roll() < 0.4, now + dice.span([0.5, 1.0]));
+            }
+            let is_down = height <= 31.0;
+            has_landed |= is_down;
+            let speed = match (is_held, is_down) {
+                (true, true) => 700.0,
+                (true, false) if !was_held && has_landed => 900.0,
+                _ => speed,
+            };
+            if is_held && (is_down || !was_held && has_landed) {
+                jumped = now;
+            }
+            let lifts = is_held && now >= jumped + 0.8 && speed < 500.0;
+            let up = if height - 31.0 < 486.0 { 400.0 } else { 0.0 };
+            let down = if height + 31.0 > 1690.0 { 400.0 } else { 0.0 };
+            gain(speed, up - down - 392.0 + if lifts { 250.0 } else { 0.0 })
+        })
+    }
+
+    /// Bots that jump in the air move as in a player that goes frame by frame.
+    #[test]
+    fn jumping_bots_move_as_frame_by_frame() {
+        let mut bot = sphere_with(Jumps {
+            interval: Range::new(0.5, 1.0),
+            held: Held::ByChance(0.4),
+        });
+        bot.patterns.truncate(1);
+        bot.character.movement.jump_speed = 700.0;
+        bot.character.movement.keeps_jumping = true;
+        let pushed = Pushed {
+            lift: JUMPS,
+            ..pushed(&bot)
+        };
+        let (mut dice, mut pattern) = (Dice(1), Vec::new());
+        (0..600).for_each(|_| pushed.play(&mut dice, &mut pattern));
+        let slow = jump_slowly(&pushed, 600);
+        assert_alike(&pattern, &slow, pushed.bounds(), pushed.room);
     }
 
     /// The bot moves as in a player that goes frame by frame.

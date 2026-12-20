@@ -153,11 +153,11 @@ impl Climber {
         })
     }
 
-    /// Tells whether the bot has a jetpack.
-    pub(super) fn has_jetpack(&self) -> bool {
+    /// Tells whether the bot can rise in the air again and again.
+    pub(super) fn rises(&self) -> bool {
         match &self.engine {
-            Engine::Keys(keys) => keys.has_jetpack(),
-            Engine::Tries(tries) => tries.has_jetpack(),
+            Engine::Keys(keys) => keys.rises(),
+            Engine::Tries(tries) => tries.rises(),
         }
     }
 

@@ -50,16 +50,16 @@ fn read(extension: &str, file: &[u8], files: FindFile) -> Result<World, String> 
     }
 }
 
-/// Tells whether any bot of a scenario gets pushed away from the floor or the ceiling while a jetpack
-/// lifts it.
+/// Tells whether any bot of a scenario gets pushed away from the floor or the ceiling while it can rise
+/// in the air by itself.
 pub fn has_pushed(file: &[u8]) -> Result<bool, String> {
     Ok(!pushed(&kovaaks::read(file)?).is_empty())
 }
 
-/// Returns the bots that are pushed while they can lift themselves with a jetpack.
+/// Returns the bots that are pushed while they can rise in the air by themselves.
 fn pushed(world: &World) -> Vec<(&Target, Stage)> {
     let bots = world.targets.iter().filter(|it| !it.is_helper);
-    let bots = bots.filter(|it| it.climber.as_ref().is_some_and(Climber::has_jetpack));
+    let bots = bots.filter(|it| it.climber.as_ref().is_some_and(Climber::rises));
     bots.filter_map(|it| Some((it, world.stage(it)?))).collect()
 }
 

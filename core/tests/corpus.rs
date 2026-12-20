@@ -881,8 +881,11 @@ fn play_pushed(path: &Path) -> Vec<(String, Vec<replay::Habit>)> {
     replay::play_pushed(&file, &converted.each_ref()).expect("both scenarios can be read")
 }
 
-/// Bots that others push in KovaaKs move more like there with the search than with the formula. The
-/// replay plays them frame by frame, with other luck and another measure than the search.
+/// Most that a pushed bot may differ from the source in [`replay::Habit::gap`] after the search.
+const FARTHEST: f64 = 20.0;
+
+/// Bots that others push in KovaaKs move more like there with the search than with the formula, and none
+/// is far off. The replay plays them frame by frame, with other luck and another measure than the search.
 #[test]
 #[ignore = "reads the installed KovaaKs scenarios"]
 fn searches_bring_pushed_bots_closer() {
@@ -904,6 +907,9 @@ fn searches_bring_pushed_bots_closer() {
             gaps.push([formula, search]);
             if search > formula {
                 worse.push(format!("{name}: {bot} {search:.1} instead of {formula:.1}"));
+            }
+            if search > FARTHEST {
+                worse.push(format!("{name}: {bot} {search:.1} is far off"));
             }
         }
     }

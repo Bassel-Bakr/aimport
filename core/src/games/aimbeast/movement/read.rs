@@ -126,7 +126,7 @@ pub(in crate::games::aimbeast) fn read(
     };
     let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
     let mut events = events(bot);
-    let key = jumps::read_key(bot, &tries, &mut events, movement);
+    let key = jumps::read_key(bot, &tries, &mut events, movement, caveats);
     let jets = key.or_else(|| jetpack(bot, movement, caveats));
     let patterns = (&found.patterns[..], found.time, found.in_order);
     let own_jumps = jumps::read(&tries, patterns, &mut events, movement, caveats);
@@ -536,17 +536,23 @@ fn jetpack(
         } else {
             movement.air_control
         },
+        delay: 0.0,
     });
     caveats.extend(bot.losses(JETPACK_LOSSES));
     if bot.number("JetpackTimeToFullForce") > 0.0 {
         caveats.push("its jetpack has its full force at once");
     }
+    uses(bot, caveats)
+}
+
+/// Returns when a bot uses its jetpack, at least on average.
+pub(super) fn uses(bot: &Profile, caveats: &mut Vec<&'static str>) -> Option<Jumps> {
     let rhythm = Rhythm::read(bot);
-    let jumps = rhythm.jumps();
-    if jumps.is_none() {
+    rhythm.jumps().or_else(|| {
+        let similar = decisions(rhythm)?;
         caveats.push(RHYTHM);
-    }
-    jumps.or_else(|| decisions(rhythm))
+        Some(similar)
+    })
 }
 
 /// Returns the decisions after which a jetpack is as long on and off on average as

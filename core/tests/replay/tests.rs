@@ -6,6 +6,7 @@ use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagVa
 use aimport_core::games::aimbeast::schema::{BOT, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
 use aimport_core::games::{NewScenario, Part, find, find_nothing};
 
+use super::habits::{Habit, Stage};
 use super::known::{Known, Limits};
 use super::space::{Turn, add};
 use super::world::Place;
@@ -548,6 +549,32 @@ fn other_pushes_up_are_noticed() {
             ("JumpChance", Value::Float(0.01)),
         ],
     );
+}
+
+/// A jetpack that stands for a jump key moves its bot up and down like that key.
+#[test]
+fn jetpacks_jump_like_keys() {
+    let body = "JumpVelocity=900\nAirJumpVelocity=900\nAirJumpCount=1000";
+    let text = with_boost(0.5, body).replace("AbilityProfileNames=Up.abilmov\n", "");
+    let [source, new] = with_conversion(&text);
+    let files = common::find_in(&new);
+    let worlds = [
+        super::read("sce", &source.content, &find_nothing),
+        super::read("scen", &new.content, &files),
+    ];
+    let stage = Stage {
+        room: 4000.0,
+        start: 0.0,
+        reach: [0.0; 2],
+        strength: [0.0; 2],
+    };
+    let habits = worlds.map(|world| {
+        let world = world.expect("the scenario can be read");
+        let climber = world.targets.iter().find_map(|it| it.climber.as_ref());
+        Habit::new(climber.expect("the bot falls"), &stage)
+    });
+    let gap = habits[0].gap(&habits[1]);
+    assert!(gap < 5.0, "{gap:.1}: {} and {}", habits[0], habits[1]);
 }
 
 /// Returns the small scenario with bots that push themselves up and along their keys, also in the

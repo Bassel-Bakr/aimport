@@ -4,18 +4,19 @@
 //! Near the floor and the ceiling, a jetpack can replace them. It starts at once if
 //! there is less room than one setting below the bot, and stops if there is less than
 //! another one above it. A formula gives both, and [`tuning`] then searches for better ones, and for
-//! other settings of the jetpack and of the fall.
+//! other settings of the jetpack and of the fall. A bot that jumps in the air again and again does that
+//! at each start of a jetpack without force, so its jumps replace the pushes in the same way.
 
 use super::knockback;
 use super::tuning::{Settings, Wanted};
 use crate::convert::Effort;
 use crate::games::Search;
 use crate::games::aimbeast::map::Room;
-use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_jetpack};
+use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_lift};
 use crate::games::aimbeast::parts::{NamedValue, number};
-use crate::heights::pushed::{Pushed, Zone};
+use crate::heights::pushed::{Lift, Pushed, Zone};
 use crate::model::map::{Map, Obstacles};
-use crate::model::profiles::{Bot, Jetpack, Movement, Push};
+use crate::model::profiles::{Bot, Movement, Push};
 use crate::model::space::Point;
 use crate::model::{BotKind, Scenario};
 
@@ -29,8 +30,15 @@ const NO_SIDE_PUSHES: &str = "it pushes other bots to the side, which no Aimbeas
 /// Reason for a bot whose jetpack does the work of the pushes.
 const BY_JETPACK: &str = "its jetpack keeps it off the floor and the ceiling instead of the pushes of other bots, so it moves a bit differently there";
 
+/// Reason for a bot whose jumps do the work of the pushes.
+const BY_JUMPS: &str = "its jumps keep it off the floor and the ceiling instead of the pushes of other bots, so it moves a bit differently there";
+
 /// Reason for a bot whose fall changes, too, so that it moves more like with the pushes.
 const OTHER_FALL: &str = "its gravity and the highest speed of its fall are chosen so that it moves like with those pushes";
+
+/// Reason for a bot whose jumps also change so that it moves more like with the pushes.
+const OTHER_JUMPS: &str =
+    "the speed and the times of its jumps are chosen so that it moves like with those pushes";
 
 /// What the pushes of all bots mean for one that is kept.
 #[derive(Default)]
@@ -42,19 +50,26 @@ pub(super) struct Effect {
 }
 
 impl Effect {
-    /// Takes the records of a jetpack that does the work of the pushes.
-    fn by_jetpack(records: Vec<NamedValue>) -> Self {
+    /// Takes the records of a jetpack or of jumps that do the work of the pushes.
+    fn by(lift: Lift, records: Vec<NamedValue>) -> Self {
+        let reason = match lift {
+            Lift::Jetpack(_) => BY_JETPACK,
+            Lift::Jumps { .. } => BY_JUMPS,
+        };
         Self {
             records,
-            reasons: vec![BY_JETPACK],
+            reasons: vec![reason],
         }
     }
 }
 
-/// What a jetpack needs to do the work of the pushes.
+/// What a jetpack or jumps need to do the work of the pushes.
 struct Replacement {
-    /// How far from the floor it starts, and how far from the ceiling it stops.
-    clearances: [f64; 2],
+    /// What lifts the bot.
+    lift: Lift,
+    /// Records for how far from the floor it starts, and how far from the ceiling it stops or does not
+    /// jump.
+    clearances: Vec<NamedValue>,
     /// Better settings than those of the bot with these clearances, which have to be searched for.
     wanted: Option<Wanted>,
     /// Whether the fall stays as it is, because something else depends on it.
@@ -65,9 +80,12 @@ impl Replacement {
     /// Returns what the jetpack does, with better settings if there are any.
     fn effect(self) -> Effect {
         let Some(settings) = self.wanted.and_then(|wanted| wanted.find()) else {
-            return Effect::by_jetpack(clearance_records(self.clearances));
+            return Effect::by(self.lift, self.clearances);
         };
-        let mut effect = Effect::by_jetpack(settings.jetpack_records());
+        let mut effect = Effect::by(self.lift, settings.jetpack_records());
+        if settings.jump.is_some() {
+            effect.reasons.push(OTHER_JUMPS);
+        }
         if !self.keeps_fall {
             effect.records.extend(settings.fall_records());
             effect.reasons.push(OTHER_FALL);
@@ -94,6 +112,22 @@ impl Zone {
         }
     }
 
+    /// Returns the zones with what is left of their pushes if one that fills a whole room works
+    /// against the other.
+    fn left([below, above]: [Self; 2], room: f64) -> [Self; 2] {
+        [(below, above), (above, below)].map(|(own, other)| {
+            let against = if other.height < room {
+                0.0
+            } else {
+                other.acceleration
+            };
+            Self {
+                acceleration: (own.acceleration - against).max(0.0),
+                ..own
+            }
+        })
+    }
+
     /// Returns the geometric middle between the zone and the one in which a jetpack does as much
     /// work as the pushes, but no more than the zone.
     fn middle(self, thrust: f64) -> f64 {
@@ -102,7 +136,7 @@ impl Zone {
 }
 
 /// What moves a bot up and down between a floor and a ceiling, if its jetpack is strong enough to
-/// lift it.
+/// lift it. Jumps are like one with endless strength that is on for no time.
 struct Fall {
     /// Height from the floor to the ceiling.
     room: f64,
@@ -117,18 +151,21 @@ struct Fall {
 }
 
 impl Fall {
-    /// Takes a bot with its jetpack, the share of time in which that is on, and its room.
-    fn new(movement: &Movement, jetpack: Jetpack, share: f64, room: Room) -> Option<Self> {
+    /// Takes a bot with what lifts it, the share of time in which a jetpack is on, and its room.
+    fn new(movement: &Movement, lift: Lift, share: f64, room: Room) -> Option<Self> {
         let room = room.ceiling? - room.ground?;
         let gravity = movement.gravity * GRAVITY;
-        let thrust = jetpack.acceleration;
+        let (thrust, lift) = match lift {
+            Lift::Jetpack(jetpack) => (jetpack.acceleration, share * jetpack.acceleration),
+            Lift::Jumps { .. } => (f64::INFINITY, 0.0),
+        };
         let turns = !movement.floats() && (0.0..thrust).contains(&gravity);
         turns.then_some(Self {
             room,
             gravity,
             speed: movement.fall_speed,
             thrust,
-            lift: share * thrust,
+            lift,
         })
     }
 
@@ -161,6 +198,14 @@ impl Fall {
     fn ceiling(&self, above: Zone) -> f64 {
         let braking = above.acceleration + self.gravity - self.lift;
         above.height * (braking / self.gravity).clamp(0.0, 1.0)
+    }
+
+    /// Returns how close to the ceiling the bot must not jump. This is how much higher a jump goes
+    /// without the pushes, but no more than their zone.
+    fn skipped(&self, speed: f64, above: Zone) -> f64 {
+        let [free, pushed] =
+            [0.0, above.acceleration].map(|pushes| speed * speed / (2.0 * (self.gravity + pushes)));
+        (free - pushed).min(above.height)
     }
 }
 
@@ -229,12 +274,21 @@ impl<'a> Pushes<'a> {
     /// falls.
     fn loses_height(&self, pusher: &BotKind, target: &BotKind) -> bool {
         let falls = movement(target).is_some_and(|movement| !movement.floats());
-        let has_jetpack = target
-            .profile
-            .as_ref()
-            .is_some_and(|bot| used_jetpack(&bot.value).is_some());
+        let is_lifted = self.is_lifted(target);
         let mut vertical = pushes(pusher).iter().filter(|push| push.up != 0.0);
-        falls && vertical.any(|push| !has_jetpack || self.zone(pusher, push, target).is_none())
+        falls && vertical.any(|push| !is_lifted || self.zone(pusher, push, target).is_none())
+    }
+
+    /// Tells whether a bot has something that can do the work of pushes. Jumps only can between a floor
+    /// and a ceiling.
+    fn is_lifted(&self, target: &BotKind) -> bool {
+        let bot = target.profile.as_ref();
+        let is_closed = |room: Room| room.ground.is_some() && room.ceiling.is_some();
+        match bot.and_then(|bot| used_lift(&bot.value)) {
+            Some((Lift::Jetpack(_), _)) => true,
+            Some((Lift::Jumps { .. }, _)) => self.room(target).is_some_and(is_closed),
+            None => false,
+        }
     }
 
     /// Returns what the jetpack of a bot does instead of the pushes, if any reach the bot. It starts
@@ -242,33 +296,47 @@ impl<'a> Pushes<'a> {
     /// distances are the [`Zone::middle`], and nothing is tuned.
     fn jetpack(&self, target: &BotKind) -> Option<Replacement> {
         let bot = &target.profile.as_ref()?.value;
-        let (jetpack, jumps) = used_jetpack(bot)?;
+        let (lift, jumps) = used_lift(bot)?;
         let zones = [1.0, -1.0].map(|way| self.joined_zone(target, way));
         let room = self.room(target)?;
         if zones.iter().all(|zone| zone.height <= 0.0) {
             return None;
         }
         let movement = &bot.character.movement;
-        let Some(fall) = Fall::new(movement, jetpack, jumps.share(), room) else {
+        let Some(fall) = Fall::new(movement, lift, jumps.share(), room) else {
+            let Lift::Jetpack(jetpack) = lift else {
+                return None;
+            };
             return Some(Replacement {
-                clearances: zones.map(|zone| zone.middle(jetpack.acceleration)),
+                lift,
+                clearances: clearance_records(
+                    lift,
+                    zones.map(|zone| zone.middle(jetpack.acceleration)),
+                ),
                 wanted: None,
                 keeps_fall: true,
             });
         };
-        let clearances = [fall.floor(zones), fall.ceiling(zones[1])];
+        let clearances = match lift {
+            Lift::Jetpack(_) => [fall.floor(zones), fall.ceiling(zones[1])],
+            Lift::Jumps { speed, .. } => {
+                let left = Zone::left(zones, fall.room);
+                [fall.floor(left), fall.skipped(speed, left[1])]
+            }
+        };
         let pushed = Pushed {
             bot,
-            jetpack,
+            lift,
             gravity: fall.gravity,
             room: fall.room,
             start: self.place(target)?.z - room.ground?,
             zones,
         };
-        let keeps_fall = leaves_floor(bot) || knockback::is_moved(bot, self.model);
+        let keeps_fall = leaves_floor(bot, lift) || knockback::is_moved(bot, self.model);
         let formula = Settings::new(&pushed, Rhythm::new(jumps), clearances);
         Some(Replacement {
-            clearances,
+            lift,
+            clearances: clearance_records(lift, clearances),
             wanted: Wanted::new(&pushed, formula, keeps_fall, self.effort),
             keeps_fall,
         })
@@ -305,9 +373,8 @@ impl<'a> Pushes<'a> {
 
     /// Returns the free heights around a bot where it appears.
     fn room(&self, target: &BotKind) -> Option<Room> {
-        let Point { x, y, z } = self.place(target)?;
         let half = target.profile.as_ref()?.value.character.hitbox.height / 2.0;
-        Room::find(&self.obstacles.column(x, y), z, half)
+        Room::around(&self.obstacles, self.place(target)?, half)
     }
 
     /// Returns the middle of the first area in which a bot appears.
@@ -318,18 +385,23 @@ impl<'a> Pushes<'a> {
 }
 
 /// Returns the records for how close to the floor a jetpack starts, and how close to the ceiling it
-/// stops.
-fn clearance_records([floor, ceiling]: [f64; 2]) -> Vec<NamedValue> {
+/// stops or does not jump.
+fn clearance_records(lift: Lift, [floor, ceiling]: [f64; 2]) -> Vec<NamedValue> {
+    let above = match lift {
+        Lift::Jetpack(_) => "JetpackMinCeilingClearance",
+        Lift::Jumps { .. } => "MinJumpCeilingClearance",
+    };
     vec![
         ("JetpackMinFloorClearance", number(floor)),
-        ("JetpackMinCeilingClearance", number(ceiling)),
+        (above, number(ceiling)),
     ]
 }
 
-/// Tells whether something else than its jetpack and the pushes of others lifts a bot: its jumps or
-/// its own pushes.
-fn leaves_floor(bot: &Bot) -> bool {
-    bot.boost.is_some() || bot.character.movement.jump_speed > 0.0
+/// Tells whether something else than the starts of its jetpack and the pushes of others lifts a bot:
+/// its own pushes, or jumps besides a jetpack with a force.
+fn leaves_floor(bot: &Bot, lift: Lift) -> bool {
+    let jumps = matches!(lift, Lift::Jetpack(_)) && bot.character.movement.jump_speed > 0.0;
+    bot.boost.is_some() || jumps
 }
 
 /// Returns how a bot pushes others.

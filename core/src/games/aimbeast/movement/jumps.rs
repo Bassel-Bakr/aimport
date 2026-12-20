@@ -18,9 +18,9 @@
 
 use super::boosts;
 use super::events::NewEvent;
-use super::read::{Event, take};
+use super::read::{Event, take, uses};
 use super::{GRAVITY, SHORTEST_JUMP};
-use crate::games::aimbeast::files::Profile;
+use crate::games::aimbeast::files::{Losses, Profile};
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::parts::{NamedValue, number, text};
 use crate::model::Sourced;
@@ -65,15 +65,20 @@ const ON_SPAWN: [&str; 2] = ["ON SPAWN", "JUMP (IN AIR)"];
 const ON_JUMP: [&str; 2] = ["ON JUMP", "JUMP"];
 
 /// Records that are 0 if a jetpack only stands for the jump key.
-const NOTHING: [&str; 7] = [
+const NOTHING: [&str; 6] = [
     "JetpackForceMin",
     "JetpackForceMax",
     "JetpackActivationDelayAfterJumpMin",
     "JetpackActivationDelayAfterJumpMax",
-    "JetpackMinFloorClearance",
     "JetpackMinCeilingClearance",
     "JetpackFallingBrakingSpeedSpin",
 ];
+
+/// Records of a jetpack for the jump key that the model has no place for.
+const KEY_LOSSES: Losses = &[(
+    "it does not jump by itself close to the ground",
+    &["JetpackMinFloorClearance"],
+)];
 
 /// Reason for a bot that still holds its jump key when it lands after a jump in the air.
 const LANDING: &str = "it does not jump at once when it lands with its jump key held";
@@ -389,6 +394,7 @@ fn key_records(
         acceleration: 0.0,
         speed: NO_LIMIT,
         air_control,
+        delay: 0.0,
     };
     let mut records = jetpack_records(jetpack, Jumps { interval, ..jumps }, air_control);
     records.extend([
@@ -642,19 +648,21 @@ fn read_start(
 
 /// Reads a jetpack that only stands for the jump key of a bot, adds to its movement how it
 /// jumps, and returns when it holds the key. The event for its first decision is taken out of
-/// the list.
+/// the list. Such a bot may also jump by itself close to the ground, which is lost.
 pub(super) fn read_key(
     bot: &Profile,
     tries: &[Option<Tries>],
     events: &mut Vec<Event>,
     movement: &mut Movement,
+    caveats: &mut Vec<&'static str>,
 ) -> Option<Jumps> {
     let speed = movement.jump_speed;
     let is_used = speed > 0.0 && tries.iter().all(Option::is_none);
-    let jumps = Rhythm::read(bot).jumps()?;
     if !(is_key(bot) && is_used) {
         return None;
     }
+    let jumps = uses(bot, caveats)?;
+    caveats.extend(bot.losses(KEY_LOSSES));
     let count = ALWAYS;
     movement.air_jumps = Some(AirJumps { count, speed });
     let chance = first_chance(jumps.held);

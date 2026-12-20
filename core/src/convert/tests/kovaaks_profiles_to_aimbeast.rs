@@ -2229,14 +2229,14 @@ fn pushes_without_a_jetpack_are_lost() {
     }
 }
 
-/// A jetpack without any force does no work, and neither does one that only stands for the
-/// jump key.
+/// A jetpack without any force does no work, and neither do jumps in the air without speed.
 #[test]
 fn weak_jetpacks_do_not_replace_pushes() {
     let room = [-100, 1000];
     let pushers = [(-50, lift(10.0)), (1040, lift(-10.0))];
     let none = jetpack_target().replace("JetpackThrust=500", "JetpackThrust=0");
-    let jumper = with(&jetpack_target(), "Body", "AirJumpCount=1000");
+    let still = "AirJumpCount=1000\nAirJumpVelocity=0";
+    let jumper = with(&jetpack_target(), "Body", still);
     for target in [none, jumper] {
         let files = convert_text(&pushed_text(&target, &pushers, &room));
         assert_clearances(&files, [0.0; 2], &target);
@@ -2245,6 +2245,69 @@ fn weak_jetpacks_do_not_replace_pushes() {
             let found = reasons.contains("some of them do not stay at their height");
             assert!(found, "{target}: {reasons}");
         }
+    }
+}
+
+/// A bot that jumps in the air again and again replaces pushes with its jumps. It does not jump as close
+/// to the ceiling as a jump goes higher without the pushes. Pushes that reach through the whole room
+/// cancel each other. Without a ceiling or a floor, the pushes are lost.
+#[test]
+fn jumps_replace_pushes() {
+    let room = [-100, 1000];
+    let body = "AirJumpCount=1000\nAirJumpVelocity=400\nGravity=0.3";
+    let target = with(&with(PROFILES, "Body", body), "Dodge", "JumpFrequency=0.3");
+    let gravity = 0.3 * 980.0;
+    let rise = |pushes: f64| 400.0 * 400.0 / (2.0 * (gravity + pushes));
+    for (pushers, slabs, expected, is_lost) in [
+        (
+            vec![(1040, lift(-2.5))],
+            &room[..],
+            rise(0.0) - rise(125.0),
+            false,
+        ),
+        (vec![(820, lift(5.0)), (820, lift(-5.0))], &room, 0.0, false),
+        (vec![(1040, lift(-2.5))], &room[1..], 0.0, true),
+    ] {
+        let files = convert_text(&pushed_text(&target, &pushers, slabs));
+        let case = format!("{pushers:?} {slabs:?}");
+        let bot = files.part("Box - A.bot");
+        let mut records = bot.records.iter();
+        let found = records.find(|it| it.name.to_string() == "MinJumpCeilingClearance");
+        let Value::Float(found) = found.expect("the record is there").value else {
+            panic!("{case}: it is no number");
+        };
+        assert!(
+            (f64::from(found) - expected).abs() < 0.01,
+            "{case}: {found}"
+        );
+        assert_clearances(&files, [0.0; 2], &case);
+        let replaced = reasons(&files, "[Character Profile] Body");
+        assert_eq!(
+            replaced.contains("its jumps keep it off"),
+            !is_lost,
+            "{case}"
+        );
+        let lost = reasons(&files, "[Bot Profile] P3");
+        assert_eq!(
+            lost.contains("do not stay at their height"),
+            is_lost,
+            "{case}"
+        );
+    }
+}
+
+/// The report says that a search changed the jumps of a target, but only if it did.
+#[test]
+fn other_jumps_are_reported() {
+    let body = "AirJumpCount=1000\nAirJumpVelocity=400\nJumpVelocity=400\nGravity=0.3";
+    let target = with(&with(PROFILES, "Body", body), "Dodge", "JumpFrequency=0.3");
+    let pushers = [(-50, lift(5.0)), (1040, lift(-5.0))];
+    let text = pushed_text(&target, &pushers, &[-100, 1000]);
+    for (effort, is_there) in [(Effort::Usual, true), (Effort::Quick, false)] {
+        let found = reasons(&convert_text_with(&text, effort), "[Bot Profile] A");
+        assert!(found.contains("its jumps keep it off"), "{found}");
+        let reason = "the speed and the times of its jumps are chosen";
+        assert_eq!(found.contains(reason), is_there, "{found}");
     }
 }
 

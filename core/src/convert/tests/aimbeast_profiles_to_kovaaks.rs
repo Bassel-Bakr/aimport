@@ -1735,7 +1735,8 @@ fn jump_key() -> Vec<Named> {
 }
 
 /// A jetpack without force that makes the bot jump each time it starts is its jump key, and
-/// a bot with such a key never runs out of jumps. Any difference makes it a jetpack.
+/// a bot with such a key never runs out of jumps. Any other difference than in
+/// [`keys_with_other_times_are_converted`] makes it a jetpack.
 #[test]
 fn endless_jumps_are_converted() {
     let still = [("CanJump?", flag(false))];
@@ -1775,9 +1776,6 @@ fn endless_jumps_are_converted() {
     for (bot, pattern) in [
         (("JetpackForceMax", number(100.0)), still[0].clone()),
         (("JetpackAllowJumpInAir", flag(false)), still[0].clone()),
-        (("JetpackDeactivationChance", number(0.5)), still[0].clone()),
-        (("JetpackForceDurationMax", number(2.0)), still[0].clone()),
-        (("JetpackMinFloorClearance", number(9.0)), still[0].clone()),
         (
             ("JetpackMinCeilingClearance", number(9.0)),
             still[0].clone(),
@@ -1804,6 +1802,30 @@ fn endless_jumps_are_converted() {
         let reason = "does not jump before its jetpack starts";
         new.assert_source("A.bot", Outcome::Approximated, reason);
         assert_eq!(entries(&new.report, spawn).len(), 1, "{name}");
+    }
+}
+
+/// A jetpack for the jump key stays one if it starts by itself close to the ground, or if it is on and
+/// off at times that no key has. The bot then jumps as often on average.
+#[test]
+fn keys_with_other_times_are_converted() {
+    let rhythm = "on and off for as long as in Aimbeast on average";
+    for (record, reason, chance) in [
+        (
+            ("JetpackMinFloorClearance", number(9.0)),
+            "it does not jump by itself close to the ground",
+            "0.75",
+        ),
+        (("JetpackDeactivationChance", number(0.75)), rhythm, "0.5"),
+        (("JetpackForceDurationMin", number(1.0)), rhythm, "0.8"),
+    ] {
+        let name = record.0;
+        let still = ("CanJump?", flag(false));
+        let new = convert_jumper(&change(jump_key(), &[record]), &[still]);
+        let expected = [("HasJetpack", "false"), ("AirJumpCount", "1000")];
+        new.assert_profile("Character", "A", &expected);
+        assert_eq!(new.get("Dodge", "Slow", "JumpFrequency"), chance, "{name}");
+        new.assert_source("A.bot", Outcome::Approximated, reason);
     }
 }
 

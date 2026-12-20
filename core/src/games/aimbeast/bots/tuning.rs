@@ -5,6 +5,7 @@
 //! which they move most alike (docs/porting-followup.md, C-010).
 
 use std::collections::BTreeMap;
+use std::mem;
 use std::ops::Range;
 
 use crate::convert::Effort;
@@ -16,7 +17,7 @@ use crate::heights::body::{Body, Drive};
 use crate::heights::dice::Dice;
 use crate::heights::look::{Counts, Look, Scales};
 use crate::heights::memory::Memory;
-use crate::heights::pushed::{Pushed, ends};
+use crate::heights::pushed::{Lift, Pushed, ends};
 use crate::heights::search::{Genes, Size, search};
 use crate::heights::{FASTEST_FALL, LENGTH, SOON};
 use crate::parallel::in_parallel;
@@ -62,7 +63,7 @@ const SCALES: [f64; 2] = [4.0, 5.0];
 const ENDLESS: f64 = 1.45;
 
 /// Top speed of a jetpack without a limit.
-const NO_LIMIT: f64 = 100_000.0;
+pub(super) const NO_LIMIT: f64 = 100_000.0;
 
 /// The gene of the braking is that much higher than the braking, so that the lowest ones mean none.
 const NO_BRAKING: f64 = 0.5;
@@ -75,6 +76,10 @@ const GRAVITY_GENE: usize = 11;
 
 /// Place of the highest speed down in the genes.
 const TERMINAL_GENE: usize = 12;
+
+/// Places of the distance to the ceiling, of the top speed and of the braking, which only matter for a
+/// jetpack with a force.
+const FORCE_GENES: [usize; 3] = [1, 10, 13];
 
 /// Lowest and highest genes, in the order of [`Target::genes`].
 const LIMITS: [[f64; 2]; GENES] = [
@@ -93,6 +98,15 @@ const LIMITS: [[f64; 2]; GENES] = [
     [0.1, 1.5],
     [0.0, 12.0],
 ];
+
+/// A jump at each start of a jetpack that has no force.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Jump {
+    /// Its speed.
+    pub speed: f64,
+    /// Distance to the ceiling below which the bot does not jump.
+    pub ceiling: f64,
+}
 
 /// Settings of a jetpack of the game, and of the fall of its bot.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -119,29 +133,44 @@ pub(super) struct Settings {
     pub terminal: f64,
     /// How much of the speed of a fall it takes away in each second while it is on.
     pub braking: f64,
+    /// The jump at each start, if it has no force.
+    pub jump: Option<Jump>,
 }
 
 impl Settings {
     /// Takes over what a bot does with its jump key and how it falls, with two clearances.
     pub fn new(target: &Pushed, rhythm: Rhythm, [floor, ceiling]: [f64; 2]) -> Self {
-        Self {
+        let plain = Self {
             floor,
             ceiling,
-            force: [target.jetpack.acceleration; 2],
+            force: [0.0; 2],
             on: ends(rhythm.duration),
             off: ends(rhythm.interval),
             starts: rhythm.starts,
             stops: rhythm.stops,
-            fastest: target.jetpack.speed,
+            fastest: NO_LIMIT,
             gravity: target.gravity,
             terminal: target.terminal(),
             braking: 0.0,
+            jump: None,
+        };
+        match target.lift {
+            Lift::Jetpack(jetpack) => Self {
+                force: [jetpack.acceleration; 2],
+                fastest: jetpack.speed,
+                ..plain
+            },
+            Lift::Jumps { speed, .. } => Self {
+                ceiling: 0.0,
+                jump: Some(Jump { speed, ceiling }),
+                ..plain
+            },
         }
     }
 
     /// Returns the records of the jetpack.
     pub fn jetpack_records(&self) -> Vec<NamedValue> {
-        vec![
+        let mut records = vec![
             ("JetpackMinFloorClearance", number(self.floor)),
             ("JetpackMinCeilingClearance", number(self.ceiling)),
             ("JetpackRandomizeForce", Value::Bool(true)),
@@ -155,7 +184,14 @@ impl Settings {
             ("JetpackDeactivationChance", number(self.stops)),
             ("JetpackMaxSpeed", number(self.fastest)),
             ("JetpackFallingBrakingSpeedSpin", number(self.braking)),
-        ]
+        ];
+        records.extend(self.jump.iter().flat_map(|jump| {
+            [
+                ("JumpVelocity", number(jump.speed)),
+                ("MinJumpCeilingClearance", number(jump.ceiling)),
+            ]
+        }));
+        records
     }
 
     /// Returns the records of the fall.
@@ -178,6 +214,9 @@ impl Settings {
         let mut switch = Switch::new(self, dice);
         while body.time_left() > SOON {
             switch.mind(body.height, edges, dice);
+            if mem::take(&mut switch.is_new) {
+                self.leave(&mut body, bounds[1]);
+            }
             let drive = Drive {
                 pull: -self.gravity,
                 thrust: switch.force.unwrap_or(0.0),
@@ -187,6 +226,16 @@ impl Settings {
             let most = switch.time_left().min(body.time_left()).max(SOON);
             let time = body.advance(&drive, edges, most);
             switch.pass(time, dice);
+        }
+    }
+
+    /// Lets a bot jump whose jetpack has just started, unless it is too close to the highest place.
+    fn leave(&self, body: &mut Body, highest: f64) {
+        let jump = self
+            .jump
+            .filter(|jump| highest - body.height >= jump.ceiling);
+        if let Some(jump) = jump {
+            body.jump(jump.speed);
         }
     }
 }
@@ -203,6 +252,8 @@ struct Switch<'a> {
     start: f64,
     /// Time until it tries to stop.
     stop: f64,
+    /// Whether it has just started.
+    is_new: bool,
 }
 
 impl<'a> Switch<'a> {
@@ -213,6 +264,7 @@ impl<'a> Switch<'a> {
             force: None,
             start: dice.span(settings.off),
             stop: f64::INFINITY,
+            is_new: false,
         }
     }
 
@@ -226,6 +278,7 @@ impl<'a> Switch<'a> {
         self.start = f64::INFINITY;
         self.stop = dice.span(self.settings.on);
         self.force = Some(dice.span(self.settings.force));
+        self.is_new = true;
     }
 
     /// Turns it off. It waits for its next start from now on.
@@ -312,8 +365,8 @@ struct Target {
     room: f64,
     /// The acceleration of its fall.
     gravity: f64,
-    /// The acceleration of its jetpack.
-    acceleration: f64,
+    /// What lifts it.
+    lift: Lift,
     /// What its pattern looks like.
     look: Look,
     /// The highest values in that.
@@ -349,7 +402,7 @@ impl Target {
             start: pushed.start,
             room,
             gravity: pushed.gravity,
-            acceleration: pushed.jetpack.acceleration,
+            lift: pushed.lift,
             look: Look::new(&pattern, pushed.bounds(), &scales),
             scales,
             formula,
@@ -394,15 +447,19 @@ impl Target {
         [first, self.gap(&counts)]
     }
 
-    /// Returns the highest speed that the bot can reach in its room.
+    /// Returns the highest speed that the bot can reach in its room without jumps.
     fn speed(&self) -> f64 {
-        let fastest = self.gravity.max(self.acceleration - self.gravity);
+        let fastest = match self.lift {
+            Lift::Jetpack(jetpack) => self.gravity.max(jetpack.acceleration - self.gravity),
+            Lift::Jumps { .. } => self.gravity,
+        };
         (2.0 * fastest * self.room).sqrt()
     }
 
     /// Turns the settings of the formula into genes: both clearances, then the middle and the spread of
     /// the force, of the time on and of the time off, both chances, top speed, gravity, highest speed
-    /// down, and braking.
+    /// down, and braking. If the bot jumps instead, the speed of its jumps and their distance to the
+    /// ceiling stand in the places of the force.
     fn genes(&self) -> Genes<GENES> {
         let settings = &self.formula;
         let middle = |[low, high]: [f64; 2]| (low + high) / 2.0;
@@ -413,11 +470,20 @@ impl Target {
                 0.0
             }
         };
+        let strength = match (self.lift, settings.jump) {
+            (Lift::Jetpack(jetpack), _) => [
+                middle(settings.force) / jetpack.acceleration,
+                spread(settings.force),
+            ],
+            (Lift::Jumps { speed, .. }, jump) => jump.map_or([0.0; 2], |jump| {
+                [jump.speed / speed, jump.ceiling / self.room]
+            }),
+        };
         let genes = [
             settings.floor / self.room,
             settings.ceiling / self.room,
-            middle(settings.force) / self.acceleration,
-            spread(settings.force),
+            strength[0],
+            strength[1],
             middle(settings.on),
             spread(settings.on),
             middle(settings.off),
@@ -450,10 +516,20 @@ impl Target {
                 speed(genes[TERMINAL_GENE], FASTEST_FALL).min(FASTEST_FALL),
             ]
         };
+        let (force, jump) = match self.lift {
+            Lift::Jetpack(jetpack) => (range(genes[2] * jetpack.acceleration, genes[3]), None),
+            Lift::Jumps { speed, .. } => {
+                let jump = Jump {
+                    speed: genes[2] * speed,
+                    ceiling: genes[3] * self.room,
+                };
+                ([0.0; 2], Some(jump))
+            }
+        };
         Settings {
             floor: genes[0] * self.room,
             ceiling: genes[1] * self.room,
-            force: range(genes[2] * self.acceleration, genes[3]),
+            force,
             on: range(genes[4], genes[5]),
             off: range(genes[6], genes[7]),
             starts: genes[8],
@@ -462,16 +538,23 @@ impl Target {
             gravity,
             terminal,
             braking: (genes[13] - NO_BRAKING).max(0.0),
+            jump,
         }
     }
 
-    /// Returns the limits of all genes. Those of the fall are fixed if it has to stay as it is.
+    /// Tells whether the jumps lift the bot and no force.
+    fn jumps(&self) -> bool {
+        matches!(self.lift, Lift::Jumps { .. })
+    }
+
+    /// Returns the limits of all genes. Those of the fall are fixed if it has to stay as it is, and
+    /// those that belong to a force if there is none.
     fn limits(&self, start: &Genes<GENES>) -> [[f64; 2]; GENES] {
         let mut limits = LIMITS;
-        if self.keeps_fall {
-            for gene in [GRAVITY_GENE, TERMINAL_GENE] {
-                limits[gene] = [start[gene]; 2];
-            }
+        let fall = [GRAVITY_GENE, TERMINAL_GENE].into_iter();
+        let force = FORCE_GENES.into_iter().filter(|_| self.jumps());
+        for gene in fall.filter(|_| self.keeps_fall).chain(force) {
+            limits[gene] = [start[gene]; 2];
         }
         limits
     }
@@ -553,11 +636,12 @@ impl Wanted {
 
 #[cfg(test)]
 mod tests {
-    use super::{GENES, LIMITS, Plan, SOURCE_SEED, Settings, Target};
+    use super::{GENES, Jump, LIMITS, NO_LIMIT, Plan, SOURCE_SEED, Settings, Target};
     use crate::convert::Effort;
     use crate::heights::dice::Dice;
     use crate::heights::look::assert_alike;
-    use crate::heights::pushed::samples::{gain, play_frames, pushed, sphere};
+    use crate::heights::pushed::Pushed;
+    use crate::heights::pushed::samples::{JUMPS, gain, play_frames, pushed, sphere};
     use crate::heights::search::Size;
 
     /// What the formula gives for the sphere.
@@ -573,6 +657,7 @@ mod tests {
         gravity: 392.0,
         terminal: 1500.0,
         braking: 0.0,
+        jump: None,
     };
 
     /// Settings that use everything that a search can change.
@@ -588,6 +673,20 @@ mod tests {
         gravity: 500.0,
         terminal: 600.0,
         braking: 1.5,
+        jump: None,
+    };
+
+    /// Settings of a bot that jumps at each start of its jetpack, but not close to the ceiling.
+    const JUMPING: Settings = Settings {
+        floor: 100.0,
+        ceiling: 0.0,
+        force: [0.0; 2],
+        fastest: NO_LIMIT,
+        jump: Some(Jump {
+            speed: 850.0,
+            ceiling: 600.0,
+        }),
+        ..FORMULA
     };
 
     /// Seed of runs that nothing else uses.
@@ -627,15 +726,20 @@ mod tests {
                         stop = now + dice.span(settings.on);
                     }
                 }
-                if force.is_none() && (is_low || starts) {
+                let jumps = force.is_none() && (is_low || starts);
+                if jumps {
                     force = Some(dice.span(settings.force));
                     (start, stop) = (f64::INFINITY, now + dice.span(settings.on));
                 } else if now >= start {
                     start = now + dice.span(settings.off);
                 }
-                if force.is_some() && height + 31.0 > 2176.0 - settings.ceiling {
+                let is_high = height + 31.0 > 2176.0 - settings.ceiling;
+                if force.is_some() && settings.ceiling > 0.0 && is_high {
                     (force, start) = (None, now + dice.span(settings.off));
                 }
+                let has_room = |jump: &Jump| height + 31.0 <= 2176.0 - jump.ceiling;
+                let jump = settings.jump.filter(|jump| jumps && has_room(jump));
+                let speed = jump.map_or(speed, |jump| jump.speed);
                 let braked = if force.is_some() && speed < 0.0 {
                     gain(speed, -speed * settings.braking)
                 } else {
@@ -655,7 +759,7 @@ mod tests {
     fn jetpacks_move_bots_as_frame_by_frame() {
         let bot = sphere();
         let pushed = pushed(&bot);
-        for settings in [FORMULA, TUNED] {
+        for settings in [FORMULA, TUNED, JUMPING] {
             let (mut dice, mut pattern) = (Dice(1), Vec::new());
             for _ in 0..600 {
                 settings.play(pushed.bounds(), pushed.start, &mut dice, &mut pattern);
@@ -686,6 +790,26 @@ mod tests {
         ];
         let is_same = pairs.iter().all(|(one, two)| (one - two).abs() < 1e-9);
         assert!(is_same, "{found:?}");
+    }
+
+    /// Genes also stand for the speed of jumps and for their distance to the ceiling, and a search does
+    /// not give such a bot any force.
+    #[test]
+    fn jumps_have_genes() {
+        let bot = sphere();
+        let pushed = Pushed {
+            lift: JUMPS,
+            ..pushed(&bot)
+        };
+        let target = Target::new(&pushed, JUMPING, false).expect("it moves");
+        let found = target.express(&target.genes());
+        let jump = found.jump.expect("it jumps");
+        assert!((jump.speed - 850.0).abs() < 1e-9, "{jump:?}");
+        assert!((jump.ceiling - 600.0).abs() < 1e-9, "{jump:?}");
+        let found = target.tune(PLAN).expect("there is something better");
+        assert_eq!([found.force[1], found.braking], [0.0; 2], "{found:?}");
+        let costs = [found, JUMPING].map(|it| target.cost(&it, 600, OTHER_SEED));
+        assert!(costs[0] < 0.9 * costs[1], "{costs:?} {found:?}");
     }
 
     /// A search does the same each time, is better than the formula on runs that it has not seen, and
