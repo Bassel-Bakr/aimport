@@ -11,14 +11,9 @@ use crate::distances::{FRAME, FRAMES, SAMPLE, SPREAD, draw};
 use crate::heights::dice::Dice;
 use crate::heights::look::{Counts, Look, Scales};
 use crate::model::map::{Map, Obstacles, Outline};
-use crate::model::profiles::{Bot, Held, Jumps, Movement, Pattern, Range, Swing, WallTurn};
+use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Swing, WallTurn};
 use crate::model::space::Point;
-
-/// Acceleration of a fall with the gravity 1.
-const GRAVITY: f64 = 980.0;
-
-/// How far the bot moves until what is near it is collected again.
-const STRIDE: f64 = 300.0;
+use crate::walking::{Body, Climb, Own, STRIDE, directions, distance, dot, moved, way_to};
 
 /// Height of a room without a ceiling.
 const OPEN: f64 = 100_000.0;
@@ -286,280 +281,6 @@ impl Rule for Turning {
     }
 }
 
-/// A movement to and fro with its times.
-#[derive(Debug)]
-struct Own {
-    /// The times, if it moves there.
-    swing: Option<Swing>,
-    /// Whether it moves back.
-    is_back: bool,
-    /// When its pause is over.
-    rests: f64,
-    /// When the time for its way is over.
-    until: f64,
-}
-
-impl Own {
-    /// Begins a run in one of the two directions.
-    fn new(swing: Option<Swing>, dice: &mut Dice) -> Self {
-        let is_back = dice.roll() >= 0.5;
-        let until = swing.map_or(f64::INFINITY, |swing| draw(time_of(&swing, is_back), dice));
-        Self {
-            swing,
-            is_back,
-            rests: 0.0,
-            until,
-        }
-    }
-
-    /// Takes a direction, after a pause if one is wanted.
-    fn go(&mut self, now: f64, is_back: bool, with_pause: bool, dice: &mut Dice) {
-        let Some(swing) = self.swing else { return };
-        self.is_back = is_back;
-        self.rests = now;
-        if with_pause {
-            self.rests += draw(swing.pause, dice);
-        }
-        self.until = self.rests + draw(time_of(&swing, is_back), dice);
-    }
-
-    /// Turns around if it is time for that.
-    fn pass(&mut self, now: f64, dice: &mut Dice) {
-        if now >= self.until {
-            self.go(now, !self.is_back, true, dice);
-        }
-    }
-
-    /// Returns where it moves: 1 there, -1 back, and 0 during a pause.
-    fn way(&self, now: f64) -> f64 {
-        match self.is_back {
-            _ if self.swing.is_none() || now < self.rests => 0.0,
-            false => 1.0,
-            true => -1.0,
-        }
-    }
-}
-
-/// Returns how long a bot moves there or back.
-fn time_of(swing: &Swing, is_back: bool) -> Range {
-    if is_back { swing.back } else { swing.there }
-}
-
-/// How high a bot is, and how it moves up and down.
-#[derive(Debug)]
-struct Climb {
-    /// Its height above its start.
-    height: f64,
-    /// Its speed upwards.
-    speed: f64,
-    /// Whether it stands.
-    stands: bool,
-    /// How many jumps it has left in the air. It has none before it first lands.
-    left: u32,
-    /// Whether it holds its jump key.
-    is_held: bool,
-    /// When it decides about the key again.
-    until: f64,
-    /// Its own movement up and down.
-    upward: Own,
-}
-
-impl Climb {
-    /// Begins a run.
-    fn new(walker: &Walker, dice: &mut Dice) -> Self {
-        Self {
-            height: 0.0,
-            speed: 0.0,
-            stands: false,
-            left: 0,
-            is_held: false,
-            until: 0.0,
-            upward: Own::new(walker.upward, dice),
-        }
-    }
-
-    /// Moves it for a frame.
-    fn step(&mut self, walker: &Walker, now: f64, dice: &mut Dice) {
-        let movement = &walker.movement;
-        if movement.flight.is_some() {
-            self.fly(movement, now, dice);
-        } else if movement.gravity != 0.0 {
-            let is_pressed = self.press(walker.jumps, now, dice);
-            self.jump(movement, is_pressed);
-        }
-        let [low, high] = walker.heights;
-        let height = self.height + self.speed * FRAME;
-        self.height = height.clamp(low, high);
-        if height <= low {
-            self.speed = 0.0;
-            self.stands = !movement.floats();
-            self.left = movement.air_jumps.map_or(0, |jumps| jumps.count);
-        } else if height >= high {
-            self.speed = self.speed.min(0.0);
-        }
-    }
-
-    /// Changes its speed while it flies.
-    fn fly(&mut self, movement: &Movement, now: f64, dice: &mut Dice) {
-        let Some(flight) = movement.flight else {
-            return;
-        };
-        self.upward.pass(now, dice);
-        let way = self.upward.way(now);
-        let [most, gain] = if way >= 0.0 {
-            [flight.up_speed, flight.up_acceleration]
-        } else {
-            [flight.down_speed, flight.down_acceleration]
-        };
-        let step = gain.abs() * FRAME;
-        self.speed += (way * most - self.speed).clamp(-step, step);
-    }
-
-    /// Lets it decide about its jump key, and tells whether it presses the key now.
-    fn press(&mut self, jumps: Option<Jumps>, now: f64, dice: &mut Dice) -> bool {
-        let Some(jumps) = jumps.filter(|_| now >= self.until) else {
-            return false;
-        };
-        let was_held = self.is_held;
-        let (is_held, time) = match jumps.held {
-            Held::ByChance(share) => (dice.roll() < share, jumps.interval),
-            Held::InTurns { pause } if was_held => (false, pause),
-            Held::InTurns { .. } => (true, jumps.interval),
-        };
-        self.is_held = is_held;
-        self.until = now + draw(time, dice);
-        is_held && !was_held
-    }
-
-    /// Lets it jump or fall.
-    fn jump(&mut self, movement: &Movement, is_pressed: bool) {
-        if self.stands && (is_pressed || (self.is_held && movement.keeps_jumping)) {
-            self.speed = movement.jump_speed;
-            self.stands = false;
-        } else if let Some(jumps) = movement.air_jumps
-            && is_pressed
-            && self.left > 0
-        {
-            self.speed = jumps.speed;
-            self.left -= 1;
-        }
-        if !self.stands {
-            self.speed -= movement.gravity * GRAVITY * FRAME;
-        }
-    }
-}
-
-/// The body of a bot in its room.
-#[derive(Debug)]
-struct Body {
-    /// Where it is.
-    place: [f64; 2],
-    /// Its speed.
-    speed: [f64; 2],
-    /// The direction away from the wall that it has just moved against, if any.
-    touches: Option<[f64; 2]>,
-    /// Shortest way that its surface can have to anything solid. It is never longer than what is known
-    /// about what is near.
-    free: f64,
-}
-
-impl Body {
-    /// Changes its speed by its keys, which are parts of the directions ahead and to the right.
-    fn drive(&mut self, walker: &Walker, [ahead, right]: [f64; 2], directions: [[f64; 2]; 2]) {
-        let movement = &walker.movement;
-        let speed = self.speed[0].hypot(self.speed[1]);
-        let factors = movement.directions;
-        let (part, most) = if ahead > 0.0 {
-            (factors.ahead_part, 1.0)
-        } else if ahead < 0.0 && right != 0.0 {
-            (factors.back_part, factors.back_sideways)
-        } else if ahead < 0.0 {
-            (1.0, factors.back)
-        } else {
-            (1.0, factors.sideways)
-        };
-        let ahead = if right == 0.0 { ahead } else { ahead * part };
-        let length = ahead.hypot(right);
-        if length == 0.0 {
-            let braking = movement.friction * movement.braking_friction * FRAME;
-            let left = speed * (1.0 - braking) - movement.braking_deceleration * FRAME;
-            let factor = if speed > 0.0 {
-                left.max(0.0) / speed
-            } else {
-                0.0
-            };
-            self.speed = self.speed.map(|part| part * factor);
-            return;
-        }
-        let turned = (movement.friction * FRAME).min(1.0);
-        let gain = movement.acceleration * FRAME;
-        for (axis, own) in self.speed.iter_mut().enumerate() {
-            let way = (directions[0][axis] * ahead + directions[1][axis] * right) / length;
-            *own += (way * speed - *own) * turned + way * gain;
-        }
-        let total = self.speed[0].hypot(self.speed[1]);
-        let most = most * movement.speed;
-        if total > most {
-            self.speed = self.speed.map(|part| part * most / total);
-        }
-    }
-
-    /// Moves it for a frame. What is solid stops the part of its speed that leads there.
-    fn step(&mut self, near: &[&Outline], radius: f64, reach: f64) {
-        let way = self.speed[0].hypot(self.speed[1]) * FRAME;
-        self.place = moved(self.place, self.speed, FRAME);
-        self.free -= way;
-        self.touches = None;
-        if self.free > reach {
-            return;
-        }
-        self.free = STRIDE / 2.0;
-        for outline in near.iter().chain(near) {
-            let (far, normal) = distance(outline, self.place);
-            self.free = self.free.min((far - radius).max(0.0));
-            let into = dot(self.speed, normal);
-            if far < radius {
-                self.place = moved(self.place, normal, radius - far);
-                if into < 0.0 {
-                    self.speed = moved(self.speed, normal, -into);
-                    self.touches = Some(normal);
-                }
-            }
-        }
-    }
-}
-
-/// Returns a point after a way in a direction.
-fn moved(point: [f64; 2], direction: [f64; 2], way: f64) -> [f64; 2] {
-    [0, 1].map(|axis| point[axis] + direction[axis] * way)
-}
-
-/// Returns how far a point is at least from an outline, and the side of it that says so. It is less
-/// than 0 inside.
-fn distance(outline: &Outline, point: [f64; 2]) -> (f64, [f64; 2]) {
-    let sides = outline.iter();
-    let far = sides.map(|(normal, distance)| (dot(point, *normal) - distance, *normal));
-    let farthest = |one: (f64, _), other: (f64, _)| if other.0 > one.0 { other } else { one };
-    far.fold((f64::NEG_INFINITY, [0.0; 2]), farthest)
-}
-
-/// Returns how far an outline is from a point in a direction. It is infinite if the way misses it.
-fn way_to(outline: &Outline, from: [f64; 2], way: [f64; 2]) -> f64 {
-    let (mut start, mut end) = (0.0_f64, f64::INFINITY);
-    for (normal, distance) in outline {
-        let left = distance - dot(from, *normal);
-        let speed = dot(way, *normal);
-        if speed == 0.0 {
-            end = if left < 0.0 { f64::NEG_INFINITY } else { end };
-        } else if speed < 0.0 {
-            start = start.max(left / speed);
-        } else {
-            end = end.min(left / speed);
-        }
-    }
-    if start <= end { start } else { f64::INFINITY }
-}
-
 /// What is written down of some runs.
 #[derive(Debug, Default)]
 pub struct Tape {
@@ -770,9 +491,9 @@ impl<'a, R: Rule> Run<'a, R> {
     fn new(walker: &'a Walker, sideways: &Swing, run: u64, rule: R) -> Self {
         let mut dice = Dice(run.wrapping_mul(SPREAD));
         let place = walker.starts[dice.pick(walker.starts.len())];
-        let sides = Own::new(Some(*sideways), &mut dice);
-        let ahead = Own::new(walker.forward, &mut dice);
-        let climb = Climb::new(walker, &mut dice);
+        let sides = Own::new(Some(*sideways), None, &mut dice);
+        let ahead = Own::new(walker.forward, None, &mut dice);
+        let climb = Climb::new(walker.upward, &mut dice);
         let leg = Leg {
             way: sides.way(0.0),
             since: 0.0,
@@ -782,12 +503,7 @@ impl<'a, R: Rule> Run<'a, R> {
             rule,
             dice,
             view: directions(walker.player, place),
-            body: Body {
-                place,
-                speed: [0.0; 2],
-                touches: None,
-                free: 0.0,
-            },
+            body: Body::new(place),
             sides,
             ahead,
             climb,
@@ -851,7 +567,14 @@ impl<'a, R: Rule> Run<'a, R> {
             self.rule.turned(now);
         }
         self.ahead.pass(now, &mut self.dice);
-        self.climb.step(self.walker, now, &mut self.dice);
+        let Walker {
+            movement,
+            jumps,
+            heights,
+            ..
+        } = self.walker;
+        self.climb
+            .step(movement, *jumps, *heights, now, &mut self.dice);
         let [x, y] = self.body.speed;
         let front = directions(self.walker.player, self.body.place);
         let view = View {
@@ -898,28 +621,16 @@ impl<'a, R: Rule> Run<'a, R> {
         };
         let keys = [ahead, -self.sides.way(now)];
         let front = directions(self.walker.player, self.body.place);
-        self.body.drive(self.walker, keys, front);
+        self.body.drive(&self.walker.movement, keys, front);
         let reach = self.rule.reach();
         self.body.step(&self.near, self.walker.radius, reach);
     }
 }
 
-/// Returns how far a way leads in a direction of length 1.
-fn dot(way: [f64; 2], direction: [f64; 2]) -> f64 {
-    way[0] * direction[0] + way[1] * direction[1]
-}
-
-/// Returns where the player is, seen from a place, and where the right is then.
-fn directions(player: [f64; 2], place: [f64; 2]) -> [[f64; 2]; 2] {
-    let way = [player[0] - place[0], player[1] - place[1]];
-    let length = way[0].hypot(way[1]).max(1.0);
-    let [x, y] = way.map(|part| part / length);
-    [[x, y], [-y, x]]
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::profiles::Held;
 
     /// Returns a time that is always the same.
     fn always(time: f64) -> Range {

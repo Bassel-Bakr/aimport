@@ -1,5 +1,5 @@
-//! The map of a scenario: what is solid, and where the player and the bots
-//! appear.
+//! The map of a scenario: what is solid, where the player and the bots appear, and which zones do
+//! something to them.
 //!
 //! Distances are in centimetres, forward, to the right and up, as in the Unreal
 //! Engine.
@@ -21,6 +21,9 @@ const TOUCH: f64 = 0.1;
 /// Size in centimetres of the floor that a map without anything solid gets.
 const FLOOR: Point = Point::new(4000.0, 4000.0, 100.0);
 
+/// Acceleration of a fall with the gravity 1.
+pub const GRAVITY: f64 = 980.0;
+
 /// Number that only differs from 0 because numbers are rounded.
 const ROUNDING: f64 = 1e-6;
 
@@ -33,6 +36,112 @@ pub struct Map {
     pub player_spawns: Vec<Spawn>,
     /// Where the bots can appear.
     pub spawn_groups: Vec<SpawnGroup>,
+    /// The zones that do something to characters.
+    pub zones: Vec<Zone>,
+}
+
+/// A box that does something to every character that gets into it. Nobody sees it, and it stops nothing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Zone {
+    /// Middle of the box.
+    pub position: Point,
+    /// How it is turned.
+    pub rotation: Rotation,
+    /// Length of the box in each direction before the turn.
+    pub size: Point,
+    /// What it does.
+    pub effect: Effect,
+}
+
+/// What a zone does to a character.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Effect {
+    /// It takes away health.
+    Hurt(Harm),
+    /// It moves the character to another place, where it stands still.
+    Move(Passage),
+    /// It throws the character so that its middle is at this point when it is highest. It does nothing
+    /// if the point is lower than the character.
+    Throw(Point),
+    /// It gives the character a speed instead of its own one.
+    Launch(Launch),
+}
+
+/// How a zone hurts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Harm {
+    /// Health that it takes away at once, and again after each pause. It is infinite if the zone kills.
+    pub damage: f64,
+    /// Time from one damage to the next while the character stays in the zone.
+    pub pause: f64,
+    /// Whether it does nothing to the player.
+    pub spares_player: bool,
+}
+
+/// Where a zone moves characters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Passage {
+    /// Where the character gets.
+    pub place: Point,
+    /// How far the middle of its body is above that, as a share of its height.
+    pub rise: f64,
+    /// Where the character looks then.
+    pub rotation: Rotation,
+    /// Time until that happens.
+    pub delay: f64,
+}
+
+/// The speed that a zone gives to characters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Launch {
+    /// Its direction, with the length 1.
+    pub way: Point,
+    /// How high it is.
+    pub speed: Range,
+}
+
+impl Effect {
+    /// Returns the speed that a character gets whose middle is at a point, if it gets one on its own.
+    /// Nothing can throw a character without gravity, which stands still then.
+    pub fn speed(&self, middle: Point, gravity: f64) -> Option<Point> {
+        match self {
+            Self::Launch(launch) => Some(launch.way * launch.speed.mean()),
+            Self::Throw(peak) => {
+                let way = *peak - middle;
+                let up = (2.0 * GRAVITY * gravity * way.z).sqrt();
+                let time = up / (GRAVITY * gravity);
+                let level = if time > 0.0 { 1.0 / time } else { 0.0 };
+                (way.z >= 0.0).then(|| Point::new(way.x * level, way.y * level, up))
+            }
+            Self::Hurt(_) | Self::Move(_) => None,
+        }
+    }
+}
+
+/// Returns how far an upright capsule reaches from its middle in a direction.
+pub fn reach(way: Point, radius: f64, half: f64) -> f64 {
+    radius + (half - radius).max(0.0) * way.z.abs()
+}
+
+impl Zone {
+    /// Returns how high it is after the turn.
+    pub fn height(&self) -> f64 {
+        let axes = self.rotation.axes().into_iter().zip(self.size.axes());
+        axes.map(|(axis, length)| axis.z.abs() * length).sum()
+    }
+
+    /// Returns the direction through the nearest side of the box if an upright capsule is partly in it.
+    pub fn side(&self, middle: Point, radius: f64, half: f64) -> Option<Point> {
+        let way = self.position - middle;
+        let axes = self.rotation.axes().into_iter().zip(self.size.axes());
+        let sides = axes.map(|(axis, length)| {
+            let step = axis.dot(way);
+            let depth = length / 2.0 + reach(axis, radius, half) - step.abs();
+            (depth, axis * step.signum())
+        });
+        let (depth, side) = sides.min_by(|a, b| a.0.total_cmp(&b.0))?;
+        (depth > 0.0).then_some(side)
+    }
 }
 
 /// A solid shape. Each [`Shape`] fills a box around the origin that is 1 long

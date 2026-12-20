@@ -20,7 +20,6 @@ be in several rows. `porting-followup.md` explains the single rules.
 | Bots that shoot | 115 |
 | Objects in a map that aimport does not know, or whose shape has too many corners | 96 |
 | Bots that react to the movement or the sight of the player | 89 |
-| Zones that hurt (40 maps), teleporters (26) and jump pads (15) | 64 |
 | Points for distance or movement | 50 |
 | Explosions that hurt the player, or at a wall | 14 |
 | Recorded movement | 9 |
@@ -28,9 +27,6 @@ be in several rows. `porting-followup.md` explains the single rules.
 | Spawn groups | 8 |
 | Adaptive difficulty | 8 |
 | Movement rules of other games, cooldown of a movement pattern | 6 |
-
-Aimbeast has blocks for teleporters, jump pads and for killing the player. The first two also move bots,
-the last one only concerns the player **[read in the bytecode, not run]**.
 
 ### Built, but only close
 
@@ -48,6 +44,7 @@ the last one only concerns the player **[read in the bytecode, not run]**.
 | Flight, jumps and distance are the same for all movement profiles of a bot | 130 |
 | Jumps | 111 |
 | Dashes | 82 |
+| Teleporters that wait, zones that hurt without killing, launch pads for several characters (C-041) | 11 |
 | Friction in the air: turns are close (C-037), but nothing slows down a character without a key | 338 |
 
 ### No setting for it in Aimbeast, as far as is known

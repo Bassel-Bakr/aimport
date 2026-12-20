@@ -236,6 +236,7 @@ mod tests {
                     ..Area::default()
                 }],
             }],
+            zones: Vec::new(),
         }
     }
 

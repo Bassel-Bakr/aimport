@@ -3,10 +3,12 @@
 
 use serde_json::{Value, json};
 
+use super::zones;
 use crate::games::kovaaks::map::json::VOLUME;
 use crate::games::kovaaks::map::meshes::{LENGTH, parts};
 use crate::model::map::{Area, Map, Shape, Solid, Spawn, SpawnGroup, Surface};
 use crate::model::mesh::{Part, Placement};
+use crate::model::profiles::Character;
 use crate::model::space::{Point, Rotation, hull};
 
 /// Meshes that a solid may become, with the surface of each of their sides: the
@@ -59,14 +61,33 @@ const LEVEL: f64 = 0.7;
 /// Least upward part of the direction of a side that is no wall.
 const SLOPE: f64 = 0.1;
 
+/// The body of a character, as far as a map must know it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Frame {
+    /// Half its height.
+    pub half: f64,
+    /// Its gravity, where 1 is normal.
+    pub gravity: f64,
+}
+
+impl Frame {
+    /// Returns that of a character.
+    pub fn of(character: &Character) -> Self {
+        Self {
+            half: character.hitbox.height / 2.0,
+            gravity: character.movement.gravity,
+        }
+    }
+}
+
 /// The bots of a new scenario, as far as a map must know them.
 pub(super) struct Body {
     /// Name of the bot in the source.
     pub bot: String,
     /// Name of its character in the new file.
     pub character: String,
-    /// Half its height.
-    pub half: f64,
+    /// Its body.
+    pub frame: Frame,
 }
 
 /// A map that is ready to be written.
@@ -78,15 +99,17 @@ pub(super) struct NewMap {
 }
 
 /// Writes a map for some bots. It gets what it lacks: a ground, and places for
-/// the player, with half of this height, and for the bots.
+/// the player and for the bots.
 pub(super) fn write(
     map: &Map,
-    half_player: f64,
+    player: Frame,
     bots: &[Body],
     reasons: &mut Vec<&'static str>,
 ) -> NewMap {
-    let half = bots.iter().map(|bot| bot.half).fold(half_player, f64::max);
-    let map = complete(map, [half_player, half], reasons);
+    let frames = std::iter::once(player).chain(bots.iter().map(|bot| bot.frame));
+    let frames: Vec<_> = frames.collect();
+    let half = frames.iter().map(|frame| frame.half).fold(0.0, f64::max);
+    let map = complete(map, [player.half, half], reasons);
     let mut objects = Vec::new();
     let meshes = known_meshes();
     for solid in &map.solids {
@@ -100,12 +123,18 @@ pub(super) fn write(
     let spawns = map.player_spawns.iter();
     let spawns = spawns.map(|spawn| show(&player_spawn(spawn)));
     objects.extend(spawns);
+    let zones = zones::write(&map.zones, &frames, reasons);
+    objects.extend(zones.iter().map(show));
     let first = objects.len();
     bot_spawns(&map.spawn_groups, bots, &mut objects, reasons);
     NewMap {
         summary: format!(
-            "{brushes} brushes, {} spawn points for bots",
-            objects.len() - first
+            "{brushes} brushes, {} spawn points for bots{}",
+            objects.len() - first,
+            match zones::count(&zones) {
+                0 => String::new(),
+                count => format!(", {count} zones"),
+            }
         ),
         text: show_map(&objects),
     }
@@ -211,7 +240,7 @@ fn side_materials(surfaces: &str) -> Value {
 }
 
 /// Writes three numbers.
-fn vector(point: Point) -> String {
+pub(super) fn vector(point: Point) -> String {
     format!("{:.6}, {:.6}, {:.6}", point.x, point.y, point.z)
 }
 
@@ -330,21 +359,15 @@ fn spawn(team: u32, position: Point, rotation: Rotation, size: Point, characters
     } else {
         ("SpawnVolume", size * (1.0 / VOLUME))
     };
-    json!({
-        "location": vector(position),
-        "name": name,
-        "properties": [
-            {"name": "Name", "value": ""},
-            {"name": "TeamMask", "value": team},
-            {"name": "Path", "value": ""},
-            {"name": "LoopingPath", "value": false},
-            {"name": "PermittedCharacterProfiles", "value": characters},
-            {"name": "Weight", "value": 1.0},
-        ],
-        "rotation": vector(Point::from(rotation.degrees())),
-        "scale": vector(scale),
-        "type": "gameObject",
-    })
+    let properties = json!([
+        {"name": "Name", "value": ""},
+        {"name": "TeamMask", "value": team},
+        {"name": "Path", "value": ""},
+        {"name": "LoopingPath", "value": false},
+        {"name": "PermittedCharacterProfiles", "value": characters},
+        {"name": "Weight", "value": 1.0},
+    ]);
+    zones::game_object(name, position, rotation, scale, &properties)
 }
 
 /// Builds a spawn point of the player.
@@ -413,7 +436,11 @@ mod tests {
     /// Writes a map without bots, and returns it with the number of reasons.
     fn write_map(map: &Map) -> (String, usize) {
         let mut reasons = Vec::new();
-        (write(map, 85.0, &[], &mut reasons).text, reasons.len())
+        let player = Frame {
+            half: 85.0,
+            gravity: 1.0,
+        };
+        (write(map, player, &[], &mut reasons).text, reasons.len())
     }
 
     /// Returns the corners of a body that is lower on the right and ahead.

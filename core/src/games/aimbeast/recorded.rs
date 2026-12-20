@@ -26,6 +26,7 @@ mod bodies;
 mod movement;
 mod scores;
 mod weapons;
+mod zones;
 
 /// Name of every file.
 const NAME: &str = "file";

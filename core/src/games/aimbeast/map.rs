@@ -7,6 +7,7 @@
 use std::error::Error;
 
 use super::bots::NewBots;
+use super::characters::is_still;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
 use super::parts::{NamedValue, Parts, text};
 use super::schema::MAP;
@@ -18,14 +19,18 @@ use crate::report::Report;
 use blocks::{Block, INVISIBLE, build, cut, tip};
 use scenery::{Changes, settle};
 use spawns::{Points, half_body, is_free, place_bots, place_player};
+use zones::{Things, Visitor};
 
 mod blocks;
 mod meshes;
 pub(super) mod read;
 mod scenery;
 mod spawns;
+mod zones;
 
 pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER, Room};
+#[cfg(test)]
+pub(super) use zones::samples;
 
 /// Scale of every spawn point in a known file.
 const MARKER_SCALE: f64 = 0.2;
@@ -59,24 +64,36 @@ const DEEPEST: f64 = 50_000.0;
 /// Identifier of the engine's own structs.
 const ENGINE: [u8; 16] = [0; 16];
 
-/// The lists of things that a new map never has, with their structs.
-const NOTHING: [(&str, &str, [u8; 16]); 3] = [
-    (
-        "JumpPads",
-        "Jump_Pad_Struct",
-        0x747a_385d_b822_3944_b99e_a73e_718b_7d38_u128.to_be_bytes(),
-    ),
-    (
-        "Teleporters",
-        "Teleporter_Struct",
-        0xfb23_f4de_89e3_6348_a2d4_6962_a5f8_4e33_u128.to_be_bytes(),
-    ),
-    (
-        "Containers",
-        "Container_Struct",
-        0xf59a_4723_077d_7e4e_9460_9eb5_a21c_2d4a_u128.to_be_bytes(),
-    ),
-];
+/// A list of things in a map.
+struct List {
+    /// Name of its record.
+    name: &'static str,
+    /// Name of the struct of each thing.
+    struct_name: &'static str,
+    /// Identifier of that struct.
+    guid: u128,
+}
+
+/// The launch pads.
+const PADS: List = List {
+    name: "JumpPads",
+    struct_name: "Jump_Pad_Struct",
+    guid: 0x747a_385d_b822_3944_b99e_a73e_718b_7d38,
+};
+
+/// The teleporters.
+const PORTALS: List = List {
+    name: "Teleporters",
+    struct_name: "Teleporter_Struct",
+    guid: 0xfb23_f4de_89e3_6348_a2d4_6962_a5f8_4e33,
+};
+
+/// The containers of blocks, which a new map never has.
+const CONTAINERS: List = List {
+    name: "Containers",
+    struct_name: "Container_Struct",
+    guid: 0xf59a_4723_077d_7e4e_9460_9eb5_a21c_2d4a,
+};
 
 /// What a scenario must say about its map.
 pub(super) struct NewMap {
@@ -130,6 +147,23 @@ pub(super) fn write(
         invisible = invisible.iter().flat_map(|it| cut(it, hole)).collect();
     }
     invisible.extend(start.ground);
+    let fates = bots
+        .kinds
+        .iter()
+        .zip(&bots.fates)
+        .filter_map(|(kind, fate)| {
+            let character = &kind.profile.as_ref()?.value.character;
+            Some((character, fate.as_ref()?))
+        });
+    let visitor = player.zip(start.fate.as_ref());
+    let visitor = visitor.map(|(player, fate)| Visitor {
+        character: &player.character,
+        fate,
+        walks: !is_still(player),
+        rise: start.rise,
+    });
+    let fates: Vec<_> = fates.collect();
+    let mut things = zones::build(&map, &fates, visitor.as_ref(), &mut reasons);
     let mut player = start.spawn;
     let (mut points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
     let eyes = player.position + Point::new(0.0, 0.0, EYE_HEIGHT);
@@ -137,13 +171,15 @@ pub(super) fn write(
     let blocked = blocked(&points, bots, seen, &mut reasons);
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
-    let records = records(&walls, &invisible, &points, player);
+    things.raise(lift);
+    walls.extend(&things.deadly);
+    let records = records(&walls, &invisible, &points, player, &things);
     let name = parts.add_records(&MAP, name, records)?;
     report.add_value(&model.map, Some(format!("Map = {name}")), &[]);
     let mut target = format!(
         "{name}.{} with {} blocks, {} invisible ones, {} spawn points for bots",
         MAP.extension, counts[0], counts[1], counts[2]
-    );
+    ) + &things.summary();
     if lift > 0.0 {
         target += &format!(", lifted by {lift} cm");
     }
@@ -351,17 +387,32 @@ fn vector(point: Point) -> TagValue {
     )
 }
 
+/// Returns where a block is.
+fn transform(block: &Block) -> Vec<Tag> {
+    let Rotation { x, y, z, w } = block.rotation;
+    let rotation = TagValue::Quat([x, y, z, w].map(|part| part as f32));
+    vec![
+        field("Rotation", rotation),
+        field("Translation", vector(block.position)),
+        field("Scale3D", vector(block.scale)),
+    ]
+}
+
+/// Builds a list of things from their fields.
+fn structs(list: &List, elements: Vec<Vec<Tag>>) -> NamedValue {
+    let things = StructArray {
+        name: list.name.into(),
+        array_index: 0,
+        struct_name: list.struct_name.into(),
+        guid: list.guid.to_be_bytes(),
+        elements,
+    };
+    (list.name, Value::Structs(things))
+}
+
 /// Builds the two lists for some blocks: their classes, and where they are.
 fn block_records(names: [&'static str; 2], blocks: &[Block]) -> [NamedValue; 2] {
-    let transforms = blocks.iter().map(|block| {
-        let Rotation { x, y, z, w } = block.rotation;
-        let rotation = TagValue::Quat([x, y, z, w].map(|part| part as f32));
-        vec![
-            field("Rotation", rotation),
-            field("Translation", vector(block.position)),
-            field("Scale3D", vector(block.scale)),
-        ]
-    });
+    let transforms = blocks.iter().map(transform);
     let transforms = StructArray {
         name: names[1].into(),
         array_index: 0,
@@ -392,6 +443,7 @@ fn records(
     invisible: &[Block],
     points: &Points,
     player: Spawn,
+    things: &Things,
 ) -> Vec<NamedValue> {
     let bots: Vec<_> = points
         .all
@@ -414,16 +466,8 @@ fn records(
         ["PSpawnPoints", "PSpawnPointsTransform"],
         &player,
     ));
-    records.extend(NOTHING.map(|(name, struct_name, guid)| {
-        let nothing = StructArray {
-            name: name.into(),
-            array_index: 0,
-            struct_name: struct_name.into(),
-            guid,
-            elements: Vec::new(),
-        };
-        (name, Value::Structs(nothing))
-    }));
+    records.extend(things.records());
+    records.push(structs(&CONTAINERS, Vec::new()));
     records.push(("LastEdited", text("01/01/2026")));
     records.push(("GameVersion", Value::Float(1.8)));
     records

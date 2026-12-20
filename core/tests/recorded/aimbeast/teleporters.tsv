@@ -1,0 +1,25 @@
+# Where the middle of a body is after it has touched a teleporter, and how fast it is; it got in with 500 cm/s
+# recorded from the bytecode of Teleporter in pakchunk104-WindowsNoEditor.pak (sha256 024e9d6fe31eb10f5b6259040cb49b7e0a9a8e4873a54a1a7ae9b6f19d05bb0e)
+# functions: LoadTeleporterSettings (from 3913); BndEvt__Portal_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature (own function, from 0)
+# compare with: core/src/games/aimbeast/map/zones.rs, docs/porting-followup.md C-041
+# who	ResetVelocity	way out x	way out y	way out z	its pitch	its yaw	its roll	its scale	new place x	new place y	new place z	new speed x	new speed y	new speed z
+bot	yes	0	0	0	0	0	0	1	50	0	70	25	0	0
+bot	yes	1000	-500	250	0	90	0	1	1000	-450	320	0	25	0
+bot	yes	1000	-500	250	0	30	0	0.01	1034.728	-479.95	221	21.651	12.5	0
+bot	yes	-200	40	10	0	200	0	0.5	-242.286	24.609	30	-23.492	-8.551	0
+bot	yes	0	0	0	0	45	0	2	42.426	42.426	170	17.678	17.678	0
+bot	no	0	0	0	0	0	0	1	50	0	70	500	0	0
+bot	no	1000	-500	250	0	90	0	1	1000	-450	320	0	500	0
+bot	no	1000	-500	250	0	30	0	0.01	1034.728	-479.95	221	433.013	250	0
+bot	no	-200	40	10	0	200	0	0.5	-242.286	24.609	30	-469.846	-171.01	0
+bot	no	0	0	0	0	45	0	2	42.426	42.426	170	353.553	353.553	0
+player	yes	0	0	0	0	0	0	1	50	0	70	25	0	0
+player	yes	1000	-500	250	0	90	0	1	1000	-450	320	0	25	0
+player	yes	1000	-500	250	0	30	0	0.01	1034.728	-479.95	221	21.651	12.5	0
+player	yes	-200	40	10	0	200	0	0.5	-242.286	24.609	30	-23.492	-8.551	0
+player	yes	0	0	0	0	45	0	2	42.426	42.426	170	17.678	17.678	0
+player	no	0	0	0	0	0	0	1	50	0	70	500	0	0
+player	no	1000	-500	250	0	90	0	1	1000	-450	320	0	500	0
+player	no	1000	-500	250	0	30	0	0.01	1034.728	-479.95	221	433.013	250	0
+player	no	-200	40	10	0	200	0	0.5	-242.286	24.609	30	-469.846	-171.01	0
+player	no	0	0	0	0	45	0	2	42.426	42.426	170	353.553	353.553	0

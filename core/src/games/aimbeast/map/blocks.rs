@@ -49,9 +49,14 @@ pub(super) struct Kind {
 }
 
 impl Kind {
+    /// Builds a kind from the corners of its box.
+    pub const fn new(name: &'static str, low: [f64; 3], high: [f64; 3]) -> Self {
+        Self { name, low, high }
+    }
+
     /// Builds a kind whose box is this long, and goes forward and to the left
     /// from its origin.
-    const fn corner(name: &'static str, length: f64) -> Self {
+    pub const fn corner(name: &'static str, length: f64) -> Self {
         Self {
             name,
             low: [0.0, -length, 0.0],
@@ -69,7 +74,7 @@ impl Kind {
     }
 
     /// Places a block so that it fills a turned box.
-    fn fill(self, middle: Point, rotation: Rotation, size: Point) -> Block {
+    pub fn fill(self, middle: Point, rotation: Rotation, size: Point) -> Block {
         let [low, high] = [self.low, self.high].map(Point::from);
         let share = |axis: usize| size.axes()[axis] / (high - low).axes()[axis];
         let scale = Point::from([0, 1, 2].map(share));
@@ -82,15 +87,26 @@ impl Kind {
         }
     }
 
+    /// Returns the middle and the size of the box that a block of this kind fills.
+    pub fn filled(self, place: &Placement) -> (Point, Point) {
+        let [low, high] = [self.low, self.high].map(Point::from);
+        let own_middle = ((low + high) * 0.5).scaled(place.scale);
+        let middle = place.position + place.rotation.apply(own_middle);
+        (middle, (high - low).scaled(place.scale))
+    }
+
     /// Returns the box that a block of this kind fills.
     pub fn solid(self, block: &Block) -> Solid {
-        let [low, high] = [self.low, self.high].map(Point::from);
-        let own_middle = ((low + high) * 0.5).scaled(block.scale);
+        let (position, size) = self.filled(&Placement {
+            position: block.position,
+            rotation: block.rotation,
+            scale: block.scale,
+        });
         Solid {
             shape: Shape::Box,
-            position: block.position + block.rotation.apply(own_middle),
+            position,
             rotation: block.rotation,
-            size: (high - low).scaled(block.scale),
+            size,
             surface: Surface::CharacterClip,
         }
     }

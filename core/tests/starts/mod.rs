@@ -1,7 +1,7 @@
 //! Compares where the player starts in a scenario and in its conversion.
 
 use aimport_core::model::Scenario;
-use aimport_core::model::map::{self, Map, Obstacles, Solid, Spawn, Surface};
+use aimport_core::model::map::{self, Effect, Map, Obstacles, Solid, Spawn, Surface};
 use aimport_core::model::profiles::{self, Character, Head, Hitbox, Movement, Range};
 use aimport_core::model::space::{Point, Rotation};
 
@@ -16,6 +16,13 @@ const LOWEST: f64 = 10.0;
 /// Largest distance in centimetres above the ground of the source at which the player may stand on
 /// a visible block that stops nothing there.
 const THICKEST: f64 = 10.0;
+
+/// Longest way in centimetres between the ground and a body that gets into a zone, if the ground is
+/// what keeps the body from being lower.
+const CLOSE: f64 = 20.0;
+
+/// Longest way in centimetres down to a zone.
+const DEEPEST: f64 = 5000.0;
 
 /// How deep in centimetres a body may be in a block because numbers are rounded.
 pub const TOUCH: f64 = 1.0;
@@ -113,6 +120,32 @@ impl Placed<'_> {
         Start::new(self.spawn.position, self.player, &self.map.obstacles())
     }
 
+    /// Returns how far the player falls until a zone of the map throws or moves the body, if one does
+    /// before it lands.
+    fn caught(&self) -> Option<f64> {
+        let zones = self.map.zones.iter();
+        let zones = zones.filter(|zone| !matches!(zone.effect, Effect::Hurt(_)));
+        let zones: Vec<_> = zones.collect();
+        let Character {
+            hitbox, movement, ..
+        } = self.player;
+        let fall = self.start().fall.unwrap_or(DEEPEST).min(DEEPEST);
+        let fall = if movement.floats() { 0.0 } else { fall };
+        let ways = (0..=fall as usize).map(|way| way as f64);
+        let mut ways = ways.filter(|way| {
+            let middle = self.spawn.position - Point::new(0.0, 0.0, *way);
+            let half = hitbox.height / 2.0;
+            let mut sides = zones.iter().map(|it| it.side(middle, hitbox.radius, half));
+            sides.any(|side| side.is_some())
+        });
+        ways.next()
+    }
+
+    /// Returns where the eyes are when the player appears.
+    fn first_eyes(&self) -> Point {
+        self.spawn.position + Point::new(0.0, 0.0, self.player.eye_height)
+    }
+
     /// Returns where the eyes are once the player no longer falls.
     fn eyes(&self) -> Point {
         let Point { x, y, .. } = self.spawn.position;
@@ -140,9 +173,37 @@ fn place<'a>(before: &'a Scenario, after: &'a Scenario) -> Option<[Placed<'a>; 2
 }
 
 /// Returns where the eyes of the player are in a scenario and in its conversion once the player no
-/// longer falls, if both have a place.
+/// longer falls, or at the start if a zone throws or moves the player in both, if both have a place.
 pub fn eyes(before: &Scenario, after: &Scenario) -> Option<[Point; 2]> {
-    place(before, after).map(|places| places.map(|placed| placed.eyes()))
+    let places = place(before, after)?;
+    let are_caught = places.iter().all(|placed| placed.caught().is_some());
+    let eyes = if are_caught {
+        Placed::first_eyes
+    } else {
+        Placed::eyes
+    };
+    Some(places.map(|placed| eyes(&placed)))
+}
+
+/// Returns what is the same for a player that a zone catches before the ground does: how far the body
+/// falls until then, and where the eyes are at the start. They are higher if the new body would come
+/// to the ground below them.
+fn caught(places: &[Placed; 2]) -> Option<&'static str> {
+    let [first, last] = places.each_ref().map(Placed::caught);
+    let [old, new] = places.each_ref().map(|placed| placed.first_eyes().z);
+    let left = places[1]
+        .start()
+        .fall
+        .map(|fall| fall - last.unwrap_or_default());
+    if (first? - last?).abs() > NEAR {
+        None
+    } else if (old - new).abs() <= NEAR {
+        Some("has the eyes at the same height and gets into a zone as early")
+    } else if new > old && left.is_some_and(|left| left <= CLOSE) {
+        Some("is higher to get into a zone as early without touching the ground")
+    } else {
+        None
+    }
 }
 
 /// Tells whether the player of a conversion, who would fall like this in the source, stands on a
@@ -178,7 +239,10 @@ pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static st
     };
     let is_near = |distance: Option<f64>| distance.is_some_and(|it| it <= NEAR);
     let is_too_low = first.is_too_low(new.hitbox.height, old.hitbox.height);
-    let found = if last.is_in_block && first.is_in_block {
+    let caught = caught(&places);
+    let found = if caught.is_some() {
+        caught
+    } else if last.is_in_block && first.is_in_block {
         Some("is in a block, as in the source")
     } else if last.is_in_block {
         is_too_low.then_some("does not fit between the ground and the ceiling")

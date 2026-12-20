@@ -27,7 +27,7 @@ pub struct Known {
 }
 
 /// What is accepted from KovaaKs to Aimbeast. Today, the shares of what is unchecked are 0.030,
-/// 0.066, 0.088 and 0.003.
+/// 0.066, 0.088, 0.003, 0.008 and 0.005.
 pub static TO_AIMBEAST: Limits = Limits {
     known: &[
         Known {
@@ -46,6 +46,8 @@ pub static TO_AIMBEAST: Limits = Limits {
         ("points", 0.075),
         ("look of", 0.095),
         ("pushes up", 0.004),
+        ("JumpPads", 0.01),
+        ("Teleporters", 0.007),
     ],
 };
 

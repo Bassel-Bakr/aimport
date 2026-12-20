@@ -47,8 +47,11 @@ const KOVAAKS: &str = "sce";
 /// The program of KovaaKs.
 const KOVAAKS_PROGRAM: &str = r"C:\Program Files (x86)\Steam\steamapps\common\FPSAimTrainer\FPSAimTrainer\Binaries\Win64\FPSAimTrainer-Win64-Shipping.exe";
 
-/// File of Aimbeast with the Blueprint of its bots.
-const AIMBEAST_BOTS: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Aimbeast\Aimbeast\Content\Paks\pakchunk102-WindowsNoEditor.pak";
+/// Files of Aimbeast with the Blueprints of its bots, and of the blocks of its maps.
+const AIMBEAST_PAKS: [&str; 2] = [
+    r"C:\Program Files (x86)\Steam\steamapps\common\Aimbeast\Aimbeast\Content\Paks\pakchunk102-WindowsNoEditor.pak",
+    r"C:\Program Files (x86)\Steam\steamapps\common\Aimbeast\Aimbeast\Content\Paks\pakchunk104-WindowsNoEditor.pak",
+];
 
 /// The tables with what the functions of KovaaKs return.
 const RECORDED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/recorded");
@@ -950,25 +953,25 @@ fn aimbeast_corpus_round_trips() {
 #[test]
 #[ignore = "reads the installed program of KovaaKs"]
 fn recorded_tables_are_from_the_installed_game() {
-    check_tables("KovaaKs", RECORDED, KOVAAKS_PROGRAM, 0);
+    check_tables("KovaaKs", RECORDED, &[KOVAAKS_PROGRAM], 0);
 }
 
-/// The tables about the bots of Aimbeast are from the installed game. Those about the player's
+/// The tables about the bots and blocks of Aimbeast are from the installed game. Those about the player's
 /// weapons, the score and projectiles are from an older export.
 #[test]
 #[ignore = "reads the installed files of Aimbeast"]
 fn recorded_tables_are_from_the_installed_aimbeast() {
-    check_tables("Aimbeast", RECORDED_AIMBEAST, AIMBEAST_BOTS, 11);
+    check_tables("Aimbeast", RECORDED_AIMBEAST, &AIMBEAST_PAKS, 11);
 }
 
-/// Checks that the tables in a folder are from a file of the installed game, except a number of
+/// Checks that the tables in a folder are from files of the installed game, except a number of
 /// older ones that say so.
-fn check_tables(game: &str, folder: &str, file: &str, most_older: usize) {
-    if !Path::new(file).is_file() {
+fn check_tables(game: &str, folder: &str, files: &[&str], most_older: usize) {
+    if !files.iter().all(|file| Path::new(file).is_file()) {
         println!("not checked: {game} is not installed");
         return;
     }
-    let installed = sha256(file);
+    let installed: Vec<_> = files.iter().map(|file| sha256(file)).collect();
     let tables = fs::read_dir(folder).expect("the tables are there");
     let tables = tables.map(|table| table.expect("the folder is readable").path());
     let mut older = 0;
@@ -979,8 +982,8 @@ fn check_tables(game: &str, folder: &str, file: &str, most_older: usize) {
             continue;
         };
         let table = table.display();
-        assert_eq!(
-            sum, installed,
+        assert!(
+            installed.iter().any(|installed| installed == sum),
             "{game} was updated, record the tables again: {table}"
         );
     }

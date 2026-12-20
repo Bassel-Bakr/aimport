@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use aimport_core::convert::{Effort, convert};
 use aimport_core::games::{FileName, FindFile, Game, NewScenario};
+use aimport_core::model::map::Effect;
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::{Outcome, Report, UNHANDLED};
 
@@ -161,7 +162,16 @@ fn lower(scenario: &mut Scenario, distance: f64) {
     let spawns = spawns.map(|spawn| &mut spawn.position);
     let areas = map.spawn_groups.iter_mut().flat_map(|it| &mut it.areas);
     let areas = areas.map(|area| &mut area.position);
-    for position in solids.chain(spawns).chain(areas) {
+    let zones = map.zones.iter_mut();
+    let zones = zones.flat_map(|zone| {
+        let goal = match &mut zone.effect {
+            Effect::Throw(peak) => Some(peak),
+            Effect::Move(passage) => Some(&mut passage.place),
+            Effect::Hurt(_) | Effect::Launch(_) => None,
+        };
+        [Some(&mut zone.position), goal].into_iter().flatten()
+    });
+    for position in solids.chain(spawns).chain(areas).chain(zones) {
         position.z -= distance;
     }
 }

@@ -8,12 +8,14 @@ use crate::games::aimbeast::files::{Files, Profile};
 use crate::games::aimbeast::format::{FString, Tag, TagValue, Value};
 use crate::games::aimbeast::schema::MAP;
 use crate::model::Sourced;
-use crate::model::map::{Area, Map, Obstacles, Solid, Spawn, SpawnGroup, Surface};
+use crate::model::map::{Area, Map, Obstacles, Solid, Spawn, SpawnGroup, Surface, Zone};
 use crate::model::mesh::Placement;
 use crate::model::profiles::Range;
 use crate::model::space::{Point, Rotation};
 use crate::report::Report;
 use crate::settings::shorten;
+
+mod zones;
 
 /// Most places that the bots may have together.
 const MOST_PLACES: usize = 100_000;
@@ -31,9 +33,7 @@ const MIRRORED: &str = "a mirrored block is not converted yet";
 const RAISED: &str = "the spawn point is so low that the player is put on top of the ground";
 
 /// Things of a map that are not converted, with the reason.
-const LEFT_OUT: [(&str, &str); 4] = [
-    ("JumpPads", "jump pads are not converted yet"),
-    ("Teleporters", "teleporters are not converted yet"),
+const LEFT_OUT: [(&str, &str); 2] = [
     ("Containers", "containers of blocks are not converted yet"),
     ("Image Planes", "it is only for decoration"),
 ];
@@ -48,6 +48,8 @@ pub(in crate::games::aimbeast) struct ReadMap {
     player_spawns: Vec<Spawn>,
     /// Where bots can appear, with the number of those that do.
     points: Vec<(Spawn, i32)>,
+    /// The launch pads and teleporters.
+    zones: Vec<Zone>,
 }
 
 /// What a bot needs to appear.
@@ -90,6 +92,8 @@ pub(in crate::games::aimbeast) fn read(name: &str, files: &mut Files) -> ReadMap
         }
     }
     caveats.dedup();
+    let (zones, differences) = zones::read(&profile);
+    caveats.extend(differences);
     for (objects, reason) in LEFT_OUT {
         if let Some(Value::Structs(found)) = profile.value(objects)
             && !found.elements.is_empty()
@@ -110,6 +114,7 @@ pub(in crate::games::aimbeast) fn read(name: &str, files: &mut Files) -> ReadMap
             .map(|(_, place)| spawn(&place))
             .collect(),
         solids,
+        zones,
         source: profile.sourced((), caveats),
     }
 }
@@ -150,16 +155,18 @@ fn kind(class: &FString) -> String {
     name.split('.').next().unwrap_or_default().to_owned()
 }
 
+/// Returns the value of a tag with a name.
+fn find_tag<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
+    let mut tags = tags.iter();
+    let tag = tags.find(|tag| tag.name.to_string() == name);
+    tag.map(|tag| &tag.value)
+}
+
 /// Reads a transform. Numbers that are missing or not usable are those of a
 /// block that is not moved, turned or stretched.
 fn placement(transform: &[Tag]) -> Placement {
-    let find = |name: &str| {
-        let mut tags = transform.iter();
-        let tag = tags.find(|tag| tag.name.to_string() == name);
-        tag.map(|tag| &tag.value)
-    };
     let vector = |name: &str, default: f64| {
-        let axes = match find(name) {
+        let axes = match find_tag(transform, name) {
             Some(TagValue::Vector(axes)) if axes.iter().all(|axis| axis.is_finite()) => {
                 axes.map(f64::from)
             }
@@ -169,7 +176,7 @@ fn placement(transform: &[Tag]) -> Placement {
     };
     Placement {
         position: vector("Translation", 0.0),
-        rotation: match find("Rotation") {
+        rotation: match find_tag(transform, "Rotation") {
             Some(TagValue::Quat(parts)) => rotation(parts.map(f64::from)),
             _ => Rotation::default(),
         },
@@ -214,6 +221,7 @@ impl ReadMap {
         let mut map = Map {
             solids: self.solids,
             player_spawns: self.player_spawns,
+            zones: self.zones,
             ..Map::default()
         };
         if !uses_all {

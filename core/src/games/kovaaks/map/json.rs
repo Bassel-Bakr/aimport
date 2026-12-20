@@ -1,9 +1,11 @@
 //! Reads the JSON maps of KovaaKs (docs/kovaaks-sce-format.md, section 5).
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::meshes::{LENGTH, is_simplified, parts};
 use super::value::Value;
 use super::{Layout, Place, Teams};
-use crate::model::map::{Area, Surface};
+use crate::model::map::{Area, Effect, Harm, Passage, Surface, Zone};
 use crate::model::mesh::{Part, Placement};
 use crate::model::space::{Point, Rotation, bounds};
 use crate::settings::parse_signed;
@@ -21,8 +23,11 @@ pub(super) const UNKNOWN: &str = "aimport does not know what this object looks l
 /// Reason for objects that only look good.
 pub(super) const DECORATION: &str = "it is only for decoration";
 
-/// Reason for what moves characters.
+/// Reason for what moves characters in a map of another kind.
 pub(super) const TRANSPORT: &str = "teleporters and jump pads are not converted yet";
+
+/// Reason for what should move characters to a place that the map does not have.
+const NO_TARGET: &str = "it does nothing, because the map does not have its target";
 
 /// Length in centimetres of a spawn volume in each direction.
 pub(in crate::games::kovaaks) const VOLUME: f64 = 200.0;
@@ -34,11 +39,13 @@ pub(super) fn read(text: &str) -> Layout {
         layout.add_caveat("the map cannot be read, so nothing of it is kept");
         return layout;
     };
+    let common = Common::of(&map);
     for object in map["objects"].items() {
         let name = object["name"].as_str().unwrap_or("object without a name");
         let result = match object["type"].as_str() {
             Some("brush") => add_brush(object, name, &mut layout),
-            Some("gameObject") => add_game_object(object, name, &mut layout),
+            Some("gameObject") if common.is_used(object) => Ok(()),
+            Some("gameObject") => add_game_object(object, name, &common, &mut layout),
             Some("prop") if stops_something(object) => Err(UNKNOWN),
             Some("prop") => Err(DECORATION),
             _ => Err(UNKNOWN),
@@ -50,6 +57,74 @@ pub(super) fn read(text: &str) -> Layout {
         }
     }
     layout
+}
+
+/// What the objects of a map have to know about the whole map.
+struct Common<'a> {
+    /// Its waypoints with their names, to which other objects can move characters.
+    waypoints: BTreeMap<&'a str, Placement>,
+    /// The names of those that other objects use.
+    targets: BTreeSet<&'a str>,
+    /// Where the place of a zone is in it, as a share of its size from its middle. Maps before version
+    /// 1.0.0 have it in the middle, and newer ones in the first corner.
+    origin: f64,
+}
+
+impl<'a> Common<'a> {
+    /// Reads a map. The first waypoint with a name counts.
+    fn of(map: &'a Value<'a>) -> Self {
+        let version = map["version"].as_str().unwrap_or_default();
+        let is_old = version.starts_with("0.");
+        let mut common = Self {
+            waypoints: BTreeMap::new(),
+            targets: BTreeSet::new(),
+            origin: if is_old { 0.0 } else { -0.5 },
+        };
+        for object in map["objects"].items() {
+            if let Some(target) = property(object, "Target").as_str() {
+                common.targets.insert(target);
+            }
+            if let Some((name, place)) = waypoint(object).zip(placement(object)) {
+                common.waypoints.entry(name).or_insert(place);
+            }
+        }
+        common
+    }
+
+    /// Returns the target of an object.
+    fn target(&self, object: &Value) -> Result<&Placement, &'static str> {
+        let name = property(object, "Target").as_str().unwrap_or_default();
+        self.waypoints.get(name).ok_or(NO_TARGET)
+    }
+
+    /// Tells whether an object is a waypoint to which others move characters.
+    fn is_used(&self, object: &Value) -> bool {
+        waypoint(object).is_some_and(|name| self.targets.contains(name))
+    }
+
+    /// Builds the zone of an object.
+    fn zone(&self, object: &Value, effect: Effect) -> Result<Zone, &'static str> {
+        let Placement {
+            position,
+            rotation,
+            scale,
+        } = placement(object).ok_or(UNUSABLE)?;
+        let size = scale * LENGTH;
+        Ok(Zone {
+            position: position - rotation.apply(size * self.origin),
+            rotation,
+            size,
+            effect,
+        })
+    }
+}
+
+/// Returns the name of a waypoint.
+fn waypoint<'a>(object: &'a Value<'a>) -> Option<&'a str> {
+    let is_waypoint = object["name"].as_str() == Some("Waypoint");
+    is_waypoint
+        .then(|| property(object, "Name").as_str())
+        .flatten()
 }
 
 /// Tells whether an object for decoration stops something.
@@ -136,14 +211,59 @@ fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
     Ok(Part::convex(&corners.collect::<Vec<_>>()))
 }
 
-/// Adds an object that does something. Only spawn points are converted.
-fn add_game_object(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'static str> {
+/// Reads how a zone hurts.
+fn harm(object: &Value) -> Result<Harm, &'static str> {
+    let number = |name| property(object, name).as_f64().unwrap_or_default();
+    let kills = property(object, "Kill").as_bool() == Some(true);
+    let damage = if kills {
+        f64::INFINITY
+    } else {
+        number("Damage")
+    };
+    let harm = Harm {
+        damage,
+        pause: number("Cooldown").max(0.0),
+        spares_player: property(object, "DoNotKillPlayer").as_bool() == Some(true),
+    };
+    (damage > 0.0)
+        .then_some(harm)
+        .ok_or("it does nothing, because it has no damage")
+}
+
+/// Reads what a zone does, or nothing if an object is no zone.
+fn effect(object: &Value, name: &str, common: &Common) -> Result<Option<Effect>, &'static str> {
+    Ok(Some(match name {
+        "Hurt" => Effect::Hurt(harm(object)?),
+        "Teleporter" => {
+            let target = common.target(object)?;
+            let delay = property(object, "TeleportDelay").as_f64();
+            Effect::Move(Passage {
+                place: target.position,
+                rise: 1.0,
+                rotation: target.rotation,
+                delay: delay.unwrap_or_default().max(0.0),
+            })
+        }
+        "JumpPad" => Effect::Throw(common.target(object)?.position),
+        _ => return Ok(None),
+    }))
+}
+
+/// Adds an object that does something: a spawn point or a zone.
+fn add_game_object(
+    object: &Value,
+    name: &str,
+    common: &Common,
+    layout: &mut Layout,
+) -> Result<(), &'static str> {
+    if let Some(effect) = effect(object, name, common)? {
+        layout.zones.push(common.zone(object, effect)?);
+        return Ok(());
+    }
     let (size, is_turned) = match name {
         "SpawnPoint" => (0.0, false),
         "SpawnVolume" => (VOLUME, true),
         "Waypoint" => return Err("bots do not follow paths yet"),
-        "Hurt" => return Err("zones that hurt or kill are not converted yet"),
-        "Teleporter" | "JumpPad" => return Err(TRANSPORT),
         _ => return Err(UNKNOWN),
     };
     let placement = placement(object).ok_or(UNUSABLE)?;
@@ -267,6 +387,83 @@ mod tests {
         assert_eq!(top(30.0, 190.0), None);
     }
 
+    /// Returns the fields of an object with some properties, which is 100 cm long at 0.
+    fn game_object(name: &str, properties: &str) -> String {
+        format!(
+            r#""type":"gameObject","name":"{name}","location":"0.0, 0.0, 0.0",
+            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0","properties":[{properties}]"#
+        )
+    }
+
+    /// Zones know how they hurt, and where their waypoints are. Such a waypoint is not left out.
+    #[test]
+    fn zones_are_read() {
+        let target = r#"{"name":"Target","value":"a"}"#;
+        let objects = [
+            game_object(
+                "Hurt",
+                r#"{"name":"Damage","value":5.0},{"name":"Cooldown","value":2.0}"#,
+            ),
+            game_object(
+                "Hurt",
+                r#"{"name":"Damage","value":5.0},{"name":"Kill","value":true}"#,
+            ),
+            game_object("JumpPad", target),
+            game_object("Teleporter", target),
+            game_object("Waypoint", r#"{"name":"Name","value":"a"}"#)
+                .replace("\"0.0, 0.0, 0.0\"", "\"0.0, 0.0, 90.0\""),
+        ];
+        let layout = read(&format!(r#"{{"objects":[{{{}}}]}}"#, objects.join("},{")));
+        assert!(layout.left_out.is_empty(), "{:?}", layout.left_out);
+        let middle = Point::new(50.0, 50.0, 50.0);
+        assert!(layout.zones.iter().all(|zone| zone.position == middle));
+        let place = Point::new(0.0, 0.0, 90.0);
+        let harm = |damage, pause| {
+            Effect::Hurt(Harm {
+                damage,
+                pause,
+                spares_player: false,
+            })
+        };
+        let passage = Passage {
+            place,
+            rise: 1.0,
+            rotation: Rotation::from_degrees(0.0, 0.0, 90.0),
+            delay: 0.0,
+        };
+        let expected = [
+            harm(5.0, 2.0),
+            harm(f64::INFINITY, 0.0),
+            Effect::Throw(place),
+            Effect::Move(passage),
+        ];
+        let effects: Vec<_> = layout.zones.iter().map(|zone| zone.effect).collect();
+        assert_eq!(effects, expected);
+    }
+
+    /// The game itself moves the zones of maps before version 1.0.0 back by half of their size.
+    #[test]
+    fn old_zones_have_their_place_in_the_middle() {
+        let zone = game_object("Hurt", r#"{"name":"Kill","value":true}"#)
+            .replace(
+                r#""location":"0.0, 0.0, 0.0""#,
+                r#""location":"10.0, 20.0, 30.0""#,
+            )
+            .replace(
+                r#""rotation":"0.0, 0.0, 0.0""#,
+                r#""rotation":"0.0, 0.0, 90.0""#,
+            )
+            .replace("1.0, 1.0, 1.0", "2.0, 4.0, 6.0");
+        for (version, middle) in [
+            ("0.0.7", Point::new(10.0, 20.0, 30.0)),
+            ("1.0.0", Point::new(-190.0, 120.0, 330.0)),
+        ] {
+            let map = format!(r#"{{"version":"{version}","objects":[{{{zone}}}]}}"#);
+            let found = read(&map).zones[0].position;
+            assert!((found - middle).length() < 1e-9, "{version}: {found:?}");
+        }
+    }
+
     /// What is not converted is counted with its reason, and nothing in a file
     /// makes the reader fail.
     #[test]
@@ -274,7 +471,9 @@ mod tests {
         let one = "1.0, 1.0, 1.0";
         for (fields, reason) in [
             (r#""type":"gameObject","name":"Waypoint""#, "paths"),
-            (r#""type":"gameObject","name":"Hurt""#, "zones"),
+            (r#""type":"gameObject","name":"Hurt""#, "damage"),
+            (r#""type":"gameObject","name":"JumpPad""#, "target"),
+            (r#""type":"gameObject","name":"Teleporter""#, "target"),
             (r#""type":"gameObject","name":"SpawnPoint""#, "usable"),
             (r#""type":"gameObject","name":"Eye""#, "does not know"),
             (r#""type":"prop","name":"Tree""#, "decoration"),

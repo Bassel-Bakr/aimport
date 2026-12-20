@@ -1,0 +1,15 @@
+# The speed that a launch pad gives to a bot that touches it
+# recorded from the bytecode of LaunchPad in pakchunk104-WindowsNoEditor.pak (sha256 024e9d6fe31eb10f5b6259040cb49b7e0a9a8e4873a54a1a7ae9b6f19d05bb0e)
+# functions: LoadLaunchPadSettings (from 5890); BndEvt__Trigger Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature (own function, from 0)
+# compare with: core/src/games/aimbeast/map/zones.rs, docs/porting-followup.md C-041
+# pitch of the pad	yaw	roll	DirectionX	DirectionY	DirectionZ	MinHeight and MaxHeight	new speed x	new speed y	new speed z	replaces the level speed	replaces the speed up
+0	0	0	0	0	0	500	0	0	500	yes	yes
+0	0	0	0	-30	0	1000	500	0	866.025	yes	yes
+0	0	0	0	-30	90	1000	0	500	866.025	yes	yes
+0	0	0	25	0	0	1000	0	422.618	906.308	yes	yes
+0	0	0	25	-40	130	750	-523.657	130.962	520.704	yes	yes
+0	90	0	0	-45	0	1200	0	848.528	848.528	yes	yes
+30	0	0	0	-45	0	1200	310.583	0	1159.111	yes	yes
+0	0	60	0	-45	200	1200	-797.356	589.74	675.597	yes	yes
+-35	110	20	0	-70	-15	900	-205.947	859.411	-170.289	yes	yes
+90	0	0	0	-90	45	300	0	212.132	212.132	yes	yes

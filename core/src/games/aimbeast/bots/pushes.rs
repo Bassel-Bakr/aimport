@@ -19,6 +19,7 @@ use crate::model::map::{Map, Obstacles};
 use crate::model::profiles::{Bot, Movement, Push};
 use crate::model::space::Point;
 use crate::model::{BotKind, Scenario};
+use crate::zones::Fate;
 
 /// Reason for a bot whose pushes keep others at their height, if nothing replaces them.
 const NO_PUSHES: &str =
@@ -236,7 +237,9 @@ impl<'a> Pushes<'a> {
         };
         let is_needed = |kind: &BotKind| turns(kind) || !pushes(kind).is_empty();
         let is_needed = kinds.iter().any(is_needed);
-        let obstacles = map.filter(|_| is_needed).map(Map::obstacles);
+        let has_zones = |map: &Map| !map.zones.is_empty();
+        let obstacles = map.filter(|map| is_needed || has_zones(map));
+        let obstacles = obstacles.map(Map::obstacles);
         Self {
             model,
             effort,
@@ -387,6 +390,12 @@ impl<'a> Pushes<'a> {
     /// Returns the map with what stops characters in it, if it is known.
     pub fn surroundings(&self) -> Option<(&Map, &Obstacles)> {
         Some((self.map?, &self.obstacles))
+    }
+
+    /// Returns what the zones of the map do to a bot, if there are any.
+    pub fn fate(&self, kind: &BotKind) -> Option<Fate> {
+        let bot = &kind.profile.as_ref()?.value;
+        Fate::of_bot(&kind.name, bot, self.map?, &self.obstacles)
     }
 
     /// Returns the middle of the first area in which a bot appears.

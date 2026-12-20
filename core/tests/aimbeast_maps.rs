@@ -182,6 +182,7 @@ fn build(solid: Solid) -> Vec<Block> {
             ..Spawn::default()
         }],
         spawn_groups: Vec::new(),
+        ..Map::default()
     };
     let scenario = Scenario {
         name: Sourced::unsourced("Scenario".to_owned()),

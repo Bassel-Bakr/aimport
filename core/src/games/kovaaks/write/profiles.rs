@@ -1,7 +1,7 @@
 //! Writes the player and the bots with everything that they need.
 
 use super::bodies::{self, Role};
-use super::map_data::Body;
+use super::map_data::{Body, Frame};
 use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
 use super::{crouching, dashes, format_number, movement, weapons};
@@ -294,7 +294,7 @@ pub(super) fn write_bots(
         new.bodies.push(Body {
             bot: kind.name.clone(),
             character,
-            half: bot.value.character.hitbox.height / 2.0,
+            frame: Frame::of(&bot.value.character),
         });
     }
     new

@@ -1959,3 +1959,74 @@ direction with `EverySpawn`.
 
 That leaves 447 of 1,887 scenarios with a note about first directions instead of 1,082. In those, only the first
 life of each bot differs.
+
+## C-041: Launch pads, teleporters and zones that hurt
+
+**KovaaKs [read in the code].** `Hurt`, `Teleporter` and `JumpPad` are boxes that nobody sees. A box is 100 cm
+times its scale times `MapScale`, and begins at the object's place. Maps with a version before 1.0.0 have the
+object in the middle of the box (`kovaaks-sce-format.md`, 4.8).
+
+| Object | What it does to whoever gets in |
+|---|---|
+| `Hurt` | `Kill` kills at once. Otherwise `Damage` is taken away at once, and again after each `Cooldown` |
+| `Teleporter` | after `TeleportDelay`, the middle of the body is its whole height above the waypoint, and looks like it |
+| `JumpPad` | a speed with which the middle of the body is at the waypoint when it is highest |
+
+A jump pad gives nothing if the waypoint is lower than the character, or to one without gravity. Whoever stands in
+a zone that takes away health when it appears gets the first damage only after one `Cooldown`.
+
+**Aimbeast [run in the interpreter].** `record_zones.py` made `launch_pads.tsv` and `teleporters.tsv`.
+
+- A launch pad gives a fixed speed: the up direction, turned by `DirectionX` (roll), `DirectionY` (pitch) and
+  `DirectionZ` (yaw), and then like the pad, times a random number from `MinHeight` to `MaxHeight`. These are
+  cm/s, not heights. It replaces the whole speed.
+- A teleporter moves the middle of the body to the way out of another one. That is 40 cm + 10 cm times the scale
+  ahead of its place, and 100 cm times the scale - 30 cm above it. `OutIDs` has the numbers of the other ones,
+  which are counted from 1. With `ResetVelocity`, the body goes on with 25 cm/s.
+- `Kill_Block` kills the player, and everybody sees it. Nothing hurts bots, and no teleporter waits.
+- All of them also work for a player who may not move: that only switches off the keys.
+
+**What the converter does.** It plays each bot and the player in their room for 60 s, 16 times, with their own
+movement (`zones.rs`, `walking.rs`). That tells which zones somebody gets into, how fast they are thrown, and when
+they die. Zones that nobody gets into are left out, unless the player can walk.
+
+| KovaaKs | Aimbeast |
+|---|---|
+| `JumpPad` | invisible launch pads, see below |
+| `Teleporter` without a delay | two invisible teleporters, of which the second one has 1% of the size |
+| `Teleporter` with a delay | left out |
+| `Hurt` that kills bots | `LifeTime` of the bot, the mean time until the zone kills it |
+| `Hurt` that seldom kills a bot | left out |
+| `Hurt` that kills the player | `Kill_Block` |
+
+**One pad or many.** A jump pad aims at its waypoint from wherever the body is, and a launch pad gives everybody the
+same speed. If all throws of a zone differ by less than 10%, one launch pad gives their mean. Otherwise the zone is
+divided, seen from above, into smaller launch pads (`divided` in `map/zones.rs`). Each one gives the speed from
+its own middle.
+
+- All zones of a map share 96 launch pads, and none is smaller than twice the radius of the smallest body.
+- They end 0.7 radii before the place where they would meet. So a body always touches one, and seldom two.
+- The report says "a launch pad cannot throw to a point in Aimbeast, so smaller ones share the place", and also
+  names the speeds if a throw is still more than 10% off.
+
+The player has another size in Aimbeast, and its eyes have another height in the body. So a zone that only a still
+player gets into moves until the new body touches it at the same moment, and the player starts so that its eyes are
+where they were. A player who is thrown before it lands gets no ground to stand on.
+
+**Back to KovaaKs,** a launch pad becomes a jump pad whose waypoint is the highest point of the way of somebody
+who stands in it. One that does not throw up, or only characters without gravity, is left out. Both installed maps
+with launch pads have such a player.
+
+**How it was checked.** All 59 installed scenarios with zones were converted and read back, and both versions were
+played with the same numbers. Who gets into which zone, and who dies when, is the same, or the report says why not.
+`wide_pads_throw_to_their_point` and five more tests compare the pads to the recorded tables.
+
+**Open.**
+
+- Teleporters with a delay (3 scenarios), and damage that does not kill.
+- "Anti-Centering Trippy": the player's way to the zone is 160 cm high, and the body in Aimbeast is 170 cm high. It
+  is stuck there, and the report says that the player may be stuck.
+- "Vertical Nirvana": its player walks, so nobody knows from where it gets into a zone. Its pads use the speed from
+  their middle.
+
+Nothing of it was tried in the game. No installed map in the Reflex format has teleporters or jump pads, so these are only reported.

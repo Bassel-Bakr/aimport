@@ -19,6 +19,7 @@ use crate::games::Search;
 use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
 use crate::model::{BotKind, Order, Scenario, Sourced};
 use crate::report::Report;
+use crate::zones::Fate;
 use hits::Hits;
 use pushes::{Effect, Pushes};
 
@@ -26,6 +27,7 @@ mod blinks;
 mod hits;
 pub(super) mod knockback;
 mod leaps;
+mod lives;
 mod pushes;
 pub(super) mod read;
 pub(super) mod slowing;
@@ -97,6 +99,8 @@ pub(super) struct NewBots<'a> {
     pub delay: Option<Range>,
     /// Radius around each bot in which no other one appears.
     pub free_radius: f64,
+    /// What the zones of the map do to each kind.
+    pub fates: Vec<Option<Fate>>,
 }
 
 /// Returns the searches that the bots need that are no helpers.
@@ -133,7 +137,8 @@ pub(super) fn write<'a>(
     let mut names: Vec<String> = Vec::new();
     let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
     let is_slowed = slowing::is_used(model);
-    for kind in &kinds {
+    let fates: Vec<_> = kinds.iter().map(|kind| pushes.fate(kind)).collect();
+    for (kind, fate) in kinds.iter().zip(&fates) {
         names.push(match &kind.profile {
             Some(bot) => {
                 let influences = Influences {
@@ -146,9 +151,13 @@ pub(super) fn write<'a>(
                     is_slowed,
                     can_die: hits
                         .as_ref()
-                        .is_none_or(|hits| hits.may_kill(&bot.value, model.time_limit.value)),
+                        .is_none_or(|hits| hits.may_kill(&bot.value, model.time_limit.value))
+                        || fate.as_ref().is_some_and(|fate| fate.life().is_some()),
                 };
                 let mut effect = pushes.effect(kind, &kinds);
+                if let Some(fate) = fate {
+                    lives::add(fate, &mut effect);
+                }
                 let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);
                 effect.records.extend(lifted);
                 effect.reasons.extend(slowing::loss(&bot.value, model));
@@ -191,6 +200,7 @@ pub(super) fn write<'a>(
         only_headshots,
         delay,
         free_radius,
+        fates,
         kinds,
     })
 }

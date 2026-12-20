@@ -1477,6 +1477,9 @@ Every tag has a fixed size, so a complete JumpPad element is always 1178 bytes (
 - `ShowinGame?_5_<guid>`: `BoolProperty`, `size = 0`, value byte then has-guid byte. Note the
   property name uses `ShowinGame?` (lowercase `inG`), unlike the Teleporter's `ShowInGame`.
 - The other nine tags are `FloatProperty`, `size = 4`, `has_guid = 0`, f32.
+- **Run in the interpreter:** the pad gives the speed "up, turned by `DirectionX` (roll), `DirectionY` (pitch) and
+  `DirectionZ` (yaw) in degrees, then like the pad", times a random number from `MinHeight` to `MaxHeight` in cm/s.
+  Bodies touch a box of 96 x 96 x 13.2 cm whose middle is 10 cm above the place (C-041 in `porting-followup.md`).
 - Corpus values: `ShowinGame?` is false in all 270 elements; `MinHeight == MaxHeight` in every
   element, 1200.0 ×126 and 1800.0 ×144; all four angle fields and all three direction fields are
   0.0 ×270. Scale is `(1,1,1)` ×126 and `(0.1,0.1,1)` ×144. The counts match the two height
@@ -1584,6 +1587,9 @@ Element schema (tags in serialization order; observation column is the single el
 - `ID_29_<guid>`: `IntProperty`, size 4, has_guid 0, i32 = 1.
 - `OutIDs_35_<guid>`: `ArrayProperty`, inner_type `IntProperty`, size 4, body = u32 count 0.
 - `OutWeights_38_<guid>`: `ArrayProperty`, inner_type `FloatProperty`, size 4, body = u32 count 0.
+- **Run in the interpreter:** whoever touches the box of 15 x 100 x 200 cm above the place gets to the teleporter
+  whose number is in `OutIDs`, and an empty list does nothing. The numbers count the teleporters from 1
+  (C-041 in `porting-followup.md`).
 - The numbered GUID suffixes are not in ascending order in the serialized tag order
   (`Transform_41`, `ShowInGame_22`, `ResetVelocity_24`, `RandomizeOutIds_26`, `ResetRotation_43`,
   `ID_29`, `OutIDs_35`, `OutWeights_38`). Keep the serialized order shown in the table; the
@@ -1922,9 +1928,7 @@ does.
 "zero". A missing optional field's engine default therefore is not documented for those two types.
 
 **Enums and semantics.** Meanings in §6–§9 marked without `[code]` are inferred from property
-names and UAsset types. In particular: the exact gameplay formulas for JumpPad
-`MinHeight`/`MaxHeight`/`MinAngle*`/`MaxAngle*`/`Direction*` (never non-zero except heights 1200
-and 1800, §9.5), Teleporter `OutIDs`/`OutWeights` (always empty), Container event and easing
+names and UAsset types. In particular: the `OutWeights` of a Teleporter (always empty), Container event and easing
 fields, and `ImageBytes` pixel format are not verified in Blueprint behavior; `LastEdited` is only
 checked non-empty, and the `DD/MM/YYYY` format is an observation.
 

@@ -477,11 +477,15 @@ Name-inferred; only the melee-knocker case is confirmed.
 | `SpawnPoint` | `Name`, `TeamMask`, `Path`, `LoopingPath`, `PermittedCharacterProfiles`, `Weight` | spawn location for player/bots; confirmed: `PermittedCharacterProfiles` = a character profile name (`""` = any); `Path` = waypoint route (e.g. `T0,B180` or comma-separated waypoint names); `Weight` selection weight |
 | `SpawnVolume` | same six keys | box volume spawn area; confirmed: half-extent = `scale × 100` uu, rotation turns bots, `PermittedCharacterProfiles` filters which characters may spawn inside, `Path` optional |
 | `Waypoint` | `Name`, `BotPauseTimeMin`, `BotPauseTimeMax` | named path node for `Path` / waypoint logic; bots pause 0..N s there (name-inferred) |
-| `Hurt` | `Kill`, `Damage`, `Cooldown` | damage/kill zone (lava etc.) |
-| `JumpPad` | `Target` | launches toward target (waypoint/pad name) |
-| `Teleporter` | `Target`, `TeleportDelay` | teleports to target after delay |
+| `Hurt` | `Kill`, `Damage`, `Cooldown` | damage/kill zone (lava etc.); read in the code, see C-041 in `porting-followup.md` |
+| `JumpPad` | `Target` | throws the character so that it is at the waypoint when it is highest; read in the code |
+| `Teleporter` | `Target`, `TeleportDelay` | teleports to the waypoint after the delay, higher by the height of the body; read in the code |
 | `Water`, `TextLabel` | decoration only (newer workshop maps) | none |
 | `SmileyPoint`, `SmilePoint`, `Eye` | none | older decoration/behaviour markers |
+
+Nobody sees `Hurt`, `JumpPad` and `Teleporter`. Their box is 100 uu times the scale and begins at `location`. In maps
+with a version before `1.0.0`, `location` is the middle of the box: the game's loader (`0x1412b7300`) moves these
+three objects by half a box. It changes no other object.
 
 `TeamMask` bitmask semantics and `Path` grammar are partially inferred (values `T0,B180`, waypoint
 name lists). `LoopingPath=true` in 202 of 61549 SpawnPoints; `TeamMask` values 2 (59861), 1 (1633),

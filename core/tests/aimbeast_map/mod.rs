@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 
 use aimport_core::games::aimbeast::format::{SaveObject, Tag, TagValue, Value};
 
+mod zones;
+
 /// Records of the newest maps, in their order.
 const RECORDS: [&str; 14] = [
     "Objects",
@@ -234,6 +236,7 @@ pub fn check(map: &SaveObject, groups: &[i32]) -> Result<BTreeSet<String>, Strin
         return Err(format!("the map has the records {names:?}"));
     }
     let mut solids = blocks(map, "Objects")?;
+    let zones = zones::check(map, &mut solids)?;
     let invisible = blocks(map, "InvisibleWalls")?;
     let counts = [solids.len(), invisible.len()];
     if invisible
@@ -277,6 +280,7 @@ pub fn check(map: &SaveObject, groups: &[i32]) -> Result<BTreeSet<String>, Strin
         format!("Map: {} blocks", size_class(counts[0])),
         format!("Map: {} invisible walls", size_class(counts[1])),
     ]);
+    outcomes.extend(zones);
     outcomes.extend(check_player(player, &solids));
     Ok(outcomes)
 }

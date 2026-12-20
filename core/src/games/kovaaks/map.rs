@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use super::format;
 use super::profiles::{Profiles, vector};
 use super::rise::Rise;
-use crate::model::map::{Area, Map, Solid, Spawn, SpawnGroup};
+use crate::model::map::{Area, Effect, Map, Passage, Solid, Spawn, SpawnGroup, Zone};
 use crate::model::space::Point;
 use crate::model::{Bots, Sourced};
 use crate::report::Report;
@@ -34,6 +34,8 @@ pub(super) struct Layout {
     pub(super) solids: Vec<Solid>,
     /// Where characters can appear.
     places: Vec<Place>,
+    /// The zones that do something to characters.
+    pub(super) zones: Vec<Zone>,
     /// Names of the objects that are left out, with the reason and how many
     /// there are.
     left_out: BTreeMap<(String, &'static str), usize>,
@@ -162,6 +164,7 @@ impl Layout {
             spawn_groups: groups.collect(),
             solids: self.solids.iter().map(|s| scaled(s, scale)).collect(),
             player_spawns: self.player_spawns(top, profiles, scale),
+            zones: self.zones.iter().map(|it| scaled_zone(it, scale)).collect(),
         };
         let mut map = top.sourced(map, &["MapScale", "PlayerTeam", "BotTeams"]);
         map.sources.insert(0, MAP_DATA.to_owned());
@@ -291,6 +294,23 @@ fn scaled(solid: &Solid, scale: f64) -> Solid {
         position: solid.position * scale,
         size: solid.size * scale,
         ..solid.clone()
+    }
+}
+
+/// Returns a zone with all its places and its size multiplied.
+fn scaled_zone(zone: &Zone, scale: f64) -> Zone {
+    Zone {
+        position: zone.position * scale,
+        size: zone.size * scale,
+        effect: match zone.effect {
+            Effect::Move(passage) => Effect::Move(Passage {
+                place: passage.place * scale,
+                ..passage
+            }),
+            Effect::Throw(peak) => Effect::Throw(peak * scale),
+            other => other,
+        },
+        ..zone.clone()
     }
 }
 

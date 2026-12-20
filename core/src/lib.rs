@@ -11,4 +11,6 @@ pub mod problem;
 pub mod report;
 mod settings;
 mod tables;
+mod walking;
 mod walls;
+mod zones;

@@ -23,6 +23,7 @@ mod sections;
 mod slots;
 mod templates;
 mod weapons;
+mod zones;
 
 /// Every setting with its default, in the order of the game.
 const HEADER: [(&str, &str); 90] = [
@@ -453,10 +454,10 @@ impl Writer<'_> {
     fn write_map(&mut self, model: &Scenario, player: &Player, bots: &NewBots) -> String {
         let name = format!("{}.json", clean(&model.map.value));
         let mut reasons = Vec::new();
-        let half_player = player.character.hitbox.height / 2.0;
+        let frame = map_data::Frame::of(&player.character);
         let empty = map::Map::default();
         let source = model.geometry.as_ref().map_or(&empty, |map| &map.value);
-        let new = map_data::write(source, half_player, &bots.bodies, &mut reasons);
+        let new = map_data::write(source, frame, &bots.bodies, &mut reasons);
         match &model.geometry {
             Some(geometry) => {
                 self.convert(&model.map, "MapName", name, &[]);
