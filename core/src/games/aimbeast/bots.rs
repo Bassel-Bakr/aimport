@@ -35,6 +35,7 @@ pub(super) mod read;
 pub(super) mod slowing;
 mod tuning;
 
+pub(super) use blinks::mean_pause as blink_pause;
 pub(super) use hits::Shots;
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a

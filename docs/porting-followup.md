@@ -2692,3 +2692,73 @@ the explosion. The player can be hurt and has as many lives as the source has mi
 - Anything else that kills the player costs one of the lives too.
 
 **Counts.** 3 scenarios: NEVER MISS, SIXSHOT NEVERMISS and SPHERE FRENZY BAZ 10S 1SHOT, all with one miss.
+
+## C-065: Bots that stop after a blink or a change of direction
+
+**Aimbeast [read in the code].** The event `FREEZE` sets the speed of a bot to 0 for the time that its power gives. It can
+come from `ON BLINK`, which fires at the end of each blink, and from `ON DIRECTION CHANGED (L/R)` or `(F/B)`, which fire
+when the next direction differs from the one before. A bot without `EnableBlink?` never blinks, so an event from its
+blinks never comes.
+
+**KovaaKs.** Nothing starts an ability of a bot after another one or at a change of direction [inferred: the change of
+direction only starts its own timers again]. A bot can stop again and again by itself (C-049).
+
+**Conversion.** All such events of a bot together become one stop by itself that comes as often on average. The rate is the
+sum over the events of `chance * rate of what starts it`. Blinks come once in each mean pause of the bot (C-046), and a
+movement profile changes direction twice in each round of its two directions and their pauses. The rates of several
+profiles are weighted by the share of the time for which the bot has them. The shortest time between two stops is the
+longest stop, and the mean time is `1 / rate`. The length of a stop is the mean of the events, weighted by their rates.
+
+**Lost, and in the report.** The stops come at other moments than the blinks and the turns. Blinks that only hits start
+have no rate, so their stops stay lost.
+
+**Counts.** GROUND DEMONIC, in 2 scenarios. DECEIVING STRAFES and deceiving strafes 2 in GROUND BENCHMARK have such an event
+too, but they have no blinks, so nothing is lost there, and the report says why.
+
+## C-066: Bots whose timer changes their speed
+
+**Aimbeast [read in the code].** The event `SPEED UP/DOWN` sets the speed of a bot to `MovementSpeed` times its power,
+drawn anew between both ends each time. It does not build up, and holds until the next event, the end of a stop, or the
+next spawn.
+
+**KovaaKs [read in the code].** A bot has one highest speed, `MaxSpeed` of its character. Its dodge profiles have none, so
+a change of the profile cannot change the speed. A sprint can (C-047), but only again and again for some time.
+
+**Conversion.** A bot with such a timer always has its speed times the mean power, whatever the chance is, because the
+speed holds until the next event. A bot with several events that change its speed keeps its own one, and the events stay
+lost.
+
+**Lost, and in the report.** The changes themselves, and the first interval, in which the bot has its own speed.
+
+**Counts.** 2 scenarios: AIR BOT SMOOTH RNKD (power 0.95 to 1.2) and thinSausageRasp (0.9 to 1.25).
+
+## C-067: Bots that get another speed at each hit
+
+**Aimbeast [read in the code].** The same event with `ON HIT` draws a new speed at each hit. Nothing limits how often.
+
+**KovaaKs.** Sprints with `AIDamageReaction` seem made for this, and 4 installed scenarios use them [confirmed in the
+files]. What they do was not read in the code, so aimport does not build on them [later].
+
+**Conversion.** As in C-066: the bot always has its speed times the mean power. All five bots with this event cannot die and
+live for 15 s, so a player who tracks them hits them soon, and from then on that is their mean speed.
+
+**Lost, and in the report.** The changes themselves, and the bot's own speed until the first hit.
+
+**Counts.** 2 scenarios: PASU RCT AIR BOT 1 to 4 (mean factor 1.5 to 2.25) and PASU RCT BOT 1 2EZ (1.25).
+
+## C-068: Changes to the sides that also turn a bot ahead or back
+
+**Aimbeast [read in the code].** The event `ON DIRECTION CHANGED (L/R)` with `SWITCH DIRECTION (F/B)` turns a bot from ahead
+to back or the other way by a chance, unless it moves in neither. A movement profile that has weights but no times ahead
+and back takes one of them at first and never changes it by itself [inferred: the engine starts no timer for 0 s].
+
+**KovaaKs [read in the code].** The timers for the sides and for ahead and back do not depend on each other.
+
+**Conversion.** Such a profile gets its own times ahead and back. A turn comes after `1 / chance` runs to a side on
+average, so both times start at the shortest run and have the mean `mean run / chance`. The bot starts ahead or back at
+random.
+
+**Lost, and in the report.** The bot turns ahead or back at other moments than to the sides.
+
+**Counts.** 1 scenario, REACTIVE SHOT, whose bot moves ahead and back again. Before, it only moved to the sides, and the
+report did not say so.

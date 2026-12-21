@@ -153,6 +153,14 @@ fn time(profile: &Profile, way: f64) -> (f64, bool) {
     (time, range.min < range.max)
 }
 
+/// Returns the mean time between two blinks of a bot, if it blinks by itself.
+pub fn mean_pause(profile: &Profile) -> Option<f64> {
+    let chance = profile.number("BlinkChance");
+    let blinks = profile.flag("EnableBlink?") && !profile.flag("BlinkOnHit?") && chance > 0.0;
+    let pause = blinks.then(|| pause(profile, chance).mean())?;
+    (pause > 0.0).then_some(pause)
+}
+
 /// Reads the time between two blinks that come by a chance. The shortest and the mean time are right.
 fn pause(profile: &Profile, chance: f64) -> Range {
     let switch = "BlinkRandomizeInterval";

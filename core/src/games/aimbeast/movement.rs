@@ -21,13 +21,17 @@ pub(super) use jumps::Rhythm;
 use jumps::Way;
 
 mod boosts;
+mod coupled;
 mod crouching;
 mod distances;
 mod events;
 mod jumps;
 mod lives;
+mod lost;
 mod reactions;
 mod read;
+mod speeds;
+mod stops;
 mod timers;
 mod waiting;
 mod walls;

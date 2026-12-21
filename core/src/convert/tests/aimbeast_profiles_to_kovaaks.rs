@@ -3055,6 +3055,87 @@ fn several_abilities_share_their_tries() {
     assert!(report.contains("the times between its stops are random in another way"));
 }
 
+/// Stops after blinks and after changes of direction become one stop that comes as often. A bot that
+/// never blinks has none of the first kind, and the report says so.
+#[test]
+fn stops_after_blinks_and_turns_come_by_themselves() {
+    let freeze = ("FREEZE", [1.0, 1.0], [0.1, 0.3]);
+    let changes = [
+        ("EventTrigger_1", text("ON BLINK")),
+        ("EventChance_1", number(0.6)),
+        ("EventTrigger_2", text("ON DIRECTION CHANGED (L/R)")),
+        ("EventChance_2", number(0.3)),
+    ];
+    let events = change(timer_events(&[freeze, freeze]), &changes);
+    let new = convert_strafing(blinking(&events));
+    let names = [("AbilityProfileNames", "A.abilmov;A Stop.abilmov;;")];
+    new.assert_profile("Character", "A", &names);
+    let mean = 1.0 / (0.6 / 3.0 + 0.3 * 1.0);
+    let expected = [("AbilityDuration", 0.2), ("ChargeTimer", mean - 0.05)];
+    assert_numbers(&new, "Movement Ability", "A Stop", &expected);
+    let report = new.report.to_string();
+    assert!(report.contains("at other moments"), "{report}");
+    let new = convert_strafing(change(moving(&["Slow"]), &events));
+    let expected = [("AbilityDuration", 0.2)];
+    assert_numbers(&new, "Movement Ability", "A Stop", &expected);
+    let source = "A.bot: ON BLINK, FREEZE";
+    new.assert_source(source, Outcome::NotConverted, "the bot does not blink");
+}
+
+/// A bot whose speed changes by a timer or at hits always has its mean speed.
+#[test]
+fn changed_speeds_become_the_mean() {
+    for (trigger, reason) in [("TIMER", "a timer changes it"), ("ON HIT", "hits give it")] {
+        let events = timer_events(&[("SPEED UP/DOWN", [0.5, 0.5], [1.0, 2.0])]);
+        let events = change(events, &[("EventTrigger_1", text(trigger))]);
+        let new = convert_strafing(change(moving(&["Slow"]), &events));
+        new.assert_profile("Character", "A", &[("MaxSpeed", "750.0")]);
+        new.assert_source("A.bot", Outcome::Approximated, reason);
+    }
+}
+
+/// A bot that sometimes turns ahead or back when it changes its side does that by itself as often. One
+/// that moves in neither direction does not.
+#[test]
+fn turns_ahead_come_by_themselves() {
+    for (weight, turns) in [(1.0, "true"), (0.0, "false")] {
+        let changes = [
+            ("EventTrigger_1", text("ON DIRECTION CHANGED (L/R)")),
+            ("EventChance_1", number(0.5)),
+        ];
+        let events = timer_events(&[("SWITCH DIRECTION (F/B)", [1.0; 2], [1.0; 2])]);
+        let bot = change(change(moving(&["Slow"]), &events), &changes);
+        let weights = [
+            ("ForwardWeight", number(weight)),
+            ("BackWeight", number(weight)),
+        ];
+        let profile = change(strafes([1.0; 2], [1.0; 2]), &weights);
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", profile)]);
+        new.assert_profile("Dodge", "Slow", &[("ToggleForwardBack", turns)]);
+        if turns == "true" {
+            let expected = [("MinFBTimeChange", 1.0), ("MaxFBTimeChange", 3.0)];
+            assert_numbers(&new, "Dodge", "Slow", &expected);
+            new.assert_source("Slow.lmp", Outcome::Approximated, "between ahead and back");
+        }
+    }
+}
+
+/// Events that no other game has are lost, each with its own reason.
+#[test]
+fn lost_events_have_reasons() {
+    for (effect, reason) in [
+        ("TIME PENALTY", "takes time away"),
+        ("POINTS PENALTY", "takes points away"),
+        ("POINTS BONUS", "when a bot appears"),
+        ("CYCLE BOTS", "not converted yet"),
+    ] {
+        let events = timer_events(&[(effect, [1.0; 2], [1.0; 2])]);
+        let new = convert_strafing(change(moving(&["Slow"]), &events));
+        let source = format!("A.bot: TIMER, {effect}");
+        new.assert_source(&source, Outcome::NotConverted, reason);
+    }
+}
+
 /// Timer jumps and stops stay events between two files of the same game.
 #[test]
 fn timer_events_stay_the_same() {

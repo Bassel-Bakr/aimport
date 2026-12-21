@@ -3,7 +3,10 @@
 
 use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
-use super::{PAUSES, PROFILES, crouching, reactions, speed_ahead, timers, waiting, walls};
+use super::{
+    PAUSES, PROFILES, coupled, crouching, lost, reactions, speed_ahead, speeds, stops, timers,
+    waiting, walls,
+};
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
@@ -132,16 +135,20 @@ pub(in crate::games::aimbeast) fn read(
         back_part,
         ..Directions::default()
     };
-    let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
     let mut events = events(bot);
+    let waits = waiting::read(&mut events);
+    speeds::read(&mut events, movement, caveats);
+    let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
+    coupled::remove(&mut events, &found.patterns);
     let key = jumps::read_key(bot, &tries, &mut events, movement, caveats);
     let jets = key.or_else(|| jetpack(bot, movement, caveats));
     let patterns = (&found.patterns[..], found.time, found.in_order);
     let own_jumps = jumps::read(&tries, patterns, &mut events, movement, caveats);
-    found.waits = waiting::read(&mut events);
+    found.waits = waits;
     reactions::read(&mut events, &mut found.patterns);
     found.boost = timers::boost(&mut events, bot, movement);
-    found.freeze = timers::freeze(&mut events, bot);
+    found.freeze = timers::freeze(&mut events, bot)
+        .or_else(|| stops::read(&mut events, bot, (&found.patterns, found.time)));
     let vertical = vertical(bot, movement, &events, files, caveats);
     if let Some(vertical) = &vertical {
         fly(bot, movement, vertical.flight);
@@ -331,7 +338,8 @@ fn pattern(
         (recorded(&profile), None)
     } else {
         let tries = Tries::read(&profile, movement.jump_speed);
-        (chosen(&profile, bot, hitbox), tries)
+        let found = chosen(&profile, bot, hitbox);
+        (coupled::turn(found, &profile, &events(bot)), tries)
     };
     let factors = found.value.sideways.map(|_| factors(bot));
     if factors == Some([0.0; 2]) {
@@ -653,8 +661,9 @@ fn vertical(
                 trigger, effect, ..
             } = event;
             let source = format!("{}: {trigger}, {effect}", bot.source);
-            let reason = "this event is not converted yet";
-            files.report.add(&[source], None, &[reason]);
+            files
+                .report
+                .add(&[source], None, &[lost::reason(event, bot)]);
         }
     }
     found
@@ -747,6 +756,16 @@ impl Event {
     /// Tells whether an event has these names for what starts it and what it does.
     pub fn is(&self, [trigger, effect]: [&str; 2]) -> bool {
         self.trigger == trigger && self.effect == effect
+    }
+
+    /// Tells whether this starts an event.
+    pub fn starts_with(&self, trigger: &str) -> bool {
+        self.trigger == trigger
+    }
+
+    /// Tells whether an event does this.
+    pub fn does(&self, effect: &str) -> bool {
+        self.effect == effect
     }
 
     /// Tells whether an event does exactly what a new one does.
