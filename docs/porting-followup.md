@@ -974,9 +974,11 @@ Crouching by chance goes on.
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L1148-1152, L3017-3041). No setting does this, but two events do:
 `ON SPAWN` with `SPEED UP/DOWN` and power 0, and `ON HIT` with the same effect and power 1. This effect has no
 end, and `ON SPAWN` also happens at each respawn. `FREEZE` ends by itself, so it does not fit.
+`SPEED UP/DOWN (FLY)` does the same for the flight up and down of the system "V2 (LMP)" (L1195, L8311), so two
+more events let that wait, too.
 
-**Conversion.** Both directions are converted, for 49 scenarios. In 14 of them, the bot also jumps or flies up
-and down before the first hit in Aimbeast, which the events cannot stop. The second event sets the whole speed
+**Conversion.** Both directions are converted, for 49 scenarios. If the bot also jumps or uses a jetpack, or if there
+is no place for the two events of its flight, it does so before the first hit in Aimbeast, too. The second event sets the whole speed
 at each hit, so hits cannot also slow such a bot down. Crouching sets the speed too, so `CanCrouch?` has to
 stay off for these bots. A bot has five events at most: two for jumps, two for waiting, and what is left for
 turning around at hits (C-014).
@@ -3277,7 +3279,20 @@ part up and down, with the speed and the acceleration of each. Both take the tim
 direction in which the slope leads. The spawn point is stood upright so that its axes lead along the level part. A
 bot whose movement lasts at least a minute always begins the same way.
 
-**Limits, and in the report.** If the times are random, both parts turn around at different moments. If the first direction is
+**Turns at walls** (`aimbeast/slopes.rs`). A bot of Aimbeast looks for walls to each side and above by itself, so its parts
+turn around at different moments, and the first version of this conversion left its slope at the first wall. What has
+to hold: a hit starts both parts at once (C-016), and both turn around in the same frame. So each range is the
+distance at which its look hits a wall across the slope, when the bot still has the way that it needs to slow down.
+The share of the ranges is 1, because any other one delays only the level turn by 0.05 s (L2850). The bot has the version 1.9,
+because the looks of older ones have a fixed end (L8508). The invisible walls at both ends of the slope get larger, so
+that both looks hit them. Only characters notice that.
+
+**Played from the written files** (60 s, with even and uneven frames). All bots of the "Hewchy's VAI" maps stay
+on their slope from 10 to 170 degrees. "Hewchy's VAI 45" turns around 18.1 m from its start on both sides, as in KovaaKs. The unit
+test `bots_stay_on_their_slope` plays the same rules. None of this was seen in the game.
+
+**Limits, and in the report.** At a wall that is not across the slope, only one part turns around, so the bot leaves it.
+If the times are random, both parts turn around at different moments. If the first direction is
 random, the bot may begin along the opposite slope. A bot whose spawn points are tilted by different angles flies
 level as before, because all of them share its speeds.
 

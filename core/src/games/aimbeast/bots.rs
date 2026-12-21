@@ -14,6 +14,7 @@ use super::movement::{self, Influences, NewDistance, NewTurns};
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
+use super::slopes;
 use super::write::penalty;
 use crate::convert::Effort;
 use crate::games::Search;
@@ -170,6 +171,9 @@ pub(super) fn write<'a>(
                 let blocks = meet && bot.value.blocks;
                 let blocks = ("EnableBotCollisions?", Value::Bool(blocks));
                 effect.records.push(blocks);
+                let map = model.geometry.as_ref().map(|map| &map.value);
+                let ends = slopes::records(map, &kind.name, &bot.value);
+                effect.records.extend(ends);
                 let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);
                 effect.records.extend(lifted);
                 effect.reasons.extend(slowing::loss(&bot.value, model));

@@ -209,7 +209,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         scores: factors != [0.0; 3],
     };
     bot.dash = blinks::read(&profile, &bot, &mut caveats);
-    caveats.extend(movement::early_moves(&bot));
+    caveats.extend(movement::early_moves(&bot).filter(|_| !moves.hovers));
     caveats.extend((rules.slows && bot.waits).then_some(slowing::NOT_SLOWED));
     ReadBot {
         bot: profile.sourced(bot, caveats),

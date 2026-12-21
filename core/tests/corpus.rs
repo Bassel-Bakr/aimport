@@ -570,7 +570,7 @@ fn usual_schema(class: &Class, file: &[u8]) -> Vec<String> {
 /// (docs/porting-open-questions.md, question 8, and docs/porting-followup.md, C-028). It reads those
 /// for the times between two jumps when it loads a movement profile (`AB_M_BOT`, `InitLMP`), and those
 /// about walls when it loads a bot (`Load Bot Config`).
-const RARE: [&str; 18] = [
+const RARE: [&str; 20] = [
     "JetpackOverrideAirControl: Bool",
     "JetpackAirControl: Float",
     "LR Swap Pause Chance: Float",
@@ -588,6 +588,8 @@ const RARE: [&str; 18] = [
     "Right Wall Detection Range: Float",
     "Forward Wall Detection Range: Float",
     "Back Wall Detection Range: Float",
+    "Up Wall Detection Range: Float",
+    "Down Wall Detection Range: Float",
     "Wall Detection Horizontal Force Swap Threshold: Float",
 ];
 

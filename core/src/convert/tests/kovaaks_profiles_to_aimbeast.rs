@@ -3853,6 +3853,14 @@ fn reactions_to_hits_stay_the_same() {
 /// Names of the events that stop a bot when it appears, and that let it go at the first hit.
 const WAITING: [[&str; 2]; 2] = [["ON SPAWN", "SPEED UP/DOWN"], ["ON HIT", "SPEED UP/DOWN"]];
 
+/// Names of those that also do so for its flight up and down.
+const WAITING_IN_FLIGHT: [[&str; 2]; 4] = [
+    WAITING[0],
+    WAITING[1],
+    ["ON SPAWN", "SPEED UP/DOWN (FLY)"],
+    ["ON HIT", "SPEED UP/DOWN (FLY)"],
+];
+
 /// Part of the reason for a bot that does not wait with everything.
 const EARLY: &str = "it also jumps or flies up and down before the first hit";
 
@@ -3898,7 +3906,7 @@ fn waiting_bots_are_converted() {
         ("", "ToggleLeftRight=false", &[], false),
         ("", "JumpFrequency=0.1", &WAITING, true),
         ("MaxSpeed=0", "JumpFrequency=0.1", &[], true),
-        ("IsFlyer=true", flies, &WAITING, true),
+        ("IsFlyer=true", flies, &WAITING_IN_FLIGHT, false),
     ] {
         let speed = "MaxSpeed=500\n";
         let sections = sections.replace(speed, &format!("{speed}{body}\n"));

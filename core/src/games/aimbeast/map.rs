@@ -11,6 +11,7 @@ use super::characters::is_still;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
 use super::parts::{NamedValue, Parts, text};
 use super::schema::MAP;
+use super::slopes;
 use super::tracks::TrackPad;
 use crate::model::map::{Map, Obstacles, Shape, Solid, Spawn, Surface};
 use crate::model::profiles::Player;
@@ -19,7 +20,7 @@ use crate::model::{BotKind, Scenario, Sourced};
 use crate::report::Report;
 use blocks::{Block, INVISIBLE, build, cut, tip};
 use scenery::{Changes, settle};
-use spawns::{Points, half_body, is_free, place_bots, place_player};
+use spawns::{Points, is_free, place_bots, place_player};
 use zones::{Things, Visitor};
 
 pub(super) mod blocked;
@@ -30,7 +31,7 @@ mod scenery;
 mod spawns;
 mod zones;
 
-pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER, Room};
+pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER, Room, half_body};
 #[cfg(test)]
 pub(super) use zones::samples;
 
@@ -142,6 +143,7 @@ pub(super) fn write(
     let view = player.and_then(|player| player.clear_view);
     let (map, changes) = settle(&geometry.value, player, &bots.kinds);
     let map = with_ground(map, &bots.kinds, &mut reasons);
+    let map = with_ends(map, &bots.kinds, &mut reasons);
     let (mut walls, invisible) = blocks(&map);
     let mut invisible = with_tips(invisible, &map, player);
     let obstacles = obstacles(&map, &invisible);
@@ -239,6 +241,19 @@ fn with_ground(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>
         reasons.push("there is nothing solid in the map, so it gets a plain floor");
         map.solids.push(floor);
     }
+    map
+}
+
+/// Returns the map with walls that are large enough at the ends of the slopes along which bots fly.
+fn with_ends(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>) -> Map {
+    let bots = kinds
+        .iter()
+        .filter_map(|kind| Some((&kind.name, kind.profile.as_ref()?)));
+    let mut stay = true;
+    for (name, bot) in bots {
+        stay &= slopes::widen(&mut map, name, &bot.value);
+    }
+    reasons.extend((!stay).then_some(slopes::LEAVES));
     map
 }
 

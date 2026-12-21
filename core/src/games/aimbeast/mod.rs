@@ -26,6 +26,7 @@ mod read;
 #[cfg(test)]
 mod recorded;
 pub mod schema;
+mod slopes;
 mod systems;
 mod tracks;
 mod write;

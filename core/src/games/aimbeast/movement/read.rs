@@ -106,6 +106,8 @@ pub(in crate::games::aimbeast) struct Read {
     pub time: Range,
     /// Whether the bot waits for a hit before it moves.
     pub waits: bool,
+    /// Whether it also does so before it flies up and down.
+    pub hovers: bool,
     /// How a timer pushes the bot up again and again, if one does.
     pub boost: Option<Sourced<Boost>>,
     /// How a timer stops the bot again and again, if one does.
@@ -139,6 +141,7 @@ pub(in crate::games::aimbeast) fn read(
     };
     let mut events = events(bot);
     let waits = waiting::read(&mut events);
+    let hovers = waits && waiting::read_flight(&mut events);
     speeds::read(&mut events, movement, caveats);
     let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
     coupled::remove(&mut events, &found.patterns);
@@ -147,6 +150,7 @@ pub(in crate::games::aimbeast) fn read(
     let patterns = (&found.patterns[..], found.time, found.in_order);
     let own_jumps = jumps::read(&tries, patterns, &mut events, movement, caveats);
     found.waits = waits;
+    found.hovers = hovers;
     reactions::read(&mut events, &mut found.patterns);
     found.boost = timers::boost(&mut events, bot, movement);
     found.freeze = timers::freeze(&mut events, bot)
@@ -267,6 +271,7 @@ fn profiles(
         patterns,
         in_order,
         waits: false,
+        hovers: false,
         boost: None,
         freeze: None,
         worth: None,

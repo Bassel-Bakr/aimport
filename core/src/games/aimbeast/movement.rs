@@ -43,6 +43,7 @@ pub(super) use fading::apply as apply_fading_points;
 pub(super) use read::read;
 pub(super) use timers::losses as freeze_losses;
 pub(super) use waiting::early_moves;
+pub(super) use walls::{ENDS, HEIGHTS, SHARE, SIDES};
 pub(super) use walls::{NewTurns, Turns};
 
 /// Acceleration of a fall with the gravity 1.
@@ -165,8 +166,11 @@ pub(super) fn write(
         records.extend(jumps);
     }
     reasons.extend(crouching::loss(bot));
+    let flights = waiting::flights(bot, can_hurt, events.len());
+    let is_early = flights.is_empty();
     events.extend(waiting::events(bot, can_hurt, is_slowed));
-    reasons.extend(early_moves(bot));
+    events.extend(flights);
+    reasons.extend(early_moves(bot).filter(|_| is_early));
     events.extend(reactions::events(&patterns, bot, shots, reasons));
     records.extend(events::records(events, reasons));
     let keeping = distance.map(|distance| distance.settle(reasons));

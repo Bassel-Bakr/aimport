@@ -459,7 +459,7 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
 
 /// Returns half the height of the body that moves for a bot with this target. Such
 /// a body is a capsule, which is at least as high as it is wide.
-pub(super) fn half_body(target: &Hitbox) -> f64 {
+pub(in crate::games::aimbeast) fn half_body(target: &Hitbox) -> f64 {
     target.radius.max(target.height / 2.0)
 }
 
