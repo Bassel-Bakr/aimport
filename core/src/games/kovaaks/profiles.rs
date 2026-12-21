@@ -13,7 +13,9 @@ use super::kinds::{
 use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
-use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, flights, fuses, sprints};
+use super::{
+    HEALTH_STEP, OUT_OF_REACH, aiming, boosts, crouching, dashes, flights, fuses, sprints,
+};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
     Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
@@ -308,6 +310,7 @@ impl<'a> Profiles<'a> {
             knockback: knockback(profile),
             stun: Some(number("StunDuration")).filter(|time| *time > 0.0),
             slowdown: slowdown(profile),
+            aiming: aiming::read(profile, self.section(&WEAPON, name)),
         };
         let is_charged = profile.text("Category") == "Charge";
         let grows = upright

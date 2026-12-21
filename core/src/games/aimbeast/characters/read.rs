@@ -6,6 +6,7 @@ use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER};
 use crate::games::aimbeast::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use crate::games::aimbeast::schema::{CHARACTER, WEAPON};
+use crate::model::aiming::Aiming;
 use crate::model::profiles::{
     Character, Directions, Hitbox, Knockback, Magazine, Movement, Player, Projectile, Range,
     Recoil, Shape, Slowdown, Spread, Weapon,
@@ -179,6 +180,7 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         knockback,
         stun: None,
         slowdown: slowdown(profile),
+        aiming: Aiming::default(),
     };
     profile.sourced(weapon, caveats)
 }

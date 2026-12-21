@@ -11,6 +11,8 @@ use crate::games::{FileName, Game, find_nothing};
 use crate::model::Scenario;
 use crate::model::profiles::{Change, Held, Range};
 
+mod weapon_details;
+
 /// Settings of every scenario here.
 const TOP: &str = "Name=Box\nPlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
 

@@ -27,6 +27,7 @@
       ["DamageAtEdge", "40"],
       ["SelfDamageMultiplier", "0.5"],
       ["ExplodesOnContactWithEnemy", "true"],
+      ["UsePerBulletSpread", "false"],
       ["SpreadSSH", ""],
       ["SpreadMSH", ""],
       ["CircularSpread", "false"],
@@ -88,12 +89,6 @@
     "reason": "recoil that differs for each shot is not converted yet",
     "keys": [
       ["UsePerShotRecoil", "false"]
-    ]
-  },
-  {
-    "reason": "spread that differs for each bullet is not converted yet",
-    "keys": [
-      ["UsePerBulletSpread", "false"]
     ]
   },
   {

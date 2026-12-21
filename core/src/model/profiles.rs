@@ -4,6 +4,7 @@
 //! angles are in degrees. Times are in seconds of the game, of which the time
 //! scale says how many pass in a real second.
 
+use super::aiming::Aiming;
 use super::{HitDamage, Sourced};
 
 /// Distance from the player from which on no bot is too far away, because hardly any
@@ -822,6 +823,8 @@ pub struct Weapon {
     pub stun: Option<f64>,
     /// How each bullet slows down what it hits, if it does.
     pub slowdown: Option<Slowdown>,
+    /// Where its shots go besides the spread and the recoil.
+    pub aiming: Aiming,
 }
 
 /// How a hit slows down its target, which still jumps and flies up and down as before. Each hit
