@@ -288,6 +288,11 @@ impl<'a> Profiles<'a> {
         let upright = growths(["SpreadSSH", "SpreadMSH"]);
         let [standing, moving] = angles(&upright);
         let crouched = angles(&growths(["SpreadSCH", "SpreadMCH"]));
+        let in_sights = angles(&growths(["SpreadSSA", "SpreadMSA"]));
+        let spreads =
+            [[standing, moving], in_sights].map(|[standing, moving]| Spread { standing, moving });
+        let aiming = aiming::read(profile, self.section(&WEAPON, name), spreads);
+        let aiming_losses = aiming::losses(profile, &aiming, spreads);
         let weapon = Weapon {
             name: name.to_owned(),
             damage: weapon_damage(profile),
@@ -305,12 +310,12 @@ impl<'a> Profiles<'a> {
                 }
             }),
             projectile: is_projectile.then(|| projectile(profile)),
-            spread: Spread { standing, moving },
+            spread: spreads[0],
             recoil: has_recoil.then_some(recoil),
             knockback: knockback(profile),
             stun: Some(number("StunDuration")).filter(|time| *time > 0.0),
             slowdown: slowdown(profile),
-            aiming: aiming::read(profile, self.section(&WEAPON, name)),
+            aiming,
         };
         let is_charged = profile.text("Category") == "Charge";
         let grows = upright
@@ -321,7 +326,7 @@ impl<'a> Profiles<'a> {
         let can_walk = player.number("MaxSpeed") != Some(0.0);
         let mut factors = ["AccelSpeedModifier", "MaxSpeedModifier"].into_iter();
         let slows = can_walk && factors.any(|key| !profile.is_default(key));
-        let mut weapon = found.map(|_| weapon);
+        let mut weapon = aiming_losses.fold(found.map(|_| weapon), Sourced::caveat);
         if is_charged {
             weapon = weapon.caveat("it shoots at once instead of charging first");
         }

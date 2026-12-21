@@ -91,12 +91,17 @@ pub(super) fn write(
     if movement.bounces && is_in_air && !is_still(&player.value) {
         reasons.push("walls do not throw an Aimbeast player back");
     }
+    let weapon_in_hand = weapons.first().map(|weapon| &weapon.value);
+    let in_sights = weapon_in_hand.map_or(1.0, |weapon| weapon.aiming.sights.speed);
     let changes = vec![
         ("Health", number(character.health)),
         ("MovSpeed", number(movement.speed)),
-        ("ADSMovSpeed", number(movement.speed)),
+        ("ADSMovSpeed", number(movement.speed * in_sights)),
         ("CrouchMovSpeed", number(movement.crouch_speed)),
-        ("ADSCrouchMovSpeed", number(movement.crouch_speed)),
+        (
+            "ADSCrouchMovSpeed",
+            number(movement.crouch_speed * in_sights),
+        ),
         ("MovAcceleration", number(movement.acceleration)),
         ("JumpVelocity", number(movement.jump_speed)),
         ("AirControl", number(Steering::player_control(movement))),
@@ -246,9 +251,7 @@ fn aim_records(weapon: &Weapon) -> Vec<NamedValue> {
         records.extend([
             ("Spread", spread(weapon.spread.standing)),
             ("SpreadMoving", spread(weapon.spread.moving)),
-            ("SpreadADS", number(1.0)),
             ("SpreadCrouch", number(1.0)),
-            ("SpreadADSCrouch", number(1.0)),
         ]);
     }
     if let Some(recoil) = weapon.recoil {

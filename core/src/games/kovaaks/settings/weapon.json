@@ -28,6 +28,14 @@
       ["SelfDamageMultiplier", "0.5"],
       ["ExplodesOnContactWithEnemy", "true"],
       ["UsePerBulletSpread", "false"],
+      ["UsePerShotRecoil", "false"],
+      ["CanAimDownSight", "false"],
+      ["AlsoShoot", ""],
+      ["ADSShoot", ""],
+      ["AAMode", "0"],
+      ["TriggerBotEnabled", "false"],
+      ["StickyLock", "false"],
+      ["HeadLock", "false"],
       ["SpreadSSH", ""],
       ["SpreadMSH", ""],
       ["CircularSpread", "false"],
@@ -64,35 +72,7 @@
     ]
   },
   {
-    "reason": "the second weapon that shoots too is not converted yet",
-    "keys": [
-      ["AlsoShoot", ""],
-      ["ADSShoot", ""]
-    ]
-  },
-  {
-    "reason": "aiming down sights is not converted yet",
-    "keys": [
-      ["CanAimDownSight", "false"]
-    ]
-  },
-  {
-    "reason": "aim assistance is not converted yet",
-    "keys": [
-      ["AAMode", "0"],
-      ["TriggerBotEnabled", "false"],
-      ["StickyLock", "false"],
-      ["HeadLock", "false"]
-    ]
-  },
-  {
-    "reason": "recoil that differs for each shot is not converted yet",
-    "keys": [
-      ["UsePerShotRecoil", "false"]
-    ]
-  },
-  {
-    "reason": "shots through a bot are not converted yet",
+    "reason": "a shot stops at the first bot that it hits instead of going through it",
     "keys": [
       ["Pierces", "false"]
     ]
@@ -105,7 +85,7 @@
   },
   {
     "switches": ["Type"],
-    "reason": "how projectiles bounce, home in or take on the player's speed is not converted yet",
+    "reason": "its projectiles neither bounce nor home in, and do not take on the player's speed",
     "keys": [
       ["BounceOffWorld", "false"],
       ["HomingProjectileAcceleration", "0"],
