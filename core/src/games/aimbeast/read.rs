@@ -11,10 +11,11 @@ use super::format::{self, Tag, TagValue, Value};
 use super::hops;
 use super::map::MARKER;
 use super::map::blocked::Rule;
+use super::movement::apply_fading_points;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, map};
 use crate::games::FindFile;
 use crate::model::profiles::{Player, Range};
-use crate::model::{Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
+use crate::model::{BotKind, Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
 use crate::report::Report;
 use crate::settings::{Group, MissingKey, Numbers, Settings, parse_number};
 use crate::tables::{self, Table};
@@ -61,6 +62,13 @@ const BLOCKING: [&str; 7] = [
     "SpawnOverlapProtectionBoxScale",
     "SpawnOverlapProtectionRefreshBeforeSpawning?",
 ];
+
+/// Records that keep new bots away until few are left.
+const THRESHOLD: [&str; 2] = ["Enable Spawn Bots Threshold?", "Spawn Bots Threshold"];
+
+/// Reason for bots that come back together.
+const ALL_AT_ONCE: &str = "Aimbeast waits until few bots are left and then brings back all of them at once, but \
+                           here each one comes back by itself";
 
 /// Record that says what happens to a bot that would appear inside a block.
 const BLOCKED: &str = "SpawnCollisionHandling";
@@ -229,12 +237,18 @@ impl Source<'_> {
             kinds,
             needs,
             factors,
+            worths,
         } = read_all(&self.entries(), &rules, files);
         let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
         let moves = bots.any(|bot| !bot.value.patterns.is_empty());
         scenario.bots.caveats.extend(self.block_caveats(moves));
         scenario.bots.value.kinds = kinds;
         multiply(&mut scenario.points, &factors);
+        let kills = scenario.player.as_ref().is_some_and(|player| {
+            let kinds = &scenario.bots.value.kinds;
+            kills_at_once(&player.value, kinds)
+        });
+        apply_fading_points(worths, kills, &mut scenario.points, files.report);
         let key = "RandomizeInitialPlayerSpawnPoint";
         let map = map::read::read(&scenario.map.value, files);
         let map = map.convert(&needs, self.settings.flag(key));
@@ -515,6 +529,7 @@ impl Source<'_> {
         }
         let count = self.settings.number("BotNumber");
         let count = count.ok_or(MissingKey("BotNumber"))?;
+        let count = self.threshold().map_or(count, |most| count.min(most));
         let order = if self.in_turn() {
             Order::InTurn
         } else {
@@ -539,7 +554,13 @@ impl Source<'_> {
         if is_delayed {
             keys.extend(DELAY);
         }
+        if self.settings.flag(THRESHOLD[0]) {
+            keys.extend(THRESHOLD);
+        }
         let mut bots = self.settings.sourced(bots, &keys);
+        if self.settings.flag(THRESHOLD[0]) && self.spawns_at_once() {
+            bots = bots.caveat(ALL_AT_ONCE);
+        }
         if names.len() > MOST_BOTS {
             bots = bots.caveat("aimport reads at most 1000 bots");
         }
@@ -596,6 +617,15 @@ impl Source<'_> {
         }
     }
 
+    /// Returns how many bots there are at the same time at most, if a new one only appears while few are
+    /// left.
+    fn threshold(&self) -> Option<f64> {
+        let [switch, most] = THRESHOLD;
+        let waits = self.settings.flag(switch) && !self.spawns_at_once();
+        let most = waits.then(|| self.settings.number(most).unwrap_or_default());
+        most.map(|most| most.floor() + 1.0)
+    }
+
     /// Tells whether bots appear without any delay.
     fn spawns_at_once(&self) -> bool {
         let system = self.settings.text("SpawningSystem");
@@ -610,6 +640,14 @@ impl Source<'_> {
         self.settings
             .range("CustomSpawnDelay", "CustomSpawnDelayMax")
     }
+}
+
+/// Tells whether each hit on the body kills any of these bots.
+fn kills_at_once(player: &Player, kinds: &[BotKind]) -> bool {
+    let damages = player.weapons.iter().map(|it| it.value.damage.body);
+    let weakest = damages.fold(f64::INFINITY, f64::min);
+    let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
+    bots.all(|bot| !bot.value.survives(weakest))
 }
 
 /// Adds up the weights of entries for the same bot and spawn points.

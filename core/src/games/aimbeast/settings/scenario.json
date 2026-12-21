@@ -123,7 +123,6 @@
   {
     "switches": ["Enable Spawn Bots Threshold?"],
     "idle": "it has no effect without Enable Spawn Bots Threshold?",
-    "reason": "no other known game waits with new bots until only a few are left",
     "keys": [
       ["Enable Spawn Bots Threshold?", "false"],
       ["Spawn Bots Threshold", "0"]

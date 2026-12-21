@@ -4,8 +4,8 @@
 use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
 use super::{
-    PAUSES, PROFILES, coupled, crouching, lost, reactions, speed_ahead, speeds, stops, timers,
-    waiting, walls,
+    PAUSES, PROFILES, coupled, crouching, fading, lost, reactions, speed_ahead, speeds, stops,
+    timers, waiting, walls,
 };
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
@@ -39,7 +39,7 @@ const WALLS: &str = "it turns around shortly before a wall in Aimbeast, not at t
 const TWO_FACTORS: f64 = 1.6;
 
 /// Reason for a bot that repeats the movement of a player.
-const RECORDED: &str = "the recorded movement becomes a random one with similar times";
+const RECORDED: &str = "the game plays short parts of the recorded movement in a random order, so it becomes a random one with similar times";
 
 /// Reason for a bot that always turns around when its movement profile changes.
 const TURNS: &str = "it always turns around when its movement profile changes in Aimbeast, but here \
@@ -110,6 +110,8 @@ pub(in crate::games::aimbeast) struct Read {
     pub boost: Option<Sourced<Boost>>,
     /// How a timer stops the bot again and again, if one does.
     pub freeze: Option<Sourced<Freeze>>,
+    /// Points for each point of health that the bot has left when it dies, if it gives some.
+    pub worth: Option<Sourced<f64>>,
 }
 
 /// What happens to a bot up and down, whatever its movement profile is.
@@ -149,6 +151,7 @@ pub(in crate::games::aimbeast) fn read(
     found.boost = timers::boost(&mut events, bot, movement);
     found.freeze = timers::freeze(&mut events, bot)
         .or_else(|| stops::read(&mut events, bot, (&found.patterns, found.time)));
+    found.worth = fading::read(&mut events, bot);
     let vertical = vertical(bot, movement, &events, files, caveats);
     if let Some(vertical) = &vertical {
         fly(bot, movement, vertical.flight);
@@ -167,6 +170,10 @@ pub(in crate::games::aimbeast) fn read(
             ..Pattern::default()
         };
         found.patterns.push(bot.sourced(pattern, Vec::new()));
+    }
+    if movement.speed == 0.0 {
+        let caveats = found.patterns.iter_mut().map(|found| &mut found.caveats);
+        caveats.for_each(|caveats| caveats.retain(|caveat| *caveat != RECORDED));
     }
     let waits = bot.flag("EnableMovement/FlyDodgeCooldown");
     let own_jumps = own_jumps.into_iter().chain([None]);
@@ -262,6 +269,7 @@ fn profiles(
         waits: false,
         boost: None,
         freeze: None,
+        worth: None,
     };
     (found, tries)
 }

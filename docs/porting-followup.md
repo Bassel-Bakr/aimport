@@ -2762,3 +2762,36 @@ random.
 
 **Counts.** 1 scenario, REACTIVE SHOT, whose bot moves ahead and back again. Before, it only moved to the sides, and the
 report did not say so.
+
+## C-069: Points and new bots by a timer, and what stays lost
+
+**Points that a bot loses while it lives.** In 143 DOUBLE SPEED, a bot gives 150 points when it appears (`ON SPAWN`, `POINTS
+BONUS`) and takes 2 points each 0.02 s (`TIMER`, `POINTS PENALTY`) for its life of 1.5 s. So a kill after t seconds is worth
+150 − 100 t points, and a bot that nobody kills 0 [read in the code].
+
+KovaaKs gives points for damage (`ScorePerDamage`), and with `EnableOverDamage=false` only for the health that the bot has
+left [the usual recipe for health as score, docs/kovaaks-semantics.md, section 2.2; the code that reads it was not found].
+A bot with a life time already loses its health evenly (C-028), so the health that a kill takes shows how long the bot has
+lived. The points for the damage are the bonus divided by the health of the bot. That is only done if every bot that gives
+points has both events with the same result, the penalties of a whole life add up to the bonus within 5%, and a hit kills
+each bot at once. If not, both events stay lost.
+
+KovaaKs takes health away each 0.1 s, so the points fall in steps of 10 here. The game also shows no bonus when a bot
+appears, only the sum at the kill. That a bot which loses its last health by itself gives no points is [inferred] from the
+many scenarios with such targets.
+
+**New bots only once few are left.** With `Enable Spawn Bots Threshold?`, Aimbeast only brings a new bot while at most
+`Spawn Bots Threshold` are there, one in each tick of 0.02 s with the `SpawningSystem` `NORMAL` [read in the code]. So there
+are never more than one more than the threshold, and the conversion has that many bots, if `BotNumber` is not lower
+[inferred: a dead bot no longer counts]. With `INSTANT`, all bots come back at once, which KovaaKs cannot do, and the report
+says so. 1 scenario, 143 DOUBLE SPEED, now has one bot at a time instead of two.
+
+**Impossible: time penalties** (PRESSURE BALANCE and PRESSURE BALANCE - 1.25X). The event `TIME PENALTY` takes a second away
+for each bot that nobody has killed after 2.99 s. The scenario settings of KovaaKs have a time limit and time that a kill
+adds (`TimeRefilledByKill`), but nothing that takes time away [confirmed in the list of its settings].
+
+**Impossible: recorded movement** (8 scenarios). A `.tds` file is not one way that a bot follows. The game picks a random
+place in the recording, plays 5 steps from there, and then picks another place [read in the code]. KovaaKs can only repeat
+a path or a recording as a whole. So the bot moves at random with the same distribution of times, as before. A bot without
+any speed does not move in either game, so nothing is lost there (both PRESSURE scenarios), and the report no longer names
+it.

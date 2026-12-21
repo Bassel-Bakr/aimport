@@ -25,6 +25,7 @@ mod coupled;
 mod crouching;
 mod distances;
 mod events;
+mod fading;
 mod jumps;
 mod lives;
 mod lost;
@@ -38,6 +39,7 @@ mod walls;
 
 pub(super) use boosts::losses as boost_losses;
 pub(super) use distances::NewDistance;
+pub(super) use fading::apply as apply_fading_points;
 pub(super) use read::read;
 pub(super) use timers::losses as freeze_losses;
 pub(super) use waiting::early_moves;

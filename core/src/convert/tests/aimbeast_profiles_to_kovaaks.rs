@@ -3120,6 +3120,57 @@ fn turns_ahead_come_by_themselves() {
     }
 }
 
+/// Points that a bot gives at first and loses over its life become points for the health that it has
+/// left. That needs a weapon that kills it at once, and points that are used up at its end.
+#[test]
+fn fading_points_depend_on_health() {
+    let events = [
+        ("POINTS BONUS", [1.0; 2], [150.0; 2]),
+        ("POINTS PENALTY", [0.02; 2], [2.0; 2]),
+    ];
+    let by_health = "for the health that the bot has left";
+    for (life, health, points, outcome, reason) in [
+        (1.5, 0.5, "300.0", Outcome::Approximated, by_health),
+        (1.5, 1e6, "0.0", Outcome::NotConverted, "kills it at once"),
+        (3.0, 0.5, "0.0", Outcome::NotConverted, "when a bot appears"),
+    ] {
+        let changes = [
+            ("EventTrigger_1", text("ON SPAWN")),
+            ("LifeTime?", flag(true)),
+            ("LifeTime", number(life)),
+            ("Health", number(health)),
+        ];
+        let bot = change(moving(&["Slow"]), &timer_events(&events));
+        let new = convert_strafing(change(bot, &changes));
+        new.assert_top("ScorePerDamage", points);
+        let capped = if points == "0.0" { "true" } else { "false" };
+        new.assert_top("EnableOverDamage", capped);
+        let source = "A.bot: ON SPAWN, POINTS BONUS";
+        new.assert_source(source, outcome, reason);
+    }
+}
+
+/// New bots that only come while few are left are never more than one more than that. If all come at
+/// once, only the report says so.
+#[test]
+fn few_bots_at_a_time_are_converted() {
+    for (system, bots, outcome) in [
+        ("NORMAL", "A.bot;A.bot", Outcome::Converted),
+        ("INSTANT", "A.bot;A.bot;A.bot;A.bot", Outcome::Approximated),
+    ] {
+        let rules = [
+            ("BotNumber", Value::Int(4)),
+            ("Enable Spawn Bots Threshold?", flag(true)),
+            ("Spawn Bots Threshold", number(1.0)),
+            ("SpawningSystem", text(system)),
+            ("SpawnOverlapProtectionTime", number(0.02)),
+        ];
+        let new = convert(&rules, &[("A.bot", Vec::new())]);
+        new.assert_top("AddedBots", bots);
+        new.assert_source("Enable Spawn Bots Threshold?=true", outcome, "");
+    }
+}
+
 /// Events that no other game has are lost, each with its own reason.
 #[test]
 fn lost_events_have_reasons() {

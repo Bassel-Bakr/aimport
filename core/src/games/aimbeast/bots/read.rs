@@ -99,6 +99,8 @@ pub(in crate::games::aimbeast) struct ReadBots {
     /// Factors of the points for a kill, a hit on the body and a hit on the head
     /// of the bots that give any.
     pub factors: Vec<[f64; 3]>,
+    /// Points for each point of health that these bots have left when they die, if they give some.
+    pub worths: Vec<Option<Sourced<f64>>>,
 }
 
 /// A bot with what the scenario must know about its file.
@@ -111,6 +113,8 @@ struct ReadBot {
     body: Option<Body>,
     /// Factors of the points for a kill, a hit on the body and a hit on the head.
     factors: [f64; 3],
+    /// Points for each point of health that it has left when it dies, if it gives some.
+    worth: Option<Sourced<f64>>,
 }
 
 /// Reads all bots. One that uses several groups of spawn points becomes a kind
@@ -133,6 +137,7 @@ pub(in crate::games::aimbeast) fn read_all(
             let found = read(name, rules, files);
             if found.bot.value.scores {
                 all.factors.push(found.factors);
+                all.worths.push(found.worth.clone());
             }
             found
         });
@@ -218,6 +223,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         height,
         body,
         factors,
+        worth: moves.worth,
     }
 }
 
