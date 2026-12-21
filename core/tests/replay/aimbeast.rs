@@ -187,10 +187,40 @@ fn projectile(weapon: &Records) -> Option<Projectile> {
     })
 }
 
+/// Returns the bullets of one shot: some for each point of the recoil pattern if every one has a place
+/// of its own (docs/porting-followup.md, C-058).
+fn bullets(weapon: &Records) -> f64 {
+    let bullets = weapon.number("BulletsPerShot", 1.0).max(1.0);
+    match weapon.0.get("RecoilPattern") {
+        Some(Value::Structs(points)) if has_places(weapon) => {
+            bullets * points.elements.len() as f64
+        }
+        _ => bullets,
+    }
+}
+
+/// Tells whether every bullet of one shot has a place of its own.
+fn has_places(weapon: &Records) -> bool {
+    weapon.flag("EnableRecoil?") && weapon.text("RecoilType") == "PREDICTIVE (Multishot)"
+}
+
+/// Returns the rounds that a shot takes from the magazine. Automatic weapons only shoot one bullet,
+/// unless each has a place of its own.
+fn rounds(weapon: &Records) -> f64 {
+    let is_automatic = weapon
+        .text("WeaponCategory")
+        .eq_ignore_ascii_case("FULL AUTO");
+    if is_automatic && !has_places(weapon) {
+        1.0
+    } else {
+        bullets(weapon)
+    }
+}
+
 /// Returns the speed that a hit of a projectile adds to a bot on the ground and in the air.
 fn push(weapon: &Records) -> [f64; 2] {
     projectile(weapon).map_or([0.0; 2], |_| {
-        let bullets = weapon.number("BulletsPerShot", 1.0).max(1.0);
+        let bullets = bullets(weapon);
         ["GroundKnockback", "AirKnockback"].map(|key| PUSH * bullets * weapon.number(key, 0.0))
     })
 }
@@ -200,13 +230,13 @@ fn weapon(weapon: &Records) -> (Weapon, [f64; 2]) {
     let shots = if weapon.flag("InfiniteAmmo?") {
         f64::INFINITY
     } else {
-        weapon.number("AmmoCount", 0.0)
+        weapon.number("AmmoCount", 0.0) / rounds(weapon)
     };
     let back = |event: &str| {
         if weapon.flag(&format!("RefillAmmoOn{event}?")) {
             shots
         } else {
-            weapon.number(&format!("RefillAmmoOn{event}Amount"), 0.0)
+            weapon.number(&format!("RefillAmmoOn{event}Amount"), 0.0) / rounds(weapon)
         }
     };
     let found = Weapon {
@@ -215,7 +245,7 @@ fn weapon(weapon: &Records) -> (Weapon, [f64; 2]) {
         back_after_kill: back("Kill"),
         projectile: projectile(weapon),
     };
-    let bullets = weapon.number("BulletsPerShot", 1.0).max(1.0);
+    let bullets = bullets(weapon);
     let damage = ["BodyDamage", "HeadDamage"].map(|key| weapon.number(key, 0.0) * bullets);
     (found, damage)
 }
