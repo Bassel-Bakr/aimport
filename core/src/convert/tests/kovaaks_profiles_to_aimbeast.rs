@@ -2798,6 +2798,21 @@ fn magazines_are_converted() {
     files.assert_records("Box - Gun.weap", &[("InfiniteAmmo?", flag(true))]);
 }
 
+/// Every bullet of a shot takes one round, unless they become one bullet.
+#[test]
+fn magazines_have_a_round_for_each_bullet() {
+    let magazine = "ShotsPerClick=10\nMagazineMax=6\nAmmoPerShot=2\nAmmoReloadedOnKill=2";
+    for (category, rounds, back) in [("SemiAuto", 30.0, 10), ("FullyAuto", 3.0, 1)] {
+        let files = convert_with("Gun", &format!("Category={category}\n{magazine}"));
+        let expected = [
+            ("AmmoCount", float(rounds)),
+            ("RefillAmmoOnKill?", flag(false)),
+            ("RefillAmmoOnKillAmount", Value::Int(back)),
+        ];
+        files.assert_records("Box - Gun.weap", &expected);
+    }
+}
+
 /// Projectiles keep their size, speed, weight and explosion.
 #[test]
 fn projectiles_are_converted() {

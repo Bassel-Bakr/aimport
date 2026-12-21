@@ -184,7 +184,7 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
         ("HeadDamage", number(weapon.damage.head * merged)),
     ];
     if let Some(magazine) = weapon.magazine {
-        records.extend(magazine_records(magazine, reasons));
+        records.extend(magazine_records(magazine, weapon.bullets / merged, reasons));
     }
     if let Some(projectile) = weapon.projectile {
         records.extend([
@@ -202,18 +202,24 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
     records
 }
 
-/// Returns the records of a magazine. A hit or a kill fills all of it again if its switch is on,
-/// and else puts back a whole number of bullets.
-fn magazine_records(magazine: Magazine, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
-    let shots = magazine.shots.floor().max(1.0);
+/// Returns the records of a magazine for shots with a number of bullets, which all take one round.
+/// A hit or a kill fills all of it again if its switch is on, and else puts back a whole number of
+/// bullets.
+fn magazine_records(
+    magazine: Magazine,
+    bullets: f64,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<NamedValue> {
+    let rounds = magazine.shots.floor().max(1.0) * bullets;
     let mut records = vec![
         ("InfiniteAmmo?", Value::Bool(false)),
-        ("AmmoCount", number(shots)),
+        ("AmmoCount", number(rounds)),
         ("ReloadTime", number(magazine.reload_time)),
     ];
     let refills = [magazine.shots_per_hit, magazine.shots_per_kill];
     for (back, [switch, amount]) in refills.into_iter().zip(REFILLS) {
-        let is_all = back >= shots;
+        let back = back * bullets;
+        let is_all = back >= rounds;
         records.push((switch, Value::Bool(is_all)));
         if back > 0.0 && !is_all {
             records.push((amount, Value::Int(back.round() as i32)));
