@@ -3200,7 +3200,12 @@ push it with projectiles that explode, and its way comes back to the same place.
 **Checked.** The zones that were written for Revolving Tracking, played with the body of Aimbeast at 60, 144 and 240
 frames a second for a minute, keep the player at 872 to 983 cm/s, 965 on average, in the figure eight.
 
-**Limits.** The speed changes less than in KovaaKs. A body in Aimbeast is wider, so it glides 19 cm nearer to the bots. The
+A round takes 6.06 s with these zones, and 6.12 s in the simulation of KovaaKs, so the player goes around the bots equally
+fast. The speed itself is 2% lower, because the wider body of Aimbeast glides 19 cm nearer to the bots, on a shorter way.
+The push of an explosion was read in the code (`FUN_14122b330`, `FUN_1412038d0`): 45 cm/s away from it at any distance
+up to its radius.
+
+**Limits.** The speed changes less than in KovaaKs. The
 user also fell off the map a few times before this change, probably at the slope at the start [inferred].
 
 ## C-071: Bots that do not look at the player
