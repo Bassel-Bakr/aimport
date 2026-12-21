@@ -147,8 +147,38 @@ pub struct Points {
     pub per_any_direct: Sourced<f64>,
     /// Points for each real second left at the end of a run.
     pub per_second_left: Sourced<f64>,
+    /// Points for each centimetre that the player moves on the level.
+    pub per_distance: Sourced<f64>,
+    /// Most points for the distance, if there is a limit.
+    pub most_for_distance: Sourced<Option<f64>>,
+    /// Points for the strafes of the player, if it gets some.
+    pub strafes: Option<Sourced<Strafes>>,
     /// Whether anything that the model does not have gives points too.
     pub others: bool,
+}
+
+/// Points for each strafe of the player: a time in which it holds a key to one side, until it holds
+/// the one to the other side. A strafe gives its time, but at most the last end, times the factor of
+/// the first end that it does not reach, or of the last one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Strafes {
+    /// Ends of the times, in order, each with its factor.
+    pub tiers: [Tier; 3],
+    /// Whether the keys ahead and back count instead of those to the sides.
+    pub ahead: bool,
+    /// Whether the time of a strafe only grows while a bot is alive.
+    pub needs_bot: bool,
+    /// Most points for all strafes, if there is a limit.
+    pub most: Option<f64>,
+}
+
+/// The end of a range of times of a strafe, with the factor for that range.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tier {
+    /// Time in seconds at which the range ends.
+    pub end: f64,
+    /// Points for each second of a strafe that ends in the range.
+    pub factor: f64,
 }
 
 /// Damage of every hit of the player.

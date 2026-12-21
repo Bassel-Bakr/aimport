@@ -13,6 +13,7 @@ use super::format::{FString, StructArray, Tag, TagValue, Value};
 use super::map::{self, MARKER, NewMap};
 use super::parts::{NamedValue, Parts, encode, number, scenario_text, text};
 use super::schema::SCENARIO;
+use super::systems::System;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
 use crate::convert::Effort;
 use crate::games::NewScenario;
@@ -75,9 +76,9 @@ pub(super) fn write(
         bot_records(&bots),
         spawn_records(&bots, &map),
         score.records(model),
-        movement_score_records(),
+        score.system.movement_records(score.factor),
         player_records(model, report),
-        end_records(model, &map, report),
+        end_records(model, &map, score.system.distance_limit(model), report),
         score.event_records(),
     ];
     Ok(NewScenario {
@@ -276,6 +277,10 @@ struct Score {
     lost_per_miss: f64,
     /// Primary and secondary multiplier.
     multipliers: [&'static str; 2],
+    /// The scoring system.
+    system: System,
+    /// Factor of all points of the source.
+    factor: f64,
 }
 
 impl Score {
@@ -311,6 +316,8 @@ impl Score {
             per_headshot: 0.0,
             lost_per_miss: 0.0,
             multipliers,
+            system: System::Normal,
+            factor: 1.0,
         }
     }
 
@@ -324,7 +331,9 @@ impl Score {
         };
         report.add_value(&points.per_second_left, None, &[reason]);
         let events = event_points(model);
-        let factor = convert_factor(&events, report);
+        let system = System::new(model);
+        let factor = convert_factor(&events, system, report);
+        system.report(model, factor, report);
         let [per_kill, per_body_hit, per_headshot, per_miss, ..] = &events[..] else {
             unreachable!("each scenario has these four")
         };
@@ -340,6 +349,8 @@ impl Score {
             per_headshot: scale("ScorePerHeadshot", per_headshot, &[]),
             lost_per_miss: scale("POINTS PENALTY event for each miss", per_miss, &[NO_DEBT]),
             multipliers,
+            system,
+            factor,
         }
     }
 
@@ -348,7 +359,7 @@ impl Score {
         let [primary, secondary] = self.multipliers;
         let by_lifetime = model.points.by_lifetime.value;
         vec![
-            ("ScoringSystem", text("NORMAL")),
+            ("ScoringSystem", text(self.system.name())),
             ("ScorePerKill", Value::Float(self.per_kill as f32)),
             ("DivideByLifetime(ScorePerKill)", Value::Bool(by_lifetime)),
             ("ScorePerBodyHit", Value::Float(self.per_body_hit as f32)),
@@ -399,7 +410,8 @@ fn gives_other_points(points: &Points) -> bool {
         &points.per_midair_direct,
         &points.per_any_direct,
     ];
-    points.others || others.iter().any(|points| points.value > 0.0)
+    let extra = points.per_distance.value > 0.0 || points.strafes.is_some();
+    points.others || extra || others.iter().any(|points| points.value > 0.0)
 }
 
 /// Returns the points for hits on the body and the head, which include the
@@ -510,35 +522,54 @@ fn convert_multipliers(
     [names[0], names[1]]
 }
 
-/// Chooses the factor that makes all points whole and reports it. Without
-/// anything that gives points, it reports that instead.
-fn convert_factor(all: &[Sourced<f64>], report: &mut Report) -> f64 {
-    if all[..GAINS].iter().all(|points| points.value == 0.0) {
+/// Returns the factor of all points for this scoring system, and whether it makes all points whole.
+/// A system for the distance decides the factor. Otherwise it is the smallest one that makes the
+/// points of events and of each check of the system whole.
+fn chosen_factor(all: &[Sourced<f64>], system: System) -> (f64, bool) {
+    let mut values = Vec::from_iter(all.iter().map(|points| points.value));
+    if let Some(factor) = system.factor() {
+        let is_whole = values.iter().all(|value| is_whole(value * factor));
+        return (factor, is_whole);
+    }
+    values.extend(system.checks());
+    match whole_factor(&values) {
+        Some(factor) => (factor, true),
+        None => (MOST, false),
+    }
+}
+
+/// Chooses the factor of all points for a scoring system and reports it. Without anything that gives
+/// points, it reports that instead.
+fn convert_factor(all: &[Sourced<f64>], system: System, report: &mut Report) -> f64 {
+    let no_events = all[..GAINS].iter().all(|points| points.value == 0.0);
+    if no_events && !system.gives_points() {
         report.add(&[], None, &[NO_POINTS]);
     }
-    let exact = whole_factor(all);
-    let factor = exact.unwrap_or(MOST);
+    let (factor, exact) = chosen_factor(all, system);
     if factor != 1.0 {
         let sources: Vec<_> = all
             .iter()
             .flat_map(|points| points.sources.clone())
             .collect();
-        let target = format!("all points multiplied by {factor} to make them whole");
-        let reasons: &[_] = if exact.is_some() {
-            &[]
-        } else {
-            &[WHOLE_POINTS]
-        };
+        let target = format!(
+            "all points multiplied by {} to make them whole",
+            factor as f32
+        );
+        let reasons: &[_] = if exact { &[] } else { &[WHOLE_POINTS] };
         report.add(&sources, Some(target), reasons);
     }
     factor
 }
 
-/// Finds the smallest factor that makes all points whole.
-fn whole_factor(all: &[Sourced<f64>]) -> Option<f64> {
-    let is_whole = |value: f64| (value as f32).fract() == 0.0;
+/// Finds the smallest factor that makes all values whole.
+fn whole_factor(values: &[f64]) -> Option<f64> {
     let mut factors = FACTORS.into_iter();
-    factors.find(|factor| all.iter().all(|points| is_whole(points.value * factor)))
+    factors.find(|factor| values.iter().all(|value| is_whole(value * factor)))
+}
+
+/// Tells whether a number of points is whole as the file stores it.
+fn is_whole(value: f64) -> bool {
+    (value as f32).fract() == 0.0
 }
 
 /// Returns the points that each kind of event gives or takes away: a kill, a hit on the body, one on
@@ -579,41 +610,13 @@ fn blast(model: &Model, bot: &Bot) -> f64 {
 
 /// Returns the points that a new bot takes away when it dies by itself. Nothing does in a race.
 pub(super) fn penalty(model: &Model, bot: &Bot) -> f64 {
-    let factor = whole_factor(&event_points(model)).unwrap_or(MOST);
+    let events = event_points(model);
+    let factor = chosen_factor(&events, System::new(model)).0;
     if is_race(model) {
         0.0
     } else {
         (blast(model, bot) * factor).round()
     }
-}
-
-/// Builds the records of the movement-based scoring systems, which are off. The
-/// values are the same in every known file.
-fn movement_score_records() -> Vec<NamedValue> {
-    vec![
-        ("MB_TimeRange_1", Value::Float(0.2)),
-        ("MB_TimeRange_2", Value::Float(0.4)),
-        ("MB_TimeRange_3", Value::Float(0.8)),
-        ("MB_TimeRange_4", Value::Float(1.0)),
-        ("MB_RangeMultiplier_1", Value::Float(2.0)),
-        ("MB_RangeMultiplier_2", Value::Float(2.0)),
-        ("MB_RangeMultiplier_3", Value::Float(0.5)),
-        ("MB_RangeMultiplier_4", Value::Float(0.0)),
-        ("MB_MinValidTime", Value::Float(0.1)),
-        ("MB_ValidTimeLimit", Value::Float(1.0)),
-        ("MB_BonusPoints", Value::Float(10.0)),
-        ("MB_CheckInterval", Value::Float(0.05)),
-        ("CS_BotLeftMov", text("RIGHT")),
-        ("CS_BotRightMov", text("LEFT")),
-        ("CS_BotForwardMov", text("ANY IS VALID")),
-        ("CS_BotForwardLeftMov", text("RIGHT")),
-        ("CS_BotForwardRightMov", text("LEFT")),
-        ("CS_BotBackMov", text("ANY IS VALID")),
-        ("CS_BotBackLeftMov", text("RIGHT")),
-        ("CS_BotBackRightMov", text("LEFT")),
-        ("CS_BonusPoints", Value::Float(10.0)),
-        ("CS_CheckInterval", Value::Float(0.05)),
-    ]
 }
 
 /// Builds the records about the player, who may be unable to move, and about the
@@ -636,8 +639,13 @@ fn player_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
 }
 
 /// Builds the records that can end a run, except for the limits of the time and
-/// kills, and the spawn group of each bot.
-fn end_records(model: &Model, map: &NewMap, report: &mut Report) -> Vec<NamedValue> {
+/// kills, the spawn group of each bot, and the limit of the points for the distance.
+fn end_records(
+    model: &Model,
+    map: &NewMap,
+    distance_limit: f64,
+    report: &mut Report,
+) -> Vec<NamedValue> {
     let misses = &model.miss_limit;
     let target = misses
         .value
@@ -656,7 +664,7 @@ fn end_records(model: &Model, map: &NewMap, report: &mut Report) -> Vec<NamedVal
         ("EndGameOnMissCount", Value::Float(miss_count)),
         ("BotsGroups", Value::Ints(map.groups.clone())),
         ("OnPlayerDeath", text(on_death)),
-        ("DistanceTraveledLimit", Value::Float(0.0)),
+        ("DistanceTraveledLimit", number(distance_limit)),
     ]
 }
 

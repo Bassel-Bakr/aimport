@@ -484,8 +484,10 @@ fn settings_without_equivalent_are_reported() {
         ("TimeRefilledByKill=1", "add time"),
         ("ScorePerMidairDirect=1", "direct hits"),
         ("ScorePerAnyDirect=1", "direct hits"),
-        ("ScorePerDistance=1", "not converted yet"),
-        ("MBSEnable=true", "not converted yet"),
+        (
+            "DistanceScoreCondition=LooseMirror",
+            "only the distance that a condition accepts",
+        ),
         ("LockedFOVMax=103.0", "no effect without LockFOVRange"),
         ("IsTimeDilationActive=true", "adaptive difficulty"),
         ("Mystery=1", "not known"),
@@ -610,10 +612,16 @@ fn missing_names_are_errors() {
 #[test]
 fn missing_points_are_reported() {
     let reason = "every run scores 0";
-    let (_, report) = convert("ScorePerDistance=1\n");
+    let (_, report) = convert("ScoreLossPerMiss=1\n");
     assert!(report.to_string().contains(reason), "{report}");
-    let (_, report) = convert("ScorePerKill=1\n");
-    assert!(!report.to_string().contains(reason), "{report}");
+    for gains in [
+        "ScorePerKill=1\n",
+        "ScorePerDistance=1\n",
+        "MBSEnable=true\n",
+    ] {
+        let (_, report) = convert_with(gains, PLAYER);
+        assert!(!report.to_string().contains(reason), "{gains}: {report}");
+    }
 }
 
 /// A report has a block for each outcome, and shortens long values.
@@ -641,4 +649,117 @@ fn report_is_readable() {
         &description[..60]
     );
     assert_eq!(report.to_string(), expected);
+}
+
+/// Points for distance become those of the distance scoring system, which gives 20 points for each
+/// second at full speed. All other points get the factor that keeps their share: a player of
+/// 1000 cm/s gets 10 points in a second here.
+#[test]
+fn distance_points_become_distance_traveled() {
+    let settings = "ScorePerHit=1\nScorePerDistance=0.01\nMaxDistanceTraveledScore=100\n";
+    let (scenario, report) = convert_with(settings, PLAYER);
+    assert_eq!(
+        value(&scenario, "ScoringSystem"),
+        &Value::Str("DISTANCE TRAVELED".into())
+    );
+    assert_eq!(points(&scenario), [0.0, 2.0, 2.0]);
+    assert_eq!(float(&scenario, "DistanceTraveledLimit"), 200.0);
+    let reason = "Aimbeast only counts the time in which the player moves at full speed";
+    assert_entry(
+        &report,
+        "ScorePerDistance=0.01",
+        Outcome::Approximated,
+        reason,
+    );
+}
+
+/// Points for strafes become those of the movement scoring system, which pays a strafe while it
+/// lasts. Its points grow in each range of times so that they are right at its end, and they stop at
+/// the last end. They are whole for each check, like all other points.
+#[test]
+fn strafe_points_become_movement_based() {
+    for (fb, system) in [
+        ("false", "MOVEMENT BASED (L/R)"),
+        ("true", "MOVEMENT BASED (F/B)"),
+    ] {
+        let settings = format!("ScorePerHit=1\nMBSEnable=true\nMBSFBInstead={fb}\n");
+        let (scenario, report) = convert_with(&settings, PLAYER);
+        assert_eq!(
+            value(&scenario, "ScoringSystem"),
+            &Value::Str(system.into())
+        );
+        assert_eq!(points(&scenario), [0.0, 100.0, 100.0]);
+        for (name, expected) in [
+            ("MB_TimeRange_1", 0.5),
+            ("MB_TimeRange_2", 1.0),
+            ("MB_TimeRange_3", 1.5),
+            ("MB_RangeMultiplier_1", 5.0),
+            ("MB_RangeMultiplier_2", 15.0),
+            ("MB_RangeMultiplier_3", 25.0),
+            ("MB_RangeMultiplier_4", 0.0),
+            ("MB_MinValidTime", 0.0),
+            ("MB_ValidTimeLimit", 1.5),
+            ("MB_BonusPoints", 1.0),
+            ("MB_CheckInterval", 0.05),
+        ] {
+            assert_eq!(float(&scenario, name), expected, "{name}");
+        }
+        let reason = "Aimbeast pays the points of a strafe while it lasts";
+        assert_entry(&report, "MBSEnable=true", Outcome::Approximated, reason);
+    }
+}
+
+/// Aimbeast has one scoring system, so points for distance win over those for strafes.
+#[test]
+fn distance_points_win_over_strafes() {
+    let settings = "ScorePerHit=1\nScorePerDistance=0.01\nMBSEnable=true\n";
+    let (scenario, report) = convert_with(settings, PLAYER);
+    assert_eq!(
+        value(&scenario, "ScoringSystem"),
+        &Value::Str("DISTANCE TRAVELED".into())
+    );
+    let reason = "Aimbeast has only one scoring system";
+    assert_entry(&report, "MBSEnable=true", Outcome::NotConverted, reason);
+}
+
+/// Points for distance and strafes stay the same between two files of the same game.
+#[test]
+fn distance_and_strafe_points_stay_the_same() {
+    let settings = "ScorePerDistance=0.01\nMaxDistanceTraveledScore=100\nMBSEnable=true\n\
+        MBSTime2Mult=4\nMBSFBInstead=true\nMaxMBSScore=50\n";
+    let text = format!("{NAMES}{settings}{PLAYER}[Map Data]\nreflex map version 8");
+    let result = crate::convert::convert(
+        &Kovaaks,
+        &Kovaaks,
+        text.as_bytes(),
+        "File",
+        "File",
+        &find_nothing,
+        Effort::Quick,
+    );
+    let (new, _) = result.expect("the names are there");
+    let written = String::from_utf8(new.content).expect("the file is text");
+    for line in [
+        "ScorePerDistance=0.01",
+        "MaxDistanceTraveledScore=100.0",
+        "MBSEnable=true",
+        "MBSTime2Mult=4.0",
+        "MBSFBInstead=true",
+        "MaxMBSScore=50.0",
+    ] {
+        assert!(written.lines().any(|found| found == line), "{line}");
+    }
+}
+
+/// A limit of the points for distance does nothing without such points.
+#[test]
+fn distance_limits_need_distance_points() {
+    let (_, report) = convert_with("ScorePerHit=1\nMaxDistanceTraveledScore=5\n", PLAYER);
+    let reason = "no effect without ScorePerDistance";
+    assert_entry(
+        &report,
+        "MaxDistanceTraveledScore=5",
+        Outcome::NotConverted,
+        reason,
+    );
 }

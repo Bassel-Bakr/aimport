@@ -11,7 +11,7 @@ use super::map::Layout;
 use super::profiles::{Profiles, forget_steps, split_names};
 use super::{INFINITE_TIME, OUT_OF_REACH};
 use crate::model::profiles::Range;
-use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced};
+use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced, Strafes, Tier};
 use crate::report::Report;
 use crate::settings::{Group, MissingKey, Numbers, Settings, parse_number};
 use crate::tables::{self, Table};
@@ -20,7 +20,7 @@ use crate::tables::{self, Table};
 const POSITIVE: f64 = f32::MIN_POSITIVE as f64;
 
 /// Settings that must be numbers, with the lowest usable value of each.
-const NUMBERS: [(&str, f64); 21] = [
+const NUMBERS: [(&str, f64); 30] = [
     ("Timelimit", POSITIVE),
     ("Timescale", POSITIVE),
     ("TimeRefilledByKill", 0.0),
@@ -30,6 +30,15 @@ const NUMBERS: [(&str, f64); 21] = [
     ("ScorePerMidairDirect", 0.0),
     ("ScorePerAnyDirect", 0.0),
     ("ScorePerTime", 0.0),
+    ("ScorePerDistance", 0.0),
+    ("MaxDistanceTraveledScore", 0.0),
+    ("MBSTime1", 0.0),
+    ("MBSTime2", 0.0),
+    ("MBSTime3", 0.0),
+    ("MBSTime1Mult", 0.0),
+    ("MBSTime2Mult", 0.0),
+    ("MBSTime3Mult", 0.0),
+    ("MaxMBSScore", 0.0),
     ("ScoreLossPerMiss", 0.0),
     ("ScoreLossPerDamageTaken", 0.0),
     ("ScoreLossPerDeath", 0.0),
@@ -42,6 +51,20 @@ const NUMBERS: [(&str, f64); 21] = [
     ("MapScale", POSITIVE),
     ("LockedFOVMin", 0.0),
     ("LockedFOVMax", 0.0),
+];
+
+/// Settings of the points for strafes.
+const STRAFES: [&str; 10] = [
+    "MBSEnable",
+    "MBSTime1",
+    "MBSTime2",
+    "MBSTime3",
+    "MBSTime1Mult",
+    "MBSTime2Mult",
+    "MBSTime3Mult",
+    "MBSFBInstead",
+    "MBSRequireEnemyAlive",
+    "MaxMBSScore",
 ];
 
 /// Every known top-level setting.
@@ -168,7 +191,6 @@ impl Source<'_> {
     fn points(&self) -> Points {
         let per_hit = self.top.sourced_number("ScorePerHit");
         let capped = !self.top.flag("EnableOverDamage");
-        let others = ["ScorePerDistance", "MBSEnable"];
         Points {
             per_kill: self.top.sourced_number("ScorePerKill"),
             per_body_hit: per_hit.clone(),
@@ -179,9 +201,39 @@ impl Source<'_> {
             per_midair_direct: self.top.sourced_number("ScorePerMidairDirect"),
             per_any_direct: self.top.sourced_number("ScorePerAnyDirect"),
             per_second_left: self.per_second_left(),
-            others: others.iter().any(|key| !self.top.is_default(key)),
+            per_distance: self.top.sourced_number("ScorePerDistance"),
+            most_for_distance: self.most_for_distance(),
+            strafes: self.strafes(),
             ..Points::default()
         }
+    }
+
+    /// Reads the limit of the points for the distance, which only counts if the distance gives
+    /// points.
+    fn most_for_distance(&self) -> Sourced<Option<f64>> {
+        if self.number("ScorePerDistance") > 0.0 {
+            self.limit("MaxDistanceTraveledScore")
+        } else {
+            Sourced::default()
+        }
+    }
+
+    /// Reads the points for strafes, if they are on. A limit of 0 means none.
+    fn strafes(&self) -> Option<Sourced<Strafes>> {
+        if !self.top.flag("MBSEnable") {
+            return None;
+        }
+        let tier = |number: usize| Tier {
+            end: self.number(&format!("MBSTime{number}")),
+            factor: self.number(&format!("MBSTime{number}Mult")),
+        };
+        let strafes = Strafes {
+            tiers: [1, 2, 3].map(tier),
+            ahead: self.top.flag("MBSFBInstead"),
+            needs_bot: self.top.flag("MBSRequireEnemyAlive"),
+            most: Some(self.number("MaxMBSScore")).filter(|most| *most > 0.0),
+        };
+        Some(self.top.sourced(strafes, &STRAFES))
     }
 
     /// Returns the damage of the player's hits, if it is always the same: one

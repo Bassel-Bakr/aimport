@@ -18,7 +18,6 @@ nothing there. The last column says how many scenarios really play differently w
 |---|---|---|
 | Single pushes of a bot without gravity or at hits (C-048), pushes up or down that nothing stands in for 3 | 85 | 10 |
 | Objects in a map that aimport does not know, or whose shape has too many corners | 96 | not counted yet |
-| Points for distance or movement | 50 | 50 |
 | Paths along waypoints | 194 | 37 with bots that follow them and waypoints in the map |
 | Bots that shoot | 80 | 28 in which that costs points |
 | Bots that react to the movement or the sight of the player | 89 | about 30 |
@@ -40,6 +39,8 @@ A second weapon to choose comes last of all.
 | Sprints of bots become a steady speed (C-047) | 14 |
 | Dashes at hits: blinks come at once and without a cooldown (C-046) | 10 |
 | Abilities that take health become a life time (C-048) | 2 |
+| Points for distance only count the time at full speed (C-050) | 27 |
+| Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |
 | Targets that fly at the player grow in their place instead (C-044) | 28 |
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
 | Walls that throw bots back in the air only stop them (C-042) | 122 |
@@ -69,6 +70,7 @@ A second weapon to choose comes last of all.
 | Melee hits of bots on the player or on other bots (C-048) | 13 |
 | Shots of abilities of bots, unless a bot only kills itself with them (C-048) | 10 |
 | A second dash of a bot, because a bot blinks in only one way (C-046) | 5 |
+| Conditions for the points for distance, and points for strafes besides those for distance (C-050) | 12 |
 | Another speed of a bot in each direction | 72 |
 
 ## Aimbeast to KovaaKs

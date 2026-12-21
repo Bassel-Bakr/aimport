@@ -70,7 +70,6 @@
   {
     "switches": ["MBSEnable"],
     "idle": "it has no effect without MBSEnable",
-    "reason": "movement-based scoring is not converted yet",
     "keys": [
       ["MBSEnable", "false"],
       ["MBSTime1", "0.5"],
@@ -87,10 +86,16 @@
   {
     "switches": ["ScorePerDistance"],
     "idle": "it has no effect without ScorePerDistance",
-    "reason": "distance scoring is not converted yet",
     "keys": [
       ["ScorePerDistance", "0"],
-      ["MaxDistanceTraveledScore", "0"],
+      ["MaxDistanceTraveledScore", "0"]
+    ]
+  },
+  {
+    "switches": ["DistanceScoreCondition"],
+    "idle": "it has no effect while DistanceScoreCondition is None",
+    "reason": "only the distance that a condition accepts gives points in KovaaKs",
+    "keys": [
       ["DistanceScoreCondition", "None"],
       ["DistScoreCondAcceptTime", "0.2"]
     ]

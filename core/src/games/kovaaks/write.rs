@@ -267,6 +267,8 @@ impl Writer<'_> {
         self.convert(&points.capped_damage, "EnableOverDamage", text, &[]);
         self.convert_number(&points.per_midair_direct, "ScorePerMidairDirect");
         self.convert_number(&points.per_any_direct, "ScorePerAnyDirect");
+        self.write_distance(points);
+        self.write_strafes(points);
         self.write_losses(&model.losses);
         self.write_multipliers(&model.multipliers);
         let others = [
@@ -275,8 +277,9 @@ impl Writer<'_> {
             points.per_midair_direct.value,
             points.per_any_direct.value,
             points.per_second_left.value,
+            points.per_distance.value,
         ];
-        let only_kills = others.iter().all(|points| *points == 0.0);
+        let only_kills = others.iter().all(|points| *points == 0.0) && points.strafes.is_none();
         if only_kills
             && !points.others
             && points.per_kill.value > 0.0
@@ -290,6 +293,41 @@ impl Writer<'_> {
         }
         if only_kills && points.per_kill.value == 0.0 {
             self.report.add(&[], None, &[NO_POINTS]);
+        }
+    }
+
+    /// Writes the points for the distance and their limit.
+    fn write_distance(&mut self, points: &Points) {
+        self.convert_number(&points.per_distance, "ScorePerDistance");
+        self.convert_limit(&points.most_for_distance, "MaxDistanceTraveledScore");
+    }
+
+    /// Writes the points for strafes.
+    fn write_strafes(&mut self, points: &Points) {
+        let Some(strafes) = &points.strafes else {
+            return;
+        };
+        let value = &strafes.value;
+        let mut pairs = vec![
+            ("MBSEnable".to_owned(), true.to_string()),
+            ("MBSFBInstead".to_owned(), value.ahead.to_string()),
+            (
+                "MBSRequireEnemyAlive".to_owned(),
+                value.needs_bot.to_string(),
+            ),
+            (
+                "MaxMBSScore".to_owned(),
+                format_number(value.most.unwrap_or_default()),
+            ),
+        ];
+        for (number, tier) in (1..).zip(value.tiers) {
+            pairs.push((format!("MBSTime{number}"), format_number(tier.end)));
+            pairs.push((format!("MBSTime{number}Mult"), format_number(tier.factor)));
+        }
+        let shown = Vec::from_iter(pairs.iter().map(|(key, text)| format!("{key} = {text}")));
+        self.report.add_value(strafes, Some(shown.join(", ")), &[]);
+        for (key, text) in pairs {
+            self.set(&key, text);
         }
     }
 

@@ -2344,3 +2344,40 @@ with the same mean, and a bot that moves stops at once and not by braking. A pus
 sooner after a landing. Nothing of it was tried in the game.
 
 **Left.** The KovaaKs reader does not read an ability with a duration and no speed as a stop yet.
+
+## C-050: Points for distance and strafes
+
+**KovaaKs [read in the code of 3.9.10, not run].** The score adds `ScorePerDistance` times the distance that the player
+has moved, but at most `MaxDistanceTraveledScore` if that is above 0 (`FUN_14141bb20`). The distance is the sum of the
+level moves of the player's body at each tick (`FUN_1412d8840`, field `+0x5f4` of the character). With `MBSEnable`, a
+strafe starts when the player holds a key to a side, or ahead or back with `MBSFBInstead`. Its time grows while the key
+is held, up to `MBSTime3`, and with `MBSRequireEnemyAlive` only while a bot is alive. Letting go keeps it. It ends when
+the player holds the other key, and then the score gets its time times `MBSTime1Mult` below `MBSTime1`, `MBSTime2Mult`
+below `MBSTime2`, or else `MBSTime3Mult`, but at most `MaxMBSScore` in all if that is above 0 (`FUN_14121cb00`,
+`FUN_14121c3c0`, `FUN_14121b240`, `FUN_14121b950`). What `DistanceScoreCondition` does was not read.
+
+**Aimbeast [confirmed]** (`AB_C_Trainer.txt` L1612-1632, docs/aimbeast-decompiled-gaps.md section 4). DISTANCE TRAVELED
+adds 20 points for each second in which the level speed of the player is at least its walk speed, but at most
+`DistanceTraveledLimit` if that is above 0. MOVEMENT BASED (L/R) or (F/B) checks every `MB_CheckInterval` and adds
+`MB_BonusPoints` times the factor of the first range whose end the time of the current strafe has not passed, while
+that time is between `MB_MinValidTime` and `MB_ValidTimeLimit`. The time starts anew when the player is slower than its
+walk speed.
+
+**Conversion.** Points for distance become DISTANCE TRAVELED. At full speed v, the player gets `ScorePerDistance` times v
+points in a second in KovaaKs and 20 in Aimbeast, so all other points get the factor 20 / (`ScorePerDistance` × v), and
+so does the limit. Points for strafes become MOVEMENT BASED, with the same ends of the ranges, and the last end as the
+limit. In each range the points grow evenly, so that a strafe that ends at the end of a range has the points that it
+has in KovaaKs. Their points for each check of 0.05 s must be whole, so they take part in the choice of the factor of
+all points. If both are on, the distance takes the only scoring system. Back to KovaaKs, both are written as they are.
+
+**Counts.** 50 scenarios had a note that their points for distance or movement are not converted, and none has it now:
+27 use the distance system, and 23 the movement one. 21 of those lose a limit of the points for strafes, 11 a condition
+for the distance, and one scenario has both kinds of points. Of 3 scenarios in which every run scored 0, one gets
+points now.
+
+**Lost, and in the report.** The distance only counts at full speed. Strafes are paid while they last, so one that ends
+between the ends of two ranges has other points. Their time only counts at full speed and starts anew when the player
+slows down, their points have no limit, and they also count while no bot is alive. Points of a strafe never shrink
+while it lasts. A condition for the distance is not converted. Nothing of it was tried in the game.
+
+**Left.** The Aimbeast reader does not read its scoring systems into the model yet.
