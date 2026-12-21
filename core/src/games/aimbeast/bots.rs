@@ -145,6 +145,7 @@ pub(super) fn write<'a>(
     let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
     let is_slowed = slowing::is_used(model);
     let fates: Vec<_> = kinds.iter().map(|kind| pushes.fate(kind)).collect();
+    let meet = bots.count > 1 && kinds.iter().any(|kind| moves(kind));
     for (kind, fate) in kinds.iter().zip(&fates) {
         names.push(match &kind.profile {
             Some(bot) => {
@@ -166,6 +167,9 @@ pub(super) fn write<'a>(
                 if let Some(fate) = fate {
                     lives::add(fate, &mut effect);
                 }
+                let blocks = meet && bot.value.blocks;
+                let blocks = ("EnableBotCollisions?", Value::Bool(blocks));
+                effect.records.push(blocks);
                 let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);
                 effect.records.extend(lifted);
                 effect.reasons.extend(slowing::loss(&bot.value, model));
@@ -220,6 +224,12 @@ pub(super) fn write<'a>(
         fates,
         kinds,
     })
+}
+
+/// Tells whether a kind of bots moves to a side, ahead or back.
+fn moves(kind: &BotKind) -> bool {
+    let bot = kind.profile.as_ref();
+    bot.is_some_and(|bot| bot.value.moves_level())
 }
 
 /// Adds up how often some bots appear.

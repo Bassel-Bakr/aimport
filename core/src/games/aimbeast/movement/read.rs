@@ -483,6 +483,7 @@ fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern>
     let first = First {
         sideways: start(sides, 0.0, "ForcedLR?"),
         forward: start(ends, sides[0] + sides[1], "ForcedFB?"),
+        upward: None,
     };
     let pattern = Pattern {
         sideways,

@@ -11,7 +11,7 @@ use super::map::Layout;
 use super::paths;
 use super::profiles::{Profiles, forget_steps, split_names};
 use super::reactions;
-use super::{INFINITE_TIME, OUT_OF_REACH, backfire, glides};
+use super::{INFINITE_TIME, OUT_OF_REACH, backfire, glides, tilts};
 use crate::model::profiles::Range;
 use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced, Strafes, Tier};
 use crate::report::Report;
@@ -101,6 +101,7 @@ pub(super) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     source.profiles.add_flights(&mut scenario);
     backfire::apply(&source.profiles, &mut scenario);
     glides::apply(&mut scenario);
+    tilts::apply(&source.profiles, &mut scenario);
     forget_steps(&mut scenario);
     reactions::settle_followers(&mut scenario);
     let mut report = Report::default();

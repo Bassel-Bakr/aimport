@@ -319,6 +319,8 @@ pub struct Bot {
     /// Whether the bot always looks the way of its spawn point, so that its directions do not follow the
     /// player.
     pub keeps_view: bool,
+    /// Whether the bot and other characters block each other.
+    pub blocks: bool,
     /// Time between the death and the next spawn.
     pub respawn_delay: Range,
     /// Radius around the other bots in which this one does not appear.
@@ -561,6 +563,8 @@ pub struct First {
     pub sideways: Option<Start>,
     /// The one of its movement ahead and back.
     pub forward: Option<Start>,
+    /// The one of its movement up and down.
+    pub upward: Option<Start>,
 }
 
 /// The first direction of a movement to and fro.

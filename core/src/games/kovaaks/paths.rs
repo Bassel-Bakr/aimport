@@ -340,6 +340,7 @@ fn apply(bot: &mut Bot, found: &Found) {
     let first = First {
         sideways: start(side, side > 0.0),
         forward: start(ahead, ahead < 0.0),
+        upward: None,
     };
     for pattern in &mut bot.patterns {
         let pattern = &mut pattern.value;

@@ -107,7 +107,9 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     if let Some(reaction) = pattern.reaction {
         pairs.extend(at_hits(reaction, reasons));
     }
-    let First { sideways, forward } = pattern.first;
+    let First {
+        sideways, forward, ..
+    } = pattern.first;
     let starts = [
         (
             sideways,

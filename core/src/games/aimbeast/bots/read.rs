@@ -38,10 +38,6 @@ const LOSSES: Losses = &[
         &["EnableSizeShifting?"],
     ),
     ("the bot is not slower or faster yet", &["TimeScale"]),
-    (
-        "the bot does not bump into others yet",
-        &["EnableBotCollisions?"],
-    ),
 ];
 
 /// Records of a bot that only matter if it moves, and that the model has no place
@@ -199,6 +195,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         pattern_time: moves.time,
         waits: moves.waits,
         keeps_view: profile.flag("LockRotationOnSpawn?"),
+        blocks: profile.flag("EnableBotCollisions?"),
         respawn_delay: rules.delay,
         free_radius: rules.free_radius,
         is_helper: false,

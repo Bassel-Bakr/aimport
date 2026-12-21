@@ -390,8 +390,11 @@ fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
     } else {
         [flight.down_acceleration, flight.up_acceleration]
     };
+    let [up, down] = weights(pattern.upward, pattern.first.upward);
     let mut records = vec![
         ("Fly System", text("V2 (LMP)")),
+        ("FlyUpWeight", number(up)),
+        ("FlyDownWeight", number(down)),
         ("FlyUpMinTime", number(swing.there.min)),
         ("FlyUpMaxTime", number(swing.there.max)),
         ("FlyDownMinTime", number(swing.back.min)),
@@ -434,6 +437,7 @@ fn start(pattern: &Pattern, can_die: bool) -> First {
     First {
         sideways: pattern.first.sideways.filter(is_kept),
         forward: pattern.first.forward.filter(is_kept),
+        upward: pattern.first.upward.filter(is_kept),
     }
 }
 

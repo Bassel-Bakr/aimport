@@ -834,6 +834,7 @@ pub(super) mod tests {
             pattern_time: Range::default(),
             waits: false,
             keeps_view: false,
+            blocks: false,
             respawn_delay: Range::default(),
             free_radius: 0.0,
             is_helper: false,

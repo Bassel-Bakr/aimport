@@ -114,6 +114,7 @@ fn plain_bot(name: &str) -> Bot {
         pattern_time: Range::default(),
         waits: false,
         keeps_view: false,
+        blocks: false,
         respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
         free_radius: 0.0,
         is_helper: false,
@@ -296,6 +297,7 @@ pub(super) fn write_bots(
         };
         let mut pairs = bodies::character(&bot.value.character, &role);
         pairs.extend(crouching::character(&bot.value, &mut reasons));
+        pairs.push(("DisableCharacterCollision", (!bot.value.blocks).to_string()));
         let abilities = abilities::write(&bot.value, &kind.name, sections, report);
         pairs.extend(abilities.character);
         let character = sections.add(&CHARACTER, &kind.name, pairs);

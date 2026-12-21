@@ -348,6 +348,7 @@ pub mod samples {
             approach: None,
             gun: None,
             keeps_view: false,
+            blocks: false,
             blast: 0.0,
             scores: true,
         }

@@ -516,6 +516,7 @@ impl<'a> Profiles<'a> {
             pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
             waits: profile.flag("StandStillUntilHurt"),
             keeps_view: profile.flag("NoAiming"),
+            blocks: !body.value.flag("DisableCharacterCollision"),
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
             free_radius: free_radius(&body.value),
             is_helper: is_mate || (!scores && invincible.value),
@@ -1236,6 +1237,7 @@ fn first(profile: &Settings) -> First {
     First {
         sideways: start("ToggleLeftRight", sideways, "Left", "Right", Half::Back),
         forward: start("ToggleForwardBack", forward, "Forward", "Back", Half::There),
+        upward: None,
     }
 }
 

@@ -3252,18 +3252,42 @@ All 1,888 scenarios take 40 s.
 **What it does not play.** Turns at walls, bounces, jetpacks, dashes, pushes, paths, and the player. It takes the readers of
 aimport for both games, so it cannot see a setting that both leave out.
 
-**Found on 2026-12-22, not fixed yet.** 335 of 1,167 scenarios with bots that move differ by more than chance, 60 of them with bots
-that have nothing of the list above.
-- **Tilted spawn points.** A bot with `NoAiming` (C-071) keeps the whole rotation of its spawn point in KovaaKs, also its
-  roll and pitch [inferred from the maps: the "Hewchy's VAI" scenarios are named after an angle, and "Vertical
-  Smoothing" turns by 90 degrees]. Its left and right then lead up and down. The conversion only keeps the yaw. 65
-  scenarios have such a bot that moves, 61 of them with bots that fly.
-- **Bots that collide.** `DisableCharacterCollision` is off in 322 scenarios with several bots that move, so they block each
-  other [inferred from the name]. `EnableBotCollisions?` does that in Aimbeast (`AB_M_BOT.txt` L6757), and is always
-  written as off.
-- **Gliders.** In GliderTrack, the bots land on something 36 m below after the conversion, where they fall on in KovaaKs.
-- Known before: the first direction is random (C-040), and the distance to the player has other ends (C-038).
+**Found on 2026-12-22.** 335 of 1,167 scenarios with bots that move differed by more than chance, 60 of them with bots that
+have nothing of the list above. Two mistakes were behind them, which are fixed: tilted spawn points (C-073) and bots
+that block each other (C-074). What is left looks like known limits, but not each of the 60 was looked at: the first direction is
+random (C-040), and the distance to the player has other ends (C-038). GliderTrack was a mistake of the check, which
+went on after a deadly zone had killed the bots.
 
 **Settings without a line of their own.** 272 settings of bots, characters, dodges and weapons are only part of the sentence about
 details in a report. Of those that no section here explains, only `DisableCharacterCollision` changes how many scenarios
 play, and 9 scenarios with projectiles have another hitbox for these (`ProjBB...`).
+
+## C-073: Bots that fly along a slope
+
+**KovaaKs [confirmed].** A body takes the whole rotation of its spawn point, with its roll and pitch
+(`c018_turned_place.tsv`). A bot with `NoAiming` keeps it (C-071), and with `IsFlyer` and `FlightObeysPitch` it moves along its
+own axes [inferred: the "Hewchy's VAI" maps turn the spawn point so that the bot flies as many degrees off the vertical
+as their names say]. So the left and right of such a bot can lead up and down.
+
+**Aimbeast.** The movement of a bot to its goals is level, and its flight up and down has times, speeds and weights of its
+own. The weights `FlyUpWeight` and `FlyDownWeight` choose the first direction as those of the sides do (C-040).
+
+**Conversion** (`kovaaks/tilts.rs`). The one movement of the bot, to the sides or ahead and back, is split into its level part and its
+part up and down, with the speed and the acceleration of each. Both take the times of the movement, and begin in the
+direction in which the slope leads. The spawn point is stood upright so that its axes lead along the level part. A
+bot whose movement lasts at least a minute always begins the same way.
+
+**Limits, and in the report.** If the times are random, both parts turn around at different moments. If the first direction is
+random, the bot may begin along the opposite slope. A bot whose spawn points are tilted by different angles flies
+level as before, because all of them share its speeds.
+
+## C-074: Bots that block each other
+
+**KovaaKs.** `DisableCharacterCollision` is off unless a scenario says so [the effect is inferred from the name].
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L6757). With `EnableBotCollisions?`, the capsule of a bot blocks others of the kind
+"Pawn". 1 of 78 installed bots has it.
+
+**Conversion.** It is on if several bots are there at once, one of them moves, and this one blocks others in KovaaKs. Back to
+KovaaKs, `DisableCharacterCollision` is on for every bot without `EnableBotCollisions?`. The simulations do not
+play such collisions.

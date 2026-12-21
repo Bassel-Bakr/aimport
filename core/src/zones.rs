@@ -723,6 +723,9 @@ mod movement_check {
     /// Length of a run in seconds.
     const LENGTH: f64 = 15.0;
 
+    /// Number of places of a habit that are compared.
+    const STEPS: usize = 200;
+
     /// Number of frames between two places that count.
     const EVERY: usize = 12;
 
@@ -771,7 +774,7 @@ mod movement_check {
             speed: 0.0,
             falls: 0.0,
         };
-        let mut count = 0.0;
+        let mut count: f64 = 0.0;
         for seed in 0..PLAYED {
             let mut run = Run::new(&traveler, seed + set * PLAYED);
             let mut fate = Fate::default();
@@ -780,7 +783,9 @@ mod movement_check {
             for frame in 0..(LENGTH / FRAME) as usize {
                 let now = frame as f64 * FRAME;
                 run.look();
-                run.suffer(now, &mut fate);
+                if run.suffer(now, &mut fate) {
+                    break;
+                }
                 run.decide(now);
                 run.step(now);
                 let middle = run.middle();
@@ -798,7 +803,7 @@ mod movement_check {
             }
             habit.falls += f64::from(start - lowest > 100.0) / PLAYED as f64;
         }
-        habit.speed /= count;
+        habit.speed /= count.max(1.0);
         habit
             .places
             .iter_mut()
@@ -808,9 +813,13 @@ mod movement_check {
 
     /// Returns how far the places of two habits are apart on average, along each axis.
     fn gaps(one: &Habit, other: &Habit) -> [f64; 3] {
+        let at = |all: &[f64], share: f64| all.get((all.len() as f64 * share) as usize).copied();
         [0, 1, 2].map(|axis| {
-            let pairs = one.places[axis].iter().zip(&other.places[axis]);
-            pairs.map(|(a, b)| (a - b).abs()).sum::<f64>() / one.places[axis].len() as f64
+            let shares = (0..STEPS).map(|step| (step as f64 + 0.5) / STEPS as f64);
+            let pairs = shares.filter_map(|share| {
+                at(&one.places[axis], share).zip(at(&other.places[axis], share))
+            });
+            pairs.map(|(a, b)| (a - b).abs()).sum::<f64>() / STEPS as f64
         })
     }
 
