@@ -19,14 +19,12 @@ nothing there. The last column says how many scenarios really play differently w
 | Single pushes of a bot without gravity or at hits (C-048), pushes up or down that nothing stands in for 3 | 85 | 10 |
 | Objects in a map that aimport does not know, or bodies with more than 32 corners (C-053) | 96 | not counted yet |
 | Bots that shoot | 80 | 28 in which that costs points |
-| Bots that react to the movement or the sight of the player | 89 | about 30 |
 | Weapons: see [weapon-details.md](weapon-details.md) | 282 | about 25 |
 | Explosions that hurt the player, or at a wall | 14 | not counted yet |
 | Recorded movement | 9 | not counted yet |
 | Health for a hit or a kill | 9 | not counted yet |
 | Spawn groups | 8 | not counted yet |
 | Adaptive difficulty | 8 | not counted yet |
-| Movement rules of other games, cooldown of a movement pattern | 6 | not counted yet |
 
 A second weapon to choose comes last of all.
 
@@ -38,6 +36,10 @@ A second weapon to choose comes last of all.
 | Sprints of bots become a steady speed (C-047) | 14 |
 | Dashes at hits: blinks come at once and without a cooldown (C-046) | 10 |
 | Abilities that take health become a life time (C-048) | 2 |
+| Hits turn bots around that follow the player, mostly without a change of the movement profile (C-054) | 24 |
+| Bots that die at the sight of the player have a life time from when they appear (C-054) | 2 |
+| Cooldown of a movement profile becomes a lower weight (C-055) | 1 |
+| Movement rules of other games become a steady acceleration (C-055) | 2 |
 | Points for distance only count the time at full speed (C-050) | 27 |
 | Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |
 | Paths between two waypoints become a movement to and fro that starts at the lower one (C-051) | 14 |
@@ -75,17 +77,23 @@ A second weapon to choose comes last of all.
 | Conditions for the points for distance, and points for strafes besides those for distance (C-050) | 12 |
 | Paths of bots that take turns, such as the Flow Fix Osu sliders, and paths that do not come back (C-051) | 4 |
 | Waits at waypoints (C-051) | 4 maps |
+| Bots that follow the strafes of a player who can move: they keep their own ones (C-054) | 21 |
+| Bots that go back to their spawn point at the sight of the player (C-054) | 3 |
 | Another speed of a bot in each direction | 72 |
 
 ## Aimbeast to KovaaKs
 
 Only 7 scenarios are installed, and 5 of them are conversions themselves, so counting says little.
 
-- Not built yet: bots that leap or shoot, and all events but points for a miss and pushes up and stops by a timer
-  (C-049). Blinks at hits are converted (C-046), and so is a single bot that hops along spawn points in their order,
-  which follows a path then (C-051).
+- Not built yet: bots that leap or shoot, and scenario events that cycle through bots. Blinks at hits are converted
+  (C-046), and so is a single bot that hops along spawn points in their order, which follows a path then (C-051).
 - Only close: directions of dashes that are drawn by weights, random ways and times of dashes, pushes up and stops,
-  stops of random length, and the times at which a jetpack is on.
+  stops of random length, and the times at which a jetpack is on. Runs that end at a miss shoot projectiles that
+  explode (C-064). Stops after blinks or turns come as often, but at other moments (C-065). Speeds that a timer or hits
+  change become the mean speed (C-066, C-067). Turns ahead and back that follow turns to the sides get a timer of their
+  own (C-068). Points that fade over the life of a bot become points for its health (C-069).
+- No setting for it in KovaaKs, as far as is known: events that take time away, in 2 scenarios, and recorded movement,
+  of which Aimbeast plays random parts, in 8 (C-069).
 
 ## What was never tried in a game
 
