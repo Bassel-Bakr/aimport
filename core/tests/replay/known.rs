@@ -77,6 +77,16 @@ pub static TO_AIMBEAST: Limits = Limits {
             findings: &[VIEW, LINES],
             scenarios: &["1w2ts reload", "Winter 2026"],
         },
+        Known {
+            cause: "the replay does not know that the push of a hit takes health, which the target does not \
+                    have from the start in Aimbeast (C-061)",
+            findings: &["another number of hits kills"],
+            scenarios: &[
+                "Reactive Clicking Hard",
+                "Reactive Flick",
+                "Reactive Flick v3 Micro",
+            ],
+        },
     ],
     unchecked: &[
         ("start and view", 0.035),
