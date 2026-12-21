@@ -3240,3 +3240,30 @@ user saw on 2026-12-21, and in KovaaKs it never leaves its line.
 A simulation of its strafes over the stairs came down the front in 8 of 32 runs before, and in none now.
 
 **Limits.** Searches for the distance that a bot keeps (C-038) still take the way ahead for the way to the player.
+
+## C-072: Check of how bots move
+
+**What it does.** `cargo test --release -p aimport-core --lib -- --ignored bots_move_the_same --nocapture` plays the bots of all
+installed KovaaKs scenarios and of their conversions, which it reads back, 24 times for 15 s with the engine for zones
+(C-041). It prints a line for each bot: its speed, how often it falls more than 1 m, and how far its places are
+apart from those of the conversion. Next to that is how far two sets of runs of the same bot are apart, which is chance.
+All 1,888 scenarios take 40 s.
+
+**What it does not play.** Turns at walls, bounces, jetpacks, dashes, pushes, paths, and the player. It takes the readers of
+aimport for both games, so it cannot see a setting that both leave out.
+
+**Found on 2026-12-22, not fixed yet.** 335 of 1,167 scenarios with bots that move differ by more than chance, 60 of them with bots
+that have nothing of the list above.
+- **Tilted spawn points.** A bot with `NoAiming` (C-071) keeps the whole rotation of its spawn point in KovaaKs, also its
+  roll and pitch [inferred from the maps: the "Hewchy's VAI" scenarios are named after an angle, and "Vertical
+  Smoothing" turns by 90 degrees]. Its left and right then lead up and down. The conversion only keeps the yaw. 65
+  scenarios have such a bot that moves, 61 of them with bots that fly.
+- **Bots that collide.** `DisableCharacterCollision` is off in 322 scenarios with several bots that move, so they block each
+  other [inferred from the name]. `EnableBotCollisions?` does that in Aimbeast (`AB_M_BOT.txt` L6757), and is always
+  written as off.
+- **Gliders.** In GliderTrack, the bots land on something 36 m below after the conversion, where they fall on in KovaaKs.
+- Known before: the first direction is random (C-040), and the distance to the player has other ends (C-038).
+
+**Settings without a line of their own.** 272 settings of bots, characters, dodges and weapons are only part of the sentence about
+details in a report. Of those that no section here explains, only `DisableCharacterCollision` changes how many scenarios
+play, and 9 scenarios with projectiles have another hitbox for these (`ProjBB...`).

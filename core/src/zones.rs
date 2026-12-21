@@ -698,3 +698,239 @@ mod tests {
         assert_eq!(life(&[Some(2.0), None, None]), None);
     }
 }
+
+/// Compares how the bots of all installed scenarios move before and after a conversion.
+#[cfg(test)]
+mod movement_check {
+    use super::*;
+    use crate::convert::{Effort, convert};
+    use crate::games::{FileName, find, find_nothing};
+    use crate::model::Scenario;
+    use crate::model::profiles::Directions;
+    use crate::parallel::in_parallel;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// The folders with the scenarios of KovaaKs, and how deep they are.
+    const FOLDERS: [&str; 2] = [
+        r"C:\Program Files (x86)\Steam\steamapps\common\FPSAimTrainer\FPSAimTrainer\Saved\SaveGames\Scenarios",
+        r"C:\Program Files (x86)\Steam\steamapps\workshop\content\824270",
+    ];
+
+    /// Number of runs of each version.
+    const PLAYED: u64 = 24;
+
+    /// Length of a run in seconds.
+    const LENGTH: f64 = 15.0;
+
+    /// Number of frames between two places that count.
+    const EVERY: usize = 12;
+
+    /// How a bot moved in all of its runs.
+    #[derive(Debug, Clone)]
+    struct Habit {
+        /// Its places along both axes and its heights above the start, each sorted.
+        places: [Vec<f64>; 3],
+        /// Its mean level speed.
+        speed: f64,
+        /// Share of the runs in which it got more than 1 m below its start.
+        falls: f64,
+    }
+
+    /// Lists all scenario files below a folder.
+    fn files(folder: &Path, found: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                files(&path, found);
+            } else if path.extension().is_some_and(|it| it == "sce") {
+                found.push(path);
+            }
+        }
+    }
+
+    /// Plays a bot with other chances for each set.
+    fn play(name: &str, bot: &Bot, map: &Map, obstacles: &Obstacles, set: u64) -> Option<Habit> {
+        let player = map.player_spawns.first()?.position;
+        let traveler = Traveler {
+            character: &bot.character,
+            patterns: if bot.waits { &[] } else { &bot.patterns },
+            pattern_time: bot.pattern_time,
+            starts: map.areas(name).to_vec(),
+            player: [player.x, player.y],
+            is_player: false,
+            keeps_view: bot.keeps_view,
+            map,
+            obstacles,
+        };
+        if traveler.starts.is_empty() || !bot.moves_level() {
+            return None;
+        }
+        let mut habit = Habit {
+            places: Default::default(),
+            speed: 0.0,
+            falls: 0.0,
+        };
+        let mut count = 0.0;
+        for seed in 0..PLAYED {
+            let mut run = Run::new(&traveler, seed + set * PLAYED);
+            let mut fate = Fate::default();
+            let start = run.base;
+            let mut lowest = start;
+            for frame in 0..(LENGTH / FRAME) as usize {
+                let now = frame as f64 * FRAME;
+                run.look();
+                run.suffer(now, &mut fate);
+                run.decide(now);
+                run.step(now);
+                let middle = run.middle();
+                lowest = lowest.min(middle.z);
+                if frame % EVERY == 0 {
+                    let values = [middle.x, middle.y, middle.z - start];
+                    habit
+                        .places
+                        .iter_mut()
+                        .zip(values)
+                        .for_each(|(all, it)| all.push(it));
+                    habit.speed += run.body.speed[0].hypot(run.body.speed[1]);
+                    count += 1.0;
+                }
+            }
+            habit.falls += f64::from(start - lowest > 100.0) / PLAYED as f64;
+        }
+        habit.speed /= count;
+        habit
+            .places
+            .iter_mut()
+            .for_each(|all| all.sort_by(f64::total_cmp));
+        Some(habit)
+    }
+
+    /// Returns how far the places of two habits are apart on average, along each axis.
+    fn gaps(one: &Habit, other: &Habit) -> [f64; 3] {
+        [0, 1, 2].map(|axis| {
+            let pairs = one.places[axis].iter().zip(&other.places[axis]);
+            pairs.map(|(a, b)| (a - b).abs()).sum::<f64>() / one.places[axis].len() as f64
+        })
+    }
+
+    /// Names what a bot has that this check does not play, or that a conversion replaces on purpose.
+    fn features(name: &str, bot: &Bot, map: &Map) -> String {
+        let movement = &bot.character.movement;
+        let patterns = || bot.patterns.iter().map(|it| &it.value);
+        let has_path = map
+            .spawn_groups
+            .iter()
+            .any(|group| group.path.is_some() && group.bots.iter().any(|it| it == name));
+        let known = [
+            (has_path, "path"),
+            (bot.boost.is_some(), "boost"),
+            (bot.dash.is_some(), "dash"),
+            (bot.approach.is_some(), "approach"),
+            (movement.jetpack.is_some(), "jetpack"),
+            (movement.flight.is_some(), "flies"),
+            (movement.bounces, "bounces"),
+            (!bot.pushes.is_empty(), "pushes"),
+            (bot.waits, "waits"),
+            (bot.keeps_view, "view"),
+            (patterns().any(|it| it.walls.is_some()), "walls"),
+            (patterns().any(|it| it.distance.is_some()), "distance"),
+            (patterns().any(|it| it.forward.is_some()), "forward"),
+            (patterns().any(|it| it.jumps.is_some()), "jumps"),
+            (movement.air_friction > 0.0, "air"),
+            (movement.directions != Directions::default(), "directions"),
+            (bot.patterns.len() > 1, "several"),
+        ];
+        let known = known.iter().filter(|(is_there, _)| *is_there);
+        known.map(|(_, name)| *name).collect::<Vec<_>>().join("+")
+    }
+
+    /// Reads a converted scenario back.
+    fn converted(file: &[u8], name: &str) -> Option<Scenario> {
+        let [source, target] = ["sce", "scen"].map(|it| find(it).expect("the game is known"));
+        let new = convert(
+            source,
+            target,
+            file,
+            name,
+            "New",
+            &find_nothing,
+            Effort::Quick,
+        )
+        .ok()?
+        .0;
+        let part = |wanted: &FileName| {
+            let mut parts = new.parts.iter();
+            let found =
+                parts.find(|part| part.file_name().eq_ignore_ascii_case(&wanted.to_string()));
+            found.map(|part| part.content.clone())
+        };
+        Some(target.read(&new.content, "New", &part).ok()?.0)
+    }
+
+    /// Returns what is different for the bots of a file, one line for each bot.
+    fn check(path: &Path) -> Vec<String> {
+        let name = path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let Ok(file) = fs::read(path) else {
+            return Vec::new();
+        };
+        let source = find("sce").expect("the game is known");
+        let Ok((before, _)) = source.read(&file, &name, &find_nothing) else {
+            return Vec::new();
+        };
+        let Some(after) = converted(&file, &name) else {
+            return vec![format!("FAILED|{name}")];
+        };
+        let Some((old, new)) = before.geometry.as_ref().zip(after.geometry.as_ref()) else {
+            return Vec::new();
+        };
+        let [solid, new_solid] = [old, new].map(|map| map.value.obstacles());
+        let kinds = before.bots.value.kinds.iter();
+        let lines = kinds.filter_map(|kind| {
+            let bot = &kind.profile.as_ref()?.value;
+            let ending = format!("- {}", kind.name);
+            let mut others = after.bots.value.kinds.iter();
+            let other = others.find(|it| it.name.ends_with(&ending))?;
+            let twin = &other.profile.as_ref()?.value;
+            let own = play(&kind.name, bot, &old.value, &solid, 0)?;
+            let again = play(&kind.name, bot, &old.value, &solid, 1)?;
+            let Some(theirs) = play(&other.name, twin, &new.value, &new_solid, 2) else {
+                return Some(format!("STANDS|{name}|{}|{:.0}", kind.name, own.speed));
+            };
+            let [luck, real] = [gaps(&own, &again), gaps(&own, &theirs)];
+            Some(format!(
+                "BOT|{name}|{}|{:.0}|{:.0}|{:.2}|{:.2}|{:.0}|{:.0}|{:.0}|{:.0}|{:.0}|{:.0}|{}",
+                kind.name,
+                own.speed,
+                theirs.speed,
+                own.falls,
+                theirs.falls,
+                luck[0],
+                real[0],
+                luck[1],
+                real[1],
+                luck[2],
+                real[2],
+                features(&kind.name, bot, &old.value)
+            ))
+        });
+        lines.collect()
+    }
+
+    /// Prints how the bots of all installed scenarios move in both versions.
+    #[test]
+    #[ignore = "plays all installed scenarios"]
+    fn bots_move_the_same() {
+        let mut found = Vec::new();
+        FOLDERS
+            .iter()
+            .for_each(|folder| files(Path::new(folder), &mut found));
+        for line in in_parallel(&found, |path| check(path)).concat() {
+            println!("{line}");
+        }
+    }
+}
