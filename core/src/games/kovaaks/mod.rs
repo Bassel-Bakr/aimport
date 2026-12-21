@@ -25,6 +25,7 @@ mod read;
 mod recorded;
 mod rise;
 mod sprints;
+mod steering;
 mod write;
 
 /// Time limit in game seconds from which KovaaKs authors mean "no time limit".

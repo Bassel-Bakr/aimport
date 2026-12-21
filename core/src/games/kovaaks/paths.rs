@@ -7,11 +7,13 @@
 //! waypoints is the same as a movement to and fro that takes that long in each direction. Seen from
 //! where the player appears, each part of it, sideways, ahead or up, has that part of the speed and
 //! of the acceleration. The bot starts at the lower waypoint, so that it first moves up. A path that
-//! goes round along more waypoints stays a path of the spawn group, and the bot does nothing else.
+//! goes round along more waypoints stays a path of the spawn group, along the places where the bot
+//! goes as it steers, and the bot does nothing else.
 
 use super::kinds::DODGE;
 use super::map::Path;
 use super::profiles::Profiles;
+use super::steering::{FULL, Facing, Steering, round_length};
 use crate::model::map::{Map, Path as Route};
 use crate::model::profiles::{
     Bot, Directions, First, Flight, Half, Movement, Pattern, Range, Start, Swing,
@@ -41,6 +43,19 @@ const LATE_START: &str = "it starts at the first waypoint of its path, not at it
 /// Caveat for a bot that follows its path only until it fights.
 const UNTIL_COMBAT: &str = "it follows its path even while it fights the player";
 
+/// Caveat for a bot that slows down in sharp turns of its path.
+const SLOWS: &str = "it slows down in sharp turns of its path, but here it keeps its speed";
+
+/// Caveat for a bot that would not come round its path.
+const NOT_ROUND: &str = "it would not come round its path, but here it follows its waypoints";
+
+/// Caveat for a bot that does not fly along waypoints at different heights.
+const STAYS_LEVEL: &str = "it stays at one height along its path, because it does not fly";
+
+/// Turn rate in degrees a second of a movement pattern that gives none, as in the template of
+/// KovaaKs.
+const TURN_RATE: f64 = 200.0;
+
 /// Where a bot and the player appear, and how long a run lasts.
 #[derive(Debug, Clone, Copy)]
 struct Scene {
@@ -66,13 +81,21 @@ enum Outcome {
 enum Following {
     /// Nothing.
     Ignores,
-    /// It follows it with all its patterns, some of them only until it fights.
-    Follows {
-        /// Whether some patterns only follow until the bot fights.
-        until_combat: bool,
-    },
+    /// It follows it with all its patterns.
+    Follows(Follows),
     /// It follows it with only some of its patterns.
     Partly,
+}
+
+/// How a bot follows a path with all its patterns.
+#[derive(Debug, Clone, Copy)]
+struct Follows {
+    /// Whether some patterns only follow until the bot fights.
+    until_combat: bool,
+    /// Whether its first pattern faces the player instead of the waypoint.
+    at_player: bool,
+    /// Turn rate toward the waypoint of its first pattern, in degrees a second.
+    turn_rate: f64,
 }
 
 /// Lets the bots of each spawn group follow its path, if they do, and moves their spawn point to where
@@ -111,14 +134,15 @@ pub(super) fn follow(profiles: &Profiles, paths: &[Option<Path>], scenario: &mut
 
 /// Lets a bot follow a path in a scene, and says what became of the path.
 fn follow_bot(profiles: &Profiles, path: &Path, scene: Scene, bot: &mut Sourced<Bot>) -> Outcome {
-    let until_combat = match following(profiles, &bot.value) {
+    let follows = match following(profiles, &bot.value) {
         Following::Ignores => return Outcome::Ignored,
         Following::Partly => {
             add_caveats(bot, &[Some(SOME)]);
             return Outcome::Ignored;
         }
-        Following::Follows { until_combat } => until_combat,
+        Following::Follows(follows) => follows,
     };
+    let until_combat = follows.until_combat;
     if let Some(found) = swing(path, scene.player, &bot.value) {
         apply(&mut bot.value, &found);
         let caveats = [
@@ -133,36 +157,71 @@ fn follow_bot(profiles: &Profiles, path: &Path, scene: Scene, bot: &mut Sourced<
         add_caveats(bot, &[Some(LOST)]);
         return Outcome::Ignored;
     }
-    Outcome::Route(route(path, scene, bot, until_combat))
+    Outcome::Route(route(path, scene, bot, follows))
 }
 
-/// Takes the movement patterns of a bot away, and returns the path that it follows instead. The path
-/// starts at the spawn point if a round through it takes at least as long as a run, and otherwise at
-/// its first waypoint.
-fn route(path: &Path, scene: Scene, bot: &mut Sourced<Bot>, until_combat: bool) -> Sourced<Route> {
+/// Takes the movement patterns of a bot away, and returns the path that it follows instead: the
+/// places of the middle of its body in a round as it steers along its waypoints, or its waypoints if
+/// it would not come round.
+fn route(path: &Path, scene: Scene, bot: &mut Sourced<Bot>, follows: Follows) -> Sourced<Route> {
     let patterns = std::mem::take(&mut bot.value.patterns);
-    let speed = bot.value.character.movement.speed;
-    let mut through = path.points.clone();
-    through.insert(0, scene.spawn);
-    let round = round_length(&through) / speed;
-    let leads = scene.run.is_some_and(|run| round >= run);
-    let points = if leads { through } else { path.points.clone() };
-    let late = !leads && (path.points[0] - scene.spawn).length() >= SHORTEST;
-    let route = Route { points, speed };
+    let steering = steering(&bot.value, follows, scene.player);
+    let (points, caveats) = match steering.play(&path.points, scene.spawn, scene.run) {
+        Some(round) => (round.points, [round.slowest < FULL * steering.speed, false]),
+        None => (waypoints(path, scene, steering.speed), [false, true]),
+    };
+    let heights = path.points.iter().map(|point| point.z);
+    let rises = heights.clone().fold(f64::MIN, f64::max) - heights.fold(f64::MAX, f64::min);
+    let late = (points[0] - scene.spawn).length() >= SHORTEST;
+    let route = Route {
+        points,
+        speed: steering.speed,
+    };
     let sourced = patterns
         .iter()
         .fold(Sourced::unsourced(route), |route, pattern| {
             route.with(pattern)
         });
-    let caveats = [(until_combat, UNTIL_COMBAT), (late, LATE_START)];
+    let caveats = [
+        (follows.until_combat, UNTIL_COMBAT),
+        (late, LATE_START),
+        (caveats[0], SLOWS),
+        (caveats[1], NOT_ROUND),
+        (!steering.flies && rises >= SHORTEST, STAYS_LEVEL),
+    ];
     let caveats = caveats.into_iter().filter(|(is_on, _)| *is_on);
     caveats.fold(sourced, |route, (_, caveat)| route.caveat(caveat))
 }
 
-/// Returns the length of a way along points that comes back to the first one.
-fn round_length(points: &[Point]) -> f64 {
-    let ends = points.iter().zip(points.iter().cycle().skip(1));
-    ends.map(|(one, other)| (*other - *one).length()).sum()
+/// Returns how a bot steers along a path, as it follows it, where the player stands.
+fn steering(bot: &Bot, follows: Follows, player: Point) -> Steering {
+    let movement = &bot.character.movement;
+    let hitbox = &bot.character.hitbox;
+    let head = hitbox.head.map_or(0.0, |head| head.radius + head.offset);
+    Steering {
+        speed: movement.speed,
+        acceleration: movement.acceleration,
+        friction: movement.friction,
+        below: hitbox.height / 2.0 + head,
+        reach: 2.0 * hitbox.radius,
+        flies: movement.flight.is_some(),
+        faces: if follows.at_player {
+            Facing::Player(player)
+        } else {
+            Facing::Waypoint(follows.turn_rate)
+        },
+    }
+}
+
+/// Returns the waypoints of a path, with the spawn point first if a round through it at a speed
+/// takes at least as long as a run.
+fn waypoints(path: &Path, scene: Scene, speed: f64) -> Vec<Point> {
+    let mut through = path.points.clone();
+    through.insert(0, scene.spawn);
+    let leads = scene
+        .run
+        .is_some_and(|run| round_length(&through) / speed >= run);
+    if leads { through } else { path.points.clone() }
 }
 
 /// Adds caveats to every pattern of a bot.
@@ -174,9 +233,12 @@ fn add_caveats(bot: &mut Sourced<Bot>, caveats: &[Option<&'static str>]) {
 
 /// Tells what a bot does with a path, by the waypoint logic of its movement patterns.
 fn following(profiles: &Profiles, bot: &Bot) -> Following {
-    let logic = |pattern: &Sourced<Pattern>| {
-        let profile = profiles.find(&DODGE, &pattern.value.name, &[]);
-        profile.value.text("WaypointLogic").to_ascii_lowercase()
+    let profile = |pattern: &Sourced<Pattern>| profiles.find(&DODGE, &pattern.value.name, &[]);
+    let logic = |pattern| {
+        profile(pattern)
+            .value
+            .text("WaypointLogic")
+            .to_ascii_lowercase()
     };
     let logics = Vec::from_iter(bot.patterns.iter().map(logic));
     match logics
@@ -186,9 +248,14 @@ fn following(profiles: &Profiles, bot: &Bot) -> Following {
     {
         0 => Following::Ignores,
         count if count < logics.len() => Following::Partly,
-        _ => Following::Follows {
+        _ => Following::Follows(Follows {
             until_combat: logics.iter().any(|logic| logic == "followuntilcombat"),
-        },
+            at_player: logics[0] == "followaimattarget",
+            turn_rate: profile(&bot.patterns[0])
+                .value
+                .number("WaypointTurnRate")
+                .unwrap_or(TURN_RATE),
+        }),
     }
 }
 

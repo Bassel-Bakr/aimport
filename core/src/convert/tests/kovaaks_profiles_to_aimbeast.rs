@@ -5624,7 +5624,7 @@ fn path_start(path: &str, looping: bool) -> String {
     )
 }
 
-/// Converts the common profiles with a floating bot of 500 cm/s and 1000 cm/s² that follows a path
+/// Converts the common profiles with a flying ball of 500 cm/s and 1000 cm/s² that follows a path
 /// along these waypoints.
 fn convert_path(path: &str, looping: bool, waypoints: &[String]) -> Files {
     convert_path_with(path, looping, waypoints, "MaxSpeed=0")
@@ -5635,7 +5635,7 @@ fn convert_path_with(path: &str, looping: bool, waypoints: &[String], player: &s
     let body = with(
         PROFILES,
         "Body",
-        "MaxSpeed=500\nAcceleration=1000\nGravity=0",
+        "MaxSpeed=500\nAcceleration=1000\nGravity=0\nIsFlyer=true\nFlightObeysPitch=true\nMainBBType=Spheroid",
     );
     let body = with(&body, "Me", player);
     let sections = with(&body, "Dodge", "WaypointLogic=FollowAimAtWaypoint");
@@ -5693,7 +5693,8 @@ fn open_paths_are_reported() {
 /// A bot that goes round along more waypoints follows a track of launch pads if nothing else can get
 /// into it: here a player who cannot move, and a loop of twelve waypoints 250 cm around its middle. It
 /// floats, has no movement of its own, and keeps its health. Its body is 110 cm wide, so the gates are
-/// 140 cm apart.
+/// 140 cm apart. At 500 cm/s, its acceleration of 1000 cm/s² cannot turn it on a circle smaller than
+/// 250 cm, so it goes round wider than its waypoints in KovaaKs, and gets 16 gates.
 #[test]
 fn paths_round_waypoints_become_tracks() {
     let names = Vec::from_iter((0..12).map(|index| format!("p{index}")));
@@ -5725,12 +5726,14 @@ fn paths_round_waypoints_become_tracks() {
         panic!("the map has launch pads");
     };
     assert_eq!(pads.elements.len(), count, "{report}");
-    assert_eq!(count, 12, "{report}");
+    assert_eq!(count, 16, "{report}");
 }
 
 /// A bot that goes round along more waypoints hops along spawn points that are as far apart as it
 /// moves in 0.04 s, which are used in their order. It stands still and dies just before every second
-/// check for a spawn, so it appears again at once at the next one.
+/// check for a spawn, so it appears again at once at the next one. Its waypoints lie on a line, and it
+/// turns back at each end under its acceleration and goes past it, so its round of 2,860 cm gets 143
+/// spawn points, and it slows down there.
 #[test]
 fn paths_around_waypoints_become_hops() {
     let waypoints = [
@@ -5753,9 +5756,10 @@ fn paths_around_waypoints_become_hops() {
     files.assert_records("Box - A.bot", &expected);
     let report = files.report.to_string();
     assert!(
-        report.contains("100 spawn points used in order"),
+        report.contains("143 spawn points used in order"),
         "{report}"
     );
+    assert!(report.contains("it slows down in sharp turns"), "{report}");
     assert!(report.contains("the bot hops along its path"), "{report}");
     assert!(!report.contains("[Dodge Profile] 1 not used"), "{report}");
 }

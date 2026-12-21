@@ -45,6 +45,12 @@ pub static TO_AIMBEAST: Limits = Limits {
             findings: &[PLACES],
             scenarios: &["TSK - Box Tracking 3D"],
         },
+        Known {
+            cause: "the replay takes a path along straight legs between its waypoints, but a bot cuts the \
+                    corners within its reach (C-051)",
+            findings: &[PLACES],
+            scenarios: &["TSK WHAT THE Tracking"],
+        },
     ],
     unchecked: &[
         ("start and view", 0.035),

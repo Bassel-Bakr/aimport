@@ -2422,18 +2422,56 @@ and fro between two waypoints stays one, as strafes. A bot that hopped appears a
 follows the path starts at the first one and then moves along all of them, which the report says.
 
 **Benchmark: World Map.** Its bot goes round 1,089 waypoints at 810.9 cm/s on a map with `MapScale` 3.15, which takes
-134 s, one run. In Aimbeast, that is 3,359 spawn points 32 cm apart. Back in KovaaKs, it is 974 waypoints at 806.8 cm/s.
+134 s, one run. Along its waypoints, before the curves below, that was 3,359 spawn points 32 cm apart in Aimbeast, and
+974 waypoints at 806.8 cm/s back in KovaaKs.
 
-**Curves at waypoints [open].** A bot turns to the next waypoint at `WaypointTurnRate` and changes its speed under its
-acceleration, so it rounds each corner, and may slow down there. The hops still follow straight lines between the
-waypoints at a steady speed. How a bot steers to a waypoint, and when it counts as reached, has to be read in the code
-first. Then the hops come from a step by step simulation of that track. Known so far: the reader of a scenario puts
-`WaypointTurnRate` at offset `0xac` of the movement pattern (`FUN_14134d640`), and no float read of that offset in the
-code of the bots (`0x1411c0000` to `0x141220000`) is about steering. World Map has `WaypointTurnRate` 100000, so its bot
-faces the next waypoint at once, and it flies where it looks (`FlightObeysPitch`). Its corners are rounded by its
-acceleration of 9,731 cm/s² alone: it needs about 68 cm to turn at 810.9 cm/s, and its waypoints are about 100 cm
-apart. Also open: how a bot that cannot fly follows a path that leads up and down, as in TSK - Box Tracking 3D, whose
-bot floats without being a flyer.
+**Reaching a waypoint [read in the code of 3.9.10, not run].** `FUN_1411cabb0` decides when a bot has reached its
+waypoint: when the waypoint is nearer than its reach to a point below the middle of its body. That point is lower by
+half of `MainBBHeight` (`FUN_141206790`, `+0x6f4`; half of `MainBBRadius` in a case that was not read), and by twice the
+head radius and the head offset if the body has a head (field names after porting-open-questions.md). In the model, that
+is half the height and the radius and the offset of the head. The reach is twice `MainBBRadius` (`+0xd48` is 2, set
+only by the constructor), and three times that while the bot climbs (below). A bot that cannot fly also arrives once it
+is within half its reach on the level ("Arrived horizontally"). Then it waits for a random time between
+`BotPauseTimeMin` and `BotPauseTimeMax` of that waypoint (`+0x238`, `+0x23c`, `FUN_1411d1fa0`; no wait if the least is 0
+or the most is smaller), and heads for the next one, or the first one again with `LoopingPath`, or stops. Each frame
+it moves on by one waypoint at most.
+
+**Steering [read in the code of 3.9.10, not run].** `FUN_1411da570` takes the direction from the middle of the body to
+the waypoint, and its angle on the level from where the bot faces. It presses one key: ahead within 45°, right or left
+from 45° to 135°, and back beyond that (`+0x750`, `+0x754`). If the direction is more than 30° above the level and the
+bot can fly, it climbs (`+0x7ec`), which ends at the next waypoint or below 30°. What the climbing does besides the reach
+(`FUN_14156dea0`) was not read. Where a bot faces is up to its `WaypointLogic`: at its waypoint, at most
+`WaypointTurnRate` degrees a second, with `FollowAimAtWaypoint` and `FollowUntilCombat`, and at the player with
+`FollowAimAtTarget` [inferred from the names; the turning itself was not found]. So a bot that flies heads the middle of
+its body for a waypoint, and only reaches it with the point below. One that walks cannot move up, so its feet go to a
+waypoint on the ground. A bot that flies and whose point below lies as far below its middle as its reach, such as an
+upright cylinder twice as high as it is wide, never reaches a waypoint at its own height, and circles it.
+
+**Curves at waypoints.** aimport plays a round of the path step by step, in frames of 1/240 s, with the rules above and
+the movement of the bot: its key adds its acceleration to its speed, up to its highest speed, and its friction on the
+ground turns its speed toward the key while it walks [inferred, as in the Unreal Engine]. One that flies moves along
+where it faces, up and down too [inferred for one without `FlightObeysPitch`]. One that walks stays at the height of its
+spawn point, and the report says so if its waypoints are higher or lower. The round after the first one, when the bot
+has come round from its spawn point, gives the points of the path, one each 1/60 s of the middle of its body. If a round
+from the spawn point takes at least as long as a run, that first round gives them instead, as before.
+- So the bot in Aimbeast follows the curves that it takes in KovaaKs: a bot heads for the first waypoint beyond its reach,
+  so it cuts each corner, and its acceleration rounds the corners further.
+- World Map: its tracer is a ball of radius 64.9 cm that flies with `FlightObeysPitch`, at 810.9 cm/s and 9,731.1 cm/s²,
+  with `WaypointTurnRate` 100,000, so it faces each waypoint at once. Its outline lies upright, with waypoints 101 cm apart.
+  It heads for a waypoint 129.8 cm away, and 389.4 cm away while it climbs steeply, so it cuts the corners of its outline,
+  and those on the way up much more.
+- The report says so if the bot slows below 90% of its speed in a sharp turn, which the path loses, because it has one
+  speed. A bot that does not come round within four times the time of a round, such as one that circles a waypoint that
+  it cannot reach, follows its waypoints instead, and the report says so.
+- A movement to and fro between two waypoints keeps its own conversion above, which does not count the reach, and lets
+  a bot without gravity move up and down as if it flew [later].
+- Waits at waypoints (`BotPauseTimeMin`, `BotPauseTimeMax`) are not read yet, and the report does not mention them [later].
+  64 waypoints in 4 maps of the corpus have one.
+- Back to KovaaKs, the points of the path stay the waypoints, thinned as before: a bot that flies heads its middle for
+  them, and one that walks reaches them on the level within half its reach. KovaaKs then cuts the corners by the bot's
+  reach, twice its radius, or six times it while the bot climbs, so tight curves come back flatter. Waypoints that make
+  up for that are [later]. A bot that flies and is so high that it never reaches a waypoint circles it, and the report
+  does not say so yet [later].
 
 **Courses of bots in turn, such as the Flow Fix Osu sliders.** A rotation brings a hit circle, then a slider, then the
 next circle, one at a time. Each slider is a bot of its own that follows a path of 10 to 50 waypoints. In Flow Fix Osu
@@ -2485,8 +2523,8 @@ Osu courses too, and several bots, as long as each one has its own track.
   follow anyway. A bend of more than 170° is a way back, such as at the end of a slider: it stays, and the layers move
   the way back away from the way there, so that its turn goes through the depth.
 - In a bend, each pad turns a little from the one before. So a bend takes as long as the pads that it spans, and its
-  shape follows the points of the path. Once the track of KovaaKs is simulated (C-051, curves), the points come from
-  that, and the bot rounds each corner as in KovaaKs.
+  shape follows the points of the path. The points come from the round that KovaaKs plays (C-051, curves), so the
+  bot rounds each corner as in KovaaKs.
 - The bot appears a centimetre past the first point of its path along the way that leads there, where it touches the
   first gate and no other, so that this gate fires at once [inferred: the game also fires the overlap of a body that
   appears inside the box].
@@ -2549,7 +2587,8 @@ so the search never makes a track worse.
 (C-041), which is its own choice. A track of World Map with pads every 40 cm needs about 2,700 of them in its middle row.
 Every pad throws whoever touches it, which the rule above keeps away from the track.
 
-**Counts.** 7 scenarios get tracks: World Map with 662 launch pads, of which the farthest lie 360 cm farther away,
+**Counts.** 7 scenarios get tracks: World Map with 619 launch pads along the curves of its round (C-051), of which the
+farthest lie 360 cm farther away,
 TSK 8 Tracking, TSK WHAT THE Tracking, and four TSK Box Tracking scenarios. One more keeps the hops. The Flow Fix Osu
 scenarios need more layers and keep their fallback.
 

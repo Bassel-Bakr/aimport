@@ -41,7 +41,7 @@ A second weapon to choose comes last of all.
 | Points for distance only count the time at full speed (C-050) | 27 |
 | Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |
 | Paths between two waypoints become a movement to and fro that starts at the lower one (C-051) | 14 |
-| Paths round more waypoints become tracks of launch pads, partly farther away, without curves (C-052) | 7 |
+| Paths round more waypoints become tracks of launch pads, partly farther away (C-052) | 7 |
 | Paths round more waypoints become hops along spawn points, 25 times a second (C-051) | 1 |
 | Targets that fly at the player grow in their place instead (C-044) | 28 |
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
@@ -74,6 +74,7 @@ A second weapon to choose comes last of all.
 | A second dash of a bot, because a bot blinks in only one way (C-046) | 5 |
 | Conditions for the points for distance, and points for strafes besides those for distance (C-050) | 12 |
 | Paths of bots that take turns, such as the Flow Fix Osu sliders, and paths that do not come back (C-051) | 4 |
+| Waits at waypoints (C-051) | 4 maps |
 | Another speed of a bot in each direction | 72 |
 
 ## Aimbeast to KovaaKs
