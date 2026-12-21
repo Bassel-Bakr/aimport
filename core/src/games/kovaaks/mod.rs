@@ -16,6 +16,7 @@ mod dashes;
 mod flights;
 pub mod format;
 mod fuses;
+mod gunfire;
 mod kinds;
 mod map;
 mod paths;

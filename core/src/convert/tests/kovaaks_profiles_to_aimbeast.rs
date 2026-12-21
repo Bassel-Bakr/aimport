@@ -3958,16 +3958,16 @@ fn lost_settings_are_reported() {
     }
 }
 
-/// Bots only shoot if they use weapons and have some, and if they may shoot at any angle with the way
-/// to aim that belongs to the weapon. That does not matter otherwise.
+/// Bots only shoot if they aim, use weapons and have some, and if they may shoot at any angle with the
+/// way to aim that belongs to the weapon. A bot that never shoots has no note about that.
 #[test]
 fn only_bots_with_weapons_shoot() {
-    let reason = "bots do not shoot yet";
     let aim = "[Aim Profile]\nName=Aim\n[Aim Profile]\nName=Never\nShootFOV=0\n";
     let armed = |guns| PROFILES.replace("MaxSpeed=500", &format!("WeaponProfileNames={guns}"));
     let never = "true\nAimingProfileNames=Never;Aim";
     for (sections, uses, shoots) in [
         (armed("Gun"), "true", true),
+        (armed("Gun"), "true\nNoAiming=true", false),
         (armed("Gun"), "false", false),
         (armed("Gun"), never, false),
         (armed("Gun;Gun"), never, true),
@@ -3975,14 +3975,100 @@ fn only_bots_with_weapons_shoot() {
     ] {
         let sections = with(&sections, "A", &format!("UseWeapons={uses}"));
         let files = convert("", &format!("{sections}{aim}"));
-        let found = reasons(&files, "[Bot Profile] A").contains(reason);
-        assert_eq!(found, shoots, "{uses}: {}", files.report);
-        let (section, reason) = if shoots {
-            ("[Aim Profile] Aim", reason)
-        } else {
-            ("[Aim Profile] 2 not used", "nothing in the new scenario")
-        };
-        files.assert_section(section, Outcome::NotConverted, reason);
+        files.assert_records("Box - A.bot", &[("CanShoot?", flag(shoots))]);
+        assert!(!reasons(&files, "[Bot Profile] A").contains("shoot"));
+    }
+}
+
+/// Converts a bot with a weapon and a way to aim. The other settings are for the scenario, the bot,
+/// its weapon and its way to aim.
+fn convert_armed([top, bot, weapon, aim]: [&str; 4]) -> Files {
+    let sections = PROFILES.replace("MaxSpeed=500", "WeaponProfileNames=Shots");
+    let bot = format!("UseWeapons=true\nAimingProfileNames=Aim\n{bot}");
+    let sections = with(&sections, "A", &bot);
+    let own = format!("[Weapon Profile]\nName=Shots\n{weapon}\n[Aim Profile]\nName=Aim\n{aim}\n");
+    convert(top, &format!("{sections}{own}"))
+}
+
+/// A way to aim without any error.
+const EXACT: &str = "TrackError=0\nFlickError=0\nMaxError=0";
+
+/// A bot shoots its weapon at the player, with all bullets in one, and always hits if it aims without
+/// an error. Nobody knows how often others hit.
+#[test]
+fn bots_shoot_at_the_player() {
+    let weapon = "DamagePerShot=4\nShotsPerClick=3\nTimeBetweenShots=0.05\nCategory=SemiAuto";
+    let shots = "[Weapon Profile] Shots";
+    for (aim, accuracy, reason) in [
+        (EXACT, 100.0, "each shot hits"),
+        ("AimingStyle=Simple\nTrackError=3", 100.0, "each shot hits"),
+        ("TrackError=3\nFlickError=0\nMaxError=0", 35.0, "a guess"),
+        ("", 35.0, "a guess"),
+    ] {
+        let files = convert_armed(["", "", weapon, aim]);
+        files.assert_records(
+            "Box - Shots.weap",
+            &[
+                ("WeaponCategory", text("FULL AUTO")),
+                ("FireRate", float(1200.0)),
+                ("BulletsPerShot", float(1.0)),
+                ("BodyDamage", float(12.0)),
+                ("Spread", float(0.0)),
+            ],
+        );
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("CanShoot?", flag(true)),
+                ("Weapon", text("Box - Shots")),
+                ("AverageAccuracy", float(accuracy)),
+                ("AverageCritRate", float(0.0)),
+            ],
+        );
+        files.assert_section(shots, Outcome::Approximated, reason);
+    }
+    let late = format!("{EXACT}\nMinReactionTime=0.1\nMaxReactionTime=0.2");
+    let files = convert_armed(["", "", weapon, &late]);
+    files.assert_section(shots, Outcome::Approximated, "without time to react");
+}
+
+/// The shots of a bot matter if they hurt the player, cost points or push a player who can walk.
+/// Without any of that, the bot does not shoot.
+#[test]
+fn only_shots_that_matter_are_converted() {
+    let invincible = "InvinciblePlayer=true";
+    let costs = "InvinciblePlayer=true\nScoreLossPerDamageTaken=1";
+    let push = "DamagePerShot=0\nFlatKnockbackHorizontalMin=300\nFlatKnockbackHorizontal=300";
+    for (top, weapon, matters) in [
+        ("", "DamagePerShot=5", true),
+        ("", "DamagePerShot=0", false),
+        (invincible, "DamagePerShot=5", false),
+        (costs, "DamagePerShot=5", true),
+        (invincible, push, false),
+    ] {
+        let files = convert_armed([top, "", weapon, EXACT]);
+        files.assert_records("Box - A.bot", &[("CanShoot?", flag(matters))]);
+    }
+}
+
+/// Shots that do not go at the body of the player are lost, and so are those that stay with the bot.
+#[test]
+fn shots_beside_the_player_are_reported() {
+    let slow = "Type=Projectile\nDamagePerShot=5\nMuzzleVelocityMin=X=25 Y=0 Z=0\n\
+                MuzzleVelocityMax=X=25 Y=0 Z=0";
+    let above = format!("{EXACT}\nVerticalAimOffset=-1000");
+    for (weapon, aim, reason) in [
+        (
+            "DamagePerShot=5",
+            above.as_str(),
+            "above or below the player",
+        ),
+        (slow, EXACT, "hardly leave it"),
+    ] {
+        let files = convert_armed(["", "", weapon, aim]);
+        files.assert_records("Box - A.bot", &[("CanShoot?", flag(false))]);
+        assert!(reasons(&files, "[Bot Profile] A").contains(reason));
+        files.assert_section("[Aim Profile] Aim", Outcome::NotConverted, reason);
     }
 }
 

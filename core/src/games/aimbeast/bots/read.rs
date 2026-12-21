@@ -200,6 +200,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         dash: None,
         freeze: moves.freeze,
         approach: None,
+        gun: None,
         blast: 0.0,
         scores: factors != [0.0; 3],
     };

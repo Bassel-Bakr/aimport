@@ -26,6 +26,7 @@ use pushes::{Effect, Pushes};
 
 mod blinks;
 mod growth;
+mod gunfire;
 mod hits;
 pub(super) mod knockback;
 mod leaps;
@@ -246,6 +247,9 @@ fn without_helpers<'a>(
         if let Some(freeze) = &bot.value.freeze {
             report.add_value(freeze, None, &[HELPER]);
         }
+        if let Some(gun) = &bot.value.gun {
+            report.add_value(gun, None, &[HELPER]);
+        }
     }
     others
 }
@@ -343,6 +347,9 @@ fn write_bot(
     }
     let dash = bot.value.dash.as_ref();
     records.extend(dash.map_or(Vec::new(), |dash| blinks::records(&dash.value)));
+    if let Some(gun) = &bot.value.gun {
+        records.extend(gunfire::write(gun, parts, report)?);
+    }
     if !bot.value.scores {
         records.extend(SCORE_MULTIPLIERS.map(|name| (name, number(0.0))));
     }
