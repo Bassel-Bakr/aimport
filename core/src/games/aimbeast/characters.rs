@@ -168,7 +168,7 @@ fn write_weapon(
 
 /// Returns the records of a weapon that differ from the table, and adds the
 /// reasons for what is not the same.
-fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+pub(super) fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
     let merged = merged_bullets(weapon);
     let for_each_point = if weapon.aiming.places.is_empty() {
         weapon.bullets / merged

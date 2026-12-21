@@ -644,7 +644,10 @@ fn check_aimbeast_parts(new: &NewScenario) -> Result<BTreeSet<String>, String> {
             needed.extend(weapons.iter().map(|name| format!("{name}.weap")));
         }
         if part.extension == BOT.extension {
-            if names(&object, "Weapon") != [SHIPPED_WEAPON] {
+            let weapons = names(&object, "Weapon");
+            if shoots(&object) {
+                needed.extend(weapons.iter().map(|name| format!("{name}.weap")));
+            } else if weapons != [SHIPPED_WEAPON] {
                 return Err(format!("{} has a weapon", part.file_name()));
             }
             let profiles =
@@ -661,6 +664,14 @@ fn check_aimbeast_parts(new: &NewScenario) -> Result<BTreeSet<String>, String> {
             "the files are {files:?}, but {needed:?} are needed"
         ))
     }
+}
+
+/// Tells whether a bot shoots, which then needs the file of its weapon.
+fn shoots(bot: &SaveObject) -> bool {
+    let mut records = bot.records.iter();
+    records.any(|record| {
+        record.name.to_string() == "CanShoot?" && matches!(record.value, Value::Bool(true))
+    })
 }
 
 /// Returns the texts in a record.

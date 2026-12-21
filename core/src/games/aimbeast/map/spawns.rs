@@ -841,6 +841,7 @@ pub(super) mod tests {
             dash: None,
             freeze: None,
             approach: None,
+            gun: None,
             blast: 0.0,
             scores: true,
         };

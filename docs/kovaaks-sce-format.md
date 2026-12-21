@@ -312,8 +312,8 @@ from its pad centre (confirmed). Meaning of the rest is name-inferred.
   `NoAiming`, `NoDodging`, `SeeThroughWalls`, `Untargetable`, `StandStillUntilHurt`, `DisableScoring`,
   `SpawnGroup` (0..8), `ShowLaser`, `LaserAlpha`, `LaserRgb`/`LaserRGB`, `CharacterProfile`,
   ability usage: `AbilityUseTimer`, `UseAbilityFrequency`, `UseAbilityFreqMinTime`/`MaxTime`.
-  `NoAiming=true` bots never fire at the player (used by target bots in clicking/tracking;
-  name/usage-inferred); `NoDodging=true` freezes movement; `Untargetable=true` only keeps
+  `NoAiming=true` bots never fire (used by target bots in clicking/tracking; read in the code,
+  porting-followup.md, C-056); `NoDodging=true` freezes movement; `Untargetable=true` only keeps
   other bots from choosing the bot as their target (porting-followup.md, C-020); `StandStillUntilHurt`,
   `SeeThroughWalls`, `ShowLaser` name-inferred.
 - Bot Rotation Profile (5 keys): `Name`, `ProfileNames`, `ProfileWeights`, `Randomized` (bool),

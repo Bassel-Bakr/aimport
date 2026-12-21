@@ -7,15 +7,14 @@ use super::flights::{Journey, Means};
 use super::format::{Line, Section};
 use super::fuses::AT_ONCE;
 use super::kinds::{
-    ABILITIES, AIM, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, SPRINT,
-    WEAPON,
+    ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, SPRINT, WEAPON,
 };
 use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
 use super::{
-    HEALTH_STEP, OUT_OF_REACH, aiming, boosts, cooldowns, crouching, dashes, flights, fuses,
-    reactions, rules, sprints,
+    HEALTH_STEP, OUT_OF_REACH, aiming, backfire, boosts, cooldowns, crouching, dashes, flights,
+    fuses, gunfire, reactions, rules, sprints,
 };
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
@@ -53,9 +52,6 @@ const INVERTED: &str = "new bots appear anywhere, not only where the player look
 
 /// Share of its radius that a body keeps away from others in any case.
 const OWN_ROOM: f64 = 1.5;
-
-/// Reason for a bot that uses weapons.
-const SHOOTING: &str = "bots do not shoot yet";
 
 /// Reason for a section of a kind that no known file has.
 const UNKNOWN_SECTION: &str = "this section is not known";
@@ -109,9 +105,9 @@ fn fly(bot: Sourced<Bot>, flight: Sourced<Journey>) -> Sourced<Bot> {
         blast,
         shoots,
     } = flight.value;
-    let is_done =
-        |caveat| caveat == ABILITIES || caveat == GUN_ABILITIES || shoots && caveat == SHOOTING;
+    let is_done = |caveat| caveat == ABILITIES || caveat == GUN_ABILITIES;
     bot.caveats.retain(|caveat| !is_done(*caveat));
+    gunfire::disarm(&mut bot, shoots);
     bot.value.character.regeneration = -bot.value.character.health / approach.time();
     bot.value.approach = Some(approach);
     bot.value.blast = blast;
@@ -305,8 +301,13 @@ impl<'a> Profiles<'a> {
         })
     }
 
-    /// Reads a weapon of a player with these settings.
-    fn weapon(&self, name: &str, named_by: &[String], player: &Settings) -> Sourced<Weapon> {
+    /// Reads a weapon of a character with these settings.
+    pub(super) fn weapon(
+        &self,
+        name: &str,
+        named_by: &[String],
+        player: &Settings,
+    ) -> Sourced<Weapon> {
         let found = self.find(&WEAPON, name, named_by);
         let profile = &found.value;
         let is_projectile = profile.text("Type").eq_ignore_ascii_case("Projectile");
@@ -424,9 +425,11 @@ impl<'a> Profiles<'a> {
         for kind in &mut bots.value.kinds {
             let mut bot = self.bot(&kind.name, &named_by, top);
             let others = names.iter().filter(|name| **name != kind.name);
-            if !has_enemies(top, self, &kind.name, others.map(String::as_str)) {
+            let has_enemies = has_enemies(top, self, &kind.name, others.map(String::as_str));
+            if !has_enemies {
                 bot.value.pushes.clear();
             }
+            self.arm(&mut bot, &kind.name, top, has_enemies);
             kind.profile = Some(bot);
         }
         keep_targets(&mut bots.value.kinds);
@@ -506,6 +509,7 @@ impl<'a> Profiles<'a> {
             dash: None,
             freeze: None,
             approach: None,
+            gun: None,
             blast: 0.0,
             scores,
         };
@@ -523,10 +527,7 @@ impl<'a> Profiles<'a> {
         }
         bot.boost = boosts::read(&abilities, profile, &bot, side);
         bot.dash = dashes::read(abilities, profile, &bot);
-        let shoots = self.shoots(profile, &body.value);
-        let heals = shoots && !invincible.value && heals(&body.value);
-        let shooting = shoots.then_some(SHOOTING).into_iter();
-        let shooting = shooting.chain(heals.then_some(HEALING));
+        let heals = !invincible.value && heals(&body.value) && self.shoots(profile, &body.value);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let boost = bot.boost.as_ref().map(|it| &it.sources);
         let dash = bot.dash.as_ref().map(|it| &it.sources);
@@ -549,7 +550,8 @@ impl<'a> Profiles<'a> {
             }
         }
         let bot = bot.with(&teams);
-        caveats.chain(shooting).fold(bot, Sourced::caveat)
+        let caveats = caveats.chain(heals.then_some(HEALING));
+        caveats.fold(bot, Sourced::caveat)
     }
 
     /// Reads the settings of the movement profiles of a bot.
@@ -562,18 +564,22 @@ impl<'a> Profiles<'a> {
         profiles.collect()
     }
 
-    /// Tells whether a bot with this character ever shoots one of its weapons. Each weapon has its own
-    /// way to aim, and a bot only shoots while it aims closer to the player than at the angle of that.
+    /// Tells whether a bot with this character ever shoots one of its weapons.
     fn shoots(&self, bot: &Settings, body: &Settings) -> bool {
-        let ways = bot.text("AimingProfileNames").split(';');
-        let weapons = body.text("WeaponProfileNames").split(';');
-        let weapons = weapons.zip(ways.chain(std::iter::repeat("")));
-        let mut ways = weapons.filter(|(weapon, _)| !weapon.is_empty());
-        bot.flag("UseWeapons")
-            && ways.any(|(_, way)| {
-                let way = AIM.read(self.section(&AIM, way));
-                way.number("ShootFov").is_some_and(|angle| angle > 0.0)
-            })
+        gunfire::read(self, bot, body).is_some()
+    }
+
+    /// Reads what a bot shoots, and adds it to the bot.
+    fn arm(&self, bot: &mut Sourced<Bot>, name: &str, top: &Settings, has_enemies: bool) {
+        let settings = BOT.read(self.section(&BOT, name));
+        let body = self.character(settings.text("CharacterProfile"));
+        let gun = gunfire::read(self, &settings, &body);
+        let foes = gunfire::Foes {
+            player: !is_mate(top, self, name),
+            bots: has_enemies,
+        };
+        let costs_points = top.signed("ScoreLossPerDamageTaken") != 0.0;
+        gunfire::arm(bot, gun, &self.player(top).value, costs_points, foes);
     }
 
     /// Reads the melee abilities of a bot with this character that push others.
@@ -858,6 +864,9 @@ fn used_sections(scenario: &Scenario) -> BTreeSet<String> {
         if let Some(dash) = &bot.value.dash {
             sources.extend_from_slice(&dash.sources);
         }
+        if let Some(gun) = &bot.value.gun {
+            sources.extend_from_slice(&gun.sources);
+        }
     }
     let maps = scenario.geometry.iter().map(|map| &map.value);
     let groups = maps.flat_map(|map| &map.spawn_groups);
@@ -879,7 +888,7 @@ fn losses(scenario: &Scenario) -> Vec<&'static str> {
 
 /// Says why a kind of section is never converted. There is no reason if it is, or if the losses
 /// of the scenario show that it does not need such a section.
-fn left_out_reason(kind: &str, losses: &[&str]) -> Option<&'static str> {
+fn left_out_reason(kind: &str, losses: &[&'static str]) -> Option<&'static str> {
     if [&BOT, &ROTATION, &CHARACTER, &DODGE, &WEAPON]
         .iter()
         .any(|known| known.name == kind)
@@ -887,7 +896,7 @@ fn left_out_reason(kind: &str, losses: &[&str]) -> Option<&'static str> {
         return None;
     }
     let reason = match kind {
-        "Aim Profile" => SHOOTING,
+        "Aim Profile" => return gunfire::loss(losses),
         "Weapon Ability Profile"
         | "Movement Ability Profile"
         | "Melee Ability Profile"
@@ -1388,15 +1397,12 @@ fn explosion_losses(
     let hurts_player = center.max(edge) * number("SelfDamageMultiplier") > 0.0 && !is_invincible;
     let varies = [center, edge] != [number("DamagePerShot"); 2];
     let losses = [
-        (!is_projectile, "its bullets do not explode yet"),
         (
-            is_projectile && !hits,
-            "a shot that misses does not explode at a wall yet, where it would hit bots nearby",
+            !is_projectile,
+            "its bullets do not explode, because only projectiles do",
         ),
-        (
-            is_projectile && hurts_player,
-            "explosions do not hurt the player yet",
-        ),
+        (is_projectile && !hits, backfire::WALL),
+        (is_projectile && hurts_player, backfire::PLAYER),
         (
             is_projectile && hits && varies,
             "explosions do the same damage at any distance",

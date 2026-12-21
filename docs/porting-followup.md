@@ -2724,6 +2724,111 @@ change nothing there, and the helper of 360 Tracking OW2 has no speed. These two
 `EnableQuakeJump` keeps the speed on slopes in jumps, no known scenario has it, and it is reported as lost. Nothing of
 it was tried in the games.
 
+## C-056: Bots that shoot
+
+**KovaaKs [read in the code of 3.9.10, not run].** A bot decides in each frame whether it shoots the weapon in its
+hands (`FUN_1411d7ba0`). It does if all of this holds:
+
+- `UseWeapons` is on, and a slot of its weapons has a weight above 0 (`FUN_1411cb410`).
+- It has a living target of another team, or of none.
+- The angle between its view and the point that it aims at is below `ShootFov`.
+- Its time to react and a delay from `MinShootDelay` to `MaxShootDelay` are over since it saw the target.
+- The spread of the weapon is small enough for the distance.
+
+Only the function that aims calls that one (`FUN_1411c75c0`), and the tick of the bot (`FUN_1411d9410`) leaves that out
+if a flag at +0x42b of the bot is set. That flag is `NoAiming`: the profile has it 0x17 bytes after `UseWeapons`
+(`FUN_14132a110`), which is at +0x414 of the bot. So a bot with `NoAiming` **never shoots**, whatever its weapons are.
+The style `Simple` turns straight to the target in each frame and has no delay and no limit for angle and spread.
+Damage that the player takes costs `ScoreLossPerDamageTaken` even with `InvinciblePlayer` (C-043).
+
+**Aimbeast [read in the bytecode].** With `CanShoot?`, a bot loads `Trainer/Weapons/<Weapon>.weap`. A timer of 60 /
+`FireRate` seconds starts when it appears (`AB_M_BOT.txt` L3955-3969) and shoots each time that a line from the head or
+the middle of the bot reaches the player. There is no time to react, no way to turn and no range.
+
+- **Hits.** The shot goes to the middle of the player. With the chance `AverageAccuracy` it is at most 10 cm off along
+  each axis, else 150 to 300 cm. `AverageCritRate` is the chance that a hit does `HeadDamage`.
+- **Damage.** A shot is one bullet whatever `BulletsPerShot` says, and does its damage once (L56-104). An invincible
+  player takes none, but is pushed.
+- **Projectiles** start with the velocity that leads to the chest of the player, and `Shot By Bot` lets them hurt the
+  player, also by their splash (`AB_Projectile`).
+- **Pushes.** `GroundKnockback` or `AirKnockback` times 100 is added along the shot, for a player on the ground or in
+  the air.
+- **Death.** The player starts again at a random spawn point with full health, or the run ends (`OnPlayerDeath`).
+  Nothing in a scenario takes points away for damage or for a death.
+- `CanShoot?` is off in all 78 installed bots, so no file shows how that plays.
+
+**Conversion.** `kovaaks/gunfire.rs` reads the first weapon that the bot may shoot, and `aimbeast/bots/gunfire.rs` writes
+it into a file of its own. All bullets of a shot become one, and every weapon goes on shooting by itself.
+
+- A bot whose aim profile has no errors (`TrackError`, `FlickError` and `MaxError` are 0) and one with the style
+  `Simple` hit always. For others, the chance is not known without a simulation of the whole aim model, so they
+  get 35%, the number of every installed Aimbeast bot. The report says that this is a guess.
+- `AverageCritRate` is 0, because bots aim at the middle of the player.
+- The report names what else is not the same: no time to react, no points for damage, no range, pushes along the shot.
+
+A bot gets no note and no weapon if its shots change nothing: with `NoAiming`, or if they neither hurt the player, nor
+cost points, nor push a player who can walk. Three kinds of shots stay lost, and the report says so:
+
+- Bots only shoot at the player in Aimbeast. Shots that hurt other bots are lost (10 files, such as 1w1t Race).
+- A bot that aims farther above or below the player than the body reaches (`VerticalAimOffset`) shoots at the ground
+  there. An Aimbeast bot cannot aim beside the player (3 Leapstrafes Control, 2 with a Revolverbot).
+- A projectile of at most 1 m/s hardly leaves the bot (Pole Centering Dodge). The balloons of C-044 have such shots
+  too, but those count as a part of their flight.
+
+**Counts.** The reports of 80 scenarios said that bots do not shoot yet. In 53 of them, all armed bots have `NoAiming`
+and never shoot, and in 6 their shots change nothing for an invincible player. Those have no note any more. In 16, the
+shots are lost for one of the reasons above. In five scenarios, bots shoot now: Aimbeast Arena, D2 SMG Static Pressure
+Tracking, Close Fast Colosseum Robots, Revolving Tracking and its slow version. No other new file changed.
+
+**Limits.** Nothing of this was tried in the game. In "Aimbeast Arena", the only scenario in which shots can kill the
+player, the bot turns with a limited speed in KovaaKs, so the player can outrun its aim. In Aimbeast every shot with a
+free line hits, about 230 damage a second for a player with 500 health. In D2 SMG Static Pressure Tracking and
+Close Fast Colosseum Robots, the player loses points for damage in KovaaKs but none in Aimbeast.
+
+## C-057: Misses that explode at walls
+
+**KovaaKs [read in the code of 3.9.10].** A projectile with `Explosive` explodes at every wall (C-029). The explosion
+hurts everybody within `Radius` whom a wall does not cover, also the player who shot, by the damage at that distance
+times `SelfDamageMultiplier` (`FUN_14122b330`). The "NeverMiss" scenarios use that: `ExplodesOnContactWithEnemy` is off,
+the radius is 100 m, and the damage is far above the health of the player, who has one life (`PlayerMaxLives=1`). So the
+first miss ends the run. In e1se Bardpill, four misses do. In VT 1w4ts Novice S5 Diagonal, each miss costs 5 points
+(`ScoreLossPerDamageTaken`).
+
+**Aimbeast [read in the bytecode].**
+
+- The splash of a shot of the player only looks for bots (`AB_Projectile`, 4294-5770), so an explosion never hurts the
+  player.
+- A shot that touches something that lets no projectile through (the tag that `AllowedTags` names) counts as a miss and
+  then has its splash (5771-5811). Anything else destroys it first (7158-7258), and only the miss counts. Whether
+  blocks of a map have the tag is not known [unresolved], so the report says that nothing explodes at a wall.
+- Shots without a flight have no splash.
+- `EndGameOnMiss?` ends the run once there are `EndGameOnMissCount` misses, and an event takes points away for each
+  miss (C-028).
+
+**Conversion** (`kovaaks/backfire.rs`). A miss counts like the explosion that it causes:
+
+- If the player can die once and the explosions kill the player after some misses, that many misses end the run.
+- Else, if damage costs points, each miss costs the points for the damage of one explosion.
+
+It only does so for a projectile that explodes at walls and not at bots, with the same damage in the middle and at the
+edge, a player who cannot walk, and bots whose places are within `Radius` of the player on average. A player with
+`BlockSelfDamage` cannot die that way, but the damage still costs points (`FUN_14120c3a0`).
+
+**Counts.** 14 files have such weapons of the player. In nine, the first miss ends the run now, among them
+Controlsphere NeverMiss and SHIM 1wall6targets TE NeverMiss Level 4. In e1se Bardpill the fourth one does, and in VT
+1w4ts Novice S5 Diagonal each one costs 5 points. No other new file changed.
+
+**Limits.**
+
+- A miss that no wall stops, or whose wall is farther away than `Radius`, counts too. The report says so.
+- The explosion of a miss would also hurt all bots nearby. That stays lost, but does not matter if the first miss ends
+  the run.
+- In Midair Mix, the rocket explodes near the player who can walk, with less damage at its edge. That stays lost: there is
+  nothing in Aimbeast that hurts the player for it.
+- In 1w2ts NeverMiss, nothing can kill the player, so only the damage to other bots is lost.
+- In 1 wall no bitches, bullets without a flight explode, with 0.001 damage to every bot within 100 m. That stays lost
+  too. Nothing of this was tried in the game.
+
 ## C-058: Details of weapons
 
 What the settings do was read and recorded before; `weapon-details.md` has the evidence.

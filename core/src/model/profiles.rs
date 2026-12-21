@@ -333,6 +333,8 @@ pub struct Bot {
     pub freeze: Option<Sourced<Freeze>>,
     /// Its flight at the player, if it makes one. The bot dies by itself at the end of it.
     pub approach: Option<Approach>,
+    /// How it shoots at the player, if it does and that matters.
+    pub gun: Option<Sourced<Gun>>,
     /// Damage that the player takes when the bot loses its last health by itself.
     pub blast: f64,
     /// Whether the bot gives points.
@@ -791,6 +793,17 @@ impl Held {
             }
         }
     }
+}
+
+/// How a bot shoots at the player whenever it sees him.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Gun {
+    /// What it shoots with. It has no spread and shoots single bullets.
+    pub weapon: Weapon,
+    /// Chance of each shot to hit, if it is known.
+    pub chance: Option<f64>,
+    /// Time from the sight of the player to the first shot.
+    pub delay: Range,
 }
 
 /// A weapon of the player.

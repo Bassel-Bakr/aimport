@@ -11,6 +11,7 @@ use crate::report::Report;
 use format::{Document, Line, Map, decode_text};
 
 mod aiming;
+mod backfire;
 mod boosts;
 mod cooldowns;
 mod crouching;
@@ -18,6 +19,7 @@ mod dashes;
 mod flights;
 pub mod format;
 mod fuses;
+mod gunfire;
 mod kinds;
 mod map;
 mod paths;
