@@ -488,7 +488,7 @@ mod tests {
             };
             let text = write_map(&map).0;
             let read = Map {
-                solids: Layout::read(&format::Map::Json(text.into())).solids,
+                solids: Layout::read(&format::Map::Json(text.into()), 1.0).solids,
                 ..Map::default()
             };
             let [before, after] = [&map, &read].map(Map::obstacles);
@@ -549,7 +549,7 @@ mod tests {
             assert!(text.contains(part), "{part}");
         }
         assert!(!text.replace("\r\n", "").contains(['\r', '\n']));
-        let layout = Layout::read(&format::Map::Json(text.into()));
+        let layout = Layout::read(&format::Map::Json(text.into()), 1.0);
         assert_eq!(layout.solids.len(), 1);
     }
 }

@@ -17,7 +17,7 @@ nothing there. The last column says how many scenarios really play differently w
 | What | Notes | Play differently |
 |---|---|---|
 | Single pushes of a bot without gravity or at hits (C-048), pushes up or down that nothing stands in for 3 | 85 | 10 |
-| Objects in a map that aimport does not know, or whose shape has too many corners | 96 | not counted yet |
+| Objects in a map that aimport does not know, or bodies with more than 32 corners (C-053) | 96 | not counted yet |
 | Bots that shoot | 80 | 28 in which that costs points |
 | Bots that react to the movement or the sight of the player | 89 | about 30 |
 | Weapons: see [weapon-details.md](weapon-details.md) | 282 | about 25 |

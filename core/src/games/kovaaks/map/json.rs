@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::drawings;
 use super::meshes::{LENGTH, is_simplified, parts};
 use super::value::Value;
 use super::{Layout, Path, Place, Teams};
@@ -13,6 +14,9 @@ use crate::settings::parse_signed;
 /// Most corners of a convex body. Finding its sides takes too long if it has
 /// more, and real ones have at most eight.
 pub(super) const MOST_CORNERS: usize = 32;
+
+/// Reason for meshes with more corners than a convex body may have that are not flat.
+const TOO_MANY: &str = "its shape has too many corners";
 
 /// Reason for objects without a place or size.
 const UNUSABLE: &str = "it has no usable position, rotation or size";
@@ -32,8 +36,8 @@ const NO_TARGET: &str = "it does nothing, because the map does not have its targ
 /// Length in centimetres of a spawn volume in each direction.
 pub(in crate::games::kovaaks) const VOLUME: f64 = 200.0;
 
-/// Reads the objects of a map.
-pub(super) fn read(text: &str) -> Layout {
+/// Reads the objects of a map with this scale.
+pub(super) fn read(text: &str, scale: f64) -> Layout {
     let mut layout = Layout::default();
     let Ok(map) = serde_json::from_str::<Value>(text) else {
         layout.add_caveat("the map cannot be read, so nothing of it is kept");
@@ -43,7 +47,7 @@ pub(super) fn read(text: &str) -> Layout {
     for object in map["objects"].items() {
         let name = object["name"].as_str().unwrap_or("object without a name");
         let result = match object["type"].as_str() {
-            Some("brush") => add_brush(object, name, &mut layout),
+            Some("brush") => add_brush(object, name, scale, &mut layout),
             Some("gameObject") if common.is_used(object) => Ok(()),
             Some("gameObject") => add_game_object(object, name, &common, &mut layout),
             Some("prop") if stops_something(object) => Err(UNKNOWN),
@@ -161,8 +165,13 @@ fn placement(object: &Value) -> Option<Placement> {
     })
 }
 
-/// Adds a brush. Its name says what it stops.
-fn add_brush(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'static str> {
+/// Adds a brush in a map with this scale. Its name says what it stops.
+fn add_brush(
+    object: &Value,
+    name: &str,
+    scale: f64,
+    layout: &mut Layout,
+) -> Result<(), &'static str> {
     let surface = match name {
         "Default" => Surface::Wall,
         "FullClip" => Surface::Glass,
@@ -176,7 +185,10 @@ fn add_brush(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'st
     let mesh = object["mesh"].as_str().unwrap_or_default();
     let parts = match &object["procedural"] {
         Value::Null => parts(mesh).ok_or(UNKNOWN)?,
-        sections => vec![cut_cube(sections)?],
+        sections => match cut_cube(sections) {
+            Err(TOO_MANY) => return add_drawing(sections, &placement, scale, surface, layout),
+            part => vec![part?],
+        },
     };
     if is_simplified(mesh) {
         layout.add_caveat("some round shapes are built from simpler ones that differ a little");
@@ -199,7 +211,7 @@ fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
             corners.push(corner);
         }
         if corners.len() > MOST_CORNERS {
-            return Err("its shape has too many corners");
+            return Err(TOO_MANY);
         }
     }
     let (_, high) = bounds(&corners);
@@ -209,6 +221,64 @@ fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
     }
     let corners = corners.iter().map(|corner| *corner * (1.0 / longest));
     Ok(Part::convex(&corners.collect::<Vec<_>>()))
+}
+
+/// Adds a flat mesh with more corners than a convex body may have as a drawing, in a map with this
+/// scale (C-053).
+fn add_drawing(
+    sections: &Value,
+    placement: &Placement,
+    scale: f64,
+    surface: Surface,
+    layout: &mut Layout,
+) -> Result<(), &'static str> {
+    let (corners, triangles) = mesh(sections, placement, scale).ok_or(UNUSABLE)?;
+    let solids = drawings::build(&corners, &triangles, scale, surface).ok_or(TOO_MANY)?;
+    layout.solids.extend(solids);
+    layout.add_caveat(
+        "flat drawings are built from thin boxes, which stick out a little where a line bends",
+    );
+    Ok(())
+}
+
+/// Reads the corners of a mesh where they are in a map with this scale, and its triangles, each with
+/// the indices of its corners. Vertices at the same place are one corner.
+fn mesh(
+    sections: &Value,
+    placement: &Placement,
+    scale: f64,
+) -> Option<(Vec<Point>, Vec<[usize; 3]>)> {
+    let mut corners = Vec::new();
+    let mut known = BTreeMap::new();
+    let mut triangles = Vec::new();
+    for section in sections.items() {
+        let mut index = |vertex: &Value| {
+            let point = vector(&vertex["location"])?;
+            let key = point.axes().map(|it| (it * 1000.0).round() as i64);
+            let place = |point: Point| {
+                let offset = point.scaled(placement.scale) * (scale / LENGTH);
+                placement.position + placement.rotation.apply(offset)
+            };
+            Some(*known.entry(key).or_insert_with(|| {
+                corners.push(place(point));
+                corners.len() - 1
+            }))
+        };
+        let indices = section["vertices"].items().iter().map(&mut index);
+        let indices = indices.collect::<Option<Vec<_>>>()?;
+        triangles.extend(section_triangles(section, &indices)?);
+    }
+    Some((corners, triangles))
+}
+
+/// Reads the triangles of a section of a mesh, with the indices of the corners of its vertices.
+fn section_triangles(section: &Value, indices: &[usize]) -> Option<Vec<[usize; 3]>> {
+    let (order, _) = section["indices"].items().as_chunks::<3>();
+    let triangles = order.iter().map(|[a, b, c]| {
+        let corner = |value: &Value| indices.get(usize::try_from(value.as_u64()?).ok()?).copied();
+        Some([corner(a)?, corner(b)?, corner(c)?])
+    });
+    triangles.collect()
 }
 
 /// Reads how a zone hurts.
@@ -320,7 +390,7 @@ mod tests {
 
     /// Reads a map with one object, which has these fields.
     fn read_object(fields: &str) -> Layout {
-        read(&format!(r#"{{"objects":[{{{fields}}}]}}"#))
+        read(&format!(r#"{{"objects":[{{{fields}}}]}}"#), 1.0)
     }
 
     /// Returns the fields of a brush with some more ones.
@@ -407,6 +477,48 @@ mod tests {
         assert_eq!(top(30.0, 190.0), None);
     }
 
+    /// Returns the procedural mesh of a strip of quads in the plane at x 0, each 10 long and 2
+    /// high, whose corners may be moved out of that plane.
+    fn strip(quads: usize, bend: impl Fn(usize) -> f64) -> String {
+        let ends = (0..=quads).flat_map(|it| [0, 2].map(move |z| (it, z)));
+        let vertices = ends.enumerate().map(|(index, (it, z))| {
+            format!(r#"{{"location":"{}, {}.0, {z}.0"}}"#, bend(index), 10 * it)
+        });
+        let triangles = (0..quads).flat_map(|it| {
+            let a = 2 * it;
+            [a, a + 1, a + 3, a, a + 3, a + 2]
+        });
+        let indices = triangles.map(|it| it.to_string());
+        format!(
+            r#","procedural":[{{"vertices":[{}],"indices":[{}]}}]"#,
+            vertices.collect::<Vec<_>>().join(","),
+            indices.collect::<Vec<_>>().join(",")
+        )
+    }
+
+    /// A flat mesh with more corners than a convex body may have is a drawing of thin boxes, whose
+    /// corners are times the scale of the map. One that is not flat is left out.
+    #[test]
+    fn drawings_are_read() {
+        let flat = brush(
+            "DefaultNoCollision",
+            "100.0, 0.0, 0.0",
+            "1.0, 1.0, 1.0",
+            &strip(17, |_| 0.0),
+        );
+        let layout = read(&format!(r#"{{"objects":[{{{flat}}}]}}"#), 2.0);
+        assert!(layout.left_out.is_empty(), "{:?}", layout.left_out);
+        assert_eq!(layout.solids.len(), 17);
+        assert!(layout.solids.iter().all(|it| it.shape == Shape::Box));
+        let first = &layout.solids[0];
+        assert!((first.position - Point::new(100.0, 10.0, 2.0)).length() < 1e-9);
+        assert_eq!(first.surface, Surface::Scenery);
+        let bent = strip(17, |index| [0.0, 5.0][index % 4 / 2]);
+        let layout = read_object(&brush("Default", "0.0, 0.0, 0.0", "1.0, 1.0, 1.0", &bent));
+        assert!(layout.solids.is_empty());
+        assert_eq!(layout.left_out.keys().next().map(|it| it.1), Some(TOO_MANY));
+    }
+
     /// Returns the fields of an object with some properties, which is 100 cm long at 0.
     fn game_object(name: &str, properties: &str) -> String {
         format!(
@@ -433,7 +545,10 @@ mod tests {
             game_object("Waypoint", r#"{"name":"Name","value":"a"}"#)
                 .replace("\"0.0, 0.0, 0.0\"", "\"0.0, 0.0, 90.0\""),
         ];
-        let layout = read(&format!(r#"{{"objects":[{{{}}}]}}"#, objects.join("},{")));
+        let layout = read(
+            &format!(r#"{{"objects":[{{{}}}]}}"#, objects.join("},{")),
+            1.0,
+        );
         assert!(layout.left_out.is_empty(), "{:?}", layout.left_out);
         let middle = Point::new(50.0, 50.0, 50.0);
         assert!(layout.zones.iter().all(|zone| zone.position == middle));
@@ -479,7 +594,7 @@ mod tests {
             ("1.0.0", Point::new(-190.0, 120.0, 330.0)),
         ] {
             let map = format!(r#"{{"version":"{version}","objects":[{{{zone}}}]}}"#);
-            let found = read(&map).zones[0].position;
+            let found = read(&map, 1.0).zones[0].position;
             assert!((found - middle).length() < 1e-9, "{version}: {found:?}");
         }
     }
@@ -514,9 +629,9 @@ mod tests {
             assert_eq!(left_out.len(), 1, "{fields}");
             assert!(left_out[0].0.1.contains(reason), "{fields}: {left_out:?}");
         }
-        assert_eq!(read("{}"), Layout::default());
-        assert_eq!(read(r#"{"objects":7}"#), Layout::default());
+        assert_eq!(read("{}", 1.0), Layout::default());
+        assert_eq!(read(r#"{"objects":7}"#, 1.0), Layout::default());
         let nested = format!("{}{}", "[".repeat(10_000), "]".repeat(10_000));
-        assert_eq!(read(&nested).caveats.len(), 1);
+        assert_eq!(read(&nested, 1.0).caveats.len(), 1);
     }
 }

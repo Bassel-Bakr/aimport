@@ -15,6 +15,7 @@ use crate::model::{Bots, Sourced};
 use crate::report::Report;
 use crate::settings::{Settings, parse_number, shorten};
 
+mod drawings;
 pub(super) mod json;
 pub(super) mod meshes;
 mod reflex;
@@ -134,10 +135,10 @@ impl Step {
 }
 
 impl Layout {
-    /// Reads a map. One that cannot be read is empty.
-    pub fn read(map: &format::Map) -> Self {
+    /// Reads a map with this scale. One that cannot be read is empty.
+    pub fn read(map: &format::Map, scale: f64) -> Self {
         match map {
-            format::Map::Json(text) => json::read(text),
+            format::Map::Json(text) => json::read(text, scale),
             format::Map::Reflex(text) => reflex::read(text),
         }
     }
@@ -609,7 +610,7 @@ mod tests {
             let layout = json::read(&format!(
                 r#"{{"objects":[{{"type":"gameObject","name":"SpawnVolume","location":"{location}",
                 "rotation":"{roll}, {pitch}, {yaw}","scale":"{scale}"}}]}}"#
-            ));
+            ), 1.0);
             let ends = ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| {
                 let [x, y, z] = row.point(key).axes();
                 (key, format!("X={x} Y={y} Z={z}"))

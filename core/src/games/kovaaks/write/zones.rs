@@ -198,7 +198,7 @@ mod tests {
         let mut reasons = Vec::new();
         let objects = write(zones, frames, &mut reasons);
         let text = json!({"objects": objects, "version": "1.0.0"}).to_string();
-        let layout = Layout::read(&format::Map::Json(text.into()));
+        let layout = Layout::read(&format::Map::Json(text.into()), 1.0);
         (layout.zones, reasons)
     }
 

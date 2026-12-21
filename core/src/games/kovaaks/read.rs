@@ -91,7 +91,8 @@ pub(super) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
         ),
     };
     let mut scenario = source.read(file_name)?;
-    let layout = Layout::read(&document.map);
+    let scale = source.top.number("MapScale").unwrap_or(1.0);
+    let layout = Layout::read(&document.map, scale);
     let map = layout.convert(&source.top, &source.profiles, &scenario.bots.value);
     let paths = layout.paths(&source.top, &source.profiles, &scenario.bots.value);
     scenario.geometry = Some(map);

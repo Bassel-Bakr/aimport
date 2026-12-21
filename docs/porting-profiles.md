@@ -476,7 +476,7 @@ exact shape geometry not extracted]. See §3.4 and §7.
 | `brush` `Dome` (58), `Hemisphere` (22), `QuarterHemisphere` (10) | none (no hemisphere block) | AABB box approximation only | unresolved / lossy |
 | `brush` `WideCapsule` (185), `NarrowCapsule` (8) | none (no capsule block) | AABB box approximation only | unresolved / lossy |
 | `brush` `Pipe` (84), `Pipe90` (19), `Pipe180` (35), `Trim` (84), `Trim90In` (18), `Trim90Out` (36) | none | AABB box approximation only | unresolved / lossy |
-| `brush` with `procedural` custom mesh (15739 items) | none | Could emit `SM_Cube_1x1` fitted to the mesh AABB only; visual shape lost | unresolved / lossy |
+| `brush` with `procedural` custom mesh (15739 items) | convex block (at most 32 corners), or thin `SM_Cube_1x1` boxes and wedges for a flat drawing (`docs/porting-followup.md` C-053) | Bodies with more corners are left out; colours lost | confirmed; lossy |
 | `brush` role `Clip` | `InvisibleWalls` `Invisible_Block` (blocks player, Projectile/Visibility ignore) | Same corner-box formula as Cube; `Invisible_Block` exact bounds are `SM_Cube_1x1` | inferred (collision channels approximated; see §7) |
 | `brush` role `WeaponClip` | none confirmed (no block that blocks only shots while passing players) | Do not use `Invisible_Block` (ignores Projectile); a solid block blocks players too | unresolved / lossy |
 | `brush` role `DefaultNoCollision` | none (no visual-only non-colliding block in catalog) | Dropped or approximated by non-block asset | unresolved / lossy |
@@ -1238,7 +1238,7 @@ all     12     0              0.12/0.73/467.16         0.26/1.09/2.50           
 | Item | Direction affected | Handling in a port | Status / evidence |
 |---|---|---|---|
 | JSON non-`Cube` brush meshes (36 mesh names; ramps, wedges, stairs, cylinders, spheres, tubes, torus, corners, pipes, capsules, pyramids, domes, trims) | KvK -> Aimbeast / Aimbeast -> KvK (Aimbeast shaped blocks have no exact JSON mesh) | Nearest `SM_*` block by shape/name or world-AABB box fit; visuals and sloped collision lost or approximated; JSON non-`Cube` base dims unresolved | confirmed absence of matching mesh; mapping inferred/unresolved |
-| JSON `procedural` custom meshes (15739 items) | KvK -> Aimbeast | Only AABB box approximation; vertex/UV/tangent data lost | confirmed; unresolved |
+| JSON `procedural` custom meshes (15739 items) | KvK -> Aimbeast | Convex blocks up to 32 corners; flat drawings become thin boxes and wedges (C-053); bodies with more corners left out; UV/tangent data lost | confirmed; lossy |
 | Reflex arbitrary convex brushes (6/7/8-vertex, non-box) | Reflex -> Aimbeast | AABB/OBB fit to `SM_*` blocks; non-box slopes and triangular prisms lost | inferred; lossy |
 | Brush roles: `Clip`, `FullClip`, `WeaponClip`, `DefaultNoCollision` | Both | `Clip` -> `Invisible_Block` approximate; `WeaponClip`/`DefaultNoCollision` no equivalent; `FullClip` approximate by solid block or `Invisible_Block` | confirmed roles (`docs/kovaaks-sce-format.md` §5.1); Aimbeast side inferred/unresolved |
 | Visual materials (`materialSets`, JSON procedural UV/tangent, Reflex face flags/material token) | Both | Not representable in `.map` (blocks use built-in mesh materials; no per-instance material field) | confirmed absent in `.map` |

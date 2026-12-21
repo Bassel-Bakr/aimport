@@ -2597,3 +2597,43 @@ read back as a path along the middles of the pads, and the KovaaKs writer writes
 
 **Lost, and in the report.** The bot turns where it touches a pad, at most a frame late. Until the track of KovaaKs is
 simulated, it takes corners as sharp as the points of the path. Nothing of it was tried in the game.
+
+## C-053: Drawings in the editor of KovaaKs
+
+**KovaaKs [confirmed in the files].** A brush can carry its own mesh in `procedural`: sections of vertices, each with
+a `location`, and `indices`, three for each triangle. A vertex at v lies at the place of the brush plus v times
+`MapScale` and the scale of the brush, turned like the brush, in units of the map. Cut cubes show it (their full sides
+are 100 / `MapScale` long), and so does World Map, whose drawing lies around the waypoints that it draws: its middle
+is within 2 units of theirs, and it is about 6% larger in both directions.
+
+960 brushes in 24 installed scenarios have more than 32 corners, more than a convex body may have, and
+all of them stop nothing (`DefaultNoCollision`). 29 of them, in 16 scenarios, are flat: drawings such as the outline
+of World Map, the courses of the two Flow Fix Osu scenarios, and two in each of 13 Flow Fix scenarios. The other 931,
+in 21 Flow Fix scenarios, are bodies with up to 9,560 triangles.
+
+**Conversion.** A mesh with more than 32 corners that all lie within 0.1% of its size from one plane is a drawing.
+- Its triangles pair up across their longest side, as a strip of quads has them: each triangle in turn takes the
+  first free one there, else its next longest side, else it stays alone.
+- A pair becomes one thin box, the smallest rectangle around it in the plane, if that is at most half again as large
+  as the pair. That holds for the pieces of a line, which are nearly rectangles, and never for a pair shaped like a
+  triangle, whose rectangle is twice as large.
+- Other triangles stay as they are: thin flat bodies, which Aimbeast builds from wedges.
+- Boxes and triangles are 1 cm thick, around the plane of the drawing.
+- What stops nothing in KovaaKs becomes a wall in Aimbeast, or is left out where it would stop shots at the bots
+  (C-024). The drawing of World Map lies 447 cm behind the path of its bot, and the deepest layer of its
+  track (C-052) 360 cm, so it stays.
+
+**Counts.** The drawing of World Map takes 1,858 blocks in Aimbeast, 1,277 boxes and 581 wedges, that of the Flow Fix
+Osu Sliders 2,133, and that of the Flow Fix Osu Finger Sliders 6,035, where 2 more would stop shots at the bots and
+are left out. A box of World Map sticks out by about 7 cm in the middle, and by at most about 24 cm, on lines 38 cm
+wide that the player sees from 97 m. Each of these scenarios converts in less than a second.
+
+**Limits.**
+- Aimbeast blocks have one look, without the colours of KovaaKs, so a drawing stands out from a wall behind it only
+  by its depth. That of World Map lies 25 cm in front of its wall. Whether that is enough to see it was not tried in
+  the game.
+- A box sticks out of its pair where a line bends or gets wider, and covers up to half again its area.
+- Each piece is a block of its own, so a drawing can need thousands of them. How many blocks Aimbeast handles well is
+  not known. Joining the boxes of a straight stretch into one [later] would need fewer.
+- Bodies with more than 32 corners stay out, and the report says so: they would need a block for each side [later].
+- Back to KovaaKs, a drawing is boxes and wedges, not one mesh. No map of Aimbeast has a drawing anyway.
