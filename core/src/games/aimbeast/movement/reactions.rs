@@ -37,10 +37,6 @@ const EQUAL: &str = "hits change its direction equally often with each movement 
 /// Reason for a movement profile that a hit ends.
 const NO_CHANGE: &str = "hits do not make it take another movement profile";
 
-/// Reason for a movement profile that depends on the player until a hit.
-const NO_FOLLOWER: &str =
-    "hits do not change its direction, because it does not follow the player's movement here";
-
 /// Reason for a movement profile with which each reaction stops the one before, so that only the
 /// last one turns a bot around.
 const LAST_HIT: &str = "it does not change direction shortly after the last of several hits";
@@ -95,8 +91,7 @@ pub(super) fn loss(pattern: &Pattern, shots: Option<Shots>) -> Option<&'static s
                 && part_that_happens(reaction, swing, f64::INFINITY) > 0.0;
             is_last.then_some(LAST_HIT)
         }
-        Change::Pattern => Some(NO_CHANGE),
-        Change::Unfollow => Some(NO_FOLLOWER),
+        Change::Pattern | Change::Unfollow => Some(NO_CHANGE),
     }
 }
 
@@ -111,7 +106,10 @@ fn turn(pattern: &Pattern) -> Option<(Reaction, Swing)> {
 /// is none if the bot does not move in these directions.
 fn turn_chance(pattern: &Pattern, change: Change, shots: Shots) -> Option<f64> {
     let swing = pattern.turned_swing(change)?;
-    let reaction = pattern.reaction.filter(|it| it.change == change);
+    let turns = |it: &Reaction| {
+        it.change == change || change == Change::Sideways && it.change == Change::Unfollow
+    };
+    let reaction = pattern.reaction.filter(turns);
     Some(reaction.map_or(0.0, |reaction| hit_chance(reaction, swing, shots)))
 }
 

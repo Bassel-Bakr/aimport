@@ -508,9 +508,9 @@ impl Pattern {
     /// it does that and the bot moves there.
     pub fn turned_swing(&self, change: Change) -> Option<Swing> {
         match change {
-            Change::Sideways => self.sideways,
+            Change::Sideways | Change::Unfollow => self.sideways,
             Change::Forward => self.forward,
-            Change::Pattern | Change::Unfollow => None,
+            Change::Pattern => None,
         }
     }
 
@@ -627,7 +627,8 @@ pub enum Change {
     Forward,
     /// It takes another pattern.
     Pattern,
-    /// It stops following the movement of the player, which no pattern does here.
+    /// It turns around between left and right, and takes a pattern that does not follow the movement of
+    /// the player. No pattern does that here.
     Unfollow,
 }
 

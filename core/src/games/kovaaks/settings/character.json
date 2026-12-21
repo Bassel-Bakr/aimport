@@ -72,11 +72,15 @@
     ]
   },
   {
-    "reason": "movement rules of other games are not converted yet",
+    "reason": "the movement rules of another game become a steady acceleration up to the speed that it reaches with them",
     "keys": [
-      ["EnableQuakeMovement", "false"],
-      ["EnableQuakeJump", "false"],
-      ["JumpSkipsFriction", "false"]
+      ["EnableQuakeMovement", "false"]
+    ]
+  },
+  {
+    "reason": "it does not keep its speed when it jumps on a slope",
+    "keys": [
+      ["EnableQuakeJump", "false"]
     ]
   },
   {
@@ -101,6 +105,7 @@
   {
     "keys": [
       ["CrouchInAirRaisesFeet", ""],
+      ["JumpSkipsFriction", "false"],
       ["EnemyBodyColor", ""],
       ["EnemyBodyColorOnHit", ""],
       ["EnemyBodyColorOnLookAt", ""],
