@@ -10,6 +10,7 @@ use crate::report::Report;
 
 use format::{Document, Line, Map, decode_text};
 
+mod aiming;
 mod boosts;
 mod cooldowns;
 mod crouching;

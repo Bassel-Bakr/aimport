@@ -14,6 +14,7 @@ use crate::model::profiles::{Character, Directions, Hitbox, Magazine, Player, We
 use crate::model::{Scenario, Sourced};
 use crate::report::Report;
 
+mod aiming;
 mod read;
 
 use read::PROJECTILE_RADIUS;
@@ -90,12 +91,17 @@ pub(super) fn write(
     if movement.bounces && is_in_air && !is_still(&player.value) {
         reasons.push("walls do not throw an Aimbeast player back");
     }
+    let weapon_in_hand = weapons.first().map(|weapon| &weapon.value);
+    let in_sights = weapon_in_hand.map_or(1.0, |weapon| weapon.aiming.sights.speed);
     let changes = vec![
         ("Health", number(character.health)),
         ("MovSpeed", number(movement.speed)),
-        ("ADSMovSpeed", number(movement.speed)),
+        ("ADSMovSpeed", number(movement.speed * in_sights)),
         ("CrouchMovSpeed", number(movement.crouch_speed)),
-        ("ADSCrouchMovSpeed", number(movement.crouch_speed)),
+        (
+            "ADSCrouchMovSpeed",
+            number(movement.crouch_speed * in_sights),
+        ),
         ("MovAcceleration", number(movement.acceleration)),
         ("JumpVelocity", number(movement.jump_speed)),
         ("AirControl", number(Steering::player_control(movement))),
@@ -134,9 +140,9 @@ pub(super) fn first_weapon(model: &Scenario) -> Option<&Weapon> {
 }
 
 /// Returns how many bullets of a shot become one. Automatic weapons here only
-/// shoot single ones.
+/// shoot single ones, unless each has its own place.
 pub(super) fn merged_bullets(weapon: &Weapon) -> f64 {
-    if weapon.is_automatic {
+    if weapon.is_automatic && weapon.aiming.places.is_empty() {
         weapon.bullets
     } else {
         1.0
@@ -164,6 +170,11 @@ fn write_weapon(
 /// reasons for what is not the same.
 fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
     let merged = merged_bullets(weapon);
+    let for_each_point = if weapon.aiming.places.is_empty() {
+        weapon.bullets / merged
+    } else {
+        1.0
+    };
     if weapon.falloff.is_some() || weapon.reach.is_some() {
         reasons.push("Aimbeast bullets go on forever and do the same damage everywhere");
     }
@@ -179,12 +190,12 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
     let mut records = vec![
         ("WeaponCategory", text(category)),
         ("FireRate", number(MINUTE / interval)),
-        ("BulletsPerShot", number(weapon.bullets / merged)),
+        ("BulletsPerShot", number(for_each_point)),
         ("BodyDamage", number(weapon.damage.body * merged)),
         ("HeadDamage", number(weapon.damage.head * merged)),
     ];
     if let Some(magazine) = weapon.magazine {
-        records.extend(magazine_records(magazine, reasons));
+        records.extend(magazine_records(magazine, weapon.bullets / merged, reasons));
     }
     if let Some(projectile) = weapon.projectile {
         records.extend([
@@ -199,21 +210,28 @@ fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<Named
         ]);
     }
     records.extend(aim_records(weapon));
+    records.extend(aiming::records(weapon, reasons));
     records
 }
 
-/// Returns the records of a magazine. A hit or a kill fills all of it again if its switch is on,
-/// and else puts back a whole number of bullets.
-fn magazine_records(magazine: Magazine, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
-    let shots = magazine.shots.floor().max(1.0);
+/// Returns the records of a magazine for shots with a number of bullets, which all take one round.
+/// A hit or a kill fills all of it again if its switch is on, and else puts back a whole number of
+/// bullets.
+fn magazine_records(
+    magazine: Magazine,
+    bullets: f64,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<NamedValue> {
+    let rounds = magazine.shots.floor().max(1.0) * bullets;
     let mut records = vec![
         ("InfiniteAmmo?", Value::Bool(false)),
-        ("AmmoCount", number(shots)),
+        ("AmmoCount", number(rounds)),
         ("ReloadTime", number(magazine.reload_time)),
     ];
     let refills = [magazine.shots_per_hit, magazine.shots_per_kill];
     for (back, [switch, amount]) in refills.into_iter().zip(REFILLS) {
-        let is_all = back >= shots;
+        let back = back * bullets;
+        let is_all = back >= rounds;
         records.push((switch, Value::Bool(is_all)));
         if back > 0.0 && !is_all {
             records.push((amount, Value::Int(back.round() as i32)));
@@ -233,9 +251,7 @@ fn aim_records(weapon: &Weapon) -> Vec<NamedValue> {
         records.extend([
             ("Spread", spread(weapon.spread.standing)),
             ("SpreadMoving", spread(weapon.spread.moving)),
-            ("SpreadADS", number(1.0)),
             ("SpreadCrouch", number(1.0)),
-            ("SpreadADSCrouch", number(1.0)),
         ]);
     }
     if let Some(recoil) = weapon.recoil {

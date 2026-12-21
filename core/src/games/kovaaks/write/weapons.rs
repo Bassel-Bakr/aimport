@@ -59,6 +59,7 @@ pub(super) fn write(
             knockback_loss(&weapon.value),
             slowdown_loss(&weapon.value, bots, only_headshots),
             refill_loss(&weapon.value, bots, only_headshots),
+            aiming_loss(&weapon.value),
         ];
         let reasons: Vec<_> = losses.into_iter().flatten().collect();
         report.add_value(weapon, Some(show(&WEAPON, &name)), &reasons);
@@ -219,6 +220,13 @@ fn knockback_loss(weapon: &Weapon) -> Option<&'static str> {
     }
     let is_same = hits_only_heads(weapon) || damage.head / damage.body == knockback.head_factor;
     (!is_same).then_some(BY_DAMAGE)
+}
+
+/// Says that the places of bullets or the recoil pattern of a weapon are lost, if it has any.
+fn aiming_loss(weapon: &Weapon) -> Option<&'static str> {
+    let has_places = weapon.aiming.places.iter().any(|place| place.size() > 0.0);
+    let is_lost = has_places || weapon.aiming.pattern.is_some();
+    is_lost.then_some("recoil patterns and places of bullets are not converted yet")
 }
 
 /// Writes a number without a fraction.

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::games::aimbeast::characters::split_knockback;
+use crate::games::aimbeast::format::{StructArray, Tag};
 use crate::model::profiles::{Magazine, Slowdown};
 use crate::model::space::Point;
 
@@ -301,6 +302,96 @@ fn recoil_turns_the_view() {
         ];
         let expected = columns.map(|column| row.number(column));
         compare(&[up, right, up * stays, right * stays], &expected)
+    });
+}
+
+/// Returns the records of a weapon with a pattern whose points are in a cell.
+fn patterned(cell: &str, kind: &'static str) -> Vec<NamedValue> {
+    let points = cell.split(' ').map(turn_of);
+    let points = points.map(|[x, y]| vec![Tag::point([x as f32, y as f32])]);
+    let points = StructArray {
+        name: "RecoilPattern".into(),
+        array_index: 0,
+        struct_name: "Vector2D".into(),
+        guid: [0; 16],
+        elements: points.collect(),
+    };
+    vec![
+        ("RecoilType", text(kind)),
+        ("RecoilPattern", Value::Structs(points)),
+    ]
+}
+
+/// Reads two numbers with a comma between them.
+fn turn_of(cell: &str) -> [f64; 2] {
+    let (first, second) = cell.split_once(',').expect("there are two numbers");
+    [first, second].map(|number| number.parse().expect("it is a number"))
+}
+
+/// The bullets of one shot fly to the same places and take as many rounds.
+#[test]
+fn bullets_fly_to_their_own_places() {
+    Table::read("aimbeast/bullet_places").check(&[], 28, |row| {
+        let pattern = row.text("RecoilPattern");
+        if pattern == "-" || row.is_on("aims") || row.is_on("crouches") {
+            return Finding::NoRule;
+        }
+        let names = ["WeaponCategory", "BulletsPerShot", "EnableRecoil?"];
+        let mut records = row.records(&WEAPON, &names);
+        records.extend(patterned(pattern, "PREDICTIVE (Multishot)"));
+        let weapon = read_weapon(records).value;
+        let places = weapon.aiming.places.iter();
+        let mut found: Vec<_> = places.flat_map(|place| [place.up, place.right]).collect();
+        let is_single = weapon.is_automatic && found.is_empty();
+        let bullets = if is_single { 1.0 } else { weapon.bullets };
+        found.resize(2 * bullets as usize, 0.0);
+        found.push(bullets);
+        let expected = row.text("up,right of each bullet").split(' ');
+        let mut expected: Vec<_> = expected.flat_map(turn_of).collect();
+        expected.push(row.number("used bullets"));
+        compare_within(1e-3, &found, &expected)
+    });
+}
+
+/// Shots in a row turn the view and fly off it in the same way, if every turn ends before the next
+/// shot.
+#[test]
+fn patterns_turn_the_view() {
+    Table::read("aimbeast/recoil_patterns").check(&[], 20, |row| {
+        let interval = 60.0 / row.number("FireRate");
+        let is_whole = 0.2 / row.number("RecoilSpeed") <= interval;
+        let turns = row.text("view up,right").split(' ').map(turn_of);
+        let turns: Vec<_> = turns.collect();
+        let goes_back = turns[1][0] != 1.0;
+        if !is_whole || goes_back {
+            return Finding::NoRule;
+        }
+        let names = ["RecoilLoopRangeStart", "RecoilLoopRangeEnd", "RecoilSpeed"];
+        let mut records = row.records(&WEAPON, &names);
+        let kinds = ["PREDICTIVE", "PREDICTIVE (CSGO)"];
+        let kind = kinds
+            .into_iter()
+            .find(|kind| *kind == row.text("RecoilType"));
+        records.extend(patterned(
+            row.text("RecoilPattern"),
+            kind.expect("the kind is known"),
+        ));
+        records.push(("EnableRecoil?", Value::Bool(true)));
+        let pattern = read_weapon(records).value.aiming.pattern;
+        let pattern = pattern.expect("the weapon has a pattern");
+        let mut index = 0;
+        let [mut up, mut right] = [0.0; 2];
+        let mut found = Vec::new();
+        for _ in &turns {
+            found.extend([up, right].map(|angle| angle * pattern.tracking));
+            up += pattern.kicks[index].up;
+            right += pattern.kicks[index].right;
+            index += 1;
+            if index == pattern.kicks.len() {
+                index = pattern.restart;
+            }
+        }
+        compare_within(2e-3, &found, turns.as_flattened())
     });
 }
 

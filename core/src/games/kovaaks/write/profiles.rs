@@ -5,6 +5,7 @@ use super::map_data::{Body, Frame};
 use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
 use super::{abilities, crouching, format_number, movement, weapons};
+use crate::model::aiming::Aiming;
 use crate::model::map::Path;
 use crate::model::profiles::{
     Bot, Character, Directions, Hitbox, Movement, Pattern, Player, Range, Shape, Spread, Weapon,
@@ -92,6 +93,7 @@ fn plain_player(name: &str) -> Player {
         knockback: None,
         stun: None,
         slowdown: None,
+        aiming: Aiming::default(),
     };
     Player {
         character: Character {

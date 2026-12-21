@@ -210,6 +210,7 @@ fn describe_tag(tag: &Tag, depth: usize, lines: &mut Vec<String>) {
         TagValue::Str(value) => format!("[Str] = {:?}", value.to_string()),
         TagValue::Int(value) => format!("[Int] = {value}"),
         TagValue::Float(value) => format!("[Float] = {value:?}"),
+        TagValue::Point(axes) => format!("[Vector2D] = {axes:?}"),
         TagValue::Vector(axes) => format!("[Vector] = {axes:?}"),
         TagValue::Quat(axes) => format!("[Quat] = {axes:?}"),
         TagValue::Transform(tags) => {

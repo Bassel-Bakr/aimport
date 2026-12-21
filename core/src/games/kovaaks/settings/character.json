@@ -12,6 +12,8 @@
       ["MaxHealth", "300"],
       ["HealthRegenPerSec", "0"],
       ["HealthRegenDelay", "0"],
+      ["HealthRegainedonkill", "0"],
+      ["LifeStealPercent", "0"],
       ["DamageKnockbackFactor", "4"],
       ["MinRespawnDelay", "1"],
       ["MaxRespawnDelay", "5"],
@@ -87,13 +89,6 @@
     "reason": "hits count against the hitbox, not against the model",
     "keys": [
       ["MeshHitDetection", "false"]
-    ]
-  },
-  {
-    "reason": "health for a kill or a hit is not converted yet",
-    "keys": [
-      ["HealthRegainedonkill", "0"],
-      ["LifeStealPercent", "0"]
     ]
   },
   {

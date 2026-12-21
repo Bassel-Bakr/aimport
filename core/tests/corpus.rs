@@ -707,6 +707,7 @@ fn describe_structs(array: &StructArray) -> String {
     let describe = |tag: &Tag| {
         let kind = match &tag.value {
             TagValue::Bool(_) => "Bool".to_owned(),
+            TagValue::Point(_) => "Vector2D".to_owned(),
             TagValue::Vector(_) => "Vector".to_owned(),
             TagValue::Quat(_) => "Quat".to_owned(),
             TagValue::Transform(_) => "Transform".to_owned(),

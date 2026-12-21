@@ -14,8 +14,8 @@ use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
 use super::{
-    HEALTH_STEP, OUT_OF_REACH, boosts, cooldowns, crouching, dashes, flights, fuses, reactions,
-    rules, sprints,
+    HEALTH_STEP, OUT_OF_REACH, aiming, boosts, cooldowns, crouching, dashes, flights, fuses,
+    reactions, rules, sprints,
 };
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
@@ -62,6 +62,9 @@ const UNKNOWN_SECTION: &str = "this section is not known";
 
 /// Reason for melee abilities that hurt or push others, unless they are the pushes of a helper.
 const MELEE_HITS: &str = "its melee hits on others are lost";
+
+/// Reason for a character that hits or kills others to get health back.
+const HEALING: &str = "its hits and kills give it no health back";
 
 /// Reason for abilities of a bot that shoot, unless it only kills itself with them.
 const GUN_ABILITIES: &str = "the shots of its abilities are lost";
@@ -269,8 +272,37 @@ impl<'a> Profiles<'a> {
         let caveat = "nothing keeps other characters away from where the player appears";
         let caveat = keeps_away.then_some(caveat);
         let caveats = caveat.into_iter().chain(has_inverted.then_some(INVERTED));
+        let heals = !invincible.value && heals(profile) && self.is_hurt(top, profile);
+        let caveats = caveats.chain(heals.then_some(HEALING));
         let player = found.map(|_| player).with(&invincible);
         caveats.fold(player, Sourced::caveat)
+    }
+
+    /// Tells whether a player with these settings loses health by itself, or because a bot has a weapon
+    /// or an ability that hurts.
+    fn is_hurt(&self, top: &Settings, player: &Settings) -> bool {
+        let slots = split_names(top.text("AddedBots"));
+        let mut names = slots.into_iter().flat_map(|slot| self.slot(slot));
+        let hurts = |name: String| {
+            let bot = BOT.read(self.section(&BOT, &name));
+            let body = self.character(bot.text("CharacterProfile"));
+            let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
+            let mut abilities =
+                abilities.map(|name| split_extension(name, &["abilmelee", "abilwep"]).1);
+            self.shoots(&bot, &body) || abilities.any(|extension| !extension.is_empty())
+        };
+        player.signed("HealthRegenPerSec") < 0.0 || names.any(hurts)
+    }
+
+    /// Tells whether the shots of a weapon hurt or push somebody. One that the file does not have may
+    /// do so.
+    fn harms(&self, name: &str) -> bool {
+        self.section(&WEAPON, name).is_none_or(|section| {
+            let profile = WEAPON.read(Some(section));
+            let explodes =
+                profile.flag("Explosive") && profile.number("DamageAtCenter") != Some(0.0);
+            weapon_damage(&profile).body > 0.0 || knockback(&profile).is_some() || explodes
+        })
     }
 
     /// Reads a weapon of a player with these settings.
@@ -290,6 +322,11 @@ impl<'a> Profiles<'a> {
         let upright = growths(["SpreadSSH", "SpreadMSH"]);
         let [standing, moving] = angles(&upright);
         let crouched = angles(&growths(["SpreadSCH", "SpreadMCH"]));
+        let in_sights = angles(&growths(["SpreadSSA", "SpreadMSA"]));
+        let spreads =
+            [[standing, moving], in_sights].map(|[standing, moving]| Spread { standing, moving });
+        let aiming = aiming::read(profile, self.section(&WEAPON, name), spreads);
+        let aiming_losses = aiming::losses(profile, &aiming, spreads, |other| self.harms(other));
         let weapon = Weapon {
             name: name.to_owned(),
             damage: weapon_damage(profile),
@@ -307,11 +344,12 @@ impl<'a> Profiles<'a> {
                 }
             }),
             projectile: is_projectile.then(|| projectile(profile)),
-            spread: Spread { standing, moving },
+            spread: spreads[0],
             recoil: has_recoil.then_some(recoil),
             knockback: knockback(profile),
             stun: Some(number("StunDuration")).filter(|time| *time > 0.0),
             slowdown: slowdown(profile),
+            aiming,
         };
         let is_charged = profile.text("Category") == "Charge";
         let grows = upright
@@ -322,7 +360,9 @@ impl<'a> Profiles<'a> {
         let can_walk = player.number("MaxSpeed") != Some(0.0);
         let mut factors = ["AccelSpeedModifier", "MaxSpeedModifier"].into_iter();
         let slows = can_walk && factors.any(|key| !profile.is_default(key));
-        let mut weapon = found.map(|_| weapon);
+        let mut weapon = aiming_losses
+            .into_iter()
+            .fold(found.map(|_| weapon), Sourced::caveat);
         if is_charged {
             weapon = weapon.caveat("it shoots at once instead of charging first");
         }
@@ -483,7 +523,10 @@ impl<'a> Profiles<'a> {
         }
         bot.boost = boosts::read(&abilities, profile, &bot, side);
         bot.dash = dashes::read(abilities, profile, &bot);
-        let shooting = self.shoots(profile, &body.value).then_some(SHOOTING);
+        let shoots = self.shoots(profile, &body.value);
+        let heals = shoots && !invincible.value && heals(&body.value);
+        let shooting = shoots.then_some(SHOOTING).into_iter();
+        let shooting = shooting.chain(heals.then_some(HEALING));
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let boost = bot.boost.as_ref().map(|it| &it.sources);
         let dash = bot.dash.as_ref().map(|it| &it.sources);
@@ -891,6 +934,12 @@ fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
         knockback: profile.number("DamageKnockbackFactor").unwrap_or_default(),
         movement: movement(profile),
     }
+}
+
+/// Tells whether a character gets health back for its hits or kills.
+fn heals(profile: &Settings) -> bool {
+    let mut keys = ["HealthRegainedonkill", "LifeStealPercent"].into_iter();
+    keys.any(|key| !profile.is_default(key))
 }
 
 /// Reads how much of its gain of health a character loses by a hit. Without a delay, hits do not

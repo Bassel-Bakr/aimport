@@ -31,7 +31,11 @@ const NO_GUID: [u8; 16] = [0; 16];
 
 /// Structs that the engine stores as bare numbers instead of fields. No known
 /// file has a list of them that is not empty.
-const BARE_STRUCTS: [&str; 4] = ["Vector2D", "Vector", "Rotator", "Quat"];
+const BARE_STRUCTS: [&str; 3] = ["Vector", "Rotator", "Quat"];
+
+/// The only one of these structs that this codec has lists of. They stand for
+/// points.
+const POINT: &str = "Vector2D";
 
 /// Most structs that may be nested in each other. Known files nest two.
 const MAX_DEPTH: usize = 16;
@@ -270,7 +274,7 @@ pub struct StructArray {
     pub struct_name: FString,
     /// Identifier of the struct type.
     pub guid: [u8; 16],
-    /// Fields of each struct.
+    /// Fields of each struct. A point has none, so it is one [`Tag::point`].
     pub elements: Vec<Vec<Tag>>,
 }
 
@@ -285,6 +289,17 @@ pub struct Tag {
     pub value: TagValue,
 }
 
+impl Tag {
+    /// Builds a point in a list of them, which has no name.
+    pub fn point(axes: [f32; 2]) -> Self {
+        Self {
+            name: FString::from(""),
+            array_index: 0,
+            value: TagValue::Point(axes),
+        }
+    }
+}
+
 /// Value of a struct field. The file states its type.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TagValue {
@@ -296,6 +311,8 @@ pub enum TagValue {
     Int(i32),
     /// Decimal number.
     Float(f32),
+    /// X and Y.
+    Point([f32; 2]),
     /// X, Y and Z.
     Vector([f32; 3]),
     /// A rotation as X, Y, Z and W.
@@ -691,8 +708,12 @@ impl<'a> Reader<'a> {
         let guid = self.array()?;
         self.no_property_guid()?;
         let mut body = self.region(size)?;
+        let are_points = struct_name.known_name() == POINT;
         let elements = (0..count)
-            .map(|_| body.tags(depth))
+            .map(|_| match are_points {
+                true => Ok(vec![Tag::point(body.numbers()?)]),
+                false => body.tags(depth),
+            })
             .collect::<Result<_, _>>()?;
         body.finish()?;
         Ok(StructArray {
@@ -735,6 +756,7 @@ impl<'a> Reader<'a> {
             ("IntProperty", _) => TagValue::Int(body.i32()?),
             ("FloatProperty", _) => TagValue::Float(body.f32()?),
             ("ArrayProperty", STRUCT_TYPE) => TagValue::Structs(body.struct_array(depth)?),
+            (STRUCT_TYPE, POINT) if has_no_guid => TagValue::Point(body.numbers()?),
             (STRUCT_TYPE, "Vector") if has_no_guid => TagValue::Vector(body.numbers()?),
             (STRUCT_TYPE, "Quat") if has_no_guid => TagValue::Quat(body.numbers()?),
             (STRUCT_TYPE, "Transform") if has_no_guid => TagValue::Transform(body.tags(depth)?),
@@ -912,7 +934,12 @@ impl Writer {
         self.put([0]);
         let start = self.0.len();
         let mut elements = array.elements.iter();
-        elements.try_for_each(|element| self.tags(element))?;
+        if array.struct_name.known_name() == POINT {
+            let mut points = elements.flatten();
+            points.try_for_each(|point| self.tag_value(&point.value))?;
+        } else {
+            elements.try_for_each(|element| self.tags(element))?;
+        }
         self.fill_size(size, start)
     }
 
@@ -954,7 +981,10 @@ impl Writer {
             TagValue::Str(_) => "StrProperty",
             TagValue::Int(_) => "IntProperty",
             TagValue::Float(_) => "FloatProperty",
-            TagValue::Vector(_) | TagValue::Quat(_) | TagValue::Transform(_) => STRUCT_TYPE,
+            TagValue::Point(_)
+            | TagValue::Vector(_)
+            | TagValue::Quat(_)
+            | TagValue::Transform(_) => STRUCT_TYPE,
             TagValue::Structs(_) => "ArrayProperty",
             TagValue::Opaque { type_name, .. } => return self.string(type_name),
         })
@@ -964,6 +994,7 @@ impl Writer {
     fn type_header(&mut self, value: &TagValue) -> Result<(), Problem> {
         match value {
             TagValue::Bool(value) => self.put([u8::from(*value)]),
+            TagValue::Point(_) => self.engine_struct(POINT)?,
             TagValue::Vector(_) => self.engine_struct("Vector")?,
             TagValue::Quat(_) => self.engine_struct("Quat")?,
             TagValue::Transform(_) => self.engine_struct("Transform")?,
@@ -981,6 +1012,7 @@ impl Writer {
             TagValue::Str(value) => self.string(value)?,
             TagValue::Int(value) => self.put(value.to_le_bytes()),
             TagValue::Float(value) => self.put(value.to_le_bytes()),
+            TagValue::Point(axes) => self.numbers(axes),
             TagValue::Vector(axes) => self.numbers(axes),
             TagValue::Quat(axes) => self.numbers(axes),
             TagValue::Transform(tags) => self.tags(tags)?,
@@ -1366,11 +1398,45 @@ mod tests {
         assert_eq!(spaced, renamed);
     }
 
-    /// Structs without fields can only be in empty lists.
+    /// A list of points has two numbers for each, and nothing else after its header.
+    #[test]
+    fn points_have_no_fields() {
+        let points = |points: &[[f32; 2]]| {
+            let points = StructArray {
+                struct_name: "Vector2D".into(),
+                guid: NO_GUID,
+                ..structs(
+                    "RecoilPattern",
+                    points.iter().map(|it| vec![Tag::point(*it)]).collect(),
+                )
+            };
+            object(
+                &WEAPON,
+                vec![record("RecoilPattern", Value::Structs(points))],
+            )
+        };
+        let [empty, filled] = [&[][..], &[[0.0, 1.5], [-2.0, 3.0]]].map(points);
+        let payloads = [&empty, &filled].map(encode);
+        assert_eq!(payloads[1].len(), payloads[0].len() + 16);
+        let numbers: Vec<_> = [0.0_f32, 1.5, -2.0, 3.0]
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect();
+        let has_numbers = payloads[1].windows(16).any(|bytes| bytes == numbers);
+        assert!(has_numbers);
+        for (payload, file) in payloads.iter().zip([empty, filled]) {
+            assert_eq!(SaveObject::decode(payload, &WEAPON), Ok(file));
+        }
+        for end in 0..payloads[1].len() {
+            assert!(SaveObject::decode(&payloads[1][..end], &WEAPON).is_err());
+        }
+    }
+
+    /// Other structs without fields can only be in empty lists.
     #[test]
     fn bare_structs_are_a_problem() {
         let pattern = |elements| StructArray {
-            struct_name: "Vector2D".into(),
+            struct_name: "Vector".into(),
             ..structs("RecoilPattern", elements)
         };
         let weapon = |elements| {
@@ -1381,7 +1447,7 @@ mod tests {
         assert_eq!(SaveObject::decode(&encode(&empty), &WEAPON), Ok(empty));
         let payload = encode(&weapon(vec![Vec::new()]));
         let problem = SaveObject::decode(&payload, &WEAPON).expect_err("it has a struct");
-        let message = "lists of Vector2D structs are not supported";
+        let message = "lists of Vector structs are not supported";
         assert_eq!(problem.message, message);
     }
 

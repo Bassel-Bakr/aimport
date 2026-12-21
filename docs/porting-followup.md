@@ -2724,6 +2724,101 @@ change nothing there, and the helper of 360 Tracking OW2 has no speed. These two
 `EnableQuakeJump` keeps the speed on slopes in jumps, no known scenario has it, and it is reported as lost. Nothing of
 it was tried in the games.
 
+## C-058: Details of weapons
+
+What the settings do was read and recorded before; `weapon-details.md` has the evidence.
+
+**Ammunition [recorded].** Every bullet of a shot takes one round in Aimbeast, but a shot of KovaaKs takes
+`AmmoPerShot` for all of its bullets. So `AmmoCount` and the bullets that a kill puts back are shots times the bullets
+that a shot has in the new file, and a magazine is read back as `AmmoCount` divided by `BulletsPerShot`. An
+automatic weapon, whose bullets become one, needs one round for each shot.
+
+**Bullets of one shot.** With `UsePerBulletSpread`, bullet i flies `PBSi=radius,angle` off the crosshair, which is
+radius × sin(angle) up and radius × cos(angle) to the right. If any of them is not at the crosshair, the weapon gets
+`EnableRecoil?` and `RecoilType = "PREDICTIVE (Multishot)"` with one point of `RecoilPattern` for each bullet, at
+500 × tan(angle) with X to the right and Y up, and `BulletsPerShot = 1`. Automatic weapons shoot all of these bullets
+too, so nothing becomes one bullet there.
+- The first point is always the crosshair, so the bullets are sorted by their distance from it. If none is in the
+  middle, the first one flies there instead of to its place, and the report says so.
+- The spread and the random recoil of the weapon still apply, as in KovaaKs.
+- Without a bullet off the crosshair, `UsePerBulletSpread` does nothing and has no line in the report.
+
+**Recoil patterns.** With `UsePerShotRecoil`, each shot adds its entry `PSRi=up,right`. `RecoilPattern` then has the
+sums of the entries, from (0, 0) on, at 40 units for each degree with X to the right and Y **down**.
+- KovaaKs turns the view by `PSRViewRecoilTracking` of the recoil and lets the bullets fly by all of it. Below 0.75 the
+  type is `PREDICTIVE (CSGO)` with half of each sum, because there the bullets fly by the turn of the view once more, so
+  they hit the same places and the view turns by half of the recoil. From 0.75 on it is `PREDICTIVE`, where both turn
+  by all of it. The report says so unless the share is exactly 0.5 or 1.
+- `RecoilLoopRangeStart` = `PSRLoopStartIndex` + 2 and `RecoilLoopRangeEnd` = entries + 1.
+- `RecoilSpeed` = 0.2 / time, with the time `PSRTimeToPeak`, but at most 0.9 of the time between two shots, because the
+  next shot drops what is left of a turn.
+- With `PSRAutoReset`, the way back takes the largest recoil / `PSRResetDegreesPerSec`: that of one entry if the view
+  is back before the next shot, else that of all entries together. It starts at once in the first case. In the second
+  one, it waits until 1.1 of the time between two shots is over, so that it never starts while the button is held.
+- `PSRCrouchScale` and `PSRADSScale` become `RecoilScaleCrouch` and `RecoilScaleADS`, and their product
+  `RecoilScaleADSCrouch`.
+- A weapon with a pattern has no random recoil in Aimbeast. Whether KovaaKs adds both is not known; the report has a
+  line if the source has both.
+
+**Sights.** Aimbeast's player can always aim down the sights, and the player's own settings decide about the zoom. A
+weapon with `CanAimDownSight` gives `ADSMovSpeed` and `ADSCrouchMovSpeed` the factor `ADSMoveFactor`, and
+`RecoilScaleADS` the factor `RecoilADSScale`. `SpreadADS` is one factor for standing and moving in Aimbeast, but KovaaKs
+has a spread of its own for each (`SpreadSSA`, `SpreadMSA`). So it is the share of the spread while moving, or while
+standing without one, and the report says so if that is not right for both. Without such a difference
+`CanAimDownSight` has no line.
+
+**No lines for what does nothing.**
+- `ADSShoot` without `CanAimDownSight`, and second weapons that neither hurt nor push anybody, such as the "Effect
+  Helper" of 13 tracking scenarios, which only shows something.
+- Aim assistance that shooting does not start, or that has no strength, speed, angle or direction: it only starts with
+  `AAMode=1`. Everything else needs the key for it, which works with nearly every weapon.
+
+**Impossible [read in the code].**
+- `Pierces`: Aimbeast's `Fire` follows each bullet with one `LineTraceSingle` and hits what that finds first. No setting
+  changes it.
+- Projectiles that bounce or home in: a weapon of Aimbeast has the speed, gravity, size and explosion of its
+  projectiles and nothing else (`schema.rs`).
+
+**File format.** A list of `Vector2D` is stored as the header of every list of structs and then two 32-bit numbers for
+each point, without names. This is how Unreal Engine 4 stores such structs. **[inferred]** No known file has a filled
+list, so that Aimbeast accepts it was not seen. If it did not, the 8 scenarios with patterns and the 14 with places
+would have a weapon that shoots straight at best.
+
+**Counts.** 11 scenarios have 8 bullets on a ring of 0.5° and 2 in the middle, 2 a ring of 0.7°, 1 a ring of 0.12°. 8
+have a recoil pattern. 2 players get slower in the sights (Surge Tags 0.66, Valorant 360 botmap 0.8); that of
+Windowmaker cannot walk at all.
+
+**Limits.**
+- The pattern of an automatic weapon starts again as soon as the view goes back. In KovaaKs it only does so once the
+  button is released. This differs for weapons with more time between two shots than a turn takes, if the player holds
+  the button, and the report says so.
+- The view goes back in a fixed time instead of at a fixed speed.
+- aimport reads places and patterns back from Aimbeast files, but does not write them for KovaaKs [later]. The report
+  says so.
+
+**Tests.** `bullet_places.tsv` and `recoil_patterns.tsv` were recorded from the game's own code. The places that aimport
+reads agree in all 40 rows without aiming and crouching, and the turns in all 16 rows in which a turn ends before the
+next shot and the view does not go back in between.
+
+## C-059: Health for a hit or a kill
+
+**KovaaKs.** `HealthRegainedonkill` gives a character health for each kill, and `LifeStealPercent` a share of the damage
+of its hits [inferred from the names and values: up to 500, and up to 100].
+
+**Aimbeast [read in the code].** Only four things write the player's `Health` in `AB_C_Trainer`: damage takes some of
+it, and loading the character, a new run and a new life at a spawn point set all of it. A weapon and a character have no
+setting for it, and none of the events of a scenario or a bot changes the player's health. The `Lifesteal Multiplier` of
+Aimbeast belongs to its arena mode, which has files of its own. So this is **impossible**, and the report says that the
+player gets no health back.
+
+**No line** where it does nothing: for a character that is invincible, for a bot that does not shoot, and for a player
+whose health does not go down by itself and whom no bot can hurt, because none shoots or has an ability that shoots or
+hits. A player whose own explosions hurt has no line either, because the report already says that this damage is lost.
+
+**Counts.** 9 scenarios have the settings, and only one keeps lines: "Aimbeast Arena", with 500 for a kill and 75% for
+the player and a bot that shoots. The player of "eth Triflick Speed" is invincible. In the other 7 (4 "Balanced Strafes",
+"Humanoid Strafe Flat", "Close Tappy Strafes Easy" and "Glider GOATED Easy") no bot can hurt the player.
+
 ## C-063: Aimbeast bots that would appear inside a block
 
 **Aimbeast [read in the code].** `SpawnCollisionHandling` goes to `AdvancedActorTeleport` as the engine's rule for a body

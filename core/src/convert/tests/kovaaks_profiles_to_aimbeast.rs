@@ -11,6 +11,8 @@ use crate::games::{FileName, Game, find_nothing};
 use crate::model::Scenario;
 use crate::model::profiles::{Change, Held, Range};
 
+mod weapon_details;
+
 /// Settings of every scenario here.
 const TOP: &str = "Name=Box\nPlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
 
@@ -309,6 +311,43 @@ fn health_is_converted() {
     let files = convert("InvincibleBots=true\nInvinciblePlayer=true", PROFILES);
     files.assert_records("Box - A.bot", &[("Invincible?", flag(true))]);
     files.assert_records("Box - Me.char", &[("Invincible?", flag(true))]);
+}
+
+/// Nobody gets health back for a hit or a kill. The report only says so if a character can lose some
+/// and, for a bot, if it hits anybody.
+#[test]
+fn health_for_hits_and_kills_is_reported() {
+    let reason = "give it no health back";
+    let aim = "[Aim Profile]\nName=Aim\n";
+    let armed = "MaxSpeed=500\nWeaponProfileNames=Gun\nLifeStealPercent=50";
+    let armed = PROFILES.replace("MaxSpeed=500", armed);
+    let melee = "MaxSpeed=500\nAbilityProfileNames=Fist.abilmelee";
+    let melee = PROFILES.replace("MaxSpeed=500", melee);
+    for (settings, sections, bot, player) in [
+        ("", with(&armed, "A", "UseWeapons=true"), true, true),
+        (
+            "InvinciblePlayer=true",
+            with(&armed, "A", "UseWeapons=true"),
+            true,
+            false,
+        ),
+        ("", armed, false, false),
+        ("", melee, false, true),
+        (
+            "",
+            with(PROFILES, "Me", "HealthRegenPerSec=-1"),
+            false,
+            true,
+        ),
+        ("", PROFILES.to_owned(), false, false),
+    ] {
+        let sections = with(&sections, "Me", "HealthRegainedonkill=100");
+        let files = convert(settings, &format!("{sections}{aim}"));
+        for (section, expected) in [("[Bot Profile] A", bot), ("[Character Profile] Me", player)] {
+            let found = reasons(&files, section).contains(reason);
+            assert_eq!(found, expected, "{section}: {}", files.report);
+        }
+    }
 }
 
 /// Each hit stops the health gain of an Aimbeast bot for a time. The report only says so if a bot
@@ -2818,6 +2857,21 @@ fn magazines_are_converted() {
     files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
     let files = convert_with("Gun", "MagazineMax=30\nAmmoPerShot=0");
     files.assert_records("Box - Gun.weap", &[("InfiniteAmmo?", flag(true))]);
+}
+
+/// Every bullet of a shot takes one round, unless they become one bullet.
+#[test]
+fn magazines_have_a_round_for_each_bullet() {
+    let magazine = "ShotsPerClick=10\nMagazineMax=6\nAmmoPerShot=2\nAmmoReloadedOnKill=2";
+    for (category, rounds, back) in [("SemiAuto", 30.0, 10), ("FullyAuto", 3.0, 1)] {
+        let files = convert_with("Gun", &format!("Category={category}\n{magazine}"));
+        let expected = [
+            ("AmmoCount", float(rounds)),
+            ("RefillAmmoOnKill?", flag(false)),
+            ("RefillAmmoOnKillAmount", Value::Int(back)),
+        ];
+        files.assert_records("Box - Gun.weap", &expected);
+    }
 }
 
 /// Projectiles keep their size, speed, weight and explosion.

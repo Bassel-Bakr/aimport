@@ -12,6 +12,8 @@ use crate::model::profiles::{
 };
 use crate::model::{HitDamage, Sourced};
 
+mod aiming;
+
 /// Radius of every player.
 pub(in crate::games::aimbeast) const PLAYER_RADIUS: f64 = 26.0;
 
@@ -134,7 +136,15 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
     if !["FULL AUTO", "SEMI AUTO"].contains(&category.as_str()) {
         caveats.push("it does not shoot several times for a click yet");
     }
-    let magazine = (!profile.flag("InfiniteAmmo?")).then(|| magazine(profile));
+    let is_automatic = category == "FULL AUTO";
+    let bullets = profile.number("BulletsPerShot").round().max(1.0);
+    let rounds = if is_automatic { 1.0 } else { bullets };
+    let aiming = aiming::read(profile, rounds);
+    let (bullets, rounds) = match aiming.places.len() {
+        0 => (bullets, rounds),
+        places => (places as f64, places as f64),
+    };
+    let magazine = (!profile.flag("InfiniteAmmo?")).then(|| magazine(profile, rounds));
     let reload = reload_time(profile);
     if magazine.is_some() && reload.min != reload.max {
         caveats.push("it takes another time to reload each time in Aimbeast");
@@ -144,7 +154,8 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         moving: profile.number("SpreadMoving") / SPREAD_PER_DEGREE,
     };
     caveats.extend(spread_caveat(profile, stances));
-    let recoil = profile.flag("EnableRecoil?").then(|| recoil(profile));
+    let has_recoil = profile.flag("EnableRecoil?") && aiming.pattern.is_none();
+    let recoil = has_recoil.then(|| recoil(profile));
     let knockback = knockback(profile);
     let is_explosive = is_projectile && profile.number("ProjectileSplashRange") > 0.0;
     if is_explosive && knockback.is_some() && profile.flag("ProjectileScaleKnockbackForce?") {
@@ -161,9 +172,9 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         },
         falloff: None,
         reach: None,
-        bullets: profile.number("BulletsPerShot").round().max(1.0),
+        bullets,
         shot_interval: MINUTE / profile.number("FireRate").max(1.0),
-        is_automatic: category == "FULL AUTO",
+        is_automatic,
         magazine,
         projectile: is_projectile.then(|| Projectile {
             speed: profile.number("ProjectileVelocity"),
@@ -176,6 +187,7 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         knockback,
         stun: None,
         slowdown: slowdown(profile),
+        aiming,
     };
     profile.sourced(weapon, caveats)
 }
@@ -237,14 +249,15 @@ fn spread_caveat(profile: &Profile, stances: Stances) -> Option<&'static str> {
         .then_some("its spread does not change while aiming down sights or crouching yet")
 }
 
-/// Reads the magazine. A hit or a kill may fill all of it again, or put back some bullets.
-fn magazine(profile: &Profile) -> Magazine {
-    let shots = profile.number("AmmoCount").round().max(1.0);
+/// Reads the magazine of a weapon whose shots take a number of rounds. A hit or a kill may fill all
+/// of it again, or put back some bullets.
+fn magazine(profile: &Profile, rounds: f64) -> Magazine {
+    let shots = (profile.number("AmmoCount") / rounds).round().max(1.0);
     let [shots_per_hit, shots_per_kill] = REFILLS.map(|[switch, amount]| {
         if profile.flag(switch) {
             shots
         } else {
-            profile.number(amount)
+            profile.number(amount) / rounds
         }
     });
     Magazine {

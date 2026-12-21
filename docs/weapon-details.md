@@ -1,7 +1,7 @@
 # Weapon details: findings for later
 
-Research of 2026-12-20 for the part of the weapons that aimport does not convert yet. Nothing of it is built. It was
-put aside because only about 25 of 1,887 scenarios play differently without it. "Read" means read in the decompiled
+Research of 2026-12-20 for a part of the weapons. Since 2026-12-21, aimport converts it from KovaaKs to Aimbeast except
+for second weapons (`porting-followup.md`, C-058). Only about 25 of 1,887 scenarios play differently without it. "Read" means read in the decompiled
 code, "recorded" means calculated by the game's own code.
 
 ## What really matters

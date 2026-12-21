@@ -8,6 +8,7 @@
 //! All times are in real seconds, whatever the time scale is, except for those
 //! in [`profiles`].
 
+pub mod aiming;
 pub mod map;
 pub mod mesh;
 pub mod profiles;
