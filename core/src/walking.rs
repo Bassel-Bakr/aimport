@@ -10,6 +10,7 @@ use crate::heights::FASTEST_FALL;
 use crate::heights::dice::Dice;
 use crate::model::map::{GRAVITY, Outline};
 use crate::model::profiles::{Half, Held, Jumps, Movement, Range, Start, Swing};
+use crate::model::space::{Point, Rotation};
 
 /// How far a bot moves until what is near it is collected again.
 pub const STRIDE: f64 = 300.0;
@@ -456,6 +457,12 @@ pub fn way_to(outline: &Outline, from: [f64; 2], way: [f64; 2]) -> f64 {
 /// Returns how far a way leads in a direction of length 1.
 pub fn dot(way: [f64; 2], direction: [f64; 2]) -> f64 {
     way[0] * direction[0] + way[1] * direction[1]
+}
+
+/// Returns the level directions ahead and to the right of somebody who is turned like this.
+pub fn facing(rotation: Rotation) -> [[f64; 2]; 2] {
+    let ahead = rotation.apply(Point::new(1.0, 0.0, 0.0));
+    directions([ahead.x, ahead.y].map(|part| part * STRIDE), [0.0; 2])
 }
 
 /// Returns where the player is, seen from a place, and where the right is then.

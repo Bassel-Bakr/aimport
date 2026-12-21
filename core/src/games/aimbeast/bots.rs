@@ -335,6 +335,7 @@ fn write_bot(
         reasons.push("hits on the body count too, because not all bots ignore them");
     }
     records.extend(health_records(character));
+    records.push(("LockRotationOnSpawn?", Value::Bool(bot.value.keeps_view)));
     reasons.extend(gain_loss(character, influences.can_hurt));
     records.extend(physics_records(
         &character.movement,

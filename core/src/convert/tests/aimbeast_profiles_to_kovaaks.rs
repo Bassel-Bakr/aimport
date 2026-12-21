@@ -1610,6 +1610,19 @@ fn waiting_is_converted() {
     }
 }
 
+/// A bot that keeps the view of its spawn point does not aim in KovaaKs.
+#[test]
+fn bots_that_keep_their_view_do_not_aim() {
+    for (keeps_view, expected) in [(true, "true"), (false, "false")] {
+        let bot = change(
+            moving(&["Slow"]),
+            &[("LockRotationOnSpawn?", flag(keeps_view))],
+        );
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", Vec::new())]);
+        new.assert_profile("Bot", "A", &[("NoAiming", expected)]);
+    }
+}
+
 /// An event that gives a bot its own speed when it appears changes nothing in KovaaKs, where a bot
 /// always has that.
 #[test]

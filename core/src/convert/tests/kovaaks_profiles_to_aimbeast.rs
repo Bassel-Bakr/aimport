@@ -1060,6 +1060,15 @@ fn useless_crouching_changes_nothing() {
     }
 }
 
+/// A bot that does not aim always looks the way of its spawn point.
+#[test]
+fn bots_without_aim_keep_their_view() {
+    for (key, is_kept) in [("NoAiming=true", true), ("NoAiming=false", false)] {
+        let files = convert("", &with(PROFILES, "A", key));
+        files.assert_records("Box - A.bot", &[("LockRotationOnSpawn?", flag(is_kept))]);
+    }
+}
+
 /// A bot that cannot crouch as it should always has the mean of its speeds. Crouching would start
 /// one that waits, only capsules do it, and none does it in turns with jumping.
 #[test]

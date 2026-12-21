@@ -579,7 +579,7 @@ then cut to length 1, and `SetMoveSpeed` uses F and R from before that. So B nev
 speed. It only turns diagonals: forward to sideways is B to 1.
 
 **What is forward for a bot.** The yaw of its own aim [confirmed], so the direction to the player
-only as far as it aims well. A bot with `NoAiming` probably keeps the yaw of its spawn [inferred].
+only as far as it aims well. A bot with `NoAiming` keeps the yaw of its spawn (C-071).
 
 **How a bot chooses F and R [confirmed]** (`FUN_1411d9b10`). F is 1 if it is farther away than
 `MaxTargetDistance`, and -1 if it is nearer than `MinTargetDistance`. Otherwise it is the
@@ -3202,3 +3202,24 @@ frames a second for a minute, keep the player at 872 to 983 cm/s, 965 on average
 
 **Limits.** The speed changes less than in KovaaKs. A body in Aimbeast is wider, so it glides 19 cm nearer to the bots. The
 user also fell off the map a few times before this change, probably at the slope at the start [inferred].
+
+## C-071: Bots that do not look at the player
+
+**KovaaKs [read in the code].** The directions of a bot follow the yaw of its own aim (C-012). Only the function that aims
+turns that, and the tick of the bot leaves it out with `NoAiming` (C-056). So such a bot looks the way of its spawn
+point for its whole life, and strafes along a straight line. Any other bot looks at the player, so it strafes around the
+player on an arc.
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L2458-2460). With `LockRotationOnSpawn?`, each frame turns the bot back to the
+rotation of `InitialSpawnTransform`, and its goals to the left, right, ahead and back turn with it. 23 of 78 installed
+bots have it. That this rotation is the one of the spawn block is [inferred], because native code hands it over.
+
+**Conversion.** `NoAiming` and `LockRotationOnSpawn?` are the same flag of a bot in the model, in both directions. The
+simulations of turns at walls (C-039) and of zones (C-041) take the direction of the spawn point for such a bot.
+
+**Why it matters.** 279 KovaaKs scenarios have bots with `NoAiming` that move. Until now, all of them went around the
+player. In "KovaaKs Sandbox Intro Scenario", the bot came down the front of the stairs on the right that way, which the
+user saw on 2026-12-21, and in KovaaKs it never leaves its line.
+A simulation of its strafes over the stairs came down the front in 8 of 32 runs before, and in none now.
+
+**Limits.** Searches for the distance that a bot keeps (C-038) still take the way ahead for the way to the player.

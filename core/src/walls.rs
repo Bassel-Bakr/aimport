@@ -15,7 +15,9 @@ use crate::model::map::{Map, Obstacles, Outline};
 use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Swing, WallTurn};
 use crate::model::space::Point;
 use crate::pushing::Pushers;
-use crate::walking::{Body, Climb, Own, STRIDE, Walls, directions, distance, dot, moved, way_to};
+use crate::walking::{
+    Body, Climb, Own, STRIDE, Walls, directions, distance, dot, facing, moved, way_to,
+};
 
 /// Height of a room without a ceiling.
 const OPEN: f64 = 100_000.0;
@@ -127,6 +129,8 @@ pub struct Walker {
     room: Vec<Outline>,
     /// Where the player is.
     player: [f64; 2],
+    /// Its directions ahead and to the right, if they do not follow the player.
+    view: Option<[[f64; 2]; 2]>,
     /// Where it can start.
     starts: Vec<[f64; 2]>,
     /// How high it starts.
@@ -172,6 +176,7 @@ impl Walker {
             walls,
             room: obstacles.outlines([middle - half + step, middle + half - 1.0], middle),
             player: [player.x, player.y],
+            view: bot.keeps_view.then(|| facing(areas[0].rotation)),
             starts: areas
                 .iter()
                 .map(|it| [it.position.x, it.position.y])
@@ -185,6 +190,11 @@ impl Walker {
     /// Returns its own movement to the sides.
     pub fn sideways(&self) -> &Swing {
         &self.sideways
+    }
+
+    /// Returns its directions ahead and to the right at a place.
+    fn front(&self, place: [f64; 2]) -> [[f64; 2]; 2] {
+        self.view.unwrap_or_else(|| directions(self.player, place))
     }
 }
 
@@ -566,7 +576,7 @@ impl<'a, R: Rule> Run<'a, R> {
             movement,
             rules,
             dice,
-            view: directions(walker.player, place),
+            view: walker.front(place),
             body: Body::new(place),
             sides,
             ahead,
@@ -642,7 +652,7 @@ impl<'a, R: Rule> Run<'a, R> {
         self.climb
             .step(self.movement, *jumps, lift, *heights, now, &mut self.dice);
         let [x, y] = self.body.speed;
-        let front = directions(self.walker.player, self.body.place);
+        let front = self.walker.front(self.body.place);
         let leads_away = self.leads_away(front);
         let view = |own: &Own, right, leads_away| View {
             now,
@@ -688,7 +698,7 @@ impl<'a, R: Rule> Run<'a, R> {
             self.ahead.way(now)
         };
         let keys = [ahead, -self.sides.way(now)];
-        let front = directions(self.walker.player, self.body.place);
+        let front = self.walker.front(self.body.place);
         let walls = Walls {
             near: &self.near,
             radius: self.walker.radius,
@@ -755,6 +765,7 @@ mod tests {
             walls: Some(walls),
             room: vec![vec![([1.0, 0.0], -1000.0)], vec![([-1.0, 0.0], -1000.0)]],
             player: [0.0, -100_000.0],
+            view: None,
             starts: vec![[0.0; 2]],
             height: 0.0,
             heights: [0.0, 1000.0],

@@ -46,16 +46,10 @@ const LOSSES: Losses = &[
 
 /// Records of a bot that only matter if it moves, and that the model has no place
 /// for.
-const MOVING_LOSSES: Losses = &[
-    (
-        "the bot always looks the same way in Aimbeast, so its directions do not follow the player",
-        &["LockRotationOnSpawn?"],
-    ),
-    (
-        "the bot does not need room above it to jump yet",
-        &["MinJumpCeilingClearance"],
-    ),
-];
+const MOVING_LOSSES: Losses = &[(
+    "the bot does not need room above it to jump yet",
+    &["MinJumpCeilingClearance"],
+)];
 
 /// What the scenario says about all its bots.
 pub(in crate::games::aimbeast) struct Rules {
@@ -204,6 +198,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         patterns_in_order: moves.in_order,
         pattern_time: moves.time,
         waits: moves.waits,
+        keeps_view: profile.flag("LockRotationOnSpawn?"),
         respawn_delay: rules.delay,
         free_radius: rules.free_radius,
         is_helper: false,

@@ -316,6 +316,9 @@ pub struct Bot {
     pub pattern_time: Range,
     /// Whether the bot does not move by itself until a hit hurts it, each time that it appears.
     pub waits: bool,
+    /// Whether the bot always looks the way of its spawn point, so that its directions do not follow the
+    /// player.
+    pub keeps_view: bool,
     /// Time between the death and the next spawn.
     pub respawn_delay: Range,
     /// Radius around the other bots in which this one does not appear.

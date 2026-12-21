@@ -13,7 +13,7 @@ use crate::model::Sourced;
 use crate::model::map::{Area, Effect, Harm, Map, Obstacles, Outline, Passage, Spawn};
 use crate::model::profiles::{Bot, Character, Pattern, Range};
 use crate::model::space::Point;
-use crate::walking::{Body, Climb, Own, STRIDE, Walls, directions, distance, moved};
+use crate::walking::{Body, Climb, Own, STRIDE, Walls, directions, distance, facing, moved};
 
 /// Number of runs that are played.
 const RUNS: u64 = 16;
@@ -80,6 +80,7 @@ impl Fate {
             starts: map.areas(name).to_vec(),
             player: [player.x, player.y],
             is_player: false,
+            keeps_view: bot.keeps_view,
             map,
             obstacles,
         };
@@ -104,6 +105,7 @@ impl Fate {
             }],
             player: [ahead.x, ahead.y],
             is_player: true,
+            keeps_view: false,
             map,
             obstacles,
         };
@@ -141,6 +143,8 @@ struct Traveler<'a> {
     player: [f64; 2],
     /// Whether it is the player.
     is_player: bool,
+    /// Whether it always looks the way of the place where it starts.
+    keeps_view: bool,
     /// The map with the zones.
     map: &'a Map,
     /// What is solid in it.
@@ -161,13 +165,15 @@ impl Traveler<'_> {
         Some(fate)
     }
 
-    /// Returns a random place in one of the areas where it starts.
-    fn start(&self, dice: &mut Dice) -> Point {
+    /// Returns a random place in one of the areas where it starts, and the direction in which it always
+    /// looks if it does not follow the player.
+    fn start(&self, dice: &mut Dice) -> (Point, Option<[[f64; 2]; 2]>) {
         let area = &self.starts[dice.pick(self.starts.len())];
         let mut within =
             |size: Point| Point::from(size.axes().map(|side| dice.span([-0.5, 0.5]) * side));
         let [box_step, own_step] = [area.fixed_size(), area.spread].map(&mut within);
-        area.position + area.turn.apply(box_step) + own_step
+        let place = area.position + area.turn.apply(box_step) + own_step;
+        (place, self.keeps_view.then(|| facing(area.rotation)))
     }
 
     /// Chooses a pattern by chance.
@@ -207,6 +213,8 @@ struct Run<'a> {
     pattern: Option<&'a Pattern>,
     /// Until when it does that.
     until: f64,
+    /// Its directions ahead and to the right, if they never change.
+    view: Option<[[f64; 2]; 2]>,
     /// Its movement to the sides.
     sides: Own,
     /// Its movement ahead and back.
@@ -239,7 +247,7 @@ impl<'a> Run<'a> {
     /// Begins the run with a number.
     fn new(traveler: &'a Traveler<'a>, run: u64) -> Self {
         let mut dice = Dice(run.wrapping_mul(SPREAD));
-        let start = traveler.start(&mut dice);
+        let (start, view) = traveler.start(&mut dice);
         let pattern = traveler.pattern(&mut dice);
         let until = traveler.pattern_end(0.0, pattern, &mut dice);
         let first = pattern.map(|it| it.first).unwrap_or_default();
@@ -249,6 +257,7 @@ impl<'a> Run<'a> {
             traveler,
             pattern,
             until,
+            view,
             sides: Own::new(swings[0], first.sideways, &mut dice),
             ahead: Own::new(swings[1], first.forward, &mut dice),
             climb: Climb::new(swings[2], &mut dice),
@@ -448,7 +457,9 @@ impl<'a> Run<'a> {
             _ => self.ahead.way(now),
         };
         let keys = [ahead, -self.sides.way(now)];
-        let front = directions(*player, self.body.place);
+        let front = self
+            .view
+            .unwrap_or_else(|| directions(*player, self.body.place));
         let walls = Walls {
             near: &self.near,
             radius: character.hitbox.radius,
@@ -562,6 +573,23 @@ mod tests {
             &map(&[(Point::new(1000.0, 0.0, 50.0), harm(f64::INFINITY))]),
         );
         assert!((life(&fate) - 0.86).abs() < 0.03, "{fate:?}");
+    }
+
+    /// A bot that does not look at the player goes the way of its spawn point, so it misses a zone that is
+    /// on the way to the player and gets into one that is at its side.
+    #[test]
+    fn bots_can_keep_their_view() {
+        let zones = [Point::new(1000.0, 0.0, 50.0), Point::new(0.0, 1000.0, 50.0)];
+        let mut map = map(&zones.map(|place| (place, harm(f64::INFINITY))));
+        map.spawn_groups[0].areas[0].rotation = Rotation::from_degrees(0.0, 0.0, 90.0);
+        let mut bot = runner();
+        assert!(!play(&bot, &map).touched.contains_key(&1));
+        bot.keeps_view = true;
+        let fate = play(&bot, &map);
+        assert!(
+            fate.touched.contains_key(&1) && !fate.touched.contains_key(&0),
+            "{fate:?}"
+        );
     }
 
     /// A bot that appears in a zone loses health after a second and then each second.

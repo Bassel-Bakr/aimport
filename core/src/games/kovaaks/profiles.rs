@@ -515,6 +515,7 @@ impl<'a> Profiles<'a> {
             patterns_in_order: !profile.flag("RandomizeDodgeProfiles"),
             pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
             waits: profile.flag("StandStillUntilHurt"),
+            keeps_view: profile.flag("NoAiming"),
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
             free_radius: free_radius(&body.value),
             is_helper: is_mate || (!scores && invincible.value),

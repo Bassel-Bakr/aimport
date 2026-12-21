@@ -10,6 +10,7 @@
       ["RandomizeDodgeProfiles", "true"],
       ["NoDodging", "false"],
       ["StandStillUntilHurt", "false"],
+      ["NoAiming", "false"],
       ["UseWeapons", "false"],
       ["DisableScoring", "false"],
       ["SpawnGroup", "0"]
@@ -22,7 +23,6 @@
       ["AimingProfileNames", ""],
       ["WeaponSwitchTime", ""],
       ["SeeThroughWalls", ""],
-      ["NoAiming", ""],
       ["AbilityUseTimer", "0.1"],
       ["UseAbilityFrequency", "1"],
       ["UseAbilityFreqMinTime", "0.3"],

@@ -833,6 +833,7 @@ pub(super) mod tests {
             patterns_in_order: false,
             pattern_time: Range::default(),
             waits: false,
+            keeps_view: false,
             respawn_delay: Range::default(),
             free_radius: 0.0,
             is_helper: false,

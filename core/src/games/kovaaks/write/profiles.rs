@@ -113,6 +113,7 @@ fn plain_bot(name: &str) -> Bot {
         patterns_in_order: false,
         pattern_time: Range::default(),
         waits: false,
+        keeps_view: false,
         respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
         free_radius: 0.0,
         is_helper: false,
@@ -352,6 +353,7 @@ fn settings(bot: &Bot, character: &str, patterns: &[String]) -> Vec<Pair> {
         ),
         ("NoDodging", patterns.is_empty().to_string()),
         ("StandStillUntilHurt", bot.waits.to_string()),
+        ("NoAiming", bot.keeps_view.to_string()),
         ("DisableScoring", (!bot.scores).to_string()),
     ];
     if patterns.len() > 1 {
