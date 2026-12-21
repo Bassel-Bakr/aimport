@@ -1,8 +1,8 @@
 # Known gaps
 
-What a converted scenario lacks, counted on 2026-12-20 in the reports of all 1,887 installed scenarios of
-KovaaKs (`aimport convert-all <folder> <folder> --to scen`). A scenario counts once in each row, and can
-be in several rows. `porting-followup.md` explains the single rules.
+What a converted scenario lacks, counted on 2026-12-20, and from C-054 on on 2026-12-21, in the reports of all
+1,887 installed scenarios of KovaaKs (`aimport convert-all <folder> <folder> --to scen`). A scenario counts once
+in each row, and can be in several rows. `porting-followup.md` explains the single rules.
 
 ## KovaaKs to Aimbeast
 
@@ -16,14 +16,9 @@ nothing there. The last column says how many scenarios really play differently w
 
 | What | Notes | Play differently |
 |---|---|---|
-| Single pushes of a bot without gravity or at hits (C-048), pushes up or down that nothing stands in for 3 | 85 | 10 |
-| Objects in a map that aimport does not know, or bodies with more than 32 corners (C-053) | 96 | not counted yet |
-| Bots that shoot | 80 | 28 in which that costs points |
-| Weapons: see [weapon-details.md](weapon-details.md) | 282 | about 25 |
-| Explosions that hurt the player, or at a wall | 14 | not counted yet |
+| Single pushes of a bot without gravity or at hits: Inclined Static Tracking, Flip off Flick Random, PulseShot Valorant Adapt, Emotional Damage (C-061), pushes up or down that nothing stands in for | 85 before C-061 | about 7 |
+| Second weapons that hurt or push (C-058) | 4 | 4 |
 | Recorded movement | 9 | not counted yet |
-| Health for a hit or a kill | 9 | not counted yet |
-| Spawn groups | 8 | not counted yet |
 | Adaptive difficulty | 8 | not counted yet |
 
 A second weapon to choose comes last of all.
@@ -40,6 +35,13 @@ A second weapon to choose comes last of all.
 | Bots that die at the sight of the player have a life time from when they appear (C-054) | 2 |
 | Cooldown of a movement profile becomes a lower weight (C-055) | 1 |
 | Movement rules of other games become a steady acceleration (C-055) | 2 |
+| Bots that shoot: at once, and always or by a guessed chance of 35% (C-056) | 5 |
+| Misses that explode at walls end the run or cost points, wherever they go (C-057) | 11 |
+| Recoil patterns: the view follows all or half of the recoil, without random recoil next to it (C-058) | 8 |
+| Places of bullets and recoil patterns need a list that the game was never seen to load (C-058) | 22 |
+| Bent pipes and trims, spiral stairs, props and large solid meshes are built from simple shapes and boxes (C-060) | 93 |
+| Pushes of floating bots at hits: they drift to the sides, but not up or down (C-061) | 3 |
+| Bots of one spawn group come back together, if all bots share the group (C-062) | 3 |
 | Points for distance only count the time at full speed (C-050) | 27 |
 | Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |
 | Paths between two waypoints become a movement to and fro that starts at the lower one (C-051) | 14 |
@@ -79,6 +81,11 @@ A second weapon to choose comes last of all.
 | Waits at waypoints (C-051) | 4 maps |
 | Bots that follow the strafes of a player who can move: they keep their own ones (C-054) | 21 |
 | Bots that go back to their spawn point at the sight of the player (C-054) | 3 |
+| Shots of bots at other bots, beside the player, or that stay with the bot (C-056) | 16 |
+| Explosions that hurt a player who can walk, bullets that explode, damage of misses to bots nearby (C-057) | 5 |
+| Shots through several bots, and projectiles that bounce or home in (C-058) | 5 |
+| Health for a hit or a kill (C-059) | 1 |
+| Several spawn groups: Aimbeast can only wait for all bots (C-062) | 2 |
 | Another speed of a bot in each direction | 72 |
 
 ## Aimbeast to KovaaKs

@@ -983,7 +983,7 @@ fn recorded_tables_are_from_the_installed_game() {
 #[test]
 #[ignore = "reads the installed files of Aimbeast"]
 fn recorded_tables_are_from_the_installed_aimbeast() {
-    check_tables("Aimbeast", RECORDED_AIMBEAST, &AIMBEAST_PAKS, 11);
+    check_tables("Aimbeast", RECORDED_AIMBEAST, &AIMBEAST_PAKS, 13);
 }
 
 /// Checks that the tables in a folder are from files of the installed game, except a number of

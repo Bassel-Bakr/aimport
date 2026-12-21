@@ -1,5 +1,5 @@
 # Where the bullets of one shot go from the middle of the view, in degrees, for a weapon with the recoil type PREDICTIVE (Multishot)
-# recorded from the bytecode in AB_C_Trainer.json (sha256 f1326950819a9c95e9a984ca670a4e92c5a032c72a07a3212de6aa0ac97bc037)
+# recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
 # functions: Fire (from 33382); UpdateMultishotRecoilOffset (own function, from 0); GetShotLinetracePositions (own function, from 0)
 # compare with: core/src/games/aimbeast/characters.rs aim_records, docs/porting-followup.md C-058
 # WeaponCategory	RecoilPattern	BulletsPerShot	Spread	aims (factor 0.5)	crouches (factor 2)	EnableRecoil?	up,right of each bullet	used bullets
