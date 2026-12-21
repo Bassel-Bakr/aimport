@@ -2678,6 +2678,35 @@ box for each. So such a map gets 972 to 1,122 more blocks, less than for a drawi
 - `TallTree` (10 in Winter 2026) stays unknown, because no mesh of the game has that name.
 - Nothing of it was seen in the game.
 
+## C-061: Single pushes of floating bots at hits
+
+**KovaaKs [read in the files, inferred].** The targets of Reactive Flick, Reactive Clicking Hard and Reactive Flick v3
+Micro float and have no speed of their own. Their ability has no duration, takes 20 or 48 health, and works by itself
+only with at most half of the health, but also at each hit (`AIDamageReaction`). So the first hit pushes a target
+along its keys, and up or down. No gravity and no friction in the air (`AerialFriction` 0) slow it down, so it drifts
+evenly. When the ability is ready again after `ChargeTimer`, 0.5 or 0.8 s, the next push takes its last health.
+
+**Aimbeast [read in the code, not tried in the game]** (`AB_M_BOT.txt`). A leap at hits (`LeapOnHit?`, L1944) sets the
+speed of the bot 0.2 s after the hit (L620, L2535-2542). That speed would stay for good: nothing in `Disable Bot` (L5605)
+or in the code of a spawn (L5475-5530) sets it back, so the next bot with the same body would drift from the start, like
+after a knockback (C-005). A blink at hits (C-046) moves the bot evenly for a time and leaves no speed.
+
+**Conversion.** The push becomes a blink at hits that is as fast as the push along the keys and lasts for `ChargeTimer`.
+The health that the push takes is taken from the start, so a target still dies at the second hit: in Reactive Flick 20
+health and 10 for each hit instead of 40, 10 and 20 for the push.
+
+**Counts.** 21 targets of these 3 scenarios drift now, 5 of them exactly along their keys, and 16 also up or down in
+KovaaKs.
+
+**Lost, and in the report.** The part of a push up or down, because a blink is level: most of these targets drift
+diagonally. A target that nobody has killed stops after its drift and does not die.
+
+**Not converted, with the old note "abilities are not converted yet".**
+- Inclined Static Tracking: its pushes come by a chance while the target is hurt, on top of its own speed of 512 cm/s.
+- Flip off Flick Random: 4 pushes at 15,000 to 30,000 cm/s that a hit draws from. No blink draws its speed.
+- PulseShot Valorant Adapt: a push at 1,000 cm/s to the player, only while the player is within 2 degrees of its view.
+- Emotional Damage: a push up of a bot with a jetpack, which never runs out in Aimbeast (C-034).
+
 ## C-062: Spawn groups
 
 **KovaaKs [read in the code].** A bot profile has a `SpawnGroup`, 0 by default. If a bot with another one dies, the game

@@ -13,6 +13,7 @@ use format::{Document, Line, Map, decode_text};
 mod boosts;
 mod crouching;
 mod dashes;
+mod drifts;
 mod flights;
 pub mod format;
 mod fuses;

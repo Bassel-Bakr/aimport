@@ -6,6 +6,7 @@
 //! which comes back later. All these times start in the moment of a try, so another try at their end
 //! comes too early. A bot that never tries a dash may still make it when a hit hurts it.
 
+use super::drifts::is_drift;
 use super::profiles::{ROUNDING, SHORTEST_TRY, tries_after};
 use crate::model::Sourced;
 use crate::model::profiles::{Bot, Dash, FARTHEST, Heading, Range};
@@ -148,7 +149,7 @@ pub(super) fn wait(bot: &Settings, step: f64) -> f64 {
 pub(super) fn needs_keys(abilities: &[Sourced<Settings>], bot: &Settings) -> bool {
     let mut abilities = abilities.iter().map(|ability| &ability.value);
     abilities
-        .any(|ability| is_along(ability) && (is_dash(ability, bot) || is_hit_dash(ability, bot)))
+        .any(|ability| is_along(ability) && (is_any_dash(ability, bot) || is_drift(ability, bot)))
 }
 
 /// Returns when an ability works, and whether the bot is ever in that state.

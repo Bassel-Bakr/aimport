@@ -14,7 +14,7 @@ use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
 use super::{
-    HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, flights, fuses, groups, sprints,
+    HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, drifts, flights, fuses, groups, sprints,
 };
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
@@ -491,7 +491,8 @@ impl<'a> Profiles<'a> {
             bot.blast = fuse.blast;
         }
         bot.boost = boosts::read(&abilities, profile, &bot, side);
-        bot.dash = dashes::read(abilities, profile, &bot);
+        let drift = drifts::read(&abilities, profile, &mut bot);
+        bot.dash = drift.or_else(|| dashes::read(abilities, profile, &bot));
         let shooting = self.shoots(profile, &body.value).then_some(SHOOTING);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let boost = bot.boost.as_ref().map(|it| &it.sources);

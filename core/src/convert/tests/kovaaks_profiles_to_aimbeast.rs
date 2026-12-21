@@ -4607,6 +4607,46 @@ fn dashes_at_hits_become_blinks_at_hits() {
     }
 }
 
+/// A push without a duration at a hit lets a floating bot drift until the next push kills it. It
+/// becomes a blink at hits that is just as fast and long, and the health of the push is gone from the
+/// start. Bots that fall, move by themselves or die at the first push do not get it.
+#[test]
+fn pushes_at_hits_become_blinks_at_hits() {
+    let push = "AbilityDuration=0\nMainVelocity=200\nChargeTimer=0.5\nAIMaxSelfHealth=50\n\
+                AIDamageReaction=true\nHealthRestore=";
+    let still = "Gravity=0\nMaxSpeed=0\nMaxHealth=100";
+    for (body, health, drifts) in [
+        (still, "-20", true),
+        ("Gravity=1\nMaxSpeed=0\nMaxHealth=100", "-20", false),
+        ("Gravity=0\nMaxSpeed=300\nMaxHealth=100", "-20", false),
+        (still, "-100", false),
+        (still, "0", false),
+    ] {
+        let body = format!("AbilityProfileNames=Dash.abilmov;;;\n{body}");
+        let sections = with(&PROFILES.replace("MaxSpeed=500\n", ""), "Body", &body);
+        let ability = format!("[Movement Ability Profile]\nName=Dash\n{push}{health}\n");
+        let files = convert("", &(sections + &ability));
+        if !drifts {
+            assert_no_blink(&files);
+            assert!(loses_abilities(&files), "{body} {health}");
+            continue;
+        }
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("EnableBlink?", Value::Bool(true)),
+                ("BlinkOnHit?", Value::Bool(true)),
+                ("BlinkChance", float(1.0)),
+                ("BlinkDistanceMax", float(102.0)),
+                ("BlinkDuration", float(0.5)),
+            ],
+        );
+        assert!(!loses_abilities(&files), "{}", files.report);
+        let reason = "the health that its push takes is gone from the start";
+        files.assert_section(DASH, Outcome::Approximated, reason);
+    }
+}
+
 /// A dash at hits comes at once, can come again at the next hit, and does not need any damage in
 /// Aimbeast. The report says so where that differs.
 #[test]
