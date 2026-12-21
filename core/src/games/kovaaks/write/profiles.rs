@@ -222,7 +222,8 @@ pub(super) fn write_player(
     let mut targets = bots.iter();
     let needs_heads = targets.any(|bot| ignores_body_hits(model, &player.value, bot));
     let weapons = &player.value.weapons;
-    let weapons = weapons::write(weapons, &bots, needs_heads, sections, report);
+    let ends_at_miss = model.miss_limit.value.is_some();
+    let weapons = weapons::write(weapons, &bots, needs_heads, ends_at_miss, sections, report);
     let character = &player.value.character;
     let parts = both_parts(character.movement.directions);
     let role = Role {
@@ -233,7 +234,7 @@ pub(super) fn write_player(
         clear_view: player.value.clear_view,
         only_headshots: character.hitbox.only_headshots,
         can_crouch: character.movement.crouch_speed > 0.0,
-        invincible: character.invincible,
+        invincible: character.invincible && !ends_at_miss,
     };
     let pairs = bodies::character(character, &role);
     let name = sections.add(&CHARACTER, &model.character.value, pairs);

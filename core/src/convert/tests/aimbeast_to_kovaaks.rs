@@ -391,6 +391,40 @@ fn kill_limit_must_be_whole() {
     assert_entry(&report, "KillLimit=5", Outcome::NotConverted, reason);
 }
 
+/// A run that ends after some misses has a weapon that kills the player at each of them, and as many
+/// lives, unless a death ends the run anyway.
+#[test]
+fn misses_cost_lives() {
+    let source = "EndGameOnMiss?=true";
+    for (count, ends, lives, reason) in [
+        (1.0, "RESPAWN", "1", "a shot that misses explodes"),
+        (3.7, "RESPAWN", "3", "puts the player back"),
+        (3.0, "END SESSION", "1", "puts the player back"),
+    ] {
+        let (document, report) = convert(&[
+            ("EndGameOnMiss?", Value::Bool(true)),
+            ("EndGameOnMissCount", Value::Float(count)),
+            ("OnPlayerDeath", text(ends)),
+        ]);
+        assert_eq!(value(&document, "PlayerMaxLives"), lives);
+        assert_entry(&report, source, Outcome::Approximated, reason);
+        let settings = document.sections.iter().flat_map(|section| &section.lines);
+        let settings = Vec::from_iter(settings.filter_map(|line| match line {
+            Line::Pair { key, value } => Some((&**key, &**value)),
+            _ => None,
+        }));
+        for expected in [
+            ("Type", "Projectile"),
+            ("Explosive", "true"),
+            ("ExplodesOnContactWithEnemy", "false"),
+            ("SelfDamageMultiplier", "10.0"),
+        ] {
+            assert!(settings.contains(&expected), "{expected:?}");
+        }
+        assert!(!settings.contains(&("InvinciblePlayer", "true")));
+    }
+}
+
 /// Events that always take points for a miss add up.
 #[test]
 fn miss_events_take_points() {
@@ -439,7 +473,6 @@ fn records_without_equivalent_are_reported() {
     let (plain, _) = convert(&[]);
     for (name, value, shown, reason) in [
         ("ScoringSystem", text("X"), "X", "extra points"),
-        ("EndGameOnMiss?", Value::Bool(true), "true", "of misses"),
         (
             "MapScale",
             Value::Float(0.5),

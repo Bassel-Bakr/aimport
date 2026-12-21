@@ -2663,3 +2663,32 @@ that only comes into a block later, by falling or by its movement, is not checke
 
 **Counts.** 20 of the installed scenarios have such a rule. None of their spawn points puts the capsule of a bot into a
 block, so their conversions stay as they were, and only the loss in the report is gone.
+
+## C-064: Runs that end at a miss
+
+**Aimbeast [read in the code].** `EndGameOnMiss?` ends the run once the misses reach `EndGameOnMissCount`, cut to a whole
+number.
+
+**KovaaKs.** It has no limit for misses, but authors build one. In the 9 installed Nevermiss scenarios, such as VT
+Controlsphere Novice S5 NeverMiss, the player has one life (`PlayerMaxLives=1`) and a weapon that shoots very fast
+projectiles, which explode at a miss and kill the player [confirmed in the files]:
+- An explosive projectile explodes at a wall in any case, but at a bot only with `ExplodesOnContactWithEnemy` (C-029)
+  [read in the code].
+- The explosion does `DamageAtCenter` to `DamageAtEdge` within `Radius`, times `SelfDamageMultiplier` to the player who
+  shot (C-029) [read in the code].
+- The run ends when the player has no life left (docs/kovaaks-decompiled.md, section 9.3).
+
+**Conversion.** The weapons that shoot at once get the values of these scenarios: `Type=Projectile` with 1,000,000 cm/s,
+`Explosive=true`, `Radius=10000`, `DamageAtCenter=DamageAtEdge=100000`, `SelfDamageMultiplier=10`, no explosion at a bot,
+and `ProjectileEnemyHitRadius=1`. A weapon that already shoots projectiles keeps their speed, gravity and size, and gets
+the explosion. The player can be hurt and has as many lives as the source has misses, or fewer if it had fewer lives.
+
+**Lost, and in the report.**
+- The shots are projectiles, although they need less than 0.01 s for 100 m.
+- With more than one miss, each miss brings the player back to a spawn point.
+- The explosion also hits every bot within 100 m. Whether kills by the last one still count is not checked. If so, the
+  score of each run that ends that way is higher by the bots that were alive.
+- A shot that hits nothing at all, such as one into an open sky, does not explode [inferred].
+- Anything else that kills the player costs one of the lives too.
+
+**Counts.** 3 scenarios: NEVER MISS, SIXSHOT NEVERMISS and SPHERE FRENZY BAZ 10S 1SHOT, all with one miss.

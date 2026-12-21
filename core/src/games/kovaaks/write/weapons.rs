@@ -1,9 +1,9 @@
 //! Writes the weapons (docs/kovaaks-sce-format.md, section 4.6).
 
 use super::bodies::vector;
-use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::WEAPON;
+use super::{format_number, misses};
 use crate::games::kovaaks::OUT_OF_REACH;
 use crate::model::Sourced;
 use crate::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
@@ -40,16 +40,20 @@ pub(super) fn hits_only_heads(weapon: &Weapon) -> bool {
 }
 
 /// Writes the weapons of the player for some bots and returns their names. They can hit heads
-/// if that matters, also because bots only take headshots.
+/// if that matters, also because bots only take headshots. A shot that misses can kill the player.
 pub(super) fn write(
     weapons: &[Sourced<Weapon>],
     bots: &[Bot],
     only_headshots: bool,
+    is_deadly: bool,
     sections: &mut Sections,
     report: &mut Report,
 ) -> Vec<String> {
     let names = weapons.iter().map(|weapon| {
-        let pairs = settings(&weapon.value, only_headshots);
+        let mut pairs = settings(&weapon.value, only_headshots);
+        if is_deadly {
+            misses::arm(&mut pairs);
+        }
         let name = sections.add(&WEAPON, &weapon.value.name, pairs);
         let losses = [
             knockback_loss(&weapon.value),

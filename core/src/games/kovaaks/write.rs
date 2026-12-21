@@ -20,6 +20,7 @@ mod crouching;
 mod dashes;
 mod freezes;
 mod map_data;
+mod misses;
 mod movement;
 mod paths;
 mod profiles;
@@ -219,16 +220,12 @@ impl Writer<'_> {
         self.convert_number(&model.time_per_kill, "TimeRefilledByKill");
         self.convert_limit(&model.kill_limit, "EndChallengeAfterKills");
         self.convert_limit(&model.damage_limit, "EndChallengeAfterDamage");
-        let reason = "KovaaKs cannot end a run after a number of misses";
-        self.leave_out(&model.miss_limit, &[reason]);
         self.write_field_of_view(&model.field_of_view);
-        let lives = model.player_lives.value.unwrap_or_default();
-        self.convert(
-            &model.player_lives,
-            "PlayerMaxLives",
-            lives.to_string(),
-            &[],
-        );
+        let lives = misses::lives(model).to_string();
+        let reasons = misses::reasons(model);
+        let key = "PlayerMaxLives";
+        self.convert(&model.miss_limit, key, lives.clone(), &reasons);
+        self.convert(&model.player_lives, key, lives, &[]);
     }
 
     /// Writes the limits of the horizontal field of view.
