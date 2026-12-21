@@ -3174,3 +3174,31 @@ place in the recording, plays 5 steps from there, and then picks another place [
 a path or a recording as a whole. So the bot moves at random with the same distribution of times, as before. A bot without
 any speed does not move in either game, so nothing is lost there (both PRESSURE scenarios), and the report no longer names
 it.
+
+## C-070: Players who only glide
+
+**KovaaKs [read in the files, played in a simulation].** The player of Revolving Tracking and of its slow version has no
+acceleration, no friction and no jump. It falls down a slope into two rings that are open to each other, and glides in
+a figure eight around the two bots. The wall between the rings only stops shots. Each bend of a wall takes away the
+part of the speed that leads into the wall. The bots shoot projectiles at the place where the player is, which mostly
+explode at the wall behind it, so each one pushes the player forward. A simulation of the circuit gave a mean of 985
+cm/s, whatever the first speed was.
+
+**Aimbeast.** The friction is 0 there too. But a hit of a bot pushes the player along the shot (C-056), so here into the
+wall. In the same simulation the player has 142 cm/s left after 24 s. The user saw that in the game on 2026-12-21.
+
+**Conversion.** The reader plays the glide with the explosions (`glides.rs`), and takes one round of it after 10 s. Zones
+at every metre of that round give the player its mean speed along the way, and 8 degrees to the wall, so that the
+player stays at the wall. They become launch pads (C-041). There are none where the round comes near another part of
+itself, such as at the crossing, where the player just glides on. The bots do not shoot any more, since their shots
+would only slow the player down. The player starts in the ring, 1 m above the zone that is nearest to its spawn point,
+and not at the top of the slope.
+
+This only applies if the player cannot do anything else than glide, there is a slope below it, bots that stand still
+push it with projectiles that explode, and its way comes back to the same place.
+
+**Checked.** The zones that were written for Revolving Tracking, played with the body of Aimbeast at 60, 144 and 240
+frames a second for a minute, keep the player at 872 to 983 cm/s, 965 on average, in the figure eight.
+
+**Limits.** The speed changes less than in KovaaKs. A body in Aimbeast is wider, so it glides 19 cm nearer to the bots. The
+user also fell off the map a few times before this change, probably at the slope at the start [inferred].

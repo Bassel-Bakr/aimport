@@ -77,7 +77,10 @@ pub const DECORATION: &str = "blocks that stop nothing are gone";
 pub const LINES: &str = "something new stops shots at a target";
 
 /// Name of the difference in the height of the eyes.
-const EYES: &str = "the eyes are at another height";
+pub const EYES: &str = "the eyes are at another height";
+
+/// Name of the difference in where the player starts.
+pub const STARTS: &str = "the player starts elsewhere";
 
 /// Name of the difference in how far the player falls.
 pub const FALLS: &str = "the player falls at the start";
@@ -156,7 +159,7 @@ fn judge_start(before: &World, after: &World, start: &Person) -> Vec<Finding> {
     let mut found = Vec::new();
     if gap(source) > SAME_PLACE {
         let detail = format!("{:.0} cm away", gap(source));
-        found.push(Finding::wrong("the player starts elsewhere", detail));
+        found.push(Finding::wrong(STARTS, detail));
     }
     let turn = (source.yaw - start.yaw + 540.0).rem_euclid(360.0) - 180.0;
     if turn.abs() > SAME_ANGLE {

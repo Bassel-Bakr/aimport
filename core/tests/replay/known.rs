@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{CLIMB, FLIGHT, Finding, LINES, PLACES, TARGET_COUNT, VIEW};
+use super::rules::{CLIMB, EYES, FLIGHT, Finding, LINES, PLACES, STARTS, TARGET_COUNT, VIEW};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -50,6 +50,12 @@ pub static TO_AIMBEAST: Limits = Limits {
                     corners within its reach (C-051)",
             findings: &[PLACES],
             scenarios: &["TSK WHAT THE Tracking"],
+        },
+        Known {
+            cause: "a player who only glides starts in the ring, where launch pads keep the speed, and not \
+                    at the top of the slope (C-070)",
+            findings: &[STARTS, EYES],
+            scenarios: &["Revolving Tracking", "Revolving Tracking Slow"],
         },
         Known {
             cause: "the replay does not know the large meshes that stop nothing, which are built from a \

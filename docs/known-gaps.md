@@ -35,7 +35,8 @@ A second weapon to choose comes last of all.
 | Bots that die at the sight of the player have a life time from when they appear (C-054) | 2 |
 | Cooldown of a movement profile becomes a lower weight (C-055) | 1 |
 | Movement rules of other games become a steady acceleration (C-055) | 2 |
-| Bots that shoot: at once, and always or by a guessed chance of 35% (C-056) | 5 |
+| Bots that shoot: at once, and always or by a guessed chance of 35% (C-056) | 3 |
+| Explosions that keep a gliding player going become launch pads with a steady speed (C-070) | 2 |
 | Misses that explode at walls end the run or cost points, wherever they go (C-057) | 11 |
 | Recoil patterns: the view follows all or half of the recoil, without random recoil next to it (C-058) | 8 |
 | Places of bullets and recoil patterns need a list that the game was never seen to load (C-058) | 22 |

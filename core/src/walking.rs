@@ -291,6 +291,12 @@ impl Body {
         self.step(walls, mirrored);
     }
 
+    /// Moves it for a frame without friction and keys. What is solid takes the speed away that leads into
+    /// it.
+    pub fn slide(&mut self, walls: Walls<impl Borrow<Outline>>) {
+        self.step(walls, None);
+    }
+
     /// Changes its speed by its keys on the ground.
     fn drive(&mut self, movement: &Movement, [ahead, right]: [f64; 2], directions: [[f64; 2]; 2]) {
         let factors = movement.directions;
