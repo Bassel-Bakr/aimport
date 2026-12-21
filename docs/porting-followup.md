@@ -953,7 +953,8 @@ the profiles that move it in these directions, by how much of its time it takes 
 event for left or right. 5 others (Trackstop) have delays that are longer than `T`, so each hit replaces the
 reaction before, and only the last one turns the target: they get none. In 3 more, no body hit counts, the
 threshold is never reached, or the target cannot be hit. The 4 profiles for ahead or back are beyond the 10
-that an Aimbeast bot can have. Targets that mimic or oppose, and changes of the profile, are reported as lost.
+that an Aimbeast bot can have. Changes of the profile are reported as lost. Targets that mimic or oppose turn around
+too since C-054.
 
 ## C-015: How high balls that fall rest above the floor
 
@@ -2665,8 +2666,7 @@ says so if the player and the bot can both move.
 **Hits on such a bot [read in the code]** (`FUN_1411c81a0`, `FUN_1411d83b0`). `DamageReactionChangesDirection` turns it
 around left and right at once, and it takes a movement profile that does not follow, if it has one. The turn is the
 event `ON HIT` of C-014 now, and only the change of the profile is lost, if one does not follow. 24 files have such a
-turn. It comes without
-the usual pause in KovaaKs and with it in Aimbeast.
+turn. It comes without the usual pause in KovaaKs and with it in Aimbeast.
 
 **Sight of the player, KovaaKs [read in the code]** (`FUN_1411d9410`, `FUN_1411c7500`, `FUN_1411da570`). Each frame the
 bot asks whether something is between it and the player.
@@ -2710,9 +2710,10 @@ is an order. In loli prediction cancelling, "SL VSS" comes less often. In AMS Av
   `D` brake too, so it ends at `(a - D) / (c + F * B)`, if that is above `MaxSpeed`.
 - `JumpSkipsFriction` leaves out the rest of the frame in which the character lands, which nobody sees.
 
-**Conversion.** Both games have a highest speed and an acceleration that stays the same until then. A speed that ends at
-`v` by itself with a rate `r` gets there late by the way `v / r`, and one with an acceleration `A` by `v * v / 2A`. So `A = v * r / 2`,
-which is half of `a - D`. A turn adds the friction: `F` becomes `F + c / 2` below `MaxSpeed`, and `(c + F * B) / 2` above.
+**Conversion.** The model and Aimbeast have a highest speed, and an acceleration that stays the same until then. A speed
+that ends at `v` by itself with a rate `r` gets there late by the way `v / r`, and one with an acceleration `A` by
+`v * v / 2A`. So `A = v * r / 2`, which is half of `a`, or of `a - D` above `MaxSpeed`. A turn adds
+the friction: `F` becomes `F + c / 2` below `MaxSpeed`, and `(c + F * B) / 2` above.
 
 The bots of TRACKHEAD VALORANT REGEN and trackhead practice had 540 cm/s and 1,875 cm/s², and have 493 cm/s and 938 cm/s²
 now. In Valorant Fireworks Flick Horizontal - Far, `ClampVelocityToInputSpeed` is on and `a / c` is 2,632 cm/s, so the rules
