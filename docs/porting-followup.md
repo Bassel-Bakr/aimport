@@ -2684,7 +2684,7 @@ and `ProjectileEnemyHitRadius=1`. A weapon that already shoots projectiles keeps
 the explosion. The player can be hurt and has as many lives as the source has misses, or fewer if it had fewer lives.
 
 **Lost, and in the report.**
-- The shots are projectiles, although they need less than 0.01 s for 100 m.
+- The shots are projectiles, although they need only 0.01 s for 100 m.
 - With more than one miss, each miss brings the player back to a spawn point.
 - The explosion also hits every bot within 100 m. Whether kills by the last one still count is not checked. If so, the
   score of each run that ends that way is higher by the bots that were alive.
