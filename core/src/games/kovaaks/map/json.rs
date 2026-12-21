@@ -2,8 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::bodies;
 use super::drawings;
 use super::meshes::{LENGTH, is_simplified, parts};
+use super::props;
 use super::value::Value;
 use super::{Layout, Path, Place, Teams};
 use crate::model::map::{Area, Effect, Harm, Passage, Surface, Zone};
@@ -15,7 +17,7 @@ use crate::settings::parse_signed;
 /// more, and real ones have at most eight.
 pub(super) const MOST_CORNERS: usize = 32;
 
-/// Reason for meshes with more corners than a convex body may have that are not flat.
+/// Reason for meshes with more corners than a convex body may have and no triangles.
 const TOO_MANY: &str = "its shape has too many corners";
 
 /// Reason for objects without a place or size.
@@ -26,6 +28,9 @@ pub(super) const UNKNOWN: &str = "aimport does not know what this object looks l
 
 /// Reason for objects that only look good.
 pub(super) const DECORATION: &str = "it is only for decoration";
+
+/// Reason for objects of which the game has no kind.
+const MARKER: &str = "it is only a mark, because the game has no such object";
 
 /// Reason for what moves characters in a map of another kind.
 pub(super) const TRANSPORT: &str = "teleporters and jump pads are not converted yet";
@@ -50,7 +55,7 @@ pub(super) fn read(text: &str, scale: f64) -> Layout {
             Some("brush") => add_brush(object, name, scale, &mut layout),
             Some("gameObject") if common.is_used(object) => Ok(()),
             Some("gameObject") => add_game_object(object, name, &common, &mut layout),
-            Some("prop") if stops_something(object) => Err(UNKNOWN),
+            Some("prop") if stops_something(object) => add_prop(object, name, &mut layout),
             Some("prop") => Err(DECORATION),
             _ => Err(UNKNOWN),
         };
@@ -186,7 +191,7 @@ fn add_brush(
     let parts = match &object["procedural"] {
         Value::Null => parts(mesh).ok_or(UNKNOWN)?,
         sections => match cut_cube(sections) {
-            Err(TOO_MANY) => return add_drawing(sections, &placement, scale, surface, layout),
+            Err(TOO_MANY) => return add_large(sections, &placement, scale, surface, layout),
             part => vec![part?],
         },
     };
@@ -195,6 +200,16 @@ fn add_brush(
     }
     let solids = parts.iter().map(|part| part.place(&placement, surface));
     layout.solids.extend(solids);
+    Ok(())
+}
+
+/// Adds a prop that stops something.
+fn add_prop(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'static str> {
+    let parts = props::parts(name).ok_or(UNKNOWN)?;
+    let placement = placement(object).ok_or(UNUSABLE)?;
+    let solids = parts.iter().map(|it| it.place(&placement, Surface::Wall));
+    layout.solids.extend(solids);
+    layout.add_caveat("props that stop something are built from simpler shapes");
     Ok(())
 }
 
@@ -223,9 +238,9 @@ fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
     Ok(Part::convex(&corners.collect::<Vec<_>>()))
 }
 
-/// Adds a flat mesh with more corners than a convex body may have as a drawing, in a map with this
-/// scale (C-053).
-fn add_drawing(
+/// Adds a mesh with more corners than a convex body may have in a map with this scale: a flat one as a
+/// drawing (C-053), and another one as boxes around its parts (C-060).
+fn add_large(
     sections: &Value,
     placement: &Placement,
     scale: f64,
@@ -233,11 +248,19 @@ fn add_drawing(
     layout: &mut Layout,
 ) -> Result<(), &'static str> {
     let (corners, triangles) = mesh(sections, placement, scale).ok_or(UNUSABLE)?;
-    let solids = drawings::build(&corners, &triangles, scale, surface).ok_or(TOO_MANY)?;
+    if let Some(solids) = drawings::build(&corners, &triangles, scale, surface) {
+        layout.solids.extend(solids);
+        layout.add_caveat(
+            "flat drawings are built from thin boxes, which stick out a little where a line bends",
+        );
+        return Ok(());
+    }
+    let solids = bodies::build(&corners, &triangles, scale, surface);
+    if solids.is_empty() {
+        return Err(TOO_MANY);
+    }
     layout.solids.extend(solids);
-    layout.add_caveat(
-        "flat drawings are built from thin boxes, which stick out a little where a line bends",
-    );
+    layout.add_caveat("bodies with many corners are built from a box around each of their parts");
     Ok(())
 }
 
@@ -334,6 +357,8 @@ fn add_game_object(
         "SpawnPoint" => (0.0, false),
         "SpawnVolume" => (VOLUME, true),
         "Waypoint" => return Ok(()),
+        "Water" | "TextLabel" => return Err(DECORATION),
+        "SmileyPoint" | "SmilePoint" | "Eye" => return Err(MARKER),
         _ => return Err(UNKNOWN),
     };
     let placement = placement(object).ok_or(UNUSABLE)?;
@@ -497,7 +522,7 @@ mod tests {
     }
 
     /// A flat mesh with more corners than a convex body may have is a drawing of thin boxes, whose
-    /// corners are times the scale of the map. One that is not flat is left out.
+    /// corners are times the scale of the map. One that is not flat is cut into boxes.
     #[test]
     fn drawings_are_read() {
         let flat = brush(
@@ -515,8 +540,24 @@ mod tests {
         assert_eq!(first.surface, Surface::Scenery);
         let bent = strip(17, |index| [0.0, 5.0][index % 4 / 2]);
         let layout = read_object(&brush("Default", "0.0, 0.0, 0.0", "1.0, 1.0, 1.0", &bent));
-        assert!(layout.solids.is_empty());
-        assert_eq!(layout.left_out.keys().next().map(|it| it.1), Some(TOO_MANY));
+        assert!(layout.left_out.is_empty(), "{:?}", layout.left_out);
+        assert_eq!(layout.solids.len(), 8);
+        assert!(layout.solids.iter().all(|it| it.shape == Shape::Box));
+    }
+
+    /// A prop that stops something is built where its mesh is, in centimetres of the mesh times its
+    /// scale.
+    #[test]
+    fn props_are_read() {
+        let floor = r#""type":"prop","name":"PixelWoodenStrut","location":"10.0, 0.0, 32.0",
+            "rotation":"0.0, 90.0, 0.0","scale":"2.0, 1.0, 0.5",
+            "properties":[{"name":"EnableCollision","value":true}]"#;
+        let layout = read_object(floor);
+        assert!(layout.left_out.is_empty(), "{:?}", layout.left_out);
+        assert_eq!(layout.solids.len(), 1);
+        assert_eq!(layout.solids[0].size, Point::new(64.0, 32.0, 128.0));
+        assert_eq!(layout.solids[0].surface, Surface::Wall);
+        assert_eq!(layout.caveats.len(), 1);
     }
 
     /// Returns the fields of an object with some properties, which is 100 cm long at 0.
@@ -609,7 +650,9 @@ mod tests {
             (r#""type":"gameObject","name":"JumpPad""#, "target"),
             (r#""type":"gameObject","name":"Teleporter""#, "target"),
             (r#""type":"gameObject","name":"SpawnPoint""#, "usable"),
-            (r#""type":"gameObject","name":"Eye""#, "does not know"),
+            (r#""type":"gameObject","name":"Eye""#, "no such object"),
+            (r#""type":"gameObject","name":"Water""#, "decoration"),
+            (r#""type":"gameObject","name":"Flag""#, "does not know"),
             (r#""type":"prop","name":"Tree""#, "decoration"),
             (
                 r#""type":"prop","name":"Tree","EnableCollision":true"#,

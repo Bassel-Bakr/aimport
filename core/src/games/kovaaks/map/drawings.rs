@@ -9,7 +9,7 @@ use crate::model::mesh::{Part, Placement};
 use crate::model::space::{Point, Rotation, bounds};
 
 /// Thickness of a drawing in centimetres.
-const THICKNESS: f64 = 1.0;
+pub(super) const THICKNESS: f64 = 1.0;
 
 /// Largest distance of a corner from the plane of a drawing, as a share of the size of the drawing.
 const FLAT: f64 = 1e-3;
@@ -76,7 +76,7 @@ fn plane(corners: &[Point], triangles: &[[usize; 3]]) -> Option<Point> {
 }
 
 /// Returns twice the area of a triangle, as a direction at right angles to it.
-fn doubled_area(corners: &[Point], [a, b, c]: [usize; 3]) -> Point {
+pub(super) fn doubled_area(corners: &[Point], [a, b, c]: [usize; 3]) -> Point {
     (corners[b] - corners[a]).cross(corners[c] - corners[a])
 }
 
@@ -112,7 +112,7 @@ fn pair_up(corners: &[Point], triangles: &[[usize; 3]]) -> Vec<Piece> {
 }
 
 /// Returns the sides of a triangle, each with the lower index first.
-fn sides([a, b, c]: [usize; 3]) -> [[usize; 2]; 3] {
+pub(super) fn sides([a, b, c]: [usize; 3]) -> [[usize; 2]; 3] {
     [[a, b], [b, c], [c, a]].map(|[from, to]| [from.min(to), from.max(to)])
 }
 

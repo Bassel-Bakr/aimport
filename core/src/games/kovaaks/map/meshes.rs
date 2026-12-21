@@ -6,6 +6,7 @@
 
 use std::f64::consts::TAU;
 
+use super::bends;
 use crate::model::map::Shape;
 use crate::model::mesh::{Axis, Part};
 use crate::model::space::Point;
@@ -23,7 +24,16 @@ const TUBE_HOLE: f64 = 0.6;
 const TORUS_HOLE: f64 = 0.5;
 
 /// Meshes that are built from simpler shapes which are not quite the same.
-const SIMPLIFIED: [&str; 4] = ["Torus", "Dome", "Hemisphere", "QuarterHemisphere"];
+const SIMPLIFIED: [&str; 8] = [
+    "Torus",
+    "Dome",
+    "Hemisphere",
+    "QuarterHemisphere",
+    "Pipe90",
+    "Pipe180",
+    "Trim90In",
+    "Trim90Out",
+];
 
 /// Squares of the heights at which the rings that stand for a dome start, with
 /// the lid at last. They are close enough to leave no gaps.
@@ -72,7 +82,10 @@ pub(in crate::games::kovaaks) fn parts(mesh: &str) -> Option<Vec<Part>> {
             let radius = 1.0 - low;
             Part::new(Shape::Quarter, [0.0, 0.0, low], [radius, radius, high])
         }),
-        _ => vec![wedge(mesh).or_else(|| corner(mesh))?],
+        _ => match wedge(mesh).or_else(|| corner(mesh)) {
+            Some(part) => vec![part],
+            None => bends::parts(mesh)?,
+        },
     })
 }
 

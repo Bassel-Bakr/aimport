@@ -2637,3 +2637,43 @@ wide that the player sees from 97 m. Each of these scenarios converts in less th
   not known. Joining the boxes of a straight stretch into one [later] would need fewer.
 - Bodies with more than 32 corners stay out, and the report says so: they would need a block for each side [later].
 - Back to KovaaKs, a drawing is boxes and wedges, not one mesh. No map of Aimbeast has a drawing anyway.
+
+## C-060: The other objects of KovaaKs maps
+
+**What was left out (2026-12-21).** 72 scenarios had objects that aimport did not know: 5 meshes of brushes that go
+around a corner, 27 kinds of props that stop something, and 5 kinds of objects that do nothing. 21 Flow Fix scenarios had
+931 brushes with their own mesh that is not flat and has more than 32 corners.
+
+**Shapes [confirmed in the files].** The corners were read from the game's own meshes (`KMC/Brushes/SM_*` and
+`KMC/Props/*/SM_*` in its package), with the pivot where the brush or the prop is placed. A brush is measured in
+metres, and a prop with the scale 1 is as large as its mesh. That fits the maps: the strut of 32 cm with the scale 41
+is a floor of 1,312 cm. Which mesh belongs to which prop follows from the names; for the floors, triangles and planks
+that is **[inferred]**.
+
+| Object | Built from |
+|---|---|
+| `Pipe90`, `Pipe180` | 4 straight pieces for each quarter, each from two crossing slabs |
+| `Trim90In`, `Trim90Out` | 3 pieces, each from a slab and a narrower one on it instead of the slope |
+| `StairsSpiral` | the pillar and its 22 steps |
+| `Column`, `Barrel`, `FrostingSnowman`, `HellSingleDoorFrame`, `AnimeTilesStraight`, `FrostingTreeA` and `B` | a few pillars, balls, slabs or a cone |
+| `Window`, floors, paths, walls, struts, planks, `TimmyArrow`, `CandyCaneA` and `B`, and furniture | the box around the mesh |
+| `Water`, `TextLabel` | nothing, they are only for decoration |
+| `SmileyPoint`, `SmilePoint`, `Eye` | nothing: the program of the game does not contain these names, unlike `TextLabel` and `JumpPad`, so they are marks of the program that made the map **[inferred]** |
+
+Props without `EnableCollision` stay out, as before. A prop is a wall and hides what is behind it, also a `Window`: in the
+maps, those that stop something are stretched to thin walls, of which the player only sees the frame.
+
+**Large meshes that are not flat.** Their triangles are split into parts that share corners. The 931 meshes have
+21,625 such parts, 20,065 of them with 10 or 13 corners: the strokes of letters. Each part becomes one box: it lies on the
+largest triangle of the part, with a side along that side of a triangle that gives the smallest box. A part with more
+than 32 corners (65 of them, the largest with 5,074) is cut into up to 8 slices across its longest direction, with a
+box for each. So such a map gets 972 to 1,122 more blocks, less than for a drawing (C-053), and no limit is needed.
+
+**Limits.**
+- Boxes have no round corners and no letters with curves, and a figure of thousands of corners is only 8 boxes.
+- A box around a table or a chair also fills the space below and beside it.
+- `StairsSpiral` is a small `FullClip` brush in 12 scenarios. Each takes 264 invisible boxes, which shots pass in
+  Aimbeast like any other invisible wall.
+- Round and sloped things have edges. The two slabs of a pipe stick out of it by up to 1.4% of the size of the brush.
+- `TallTree` (10 in Winter 2026) stays unknown, because no mesh of the game has that name.
+- Nothing of it was seen in the game.
