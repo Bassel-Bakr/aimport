@@ -2924,6 +2924,99 @@ hits. A player whose own explosions hurt has no line either, because the report 
 the player and a bot that shoots. The player of "eth Triflick Speed" is invincible. In the other 7 (4 "Balanced Strafes",
 "Humanoid Strafe Flat", "Close Tappy Strafes Easy" and "Glider GOATED Easy") no bot can hurt the player.
 
+## C-060: The other objects of KovaaKs maps
+
+**What was left out (2026-12-21).** 72 scenarios had objects that aimport did not know: 5 meshes of brushes that go
+around a corner, 27 kinds of props that stop something, and 5 kinds of objects that do nothing. 21 Flow Fix scenarios had
+931 brushes with their own mesh that is not flat and has more than 32 corners.
+
+**Shapes [confirmed in the files].** The corners were read from the game's own meshes (`KMC/Brushes/SM_*` and
+`KMC/Props/*/SM_*` in its package), with the pivot where the brush or the prop is placed. A brush is measured in
+metres, and a prop with the scale 1 is as large as its mesh. That fits the maps: the strut of 32 cm with the scale 41
+is a floor of 1,312 cm. Which mesh belongs to which prop follows from the names; for the floors, triangles and planks
+that is **[inferred]**.
+
+| Object | Built from |
+|---|---|
+| `Pipe90`, `Pipe180` | 4 straight pieces for each quarter, each from two crossing slabs |
+| `Trim90In`, `Trim90Out` | 3 pieces, each from a slab and a narrower one on it instead of the slope |
+| `StairsSpiral` | the pillar and its 22 steps |
+| `Column`, `Barrel`, `FrostingSnowman`, `HellSingleDoorFrame`, `AnimeTilesStraight`, `FrostingTreeA` and `B` | a few pillars, balls, slabs or a cone |
+| `Window`, floors, paths, walls, struts, planks, `TimmyArrow`, `CandyCaneA` and `B`, and furniture | the box around the mesh |
+| `Water`, `TextLabel` | nothing, they are only for decoration |
+| `SmileyPoint`, `SmilePoint`, `Eye` | nothing: the program of the game does not contain these names, unlike `TextLabel` and `JumpPad`, so they are marks of the program that made the map **[inferred]** |
+
+Props without `EnableCollision` stay out, as before. A prop is a wall and hides what is behind it, also a `Window`: in the
+maps, those that stop something are stretched to thin walls, of which the player only sees the frame.
+
+**Large meshes that are not flat.** Their triangles are split into parts that share corners. The 931 meshes have
+21,625 such parts, 20,065 of them with 10 or 13 corners: the strokes of letters. Each part becomes one box: it lies on the
+largest triangle of the part, with a side along that side of a triangle that gives the smallest box. A part with more
+than 32 corners (65 of them, the largest with 5,074) is cut into up to 8 slices across its longest direction, with a
+box for each. So such a map gets 972 to 1,122 more blocks, less than for a drawing (C-053), and no limit is needed.
+
+**Limits.**
+- Boxes have no round corners and no letters with curves, and a figure of thousands of corners is only 8 boxes.
+- A box around a table or a chair also fills the space below and beside it.
+- `StairsSpiral` is a small `FullClip` brush in 12 scenarios. Each takes 264 invisible boxes, which shots pass in
+  Aimbeast like any other invisible wall.
+- Round and sloped things have edges. The two slabs of a pipe stick out of it by up to 1.4% of the size of the brush.
+- `TallTree` (10 in Winter 2026) stays unknown, because no mesh of the game has that name.
+- Nothing of it was seen in the game.
+
+## C-061: Single pushes of floating bots at hits
+
+**KovaaKs [read in the files, inferred].** The targets of Reactive Flick, Reactive Clicking Hard and Reactive Flick v3
+Micro float and have no speed of their own. Their ability has no duration, takes 20 or 48 health, and works by itself
+only with at most half of the health, but also at each hit (`AIDamageReaction`). So the first hit pushes a target
+along its keys, and up or down. No gravity and no friction in the air (`AerialFriction` 0) slow it down, so it drifts
+evenly. When the ability is ready again after `ChargeTimer`, 0.5 or 0.8 s, the next push takes its last health.
+
+**Aimbeast [read in the code, not tried in the game]** (`AB_M_BOT.txt`). A leap at hits (`LeapOnHit?`, L1944) sets the
+speed of the bot 0.2 s after the hit (L620, L2535-2542). That speed would stay for good: nothing in `Disable Bot` (L5605)
+or in the code of a spawn (L5475-5530) sets it back, so the next bot with the same body would drift from the start, like
+after a knockback (C-005). A blink at hits (C-046) moves the bot evenly for a time and leaves no speed.
+
+**Conversion.** The push becomes a blink at hits that is as fast as the push along the keys and lasts for `ChargeTimer`.
+The health that the push takes is taken from the start, so a target still dies at the second hit: in Reactive Flick 20
+health and 10 for each hit instead of 40, 10 and 20 for the push.
+
+**Counts.** 21 targets of these 3 scenarios drift now, 5 of them exactly along their keys, and 16 also up or down in
+KovaaKs.
+
+**Lost, and in the report.** The part of a push up or down, because a blink is level: most of these targets drift
+diagonally. A target that nobody has killed stops after its drift and does not die.
+
+**Not converted, with the old note "abilities are not converted yet".**
+- Inclined Static Tracking: its pushes come by a chance while the target is hurt, on top of its own speed of 512 cm/s.
+- Flip off Flick Random: 4 pushes at 15,000 to 30,000 cm/s that a hit draws from. No blink draws its speed.
+- PulseShot Valorant Adapt: a push at 1,000 cm/s to the player, only while the player is within 2 degrees of its view.
+- Emotional Damage: a push up of a bot with a jetpack, which never runs out in Aimbeast (C-034).
+
+## C-062: Spawn groups
+
+**KovaaKs [read in the code].** A bot profile has a `SpawnGroup`, 0 by default. If a bot with another one dies, the game
+does not bring it back. It looks at all other bots of the same group (`CheckForSpawnGroups`, 0x141204630, called at
+0x141205adb): as long as one of them has health left, nothing happens. Once all are dead, each bot of the group comes
+back, after a time between the shortest and the longest respawn delay of the last one. A group does not choose spawn
+points.
+
+**Aimbeast [read in the code, not tried in the game]** (docs/aimbeast-decompiled-gaps.md, section 2.5 and L230-232).
+The spawner looks every 0.02 s whether there are fewer bots than `BotNumber`. With `Enable Spawn Bots Threshold?` and
+`Spawn Bots Threshold` 0, it goes on only if there is none, and dead bots do not count. With the `SpawningSystem`
+`INSTANT` it then adds all missing bots at once. The groups of the spawn points (`AISpawnPointsGroups`) only say where a
+kind of bot appears.
+
+**Conversion.** If the bots of all slots have the same group, those three records make them come back together. They
+have no delay then, and the report says so if it was longer than 0.1 s. The threshold counts all bots, so it cannot do
+this for some of them: a bot that shares its group with a bot of another slot, while other bots do not, comes back at
+once, and the report says so. A group whose bots are never there at the same time does nothing, and is no loss.
+
+**Counts.** 8 scenarios have spawn groups. In Scattershot 45 Pokeball (5 bots), Amare JaguarTS (2) and StrawberryClick
+Revosect Entry (6), all bots come back together now. In shimtracking, LineClick and TSK - Varied Centering 90 Trio, the
+group does nothing. In shimcluster (4 clusters of 4 to 8 balls) and VT Miniphase Valorant, some bots still come back too
+early.
+
 ## C-063: Aimbeast bots that would appear inside a block
 
 **Aimbeast [read in the code].** `SpawnCollisionHandling` goes to `AdvancedActorTeleport` as the engine's rule for a body

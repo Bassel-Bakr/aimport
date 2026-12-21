@@ -35,6 +35,7 @@ mod pushes;
 pub(super) mod read;
 pub(super) mod slowing;
 mod tuning;
+pub(super) mod waves;
 
 pub(super) use blinks::mean_pause as blink_pause;
 pub(super) use hits::Shots;
@@ -97,6 +98,8 @@ pub(super) struct NewBots<'a> {
     pub count: i32,
     /// Whether the kinds appear in their order.
     pub in_turn: bool,
+    /// Whether all bots appear at once, as soon as all of them are dead.
+    pub together: bool,
     /// Whether hits on the body of any bot do nothing.
     pub only_headshots: bool,
     /// Time before a bot appears, if there is any.
@@ -187,7 +190,12 @@ pub(super) fn write<'a>(
     } else if kinds.len() > 1 && count > 1 {
         reasons.push("Aimbeast chooses a bot for every spawn, so the number of each bot varies");
     }
-    let delay = spawn_delay(&kinds, count, &mut reasons);
+    let delay = if bots.together {
+        reasons.extend(waves::loss(&kinds));
+        None
+    } else {
+        spawn_delay(&kinds, count, &mut reasons)
+    };
     let (free_radius, differs) = shared(&kinds, |bot| bot.free_radius).unwrap_or_default();
     if differs {
         reasons.push("all Aimbeast bots share one blocked area, so the most common one is used");
@@ -196,12 +204,16 @@ pub(super) fn write<'a>(
     if let Some(delay) = delay {
         target.push_str(&format!(", CustomSpawnDelay = {}", delay.min));
     }
+    if bots.together {
+        target.push_str(waves::TARGET);
+    }
     report.add_value(&model.bots, Some(target), &reasons);
     Ok(NewBots {
         names,
         weights: kinds.iter().map(|kind| kind.weight as f32).collect(),
         count,
         in_turn: bots.order == Order::InTurn,
+        together: bots.together,
         only_headshots,
         delay,
         free_radius,

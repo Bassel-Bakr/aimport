@@ -1984,6 +1984,40 @@ fn rotations_are_converted() {
     }
 }
 
+/// Bots of one spawn group come back together once all of them are dead, which only works for all
+/// bots of a scenario. A spawn group whose bots are never there at the same time does nothing.
+#[test]
+fn spawn_groups_come_back_together() {
+    let both = "AddedBots=A.bot;B.bot";
+    let turns = "AddedBots=Turns.rot";
+    let rotation = "[Bot Rotation Profile]\nName=Turns\nProfileNames=A;B\nRandomized=false\n";
+    for (slots, groups, together, waits) in [
+        (both, [1, 1], true, false),
+        ("AddedBots=A.bot;A.bot;B.bot", [1, 2], false, true),
+        ("AddedBots=Turns.rot;Turns.rot", [1, 1], true, false),
+        (both, [1, 2], false, false),
+        (both, [0, 0], false, false),
+        (both, [0, 1], false, false),
+        (turns, [1, 1], false, false),
+    ] {
+        let [first, second] = groups.map(|group| format!("SpawnGroup={group}"));
+        let bot = format!("[Bot Profile]\nName=B\n{second}\nCharacterProfile=Body\n{rotation}");
+        let sections = with(PROFILES, "A", &first) + &bot;
+        let files = convert(slots, &sections);
+        let system = if together { "INSTANT" } else { "NORMAL" };
+        files.assert_records(
+            "",
+            &[
+                ("SpawningSystem", text(system)),
+                ("Enable Spawn Bots Threshold?", Value::Bool(together)),
+                ("Spawn Bots Threshold", float(0.0)),
+            ],
+        );
+        let is_lost = reasons(&files, "[Bot Profile] A").contains("spawn group");
+        assert_eq!(is_lost, waits, "{slots} {groups:?}");
+    }
+}
+
 /// Bots that are no targets are left out with their slots, unless there are no others. These are
 /// in the player's team in all of their slots, or they give no points and cannot be hurt. It does
 /// not matter whether other bots choose them as their target.
@@ -4086,7 +4120,6 @@ fn lost_settings_are_reported() {
         ("Gun", "IsBurstWeapon=true", "burst fire"),
         ("Gun", "TimeBetweenShots=soon", "unusable number"),
         ("Gun", "Mystery=1", "a setting that is not known"),
-        ("A", "SpawnGroup=2", "spawn groups"),
         (
             "Me",
             "BlockSpawnDistance=20\nBlockSpawnFOV=9\nInvertBlockedSpawn=true",
@@ -4804,6 +4837,46 @@ fn dashes_at_hits_become_blinks_at_hits() {
         );
         assert_eq!(reasons(&files, DASH), "", "{more}");
         assert!(!loses_abilities(&files), "{}", files.report);
+    }
+}
+
+/// A push without a duration at a hit lets a floating bot drift until the next push kills it. It
+/// becomes a blink at hits that is just as fast and long, and the health of the push is gone from the
+/// start. Bots that fall, move by themselves or die at the first push do not get it.
+#[test]
+fn pushes_at_hits_become_blinks_at_hits() {
+    let push = "AbilityDuration=0\nMainVelocity=200\nChargeTimer=0.5\nAIMaxSelfHealth=50\n\
+                AIDamageReaction=true\nHealthRestore=";
+    let still = "Gravity=0\nMaxSpeed=0\nMaxHealth=100";
+    for (body, health, drifts) in [
+        (still, "-20", true),
+        ("Gravity=1\nMaxSpeed=0\nMaxHealth=100", "-20", false),
+        ("Gravity=0\nMaxSpeed=300\nMaxHealth=100", "-20", false),
+        (still, "-100", false),
+        (still, "0", false),
+    ] {
+        let body = format!("AbilityProfileNames=Dash.abilmov;;;\n{body}");
+        let sections = with(&PROFILES.replace("MaxSpeed=500\n", ""), "Body", &body);
+        let ability = format!("[Movement Ability Profile]\nName=Dash\n{push}{health}\n");
+        let files = convert("", &(sections + &ability));
+        if !drifts {
+            assert_no_blink(&files);
+            assert!(loses_abilities(&files), "{body} {health}");
+            continue;
+        }
+        files.assert_records(
+            "Box - A.bot",
+            &[
+                ("EnableBlink?", Value::Bool(true)),
+                ("BlinkOnHit?", Value::Bool(true)),
+                ("BlinkChance", float(1.0)),
+                ("BlinkDistanceMax", float(102.0)),
+                ("BlinkDuration", float(0.5)),
+            ],
+        );
+        assert!(!loses_abilities(&files), "{}", files.report);
+        let reason = "the health that its push takes is gone from the start";
+        files.assert_section(DASH, Outcome::Approximated, reason);
     }
 }
 

@@ -11,12 +11,7 @@
       ["NoDodging", "false"],
       ["StandStillUntilHurt", "false"],
       ["UseWeapons", "false"],
-      ["DisableScoring", "false"]
-    ]
-  },
-  {
-    "reason": "spawn groups are not converted yet",
-    "keys": [
+      ["DisableScoring", "false"],
       ["SpawnGroup", "0"]
     ]
   },

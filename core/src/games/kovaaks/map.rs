@@ -15,9 +15,12 @@ use crate::model::{Bots, Sourced};
 use crate::report::Report;
 use crate::settings::{Settings, parse_number, shorten};
 
+mod bends;
+mod bodies;
 mod drawings;
 pub(super) mod json;
 pub(super) mod meshes;
+mod props;
 mod reflex;
 mod value;
 

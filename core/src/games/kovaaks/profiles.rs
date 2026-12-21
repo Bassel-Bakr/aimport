@@ -13,8 +13,8 @@ use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
 use super::{
-    HEALTH_STEP, OUT_OF_REACH, aiming, backfire, boosts, cooldowns, crouching, dashes, flights,
-    fuses, gunfire, reactions, rules, sprints,
+    HEALTH_STEP, OUT_OF_REACH, aiming, backfire, boosts, cooldowns, crouching, dashes, drifts,
+    flights, fuses, groups, gunfire, reactions, rules, sprints,
 };
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
@@ -390,10 +390,12 @@ impl<'a> Profiles<'a> {
         let slots = split_names(top.text(key));
         let mut bots = top.sourced(Bots::default(), &[key]);
         let named_by = bots.sources.clone();
+        let mut groups = Vec::new();
         for slot in &slots {
             let (name, extension) = split_extension(slot, &["bot", "rot"]);
             let rotation = extension.eq_ignore_ascii_case("rot");
             let rotation = rotation.then(|| self.rotation(name)).flatten();
+            groups.push(self.spawn_groups(name, rotation.as_ref()));
             match rotation {
                 Some(rotation) if rotation.value.order == Order::InTurn && slots.len() == 1 => {
                     bots.value = rotation.value.clone();
@@ -432,8 +434,20 @@ impl<'a> Profiles<'a> {
             self.arm(&mut bot, &kind.name, top, has_enemies);
             kind.profile = Some(bot);
         }
+        groups::apply(&mut bots.value, &groups);
         keep_targets(&mut bots.value.kinds);
         Ok(bots)
+    }
+
+    /// Returns the names of the bots that a slot can have with their spawn groups: those of its
+    /// rotation, or the one with its name.
+    fn spawn_groups(&self, name: &str, rotation: Option<&Sourced<Bots>>) -> Vec<(String, i32)> {
+        let kinds = rotation.map(|rotation| rotation.value.kinds.iter());
+        let names = kinds.map(|kinds| kinds.map(|kind| kind.name.clone()).collect());
+        let names: Vec<String> = names.unwrap_or_else(|| vec![name.to_owned()]);
+        let group = |name: &String| self.find(&BOT, name, &[]).value.signed("SpawnGroup") as i32;
+        let groups = names.iter().map(group).collect::<Vec<_>>();
+        names.into_iter().zip(groups).collect()
     }
 
     /// Reads the bots of a rotation, with weights that add up to 1. They only
@@ -458,7 +472,7 @@ impl<'a> Profiles<'a> {
             } else {
                 Order::Random
             },
-            count: 0,
+            ..Bots::default()
         };
         let first = entries.first()?.0;
         let has_others = entries.iter().any(|(name, _)| *name != first);
@@ -526,7 +540,8 @@ impl<'a> Profiles<'a> {
             bot.blast = fuse.blast;
         }
         bot.boost = boosts::read(&abilities, profile, &bot, side);
-        bot.dash = dashes::read(abilities, profile, &bot);
+        let drift = drifts::read(&abilities, profile, &mut bot);
+        bot.dash = drift.or_else(|| dashes::read(abilities, profile, &bot));
         let heals = !invincible.value && heals(&body.value) && self.shoots(profile, &body.value);
         let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
         let boost = bot.boost.as_ref().map(|it| &it.sources);

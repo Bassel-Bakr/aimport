@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{CLIMB, FLIGHT, Finding, PLACES, TARGET_COUNT};
+use super::rules::{CLIMB, FLIGHT, Finding, LINES, PLACES, TARGET_COUNT, VIEW};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -50,6 +50,42 @@ pub static TO_AIMBEAST: Limits = Limits {
                     corners within its reach (C-051)",
             findings: &[PLACES],
             scenarios: &["TSK WHAT THE Tracking"],
+        },
+        Known {
+            cause: "the replay does not know the large meshes that stop nothing, which are built from a \
+                    box around each of their parts (C-060)",
+            findings: &[VIEW],
+            scenarios: &[
+                "Flow Fix Check",
+                "Flow Fix Early Braking",
+                "Flow Fix Early Click",
+                "Flow Fix Hesitation",
+                "Flow Fix Lingering",
+                "Flow Fix Micro Adjust",
+                "Flow Fix Overflick",
+                "Flow Fix Pacing Drop",
+                "Flow Fix Pathing",
+                "Flow Fix Recovery",
+                "Flow Fix Slow Start",
+                "Flow Fix Speed Build",
+                "Flow Fix Wide Control",
+            ],
+        },
+        Known {
+            cause: "the replay does not know the shapes of props, of which some stop looks and shots in \
+                    both games (C-060)",
+            findings: &[VIEW, LINES],
+            scenarios: &["1w2ts reload", "Winter 2026"],
+        },
+        Known {
+            cause: "the replay does not know that the push of a hit takes health, which the target does not \
+                    have from the start in Aimbeast (C-061)",
+            findings: &["another number of hits kills"],
+            scenarios: &[
+                "Reactive Clicking Hard",
+                "Reactive Flick",
+                "Reactive Flick v3 Micro",
+            ],
         },
     ],
     unchecked: &[
