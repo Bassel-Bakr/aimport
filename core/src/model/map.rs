@@ -10,6 +10,10 @@ use super::Sourced;
 use super::profiles::Range;
 use super::space::{Point, Rotation, bounds, hull};
 
+mod capsules;
+
+pub use capsules::Capsule;
+
 /// Number of flat sides that stand for a full circle.
 const CIRCLE_SIDES: usize = 16;
 

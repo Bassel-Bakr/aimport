@@ -7,6 +7,7 @@ use super::{
     blinks, capsule_height, slowing,
 };
 use crate::games::aimbeast::files::{Files, Losses, Profile};
+use crate::games::aimbeast::map::blocked::{Body, Rule};
 use crate::games::aimbeast::map::read::{Height, Need};
 use crate::games::aimbeast::movement;
 use crate::games::aimbeast::presets::BOT_RECORDS;
@@ -73,6 +74,8 @@ pub(in crate::games::aimbeast) struct Rules {
     pub knockback: [f64; 2],
     /// Whether hits slow down the bots.
     pub slows: bool,
+    /// What happens to a bot that would appear inside a block, unless nothing does.
+    pub blocked: Option<Rule>,
 }
 
 /// A bot in the list of a scenario.
@@ -104,6 +107,8 @@ struct ReadBot {
     bot: Sourced<Bot>,
     /// How high its target is where it appears.
     height: Height,
+    /// Its body, if the scenario keeps that out of blocks.
+    body: Option<Body>,
     /// Factors of the points for a kill, a hit on the body and a hit on the head.
     factors: [f64; 3],
 }
@@ -143,6 +148,7 @@ pub(in crate::games::aimbeast) fn read_all(
         let need = Need {
             group: *group,
             height: found.height,
+            body: found.body,
         };
         all.needs.push((name.clone(), need));
         all.kinds.push(BotKind {
@@ -167,6 +173,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let factors = SCORE_MULTIPLIERS.map(|key| profile.number(key));
     let health = profile.number("Health");
     let height = height(&profile, &hitbox);
+    let body = rules.blocked.map(|rule| body(&profile, &hitbox, rule));
     if movement.gravity > 0.0 {
         caveats.extend(rest_caveat(&profile));
         if movement.fall_speed.is_some() && profile.number("TerminalVelocityDrag") > 0.0 {
@@ -209,6 +216,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     ReadBot {
         bot: profile.sourced(bot, caveats),
         height,
+        body,
         factors,
     }
 }
@@ -236,6 +244,22 @@ fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
     Height {
         is_from_ground: !keeps && !in_air,
         above: Range::new(body + added.min, body + added.max),
+    }
+}
+
+/// Reads where the capsule of a bot is where it appears, which its target can be far above
+/// (docs/porting-open-questions.md, question 4).
+fn body(profile: &Profile, hitbox: &Hitbox, rule: Rule) -> Body {
+    let keeps = profile.flag("KeepSpawnHeightFromGround?");
+    let in_air = profile.flag("SpawnInAir?");
+    let half = hitbox.height / 2.0;
+    let gap = profile.number("CapsuleHeightMin");
+    let lift = if in_air { 0.0 } else { half };
+    Body {
+        rule,
+        radius: hitbox.radius,
+        half,
+        rise: (keeps || !in_air).then_some(gap + lift),
     }
 }
 

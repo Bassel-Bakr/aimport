@@ -10,6 +10,7 @@ use super::files::Files;
 use super::format::{self, Tag, TagValue, Value};
 use super::hops;
 use super::map::MARKER;
+use super::map::blocked::Rule;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, map};
 use crate::games::FindFile;
 use crate::model::profiles::{Player, Range};
@@ -60,6 +61,9 @@ const BLOCKING: [&str; 7] = [
     "SpawnOverlapProtectionBoxScale",
     "SpawnOverlapProtectionRefreshBeforeSpawning?",
 ];
+
+/// Record that says what happens to a bot that would appear inside a block.
+const BLOCKED: &str = "SpawnCollisionHandling";
 
 /// Time in seconds that nobody notices. A spawn point that is blocked for no
 /// longer is always free.
@@ -217,6 +221,7 @@ impl Source<'_> {
             free_radius: self.free_radius(),
             knockback,
             slows,
+            blocked: Rule::read(self.settings.text(BLOCKED)),
         };
         self.change_player(&mut player.value, gravity);
         scenario.player = Some(player.with(&self.settings.sourced((), &PLAYER_MOVEMENT)));
@@ -233,7 +238,7 @@ impl Source<'_> {
         let key = "RandomizeInitialPlayerSpawnPoint";
         let map = map::read::read(&scenario.map.value, files);
         let map = map.convert(&needs, self.settings.flag(key));
-        scenario.geometry = Some(map.with(&self.settings.sourced((), &[key])));
+        scenario.geometry = Some(map.with(&self.settings.sourced((), &[key, BLOCKED])));
     }
 
     /// Returns what the player can do. Nobody can aim down sights with a fixed

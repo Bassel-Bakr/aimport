@@ -24,7 +24,8 @@
       ["PrimaryScoreMultiplier", "NONE"],
       ["SecondaryScoreMultiplier", "NONE"],
       ["EndGameOnMiss?", "false"],
-      ["OnPlayerDeath", "RESPAWN"]
+      ["OnPlayerDeath", "RESPAWN"],
+      ["SpawnCollisionHandling", "ALWAYS SPAWN, IGNORE COLLISIONS"]
     ]
   },
   {
@@ -131,12 +132,6 @@
   {
     "keys": [
       ["SpawnInOrderID?", "false"]
-    ]
-  },
-  {
-    "reason": "no other known game has a rule for bots that would appear inside something",
-    "keys": [
-      ["SpawnCollisionHandling", "ALWAYS SPAWN, IGNORE COLLISIONS"]
     ]
   },
   {

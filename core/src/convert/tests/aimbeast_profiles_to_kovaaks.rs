@@ -2567,10 +2567,55 @@ fn spawn_points_near_bots_are_blocked() {
         };
         new.assert_source("Bots=A", outcome, reason);
     }
-    let rules = [("SpawnCollisionHandling", text("DO NOT SPAWN"))];
-    let new = convert(&rules, &[("A.bot", Vec::new())]);
-    let source = "SpawnCollisionHandling=DO NOT SPAWN";
-    new.assert_source(source, Outcome::NotConverted, "no other known game");
+}
+
+/// A bot whose capsule reaches into a block does not appear there, or moves out of it, as the rule of
+/// the scenario says. Bots that have no other place appear there anyway.
+#[test]
+fn bots_keep_out_of_blocks() {
+    let wall = (
+        "SM_Cube_1x1",
+        [500.0, 0.0, 100.0],
+        STRAIGHT,
+        [2.0, 2.0, 5.0],
+    );
+    let free = [600.0, 500.0, 400.0];
+    let edge = [480.0, -100.0, 400.0];
+    let deep = [600.0, -100.0, 400.0];
+    let place = |[x, y, z]: [f32; 3]| format!("{x:.6}, {y:.6}, {z:.6}");
+    let moved = place([475.0, -100.0, 400.0]);
+    let adjust = "TRY TO ADJUST LOCATION,  BUT ALWAYS SPAWN";
+    let adjust_or_drop = "TRY TO ADJUST LOCATION,  DON'T SPAWN IF STILL COLLIDING";
+    for (rule, points, expected, reason) in [
+        ("X", &[free, edge][..], vec![place(free), place(edge)], ""),
+        ("DO NOT SPAWN", &[free, edge], vec![place(free)], ""),
+        (
+            adjust,
+            &[free, edge],
+            vec![place(free), moved.clone()],
+            "moved out",
+        ),
+        (
+            adjust_or_drop,
+            &[free, edge],
+            vec![place(free), moved],
+            "moved out",
+        ),
+        (
+            "DO NOT SPAWN",
+            &[deep],
+            vec![place(deep)],
+            "at each of its spawn points",
+        ),
+    ] {
+        let points = Vec::from_iter(points.iter().map(|point| (1, *point)));
+        let files = [("Box.map", map(&[wall], &points)), ("A.bot", Vec::new())];
+        let new = convert(&[("SpawnCollisionHandling", text(rule))], &files);
+        let found = Vec::from_iter(new.places(2).into_iter().map(|[place, _]| place));
+        assert_eq!(found, expected, "{rule}");
+        let source = format!("SpawnCollisionHandling={rule}");
+        new.assert_source(&source, Outcome::Approximated, reason);
+    }
 }
 
 /// A bot turns around when it comes to a wall, unless it does not look for walls.

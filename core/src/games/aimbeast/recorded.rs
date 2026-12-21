@@ -99,6 +99,7 @@ fn read_bots(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> ReadBots {
         free_radius: 0.0,
         knockback: [1.0, 0.0],
         slows: false,
+        blocked: None,
     };
     with_files(&[file(&BOT, bot), file(&MOVEMENT, profile)], |files| {
         read_all(&entries, &rules, files)

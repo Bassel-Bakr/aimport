@@ -446,7 +446,6 @@ fn records_without_equivalent_are_reported() {
             "0.5",
             "no effect in the game",
         ),
-        ("SpawnCollisionHandling", text("X"), "X", "inside something"),
         (
             "CustomSpawnDelay",
             Value::Float(2.0),

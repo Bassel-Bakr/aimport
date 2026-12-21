@@ -22,6 +22,7 @@ use scenery::{Changes, settle};
 use spawns::{Points, half_body, is_free, place_bots, place_player};
 use zones::{Things, Visitor};
 
+pub(super) mod blocked;
 mod blocks;
 mod meshes;
 pub(super) mod read;

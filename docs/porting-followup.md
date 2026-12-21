@@ -2637,3 +2637,29 @@ wide that the player sees from 97 m. Each of these scenarios converts in less th
   not known. Joining the boxes of a straight stretch into one [later] would need fewer.
 - Bodies with more than 32 corners stay out, and the report says so: they would need a block for each side [later].
 - Back to KovaaKs, a drawing is boxes and wedges, not one mesh. No map of Aimbeast has a drawing anyway.
+
+## C-063: Aimbeast bots that would appear inside a block
+
+**Aimbeast [read in the code].** `SpawnCollisionHandling` goes to `AdvancedActorTeleport` as the engine's rule for a body
+that would appear inside something (docs/porting-open-questions.md, question 4): 1 always spawns, 2 adjusts the place but
+always spawns, 3 adjusts it and does not spawn if that does not help, 4 does not spawn. An unknown text is 1. What
+collides is the capsule of the bot, not its target, which can hang above it.
+
+**KovaaKs [read in the code].** It has no such rule. It tries a spawn again later if a trace hits something, which are
+probably other characters and not walls [inferred].
+
+**Conversion.** aimport knows the map, so it applies the rule itself, once for each spawn point and each bot:
+- The capsule of the bot stands on the ground below the point, or has its middle at the point for a bot with
+  `SpawnInAir?`. Its size is the one of the bot. A block touches it if it reaches more than 1 cm into it.
+- `DO NOT SPAWN` drops the spawn points where a block touches it.
+- The two rules that adjust the place move it like the engine does [inferred, from the engine's `FindTeleportSpot`]: the
+  shortest ways out of all blocks that touch it are added up, and the bot moves up or down by that, or else sideways, or
+  else both, whichever is the first that is free. If none is, one rule drops the point and the other one keeps it as it is.
+- A bot whose points would all be dropped keeps them, because KovaaKs needs one, and the report says so.
+
+**Limits.** The distance to a block is exact for upright boxes. Next to an edge of a slanted or round block it can be too
+short by a part of the radius. Other bots and the player are no blocks. The random size of a bot counts as its mean. A bot
+that only comes into a block later, by falling or by its movement, is not checked in either game.
+
+**Counts.** 20 of the installed scenarios have such a rule. None of their spawn points puts the capsule of a bot into a
+block, so their conversions stay as they were, and only the loss in the report is gone.

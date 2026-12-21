@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use super::blocked::{self, MOVED, NOWHERE};
 use super::meshes::{is_simplified, parts};
 use super::spawns::{HALF_PLAYER, Room};
 use crate::games::aimbeast::files::{Files, Profile};
@@ -59,6 +60,8 @@ pub(in crate::games::aimbeast) struct Need {
     pub group: i32,
     /// How high its target is.
     pub height: Height,
+    /// Its body, if the scenario keeps that out of blocks.
+    pub body: Option<blocked::Body>,
 }
 
 /// How high the target of a bot is where it appears.
@@ -258,12 +261,11 @@ impl ReadMap {
             if points.is_empty() {
                 continue;
             }
-            let areas = points
-                .iter()
-                .map(|spawn| area(spawn, need.height, &obstacles));
+            let (areas, reason) = areas(&points, need, &obstacles);
+            result.caveats.extend(reason);
             let group = SpawnGroup {
                 bots: vec![name.clone()],
-                areas: areas.collect(),
+                areas,
                 path: None,
             };
             needs.push((*need, group));
@@ -290,6 +292,34 @@ fn raise(mut spawn: Spawn, obstacles: &Obstacles) -> Spawn {
     spawn
 }
 
+/// Returns where the target of a bot appears at some spawn points, and what is not as in Aimbeast
+/// because a block is there.
+fn areas(
+    points: &[Spawn],
+    need: &Need,
+    obstacles: &Obstacles,
+) -> (Vec<Area>, Option<&'static str>) {
+    let place = |spawn: &Spawn, step: Point| {
+        let mut area = area(spawn, need.height, obstacles);
+        area.position = area.position + step;
+        area
+    };
+    let step = |spawn: &Spawn| match need.body {
+        Some(body) => body.step(spawn.position, obstacles),
+        None => Some(Point::default()),
+    };
+    let steps = points.iter().map(|spawn| (spawn, step(spawn)));
+    let found = steps.filter_map(|(spawn, step)| Some((spawn, step?)));
+    let found = Vec::from_iter(found);
+    if found.is_empty() {
+        let all = points.iter().map(|spawn| place(spawn, Point::default()));
+        return (all.collect(), Some(NOWHERE));
+    }
+    let is_moved = found.iter().any(|(_, step)| *step != Point::default());
+    let areas = found.into_iter().map(|(spawn, step)| place(spawn, step));
+    (areas.collect(), is_moved.then_some(MOVED))
+}
+
 /// Returns where the target of a bot appears at a spawn point.
 fn area(
     spawn: &Spawn,
@@ -314,7 +344,7 @@ fn area(
 
 /// Returns the height of the ground below a spawn point. Without any, the game
 /// uses the point itself.
-fn ground(point: Point, obstacles: &Obstacles) -> f64 {
+pub(super) fn ground(point: Point, obstacles: &Obstacles) -> f64 {
     let column = obstacles.column(point.x, point.y);
     let below = column.iter().rev().find(|solid| solid.min <= point.z);
     let ground = below.map(|solid| solid.max.min(point.z));
