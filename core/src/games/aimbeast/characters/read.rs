@@ -6,12 +6,13 @@ use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER};
 use crate::games::aimbeast::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use crate::games::aimbeast::schema::{CHARACTER, WEAPON};
-use crate::model::aiming::Aiming;
 use crate::model::profiles::{
     Character, Directions, Hitbox, Knockback, Magazine, Movement, Player, Projectile, Range,
     Recoil, Shape, Slowdown, Spread, Weapon,
 };
 use crate::model::{HitDamage, Sourced};
+
+mod aiming;
 
 /// Radius of every player.
 pub(in crate::games::aimbeast) const PLAYER_RADIUS: f64 = 26.0;
@@ -138,6 +139,11 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
     let is_automatic = category == "FULL AUTO";
     let bullets = profile.number("BulletsPerShot").round().max(1.0);
     let rounds = if is_automatic { 1.0 } else { bullets };
+    let aiming = aiming::read(profile, rounds);
+    let (bullets, rounds) = match aiming.places.len() {
+        0 => (bullets, rounds),
+        places => (places as f64, places as f64),
+    };
     let magazine = (!profile.flag("InfiniteAmmo?")).then(|| magazine(profile, rounds));
     let reload = reload_time(profile);
     if magazine.is_some() && reload.min != reload.max {
@@ -148,7 +154,8 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         moving: profile.number("SpreadMoving") / SPREAD_PER_DEGREE,
     };
     caveats.extend(spread_caveat(profile, stances));
-    let recoil = profile.flag("EnableRecoil?").then(|| recoil(profile));
+    let has_recoil = profile.flag("EnableRecoil?") && aiming.pattern.is_none();
+    let recoil = has_recoil.then(|| recoil(profile));
     let knockback = knockback(profile);
     let is_explosive = is_projectile && profile.number("ProjectileSplashRange") > 0.0;
     if is_explosive && knockback.is_some() && profile.flag("ProjectileScaleKnockbackForce?") {
@@ -180,7 +187,7 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
         knockback,
         stun: None,
         slowdown: slowdown(profile),
-        aiming: Aiming::default(),
+        aiming,
     };
     profile.sourced(weapon, caveats)
 }

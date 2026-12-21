@@ -2706,7 +2706,12 @@ Windowmaker cannot walk at all.
   button is released. This differs for weapons with more time between two shots than a turn takes, if the player holds
   the button, and the report says so.
 - The view goes back in a fixed time instead of at a fixed speed.
-- Reading a pattern or places back from Aimbeast files [later].
+- aimport reads places and patterns back from Aimbeast files, but does not write them for KovaaKs [later]. The report
+  says so.
+
+**Tests.** `bullet_places.tsv` and `recoil_patterns.tsv` were recorded from the game's own code. The places that aimport
+reads agree in all 40 rows without aiming and crouching, and the turns in all 16 rows in which a turn ends before the
+next shot and the view does not go back in between.
 
 ## C-059: Health for a hit or a kill
 
