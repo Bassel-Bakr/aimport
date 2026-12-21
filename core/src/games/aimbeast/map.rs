@@ -11,6 +11,7 @@ use super::characters::is_still;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
 use super::parts::{NamedValue, Parts, text};
 use super::schema::MAP;
+use super::tracks::TrackPad;
 use crate::model::map::{Map, Obstacles, Shape, Solid, Spawn, Surface};
 use crate::model::profiles::Player;
 use crate::model::space::{Point, Rotation};
@@ -118,6 +119,7 @@ pub(super) struct Blocked {
 pub(super) fn write(
     model: &Scenario,
     bots: &NewBots,
+    gates: &[TrackPad],
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewMap, Box<dyn Error>> {
@@ -164,6 +166,7 @@ pub(super) fn write(
     });
     let fates: Vec<_> = fates.collect();
     let mut things = zones::build(&map, &fates, visitor.as_ref(), &mut reasons);
+    things.add_tracks(gates);
     let mut player = start.spawn;
     let (mut points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
     let eyes = player.position + Point::new(0.0, 0.0, EYE_HEIGHT);

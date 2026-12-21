@@ -15,6 +15,7 @@ use super::map::{self, MARKER, NewMap};
 use super::parts::{NamedValue, Parts, encode, number, scenario_text, text};
 use super::schema::SCENARIO;
 use super::systems::System;
+use super::tracks;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
 use crate::convert::Effort;
 use crate::games::NewScenario;
@@ -67,13 +68,18 @@ pub(super) fn write(
     effort: Effort,
     report: &mut Report,
 ) -> Result<NewScenario, Box<dyn Error>> {
-    let hopped = hops::hop(model, report);
-    let model = hopped.as_ref().unwrap_or(model);
+    let (tracked, gates) = tracks::lay(model, report).unzip();
+    let hopped = tracked
+        .is_none()
+        .then(|| hops::hop(model, report))
+        .flatten();
+    let model = tracked.as_ref().or(hopped.as_ref()).unwrap_or(model);
+    let gates = gates.unwrap_or_default();
     let mut parts = Parts::new(&model.name.value);
     let score = Score::new(model, report);
     let character = convert_character(model, &mut parts, report)?;
     let bots = bots::write(model, effort, &mut parts, report)?;
-    let map = map::write(model, &bots, &mut parts, report)?;
+    let map = map::write(model, &bots, &gates, &mut parts, report)?;
     let records = [
         session_records(model, &character, &bots, &map, report),
         bot_records(&bots),

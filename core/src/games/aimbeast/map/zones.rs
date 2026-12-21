@@ -14,6 +14,7 @@ use super::{PADS, PORTALS, field, structs, transform};
 use crate::games::aimbeast::characters::PLAYER_RADIUS;
 use crate::games::aimbeast::format::{Tag, TagValue};
 use crate::games::aimbeast::parts::NamedValue;
+use crate::games::aimbeast::tracks::TrackPad;
 use crate::model::map::{Effect, Map, Passage, Zone, reach};
 use crate::model::profiles::Character;
 use crate::model::space::Point;
@@ -21,6 +22,12 @@ use crate::zones::{Fate, Thrown};
 
 /// The box of a launch pad that characters touch.
 pub(super) const PAD: Kind = Kind::new("LaunchPad", [-48.0, -48.0, 3.4], [48.0, 48.0, 16.6]);
+
+/// Size of the box of a launch pad at scale 1.
+const PAD_SIZE: Point = Point::new(96.0, 96.0, 13.2);
+
+/// Height of the middle of the box of a launch pad above its place, at scale 1.
+const PAD_MIDDLE: f64 = 10.0;
 
 /// The box of a teleporter that characters touch.
 pub(super) const PORTAL: Kind = Kind::new("Teleporter", [-7.5, -50.0, 0.0], [7.5, 50.0, 200.0]);
@@ -387,6 +394,30 @@ impl Things {
         let is_shared = !users.bots.is_empty() && users.player.is_some_and(|it| !it.walks);
         reasons.extend(is_shared.then_some(FOR_BOTS));
         reasons
+    }
+
+    /// Adds the launch pads of tracks that bots follow.
+    pub fn add_tracks(&mut self, gates: &[TrackPad]) {
+        let pads = gates.iter().map(|gate| {
+            let scale = Point::new(
+                gate.size.x / PAD_SIZE.x,
+                gate.size.y / PAD_SIZE.y,
+                gate.size.z / PAD_SIZE.z,
+            );
+            let middle = gate
+                .rotation
+                .apply(Point::new(0.0, 0.0, PAD_MIDDLE * scale.z));
+            Pad {
+                block: Block {
+                    kind: PAD.name,
+                    position: gate.middle - middle,
+                    rotation: gate.rotation,
+                    scale,
+                },
+                speed: gate.speed,
+            }
+        });
+        self.pads.extend(pads);
     }
 
     /// Moves everything up.

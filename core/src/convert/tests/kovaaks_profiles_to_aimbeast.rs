@@ -5627,11 +5627,17 @@ fn path_start(path: &str, looping: bool) -> String {
 /// Converts the common profiles with a floating bot of 500 cm/s and 1000 cm/s² that follows a path
 /// along these waypoints.
 fn convert_path(path: &str, looping: bool, waypoints: &[String]) -> Files {
+    convert_path_with(path, looping, waypoints, "MaxSpeed=0")
+}
+
+/// Converts the common profiles like [`convert_path`], with some settings of the player.
+fn convert_path_with(path: &str, looping: bool, waypoints: &[String], player: &str) -> Files {
     let body = with(
         PROFILES,
         "Body",
         "MaxSpeed=500\nAcceleration=1000\nGravity=0",
     );
+    let body = with(&body, "Me", player);
     let sections = with(&body, "Dodge", "WaypointLogic=FollowAimAtWaypoint");
     let mut objects = vec![spawn_point(1, 0, 100), path_start(path, looping)];
     objects.extend_from_slice(waypoints);
@@ -5684,6 +5690,44 @@ fn open_paths_are_reported() {
     assert!(report.contains(reason), "{report}");
 }
 
+/// A bot that goes round along more waypoints follows a track of launch pads if nothing else can get
+/// into it: here a player who cannot move, and a loop of twelve waypoints 250 cm around its middle. It
+/// floats, has no movement of its own, and keeps its health. Its body is 110 cm wide, so the gates are
+/// 140 cm apart.
+#[test]
+fn paths_round_waypoints_become_tracks() {
+    let names = Vec::from_iter((0..12).map(|index| format!("p{index}")));
+    let waypoints = names.iter().enumerate().map(|(index, name)| {
+        let angle = (index as f64 * 30.0).to_radians();
+        let [side, height] = [250.0 * angle.cos(), 500.0 + 250.0 * angle.sin()];
+        waypoint(name, side.round() as i32, height.round() as i32)
+    });
+    let files = convert_path(&names.join(","), true, &Vec::from_iter(waypoints));
+    files.assert_records("", &[("SpawnInOrderID?", flag(false))]);
+    let expected = [
+        ("EnableBotMovement?", flag(false)),
+        ("GravityScale", float(0.0)),
+        ("LifeTime?", flag(false)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let report = files.report.to_string();
+    let (_, rest) = report
+        .split_once("track of ")
+        .expect("the path has a track");
+    let count: usize = rest
+        .split(' ')
+        .next()
+        .and_then(|it| it.parse().ok())
+        .expect("a count");
+    let mut records = files.part("Box - Box.map").records.iter();
+    let pads = records.find(|record| record.name.to_string() == "JumpPads");
+    let Some(Value::Structs(pads)) = pads.map(|record| &record.value) else {
+        panic!("the map has launch pads");
+    };
+    assert_eq!(pads.elements.len(), count, "{report}");
+    assert_eq!(count, 12, "{report}");
+}
+
 /// A bot that goes round along more waypoints hops along spawn points that are as far apart as it
 /// moves in 0.04 s, which are used in their order. It stands still and dies just before every second
 /// check for a spawn, so it appears again at once at the next one.
@@ -5694,7 +5738,7 @@ fn paths_around_waypoints_become_hops() {
         waypoint("b", -300, 900),
         waypoint("c", 0, 500),
     ];
-    let files = convert_path("a,b,c", true, &waypoints);
+    let files = convert_path_with("a,b,c", true, &waypoints, "MaxSpeed=300");
     let expected = [
         ("SpawnInOrderID?", flag(true)),
         ("DisableSpawnOverlapProtection?", flag(true)),

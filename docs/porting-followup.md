@@ -2467,29 +2467,56 @@ keeps its health. Invisible launch pads lie along its way, one after the other, 
 and with `MinHeight` and `MaxHeight` at the speed of the path. Each pad sends the bot on along the way, so it moves
 smoothly at that speed, and stays one bot with one spawn: hits add up, and bots in turn work. That covers the Flow Fix
 Osu courses too, and several bots, as long as each one has its own track.
-- A pad fires when the body begins to touch it, so it starts half its length plus the radius of the body before the
-  point from which on its direction counts.
-- Each pad is as long as the way to the next one, and at least as long as the way that the bot moves in a frame at
-  30 frames a second, so that no frame skips it. It is as wide and as high as the body, with room for the drift that
-  the check allows.
+- The pads lie at points along the path, as far apart as the way that the bot moves in a frame at 60 frames a second
+  and 10% longer, so that no frame crosses two of them, but at least 40 cm, and at least the width of the body, the
+  thickness of a gate and 10 cm, so that the body never touches two gates at once, also where it appears. Each pad is a gate across the way from
+  the point before: a thin box that stands across that way, a radius of the body past its point, so that the body
+  touches it just when its middle reaches the point, whatever the turn there. It sends the bot on to the next point.
+  The check counts the body as a ball of its radius.
+- A gate is 20 cm thick, and only as wide and as high as the drift that the check allows, 2 × 10 cm, so that a bot
+  beside the line still touches it at its point. A pad that lies along the new way instead would stick out sideways
+  in a corner and turn the bot early, and a bot that comes round a corner of 90° or more would never touch it.
+- The engine sweeps the body along its way in each frame and reports each box that it crosses [inferred], and the
+  new speed counts from the end of that frame, so the bot turns at most a frame late.
 - In a bend, each pad turns a little from the one before. So a bend takes as long as the pads that it spans, and its
   shape follows the points of the path. Once the track of KovaaKs is simulated (C-051, curves), the points come from
   that, and the bot rounds each corner as in KovaaKs.
-- The bot appears inside the first pad, so that it fires at once [inferred: the game also fires the overlap of a body
-  that appears inside the box].
-- A path that comes back has a track that comes back. One that does not ends at a pad with the speed 0, so the bot
-  stops at its last waypoint, as in KovaaKs.
+- The bot appears a centimetre past the first point of its path along the way that leads there, where it touches the
+  first gate and no other, so that this gate fires at once [inferred: the game also fires the overlap of a body that
+  appears inside the box].
+- A path that comes back has a track that comes back. One that does not could end at a pad with the speed 0, so that
+  the bot stops at its last waypoint, as in KovaaKs [not built yet: such paths stay lost, C-051].
 
 **Staying on the track.** A pad gives a direction, not a place, so a bot that touched one a little late goes on beside
 the line. Each pad corrects that again, but a frame later or earlier each time, so the bot may drift. A step by step
-check moves the body through the pads at 30, 60 and 144 frames a second, with a frame time that varies by 10%. If it
-leaves the track, rows of pads beside the middle row are added, which aim back to the line at a small angle, like a
-guide rail. If the bot still leaves the track, or if the map would get more launch pads than the limit, hops (C-051)
-stand for the path instead.
+check moves the body through the pads at 60, 144 and 240 frames a second, with a frame time that varies by 10%.
+Players of aim trainers run them fast. At fewer frames, the bot turns later, and on a curve each late turn takes it a
+little farther out, so it may leave the track, which the report says. The
+bot stays on the track while it touches every gate in turn, and its middle stays within the drift plus its radius of
+the line along which the last gate sent it, so that it can touch the next one. If it leaves the track, or if the map would get more launch pads than the limit, hops (C-051) stand
+for the path instead. Rows of gates beside the middle row that aim back to the line at a small angle, like a guide
+rail, could keep such a bot on the track [not built yet].
 
-**When pads are used.** Only if no other character can get into the track: the player cannot move or never gets
-there, no other bot follows a way through it, and no spawn point of another bot lies in it. Otherwise hops stand for
+**When pads are used.** Only if no other character can get into the track: the player cannot move, no other bot moves
+by itself, no spawn point of another bot lies in it, and no two tracks come close. Close is nearer than a body can
+reach a gate: twice the radius and the drift, and the thickness of a gate. That also holds for two parts of the same
+track that are more than six gates apart. Whether a player who can move ever
+gets there is not checked yet, so such a player keeps the hops. Otherwise hops stand for
 the path if the bot is alone, or it is lost.
+
+**What it does not cover.** A launch pad fires whichever way a body crosses it, so a path that runs back over itself
+cannot have a track: the gates of its way back stand on its way out. The loops of the Flow Fix Osu sliders do that,
+so they stay lost. A big body needs gates far apart, and a path that comes back near itself would let it touch the
+gates of another part. World Map has a body 130 cm wide, so its gates would be 160 cm apart, and its outline comes
+that close to itself at many coasts: its bot keeps the hops.
+
+**Moving parts away in depth [planned].** The player sees a track from far away, so a part of it that moves a little
+toward or away from the player looks nearly the same. So a part that comes back near an earlier part, such as the way
+back of a slider, moves away from the player until it is a reach of a body from that part: twice its radius and the
+drift, and the thickness of a gate. The move happens where the part begins and ends, straight away from the player
+and back. In the same way, each track that would come near another one gets a layer of its own at another depth, so
+that as few layers as possible are needed. A body 60 cm wide needs about 100 cm for each layer, which makes it look
+about 3% smaller at 30 m. Spawn points of other bots still have to stay out of all tracks.
 
 **Limits.** How many launch pads Aimbeast handles in a map is not known. aimport gives the zones of a map at most 96
 (C-041), which is its own choice. A track of World Map with pads every 40 cm needs about 2,700 of them in its middle row.
