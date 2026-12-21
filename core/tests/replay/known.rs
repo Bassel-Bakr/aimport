@@ -84,6 +84,19 @@ pub static TO_AIMBEAST: Limits = Limits {
             scenarios: &["1w2ts reload", "Winter 2026"],
         },
         Known {
+            cause: "the replay does not know the props that only look good, which the player sees in both games \
+                    (C-060)",
+            findings: &[VIEW],
+            scenarios: &[
+                "360 Tracking OW2",
+                "Frog Simulator - @wa11p1per",
+                "Houston Outlaws - Blink Tracking OW2",
+                "Piano Tiles I 50% SLOW",
+                "e1se One Tap EASY",
+                "iiTzTimmy - Tile Frenzy",
+            ],
+        },
+        Known {
             cause: "the replay does not know that the push of a hit takes health, which the target does not \
                     have from the start in Aimbeast (C-061)",
             findings: &["another number of hits kills"],

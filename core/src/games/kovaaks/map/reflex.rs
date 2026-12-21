@@ -1,12 +1,15 @@
 //! Reads Reflex maps (docs/kovaaks-sce-format.md, section 5). Their axes are to
 //! the right, up and forward.
 
-use super::json::{DECORATION, MOST_CORNERS, TRANSPORT, UNKNOWN};
+use super::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
 use super::{Layout, Place, Teams};
 use crate::model::map::{Area, Surface};
 use crate::model::mesh::{Part, Placement};
 use crate::model::space::{Point, Rotation};
 use crate::settings::parse_signed;
+
+/// Reason for objects that nobody sees themselves.
+const LIGHT: &str = "it only changes the light or the sky";
 
 /// Reason for brushes without enough usable corners.
 const NO_CORNERS: &str = "it does not have between 4 and 32 usable corners";
@@ -212,7 +215,7 @@ impl Entity {
                 return;
             }
             "CameraPath" => "it only moves a camera for spectators",
-            "Effect" => DECORATION,
+            "Effect" => LIGHT,
             "Target" => "it only marks where other objects lead to",
             "Teleporter" | "JumpPad" => TRANSPORT,
             _ => UNKNOWN,

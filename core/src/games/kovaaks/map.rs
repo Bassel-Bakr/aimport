@@ -10,7 +10,7 @@ use super::format;
 use super::profiles::{Profiles, vector};
 use super::rise::Rise;
 use crate::model::map::{Area, Effect, Map, Passage, Solid, Spawn, SpawnGroup, Zone};
-use crate::model::space::Point;
+use crate::model::space::{Point, bounds};
 use crate::model::{Bots, Sourced};
 use crate::report::Report;
 use crate::settings::{Settings, parse_number, shorten};
@@ -31,11 +31,23 @@ const MAP_DATA: &str = "[Map Data]";
 /// for many bots.
 const MOST_PLACES: usize = 200_000;
 
+/// Reason for props that are not built.
+const TOO_NEAR: &str =
+    "props that only look good are left out near the player and where they would fill the view";
+
+/// Shortest distance in centimetres between the player and a prop that only looks good.
+const PROP_DISTANCE: f64 = 500.0;
+
+/// Largest size of such a prop, as a share of its distance.
+const PROP_SHARE: f64 = 0.5;
+
 /// What is in a map, before anything is known about the characters.
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Layout {
     /// Everything that stops something.
     pub(super) solids: Vec<Solid>,
+    /// The parts of each prop that only looks good.
+    props: Vec<Vec<Solid>>,
     /// Where characters can appear.
     places: Vec<Place>,
     /// The zones that do something to characters.
@@ -137,6 +149,18 @@ impl Step {
     }
 }
 
+/// Tells whether a prop is near a place of the player, or large for its distance.
+fn is_in_the_way(prop: &[Solid], spawns: &[Spawn]) -> bool {
+    let corners: Vec<_> = prop.iter().flat_map(Solid::bodies).flatten().collect();
+    let (low, high) = bounds(&corners);
+    let middle = (low + high) * 0.5;
+    let half = (high - low).length() / 2.0;
+    spawns.iter().any(|spawn| {
+        let way = (middle - spawn.position).length();
+        way - half < PROP_DISTANCE || half > PROP_SHARE * way
+    })
+}
+
 impl Layout {
     /// Reads a map with this scale. One that cannot be read is empty.
     pub fn read(map: &format::Map, scale: f64) -> Self {
@@ -191,15 +215,23 @@ impl Layout {
             bots,
             path: None,
         });
+        let groups = groups.collect();
+        let player_spawns = self.player_spawns(top, profiles, scale);
+        let mut solids: Vec<_> = self.solids.iter().map(|s| scaled(s, scale)).collect();
+        let props = self.props.iter();
+        let props = props.map(|prop| prop.iter().map(|s| scaled(s, scale)).collect::<Vec<_>>());
+        let (near, far): (Vec<_>, Vec<_>) = props.partition(|it| is_in_the_way(it, &player_spawns));
+        solids.extend(far.into_iter().flatten());
         let map = Map {
-            spawn_groups: groups.collect(),
-            solids: self.solids.iter().map(|s| scaled(s, scale)).collect(),
-            player_spawns: self.player_spawns(top, profiles, scale),
+            spawn_groups: groups,
+            solids,
+            player_spawns,
             zones: self.zones.iter().map(|it| scaled_zone(it, scale)).collect(),
         };
         let mut map = top.sourced(map, &["MapScale", "PlayerTeam", "BotTeams"]);
         map.sources.insert(0, MAP_DATA.to_owned());
         map.caveats.extend(&self.caveats);
+        map.caveats.extend((!near.is_empty()).then_some(TOO_NEAR));
         if !is_complete {
             map = map.caveat("some bots have no spawn point of their own, so they use others");
         }

@@ -27,7 +27,7 @@ const UNUSABLE: &str = "it has no usable position, rotation or size";
 pub(super) const UNKNOWN: &str = "aimport does not know what this object looks like or does";
 
 /// Reason for objects that only look good.
-pub(super) const DECORATION: &str = "it is only for decoration";
+const DECORATION: &str = "it is only for decoration";
 
 /// Reason for objects of which the game has no kind.
 const MARKER: &str = "it is only a mark, because the game has no such object";
@@ -55,8 +55,7 @@ pub(super) fn read(text: &str, scale: f64) -> Layout {
             Some("brush") => add_brush(object, name, scale, &mut layout),
             Some("gameObject") if common.is_used(object) => Ok(()),
             Some("gameObject") => add_game_object(object, name, &common, &mut layout),
-            Some("prop") if stops_something(object) => add_prop(object, name, &mut layout),
-            Some("prop") => Err(DECORATION),
+            Some("prop") => add_prop(object, name, &mut layout),
             _ => Err(UNKNOWN),
         };
         if let Err(reason) = result {
@@ -203,13 +202,22 @@ fn add_brush(
     Ok(())
 }
 
-/// Adds a prop that stops something.
+/// Adds a prop. One that stops nothing is scenery.
 fn add_prop(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'static str> {
-    let parts = props::parts(name).ok_or(UNKNOWN)?;
+    let (surface, unknown) = if stops_something(object) {
+        (Surface::Wall, UNKNOWN)
+    } else {
+        (Surface::Scenery, DECORATION)
+    };
+    let parts = props::parts(name).ok_or(unknown)?;
     let placement = placement(object).ok_or(UNUSABLE)?;
-    let solids = parts.iter().map(|it| it.place(&placement, Surface::Wall));
-    layout.solids.extend(solids);
-    layout.add_caveat("props that stop something are built from simpler shapes");
+    let solids = parts.iter().map(|it| it.place(&placement, surface));
+    if surface == Surface::Scenery {
+        layout.props.push(solids.collect());
+    } else {
+        layout.solids.extend(solids);
+    }
+    layout.add_caveat("props are built from simpler shapes");
     Ok(())
 }
 
@@ -560,6 +568,26 @@ mod tests {
         assert_eq!(layout.caveats.len(), 1);
     }
 
+    /// A prop that stops nothing is scenery, and one without a shape is only decoration.
+    #[test]
+    fn props_without_collision_are_scenery() {
+        let prop = |name: &str| {
+            format!(
+                r#""type":"prop","name":"{name}","location":"0.0, 0.0, 0.0",
+                "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0""#
+            )
+        };
+        let layout = read_object(&prop("Tree"));
+        assert_eq!(layout.props[0].len(), 4);
+        let mut surfaces = layout.props[0].iter().map(|solid| solid.surface);
+        assert!(surfaces.all(|surface| surface == Surface::Scenery));
+        let layout = read_object(&prop("Sandstorm"));
+        assert_eq!(
+            layout.left_out.keys().next().map(|it| it.1),
+            Some(DECORATION)
+        );
+    }
+
     /// Returns the fields of an object with some properties, which is 100 cm long at 0.
     fn game_object(name: &str, properties: &str) -> String {
         format!(
@@ -653,9 +681,9 @@ mod tests {
             (r#""type":"gameObject","name":"Eye""#, "no such object"),
             (r#""type":"gameObject","name":"Water""#, "decoration"),
             (r#""type":"gameObject","name":"Flag""#, "does not know"),
-            (r#""type":"prop","name":"Tree""#, "decoration"),
+            (r#""type":"prop","name":"Sandstorm""#, "decoration"),
             (
-                r#""type":"prop","name":"Tree","EnableCollision":true"#,
+                r#""type":"prop","name":"Sandstorm","EnableCollision":true"#,
                 "does not know",
             ),
             (r#""type":"brush","name":"Water""#, "does not know"),

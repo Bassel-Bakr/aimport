@@ -2946,7 +2946,7 @@ that is **[inferred]**.
 | `Water`, `TextLabel` | nothing, they are only for decoration |
 | `SmileyPoint`, `SmilePoint`, `Eye` | nothing: the program of the game does not contain these names, unlike `TextLabel` and `JumpPad`, so they are marks of the program that made the map **[inferred]** |
 
-Props without `EnableCollision` stay out, as before. A prop is a wall and hides what is behind it, also a `Window`: in the
+A prop is a wall and hides what is behind it, also a `Window`: in the
 maps, those that stop something are stretched to thin walls, of which the player only sees the frame.
 
 **Large meshes that are not flat.** Their triangles are split into parts that share corners. The 931 meshes have
@@ -2955,7 +2955,19 @@ largest triangle of the part, with a side along that side of a triangle that giv
 than 32 corners (65 of them, the largest with 5,074) is cut into up to 8 slices across its longest direction, with a
 box for each. So such a map gets 972 to 1,122 more blocks, less than for a drawing (C-053), and no limit is needed.
 
+**Props that stop nothing.** 122 scenarios have props without `EnableCollision`, of 54 kinds. They get the same shapes, as
+scenery: in Aimbeast that is solid, or left out where it would stop shots at the bots (C-024). Most of them are one box
+around the mesh of the game. Trees, rocks, sandbags, signs, consoles, the ship and the logo are 2 to 6 boxes on each
+other or beside each other, each around the corners of a slice of the mesh. Which mesh belongs to a name is
+**[inferred]** from the names. A prop stays out if it is nearer than 5 m to a place where the player starts, or if half of its
+size is more than half of its distance: a box around a tree or an open console would hide most of the view, and one near
+the eyes stops shots. `Sandstorm` is no shape, and `TallTree` has no mesh, so these two stay out.
+
+**`Effect` in Reflex maps.** 397 of the 410 are reflection probes and 7 are skies. They change the light or the sky, and
+there is nothing to build.
+
 **Limits.**
+- Decoration has no colours and textures in Aimbeast, and a thin window or fence hides what is behind it.
 - Boxes have no round corners and no letters with curves, and a figure of thousands of corners is only 8 boxes.
 - A box around a table or a chair also fills the space below and beside it.
 - `StairsSpiral` is a small `FullClip` brush in 12 scenarios. Each takes 264 invisible boxes, which shots pass in
