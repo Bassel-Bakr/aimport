@@ -2719,7 +2719,10 @@ setting for it, and none of the events of a scenario or a bot changes the player
 Aimbeast belongs to its arena mode, which has files of its own. So this is **impossible**, and the report says that the
 player gets no health back.
 
-**No line** for a player who cannot lose health: with `InvinciblePlayer`, as in "eth Triflick Speed".
+**No line** where it does nothing: for a character that is invincible, for a bot that does not shoot, and for a player
+whose health does not go down by itself and whom no bot can hurt, because none shoots or has an ability that shoots or
+hits. A player whose own explosions hurt has no line either, because the report already says that this damage is lost.
 
-**Counts.** 9 scenarios, of which 8 keep a line: six "Balanced Strafes", "Humanoid Strafe Flat" and "Close Tappy
-Strafes" ones with 100 for a kill and 50%, Glider GOATED Easy with 50 for a kill, and "Aimbeast Arena" with 500 and 75%.
+**Counts.** 9 scenarios have the settings, and only one keeps lines: "Aimbeast Arena", with 500 for a kill and 75% for
+the player and a bot that shoots. The player of "eth Triflick Speed" is invincible. In the other 7 (4 "Balanced Strafes",
+"Humanoid Strafe Flat", "Close Tappy Strafes Easy" and "Glider GOATED Easy") no bot can hurt the player.

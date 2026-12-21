@@ -313,6 +313,43 @@ fn health_is_converted() {
     files.assert_records("Box - Me.char", &[("Invincible?", flag(true))]);
 }
 
+/// Nobody gets health back for a hit or a kill. The report only says so if a character can lose some
+/// and, for a bot, if it hits anybody.
+#[test]
+fn health_for_hits_and_kills_is_reported() {
+    let reason = "give it no health back";
+    let aim = "[Aim Profile]\nName=Aim\n";
+    let armed = "MaxSpeed=500\nWeaponProfileNames=Gun\nLifeStealPercent=50";
+    let armed = PROFILES.replace("MaxSpeed=500", armed);
+    let melee = "MaxSpeed=500\nAbilityProfileNames=Fist.abilmelee";
+    let melee = PROFILES.replace("MaxSpeed=500", melee);
+    for (settings, sections, bot, player) in [
+        ("", with(&armed, "A", "UseWeapons=true"), true, true),
+        (
+            "InvinciblePlayer=true",
+            with(&armed, "A", "UseWeapons=true"),
+            true,
+            false,
+        ),
+        ("", armed, false, false),
+        ("", melee, false, true),
+        (
+            "",
+            with(PROFILES, "Me", "HealthRegenPerSec=-1"),
+            false,
+            true,
+        ),
+        ("", PROFILES.to_owned(), false, false),
+    ] {
+        let sections = with(&sections, "Me", "HealthRegainedonkill=100");
+        let files = convert(settings, &format!("{sections}{aim}"));
+        for (section, expected) in [("[Bot Profile] A", bot), ("[Character Profile] Me", player)] {
+            let found = reasons(&files, section).contains(reason);
+            assert_eq!(found, expected, "{section}: {}", files.report);
+        }
+    }
+}
+
 /// Each hit stops the health gain of an Aimbeast bot for a time. The report only says so if a bot
 /// survives a hit and loses another part of its gain in KovaaKs.
 #[test]
