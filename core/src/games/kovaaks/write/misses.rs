@@ -12,6 +12,13 @@ const SPEED: f64 = 1_000_000.0;
 const DEADLY: &str = "a shot that misses explodes at the wall behind and kills the player, so shots are very \
                       fast projectiles, and the last miss may also kill the bots around";
 
+/// Reason for a run that had no limit for the deaths of the player.
+const MORTAL: &str =
+    "the run now ends when the player has no life left, whatever takes the last one";
+
+/// Reason for a player whom nothing hurts in the source.
+pub(super) const HURT: &str = "the player can be hurt, because a miss has to kill it";
+
 /// Reason for a player who may miss more than once.
 const AGAIN: &str = "each miss before the last one puts the player back to a spawn point and also kills \
                      the bots around";
@@ -28,6 +35,10 @@ pub(super) fn reasons(model: &Scenario) -> Vec<&'static str> {
     let limit = model.miss_limit.value;
     let reasons = [
         (limit.is_some(), DEADLY),
+        (
+            limit.is_some() && model.player_lives.value.is_none(),
+            MORTAL,
+        ),
         (limit.is_some_and(|limit| limit > 1.0), AGAIN),
     ];
     let reasons = reasons.into_iter().filter(|(is_true, _)| *is_true);

@@ -422,6 +422,8 @@ fn misses_cost_lives() {
             assert!(settings.contains(&expected), "{expected:?}");
         }
         assert!(!settings.contains(&("InvinciblePlayer", "true")));
+        let is_named = report.to_string().contains("whatever takes the last one");
+        assert_eq!(is_named, ends == "RESPAWN");
     }
 }
 
