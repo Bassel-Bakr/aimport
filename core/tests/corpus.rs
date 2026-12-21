@@ -3,6 +3,10 @@
 //! folders are missing.
 //!
 //! Run with `cargo test --package aimport-core --test corpus -- --ignored --nocapture`.
+//!
+//! While working on something, only convert the scenarios that it changes: set `AIMPORT_ONLY` to a text
+//! that their names or contents have, such as `NoAiming=true`, and run `corpora_convert`. Run everything
+//! once before a commit.
 
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -182,22 +186,40 @@ fn find_files(paths: &[&str], extension: &str) -> Vec<PathBuf> {
     files
 }
 
-/// Checks every file with an extension, prints how many had each outcome, and
-/// fails if any check failed. A file may have several outcomes.
+/// Text that a file must have in its name or its content to be checked, if only some of them are.
+static ONLY: LazyLock<Option<String>> = LazyLock::new(|| std::env::var("AIMPORT_ONLY").ok());
+
+/// Tells whether a file is one of those to check (see [`ONLY`]).
+fn is_chosen(file: &Path, content: &[u8]) -> bool {
+    let Some(text) = ONLY.as_deref().filter(|text| !text.is_empty()) else {
+        return true;
+    };
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let mut parts = content.windows(text.len());
+    name.contains(text) || parts.any(|part| part == text.as_bytes())
+}
+
+/// Checks every chosen file with an extension, prints how many had each outcome, and
+/// fails if any check failed. A file may have several outcomes. Returns how many were checked.
 fn check_corpus(
     paths: &[&str],
     extension: &str,
     check: impl Fn(&Path, &[u8]) -> Result<BTreeSet<String>, String>,
-) {
+) -> usize {
     let files = find_files(paths, extension);
     if files.is_empty() {
         println!("skipped: no .{extension} files are installed");
-        return;
+        return 0;
     }
+    let mut checked = 0;
     let mut outcomes = BTreeMap::<String, usize>::new();
     let mut failures = Vec::new();
     for file in &files {
         let bytes = fs::read(file).expect("the file is readable");
+        if !is_chosen(file, &bytes) {
+            continue;
+        }
+        checked += 1;
         match check(file, &bytes) {
             Ok(found) => {
                 for outcome in found {
@@ -207,15 +229,12 @@ fn check_corpus(
             Err(reason) => failures.push(format!("{}: {reason}", file.display())),
         }
     }
-    println!(
-        "{} .{extension} files, {} failed",
-        files.len(),
-        failures.len()
-    );
+    println!("{checked} .{extension} files, {} failed", failures.len());
     for (outcome, count) in outcomes {
         println!("  {count} {outcome}");
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    checked
 }
 
 /// Parses and writes one `.sce` file. The written text must equal the decoded
@@ -773,13 +792,14 @@ fn installed_schemas(extension: &str) -> BTreeSet<Vec<String>> {
 #[test]
 #[ignore = "reads the installed scenarios of all games"]
 fn corpora_convert() {
+    let mut checked = 0;
     for target in GAMES {
         let extension = target.extension();
         let schemas = installed_schemas(extension);
         for source in CORPORA.iter().filter(|it| it.extension != extension) {
             println!("to {}:", target.name());
             let felt = RefCell::new(Vec::new());
-            check_corpus(source.paths, source.extension, |path, file| {
+            checked += check_corpus(source.paths, source.extension, |path, file| {
                 let (found, differences) =
                     check_conversion(source, extension, &schemas, path, file)?;
                 let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -789,6 +809,7 @@ fn corpora_convert() {
             println!("{}", feel::summarize(&felt.borrow()));
         }
     }
+    assert!(ONLY.is_none() || checked > 0, "no scenario has {:?}", *ONLY);
 }
 
 /// Prints in how many scenarios of a game each of [`sense::NAMES`] is true, and returns those that
