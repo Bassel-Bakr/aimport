@@ -258,13 +258,14 @@ fn spawn_records(bots: &NewBots, map: &NewMap) -> Vec<NamedValue> {
     } else {
         BLOCKED
     };
+    let [system, waits] = bots::waves::records(bots.together);
     vec![
-        ("SpawningSystem", text("NORMAL")),
+        system,
+        waits,
         ("CustomSpawnDelay?", Value::Bool(bots.delay.is_some())),
         ("CustomSpawnDelay", number(delay.min)),
         ("CustomSpawnDelayMax", number(delay.max)),
         ("SkipFirstSpawnDelay?", Value::Bool(bots.delay.is_some())),
-        ("Enable Spawn Bots Threshold?", Value::Bool(false)),
         ("Spawn Bots Threshold", Value::Float(0.0)),
         ("SpawnInOrderID?", Value::Bool(false)),
         ("SpawnInOrderBots?", Value::Bool(bots.in_turn)),

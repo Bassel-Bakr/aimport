@@ -237,6 +237,8 @@ pub struct Bots {
     pub kinds: Vec<BotKind>,
     /// Which bot appears next.
     pub order: Order,
+    /// Whether they all appear at once, and again at once as soon as all of them are dead.
+    pub together: bool,
 }
 
 /// What decides which bot appears at the next spawn.

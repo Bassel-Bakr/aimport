@@ -2677,3 +2677,27 @@ box for each. So such a map gets 972 to 1,122 more blocks, less than for a drawi
 - Round and sloped things have edges. The two slabs of a pipe stick out of it by up to 1.4% of the size of the brush.
 - `TallTree` (10 in Winter 2026) stays unknown, because no mesh of the game has that name.
 - Nothing of it was seen in the game.
+
+## C-062: Spawn groups
+
+**KovaaKs [read in the code].** A bot profile has a `SpawnGroup`, 0 by default. If a bot with another one dies, the game
+does not bring it back. It looks at all other bots of the same group (`CheckForSpawnGroups`, 0x141204630, called at
+0x141205adb): as long as one of them has health left, nothing happens. Once all are dead, each bot of the group comes
+back, after a time between the shortest and the longest respawn delay of the last one. A group does not choose spawn
+points.
+
+**Aimbeast [read in the code, not tried in the game]** (docs/aimbeast-decompiled-gaps.md, section 2.5 and L230-232).
+The spawner looks every 0.02 s whether there are fewer bots than `BotNumber`. With `Enable Spawn Bots Threshold?` and
+`Spawn Bots Threshold` 0, it goes on only if there is none, and dead bots do not count. With the `SpawningSystem`
+`INSTANT` it then adds all missing bots at once. The groups of the spawn points (`AISpawnPointsGroups`) only say where a
+kind of bot appears.
+
+**Conversion.** If the bots of all slots have the same group, those three records make them come back together. They
+have no delay then, and the report says so if it was longer than 0.1 s. The threshold counts all bots, so it cannot do
+this for some of them: a bot that shares its group with a bot of another slot, while other bots do not, comes back at
+once, and the report says so. A group whose bots are never there at the same time does nothing, and is no loss.
+
+**Counts.** 8 scenarios have spawn groups. In Scattershot 45 Pokeball (5 bots), Amare JaguarTS (2) and StrawberryClick
+Revosect Entry (6), all bots come back together now. In shimtracking, LineClick and TSK - Varied Centering 90 Trio, the
+group does nothing. In shimcluster (4 clusters of 4 to 8 balls) and VT Miniphase Valorant, some bots still come back too
+early.

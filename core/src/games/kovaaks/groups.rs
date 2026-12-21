@@ -1,0 +1,39 @@
+//! Reads the spawn groups of bots (docs/porting-followup.md, C-062). If a bot with one dies, the game
+//! waits until all living bots of the same group are dead. Then all of them come back together.
+
+use crate::model::Bots;
+
+/// Reason for a bot that waits for some of the others, but not for all.
+const ALONE: &str =
+    "it comes back as soon as it is dead, not only when all bots of its spawn group are";
+
+/// Decides whether all bots come back together, from the spawn groups of the bots in each slot. If
+/// only some of them wait for each other, those bots say so.
+pub(super) fn apply(bots: &mut Bots, slots: &[Vec<(String, i32)>]) {
+    let all: Vec<i32> = slots.iter().flatten().map(|(_, group)| *group).collect();
+    let has_one = all.iter().all(|group| *group != 0 && *group == all[0]);
+    bots.together = slots.len() > 1 && has_one;
+    if bots.together {
+        return;
+    }
+    for kind in &mut bots.kinds {
+        if !waits(&kind.name, slots) {
+            continue;
+        }
+        if let Some(bot) = kind.profile.take() {
+            kind.profile = Some(bot.caveat(ALONE));
+        }
+    }
+}
+
+/// Tells whether a bot has a spawn group that a bot in another slot has, too.
+fn waits(name: &str, slots: &[Vec<(String, i32)>]) -> bool {
+    let is_own = |(other, _): &&(String, i32)| other.eq_ignore_ascii_case(name);
+    slots.iter().enumerate().any(|(index, slot)| {
+        let own = slot.iter().find(is_own).map(|(_, group)| *group);
+        let group = own.filter(|group| *group != 0);
+        let has_group = |slot: &Vec<(String, i32)>| slot.iter().any(|it| Some(it.1) == group);
+        let mut others = slots.iter().enumerate().filter(|(it, _)| *it != index);
+        group.is_some() && others.any(|(_, slot)| has_group(slot))
+    })
+}

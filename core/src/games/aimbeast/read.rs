@@ -519,6 +519,7 @@ impl Source<'_> {
             count: count as i32,
             kinds: Vec::new(),
             order,
+            ..Bots::default()
         };
         let is_delayed = self.settings.flag("CustomSpawnDelay?");
         let mut keys = vec![
