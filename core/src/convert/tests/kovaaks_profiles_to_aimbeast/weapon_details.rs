@@ -191,6 +191,24 @@ fn sights_are_converted() {
     }
 }
 
+/// A second weapon that neither hurts nor pushes anybody only has looks.
+#[test]
+fn harmless_second_weapons_are_not_reported() {
+    for (settings, harms) in [
+        ("DamagePerShot=0", false),
+        ("DamagePerShot=1", true),
+        ("DamagePerShot=0\nFlatKnockbackVertical=100", true),
+        ("DamagePerShot=0\nExplosive=true", true),
+        ("DamagePerShot=0\nExplosive=true\nDamageAtCenter=0", false),
+    ] {
+        let sections = with(PROFILES, "Gun", "AlsoShoot=Bow");
+        let bow = format!("[Weapon Profile]\nName=Bow\n{settings}\n");
+        let files = convert("", &format!("{sections}{bow}"));
+        let found = reasons(&files, GUN).contains("the second weapon that shoots too");
+        assert_eq!(found, harms, "{settings}");
+    }
+}
+
 /// The report has no line for sights that change nothing and for aim assistance that shooting does
 /// not start, but for others.
 #[test]

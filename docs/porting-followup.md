@@ -2682,7 +2682,8 @@ standing without one, and the report says so if that is not right for both. With
 `CanAimDownSight` has no line.
 
 **No lines for what does nothing.**
-- `ADSShoot` without `CanAimDownSight`.
+- `ADSShoot` without `CanAimDownSight`, and second weapons that neither hurt nor push anybody, such as the "Effect
+  Helper" of 13 tracking scenarios, which only shows something.
 - Aim assistance that shooting does not start, or that has no strength, speed, angle or direction: it only starts with
   `AAMode=1`. Everything else needs the key for it, which works with nearly every weapon.
 

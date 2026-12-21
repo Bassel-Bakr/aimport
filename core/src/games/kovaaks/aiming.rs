@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use super::format::Section;
 use super::kinds::pairs;
+use super::profiles::split_names;
 use crate::model::aiming::{Aiming, Pattern, Sights, Turn};
 use crate::model::profiles::Spread;
 use crate::settings::{Settings, parse_number, parse_signed};
@@ -59,21 +60,26 @@ fn spread_factor(hip: Spread, sights: Spread) -> f64 {
 }
 
 /// Lists what is lost about a weapon with this aiming, and these spreads from the hip and in the
-/// sights.
+/// sights. A second weapon that does nothing when it shoots too is not lost.
 pub(super) fn losses(
     profile: &Settings,
     aiming: &Aiming,
     [hip, sights]: [Spread; 2],
-) -> impl Iterator<Item = &'static str> + use<> {
+    does_something: impl Fn(&str) -> bool,
+) -> Vec<&'static str> {
     let has_sights = profile.flag("CanAimDownSight");
     let is_off = |own: f64, other: f64| (own * aiming.sights.spread - other).abs() > SAME_SPREAD;
     let has_other_spread =
         has_sights && (is_off(hip.standing, sights.standing) || is_off(hip.moving, sights.moving));
-    let shoots_other = has_sights && !profile.is_default("ADSShoot");
+    let shoots = |key: &str| {
+        let others = split_names(profile.text(key));
+        others.into_iter().any(&does_something)
+    };
+    let shoots_other = shoots("AlsoShoot") || (has_sights && shoots("ADSShoot"));
     let losses = [
         (has_other_spread, "the spread in the sights is not the same"),
         (
-            shoots_other || !profile.is_default("AlsoShoot"),
+            shoots_other,
             "the second weapon that shoots too is not converted yet",
         ),
         (
@@ -82,7 +88,8 @@ pub(super) fn losses(
         ),
     ];
     let losses = losses.into_iter();
-    losses.filter_map(|(is_lost, loss)| is_lost.then_some(loss))
+    let losses = losses.filter_map(|(is_lost, loss)| is_lost.then_some(loss));
+    losses.collect()
 }
 
 /// Tells whether shooting starts aim assistance that turns the view. Any other needs a key of its

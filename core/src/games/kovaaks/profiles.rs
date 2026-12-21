@@ -292,6 +292,17 @@ impl<'a> Profiles<'a> {
         player.signed("HealthRegenPerSec") < 0.0 || names.any(hurts)
     }
 
+    /// Tells whether the shots of a weapon hurt or push somebody. One that the file does not have may
+    /// do so.
+    fn harms(&self, name: &str) -> bool {
+        self.section(&WEAPON, name).is_none_or(|section| {
+            let profile = WEAPON.read(Some(section));
+            let explodes =
+                profile.flag("Explosive") && profile.number("DamageAtCenter") != Some(0.0);
+            weapon_damage(&profile).body > 0.0 || knockback(&profile).is_some() || explodes
+        })
+    }
+
     /// Reads a weapon of a player with these settings.
     fn weapon(&self, name: &str, named_by: &[String], player: &Settings) -> Sourced<Weapon> {
         let found = self.find(&WEAPON, name, named_by);
@@ -313,7 +324,7 @@ impl<'a> Profiles<'a> {
         let spreads =
             [[standing, moving], in_sights].map(|[standing, moving]| Spread { standing, moving });
         let aiming = aiming::read(profile, self.section(&WEAPON, name), spreads);
-        let aiming_losses = aiming::losses(profile, &aiming, spreads);
+        let aiming_losses = aiming::losses(profile, &aiming, spreads, |other| self.harms(other));
         let weapon = Weapon {
             name: name.to_owned(),
             damage: weapon_damage(profile),
@@ -347,7 +358,9 @@ impl<'a> Profiles<'a> {
         let can_walk = player.number("MaxSpeed") != Some(0.0);
         let mut factors = ["AccelSpeedModifier", "MaxSpeedModifier"].into_iter();
         let slows = can_walk && factors.any(|key| !profile.is_default(key));
-        let mut weapon = aiming_losses.fold(found.map(|_| weapon), Sourced::caveat);
+        let mut weapon = aiming_losses
+            .into_iter()
+            .fold(found.map(|_| weapon), Sourced::caveat);
         if is_charged {
             weapon = weapon.caveat("it shoots at once instead of charging first");
         }
