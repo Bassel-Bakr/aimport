@@ -953,7 +953,8 @@ the profiles that move it in these directions, by how much of its time it takes 
 event for left or right. 5 others (Trackstop) have delays that are longer than `T`, so each hit replaces the
 reaction before, and only the last one turns the target: they get none. In 3 more, no body hit counts, the
 threshold is never reached, or the target cannot be hit. The 4 profiles for ahead or back are beyond the 10
-that an Aimbeast bot can have. Targets that mimic or oppose, and changes of the profile, are reported as lost.
+that an Aimbeast bot can have. Changes of the profile are reported as lost. Targets that mimic or oppose turn around
+too since C-054.
 
 ## C-015: How high balls that fall rest above the floor
 
@@ -2637,6 +2638,91 @@ wide that the player sees from 97 m. Each of these scenarios converts in less th
   not known. Joining the boxes of a straight stretch into one [later] would need fewer.
 - Bodies with more than 32 corners stay out, and the report says so: they would need a block for each side [later].
 - Back to KovaaKs, a drawing is boxes and wedges, not one mesh. No map of Aimbeast has a drawing anyway.
+
+## C-054: Bots that react to the movement or the sight of the player
+
+**Following the strafes, KovaaKs [read in the code]** (`TargetStrafeOverride`, `FUN_1411c7920`, `FUN_1411d8710`,
+`FUN_1411d9b10`). The bot remembers the key for left or right of its target, the player. After a change of that key, it
+takes over the new one after a time between `TargetStrafeMinDelay` and `TargetStrafeMaxDelay`.
+- While the remembered key is left or right, `Mimic` presses the opposite key each frame and `Oppose` the same one. The
+  bot faces the player, so `Mimic` moves to the same side of the room **[inferred]**. Its own strafes run on unseen.
+- While the player presses neither key, the bot strafes by its own times and pauses, like one with `Ignore`.
+
+So the setting only shows while the player strafes. 283 scenario files have it in a movement profile of a target. In 259 of
+them the player has a `MaxSpeed` of 0 and no reason to press these keys, so nothing is lost. In 3 more, the bot has no
+speed itself. 21 files with 19 names are left: Ground Plaza Easy, 5 of Ground Plaza Voltaic, 5 of VT Plaza and VT Ground
+Varied, OW Mirror, OW Mirroring Easier, Easy Throne Strafe, Kindaclose long stop strafes, LDDH V2 Reupload, iiTzTimmy -
+Amphi LG 1v1 Easy, lgc3 Reborn and lgc3 Reborn Easy.
+
+**Aimbeast [read in the code]** (`UpdateMovementTDS`, `AB_M_BOT.txt` L3259-3461; `CheckIfIdle`, `AB_C_Trainer.txt`
+L4144-4195). A recorded movement (`.tds`) has a track for each of the 8 directions of the player, and nothing else in a
+bot reads the keys of the player. It cannot stand in for this: once a file has these tracks, a player who stands still is
+`Idle`, which has no branch there, so the bot stops changing its direction for good. A bot also has either recorded
+movement or movement profiles, not both. No known file uses the tracks.
+
+**Conversion.** The bot keeps its own strafes, which it really has whenever the player does not strafe. The report only
+says so if the player and the bot can both move.
+
+**Hits on such a bot [read in the code]** (`FUN_1411c81a0`, `FUN_1411d83b0`). `DamageReactionChangesDirection` turns it
+around left and right at once, and it takes a movement profile that does not follow, if it has one. The turn is the
+event `ON HIT` of C-014 now, and only the change of the profile is lost, if one does not follow. 24 files have such a
+turn. It comes without the usual pause in KovaaKs and with it in Aimbeast.
+
+**Sight of the player, KovaaKs [read in the code]** (`FUN_1411d9410`, `FUN_1411c7500`, `FUN_1411da570`). Each frame the
+bot asks whether something is between it and the player.
+- `LOSReactKillBot`: from the first sight on, it dies after `LOSReactKillBotTimerMin` to `...Max`, whatever comes then.
+- `LOSReactType=ReturnToSpawn`: after `LOSReactInitMin` to `...Max`, it walks back to its spawn point for
+  `LOSReactDurationMin` to `...Max`. Then it goes on, and reacts again once `LOSReactCooldownTime` is over too.
+
+**Conversion.** Nothing in an Aimbeast bot asks for its sight of the player **[read in the code]**.
+- A bot that dies at the sight of the player gets the mean of that time as its life time (C-043), from when it appears. 2
+  scenarios: Valorant Fireworks Flick Horizontal - Far (0.8 s) and Avasive Micro Reflex Adapt (0.7 s).
+- A way back that lasts less than a frame shows nothing, so it is no loss: ADJUSTTRACK - VALORANT and its Easy version
+  have 0.00001 s.
+- A longer way back is lost: Aimerz+ hopClick Easy S1 and Med S1 (5 s) and Aimerz+ PTI Med S1 (1 s). The bots keep
+  their own strafes. A steady movement with the same times would stay at the spawn point nearly all the time if the
+  player sees that point, and behind cover for good if not, so it would take the target away.
+
+Nothing of it was tried in the games.
+
+## C-055: Cooldown of a movement profile, and movement rules of other games
+
+**Cooldown, KovaaKs [read in the code]** (`FUN_1411d8060`, `FUN_1411d4ee0`, `FUN_1411d5480`, `FUN_1411db000`). When a
+movement profile ends, its `CooldownTime` starts.
+- With `RandomizeDodgeProfiles` and `RepeatDodgeProfileEntries`, the next one is drawn by weight from those without a
+  cooldown, or from all if every one has one.
+- With `RandomizeDodgeProfiles` alone, the cooldown does not count. In a fixed order, a profile with one is skipped.
+- With a single profile, nothing changes.
+
+**Conversion.** Aimbeast has no cooldown. aimport plays 20,000 changes with fixed dice and gives each profile the weight
+with which it comes as often as there. If each profile always follows the same other one, the bot takes them in order
+instead, and nothing is lost. A fixed order keeps its order and a reason in the report.
+
+3 scenarios have one that counts. Bouncesphere Smoothness has two profiles of 10 to 14 s with a cooldown of 10 s, which
+is an order. In loli prediction cancelling, "SL VSS" comes less often. In AMS Avasive Easier, it is the only profile.
+
+**Movement rules, KovaaKs [read in the code]** (`FUN_1411e1a30`, which replaces `CalcVelocity`). On the ground, with `a` as
+`Acceleration`, `F` as `Friction`, `B` as `BrakingFrictionFactor`, `D` as `BrakingDeceleration` and `c` as
+`ContinuousGroundFriction`:
+- `c` always takes away `c * speed` each second, also while a key is pressed. So the speed ends at `a / c` if that is below
+  `MaxSpeed`. This does not need `EnableQuakeMovement`.
+- `EnableQuakeMovement` without `ClampVelocityToInputSpeed` does not cut the speed to `MaxSpeed`. Above that, `F * B` and
+  `D` brake too, so it ends at `(a - D) / (c + F * B)`, if that is above `MaxSpeed`.
+- `JumpSkipsFriction` leaves out the rest of the frame in which the character lands, which nobody sees.
+
+**Conversion.** The model and Aimbeast have a highest speed, and an acceleration that stays the same until then. A speed
+that ends at `v` by itself with a rate `r` gets there late by the way `v / r`, and one with an acceleration `A` by
+`v * v / 2A`. So `A = v * r / 2`, which is half of `a`, or of `a - D` above `MaxSpeed`. A turn adds
+the friction: `F` becomes `F + c / 2` below `MaxSpeed`, and `(c + F * B) / 2` above.
+
+The bots of TRACKHEAD VALORANT REGEN and trackhead practice had 540 cm/s and 1,875 cm/s², and have 493 cm/s and 938 cm/s²
+now. In Valorant Fireworks Flick Horizontal - Far, `ClampVelocityToInputSpeed` is on and `a / c` is 2,632 cm/s, so the rules
+change nothing there, and the helper of 360 Tracking OW2 has no speed. These two have no reason in the report any more.
+
+**Limits.** Characters that fly, the movement in the air (`MaxAirSpeed`, `ContinuousAirFriction`), `StopSpeed` and
+`ScaledGroundAcceleration` are not part of it. No body of a target in the known scenarios has a `ScaledGroundAcceleration`.
+`EnableQuakeJump` keeps the speed on slopes in jumps, no known scenario has it, and it is reported as lost. Nothing of
+it was tried in the games.
 
 ## C-063: Aimbeast bots that would appear inside a block
 

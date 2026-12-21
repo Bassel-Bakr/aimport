@@ -11,6 +11,7 @@ use crate::report::Report;
 use format::{Document, Line, Map, decode_text};
 
 mod boosts;
+mod cooldowns;
 mod crouching;
 mod dashes;
 mod flights;
@@ -20,10 +21,12 @@ mod kinds;
 mod map;
 mod paths;
 mod profiles;
+mod reactions;
 mod read;
 #[cfg(test)]
 mod recorded;
 mod rise;
+mod rules;
 mod sprints;
 mod steering;
 mod write;

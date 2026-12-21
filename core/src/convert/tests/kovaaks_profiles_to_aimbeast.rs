@@ -1810,8 +1810,8 @@ fn movement_profiles_keep_their_own_times() {
     assert_eq!(bot.pattern_time, Range::new(1.0, 3.0));
 }
 
-/// The own time of a movement profile is no loss, whether it is the only one or not. Its
-/// cooldown is one.
+/// The own time of a movement profile is no loss, whether it is the only one or not. The cooldown of
+/// the only one is none either.
 #[test]
 fn own_times_are_not_lost() {
     let section = "[Dodge Profile] Dodge";
@@ -1820,8 +1820,30 @@ fn own_times_are_not_lost() {
     assert_eq!(reasons(&convert_with("Dodge", own), section), usual);
     let several = convert("", &two_movement_profiles([own, ""]));
     assert_eq!(reasons(&several, section), usual);
-    let files = convert_with("Dodge", "CooldownTime=10");
-    files.assert_section(section, Outcome::Approximated, "cooldown");
+    assert_eq!(
+        reasons(&convert_with("Dodge", "CooldownTime=10"), section),
+        usual
+    );
+}
+
+/// A movement profile with a cooldown comes less often if the bot draws it again and again. Two that
+/// never come twice in a row are a fixed order, which loses nothing.
+#[test]
+fn cooldowns_decide_how_often_profiles_come() {
+    let repeats = "RepeatDodgeProfileEntries=true";
+    let several =
+        |cooldowns: [&str; 2], bot| convert("", &with(&two_movement_profiles(cooldowns), "A", bot));
+    let turns = several(["CooldownTime=1", "CooldownTime=1"], repeats);
+    turns.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(true))]);
+    let rare = several(["", "CooldownTime=2"], repeats);
+    rare.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(false))]);
+    let once = several(["", "CooldownTime=2"], "");
+    let usual = ("MovementProfileWeight02", float(3.0));
+    once.assert_records("Box - A.bot", &[usual]);
+    for (files, has_reason) in [(&turns, false), (&rare, true), (&once, false)] {
+        let found = reasons(files, "[Dodge Profile] Other");
+        assert_eq!(found.contains("cooldown"), has_reason, "{found}");
+    }
 }
 
 /// A movement profile counts by the time that a bot spends with it: by its weight, and by how
@@ -3504,28 +3526,28 @@ fn reactions_without_effect_are_left_out() {
     }
 }
 
-/// A hit that makes a bot take another movement profile or stop following the player only has a
-/// reason, and only if the bot survives it.
+/// A hit that makes a bot take another movement profile has a reason, but only if the bot survives it.
+/// If that is because the bot follows the player, the hit also turns it around.
 #[test]
 fn lost_reactions_to_hits_are_reported() {
     let other = "hits do not make it take another movement profile";
-    let follower = "hits do not change its direction, because it does not follow";
     let change = "DamageReactionTriggersProfileChange=true";
-    for (dodge, reason) in [
-        (change.to_owned(), other),
-        ("TargetStrafeOverride=Mimic".to_owned(), follower),
-        (format!("{change}\nTargetStrafeOverride=Oppose"), follower),
+    for (dodge, turns) in [
+        (change.to_owned(), false),
+        ("TargetStrafeOverride=Mimic".to_owned(), true),
+        (format!("{change}\nTargetStrafeOverride=Oppose"), true),
     ] {
         let dodge = format!("{TURNS_AT_HITS}\n{dodge}");
         let sections = two_movement_profiles([&dodge, ""]);
         for (health, is_lost) in [(100, true), (1, false)] {
             let body = format!("MaxHealth={health}");
             let files = convert("", &with(&sections, "Body", &body));
-            files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
+            let has_event = turns && is_lost;
+            files.assert_records("Box - A.bot", &[("EnableEvents?", flag(has_event))]);
             let found = reasons(&files, "[Dodge Profile] Dodge");
-            assert_eq!(found.contains(reason), is_lost, "{dodge}: {found}");
+            assert_eq!(found.contains(other), is_lost, "{dodge}: {found}");
             let found = reasons(&files, "[Bot Profile] A");
-            assert!(!found.contains("hits"), "{dodge}: {found}");
+            assert_eq!(found.contains("hits"), has_event, "{dodge}: {found}");
         }
     }
     let only_switch = "DamageReactionTriggersProfileChange=true";

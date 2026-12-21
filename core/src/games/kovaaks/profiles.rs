@@ -13,7 +13,10 @@ use super::kinds::{
 use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
-use super::{HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, flights, fuses, sprints};
+use super::{
+    HEALTH_STEP, OUT_OF_REACH, boosts, cooldowns, crouching, dashes, flights, fuses, reactions,
+    rules, sprints,
+};
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
     Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
@@ -210,7 +213,8 @@ impl<'a> Profiles<'a> {
 
     /// Reads the profile of a character.
     fn body(&self, name: &str, named_by: &[String]) -> Sourced<Settings<'a>> {
-        let found = self.find(&CHARACTER, name, named_by);
+        let mut found = self.find(&CHARACTER, name, named_by);
+        rules::forget_unused(&mut found);
         let jump = found.value.range("JumpVelocityMin", "JumpVelocityMax");
         let varies = found.value.is_default("JumpVelocity") && jump.min < jump.max;
         if varies {
@@ -465,9 +469,12 @@ impl<'a> Profiles<'a> {
             blast: 0.0,
             scores,
         };
+        let dodges = self.dodges(profile);
+        cooldowns::apply(&mut bot, profile, &dodges);
         let guns = self.guns(&found, &body.value);
         let fuse = fuses::read(guns, profile, &bot.character)
-            .or_else(|| fuses::drain(&abilities, profile, &bot.character));
+            .or_else(|| fuses::drain(&abilities, profile, &bot.character))
+            .or_else(|| reactions::fuse(&dodges, &bot.character));
         if let Some(fuse) = &fuse {
             let fuse = &fuse.value;
             bot.character.health = fuse.health;
@@ -500,6 +507,16 @@ impl<'a> Profiles<'a> {
         }
         let bot = bot.with(&teams);
         caveats.chain(shooting).fold(bot, Sourced::caveat)
+    }
+
+    /// Reads the settings of the movement profiles of a bot.
+    fn dodges(&self, bot: &Settings) -> Vec<Settings<'a>> {
+        if bot.flag("NoDodging") {
+            return Vec::new();
+        }
+        let entries = weighted(bot, "DodgeProfileNames", "DodgeProfileWeights").into_iter();
+        let profiles = entries.map(|(name, _)| self.find(&DODGE, name, &[]).value);
+        profiles.collect()
     }
 
     /// Tells whether a bot with this character ever shoots one of its weapons. Each weapon has its own
@@ -697,7 +714,8 @@ impl<'a> Profiles<'a> {
         let entries = weighted(&bot.value, "DodgeProfileNames", "DodgeProfileWeights");
         let changes = entries.len() > 1;
         let patterns = entries.into_iter().map(|(name, weight)| {
-            let found = self.find(&DODGE, name, &bot.sources);
+            let mut found = self.find(&DODGE, name, &bot.sources);
+            reactions::forget_short_ways(&mut found);
             let pattern = pattern(name, weight, &found.value, &character.movement);
             (found, pattern)
         });
@@ -918,7 +936,7 @@ fn hitbox(profile: &Settings) -> Hitbox {
 /// Reads how a character moves. One that cannot jump off the ground has no jumps in the air
 /// either, and a flying one has all of its acceleration whatever its control in the air is
 /// (docs/porting-followup.md, C-002).
-fn movement(profile: &Settings) -> Movement {
+pub(super) fn movement(profile: &Settings) -> Movement {
     let flies = profile.flag("IsFlyer");
     let number = |key| profile.number(key).unwrap_or_default();
     let old_jump = profile.number("JumpVelocity");
@@ -927,7 +945,7 @@ fn movement(profile: &Settings) -> Movement {
         count: number("AirJumpCount") as u32,
         speed: number("AirJumpVelocity"),
     };
-    Movement {
+    let movement = Movement {
         speed: number("MaxSpeed"),
         directions: directions(profile),
         crouch_speed: number("MaxCrouchSpeed"),
@@ -957,7 +975,8 @@ fn movement(profile: &Settings) -> Movement {
             air_control: number("JetpackAirControlWithThrust"),
             delay: number("JetpackActivationDelay"),
         }),
-    }
+    };
+    rules::apply(profile, movement)
 }
 
 /// Reads how the direction changes the speed and the way of a character. Ahead,
