@@ -4,7 +4,7 @@ use super::bodies::{self, Role};
 use super::map_data::{Body, Frame};
 use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
-use super::{abilities, crouching, format_number, movement, weapons};
+use super::{abilities, crouching, format_number, misses, movement, weapons};
 use crate::model::aiming::Aiming;
 use crate::model::map::Path;
 use crate::model::profiles::{
@@ -240,7 +240,9 @@ pub(super) fn write_player(
     };
     let pairs = bodies::character(character, &role);
     let name = sections.add(&CHARACTER, &model.character.value, pairs);
-    let reasons = Vec::from_iter(part_reason(&parts));
+    let is_hurt = ends_at_miss && character.invincible;
+    let mut reasons = Vec::from_iter(part_reason(&parts));
+    reasons.extend(is_hurt.then_some(misses::HURT));
     report.add_value(player, Some(show(&CHARACTER, &name)), &reasons);
     name
 }

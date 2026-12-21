@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{CLIMB, Finding, PLACES};
+use super::rules::{CLIMB, FLIGHT, Finding, PLACES, TARGET_COUNT};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -64,12 +64,30 @@ pub static TO_AIMBEAST: Limits = Limits {
 
 /// What is accepted from Aimbeast to KovaaKs. Today, the share of what is unchecked is 0.087.
 pub static TO_KOVAAKS: Limits = Limits {
-    known: &[Known {
-        cause: "the legs of a path that hops stood for lie between its spawn points, which the replay compares \
-                one by one",
-        findings: &[PLACES],
-        scenarios: &["Kov2Beast World Map"],
-    }],
+    known: &[
+        Known {
+            cause: "the legs of a path that hops stood for lie between its spawn points, which the replay \
+                    compares one by one",
+            findings: &[PLACES],
+            scenarios: &["Kov2Beast World Map"],
+        },
+        Known {
+            cause: "a run only ends at a miss if the shot is a projectile that explodes and kills the player \
+                    (C-064)",
+            findings: &[FLIGHT],
+            scenarios: &[
+                "SPHERE FRENZY BAZ 10S 1SHOT",
+                "NEVER MISS",
+                "SIXSHOT NEVERMISS",
+            ],
+        },
+        Known {
+            cause: "the replay counts BotNumber, but Spawn Bots Threshold keeps all new bots away while one \
+                    is there (C-069)",
+            findings: &[TARGET_COUNT],
+            scenarios: &["143 DOUBLE SPEED"],
+        },
+    ],
     unchecked: &[("", 0.15)],
 };
 

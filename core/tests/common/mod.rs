@@ -18,6 +18,9 @@ const FACTOR: &str = "all points multiplied by ";
 /// Text in a report before the distance by which a whole map was lifted.
 const LIFTED: &str = ", lifted by ";
 
+/// Start of the reason for a player whose lives limit the misses.
+const MORTAL: &str = "the run now ends when the player has no life left";
+
 /// A value of the model that a game can keep or lose.
 struct Field {
     /// Name of the value.
@@ -132,6 +135,13 @@ fn is_converted(report: &Report, sources: &[String]) -> bool {
     let entries = report.entries.iter();
     let mut lossy = entries.filter(|entry| entry.outcome() != Outcome::Converted);
     !lossy.any(|entry| entry.sources.iter().any(|source| sources.contains(source)))
+}
+
+/// Tells whether a value is the lives of the player, and a report says that the run now ends when none
+/// is left because of a limit for the misses.
+fn is_limited_by_misses(report: &Report, name: &str) -> bool {
+    let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
+    name == "player lives" && reasons.any(|reason| reason.contains(MORTAL))
 }
 
 /// Returns the factor that a report says all points were multiplied by.
@@ -251,7 +261,9 @@ pub fn check_round_trip(
     let scale = factor(&report) * factor(&report_back);
     let mut kept = 0;
     for ((before, between), after) in values.zip(between).zip(after) {
-        if !is_converted(&report, &before.sources) || !is_converted(&report_back, &between.sources)
+        if !is_converted(&report, &before.sources)
+            || !is_converted(&report_back, &between.sources)
+            || is_limited_by_misses(&report, before.name)
         {
             continue;
         }

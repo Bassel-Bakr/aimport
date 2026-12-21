@@ -702,7 +702,8 @@ fn describe_save_schema(class: &Class, file: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// Describes a struct array with the fields of all its elements.
+/// Describes a struct array with the fields of all its elements. How many points a list has is no part of
+/// the layout, because the points of a recoil pattern have no fields. No installed weapon has any (C-058).
 fn describe_structs(array: &StructArray) -> String {
     let describe = |tag: &Tag| {
         let kind = match &tag.value {
@@ -719,7 +720,16 @@ fn describe_structs(array: &StructArray) -> String {
         };
         format!("{}[{}]: {kind}", tag.name, tag.array_index)
     };
-    let elements = array.elements.iter();
+    let is_point = |tags: &&Vec<Tag>| {
+        matches!(
+            tags[..],
+            [Tag {
+                value: TagValue::Point(_),
+                ..
+            }]
+        )
+    };
+    let elements = array.elements.iter().filter(|tags| !is_point(tags));
     let elements: Vec<Vec<_>> = elements
         .map(|tags| tags.iter().map(describe).collect())
         .collect();

@@ -97,6 +97,9 @@ pub const MORE: &str = "more bullets come back";
 /// Name of the difference in how shots fly.
 pub const FLIGHT: &str = "shots fly in another way";
 
+/// Name of the finding that there are more or fewer targets at once.
+pub const TARGET_COUNT: &str = "another number of targets";
+
 /// Name of the difference in what an explosion does to others than the bot that was hit.
 pub const BLAST: &str = "explosions hurt others in another way";
 
@@ -375,7 +378,7 @@ fn judge_targets(before: &World, after: &World) -> Vec<Finding> {
     }
     if !is_same(before.count, after.count) {
         let detail = format!("{} instead of {}", after.count, before.count);
-        found.push(Finding::wrong("another number of targets", detail));
+        found.push(Finding::wrong(TARGET_COUNT, detail));
     }
     found
 }
