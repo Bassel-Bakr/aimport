@@ -2698,3 +2698,47 @@ Tracking, Close Fast Colosseum Robots, Revolving Tracking and its slow version. 
 player, the bot turns with a limited speed in KovaaKs, so the player can outrun its aim. In Aimbeast every shot with a
 free line hits, about 230 damage a second for a player with 500 health. In D2 SMG Static Pressure Tracking and
 Close Fast Colosseum Robots, the player loses points for damage in KovaaKs but none in Aimbeast.
+
+## C-057: Misses that explode at walls
+
+**KovaaKs [read in the code of 3.9.10].** A projectile with `Explosive` explodes at every wall (C-029). The explosion
+hurts everybody within `Radius` whom a wall does not cover, also the player who shot, by the damage at that distance
+times `SelfDamageMultiplier` (`FUN_14122b330`). The "NeverMiss" scenarios use that: `ExplodesOnContactWithEnemy` is off,
+the radius is 100 m, and the damage is far above the health of the player, who has one life (`PlayerMaxLives=1`). So the
+first miss ends the run. In e1se Bardpill, four misses do. In VT 1w4ts Novice S5 Diagonal, each miss costs 5 points
+(`ScoreLossPerDamageTaken`).
+
+**Aimbeast [read in the bytecode].**
+
+- The splash of a shot of the player only looks for bots (`AB_Projectile`, 4294-5770), so an explosion never hurts the
+  player.
+- A shot that touches something that lets no projectile through (the tag that `AllowedTags` names) counts as a miss and
+  then has its splash (5771-5811). Anything else destroys it first (7158-7258), and only the miss counts. Whether
+  blocks of a map have the tag is not known [unresolved], so the report says that nothing explodes at a wall.
+- Shots without a flight have no splash.
+- `EndGameOnMiss?` ends the run once there are `EndGameOnMissCount` misses, and an event takes points away for each
+  miss (C-028).
+
+**Conversion** (`kovaaks/backfire.rs`). A miss counts like the explosion that it causes:
+
+- If the player can die once and the explosions kill the player after some misses, that many misses end the run.
+- Else, if damage costs points, each miss costs the points for the damage of one explosion.
+
+It only does so for a projectile that explodes at walls and not at bots, with the same damage in the middle and at the
+edge, a player who cannot walk, and bots whose places are within `Radius` of the player on average. A player with
+`BlockSelfDamage` cannot die that way, but the damage still costs points (`FUN_14120c3a0`).
+
+**Counts.** 14 files have such weapons of the player. In nine, the first miss ends the run now, among them
+Controlsphere NeverMiss and SHIM 1wall6targets TE NeverMiss Level 4. In e1se Bardpill the fourth one does, and in VT
+1w4ts Novice S5 Diagonal each one costs 5 points. No other new file changed.
+
+**Limits.**
+
+- A miss that no wall stops, or whose wall is farther away than `Radius`, counts too. The report says so.
+- The explosion of a miss would also hurt all bots nearby. That stays lost, but does not matter if the first miss ends
+  the run.
+- In Midair Mix, the rocket explodes near the player who can walk, with less damage at its edge. That stays lost: there is
+  nothing in Aimbeast that hurts the player for it.
+- In 1w2ts NeverMiss, nothing can kill the player, so only the damage to other bots is lost.
+- In 1 wall no bitches, bullets without a flight explode, with 0.001 damage to every bot within 100 m. That stays lost
+  too. Nothing of this was tried in the game.

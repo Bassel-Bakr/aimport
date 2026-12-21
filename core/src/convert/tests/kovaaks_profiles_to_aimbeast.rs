@@ -2845,7 +2845,7 @@ fn explosions_are_converted() {
             "",
             "Type=Hitscan\nSelfDamageMultiplier=10",
             0.0,
-            &["its bullets do not explode yet"],
+            &["its bullets do not explode"],
         ),
     ] {
         let explosive = "Type=Projectile\nExplosive=true\nRadius=200\nDamageAtCenter=1\n\
@@ -2862,6 +2862,77 @@ fn explosions_are_converted() {
         let has_all = parts.iter().all(|part| found.contains(part));
         assert!(has_all, "{settings}: {found}");
     }
+}
+
+/// Converts a scenario in which misses explode at walls, with the bot at a distance from the player.
+/// The other settings are for the scenario and the weapon.
+fn convert_misses(distance: f64, top: &str, gun: &str) -> Files {
+    let explosive = "Type=Projectile\nExplosive=true\nExplodesOnContactWithEnemy=false\nRadius=10000\n\
+                     DamageAtCenter=50\nDamageAtEdge=50\nSelfDamageMultiplier=1";
+    let sections = with(PROFILES, "Gun", &format!("{explosive}\n{gun}"));
+    let place = |place, team| {
+        format!(
+            "\tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position 0.0 0.0 {place:.1}\n\
+             \t\tBool8 {team} 0\n"
+        )
+    };
+    let places = [place(0.0, "teamB"), place(distance, "teamA")].concat();
+    convert_text(&format!(
+        "{TOP}PlayerTeam=1\nBotTeams=2\n{top}\n{sections}[Map Data]\n\
+         reflex map version 8\nglobal\n{places}"
+    ))
+}
+
+/// Misses end the run once their explosions at walls would have killed a player with one life. The
+/// player of the test has 100 health.
+#[test]
+fn misses_that_explode_can_end_the_run() {
+    let one_life = "PlayerMaxLives=1";
+    let wall = "does not explode at a wall";
+    let player = "explosions do not hurt the player";
+    let every = "every miss counts";
+    for (distance, top, gun, count, parts) in [
+        (
+            1000.0,
+            one_life,
+            "SelfDamageMultiplier=1",
+            Some(2.0),
+            &[wall][..],
+        ),
+        (1000.0, one_life, "SelfDamageMultiplier=10", Some(1.0), &[]),
+        (1000.0, "", "", None, &[wall, player]),
+        (1000.0, one_life, "DamageAtEdge=0", None, &[wall, player]),
+        (1000.0, one_life, "SelfDamageMultiplier=0", None, &[wall]),
+        (20_000.0, one_life, "", None, &[wall, player]),
+    ] {
+        let files = convert_misses(distance, top, gun);
+        files.assert_records("", &[("EndGameOnMiss?", flag(count.is_some()))]);
+        if let Some(count) = count {
+            files.assert_records("", &[("EndGameOnMissCount", float(count))]);
+        }
+        let found = files.report.to_string();
+        assert_eq!(found.contains(every), count.is_some(), "{gun}: {found}");
+        for part in [wall, player] {
+            assert_eq!(
+                found.contains(part),
+                parts.contains(&part),
+                "{gun}: {found}"
+            );
+        }
+    }
+}
+
+/// Each miss costs the points for the damage that its explosion at a wall does to the player, even if
+/// nothing can kill the player.
+#[test]
+fn misses_that_explode_can_cost_points() {
+    let top = "ScorePerKill=1000\nScoreLossPerDamageTaken=5\nInvinciblePlayer=true";
+    let files = convert_misses(1000.0, top, "DamageAtCenter=2\nDamageAtEdge=2");
+    files.assert_records("", &[("EndGameOnMiss?", flag(false))]);
+    let found = files.report.to_string();
+    assert!(found.contains("event for each miss"), "{found}");
+    assert!(found.contains("every miss counts"), "{found}");
+    assert!(!found.contains("cannot take points away"), "{found}");
 }
 
 /// A degree of spread is 20 in Aimbeast, and a degree of recoil is 1.

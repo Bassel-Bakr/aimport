@@ -13,7 +13,8 @@ use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
 use super::{
-    HEALTH_STEP, OUT_OF_REACH, boosts, crouching, dashes, flights, fuses, gunfire, sprints,
+    HEALTH_STEP, OUT_OF_REACH, backfire, boosts, crouching, dashes, flights, fuses, gunfire,
+    sprints,
 };
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
@@ -1327,15 +1328,12 @@ fn explosion_losses(
     let hurts_player = center.max(edge) * number("SelfDamageMultiplier") > 0.0 && !is_invincible;
     let varies = [center, edge] != [number("DamagePerShot"); 2];
     let losses = [
-        (!is_projectile, "its bullets do not explode yet"),
         (
-            is_projectile && !hits,
-            "a shot that misses does not explode at a wall yet, where it would hit bots nearby",
+            !is_projectile,
+            "its bullets do not explode, because only projectiles do",
         ),
-        (
-            is_projectile && hurts_player,
-            "explosions do not hurt the player yet",
-        ),
+        (is_projectile && !hits, backfire::WALL),
+        (is_projectile && hurts_player, backfire::PLAYER),
         (
             is_projectile && hits && varies,
             "explosions do the same damage at any distance",
