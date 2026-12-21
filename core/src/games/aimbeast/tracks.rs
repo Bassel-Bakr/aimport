@@ -5,6 +5,7 @@
 //! way where it lies and with the speed of the path, let the bot follow the path smoothly as one bot
 //! with one spawn. A step by step check makes sure that it stays on the track.
 
+use crate::heights::search::{Genes, Size, search};
 use crate::model::map::{Area, Path};
 use crate::model::space::{Point, Rotation};
 use crate::model::{Scenario as Model, Sourced};
@@ -39,6 +40,18 @@ const MOST_PADS: usize = 5000;
 /// away to touch, because no track comes close to itself.
 const NEAR: usize = 6;
 
+/// Sharpest bend in degrees at a gate. At a sharper one, the bot would touch the gate before it again.
+const SHARPEST: f64 = 135.0;
+
+/// Bend in degrees from which on a way turns back, which the layers resolve instead.
+const REVERSAL: f64 = 170.0;
+
+/// Most rounds of leaving out the points at sharper bends.
+const MOST_CUTS: usize = 20;
+
+/// Gates before and after one that may come close to it, because they lead to it and away from it.
+const NEIGHBOURS: usize = 1;
+
 /// Steps of the search for the nearest point of a way to a pad. The distance along a straight way is
 /// convex, so each step keeps two thirds.
 const SEARCH: usize = 20;
@@ -51,6 +64,27 @@ const LATE: &str = "the bot turns where it touches a launch pad, at most a frame
 
 /// Reason for the corners of the path.
 const SHARP: &str = "it takes corners as sharp as the points of its path";
+
+/// Most layers in depth of all tracks.
+const MOST_LAYERS: usize = 4;
+
+/// Untuned gates: they stand at their points and aim straight at the next one.
+const UNTUNED: Genes<2> = [0.0, 0.0];
+
+/// Largest share of the turn at a gate by which a tuned gate aims to the inside of the bend.
+const MOST_BEND: f64 = 0.5;
+
+/// How large the search for tuned gates is.
+const TUNING: Size = Size {
+    people: 12,
+    generations: 30,
+    patience: 5.0,
+    reachable: 0.0,
+};
+
+/// Reason for parts of a path that lie farther away.
+const DEEPER: &str = "parts of its path lie a little farther from the player, so that they keep apart, and it looks a little \
+     smaller there";
 
 /// Reason for frame rates that the check does not cover.
 const FEW_FRAMES: &str = "below 60 frames a second, it may leave its track";
@@ -91,24 +125,27 @@ pub(super) fn lay(model: &Model, report: &mut Report) -> Option<(Model, Vec<Trac
             .enumerate()
             .filter_map(|(index, group)| Some((index, group.path.as_ref()?))),
     );
-    if paths.is_empty() || !player_stays(model) {
+    let eyes = player_eyes(model)?;
+    if paths.is_empty() {
         return None;
     }
     let tracks: Option<Vec<_>> = paths
         .iter()
         .map(|(index, path)| track(model, *index, &path.value))
         .collect();
-    let tracks = tracks?;
+    let mut tracks = tracks?;
+    let deeper = layer(&mut tracks, eyes, &obstacles(model));
+    let deeper = deeper?;
     let pads = tracks.iter().map(|track| track.pads.len()).sum::<usize>();
     let run = run_time(model);
     let is_clear = are_apart(&tracks) && others_stay_away(model, &tracks);
-    if pads > MOST_PADS || !is_clear || !tracks.iter().all(|track| track.holds(run)) {
+    if pads > MOST_PADS || !is_clear || !tracks.iter_mut().all(|track| track.tune(run)) {
         return None;
     }
     let mut new = model.clone();
-    for ((index, path), track) in paths.iter().zip(&tracks) {
+    for (((index, path), track), deeper) in paths.iter().zip(&tracks).zip(deeper) {
         follow(&mut new, *index, track);
-        report_track(path, track, report);
+        report_track(path, track, deeper, report);
     }
     Some((
         new,
@@ -116,12 +153,80 @@ pub(super) fn lay(model: &Model, report: &mut Report) -> Option<(Model, Vec<Trac
     ))
 }
 
-/// Tells whether the player cannot move, so that it never gets into a track.
-fn player_stays(model: &Model) -> bool {
-    model
-        .player
-        .as_ref()
-        .is_some_and(|player| player.value.character.movement.speed <= 0.0)
+/// Returns where the eyes of the player are, if the player cannot move, so that it never gets into a
+/// track.
+fn player_eyes(model: &Model) -> Option<Point> {
+    let player = &model.player.as_ref()?.value.character;
+    let spawn = model.geometry.as_ref()?.value.player_spawns.first()?;
+    let eyes = spawn.position + Point::new(0.0, 0.0, player.eye_height);
+    (player.movement.speed <= 0.0).then_some(eyes)
+}
+
+/// Returns the places where other bots appear, each with how far from it a track has to stay: their
+/// radius and the size of the place.
+fn obstacles(model: &Model) -> Vec<(Point, f64)> {
+    let Some(map) = model.geometry.as_ref().map(|map| &map.value) else {
+        return Vec::new();
+    };
+    let others = map.spawn_groups.iter().filter(|group| group.path.is_none());
+    let found = others.flat_map(|group| {
+        let kinds = model.bots.value.kinds.iter();
+        let bots = kinds.filter(|kind| group.bots.contains(&kind.name));
+        let radius = bots
+            .filter_map(|kind| kind.profile.as_ref())
+            .map(|bot| bot.value.character.hitbox.radius)
+            .fold(0.0, f64::max);
+        let areas = group.areas.iter();
+        areas.map(move |area| (area.position, radius + area.size.length() / 2.0))
+    });
+    found.collect()
+}
+
+/// Gives the points of all tracks their layers in depth, seen from the eyes of the player, and builds
+/// their gates. Returns for each track how much farther its farthest point lies, or nothing if a point
+/// finds no free layer.
+fn layer(tracks: &mut [Track], eyes: Point, obstacles: &[(Point, f64)]) -> Option<Vec<f64>> {
+    let mut placed: Vec<(usize, usize, usize, Point, f64)> = Vec::new();
+    let mut deeper = Vec::with_capacity(tracks.len());
+    for (number, track) in tracks.iter_mut().enumerate() {
+        let count = track.points.len() - 1;
+        let mut layers = Vec::with_capacity(count);
+        let mut current = 0;
+        let step = reach(track.radius) + ALLOWED;
+        for index in 0..count {
+            let point = track.points[index];
+            let moved = |layer: usize| point + direction(point - eyes) * (layer as f64 * step);
+            let is_free = |layer: usize| {
+                let place = moved(layer);
+                let mut earlier = placed.iter();
+                let near_points = earlier.any(|&(other, at, _, other_place, radius)| {
+                    let apart = index.abs_diff(at).min(count - index.abs_diff(at));
+                    let is_neighbour = other == number && apart <= NEIGHBOURS;
+                    !is_neighbour
+                        && (other_place - place).length() <= reach(radius.max(track.radius))
+                });
+                let mut fixed = obstacles.iter();
+                let near_obstacle = fixed.any(|&(other_place, radius)| {
+                    (other_place - place).length() <= reach(track.radius) / 2.0 + radius
+                });
+                !near_points && !near_obstacle
+            };
+            if !is_free(current) {
+                current = (0..MOST_LAYERS).find(|&layer| is_free(layer))?;
+            }
+            placed.push((number, index, current, moved(current), track.radius));
+            layers.push(current);
+        }
+        for (point, layer) in track.points.iter_mut().zip(&layers) {
+            *point = *point + direction(*point - eyes) * (*layer as f64 * step);
+        }
+        let last = count;
+        track.points[last] = track.points[0];
+        track.pads = gates(&track.points, track.radius, track.speed, UNTUNED);
+        let deepest = layers.iter().copied().max().unwrap_or_default();
+        deeper.push(deepest as f64 * step);
+    }
+    Some(deeper)
 }
 
 /// Returns the time of a run in seconds of the game, if a run ends.
@@ -143,22 +248,26 @@ fn track(model: &Model, index: usize, path: &Path) -> Option<Track> {
     if path.speed <= 0.0 || path.points.len() < 2 {
         return None;
     }
-    let points = even_points(&path.points, spacing(radius, path.speed));
+    let spaced = spacing(radius, path.speed);
+    let points = blunt(even_points(&path.points, spaced), spaced);
     Some(Track {
-        pads: gates(&points, radius, path.speed),
+        pads: gates(&points, radius, path.speed, UNTUNED),
         points,
         radius,
         speed: path.speed,
     })
 }
 
-/// Builds the gates at the points of a closed path for a body with a radius and a speed.
-fn gates(points: &[Point], radius: f64, speed: f64) -> Vec<TrackPad> {
+/// Builds the gates at the points of a closed path for a body with a radius and a speed, tuned by how
+/// far each one stands before its point and how much it aims to the inside of its bend.
+fn gates(points: &[Point], radius: f64, speed: f64, [lead, bend]: Genes<2>) -> Vec<TrackPad> {
     let count = points.len() - 1;
     let way = |index: usize| direction(points[index + 1] - points[index]);
     let gates = (0..count).map(|index| {
         let before = way((index + count - 1) % count);
-        gate(points[index], before, way(index), radius, speed)
+        let after = way(index);
+        let aim = direction(after + (after - before) * bend);
+        gate(points[index] - before * lead, before, aim, radius, speed)
     });
     gates.collect()
 }
@@ -179,6 +288,29 @@ fn direction(way: Point) -> Point {
 fn spacing(radius: f64, speed: f64) -> f64 {
     let frame = speed * (1.0 + JITTER) / SLOWEST_FRAMES;
     SPACING.max(frame).max(2.0 * radius + THICKNESS + ALLOWED)
+}
+
+/// Leaves out the points of a closed path at bends of more than the sharpest, and spreads the others
+/// evenly again with a spacing, until no bend is that sharp.
+fn blunt(mut points: Vec<Point>, spacing: f64) -> Vec<Point> {
+    for _ in 0..MOST_CUTS {
+        let count = points.len() - 1;
+        let way = |index: usize| direction(points[(index + 1) % count] - points[index % count]);
+        let is_sharp = |index: usize| {
+            let turn = way(index + count - 1).dot(way(index));
+            turn < SHARPEST.to_radians().cos() && turn > REVERSAL.to_radians().cos()
+        };
+        let kept = Vec::from_iter(
+            (0..count)
+                .filter(|&index| !is_sharp(index))
+                .map(|index| points[index]),
+        );
+        if kept.len() == count || kept.len() < 3 {
+            break;
+        }
+        points = even_points(&kept, spacing);
+    }
+    points
 }
 
 /// Returns points along a closed path, all equally far apart and at most so far, from its first point on
@@ -246,32 +378,31 @@ fn reach(radius: f64) -> f64 {
     2.0 * (radius + ALLOWED) + THICKNESS
 }
 
-/// Tells whether every other bot stands still and appears away from all tracks.
+/// Tells whether every other bot stands still and appears away from all tracks: farther from each gate
+/// than the layers keep it, and, if two bots can be there at once, farther from each way than the bodies
+/// reach.
 fn others_stay_away(model: &Model, tracks: &[Track]) -> bool {
     let Some(map) = model.geometry.as_ref().map(|map| &map.value) else {
         return false;
     };
     let others = map.spawn_groups.iter().filter(|group| group.path.is_none());
-    others.into_iter().all(|group| {
-        let mut kinds = model
-            .bots
-            .value
-            .kinds
-            .iter()
-            .filter(|kind| group.bots.contains(&kind.name));
-        let still = kinds.all(|kind| {
-            kind.profile
-                .as_ref()
-                .is_none_or(|bot| stands_still(&bot.value))
-        });
-        let radius = 2.0 * ALLOWED;
-        let away = group.areas.iter().all(|area| {
-            tracks.iter().all(|track| {
-                track.distance(area.position) > 2.0 * track.radius + radius + area.size.length()
-            })
-        });
-        still && away
-    })
+    let kinds = model.bots.value.kinds.iter();
+    let mut bots = kinds.filter(|kind| others.clone().any(|group| group.bots.contains(&kind.name)));
+    let still = bots.all(|kind| {
+        kind.profile
+            .as_ref()
+            .is_none_or(|bot| stands_still(&bot.value))
+    });
+    let away = obstacles(model).iter().all(|&(place, radius)| {
+        tracks.iter().all(|track| {
+            let mut gates = track.points.iter();
+            let gates_away =
+                gates.all(|point| (*point - place).length() > reach(track.radius) / 2.0 + radius);
+            let alone = model.bots.value.count <= 1;
+            gates_away && (alone || track.distance(place) > track.radius + radius)
+        })
+    });
+    still && away
 }
 
 /// Tells whether a bot never moves by itself.
@@ -307,10 +438,23 @@ fn follow(model: &mut Model, index: usize, track: &Track) {
     }
 }
 
-/// Reports the track of a path.
-fn report_track(path: &Sourced<Path>, track: &Track, report: &mut Report) {
-    let target = format!("track of {} launch pads", track.pads.len());
-    report.add_value(path, Some(target), &[LATE, SHARP, FEW_FRAMES]);
+/// Reports the track of a path, and how much farther its farthest part lies.
+fn report_track(path: &Sourced<Path>, track: &Track, deeper: f64, report: &mut Report) {
+    let mut target = format!("track of {} launch pads", track.pads.len());
+    if deeper > 0.0 {
+        target += &format!(", up to {} cm farther away", deeper.round());
+    }
+    let reasons = [
+        Some(LATE),
+        Some(SHARP),
+        Some(FEW_FRAMES),
+        (deeper > 0.0).then_some(DEEPER),
+    ];
+    report.add_value(
+        path,
+        Some(target),
+        &Vec::from_iter(reasons.into_iter().flatten()),
+    );
 }
 
 impl Track {
@@ -328,7 +472,7 @@ impl Track {
         (0..count).all(|one| {
             let far = (0..count).filter(|other| {
                 let apart = (other + count - one) % count;
-                apart > NEAR && apart < count - NEAR
+                apart > NEIGHBOURS && apart < count - NEIGHBOURS
             });
             far.into_iter()
                 .all(|other| (self.points[one] - self.points[other]).length() > gap)
@@ -342,9 +486,37 @@ impl Track {
             .fold(f64::INFINITY, f64::min)
     }
 
+    /// Tells whether the bot stays on the track, and tunes its gates if it does not. Keeps the tuned gates
+    /// if the bot stays on the track with them.
+    fn tune(&mut self, run: Option<f64>) -> bool {
+        if self.holds(run) {
+            return true;
+        }
+        let lead = self.speed * (1.0 + JITTER) / SLOWEST_FRAMES;
+        let judge = |genes: &Genes<2>, _: f64| {
+            let tuned = Track {
+                pads: gates(&self.points, self.radius, self.speed, *genes),
+                points: self.points.clone(),
+                ..*self
+            };
+            let slowest = tuned.drift(run, &FRAMES[..1]);
+            [slowest, slowest.max(tuned.drift(run, &FRAMES))]
+        };
+        let found = search(&[UNTUNED], &[[0.0, lead], [0.0, MOST_BEND]], TUNING, judge);
+        let best = found.first().copied().unwrap_or(UNTUNED);
+        self.pads = gates(&self.points, self.radius, self.speed, best);
+        self.holds(run)
+    }
+
     /// Tells whether the bot stays on the track for a run, or a few rounds if a run has no end, at every
     /// frame rate of the check.
     fn holds(&self, run: Option<f64>) -> bool {
+        self.drift(run, &FRAMES) <= 1.0
+    }
+
+    /// Returns the largest drift of the bot at some frame rates, as a share of the most that lets it touch
+    /// the next gate, or infinity if it misses one.
+    fn drift(&self, run: Option<f64>, frames: &[f64]) -> f64 {
         let round = self
             .points
             .windows(2)
@@ -352,12 +524,14 @@ impl Track {
             .sum::<f64>()
             / self.speed;
         let time = run.unwrap_or(2.0 * round).min(MOST_ROUNDS * round);
-        FRAMES.iter().all(|frames| self.plays(time, 1.0 / frames))
+        let drifts = frames.iter().map(|frames| self.plays(time, 1.0 / frames));
+        drifts.fold(0.0, f64::max) / (ALLOWED + self.radius)
     }
 
-    /// Plays the bot along the track for a time with frames of about this length, and tells whether it
-    /// touched every pad in turn and stayed close to the path.
-    fn plays(&self, time: f64, frame: f64) -> bool {
+    /// Plays the bot along the track for a time with frames of about this length, and returns its largest
+    /// drift beside the line, or infinity if it misses a gate or leaves the track.
+    fn plays(&self, time: f64, frame: f64) -> f64 {
+        let mut most: f64 = 0.0;
         let count = self.pads.len();
         let mut place = self.start();
         let mut speed = Point::default();
@@ -388,21 +562,23 @@ impl Track {
                 .max_by_key(|&&index| (index + count - last) % count)
             {
                 if (newest + count - last) % count != 1 {
-                    return false;
+                    return f64::INFINITY;
                 }
                 last = newest;
                 speed = self.pads[newest].speed;
             }
-            if self.off_path(place, last) > ALLOWED + self.radius {
-                return false;
+            let off = self.off_path(place, last);
+            if off > ALLOWED + self.radius {
+                return f64::INFINITY;
             }
+            most = most.max(off);
             let length = frame * (1.0 + JITTER * (f64::from(step) * 1.7).sin());
             before = place;
             place = place + speed * length;
             clock += length;
             step += 1;
         }
-        true
+        most
     }
 
     /// Tells whether the body touches a pad when its middle is at a place.
@@ -482,7 +658,7 @@ mod tests {
         };
         let points = even_points(&path.points, spacing(20.0, speed));
         Track {
-            pads: gates(&points, 20.0, speed),
+            pads: gates(&points, 20.0, speed, UNTUNED),
             points,
             radius: 20.0,
             speed,
@@ -519,5 +695,52 @@ mod tests {
     fn only_slow_bots_stay_on_sharp_tracks() {
         assert!(square(400.0, 800.0).holds(None));
         assert!(!square(400.0, 1600.0).holds(None));
+    }
+
+    /// Returns a track along points around a path for a body of a radius and a speed.
+    fn along(corners: Vec<Point>, radius: f64, speed: f64) -> Track {
+        let points = even_points(&corners, spacing(radius, speed));
+        Track {
+            pads: gates(&points, radius, speed, UNTUNED),
+            points,
+            radius,
+            speed,
+        }
+    }
+
+    /// A path that runs back over itself gets a layer farther away from the player for its way back, and
+    /// then keeps apart from itself.
+    #[test]
+    fn ways_back_get_layers() {
+        let corners = vec![
+            Point::new(3000.0, 0.0, 0.0),
+            Point::new(3000.0, 1600.0, 0.0),
+            Point::new(3000.0, 1600.0, 5.0),
+            Point::new(3000.0, 0.0, 5.0),
+        ];
+        let mut tracks = [along(corners, 20.0, 400.0)];
+        assert!(!tracks[0].keeps_apart());
+        let deeper = layer(&mut tracks, Point::default(), &[]).expect("a layer is free");
+        assert!(deeper[0] >= reach(20.0), "{deeper:?}");
+        assert!(tracks[0].keeps_apart());
+        let farthest = tracks[0]
+            .points
+            .iter()
+            .map(|point| point.x)
+            .fold(0.0, f64::max);
+        assert!(farthest > 3000.0 + reach(20.0), "{farthest}");
+    }
+
+    /// A bot on a ring drifts out at each late turn. Untuned gates lose it at 60 frames a second, and
+    /// tuned ones keep it on the track.
+    #[test]
+    fn tuned_gates_keep_bots_on_curves() {
+        let corners = Vec::from_iter((0..24).map(|index| {
+            let angle = (f64::from(index) * 15.0).to_radians();
+            Point::new(0.0, 400.0 * angle.cos(), 400.0 * angle.sin())
+        }));
+        let mut track = along(corners, 55.0, 700.0);
+        assert!(!track.holds(None));
+        assert!(track.tune(None));
     }
 }

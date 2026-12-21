@@ -2418,7 +2418,8 @@ their order, and its speed is the mean distance between two of them over the lif
 the speed of the path, an acceleration of 1,000,000 cm/s², and a movement pattern with `WaypointLogic` at
 `FollowAimAtWaypoint`. It first drops every point that lies within 2 cm of the straight line between the points that it
 keeps (Douglas–Peucker), so that only bends get waypoints. A path from KovaaKs comes back the same way. A movement to
-and fro between two waypoints stays one, as strafes.
+and fro between two waypoints stays one, as strafes. A bot that hopped appears at all spawn points in turn, and one that
+follows the path starts at the first one and then moves along all of them, which the report says.
 
 **Benchmark: World Map.** Its bot goes round 1,089 waypoints at 810.9 cm/s on a map with `MapScale` 3.15, which takes
 134 s, one run. In Aimbeast, that is 3,359 spawn points 32 cm apart. Back in KovaaKs, it is 974 waypoints at 806.8 cm/s.
@@ -2452,7 +2453,7 @@ it on to the next point. A bot follows its path even while it fights. One that f
 its path. Paths that do not come back, paths that only some movement patterns follow, and paths of a bot that is not
 alone are lost. Nothing of it was tried in the game.
 
-## C-052: Tracks of launch pads [planned]
+## C-052: Tracks of launch pads
 
 **Aimbeast [confirmed]** (`core/tests/recorded/aimbeast/launch_pads.tsv`, C-041). A `LaunchPad` is a box of 96 × 96 ×
 13.2 cm at scale 1, from 3.4 cm to 16.6 cm above its place, which grows with its scale and turns with it. When a body
@@ -2478,6 +2479,11 @@ Osu courses too, and several bots, as long as each one has its own track.
   in a corner and turn the bot early, and a bot that comes round a corner of 90° or more would never touch it.
 - The engine sweeps the body along its way in each frame and reports each box that it crosses [inferred], and the
   new speed counts from the end of that frame, so the bot turns at most a frame late.
+- A bend of more than 135° at a gate would let the bot touch the gate before it again on its way back, which would
+  send it back. So before the layers, each point at such a bend is left out and the points are spread evenly again,
+  until no bend is that sharp. That only cuts off spikes narrower than about two gates, which the gates could not
+  follow anyway. A bend of more than 170° is a way back, such as at the end of a slider: it stays, and the layers move
+  the way back away from the way there, so that its turn goes through the depth.
 - In a bend, each pad turns a little from the one before. So a bend takes as long as the pads that it spans, and its
   shape follows the points of the path. Once the track of KovaaKs is simulated (C-051, curves), the points come from
   that, and the bot rounds each corner as in KovaaKs.
@@ -2493,34 +2499,59 @@ check moves the body through the pads at 60, 144 and 240 frames a second, with a
 Players of aim trainers run them fast. At fewer frames, the bot turns later, and on a curve each late turn takes it a
 little farther out, so it may leave the track, which the report says. The
 bot stays on the track while it touches every gate in turn, and its middle stays within the drift plus its radius of
-the line along which the last gate sent it, so that it can touch the next one. If it leaves the track, or if the map would get more launch pads than the limit, hops (C-051) stand
-for the path instead. Rows of gates beside the middle row that aim back to the line at a small angle, like a guide
+the line along which the last gate sent it, so that it can touch the next one. If it leaves the track even with tuned gates (see below), or if the map would get more launch pads
+than the limit, hops (C-051) stand for the path instead. Rows of gates beside the middle row that aim back to the line at a small angle, like a guide
 rail, could keep such a bot on the track [not built yet].
 
 **When pads are used.** Only if no other character can get into the track: the player cannot move, no other bot moves
-by itself, no spawn point of another bot lies in it, and no two tracks come close. Close is nearer than a body can
-reach a gate: twice the radius and the drift, and the thickness of a gate. That also holds for two parts of the same
-track that are more than six gates apart. Whether a player who can move ever
+by itself, no spawn point of another bot lies near a gate, and, if two bots can be there at once, near the way of a
+track, and no two tracks come close, after the layers in depth below.
+Close is nearer than a body can reach a gate: twice the radius and the drift, and the thickness of a gate. That also
+holds for two parts of the same track that are more than one gate apart. Whether a player who can move ever
 gets there is not checked yet, so such a player keeps the hops. Otherwise hops stand for
 the path if the bot is alone, or it is lost.
 
-**What it does not cover.** A launch pad fires whichever way a body crosses it, so a path that runs back over itself
-cannot have a track: the gates of its way back stand on its way out. The loops of the Flow Fix Osu sliders do that,
-so they stay lost. A big body needs gates far apart, and a path that comes back near itself would let it touch the
-gates of another part. World Map has a body 130 cm wide, so its gates would be 160 cm apart, and its outline comes
-that close to itself at many coasts: its bot keeps the hops.
+**Why layers are needed.** A launch pad fires whichever way a body crosses it, so a path that runs back over itself
+cannot have a track as it is: the gates of its way back stand on its way out. The loops of the Flow Fix Osu sliders
+do that. A big body needs gates far apart, and a path that comes back near itself would let it touch the gates of
+another part. World Map has a body 130 cm wide, so its gates are 160 cm apart, and its outline comes that close to
+itself at many coasts. The layers in depth below move such parts apart.
 
-**Moving parts away in depth [planned].** The player sees a track from far away, so a part of it that moves a little
-toward or away from the player looks nearly the same. So a part that comes back near an earlier part, such as the way
-back of a slider, moves away from the player until it is a reach of a body from that part: twice its radius and the
-drift, and the thickness of a gate. The move happens where the part begins and ends, straight away from the player
-and back. In the same way, each track that would come near another one gets a layer of its own at another depth, so
-that as few layers as possible are needed. A body 60 cm wide needs about 100 cm for each layer, which makes it look
-about 3% smaller at 30 m. Spawn points of other bots still have to stay out of all tracks.
+**Layers in depth.** The player sees a track from far away, so a point that moves along the line from the player's
+eyes keeps its place in the view, and the bot there only looks a little smaller. So the points of the tracks get
+layers: in layer k, a point lies k times a step farther away along that line, and the step is a reach of a body and
+the drift, 2 × (radius + 10 cm) + 20 cm + 10 cm.
+- The points of all tracks get their layers one after the other, along each track. A point keeps the layer of the one
+  before if, moved to that layer, it lies farther than a reach from every point that came before it, more than one
+  gate back on the same track or on another track, where that one was moved to. Otherwise it takes the lowest layer
+  where that holds. A point that moves along a slanted line of sight also moves sideways, so only the moved places
+  count. Spawn points of other bots count too, where they are, with their radius added.
+- So the way back of a slider moves away from its way out, a slider that crosses another one moves behind it, and the
+  coasts of World Map that come close to each other move apart. Where a track changes its layer, the bot moves a
+  step straight away from the player or towards it between two gates. The last gate leads back to the layer of the
+  first one.
+- At most 4 layers. A track that needs more keeps the hops. The report says how much farther the farthest part lies.
+  The Flow Fix Osu sliders are balls 3 m wide, so a layer is 3.4 m deep there, and their courses would need 8 layers,
+  which makes the farthest sliders look about a quarter smaller. They keep their fallback.
+- At the distance of World Map, 93 m, a step of 170 cm makes the bot look about 2% smaller.
+- An Aimbeast bot changes its size only over its life, over the session, or with its health, never by its place, and
+  no event changes it. So a bot cannot grow where it lies deeper. A bot that is larger by half of the depth of its
+  layers would look at most half as far off, about 2% for World Map [later].
+
+**Tuned gates.** A bot turns up to a frame late at each gate, and on a curve each late turn takes it a little farther
+out. A genetic search (differential evolution, `heights/search.rs`) tunes two numbers for each track: how far each
+gate stands before its point along the way to it, from 0 to the way of a frame at 60 frames a second, and how much it
+aims to the inside of its bend, from 0 to half of the turn there. Its cost is the largest drift of the step by step
+check at 60, 144 and 240 frames a second, or a large one if the bot misses a gate. Untuned gates are the first try,
+so the search never makes a track worse.
 
 **Limits.** How many launch pads Aimbeast handles in a map is not known. aimport gives the zones of a map at most 96
 (C-041), which is its own choice. A track of World Map with pads every 40 cm needs about 2,700 of them in its middle row.
 Every pad throws whoever touches it, which the rule above keeps away from the track.
+
+**Counts.** 7 scenarios get tracks: World Map with 662 launch pads, of which the farthest lie 360 cm farther away,
+TSK 8 Tracking, TSK WHAT THE Tracking, and four TSK Box Tracking scenarios. One more keeps the hops. The Flow Fix Osu
+scenarios need more layers and keep their fallback.
 
 **Back to KovaaKs [later].** A floating bot without its own movement that touches a chain of invisible launch pads is
 read back as a path along the middles of the pads, and the KovaaKs writer writes it as waypoints (C-051).

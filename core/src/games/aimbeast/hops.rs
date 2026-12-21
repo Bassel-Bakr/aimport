@@ -34,6 +34,10 @@ const LONGEST_HOP: f64 = 0.1;
 /// Fewest spawn points of a path.
 const FEWEST_POINTS: usize = 3;
 
+/// Caveat for a path along spawn points, which the bot starts at the first one.
+const FROM_FIRST: &str =
+    "the bot starts at the first spawn point and then moves along a path through all of them";
+
 /// Reason for spawn points that are used in their order without a path.
 const IN_ORDER: &str = "no other known game uses the spawn points in their order";
 
@@ -125,7 +129,7 @@ pub(super) fn read(settings: &Settings, scenario: &mut Model, report: &mut Repor
     }
     let found = hopped(scenario).and_then(|(index, path)| {
         let map = &mut scenario.geometry.as_mut()?.value;
-        map.spawn_groups[index].path = Some(settings.sourced(path, &key));
+        map.spawn_groups[index].path = Some(settings.sourced(path, &key).caveat(FROM_FIRST));
         let bot = scenario.bots.value.kinds.first_mut()?.profile.as_mut()?;
         bot.value.character.regeneration = 0.0;
         Some(())

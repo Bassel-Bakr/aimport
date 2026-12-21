@@ -27,7 +27,7 @@ pub struct Known {
 }
 
 /// What is accepted from KovaaKs to Aimbeast. Today, the shares of what is unchecked are 0.030,
-/// 0.066, 0.088, 0.003, 0.008 and 0.005.
+/// 0.066, 0.088, 0.003, 0.011 and 0.005. Launch pads grew with the tracks of paths (C-052).
 pub static TO_AIMBEAST: Limits = Limits {
     known: &[
         Known {
@@ -51,14 +51,19 @@ pub static TO_AIMBEAST: Limits = Limits {
         ("points", 0.075),
         ("look of", 0.095),
         ("pushes up", 0.004),
-        ("JumpPads", 0.01),
+        ("JumpPads", 0.015),
         ("Teleporters", 0.007),
     ],
 };
 
 /// What is accepted from Aimbeast to KovaaKs. Today, the share of what is unchecked is 0.087.
 pub static TO_KOVAAKS: Limits = Limits {
-    known: &[],
+    known: &[Known {
+        cause: "the legs of a path that hops stood for lie between its spawn points, which the replay compares \
+                one by one",
+        findings: &[PLACES],
+        scenarios: &["Kov2Beast World Map"],
+    }],
     unchecked: &[("", 0.15)],
 };
 

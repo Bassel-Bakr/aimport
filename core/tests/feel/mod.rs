@@ -91,6 +91,9 @@ const SIZE: Kind = Kind {
         "spawn points for bots, so some",
         "its path becomes",
         "hops along its path",
+        "a path through all of them",
+        "starts at the first waypoint",
+        "farther from the player",
     ],
 };
 
@@ -98,7 +101,13 @@ const SIZE: Kind = Kind {
 /// own.
 const DISTANCE: Kind = Kind {
     name: "distance of a target (cm)",
-    words: &["its path becomes", "hops along its path"],
+    words: &[
+        "its path becomes",
+        "hops along its path",
+        "a path through all of them",
+        "starts at the first waypoint",
+        "farther from the player",
+    ],
 };
 
 /// Height of a target while it crouches, with the pattern that makes it lowest.
