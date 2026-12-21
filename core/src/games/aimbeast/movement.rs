@@ -381,9 +381,10 @@ fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
     }
 }
 
-/// Returns the records of a bot for its flight, which count for all its movement profiles. Before
-/// it turns around, a flying bot of the game first slows down. One that makes no pause does so with
-/// the acceleration of its next direction, as in the source.
+/// Returns the records of a bot for its flight, which count for all its movement profiles. It takes up
+/// and down in turns (docs/porting-followup.md, C-075). Before it turns around, a flying bot of the
+/// game first slows down. One that makes no pause does so with the acceleration of its next
+/// direction, as in the source.
 fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
     let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) else {
         return Vec::new();
@@ -397,6 +398,7 @@ fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
     let [up, down] = weights(pattern.upward, pattern.first.upward);
     let mut records = vec![
         ("Fly System", text("V2 (LMP)")),
+        ("FlyAvoidRepeatingDodgeDirections", Value::Bool(true)),
         ("FlyUpWeight", number(up)),
         ("FlyDownWeight", number(down)),
         ("FlyUpMinTime", number(swing.there.min)),

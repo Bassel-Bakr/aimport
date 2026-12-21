@@ -3231,7 +3231,9 @@ player on an arc.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L2458-2460). With `LockRotationOnSpawn?`, each frame turns the bot back to the
 rotation of `InitialSpawnTransform`, and its goals to the left, right, ahead and back turn with it. 23 of 78 installed
-bots have it. That this rotation is the one of the spawn block is [inferred], because native code hands it over.
+bots have it. It is the rotation of the spawn block without its roll (`AI_Spawner_Manager`, `GetNextSpawnPoint` 1178-1957).
+The behavior tree of each bot has a service that turns it to the player, but with this switch it looks at the goal ahead
+of the bot instead (`SetTargetFocus` 730-816).
 
 **Conversion.** `NoAiming` and `LockRotationOnSpawn?` are the same flag of a bot in the model, in both directions. The
 simulations of turns at walls (C-039) and of zones (C-041) take the direction of the spawn point for such a bot.
@@ -3279,6 +3281,12 @@ part up and down, with the speed and the acceleration of each. Both take the tim
 direction in which the slope leads. The spawn point is stood upright so that its axes lead along the level part. A
 bot whose movement lasts at least a minute always begins the same way.
 
+**Turns by time.** When the time of a direction is over, the level part always takes the opposite one, but the part up and
+down only does so with `FlyAvoidRepeatingDodgeDirections` (C-075). Until 2026-12-22, that was missing. A bot that waits for
+its first hit has its times run out as well: after 99 s, "Hewchy's VAI 45" pointed up and left instead of down and
+left, and after 198 s up and right again. The user saw it start to the top left. Scored runs end after 60 s, but
+practice has no end, so a bot can wait that long there.
+
 **Turns at walls** (`aimbeast/slopes.rs`). A bot of Aimbeast looks for walls to each side and above by itself, so its parts
 turn around at different moments, and the first version of this conversion left its slope at the first wall. What has
 to hold: a hit starts both parts at once (C-016), and both turn around in the same frame. So each range is the
@@ -3306,3 +3314,22 @@ level as before, because all of them share its speeds.
 **Conversion.** It is on if several bots are there at once, one of them moves, and this one blocks others in KovaaKs. Back to
 KovaaKs, `DisableCharacterCollision` is on for every bot without `EnableBotCollisions?`. The simulations do not
 play such collisions.
+
+## C-075: Up and down in turns
+
+**KovaaKs.** With `AlterateJumpCrouchInput`, a flying bot takes up and down in turns, for a time from
+`ToggleUpDownMinTime` to `ToggleUpDownMaxTime` each.
+
+**Aimbeast [run in the interpreter].** When the time is over, `UpdateNextMovementUD` takes the opposite direction only with
+`FlyAvoidRepeatingDodgeDirections`. Without it, the weights choose again (`AB_M_BOT.txt` L4213-4231), whatever the last
+direction was. With the same weight for both, that is the same direction once more in about every second case, and
+with the weights 1 and 0 the bot never turns around by itself. Near a wall it always takes the other direction, with and without the switch.
+
+**Conversion.** Every bot that flies up and down gets the switch, so the weights only count for the first direction, as
+those of the sides do (C-040).
+
+**Why it matters.** 268 bots in 190 KovaaKs scenarios fly up and down. In 162 of them, the times end within a minute, and
+until 2026-12-22 these bots chose their direction at random each time.
+
+**Limits.** The movement check (C-072) could not see it, because the reader for Aimbeast takes both directions in turns
+whatever the switch says.

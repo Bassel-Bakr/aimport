@@ -1639,7 +1639,7 @@ fn flight_has_the_acceleration_of_the_game() {
     convert("", &sections).assert_records("Box - A.bot", &expected);
 }
 
-/// A flying bot has no weight, and swings up and down if it does both. Without a pause, it slows
+/// A flying bot has no weight, and swings up and down in turns if it does both. Without a pause, it slows
 /// down before it turns around with the acceleration of its new direction, like in KovaaKs.
 #[test]
 fn flight_is_converted() {
@@ -1660,6 +1660,7 @@ fn flight_is_converted() {
     let expected = [
         ("GravityScale", float(0.0)),
         ("Fly System", text("V2 (LMP)")),
+        ("FlyAvoidRepeatingDodgeDirections", flag(true)),
         ("FlyUpMinTime", float(1.0)),
         ("FlyUpMaxTime", float(2.0)),
         ("FlyDownMinTime", float(1.0)),
