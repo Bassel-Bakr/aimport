@@ -422,6 +422,24 @@ code adds:
 
 ---
 
+### 6.1 Limits that matter for ports
+
+Each limit names where it comes from. Those of aimport are its own choices, not limits of the game.
+
+| Limit | Value | Source |
+|---|---|---|
+| Checks of the spawner whether a bot has to appear | 50 a second | spawn tick, §4 [code] |
+| Fastest way for a bot to appear somewhere else again and again | a life just under 0.04 s, so 25 times a second | `LifeTime` ends with `Disable Bot`, the next check spawns it (`AB_M_BOT.txt` L2548-2550) [code] |
+| Spawn points used in order | all points of the map, whatever their group, wrapping around | `SpawnInOrderID?`, docs/aimbeast-decompiled-gaps.md [code] |
+| Movement profiles of a bot | 10 (`MovementProfile01` to `MovementProfile10`), in order with own times if `CycleMovementProfiles?` | bot SGO [code] |
+| Flight up and down | one setting per bot (`FlyUp*`, `FlyDown*`), for all its movement profiles | bot SGO [code] |
+| Events of a bot | 5 slots (`EventTrigger_1` to `EventTrigger_5`) | bot SGO [files] |
+| Events of a scenario | 10 entries in every known file | scenario SGO [files] |
+| Recorded movement (`.tds`) | level directions only: Idle, Forward, Back, Left, Right and the four diagonals, played in recorded chunks | `UpdateMovementTDS`, `AB_M_BOT.txt` L855-900 [code] |
+| Paths or waypoints | none, in bots and maps | docs/porting-profiles.md [files] |
+| Scoring systems | one per scenario | `ScoringSystem`, §1.4 [code] |
+| Spawn points for bots that aimport writes | 2,000 if places are areas that it divides into points (the largest known map has 1,887), 5,000 if all places are single points | aimport |
+
 ## 7. Unknowns (not fabricated)
 
 1. **`MapScale`** — no reference in the six decompiled BPs or the AI spawner; runtime effect

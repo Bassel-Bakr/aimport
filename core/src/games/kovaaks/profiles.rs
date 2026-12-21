@@ -186,7 +186,12 @@ impl<'a> Profiles<'a> {
     /// Reads a profile, with everything that the model cannot have as caveats.
     /// If it is missing, the settings with its name are the sources, and
     /// everything is at its default.
-    fn find(&self, kind: &'static Kind, name: &str, named_by: &[String]) -> Sourced<Settings<'a>> {
+    pub(super) fn find(
+        &self,
+        kind: &'static Kind,
+        name: &str,
+        named_by: &[String],
+    ) -> Sourced<Settings<'a>> {
         let section = self.section(kind, name);
         let profile = kind.read(section);
         match section {
@@ -792,6 +797,11 @@ fn used_sections(scenario: &Scenario) -> BTreeSet<String> {
         if let Some(dash) = &bot.value.dash {
             sources.extend_from_slice(&dash.sources);
         }
+    }
+    let maps = scenario.geometry.iter().map(|map| &map.value);
+    let groups = maps.flat_map(|map| &map.spawn_groups);
+    for path in groups.filter_map(|group| group.path.as_ref()) {
+        sources.extend_from_slice(&path.sources);
     }
     sources.retain(|source| source.starts_with('['));
     sources.into_iter().collect()

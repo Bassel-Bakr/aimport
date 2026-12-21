@@ -130,7 +130,7 @@ fn object(name: &str, zone: &Zone, properties: &Value) -> Value {
 }
 
 /// Builds a waypoint.
-fn waypoint(name: &str, place: Point, rotation: Rotation) -> Value {
+pub(super) fn waypoint(name: &str, place: Point, rotation: Rotation) -> Value {
     let values = json!([
         {"name": "Name", "value": name},
         {"name": "BotPauseTimeMin", "value": 0.0},

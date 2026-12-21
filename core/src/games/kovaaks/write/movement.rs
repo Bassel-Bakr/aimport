@@ -18,19 +18,31 @@ const NEAR: f64 = 0.01;
 /// 0, it would ignore them forever.
 const SHORTEST_COOLDOWN: f64 = 0.01;
 
+/// Settings of a pattern that follows the path of the spawn point, and turns to the next waypoint at
+/// once.
+const FOLLOWS: [(&str, &str); 2] = [
+    ("WaypointLogic", "FollowAimAtWaypoint"),
+    ("WaypointTurnRate", "100000.0"),
+];
+
 /// Reason for a bot that follows the movement of the player until a hit.
 const NO_FOLLOWER: &str =
     "hits do not change its direction, because it does not follow the player's movement here";
 
-/// Writes the patterns of a bot and returns their names.
+/// Writes the patterns of a bot, which follows the path of its spawn point if it has one, and
+/// returns their names.
 pub(super) fn write(
     patterns: &[Sourced<Pattern>],
+    follows: bool,
     sections: &mut Sections,
     report: &mut Report,
 ) -> Vec<String> {
     let names = patterns.iter().map(|pattern| {
         let mut reasons = Vec::new();
-        let pairs = dodge(&pattern.value, &mut reasons);
+        let mut pairs = dodge(&pattern.value, &mut reasons);
+        if follows {
+            pairs.extend(FOLLOWS.map(|(key, value)| (key, value.to_owned())));
+        }
         let name = sections.add(&DODGE, &pattern.value.name, pairs);
         report.add_value(pattern, Some(show(&DODGE, &name)), &reasons);
         name

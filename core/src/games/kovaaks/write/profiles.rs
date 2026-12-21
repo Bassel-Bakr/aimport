@@ -5,8 +5,9 @@ use super::map_data::{Body, Frame};
 use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
 use super::{abilities, crouching, format_number, movement, weapons};
+use crate::model::map::Path;
 use crate::model::profiles::{
-    Bot, Character, Directions, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
+    Bot, Character, Directions, Hitbox, Movement, Pattern, Player, Range, Shape, Spread, Weapon,
     weighted_mean,
 };
 use crate::model::{BotKind, HitDamage, Scenario, Sourced};
@@ -14,6 +15,9 @@ use crate::report::Report;
 
 /// Name of the profile for how bots aim, which all bots share.
 const AIMING: &str = "Default";
+
+/// Acceleration of a bot that follows a path, in cm/s², so high that it reaches its speed at once.
+const PATH_ACCELERATION: f64 = 1_000_000.0;
 
 /// Health, and damage of a shot, if the source only has names.
 const PLAIN_HEALTH: f64 = 100.0;
@@ -256,6 +260,10 @@ pub(super) fn write_bots(
     };
     for kind in kinds {
         let mut bot = bot(kind);
+        let path = path(model, &kind.name);
+        if let Some(path) = path {
+            follow(&mut bot.value, path, &kind.name);
+        }
         let mut reasons = Vec::new();
         crouching::fit(&mut bot.value, &mut reasons);
         let only_headshots = ignores_body_hits(model, player, &bot.value);
@@ -284,7 +292,8 @@ pub(super) fn write_bots(
         let abilities = abilities::write(&bot.value, &kind.name, sections, report);
         pairs.extend(abilities.character);
         let character = sections.add(&CHARACTER, &kind.name, pairs);
-        let patterns = movement::write(&bot.value.patterns, sections, report);
+        let follows = path.is_some();
+        let patterns = movement::write(&bot.value.patterns, follows, sections, report);
         let mut pairs = settings(&bot.value, &character, &patterns);
         pairs.extend(abilities.bot);
         let name = sections.add(&BOT, &kind.name, pairs);
@@ -298,6 +307,28 @@ pub(super) fn write_bots(
         });
     }
     new
+}
+
+/// Returns the path that a bot follows, if it does.
+fn path<'a>(model: &'a Scenario, name: &str) -> Option<&'a Path> {
+    let map = &model.geometry.as_ref()?.value;
+    let mut groups = map.spawn_groups.iter();
+    let group = groups.find(|group| group.bots.iter().any(|bot| bot == name))?;
+    group.path.as_ref().map(|path| &path.value)
+}
+
+/// Lets a bot with this name follow a path with its speed instead of its own movement. Its
+/// acceleration is so high that its speed stays the same.
+fn follow(bot: &mut Bot, path: &Path, name: &str) {
+    let movement = &mut bot.character.movement;
+    movement.speed = path.speed;
+    movement.acceleration = PATH_ACCELERATION;
+    let pattern = Pattern {
+        name: format!("{name} Path"),
+        weight: 1.0,
+        ..Pattern::default()
+    };
+    bot.patterns = vec![Sourced::unsourced(pattern)];
 }
 
 /// Returns the settings of a bot that differ from the template. The time that a

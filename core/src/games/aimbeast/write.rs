@@ -10,6 +10,7 @@ use std::error::Error;
 use super::bots::{self, NewBots};
 use super::characters;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
+use super::hops;
 use super::map::{self, MARKER, NewMap};
 use super::parts::{NamedValue, Parts, encode, number, scenario_text, text};
 use super::schema::SCENARIO;
@@ -66,6 +67,8 @@ pub(super) fn write(
     effort: Effort,
     report: &mut Report,
 ) -> Result<NewScenario, Box<dyn Error>> {
+    let hopped = hops::hop(model, report);
+    let model = hopped.as_ref().unwrap_or(model);
     let mut parts = Parts::new(&model.name.value);
     let score = Score::new(model, report);
     let character = convert_character(model, &mut parts, report)?;
@@ -81,10 +84,23 @@ pub(super) fn write(
         end_records(model, &map, score.system.distance_limit(model), report),
         score.event_records(),
     ];
+    let mut records = records.concat();
+    if hopped.is_some() {
+        replace(&mut records, hops::records());
+    }
     Ok(NewScenario {
-        content: encode(&SCENARIO, records.concat())?,
+        content: encode(&SCENARIO, records)?,
         parts: parts.into_files(),
     })
+}
+
+/// Replaces the values of some records.
+fn replace(records: &mut [NamedValue], changes: Vec<NamedValue>) {
+    for (name, value) in changes {
+        if let Some(record) = records.iter_mut().find(|(found, _)| *found == name) {
+            record.1 = value;
+        }
+    }
 }
 
 /// Writes the player, if there is more than a name, and returns the name of the

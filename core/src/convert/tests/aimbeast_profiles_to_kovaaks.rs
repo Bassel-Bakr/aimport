@@ -3027,3 +3027,42 @@ fn timer_events_stay_the_same() {
         assert_eq!(convert_to_itself(&files, &BOT, key), expected, "{key}");
     }
 }
+
+/// A single bot that hops along its spawn points in their order, dying just before every second check
+/// for a spawn, follows a path along them: 16 points around a square of 200 cm, 50 cm apart. Only the
+/// corners get waypoints, and the speed is the distance between two points in 0.04 s.
+#[test]
+fn hops_become_paths() {
+    let corners = [[0.0, 0.0], [200.0, 0.0], [200.0, 200.0], [0.0, 200.0]];
+    let mut places = Vec::new();
+    for (index, corner) in corners.iter().enumerate() {
+        let next = corners[(index + 1) % corners.len()];
+        for step in 0..4 {
+            let share = step as f32 / 4.0;
+            let [y, z] = [0, 1].map(|axis| corner[axis] + (next[axis] - corner[axis]) * share);
+            places.push((1, [500.0, y, 400.0 + z]));
+        }
+    }
+    let bot = vec![("LifeTime?", flag(true)), ("LifeTime", number(0.039))];
+    let files = [("A.bot", bot), ("Box.map", map(&[], &places))];
+    let new = convert(&[("SpawnInOrderID?", flag(true))], &files);
+    assert_eq!(new.objects("Waypoint").len(), 4, "{}", new.report);
+    let spawns = new.objects("SpawnPoint");
+    let mut paths = spawns
+        .iter()
+        .filter(|spawn| spawn["properties"][2]["value"] != "");
+    let path = paths.next().expect("a spawn point has a path");
+    assert_eq!(
+        path["properties"][2]["value"],
+        "Path1_1,Path1_2,Path1_3,Path1_4"
+    );
+    assert_eq!(path["properties"][3]["value"], true);
+    assert_eq!(
+        new.get("Dodge", "A Path", "WaypointLogic"),
+        "FollowAimAtWaypoint"
+    );
+    assert_near(new.get("Character", "A", "MaxSpeed"), "1250.0");
+    let report = new.report.to_string();
+    assert!(!report.contains("spawn points in their order"), "{report}");
+    assert!(report.contains("4 waypoints of a looping path"), "{report}");
+}

@@ -18,7 +18,6 @@ nothing there. The last column says how many scenarios really play differently w
 |---|---|---|
 | Single pushes of a bot without gravity or at hits (C-048), pushes up or down that nothing stands in for 3 | 85 | 10 |
 | Objects in a map that aimport does not know, or whose shape has too many corners | 96 | not counted yet |
-| Paths along waypoints | 194 | 37 with bots that follow them and waypoints in the map |
 | Bots that shoot | 80 | 28 in which that costs points |
 | Bots that react to the movement or the sight of the player | 89 | about 30 |
 | Weapons: see [weapon-details.md](weapon-details.md) | 282 | about 25 |
@@ -41,6 +40,8 @@ A second weapon to choose comes last of all.
 | Abilities that take health become a life time (C-048) | 2 |
 | Points for distance only count the time at full speed (C-050) | 27 |
 | Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |
+| Paths between two waypoints become a movement to and fro that starts at the lower one (C-051) | 14 |
+| Paths round more waypoints become hops along spawn points, 25 times a second, without curves (C-051) | 8 |
 | Targets that fly at the player grow in their place instead (C-044) | 28 |
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
 | Walls that throw bots back in the air only stop them (C-042) | 122 |
@@ -71,6 +72,7 @@ A second weapon to choose comes last of all.
 | Shots of abilities of bots, unless a bot only kills itself with them (C-048) | 10 |
 | A second dash of a bot, because a bot blinks in only one way (C-046) | 5 |
 | Conditions for the points for distance, and points for strafes besides those for distance (C-050) | 12 |
+| Paths of bots that take turns, such as the Flow Fix Osu sliders, and paths that do not come back (C-051) | 4 |
 | Another speed of a bot in each direction | 72 |
 
 ## Aimbeast to KovaaKs
@@ -78,7 +80,8 @@ A second weapon to choose comes last of all.
 Only 7 scenarios are installed, and 5 of them are conversions themselves, so counting says little.
 
 - Not built yet: bots that leap or shoot, and all events but points for a miss and pushes up and stops by a timer
-  (C-049). Blinks at hits are converted (C-046).
+  (C-049). Blinks at hits are converted (C-046), and so is a single bot that hops along spawn points in their order,
+  which follows a path then (C-051).
 - Only close: directions of dashes that are drawn by weights, random ways and times of dashes, pushes up and stops,
   stops of random length, and the times at which a jetpack is on.
 

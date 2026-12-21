@@ -264,6 +264,7 @@ impl ReadMap {
             let group = SpawnGroup {
                 bots: vec![name.clone()],
                 areas: areas.collect(),
+                path: None,
             };
             needs.push((*need, group));
         }

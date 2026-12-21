@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::dashes;
 use super::keys;
 use super::shapes::mesh;
-use super::space::{Body, Turn, Vector, add, length, times};
+use super::space::{Body, Turn, Vector, add, length, sub, times};
 use super::world::{Person, Place, Projectile, Solid, Target, Weapon, World};
 
 /// Settings of a section by their name.
@@ -38,6 +38,8 @@ struct Spawn {
     teams: u64,
     /// Names of the characters that use it in lower case. Without a list, all do.
     characters: Option<Vec<String>>,
+    /// Whether it is a leg of a path, along which the middle of a body moves.
+    is_leg: bool,
 }
 
 /// What a map contains.
@@ -188,11 +190,13 @@ impl Layout {
             self.unknown_shapes.push("map that is no JSON".to_owned());
             return;
         };
-        for object in map["objects"].as_array().into_iter().flatten() {
+        let objects = map["objects"].as_array().into_iter().flatten();
+        let waypoints = waypoints(objects.clone());
+        for object in objects {
             let name = object["name"].as_str().unwrap_or_default();
             match object["type"].as_str().unwrap_or_default() {
                 "brush" => self.add_brush(object, name, scale),
-                "gameObject" => self.add_spawn(object, name),
+                "gameObject" => self.add_spawn(object, name, &waypoints),
                 _ => self
                     .unknown
                     .push("look of objects such as trees, which may be solid".to_owned()),
@@ -223,8 +227,9 @@ impl Layout {
         self.add([name, shape], bodies);
     }
 
-    /// Adds a place where characters appear.
-    fn add_spawn(&mut self, object: &Value, name: &str) {
+    /// Adds a place where characters appear. A bot that follows the path of a spawn point is on each
+    /// leg of it right after it appears, so each leg is a place too.
+    fn add_spawn(&mut self, object: &Value, name: &str, waypoints: &BTreeMap<String, Vector>) {
         let length = match name {
             "SpawnPoint" => 0.0,
             "SpawnVolume" => LENGTHS[1],
@@ -238,12 +243,24 @@ impl Layout {
             let names = names.split(',').filter(|name| !name.is_empty());
             names.map(str::to_ascii_lowercase).collect()
         });
+        let teams = property(object, "TeamMask").as_u64().unwrap_or_default();
+        for (middle, turn, half) in legs(object, middle, waypoints) {
+            self.spawns.push(Spawn {
+                middle,
+                turn,
+                half,
+                teams,
+                characters: names.clone(),
+                is_leg: true,
+            });
+        }
         self.spawns.push(Spawn {
             middle,
             turn: Turn::rotator(angles),
             half: times(size, length / 2.0),
-            teams: property(object, "TeamMask").as_u64().unwrap_or_default(),
+            teams,
             characters: names,
+            is_leg: false,
         });
     }
 
@@ -329,6 +346,7 @@ fn reflex_spawn(block: &[Vec<&str>]) -> Spawn {
         half: [0.0; 3],
         teams: 3 & !u64::from(is_off("teamA")) & !(u64::from(is_off("teamB")) << 1),
         characters: None,
+        is_leg: false,
     }
 }
 
@@ -339,6 +357,58 @@ fn placement(object: &Value) -> Option<[Vector; 3]> {
         triple(&object["rotation"])?,
         triple(&object["scale"])?,
     ])
+}
+
+/// Returns the places of the waypoints of a map by their names. The first one with a name counts.
+fn waypoints<'a>(objects: impl Iterator<Item = &'a Value>) -> BTreeMap<String, Vector> {
+    let mut found = BTreeMap::new();
+    for object in objects.filter(|object| object["name"] == "Waypoint") {
+        let name = property(object, "Name")
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        if let Some([place, _, _]) = placement(object) {
+            found.entry(name).or_insert(place);
+        }
+    }
+    found
+}
+
+/// Returns the legs of the path of a spawn point at a place: the middle of each, the turn whose first
+/// axis leads along it, and half its length along that axis.
+fn legs(
+    object: &Value,
+    start: Vector,
+    waypoints: &BTreeMap<String, Vector>,
+) -> Vec<(Vector, Turn, Vector)> {
+    let names = property(object, "Path").as_str().unwrap_or_default();
+    let names = names
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
+    let Some(points) = names
+        .map(|name| waypoints.get(name).copied())
+        .collect::<Option<Vec<_>>>()
+    else {
+        return Vec::new();
+    };
+    let mut corners = vec![start];
+    corners.extend(&points);
+    if property(object, "LoopingPath").as_bool() == Some(true) {
+        corners.extend(points.first());
+    }
+    let legs = corners.windows(2).map(|pair| {
+        let way = sub(pair[1], pair[0]);
+        let level = way[0].hypot(way[1]);
+        let angles = [
+            0.0,
+            way[2].atan2(level).to_degrees(),
+            way[1].atan2(way[0]).to_degrees(),
+        ];
+        let middle = add(pair[0], times(way, 0.5));
+        (middle, Turn::rotator(angles), [length(way) / 2.0, 0.0, 0.0])
+    });
+    legs.collect()
 }
 
 /// Returns the value of a property.
@@ -480,6 +550,7 @@ impl Judge<'_> {
         let starts = self
             .places(self.team, name)
             .into_iter()
+            .filter(|spawn| !spawn.is_leg)
             .map(|spawn| Person {
                 middle: add(times(spawn.middle, self.scale), build.step),
                 yaw: spawn.turn.yaw(),
@@ -530,7 +601,11 @@ impl Judge<'_> {
         let per_damage = number(top, "ScorePerDamage");
         let points = |value: f64| if counts { value } else { 0.0 };
         let places = self.places(team, body).into_iter().map(|spawn| Place {
-            middle: add(times(spawn.middle, self.scale), build.step),
+            middle: if spawn.is_leg {
+                times(spawn.middle, self.scale)
+            } else {
+                add(times(spawn.middle, self.scale), build.step)
+            },
             turn: spawn.turn,
             half: times(spawn.half, self.scale),
             spread: build.spread,

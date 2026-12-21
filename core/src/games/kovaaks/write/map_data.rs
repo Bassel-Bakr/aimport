@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::zones;
+use super::{paths, zones};
 use crate::games::kovaaks::map::json::VOLUME;
 use crate::games::kovaaks::map::meshes::{LENGTH, parts};
 use crate::model::map::{Area, Map, Shape, Solid, Spawn, SpawnGroup, Surface};
@@ -162,6 +162,7 @@ fn complete(map: &Map, [half_player, half]: [f64; 2], reasons: &mut Vec<&'static
         let Spawn { position, rotation } = map.player_spawns[0];
         map.spawn_groups = vec![SpawnGroup {
             bots: Vec::new(),
+            path: None,
             areas: vec![Area {
                 position: position + rotation.apply(Point::new(IN_FRONT, 0.0, 0.0)),
                 ..Area::default()
@@ -413,6 +414,11 @@ fn bot_spawns(
         } else {
             characters.join(",")
         };
+        if let Some(path) = &group.path {
+            let found = paths::objects(&path.value, index + 1, &characters);
+            objects.extend(found.iter().map(show));
+            continue;
+        }
         for area in &group.areas {
             letters += characters.len();
             if letters > MOST_LETTERS {

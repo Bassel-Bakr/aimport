@@ -97,6 +97,7 @@ fn room(zone: Zone, player: Point, bot: Area) -> Scenario {
             ..Spawn::default()
         }],
         spawn_groups: vec![SpawnGroup {
+            path: None,
             bots: vec![NAME.to_owned()],
             areas: vec![bot],
         }],

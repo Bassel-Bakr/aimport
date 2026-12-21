@@ -34,6 +34,9 @@ const BESIDE: [[f64; 2]; 5] = [[0.0, 0.0], [0.1, 0.0], [-0.1, 0.0], [0.0, 0.1], 
 /// Most spawn points for bots. The largest known map has 1,887.
 const MOST_POINTS: usize = 2000;
 
+/// Most spawn points for bots if each place is a single point, which no grid divides.
+const MOST_SINGLE: usize = 5000;
+
 /// Smallest distance in centimetres between the points that stand for an area.
 const CLOSEST: f64 = 25.0;
 
@@ -475,7 +478,7 @@ pub(super) fn place_bots(
     let default = [default_area(player)];
     let (crowds, numbers) = crowds(kinds, &default, map);
     let needs: Vec<_> = crowds.iter().map(Crowd::need).collect();
-    let shares = share(&needs, MOST_POINTS).into_iter();
+    let shares = share(&needs, most_points(map)).into_iter();
     let mut points = Points::default();
     for (number, (crowd, share)) in (1..).zip(crowds.iter().zip(shares)) {
         let mut found = spread(crowd.areas, crowd.floats, share, reasons);
@@ -532,6 +535,16 @@ fn grid(area: &Area, floats: bool, most: usize) -> [usize; 3] {
             return counts.map(|count| count as usize);
         }
         distance *= 1.1;
+    }
+}
+
+/// Returns how many spawn points for bots a map may have: more if all its places are single points.
+fn most_points(map: &Map) -> usize {
+    let mut areas = map.spawn_groups.iter().flat_map(|group| &group.areas);
+    if areas.all(|area| area.size == Point::default()) {
+        MOST_SINGLE
+    } else {
+        MOST_POINTS
     }
 }
 
@@ -885,10 +898,12 @@ pub(super) mod tests {
         let mut map = map(900.0, &[]);
         map.spawn_groups = vec![
             SpawnGroup {
+                path: None,
                 bots: vec!["a".to_owned(), "b".to_owned(), "c".to_owned()],
                 areas: vec![area(0.0, 10.0, 50.0)],
             },
             SpawnGroup {
+                path: None,
                 bots: vec!["d".to_owned()],
                 areas: vec![area(300.0, 700.0, 0.0)],
             },
@@ -941,6 +956,7 @@ pub(super) mod tests {
             bot.value.character.hitbox.radius = radius;
             let mut map = map(900.0, &[]);
             map.spawn_groups = vec![SpawnGroup {
+                path: None,
                 bots: vec!["a".to_owned()],
                 areas: vec![area(0.0, height, 0.0)],
             }];
@@ -971,6 +987,7 @@ pub(super) mod tests {
         };
         let mut map = map(900.0, &[-174.0]);
         map.spawn_groups = vec![SpawnGroup {
+            path: None,
             bots: vec!["a".to_owned()],
             areas: vec![area(0.0, -174.0, 0.0)],
         }];

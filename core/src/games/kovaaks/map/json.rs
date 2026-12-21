@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::meshes::{LENGTH, is_simplified, parts};
 use super::value::Value;
-use super::{Layout, Place, Teams};
+use super::{Layout, Path, Place, Teams};
 use crate::model::map::{Area, Effect, Harm, Passage, Surface, Zone};
 use crate::model::mesh::{Part, Placement};
 use crate::model::space::{Point, Rotation, bounds};
@@ -263,7 +263,7 @@ fn add_game_object(
     let (size, is_turned) = match name {
         "SpawnPoint" => (0.0, false),
         "SpawnVolume" => (VOLUME, true),
-        "Waypoint" => return Err("bots do not follow paths yet"),
+        "Waypoint" => return Ok(()),
         _ => return Err(UNKNOWN),
     };
     let placement = placement(object).ok_or(UNUSABLE)?;
@@ -287,8 +287,28 @@ fn add_game_object(
         },
         teams: Teams(u32::try_from(teams).unwrap_or_default()),
         characters: names.unwrap_or_default().to_owned(),
+        path: path(object, common),
     });
     Ok(())
+}
+
+/// Reads the path of a spawn point, if it has one whose waypoints are all there.
+fn path(object: &Value, common: &Common) -> Option<Path> {
+    let names = property(object, "Path").as_str().unwrap_or_default();
+    let names = names
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
+    let points: Option<Vec<_>> = names
+        .map(|name| common.waypoints.get(name).map(|place| place.position))
+        .collect();
+    let points = points.filter(|points| !points.is_empty())?;
+    Some(Path {
+        points,
+        looping: property(object, "LoopingPath")
+            .as_bool()
+            .unwrap_or_default(),
+    })
 }
 
 /// Tests for JSON maps.
@@ -470,7 +490,6 @@ mod tests {
     fn odd_objects_are_left_out() {
         let one = "1.0, 1.0, 1.0";
         for (fields, reason) in [
-            (r#""type":"gameObject","name":"Waypoint""#, "paths"),
             (r#""type":"gameObject","name":"Hurt""#, "damage"),
             (r#""type":"gameObject","name":"JumpPad""#, "target"),
             (r#""type":"gameObject","name":"Teleporter""#, "target"),

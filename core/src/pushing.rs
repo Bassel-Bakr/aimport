@@ -178,6 +178,7 @@ mod tests {
                 ..Spawn::default()
             }],
             spawn_groups: vec![SpawnGroup {
+                path: None,
                 bots: vec!["Pusher".to_owned()],
                 areas: areas.collect(),
             }],

@@ -85,14 +85,20 @@ const BODY: Kind = Kind {
 /// height of the eyes decide it.
 const SIZE: Kind = Kind {
     name: "size of a target (degrees)",
-    words: &["eye", "points of a grid", "spawn points for bots, so some"],
+    words: &[
+        "eye",
+        "points of a grid",
+        "spawn points for bots, so some",
+        "its path becomes",
+        "hops along its path",
+    ],
 };
 
 /// Distance to a target from the start, for eyes at the same height, which are compared on their
 /// own.
 const DISTANCE: Kind = Kind {
     name: "distance of a target (cm)",
-    words: &[],
+    words: &["its path becomes", "hops along its path"],
 };
 
 /// Height of a target while it crouches, with the pattern that makes it lowest.
@@ -194,7 +200,12 @@ pub fn judge(
         let patterns = bot.value.patterns.iter();
         let own = patterns.flat_map(|pattern| &pattern.sources);
         let boost = bot.value.boost.iter().flat_map(|boost| &boost.sources);
-        let own = own.chain(boost).chain(&bot.sources).chain(&shared);
+        let path = path_sources(before, &kind.name);
+        let own = own
+            .chain(boost)
+            .chain(&bot.sources)
+            .chain(&shared)
+            .chain(&path);
         let own: Vec<_> = own.cloned().collect();
         let ways = drift::ways(&bot.value, false);
         let facts = match find(after, &kind.name) {
@@ -207,6 +218,15 @@ pub fn judge(
         found.extend(compare(&facts, &own, report));
     }
     largest(found)
+}
+
+/// Returns the sources of the path that a bot follows, if it does.
+fn path_sources(scenario: &Scenario, name: &str) -> Vec<String> {
+    let maps = scenario.geometry.iter().map(|map| &map.value);
+    let mut groups = maps.flat_map(|map| &map.spawn_groups);
+    let group = groups.find(|group| group.bots.iter().any(|bot| bot == name));
+    let path = group.and_then(|group| group.path.as_ref());
+    path.map_or_else(Vec::new, |path| path.sources.clone())
 }
 
 /// Returns the sources of everything that does not depend on the bots.

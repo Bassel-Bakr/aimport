@@ -2381,3 +2381,73 @@ slows down, their points have no limit, and they also count while no bot is aliv
 while it lasts. A condition for the distance is not converted. Nothing of it was tried in the game.
 
 **Left.** The Aimbeast reader does not read its scoring systems into the model yet.
+
+## C-051: Paths along waypoints
+
+**KovaaKs [read in the files; how a bot follows inferred].** A spawn point of a JSON map can have `Path`, a list of
+waypoint names, and `LoopingPath`. A bot whose movement pattern has a `WaypointLogic` other than `Ignore`
+(`FollowAimAtWaypoint`, `FollowAimAtTarget`, `FollowUntilCombat`) heads for the first waypoint, then for the next one,
+with its own speed and acceleration, and with `LoopingPath` back to the first one after the last. That the path takes
+the place of the strafes of its pattern, that the middle of the body goes to the waypoint, and what `FollowUntilCombat`
+stops were not read in the code. Every path in the corpus has `BotPauseTimeMin` and `BotPauseTimeMax` at 0. 38
+scenarios have such bots: 17 go to and fro between two waypoints (the VAI scenarios, 4BK AD Strafing), 4 go round four
+(TSK Box Tracking), World Map goes round 1,089 and the Flow Fix Osu sliders 10 to 19, and 2 go once to a single one
+(the Fireworks scenarios). In 5, no spawn point has a path, so the bots follow nothing.
+
+**Aimbeast [confirmed].** Bots and maps have no paths, and the other limits are in docs/aimbeast-semantics.md, section
+6.1. `SpawnInOrderID?` uses all spawn points in their order. The spawner checks 50 times a second whether a bot has to
+appear, and spawns it at once without a custom delay. The end of a `LifeTime` hides the bot without any effect.
+
+**Conversion to Aimbeast.**
+- To and fro between two waypoints: a movement to and fro. Each way takes the way at the bot's speed, and twice the time
+  to reach that speed under its acceleration, because the bot turns around at each end. Seen from where the player
+  appears, the sideways, ahead and up parts of the way get the same parts of the speed and the acceleration. The bot
+  starts at the lower waypoint and first moves up. That is exact while the acceleration is steady.
+- Round along three waypoints or more: a path of the spawn group in the model, with the speed of the bot, which has no
+  movement patterns of its own then. If a round through the spawn point takes at least as long as a run, the path starts
+  at the spawn point, so that the bot first moves to the first waypoint as in KovaaKs, and only comes back to the spawn
+  point after the run. Otherwise it starts at the first waypoint, and the report says so. Aimbeast gets spawn points along it, as far apart as the bot moves in 0.04 s and
+  used in their order, and a bot that stands still and dies after 0.039 s. So it appears again at the next point at the
+  next check, 25 times a second. A path that would need more than 5,000 points gets longer hops, each a whole number of
+  checks. This only works if the bot is the only one, because the order covers all spawn points.
+
+**Conversion back to KovaaKs.** The Aimbeast reader reads a scenario with `SpawnInOrderID?`, a single bot, at most one
+at a time, at least three spawn points, and a `LifeTime` below 0.1 s, as such a path. Its points are the spawn points in
+their order, and its speed is the mean distance between two of them over the life time rounded up to whole checks of
+0.02 s. The KovaaKs writer writes a path as waypoints and a spawn point with `Path` and `LoopingPath`, and gives the bot
+the speed of the path, an acceleration of 1,000,000 cm/s², and a movement pattern with `WaypointLogic` at
+`FollowAimAtWaypoint`. It first drops every point that lies within 2 cm of the straight line between the points that it
+keeps (Douglas–Peucker), so that only bends get waypoints. A path from KovaaKs comes back the same way. A movement to
+and fro between two waypoints stays one, as strafes.
+
+**Benchmark: World Map.** Its bot goes round 1,089 waypoints at 810.9 cm/s on a map with `MapScale` 3.15, which takes
+134 s, one run. In Aimbeast, that is 3,359 spawn points 32 cm apart. Back in KovaaKs, it is 974 waypoints at 806.8 cm/s.
+
+**Curves at waypoints [open].** A bot turns to the next waypoint at `WaypointTurnRate` and changes its speed under its
+acceleration, so it rounds each corner, and may slow down there. The hops still follow straight lines between the
+waypoints at a steady speed. How a bot steers to a waypoint, and when it counts as reached, has to be read in the code
+first. Then the hops come from a step by step simulation of that track. Known so far: the reader of a scenario puts
+`WaypointTurnRate` at offset `0xac` of the movement pattern (`FUN_14134d640`), and no float read of that offset in the
+code of the bots (`0x1411c0000` to `0x141220000`) is about steering. World Map has `WaypointTurnRate` 100000, so its bot
+faces the next waypoint at once, and it flies where it looks (`FlightObeysPitch`). Its corners are rounded by its
+acceleration of 9,731 cm/s² alone: it needs about 68 cm to turn at 810.9 cm/s, and its waypoints are about 100 cm
+apart. Also open: how a bot that cannot fly follows a path that leads up and down, as in TSK - Box Tracking 3D, whose
+bot floats without being a flyer.
+
+**Courses of bots in turn, such as the Flow Fix Osu sliders.** A rotation brings a hit circle, then a slider, then the
+next circle, one at a time. Each slider is a bot of its own that follows a path of 10 to 50 waypoints. In Flow Fix Osu
+Sliders, a slider has 100,000 health and loses some 44,000 to 79,000 a second by itself, so it disappears after its
+time, 1.3 to 2.3 s, whatever the player does. In Flow Fix Osu Finger Sliders, it has 265 to 1,429 health and no loss,
+so only the damage of tracking kills it, after one or two rounds. Hops as built cannot do either, because bots in turn
+move on to the next bot at every spawn, and every hop is a new spawn with full health. These paths stay lost. A list of
+bots that repeats a slider once for each hop, with the spawn points in the same order, could give the sliders that end
+by time their right course, but it needs thousands of entries, and the longest known list has 188.
+
+**Counts.** Of the 38 scenarios with bots that follow paths, 14 get a movement to and fro, 8 get hops, World Map among
+them, 2 lose paths that do not come back, and the 2 Flow Fix Osu scenarios lose theirs. The other 12 have no path to
+follow. Before, all 38 had a note that paths are not converted.
+
+**Lost, and in the report.** The bot hops instead of moving smoothly, keeps its speed in corners, and a kill only moves
+it on to the next point. A bot follows its path even while it fights. One that falls does not move up and down along
+its path. Paths that do not come back, paths that only some movement patterns follow, and paths of a bot that is not
+alone are lost. Nothing of it was tried in the game.

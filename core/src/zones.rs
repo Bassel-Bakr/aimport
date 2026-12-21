@@ -522,6 +522,7 @@ mod tests {
                 ..Spawn::default()
             }],
             spawn_groups: vec![SpawnGroup {
+                path: None,
                 bots: vec!["Bot".to_owned()],
                 areas: vec![Area {
                     position: Point::new(0.0, 0.0, 50.0),

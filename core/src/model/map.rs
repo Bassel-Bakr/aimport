@@ -6,6 +6,7 @@
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
+use super::Sourced;
 use super::profiles::Range;
 use super::space::{Point, Rotation, bounds, hull};
 
@@ -215,6 +216,18 @@ pub struct SpawnGroup {
     pub bots: Vec<String>,
     /// The places, at least one.
     pub areas: Vec<Area>,
+    /// The way that its bots follow again and again instead of their own movement, if they do.
+    pub path: Option<Sourced<Path>>,
+}
+
+/// A closed way along points, which bots follow with a steady speed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Path {
+    /// The points that the middle of a body passes, in their order. The way starts at the first
+    /// one, and goes back to it after the last one.
+    pub points: Vec<Point>,
+    /// Speed along the way.
+    pub speed: f64,
 }
 
 /// A box in which bots appear at random, or a point if it has no size.

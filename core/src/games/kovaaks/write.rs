@@ -21,6 +21,7 @@ mod dashes;
 mod freezes;
 mod map_data;
 mod movement;
+mod paths;
 mod profiles;
 mod sections;
 mod slots;
@@ -504,6 +505,12 @@ impl Writer<'_> {
                 self.convert(&model.map, "MapName", name, &[]);
                 let target = format!("[Map Data] {}", new.summary);
                 self.report.add_value(geometry, Some(target), &reasons);
+                let groups = geometry.value.spawn_groups.iter();
+                for path in groups.filter_map(|group| group.path.as_ref()) {
+                    let count = paths::thin(&path.value.points).len();
+                    let target = format!("[Map Data] {count} waypoints of a looping path");
+                    self.report.add_value(path, Some(target), &[]);
+                }
             }
             None => {
                 let reasons = [vec![NAME_ONLY], reasons].concat();

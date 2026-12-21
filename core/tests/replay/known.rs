@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{CLIMB, Finding};
+use super::rules::{CLIMB, Finding, PLACES};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -39,6 +39,11 @@ pub static TO_AIMBEAST: Limits = Limits {
             cause: "a jetpack works as with the most common movement profile with all of them",
             findings: &[CLIMB],
             scenarios: &["Leisphere Angelic"],
+        },
+        Known {
+            cause: "how a bot that cannot fly follows a path that leads up and down is not read yet",
+            findings: &[PLACES],
+            scenarios: &["TSK - Box Tracking 3D"],
         },
     ],
     unchecked: &[

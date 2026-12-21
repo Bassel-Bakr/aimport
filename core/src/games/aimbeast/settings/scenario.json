@@ -129,7 +129,6 @@
     ]
   },
   {
-    "reason": "no other known game uses the spawn points in their order",
     "keys": [
       ["SpawnInOrderID?", "false"]
     ]

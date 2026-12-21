@@ -17,6 +17,7 @@ mod characters;
 mod drag;
 mod files;
 pub mod format;
+mod hops;
 mod map;
 mod movement;
 mod parts;

@@ -207,6 +207,7 @@ impl Entity {
                     },
                     teams: self.teams,
                     characters: String::new(),
+                    path: None,
                 });
                 return;
             }

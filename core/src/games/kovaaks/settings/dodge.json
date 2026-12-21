@@ -61,7 +61,6 @@
     ]
   },
   {
-    "reason": "paths along waypoints are not converted yet",
     "keys": [
       ["WaypointLogic", "Ignore"]
     ]

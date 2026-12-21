@@ -3945,7 +3945,6 @@ fn lost_settings_are_reported() {
             "BlockSpawnDistance=20\nBlockSpawnFOV=9\nInvertBlockedSpawn=true",
             "not only where the player looks",
         ),
-        ("Dodge", "WaypointLogic=Follow", "waypoints"),
     ] {
         let files = convert_with(name, setting);
         let kind = match name {
@@ -5604,4 +5603,115 @@ fn pushes_to_the_side_are_imitated() {
             "{case}: {speed}"
         );
     }
+}
+
+/// Returns a waypoint with a name, 1000 cm ahead, so many centimetres to the side and above 0.
+fn waypoint(name: &str, side: i32, height: i32) -> String {
+    format!(
+        r#"{{"type":"gameObject","name":"Waypoint","location":"1000.0, {side}.0, {height}.0",
+        "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
+        "properties":[{{"name":"Name","value":"{name}"}}]}}"#
+    )
+}
+
+/// Returns a spawn point of the bots 1000 cm ahead whose bots follow a path along some waypoints.
+fn path_start(path: &str, looping: bool) -> String {
+    format!(
+        r#"{{"type":"gameObject","name":"SpawnPoint","location":"1000.0, 0.0, 400.0",
+        "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
+        "properties":[{{"name":"TeamMask","value":2}},{{"name":"Path","value":"{path}"}},
+        {{"name":"LoopingPath","value":{looping}}}]}}"#
+    )
+}
+
+/// Converts the common profiles with a floating bot of 500 cm/s and 1000 cm/s² that follows a path
+/// along these waypoints.
+fn convert_path(path: &str, looping: bool, waypoints: &[String]) -> Files {
+    let body = with(
+        PROFILES,
+        "Body",
+        "MaxSpeed=500\nAcceleration=1000\nGravity=0",
+    );
+    let sections = with(&body, "Dodge", "WaypointLogic=FollowAimAtWaypoint");
+    let mut objects = vec![spawn_point(1, 0, 100), path_start(path, looping)];
+    objects.extend_from_slice(waypoints);
+    convert_text(&place_text(&sections, &objects.join(",")))
+}
+
+/// A bot that goes to and fro between two waypoints moves sideways and up and down at once, each
+/// way for the time from one to the other: the way at its speed, and twice the time to reach its
+/// speed when it turns around. Each part of its speed and acceleration is as big as that part of the
+/// way. It starts at the lower waypoint.
+#[test]
+fn paths_between_two_waypoints_become_swings() {
+    let waypoints = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
+    let files = convert_path("a,b", true, &waypoints);
+    let expected = [
+        ("MovementSpeed", float(300.0)),
+        ("Fly System", text("V2 (LMP)")),
+        ("FlyUpMinTime", float(3.0)),
+        ("FlyUpMaxTime", float(3.0)),
+        ("FlyDownMinTime", float(3.0)),
+        ("FlyDownMaxTime", float(3.0)),
+        ("FlyUpSpeed", float(400.0)),
+        ("FlyDownSpeed", float(400.0)),
+        ("FlyUpAcceleration", float(800.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let expected = [
+        ("LeftMinTime", float(3.0)),
+        ("LeftMaxTime", float(3.0)),
+        ("RightMinTime", float(3.0)),
+        ("RightMaxTime", float(3.0)),
+    ];
+    files.assert_records("Box - Dodge.lmp", &expected);
+    let report = files.report.to_string();
+    assert!(!report.contains("paths along waypoints"), "{report}");
+    assert!(!report.contains("bots do not follow paths"), "{report}");
+    assert!(
+        report.contains("its path becomes a movement to and fro"),
+        "{report}"
+    );
+}
+
+/// A path that does not come back to its first waypoint is lost.
+#[test]
+fn open_paths_are_reported() {
+    let waypoints = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
+    let files = convert_path("a,b", false, &waypoints);
+    let report = files.report.to_string();
+    let reason = "it does not follow its path, which does not come back to its first waypoint";
+    assert!(report.contains(reason), "{report}");
+}
+
+/// A bot that goes round along more waypoints hops along spawn points that are as far apart as it
+/// moves in 0.04 s, which are used in their order. It stands still and dies just before every second
+/// check for a spawn, so it appears again at once at the next one.
+#[test]
+fn paths_around_waypoints_become_hops() {
+    let waypoints = [
+        waypoint("a", 300, 100),
+        waypoint("b", -300, 900),
+        waypoint("c", 0, 500),
+    ];
+    let files = convert_path("a,b,c", true, &waypoints);
+    let expected = [
+        ("SpawnInOrderID?", flag(true)),
+        ("DisableSpawnOverlapProtection?", flag(true)),
+        ("CustomSpawnDelay?", flag(false)),
+    ];
+    files.assert_records("", &expected);
+    let expected = [
+        ("LifeTime?", flag(true)),
+        ("LifeTime", float(0.039)),
+        ("EnableBotMovement?", flag(false)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let report = files.report.to_string();
+    assert!(
+        report.contains("100 spawn points used in order"),
+        "{report}"
+    );
+    assert!(report.contains("the bot hops along its path"), "{report}");
+    assert!(!report.contains("[Dodge Profile] 1 not used"), "{report}");
 }

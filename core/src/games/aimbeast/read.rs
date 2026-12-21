@@ -8,6 +8,7 @@
 use super::bots::read::{Entry, ReadBots, Rules, read_all};
 use super::files::Files;
 use super::format::{self, Tag, TagValue, Value};
+use super::hops;
 use super::map::MARKER;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, map};
 use crate::games::FindFile;
@@ -197,6 +198,7 @@ impl Source<'_> {
         };
         self.read_events(&mut scenario.points, &mut scenario.losses, report);
         self.read_files(&mut scenario, &mut Files::new(find_file, report));
+        hops::read(&self.settings, &mut scenario, report);
         Ok(scenario)
     }
 

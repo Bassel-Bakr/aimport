@@ -18,6 +18,7 @@ pub mod format;
 mod fuses;
 mod kinds;
 mod map;
+mod paths;
 mod profiles;
 mod read;
 #[cfg(test)]

@@ -1,0 +1,321 @@
+//! Lets bots follow the paths of their spawn points, if their movement patterns say so
+//! (docs/porting-followup.md, C-051).
+//!
+//! A bot that follows a path heads for each waypoint in turn with its own speed and acceleration, and
+//! then for the next one. At a waypoint it turns around under its acceleration, so it takes twice the
+//! time to reach its speed more than the way at that speed. A path that goes to and fro between two
+//! waypoints is the same as a movement to and fro that takes that long in each direction. Seen from
+//! where the player appears, each part of it, sideways, ahead or up, has that part of the speed and
+//! of the acceleration. The bot starts at the lower waypoint, so that it first moves up. A path that
+//! goes round along more waypoints stays a path of the spawn group, and the bot does nothing else.
+
+use super::kinds::DODGE;
+use super::map::Path;
+use super::profiles::Profiles;
+use crate::model::map::{Map, Path as Route};
+use crate::model::profiles::{
+    Bot, Directions, First, Flight, Half, Movement, Pattern, Range, Start, Swing,
+};
+use crate::model::space::Point;
+use crate::model::{Scenario, Sourced};
+
+/// Shortest part of a way in centimetres that counts as a movement in that direction.
+const SHORTEST: f64 = 1.0;
+
+/// Caveat for a path that becomes a movement to and fro.
+const SWING: &str = "its path becomes a movement to and fro, as seen from where the player appears";
+
+/// Caveat for a path that is lost.
+const LOST: &str = "it does not follow its path, which does not come back to its first waypoint";
+
+/// Caveat for a bot that only follows its path with some of its movement patterns.
+const SOME: &str = "it does not follow its path, because only some of its movement patterns do";
+
+/// Caveat for a bot that falls and would move up and down along its path.
+const FALLS: &str = "it does not move up and down along its path, because it falls";
+
+/// Caveat for a bot that starts on its path, because the way from its spawn point would come again
+/// at each round.
+const LATE_START: &str = "it starts at the first waypoint of its path, not at its spawn point";
+
+/// Caveat for a bot that follows its path only until it fights.
+const UNTIL_COMBAT: &str = "it follows its path even while it fights the player";
+
+/// Where a bot and the player appear, and how long a run lasts.
+#[derive(Debug, Clone, Copy)]
+struct Scene {
+    /// Where the player appears.
+    player: Point,
+    /// Where the bot appears.
+    spawn: Point,
+    /// Time of a run in seconds of the game, if a run ends.
+    run: Option<f64>,
+}
+
+/// What becomes of the path that a bot follows.
+enum Outcome {
+    /// Nothing, because the bot does not follow it, or cannot.
+    Ignored,
+    /// A movement to and fro, which starts at a point.
+    Swing(Point),
+    /// A path of the spawn group.
+    Route(Sourced<Route>),
+}
+
+/// What a bot does with the path of its spawn point.
+enum Following {
+    /// Nothing.
+    Ignores,
+    /// It follows it with all its patterns, some of them only until it fights.
+    Follows {
+        /// Whether some patterns only follow until the bot fights.
+        until_combat: bool,
+    },
+    /// It follows it with only some of its patterns.
+    Partly,
+}
+
+/// Lets the bots of each spawn group follow its path, if they do, and moves their spawn point to where
+/// they start.
+pub(super) fn follow(profiles: &Profiles, paths: &[Option<Path>], scenario: &mut Scenario) {
+    let run = (!scenario.infinite_time.value)
+        .then_some(scenario.time_limit.value * scenario.time_scale.value);
+    let Some(map) = scenario.geometry.as_mut().map(|map| &mut map.value) else {
+        return;
+    };
+    let Some(player) = map.player_spawns.first().map(|spawn| spawn.position) else {
+        return;
+    };
+    for (index, path) in paths.iter().enumerate() {
+        let (Some(path), Some(area)) = (path, map.spawn_groups[index].areas.first()) else {
+            continue;
+        };
+        let scene = Scene {
+            player,
+            spawn: area.position,
+            run,
+        };
+        for kind in &mut scenario.bots.value.kinds {
+            let in_group = map.spawn_groups[index].bots.contains(&kind.name);
+            let Some(bot) = kind.profile.as_mut().filter(|_| in_group) else {
+                continue;
+            };
+            match follow_bot(profiles, path, scene, bot) {
+                Outcome::Swing(start) => move_start(map, index, start),
+                Outcome::Route(route) => map.spawn_groups[index].path = Some(route),
+                Outcome::Ignored => {}
+            }
+        }
+    }
+}
+
+/// Lets a bot follow a path in a scene, and says what became of the path.
+fn follow_bot(profiles: &Profiles, path: &Path, scene: Scene, bot: &mut Sourced<Bot>) -> Outcome {
+    let until_combat = match following(profiles, &bot.value) {
+        Following::Ignores => return Outcome::Ignored,
+        Following::Partly => {
+            add_caveats(bot, &[Some(SOME)]);
+            return Outcome::Ignored;
+        }
+        Following::Follows { until_combat } => until_combat,
+    };
+    if let Some(found) = swing(path, scene.player, &bot.value) {
+        apply(&mut bot.value, &found);
+        let caveats = [
+            (true, SWING),
+            (found.falls, FALLS),
+            (until_combat, UNTIL_COMBAT),
+        ];
+        add_caveats(bot, &caveats.map(|(is_on, caveat)| is_on.then_some(caveat)));
+        return Outcome::Swing(found.start);
+    }
+    if !path.looping || path.points.len() < 3 {
+        add_caveats(bot, &[Some(LOST)]);
+        return Outcome::Ignored;
+    }
+    Outcome::Route(route(path, scene, bot, until_combat))
+}
+
+/// Takes the movement patterns of a bot away, and returns the path that it follows instead. The path
+/// starts at the spawn point if a round through it takes at least as long as a run, and otherwise at
+/// its first waypoint.
+fn route(path: &Path, scene: Scene, bot: &mut Sourced<Bot>, until_combat: bool) -> Sourced<Route> {
+    let patterns = std::mem::take(&mut bot.value.patterns);
+    let speed = bot.value.character.movement.speed;
+    let mut through = path.points.clone();
+    through.insert(0, scene.spawn);
+    let round = round_length(&through) / speed;
+    let leads = scene.run.is_some_and(|run| round >= run);
+    let points = if leads { through } else { path.points.clone() };
+    let late = !leads && (path.points[0] - scene.spawn).length() >= SHORTEST;
+    let route = Route { points, speed };
+    let sourced = patterns
+        .iter()
+        .fold(Sourced::unsourced(route), |route, pattern| {
+            route.with(pattern)
+        });
+    let caveats = [(until_combat, UNTIL_COMBAT), (late, LATE_START)];
+    let caveats = caveats.into_iter().filter(|(is_on, _)| *is_on);
+    caveats.fold(sourced, |route, (_, caveat)| route.caveat(caveat))
+}
+
+/// Returns the length of a way along points that comes back to the first one.
+fn round_length(points: &[Point]) -> f64 {
+    let ends = points.iter().zip(points.iter().cycle().skip(1));
+    ends.map(|(one, other)| (*other - *one).length()).sum()
+}
+
+/// Adds caveats to every pattern of a bot.
+fn add_caveats(bot: &mut Sourced<Bot>, caveats: &[Option<&'static str>]) {
+    for pattern in &mut bot.value.patterns {
+        pattern.caveats.extend(caveats.iter().flatten());
+    }
+}
+
+/// Tells what a bot does with a path, by the waypoint logic of its movement patterns.
+fn following(profiles: &Profiles, bot: &Bot) -> Following {
+    let logic = |pattern: &Sourced<Pattern>| {
+        let profile = profiles.find(&DODGE, &pattern.value.name, &[]);
+        profile.value.text("WaypointLogic").to_ascii_lowercase()
+    };
+    let logics = Vec::from_iter(bot.patterns.iter().map(logic));
+    match logics
+        .iter()
+        .filter(|logic| logic.starts_with("follow"))
+        .count()
+    {
+        0 => Following::Ignores,
+        count if count < logics.len() => Following::Partly,
+        _ => Following::Follows {
+            until_combat: logics.iter().any(|logic| logic == "followuntilcombat"),
+        },
+    }
+}
+
+/// A movement to and fro that stands for a path.
+struct Found {
+    /// Where the bot starts.
+    start: Point,
+    /// Part of the way sideways, ahead and up, where sideways is to the right of the player and ahead
+    /// away from it. They lead from the start to the other end.
+    parts: [f64; 3],
+    /// Length of the way.
+    length: f64,
+    /// Time in each direction.
+    time: f64,
+    /// Whether the bot falls, so that it cannot move up and down.
+    falls: bool,
+}
+
+/// Finds the movement to and fro of a bot along a path that goes to and fro between two waypoints.
+fn swing(path: &Path, player: Point, bot: &Bot) -> Option<Found> {
+    let [one, other] = path.points[..] else {
+        return None;
+    };
+    let movement = &bot.character.movement;
+    let (speed, acceleration) = (movement.speed, movement.acceleration);
+    let length = (other - one).length();
+    if !path.looping || speed <= 0.0 || length < SHORTEST {
+        return None;
+    }
+    let (start, end) = if other.z < one.z {
+        (other, one)
+    } else {
+        (one, other)
+    };
+    let way = end - start;
+    let middle = (one + other) * 0.5;
+    let ahead = level_direction(middle - player);
+    let side = Point::new(-ahead.y, ahead.x, 0.0);
+    let turn = if acceleration > 0.0 {
+        2.0 * speed / acceleration
+    } else {
+        0.0
+    };
+    Some(Found {
+        start,
+        parts: [way.dot(side), way.dot(ahead), way.z],
+        length,
+        time: length / speed + turn,
+        falls: movement.gravity > 0.0 && way.z.abs() >= SHORTEST,
+    })
+}
+
+/// Returns the level direction of a way, or ahead along x if it has none.
+fn level_direction(way: Point) -> Point {
+    let level = Point::new(way.x, way.y, 0.0);
+    let length = level.length();
+    if length > 0.0 {
+        level * (1.0 / length)
+    } else {
+        Point::new(1.0, 0.0, 0.0)
+    }
+}
+
+/// Lets a bot move to and fro instead of its patterns.
+fn apply(bot: &mut Bot, found: &Found) {
+    let [side, ahead, up] = found.parts;
+    let up = if found.falls { 0.0 } else { up };
+    let time = Range::new(found.time, found.time);
+    let swing = |part: f64| {
+        (part.abs() >= SHORTEST).then_some(Swing {
+            there: time,
+            back: time,
+            pause: Range::default(),
+        })
+    };
+    let start = |part: f64, there: bool| {
+        (part.abs() >= SHORTEST).then_some(Start {
+            half: if there { Half::There } else { Half::Back },
+            returns: true,
+        })
+    };
+    let first = First {
+        sideways: start(side, side > 0.0),
+        forward: start(ahead, ahead < 0.0),
+    };
+    for pattern in &mut bot.patterns {
+        let pattern = &mut pattern.value;
+        pattern.sideways = swing(side);
+        pattern.forward = swing(ahead);
+        pattern.upward = swing(up);
+        pattern.first = first;
+        pattern.distance = None;
+        pattern.walls = None;
+        pattern.turns = true;
+    }
+    change_movement(&mut bot.character.movement, found, up);
+}
+
+/// Gives a movement the parts of the speed and the acceleration of a bot that moves to and fro.
+fn change_movement(movement: &mut Movement, found: &Found, up: f64) {
+    let [side, ahead, _] = found.parts.map(f64::abs);
+    let share = |part: f64| part / found.length;
+    let level = side.hypot(ahead);
+    let (speed, acceleration) = (movement.speed, movement.acceleration);
+    movement.speed = speed * share(level);
+    movement.acceleration = acceleration * share(level);
+    let part = if side >= SHORTEST { ahead / side } else { 1.0 };
+    movement.directions = Directions {
+        ahead_part: part,
+        back_part: part,
+        ..Directions::default()
+    };
+    if up.abs() >= SHORTEST {
+        let [speed, acceleration] = [speed, acceleration].map(|it| it * share(up.abs()));
+        movement.flight = Some(Flight {
+            up_speed: speed,
+            down_speed: speed,
+            up_acceleration: acceleration,
+            down_acceleration: acceleration,
+        });
+    }
+}
+
+/// Moves the only place of a spawn group to where its bots start.
+fn move_start(map: &mut Map, index: usize, start: Point) {
+    let areas = &mut map.spawn_groups[index].areas;
+    if let [area] = &mut areas[..] {
+        area.position = start;
+    }
+}

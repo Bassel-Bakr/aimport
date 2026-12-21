@@ -52,6 +52,17 @@ struct Place {
     teams: Teams,
     /// Names of the characters that use it with commas between them, or nothing if all do.
     characters: String,
+    /// The way along waypoints that bots from here follow if their movement patterns say so.
+    path: Option<Path>,
+}
+
+/// A way along waypoints.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Path {
+    /// Where the waypoints are, in their order.
+    pub points: Vec<Point>,
+    /// Whether the bots go back to the first waypoint after the last one, again and again.
+    pub looping: bool,
 }
 
 /// Some teams, with a bit for each one. The first team has the lowest bit.
@@ -152,6 +163,21 @@ impl Layout {
         report.expect(vec![MAP_DATA.to_owned()]);
     }
 
+    /// Returns the path of each spawn group of a scenario with these bots, in the order of the groups,
+    /// if the group has a single place with a path.
+    pub fn paths(&self, top: &Settings, profiles: &Profiles, bots: &Bots) -> Vec<Option<Path>> {
+        let scale = top.number("MapScale").unwrap_or(1.0);
+        let (rules, _) = self.rules(top, profiles, bots);
+        let paths = rules.iter().map(|(rule, _)| match rule.places[..] {
+            [index] => self.places[index].path.clone().map(|path| Path {
+                points: path.points.iter().map(|point| *point * scale).collect(),
+                ..path
+            }),
+            _ => None,
+        });
+        paths.collect()
+    }
+
     /// Builds the map of a scenario with these bots.
     pub fn convert(&self, top: &Settings, profiles: &Profiles, bots: &Bots) -> Sourced<Map> {
         let scale = top.number("MapScale").unwrap_or(1.0);
@@ -159,6 +185,7 @@ impl Layout {
         let groups = rules.into_iter().map(|(rule, bots)| SpawnGroup {
             areas: self.areas(&rule, scale),
             bots,
+            path: None,
         });
         let map = Map {
             spawn_groups: groups.collect(),
