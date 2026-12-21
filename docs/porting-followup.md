@@ -2451,3 +2451,52 @@ follow. Before, all 38 had a note that paths are not converted.
 it on to the next point. A bot follows its path even while it fights. One that falls does not move up and down along
 its path. Paths that do not come back, paths that only some movement patterns follow, and paths of a bot that is not
 alone are lost. Nothing of it was tried in the game.
+
+## C-052: Tracks of launch pads [planned]
+
+**Aimbeast [confirmed]** (`core/tests/recorded/aimbeast/launch_pads.tsv`, C-041). A `LaunchPad` is a box of 96 × 96 ×
+13.2 cm at scale 1, from 3.4 cm to 16.6 cm above its place, which grows with its scale and turns with it. When a body
+begins to touch the box (`ComponentBeginOverlap` of its trigger box), the pad replaces the whole speed of the body,
+level and up, with `MinHeight` to `MaxHeight` cm/s in its direction: up, turned by `DirectionX` (roll), `DirectionY`
+(pitch) and `DirectionZ` (yaw), and then like the pad. So a pad that is turned like the way and has `DirectionY` -90
+sends the body along the way. With `ShowinGame?` off, nobody sees it. It works for bots and the player alike. A body in
+the air without gravity and without keys keeps its speed, because nothing slows it down (C-037).
+
+**The track.** A bot that follows a path (C-051) gets no gravity, appears in the air, has no movement of its own, and
+keeps its health. Invisible launch pads lie along its way, one after the other, each turned like the way where it lies
+and with `MinHeight` and `MaxHeight` at the speed of the path. Each pad sends the bot on along the way, so it moves
+smoothly at that speed, and stays one bot with one spawn: hits add up, and bots in turn work. That covers the Flow Fix
+Osu courses too, and several bots, as long as each one has its own track.
+- A pad fires when the body begins to touch it, so it starts half its length plus the radius of the body before the
+  point from which on its direction counts.
+- Each pad is as long as the way to the next one, and at least as long as the way that the bot moves in a frame at
+  30 frames a second, so that no frame skips it. It is as wide and as high as the body, with room for the drift that
+  the check allows.
+- In a bend, each pad turns a little from the one before. So a bend takes as long as the pads that it spans, and its
+  shape follows the points of the path. Once the track of KovaaKs is simulated (C-051, curves), the points come from
+  that, and the bot rounds each corner as in KovaaKs.
+- The bot appears inside the first pad, so that it fires at once [inferred: the game also fires the overlap of a body
+  that appears inside the box].
+- A path that comes back has a track that comes back. One that does not ends at a pad with the speed 0, so the bot
+  stops at its last waypoint, as in KovaaKs.
+
+**Staying on the track.** A pad gives a direction, not a place, so a bot that touched one a little late goes on beside
+the line. Each pad corrects that again, but a frame later or earlier each time, so the bot may drift. A step by step
+check moves the body through the pads at 30, 60 and 144 frames a second, with a frame time that varies by 10%. If it
+leaves the track, rows of pads beside the middle row are added, which aim back to the line at a small angle, like a
+guide rail. If the bot still leaves the track, or if the map would get more launch pads than the limit, hops (C-051)
+stand for the path instead.
+
+**When pads are used.** Only if no other character can get into the track: the player cannot move or never gets
+there, no other bot follows a way through it, and no spawn point of another bot lies in it. Otherwise hops stand for
+the path if the bot is alone, or it is lost.
+
+**Limits.** How many launch pads Aimbeast handles in a map is not known. aimport gives the zones of a map at most 96
+(C-041), which is its own choice. A track of World Map with pads every 40 cm needs about 2,700 of them in its middle row.
+Every pad throws whoever touches it, which the rule above keeps away from the track.
+
+**Back to KovaaKs [later].** A floating bot without its own movement that touches a chain of invisible launch pads is
+read back as a path along the middles of the pads, and the KovaaKs writer writes it as waypoints (C-051).
+
+**Lost, and in the report.** The bot turns where it touches a pad, at most a frame late. Until the track of KovaaKs is
+simulated, it takes corners as sharp as the points of the path. Nothing of it was tried in the game.

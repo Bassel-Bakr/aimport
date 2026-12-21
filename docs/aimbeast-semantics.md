@@ -437,6 +437,7 @@ Each limit names where it comes from. Those of aimport are its own choices, not 
 | Events of a scenario | 10 entries in every known file | scenario SGO [files] |
 | Recorded movement (`.tds`) | level directions only: Idle, Forward, Back, Left, Right and the four diagonals, played in recorded chunks | `UpdateMovementTDS`, `AB_M_BOT.txt` L855-900 [code] |
 | Paths or waypoints | none, in bots and maps | docs/porting-profiles.md [files] |
+| Launch pads | fire once when a body begins to touch them, and replace its whole speed; how many a map can have is not known | `launch_pads.tsv`, C-041 and C-052 [code] |
 | Scoring systems | one per scenario | `ScoringSystem`, §1.4 [code] |
 | Spawn points for bots that aimport writes | 2,000 if places are areas that it divides into points (the largest known map has 1,887), 5,000 if all places are single points | aimport |
 
