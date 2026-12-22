@@ -13,8 +13,8 @@ use super::map::{distance_to_body, has_enemies, is_mate};
 use super::read::split_extension;
 use super::rise::Rise;
 use super::{
-    HEALTH_STEP, OUT_OF_REACH, aiming, backfire, boosts, cooldowns, crouching, dashes, drifts,
-    flights, fuses, groups, gunfire, reactions, rules, sprints,
+    HEALTH_STEP, OUT_OF_REACH, STEEPEST_SLOPE, aiming, backfire, boosts, cooldowns, crouching,
+    dashes, drifts, flights, fuses, groups, gunfire, reactions, rules, sprints,
 };
 use crate::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
@@ -50,6 +50,9 @@ const MISSING: &str = "the file has no profile with this name, so a plain one is
 /// Reason for the bots of several rotations.
 const ONE_ORDER: &str =
     "the bots of all slots follow each other in one order, which differs if some live longer";
+
+/// Reason for slots with different bots of which some come from a rotation.
+const MIXED: &str = "every slot can have any of the bots, so the number of each bot varies";
 
 /// Reason for a player with the inverted rule for what is in view.
 const INVERTED: &str = "new bots appear anywhere, not only where the player looks if possible";
@@ -422,6 +425,12 @@ impl<'a> Profiles<'a> {
         }
         if bots.value.kinds.is_empty() {
             return Err(MissingKey(key));
+        }
+        let is_mixed = slots
+            .iter()
+            .any(|slot| !slot.eq_ignore_ascii_case(slots[0]));
+        if is_mixed && !are_ordered && bots.value.order == Order::Random {
+            bots = bots.caveat(MIXED);
         }
         if let Some(kinds) = self.one_order(&slots) {
             bots.value.kinds = kinds;
@@ -1064,6 +1073,7 @@ pub(super) fn movement(profile: &Settings) -> Movement {
         keeps_jumping: profile.flag("CanPogoJump"),
         fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
         step_height: number("StepUpHeight"),
+        steepest_slope: STEEPEST_SLOPE,
         bounces: profile.flag("BounceOffWalls"),
         flight: flies.then(|| Flight {
             up_speed: number("FlightVelocityUp"),

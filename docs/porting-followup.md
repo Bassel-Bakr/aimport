@@ -3299,8 +3299,9 @@ as their names say]. So the left and right of such a bot can lead up and down.
 own. The weights `FlyUpWeight` and `FlyDownWeight` choose the first direction as those of the sides do (C-040).
 
 **Conversion** (`kovaaks/tilts.rs`). The one movement of the bot, to the sides or ahead and back, is split into its level part and its
-part up and down, with the speed and the acceleration of each. Both take the times of the movement, and begin in the
-direction in which the slope leads. The spawn point is stood upright so that its axes lead along the level part. A
+part up and down, with the speed and the acceleration of each. If the bot is faster to one side (`BackSpeedMult`,
+`StrafeSpeedMult`), so is its flight in that direction. Both take the times of the movement, and begin in the direction
+in which the slope leads. The spawn point is stood upright so that its axes lead along the level part. A
 bot whose movement lasts at least a minute always begins the same way.
 
 **One movement.** In KovaaKs, both parts are one movement between left and right. So what stops a part of it, also a floor
@@ -3329,8 +3330,32 @@ test `bots_stay_on_their_slope` plays the same rules. None of this was seen in t
 
 **Limits, and in the report.** At a wall that is not across the slope, only one part turns around, so the bot leaves it.
 If the times are random, both parts turn around at different moments. If the first direction is
-random, the bot may begin along the opposite slope. A bot whose spawn points are tilted by different angles flies
-level as before, because all of them share its speeds.
+random, the bot may begin along the opposite slope, unless it is divided as below.
+
+**Several slopes.** All bots of a kind share its speeds, so a bot of Aimbeast has one slope. A bot whose spawn points are
+tilted by different angles becomes several kinds, one for each angle of its first direction above or below the level. Each
+has the spawn points with this angle, and appears as often as their share of all spawn points, because KovaaKs takes one
+of them at random for each spawn. If the first direction is random and both last equally long, every spawn point belongs
+to two kinds, one that begins up and one that begins down, with the spawn point turned around for one of them. So the kinds
+know their first direction, also if all spawn points have the same tilt. "VT Frogtagon" has spawn points tilted by 20, 40,
+60 and 80 degrees to both sides and becomes 8 kinds with names that end with "(slope 20 up)" and so on,
+"tamAngleSmoothness" has steps of 5 degrees and becomes 37.
+
+- The angles are rounded to 1 degree. If that needs more than 40 kinds, they are rounded to 2, 5 or 10 degrees, and the
+  report says so from 5 on.
+- A map with places that are not single points gets at most 2,000 spawn points, which the kinds share. If that leaves a
+  place fewer than 8 points, it gets 8, or all that it needs if these are fewer, as long as the map has at most 5,000 then.
+  If it has more than 2,000 places, each gets at least one point, also up to 5,000. "Frog House Smooth" has 266 places after
+  the division, most of them the same cube of 12 m, and its bots would all begin in the middle of it otherwise.
+- A bot is only divided if it is the only target that the scenario has, because Aimbeast chooses the kinds by their
+  weights and not in turns. Otherwise it flies level, which the report says.
+
+Until 2026-12-22, all bots of 16 such files flew level: those of "VT Frogtagon", "tamAngleSmoothness" and "REVENGE -
+2Click Pressure", "AmareAngleSmoothness", "Multi Angle Smoothness" and "Frog House Smooth". Played by the app with 8 seeds,
+the bots of "VT Frogtagon" now spend the same shares of their time at each angle as in KovaaKs, and in their first 0.8 s
+they get as far to the sides and up (within 2%). If they live longer, they get about a third farther, because they
+leave their slope at the walls of the octagon, which are not across it. "Frog House Smooth" has helpers besides its target,
+of which the app shows a random number in the original since then.
 
 ## C-074: Bots that block each other
 
@@ -3575,3 +3600,25 @@ because the player blocks the one at the own place.
 
 **Counts.** 42 of 1,888 scenarios have such a point. In 19 of them, a bot with a team used it, mostly in Spherical and
 Bipolar Centering.
+
+## C-083: Slopes that can be walked up
+
+**KovaaKs [read in the code of 3.9.10].** The movement component has the walkable floor of the engine, whose constructor
+(`FUN_142c97550`) sets it to a height of 0.71 for each step of length 1, which is an angle of 44.765 degrees. Only the two
+functions for blueprints change it (`FUN_142cb2490`, `FUN_142cb24d0`), and nothing in the program calls these. No other
+code writes a fitting pair of an angle and a height to their places. No blueprint of the game names them either, and no
+profile has such a setting. So every player and every bot walks up slopes of up to 44.765 degrees, and none that are
+steeper.
+
+**Aimbeast [confirmed].** `MaxWalkableFloorAngle` of a bot and `MaxWalkableAngle` of a character are that angle, 40
+in new files, which is what the converter wrote until 2026-12-22.
+
+**Conversion.** The angle is part of the model (`Movement::steepest_slope`). KovaaKs has no setting for it, so the report
+says that others can walk up a slope than before if the map has one between both angles and somebody walks there.
+
+**Limits.** The simulations and the app do not know the angle. A body goes up a slope there if each piece of the way is no
+higher than its highest step. Nothing of it was tried in the game.
+
+**Counts.** Of the maps of 1,888 scenarios, 299 have slopes of up to 40 degrees, 266 have steeper ones than 44.765 degrees,
+and 24 have some in between, not counting balls, cones and cylinders. Most of these are tiny. Large ones that
+somebody can walk on are in "Movement Clicking Bounce", "Switching Humanoid" and "Houston Outlaws - Click and Survive".

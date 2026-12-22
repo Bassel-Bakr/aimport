@@ -648,6 +648,13 @@ impl Obstacles {
         near.map(|body| body.outline(height)).collect()
     }
 
+    /// Tells whether the upper side of something is steeper than one angle in degrees, but not than another.
+    pub fn has_slope(&self, [low, high]: [f64; 2]) -> bool {
+        let heights = [high, low].map(|angle| angle.to_radians().cos());
+        let mut sides = self.bodies.iter().flat_map(|body| &body.sides);
+        sides.any(|(normal, _)| (heights[0]..heights[1]).contains(&normal.z))
+    }
+
     /// Tells whether something is around a point.
     pub fn contains(&self, point: Point) -> bool {
         self.bodies.iter().any(|body| body.contains(point))

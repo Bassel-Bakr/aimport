@@ -33,10 +33,6 @@ const CHARACTER_LOSSES: Losses = &[
         "the player cannot take over a bot anymore",
         &["EnablePossession?"],
     ),
-    (
-        "which slopes the player can walk up is not converted yet",
-        &["MaxWalkableAngle"],
-    ),
 ];
 
 /// Records of a weapon that the model has no place for.
@@ -111,6 +107,7 @@ fn character(name: &str, profile: &Profile) -> Character {
             keeps_jumping: false,
             fall_speed: None,
             step_height: profile.number("MaxStepHeight"),
+            steepest_slope: profile.number("MaxWalkableAngle"),
             bounces: false,
             flight: None,
             jetpack: None,

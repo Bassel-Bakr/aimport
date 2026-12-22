@@ -2886,6 +2886,34 @@ fn blocks_become_brushes() {
     assert_eq!(walls[0]["location"], "0.000000, -200.000000, 100.000000");
 }
 
+/// A slope that is a floor in KovaaKs but was none for the player is in the report. Others are not.
+#[test]
+fn other_slopes_are_reported() {
+    for (angle, limit, is_changed) in [
+        (42.0_f32, 40.0, true),
+        (30.0, 40.0, false),
+        (50.0, 40.0, false),
+        (42.0, 44.765, false),
+        (30.0, 0.0, true),
+    ] {
+        let half = (angle / 2.0).to_radians();
+        let turn = [0.0, half.sin(), 0.0, half.cos()];
+        let ramp = ("SM_Cube_1x1", [0.0, 0.0, 300.0], turn, [4.0, 4.0, 1.0]);
+        let character = vec![
+            ("MovSpeed", number(700.0)),
+            ("GravityScale", number(2.0)),
+            ("MaxWalkableAngle", number(limit)),
+        ];
+        let files = [
+            ("Me.char", character),
+            ("Box.map", map(&[ramp], &[(1, [500.0, 0.0, 150.0])])),
+        ];
+        let new = convert(&[], &files);
+        let found = new.report.to_string().contains("walk up slopes");
+        assert_eq!(found, is_changed, "{angle} {limit}: {}", new.report);
+    }
+}
+
 /// The player stands on the ground, and bots are either there or where their
 /// spawn points are.
 #[test]

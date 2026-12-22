@@ -1341,7 +1341,7 @@ Corpus identity facts: `.sce` has 3275 `[Dodge Profile]` blocks (758 installed /
 | Acceleration | uu/s² = cm/s² (9000, 16000, 100000 typical) | cm/s² (`MaxAcceleration = MovementAcceleration`, bc 15688) | KovaaKs [inferred], Aimbeast [confirmed] |
 | Jump velocity | uu/s = cm/s (`JumpVelocityMin/Max` 800, 256, 300 typical) | cm/s (`JumpZVelocity = JumpVelocity`, bc 15737) | KovaaKs [inferred], Aimbeast [confirmed] |
 | Gravity | dimensionless multiplier; typical values 3, 1, 4, 0 | `GravityScale` multiplier of UE default gravity (≈980 cm/s² at scale 1); 0 in 45/78 bots, 2.2 in 29/78 | both [inferred] |
-| Angles | degrees (`MaxTurnAngleFromPadCenter` etc.) | degrees (`SetWalkableFloorAngle(MaxWalkableFloorAngle)`; 40 typical) | Aimbeast [confirmed], KovaaKs [inferred] |
+| Angles | degrees (`MaxTurnAngleFromPadCenter` etc.) | degrees (`SetWalkableFloorAngle(MaxWalkableFloorAngle)`; 40 typical; always 44.765 in KovaaKs, see C-083 in porting-followup.md) | Aimbeast [confirmed], KovaaKs [inferred] |
 | Hitbox size | cm (`MainBBHeight` full Z extent, `MainBBRadius` half-extent X/Y: Spheroid examples have Height = 2 × Radius, `DOC:SCE` §7.1) | cm (explicit ×100 / ×50 / ×45 / ×90 constants in `LoadBotModel`, AB:L6479 bc 14865) | both [confirmed] |
 
 KovaaKs speed/acceleration units: the native reader for `[Character Profile]` (`CharacterProfileNative`) was not located in this pass, so the cm/s, cm/s² attribution rests on magnitudes consistent with UE `CharacterMovement` defaults and the uu=cm convention [inferred]; see §2.6.

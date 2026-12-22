@@ -161,6 +161,8 @@ pub struct Movement {
     pub fall_speed: Option<f64>,
     /// Highest step that it walks up.
     pub step_height: f64,
+    /// Steepest slope that it walks up, as an angle in degrees.
+    pub steepest_slope: f64,
     /// Whether what it hits in the air throws it back at its whole speed, like a mirror. On the ground,
     /// nothing does.
     pub bounces: bool,

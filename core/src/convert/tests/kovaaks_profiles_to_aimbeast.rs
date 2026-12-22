@@ -517,6 +517,7 @@ fn movement_numbers_are_kept() {
         ("AirControl", float(0.5)),
         ("GravityScale", float(2.0)),
         ("MaxStepHeight", float(30.0)),
+        ("MaxWalkableFloorAngle", float(44.765)),
         ("JumpVelocity", float(900.0)),
         ("SpawnInAir?", flag(true)),
     ];
@@ -2135,6 +2136,8 @@ fn rotations_are_converted() {
         Outcome::Approximated,
         reason,
     );
+    let same = convert("AddedBots=Turns.rot;Turns.rot", &random);
+    assert!(!same.report.to_string().contains(reason));
     for (change, is_lost) in [
         ("Randomized=true\nAllowRepeatEntries=false", true),
         ("Randomized=true\nAllowRepeatEntries=true", false),

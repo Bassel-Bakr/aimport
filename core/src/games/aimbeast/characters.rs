@@ -110,6 +110,7 @@ pub(super) fn write(
         ("BrakingDeceleration", number(movement.braking_deceleration)),
         ("GravityScale", number(movement.gravity)),
         ("MaxStepHeight", number(movement.step_height)),
+        ("MaxWalkableAngle", number(movement.steepest_slope)),
         ("Invincible?", Value::Bool(character.invincible)),
         ("Weapon", scenario_text(&weapon)),
     ];

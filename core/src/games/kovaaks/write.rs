@@ -6,8 +6,8 @@
 //! their defaults.
 
 use super::format::{Document, Line, Map};
-use super::{CHALLENGE, INFINITE_TIME};
-use crate::model::profiles::{Player, Range};
+use super::{CHALLENGE, INFINITE_TIME, STEEPEST_SLOPE};
+use crate::model::profiles::{Movement, Player, Range};
 use crate::model::{Losses, Multipliers, Points, Scenario, Sourced, map};
 use crate::report::{NO_POINTS, Report};
 use profiles::{NAME_ONLY, NewBots};
@@ -29,6 +29,10 @@ mod slots;
 mod templates;
 mod weapons;
 mod zones;
+
+/// Reason for a map with a slope that is a floor in only one of the games.
+const OTHER_SLOPES: &str = "KovaaKs lets everybody walk up slopes of up to 44.8 degrees, so some of this map can be \
+                            walked up by others than before";
 
 /// Every setting with its default, in the order of the game.
 const HEADER: [(&str, &str); 90] = [
@@ -497,6 +501,7 @@ impl Writer<'_> {
         let empty = map::Map::default();
         let source = model.geometry.as_ref().map_or(&empty, |map| &map.value);
         let new = map_data::write(source, frame, &bots.bodies, &mut reasons);
+        reasons.extend(slope_loss(source, model));
         match &model.geometry {
             Some(geometry) => {
                 self.convert(&model.map, "MapName", name, &[]);
@@ -516,4 +521,19 @@ impl Writer<'_> {
         }
         new.text
     }
+}
+
+/// Returns the reason for a map with a slope that somebody only walks up before or after the conversion.
+fn slope_loss(map: &map::Map, model: &Scenario) -> Option<&'static str> {
+    let bots = model.bots.value.kinds.iter();
+    let bots = bots.filter_map(|kind| Some(&kind.profile.as_ref()?.value.character));
+    let player = model.player.iter().map(|player| &player.value.character);
+    let mut walkers = bots.chain(player).map(|character| &character.movement);
+    let obstacles = map.obstacles();
+    let is_changed = |movement: &Movement| {
+        let old = movement.steepest_slope;
+        let limits = [old.min(STEEPEST_SLOPE), old.max(STEEPEST_SLOPE)];
+        movement.speed > 0.0 && !movement.floats() && obstacles.has_slope(limits)
+    };
+    walkers.any(is_changed).then_some(OTHER_SLOPES)
 }

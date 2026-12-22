@@ -439,7 +439,7 @@ Each limit names where it comes from. Those of aimport are its own choices, not 
 | Paths or waypoints | none, in bots and maps | docs/porting-profiles.md [files] |
 | Launch pads | fire once when a body begins to touch them, and replace its whole speed; how many a map can have is not known | `launch_pads.tsv`, C-041 and C-052 [code] |
 | Scoring systems | one per scenario | `ScoringSystem`, §1.4 [code] |
-| Spawn points for bots that aimport writes | 2,000 if places are areas that it divides into points (the largest known map has 1,887), 5,000 if all places are single points | aimport |
+| Spawn points for bots that aimport writes | 2,000 if places are areas that it divides into points (the largest known map has 1,887), 5,000 if all places are single points or would get fewer than 8 points each (C-073 in porting-followup.md) | aimport |
 
 ## 7. Unknowns (not fabricated)
 

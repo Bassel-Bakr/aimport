@@ -340,11 +340,17 @@ fn plain(name: &str) -> String {
     letters.flat_map(char::to_lowercase).collect()
 }
 
+/// Returns the name of a bot without a group of places or a slope at its end.
+fn short(name: &str) -> &str {
+    let ends = [" (group ", " (slope "].map(|end| name.find(end));
+    let end = ends.into_iter().flatten().min();
+    &name[..end.unwrap_or(name.len())]
+}
+
 /// Tells whether a bot came from one of the source. Its name may start with that of the scenario,
-/// and end with a group of places.
+/// and end with a group of places or a slope.
 fn is_from(found: &Target, source: &Target) -> bool {
-    let short = found.name.split(" (group ").next().unwrap_or_default();
-    let names = [&found.name, short].map(plain);
+    let names = [&found.name, short(&found.name)].map(plain);
     names
         .iter()
         .any(|name| name.ends_with(&plain(&source.name)))
@@ -354,7 +360,7 @@ fn is_from(found: &Target, source: &Target) -> bool {
 /// others are different bots, and so are those with longer names.
 pub(super) fn find<'a>(world: &'a World, source: &Target) -> Vec<&'a Target> {
     let targets = world.targets.iter().filter(|it| is_from(it, source));
-    let distance = |it: &Target| (!it.name.contains(&source.name), it.name.len());
+    let distance = |it: &Target| (!it.name.contains(&source.name), short(&it.name).len());
     let least = targets.clone().map(distance).min();
     targets.filter(|it| Some(distance(it)) == least).collect()
 }

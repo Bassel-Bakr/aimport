@@ -196,7 +196,7 @@ pub(super) fn write<'a>(
     let mut reasons = Vec::new();
     if !is_known {
         reasons.push("bots are not converted yet, so Aimbeast needs ones with these names");
-    } else if kinds.len() > 1 && count > 1 {
+    } else if kinds.len() > 1 && count > 1 && bots.order != Order::Random {
         reasons.push("Aimbeast chooses a bot for every spawn, so the number of each bot varies");
     }
     let delay = if bots.together {
@@ -522,6 +522,7 @@ fn physics_records(movement: &Movement, steering: Steering) -> Vec<NamedValue> {
         ("BrakingFriction", number(steering.braking_friction)),
         ("BrakingDeceleration", number(movement.braking_deceleration)),
         ("MaxStepHeight", number(movement.step_height)),
+        ("MaxWalkableFloorAngle", number(movement.steepest_slope)),
         ("AirControl", number(steering.air_control)),
         ("GravityScale", number(gravity)),
         (

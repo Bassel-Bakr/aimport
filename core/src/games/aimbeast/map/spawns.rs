@@ -37,6 +37,9 @@ const MOST_POINTS: usize = 2000;
 /// Most spawn points for bots if each place is a single point, which no grid divides.
 const MOST_SINGLE: usize = 5000;
 
+/// Points that an area gets at least if there are not too many then.
+const FEWEST: usize = 8;
+
 /// Smallest distance in centimetres between the points that stand for an area.
 const CLOSEST: f64 = 25.0;
 
@@ -477,8 +480,7 @@ pub(super) fn place_bots(
     }
     let default = [default_area(player)];
     let (crowds, numbers) = crowds(kinds, &default, map);
-    let needs: Vec<_> = crowds.iter().map(Crowd::need).collect();
-    let shares = share(&needs, most_points(map)).into_iter();
+    let shares = shares(&crowds, most_points(map));
     let mut points = Points::default();
     for (number, (crowd, share)) in (1..).zip(crowds.iter().zip(shares)) {
         let mut found = spread(crowd.areas, crowd.floats, share, reasons);
@@ -501,6 +503,25 @@ fn default_area(player: Spawn) -> Area {
         position: player.position + front * IN_FRONT,
         rotation: player.rotation,
         ..Area::default()
+    }
+}
+
+/// Returns how many points each crowd may have if there are so many for all. Each of its areas has some at
+/// least, unless that makes too many.
+fn shares(crowds: &[Crowd], most: usize) -> Vec<usize> {
+    let needs: Vec<_> = crowds.iter().map(Crowd::need).collect();
+    let shares = share(&needs, most);
+    let least = needs.iter().zip(crowds);
+    let least = least.map(|(need, crowd)| (crowd.areas.len() * FEWEST).min(*need));
+    let raised = shares
+        .iter()
+        .zip(least)
+        .map(|(share, least)| least.max(*share));
+    let raised: Vec<_> = raised.collect();
+    if raised.iter().sum::<usize>() <= MOST_SINGLE {
+        raised
+    } else {
+        shares
     }
 }
 
@@ -538,13 +559,15 @@ fn grid(area: &Area, floats: bool, most: usize) -> [usize; 3] {
     }
 }
 
-/// Returns how many spawn points for bots a map may have: more if all its places are single points.
+/// Returns how many spawn points for bots a map may have: more if all its places are single points, or if
+/// they are so many that some would get none.
 fn most_points(map: &Map) -> usize {
     let mut areas = map.spawn_groups.iter().flat_map(|group| &group.areas);
+    let places = areas.clone().count();
     if areas.all(|area| area.size == Point::default()) {
         MOST_SINGLE
     } else {
-        MOST_POINTS
+        places.clamp(MOST_POINTS, MOST_SINGLE)
     }
 }
 
@@ -575,7 +598,7 @@ fn spread(
     if points.len() <= most {
         return points;
     }
-    let reason = "there are more than 2000 spawn points for bots, so some are left out";
+    let reason = "there are too many spawn points for bots, so some are left out";
     add_once(reasons, reason);
     let kept = (0..most).map(|index| points[index * points.len() / most]);
     kept.collect()
@@ -1001,6 +1024,41 @@ pub(super) mod tests {
         let found = [spawn, points.all[0]].map(|spawn| spawn.position.z);
         assert_eq!(found, [87.0, 12.0]);
         assert!(reasons.is_empty(), "{reasons:?}");
+    }
+
+    /// Every place gets a point, also if there are more places than points in most maps.
+    #[test]
+    fn many_places_get_a_point_each() {
+        let mut map = map(900.0, &[]);
+        for (places, most) in [(10, 2000), (2240, 2240), (9000, 5000)] {
+            map.spawn_groups = vec![SpawnGroup {
+                path: None,
+                bots: vec!["a".to_owned()],
+                areas: vec![area(0.0, 100.0, 50.0); places],
+            }];
+            assert_eq!(most_points(&map), most);
+        }
+    }
+
+    /// Places keep some points each if many kinds share them, unless that makes too many.
+    #[test]
+    fn many_kinds_keep_points_in_each_place() {
+        for (places, expected) in [(24, 192), (60, 60)] {
+            let names: Vec<_> = (0..13).map(|index| index.to_string()).collect();
+            let kinds: Vec<_> = names.iter().map(|name| kind(name, 0.0)).collect();
+            let mut map = map(900.0, &[]);
+            let groups = names.iter().map(|name| SpawnGroup {
+                path: None,
+                bots: vec![name.clone()],
+                areas: vec![area(0.0, 100.0, 1200.0); places],
+            });
+            map.spawn_groups = groups.collect();
+            let kinds: Vec<_> = kinds.iter().collect();
+            let obstacles = map.obstacles();
+            let start = Spawn::default();
+            let (points, _) = place_bots(&map, &kinds, &obstacles, start, &mut Vec::new());
+            assert_eq!(points.all.len(), 13 * expected);
+        }
     }
 
     /// Points last if the other bots cannot block all of any group, wherever they

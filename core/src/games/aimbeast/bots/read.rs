@@ -418,6 +418,7 @@ fn physics(profile: &Profile, rules: &Rules) -> Movement {
             .flag("LimitTerminalVelocity?")
             .then(|| profile.number("TerminalVelocity")),
         step_height: profile.number("MaxStepHeight"),
+        steepest_slope: profile.number("MaxWalkableFloorAngle"),
         bounces: false,
         flight: None,
         jetpack: None,

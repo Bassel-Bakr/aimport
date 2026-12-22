@@ -48,6 +48,9 @@ const INFINITE_TIME: f64 = 100_000.0;
 /// Seconds between two steps of the health that a character gains or loses by itself.
 const HEALTH_STEP: f64 = 0.1;
 
+/// Steepest slope in degrees that anybody walks up (docs/porting-followup.md, C-083).
+const STEEPEST_SLOPE: f64 = 44.765;
+
 /// Distance at which nearly all real weapons start to lose damage, which is
 /// farther than any map is wide.
 const OUT_OF_REACH: f64 = 100_000.0;
