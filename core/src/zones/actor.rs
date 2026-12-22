@@ -3,7 +3,7 @@
 //! This is the run of a bot among the zones of a map with everything else that it does: it turns around at
 //! walls by the rule of its game, others push it, and it dashes, stops and pushes itself up.
 
-use super::{Fate, Run, Traveler};
+use super::{Fate, Run, Traveler, above_floor};
 use crate::distances::{FRAME, SPREAD, draw};
 use crate::heights::dice::Dice;
 use crate::model::BotKind;
@@ -349,6 +349,12 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Lifts it out of a floor, or lowers it out of a ceiling, if it appears partly in one.
     fn settle(&mut self) {
         let run = &mut self.run;
+        let Traveler {
+            character,
+            obstacles,
+            ..
+        } = run.traveler;
+        run.base = above_floor(character, run.middle(), obstacles).z - run.climb.height;
         run.look();
         let [low, high] = run.heights;
         run.base += run.climb.height.clamp(low, high) - run.climb.height;

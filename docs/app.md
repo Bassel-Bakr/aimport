@@ -36,6 +36,9 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 | A speed up or down from a launch pad | a flying bot without times of its own brakes | it keeps the speed (C-037, C-052) |
 | Other bots | push it (C-010, C-045) | do not |
 
+A body that appears just below a floor, with its head above it, starts on top of that floor in both pictures, as the
+converter places it. "patTS Voltaic" and "patCircleSwitch" have such bots and players.
+
 The rest comes from the model that both readers share: directions and their times, distance, speed and acceleration,
 jumps, jetpacks, dashes, pushes of a bot by itself, stops, other speeds while it crouches, launch pads, zones, paths,
 life times, and where and when the next bot appears.

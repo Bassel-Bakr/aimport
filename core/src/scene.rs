@@ -7,12 +7,13 @@ use serde::Serialize;
 
 use crate::distances::{FRAME, SPREAD, draw};
 use crate::heights::dice::Dice;
-use crate::model::map::{Effect, Map, Obstacles, Surface};
+use crate::model::map::{Effect, Map, Obstacles, Spawn, Surface};
 use crate::model::profiles::{Bot, Pattern, Player, Shape};
 use crate::model::space::{Point, hull};
 use crate::model::{BotKind, Bots, Order, Scenario};
 use crate::session::{self, Talk};
 use crate::walls::Rule;
+use crate::zones::above_floor;
 use crate::zones::actor::{Actor, Manner, Manners, Role};
 use crate::zones::hero::Stand;
 
@@ -156,7 +157,8 @@ pub(crate) fn perform<R: Rule>(
         }
         Show::Play { seed, talk } => {
             let stage = Stage::new(bots, &roles, &manner, seed, true);
-            let stand = player.zip(map.player_spawns.first());
+            let spawn = first_spawn(scenario, map, &obstacles);
+            let stand = player.zip(spawn.as_ref());
             let stand =
                 stand.map(|(player, spawn)| Stand::new(&player.character, spawn, map, &obstacles));
             session::host(stage, stand.as_ref(), speed, talk);
@@ -200,10 +202,20 @@ pub(crate) fn numbers(point: Point) -> [f32; 3] {
         .map(|part| ((part * 10.0).round() / 10.0) as f32)
 }
 
+/// Returns where the player appears first.
+fn first_spawn(scenario: &Scenario, map: &Map, obstacles: &Obstacles) -> Option<Spawn> {
+    let spawn = *map.player_spawns.first()?;
+    let player = scenario.player.as_ref();
+    let position = player.map_or(spawn.position, |player| {
+        above_floor(&player.value.character, spawn.position, obstacles)
+    });
+    Some(Spawn { position, ..spawn })
+}
+
 /// Returns the eyes of the player after a fall to the ground, and where the player looks.
 fn view(scenario: &Scenario, map: &Map, obstacles: &Obstacles) -> [Point; 2] {
     let ahead = Point::new(1.0, 0.0, 0.0);
-    let Some(spawn) = map.player_spawns.first() else {
+    let Some(spawn) = first_spawn(scenario, map, obstacles) else {
         return [Point::default(), ahead];
     };
     let mut eyes = spawn.position;

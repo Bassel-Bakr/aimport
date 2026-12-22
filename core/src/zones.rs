@@ -482,12 +482,26 @@ impl<'a> Run<'a> {
     }
 }
 
+/// Returns where the middle of a character is that appears at a point. A floor between its body and its head is
+/// below it.
+pub fn above_floor(character: &Character, point: Point, obstacles: &Obstacles) -> Point {
+    let hitbox = &character.hitbox;
+    let head = Point::new(point.x, point.y, point.z + hitbox.lift());
+    let below = obstacles.way(head, Point::new(0.0, 0.0, -1.0));
+    let floor = below.map(|below| head.z - below);
+    let floor = floor.filter(|floor| *floor > point.z);
+    Point {
+        z: floor.map_or(point.z, |floor| floor + hitbox.height / 2.0),
+        ..point
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
     use crate::heights::pushed::samples::sphere;
     use crate::model::map::{Shape, Solid, Spawn, SpawnGroup, Surface, Zone};
-    use crate::model::profiles::{First, Half, Movement, Start, Swing};
+    use crate::model::profiles::{First, Half, Head, Movement, Start, Swing};
     use crate::model::space::Rotation;
 
     /// Returns a bot that moves to the player for 10 s, then back.
@@ -553,6 +567,24 @@ pub(crate) mod tests {
                 }],
             }],
             zones: zones.collect(),
+        }
+    }
+
+    /// A tiny body below a floor is on top of it if its head is above, and stays where it is without that.
+    #[test]
+    fn heads_decide_about_the_floor() {
+        let mut character = runner().character;
+        character.hitbox.height = 1.0;
+        let map = map(&[]);
+        let start = Point::new(0.0, 0.0, -120.0);
+        let head = Head {
+            radius: 60.0,
+            offset: 200.0,
+        };
+        for (head, expected) in [(None, -120.0), (Some(head), 0.5)] {
+            character.hitbox.head = head;
+            let found = above_floor(&character, start, &map.obstacles());
+            assert_eq!(found.z, expected);
         }
     }
 
