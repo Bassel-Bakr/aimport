@@ -6,17 +6,19 @@
 //! written down at fixed times and compared like heights. All chance comes from fixed seeds, so
 //! everything here gives the same result each time and on each computer.
 
+use std::f64::consts::{PI, TAU};
 use std::ops;
 
 use crate::distances::{FRAME, FRAMES, SAMPLE, SPREAD, draw};
+use crate::heights::LENGTH;
 use crate::heights::dice::Dice;
 use crate::heights::look::{Counts, Look, Scales};
-use crate::model::map::{Map, Obstacles, Outline};
+use crate::model::map::{GRAVITY, Map, Obstacles, Outline};
 use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Start, Swing, WallTurn};
 use crate::model::space::Point;
 use crate::pushing::Pushers;
 use crate::walking::{
-    Body, Climb, Own, STRIDE, Walls, directions, distance, dot, facing, moved, way_to,
+    Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, dot, facing, moved, way_to,
 };
 
 /// Height of a room without a ceiling.
@@ -58,6 +60,13 @@ const SOONEST: f64 = 0.001;
 
 /// How much a whole speed can be off by rounding, as a share.
 const ROUNDING: f64 = 1e-7;
+
+/// Smallest step in radians between two places that counts as a way to a side. It is half a degree per
+/// second.
+const TINY: f64 = 0.0087 * FRAME * SAMPLE as f64;
+
+/// Weight of how often a bot turns around beside its places, speeds and ways, which all count 1 together.
+const TURNS: f64 = 0.4;
 
 /// Number of frames between two looks at how others push a bot.
 const PUSH: usize = 3;
@@ -101,6 +110,15 @@ impl Side {
     }
 }
 
+/// What is solid around a bot at some heights.
+#[derive(Debug, Clone, PartialEq)]
+struct Layer {
+    /// How high above its start they end.
+    top: f64,
+    /// The outlines of what is there.
+    outlines: Vec<Outline>,
+}
+
 /// A room with bots.
 #[derive(Debug)]
 pub struct Room<'a> {
@@ -131,8 +149,8 @@ pub struct Walker {
     distance: Range,
     /// When it turns around, if it does.
     walls: Option<WallTurn>,
-    /// What is solid at its height.
-    room: Vec<Outline>,
+    /// What is solid at the heights that it reaches, from the lowest one on.
+    room: Vec<Layer>,
     /// Where the player is.
     player: [f64; 2],
     /// Its directions ahead and to the right, if they do not follow the player.
@@ -167,9 +185,21 @@ impl Walker {
         let sideways = pattern.sideways?;
         let walls = pattern.walls;
         let moves = movement.speed > 0.0 && sideways.there.max + sideways.back.max > 0.0;
-        let drop = if movement.floats() { 0.0 } else { half - below };
-        let middle = place.z + drop;
+        let rise = if movement.floats() {
+            0.0
+        } else {
+            (half - below).max(0.0)
+        };
+        let heights = [(half - below).min(0.0), (above - half).max(0.0)];
         let step = movement.step_height.clamp(1.0, half.max(1.0));
+        let ends = match pattern.slope {
+            Some(_) => [0.0; 2],
+            None => reached(movement, pattern.jumps, !pushers.is_empty(), heights),
+        };
+        let at = |height: f64| {
+            let middle = place.z + rise + height;
+            obstacles.outlines([middle - half + step, middle + half - 1.0], middle)
+        };
         let is_changed = walls.is_some() || movement.bounces || pushers.push_aside();
         (moves && is_changed).then(|| Self {
             movement: movement.clone(),
@@ -180,7 +210,7 @@ impl Walker {
             jumps: pattern.jumps,
             distance: pattern.distance.unwrap_or(Range::new(0.0, f64::INFINITY)),
             walls,
-            room: obstacles.outlines([middle - half + step, middle + half - 1.0], middle),
+            room: layers(ends, at),
             player: [player.x, player.y],
             view: bot.keeps_view.then(|| facing(areas[0].rotation)),
             starts: areas
@@ -188,7 +218,7 @@ impl Walker {
                 .map(|it| [it.position.x, it.position.y])
                 .collect(),
             height: place.z,
-            heights: [(half - below).min(0.0), (above - half).max(0.0)],
+            heights,
             pushers: pushers.clone(),
         })
     }
@@ -219,10 +249,59 @@ impl Walker {
         all
     }
 
+    /// Returns the number of the layer at a height above its start.
+    fn layer(&self, height: f64) -> usize {
+        let below = self.room.partition_point(|layer| layer.top < height);
+        below.min(self.room.len().saturating_sub(1))
+    }
+
     /// Returns its directions ahead and to the right at a place.
     fn front(&self, place: [f64; 2]) -> [[f64; 2]; 2] {
         self.view.unwrap_or_else(|| directions(self.player, place))
     }
+}
+
+/// Returns how low and how high a bot gets between the floor and the ceiling. One that others push can get
+/// everywhere.
+fn reached(
+    movement: &Movement,
+    jumps: Option<Jumps>,
+    is_pushed: bool,
+    [low, high]: [f64; 2],
+) -> [f64; 2] {
+    let is_free = is_pushed || movement.flight.is_some() || movement.jetpack.is_some();
+    if is_free {
+        return [low, high];
+    }
+    if movement.gravity <= 0.0 {
+        return [0.0; 2];
+    }
+    let rise = |speed: f64| speed.powi(2) / (2.0 * GRAVITY * movement.gravity);
+    let in_air = movement
+        .air_jumps
+        .map_or(0.0, |jumps| f64::from(jumps.count) * rise(jumps.speed));
+    let jump = jumps.map_or(0.0, |_| rise(movement.jump_speed) + in_air);
+    [low, (low + jump).clamp(0.0, high)]
+}
+
+/// Returns the layers between two heights from the outlines at each height. The last one has no end.
+fn layers([low, high]: [f64; 2], at: impl Fn(f64) -> Vec<Outline>) -> Vec<Layer> {
+    let count = ((high - low) / LEVEL).ceil().max(1.0) as usize;
+    let mut layers: Vec<Layer> = Vec::new();
+    for index in 0..count {
+        let bottom = low + index as f64 * LEVEL;
+        let top = bottom + LEVEL;
+        let outlines = at(if index == 0 {
+            low
+        } else {
+            bottom.midpoint(top.min(high))
+        });
+        match layers.last_mut() {
+            Some(last) if last.outlines == outlines => last.top = top,
+            _ => layers.push(Layer { top, outlines }),
+        }
+    }
+    layers
 }
 
 /// What a bot is about to do in a frame.
@@ -401,6 +480,28 @@ impl Tape {
         }
         *leg = Leg { way, since: now };
     }
+
+    /// Returns how often the player sees the bot turn around between left and right in all runs.
+    fn turns(&self) -> f64 {
+        let [depths, sides] = &self.places;
+        let runs = depths.chunks(LENGTH).zip(sides.chunks(LENGTH));
+        let turns = runs.map(|(depths, sides)| {
+            let places = depths.iter().zip(sides);
+            let angles = places.map(|(depth, side)| f64::from(*side).atan2(f64::from(*depth)));
+            turns_of(&angles.collect::<Vec<_>>())
+        });
+        turns.sum::<usize>() as f64
+    }
+}
+
+/// Returns how often a direction that is written down at fixed times turns around. Tiny steps do not count.
+fn turns_of(angles: &[f64]) -> usize {
+    let steps = angles
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0] + PI).rem_euclid(TAU) - PI);
+    let moves = steps.filter(|step| step.abs() > TINY);
+    let signs: Vec<_> = moves.map(f64::is_sign_positive).collect();
+    signs.windows(2).filter(|pair| pair[0] != pair[1]).count()
 }
 
 /// The places of a bot in one direction, to which others are compared.
@@ -472,6 +573,8 @@ pub struct Course<'a> {
     lines: [Option<Line>; 2],
     /// The times to the sides that the bot has in them.
     times: Swing,
+    /// How often the player sees the bot turn around in them.
+    turns: f64,
 }
 
 impl<'a> Course<'a> {
@@ -507,6 +610,7 @@ impl<'a> Course<'a> {
             runs,
             lines,
             times: Swing { there, back, pause },
+            turns: tape.turns(),
         })
     }
 
@@ -527,7 +631,17 @@ impl<'a> Course<'a> {
         let lines = self.lines.iter().zip(&tape.places);
         let gaps = lines.filter_map(|(line, places)| Some(line.as_ref()?.gap(places)));
         let gaps: Vec<_> = gaps.collect();
-        gaps.iter().sum::<f64>() / gaps.len() as f64
+        gaps.iter().sum::<f64>() / gaps.len() as f64 + self.missed_turns(&tape)
+    }
+
+    /// Returns how much the turns in other runs differ from the own ones, as a share with its weight. The
+    /// pushes of others matter more than the own turns, so those of a bot that is pushed do not count.
+    fn missed_turns(&self, tape: &Tape) -> f64 {
+        if self.walker.pushers.push_aside() {
+            return 0.0;
+        }
+        let turns = tape.turns();
+        TURNS * (turns - self.turns).abs() / turns.max(self.turns).max(1.0)
     }
 }
 
@@ -582,6 +696,8 @@ struct Run<'a, R> {
     near: Vec<&'a Outline>,
     /// Where the bot was when they were collected.
     center: [f64; 2],
+    /// The number of the layer from which they are.
+    layer: usize,
     /// The mean acceleration by the pushes of other bots.
     push: Point,
 }
@@ -617,6 +733,7 @@ impl<'a, R: Rule> Run<'a, R> {
             leg,
             near: Vec::new(),
             center: [f64::INFINITY; 2],
+            layer: 0,
             push: Point::default(),
         }
     }
@@ -676,13 +793,17 @@ impl<'a, R: Rule> Run<'a, R> {
     /// Collects the outlines that are near, if the bot has moved far enough for that.
     fn collect(&mut self) {
         let [x, y] = moved(self.body.place, self.center, -1.0);
-        if x.hypot(y) < STRIDE / 2.0 {
+        let layer = self.walker.layer(self.climb.height);
+        if x.hypot(y) < STRIDE / 2.0 && layer == self.layer {
             return;
         }
         self.center = self.body.place;
+        self.layer = layer;
+        self.body.free = 0.0;
         self.near.clear();
         let span = self.walker.radius + self.reach() + STRIDE;
-        let outlines = self.walker.room.iter();
+        let room = &self.walker.room;
+        let outlines = room.get(layer).into_iter().flat_map(|it| &it.outlines);
         let near = outlines.filter(|outline| distance(outline, self.center).0 < span);
         self.near.extend(near);
     }
@@ -824,7 +945,10 @@ mod tests {
             jumps: None,
             distance: Range::new(0.0, f64::INFINITY),
             walls: Some(walls),
-            room: vec![vec![([1.0, 0.0], -1000.0)], vec![([-1.0, 0.0], -1000.0)]],
+            room: vec![Layer {
+                top: OPEN,
+                outlines: vec![vec![([1.0, 0.0], -1000.0)], vec![([-1.0, 0.0], -1000.0)]],
+            }],
             player: [0.0, -100_000.0],
             view: None,
             starts: vec![[0.0; 2]],
@@ -915,6 +1039,53 @@ mod tests {
         assert!((0.4..0.6).contains(&time), "{time}");
     }
 
+    /// A bot that falls into a niche has the walls of the niche only at the end.
+    #[test]
+    fn falling_bots_meet_the_walls_at_their_height() {
+        let mut bot = walker(50.0, at(None));
+        let wide = bot.room[0].outlines.clone();
+        let side = |x: f64| vec![([x, 0.0], -100.0)];
+        let niche = [wide.clone(), vec![side(1.0), side(-1.0)]].concat();
+        bot.room = layers([-5000.0, 0.0], |height| {
+            if height < -4000.0 {
+                niche.clone()
+            } else {
+                wide.clone()
+            }
+        });
+        assert_eq!(bot.room.len(), 2);
+        assert_eq!(
+            [-5000.0, -4001.0, -3999.0, 0.0, 9.0].map(|height| bot.layer(height)),
+            [0, 0, 1, 1, 1]
+        );
+        bot.heights = [-5000.0, 0.0];
+        bot.movement.air_control = 1.0;
+        let falls_into_niche = real_time(&bot);
+        bot.movement.gravity = 0.0;
+        assert!(falls_into_niche < 1.0);
+        assert!(real_time(&bot) > 1.9);
+    }
+
+    /// Bots only reach what is above them if they jump or fly, or if others push them.
+    #[test]
+    fn bots_reach_some_heights() {
+        let mut movement = Movement {
+            gravity: 1.0,
+            jump_speed: 980.0,
+            ..Movement::default()
+        };
+        let jumps = Some(Jumps {
+            held: Held::ByChance(1.0),
+            interval: always(1.0),
+        });
+        let ends = [-100.0, 1000.0];
+        assert_eq!(reached(&movement, None, false, ends), [-100.0, 0.0]);
+        assert_eq!(reached(&movement, jumps, false, ends), [-100.0, 390.0]);
+        assert_eq!(reached(&movement, None, true, ends), ends);
+        movement.gravity = 0.0;
+        assert_eq!(reached(&movement, None, false, ends), [0.0; 2]);
+    }
+
     /// A bot that jumps is not slow while it moves up or down fast, so it stays longer at a wall.
     #[test]
     fn jumping_bots_stay_at_walls() {
@@ -930,6 +1101,26 @@ mod tests {
         });
         let time = real_time(&bot);
         assert!(time > usual + 0.2, "{time} instead of {usual}");
+    }
+
+    /// A direction turns around where it changes its sign, also behind the player. Tiny steps do not count.
+    #[test]
+    fn turns_are_seen() {
+        assert_eq!(turns_of(&[0.0, 0.1, 0.2, 0.1, 0.0, 0.1]), 2);
+        assert_eq!(turns_of(&[3.0, 3.1, -3.1, -3.0]), 0);
+        assert_eq!(turns_of(&[0.0, 0.1, 0.1 - TINY / 2.0, 0.2]), 0);
+    }
+
+    /// A bot that turns around in the open again and again is not like one that only turns around by its own
+    /// long times.
+    #[test]
+    fn turns_count_for_the_gap() {
+        let bot = walker(5.0, at(Some(1.0)));
+        let course = Course::new(&bot, 0..4).expect("the bot moves");
+        let gap = |sideways| course.gap(&bot.movement, sideways, || Turning::pair(None, 1000.0));
+        let [real, own] = [gap(&course.times()), gap(bot.sideways())];
+        assert!(real < TURNS / 2.0, "{real}");
+        assert!(own > TURNS / 2.0, "{own}");
     }
 
     /// The same bot with the same rule has no gap, and one that does not care about walls has one.

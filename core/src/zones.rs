@@ -16,7 +16,7 @@ use crate::model::Sourced;
 use crate::model::map::{Area, Effect, Harm, Map, Obstacles, Outline, Passage, Spawn};
 use crate::model::profiles::{Bot, Character, Pattern, Range};
 use crate::model::space::Point;
-use crate::walking::{Body, Climb, Own, STRIDE, Walls, directions, distance, facing, moved};
+use crate::walking::{Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, facing, moved};
 
 /// Number of runs that are played.
 const RUNS: u64 = 16;
@@ -26,9 +26,6 @@ pub const LONGEST: f64 = 60.0;
 
 /// Way in centimetres after which a character looks for the floor and the ceiling again.
 const PACE: f64 = 10.0;
-
-/// Way up or down after which the outlines of what is around it are collected again.
-const LEVEL: f64 = 25.0;
 
 /// Way down or up to nothing.
 const ENDLESS: f64 = 1e6;

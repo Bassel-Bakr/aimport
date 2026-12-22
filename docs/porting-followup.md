@@ -1906,6 +1906,18 @@ before. Each is tried with the own times of the bot, and with the times that it 
 turn at a wall or while it was slow. Other times have to be better by 2 percent, so that chance does not decide.
 `--thorough` does the same with 16 runs of a minute instead of 8.
 
+A bot that jumps, falls or flies meets other walls at other heights. So its room has layers (`Layer` in `walls.rs`), one
+for each 25 cm of the heights that it can reach, and neighbors with the same walls are one layer. Before, a falling bot
+had the walls at the floor from its start on. The one of "ClockTrack Small" begins 18 m above a niche that is 2 m wide,
+and seemed to turn around 5.9 times per second in there, instead of 0.4 times in the open. Bots that fly along a slope
+(C-073) keep the walls at the height of their start, because this simulation does not join their two movements.
+
+How often the player sees the bot turn around between left and right counts too, with a weight of 0.4 (`TURNS`), as the
+difference of both numbers divided by the higher one. Places, speeds and ways alone hardly tell a bot that turns around
+half as often from the right one, if both are about everywhere in the room. Turns of the keys that do not move the bot
+do not count: at a wall, they can be 12 per second. For a bot that others push, the turns do not count either, because
+its speed matters more there.
+
 **The difference** is that of C-035 and C-038, for the places across the room and in its depth. For 1,363 bots of
 the workshop, in percent, in 32 runs that the choice has not seen:
 
@@ -3487,10 +3499,17 @@ own time are about as long, chance decides in KovaaKs, and the conversion always
 Without a place for the bot in the map, nothing changes.
 
 **Near ties.** The simulated bot now counts as slow in its first frame, as in the app. For 7 scenarios, that tipped the
-choice of C-039 between long own times with a look for walls and the times that the bot really has. They turn around less
-often than in KovaaKs now, "VT AngleStrafe Intermediate" 0.4 instead of 1.1 times per second. 3 others got closer.
-Without the penalty for changed times (`CLEARLY`), "VT AngleStrafe" is right, but 6 ClockTrack scenarios only wobble, and
-the mean gap of all changed scenarios is larger. So the penalty stays.
+choice of C-039 to long own times with a look for walls instead of the times that the bot really has. "VT AngleStrafe
+Intermediate" turned around 0.4 instead of 1.1 times per second. The layers and the turns of C-039 correct that: it is
+0.9 now, and 1.0 instead of 1.15 for "VT AngleStrafe Advanced". The penalty for changed times (`CLEARLY`) stays.
+
+Of the 350 scenarios that change with both, 134 are closer to their originals and 67 are farther, in turns per second,
+width and speed together, as the app plays them. Clearly farther are:
+
+- "Skisphere": its bot mostly circles in one direction, although the simulation finds as many turns as in the original.
+- "PTXS Small XXFast" and "PTXS XSmall XFast": 0.9 instead of 0.5 turns per second.
+- "VT PGT Advanced S5": 59 instead of 38 degrees wide.
+- "TSK - Wavy Tracking" and "TSK - Wavy Tracking Small", whose originals tremble at a wall in the app.
 
 **Counts.** 214 scenarios begin in the opposite direction now. Of 1,943 scenarios, 25 still begin on the other side of the
 original with each of 5 seeds, seen after 0.8 s. Most of them only lack the way before the turn, and are on the same side

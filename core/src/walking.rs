@@ -18,6 +18,9 @@ const EDGE: f64 = 1e-6;
 /// How far a bot moves until what is near it is collected again.
 pub const STRIDE: f64 = 300.0;
 
+/// Way up or down after which the walls around a body can be other ones.
+pub const LEVEL: f64 = 25.0;
+
 /// How much faster than its highest speed a body has to be until it counts as too fast, as a share of the
 /// squares.
 const TOO_FAST: f64 = 1.01;
