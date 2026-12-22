@@ -11,7 +11,7 @@ use super::knockback;
 use super::tuning::{Settings, Wanted};
 use crate::convert::Effort;
 use crate::games::Search;
-use crate::games::aimbeast::map::Room;
+use crate::games::aimbeast::map::{Room, half_body};
 use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_lift};
 use crate::games::aimbeast::parts::{NamedValue, number};
 use crate::heights::pushed::{Lift, Pushed, Zone};
@@ -237,7 +237,11 @@ impl<'a> Pushes<'a> {
             let mut patterns = bot.iter().flat_map(|bot| &bot.value.patterns);
             patterns.any(|pattern| pattern.value.walls.is_some())
         };
-        let is_needed = |kind: &BotKind| turns(kind) || !pushes(kind).is_empty();
+        let flies = |kind: &BotKind| {
+            let bot = kind.profile.as_ref();
+            bot.is_some_and(|bot| bot.value.character.movement.flight.is_some())
+        };
+        let is_needed = |kind: &BotKind| turns(kind) || flies(kind) || !pushes(kind).is_empty();
         let is_needed = kinds.iter().any(is_needed);
         let has_zones = |map: &Map| !map.zones.is_empty();
         let obstacles = map.filter(|map| is_needed || has_zones(map));
@@ -392,6 +396,19 @@ impl<'a> Pushes<'a> {
     fn room(&self, target: &BotKind) -> Option<Room> {
         let half = target.profile.as_ref()?.value.character.hitbox.height / 2.0;
         Room::around(&self.obstacles, self.place(target)?, half)
+    }
+
+    /// Returns the least free height between a floor and a ceiling for a bot in all of its places.
+    pub fn free_height(&self, target: &BotKind) -> Option<f64> {
+        let half = half_body(&target.profile.as_ref()?.value.character.hitbox);
+        let areas = self.map?.areas(&target.name).iter();
+        let heights = areas.filter_map(|area| {
+            let room = Room::around(&self.obstacles, area.position, half)?;
+            Some(room.ceiling? - room.ground? - 2.0 * half)
+        });
+        heights
+            .filter(|height| *height > 0.0)
+            .min_by(f64::total_cmp)
     }
 
     /// Returns the room of a bot with those that push it, if the map is known.

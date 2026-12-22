@@ -122,6 +122,7 @@ const SPEED: Kind = Kind {
     words: &[
         "every direction",
         "how far it moves",
+        "up and down more slowly",
         "flight",
         "jetpack",
         "mean of its speeds",

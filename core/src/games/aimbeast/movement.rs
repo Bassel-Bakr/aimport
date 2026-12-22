@@ -13,7 +13,7 @@ use crate::convert::Effort;
 use crate::heights::pushed::Lift;
 use crate::model::Sourced;
 use crate::model::profiles::{
-    Bot, First, Half, Jumps, Movement, Pattern, Range, Start, Swing, weighted_mean,
+    Bot, First, Flight, Half, Jumps, Movement, Pattern, Range, Start, Swing, weighted_mean,
 };
 use crate::report::Report;
 use crate::walls::Room;
@@ -26,6 +26,7 @@ mod crouching;
 mod distances;
 mod events;
 mod fading;
+mod floors;
 mod jumps;
 mod lives;
 mod lost;
@@ -50,6 +51,9 @@ pub(super) use walls::{NewTurns, Turns};
 /// Acceleration of a fall with the gravity 1.
 pub(super) const GRAVITY: f64 = 980.0;
 
+/// How many cm/s² a flying body loses for each part of friction in the air while it presses no key.
+const AIR_BRAKING: f64 = 1000.0;
+
 /// Shortest time in seconds between two decisions to jump that a known file has.
 const SHORTEST_JUMP: f64 = 0.05;
 
@@ -59,6 +63,9 @@ const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the 
 
 /// Reason for a bot that flies up and down (docs/porting-followup.md, C-076).
 const BEFORE_FLOORS: &str = "it turns around before a floor or a ceiling instead of waiting there";
+
+/// Reason for a bot with little friction that pauses between up and down.
+const DRIFTS: &str = "it goes on with its speed in its pauses between up and down, so they are a part of the times before them";
 
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
@@ -133,6 +140,8 @@ pub(super) struct Influences {
     pub can_die: bool,
     /// Points that the player loses when the bot dies by itself.
     pub penalty: f64,
+    /// Free height between the floor and the ceiling where the bot appears, if there are both.
+    pub height: Option<f64>,
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
@@ -147,6 +156,7 @@ pub(super) fn write(
         is_slowed,
         can_die,
         penalty,
+        height,
     }: Influences,
     parts: &mut Parts,
     report: &mut Report,
@@ -164,7 +174,7 @@ pub(super) fn write(
         return Ok(records);
     };
     let speed = only_speed(&patterns, bot, reasons) * turns.speed();
-    let mut records = shared_records(main, movement);
+    let mut records = shared_records(main, movement, height, reasons);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = jumps::bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
         records.extend(jumps);
@@ -408,20 +418,70 @@ fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
     }
 }
 
+/// Tells whether a flying bot can turn around with the acceleration of its next direction.
+fn turns(flight: Flight) -> bool {
+    flight.up_acceleration > 0.0 && flight.down_acceleration > 0.0
+}
+
+/// Tells whether a flying bot goes on with most of its speed in its pauses between up and down, because only friction
+/// in the air slows it down.
+fn drifts(swing: &Swing, movement: &Movement, flight: Flight) -> bool {
+    let lost = AIR_BRAKING * movement.air_friction * swing.pause.mean();
+    let speed = f64::midpoint(flight.up_speed, flight.down_speed);
+    swing.pause.max > 0.0 && turns(flight) && lost < speed / 2.0
+}
+
+/// Returns a movement up and down whose pauses are a part of the times before them.
+fn joined(swing: &Swing) -> Swing {
+    let with_pause = |time: Range| Range {
+        min: time.min + swing.pause.min,
+        max: time.max + swing.pause.max,
+    };
+    Swing {
+        there: with_pause(swing.there),
+        back: with_pause(swing.back),
+        pause: Range::default(),
+    }
+}
+
 /// Returns the records of a bot for its flight, which count for all its movement profiles. It takes up
 /// and down in turns (docs/porting-followup.md, C-075). Before it turns around, a flying bot of the
 /// game first slows down. One that makes no pause does so with the acceleration of its next
-/// direction, as in the source.
-fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
+/// direction, as in the source. It turns around in time before the floor and the ceiling of its room.
+fn shared_records(
+    pattern: &Pattern,
+    movement: &Movement,
+    height: Option<f64>,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<NamedValue> {
     let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) else {
         return Vec::new();
     };
+    let drifts = drifts(&swing, movement, flight);
+    reasons.extend(drifts.then_some(DRIFTS));
+    let swing = if drifts { joined(&swing) } else { swing };
     let stops = swing.pause.max > 0.0;
     let slows = if stops {
-        [movement.braking_deceleration; 2]
+        let friction = AIR_BRAKING * movement.air_friction;
+        let usual = movement.braking_deceleration;
+        [if turns(flight) { friction } else { usual }; 2]
     } else {
         [flight.down_acceleration, flight.up_acceleration]
     };
+    let ways = [
+        floors::Way {
+            speed: flight.up_speed,
+            acceleration: flight.up_acceleration,
+            deceleration: slows[0],
+        },
+        floors::Way {
+            speed: flight.down_speed,
+            acceleration: flight.down_acceleration,
+            deceleration: slows[1],
+        },
+    ];
+    let own = floors::fit(ways, height);
+    reasons.extend((own != ways).then_some(floors::SLOWER));
     let [up, down] = weights(pattern.upward, pattern.first.upward);
     let mut records = vec![
         ("Fly System", text("V2 (LMP)")),
@@ -432,14 +492,15 @@ fn shared_records(pattern: &Pattern, movement: &Movement) -> Vec<NamedValue> {
         ("FlyUpMaxTime", number(swing.there.max)),
         ("FlyDownMinTime", number(swing.back.min)),
         ("FlyDownMaxTime", number(swing.back.max)),
-        ("FlyUpSpeed", number(flight.up_speed)),
-        ("FlyDownSpeed", number(flight.down_speed)),
+        ("FlyUpSpeed", number(own[0].speed)),
+        ("FlyDownSpeed", number(own[1].speed)),
         ("FlyUpAcceleration", number(flight.up_acceleration)),
         ("FlyDownAcceleration", number(flight.down_acceleration)),
         ("FlyUpDeceleration", number(slows[0])),
         ("FlyDownDeceleration", number(slows[1])),
         ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
     ];
+    records.extend(floors::records(own, height));
     if stops {
         records.extend([
             ("FlyPauseSwap", Value::Bool(true)),

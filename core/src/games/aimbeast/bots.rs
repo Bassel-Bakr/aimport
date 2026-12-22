@@ -163,6 +163,7 @@ pub(super) fn write<'a>(
                         .is_none_or(|hits| hits.may_kill(&bot.value, model.time_limit.value))
                         || fate.as_ref().is_some_and(|fate| fate.life().is_some()),
                     penalty: penalty(model, &bot.value),
+                    height: pushes.free_height(kind),
                 };
                 let mut effect = pushes.effect(kind, &kinds);
                 if let Some(fate) = fate {

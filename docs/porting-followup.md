@@ -3347,10 +3347,43 @@ Range` or `Down Wall Detection Range` (50 cm in a bot that says nothing), the bo
 **Conversion.** A bot that flies up and down always looks for walls. If walls at its sides should not count, their
 ranges are 0. Until 2026-12-22, 21 bots in 15 scenarios did not look at all.
 
-**Limits, and in the report.** The bot turns around before a floor or a ceiling instead of waiting there. The range stays at 50 cm,
-but most of these bots need more to slow down, so they dip into a floor that they reach. A longer range is no
-answer for all of them, because it would drive away a bot that only comes close to a floor. That needs the distance
-from the places where the bot appears to the floor and the ceiling of the map.
+**How close the bot gets** (`aimbeast/movement/floors.rs`). A bot that turns around still needs a way to slow down, and nothing solid
+stops it. With 50 cm, most bots pass through a floor that they reach. Below it there is no floor to look for, so many
+never come back. A look is only as long as its range in bots of version 1.9 or later, and older ones look to a fixed
+point (L8508). So the converter writes:
+
+- `Down Wall Detection Range` and `Up Wall Detection Range`: the way in which the bot slows down from its speed `v`, which is
+  `v² / (2 · deceleration)`, and the way of one frame at 60 frames per second, because the game looks once in a frame.
+- `GameVersion` 1.9.
+- A lower speed if the full one does not fit in the room. A bot has to gain its speed and lose it again in the free height
+  `h` between floor and ceiling, of which 9/10 count, so `v² / (2 · acceleration) + v² / (2 · deceleration) <= 0.9 · h`. No
+  range is longer than half of that, so that a bot is never too close to both. `h` is the least one of all places
+  where the bot appears. Without a floor or a ceiling, the speed stays.
+
+**Pauses between up and down.** In KovaaKs, a flying body that presses no key slows down by `AerialFriction * 1000` cm/s² (C-002), and
+`BrakingDeceleration` is for walking. A flight in Aimbeast has one deceleration for its pauses and for turning around. Until
+2026-12-22, that was `BrakingDeceleration` for a bot with a pause. With 0, as in "VT Aether", such a bot never turned around and
+flew away. Now it depends on how much of its speed the bot loses in a mean pause:
+
+- Less than half: the pause becomes a part of the time before it, and the bot turns around with the acceleration of its next
+  direction, as without a pause. Without `AerialFriction`, that is the same movement at full speed.
+- Half or more: the pause stays, and the deceleration is `AerialFriction * 1000`.
+- A bot that has no acceleration in one direction ("VT Smoothbot") keeps `BrakingDeceleration`, because it could not turn around with
+  the other values.
+
+**Checked** with a playback of all 275 bots of the installed KovaaKs scenarios that fly up and down (207 scenarios). It takes the
+numbers from the written files, the rule of the game, and the column of the real map in which the bot appears, and plays 8 runs of
+60 s each. Before, 150 bots were outside of their room for more than 5% of the time. Now 2 are: "Easy XYZ Strafe" and "cAt
+purrTrack Intermediate", whose bots appear inside of a solid. In 3 more, "Hewchy's VAI 5", "10" and "15", the bot gets up to 12 cm into
+the floor or the ceiling for a moment. A limit by the time of one way up or down was tried too. It made bots that turn around every
+0.02 s far too slow ("VT EddieTS"), so it is not used.
+
+**Limits, and in the report.** The bot turns around before a floor or a ceiling instead of waiting there. One that appears closer to a
+floor than its range flies up first. A bot with a lower speed is in the report as well. The playback only knows the column
+in which the bot appears, not steps in the floor beside it. A bot that cannot slow down by itself keeps the 50 cm.
+
+**What else changed.** The converter only collects the solids of a map if a bot needs them, which now includes flying ones. In "VT PGT
+S5", the search for the wall ranges of 5 bouncing bots (C-042) had run without walls because of that, and now has them.
 
 **How it was found.** `scripts/switch_graph.py` lists for each setting of a bot which other settings have to be on
 before it counts. Of the 359 settings that the game loads, the converter does not know 137. Most of them depend on

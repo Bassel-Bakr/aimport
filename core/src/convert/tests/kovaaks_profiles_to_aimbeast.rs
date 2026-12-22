@@ -1644,7 +1644,8 @@ fn flight_has_the_acceleration_of_the_game() {
 #[test]
 fn flight_is_converted() {
     let body = "IsFlyer=true\nFlightVelocityUp=300\nFlightVelocityDown=400\n\
-                FlightAccelUp=1000\nFlightAccelDown=2000\nBrakingDeceleration=3000";
+                FlightAccelUp=1000\nFlightAccelDown=2000\nBrakingDeceleration=3000\n\
+                AerialFriction=1";
     let flyer = with(PROFILES, "Body", body);
     let files = convert("", &flyer);
     let level = [
@@ -1669,8 +1670,8 @@ fn flight_is_converted() {
         ("FlyUpAcceleration", float(1000.0)),
         ("FlyDownAcceleration", float(2000.0)),
         ("FlySpeedScaledAccelerationDeceleration", flag(true)),
-        ("FlyUpDeceleration", float(3000.0)),
-        ("FlyDownDeceleration", float(3000.0)),
+        ("FlyUpDeceleration", float(1000.0)),
+        ("FlyDownDeceleration", float(1000.0)),
         ("FlyPauseSwap", flag(true)),
         ("FlyPauseTimeMin", float(0.5)),
         ("FlyPauseTimeMax", float(0.6)),
@@ -1709,6 +1710,96 @@ fn flight_is_converted() {
     files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
     let reason = "stays at its height";
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+}
+
+/// With little friction in the air, a flying bot goes on with most of its speed in its pause. So that is a part of the time
+/// before it, and the bot turns around with the acceleration of its next direction.
+#[test]
+fn pauses_of_flights_with_little_friction_are_joined() {
+    let swing = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=1\nToggleUpDownMaxTime=2\n\
+                 UpDownSwapPauseMinTime=0.5\nUpDownSwapPauseMaxTime=0.6";
+    for (braking, friction) in [(0, 0.0), (3000, 0.0), (0, 0.1)] {
+        let body = format!(
+            "IsFlyer=true\nFlightVelocityUp=300\nFlightVelocityDown=400\nFlightAccelUp=1000\n\
+             FlightAccelDown=2000\nAerialFriction={friction}\nBrakingDeceleration={braking}"
+        );
+        let files = convert("", &with(&with(PROFILES, "Body", &body), "Dodge", swing));
+        let expected = [
+            ("FlyUpMinTime", float(1.5)),
+            ("FlyUpMaxTime", float(2.6)),
+            ("FlyDownMinTime", float(1.5)),
+            ("FlyDownMaxTime", float(2.6)),
+            ("FlyUpDeceleration", float(2000.0)),
+            ("FlyDownDeceleration", float(1000.0)),
+            ("FlyPauseSwap", flag(false)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        let reason = "goes on with its speed in its pauses";
+        files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
+    }
+}
+
+/// Returns a level brush of a map whose middle is so many centimetres above 0.
+fn plate(height: i32) -> String {
+    format!(
+        r#"{{"type":"brush","name":"Default","mesh":"Cube","location":"1000.0, 0.0, {height}.0",
+        "rotation":"0.0, 0.0, 0.0","scale":"30.0, 30.0, 1.0"}}"#
+    )
+}
+
+/// A flying bot turns around where it can still slow down before a floor or a ceiling. If its full speed
+/// does not fit between them, it is slower, also if walls at its sides do not turn it around.
+#[test]
+fn flights_turn_around_in_time() {
+    let body = "MainBBType=Spheroid\nMainBBHeight=110\nIsFlyer=true\nFlightVelocityUp=400\nFlightVelocityDown=400\n\
+                FlightAccelUp=800\nFlightAccelDown=800";
+    let sections = with(PROFILES, "Body", body);
+    let points = [spawn_point(1, 0, 0), spawn_point(2, 1000, 0)];
+    let full = (400.0, 100.0 + 400.0 / 60.0, false);
+    let slower = (268.328, 45.0 + 268.328 / 60.0, true);
+    for (plates, turns, (speed, range, is_slower)) in [
+        (vec![], "", full),
+        (vec![-50], "", full),
+        (vec![-50, 1160], "", full),
+        (vec![-50, 260], "", slower),
+        (vec![-50, 260], "\nBlockedMovementPercent=0", slower),
+    ] {
+        let dodge = format!("AlterateJumpCrouchInput=true{turns}");
+        let sections = with(&sections, "Dodge", &dodge);
+        let objects = points
+            .iter()
+            .cloned()
+            .chain(plates.iter().map(|it| plate(*it)));
+        let objects = objects.collect::<Vec<_>>().join(",");
+        let files = convert_text(&place_text(&sections, &objects));
+        let records = &files.part("Box - A.bot").records;
+        let found = |name: &str| {
+            let record = records.iter().find(|it| it.name.to_string() == name);
+            match record.map(|record| &record.value) {
+                Some(Value::Float(number)) => *number,
+                other => panic!("{name} is {other:?}"),
+            }
+        };
+        for (name, expected) in [
+            ("FlyUpSpeed", speed),
+            ("FlyDownSpeed", speed),
+            ("Up Wall Detection Range", range),
+            ("Down Wall Detection Range", range),
+            ("GameVersion", 1.9),
+        ] {
+            let found = found(name);
+            assert!(
+                (found - expected).abs() < 0.01,
+                "{plates:?} {name}: {found}"
+            );
+        }
+        let report = files.report.to_string();
+        assert_eq!(
+            report.contains("up and down more slowly"),
+            is_slower,
+            "{plates:?}"
+        );
+    }
 }
 
 /// Every bot takes new directions in the air, and a flying one has all of its acceleration
