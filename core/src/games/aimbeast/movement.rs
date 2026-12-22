@@ -56,6 +56,9 @@ const SHORTEST_JUMP: f64 = 0.05;
 const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \
                      movement profiles";
 
+/// Reason for a bot that flies up and down (docs/porting-followup.md, C-076).
+const BEFORE_FLOORS: &str = "it turns around before a floor or a ceiling instead of waiting there";
+
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
@@ -226,7 +229,9 @@ pub(super) fn write(
              direction",
         );
     }
-    records.extend(turns.records(keeping.is_some()));
+    let is_flying = movement.flight.is_some() && main.upward.is_some();
+    reasons.extend(is_flying.then_some(BEFORE_FLOORS));
+    records.extend(turns.records(keeping.is_some() || is_flying));
     reasons.extend(turns.losses_of_speed());
     let in_order = several && bot.patterns_in_order;
     records.extend([

@@ -267,8 +267,9 @@ pub(in crate::games::aimbeast) struct Turns {
 
 impl Turns {
     /// Returns the records of the bot. One that keeps a distance has to look for walls for that, but
-    /// maybe finds none.
-    pub fn records(&self, keeps_distance: bool) -> Vec<NamedValue> {
+    /// maybe finds none at its sides. One that flies up and down has to look for floors and ceilings,
+    /// because nothing else stops it there (docs/porting-followup.md, C-076).
+    pub fn records(&self, has_to_look: bool) -> Vec<NamedValue> {
         let ([range, ahead], share) = match self.walls {
             Some(WallTurn { gap, ahead, .. }) if gap > 0.0 => {
                 let range = gap / USUAL_SHARE;
@@ -276,7 +277,7 @@ impl Turns {
             }
             _ => (self.settings.ranges, WHOLE),
         };
-        let looks = keeps_distance || range.max(ahead) > 0.0;
+        let looks = has_to_look || range.max(ahead) > 0.0;
         let mut records = vec![("DisableWallDetection?", Value::Bool(!looks))];
         if looks && (range, ahead) != (USUAL_RANGE, USUAL_RANGE) {
             records.extend(SIDES.map(|key| (key, number(range))));

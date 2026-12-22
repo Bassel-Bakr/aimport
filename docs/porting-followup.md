@@ -3333,3 +3333,25 @@ until 2026-12-22 these bots chose their direction at random each time.
 
 **Limits.** The movement check (C-072) could not see it, because the reader for Aimbeast takes both directions in turns
 whatever the switch says.
+
+## C-076: Floors and ceilings for flying bots
+
+**KovaaKs.** Only left and right change at walls (C-039). A flying bot that reaches a floor or a ceiling is stopped by it,
+and stays there until its time up or down is over.
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L3205-3230, L2168-2212, L1990-2010). A flight up or down moves the body of the bot with
+`K2_SetWorldLocation` and without a sweep, so nothing solid stops it. Only the look for walls does: within `Up Wall Detection
+Range` or `Down Wall Detection Range` (50 cm in a bot that says nothing), the bot flies the other way.
+`DisableWallDetection?` switches that off too, and then the bot flies through floors and ceilings.
+
+**Conversion.** A bot that flies up and down always looks for walls. If walls at its sides should not count, their
+ranges are 0. Until 2026-12-22, 21 bots in 15 scenarios did not look at all.
+
+**Limits, and in the report.** The bot turns around before a floor or a ceiling instead of waiting there. The range stays at 50 cm,
+but most of these bots need more to slow down, so they dip into a floor that they reach. A longer range is no
+answer for all of them, because it would drive away a bot that only comes close to a floor. That needs the distance
+from the places where the bot appears to the floor and the ceiling of the map.
+
+**How it was found.** `scripts/switch_graph.py` lists for each setting of a bot which other settings have to be on
+before it counts. Of the 359 settings that the game loads, the converter does not know 137. Most of them depend on
+a switch that is off in new files.

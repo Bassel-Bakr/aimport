@@ -1690,6 +1690,20 @@ fn flight_is_converted() {
     files.assert_records("Box - A.bot", &expected);
     let reason = "in turn instead of by chance";
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+    let blind = with(
+        &flyer,
+        "Dodge",
+        &format!("{swing}\nBlockedMovementPercent=0"),
+    );
+    let files = convert("", &blind);
+    let looks = [
+        ("DisableWallDetection?", flag(false)),
+        ("Left Wall Detection Range", float(0.0)),
+        ("Forward Wall Detection Range", float(0.0)),
+    ];
+    files.assert_records("Box - A.bot", &looks);
+    let reason = "before a floor or a ceiling";
+    files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
     let files = convert("", &with(&flyer, "Dodge", "JumpFrequency=0.5"));
     files.assert_records("Box - A.bot", &level);
     files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
