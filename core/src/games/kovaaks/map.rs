@@ -99,10 +99,10 @@ impl Teams {
         Self(self.0 | other.0)
     }
 
-    /// Tells whether one of the teams may use a place. Places without a team are
-    /// for all.
+    /// Tells whether one of the teams may use a place. Who has no team may use all, and nobody else uses
+    /// those without a team (docs/porting-followup.md, C-082).
     fn may_use(self, place: &Place) -> bool {
-        place.teams.0 == 0 || place.teams.0 & self.0 != 0
+        self.0 == 0 || place.teams.0 & self.0 != 0
     }
 }
 
@@ -302,8 +302,8 @@ impl Layout {
         let player = Teams::of(top.text("PlayerTeam"));
         let is_players = |place: &Place| place.teams == player && player.0 != 0;
         let own = self.find(|place| {
-            let is_open = teams.0 == 0 && !is_players(place);
-            (is_open || teams.may_use(place)) && place.is_for(character)
+            let is_open = teams.0 != 0 || !is_players(place);
+            is_open && teams.may_use(place) && place.is_for(character)
         });
         if !own.is_empty() || self.places.is_empty() {
             return (own, true);
@@ -478,6 +478,7 @@ mod tests {
             point("200.0, 60.0, 20.0", 0, 2, ""),
             point("300.0, 70.0, 30.0", 0, 2, "Other, Another"),
             point("400.0, 80.0, 40.0", 0, 4, ""),
+            point("500.0, 90.0, 50.0", 0, 0, ""),
         ]);
         let found = map(&scenario);
         assert_eq!(found.caveats, [""; 0]);

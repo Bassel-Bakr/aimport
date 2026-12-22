@@ -97,6 +97,7 @@ fn read_bots(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> ReadBots {
         only_headshots: false,
         delay: Range::default(),
         free_radius: 0.0,
+        free_box: None,
         knockback: [1.0, 0.0],
         slows: false,
         blocked: None,

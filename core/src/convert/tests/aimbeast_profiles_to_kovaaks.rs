@@ -816,6 +816,45 @@ fn flights_in_turns_are_told_from_random_ones() {
     }
 }
 
+/// A bot that always flies up or down first still does so in a new scenario of the same game.
+#[test]
+fn first_flights_stay_the_same() {
+    for (up, down) in [(1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+        let flight = [
+            ("Fly System", text("V2 (LMP)")),
+            ("FlyAvoidRepeatingDodgeDirections", flag(true)),
+            ("FlyUpWeight", number(up)),
+            ("FlyDownWeight", number(down)),
+        ];
+        let bot = change(moving(&["Slow"]), &flight);
+        let files = [("A.bot", bot), ("Slow.lmp", Vec::new())];
+        for (key, expected) in [("FlyUpWeight", up), ("FlyDownWeight", down)] {
+            let found = convert_to_itself(&files, &BOT, key);
+            assert_eq!(found, number(expected), "{key} of {up} and {down}");
+        }
+    }
+}
+
+/// A bot that only flies up and down waits for a hit if its flight does.
+#[test]
+fn waiting_flights_are_converted() {
+    let flights = [
+        ["ON SPAWN", "SPEED UP/DOWN (FLY)"],
+        ["ON HIT", "SPEED UP/DOWN (FLY)"],
+    ];
+    let events = jump_events(&[(flights[0], 1.0, 0.0), (flights[1], 1.0, 1.0)]);
+    for (speed, waits) in [(0.0, "true"), (500.0, "false")] {
+        let flight = [
+            ("Fly System", text("V2 (LMP)")),
+            ("FlyAvoidRepeatingDodgeDirections", flag(true)),
+            ("MovementSpeed", number(speed)),
+        ];
+        let bot = change(change(moving(&["Slow"]), &events), &flight);
+        let new = convert(&[], &[("A.bot", bot), ("Slow.lmp", Vec::new())]);
+        new.assert_profile("Bot", "A", &[("StandStillUntilHurt", waits)]);
+    }
+}
+
 /// A movement profile with its own time keeps it, and is no loss. If the bot finishes its way
 /// first, each time is as long as the ways of the profiles that it counts for.
 #[test]
@@ -3187,6 +3226,26 @@ fn changed_speeds_become_the_mean() {
         let new = convert_strafing(change(moving(&["Slow"]), &events));
         new.assert_profile("Character", "A", &[("MaxSpeed", "750.0")]);
         new.assert_source("A.bot", Outcome::Approximated, reason);
+    }
+}
+
+/// Two events that change between the own speed of a bot and another one become crouching in turns.
+#[test]
+fn speeds_in_turns_become_crouching() {
+    for (round, own, is_in_turns) in [(20.05, 1.0, true), (15.0, 1.0, false), (20.05, 1.5, false)] {
+        let events = timer_events(&[
+            ("SPEED UP/DOWN", [10.0; 2], [2.0; 2]),
+            ("SPEED UP/DOWN", [round; 2], [own; 2]),
+        ]);
+        let events = change(events, &[("BotType", text("CAPSULE"))]);
+        let new = convert_strafing(change(moving(&["Slow"]), &events));
+        new.assert_profile("Character", "A", &[("MaxSpeed", "500.0")]);
+        let turns = new.get("Dodge", "Slow", "AlterateJumpCrouchInput");
+        assert_eq!(turns == "true", is_in_turns, "{round} {own}: {turns}");
+        if is_in_turns {
+            new.assert_profile("Character", "A", &[("MaxCrouchSpeed", "1000.0")]);
+            assert_numbers(&new, "Dodge", "Slow", &[("ToggleUpDownMinTime", 10.0)]);
+        }
     }
 }
 

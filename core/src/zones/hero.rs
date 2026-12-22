@@ -1,0 +1,165 @@
+//! Lets a player move in the map frame by frame.
+
+use super::{Fate, Run, Traveler};
+use crate::distances::FRAME;
+use crate::model::map::{Map, Obstacles, Spawn};
+use crate::model::profiles::Character;
+use crate::model::space::Point;
+use crate::walking::Walls;
+
+/// How far in centimetres a player can fall below the spawn point before a new life begins.
+const DEEPEST: f64 = 20_000.0;
+
+/// What a player holds during a frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Keys {
+    /// Where the player looks, as an angle to the right of the x axis.
+    pub yaw: f64,
+    /// How much the keys lead ahead and to the right, from -1 to 1.
+    pub ways: [f64; 2],
+    /// Whether the jump key is held.
+    pub jumps: bool,
+}
+
+/// Where a player begins each life.
+pub struct Stand<'a>(Traveler<'a>);
+
+impl<'a> Stand<'a> {
+    /// Returns the start of a player at a spawn point.
+    pub fn new(
+        character: &'a Character,
+        spawn: &Spawn,
+        map: &'a Map,
+        obstacles: &'a Obstacles,
+    ) -> Self {
+        Self(Traveler::of_player(character, spawn, map, obstacles))
+    }
+}
+
+/// A player.
+pub struct Hero<'a> {
+    /// Where each life begins.
+    stand: &'a Stand<'a>,
+    /// The life.
+    run: Run<'a>,
+    /// When it began.
+    born: f64,
+    /// How often the player has died.
+    pub deaths: u32,
+}
+
+impl<'a> Hero<'a> {
+    /// Begins the first life.
+    pub fn new(stand: &'a Stand<'a>) -> Self {
+        Self {
+            stand,
+            run: Run::new(&stand.0, 0),
+            born: 0.0,
+            deaths: 0,
+        }
+    }
+
+    /// Returns where the middle of the body is.
+    pub fn middle(&self) -> Point {
+        self.run.middle()
+    }
+
+    /// Returns where the eyes are.
+    pub fn eyes(&self) -> Point {
+        self.middle() + Point::new(0.0, 0.0, self.stand.0.character.eye_height)
+    }
+
+    /// Lives for a frame.
+    pub fn step(&mut self, keys: Keys, now: f64) {
+        let age = now - self.born;
+        let Self { run, stand, .. } = self;
+        let character = stand.0.character;
+        let movement = &character.movement;
+        run.look();
+        let is_dead = run.suffer(age, &mut Fate::default()) && character.health > 0.0;
+        if is_dead || run.climb.height < -DEEPEST {
+            self.deaths += 1;
+            self.born = now + FRAME;
+            self.run = Run::new(&stand.0, 0);
+            return;
+        }
+        run.climb.hold(movement, keys.jumps, age);
+        run.climb
+            .step(movement, None, None, run.heights, age, &mut run.dice);
+        let (y, x) = keys.yaw.sin_cos();
+        let walls = Walls {
+            near: &run.near,
+            radius: character.hitbox.radius,
+            reach: 0.0,
+        };
+        let front = [[x, y], [-y, x]];
+        run.body
+            .go(movement, keys.ways, front, run.climb.stands, walls);
+    }
+}
+
+/// Tests for players.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::map::{Effect, Harm};
+    use crate::zones::tests::{map, runner};
+
+    /// Lets a player hold the same keys for some seconds, and returns the player.
+    fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {
+        let mut character = runner().character;
+        character.movement.gravity = 1.0;
+        character.movement.jump_speed = 500.0;
+        character.movement.keeps_jumping = true;
+        character.movement.speed = 400.0;
+        character.eye_height = 30.0;
+        let obstacles = map.obstacles();
+        let stand = Stand::new(&character, &map.player_spawns[0], map, &obstacles);
+        let mut hero = Hero::new(&stand);
+        for frame in 0..(time / FRAME).round() as usize {
+            hero.step(keys, frame as f64 * FRAME);
+        }
+        check(&hero);
+    }
+
+    /// Keys lead where the player looks, and the jump key lifts the player.
+    #[test]
+    fn keys_move_players() {
+        let keys = Keys {
+            yaw: std::f64::consts::FRAC_PI_2,
+            ways: [1.0, 0.0],
+            jumps: false,
+        };
+        walk(&map(&[]), keys, 1.0, |hero| {
+            let way = hero.middle() - Point::new(3000.0, 0.0, 50.0);
+            assert!(way.x.abs() < 1.0 && (way.y - 400.0).abs() < 15.0, "{way:?}");
+            assert!((hero.eyes().z - 80.0).abs() < 1.0, "{:?}", hero.eyes());
+        });
+        let jumps = Keys {
+            jumps: true,
+            ..Keys::default()
+        };
+        walk(&map(&[]), jumps, 0.4, |hero| {
+            assert!(hero.middle().z > 100.0, "{:?}", hero.middle());
+        });
+    }
+
+    /// A deadly zone lets the player begin again.
+    #[test]
+    fn players_begin_again() {
+        let harm = Effect::Hurt(Harm {
+            damage: f64::INFINITY,
+            pause: 1.0,
+            spares_player: false,
+        });
+        let map = map(&[(Point::new(3400.0, 0.0, 50.0), harm)]);
+        let keys = Keys {
+            ways: [1.0, 0.0],
+            ..Keys::default()
+        };
+        walk(&map, keys, 1.0, |hero| {
+            assert_eq!(hero.deaths, 1);
+            assert!(hero.middle().x < 3300.0, "{:?}", hero.middle());
+        });
+    }
+}

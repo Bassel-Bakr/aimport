@@ -1060,6 +1060,38 @@ fn useless_crouching_changes_nothing() {
     }
 }
 
+/// A bot that has two speeds in turns changes them by events, if its times are long and always the same.
+#[test]
+fn speeds_in_turns_become_events() {
+    let body = LOW.replace("=0.8", "=1") + "\nJumpVelocity=0";
+    let times = |least: f64, most: f64| {
+        format!(
+            "AlterateJumpCrouchInput=true\nToggleUpDownMinTime={least}\nToggleUpDownMaxTime={most}"
+        )
+    };
+    let files = convert_croucher(&body, &times(10.0, 10.0));
+    let expected = [
+        ("MovementSpeed", float(500.0)),
+        ("EventsCount", float(2.0)),
+        ("EventTrigger_1", text("TIMER")),
+        ("EventTriggered_1", text("SPEED UP/DOWN")),
+        ("EventPowerMin_1", float(0.4)),
+        ("EventInterval_1", float(10.0)),
+        ("EventTriggered_2", text("SPEED UP/DOWN")),
+        ("EventPowerMin_2", float(1.0)),
+        ("EventInterval_2", float(20.05)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let found = files.report.to_string();
+    assert!(found.contains("0.05 s later each time"), "{found}");
+    for (least, most) in [(0.5, 0.5), (9.0, 11.0)] {
+        let files = convert_croucher(&body, &times(least, most));
+        files.assert_records("Box - A.bot", &[("MovementSpeed", float(350.0))]);
+        let found = files.report.to_string();
+        assert!(found.contains(MEAN_SPEED), "{found}");
+    }
+}
+
 /// A bot that does not aim always looks the way of its spawn point.
 #[test]
 fn bots_without_aim_keep_their_view() {
@@ -2040,8 +2072,41 @@ fn rare_movement_profiles_are_left_out() {
     files.assert_section("[Dodge Profile] D11", Outcome::NotConverted, reason);
 }
 
-/// Bots that take turns stay in order only if the scenario has one slot and the
-/// weights do not matter.
+/// The lists of several slots become one order if all have the same length and no chance.
+#[test]
+fn rotations_of_several_slots_are_converted() {
+    let rotation = |name: &str, bots: &str, more: &str| {
+        format!("[Bot Rotation Profile]\nName={name}\nProfileNames={bots}\n{more}\n")
+    };
+    let other = "[Bot Profile]\nName=B\nCharacterProfile=Body\n";
+    for (second, more, order) in [
+        (
+            "B;A",
+            "",
+            Some(["Box - A", "Box - B", "Box - A", "Box - A"]),
+        ),
+        ("B;A;A", "", None),
+        ("B;A", "Randomized=true", None),
+    ] {
+        let lists = rotation("One", "A;A", "") + &rotation("Two", second, more);
+        let files = convert(
+            "AddedBots=One.rot;Two.rot",
+            &format!("{PROFILES}{other}{lists}"),
+        );
+        let in_turn = ("SpawnInOrderBots?", flag(order.is_some()));
+        files.assert_records("", &[in_turn, ("BotNumber", Value::Int(2))]);
+        if let Some(order) = order {
+            files.assert_records("", &[("Bots", texts(&order))]);
+            let report = files.report.to_string();
+            assert!(
+                report.contains("follow each other in one order"),
+                "{report}"
+            );
+        }
+    }
+}
+
+/// Bots that take turns stay in order if the weights do not matter.
 #[test]
 fn rotations_are_converted() {
     let rotation = "[Bot Rotation Profile]\nName=Turns\nProfileNames=A;B;A\n";
@@ -4593,6 +4658,7 @@ fn first_directions_are_converted() {
         ),
         ("", "", "ToggleLeftRight=false".to_owned(), [0.0; 4], false),
     ] {
+        let dodge = format!("{dodge}\nBlockedMovementPercent=0");
         let files = convert(top, &with(&with_body(body), "Dodge", &dodge));
         let names = ["LeftWeight", "RightWeight", "ForwardWeight", "BackWeight"];
         let expected: Vec<_> = names.into_iter().zip(weights.map(float)).collect();
@@ -4602,6 +4668,46 @@ fn first_directions_are_converted() {
         if files.names().contains(&"Box - Dodge.lmp") {
             files.assert_records("Box - Dodge.lmp", &expected);
         }
+    }
+}
+
+/// A bot that turns around soon after its start, because it is still slow there, begins in the direction that
+/// it takes then. That is not so if its own time for one of both sides is over sooner.
+#[test]
+fn early_turns_choose_the_first_direction() {
+    let side = |time: f64| format!("MinLRTimeChange={time}\nMaxLRTimeChange={time}");
+    let slow = "BlockedMovementPercent=0.5\nBlockedMovementReactionMin=0.125\nBlockedMovementReactionMax=0.2";
+    let blind = "BlockedMovementPercent=0\nBlockedMovementReactionMin=0.125\nBlockedMovementReactionMax=0.2";
+    let short_left = "LeftStrafeTimeMult=0.001";
+    let short_right = "RightStrafeTimeMult=0.001";
+    for (time, walls, more, weights) in [
+        (10.0, slow, "", [1.0, 0.0]),
+        (10.0, blind, "", [0.0, 1.0]),
+        (0.1, slow, "", [0.0, 1.0]),
+        (10.0, slow, short_left, [0.0, 1.0]),
+        (10.0, slow, short_right, [0.0, 1.0]),
+    ] {
+        let dodge = format!(
+            "ToggleLeftRight=true\nToggleForwardBack=false\nInitialRightMovementState=Right\n\
+             InitialLeftRightStrafeResetBehavior=EverySpawn\n{}\n{walls}\n{more}",
+            side(time)
+        );
+        let sections = with(&with_body(""), "Dodge", &dodge);
+        let objects = [
+            spawn_point(1, 0, 100),
+            spawn_point(2, 1000, 100),
+            plate(-50),
+        ]
+        .join(",");
+        let files = convert_text_with(&place_text(&sections, &objects), Effort::Usual);
+        let expected = [("LeftWeight", weights[0]), ("RightWeight", weights[1])];
+        let expected = expected.map(|(key, weight)| (key, float(weight)));
+        files.assert_records("Box - Dodge.lmp", &expected);
+        let is_told = files
+            .report
+            .to_string()
+            .contains("because it was still slow");
+        assert_eq!(is_told, weights[0] > 0.0, "{dodge}");
     }
 }
 

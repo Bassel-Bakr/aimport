@@ -1932,8 +1932,8 @@ better without that, and 411 have the times that they really have.
 
 **Open.** A bot that always moves for the same time keeps the place of its first turn. In KovaaKs, that turn can
 come early because the bot is still slow, so its whole way is beside that in Aimbeast. The numbers call that 25
-percent, and only the place differs. A bot with several movement profiles has one range, which fits the profile
-that it uses most. The player stands still. Nothing of it was tried in the game.
+percent. The place differs, and until C-079 the direction did too. A bot with several movement profiles has one range,
+which fits the profile that it uses most. The player stands still. Nothing of it was tried in the game.
 
 **Back to KovaaKs,** a bot that looks for walls gets `CounterStrafeOnCollision` without a delay, because it turns
 before it touches the wall in Aimbeast.
@@ -3288,6 +3288,12 @@ part up and down, with the speed and the acceleration of each. Both take the tim
 direction in which the slope leads. The spawn point is stood upright so that its axes lead along the level part. A
 bot whose movement lasts at least a minute always begins the same way.
 
+**One movement.** In KovaaKs, both parts are one movement between left and right. So what stops a part of it, also a floor
+or a ceiling, slows the bot down, and it turns around as a whole (C-039). `Pattern::slope` in the model says that the parts
+belong together, and which of their directions. Until 2026-12-22, it was missing there. The conversion was right, but the
+picture of the original in the app only turned the level part around, "Hewchy's VAI 0" stayed at the ceiling, and the
+report said that the original waits there.
+
 **Turns by time.** When the time of a direction is over, the level part always takes the opposite one, but the part up and
 down only does so with `FlyAvoidRepeatingDodgeDirections` (C-075). Until 2026-12-22, that was missing. A bot that waits for
 its first hit has its times run out as well: after 99 s, "Hewchy's VAI 45" pointed up and left instead of down and
@@ -3418,11 +3424,16 @@ one comes at once with it, not later. The report says which one it is.
 **Dashes [confirmed]** (L567-585). With `Override Movement Dir To Blink Dir?`, a bot goes on in the direction of its dash. KovaaKs has
 nothing like that, so it is in the report. 2 bots have it.
 
+**First direction up or down, and waiting flights.** If only one of `FlyUpWeight` and `FlyDownWeight` is above 0, the
+bot always begins in that direction. A bot that does not move level can wait for a hit with its flight alone, by the two
+events for it (C-028). The reader did not know either, so "Hewchy's VAI 0" began downwards and at once when its
+conversion was read again.
+
 **Without a loss.** `EnableLeapWallDetection?` only counts for a bot that leaps, and none of the 5 with it does.
 `FlyUpSpeedRandomize?` was read already.
 
 **Limits.** If the profile changes less often than the shortest time of a direction, only some turns are sure, and the
-report still calls the directions random. The first direction up or down is not read. Both installed bots choose it at random.
+report still calls the directions random. Both installed bots choose the first direction up or down at random.
 
 ## C-078: The first direction after a restart
 
@@ -3450,3 +3461,95 @@ right in every case with it. The reader leaves such a first profile out. Of all 
 **Limits.** A bot that does not wait would stand still for 0.1 s in each life, so it stays as it was. If it looks for walls and
 always begins in the same direction, the report says that it may begin in the other one after a life that ended close to a
 wall. The same is true for a bot that waits and has several movement profiles.
+
+## C-079: Bots that turn around at their start
+
+The user saw that "Smooth Thin Strafe Always Left" always goes to the right in its conversion, and "… Always Right" always
+to the left.
+
+**KovaaKs.** Their bots are called `Thin Left` and `Thin Right`, and begin to their own left or right. Seen from the
+player, that is the wrong side for the names of the scenarios. But they have a `BlockedMovementPercent` of 0.5 (C-039)
+and appear in the air, where they gain speed slowly. The game takes a slow bot for a blocked one, so they turn around
+after 0.125 to 0.2 s [follows from the code of C-039]. Their time for the other side is 1000 s, so they never turn
+around again, and the names are right. "Bouncesphere Always Left" shows the same rule from the other side: its bot has
+the same 0.5, but a time of 0.01 s for the wrong side, so that this turn is over at once. "TSK - Always Left" only turns
+around at touches, and its bot begins in the direction of its name. Not known is when the game looks for the first time
+after a spawn. The converter takes the start itself, where every bot is slow.
+
+**Conversion** (`Walker::begins_opposite` in `walls.rs`). For a bot that turns around because it is slow, and always
+begins in the same direction, the converter plays the first 2 s in its room, 16 times with this rule and 16 times
+without it. If its mean way to the side leads to the opposite side with the rule, the conversion begins in the opposite
+direction, and the report says so. A bot that turns around several times before it is fast enough needs this. A
+comparison of the times alone chose the wrong side for some of them.
+
+**Limits.** The short way before the turn is missing, about 50 cm for the bots above. If the time until the turn and the
+own time are about as long, chance decides in KovaaKs, and the conversion always begins in the more likely direction.
+Without a place for the bot in the map, nothing changes.
+
+**Near ties.** The simulated bot now counts as slow in its first frame, as in the app. For 7 scenarios, that tipped the
+choice of C-039 between long own times with a look for walls and the times that the bot really has. They turn around less
+often than in KovaaKs now, "VT AngleStrafe Intermediate" 0.4 instead of 1.1 times per second. 3 others got closer.
+Without the penalty for changed times (`CLEARLY`), "VT AngleStrafe" is right, but 6 ClockTrack scenarios only wobble, and
+the mean gap of all changed scenarios is larger. So the penalty stays.
+
+**Counts.** 214 scenarios begin in the opposite direction now. Of 1,943 scenarios, 25 still begin on the other side of the
+original with each of 5 seeds, seen after 0.8 s. Most of them only lack the way before the turn, and are on the same side
+later. The others have a random first direction, a dash or a teleporter at their start, or a start in a wall.
+
+## C-080: Several lists of bots, and boxes around bots
+
+The user saw that the targets of "143 LINEAR CLICK" are almost always on opposite sides in Aimbeast, but not in the
+conversion.
+
+**Order.** The scenario has two targets at a time and a list of 143 that come in order, from far to near and back. A
+slot of KovaaKs goes through a list of its own, so the converter writes two lists, with every second target in each. The
+reader took several lists for a random choice. Now lists of the same length become one list again: the first bot of
+each, then the second of each, and so on. This is only the same as long as the bots of all slots live equally long, and
+the report says so. Lists that choose at random, have weights that differ, or have different lengths still count as a
+random choice.
+
+**Boxes.** `SpawnOverlapProtectionShape` 1 blocks all points in a box around a bot, here 10,000 cm deep and 250 cm to
+the sides, up and down. The points of the scenario are 400 cm wide and 350 cm high, so the next target is on the other
+side of the one that is still there, or above or below it, at each depth. KovaaKs only has a radius around a body
+(`BlockedSpawnRadius`), so the converter takes the narrowest side of the box. At the same depth that is nearly the same
+rule. At another depth it blocks nothing. The model has the box besides the radius (`free_box`), and the app uses it for
+the original.
+
+## C-081: Bots that change between two speeds
+
+The user found "33 - Smooth Thin Strafe Always Left s2ena order" wrong. There were two reasons, this one and C-082. Its
+bot moves at 480 cm/s for 10 s, then at 960 cm/s for 10 s, and so on. The conversion always moved at 720 cm/s.
+
+**KovaaKs.** The bot holds its keys for jumping and for crouching in turns (`AlterateJumpCrouchInput`, C-022), each for
+`ToggleUpDownMinTime` to `ToggleUpDownMaxTime`. It cannot jump, and crouching only changes its speed.
+
+**Aimbeast [read in the code].** Crouching there has a chance and no fixed times. But the timer of an event starts anew
+after each event, and `SPEED UP/DOWN` sets the speed to `MovementSpeed` times its power until the next one (C-066).
+
+**Conversion.** Two events: one sets the other speed after each time T, and one sets the own speed after each 2 T + 0.05
+s. At T only the first one comes. At 2 T both come, and the own speed wins because it comes later. A timer loses up to a
+frame each time that it starts anew, and the first one starts twice as often. The 0.05 s make up for that down to 60
+frames per second. The Aimbeast reader takes such a pair for the same change of speed.
+
+**Limits.** This needs a bot with one movement profile that crouches in turns without pauses, always for the same time
+of at least 1 s, that does not get lower, does not fly by itself, does not wait for a hit and does not stop by a timer.
+All others keep the mean speed. The own speed comes back 0.05 s later in each round, which the report says.
+
+**Counts.** 3 scenarios: the one above, Bipolar Centering 360 and Bipolar Centering 360 Easy. 4 others with lost
+crouching stay as they are.
+
+## C-082: Spawn points without a team
+
+**KovaaKs [read in the code of 3.9.10].** `FUN_1412bfe00` lets a character use a spawn point if the bit of its team is
+in the `TeamMask` of the point, or if the character has team 0. So nobody with a team appears at a point with the mask
+0. The reader took such a point for one that all use. In "33 - Smooth Thin Strafe Always Left s2ena order", the only one
+is 27 m above the player. The bot often appeared there, fell down next to the player, and stayed there.
+
+**Reader.** A point with the mask 0 is only for characters of team 0. If a bot or the player has no point then, the old
+rules apply: a bot takes those of other bots, or else those of the player.
+
+**Limits.** By the code, a character of team 0 can also appear at the points of the player. The converter leaves them out,
+because the player blocks the one at the own place.
+
+**Counts.** 42 of 1,888 scenarios have such a point. In 19 of them, a bot with a team used it, mostly in Spherical and
+Bipolar Centering.

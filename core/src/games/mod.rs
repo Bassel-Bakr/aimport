@@ -7,6 +7,7 @@ use crate::convert::Effort;
 use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
+use crate::scene::{Scene, Show};
 
 pub mod aimbeast;
 mod file_name;
@@ -23,6 +24,19 @@ pub type FindFile<'a> = &'a dyn Fn(&FileName) -> Option<Vec<u8>>;
 pub trait Game: Sync {
     /// Returns the name of the game.
     fn name(&self) -> &'static str;
+
+    /// Returns a short name of the game, for the names of converted scenarios.
+    fn short_name(&self) -> &'static str;
+
+    /// Returns the folders that have scenarios of the game, seen from the `steamapps` folder of a Steam
+    /// library. New ones belong into the first one.
+    fn scenario_folders(&self) -> &'static [&'static str];
+
+    /// Returns the folder for new files with one of the [`Self::part_extensions`], seen from the
+    /// [`Self::installed_folder`].
+    fn folder_of(&self, _: &str) -> Option<&'static str> {
+        None
+    }
 
     /// Returns the extension of its scenario files, without the dot.
     fn extension(&self) -> &'static str;
@@ -64,6 +78,16 @@ pub trait Game: Sync {
         name: &str,
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>>;
+
+    /// Reads a scenario like [`Self::read`], and plays it by the rules of the game for somebody who watches or
+    /// plays.
+    fn play(
+        &self,
+        file: &[u8],
+        name: &str,
+        find_file: FindFile,
+        show: Show,
+    ) -> Result<Scene, Box<dyn Error>>;
 
     /// Returns what [`Self::write`] has to find for a scenario. It remembers what was found before, so
     /// that is done only once for all scenarios.

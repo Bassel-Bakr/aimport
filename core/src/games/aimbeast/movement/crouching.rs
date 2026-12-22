@@ -9,6 +9,8 @@
 //! for a/(1 - p) at once and stands for a/p. The timer starts anew with each movement profile, and
 //! some bots change that quickly. So the new one is as short as it can be.
 
+use super::events::NewEvent;
+use super::read::Event;
 use super::waiting;
 use crate::games::aimbeast::bots::is_capsule;
 use crate::games::aimbeast::files::Profile;
@@ -40,6 +42,19 @@ const FEET: &str = "it also pulls up its feet when it crouches in the air";
 /// Reason for a bot that does not crouch in the game.
 const LOST: &str =
     "it does not crouch like this in Aimbeast, so it always has the mean of its speeds";
+
+/// Reason for a bot whose own speed comes back a little later in each round.
+const LATER: &str = "it changes back to its own speed 0.05 s later each time";
+
+/// Names of the event by which a timer changes the speed of a bot.
+const CHANGE: [&str; 2] = ["TIMER", "SPEED UP/DOWN"];
+
+/// Seconds by which the event that brings the own speed back comes later than the one before it, which its
+/// timer may delay by a frame twice as often.
+const DELAY: f64 = 0.05;
+
+/// Shortest time for which a bot can keep each of two speeds by events.
+const SHORTEST_TURN: f64 = 1.0;
 
 /// When a bot crouches with a movement profile in the game.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -115,17 +130,82 @@ fn possible(pattern: &Pattern, bot: &Bot) -> Option<(Crouching, f64)> {
     can_crouch.then_some((crouching, chance))
 }
 
+/// Returns how long a bot has each of two speeds, and the second one as a part of its own, if events can
+/// change between them (docs/porting-followup.md, C-081).
+fn turns(pattern: &Pattern, bot: &Bot) -> Option<(f64, f64)> {
+    let Crouching {
+        interval,
+        held,
+        speed,
+        height,
+    } = pattern.crouching?;
+    let is_even = interval.min == interval.max && interval.min >= SHORTEST_TURN;
+    let is_in_turns = matches!(held, Held::InTurns { pause } if pause.max == 0.0);
+    let is_free = bot.patterns.len() == 1
+        && bot.freeze.is_none()
+        && bot.character.movement.flight.is_none()
+        && !waiting::is_needed(bot);
+    (is_even && is_in_turns && is_free && height == 1.0).then_some((interval.min, speed))
+}
+
+/// Returns the events that change a bot between two speeds, if it needs some.
+pub(super) fn events(bot: &Bot) -> Vec<NewEvent> {
+    let mut patterns = bot.patterns.iter();
+    let Some((time, speed)) = patterns.find_map(|pattern| turns(&pattern.value, bot)) else {
+        return Vec::new();
+    };
+    let event = |(speed, time)| NewEvent {
+        names: CHANGE,
+        chance: 1.0,
+        power: Some(speed),
+        interval: Some(Range::new(time, time)),
+    };
+    [(speed, time), (1.0, 2.0 * time + DELAY)].map(event).into()
+}
+
+/// Takes such a pair of events out of a list, and returns how the bot changes its speed.
+pub(super) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
+    let pair = events.iter().filter(|event| event.does(CHANGE[1]));
+    let pair = pair.map(|event| {
+        let (time, power) = event.timed(CHANGE)?;
+        let is_sure = event.chance == 1.0 && time.min == time.max && power.min == power.max;
+        is_sure.then_some((time.min, power.min))
+    });
+    let mut pair = pair.collect::<Option<Vec<_>>>()?;
+    pair.sort_by(|(one, _), (other, _)| one.total_cmp(other));
+    let [(time, speed), (round, own)] = pair[..] else {
+        return None;
+    };
+    let is_round = (0.0..=2.0 * DELAY).contains(&(round - 2.0 * time));
+    if !is_round || own != 1.0 || speed < 0.0 {
+        return None;
+    }
+    events.retain(|event| !event.does(CHANGE[1]));
+    Some(Crouching {
+        interval: Range::new(time, time),
+        held: Held::InTurns {
+            pause: Range::default(),
+        },
+        speed,
+        height: 1.0,
+    })
+}
+
 /// Returns the part of its speed that a bot always has with a movement profile, because it does
 /// not crouch in the game as it should.
 pub(super) fn lasting_speed(pattern: &Pattern, bot: &Bot) -> f64 {
-    possible(pattern, bot).map_or(pattern.mean_speed(), |_| 1.0)
+    let is_right = possible(pattern, bot).is_some() || turns(pattern, bot).is_some();
+    if is_right { 1.0 } else { pattern.mean_speed() }
 }
 
-/// Returns the reason for a bot that does not crouch in the game with one of its patterns.
+/// Returns the reason for a bot that does not crouch in the game with one of its patterns, or not quite as
+/// it should.
 pub(super) fn loss(bot: &Bot) -> Option<&'static str> {
     let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+    let is_late = patterns.clone().any(|it| turns(it, bot).is_some());
     let is_lost = |it: &Pattern| it.crouching.is_some() && possible(it, bot).is_none();
-    patterns.any(is_lost).then_some(LOST)
+    let is_lost = patterns.any(is_lost);
+    is_lost.then_some(if is_late { LATER } else { LOST })
 }
 
 /// Returns the records of a movement profile for crouching, and adds what is lost. A bot goes on

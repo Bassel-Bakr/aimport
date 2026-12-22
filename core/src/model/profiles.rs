@@ -325,6 +325,9 @@ pub struct Bot {
     pub respawn_delay: Range,
     /// Radius around the other bots in which this one does not appear.
     pub free_radius: f64,
+    /// How far the sides of the box around the others are from their middle in which it does not appear, if that
+    /// is a box. The radius then reaches to the nearest side.
+    pub free_box: Option<[f64; 3]>,
     /// Whether the bot is no target and only helps the others, if there are any. It is on the
     /// player's side, or hits neither hurt it nor give points.
     pub is_helper: bool,
@@ -482,6 +485,9 @@ pub struct Pattern {
     pub forward: Option<Swing>,
     /// Movement up, then down. Only a flying bot has it.
     pub upward: Option<Swing>,
+    /// Half of its movement up and down that comes with the first half of its level one, if both are parts of
+    /// one movement along a slope. Then they always turn around together, also at a floor or a ceiling.
+    pub slope: Option<Half>,
     /// Where it first moves when it appears.
     pub first: First,
     /// Jumps, or the use of a jetpack.
@@ -584,6 +590,16 @@ pub enum Half {
     There,
     /// The opposite one.
     Back,
+}
+
+impl Half {
+    /// Returns the other direction.
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::There => Self::Back,
+            Self::Back => Self::There,
+        }
+    }
 }
 
 /// When a bot turns around because of a wall.

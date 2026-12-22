@@ -12,7 +12,7 @@ use crate::distances::{FRAME, FRAMES, SAMPLE, SPREAD, draw};
 use crate::heights::dice::Dice;
 use crate::heights::look::{Counts, Look, Scales};
 use crate::model::map::{Map, Obstacles, Outline};
-use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Swing, WallTurn};
+use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Start, Swing, WallTurn};
 use crate::model::space::Point;
 use crate::pushing::Pushers;
 use crate::walking::{
@@ -40,6 +40,12 @@ const PARTS: f64 = 7.0;
 
 /// Seconds at the start of a run in which a bot still gains its speed.
 const START: f64 = 1.0;
+
+/// Seconds after which it does not matter any more in which direction a bot began.
+const BEGIN: f64 = 2.0;
+
+/// Number of runs that show on which side a bot begins.
+const BEGINS: u64 = 16;
 
 /// Number of ways to one side from which their usual time is known.
 const ENOUGH: usize = 6;
@@ -82,7 +88,7 @@ impl Side {
     }
 
     /// Returns the side to which a bot moves by its keys, or will after a pause.
-    fn of(own: &Own) -> Self {
+    pub fn of(own: &Own) -> Self {
         if own.is_back { Self::Right } else { Self::Left }
     }
 
@@ -192,6 +198,27 @@ impl Walker {
         &self.sideways
     }
 
+    /// Tells whether a bot that begins in some direction to the sides is soon on the other side, because it
+    /// turns around while it is slow (docs/porting-followup.md, C-079).
+    pub fn begins_opposite(&self, start: Start) -> bool {
+        let with = self.begin(start, || Turning::both(self));
+        let without = self.begin(start, || Turning::pair(None, self.movement.speed));
+        let products = with.iter().zip(&without).map(|(one, other)| one * other);
+        products.sum::<f64>() < 0.0
+    }
+
+    /// Returns how far to its right it is on average at each frame of its start.
+    fn begin<R: Rule>(&self, start: Start, rules: impl Fn() -> [R; 2]) -> Vec<f64> {
+        let mut all = vec![0.0; (BEGIN / FRAME) as usize];
+        for run in 0..BEGINS {
+            let run = Run::new(self, &self.movement, &self.sideways, run, rules());
+            for (all, way) in all.iter_mut().zip(run.begin(start)) {
+                *all += way / BEGINS as f64;
+            }
+        }
+        all
+    }
+
     /// Returns its directions ahead and to the right at a place.
     fn front(&self, place: [f64; 2]) -> [[f64; 2]; 2] {
         self.view.unwrap_or_else(|| directions(self.player, place))
@@ -206,17 +233,17 @@ pub struct View<'a> {
     /// Where it moves by its keys, or will after a pause.
     pub side: Side,
     /// Its whole speed, with that up or down.
-    speed: f64,
+    pub speed: f64,
     /// How much its keys lead it away from the wall that it touches, if it does.
-    leads_away: Option<f64>,
+    pub leads_away: Option<f64>,
     /// Its body.
-    body: &'a Body,
+    pub body: &'a Body,
     /// Where its right is, or its back.
-    right: [f64; 2],
+    pub right: [f64; 2],
     /// Its radius.
-    radius: f64,
+    pub radius: f64,
     /// What is near.
-    near: &'a [&'a Outline],
+    pub near: &'a [&'a Outline],
 }
 
 impl View<'_> {
@@ -258,7 +285,7 @@ pub trait Rule {
 /// The rule of a bot that turns around some time after it was slow, or after it touched a wall to which
 /// its keys lead.
 #[derive(Debug)]
-struct Turning {
+pub struct Turning {
     /// When it does that, if it does.
     walls: Option<WallTurn>,
     /// Its highest speed.
@@ -270,11 +297,17 @@ struct Turning {
 }
 
 impl Turning {
-    /// Returns the rules of a bot. It only turns around by its own times ahead and back.
+    /// Returns the rules of a bot.
     fn both(walker: &Walker) -> [Self; 2] {
-        [walker.walls, None].map(|walls| Self {
+        Self::pair(walker.walls, walker.movement.speed)
+    }
+
+    /// Returns the rules of a bot with a highest speed. It only turns around by its own times ahead and
+    /// back.
+    pub fn pair(walls: Option<WallTurn>, speed: f64) -> [Self; 2] {
+        [walls, None].map(|walls| Self {
             walls,
-            speed: walker.movement.speed,
+            speed,
             grace: 0.0,
             pending: f64::INFINITY,
         })
@@ -598,14 +631,31 @@ impl<'a, R: Rule> Run<'a, R> {
                     places.push(dot(seen, way) as f32);
                 }
             }
-            self.collect();
-            if frame.is_multiple_of(PUSH) && !self.walker.pushers.is_empty() {
-                self.push = self.pushes();
-            }
-            self.pass(now);
+            self.advance(frame);
             tape.pass(&mut self.leg, now, self.sides.way(now));
-            self.step(now);
         }
+    }
+
+    /// Plays its start with a first direction to the sides. Returns how far to its right it is after each
+    /// frame, without an end.
+    fn begin(mut self, start: Start) -> impl Iterator<Item = f64> {
+        self.sides = Own::new(self.sides.swing, Some(start), &mut self.dice);
+        let from = self.body.place;
+        (0..).map(move |frame| {
+            self.advance(frame);
+            dot(moved(self.body.place, from, -1.0), self.view[1])
+        })
+    }
+
+    /// Plays the frame with a number.
+    fn advance(&mut self, frame: usize) {
+        let now = frame as f64 * FRAME;
+        self.collect();
+        if frame.is_multiple_of(PUSH) && !self.walker.pushers.is_empty() {
+            self.push = self.pushes();
+        }
+        self.pass(now);
+        self.step(now);
     }
 
     /// Returns the way from the player to the bot.
@@ -649,6 +699,7 @@ impl<'a, R: Rule> Run<'a, R> {
         end_time(&mut self.ahead, at_ends, now, &mut self.dice);
         let Walker { jumps, heights, .. } = self.walker;
         let lift = (!self.walker.pushers.is_empty()).then_some(self.push.z);
+        let rise = self.climb.speed;
         self.climb
             .step(self.movement, *jumps, lift, *heights, now, &mut self.dice);
         let [x, y] = self.body.speed;
@@ -657,7 +708,7 @@ impl<'a, R: Rule> Run<'a, R> {
         let view = |own: &Own, right, leads_away| View {
             now,
             side: Side::of(own),
-            speed: x.hypot(y).hypot(self.climb.speed),
+            speed: x.hypot(y).hypot(rise),
             leads_away,
             body: &self.body,
             right,
@@ -675,14 +726,8 @@ impl<'a, R: Rule> Run<'a, R> {
 
     /// Returns how much its keys lead it away from the wall that it touches, if it does. Those for ahead
     /// and back only count if it moves there by itself.
-    fn leads_away(&self, [front, right]: [[f64; 2]; 2]) -> Option<f64> {
-        let normal = self.body.touches?;
-        let ahead = match self.ahead.is_back {
-            _ if self.ahead.swing.is_none() => 0.0,
-            false => 1.0,
-            true => -1.0,
-        };
-        Some(Side::of(&self.sides).sign() * dot(right, normal) + ahead * dot(front, normal))
+    fn leads_away(&self, front: [[f64; 2]; 2]) -> Option<f64> {
+        leads_away(&self.body, [&self.sides, &self.ahead], front)
     }
 
     /// Moves it for a frame.
@@ -712,8 +757,24 @@ impl<'a, R: Rule> Run<'a, R> {
     }
 }
 
+/// Returns how much the keys of a body for the sides and for ahead and back lead it away from the wall that
+/// it touches, if it does.
+pub fn leads_away(
+    body: &Body,
+    [sides, ends]: [&Own; 2],
+    [front, right]: [[f64; 2]; 2],
+) -> Option<f64> {
+    let normal = body.touches?;
+    let ahead = match ends.is_back {
+        _ if ends.swing.is_none() => 0.0,
+        false => 1.0,
+        true => -1.0,
+    };
+    Some(Side::of(sides).sign() * dot(right, normal) + ahead * dot(front, normal))
+}
+
 /// Turns a bot around if its own time is over, as far as its rule allows that.
-fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice) {
+pub fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice) {
     if now < own.until {
         return;
     }
@@ -723,7 +784,7 @@ fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice) {
 }
 
 /// Turns a bot around if its rule wants that for what it sees.
-fn obey<R: Rule>(own: &mut Own, rule: &mut R, view: &View, dice: &mut Dice) {
+pub fn obey<R: Rule>(own: &mut Own, rule: &mut R, view: &View, dice: &mut Dice) {
     let turn = rule.turn(view, dice);
     if let Some(side) = turn.filter(|_| R::DURING_PAUSES || view.now >= own.rests) {
         let is_back = side == Side::Right;
@@ -734,7 +795,7 @@ fn obey<R: Rule>(own: &mut Own, rule: &mut R, view: &View, dice: &mut Dice) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::profiles::Held;
+    use crate::model::profiles::{Half, Held};
 
     /// Returns a time that is always the same.
     fn always(time: f64) -> Range {
@@ -800,6 +861,53 @@ mod tests {
         }
     }
 
+    /// A bot that is slow for long at its start turns around there. It is on the other side then, unless its
+    /// own time brings it back at once.
+    #[test]
+    fn slow_bots_begin_on_the_other_side() {
+        for (acceleration, back, is_opposite) in [
+            (4000.0, 50.0, true),
+            (4000.0, 0.01, false),
+            (100_000.0, 50.0, true),
+        ] {
+            for half in [Half::There, Half::Back] {
+                let start = Start {
+                    half,
+                    returns: true,
+                };
+                let mut bot = walker(50.0, at(Some(0.5)));
+                bot.movement.acceleration = acceleration;
+                match half {
+                    Half::There => bot.sideways.back = always(back),
+                    Half::Back => bot.sideways.there = always(back),
+                }
+                assert_eq!(
+                    bot.begins_opposite(start),
+                    is_opposite,
+                    "{acceleration} {back}"
+                );
+                bot.walls = Some(at(None));
+                assert!(!bot.begins_opposite(start));
+            }
+        }
+    }
+
+    /// A falling bot is slow at its start too, although it falls fast soon.
+    #[test]
+    fn falling_bots_are_slow_at_their_start() {
+        let mut bot = walker(50.0, at(Some(0.01)));
+        bot.height = 5000.0;
+        bot.heights[0] = -5000.0;
+        bot.movement.gravity = 3.0;
+        bot.movement.air_control = 1.0;
+        bot.movement.acceleration = 6000.0;
+        let start = Start {
+            half: Half::Back,
+            returns: true,
+        };
+        assert!(bot.begins_opposite(start));
+    }
+
     /// A bot that counts as slow below its whole speed often turns around in the open.
     #[test]
     fn bots_at_their_whole_speed_turn_around() {
@@ -813,6 +921,7 @@ mod tests {
         let mut bot = walker(50.0, at(Some(0.5)));
         let usual = real_time(&bot);
         bot.movement.jump_speed = 1200.0;
+        bot.movement.air_control = 1.0;
         bot.movement.keeps_jumping = true;
         bot.heights[1] = OPEN;
         bot.jumps = Some(Jumps {

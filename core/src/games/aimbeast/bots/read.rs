@@ -59,6 +59,8 @@ pub(in crate::games::aimbeast) struct Rules {
     pub delay: Range,
     /// Radius around each bot in which no other one appears.
     pub free_radius: f64,
+    /// The same for a box around each bot, as how far its sides are from the middle.
+    pub free_box: Option<[f64; 3]>,
     /// How strongly hits push a bot whose target appears at the height of its body, and any
     /// other bot.
     pub knockback: [f64; 2],
@@ -198,6 +200,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         blocks: profile.flag("EnableBotCollisions?"),
         respawn_delay: rules.delay,
         free_radius: rules.free_radius,
+        free_box: rules.free_box,
         is_helper: false,
         pushes: Vec::new(),
         boost: moves.boost,

@@ -30,6 +30,7 @@ mod floors;
 mod jumps;
 mod lives;
 mod lost;
+mod playing;
 mod reactions;
 mod read;
 mod restarts;
@@ -42,6 +43,7 @@ mod walls;
 pub(super) use boosts::losses as boost_losses;
 pub(super) use distances::NewDistance;
 pub(super) use fading::apply as apply_fading_points;
+pub(super) use playing::play;
 pub(super) use read::read;
 pub(super) use timers::losses as freeze_losses;
 pub(super) use waiting::early_moves;
@@ -74,6 +76,10 @@ const ONE_SPEED: &str =
 /// Reason for a bot that only starts its first life in the same direction each time.
 const FIRST_LIFE: &str =
     "the direction in which its first life begins is random instead of always the same";
+
+/// What happens to a bot that turns around at its start.
+const AT_ONCE: &str = "it begins in the direction that it took after a short way in the other one, where it \
+                       turned around because it was still slow";
 
 /// Weight of left and right if the first direction ahead or back is known. The game divides the weights
 /// of ahead and back by the sum of all four, and those of left and right only by their own.
@@ -180,6 +186,7 @@ pub(super) fn write(
         records.extend(jumps);
     }
     reasons.extend(crouching::loss(bot));
+    events.extend(crouching::events(bot));
     let flights = waiting::flights(bot, can_hurt, events.len());
     let is_early = flights.is_empty();
     events.extend(waiting::events(bot, can_hurt, is_slowed));
@@ -220,9 +227,9 @@ pub(super) fn write(
         let [profile, weight, has_time, min, max] = slot;
         let mut reasons = turns.losses(index, &pattern.value);
         let sideways = turns.sideways(index, &pattern.value);
-        let first = start(&pattern.value, can_die);
-        if speed > 0.0 && first != pattern.value.first {
-            reasons.push(FIRST_LIFE);
+        let first = turns.first(index, start(&pattern.value, can_die));
+        if speed > 0.0 {
+            reasons.extend(start_losses(&pattern.value, first));
         }
         reasons.extend((is_risky(first) && !is_fresh).then_some(restarts::OTHER_WAY));
         let mut changes = pattern_records(&pattern.value, sideways, first);
@@ -256,7 +263,8 @@ pub(super) fn write(
              direction",
         );
     }
-    reasons.extend(is_flying.then_some(BEFORE_FLOORS));
+    let turns_itself = main.slope.is_some() && main.walls.is_some();
+    reasons.extend((is_flying && !turns_itself).then_some(BEFORE_FLOORS));
     records.extend(turns.records(keeping.is_some() || is_flying));
     reasons.extend(turns.losses_of_speed());
     let in_order = several && bot.patterns_in_order;
@@ -533,6 +541,24 @@ fn start(pattern: &Pattern, can_die: bool) -> First {
         forward: pattern.first.forward.filter(is_kept),
         upward: pattern.first.upward.filter(is_kept),
     }
+}
+
+/// Returns what is different about the first directions of a bot, if it gets some.
+fn start_losses(pattern: &Pattern, first: First) -> Vec<&'static str> {
+    let old = pattern.first;
+    let is_lost = [
+        (old.sideways, first.sideways),
+        (old.forward, first.forward),
+        (old.upward, first.upward),
+    ]
+    .iter()
+    .any(|(old, new)| old.is_some() && new.is_none());
+    let is_turned = first.sideways.is_some() && first.sideways != old.sideways;
+    let found = [(is_lost, FIRST_LIFE), (is_turned, AT_ONCE)];
+    let found = found.into_iter();
+    found
+        .filter_map(|(is_so, reason)| is_so.then_some(reason))
+        .collect()
 }
 
 /// Returns the weights of the two directions of a movement, if there is one. They only count for the

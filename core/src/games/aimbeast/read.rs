@@ -227,6 +227,7 @@ impl Source<'_> {
             only_headshots: scenario.points.only_headshots.value,
             delay: self.spawn_delay(),
             free_radius: self.free_radius(),
+            free_box: self.free_box(),
             knockback,
             slows,
             blocked: Rule::read(self.settings.text(BLOCKED)),
@@ -483,6 +484,14 @@ impl Source<'_> {
         }
     }
 
+    /// Returns how far a spawn point must be from every bot in one of the three directions to be used, if the
+    /// blocked area is a box.
+    fn free_box(&self) -> Option<[f64; 3]> {
+        let is_box = self.blocks_a_box()
+            && !matches!(self.blocking(), Blocking::Occupied | Blocking::Nothing);
+        is_box.then(|| self.sides().map(|side| side + MARKER))
+    }
+
     /// Tells whether the blocked area around a bot is a box.
     fn blocks_a_box(&self) -> bool {
         self.settings.number("SpawnOverlapProtectionShape") == Some(1.0)
@@ -490,12 +499,16 @@ impl Source<'_> {
 
     /// Returns the distance from the middle of the blocked box to its nearest side.
     fn narrowest_side(&self) -> f64 {
+        self.sides().into_iter().fold(f64::INFINITY, f64::min)
+    }
+
+    /// Returns the distances from the middle of the blocked box to its sides.
+    fn sides(&self) -> [f64; 3] {
         let Some(Value::Vector(sides)) = self.value("SpawnOverlapProtectionBoxScale") else {
-            return 0.0;
+            return [0.0; 3];
         };
-        let sides = sides.iter().map(|side| f64::from(*side));
-        let usable = sides.map(|side| if side.is_finite() { side.abs() } else { 0.0 });
-        usable.reduce(f64::min).unwrap_or_default()
+        let sides = sides.map(f64::from);
+        sides.map(|side| if side.is_finite() { side.abs() } else { 0.0 })
     }
 
     /// Says how the blocked spawn points differ from those that are near a bot at

@@ -12,6 +12,9 @@ use crate::model::map::{GRAVITY, Outline};
 use crate::model::profiles::{Half, Held, Jumps, Movement, Range, Start, Swing};
 use crate::model::space::{Point, Rotation};
 
+/// Centimetres that are nothing but a rounding error.
+const EDGE: f64 = 1e-6;
+
 /// How far a bot moves until what is near it is collected again.
 pub const STRIDE: f64 = 300.0;
 
@@ -56,6 +59,13 @@ impl Own {
         self.until = self.rests + draw(time_of(&swing, is_back), dice);
     }
 
+    /// Goes with another movement, whose first half comes with one of its own halves.
+    pub fn join(&mut self, other: &Self, half: Half) {
+        self.is_back = other.is_back != (half == Half::Back);
+        self.rests = other.rests;
+        self.until = other.until;
+    }
+
     /// Turns around if it is time for that.
     pub fn pass(&mut self, now: f64, dice: &mut Dice) {
         if now >= self.until {
@@ -96,7 +106,7 @@ pub struct Climb {
     /// When it last jumped.
     jumped: f64,
     /// Its own movement up and down.
-    upward: Own,
+    pub upward: Own,
 }
 
 impl Climb {
@@ -146,6 +156,12 @@ impl Climb {
         }
     }
 
+    /// Tells whether a floor or a ceiling stops its own way up or down.
+    pub fn is_stopped(&self, [low, high]: [f64; 2], now: f64) -> bool {
+        let way = self.upward.way(now);
+        (way > 0.0 && self.height >= high) || (way < 0.0 && self.height <= low)
+    }
+
     /// Changes its speed while it flies.
     fn fly(&mut self, movement: &Movement, now: f64, dice: &mut Dice) {
         let Some(flight) = movement.flight else {
@@ -160,6 +176,13 @@ impl Climb {
         };
         let step = gain.abs() * FRAME;
         self.speed += (way * most - self.speed).clamp(-step, step);
+    }
+
+    /// Lets a player hold the jump key or not.
+    pub fn hold(&mut self, movement: &Movement, is_held: bool, now: f64) {
+        let is_pressed = is_held && !self.is_held;
+        self.is_held = is_held;
+        self.jump(movement, is_pressed, now);
     }
 
     /// Lets it decide about its jump key, and tells whether it presses the key now.
@@ -401,8 +424,12 @@ impl Body {
         for outline in near.iter().chain(near) {
             let (far, normal) = distance(outline.borrow(), self.place);
             self.free = self.free.min((far - radius).max(0.0));
-            let into = dot(self.speed, normal);
             if far < radius {
+                let (far, normal) = round_corner(outline.borrow(), self.place, (far, normal));
+                let into = dot(self.speed, normal);
+                if far >= radius {
+                    continue;
+                }
                 self.place = moved(self.place, normal, radius - far);
                 if into < 0.0 {
                     self.speed = match mirrored {
@@ -435,6 +462,28 @@ pub fn distance(outline: &Outline, point: [f64; 2]) -> (f64, [f64; 2]) {
     let far = sides.map(|(normal, distance)| (dot(point, *normal) - distance, *normal));
     let farthest = |one: (f64, _), other: (f64, _)| if other.0 > one.0 { other } else { one };
     far.fold((f64::NEG_INFINITY, [0.0; 2]), farthest)
+}
+
+/// Returns how far a point is from an outline, and the direction away from it, if it is that far from the line
+/// of its farthest side. Next to a corner, the corner is nearer than any side. So a body can slide along a wall
+/// that has several parts.
+fn round_corner(
+    outline: &Outline,
+    point: [f64; 2],
+    (far, normal): (f64, [f64; 2]),
+) -> (f64, [f64; 2]) {
+    let foot = moved(point, normal, -far);
+    let (beyond, other) = distance(outline, foot);
+    let turn = dot(normal, other);
+    let along = moved(other, normal, -turn);
+    let length = dot(along, along);
+    if far <= 0.0 || beyond <= EDGE || length <= EDGE {
+        return (far, normal);
+    }
+    let corner = moved(foot, along, -beyond / length);
+    let way = moved(point, corner, -1.0);
+    let far = way[0].hypot(way[1]);
+    (far, way.map(|part| part / far))
 }
 
 /// Returns how far an outline is from a point in a direction. It is infinite if the way misses it.
@@ -509,6 +558,37 @@ mod tests {
         assert!(close(after_hit(true, false), [0.0, 600.0]));
         assert!(close(after_hit(false, false), [300.0, 300.0]));
         assert!(close(after_hit(true, true), [300.0, 300.0]));
+    }
+
+    /// A body slides along a wall of two parts, over the edge between them, and around its last corner.
+    #[test]
+    fn bodies_slide_over_edges() {
+        let part = |low: f64, high: f64| -> Outline {
+            vec![
+                ([0.0, 1.0], 0.0),
+                ([0.0, -1.0], 100.0),
+                ([-1.0, 0.0], -low),
+                ([1.0, 0.0], high),
+            ]
+        };
+        let near = [part(200.0, 400.0), part(0.0, 200.0)];
+        let mut body = Body::new([100.5, 20.0]);
+        body.speed[0] = 600.0;
+        let mut lowest = f64::INFINITY;
+        for _ in 0..40 {
+            body.speed[1] = -60.0;
+            body.slide(Walls {
+                near: &near,
+                radius: 20.0,
+                reach: 0.0,
+            });
+            if body.place[0] <= 400.0 {
+                lowest = lowest.min(body.place[1]);
+            }
+        }
+        assert!((body.place[0] - 500.5).abs() < 1.0, "{:?}", body.place);
+        assert!((lowest - 20.0).abs() < 0.01, "{lowest}");
+        assert!(body.place[1] < 20.0, "{:?}", body.place);
     }
 
     /// A ceiling throws a bot down at once if it bounces, and only stops any other.

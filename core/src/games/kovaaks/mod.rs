@@ -5,8 +5,12 @@ use std::error::Error;
 use super::{FindFile, Game, NewScenario};
 use crate::convert::Effort;
 use crate::model::Scenario;
+use crate::model::profiles::{Bot, Pattern};
 use crate::problem::Problem;
 use crate::report::Report;
+use crate::scene::{self, Scene, Show};
+use crate::walls::Turning;
+use crate::zones::actor::{Height, Manner};
 
 use format::{Document, Line, Map, decode_text};
 
@@ -60,6 +64,19 @@ impl Game for Kovaaks {
         "KovaaKs"
     }
 
+    /// Returns the short name.
+    fn short_name(&self) -> &'static str {
+        "Kov"
+    }
+
+    /// Returns the folder with the own scenarios of the user, and the one of the workshop.
+    fn scenario_folders(&self) -> &'static [&'static str] {
+        &[
+            "common/FPSAimTrainer/FPSAimTrainer/Saved/SaveGames/Scenarios",
+            "workshop/content/824270",
+        ]
+    }
+
     /// Returns the extension of scenario files.
     fn extension(&self) -> &'static str {
         "sce"
@@ -102,6 +119,24 @@ impl Game for Kovaaks {
         Ok(read::read(&Document::parse(&text)?, name)?)
     }
 
+    /// Plays a scenario in which walls turn a bot around after they have stopped it.
+    fn play(
+        &self,
+        file: &[u8],
+        name: &str,
+        find_file: FindFile,
+        show: Show,
+    ) -> Result<Scene, Box<dyn Error>> {
+        let (scenario, _) = self.read(file, name, find_file)?;
+        Ok(scene::perform(&scenario, show, |bot, pattern| {
+            let walls = pattern.and_then(|pattern| pattern.walls);
+            Manner {
+                turns: Turning::pair(walls, whole_speed(bot, pattern)),
+                height: Height::Stopped,
+            }
+        }))
+    }
+
     /// Writes one file with the settings, the profiles and the map. There is nothing to search for.
     fn write(
         &self,
@@ -114,6 +149,17 @@ impl Game for Kovaaks {
             parts: Vec::new(),
         })
     }
+}
+
+/// Returns the speed of a bot in its own directions, which is split into two parts if they lead along a slope.
+fn whole_speed(bot: &Bot, pattern: Option<&Pattern>) -> f64 {
+    let movement = &bot.character.movement;
+    let flight = movement
+        .flight
+        .filter(|_| pattern.is_some_and(|it| it.slope.is_some()));
+    movement
+        .speed
+        .hypot(flight.map_or(0.0, |flight| flight.up_speed))
 }
 
 /// Describes one line, or returns nothing if it is blank.

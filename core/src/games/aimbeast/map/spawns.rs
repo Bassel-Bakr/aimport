@@ -837,6 +837,7 @@ pub(super) mod tests {
             blocks: false,
             respawn_delay: Range::default(),
             free_radius: 0.0,
+            free_box: None,
             is_helper: false,
             pushes: Vec::new(),
             boost: None,

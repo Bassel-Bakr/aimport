@@ -487,8 +487,9 @@ Nobody sees `Hurt`, `JumpPad` and `Teleporter`. Their box is 100 uu times the sc
 with a version before `1.0.0`, `location` is the middle of the box: the game's loader (`0x1412b7300`) moves these
 three objects by half a box. It changes no other object.
 
-`TeamMask` bitmask semantics and `Path` grammar are partially inferred (values `T0,B180`, waypoint
-name lists). `LoopingPath=true` in 202 of 61549 SpawnPoints; `TeamMask` values 2 (59861), 1 (1633),
+`TeamMask` has a bit for each team, of which team 1 is the lowest. A character appears only at points with the bit of
+its team, and one of team 0 at any [read in the code of 3.9.10, `FUN_1412bfe00`]. So a point with 0 is only for team 0.
+The `Path` grammar is partially inferred (values `T0,B180`, waypoint name lists). `LoopingPath=true` in 202 of 61549 SpawnPoints; `TeamMask` values 2 (59861), 1 (1633),
 0 (39), 63 (12), 4 (4).
 
 ---

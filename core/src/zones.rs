@@ -5,6 +5,9 @@
 //! it dies, and how fast it is when a zone has thrown it. All chance comes from fixed seeds, so everything
 //! here gives the same result each time and on each computer.
 
+pub mod actor;
+pub mod hero;
+
 use std::collections::BTreeMap;
 
 use crate::distances::{FRAME, SPREAD, draw};
@@ -94,22 +97,7 @@ impl Fate {
         map: &Map,
         obstacles: &Obstacles,
     ) -> Option<Self> {
-        let ahead = spawn.position + spawn.rotation.apply(Point::new(STRIDE, 0.0, 0.0));
-        let traveler = Traveler {
-            character,
-            patterns: &[],
-            pattern_time: Range::default(),
-            starts: vec![Area {
-                position: spawn.position,
-                ..Area::default()
-            }],
-            player: [ahead.x, ahead.y],
-            is_player: true,
-            keeps_view: false,
-            map,
-            obstacles,
-        };
-        traveler.play()
+        Traveler::of_player(character, spawn, map, obstacles).play()
     }
 
     /// Returns for how long it lives if zones kill it in at least half of the runs. A run in which it
@@ -151,7 +139,31 @@ struct Traveler<'a> {
     obstacles: &'a Obstacles,
 }
 
-impl Traveler<'_> {
+impl<'a> Traveler<'a> {
+    /// Returns a player who appears at a point and looks ahead.
+    fn of_player(
+        character: &'a Character,
+        spawn: &Spawn,
+        map: &'a Map,
+        obstacles: &'a Obstacles,
+    ) -> Self {
+        let ahead = spawn.position + spawn.rotation.apply(Point::new(STRIDE, 0.0, 0.0));
+        Self {
+            character,
+            patterns: &[],
+            pattern_time: Range::default(),
+            starts: vec![Area {
+                position: spawn.position,
+                ..Area::default()
+            }],
+            player: [ahead.x, ahead.y],
+            is_player: true,
+            keeps_view: false,
+            map,
+            obstacles,
+        }
+    }
+
     /// Plays all runs.
     fn play(&self) -> Option<Fate> {
         if self.map.zones.is_empty() || self.starts.is_empty() {
@@ -471,7 +483,7 @@ impl<'a> Run<'a> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::heights::pushed::samples::sphere;
     use crate::model::map::{Shape, Solid, Spawn, SpawnGroup, Surface, Zone};
@@ -479,7 +491,7 @@ mod tests {
     use crate::model::space::Rotation;
 
     /// Returns a bot that moves to the player for 10 s, then back.
-    fn runner() -> Bot {
+    pub fn runner() -> Bot {
         let time = Range::new(10.0, 10.0);
         let mut bot = sphere();
         bot.character.invincible = false;
@@ -513,7 +525,7 @@ mod tests {
 
     /// Returns a map with a floor whose top is at 0, the bot at 50 cm above it, the player 3000 cm before
     /// it, and zones of which each is a cube of 200 cm.
-    fn map(zones: &[(Point, Effect)]) -> Map {
+    pub fn map(zones: &[(Point, Effect)]) -> Map {
         let zones = zones.iter().map(|(position, effect)| Zone {
             position: *position,
             rotation: Rotation::default(),

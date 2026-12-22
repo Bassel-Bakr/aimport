@@ -131,6 +131,8 @@ struct Vertical {
     flight: Flight,
     /// When it flies up and down.
     swing: Swing,
+    /// In which of these directions it always begins, if in one.
+    first: Option<Start>,
 }
 
 /// Reads the movement of a bot with this body, and adds its directions, its flight, its jumps and
@@ -150,9 +152,15 @@ pub(in crate::games::aimbeast) fn read(
     };
     let mut events = events(bot);
     let waits = waiting::read(&mut events);
-    let hovers = waits && waiting::read_flight(&mut events);
+    let can_hover = waits || movement.speed == 0.0;
+    let hovers = can_hover && waiting::read_flight(&mut events);
+    let waits = waits || hovers;
+    let turns = crouching::read_turns(&mut events);
     speeds::read(&mut events, movement, caveats);
     let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
+    for pattern in &mut found.patterns {
+        pattern.value.crouching = pattern.value.crouching.or(turns);
+    }
     coupled::remove(&mut events, &found.patterns);
     let key = jumps::read_key(bot, &tries, &mut events, movement, caveats);
     let jets = key.or_else(|| jetpack(bot, movement, caveats));
@@ -194,6 +202,7 @@ pub(in crate::games::aimbeast) fn read(
     for (found, own_jumps) in found.patterns.iter_mut().zip(own_jumps) {
         let pattern = &mut found.value;
         pattern.upward = vertical.as_ref().map(|vertical| vertical.swing);
+        pattern.first.upward = vertical.as_ref().and_then(|vertical| vertical.first);
         pattern.jumps = jets.or(own_jumps);
         let swings = [pattern.sideways, pattern.forward, pattern.upward];
         if waits && swings.into_iter().flatten().count() > 1 {
@@ -761,7 +770,16 @@ fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
         }
     };
     let pause = bot.flag("FlyPauseSwap");
+    let half = match has_weight {
+        [true, false] => Some(Half::There),
+        [false, true] => Some(Half::Back),
+        _ => None,
+    };
     Vertical {
+        first: half.map(|half| Start {
+            half,
+            returns: true,
+        }),
         flight: Flight {
             up_speed,
             down_speed,
@@ -892,6 +910,7 @@ impl Event {
             way.times(1.0 / speed.max(1.0))
         });
         (speed > 0.0).then_some(Vertical {
+            first: None,
             flight: Flight {
                 up_speed: speed,
                 down_speed: speed,
@@ -921,6 +940,7 @@ impl Event {
         let time = Range::new(self.interval.min, self.interval.max / self.chance);
         let used = |reach: f64| if reach > 0.0 { time } else { Range::default() };
         Vertical {
+            first: None,
             flight: Flight {
                 up_speed: mean(up),
                 down_speed: mean(down),

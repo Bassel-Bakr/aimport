@@ -8,6 +8,7 @@ use crate::convert::Effort;
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};
 use crate::report::Report;
+use crate::scene::{Scene, Show};
 
 use format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
 use schema::{CLASSES, Class, SCENARIO};
@@ -54,6 +55,32 @@ impl Game for Aimbeast {
     /// Returns the name of the game.
     fn name(&self) -> &'static str {
         "Aimbeast"
+    }
+
+    /// Returns the short name.
+    fn short_name(&self) -> &'static str {
+        "Beast"
+    }
+
+    /// Returns the folder with the own scenarios of the user, and the one of the workshop.
+    fn scenario_folders(&self) -> &'static [&'static str] {
+        &[
+            "common/Aimbeast/Aimbeast/Trainer/Scenarios",
+            "workshop/content/1100990",
+        ]
+    }
+
+    /// Returns the folder for each kind of file.
+    fn folder_of(&self, extension: &str) -> Option<&'static str> {
+        match extension {
+            "bot" => Some("Bots"),
+            "lmp" => Some("Bots/LMP"),
+            "tds" => Some("Bots/TDS"),
+            "char" => Some("Characters"),
+            "map" => Some("Maps"),
+            "weap" => Some("Weapons"),
+            _ => None,
+        }
     }
 
     /// Returns the extension of scenario files.
@@ -127,6 +154,18 @@ impl Game for Aimbeast {
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
         Ok(read::read(&parse(file, &SCENARIO)?, name, find_file)?)
+    }
+
+    /// Plays a scenario in which bots turn around at walls that are close to them.
+    fn play(
+        &self,
+        file: &[u8],
+        name: &str,
+        find_file: FindFile,
+        show: Show,
+    ) -> Result<Scene, Box<dyn Error>> {
+        let (scenario, _) = self.read(file, name, find_file)?;
+        Ok(movement::play(&scenario, find_file, show))
     }
 
     /// Returns the searches for settings of jetpacks.

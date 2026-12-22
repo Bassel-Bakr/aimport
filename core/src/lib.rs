@@ -10,6 +10,8 @@ pub mod parallel;
 pub mod problem;
 mod pushing;
 pub mod report;
+pub mod scene;
+pub mod session;
 mod settings;
 mod tables;
 mod walking;

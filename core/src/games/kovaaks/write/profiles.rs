@@ -117,6 +117,7 @@ fn plain_bot(name: &str) -> Bot {
         blocks: false,
         respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
         free_radius: 0.0,
+        free_box: None,
         is_helper: false,
         pushes: Vec::new(),
         boost: None,

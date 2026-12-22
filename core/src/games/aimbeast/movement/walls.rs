@@ -21,7 +21,7 @@ use crate::games::aimbeast::files::Profile;
 use crate::games::aimbeast::format::Value;
 use crate::heights::dice::Dice;
 use crate::heights::memory::Memory;
-use crate::model::profiles::{Bot, Movement, Pattern, Range, Swing, WallTurn};
+use crate::model::profiles::{Bot, First, Movement, Pattern, Range, Start, Swing, WallTurn};
 use crate::parallel::in_parallel;
 use crate::walls::{Course, Room, Rule, Side, View, Walker};
 
@@ -155,6 +155,8 @@ pub(in crate::games::aimbeast) struct NewTurns {
     is_pushed: bool,
     /// How far it looks for walls if nothing better is found.
     range: f64,
+    /// Whether that one soon is on the other side than its first direction says, for each movement profile.
+    begins_opposite: Vec<bool>,
     /// The bot in its room, if something better than the formula can be found.
     target: Option<Target>,
 }
@@ -207,6 +209,14 @@ impl NewTurns {
         let gaits = gaits.map(|(strength, speed)| Gait::new(bot, strength, speed));
         let runs = RUNS[usize::from(effort == Effort::Thorough)];
         let walkers: Vec<_> = patterns.iter().map(walker).collect();
+        let pairs = patterns.iter().zip(&walkers);
+        let begins = pairs.map(|(pattern, walker)| {
+            let is_slow = pattern.walls.is_some_and(|walls| walls.speed.is_some());
+            let start = pattern.first.sideways.filter(|_| is_slow);
+            let found = walker.as_ref().zip(start);
+            found.is_some_and(|(walker, start)| walker.begins_opposite(start))
+        });
+        let begins_opposite = begins.collect();
         let target = walkers.iter().any(Option::is_some).then_some(Target {
             walkers,
             main,
@@ -221,6 +231,7 @@ impl NewTurns {
             is_thrown,
             is_pushed,
             range,
+            begins_opposite,
             target,
         }
     }
@@ -247,6 +258,7 @@ impl NewTurns {
             walls: self.walls,
             is_thrown: self.is_thrown,
             is_pushed: self.is_pushed,
+            begins_opposite: self.begins_opposite.clone(),
             settings,
         }
     }
@@ -261,6 +273,8 @@ pub(in crate::games::aimbeast) struct Turns {
     is_thrown: bool,
     /// Whether other bots push that one to the side.
     is_pushed: bool,
+    /// Whether that one soon is on the other side than its first direction says, for each movement profile.
+    begins_opposite: Vec<bool>,
     /// The settings for one that does it at the wall.
     settings: Settings,
 }
@@ -321,6 +335,22 @@ impl Turns {
     /// Returns the own movement of a movement profile to the sides.
     pub fn sideways(&self, index: usize, pattern: &Pattern) -> Option<Swing> {
         self.settings.sideways[index].or(pattern.sideways)
+    }
+
+    /// Returns the first directions of a movement profile that lead the bot to the same side.
+    pub fn first(&self, index: usize, first: First) -> First {
+        let is_opposite = self.begins_opposite[index];
+        let turned = |start: Start| Start {
+            half: start.half.opposite(),
+            ..start
+        };
+        First {
+            sideways: match first.sideways {
+                Some(start) if is_opposite => Some(turned(start)),
+                sideways => sideways,
+            },
+            ..first
+        }
     }
 
     /// Returns what is different for a movement profile.
@@ -515,7 +545,7 @@ fn choices(course: &Course, gaits: ops::Range<usize>, [sides, ends]: [&[f64]; 2]
 
 /// The rule of a bot in Aimbeast that turns around each time that a wall is close.
 #[derive(Debug)]
-struct Looking {
+pub(super) struct Looking {
     /// How close a wall has to be.
     range: f64,
     /// On which sides one is.
@@ -527,6 +557,13 @@ struct Looking {
 }
 
 impl Looking {
+    /// Returns the rules of a bot at its sides, and ahead and back.
+    pub fn pair(walls: Option<WallTurn>) -> [Self; 2] {
+        let gap = walls.map_or(0.0, |walls| walls.gap);
+        let ahead = walls.is_some_and(|walls| walls.ahead);
+        [gap, if ahead { gap } else { 0.0 }].map(Self::new)
+    }
+
     /// Returns the rule for a range.
     fn new(range: f64) -> Self {
         Self {

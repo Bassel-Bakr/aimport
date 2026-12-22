@@ -47,6 +47,10 @@ const ENDLESS: f64 = 100.0;
 /// Reason for a profile that the file does not have.
 const MISSING: &str = "the file has no profile with this name, so a plain one is used";
 
+/// Reason for the bots of several rotations.
+const ONE_ORDER: &str =
+    "the bots of all slots follow each other in one order, which differs if some live longer";
+
 /// Reason for a player with the inverted rule for what is in view.
 const INVERTED: &str = "new bots appear anywhere, not only where the player looks if possible";
 
@@ -391,6 +395,7 @@ impl<'a> Profiles<'a> {
         let mut bots = top.sourced(Bots::default(), &[key]);
         let named_by = bots.sources.clone();
         let mut groups = Vec::new();
+        let are_ordered = self.one_order(&slots).is_some();
         for slot in &slots {
             let (name, extension) = split_extension(slot, &["bot", "rot"]);
             let rotation = extension.eq_ignore_ascii_case("rot");
@@ -407,7 +412,7 @@ impl<'a> Profiles<'a> {
                     }
                     bots = bots.with(&rotation);
                     bots.value.order = Order::Random;
-                    if rotation.value.order == Order::InTurn {
+                    if rotation.value.order == Order::InTurn && !are_ordered {
                         bots = bots.caveat("bots of a rotation appear at random, not in turn");
                     }
                 }
@@ -417,6 +422,11 @@ impl<'a> Profiles<'a> {
         }
         if bots.value.kinds.is_empty() {
             return Err(MissingKey(key));
+        }
+        if let Some(kinds) = self.one_order(&slots) {
+            bots.value.kinds = kinds;
+            bots.value.order = Order::InTurn;
+            bots = bots.caveat(ONE_ORDER);
         }
         let names: Vec<_> = bots
             .value
@@ -448,6 +458,22 @@ impl<'a> Profiles<'a> {
         let group = |name: &String| self.find(&BOT, name, &[]).value.signed("SpawnGroup") as i32;
         let groups = names.iter().map(group).collect::<Vec<_>>();
         names.into_iter().zip(groups).collect()
+    }
+
+    /// Returns the bots of several slots in the order in which they appear, as long as all of them live equally
+    /// long. This needs a rotation in each slot, and all of the same length without any chance.
+    fn one_order(&self, slots: &[&str]) -> Option<Vec<BotKind>> {
+        let turns = slots.iter().map(|slot| {
+            let (name, extension) = split_extension(slot, &["bot", "rot"]);
+            let is_rotation = extension.eq_ignore_ascii_case("rot");
+            let found = is_rotation.then(|| self.rotation(name)).flatten()?.value;
+            (found.order == Order::InTurn).then_some(found.kinds)
+        });
+        let turns: Vec<_> = turns.collect::<Option<_>>()?;
+        let count = turns.first()?.len();
+        let is_even = slots.len() > 1 && turns.iter().all(|kinds| kinds.len() == count);
+        let order = (0..count).flat_map(|turn| turns.iter().map(move |kinds| kinds[turn].clone()));
+        is_even.then(|| order.collect())
     }
 
     /// Reads the bots of a rotation, with weights that add up to 1. They only
@@ -519,6 +545,7 @@ impl<'a> Profiles<'a> {
             blocks: !body.value.flag("DisableCharacterCollision"),
             respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
             free_radius: free_radius(&body.value),
+            free_box: None,
             is_helper: is_mate || (!scores && invincible.value),
             pushes: self.pushes(profile, &body.value),
             boost: None,
@@ -1156,6 +1183,7 @@ fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> 
             ["ForwardTimeMult", "BackTimeMult"],
         ),
         upward: movement.flight.and_then(|_| upward(profile)),
+        slope: None,
         first: first(profile),
         jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
         crouching: None,

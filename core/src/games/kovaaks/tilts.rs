@@ -158,6 +158,7 @@ fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
             caveats.extend(start.is_none().then_some(MIRRORED));
         }
         pattern.value.upward = Some(if rise > 0.0 { own } else { swapped(own) });
+        pattern.value.slope = slope(&pattern.value, axis, rise);
         pattern.value.first.upward = start.map(|start| Start {
             half: if rise > 0.0 {
                 start.half
@@ -169,6 +170,14 @@ fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
     }
     caveats.dedup();
     caveats
+}
+
+/// Returns the half of the way up and down that comes with the first half of the other part. A bot that only
+/// moves up and down needs none if walls would not turn it around.
+fn slope(pattern: &Pattern, axis: Axis, rise: f64) -> Option<Half> {
+    let turns = axis == Axis::Sideways || pattern.walls.is_some_and(|walls| walls.ahead);
+    let half = if rise > 0.0 { Half::There } else { Half::Back };
+    (turns || pattern.has_direction()).then_some(half)
 }
 
 /// Returns a movement whose halves change places.
@@ -246,6 +255,7 @@ mod tests {
             assert_eq!(pattern.sideways.is_some(), level > 0.0);
             let half = pattern.first.upward.expect("it is known").half;
             assert_eq!(half == Half::There, right.z > 0.0, "{roll}");
+            assert_eq!(pattern.slope, Some(other(half)), "{roll}");
             let [_, now, up] = areas[0].rotation.axes();
             assert!((up.z - 1.0).abs() < 1e-9);
             assert!(
