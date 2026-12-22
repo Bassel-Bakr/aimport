@@ -3331,8 +3331,8 @@ those of the sides do (C-040).
 **Why it matters.** 268 bots in 190 KovaaKs scenarios fly up and down. In 162 of them, the times end within a minute, and
 until 2026-12-22 these bots chose their direction at random each time.
 
-**Limits.** The movement check (C-072) could not see it, because the reader for Aimbeast takes both directions in turns
-whatever the switch says.
+**Limits.** The movement check (C-072) could not see it, because the reader for Aimbeast took both directions in turns
+whatever the switch says. It reads the switch since C-077.
 
 ## C-076: Floors and ceilings for flying bots
 
@@ -3355,3 +3355,31 @@ from the places where the bot appears to the floor and the ceiling of the map.
 **How it was found.** `scripts/switch_graph.py` lists for each setting of a bot which other settings have to be on
 before it counts. Of the 359 settings that the game loads, the converter does not know 137. Most of them depend on
 a switch that is off in new files.
+
+## C-077: Switches of Aimbeast bots that the reader ignored
+
+Found with the list of C-076, in the 38 installed bots of Aimbeast that have these switches.
+
+**Turns at profile changes [confirmed]** (`AB_M_BOT.txt` L6460-6464, L2559, L2256). At each change of the movement profile,
+`ChooseOppositeDirectionOnSwapLR?` makes the next direction to the side the opposite one, also if the profile does
+not have `AvoidRepeatingDodgeDirections`. The choice of the next direction ends that. `ChooseOppositeDirectionOnSwapFB?` does
+the same ahead and back. With `FinishDodgeBeforeSwap?`, the time of the current direction goes on. So if the profile
+changes at least once in the shortest time of a direction, the bot always takes both in turns. 5 bots have the
+switch, all with a change each 0.1 s. For 4 of them, the report said that the directions are random.
+
+**Up and down [confirmed]** (L4213-4231). `FlyAvoidRepeatingDodgeDirections` with `FlyForcedUD?` lets the bot take up and
+down in turns, and then a weight of 0 only means that the first direction is the other one. The reader gave such a
+direction no time. Without the switch, the bot chooses at random each time, which is in the report now. 1 of the 2
+installed bots with such a flight does that.
+
+**Cooldown [confirmed]** (L7959-8024). With `EnableJoinDirectionsBelowCooldown`, a change that would come shortly after another
+one comes at once with it, not later. The report says which one it is.
+
+**Dashes [confirmed]** (L567-585). With `Override Movement Dir To Blink Dir?`, a bot goes on in the direction of its dash. KovaaKs has
+nothing like that, so it is in the report. 2 bots have it.
+
+**Without a loss.** `EnableLeapWallDetection?` only counts for a bot that leaps, and none of the 5 with it does.
+`FlyUpSpeedRandomize?` was read already.
+
+**Limits.** If the profile changes less often than the shortest time of a direction, only some turns are sure, and the
+report still calls the directions random. The first direction up or down is not read. Both installed bots choose it at random.

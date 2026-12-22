@@ -82,12 +82,20 @@ const CROSSING: &str = "it turns around by the time of the way between the ends 
 /// Reason for a bot that events move up and down.
 const BY_EVENTS: &str = "events move it up and down at random in Aimbeast, but here in turn";
 
+/// Reason for a bot that flies up and down by its own times, but not in turns.
+const RANDOM_FLIGHT: &str =
+    "it chooses between up and down at random in Aimbeast, but here it takes both in turn";
+
 /// Reason for a bot that does not stop at each change of its direction.
 const SOME_PAUSES: &str = "it only stops at some changes of its direction in Aimbeast, but here it always does for less time";
 
 /// Reason for a bot that waits with changes.
 const COOLDOWN: &str =
     "in Aimbeast, it changes a direction a bit later if it has just changed another one";
+
+/// Reason for a bot that brings changes forward.
+const JOINED: &str = "in Aimbeast, it changes a direction at once with another one if that would come \
+                      shortly after it";
 
 /// Reason for directions that are chosen at random.
 const RANDOM_DIRECTION: &str =
@@ -180,6 +188,7 @@ pub(in crate::games::aimbeast) fn read(
         caveats.for_each(|caveats| caveats.retain(|caveat| *caveat != RECORDED));
     }
     let waits = bot.flag("EnableMovement/FlyDodgeCooldown");
+    let joins = bot.flag("EnableJoinDirectionsBelowCooldown");
     let own_jumps = own_jumps.into_iter().chain([None]);
     for (found, own_jumps) in found.patterns.iter_mut().zip(own_jumps) {
         let pattern = &mut found.value;
@@ -187,7 +196,7 @@ pub(in crate::games::aimbeast) fn read(
         pattern.jumps = jets.or(own_jumps);
         let swings = [pattern.sideways, pattern.forward, pattern.upward];
         if waits && swings.into_iter().flatten().count() > 1 {
-            found.caveats.push(COOLDOWN);
+            found.caveats.push(if joins { JOINED } else { COOLDOWN });
         }
     }
     found
@@ -406,6 +415,40 @@ fn avoids_repeating(profile: &Profile) -> bool {
     (profile.is_plain() || profile.value(key).is_some()) && profile.flag(key)
 }
 
+/// Tells whether a bot takes two directions in turns with a movement profile. Then their weights only
+/// count for the first one.
+fn takes_turns(profile: &Profile, bot: &Profile, directions: [&str; 2], axis: &str) -> bool {
+    let times =
+        directions.map(|name| profile.range(&format!("{name}MinTime"), &format!("{name}MaxTime")));
+    profile.flag(&format!("Forced{axis}?"))
+        && (avoids_repeating(profile) || turns_at_swaps(bot, axis, times))
+}
+
+/// Tells whether a bot takes the opposite direction after each time because its movement profile changes
+/// at least once in it, and that asks for the opposite direction (docs/porting-followup.md, C-077).
+fn turns_at_swaps(bot: &Profile, axis: &str, times: [Range; 2]) -> bool {
+    let is_opposite = bot.flag(&format!("ChooseOppositeDirectionOnSwap{axis}?"));
+    let used = times.iter().filter(|time| time.max > 0.0);
+    let shortest = used.map(|time| time.min).fold(f64::INFINITY, f64::min);
+    is_opposite && finishes(bot) && longest_swap(bot).is_some_and(|time| time <= shortest)
+}
+
+/// Returns the longest time after which a bot changes its movement profile, if it does.
+fn longest_swap(bot: &Profile) -> Option<f64> {
+    let count = bot.number("MovementProfilesCount").round() as usize;
+    let swaps = count > 1 && bot.flag("SwapMovementProfiles?");
+    let shared = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax").max;
+    let slots = PROFILES.iter().take(count);
+    let times = slots.map(|&[_, _, has_time, min, max]| {
+        if bot.flag(has_time) {
+            bot.range(min, max).max
+        } else {
+            shared
+        }
+    });
+    times.reduce(f64::max).filter(|_| swaps)
+}
+
 /// Lets a bot move from one end of its distance to the other and back, which it
 /// does as soon as it left its distance once
 /// (docs/porting-open-questions.md, question 6).
@@ -437,9 +480,9 @@ fn cross(
 fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern> {
     let mut caveats = profile.losses(PATTERN_LOSSES);
     let has_weight = |direction: &str| profile.number(&format!("{direction}Weight")) > 0.0;
-    let is_sure = |forced: &str| profile.flag(forced) && avoids_repeating(profile);
-    let mut swing = |there: &str, back: &str, forced: &str, pause: [&str; 3]| {
-        let is_sure = is_sure(forced);
+    let sure_sides = takes_turns(profile, bot, ["Left", "Right"], "LR");
+    let sure_ends = takes_turns(profile, bot, ["Forward", "Back"], "FB");
+    let mut swing = |there: &str, back: &str, is_sure: bool, pause: [&str; 3]| {
         let takes_both = is_sure && (has_weight(there) || has_weight(back));
         let time = |direction: &str| {
             let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
@@ -466,15 +509,15 @@ fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern>
             pause,
         })
     };
-    let sideways = swing("Left", "Right", "ForcedLR?", PAUSES[0]);
-    let forward = swing("Forward", "Back", "ForcedFB?", PAUSES[1]);
+    let sideways = swing("Left", "Right", sure_sides, PAUSES[0]);
+    let forward = swing("Forward", "Back", sure_ends, PAUSES[1]);
     let crouching = crouching::read(profile, bot, hitbox);
     caveats.extend(crouching::caveat(crouching));
     let weights = |directions: [&str; 2]| {
         directions.map(|direction| profile.number(&format!("{direction}Weight")).max(0.0))
     };
     let [sides, ends] = [["Left", "Right"], ["Forward", "Back"]].map(weights);
-    let start = |[there, back]: [f64; 2], others: f64, forced: &str| {
+    let start = |[there, back]: [f64; 2], others: f64, is_sure: bool| {
         let all = there + back + others;
         let is_first = |weight: f64| weight > SURE * all;
         let half = match [there, back].map(is_first) {
@@ -483,11 +526,11 @@ fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern>
             _ => return None,
         };
         let returns = true;
-        is_sure(forced).then_some(Start { half, returns })
+        is_sure.then_some(Start { half, returns })
     };
     let first = First {
-        sideways: start(sides, 0.0, "ForcedLR?"),
-        forward: start(ends, sides[0] + sides[1], "ForcedFB?"),
+        sideways: start(sides, 0.0, sure_sides),
+        forward: start(ends, sides[0] + sides[1], sure_ends),
         upward: None,
     };
     let pattern = Pattern {
@@ -664,7 +707,7 @@ fn vertical(
     caveats: &mut Vec<&'static str>,
 ) -> Option<Vertical> {
     let has_times = bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)");
-    let mut found = has_times.then(|| flown(bot));
+    let mut found = has_times.then(|| flown(bot, caveats));
     for event in events {
         let vertical = event.vertical(bot, movement);
         if found.is_none() && vertical.is_some() {
@@ -684,10 +727,15 @@ fn vertical(
 }
 
 /// Reads the flight of a bot that has its own times for it. Its accelerations may depend on its
-/// speeds.
-fn flown(bot: &Profile) -> Vertical {
+/// speeds. If it takes up and down in turns, the weights only count for the first direction
+/// (docs/porting-followup.md, C-077).
+fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
+    let in_turns = bot.flag("FlyAvoidRepeatingDodgeDirections") && bot.flag("FlyForcedUD?");
+    let has_weight = ["FlyUpWeight", "FlyDownWeight"].map(|key| bot.number(key) > 0.0);
+    let is_random = !in_turns && has_weight == [true; 2];
+    caveats.extend(is_random.then_some(RANDOM_FLIGHT));
     let time = |direction: &str| {
-        let is_used = bot.number(&format!("Fly{direction}Weight")) > 0.0;
+        let is_used = in_turns || bot.number(&format!("Fly{direction}Weight")) > 0.0;
         let [min, max] = ["Min", "Max"].map(|end| format!("Fly{direction}{end}Time"));
         if is_used {
             bot.range(&min, &max)

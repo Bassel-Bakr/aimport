@@ -755,6 +755,67 @@ fn first_directions_are_converted() {
     }
 }
 
+/// A bot that takes the opposite direction at each change of its movement profile takes both in turns, if
+/// that comes at least once in each direction (docs/porting-followup.md, C-077).
+#[test]
+fn directions_change_with_the_profile() {
+    let random = "chooses the next direction at random";
+    for (is_opposite, finishes, swap, is_random) in [
+        (true, true, 0.1, false),
+        (true, true, 0.4, false),
+        (true, true, 0.5, true),
+        (true, false, 0.1, true),
+        (false, true, 0.1, true),
+    ] {
+        let swaps = [
+            ("SwapProfileTimeMin", number(0.1)),
+            ("SwapProfileTimeMax", number(swap)),
+            ("FinishDodgeBeforeSwap?", flag(finishes)),
+            ("ChooseOppositeDirectionOnSwapLR?", flag(is_opposite)),
+        ];
+        let repeats = [
+            ("AvoidRepeatingDodgeDirections", flag(false)),
+            ("RightWeight", number(if is_random { 1.0 } else { 0.0 })),
+        ];
+        let way = change(strafes([0.4, 0.8], [0.4, 0.8]), &repeats);
+        let files = [
+            ("A.bot", change(moving(&["Slow", "Fast"]), &swaps)),
+            ("Slow.lmp", way.clone()),
+            ("Fast.lmp", way),
+        ];
+        let new = convert(&[], &files);
+        new.assert_profile("Dodge", "Slow", &[("RightStrafeTimeMult", "1.0")]);
+        let found = entries(&new.report, "Slow.lmp");
+        assert_eq!(found[0].1.contains(random), is_random, "{}", new.report);
+    }
+}
+
+/// A bot that flies up and down in turns does so with a weight of 0 for one direction, too. One that chooses each
+/// time does it at random (docs/porting-followup.md, C-077).
+#[test]
+fn flights_in_turns_are_told_from_random_ones() {
+    let random = "between up and down at random";
+    for (in_turns, down, is_random) in [(true, 1.0, false), (true, 0.0, false), (false, 1.0, true)]
+    {
+        let flight = [
+            ("Fly System", text("V2 (LMP)")),
+            ("FlyAvoidRepeatingDodgeDirections", flag(in_turns)),
+            ("FlyDownWeight", number(down)),
+            ("FlyUpMinTime", number(0.5)),
+            ("FlyDownMinTime", number(0.5)),
+        ];
+        let new = convert_bot(change(moving(&["Slow"]), &flight));
+        let expected = [
+            ("AlterateJumpCrouchInput", "true"),
+            ("ToggleUpDownMinTime", "0.5"),
+            ("ToggleUpDownMaxTime", "1.0"),
+        ];
+        new.assert_profile("Dodge", "Slow", &expected);
+        let report = new.report.to_string();
+        assert_eq!(report.contains(random), is_random, "{report}");
+    }
+}
+
 /// A movement profile with its own time keeps it, and is no loss. If the bot finishes its way
 /// first, each time is as long as the ways of the profiles that it counts for.
 #[test]
@@ -1026,6 +1087,8 @@ fn pauses_are_converted() {
         ("Movement/FlyDodgeCooldownMin", number(0.5)),
         ("Movement/FlyDodgeCooldownMax", number(0.5)),
     ];
+    let mut joins = cooldown.to_vec();
+    joins.push(("EnableJoinDirectionsBelowCooldown", flag(true)));
     let ahead = [("ForwardMaxTime", 1.0), ("BackMaxTime", 1.0)];
     let ahead = ahead.map(|(key, time)| (key, number(time)));
     let stops = |chance: f32| {
@@ -1050,6 +1113,12 @@ fn pauses_are_converted() {
             ahead.to_vec(),
             ["0.0", "0.0"],
             "a bit later if it has just changed another one",
+        ),
+        (
+            &joins,
+            ahead.to_vec(),
+            ["0.0", "0.0"],
+            "at once with another one",
         ),
     ] {
         let bot = change(moving(&["Slow"]), bot);
@@ -2219,6 +2288,19 @@ fn losses_of_blinks_are_reported() {
     }
 }
 
+/// A bot may go on in the direction of its dash, which is a loss unless it dashes along its movement
+/// anyway (docs/porting-followup.md, C-077).
+#[test]
+fn ways_after_dashes_are_reported() {
+    let goes_on = ("Override Movement Dir To Blink Dir?", flag(true));
+    for (is_along, is_lost) in [(true, false), (false, true)] {
+        let changes = [goes_on.clone(), ("BlinkTowardsMovDir?", flag(is_along))];
+        let report = convert_strafing(blinking(&changes)).report.to_string();
+        let reason = "goes on in the direction of its dash";
+        assert_eq!(report.contains(reason), is_lost, "{report}");
+    }
+}
+
 /// A bot that blinks at hits gets an ability that only hits use, at once and by the same chance. Its
 /// charge and its reaction are back by the end of the dash.
 #[test]
@@ -2401,6 +2483,7 @@ fn steering(gravity: f32, control: f32, steers: bool) -> Vec<Named> {
 #[test]
 fn control_in_the_air_is_converted() {
     let flies = ("Fly System", text("V2 (LMP)"));
+    let in_turns = [("FlyAvoidRepeatingDodgeDirections", flag(true))];
     let keeps = ("KeepSpawnHeightFromGround?", flag(true));
     let on_ground = ("SpawnInAir?", flag(false));
     for (bot, changes, [is_flyer, control, acceleration]) in [
@@ -2438,7 +2521,7 @@ fn control_in_the_air_is_converted() {
         ),
     ] {
         let files = [
-            ("A.bot", change(bot, &changes)),
+            ("A.bot", change(change(bot, &in_turns), &changes)),
             ("Slow.lmp", strafes([1.0; 2], [1.0; 2])),
         ];
         let new = convert(&[], &files);

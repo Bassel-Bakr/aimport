@@ -36,6 +36,9 @@ const VARIED: &str = "its dashes are all equally long and fast";
 /// Reason for a bot that draws the direction of each dash.
 const DRAWN: &str = "its dashes follow its movement, not a direction that is drawn";
 
+/// Reason for a bot whose dashes change its movement.
+const GOES_ON: &str = "in Aimbeast, it goes on in the direction of its dash";
+
 /// Reason for a bot that stands still and draws the direction of each dash.
 const NO_SIDES: &str = "it does not dash to the sides";
 
@@ -101,6 +104,8 @@ pub(super) fn read(
     let (time, is_random) = time(profile, way);
     let mut losses = profile.losses(LOSSES);
     losses.extend(is_drawn.then_some(DRAWN));
+    let goes_on = moves && profile.flag("Override Movement Dir To Blink Dir?");
+    losses.extend((goes_on && !profile.flag(WAYS.moving)).then_some(GOES_ON));
     losses.extend((is_random || ways.min < ways.max).then_some(VARIED));
     losses.extend((profile.text("BlinkInterpolationType").starts_with("EASE")).then_some(UNEVEN));
     let on_hit = profile.flag("BlinkOnHit?");
