@@ -266,6 +266,13 @@ pub(in crate::games::aimbeast) struct Turns {
 }
 
 impl Turns {
+    /// Tells whether the bot looks for walls at its sides, ahead or back.
+    pub fn looks(&self) -> bool {
+        let gap = self.walls.map_or(0.0, |walls| walls.gap);
+        let [range, ahead] = self.settings.ranges;
+        gap.max(range).max(ahead) > 0.0
+    }
+
     /// Returns the records of the bot. One that keeps a distance has to look for walls for that, but
     /// maybe finds none at its sides. One that flies up and down has to look for floors and ceilings,
     /// because nothing else stops it there (docs/porting-followup.md, C-076).

@@ -3,6 +3,7 @@
 
 use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
+use super::restarts;
 use super::{
     PAUSES, PROFILES, coupled, crouching, fading, lost, reactions, speed_ahead, speeds, stops,
     timers, waiting, walls,
@@ -232,7 +233,8 @@ fn profiles(
     caveats: &mut Vec<&'static str>,
 ) -> (Read, Vec<Option<Tries>>) {
     let count = bot.number("MovementProfilesCount").round() as usize;
-    let swaps = count > 1 && bot.flag("SwapMovementProfiles?");
+    let is_fresh = restarts::is_short_first(bot);
+    let swaps = count > 1 && bot.flag("SwapMovementProfiles?") && !is_fresh;
     let in_order = swaps && bot.flag("CycleMovementProfiles?");
     let turns = swaps && !finishes(bot);
     let walls = walls::read(bot);
@@ -240,7 +242,8 @@ fn profiles(
     let mut patterns = Vec::new();
     let mut tries = Vec::new();
     if bot.flag("EnableBotMovement?") {
-        let slots = PROFILES.iter().take(if swaps { count } else { 1 });
+        let slots = PROFILES.iter().skip(usize::from(is_fresh));
+        let slots = slots.take(if swaps { count } else { 1 });
         for [profile, weight, has_time, min, max] in slots {
             let weight = if swaps && !in_order {
                 bot.number(weight)

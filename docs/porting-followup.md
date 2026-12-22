@@ -3383,3 +3383,30 @@ nothing like that, so it is in the report. 2 bots have it.
 
 **Limits.** If the profile changes less often than the shortest time of a direction, only some turns are sure, and the
 report still calls the directions random. The first direction up or down is not read. Both installed bots choose it at random.
+
+## C-078: The first direction after a restart
+
+The user saw "Hewchy's VAI 45" start to the top left instead of the top right in some runs, also after C-075.
+
+**Aimbeast [confirmed]** (`AB_M_BOT.txt` L2830-2884, L5768-5820, L3059-3064; `AI_Spawner_Manager.txt` L1127-1160). When a wall is within the
+range of the look to the right, `RightActionMultiplier` becomes 0 and `LeftActionMultiplier` 1000. The weights of the
+directions are multiplied by them. Only the next look without a wall sets them back to 1. A restart does not make new bots, but
+takes the old ones again, and `Reset Bot Variables` leaves these two as they are. The first direction is chosen before the
+first look. So if the last life of a bot ended close to the wall at its right, the weight of right counts as 0. The one of
+left is 0 as well, and then `ForcedLR?` chooses at random: half of these starts go left. It is the same at the left, ahead and
+back. Up and down have no such factors.
+
+**How often.** After the first hit, "Hewchy's VAI 45" always takes the same way, so the time of that hit decides where the
+run ends. Played from the installed files, 4% of all times are close to the right wall. A run of 60 s ends there if the
+first hit comes 0.51 to 0.66 s after its start, which many first hits do [inferred, not measured in the game].
+
+**Conversion** (`aimbeast/movement/restarts.rs`). A bot that waits for a hit, has one movement profile and always begins in
+the same direction gets a second profile before it. That one has no direction and lasts 0.1 s, and the other one never
+ends. The looks of these 0.1 s set the factors back, and the change of the profile then chooses the first direction
+(`FinishDodgeBeforeSwap?` is off). The bot stands still until the hit anyway, so nothing else changes. The game's own code gives
+right in every case with it. The reader leaves such a first profile out. Of all installed KovaaKs scenarios, 25 bots in
+24 of them get it.
+
+**Limits.** A bot that does not wait would stand still for 0.1 s in each life, so it stays as it was. If it looks for walls and
+always begins in the same direction, the report says that it may begin in the other one after a life that ended close to a
+wall. The same is true for a bot that waits and has several movement profiles.

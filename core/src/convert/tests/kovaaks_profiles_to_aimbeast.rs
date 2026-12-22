@@ -3932,6 +3932,67 @@ fn waiting_bots_are_converted() {
     }
 }
 
+/// A bot that waits and always begins in the same direction first gets a short movement profile without one,
+/// so that the end of its last life does not count (docs/porting-followup.md, C-078). One that does not wait
+/// gets a line in the report instead, and one with a random direction needs neither.
+#[test]
+fn first_directions_survive_a_restart() {
+    let waits = "StandStillUntilHurt=true";
+    let same = "ToggleLeftRight=true\nInitialLeftRightStrafeResetBehavior=EverySpawn";
+    let random = "ToggleLeftRight=true\nInitialRightMovementState=Random";
+    let lost = "it may begin in the other direction after a life that ended close to a wall";
+    for (body, dodge, is_fresh, is_lost) in [
+        (waits, same, true, false),
+        (waits, random, false, false),
+        ("", same, false, true),
+        ("", random, false, false),
+    ] {
+        let sections = with(PROFILES, "A", body);
+        let files = convert("", &with(&sections, "Dodge", dodge));
+        let count = if is_fresh { 2.0 } else { 1.0 };
+        let expected = [
+            ("MovementProfilesCount", float(count)),
+            ("SwapMovementProfiles?", flag(is_fresh)),
+            ("CycleMovementProfiles?", flag(is_fresh)),
+            ("RandomizeProfileOnSpawn?", flag(false)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        let report = files.report.to_string();
+        assert_eq!(report.contains(lost), is_lost, "{body} {dodge}: {report}");
+    }
+}
+
+/// The short movement profile before the first direction has no direction, the other one never ends, and
+/// neither of this comes back as a movement profile of its own.
+#[test]
+fn short_first_profiles_do_not_come_back() {
+    let dodge = "ToggleLeftRight=true\nInitialLeftRightStrafeResetBehavior=EverySpawn";
+    let sections = with(PROFILES, "A", "StandStillUntilHurt=true");
+    let sections = with(&sections, "Dodge", dodge);
+    let files = convert("", &sections);
+    let expected = [
+        ("FinishDodgeBeforeSwap?", flag(false)),
+        ("MovementProfile01", text("Box - Dodge Start")),
+        ("MovementProfile01OverrideSwapTime", flag(true)),
+        ("MovementProfile01SwapTimeMin", float(0.1)),
+        ("MovementProfile01SwapTimeMax", float(0.1)),
+        ("MovementProfile02", text("Box - Dodge")),
+        ("MovementProfile02OverrideSwapTime", flag(true)),
+        ("MovementProfile02SwapTimeMin", float(99_999.0)),
+        ("MovementProfile02SwapTimeMax", float(99_999.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let still = ["LeftWeight", "RightWeight", "ForwardWeight", "BackWeight"];
+    files.assert_records("Box - Dodge Start.lmp", &still.map(|key| (key, float(0.0))));
+    files.assert_records("Box - Dodge.lmp", &[("RightWeight", float(1.0))]);
+    let scenario = read_back(&format!("{TOP}{sections}[Map Data]\nreflex map version 8"));
+    let bot = scenario.bots.value.kinds[0].profile.clone();
+    let bot = bot.expect("the bot is there").value;
+    assert_eq!(bot.patterns.len(), 1);
+    assert!(bot.waits && !bot.patterns_in_order);
+    assert!(bot.patterns[0].value.first.sideways.is_some());
+}
+
 /// A bot has five events. If it needs six, hits only turn it around between left and right.
 #[test]
 fn waiting_counts_more_than_turning_around() {

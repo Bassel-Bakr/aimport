@@ -31,6 +31,7 @@ mod lives;
 mod lost;
 mod reactions;
 mod read;
+mod restarts;
 mod speeds;
 mod stops;
 mod timers;
@@ -191,7 +192,21 @@ pub(super) fn write(
     {
         reasons.push(ALIKE);
     }
-    for (index, (pattern, slot)) in patterns.iter().zip(PROFILES).enumerate() {
+    let is_flying = movement.flight.is_some() && main.upward.is_some();
+    let looks = turns.looks() || keeping.is_some() || (is_flying && bot.keeps_view);
+    let is_risky = |first| speed > 0.0 && looks && restarts::is_known(first);
+    let is_fresh = waiting::is_needed(bot)
+        && can_hurt
+        && patterns.len() == 1
+        && is_risky(start(main, can_die));
+    if is_fresh {
+        let still = pattern_records(&Pattern::default(), None, First::default());
+        let name = restarts::name(&main.name);
+        let name = parts.add(&MOVEMENT, &name, &MOVEMENT_RECORDS, still)?;
+        records.extend(restarts::records(&name));
+    }
+    let slots = PROFILES.into_iter().skip(usize::from(is_fresh));
+    for (index, (pattern, slot)) in patterns.iter().zip(slots).enumerate() {
         let [profile, weight, has_time, min, max] = slot;
         let mut reasons = turns.losses(index, &pattern.value);
         let sideways = turns.sideways(index, &pattern.value);
@@ -199,6 +214,7 @@ pub(super) fn write(
         if speed > 0.0 && first != pattern.value.first {
             reasons.push(FIRST_LIFE);
         }
+        reasons.extend((is_risky(first) && !is_fresh).then_some(restarts::OTHER_WAY));
         let mut changes = pattern_records(&pattern.value, sideways, first);
         if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
             changes.extend(keeping.pauses());
@@ -212,7 +228,8 @@ pub(super) fn write(
         report.add_value(pattern, Some(target), &reasons);
         records.push((profile, scenario_text(&name)));
         records.push((weight, number(pattern.value.weight)));
-        if let Some(time) = pattern.value.time {
+        let endless = is_fresh.then(restarts::endless);
+        if let Some(time) = endless.or(pattern.value.time) {
             records.extend([
                 (has_time, Value::Bool(true)),
                 (min, number(time.min)),
@@ -229,7 +246,6 @@ pub(super) fn write(
              direction",
         );
     }
-    let is_flying = movement.flight.is_some() && main.upward.is_some();
     reasons.extend(is_flying.then_some(BEFORE_FLOORS));
     records.extend(turns.records(keeping.is_some() || is_flying));
     reasons.extend(turns.losses_of_speed());
@@ -242,14 +258,20 @@ pub(super) fn write(
         ),
         ("BackAngleMultiplier", number(movement.directions.back_part)),
         ("EnableBotMovement?", Value::Bool(true)),
-        ("MovementProfilesCount", number(patterns.len() as f64)),
-        ("SwapMovementProfiles?", Value::Bool(several)),
-        ("CycleMovementProfiles?", Value::Bool(in_order)),
+        (
+            "MovementProfilesCount",
+            number((patterns.len() + usize::from(is_fresh)) as f64),
+        ),
+        ("SwapMovementProfiles?", Value::Bool(several || is_fresh)),
+        ("CycleMovementProfiles?", Value::Bool(in_order || is_fresh)),
         (
             "RandomizeProfileOnSpawn?",
             Value::Bool(several && !in_order),
         ),
-        ("FinishDodgeBeforeSwap?", Value::Bool(!main.turns)),
+        (
+            "FinishDodgeBeforeSwap?",
+            Value::Bool(!main.turns && !is_fresh),
+        ),
         ("SwapProfileTimeMin", number(bot.pattern_time.min)),
         ("SwapProfileTimeMax", number(bot.pattern_time.max)),
     ]);
