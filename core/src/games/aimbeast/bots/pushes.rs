@@ -222,8 +222,8 @@ pub(super) struct Pushes<'a> {
     kinds: &'a [BotKind],
     /// The map, if it is known.
     map: Option<&'a Map>,
-    /// What stops characters in the map. It is left empty if no bot pushes others or turns around at
-    /// walls.
+    /// What stops characters in the map. It is left empty if no bot pushes others, turns around at walls or
+    /// is thrown back by them.
     obstacles: Obstacles,
 }
 
@@ -241,7 +241,10 @@ impl<'a> Pushes<'a> {
             let bot = kind.profile.as_ref();
             bot.is_some_and(|bot| bot.value.character.movement.flight.is_some())
         };
-        let is_needed = |kind: &BotKind| turns(kind) || flies(kind) || !pushes(kind).is_empty();
+        let bounces = |kind: &BotKind| movement(kind).is_some_and(|movement| movement.bounces);
+        let is_needed = |kind: &BotKind| {
+            turns(kind) || flies(kind) || bounces(kind) || !pushes(kind).is_empty()
+        };
         let is_needed = kinds.iter().any(is_needed);
         let has_zones = |map: &Map| !map.zones.is_empty();
         let obstacles = map.filter(|map| is_needed || has_zones(map));
@@ -464,4 +467,38 @@ fn pushes(kind: &BotKind) -> &[Push] {
 fn movement(kind: &BotKind) -> Option<&Movement> {
     let bot = kind.profile.as_ref();
     bot.map(|bot| &bot.value.character.movement)
+}
+
+/// Tests for what the bots of a scenario need from its map.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Bots, Sourced};
+    use crate::zones::tests::{map, runner};
+
+    /// The walls of the map are there for a walking bot that they throw back in its jumps.
+    #[test]
+    fn walls_are_there_for_bots_that_bounce() {
+        for bounces in [false, true] {
+            let mut bot = runner();
+            bot.character.movement.bounces = bounces;
+            let kind = BotKind {
+                name: "Bot".to_owned(),
+                weight: 1.0,
+                profile: Some(Sourced::unsourced(bot)),
+            };
+            let model = Scenario {
+                geometry: Some(Sourced::unsourced(map(&[]))),
+                bots: Sourced::unsourced(Bots {
+                    count: 1,
+                    kinds: vec![kind],
+                    ..Bots::default()
+                }),
+                ..Scenario::default()
+            };
+            let pushes = Pushes::new(&model, Effort::Usual);
+            let is_empty = pushes.obstacles.column(0.0, 0.0).is_empty();
+            assert_eq!(is_empty, !bounces);
+        }
+    }
 }

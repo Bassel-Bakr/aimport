@@ -2077,6 +2077,9 @@ things for it:
 The ten best choices of 8 runs are compared again in 32 other runs, because chance decided before in some cases.
 Other times and a stronger control only win if the gap gets smaller by 2 percentage points for each of them.
 
+Until 2026-12-22, a bot was played without its room if no bot of the scenario turned at walls, flew or pushed, because the
+converter did not collect the walls then.
+
 A bot that only wobbles, less than 1 m in each direction, is compared as well now. Before, it kept its own times, so
 it could cross the whole room.
 
