@@ -153,7 +153,7 @@ fn without_repeats<S>(
 }
 
 /// Lists all files in a folder and in the folders of it.
-fn collect(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+pub fn collect(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     let describe = |error| format!("{}: {error}", folder.display());
     for entry in fs::read_dir(folder).map_err(describe)? {
         let entry = entry.map_err(describe)?;

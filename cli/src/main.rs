@@ -1,6 +1,7 @@
 //! The `aimport` command, which converts scenarios, and inspects and validates
 //! the files of all games.
 
+mod app;
 mod convert;
 mod convert_all;
 mod game_file;
@@ -84,6 +85,21 @@ enum Command {
         #[arg(long)]
         thorough: bool,
     },
+    /// Open a page that plays scenarios and their conversions in 3D.
+    ///
+    /// It lists the installed scenarios of all games, plays one of them next to its conversion with a free
+    /// camera, shows the report, and can install the conversion. Everything stays on this computer.
+    App {
+        /// The `steamapps` folder of the Steam library with the games.
+        #[arg(long, value_name = "FOLDER")]
+        steam: Option<PathBuf>,
+        /// The number of the port for the page.
+        #[arg(long, default_value_t = 4747)]
+        port: u16,
+        /// Do not open the page in the browser.
+        #[arg(long)]
+        no_browser: bool,
+    },
     /// Dump a file decoded.
     Inspect {
         /// A file of any known game.
@@ -120,6 +136,15 @@ fn main() -> ExitCode {
             prefix: &prefix,
             files: files.as_deref(),
             effort: effort(thorough),
+        }),
+        Command::App {
+            steam,
+            port,
+            no_browser,
+        } => app::run(app::Options {
+            steam,
+            port,
+            opens: !no_browser,
         }),
         Command::Inspect { input } => inspect(&input),
         Command::Validate { input } => GameFile::load(&input).map(|file| report(&input, &file)),

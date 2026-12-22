@@ -14,6 +14,8 @@ version = "0.1.0"
 dependencies = [
  "aimport-core",
  "clap",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

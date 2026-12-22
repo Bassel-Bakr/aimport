@@ -1,0 +1,95 @@
+# The app
+
+`aimport app` opens a page in the browser that lists the installed scenarios of both games, plays a scenario and its
+conversion next to each other in 3D, shows the report, and installs the conversion. Everything runs on this computer.
+The page needs no internet.
+
+## What it does
+
+1. **List.** All scenario files in the folders of both games and of their workshops, with a search by name.
+2. **Watch.** A click on one converts it in memory and plays both versions for the same time. The left picture is the
+   original, the right one is the conversion. Both have the same camera, measured from the eyes of the player, so the
+   same spot of the screen shows the same place even if the converter moved the whole map.
+3. **Camera.** It starts at the eyes of the player. The mouse turns it, the keys W A S D move it, Q and E move it down
+   and up, and Shift makes it faster. Buttons bring it back to the eyes of the player, above the map, or behind a bot.
+4. **Time.** Pause, a slider for the time, and speeds from a quarter to double.
+5. **Hits.** Nobody shoots by itself. A bot that waits for the first hit would never move, so it gets one without damage
+   a second after it appears, in both versions. A choice lets every bot die some time after it appears, which shows
+   where the next ones appear. Bots that wait for the first hit then move at once.
+6. **Seed.** All chance comes from the number in the field "Seed", and both versions always get the same one. The same
+   number plays the same way again. "New seed" chooses another one.
+7. **Play it yourself.** Each picture has a button for that (see below).
+8. **Report.** What the conversion lost, as `aimport convert` prints it.
+9. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
+   is replaced without a second click, and files that are replaced are kept in a backup folder, which the page names.
+
+## How it plays
+
+Both versions are read from their files: the conversion from the files that would be installed, and not from what the
+converter meant to write. Then the same player goes through the map frame by frame, 60 times a second, with the rules of
+each game where they differ. Times are real seconds, so a scenario with a slower game also looks slower:
+
+| | KovaaKs | Aimbeast |
+|---|---|---|
+| Walls | turn a bot around after they have stopped it (C-039) | turn it around when they are close to its sides |
+| Floor and ceiling | stop a flying bot, or turn it around if it flies along a slope (C-073) | do not stop it, but turn it around when they are close (C-076) |
+| A speed up or down from a launch pad | a flying bot without times of its own brakes | it keeps the speed (C-037, C-052) |
+| Other bots | push it (C-010, C-045) | do not |
+
+The rest comes from the model that both readers share: directions and their times, distance, speed and acceleration,
+jumps, jetpacks, dashes, pushes of a bot by itself, stops, other speeds while it crouches, launch pads, zones, paths,
+life times, and where and when the next bot appears.
+
+Chance comes from fixed seeds, so a scenario always plays the same way. Both versions have the same seeds, with one of
+its own for each thing that a bot decides: sides, ahead and back, up and down, patterns, and dashes, stops and pushes.
+So both begin alike. But the games ask for a different count of numbers, for example at a wall, and then this decision
+goes another way for the rest of the life. What should be alike is how the bots move, not where they are at one moment.
+The games choose their own seeds, so none of this shows a run exactly as it will happen there.
+
+## Playing yourself
+
+The button "Play" on a picture lets you play this version: the original, or the conversion before you install it. It
+goes to the full screen and locks the mouse. A click starts the run, Esc ends it, and it also ends with the time limit
+of the scenario.
+
+- **Mouse.** The page turns the view by your cm/360 and DPI, without mouse acceleration if the browser can do that. The
+  field of view is the horizontal one of a 16:9 screen, as in most games. The page remembers all three. A browser inside
+  another program, such as the one of the Claude app, may refuse to lock the mouse. The run starts there too, but the
+  view stops turning when the mouse is at the edge of the window. The page says so, and Chrome or Edge has no such
+  limit.
+- **Bots.** The server plays them frame by frame, by the same rules and the same seed as in the pictures, but they
+  follow you instead of a player who stands still. A hit takes away health, wakes a bot that waits for the first hit,
+  and a kill lets the next bot appear after its delay.
+- **Weapon.** Its damage to body and head, its bullets, its time between shots, whether it goes on while the button is
+  held, its reach and its spread while standing. Walls stop shots, invisible walls for characters do not.
+- **You.** W A S D and Space move you as the character of the scenario moves. Zones hurt, move and throw you, as the
+  launch pads in Revolving Tracking do. If you die, you start again at the spawn point.
+- **Result.** Kills, accuracy, damage and time, for the last run of each version next to each other, so that you can
+  compare how hard they are.
+
+The page decides what a shot hits, because it knows what you saw. The server is about two frames ahead of the picture,
+so that the bots move smoothly.
+
+## Limits
+
+- Playing has no projectiles that fly, recoil, magazines, loss of damage with distance, second weapons, crouching or
+  score of the games. Shots hit at once. Hits do not push, stun or slow down bots, and bots do not react to them or
+  shoot back.
+- It is a simulation from the rules that were found in the code of the games. It is not the games, and a wrong rule is
+  wrong here too.
+- A bot that crouches has another speed, but not another height.
+- The maps have plain greys without textures, and blocks of another size are a little lighter or darker. Decorations
+  look like the simple shapes that the converter reads.
+- In the two pictures, the player stands still and does nothing. So nothing shows that depends on hits or on the
+  movement of the player: pushes by hits, and bots that react to hits. Only waiting bots get their first hit.
+- Bots do not block each other, and those of KovaaKs do not climb slopes by their real rules.
+- Aimbeast bots that keep a distance turn around at the ends of it, and not after the time that the game takes for it.
+- Targets that grow in Aimbeast instead of flying at the player (C-044) keep their size.
+- Bots along a path move straight from point to point in KovaaKs, without the curves at waypoints.
+
+## Safety
+
+The page is only served to this computer (127.0.0.1). Requests with another host name are refused, and installing and
+playing need a header that other web pages cannot send. The page can only name scenarios of the list, never a path. The
+app does not start the games and never touches their statistics. Playing happens only in the page, so nothing of it
+reaches the games or their leaderboards.
