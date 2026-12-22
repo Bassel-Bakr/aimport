@@ -149,6 +149,14 @@ pub static TO_KOVAAKS: Limits = Limits {
 /// A scenario with the outcome of its comparison.
 pub type Compared = (String, Outcome);
 
+/// Beginnings of the names of installed scenarios that the converter made.
+const OWN: [&str; 2] = ["Kov2Beast ", "Beast2Kov "];
+
+/// Tells whether the converter made a scenario with a name.
+fn is_own(name: &str) -> bool {
+    OWN.iter().any(|start| name.starts_with(start))
+}
+
 impl Known {
     /// Tells whether the mistake causes a finding.
     fn causes(&self, scenario: &str, finding: &Finding) -> bool {
@@ -219,7 +227,8 @@ impl Limits {
         new.chain(known).chain(self.unchecked(compared)).collect()
     }
 
-    /// Lists what stays unchecked too often, or without a limit.
+    /// Lists what stays unchecked too often, or without a limit. The own conversions do not count for how
+    /// often, because the user installs other ones each time.
     fn unchecked(&self, compared: &[Compared]) -> Vec<String> {
         let lists = compared.iter().map(|(_, outcome)| &outcome.unchecked);
         let has_limit = |it: &&String| {
@@ -230,9 +239,11 @@ impl Limits {
         let all = lists.clone().flatten();
         let others = all.filter(|it| !has_limit(it));
         let others = others.map(|it| format!("not checked without a limit: {it}"));
+        let foreign: Vec<_> = compared.iter().filter(|(name, _)| !is_own(name)).collect();
         let shares = self.unchecked.iter().filter_map(|(start, most)| {
             let has_it = |list: &&BTreeSet<String>| list.iter().any(|it| it.starts_with(start));
-            let share = lists.clone().filter(has_it).count() as f64 / compared.len() as f64;
+            let lists = foreign.iter().map(|(_, outcome)| &outcome.unchecked);
+            let share = lists.filter(has_it).count() as f64 / foreign.len().max(1) as f64;
             let text = format!("{share:.3} of all are not checked, not {most}: {start}");
             (share > *most).then_some(text)
         });
