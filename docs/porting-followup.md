@@ -1081,6 +1081,13 @@ PeekShot Valorant). Before, marked targets were left out in GliderTrack, Plaza P
 and launchers without a mark were kept in about 23 scenarios. `Untargetable` is not written to KovaaKs.
 Whether the timers and buffers of a few scenarios should be left out too is open **[unresolved]**.
 
+**What is lost without them.** 119 scenarios leave out helpers (counted on 2026-12-22), but this note alone does not
+mean that they play differently. In 110 of them the helpers only push, which C-010 and C-045 replace where the pushes
+reach a target. Helpers shoot the targets in 5: "1w1t Race", its three WIP versions and "AAA 1wall6targets TE". There
+the player races against the helper, and in Aimbeast nobody else shoots. The targets could get a life time instead, as
+in C-048, but how fast such a helper aims was not worked out. The other helpers do nothing to a target: they only move
+(1w2t Race, DotTS), or shoot at one that nothing hurts (shimtracking).
+
 ## C-021: How high the eyes of a player are who cannot walk
 
 **KovaaKs.** A player who falls comes to rest with the feet on the ground, so the eyes are at
