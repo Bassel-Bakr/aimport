@@ -7,6 +7,7 @@
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::parts::{NamedValue, number, text};
 use crate::model::profiles::Approach;
+use crate::zones::growth::{End, Growth};
 
 /// Reason for a bot that does not move.
 pub(super) const IN_PLACE: &str =
@@ -30,30 +31,7 @@ const FOR_GOOD: f64 = 1e6;
 /// Step of the search at its end.
 const LAST_STEP: f64 = 0.002;
 
-/// How a bot changes its size.
-#[derive(Debug, Clone, Copy)]
-struct Growth {
-    /// The three sizes as multiples of its own.
-    sizes: [f64; 3],
-    /// How long each of the three changes takes.
-    times: [f64; 3],
-}
-
 impl Growth {
-    /// Returns the size after a time.
-    fn size(&self, time: f64) -> f64 {
-        let [first, middle, last] = self.sizes;
-        let ways = [[first, middle], [middle, last], [last, first]];
-        let mut left = time;
-        for ([from, to], time) in ways.into_iter().zip(self.times) {
-            if left < time {
-                return from + (to - from) * left / time;
-            }
-            left -= time;
-        }
-        first
-    }
-
     /// Returns the mean share by which the sizes differ from what the player must see.
     fn gap(&self, wanted: &[(f64, f64)]) -> f64 {
         let gaps = wanted
@@ -103,6 +81,7 @@ impl Growth {
         let starts = STARTS.map(|share| Self {
             sizes: [1.0, size(share * nearest), size(nearest)],
             times: [share * nearest, (1.0 - share) * nearest, time].map(|time| time.max(SHORTEST)),
+            end: End::Stays,
         });
         let found = starts.map(|start| start.improved(&wanted));
         let best = found
@@ -118,7 +97,7 @@ impl Growth {
 
 /// Returns the records that let a bot grow like one that flies at the player.
 pub(super) fn records(approach: &Approach) -> Vec<NamedValue> {
-    let Growth { sizes, times } = Growth::new(approach);
+    let Growth { sizes, times, .. } = Growth::new(approach);
     vec![
         ("EnableSizeShifting?", Value::Bool(true)),
         ("SizeShiftingType", text("SEQUENCE")),

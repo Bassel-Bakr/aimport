@@ -1,6 +1,7 @@
 // Finds what a shot of the player meets.
 
 import type { Cast, Living } from './data';
+import { sized } from './tracks';
 import { type Vec3, dot, minus } from './vectors';
 
 /** Limits in one direction: where a ray begins, its speed, and half the width around 0. */
@@ -59,7 +60,7 @@ function meetsBody(from: Vec3, way: Vec3, middle: Vec3, { shape, radius, height 
 }
 
 /** Returns what a ray meets first: a bot and whether it is its head, or nothing. */
-export function aimedAt<T extends Pick<Living, 'kind' | 'place'>>(
+export function aimedAt<T extends Pick<Living, 'kind' | 'place' | 'size'>>(
   from: Vec3,
   way: Vec3,
   bots: T[],
@@ -67,7 +68,7 @@ export function aimedAt<T extends Pick<Living, 'kind' | 'place'>>(
 ): Target<T> | null {
   let best: Target<T> | null = null;
   for (const bot of bots) {
-    const kind = kinds[bot.kind];
+    const kind = sized(kinds[bot.kind], bot.size);
     if (kind.is_helper) continue;
     const body = meetsBody(from, way, bot.place, kind);
     const [x, y, z] = bot.place;

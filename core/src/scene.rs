@@ -77,8 +77,9 @@ pub struct Scene {
     pub kill_limit: Option<f64>,
     /// How many moments of each real second are written down.
     pub rate: f64,
-    /// For each bot that can be there at the same time, what it is and where, four numbers for each moment:
-    /// the number of its kind, or -1 while there is none, and its middle.
+    /// For each bot that can be there at the same time, what it is and where, six numbers for each moment: the
+    /// number of its kind, or -1 while there is none, its middle, and how wide and how high it is, as multiples
+    /// of what its kind is.
     pub tracks: Vec<Vec<f32>>,
 }
 
@@ -539,10 +540,12 @@ fn watch<R: Rule>(mut stage: Stage<R>, wish: &Wish, speed: f64) -> Vec<Vec<f32>>
         stage.fill(now);
         if frame.is_multiple_of(EVERY) {
             for (slot, track) in stage.slots.iter().zip(&mut tracks) {
-                let place = slot.bot.as_ref();
-                let place = place.map(|bot| (bot.kind as f32, numbers(bot.actor.middle())));
-                let (kind, [x, y, z]) = place.unwrap_or((-1.0, [0.0; 3]));
-                track.extend([kind, x, y, z]);
+                let bot = slot.bot.as_ref();
+                let place = bot.map(|bot| (bot.kind as f32, bot.actor.seen()));
+                let (kind, (middle, size)) = place.unwrap_or((-1.0, Default::default()));
+                track.push(kind);
+                track.extend(numbers(middle));
+                track.extend(size.map(|part| part as f32));
             }
         }
         stage.wake(now, WAKE * speed);
@@ -558,6 +561,9 @@ mod tests {
     use crate::model::Sourced;
     use crate::model::profiles::Range;
     use crate::walls::Turning;
+
+    /// Count of the numbers of a track for each moment.
+    const NUMBERS: usize = 6;
     use crate::zones::actor::Height;
     use crate::zones::tests::{map, runner};
 
@@ -598,13 +604,14 @@ mod tests {
             turns: Turning::pair(None, bot.character.movement.speed),
             height: Height::Stopped,
             sweep: None,
+            growth: None,
         });
         session::finish(run).expect("nobody plays it")
     }
 
     /// Returns the numbers of the kinds that a track shows after each other, with -1 for none.
     fn kinds(track: &[f32]) -> Vec<f32> {
-        let mut kinds: Vec<_> = track.iter().step_by(4).copied().collect();
+        let mut kinds: Vec<_> = track.iter().step_by(NUMBERS).copied().collect();
         kinds.dedup();
         kinds
     }
@@ -615,12 +622,12 @@ mod tests {
         let scenario = scenario(1, &["Bot"], Order::Fixed);
         let calm = watch(&scenario, 3.0, None);
         assert_eq!(kinds(&calm.tracks[0]), [0.0]);
-        assert_eq!(calm.tracks[0].len(), 4 * 90);
+        assert_eq!(calm.tracks[0].len(), NUMBERS * 90);
         let shot = watch(&scenario, 3.0, Some(1.0));
         assert_eq!(kinds(&shot.tracks[0]), [0.0, -1.0, 0.0, -1.0]);
         let gone = shot.tracks[0]
             .iter()
-            .step_by(4)
+            .step_by(NUMBERS)
             .position(|kind| *kind < 0.0);
         let gone = gone.expect("the bot dies") as f64 / shot.rate;
         assert!((gone - 1.0).abs() < 0.05, "{gone}");
@@ -632,10 +639,10 @@ mod tests {
         let mut scenario = scenario(1, &["Bot"], Order::Fixed);
         let bot = scenario.bots.value.kinds[0].profile.as_mut();
         bot.expect("the bot is known").value.waits = true;
-        let way = |scene: &Scene| scene.tracks[0][4 * 20 + 1] - scene.tracks[0][1];
+        let way = |scene: &Scene| scene.tracks[0][NUMBERS * 20 + 1] - scene.tracks[0][1];
         assert_eq!(way(&watch(&scenario, 1.0, None)), 0.0);
         let late = watch(&scenario, 2.0, None);
-        assert!(late.tracks[0][4 * 50 + 1] - late.tracks[0][1] > 100.0);
+        assert!(late.tracks[0][NUMBERS * 50 + 1] - late.tracks[0][1] > 100.0);
         assert!(way(&watch(&scenario, 1.0, Some(5.0))) > 100.0);
     }
 

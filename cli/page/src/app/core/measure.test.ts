@@ -7,7 +7,7 @@ import { bounds, measure } from './measure';
 
 /** Returns a scene with a bot that goes 10 cm to the right in each picture, 3 m ahead of the player. */
 function scene(isHelper: boolean): Scene {
-  const track = [0, 1, 2, 3].flatMap((step) => [0, 300, 10 * step, 50]);
+  const track = [0, 1, 2, 3].flatMap((step) => [0, 300, 10 * step, 50, 1, 1]);
   const bot = { shape: 'sphere', radius: 10, height: 20, is_helper: isHelper };
   return { rate: 60, eyes: [0, 0, 0], tracks: [track], bots: [bot] } as unknown as Scene;
 }

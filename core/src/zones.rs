@@ -6,6 +6,7 @@
 //! here gives the same result each time and on each computer.
 
 pub mod actor;
+pub mod growth;
 pub mod hero;
 pub mod jet;
 

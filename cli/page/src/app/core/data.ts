@@ -67,6 +67,9 @@ export interface Cast {
   waits: boolean;
 }
 
+/** How wide and how high something is, as multiples of what it usually is. */
+export type Size = [number, number];
+
 /** A version of a scenario, as it plays. */
 export interface Scene {
   /** What stands in the map. */
@@ -87,7 +90,7 @@ export interface Scene {
   kill_limit: number | null;
   /** Moments in a second. */
   rate: number;
-  /** For each place of a bot, four numbers for each moment: the kind or a negative number, and the point. */
+  /** For each place of a bot, six numbers for each moment: the kind or a negative number, the point, and the size. */
   tracks: number[][];
 }
 
@@ -252,6 +255,8 @@ export interface Living {
   kind: number;
   /** Where it is. */
   place: Vec3;
+  /** How wide and how high it is, as multiples of what its kind is. */
+  size: Size;
   /** Its health. */
   health: number;
 }

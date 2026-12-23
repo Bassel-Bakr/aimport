@@ -1830,7 +1830,8 @@ in the air that uses no key, which the report says. Nothing of it was tried in t
 **KovaaKs [read in the code].** A bot with `MinTargetDistance` and `MaxTargetDistance` moves ahead while it is
 too far away, back while it is too close, and by its own times in between (`FUN_1411d9b10`). Its times go on
 outside. So it often turns around in the middle, and if its time is longer than the way to an end, it rests
-there. It trembles then, because it turns around in every frame, but nobody sees that.
+there. It trembles then, because it turns around in every frame, but nobody sees that. The distance is the one between the
+middles of both bodies, with their heights (`FUN_142b657c0`), as `VSize` measures it in Aimbeast.
 
 **Aimbeast [run in the interpreter]** (`EnvironmentCheck`, `UpdateNextMovementFB`). A bot that was outside once
 remembers the end, and then moves to the other one whatever its times are. So it sweeps from end to end, and
@@ -3723,6 +3724,11 @@ in it and 17 clearly farther. The most are "Smooth Vertical Tracking" (3.81 to 0
 (2.8 and 2.5 to 0.4). Among the 17 are bots of Popcorn Voltaic and Popcorn Goated, which circle around the player, so that their
 gap differs by up to 0.5 by chance. Three times as many runs of the judge did not help them (all 66 bots of Popcorn: 0.337
 before, 0.340 now, 0.336 with more runs).
+
+**Heights count too (2026-12-24).** Until then, the judge and the app measured the distance to the player along the floor.
+Both games measure it with the heights (C-038). That matters for bots that jump or fly near the player, and changes 148 of
+about 13,900 new files, such as those of Popcorn and Air Angelic. The search before the judge (`core/src/distances.rs`) still
+measures along the floor.
 
 **Counts.** All six are close to their originals again, as the app plays them. Of 362 installed scenarios that change with this
 and with C-040, 75 are clearly closer in the three numbers and 39 clearly farther. The farthest were both "Leapstrafes Control

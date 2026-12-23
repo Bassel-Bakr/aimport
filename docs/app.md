@@ -89,7 +89,15 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 | A speed up or down from a launch pad | a flying bot without times of its own brakes | it keeps the speed (C-037, C-052) |
 | A distance to the player | outside of it, a bot moves back to it, and its own times go on meanwhile (C-038) | a bot that was outside once moves from one end of it to the other from then on, whatever its times are. It may pause before each turn (C-038) |
 | Other bots | push it (C-010, C-045) | do not |
-| A jetpack | is on while the jump key is held. Keys in turns hold jump, then crouch for as long, each with a pause after it (C-011) | has its own times and chances to start and to stop. It also starts when the floor is closer than its clearance, and stops when the ceiling is (C-010) |
+| A jetpack | is on while the jump key is held. Keys in turns hold jump, then crouch for as long, each with a pause after it (C-011) | has its own times and chances to start and to stop, and its force grows evenly until it is there in full. It also starts when the floor is closer than its clearance, and stops when the ceiling is (C-010) |
+
+Bots can change their size, and hits count for the size that you see:
+
+- **Growing (Aimbeast).** A bot with `EnableSizeShifting?` goes evenly from its first size to the second one, to the third
+  one and back, around its middle. Then it keeps that size, starts anew (`LOOP`) or goes the same way back (`REVERSE`).
+  Targets that fly at the player in KovaaKs become such bots (C-044).
+- **Crouching.** The body gets lower and keeps its width. On the ground its feet stay where they are, and in the air it
+  shrinks around its middle (C-022). It does so at once, because the time that it takes in KovaaKs is not known.
 
 A body that appears just below a floor, with its head above it, starts on top of that floor in both pictures, as the
 converter places it. "patTS Voltaic" and "patCircleSwitch" have such bots and players.
@@ -147,16 +155,15 @@ is the one in `Cargo.toml`.
   shoot back.
 - It is a simulation from the rules that were found in the code of the games. It is not the games, and a wrong rule is
   wrong here too.
-- A bot that crouches has another speed, but not another height.
 - The maps have plain greys without textures, and blocks of another size are a little lighter or darker. Decorations
   look like the simple shapes that the converter reads.
 - In the two pictures, the player stands still and does nothing. So nothing shows that depends on hits or on the
   movement of the player: pushes by hits, and bots that react to hits. Only waiting bots get their first hit.
-- A jetpack in Aimbeast that needs time until its full force has it at once.
 - The distance to the player is measured level. Aimbeast counts the height too. Whether KovaaKs does is not known.
 - Bots do not block each other, and those of KovaaKs do not climb slopes by their real rules.
-- Targets that grow in Aimbeast instead of flying at the player (C-044) keep their size.
-- Bots along a path move straight from point to point in KovaaKs, without the curves at waypoints.
+- The size of a bot only changes how it looks and what hits it. Walls and floors still meet the body that it had at first.
+- Sizes that depend on the health or on the time left (`SizeShiftingType`) do not change. The same goes for what a size
+  sequence does at its end besides `LOOP` and `REVERSE`. No installed bot that others made has any of these.
 
 ## Safety
 

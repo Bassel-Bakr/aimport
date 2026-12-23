@@ -3,6 +3,7 @@
 import { type Target, aimedAt } from './aim';
 import type { Arms, Begin, Living, Moment, Scene } from './data';
 import { type Eye, type Vec3, axes, clamp, eyeOf, length, minus, plus, scale } from './vectors';
+import { between } from './tracks';
 import type { View } from './view';
 
 const LEAD = 0.035;
@@ -207,9 +208,11 @@ export class Run {
     const bots = from.bots.flatMap((bot, slot): Now[] => {
       if (!bot) return [];
       const next = to.bots[slot];
-      const place = next?.number === bot.number ? mix(bot.place, next.place) : bot.place;
+      const goal = next?.number === bot.number ? next : bot;
+      const place = mix(bot.place, goal.place);
+      const size = between(bot.size, goal.size, part);
       const share = this.health(bot, slot) / (scene.bots[bot.kind].health || 1);
-      return [{ ...bot, slot, place, share }];
+      return [{ ...bot, slot, place, size, share }];
     });
     this.count.deaths = from.deaths;
     return { eyes: from.eyes ? mix(from.eyes, to.eyes ?? from.eyes) : scene.eyes, bots };

@@ -13,13 +13,14 @@ use crate::model::Scenario;
 use crate::report::Report;
 use crate::scene::{self, Scene, Show};
 use crate::zones::actor::{Height, Looks, Manner};
+use crate::zones::growth::{End, Growth};
 use crate::zones::jet::{Hop, Jet};
 
 /// How far a bot looks up and down that says nothing about it.
 const USUAL_HEIGHT: f64 = 50.0;
 
 /// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, when their
-/// jetpacks are on, and how they keep their distance.
+/// jetpacks are on, how they keep their distance, and how they change their size.
 pub(in crate::games::aimbeast) async fn play(
     scenario: &Scenario,
     find_file: FindFile<'_>,
@@ -45,12 +46,12 @@ pub(in crate::games::aimbeast) async fn play(
                 .filter(|pattern| pattern.forward.is_some() && pattern.distance.is_some())
                 .filter_map(|it| Some((it.name.clone(), sweep(&file, &it.name, &mut files)?)))
                 .collect();
-            (name, (ranges(&file), height, sweeps))
+            (name, (ranges(&file), height, sweeps, growth(&file)))
         })
         .collect();
     let unknown = Default::default();
     scene::perform(scenario, show, |bot, pattern| {
-        let (ranges, height, sweeps) = own.get(&bot.character.name).unwrap_or(&unknown);
+        let (ranges, height, sweeps, growth) = own.get(&bot.character.name).unwrap_or(&unknown);
         let looks = pattern.is_some_and(|pattern| pattern.walls.is_some());
         let rises = pattern.is_some_and(|pattern| pattern.upward.is_some());
         let usual = if rises { Height::Stopped } else { Height::Kept };
@@ -58,6 +59,7 @@ pub(in crate::games::aimbeast) async fn play(
             turns: ranges.map(|range| Looking::new(if looks { range } else { 0.0 })),
             height: height.unwrap_or(usual),
             sweep: pattern.and_then(|pattern| sweeps.get(&pattern.name).copied()),
+            growth: *growth,
         }
     })
     .await
@@ -76,6 +78,23 @@ fn looks(bot: &Profile) -> Option<Looks> {
     flies.then(|| Looks {
         ranges: [down, up],
         braking: ["FlyDownDeceleration", "FlyUpDeceleration"].map(|key| bot.number(key)),
+    })
+}
+
+/// Reads how a bot goes through its three sizes, if it does.
+fn growth(bot: &Profile) -> Option<Growth> {
+    let is = |key: &str, text: &str| bot.text(key).eq_ignore_ascii_case(text);
+    let end = match () {
+        () if is("SizeShiftEndTrigger", "LOOP") => End::Repeats,
+        () if is("SizeShiftEndTrigger", "REVERSE") => End::Returns,
+        () => End::Stays,
+    };
+    let numbers =
+        |part: &str| ["Initial", "Mid", "End"].map(|time| bot.number(&format!("{time}Size{part}")));
+    (bot.flag("EnableSizeShifting?") && is("SizeShiftingType", "SEQUENCE")).then(|| Growth {
+        sizes: numbers("Multiplier"),
+        times: numbers("Duration"),
+        end,
     })
 }
 
@@ -101,6 +120,7 @@ fn jet(bot: &Profile) -> Option<Jet> {
             "JetpackForceMin",
             "JetpackForceMax",
         ),
+        ramp: bot.number("JetpackTimeToFullForce"),
         speed: bot.number("JetpackMaxSpeed"),
         braking: bot.number("JetpackFallingBrakingSpeedSpin"),
         clearances: ["JetpackMinFloorClearance", "JetpackMinCeilingClearance"]

@@ -197,6 +197,7 @@ impl Judge {
             turns: rules(),
             height: Height::Stopped,
             sweep,
+            growth: None,
         };
         let runs = RUNS.map(|run| {
             let actor = Actor::new(&role, run, &manners, false);

@@ -3,6 +3,7 @@
 //! This is the run of a bot among the zones of a map with everything else that it does: it turns around at
 //! walls by the rule of its game, others push it, and it dashes, stops and pushes itself up.
 
+use super::growth::Growth;
 use super::jet::{Burner, Jet};
 use super::{Fate, Run, Traveler, above_floor};
 use crate::distances::crossing::{Crossing, Sweep};
@@ -30,6 +31,8 @@ pub struct Manner<R> {
     pub height: Height,
     /// How it keeps its distance with these times ahead and back, if it moves from one end of it to the other.
     pub sweep: Option<(Sweep, Swing)>,
+    /// How it changes its size by itself, if it does.
+    pub growth: Option<Growth>,
 }
 
 /// How the height of a bot changes.
@@ -244,6 +247,8 @@ pub struct Actor<'a, R> {
     rush: Option<Rush>,
     /// Whether it crouches.
     stoop: Stoop,
+    /// How wide and how high it is, as multiples of what it is at first.
+    size: [f64; 2],
     /// Its jetpack with its own times, once it uses one.
     burner: Option<Burner>,
     /// Its way from one end of its distance to the other, if it moves like that.
@@ -304,17 +309,29 @@ impl<'a, R: Rule> Actor<'a, R> {
             stops,
             rush: None,
             stoop: Stoop::default(),
+            size: [1.0; 2],
             burner: None,
             crossing: None,
         };
         actor.begin(0.0);
         actor.settle();
+        actor.resize(0.0);
         actor
     }
 
     /// Returns where the middle of its body is.
     pub fn middle(&self) -> Point {
         self.run.middle()
+    }
+
+    /// Returns where the middle of its body is with its size now, and that size: how wide and how high it is, as
+    /// multiples of what it is at first. The feet of a bot that crouches on the ground stay where they are.
+    pub fn seen(&self) -> (Point, [f64; 2]) {
+        let [wide, tall] = self.size;
+        let half = self.role.bot.character.hitbox.height / 2.0;
+        let stands = self.run.climb.stands;
+        let drop = if stands { half * (wide - tall) } else { 0.0 };
+        (self.middle() - Point::new(0.0, 0.0, drop), self.size)
     }
 
     /// Returns the health that it has left.
@@ -435,10 +452,17 @@ impl<'a, R: Rule> Actor<'a, R> {
         own.until = f64::INFINITY;
     }
 
-    /// Returns how far it is from the player.
+    /// Returns how far the middle of its body is from that of the player.
     fn away(&self) -> f64 {
-        let [x, y] = moved(self.run.body.place, [self.player.x, self.player.y], -1.0);
-        x.hypot(y)
+        (self.player - self.middle()).length()
+    }
+
+    /// Takes the size that it has after a time.
+    fn resize(&mut self, now: f64) {
+        let wide = self.manner.growth.map_or(1.0, |growth| growth.size(now));
+        let crouching = self.run.pattern.and_then(|pattern| pattern.crouching);
+        let share = crouching.filter(|_| self.stoop.is_down);
+        self.size = [wide, wide * share.map_or(1.0, |crouching| crouching.height)];
     }
 
     /// Crouches or stands up if it is time for that, and changes its speed.
@@ -474,6 +498,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.turn(now);
         self.rise(now);
         self.go(now);
+        self.resize(now + FRAME);
         self.frame += 1;
         is_dead
     }
@@ -831,10 +856,23 @@ mod tests {
     use crate::model::Sourced;
     use crate::model::profiles::{Boost, Dash, Freeze, Half, Leg, Start, Swing, WallTurn};
     use crate::walls::Turning;
+    use crate::zones::growth::End;
     use crate::zones::tests::{map, runner};
 
     /// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.
     fn live(bot: Bot, map: &Map, height: Height, time: f64) -> Vec<Point> {
+        watch(bot, map, (height, None), time, |actor| actor.middle())
+    }
+
+    /// Lets a bot live for some seconds in a map with its height and growth, and returns what is to see of it after
+    /// each frame, until it dies.
+    fn watch<T>(
+        bot: Bot,
+        map: &Map,
+        (height, growth): (Height, Option<Growth>),
+        time: f64,
+        look: impl Fn(&Actor<Turning>) -> T,
+    ) -> Vec<T> {
         let kind = BotKind {
             name: "Bot".to_owned(),
             weight: 1.0,
@@ -850,6 +888,7 @@ mod tests {
             ),
             height,
             sweep: None,
+            growth,
         };
         let mut actor = Actor::new(&role, 1, &manners, true);
         let mut places = Vec::new();
@@ -857,7 +896,7 @@ mod tests {
             if actor.step(frame as f64 * FRAME) {
                 break;
             }
-            places.push(actor.middle());
+            places.push(look(&actor));
         }
         places
     }
@@ -915,6 +954,40 @@ mod tests {
         for (way, expected) in ways.into_iter().zip([200.0, 400.0, 200.0, 400.0]) {
             assert!((way - expected).abs() < 15.0, "{ways:?}");
         }
+    }
+
+    /// A bot that crouches on the ground gets lower with its feet in place, and one that grows does so around its
+    /// middle.
+    #[test]
+    fn bots_change_their_size() {
+        let mut bot = runner();
+        bot.character.movement.gravity = 1.0;
+        let grown = Growth {
+            sizes: [2.0, 3.0, 3.0],
+            times: [1.0, 100.0, 1.0],
+            end: End::Stays,
+        };
+        let manner = (Height::Stopped, Some(grown));
+        let look = |bot: &Bot| watch(bot.clone(), &map(&[]), manner, 2.0, |actor| actor.seen());
+        let sizes = look(&bot);
+        let (middle, size) = sizes[(0.5 / FRAME) as usize];
+        assert!(
+            (size[0] - 2.5).abs() < 0.03 && size[0] == size[1],
+            "{size:?}"
+        );
+        assert!((middle.z - 50.0).abs() < 1.0, "{middle:?}");
+        bot.patterns[0].value.crouching = Some(Crouching {
+            interval: Range::new(9.0, 9.0),
+            held: Held::ByChance(1.0),
+            speed: 1.0,
+            height: 0.5,
+        });
+        let sizes = watch(bot, &map(&[]), (Height::Stopped, None), 2.0, |actor| {
+            actor.seen()
+        });
+        let (middle, size) = sizes[60];
+        assert_eq!(size, [1.0, 0.5]);
+        assert!((middle.z - 25.0).abs() < 1.0, "{middle:?}");
     }
 
     /// A floor stops a flying bot in one game, and turns it around in the other one.
@@ -1015,6 +1088,7 @@ mod tests {
             starts: 1.0,
             stops: 1.0,
             force: Range::new(6000.0, 6000.0),
+            ramp: 0.0,
             speed: 1000.0,
             braking: 0.0,
             clearances: [600.0, 0.0],
@@ -1152,6 +1226,7 @@ mod tests {
         let obstacles = map.obstacles();
         let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
         let manners = |_: &Bot, _: Option<&Pattern>| Manner {
+            growth: None,
             turns: Turning::pair(None, 1000.0),
             height: Height::Stopped,
             sweep,

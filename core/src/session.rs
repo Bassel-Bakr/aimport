@@ -72,6 +72,8 @@ pub struct Seen {
     pub kind: usize,
     /// The middle of its body.
     pub place: [f32; 3],
+    /// How wide and how high it is, as multiples of what its kind is.
+    pub size: [f32; 2],
     /// The health that it has left.
     pub health: f32,
 }
@@ -137,10 +139,12 @@ pub(crate) async fn host<R: Rule>(
 fn moment<R: Rule>(stage: &Stage<R>, hero: Option<&Hero>, time: f64) -> Moment {
     let bots = stage.slots.iter().map(|slot| {
         let bot = slot.bot.as_ref()?;
+        let (middle, size) = bot.actor.seen();
         Some(Seen {
             number: bot.number,
             kind: bot.kind,
-            place: numbers(bot.actor.middle()),
+            place: numbers(middle),
+            size: size.map(|part| part as f32),
             health: bot.actor.health() as f32,
         })
     });
@@ -214,6 +218,7 @@ mod tests {
             turns: Turning::pair(None, bot.character.movement.speed),
             height: Height::Stopped,
             sweep: None,
+            growth: None,
         });
         finish(run).expect("no turn has to wait");
         last

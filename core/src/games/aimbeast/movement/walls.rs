@@ -764,6 +764,7 @@ mod tests {
                 turns: [0.0, range].map(Looking::new),
                 height: Height::Stopped,
                 sweep: None,
+                growth: None,
             };
             let mut actor = Actor::new(&role, 1, &manners, false);
             let places = (0..240).map(|frame| {

@@ -19,6 +19,8 @@ pub struct Jet {
     pub stops: f64,
     /// Its acceleration, of which each start draws one.
     pub force: Range,
+    /// Time after each start until that is there in full. It grows evenly.
+    pub ramp: f64,
     /// Highest speed up while it is on, whatever led to it.
     pub speed: f64,
     /// How much of the speed of a fall it takes away in each second.
@@ -42,8 +44,10 @@ pub struct Hop {
 /// ceiling has stopped it.
 #[derive(Debug)]
 pub struct Burner {
-    /// Its acceleration since its last start, if it is on.
+    /// Its full acceleration since its last start, if it is on.
     force: Option<f64>,
+    /// When it has that.
+    full: f64,
     /// When it tries to start.
     start: f64,
     /// When it tries to stop.
@@ -57,6 +61,7 @@ impl Burner {
     pub fn new(jet: &Jet, now: f64, dice: &mut Dice) -> Self {
         Self {
             force: None,
+            full: now,
             start: now + draw(jet.interval, dice),
             stop: f64::INFINITY,
             is_new: false,
@@ -86,6 +91,8 @@ impl Burner {
         let Some(force) = self.force else {
             return speed;
         };
+        let missing = ((self.full - now) / jet.ramp.max(FRAME)).clamp(0.0, 1.0);
+        let force = force * (1.0 - missing);
         let kept = 1.0 - (jet.braking * FRAME).min(1.0);
         let braked = if speed < 0.0 { speed * kept } else { speed };
         (braked + force * FRAME).min(jet.speed)
@@ -112,6 +119,7 @@ impl Burner {
     fn turn_on(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
         self.is_new = true;
         self.force = Some(draw(jet.force, dice));
+        self.full = now + jet.ramp;
         self.start = f64::INFINITY;
         self.stop = now + draw(jet.duration, dice).max(FRAME);
     }
@@ -136,6 +144,7 @@ mod tests {
             starts: 1.0,
             stops: 1.0,
             force: Range::new(1200.0, 1200.0),
+            ramp: 0.0,
             speed: 1000.0,
             braking: 0.0,
             clearances: [0.0; 2],
@@ -199,6 +208,15 @@ mod tests {
         };
         let jumps = (0..200).filter(|frame| speed(*frame) == 700.0).count();
         assert_eq!(jumps, 4);
+    }
+
+    /// The force of a jetpack grows evenly after each start.
+    #[test]
+    fn jets_need_time_for_their_force() {
+        let slow = Jet { ramp: 0.5, ..jet() };
+        let [quick, slow] = [jet(), slow].map(|jet| gains(&jet, [500.0; 2]));
+        assert!((slow[2] / quick[2] - 0.5).abs() < 0.05, "{slow:?}");
+        assert!((slow[3] / quick[3] - 1.0).abs() < 0.03, "{slow:?}");
     }
 
     /// A jetpack brakes a fall, never makes a bot faster than it allows, and jumps when it starts.

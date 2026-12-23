@@ -1,6 +1,7 @@
 // Draws a scene with WebGL.
 
-import type { Cast, Scene, Thing, ThingKind } from './data';
+import type { Cast, Scene, Size, Thing, ThingKind } from './data';
+import { PARTS, between, momentOf, sized } from './tracks';
 import {
   type Colour,
   type Eye,
@@ -116,6 +117,8 @@ export interface Shown {
   kind: number;
   /** Where it is. */
   place: Vec3;
+  /** How wide and how high it is, as multiples of what its kind is. */
+  size: Size;
   /** The share of its health that is left. */
   share?: number;
   /** Whether it has just been hit. */
@@ -289,16 +292,17 @@ const SHAPES: Record<Cast['shape'], Vec3[][]> = {
 /** Returns where the bot with a number is at a time, and which kind it is, or nothing. */
 export function placeAt(scene: Scene, slot: number, time: number): Shown | null {
   const track = scene.tracks[slot];
-  const count = track.length / 4;
+  const count = track.length / PARTS;
   const exact = Math.min(time * scene.rate, count - 1);
   const index = Math.floor(exact);
-  if (index < 0 || track[4 * index] < 0) return null;
-  const read = (i: number): Vec3 => [track[4 * i + 1], track[4 * i + 2], track[4 * i + 3]];
+  if (index < 0 || track[PARTS * index] < 0) return null;
+  const read = (i: number) => momentOf(track, i);
   const from = read(index);
   const next = Math.min(index + 1, count - 1);
-  const to = track[4 * next] === track[4 * index] ? read(next) : from;
-  const way = minus(to, from);
-  return { kind: track[4 * index], place: plus(from, way, length(way) > JUMP ? 0 : exact - index) };
+  const to = track[PARTS * next] === track[PARTS * index] ? read(next) : from;
+  const way = minus(to.place, from.place);
+  const part = length(way) > JUMP ? 0 : exact - index;
+  return { ...from, place: plus(from.place, way, part), size: between(from.size, to.size, part) };
 }
 
 /** Returns something that the browser should have made. */
@@ -528,8 +532,8 @@ export class View {
   }
 
   /** Draws a bot. */
-  private putBot(scene: Scene, { kind, place }: Shown, paint: Colour): void {
-    const { shape, radius, height, head } = scene.bots[kind];
+  private putBot(scene: Scene, { kind, place, size }: Shown, paint: Colour): void {
+    const { shape, radius, height, head } = sized(scene.bots[kind], size);
     const wide = Math.max(radius, 3);
     this.put(this.shapes[shape], {
       move: place,
@@ -537,10 +541,10 @@ export class View {
       paint,
     });
     if (!head) return;
-    const [size, above] = head;
+    const [ball, above] = head;
     this.put(this.shapes.sphere, {
       move: plus(place, [0, 0, above]),
-      size: [size, size, size],
+      size: [ball, ball, ball],
       paint: HEAD,
     });
   }

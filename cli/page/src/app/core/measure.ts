@@ -1,6 +1,7 @@
 // Measures how the bots of a scene move.
 
 import type { Scene } from './data';
+import { PARTS, momentOf } from './tracks';
 import { type Vec3, length, minus } from './vectors';
 
 const QUICKEST = 20000;
@@ -25,10 +26,9 @@ export interface Bounds {
 
 /** Returns all places of the targets of a track, with nothing where there is none. */
 function places({ bots }: Scene, track: number[]): { kind: number; place: Vec3 | null }[] {
-  return Array.from({ length: track.length / 4 }, (_, i) => {
-    const kind = track[4 * i];
+  return Array.from({ length: track.length / PARTS }, (_, i) => {
+    const { kind, place } = momentOf(track, i);
     const isTarget = kind >= 0 && !bots[kind].is_helper;
-    const place: Vec3 = [track[4 * i + 1], track[4 * i + 2], track[4 * i + 3]];
     return { kind, place: isTarget ? place : null };
   });
 }

@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 
 import { aimedAt } from './aim';
-import type { Cast } from './data';
+import type { Cast, Size } from './data';
 import type { Vec3 } from './vectors';
 
 const AHEAD: Vec3 = [1, 0, 0];
@@ -14,7 +14,7 @@ const cast = (more: Partial<Cast>): Cast =>
   ({ shape: 'cylinder', radius: 20, height: 200, is_helper: false, ...more }) as Cast;
 
 /** Returns a bot of the first kind at a place. */
-const at = (...place: Vec3) => ({ kind: 0, place });
+const at = (...place: Vec3) => ({ kind: 0, place, size: [1, 1] as Size });
 
 test('the first bot in the way is met', () => {
   const [near, far] = [at(300, 0, 0), at(500, 0, 0)];
@@ -35,6 +35,17 @@ test('the head counts as the head', () => {
   const kind = cast({ head: [15, 110] });
   expect(aimedAt(EYES, AHEAD, [at(300, 0, -110)], [kind])?.isHead).toBe(true);
   expect(aimedAt(EYES, AHEAD, [at(300, 0, 0)], [kind])?.isHead).toBe(false);
+});
+
+test('a bot is met as large as it is now', () => {
+  const kind = cast({ head: [15, 110] });
+  const grown = { ...at(300, 0, 0), size: [3, 3] as Size };
+  expect(aimedAt(EYES, AHEAD, [grown], [kind])?.far).toBeCloseTo(240);
+  const above: Vec3 = [0, 0, 80];
+  expect(aimedAt(above, AHEAD, [at(300, 0, 0)], [kind])?.isHead).toBe(false);
+  const low = { ...at(300, 0, 0), size: [1, 0.5] as Size };
+  expect(aimedAt(above, AHEAD, [low], [kind])).toBeNull();
+  expect(aimedAt([0, 0, 60], AHEAD, [low], [kind])?.isHead).toBe(true);
 });
 
 test('helpers are not met', () => {
