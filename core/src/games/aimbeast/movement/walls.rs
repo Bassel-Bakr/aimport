@@ -11,7 +11,7 @@
 //! away from a wall, so the new one turns around farther from that wall. Pushes also make it faster than it
 //! gets by itself, which a higher speed can stand in for (C-045).
 
-use std::ops;
+use std::{iter, ops};
 
 use super::{NamedValue, PROFILES, number};
 use crate::convert::Effort;
@@ -68,7 +68,10 @@ const PUSHED: [f64; 8] = [0.0, 60.0, 120.0, 200.0, 350.0, 500.0, 750.0, 1000.0];
 const STRENGTHS: [f64; 4] = [1.0, 2.0, 4.0, 12.0];
 
 /// How many times faster it can be if others push it.
-const SPEEDS: [f64; 6] = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0];
+const SPEEDS: [f64; 8] = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0];
+
+/// How many of the last ones only the judge tries.
+const FASTEST: usize = 2;
 
 /// Time in seconds from the moment in which the bot sees a wall until it turns around, and from there
 /// until it looks again.
@@ -126,18 +129,27 @@ const FASTER: &str = "it is faster, because those pushes often give it a higher 
 /// What has been found so far.
 static FOUND: Memory<Settings> = Memory::new();
 
+/// Returns how close a wall has to be until a bot turns away from it: at its sides, and ahead and back.
+pub(super) fn ranges(bot: &Profile) -> [f64; 2] {
+    let get = |key: &str, usual: f64| bot.value(key).map_or(usual, |_| bot.number(key));
+    let share = if bot.flag("DisableWallDetection?") {
+        0.0
+    } else {
+        get(SHARE, USUAL_SHARE).min(1.0)
+    };
+    [SIDES, ENDS].map(|keys| {
+        let ranges = keys.map(|key| get(key, USUAL_RANGE));
+        ranges[0].max(ranges[1]) * share
+    })
+}
+
 /// Returns when a bot turns around at walls, if it does.
 pub(super) fn read(bot: &Profile) -> Option<WallTurn> {
-    let get = |key: &str, usual: f64| bot.value(key).map_or(usual, |_| bot.number(key));
-    let [sides, ends] = [SIDES, ENDS].map(|keys| {
-        let ranges = keys.map(|key| get(key, USUAL_RANGE));
-        ranges[0].max(ranges[1])
-    });
-    let looks = !bot.flag("DisableWallDetection?") && sides.max(ends) > 0.0;
-    looks.then(|| WallTurn {
+    let [sides, ends] = ranges(bot);
+    (sides.max(ends) > 0.0).then(|| WallTurn {
         delay: Range::new(DELAY, DELAY),
         speed: None,
-        gap: sides.max(ends) * get(SHARE, USUAL_SHARE).min(1.0),
+        gap: sides.max(ends),
         ahead: ends > 0.0,
     })
 }
@@ -229,7 +241,7 @@ impl NewTurns {
         });
         let begins_opposite = begins.collect();
         let has_target = walkers.iter().any(Option::is_some);
-        let judged = room.filter(|_| has_target && !is_pushed);
+        let judged = room.filter(|_| has_target);
         let target = has_target.then(|| Target {
             walkers,
             judges: judged.map_or(Vec::new(), |room| Judge::all(name, bot, patterns, room)),
@@ -445,7 +457,9 @@ impl Target {
         let main = self.walkers[self.main].as_ref();
         let found = main.and_then(|walker| {
             if self.in_turn {
-                self.best_in_turn(walker)
+                let first = self.best_in_turn(walker)?;
+                let judge = self.judges.get(self.main);
+                Some(judge.map_or(first, |judge| self.judged_in_turn(judge, first)))
             } else {
                 let ranges = [&self.sides[..], &self.ends];
                 self.best(
@@ -512,6 +526,25 @@ impl Target {
         choices.get(closest(&gaps)).copied()
     }
 
+    /// Tries all gaits and ranges for a choice, one after the other. Each is only taken if the bot then looks to
+    /// the player much more like by itself.
+    fn judged_in_turn(&self, judge: &Judge, first: Choice) -> Choice {
+        let better = |own: Choice, others: Vec<Choice>| {
+            let choices: Vec<_> = iter::once(own).chain(others).collect();
+            self.judged(judge, &choices).unwrap_or(own)
+        };
+        let gaits = (0..self.gaits.len()).map(|gait| Choice { gait, ..first });
+        let found = better(first, gaits.collect());
+        let [_, end] = found.ranges;
+        let with = |ranges| Choice { ranges, ..found };
+        let sides = self.sides.iter().map(|side| with([*side, end]));
+        let found = better(found, sides.collect());
+        let [side, _] = found.ranges;
+        let with = |ranges| Choice { ranges, ..found };
+        let ends = self.ends.iter().map(|end| with([side, *end]));
+        better(found, ends.collect())
+    }
+
     /// Lets a bot with one pattern move like in a choice.
     fn apply(&self, choice: &Choice, bot: &mut Bot) {
         bot.character.movement = self.gaits[choice.gait].movement.clone();
@@ -535,7 +568,8 @@ impl Target {
             first(gaits, [&[side], &self.ends])
         };
         let [side, end] = both(0, self.ends[0])?.ranges;
-        let found = first(0..self.gaits.len(), [&[side], &[end]])?;
+        let gaits = 0..self.gaits.len() - FASTEST;
+        let found = first(gaits, [&[side], &[end]])?;
         both(found.gait, end)
     }
 
@@ -618,15 +652,8 @@ pub(super) struct Looking {
 }
 
 impl Looking {
-    /// Returns the rules of a bot at its sides, and ahead and back.
-    pub fn pair(walls: Option<WallTurn>) -> [Self; 2] {
-        let gap = walls.map_or(0.0, |walls| walls.gap);
-        let ahead = walls.is_some_and(|walls| walls.ahead);
-        [gap, if ahead { gap } else { 0.0 }].map(Self::new)
-    }
-
     /// Returns the rule for a range.
-    fn new(range: f64) -> Self {
+    pub fn new(range: f64) -> Self {
         Self {
             range,
             is_close: [false; 2],
@@ -676,9 +703,16 @@ impl Rule for Looking {
 #[cfg(test)]
 mod tests {
     use super::{Looking, WHOLE, closest, is_thrown_back};
+    use crate::distances::FRAME;
     use crate::games::recorded::{Finding, Table};
     use crate::heights::pushed::samples::sphere;
+    use crate::model::map::{Shape, Solid, Surface};
+    use crate::model::profiles::{Bot, Pattern};
+    use crate::model::space::{Point, Rotation};
+    use crate::model::{BotKind, Sourced};
     use crate::walls::{Rule, Side};
+    use crate::zones::actor::{Actor, Height, Manner, Role};
+    use crate::zones::tests::{map, runner};
 
     /// Seconds between two looks in the recorded table.
     const STEP: f64 = 0.01;
@@ -686,6 +720,39 @@ mod tests {
     /// How much earlier or later a turn can be in the table. A bot looks again and again while a wall is
     /// close, and each time can be a step later.
     const LATE: f64 = 0.045;
+
+    /// A bot turns around as far from a wall as it looks, also if that is far.
+    #[test]
+    fn bots_turn_around_at_their_range() {
+        let mut room = map(&[]);
+        room.solids.push(Solid {
+            shape: Shape::Box,
+            position: Point::new(2550.0, 0.0, 500.0),
+            rotation: Rotation::default(),
+            size: Point::new(100.0, 5000.0, 1000.0),
+            surface: Surface::Wall,
+        });
+        let kind = BotKind {
+            name: "Bot".to_owned(),
+            weight: 1.0,
+            profile: Some(Sourced::unsourced(runner())),
+        };
+        let obstacles = room.obstacles();
+        let role = Role::new(&kind, &[], &room, &obstacles).expect("there is a place for it");
+        for range in [200.0, 1000.0] {
+            let manners = |_: &Bot, _: Option<&Pattern>| Manner {
+                turns: [0.0, range].map(Looking::new),
+                height: Height::Stopped,
+            };
+            let mut actor = Actor::new(&role, 1, &manners, false);
+            let places = (0..240).map(|frame| {
+                actor.step(f64::from(frame) * FRAME);
+                actor.middle().x
+            });
+            let nearest = 2500.0 - 50.0 - places.fold(0.0, f64::max);
+            assert!((nearest - range).abs() < 90.0, "{range} {nearest}");
+        }
+    }
 
     /// The columns with the range and with the share of it.
     const SETTINGS: [&str; 2] = [

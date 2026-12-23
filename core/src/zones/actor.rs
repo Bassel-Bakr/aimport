@@ -3,6 +3,7 @@
 //! This is the run of a bot among the zones of a map with everything else that it does: it turns around at
 //! walls by the rule of its game, others push it, and it dashes, stops and pushes itself up.
 
+use super::jet::{Burner, Jet};
 use super::{Fate, Run, Traveler, above_floor};
 use crate::distances::{FRAME, SPREAD, draw};
 use crate::heights::dice::Dice;
@@ -24,11 +25,11 @@ const PUSH: usize = 3;
 pub struct Manner<R> {
     /// The rules by which it turns around at walls: between left and right, and between ahead and back.
     pub turns: [R; 2],
-    /// How its height changes while nothing pulls it down.
+    /// How its height changes besides its jumps.
     pub height: Height,
 }
 
-/// How the height of a flying bot changes.
+/// How the height of a bot changes.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum Height {
     /// By its own times, until a floor or a ceiling stops it.
@@ -38,6 +39,8 @@ pub enum Height {
     Turned(Looks),
     /// It has no times, and nothing takes away a speed that something else gave it.
     Kept,
+    /// By a jetpack with its own times.
+    Lifted(Jet),
 }
 
 /// How a floor and a ceiling turn a flying bot around that they do not stop.
@@ -69,6 +72,17 @@ impl<'a> Role<'a> {
         map: &'a Map,
         obstacles: &'a Obstacles,
     ) -> Option<Self> {
+        let pushers = Pushers::of(&kind.name, kinds, map, obstacles);
+        Self::pushed(kind, pushers, map, obstacles)
+    }
+
+    /// Returns a bot that some others push, if there is a place for it and for a player.
+    pub fn pushed(
+        kind: &'a BotKind,
+        pushers: Pushers,
+        map: &'a Map,
+        obstacles: &'a Obstacles,
+    ) -> Option<Self> {
         let bot = &kind.profile.as_ref()?.value;
         let player = map.player_spawns.first()?.position;
         let starts = map.areas(&kind.name).to_vec();
@@ -91,7 +105,7 @@ impl<'a> Role<'a> {
                 map,
                 obstacles,
             },
-            pushers: Pushers::of(&kind.name, kinds, map, obstacles),
+            pushers,
             path: path.map(|path| &path.value).filter(|path| path.speed > 0.0),
         })
     }
@@ -227,6 +241,8 @@ pub struct Actor<'a, R> {
     rush: Option<Rush>,
     /// Whether it crouches.
     stoop: Stoop,
+    /// Its jetpack with its own times, once it uses one.
+    burner: Option<Burner>,
 }
 
 impl<'a, R: Rule> Actor<'a, R> {
@@ -283,6 +299,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             stops,
             rush: None,
             stoop: Stoop::default(),
+            burner: None,
         };
         actor.begin(0.0);
         actor.settle();
@@ -365,6 +382,13 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Moves like its pattern wants.
     fn adapt(&mut self, now: f64) {
         self.manner = (self.manners)(self.role.bot, self.run.pattern);
+        let reach = self.manner.turns.iter().map(Rule::reach);
+        self.run.reach = reach.fold(0.0, f64::max);
+        self.run.center = None;
+        if matches!(self.manner.height, Height::Lifted(_)) {
+            self.movement.jetpack = None;
+            self.movement.air_jumps = None;
+        }
         self.stoop = Stoop {
             until: now,
             ..Stoop::default()
@@ -557,8 +581,14 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
             _ => {}
         }
+        let mut jumps = self.run.pattern.and_then(|it| it.jumps);
+        if let Height::Lifted(jet) = self.manner.height
+            && self.run.pattern.is_some()
+        {
+            self.burn(&jet, now);
+            jumps = jumps.filter(|_| jet.jump.is_none());
+        }
         let run = &mut self.run;
-        let jumps = run.pattern.and_then(|it| it.jumps);
         let lift = (!self.role.pushers.is_empty()).then_some(self.push.z);
         run.climb.step(
             &self.movement,
@@ -568,6 +598,18 @@ impl<'a, R: Rule> Actor<'a, R> {
             now,
             &mut self.chances.height,
         );
+    }
+
+    /// Lets its jetpack change its speed.
+    fn burn(&mut self, jet: &Jet, now: f64) {
+        let Run { climb, heights, .. } = &mut self.run;
+        let dice = &mut self.chances.height;
+        let burner = self
+            .burner
+            .get_or_insert_with(|| Burner::new(jet, now, dice));
+        let room = [climb.height - heights[0], heights[1] - climb.height];
+        let speed = burner.step(jet, room, climb.speed, now, dice);
+        climb.lift(&self.movement, speed);
     }
 
     /// Pushes itself up when it is time for that.
@@ -683,12 +725,11 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.stop(now);
         self.dash(now);
         let (keys, front) = (self.keys(now), self.front());
-        let reach = self.manner.turns.iter().map(Rule::reach);
         let run = &mut self.run;
         let walls = Walls {
             near: &run.near,
             radius: self.role.bot.character.hitbox.radius,
-            reach: reach.fold(0.0, f64::max),
+            reach: run.reach,
         };
         let body = &mut run.body;
         if self.rush.is_some() || (self.movement.keeps_direction && !run.climb.stands) {
@@ -906,6 +947,33 @@ mod tests {
             end(Height::Kept)
         );
         assert!(end(Height::Stopped) < 100.0, "{}", end(Height::Stopped));
+    }
+
+    /// A jetpack that starts close to the floor holds a bot above it, which falls without one.
+    #[test]
+    fn jetpacks_hold_bots_above_the_floor() {
+        let mut room = map(&[]);
+        room.spawn_groups[0].areas[0].position.z = 1000.0;
+        let mut bot = runner();
+        bot.character.movement.gravity = 1.0;
+        let never = Range::new(100.0, 100.0);
+        let jet = Jet {
+            interval: never,
+            duration: Range::new(0.5, 0.5),
+            starts: 1.0,
+            stops: 1.0,
+            force: Range::new(6000.0, 6000.0),
+            speed: 1000.0,
+            braking: 0.0,
+            clearances: [600.0, 0.0],
+            jump: None,
+        };
+        let lowest = |height| {
+            let places = live(bot.clone(), &room, height, 6.0);
+            places.iter().map(|it| it.z).fold(f64::INFINITY, f64::min)
+        };
+        assert!((lowest(Height::Stopped) - 50.0).abs() < 1.0);
+        assert!(lowest(Height::Lifted(jet)) > 400.0);
     }
 
     /// A bot that appears partly in the floor or in a ceiling gets out of it and stays in the room.

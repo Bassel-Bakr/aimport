@@ -2,20 +2,23 @@
 
 use std::collections::BTreeMap;
 
-use super::walls::{HEIGHTS, Looking};
+use super::Rhythm;
+use super::walls::{HEIGHTS, Looking, ranges};
 use crate::games::FindFile;
-use crate::games::aimbeast::files::Files;
+use crate::games::aimbeast::files::{Files, Profile};
 use crate::games::aimbeast::presets::BOT_RECORDS;
 use crate::games::aimbeast::schema::BOT;
 use crate::model::Scenario;
 use crate::report::Report;
 use crate::scene::{self, Scene, Show};
 use crate::zones::actor::{Height, Looks, Manner};
+use crate::zones::jet::{Hop, Jet};
 
 /// How far a bot looks up and down that says nothing about it.
 const USUAL_HEIGHT: f64 = 50.0;
 
-/// Plays a scenario. The files of its bots tell how those turn around at floors and ceilings.
+/// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, and when
+/// their jetpacks are on.
 pub(in crate::games::aimbeast) fn play(
     scenario: &Scenario,
     find_file: FindFile,
@@ -25,27 +28,34 @@ pub(in crate::games::aimbeast) fn play(
     let mut files = Files::new(find_file, &mut unused);
     let bots = scenario.bots.value.kinds.iter();
     let bots = bots.filter_map(|kind| Some(&kind.profile.as_ref()?.value));
-    let looks: BTreeMap<_, _> = bots
-        .filter(|bot| bot.character.movement.flight.is_some())
+    let own: BTreeMap<_, _> = bots
         .map(|bot| {
             let name = bot.character.name.clone();
-            let looks = looks(&mut files, &name);
-            (name, looks)
+            let file = files.load(&BOT, &BOT_RECORDS, &name);
+            let flies = bot.character.movement.flight.is_some();
+            let looks = || looks(&file).map(Height::Turned);
+            let height = if flies {
+                looks()
+            } else {
+                jet(&file).map(Height::Lifted)
+            };
+            (name, (ranges(&file), height))
         })
         .collect();
-    scene::perform(scenario, show, |bot, pattern| Manner {
-        turns: Looking::pair(pattern.and_then(|pattern| pattern.walls)),
-        height: match looks.get(&bot.character.name).copied().flatten() {
-            Some(looks) => Height::Turned(looks),
-            None if pattern.is_none_or(|pattern| pattern.upward.is_none()) => Height::Kept,
-            None => Height::Stopped,
-        },
+    scene::perform(scenario, show, |bot, pattern| {
+        let (ranges, height) = own.get(&bot.character.name).copied().unwrap_or_default();
+        let looks = pattern.is_some_and(|pattern| pattern.walls.is_some());
+        let rises = pattern.is_some_and(|pattern| pattern.upward.is_some());
+        let usual = if rises { Height::Stopped } else { Height::Kept };
+        Manner {
+            turns: ranges.map(|range| Looking::new(if looks { range } else { 0.0 })),
+            height: height.unwrap_or(usual),
+        }
     })
 }
 
 /// Reads how a bot turns around at floors and ceilings, if it flies up and down by its own times.
-fn looks(files: &mut Files, name: &str) -> Option<Looks> {
-    let bot = files.load(&BOT, &BOT_RECORDS, name);
+fn looks(bot: &Profile) -> Option<Looks> {
     let flies = bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)");
     let is_blind = bot.flag("DisableWallDetection?");
     let range = |key: &str| match bot.value(key) {
@@ -57,5 +67,38 @@ fn looks(files: &mut Files, name: &str) -> Option<Looks> {
     flies.then(|| Looks {
         ranges: [down, up],
         braking: ["FlyDownDeceleration", "FlyUpDeceleration"].map(|key| bot.number(key)),
+    })
+}
+
+/// Reads the jetpack of a bot, if it uses one.
+fn jet(bot: &Profile) -> Option<Jet> {
+    let is_one = bot.text("Fly System").eq_ignore_ascii_case("JETPACK");
+    let Rhythm {
+        interval,
+        duration,
+        starts,
+        stops,
+    } = Rhythm::read(bot);
+    let jumps = ["JetpackJumpBeforeActivation", "JetpackAllowJumpInAir"]
+        .iter()
+        .all(|key| bot.flag(key));
+    is_one.then(|| Jet {
+        interval,
+        duration,
+        starts,
+        stops,
+        force: bot.switched_range(
+            "JetpackRandomizeForce",
+            "JetpackForceMin",
+            "JetpackForceMax",
+        ),
+        speed: bot.number("JetpackMaxSpeed"),
+        braking: bot.number("JetpackFallingBrakingSpeedSpin"),
+        clearances: ["JetpackMinFloorClearance", "JetpackMinCeilingClearance"]
+            .map(|key| bot.number(key)),
+        jump: jumps.then(|| Hop {
+            speed: bot.number("JumpVelocity"),
+            room: bot.number("MinJumpCeilingClearance"),
+        }),
     })
 }

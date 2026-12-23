@@ -2242,7 +2242,28 @@ down, and the highest speed of a fall. The search then chooses for the Aimbeast 
 it looks for walls at its sides, how far ahead and back, how much faster it is (up to twice), and both ranges once
 more. This is nearly as good as all combinations (6.7 against 6.6 percent) and takes 0.05 to 0.35 s per bot.
 
-**How close it is.** The gap of C-039 in 32 runs that the search has not seen, in percent. Chance is the gap
+**Judged as the player sees it (2026-12-23).** That gap says nothing about how fast a target moves, so many
+conversions were too slow, above all those of VT Pasu. Now the judge of C-084 plays the target with its helpers, and
+the Aimbeast bot with the pushes up and down only, because its jetpack stands in for those (C-032). Starting from the
+choice above, it tries the speeds, the range at the sides and the range ahead and back, one after the other, and up to
+three times the speed. Another one is only taken if the target then looks clearly more like the original, as in C-084.
+
+The app had shown many of these targets wrongly before, and it now plays them by the rules of `docs/app.md`: keys in
+turns, jetpacks of Aimbeast with their own times and clearances, and walls as far as a bot looks. The mean gap of
+C-084 for all 44 different pushed targets, in 6 runs of 60 s that no search has seen, is 0.32. Without the judge it is
+0.40, and between two sets of runs of the original it is 0.13.
+
+| Targets | Between runs of the original | Without the judge | Now |
+|---|---|---|---|
+| VT Pasu Intermediate, Speed, Hard | 0.08 to 0.11 | 0.79 to 0.82 | 0.22 to 0.55 |
+| VT Pasu Novice Tracking | 0.10 | 1.48 | 0.63 |
+| Curvesphere | 0.33 | 0.80 | 0.34 |
+| VT Raw Control, 10 kinds | 0.02 to 0.37 | 0.13 to 0.63 | 0.10 to 0.35 |
+| VT Pasu Elite | 0.05 | 0.32 | 0.43 |
+
+The heights are 2.7 m from those of the original in the mean, and 1.2 m between two sets of its runs.
+
+**How close it is without the judge.** The gap of C-039 in 32 runs that the search has not seen, in percent. Chance is the gap
 between two sets of runs of the source.
 
 | Targets | Chance | Before | Now |
@@ -2263,7 +2284,16 @@ pushes: the helpers reach little beyond the walls there.
 
 **Open.**
 
-- The novice versions of VT Pasu stay far off, because their targets are often much faster than their top speed.
+- The novice versions of VT Pasu stay far off, because their targets are often much faster than their top speed: up to
+  48 m/s for a short time, where pushes add up near the floor and the ceiling. An Aimbeast bot has one top speed. In
+  VT Pasu Novice S5, the target is also 7 to 9 m higher than in the original.
+- The judge changes nothing for Pasu Palace, Pasu VP, SnowClick Revosect Int and VT Pasu Viscose Advanced, which stay
+  0.47 to 0.80 away. A search that goes on from each best choice brought some of them closer, but others farther
+  away, and was not better in the mean (0.32, and 0.33 with more runs for the last decision), so it is not used.
+- VT Pasu Elite, RawControlSphere Easier and AmareRawControl look a little less like the original than without the
+  judge (0.43, 0.21 and 0.25 instead of 0.32, 0.13 and 0.10).
+- Some targets of AmareRawControl fall out of the map in the app, in the original and in the conversion. Whether they do
+  in KovaaKs is not known.
 - FlowerRawControl Easier keeps 24 m from the player and follows a path, so the pushes hardly reach it.
 - A helper that slides along walls at an angle is taken to be in a box around its place (Curvesphere).
 - Pushes up and down that nothing stands in for are left in 3 scenarios (ControlTrack, TornadoTrack,
@@ -3686,8 +3716,7 @@ Phantasy", "Pasu Palace Easy", "Pole Centering Dodge" and "mccoyfrozentrack". Th
 their distance or other bots that push them, which the judge does not know.
 
 **Limits.** Only the four best choices are played, so a good one that the simulation puts further back is not found. Each
-movement profile is judged alone, with the first direction that the bot has in KovaaKs, also if C-079 turns it around. Bots that others push are not judged, because the pushes of a whole team
-would have to be played as well. Bots that wait for a hit are judged as if they had been hit. The original is what the
+movement profile is judged alone, with the first direction that the bot has in KovaaKs, also if C-079 turns it around. Bots that others push are judged since 2026-12-23 (C-045). Bots that wait for a hit are judged as if they had been hit. The original is what the
 app plays, which was never compared with the running game.
 
 ## C-085: One speed for bots that are faster in one direction

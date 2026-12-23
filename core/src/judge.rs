@@ -13,6 +13,7 @@ use crate::distances::FRAME;
 use crate::model::map::{Map, Obstacles};
 use crate::model::profiles::{Bot, Pattern};
 use crate::model::{BotKind, Sourced};
+use crate::pushing::Pushers;
 use crate::walls::{Room, Rule, Turning};
 use crate::zones::actor::{Actor, Height, Manner, Role};
 
@@ -96,7 +97,9 @@ struct Place {
     map: Map,
     /// What is solid in it.
     obstacles: Obstacles,
-    /// A number that differs between maps.
+    /// The bots that push the one that is judged.
+    pushers: Pushers,
+    /// A number that differs between maps, and between those who push.
     stamp: u64,
 }
 
@@ -104,10 +107,11 @@ impl Place {
     /// Returns the place for a room.
     fn new(room: &Room) -> Self {
         let mut hasher = DefaultHasher::new();
-        format!("{:?}", room.map).hash(&mut hasher);
+        format!("{:?} {:?}", room.map, room.pushers).hash(&mut hasher);
         Self {
             map: room.map.clone(),
             obstacles: room.obstacles.clone(),
+            pushers: room.pushers.clone(),
             stamp: hasher.finish(),
         }
     }
@@ -168,8 +172,13 @@ impl Judge {
 
     /// Plays all runs of a bot.
     fn watch<R: Rule>(&self, kind: &BotKind, rules: impl Fn() -> [R; 2]) -> Option<Habit> {
-        let Place { map, obstacles, .. } = &*self.place;
-        let role = Role::new(kind, std::slice::from_ref(kind), map, obstacles)?;
+        let Place {
+            map,
+            obstacles,
+            pushers,
+            ..
+        } = &*self.place;
+        let role = Role::pushed(kind, pushers.clone(), map, obstacles)?;
         let player = map.player_spawns.first()?.position;
         let manners = |_: &Bot, _: Option<&Pattern>| Manner {
             turns: rules(),
@@ -203,8 +212,9 @@ fn angles<R: Rule>(mut actor: Actor<R>, player: [f64; 2]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::profiles::{Range, Swing};
-    use crate::pushing::Pushers;
+    use crate::model::map::{Area, SpawnGroup};
+    use crate::model::profiles::{Push, Range, Swing};
+    use crate::model::space::Point;
     use crate::zones::tests::{map, runner};
 
     /// Returns a bot that moves to each side for some time.
@@ -261,6 +271,51 @@ mod tests {
         assert_eq!(same.gap(&habit), 0.0);
         assert!(other.gap(&habit) > 0.5, "{habit:?} {other:?}");
         assert_eq!(other.gap(&habit), habit.gap(&other));
+    }
+
+    /// Others that push a bot back make it faster than it gets by itself, and are part of what a result depends on.
+    #[test]
+    fn helpers_push_the_judged_bot() {
+        let own = bot(1.0);
+        let mut map = map(&[]);
+        let place = map.spawn_groups[0].areas[0].position;
+        let kinds = [-1.0, 1.0].map(|side| {
+            let name = format!("Helper {side}");
+            map.spawn_groups.push(SpawnGroup {
+                path: None,
+                bots: vec![name.clone()],
+                areas: vec![Area {
+                    position: place + Point::new(0.0, side * 1200.0, 0.0),
+                    ..Area::default()
+                }],
+            });
+            let mut helper = runner();
+            helper.character.movement.speed = 0.0;
+            helper.pushes = vec![Push {
+                up: 0.0,
+                aside: Range::new(200_000.0, 200_000.0),
+                reach: 700.0,
+            }];
+            BotKind {
+                name,
+                weight: 1.0,
+                profile: Some(Sourced::unsourced(helper)),
+            }
+        });
+        let obstacles = map.obstacles();
+        let look = |pushers: Pushers| {
+            let room = Room {
+                map: &map,
+                obstacles: &obstacles,
+                pushers,
+            };
+            let judge = Judge::all("Bot", &own, &[&own.patterns[0].value], &room).remove(0);
+            (judge.own().expect("it moves"), format!("{judge:?}"))
+        };
+        let (free, name) = look(Pushers::default());
+        let (pushed, other) = look(Pushers::of("Bot", &kinds, &map, &obstacles));
+        assert!(pushed.0[2] > 1.2 * free.0[2], "{free:?} {pushed:?}");
+        assert_ne!(name, other);
     }
 
     /// Results for other maps are not mixed up.

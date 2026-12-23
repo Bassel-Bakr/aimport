@@ -7,6 +7,7 @@
 
 pub mod actor;
 pub mod hero;
+pub mod jet;
 
 use std::collections::BTreeMap;
 
@@ -242,6 +243,8 @@ struct Run<'a> {
     near: Vec<Outline>,
     /// Where it was when they were collected.
     center: Option<Point>,
+    /// How far from its surface it looks for walls.
+    reach: f64,
     /// The health that it has left.
     health: f64,
     /// Which zones it is in.
@@ -277,6 +280,7 @@ impl<'a> Run<'a> {
             looked: None,
             near: Vec::new(),
             center: None,
+            reach: 0.0,
             health: traveler.character.health,
             inside: vec![false; zones],
             ready: vec![0.0; zones],
@@ -350,7 +354,7 @@ impl<'a> Run<'a> {
         let half = self.traveler.half();
         let step = character.movement.step_height.clamp(1.0, half.max(1.0));
         let ends = [middle.z - half + step, middle.z + half - 1.0];
-        let span = character.hitbox.radius + STRIDE;
+        let span = character.hitbox.radius + self.reach + STRIDE;
         self.near = obstacles.outlines(ends, middle.z);
         let place = self.body.place;
         self.near

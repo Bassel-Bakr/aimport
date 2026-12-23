@@ -68,10 +68,11 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 
 | | KovaaKs | Aimbeast |
 |---|---|---|
-| Walls | turn a bot around after they have stopped it (C-039) | turn it around when they are close to its sides |
+| Walls | turn a bot around after they have stopped it (C-039) | turn it around when they are close, with one range for its sides and one for ahead and back |
 | Floor and ceiling | stop a flying bot, or turn it around if it flies along a slope (C-073) | do not stop it, but turn it around when they are close (C-076) |
 | A speed up or down from a launch pad | a flying bot without times of its own brakes | it keeps the speed (C-037, C-052) |
 | Other bots | push it (C-010, C-045) | do not |
+| A jetpack | is on while the jump key is held. Keys in turns hold jump, then crouch for as long, each with a pause after it (C-011) | has its own times and chances to start and to stop. It also starts when the floor is closer than its clearance, and stops when the ceiling is (C-010) |
 
 A body that appears just below a floor, with its head above it, starts on top of that floor in both pictures, as the
 converter places it. "patTS Voltaic" and "patCircleSwitch" have such bots and players.
@@ -122,6 +123,7 @@ so that the bots move smoothly.
   look like the simple shapes that the converter reads.
 - In the two pictures, the player stands still and does nothing. So nothing shows that depends on hits or on the
   movement of the player: pushes by hits, and bots that react to hits. Only waiting bots get their first hit.
+- A jetpack in Aimbeast that needs time until its full force has it at once.
 - Bots do not block each other, and those of KovaaKs do not climb slopes by their real rules.
 - Aimbeast bots that keep a distance turn around at the ends of it, and not after the time that the game takes for it.
 - Targets that grow in Aimbeast instead of flying at the player (C-044) keep their size.

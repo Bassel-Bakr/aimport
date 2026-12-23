@@ -6,8 +6,10 @@ in each row, and can be in several rows. `porting-followup.md` explains the sing
 
 ## KovaaKs to Aimbeast
 
-1,121 scenarios (59%) lack nothing, but most of them have small differences. 587 lack one thing, and 179 more
-than one. Looks, sounds and small settings do not count here.
+Counted anew on 2026-12-23: the reports of 1,556 of 1,888 scenarios (82%) leave out nothing that affects how they
+play. It is 1,665 (88%) without counting helper bots that only push or do nothing to a target (C-020). Looks, sounds,
+light and small settings do not count here. All but 44 have at least one approximation, often a small one. A bot can
+still move differently, which these counts do not show.
 
 ### Not built yet
 
@@ -93,7 +95,8 @@ A second weapon to choose comes last of all.
 
 ## Aimbeast to KovaaKs
 
-Only 7 scenarios are installed, and 5 of them are conversions themselves, so counting says little.
+Only 7 scenarios are installed, and 5 of them are conversions themselves, so counting says little. Of the
+42 from the Steam Workshop, the reports of 38 (90%) leave out nothing that affects how they play (2026-12-23).
 
 - Not built yet: bots that leap or shoot, and scenario events that cycle through bots. Blinks at hits are converted
   (C-046), and so is a single bot that hops along spawn points in their order, which follows a path then (C-051).

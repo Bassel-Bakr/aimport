@@ -194,14 +194,24 @@ impl Climb {
             return false;
         };
         let was_held = self.is_held;
-        let (is_held, time) = match jumps.held {
-            Held::ByChance(share) => (dice.roll() < share, jumps.interval),
-            Held::InTurns { pause } if was_held => (false, pause),
-            Held::InTurns { .. } => (true, jumps.interval),
+        let is_other = was_held && matches!(jumps.held, Held::InTurns { .. });
+        self.is_held = match jumps.held {
+            Held::ByChance(share) => dice.roll() < share,
+            Held::InTurns { .. } => !was_held,
         };
-        self.is_held = is_held;
-        self.until = now + draw(time, dice);
-        is_held && !was_held
+        self.until = now + draw(jumps.interval, dice);
+        if let Held::InTurns { pause } = jumps.held
+            && is_other
+        {
+            self.until += draw(pause, dice) + draw(pause, dice);
+        }
+        self.is_held && !was_held
+    }
+
+    /// Gives it a speed up from something that lifts it. It stays on the floor if gravity is stronger.
+    pub fn lift(&mut self, movement: &Movement, speed: f64) {
+        self.stands &= speed <= movement.gravity * GRAVITY * FRAME;
+        self.speed = if self.stands { 0.0 } else { speed };
     }
 
     /// Lets it jump from the ground or in the air.
@@ -608,6 +618,27 @@ mod tests {
             climb.step(&movement, None, None, [-100.0, 1.0], 0.0, &mut dice);
             assert_eq!(climb.speed, expected);
         }
+    }
+
+    /// A bot with keys in turns first holds the one for jumping, and then the other one for as long. A pause
+    /// follows each of them.
+    #[test]
+    fn keys_in_turns_leave_time_for_the_other_one() {
+        let jumps = Jumps {
+            interval: Range::new(1.0, 1.0),
+            held: Held::InTurns {
+                pause: Range::new(0.5, 0.5),
+            },
+        };
+        let mut dice = Dice(1);
+        let mut climb = Climb::new(None, &mut dice);
+        let held = (0..12).map(|half| {
+            climb.press(Some(jumps), f64::from(half) * 0.5, &mut dice);
+            climb.is_held
+        });
+        let held: Vec<_> = held.collect();
+        let round = [true, true, false, false, false, false];
+        assert_eq!(held, [round, round].concat());
     }
 
     /// Returns the speed of a body in the air after a frame. It is faster than its highest speed of 500 cm/s,
