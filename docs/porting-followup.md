@@ -2292,6 +2292,9 @@ pushes: the helpers reach little beyond the walls there.
   away, and was not better in the mean (0.32, and 0.33 with more runs for the last decision), so it is not used.
 - VT Pasu Elite, RawControlSphere Easier and AmareRawControl look a little less like the original than without the
   judge (0.43, 0.21 and 0.25 instead of 0.32, 0.13 and 0.10).
+- The corrected simulation also changes 50 bots that nobody pushes, in 20 other scenarios. The 40 of VT Popcorn
+  look a little less like the original than before (0.20 instead of 0.17, by chance 0.09), 7 of them clearly less and
+  2 clearly more. The other families stay the same. Why was not looked into.
 - Some targets of AmareRawControl fall out of the map in the app, in the original and in the conversion. Whether they do
   in KovaaKs is not known.
 - FlowerRawControl Easier keeps 24 m from the player and follows a path, so the pushes hardly reach it.
