@@ -17,6 +17,12 @@ const LONGEST: f64 = 60.0;
 /// Share of the health that only comes from rounded numbers, in percent.
 const ROUNDING: f64 = 1e-6;
 
+/// Last part of the flight of a bot that stays at the player.
+const REST: Leg = Leg {
+    time: f64::INFINITY,
+    speed: 0.0,
+};
+
 /// What moves a bot and hurts it.
 pub(super) struct Means<'a> {
     /// The abilities that move it.
@@ -27,7 +33,7 @@ pub(super) struct Means<'a> {
     pub weapon: Option<Sourced<Settings<'a>>>,
 }
 
-/// How a bot flies until it dies.
+/// How a bot flies until it dies or stays at the player.
 #[derive(Debug)]
 pub(super) struct Journey {
     /// The way along the line to the player.
@@ -135,7 +141,7 @@ impl Course {
 
 /// Reads the flight of a bot with this character from a distance to the player, whom it touches at
 /// another one. There is none if the bot does not use all of it whatever the player does, or if it
-/// never dies.
+/// neither dies nor comes to rest.
 pub(super) fn read(
     means: Means,
     bot: &Settings,
@@ -197,8 +203,15 @@ fn touch(weapon: &Settings, health: f64) -> Option<f64> {
     (own >= health).then_some(hurt)
 }
 
-/// Plays the flight with this time between two tries until the bot dies. Also tells whether it loses
-/// some of its health before.
+/// Tells whether nothing hurts a bot that touches the player or moves it away from there, and whether it does
+/// not shoot.
+fn stays(means: &Means, character: &Character) -> bool {
+    let shoots = means.weapon.is_some() || !means.guns.is_empty();
+    !shoots && means.moves.len() == 1 && character.regeneration >= 0.0
+}
+
+/// Plays the flight with this time between two tries until the bot dies, or stays at the player for good. Also
+/// tells whether it loses some of its health before.
 fn play(
     means: &Means,
     step: f64,
@@ -227,6 +240,10 @@ fn play(
         }
         if is_there {
             (course.speed, course.rest) = (0.0, 0.0);
+            if stays(means, character) {
+                course.approach.legs.push(REST);
+                return Some((course.end(false), has_steps));
+            }
         }
         course.health += character.regeneration * step;
         if course.health <= 0.0 {

@@ -178,6 +178,7 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
             gravity: profile.number("ProjectileGravityScale"),
             radius: PROJECTILE_RADIUS * profile.number("ProjectileBulletRenderScale"),
             explosion_radius: profile.number("ProjectileSplashRange"),
+            has_trail: profile.flag("ProjectileShowTrails?"),
         }),
         spread,
         recoil,

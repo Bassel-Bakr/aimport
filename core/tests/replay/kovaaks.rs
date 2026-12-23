@@ -654,12 +654,27 @@ impl Judge<'_> {
     }
 }
 
-/// Returns the player and the first weapon.
+/// Returns the player and the weapon that hits something: the first one, or the one that it shoots in the
+/// sights if its own projectiles vanish within 1 m (docs/porting-followup.md, C-087).
 fn player(source: &Source) -> Option<[&Settings; 2]> {
     let player = source.find("Character Profile", source.top.get("PlayerProfile")?)?;
-    let mut names = list(player, "WeaponProfileNames").into_iter();
-    let weapon = source.find("Weapon Profile", names.find(|name| !name.is_empty())?)?;
-    Some([player, weapon])
+    let first = |settings, key| {
+        let mut names = list(settings, key).into_iter();
+        source.find("Weapon Profile", names.find(|name| !name.is_empty())?)
+    };
+    let weapon = first(player, "WeaponProfileNames")?;
+    let other = first(weapon, "ADSShoot").filter(|_| vanishes(weapon));
+    Some([player, other.unwrap_or(weapon)])
+}
+
+/// Tells whether the projectiles of a weapon with sights vanish within 1 m.
+fn vanishes(weapon: &Settings) -> bool {
+    let is_projectile = |kind: &String| kind.eq_ignore_ascii_case("Projectile");
+    let speed = vector(weapon, "MuzzleVelocityMax").map_or(0.0, length);
+    weapon.get("Type").is_some_and(is_projectile)
+        && flag(weapon, "CanAimDownSight")
+        && weapon.contains_key("MaxTravelTime")
+        && speed * number(weapon, "MaxTravelTime") < 100.0
 }
 
 /// Reads what a weapon shoots, or none for rays. It explodes when it hits a bot if its switch is on

@@ -202,10 +202,85 @@ fn harmless_second_weapons_are_not_reported() {
         ("DamagePerShot=0\nExplosive=true\nDamageAtCenter=0", false),
     ] {
         let sections = with(PROFILES, "Gun", "AlsoShoot=Bow");
-        let bow = format!("[Weapon Profile]\nName=Bow\n{settings}\n");
+        let bow = format!("[Weapon Profile]\nName=Bow\nTimeBetweenShots=9\n{settings}\n");
         let files = convert("", &format!("{sections}{bow}"));
         let found = reasons(&files, GUN).contains("the second weapon that shoots too");
         assert_eq!(found, harms, "{settings}");
+    }
+}
+
+/// Two weapons that shoot straight at the same time become one with the damage of both. Others stay two.
+#[test]
+fn weapons_that_shoot_together_become_one() {
+    let sections = with(
+        PROFILES,
+        "Gun",
+        "AlsoShoot=Bow\nDamagePerShot=2\nType=Hitscan",
+    );
+    for (settings, is_one) in [
+        ("", true),
+        ("HeadshotCapable=true\nHeadshotMultiplier=3", true),
+        ("TimeBetweenShots=0.2", false),
+        ("ShotsPerClick=2", false),
+        ("Type=Projectile", false),
+        ("Explosive=true", false),
+        ("SpreadSSH=0,0,1,1\nSpreadMSH=0,0,1,1", false),
+    ] {
+        let bow =
+            format!("[Weapon Profile]\nName=Bow\nType=Hitscan\nDamagePerShot=3\n{settings}\n");
+        let files = convert("", &format!("{sections}{bow}"));
+        let head = if settings.contains("Headshot") {
+            11.0
+        } else {
+            5.0
+        };
+        let [body, head] = if is_one { [5.0, head] } else { [2.0; 2] };
+        let expected = [("BodyDamage", float(body)), ("HeadDamage", float(head))];
+        files.assert_records(FILE, &expected);
+        let found = reasons(&files, GUN).contains("the second weapon that shoots too");
+        assert_eq!(found, !is_one, "{settings}");
+    }
+}
+
+/// A weapon whose projectiles vanish at once gives way to that for the sights.
+#[test]
+fn weapons_only_for_the_sights_are_used() {
+    let bow = "[Weapon Profile]\nName=Bow\nType=Hitscan\nDamagePerShot=30\n";
+    let gun = "Type=Projectile\nMuzzleVelocityMin=X=300 Y=0 Z=0\nMuzzleVelocityMax=X=300 Y=0 Z=0\nADSShoot=Bow";
+    for (can_aim, time, name) in [
+        (true, "0.001", "Bow"),
+        (false, "0.001", "Gun"),
+        (true, "5", "Gun"),
+    ] {
+        let gun = format!("{gun}\nCanAimDownSight={can_aim}\nMaxTravelTime={time}");
+        let files = convert("", &format!("{}{bow}", with(PROFILES, "Gun", &gun)));
+        let damage = if name == "Bow" { 30.0 } else { 1.0 };
+        let expected = [("BodyDamage", float(damage))];
+        files.assert_records(&format!("Box - {name}.weap"), &expected);
+        let found = reasons(&files, GUN).contains("without aiming down the sights");
+        assert_eq!(found, name == "Bow", "{can_aim}, {time}");
+    }
+}
+
+/// A weapon for the sights that does the same as the other one is no loss.
+#[test]
+fn equal_weapons_for_the_sights_are_not_reported() {
+    let sections = with(
+        PROFILES,
+        "Gun",
+        "CanAimDownSight=true\nADSShoot=Bow\nType=Hitscan",
+    );
+    for (settings, is_lost) in [
+        ("TimeBetweenShots=0.045", false),
+        ("TimeBetweenShots=0.1", true),
+        ("DamagePerShot=2", true),
+        ("ShotsPerClick=3", true),
+        ("FlatKnockbackVertical=100", true),
+    ] {
+        let bow = "[Weapon Profile]\nName=Bow\nType=Hitscan\n";
+        let files = convert("", &format!("{sections}{}", with(bow, "Bow", settings)));
+        let found = reasons(&files, GUN).contains("the second weapon that shoots too");
+        assert_eq!(found, is_lost, "{settings}");
     }
 }
 

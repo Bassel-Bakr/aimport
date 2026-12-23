@@ -3058,7 +3058,7 @@ diagonally. A target that nobody has killed stops after its drift and does not d
 **Not converted, with the old note "abilities are not converted yet".**
 - Inclined Static Tracking: its pushes come by a chance while the target is hurt, on top of its own speed of 512 cm/s.
 - Flip off Flick Random: 4 pushes at 15,000 to 30,000 cm/s that a hit draws from. No blink draws its speed.
-- PulseShot Valorant Adapt: a push at 1,000 cm/s to the player, only while the player is within 2 degrees of its view.
+- PulseShot Valorant Adapt: a push at 1,000 cm/s to the player. It is converted since C-087.
 - Emotional Damage: a push up of a bot with a jetpack, which never runs out in Aimbeast (C-034).
 
 ## C-062: Spawn groups
@@ -3745,3 +3745,46 @@ list of bots: `CYCLE BOTS` goes one place `FORWARD` or `BACK`, and from one end 
 more. It would change when a target appears, and not while it lives. If the performance is an accuracy above 0 or a part of the
 damage, or if the speed changes, nothing could adapt (4BK - AD Strafing Mixed Adapt, Smooth Horizontal Tracking Adapt and
 PulseShot Valorant Adapt).
+
+## C-087: Second weapons, recordings and the last pushes
+
+**Second weapons.** A KovaaKs weapon can name another one that shoots with it (`AlsoShoot`), or in the sights (`ADSShoot`). An
+Aimbeast character has a single weapon, so there are three cases that become one:
+- *Both shoot straight at once* (1w1ts flick pressure Test). If both hit at once with one bullet and without spread, explosion or loss of
+  damage, and the second one is ready for each shot, their damage and pushes are added. A shot then counts as one hit, not two.
+- *Only the weapon in the sights does something* (Reflex Flick - Windowmaker). If the projectiles of the first one vanish
+  within 1 m, the player gets the weapon for the sights, and does not have to aim down the sights for it.
+- *The weapon in the sights does the same* (Multi-FOV Warmup). With the same damage, bullets and pushes, and up to a fifth more
+  or fewer shots, nothing is lost.
+
+Any other second weapon that hurts or pushes is still lost, and in the report. Of the installed scenarios, only Multi-FOV Warmup has
+one, for weapons that the player would have to choose first.
+
+**Recorded movement** [read in the files]. A scenario only has the name of a recording (`PlaybackProfile`, `PlaybackOnSpawn`). The
+recording is a file in `Saved/SaveGames/Playbacks`. Only `stop strafe` is installed, which the Plaza Palace scenarios use for some of
+their movement profiles. In 67 steps of 273 bytes, it holds the first of 8 keys for 0.53 s, and the second of 4
+others for the first 0.09 s, again and again. Which keys these are is not known, so the bots keep their own times there. The recordings of AAAA TrackStop and of both Revolving Avasive Easier are not installed.
+
+**Pushes that stay lost** (C-061). The dash in Flip off Flick Random lasts 0 s, and its character has a highest speed of almost 0 in
+the air. How far that moves it is not known. The pushes in Inclined Static Tracking come by a chance while a target is hurt, and no
+setting of Aimbeast does that.
+
+**Targets that fly at the player and stay there** (PulseShot Valorant Adapt). The limit of 2 degrees in C-061 is the angle
+between the view of the target and the player. The target aims at the player, so it flies off right away, like in C-044. It has nothing
+that kills it, so it stays where it touches the player. In Aimbeast, it grows in its place like the others and then keeps its last size. Its
+melee hits on a player within 5 m, which take points away, are lost.
+
+## C-088: Looks of guns
+
+**KovaaKs.** A weapon names its gun (`WeaponModel`), its skin, its animation and its effects. Of 1,643 weapons of players in the
+installed scenarios, 1,261 have the `Heavy Surge Rifle` of every new weapon, 170 the `KovaaKs Rifle` and 82 none (`Blank`).
+
+**Aimbeast [read in the code]** (`AB_C_Trainer.txt`). There are two guns, `SMG` and `PISTOL` (`LoadWeapon`). The settings of the player
+choose one of them for each of the categories automatic, semi automatic and burst (`Weapon Model Auto`, L3669-3671), and can hide
+it (`HideWeapon?`, L3668). A `.weap` file has nothing about the gun. So no scenario can choose or hide a gun, and none is converted, in either
+direction. This is a limit of Aimbeast. Skins, muzzle flashes and sounds have no setting there either.
+
+**Projectiles.** A weapon only decides whether its projectiles leave a trail (`ProjectileShowTrails?`). They do so in Aimbeast if they have
+one in KovaaKs (`ParticleProjectileTrail`, or `ProjectileTrail` in older files). 16 converted weapons have none there, but had one in
+Aimbeast before. Rockets become balls, because the only shape in Aimbeast's files is `BALL`. From Aimbeast to KovaaKs,
+projectiles have no trail, because the names of the trails in KovaaKs are not known.

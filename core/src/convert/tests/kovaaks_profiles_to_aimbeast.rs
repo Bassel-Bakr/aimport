@@ -3140,6 +3140,22 @@ fn projectiles_are_converted() {
     files.assert_section("[Weapon Profile] Gun", Outcome::Converted, "");
 }
 
+/// Projectiles only leave a trail if they have one in newer or older files.
+#[test]
+fn trails_are_converted() {
+    for (settings, has_trail) in [
+        ("", false),
+        ("ParticleProjectileTrail=None", false),
+        ("ParticleProjectileTrail=\nProjectileTrail=None", false),
+        ("ParticleProjectileTrail=Rocket", true),
+        ("ProjectileTrail=Circles", true),
+    ] {
+        let files = convert_with("Gun", &format!("Type=Projectile\n{settings}"));
+        let expected = [("ProjectileShowTrails?", flag(has_trail))];
+        files.assert_records("Box - Gun.weap", &expected);
+    }
+}
+
 /// A projectile only explodes when it hits a bot if its switch is on, but always at a wall. There,
 /// nobody is hurt in Aimbeast. What else differs about explosions is reported, too.
 #[test]
@@ -6094,6 +6110,30 @@ fn bots_that_fly_at_the_player_grow() {
     assert_flight(&files, 1.0);
 }
 
+/// A bot that flies at the player and has nothing that kills it grows and then keeps its size. Its melee
+/// hits on the player are lost.
+#[test]
+fn bots_that_stay_at_the_player_keep_their_size() {
+    let strike = "[Melee Ability Profile]\nName=Hit\nHurtboxDamage=1\nAIMaxTargDist=500\n";
+    for (ability, others) in [("", ""), ("Hit.abilmelee", strike)] {
+        let body = format!("AbilityProfileNames=Go.abilmov;{ability};");
+        let files = convert_flight(
+            10_000.0,
+            ["", "", "", &body],
+            &format!("{APPROACH}{others}"),
+        );
+        let expected = [
+            ("LifeTime?", flag(false)),
+            ("EnableSizeShifting?", flag(true)),
+            ("EndSizeDuration", float(1e6)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        assert!(!loses_abilities(&files), "{}", files.report);
+        let found = reasons(&files, "[Bot Profile] A").contains("melee hits on others are lost");
+        assert_eq!(found, !ability.is_empty(), "{}", files.report);
+    }
+}
+
 /// A bot that flies back when it is near, and only explodes when it is far away, does that too.
 #[test]
 fn bots_that_fly_back_grow_and_shrink() {
@@ -6142,7 +6182,7 @@ fn bots_that_fly_back_grow_and_shrink() {
     }
 }
 
-/// A bot does not grow if something else moves it or the player, or if it never dies.
+/// A bot does not grow if something else moves it or the player, or if its weapon goes on at the player.
 #[test]
 fn other_bots_that_fly_at_the_player_do_not_grow() {
     let others = format!("{APPROACH}{CONTACT}");
@@ -6150,7 +6190,6 @@ fn other_bots_that_fly_at_the_player_do_not_grow() {
     let shoots = "UseWeapons=true";
     for (player, bot, more, others) in [
         ("MaxSpeed=500", shoots, "", others.clone()),
-        ("", "", "", others.clone()),
         ("", shoots, "AerialFriction=1", others.clone()),
         ("", shoots, "MaxSpeed=100", others.clone()),
         ("", shoots, "InvincibleBots=true", others.clone()),

@@ -283,16 +283,22 @@ pub struct Approach {
 /// A part of a flight with a steady speed.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Leg {
-    /// How long it takes.
+    /// How long it takes. It is infinite for a bot that stays there.
     pub time: f64,
     /// Speed towards the player. Below 0, it leads away.
     pub speed: f64,
 }
 
 impl Approach {
-    /// Returns how long the flight takes.
+    /// Returns how long the flight takes, without the time for which the bot stays at its end.
     pub fn time(&self) -> f64 {
-        self.legs.iter().map(|leg| leg.time).sum()
+        let times = self.legs.iter().map(|leg| leg.time);
+        times.filter(|time| time.is_finite()).sum()
+    }
+
+    /// Tells whether the bot stays at the end of the flight instead of dying there.
+    pub fn stays(&self) -> bool {
+        self.legs.last().is_some_and(|leg| leg.time.is_infinite())
     }
 
     /// Returns the distance from the player a time after the start.
@@ -925,6 +931,24 @@ pub struct Knockback {
 }
 
 impl Knockback {
+    /// Returns the push of two hits at the same time.
+    pub fn and(self, other: Self) -> Self {
+        let sum = |one: Range, other: Range| Range::new(one.min + other.min, one.max + other.max);
+        let ground = self.ground + other.ground;
+        let on_head = self.ground * self.head_factor + other.ground * other.head_factor;
+        Self {
+            ground,
+            air: self.air + other.air,
+            head_factor: if ground == 0.0 {
+                self.head_factor
+            } else {
+                on_head / ground
+            },
+            level: sum(self.level, other.level),
+            up: sum(self.up, other.up),
+        }
+    }
+
     /// Returns nothing if hits never push.
     pub fn if_any(self) -> Option<Self> {
         let nothing = Self {
@@ -970,6 +994,8 @@ pub struct Projectile {
     pub radius: f64,
     /// Radius of its explosion when it hits somebody, or 0.
     pub explosion_radius: f64,
+    /// Whether it leaves a trail.
+    pub has_trail: bool,
 }
 
 /// Largest angles between the crosshair and a shot from the hip.

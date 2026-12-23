@@ -44,6 +44,18 @@ pub(super) const ROUNDING: f64 = 1e-6;
 /// Seconds of fuel that last for a whole run.
 const ENDLESS: f64 = 100.0;
 
+/// Distance in cm that a projectile must be able to fly, so that it can hit anybody.
+const NEAREST: f64 = 100.0;
+
+/// Part of the time between two shots that the time of another weapon may differ by without being a loss.
+const SAME_PAUSE: f64 = 0.2;
+
+/// Reason for a weapon that only shoots in the sights.
+const NO_SIGHTS: &str = "it also shoots without aiming down the sights";
+
+/// Reason for two weapons that become one.
+const TOGETHER: &str = "it and the weapon that shoots with it are one, so a shot counts as one hit";
+
 /// Reason for a profile that the file does not have.
 const MISSING: &str = "the file has no profile with this name, so a plain one is used";
 
@@ -104,7 +116,7 @@ pub(super) fn forget_steps(scenario: &mut Scenario) {
     }
 }
 
-/// Lets a bot fly at the player until it dies, instead of what its abilities do alone.
+/// Lets a bot fly at the player until it dies or stays there, instead of what its abilities do alone.
 fn fly(bot: Sourced<Bot>, flight: Sourced<Journey>) -> Sourced<Bot> {
     let mut bot = bot.with(&flight);
     let Journey {
@@ -115,7 +127,9 @@ fn fly(bot: Sourced<Bot>, flight: Sourced<Journey>) -> Sourced<Bot> {
     let is_done = |caveat| caveat == ABILITIES || caveat == GUN_ABILITIES;
     bot.caveats.retain(|caveat| !is_done(*caveat));
     gunfire::disarm(&mut bot, shoots);
-    bot.value.character.regeneration = -bot.value.character.health / approach.time();
+    if !approach.stays() {
+        bot.value.character.regeneration = -bot.value.character.health / approach.time();
+    }
     bot.value.approach = Some(approach);
     bot.value.blast = blast;
     (bot.value.boost, bot.value.dash) = (None, None);
@@ -308,6 +322,34 @@ impl<'a> Profiles<'a> {
         })
     }
 
+    /// Returns the weapon that one with these settings shoots in the sights, if its own projectiles vanish before
+    /// they can hit anybody (docs/porting-followup.md, C-087).
+    fn only_in_sights<'s>(&self, profile: &Settings<'s>) -> Option<&'s str> {
+        let names = split_names(profile.text("ADSShoot"));
+        let name = names.first().copied().filter(|name| self.harms(name))?;
+        let other = WEAPON.read(Some(self.section(&WEAPON, name)?));
+        let is_only = profile.flag("CanAimDownSight") && vanishes(profile) && !vanishes(&other);
+        is_only.then_some(name)
+    }
+
+    /// Returns the weapons that shoot together with one with these settings, if they can become a single one with
+    /// it, and whether any other second weapon is lost.
+    fn second_weapons(&self, profile: &Settings) -> (Vec<Settings<'_>>, bool) {
+        let read = |key: &str| {
+            let names = split_names(profile.text(key)).into_iter();
+            let names = names.filter(|name| self.harms(name));
+            let read = |name| self.section(&WEAPON, name).map(|it| WEAPON.read(Some(it)));
+            names.map(read).collect::<Option<Vec<_>>>()
+        };
+        let together = read("AlsoShoot")
+            .filter(|others| others.iter().all(|other| shoot_as_one(profile, other)));
+        let is_same = !profile.flag("CanAimDownSight")
+            || read("ADSShoot")
+                .is_some_and(|others| others.iter().all(|other| do_the_same(profile, other)));
+        let is_lost = together.is_none() || !is_same;
+        (together.unwrap_or_default(), is_lost)
+    }
+
     /// Reads a weapon of a character with these settings.
     pub(super) fn weapon(
         &self,
@@ -317,7 +359,11 @@ impl<'a> Profiles<'a> {
     ) -> Sourced<Weapon> {
         let found = self.find(&WEAPON, name, named_by);
         let profile = &found.value;
-        let is_projectile = profile.text("Type").eq_ignore_ascii_case("Projectile");
+        if let Some(other) = self.only_in_sights(profile) {
+            let other = self.weapon(other, named_by, player);
+            return other.with(&found).caveat(NO_SIGHTS);
+        }
+        let is_projectile = is_projectile(profile);
         let number = |key| profile.number(key).unwrap_or_default();
         let shots = |key| number(key) / number("AmmoPerShot").max(1.0);
         let reach = number("MaxHitscanRange");
@@ -334,8 +380,9 @@ impl<'a> Profiles<'a> {
         let spreads =
             [[standing, moving], in_sights].map(|[standing, moving]| Spread { standing, moving });
         let aiming = aiming::read(profile, self.section(&WEAPON, name), spreads);
-        let aiming_losses = aiming::losses(profile, &aiming, spreads, |other| self.harms(other));
-        let weapon = Weapon {
+        let (seconds, loses_other) = self.second_weapons(profile);
+        let aiming_losses = aiming::losses(profile, &aiming, spreads, loses_other);
+        let mut weapon = Weapon {
             name: name.to_owned(),
             damage: weapon_damage(profile),
             falloff: falloff(profile),
@@ -359,6 +406,9 @@ impl<'a> Profiles<'a> {
             slowdown: slowdown(profile),
             aiming,
         };
+        for second in &seconds {
+            add_weapon(&mut weapon, second);
+        }
         let is_charged = profile.text("Category") == "Charge";
         let grows = upright
             .iter()
@@ -371,6 +421,9 @@ impl<'a> Profiles<'a> {
         let mut weapon = aiming_losses
             .into_iter()
             .fold(found.map(|_| weapon), Sourced::caveat);
+        if !seconds.is_empty() {
+            weapon = weapon.caveat(TOGETHER);
+        }
         if is_charged {
             weapon = weapon.caveat("it shoots at once instead of charging first");
         }
@@ -756,7 +809,8 @@ impl<'a> Profiles<'a> {
             weapon: weapon.map(|name| self.find(&WEAPON, name, &body.sources)),
         };
         let abilities = split_names(body.value.text("AbilityProfileNames")).len();
-        let is_whole = means.moves.len() + means.guns.len() == abilities;
+        let strikes = self.abilities(&found, &body.value, &MELEE, "abilmelee");
+        let is_whole = means.moves.len() + means.guns.len() + strikes.len() == abilities;
         let flight = flights::read(means, &found.value, &bot.character, distances);
         flight.filter(|_| is_whole)
     }
@@ -1379,6 +1433,57 @@ fn recoil(profile: &Settings, pause: f64) -> Recoil {
     }
 }
 
+/// Tells whether a weapon shoots projectiles that take time to fly.
+fn is_projectile(profile: &Settings) -> bool {
+    profile.text("Type").eq_ignore_ascii_case("Projectile")
+}
+
+/// Tells whether the projectiles of a weapon vanish before they can hit anybody.
+fn vanishes(profile: &Settings) -> bool {
+    let time = profile.get("MaxTravelTime").and_then(parse_number);
+    let reach = time.map(|time| projectile(profile).speed * time);
+    is_projectile(profile) && reach.is_some_and(|reach| reach < NEAREST)
+}
+
+/// Tells whether a second weapon hits the same as another one with each of its shots, so that both can become one.
+fn shoot_as_one(first: &Settings, second: &Settings) -> bool {
+    let pause = |profile: &Settings| profile.number("TimeBetweenShots").unwrap_or_default();
+    let is_straight = |key| Growth::read(second.text(key)).last(pause(first), PLAYED_FRAME) == 0.0;
+    let are_plain = [first, second].into_iter().all(|profile| {
+        !is_projectile(profile)
+            && !profile.flag("Explosive")
+            && profile.number("ShotsPerClick").unwrap_or(1.0) <= 1.0
+            && falloff(profile).is_none()
+    });
+    let is_ready = pause(second) <= pause(first);
+    are_plain && is_ready && ["SpreadSSH", "SpreadMSH"].into_iter().all(is_straight)
+}
+
+/// Tells whether the hits of a weapon do the same as those of another one, about as often.
+fn do_the_same(first: &Settings, second: &Settings) -> bool {
+    let pause = |profile: &Settings| profile.number("TimeBetweenShots").unwrap_or_default();
+    let hits = |profile: &Settings| {
+        let bullets = profile.number("ShotsPerClick").unwrap_or(1.0).max(1.0);
+        (weapon_damage(profile), knockback(profile), bullets)
+    };
+    let are_plain = [first, second]
+        .into_iter()
+        .all(|profile| !is_projectile(profile) && !profile.flag("Explosive"));
+    let is_as_fast = (pause(second) - pause(first)).abs() <= pause(first) * SAME_PAUSE;
+    are_plain && is_as_fast && hits(first) == hits(second)
+}
+
+/// Adds the damage and the push of a second weapon to a weapon that shoots at the same time.
+fn add_weapon(weapon: &mut Weapon, second: &Settings) {
+    let damage = weapon_damage(second);
+    weapon.damage.body += damage.body;
+    weapon.damage.head += damage.head;
+    weapon.knockback = match (weapon.knockback, knockback(second)) {
+        (Some(own), Some(other)) => Some(own.and(other)),
+        (own, other) => own.or(other),
+    };
+}
+
 /// Reads the damage of a bullet.
 fn weapon_damage(profile: &Settings) -> HitDamage {
     let body = profile.number("DamagePerShot").unwrap_or_default();
@@ -1473,6 +1578,7 @@ fn projectile(profile: &Settings) -> Projectile {
     let number = |key| profile.number(key).unwrap_or_default();
     let speeds = ["MuzzleVelocityMin", "MuzzleVelocityMax"];
     let speeds = speeds.map(|key| vector(profile.text(key)).length());
+    let trails = ["ParticleProjectileTrail", "ProjectileTrail"].map(|key| profile.text(key));
     Projectile {
         speed: Range::new(speeds[0], speeds[1]).mean(),
         gravity: number("GravityScale"),
@@ -1483,6 +1589,9 @@ fn projectile(profile: &Settings) -> Projectile {
         } else {
             0.0
         },
+        has_trail: trails
+            .into_iter()
+            .any(|trail| !["", "None"].contains(&trail)),
     }
 }
 

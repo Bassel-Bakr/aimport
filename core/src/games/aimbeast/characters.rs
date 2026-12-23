@@ -204,6 +204,7 @@ pub(super) fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -
             ("ProjectileVelocity", number(projectile.speed)),
             ("ProjectileGravityScale", number(projectile.gravity)),
             ("ProjectileSplashRange", number(projectile.explosion_radius)),
+            ("ProjectileShowTrails?", Value::Bool(projectile.has_trail)),
             (
                 "ProjectileBulletRenderScale",
                 number(projectile.radius / PROJECTILE_RADIUS),

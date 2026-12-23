@@ -24,6 +24,9 @@ const STARTS: [f64; 3] = [0.5, 0.7, 0.9];
 /// Step of the search at its start, as a share of each number.
 const FIRST_STEP: f64 = 0.4;
 
+/// Time in seconds of the last change of a bot that keeps its size at the end. It is longer than any run.
+const FOR_GOOD: f64 = 1e6;
+
 /// Step of the search at its end.
 const LAST_STEP: f64 = 0.002;
 
@@ -105,7 +108,11 @@ impl Growth {
         let best = found
             .into_iter()
             .min_by(|one, other| one.0.total_cmp(&other.0));
-        best.map_or(starts[0], |(_, best)| best)
+        let mut best = best.map_or(starts[0], |(_, best)| best);
+        if approach.stays() {
+            best.times[2] = FOR_GOOD;
+        }
+        best
     }
 }
 
