@@ -37,9 +37,10 @@ simpler searches.
 AI wrote nearly all of the code, the tests and the documentation: Claude by Anthropic, and in the first days also DeepSeek
 for research.
 
-To find out how the two games treat their settings, I decompiled both of them. AI read the result and wrote down the rules
-that aimport follows. aimport itself is written from scratch and has no code of the games, only numbers that were read
-from them, such as the sizes of props.
+I decompiled both games to find out exactly how they play a scenario. I needed that for two things: to get a conversion as
+close as possible to the original scenario, and to simulate scenarios, so that aimport can show, play and compare them. AI
+read the decompiled code and wrote down the rules that aimport follows. aimport itself is written from scratch and has no
+code of the games, only numbers that were read from them, such as the sizes of props.
 
 My part was to decide what to build and in which order, to play conversions in the games and say what was wrong, and to
 suggest ways around things that the other game cannot do.
