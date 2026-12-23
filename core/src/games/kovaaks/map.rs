@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use super::format;
 use super::profiles::{Profiles, vector};
 use super::rise::Rise;
-use crate::model::map::{Area, Effect, Map, Passage, Solid, Spawn, SpawnGroup, Zone};
+use crate::model::map::{Area, Effect, Map, Obstacles, Passage, Solid, Spawn, SpawnGroup, Zone};
 use crate::model::space::{Point, bounds};
 use crate::model::{Bots, Sourced};
 use crate::report::Report;
@@ -32,14 +32,19 @@ const MAP_DATA: &str = "[Map Data]";
 const MOST_PLACES: usize = 200_000;
 
 /// Reason for props that are not built.
-const TOO_NEAR: &str =
-    "props that only look good are left out near the player and where they would fill the view";
+const TOO_NEAR: &str = "props that only look good are left out at the player and where they are close in front of bots";
 
-/// Shortest distance in centimetres between the player and a prop that only looks good.
+/// Gap in centimetres between the middle of the player and a prop that only looks good.
+const PROP_GAP: f64 = 60.0;
+
+/// Distance in centimetres from which a small prop may be in front of bots.
 const PROP_DISTANCE: f64 = 500.0;
 
-/// Largest size of such a prop, as a share of its distance.
+/// Largest size of such a small prop, as a share of its distance.
 const PROP_SHARE: f64 = 0.5;
+
+/// Angle in degrees by which bots may move to the side without getting behind what is near the player.
+const PROP_ANGLE: f64 = 15.0;
 
 /// What is in a map, before anything is known about the characters.
 #[derive(Debug, Default, PartialEq)]
@@ -149,16 +154,58 @@ impl Step {
     }
 }
 
-/// Tells whether a prop is near a place of the player, or large for its distance.
-fn is_in_the_way(prop: &[Solid], spawns: &[Spawn]) -> bool {
-    let corners: Vec<_> = prop.iter().flat_map(Solid::bodies).flatten().collect();
-    let (low, high) = bounds(&corners);
-    let middle = (low + high) * 0.5;
-    let half = (high - low).length() / 2.0;
-    spawns.iter().any(|spawn| {
-        let way = (middle - spawn.position).length();
-        way - half < PROP_DISTANCE || half > PROP_SHARE * way
+/// Tells whether a prop is at a place of the player, or close in front of places of bots.
+fn is_in_the_way(prop: &[Solid], spawns: &[Spawn], bots: &[Point]) -> bool {
+    prop.iter().any(|part| {
+        let (low, high) = bounds(&part.bodies().concat());
+        let mut eyes = spawns.iter().map(|spawn| spawn.position);
+        eyes.any(|eyes| {
+            let gap = gap(low, high, eyes);
+            let half = (high - low).length() / 2.0;
+            let is_large = half > PROP_SHARE * ((low + high) * 0.5 - eyes).length();
+            let is_near = gap < PROP_DISTANCE;
+            gap < PROP_GAP || (is_near || is_large) && is_in_front(part, eyes, bots, is_near)
+        })
     })
+}
+
+/// Returns the distance between a box along the axes and a point.
+fn gap(low: Point, high: Point, point: Point) -> f64 {
+    let sides = (low - point).axes().into_iter().zip((point - high).axes());
+    let gaps = sides.map(|(below, above)| below.max(above).max(0.0));
+    gaps.map(|gap| gap * gap).sum::<f64>().sqrt()
+}
+
+/// Tells whether no side of a body has both the player and the bots in front of it. Near the player, it
+/// may not hide bots that are a little further to the sides either.
+fn is_in_front(part: &Solid, eyes: Point, bots: &[Point], is_near: bool) -> bool {
+    let body = Obstacles::new([part]);
+    let hides = |way: Point| {
+        let near = body.way(eyes, way.unit());
+        near.is_some_and(|near| near < way.length())
+    };
+    let (sin, cos) = PROP_ANGLE.to_radians().sin_cos();
+    let mut turned = bots.iter().flat_map(|bot| {
+        let way = *bot - eyes;
+        [sin, -sin].map(|sin| {
+            let side = way.x * sin + way.y * cos;
+            Point::new(way.x * cos - way.y * sin, side, way.z)
+        })
+    });
+    let places: Vec<_> = bots.iter().copied().chain([eyes]).collect();
+    !body.is_behind(&places) || is_near && turned.any(hides)
+}
+
+/// Returns the middle and the corners of the places where bots appear.
+fn bot_places(groups: &[SpawnGroup]) -> Vec<Point> {
+    let areas = groups.iter().flat_map(|group| &group.areas);
+    let places = areas.flat_map(|area| {
+        let ends = [-0.5, 0.0, 0.5];
+        let ends = ends.map(|x| ends.map(|y| ends.map(|z| Point::new(x, y, z))));
+        let points = ends.into_iter().flatten().flatten();
+        points.map(|end| area.position + area.turn.apply(end.scaled(area.size)))
+    });
+    places.collect()
 }
 
 impl Layout {
@@ -215,12 +262,14 @@ impl Layout {
             bots,
             path: None,
         });
-        let groups = groups.collect();
+        let groups: Vec<_> = groups.collect();
+        let bots = bot_places(&groups);
         let player_spawns = self.player_spawns(top, profiles, scale);
         let mut solids: Vec<_> = self.solids.iter().map(|s| scaled(s, scale)).collect();
         let props = self.props.iter();
         let props = props.map(|prop| prop.iter().map(|s| scaled(s, scale)).collect::<Vec<_>>());
-        let (near, far): (Vec<_>, Vec<_>) = props.partition(|it| is_in_the_way(it, &player_spawns));
+        let (near, far): (Vec<_>, Vec<_>) =
+            props.partition(|it| is_in_the_way(it, &player_spawns, &bots));
         solids.extend(far.into_iter().flatten());
         let map = Map {
             spawn_groups: groups,
@@ -504,6 +553,36 @@ mod tests {
             places[2],
             points.map(|(x, y, z)| (Point::new(x, y, z), none))
         );
+    }
+
+    /// Props that only look good are built beside and behind the player and behind the bots, but not at the
+    /// player or close in front of bots.
+    #[test]
+    fn props_near_the_player_are_kept_beside_the_bots() {
+        let count_prop = |name: &str, location: &str, scale: &str| {
+            let prop = format!(
+                r#"{{"type":"prop","name":"{name}","location":"{location}",
+                "rotation":"0.0, 0.0, 0.0","scale":"{scale}"}}"#
+            );
+            let player = point("0.0, 0.0, 0.0", 0, 1, "");
+            let bot = point("1000.0, 0.0, 0.0", 0, 2, "");
+            let scenario = read(&[player, bot, prop]);
+            let found = map(&scenario);
+            let is_left_out = found.caveats.contains(&TOO_NEAR);
+            (found.value.solids.len(), is_left_out)
+        };
+        let count = |location: &str| count_prop("Crate", location, "0.2, 0.2, 0.2");
+        assert_eq!(count("0.0, 0.0, 100.0"), (0, true));
+        assert_eq!(count("150.0, 0.0, 100.0"), (0, true));
+        assert_eq!(count("0.0, 150.0, 100.0"), (1, false));
+        assert_eq!(count("-150.0, 0.0, 100.0"), (1, false));
+        assert_eq!(count("600.0, 0.0, 100.0"), (1, false));
+        let window = |x: &str| {
+            let place = format!("{x}, 0.0, -1000.0");
+            count_prop("Window", &place, "0.01, 4.0, 8.0")
+        };
+        assert_eq!(window("1050.0"), (1, false));
+        assert_eq!(window("950.0"), (0, true));
     }
 
     /// The middle of a body is above its point by its whole height, which the scale of the map

@@ -8,7 +8,7 @@ use super::meshes::{LENGTH, is_simplified, parts};
 use super::props;
 use super::value::Value;
 use super::{Layout, Path, Place, Teams};
-use crate::model::map::{Area, Effect, Harm, Passage, Surface, Zone};
+use crate::model::map::{Area, Effect, Harm, Passage, Shape, Surface, Zone};
 use crate::model::mesh::{Part, Placement};
 use crate::model::space::{Point, Rotation, bounds};
 use crate::settings::parse_signed;
@@ -40,6 +40,9 @@ const NO_TARGET: &str = "it does nothing, because the map does not have its targ
 
 /// Length in centimetres of a spawn volume in each direction.
 pub(in crate::games::kovaaks) const VOLUME: f64 = 200.0;
+
+/// Half of the length in centimetres of the cube of water in each direction.
+const WATER: f64 = 100.0;
 
 /// Reads the objects of a map with this scale.
 pub(super) fn read(text: &str, scale: f64) -> Layout {
@@ -202,22 +205,38 @@ fn add_brush(
     Ok(())
 }
 
-/// Adds a prop. One that stops nothing is scenery.
+/// Adds a prop. What stops nothing is scenery, which can also be a part of a prop that stops something.
 fn add_prop(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'static str> {
-    let (surface, unknown) = if stops_something(object) {
-        (Surface::Wall, UNKNOWN)
-    } else {
-        (Surface::Scenery, DECORATION)
-    };
-    let parts = props::parts(name).ok_or(unknown)?;
+    let is_solid = stops_something(object);
+    let unknown = if is_solid { UNKNOWN } else { DECORATION };
+    let looks = props::parts(name).ok_or(unknown)?;
     let placement = placement(object).ok_or(UNUSABLE)?;
-    let solids = parts.iter().map(|it| it.place(&placement, surface));
-    if surface == Surface::Scenery {
-        layout.props.push(solids.collect());
-    } else {
-        layout.solids.extend(solids);
+    let stopping = is_solid.then(|| props::stopping_parts(name)).flatten();
+    if is_solid {
+        let walls = stopping.as_ref().unwrap_or(&looks).iter();
+        let walls = walls.map(|part| part.place(&placement, Surface::Wall));
+        layout.solids.extend(walls);
+    }
+    if !is_solid || stopping.is_some() {
+        add_scenery(&looks, &placement, layout);
     }
     layout.add_caveat("props are built from simpler shapes");
+    Ok(())
+}
+
+/// Adds the parts of something that only looks good.
+fn add_scenery(parts: &[Part], placement: &Placement, layout: &mut Layout) {
+    let parts = parts.iter();
+    let solids = parts.map(|part| part.place(placement, Surface::Scenery));
+    layout.props.push(solids.collect());
+}
+
+/// Adds water, whose cube has the pivot in its middle.
+fn add_water(object: &Value, layout: &mut Layout) -> Result<(), &'static str> {
+    let placement = placement(object).ok_or(UNUSABLE)?;
+    let cube = Part::new(Shape::Box, [-WATER; 3], [WATER; 3]);
+    add_scenery(&[cube], &placement, layout);
+    layout.add_caveat("water is a block without waves");
     Ok(())
 }
 
@@ -365,7 +384,8 @@ fn add_game_object(
         "SpawnPoint" => (0.0, false),
         "SpawnVolume" => (VOLUME, true),
         "Waypoint" => return Ok(()),
-        "Water" | "TextLabel" => return Err(DECORATION),
+        "Water" => return add_water(object, layout),
+        "TextLabel" => return Err(DECORATION),
         "SmileyPoint" | "SmilePoint" | "Eye" => return Err(MARKER),
         _ => return Err(UNKNOWN),
     };
@@ -419,7 +439,7 @@ fn path(object: &Value, common: &Common) -> Option<Path> {
 mod tests {
     use super::*;
     use crate::games::kovaaks::recorded::{Table, compare_equal};
-    use crate::model::map::{Map, Shape};
+    use crate::model::map::Map;
 
     /// Reads a map with one object, which has these fields.
     fn read_object(fields: &str) -> Layout {
@@ -578,14 +598,39 @@ mod tests {
             )
         };
         let layout = read_object(&prop("Tree"));
-        assert_eq!(layout.props[0].len(), 4);
+        assert_eq!(layout.props[0].len(), 10);
         let mut surfaces = layout.props[0].iter().map(|solid| solid.surface);
         assert!(surfaces.all(|surface| surface == Surface::Scenery));
-        let layout = read_object(&prop("Sandstorm"));
+        let layout = read_object(&prop("SomethingElse"));
         assert_eq!(
             layout.left_out.keys().next().map(|it| it.1),
             Some(DECORATION)
         );
+    }
+
+    /// The trunk of a solid tall tree is a wall, and its leaves are scenery.
+    #[test]
+    fn leaves_of_solid_trees_are_scenery() {
+        let tree = r#""type":"prop","name":"TallTree","location":"0.0, 0.0, 0.0",
+            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0","EnableCollision":true"#;
+        let layout = read_object(tree);
+        assert_eq!(layout.solids.len(), 2);
+        assert!(layout.solids.iter().all(|it| it.surface == Surface::Wall));
+        assert_eq!(layout.props.len(), 1);
+        assert_eq!(layout.props[0][0].surface, Surface::Scenery);
+    }
+
+    /// Water is a block around its place, 200 cm times its scale long.
+    #[test]
+    fn water_is_scenery() {
+        let water = r#""type":"gameObject","name":"Water","location":"10.0, 20.0, 30.0",
+            "rotation":"0.0, 0.0, 0.0","scale":"0.1, 6.5, 5.5""#;
+        let layout = read_object(water);
+        assert_eq!(layout.solids, []);
+        let block = &layout.props[0][0];
+        assert_eq!(block.size, Point::new(20.0, 1300.0, 1100.0));
+        assert_eq!(block.position, Point::new(10.0, 20.0, 30.0));
+        assert_eq!(block.surface, Surface::Scenery);
     }
 
     /// Returns the fields of an object with some properties, which is 100 cm long at 0.
@@ -679,11 +724,12 @@ mod tests {
             (r#""type":"gameObject","name":"Teleporter""#, "target"),
             (r#""type":"gameObject","name":"SpawnPoint""#, "usable"),
             (r#""type":"gameObject","name":"Eye""#, "no such object"),
-            (r#""type":"gameObject","name":"Water""#, "decoration"),
+            (r#""type":"gameObject","name":"Water""#, "usable"),
+            (r#""type":"gameObject","name":"TextLabel""#, "decoration"),
             (r#""type":"gameObject","name":"Flag""#, "does not know"),
-            (r#""type":"prop","name":"Sandstorm""#, "decoration"),
+            (r#""type":"prop","name":"Nothing""#, "decoration"),
             (
-                r#""type":"prop","name":"Sandstorm","EnableCollision":true"#,
+                r#""type":"prop","name":"Nothing","EnableCollision":true"#,
                 "does not know",
             ),
             (r#""type":"brush","name":"Water""#, "does not know"),

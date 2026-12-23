@@ -84,16 +84,21 @@ pub static TO_AIMBEAST: Limits = Limits {
             scenarios: &["1w2ts reload", "Winter 2026"],
         },
         Known {
-            cause: "the replay does not know the props that only look good, which the player sees in both games \
-                    (C-060)",
+            cause: "the replay does not know the props and the water that only look good, which the player sees \
+                    in both games (C-060)",
             findings: &[VIEW],
             scenarios: &[
                 "360 Tracking OW2",
+                "Control Paradise",
                 "Frog Simulator - @wa11p1per",
                 "Houston Outlaws - Blink Tracking OW2",
+                "Iron - Tracking Warzone",
+                "Night Lantern - @wa11p1per",
                 "Piano Tiles I 50% SLOW",
                 "e1se One Tap EASY",
+                "iiTzTimmy - Ascended Tracking 90",
                 "iiTzTimmy - Tile Frenzy",
+                "iiTzTimmy - Tile Frenzy 180 Strafing 400Prct Track",
             ],
         },
         Known {

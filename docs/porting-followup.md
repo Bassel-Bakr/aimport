@@ -1211,7 +1211,9 @@ like a wall **[confirmed]**. `Clip` lets shots pass, and `WeaponClip` stops only
 extracted, so the profiles of `Default` and `FullClip` are **[inferred]**.
 
 **Aimbeast.** Every visible block of the editor that aimport writes is solid. An image block may be
-visible without stopping anything, but this was never tried in the game **[unresolved]**.
+visible without stopping anything, but this was never tried in the game **[unresolved]**, and the editor only offers it to
+verified users. A block of a container that is visible is solid too: only hiding it can take its collision away
+**[read in the code]**.
 
 **Conversion.** Such a block becomes a wall or is left out. Rays show where the bots and a walking player
 can get to. If one flat side of the block has all these places in front of it, the block becomes a wall
@@ -2957,8 +2959,8 @@ around a corner, 27 kinds of props that stop something, and 5 kinds of objects t
 **Shapes [confirmed in the files].** The corners were read from the game's own meshes (`KMC/Brushes/SM_*` and
 `KMC/Props/*/SM_*` in its package), with the pivot where the brush or the prop is placed. A brush is measured in
 metres, and a prop with the scale 1 is as large as its mesh. That fits the maps: the strut of 32 cm with the scale 41
-is a floor of 1,312 cm. Which mesh belongs to which prop follows from the names; for the floors, triangles and planks
-that is **[inferred]**.
+is a floor of 1,312 cm. Which mesh belongs to which prop is in two tables of the game, `KovaakMapCreatorPropTable` and
+`AnimeMapCreatorPropTable`. They have 207 props, and aimport knows the shape of all of them.
 
 | Object | Built from |
 |---|---|
@@ -2966,12 +2968,26 @@ that is **[inferred]**.
 | `Trim90In`, `Trim90Out` | 3 pieces, each from a slab and a narrower one on it instead of the slope |
 | `StairsSpiral` | the pillar and its 22 steps |
 | `Column`, `Barrel`, `FrostingSnowman`, `HellSingleDoorFrame`, `AnimeTilesStraight`, `FrostingTreeA` and `B` | a few pillars, balls, slabs or a cone |
-| `Window`, floors, paths, walls, struts, planks, `TimmyArrow`, `CandyCaneA` and `B`, and furniture | the box around the mesh |
-| `Water`, `TextLabel` | nothing, they are only for decoration |
+| The other 200 props | 1 to 22 boxes in their mesh (`props.txt`) |
+| `Water` | a box as scenery, 200 cm times its scale around its place |
+| `TextLabel` | nothing, because letters without a known size are no shape |
 | `SmileyPoint`, `SmilePoint`, `Eye` | nothing: the program of the game does not contain these names, unlike `TextLabel` and `JumpPad`, so they are marks of the program that made the map **[inferred]** |
 
-A prop is a wall and hides what is behind it, also a `Window`: in the
-maps, those that stop something are stretched to thin walls, of which the player only sees the frame.
+**How the boxes were found.** A script outside this repository fills the mesh with up to 44 small cells along its
+longest side. It then adds the box that covers the most empty places of the mesh and the least air, again and again. It
+stops where another box makes the outlines from three sides hardly more alike. So doors, arches and the gaps of fences
+and railings stay open, and the space below a table is free. One box is enough for a floor, and for a prop with full
+outlines that has one collision shape in the game.
+
+A `Window` is closed: its material `MI_UV_Windows` and the parent `MM_UV` have no blend mode, so the panes are painted
+and nothing is seen through them **[confirmed in the files]**.
+
+**What a prop stops.** The meshes have simple collision shapes, which nearly always fill the same places as the boxes. Only
+`TallTree` is different: just its trunk of 4 to 8 cm times its scale stops something. So a solid one is a trunk that is a
+wall, and leaves that are scenery.
+
+**`Water` [inferred].** Its mesh `water_cube` goes from -100 to 100 cm. In "REVENGE - 2Click Pressure", that times its
+scale is 1,296 x 1,104 cm around the middle of a panel of 1,280 x 1,088 cm. It has no waves in Aimbeast.
 
 **Large meshes that are not flat.** Their triangles are split into parts that share corners. The 931 meshes have
 21,625 such parts, 20,065 of them with 10 or 13 corners: the strokes of letters. Each part becomes one box: it lies on the
@@ -2980,24 +2996,35 @@ than 32 corners (65 of them, the largest with 5,074) is cut into up to 8 slices 
 box for each. So such a map gets 972 to 1,122 more blocks, less than for a drawing (C-053), and no limit is needed.
 
 **Props that stop nothing.** 122 scenarios have props without `EnableCollision`, of 54 kinds. They get the same shapes, as
-scenery: in Aimbeast that is solid, or left out where it would stop shots at the bots (C-024). Most of them are one box
-around the mesh of the game. Trees, rocks, sandbags, signs, consoles, the ship and the logo are 2 to 6 boxes on each
-other or beside each other, each around the corners of a slice of the mesh. Which mesh belongs to a name is
-**[inferred]** from the names. A prop stays out if it is nearer than 5 m to a place where the player starts, or if half of its
-size is more than half of its distance: a box around a tree or an open console would hide most of the view, and one near
-the eyes stops shots. `Sandstorm` is no shape, and `TallTree` has no mesh, so these two stay out.
+scenery: in Aimbeast that is solid, or left out where it would stop shots at the bots (C-024). KovaaKs lets shots pass, so
+a prop near the eyes would stop shots at bots that move behind it later. So a prop stays out if the player starts in it or
+less than 60 cm away from it. A part of it that is nearer than 5 m, or of which half of the size is more than half of its
+distance, needs a flat side that has the player and all places of the bots in front of it, or the prop stays out too. Within
+5 m, it may also not hide a bot that is 15 degrees further to the left or right. So nearly everything beside, below, above and
+behind the player is built, and also what is behind the bots: 20 "rx" scenarios and "Aimerz+ Week #11 - 1w4ts Clean" have a
+`Window` as a dark board 24 to 230 cm behind the targets.
+
+**Counts (2026-12-23).** 45 scenarios changed. 34 lacked props near the player, and 8 still do: "Aimerz+ Week #4 - B180TI",
+"Cata IC Pizz Plz LighthawkFPS", "Iron - Tracking Warzone", "Night Lantern", "Surge Tags Training Clicking", "rx 3Dot
+Switch", "rx 6Dot Click" and "rx 6Dot Switch". In 9 scenarios, C-024 leaves out blocks that would stop shots, as before.
+
+**Check against the meshes.** Rays from the place of the player through 142 scenarios hit the meshes of the game and the
+boxes in the same 99.7% of the view on average, before anything is left out. The worst are "Iron - Tracking Warzone" with 86%
+and "Night Lantern" with 93%, where the boxes cover a little more than the leaves, rocks and sandbags.
 
 **`Effect` in Reflex maps.** 397 of the 410 are reflection probes and 7 are skies. They change the light or the sky, and
 there is nothing to build.
 
 **Limits.**
-- Decoration has no colours and textures in Aimbeast, and a thin window or fence hides what is behind it.
+- Decoration has no colours, textures and pictures in Aimbeast. The game has image planes, but its editor only shows
+  them to verified users, so aimport does not write them (docs/aimbeast-sgo-format.md, section 9.8).
+- Round and sloped things have steps. Most of the slanted ring of an `Arch` and the ends of leaves are missing.
+- Aimbeast has nothing that is visible without being solid. So bots and a walking player cannot pass through decoration as
+  they do in KovaaKs, and shots that miss end at it.
 - Boxes have no round corners and no letters with curves, and a figure of thousands of corners is only 8 boxes.
-- A box around a table or a chair also fills the space below and beside it.
 - `StairsSpiral` is a small `FullClip` brush in 12 scenarios. Each takes 264 invisible boxes, which shots pass in
   Aimbeast like any other invisible wall.
 - Round and sloped things have edges. The two slabs of a pipe stick out of it by up to 1.4% of the size of the brush.
-- `TallTree` (10 in Winter 2026) stays unknown, because no mesh of the game has that name.
 - Nothing of it was seen in the game.
 
 ## C-061: Single pushes of floating bots at hits

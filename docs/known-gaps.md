@@ -41,6 +41,9 @@ A second weapon to choose comes last of all.
 | Recoil patterns: the view follows all or half of the recoil, without random recoil next to it (C-058) | 8 |
 | Places of bullets and recoil patterns need a list that the game was never seen to load (C-058) | 22 |
 | Bent pipes and trims, spiral stairs, props and large solid meshes are built from simple shapes and boxes (C-060) | 93 |
+| Props that only look good are left out at the player and close in front of bots (C-060) | 8 |
+| Water is a block without waves (C-060) | 4 |
+| Text labels are left out (C-060) | 1 |
 | Pushes of floating bots at hits: they drift to the sides, but not up or down (C-061) | 3 |
 | Bots of one spawn group come back together, if all bots share the group (C-062) | 3 |
 | Points for distance only count the time at full speed (C-050) | 27 |
