@@ -6,8 +6,9 @@ use std::ops::Range;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
+use super::Teams;
 use super::value::Value;
-use crate::draft::{Body, Item};
+use crate::draft::{Body, Item, Kind, fresh};
 use crate::games::kovaaks::format::Map;
 use crate::model::mesh::Placement;
 
@@ -16,6 +17,22 @@ mod reflex;
 
 /// Reason for items that the map does not have.
 const NOTHING: &str = "the map has no such item";
+
+/// What can be added to a map. A Reflex map only takes those that are marked.
+const KINDS: [(Kind, bool); 7] = [
+    (kind_of("cube", "Cube"), true),
+    (kind_of("ball", "Ball"), false),
+    (kind_of("cylinder", "Cylinder"), false),
+    (kind_of("ramp", "Ramp"), false),
+    (kind_of("wall", "Invisible wall"), true),
+    (kind_of("bots", "Spawn point for bots"), true),
+    (kind_of("player", "Spawn point for the player"), true),
+];
+
+/// Describes something that can be added.
+const fn kind_of(id: &'static str, name: &'static str) -> Kind {
+    Kind { id, name }
+}
 
 /// Reason for items whose text is too unusual.
 const UNUSUAL: &str = "this item cannot be moved";
@@ -28,6 +45,8 @@ pub struct Pieces<'a> {
     all: Vec<Piece>,
     /// The text after the last object.
     end: &'a str,
+    /// Whether something new has a place between both.
+    is_open: bool,
     /// How the objects are written.
     form: Form,
     /// The scale of the map.
@@ -75,7 +94,7 @@ struct Outline<'a> {
     version: String,
     /// The text of each object.
     #[serde(borrow, default)]
-    objects: Vec<&'a RawValue>,
+    objects: Option<&'a RawValue>,
 }
 
 /// Returns where a part of a text is in it.
@@ -114,6 +133,7 @@ impl<'a> Pieces<'a> {
                 start: "",
                 all: reflex::split(text),
                 end: "",
+                is_open: true,
                 form: Form::Reflex,
                 scale,
             },
@@ -124,14 +144,20 @@ impl<'a> Pieces<'a> {
     fn read_json(text: &'a str, scale: f64) -> Self {
         let outline = serde_json::from_str(text).unwrap_or(Outline {
             version: String::new(),
-            objects: Vec::new(),
+            objects: None,
         });
-        let spans = outline.objects.iter();
+        let list = outline.objects.map_or("", RawValue::get);
+        let objects: Vec<&RawValue> = serde_json::from_str(list).unwrap_or_default();
+        let is_open = list.starts_with('[');
+        let empty = if is_open {
+            span(text, list).start + 1
+        } else {
+            text.len()
+        };
+        let spans = objects.iter();
         let spans: Vec<_> = spans.map(|object| span(text, object.get())).collect();
         let ends = spans.first().zip(spans.last());
-        let (start, end) = ends.map_or((text.len(), text.len()), |(first, last)| {
-            (first.start, last.end)
-        });
+        let (start, end) = ends.map_or((empty, empty), |(first, last)| (first.start, last.end));
         let before = [start..start].into_iter().chain(spans.iter().cloned());
         let all = spans.iter().zip(before).map(|(span, before)| Piece {
             gap: text[before.end..span.start].to_owned(),
@@ -141,6 +167,7 @@ impl<'a> Pieces<'a> {
             start: &text[..start],
             all: all.collect(),
             end: &text[end..],
+            is_open,
             form: Form::Json {
                 origin: objects::origin(&outline.version),
             },
@@ -188,13 +215,46 @@ impl<'a> Pieces<'a> {
             .form
             .put(&self.all[index].text, &body, &body.beside())
             .ok_or(UNUSUAL)?;
+        self.push(text);
+        Ok(())
+    }
+
+    /// Puts the text of an object behind all others, and returns its position.
+    fn push(&mut self, text: String) -> usize {
         let (place, gap) = match self.form {
             Form::Json { .. } => (self.all.len(), objects::GAP),
             Form::Reflex => (reflex::end(self.all.iter().map(|it| it.text.as_str())), ""),
         };
         let gap = gap.to_owned();
         self.all.insert(place, Piece { gap, text });
-        Ok(())
+        place
+    }
+
+    /// Lists what can be added.
+    pub fn kinds(&self) -> Vec<Kind> {
+        let is_reflex = matches!(self.form, Form::Reflex);
+        let kinds = KINDS
+            .iter()
+            .filter(|(_, is_simple)| *is_simple || !is_reflex);
+        kinds
+            .filter(|_| self.is_open)
+            .map(|(kind, _)| *kind)
+            .collect()
+    }
+
+    /// Puts something new around a place, behind all others. It knows the numbers of the teams of the player and of a bot.
+    pub fn add(&mut self, kind: &str, middle: [f64; 3], teams: [&str; 2]) -> Result<(), String> {
+        let mut teams = teams.map(|team| Teams::of(team).0);
+        for (team, usual) in teams.iter_mut().zip([0b01, 0b10]) {
+            *team = if *team == 0 { usual } else { *team };
+        }
+        let text = match self.form {
+            Form::Json { .. } => objects::new(kind, teams),
+            Form::Reflex => reflex::new(kind, teams),
+        };
+        let text = text.filter(|_| self.is_open);
+        let index = self.push(text.ok_or("nothing like this can be added")?);
+        self.place(&index.to_string(), fresh(middle))
     }
 
     /// Takes an item away.
@@ -324,6 +384,38 @@ mod tests {
             let left = Map::parse_again(&map, pieces.text());
             assert_eq!(Pieces::read(&left, 1.0).items().len(), old.len() - 1);
         }
+    }
+
+    /// Something new is where it is wanted, and for the team that it is meant for.
+    #[test]
+    fn items_are_added() {
+        let empty = Map::Json(r#"{"objects": [ ], "version": "1.0.0"}"#.into());
+        let [json, reflex] = maps();
+        for (map, count) in [(json, 7), (reflex, 4), (empty, 7)] {
+            let mut pieces = Pieces::read(&map, 2.0);
+            let (old, kinds) = (pieces.items().len(), pieces.kinds());
+            assert_eq!(kinds.len(), count);
+            for kind in &kinds {
+                let added = pieces.add(kind.id, [100.0, 200.0, 300.0], ["1", "0"]);
+                added.expect("it is one of the kinds");
+            }
+            assert!(pieces.add("tree", [0.0; 3], ["1", "2"]).is_err());
+            let new = Map::parse_again(&map, pieces.text());
+            let items = Pieces::read(&new, 2.0).items();
+            assert_eq!(items.len(), old + count);
+            for item in &items[old..] {
+                let away = Point::from(item.middle) - Point::new(100.0, 200.0, 300.0);
+                assert!(away.length() < 1e-3, "{item:?}");
+                assert!(!item.can_size || item.size.iter().all(|size| (size - 100.0).abs() < 1e-3));
+            }
+            let layout = Layout::read(&new, 1.0);
+            let teams: Vec<_> = layout.places.iter().map(|place| place.teams).collect();
+            assert!(teams.ends_with(&[Teams(0b10), Teams(0b01)]), "{teams:?}");
+        }
+        let damaged = Map::Json("{".into());
+        let mut damaged = Pieces::read(&damaged, 1.0);
+        assert!(damaged.kinds().is_empty());
+        assert!(damaged.add("cube", [0.0; 3], ["1", "2"]).is_err());
     }
 
     impl Map<'_> {

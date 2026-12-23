@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::draft::{Change, Draft, Item, Order};
+use aimport_core::draft::{Change, Draft, Entry, Field, Group, Item, Order};
 use aimport_core::games::{FileName, FindFile, Game};
 use aimport_core::model::Scenario;
 
@@ -131,6 +131,77 @@ fn movement(one: &Scenario, other: &Scenario) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// Where something new is put.
+const PLACE: [f64; 3] = [123.0, -456.0, 789.0];
+
+/// Checks that one of each kind can be added, and is where it was put.
+fn check_kinds(original: &Original, old: &Draft) -> Result<(), String> {
+    let kinds = old.sheet.kinds.iter();
+    let changes = kinds.map(|kind| Change::Add {
+        kind: kind.id.to_owned(),
+        middle: PLACE,
+    });
+    let changes: Vec<_> = changes.collect();
+    let new = original.copy(&changes)?;
+    original.reread(&new)?;
+    let items = new.sheet.items.iter();
+    let is_near = |item: &&Item| {
+        let mut axes = item.middle.iter().zip(PLACE);
+        axes.all(|(one, other)| (one - other).abs() < NEAR)
+    };
+    let found = items.filter(is_near).count();
+    if new.sheet.items.len() != old.sheet.items.len() + changes.len() || found < changes.len() {
+        return Err(format!(
+            "only {found} of {} new items are there",
+            changes.len()
+        ));
+    }
+    Ok(())
+}
+
+/// Returns all settings in the entries of a list.
+fn all_fields(entries: &[Entry]) -> Vec<&Field> {
+    let fields = entries.iter().flat_map(|entry| {
+        let own = entry.fields.iter();
+        let inner = entry
+            .lists
+            .iter()
+            .flat_map(|list| all_fields(&list.entries));
+        own.chain(inner)
+    });
+    fields.collect()
+}
+
+/// Returns the changes that give all settings in the lists of a group the values that they have, and that make each of the lists
+/// longer and shorter again.
+fn list_changes(group: &Group) -> Vec<Change> {
+    let mut changes = Vec::new();
+    for list in &group.lists {
+        changes.extend(
+            all_fields(&list.entries)
+                .into_iter()
+                .map(|field| Change::Set {
+                    group: group.id.clone(),
+                    key: field.key.clone(),
+                    value: field.value.clone(),
+                }),
+        );
+        if list.can_grow {
+            let [group, list_name] = [group.id.clone(), list.key.to_owned()];
+            changes.push(Change::Grow {
+                group: group.clone(),
+                list: list_name.clone(),
+            });
+            changes.push(Change::Shrink {
+                group,
+                list: list_name,
+                index: list.entries.len(),
+            });
+        }
+    }
+    changes
+}
+
 /// Checks the copies of a scenario: one without changes is the same, items stay where they are put, and one that is
 /// copied and removed again leaves nothing.
 pub fn check(
@@ -177,6 +248,13 @@ pub fn check(
             return Err("an item is not removed again".to_owned());
         }
     }
+    check_kinds(&original, &draft)?;
+    let changes: Vec<_> = draft.sheet.groups.iter().flat_map(list_changes).collect();
+    if original.copy(&changes)? != draft {
+        return Err("a list does not stay the same".to_owned());
+    }
     let kinds = items.iter().map(|item| format!("has a {}", item.kind));
-    Ok(kinds.collect())
+    let lists = draft.sheet.groups.iter().flat_map(|group| &group.lists);
+    let lists = lists.map(|list| format!("has the list {}", list.key));
+    Ok(kinds.chain(lists).collect())
 }

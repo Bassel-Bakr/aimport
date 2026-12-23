@@ -23,6 +23,9 @@ const MARK: f64 = 30.0;
 /// Gap between something and its copy.
 const GAP: f64 = 20.0;
 
+/// How long something new is in each direction.
+const NEW: f64 = 100.0;
+
 /// What somebody wants of a copy.
 #[derive(Debug, Clone, Copy)]
 pub struct Order<'a> {
@@ -48,6 +51,17 @@ pub struct Sheet {
     pub groups: Vec<Group>,
     /// What is in its map.
     pub items: Vec<Item>,
+    /// What can be added to its map.
+    pub kinds: Vec<Kind>,
+}
+
+/// Something that can be added to a map.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Kind {
+    /// Names it in a change.
+    pub id: &'static str,
+    /// What it is.
+    pub name: &'static str,
 }
 
 /// Settings that belong together.
@@ -63,6 +77,32 @@ pub struct Group {
     pub is_used: bool,
     /// Its settings.
     pub fields: Vec<Field>,
+    /// Its lists.
+    pub lists: Vec<List>,
+}
+
+/// A list of things that have settings.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct List {
+    /// Names it in a change.
+    pub key: &'static str,
+    /// Its plain name.
+    pub label: &'static str,
+    /// Whether things can be added to it and taken away.
+    pub can_grow: bool,
+    /// What is in it.
+    pub entries: Vec<Entry>,
+}
+
+/// Something in a list.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Entry {
+    /// What it is.
+    pub name: String,
+    /// Its settings. Each has a name that only it has in the whole group.
+    pub fields: Vec<Field>,
+    /// Its own lists.
+    pub lists: Vec<List>,
 }
 
 /// A setting.
@@ -139,6 +179,34 @@ pub enum Change {
         /// Its name.
         item: String,
     },
+    /// Puts something new into the map, at the end of its list.
+    Add {
+        /// The name of its kind.
+        kind: String,
+        /// The middle of the box around it.
+        middle: [f64; 3],
+    },
+    /// Puts something like the last one at the end of a list.
+    Grow {
+        /// The group with the list.
+        group: String,
+        /// Its name.
+        list: String,
+    },
+    /// Takes something out of a list.
+    Shrink {
+        /// The group with the list.
+        group: String,
+        /// Its name.
+        list: String,
+        /// The position in it.
+        index: usize,
+    },
+}
+
+/// Returns the middle, the size and the turn of something new.
+pub(crate) fn fresh(middle: [f64; 3]) -> [[f64; 3]; 3] {
+    [middle, [NEW; 3], [0.0; 3]]
 }
 
 /// A usual setting.

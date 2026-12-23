@@ -3,9 +3,10 @@
 use super::meshes::parts;
 use super::read::{find_tag, kind, placement};
 use super::zones::{PAD, PAD_FIELDS, PORTAL, PORTAL_FIELDS};
-use super::{PADS, PORTALS};
-use crate::draft::{Body, Item};
+use super::{PADS, PORTALS, marker};
+use crate::draft::{Body, Item, Kind, fresh};
 use crate::games::aimbeast::format::{FString, Record, Tag, TagValue, Value};
+use crate::model::map::Spawn;
 use crate::model::mesh::Placement;
 use crate::settings::shorten;
 
@@ -20,8 +21,43 @@ const LISTS: [(&str, &str); 4] = [
 /// The list with the group of each spawn point for bots.
 const GROUPS: &str = "AISpawnPointsGroups";
 
+/// What can be added, each with its list and the name of its class.
+const KINDS: [(Kind, &str, &str); 7] = [
+    (kind_of("cube", "Cube"), LISTS[0].0, "SM_Cube_1x1"),
+    (kind_of("ball", "Ball"), LISTS[0].0, "SM_Sphere_2x2"),
+    (
+        kind_of("cylinder", "Cylinder"),
+        LISTS[0].0,
+        "SM_Cylinder_2x2",
+    ),
+    (kind_of("ramp", "Ramp"), LISTS[0].0, "SM_Angle_1x1_B"),
+    (
+        kind_of("wall", "Invisible wall"),
+        LISTS[1].0,
+        "Invisible_Block",
+    ),
+    (
+        kind_of("bots", "Spawn point for bots"),
+        LISTS[2].0,
+        "AI_Spawn",
+    ),
+    (
+        kind_of("player", "Spawn point for the player"),
+        LISTS[3].0,
+        "P_Spawn",
+    ),
+];
+
+/// Describes something that can be added.
+const fn kind_of(id: &'static str, name: &'static str) -> Kind {
+    Kind { id, name }
+}
+
 /// Reason for items that the map does not have.
 const NOTHING: &str = "the map has no such item";
+
+/// Reason for maps without one of the usual lists.
+const NO_LIST: &str = "the map has no list for this";
 
 /// Reason to keep teleporters.
 const COUNTED: &str = "a teleporter cannot be deleted, because others count on its number";
@@ -212,6 +248,30 @@ impl Items<'_> {
             groups.push(groups[index]);
         }
         Ok(())
+    }
+
+    /// Lists what can be added.
+    pub fn kinds() -> Vec<Kind> {
+        KINDS.iter().map(|(kind, ..)| *kind).collect()
+    }
+
+    /// Puts something new around a place, behind all others of its list.
+    pub fn add(&mut self, kind: &str, middle: [f64; 3]) -> Result<(), String> {
+        let mut kinds = KINDS.iter();
+        let found = kinds.find(|(known, ..)| known.id == kind);
+        let (_, list, class) = *found.ok_or("nothing like this can be added")?;
+        let places = structs_mut(self.0, &places(list)).ok_or(NO_LIST)?;
+        let index = places.len();
+        places.push(super::transform(&marker(class, &Spawn::default())));
+        let Some(Value::Strs(classes)) = find_mut(self.0, list) else {
+            return Err(NO_LIST.to_owned());
+        };
+        classes.truncate(index);
+        classes.push(super::class(class));
+        if let Some(Value::Ints(groups)) = self.groups(list) {
+            groups.resize(index + 1, 1);
+        }
+        self.place(&format!("{list}:{index}"), fresh(middle))
     }
 
     /// Takes an item away.

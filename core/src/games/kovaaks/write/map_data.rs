@@ -49,6 +49,9 @@ const IN_FRONT: f64 = 1000.0;
 /// Gap in centimetres between the ground and a player who has no spawn point.
 const GAP: f64 = 2.0;
 
+/// The spaces before an object of a map.
+const OBJECT: &str = "        ";
+
 /// Number of the player's team in a spawn point.
 const PLAYER: u32 = 1;
 
@@ -183,11 +186,34 @@ fn show(value: &Value) -> String {
     lines.collect::<Vec<_>>().join("\r\n")
 }
 
+/// Puts spaces before each line of a text but the first one.
+fn indent(text: &str, spaces: &str) -> String {
+    text.replace("\r\n", &format!("\r\n{spaces}"))
+}
+
+/// Returns the text of a new brush in the middle of a map, as it is in the list of objects.
+pub(in crate::games::kovaaks) fn new_brush(mesh: &str, surface: Surface) -> Option<String> {
+    let (mesh, sides) = MESHES.iter().find(|(name, _)| *name == mesh)?;
+    let place = Placement {
+        position: Point::default(),
+        rotation: Rotation::default(),
+        scale: Point::new(1.0, 1.0, 1.0),
+    };
+    let brush = brush(surface, mesh, &place, sides);
+    Some(indent(&show(&brush), OBJECT))
+}
+
+/// Returns the text of a new spawn point for some teams in the middle of a map, as it is in the list of objects.
+pub(in crate::games::kovaaks) fn new_spawn(teams: u32) -> String {
+    let middle = Point::default();
+    let spawn = spawn(teams, middle, Rotation::default(), Point::default(), "");
+    indent(&show(&spawn), OBJECT)
+}
+
 /// Writes a whole map from the text of its objects.
 fn show_map(objects: &[String]) -> String {
-    let indent = |text: &str, spaces: &str| text.replace("\r\n", &format!("\r\n{spaces}"));
     let objects = objects.iter();
-    let objects = objects.map(|object| format!("        {}", indent(object, "        ")));
+    let objects = objects.map(|object| format!("{OBJECT}{}", indent(object, OBJECT)));
     format!(
         "{{\r\n    \"materialSets\": {},\r\n    \"objects\": [\r\n{}\r\n    ],\r\n    \
          \"version\": \"1.0.0\"\r\n}}",

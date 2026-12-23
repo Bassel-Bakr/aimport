@@ -2,12 +2,14 @@
 
 use std::error::Error;
 
-use super::format::{Container, FString, Record, SaveObject, Value};
+use super::format::{Container, FString, SaveObject, Value};
 use super::map::items::Items;
 use super::parse;
 use super::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
-use crate::draft::{Change, Draft, Field, Group, Order, Sheet, Usual, check, choice, sort, usual};
+use crate::draft::{Change, Draft, Field, Group, Order, Sheet, Usual, choice, sort, usual};
 use crate::games::{FileName, FindFile, NewScenario, Part};
+
+mod lists;
 
 /// Names the settings of the scenario itself in a change.
 const TOP: &str = "top";
@@ -115,12 +117,6 @@ struct Stored {
     object: SaveObject,
 }
 
-/// Finds a record to change it.
-fn record<'a>(records: &'a mut [Record], key: &str) -> Option<&'a mut Record> {
-    let mut records = records.iter_mut();
-    records.find(|record| record.name.to_string() == key)
-}
-
 impl Stored {
     /// Tells whether this is the file of a class with a name, in any case.
     fn is(&self, class: &Class, name: &str) -> bool {
@@ -209,20 +205,9 @@ impl Stored {
 
     /// Changes a setting.
     fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
-        let missing = || format!("there is no setting {key}");
-        let record = record(&mut self.object.records, key).filter(|_| key != VERSION);
-        let old = &mut record.ok_or_else(missing)?.value;
-        let (kind, _) = describe(old).ok_or_else(missing)?;
-        check(kind, value)?;
-        let number = || value.trim().parse::<f64>().unwrap_or_default();
-        *old = match old {
-            Value::Bool(_) => Value::Bool(value == "true"),
-            Value::Int(_) if number().fract() == 0.0 => Value::Int(number() as i32),
-            Value::Int(_) => return Err(format!("{key} takes only whole numbers")),
-            Value::Float(_) => Value::Float(number() as f32),
-            _ => Value::Str(FString::new(value)),
-        };
-        Ok(())
+        let cell = lists::find(&mut self.object.records, key).filter(|_| key != VERSION);
+        let cell = cell.ok_or_else(|| format!("there is no setting {key}"))?;
+        cell.set(value).map_err(|error| format!("{key}: {error}"))
     }
 
     /// Lists the settings, with the usual ones first.
@@ -236,7 +221,7 @@ impl Stored {
             _ => ("other", &[]),
         };
         let fields = self.object.records.iter().filter_map(|record| {
-            let (kind, value) = describe(&record.value)?;
+            let (kind, value) = lists::describe(&record.value)?;
             Some(Field::new(&record.name.to_string(), value, kind, usual))
         });
         let mut fields: Vec<_> = fields.filter(|field| field.key != VERSION).collect();
@@ -247,19 +232,9 @@ impl Stored {
             name: self.name.clone(),
             is_used: true,
             fields,
+            lists: lists::all(&self.object.records),
         }
     }
-}
-
-/// Says what a setting with this value takes, and writes its value, unless it is a list.
-fn describe(value: &Value) -> Option<(&'static str, String)> {
-    Some(match value {
-        Value::Bool(value) => ("switch", value.to_string()),
-        Value::Int(value) => ("number", value.to_string()),
-        Value::Float(value) => ("number", value.to_string()),
-        Value::Str(value) => ("text", value.to_string()),
-        _ => return None,
-    })
 }
 
 /// Adds all files that the ones in the list use, if they are there.
@@ -297,7 +272,7 @@ pub(super) fn edit(
     }];
     load(&mut files, find_file);
     for change in order.changes {
-        apply(&mut files, change)?;
+        apply(&mut files, change, find_file)?;
         load(&mut files, find_file);
     }
     keep_used(&mut files);
@@ -305,6 +280,7 @@ pub(super) fn edit(
     let items = map.map(|map| Items(&mut map.object.records).all());
     let sheet = Sheet {
         groups: files.iter().map(Stored::group).collect(),
+        kinds: items.as_ref().map_or_else(Vec::new, |_| Items::kinds()),
         items: items.unwrap_or_default(),
     };
     let files = write(files, name, order.name)?;
@@ -312,17 +288,72 @@ pub(super) fn edit(
 }
 
 /// Makes one change.
-fn apply(files: &mut [Stored], change: &Change) -> Result<(), String> {
-    if let Change::Set { group, key, value } = change {
-        let file = files.iter_mut().find(|file| file.id() == *group);
-        let file = file.ok_or_else(|| format!("there is no file {group}"))?;
-        return file.set(key, value);
+fn apply(files: &mut Vec<Stored>, change: &Change, find_file: FindFile) -> Result<(), String> {
+    match change {
+        Change::Set { group, key, value } => file(files, group)?.set(key, value),
+        Change::Grow { group, list } => {
+            lists::grow(&mut file(files, group)?.object.records, list)?;
+            if list == lists::BOTS {
+                own_bot(files, find_file);
+            }
+            Ok(())
+        }
+        Change::Shrink { group, list, index } => {
+            lists::shrink(&mut file(files, group)?.object.records, list, *index)
+        }
+        _ => change_map(files, change),
     }
+}
+
+/// Finds the file that a change names.
+fn file<'a>(files: &'a mut [Stored], group: &str) -> Result<&'a mut Stored, String> {
+    let file = files.iter_mut().find(|file| file.id() == group);
+    file.ok_or_else(|| format!("there is no file {group}"))
+}
+
+/// Gives the last bot of the scenario, which is the first file, a copy of its file. A bot whose file is missing has none.
+fn own_bot(files: &mut Vec<Stored>, find_file: FindFile) {
+    let mut names = files[0].names();
+    let mut bots = names.iter_mut().rev();
+    let last = bots.find(|(class, _)| class.extension == BOT.extension);
+    let Some(old) = last.map(|(_, name)| name.to_string()) else {
+        return;
+    };
+    let Some(file) = files.iter().find(|file| file.is(&BOT, &old)) else {
+        return;
+    };
+    let object = file.object.clone();
+    let name = free_name(files, &old, find_file);
+    if let Some(cell) = lists::last_bot(&mut files[0].object.records) {
+        *cell = FString::new(&name);
+    }
+    files.push(Stored {
+        class: &BOT,
+        name,
+        object,
+    });
+}
+
+/// Returns the name of a bot with the next number at its end that no file has yet.
+fn free_name(files: &[Stored], old: &str, find_file: FindFile) -> String {
+    let numbered = old.rsplit_once(' ');
+    let numbered = numbered.and_then(|(stem, number)| Some((stem, number.parse::<u16>().ok()?)));
+    let (stem, number) = numbered.unwrap_or((old, 1));
+    let is_free = |name: &String| {
+        let is_loaded = files.iter().any(|file| file.is(&BOT, name));
+        let found = FileName::new(name, BOT.extension).and_then(|name| find_file(&name));
+        !is_loaded && found.is_none()
+    };
+    let mut names = (u32::from(number) + 1..).map(|number| format!("{stem} {number}"));
+    names.find(is_free).unwrap_or_default()
+}
+
+/// Makes a change in the map.
+fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
     let map = files.iter().position(|file| is_used_map(files, file));
     let map = map.ok_or("the map cannot be read")?;
     let mut items = Items(&mut files[map].object.records);
     match change {
-        Change::Set { .. } => Ok(()),
         Change::Place {
             item,
             middle,
@@ -331,6 +362,8 @@ fn apply(files: &mut [Stored], change: &Change) -> Result<(), String> {
         } => items.place(item, [*middle, *size, *turn]),
         Change::Copy { item } => items.copy(item),
         Change::Remove { item } => items.remove(item),
+        Change::Add { kind, middle } => items.add(kind, *middle),
+        Change::Set { .. } | Change::Grow { .. } | Change::Shrink { .. } => Ok(()),
     }
 }
 
@@ -436,11 +469,56 @@ mod tests {
         (list, Value::Structs(things))
     }
 
+    /// Builds a list of structs with one field.
+    fn structs(list: &'static str, field: &'static str, values: Vec<TagValue>) -> StructArray {
+        let elements = values.into_iter().map(|value| {
+            vec![Tag {
+                name: field.into(),
+                array_index: 0,
+                value,
+            }]
+        });
+        StructArray {
+            name: list.into(),
+            array_index: 0,
+            struct_name: "Any".into(),
+            guid: [0; 16],
+            elements: elements.collect(),
+        }
+    }
+
+    /// Builds two events with two actions each.
+    fn events() -> NamedValue {
+        let actions = || {
+            let what = ["CYCLE BOTS", "POINTS BONUS"].map(|what| TagValue::Str(what.into()));
+            TagValue::Structs(structs(
+                "EventsTriggered_28_AB",
+                "EventTriggered_2_CD",
+                what.into(),
+            ))
+        };
+        let events = structs(
+            "Events",
+            "EventsTriggered_28_AB",
+            vec![actions(), actions()],
+        );
+        ("Events", Value::Structs(events))
+    }
+
     /// Returns the content of a file that the scenario names. The bot also names a movement that it does not use.
     fn part(name: &FileName) -> Option<Vec<u8>> {
         let (class, records): (&Class, Vec<NamedValue>) = match name.to_string().as_str() {
             "Old Me.char" => (&schema::CHARACTER, vec![("Weapon", text("gun"))]),
-            "gun.weap" => (&schema::WEAPON, vec![("FireRate", number(120.0))]),
+            "gun.weap" => (
+                &schema::WEAPON,
+                vec![
+                    ("FireRate", number(120.0)),
+                    (
+                        "RecoilPattern",
+                        Value::Structs(structs("RecoilPattern", "", Vec::new())),
+                    ),
+                ],
+            ),
             "other.weap" => (&schema::WEAPON, vec![("FireRate", number(60.0))]),
             "Old Bot.bot" => (
                 &schema::BOT,
@@ -456,6 +534,9 @@ mod tests {
             "Room.map" => (
                 &schema::MAP,
                 vec![
+                    ("Objects", Value::Strs(Vec::new())),
+                    things("ObjectsTransform", &[]),
+                    ("AISpawnPoints", Value::Strs(vec!["a".into(), "a".into()])),
                     things("AISpawnPointsTransform", &[100.0, 200.0]),
                     ("AISpawnPointsGroups", Value::Ints(vec![1, 2])),
                     things("PSpawnPointsTransform", &[0.0]),
@@ -472,7 +553,10 @@ mod tests {
         let records = vec![
             ("CharacterProfile", text("Old Me")),
             ("Map", text("Room")),
-            ("Bots", Value::Strs(vec!["Old Bot".into(), "gone".into()])),
+            ("Bots", Value::Strs(vec!["gone".into(), "Old Bot".into()])),
+            ("BotsGroups", Value::Ints(vec![1, 2])),
+            ("BotsWeight", Value::Floats(vec![1.0])),
+            events(),
             ("BotNumber", Value::Int(2)),
             ("TimeLimit", number(60.0)),
             (VERSION, number(1.0)),
@@ -531,7 +615,7 @@ mod tests {
             object: copy,
         };
         let links: Vec<_> = copy.names().iter().map(|(_, it)| it.to_string()).collect();
-        assert_eq!(links, ["New Me", "New - Room", "New Bot", "gone"]);
+        assert_eq!(links, ["New Me", "New - Room", "gone", "New Bot"]);
     }
 
     /// Settings keep their kinds, and values of another kind are refused.
@@ -572,6 +656,115 @@ mod tests {
         let rate = value(&draft, "other.weap", "FireRate");
         assert_eq!(rate.as_deref(), Some("90"));
         assert_eq!(value(&draft, "gun.weap", "FireRate"), None);
+    }
+
+    /// Returns the names and the settings of all entries of a list in a group.
+    fn entries(draft: &Draft, group: &str) -> Vec<(String, Vec<String>)> {
+        let mut groups = draft.sheet.groups.iter();
+        let group = groups.find(|it| it.id == group).expect("it is there");
+        let entries = group.lists[0].entries.iter().map(|entry| {
+            let values = entry.fields.iter().map(|field| field.value.clone());
+            (entry.name.clone(), values.collect())
+        });
+        entries.collect()
+    }
+
+    /// Builds the changes that make a list longer, or shorter at a position.
+    fn resize(group: &str, list: &str, index: Option<usize>) -> Change {
+        let [group, list] = [group, list].map(str::to_owned);
+        match index {
+            Some(index) => Change::Shrink { group, list, index },
+            None => Change::Grow { group, list },
+        }
+    }
+
+    /// A new bot has a file of its own, and takes its group and weight along when it goes.
+    #[test]
+    fn bots_come_and_go() {
+        let more = resize("top", "Bots", None);
+        let changes = [
+            more.clone(),
+            set("Old Bot 2.bot", "Health", "7"),
+            set("top", "BotsWeight:2", "0.5"),
+        ];
+        let draft = change(&changes).expect("the bots are there");
+        let all = entries(&draft, "top");
+        assert_eq!(all[1].1, ["Old Bot", "2", "1"]);
+        assert_eq!(all[2].1, ["Old Bot 2", "2", "0.5"]);
+        let health = |bot| value(&draft, bot, "Health");
+        assert_eq!(health("Old Bot.bot").as_deref(), Some("100"));
+        assert_eq!(health("Old Bot 2.bot").as_deref(), Some("7"));
+        let names: Vec<_> = draft.files.parts.iter().map(Part::file_name).collect();
+        assert!(names.contains(&"New Bot 2.bot".to_owned()));
+        let less = |index| resize("top", "Bots", Some(index));
+        let draft = change(&[more, less(1), less(0)]).expect("two bots can go");
+        assert_eq!(entries(&draft, "top")[0].1, ["Old Bot 2", "2", "1"]);
+        for wrong in [vec![less(2)], vec![less(0), less(0)]] {
+            assert!(change(&wrong).is_err());
+        }
+    }
+
+    /// Settings of events and of their actions change alone, and events cannot be added.
+    #[test]
+    fn events_change() {
+        let key = "Events:1:EventsTriggered:0:EventTriggered";
+        let draft = change(&[set("top", key, "SWITCH WEAPON")]).expect("it is there");
+        let events = &draft.sheet.groups[0].lists[1].entries;
+        let actions = events.iter().flat_map(|event| &event.lists[0].entries);
+        let actions: Vec<_> = actions
+            .map(|action| action.fields[0].value.as_str())
+            .collect();
+        let [old, new, points] = ["CYCLE BOTS", "SWITCH WEAPON", "POINTS BONUS"];
+        assert_eq!(actions, [old, points, new, points]);
+        assert_eq!(events[1].lists[0].entries[0].fields[0].key, key);
+        for wrong in [
+            resize("top", "Events", None),
+            resize("top", "Events", Some(0)),
+            set("top", "Events:2:EventsTriggered:0:EventTriggered", "x"),
+            set("top", "Events:0:EventsTriggered", "x"),
+            set("top", "Events:0", "x"),
+        ] {
+            assert!(change(&[wrong]).is_err());
+        }
+    }
+
+    /// A recoil pattern grows by points that are numbers.
+    #[test]
+    fn patterns_change() {
+        let more = || resize("gun.weap", "RecoilPattern", None);
+        let less = resize("gun.weap", "RecoilPattern", Some(0));
+        let key = "RecoilPattern:0:1";
+        let changes = [more(), set("gun.weap", key, "-40"), more(), less.clone()];
+        let draft = change(&changes).expect("the list is there");
+        let expected = ["0", "-40"].map(str::to_owned).to_vec();
+        assert_eq!(
+            entries(&draft, "gun.weap"),
+            [("Point 1".to_owned(), expected)]
+        );
+        assert!(change(&[less]).is_err());
+        assert!(change(&[more(), set("gun.weap", key, "up")]).is_err());
+        assert!(change(&[more(), set("gun.weap", "RecoilPattern:0:2", "1")]).is_err());
+    }
+
+    /// Something new is where it is wanted, in the list of its kind.
+    #[test]
+    fn items_are_added() {
+        let add = |kind: &str| Change::Add {
+            kind: kind.to_owned(),
+            middle: [10.0, 20.0, 30.0],
+        };
+        let draft = change(&[add("cube"), add("ramp"), add("bots")]).expect("the lists are there");
+        let new = draft.sheet.items.iter();
+        let new: Vec<_> = new
+            .filter(|item| item.middle == [10.0, 20.0, 30.0])
+            .collect();
+        let names: Vec<_> = new.iter().map(|item| item.name.as_str()).collect();
+        assert_eq!(names, ["SM_Cube_1x1", "SM_Angle_1x1_B", "Bots of group 1"]);
+        assert_eq!(new[0].size, [100.0; 3]);
+        assert_eq!(draft.sheet.kinds.len(), 7);
+        for wrong in ["player", "wall", "tree"] {
+            assert!(change(&[add(wrong)]).is_err(), "{wrong}");
+        }
     }
 
     /// Spawn points keep their groups when others are copied or removed. Teleporters cannot be removed.

@@ -120,9 +120,14 @@ pub(super) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
             } => pieces.place(item, [*middle, *size, *turn])?,
             Change::Copy { item } => pieces.copy(item)?,
             Change::Remove { item } => pieces.remove(item)?,
+            Change::Add { kind, middle } => pieces.add(kind, *middle, teams(top))?,
+            Change::Grow { .. } | Change::Shrink { .. } => {
+                return Err("a scenario of KovaaKs has no such list".to_owned());
+            }
         }
     }
     let items = pieces.items();
+    let kinds = pieces.kinds();
     let text = pieces.text();
     document.map = match map {
         Map::Json(_) => Map::Json(text.into()),
@@ -131,6 +136,7 @@ pub(super) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
     let sheet = Sheet {
         groups: groups(document),
         items,
+        kinds,
     };
     rename(&mut document.top, order.name);
     Ok(Draft {
@@ -203,6 +209,12 @@ fn scale(top: &[Line]) -> f64 {
     scale.filter(|scale| *scale > 0.0).unwrap_or(1.0)
 }
 
+/// Returns the numbers of the teams of the player and of the first bot.
+fn teams<'a>(top: &'a [Line]) -> [&'a str; 2] {
+    let [player, bots] = ["PlayerTeam", "BotTeams"].map(|key| text(top, key).unwrap_or_default());
+    [player, bots.split(';').next().unwrap_or_default()]
+}
+
 /// Says what a setting with this value takes.
 fn kind(value: &str) -> &'static str {
     if ["true", "false"].contains(&value.to_ascii_lowercase().as_str()) {
@@ -273,6 +285,7 @@ fn groups(document: &Document) -> Vec<Group> {
         name: text(&document.top, NAME).unwrap_or_default().to_owned(),
         is_used: true,
         fields: fields(&document.top, SCENARIO),
+        lists: Vec::new(),
     };
     let sections = document.sections.iter().zip(used(document)).enumerate();
     let sections = sections.map(|(index, (section, is_used))| {
@@ -284,6 +297,7 @@ fn groups(document: &Document) -> Vec<Group> {
             name: format!("{name} ({})", section.name),
             is_used,
             fields: fields(&section.lines, usual),
+            lists: Vec::new(),
         }
     });
     std::iter::once(top).chain(sections).collect()

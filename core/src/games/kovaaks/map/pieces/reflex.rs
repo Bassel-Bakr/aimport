@@ -7,6 +7,60 @@ use crate::model::map::Surface;
 use crate::model::mesh::Placement;
 use crate::model::space::{Point, Rotation};
 
+/// The corners of a box as most maps have them, to the right, up and forward.
+const CORNERS: [[u8; 3]; 8] = [
+    [0, 1, 1],
+    [1, 1, 1],
+    [1, 1, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+    [1, 0, 1],
+    [1, 0, 0],
+    [0, 0, 0],
+];
+
+/// The corners of each face of that box.
+const FACES: [&str; 6] = [
+    "0 1 2 3", "6 5 4 7", "2 1 5 6", "0 3 7 4", "3 2 6 7", "1 0 4 5",
+];
+
+/// The material of invisible walls.
+const CLIP: &str = "internal/editor/textures/editor_clip";
+
+/// Returns the text of a new block of a kind, with the teams of the player and of the bots.
+pub(super) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
+    match kind {
+        "cube" => Some(new_box("")),
+        "wall" => Some(new_box(CLIP)),
+        "player" => Some(new_spawn(player)),
+        "bots" => Some(new_spawn(bots)),
+        _ => None,
+    }
+}
+
+/// Writes a box with a material.
+fn new_box(material: &str) -> String {
+    let corners = CORNERS.map(|corner| {
+        let [right, up, forward] = corner.map(|end| f64::from(end) * 100.0);
+        format!("\t\t\t{right:.6} {up:.6} {forward:.6}\r\n")
+    });
+    let faces = FACES.map(|corners| {
+        let scale = "0.000000 0.000000 1.000000 1.000000 0.000000";
+        format!("\t\t\t{scale} {corners} 0x00000000 {material}\r\n")
+    });
+    let [corners, faces] = [corners.concat(), faces.concat()];
+    format!("\tbrush\r\n\t\tvertices\r\n{corners}\t\tfaces\r\n{faces}")
+}
+
+/// Writes a spawn point for some teams. Everybody may use one that excludes nobody.
+fn new_spawn(teams: u32) -> String {
+    let excluded = [("teamA", 0b01), ("teamB", 0b10)];
+    let excluded = excluded.into_iter().filter(|(_, team)| teams & team == 0);
+    let excluded = excluded.map(|(name, _)| format!("\t\tBool8 {name} 0\r\n"));
+    let excluded: String = excluded.collect();
+    format!("\tentity\r\n\t\ttype PlayerSpawn\r\n{excluded}")
+}
+
 /// Splits a map into its blocks. Everything that is in none is a piece of its own.
 pub(super) fn split(text: &str) -> Vec<Piece> {
     let mut is_global = false;

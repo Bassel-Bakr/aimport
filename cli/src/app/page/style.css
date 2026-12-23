@@ -71,6 +71,7 @@ h1 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
 #builder h2 { margin: 8px 0 0; font-size: 15px; }
 #builder h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 #wish { display: flex; gap: 6px; align-items: baseline; font-weight: 400; }
+#new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 #item { display: grid; gap: 6px; }
 #item > p { color: var(--quiet); }
 #item > div { display: grid; grid-template-columns: 88px repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; }

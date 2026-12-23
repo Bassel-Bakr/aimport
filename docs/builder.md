@@ -17,10 +17,18 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - Dragging one of the six handles makes it longer or shorter at that side.
    - The panel has its middle, its size and its turn as numbers.
    - "Duplicate" puts a copy next to it, "Delete" or the key Del removes it.
+   - "Add" puts something new where the middle of the left picture looks: a cube, a ball, a cylinder, a ramp, an invisible wall, or
+     a spawn point for bots or for the player. It stands on what is there, or hangs 10 m ahead if nothing is. Blocks are 1 m long.
    - Places and sizes snap to 10 cm. With Alt they do not.
-5. **Undo.** Takes back the last change, as often as there are changes, also with Ctrl+Z. "Throw away" takes back all after a second click. The page remembers the changes to a scenario until they are
+5. **Lists of Aimbeast.** Three lists can be changed under the settings:
+   - **Bots** of the scenario, each with its file, its group of spawn points and its weight. "Add" makes a copy of the last bot with a
+     file of its own, so its settings can differ. Another name in "File" takes a bot that is installed instead.
+   - **Events** of the scenario. All ten and their four actions are there. "Events Amount" says how many count, and "Actions that happen"
+     how many of the actions of an event.
+   - **Recoil pattern** of a weapon, as points to the right and down.
+6. **Undo.** Takes back the last change, as often as there are changes, also with Ctrl+Z. "Throw away" takes back all after a second click. The page remembers the changes to a scenario until they are
    thrown away, also after it was closed.
-6. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game. It never
+7. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game. It never
    writes over the original. Other files that are there already need a second click and are kept in the backup folder.
 
 ## How it works
@@ -35,6 +43,12 @@ again, so only what they contain stays the same:
 | Blocks | objects of a JSON map, corners of a Reflex map | entries of the `.map` |
 | Name | `Name=` and the file name | the file name; all other files get names that start with it |
 
+Something new has the same form as in the maps that the converters write. A new spawn point in KovaaKs is for the team of the player or for that
+of the first bot. One in a Reflex map gets the same faces as most boxes there have. A new spawn point for bots in Aimbeast is in group 1.
+
+An entry of a list is named like a setting, with colons: `Bots:1` is the second bot, and `Events:0:EventsTriggered:2:Weapon` the weapon of the
+third action of the first event. The three lists of the bots grow and shrink together.
+
 The page sends the number of the scenario and the list of all changes each time. The server makes them in their order and forgets them
 again, so undo only means a shorter list. An item is named by its position in the map before the change.
 
@@ -43,12 +57,16 @@ has its pivot elsewhere. What both games call a turn is a roll, a pitch and a ya
 
 ## Limits
 
-- Nothing new can be made from nothing: a new block is a copy of another one, and a new kind of bot needs its own file or section.
+- Zones, such as launch pads, teleporters and blocks that hurt, can only be duplicated. In KovaaKs, a new kind of bot needs its own section,
+  and a Reflex map only takes cubes, invisible walls and spawn points.
 - A Reflex map has corners and no turns. A block that was turned there shows a turn of 0 again, with the box around its corners.
 - Two settings that must fit together are not checked. The simulation shows what comes out.
 - The limits of the simulation are those of docs/app.md.
-- Aimbeast: lists cannot be changed yet, such as the bots of a scenario, events and recoil patterns. Settings that a file lacks, because
-  an older version of the game wrote it, are not in the panel. Teleporters cannot be deleted, because others count on their numbers.
+- Aimbeast: recorded movements and the size of the box that keeps spawn points free cannot be changed. Settings and lists that a file lacks,
+  because an older version of the game wrote it, are not in the panel. Teleporters cannot be deleted, because others count on their numbers.
+- Aimbeast: events name bots by their number in the list, and these numbers stay as they are when a bot before them is removed. Of
+  all events, the simulation and the conversion only know points that every miss takes, and the report names the others. No known file has a recoil pattern with points, so nobody has seen the game
+  load one (C-058).
 - A change that the server refuses is taken back. Names of files or bots that do not exist are not refused, but the report says that they
   are missing.
 - Somebody who changes the original afterwards may find that the remembered changes no longer fit. The page says so and keeps them until

@@ -8,6 +8,9 @@ const CLICK = 4;
 const STEEP = 0.3;
 const MOST_MARKS = 400;
 const SHAFT = 70;
+const FARTHEST = 1000;
+const HALF = 50;
+const STAND = 100;
 const KINDS = { scenario: 'Scenario', player: 'Player', weapon: 'Weapon', bot: 'Bot', movement: 'Movement', other: 'Other' };
 const COLOURS = { spawn: [0.35, 1, 0.55, 1], mark: [0.75, 0.75, 0.8, 1] };
 const CHOSEN = [1, 0.71, 0.33, 1];
@@ -49,6 +52,7 @@ export class Builder {
     $('undo').addEventListener('click', () => this.undo());
     $('discard').addEventListener('click', () => this.discard());
     $('save').addEventListener('click', () => this.save());
+    $('add').addEventListener('click', () => this.addItem());
     $('copy').addEventListener('change', () => {
       this.name = $('copy').value.trim();
       this.changed();
@@ -198,6 +202,7 @@ export class Builder {
     const { scrollTop } = $('builder');
     const focus = document.activeElement?.dataset?.field;
     this.showItem();
+    this.showKinds();
     const groups = Object.keys(KINDS).flatMap(kind => this.sheet.groups.filter(group => group.kind === kind));
     const [used, unused] = [true, false].map(is => groups.filter(group => group.is_used === is));
     const rest = unused.length ? [this.fold('unused', `Not used (${unused.length})`, () => unused.map(group => this.group(group)))] : [];
@@ -222,15 +227,39 @@ export class Builder {
     return box;
   }
 
-  /** Shows the settings of a group, with the usual ones first. */
-  group({ id, kind, name, fields }) {
+  /** Shows the settings of a group, with the usual ones first, and its lists. */
+  group({ id, kind, name, fields, lists }) {
     const [usual, more] = [true, false].map(is => fields.filter(({ label }) => Boolean(label) === is));
     const show = list => list.map(field => this.field(id, field));
     const title = kind === 'scenario' ? KINDS[kind] : `${KINDS[kind]}: ${name}`;
     return this.fold(id, title, () => {
-      if (!usual.length) return show(more);
-      return [...show(usual), ...(more.length ? [this.fold(`${id}/more`, `More settings (${more.length})`, () => show(more))] : [])];
+      const rest = lists.map(list => this.list(id, id, list));
+      if (!usual.length) return [...show(more), ...rest];
+      return [...show(usual), ...rest, ...(more.length ? [this.fold(`${id}/more`, `More settings (${more.length})`, () => show(more))] : [])];
     });
+  }
+
+  /** Shows a list of a group. Its path says where it is, because an entry can have lists too. */
+  list(group, path, { key, label, can_grow: canGrow, entries }) {
+    const own = `${path}/${key}`;
+    const button = (text, change) => {
+      const it = this.make('button', text);
+      it.addEventListener('click', () => {
+        if (this.isStale) return;
+        this.isStale = true;
+        if (change.do === 'grow') this.open.add(`${own}/${entries.length}`);
+        this.add({ group, list: key, ...change });
+      });
+      return it;
+    };
+    return this.fold(own, `${label} (${entries.length})`, () => [
+      ...entries.map(({ name, fields, lists }, index) => this.fold(`${own}/${index}`, name, () => [
+        ...fields.map(field => this.field(group, field)),
+        ...lists.map(list => this.list(group, `${own}/${index}`, list)),
+        ...(canGrow ? [button('Remove', { do: 'shrink', index })] : []),
+      ])),
+      ...(canGrow ? [button('Add', { do: 'grow' })] : []),
+    ]);
   }
 
   /** Shows a setting. */
@@ -258,6 +287,31 @@ export class Builder {
     line.title = key;
     line.className = kind;
     return line;
+  }
+
+  /** Shows what can be added to the map. The choice stays. */
+  showKinds() {
+    const { kinds } = this.sheet, old = $('kind').value;
+    $('kind').replaceChildren(...kinds.map(({ id, name }) => {
+      const option = this.make('option', name);
+      option.value = id;
+      return option;
+    }));
+    if (kinds.some(({ id }) => id === old)) $('kind').value = old;
+    $('new').hidden = !kinds.length;
+  }
+
+  /** Adds something new where the middle of the picture looks. It stands on what is there. */
+  addItem() {
+    if (!this.sheet || this.isStale || !this.view.last) return;
+    const kind = $('kind').value, ray = this.view.ray(0.5, 0.5);
+    const { far } = this.pick(ray);
+    const place = plus(ray.from, ray.way, Math.min(far, FARTHEST)).map(v => snap(v, false));
+    const lift = ['bots', 'player'].includes(kind) ? STAND : HALF;
+    const middle = far <= FARTHEST ? plus(place, [0, 0, lift]) : place;
+    this.wantsNew = true;
+    this.changes.push({ do: 'add', kind, middle });
+    this.renumber();
   }
 
   /** Shows the numbers of the chosen item. */

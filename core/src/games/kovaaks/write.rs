@@ -19,7 +19,7 @@ mod boosts;
 mod crouching;
 mod dashes;
 mod freezes;
-mod map_data;
+pub(super) mod map_data;
 mod misses;
 mod movement;
 mod paths;

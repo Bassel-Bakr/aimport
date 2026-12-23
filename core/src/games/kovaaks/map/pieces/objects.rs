@@ -9,6 +9,8 @@ use crate::games::kovaaks::map::json::{MOST_CORNERS, VOLUME, WATER, placement, p
 use crate::games::kovaaks::map::meshes::{LENGTH, parts};
 use crate::games::kovaaks::map::props;
 use crate::games::kovaaks::map::value::Value;
+use crate::games::kovaaks::write::map_data::{new_brush, new_spawn};
+use crate::model::map::Surface;
 use crate::model::mesh::Placement;
 use crate::model::space::{Point, bounds};
 
@@ -123,6 +125,21 @@ fn has_many(corners: &[Point]) -> bool {
         }
     }
     false
+}
+
+/// Returns the text of a new object of a kind, with the teams of the player and of the bots.
+pub(super) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
+    let (mesh, surface) = match kind {
+        "cube" => ("Cube", Surface::Wall),
+        "ball" => ("Sphere", Surface::Wall),
+        "cylinder" => ("Cylinder", Surface::Wall),
+        "ramp" => ("Ramp", Surface::Wall),
+        "wall" => ("Cube", Surface::CharacterClip),
+        "bots" => return Some(new_spawn(bots)),
+        "player" => return Some(new_spawn(player)),
+        _ => return None,
+    };
+    new_brush(mesh, surface)
 }
 
 /// Returns the text of an object that is somewhere else.
