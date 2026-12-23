@@ -56,7 +56,7 @@
     ]
   },
   {
-    "reason": "aimport treats every scenario as a challenge with a time limit",
+    "reason": "AimPort treats every scenario as a challenge with a time limit",
     "keys": [
       ["IsChallenge", ""]
     ]
@@ -112,7 +112,7 @@
   {
     "switches": ["LockFOVRange"],
     "idle": "it has no effect without LockFOVRange",
-    "reason": "aimport does not know this way to measure the field of view, so it counts as a horizontal angle",
+    "reason": "AimPort does not know this way to measure the field of view, so it counts as a horizontal angle",
     "keys": [
       ["LockedFOVScale", "Clamped Horizontal"]
     ]
@@ -146,7 +146,7 @@
     ]
   },
   {
-    "reason": "aimport does not convert this setting yet",
+    "reason": "AimPort does not convert this setting yet",
     "keys": [
       ["IsHeightLocked", "false"],
       ["OvershotProtectionTimer", "0.25"],

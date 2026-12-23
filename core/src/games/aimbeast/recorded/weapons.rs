@@ -222,7 +222,7 @@ fn added_speed(row: &Row) -> Vec<f64> {
 #[test]
 fn hits_push_bots() {
     let known = [Known {
-        reason: "a bot below its point is in the air, but aimport lets it stand. No known file has one",
+        reason: "a bot below its point is in the air, but AimPort lets it stand. No known file has one",
         has: |row| {
             let names = ["GroundKnockback", "AirKnockback"].map(|name| row.number(name));
             row.number("HeightFromGround of the bot") < -0.5 && names[0] != names[1]
@@ -243,7 +243,7 @@ fn hits_push_bots() {
 }
 
 /// A player who stands or runs has the same spread. Aiming, crouching and a lower speed change it
-/// in a way that aimport only reports.
+/// in a way that AimPort only reports.
 #[test]
 fn shots_have_the_same_spread() {
     Table::read("aimbeast/spread").check(&[], 51, |row| {
@@ -425,7 +425,7 @@ fn projectiles_are_the_same() {
 }
 
 /// A projectile pushes a bot along its way, and only the place of the bot decides how hard.
-/// Nothing in aimport says that a push depends on the distance.
+/// Nothing in AimPort says that a push depends on the distance.
 #[test]
 fn projectiles_push_bots() {
     Table::read("aimbeast/projectile_pushes").check(&[], 16, |row| {

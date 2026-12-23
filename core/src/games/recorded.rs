@@ -1,6 +1,6 @@
 //! Tables that were recorded from the games' own functions, run outside of them. They are in
 //! `core/tests/recorded`, and a new recording can replace them. Tests compare each row with what
-//! aimport makes of it.
+//! AimPort makes of it.
 
 use std::fs;
 
@@ -40,15 +40,15 @@ pub(super) struct Row<'a> {
 /// What a comparison with a row found.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Finding {
-    /// aimport has the same result.
+    /// AimPort has the same result.
     Same,
-    /// aimport has this other result.
+    /// AimPort has this other result.
     Different(String),
-    /// aimport has no rule for such a row.
+    /// AimPort has no rule for such a row.
     NoRule,
 }
 
-/// Rows that aimport has wrong until it is fixed, or because no other game can do the same.
+/// Rows that AimPort has wrong until it is fixed, or because no other game can do the same.
 pub(super) struct Known {
     /// Why they differ.
     pub reason: &'static str,
@@ -79,8 +79,8 @@ impl Table {
         }
     }
 
-    /// Compares each row with what aimport has. Only the known ones may differ, and each of them
-    /// must. `no_rule` is the number of rows that aimport has no rule for, which may only fall.
+    /// Compares each row with what AimPort has. Only the known ones may differ, and each of them
+    /// must. `no_rule` is the number of rows that AimPort has no rule for, which may only fall.
     pub fn check(&self, known: &[Known], no_rule: usize, compare: impl Fn(&Row) -> Finding) {
         let mut wrong = Vec::new();
         let mut skipped = 0;
@@ -121,7 +121,7 @@ impl Table {
 /// Says what is wrong about a row, if anything is.
 fn problem(finding: &Finding, known: Option<&Known>) -> Option<String> {
     match (finding, known) {
-        (Finding::Different(detail), None) => Some(format!("aimport: {detail}")),
+        (Finding::Different(detail), None) => Some(format!("AimPort: {detail}")),
         (Finding::Same | Finding::NoRule, Some(known)) => {
             Some(format!("take it off the list: {}", known.reason))
         }
@@ -170,7 +170,7 @@ impl<'a> Row<'a> {
     }
 }
 
-/// Compares numbers of aimport with those of the game.
+/// Compares numbers of AimPort with those of the game.
 pub(super) fn compare(found: &[f64], expected: &[f64]) -> Finding {
     compare_within(ROUNDING, found, expected)
 }
@@ -186,7 +186,7 @@ pub(super) fn compare_within(limit: f64, found: &[f64], expected: &[f64]) -> Fin
     }
 }
 
-/// Compares any other results of aimport and the game.
+/// Compares any other results of AimPort and the game.
 pub(super) fn compare_equal<T: PartialEq + std::fmt::Debug>(found: T, expected: T) -> Finding {
     if found == expected {
         Finding::Same

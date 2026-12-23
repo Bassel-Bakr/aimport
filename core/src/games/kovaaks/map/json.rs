@@ -24,7 +24,7 @@ const TOO_MANY: &str = "its shape has too many corners";
 const UNUSABLE: &str = "it has no usable position, rotation or size";
 
 /// Reason for objects whose shape or effect is not known.
-pub(super) const UNKNOWN: &str = "aimport does not know what this object looks like or does";
+pub(super) const UNKNOWN: &str = "AimPort does not know what this object looks like or does";
 
 /// Reason for objects that only look good.
 const DECORATION: &str = "it is only for decoration";

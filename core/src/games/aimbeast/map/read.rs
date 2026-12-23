@@ -25,7 +25,7 @@ const MOST_PLACES: usize = 100_000;
 const DEEPEST: f64 = 10_000.0;
 
 /// Reason for blocks whose shape or effect is not known.
-const UNKNOWN: &str = "aimport does not know what this block looks like or does";
+const UNKNOWN: &str = "AimPort does not know what this block looks like or does";
 
 /// Reason for blocks with a negative size.
 const MIRRORED: &str = "a mirrored block is not converted yet";

@@ -40,7 +40,7 @@ fn listed(cell: &str) -> Vec<NamedValue> {
 }
 
 /// A body has the same size, and so does its head. Its target is as high above the point where it
-/// appears. aimport takes the mean of random sizes.
+/// appears. AimPort takes the mean of random sizes.
 #[test]
 fn bodies_have_the_same_size() {
     Table::read("aimbeast/body").check(&[], 8, |row| {
@@ -98,7 +98,7 @@ fn bodies_have_the_same_size() {
 #[test]
 fn health_changes_the_same_way() {
     let known = [Known {
-        reason: "a bot with a negative gain keeps its health in aimport. No known file has one",
+        reason: "a bot with a negative gain keeps its health in AimPort. No known file has one",
         has: |row| {
             row.numbers("HealthRegenAmount")
                 .first()
@@ -155,7 +155,7 @@ fn health_changes_the_same_way() {
 #[test]
 fn life_times_are_the_same() {
     let known = [Known {
-        reason: "a life time of 0 or less never ends in aimport. No known file has one",
+        reason: "a life time of 0 or less never ends in AimPort. No known file has one",
         has: |row| {
             row.is_on("LifeTime?") && row.number("LifeTime") <= 0.0 && !row.is_on("is hit once")
         },
@@ -232,7 +232,7 @@ fn is_slowed(row: &Row) -> bool {
     row.text("what happened before").contains("slow")
 }
 
-/// A bot falls at most as fast. aimport reports that a drag only slows it down gradually.
+/// A bot falls at most as fast. AimPort reports that a drag only slows it down gradually.
 #[test]
 fn bots_fall_as_fast() {
     let settings = [
@@ -271,7 +271,7 @@ fn croucher(row: &Row) -> Vec<NamedValue> {
     records
 }
 
-/// A bot that crouches is as high and as fast. aimport does not say that going down and up takes a
+/// A bot that crouches is as high and as fast. AimPort does not say that going down and up takes a
 /// moment.
 #[test]
 fn crouching_bots_have_the_same_size() {
@@ -325,7 +325,7 @@ fn crouching(kind: &str, can: bool, [timer, time, chance]: [f64; 3]) -> Option<C
     read_bot(bot, profile).value.patterns[0].value.crouching
 }
 
-/// A bot goes down and up as [`moves`] says, and aimport has the mean times of that.
+/// A bot goes down and up as [`moves`] says, and AimPort has the mean times of that.
 #[test]
 fn bots_crouch_as_long() {
     Table::read("aimbeast/crouch_times").check(&[], 0, |row| {
@@ -359,7 +359,7 @@ fn bots_crouch_as_long() {
     });
 }
 
-/// Compares the mean times of many tries with those of aimport.
+/// Compares the mean times of many tries with those of AimPort.
 fn mean_times(timer: f64, time: f64) -> Finding {
     let chance = 0.3;
     let mut seed = 1_u32;

@@ -117,7 +117,7 @@ pub(super) fn write(
     let meshes = known_meshes();
     for solid in &map.solids {
         if objects.len() >= MOST_BRUSHES {
-            reasons.push("aimport writes at most 50000 brushes, so some are missing");
+            reasons.push("AimPort writes at most 50000 brushes, so some are missing");
             break;
         }
         objects.extend(brushes(solid, &meshes).iter().map(show));

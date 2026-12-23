@@ -1,6 +1,6 @@
-# aimport (beta)
+# AimPort (beta)
 
-aimport converts aim training scenarios between KovaaKs and Aimbeast, and tells you what each conversion loses. It runs
+AimPort converts aim training scenarios between KovaaKs and Aimbeast, and tells you what each conversion loses. It runs
 only on your computer and needs no internet. It is not made or approved by the developers of either game.
 
 This is a beta. Few conversions have been played in the real games so far, so please try yours before you share it.
@@ -41,7 +41,7 @@ Please convert your own scenarios, or ask the author before you share a conversi
 - Bent and round parts of maps are built from simple shapes. Text labels are left out.
 - The pictures in the page are a simulation, not the games. Bots there do not react to your hits.
 
-The button "Help" in the page has more: a table of all features with their equivalent in the other game, how aimport is
+The button "Help" in the page has more: a table of all features with their equivalent in the other game, how AimPort is
 tested, known issues and plans.
 
 The program never starts the games and never touches your scores.
@@ -57,5 +57,5 @@ Please send this to whoever gave you the program:
 
 ## License
 
-aimport is free to use, change and pass on under the MIT license. `LICENSES.txt` in the download has it, and the
-licenses of what others wrote. It covers aimport only, not the games and not the scenarios of others.
+AimPort is free to use, change and pass on under the MIT license. `LICENSES.txt` in the download has it, and the
+licenses of what others wrote. It covers AimPort only, not the games and not the scenarios of others.

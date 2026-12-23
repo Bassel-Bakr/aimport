@@ -9,7 +9,7 @@ use crate::model::Sourced;
 
 /// Reason for a setting that the writer did not report, because its game has
 /// nothing for this part of the model.
-pub const UNHANDLED: &str = "aimport does not convert this setting to the new file's game yet";
+pub const UNHANDLED: &str = "AimPort does not convert this setting to the new file's game yet";
 
 /// Reason for a scenario in which nothing gives points anymore.
 pub(crate) const NO_POINTS: &str = "nothing that gives points was converted, so every run scores 0";

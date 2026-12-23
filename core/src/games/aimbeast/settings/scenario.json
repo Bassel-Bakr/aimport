@@ -145,7 +145,7 @@
   {
     "switches": ["EnableTimeCap?"],
     "idle": "it has no effect without EnableTimeCap?",
-    "reason": "aimport does not convert this setting yet",
+    "reason": "AimPort does not convert this setting yet",
     "keys": [
       ["EnableTimeCap?", "false"],
       ["TimeCap", "60"]
@@ -158,7 +158,7 @@
     ]
   },
   {
-    "reason": "aimport does not convert this setting yet",
+    "reason": "AimPort does not convert this setting yet",
     "keys": [
       ["DisableThirdPerson?", "true"]
     ]

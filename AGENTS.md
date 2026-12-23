@@ -1,6 +1,6 @@
-# Working on aimport
+# Working on AimPort
 
-aimport converts scenarios between the aim trainers KovaaKs (`.sce`) and Aimbeast (`.scen`), and reports everything that a
+AimPort converts scenarios between the aim trainers KovaaKs (`.sce`) and Aimbeast (`.scen`), and reports everything that a
 conversion loses. This file is for everybody who changes the code, people and AI tools alike.
 
 ## Where things are

@@ -1,7 +1,7 @@
 # Features and their equivalents
 
 This page lists the features and map objects of KovaaKs and Aimbeast, what stands for each one in the other trainer, and
-how well aimport converts it. The names are those that the editors and files of the games use, and `–` means that a
+how well AimPort converts it. The names are those that the editors and files of the games use, and `–` means that a
 direction does not apply. A number in brackets is how many of 1,887 checked KovaaKs scenarios have a note about that
 row in their report. It does not say how much of the difference you will notice.
 
@@ -9,7 +9,7 @@ row in their report. It does not say how much of the difference you will notice.
 - **Close**: approximated. The row says how.
 - **Searched**: approximated, with settings that an automatic search has found. The row says what it looks for.
 - **Left out**: missing in the conversion. "No setting" means that no equivalent is known, and "not built" means that
-  aimport cannot do it yet.
+  AimPort cannot do it yet.
 
 ## Session and score
 
@@ -91,10 +91,10 @@ row in their report. It does not say how much of the difference you will notice.
 | `AerialFriction` of players and bots | – | Close | – | More control in the air or a stronger acceleration, so that they turn around about as fast. Nothing slows down a character without a key. (338) |
 | `TerminalVelocity` | `LimitTerminalVelocity?` | Same | Close | An Aimbeast bot slows down gradually to this speed, and a KovaaKs bot does not. |
 | `MinTargetDistance`, `MaxTargetDistance` | `DistanceFromPlayerMin`, `DistanceFromPlayerMax` | Searched | Close | The search looks for both ends and the pauses, so that the bot is as often at each distance as before. (998) |
-| Turns at walls, `BlockedMovementPercent` | `Wall Detection Range` | Searched | Close | aimport tries how far from a wall the bot turns around. It mostly turns just before a wall in Aimbeast, and at the wall in KovaaKs. (1,063) |
-| `BounceOffWalls` | – | Searched | – | Walls only stop the bot. aimport tries wall ranges and more control in the air, so that it leaves walls about as fast. (122) |
+| Turns at walls, `BlockedMovementPercent` | `Wall Detection Range` | Searched | Close | AimPort tries how far from a wall the bot turns around. It mostly turns just before a wall in Aimbeast, and at the wall in KovaaKs. (1,063) |
+| `BounceOffWalls` | – | Searched | – | Walls only stop the bot. AimPort tries wall ranges and more control in the air, so that it leaves walls about as fast. (122) |
 | Helper bots that push a target up or down | Jetpack | Searched | – | The search looks for a jetpack that keeps the target at the same heights and speeds. The helper bots are gone. (211, with other jetpacks) |
-| Helper bots that push a target to the side | – | Searched | – | aimport tries wall ranges and higher speeds, so that the target moves about as with the pushes. (53) |
+| Helper bots that push a target to the side | – | Searched | – | AimPort tries wall ranges and higher speeds, so that the target moves about as with the pushes. (53) |
 | Other bots that push bots, melee hits, shots of abilities | – | Left out | – | No setting. (123 with pushes, 13 with melee hits, 10 with shots) |
 | Jumps, `JumpFrequency` | `JumpTimer`, `JumpChance` | Close | Close | About as many jumps, but at other moments. An Aimbeast bot has either jumps in the air or a jetpack. Several jumps in a row are not built for KovaaKs. (111) |
 | Jetpack, flight up and down, also along a slope | Jetpack, flight up and down | Close | Close | A jetpack is on and off for as long on average, but at other times (211, with pushed targets). In flight, an Aimbeast bot turns around before it reaches the floor or the ceiling. |
@@ -169,7 +169,7 @@ Notes about invisible walls, walls that only stop shots, and round shapes are in
 ## What is searched, and why
 
 Most settings are calculated. For some movements, no formula gives a good result, because the two games work in
-different ways and many settings act on each other. There, aimport tries many settings, works out how the bot moves with
+different ways and many settings act on each other. There, AimPort tries many settings, works out how the bot moves with
 each of them, and keeps those that come closest to the original. Three kinds of search do this.
 
 **A genetic search.** It keeps a group of candidates, each with its own settings. A new candidate is mixed from one of
@@ -189,13 +189,13 @@ random numbers, so the same scenario gives the same result. Three parts use it:
   inward they push.
 
 **A fixed list of tries.** This is used for turns at walls, for bots that walls throw back, and for pushes to the side.
-aimport plays every combination from a list of wall ranges, speeds and amounts of control in the air. It compares how
+AimPort plays every combination from a list of wall ranges, speeds and amounts of control in the air. It compares how
 long the bot goes each way and where it is. The best ones are played again with other random numbers, and then once more
 in the whole map as the player sees it: how often the bot turns, and how far and how fast it moves across the view. This
 is not a genetic search, because nothing is mixed.
 
 **A search in small steps.** This is used for targets that fly at the player. Aimbeast bots can grow, so the target
-grows instead. aimport changes one size or time after the other in smaller and smaller steps, until the target looks about
+grows instead. AimPort changes one size or time after the other in smaller and smaller steps, until the target looks about
 as large as the original at each moment. This is not a genetic search either.
 
 If a search finds nothing better, the settings from the formula stay. A bot then keeps its usual wall range or does not

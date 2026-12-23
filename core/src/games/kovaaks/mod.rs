@@ -58,7 +58,7 @@ const STEEPEST_SLOPE: f64 = 44.765;
 const OUT_OF_REACH: f64 = 100_000.0;
 
 /// Reason for the challenge mode, which KovaaKs stores and other games may not.
-const CHALLENGE: &str = "aimport treats every scenario as a challenge with a time limit";
+const CHALLENGE: &str = "AimPort treats every scenario as a challenge with a time limit";
 
 /// The game KovaaKs.
 pub struct Kovaaks;

@@ -1,6 +1,6 @@
 # Weapon details: findings for later
 
-Research of 2026-12-20 for a part of the weapons. Since 2026-12-21, aimport converts it from KovaaKs to Aimbeast except
+Research of 2026-12-20 for a part of the weapons. Since 2026-12-21, AimPort converts it from KovaaKs to Aimbeast except
 for second weapons (`porting-followup.md`, C-058). Only about 25 of 1,887 scenarios play differently without it. "Read" means read in the decompiled
 code, "recorded" means calculated by the game's own code.
 
@@ -44,7 +44,7 @@ code, "recorded" means calculated by the game's own code.
     500 × tan(angle).
   - The first point is always the crosshair. A ring therefore needs a bullet in the middle, which must come first.
   - `BulletsPerShot` multiplies the bullets of a weapon that is not automatic, so it must be 1.
-- **Ammunition:** every bullet takes one round. `AmmoCount` and the refills must be shots × bullets. aimport does not
+- **Ammunition:** every bullet takes one round. `AmmoCount` and the refills must be shots × bullets. AimPort does not
   do that yet, so this is an error in weapons that shoot several bullets from a magazine.
 - **`"PREDICTIVE"`:** the points are places of the view. Shot k turns it by (point k − point k−1) × 0.025° × scale,
   with X to the right and **Y downwards**.

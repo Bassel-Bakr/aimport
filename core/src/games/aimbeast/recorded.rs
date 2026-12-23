@@ -1,8 +1,8 @@
-//! Compares aimport with tables that were recorded from Aimbeast's bytecode
+//! Compares AimPort with tables that were recorded from Aimbeast's bytecode
 //! (docs/porting-followup.md, C-028). They are in `core/tests/recorded/aimbeast`. The header of a
 //! table says whether it comes from the installed game or from an older export.
 //!
-//! Each row becomes a file with its settings. Tests compare what aimport reads from that, or what
+//! Each row becomes a file with its settings. Tests compare what AimPort reads from that, or what
 //! it writes, with what the game does.
 
 use super::bots::read::{Entry, ReadBots, Rules, read_all};

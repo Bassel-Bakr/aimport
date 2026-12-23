@@ -99,7 +99,7 @@ fn pick(weights: &[f64], dice: f64) -> usize {
     weights.len()
 }
 
-/// A bot turns around for the time of the other direction. If aimport does not say that the game
+/// A bot turns around for the time of the other direction. If AimPort does not say that the game
 /// takes the directions by chance, it always does.
 #[test]
 fn directions_follow_each_other() {
@@ -168,7 +168,7 @@ fn first_directions_are_the_same() {
 }
 
 /// Tells whether a row says what follows one of the two directions. The first one is random, and
-/// aimport reports what differs after a change of the movement profile.
+/// AimPort reports what differs after a change of the movement profile.
 fn has_rule(row: &Row) -> bool {
     row.text("direction before") != "None" && !row.is_on("has to change after a swap")
 }
@@ -294,7 +294,7 @@ fn bots_keep_the_same_distance() {
 }
 
 /// A bot changes its directions at the same times. The cooldown only postpones a change if another
-/// one was just before it, which aimport reports.
+/// one was just before it, which AimPort reports.
 #[test]
 fn bots_turn_at_the_same_times() {
     Table::read("aimbeast/pauses").check(&[], 20, |row| {
@@ -410,7 +410,7 @@ fn turns(swing: Option<Swing>) -> Vec<f64> {
         .collect()
 }
 
-/// A slow-down takes the same speed away for the same time, and the last one counts. aimport
+/// A slow-down takes the same speed away for the same time, and the last one counts. AimPort
 /// reports what differs for bots that crouch.
 #[test]
 fn slow_downs_are_the_same() {
@@ -446,7 +446,7 @@ fn slow_downs_are_the_same() {
     });
 }
 
-/// A hit that slows a bot down, as aimport reads it.
+/// A hit that slows a bot down, as AimPort reads it.
 struct SlowHit {
     /// When it happens.
     time: f64,
@@ -728,7 +728,7 @@ fn jetpacks_are_as_strong() {
     });
 }
 
-/// A jetpack is on for the same part of its time. aimport reports that it does not jump first.
+/// A jetpack is on for the same part of its time. AimPort reports that it does not jump first.
 #[test]
 fn jetpacks_are_on_as_long() {
     Table::read("aimbeast/jetpack_times").check(&[], 20, |row| {
@@ -769,7 +769,7 @@ fn burns(interval: f64, duration: f64, answers: impl Iterator<Item = bool>) -> V
     found
 }
 
-/// Returns for how much of its time aimport lets a jetpack be on that starts and stops by chances.
+/// Returns for how much of its time AimPort lets a jetpack be on that starts and stops by chances.
 fn jetpack_share(interval: f64, duration: f64, [starts, stops]: [f64; 2]) -> f64 {
     let mut records = vec![
         ("Fly System", text("JETPACK")),

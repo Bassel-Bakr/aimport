@@ -32,7 +32,7 @@ pub(super) struct Slots {
 pub(super) fn fill(bots: &Bots, names: &[String], sections: &mut Sections) -> Slots {
     let mut slots = Slots::default();
     if bots.count > MOST_SLOTS {
-        slots.reasons.push("aimport writes at most 1000 bots");
+        slots.reasons.push("AimPort writes at most 1000 bots");
     }
     let count = bots.count.clamp(0, MOST_SLOTS) as usize;
     let differ = names.iter().any(|name| *name != names[0]);

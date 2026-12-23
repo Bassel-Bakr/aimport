@@ -331,7 +331,7 @@ threshold.
 minus the recovery in the pause between two shots without one frame. From 95% of `MaxSpeed` on, the
 moving numbers count alone. In a circle, up is `r*sin(theta)` and sideways `r*cos(theta)`.
 
-The spread only grows if a shot adds more than the recovery of the whole pause. aimport takes 240 frames
+The spread only grows if a shot adds more than the recovery of the whole pause. AimPort takes 240 frames
 a second for that one frame, which matters for 4 installed scenarios. A player who crouches keeps the
 spread of standing, which the report says in 450.
 
@@ -1210,7 +1210,7 @@ like a wall **[confirmed]**. `Clip` lets shots pass, and `WeaponClip` stops only
 (`DefaultEngine.ini` L184-218) **[confirmed]**. The table that links the names to the profiles is not
 extracted, so the profiles of `Default` and `FullClip` are **[inferred]**.
 
-**Aimbeast.** Every visible block of the editor that aimport writes is solid. An image block may be
+**Aimbeast.** Every visible block of the editor that AimPort writes is solid. An image block may be
 visible without stopping anything, but this was never tried in the game **[unresolved]**, and the editor only offers it to
 verified users. A block of a container that is visible is solid too: only hiding it can take its collision away
 **[read in the code]**.
@@ -1228,7 +1228,7 @@ have solid blocks that somebody can get to, and 13 lack some blocks. VT Controls
 its floor and ceiling again, which were 69% of the view. In Frog Simulator, the player stands on leaves
 of 4 cm, so the eyes are 4 cm higher. 24 scenarios still lack blocks with more than 32 corners. In
 Vertical Smoothing 60 and 120 Altered, the tube is missing, because the middle of the bot is inside its
-wall by the size of the hole that aimport uses **[unresolved]**.
+wall by the size of the hole that AimPort uses **[unresolved]**.
 
 The water of Fisher Simulator is at its true height since long thin brushes keep their sides (C-026). It
 is left out, because it would stop shots.
@@ -1240,13 +1240,13 @@ Everything before it, such as `prefab` sections, is ignored. The start of a line
 so `entity //center` is an entity and `//entity` is nothing. A line that is less deep ends a block. Blank
 lines have no effect.
 
-**Conversion.** aimport reads maps in the same way. Before, seven scenarios had blocks or spawn points
+**Conversion.** AimPort reads maps in the same way. Before, seven scenarios had blocks or spawn points
 that the game does not have.
 
 ## C-026: Long thin brushes, and maps without blocks
 
 The corners of a brush may miss the plane of their side a little. In 8481 brushes of 274 installed Reflex
-maps, they do so by at most 0.712 cm. aimport allows 1 cm. Before, the limit grew with the length, so
+maps, they do so by at most 0.712 cm. AimPort allows 1 cm. Before, the limit grew with the length, so
 long walls up to 64 cm thick became flat.
 
 A map with nothing solid gets a plain floor, because a player of Aimbeast who falls needs something to
@@ -1270,8 +1270,8 @@ the jump key (C-010, C-011), the own time of a profile (C-013), reactions to hit
 body appears (C-018), the slow-down after a hit (C-017), who scores (C-020), crouching (C-022), damage,
 projectiles, and the choice of a spawn point.
 
-The tables are in `core/tests/recorded`, and the tests compare aimport's own functions with them. Two are
-left out: pushes that lift a body off the ground, for which aimport has no rule, and what a projectile
+The tables are in `core/tests/recorded`, and the tests compare AimPort's own functions with them. Two are
+left out: pushes that lift a body off the ground, for which AimPort has no rule, and what a projectile
 does when it touches something (C-029). A test that only runs on demand compares the installed program
 with the `sha256` in the tables, so that an update of the game does not go unnoticed.
 
@@ -1338,7 +1338,7 @@ Pause Chance`, its times, and `FlyPauseSwap`. The ones for left, right, ahead an
 those for flights in the `.bot`.
 
 **Pauses [confirmed].** A pause comes after the time of a direction and before the next one. A chance of
-1 always pauses, and the first direction has no pause before it. aimport writes these keys since it no
+1 always pauses, and the first direction has no pause before it. AimPort writes these keys since it no
 longer uses the cooldown, which changed 307 scenarios. No installed `.lmp` has them, but the class `LMP`
 of the installed game (2026-12-06) has all six as floats, and `LoadMovementProfile` copies them from
 every file, whatever its `GameVersion` is (`AB_M_BOT.txt` L6440-6450). The class of 2026-10-11 lacks
@@ -1348,11 +1348,11 @@ class of weapons, but no installed `.weap` has them. None of this was seen in th
 **Directions [confirmed].** The next direction is only certain with both `ForcedLR?` (or `ForcedFB?`) and
 `AvoidRepeatingDodgeDirections`. With the second one alone, a bot goes nowhere half of the time and then
 takes either side. 38 of 116 installed `.lmp` files lack it, and the game then has it off, because the
-installed class has no default value for it. aimport had taken it as on.
+installed class has no default value for it. AimPort had taken it as on.
 
 **Flying [confirmed for version 1.8].** Without `FlySpeedScaledAccelerationDeceleration`, the
-acceleration up and down is `setting * speed / 500`. With it, the setting is in cm/s^2. aimport switches
-it on. A bot that turns around first slows down with its own deceleration, so without a pause, aimport
+acceleration up and down is `setting * speed / 500`. With it, the setting is in cm/s^2. AimPort switches
+it on. A bot that turns around first slows down with its own deceleration, so without a pause, AimPort
 writes the acceleration of the next direction there. That this is the same movement as in KovaaKs follows
 from how Unreal moves bodies **[inferred]**. 166 bots of installed scenarios fly.
 
@@ -1364,7 +1364,7 @@ assumptions about parts which are not exported: the spawner passes the same prof
 `ClearLatentActions` of a plugin also stops the end of the slow-down **[inferred]**.
 
 **Recoil [confirmed].** The strength 1 is 1 degree. `RecoilSpeed` only changes how fast the view gets
-there. So aimport no longer calls it an estimate.
+there. So AimPort no longer calls it an estimate.
 
 **Jumps.** `InAirJumpTimer` counts from `GameVersion` 2.2 on, for tries after a jump.
 
@@ -1375,7 +1375,7 @@ says. The trainer, the score and projectiles have to be exported again to check 
 **Health after a hit [confirmed].** An Aimbeast bot gains no health for 0.25 s after a hit
 (`AB_M_BOT.txt` L1940-1946, L2531-2532). In KovaaKs, health comes every 0.1 s, and a hit only stops that
 if `HealthRegenDelay` is above 0. The steps then start again after the delay, which costs half a step
-more on average. aimport writes the same steps of 0.1 s, and reports the difference for bots that gain
+more on average. AimPort writes the same steps of 0.1 s, and reports the difference for bots that gain
 health and survive a hit, in 84 scenarios. A bot from Aimbeast gets a delay of 0.2 s, which costs as
 much.
 
@@ -2510,7 +2510,7 @@ its body for a waypoint, and only reaches it with the point below. One that walk
 waypoint on the ground. A bot that flies and whose point below lies as far below its middle as its reach, such as an
 upright cylinder twice as high as it is wide, never reaches a waypoint at its own height, and circles it.
 
-**Curves at waypoints.** aimport plays a round of the path step by step, in frames of 1/240 s, with the rules above and
+**Curves at waypoints.** AimPort plays a round of the path step by step, in frames of 1/240 s, with the rules above and
 the movement of the bot: its key adds its acceleration to its speed, up to its highest speed, and its friction on the
 ground turns its speed toward the key while it walks [inferred, as in the Unreal Engine]. One that flies moves along
 where it faces, up and down too [inferred for one without `FlightObeysPitch`]. One that walks stays at the height of its
@@ -2646,7 +2646,7 @@ aims to the inside of its bend, from 0 to half of the turn there. Its cost is th
 check at 60, 144 and 240 frames a second, or a large one if the bot misses a gate. Untuned gates are the first try,
 so the search never makes a track worse.
 
-**Limits.** How many launch pads Aimbeast handles in a map is not known. aimport gives the zones of a map at most 96
+**Limits.** How many launch pads Aimbeast handles in a map is not known. AimPort gives the zones of a map at most 96
 (C-041), which is its own choice. A track of World Map with pads every 40 cm needs about 2,700 of them in its middle row.
 Every pad throws whoever touches it, which the rule above keeps away from the track.
 
@@ -2756,7 +2756,7 @@ movement profile ends, its `CooldownTime` starts.
 - With `RandomizeDodgeProfiles` alone, the cooldown does not count. In a fixed order, a profile with one is skipped.
 - With a single profile, nothing changes.
 
-**Conversion.** Aimbeast has no cooldown. aimport plays 20,000 changes with fixed dice and gives each profile the weight
+**Conversion.** Aimbeast has no cooldown. AimPort plays 20,000 changes with fixed dice and gives each profile the weight
 with which it comes as often as there. If each profile always follows the same other one, the bot takes them in order
 instead, and nothing is lost. A fixed order keeps its order and a reason in the report.
 
@@ -2960,10 +2960,10 @@ Windowmaker cannot walk at all.
   button is released. This differs for weapons with more time between two shots than a turn takes, if the player holds
   the button, and the report says so.
 - The view goes back in a fixed time instead of at a fixed speed.
-- aimport reads places and patterns back from Aimbeast files, but does not write them for KovaaKs [later]. The report
+- AimPort reads places and patterns back from Aimbeast files, but does not write them for KovaaKs [later]. The report
   says so.
 
-**Tests.** `bullet_places.tsv` and `recoil_patterns.tsv` were recorded from the game's own code. The places that aimport
+**Tests.** `bullet_places.tsv` and `recoil_patterns.tsv` were recorded from the game's own code. The places that AimPort
 reads agree in all 40 rows without aiming and crouching, and the turns in all 16 rows in which a turn ends before the
 next shot and the view does not go back in between.
 
@@ -2988,7 +2988,7 @@ the player and a bot that shoots. The player of "eth Triflick Speed" is invincib
 
 ## C-060: The other objects of KovaaKs maps
 
-**What was left out (2026-12-21).** 72 scenarios had objects that aimport did not know: 5 meshes of brushes that go
+**What was left out (2026-12-21).** 72 scenarios had objects that AimPort did not know: 5 meshes of brushes that go
 around a corner, 27 kinds of props that stop something, and 5 kinds of objects that do nothing. 21 Flow Fix scenarios had
 931 brushes with their own mesh that is not flat and has more than 32 corners.
 
@@ -2996,7 +2996,7 @@ around a corner, 27 kinds of props that stop something, and 5 kinds of objects t
 `KMC/Props/*/SM_*` in its package), with the pivot where the brush or the prop is placed. A brush is measured in
 metres, and a prop with the scale 1 is as large as its mesh. That fits the maps: the strut of 32 cm with the scale 41
 is a floor of 1,312 cm. Which mesh belongs to which prop is in two tables of the game, `KovaakMapCreatorPropTable` and
-`AnimeMapCreatorPropTable`. They have 207 props, and aimport knows the shape of all of them.
+`AnimeMapCreatorPropTable`. They have 207 props, and AimPort knows the shape of all of them.
 
 | Object | Built from |
 |---|---|
@@ -3053,7 +3053,7 @@ there is nothing to build.
 
 **Limits.**
 - Decoration has no colours, textures and pictures in Aimbeast. The game has image planes, but its editor only shows
-  them to verified users, so aimport does not write them (docs/aimbeast-sgo-format.md, section 9.8).
+  them to verified users, so AimPort does not write them (docs/aimbeast-sgo-format.md, section 9.8).
 - Round and sloped things have steps. Most of the slanted ring of an `Arch` and the ends of leaves are missing.
 - Aimbeast has nothing that is visible without being solid. So bots and a walking player cannot pass through decoration as
   they do in KovaaKs, and shots that miss end at it.
@@ -3126,7 +3126,7 @@ collides is the capsule of the bot, not its target, which can hang above it.
 **KovaaKs [read in the code].** It has no such rule. It tries a spawn again later if a trace hits something, which are
 probably other characters and not walls [inferred].
 
-**Conversion.** aimport knows the map, so it applies the rule itself, once for each spawn point and each bot:
+**Conversion.** AimPort knows the map, so it applies the rule itself, once for each spawn point and each bot:
 - The capsule of the bot stands on the ground below the point, or has its middle at the point for a bot with
   `SpawnInAir?`. Its size is the one of the bot. A block touches it if it reaches more than 1 cm into it.
 - `DO NOT SPAWN` drops the spawn points where a block touches it.
@@ -3215,7 +3215,7 @@ lost.
 **Aimbeast [read in the code].** The same event with `ON HIT` draws a new speed at each hit. Nothing limits how often.
 
 **KovaaKs.** Sprints with `AIDamageReaction` seem made for this, and 4 installed scenarios use them [confirmed in the
-files]. What they do was not read in the code, so aimport does not build on them [later].
+files]. What they do was not read in the code, so AimPort does not build on them [later].
 
 **Conversion.** As in C-066: the bot always has its speed times the mean power. All five bots with this event cannot die and
 live for 15 s, so a player who tracks them hits them soon, and from then on that is their mean speed.
@@ -3339,7 +3339,7 @@ apart from those of the conversion. Next to that is how far two sets of runs of 
 All 1,888 scenarios take 40 s.
 
 **What it does not play.** Turns at walls, bounces, jetpacks, dashes, pushes, paths, and the player. It takes the readers of
-aimport for both games, so it cannot see a setting that both leave out.
+AimPort for both games, so it cannot see a setting that both leave out.
 
 **Found on 2026-12-22.** 335 of 1,167 scenarios with bots that move differed by more than chance, 60 of them with bots that
 have nothing of the list above. Two mistakes were behind them, which are fixed: tilted spawn points (C-073) and bots

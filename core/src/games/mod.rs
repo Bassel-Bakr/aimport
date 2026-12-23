@@ -1,4 +1,4 @@
-//! The aim trainers that aimport knows. A new one needs its own module here
+//! The aim trainers that AimPort knows. A new one needs its own module here
 //! and one line in [`GAMES`].
 
 use std::error::Error;
@@ -25,7 +25,7 @@ pub type FindFile<'a> = &'a dyn Fn(&FileName) -> Option<Vec<u8>>;
 /// A scenario that is played. It only has to wait if somebody plays it.
 pub type Playing<'a> = Later<'a, Result<Scene, Box<dyn Error>>>;
 
-/// An aim trainer, and what aimport can do with its files.
+/// An aim trainer, and what AimPort can do with its files.
 pub trait Game: Sync {
     /// Returns the name of the game.
     fn name(&self) -> &'static str;

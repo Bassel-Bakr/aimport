@@ -576,7 +576,7 @@ impl Source<'_> {
             bots = bots.caveat(ALL_AT_ONCE);
         }
         if names.len() > MOST_BOTS {
-            bots = bots.caveat("aimport reads at most 1000 bots");
+            bots = bots.caveat("AimPort reads at most 1000 bots");
         }
         if is_delayed && self.spawns_at_once() {
             bots = bots.caveat("Aimbeast ignores the spawn delay if bots spawn instantly");

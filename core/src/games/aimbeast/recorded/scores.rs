@@ -134,11 +134,11 @@ fn hits_and_kills_give_the_same_points() {
     ];
     let known = [
         Known {
-            reason: "aimport gives no points below 0. No known file has them",
+            reason: "AimPort gives no points below 0. No known file has them",
             has: |row| !row.is_on("DivideByLifetime") && points(row) < -0.5,
         },
         Known {
-            reason: "aimport rounds the points before the factor of the bot. It changes no known file",
+            reason: "AimPort rounds the points before the factor of the bot. It changes no known file",
             has: |row| {
                 let [value, factor] = value_and_factor(row);
                 let is_counted = !row.is_on("DivideByLifetime") && value > 0.0;

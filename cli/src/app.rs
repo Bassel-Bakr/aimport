@@ -81,7 +81,7 @@ pub fn run(options: Options) -> Result<String, String> {
     server::serve(
         server::listen(options.port, PORT)?,
         |address| {
-            println!("aimport {version} runs at {address}\nClose this window to stop it.");
+            println!("AimPort {version} runs at {address}\nClose this window to stop it.");
             if !options.is_quiet {
                 open(address);
             }

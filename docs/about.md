@@ -1,13 +1,13 @@
-# About aimport
+# About AimPort
 
-aimport converts scenarios between two aim trainers, KovaaKs and Aimbeast, in both directions. It shows the original and
+AimPort converts scenarios between two aim trainers, KovaaKs and Aimbeast, in both directions. It shows the original and
 the conversion next to each other in 3D, lets you play both, and lists what the conversion lost.
 
 I am not a scenario creator. All I wanted was to play some scenarios in the other aim trainer. The scenarios belong to
-the people who made them, so please ask them before you share a conversion. aimport is not made or approved by the
+the people who made them, so please ask them before you share a conversion. AimPort is not made or approved by the
 developers of either game.
 
-aimport is free and open source under the MIT license. That covers aimport only, not the games and not the scenarios.
+AimPort is free and open source under the MIT license. That covers AimPort only, not the games and not the scenarios.
 
 ## What to expect
 
@@ -16,9 +16,9 @@ A setting is converted in one of four ways. The page "Features" says which one, 
 - **Same.** Both games have the setting, and it is assumed to do the same in both.
 - **Close.** The other game has nothing that does exactly the same, so something similar takes its place. The page says
   what.
-- **Searched.** Something similar as well, but no formula gives good settings for it. aimport then tries many settings,
+- **Searched.** Something similar as well, but no formula gives good settings for it. AimPort then tries many settings,
   works out how the bot moves with each of them, and keeps those that come closest to the original.
-- **Left out.** The other game has nothing for it, or aimport cannot do it yet. The report of each conversion says so.
+- **Left out.** The other game has nothing for it, or AimPort cannot do it yet. The report of each conversion says so.
 
 For 82% of 1,888 KovaaKs scenarios, nothing that affects how they play is left out. For Aimbeast it is 90%, but of only 42
 scenarios. Neither number means that a conversion plays the same: almost all of them have something that is only close.
@@ -38,8 +38,8 @@ AI wrote nearly all of the code, the tests and the documentation: Claude by Anth
 for research.
 
 I decompiled both games to find out exactly how they play a scenario. I needed that for two things: to get a conversion as
-close as possible to the original scenario, and to simulate scenarios, so that aimport can show, play and compare them. AI
-read the decompiled code and wrote down the rules that aimport follows. aimport itself is written from scratch and has no
+close as possible to the original scenario, and to simulate scenarios, so that AimPort can show, play and compare them. AI
+read the decompiled code and wrote down the rules that AimPort follows. AimPort itself is written from scratch and has no
 code of the games, only numbers that were read from them, such as the sizes of props.
 
 My part was to decide what to build and in which order, to play conversions in the games and say what was wrong, and to
@@ -53,9 +53,9 @@ suggest ways around things that the other game cannot do.
 | Such a track cannot cross itself, or come close to itself | move parts of it a little farther away | up to four layers in depth. In World Map a layer makes the bot look about 2% smaller |
 | The bot drifts outward in curves of the track | use the genetic search for this too | it tunes how early and how far inward the launch pads push |
 | Bots of KovaaKs do not turn on the spot at a waypoint | look at their turn rate | the track follows the curve that the bot really takes |
-| Some bots disappeared at the wrong time | remember that creators use negative health as a timer | aimport reads it as the time that the bot lives |
+| Some bots disappeared at the wrong time | remember that creators use negative health as a timer | AimPort reads it as the time that the bot lives |
 | Some bots start to move at the first hit | take that first hit into account | bots wait for it, and set off to the right side then |
-| Settings of Aimbeast bots switch each other on and off | keep a graph of what depends on what | it showed switches that aimport had ignored |
+| Settings of Aimbeast bots switch each other on and off | keep a graph of what depends on what | it showed switches that AimPort had ignored |
 | Two runs of a simulation were hard to compare | use fixed seeds | both versions get the same seed, which can be changed on the page |
 | Numbers do not show how a conversion feels | show the simulation in 3D, and make it playable | the two pictures on this page |
 
@@ -65,7 +65,7 @@ VT AngleStrafe scenarios.
 
 ## How it is tested
 
-- More than 700 automatic tests check single rules. Many compare aimport with values that were recorded from functions of
+- More than 700 automatic tests check single rules. Many compare AimPort with values that were recorded from functions of
   the games.
 - All installed scenarios are converted before a change is accepted, and every difference to the version before is looked at.
 - The original and the conversion are played in a simulation, and their speeds, turns, distances and jumps are compared.
