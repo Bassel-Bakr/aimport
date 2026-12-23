@@ -4,7 +4,10 @@
   "private": true,
   "packageManager": "bun@1.5.0",
   "scripts": {
+    "help": "bun help.ts",
+    "prebuild": "bun help.ts",
     "build": "ng build",
+    "prewatch": "bun help.ts",
     "watch": "ng build --watch --configuration development"
   },
   "dependencies": {

@@ -3,13 +3,13 @@
 
 use std::error::Error;
 
-use super::{FindFile, Game, NewScenario, Search};
+use super::{FindFile, Game, NewScenario, Playing, Search};
 use crate::convert::Effort;
 use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};
 use crate::report::Report;
-use crate::scene::{Scene, Show};
+use crate::scene::Show;
 
 use format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
 use schema::{CLASSES, Class, SCENARIO};
@@ -159,15 +159,17 @@ impl Game for Aimbeast {
     }
 
     /// Plays a scenario in which bots turn around at walls that are close to them.
-    fn play(
-        &self,
-        file: &[u8],
-        name: &str,
-        find_file: FindFile,
-        show: Show,
-    ) -> Result<Scene, Box<dyn Error>> {
-        let (scenario, _) = self.read(file, name, find_file)?;
-        Ok(movement::play(&scenario, find_file, show))
+    fn play<'a>(
+        &'a self,
+        file: &'a [u8],
+        name: &'a str,
+        find_file: FindFile<'a>,
+        show: Show<'a>,
+    ) -> Playing<'a> {
+        Box::pin(async move {
+            let (scenario, _) = self.read(file, name, find_file)?;
+            Ok(movement::play(&scenario, find_file, show).await)
+        })
     }
 
     /// Changes the records of the file and of the ones that it names, which all get new names.

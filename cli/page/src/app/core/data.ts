@@ -220,6 +220,20 @@ export interface Plan {
   changes: Change[];
 }
 
+/** Something that the page sends. */
+export interface Post {
+  /** The content, if there is any. */
+  content?: string | ArrayBuffer;
+}
+
+/** What came back. */
+export interface Answer {
+  /** The data. */
+  data: unknown;
+  /** A file to download. Only the browser version has any. */
+  file?: Uint8Array<ArrayBuffer>;
+}
+
 /** What came of writing files. */
 export interface Outcome {
   /** Files that were written. */

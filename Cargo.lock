@@ -28,6 +28,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aimport-web"
+version = "0.1.0-beta.1"
+dependencies = [
+ "aimport-core",
+ "flate2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "anstream"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

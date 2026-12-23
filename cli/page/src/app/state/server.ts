@@ -1,8 +1,10 @@
-// Talks with the server.
+// Asks the program, or the converter in the browser.
 
 import { Service } from '@angular/core';
 
-import type { Begin, Line, Moment, Outcome, Pair, Plan } from '../core/data';
+import type { Begin, Line, Moment, Outcome, Pair, Plan, Post } from '../core/data';
+import { type Download, save } from '../core/download';
+import { ask } from './link';
 
 const TIME = 60;
 
@@ -20,18 +22,23 @@ export interface Wish {
 @Service()
 export class Server {
   /** Asks for something. */
-  private async ask<T>(path: string, options?: RequestInit): Promise<T> {
-    const answer = await fetch(path, options);
-    const data: T & { error?: string } = await answer.json();
+  private async ask<T>(path: string, post?: Post): Promise<T> {
+    const answer = await ask(path, post);
+    const data = answer.data as T & { error?: string };
     if (data.error) throw new Error(data.error);
+    const { name } = data as Partial<Download>;
+    if (answer.file && name) save(name, answer.file);
     return data;
   }
 
-  /** Sends something. The header tells the server that it comes from the page. */
+  /** Sends something. */
   private send<T>(path: string, content?: object): Promise<T> {
-    const headers = { 'X-Aimport': '1' };
-    const body = content && JSON.stringify(content);
-    return this.ask(path, { method: 'POST', headers, body });
+    return this.ask(path, { content: content && JSON.stringify(content) });
+  }
+
+  /** Opens a file, and lists all scenarios then. */
+  async open(file: File): Promise<Line[]> {
+    return this.ask(`/api/open?name=${file.name}`, { content: await file.arrayBuffer() });
   }
 
   /** Lists all scenarios. */
@@ -58,6 +65,16 @@ export class Server {
   /** Installs the conversion of a scenario. */
   install(id: number, replaces: boolean): Promise<Outcome> {
     return this.send(`/api/install?id=${id}&replace=${Number(replaces)}`);
+  }
+
+  /** Has the browser save the conversion of a scenario. */
+  download(id: number): Promise<Download> {
+    return this.send(`/api/install?id=${id}`);
+  }
+
+  /** Has the browser save a copy, and its conversion if wanted. */
+  downloadCopy(id: number, plan: Plan, hasBoth: boolean): Promise<Download> {
+    return this.send(`/api/save?id=${id}&both=${Number(hasBoth)}`, plan);
   }
 
   /** Saves a copy, and its conversion if wanted. */

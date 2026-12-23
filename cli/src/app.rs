@@ -12,26 +12,19 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, PoisonError, RwLock};
 
-use aimport_core::convert::{Conversion, Effort};
-use aimport_core::games::{FileName, FindFile, GAMES, Game, NewScenario};
-use aimport_core::report::Report;
-use aimport_core::scene::{Scene, Show, Wish};
+use aimport_core::desk::{self, Built, Choice, Old, Pair, Plan};
+use aimport_core::games::Game;
+use aimport_core::scene::Wish;
+use aimport_core::session::{Start, finish};
 use serde::Serialize;
 
 use crate::game_file::GameFile;
 use crate::library::Library;
-use building::Plan;
 use catalog::Found;
 use install::Outcome;
 use runs::Runs;
 use server::{Answer, Request};
 use steam::Steam;
-
-/// Shortest and longest time in seconds for which a scenario is played.
-const TIMES: [f64; 2] = [1.0, 120.0];
-
-/// Shortest time in seconds after which bots can die.
-const SHORTEST_LIFE: f64 = 0.05;
 
 /// The port that the page usually has.
 const PORT: u16 = 4747;
@@ -68,37 +61,6 @@ struct Line {
     game: &'static str,
     /// Whether it is from the workshop.
     is_shared: bool,
-}
-
-/// A scenario and its conversion.
-#[derive(Serialize)]
-struct Pair {
-    /// The names of both games.
-    games: [&'static str; 2],
-    /// The names of both scenarios.
-    names: [String; 2],
-    /// Both, after they have been played.
-    scenes: [Scene; 2],
-    /// What the conversion lost.
-    report: String,
-}
-
-/// A scenario that is only in memory.
-struct Fresh {
-    /// Its game.
-    game: &'static dyn Game,
-    /// Its name.
-    name: String,
-    /// Its files.
-    files: NewScenario,
-}
-
-/// A conversion that is only in memory.
-struct Converted {
-    /// The new scenario.
-    fresh: Fresh,
-    /// What was lost.
-    report: Report,
 }
 
 /// Runs the app until the user stops it.
@@ -194,128 +156,60 @@ impl App {
         found.ok_or_else(|| "there is no such scenario".to_owned())
     }
 
+    /// Does something with the scenario that a request is about.
+    fn with<T>(
+        &self,
+        request: &Request,
+        work: impl FnOnce(&Old) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let found = self.found(request)?;
+        let file = GameFile::load(&found.path)?;
+        let library = Library::new(found.game, &found.path, None);
+        work(&Old {
+            game: found.game,
+            name: &found.name,
+            content: &file.content,
+            find: &|wanted| library.find(wanted),
+            installed: &|game, wanted| self.library(game).find(wanted),
+        })
+    }
+
     /// Converts a scenario and plays both versions.
     fn play(&self, request: &Request) -> Result<Pair, String> {
-        let found = self.found(request)?;
-        let wish = wish_of(request);
-        let file = GameFile::load(&found.path)?;
-        let source = play_old(&found, &file, Show::Watch(wish))?;
-        let Converted { fresh, report } = convert(&found, &file)?;
-        let target = self.play_new(&fresh, Show::Watch(wish))?;
-        Ok(Pair {
-            games: [found.game.name(), fresh.game.name()],
-            names: [found.name.clone(), fresh.name],
-            scenes: [source, target],
-            report: report.to_string(),
-        })
+        self.with(request, |old| old.pair(wish(request)))
+    }
+
+    /// Makes a copy of a scenario and its conversion, and plays both.
+    fn build(&self, request: &Request) -> Result<Built, String> {
+        let plan = Plan::read(&request.content)?;
+        self.with(request, |old| old.build(&plan, wish(request)))
     }
 
     /// Begins a run of a scenario or of its conversion. If the page changes a copy, that is the scenario.
-    fn start(self: &Arc<Self>, request: &Request) -> Result<runs::Start, String> {
+    fn start(self: &Arc<Self>, request: &Request) -> Result<Start, String> {
         self.found(request)?;
+        let choice = Choice::read(|name| request.number(name), &request.content)?;
         let (app, request) = (Arc::clone(self), request.clone());
-        let is_new = request.number("side") == Some(1.0);
         self.runs.start(move |talk| {
-            let found = app.found(&request)?;
-            let show = Show::Play {
-                seed: seed_of(&request),
-                talk,
-            };
-            if !request.content.is_empty() {
-                let (copy, _) = building::copy(&found, &Plan::read(&request)?)?;
-                let played = if is_new {
-                    app.translate(&copy)?.fresh
-                } else {
-                    copy
-                };
-                return app.play_new(&played, show).map(drop);
-            }
-            let file = GameFile::load(&found.path)?;
-            if is_new {
-                app.play_new(&convert(&found, &file)?.fresh, show)?;
-            } else {
-                play_old(&found, &file, show)?;
-            }
-            Ok(())
+            app.with(&request, |old| {
+                let run = finish(old.play(choice, talk));
+                run.ok_or("the run waits for nobody")?
+            })
         })
     }
 
-    /// Plays a new scenario. Its files may name others that come with the game.
-    fn play_new(&self, fresh: &Fresh, show: Show) -> Result<Scene, String> {
-        let library = self.library(fresh);
-        let find = |wanted: &FileName| fresh.part(wanted).or_else(|| library.find(wanted));
-        let scene = fresh
-            .game
-            .play(&fresh.files.content, &fresh.name, &find, show);
-        scene.map_err(|error| error.to_string())
-    }
-
-    /// Returns the folders with the files that a new scenario may name besides its own.
-    fn library(&self, fresh: &Fresh) -> Library {
-        let folder = install::scenario_folder(&self.steam, fresh.game);
-        Library::new(fresh.game, &folder.join(&fresh.name), None)
-    }
-
-    /// Converts a new scenario for the other game.
-    fn translate(&self, fresh: &Fresh) -> Result<Converted, String> {
-        let library = self.library(fresh);
-        let find = |wanted: &FileName| fresh.part(wanted).or_else(|| library.find(wanted));
-        translate(fresh.game, &fresh.name, &fresh.files.content, &find)
+    /// Returns the folders with the files that new scenarios of a game may name besides their own.
+    fn library(&self, game: &'static dyn Game) -> Library {
+        let folder = install::scenario_folder(&self.steam, game);
+        Library::new(game, &folder.join(game.name()), None)
     }
 
     /// Installs the conversion of a scenario.
     fn install(&self, request: &Request) -> Result<Outcome, String> {
-        let found = self.found(request)?;
-        let file = GameFile::load(&found.path)?;
-        let Fresh { game, name, files } = convert(&found, &file)?.fresh;
-        let files = install::places(&self.steam, game, &name, files)?;
+        let fresh = self.with(request, |old| old.convert())?.fresh;
+        let files = install::places(&self.steam, fresh)?;
         install::install(&self.steam, files, request.number("replace") == Some(1.0))
     }
-}
-
-impl Fresh {
-    /// Finds a file among its own ones.
-    fn part(&self, wanted: &FileName) -> Option<Vec<u8>> {
-        let mut parts = self.files.parts.iter();
-        let wanted = wanted.to_string();
-        let own = parts.find(|part| part.file_name().eq_ignore_ascii_case(&wanted));
-        own.map(|part| part.content.clone())
-    }
-}
-
-/// Converts a scenario that is on this computer for the other game.
-fn convert(found: &Found, file: &GameFile) -> Result<Converted, String> {
-    let library = Library::new(found.game, &found.path, None);
-    let find = |name: &FileName| library.find(name);
-    translate(found.game, &found.name, &file.content, &find)
-}
-
-/// Converts the content of a scenario for the other game.
-fn translate(
-    source: &'static dyn Game,
-    name: &str,
-    content: &[u8],
-    find: FindFile,
-) -> Result<Converted, String> {
-    let mut games = GAMES.iter().copied();
-    let target = games.find(|game| game.extension() != source.extension());
-    let target = target.ok_or("there is no other game")?;
-    let describe = |error: Box<dyn std::error::Error>| error.to_string();
-    let (scenario, report) = source.read(content, name, find).map_err(describe)?;
-    let name = format!(
-        "{}2{} {}",
-        source.short_name(),
-        target.short_name(),
-        name.trim()
-    );
-    let conversion = Conversion::new(scenario, report, target, &name, Effort::default());
-    let (files, report) = conversion.write().map_err(describe)?;
-    let fresh = Fresh {
-        game: target,
-        name,
-        files,
-    };
-    Ok(Converted { fresh, report })
 }
 
 /// Answers with what became of an installation.
@@ -327,30 +221,9 @@ fn tell(outcome: Result<Outcome, String>) -> Answer {
     }
 }
 
-/// Plays a scenario that is on this computer.
-fn play_old(found: &Found, file: &GameFile, show: Show) -> Result<Scene, String> {
-    let library = Library::new(found.game, &found.path, None);
-    let find = |name: &FileName| library.find(name);
-    let scene = found.game.play(&file.content, &found.name, &find, show);
-    scene.map_err(|error| error.to_string())
-}
-
 /// Returns how a scenario should be played for somebody who watches.
-fn wish_of(request: &Request) -> Wish {
-    let time = request.number("time").unwrap_or(TIMES[1] / 2.0);
-    let life = request.number("life").filter(|life| *life > 0.0);
-    Wish {
-        time: time.clamp(TIMES[0], TIMES[1]),
-        life: life.map(|life| life.max(SHORTEST_LIFE)),
-        seed: seed_of(request),
-    }
-}
-
-/// Returns the number from which all chance comes.
-fn seed_of(request: &Request) -> u64 {
-    request
-        .number("seed")
-        .map_or(1, |seed| seed.max(0.0) as u64)
+fn wish(request: &Request) -> Wish {
+    desk::wish(|name| request.number(name))
 }
 
 /// Returns the name of a file without its extension.

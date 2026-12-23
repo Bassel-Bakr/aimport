@@ -2,112 +2,25 @@
 
 use std::sync::{Arc, PoisonError};
 
-use aimport_core::draft::{Change, Order, Sheet};
-use aimport_core::games::FileName;
-use aimport_core::scene::Show;
-use serde::{Deserialize, Serialize};
+use aimport_core::desk::Plan;
 
+use super::App;
 use super::catalog::Found;
 use super::install::{self, Outcome};
 use super::server::Request;
-use super::{App, Converted, Fresh, Pair, wish_of};
-use crate::game_file::GameFile;
-use crate::library::Library;
-
-/// Most characters of the name of a copy. Its files have even longer ones.
-const LONGEST: usize = 100;
-
-/// What the page wants of a copy.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Plan {
-    /// The name of the copy.
-    name: String,
-    /// Its changes in their order.
-    changes: Vec<Change>,
-}
-
-/// A changed copy with its conversion.
-#[derive(Serialize)]
-pub struct Built {
-    /// Both, after they have been played.
-    #[serde(flatten)]
-    pair: Pair,
-    /// What somebody can change about the copy.
-    sheet: Sheet,
-}
-
-impl Plan {
-    /// Reads the content of a request.
-    pub fn read(request: &Request) -> Result<Self, String> {
-        serde_json::from_slice(&request.content).map_err(|error| error.to_string())
-    }
-}
-
-/// Makes the copy of a scenario, and says what else somebody can change about it.
-pub fn copy(found: &Found, plan: &Plan) -> Result<(Fresh, Sheet), String> {
-    let name = plan.name.trim();
-    let is_short = name.chars().count() <= LONGEST;
-    if !is_short || FileName::new(name, found.game.extension()).is_none() {
-        return Err("a file cannot have this name".to_owned());
-    }
-    if name.eq_ignore_ascii_case(found.name.trim()) {
-        return Err("the copy needs another name than the original".to_owned());
-    }
-    let file = GameFile::load(&found.path)?;
-    let library = Library::new(found.game, &found.path, None);
-    let order = Order {
-        name,
-        changes: &plan.changes,
-    };
-    let find = |name: &FileName| library.find(name);
-    let draft = found.game.edit(&file.content, &found.name, &find, order);
-    let draft = draft.map_err(|error| error.to_string())?;
-    let fresh = Fresh {
-        game: found.game,
-        name: name.to_owned(),
-        files: draft.files,
-    };
-    Ok((fresh, draft.sheet))
-}
 
 impl App {
-    /// Makes a copy and its conversion, and plays both.
-    pub(super) fn build(&self, request: &Request) -> Result<Built, String> {
-        let found = self.found(request)?;
-        let (copy, sheet) = copy(&found, &Plan::read(request)?)?;
-        let show = || Show::Watch(wish_of(request));
-        let source = self.play_new(&copy, show())?;
-        let Converted { fresh, report } = self.translate(&copy)?;
-        let target = self.play_new(&fresh, show())?;
-        let pair = Pair {
-            games: [copy.game.name(), fresh.game.name()],
-            names: [copy.name, fresh.name],
-            scenes: [source, target],
-            report: report.to_string(),
-        };
-        Ok(Built { pair, sheet })
-    }
-
     /// Puts a copy into the folders of its game, and its conversion into those of the other one if the page wants
     /// that too.
     pub(super) fn save(&self, request: &Request) -> Result<Outcome, String> {
-        let found = self.found(request)?;
-        let (copy, _) = copy(&found, &Plan::read(request)?)?;
-        let converted = request.number("both") == Some(1.0);
-        let converted = converted.then(|| self.translate(&copy)).transpose()?;
+        let plan = Plan::read(&request.content)?;
+        let has_both = request.number("both") == Some(1.0);
+        let new = self.with(request, |old| old.save(&plan, has_both))?;
         let mut files = Vec::new();
         let mut saved = Vec::new();
-        for fresh in [Some(copy), converted.map(|it| it.fresh)]
-            .into_iter()
-            .flatten()
-        {
-            let Fresh {
-                game,
-                name,
-                files: own,
-            } = fresh;
-            let places = install::places(&self.steam, game, &name, own)?;
+        for fresh in new {
+            let (name, game) = (fresh.name.clone(), fresh.game);
+            let places = install::places(&self.steam, fresh)?;
             saved.extend(places.first().map(|(path, _)| Found {
                 path: path.clone(),
                 name,

@@ -9,6 +9,7 @@ use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
 use crate::scene::{Scene, Show};
+use crate::session::Later;
 
 pub mod aimbeast;
 mod file_name;
@@ -20,6 +21,9 @@ pub use file_name::FileName;
 
 /// Finds the content of a file that a scenario needs, if it is there.
 pub type FindFile<'a> = &'a dyn Fn(&FileName) -> Option<Vec<u8>>;
+
+/// A scenario that is played. It only has to wait if somebody plays it.
+pub type Playing<'a> = Later<'a, Result<Scene, Box<dyn Error>>>;
 
 /// An aim trainer, and what aimport can do with its files.
 pub trait Game: Sync {
@@ -82,13 +86,13 @@ pub trait Game: Sync {
 
     /// Reads a scenario like [`Self::read`], and plays it by the rules of the game for somebody who watches or
     /// plays.
-    fn play(
-        &self,
-        file: &[u8],
-        name: &str,
-        find_file: FindFile,
-        show: Show,
-    ) -> Result<Scene, Box<dyn Error>>;
+    fn play<'a>(
+        &'a self,
+        file: &'a [u8],
+        name: &'a str,
+        find_file: FindFile<'a>,
+        show: Show<'a>,
+    ) -> Playing<'a>;
 
     /// Changes a copy of a scenario and of the files that it needs (docs/builder.md). What nobody changes stays as
     /// it is, also if the model has no place for it.

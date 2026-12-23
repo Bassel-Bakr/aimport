@@ -2,7 +2,7 @@
 
 `aimport app` opens a page in the browser that lists the installed scenarios of both games, plays a scenario and its
 conversion next to each other in 3D, shows the report, and installs the conversion. Everything runs on this computer.
-The page needs no internet.
+The page needs no internet. docs/web.md describes the version that runs in the browser alone.
 
 ## Starting it
 
@@ -57,6 +57,7 @@ once for the packages.
 - The look is made of classes on ordinary elements, such as `btn btn-outline`, `card` or `switch`. They are Tailwind
   classes in `src/styles.css`. There is no library of components, because buttons, switches and folds of the browser
   itself need no code and work with the keyboard and with screen readers.
+- The button "Help" shows `docs/about.md` and `docs/features.md`. `help.ts` turns them into HTML before each build.
 - An icon is a class too: `icon icon-[lucide--pencil]`. The build finds these names in the source and puts only those
   icons from Lucide into the styles, so a name must be written out in full.
 - Something is a component only if it has logic of its own: the list, the pictures, the controls, the results, the

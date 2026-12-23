@@ -3,6 +3,9 @@
 //! The page tells what the player does until some time, and gets back where everything is in each frame until
 //! then. It decides itself what the shots hit, because it knows what the player saw. Times are real seconds.
 
+use std::pin::{Pin, pin};
+use std::task::{Context, Poll, Waker};
+
 use serde::{Deserialize, Serialize};
 
 use crate::distances::FRAME;
@@ -13,8 +16,11 @@ use crate::zones::hero::{Hero, Keys, Stand};
 /// Most real seconds that are played at once.
 const LONGEST: f64 = 1.0;
 
+/// Something that may have to wait for the player.
+pub type Later<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
+
 /// Takes what happened, and returns what the player does next, or nothing at the end.
-pub type Talk<'a> = dyn FnMut(Vec<Moment>) -> Option<Turn> + 'a;
+pub type Talk<'a> = dyn FnMut(Vec<Moment>) -> Later<'static, Option<Turn>> + 'a;
 
 /// What a player does.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -70,18 +76,35 @@ pub struct Seen {
     pub health: f32,
 }
 
+/// The begin of a run.
+#[derive(Debug, Serialize)]
+pub struct Start {
+    /// Its number.
+    pub number: u64,
+    /// Where everything is at first.
+    pub moments: Vec<Moment>,
+}
+
+/// Does something that never has to wait, and returns nothing if it would have to.
+pub fn finish<T>(work: impl Future<Output = T>) -> Option<T> {
+    match pin!(work).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(result) => Some(result),
+        Poll::Pending => None,
+    }
+}
+
 /// Plays until the player ends it. The game has its own speed.
-pub(crate) fn host<R: Rule>(
-    mut stage: Stage<R>,
-    stand: Option<&Stand>,
+pub(crate) async fn host<R: Rule>(
+    mut stage: Stage<'_, R>,
+    stand: Option<&Stand<'_>>,
     speed: f64,
-    talk: &mut Talk,
+    talk: &mut Talk<'_>,
 ) {
     let mut hero = stand.map(Hero::new);
     let mut frame = 0;
     stage.fill(0.0);
     let mut moments = vec![moment(&stage, hero.as_ref(), 0.0)];
-    while let Some(turn) = talk(std::mem::take(&mut moments)) {
+    while let Some(turn) = talk(std::mem::take(&mut moments)).await {
         let mut now = f64::from(frame) * FRAME;
         for hit in turn.hits.iter().filter(|hit| hit.damage >= 0.0) {
             let time = (hit.time * speed).clamp((now - LONGEST).max(0.0), now);
@@ -140,6 +163,7 @@ mod tests {
     use crate::walls::Turning;
     use crate::zones::actor::{Height, Manner};
     use crate::zones::tests::{map, runner};
+    use std::future::ready;
 
     /// Returns a scenario with a bot of 100 health that waits for the first hit, and half a second between
     /// two bots.
@@ -178,17 +202,20 @@ mod tests {
         let mut last = Vec::new();
         let mut talk = |mut moments: Vec<Moment>| {
             last.extend(moments.pop());
-            turns.next().cloned()
+            let next: Later<_> = Box::pin(ready(turns.next().cloned()));
+            next
         };
         let show = Show::Play {
             seed: 1,
             talk: &mut talk,
         };
-        perform(&scenario(), show, |bot, _| Manner {
+        let scenario = scenario();
+        let run = perform(&scenario, show, |bot, _| Manner {
             turns: Turning::pair(None, bot.character.movement.speed),
             height: Height::Stopped,
             sweep: None,
         });
+        finish(run).expect("no turn has to wait");
         last
     }
 

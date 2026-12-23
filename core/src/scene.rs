@@ -136,9 +136,9 @@ pub struct Cast {
 }
 
 /// Shows a scenario whose game treats bots in its own way with each pattern.
-pub(crate) fn perform<R: Rule>(
+pub(crate) async fn perform<R: Rule>(
     scenario: &Scenario,
-    show: Show,
+    show: Show<'_>,
     manner: impl Fn(&Bot, Option<&Pattern>) -> Manner<R>,
 ) -> Scene {
     let empty = Map::default();
@@ -161,7 +161,7 @@ pub(crate) fn perform<R: Rule>(
             let stand = player.zip(spawn.as_ref());
             let stand =
                 stand.map(|(player, spawn)| Stand::new(&player.character, spawn, map, &obstacles));
-            session::host(stage, stand.as_ref(), speed, talk);
+            session::host(stage, stand.as_ref(), speed, talk).await;
             Vec::new()
         }
     };
@@ -594,11 +594,12 @@ mod tests {
             life,
             seed: 1,
         };
-        perform(scenario, Show::Watch(wish), |bot, _| Manner {
+        let run = perform(scenario, Show::Watch(wish), |bot, _| Manner {
             turns: Turning::pair(None, bot.character.movement.speed),
             height: Height::Stopped,
             sweep: None,
-        })
+        });
+        session::finish(run).expect("nobody plays it")
     }
 
     /// Returns the numbers of the kinds that a track shows after each other, with -1 for none.

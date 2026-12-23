@@ -202,6 +202,49 @@
   .table thead th {
     @apply text-muted-foreground font-medium;
   }
+  /* The texts of the help. */
+  .prose {
+    @apply text-foreground/85 leading-relaxed;
+  }
+  .prose :is(h1, h2, h3) {
+    @apply text-foreground font-semibold tracking-tight;
+  }
+  .prose h1 {
+    @apply mb-3 text-xl;
+  }
+  .prose h2 {
+    @apply mt-7 mb-2 text-base;
+  }
+  .prose h3 {
+    @apply mt-5 mb-1.5;
+  }
+  .prose :is(p, ul, ol) {
+    @apply mb-3 max-w-[48rem];
+  }
+  .prose ul {
+    @apply list-disc ps-5;
+  }
+  .prose ol {
+    @apply list-decimal ps-5;
+  }
+  .prose li {
+    @apply mb-1;
+  }
+  .prose strong {
+    @apply text-foreground font-medium;
+  }
+  .prose table {
+    @apply mb-4 w-full;
+  }
+  .prose tr {
+    @apply border-b;
+  }
+  .prose :is(th, td) {
+    @apply py-1.5 pe-4 text-start align-top;
+  }
+  .prose th {
+    @apply text-muted-foreground font-medium;
+  }
   /* Something to open. Its arrow turns. */
   .fold > summary {
     @apply hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-8 items-center gap-2 rounded-md px-1.5 py-1 font-medium outline-none focus-visible:ring-3;

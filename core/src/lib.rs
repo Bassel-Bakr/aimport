@@ -2,6 +2,7 @@
 //! model they share, and the conversion between any two of them.
 
 pub mod convert;
+pub mod desk;
 mod distances;
 pub mod draft;
 pub mod games;

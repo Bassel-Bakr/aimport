@@ -4,7 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aimport_core::games::{Game, NewScenario};
+use aimport_core::desk::Fresh;
+use aimport_core::games::Game;
 use serde::Serialize;
 
 use super::steam::Steam;
@@ -39,28 +40,16 @@ pub fn scenario_folder(steam: &Steam, game: &dyn Game) -> PathBuf {
 }
 
 /// Returns where the files of a new scenario belong, if its game is on this computer.
-pub fn places(
-    steam: &Steam,
-    game: &dyn Game,
-    name: &str,
-    files: NewScenario,
-) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
+pub fn places(steam: &Steam, fresh: Fresh) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
+    let game = fresh.game;
     if !steam.has(game) {
         return Err(format!("{} is not installed", game.name()));
     }
-    let scenario = format!("{name}.{}", game.extension());
-    let scenario = scenario_folder(steam, game).join(scenario);
-    let root = steam
-        .of(game)
-        .join(game.installed_folder().unwrap_or_default());
-    let parts = files.parts.into_iter().map(|part| {
-        let folder = game.folder_of(part.extension);
-        let folder = folder.ok_or_else(|| format!("no folder is known for {}", part.extension))?;
-        Ok((root.join(folder).join(part.file_name()), part.content))
-    });
-    std::iter::once(Ok((scenario, files.content)))
-        .chain(parts)
-        .collect()
+    let library = steam.of(game);
+    let places = fresh.places()?.into_iter();
+    Ok(places
+        .map(|(place, content)| (library.join(place), content))
+        .collect())
 }
 
 /// Writes files into the folders of games that are there. If some exist with something else in them, nothing

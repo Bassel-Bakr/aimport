@@ -3,12 +3,14 @@
 import { Service, computed, inject, signal } from '@angular/core';
 
 import type { Pair } from '../core/data';
+import { advice } from '../core/download';
 import { bounds } from '../core/measure';
 import { type Count, type Mouse, Run } from '../core/run';
 import { type Vec3, clamp, eyeOf } from '../core/vectors';
 import { Builder } from './builder';
 import { Catalog } from './catalog';
 import { Grip } from './grip';
+import { isWeb } from './link';
 import { Notice } from './notice';
 import { Pictures } from './pictures';
 import { Server, type Wish } from './server';
@@ -79,7 +81,7 @@ export class Session {
   readonly title = computed(() => {
     if (this.builder.isOn()) return this.builder.name();
     const line = this.catalog.all().find(({ id }) => id === this.id());
-    return line?.name ?? 'Choose a scenario';
+    return line?.name ?? (isWeb ? 'Open a scenario' : 'Choose a scenario');
   });
   /** Counts the questions to the server, so that late answers do not matter. */
   private asked = 0;
@@ -180,6 +182,29 @@ export class Session {
   leave(): void {
     this.builder.close();
     this.reload();
+  }
+
+  /** Has the browser save the conversion. */
+  async download(): Promise<void> {
+    const id = this.id();
+    if (id === null) return;
+    this.isReady.set(false);
+    this.notice.say('Writing the files.');
+    try {
+      this.notice.say(advice(await this.server.download(id)));
+    } catch (error) {
+      this.notice.complain(error);
+    }
+    this.isReady.set(true);
+  }
+
+  /** Opens files. Shows the last scenario among them, or the current one again if it may have needed them. */
+  async open(files: Iterable<File>): Promise<void> {
+    const line = await this.catalog.open(files);
+    if (this.notice.isWrong()) return;
+    const id = line?.id ?? this.id();
+    if (id === null) this.notice.say('Now open the scenario that needs these files.');
+    else void this.choose(id);
   }
 
   /** Installs the conversion. Files that would be replaced need a second click. */

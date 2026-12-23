@@ -1,0 +1,293 @@
+//! What the app does with a scenario: converts it, changes a copy of it, and plays both versions (docs/web.md).
+//!
+//! The app on a computer and the one in a browser share this. They only differ in where files come from, and
+//! where new ones go.
+
+use serde::{Deserialize, Serialize};
+
+use crate::convert::{Conversion, Effort};
+use crate::draft::{Change, Order, Sheet};
+use crate::games::{FileName, FindFile, GAMES, Game, NewScenario};
+use crate::report::Report;
+use crate::scene::{Scene, Show, Wish};
+use crate::session::{Talk, finish};
+
+/// Shortest and longest time in seconds for which a scenario is played.
+const TIMES: [f64; 2] = [1.0, 120.0];
+
+/// Shortest time in seconds after which bots can die.
+const SHORTEST_LIFE: f64 = 0.05;
+
+/// Most characters of the name of a copy. Its files have even longer ones.
+const LONGEST: usize = 100;
+
+/// Finds a file of a game that a new scenario names, but that is not one of its own.
+pub type FindInstalled<'a> = &'a dyn Fn(&'static dyn Game, &FileName) -> Option<Vec<u8>>;
+
+/// A scenario whose files are somewhere else.
+pub struct Old<'a> {
+    /// Its game.
+    pub game: &'static dyn Game,
+    /// Its name.
+    pub name: &'a str,
+    /// The content of its file.
+    pub content: &'a [u8],
+    /// Finds the other files that it names.
+    pub find: FindFile<'a>,
+    /// Finds the files that its copies and conversions name.
+    pub installed: FindInstalled<'a>,
+}
+
+/// A scenario that is only in memory.
+pub struct Fresh {
+    /// Its game.
+    pub game: &'static dyn Game,
+    /// Its name.
+    pub name: String,
+    /// Its files.
+    pub files: NewScenario,
+}
+
+/// A conversion that is only in memory.
+pub struct Converted {
+    /// The new scenario.
+    pub fresh: Fresh,
+    /// What was lost.
+    pub report: Report,
+}
+
+/// A scenario and its conversion.
+#[derive(Serialize)]
+pub struct Pair {
+    /// The names of both games.
+    pub games: [&'static str; 2],
+    /// The names of both scenarios.
+    pub names: [String; 2],
+    /// Both, after they have been played.
+    pub scenes: [Scene; 2],
+    /// What the conversion lost.
+    pub report: String,
+}
+
+/// What somebody wants of a copy.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    /// The name of the copy.
+    pub name: String,
+    /// Its changes in their order.
+    pub changes: Vec<Change>,
+}
+
+/// A changed copy with its conversion.
+#[derive(Serialize)]
+pub struct Built {
+    /// Both, after they have been played.
+    #[serde(flatten)]
+    pub pair: Pair,
+    /// What somebody can change about the copy.
+    pub sheet: Sheet,
+}
+
+/// Which version somebody plays.
+pub struct Choice {
+    /// The changes, if it is a copy or the conversion of one.
+    pub plan: Option<Plan>,
+    /// Whether it is the conversion.
+    pub is_new: bool,
+    /// The number from which all chance comes.
+    pub seed: u64,
+}
+
+impl Plan {
+    /// Reads what the page sent.
+    pub fn read(content: &[u8]) -> Result<Self, String> {
+        serde_json::from_slice(content).map_err(|error| error.to_string())
+    }
+}
+
+impl Choice {
+    /// Reads what the page sent, with its numbers and its content.
+    pub fn read(number: impl Fn(&str) -> Option<f64>, content: &[u8]) -> Result<Self, String> {
+        let is_copy = !content.is_empty();
+        Ok(Self {
+            plan: is_copy.then(|| Plan::read(content)).transpose()?,
+            is_new: number("side") == Some(1.0),
+            seed: seed(&number),
+        })
+    }
+}
+
+impl Old<'_> {
+    /// Converts it for the other game.
+    pub fn convert(&self) -> Result<Converted, String> {
+        let source = self.game;
+        let mut games = GAMES.iter().copied();
+        let target = games.find(|game| game.extension() != source.extension());
+        let target = target.ok_or("there is no other game")?;
+        let describe = |error: Box<dyn std::error::Error>| error.to_string();
+        let read = source.read(self.content, self.name, self.find);
+        let (scenario, report) = read.map_err(describe)?;
+        let name = format!(
+            "{}2{} {}",
+            source.short_name(),
+            target.short_name(),
+            self.name.trim()
+        );
+        let conversion = Conversion::new(scenario, report, target, &name, Effort::default());
+        let (files, report) = conversion.write().map_err(describe)?;
+        let fresh = Fresh {
+            game: target,
+            name,
+            files,
+        };
+        Ok(Converted { fresh, report })
+    }
+
+    /// Makes a copy, and says what else somebody can change about it.
+    pub fn copy(&self, plan: &Plan) -> Result<(Fresh, Sheet), String> {
+        let name = plan.name.trim();
+        let is_short = name.chars().count() <= LONGEST;
+        if !is_short || FileName::new(name, self.game.extension()).is_none() {
+            return Err("a file cannot have this name".to_owned());
+        }
+        if name.eq_ignore_ascii_case(self.name.trim()) {
+            return Err("the copy needs another name than the original".to_owned());
+        }
+        let order = Order {
+            name,
+            changes: &plan.changes,
+        };
+        let draft = self.game.edit(self.content, self.name, self.find, order);
+        let draft = draft.map_err(|error| error.to_string())?;
+        let fresh = Fresh {
+            game: self.game,
+            name: name.to_owned(),
+            files: draft.files,
+        };
+        Ok((fresh, draft.sheet))
+    }
+
+    /// Converts it, and plays both versions.
+    pub fn pair(&self, wish: Wish) -> Result<Pair, String> {
+        let source = self.watch(wish)?;
+        let Converted { fresh, report } = self.convert()?;
+        let target = fresh.with(self.installed, |new| new.watch(wish))?;
+        Ok(Pair {
+            games: [self.game.name(), fresh.game.name()],
+            names: [self.name.to_owned(), fresh.name],
+            scenes: [source, target],
+            report: report.to_string(),
+        })
+    }
+
+    /// Makes a copy and its conversion, and plays both.
+    pub fn build(&self, plan: &Plan, wish: Wish) -> Result<Built, String> {
+        let (copy, sheet) = self.copy(plan)?;
+        let pair = copy.with(self.installed, |copy| copy.pair(wish))?;
+        Ok(Built { pair, sheet })
+    }
+
+    /// Makes a copy, and its conversion too if somebody wants both.
+    pub fn save(&self, plan: &Plan, wants_both: bool) -> Result<Vec<Fresh>, String> {
+        let (copy, _) = self.copy(plan)?;
+        let new = wants_both.then(|| copy.with(self.installed, |copy| copy.convert()));
+        let new = new.transpose()?.map(|converted| converted.fresh);
+        Ok([Some(copy), new].into_iter().flatten().collect())
+    }
+
+    /// Lets somebody play a version of it until that is over.
+    pub async fn play<'a>(&'a self, choice: Choice, talk: &'a mut Talk<'a>) -> Result<(), String> {
+        let copy = choice.plan.as_ref().map(|plan| self.copy(plan));
+        let copy = copy.transpose()?.map(|(copy, _)| copy);
+        let fresh = match (copy, choice.is_new) {
+            (Some(copy), true) => Some(copy.with(self.installed, |copy| copy.convert())?.fresh),
+            (None, true) => Some(self.convert()?.fresh),
+            (copy, false) => copy,
+        };
+        let seed = choice.seed;
+        let show = Show::Play { seed, talk };
+        let Some(fresh) = fresh else {
+            return self.show(show).await.map(drop);
+        };
+        let find = |wanted: &FileName| fresh.find(self.installed, wanted);
+        fresh.old(&find, self.installed).show(show).await.map(drop)
+    }
+
+    /// Plays it for somebody who watches.
+    fn watch(&self, wish: Wish) -> Result<Scene, String> {
+        let scene = finish(self.show(Show::Watch(wish)));
+        scene.ok_or("nobody plays this")?
+    }
+
+    /// Plays it by the rules of its game.
+    async fn show<'a>(&'a self, show: Show<'a>) -> Result<Scene, String> {
+        let playing = self.game.play(self.content, self.name, self.find, show);
+        playing.await.map_err(|error| error.to_string())
+    }
+}
+
+impl Fresh {
+    /// Finds a file among its own ones, or else elsewhere.
+    fn find(&self, installed: FindInstalled, wanted: &FileName) -> Option<Vec<u8>> {
+        let name = wanted.to_string();
+        let mut parts = self.files.parts.iter();
+        let own = parts.find(|part| part.file_name().eq_ignore_ascii_case(&name));
+        own.map(|part| part.content.clone())
+            .or_else(|| installed(self.game, wanted))
+    }
+
+    /// Returns it like one that is somewhere else.
+    fn old<'a>(&'a self, find: FindFile<'a>, installed: FindInstalled<'a>) -> Old<'a> {
+        Old {
+            game: self.game,
+            name: &self.name,
+            content: &self.files.content,
+            find,
+            installed,
+        }
+    }
+
+    /// Does something with it like with one that is somewhere else.
+    fn with<T>(&self, installed: FindInstalled, work: impl FnOnce(&Old) -> T) -> T {
+        let find = |wanted: &FileName| self.find(installed, wanted);
+        work(&self.old(&find, installed))
+    }
+
+    /// Returns where its files belong, seen from the `steamapps` folder of a Steam library, and what is in them. The
+    /// first one is the scenario itself.
+    pub fn places(self) -> Result<Vec<(String, Vec<u8>)>, String> {
+        let Self { game, name, files } = self;
+        let folder = game.scenario_folders().first().copied().unwrap_or_default();
+        let scenario = format!("{folder}/{name}.{}", game.extension());
+        let root = game.installed_folder().unwrap_or_default();
+        let parts = files.parts.into_iter().map(|part| {
+            let folder = game.folder_of(part.extension);
+            let folder =
+                folder.ok_or_else(|| format!("no folder is known for {}", part.extension))?;
+            Ok((
+                format!("{root}/{folder}/{}", part.file_name()),
+                part.content,
+            ))
+        });
+        std::iter::once(Ok((scenario, files.content)))
+            .chain(parts)
+            .collect()
+    }
+}
+
+/// Returns how a scenario should be played for somebody who watches, by the numbers that the page sent.
+pub fn wish(number: impl Fn(&str) -> Option<f64>) -> Wish {
+    let time = number("time").unwrap_or(TIMES[1] / 2.0);
+    let life = number("life").filter(|life| *life > 0.0);
+    Wish {
+        time: time.clamp(TIMES[0], TIMES[1]),
+        life: life.map(|life| life.max(SHORTEST_LIFE)),
+        seed: seed(number),
+    }
+}
+
+/// Returns the number from which all chance comes.
+fn seed(number: impl Fn(&str) -> Option<f64>) -> u64 {
+    number("seed").map_or(1, |seed| seed.max(0.0) as u64)
+}

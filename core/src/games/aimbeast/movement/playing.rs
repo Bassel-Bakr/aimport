@@ -20,10 +20,10 @@ const USUAL_HEIGHT: f64 = 50.0;
 
 /// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, when their
 /// jetpacks are on, and how they keep their distance.
-pub(in crate::games::aimbeast) fn play(
+pub(in crate::games::aimbeast) async fn play(
     scenario: &Scenario,
-    find_file: FindFile,
-    show: Show,
+    find_file: FindFile<'_>,
+    show: Show<'_>,
 ) -> Scene {
     let mut unused = Report::default();
     let mut files = Files::new(find_file, &mut unused);
@@ -60,6 +60,7 @@ pub(in crate::games::aimbeast) fn play(
             sweep: pattern.and_then(|pattern| sweeps.get(&pattern.name).copied()),
         }
     })
+    .await
 }
 
 /// Reads how a bot turns around at floors and ceilings, if it flies up and down by its own times.

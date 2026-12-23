@@ -2,14 +2,14 @@
 
 use std::error::Error;
 
-use super::{FindFile, Game, NewScenario};
+use super::{FindFile, Game, NewScenario, Playing};
 use crate::convert::Effort;
 use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::model::profiles::{Bot, Pattern};
 use crate::problem::Problem;
 use crate::report::Report;
-use crate::scene::{self, Scene, Show};
+use crate::scene::{self, Show};
 use crate::walls::Turning;
 use crate::zones::actor::{Height, Manner};
 
@@ -125,22 +125,25 @@ impl Game for Kovaaks {
     }
 
     /// Plays a scenario in which walls turn a bot around after they have stopped it.
-    fn play(
-        &self,
-        file: &[u8],
-        name: &str,
-        find_file: FindFile,
-        show: Show,
-    ) -> Result<Scene, Box<dyn Error>> {
-        let (scenario, _) = self.read(file, name, find_file)?;
-        Ok(scene::perform(&scenario, show, |bot, pattern| {
+    fn play<'a>(
+        &'a self,
+        file: &'a [u8],
+        name: &'a str,
+        find_file: FindFile<'a>,
+        show: Show<'a>,
+    ) -> Playing<'a> {
+        let manner = |bot: &Bot, pattern: Option<&Pattern>| {
             let walls = pattern.and_then(|pattern| pattern.walls);
             Manner {
                 turns: Turning::pair(walls, whole_speed(bot, pattern)),
                 height: Height::Stopped,
                 sweep: None,
             }
-        }))
+        };
+        Box::pin(async move {
+            let (scenario, _) = self.read(file, name, find_file)?;
+            Ok(scene::perform(&scenario, show, manner).await)
+        })
     }
 
     /// Changes the lines of the file.

@@ -4,7 +4,21 @@
   <span class="text-muted-foreground ms-auto text-xs tabular-nums"
     >{{ catalog.found().length }} scenarios</span
   >
+  <app-help />
 </div>
+@if (isWeb) {
+<label class="btn btn-primary has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-3">
+  <span class="icon icon-[lucide--folder-open]"></span>Open files
+  <input
+    #files
+    class="sr-only"
+    type="file"
+    multiple
+    accept=".sce,.scen,.bot,.char,.weap,.lmp,.tds,.map"
+    (change)="open(files.files); files.value = ''"
+  />
+</label>
+}
 <label class="group-box">
   <span class="icon icon-[lucide--search]"></span>
   <input
@@ -44,6 +58,11 @@
         <span class="icon-[lucide--globe] ms-1"></span>workshop }
       </span>
     </button>
+  </li>
+  } @if (isWeb && !catalog.all().length) {
+  <li class="text-muted-foreground px-2 py-2 text-xs">
+    Open scenarios of KovaaKs (.sce) or Aimbeast (.scen), or drop them here. Open the bots, movement
+    profiles, characters, weapons and maps of an Aimbeast scenario with it.
   </li>
   } @if (catalog.found().length > lines().length) {
   <li class="text-muted-foreground px-2 py-2 text-xs">

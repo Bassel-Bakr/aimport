@@ -10,6 +10,7 @@ import { Results } from './parts/results';
 import { Stage } from './parts/stage';
 import { Builder } from './state/builder';
 import { Catalog } from './state/catalog';
+import { isWeb } from './state/link';
 import { Notice } from './state/notice';
 import { Session } from './state/session';
 
@@ -26,6 +27,9 @@ export class App {
   protected readonly builder = inject(Builder);
   /** What it says. */
   protected readonly notice = inject(Notice);
+
+  /** Whether files are opened and downloaded. */
+  protected readonly isWeb = isWeb;
 
   /** Reads the list. */
   constructor() {

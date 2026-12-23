@@ -5,8 +5,9 @@ use std::process::Command;
 use std::{env, fs, io};
 
 /// What the page is built from. A change of it builds the page again.
-const SOURCES: [&str; 7] = [
+const SOURCES: [&str; 8] = [
     "src",
+    "help.ts",
     "angular.json",
     "bun.lock",
     "package.json",
@@ -14,6 +15,9 @@ const SOURCES: [&str; 7] = [
     "tsconfig.json",
     ".postcssrc.json",
 ];
+
+/// The texts of its help, which are in the docs.
+const HELP: [&str; 2] = ["about.md", "features.md"];
 
 /// The types of the files that the page can have, by the ends of their names.
 const KINDS: [(&str, &str); 4] = [
@@ -28,6 +32,9 @@ fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     for source in SOURCES {
         println!("cargo::rerun-if-changed=page/{source}");
+    }
+    for text in HELP {
+        println!("cargo::rerun-if-changed=../docs/{text}");
     }
     if let Err(reason) = build() {
         println!("cargo::error=the page cannot be built: {reason}");

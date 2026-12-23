@@ -41,6 +41,9 @@ Please convert your own scenarios, or ask the author before you share a conversi
 - Bent and round parts of maps are built from simple shapes. Text labels are left out.
 - The pictures in the page are a simulation, not the games. Bots there do not react to your hits.
 
+The button "Help" in the page has more: a table of all features with their equivalent in the other game, how aimport is
+tested, known issues and plans.
+
 The program never starts the games and never touches your scores.
 
 ## Tell us what is wrong

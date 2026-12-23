@@ -38,11 +38,12 @@
         class="btn btn-primary"
         type="button"
         [disabled]="!session.isReady()"
-        (click)="session.install()"
+        (click)="isWeb ? session.download() : session.install()"
       >
-        @if (session.conflicts()) {
-        <span class="icon icon-[lucide--replace]"></span>Replace {{ session.conflicts() }} files }
-        @else { <span class="icon icon-[lucide--download]"></span>Install }
+        @if (isWeb) { <span class="icon icon-[lucide--download]"></span>Download } @else if
+        (session.conflicts()) { <span class="icon icon-[lucide--replace]"></span>Replace {{
+        session.conflicts() }} files } @else {
+        <span class="icon icon-[lucide--download]"></span>Install }
       </button>
       }
     </header>

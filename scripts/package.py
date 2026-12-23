@@ -66,9 +66,9 @@ def build():
     return (TARGET / "release" / "aimport.exe").read_bytes()
 
 
-def crates():
-    """Yields the name and the folder of each crate by others that the program is built from."""
-    listed = run("cargo", "tree", "-p", "aimport-cli", "-e", "normal", "--prefix", "none", "-f", "{p}")
+def crates(own):
+    """Yields the name and the folder of each crate by others that one of our own is built from."""
+    listed = run("cargo", "tree", "-p", own, "-e", "normal", "--prefix", "none", "-f", "{p}")
     used = set(re.findall(r"^(\S+) v(\S+)", listed, re.MULTILINE))
     data = json.loads(run("cargo", "metadata", "--format-version", "1", "--offline"))
     for package in data["packages"]:
@@ -76,29 +76,39 @@ def crates():
             yield f"{package['name']} {package['version']}", Path(package["manifest_path"]).parent
 
 
-def licenses():
-    """Returns the text with all licenses. The same text is only there once."""
-    texts = {LUCIDE: ["Lucide"]}
-    for name, path in PAGE_PARTS.items():
-        texts.setdefault(path.read_text("utf-8"), []).append(name)
-    for name, folder in sorted(crates()):
+def join(texts, used):
+    """Joins the licenses in `texts` and those of crates. The same text is only there once."""
+    for name, folder in sorted(used):
         files = [path for path in folder.iterdir() if re.match(r"(?i)(licen[sc]e|copying|unlicense)", path.name)]
         if not files:
             sys.exit(f"{name} has no file with its license")
         for path in files:
             texts.setdefault(path.read_text("utf-8").replace("\r\n", "\n"), []).append(name)
-    scripts = max(TARGET.glob("release/build/aimport-cli*/**/out/page/3rdpartylicenses.txt"), key=os.path.getmtime)
-    texts[scripts.read_text("utf-8")] = ["The scripts of the page"]
     line = "=" * 80
     parts = [f"{line}\n{', '.join(names)}\n{line}\n\n{text.strip()}\n" for text, names in texts.items()]
     rust = "The program also has parts of the standard library of Rust (MIT or Apache-2.0, https://www.rust-lang.org).\n"
     return "\n".join([rust, *parts])
 
 
+def licenses():
+    """Returns the text with all licenses."""
+    scripts = max(TARGET.glob("release/build/aimport-cli*/**/out/page/3rdpartylicenses.txt"), key=os.path.getmtime)
+    texts = {LUCIDE: ["Lucide"], scripts.read_text("utf-8"): ["The scripts of the page"]}
+    for name, path in PAGE_PARTS.items():
+        texts.setdefault(path.read_text("utf-8"), []).append(name)
+    return join(texts, crates("aimport-cli"))
+
+
+def names_user(content):
+    """Tells whether a file has the name of the user, which can also be a part of another word."""
+    name = re.escape(Path.home().name.encode())
+    return re.search(rb"(?i)(?<![a-z])" + name + rb"(?![a-z])", content) is not None
+
+
 def check(files):
     """Stops if a file has the name of the user, or if the program needs the runtime of Visual C++."""
     for name, content in files.items():
-        if Path.home().name.lower().encode() in content.lower():
+        if names_user(content):
             sys.exit(f"{name} has the name of the user")
         if b"vcruntime" in content.lower():
             sys.exit(f"{name} needs the runtime of Visual C++")

@@ -1,0 +1,33 @@
+<button class="btn btn-sm" type="button" (click)="dialog.showModal()">
+  <span class="icon icon-[lucide--circle-question-mark]"></span>Help
+</button>
+<dialog
+  #dialog
+  class="card bg-card text-foreground m-auto h-[90dvh] w-[min(72rem,94vw)] max-w-none backdrop:bg-black/60 open:flex open:flex-col"
+  aria-label="Help"
+  (click)="$event.target === dialog && dialog.close()"
+>
+  <div class="flex items-center gap-2 border-b p-3">
+    <div class="segments" role="group" aria-label="Page">
+      @for (it of pages; track it.name) {
+      <button
+        class="segment px-4"
+        type="button"
+        [attr.aria-pressed]="it === page()"
+        (click)="page.set(it); text.scrollTop = 0"
+      >
+        {{ it.name }}
+      </button>
+      }
+    </div>
+    <button
+      class="btn btn-icon btn-sm ms-auto"
+      type="button"
+      aria-label="Close"
+      (click)="dialog.close()"
+    >
+      <span class="icon icon-[lucide--x]"></span>
+    </button>
+  </div>
+  <div #text class="prose min-h-0 flex-1 overflow-y-auto p-6" [innerHTML]="page().html"></div>
+</dialog>

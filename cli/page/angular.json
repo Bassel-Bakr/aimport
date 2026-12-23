@@ -15,11 +15,24 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.app.json",
+            "webWorkerTsConfig": "tsconfig.worker.json",
             "styles": ["src/styles.css"],
             "outputHashing": "none"
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false },
+                "fonts": false
+              }
+            },
+            "web": {
+              "baseHref": "./",
+              "outputHashing": "all",
+              "fileReplacements": [
+                { "replace": "src/app/state/link.ts", "with": "src/app/state/link.web.ts" }
+              ],
               "optimization": {
                 "scripts": true,
                 "styles": { "minify": true, "inlineCritical": false },

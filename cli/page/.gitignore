@@ -1,3 +1,4 @@
 /.angular
 /dist
 /node_modules
+/src/app/core/pages.gen.ts

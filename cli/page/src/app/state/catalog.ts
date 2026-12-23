@@ -32,6 +32,22 @@ export class Catalog {
     );
   });
 
+  /** Opens files, and returns the last scenario among them. */
+  async open(files: Iterable<File>): Promise<Line | null> {
+    const names = new Set<string>();
+    for (const file of files) {
+      try {
+        // Each file needs the converter, which does one thing after the other.
+        // oxlint-disable-next-line no-await-in-loop
+        this.all.set(await this.server.open(file));
+        names.add(file.name.replace(/\.[^.]*$/u, '').toLowerCase());
+      } catch (error) {
+        this.notice.complain(error);
+      }
+    }
+    return this.all().findLast((line) => names.has(line.name.toLowerCase())) ?? null;
+  }
+
   /** Reads which scenarios there are. */
   async refresh(): Promise<void> {
     try {

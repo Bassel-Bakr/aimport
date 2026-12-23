@@ -1,11 +1,11 @@
 //! Runs a scenario that somebody plays in the page. A thread of its own holds it between two requests.
 
+use std::future::ready;
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-use aimport_core::session::{Moment, Talk, Turn};
-use serde::Serialize;
+use aimport_core::session::{Later, Moment, Start, Talk, Turn};
 
 use super::server::Request;
 
@@ -33,15 +33,6 @@ struct Line {
     answers: Receiver<Result<Vec<Moment>, String>>,
 }
 
-/// The begin of a run.
-#[derive(Serialize)]
-pub struct Start {
-    /// Its number.
-    number: u64,
-    /// Where everything is at first.
-    moments: Vec<Moment>,
-}
-
 impl Runs {
     /// Begins a run, which ends the one before it. The player of it gets something to talk with.
     pub fn start(
@@ -51,9 +42,9 @@ impl Runs {
         let (turns, next) = channel();
         let (answer, answers) = channel();
         thread::spawn(move || {
-            let mut talk = |moments| {
-                answer.send(Ok(moments)).ok()?;
-                next.recv().ok()
+            let mut talk = |moments| -> Later<_> {
+                let sent = answer.send(Ok(moments)).ok();
+                Box::pin(ready(sent.and_then(|()| next.recv().ok())))
             };
             if let Err(message) = play(&mut talk) {
                 _ = answer.send(Err(message));

@@ -3,9 +3,11 @@
 import { Service, computed, inject, signal } from '@angular/core';
 
 import type { Change, Item, Line, Pair, Plan, Sheet } from '../core/data';
+import { advice } from '../core/download';
 import { pick } from '../core/picking';
 import { type Vec3, each, plus } from '../core/vectors';
 import { Catalog } from './catalog';
+import { isWeb } from './link';
 import { Notice } from './notice';
 import { Pictures } from './pictures';
 import { Server } from './server';
@@ -207,6 +209,12 @@ export class Builder {
   async save(): Promise<void> {
     this.isSaving.set(true);
     try {
+      if (isWeb) {
+        const copy = this.server.downloadCopy(this.scenario, this.plan, this.hasBoth());
+        this.notice.say(advice(await copy));
+        this.isSaving.set(false);
+        return;
+      }
       const { written, existing, backup } = await this.server.save(
         this.scenario,
         this.plan,
