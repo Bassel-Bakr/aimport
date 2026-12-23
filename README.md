@@ -57,5 +57,5 @@ Please send this to whoever gave you the program:
 
 ## License
 
-There is no license yet, so please ask before you pass the program on. The licenses of what others wrote are in
-`LICENSES.txt`.
+aimport is free to use, change and pass on under the MIT license. `LICENSES.txt` in the download has it, and the
+licenses of what others wrote. It covers aimport only, not the games and not the scenarios of others.

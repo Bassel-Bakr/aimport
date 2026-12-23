@@ -7,6 +7,8 @@ I am not a scenario creator. All I wanted was to play some scenarios in the othe
 the people who made them, so please ask them before you share a conversion. aimport is not made or approved by the
 developers of either game.
 
+aimport is free and open source under the MIT license. That covers aimport only, not the games and not the scenarios.
+
 ## What to expect
 
 A setting is converted in one of four ways. The page "Features" says which one, for each feature and prop.
@@ -33,7 +35,11 @@ simpler searches.
 ## How AI was used
 
 AI wrote nearly all of the code, the tests and the documentation: Claude by Anthropic, and in the first days also DeepSeek
-for research. AI also worked out how the two games treat their settings, by studying their files and how they behave.
+for research.
+
+To find out how the two games treat their settings, I decompiled both of them. AI read the result and wrote down the rules
+that aimport follows. aimport itself is written from scratch and has no code of the games, only numbers that were read
+from them, such as the sizes of props.
 
 My part was to decide what to build and in which order, to play conversions in the games and say what was wrong, and to
 suggest ways around things that the other game cannot do.

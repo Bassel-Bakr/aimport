@@ -131,7 +131,7 @@ so that the bots move smoothly.
 ## Handing it to others
 
 `python scripts/package.py` builds `dist/aimport-<version>-windows.zip` with the program, `README.md` as `README.txt`, and
-`LICENSES.txt` with the licenses of everything by others that is inside the program. The version is the one in
+`LICENSES.txt` with the license of aimport (MIT) and those of everything by others that is inside the program. The version is the one in
 `Cargo.toml`.
 
 - The program in it needs no other files, not even the runtime of Visual C++ that many computers lack.

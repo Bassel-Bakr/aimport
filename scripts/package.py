@@ -70,7 +70,7 @@ def crates(own):
     """Yields the name and the folder of each crate by others that one of our own is built from."""
     listed = run("cargo", "tree", "-p", own, "-e", "normal", "--prefix", "none", "-f", "{p}")
     used = set(re.findall(r"^(\S+) v(\S+)", listed, re.MULTILINE))
-    data = json.loads(run("cargo", "metadata", "--format-version", "1", "--offline"))
+    data = json.loads(run("cargo", "metadata", "--format-version", "1", "--locked"))
     for package in data["packages"]:
         if package["source"] and (package["name"], package["version"]) in used:
             yield f"{package['name']} {package['version']}", Path(package["manifest_path"]).parent
@@ -87,7 +87,8 @@ def join(texts, used):
     line = "=" * 80
     parts = [f"{line}\n{', '.join(names)}\n{line}\n\n{text.strip()}\n" for text, names in texts.items()]
     rust = "The program also has parts of the standard library of Rust (MIT or Apache-2.0, https://www.rust-lang.org).\n"
-    return "\n".join([rust, *parts])
+    own = f"{line}\naimport\n{line}\n\n{(ROOT / 'LICENSE').read_text('utf-8')}"
+    return "\n".join([own, rust, *parts])
 
 
 def licenses():
