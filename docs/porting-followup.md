@@ -3712,3 +3712,36 @@ longer than they move in one direction.
 
 **Limits.** The second is a guess. If there are several targets at once, some live longer. Zones that kill a bot do not
 count, and neither do its reactions to hits. A bot whose first direction is random keeps the mean of both.
+
+## C-086: Targets that shrink and grow with the player (put off)
+
+Not built. The user put it off on 2026-12-23, because Aimbeast has no setting for it. This is what is known, and an idea for later.
+
+**KovaaKs [fits own runs].** With `IsTargetSizeActive`, all targets have a factor for their size. It starts at
+`TargetSizeBaseMultiplier`. Each `AdjustmentInterval`, the game compares the performance of the whole run so far with
+`PerformanceTarget`. If it is better, `AdjustmentRate` is taken from the factor, and if it is worse, added, within
+`MinTargetSizeMultiplier` and `MaxTargetSizeMultiplier`. The performance is the accuracy, the part of the damage that hit, or
+kills per second (`PerformanceMetricType`). `IsTimeDilationActive` does the opposite with the speed of the targets. The
+statistics of a run have the mean factor. In 34 runs of "Avasive DomiSphere Slow Adapt" it is 0.76, and the rule gives 0.755. In
+3 of "Controlsphere Avasive Adapt" it is 0.649, and the rule gives 0.648. In the few runs with kills per second, the steps seem to be up to
+1.5 times larger if the player is much better than the target. Why is not known.
+
+**Aimbeast [read in the code, not tried in the game]** (`AI_Spawner_Manager`). Nothing changes the size of a living target. But a
+target gets its profile when it appears, and with `Cycle Bot Profiles Only with Events?` only events choose the next one from the
+list of bots: `CYCLE BOTS` goes one place `FORWARD` or `BACK`, and from one end of the list to the other.
+
+**Idea.**
+- A target performance of 0 is always reached, so the targets shrink in the same way in each run (3 scenarios). All of them could
+  have the mean size of a run.
+- With kills per second, the list of bots could be a ring of all sizes, one `AdjustmentRate` apart. It starts at the first size,
+  gets smaller to the smallest one, goes on with the largest one, and gets smaller again up to the start. Each kill goes one place
+  forward, and a timer goes one back after the time that a kill may take. So the size stays the same if the player is just as
+  good as the target. If several bots take turns, each size has all of them. A kill then goes to the next bot, and
+  the timer goes back by a whole size after as many kills as there are bots.
+- The smallest and the largest size are in the list often enough that a player with 1.5 times the wanted kills, or half of
+  them, never jumps from one to the other.
+
+**What the idea cannot do.** The size would follow how many kills the player is ahead of the target, and not only whether there are
+more. It would change when a target appears, and not while it lives. If the performance is an accuracy above 0 or a part of the
+damage, or if the speed changes, nothing could adapt (4BK - AD Strafing Mixed Adapt, Smooth Horizontal Tracking Adapt and
+PulseShot Valorant Adapt).

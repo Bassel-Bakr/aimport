@@ -19,7 +19,7 @@ nothing there. The last column says how many scenarios really play differently w
 | Single pushes of a bot without gravity or at hits: Inclined Static Tracking, Flip off Flick Random, PulseShot Valorant Adapt, Emotional Damage (C-061), pushes up or down that nothing stands in for | 85 before C-061 | about 7 |
 | Second weapons that hurt or push (C-058) | 4 | 4 |
 | Recorded movement | 9 | not counted yet |
-| Adaptive difficulty | 8 | not counted yet |
+| Adaptive difficulty, put off by the user on 2026-12-23, because Aimbeast has no setting for it (C-086) | 8 | 8 |
 
 A second weapon to choose comes last of all.
 
