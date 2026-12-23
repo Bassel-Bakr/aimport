@@ -8,6 +8,7 @@ use super::{
     PAUSES, PROFILES, coupled, crouching, fading, lost, reactions, speed_ahead, speeds, stops,
     timers, waiting, walls,
 };
+use crate::distances::crossing::Sweep;
 use crate::games::aimbeast::files::{Files, Losses, Profile};
 use crate::games::aimbeast::format::{FString, Value};
 use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
@@ -407,6 +408,30 @@ fn factors(bot: &Profile) -> [f64; 2] {
 fn distance(bot: &Profile) -> Option<Range> {
     let keeps = bot.flag("KeepDistanceFromPlayer?") && !bot.flag("DisableWallDetection?");
     keeps.then(|| bot.range("DistanceFromPlayerMin", "DistanceFromPlayerMax"))
+}
+
+/// Returns how a bot moves through its distance with one of its movement profiles, and its own times ahead and
+/// back, if it does that.
+pub(super) fn sweep(bot: &Profile, name: &str, files: &mut Files) -> Option<(Sweep, Swing)> {
+    let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
+    let ends = distance(bot).filter(|_| !is_recorded)?;
+    let profile = files.load(&MOVEMENT, &MOVEMENT_RECORDS, name);
+    let time = |direction: &str| {
+        let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
+        profile.range(&min, &max)
+    };
+    let swing = Swing {
+        there: time("Forward"),
+        back: time("Back"),
+        pause: Range::default(),
+    };
+    let [chance, min, max] = PAUSES[1];
+    let sweep = Sweep {
+        ends,
+        chance: profile.number(chance),
+        pause: profile.range(min, max),
+    };
+    (!stops_in_its_distance(&profile)).then_some((sweep, swing))
 }
 
 /// Tells whether a bot that comes back to its distance stops there. It then

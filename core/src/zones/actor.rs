@@ -5,12 +5,13 @@
 
 use super::jet::{Burner, Jet};
 use super::{Fate, Run, Traveler, above_floor};
-use crate::distances::{FRAME, SPREAD, draw};
+use crate::distances::crossing::{Crossing, Sweep};
+use crate::distances::{self, FRAME, SPREAD, Way, draw};
 use crate::heights::dice::Dice;
 use crate::model::BotKind;
 use crate::model::map::{Map, Obstacles, Outline, Path};
 use crate::model::profiles::{
-    Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range,
+    Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Swing,
 };
 use crate::model::space::Point;
 use crate::pushing::Pushers;
@@ -27,6 +28,8 @@ pub struct Manner<R> {
     pub turns: [R; 2],
     /// How its height changes besides its jumps.
     pub height: Height,
+    /// How it keeps its distance with these times ahead and back, if it moves from one end of it to the other.
+    pub sweep: Option<(Sweep, Swing)>,
 }
 
 /// How the height of a bot changes.
@@ -243,6 +246,8 @@ pub struct Actor<'a, R> {
     stoop: Stoop,
     /// Its jetpack with its own times, once it uses one.
     burner: Option<Burner>,
+    /// Its way from one end of its distance to the other, if it moves like that.
+    crossing: Option<Crossing>,
 }
 
 impl<'a, R: Rule> Actor<'a, R> {
@@ -300,6 +305,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             rush: None,
             stoop: Stoop::default(),
             burner: None,
+            crossing: None,
         };
         actor.begin(0.0);
         actor.settle();
@@ -389,11 +395,50 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.movement.jetpack = None;
             self.movement.air_jumps = None;
         }
+        self.crossing = self.manner.sweep.map(|sweep| self.crossing(sweep, now));
         self.stoop = Stoop {
             until: now,
             ..Stoop::default()
         };
         self.stoop(now);
+    }
+
+    /// Returns its way through its distance from now on, in the direction in which it moves.
+    fn crossing(&mut self, (sweep, swing): (Sweep, Swing), now: f64) -> Crossing {
+        let dice = Dice(self.chances.ahead.roll().to_bits());
+        let mut crossing = Crossing::new(sweep, swing, dice);
+        crossing.returns = self.crossing.as_ref().and_then(|before| before.returns);
+        crossing.go(now, side_of(&self.run.ahead));
+        crossing
+    }
+
+    /// Lets it move from one end of its distance to the other, if it does that. A wall may have turned it around.
+    fn cross(&mut self, now: f64) {
+        let away = self.away();
+        let Some(crossing) = &mut self.crossing else {
+            return;
+        };
+        let own = &mut self.run.ahead;
+        if own.rests <= now && own.until < f64::INFINITY {
+            crossing.go(now, side_of(own));
+        }
+        let way = distances::Rule::way(crossing, self.frame, now, away);
+        own.is_back = match way {
+            Way::Level => own.is_back,
+            _ => way == Way::Back,
+        };
+        own.rests = if way == Way::Level {
+            f64::INFINITY
+        } else {
+            now
+        };
+        own.until = f64::INFINITY;
+    }
+
+    /// Returns how far it is from the player.
+    fn away(&self) -> f64 {
+        let [x, y] = moved(self.run.body.place, [self.player.x, self.player.y], -1.0);
+        x.hypot(y)
     }
 
     /// Crouches or stands up if it is time for that, and changes its speed.
@@ -425,6 +470,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let is_dead = self.run.suffer(now, &mut self.fate) && is_mortal;
         self.choose(now);
         self.stoop(now);
+        self.cross(now);
         self.turn(now);
         self.rise(now);
         self.go(now);
@@ -710,9 +756,9 @@ impl<'a, R: Rule> Actor<'a, R> {
             return [0.0; 2];
         }
         let run = &self.run;
-        let [x, y] = moved(run.body.place, [self.player.x, self.player.y], -1.0);
-        let far = x.hypot(y);
-        let ahead = match run.pattern.and_then(|it| it.distance) {
+        let far = self.away();
+        let kept = run.pattern.and_then(|it| it.distance);
+        let ahead = match kept.filter(|_| self.crossing.is_none()) {
             Some(kept) if far > kept.max => 1.0,
             Some(kept) if far < kept.min => -1.0,
             _ => run.ahead.way(now),
@@ -773,6 +819,11 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 }
 
+/// Returns where a movement ahead and back leads.
+fn side_of(own: &Own) -> Way {
+    if own.is_back { Way::Back } else { Way::Ahead }
+}
+
 /// Tests for bots in their rooms.
 #[cfg(test)]
 mod tests {
@@ -798,6 +849,7 @@ mod tests {
                 bot.character.movement.speed,
             ),
             height,
+            sweep: None,
         };
         let mut actor = Actor::new(&role, 1, &manners, true);
         let mut places = Vec::new();
@@ -1075,5 +1127,59 @@ mod tests {
         let places = live(boosts, &map(&[]), Height::Stopped, 1.0);
         let top = places.iter().map(|it| it.z).fold(0.0, f64::max);
         assert!(top > 150.0, "{top}");
+    }
+
+    /// Returns how far from the player a bot is in each frame of 20 s that sweeps through its distance.
+    fn sweeping(chance: f64) -> Vec<f64> {
+        let mut bot = runner();
+        let movement = &mut bot.character.movement;
+        (movement.gravity, movement.braking_friction) = (1.0, 10.0);
+        let ends = Range::new(1500.0, 2000.0);
+        let pattern = &mut bot.patterns[0].value;
+        pattern.distance = Some(ends);
+        let sweep = Sweep {
+            ends,
+            chance,
+            pause: Range::new(1.0, 1.0),
+        };
+        let sweep = pattern.forward.map(|swing| (sweep, swing));
+        let kind = BotKind {
+            name: "Bot".to_owned(),
+            weight: 1.0,
+            profile: Some(Sourced::unsourced(bot)),
+        };
+        let map = map(&[]);
+        let obstacles = map.obstacles();
+        let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
+        let manners = |_: &Bot, _: Option<&Pattern>| Manner {
+            turns: Turning::pair(None, 1000.0),
+            height: Height::Stopped,
+            sweep,
+        };
+        let mut actor = Actor::new(&role, 1, &manners, false);
+        let frames = 0..(20.0 / FRAME) as usize;
+        let away = frames.map(|frame| {
+            actor.step(frame as f64 * FRAME);
+            actor.away()
+        });
+        away.collect()
+    }
+
+    /// A bot that sweeps moves from one end of its distance to the other, although its own times are much longer.
+    /// It may pause before it turns around.
+    #[test]
+    fn bots_sweep_through_their_distance() {
+        let is_still = |away: &[f64]| (away[0] - away[1]).abs() < 0.1;
+        let [free, paused] = [0.0, 1.0].map(sweeping);
+        for away in [&free, &paused] {
+            let after = &away[(2.0 / FRAME) as usize..];
+            let nearest = after.iter().copied().fold(f64::INFINITY, f64::min);
+            let farthest = after.iter().copied().fold(0.0, f64::max);
+            assert!((1350.0..1500.0).contains(&nearest), "{nearest}");
+            assert!((2000.0..2150.0).contains(&farthest), "{farthest}");
+        }
+        let still = |away: &[f64]| away.windows(2).filter(|pair| is_still(pair)).count();
+        assert!(still(&free) < 60, "{}", still(&free));
+        assert!(still(&paused) as f64 * FRAME > 8.0, "{}", still(&paused));
     }
 }

@@ -10,8 +10,9 @@ use std::ops;
 use std::sync::Arc;
 
 use crate::distances::FRAME;
+use crate::distances::crossing::Sweep;
 use crate::model::map::{Map, Obstacles};
-use crate::model::profiles::{Bot, Pattern};
+use crate::model::profiles::{Bot, Pattern, Swing};
 use crate::model::{BotKind, Sourced};
 use crate::pushing::Pushers;
 use crate::walls::{Room, Rule, Turning};
@@ -156,22 +157,34 @@ impl Judge {
         let bot = &self.kind.profile.as_ref()?.value;
         let walls = bot.patterns.first()?.value.walls;
         let speed = bot.character.movement.speed;
-        self.watch(&self.kind, || Turning::pair(walls, speed))
+        self.watch(&self.kind, || Turning::pair(walls, speed), None)
     }
 
-    /// Returns how it looks with some changes and other rules by which it turns around.
+    /// Returns how it looks with some changes, other rules by which it turns around, and another way to keep its
+    /// distance, if it keeps one.
     pub fn changed<R: Rule>(
         &self,
         change: impl FnOnce(&mut Bot),
         rules: impl Fn() -> [R; 2],
+        sweep: Option<Sweep>,
     ) -> Option<Habit> {
         let mut kind = self.kind.clone();
-        change(&mut kind.profile.as_mut()?.value);
-        self.watch(&kind, rules)
+        let bot = &mut kind.profile.as_mut()?.value;
+        change(bot);
+        let pattern = &mut bot.patterns.first_mut()?.value;
+        let sweep = sweep.filter(|_| pattern.distance.is_some());
+        pattern.distance = sweep.map(|sweep| sweep.ends).or(pattern.distance);
+        let sweep = sweep.zip(pattern.forward);
+        self.watch(&kind, rules, sweep)
     }
 
     /// Plays all runs of a bot.
-    fn watch<R: Rule>(&self, kind: &BotKind, rules: impl Fn() -> [R; 2]) -> Option<Habit> {
+    fn watch<R: Rule>(
+        &self,
+        kind: &BotKind,
+        rules: impl Fn() -> [R; 2],
+        sweep: Option<(Sweep, Swing)>,
+    ) -> Option<Habit> {
         let Place {
             map,
             obstacles,
@@ -183,6 +196,7 @@ impl Judge {
         let manners = |_: &Bot, _: Option<&Pattern>| Manner {
             turns: rules(),
             height: Height::Stopped,
+            sweep,
         };
         let runs = RUNS.map(|run| {
             let actor = Actor::new(&role, run, &manners, false);
@@ -213,7 +227,7 @@ fn angles<R: Rule>(mut actor: Actor<R>, player: [f64; 2]) -> Vec<f64> {
 mod tests {
     use super::*;
     use crate::model::map::{Area, SpawnGroup};
-    use crate::model::profiles::{Push, Range, Swing};
+    use crate::model::profiles::{Push, Range};
     use crate::model::space::Point;
     use crate::zones::tests::{map, runner};
 
@@ -266,11 +280,35 @@ mod tests {
         let judge = judge(&own);
         let habit = judge.own().expect("it moves");
         let rules = || Turning::pair(None, 1000.0);
-        let same = judge.changed(|_| (), rules).expect("it moves");
-        let other = judge.changed(|bot| *bot = slow, rules).expect("it moves");
+        let same = judge.changed(|_| (), rules, None).expect("it moves");
+        let other = judge
+            .changed(|bot| *bot = slow, rules, None)
+            .expect("it moves");
         assert_eq!(same.gap(&habit), 0.0);
         assert!(other.gap(&habit) > 0.5, "{habit:?} {other:?}");
         assert_eq!(other.gap(&habit), habit.gap(&other));
+    }
+
+    /// A bot that keeps another distance looks faster if it is closer.
+    #[test]
+    fn distances_are_judged() {
+        let mut own = bot(1.0);
+        let pattern = &mut own.patterns[0].value;
+        pattern.forward = pattern.sideways;
+        pattern.distance = Some(Range::new(2500.0, 3000.0));
+        let judge = judge(&own);
+        let rules = || Turning::pair(None, 1000.0);
+        let speed = |ends: Range| {
+            let sweep = Sweep {
+                ends,
+                chance: 0.0,
+                pause: Range::default(),
+            };
+            let habit = judge.changed(|_| (), rules, Some(sweep));
+            habit.expect("it moves").0[2]
+        };
+        let [far, near] = [2500.0, 1000.0].map(|min| speed(Range::new(min, min + 100.0)));
+        assert!(near > 1.5 * far, "{near} {far}");
     }
 
     /// Others that push a bot back make it faster than it gets by itself, and are part of what a result depends on.

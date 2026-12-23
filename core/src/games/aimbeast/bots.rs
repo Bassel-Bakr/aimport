@@ -118,7 +118,7 @@ pub(super) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
     let searches = kinds.iter().flat_map(|kind| {
         let bot = kind.profile.as_ref();
         let kept = bot.and_then(|bot| distance(model, &kind.name, &bot.value, effort));
-        let turns = bot.map(|bot| turns(&pushes, &kind.name, &bot.value, effort));
+        let turns = bot.map(|bot| turns(model, &pushes, &kind.name, &bot.value, effort));
         [
             pushes.search(kind),
             kept.and_then(NewDistance::search),
@@ -152,7 +152,7 @@ pub(super) fn write<'a>(
             Some(bot) => {
                 let life = life(model, &bot.value);
                 let influences = Influences {
-                    turns: turns(&pushes, &kind.name, &bot.value, effort).settle(),
+                    turns: turns(model, &pushes, &kind.name, &bot.value, effort).settle(),
                     distance: distance(model, &kind.name, &bot.value, effort),
                     shots: hits.as_ref().and_then(|hits| hits.shots(&bot.value)),
                     can_hurt: hits
@@ -335,8 +335,15 @@ fn life(model: &Scenario, bot: &Bot) -> Life {
 }
 
 /// Returns how a bot turns around at walls.
-fn turns(pushes: &Pushes, name: &str, bot: &Bot, effort: Effort) -> NewTurns {
-    movement::new_turns(name, bot, pushes.surroundings(name).as_ref(), effort)
+fn turns(model: &Scenario, pushes: &Pushes, name: &str, bot: &Bot, effort: Effort) -> NewTurns {
+    let distance = distance(model, name, bot, effort);
+    movement::new_turns(
+        name,
+        bot,
+        pushes.surroundings(name).as_ref(),
+        distance,
+        effort,
+    )
 }
 
 /// Returns how far from the player a bot starts, unless the player can move.

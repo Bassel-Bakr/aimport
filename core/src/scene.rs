@@ -597,6 +597,7 @@ mod tests {
         perform(scenario, Show::Watch(wish), |bot, _| Manner {
             turns: Turning::pair(None, bot.character.movement.speed),
             height: Height::Stopped,
+            sweep: None,
         })
     }
 

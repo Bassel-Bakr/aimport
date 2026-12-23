@@ -11,10 +11,11 @@
 //! away from a wall, so the new one turns around farther from that wall. Pushes also make it faster than it
 //! gets by itself, which a higher speed can stand in for (C-045).
 
-use std::{iter, ops};
+use std::{iter, ops, ptr};
 
-use super::{NamedValue, PROFILES, number};
+use super::{NamedValue, NewDistance, PROFILES, number};
 use crate::convert::Effort;
+use crate::distances::crossing::Sweep;
 use crate::games::Search;
 use crate::games::aimbeast::drag::{Steering, is_in_air};
 use crate::games::aimbeast::files::Profile;
@@ -249,6 +250,7 @@ impl NewTurns {
             gaits: gaits.collect(),
             sides,
             ends: ends.to_vec(),
+            distance: None,
             in_turn: is_pushed,
             runs,
         });
@@ -259,6 +261,13 @@ impl NewTurns {
             range,
             begins_opposite,
             target,
+        }
+    }
+
+    /// Lets the bot keep a distance to the player while it is judged.
+    pub fn keep(&mut self, distance: Option<NewDistance>) {
+        if let Some(target) = &mut self.target {
+            target.distance = distance;
         }
     }
 
@@ -434,6 +443,8 @@ struct Target {
     sides: Vec<f64>,
     /// How far it may look ahead and back.
     ends: Vec<f64>,
+    /// The distance that the new bot keeps, if it keeps one.
+    distance: Option<NewDistance>,
     /// Whether these are chosen one after the other, because there are too many combinations.
     in_turn: bool,
     /// Number of runs with which settings are compared.
@@ -516,14 +527,23 @@ impl Target {
     /// itself, if that can be seen.
     fn judged(&self, judge: &Judge, choices: &[Choice]) -> Option<Choice> {
         let own = judge.own()?;
+        let sweep = self.sweep(judge);
         let gaps = in_parallel(choices, |choice| {
             let change = |bot: &mut Bot| self.apply(choice, bot);
-            let habit = judge.changed(change, || choice.ranges.map(Looking::new));
+            let habit = judge.changed(change, || choice.ranges.map(Looking::new), sweep);
             habit.map_or(f64::INFINITY, |habit| {
                 habit.gap(&own) + choice.changes() * CLEARLY_SEEN
             })
         });
         choices.get(closest(&gaps)).copied()
+    }
+
+    /// Returns how the new bot keeps its distance for a judge. Only its main movement profile makes pauses.
+    fn sweep(&self, judge: &Judge) -> Option<Sweep> {
+        let sweep = self.distance.as_ref()?.settle(&mut Vec::new());
+        let is_main = ptr::eq(&self.judges[self.main], judge);
+        let chance = if is_main { sweep.chance } else { 0.0 };
+        Some(Sweep { chance, ..sweep })
     }
 
     /// Tries all gaits and ranges for a choice, one after the other. Each is only taken if the bot then looks to
@@ -743,6 +763,7 @@ mod tests {
             let manners = |_: &Bot, _: Option<&Pattern>| Manner {
                 turns: [0.0, range].map(Looking::new),
                 height: Height::Stopped,
+                sweep: None,
             };
             let mut actor = Actor::new(&role, 1, &manners, false);
             let places = (0..240).map(|frame| {

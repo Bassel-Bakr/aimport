@@ -4,6 +4,8 @@
 //! Their distances are written down at fixed times and compared like heights. All chance comes from
 //! fixed seeds, so everything here gives the same result each time and on each computer.
 
+pub mod crossing;
+
 use std::array;
 use std::ops;
 

@@ -187,6 +187,7 @@ mod tests {
         perform(&scenario(), show, |bot, _| Manner {
             turns: Turning::pair(None, bot.character.movement.speed),
             height: Height::Stopped,
+            sweep: None,
         });
         last
     }

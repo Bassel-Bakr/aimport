@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::Rhythm;
+use super::read::sweep;
 use super::walls::{HEIGHTS, Looking, ranges};
 use crate::games::FindFile;
 use crate::games::aimbeast::files::{Files, Profile};
@@ -17,8 +18,8 @@ use crate::zones::jet::{Hop, Jet};
 /// How far a bot looks up and down that says nothing about it.
 const USUAL_HEIGHT: f64 = 50.0;
 
-/// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, and when
-/// their jetpacks are on.
+/// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, when their
+/// jetpacks are on, and how they keep their distance.
 pub(in crate::games::aimbeast) fn play(
     scenario: &Scenario,
     find_file: FindFile,
@@ -39,17 +40,24 @@ pub(in crate::games::aimbeast) fn play(
             } else {
                 jet(&file).map(Height::Lifted)
             };
-            (name, (ranges(&file), height))
+            let patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+            let sweeps: BTreeMap<_, _> = patterns
+                .filter(|pattern| pattern.forward.is_some() && pattern.distance.is_some())
+                .filter_map(|it| Some((it.name.clone(), sweep(&file, &it.name, &mut files)?)))
+                .collect();
+            (name, (ranges(&file), height, sweeps))
         })
         .collect();
+    let unknown = Default::default();
     scene::perform(scenario, show, |bot, pattern| {
-        let (ranges, height) = own.get(&bot.character.name).copied().unwrap_or_default();
+        let (ranges, height, sweeps) = own.get(&bot.character.name).unwrap_or(&unknown);
         let looks = pattern.is_some_and(|pattern| pattern.walls.is_some());
         let rises = pattern.is_some_and(|pattern| pattern.upward.is_some());
         let usual = if rises { Height::Stopped } else { Height::Kept };
         Manner {
             turns: ranges.map(|range| Looking::new(if looks { range } else { 0.0 })),
             height: height.unwrap_or(usual),
+            sweep: pattern.and_then(|pattern| sweeps.get(&pattern.name).copied()),
         }
     })
 }

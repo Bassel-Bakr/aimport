@@ -323,14 +323,22 @@ pub(super) fn new_distance(
     NewDistance::new(&main.value, movement, speed, start, effort)
 }
 
-/// Returns how a bot in its room turns around at walls.
-pub(super) fn new_turns(name: &str, bot: &Bot, room: Option<&Room>, effort: Effort) -> NewTurns {
+/// Returns how a bot in its room turns around at walls that keeps this distance, if it keeps one.
+pub(super) fn new_turns(
+    name: &str,
+    bot: &Bot,
+    room: Option<&Room>,
+    distance: Option<NewDistance>,
+    effort: Effort,
+) -> NewTurns {
     let patterns = most_common(bot, &mut Report::default());
     let main = longest_used(bot, patterns.iter().copied());
     let mut places = patterns.iter();
     let main = places.position(|pattern| main.is_some_and(|main| ptr::eq(*pattern, main)));
     let patterns: Vec<_> = patterns.iter().map(|pattern| &pattern.value).collect();
-    NewTurns::new(name, bot, &patterns, main.unwrap_or(0), room, effort)
+    let mut turns = NewTurns::new(name, bot, &patterns, main.unwrap_or(0), room, effort);
+    turns.keep(distance);
+    turns
 }
 
 /// Returns what lifts a new bot again and again in the air and when it does, if its most common

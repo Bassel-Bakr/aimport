@@ -1868,7 +1868,8 @@ found tiny distances in which a bot trembles as often. The numbers looked good (
 wrong. The spectrum of the speed showed it. It is not part of the search, so it is a good check: it differs by
 2.7% in the middle now and by 5.3% with the whole distance.
 
-**Open.** The player stands still here. Walls are left out. A bot with several movement profiles has one
+**Open.** The player stands still here. Walls are left out, and so is that a bot has less control in the air: the targets of VT
+Popcorn Intermediate S5 are up to 6 m away from the distance of the original. A bot with several movement profiles has one
 distance, which fits the profile that it uses most, and only that one gets the pauses. Nothing of it was tried in
 the game.
 
@@ -2251,14 +2252,14 @@ three times the speed. Another one is only taken if the target then looks clearl
 The app had shown many of these targets wrongly before, and it now plays them by the rules of `docs/app.md`: keys in
 turns, jetpacks of Aimbeast with their own times and clearances, and walls as far as a bot looks. The mean gap of
 C-084 for all 44 different pushed targets, in 6 runs of 60 s that no search has seen, is 0.32. Without the judge it is
-0.40, and between two sets of runs of the original it is 0.13.
+0.41, and between two sets of runs of the original it is 0.13.
 
 | Targets | Between runs of the original | Without the judge | Now |
 |---|---|---|---|
 | VT Pasu Intermediate, Speed, Hard | 0.08 to 0.11 | 0.79 to 0.82 | 0.22 to 0.55 |
 | VT Pasu Novice Tracking | 0.10 | 1.48 | 0.63 |
-| Curvesphere | 0.33 | 0.80 | 0.34 |
-| VT Raw Control, 10 kinds | 0.02 to 0.37 | 0.13 to 0.63 | 0.10 to 0.35 |
+| Curvesphere, Altered Easy | 0.33, 0.49 | 0.80, 0.78 | 0.36, 0.21 |
+| VT Raw Control, 10 kinds | 0.02 to 0.37 | 0.25 to 0.56 | 0.11 to 0.41 |
 | VT Pasu Elite | 0.05 | 0.32 | 0.43 |
 
 The heights are 2.7 m from those of the original in the mean, and 1.2 m between two sets of its runs.
@@ -2288,13 +2289,10 @@ pushes: the helpers reach little beyond the walls there.
   48 m/s for a short time, where pushes add up near the floor and the ceiling. An Aimbeast bot has one top speed. In
   VT Pasu Novice S5, the target is also 7 to 9 m higher than in the original.
 - The judge changes nothing for Pasu Palace, Pasu VP, SnowClick Revosect Int and VT Pasu Viscose Advanced, which stay
-  0.47 to 0.80 away. A search that goes on from each best choice brought some of them closer, but others farther
+  0.47 to 1.09 away. A search that goes on from each best choice brought some of them closer, but others farther
   away, and was not better in the mean (0.32, and 0.33 with more runs for the last decision), so it is not used.
 - VT Pasu Elite, RawControlSphere Easier and AmareRawControl look a little less like the original than without the
   judge (0.43, 0.21 and 0.25 instead of 0.32, 0.13 and 0.10).
-- The corrected simulation also changes 50 bots that nobody pushes, in 20 other scenarios. The 40 of VT Popcorn
-  look a little less like the original than before (0.20 instead of 0.17, by chance 0.09), 7 of them clearly less and
-  2 clearly more. The other families stay the same. Why was not looked into.
 - Some targets of AmareRawControl fall out of the map in the app, in the original and in the conversion. Whether they do
   in KovaaKs is not known.
 - FlowerRawControl Easier keeps 24 m from the player and follows a path, so the pushes hardly reach it.
@@ -3713,10 +3711,23 @@ times or a stronger control in the air cost 0.1 each. The first choice of the si
 another one is smaller by at least 0.2 (`OVERRULED`). Of 187 scenarios in which the smallest gap alone chose something else, 31
 became better and 33 worse. With the 0.2, it was 16 and 11.
 
+**The distance to the player (2026-12-23).** The judge and the app played new bots with the rule of KovaaKs for distances
+(C-038), not with the one of Aimbeast. This mattered most for fast bots with little control in the air: a target of VT
+Popcorn Advanced S5 Speed seemed to come 7 m closer to the player than in the original, and it is 4 m. Now both use the rule of
+Aimbeast that is compared with its code (`core/src/distances/crossing.rs`), and the judge knows the ends and pauses that the new
+bot gets. The gap of the 40 bots of VT Popcorn is 0.138 in 24 runs. It was 0.146 with the judge before, and 0.141 before
+C-045 judged pushed bots, so nothing is left of what looked like a side effect of that. By chance it is 0.038.
+
+82 installed scenarios change with this. The mean gap of their 166 bots goes from 0.49 to 0.43. 29 bots are clearly closer
+in it and 17 clearly farther. The most are "Smooth Vertical Tracking" (3.81 to 0.95) and two "Leapstrafes Control Phantasy"
+(2.8 and 2.5 to 0.4). Among the 17 are bots of Popcorn Voltaic and Popcorn Goated, which circle around the player, so that their
+gap differs by up to 0.5 by chance. Three times as many runs of the judge did not help them (all 66 bots of Popcorn: 0.337
+before, 0.340 now, 0.336 with more runs).
+
 **Counts.** All six are close to their originals again, as the app plays them. Of 362 installed scenarios that change with this
-and with C-040, 75 are clearly closer in the three numbers and 39 clearly farther. The farthest are both "Leapstrafes Control
+and with C-040, 75 are clearly closer in the three numbers and 39 clearly farther. The farthest were both "Leapstrafes Control
 Phantasy", "Pasu Palace Easy", "Pole Centering Dodge" and "mccoyfrozentrack". The first three have other ends of
-their distance or other bots that push them, which the judge does not know.
+their distance or other bots that push them, which the judge did not know then.
 
 **Limits.** Only the four best choices are played, so a good one that the simulation puts further back is not found. Each
 movement profile is judged alone, with the first direction that the bot has in KovaaKs, also if C-079 turns it around. Bots that others push are judged since 2026-12-23 (C-045). Bots that wait for a hit are judged as if they had been hit. The original is what the

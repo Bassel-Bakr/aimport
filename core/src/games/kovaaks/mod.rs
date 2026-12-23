@@ -138,6 +138,7 @@ impl Game for Kovaaks {
             Manner {
                 turns: Turning::pair(walls, whole_speed(bot, pattern)),
                 height: Height::Stopped,
+                sweep: None,
             }
         }))
     }

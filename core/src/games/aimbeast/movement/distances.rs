@@ -7,10 +7,10 @@
 
 use super::{NamedValue, PAUSES, back_factor, number, speed_ahead};
 use crate::convert::Effort;
-use crate::distances::{Body, Course, Keeper, Rule, Tape, Way, draw, first_way, time_of};
+use crate::distances::crossing::{Crossing, Sweep};
+use crate::distances::{Body, Course, Keeper, Tape};
 use crate::games::Search;
 use crate::games::aimbeast::format::Value;
-use crate::heights::dice::Dice;
 use crate::heights::memory::Memory;
 use crate::heights::search::{Genes, Size, search};
 use crate::model::profiles::{Movement, Pattern, Range, Swing};
@@ -19,9 +19,6 @@ use crate::tables::{self, Table};
 
 /// Time in seconds after which a bot that left its distance decides again.
 const NOTICE: f64 = 0.1;
-
-/// Number of frames from one look at the distance to the next.
-const CHECK: usize = 3;
 
 /// Number of numbers that are searched: both ends of the distance as shares of its size, the chance of a
 /// pause, and the ends of its time as shares of the mean time of a way.
@@ -56,13 +53,13 @@ static TYPICAL: Table<Vec<Genes<GENES>>> =
     Table::new(|| tables::read(include_str!("distances.json")));
 
 /// What the searches have found so far.
-static FOUND: Memory<Option<Settings>> = Memory::new();
+static FOUND: Memory<Option<Sweep>> = Memory::new();
 
 /// The distance that a new bot keeps.
 #[derive(Debug)]
 pub(in crate::games::aimbeast) struct NewDistance {
     /// How it does that by the formula.
-    formula: Settings,
+    formula: Sweep,
     /// What is different then, if something is.
     reason: Option<&'static str>,
     /// The bot, if something better can be searched for.
@@ -80,7 +77,7 @@ impl NewDistance {
         effort: Effort,
     ) -> Option<Self> {
         let distance = pattern.distance?;
-        let formula = Settings {
+        let formula = Sweep {
             ends: reached(pattern, distance, movement, new_speed, start),
             chance: 0.0,
             pause: Range::default(),
@@ -115,7 +112,7 @@ impl NewDistance {
     }
 
     /// Returns how the bot keeps its distance, and adds what is different.
-    pub fn settle(&self, reasons: &mut Vec<&'static str>) -> Settings {
+    pub fn settle(&self, reasons: &mut Vec<&'static str>) -> Sweep {
         let found = self.target.as_ref().and_then(Target::find);
         reasons.extend(found.map_or(self.reason, |_| Some(ADAPTED)));
         found.unwrap_or(self.formula)
@@ -155,17 +152,7 @@ fn reached(
 }
 
 /// How a new bot keeps its distance.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(in crate::games::aimbeast) struct Settings {
-    /// The ends of the distance.
-    ends: Range,
-    /// The chance of a pause before it turns around between ahead and back.
-    chance: f64,
-    /// The time of such a pause.
-    pause: Range,
-}
-
-impl Settings {
+impl Sweep {
     /// Returns the records of the bot.
     pub fn records(&self) -> [NamedValue; 3] {
         [
@@ -182,83 +169,6 @@ impl Settings {
         }
         let values = [self.chance, self.pause.min, self.pause.max].map(number);
         PAUSES[1].into_iter().zip(values).collect()
-    }
-}
-
-/// The rule of a bot in Aimbeast. Outside of its distance, it turns around to it. It remembers which end
-/// it left last, and only turns around at the other one from then on.
-#[derive(Debug)]
-struct Crossing {
-    /// The settings.
-    settings: Settings,
-    /// Its own movement ahead and back.
-    swing: Swing,
-    /// Where it has to move since it last was outside, if it ever was.
-    returns: Option<Way>,
-    /// Where it moves now.
-    way: Way,
-    /// Where it moves after its pause.
-    next: Way,
-    /// When the time for its way or its pause is over.
-    until: f64,
-    /// The chance for everything.
-    dice: Dice,
-}
-
-impl Crossing {
-    /// Begins a run.
-    fn new(settings: Settings, swing: Swing, mut dice: Dice) -> Self {
-        let way = first_way(&mut dice);
-        Self {
-            settings,
-            swing,
-            returns: None,
-            way,
-            next: way,
-            until: draw(time_of(&swing, way), &mut dice),
-            dice,
-        }
-    }
-
-    /// Takes a way, and draws the time for it.
-    fn go(&mut self, now: f64, way: Way) {
-        self.way = way;
-        self.until = now + draw(time_of(&self.swing, way), &mut self.dice);
-    }
-
-    /// Takes a way, maybe after a pause if it is another one. During a pause, it does nothing.
-    fn turn(&mut self, now: f64, way: Way) {
-        if self.way == Way::Level {
-            return;
-        }
-        if way != self.way && self.dice.roll() < self.settings.chance {
-            self.way = Way::Level;
-            self.next = way;
-            self.until = now + draw(self.settings.pause, &mut self.dice);
-        } else {
-            self.go(now, way);
-        }
-    }
-}
-
-impl Rule for Crossing {
-    fn way(&mut self, frame: usize, now: f64, away: f64) -> Way {
-        if now >= self.until {
-            if self.way == Way::Level {
-                self.go(now, self.next);
-            } else {
-                self.turn(now, self.returns.unwrap_or(self.way.opposite()));
-            }
-        }
-        let Range { min, max } = self.settings.ends;
-        if frame.is_multiple_of(CHECK) && (away < min || away > max) {
-            let way = if away > max { Way::Ahead } else { Way::Back };
-            self.returns = Some(way);
-            if way != self.way {
-                self.turn(now, way);
-            }
-        }
-        self.way
     }
 }
 
@@ -299,7 +209,7 @@ struct Target {
     /// Its speed in Aimbeast.
     speed: f64,
     /// The settings by the formula.
-    formula: Settings,
+    formula: Sweep,
     /// How to search.
     plan: Plan,
 }
@@ -311,13 +221,13 @@ impl Target {
     }
 
     /// Returns the settings that let the bot move most like in the source, unless the formula does.
-    fn find(&self) -> Option<Settings> {
+    fn find(&self) -> Option<Sweep> {
         FOUND.get(self.key(), || self.tune())
     }
 
     /// Searches for these settings. The best ones are compared with those of the formula in runs that the
     /// search has not seen.
-    fn tune(&self) -> Option<Settings> {
+    fn tune(&self) -> Option<Sweep> {
         let Plan { size, runs } = self.plan;
         let course = Course::new(&self.keeper, self.start, 0..runs)?;
         let Range { min, max } = self.formula.ends;
@@ -338,11 +248,11 @@ impl Target {
     }
 
     /// Returns the settings for some genes.
-    fn express(&self, course: &Course, genes: &Genes<GENES>) -> Settings {
+    fn express(&self, course: &Course, genes: &Genes<GENES>) -> Sweep {
         let [near, far, chance, short, long] = *genes;
         let Swing { there, back, .. } = self.keeper.swing;
         let mean = f64::midpoint(there.mean(), back.mean());
-        Settings {
+        Sweep {
             ends: Range::new(course.place(near), course.place(far)),
             chance,
             pause: Range::new(short * mean, long * mean),
@@ -350,13 +260,13 @@ impl Target {
     }
 
     /// Returns how far the bot is from that in the source with some settings.
-    fn gap(&self, course: &Course, settings: &Settings) -> f64 {
+    fn gap(&self, course: &Course, settings: &Sweep) -> f64 {
         self.race(course, settings, f64::INFINITY)[1]
     }
 
     /// Returns how far the bot is from that in the source with some settings, in the first group of the runs
-    /// and in all of them. Settings that are hopeless after the first group do not play the others.
-    fn race(&self, course: &Course, settings: &Settings, highest: f64) -> [f64; 2] {
+    /// and in all of them. Sweep that are hopeless after the first group do not play the others.
+    fn race(&self, course: &Course, settings: &Sweep, highest: f64) -> [f64; 2] {
         let body = Body {
             speeds: [self.speed; 3],
             ..self.keeper.body
@@ -375,8 +285,9 @@ impl Target {
 
 #[cfg(test)]
 mod tests {
-    use super::{Crossing, LAST, LAST_RUNS, Plan, Settings, Target};
+    use super::{LAST, LAST_RUNS, Plan, Target};
     use crate::convert::Effort;
+    use crate::distances::crossing::{Crossing, Sweep};
     use crate::distances::{Body, Course, Keeper, Rule, Way};
     use crate::games::recorded::{Finding, Table};
     use crate::heights::dice::Dice;
@@ -407,7 +318,7 @@ mod tests {
         from + (to - from) * ((now - start) / (end - start).max(STEP))
     }
 
-    /// A bot in Aimbeast takes the same ways at the same times, also while its distance changes.
+    /// A bot takes the same ways at the same times, also while its distance changes.
     #[test]
     fn bots_cross_their_distance_like_in_the_game() {
         Table::read("aimbeast/kept_distances").check(&[], 0, |row| {
@@ -417,7 +328,7 @@ mod tests {
                 .map(|(time, distance)| (*time, distance.parse().expect("it is a distance")));
             let path: Vec<_> = path.collect();
             let is_paused = row.text("time of each pause") != "-";
-            let settings = Settings {
+            let sweep = Sweep {
                 ends: Range::new(
                     row.number("DistanceFromPlayerMin"),
                     row.number("DistanceFromPlayerMax"),
@@ -435,7 +346,7 @@ mod tests {
                 pause: always(0.0),
             };
             let mut recorded = pairs(row.text("changes of its way"));
-            let mut bot = Crossing::new(settings, swing, Dice(1));
+            let mut bot = Crossing::new(sweep, swing, Dice(1));
             (bot.way, bot.until) = (
                 Way::Back,
                 if recorded.get(1).is_some_and(|it| it.0 < 0.02) {
@@ -493,7 +404,7 @@ mod tests {
             },
             start: Some(always(2100.0)),
             speed: 900.0,
-            formula: Settings {
+            formula: Sweep {
                 ends: Range::new(1000.0, 1900.0),
                 chance: 0.0,
                 pause: always(0.0),
