@@ -4,6 +4,21 @@
 conversion next to each other in 3D, shows the report, and installs the conversion. Everything runs on this computer.
 The page needs no internet.
 
+## Starting it
+
+A double click on `aimport.exe`, or `aimport` without a command, starts the app as well. The window that opens stays open
+while the app runs, names the version and the address of the page, and stops the app when it is closed. If the app cannot
+start, the window says why and waits for Enter, so that the reason can be read.
+
+- **Games.** The app asks the registry of Windows where Steam is, and reads the other libraries of Steam from
+  `steamapps/libraryfolders.vdf`. For each game it takes the library in which Steam has installed it
+  (`appmanifest_<number>.acf`), or else the first one with a folder of the game. So the games can be on different drives.
+  `--steam` names a library or the folder of Steam instead.
+- **Port.** The page is on port 4747. If that one is taken, for example because the app runs already, it gets a free
+  one. A port that is chosen with `--port` is never exchanged for another.
+- **A game that is missing.** Its scenarios are missing in the list. Conversions for it can be watched and played in the
+  page, but not installed.
+
 ## What it does
 
 1. **List.** All scenario files in the folders of both games and of their workshops, with a search by name.
@@ -112,8 +127,20 @@ of the scenario.
 The page decides what a shot hits, because it knows what you saw. The server is about two frames ahead of the picture,
 so that the bots move smoothly.
 
+## Handing it to others
+
+`python scripts/package.py` builds `dist/aimport-<version>-windows.zip` with the program, `README.md` as `README.txt`, and
+`LICENSES.txt` with the licenses of everything by others that is inside the program. The version is the one in
+`Cargo.toml`.
+
+- The program in it needs no other files, not even the runtime of Visual C++ that many computers lack.
+- The compiler writes the paths of source files into programs, and these contain the name of the user. The script replaces
+  their beginnings, and stops if the name is still in one of the files.
+- The program is not signed, so Windows warns when it is started for the first time.
+
 ## Limits
 
+- Steam is not found by itself if the path of its own folder has letters that the console of Windows cannot show.
 - Playing has no projectiles that fly, recoil, magazines, loss of damage with distance, second weapons, crouching or
   score of the games. Shots hit at once. Hits do not push, stun or slow down bots, and bots do not react to them or
   shoot back.

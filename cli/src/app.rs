@@ -6,6 +6,7 @@ mod install;
 mod page;
 mod runs;
 mod server;
+mod steam;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -24,6 +25,7 @@ use catalog::Found;
 use install::Outcome;
 use runs::Runs;
 use server::{Answer, Request};
+use steam::Steam;
 
 /// Shortest and longest time in seconds for which a scenario is played.
 const TIMES: [f64; 2] = [1.0, 120.0];
@@ -31,23 +33,24 @@ const TIMES: [f64; 2] = [1.0, 120.0];
 /// Shortest time in seconds after which bots can die.
 const SHORTEST_LIFE: f64 = 0.05;
 
-/// The Steam library that most computers have.
-const STEAM: &str = "C:/Program Files (x86)/Steam/steamapps";
+/// The port that the page usually has.
+const PORT: u16 = 4747;
 
 /// What the user chose for the app.
+#[derive(Default)]
 pub struct Options {
-    /// The `steamapps` folder of the Steam library with the games.
+    /// The folder of Steam or of one of its libraries, unless the app looks for it.
     pub steam: Option<PathBuf>,
-    /// The number of the port.
-    pub port: u16,
-    /// Whether the page opens by itself.
-    pub opens: bool,
+    /// The number of the port. Without it, any free one is fine.
+    pub port: Option<u16>,
+    /// Whether the user opens the page.
+    pub is_quiet: bool,
 }
 
 /// The app.
 struct App {
-    /// The `steamapps` folder.
-    steam: PathBuf,
+    /// The libraries with the games.
+    steam: Steam,
     /// All scenarios. Their places in the list stay the same.
     scenarios: RwLock<Vec<Arc<Found>>>,
     /// The run that somebody plays.
@@ -100,12 +103,11 @@ struct Converted {
 
 /// Runs the app until the user stops it.
 pub fn run(options: Options) -> Result<String, String> {
-    let steam = options.steam.unwrap_or_else(|| PathBuf::from(STEAM));
+    let steam = options.steam.as_deref().map_or_else(Steam::find, Steam::at);
     let scenarios = catalog::list(&steam);
     if scenarios.is_empty() {
         return Err(format!(
-            "{}: there are no scenarios; choose the steamapps folder with --steam",
-            steam.display()
+            "{steam}: there are no scenarios of KovaaKs or Aimbeast; name the folder of Steam with aimport app --steam <FOLDER>"
         ));
     }
     let app = Arc::new(App {
@@ -113,11 +115,12 @@ pub fn run(options: Options) -> Result<String, String> {
         scenarios: RwLock::new(scenarios.into_iter().map(Arc::new).collect()),
         runs: Runs::default(),
     });
+    let version = env!("CARGO_PKG_VERSION");
     server::serve(
-        options.port,
+        server::listen(options.port, PORT)?,
         |address| {
-            println!("aimport runs at {address} (Ctrl+C stops it)");
-            if options.opens {
+            println!("aimport {version} runs at {address}\nClose this window to stop it.");
+            if !options.is_quiet {
                 open(address);
             }
         },

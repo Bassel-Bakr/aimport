@@ -7,6 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use aimport_core::games::{Game, NewScenario};
 use serde::Serialize;
 
+use super::steam::Steam;
+
 /// The folder in the home folder of the user for files that were replaced.
 const BACKUP: &str = "aimport-backup";
 
@@ -29,21 +31,28 @@ impl Outcome {
 }
 
 /// Returns the folder for new scenarios of a game.
-pub fn scenario_folder(steam: &Path, game: &dyn Game) -> PathBuf {
+pub fn scenario_folder(steam: &Steam, game: &dyn Game) -> PathBuf {
     let folders = game.scenario_folders();
-    steam.join(folders.first().copied().unwrap_or_default())
+    steam
+        .of(game)
+        .join(folders.first().copied().unwrap_or_default())
 }
 
-/// Returns where the files of a new scenario belong.
+/// Returns where the files of a new scenario belong, if its game is on this computer.
 pub fn places(
-    steam: &Path,
+    steam: &Steam,
     game: &dyn Game,
     name: &str,
     files: NewScenario,
 ) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
+    if !steam.has(game) {
+        return Err(format!("{} is not installed", game.name()));
+    }
     let scenario = format!("{name}.{}", game.extension());
     let scenario = scenario_folder(steam, game).join(scenario);
-    let root = steam.join(game.installed_folder().unwrap_or_default());
+    let root = steam
+        .of(game)
+        .join(game.installed_folder().unwrap_or_default());
     let parts = files.parts.into_iter().map(|part| {
         let folder = game.folder_of(part.extension);
         let folder = folder.ok_or_else(|| format!("no folder is known for {}", part.extension))?;
@@ -54,10 +63,10 @@ pub fn places(
         .collect()
 }
 
-/// Writes files into the folders of a game that is there. If some exist with something else in them, nothing
+/// Writes files into the folders of games that are there. If some exist with something else in them, nothing
 /// happens unless they may be replaced, and then they are copied to a new folder first.
 pub fn install(
-    steam: &Path,
+    steam: &Steam,
     files: Vec<(PathBuf, Vec<u8>)>,
     replaces: bool,
 ) -> Result<Outcome, String> {
@@ -74,7 +83,7 @@ pub fn install(
 
 /// Writes files like [`install`], with a folder for those that are replaced.
 fn write(
-    steam: &Path,
+    steam: &Steam,
     files: Vec<(PathBuf, Vec<u8>)>,
     replaces: bool,
     backup: &Path,
@@ -93,12 +102,14 @@ fn write(
         });
     }
     for path in &existing {
-        let kept = backup.join(path.strip_prefix(steam).unwrap_or(path));
+        let kept = backup.join(steam.inside(path));
         let folder = kept.parent().unwrap_or(backup);
         fs::create_dir_all(folder).map_err(|error| describe(folder, error))?;
         fs::copy(path, &kept).map_err(|error| describe(&kept, error))?;
     }
     for (path, content) in &files {
+        let folder = path.parent().unwrap_or(path);
+        fs::create_dir_all(folder).map_err(|error| describe(folder, error))?;
         fs::write(path, content).map_err(|error| describe(path, error))?;
     }
     Ok(Outcome {
@@ -117,10 +128,12 @@ mod tests {
     #[test]
     fn replaced_files_are_kept() {
         let root = std::env::temp_dir().join(format!("aimport-install-{}", std::process::id()));
-        let (steam, backup) = (root.join("steamapps"), root.join("backup"));
-        let folder = steam.join("Bots");
+        let (library, backup) = (root.join("steamapps"), root.join("backup"));
+        let folder = library.join("Bots");
         fs::create_dir_all(&folder).expect("the folder is new");
-        let [same, other, new] = ["same.bot", "other.bot", "new.bot"].map(|it| folder.join(it));
+        let steam = Steam::at(&library);
+        let [same, other] = ["same.bot", "other.bot"].map(|it| folder.join(it));
+        let new = library.join("Scenarios/new.scen");
         fs::write(&same, "1").expect("the folder is there");
         fs::write(&other, "old").expect("the folder is there");
         let files = || {

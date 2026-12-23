@@ -168,16 +168,26 @@ impl Answer {
     }
 }
 
+/// Opens the chosen port, or else the usual one or any free one.
+pub fn listen(chosen: Option<u16>, usual: u16) -> Result<TcpListener, String> {
+    let open = |port| TcpListener::bind((Ipv4Addr::LOCALHOST, port));
+    let listener = match chosen {
+        Some(port) => open(port),
+        None => open(usual).or_else(|_| open(0)),
+    };
+    let port = chosen.unwrap_or(usual);
+    listener.map_err(|error| format!("the port {port} cannot be used: {error}"))
+}
+
 /// Answers requests from this computer until the program ends. It says the address of the page as soon as
 /// that can be opened.
 pub fn serve(
-    port: u16,
+    listener: TcpListener,
     started: impl FnOnce(&str),
     answer: impl Fn(&Request) -> Answer + Sync,
 ) -> Result<String, String> {
-    let describe = |error: io::Error| format!("the port {port} cannot be used: {error}");
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(describe)?;
-    let port = listener.local_addr().map_err(describe)?.port();
+    let address = listener.local_addr();
+    let port = address.map_err(|error| error.to_string())?.port();
     started(&format!("http://127.0.0.1:{port}"));
     thread::scope(|scope| {
         for stream in listener.incoming().flatten() {
@@ -207,6 +217,17 @@ fn talk(mut stream: TcpStream, port: u16, answer: &impl Fn(&Request) -> Answer) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A port that is taken is only exchanged for a free one if nobody has chosen it.
+    #[test]
+    fn taken_ports_are_exchanged() {
+        let port = |listener: &TcpListener| listener.local_addr().expect("it is open").port();
+        let first = listen(Some(0), 0).expect("there is a free port");
+        let taken = port(&first);
+        assert!(listen(Some(taken), 0).is_err());
+        let second = listen(None, taken).expect("there is a free port");
+        assert_ne!(port(&second), taken);
+    }
 
     /// Reads a request with some headers.
     fn read(first: &str, headers: &str) -> Option<Request> {

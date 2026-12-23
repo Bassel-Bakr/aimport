@@ -1,9 +1,10 @@
 //! Lists the scenarios that are on this computer.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use aimport_core::games::{GAMES, Game};
 
+use super::steam::Steam;
 use super::stem;
 use crate::convert_all::collect;
 use crate::game_file::extension_of;
@@ -20,13 +21,13 @@ pub struct Found {
     pub is_shared: bool,
 }
 
-/// Lists the scenarios of all games in a Steam library by their names. Folders that cannot be read have none.
-pub fn list(steam: &Path) -> Vec<Found> {
+/// Lists the scenarios of all games in their Steam libraries by their names. Folders that cannot be read have none.
+pub fn list(steam: &Steam) -> Vec<Found> {
     let mut all = Vec::new();
     for game in GAMES {
         for (index, folder) in game.scenario_folders().iter().enumerate() {
             let mut files = Vec::new();
-            _ = collect(&steam.join(folder), &mut files);
+            _ = collect(&steam.of(*game).join(folder), &mut files);
             files.retain(|path| extension_of(path).eq_ignore_ascii_case(game.extension()));
             all.extend(files.into_iter().map(|path| Found {
                 name: stem(&path),

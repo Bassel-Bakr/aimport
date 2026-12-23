@@ -1,0 +1,126 @@
+"""Builds the zip with the program for other people (docs/app.md, "Handing it to others").
+
+Usage: python scripts/package.py
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+"""The folder of the repository."""
+
+TARGET = ROOT / "target" / "package"
+"""The folder for the build, so that it does not disturb the usual ones."""
+
+PAGE = ROOT / "cli" / "page"
+"""The folder of the page."""
+
+PAGE_PARTS = {
+    "Geist": PAGE / "node_modules/@fontsource-variable/geist/LICENSE",
+    "Tailwind CSS": PAGE / "node_modules/tailwindcss/LICENSE",
+}
+"""The licenses of what is in the page besides its scripts."""
+
+LUCIDE = """ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2023 as part of Feather (MIT).
+All other copyright (c) for Lucide are held by Lucide Contributors.
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted,
+provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+"""
+"""The license of the icons, whose package has none in a file."""
+
+
+def run(*command, **options):
+    """Runs a command in the repository and returns what it prints."""
+    done = subprocess.run(command, cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8", **options)
+    return done.stdout
+
+
+def private_folders():
+    """Returns the folders whose names must not be in the program, and what replaces them there."""
+    home = Path.home()
+    cargo = Path(os.environ.get("CARGO_HOME", home / ".cargo"))
+    rust = Path(run("rustc", "--print", "sysroot").strip())
+    return {home: "home", ROOT: "aimport", cargo: "cargo", rust: "rust"}
+
+
+def build():
+    """Builds the program without private paths, and so that it needs no runtime of Visual C++."""
+    flags = [f"--remap-path-prefix={folder}={name}" for folder, name in private_folders().items()]
+    flags += ["-Ctarget-feature=+crt-static"]
+    environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
+    run("cargo", "build", "-q", "--release", "-p", "aimport-cli", "--target-dir", str(TARGET), env=environment)
+    return (TARGET / "release" / "aimport.exe").read_bytes()
+
+
+def crates():
+    """Yields the name and the folder of each crate by others that the program is built from."""
+    listed = run("cargo", "tree", "-p", "aimport-cli", "-e", "normal", "--prefix", "none", "-f", "{p}")
+    used = set(re.findall(r"^(\S+) v(\S+)", listed, re.MULTILINE))
+    data = json.loads(run("cargo", "metadata", "--format-version", "1", "--offline"))
+    for package in data["packages"]:
+        if package["source"] and (package["name"], package["version"]) in used:
+            yield f"{package['name']} {package['version']}", Path(package["manifest_path"]).parent
+
+
+def licenses():
+    """Returns the text with all licenses. The same text is only there once."""
+    texts = {LUCIDE: ["Lucide"]}
+    for name, path in PAGE_PARTS.items():
+        texts.setdefault(path.read_text("utf-8"), []).append(name)
+    for name, folder in sorted(crates()):
+        files = [path for path in folder.iterdir() if re.match(r"(?i)(licen[sc]e|copying|unlicense)", path.name)]
+        if not files:
+            sys.exit(f"{name} has no file with its license")
+        for path in files:
+            texts.setdefault(path.read_text("utf-8").replace("\r\n", "\n"), []).append(name)
+    scripts = max(TARGET.glob("release/build/aimport-cli*/**/out/page/3rdpartylicenses.txt"), key=os.path.getmtime)
+    texts[scripts.read_text("utf-8")] = ["The scripts of the page"]
+    line = "=" * 80
+    parts = [f"{line}\n{', '.join(names)}\n{line}\n\n{text.strip()}\n" for text, names in texts.items()]
+    rust = "The program also has parts of the standard library of Rust (MIT or Apache-2.0, https://www.rust-lang.org).\n"
+    return "\n".join([rust, *parts])
+
+
+def check(files):
+    """Stops if a file has the name of the user, or if the program needs the runtime of Visual C++."""
+    for name, content in files.items():
+        if Path.home().name.lower().encode() in content.lower():
+            sys.exit(f"{name} has the name of the user")
+        if b"vcruntime" in content.lower():
+            sys.exit(f"{name} needs the runtime of Visual C++")
+
+
+def main():
+    """Builds, checks and writes the zip."""
+    program = build()
+    files = {
+        "aimport.exe": program,
+        "README.txt": (ROOT / "README.md").read_bytes(),
+        "LICENSES.txt": licenses().encode(),
+    }
+    check(files)
+    version = re.search(r'^version = "(.+)"', (ROOT / "Cargo.toml").read_text("utf-8"), re.MULTILINE)[1]
+    path = ROOT / "dist" / f"aimport-{version}-windows.zip"
+    path.parent.mkdir(exist_ok=True)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in files.items():
+            archive.writestr(f"aimport-{version}/{name}", content)
+    print(f"{path}: {path.stat().st_size / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()

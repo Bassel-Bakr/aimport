@@ -141,6 +141,7 @@ mod tests {
     use super::*;
     use crate::app::catalog;
     use crate::app::runs::Runs;
+    use crate::app::steam::Steam;
     use std::fs;
     use std::path::PathBuf;
     use std::sync::RwLock;
@@ -159,17 +160,19 @@ mod tests {
         {\"type\":\"brush\",\"name\":\"Default\",\"mesh\":\"Cube\",\"location\":\"-500.0, -500.0, 0.0\",\
         \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"20.0, 10.0, 1.0\"}]}";
 
+    /// Returns the folder for the files of a test.
+    fn folder(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("aimport-{name}-{}", std::process::id()))
+    }
+
     /// Builds an app with a folder that has one scenario.
     fn app(name: &str) -> App {
-        let steam = std::env::temp_dir().join(format!("aimport-{name}-{}", std::process::id()));
+        let folder = folder(name);
         for game in aimport_core::games::GAMES {
-            let root = steam.join(game.installed_folder().unwrap_or_default());
-            fs::create_dir_all(install::scenario_folder(&steam, *game)).expect("it is new");
-            for extension in game.part_extensions() {
-                let folder = game.folder_of(extension).unwrap_or_default();
-                fs::create_dir_all(root.join(folder)).expect("it is new");
-            }
+            let scenarios = folder.join(game.scenario_folders()[0]);
+            fs::create_dir_all(scenarios).expect("it is new");
         }
+        let steam = Steam::at(&folder);
         let game = aimport_core::games::find("sce").expect("the game is known");
         let path = install::scenario_folder(&steam, game).join("Old.sce");
         fs::write(path, TEXT).expect("the folder is there");
@@ -200,7 +203,7 @@ mod tests {
             let plan = format!(r#"{{"name":"{name}","changes":[]}}"#);
             assert!(app.build(&request("time=1", &plan)).is_err(), "{name}");
         }
-        fs::remove_dir_all(&app.steam).expect("only this test uses the folder");
+        fs::remove_dir_all(folder("build")).expect("only this test uses the folder");
     }
 
     /// Both versions are saved under the new name, and are in the list then.
@@ -219,6 +222,6 @@ mod tests {
             .path
             .clone();
         assert_eq!(fs::read_to_string(old).expect("it is there"), TEXT);
-        fs::remove_dir_all(&app.steam).expect("only this test uses the folder");
+        fs::remove_dir_all(folder("save")).expect("only this test uses the folder");
     }
 }

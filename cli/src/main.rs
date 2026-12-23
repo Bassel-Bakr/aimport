@@ -26,9 +26,9 @@ use game_file::GameFile;
     after_help = game_file::list_games()
 )]
 struct Cli {
-    /// What to do.
+    /// What to do. Without it, the app starts, so that a double click is enough.
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 /// The available subcommands.
@@ -90,12 +90,12 @@ enum Command {
     /// It lists the installed scenarios of all games, plays one of them next to its conversion with a free
     /// camera, shows the report, and can install the conversion. Everything stays on this computer.
     App {
-        /// The `steamapps` folder of the Steam library with the games.
+        /// The folder of Steam or of one of its libraries. Without it, the app looks for the games.
         #[arg(long, value_name = "FOLDER")]
         steam: Option<PathBuf>,
-        /// The number of the port for the page.
-        #[arg(long, default_value_t = 4747)]
-        port: u16,
+        /// The number of the port for the page. Without it, it is 4747 or a free one.
+        #[arg(long)]
+        port: Option<u16>,
         /// Do not open the page in the browser.
         #[arg(long)]
         no_browser: bool,
@@ -115,7 +115,10 @@ enum Command {
 /// Runs the chosen subcommand. Any error is printed and gives a failing exit
 /// code.
 fn main() -> ExitCode {
-    let result = match Cli::parse().command {
+    let Some(command) = Cli::parse().command else {
+        return start();
+    };
+    let result = match command {
         Command::Convert {
             input,
             output,
@@ -144,7 +147,7 @@ fn main() -> ExitCode {
         } => app::run(app::Options {
             steam,
             port,
-            opens: !no_browser,
+            is_quiet: no_browser,
         }),
         Command::Inspect { input } => inspect(&input),
         Command::Validate { input } => GameFile::load(&input).map(|file| report(&input, &file)),
@@ -156,6 +159,17 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Starts the app for somebody who has clicked on the program. Its window would close at once after an error, so it
+/// waits.
+fn start() -> ExitCode {
+    let Err(message) = app::run(app::Options::default()) else {
+        return ExitCode::SUCCESS;
+    };
+    eprintln!("error: {message}\nPress Enter to close this window.");
+    _ = io::stdin().read_line(&mut String::new());
+    ExitCode::FAILURE
 }
 
 /// Returns the effort of a conversion, which is thorough if the user wants that.
