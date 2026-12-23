@@ -1,0 +1,53 @@
+<div
+  class="grid min-h-dvh grid-cols-1 lg:h-dvh"
+  [class]="builder.isOn() ? 'lg:grid-cols-[24rem_minmax(0,1fr)]' : 'lg:grid-cols-[18.5rem_minmax(0,1fr)]'"
+>
+  <aside
+    class="bg-card/40 flex max-h-[45dvh] min-h-0 flex-col border-b lg:max-h-none lg:border-e lg:border-b-0"
+  >
+    <app-browse class="flex min-h-0 flex-1 flex-col gap-3 p-3" [hidden]="builder.isOn()" />
+    @if (builder.isOn()) {
+    <app-editor class="flex min-h-0 flex-1 flex-col" />
+    }
+  </aside>
+  <main class="flex min-h-0 min-w-0 flex-col gap-4 p-4 lg:overflow-y-auto">
+    <header class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div class="min-w-64 flex-1">
+        <h1 class="text-xl font-semibold tracking-tight wrap-anywhere">{{ session.title() }}</h1>
+        <p
+          class="flex items-center gap-2"
+          role="status"
+          [class]="notice.isWrong() ? 'text-destructive' : 'text-muted-foreground'"
+        >
+          @if (session.isBusy()) {
+          <span class="icon icon-[lucide--loader-circle] animate-spin"></span>
+          }
+          <span class="min-w-0 wrap-anywhere">{{ notice.text() }}</span>
+        </p>
+      </div>
+      @if (!builder.isOn()) {
+      <button
+        class="btn btn-outline"
+        type="button"
+        [disabled]="!session.isReady()"
+        (click)="session.edit()"
+      >
+        <span class="icon icon-[lucide--pencil]"></span>Edit a copy
+      </button>
+      <button
+        class="btn btn-primary"
+        type="button"
+        [disabled]="!session.isReady()"
+        (click)="session.install()"
+      >
+        @if (session.conflicts()) {
+        <span class="icon icon-[lucide--replace]"></span>Replace {{ session.conflicts() }} files }
+        @else { <span class="icon icon-[lucide--download]"></span>Install }
+      </button>
+      }
+    </header>
+    <app-stage class="grid gap-3 md:grid-cols-2" />
+    <app-controls class="card flex flex-col gap-3 p-3" />
+    <app-results class="flex flex-col gap-4" />
+  </main>
+</div>

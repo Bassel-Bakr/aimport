@@ -1,0 +1,169 @@
+<div class="flex items-center gap-1 border-b p-2">
+  <button
+    class="btn btn-icon btn-sm"
+    type="button"
+    data-tip
+    aria-label="Back to the list"
+    (click)="session.leave()"
+  >
+    <span class="icon icon-[lucide--arrow-left]"></span>
+  </button>
+  <h2 class="me-auto text-base font-semibold tracking-tight">Edit a copy</h2>
+  <button
+    class="btn btn-sm px-2"
+    type="button"
+    data-tip="Undo (Ctrl+Z)"
+    aria-label="Undo"
+    [disabled]="!builder.changes().length"
+    (click)="builder.undo()"
+  >
+    <span class="icon icon-[lucide--undo-2]"></span>
+    @if (builder.changes().length) {
+    <span class="badge">{{ builder.changes().length }}</span>
+    }
+  </button>
+  @if (builder.isSure()) {
+  <button class="btn btn-destructive btn-sm" type="button" (click)="builder.discard()">
+    <span class="icon icon-[lucide--trash-2]"></span>Throw away all {{ builder.changes().length }}?
+  </button>
+  } @else {
+  <button
+    class="btn btn-icon btn-sm"
+    type="button"
+    data-tip
+    aria-label="Throw away all changes"
+    [disabled]="!builder.changes().length"
+    (click)="builder.discard()"
+  >
+    <span class="icon icon-[lucide--trash-2]"></span>
+  </button>
+  }
+</div>
+<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 *:shrink-0">
+  <section class="card flex flex-col gap-3 p-3">
+    <label class="flex flex-col gap-1.5 font-medium">
+      Name
+      <input
+        #name
+        class="input font-normal"
+        type="text"
+        maxlength="100"
+        autocomplete="off"
+        [value]="builder.name()"
+        (change)="builder.rename(name.value)"
+      />
+    </label>
+    <label class="text-muted-foreground flex items-center justify-between gap-3">
+      Also save its conversion for {{ builder.other() }}
+      <input
+        #both
+        class="switch"
+        type="checkbox"
+        role="switch"
+        [checked]="builder.hasBoth()"
+        (change)="builder.hasBoth.set(both.checked)"
+      />
+    </label>
+    <button
+      class="btn btn-primary"
+      type="button"
+      [disabled]="builder.isSaving()"
+      (click)="builder.save()"
+    >
+      @if (builder.conflicts()) {
+      <span class="icon icon-[lucide--replace]"></span>Replace {{ builder.conflicts() }} files }
+      @else { <span class="icon icon-[lucide--save]"></span>Save }
+    </button>
+  </section>
+  <section class="card flex flex-col gap-3 p-3">
+    <h3 class="font-medium">Map</h3>
+    @if (builder.sheet()?.kinds?.length) {
+    <div class="flex gap-2">
+      <select #kind class="select" aria-label="What to add">
+        @for (it of builder.sheet()?.kinds; track it.id) {
+        <option [value]="it.id">{{ it.name }}</option>
+        }
+      </select>
+      <button
+        class="btn btn-outline btn-icon btn-sm"
+        type="button"
+        data-tip
+        aria-label="Add it to the map"
+        (click)="builder.addItem(kind.value, session.showsClips())"
+      >
+        <span class="icon icon-[lucide--plus]"></span>
+      </button>
+    </div>
+    } @if (builder.chosen(); as chosen) {
+    <div class="flex items-center gap-1 border-t pt-3">
+      <span class="icon me-1" [class]="icon()"></span>
+      <span class="me-auto font-medium wrap-anywhere">{{ chosen.name }}</span>
+      <button
+        class="btn btn-icon btn-sm"
+        type="button"
+        data-tip
+        aria-label="Duplicate"
+        (click)="builder.act('copy')"
+      >
+        <span class="icon icon-[lucide--copy]"></span>
+      </button>
+      <button
+        class="btn btn-icon btn-sm"
+        type="button"
+        data-tip
+        aria-label="Delete"
+        (click)="builder.act('remove')"
+      >
+        <span class="icon icon-[lucide--trash-2]"></span>
+      </button>
+    </div>
+    @for (row of numbers(); track row.key + builder.refusals()) {
+    <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1.5">
+      <span class="text-muted-foreground">{{ row.name }} {{ row.unit }}</span>
+      @for (value of row.values; track $index) {
+      <input
+        #number
+        class="input px-2"
+        type="number"
+        step="any"
+        [attr.aria-label]="row.name + ', ' + row.axes[$index]"
+        [attr.data-tip]="row.axes[$index]"
+        [value]="value"
+        (change)="change(row.key, $index, number)"
+      />
+      }
+    </div>
+    }
+    <p class="text-muted-foreground text-xs leading-relaxed">
+      Drag to move, with <kbd class="kbd">Shift</kbd> up and down. Steps are 10 cm, but not with
+      <kbd class="kbd">Alt</kbd>.
+    </p>
+    } @else {
+    <p class="text-muted-foreground">Click something in the left picture to change it.</p>
+    }
+  </section>
+  <section class="card p-2" aria-label="Settings">
+    @for (group of groups().used; track group.id) {
+    <details [appGroup]="group"></details>
+    } @if (groups().unused; as unused) {
+    <details
+      #box
+      class="fold"
+      [open]="builder.open().has('unused')"
+      (toggle)="builder.fold('unused', box.open)"
+    >
+      <summary>
+        <span class="icon icon-[lucide--archive] text-muted-foreground"></span>Not used
+        <span class="badge ms-auto">{{ unused.length }}</span>
+      </summary>
+      @if (builder.open().has('unused')) {
+      <div>
+        @for (group of unused; track group.id) {
+        <details [appGroup]="group"></details>
+        }
+      </div>
+      }
+    </details>
+    }
+  </section>
+</div>

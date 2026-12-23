@@ -1,0 +1,263 @@
+// What the server sends and takes (cli/src/app.rs, core/src/scene.rs, core/src/draft.rs).
+
+import type { Vec3 } from './vectors';
+
+/** A scenario in the list. */
+export interface Line {
+  /** Its number, which the server needs for everything. */
+  id: number;
+  /** Its name. */
+  name: string;
+  /** The name of its game. */
+  game: string;
+  /** Whether it comes from the workshop. */
+  is_shared: boolean;
+}
+
+/** What a wall, a piece of scenery or a zone is. */
+export type ThingKind = 'wall' | 'scenery' | 'glass' | 'clip' | 'shots' | 'hurt' | 'move' | 'throw';
+
+/** Something in the map. */
+export interface Thing {
+  /** What it is. */
+  kind: ThingKind;
+  /** Its flat sides, each with its corners. */
+  sides: Vec3[][];
+}
+
+/** The weapon of the player. */
+export interface Arms {
+  /** Its name. */
+  name: string;
+  /** Damage to the body and to the head. */
+  damage: [number, number];
+  /** Bullets of a shot. */
+  bullets: number;
+  /** Seconds between two shots. */
+  interval: number;
+  /** Whether it goes on while the button is held. */
+  is_automatic: boolean;
+  /** Most degrees beside the crosshair. */
+  spread: number;
+  /** How far it reaches, if there is a limit. */
+  reach: number | null;
+}
+
+/** A kind of bot. */
+export interface Cast {
+  /** Its name. */
+  name: string;
+  /** Its shape. */
+  shape: 'sphere' | 'cylinder' | 'box';
+  /** Half its width. */
+  radius: number;
+  /** Its height. */
+  height: number;
+  /** Radius of its head, and the height of it above the middle. */
+  head: [number, number] | null;
+  /** Whether it only helps others, and nobody should shoot it. */
+  is_helper: boolean;
+  /** Its health. */
+  health: number;
+  /** Whether nothing hurts it. */
+  is_invincible: boolean;
+  /** Whether only hits of the head count. */
+  only_headshots: boolean;
+  /** Whether it waits for the first hit. */
+  waits: boolean;
+}
+
+/** A version of a scenario, as it plays. */
+export interface Scene {
+  /** What stands in the map. */
+  solids: Thing[];
+  /** Zones that do something. */
+  zones: Thing[];
+  /** Eyes of the player. */
+  eyes: Vec3;
+  /** Where the player looks. */
+  ahead: Vec3;
+  /** All kinds of bots. */
+  bots: Cast[];
+  /** The weapon. */
+  arms: Arms | null;
+  /** Seconds until the end. */
+  time_limit: number | null;
+  /** Kills until the end. */
+  kill_limit: number | null;
+  /** Moments in a second. */
+  rate: number;
+  /** For each place of a bot, four numbers for each moment: the kind or a negative number, and the point. */
+  tracks: number[][];
+}
+
+/** Something that can be moved in the map of a copy. */
+export interface Item {
+  /** Its number, which can change with each change. */
+  id: string;
+  /** What it is. */
+  kind: 'block' | 'mark' | 'spawn' | 'zone';
+  /** Its name. */
+  name: string;
+  /** Its middle. */
+  middle: Vec3;
+  /** Its size along its own axes. */
+  size: Vec3;
+  /** Its turn in degrees: roll, pitch and yaw. */
+  turn: Vec3;
+  /** Its own axes. */
+  axes: [Vec3, Vec3, Vec3];
+  /** Whether its size can change. */
+  can_size: boolean;
+  /** Whether nobody sees it in the game. */
+  is_hidden: boolean;
+}
+
+/** A setting. */
+export interface Field {
+  /** Its name in the file. */
+  key: string;
+  /** Its value as text. */
+  value: string;
+  /** What it takes. */
+  kind: 'number' | 'switch' | 'text';
+  /** What it means, for the usual ones. */
+  label: string | null;
+  /** The unit of its value. */
+  unit: string;
+  /** What can be chosen, or nothing if everything goes. */
+  options: string[];
+}
+
+/** One of the things in a list. */
+export interface Entry {
+  /** Its name. */
+  name: string;
+  /** Its settings. */
+  fields: Field[];
+  /** Lists in it. */
+  lists: List[];
+}
+
+/** A list of things with settings. */
+export interface List {
+  /** Its name in the file. */
+  key: string;
+  /** What it is called. */
+  label: string;
+  /** Whether things can be added and removed. */
+  can_grow: boolean;
+  /** What is in it. */
+  entries: Entry[];
+}
+
+/** What a group of settings is about. */
+export type GroupKind = 'scenario' | 'player' | 'weapon' | 'bot' | 'movement' | 'other';
+
+/** Settings that belong together. */
+export interface Group {
+  /** Its name for the server. */
+  id: string;
+  /** What it is about. */
+  kind: GroupKind;
+  /** Its name. */
+  name: string;
+  /** Whether the scenario uses it. */
+  is_used: boolean;
+  /** Its settings. */
+  fields: Field[];
+  /** Its lists. */
+  lists: List[];
+}
+
+/** Something that can be added to the map. */
+export interface Kind {
+  /** Its name for the server. */
+  id: string;
+  /** What it is called. */
+  name: string;
+}
+
+/** Everything that can be changed in a copy. */
+export interface Sheet {
+  /** The settings. */
+  groups: Group[];
+  /** What is in the map. */
+  items: Item[];
+  /** What can be added to the map. */
+  kinds: Kind[];
+}
+
+/** A scenario and its conversion. */
+export interface Pair {
+  /** The names of both games. */
+  games: [string, string];
+  /** The names of both versions. */
+  names: [string, string];
+  /** How both play. */
+  scenes: [Scene, Scene];
+  /** The report of the conversion. */
+  report: string;
+  /** What can be changed, if it is a copy. */
+  sheet?: Sheet;
+}
+
+/** A change of a copy. */
+export type Change =
+  | { do: 'set'; group: string; key: string; value: string }
+  | { do: 'grow'; group: string; list: string }
+  | { do: 'shrink'; group: string; list: string; index: number }
+  | { do: 'add'; kind: string; middle: Vec3 }
+  | { do: 'place'; item: string; middle: Vec3; size: Vec3; turn: Vec3 }
+  | { do: 'copy'; item: string }
+  | { do: 'remove'; item: string };
+
+/** What the server needs to make a copy. */
+export interface Plan {
+  /** Its name. */
+  name: string;
+  /** All changes in their order. */
+  changes: Change[];
+}
+
+/** What came of writing files. */
+export interface Outcome {
+  /** Files that were written. */
+  written: string[];
+  /** Files that are there already with something else in them, so nothing was written. */
+  existing: string[];
+  /** The folder with the old files, if any were replaced. */
+  backup: string | null;
+}
+
+/** A bot at a moment of a run. */
+export interface Living {
+  /** Its number, which no other bot of the run has. */
+  number: number;
+  /** Its kind. */
+  kind: number;
+  /** Where it is. */
+  place: Vec3;
+  /** Its health. */
+  health: number;
+}
+
+/** Where everything is at a moment of a run. */
+export interface Moment {
+  /** Seconds since the start. */
+  time: number;
+  /** Eyes of the player. */
+  eyes: Vec3 | null;
+  /** The bot at each place, or nothing. */
+  bots: (Living | null)[];
+  /** How often the player has died. */
+  deaths: number;
+}
+
+/** The begin of a run. */
+export interface Begin {
+  /** Its number. */
+  number: number;
+  /** The first moments. */
+  moments: Moment[];
+}

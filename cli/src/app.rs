@@ -3,6 +3,7 @@
 mod building;
 mod catalog;
 mod install;
+mod page;
 mod runs;
 mod server;
 
@@ -23,24 +24,6 @@ use catalog::Found;
 use install::Outcome;
 use runs::Runs;
 use server::{Answer, Request};
-
-/// The page.
-const PAGE: &str = include_str!("app/page/index.html");
-
-/// Its looks.
-const STYLE: &str = include_str!("app/page/style.css");
-
-/// What it does.
-const SCRIPT: &str = include_str!("app/page/app.js");
-
-/// How somebody plays a scenario in it.
-const RUN: &str = include_str!("app/page/run.js");
-
-/// How somebody changes a scenario in it.
-const BUILDER: &str = include_str!("app/page/builder.js");
-
-/// How it draws a scene.
-const VIEW: &str = include_str!("app/page/view.js");
 
 /// Shortest and longest time in seconds for which a scenario is played.
 const TIMES: [f64; 2] = [1.0, 120.0];
@@ -168,12 +151,6 @@ impl App {
             ("POST", _) if !request.is_from_page => {
                 Answer::error("only the page of the app can do that").with_status("403 Forbidden")
             }
-            ("GET", "/") => Answer::file("text/html", PAGE),
-            ("GET", "/style.css") => Answer::file("text/css", STYLE),
-            ("GET", "/app.js") => Answer::file("text/javascript", SCRIPT),
-            ("GET", "/run.js") => Answer::file("text/javascript", RUN),
-            ("GET", "/builder.js") => Answer::file("text/javascript", BUILDER),
-            ("GET", "/view.js") => Answer::file("text/javascript", VIEW),
             ("GET", "/api/scenarios") => Answer::json(&self.lines()),
             ("GET", "/api/play") => Answer::result(self.play(request)),
             ("POST", "/api/start") => Answer::result(self.start(request)),
@@ -181,6 +158,7 @@ impl App {
             ("POST", "/api/install") => tell(self.install(request)),
             ("POST", "/api/build") => Answer::result(self.build(request)),
             ("POST", "/api/save") => tell(self.save(request)),
+            ("GET", path) => page::find(path).unwrap_or_else(Answer::missing),
             _ => Answer::missing(),
         }
     }

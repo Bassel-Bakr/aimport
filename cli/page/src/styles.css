@@ -1,0 +1,219 @@
+/* The looks of the page: the colours and the parts of shadcn/ui as classes. */
+
+@import 'tailwindcss';
+@plugin '@iconify/tailwind4';
+
+@font-face {
+  font-family: 'Geist';
+  font-weight: 100 900;
+  src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+}
+
+@theme inline {
+  --font-sans: 'Geist', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --popover: oklch(0.269 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    scrollbar-color: var(--muted) transparent;
+    scrollbar-width: thin;
+  }
+  body {
+    @apply bg-background text-foreground text-sm antialiased;
+  }
+  button:not(:disabled),
+  summary,
+  label:has(input) {
+    cursor: pointer;
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  .btn,
+  .input,
+  .select,
+  .group-box,
+  .switch,
+  .slider {
+    @apply outline-none transition-[color,background-color,border-color,box-shadow];
+  }
+  .btn {
+    @apply inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md border border-transparent px-3 text-sm font-medium whitespace-nowrap;
+    @apply hover:bg-muted focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-primary text-primary-foreground hover:bg-primary/80;
+  }
+  .btn-outline {
+    @apply border-input bg-input/30 hover:bg-input/50 shadow-xs;
+  }
+  .btn-destructive {
+    @apply bg-destructive/20 text-destructive hover:bg-destructive/30;
+  }
+  .btn-sm {
+    @apply h-8 px-2.5;
+  }
+  .btn-icon {
+    @apply w-9 px-0;
+  }
+  .btn-icon.btn-sm {
+    @apply w-8;
+  }
+  .btn-icon.btn-xs {
+    @apply size-7;
+  }
+  .icon {
+    @apply shrink-0;
+    font-size: 1rem;
+  }
+  .card {
+    @apply bg-card ring-foreground/10 rounded-xl shadow-xs ring-1;
+  }
+  .badge {
+    @apply bg-muted text-foreground inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium tabular-nums;
+  }
+  .kbd {
+    @apply bg-muted text-muted-foreground inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 font-sans text-xs font-medium;
+  }
+  .input,
+  .select {
+    @apply border-input bg-input/30 placeholder:text-muted-foreground h-8 w-full min-w-0 rounded-md border px-2.5 text-sm shadow-xs;
+    @apply focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 disabled:opacity-50;
+  }
+  .select {
+    @apply appearance-none truncate bg-no-repeat pe-7;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+  }
+  .select option {
+    @apply bg-popover;
+  }
+  .input[type='number'] {
+    @apply tabular-nums;
+    appearance: textfield;
+  }
+  .input::-webkit-inner-spin-button,
+  .input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  /* A field together with its name, its icon or its button. */
+  .group-box {
+    @apply border-input bg-input/30 text-muted-foreground flex h-9 items-center rounded-md border ps-2.5 text-sm shadow-xs;
+    @apply has-[:focus-visible]:border-ring has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-3;
+  }
+  .group-box > .input,
+  .group-box > .select {
+    @apply text-foreground h-full border-0 bg-transparent shadow-none focus-visible:ring-0;
+  }
+  .group-box > .select {
+    background-color: transparent;
+  }
+  .segments {
+    @apply bg-muted inline-flex h-9 items-center rounded-lg p-0.75;
+  }
+  .segment {
+    @apply text-muted-foreground hover:text-foreground inline-flex h-full min-w-8 flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 text-sm font-medium whitespace-nowrap outline-none transition-colors;
+    @apply focus-visible:border-ring focus-visible:ring-ring/50 has-[:focus-visible]:border-ring focus-visible:ring-3;
+  }
+  .segment[aria-pressed='true'],
+  .segment:has(:checked) {
+    @apply border-input bg-input/30 text-foreground shadow-sm;
+  }
+  .switch {
+    @apply bg-input relative h-[1.15rem] w-8 shrink-0 cursor-pointer appearance-none rounded-full border border-transparent;
+    @apply checked:bg-primary focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3;
+  }
+  .switch::before {
+    @apply bg-foreground absolute inset-y-0 start-0 my-auto size-4 rounded-full transition-transform content-[''];
+  }
+  .switch:checked::before {
+    @apply bg-primary-foreground translate-x-[calc(100%-2px)];
+  }
+  .slider {
+    @apply h-5 w-full min-w-0 cursor-pointer appearance-none bg-transparent;
+    --track: linear-gradient(to right, var(--primary) var(--share, 0%), var(--muted) 0);
+  }
+  .slider::-webkit-slider-runnable-track {
+    @apply h-1.5 rounded-full;
+    background: var(--track);
+  }
+  .slider::-moz-range-track {
+    @apply h-1.5 rounded-full;
+    background: var(--track);
+  }
+  .slider::-webkit-slider-thumb {
+    @apply border-primary -mt-[5px] size-4 appearance-none rounded-full border bg-white shadow-sm;
+  }
+  .slider::-moz-range-thumb {
+    @apply border-primary box-border size-4 rounded-full border bg-white shadow-sm;
+  }
+  .slider:hover::-webkit-slider-thumb,
+  .slider:focus-visible::-webkit-slider-thumb {
+    @apply ring-ring/50 ring-4;
+  }
+  .table {
+    @apply w-full text-sm tabular-nums;
+  }
+  .table tr {
+    @apply hover:bg-muted/50 border-b transition-colors;
+  }
+  .table tbody tr:last-child {
+    @apply border-0;
+  }
+  .table :is(th, td) {
+    @apply px-4 py-2 text-start font-normal;
+  }
+  .table thead th {
+    @apply text-muted-foreground font-medium;
+  }
+  /* Something to open. Its arrow turns. */
+  .fold > summary {
+    @apply hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-8 items-center gap-2 rounded-md px-1.5 py-1 font-medium outline-none focus-visible:ring-3;
+  }
+  .fold > summary::before {
+    @apply icon-[lucide--chevron-right] text-muted-foreground shrink-0 transition-transform content-[''];
+    font-size: 1rem;
+  }
+  .fold[open] > summary::before {
+    @apply rotate-90;
+  }
+  .fold > div {
+    @apply ms-3.5 border-s py-1 ps-3;
+  }
+}

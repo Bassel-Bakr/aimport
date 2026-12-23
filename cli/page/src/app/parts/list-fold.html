@@ -1,0 +1,44 @@
+<summary>
+  <span class="icon text-muted-foreground" [class]="icon()"></span>{{ list().label }}
+  <span class="badge ms-auto">{{ list().entries.length }}</span>
+</summary>
+@if (isOpen()) {
+<div>
+  @for (entry of list().entries; track $index) { @let id = own() + '/' + $index;
+  <div class="flex items-start gap-1">
+    <details
+      #box
+      class="fold min-w-0 flex-1"
+      [open]="builder.open().has(id)"
+      (toggle)="builder.fold(id, box.open)"
+    >
+      <summary><span class="min-w-0 wrap-anywhere">{{ entry.name }}</span></summary>
+      @if (builder.open().has(id)) {
+      <div>
+        @for (field of entry.fields; track field.key + builder.refusals()) {
+        <label [appSetting]="field" [group]="group()"></label>
+        } @for (inner of entry.lists; track inner.key) {
+        <details [appList]="inner" [group]="group()" [path]="id"></details>
+        }
+      </div>
+      }
+    </details>
+    @if (list().can_grow) {
+    <button
+      class="btn btn-icon btn-xs mt-0.5"
+      type="button"
+      data-tip
+      aria-label="Remove"
+      (click)="shrink($index)"
+    >
+      <span class="icon icon-[lucide--x]"></span>
+    </button>
+    }
+  </div>
+  } @if (list().can_grow) {
+  <button class="btn btn-outline btn-sm mt-1 w-full" type="button" (click)="grow()">
+    <span class="icon icon-[lucide--plus]"></span>Add
+  </button>
+  }
+</div>
+}

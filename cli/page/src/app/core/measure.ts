@@ -1,0 +1,79 @@
+// Measures how the bots of a scene move.
+
+import type { Scene } from './data';
+import { type Vec3, length, minus } from './vectors';
+
+const QUICKEST = 20000;
+
+/** The numbers of a scene as text. */
+export interface Measures {
+  /** Mean speed. */
+  speed: string;
+  /** Distance from the player. */
+  far: string;
+  /** Height above the eyes. */
+  high: string;
+}
+
+/** A box along the axes. */
+export interface Bounds {
+  /** Its lowest corner. */
+  low: Vec3;
+  /** Its highest corner. */
+  high: Vec3;
+}
+
+/** Returns all places of the targets of a track, with nothing where there is none. */
+function places({ bots }: Scene, track: number[]): { kind: number; place: Vec3 | null }[] {
+  return Array.from({ length: track.length / 4 }, (_, i) => {
+    const kind = track[4 * i];
+    const isTarget = kind >= 0 && !bots[kind].is_helper;
+    const place: Vec3 = [track[4 * i + 1], track[4 * i + 2], track[4 * i + 3]];
+    return { kind, place: isTarget ? place : null };
+  });
+}
+
+/** Returns the range of most numbers, given in centimetres. */
+function range(list: number[]): string {
+  if (!list.length) return 'no bots';
+  const sorted = list.toSorted((a, b) => a - b);
+  const at = (share: number) => (sorted[Math.floor((sorted.length - 1) * share)] / 100).toFixed(1);
+  return `${at(0.05)} to ${at(0.95)} m`;
+}
+
+/** Measures the targets of a scene. */
+export function measure(scene: Scene): Measures {
+  const far: number[] = [];
+  const high: number[] = [];
+  let way = 0;
+  let steps = 0;
+  for (const track of scene.tracks) {
+    const all = places(scene, track);
+    all.forEach(({ kind, place }, i) => {
+      if (!place) return;
+      const from = minus(place, scene.eyes);
+      far.push(length(from));
+      high.push(from[2]);
+      const next = all[i + 1];
+      const step = next?.place && next.kind === kind ? length(minus(next.place, place)) : Infinity;
+      if (step * scene.rate >= QUICKEST) return;
+      way += step;
+      steps++;
+    });
+  }
+  const speed = steps ? `${((way * scene.rate) / steps / 100).toFixed(1)} m/s` : 'no bots';
+  return { speed, far: range(far), high: range(high) };
+}
+
+/** Returns the box around the eyes of the player and all places of targets. */
+export function bounds(scene: Scene): Bounds {
+  const low: Vec3 = [...scene.eyes];
+  const high: Vec3 = [...scene.eyes];
+  for (const { place } of scene.tracks.flatMap((track) => places(scene, track))) {
+    place?.forEach((value, axis) => {
+      low[axis] = Math.min(low[axis], value);
+      high[axis] = Math.max(high[axis], value);
+    });
+  }
+  return { low, high };
+}

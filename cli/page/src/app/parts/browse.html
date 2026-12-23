@@ -1,0 +1,53 @@
+<div class="flex items-center gap-2 px-1">
+  <span class="icon icon-[lucide--arrow-left-right]"></span>
+  <span class="text-base font-semibold tracking-tight">aimport</span>
+  <span class="text-muted-foreground ms-auto text-xs tabular-nums"
+    >{{ catalog.found().length }} scenarios</span
+  >
+</div>
+<label class="group-box">
+  <span class="icon icon-[lucide--search]"></span>
+  <input
+    #search
+    class="input"
+    type="search"
+    placeholder="Search"
+    aria-label="Search scenarios by name"
+    autocomplete="off"
+    (input)="catalog.search.set(search.value)"
+  />
+</label>
+<div class="segments" role="group" aria-label="Game">
+  @for (it of games(); track it.name) {
+  <button
+    class="segment"
+    type="button"
+    [attr.aria-pressed]="it.game === catalog.game()"
+    (click)="catalog.game.set(it.game)"
+  >
+    {{ it.name }}
+  </button>
+  }
+</div>
+<ul class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+  @for (line of lines(); track line.id) {
+  <li>
+    <button
+      class="hover:bg-muted/50 focus-visible:ring-ring/50 aria-[current=true]:bg-muted w-full rounded-md px-2 py-1.5 text-start outline-none focus-visible:ring-3"
+      type="button"
+      [attr.aria-current]="line.id === session.id()"
+      (click)="session.choose(line.id)"
+    >
+      <span class="block leading-snug wrap-anywhere">{{ line.name }}</span>
+      <span class="text-muted-foreground flex items-center gap-1 text-xs">
+        {{ line.game }} @if (line.is_shared) {
+        <span class="icon-[lucide--globe] ms-1"></span>workshop }
+      </span>
+    </button>
+  </li>
+  } @if (catalog.found().length > lines().length) {
+  <li class="text-muted-foreground px-2 py-2 text-xs">
+    Type a part of the name to find the others.
+  </li>
+  }
+</ul>

@@ -24,6 +24,42 @@ The page needs no internet.
 10. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
    is replaced without a second click, and files that are replaced are kept in a backup folder, which the page names.
 
+## How it looks
+
+The page has the look of shadcn/ui: a neutral dark theme, cards with thin borders, segmented controls and switches.
+
+- What only changes the view or one thing in a list is an icon button. Its name appears over it when the mouse or the
+  keyboard is there, and screen readers read it.
+- "Edit a copy", "Install", "Save" and "Play" have an icon and their name, because they write files or begin something.
+  A second click that throws away changes or replaces files says so in words on the button.
+
+## How it is built
+
+The page is an Angular project in `cli/page`. `cargo build` builds it with Bun (`cli/build.rs`) and puts the result into
+the program, so the program needs neither Bun nor the internet. Building it needs Bun 1.5 and Node, and the internet
+once for the packages.
+
+- The look is made of classes on ordinary elements, such as `btn btn-outline`, `card` or `switch`. They are Tailwind
+  classes in `src/styles.css`. There is no library of components, because buttons, switches and folds of the browser
+  itself need no code and work with the keyboard and with screen readers.
+- An icon is a class too: `icon icon-[lucide--pencil]`. The build finds these names in the source and puts only those
+  icons from Lucide into the styles, so a name must be written out in full.
+- Something is a component only if it has logic of its own: the list, the pictures, the controls, the results, the
+  editor, and its groups, lists and settings, which repeat.
+
+| Command in `cli/page` | What it does |
+|---|---|
+| `bun run build` | builds the page, which also checks the templates |
+| `bun check` | checks the types |
+| `bun lint` | looks for mistakes, with the rules in `bunfig.toml` |
+| `bun fmt` | puts the code into the common form |
+| `bun test` | tests what can be tested without a browser |
+
+- `src/app/core` has what does not depend on Angular: the 3D view, the run of a player, the data of the server.
+  `src/app/state` has what the page knows, and `src/app/parts` has the components.
+- The server only allows scripts and styles that come from itself, so components have no styles of their own. Pictures
+  may also be inside the styles, because the icons are.
+
 ## How it plays
 
 Both versions are read from their files: the conversion from the files that would be installed, and not from what the

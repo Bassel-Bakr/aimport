@@ -1,0 +1,20 @@
+[lint]
+typeAware = true
+
+[lint.categories]
+correctness = "error"
+suspicious = "error"
+perf = "warn"
+
+[lint.rules]
+# What the server and the memory of the browser say is trusted to have its type.
+"typescript/no-unsafe-type-assertion" = "off"
+"typescript/no-unsafe-assignment" = "off"
+# Signals need copies.
+"oxc/no-map-spread" = "off"
+eqeqeq = ["error", "always"]
+"no-console" = "warn"
+
+[fmt]
+printWidth = 100
+singleQuote = true

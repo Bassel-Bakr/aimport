@@ -21,9 +21,8 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// server never gives.
 const OWN_HEADER: &str = "x-aimport";
 
-/// What the page may load: only what is from the server itself.
-const POLICY: &str =
-    "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+/// What the page may load: only what is from the server itself, and the icons that are in its styles.
+const POLICY: &str = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 /// A request of a browser.
 #[derive(Debug, Clone, PartialEq)]
@@ -107,11 +106,11 @@ pub struct Answer {
 
 impl Answer {
     /// Sends a file of the page.
-    pub fn file(kind: &'static str, content: &str) -> Self {
+    pub fn file(kind: &'static str, content: &[u8]) -> Self {
         Self {
             status: "200 OK",
             kind,
-            content: content.as_bytes().to_vec(),
+            content: content.to_vec(),
         }
     }
 

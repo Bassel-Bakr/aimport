@@ -1,0 +1,42 @@
+// Tests for the shots of the player.
+
+import { expect, test } from 'bun:test';
+
+import { aimedAt } from './aim';
+import type { Cast } from './data';
+import type { Vec3 } from './vectors';
+
+const AHEAD: Vec3 = [1, 0, 0];
+const EYES: Vec3 = [0, 0, 0];
+
+/** Returns a kind of bot with a radius of 20 cm and a height of 200 cm. */
+const cast = (more: Partial<Cast>): Cast =>
+  ({ shape: 'cylinder', radius: 20, height: 200, is_helper: false, ...more }) as Cast;
+
+/** Returns a bot of the first kind at a place. */
+const at = (...place: Vec3) => ({ kind: 0, place });
+
+test('the first bot in the way is met', () => {
+  const [near, far] = [at(300, 0, 0), at(500, 0, 0)];
+  for (const shape of ['sphere', 'cylinder', 'box'] as const) {
+    const target = aimedAt(EYES, AHEAD, [far, near], [cast({ shape })]);
+    expect(target?.bot).toBe(near);
+    expect(target?.far).toBeCloseTo(280);
+  }
+});
+
+test('a shot beside a bot or away from it meets nothing', () => {
+  expect(aimedAt(EYES, AHEAD, [at(300, 21, 0)], [cast({})])).toBeNull();
+  expect(aimedAt(EYES, AHEAD, [at(300, 0, 101)], [cast({})])).toBeNull();
+  expect(aimedAt(EYES, AHEAD, [at(-300, 0, 0)], [cast({})])).toBeNull();
+});
+
+test('the head counts as the head', () => {
+  const kind = cast({ head: [15, 110] });
+  expect(aimedAt(EYES, AHEAD, [at(300, 0, -110)], [kind])?.isHead).toBe(true);
+  expect(aimedAt(EYES, AHEAD, [at(300, 0, 0)], [kind])?.isHead).toBe(false);
+});
+
+test('helpers are not met', () => {
+  expect(aimedAt(EYES, AHEAD, [at(300, 0, 0)], [cast({ is_helper: true })])).toBeNull();
+});

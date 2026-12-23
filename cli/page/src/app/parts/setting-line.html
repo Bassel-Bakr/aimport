@@ -1,0 +1,28 @@
+<span class="text-muted-foreground wrap-anywhere">{{ field().label ?? field().key }}</span>
+@if (options().length) {
+<select #select class="select" (change)="change(select.value)">
+  @for (option of options(); track option) {
+  <option [value]="option" [selected]="option === field().value">{{ option }}</option>
+  }
+</select>
+} @else if (field().kind === 'switch') {
+<input
+  #box
+  class="switch"
+  type="checkbox"
+  role="switch"
+  [checked]="field().value === 'true'"
+  (change)="change(box.checked ? 'true' : 'false')"
+/>
+} @else {
+<input
+  #input
+  class="input"
+  step="any"
+  [type]="field().kind"
+  [value]="field().value"
+  (change)="changeText(input)"
+/>
+} @if (field().kind !== 'text') {
+<small class="text-muted-foreground text-xs">{{ field().unit }}</small>
+}

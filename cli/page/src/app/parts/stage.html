@@ -1,0 +1,43 @@
+@for (side of [0, 1]; track side) {
+<figure #figure class="ring-foreground/10 relative overflow-hidden rounded-xl bg-black ring-1">
+  <canvas
+    #canvas
+    class="block h-[52vh] min-h-64 w-full touch-none in-[:fullscreen]:h-screen"
+    [class]="session.run()?.side === side ? 'cursor-none' : 'cursor-grab active:cursor-grabbing'"
+    (pointerdown)="down(side, $event)"
+    (pointermove)="move(side, $event)"
+    (pointerup)="up(side, $event)"
+    (mousedown)="shoot(side, $event)"
+  ></canvas>
+  @if (caption(side) && session.run()?.side !== side) {
+  <figcaption
+    class="badge pointer-events-none absolute start-3 top-3 h-6 bg-black/60 backdrop-blur-sm"
+  >
+    {{ caption(side) }}
+  </figcaption>
+  } @if (session.canPlay()) {
+  <button
+    class="btn btn-sm absolute end-3 top-3 border-white/15 bg-black/60 backdrop-blur-sm"
+    type="button"
+    data-tip="Play this version yourself"
+    (click)="take(side)"
+  >
+    <span class="icon icon-[lucide--gamepad-2]"></span>Play
+  </button>
+  } @if (session.run()?.side === side) {
+  <div
+    class="pointer-events-none absolute top-1/2 left-1/2 size-1.5 -translate-1/2 rounded-full bg-[#35f2c8] ring-1 ring-black"
+  ></div>
+  <output
+    class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-md bg-black/60 px-3 py-1 text-lg whitespace-pre tabular-nums"
+    >{{ score() }}</output
+  >
+  @if (waits()) {
+  <p
+    class="pointer-events-none absolute inset-0 grid place-items-center bg-black/50 text-xl font-semibold"
+  >
+    Click to start. Esc ends the run.
+  </p>
+  } }
+</figure>
+}

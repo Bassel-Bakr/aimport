@@ -1,0 +1,256 @@
+// The scenario that is shown, and what the user does with it.
+
+import { Service, computed, inject, signal } from '@angular/core';
+
+import type { Pair } from '../core/data';
+import { bounds } from '../core/measure';
+import { type Count, type Mouse, Run } from '../core/run';
+import { type Vec3, clamp, eyeOf } from '../core/vectors';
+import { Builder } from './builder';
+import { Catalog } from './catalog';
+import { Grip } from './grip';
+import { Notice } from './notice';
+import { Pictures } from './pictures';
+import { Server, type Wish } from './server';
+
+const MOST_SEEDS = 2 ** 32;
+const MOUSE: Mouse = { dpi: 800, cm: 40, field: 103 };
+
+/** From where the pictures are taken. */
+export type Mode = 'eyes' | 'above' | 'bot';
+
+/** Returns a setting of the mouse that this browser remembers, or the usual one. */
+const remembered = (key: keyof Mouse): number => Number(localStorage.getItem(key)) || MOUSE[key];
+
+/** Holds the scenario that is shown and how it is shown. */
+@Service()
+export class Session {
+  /** What converts and plays. */
+  private readonly server = inject(Server);
+  /** The list. */
+  private readonly catalog = inject(Catalog);
+  /** What says how it goes. */
+  private readonly notice = inject(Notice);
+  /** The pictures. */
+  private readonly pictures = inject(Pictures);
+  /** The copy that somebody edits. */
+  private readonly builder = inject(Builder);
+  /** What the mouse does with it. */
+  private readonly grip = inject(Grip);
+  /** The number of the scenario. */
+  readonly id = signal<number | null>(null);
+  /** Both versions. */
+  readonly pair = signal<Pair | null>(null);
+  /** Whether the server is at work. */
+  readonly isBusy = signal(false);
+  /** Whether the versions belong to the scenario and everything went well. */
+  readonly isReady = signal(false);
+  /** Count of installed files that would be replaced. The next click does that. */
+  readonly conflicts = signal(0);
+  /** Seconds after which each bot dies, or 0. */
+  readonly life = signal(0);
+  /** The number from which all chance comes. */
+  readonly seed = signal(1);
+  /** The time in the pictures. */
+  readonly time = signal(0);
+  /** Whether the time goes on. */
+  readonly plays = signal(true);
+  /** How fast it goes. */
+  readonly speed = signal(1);
+  /** Whether invisible walls are drawn. */
+  readonly showsClips = signal(false);
+  /** Whether bots have trails. */
+  readonly showsTrails = signal(true);
+  /** From where the pictures are taken. */
+  readonly mode = signal<Mode>('eyes');
+  /** The mouse and the view of the player. */
+  readonly mouse = signal<Mouse>({
+    dpi: remembered('dpi'),
+    cm: remembered('cm'),
+    field: remembered('field'),
+  });
+  /** The run that somebody plays, and the number of its picture. */
+  readonly run = signal<{ side: number; run: Run } | null>(null);
+  /** The last run of each version. */
+  readonly results = signal<(Count | null)[]>([null, null]);
+  /** Whether somebody can play. */
+  readonly canPlay = computed(() => Boolean(this.pair()) && !this.isBusy() && !this.run());
+  /** The name above the pictures. */
+  readonly title = computed(() => {
+    if (this.builder.isOn()) return this.builder.name();
+    const line = this.catalog.all().find(({ id }) => id === this.id());
+    return line?.name ?? 'Choose a scenario';
+  });
+  /** Counts the questions to the server, so that late answers do not matter. */
+  private asked = 0;
+
+  /** Connects the copy with the pictures. */
+  constructor() {
+    this.builder.reload = () => this.reload();
+  }
+
+  /** What the server should play. */
+  private get wish(): Wish {
+    return { id: this.id() ?? 0, life: this.life(), seed: this.seed() };
+  }
+
+  /** Shows a scenario, or the copy of it that somebody edits. */
+  async choose(id: number): Promise<void> {
+    const isNew = id !== this.id();
+    const number = ++this.asked;
+    this.id.set(id);
+    this.conflicts.set(0);
+    if (isNew) this.results.set([null, null]);
+    this.isReady.set(false);
+    this.isBusy.set(true);
+    this.notice.say('Converting and playing. Some scenarios take a few seconds.');
+    try {
+      const isCopy = this.builder.isOn();
+      const pair = await this.server.play(this.wish, isCopy ? this.builder.plan : undefined);
+      if (number !== this.asked) return;
+      this.isBusy.set(false);
+      this.show(pair, isNew);
+    } catch (error) {
+      if (number !== this.asked) return;
+      this.isBusy.set(false);
+      this.grip.settle();
+      if (this.builder.isOn() && error instanceof Error) this.builder.refuse(error.message);
+      else this.notice.complain(error);
+    }
+  }
+
+  /** Shows both versions. */
+  private show(pair: Pair, isNew: boolean): void {
+    const isCopy = this.builder.isOn();
+    if (!isCopy) this.time.set(0);
+    pair.scenes.forEach((scene, i) => this.pictures.views[i]?.load(scene));
+    this.pair.set(pair);
+    if (isCopy) this.builder.accept(pair);
+    this.grip.settle();
+    if (isNew) this.aim('eyes');
+    const waits = pair.scenes[0].bots.some((bot) => bot.waits) && !this.life();
+    const hint = ' Its bots wait for the first hit, which they get after a second here.';
+    this.notice.say(`The conversion is called “${pair.names[1]}”.${waits ? hint : ''}`);
+    this.isReady.set(true);
+  }
+
+  /** Shows the scenario again with other settings. */
+  reload(): void {
+    const id = this.id();
+    if (id !== null) void this.choose(id);
+  }
+
+  /** Has the bots die after some seconds, or not. */
+  setLife(life: number): void {
+    this.life.set(life);
+    this.reload();
+  }
+
+  /** Lets all chance come from another number. */
+  setSeed(seed: number): void {
+    const whole = Math.floor(seed);
+    this.seed.set(whole >= 0 && whole < MOST_SEEDS ? whole : 1);
+    this.reload();
+  }
+
+  /** Lets all chance come from any other number. */
+  reseed(): void {
+    this.setSeed(Math.random() * MOST_SEEDS);
+  }
+
+  /** Changes a setting of the mouse, and remembers it. */
+  setMouse(key: keyof Mouse, input: HTMLInputElement): void {
+    if (!input.value || !input.checkValidity()) {
+      input.value = String(this.mouse()[key]);
+      return;
+    }
+    localStorage.setItem(key, input.value);
+    this.mouse.update((mouse) => ({ ...mouse, [key]: Number(input.value) }));
+  }
+
+  /** Begins to edit a copy of the scenario. */
+  edit(): void {
+    const line = this.catalog.all().find(({ id }) => id === this.id());
+    if (!line) return;
+    this.builder.start(line);
+    this.reload();
+  }
+
+  /** Goes back from the copy to the list. */
+  leave(): void {
+    this.builder.close();
+    this.reload();
+  }
+
+  /** Installs the conversion. Files that would be replaced need a second click. */
+  async install(): Promise<void> {
+    const id = this.id();
+    if (id === null) return;
+    this.isReady.set(false);
+    try {
+      const { written, existing, backup } = await this.server.install(id, this.conflicts() > 0);
+      if (id !== this.id()) return;
+      this.conflicts.set(existing.length);
+      const old = backup ? ` The old ones are in ${backup}.` : '';
+      this.notice.say(
+        existing.length
+          ? `${existing.length} installed files are different. Press Replace to back them up and replace them.`
+          : `Installed ${written.length} files.${old}`,
+      );
+    } catch (error) {
+      this.notice.complain(error);
+    }
+    this.isReady.set(true);
+  }
+
+  /** Puts the camera somewhere. */
+  aim(mode: Mode): void {
+    this.mode.set(mode);
+    const scene = this.pair()?.scenes[0];
+    if (!scene) return;
+    const camera = Object.assign(this.pictures.camera, eyeOf(scene.ahead));
+    camera.offset = [0, 0, 0];
+    camera.highest = null;
+    if (mode !== 'above') return;
+    const { low, high } = bounds(scene);
+    const span = Math.max(high[0] - low[0], high[1] - low[1], 600);
+    const middle = (axis: number) => (low[axis] + high[axis]) / 2 - scene.eyes[axis];
+    const top = high[2] - scene.eyes[2];
+    camera.offset = [middle(0), middle(1), top + 0.85 * span] satisfies Vec3;
+    camera.pitch = -Math.PI / 2 + 0.001;
+    camera.highest = top + 150;
+  }
+
+  /** Gets a run of a version ready. The page calls back when it is over. */
+  async take(side: number, over: () => void): Promise<void> {
+    const scene = this.pair()?.scenes[side];
+    const { id } = this.wish;
+    if (!scene) return;
+    this.isBusy.set(true);
+    this.notice.say('Getting the run ready.');
+    try {
+      const plan = this.builder.isOn() ? this.builder.plan : undefined;
+      const begin = await this.server.start(this.wish, side, plan);
+      const done = (count: Count | null, message?: string) => {
+        this.run.set(null);
+        over();
+        if (count && id === this.id()) {
+          this.results.update((results) => results.with(side, { ...count }));
+        }
+        if (message) this.notice.complain(message);
+        else this.notice.say('The run is over. The table shows your last run of each version.');
+      };
+      const { views, keys } = this.pictures;
+      const mouse = { ...this.mouse(), field: clamp(this.mouse().field, 40, 150) };
+      const tell = (run: number, turn: object) => this.server.turn(run, turn);
+      this.run.set({
+        side,
+        run: new Run({ view: views[side], scene, begin, tell, keys, mouse, done }),
+      });
+      this.notice.say('Click into the picture to start.');
+    } catch (error) {
+      this.notice.complain(error);
+    }
+    this.isBusy.set(false);
+  }
+}

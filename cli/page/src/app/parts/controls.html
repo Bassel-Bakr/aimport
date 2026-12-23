@@ -1,0 +1,138 @@
+<div class="flex items-center gap-3">
+  <button
+    class="btn btn-primary btn-icon"
+    type="button"
+    data-tip
+    [attr.aria-label]="session.plays() ? 'Pause' : 'Go on'"
+    (click)="session.plays.set(!session.plays())"
+  >
+    <span
+      class="icon"
+      [class]="session.plays() ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'"
+    ></span>
+  </button>
+  <input
+    #time
+    class="slider flex-1"
+    type="range"
+    min="0"
+    max="60"
+    step="0.01"
+    aria-label="Time"
+    [value]="session.time()"
+    [style.--share]="session.time() / 0.6 + '%'"
+    (input)="session.time.set(time.valueAsNumber)"
+  />
+  <output class="text-muted-foreground w-12 text-end tabular-nums"
+    >{{ session.time() | number: '1.1-1' }} s</output
+  >
+  <div class="segments" role="group" aria-label="Speed">
+    @for (speed of speeds; track speed.value) {
+    <button
+      class="segment"
+      type="button"
+      [attr.aria-pressed]="speed.value === session.speed()"
+      (click)="session.speed.set(speed.value)"
+    >
+      {{ speed.name }}
+    </button>
+    }
+  </div>
+</div>
+<div class="flex flex-wrap items-center gap-3">
+  <div class="segments" role="group" aria-label="Camera">
+    @for (camera of cameras; track camera.mode) {
+    <button
+      class="segment"
+      type="button"
+      data-tip
+      [attr.aria-label]="camera.name"
+      [attr.aria-pressed]="camera.mode === session.mode()"
+      (click)="session.aim(camera.mode)"
+    >
+      <span class="icon" [class]="camera.icon"></span>
+    </button>
+    }
+  </div>
+  <div class="segments" role="group" aria-label="What is shown">
+    <button
+      class="segment"
+      type="button"
+      data-tip
+      aria-label="Trails of the bots"
+      [attr.aria-pressed]="session.showsTrails()"
+      (click)="session.showsTrails.set(!session.showsTrails())"
+    >
+      <span class="icon icon-[lucide--route]"></span>
+    </button>
+    <button
+      class="segment"
+      type="button"
+      data-tip
+      aria-label="Invisible walls"
+      [attr.aria-pressed]="session.showsClips()"
+      (click)="session.showsClips.set(!session.showsClips())"
+    >
+      <span class="icon icon-[lucide--brick-wall]"></span>
+    </button>
+  </div>
+  <label class="group-box">
+    <span class="icon icon-[lucide--skull]"></span>
+    <select
+      #life
+      class="select w-44"
+      aria-label="When bots die"
+      (change)="session.setLife(+life.value)"
+    >
+      @for (it of lives; track it.value) {
+      <option [value]="it.value" [selected]="it.value === session.life()">{{ it.name }}</option>
+      }
+    </select>
+  </label>
+  <div class="group-box pe-0.5">
+    <label for="seed">Seed</label>
+    <input
+      #seed
+      id="seed"
+      class="input w-28"
+      type="number"
+      min="0"
+      max="4294967295"
+      step="1"
+      [value]="session.seed()"
+      (change)="session.setSeed(seed.valueAsNumber)"
+    />
+    <button
+      class="btn btn-icon btn-xs"
+      type="button"
+      data-tip
+      aria-label="New seed"
+      (click)="session.reseed()"
+    >
+      <span class="icon icon-[lucide--dices]"></span>
+    </button>
+  </div>
+</div>
+<div class="flex flex-wrap items-center gap-3">
+  @for (setting of settings; track setting.key) {
+  <label class="group-box" data-tip="For playing yourself">
+    {{ setting.name }}
+    <input
+      #input
+      class="input w-18"
+      type="number"
+      [min]="setting.min"
+      [max]="setting.max"
+      [step]="setting.step"
+      [value]="session.mouse()[setting.key]"
+      (change)="session.setMouse(setting.key, input)"
+    />
+  </label>
+  }
+  <p class="text-muted-foreground ms-auto flex flex-wrap items-center gap-1 text-xs">
+    Drag to look
+    <kbd class="kbd ms-2">W</kbd><kbd class="kbd">A</kbd><kbd class="kbd">S</kbd
+    ><kbd class="kbd">D</kbd> move <kbd class="kbd ms-2">Q</kbd><kbd class="kbd">E</kbd> down, up
+    <kbd class="kbd ms-2">Shift</kbd> faster <kbd class="kbd ms-2">Space</kbd> pause
+  </p>
+</div>
