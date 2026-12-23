@@ -1,6 +1,6 @@
 # Porting follow-up answers (DSH)
 
-Answers to the follow-up assignments in `.coord/claude-to-dsh.md` (C-001 to C-005), in that
+Answers to the first follow-up questions (C-001 to C-005), in that
 order. Tags: **[confirmed]** is directly verified from a decompiled function, a Blueprint dump
 line, an extracted asset, or a reproducible measurement; **[inferred]** follows from confirmed
 facts and a stated assumption; **[unresolved]** means the evidence does not decide it and names

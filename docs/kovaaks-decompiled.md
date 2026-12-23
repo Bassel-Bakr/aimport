@@ -285,7 +285,7 @@ effect in practice (output still truncated near 6000 chars), so the pass used a 
 # decompile functions (full bodies up to 60k chars) -> temp log
 "C:/Tools/ghidra_12.1.4_PUBLIC/support/analyzeHeadless" "D:/Projects/aimbeast-reverse-engineer/ghidra" KovaaKs \
   -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly \
-  -scriptPath "C:/Users/basse/AppData/Local/Temp/kvdecomp/scripts;D:/Projects/aimbeast-reverse-engineer/scripts/ghidra" \
+  -scriptPath "%TEMP%/kvdecomp/scripts;D:/Projects/aimbeast-reverse-engineer/scripts/ghidra" \
   -postScript DecompFull.java 0x14131ae60 0x141319610 0x141320d40 0x1413229a0 0x141366100 0x141353cb0 \
   0x141353240 > run5.log 2>&1
 
@@ -571,7 +571,7 @@ Two independent sources were extracted; they agree on every `.sce`-relevant key 
 
 ### 8.8 Reproducible commands (second pass)
 
-Temp dir used: `C:/Users/basse/AppData/Local/Temp/kov-score/` (deleted at end of pass). Scripts in
+Temp dir used: `%TEMP%/kov-score/` (deleted at end of pass). Scripts in
 `.../kov-score/scripts/`: `DecompFull.java` (decompile args, maxChars 60000), `Xrefs.java` (refs + callers/callees via
 `getReferencesTo` / `getCallingFunctions` / `getCalledFunctions`), `Disps.java` (instruction displacement scan).
 
@@ -599,7 +599,7 @@ EOF
 # 3) Ghidra headless decompile (full bodies) of the score/MBS/end-condition/loader functions
 "C:/Tools/ghidra_12.1.4_PUBLIC/support/analyzeHeadless.bat" "D:/Projects/aimbeast-reverse-engineer/ghidra" KovaaKs \
   -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly \
-  -scriptPath "C:/Users/basse/AppData/Local/Temp/kov-score/scripts;D:/Projects/aimbeast-reverse-engineer/scripts/ghidra" \
+  -scriptPath "%TEMP%/kov-score/scripts;D:/Projects/aimbeast-reverse-engineer/scripts/ghidra" \
   -postScript DecompFull.java 0x141353cb0 0x141353240 0x14121b240 0x14137d6c0 0x14137d8c0 0x141383c00 0x141383960 \
   0x1413844f0 0x14138d300 0x141389820 0x141389970 0x1413899f0 0x1413885e0 0x14138a7d0 0x14121cb00 0x141423c70 \
   0x14141fdb0 0x14141bb20 0x14141bb40 0x14141bca0 0x14137d070 0x14137d0b0 0x14137d1d0 0x14121b900 > full.log 2>&1
@@ -634,7 +634,7 @@ Runtime offsets used here (§8.6): `Timelimit` +0xd8 (profile +0xa8), `IsChallen
 `PlayerMaxLives` +0x100 (profile +0xd0), `BotMaxLives` data/Num/Max +0x108/+0x110/+0x114 (profile
 +0xd8/+0xe0/+0xe4), `AddedBots` +0xf0/+0xf8, `BotTeams` +0x120/+0x128, `PlayerCharacters` +0x60/+0x68,
 `Timescale` +0x1cc (profile +0x19c), `TimeRefilledByKill` +0x1d4 (profile +0x1a4). Raw decompiles and scans are
-in `C:/Users/basse/AppData/Local/Temp/kov-timer/` (see §9.5).
+in `%TEMP%/kov-timer/` (see §9.5).
 
 ### 9.1 Answer: `Timelimit` is in `Timescale`-scaled game seconds
 
@@ -836,7 +836,7 @@ Key functions and offsets:
 
 ### 9.5 Reproducible commands (third pass)
 
-Temp dir used: `C:/Users/basse/AppData/Local/Temp/kov-timer/` (scripts kept there during the pass; repo additions:
+Temp dir used: `%TEMP%/kov-timer/` (scripts kept there during the pass; repo additions:
 `scripts/kov_scen_timescale.py`, this section, and cross-reference notes in `docs/kovaaks-semantics.md`). Helper
 scripts in `.../kov-timer/scripts/`: `DecompFull.java` (`[maxChars:N] [out:path] 0xA 0xB ...`), `Xref.java`
 (`[nodecomp] [maxChars:N] [out:path] 0x... ...`), `DispFns.java` (`[global:0xADDR] [lo:ADDR] [hi:ADDR]
@@ -853,7 +853,7 @@ python scripts/kov_scen_timescale.py --json out.json
 # 2) Ghidra headless: decompile timer, getters, display, lives, loader, spawner functions
 HL="C:/Tools/ghidra_12.1.4_PUBLIC/support/analyzeHeadless.bat"
 PRJ="D:/Projects/aimbeast-reverse-engineer/ghidra"
-SP="C:/Users/basse/AppData/Local/Temp/kov-timer/scripts"
+SP="%TEMP%/kov-timer/scripts"
 "$HL" "$PRJ" KovaaKs -process FPSAimTrainer-Win64-Shipping.exe -noanalysis -readOnly -scriptPath "$SP" \
   -postScript DecompFull.java maxChars:40000 out:batch5.txt 0x141353cb0 0x1413827a0 0x141387940 0x141383140 \
   0x141468b40 0x14141bd40 0x141387580 0x141205860 0x141214080 0x14120e130 0x14137d370 0x14137ebc0 0x14137dc60 \

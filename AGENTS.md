@@ -1,0 +1,57 @@
+# Working on aimport
+
+aimport converts scenarios between the aim trainers KovaaKs (`.sce`) and Aimbeast (`.scen`), and reports everything that a
+conversion loses. This file is for everybody who changes the code, people and AI tools alike.
+
+## Where things are
+
+| Folder | What is in it |
+|---|---|
+| `core/` | the readers and writers of both games, the model between them, the conversion, the searches and the simulation |
+| `cli/` | the program: commands, and a small server for the page |
+| `cli/page/` | the page of the app, with Angular and Tailwind CSS, built with Bun 1.5 |
+| `web/` | the converter as WebAssembly, for the version that runs in a browser |
+| `docs/` | how both games work, the rules of the conversion, and the design of the app |
+| `scripts/` | builds of the program and the page for others, and small research tools |
+
+Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` for the rules (C-001 and on),
+`docs/app.md`, `docs/web.md` and `docs/builder.md` for the app.
+
+## Rules
+
+- **Docs first.** The docs are the source of truth. Write down a feature and its limits there, then write the code.
+- **Report every loss.** Whatever a conversion leaves out or only approximates belongs into its report.
+- **The games do not know each other.** A reader never names the game that a scenario goes to, and a writer never names the
+  one that it comes from. Everything goes through the model in `core/src/model`. A test checks this.
+- **Check rules against the games, not against guesses.** The docs say for each rule whether it was confirmed, read or only
+  inferred. Keep that up to date.
+- **Doc comments** on every module, type, function, field and variant, tests included. No comments inside of functions:
+  split the function instead.
+- **The smallest correct change.** No changes on the side.
+- **No files of the games, no scenarios by others and no keys** in this repository, not even in tests. Recorded numbers are
+  fine.
+- `docs/about.md` and `docs/features.md` are also the help of the app. Write them for players, and update them when a
+  conversion gets better.
+
+## Checks before a commit
+
+    cargo fmt
+    cargo clippy --all --workspace
+    cargo test --release --workspace
+
+In `cli/page`: `bun fmt`, `bun check`, `bun lint` and `bun test`.
+
+Some tests need the installed games or take minutes, and only run with `-- --include-ignored`. While working, set
+`AIMPORT_ONLY` so that they only use the scenarios that a change can affect (`core/tests/corpus.rs`). Run all of them once
+before a commit that changes conversions.
+
+- Add dependencies with `cargo add`, and only if they save a lot of work.
+- Commit messages follow Conventional Commits, such as `fix: keep the pauses of bots`.
+
+## Builds
+
+| Command | Result |
+|---|---|
+| `cargo build --release` | the program |
+| `python scripts/package.py` | the ZIP file with the program for Windows, in `dist` |
+| `python scripts/web.py --serve 4748` | the browser version in `dist/web`, shown on this computer |
