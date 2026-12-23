@@ -53,9 +53,10 @@ A button in the bar at the top switches between dark and light, and the page rem
   pixels, the pictures share it too, and "Help" and "Edit a copy" are icons.
 - **Sizes.** Texts have at least 13 pixels, and those that somebody reads for long at least 14. Lines of the help have at
   most about 75 letters.
-- **Games.** Each game has its own icon next to its name: an orange target with a dart for KovaaKs, and an "A" with a
-  red triangle for Aimbeast, which is gray in the dark and black in the light. Its bars have the same colour. The icons
-  are drawn for this page after those of the games, in `styles.css`, because the repository has no files of the games.
+- **Games.** Each game has its own icon next to its name: an orange target with a dart for KovaaKs, and a dark
+  gray "A" with a red triangle for Aimbeast. The bars of a game have its colour. Both colours are the same in the dark and
+  in the light, and the gray is the darkest one that is easy to see in both. The icons are drawn for this page after
+  those of the games, in `styles.css`, because the repository has no files of the games.
 - **Results.** "Same", "Close", "Searched" and "Left out" have the same icon and colour in the report and in the help. The
   word is always there too, or appears over the icon.
 - **Buttons.** A button has an icon and its name. Only the usual ones, such as undo, close and new seed, are icons alone.
