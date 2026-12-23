@@ -10,7 +10,7 @@ use std::error::Error;
 use super::characters::first_weapon;
 use super::drag::{self, Steering};
 use super::format::Value;
-use super::movement::{self, Influences, NewDistance, NewTurns};
+use super::movement::{self, Influences, Life, NewDistance, NewTurns};
 use super::parts::{NamedValue, Parts, number, text};
 use super::presets::BOT_RECORDS;
 use super::schema::BOT;
@@ -150,6 +150,7 @@ pub(super) fn write<'a>(
     for (kind, fate) in kinds.iter().zip(&fates) {
         names.push(match &kind.profile {
             Some(bot) => {
+                let life = life(model, &bot.value);
                 let influences = Influences {
                     turns: turns(&pushes, &kind.name, &bot.value, effort).settle(),
                     distance: distance(model, &kind.name, &bot.value, effort),
@@ -158,10 +159,11 @@ pub(super) fn write<'a>(
                         .as_ref()
                         .is_none_or(|hits| hits.is_survivor(&bot.value)),
                     is_slowed,
-                    can_die: hits
-                        .as_ref()
-                        .is_none_or(|hits| hits.may_kill(&bot.value, model.time_limit.value))
-                        || fate.as_ref().is_some_and(|fate| fate.life().is_some()),
+                    life: Life {
+                        can_end: life.can_end
+                            || fate.as_ref().is_some_and(|fate| fate.life().is_some()),
+                        ..life
+                    },
                     penalty: penalty(model, &bot.value),
                     height: pushes.free_height(kind),
                 };
@@ -316,7 +318,20 @@ fn spawn_delay(kinds: &[&BotKind], count: i32, reasons: &mut Vec<&'static str>) 
 
 /// Returns the distance from the player that a bot gets, if it keeps one.
 fn distance(model: &Scenario, name: &str, bot: &Bot, effort: Effort) -> Option<NewDistance> {
-    movement::new_distance(bot, start(model, name), effort)
+    movement::new_distance(bot, start(model, name), life(model, bot), effort)
+}
+
+/// Returns how long a bot lives if only the player can kill it.
+fn life(model: &Scenario, bot: &Bot) -> Life {
+    let time_scale = model.time_scale.value;
+    let run = model.time_limit.value * time_scale;
+    let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
+    Life {
+        time: hits
+            .as_ref()
+            .map_or(run, |hits| hits.life(bot, run, time_scale)),
+        can_end: hits.is_none_or(|hits| hits.may_kill(bot, run)),
+    }
 }
 
 /// Returns how a bot turns around at walls.

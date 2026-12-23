@@ -554,6 +554,25 @@ impl Pattern {
         [(total == 0.0).then_some(1.0), ahead, back]
     }
 
+    /// Returns the same for a life with some length in which the bot begins ahead or back. The other direction
+    /// counts too if the life is too short for it, because it may last longer.
+    pub fn shares_in_life(&self, first: Half, life: f64) -> [Option<f64>; 3] {
+        let shares = self.shares();
+        let (Some(swing), [None, Some(ahead), Some(back)]) = (self.forward, shares) else {
+            return shares;
+        };
+        let times = [swing.there.mean(), swing.back.mean()];
+        let (own, all) = (times[usize::from(first == Half::Back)], times[0] + times[1]);
+        if ahead.min(back) == 0.0 || self.distance.is_some_and(|kept| kept.min == kept.max) {
+            return shares;
+        }
+        let share = ((life / all).floor() * own + (life % all).min(own)) / life;
+        match first {
+            Half::There => [None, Some(share), Some(1.0 - share)],
+            Half::Back => [None, Some(1.0 - share), Some(share)],
+        }
+    }
+
     /// Returns the part of its highest speed that the bot has on average, because it is slower or
     /// faster while it crouches.
     pub fn mean_speed(&self) -> f64 {

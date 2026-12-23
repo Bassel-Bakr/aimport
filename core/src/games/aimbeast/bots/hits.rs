@@ -4,6 +4,9 @@ use crate::games::aimbeast::characters::{SHORTEST_INTERVAL, merged_bullets};
 use crate::model::Scenario;
 use crate::model::profiles::{Bot, Character, Weapon};
 
+/// Real seconds that a player usually needs to aim at a new target.
+const AIMING: f64 = 1.0;
+
 /// The hits of a weapon on the bots of a scenario.
 pub(super) struct Hits<'a> {
     /// The weapon.
@@ -41,10 +44,28 @@ impl<'a> Hits<'a> {
             regeneration,
             ..
         } = bot.character;
-        let interval = self.weapon.shot_interval.max(SHORTEST_INTERVAL);
-        let damage = self.damage(self.only_heads_count(bot)) * self.weapon.bullets;
+        let Shots {
+            interval, damage, ..
+        } = self.any_shots(bot);
         let loss = damage / interval - regeneration;
         !invincible && loss * time >= health
+    }
+
+    /// Returns how long a bot lives in a run with some length, if the player needs a moment to aim at it and then hits
+    /// with each shot. The game has some speed, and all times are those in the game.
+    pub fn life(&self, bot: &Bot, run: f64, time_scale: f64) -> f64 {
+        let Shots {
+            interval, damage, ..
+        } = self.any_shots(bot);
+        let shots = (bot.character.health / damage).ceil().max(1.0);
+        if self.may_kill(bot, run) {
+            let own = bot.character.life().unwrap_or(run);
+            (AIMING * time_scale + (shots - 1.0) * interval)
+                .min(own)
+                .min(run)
+        } else {
+            run
+        }
     }
 
     /// Tells whether a bot is a target that a single hit does not kill.
@@ -65,18 +86,23 @@ impl<'a> Hits<'a> {
 
     /// Returns the shots that hit a bot, if it survives one of them with all its bullets.
     pub fn shots(&self, bot: &Bot) -> Option<Shots> {
+        let on_head = self.only_heads_count(bot);
+        let is_survived = !bot.is_helper && self.survives(bot, on_head, self.weapon.bullets);
+        is_survived.then(|| self.any_shots(bot))
+    }
+
+    /// Returns the shots that hit a bot, also if one of them kills it.
+    fn any_shots(&self, bot: &Bot) -> Shots {
         let Weapon {
             bullets,
             shot_interval,
             ..
         } = *self.weapon;
-        let on_head = self.only_heads_count(bot);
-        let is_survived = !bot.is_helper && self.survives(bot, on_head, bullets);
-        is_survived.then(|| Shots {
+        Shots {
             interval: shot_interval.max(SHORTEST_INTERVAL),
-            damage: self.damage(on_head) * bullets,
+            damage: self.damage(self.only_heads_count(bot)) * bullets,
             hits: bullets / merged_bullets(self.weapon),
-        })
+        }
     }
 
     /// Returns the damage of a bullet that hits the head, or the body.

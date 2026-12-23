@@ -132,6 +132,15 @@ const PROFILES: [[&str; 5]; 10] = [
     slot!("10"),
 ];
 
+/// How long a bot lives.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Life {
+    /// Its usual length in seconds.
+    pub time: f64,
+    /// Whether it can end within a run.
+    pub can_end: bool,
+}
+
 /// What the player and the room have to do with the movement of a bot.
 #[derive(Debug)]
 pub(super) struct Influences {
@@ -145,8 +154,8 @@ pub(super) struct Influences {
     pub can_hurt: bool,
     /// Whether hits slow the bot down for a time.
     pub is_slowed: bool,
-    /// Whether the bot can die within a run.
-    pub can_die: bool,
+    /// How long the bot lives.
+    pub life: Life,
     /// Points that the player loses when the bot dies by itself.
     pub penalty: f64,
     /// Free height between the floor and the ceiling where the bot appears, if there are both.
@@ -163,7 +172,7 @@ pub(super) fn write(
         shots,
         can_hurt,
         is_slowed,
-        can_die,
+        life,
         penalty,
         height,
     }: Influences,
@@ -182,7 +191,7 @@ pub(super) fn write(
         records.push(("MovementSpeed", number(movement.speed)));
         return Ok(records);
     };
-    let speed = only_speed(&patterns, bot, reasons) * turns.speed();
+    let speed = only_speed(&patterns, bot, life, reasons) * turns.speed();
     let mut records = shared_records(main, movement, height, reasons);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = jumps::bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
@@ -218,7 +227,7 @@ pub(super) fn write(
     let is_fresh = waiting::is_needed(bot)
         && can_hurt
         && patterns.len() == 1
-        && is_risky(start(main, can_die));
+        && is_risky(start(main, life.can_end));
     if is_fresh {
         let still = pattern_records(&Pattern::default(), None, First::default());
         let name = restarts::name(&main.name);
@@ -230,7 +239,7 @@ pub(super) fn write(
         let [profile, weight, has_time, min, max] = slot;
         let mut reasons = turns.losses(index, &pattern.value);
         let sideways = turns.sideways(index, &pattern.value);
-        let first = turns.first(index, start(&pattern.value, can_die));
+        let first = turns.first(index, start(&pattern.value, life.can_end));
         if speed > 0.0 {
             reasons.extend(start_losses(&pattern.value, first));
         }
@@ -301,10 +310,15 @@ pub(super) fn write(
 
 /// Returns the distance from the player that a bot gets, if it keeps one. It starts in some distance
 /// from a player who does not move, if that is known.
-pub(super) fn new_distance(bot: &Bot, start: Option<Range>, effort: Effort) -> Option<NewDistance> {
+pub(super) fn new_distance(
+    bot: &Bot,
+    start: Option<Range>,
+    life: Life,
+    effort: Effort,
+) -> Option<NewDistance> {
     let patterns = most_common(bot, &mut Report::default());
     let main = longest_used(bot, patterns.iter().copied())?;
-    let speed = only_speed(&patterns, bot, &mut Vec::new());
+    let speed = only_speed(&patterns, bot, life, &mut Vec::new());
     let movement = &bot.character.movement;
     NewDistance::new(&main.value, movement, speed, start, effort)
 }
@@ -378,14 +392,19 @@ fn most_common<'a>(bot: &'a Bot, report: &mut Report) -> Vec<&'a Sourced<Pattern
 }
 
 /// Returns the only speed that a bot has in the game unless it crouches: the mean of those in the
-/// directions that it takes, by how long it does.
-fn only_speed(patterns: &[&Sourced<Pattern>], bot: &Bot, reasons: &mut Vec<&'static str>) -> f64 {
+/// directions that it takes, by how long it does in its life (docs/porting-followup.md, C-085).
+fn only_speed(
+    patterns: &[&Sourced<Pattern>],
+    bot: &Bot,
+    life: Life,
+    reasons: &mut Vec<&'static str>,
+) -> f64 {
     let movement = &bot.character.movement;
     let speeds = patterns.iter().map(|pattern| &pattern.value);
     let speeds: Vec<_> = speeds
         .flat_map(|pattern| {
             let part = crouching::lasting_speed(pattern, bot);
-            let speeds = speeds_in_use(pattern, bot.share(pattern), movement);
+            let speeds = speeds_in_use(pattern, bot.share(pattern), life, movement);
             speeds.map(move |(speed, share)| (speed, part, share))
         })
         .collect();
@@ -402,10 +421,15 @@ fn only_speed(patterns: &[&Sourced<Pattern>], bot: &Bot, reasons: &mut Vec<&'sta
 fn speeds_in_use(
     pattern: &Pattern,
     pattern_share: f64,
+    life: Life,
     movement: &Movement,
 ) -> impl Iterator<Item = (f64, f64)> + use<> {
     let is_diagonal = pattern.sideways.is_some();
-    let [level, ahead, back] = pattern.shares();
+    let first = start(pattern, life.can_end).forward;
+    let [level, ahead, back] = first.map_or_else(
+        || pattern.shares(),
+        |first| pattern.shares_in_life(first.half, life.time),
+    );
     let speed = movement.speed;
     [
         (

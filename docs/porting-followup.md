@@ -589,7 +589,7 @@ left/right state if `ToggleLeftRight`, and 0 during the pause between two strafe
 **Aimbeast [confirmed].** `ForwardAngleMultiplier` and `BackAngleMultiplier` place the goals of the
 diagonals at (500 * multiplier, 500) (`AB_M_BOT.txt` L6762-6785), which is the same ratio as B to 1.
 `BackAngleMultiplier` only counts from `GameVersion` 1.6 on. A bot has one `MovementSpeed`, and
-nothing makes one direction slower.
+nothing makes one direction slower. It gets the mean of its speeds, which C-085 describes.
 
 **Corpus** (1,888 scenarios, with bots in rotations): a key differs from 1 in 446 and changes how a
 bot moves in 386, of which 311 all the time and the others only while a distance limit pushes the
@@ -3689,3 +3689,26 @@ their distance or other bots that push them, which the judge does not know.
 movement profile is judged alone, with the first direction that the bot has in KovaaKs, also if C-079 turns it around. Bots that others push are not judged, because the pushes of a whole team
 would have to be played as well. Bots that wait for a hit are judged as if they had been hit. The original is what the
 app plays, which was never compared with the running game.
+
+## C-085: One speed for bots that are faster in one direction
+
+An Aimbeast bot has one speed (C-008), so it gets the mean of those in the directions that it takes, by how long it does.
+Until 2026-12-23, that counted ahead and back by their mean times alone. But a target that dies soon mostly shows its first
+direction. The one of "REVENGE - 2Click Pressure" moves ahead at 500 cm/s for 2.3 s, and then back at 1000 cm/s. One shot kills
+it, and it dies by itself after 3 s, because it loses 3.495 of its 10.485 health per second. It had 750 cm/s.
+
+**Measured in KovaaKs.** The damage of each kill in the statistics tells how old that bot was. In 10 runs of both versions with
+1,663 kills, they lived for 1.2 to 1.6 s on average, and 4 of them for more than 2.3 s. With those that died by themselves, their
+mean speed was 501 to 506 cm/s. If nobody shoots, it is 617.
+
+**Conversion** (`Pattern::shares_in_life`). If the first direction ahead or back is known (C-040), the mean only counts the
+expected life of the bot, in which it takes both directions in turns with their mean times. A bot that the player cannot
+kill lives as long as the run. Any other one lives until the player has aimed at it for 1 real second (`AIMING`), which is longer in a
+faster game, and enough shots have hit it, or until it dies by itself.
+
+**Counts.** 168 installed scenarios have bots that can move ahead and back and are faster or slower back. 9 of them get another
+speed. Both "REVENGE - 2Click Pressure" now have 500 cm/s, and the others change by at most 0.1%, because their bots live much
+longer than they move in one direction.
+
+**Limits.** The second is a guess. If there are several targets at once, some live longer. Zones that kill a bot do not
+count, and neither do its reactions to hits. A bot whose first direction is random keeps the mean of both.

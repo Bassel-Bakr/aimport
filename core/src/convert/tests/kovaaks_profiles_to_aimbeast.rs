@@ -890,6 +890,36 @@ fn speeds_by_direction_are_converted() {
     }
 }
 
+/// A bot that always begins ahead has the mean of its speeds during its life: only that ahead if it dies soon or never
+/// turns around, and some of that back if it lives longer. It may die by itself, and aiming at it takes longer in a
+/// faster game.
+#[test]
+fn speeds_depend_on_the_life() {
+    let each_life = "InitialForwardBackStrafeResetBehavior=EverySpawn";
+    let times = |time: u32| format!("MinFBTimeChange={time}\nMaxFBTimeChange={time}");
+    let each = |time: f64| format!("MinFBTimeChange={time}\nMaxFBTimeChange={time}\n{each_life}");
+    let immortal = "InvincibleBots=true";
+    let [fast, slow] = ["Timescale=2", ""];
+    let [stays, dies] = ["", "HealthRegenPerSec=-50\nHealthRegenDelay=0"];
+    for (top, body, dodge, speed) in [
+        (slow, stays, each(20.0), 500.0),
+        (slow, stays, each(4.76), 470.0),
+        (fast, stays, each(5.56), 470.0),
+        (slow, dies, each(1.6), 470.0),
+        (slow, stays, times(20), 425.0),
+        (slow, stays, times(100), 500.0),
+        (immortal, stays, times(100), 500.0),
+        (immortal, stays, times(20), 450.0),
+        (immortal, stays, times(30), 425.0),
+    ] {
+        let dodge = format!("ToggleForwardBack=true\nToggleLeftRight=false\n{dodge}");
+        let body = format!("BackSpeedMult=0.7\n{body}");
+        let files = convert(top, &with(&with_body(&body), "Dodge", &dodge));
+        files.assert_records("Box - A.bot", &[("MovementSpeed", float(speed))]);
+        files.assert_section("[Character Profile] Body", Outcome::Approximated, ONE_SPEED);
+    }
+}
+
 /// The speed of a bot with several movement profiles is the mean by their weights.
 #[test]
 fn speeds_of_several_profiles_are_mixed() {
