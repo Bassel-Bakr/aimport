@@ -72,6 +72,11 @@ impl Part {
         }
     }
 
+    /// Returns the corners with the lowest and the highest distances.
+    pub fn ends(&self) -> [Point; 2] {
+        [self.low, self.high]
+    }
+
     /// Builds a round part that stands in the middle between two heights.
     pub fn round(shape: Shape, radius: f64, bottom: f64, top: f64) -> Self {
         Self::new(shape, [-radius, -radius, bottom], [radius, radius, top])

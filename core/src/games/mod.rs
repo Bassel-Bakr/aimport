@@ -4,6 +4,7 @@
 use std::error::Error;
 
 use crate::convert::Effort;
+use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
@@ -88,6 +89,16 @@ pub trait Game: Sync {
         find_file: FindFile,
         show: Show,
     ) -> Result<Scene, Box<dyn Error>>;
+
+    /// Changes a copy of a scenario and of the files that it needs (docs/builder.md). What nobody changes stays as
+    /// it is, also if the model has no place for it.
+    fn edit(
+        &self,
+        file: &[u8],
+        name: &str,
+        find_file: FindFile,
+        order: Order,
+    ) -> Result<Draft, Box<dyn Error>>;
 
     /// Returns what [`Self::write`] has to find for a scenario. It remembers what was found before, so
     /// that is done only once for all scenarios.

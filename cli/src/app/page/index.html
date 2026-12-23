@@ -8,18 +8,29 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<aside>
+<aside id="browse">
   <label for="search">Scenarios</label>
   <input id="search" type="search" placeholder="Search by name" autocomplete="off">
   <div id="games" role="group" aria-label="Game"></div>
   <ul id="list"></ul>
   <p id="more"></p>
 </aside>
+<aside id="builder" hidden>
+  <button id="leave">Back to the list</button>
+  <label for="copy">Name of the copy</label>
+  <input id="copy" type="text" maxlength="100" autocomplete="off">
+  <label id="wish"><input id="both" type="checkbox" checked> <span>Also save its conversion for <span id="other">the other game</span></span></label>
+  <p><button id="save">Save</button> <button id="undo" disabled>Undo</button> <button id="discard" disabled>Throw away</button></p>
+  <h2>In the map</h2>
+  <section id="item"></section>
+  <h2>Settings</h2>
+  <section id="settings"></section>
+</aside>
 <main>
   <header>
     <h1 id="title">Choose a scenario</h1>
     <p id="status" role="status">It is converted in memory. Nothing is installed until you press Install.</p>
-    <button id="install" disabled>Install conversion</button>
+    <p id="actions"><button id="edit" disabled>Edit a copy</button> <button id="install" disabled>Install conversion</button></p>
   </header>
   <section id="stage">
     <figure>

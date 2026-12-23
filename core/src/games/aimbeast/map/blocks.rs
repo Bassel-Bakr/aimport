@@ -87,6 +87,11 @@ impl Kind {
         }
     }
 
+    /// Returns the lowest and the highest corner.
+    pub fn ends(self) -> [Point; 2] {
+        [self.low, self.high].map(Point::from)
+    }
+
     /// Returns the middle and the size of the box that a block of this kind fills.
     pub fn filled(self, place: &Placement) -> (Point, Point) {
         let [low, high] = [self.low, self.high].map(Point::from);

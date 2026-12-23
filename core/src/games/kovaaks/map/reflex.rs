@@ -19,7 +19,7 @@ const MOST_WORDS: usize = 64;
 
 /// A part of a Reflex map.
 #[derive(Debug)]
-enum Block {
+pub(super) enum Block {
     /// A solid.
     Brush(Brush),
     /// An object.
@@ -30,24 +30,24 @@ enum Block {
 
 /// A solid as the file has it.
 #[derive(Debug, Default)]
-struct Brush {
+pub(super) struct Brush {
     /// Whether the lines are about its faces already, not its corners.
     is_in_faces: bool,
     /// Its corners, with nothing for each line that is no corner.
-    corners: Vec<Option<Point>>,
+    pub(super) corners: Vec<Option<Point>>,
     /// What its faces stop, or nothing before the first one.
-    surface: Option<Surface>,
+    pub(super) surface: Option<Surface>,
 }
 
 /// An object as the file has it. Values that are missing are 0.
 #[derive(Debug)]
-struct Entity {
+pub(super) struct Entity {
     /// What it is.
-    kind: String,
+    pub(super) kind: String,
     /// Where it is.
-    position: Point,
+    pub(super) position: Point,
     /// How it is turned about the axis up, in degrees.
-    yaw: f64,
+    pub(super) yaw: f64,
     /// The teams that may use it.
     teams: Teams,
 }
@@ -86,14 +86,14 @@ pub(super) fn read(text: &str) -> Layout {
 }
 
 /// Tells whether a line starts with a name, as the game does. A note may follow.
-fn is_start(line: &str, name: &str) -> bool {
+pub(super) fn is_start(line: &str, name: &str) -> bool {
     let start = line.trim_start().get(..name.len());
     start.is_some_and(|start| start.eq_ignore_ascii_case(name))
 }
 
 impl Block {
     /// Starts the block of a line. Any line but the name of a block hides the lines below it.
-    fn new(line: &str) -> Self {
+    pub(super) fn new(line: &str) -> Self {
         if is_start(line, "entity") {
             Self::Entity(Entity::new())
         } else if is_start(line, "brush") {
@@ -104,7 +104,7 @@ impl Block {
     }
 
     /// Reads a line of the block.
-    fn read(&mut self, words: &[&str]) {
+    pub(super) fn read(&mut self, words: &[&str]) {
         match self {
             Self::Brush(brush) => brush.read(words),
             Self::Entity(entity) => entity.read(words),
@@ -126,7 +126,7 @@ fn surface(words: &[&str]) -> Surface {
 }
 
 /// Reads a point, with the axes in the order of the model.
-fn point(words: &[&str]) -> Option<Point> {
+pub(super) fn point(words: &[&str]) -> Option<Point> {
     let [right, up, forward] = words else {
         return None;
     };

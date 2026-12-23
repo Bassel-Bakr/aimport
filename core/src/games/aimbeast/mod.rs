@@ -5,6 +5,7 @@ use std::error::Error;
 
 use super::{FindFile, Game, NewScenario, Search};
 use crate::convert::Effort;
+use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};
 use crate::report::Report;
@@ -16,6 +17,7 @@ use schema::{CLASSES, Class, SCENARIO};
 mod bots;
 mod characters;
 mod drag;
+mod editing;
 mod files;
 pub mod format;
 mod hops;
@@ -166,6 +168,17 @@ impl Game for Aimbeast {
     ) -> Result<Scene, Box<dyn Error>> {
         let (scenario, _) = self.read(file, name, find_file)?;
         Ok(movement::play(&scenario, find_file, show))
+    }
+
+    /// Changes the records of the file and of the ones that it names, which all get new names.
+    fn edit(
+        &self,
+        file: &[u8],
+        name: &str,
+        find_file: FindFile,
+        order: Order,
+    ) -> Result<Draft, Box<dyn Error>> {
+        editing::edit(parse(file, &SCENARIO)?, name, find_file, order)
     }
 
     /// Returns the searches for settings of jetpacks.

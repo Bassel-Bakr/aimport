@@ -29,6 +29,7 @@ use replay::known::{TO_AIMBEAST, TO_KOVAAKS};
 
 mod aimbeast_map;
 mod common;
+mod drafts;
 mod drift;
 mod feel;
 mod replay;
@@ -863,6 +864,20 @@ fn replay(game: &dyn Game, target: &dyn Game, path: &Path) -> Result<replay::Out
         (target.extension(), &new.content, &new_files),
         common::lift(&report),
     )
+}
+
+/// The builder can copy every installed scenario without changing anything, and items stay where they are put.
+#[test]
+#[ignore = "reads the installed scenarios of all games"]
+fn copies_are_the_same() {
+    for corpus in &CORPORA {
+        let game = find(corpus.extension).expect("the game is known");
+        println!("{}:", game.name());
+        check_corpus(corpus.paths, corpus.extension, |path, file| {
+            let name = path.file_stem().unwrap_or_default().to_string_lossy();
+            drafts::check(game, file, &name, &|name| find_part(game, path, name))
+        });
+    }
 }
 
 /// Does something with every file, with all cores that are free, and returns the results in the same

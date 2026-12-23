@@ -25,6 +25,7 @@ use zones::{Things, Visitor};
 
 pub(super) mod blocked;
 mod blocks;
+pub(super) mod items;
 mod meshes;
 pub(super) mod read;
 mod scenery;

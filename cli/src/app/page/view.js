@@ -233,9 +233,34 @@ export class View {
     gl.drawArrays(mode ?? gl.TRIANGLES, 0, mesh.count);
   }
 
-  /** Draws everything with some bots. The camera is at a place of this scene. */
-  draw(place, camera, { bots, field, clips, trails, highest }) {
+  /** Returns the length of a pixel at a distance of 1. */
+  pixel() {
+    return 2 * Math.tan(this.last.field * Math.PI / 360) * 9 / 16 / Math.max(1, this.canvas.clientHeight);
+  }
+
+  /** Returns the ray through a point of the last picture, which is a share of its width and height. */
+  ray(x, y) {
+    const { place, camera, field } = this.last, { clientWidth, clientHeight } = this.canvas;
+    const [ahead, right, up] = axes(camera), half = Math.tan(field * Math.PI / 360) * 9 / 16;
+    const [wide, high] = [(2 * x - 1) * half * clientWidth / Math.max(1, clientHeight), (1 - 2 * y) * half];
+    const way = ahead.map((v, i) => v + right[i] * wide + up[i] * high), length = Math.hypot(...way);
+    return { from: place, way: way.map(v => v / length) };
+  }
+
+  /** Draws lines and balls, on top of everything if wanted. */
+  putMarks({ lines, balls }, isTop) {
+    const gl = this.gl;
+    if (isTop) gl.disable(gl.DEPTH_TEST);
+    this.fill(this.trail, lines);
+    this.put(this.trail, { light: 0, mode: gl.LINES });
+    balls.forEach(({ place, radius, paint }) => this.put(this.shapes.sphere, { move: place, size: Array(3).fill(radius), paint }));
+    gl.enable(gl.DEPTH_TEST);
+  }
+
+  /** Draws everything with some bots, and marks if there are any. The camera is at a place of this scene. */
+  draw(place, camera, { bots, field, clips, trails, highest, marks }) {
     const { gl, canvas, scene, at } = this;
+    this.last = { place, camera, field, highest };
     const scale = Math.min(window.devicePixelRatio || 1, 2);
     const [width, height] = [canvas.clientWidth, canvas.clientHeight].map(v => Math.max(1, Math.round(v * scale)));
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
@@ -252,12 +277,14 @@ export class View {
     const [helpers, targets] = [true, false].map(is => bots.filter(bot => scene.bots[bot.kind].is_helper === is));
     targets.forEach(bot => this.putBot(bot, bot.glow ? GLOW : tired(bot.share ?? 1)));
     if (trails !== undefined) this.putTrails(trails);
+    if (marks) this.putMarks(marks, false);
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     helpers.forEach(bot => this.putBot(bot, HELPER));
     this.put(this.meshes.clear);
     if (clips) this.put(this.meshes.hidden);
     gl.depthMask(true);
+    if (marks) this.putMarks(marks.top, true);
   }
 
   /** Draws a bot. */

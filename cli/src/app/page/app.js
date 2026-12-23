@@ -1,5 +1,6 @@
 // The page of the app: the list, the camera, the time, the runs, the report and the installation.
 
+import { Builder } from './builder.js';
 import { Run } from './run.js';
 import { View, axes, placeAt } from './view.js';
 
@@ -56,7 +57,13 @@ function list() {
   $('more').textContent = rest > 0 ? `${rest} more. Type a part of the name to find them.` : `${found.length} scenarios`;
 }
 
-/** Plays a scenario. */
+/** Reads which scenarios there are. */
+async function refresh() {
+  state.scenarios = await ask('/api/scenarios');
+  list();
+}
+
+/** Plays a scenario, or the copy of it that somebody edits. */
 async function choose(id) {
   const { name } = state.scenarios.find(it => it.id === id);
   const isNew = id !== state.id;
@@ -65,30 +72,37 @@ async function choose(id) {
   state.asks = false;
   if (isNew) state.results = [null, null];
   results();
-  $('title').textContent = name;
-  $('install').disabled = true;
+  $('title').textContent = builder.isOn ? builder.name : name;
+  $('install').disabled = $('edit').disabled = true;
   figures.forEach(figure => { figure.querySelector('.take').disabled = true; });
   $('install').textContent = 'Install conversion';
   say('Converting and playing. Some scenarios take a few seconds.');
   list();
   try {
-    const pair = await ask(`/api/play?id=${id}&time=${TIME}&life=${$('life').value}&seed=${seed()}`);
+    const query = `id=${id}&time=${TIME}&life=${$('life').value}&seed=${seed()}`;
+    const pair = await (builder.isOn ? send(`/api/build?${query}`, builder.plan) : ask(`/api/play?${query}`));
     if (number !== state.wanted) return;
+    builder.settle();
     state.pair = pair;
-    state.time = 0;
+    if (!builder.isOn) state.time = 0;
     pair.scenes.forEach((scene, i) => views[i].load(scene));
     document.querySelectorAll('figcaption').forEach((caption, i) => {
-      caption.textContent = `${pair.games[i]}${i ? ' (conversion)' : ' (original)'}`;
+      caption.textContent = `${pair.games[i]}${i ? ' (conversion)' : builder.isOn ? ' (your copy)' : ' (original)'}`;
     });
+    if (builder.isOn) builder.accept(pair);
     if (isNew) aim('eyes');
     numbers();
     report(pair.report);
     const waits = pair.scenes[0].bots.some(bot => bot.waits) && $('life').value === '0';
     say(`The conversion is called “${pair.names[1]}”.${waits ? ' Its bots wait for the first hit, which they get after a second here.' : ''}`);
-    $('install').disabled = false;
+    $('install').disabled = $('edit').disabled = false;
     figures.forEach(figure => { figure.querySelector('.take').disabled = false; });
   } catch (error) {
-    if (number === state.wanted) say(error.message, true);
+    if (number !== state.wanted) return;
+    builder.settle();
+    if (builder.isOn) builder.refuse(error.message);
+    else say(error.message, true);
+    figures.forEach(figure => { figure.querySelector('.take').disabled = !state.pair; });
   }
 }
 
@@ -117,7 +131,7 @@ async function take(side) {
   say('Getting the run ready.');
   let begin;
   try {
-    begin = await send(`/api/start?id=${state.id}&side=${side}&seed=${seed()}`);
+    begin = await send(`/api/start?id=${state.id}&side=${side}&seed=${seed()}`, builder.isOn ? builder.plan : undefined);
   } catch (error) {
     figures.forEach(it => { it.querySelector('.take').disabled = false; });
     return say(error.message, true);
@@ -321,7 +335,8 @@ function frame(now) {
       const highest = camera.highest === null ? null : scene.eyes[2] + camera.highest;
       const bots = scene.tracks.map((_, slot) => placeAt(scene, slot, state.time)).filter(Boolean);
       const trails = $('trails').checked ? state.time : undefined;
-      views[i].draw(place, camera, { bots, field, clips: $('clips').checked, trails, highest });
+      const marks = i ? null : builder.marks();
+      views[i].draw(place, camera, { bots, field, clips: $('clips').checked, trails, highest, marks });
     });
   }
   requestAnimationFrame(frame);
@@ -354,7 +369,7 @@ async function install() {
   $('install').disabled = false;
 }
 
-const isTyping = ({ target }) => target.matches?.('input[type="search"], input[type="number"], select');
+const isTyping = ({ target }) => target.matches?.('input:not([type="range"], [type="checkbox"]), select');
 addEventListener('keydown', event => {
   if (state.run) {
     event.preventDefault();
@@ -362,6 +377,7 @@ addEventListener('keydown', event => {
     else keys.add(event.code);
     return;
   }
+  if (!isTyping(event) && builder.type(event)) return;
   if (isTyping(event) || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.code === 'Space' && !event.target.matches('button, input')) {
     event.preventDefault();
@@ -384,9 +400,12 @@ for (const { canvas } of views) {
     if (state.run) return;
     canvas.setPointerCapture(event.pointerId);
     document.activeElement?.blur();
+    if (canvas === views[0].canvas) builder.down(event);
   });
+  canvas.addEventListener('pointerup', event => canvas === views[0].canvas && builder.up(event));
   canvas.addEventListener('pointermove', event => {
     if (!event.buttons || state.run) return;
+    if (canvas === views[0].canvas && builder.move(event)) return;
     camera.yaw += event.movementX * TURN;
     camera.pitch = Math.max(-1.57, Math.min(1.57, camera.pitch - event.movementY * TURN));
   });
@@ -394,6 +413,14 @@ for (const { canvas } of views) {
 addEventListener('mouseup', event => event.button === 0 && state.run?.hold(false));
 addEventListener('mousemove', event => state.run?.turn(event.movementX, event.movementY));
 $('search').addEventListener('input', list);
+$('edit').addEventListener('click', () => {
+  builder.start(state.scenarios.find(it => it.id === state.id));
+  choose(state.id);
+});
+$('leave').addEventListener('click', () => {
+  builder.close();
+  choose(state.id);
+});
 $('pause').addEventListener('click', toggle);
 $('seed').addEventListener('change', () => state.id !== null && choose(state.id));
 $('reseed').addEventListener('click', () => {
@@ -413,6 +440,7 @@ $('life').addEventListener('change', () => state.id !== null && choose(state.id)
 $('install').addEventListener('click', install);
 document.querySelectorAll('[data-camera]').forEach(button => button.addEventListener('click', () => aim(button.dataset.camera)));
 
+const builder = new Builder({ view: views[0], camera, make, say, send, reload: () => choose(state.id), refresh });
 try {
   state.scenarios = await ask('/api/scenarios');
   const games = [null, ...new Set(state.scenarios.map(({ game }) => game))];

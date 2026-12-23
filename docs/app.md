@@ -20,7 +20,8 @@ The page needs no internet.
    number plays the same way again. "New seed" chooses another one.
 7. **Play it yourself.** Each picture has a button for that (see below).
 8. **Report.** What the conversion lost, as `aimport convert` prints it.
-9. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
+9. **Edit a copy.** Changes the settings and the map of a copy (docs/builder.md).
+10. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
    is replaced without a second click, and files that are replaced are kept in a backup folder, which the page names.
 
 ## How it plays
@@ -94,5 +95,6 @@ so that the bots move smoothly.
 
 The page is only served to this computer (127.0.0.1). Requests with another host name are refused, and installing and
 playing need a header that other web pages cannot send. The page can only name scenarios of the list, never a path. The
+name of a copy (docs/builder.md) must be a plain file name, and its settings can only name files in the folders of its game. The
 app does not start the games and never touches their statistics. Playing happens only in the page, so nothing of it
 reaches the games or their leaderboards.

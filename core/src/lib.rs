@@ -3,6 +3,7 @@
 
 pub mod convert;
 mod distances;
+pub mod draft;
 pub mod games;
 mod heights;
 mod judge;

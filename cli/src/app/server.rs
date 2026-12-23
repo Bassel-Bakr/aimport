@@ -8,8 +8,11 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-/// Most bytes of a request that are read before its content, and most bytes of that.
+/// Most bytes of a request that are read before its content.
 const LONGEST: u64 = 16_384;
+
+/// Most bytes of the content of a request.
+const LARGEST: u64 = 4 << 20;
 
 /// How long the server waits for the next request.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -55,7 +58,7 @@ impl Request {
         }
         let length = headers.get("content-length");
         let length: u64 = length.map_or(Some(0), |length| length.parse().ok())?;
-        let is_short = length <= LONGEST && !headers.contains_key("transfer-encoding");
+        let is_short = length <= LARGEST && !headers.contains_key("transfer-encoding");
         let mut content = vec![0; if is_short { length as usize } else { 0 }];
         stream.read_exact(&mut content).ok()?;
         let hosts = ["127.0.0.1", "localhost"].map(|host| format!("{host}:{port}"));
@@ -73,6 +76,17 @@ impl Request {
             is_from_page: headers.contains_key(OWN_HEADER),
             content,
         })
+    }
+
+    /// Builds a request of the page, for tests.
+    #[cfg(test)]
+    pub fn for_page(target: &str, content: &[u8]) -> Self {
+        let head = format!(
+            "POST {target} HTTP/1.1\r\nHost: localhost:80\r\nX-Aimport: 1\r\nContent-Length: {}\r\n\r\n",
+            content.len()
+        );
+        let text = [head.as_bytes(), content].concat();
+        Self::read(&mut text.as_slice(), 80).expect("the request is valid")
     }
 
     /// Returns a number after the question mark.

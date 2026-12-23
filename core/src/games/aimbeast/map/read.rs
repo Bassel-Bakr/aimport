@@ -152,14 +152,14 @@ fn blocks<'a>(
 }
 
 /// Returns the name of a kind from the path of its class.
-fn kind(class: &FString) -> String {
+pub(super) fn kind(class: &FString) -> String {
     let class = class.to_string();
     let name = class.rsplit('/').next().unwrap_or_default();
     name.split('.').next().unwrap_or_default().to_owned()
 }
 
 /// Returns the value of a tag with a name.
-fn find_tag<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
+pub(super) fn find_tag<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
     let mut tags = tags.iter();
     let tag = tags.find(|tag| tag.name.to_string() == name);
     tag.map(|tag| &tag.value)
@@ -167,7 +167,7 @@ fn find_tag<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
 
 /// Reads a transform. Numbers that are missing or not usable are those of a
 /// block that is not moved, turned or stretched.
-fn placement(transform: &[Tag]) -> Placement {
+pub(super) fn placement(transform: &[Tag]) -> Placement {
     let vector = |name: &str, default: f64| {
         let axes = match find_tag(transform, name) {
             Some(TagValue::Vector(axes)) if axes.iter().all(|axis| axis.is_finite()) => {

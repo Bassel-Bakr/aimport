@@ -28,7 +28,8 @@ aside {
   border-right: 1px solid var(--edge);
 }
 aside > label { font-weight: 600; }
-button, select, input[type="search"], input[type="number"] {
+body.is-building { grid-template-columns: 380px minmax(0, 1fr); }
+button, select, input[type="search"], input[type="text"], input[type="number"] {
   padding: 6px 10px;
   border: 1px solid var(--edge);
   border-radius: 4px;
@@ -62,7 +63,27 @@ header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16p
 h1 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
 #status { margin: 0; grid-row: 2; }
 #status.is-wrong { color: #ff8a7a; }
-#install { grid-row: 1 / span 2; grid-column: 2; }
+#actions { grid-row: 1 / span 2; grid-column: 2; margin: 0; }
+.is-building #actions { display: none; }
+#builder { overflow-y: auto; }
+#builder > *, #settings, #item { flex: none; }
+#builder p { margin: 0; }
+#builder h2 { margin: 8px 0 0; font-size: 15px; }
+#builder h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+#wish { display: flex; gap: 6px; align-items: baseline; font-weight: 400; }
+#item { display: grid; gap: 6px; }
+#item > p { color: var(--quiet); }
+#item > div { display: grid; grid-template-columns: 88px repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; }
+#item input { width: 100%; padding: 4px 6px; }
+#settings summary { overflow-wrap: anywhere; }
+#settings details details { padding-left: 10px; }
+#settings label { display: grid; grid-template-columns: minmax(0, 1fr) 118px 48px; gap: 6px; align-items: center; padding: 2px 0; }
+#settings label.text { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+#settings label.text small { display: none; }
+#settings label span { overflow-wrap: anywhere; }
+#settings label input:not([type="checkbox"]), #settings label select { width: 100%; padding: 4px 6px; }
+#settings label input[type="checkbox"] { justify-self: start; }
+#settings small { color: var(--quiet); }
 #stage { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 figure { position: relative; margin: 0; }
 canvas { display: block; width: 100%; height: 56vh; min-height: 260px; background: #0c0e10; cursor: grab; touch-action: none; }
@@ -95,7 +116,7 @@ summary { cursor: pointer; font-weight: 600; }
 #report li { padding: 6px 0; overflow-wrap: anywhere; }
 #report li small { display: block; color: var(--quiet); }
 @media (max-width: 900px) {
-  body { grid-template-columns: 1fr; height: auto; }
+  body, body.is-building { grid-template-columns: 1fr; height: auto; }
   aside { max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--edge); }
   main { overflow: visible; }
   canvas { height: 40vh; }

@@ -4,6 +4,7 @@ use std::error::Error;
 
 use super::{FindFile, Game, NewScenario};
 use crate::convert::Effort;
+use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::model::profiles::{Bot, Pattern};
 use crate::problem::Problem;
@@ -21,6 +22,7 @@ mod cooldowns;
 mod crouching;
 mod dashes;
 mod drifts;
+mod editing;
 mod flights;
 pub mod format;
 mod fuses;
@@ -138,6 +140,18 @@ impl Game for Kovaaks {
                 height: Height::Stopped,
             }
         }))
+    }
+
+    /// Changes the lines of the file.
+    fn edit(
+        &self,
+        file: &[u8],
+        _: &str,
+        _: FindFile,
+        order: Order,
+    ) -> Result<Draft, Box<dyn Error>> {
+        let (_, text) = decode_text(file)?;
+        Ok(editing::edit(&mut Document::parse(&text)?, order)?)
     }
 
     /// Writes one file with the settings, the profiles and the map. There is nothing to search for.

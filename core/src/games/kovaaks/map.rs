@@ -20,6 +20,7 @@ mod bodies;
 mod drawings;
 pub(super) mod json;
 pub(super) mod meshes;
+pub(super) mod pieces;
 mod props;
 mod reflex;
 mod value;
