@@ -1,0 +1,14 @@
+<label
+  class="btn has-[:focus-visible]:ring-ring/50 w-full has-[:focus-visible]:ring-3"
+  [class]="look()"
+>
+  <span class="icon icon-[lucide--folder-open]"></span>Open files
+  <input
+    #files
+    class="sr-only"
+    type="file"
+    multiple
+    accept=".sce,.scen,.bot,.char,.weap,.lmp,.tds,.map"
+    (change)="open(files)"
+  />
+</label>

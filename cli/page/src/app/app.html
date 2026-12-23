@@ -1,54 +1,181 @@
-<div
-  class="grid min-h-dvh grid-cols-1 lg:h-dvh"
-  [class]="builder.isOn() ? 'lg:grid-cols-[24rem_minmax(0,1fr)]' : 'lg:grid-cols-[18.5rem_minmax(0,1fr)]'"
+<header
+  class="bg-side flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 md:h-14 md:flex-nowrap md:py-0"
 >
-  <aside
-    class="bg-card/40 flex max-h-[45dvh] min-h-0 flex-col border-b lg:max-h-none lg:border-e lg:border-b-0"
+  <span class="flex items-center gap-2 text-lg font-semibold tracking-tight max-md:me-auto md:me-3">
+    <span class="icon icon-[lucide--arrow-left-right]"></span>AimPort
+  </span>
+  @if (session.id() !== null) {
+  <h1
+    class="truncate text-lg font-semibold tracking-tight max-md:order-last max-md:w-full"
+    [title]="session.title()"
   >
-    <app-browse class="flex min-h-0 flex-1 flex-col gap-3 p-3" [hidden]="builder.isOn()" />
-    @if (builder.isOn()) {
-    <app-editor class="flex min-h-0 flex-1 flex-col" />
-    }
-  </aside>
-  <main class="flex min-h-0 min-w-0 flex-col gap-4 p-4 lg:overflow-y-auto">
-    <header class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div class="min-w-64 flex-1">
-        <h1 class="text-xl font-semibold tracking-tight wrap-anywhere">{{ session.title() }}</h1>
-        <p
-          class="flex items-center gap-2"
-          role="status"
-          [class]="notice.isWrong() ? 'text-destructive' : 'text-muted-foreground'"
-        >
-          @if (session.isBusy()) {
-          <span class="icon icon-[lucide--loader-circle] animate-spin"></span>
-          }
-          <span class="min-w-0 wrap-anywhere">{{ notice.text() }}</span>
-        </p>
-      </div>
-      @if (!builder.isOn()) {
+    {{ session.title() }}
+  </h1>
+  } @if (session.pair(); as pair) {
+  <p class="text-muted-foreground flex shrink-0 items-center gap-1.5 ps-2 text-sm max-xl:hidden">
+    <span class="game" [attr.data-game]="pair.games[0]"></span>{{ pair.games[0] }}
+    <span class="icon icon-[lucide--arrow-right]" role="img" aria-label="to"></span>
+    <span class="game" [attr.data-game]="pair.games[1]"></span>{{ pair.games[1] }}
+  </p>
+  }
+  <button
+    #help
+    class="btn btn-sm md:ms-auto"
+    type="button"
+    aria-label="Help"
+    [attr.aria-expanded]="panes.isHelp()"
+    (click)="panes.isHelp.set(!panes.isHelp())"
+  >
+    <span class="icon icon-[lucide--circle-question-mark]"></span>
+    <span class="max-md:hidden">Help</span>
+  </button>
+  <button
+    class="btn btn-icon btn-sm"
+    type="button"
+    data-tip
+    [attr.aria-label]="theme.isLight() ? 'Dark colours' : 'Light colours'"
+    (click)="theme.toggle()"
+  >
+    <span
+      class="icon"
+      [class]="theme.isLight() ? 'icon-[lucide--moon]' : 'icon-[lucide--sun]'"
+    ></span>
+  </button>
+  @if (!builder.isOn() && session.id() !== null) {
+  <button
+    class="btn btn-outline btn-sm"
+    type="button"
+    aria-label="Edit a copy"
+    [disabled]="!session.isReady()"
+    (click)="session.edit()"
+  >
+    <span class="icon icon-[lucide--pencil]"></span>
+    <span class="max-md:hidden">Edit a copy</span>
+  </button>
+  <button
+    class="btn btn-primary btn-sm"
+    type="button"
+    [disabled]="!session.isReady()"
+    (click)="isWeb ? session.download() : session.install()"
+  >
+    @if (isWeb) { <span class="icon icon-[lucide--download]"></span>Download } @else if
+    (session.conflicts()) { <span class="icon icon-[lucide--replace]"></span>Replace {{
+    session.conflicts() | number }} files } @else {
+    <span class="icon icon-[lucide--download]"></span>Install }
+  </button>
+  }
+</header>
+@if (panes.isHelp()) {
+<app-help class="flex min-h-0 flex-1 flex-col md:flex-row" (closed)="closeHelp(help)" />
+}
+<div
+  class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)] xl:grid-rows-1"
+  [class]="builder.isOn() ? 'xl:grid-cols-[22rem_minmax(0,1fr)_25rem]' : 'xl:grid-cols-[17.5rem_minmax(0,1fr)_25rem]'"
+  [hidden]="panes.isHelp()"
+>
+  <div class="bg-side p-2.5 pb-0 md:border-e xl:hidden">
+    <div class="segments flex md:hidden" role="group" aria-label="What is shown">
+      @for (it of places; track it.place) {
       <button
-        class="btn btn-outline"
+        class="segment"
         type="button"
-        [disabled]="!session.isReady()"
-        (click)="session.edit()"
+        [attr.aria-pressed]="it.place === panes.place()"
+        (click)="panes.place.set(it.place)"
       >
-        <span class="icon icon-[lucide--pencil]"></span>Edit a copy
-      </button>
-      <button
-        class="btn btn-primary"
-        type="button"
-        [disabled]="!session.isReady()"
-        (click)="isWeb ? session.download() : session.install()"
-      >
-        @if (isWeb) { <span class="icon icon-[lucide--download]"></span>Download } @else if
-        (session.conflicts()) { <span class="icon icon-[lucide--replace]"></span>Replace {{
-        session.conflicts() }} files } @else {
-        <span class="icon icon-[lucide--download]"></span>Install }
+        {{ it.place === 'list' && builder.isOn() ? 'Your copy' : it.name }}
       </button>
       }
-    </header>
-    <app-stage class="grid gap-3 md:grid-cols-2" />
-    <app-controls class="card flex flex-col gap-3 p-3" />
-    <app-results class="flex flex-col gap-4" />
+    </div>
+    <div class="segments flex max-md:hidden" role="group" aria-label="What is on the left">
+      <button
+        class="segment"
+        type="button"
+        [attr.aria-pressed]="panes.place() !== 'report'"
+        (click)="panes.place.set('list')"
+      >
+        {{ builder.isOn() ? 'Your copy' : 'Scenarios' }}
+      </button>
+      <button
+        class="segment"
+        type="button"
+        [attr.aria-pressed]="panes.place() === 'report'"
+        (click)="panes.place.set('report')"
+      >
+        Report
+      </button>
+    </div>
+  </div>
+  <aside
+    class="bg-side min-h-0 flex-col max-xl:row-start-2 md:border-e"
+    [class]="panes.place() === 'list' ? 'flex' : panes.place() === 'stage' ? 'hidden md:flex' : 'hidden xl:flex'"
+    aria-label="Scenarios"
+  >
+    <app-browse class="flex min-h-0 flex-1 flex-col gap-2.5 p-2.5 pb-0" [hidden]="builder.isOn()" />
+    @if (builder.isOn()) {
+    <app-editor class="flex min-h-0 flex-1 flex-col text-sm" />
+    }
+  </aside>
+  <main
+    class="min-h-0 min-w-0 flex-col gap-2.5 overflow-y-auto p-3 max-md:row-start-2 md:col-start-2 md:row-span-2 md:row-start-1 xl:row-span-1"
+    [class]="panes.place() === 'stage' ? 'flex' : 'hidden md:flex'"
+  >
+    <p
+      class="flex items-center gap-2 text-sm"
+      role="status"
+      [class]="notice.isWrong() ? 'text-destructive' : 'text-muted-foreground'"
+    >
+      @if (session.isBusy()) {
+      <span class="icon icon-[lucide--loader-circle] animate-spin"></span>
+      } @else if (notice.isWrong()) {
+      <span class="icon icon-[lucide--triangle-alert]"></span>
+      }
+      <span class="min-w-0 wrap-anywhere">{{ notice.text() }}</span>
+    </p>
+    @if (session.id() === null) {
+    <section
+      class="border-input grid flex-1 place-content-center justify-items-center gap-4 rounded-xl p-6 text-center"
+      [class]="isWeb ? 'border-2 border-dashed' : 'border'"
+    >
+      <h1 class="text-2xl font-semibold tracking-tight">{{ session.title() }}</h1>
+      @if (isWeb) {
+      <p class="text-muted-foreground max-w-[52ch] text-balance">
+        Drop a file here: .sce from KovaaKs, or .scen from Aimbeast. Add the bots, movement
+        profiles, characters, weapons and maps of an Aimbeast scenario too.
+      </p>
+      <app-files look="btn-primary" />
+      } @else {
+      <p class="text-muted-foreground max-w-[52ch] text-balance">
+        Click one in the list. You see it here together with its conversion, and you can play both.
+      </p>
+      }
+    </section>
+    }
+    <app-stage
+      class="flex flex-col gap-2.5 md:min-h-0 md:flex-1"
+      [hidden]="session.id() === null"
+    />
+    <app-controls class="flex flex-col gap-2.5" [hidden]="session.id() === null" />
   </main>
+  <aside
+    class="bg-side min-h-0 flex-col max-xl:row-start-2 md:max-xl:border-e xl:border-s"
+    [class]="panes.place() === 'report' ? 'flex' : 'hidden xl:flex'"
+    aria-label="About the conversion"
+  >
+    <div class="flex h-11.5 shrink-0 border-b px-2" role="group" aria-label="Page">
+      @for (it of tabs; track it.tab) {
+      <button
+        class="tab"
+        type="button"
+        [attr.aria-pressed]="it.tab === panes.tab()"
+        (click)="panes.tab.set(it.tab)"
+      >
+        {{ it.name }}
+      </button>
+      }
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto p-3.5">
+      @switch (panes.tab()) { @case ('report') { <app-report /> } @case ('numbers') {
+      <app-numbers /> } @case ('playing') { <app-playing /> } }
+    </div>
+  </aside>
 </div>

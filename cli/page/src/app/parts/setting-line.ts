@@ -12,7 +12,7 @@ import { Builder } from '../state/builder';
   host: {
     class: 'grid items-center gap-2 py-0.5 ps-1.5',
     '[class]':
-      "field().kind === 'text' ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'grid-cols-[minmax(0,1fr)_7.5rem_2rem]'",
+      "field().kind === 'text' ? 'grid-cols-[minmax(0,1fr)_10rem]' : 'grid-cols-[minmax(0,1fr)_7.5rem_2rem]'",
     '[title]': 'field().key',
   },
 })

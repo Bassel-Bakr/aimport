@@ -1,0 +1,66 @@
+@if (session.pair()) {
+<div class="grid grid-cols-4 gap-1.5" role="group" aria-label="What is listed">
+  @for (group of groups(); track group.state) {
+  <button
+    class="text-muted-foreground hover:bg-muted/60 focus-visible:ring-ring/50 aria-pressed:border-input aria-pressed:bg-muted aria-pressed:text-foreground flex flex-col items-start rounded-lg border px-2.5 pt-1.5 pb-2 text-xs whitespace-nowrap outline-none transition-colors focus-visible:ring-3"
+    type="button"
+    [attr.aria-pressed]="panes.states().has(group.state)"
+    (click)="panes.toggle(group.state)"
+  >
+    <span class="text-xl font-semibold tracking-tight tabular-nums" [class]="group.look.colour"
+      >{{ group.count | number }}</span
+    >
+    {{ group.look.name }}
+  </button>
+  }
+</div>
+<ul class="divide-y">
+  @for (remark of remarks(); track remark) {
+  <li class="flex gap-3 py-3.5">
+    <span
+      class="icon mt-0.5 text-lg"
+      role="img"
+      data-tip
+      [class]="remark.look.icon + ' ' + remark.look.colour"
+      [attr.aria-label]="remark.look.name"
+    ></span>
+    <div class="min-w-0 flex-1">
+      <p class="text-muted-foreground text-xs">{{ remark.kind }}</p>
+      <h2 class="mb-1 line-clamp-3 font-semibold wrap-anywhere">{{ remark.name }}</h2>
+      @if (remark.texts.length === 1) {
+      <p class="text-soft text-sm wrap-anywhere">{{ remark.texts[0] }}</p>
+      } @else if (remark.texts.length) {
+      <ul class="points text-soft text-sm wrap-anywhere">
+        @for (text of remark.first; track $index) {
+        <li>{{ text }}</li>
+        }
+      </ul>
+      } @if (remark.rest.length) {
+      <details class="fold mt-1 -ms-1.5 text-sm">
+        <summary class="text-muted-foreground">{{ remark.rest.length }} more</summary>
+        <ul class="points text-soft ms-1.5 mt-1 wrap-anywhere">
+          @for (text of remark.rest; track $index) {
+          <li>{{ text }}</li>
+          }
+        </ul>
+      </details>
+      }
+      <details class="fold mt-1 -ms-1.5 text-sm">
+        <summary class="text-muted-foreground">Settings in the files</summary>
+        <ul class="bg-muted text-soft ms-1.5 mt-1 flex flex-col gap-1.5 rounded-md p-2.5 text-sm">
+          @for (file of remark.files; track $index) {
+          <li><code>{{ file }}</code></li>
+          }
+        </ul>
+      </details>
+    </div>
+  </li>
+  } @empty {
+  <li class="text-muted-foreground py-6 text-sm">
+    The groups that are switched on have nothing in them. Click a number to see its group.
+  </li>
+  }
+</ul>
+} @else {
+<p class="text-muted-foreground text-sm">What a conversion leaves out or changes is listed here.</p>
+}

@@ -16,6 +16,7 @@ import { type Shown, View, placeAt } from '../core/view';
 import { Builder } from '../state/builder';
 import { Grip } from '../state/grip';
 import { Notice } from '../state/notice';
+import { Panes } from '../state/panes';
 import { Pictures } from '../state/pictures';
 import { Session } from '../state/session';
 
@@ -62,6 +63,8 @@ export class Stage {
   protected readonly builder = inject(Builder);
   /** What the mouse does with it. */
   private readonly grip = inject(Grip);
+  /** What is open on the page. */
+  private readonly panes = inject(Panes);
   /** What says that something does not work. */
   private readonly notice = inject(Notice);
   /** The boxes of both pictures. */
@@ -95,12 +98,10 @@ export class Stage {
     inject(DestroyRef).onDestroy(() => cancelAnimationFrame(next));
   }
 
-  /** Returns what is written on a picture. */
+  /** Returns what a picture shows. */
   protected caption(side: number): string {
-    const pair = this.session.pair();
-    if (!pair) return '';
-    const what = side ? 'conversion' : this.builder.isOn() ? 'your copy' : 'original';
-    return `${pair.games[side]} · ${what}`;
+    if (side) return 'Conversion';
+    return this.builder.isOn() ? 'Your copy' : 'Original';
   }
 
   /** Draws the next picture. */
@@ -171,6 +172,7 @@ export class Stage {
 
   /** Does what a key says. */
   protected press(event: KeyboardEvent): void {
+    if (this.panes.isHelp()) return;
     const { session, pictures } = this;
     const played = session.run();
     if (played) {

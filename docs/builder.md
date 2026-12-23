@@ -4,20 +4,20 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
 
 ## What it does
 
-1. **Start.** Choose a scenario of either game and press "Edit a copy". The left picture becomes the copy, the right one is
+1. **Start.** Choose a scenario of either game and press "Edit a copy". The upper picture becomes the copy, the lower one is
    its conversion for the other game.
 2. **Change.** Each change plays both versions again and writes the report anew. So the losses for the other game are there
    at once. Everything is allowed that the game of the copy can do, also if the other game cannot.
 3. **Settings.** The panel on the left has the settings of the scenario, the player, the weapons, the bots and their movement. The
    usual ones come first and have a plain name and a unit. All others follow under "More settings", with the names that the game uses.
-4. **Map.** A click in the left picture selects a block, a spawn point, a zone or another mark, such as a waypoint. Spawn points are
+4. **Map.** A click in the upper picture selects a block, a spawn point, a zone or another mark, such as a waypoint. Spawn points are
    green and the other marks are grey, each with a line to where it looks. Invisible walls can only be selected while "Invisible walls"
    is on. Then:
    - Dragging it moves it on its height. With Shift, it moves up and down.
    - Dragging one of the six handles makes it longer or shorter at that side.
    - The panel has its middle, its size and its turn as numbers.
    - "Duplicate" puts a copy next to it, "Delete" or the key Del removes it.
-   - "Add" puts something new where the middle of the left picture looks: a cube, a ball, a cylinder, a ramp, an invisible wall, or
+   - "Add" puts something new where the middle of the upper picture looks: a cube, a ball, a cylinder, a ramp, an invisible wall, or
      a spawn point for bots or for the player. It stands on what is there, or hangs 10 m ahead if nothing is. Blocks are 1 m long.
    - Places and sizes snap to 10 cm. With Alt they do not.
 5. **Lists of Aimbeast.** Three lists can be changed under the settings:

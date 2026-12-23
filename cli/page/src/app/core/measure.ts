@@ -5,14 +5,17 @@ import { type Vec3, length, minus } from './vectors';
 
 const QUICKEST = 20000;
 
-/** The numbers of a scene as text. */
+/** The ends of a range, in metres. */
+export type Range = [number, number];
+
+/** The numbers of a scene, with nothing if it has no bots. */
 export interface Measures {
-  /** Mean speed. */
-  speed: string;
+  /** Mean speed in metres per second. */
+  speed: number | null;
   /** Distance from the player. */
-  far: string;
+  far: Range | null;
   /** Height above the eyes. */
-  high: string;
+  high: Range | null;
 }
 
 /** A box along the axes. */
@@ -34,11 +37,11 @@ function places({ bots }: Scene, track: number[]): { kind: number; place: Vec3 |
 }
 
 /** Returns the range of most numbers, given in centimetres. */
-function range(list: number[]): string {
-  if (!list.length) return 'no bots';
+function range(list: number[]): Range | null {
+  if (!list.length) return null;
   const sorted = list.toSorted((a, b) => a - b);
-  const at = (share: number) => (sorted[Math.floor((sorted.length - 1) * share)] / 100).toFixed(1);
-  return `${at(0.05)} to ${at(0.95)} m`;
+  const at = (share: number) => sorted[Math.floor((sorted.length - 1) * share)] / 100;
+  return [at(0.05), at(0.95)];
 }
 
 /** Measures the targets of a scene. */
@@ -61,7 +64,7 @@ export function measure(scene: Scene): Measures {
       steps++;
     });
   }
-  const speed = steps ? `${((way * scene.rate) / steps / 100).toFixed(1)} m/s` : 'no bots';
+  const speed = steps ? (way * scene.rate) / steps / 100 : null;
   return { speed, far: range(far), high: range(high) };
 }
 

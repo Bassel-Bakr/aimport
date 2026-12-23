@@ -8,7 +8,7 @@ are built from the same sources, and the program stays as it is.
 
 | | Program | Browser |
 |---|---|---|
-| Scenarios | all that are installed | those that somebody opens, with "Open files" or by dropping them on the list |
+| Scenarios | all that are installed | those that somebody opens, with "Open files" or by dropping them on the page |
 | Result | "Install" writes into the folders of the games | "Download" gives the files |
 | Files that a scenario names | from the folders of the games | from the files that were opened |
 | Cores | nearly all | one. Of 15 conversions, most took less than 2 seconds and the longest 7 |

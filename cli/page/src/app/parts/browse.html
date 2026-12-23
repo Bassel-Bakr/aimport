@@ -1,37 +1,26 @@
-<div class="flex items-center gap-2 px-1">
-  <span class="icon icon-[lucide--arrow-left-right]"></span>
-  <span class="text-base font-semibold tracking-tight">AimPort</span>
-  <span class="text-muted-foreground ms-auto text-xs tabular-nums"
-    >{{ catalog.found().length }} scenarios</span
-  >
-  <app-help />
-</div>
-@if (isWeb) {
-<label class="btn btn-primary has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-3">
-  <span class="icon icon-[lucide--folder-open]"></span>Open files
-  <input
-    #files
-    class="sr-only"
-    type="file"
-    multiple
-    accept=".sce,.scen,.bot,.char,.weap,.lmp,.tds,.map"
-    (change)="open(files.files); files.value = ''"
-  />
-</label>
-}
-<label class="group-box">
+@if (isWeb && catalog.all().length) {
+<app-files look="btn-outline" />
+} @if (catalog.all().length) {
+<label class="group-box shrink-0">
   <span class="icon icon-[lucide--search]"></span>
   <input
     #search
     class="input"
     type="search"
-    placeholder="Search"
     aria-label="Search scenarios by name"
     autocomplete="off"
+    [placeholder]="hint()"
+    [value]="catalog.search()"
     (input)="catalog.search.set(search.value)"
   />
+  @if (catalog.search()) {
+  <output class="pe-2.5 text-xs tabular-nums" aria-label="Found"
+    >{{ catalog.found().length | number }}</output
+  >
+  }
 </label>
-<div class="segments" role="group" aria-label="Game">
+} @if (games().length > 2) {
+<div class="segments shrink-0" role="group" aria-label="Game">
   @for (it of games(); track it.name) {
   <button
     class="segment"
@@ -39,33 +28,45 @@
     [attr.aria-pressed]="it.game === catalog.game()"
     (click)="catalog.game.set(it.game)"
   >
-    {{ it.name }}
+    @if (it.game) { <span class="game" [attr.data-game]="it.game"></span> }{{ it.name }}
   </button>
   }
 </div>
-<ul class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+}
+<ul class="-mx-1.5 min-h-0 flex-1 overflow-y-auto px-1.5 pb-2.5">
   @for (line of lines(); track line.id) {
   <li>
     <button
-      class="hover:bg-muted/50 focus-visible:ring-ring/50 aria-[current=true]:bg-muted w-full rounded-md px-2 py-1.5 text-start outline-none focus-visible:ring-3"
+      class="line"
       type="button"
       [attr.aria-current]="line.id === session.id()"
       (click)="session.choose(line.id)"
     >
-      <span class="block leading-snug wrap-anywhere">{{ line.name }}</span>
-      <span class="text-muted-foreground flex items-center gap-1 text-xs">
-        {{ line.game }} @if (line.is_shared) {
-        <span class="icon-[lucide--globe] ms-1"></span>workshop }
-      </span>
+      <span
+        class="game"
+        role="img"
+        [attr.data-game]="line.game"
+        [attr.aria-label]="line.game"
+      ></span>
+      <span class="min-w-0 flex-1 wrap-anywhere">{{ line.name }}</span>
+      @if (line.is_shared) {
+      <span
+        class="icon icon-[lucide--globe] text-muted-foreground self-center"
+        role="img"
+        data-tip
+        aria-label="From the workshop"
+      ></span>
+      }
     </button>
   </li>
-  } @if (isWeb && !catalog.all().length) {
-  <li class="text-muted-foreground px-2 py-2 text-xs">
-    Open scenarios of KovaaKs (.sce) or Aimbeast (.scen), or drop them here. Open the bots, movement
-    profiles, characters, weapons and maps of an Aimbeast scenario with it.
+  } @empty { @if (catalog.all().length) {
+  <li class="text-muted-foreground px-2.5 py-2 text-sm">No scenario has this in its name.</li>
+  } @else if (isWeb) {
+  <li class="text-muted-foreground px-2.5 py-2 text-sm">
+    The scenarios that you open are listed here.
   </li>
-  } @if (catalog.found().length > lines().length) {
-  <li class="text-muted-foreground px-2 py-2 text-xs">
+  } } @if (catalog.found().length > lines().length) {
+  <li class="text-muted-foreground px-2.5 py-2 text-xs">
     Type a part of the name to find the others.
   </li>
   }

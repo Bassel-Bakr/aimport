@@ -1,4 +1,4 @@
-// Tests for the numbers under the pictures.
+// Tests for the numbers next to the pictures.
 
 import { expect, test } from 'bun:test';
 
@@ -14,13 +14,13 @@ function scene(isHelper: boolean): Scene {
 
 test('the speed and the place of a bot are measured', () => {
   const { speed, far, high } = measure(scene(false));
-  expect(speed).toBe('6.0 m/s');
-  expect(far).toBe('3.0 to 3.0 m');
-  expect(high).toBe('0.5 to 0.5 m');
+  expect(speed).toBeCloseTo(6);
+  expect(far?.map((end) => end.toFixed(1))).toEqual(['3.0', '3.0']);
+  expect(high).toEqual([0.5, 0.5]);
 });
 
 test('helpers do not count', () => {
-  expect(measure(scene(true)).speed).toBe('no bots');
+  expect(measure(scene(true))).toEqual({ speed: null, far: null, high: null });
   expect(bounds(scene(true))).toEqual({ low: [0, 0, 0], high: [0, 0, 0] });
 });
 

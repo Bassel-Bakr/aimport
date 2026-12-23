@@ -1,33 +1,145 @@
-<button class="btn btn-sm" type="button" (click)="dialog.showModal()">
-  <span class="icon icon-[lucide--circle-question-mark]"></span>Help
-</button>
-<dialog
-  #dialog
-  class="card bg-card text-foreground m-auto h-[90dvh] w-[min(72rem,94vw)] max-w-none backdrop:bg-black/60 open:flex open:flex-col"
-  aria-label="Help"
-  (click)="$event.target === dialog && dialog.close()"
+<nav
+  class="bg-side flex shrink-0 gap-0.5 p-2 max-md:overflow-x-auto max-md:border-b md:w-72 md:flex-col md:overflow-y-auto md:border-e"
+  aria-label="Pages of the help"
 >
-  <div class="flex items-center gap-2 border-b p-3">
-    <div class="segments" role="group" aria-label="Page">
-      @for (it of pages; track it.name) {
+  <button
+    class="btn btn-sm bg-side max-md:sticky max-md:start-0 md:mb-1 md:self-start"
+    type="button"
+    (click)="closed.emit()"
+  >
+    <span class="icon icon-[lucide--arrow-left]"></span>Back
+  </button>
+  <button
+    class="line max-md:w-auto max-md:whitespace-nowrap"
+    type="button"
+    [attr.aria-current]="!isTable()"
+    (click)="open(false)"
+  >
+    About AimPort
+  </button>
+  <button
+    class="line max-md:w-auto max-md:whitespace-nowrap"
+    type="button"
+    [attr.aria-current]="isTable()"
+    (click)="open(true)"
+  >
+    Features
+  </button>
+  @for (section of sections(); track section.title) {
+  <button
+    class="line text-soft disabled:pointer-events-none disabled:opacity-50 max-md:w-auto max-md:whitespace-nowrap md:ps-6"
+    type="button"
+    [disabled]="!section.features.length"
+    (click)="open(true, section.title)"
+  >
+    <span class="flex-1">{{ section.title }}</span>
+    <span class="text-muted-foreground text-xs tabular-nums">{{ section.features.length }}</span>
+  </button>
+  }
+</nav>
+<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+  @if (isTable()) {
+  <div class="flex shrink-0 flex-wrap items-center gap-2 border-b p-2.5 md:px-6">
+    <div class="segments" role="group" aria-label="Direction">
+      @for (side of sides; track side) {
       <button
-        class="segment px-4"
+        class="segment"
         type="button"
-        [attr.aria-pressed]="it === page()"
-        (click)="page.set(it); text.scrollTop = 0"
+        [attr.aria-pressed]="side === from()"
+        (click)="from.set(side)"
       >
-        {{ it.name }}
+        {{ games[side] }}
+        <span class="icon icon-[lucide--arrow-right]" role="img" aria-label="to"></span>
+        {{ games[1 - side] }}
       </button>
       }
     </div>
-    <button
-      class="btn btn-icon btn-sm ms-auto"
-      type="button"
-      aria-label="Close"
-      (click)="dialog.close()"
-    >
-      <span class="icon icon-[lucide--x]"></span>
-    </button>
+    <div class="max-w-full overflow-x-auto max-md:order-last">
+      <div class="segments" role="group" aria-label="Result">
+        <button
+          class="segment"
+          type="button"
+          [attr.aria-pressed]="!only()"
+          (click)="only.set(null)"
+        >
+          All
+        </button>
+        @for (it of results(); track it.result) {
+        <button
+          class="segment"
+          type="button"
+          [attr.aria-pressed]="only() === it.result"
+          (click)="only.set(it.result)"
+        >
+          <span class="icon" [class]="it.look.icon + ' ' + it.look.colour"></span>{{ it.look.name }}
+          <span class="text-xs tabular-nums">{{ it.count }}</span>
+        </button>
+        }
+      </div>
+    </div>
+    <label class="group-box min-w-40 flex-1 md:max-w-72">
+      <span class="icon icon-[lucide--search]"></span>
+      <input
+        #search
+        class="input"
+        type="search"
+        placeholder="Search features"
+        aria-label="Search features"
+        autocomplete="off"
+        [value]="words()"
+        (input)="words.set(search.value)"
+      />
+    </label>
   </div>
-  <div #text class="prose min-h-0 flex-1 overflow-y-auto p-6" [innerHTML]="page().html"></div>
-</dialog>
+  }
+  <div #text class="relative min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-16 md:px-8" tabindex="-1">
+    @if (!isTable()) {
+    <div class="prose" [innerHTML]="about"></div>
+    } @else { @if (isAll()) {
+    <div class="prose" [innerHTML]="intro"></div>
+    } @for (section of sections(); track section.title) { @if (section.features.length) {
+    <section class="max-w-[80rem] pt-6" [attr.data-part]="section.title">
+      <h2 class="mb-1 text-xl font-semibold tracking-tight">{{ section.title }}</h2>
+      @if (isAll()) {
+      <div class="prose" [innerHTML]="section.note"></div>
+      }
+      <table class="features">
+        <thead>
+          <tr>
+            <th scope="col">In {{ games[from()] }}</th>
+            <th scope="col">Becomes</th>
+            <th scope="col">In {{ games[1 - from()] }}</th>
+            <th scope="col">How</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (feature of section.features; track feature) {
+          <tr>
+            <td [innerHTML]="feature.names[from()]"></td>
+            <td>
+              @if (feature.results[from()]; as result) {
+              <span
+                class="inline-flex items-center gap-1.5 font-medium whitespace-nowrap"
+                [class]="looks[result].colour"
+              >
+                <span class="icon" [class]="looks[result].icon"></span>{{ looks[result].name }}
+              </span>
+              }
+            </td>
+            <td [innerHTML]="feature.names[1 - from()]"></td>
+            <td class="text-soft" [innerHTML]="feature.how"></td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+    } } @if (isEmpty()) {
+    <p class="text-muted-foreground py-6">No feature has these words and this result.</p>
+    } @if (isAll()) { @for (end of ends; track end.title) {
+    <section class="prose">
+      <h2>{{ end.title }}</h2>
+      <div [innerHTML]="end.note"></div>
+    </section>
+    } } }
+  </div>
+</div>
