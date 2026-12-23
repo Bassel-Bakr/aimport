@@ -48,9 +48,10 @@
         [attr.aria-pressed]="side === from()"
         (click)="from.set(side)"
       >
-        {{ games[side] }}
+        <span class="game max-md:hidden" [attr.data-game]="games[side]"></span>{{ games[side] }}
         <span class="icon icon-[lucide--arrow-right]" role="img" aria-label="to"></span>
-        {{ games[1 - side] }}
+        <span class="game max-md:hidden" [attr.data-game]="games[1 - side]"></span>{{ games[1 -
+        side] }}
       </button>
       }
     </div>

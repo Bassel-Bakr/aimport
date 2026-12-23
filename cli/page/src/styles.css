@@ -59,10 +59,12 @@
   --game: var(--muted-foreground);
 }
 [data-game='KovaaKs'] {
-  --game: light-dark(oklch(0.55 0.13 230), oklch(0.8 0.12 215));
+  --game: light-dark(oklch(0.63 0.19 45), oklch(0.73 0.18 48));
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 285 292'%3E%3Cpath d='M213 27A142 142 0 1 0 284 150l-46 25A100 100 0 1 1 168 53zM154 80a71 71 0 1 0 54 94l-36-9a31 31 0 1 1-26-47zM138 140l25-28 9-16 11-4-9-10 18-12 15 22 7-32 26-15-7 53 52 21-24 15-37-12 14 26-19 11-8-8-1 7-27-3-21-5q-14 14-24 4-6-8 0-14z'/%3E%3C/svg%3E");
 }
 [data-game='Aimbeast'] {
-  --game: light-dark(oklch(0.55 0.19 330), oklch(0.77 0.14 330));
+  --game: light-dark(oklch(0.25 0 0), oklch(0.78 0 0));
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.6 2h4.8L23.5 22h-4.7L12 6.8 5.2 22H.5zM12 12l4.2 10H7.8z'/%3E%3C/svg%3E");
 }
 
 @layer base {
@@ -258,12 +260,15 @@
   .line {
     @apply hover:bg-muted/60 focus-visible:ring-ring/50 aria-[current=true]:bg-muted flex w-full items-baseline gap-2.5 rounded-md px-2.5 py-1.5 text-start text-sm outline-none focus-visible:ring-3 aria-[current=true]:font-medium;
   }
-  /* The mark of a game: a square or a dot. */
+  /* The icon of a game, in its colour. */
   .game {
-    @apply inline-block size-2.25 shrink-0 rounded-[2px] bg-(--game);
+    @apply relative inline-block size-4 shrink-0 bg-(--game);
+    mask: var(--mark) center / contain no-repeat;
   }
-  .game[data-game='Aimbeast'] {
-    @apply rounded-full;
+  /* The red triangle of Aimbeast. The mask gives it its shape. */
+  .game[data-game='Aimbeast']::after {
+    @apply absolute inset-x-1/4 top-[45%] bottom-0 bg-[oklch(0.64_0.24_27)] content-[''];
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
   .points {
     @apply marker:text-ring flex list-disc flex-col gap-1.5 ps-4;
