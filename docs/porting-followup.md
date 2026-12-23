@@ -1933,6 +1933,8 @@ the workshop, in percent, in 32 runs that the choice has not seen:
 Chance is the difference between two sets of runs of the same bot. The genetic search had seven numbers, the
 times and the range, and took 3 to 6 times as long for almost nothing, so it is not in the converter.
 
+The four best choices are compared once more as the player sees them in the app, which can overrule the order (C-084).
+
 **What was chosen** for the movement profiles of all installed scenarios: 1,568 look for walls, 311 are
 better without that, and 411 have the times that they really have.
 
@@ -1978,7 +1980,10 @@ another one. `record_first.py` made the table `first_directions.tsv` with 28 cas
 
 **What the converter does.** It sets the weights if the bot begins each life in the same direction, or if
 the player cannot kill it within the run. A bot that dies and has `InitialSpawn` begins at random, and the report
-says that the direction of its first life does too. Back to KovaaKs, weights that are nearly sure become the first
+says that the direction of its first life does too. This is not so if the time in the first direction is at least 60 s and
+neither a wall nor a hit turns the bot around: it dies in the direction in which it began, so that this is the first one of
+each life (since 2026-12-23). Many bots like those of Pasu always move ahead for 100 to 1000 s. Before, half of their lives
+went back, where they press against the far wall. Back to KovaaKs, weights that are nearly sure become the first
 direction with `EverySpawn`.
 
 That leaves 447 of 1,887 scenarios with a note about first directions instead of 1,082. In those, only the first
@@ -3649,3 +3654,38 @@ higher than its highest step. Nothing of it was tried in the game.
 **Counts.** Of the maps of 1,888 scenarios, 299 have slopes of up to 40 degrees, 266 have steeper ones than 44.765 degrees,
 and 24 have some in between, not counting balls, cones and cylinders. Most of these are tiny. Large ones that
 somebody can walk on are in "Movement Clicking Bounce", "Switching Humanoid" and "Houston Outlaws - Click and Survive".
+
+## C-084: The last choices are played as in the app
+
+After C-079, six scenarios turned around too rarely or too often, although the simulation of C-039 found about as many
+turns as in the original: "Skisphere", "PTXS Small XXFast", "PTXS XSmall XFast", "VT PGT Advanced S5", "TSK - Wavy
+Tracking" and "TSK - Wavy Tracking Small".
+
+**Why.** That simulation is simple, so that it can play many choices, and it was wrong about these rooms:
+
+- A bot began ahead or back at random, also if it always begins ahead (C-040). In half of the runs, the bots of PTXS
+  and TSK pressed against the far wall instead of the near one. They are slow there and turn around twice as often, so times
+  that are too short seemed right. Now the first direction ahead or back is that of the bot.
+- The floor is the one below the start of the bot, for the whole run. The bot of "Skisphere" appears above the rim of a
+  bowl and slides down 13 m, to where the walls are others. The floor of "VT PGT Advanced S5" is slanted.
+- Several choices were nearly equal there, and very different for the player. With a range of 57.5 cm, the bot of
+  "Skisphere" circles in one direction for good, because it reaches each end of the bowl with the same speed along the
+  wall. With 60 cm, it does not.
+
+**Conversion** (`core/src/judge.rs`). The four best choices of the simulation are played again by the code that plays
+bots in the app (`docs/app.md`), with all floors, ledges, slopes and first directions of the map: 8 runs of 24 s, with other
+seeds than those of the app. Three numbers count, all as the player sees them: turns to the side per second, the spread of
+the angle to the side, and its mean speed. The gap to the original is the sum of the differences of their logarithms. Other
+times or a stronger control in the air cost 0.1 each. The first choice of the simulation stays, unless the gap of
+another one is smaller by at least 0.2 (`OVERRULED`). Of 187 scenarios in which the smallest gap alone chose something else, 31
+became better and 33 worse. With the 0.2, it was 16 and 11.
+
+**Counts.** All six are close to their originals again, as the app plays them. Of 362 installed scenarios that change with this
+and with C-040, 75 are clearly closer in the three numbers and 39 clearly farther. The farthest are both "Leapstrafes Control
+Phantasy", "Pasu Palace Easy", "Pole Centering Dodge" and "mccoyfrozentrack". The first three have other ends of
+their distance or other bots that push them, which the judge does not know.
+
+**Limits.** Only the four best choices are played, so a good one that the simulation puts further back is not found. Each
+movement profile is judged alone, with the first direction that the bot has in KovaaKs, also if C-079 turns it around. Bots that others push are not judged, because the pushes of a whole team
+would have to be played as well. Bots that wait for a hit are judged as if they had been hit. The original is what the
+app plays, which was never compared with the running game.

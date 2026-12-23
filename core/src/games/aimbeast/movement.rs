@@ -13,7 +13,7 @@ use crate::convert::Effort;
 use crate::heights::pushed::Lift;
 use crate::model::Sourced;
 use crate::model::profiles::{
-    Bot, First, Flight, Half, Jumps, Movement, Pattern, Range, Start, Swing, weighted_mean,
+    Bot, Change, First, Flight, Half, Jumps, Movement, Pattern, Range, Start, Swing, weighted_mean,
 };
 use crate::report::Report;
 use crate::walls::Room;
@@ -80,6 +80,9 @@ const FIRST_LIFE: &str =
 /// What happens to a bot that turns around at its start.
 const AT_ONCE: &str = "it begins in the direction that it took after a short way in the other one, where it \
                        turned around because it was still slow";
+
+/// Seconds that a run usually lasts.
+const USUAL_RUN: f64 = 60.0;
 
 /// Weight of left and right if the first direction ahead or back is known. The game divides the weights
 /// of ahead and back by the sum of all four, and those of left and right only by their own.
@@ -533,14 +536,35 @@ fn is_forced(pattern: &Pattern) -> bool {
 }
 
 /// Returns the first directions that a bot gets. It takes them in each life, so one that can die only
-/// gets those that it does so in the source.
+/// gets those that it does so in the source, and those in which it stays.
 fn start(pattern: &Pattern, can_die: bool) -> First {
     let is_kept = |start: &Start| start.returns || !can_die;
+    let turns_by_hits = |other: Change| {
+        let change = pattern.reaction.map(|reaction| reaction.change);
+        change.is_some_and(|change| change != other)
+    };
+    let stays_ahead = !pattern.turns && !turns_by_hits(Change::Sideways);
+    let stays_aside = !pattern.turns && !turns_by_hits(Change::Forward) && pattern.walls.is_none();
     First {
-        sideways: pattern.first.sideways.filter(is_kept),
-        forward: pattern.first.forward.filter(is_kept),
+        sideways: pattern
+            .first
+            .sideways
+            .filter(|start| is_kept(start) || stays_aside && lasts(pattern.sideways, start.half)),
+        forward: pattern
+            .first
+            .forward
+            .filter(|start| is_kept(start) || stays_ahead && lasts(pattern.forward, start.half)),
         upward: pattern.first.upward.filter(is_kept),
     }
+}
+
+/// Tells whether a bot does not end one of the directions of a movement by its own times in a usual run.
+fn lasts(swing: Option<Swing>, half: Half) -> bool {
+    let time = swing.map(|swing| match half {
+        Half::There => swing.there.min,
+        Half::Back => swing.back.min,
+    });
+    time.is_some_and(|time| time >= USUAL_RUN)
 }
 
 /// Returns what is different about the first directions of a bot, if it gets some.

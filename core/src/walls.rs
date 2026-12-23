@@ -141,6 +141,8 @@ pub struct Walker {
     sideways: Swing,
     /// Its own movement ahead and back.
     forward: Option<Swing>,
+    /// The first direction of that, if it is always the same.
+    first_forward: Option<Start>,
     /// Its own movement up and down.
     upward: Option<Swing>,
     /// Its jumps.
@@ -206,6 +208,7 @@ impl Walker {
             radius: bot.character.hitbox.radius,
             sideways,
             forward: pattern.forward,
+            first_forward: pattern.first.forward,
             upward: pattern.upward,
             jumps: pattern.jumps,
             distance: pattern.distance.unwrap_or(Range::new(0.0, f64::INFINITY)),
@@ -714,7 +717,7 @@ impl<'a, R: Rule> Run<'a, R> {
         let mut dice = Dice(run.wrapping_mul(SPREAD));
         let place = walker.starts[dice.pick(walker.starts.len())];
         let sides = Own::new(Some(*sideways), None, &mut dice);
-        let ahead = Own::new(walker.forward, None, &mut dice);
+        let ahead = Own::new(walker.forward, walker.first_forward, &mut dice);
         let climb = Climb::new(walker.upward, &mut dice);
         let leg = Leg {
             way: sides.way(0.0),
@@ -941,6 +944,7 @@ mod tests {
                 pause: always(0.0),
             },
             forward: None,
+            first_forward: None,
             upward: None,
             jumps: None,
             distance: Range::new(0.0, f64::INFINITY),
@@ -1030,6 +1034,24 @@ mod tests {
             returns: true,
         };
         assert!(bot.begins_opposite(start));
+    }
+
+    /// A bot that always begins ahead does that in each run, and one without such a rule only in some.
+    #[test]
+    fn bots_begin_ahead() {
+        let mut bot = walker(50.0, at(None));
+        bot.forward = Some(bot.sideways);
+        let begin_ahead = |bot: &Walker| {
+            let rules = || Turning::both(bot);
+            let runs = (0..8).map(|run| Run::new(bot, &bot.movement, &bot.sideways, run, rules()));
+            runs.filter(|run| !run.ahead.is_back).count()
+        };
+        assert!((1..8).contains(&begin_ahead(&bot)));
+        bot.first_forward = Some(Start {
+            half: Half::There,
+            returns: true,
+        });
+        assert_eq!(begin_ahead(&bot), 8);
     }
 
     /// A bot that counts as slow below its whole speed often turns around in the open.

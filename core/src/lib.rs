@@ -5,6 +5,7 @@ pub mod convert;
 mod distances;
 pub mod games;
 mod heights;
+mod judge;
 pub mod model;
 pub mod parallel;
 pub mod problem;

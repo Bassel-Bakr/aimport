@@ -21,6 +21,7 @@ use crate::games::aimbeast::files::Profile;
 use crate::games::aimbeast::format::Value;
 use crate::heights::dice::Dice;
 use crate::heights::memory::Memory;
+use crate::judge::Judge;
 use crate::model::profiles::{Bot, First, Movement, Pattern, Range, Start, Swing, WallTurn};
 use crate::parallel::in_parallel;
 use crate::walls::{Course, Room, Rule, Side, View, Walker};
@@ -78,6 +79,16 @@ const RUNS: [u64; 2] = [8, 16];
 
 /// How many choices are compared again if there are more of them, so that chance does not decide.
 const FINALISTS: usize = 10;
+
+/// How many of the best choices are judged at the end as the player sees them.
+const JUDGED: usize = 4;
+
+/// How much smaller the gap to the original has to be for the judge with other times or with a stronger control
+/// in the air, each.
+const CLEARLY_SEEN: f64 = 0.1;
+
+/// How much closer to the original another choice has to look than the first one, so that it is taken instead.
+const OVERRULED: f64 = 0.2;
 
 /// How many times more runs there are up to the end of the second comparison.
 const LONGER: u64 = 5;
@@ -217,8 +228,11 @@ impl NewTurns {
             found.is_some_and(|(walker, start)| walker.begins_opposite(start))
         });
         let begins_opposite = begins.collect();
-        let target = walkers.iter().any(Option::is_some).then_some(Target {
+        let has_target = walkers.iter().any(Option::is_some);
+        let judged = room.filter(|_| has_target && !is_pushed);
+        let target = has_target.then(|| Target {
             walkers,
+            judges: judged.map_or(Vec::new(), |room| Judge::all(name, bot, patterns, room)),
             main,
             gaits: gaits.collect(),
             sides,
@@ -398,6 +412,8 @@ impl Gait {
 struct Target {
     /// The bot with each of its movement profiles, if it turns around with it.
     walkers: Vec<Option<Walker>>,
+    /// The judges for each of them, if there are any.
+    judges: Vec<Judge>,
     /// The one that it uses most.
     main: usize,
     /// How it may move. The first one is its own way.
@@ -431,14 +447,22 @@ impl Target {
             if self.in_turn {
                 self.best_in_turn(walker)
             } else {
-                self.best(walker, 0..self.gaits.len(), [&self.sides, &self.ends])
+                let ranges = [&self.sides[..], &self.ends];
+                self.best(
+                    walker,
+                    self.judges.get(self.main),
+                    0..self.gaits.len(),
+                    ranges,
+                )
             }
         });
         let first = (0, [self.sides[0], self.ends[0]]);
         let (gait, ranges) = found.map_or(first, |it| (it.gait, it.ranges));
         let [side, end] = ranges.map(|range| [range]);
-        let times = in_parallel(&self.walkers, |walker| {
-            let best = self.best(walker.as_ref()?, gait..gait + 1, [&side, &end]);
+        let walkers: Vec<_> = self.walkers.iter().enumerate().collect();
+        let times = in_parallel(&walkers, |(index, walker)| {
+            let judge = self.judges.get(*index);
+            let best = self.best(walker.as_ref()?, judge, gait..gait + 1, [&side, &end]);
             best?.sideways
         });
         let mut sideways = [None; PROFILES.len()];
@@ -454,10 +478,11 @@ impl Target {
     }
 
     /// Compares all combinations of some gaits and ranges for a bot. Returns the best of them, or nothing if
-    /// the bot does not move.
+    /// the bot does not move. A judge decides about the last ones if there is one.
     fn best(
         &self,
         walker: &Walker,
+        judge: Option<&Judge>,
         gaits: ops::Range<usize>,
         ranges: [&[f64]; 2],
     ) -> Option<Choice> {
@@ -468,7 +493,32 @@ impl Target {
             let longer = Course::new(walker, self.runs..self.runs * LONGER)?;
             ranked = self.ranked(walker, &longer, ranked);
         }
-        ranked.first().copied()
+        ranked.truncate(JUDGED);
+        let judged = judge.and_then(|judge| self.judged(judge, &ranked));
+        judged.or(ranked.first().copied())
+    }
+
+    /// Returns the first one of some choices, or the one with which the bot looks to the player much more like by
+    /// itself, if that can be seen.
+    fn judged(&self, judge: &Judge, choices: &[Choice]) -> Option<Choice> {
+        let own = judge.own()?;
+        let gaps = in_parallel(choices, |choice| {
+            let change = |bot: &mut Bot| self.apply(choice, bot);
+            let habit = judge.changed(change, || choice.ranges.map(Looking::new));
+            habit.map_or(f64::INFINITY, |habit| {
+                habit.gap(&own) + choice.changes() * CLEARLY_SEEN
+            })
+        });
+        choices.get(closest(&gaps)).copied()
+    }
+
+    /// Lets a bot with one pattern move like in a choice.
+    fn apply(&self, choice: &Choice, bot: &mut Bot) {
+        bot.character.movement = self.gaits[choice.gait].movement.clone();
+        for pattern in &mut bot.patterns {
+            let own = pattern.value.sideways;
+            pattern.value.sideways = choice.sideways.or(own);
+        }
     }
 
     /// Chooses the ranges at the sides, those ahead and back, and the gait one after the other, and both
@@ -495,16 +545,20 @@ impl Target {
             let times = choice.sideways.unwrap_or(*walker.sideways());
             let movement = &self.gaits[choice.gait].movement;
             let gap = course.gap(movement, &times, || choice.ranges.map(Looking::new));
-            let changes = [choice.sideways.is_some(), choice.gait > 0];
-            gap + changes
-                .map(|is_changed| f64::from(is_changed) * CLEARLY)
-                .iter()
-                .sum::<f64>()
+            gap + choice.changes() * CLEARLY
         });
         let mut pairs: Vec<_> = choices.into_iter().zip(gaps).collect();
         pairs.sort_by(|(_, one), (_, other)| one.total_cmp(other));
         pairs.into_iter().map(|(choice, _)| choice).collect()
     }
+}
+
+/// Returns the place of the smallest gap, or 0 if the first one is not much larger.
+fn closest(gaps: &[f64]) -> usize {
+    let places = 0..gaps.len();
+    let best = places.min_by(|one, other| gaps[*one].total_cmp(&gaps[*other]));
+    let better = best.filter(|best| gaps[0] - gaps[*best] >= OVERRULED);
+    better.unwrap_or(0)
 }
 
 /// Tells whether walls throw a bot back because it is in the air while it moves.
@@ -522,6 +576,13 @@ struct Choice {
     ranges: [f64; 2],
     /// Its times, if they are not its own ones.
     sideways: Option<Swing>,
+}
+
+impl Choice {
+    /// Returns how many things are not the own ones of the bot: its times and its gait.
+    fn changes(&self) -> f64 {
+        f64::from(self.sideways.is_some()) + f64::from(self.gait > 0)
+    }
 }
 
 /// Returns all combinations of some gaits and ranges for a bot, each with its own times and with those that
@@ -614,7 +675,7 @@ impl Rule for Looking {
 
 #[cfg(test)]
 mod tests {
-    use super::{Looking, WHOLE, is_thrown_back};
+    use super::{Looking, WHOLE, closest, is_thrown_back};
     use crate::games::recorded::{Finding, Table};
     use crate::heights::pushed::samples::sphere;
     use crate::walls::{Rule, Side};
@@ -666,6 +727,20 @@ mod tests {
             }
         }
         turns
+    }
+
+    /// The first choice stays unless another one is much closer.
+    #[test]
+    fn clear_mistakes_are_overruled() {
+        for (gaps, expected) in [
+            (&[0.5, 0.4, 0.35][..], 0),
+            (&[0.5, 0.25, 0.2], 2),
+            (&[f64::INFINITY, 0.3], 1),
+            (&[0.1], 0),
+            (&[], 0),
+        ] {
+            assert_eq!(closest(gaps), expected, "{gaps:?}");
+        }
     }
 
     /// Only bots in the air are thrown back by walls.

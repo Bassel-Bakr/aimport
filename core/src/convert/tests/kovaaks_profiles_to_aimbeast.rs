@@ -4594,7 +4594,7 @@ fn weapons_slow_down_players_who_walk() {
 }
 
 /// The weights of a bot's directions give the first one, which it takes in each life. One that dies and
-/// only starts its first life with it gets a random one.
+/// only starts its first life with it gets a random one, unless it never turns around.
 #[test]
 fn first_directions_are_converted() {
     let sideways = "ToggleLeftRight=true";
@@ -4605,6 +4605,9 @@ fn first_directions_are_converted() {
     let left = "InitialRightMovementState=Left";
     let random = "InitialRightMovementState=Random";
     let immortal = "InvincibleBots=true";
+    let long = "MinFBTimeChange=100\nMaxFBTimeChange=1000";
+    let turned =
+        "DamageReactionChangesFB=true\nDamageReactionChanceToIgnore=0\nDamageReactionCooldown=1";
     let equal = [1.0, 1.0, 0.0, 0.0];
     for (top, body, dodge, weights, is_lost) in [
         ("", "", sideways.to_owned(), equal, true),
@@ -4660,6 +4663,28 @@ fn first_directions_are_converted() {
             false,
         ),
         ("", "", "ToggleLeftRight=false".to_owned(), [0.0; 4], false),
+        (
+            "",
+            "",
+            format!("{ahead}\n{long}"),
+            [0.0, 0.0, 1.0, 0.0],
+            false,
+        ),
+        (
+            "",
+            "",
+            format!("{both}\n{long}"),
+            [1e-3, 1e-3, 1.0, 0.0],
+            true,
+        ),
+        (
+            "",
+            "",
+            format!("{ahead}\n{long}\n{turned}"),
+            [0.0, 0.0, 1.0, 1.0],
+            true,
+        ),
+        ("", "", ahead.to_owned(), [0.0, 0.0, 1.0, 1.0], true),
     ] {
         let dodge = format!("{dodge}\nBlockedMovementPercent=0");
         let files = convert(top, &with(&with_body(body), "Dodge", &dodge));
