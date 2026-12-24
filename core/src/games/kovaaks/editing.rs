@@ -2,8 +2,8 @@
 
 use super::format::{Document, Line, Map, Section};
 use super::map::pieces::Pieces;
+use crate::contracts::NewScenario;
 use crate::draft::{Change, Draft, Field, Group, Order, Sheet, Usual, check, choice, sort, usual};
-use crate::games::NewScenario;
 use crate::settings::{Key, parse_signed};
 
 /// Names the settings of the scenario itself in a change.

@@ -14,7 +14,7 @@
 use std::{iter, ops, ptr};
 
 use super::{NamedValue, NewDistance, PROFILES, number};
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::distances::crossing::Sweep;
 use crate::games::Search;
 use crate::games::aimbeast::drag::{Steering, is_in_air};

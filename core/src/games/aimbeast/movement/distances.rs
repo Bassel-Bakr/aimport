@@ -6,7 +6,7 @@
 //! (docs/porting-followup.md, C-038).
 
 use super::{NamedValue, PAUSES, back_factor, number, speed_ahead};
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::distances::crossing::{Crossing, Sweep};
 use crate::distances::{Body, Course, Keeper, Tape};
 use crate::games::Search;
@@ -286,7 +286,7 @@ impl Target {
 #[cfg(test)]
 mod tests {
     use super::{LAST, LAST_RUNS, Plan, Target};
-    use crate::convert::Effort;
+    use crate::contracts::Effort;
     use crate::distances::crossing::{Crossing, Sweep};
     use crate::distances::{Body, Course, Keeper, Rule, Way};
     use crate::games::recorded::{Finding, Table};

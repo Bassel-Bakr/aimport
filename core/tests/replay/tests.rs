@@ -2,9 +2,10 @@
 
 use std::collections::BTreeSet;
 
+use aimport_core::contracts::{NewScenario, Part};
 use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagValue, Value};
 use aimport_core::games::aimbeast::schema::{BOT, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
-use aimport_core::games::{NewScenario, Part, find, find_nothing};
+use aimport_core::games::{find, find_nothing};
 
 use super::habits::{Habit, Stage};
 use super::known::{Known, Limits};

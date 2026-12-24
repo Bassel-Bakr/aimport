@@ -4,8 +4,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aimport_core::convert::Effort;
-use aimport_core::games::{GAMES, Game, NewScenario, extensions, find, find_nothing};
+use aimport_core::contracts::{Effort, NewScenario};
+use aimport_core::games::{GAMES, Game, extensions, find, find_nothing};
 use aimport_core::model::profiles::Range;
 use aimport_core::model::{Bots, Points, Scenario, Sourced};
 use aimport_core::report::Report;

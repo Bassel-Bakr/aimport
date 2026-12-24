@@ -2,7 +2,8 @@
 //! a bot keeps its patterns, and takes the numbers as the files have them, so it does not depend on
 //! how the converter chooses them.
 
-use aimport_core::convert::{Effort, convert};
+use aimport_core::contracts::Effort;
+use aimport_core::convert::convert;
 use aimport_core::games::aimbeast::format::{SaveObject, Value};
 use aimport_core::games::aimbeast::schema::{BOT, Class, MOVEMENT};
 use aimport_core::games::{FileName, FindFile, Game, find, find_nothing};

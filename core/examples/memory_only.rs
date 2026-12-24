@@ -1,6 +1,7 @@
 //! Converts all installed scenarios in parallel without writing files. Arguments: quick, usual or thorough.
 use aimport_core::{
-    convert::{Effort, convert},
+    contracts::Effort,
+    convert::convert,
     games::{FileName, find},
     parallel::in_parallel,
 };

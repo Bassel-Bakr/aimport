@@ -16,7 +16,7 @@ use super::presets::BOT_RECORDS;
 use super::schema::BOT;
 use super::slopes;
 use super::write::penalty;
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::games::Search;
 use crate::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
 use crate::model::{BotKind, Order, Scenario, Sourced};

@@ -2,8 +2,8 @@
 
 use std::error::Error;
 
-use super::{FindFile, Game, NewScenario, Playing};
-use crate::convert::Effort;
+use super::{FindFile, Game, Playing};
+use crate::contracts::{Effort, NewScenario};
 use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::model::profiles::{Bot, Pattern};

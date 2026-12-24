@@ -9,7 +9,7 @@ use super::format::Value;
 use super::parts::{NamedValue, Parts, number, scenario_text, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::heights::pushed::Lift;
 use crate::model::Sourced;
 use crate::model::profiles::{

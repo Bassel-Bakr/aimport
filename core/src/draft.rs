@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::games::NewScenario;
+use crate::contracts::NewScenario;
 use crate::model::mesh::{Part, Placement};
 use crate::model::space::{Point, Rotation, bounds};
 

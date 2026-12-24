@@ -1,6 +1,7 @@
 //! aimport-core: the codec, reader and writer of each aim trainer, the scenario
 //! model they share, and the conversion between any two of them.
 
+pub mod contracts;
 pub mod convert;
 pub mod desk;
 mod distances;
@@ -16,6 +17,7 @@ pub mod report;
 pub mod scene;
 pub mod session;
 mod settings;
+mod stage;
 mod tables;
 mod walking;
 mod walls;

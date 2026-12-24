@@ -1,7 +1,7 @@
 //! Compares points and scores.
 
 use super::*;
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::games::Game;
 use crate::games::aimbeast::{Aimbeast, schema::SCENARIO};
 use crate::model::Multipliers;

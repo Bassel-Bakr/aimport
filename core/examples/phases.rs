@@ -1,6 +1,7 @@
 //! Times the conversion of all scenarios below some folders on one thread.
 use aimport_core::{
-    convert::{Effort, convert},
+    contracts::Effort,
+    convert::convert,
     games::{FileName, Game, find},
 };
 use std::{

@@ -5,7 +5,7 @@ use std::cell::RefCell;
 
 use super::aimbeast_to_kovaaks::{Named, convert_with, encode, needed, text, value};
 use super::*;
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::games::FileName;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{

@@ -5,9 +5,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::convert::{Conversion, Effort};
+use crate::contracts::{Effort, NewScenario};
+use crate::convert::Conversion;
 use crate::draft::{Change, Order, Sheet};
-use crate::games::{FileName, FindFile, GAMES, Game, NewScenario};
+use crate::games::{FileName, FindFile, GAMES, Game};
 use crate::report::Report;
 use crate::scene::{Scene, Show, Wish};
 use crate::session::{Talk, finish};

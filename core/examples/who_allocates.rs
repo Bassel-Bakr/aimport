@@ -1,6 +1,7 @@
 //! Shows which functions allocate most.
 use aimport_core::{
-    convert::{Effort, convert},
+    contracts::Effort,
+    convert::convert,
     games::{FileName, find},
 };
 use std::{

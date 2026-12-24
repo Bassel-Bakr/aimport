@@ -3,7 +3,7 @@
 
 use std::error::Error;
 
-use crate::convert::Effort;
+use crate::contracts::{Effort, NewScenario};
 use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::problem::Problem;
@@ -126,33 +126,6 @@ pub struct Search {
     pub key: String,
     /// Finds and remembers the result.
     pub run: Box<dyn Fn() + Send + Sync>,
-}
-
-/// A new scenario, and the files that it needs next to it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewScenario {
-    /// Content of the scenario's file.
-    pub content: Vec<u8>,
-    /// The other files. No two have the same name on Windows.
-    pub parts: Vec<Part>,
-}
-
-/// A file that a new scenario needs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Part {
-    /// Name that other files use, which is valid on Windows.
-    pub name: String,
-    /// Extension, without the dot.
-    pub extension: &'static str,
-    /// Content of the file.
-    pub content: Vec<u8>,
-}
-
-impl Part {
-    /// Returns the name with the extension.
-    pub fn file_name(&self) -> String {
-        format!("{}.{}", self.name, self.extension)
-    }
 }
 
 /// Finds no file, for scenarios that are read alone.

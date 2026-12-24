@@ -4,7 +4,8 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use aimport_core::convert::{Conversion, Effort};
+use aimport_core::contracts::Effort;
+use aimport_core::convert::Conversion;
 
 use crate::game_file::{GameFile, find_scenario_game};
 use crate::library::Library;

@@ -1,7 +1,7 @@
 //! Tests for the conversion from Aimbeast to KovaaKs, one rule at a time.
 
 use super::*;
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{
     Container, FString, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,

@@ -5,7 +5,7 @@ use std::error::Error;
 use super::format::{Container, FString, Record, SaveHeader, SaveObject, StructArray, Value};
 use super::presets::Preset;
 use super::schema::Class;
-use crate::games::Part;
+use crate::contracts::Part;
 use crate::games::file_name::{is_allowed, is_device};
 
 /// Longest part of a scenario's name in the name of another file.

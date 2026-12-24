@@ -2,8 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::convert::{Effort, convert};
-use aimport_core::games::{FileName, FindFile, Game, NewScenario};
+use aimport_core::contracts::{Effort, NewScenario};
+use aimport_core::convert::convert;
+use aimport_core::games::{FileName, FindFile, Game};
 use aimport_core::model::map::Effect;
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::{Outcome, Report, UNHANDLED};

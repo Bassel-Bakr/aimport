@@ -1,0 +1,40 @@
+//! What the parts of the program agree on.
+
+/// How much time a conversion may take to become more alike.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Effort {
+    /// Only formulas decide everything.
+    Quick,
+    /// Short searches improve what formulas cannot do well.
+    #[default]
+    Usual,
+    /// Long searches do that a bit better.
+    Thorough,
+}
+
+/// A new scenario, and the files that it needs next to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewScenario {
+    /// Content of the scenario's file.
+    pub content: Vec<u8>,
+    /// The other files. No two have the same name on Windows.
+    pub parts: Vec<Part>,
+}
+
+/// A file that a new scenario needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    /// Name that other files use, which is valid on Windows.
+    pub name: String,
+    /// Extension, without the dot.
+    pub extension: &'static str,
+    /// Content of the file.
+    pub content: Vec<u8>,
+}
+
+impl Part {
+    /// Returns the name with the extension.
+    pub fn file_name(&self) -> String {
+        format!("{}.{}", self.name, self.extension)
+    }
+}

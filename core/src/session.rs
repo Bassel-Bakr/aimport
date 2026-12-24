@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::distances::FRAME;
 use crate::model::map::Obstacles;
-use crate::scene::{Stage, numbers};
+use crate::stage::{Stage, numbers};
 use crate::walls::Rule;
 use crate::zones::hero::{Hero, Keys, Stand};
 

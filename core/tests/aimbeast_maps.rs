@@ -3,11 +3,11 @@
 //! here.
 
 use aimbeast_map::{Block, Vector, blocks, check, turn};
-use aimport_core::convert::Effort;
+use aimport_core::contracts::{Effort, NewScenario};
 use aimport_core::convert::convert;
 use aimport_core::games::aimbeast::format::{Container, SaveObject};
 use aimport_core::games::aimbeast::schema::MAP;
-use aimport_core::games::{NewScenario, find, find_nothing};
+use aimport_core::games::{find, find_nothing};
 use aimport_core::model::map::{Map, Shape, Solid, Spawn, Surface};
 use aimport_core::model::space::{Point, Rotation};
 use aimport_core::model::{Bots, Scenario, Sourced};

@@ -9,7 +9,7 @@
 
 use super::knockback;
 use super::tuning::{Settings, Wanted};
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::games::Search;
 use crate::games::aimbeast::map::{Room, half_body};
 use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_lift};

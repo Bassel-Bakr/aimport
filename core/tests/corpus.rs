@@ -15,13 +15,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 
-use aimport_core::convert::{Effort, convert};
+use aimport_core::contracts::{Effort, NewScenario};
+use aimport_core::convert::convert;
 use aimport_core::games::aimbeast::format::{
     Container, SaveObject, StructArray, Tag, TagValue, Value,
 };
 use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
 use aimport_core::games::kovaaks::format::{Document, Line, Map, Section, decode_text};
-use aimport_core::games::{FileName, FindFile, GAMES, Game, NewScenario, find, find_nothing};
+use aimport_core::games::{FileName, FindFile, GAMES, Game, find, find_nothing};
 use aimport_core::parallel::in_parallel;
 use aimport_core::report::Report;
 

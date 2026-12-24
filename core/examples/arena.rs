@@ -1,6 +1,7 @@
 //! Times the second conversion of everything, with the allocator of Windows and with an arena that starts over for each scenario.
 use aimport_core::{
-    convert::{Effort, convert},
+    contracts::Effort,
+    convert::convert,
     games::{FileName, find},
 };
 use std::{

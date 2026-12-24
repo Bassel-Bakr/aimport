@@ -3,8 +3,8 @@
 
 use std::error::Error;
 
-use super::{FindFile, Game, NewScenario, Playing, Search};
-use crate::convert::Effort;
+use super::{FindFile, Game, Playing, Search};
+use crate::contracts::{Effort, NewScenario};
 use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};

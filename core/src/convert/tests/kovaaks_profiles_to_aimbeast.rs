@@ -2,7 +2,7 @@
 //! to Aimbeast, one rule at a time.
 
 use super::*;
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, Value};
 use crate::games::aimbeast::schema::CLASSES;

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::{fs, iter, thread};
 
-use aimport_core::convert::Effort;
+use aimport_core::contracts::Effort;
 use aimport_core::games::Search;
 use aimport_core::parallel::{in_order, in_parallel};
 

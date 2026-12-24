@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::mem;
 use std::ops::Range;
 
-use crate::convert::Effort;
+use crate::contracts::Effort;
 use crate::games::Search;
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::movement::{GRAVITY, Rhythm};
@@ -637,7 +637,7 @@ impl Wanted {
 #[cfg(test)]
 mod tests {
     use super::{GENES, Jump, LIMITS, NO_LIMIT, Plan, SOURCE_SEED, Settings, Target};
-    use crate::convert::Effort;
+    use crate::contracts::Effort;
     use crate::heights::dice::Dice;
     use crate::heights::look::assert_alike;
     use crate::heights::pushed::Pushed;

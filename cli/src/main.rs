@@ -11,7 +11,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aimport_core::convert::Effort;
+use aimport_core::contracts::Effort;
 use clap::{Parser, Subcommand};
 
 use convert_all::{Request, convert_all};

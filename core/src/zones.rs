@@ -835,7 +835,8 @@ pub(crate) mod tests {
 #[cfg(test)]
 mod movement_check {
     use super::*;
-    use crate::convert::{Effort, convert};
+    use crate::contracts::Effort;
+    use crate::convert::convert;
     use crate::games::{FileName, find, find_nothing};
     use crate::model::Scenario;
     use crate::model::profiles::Directions;

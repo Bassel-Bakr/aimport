@@ -6,8 +6,9 @@ use super::format::{Container, FString, SaveObject, Value};
 use super::map::items::Items;
 use super::parse;
 use super::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
+use crate::contracts::{NewScenario, Part};
 use crate::draft::{Change, Draft, Field, Group, Order, Sheet, Usual, choice, sort, usual};
-use crate::games::{FileName, FindFile, NewScenario, Part};
+use crate::games::{FileName, FindFile};
 
 mod lists;
 

@@ -1,6 +1,7 @@
 //! Counts the allocations of the conversion, and times it with a number of threads.
 use aimport_core::{
-    convert::{Effort, convert},
+    contracts::Effort,
+    convert::convert,
     games::{FileName, find},
 };
 use std::{

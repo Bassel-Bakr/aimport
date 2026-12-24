@@ -7,7 +7,7 @@ use crate::heights::dice::Dice;
 use crate::model::map::Obstacles;
 use crate::model::profiles::{Gun, Weapon};
 use crate::model::space::Point;
-use crate::scene::{Living, Stage, numbers};
+use crate::stage::{Living, Stage, numbers};
 use crate::walls::Rule;
 use crate::zones::hero::Hero;
 
