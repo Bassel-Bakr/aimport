@@ -1037,7 +1037,7 @@ trims a name.
 player fell by 164 to 166 cm (170 to 172 expected) in 1 WALL 6 TARGETS and GRIDSHOT 3X3, and targets without
 gravity were above their points by their height.
 
-**Conversion.** `core/trainers/kovaaks/src/rise.rs` holds this rule. Reading adds the height, and writing
+**Conversion.** `core/trainers/kovaaks/src/common/rise.rs` holds this rule. Reading adds the height, and writing
 sets both offsets to minus the height, so that the point is the middle of the body as in Aimbeast.
 Before, all 46 Aimbeast scenarios started 170 cm too high in KovaaKs, for good without gravity (143
 LINEAR CLICK), and bots from KovaaKs were too low in Aimbeast. Where KovaaKs puts a body that appears in
@@ -1844,7 +1844,7 @@ converter.
 **What the converter does.** Other ends and pauses let the bot move about like in the source. It plays both games
 (`core/physics/src/distances.rs`, 60 frames per second, with the acceleration and friction of the engine), and
 searches for five numbers: both ends, the chance of a pause, and its shortest and longest time. Each search
-begins with 24 sets that are good for many bots (`movement/distances.json`). With `--thorough` it is larger.
+begins with 24 sets that are good for many bots (`aimbeast/src/distance/distances.json`). With `--thorough` it is larger.
 The result is compared with the old formula in runs that the search has not seen, and the better one is
 written.
 
@@ -2038,7 +2038,7 @@ they die. Zones that nobody gets into are left out, unless the player can walk.
 
 **One pad or many.** A jump pad aims at its waypoint from wherever the body is, and a launch pad gives everybody the
 same speed. If all throws of a zone differ by less than 10%, one launch pad gives their mean. Otherwise the zone is
-divided, seen from above, into smaller launch pads (`divided` in `map/zones.rs`). Each one gives the speed from
+divided, seen from above, into smaller launch pads (`divided` in `aimbeast/src/zone/parts.rs`). Each one gives the speed from
 its own middle.
 
 - All zones of a map share 96 launch pads, and none is smaller than twice the radius of the smallest body.
@@ -2163,7 +2163,7 @@ it shoots explodes next to the target and hurts it too.
 
 **Aimbeast.** A bot has a `LifeTime`, and an event `TIMER` can take points away (`POINTS PENALTY`).
 
-**What the converter does.** `kovaaks/fuses.rs` plays the tries and the shots until the bot has no health left. That is
+**What the converter does.** `kovaaks/src/weapon/fuses.rs` plays the tries and the shots until the bot has no health left. That is
 its life time in the model, as a loss of health for each second. Blows in the first 0.15 s, before anybody can hit it,
 are taken off its health instead, so it needs as many hits as before. If an explosion reaches the player and costs
 points, an event takes them away 0.02 s before the end of the life. All points of a scenario are multiplied by
@@ -2209,9 +2209,9 @@ fly back once they are near and blow up far away. Both cost points.
 in three steps (`EnableSizeShifting?`, `SizeShiftingType` = `SEQUENCE`): from the first size to the second, to the
 third, and back to the first.
 
-**What the converter does.** `kovaaks/flights.rs` plays the flight along the line to the player, from the mean distance
+**What the converter does.** `kovaaks/src/flight/read.rs` plays the flight along the line to the player, from the mean distance
 of the places where the bot appears. That gives the parts of the flight, the life time and the damage to the player.
-The bot then stays in its place and grows (`aimbeast/bots/growth.rs`): a ball that is so many times nearer looks so many
+The bot then stays in its place and grows (`aimbeast/src/body/growth.rs`): a ball that is so many times nearer looks so many
 times larger. A short search chooses the sizes and times that come closest. It dies and takes points away like in C-043.
 
 It only does so if the player cannot move, nothing else moves the bot, and it dies within 60 s. Bots that never
@@ -2882,7 +2882,7 @@ the middle of the bot reaches the player. There is no time to react, no way to t
   Nothing in a scenario takes points away for damage or for a death.
 - `CanShoot?` is off in all 78 installed bots, so no file shows how that plays.
 
-**Conversion.** `kovaaks/gunfire.rs` reads the first weapon that the bot may shoot, and `aimbeast/bots/gunfire.rs` writes
+**Conversion.** `kovaaks/src/weapon/gunfire.rs` reads the first weapon that the bot may shoot, and `aimbeast/src/weapon/guns.rs` writes
 it into a file of its own. All bullets of a shot become one, and every weapon goes on shooting by itself.
 
 - A bot whose aim profile has no errors (`TrackError`, `FlickError` and `MaxError` are 0) and one with the style
@@ -2930,7 +2930,7 @@ first miss ends the run. In e1se Bardpill, four misses do. In VT 1w4ts Novice S5
 - `EndGameOnMiss?` ends the run once there are `EndGameOnMissCount` misses, and an event takes points away for each
   miss (C-028).
 
-**Conversion** (`kovaaks/backfire.rs`). A miss counts like the explosion that it causes:
+**Conversion** (`kovaaks/src/weapon/backfire.rs`). A miss counts like the explosion that it causes:
 
 - If the player can die once and the explosions kill the player after some misses, that many misses end the run.
 - Else, if damage costs points, each miss costs the points for the damage of one explosion.
@@ -3424,7 +3424,7 @@ as their names say]. So the left and right of such a bot can lead up and down.
 **Aimbeast.** The movement of a bot to its goals is level, and its flight up and down has times, speeds and weights of its
 own. The weights `FlyUpWeight` and `FlyDownWeight` choose the first direction as those of the sides do (C-040).
 
-**Conversion** (`kovaaks/tilts.rs`). The one movement of the bot, to the sides or ahead and back, is split into its level part and its
+**Conversion** (`kovaaks/src/movement/tilts.rs`). The one movement of the bot, to the sides or ahead and back, is split into its level part and its
 part up and down, with the speed and the acceleration of each. If the bot is faster to one side (`BackSpeedMult`,
 `StrafeSpeedMult`), so is its flight in that direction. Both take the times of the movement, and begin in the direction
 in which the slope leads. The spawn point is stood upright so that its axes lead along the level part. A
@@ -3442,7 +3442,7 @@ its first hit has its times run out as well: after 99 s, "Hewchy's VAI 45" point
 left, and after 198 s up and right again. The user saw it start to the top left. Scored runs end after 60 s, but
 practice has no end, so a bot can wait that long there.
 
-**Turns at walls** (`aimbeast/slopes.rs`). A bot of Aimbeast looks for walls to each side and above by itself, so its parts
+**Turns at walls** (`aimbeast/src/wall/slopes.rs`). A bot of Aimbeast looks for walls to each side and above by itself, so its parts
 turn around at different moments, and the first version of this conversion left its slope at the first wall. What has
 to hold: a hit starts both parts at once (C-016), and both turn around in the same frame. So each range is the
 distance at which its look hits a wall across the slope, when the bot still has the way that it needs to slow down.
@@ -3529,7 +3529,7 @@ Range` or `Down Wall Detection Range` (50 cm in a bot that says nothing), the bo
 **Conversion.** A bot that flies up and down always looks for walls. If walls at its sides should not count, their
 ranges are 0. Until 2026-12-22, 21 bots in 15 scenarios did not look at all.
 
-**How close the bot gets** (`aimbeast/movement/floors.rs`). A bot that turns around still needs a way to slow down, and nothing solid
+**How close the bot gets** (`aimbeast/src/flight/floors.rs`). A bot that turns around still needs a way to slow down, and nothing solid
 stops it. With 50 cm, most bots pass through a floor that they reach. Below it there is no floor to look for, so many
 never come back. A look is only as long as its range in bots of version 1.9 or later, and older ones look to a fixed
 point (L8508). So the converter writes:
@@ -3620,7 +3620,7 @@ back. Up and down have no such factors.
 run ends. Played from the installed files, 4% of all times are close to the right wall. A run of 60 s ends there if the
 first hit comes 0.51 to 0.66 s after its start, which many first hits do [inferred, not measured in the game].
 
-**Conversion** (`aimbeast/movement/restarts.rs`). A bot that waits for a hit, has one movement profile and always begins in
+**Conversion** (`aimbeast/src/movement/restarts.rs`). A bot that waits for a hit, has one movement profile and always begins in
 the same direction gets a second profile before it. That one has no direction and lasts 0.1 s, and the other one never
 ends. The looks of these 0.1 s set the factors back, and the change of the profile then chooses the first direction
 (`FinishDodgeBeforeSwap?` is off). The bot stands still until the hit anyway, so nothing else changes. The game's own code gives
