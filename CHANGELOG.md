@@ -34,8 +34,8 @@ What changed for players and scenario creators in each version of AimPort. The p
   said so even for bots without a head.
 - Human bots of Aimbeast were almost twice as wide in KovaaKs as they look, and had no head. Now they look about as large, and
   their head can be hit.
-- Anti-Centering: in the conversion, the player got stuck at the start. Now launch pads throw the player back and forth as in
-  the original.
+- Anti-Centering: in the conversion, the player got stuck at the start. Now launch pads throw the player back and forth, about
+  as fast as in the original, so the target crosses your view as fast too.
 - In the pictures and when you play, a bot that appears just inside a floor no longer jumps to its edge at the start, as in
   the TSK VSTP scenarios.
 - ZigZag Tracking, TSK 8 Tracking, TSK WHAT THE Tracking and three TSK Box Tracking scenarios: the target ran into a wall and

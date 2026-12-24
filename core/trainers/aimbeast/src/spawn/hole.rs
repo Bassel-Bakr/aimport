@@ -36,7 +36,7 @@ impl Hole {
     }
 
     /// Tells whether something stays because it guides the player.
-    fn keeps(&self, solid: &Solid) -> bool {
+    pub(crate) fn keeps(&self, solid: &Solid) -> bool {
         let (low, high) = bounds(&solid.bodies().concat());
         let guides = |heights: Range| low.z < heights.max - GAP && high.z > heights.min + GAP;
         self.guided.is_some_and(guides)

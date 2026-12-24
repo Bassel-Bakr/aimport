@@ -82,7 +82,7 @@ pub(crate) fn write(
     if let Some(hole) = &start.hole {
         invisible = hole.cut(&invisible);
     }
-    invisible.extend(start.ground.iter().flat_map(build));
+    invisible.extend(start.ground.iter().chain(&start.corners).flat_map(build));
     let fates = bots
         .kinds
         .iter()

@@ -8,6 +8,7 @@ mod tests;
 
 use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS, is_still};
 use crate::common::room::{GAP, Room};
+use crate::spawn::corners::cut_corners;
 use crate::spawn::hole::{Hole, body, box_solid};
 use contracts::scenario::map::{Effect, Map, Spawn};
 use contracts::scenario::profiles::{Player, Range};
@@ -20,6 +21,9 @@ use simulation::zones::Fate;
 /// Reason for a player who bounces off walls between zones.
 const SLOWED: &str =
     "walls do not throw an Aimbeast player back, so zones move the player a bit slower along them";
+
+/// Reason for the same if the corners of the walls are cut off.
+const GUIDED: &str = "walls do not throw an Aimbeast player back, so zones move the player along them, about as fast";
 
 /// Why a player starts at another place, seen from above.
 const ASIDE_OF_WALLS: &str = "the player starts beside a wall that the smaller body was in, because every player is 52 cm wide";
@@ -43,6 +47,8 @@ pub(crate) struct Start {
     pub ground: Option<Solid>,
     /// The space that invisible blocks have to leave free.
     pub hole: Option<Hole>,
+    /// Invisible blocks in the corners of the walls along which zones throw the player.
+    pub corners: Vec<Solid>,
     /// What the zones of the map do to the player.
     pub fate: Option<Fate>,
     /// How far the middle of the body is above that in the source.
@@ -281,8 +287,11 @@ pub(crate) fn place_player(
     };
     let place = better.unwrap_or(place);
     let is_guided = place.hole.as_ref().is_some_and(|it| it.guided.is_some());
-    if is_guided && player.is_some_and(|it| it.character.movement.bounces) {
-        reasons.push(SLOWED);
+    let bounces = is_guided && player.is_some_and(|it| it.character.movement.bounces);
+    let guide = place.hole.as_ref().filter(|_| bounces);
+    let corners = guide.map_or_else(Vec::new, |hole| cut_corners(map, hole));
+    if bounces {
+        reasons.push(if corners.is_empty() { SLOWED } else { GUIDED });
     }
     if is_guided && place.is_aside(spawns) {
         reasons.push(ASIDE_OF_WALLS);
@@ -302,6 +311,7 @@ pub(crate) fn place_player(
         spawn: place.spawn,
         ground: None,
         hole: place.hole,
+        corners,
         rise: place.rise,
         fate: place.fate,
     };

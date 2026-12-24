@@ -2092,9 +2092,12 @@ in them, where a wall pushes the body of the source to at once. In three of the 
   into it.
 - What is left of a floor below the tunnel carries the player. If nothing is left, the player falls to what is below.
 - The new body is wider, so its middle is up to 24 cm farther away from the wall.
-- Walls threw the player of the source back without a loss (C-042). Here they take a part of the speed at each corner of
-  the round wall, so a way takes 5% longer: 3.9 s instead of 3.7 s in "Anti-Centering". The report says that walls do not
-  throw the player back. In 20 s, the player turns around as often in all five scenarios: 5, 5, 4, 5 and 6 times.
+- Walls threw the player of the source back without a loss (C-042). Here a wall only stops the part of the speed that leads
+  into it. The round wall has 16 flat sides, so 8% of the speed is lost at each of its corners. Until 2026-12-24, the player
+  was 5 to 6% slower because of that, and the still bot seemed slower. Now an invisible box cuts off each corner of a round
+  wall on the way of the player, 50 cm from the corner on both sides, so 4% are lost. Over 60 s, the mean speed is 0 to 1.2%
+  higher than in the source in all five scenarios. Two or more boxes for each corner make the player 2 to 6% too fast, and
+  their size hardly matters. The report says that walls do not throw the player back.
 
 **Back to KovaaKs,** a launch pad becomes a jump pad whose waypoint is the highest point of the way of somebody
 who stands in it. One that does not throw up, or only characters without gravity, is left out. Both installed maps
