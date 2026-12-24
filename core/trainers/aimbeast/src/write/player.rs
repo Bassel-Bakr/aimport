@@ -10,6 +10,7 @@ use crate::file::presets::CHARACTER_RECORDS;
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::CHARACTER;
 use crate::file::schema::WEAPON;
+use crate::jump::air::time_in_air;
 use crate::reaction::knockback;
 use crate::reaction::slowing;
 use crate::weapon;
@@ -68,7 +69,12 @@ fn write_weapon(
 ) -> Result<String, Box<dyn Error>> {
     let mut reasons = Vec::new();
     let mut changes = weapon::write::records(&weapon.value, &mut reasons);
-    changes.extend(knockback::records(&weapon.value, model, &mut reasons));
+    changes.extend(knockback::records(
+        &weapon.value,
+        model,
+        time_in_air,
+        &mut reasons,
+    ));
     changes.extend(slowing::records(&weapon.value, model, &mut reasons));
     let name = parts.add(&WEAPON, &weapon.value.name, &WEAPON_RECORDS, changes)?;
     let target = format!("{name}.{}", WEAPON.extension);

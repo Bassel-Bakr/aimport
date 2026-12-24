@@ -197,6 +197,8 @@ pub(crate) struct Pushes<'a> {
     model: &'a Scenario,
     /// How long a search for better settings of a jetpack may take.
     effort: Effort,
+    /// Returns how much of its time a bot is in the air.
+    time_in_air: fn(&Bot) -> f64,
     /// All bots.
     kinds: &'a [BotKind],
     /// The map, if it is known.
@@ -207,8 +209,8 @@ pub(crate) struct Pushes<'a> {
 }
 
 impl<'a> Pushes<'a> {
-    /// Takes the bots and the map of a scenario.
-    pub fn new(model: &'a Scenario, effort: Effort) -> Self {
+    /// Takes the bots and the map of a scenario, and how much of its time each bot is in the air.
+    pub fn new(model: &'a Scenario, effort: Effort, time_in_air: fn(&Bot) -> f64) -> Self {
         let kinds = &model.bots.value.kinds;
         let map = model.geometry.as_ref().map(|map| &map.value);
         let turns = |kind: &BotKind| {
@@ -231,6 +233,7 @@ impl<'a> Pushes<'a> {
         Self {
             model,
             effort,
+            time_in_air,
             kinds,
             map,
             obstacles: obstacles.unwrap_or_default(),
@@ -335,7 +338,8 @@ impl<'a> Pushes<'a> {
             start: self.place(target)?.z - room.ground?,
             zones,
         };
-        let keeps_fall = leaves_floor(bot, lift) || knockback::is_moved(bot, self.model);
+        let keeps_fall =
+            leaves_floor(bot, lift) || knockback::is_moved(bot, self.model, self.time_in_air);
         let formula = Settings::new(&pushed, Rhythm::new(jumps), clearances);
         Some(Replacement {
             lift,

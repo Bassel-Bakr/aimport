@@ -23,6 +23,7 @@ use crate::file::parts::Parts;
 use crate::file::parts::number;
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
+use crate::jump::air::time_in_air;
 use crate::jump::boosts;
 use crate::jump::leaps;
 use crate::movement::freezes;
@@ -89,7 +90,7 @@ pub(crate) struct NewBots<'a> {
 
 /// Returns the searches that the bots need that are no helpers.
 pub(crate) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
-    let pushes = Pushes::new(model, effort);
+    let pushes = Pushes::new(model, effort, time_in_air);
     let kinds = without_helpers(&model.bots.value.kinds, &pushes, &mut Report::default());
     let searches = kinds.iter().flat_map(|kind| {
         let bot = kind.profile.as_ref();
@@ -113,7 +114,7 @@ pub(crate) fn write<'a>(
     report: &mut Report,
 ) -> Result<NewBots<'a>, Box<dyn Error>> {
     let bots = &model.bots.value;
-    let pushes = Pushes::new(model, effort);
+    let pushes = Pushes::new(model, effort, time_in_air);
     let kinds = without_helpers(&bots.kinds, &pushes, report);
     let mut profiles = kinds.iter().filter_map(|kind| kind.profile.as_ref());
     let is_known = profiles.clone().next().is_some();
@@ -145,7 +146,7 @@ pub(crate) fn write<'a>(
                 };
                 let mut effect = pushes.effect(kind, &kinds);
                 if let Some(fate) = fate {
-                    lives::add(fate, &mut effect);
+                    lives::add(fate, &mut effect.records, &mut effect.reasons);
                 }
                 let blocks = meet && bot.value.blocks;
                 let blocks = ("EnableBotCollisions?", Value::Bool(blocks));
@@ -153,7 +154,7 @@ pub(crate) fn write<'a>(
                 let map = model.geometry.as_ref().map(|map| &map.value);
                 let ends = slopes::records(map, &kind.name, &bot.value);
                 effect.records.extend(ends);
-                let lifted = bot_records(&bot.value, model, &mut effect.reasons);
+                let lifted = bot_records(&bot.value, model, time_in_air, &mut effect.reasons);
                 effect.records.extend(lifted);
                 effect.reasons.extend(slowing::loss(&bot.value, model));
                 write_bot(

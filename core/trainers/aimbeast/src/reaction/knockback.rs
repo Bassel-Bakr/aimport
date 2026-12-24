@@ -22,7 +22,6 @@ use crate::common::weapons::merged_bullets;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
-use crate::jump::air::time_in_air;
 use crate::reaction::hits::Hits;
 use contracts::model::BotKind;
 use contracts::model::Scenario;
@@ -74,13 +73,15 @@ const VARIES: &str = "each hit pushes it equally hard, with the mean of the rand
 const UPWARD: &str = "a hit does not push it up or down by itself";
 
 /// Returns the records of a weapon for how hard it pushes the bots, and adds the reasons for
-/// what is not the same. There are none if it moves no bot that survives a hit.
+/// what is not the same. There are none if it moves no bot that survives a hit. What a push does also
+/// depends on how much of its time each bot is in the air.
 pub(crate) fn records(
     weapon: &Weapon,
     model: &Scenario,
+    time_in_air: fn(&Bot) -> f64,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
-    let Some(hits) = PushingHits::new(weapon, model) else {
+    let Some(hits) = PushingHits::new(weapon, model, time_in_air) else {
         return Vec::new();
     };
     let Some((speed, differs)) = hits.shared_speed() else {
@@ -98,7 +99,7 @@ pub(crate) fn records(
         reasons.push(NO_PUSH);
         return Vec::new();
     };
-    let is_half = |bot| only_walks(bot) && hits.speed(bot) == Some(speed);
+    let is_half = |bot| hits.only_walks(bot) && hits.speed(bot) == Some(speed);
     let Knockback { level, up, .. } = hits.knockback;
     let bullet = weapon.projectile;
     let losses = [
@@ -123,9 +124,11 @@ pub(crate) fn records(
 pub(crate) fn bot_records(
     bot: &Bot,
     model: &Scenario,
+    time_in_air: fn(&Bot) -> f64,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
-    let hits = first_weapon(model).and_then(|weapon| PushingHits::new(weapon, model));
+    let hits = first_weapon(model);
+    let hits = hits.and_then(|weapon| PushingHits::new(weapon, model, time_in_air));
     if !hits.is_some_and(|hits| hits.lift(bot)) {
         return Vec::new();
     }
@@ -137,15 +140,10 @@ pub(crate) fn bot_records(
 }
 
 /// Tells whether the hits of the first weapon move a bot in the source.
-pub(crate) fn is_moved(bot: &Bot, model: &Scenario) -> bool {
-    let hits = first_weapon(model).and_then(|weapon| PushingHits::new(weapon, model));
+pub(crate) fn is_moved(bot: &Bot, model: &Scenario, time_in_air: fn(&Bot) -> f64) -> bool {
+    let hits = first_weapon(model);
+    let hits = hits.and_then(|weapon| PushingHits::new(weapon, model, time_in_air));
     hits.is_some_and(|hits| hits.hits.is_survivor(bot) && hits.moves(bot))
-}
-
-/// Tells whether a bot moves and never leaves the ground by itself. Without any pattern, it
-/// stands still.
-fn only_walks(bot: &Bot) -> bool {
-    !bot.patterns.is_empty() && time_in_air(bot) == 0.0
 }
 
 /// Tells whether a bot stays at its place in the air, where nothing would stop it. One that cannot
@@ -165,16 +163,25 @@ struct PushingHits<'a> {
     knockback: Knockback,
     /// All bots.
     kinds: &'a [BotKind],
+    /// Returns how much of its time a bot is in the air.
+    time_in_air: fn(&Bot) -> f64,
 }
 
 impl<'a> PushingHits<'a> {
     /// Takes a weapon and the bots of a scenario, if its hits push at all.
-    fn new(weapon: &'a Weapon, model: &'a Scenario) -> Option<Self> {
+    fn new(weapon: &'a Weapon, model: &'a Scenario, time_in_air: fn(&Bot) -> f64) -> Option<Self> {
         Some(Self {
             hits: Hits::new(weapon, model),
             knockback: weapon.knockback?,
             kinds: &model.bots.value.kinds,
+            time_in_air,
         })
+    }
+
+    /// Tells whether a bot moves and never leaves the ground by itself. Without any pattern, it
+    /// stands still.
+    fn only_walks(&self, bot: &Bot) -> bool {
+        !bot.patterns.is_empty() && (self.time_in_air)(bot) == 0.0
     }
 
     /// Returns the targets that a single hit does not kill.
@@ -210,8 +217,8 @@ impl<'a> PushingHits<'a> {
     fn speed(&self, bot: &Bot) -> Option<f64> {
         let level = self.knockback.level.mean();
         let [ground, air] = self.speeds(bot).map(|speed| speed + level);
-        let time_in_air = time_in_air(bot);
-        if only_walks(bot) || (time_in_air == 0.0 && ground == 0.0) {
+        let time_in_air = (self.time_in_air)(bot);
+        if self.only_walks(bot) || (time_in_air == 0.0 && ground == 0.0) {
             return Some(LIFTED * ground);
         }
         let is_kept = time_in_air >= NEARLY_ALWAYS || [ground, air] == [0.0; 2];
@@ -236,7 +243,7 @@ impl<'a> PushingHits<'a> {
 
     /// Tells whether hits in the game lift a bot off the ground that only walks.
     fn lift(&self, bot: &Bot) -> bool {
-        let is_target = self.hits.is_survivor(bot) && only_walks(bot);
+        let is_target = self.hits.is_survivor(bot) && self.only_walks(bot);
         let speed = self.shared_speed().and_then(|(speed, _)| speed);
         is_target && speed.is_some_and(|speed| speed != 0.0) && !self.would_drift()
     }

@@ -26,7 +26,7 @@ fn walls_are_there_for_bots_that_bounce() {
             }),
             ..Scenario::default()
         };
-        let pushes = Pushes::new(&model, Effort::Usual);
+        let pushes = Pushes::new(&model, Effort::Usual, |_| 0.0);
         let is_empty = pushes.obstacles.column(0.0, 0.0).is_empty();
         assert_eq!(is_empty, !bounces);
     }
