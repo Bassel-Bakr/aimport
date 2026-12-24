@@ -10,6 +10,7 @@ pub(crate) mod bots;
 pub(crate) mod characters;
 pub(crate) mod flights;
 pub(crate) mod leftovers;
+pub(crate) mod map;
 pub(crate) mod player;
 
 use crate::INFINITE_TIME;
@@ -18,7 +19,6 @@ use crate::file::kinds::{CHARACTER, WEAPON, pairs};
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
 use crate::flight::glides;
-use crate::map::read::Layout;
 use crate::movement::tilts;
 use crate::path::read as paths;
 use crate::reaction::read as reactions;
@@ -99,7 +99,7 @@ pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     };
     let mut scenario = source.read(file_name)?;
     let scale = source.top.number("MapScale").unwrap_or(1.0);
-    let layout = Layout::read(&document.map, scale);
+    let layout = map::read(&document.map, scale);
     let map = layout.convert(&source.top, &source.profiles, &scenario.bots.value);
     let paths = layout.paths(&source.top, &source.profiles, &scenario.bots.value);
     scenario.geometry = Some(map);

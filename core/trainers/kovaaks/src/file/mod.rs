@@ -1,6 +1,7 @@
 //! TODO: what file is.
 
 pub mod format;
+pub(crate) mod json;
 pub(crate) mod kinds;
 pub(crate) mod names;
 pub(crate) mod profiles;

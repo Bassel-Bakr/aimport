@@ -4,8 +4,9 @@
 #[cfg(test)]
 mod tests;
 
+use crate::file::json::LENGTH;
 use crate::map::json::VOLUME;
-use crate::map::meshes::{LENGTH, parts};
+use crate::map::meshes::parts;
 use crate::path::write as paths;
 use crate::zone::write as zones;
 use contracts::model::map::{Area, Map, Spawn, SpawnGroup};

@@ -1,7 +1,7 @@
 //! Tests for the pieces.
 
 use super::*;
-use crate::map::read::Layout;
+use crate::read::map as maps;
 use geometry::space::Point;
 
 /// A map with a cube, a volume for bots and a zone.
@@ -38,7 +38,7 @@ fn untouched_maps_stay_the_same() {
 #[test]
 fn items_are_where_they_are_read() {
     for map in maps() {
-        let layout = Layout::read(&map, 1.0);
+        let layout = maps::read(&map, 1.0);
         let items = Pieces::read(&map, 1.0).items();
         let of = |kind| items.iter().filter(move |item| item.kind == kind);
         let is_near = |one: Point, other: [f64; 3]| (one - other.into()).length() < 1e-6;
@@ -130,7 +130,7 @@ fn items_are_added() {
             assert!(away.length() < 1e-3, "{item:?}");
             assert!(!item.can_size || item.size.iter().all(|size| (size - 100.0).abs() < 1e-3));
         }
-        let layout = Layout::read(&new, 1.0);
+        let layout = maps::read(&new, 1.0);
         let teams: Vec<_> = layout.places.iter().map(|place| place.teams).collect();
         assert!(teams.ends_with(&[Teams(0b10), Teams(0b01)]), "{teams:?}");
     }

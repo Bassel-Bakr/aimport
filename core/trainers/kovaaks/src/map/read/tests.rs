@@ -3,6 +3,8 @@
 use super::*;
 use crate::Kovaaks;
 use crate::file::kinds::CHARACTER;
+use crate::map::json;
+use crate::read::map as maps;
 use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within};
 use contracts::model::Scenario;
 use contracts::trainer::{Trainer, find_nothing};
@@ -249,7 +251,7 @@ fn volumes_put_bodies_where_the_game_does() {
         let [pitch, yaw, roll] = row.point("pitch,yaw,roll of the volume").axes();
         let [location, scale] =
             ["place of the volume", "scale of the volume"].map(|key| row.text(key));
-        let layout = json::read(
+        let layout = maps::read_json(
             &format!(
                 r#"{{"objects":[{{"type":"gameObject","name":"SpawnVolume","location":"{location}",
                 "rotation":"{roll}, {pitch}, {yaw}","scale":"{scale}"}}]}}"#

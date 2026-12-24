@@ -1,20 +1,22 @@
-//! Reads the JSON maps of KovaaKs (docs/kovaaks-sce-format.md, section 5).
+//! Builds the objects of a JSON map: brushes, props, water and spawn points
+//! (docs/kovaaks-sce-format.md, section 5).
 
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
+use crate::common::waypoints::Path;
+use crate::file::json::{LENGTH, UNUSABLE, placement, property, vector};
 use crate::file::value::Value;
-use crate::map::meshes::{LENGTH, is_simplified, parts};
-use crate::map::read::{Layout, Path, Place};
+use crate::map::meshes::{is_simplified, parts};
+use crate::map::read::{Layout, Place};
 use crate::map::teams::Teams;
 use crate::map::{bodies, drawings, props};
-use contracts::model::map::{Area, Effect, Harm, Passage, Zone};
+use contracts::model::map::Area;
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Surface};
 use geometry::space::{Point, Rotation, bounds};
-use support::settings::parse_signed;
 
 /// Most corners of a convex body. Finding its sides takes too long if it has
 /// more, and real ones have at most eight.
@@ -22,9 +24,6 @@ pub(crate) const MOST_CORNERS: usize = 32;
 
 /// Reason for meshes with more corners than a convex body may have and no triangles.
 const TOO_MANY: &str = "its shape has too many corners";
-
-/// Reason for objects without a place or size.
-const UNUSABLE: &str = "it has no usable position, rotation or size";
 
 /// Reason for objects whose shape or effect is not known.
 pub(crate) const UNKNOWN: &str = "AimPort does not know what this object looks like or does";
@@ -38,108 +37,11 @@ const MARKER: &str = "it is only a mark, because the game has no such object";
 /// Reason for what moves characters in a map of another kind.
 pub(crate) const TRANSPORT: &str = "teleporters and jump pads are not converted yet";
 
-/// Reason for what should move characters to a place that the map does not have.
-const NO_TARGET: &str = "it does nothing, because the map does not have its target";
-
 /// Length in centimetres of a spawn volume in each direction.
 pub(crate) const VOLUME: f64 = 200.0;
 
 /// Half of the length in centimetres of the cube of water in each direction.
 pub(crate) const WATER: f64 = 100.0;
-
-/// Reads the objects of a map with this scale.
-pub(crate) fn read(text: &str, scale: f64) -> Layout {
-    let mut layout = Layout::default();
-    let Ok(map) = serde_json::from_str::<Value>(text) else {
-        layout.add_caveat("the map cannot be read, so nothing of it is kept");
-        return layout;
-    };
-    let common = Common::of(&map);
-    for object in map["objects"].items() {
-        let name = object["name"].as_str().unwrap_or("object without a name");
-        let result = match object["type"].as_str() {
-            Some("brush") => add_brush(object, name, scale, &mut layout),
-            Some("gameObject") if common.is_used(object) => Ok(()),
-            Some("gameObject") => add_game_object(object, name, &common, &mut layout),
-            Some("prop") => add_prop(object, name, &mut layout),
-            _ => Err(UNKNOWN),
-        };
-        if let Err(reason) = result {
-            let mesh = object["mesh"].as_str();
-            let mesh = mesh.map(|mesh| format!("{name} {mesh}"));
-            layout.leave_out(mesh.as_deref().unwrap_or(name), reason);
-        }
-    }
-    layout
-}
-
-/// What the objects of a map have to know about the whole map.
-struct Common<'a> {
-    /// Its waypoints with their names, to which other objects can move characters.
-    waypoints: BTreeMap<&'a str, Placement>,
-    /// The names of those that other objects use.
-    targets: BTreeSet<&'a str>,
-    /// Where the place of a zone is in it, as a share of its size from its middle. Maps before version
-    /// 1.0.0 have it in the middle, and newer ones in the first corner.
-    origin: f64,
-}
-
-impl<'a> Common<'a> {
-    /// Reads a map. The first waypoint with a name counts.
-    fn of(map: &'a Value<'a>) -> Self {
-        let version = map["version"].as_str().unwrap_or_default();
-        let is_old = version.starts_with("0.");
-        let mut common = Self {
-            waypoints: BTreeMap::new(),
-            targets: BTreeSet::new(),
-            origin: if is_old { 0.0 } else { -0.5 },
-        };
-        for object in map["objects"].items() {
-            if let Some(target) = property(object, "Target").as_str() {
-                common.targets.insert(target);
-            }
-            if let Some((name, place)) = waypoint(object).zip(placement(object)) {
-                common.waypoints.entry(name).or_insert(place);
-            }
-        }
-        common
-    }
-
-    /// Returns the target of an object.
-    fn target(&self, object: &Value) -> Result<&Placement, &'static str> {
-        let name = property(object, "Target").as_str().unwrap_or_default();
-        self.waypoints.get(name).ok_or(NO_TARGET)
-    }
-
-    /// Tells whether an object is a waypoint to which others move characters.
-    fn is_used(&self, object: &Value) -> bool {
-        waypoint(object).is_some_and(|name| self.targets.contains(name))
-    }
-
-    /// Builds the zone of an object.
-    fn zone(&self, object: &Value, effect: Effect) -> Result<Zone, &'static str> {
-        let Placement {
-            position,
-            rotation,
-            scale,
-        } = placement(object).ok_or(UNUSABLE)?;
-        let size = scale * LENGTH;
-        Ok(Zone {
-            position: position - rotation.apply(size * self.origin),
-            rotation,
-            size,
-            effect,
-        })
-    }
-}
-
-/// Returns the name of a waypoint.
-fn waypoint<'a>(object: &'a Value<'a>) -> Option<&'a str> {
-    let is_waypoint = object["name"].as_str() == Some("Waypoint");
-    is_waypoint
-        .then(|| property(object, "Name").as_str())
-        .flatten()
-}
 
 /// Tells whether an object for decoration stops something.
 fn stops_something(object: &Value) -> bool {
@@ -149,34 +51,8 @@ fn stops_something(object: &Value) -> bool {
         .any(|value| value.as_bool() == Some(true))
 }
 
-/// Returns the value of a property, or null if there is none.
-pub(crate) fn property<'a>(object: &'a Value, name: &str) -> &'a Value<'a> {
-    let mut properties = object["properties"].items().iter();
-    let property = properties.find(|property| property["name"].as_str() == Some(name));
-    property.map_or(&Value::Null, |property| &property["value"])
-}
-
-/// Reads three numbers such as `1.0, 2.0, 3.0`.
-pub(crate) fn vector(text: &Value) -> Option<Point> {
-    let mut numbers = text.as_str()?.split(',').map(parse_signed);
-    let mut next = || numbers.next().flatten();
-    Some(Point::new(next()?, next()?, next()?))
-}
-
-/// Reads where an object is. Its rotation has the roll first.
-pub(crate) fn placement(object: &Value) -> Option<Placement> {
-    let angles = vector(&object["rotation"])?;
-    let scale = vector(&object["scale"])?;
-    let is_usable = scale.axes().iter().all(|length| *length >= 0.0);
-    is_usable.then_some(Placement {
-        position: vector(&object["location"])?,
-        rotation: Rotation::from_degrees(angles.x, angles.y, angles.z),
-        scale,
-    })
-}
-
 /// Adds a brush in a map with this scale. Its name says what it stops.
-fn add_brush(
+pub(crate) fn add_brush(
     object: &Value,
     name: &str,
     scale: f64,
@@ -209,7 +85,11 @@ fn add_brush(
 }
 
 /// Adds a prop. What stops nothing is scenery, which can also be a part of a prop that stops something.
-fn add_prop(object: &Value, name: &str, layout: &mut Layout) -> Result<(), &'static str> {
+pub(crate) fn add_prop(
+    object: &Value,
+    name: &str,
+    layout: &mut Layout,
+) -> Result<(), &'static str> {
     let is_solid = stops_something(object);
     let unknown = if is_solid { UNKNOWN } else { DECORATION };
     let looks = props::parts(name).ok_or(unknown)?;
@@ -334,55 +214,13 @@ fn section_triangles(section: &Value, indices: &[usize]) -> Option<Vec<[usize; 3
     triangles.collect()
 }
 
-/// Reads how a zone hurts.
-fn harm(object: &Value) -> Result<Harm, &'static str> {
-    let number = |name| property(object, name).as_f64().unwrap_or_default();
-    let kills = property(object, "Kill").as_bool() == Some(true);
-    let damage = if kills {
-        f64::INFINITY
-    } else {
-        number("Damage")
-    };
-    let harm = Harm {
-        damage,
-        pause: number("Cooldown").max(0.0),
-        spares_player: property(object, "DoNotKillPlayer").as_bool() == Some(true),
-    };
-    (damage > 0.0)
-        .then_some(harm)
-        .ok_or("it does nothing, because it has no damage")
-}
-
-/// Reads what a zone does, or nothing if an object is no zone.
-fn effect(object: &Value, name: &str, common: &Common) -> Result<Option<Effect>, &'static str> {
-    Ok(Some(match name {
-        "Hurt" => Effect::Hurt(harm(object)?),
-        "Teleporter" => {
-            let target = common.target(object)?;
-            let delay = property(object, "TeleportDelay").as_f64();
-            Effect::Move(Passage {
-                place: target.position,
-                rise: 1.0,
-                rotation: target.rotation,
-                delay: delay.unwrap_or_default().max(0.0),
-            })
-        }
-        "JumpPad" => Effect::Throw(common.target(object)?.position),
-        _ => return Ok(None),
-    }))
-}
-
-/// Adds an object that does something: a spawn point or a zone.
-fn add_game_object(
+/// Adds an object that does something but is no zone, such as a spawn point with this path.
+pub(crate) fn add_game_object(
     object: &Value,
     name: &str,
-    common: &Common,
+    path: Option<Path>,
     layout: &mut Layout,
 ) -> Result<(), &'static str> {
-    if let Some(effect) = effect(object, name, common)? {
-        layout.zones.push(common.zone(object, effect)?);
-        return Ok(());
-    }
     let (size, is_turned) = match name {
         "SpawnPoint" => (0.0, false),
         "SpawnVolume" => (VOLUME, true),
@@ -413,26 +251,7 @@ fn add_game_object(
         },
         teams: Teams(u32::try_from(teams).unwrap_or_default()),
         characters: names.unwrap_or_default().to_owned(),
-        path: path(object, common),
+        path,
     });
     Ok(())
-}
-
-/// Reads the path of a spawn point, if it has one whose waypoints are all there.
-fn path(object: &Value, common: &Common) -> Option<Path> {
-    let names = property(object, "Path").as_str().unwrap_or_default();
-    let names = names
-        .split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty());
-    let points: Option<Vec<_>> = names
-        .map(|name| common.waypoints.get(name).map(|place| place.position))
-        .collect();
-    let points = points.filter(|points| !points.is_empty())?;
-    Some(Path {
-        points,
-        looping: property(object, "LoopingPath")
-            .as_bool()
-            .unwrap_or_default(),
-    })
 }

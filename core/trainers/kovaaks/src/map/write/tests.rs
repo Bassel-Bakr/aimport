@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::file::format;
-use crate::map::read::Layout;
+use crate::read::map as maps;
 
 /// Writes a map without bots, and returns it with the number of reasons.
 fn write_map(map: &Map) -> (String, usize) {
@@ -53,7 +53,7 @@ fn shapes_are_kept() {
         };
         let text = write_map(&map).0;
         let read = Map {
-            solids: Layout::read(&format::Map::Json(text.into()), 1.0).solids,
+            solids: maps::read(&format::Map::Json(text.into()), 1.0).solids,
             ..Map::default()
         };
         let [before, after] = [&map, &read].map(Obstacles::of);
@@ -114,6 +114,6 @@ fn empty_maps_are_completed() {
         assert!(text.contains(part), "{part}");
     }
     assert!(!text.replace("\r\n", "").contains(['\r', '\n']));
-    let layout = Layout::read(&format::Map::Json(text.into()), 1.0);
+    let layout = maps::read(&format::Map::Json(text.into()), 1.0);
     assert_eq!(layout.solids.len(), 1);
 }

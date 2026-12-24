@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::map::meshes::LENGTH;
+use crate::file::json::LENGTH;
 use crate::map::write::{Frame, vector};
 use contracts::model::map::{Effect, GRAVITY, Harm, Launch, Passage, Zone};
 use geometry::space::{Point, Rotation};

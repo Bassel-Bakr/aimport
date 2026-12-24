@@ -1,8 +1,9 @@
 //! Changes the objects of a JSON map.
 
+use crate::file::json::{LENGTH, placement, property, vector};
 use crate::file::value::Value;
-use crate::map::json::{MOST_CORNERS, VOLUME, WATER, placement, property, vector};
-use crate::map::meshes::{LENGTH, parts};
+use crate::map::json::{MOST_CORNERS, VOLUME, WATER};
+use crate::map::meshes::parts;
 use crate::map::pieces::{Shown, span};
 use crate::map::props;
 use crate::map::write::{new_brush, new_spawn};

@@ -10,9 +10,11 @@
 //! goes round along more waypoints stays a path of the spawn group, along the places where the bot
 //! goes as it steers, and the bot does nothing else.
 
+use crate::common::waypoints::{Path, Waypoints};
+use crate::file::json::property;
 use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
-use crate::map::read::Path;
+use crate::file::value::Value;
 use crate::path::steering::{FULL, Facing, Steering, round_length};
 use contracts::model::map::{Map, Path as Route};
 use contracts::model::profiles::{
@@ -96,6 +98,25 @@ struct Follows {
     at_player: bool,
     /// Turn rate toward the waypoint of its first pattern, in degrees a second.
     turn_rate: f64,
+}
+
+/// Reads the path of a spawn point, if it has one whose waypoints are all there.
+pub(crate) fn read(object: &Value, waypoints: &Waypoints) -> Option<Path> {
+    let names = property(object, "Path").as_str().unwrap_or_default();
+    let names = names
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
+    let points: Option<Vec<_>> = names
+        .map(|name| waypoints.places.get(name).map(|place| place.position))
+        .collect();
+    let points = points.filter(|points| !points.is_empty())?;
+    Some(Path {
+        points,
+        looping: property(object, "LoopingPath")
+            .as_bool()
+            .unwrap_or_default(),
+    })
 }
 
 /// Lets the bots of each spawn group follow its path, if they do, and moves their spawn point to where

@@ -14,9 +14,6 @@ use geometry::mesh::{Axis, Part};
 use geometry::solid::Shape;
 use geometry::space::Point;
 
-/// Length in centimetres of most meshes, which the parts are measured in.
-pub(crate) const LENGTH: f64 = 100.0;
-
 /// Number of steps of every staircase.
 const STEPS: u32 = 6;
 

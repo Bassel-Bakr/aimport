@@ -10,10 +10,9 @@ mod tests;
 use std::collections::BTreeMap;
 
 use crate::common::step::Step;
-use crate::file::format;
+use crate::common::waypoints::Path;
 use crate::file::profiles::Profiles;
 use crate::map::teams::{Teams, bot_teams};
-use crate::map::{json, reflex};
 use contracts::model::map::{Area, Effect, Map, Passage, Spawn, SpawnGroup, Zone};
 use contracts::model::{Bots, Sourced};
 use contracts::report::Report;
@@ -73,15 +72,6 @@ pub(crate) struct Place {
     pub(crate) characters: String,
     /// The way along waypoints that bots from here follow if their movement patterns say so.
     pub(crate) path: Option<Path>,
-}
-
-/// A way along waypoints.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Path {
-    /// Where the waypoints are, in their order.
-    pub points: Vec<Point>,
-    /// Whether the bots go back to the first waypoint after the last one, again and again.
-    pub looping: bool,
 }
 
 /// What decides where a bot appears.
@@ -148,14 +138,6 @@ fn bot_places(groups: &[SpawnGroup]) -> Vec<Point> {
 }
 
 impl Layout {
-    /// Reads a map with this scale. One that cannot be read is empty.
-    pub fn read(map: &format::Map, scale: f64) -> Self {
-        match map {
-            format::Map::Json(text) => json::read(text, scale),
-            format::Map::Reflex(text) => reflex::read(text),
-        }
-    }
-
     /// Notes that an object is left out.
     pub(crate) fn leave_out(&mut self, name: &str, reason: &'static str) {
         *self.left_out.entry((shorten(name), reason)).or_default() += 1;
