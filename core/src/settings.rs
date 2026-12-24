@@ -6,11 +6,10 @@ use std::error::Error;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-use serde::Deserialize;
-
 use crate::model::Sourced;
 use crate::model::profiles::Range;
 use crate::report::Report;
+use serde::Deserialize;
 
 /// Longest part of a value that a report shows.
 const SHOWN_CHARACTERS: usize = 60;

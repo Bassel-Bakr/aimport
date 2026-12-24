@@ -4,11 +4,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aimport_core::desk::Fresh;
-use aimport_core::games::Game;
-use serde::Serialize;
-
 use super::steam::Steam;
+use aimport_core::contracts::trainer::Trainer;
+use aimport_core::desk::Fresh;
+use serde::Serialize;
 
 /// The folder in the home folder of the user for files that were replaced.
 const BACKUP: &str = "aimport-backup";
@@ -32,7 +31,7 @@ impl Outcome {
 }
 
 /// Returns the folder for new scenarios of a game.
-pub fn scenario_folder(steam: &Steam, game: &dyn Game) -> PathBuf {
+pub fn scenario_folder(steam: &Steam, game: &dyn Trainer) -> PathBuf {
     let folders = game.scenario_folders();
     steam
         .of(game)

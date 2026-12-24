@@ -3,14 +3,13 @@
 
 use std::error::Error;
 
-use super::{FindFile, Game, Playing, Search};
+use crate::contracts::draft::{Draft, Order};
+use crate::contracts::scene::Show;
+use crate::contracts::trainer::{FindFile, Playing, Search, Trainer};
 use crate::contracts::{Effort, NewScenario};
-use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::problem::{Location, Problem};
 use crate::report::Report;
-use crate::scene::Show;
-
 use format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
 use schema::{CLASSES, Class, SCENARIO};
 
@@ -53,7 +52,7 @@ const NO_DEBT: &str = "Aimbeast never lets the score fall below zero";
 /// The game Aimbeast.
 pub struct Aimbeast;
 
-impl Game for Aimbeast {
+impl Trainer for Aimbeast {
     /// Returns the name of the game.
     fn name(&self) -> &'static str {
         "Aimbeast"

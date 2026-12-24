@@ -1,7 +1,8 @@
 //! The files that somebody has opened.
 
+use aimport_core::contracts::trainer::{FileName, FindFile, Trainer, extensions};
+use aimport_core::convert::{TRAINERS, find};
 use aimport_core::desk::{FindInstalled, Old};
-use aimport_core::games::{self, FileName, FindFile, GAMES, Game};
 use serde::Serialize;
 
 /// A file that somebody has opened.
@@ -34,8 +35,8 @@ impl Shelf {
     /// Adds a file, unless it is damaged or no game has such files. It takes the place of one with the same name.
     pub fn open(&mut self, name: &str, content: &[u8]) -> Result<(), String> {
         let (_, extension) = split(name);
-        let game = games::find(extension).ok_or_else(|| {
-            let known = GAMES.iter().flat_map(|game| games::extensions(*game));
+        let game = find(extension).ok_or_else(|| {
+            let known = TRAINERS.iter().flat_map(|game| extensions(*game));
             let known: Vec<_> = known.map(|it| format!(".{it}")).collect();
             format!("{name}: only {} files can be opened", known.join(", "))
         })?;
@@ -99,9 +100,9 @@ impl Shelf {
 }
 
 /// Returns the name and the game of a file if it is a scenario.
-fn scenario(file: &Opened) -> Option<(&str, &'static dyn Game)> {
+fn scenario(file: &Opened) -> Option<(&str, &'static dyn Trainer)> {
     let (name, extension) = split(&file.name);
-    let mut games = GAMES.iter().copied();
+    let mut games = TRAINERS.iter().copied();
     let game = games.find(|game| game.extension().eq_ignore_ascii_case(extension))?;
     Some((name, game))
 }

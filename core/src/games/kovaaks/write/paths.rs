@@ -4,11 +4,10 @@
 //! A point that lies within 2 cm of the straight line between the points that are kept is left out.
 //! So only bends get waypoints.
 
-use serde_json::{Value, json};
-
 use super::zones;
 use crate::model::map::Path;
 use crate::model::space::{Point, Rotation, thin};
+use serde_json::{Value, json};
 
 /// Distance in centimetres from the line between two kept points within which a point is left out.
 const TOLERANCE: f64 = 2.0;

@@ -1,9 +1,6 @@
 //! Writes the map of a scenario as a JSON object (docs/kovaaks-sce-format.md,
 //! section 5). The scale of the new map is 1, so one unit is 1 cm.
 
-use crate::obstacles::Obstacles;
-use serde_json::{Value, json};
-
 use super::{paths, zones};
 use crate::games::kovaaks::map::json::VOLUME;
 use crate::games::kovaaks::map::meshes::{LENGTH, parts};
@@ -12,6 +9,8 @@ use crate::model::mesh::{Part, Placement};
 use crate::model::profiles::Character;
 use crate::model::solid::{Shape, Solid, Surface};
 use crate::model::space::{Point, Rotation, hull};
+use crate::obstacles::Obstacles;
+use serde_json::{Value, json};
 
 /// Meshes that a solid may become, with the surface of each of their sides: the
 /// first letters of wall, ground, ceiling and ramp.

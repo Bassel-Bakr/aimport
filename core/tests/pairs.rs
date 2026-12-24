@@ -4,8 +4,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use aimport_core::contracts::trainer::{Trainer, extensions, find_nothing};
 use aimport_core::contracts::{Effort, NewScenario};
-use aimport_core::games::{GAMES, Game, extensions, find, find_nothing};
+use aimport_core::convert::{TRAINERS, find};
 use aimport_core::model::profiles::Range;
 use aimport_core::model::{Bots, Points, Scenario, Sourced};
 use aimport_core::report::Report;
@@ -124,7 +125,7 @@ const CHANGES: &[(&str, Change)] = &[
 ];
 
 /// Writes a scenario as files of a game.
-fn write(game: &dyn Game, scenario: &Scenario) -> NewScenario {
+fn write(game: &dyn Trainer, scenario: &Scenario) -> NewScenario {
     let new = game.write(scenario, Effort::Quick, &mut Report::default());
     new.expect("the scenario can be written")
 }
@@ -135,9 +136,9 @@ fn is_name(found: &str, name: &str) -> bool {
 }
 
 /// Calls a check with every two games, and with each game twice.
-fn for_every_pair(check: impl Fn(&dyn Game, &dyn Game, &str)) {
-    for source in GAMES {
-        for target in GAMES {
+fn for_every_pair(check: impl Fn(&dyn Trainer, &dyn Trainer, &str)) {
+    for source in TRAINERS {
+        for target in TRAINERS {
             let pair = format!("{} to {}", source.name(), target.name());
             check(*source, *target, &pair);
         }
@@ -194,7 +195,7 @@ fn every_rule_is_kept_or_reported() {
 /// Damaged files are errors for every game.
 #[test]
 fn damaged_files_are_errors() {
-    for game in GAMES {
+    for game in TRAINERS {
         let file = write(*game, &basic()).content;
         for length in [0, 1, file.len() / 2, file.len() - 1] {
             let name = game.name();
@@ -217,7 +218,7 @@ fn damaged_files_are_errors() {
 /// A scenario is not valid as another kind of file of its game.
 #[test]
 fn scenarios_are_no_parts() {
-    for game in GAMES {
+    for game in TRAINERS {
         let file = write(*game, &basic()).content;
         assert!(game.check(&file, game.extension()).is_ok());
         for part in game.part_extensions() {
@@ -229,7 +230,7 @@ fn scenarios_are_no_parts() {
 /// Every game has its own extensions, which may be in any case.
 #[test]
 fn games_are_found_by_extension() {
-    for game in GAMES {
+    for game in TRAINERS {
         for extension in extensions(*game) {
             let found = find(&extension.to_uppercase()).expect("the game is found");
             assert_eq!(found.name(), game.name());
@@ -254,12 +255,12 @@ fn files(path: &Path) -> Vec<PathBuf> {
 #[test]
 fn games_do_not_know_each_other() {
     let games = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/games");
-    for game in GAMES {
+    for game in TRAINERS {
         let folder = games.join(game.name().to_lowercase());
         for path in files(&folder) {
             let code = fs::read_to_string(&path).expect("the code is readable");
             let code = code.to_lowercase();
-            for other in GAMES.iter().filter(|other| other.name() != game.name()) {
+            for other in TRAINERS.iter().filter(|other| other.name() != game.name()) {
                 let name = other.name().to_lowercase();
                 assert!(!code.contains(&name), "{} names {name}", path.display());
             }

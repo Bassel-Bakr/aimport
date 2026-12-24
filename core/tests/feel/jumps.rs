@@ -2,15 +2,14 @@
 //! a bot keeps its patterns, and takes the numbers as the files have them, so it does not depend on
 //! how the converter chooses them.
 
+use crate::{common, parse_save};
 use aimport_core::contracts::Effort;
-use aimport_core::convert::convert;
+use aimport_core::contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
+use aimport_core::convert::{convert, find};
 use aimport_core::games::aimbeast::format::{SaveObject, Value};
 use aimport_core::games::aimbeast::schema::{BOT, Class, MOVEMENT};
-use aimport_core::games::{FileName, FindFile, Game, find, find_nothing};
 use aimport_core::model::Scenario;
 use aimport_core::model::profiles::{Bot, Held, Jumps, Range};
-
-use crate::{common, parse_save};
 
 /// How many times a bot takes a pattern until its jumps are counted.
 const STAYS: usize = 20_000;
@@ -380,7 +379,7 @@ fn short_patterns_have_as_many_jumps() {
         );
         let (new, _) = new.expect("the scenario is valid");
         let files = common::find_in(&new);
-        let read = |game: &dyn Game, file, files| {
+        let read = |game: &dyn Trainer, file, files| {
             let scenario = game.read(file, "Jumps", files);
             scenario.expect("the scenario is valid").0
         };

@@ -7,9 +7,9 @@
 
 use super::{NamedValue, PAUSES, back_factor, number, speed_ahead};
 use crate::contracts::Effort;
+use crate::contracts::trainer::Search;
 use crate::distances::crossing::{Crossing, Sweep};
 use crate::distances::{Body, Course, Keeper, Tape};
-use crate::games::Search;
 use crate::games::aimbeast::format::Value;
 use crate::heights::memory::Memory;
 use crate::heights::search::{Genes, Size, search};
@@ -289,9 +289,9 @@ mod tests {
     use crate::contracts::Effort;
     use crate::distances::crossing::{Crossing, Sweep};
     use crate::distances::{Body, Course, Keeper, Rule, Way};
-    use crate::games::recorded::{Finding, Table};
     use crate::heights::dice::Dice;
     use crate::model::profiles::{Range, Swing};
+    use crate::recorded::{Finding, Table};
 
     /// Seconds between two looks at the distance in the recorded table.
     const STEP: f64 = 0.01;

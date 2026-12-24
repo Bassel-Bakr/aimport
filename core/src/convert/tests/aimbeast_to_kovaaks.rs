@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::contracts::Effort;
+use crate::contracts::trainer::{FindFile, find_nothing};
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{
     Container, FString, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
@@ -9,7 +10,6 @@ use crate::games::aimbeast::format::{
 use crate::games::aimbeast::schema::{Class, SCENARIO};
 use crate::games::kovaaks::Kovaaks;
 use crate::games::kovaaks::format::{Document, Line};
-use crate::games::{FindFile, find_nothing};
 
 /// A record's name and value.
 pub(super) type Named = (&'static str, Value);

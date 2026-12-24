@@ -3,11 +3,11 @@
 
 use super::*;
 use crate::contracts::Effort;
+use crate::contracts::trainer::{FileName, Trainer, find_nothing};
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, Value};
 use crate::games::aimbeast::schema::CLASSES;
 use crate::games::kovaaks::Kovaaks;
-use crate::games::{FileName, Game, find_nothing};
 use crate::model::Scenario;
 use crate::model::profiles::{Change, Held, Range};
 use crate::obstacles::Obstacles;

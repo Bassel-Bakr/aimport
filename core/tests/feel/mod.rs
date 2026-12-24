@@ -4,14 +4,13 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use aimport_core::games::FindFile;
+use crate::{drift, starts};
+use aimport_core::contracts::trainer::FindFile;
 use aimport_core::model::map::{Area, Map};
 use aimport_core::model::profiles::{Bot, Pattern};
 use aimport_core::model::space::Point;
 use aimport_core::model::{BotKind, Scenario};
 use aimport_core::report::Report;
-
-use crate::{drift, starts};
 
 mod jumps;
 

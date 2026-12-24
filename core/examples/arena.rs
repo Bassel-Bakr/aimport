@@ -1,7 +1,8 @@
 //! Times the second conversion of everything, with the allocator of Windows and with an arena that starts over for each scenario.
 use aimport_core::contracts::Effort;
+use aimport_core::contracts::trainer::FileName;
 use aimport_core::convert::convert;
-use aimport_core::games::{FileName, find};
+use aimport_core::convert::find;
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,

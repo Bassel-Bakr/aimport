@@ -6,8 +6,7 @@
 
 pub mod crossing;
 
-use std::array;
-use std::ops;
+use std::{array, ops};
 
 use crate::heights::dice::Dice;
 use crate::heights::look::{Counts, Look, Scales};

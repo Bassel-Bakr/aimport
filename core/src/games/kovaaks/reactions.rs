@@ -80,8 +80,8 @@ pub(super) fn settle_followers(scenario: &mut Scenario) {
 #[cfg(test)]
 mod tests {
     use super::{FOLLOWS, RETURNS};
+    use crate::contracts::trainer::{Trainer, find_nothing};
     use crate::games::kovaaks::Kovaaks;
-    use crate::games::{Game, find_nothing};
     use crate::model::Sourced;
     use crate::model::profiles::{Bot, Change};
 

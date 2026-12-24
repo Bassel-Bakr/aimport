@@ -11,11 +11,10 @@ use std::fmt;
 use std::io::{self, Read};
 use std::num::NonZeroUsize;
 
-use flate2::bufread::ZlibDecoder;
-use flate2::{Compress, Compression, FlushCompress, Status};
-
 use super::schema::{Class, Kind, SCENARIO};
 use crate::problem::{Location, Problem};
+use flate2::bufread::ZlibDecoder;
+use flate2::{Compress, Compression, FlushCompress, Status};
 
 /// First eight bytes of every container record, read as a little-endian number.
 const MAGIC: u64 = 0x9E2A_83C1;

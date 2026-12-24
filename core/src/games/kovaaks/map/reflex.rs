@@ -7,7 +7,6 @@ use crate::model::map::Area;
 use crate::model::mesh::{Part, Placement};
 use crate::model::solid::Surface;
 use crate::model::space::{Point, Rotation};
-use crate::obstacles::Obstacles;
 use crate::settings::parse_signed;
 
 /// Reason for objects that nobody sees themselves.
@@ -231,6 +230,7 @@ impl Entity {
 mod tests {
     use super::*;
     use crate::model::map::Map;
+    use crate::obstacles::Obstacles;
 
     /// A clipped ramp, which rises to the right. It is 100 wide, 50 high and 300
     /// long.

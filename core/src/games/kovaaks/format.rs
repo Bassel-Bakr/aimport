@@ -8,10 +8,9 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fmt;
 
-use serde_json::value::RawValue;
-
 use crate::problem::{Location, Problem};
 use crate::settings::Key;
+use serde_json::value::RawValue;
 
 /// Byte order mark of a UTF-8 file.
 const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";

@@ -1,14 +1,10 @@
 //! Reads the JSON maps of KovaaKs (docs/kovaaks-sce-format.md, section 5).
 
-use crate::obstacles::Obstacles;
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::bodies;
-use super::drawings;
 use super::meshes::{LENGTH, is_simplified, parts};
-use super::props;
 use super::value::Value;
-use super::{Layout, Path, Place, Teams};
+use super::{Layout, Path, Place, Teams, bodies, drawings, props};
 use crate::model::map::{Area, Effect, Harm, Passage, Zone};
 use crate::model::mesh::{Part, Placement};
 use crate::model::solid::{Shape, Surface};
@@ -442,6 +438,7 @@ mod tests {
     use super::*;
     use crate::games::kovaaks::recorded::{Table, compare_equal};
     use crate::model::map::Map;
+    use crate::obstacles::Obstacles;
 
     /// Reads a map with one object, which has these fields.
     fn read_object(fields: &str) -> Layout {

@@ -12,13 +12,13 @@ use super::format::Value;
 use super::parts::{NamedValue, encode, number, scenario_text, text};
 use super::presets::{BOT_RECORDS, Preset};
 use super::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
+use crate::contracts::trainer::FileName;
 use crate::contracts::{Effort, Part};
-use crate::games::FileName;
 use crate::model::profiles::{Bot, Movement, Player, Range, Weapon};
 use crate::model::{BotKind, Bots, Scenario, Sourced};
 use crate::report::Report;
 
-pub(super) use crate::games::recorded::{
+pub(super) use crate::recorded::{
     Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn,
 };
 

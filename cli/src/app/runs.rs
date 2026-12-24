@@ -5,9 +5,8 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-use aimport_core::session::{Later, Moment, Start, Talk, Turn};
-
 use super::server::Request;
+use aimport_core::contracts::run::{Later, Moment, Start, Talk, Turn};
 
 /// What the page hears if its run is not there any more.
 const OVER: &str = "this run is over";

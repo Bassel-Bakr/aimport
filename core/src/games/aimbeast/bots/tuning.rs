@@ -9,7 +9,7 @@ use std::mem;
 use std::ops::Range;
 
 use crate::contracts::Effort;
-use crate::games::Search;
+use crate::contracts::trainer::Search;
 use crate::games::aimbeast::format::Value;
 use crate::games::aimbeast::movement::{GRAVITY, Rhythm};
 use crate::games::aimbeast::parts::{NamedValue, number};

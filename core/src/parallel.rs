@@ -3,11 +3,10 @@
 //! Work may share out parts of itself again. All of it together never uses more threads than there
 //! are cores for, and a core whose work is done helps with what others share out from then on.
 
-use std::iter;
 use std::num::NonZero;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, OnceLock};
-use std::thread;
+use std::{iter, thread};
 
 /// Number of cores that are left free for others.
 const FREE_CORES: usize = 2;

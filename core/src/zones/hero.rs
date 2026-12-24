@@ -146,7 +146,7 @@ impl<'a> Hero<'a> {
 mod tests {
     use super::*;
     use crate::model::map::{Effect, Harm};
-    use crate::zones::tests::{map, runner};
+    use crate::samples::{map, runner};
 
     /// Lets a player hold the same keys for some seconds, and returns the player.
     fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {

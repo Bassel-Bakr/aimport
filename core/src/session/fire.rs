@@ -1,7 +1,6 @@
 //! Bots that shoot at the player (docs/porting-followup.md, C-056).
 
-use serde::Serialize;
-
+use crate::contracts::run::Shot;
 use crate::distances::{FRAME, draw};
 use crate::heights::dice::Dice;
 use crate::model::profiles::{Gun, Weapon};
@@ -16,15 +15,6 @@ const USUAL: f64 = 0.35;
 
 /// How far in centimetres a miss is off along each axis.
 const MISS: [f64; 2] = [150.0, 300.0];
-
-/// A shot of a bot, as a line.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct Shot {
-    /// Where it began.
-    pub from: [f32; 3],
-    /// Where it led.
-    pub to: [f32; 3],
-}
 
 /// A bot that may shoot.
 #[derive(Debug, Clone, Copy)]

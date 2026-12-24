@@ -2,17 +2,17 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::contracts::{NewScenario, Part};
-use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagValue, Value};
-use aimport_core::games::aimbeast::schema::{BOT, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
-use aimport_core::games::{find, find_nothing};
-
 use super::habits::{Habit, Stage};
 use super::known::{Known, Limits};
 use super::space::{Turn, add};
 use super::world::Place;
 use super::{Outcome, rules};
 use crate::common;
+use aimport_core::contracts::trainer::find_nothing;
+use aimport_core::contracts::{NewScenario, Part};
+use aimport_core::convert::find;
+use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagValue, Value};
+use aimport_core::games::aimbeast::schema::{BOT, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
 
 /// Height in centimetres by which the player once started too high.
 const TOO_HIGH: f32 = 170.0;

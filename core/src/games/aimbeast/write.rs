@@ -8,15 +8,12 @@
 use std::error::Error;
 
 use super::bots::{self, NewBots};
-use super::characters;
 use super::format::{FString, StructArray, Tag, TagValue, Value};
-use super::hops;
 use super::map::{self, MARKER, NewMap};
 use super::parts::{NamedValue, Parts, encode, number, scenario_text, text};
 use super::schema::SCENARIO;
 use super::systems::System;
-use super::tracks;
-use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS};
+use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, hops, tracks};
 use crate::contracts::{Effort, NewScenario};
 use crate::model::profiles::{Bot, Range};
 use crate::model::{Multipliers, Points, Scenario as Model, Sourced};

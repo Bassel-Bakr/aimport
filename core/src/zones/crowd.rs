@@ -49,8 +49,8 @@ impl Blocker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::samples::runner;
     use crate::walking::distance;
-    use crate::zones::tests::runner;
 
     /// Returns how far a ball with a radius of 50 cm can get to the one at the origin along the x axis, from a height.
     fn reach(height: f64) -> Option<f64> {

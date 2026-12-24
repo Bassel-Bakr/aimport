@@ -4,10 +4,9 @@
 //! The runs are played like those of the app, with every floor, ledge and first direction of the map. That takes
 //! longer than the runs in `walls.rs`, so it is only for a few choices.
 
-use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::ops;
 use std::sync::Arc;
+use std::{fmt, ops};
 
 use crate::distances::FRAME;
 use crate::distances::crossing::Sweep;
@@ -231,7 +230,7 @@ mod tests {
     use crate::model::map::{Area, SpawnGroup};
     use crate::model::profiles::{Push, Range};
     use crate::model::space::Point;
-    use crate::zones::tests::{map, runner};
+    use crate::samples::{map, runner};
 
     /// Returns a bot that moves to each side for some time.
     fn bot(time: f64) -> Bot {

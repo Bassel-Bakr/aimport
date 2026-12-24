@@ -3,15 +3,15 @@
 //! The app on a computer and the one in a browser share this. They only differ in where files come from, and
 //! where new ones go.
 
-use serde::{Deserialize, Serialize};
-
+use crate::contracts::draft::{Change, Order, Sheet};
+use crate::contracts::run::Talk;
+use crate::contracts::scene::{Scene, Show, Wish};
+use crate::contracts::trainer::{FileName, FindFile, Trainer};
 use crate::contracts::{Effort, NewScenario};
-use crate::convert::Conversion;
-use crate::draft::{Change, Order, Sheet};
-use crate::games::{FileName, FindFile, GAMES, Game};
+use crate::convert::{Conversion, TRAINERS};
 use crate::report::Report;
-use crate::scene::{Scene, Show, Wish};
-use crate::session::{Talk, finish};
+use crate::session::finish;
+use serde::{Deserialize, Serialize};
 
 /// Shortest and longest time in seconds for which a scenario is played.
 const TIMES: [f64; 2] = [1.0, 120.0];
@@ -23,12 +23,12 @@ const SHORTEST_LIFE: f64 = 0.05;
 const LONGEST: usize = 100;
 
 /// Finds a file of a game that a new scenario names, but that is not one of its own.
-pub type FindInstalled<'a> = &'a dyn Fn(&'static dyn Game, &FileName) -> Option<Vec<u8>>;
+pub type FindInstalled<'a> = &'a dyn Fn(&'static dyn Trainer, &FileName) -> Option<Vec<u8>>;
 
 /// A scenario whose files are somewhere else.
 pub struct Old<'a> {
     /// Its game.
-    pub game: &'static dyn Game,
+    pub game: &'static dyn Trainer,
     /// Its name.
     pub name: &'a str,
     /// The content of its file.
@@ -42,7 +42,7 @@ pub struct Old<'a> {
 /// A scenario that is only in memory.
 pub struct Fresh {
     /// Its game.
-    pub game: &'static dyn Game,
+    pub game: &'static dyn Trainer,
     /// Its name.
     pub name: String,
     /// Its files.
@@ -123,7 +123,7 @@ impl Old<'_> {
     /// Converts it for the other game.
     pub fn convert(&self) -> Result<Converted, String> {
         let source = self.game;
-        let mut games = GAMES.iter().copied();
+        let mut games = TRAINERS.iter().copied();
         let target = games.find(|game| game.extension() != source.extension());
         let target = target.ok_or("there is no other game")?;
         let describe = |error: Box<dyn std::error::Error>| error.to_string();

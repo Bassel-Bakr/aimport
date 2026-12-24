@@ -6,8 +6,9 @@
 //! right, left or back, by the angle of its waypoint from where it faces, and the key adds its
 //! acceleration to its speed.
 
-use crate::model::space::Point;
 use std::f64::consts::PI;
+
+use crate::model::space::Point;
 
 /// Time of a frame in seconds.
 const FRAME: f64 = 1.0 / 240.0;

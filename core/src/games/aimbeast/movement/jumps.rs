@@ -16,10 +16,9 @@
 //!
 //! If the jumps also stand for pushes up, [`boosts`] says when they come.
 
-use super::boosts;
 use super::events::NewEvent;
 use super::read::{Event, take, uses};
-use super::{GRAVITY, SHORTEST_JUMP};
+use super::{GRAVITY, SHORTEST_JUMP, boosts};
 use crate::games::aimbeast::drag::Steering;
 use crate::games::aimbeast::files::{Losses, Profile};
 use crate::games::aimbeast::format::Value;

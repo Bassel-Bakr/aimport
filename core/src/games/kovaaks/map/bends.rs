@@ -1,7 +1,6 @@
 //! The shapes of the meshes of brushes that go around a corner: bent pipes, bent trims and the spiral
 //! staircase. They are measured like the other meshes (docs/porting-followup.md, C-060).
 
-use crate::obstacles::Obstacles;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use crate::model::mesh::{Axis, Part};
@@ -130,6 +129,7 @@ mod tests {
     use crate::model::mesh::Placement;
     use crate::model::solid::Surface;
     use crate::model::space::{Point, Rotation};
+    use crate::obstacles::Obstacles;
 
     /// Returns the heights between which a mesh with a length of 100 is at a place, as shares of it.
     fn heights(mesh: &str, x: f64, y: f64) -> Vec<[f64; 2]> {

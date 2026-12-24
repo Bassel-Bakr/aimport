@@ -6,9 +6,10 @@ use super::format::{Container, FString, SaveObject, Value};
 use super::map::items::Items;
 use super::parse;
 use super::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
+use crate::contracts::draft::{Change, Draft, Group, Order, Sheet};
+use crate::contracts::trainer::{FileName, FindFile};
 use crate::contracts::{NewScenario, Part};
-use crate::draft::{Change, Draft, Field, Group, Order, Sheet, Usual, choice, sort, usual};
-use crate::games::{FileName, FindFile};
+use crate::draft::{Usual, choice, setting, sort, usual};
 
 mod lists;
 
@@ -223,7 +224,7 @@ impl Stored {
         };
         let fields = self.object.records.iter().filter_map(|record| {
             let (kind, value) = lists::describe(&record.value)?;
-            Some(Field::new(&record.name.to_string(), value, kind, usual))
+            Some(setting(&record.name.to_string(), value, kind, usual))
         });
         let mut fields: Vec<_> = fields.filter(|field| field.key != VERSION).collect();
         sort(&mut fields, usual);

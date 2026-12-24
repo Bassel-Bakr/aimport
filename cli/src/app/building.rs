@@ -2,12 +2,11 @@
 
 use std::sync::{Arc, PoisonError};
 
-use aimport_core::desk::Plan;
-
 use super::App;
 use super::catalog::Found;
 use super::install::{self, Outcome};
 use super::server::Request;
+use aimport_core::desk::Plan;
 
 impl App {
     /// Puts a copy into the folders of its game, and its conversion into those of the other one if the page wants
@@ -81,12 +80,12 @@ mod tests {
     /// Builds an app with a folder that has one scenario.
     fn app(name: &str) -> App {
         let folder = folder(name);
-        for game in aimport_core::games::GAMES {
+        for game in aimport_core::convert::TRAINERS {
             let scenarios = folder.join(game.scenario_folders()[0]);
             fs::create_dir_all(scenarios).expect("it is new");
         }
         let steam = Steam::at(&folder);
-        let game = aimport_core::games::find("sce").expect("the game is known");
+        let game = aimport_core::convert::find("sce").expect("the game is known");
         let path = install::scenario_folder(&steam, game).join("Old.sce");
         fs::write(path, TEXT).expect("the folder is there");
         let scenarios = catalog::list(&steam).into_iter().map(Arc::new).collect();

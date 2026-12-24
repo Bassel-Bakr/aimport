@@ -4,7 +4,6 @@
 
 use crate::model::mesh::{Axis, Part};
 use crate::model::solid::Shape;
-use crate::obstacles::Obstacles;
 
 /// The boxes of most props, with one prop in each line: its name and the lowest and the highest corner
 /// of each box. What another prop stops has a line of its own, with `stops` behind the name.
@@ -115,6 +114,7 @@ mod tests {
     use crate::model::mesh::Placement;
     use crate::model::solid::Surface;
     use crate::model::space::{Point, Rotation};
+    use crate::obstacles::Obstacles;
 
     /// Returns the heights between which a prop is at a place, in centimetres.
     fn heights(name: &str, x: f64, y: f64) -> Vec<[f64; 2]> {

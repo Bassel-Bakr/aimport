@@ -5,17 +5,16 @@
 
 use std::collections::BTreeMap;
 
-use aimport_core::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
-use aimport_core::games::aimbeast::schema::{
-    BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON,
-};
-use aimport_core::games::{FileName, FindFile};
-
 use super::growth::Growth;
 use super::shapes::block;
 use super::space::{Turn, Vector};
 use super::tries;
 use super::world::{Dash, Heading, Person, Place, Projectile, Solid, Target, Weapon, World};
+use aimport_core::contracts::trainer::{FileName, FindFile};
+use aimport_core::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
+use aimport_core::games::aimbeast::schema::{
+    BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON,
+};
 
 /// Half the height of every player.
 pub const HALF: f64 = 85.0;

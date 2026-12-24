@@ -1,7 +1,8 @@
 //! Times the conversion of all scenarios below some folders on one thread.
 use aimport_core::contracts::Effort;
+use aimport_core::contracts::trainer::{FileName, Trainer};
 use aimport_core::convert::convert;
-use aimport_core::games::{FileName, Game, find};
+use aimport_core::convert::find;
 use std::{
     fs,
     path::{Path, PathBuf},

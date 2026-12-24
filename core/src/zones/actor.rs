@@ -866,9 +866,9 @@ mod tests {
     use crate::model::profiles::{Boost, Dash, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn};
     use crate::model::solid::{Shape, Solid, Surface};
     use crate::model::space::Rotation;
+    use crate::samples::{map, runner};
     use crate::walls::Turning;
     use crate::zones::growth::End;
-    use crate::zones::tests::{map, runner};
 
     /// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.
     fn live(bot: Bot, map: &Map, height: Height, time: f64) -> Vec<Point> {

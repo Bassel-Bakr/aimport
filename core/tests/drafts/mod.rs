@@ -2,11 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::draft::{Change, Draft, Entry, Field, Group, Item, Order};
-use aimport_core::games::{FileName, FindFile, Game};
-use aimport_core::model::Scenario;
-
 use crate::common;
+use aimport_core::contracts::draft::{Change, Draft, Entry, Field, Group, Item, Order};
+use aimport_core::contracts::trainer::{FileName, FindFile, Trainer};
+use aimport_core::model::Scenario;
 
 /// The name of the copies, which is nowhere in a scenario.
 const COPY: &str = "Qz Copy";
@@ -20,7 +19,7 @@ const MOST: usize = 60;
 /// A scenario and how to change it.
 struct Original<'a> {
     /// Its game.
-    game: &'a dyn Game,
+    game: &'a dyn Trainer,
     /// Its file.
     file: &'a [u8],
     /// Its name.
@@ -205,7 +204,7 @@ fn list_changes(group: &Group) -> Vec<Change> {
 /// Checks the copies of a scenario: one without changes is the same, items stay where they are put, and one that is
 /// copied and removed again leaves nothing.
 pub fn check(
-    game: &dyn Game,
+    game: &dyn Trainer,
     file: &[u8],
     name: &str,
     find_file: FindFile,

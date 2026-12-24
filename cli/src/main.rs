@@ -13,7 +13,6 @@ use std::process::ExitCode;
 
 use aimport_core::contracts::Effort;
 use clap::{Parser, Subcommand};
-
 use convert_all::{Request, convert_all};
 use game_file::GameFile;
 

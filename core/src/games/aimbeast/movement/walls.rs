@@ -15,8 +15,8 @@ use std::{iter, ops, ptr};
 
 use super::{NamedValue, NewDistance, PROFILES, number};
 use crate::contracts::Effort;
+use crate::contracts::trainer::Search;
 use crate::distances::crossing::Sweep;
-use crate::games::Search;
 use crate::games::aimbeast::drag::{Steering, is_in_air};
 use crate::games::aimbeast::files::Profile;
 use crate::games::aimbeast::format::Value;
@@ -724,16 +724,16 @@ impl Rule for Looking {
 mod tests {
     use super::{Looking, WHOLE, closest, is_thrown_back};
     use crate::distances::FRAME;
-    use crate::games::recorded::{Finding, Table};
     use crate::heights::pushed::samples::sphere;
     use crate::model::profiles::{Bot, Pattern};
     use crate::model::solid::{Shape, Solid, Surface};
     use crate::model::space::{Point, Rotation};
     use crate::model::{BotKind, Sourced};
     use crate::obstacles::Obstacles;
+    use crate::recorded::{Finding, Table};
+    use crate::samples::{map, runner};
     use crate::walls::{Rule, Side};
     use crate::zones::actor::{Actor, Height, Manner, Role};
-    use crate::zones::tests::{map, runner};
 
     /// Seconds between two looks in the recorded table.
     const STEP: f64 = 0.01;

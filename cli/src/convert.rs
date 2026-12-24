@@ -4,11 +4,10 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use aimport_core::contracts::Effort;
-use aimport_core::convert::Conversion;
-
 use crate::game_file::{GameFile, find_scenario_game};
 use crate::library::Library;
+use aimport_core::contracts::Effort;
+use aimport_core::convert::Conversion;
 
 /// Converts a file and returns the report. The scenario and its parts are named
 /// after the output file. Files that the old scenario needs may

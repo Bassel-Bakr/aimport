@@ -4,13 +4,10 @@
 //! Distances are in centimetres, forward, to the right and up, as in the Unreal
 //! Engine.
 
-use crate::model::solid::Shape;
-use crate::model::solid::Solid;
-use crate::model::solid::Surface;
-
 use super::Sourced;
 use super::profiles::Range;
 use super::space::{Point, Rotation};
+use crate::model::solid::{Shape, Solid, Surface};
 
 /// Gap in centimetres that still counts as no gap.
 pub(crate) const TOUCH: f64 = 0.1;

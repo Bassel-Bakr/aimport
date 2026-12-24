@@ -1,12 +1,11 @@
 //! Answers the questions of the page. They have the same paths as those for the server of the program.
 
-use aimport_core::desk::{self, Choice, Converted, Fresh, Old, Plan};
-use aimport_core::session::Start;
-use serde::Serialize;
-
 use crate::run::Run;
 use crate::shelf::Shelf;
 use crate::zip;
+use aimport_core::contracts::run::Start;
+use aimport_core::desk::{self, Choice, Converted, Fresh, Old, Plan};
+use serde::Serialize;
 
 /// What the path of an opened file begins with. The rest of it is the name of the file.
 const OPEN: &str = "/api/open?name=";
@@ -155,7 +154,10 @@ impl App {
     }
 
     /// Plays the next turn of the run.
-    fn turn(&mut self, question: &Question) -> Result<Vec<aimport_core::session::Moment>, String> {
+    fn turn(
+        &mut self,
+        question: &Question,
+    ) -> Result<Vec<aimport_core::contracts::run::Moment>, String> {
         let turn = serde_json::from_slice(question.content);
         let turn = turn.map_err(|error| error.to_string())?;
         let is_last = question.number("run") == Some(self.runs as f64);

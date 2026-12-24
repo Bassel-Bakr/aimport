@@ -6,7 +6,7 @@ use super::format::{Container, FString, Record, SaveHeader, SaveObject, StructAr
 use super::presets::Preset;
 use super::schema::Class;
 use crate::contracts::Part;
-use crate::games::file_name::{is_allowed, is_device};
+use crate::contracts::trainer::{is_allowed, is_device};
 
 /// Longest part of a scenario's name in the name of another file.
 const SCENARIO_CHARACTERS: usize = 100;

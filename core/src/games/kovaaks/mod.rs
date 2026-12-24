@@ -2,17 +2,17 @@
 
 use std::error::Error;
 
-use super::{FindFile, Game, Playing};
+use crate::contracts::draft::{Draft, Order};
+use crate::contracts::scene::Show;
+use crate::contracts::trainer::{FindFile, Playing, Trainer};
 use crate::contracts::{Effort, NewScenario};
-use crate::draft::{Draft, Order};
 use crate::model::Scenario;
 use crate::model::profiles::{Bot, Pattern};
 use crate::problem::Problem;
 use crate::report::Report;
-use crate::scene::{self, Show};
+use crate::scene::{self};
 use crate::walls::Turning;
 use crate::zones::actor::{Height, Manner};
-
 use format::{Document, Line, Map, decode_text};
 
 mod aiming;
@@ -63,7 +63,7 @@ const CHALLENGE: &str = "AimPort treats every scenario as a challenge with a tim
 /// The game KovaaKs.
 pub struct Kovaaks;
 
-impl Game for Kovaaks {
+impl Trainer for Kovaaks {
     /// Returns the name of the game.
     fn name(&self) -> &'static str {
         "KovaaKs"
@@ -197,7 +197,7 @@ fn describe_line(line: &Line) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::find_nothing;
+    use crate::contracts::trainer::find_nothing;
     use crate::model::{Bots, Sourced};
 
     /// The file has the points for a game second, and the model has those for a

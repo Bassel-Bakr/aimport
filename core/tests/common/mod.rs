@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
+use aimport_core::contracts::trainer::{FileName, FindFile, Trainer};
 use aimport_core::contracts::{Effort, NewScenario};
 use aimport_core::convert::convert;
-use aimport_core::games::{FileName, FindFile, Game};
 use aimport_core::model::map::Effect;
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::{Outcome, Report, UNHANDLED};
@@ -200,8 +200,8 @@ pub fn find_in(new: &NewScenario) -> impl Fn(&FileName) -> Option<Vec<u8>> {
 /// have the same name on Windows, and the writer must have reported every value
 /// of the model.
 pub fn check_conversion(
-    source: &dyn Game,
-    target: &dyn Game,
+    source: &dyn Trainer,
+    target: &dyn Trainer,
     file: &[u8],
     find_file: FindFile,
 ) -> Result<(NewScenario, Report), String> {
@@ -239,12 +239,12 @@ pub fn check_conversion(
 /// settings of the file that covers, what each file says and both reports. Maps that were lifted
 /// are down again, so that all heights can be compared.
 pub fn check_round_trip(
-    source: &dyn Game,
-    other: &dyn Game,
+    source: &dyn Trainer,
+    other: &dyn Trainer,
     file: &[u8],
     find_file: FindFile,
 ) -> Result<(usize, [Scenario; 3], [Report; 2]), String> {
-    let read = |game: &dyn Game, file: &[u8], find_file: FindFile| {
+    let read = |game: &dyn Trainer, file: &[u8], find_file: FindFile| {
         let result = game.read(file, "File", find_file);
         let result = result.map_err(|error| error.to_string());
         result.map(|(scenario, _)| scenario)

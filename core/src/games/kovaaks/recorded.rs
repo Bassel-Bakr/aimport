@@ -6,7 +6,7 @@ use super::kinds::Kind;
 use crate::model::profiles::{Held, Range};
 use crate::settings::Settings;
 
-pub(super) use crate::games::recorded::{
+pub(super) use crate::recorded::{
     Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn, shown,
 };
 

@@ -4,10 +4,9 @@
 //! A key that older files lack has the value that most files give it. The tests
 //! over the installed files show that no key is missing here.
 
+use super::format::{Line, Section};
 use crate::settings::{Group, Numbers, Settings};
 use crate::tables::{self, Table};
-
-use super::format::{Line, Section};
 
 /// Reason for the settings that are not worth a reason for each profile.
 pub(super) const DETAILS: &str =

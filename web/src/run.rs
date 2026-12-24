@@ -5,10 +5,9 @@ use std::future::poll_fn;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
-use aimport_core::desk::Choice;
-use aimport_core::session::{Later, Moment, Turn};
-
 use crate::shelf::Shelf;
+use aimport_core::contracts::run::{Later, Moment, Turn};
+use aimport_core::desk::Choice;
 
 /// What the page hears if its run is not there any more.
 const OVER: &str = "this run is over";

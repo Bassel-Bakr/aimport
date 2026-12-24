@@ -586,79 +586,11 @@ pub fn above_floor(character: &Character, point: Point, obstacles: &Obstacles) -
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
-    use crate::heights::pushed::samples::sphere;
-    use crate::model::map::{Spawn, SpawnGroup, Zone};
-    use crate::model::profiles::{First, Half, Head, Movement, Start, Swing};
-    use crate::model::solid::{Shape, Solid, Surface};
+    use crate::model::profiles::{Head, Movement};
     use crate::model::space::Rotation;
-
-    /// Returns a bot that moves to the player for 10 s, then back.
-    pub fn runner() -> Bot {
-        let time = Range::new(10.0, 10.0);
-        let mut bot = sphere();
-        bot.character.invincible = false;
-        bot.character.hitbox.radius = 50.0;
-        bot.character.hitbox.height = 100.0;
-        bot.character.movement = Movement {
-            speed: 1000.0,
-            acceleration: 100_000.0,
-            friction: 8.0,
-            air_control: 1.0,
-            ..Movement::default()
-        };
-        bot.patterns = vec![Sourced::unsourced(Pattern {
-            weight: 1.0,
-            forward: Some(Swing {
-                there: time,
-                back: time,
-                ..Swing::default()
-            }),
-            first: First {
-                forward: Some(Start {
-                    half: Half::There,
-                    returns: true,
-                }),
-                ..First::default()
-            },
-            ..Pattern::default()
-        })];
-        bot
-    }
-
-    /// Returns a map with a floor whose top is at 0, the bot at 50 cm above it, the player 3000 cm before
-    /// it, and zones of which each is a cube of 200 cm.
-    pub fn map(zones: &[(Point, Effect)]) -> Map {
-        let zones = zones.iter().map(|(position, effect)| Zone {
-            position: *position,
-            rotation: Rotation::default(),
-            size: Point::new(200.0, 200.0, 200.0),
-            effect: *effect,
-        });
-        Map {
-            solids: vec![Solid {
-                shape: Shape::Box,
-                position: Point::new(0.0, 0.0, -50.0),
-                rotation: Rotation::default(),
-                size: Point::new(20_000.0, 20_000.0, 100.0),
-                surface: Surface::Wall,
-            }],
-            player_spawns: vec![Spawn {
-                position: Point::new(3000.0, 0.0, 50.0),
-                ..Spawn::default()
-            }],
-            spawn_groups: vec![SpawnGroup {
-                path: None,
-                bots: vec!["Bot".to_owned()],
-                areas: vec![Area {
-                    position: Point::new(0.0, 0.0, 50.0),
-                    ..Area::default()
-                }],
-            }],
-            zones: zones.collect(),
-        }
-    }
+    use crate::samples::{map, runner};
 
     /// A tiny body below a floor is on top of it if its head is above, and stays where it is without that.
     #[test]
@@ -838,8 +770,8 @@ pub(crate) mod tests {
 mod movement_check {
     use super::*;
     use crate::contracts::Effort;
-    use crate::convert::convert;
-    use crate::games::{FileName, find, find_nothing};
+    use crate::contracts::trainer::{FileName, find_nothing};
+    use crate::convert::{convert, find};
     use crate::model::Scenario;
     use crate::model::profiles::Directions;
     use crate::parallel::in_parallel;

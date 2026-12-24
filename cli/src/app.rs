@@ -12,17 +12,17 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, PoisonError, RwLock};
 
-use aimport_core::desk::{self, Built, Choice, Old, Pair, Plan};
-use aimport_core::games::Game;
-use aimport_core::scene::Wish;
-use aimport_core::session::{Start, finish};
-use serde::Serialize;
-
 use crate::game_file::GameFile;
 use crate::library::Library;
+use aimport_core::contracts::run::Start;
+use aimport_core::contracts::scene::Wish;
+use aimport_core::contracts::trainer::Trainer;
+use aimport_core::desk::{self, Built, Choice, Old, Pair, Plan};
+use aimport_core::session::finish;
 use catalog::Found;
 use install::Outcome;
 use runs::Runs;
+use serde::Serialize;
 use server::{Answer, Request};
 use steam::Steam;
 
@@ -199,7 +199,7 @@ impl App {
     }
 
     /// Returns the folders with the files that new scenarios of a game may name besides their own.
-    fn library(&self, game: &'static dyn Game) -> Library {
+    fn library(&self, game: &'static dyn Trainer) -> Library {
         let folder = install::scenario_folder(&self.steam, game);
         Library::new(game, &folder.join(game.name()), None)
     }

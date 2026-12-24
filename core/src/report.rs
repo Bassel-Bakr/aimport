@@ -1,9 +1,8 @@
 //! The report of what a conversion kept, changed and lost.
 
 use std::collections::HashSet;
-use std::fmt;
 use std::hash::Hash;
-use std::mem;
+use std::{fmt, mem};
 
 use crate::model::Sourced;
 

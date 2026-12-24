@@ -2,12 +2,12 @@
 
 use std::path::PathBuf;
 
-use aimport_core::games::{GAMES, Game};
-
 use super::steam::Steam;
 use super::stem;
 use crate::convert_all::collect;
 use crate::game_file::extension_of;
+use aimport_core::contracts::trainer::Trainer;
+use aimport_core::convert::TRAINERS;
 
 /// A scenario on this computer.
 pub struct Found {
@@ -16,7 +16,7 @@ pub struct Found {
     /// Its name.
     pub name: String,
     /// Its game.
-    pub game: &'static dyn Game,
+    pub game: &'static dyn Trainer,
     /// Whether it is from the workshop.
     pub is_shared: bool,
 }
@@ -24,7 +24,7 @@ pub struct Found {
 /// Lists the scenarios of all games in their Steam libraries by their names. Folders that cannot be read have none.
 pub fn list(steam: &Steam) -> Vec<Found> {
     let mut all = Vec::new();
-    for game in GAMES {
+    for game in TRAINERS {
         for (index, folder) in game.scenario_folders().iter().enumerate() {
             let mut files = Vec::new();
             _ = collect(&steam.of(*game).join(folder), &mut files);

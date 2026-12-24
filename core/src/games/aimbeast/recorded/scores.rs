@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::contracts::Effort;
-use crate::games::Game;
+use crate::contracts::trainer::Trainer;
 use crate::games::aimbeast::{Aimbeast, schema::SCENARIO};
 use crate::model::Multipliers;
 

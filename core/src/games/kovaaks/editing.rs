@@ -3,7 +3,8 @@
 use super::format::{Document, Line, Map, Section};
 use super::map::pieces::Pieces;
 use crate::contracts::NewScenario;
-use crate::draft::{Change, Draft, Field, Group, Order, Sheet, Usual, check, choice, sort, usual};
+use crate::contracts::draft::{Change, Draft, Field, Group, Order, Sheet};
+use crate::draft::{Usual, check, choice, setting, sort, usual};
 use crate::settings::{Key, parse_signed};
 
 /// Names the settings of the scenario itself in a change.
@@ -319,7 +320,7 @@ fn fields(lines: &[Line], usual: &[Usual]) -> Vec<Field> {
             _ => value.to_string(),
         };
         fields.retain(|field| Key(&field.key) != Key(key));
-        fields.push(Field::new(key, value, kind, usual));
+        fields.push(setting(key, value, kind, usual));
     }
     sort(&mut fields, usual);
     fields

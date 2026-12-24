@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf, absolute};
 
-use aimport_core::games::{FileName, Game};
+use aimport_core::contracts::trainer::{FileName, Trainer};
 
 /// Name of the folder that has all games and workshop items of a Steam library.
 const STEAM: &str = "steamapps";
@@ -17,7 +17,7 @@ pub struct Library {
 impl Library {
     /// Lists the folders for a scenario: its own, those of the game next to it,
     /// another one, and the one where Steam has the game.
-    pub fn new(game: &dyn Game, scenario: &Path, other: Option<&Path>) -> Self {
+    pub fn new(game: &dyn Trainer, scenario: &Path, other: Option<&Path>) -> Self {
         let scenario = absolute(scenario).unwrap_or_else(|_| scenario.to_owned());
         let own = scenario.parent().unwrap_or(&scenario);
         let mut folders = vec![own.to_owned()];
@@ -43,7 +43,7 @@ impl Library {
 
 /// Returns the folder with the game's own files, if the scenario is in a Steam
 /// library.
-fn installed(game: &dyn Game, scenario: &Path) -> Option<PathBuf> {
+fn installed(game: &dyn Trainer, scenario: &Path) -> Option<PathBuf> {
     let mut parents = scenario.ancestors();
     let steam = parents.find(|parent| {
         let name = parent.file_name();
@@ -56,7 +56,7 @@ fn installed(game: &dyn Game, scenario: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aimport_core::games::find;
+    use aimport_core::convert::find;
 
     /// A file that is in several folders comes from the nearest one.
     #[test]

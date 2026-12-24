@@ -1,9 +1,9 @@
 //! Compares what a scenario is like with what is left of it after a conversion
 //! there and back.
 
-use aimport_core::obstacles::Obstacles;
 use std::collections::BTreeSet;
 
+use crate::starts::{self, Start};
 use aimport_core::model::map::Map;
 use aimport_core::model::profiles::{
     Bot, Change, Character, Crouching, Held, Jumps, Magazine, Movement, Pattern, Player, Range,
@@ -12,9 +12,8 @@ use aimport_core::model::profiles::{
 use aimport_core::model::solid::Surface;
 use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
+use aimport_core::obstacles::Obstacles;
 use aimport_core::report::Report;
-
-use crate::starts::{self, Start};
 
 /// Largest difference between equal numbers, as a share of the larger one.
 const NEAR: f64 = 0.001;

@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::contracts::Effort;
+use crate::contracts::trainer::find_nothing;
 use crate::games::aimbeast::Aimbeast;
 use crate::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
 use crate::games::aimbeast::schema::SCENARIO;
-use crate::games::find_nothing;
 use crate::games::kovaaks::Kovaaks;
 
 /// Settings that a scenario needs, all others missing.

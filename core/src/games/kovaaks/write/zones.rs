@@ -1,12 +1,11 @@
 //! Writes the zones of a map: hurt zones, teleporters and jump pads, with the waypoints to which the
 //! last two lead.
 
-use serde_json::{Value, json};
-
 use super::map_data::{Frame, vector};
 use crate::games::kovaaks::map::meshes::LENGTH;
 use crate::model::map::{Effect, GRAVITY, Harm, Launch, Passage, Zone};
 use crate::model::space::{Point, Rotation};
+use serde_json::{Value, json};
 
 /// Gravity below which nothing in KovaaKs throws a character.
 const WEIGHTLESS: f64 = 1e-3;

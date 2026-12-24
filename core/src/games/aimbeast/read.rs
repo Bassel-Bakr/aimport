@@ -8,12 +8,11 @@
 use super::bots::read::{Entry, ReadBots, Rules, read_all};
 use super::files::Files;
 use super::format::{self, Tag, TagValue, Value};
-use super::hops;
 use super::map::MARKER;
 use super::map::blocked::Rule;
 use super::movement::apply_fading_points;
-use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, map};
-use crate::games::FindFile;
+use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, hops, map};
+use crate::contracts::trainer::FindFile;
 use crate::model::profiles::{Player, Range};
 use crate::model::{BotKind, Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
 use crate::report::Report;

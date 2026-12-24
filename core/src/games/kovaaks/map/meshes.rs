@@ -4,7 +4,6 @@
 //! The origin of a mesh is where the brush is placed. It may be in a corner, in
 //! the middle of the base or in the middle of the mesh.
 
-use crate::obstacles::Obstacles;
 use std::f64::consts::TAU;
 
 use super::bends;
@@ -235,6 +234,7 @@ mod tests {
     use crate::model::mesh::Placement;
     use crate::model::solid::Surface;
     use crate::model::space::Rotation;
+    use crate::obstacles::Obstacles;
 
     /// A point as shares of the brush's lengths from its origin, and the heights
     /// between which the mesh is there.

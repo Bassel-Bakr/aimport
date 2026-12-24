@@ -1,0 +1,184 @@
+//! What somebody can change about a copy of a scenario (docs/builder.md).
+//!
+//! Lengths are in centimetres as a scene has them, x leads ahead, y to the right and z up.
+
+use super::NewScenario;
+use serde::{Deserialize, Serialize};
+
+/// What somebody wants of a copy.
+#[derive(Debug, Clone, Copy)]
+pub struct Order<'a> {
+    /// The name of the copy.
+    pub name: &'a str,
+    /// The changes in their order.
+    pub changes: &'a [Change],
+}
+
+/// A changed copy of a scenario.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Draft {
+    /// What somebody can change about it.
+    pub sheet: Sheet,
+    /// Its files.
+    pub files: NewScenario,
+}
+
+/// Everything that somebody can change about a scenario.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Sheet {
+    /// Its settings.
+    pub groups: Vec<Group>,
+    /// What is in its map.
+    pub items: Vec<Item>,
+    /// What can be added to its map.
+    pub kinds: Vec<Kind>,
+}
+
+/// Something that can be added to a map.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Kind {
+    /// Names it in a change.
+    pub id: &'static str,
+    /// What it is.
+    pub name: &'static str,
+}
+
+/// Settings that belong together.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Group {
+    /// Names it in a change.
+    pub id: String,
+    /// What it is about: `scenario`, `player`, `weapon`, `bot`, `movement` or `other`.
+    pub kind: &'static str,
+    /// Its name in the file.
+    pub name: String,
+    /// Whether the scenario uses it.
+    pub is_used: bool,
+    /// Its settings.
+    pub fields: Vec<Field>,
+    /// Its lists.
+    pub lists: Vec<List>,
+}
+
+/// A list of things that have settings.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct List {
+    /// Names it in a change.
+    pub key: &'static str,
+    /// Its plain name.
+    pub label: &'static str,
+    /// Whether things can be added to it and taken away.
+    pub can_grow: bool,
+    /// What is in it.
+    pub entries: Vec<Entry>,
+}
+
+/// Something in a list.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Entry {
+    /// What it is.
+    pub name: String,
+    /// Its settings. Each has a name that only it has in the whole group.
+    pub fields: Vec<Field>,
+    /// Its own lists.
+    pub lists: Vec<List>,
+}
+
+/// A setting.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Field {
+    /// Its name in the file.
+    pub key: String,
+    /// Its value as text.
+    pub value: String,
+    /// What it takes: `number`, `switch` or `text`.
+    pub kind: &'static str,
+    /// Its plain name, if it is one of the usual settings.
+    pub label: Option<&'static str>,
+    /// The unit of its number, if it has any.
+    pub unit: &'static str,
+    /// The values that the game knows, if it has only some.
+    pub options: &'static [&'static str],
+}
+
+/// Something in the map.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Item {
+    /// Names it in a change.
+    pub id: String,
+    /// What it is: `block`, `spawn` or `zone`.
+    pub kind: &'static str,
+    /// Its name.
+    pub name: String,
+    /// The middle of the box around it.
+    pub middle: [f64; 3],
+    /// How long that is in its own directions.
+    pub size: [f64; 3],
+    /// Its roll, pitch and yaw in degrees.
+    pub turn: [f64; 3],
+    /// Its own directions.
+    pub axes: [[f64; 3]; 3],
+    /// Whether its size can change.
+    pub can_size: bool,
+    /// Whether nobody sees it in the game.
+    pub is_hidden: bool,
+}
+
+/// A change of a scenario.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "do", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Change {
+    /// Gives a setting another value.
+    Set {
+        /// Its group.
+        group: String,
+        /// Its name in the file.
+        key: String,
+        /// Its new value.
+        value: String,
+    },
+    /// Puts an item somewhere.
+    Place {
+        /// Its name.
+        item: String,
+        /// The new middle of the box around it.
+        middle: [f64; 3],
+        /// How long that is then.
+        size: [f64; 3],
+        /// Its new roll, pitch and yaw in degrees.
+        turn: [f64; 3],
+    },
+    /// Puts a copy of an item next to it, at the end of its list.
+    Copy {
+        /// Its name.
+        item: String,
+    },
+    /// Takes an item away.
+    Remove {
+        /// Its name.
+        item: String,
+    },
+    /// Puts something new into the map, at the end of its list.
+    Add {
+        /// The name of its kind.
+        kind: String,
+        /// The middle of the box around it.
+        middle: [f64; 3],
+    },
+    /// Puts something like the last one at the end of a list.
+    Grow {
+        /// The group with the list.
+        group: String,
+        /// Its name.
+        list: String,
+    },
+    /// Takes something out of a list.
+    Shrink {
+        /// The group with the list.
+        group: String,
+        /// Its name.
+        list: String,
+        /// The position in it.
+        index: usize,
+    },
+}

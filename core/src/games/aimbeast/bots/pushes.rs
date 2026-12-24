@@ -10,7 +10,7 @@
 use super::knockback;
 use super::tuning::{Settings, Wanted};
 use crate::contracts::Effort;
-use crate::games::Search;
+use crate::contracts::trainer::Search;
 use crate::games::aimbeast::map::{Room, half_body};
 use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_lift};
 use crate::games::aimbeast::parts::{NamedValue, number};
@@ -475,7 +475,7 @@ fn movement(kind: &BotKind) -> Option<&Movement> {
 mod tests {
     use super::*;
     use crate::model::{Bots, Sourced};
-    use crate::zones::tests::{map, runner};
+    use crate::samples::{map, runner};
 
     /// The walls of the map are there for a walking bot that they throw back in its jumps.
     #[test]

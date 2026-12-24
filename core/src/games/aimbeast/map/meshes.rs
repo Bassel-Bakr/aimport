@@ -2,7 +2,6 @@
 //! meshes in centimetres. Blocks mostly go forward and to the left from their
 //! origin.
 
-use crate::obstacles::Obstacles;
 use std::f64::consts::FRAC_PI_2;
 
 use super::blocks::HOLE;
@@ -175,6 +174,7 @@ mod tests {
     use crate::model::mesh::Placement;
     use crate::model::solid::{Solid, Surface};
     use crate::model::space::{Rotation, bounds};
+    use crate::obstacles::Obstacles;
 
     /// A point next to the origin, and the heights between which the block is
     /// there.

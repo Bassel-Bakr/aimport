@@ -787,7 +787,8 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-    use crate::games::{aimbeast::Aimbeast, extensions};
+    use crate::contracts::trainer::extensions;
+    use crate::games::aimbeast::Aimbeast;
 
     /// No class has two types for a property.
     #[test]

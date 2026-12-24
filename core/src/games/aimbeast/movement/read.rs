@@ -3,10 +3,9 @@
 
 use super::events::NewEvent;
 use super::jumps::{self, Rhythm, Tries};
-use super::restarts;
 use super::{
-    PAUSES, PROFILES, coupled, crouching, fading, lost, reactions, speed_ahead, speeds, stops,
-    timers, waiting, walls,
+    PAUSES, PROFILES, coupled, crouching, fading, lost, reactions, restarts, speed_ahead, speeds,
+    stops, timers, waiting, walls,
 };
 use crate::distances::crossing::Sweep;
 use crate::games::aimbeast::files::{Files, Losses, Profile};

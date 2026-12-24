@@ -8,7 +8,6 @@
 //! that their names or contents have, such as `NoAiming=true`, and run `corpora_convert`. Run everything
 //! once before a commit.
 
-use aimport_core::obstacles::Obstacles;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -16,17 +15,17 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 
+use aimport_core::contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
 use aimport_core::contracts::{Effort, NewScenario};
-use aimport_core::convert::convert;
+use aimport_core::convert::{TRAINERS, convert, find};
 use aimport_core::games::aimbeast::format::{
     Container, SaveObject, StructArray, Tag, TagValue, Value,
 };
 use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
 use aimport_core::games::kovaaks::format::{Document, Line, Map, Section, decode_text};
-use aimport_core::games::{FileName, FindFile, GAMES, Game, find, find_nothing};
+use aimport_core::obstacles::Obstacles;
 use aimport_core::parallel::in_parallel;
 use aimport_core::report::Report;
-
 use replay::known::{TO_AIMBEAST, TO_KOVAAKS};
 
 mod aimbeast_map;
@@ -296,7 +295,7 @@ fn list_opaque_types(text: &str) -> BTreeSet<String> {
 
 /// Finds a file that a scenario needs: in its own folder, or in those of the
 /// installed game.
-fn find_part(game: &dyn Game, scenario: &Path, name: &FileName) -> Option<Vec<u8>> {
+fn find_part(game: &dyn Trainer, scenario: &Path, name: &FileName) -> Option<Vec<u8>> {
     let installed = find_corpus(game.extension())?.paths[0];
     let folders = game.part_folders().iter();
     let folders = folders.map(|folder| Path::new(installed).join(folder));
@@ -795,7 +794,7 @@ fn installed_schemas(extension: &str) -> BTreeSet<Vec<String>> {
 #[ignore = "reads the installed scenarios of all games"]
 fn corpora_convert() {
     let mut checked = 0;
-    for target in GAMES {
+    for target in TRAINERS {
         let extension = target.extension();
         let schemas = installed_schemas(extension);
         for source in CORPORA.iter().filter(|it| it.extension != extension) {
@@ -856,7 +855,11 @@ fn readings_make_sense() {
 }
 
 /// Converts a scenario and compares how both play.
-fn replay(game: &dyn Game, target: &dyn Game, path: &Path) -> Result<replay::Outcome, String> {
+fn replay(
+    game: &dyn Trainer,
+    target: &dyn Trainer,
+    path: &Path,
+) -> Result<replay::Outcome, String> {
     let file = fs::read(path).expect("the file is readable");
     let find_file = |name: &_| find_part(game, path, name);
     let (new, report) = common::check_conversion(game, target, &file, &find_file)?;
@@ -897,7 +900,10 @@ fn conversions_play_the_same() {
     for source in &CORPORA {
         let game = find(source.extension).expect("the game is known");
         let files = find_files(source.paths, source.extension);
-        for target in GAMES.iter().filter(|it| it.extension() != source.extension) {
+        for target in TRAINERS
+            .iter()
+            .filter(|it| it.extension() != source.extension)
+        {
             let compared = for_all(&files, |path| {
                 let name = path.file_stem().unwrap_or_default().to_string_lossy();
                 (name.into_owned(), replay(game, *target, path))

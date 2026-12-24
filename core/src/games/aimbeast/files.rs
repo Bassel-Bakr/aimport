@@ -5,7 +5,7 @@ use super::format::{Record, SaveObject, Value};
 use super::parse;
 use super::presets::Preset;
 use super::schema::Class;
-use crate::games::{FileName, FindFile};
+use crate::contracts::trainer::{FileName, FindFile};
 use crate::model::Sourced;
 use crate::model::profiles::Range;
 use crate::report::Report;

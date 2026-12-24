@@ -8,10 +8,8 @@
 use super::format::Document;
 use super::kinds::{CHARACTER, WEAPON, pairs};
 use super::map::Layout;
-use super::paths;
 use super::profiles::{Profiles, forget_steps, split_names};
-use super::reactions;
-use super::{INFINITE_TIME, OUT_OF_REACH, backfire, glides, tilts};
+use super::{INFINITE_TIME, OUT_OF_REACH, backfire, glides, paths, reactions, tilts};
 use crate::model::profiles::Range;
 use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced, Strafes, Tier};
 use crate::report::Report;

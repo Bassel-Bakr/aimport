@@ -3,7 +3,8 @@
 //! A setting in a list has the name of the list, its position and its own name, with colons between them.
 
 use super::super::format::{FString, Record, StructArray, Tag, TagValue, Value};
-use crate::draft::{Entry, Field, List, Usual, check, choice, usual};
+use crate::contracts::draft::{Entry, Field, List};
+use crate::draft::{Usual, check, choice, setting, usual};
 
 /// The list with the bots of a scenario.
 pub(super) const BOTS: &str = "Bots";
@@ -225,7 +226,7 @@ fn in_struct<'a>(tags: &'a mut [Tag], path: &[&str]) -> Option<Cell<'a>> {
 fn field(start: &str, key: &str, (kind, value): (&'static str, String), usual: &[Usual]) -> Field {
     Field {
         key: format!("{start}{key}"),
-        ..Field::new(key, value, kind, usual)
+        ..setting(key, value, kind, usual)
     }
 }
 
@@ -262,7 +263,7 @@ fn bots(records: &[Record], names: &[FString]) -> List {
         let fields = values.into_iter().filter_map(|(list, kind, value)| {
             Some(Field {
                 key: format!("{list}:{index}"),
-                ..Field::new(list, value?, kind, BOT_USUAL)
+                ..setting(list, value?, kind, BOT_USUAL)
             })
         });
         Entry {

@@ -14,7 +14,11 @@ pub mod obstacles;
 pub mod parallel;
 pub mod problem;
 mod pushing;
+#[cfg(test)]
+mod recorded;
 pub mod report;
+#[cfg(test)]
+mod samples;
 pub mod scene;
 pub mod session;
 mod settings;

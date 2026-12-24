@@ -1,5 +1,10 @@
 //! What the parts of the program agree on.
 
+pub mod draft;
+pub mod run;
+pub mod scene;
+pub mod trainer;
+
 /// How much time a conversion may take to become more alike.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Effort {

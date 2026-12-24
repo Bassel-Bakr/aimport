@@ -477,10 +477,10 @@ pub(super) fn has_enemies<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::contracts::trainer::{Trainer, find_nothing};
     use crate::games::kovaaks::Kovaaks;
     use crate::games::kovaaks::kinds::CHARACTER;
     use crate::games::kovaaks::recorded::{Finding, Known, Row, Table, compare, compare_within};
-    use crate::games::{Game, find_nothing};
     use crate::model::Scenario;
     use crate::model::space::Rotation;
 

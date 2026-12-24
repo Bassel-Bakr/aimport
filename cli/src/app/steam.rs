@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{fmt, fs};
 
-use aimport_core::games::Game;
+use aimport_core::contracts::trainer::Trainer;
 
 /// The folder of Steam on most computers.
 const USUAL: &str = "C:/Program Files (x86)/Steam";
@@ -50,7 +50,7 @@ impl Steam {
     }
 
     /// Returns the `steamapps` folder that has a game, or the first one if there is none.
-    pub fn of(&self, game: &dyn Game) -> &Path {
+    pub fn of(&self, game: &dyn Trainer) -> &Path {
         let has_game = |folder: &&PathBuf| {
             let manifest = manifest(game);
             manifest.is_some_and(|manifest| folder.join(manifest).is_file())
@@ -63,7 +63,7 @@ impl Steam {
     }
 
     /// Tells whether a game is on this computer.
-    pub fn has(&self, game: &dyn Game) -> bool {
+    pub fn has(&self, game: &dyn Trainer) -> bool {
         is_there(self.of(game), game)
     }
 
@@ -84,12 +84,12 @@ impl fmt::Display for Steam {
 }
 
 /// Tells whether a library has the folder of a game.
-fn is_there(library: &Path, game: &dyn Game) -> bool {
+fn is_there(library: &Path, game: &dyn Trainer) -> bool {
     library.join(folder_of(game)).is_dir()
 }
 
 /// Returns the folder of a game in a library, such as `common/Aimbeast`.
-fn folder_of(game: &dyn Game) -> PathBuf {
+fn folder_of(game: &dyn Trainer) -> PathBuf {
     let scenarios = game.scenario_folders().first().copied();
     let parts = Path::new(scenarios.unwrap_or_default()).components();
     parts.take(2).collect()
@@ -97,7 +97,7 @@ fn folder_of(game: &dyn Game) -> PathBuf {
 
 /// Returns the name of the file that a library has while a game is installed in it. The folder of the workshop is
 /// named after the number of the game.
-fn manifest(game: &dyn Game) -> Option<String> {
+fn manifest(game: &dyn Trainer) -> Option<String> {
     let workshop = game.scenario_folders().get(1)?;
     let (_, number) = workshop.rsplit_once('/')?;
     Some(format!("appmanifest_{number}.acf"))
@@ -141,7 +141,7 @@ fn value_of(answer: &str, name: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aimport_core::games::find;
+    use aimport_core::convert::find;
 
     /// Games are found on different drives, and where Steam has installed them rather than where files are left.
     #[test]

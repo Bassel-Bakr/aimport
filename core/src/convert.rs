@@ -2,8 +2,9 @@
 
 use std::error::Error;
 
+use crate::contracts::trainer::{FindFile, Search, Trainer, extensions};
 use crate::contracts::{Effort, NewScenario};
-use crate::games::{FindFile, Game, Search};
+use crate::games::{aimbeast, kovaaks};
 use crate::model::{Scenario, Sourced};
 use crate::report::Report;
 
@@ -18,8 +19,8 @@ const RENAMED: &str = "the scenario is named after the new file";
 /// source needs. Each one that is missing or damaged is reported, and the new
 /// scenario gets something plain instead. The effort decides how long that may take.
 pub fn convert(
-    source: &dyn Game,
-    target: &dyn Game,
+    source: &dyn Trainer,
+    target: &dyn Trainer,
     file: &[u8],
     name: &str,
     new_name: &str,
@@ -37,7 +38,7 @@ pub struct Conversion<'a> {
     /// What became of its settings until now.
     report: Report,
     /// The other game.
-    target: &'a dyn Game,
+    target: &'a dyn Trainer,
     /// How long it may take.
     effort: Effort,
 }
@@ -47,7 +48,7 @@ impl<'a> Conversion<'a> {
     pub fn new(
         mut scenario: Scenario,
         report: Report,
-        target: &'a dyn Game,
+        target: &'a dyn Trainer,
         new_name: &str,
         effort: Effort,
     ) -> Self {
@@ -87,6 +88,16 @@ fn rename(name: &mut Sourced<String>, new_name: &str) {
     }
     name.caveats.push(RENAMED);
     name.value = new_name.to_owned();
+}
+
+/// Every known game.
+pub static TRAINERS: &[&dyn Trainer] = &[&kovaaks::Kovaaks, &aimbeast::Aimbeast];
+
+/// Finds the game that has files with an extension, in any case.
+pub fn find(extension: &str) -> Option<&'static dyn Trainer> {
+    let is_it = |known: &&str| known.eq_ignore_ascii_case(extension);
+    let mut games = TRAINERS.iter().copied();
+    games.find(|game| extensions(*game).iter().any(is_it))
 }
 
 #[cfg(test)]
