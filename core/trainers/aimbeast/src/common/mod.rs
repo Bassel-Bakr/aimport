@@ -4,6 +4,7 @@ pub(crate) mod blocks;
 pub(crate) mod bodies;
 pub(crate) mod engine;
 pub(crate) mod events;
+pub(crate) mod lifts;
 pub(crate) mod meshes;
 pub(crate) mod profiles;
 pub(crate) mod steering;

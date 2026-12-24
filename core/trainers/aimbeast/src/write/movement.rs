@@ -3,6 +3,7 @@
 
 use crate::common::events;
 use crate::common::events::write::must_wait;
+use crate::common::lifts::Way;
 use crate::common::profiles::PAUSES;
 use crate::common::profiles::PROFILES;
 use crate::common::profiles::longest_used;
@@ -21,7 +22,6 @@ use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::MOVEMENT;
 use crate::jump;
 use crate::jump::boosts;
-use crate::jump::write::Way;
 use crate::jump::write::bot_records;
 use crate::movement::lives;
 use crate::movement::restarts;
@@ -45,7 +45,6 @@ use contracts::model::profiles::Change;
 use contracts::model::profiles::First;
 use contracts::model::profiles::Flight;
 use contracts::model::profiles::Half;
-use contracts::model::profiles::Jumps;
 use contracts::model::profiles::Movement;
 use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Range;
@@ -53,16 +52,12 @@ use contracts::model::profiles::Start;
 use contracts::model::profiles::Swing;
 use contracts::model::profiles::weighted_mean;
 use contracts::report::Report;
-use physics::heights::pushed::Lift;
 use physics::walls::Room;
 use std::error::Error;
 use std::ptr;
 
 /// How many cm/s² a flying body loses for each part of friction in the air while it presses no key.
 const AIR_BRAKING: f64 = 1000.0;
-
-/// Shortest time in seconds between two decisions to jump that a known file has.
-pub(crate) const SHORTEST_JUMP: f64 = 0.05;
 
 /// Reason for a bot whose movement profiles differ in what they share.
 const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \
@@ -298,23 +293,6 @@ pub(crate) fn new_turns(
     let mut turns = NewTurns::new(name, bot, &patterns, main.unwrap_or(0), room, effort);
     turns.keep(distance);
     turns
-}
-
-/// Returns what lifts a new bot again and again in the air and when it does, if its most common
-/// movement profile uses that.
-pub(crate) fn used_lift(bot: &Bot) -> Option<(Lift, Jumps)> {
-    let main = longest_used(bot, &bot.patterns)?;
-    let jumps = main.value.jumps?;
-    match Way::new(&bot.character.movement) {
-        Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => {
-            Some((Lift::Jetpack(jetpack), jumps))
-        }
-        Way::Key(speed) if speed > 0.0 => {
-            let jetpack = bot.character.movement.jetpack;
-            Some((Lift::Jumps { speed, jetpack }, jumps))
-        }
-        _ => None,
-    }
 }
 
 /// Returns how much of its time a bot is in the air, with all its movement profiles.

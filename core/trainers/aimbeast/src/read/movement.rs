@@ -3,6 +3,7 @@
 
 use crate::common::events;
 use crate::common::events::read::Event;
+use crate::common::lifts::Rhythm;
 use crate::common::profiles::PAUSES;
 use crate::common::profiles::PROFILES;
 use crate::common::profiles::avoids_repeating;
@@ -17,7 +18,6 @@ use crate::file::schema::MOVEMENT;
 use crate::file::schema::RECORDING;
 use crate::flight::lost;
 use crate::jump::write as jumps;
-use crate::jump::write::Rhythm;
 use crate::jump::write::Tries;
 use crate::movement::coupled;
 use crate::movement::fading;

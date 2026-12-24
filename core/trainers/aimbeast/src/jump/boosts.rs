@@ -11,9 +11,9 @@
 
 use crate::common::engine::GRAVITY;
 use crate::common::events::write::NewEvent;
+use crate::common::lifts::SHORTEST_JUMP;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
-use crate::write::movement::SHORTEST_JUMP;
 use contracts::model::profiles::Boost;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Movement;

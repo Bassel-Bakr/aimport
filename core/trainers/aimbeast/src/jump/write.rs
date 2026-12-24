@@ -20,6 +20,10 @@ use crate::common::engine::GRAVITY;
 use crate::common::events::read::Event;
 use crate::common::events::read::take;
 use crate::common::events::write::NewEvent;
+use crate::common::lifts::ROUNDING;
+use crate::common::lifts::Rhythm;
+use crate::common::lifts::SHORTEST_JUMP;
+use crate::common::lifts::Way;
 use crate::common::steering::Steering;
 use crate::file::files::Losses;
 use crate::file::files::Profile;
@@ -29,7 +33,6 @@ use crate::file::parts::number;
 use crate::file::parts::text;
 use crate::jump::boosts;
 use crate::read::movement::uses;
-use crate::write::movement::SHORTEST_JUMP;
 use contracts::model::Sourced;
 use contracts::model::profiles::AirJumps;
 use contracts::model::profiles::Bot;
@@ -41,10 +44,6 @@ use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Range;
 use contracts::model::profiles::Stay;
 use contracts::model::profiles::stay;
-
-/// Number of jumps in the air from which on a bot never runs out of them. No known file has
-/// a number between 10 and 1000.
-const ENDLESS: u32 = 100;
 
 /// Number of jumps in the air of a bot that never runs out of them, as files have it.
 const ALWAYS: u32 = 1000;
@@ -61,9 +60,6 @@ const MOST: f64 = 0.75;
 /// Share of its time that a bot with a jetpack is taken to be in the air, because it only
 /// comes down to the ground now and then.
 const WITH_JETPACK: f64 = 0.95;
-
-/// Largest difference between equal chances or times.
-const ROUNDING: f64 = 1e-4;
 
 /// How often the intervals and the chances to hold the key are found anew, because each movement
 /// profile needs those of the others. They hardly change any more after a few times.
@@ -136,29 +132,6 @@ const LONG_FLIGHT: f64 = 3.0;
 
 /// Reason for a bot that has a jetpack and also jumps by itself.
 const ONLY_JETPACK: &str = "it only uses its jetpack and does not also jump by itself";
-
-/// What lets a bot jump in the game.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Way {
-    /// Its movement profile does, as often as there are jumps until it lands.
-    Tries,
-    /// A jetpack without force does, and all jumps have this speed.
-    Key(f64),
-    /// Its own jetpack lifts it instead.
-    Jetpack(Jetpack),
-}
-
-impl Way {
-    /// Returns the way for a bot that jumps.
-    pub fn new(movement: &Movement) -> Self {
-        let endless = movement.air_jumps.filter(|air| air.count >= ENDLESS);
-        match (endless, movement.jetpack) {
-            (Some(air), _) => Self::Key(air.speed),
-            (None, Some(jetpack)) => Self::Jetpack(jetpack),
-            (None, None) => Self::Tries,
-        }
-    }
-}
 
 /// Returns the records of a bot that jumps with any of its movement profiles, and adds the events
 /// that it needs for that. The jumps are those of its most common one, if that has some. Its control in
@@ -691,81 +664,6 @@ pub(crate) fn read_key(
         is_start.then_some(())
     });
     Some(jumps)
-}
-
-/// When a jetpack is on and off.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Rhythm {
-    /// Time until it may start.
-    pub interval: Range,
-    /// Time until it may stop.
-    pub duration: Range,
-    /// Chance to start after each time.
-    pub starts: f64,
-    /// Chance to stop after each time.
-    pub stops: f64,
-}
-
-impl Rhythm {
-    /// Does what a bot does with its jump key. One in the model that decides again after each
-    /// interval whether its jetpack is on starts by that chance in the game, and else stops
-    /// (docs/porting-open-questions.md, question 8). If it is on in turns, it always starts and
-    /// always stops, and the pauses before and after the other key also pass until it starts.
-    pub fn new(Jumps { interval, held }: Jumps) -> Self {
-        let duration = Range {
-            max: interval.max.max(SHORTEST_JUMP),
-            ..interval
-        };
-        let (pause, [starts, stops]) = match held {
-            Held::ByChance(chance) => (Range::default(), [chance, 1.0 - chance]),
-            Held::InTurns { pause } => (pause.times(2.0), [1.0; 2]),
-        };
-        Self {
-            interval: Range {
-                min: duration.min + pause.min,
-                max: duration.max + pause.max,
-            },
-            duration,
-            starts,
-            stops,
-        }
-    }
-
-    /// Reads the times and the chances of a bot.
-    pub fn read(bot: &Profile) -> Self {
-        Self {
-            interval: bot.switched_range(
-                "JetpackRandomizeActivationInterval",
-                "JetpackActivationIntervalMin",
-                "JetpackActivationIntervalMax",
-            ),
-            duration: bot.range("JetpackForceDurationMin", "JetpackForceDurationMax"),
-            starts: bot.number("JetpackActivationChance").min(1.0),
-            stops: bot.number("JetpackDeactivationChance").min(1.0),
-        }
-    }
-
-    /// Returns when a bot in the model holds its key to have the same rhythm, if it can: by a
-    /// chance, or in turns if the jetpack is not off for a shorter time than on.
-    pub fn jumps(self) -> Option<Jumps> {
-        let Self {
-            interval, duration, ..
-        } = self;
-        let is_same = interval == duration;
-        let pauses = [interval.min - duration.min, interval.max - duration.max];
-        let held = if [self.starts, self.stops] == [1.0; 2] {
-            let [min, max] = pauses.map(|time| time / 2.0);
-            let pause = Range::new(min, max);
-            (pause.min >= 0.0).then_some(Held::InTurns { pause })
-        } else {
-            let is_single = (self.starts + self.stops - 1.0).abs() < ROUNDING;
-            (is_same && is_single && self.starts > 0.0).then_some(Held::ByChance(self.starts))
-        };
-        held.map(|held| Jumps {
-            interval: duration,
-            held,
-        })
-    }
 }
 
 /// Tells whether a bot has a jetpack that does nothing but let it jump whenever it starts.
