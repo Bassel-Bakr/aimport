@@ -13,8 +13,9 @@ use crate::common::step::Step;
 use crate::common::teams::{Teams, slot_teams};
 use crate::common::waypoints::Path;
 use crate::file::profiles::Profiles;
+use crate::map::colours::Colours;
 use contracts::report::Report;
-use contracts::scenario::map::{Area, Effect, Map, Passage, Spawn, SpawnGroup, Zone};
+use contracts::scenario::map::{Area, Effect, Look, Map, Passage, Patch, Spawn, SpawnGroup, Zone};
 use contracts::scenario::{Bots, Sourced};
 use geometry::solid::Solid;
 use geometry::space::{Point, bounds};
@@ -54,6 +55,10 @@ pub(crate) struct Layout {
     pub(crate) places: Vec<Place>,
     /// The zones that do something to characters.
     pub(crate) zones: Vec<Zone>,
+    /// What everybody sees instead of some of the solids.
+    pub(crate) looks: Vec<Look>,
+    /// The surfaces with a flat colour.
+    pub(crate) colours: Colours,
     /// Names of the objects that are left out, with the reason and how many
     /// there are.
     pub(crate) left_out: BTreeMap<(String, &'static str), usize>,
@@ -202,6 +207,7 @@ impl Layout {
             solids,
             player_spawns,
             zones: self.zones.iter().map(|it| scaled_zone(it, scale)).collect(),
+            looks: self.looks.iter().map(|it| scaled_look(it, scale)).collect(),
         };
         let mut map = top.sourced(map, &["MapScale", "PlayerTeam", "BotTeams"]);
         map.sources.insert(0, MAP_DATA.to_owned());
@@ -332,6 +338,22 @@ fn scaled(solid: &Solid, scale: f64) -> Solid {
         position: solid.position * scale,
         size: solid.size * scale,
         ..solid.clone()
+    }
+}
+
+/// Returns a look with all its places multiplied.
+fn scaled_look(look: &Look, scale: f64) -> Look {
+    let parts = look.parts.iter().map(|part| Patch {
+        colour: part.colour,
+        triangles: part
+            .triangles
+            .iter()
+            .map(|it| it.map(|corner| corner * scale))
+            .collect(),
+    });
+    Look {
+        solids: look.solids.clone(),
+        parts: parts.collect(),
     }
 }
 

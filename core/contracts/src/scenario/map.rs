@@ -29,6 +29,26 @@ pub struct Map {
     pub spawn_groups: Vec<SpawnGroup>,
     /// The zones that do something to characters.
     pub zones: Vec<Zone>,
+    /// What everybody sees instead of the shapes of some solids.
+    pub looks: Vec<Look>,
+}
+
+/// The mesh that some solids stand for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Look {
+    /// The numbers of these solids.
+    pub solids: std::ops::Range<usize>,
+    /// Its parts.
+    pub parts: Vec<Patch>,
+}
+
+/// The part of a mesh with one material.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Patch {
+    /// Its red, green and blue, if it has the same colour everywhere.
+    pub colour: Option<[u8; 3]>,
+    /// The corners of its triangles.
+    pub triangles: Vec<[Point; 3]>,
 }
 
 /// A box that does something to every character that gets into it. Nobody sees it, and it stops nothing.

@@ -288,6 +288,7 @@ pub(crate) fn edit(
         groups: files.iter().map(Stored::group).collect(),
         kinds: items.as_ref().map_or_else(Vec::new, |_| Items::kinds()),
         items: items.unwrap_or_default(),
+        colours: None,
     };
     let files = write(files, name, order.name)?;
     Ok(Draft { sheet, files })
@@ -295,6 +296,9 @@ pub(crate) fn edit(
 
 /// Reason for a path.
 const NO_PATHS: &str = "bots of Aimbeast cannot get a path yet";
+
+/// Reason for shapes, which would need meshes.
+const NO_SHAPES: &str = "Aimbeast has no meshes, so a shape can only become spawn points here";
 
 /// Makes one change.
 fn apply(files: &mut Vec<Stored>, change: &Change, find_file: FindFile) -> Result<(), String> {
@@ -373,6 +377,8 @@ fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
         Change::Remove { item } => items.remove(item),
         Change::Add { kind, middle } => items.add(kind, *middle),
         Change::Path { .. } => Err(NO_PATHS.to_owned()),
+        Change::Shape { .. } => Err(NO_SHAPES.to_owned()),
+        Change::Spawns { places } => places.iter().try_for_each(|it| items.add("bots", *it)),
         Change::Set { .. } | Change::Grow { .. } | Change::Shrink { .. } => Ok(()),
     }
 }

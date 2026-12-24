@@ -5,6 +5,7 @@ import { Component, computed, inject } from '@angular/core';
 import type { GroupKind, Item } from '../core/data';
 import { type Vec3, each } from '../core/vectors';
 import { Builder } from '../state/builder';
+import { Panes } from '../state/panes';
 import { Session } from '../state/session';
 import { GroupFold } from './group-fold';
 
@@ -33,6 +34,8 @@ export class Editor {
   protected readonly session = inject(Session);
   /** The copy. */
   protected readonly builder = inject(Builder);
+  /** What is open. */
+  protected readonly panes = inject(Panes);
   /** The groups of settings that the scenario uses, and the others. */
   protected readonly groups = computed(() => {
     const all = this.builder.sheet()?.groups ?? [];

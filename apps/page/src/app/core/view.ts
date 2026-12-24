@@ -58,7 +58,7 @@ void main() {
   float line = 1.0 - min(min(cell.x, cell.y), 1.0);
   float far = length(eye - at);
   shade *= 1.0 - 0.22 * line * grid * exp(-far / 9000.0);
-  result = vec4(base.rgb * shade, base.a);
+  result = vec4(base.rgb * (tint.a > 1.5 ? 1.0 : shade), min(base.a, 1.0));
 }`;
 
 const COLOURS: Record<ThingKind, Colour> = {
@@ -77,6 +77,8 @@ const HEAD: Colour = [1, 0.36, 0.3, 1];
 const HELPER: Colour = [0.4, 0.65, 1, 0.45];
 const TRAIL_COLOUR: Colour = [1, 0.85, 0.5, 1];
 const WHITE: Colour = [1, 1, 1, 1];
+/** The opacity of what has the same colour in any light. */
+const GLOWS = 2;
 const FAR = 200000;
 const NEAR = 4;
 const TRAIL = 1.5;
@@ -225,7 +227,8 @@ function tired(share: number): Colour {
 }
 
 /** Returns the colour of something. Things of another size are a little lighter or darker, so that they stand out. */
-function colourOf({ kind, sides }: Thing): Colour {
+function colourOf({ kind, sides, colour }: Thing): Colour {
+  if (colour) return [colour[0] / 255, colour[1] / 255, colour[2] / 255, GLOWS];
   const corners = sides.flat();
   const wave = [0, 1, 2].reduce((sum, axis) => {
     const values = corners.map((corner) => corner[axis]);

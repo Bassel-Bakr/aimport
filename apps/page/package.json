@@ -17,6 +17,7 @@
     "@angular/core": "22.3.4",
     "@angular/platform-browser": "22.3.4",
     "@fontsource-variable/geist": "^5.3.1",
+    "earcut": "^3.3.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.9.1"
   },

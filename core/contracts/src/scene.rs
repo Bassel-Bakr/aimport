@@ -55,6 +55,8 @@ pub struct Scene {
     pub tracks: Vec<Vec<f32>>,
     /// The eyes of the player, three numbers for each moment, if the scenario moves a player who touches no key.
     pub player: Vec<f32>,
+    /// Whether the player always stays at the same place.
+    pub is_fixed: bool,
     /// Seconds of the game from one frame to the next.
     #[serde(skip)]
     pub frame: f64,
@@ -84,6 +86,9 @@ pub struct Thing {
     pub kind: &'static str,
     /// Its flat sides, each with its corners in their order.
     pub sides: Vec<Vec<[f32; 3]>>,
+    /// Its red, green and blue from 0 to 255, if they are known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub colour: Option<[u8; 3]>,
 }
 
 /// A weapon as far as somebody can play with it.

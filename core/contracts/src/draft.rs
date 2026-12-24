@@ -32,6 +32,8 @@ pub struct Sheet {
     pub items: Vec<Item>,
     /// What can be added to its map.
     pub kinds: Vec<Kind>,
+    /// How many colours of shapes its map still has room for, or nothing if it cannot have shapes.
+    pub colours: Option<usize>,
 }
 
 /// Something that can be added to a map.
@@ -124,6 +126,18 @@ pub struct Item {
     pub is_hidden: bool,
 }
 
+/// The part of a shape with one colour.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Coat {
+    /// Its colour, as red, green and blue with two hexadecimal digits each.
+    pub colour: String,
+    /// Its corners.
+    pub corners: Vec<[f64; 3]>,
+    /// Its triangles, as the numbers of three corners a, b and c. Everybody whom (c − a) × (b − a) points at sees it.
+    pub triangles: Vec<[usize; 3]>,
+}
+
 /// A change of a scenario.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "lowercase", deny_unknown_fields)]
@@ -180,6 +194,16 @@ pub enum Change {
         list: String,
         /// The position in it.
         index: usize,
+    },
+    /// Puts a coloured shape into the map that everybody sees and nothing touches.
+    Shape {
+        /// Its parts.
+        coats: Vec<Coat>,
+    },
+    /// Puts spawn points for bots into the map.
+    Spawns {
+        /// Where they are.
+        places: Vec<[f64; 3]>,
     },
     /// Lets all bots with a name follow a closed path again and again, instead of moving by themselves.
     Path {

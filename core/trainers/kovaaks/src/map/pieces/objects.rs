@@ -163,6 +163,16 @@ pub(crate) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
     new_brush(mesh, surface)
 }
 
+/// Tells whether an object is a spawn point of some teams.
+pub(crate) fn serves(text: &str, teams: u32) -> bool {
+    let Ok(object) = serde_json::from_str::<Value>(text) else {
+        return false;
+    };
+    let mask = property(&object, "TeamMask").as_u64();
+    object["name"].as_str() == Some("SpawnPoint")
+        && mask.is_none_or(|mask| mask & u64::from(teams) != 0)
+}
+
 /// Returns the text of a spawn point for any character of some teams, so that it only takes characters with these names.
 /// Returns nothing for other objects.
 pub(crate) fn reserve(text: &str, names: &str, teams: u32) -> Option<String> {

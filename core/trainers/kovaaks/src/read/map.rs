@@ -4,6 +4,7 @@
 use crate::common::waypoints::Waypoints;
 use crate::file::format;
 use crate::file::value::Value;
+use crate::map::colours::Colours;
 use crate::map::json::{UNKNOWN, add_brush, add_game_object, add_prop};
 use crate::map::read::Layout;
 use crate::map::reflex;
@@ -26,6 +27,7 @@ pub(crate) fn read_json(text: &str, scale: f64) -> Layout {
         layout.add_caveat("the map cannot be read, so nothing of it is kept");
         return layout;
     };
+    layout.colours = Colours::of(&map);
     let waypoints = Waypoints::of(&map);
     let origin = zones::origin(&map);
     for object in map["objects"].items() {

@@ -22,15 +22,20 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - Places and sizes snap to 10 cm. With Alt they do not.
 5. **Paths.** "Export" with "Path" (docs/app.md) opens a copy whose bot follows the marked stretch again and again. That is one
    change like all others: the pictures show it at once, and "Undo" takes it back.
-6. **Lists of Aimbeast.** Three lists can be changed under the settings:
+6. **Shapes.** "Import a shape" in the card of the map takes a picture, an SVG or a text and puts it where the
+   middle of the upper picture looks: flat on a wall, or facing the player and standing on what is there. It becomes one of these:
+   - **Prop:** a flat body with the colours of the picture, which nothing touches.
+   - **Path:** its outline, which a bot follows again and again, like a path from "Export".
+   - **Spawn points:** places for the bots, spread evenly over it.
+7. **Lists of Aimbeast.** Three lists can be changed under the settings:
    - **Bots** of the scenario, each with its file, its group of spawn points and its weight. "Add" makes a copy of the last bot with a
      file of its own, so its settings can differ. Another name in "File" takes a bot that is installed instead.
    - **Events** of the scenario. All ten and their four actions are there. "Events Amount" says how many count, and "Actions that happen"
      how many of the actions of an event.
    - **Recoil pattern** of a weapon, as points to the right and down.
-7. **Undo.** Takes back the last change, as often as there are changes, also with Ctrl+Z. "Throw away" takes back all after a second click. The page remembers the changes to a scenario until they are
+8. **Undo.** Takes back the last change, as often as there are changes, also with Ctrl+Z. "Throw away" takes back all after a second click. The page remembers the changes to a scenario until they are
    thrown away, also after it was closed.
-8. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game if that is wanted. It never
+9. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game if that is wanted. It never
    writes over the original. Other files that are there already need a second click and are kept in the backup folder.
 
 ## How it works
@@ -65,6 +70,58 @@ A path in KovaaKs gives the bot a character and a movement of its own, so nothin
 - The copy is played once for a round of the path. If its bot gets more than 25 cm away from the stretch, the dialog says how
   far. In a test with 652 stretches of 368 scenarios, half of the bots stayed within 5 cm, three quarters within 8 cm, and 69 got
   more than 25 cm away, most of them because they have to walk.
+
+## Shapes
+
+The page works out the shape itself, because a browser can read pictures, SVG files and fonts, so it works the same in the
+version for the browser (docs/web.md). The change of the copy only has the result: a mesh with colours, the points of a path or
+the places of spawn points. Nothing of the picture is uploaded or kept.
+
+1. **Raster.** The browser draws the picture, the SVG or the text into a grid with at most 512 cells on its longer side.
+2. **Background.** What is transparent does not count. If nothing is, the colour that most cells of the border have is the
+   background. "Leave out the background" can be turned off.
+3. **Colours.** The cells are sorted into a few colours, at most as many as the map has free surfaces (below). Spots that are
+   too small to see at the wanted detail join their neighbours.
+4. **Outlines.** The borders of each colour are traced along the edges of the cells and thinned (Douglas–Peucker). "Detail" says
+   how far they may be off. A border between two colours is thinned once for both, from one point where three colours meet to
+   the next one, so no gap opens and nothing overlaps. The whole shape lies in one plane.
+5. **Triangles.** Each outline with its holes is cut into triangles by its ears.
+
+**Prop in KovaaKs.** One brush called `DefaultNoCollision` with a section for each colour in `procedural` (C-053). Each
+section names a surface of `materialSets`, of which a map has eight: two groups with a wall, a ground, a ceiling and a ramp.
+A third group made the game crash, so none is ever added.
+- A colour takes a surface that has just this flat colour already, or one that no visible brush uses, which gets the material
+  `MI_WA_PureColor` with the colour as its tint. A surface that something else uses never changes.
+- Of 830 maps in the workshop folder, 761 leave 4 or 5 surfaces free, 44 more, and 25 fewer, 3 of these none. The dialog says
+  how many colours there is room for.
+- "Leave out hidden faces" is on if the player cannot move. Then only the front is written, which faces the player. Without
+  it, the shape has a thickness, a back and sides, which takes about six times as many vertices.
+- The mesh is as long as a cube of the game and the brush stretches it, like the cut cubes of the game (C-053).
+- The numbers of a mesh are written in few lines and with four decimals, because a large file makes each restart of a run
+  hitch.
+
+**Prop in Aimbeast.** It has no meshes and no colours for blocks. The conversion builds a flat shape from thin blocks
+(C-053), and one with a thickness from a box around each of its parts (C-060) or, with at most 32 corners, as one body around
+all of them, which is much coarser. An Aimbeast original
+cannot get a prop yet.
+
+**Path.** The longest outline, or the longest line if an SVG only has lines. An outline is a round. The bot goes along a line that
+ends somewhere else than it begins and the same way back, or straight back to the start if "Goes round" is on. "Draw the line"
+adds a strip of 6 cm as a prop, which takes a colour. The rules for paths above hold for it.
+
+**Spawn points.** On a grid of triangles, which gives each point the same distance to its neighbours, with at least the
+distance that was asked for. In KovaaKs, they take over everything else from the first spawn point of the bots, such as its
+team and its characters. In Aimbeast, they belong to group 1, like those of "Add". The old ones stay.
+
+**Limits.**
+- KovaaKs reads no pictures of its own, so a photo becomes a few flat colours.
+- The theme of a player replaces the materials of every map, and so the colours of a shape, unless "Override Scenario Visuals"
+  is off **[read in the notes of Flow Fix]**.
+- Maps in the old format of Reflex have no meshes, so there it can only be spawn points.
+- The pictures show the mesh in its colours, but also from behind, where the game shows nothing if it only has a front.
+- An SVG with scripts or with pictures from elsewhere is drawn without them. Its lines only count as lines if nothing in it is
+  filled, and its fills are only known from attributes, not from its style sheets.
+- A picture of at most 48 pixels counts as pixel art and keeps its steps. All others are smoothed.
 
 A length in the panel is in centimetres as they are in the pictures. A block grows and turns about its middle, although the game
 has its pivot elsewhere. What both games call a turn is a roll, a pitch and a yaw in degrees.

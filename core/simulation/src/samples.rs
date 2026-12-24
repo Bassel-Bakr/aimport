@@ -70,5 +70,6 @@ pub fn map(zones: &[(Point, Effect)]) -> Map {
             }],
         }],
         zones: zones.collect(),
+        ..Map::default()
     }
 }

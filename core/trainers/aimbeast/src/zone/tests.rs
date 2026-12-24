@@ -112,6 +112,7 @@ fn room(zone: Zone, player: Point, bot: Area) -> Scenario {
             areas: vec![bot],
         }],
         zones: vec![zone],
+        ..Map::default()
     };
     scenario.geometry = Some(Sourced::unsourced(map));
     scenario

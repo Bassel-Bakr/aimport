@@ -40,6 +40,7 @@ fn room() -> Map {
             }],
         }],
         zones: Vec::new(),
+        ..Map::default()
     }
 }
 

@@ -13,7 +13,7 @@ use crate::file::value::Value;
 use crate::map::meshes::{is_simplified, parts};
 use crate::map::read::{Layout, Place};
 use crate::map::{bodies, drawings, props};
-use contracts::scenario::map::Area;
+use contracts::scenario::map::{Area, Look, Patch};
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Surface};
 use geometry::space::{Point, Rotation, bounds};
@@ -43,6 +43,9 @@ pub(crate) const VOLUME: f64 = 200.0;
 /// Half of the length in centimetres of the cube of water in each direction.
 pub(crate) const WATER: f64 = 100.0;
 
+/// The corners of a mesh, and the triangles of each of its sections.
+type Mesh = (Vec<Point>, Vec<Vec<[usize; 3]>>);
+
 /// Tells whether an object for decoration stops something.
 fn stops_something(object: &Value) -> bool {
     let key = "EnableCollision";
@@ -68,18 +71,37 @@ pub(crate) fn add_brush(
     };
     let mut placement = placement(object).ok_or(UNUSABLE)?;
     placement.scale = placement.scale * LENGTH;
+    let first = layout.solids.len();
+    add_body(object, &placement, scale, surface, layout)?;
+    if surface == Surface::Scenery {
+        add_look(object, &placement, scale, first, layout);
+    }
+    Ok(())
+}
+
+/// Adds the solids of a brush in a map with this scale.
+fn add_body(
+    object: &Value,
+    placement: &Placement,
+    scale: f64,
+    surface: Surface,
+    layout: &mut Layout,
+) -> Result<(), &'static str> {
     let mesh = object["mesh"].as_str().unwrap_or_default();
     let parts = match &object["procedural"] {
         Value::Null => parts(mesh).ok_or(UNKNOWN)?,
+        sections if is_flat(sections) => {
+            return add_large(sections, placement, scale, surface, layout);
+        }
         sections => match cut_cube(sections) {
-            Err(TOO_MANY) => return add_large(sections, &placement, scale, surface, layout),
+            Err(TOO_MANY) => return add_large(sections, placement, scale, surface, layout),
             part => vec![part?],
         },
     };
     if is_simplified(mesh) {
         layout.add_caveat("some round shapes are built from simpler ones that differ a little");
     }
-    let solids = parts.iter().map(|part| part.place(&placement, surface));
+    let solids = parts.iter().map(|part| part.place(placement, surface));
     layout.solids.extend(solids);
     Ok(())
 }
@@ -148,7 +170,42 @@ fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
     Ok(Part::convex(&corners.collect::<Vec<_>>()))
 }
 
-/// Adds a mesh with more corners than a convex body may have in a map with this scale: a flat one as a
+/// Lets everybody see the mesh of a brush in a map with this scale instead of the solids from a number on, which stand for
+/// it.
+fn add_look(
+    object: &Value,
+    placement: &Placement,
+    scale: f64,
+    first: usize,
+    layout: &mut Layout,
+) -> Option<()> {
+    let (corners, triangles) = mesh(&object["procedural"], placement, scale)?;
+    let parts = triangles.iter().enumerate();
+    let parts = parts.map(|(section, triangles)| Patch {
+        colour: layout.colours.find(&object["materialSets"], section),
+        triangles: triangles
+            .iter()
+            .map(|it| it.map(|index| corners[index]))
+            .collect(),
+    });
+    let parts: Vec<_> = parts.collect();
+    let solids = first..layout.solids.len();
+    let is_seen = parts.iter().any(|part| !part.triangles.is_empty());
+    is_seen.then(|| layout.looks.push(Look { solids, parts }))
+}
+
+/// Tells whether a mesh is a drawing.
+fn is_flat(sections: &Value) -> bool {
+    let place = Placement {
+        position: Point::default(),
+        rotation: Rotation::default(),
+        scale: Point::new(1.0, 1.0, 1.0),
+    };
+    let mesh = mesh(sections, &place, LENGTH);
+    mesh.is_some_and(|(corners, triangles)| drawings::is_flat(&corners, &triangles.concat()))
+}
+
+/// Adds a mesh that is flat or has more corners than a convex body may have in a map with this scale: a flat one as a
 /// drawing (C-053), and another one as boxes around its parts (C-060).
 fn add_large(
     sections: &Value,
@@ -158,6 +215,7 @@ fn add_large(
     layout: &mut Layout,
 ) -> Result<(), &'static str> {
     let (corners, triangles) = mesh(sections, placement, scale).ok_or(UNUSABLE)?;
+    let triangles = triangles.concat();
     if let Some(solids) = drawings::build(&corners, &triangles, scale, surface) {
         layout.solids.extend(solids);
         layout.add_caveat(
@@ -174,13 +232,9 @@ fn add_large(
     Ok(())
 }
 
-/// Reads the corners of a mesh where they are in a map with this scale, and its triangles, each with
-/// the indices of its corners. Vertices at the same place are one corner.
-fn mesh(
-    sections: &Value,
-    placement: &Placement,
-    scale: f64,
-) -> Option<(Vec<Point>, Vec<[usize; 3]>)> {
+/// Reads the corners of a mesh where they are in a map with this scale, and the triangles of each of its sections with
+/// the indices of their corners. Vertices at the same place are one corner.
+fn mesh(sections: &Value, placement: &Placement, scale: f64) -> Option<Mesh> {
     let mut corners = Vec::new();
     let mut known = BTreeMap::new();
     let mut triangles = Vec::new();
@@ -199,7 +253,7 @@ fn mesh(
         };
         let indices = section["vertices"].items().iter().map(&mut index);
         let indices = indices.collect::<Option<Vec<_>>>()?;
-        triangles.extend(section_triangles(section, &indices)?);
+        triangles.push(section_triangles(section, &indices)?);
     }
     Some((corners, triangles))
 }

@@ -2,10 +2,13 @@
 //! (docs/builder.md).
 
 pub(crate) mod objects;
+mod paints;
 pub(crate) mod reflex;
+mod shapes;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::common::teams::Teams;
@@ -46,7 +49,9 @@ const UNUSUAL: &str = "this item cannot be moved";
 /// The text of a map.
 pub(crate) struct Pieces<'a> {
     /// The text before the first object.
-    start: &'a str,
+    start: Cow<'a, str>,
+    /// Where the groups of materials are in that.
+    sets: Range<usize>,
     /// The objects, and in a Reflex map also all other blocks.
     all: Vec<Piece>,
     /// The text after the last object.
@@ -101,6 +106,9 @@ struct Outline<'a> {
     /// The text of each object.
     #[serde(borrow, default)]
     objects: Option<&'a RawValue>,
+    /// The text of the groups of materials.
+    #[serde(borrow, default, rename = "materialSets")]
+    materials: Option<&'a RawValue>,
 }
 
 /// Returns where a part of a text is in it.
@@ -121,6 +129,14 @@ impl Form {
         }
     }
 
+    /// Tells whether an object is a place where some teams appear.
+    fn serves(self, text: &str, teams: u32) -> bool {
+        match self {
+            Self::Json { .. } => objects::serves(text, teams),
+            Self::Reflex => reflex::serves(text, teams),
+        }
+    }
+
     /// Returns the text of an object that is somewhere else.
     fn put(self, text: &str, body: &Body, place: &Placement) -> Option<String> {
         match self {
@@ -136,7 +152,8 @@ impl<'a> Pieces<'a> {
         match map {
             Map::Json(text) => Self::read_json(text, scale),
             Map::Reflex(text) => Self {
-                start: "",
+                start: "".into(),
+                sets: 0..0,
                 all: reflex::split(text),
                 end: "",
                 is_open: true,
@@ -151,7 +168,9 @@ impl<'a> Pieces<'a> {
         let outline = serde_json::from_str(text).unwrap_or(Outline {
             version: String::new(),
             objects: None,
+            materials: None,
         });
+        let sets = outline.materials.map(|sets| span(text, sets.get()));
         let list = outline.objects.map_or("", RawValue::get);
         let objects: Vec<&RawValue> = serde_json::from_str(list).unwrap_or_default();
         let is_open = list.starts_with('[');
@@ -170,7 +189,8 @@ impl<'a> Pieces<'a> {
             text: text[span.clone()].to_owned(),
         });
         Self {
-            start: &text[..start],
+            start: text[..start].into(),
+            sets: sets.filter(|sets| sets.end <= start).unwrap_or(0..0),
             all: all.collect(),
             end: &text[end..],
             is_open,
@@ -303,7 +323,7 @@ impl<'a> Pieces<'a> {
 
     /// Returns the whole text.
     pub(crate) fn text(&self) -> String {
-        let mut text = self.start.to_owned();
+        let mut text = self.start.to_string();
         for (index, piece) in self.all.iter().enumerate() {
             text.push_str(if index > 0 { &piece.gap } else { "" });
             text.push_str(&piece.text);

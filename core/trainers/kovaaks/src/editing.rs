@@ -132,6 +132,8 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
                 let course = Course { bot, points, speed };
                 course.apply(top, sections, &mut pieces)?;
             }
+            Change::Shape { coats } => pieces.draw(coats)?,
+            Change::Spawns { places } => pieces.spread(places, teams(top))?,
             Change::Grow { .. } | Change::Shrink { .. } => {
                 return Err("a scenario of KovaaKs has no such list".to_owned());
             }
@@ -139,6 +141,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
     }
     let items = pieces.items();
     let kinds = pieces.kinds();
+    let colours = pieces.free_colours();
     let text = pieces.text();
     document.map = match map {
         Map::Json(_) => Map::Json(text.into()),
@@ -148,6 +151,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         groups: groups(document),
         items,
         kinds,
+        colours,
     };
     rename(&mut document.top, order.name);
     Ok(Draft {

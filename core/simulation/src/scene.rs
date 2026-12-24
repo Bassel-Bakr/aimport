@@ -8,7 +8,7 @@ use crate::stage::{Stage, numbers};
 use crate::zones::above_floor;
 use crate::zones::actor::{Manner, Role};
 use crate::zones::hero::{Hero, Keys, Stand};
-use contracts::scenario::map::{Effect, GRAVITY, Map, Spawn};
+use contracts::scenario::map::{Effect, GRAVITY, Map, Patch, Spawn};
 use contracts::scenario::profiles::{Bot, Pattern, Player, Shape};
 use contracts::scenario::{BotKind, Scenario};
 use contracts::scene::{Arms, Bullet, Cast, Press, Scene, Show, Thing, Wish};
@@ -81,10 +81,16 @@ pub async fn perform<R: Rule>(
         kill_limit: scenario.kill_limit.value,
         rate: speed / (EVERY as f64 * FRAME),
         tracks,
+        is_fixed: player_track.is_empty() && player.is_some_and(is_fixed),
         player: player_track,
         frame: FRAME,
         keys,
     }
+}
+
+/// Tells whether no key moves the player to the side.
+fn is_fixed(player: &Player) -> bool {
+    player.character.movement.speed <= 0.0
 }
 
 /// Describes the weapon in the hand of the player.
@@ -146,7 +152,11 @@ fn sides(corners: &[Point]) -> Vec<Vec<[f32; 3]>> {
 
 /// Returns everything solid or visible in a map.
 fn solids(map: &Map) -> Vec<Thing> {
-    let things = map.solids.iter().map(|solid| Thing {
+    let is_seen = |index: &usize| !map.looks.iter().any(|look| look.solids.contains(index));
+    let solids = map.solids.iter().enumerate();
+    let solids = solids.filter(|(index, _)| is_seen(index));
+    let things = solids.map(|(_, solid)| Thing {
+        colour: None,
         kind: match solid.surface {
             Surface::Wall => "wall",
             Surface::Glass => "glass",
@@ -160,7 +170,18 @@ fn solids(map: &Map) -> Vec<Thing> {
             .flat_map(|corners| sides(corners))
             .collect(),
     });
-    things.take(MOST_BODIES).collect()
+    let parts = map.looks.iter().flat_map(|look| &look.parts);
+    parts.map(mesh).chain(things).take(MOST_BODIES).collect()
+}
+
+/// Returns a part of a mesh that stops nothing.
+fn mesh(part: &Patch) -> Thing {
+    let triangles = part.triangles.iter();
+    Thing {
+        kind: "scenery",
+        sides: triangles.map(|it| it.map(numbers).to_vec()).collect(),
+        colour: part.colour,
+    }
 }
 
 /// Returns the zones of a map.
@@ -173,6 +194,7 @@ fn zones(map: &Map) -> Vec<Thing> {
         });
         let corners = corners.map(|it| zone.position + zone.rotation.apply(it.scaled(zone.size)));
         Thing {
+            colour: None,
             kind: match zone.effect {
                 Effect::Hurt(_) => "hurt",
                 Effect::Move(_) => "move",

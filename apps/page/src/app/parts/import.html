@@ -1,0 +1,384 @@
+<dialog
+  #box
+  class="bg-side text-foreground m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-3xl flex-col rounded-xl border text-sm shadow-2xl backdrop:bg-black/60 open:flex"
+  aria-labelledby="import-title"
+  (close)="leave()"
+  (dragover)="$event.preventDefault()"
+  (drop)="drop($event)"
+>
+  <header class="flex items-start gap-3 border-b px-4 py-3">
+    <div class="min-w-0 flex-1">
+      <h2 id="import-title" class="text-base font-semibold tracking-tight">Import a shape</h2>
+      <p class="text-muted-foreground mt-0.5">
+        A picture, an SVG or text. It lands where the upper picture looks.
+      </p>
+    </div>
+    <button class="btn btn-icon btn-sm -me-1.5" type="button" aria-label="Close" (click)="close()">
+      <span class="icon icon-[lucide--x]"></span>
+    </button>
+  </header>
+  <div class="grid min-h-0 gap-4 overflow-y-auto p-4 md:grid-cols-[minmax(0,1fr)_19rem]">
+    <div class="flex min-w-0 flex-col gap-2.5">
+      <div class="segments flex" role="group" aria-label="From">
+        <button
+          class="segment"
+          type="button"
+          [attr.aria-pressed]="!isText()"
+          (click)="isText.set(false)"
+        >
+          Picture or SVG
+        </button>
+        <button
+          class="segment"
+          type="button"
+          [attr.aria-pressed]="isText()"
+          (click)="isText.set(true)"
+        >
+          Text
+        </button>
+      </div>
+      <input
+        #file
+        class="hidden"
+        type="file"
+        accept="image/*,.svg"
+        aria-label="Picture or SVG"
+        (change)="open(file.files); file.value = ''"
+      />
+      <div class="grid aspect-4/3 place-items-center overflow-hidden rounded-lg border bg-black">
+        @if (drawing()) {
+        <svg
+          class="size-full"
+          role="img"
+          aria-label="What becomes of it"
+          [attr.viewBox]="preview().view"
+        >
+          @for (part of preview().parts; track $index) {
+          <path
+            [attr.d]="part.path"
+            [attr.fill]="part.colour"
+            [attr.fill-opacity]="kind() === 'spawns' ? 0.25 : 1"
+            [attr.stroke]="kind() === 'spawns' ? 'none' : '#808080'"
+            stroke-opacity="0.6"
+            stroke-width="1"
+            vector-effect="non-scaling-stroke"
+          />
+          } @if (preview().line) {
+          <path
+            class="stroke-searched"
+            fill="none"
+            stroke-width="2"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+            [attr.d]="preview().line"
+          />
+          } @if (preview().start; as start) {
+          <circle
+            class="fill-foreground"
+            [attr.cx]="start[0]"
+            [attr.cy]="start[1]"
+            [attr.r]="preview().dot"
+          />
+          } @for (spot of spots(); track $index) {
+          <circle
+            class="fill-searched"
+            [attr.cx]="spot[0]"
+            [attr.cy]="spot[1]"
+            [attr.r]="preview().radius"
+          />
+          }
+        </svg>
+        } @else if (!isText()) {
+        <button class="btn btn-outline" type="button" (click)="file.click()">
+          <span class="icon icon-[lucide--image-up]"></span>Choose a file
+        </button>
+        }
+      </div>
+      @if (isText()) {
+      <textarea
+        #words
+        class="input h-16 resize-none py-1.5"
+        aria-label="Text"
+        [value]="text()"
+        (input)="text.set(words.value)"
+      ></textarea>
+      <div class="flex gap-2">
+        <select #face class="select" aria-label="Font" (change)="font.set(face.value)">
+          @for (it of fonts; track it.name) {
+          <option [value]="it.font" [selected]="it.font === font()">{{ it.name }}</option>
+          }
+        </select>
+        <input
+          #paint
+          class="border-input h-8 w-12 shrink-0 cursor-pointer rounded-md border bg-(--field) p-1"
+          type="color"
+          aria-label="Colour"
+          [value]="colour()"
+          (input)="colour.set(paint.value)"
+        />
+      </div>
+      } @else if (drawing()) {
+      <div class="flex items-center gap-2">
+        <span class="icon icon-[lucide--image] text-muted-foreground"></span>
+        <span class="min-w-0 flex-1 truncate">{{ name() }}</span>
+        <button class="btn btn-outline btn-sm" type="button" (click)="file.click()">
+          Another file
+        </button>
+      </div>
+      } @if (problem()) {
+      <p class="text-destructive first-letter:uppercase" role="alert">{{ problem() }}.</p>
+      }
+    </div>
+    <div class="flex min-w-0 flex-col gap-3.5">
+      <div class="flex flex-col gap-1.5">
+        <span class="font-medium">It becomes</span>
+        <div class="segments flex" role="group" aria-label="It becomes">
+          @for (it of kinds; track it.kind) {
+          <button
+            class="segment disabled:pointer-events-none disabled:opacity-50"
+            type="button"
+            [disabled]="room() === null && it.kind !== 'spawns'"
+            [attr.aria-pressed]="it.kind === kind()"
+            (click)="kind.set(it.kind)"
+          >
+            <span class="icon" [class]="it.icon"></span>{{ it.name }}
+          </button>
+          }
+        </div>
+        @if (room() === null) {
+        <span class="text-muted-foreground text-xs leading-relaxed">
+          Props and paths need a map of KovaaKs in its newer format.
+        </span>
+        }
+      </div>
+      <label class="flex items-center justify-between gap-3">
+        Width
+        <span class="flex items-center gap-2">
+          <input
+            #wide
+            class="input w-20"
+            type="number"
+            min="1"
+            step="any"
+            [value]="width()"
+            (change)="change('width', wide)"
+          /><span class="text-muted-foreground w-9">cm</span>
+        </span>
+      </label>
+      @switch (kind()) { @case ('prop') {
+      <div class="flex items-center justify-between gap-3">
+        <label for="import-colours">Colours</label>
+        <span class="flex min-w-0 items-center gap-2">
+          <span class="flex flex-wrap justify-end gap-1">
+            @for (part of parts(); track part.colour) {
+            <span
+              class="size-5 rounded-md border"
+              [title]="'#' + part.colour"
+              [style.background]="'#' + part.colour"
+            ></span>
+            }
+          </span>
+          <input
+            #many
+            id="import-colours"
+            class="input w-14 shrink-0"
+            type="number"
+            min="1"
+            [max]="room()"
+            step="1"
+            aria-describedby="import-room"
+            [value]="most()"
+            (change)="change('most', many)"
+          />
+        </span>
+      </div>
+      } @case ('path') {
+      <label class="flex items-center justify-between gap-3">
+        Speed
+        <span class="flex items-center gap-2">
+          <input
+            #fast
+            class="input w-20"
+            type="number"
+            min="1"
+            step="any"
+            [value]="speed()"
+            (change)="change('speed', fast)"
+          /><span class="text-muted-foreground w-9">cm/s</span>
+        </span>
+      </label>
+      <label class="flex items-center justify-between gap-3">
+        Bot
+        <select #who class="select max-w-44" (change)="bot.set(who.value)">
+          @for (it of bots(); track it) {
+          <option [value]="it" [selected]="it === bot()">{{ it }}</option>
+          }
+        </select>
+      </label>
+      } @case ('spawns') {
+      <label class="flex items-center justify-between gap-3">
+        Distance
+        <span class="flex items-center gap-2">
+          <input
+            #apart
+            class="input w-20"
+            type="number"
+            min="10"
+            step="any"
+            [value]="gap()"
+            (change)="change('gap', apart)"
+          /><span class="text-muted-foreground w-9">cm</span>
+        </span>
+      </label>
+      } } @if (kind() !== 'spawns') {
+      <label class="flex flex-col gap-1">
+        <span class="flex justify-between">
+          Detail<span class="text-muted-foreground tabular-nums">{{ detail() }}%</span>
+        </span>
+        <input
+          #close
+          class="slider"
+          type="range"
+          min="0"
+          max="100"
+          [style.--share]="detail() + '%'"
+          [value]="detail()"
+          (input)="detail.set(close.valueAsNumber)"
+        />
+      </label>
+      } @if (!isText()) {
+      <label class="flex cursor-pointer items-start justify-between gap-3">
+        Leave out the background
+        <input
+          #cutout
+          class="switch mt-0.5"
+          type="checkbox"
+          role="switch"
+          [checked]="isCutOut()"
+          (change)="isCutOut.set(cutout.checked)"
+        />
+      </label>
+      } @if (kind() === 'prop') {
+      <label class="flex cursor-pointer items-start justify-between gap-3">
+        <span>
+          Leave out hidden faces
+          <span class="text-muted-foreground block text-xs leading-relaxed">
+            {{ isFixed() ? 'The player never moves here, so nobody sees the back.' : 'The player can
+            move here, and would see nothing from behind.' }}
+          </span>
+        </span>
+        <input
+          #front
+          class="switch mt-0.5"
+          type="checkbox"
+          role="switch"
+          [checked]="isFlat()"
+          (change)="isFlat.set(front.checked)"
+        />
+      </label>
+      @if (!isFlat()) {
+      <label class="flex items-center justify-between gap-3">
+        Thickness
+        <span class="flex items-center gap-2">
+          <input
+            #deep
+            class="input w-20"
+            type="number"
+            min="0.1"
+            step="any"
+            [value]="thickness()"
+            (change)="change('thickness', deep)"
+          /><span class="text-muted-foreground w-9">cm</span>
+        </span>
+      </label>
+      } } @if (kind() === 'path') { @if (isOpen()) {
+      <label class="flex cursor-pointer items-start justify-between gap-3">
+        <span>
+          Goes round
+          <span class="text-muted-foreground block text-xs leading-relaxed">
+            The end of the line leads straight back to its start, not the same way back.
+          </span>
+        </span>
+        <input
+          #circle
+          class="switch mt-0.5"
+          type="checkbox"
+          role="switch"
+          [checked]="isRound()"
+          (change)="isRound.set(circle.checked)"
+        />
+      </label>
+      }
+      <label class="flex cursor-pointer items-start justify-between gap-3">
+        <span>
+          Draw the line
+          <span class="text-muted-foreground block text-xs leading-relaxed">
+            The player sees where the bot will go.
+          </span>
+        </span>
+        <input
+          #shown
+          class="switch mt-0.5"
+          type="checkbox"
+          role="switch"
+          [disabled]="!room()"
+          [checked]="isDrawn()"
+          (change)="isDrawn.set(shown.checked)"
+        />
+      </label>
+      } @if (drawing()) {
+      <ul class="flex flex-col gap-2 rounded-lg border p-3" aria-live="polite">
+        @if (!result().length) {
+        <li>Nothing is left of it. {{ advice() }}</li>
+        } @else {
+        <li class="flex gap-2.5">
+          <span class="game mt-0.5" [attr.data-game]="games()[0]"></span>
+          <span class="min-w-0">
+            @switch (kind()) { @case ('prop') { {{ corners()[0] | number }} vertices{{ corners()[1]
+            ? ' instead of ' + (corners()[1] | number) : '' }}
+            <span id="import-room" class="text-muted-foreground block text-xs leading-relaxed">
+              This map has room for {{ room() }} more {{ room() === 1 ? 'colour' : 'colours' }}.
+            </span>
+            } @case ('path') { {{ round().turns | number }} turns, once round in {{ round().time |
+            number: '1.1-1' }} s
+            <span class="text-muted-foreground block text-xs leading-relaxed">
+              All bots called {{ bot() }} follow it, at one speed all the way.
+            </span>
+            } @case ('spawns') { {{ spots().length | number }} spawn {{ spots().length === 1 ?
+            'point' : 'points' }}
+            <span class="text-muted-foreground block text-xs leading-relaxed">
+              {{ games()[0] === 'KovaaKs' ? 'For the bots of the first spawn point.' : 'For the bots
+              of group 1.' }} The old ones stay.
+            </span>
+            } }
+          </span>
+        </li>
+        @if (builder.converts() && kind() !== 'spawns' && games()[1]) {
+        <li class="flex gap-2.5">
+          <span class="game mt-0.5" [attr.data-game]="games()[1]"></span>
+          <span class="min-w-0">
+            {{ kind() === 'prop' ? 'Blocks without colours' : 'Launch pads or single places' }}
+            <span class="text-muted-foreground block text-xs leading-relaxed">
+              {{ kind() === 'prop' ? 'It has no meshes, and everything is solid there. What would
+              stop shots at bots is left out.' : 'It has no paths. The report says what became of
+              this one.' }}
+            </span>
+          </span>
+        </li>
+        } }
+      </ul>
+      }
+    </div>
+  </div>
+  <footer class="flex justify-end gap-2 border-t px-4 py-3">
+    <button class="btn" type="button" (click)="close()">Cancel</button>
+    <button
+      class="btn btn-primary"
+      type="button"
+      [disabled]="!result().length || builder.isStale"
+      (click)="add()"
+    >
+      <span class="icon icon-[lucide--plus]"></span>Add to the map
+    </button>
+  </footer>
+</dialog>

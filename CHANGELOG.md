@@ -15,6 +15,10 @@ What changed for players and scenario creators in each version of AimPort. The p
   back or the same way back. The page tells you if the bot cannot follow it closely. This is for KovaaKs scenarios so far,
   except those with maps in the old format of Reflex. In Aimbeast, the bot follows the same path if it is alone or if its
   path has enough room.
+- Import a shape: edit a copy and turn a picture, an SVG file or text into a prop with colours, a path for a bot or spawn
+  points. If the player never moves, the prop only gets the faces that somebody can see, which keeps the map small. Nothing is
+  uploaded. Props and paths are for KovaaKs scenarios, except those with maps in the old format of Reflex. Spawn points work
+  for both games.
 
 ### Better
 

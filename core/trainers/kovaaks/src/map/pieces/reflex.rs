@@ -27,6 +27,9 @@ const FACES: [&str; 6] = [
 /// The material of invisible walls.
 const CLIP: &str = "internal/editor/textures/editor_clip";
 
+/// The settings that keep a team away from a spawn point if they are 0.
+const TEAMS: [(&str, u32); 2] = [("teamA", 0b01), ("teamB", 0b10)];
+
 /// Returns the text of a new block of a kind, with the teams of the player and of the bots.
 pub(crate) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
     match kind {
@@ -52,10 +55,23 @@ fn new_box(material: &str) -> String {
     format!("\tbrush\r\n\t\tvertices\r\n{corners}\t\tfaces\r\n{faces}")
 }
 
+/// Tells whether a block is a spawn point of some teams.
+pub(crate) fn serves(text: &str, teams: u32) -> bool {
+    let lines = || {
+        text.lines()
+            .map(|line| line.split_whitespace().collect::<Vec<_>>())
+    };
+    let excluded = TEAMS.into_iter().filter(|(name, _)| {
+        let mut lines = lines();
+        lines.any(|line| matches!(line[..], ["Bool8", key, "0"] if key.eq_ignore_ascii_case(name)))
+    });
+    let excluded = excluded.fold(0, |all, (_, team)| all | team);
+    lines().any(|line| line == ["type", "PlayerSpawn"]) && teams & !excluded != 0
+}
+
 /// Writes a spawn point for some teams. Everybody may use one that excludes nobody.
 fn new_spawn(teams: u32) -> String {
-    let excluded = [("teamA", 0b01), ("teamB", 0b10)];
-    let excluded = excluded.into_iter().filter(|(_, team)| teams & team == 0);
+    let excluded = TEAMS.into_iter().filter(|(_, team)| teams & team == 0);
     let excluded = excluded.map(|(name, _)| format!("\t\tBool8 {name} 0\r\n"));
     let excluded: String = excluded.collect();
     format!("\tentity\r\n\t\ttype PlayerSpawn\r\n{excluded}")

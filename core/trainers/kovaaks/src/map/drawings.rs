@@ -62,6 +62,11 @@ pub(crate) fn build(
     Some(solids.collect())
 }
 
+/// Tells whether all corners of a mesh lie in one plane.
+pub(crate) fn is_flat(corners: &[Point], triangles: &[[usize; 3]]) -> bool {
+    plane(corners, triangles).is_some()
+}
+
 /// Returns the direction at right angles to the plane in which all corners lie, if there is one.
 fn plane(corners: &[Point], triangles: &[[usize; 3]]) -> Option<Point> {
     let sum = triangles

@@ -68,6 +68,14 @@ impl<'a> Value<'a> {
             _ => &[],
         }
     }
+
+    /// Returns the fields of an object with their names, or none if it is something else.
+    pub(crate) fn entries(&self) -> &[(Cow<'a, str>, Value<'a>)] {
+        match self {
+            Self::Object(entries) => entries,
+            _ => &[],
+        }
+    }
 }
 
 impl Index<&str> for Value<'_> {

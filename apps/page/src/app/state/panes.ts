@@ -29,6 +29,8 @@ export class Panes {
   readonly states = signal<ReadonlySet<State>>(new Set<State>(['left', 'close']));
   /** Whether somebody chooses how to export a movement. */
   readonly isExport = signal(false);
+  /** Whether somebody turns a picture into something in the map. */
+  readonly isImport = signal(false);
   /** Whether the help covers the page. */
   readonly isHelp = signal(false);
   /** The place of the setting that the address names, or nothing. */

@@ -96,6 +96,9 @@
         <span class="icon icon-[lucide--plus]"></span>
       </button>
     </div>
+    <button class="btn btn-outline btn-sm" type="button" (click)="panes.isImport.set(true)">
+      <span class="icon icon-[lucide--shapes]"></span>Import a shape
+    </button>
     } @if (builder.chosen(); as chosen) {
     <div class="flex items-center gap-1 border-t pt-3">
       <span class="icon me-1" [class]="icon()"></span>

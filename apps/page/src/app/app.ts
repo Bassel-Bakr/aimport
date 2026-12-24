@@ -17,6 +17,7 @@ import { Editor } from './parts/editor';
 import { Export } from './parts/export';
 import { Files } from './parts/files';
 import { Help } from './parts/help';
+import { Import } from './parts/import';
 import { Numbers } from './parts/numbers';
 import { Playing } from './parts/playing';
 import { Report } from './parts/report';
@@ -39,6 +40,7 @@ import { Theme } from './state/theme';
     DecimalPipe,
     Editor,
     Export,
+    Import,
     Files,
     Help,
     Numbers,

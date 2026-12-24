@@ -4,8 +4,9 @@ import { Service, computed, inject, signal } from '@angular/core';
 
 import type { Change, Item, Line, Pair, Plan, Sheet } from '../core/data';
 import { advice } from '../core/download';
-import { pick } from '../core/picking';
-import { type Vec3, each, plus } from '../core/vectors';
+import { type Aim, aimAt } from '../core/forming';
+import { type Met, pick } from '../core/picking';
+import { type Ray, type Vec3, each, plus } from '../core/vectors';
 import { Catalog } from './catalog';
 import { isWeb } from './link';
 import { Notice } from './notice';
@@ -146,7 +147,13 @@ export class Builder {
 
   /** Remembers the changes in this browser. */
   private keep(): void {
-    localStorage.setItem(this.key, JSON.stringify(this.plan));
+    try {
+      localStorage.setItem(this.key, JSON.stringify(this.plan));
+    } catch {
+      this.notice.complain(
+        'This browser has no room to remember all changes. Save the copy before you close the page.',
+      );
+    }
   }
 
   /** Lets the user save or throw away from the beginning. */
@@ -268,19 +275,40 @@ export class Builder {
     this.renumber();
   }
 
-  /** Adds something new where the middle of the picture looks. It stands on what is there. */
-  addItem(kind: string, showsHidden: boolean): void {
+  /** Returns what the middle of the picture looks at, and how far away that is. */
+  private seen(showsHidden: boolean): (Met & { ray: Ray }) | null {
     const [view] = this.pictures.views;
     const ray = view.ray(0.5, 0.5);
     const sheet = this.sheet();
-    if (!ray || !sheet || this.isStale) return;
+    if (!ray || !sheet) return null;
     const seen = sheet.items.filter((item) => showsHidden || !item.is_hidden);
-    const { far } = pick(seen, ray, view.last?.highest ?? null);
+    return { ray, ...pick(seen, ray, view.last?.highest ?? null) };
+  }
+
+  /** Returns where something flat has to stand to be in the middle of the picture. */
+  aim(eyes: Vec3, showsHidden: boolean): Aim | null {
+    const met = this.seen(showsHidden);
+    if (!met) return null;
+    const { ray, far, item } = met;
+    return far <= FARTHEST ? aimAt(ray, far, item, eyes) : aimAt(ray, FARTHEST, null, eyes);
+  }
+
+  /** Adds changes that put something new into the map. */
+  put(...changes: Change[]): void {
+    if (this.isStale) return;
+    this.wantsNew = true;
+    this.changes.update((old) => [...old, ...changes]);
+    this.renumber();
+  }
+
+  /** Adds something new where the middle of the picture looks. It stands on what is there. */
+  addItem(kind: string, showsHidden: boolean): void {
+    const met = this.seen(showsHidden);
+    if (!met) return;
+    const { ray, far } = met;
     const place = each(plus(ray.from, ray.way, Math.min(far, FARTHEST)), snap);
     const lift: Vec3 = [0, 0, ['bots', 'player'].includes(kind) ? STAND : HALF];
     const middle = far <= FARTHEST ? plus(place, lift) : place;
-    this.wantsNew = true;
-    this.changes.update((changes) => [...changes, { do: 'add', kind, middle }]);
-    this.renumber();
+    this.put({ do: 'add', kind, middle });
   }
 }

@@ -3,6 +3,7 @@
 
 pub(crate) mod bends;
 pub(crate) mod bodies;
+pub(crate) mod colours;
 pub(crate) mod drawings;
 pub(crate) mod json;
 pub(crate) mod meshes;

@@ -2808,7 +2808,8 @@ all of them stop nothing (`DefaultNoCollision`). 29 of them, in 16 scenarios, ar
 of World Map, the courses of the two Flow Fix Osu scenarios, and two in each of 13 Flow Fix scenarios. The other 931,
 in 21 Flow Fix scenarios, are bodies with up to 9,560 triangles.
 
-**Conversion.** A mesh with more than 32 corners that all lie within 0.1% of its size from one plane is a drawing.
+**Conversion.** A mesh whose corners all lie within 0.1% of its size from one plane is a drawing. Of the installed scenarios,
+only those 29 are flat. Shapes that somebody imports (docs/builder.md) can also be flat with fewer corners.
 - Its triangles pair up across their longest side, as a strip of quads has them: each triangle in turn takes the
   first free one there, else its next longest side, else it stays alone.
 - A pair becomes one thin box, the smallest rectangle around it in the plane, if that is at most half again as large

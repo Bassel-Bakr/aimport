@@ -75,6 +75,8 @@ A button in the bar at the top switches between dark and light, and the page rem
 - **Buttons.** A button has an icon and its name. Only the usual ones, such as undo, close and new seed, are icons alone.
   Their name appears over them when the mouse or the keyboard is there, and screen readers read it. A second click that
   throws away changes or replaces files says so in words on the button.
+- **Meshes.** The picture of a KovaaKs scenario shows a mesh that stops nothing as it is, and in its colours if they are flat,
+  not the simpler bodies that stand for it in the simulation and in a conversion.
 - **Nothing chosen yet.** In place of the pictures, the page says what to do first. In the browser version, the button
   "Open files" is there as well.
 

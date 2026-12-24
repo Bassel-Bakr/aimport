@@ -191,7 +191,7 @@ export class Stage {
 
   /** Does what a key says. */
   protected press(event: KeyboardEvent): void {
-    if (this.panes.isHelp() || this.panes.isExport()) return;
+    if (this.panes.isHelp() || this.panes.isExport() || this.panes.isImport()) return;
     const { session, pictures } = this;
     const played = session.run();
     if (played) {

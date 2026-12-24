@@ -23,6 +23,8 @@ export interface Thing {
   kind: ThingKind;
   /** Its flat sides, each with its corners. */
   sides: Vec3[][];
+  /** Its red, green and blue from 0 to 255, if they are known. */
+  colour?: Vec3;
 }
 
 /** What flies out of a weapon. */
@@ -108,6 +110,8 @@ export interface Scene {
   tracks: number[][];
   /** The eyes of the player, three numbers for each moment, if the scenario moves the player. */
   player: number[];
+  /** Whether the player always stays at the same place. */
+  is_fixed: boolean;
 }
 
 /** Something that can be moved in the map of a copy. */
@@ -205,6 +209,8 @@ export interface Sheet {
   items: Item[];
   /** What can be added to the map. */
   kinds: Kind[];
+  /** How many colours of shapes the map still has room for, or nothing if it cannot have shapes. */
+  colours: number | null;
 }
 
 /** A scenario and its conversion. */
@@ -232,7 +238,19 @@ export type Change =
   | { do: 'place'; item: string; middle: Vec3; size: Vec3; turn: Vec3 }
   | { do: 'copy'; item: string }
   | { do: 'remove'; item: string }
-  | { do: 'path'; bot: string; points: Vec3[]; speed: number };
+  | { do: 'path'; bot: string; points: Vec3[]; speed: number }
+  | { do: 'shape'; coats: Coat[] }
+  | { do: 'spawns'; places: Vec3[] };
+
+/** The part of a shape with one colour. */
+export interface Coat {
+  /** Its colour, as red, green and blue with two hexadecimal digits each. */
+  colour: string;
+  /** Its corners. */
+  corners: Vec3[];
+  /** Its triangles, as the numbers of three corners, counterclockwise for who sees them. */
+  triangles: [number, number, number][];
+}
 
 /** What the server needs to make a copy. */
 export interface Plan {
