@@ -7,6 +7,7 @@ use crate::common::lifts::Way;
 use crate::common::profiles::PAUSES;
 use crate::common::profiles::PROFILES;
 use crate::common::profiles::longest_used;
+use crate::common::profiles::weights;
 use crate::common::steering::back_factor;
 use crate::crouch;
 use crate::crouch::write::lasting_speed;
@@ -17,9 +18,10 @@ use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
 use crate::file::parts::number;
 use crate::file::parts::scenario_text;
-use crate::file::parts::text;
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::MOVEMENT;
+use crate::flight;
+use crate::flight::write::BEFORE_FLOORS;
 use crate::jump;
 use crate::jump::boosts;
 use crate::jump::write::bot_records;
@@ -33,9 +35,6 @@ use crate::movement::waiting::early_moves;
 use crate::movement::waiting::flights;
 use crate::reaction;
 use crate::reaction::hits::Shots;
-use crate::wall::floors;
-use crate::wall::floors::SLOWER;
-use crate::wall::floors::fit;
 use crate::wall::write::NewTurns;
 use crate::wall::write::Turns;
 use contracts::Effort;
@@ -43,7 +42,6 @@ use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Change;
 use contracts::model::profiles::First;
-use contracts::model::profiles::Flight;
 use contracts::model::profiles::Half;
 use contracts::model::profiles::Movement;
 use contracts::model::profiles::Pattern;
@@ -56,18 +54,9 @@ use physics::walls::Room;
 use std::error::Error;
 use std::ptr;
 
-/// How many cm/s² a flying body loses for each part of friction in the air while it presses no key.
-const AIR_BRAKING: f64 = 1000.0;
-
 /// Reason for a bot whose movement profiles differ in what they share.
 const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \
                      movement profiles";
-
-/// Reason for a bot that flies up and down (docs/porting-followup.md, C-076).
-const BEFORE_FLOORS: &str = "it turns around before a floor or a ceiling instead of waiting there";
-
-/// Reason for a bot with little friction that pauses between up and down.
-const DRIFTS: &str = "it goes on with its speed in its pauses between up and down, so they are a part of the times before them";
 
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
@@ -148,7 +137,7 @@ pub(crate) fn write(
         return Ok(records);
     };
     let speed = only_speed(&patterns, bot, life, reasons) * turns.speed();
-    let mut records = shared_records(main, movement, height, reasons);
+    let mut records = flight::write::records(main, movement, height, reasons);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
         records.extend(jumps);
@@ -376,99 +365,6 @@ fn speeds_in_use(
     .filter_map(move |(speed, share)| Some((speed, pattern_share * share?)))
 }
 
-/// Tells whether a flying bot can turn around with the acceleration of its next direction.
-fn turns(flight: Flight) -> bool {
-    flight.up_acceleration > 0.0 && flight.down_acceleration > 0.0
-}
-
-/// Tells whether a flying bot goes on with most of its speed in its pauses between up and down, because only friction
-/// in the air slows it down.
-fn drifts(swing: &Swing, movement: &Movement, flight: Flight) -> bool {
-    let lost = AIR_BRAKING * movement.air_friction * swing.pause.mean();
-    let speed = f64::midpoint(flight.up_speed, flight.down_speed);
-    swing.pause.max > 0.0 && turns(flight) && lost < speed / 2.0
-}
-
-/// Returns a movement up and down whose pauses are a part of the times before them.
-fn joined(swing: &Swing) -> Swing {
-    let with_pause = |time: Range| Range {
-        min: time.min + swing.pause.min,
-        max: time.max + swing.pause.max,
-    };
-    Swing {
-        there: with_pause(swing.there),
-        back: with_pause(swing.back),
-        pause: Range::default(),
-    }
-}
-
-/// Returns the records of a bot for its flight, which count for all its movement profiles. It takes up
-/// and down in turns (docs/porting-followup.md, C-075). Before it turns around, a flying bot of the
-/// game first slows down. One that makes no pause does so with the acceleration of its next
-/// direction, as in the source. It turns around in time before the floor and the ceiling of its room.
-fn shared_records(
-    pattern: &Pattern,
-    movement: &Movement,
-    height: Option<f64>,
-    reasons: &mut Vec<&'static str>,
-) -> Vec<NamedValue> {
-    let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) else {
-        return Vec::new();
-    };
-    let drifts = drifts(&swing, movement, flight);
-    reasons.extend(drifts.then_some(DRIFTS));
-    let swing = if drifts { joined(&swing) } else { swing };
-    let stops = swing.pause.max > 0.0;
-    let slows = if stops {
-        let friction = AIR_BRAKING * movement.air_friction;
-        let usual = movement.braking_deceleration;
-        [if turns(flight) { friction } else { usual }; 2]
-    } else {
-        [flight.down_acceleration, flight.up_acceleration]
-    };
-    let ways = [
-        floors::Way {
-            speed: flight.up_speed,
-            acceleration: flight.up_acceleration,
-            deceleration: slows[0],
-        },
-        floors::Way {
-            speed: flight.down_speed,
-            acceleration: flight.down_acceleration,
-            deceleration: slows[1],
-        },
-    ];
-    let own = fit(ways, height);
-    reasons.extend((own != ways).then_some(SLOWER));
-    let [up, down] = weights(pattern.upward, pattern.first.upward);
-    let mut records = vec![
-        ("Fly System", text("V2 (LMP)")),
-        ("FlyAvoidRepeatingDodgeDirections", Value::Bool(true)),
-        ("FlyUpWeight", number(up)),
-        ("FlyDownWeight", number(down)),
-        ("FlyUpMinTime", number(swing.there.min)),
-        ("FlyUpMaxTime", number(swing.there.max)),
-        ("FlyDownMinTime", number(swing.back.min)),
-        ("FlyDownMaxTime", number(swing.back.max)),
-        ("FlyUpSpeed", number(own[0].speed)),
-        ("FlyDownSpeed", number(own[1].speed)),
-        ("FlyUpAcceleration", number(flight.up_acceleration)),
-        ("FlyDownAcceleration", number(flight.down_acceleration)),
-        ("FlyUpDeceleration", number(slows[0])),
-        ("FlyDownDeceleration", number(slows[1])),
-        ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
-    ];
-    records.extend(floors::records(own, height));
-    if stops {
-        records.extend([
-            ("FlyPauseSwap", Value::Bool(true)),
-            ("FlyPauseTimeMin", number(swing.pause.min)),
-            ("FlyPauseTimeMax", number(swing.pause.max)),
-        ]);
-    }
-    records
-}
-
 /// Tells whether a bot moves ahead and back without a pause when it left its
 /// distance: by its own pattern, or because it never reaches a single distance.
 fn is_forced(pattern: &Pattern) -> bool {
@@ -524,17 +420,6 @@ fn start_losses(pattern: &Pattern, first: First) -> Vec<&'static str> {
     found
         .filter_map(|(is_so, reason)| is_so.then_some(reason))
         .collect()
-}
-
-/// Returns the weights of the two directions of a movement, if there is one. They only count for the
-/// first direction, because the bot then takes both in turns (docs/porting-followup.md, C-040).
-fn weights(movement: Option<Swing>, first: Option<Start>) -> [f64; 2] {
-    match first.map(|start| start.half) {
-        _ if movement.is_none() => [0.0, 0.0],
-        Some(Half::There) => [1.0, 0.0],
-        Some(Half::Back) => [0.0, 1.0],
-        None => [1.0, 1.0],
-    }
 }
 
 /// Returns the records of a movement profile for its directions, with some times to the sides.

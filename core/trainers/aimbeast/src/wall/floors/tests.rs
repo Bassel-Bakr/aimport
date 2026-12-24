@@ -1,7 +1,12 @@
 //! Tests for flights, which play the rule of the game from the head of this file.
 
-use super::*;
+use crate::common::looks::HEIGHTS;
 use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::flight::floors::FRAME;
+use crate::flight::floors::Way;
+use crate::flight::floors::fit;
+use crate::flight::floors::records;
 use physics::heights::dice::Dice;
 
 /// Length of a run in frames of 1/60 s.

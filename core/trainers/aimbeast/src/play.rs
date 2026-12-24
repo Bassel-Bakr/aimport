@@ -1,12 +1,12 @@
 //! Plays the bots of a scenario by the rules of the game (docs/app.md).
 
 use crate::common::lifts::Rhythm;
+use crate::common::looks::HEIGHTS;
 use crate::distance::read::sweep;
 use crate::file::files::Files;
 use crate::file::files::Profile;
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::wall::write::HEIGHTS;
 use crate::wall::write::Looking;
 use crate::wall::write::ranges;
 use contracts::model::Scenario;

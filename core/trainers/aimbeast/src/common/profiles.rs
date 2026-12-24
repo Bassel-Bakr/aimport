@@ -3,7 +3,10 @@
 use crate::file::files::Profile;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
+use contracts::model::profiles::Half;
 use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Start;
+use contracts::model::profiles::Swing;
 
 /// Records of a movement profile for the stops between left and right, and between ahead and back:
 /// their chance, and the ends of their time. The bot of the installed game takes them from its
@@ -66,4 +69,15 @@ pub(crate) fn longest_used<'a>(
 pub(crate) fn avoids_repeating(profile: &Profile) -> bool {
     let key = "AvoidRepeatingDodgeDirections";
     (profile.is_plain() || profile.value(key).is_some()) && profile.flag(key)
+}
+
+/// Returns the weights of the two directions of a movement, if there is one. They only count for the
+/// first direction, because the bot then takes both in turns (docs/porting-followup.md, C-040).
+pub(crate) fn weights(movement: Option<Swing>, first: Option<Start>) -> [f64; 2] {
+    match first.map(|start| start.half) {
+        _ if movement.is_none() => [0.0, 0.0],
+        Some(Half::There) => [1.0, 0.0],
+        Some(Half::Back) => [0.0, 1.0],
+        None => [1.0, 1.0],
+    }
 }

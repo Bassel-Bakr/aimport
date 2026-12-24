@@ -1,13 +1,9 @@
 //! Tests for distances.
 
 use super::*;
-
 use crate::distance::write::pauses;
-use physics::distances::Body;
-use physics::distances::Course;
 use physics::distances::Rule;
 use physics::distances::Way;
-use physics::distances::crossing::Crossing;
 use physics::heights::dice::Dice;
 use support::recorded::Finding;
 use support::recorded::Table;

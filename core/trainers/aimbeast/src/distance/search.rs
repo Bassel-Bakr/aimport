@@ -34,10 +34,10 @@ const HOPELESS: f64 = 1.5;
 const FINALISTS: usize = 4;
 
 /// Number of runs of that comparison.
-pub(crate) const LAST_RUNS: u64 = 64;
+const LAST_RUNS: u64 = 64;
 
 /// The first run of that comparison, which the search has not seen.
-pub(crate) const LAST: u64 = 1_000_000;
+const LAST: u64 = 1_000_000;
 
 /// Numbers with which each search begins. Most bots need similar ones.
 static TYPICAL: Table<Vec<Genes<GENES>>> =
