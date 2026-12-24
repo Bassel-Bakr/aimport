@@ -2,6 +2,33 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.1.0-beta.3 – 2026-12-24
+
+### New
+
+- The pictures move with a player whom the scenario moves, as in the Anti-Centering scenarios. From above, a green ball
+  shows where the player is.
+
+### Better
+
+- Bots that follow a path need far fewer launch pads in Aimbeast, and cut fewer corners: 31 pads instead of 198 in ZigZag
+  Tracking. Where a part of the path has to lie nearer or farther away, the target still moves as fast in your view.
+- The texts of the help use the whole width of the page.
+
+### Fixed
+
+- Anti-Centering: in the conversion, the player got stuck at the start. Now launch pads throw the player back and forth as in
+  the original.
+- ZigZag Tracking, TSK 8 Tracking, TSK WHAT THE Tracking and three TSK Box Tracking scenarios: the target ran into a wall and
+  left its path.
+- A right click on the pictures no longer opens a menu, and the camera no longer keeps moving after one.
+- The page has an icon in the tab of the browser.
+
+### Convert again
+
+- Anti-Centering, Anti-Centering Easy, Anti-Centering Trippy, RX ANTICENTERING LVL 1 and VT AntiCentering Valorant.
+- ZigZag Tracking, World Map and all TSK scenarios with a path.
+
 ## 0.1.0-beta.2 – 2026-12-24
 
 ### New
