@@ -6,6 +6,8 @@
 //! blinks when it is hit has no timer, and blinks at once after each hit that leaves it alive, unless it
 //! still blinks (docs/porting-followup.md, C-046).
 
+use crate::common::ways::Ways;
+use crate::common::ways::way_records;
 use crate::file::files::Losses;
 use crate::file::files::Profile;
 use crate::file::format::Value;
@@ -54,14 +56,6 @@ const LATE: &str = "its first dash comes after a whole pause, not at once";
 
 /// Reason for a bot that dashes along its movement and sometimes stands still.
 const NOT_STILL: &str = "it does not dash while it makes a pause";
-
-/// Names of the records for where a bot blinks or leaps.
-pub(crate) struct Ways {
-    /// Whether it takes the direction in which the bot moves.
-    pub moving: &'static str,
-    /// How often it takes each other one: ahead, back, left, right, and all others.
-    pub weights: [&'static str; 8],
-}
 
 /// Records for where a bot blinks.
 const WAYS: Ways = Ways {
@@ -179,20 +173,6 @@ fn pause(profile: &Profile, chance: f64) -> Range {
     let interval = profile.switched_range(switch, "BlinkInterval", "BlinkIntervalMax");
     let mean = interval.mean() / chance.min(1.0);
     Range::new(interval.min, 2.0 * mean - interval.min)
-}
-
-/// Returns the records for where a bot blinks or leaps.
-pub(crate) fn way_records(ways: &Ways, heading: Heading) -> Vec<NamedValue> {
-    let only = match heading {
-        Heading::Moving => return vec![(ways.moving, Value::Bool(true))],
-        Heading::Ahead => ways.weights[0],
-        Heading::Back => ways.weights[1],
-        Heading::Left => ways.weights[2],
-        Heading::Right => ways.weights[3],
-    };
-    let weights = ways.weights.iter();
-    let weights = weights.map(|name| (*name, number(f64::from(*name == only))));
-    weights.collect()
 }
 
 /// Returns the records of a bot for its dash.

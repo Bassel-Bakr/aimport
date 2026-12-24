@@ -5,8 +5,8 @@
 //! an interval of 0, the bot only leaps once, right after it appears.
 
 use crate::common::engine::GRAVITY;
-use crate::dash::write::Ways;
-use crate::dash::write::way_records;
+use crate::common::ways::Ways;
+use crate::common::ways::way_records;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;

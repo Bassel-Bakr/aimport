@@ -15,6 +15,7 @@
 //! starts with it. One that moves by itself or touches the ground soon loses that speed. One that
 //! floats and stands still keeps it for good, so no bot is pushed if there is one of these.
 
+use crate::common::kinds::shared;
 use crate::common::weapons::PUSH;
 use crate::common::weapons::first_weapon;
 use crate::common::weapons::merged_bullets;
@@ -22,7 +23,6 @@ use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
 use crate::reaction::hits::Hits;
-use crate::write::bots::shared;
 use crate::write::movement::time_in_air;
 use contracts::model::BotKind;
 use contracts::model::Scenario;
