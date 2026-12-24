@@ -18,7 +18,7 @@ use contracts::scene::Show;
 use contracts::trainer::FindFile;
 use physics::jet::Hop;
 use physics::jet::Jet;
-use simulation::scene as scene;
+use simulation::scene;
 use simulation::zones::actor::Height;
 use simulation::zones::actor::Looks;
 use simulation::zones::actor::Manner;

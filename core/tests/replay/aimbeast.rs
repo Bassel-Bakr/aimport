@@ -10,8 +10,8 @@ use super::shapes::block;
 use super::space::{Turn, Vector};
 use super::tries;
 use super::world::{Dash, Heading, Person, Place, Projectile, Solid, Target, Weapon, World};
-use aimbeast::format::{Container, SaveObject, TagValue, Value};
-use aimbeast::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
+use aimbeast::file::format::{Container, SaveObject, TagValue, Value};
+use aimbeast::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
 use contracts::trainer::{FileName, FindFile};
 
 /// Half the height of every player.

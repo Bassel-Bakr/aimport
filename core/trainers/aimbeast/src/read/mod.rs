@@ -45,7 +45,7 @@ use support::settings::MissingKey;
 use support::settings::Numbers;
 use support::settings::Settings;
 use support::settings::parse_number;
-use support::tables as tables;
+use support::tables;
 use support::tables::Table;
 
 /// Records that must be numbers, with the lowest usable value of each.

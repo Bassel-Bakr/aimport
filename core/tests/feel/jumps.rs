@@ -3,8 +3,8 @@
 //! how the converter chooses them.
 
 use crate::{common, parse_save};
-use aimbeast::format::{SaveObject, Value};
-use aimbeast::schema::{BOT, Class, MOVEMENT};
+use aimbeast::file::format::{SaveObject, Value};
+use aimbeast::file::schema::{BOT, Class, MOVEMENT};
 use contracts::Effort;
 use contracts::model::Scenario;
 use contracts::model::profiles::{Bot, Held, Jumps, Range};

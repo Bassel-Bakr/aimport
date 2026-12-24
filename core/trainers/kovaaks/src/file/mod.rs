@@ -1,6 +1,6 @@
 //! TODO: what file is.
 
-pub(crate) mod format;
+pub mod format;
 pub(crate) mod json;
 pub(crate) mod kinds;
 pub(crate) mod sections;

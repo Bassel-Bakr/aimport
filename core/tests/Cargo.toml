@@ -18,6 +18,10 @@ name = "aimbeast_maps"
 path = "aimbeast_maps.rs"
 
 [[test]]
+name = "features"
+path = "features.rs"
+
+[[test]]
 name = "movement"
 path = "movement.rs"
 

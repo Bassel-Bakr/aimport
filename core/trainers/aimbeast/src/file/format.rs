@@ -11,7 +11,7 @@ mod tests;
 
 use std::cell::RefCell;
 use std::fmt;
-use std::io as io;
+use std::io;
 use std::io::Read;
 use std::num::NonZeroUsize;
 

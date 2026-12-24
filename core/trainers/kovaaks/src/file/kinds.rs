@@ -12,7 +12,7 @@ use crate::file::format::Section;
 use support::settings::Group;
 use support::settings::Numbers;
 use support::settings::Settings;
-use support::tables as tables;
+use support::tables;
 use support::tables::Table;
 
 /// Reason for the settings that are not worth a reason for each profile.

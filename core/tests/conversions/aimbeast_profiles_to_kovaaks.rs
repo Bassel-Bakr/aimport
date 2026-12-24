@@ -6,11 +6,11 @@ use std::cell::RefCell;
 use super::aimbeast_to_kovaaks::{Named, convert_with, encode, needed, text, value};
 use super::*;
 use aimbeast::Aimbeast;
-use aimbeast::format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
-use aimbeast::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
+use aimbeast::file::format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
+use aimbeast::file::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
 use contracts::Effort;
 use contracts::trainer::FileName;
-use kovaaks::format::{Document, Line, Map};
+use kovaaks::file::format::{Document, Line, Map};
 
 /// A file that a scenario needs: its name with the extension, and its records.
 type File<'a> = (&'a str, Vec<Named>);

@@ -5,7 +5,7 @@ pub(crate) mod common;
 pub(crate) mod crouch;
 pub(crate) mod dash;
 pub(crate) mod editing;
-pub(crate) mod file;
+pub mod file;
 pub(crate) mod flight;
 pub(crate) mod map;
 pub(crate) mod movement;
@@ -42,7 +42,7 @@ use contracts::trainer::FindFile;
 use contracts::trainer::Playing;
 use contracts::trainer::Trainer;
 use physics::walls::Turning;
-use simulation::scene as scene;
+use simulation::scene;
 use simulation::zones::actor::Height;
 use simulation::zones::actor::Manner;
 

@@ -2,14 +2,14 @@
 
 use super::*;
 use aimbeast::Aimbeast;
-use aimbeast::format::{
+use aimbeast::file::format::{
     Container, FString, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
 };
-use aimbeast::schema::{Class, SCENARIO};
+use aimbeast::file::schema::{Class, SCENARIO};
 use contracts::Effort;
 use contracts::trainer::{FindFile, find_nothing};
 use kovaaks::Kovaaks;
-use kovaaks::format::{Document, Line};
+use kovaaks::file::format::{Document, Line};
 
 /// A record's name and value.
 pub(super) type Named = (&'static str, Value);

@@ -35,7 +35,7 @@ use physics::heights::search::Genes;
 use physics::heights::search::Size;
 use physics::heights::search::search;
 use support::parallel::in_parallel;
-use support::tables as tables;
+use support::tables;
 use support::tables::Table;
 
 /// Number of runs that show how the bot moves with its pushes.

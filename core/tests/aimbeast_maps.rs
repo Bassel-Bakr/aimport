@@ -2,8 +2,8 @@
 //! built from the blocks of Aimbeast. The shapes are described a second time
 //! here.
 
-use aimbeast::format::{Container, SaveObject};
-use aimbeast::schema::MAP;
+use aimbeast::file::format::{Container, SaveObject};
+use aimbeast::file::schema::MAP;
 use aimbeast_map::{Block, Vector, blocks, check, turn};
 use contracts::model::map::{Map, Spawn};
 use contracts::model::{Bots, Scenario, Sourced};

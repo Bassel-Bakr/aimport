@@ -15,13 +15,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 
-use aimbeast::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
-use aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
+use aimbeast::file::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
+use aimbeast::file::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
 use contracts::report::Report;
 use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
 use contracts::{Effort, NewScenario};
 use convert::{TRAINERS, convert, find};
-use kovaaks::format::{Document, Line, Map, Section, decode_text};
+use kovaaks::file::format::{Document, Line, Map, Section, decode_text};
 use physics::obstacles::Obstacles;
 use replay::known::{TO_AIMBEAST, TO_KOVAAKS};
 use support::parallel::in_parallel;

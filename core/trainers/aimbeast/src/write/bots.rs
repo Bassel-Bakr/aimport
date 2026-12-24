@@ -293,7 +293,10 @@ fn without_helpers<'a>(
 
 /// Returns what the most common bot says about something that all bots share, and
 /// whether others say something else.
-pub(crate) fn shared<T: Copy + PartialEq>(kinds: &[&BotKind], get: impl Fn(&Bot) -> T) -> Option<(T, bool)> {
+pub(crate) fn shared<T: Copy + PartialEq>(
+    kinds: &[&BotKind],
+    get: impl Fn(&Bot) -> T,
+) -> Option<(T, bool)> {
     let known = kinds
         .iter()
         .filter_map(|kind| Some((kind.weight, get(&kind.profile.as_ref()?.value))));

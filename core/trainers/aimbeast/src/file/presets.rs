@@ -4,7 +4,7 @@
 //! only sets what it knows.
 
 use serde::Deserialize;
-use support::tables as tables;
+use support::tables;
 use support::tables::Table;
 
 /// The first value of a record.

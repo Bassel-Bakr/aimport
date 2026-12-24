@@ -3,8 +3,8 @@
 
 use super::*;
 use aimbeast::Aimbeast;
-use aimbeast::format::{Container, SaveObject, Value};
-use aimbeast::schema::CLASSES;
+use aimbeast::file::format::{Container, SaveObject, Value};
+use aimbeast::file::schema::CLASSES;
 use contracts::Effort;
 use contracts::model::Scenario;
 use contracts::model::profiles::{Change, Held, Range};

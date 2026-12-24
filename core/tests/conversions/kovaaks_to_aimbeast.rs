@@ -2,8 +2,8 @@
 
 use super::*;
 use aimbeast::Aimbeast;
-use aimbeast::format::{Container, SaveObject, TagValue, Value};
-use aimbeast::schema::SCENARIO;
+use aimbeast::file::format::{Container, SaveObject, TagValue, Value};
+use aimbeast::file::schema::SCENARIO;
 use contracts::Effort;
 use contracts::trainer::find_nothing;
 use kovaaks::Kovaaks;

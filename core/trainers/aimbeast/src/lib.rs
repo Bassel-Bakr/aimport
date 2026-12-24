@@ -7,7 +7,7 @@ pub(crate) mod crouch;
 pub(crate) mod dash;
 pub(crate) mod distance;
 pub(crate) mod editing;
-pub(crate) mod file;
+pub mod file;
 pub(crate) mod flight;
 pub(crate) mod jump;
 pub(crate) mod map;

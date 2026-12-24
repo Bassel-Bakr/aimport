@@ -31,7 +31,7 @@ use physics::heights::search::Genes;
 use physics::heights::search::Size;
 use physics::heights::search::search;
 use support::parallel::in_parallel;
-use support::tables as tables;
+use support::tables;
 use support::tables::Table;
 
 /// Time in seconds after which a bot that left its distance decides again.
