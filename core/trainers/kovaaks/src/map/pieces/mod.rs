@@ -40,7 +40,7 @@ const fn kind_of(id: &'static str, name: &'static str) -> Kind {
 const UNUSUAL: &str = "this item cannot be moved";
 
 /// The text of a map.
-pub struct Pieces<'a> {
+pub(crate) struct Pieces<'a> {
     /// The text before the first object.
     start: &'a str,
     /// The objects, and in a Reflex map also all other blocks.
@@ -52,7 +52,7 @@ pub struct Pieces<'a> {
     /// How the objects are written.
     form: Form,
     /// The scale of the map.
-    pub scale: f64,
+    pub(crate) scale: f64,
 }
 
 /// An object of a map.
@@ -128,7 +128,7 @@ impl Form {
 
 impl<'a> Pieces<'a> {
     /// Reads a map with this scale. One that is damaged has no objects.
-    pub fn read(map: &'a Map, scale: f64) -> Self {
+    pub(crate) fn read(map: &'a Map, scale: f64) -> Self {
         match map {
             Map::Json(text) => Self::read_json(text, scale),
             Map::Reflex(text) => Self {
@@ -178,7 +178,7 @@ impl<'a> Pieces<'a> {
     }
 
     /// Lists everything that somebody can change.
-    pub fn items(&self) -> Vec<Item> {
+    pub(crate) fn items(&self) -> Vec<Item> {
         let pieces = self.all.iter().enumerate();
         let items = pieces.filter_map(|(index, piece)| {
             let shown = self.form.read(&piece.text, self.scale)?;
@@ -202,7 +202,7 @@ impl<'a> Pieces<'a> {
     }
 
     /// Puts the middle of an item somewhere, and gives it a size and a turn.
-    pub fn place(&mut self, id: &str, wanted: [[f64; 3]; 3]) -> Result<(), String> {
+    pub(crate) fn place(&mut self, id: &str, wanted: [[f64; 3]; 3]) -> Result<(), String> {
         let (index, Shown { body, .. }) = self.find(id)?;
         let place = body.put(wanted, self.scale)?;
         let piece = &mut self.all[index];
@@ -211,7 +211,7 @@ impl<'a> Pieces<'a> {
     }
 
     /// Puts a copy of an item next to it, behind all others.
-    pub fn copy(&mut self, id: &str) -> Result<(), String> {
+    pub(crate) fn copy(&mut self, id: &str) -> Result<(), String> {
         let (index, Shown { body, .. }) = self.find(id)?;
         let text = self
             .form
@@ -233,7 +233,7 @@ impl<'a> Pieces<'a> {
     }
 
     /// Lists what can be added.
-    pub fn kinds(&self) -> Vec<Kind> {
+    pub(crate) fn kinds(&self) -> Vec<Kind> {
         let is_reflex = matches!(self.form, Form::Reflex);
         let kinds = KINDS
             .iter()
@@ -245,7 +245,12 @@ impl<'a> Pieces<'a> {
     }
 
     /// Puts something new around a place, behind all others. It knows the numbers of the teams of the player and of a bot.
-    pub fn add(&mut self, kind: &str, middle: [f64; 3], teams: [&str; 2]) -> Result<(), String> {
+    pub(crate) fn add(
+        &mut self,
+        kind: &str,
+        middle: [f64; 3],
+        teams: [&str; 2],
+    ) -> Result<(), String> {
         let mut teams = teams.map(|team| Teams::of(team).0);
         for (team, usual) in teams.iter_mut().zip([0b01, 0b10]) {
             *team = if *team == 0 { usual } else { *team };
@@ -260,14 +265,14 @@ impl<'a> Pieces<'a> {
     }
 
     /// Takes an item away.
-    pub fn remove(&mut self, id: &str) -> Result<(), String> {
+    pub(crate) fn remove(&mut self, id: &str) -> Result<(), String> {
         let (index, _) = self.find(id)?;
         self.all.remove(index);
         Ok(())
     }
 
     /// Returns the whole text.
-    pub fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         let mut text = self.start.to_owned();
         for (index, piece) in self.all.iter().enumerate() {
             text.push_str(if index > 0 { &piece.gap } else { "" });

@@ -30,9 +30,9 @@ const ERRORS: [&str; 3] = ["TrackError", "FlickError", "MaxError"];
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Foes {
     /// Whether the player is one.
-    pub player: bool,
+    pub(crate) player: bool,
     /// Whether other bots are.
-    pub bots: bool,
+    pub(crate) bots: bool,
 }
 
 /// Returns the first of some reasons that is about shots that are lost.

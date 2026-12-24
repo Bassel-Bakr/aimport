@@ -8,9 +8,9 @@ pub(crate) const AT_ONCE: &str =
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Fuse {
     /// Time from its spawn to its death.
-    pub life: f64,
+    pub(crate) life: f64,
     /// Its health once the player can hit it.
-    pub health: f64,
+    pub(crate) health: f64,
     /// Damage that its explosions have done to the player by then.
-    pub blast: f64,
+    pub(crate) blast: f64,
 }

@@ -24,14 +24,14 @@ const ORDER: [&str; 7] = [
 /// A kind of profile sections with the values that most files have.
 pub(crate) struct Template {
     /// Name of the sections, without the brackets.
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// Every key with its value, in the order of the game.
-    pub pairs: Vec<(&'static str, &'static str)>,
+    pub(crate) pairs: Vec<(&'static str, &'static str)>,
 }
 
 impl Template {
     /// Builds a template with the content of its table.
-    pub fn new(name: &'static str, table: &'static str) -> Self {
+    pub(crate) fn new(name: &'static str, table: &'static str) -> Self {
         Self {
             name,
             pairs: tables::read(table),
@@ -74,7 +74,7 @@ pub(crate) struct Sections {
 impl Sections {
     /// Adds a profile and returns its name, which no other profile of its kind
     /// has. Equal profiles with the same name are only added once.
-    pub fn add(&mut self, template: &Template, name: &str, changes: Vec<Pair>) -> String {
+    pub(crate) fn add(&mut self, template: &Template, name: &str, changes: Vec<Pair>) -> String {
         let pairs = template.fill(changes);
         let first = profile_name(name);
         let mut name = first.clone();
@@ -102,7 +102,7 @@ impl Sections {
 
     /// Returns the sections in the order of the game, each with a blank line
     /// after it.
-    pub fn into_sections(mut self) -> Vec<Section<'static>> {
+    pub(crate) fn into_sections(mut self) -> Vec<Section<'static>> {
         let rank = |section: &NewSection| ORDER.iter().position(|kind| *kind == section.kind);
         self.all.sort_by_key(rank);
         let sections = self.all.into_iter().map(|section| {

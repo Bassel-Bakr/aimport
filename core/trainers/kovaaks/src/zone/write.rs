@@ -36,14 +36,14 @@ const HEIGHTS: &str =
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Frame {
     /// Half its height.
-    pub half: f64,
+    pub(crate) half: f64,
     /// Its gravity, where 1 is normal.
-    pub gravity: f64,
+    pub(crate) gravity: f64,
 }
 
 impl Frame {
     /// Returns that of a character.
-    pub fn of(character: &Character) -> Self {
+    pub(crate) fn of(character: &Character) -> Self {
         Self {
             half: character.hitbox.height / 2.0,
             gravity: character.movement.gravity,

@@ -23,11 +23,11 @@ const NAME: &str = "Bots";
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Slots {
     /// What is in each slot, with its extension.
-    pub added: Vec<String>,
+    pub(crate) added: Vec<String>,
     /// Everything that the slots need: first all bots, then the rotations.
-    pub all: Vec<String>,
+    pub(crate) all: Vec<String>,
     /// How the slots differ from the source.
-    pub reasons: Vec<&'static str>,
+    pub(crate) reasons: Vec<&'static str>,
 }
 
 /// Fills the slots with bots that have these names, and adds the rotations that

@@ -28,7 +28,7 @@ struct Head {
 
 impl Rise {
     /// Reads the sizes from a character profile.
-    pub fn read(profile: &Settings) -> Self {
+    pub(crate) fn read(profile: &Settings) -> Self {
         let number = |key| profile.number(key).unwrap_or_default();
         let height = number("MainBBHeight");
         let radius = number("MainBBRadius");
@@ -48,7 +48,7 @@ impl Rise {
     }
 
     /// Takes the sizes of a hitbox that is written.
-    pub fn of(hitbox: &Hitbox) -> Self {
+    pub(crate) fn of(hitbox: &Hitbox) -> Self {
         Self {
             height: hitbox.height,
             top: hitbox.height / 2.0,
@@ -60,14 +60,14 @@ impl Rise {
     }
 
     /// Returns how far the middle of the body is above the spawn point.
-    pub fn body(&self) -> f64 {
+    pub(crate) fn body(&self) -> f64 {
         let head = self.head.as_ref();
         self.height - head.map_or(0.0, |head| head.radius + head.gap / 2.0)
     }
 
     /// Returns how far the place of the camera without an offset is above the middle of the
     /// body.
-    pub fn camera(&self) -> f64 {
+    pub(crate) fn camera(&self) -> f64 {
         let head = self.head.as_ref();
         head.map_or(0.0, |head| self.top + head.gap + head.radius)
     }

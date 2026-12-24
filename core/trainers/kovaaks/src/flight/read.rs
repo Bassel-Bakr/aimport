@@ -28,22 +28,22 @@ const REST: Leg = Leg {
 /// What moves a bot and hurts it.
 pub(crate) struct Means<'a> {
     /// The abilities that move it.
-    pub moves: Vec<Sourced<Settings<'a>>>,
+    pub(crate) moves: Vec<Sourced<Settings<'a>>>,
     /// The abilities that shoot a weapon, each with that weapon.
-    pub guns: Vec<[Sourced<Settings<'a>>; 2]>,
+    pub(crate) guns: Vec<[Sourced<Settings<'a>>; 2]>,
     /// The weapon in its hands, if it uses it.
-    pub weapon: Option<Sourced<Settings<'a>>>,
+    pub(crate) weapon: Option<Sourced<Settings<'a>>>,
 }
 
 /// How a bot flies until it dies or stays at the player.
 #[derive(Debug)]
 pub(crate) struct Journey {
     /// The way along the line to the player.
-    pub approach: Approach,
+    pub(crate) approach: Approach,
     /// Damage that its explosions have done to the player by then.
-    pub blast: f64,
+    pub(crate) blast: f64,
     /// Whether it dies by the weapon in its hands.
-    pub shoots: bool,
+    pub(crate) shoots: bool,
 }
 
 /// A bot on its flight.

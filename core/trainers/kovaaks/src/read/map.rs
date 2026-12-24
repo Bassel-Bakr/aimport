@@ -12,7 +12,7 @@ use crate::zone::read as zones;
 use crate::zone::read::effect;
 
 /// Reads a map with this scale. One that cannot be read is empty.
-pub fn read(map: &format::Map, scale: f64) -> Layout {
+pub(crate) fn read(map: &format::Map, scale: f64) -> Layout {
     match map {
         format::Map::Json(text) => read_json(text, scale),
         format::Map::Reflex(text) => reflex::read(text),

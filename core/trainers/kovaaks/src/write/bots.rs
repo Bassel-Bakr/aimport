@@ -33,11 +33,11 @@ const NO_HEAD: &str = "only hits on the head count in the source, but this bot h
 /// The bots of a new scenario.
 pub(crate) struct NewBots {
     /// Name of each kind of bots.
-    pub names: Vec<String>,
+    pub(crate) names: Vec<String>,
     /// What the map must know about each kind.
-    pub bodies: Vec<Body>,
+    pub(crate) bodies: Vec<Body>,
     /// Whether nothing takes health away from any bot.
-    pub invincible: bool,
+    pub(crate) invincible: bool,
 }
 
 /// Writes the bots, what is in each slot, and the settings for each slot.

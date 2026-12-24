@@ -16,13 +16,13 @@ pub(crate) struct Profiles<'a> {
 
 impl<'a> Profiles<'a> {
     /// Takes the sections of a file.
-    pub fn new(sections: &'a [Section<'a>]) -> Self {
+    pub(crate) fn new(sections: &'a [Section<'a>]) -> Self {
         Self { sections }
     }
 
     /// Finds a profile. An exact match of the name wins over one that only
     /// differs in case.
-    pub fn section(&self, kind: &Kind, name: &str) -> Option<&'a Section<'a>> {
+    pub(crate) fn section(&self, kind: &Kind, name: &str) -> Option<&'a Section<'a>> {
         let sections = self.sections.iter();
         let mut sections = sections.filter(|section| section.name == kind.name);
         let exact = sections.clone().find(|found| section_name(found) == name);
@@ -56,7 +56,7 @@ impl<'a> Profiles<'a> {
 
     /// Reads the settings of a character. If it is missing, they are at their
     /// defaults.
-    pub fn character(&self, name: &str) -> Settings<'a> {
+    pub(crate) fn character(&self, name: &str) -> Settings<'a> {
         CHARACTER.read(self.section(&CHARACTER, name))
     }
 }

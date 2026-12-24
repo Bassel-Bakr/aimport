@@ -13,19 +13,19 @@ const WEAPONS: usize = 8;
 /// What a character profile says besides the character itself.
 pub(crate) struct Role<'a> {
     /// Names of the weapons.
-    pub weapons: &'a [String],
+    pub(crate) weapons: &'a [String],
     /// Time before a spawn.
-    pub respawn_delay: Range,
+    pub(crate) respawn_delay: Range,
     /// Radius around other characters in which it does not appear.
-    pub free_radius: f64,
+    pub(crate) free_radius: f64,
     /// Part of the view of this character in which no other one appears.
-    pub clear_view: Option<ClearView>,
+    pub(crate) clear_view: Option<ClearView>,
     /// Whether hits on the body do nothing.
-    pub only_headshots: bool,
+    pub(crate) only_headshots: bool,
     /// Whether the character can crouch.
-    pub can_crouch: bool,
+    pub(crate) can_crouch: bool,
     /// Whether the profile says that nothing takes health away.
-    pub invincible: bool,
+    pub(crate) invincible: bool,
 }
 
 /// Returns the settings of a character that differ from the template, with these for its movement.

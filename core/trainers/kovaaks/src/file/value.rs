@@ -30,7 +30,7 @@ pub(crate) enum Value<'a> {
 
 impl<'a> Value<'a> {
     /// Returns the flag, if it is one.
-    pub fn as_bool(&self) -> Option<bool> {
+    pub(crate) fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Flag(flag) => Some(*flag),
             _ => None,
@@ -38,7 +38,7 @@ impl<'a> Value<'a> {
     }
 
     /// Returns the number, if it is one.
-    pub fn as_f64(&self) -> Option<f64> {
+    pub(crate) fn as_f64(&self) -> Option<f64> {
         match self {
             Self::Number(number) => number.as_f64(),
             _ => None,
@@ -46,7 +46,7 @@ impl<'a> Value<'a> {
     }
 
     /// Returns the number, if it is a whole one that is not negative.
-    pub fn as_u64(&self) -> Option<u64> {
+    pub(crate) fn as_u64(&self) -> Option<u64> {
         match self {
             Self::Number(number) => number.as_u64(),
             _ => None,
@@ -54,7 +54,7 @@ impl<'a> Value<'a> {
     }
 
     /// Returns the text, if it is one.
-    pub fn as_str(&self) -> Option<&str> {
+    pub(crate) fn as_str(&self) -> Option<&str> {
         match self {
             Self::Text(text) => Some(text),
             _ => None,
@@ -62,7 +62,7 @@ impl<'a> Value<'a> {
     }
 
     /// Returns the items of a list, or none if it is something else.
-    pub fn items(&self) -> &[Value<'a>] {
+    pub(crate) fn items(&self) -> &[Value<'a>] {
         match self {
             Self::List(items) => items,
             _ => &[],

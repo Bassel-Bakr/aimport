@@ -11,24 +11,24 @@ use contracts::model::profiles::Range;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Timing {
     /// Time from one use to the next.
-    pub pause: Range,
+    pub(crate) pause: Range,
     /// Whether the bot waits that long before its first use, each time that it appears.
-    pub waits: bool,
+    pub(crate) waits: bool,
 }
 
 /// How a bot tries its abilities.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Tries {
     /// Time between two tries.
-    pub step: f64,
+    pub(crate) step: f64,
     /// Mean time that the bot does not want to, once an ability is ready.
-    pub wait: f64,
+    pub(crate) wait: f64,
 }
 
 impl Tries {
     /// Returns the settings of an ability that the bot uses by itself this often. Its charge is back
     /// half a step before the try that uses it, so that rounded times do not matter.
-    pub fn charge(&self, timing: Timing) -> Vec<Pair> {
+    pub(crate) fn charge(&self, timing: Timing) -> Vec<Pair> {
         let charge = (timing.pause.mean() - self.wait - self.step / 2.0).max(0.0);
         vec![
             ("ChargesOnSpawn", format_number(f64::from(!timing.waits))),

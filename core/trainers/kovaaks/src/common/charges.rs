@@ -23,7 +23,7 @@ pub(crate) struct Charges {
 
 impl Charges {
     /// Returns the charges that an ability has after a spawn.
-    pub fn new(ability: &Settings) -> Self {
+    pub(crate) fn new(ability: &Settings) -> Self {
         let number = |key| ability.number(key).unwrap_or_default();
         Self {
             block: number("AIReuseTimer"),
@@ -37,7 +37,7 @@ impl Charges {
     }
 
     /// Tries to use the ability at a time, and tells whether that works.
-    pub fn take(&mut self, time: f64) -> bool {
+    pub(crate) fn take(&mut self, time: f64) -> bool {
         let is_over = |start: f64, length: f64| time > start + length + ROUNDING;
         if !is_over(self.tried, self.block) {
             return false;

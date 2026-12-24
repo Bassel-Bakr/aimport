@@ -151,7 +151,7 @@ impl Layout {
     }
 
     /// Reports the objects that are left out, and notes the map for the writer.
-    pub fn account_for_all(&self, report: &mut Report) {
+    pub(crate) fn account_for_all(&self, report: &mut Report) {
         for ((name, reason), count) in &self.left_out {
             let source = format!("{MAP_DATA} {count} x {name}");
             report.add(&[source], None, &[reason]);
@@ -161,7 +161,12 @@ impl Layout {
 
     /// Returns the path of each spawn group of a scenario with these bots, in the order of the groups,
     /// if the group has a single place with a path.
-    pub fn paths(&self, top: &Settings, profiles: &Profiles, bots: &Bots) -> Vec<Option<Path>> {
+    pub(crate) fn paths(
+        &self,
+        top: &Settings,
+        profiles: &Profiles,
+        bots: &Bots,
+    ) -> Vec<Option<Path>> {
         let scale = top.number("MapScale").unwrap_or(1.0);
         let (rules, _) = self.rules(top, profiles, bots);
         let paths = rules.iter().map(|(rule, _)| match rule.places[..] {
@@ -175,7 +180,7 @@ impl Layout {
     }
 
     /// Builds the map of a scenario with these bots.
-    pub fn convert(&self, top: &Settings, profiles: &Profiles, bots: &Bots) -> Sourced<Map> {
+    pub(crate) fn convert(&self, top: &Settings, profiles: &Profiles, bots: &Bots) -> Sourced<Map> {
         let scale = top.number("MapScale").unwrap_or(1.0);
         let (rules, is_complete) = self.rules(top, profiles, bots);
         let groups = rules.into_iter().map(|(rule, bots)| SpawnGroup {
@@ -348,7 +353,7 @@ fn scaled_zone(zone: &Zone, scale: f64) -> Zone {
 }
 
 /// Returns the teams of a bot in all of its slots.
-pub(crate) fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
+fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
     let teams = slot_teams(top, profiles, name).into_iter();
     teams.fold(Teams(0), Teams::with)
 }

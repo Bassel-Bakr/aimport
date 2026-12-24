@@ -7,12 +7,11 @@ use contracts::model::{BotKind, Bots, Order, Sourced};
 use support::settings::{MissingKey, Settings};
 
 /// Reason for the bots of several rotations.
-pub(crate) const ONE_ORDER: &str =
+const ONE_ORDER: &str =
     "the bots of all slots follow each other in one order, which differs if some live longer";
 
 /// Reason for slots with different bots of which some come from a rotation.
-pub(crate) const MIXED: &str =
-    "every slot can have any of the bots, so the number of each bot varies";
+const MIXED: &str = "every slot can have any of the bots, so the number of each bot varies";
 
 /// Reads the bots of all slots, without their profiles. The weight of a bot is its number of slots,
 /// and the bots of a rotation share theirs.
@@ -63,7 +62,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
 
 /// Returns the bots of several slots in the order in which they appear, as long as all of them live equally
 /// long. This needs a rotation in each slot, and all of the same length without any chance.
-pub(crate) fn one_order(profiles: &Profiles, slots: &[&str]) -> Option<Vec<BotKind>> {
+fn one_order(profiles: &Profiles, slots: &[&str]) -> Option<Vec<BotKind>> {
     let turns = slots.iter().map(|slot| {
         let (name, extension) = split_extension(slot, &["bot", "rot"]);
         let is_rotation = extension.eq_ignore_ascii_case("rot");

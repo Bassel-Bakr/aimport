@@ -41,19 +41,19 @@ pub(crate) const FULL: f64 = 0.9;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Steering {
     /// Highest speed in centimetres a second.
-    pub speed: f64,
+    pub(crate) speed: f64,
     /// Acceleration in centimetres a second squared.
-    pub acceleration: f64,
+    pub(crate) acceleration: f64,
     /// Friction on the ground, which turns the speed of a bot that walks toward its key.
-    pub friction: f64,
+    pub(crate) friction: f64,
     /// How far below the middle of the body the point lies that reaches a waypoint.
-    pub below: f64,
+    pub(crate) below: f64,
     /// Distance within which that point reaches a waypoint.
-    pub reach: f64,
+    pub(crate) reach: f64,
     /// Whether the bot flies, so that it moves up and down along where it faces.
-    pub flies: bool,
+    pub(crate) flies: bool,
     /// Where the bot faces.
-    pub faces: Facing,
+    pub(crate) faces: Facing,
 }
 
 /// Where a bot faces while it follows a path.
@@ -69,10 +69,10 @@ pub(crate) enum Facing {
 #[derive(Debug, Clone)]
 pub(crate) struct Round {
     /// Places of the middle of its body, one each 1/60 s.
-    pub points: Vec<Point>,
+    pub(crate) points: Vec<Point>,
     /// Its lowest speed once it first had nine tenths of its highest speed, or its highest speed if it
     /// never had that.
-    pub slowest: f64,
+    pub(crate) slowest: f64,
 }
 
 /// A bot on its way.
@@ -107,7 +107,12 @@ impl Steering {
     /// Lets a bot go from its spawn point along waypoints that it follows in a loop. Returns its round
     /// after the first one, or the first one if a run ends before that is over, and nothing if it does
     /// not come round within a few rounds of time.
-    pub fn play(&self, waypoints: &[Point], spawn: Point, run: Option<f64>) -> Option<Round> {
+    pub(crate) fn play(
+        &self,
+        waypoints: &[Point],
+        spawn: Point,
+        run: Option<f64>,
+    ) -> Option<Round> {
         let first = *waypoints.first()?;
         let mut through = waypoints.to_vec();
         through.insert(0, spawn);

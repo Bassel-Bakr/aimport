@@ -9,8 +9,7 @@ use contracts::model::{Scenario, Sourced};
 use support::settings::Settings;
 
 /// Reason for a weapon whose explosions at walls would hurt bots.
-pub(crate) const WALL: &str =
-    "a shot that misses does not explode at a wall, where it would hit bots nearby";
+const WALL: &str = "a shot that misses does not explode at a wall, where it would hit bots nearby";
 
 /// Reason for a weapon whose explosions would hurt the player.
 pub(crate) const PLAYER: &str = "explosions do not hurt the player who shot";

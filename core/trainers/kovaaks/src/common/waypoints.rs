@@ -14,9 +14,9 @@ const NO_TARGET: &str = "it does nothing, because the map does not have its targ
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Path {
     /// Where the waypoints are, in their order.
-    pub points: Vec<Point>,
+    pub(crate) points: Vec<Point>,
     /// Whether the bots go back to the first waypoint after the last one, again and again.
-    pub looping: bool,
+    pub(crate) looping: bool,
 }
 
 /// The waypoints of a map.

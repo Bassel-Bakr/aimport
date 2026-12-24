@@ -28,9 +28,9 @@ const EXTENSION: &str = ".abilmov";
 #[derive(Debug, Default)]
 pub(crate) struct Settings {
     /// Those of its profile.
-    pub bot: Vec<Pair>,
+    pub(crate) bot: Vec<Pair>,
     /// Those of its character.
-    pub character: Vec<Pair>,
+    pub(crate) character: Vec<Pair>,
 }
 
 /// Writes the abilities of a bot with this name, and returns the other settings for them.

@@ -19,19 +19,19 @@ const MOST_LETTERS: usize = 20_000_000;
 /// The bots of a new scenario, as far as a map must know them.
 pub(crate) struct Body {
     /// Name of the bot in the source.
-    pub bot: String,
+    pub(crate) bot: String,
     /// Name of its character in the new file.
-    pub character: String,
+    pub(crate) character: String,
     /// Its body.
-    pub frame: Frame,
+    pub(crate) frame: Frame,
 }
 
 /// A map that is ready to be written.
 pub(crate) struct NewMap {
     /// The JSON text.
-    pub text: String,
+    pub(crate) text: String,
     /// Says what is in it.
-    pub summary: String,
+    pub(crate) summary: String,
 }
 
 /// Writes the name of the map and returns its content.

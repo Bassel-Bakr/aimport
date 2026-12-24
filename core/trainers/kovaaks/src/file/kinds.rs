@@ -40,7 +40,7 @@ const SIGNED: [&str; 14] = [
 /// A kind of profile sections.
 pub(crate) struct Kind {
     /// Name of the sections, without the brackets.
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// Every known key. The last group often has looks, sounds and details of what other reasons
     /// name, or of what has no effect here. [`DETAILS`] reports them once for a whole scenario.
     groups: Vec<Group>,
@@ -62,13 +62,13 @@ impl Kind {
     }
 
     /// Reads the settings of a section. Without one, all are at their defaults.
-    pub fn read<'a>(&'static self, section: Option<&'a Section>) -> Settings<'a> {
+    pub(crate) fn read<'a>(&'static self, section: Option<&'a Section>) -> Settings<'a> {
         let lines = section.map_or(&[][..], |section| &section.lines);
         self.settings(pairs(lines))
     }
 
     /// Takes the keys and values of a section.
-    pub fn settings<'a>(
+    pub(crate) fn settings<'a>(
         &'static self,
         pairs: impl Iterator<Item = (&'a str, &'a str)>,
     ) -> Settings<'a> {
