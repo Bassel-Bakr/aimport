@@ -1,7 +1,7 @@
 # The app
 
 `aimport app` opens a page in the browser that lists the installed scenarios of both games, plays a scenario and its
-conversion next to each other in 3D, shows the report, and installs the conversion. Everything runs on this computer.
+conversion together in 3D, shows the report, and installs the conversion. Everything runs on this computer.
 The page needs no internet. docs/web.md describes the version that runs in the browser alone.
 
 ## Starting it
@@ -22,8 +22,8 @@ start, the window says why and waits for Enter, so that the reason can be read.
 ## What it does
 
 1. **List.** All scenario files in the folders of both games and of their workshops, with a search by name.
-2. **Watch.** A click on one converts it in memory and plays both versions for the same time. The left picture is the
-   original, the right one is the conversion. Both have the same camera, measured from the eyes of the player, so the
+2. **Watch.** A click on one converts it in memory and plays both versions for the same time. The upper picture is the
+   original, the lower one is the conversion. Both have the same camera, measured from the eyes of the player, so the
    same spot of the screen shows the same place even if the converter moved the whole map.
 3. **Camera.** It starts at the eyes of the player. The mouse turns it, the keys W A S D move it, Q and E move it down
    and up, and Shift makes it faster. Buttons bring it back to the eyes of the player, above the map, or behind a bot.
@@ -34,19 +34,69 @@ start, the window says why and waits for Enter, so that the reason can be read.
 6. **Seed.** All chance comes from the number in the field "Seed", and both versions always get the same one. The same
    number plays the same way again. "New seed" chooses another one.
 7. **Play it yourself.** Each picture has a button for that (see below).
-8. **Report.** What the conversion lost, as `aimport convert` prints it.
+8. **Report.** What the conversion lost, with the same reasons that `aimport convert` prints (see below).
 9. **Edit a copy.** Changes the settings and the map of a copy (docs/builder.md).
 10. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
    is replaced without a second click, and files that are replaced are kept in a backup folder, which the page names.
 
 ## How it looks
 
-The page has the look of shadcn/ui: a neutral dark theme, cards with thin borders, segmented controls and switches.
+The page has the look of shadcn/ui: neutral colours, thin borders, segmented controls and switches. It is dark at first.
+A button in the bar at the top switches between dark and light, and the page remembers the choice. The pictures stay dark.
 
-- What only changes the view or one thing in a list is an icon button. Its name appears over it when the mouse or the
-  keyboard is there, and screen readers read it.
-- "Edit a copy", "Install", "Save" and "Play" have an icon and their name, because they write files or begin something.
-  A second click that throws away changes or replaces files says so in words on the button.
+- **Places.** The list, the pictures and the report are next to each other, so that nobody has to scroll from one to the
+  other. The list, or the settings of a copy, is on the left. The two pictures are in the middle, one above the other,
+  because they are as wide as a screen of a game then. The time and the camera are below them. On the right is a panel
+  with "Report", "Numbers" and "Playing".
+- **Messages.** One line above the pictures says how things go, and what went wrong.
+- **Narrow windows.** Below 1280 pixels, the list and the report share one place, with a switch between them. Below 768
+  pixels, the pictures share it too, and "Help" and "Edit a copy" are icons.
+- **Sizes.** Texts have at least 13 pixels, and those that somebody reads for long at least 14. Lines of the help have at
+  most about 75 letters.
+- **Games.** Each game has its own icon next to its name: an orange target with a dart for KovaaKs, and a dark
+  gray "A" with a red triangle for Aimbeast. The bars of a game have its colour. Both colours are the same in the dark and
+  in the light, and the gray is the darkest one that is easy to see in both. The icons are drawn for this page after
+  those of the games, in `styles.css`, because the repository has no files of the games.
+- **Results.** "Same", "Close", "Searched" and "Left out" have the same icon and colour in the report and in the help. The
+  word is always there too, or appears over the icon.
+- **Buttons.** A button has an icon and its name. Only the usual ones, such as undo, close and new seed, are icons alone.
+  Their name appears over them when the mouse or the keyboard is there, and screen readers read it. A second click that
+  throws away changes or replaces files says so in words on the button.
+- **Nothing chosen yet.** In place of the pictures, the page says what to do first. In the browser version, the button
+  "Open files" is there as well.
+
+### The report
+
+The report is written for players. What a setting is called in the files comes last.
+
+- Everything is in one of four groups, with their counts on top. A click on a count shows or hides its group. "Left out"
+  and "Close" are shown at first.
+- "No effect" has what is not converted but changes nothing about how the scenario plays, such as its description or a
+  setting that another one switches off. The page knows these by their reasons, from a list in `core/report.ts`. A reason
+  that is not in this list counts as "Left out", so a new one never hides a loss.
+- Each entry has the kind and the name of what it is about, and then the reasons as sentences. Of more than four, the
+  first three are shown. The settings of the files are under "Settings in the files".
+- Entries of the same kind with the same reasons are one entry with all their names, for example five helper bots.
+- The name of a setting is a link with dots below it, in the report and in the help. While the mouse or the keyboard is
+  there, a tip shows its name in the editor of the game and what it does. A click opens it on the page "Settings" of the
+  help. Names without a row in `docs/settings.md` have no link.
+
+"Numbers" shows how fast the bots are, how far away and how high, as bars on one scale for both versions. "Playing" has
+the settings of the mouse, the last runs and the keys. It opens by itself after a run.
+
+### The help
+
+"Help" covers the page. It has the texts of `docs/about.md`, `docs/features.md` and `docs/settings.md`, with a list of their sections on the
+left. "Back" above it, "Help" and the Esc key go back to the scenario.
+
+- The tables of the features show one direction at a time, so they have one result for each feature instead of two.
+  Features that do not exist in the game of the original are not shown then.
+- A search, and a button for each result with its count, choose what is shown.
+- In a narrow window, each row becomes a block with everything below each other.
+
+- "Settings" has all rows of `docs/settings.md`. The search finds a setting by its name in the files, by its name in the
+  game and by what it does. `#setting/KovaaKs/ScorePerKill` in the address opens it at one setting, so a link can be shared,
+  and the Back button of the browser returns to where somebody clicked.
 
 ## How it is built
 
@@ -57,11 +107,18 @@ once for the packages.
 - The look is made of classes on ordinary elements, such as `btn btn-outline`, `card` or `switch`. They are Tailwind
   classes in `src/styles.css`. There is no library of components, because buttons, switches and folds of the browser
   itself need no code and work with the keyboard and with screen readers.
-- The button "Help" shows `docs/about.md` and `docs/features.md`. `help.ts` turns them into HTML before each build.
+- `help.ts` turns the texts of the help into HTML before each build, and the tables of `docs/features.md` into a list of
+  rows. The build stops if a row has a result that the page does not know, or a cell too many. The same goes for
+  `docs/settings.md`, where no game may have a setting twice.
+- A directive (`parts/names.ts`) finds the names of settings in a text and makes the links. A tip is one element for the
+  whole page, so names need no component of their own.
 - An icon is a class too: `icon icon-[lucide--pencil]`. The build finds these names in the source and puts only those
   icons from Lucide into the styles, so a name must be written out in full.
-- Something is a component only if it has logic of its own: the list, the pictures, the controls, the results, the
-  editor, and its groups, lists and settings, which repeat.
+- A colour has a light and a dark value in one place, with `light-dark()` of CSS. The switch only changes the
+  `color-scheme` of the page.
+- Something is a component only if it has logic of its own: the list, the button that opens files, the pictures, the
+  controls, the three pages of the panel on the right, the help, the editor, and its groups, lists and settings, which
+  repeat.
 
 | Command in `cli/page` | What it does |
 |---|---|

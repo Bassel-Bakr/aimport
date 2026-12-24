@@ -30,8 +30,8 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **The smallest correct change.** No changes on the side.
 - **No files of the games, no scenarios by others and no keys** in this repository, not even in tests. Recorded numbers are
   fine.
-- `docs/about.md` and `docs/features.md` are also the help of the app. Write them for players, and update them when a
-  conversion gets better.
+- `docs/about.md`, `docs/features.md` and `docs/settings.md` are also the help of the app. Write them for
+  players, and update them when a conversion gets better.
 
 ## Checks before a commit
 

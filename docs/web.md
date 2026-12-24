@@ -8,7 +8,7 @@ are built from the same sources, and the program stays as it is.
 
 | | Program | Browser |
 |---|---|---|
-| Scenarios | all that are installed | those that somebody opens, with "Open files" or by dropping them on the list |
+| Scenarios | all that are installed | those that somebody opens, with "Open files" or by dropping them on the page |
 | Result | "Install" writes into the folders of the games | "Download" gives the files |
 | Files that a scenario names | from the folders of the games | from the files that were opened |
 | Cores | nearly all | one. Of 15 conversions, most took less than 2 seconds and the longest 7 |
@@ -60,8 +60,8 @@ starts it by hand under "Actions". Before the first time, "GitHub Actions" must 
 
 ## Help
 
-The button "Help" opens two pages in both kinds of the app: `docs/about.md` and `docs/features.md`. `cli/page/help.ts`
-turns them into HTML when the page is built, so each text exists only once.
+The button "Help" opens three pages in both kinds of the app: `docs/about.md`, `docs/features.md` and `docs/settings.md`.
+`cli/page/help.ts` turns them into code when the page is built, so each text exists only once.
 
 ## Limits
 

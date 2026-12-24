@@ -1,8 +1,8 @@
 # Features and their equivalents
 
 This page lists the features and map objects of KovaaKs and Aimbeast, what stands for each one in the other trainer, and
-how well AimPort converts it. The names are those that the editors and files of the games use, and `–` means that a
-direction does not apply. A number in brackets is how many of 1,887 checked KovaaKs scenarios have a note about that
+how well AimPort converts it. The names are those that the editors and files of the games use, and `–` means that there
+is nothing on that side. A number in brackets is how many of 1,887 checked KovaaKs scenarios have a note about that
 row in their report. It does not say how much of the difference you will notice.
 
 - **Same**: converted without a known difference.

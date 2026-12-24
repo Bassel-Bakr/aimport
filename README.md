@@ -18,7 +18,7 @@ Steam:
 
 ## Convert a scenario
 
-1. Choose a scenario in the list. The left picture is the original, the right one is the conversion.
+1. Choose a scenario in the list. The upper picture is the original, the lower one is the conversion.
 2. Read the report. It lists what the conversion leaves out or only comes close to.
 3. "Play" lets you try either version in the page. "Edit a copy" changes a copy of the scenario.
 4. "Install" puts the conversion into the other game, named "Kov2Beast ..." or "Beast2Kov ...". Your original stays as it

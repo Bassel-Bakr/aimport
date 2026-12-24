@@ -11,8 +11,12 @@
 
 @theme inline {
   --font-sans: 'Geist', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-base: 0.9375rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-side: var(--side);
+  --color-soft: var(--soft);
   --color-card: var(--card);
   --color-popover: var(--popover);
   --color-primary: var(--primary);
@@ -23,22 +27,44 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-same: var(--same);
+  --color-close: var(--close);
+  --color-searched: var(--searched);
+  --color-lost: var(--lost);
 }
 
 :root {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --popover: oklch(0.269 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: light-dark(oklch(0.985 0 0), oklch(0.145 0 0));
+  --foreground: light-dark(oklch(0.17 0 0), oklch(0.985 0 0));
+  --soft: light-dark(oklch(0.3 0 0), oklch(0.87 0 0));
+  --side: light-dark(oklch(1 0 0), oklch(0.17 0 0));
+  --card: light-dark(oklch(1 0 0), oklch(0.195 0 0));
+  --popover: light-dark(oklch(1 0 0), oklch(0.269 0 0));
+  --primary: light-dark(oklch(0.205 0 0), oklch(0.922 0 0));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
+  --muted: light-dark(oklch(0.945 0 0), oklch(0.269 0 0));
+  --muted-foreground: light-dark(oklch(0.46 0 0), oklch(0.735 0 0));
+  --field: light-dark(oklch(1 0 0), oklch(1 0 0 / 5%));
+  --pressed: light-dark(oklch(1 0 0), oklch(0.195 0 0));
+  --thumb: light-dark(oklch(1 0 0), oklch(0.985 0 0));
+  --destructive: light-dark(oklch(0.53 0.2 27), oklch(0.73 0.17 22));
+  --border: light-dark(oklch(0 0 0 / 11%), oklch(1 0 0 / 11%));
+  --input: light-dark(oklch(0 0 0 / 17%), oklch(1 0 0 / 16%));
+  --ring: oklch(0.6 0 0);
+  --same: light-dark(oklch(0.5 0.12 160), oklch(0.79 0.15 160));
+  --close: light-dark(oklch(0.53 0.12 70), oklch(0.83 0.15 82));
+  --searched: light-dark(oklch(0.5 0.13 250), oklch(0.78 0.11 245));
+  --lost: var(--destructive);
+  --game: var(--muted-foreground);
+}
+[data-game='KovaaKs'] {
+  --game: oklch(0.63 0.19 45);
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 285 292'%3E%3Cpath d='M213 27A142 142 0 1 0 284 150l-46 25A100 100 0 1 1 168 53zM154 80a71 71 0 1 0 54 94l-36-9a31 31 0 1 1-26-47zM138 140l25-28 9-16 11-4-9-10 18-12 15 22 7-32 26-15-7 53 52 21-24 15-37-12 14 26-19 11-8-8-1 7-27-3-21-5q-14 14-24 4-6-8 0-14z'/%3E%3C/svg%3E");
+}
+[data-game='Aimbeast'] {
+  --game: oklch(0.55 0 0);
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.6 2h4.8L23.5 22h-4.7L12 6.8 5.2 22H.5zM12 12l4.2 10H7.8z'/%3E%3C/svg%3E");
 }
 
 @layer base {
@@ -48,7 +74,7 @@
     scrollbar-width: thin;
   }
   body {
-    @apply bg-background text-foreground text-sm antialiased;
+    @apply bg-background text-foreground text-base antialiased;
   }
   button:not(:disabled),
   summary,
@@ -80,7 +106,7 @@
     @apply bg-primary text-primary-foreground hover:bg-primary/80;
   }
   .btn-outline {
-    @apply border-input bg-input/30 hover:bg-input/50 shadow-xs;
+    @apply border-input hover:bg-muted bg-(--field) shadow-xs;
   }
   .btn-destructive {
     @apply bg-destructive/20 text-destructive hover:bg-destructive/30;
@@ -108,11 +134,11 @@
     @apply bg-muted text-foreground inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium tabular-nums;
   }
   .kbd {
-    @apply bg-muted text-muted-foreground inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 font-sans text-xs font-medium;
+    @apply bg-muted text-soft inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-sm px-1 font-sans text-xs font-medium;
   }
   .input,
   .select {
-    @apply border-input bg-input/30 placeholder:text-muted-foreground h-8 w-full min-w-0 rounded-md border px-2.5 text-sm shadow-xs;
+    @apply border-input placeholder:text-muted-foreground bg-(--field) h-8 w-full min-w-0 rounded-md border px-2.5 text-sm shadow-xs;
     @apply focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 disabled:opacity-50;
   }
   .select {
@@ -134,7 +160,7 @@
   }
   /* A field together with its name, its icon or its button. */
   .group-box {
-    @apply border-input bg-input/30 text-muted-foreground flex h-9 items-center rounded-md border ps-2.5 text-sm shadow-xs;
+    @apply border-input text-muted-foreground flex h-9 items-center rounded-md border bg-(--field) ps-2.5 text-sm shadow-xs;
     @apply has-[:focus-visible]:border-ring has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-3;
   }
   .group-box > .input,
@@ -148,19 +174,18 @@
     @apply bg-muted inline-flex h-9 items-center rounded-lg p-0.75;
   }
   .segment {
-    @apply text-muted-foreground hover:text-foreground inline-flex h-full min-w-8 flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 text-sm font-medium whitespace-nowrap outline-none transition-colors;
-    @apply focus-visible:border-ring focus-visible:ring-ring/50 has-[:focus-visible]:border-ring focus-visible:ring-3;
+    @apply text-muted-foreground hover:text-foreground inline-flex h-full min-w-8 flex-auto items-center justify-center gap-1.5 rounded-md border border-transparent px-2 text-sm font-medium whitespace-nowrap outline-none transition-colors;
+    @apply focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3;
   }
-  .segment[aria-pressed='true'],
-  .segment:has(:checked) {
-    @apply border-input bg-input/30 text-foreground shadow-sm;
+  .segment[aria-pressed='true'] {
+    @apply border-input bg-(--pressed) text-foreground shadow-xs;
   }
   .switch {
     @apply bg-input relative h-[1.15rem] w-8 shrink-0 cursor-pointer appearance-none rounded-full border border-transparent;
     @apply checked:bg-primary focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3;
   }
   .switch::before {
-    @apply bg-foreground absolute inset-y-0 start-0 my-auto size-4 rounded-full transition-transform content-[''];
+    @apply absolute inset-y-0 start-0 bg-(--thumb) my-auto size-4 rounded-full transition-transform content-[''];
   }
   .switch:checked::before {
     @apply bg-primary-foreground translate-x-[calc(100%-2px)];
@@ -191,35 +216,97 @@
     @apply w-full text-sm tabular-nums;
   }
   .table tr {
-    @apply hover:bg-muted/50 border-b transition-colors;
-  }
-  .table tbody tr:last-child {
-    @apply border-0;
+    @apply border-b;
   }
   .table :is(th, td) {
-    @apply px-4 py-2 text-start font-normal;
+    @apply py-2 pe-3 text-start font-normal;
   }
-  .table thead th {
+  .table th {
+    @apply text-muted-foreground;
+  }
+  /* The features of the games. In a narrow window, the cells of a row are below each other. */
+  .features {
+    @apply w-full table-fixed text-sm max-md:block;
+  }
+  .features :is(tbody, td) {
+    @apply max-md:block;
+  }
+  .features thead {
+    @apply max-md:sr-only;
+  }
+  .features tr {
+    @apply border-b max-md:flex max-md:flex-col max-md:gap-1 max-md:py-3;
+  }
+  .features :is(th, td) {
+    @apply text-start align-top wrap-anywhere md:w-[26%] md:py-2.5 md:pe-5;
+  }
+  .features :is(th, td):nth-child(2) {
+    @apply md:w-30;
+  }
+  .features :is(th, td):last-child {
+    @apply md:w-auto;
+  }
+  .features tr:has(.found) {
+    @apply bg-muted;
+    box-shadow:
+      -0.5rem 0 var(--muted),
+      0.5rem 0 var(--muted);
+  }
+  .features th {
     @apply text-muted-foreground font-medium;
+  }
+  /* A page of a panel, with a line below the open one. */
+  .tab {
+    @apply text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -mb-px rounded-t-md border-b-2 border-transparent px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3;
+  }
+  .tab[aria-pressed='true'] {
+    @apply border-foreground text-foreground;
+  }
+  /* A line of a list that somebody can choose. */
+  .line {
+    @apply hover:bg-muted/60 focus-visible:ring-ring/50 aria-[current=true]:bg-muted flex w-full items-baseline gap-2.5 rounded-md px-2.5 py-1.5 text-start text-sm outline-none focus-visible:ring-3 aria-[current=true]:font-medium;
+  }
+  /* The icon of a game, in its colour. */
+  .game {
+    @apply relative inline-block size-4 shrink-0 bg-(--game);
+    mask: var(--mark) center / contain no-repeat;
+  }
+  /* The red triangle of Aimbeast. The mask gives it its shape. */
+  .game[data-game='Aimbeast']::after {
+    @apply absolute inset-x-1/4 top-[45%] bottom-0 bg-[oklch(0.64_0.24_27)] content-[''];
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  .points {
+    @apply marker:text-ring flex list-disc flex-col gap-1.5 ps-4;
+  }
+  code {
+    @apply font-mono text-[0.93em] wrap-anywhere;
+  }
+  /* The name of a setting. It has a tip and leads to the help. */
+  .setting {
+    @apply decoration-ring hover:text-foreground focus-visible:ring-ring/50 rounded-xs font-mono text-[0.93em] wrap-anywhere underline decoration-dotted underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-3;
+  }
+  code .setting {
+    @apply text-[1em];
   }
   /* The texts of the help. */
   .prose {
-    @apply text-foreground/85 leading-relaxed;
+    @apply text-soft leading-relaxed;
   }
   .prose :is(h1, h2, h3) {
     @apply text-foreground font-semibold tracking-tight;
   }
   .prose h1 {
-    @apply mb-3 text-xl;
+    @apply mb-3 text-2xl;
   }
   .prose h2 {
-    @apply mt-7 mb-2 text-base;
+    @apply mt-8 mb-2 text-lg;
   }
   .prose h3 {
     @apply mt-5 mb-1.5;
   }
   .prose :is(p, ul, ol) {
-    @apply mb-3 max-w-[48rem];
+    @apply mb-3 max-w-[42rem];
   }
   .prose ul {
     @apply list-disc ps-5;

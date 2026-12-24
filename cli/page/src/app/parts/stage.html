@@ -1,23 +1,27 @@
 @for (side of [0, 1]; track side) {
-<figure #figure class="ring-foreground/10 relative overflow-hidden rounded-xl bg-black ring-1">
+<figure
+  #figure
+  class="relative min-h-40 overflow-hidden rounded-xl border bg-black text-foreground scheme-dark max-md:aspect-video md:flex-1"
+>
   <canvas
     #canvas
-    class="block h-[52vh] min-h-64 w-full touch-none in-[:fullscreen]:h-screen"
+    class="absolute inset-0 size-full touch-none"
     [class]="session.run()?.side === side ? 'cursor-none' : 'cursor-grab active:cursor-grabbing'"
     (pointerdown)="down(side, $event)"
     (pointermove)="move(side, $event)"
     (pointerup)="up(side, $event)"
     (mousedown)="shoot(side, $event)"
   ></canvas>
-  @if (caption(side) && session.run()?.side !== side) {
+  @if (session.pair(); as pair) { @if (session.run()?.side !== side) {
   <figcaption
-    class="badge pointer-events-none absolute start-3 top-3 h-6 bg-black/60 backdrop-blur-sm"
+    class="pointer-events-none absolute start-2.5 top-2.5 flex h-7 items-center gap-2 rounded-md bg-black/65 px-2.5 text-xs font-medium"
   >
-    {{ caption(side) }}
+    <span class="game" [attr.data-game]="pair.games[side]"></span>{{ caption(side) }}, {{
+    pair.games[side] }}
   </figcaption>
-  } @if (session.canPlay()) {
+  } } @if (session.canPlay()) {
   <button
-    class="btn btn-sm absolute end-3 top-3 border-white/15 bg-black/60 backdrop-blur-sm"
+    class="btn btn-sm absolute end-2.5 top-2.5 border-white/20 bg-black/65 hover:bg-black/85"
     type="button"
     data-tip="Play this version yourself"
     (click)="take(side)"
@@ -29,7 +33,7 @@
     class="pointer-events-none absolute top-1/2 left-1/2 size-1.5 -translate-1/2 rounded-full bg-[#35f2c8] ring-1 ring-black"
   ></div>
   <output
-    class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-md bg-black/60 px-3 py-1 text-lg whitespace-pre tabular-nums"
+    class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-md bg-black/65 px-3 py-1 text-lg whitespace-pre tabular-nums"
     >{{ score() }}</output
   >
   @if (waits()) {

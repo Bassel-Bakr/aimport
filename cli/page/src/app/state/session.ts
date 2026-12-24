@@ -12,6 +12,7 @@ import { Catalog } from './catalog';
 import { Grip } from './grip';
 import { isWeb } from './link';
 import { Notice } from './notice';
+import { Panes } from './panes';
 import { Pictures } from './pictures';
 import { Server, type Wish } from './server';
 
@@ -33,6 +34,8 @@ export class Session {
   private readonly catalog = inject(Catalog);
   /** What says how it goes. */
   private readonly notice = inject(Notice);
+  /** What is open on the page. */
+  private readonly panes = inject(Panes);
   /** The pictures. */
   private readonly pictures = inject(Pictures);
   /** The copy that somebody edits. */
@@ -102,7 +105,10 @@ export class Session {
     const number = ++this.asked;
     this.id.set(id);
     this.conflicts.set(0);
-    if (isNew) this.results.set([null, null]);
+    if (isNew) {
+      this.results.set([null, null]);
+      this.panes.place.set('stage');
+    }
     this.isReady.set(false);
     this.isBusy.set(true);
     this.notice.say('Converting and playing. Some scenarios take a few seconds.');
@@ -175,6 +181,7 @@ export class Session {
     const line = this.catalog.all().find(({ id }) => id === this.id());
     if (!line) return;
     this.builder.start(line);
+    this.panes.place.set('list');
     this.reload();
   }
 
@@ -261,9 +268,10 @@ export class Session {
         over();
         if (count && id === this.id()) {
           this.results.update((results) => results.with(side, { ...count }));
+          this.panes.showRuns();
         }
         if (message) this.notice.complain(message);
-        else this.notice.say('The run is over. The table shows your last run of each version.');
+        else this.notice.say('The run is over. “Playing” shows your last run of each version.');
       };
       const { views, keys } = this.pictures;
       const mouse = { ...this.mouse(), field: clamp(this.mouse().field, 40, 150) };

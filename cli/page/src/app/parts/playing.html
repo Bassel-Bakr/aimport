@@ -1,0 +1,69 @@
+<div class="flex flex-col gap-6">
+  <section>
+    <h2 class="mb-2 font-semibold">Your mouse</h2>
+    <div class="grid grid-cols-3 gap-2">
+      @for (setting of settings; track setting.key) {
+      <label class="text-muted-foreground flex flex-col gap-1 text-sm">
+        {{ setting.name }}
+        <input
+          #input
+          class="input text-foreground"
+          type="number"
+          [min]="setting.min"
+          [max]="setting.max"
+          [step]="setting.step"
+          [value]="session.mouse()[setting.key]"
+          (change)="session.setMouse(setting.key, input)"
+        />
+      </label>
+      }
+    </div>
+  </section>
+  <section>
+    <h2 class="mb-2 font-semibold">Your last runs</h2>
+    @if (rows().length) {
+    <table class="table">
+      <thead>
+        <tr>
+          <td></td>
+          @for (game of session.pair()?.games; track $index) {
+          <th scope="col">
+            <span class="flex items-center gap-2">
+              <span class="game" [attr.data-game]="game"></span>{{ game }}
+            </span>
+          </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.name) {
+        <tr>
+          <th scope="row">{{ row.name }}</th>
+          @for (cell of row.cells; track $index) {
+          <td>{{ cell }}</td>
+          }
+        </tr>
+        }
+      </tbody>
+    </table>
+    } @else {
+    <p class="text-muted-foreground text-sm">
+      Press Play on a picture. After a run, your kills, accuracy and time in both versions are
+      compared here.
+    </p>
+    }
+  </section>
+  <section>
+    <h2 class="mb-2 font-semibold">Keys</h2>
+    <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-sm">
+      <dt>Drag a picture</dt>
+      <dd class="text-soft">look around</dd>
+      @for (row of keys; track row.what) {
+      <dt class="flex gap-1">
+        @for (key of row.keys; track key) { <kbd class="kbd">{{ key }}</kbd> }
+      </dt>
+      <dd class="text-soft">{{ row.what }}</dd>
+      }
+    </dl>
+  </section>
+</div>

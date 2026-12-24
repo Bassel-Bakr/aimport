@@ -1,20 +1,20 @@
 // The list of scenarios.
 
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
 import { Catalog } from '../state/catalog';
 import { isWeb } from '../state/link';
 import { Session } from '../state/session';
-import { Help } from './help';
+import { Files } from './files';
 
 const MOST_LINES = 200;
 
 /** Lists the scenarios, with a search. */
 @Component({
   selector: 'app-browse',
-  imports: [Help],
+  imports: [DecimalPipe, Files],
   templateUrl: './browse.html',
-  host: { '(dragover)': 'allow($event)', '(drop)': 'drop($event)' },
 })
 export class Browse {
   /** All scenarios. */
@@ -30,20 +30,9 @@ export class Browse {
     { name: 'All', game: null },
     ...this.catalog.games().map((game) => ({ name: game, game })),
   ]);
-
-  /** Opens files. */
-  protected open(files: FileList | null | undefined): void {
-    if (files?.length) void this.session.open([...files]);
-  }
-
-  /** Lets files be dropped here. */
-  protected allow(event: DragEvent): void {
-    if (isWeb) event.preventDefault();
-  }
-
-  /** Opens dropped files. */
-  protected drop(event: DragEvent): void {
-    this.allow(event);
-    if (isWeb) this.open(event.dataTransfer?.files);
-  }
+  /** What the search says before somebody types. */
+  protected readonly hint = computed(() => {
+    const count = this.catalog.all().length;
+    return `Search ${count.toLocaleString('en')} ${count === 1 ? 'scenario' : 'scenarios'}`;
+  });
 }

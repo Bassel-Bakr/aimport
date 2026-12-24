@@ -39,48 +39,41 @@
     }
   </div>
 </div>
-<div class="flex flex-wrap items-center gap-3">
-  <div class="segments" role="group" aria-label="Camera">
+<div class="flex flex-wrap items-center gap-1.5">
+  <div class="segments *:px-1.5 *:text-xs" role="group" aria-label="Camera">
     @for (camera of cameras; track camera.mode) {
     <button
       class="segment"
       type="button"
-      data-tip
-      [attr.aria-label]="camera.name"
       [attr.aria-pressed]="camera.mode === session.mode()"
       (click)="session.aim(camera.mode)"
     >
-      <span class="icon" [class]="camera.icon"></span>
+      <span class="icon" [class]="camera.icon"></span>{{ camera.name }}
     </button>
     }
   </div>
-  <div class="segments" role="group" aria-label="What is shown">
+  <div class="segments *:px-1.5 *:text-xs" role="group" aria-label="What is shown">
     <button
       class="segment"
       type="button"
-      data-tip
-      aria-label="Trails of the bots"
       [attr.aria-pressed]="session.showsTrails()"
       (click)="session.showsTrails.set(!session.showsTrails())"
     >
-      <span class="icon icon-[lucide--route]"></span>
+      <span class="icon icon-[lucide--route]"></span>Trails
     </button>
     <button
       class="segment"
       type="button"
-      data-tip
-      aria-label="Invisible walls"
       [attr.aria-pressed]="session.showsClips()"
       (click)="session.showsClips.set(!session.showsClips())"
     >
-      <span class="icon icon-[lucide--brick-wall]"></span>
+      <span class="icon icon-[lucide--brick-wall]"></span>Invisible walls
     </button>
   </div>
-  <label class="group-box">
-    <span class="icon icon-[lucide--skull]"></span>
+  <label class="group-box ps-0">
     <select
       #life
-      class="select w-44"
+      class="select w-34"
       aria-label="When bots die"
       (change)="session.setLife(+life.value)"
     >
@@ -94,7 +87,7 @@
     <input
       #seed
       id="seed"
-      class="input w-28"
+      class="input w-23"
       type="number"
       min="0"
       max="4294967295"
@@ -112,27 +105,4 @@
       <span class="icon icon-[lucide--dices]"></span>
     </button>
   </div>
-</div>
-<div class="flex flex-wrap items-center gap-3">
-  @for (setting of settings; track setting.key) {
-  <label class="group-box" data-tip="For playing yourself">
-    {{ setting.name }}
-    <input
-      #input
-      class="input w-18"
-      type="number"
-      [min]="setting.min"
-      [max]="setting.max"
-      [step]="setting.step"
-      [value]="session.mouse()[setting.key]"
-      (change)="session.setMouse(setting.key, input)"
-    />
-  </label>
-  }
-  <p class="text-muted-foreground ms-auto flex flex-wrap items-center gap-1 text-xs">
-    Drag to look
-    <kbd class="kbd ms-2">W</kbd><kbd class="kbd">A</kbd><kbd class="kbd">S</kbd
-    ><kbd class="kbd">D</kbd> move <kbd class="kbd ms-2">Q</kbd><kbd class="kbd">E</kbd> down, up
-    <kbd class="kbd ms-2">Shift</kbd> faster <kbd class="kbd ms-2">Space</kbd> pause
-  </p>
 </div>
