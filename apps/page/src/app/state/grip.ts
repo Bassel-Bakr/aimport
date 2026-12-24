@@ -25,6 +25,7 @@ const CLICK = 4;
 const STEEP = 0.3;
 const MOST_MARKS = 400;
 const SHAFT = 70;
+const CLOSE = 50;
 const SMALLEST = 10;
 const CORNERS: [number, number][] = [
   [-1, -1],
@@ -211,8 +212,9 @@ export class Grip {
     const sheet = this.builder.sheet();
     if (!this.builder.isOn() || !sheet) return null;
     const marks: Marks = { lines: [], balls: [], top: { lines: [], balls: [] } };
+    const eye = this.pictures.views[0]?.last?.place;
     for (const { kind, middle, axes: own } of sheet.items
-      .filter((it) => COLOURS[it.kind])
+      .filter((it) => COLOURS[it.kind] && !(eye && length(minus(it.middle, eye)) < CLOSE))
       .slice(0, MOST_MARKS)) {
       const paint = COLOURS[kind] ?? CHOSEN;
       marks.balls.push({ place: middle, radius: 14, paint });

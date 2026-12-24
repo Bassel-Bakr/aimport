@@ -11,7 +11,7 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
 3. **Settings.** The panel on the left has the settings of the scenario, the player, the weapons, the bots and their movement. The
    usual ones come first and have a plain name and a unit. All others follow under "More settings", with the names that the game uses.
 4. **Map.** A click in the upper picture selects a block, a spawn point, a zone or another mark, such as a waypoint. Spawn points are
-   green and the other marks are grey, each with a line to where it looks. Invisible walls can only be selected while "Invisible walls"
+   green and the other marks are grey, each with a line to where it looks. A mark less than 50 cm from the camera is not drawn, because it would hide everything. Invisible walls can only be selected while "Invisible walls"
    is on. Then:
    - Dragging it moves it on its height. With Shift, it moves up and down.
    - Dragging one of the six handles makes it longer or shorter at that side.

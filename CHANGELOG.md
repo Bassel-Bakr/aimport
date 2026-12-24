@@ -8,6 +8,7 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 - Many KovaaKs bots go the wrong way for a moment at the start of each life and then turn around, because they are still slow.
   Now they do that in Aimbeast too, instead of starting in their later direction. About 1 in 5 scenarios has such bots.
+- When you edit a copy, the mark of your own start no longer fills the whole picture with green if your eyes are right there.
 
 ### Convert again
 
