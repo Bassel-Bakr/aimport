@@ -10,7 +10,6 @@ use contracts::model::profiles::Head;
 use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Movement;
 use contracts::model::profiles::Shape;
-use geometry::space::Rotation;
 
 /// Builds a character that cannot walk and falls, unless its gravity is 0.
 pub fn character(height: f64, gravity: f64) -> Character {

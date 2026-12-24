@@ -1,7 +1,7 @@
 //! Applies the rule of a scenario for bots that would appear inside a block
 //! (docs/porting-followup.md, C-063).
 
-use crate::map::read::ground;
+use crate::spawn::heights::ground;
 use geometry::space::Point;
 use physics::obstacles::Capsule;
 use physics::obstacles::Obstacles;

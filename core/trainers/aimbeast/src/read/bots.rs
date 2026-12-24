@@ -7,17 +7,21 @@ use crate::body::write::HIT_PAUSE;
 use crate::dash;
 use crate::file::files::Files;
 use crate::file::files::Losses;
-use crate::file::files::Profile;
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::map::read::Height;
-use crate::map::read::Need;
 use crate::movement::waiting::early_moves;
 use crate::reaction::slowing;
 use crate::read::movement;
 use crate::score::write::SCORE_MULTIPLIERS;
 use crate::spawn::blocked::Body;
 use crate::spawn::blocked::Rule;
+use crate::spawn::heights::Height;
+use crate::spawn::heights::Need;
+use crate::spawn::heights::body;
+use crate::spawn::heights::height;
+use crate::spawn::heights::is_off_ground;
+use crate::spawn::heights::rest_caveat;
+use crate::spawn::heights::stays_up;
 use contracts::model::BotKind;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
@@ -26,10 +30,6 @@ use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Movement;
 use contracts::model::profiles::Range;
 use std::collections::BTreeMap;
-
-/// Highest distance between the target of a bot and its body for which hits push it as if it
-/// were on the ground.
-const ON_GROUND: f64 = 0.5;
 
 /// Records of a bot that the model has no place for.
 const LOSSES: Losses = &[
@@ -223,75 +223,4 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         factors,
         worth: moves.worth,
     }
-}
-
-/// Says how a bot that falls rests lower on the ground than in Aimbeast, if it does.
-fn rest_caveat(profile: &Profile) -> Option<&'static str> {
-    let is_raised = added_height(profile) != Range::default();
-    is_raised.then_some("it falls down to the ground, but its target stays above that in Aimbeast")
-}
-
-/// Reads how high the target of a bot is where it appears. The target can be above
-/// the body that moves, which is as high (docs/porting-open-questions.md,
-/// question 4).
-fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
-    let keeps = profile.flag("KeepSpawnHeightFromGround?");
-    let in_air = profile.flag("SpawnInAir?");
-    let half = hitbox.height / 2.0;
-    let gap = profile.number("CapsuleHeightMin");
-    let body = match (keeps, in_air) {
-        (_, false) => gap + half,
-        (true, true) => gap,
-        (false, true) => 0.0,
-    };
-    let added = added_height(profile);
-    Height {
-        is_from_ground: !keeps && !in_air,
-        above: Range::new(body + added.min, body + added.max),
-    }
-}
-
-/// Reads where the capsule of a bot is where it appears, which its target can be far above
-/// (docs/porting-open-questions.md, question 4).
-fn body(profile: &Profile, hitbox: &Hitbox, rule: Rule) -> Body {
-    let keeps = profile.flag("KeepSpawnHeightFromGround?");
-    let in_air = profile.flag("SpawnInAir?");
-    let half = hitbox.height / 2.0;
-    let gap = profile.number("CapsuleHeightMin");
-    let lift = if in_air { 0.0 } else { half };
-    Body {
-        rule,
-        radius: hitbox.radius,
-        half,
-        rise: (keeps || !in_air).then_some(gap + lift),
-    }
-}
-
-/// Returns how far the target of a bot always is above the body that moves,
-/// besides the height of the spawn point.
-fn added_height(profile: &Profile) -> Range {
-    if profile.flag("KeepSpawnHeightFromGround?") {
-        return Range::default();
-    }
-    let [switch, min, max] = [
-        "RandomHeightFromGround?",
-        "HeightFromGroundMin",
-        "HeightFromGroundMax",
-    ];
-    profile.switched_range(switch, min, max)
-}
-
-/// Tells whether hits push a bot as if it were in the air, which only depends on where its
-/// target appears (docs/porting-followup.md, C-005).
-fn is_off_ground(profile: &Profile) -> bool {
-    let Range { min, max } = added_height(profile);
-    let highest = min.abs().max(max.abs());
-    profile.flag("KeepSpawnHeightFromGround?") || highest > ON_GROUND
-}
-
-/// Tells whether the target of a bot stays above the ground on which the bot
-/// itself stands.
-fn stays_up(profile: &Profile) -> bool {
-    let is_raised = !profile.flag("SpawnInAir?") && added_height(profile) != Range::default();
-    profile.flag("KeepSpawnHeightFromGround?") || is_raised
 }

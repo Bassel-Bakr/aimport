@@ -1,7 +1,7 @@
 //! Tests for solids that stop nothing.
 
 use super::*;
-use crate::map::write::box_solid;
+use crate::spawn::write::box_solid;
 use crate::spawn::write::tests::character;
 use crate::spawn::write::tests::kind;
 use contracts::model::map::Area;

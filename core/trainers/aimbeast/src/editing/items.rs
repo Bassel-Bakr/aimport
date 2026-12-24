@@ -12,7 +12,7 @@ use crate::map;
 use crate::map::read::kind;
 use crate::map::write::PADS;
 use crate::map::write::PORTALS;
-use crate::map::write::marker;
+use crate::spawn::write::marker;
 use crate::zone::write::PAD;
 use crate::zone::write::PAD_FIELDS;
 use crate::zone::write::PORTAL;

@@ -18,7 +18,6 @@ use crate::common::bodies::half_body;
 use crate::common::bodies::is_still;
 use crate::common::room::GAP;
 use crate::common::room::Room;
-use crate::map::write::box_solid;
 use contracts::model::BotKind;
 use contracts::model::map::Area;
 use contracts::model::map::Effect;
@@ -27,9 +26,11 @@ use contracts::model::map::Spawn;
 use contracts::model::profiles::ClearView;
 use contracts::model::profiles::Player;
 use contracts::model::profiles::Range;
+use geometry::solid::Shape;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
 use geometry::space::Point;
+use geometry::space::Rotation;
 use geometry::space::bounds;
 use physics::obstacles::Obstacles;
 use physics::walking::Body;
@@ -69,6 +70,13 @@ const GROUND_BLOCK: Point = Point::new(100.0, 100.0, 20.0);
 
 /// Distance in centimetres that a player may fall who cannot walk.
 const HIGHEST_FALL: f64 = 5.0;
+
+/// Scale of every spawn point in a known file.
+const MARKER_SCALE: f64 = 0.2;
+
+/// Radius in centimetres of the ball that marks a spawn point. A blocked area
+/// that touches it blocks the point.
+pub(crate) const MARKER: f64 = 50.0 * MARKER_SCALE;
 
 /// Points in their order along one axis, so that those near each other are close together.
 struct Row {
@@ -733,4 +741,25 @@ fn raise(spawn: &mut Spawn, crowd: &Crowd, obstacles: &Obstacles, reasons: &mut 
         }
     };
     add_once(reasons, reason);
+}
+
+/// Builds a box that is not turned.
+pub(crate) fn box_solid(position: Point, size: Point, surface: Surface) -> Solid {
+    Solid {
+        shape: Shape::Box,
+        position,
+        rotation: Rotation::default(),
+        size,
+        surface,
+    }
+}
+
+/// Builds the block that marks a spawn point.
+pub(crate) fn marker(kind: &'static str, spawn: &Spawn) -> Block {
+    Block {
+        kind,
+        position: spawn.position,
+        rotation: spawn.rotation,
+        scale: Point::new(MARKER_SCALE, MARKER_SCALE, MARKER_SCALE),
+    }
 }

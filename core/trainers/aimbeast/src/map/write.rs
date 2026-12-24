@@ -28,6 +28,8 @@ use crate::file::parts::text;
 use crate::file::schema::MAP;
 use crate::map::scenery::Changes;
 use crate::map::scenery::settle;
+use crate::spawn;
+use crate::spawn::write::MARKER;
 use crate::spawn::write::Points;
 use crate::spawn::write::is_free;
 use crate::spawn::write::place_bots;
@@ -44,20 +46,11 @@ use contracts::model::map::Map;
 use contracts::model::map::Spawn;
 use contracts::model::profiles::Player;
 use contracts::report::Report;
-use geometry::solid::Shape;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
 use geometry::space::Point;
-use geometry::space::Rotation;
 use physics::obstacles::Obstacles;
 use std::error::Error;
-
-/// Scale of every spawn point in a known file.
-const MARKER_SCALE: f64 = 0.2;
-
-/// Radius in centimetres of the ball that marks a spawn point. A blocked area
-/// that touches it blocks the point.
-pub(crate) const MARKER: f64 = 50.0 * MARKER_SCALE;
 
 /// Reason for bots that only block the spawn points that they stand on.
 const TOO_FEW: &str = "there are too few spawn points to block those near other bots, because \
@@ -264,17 +257,6 @@ fn with_ends(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>) 
     map
 }
 
-/// Builds a box that is not turned.
-pub(crate) fn box_solid(position: Point, size: Point, surface: Surface) -> Solid {
-    Solid {
-        shape: Shape::Box,
-        position,
-        rotation: Rotation::default(),
-        size,
-        surface,
-    }
-}
-
 /// Builds the visible and the invisible blocks of a map, in which nothing visible is left that
 /// stops nothing.
 fn blocks(map: &Map) -> (Vec<Block>, Vec<Block>) {
@@ -411,16 +393,6 @@ fn block_records(names: [&'static str; 2], blocks: &[Block]) -> [NamedValue; 2] 
     ]
 }
 
-/// Builds the block that marks a spawn point.
-pub(crate) fn marker(kind: &'static str, spawn: &Spawn) -> Block {
-    Block {
-        kind,
-        position: spawn.position,
-        rotation: spawn.rotation,
-        scale: Point::new(MARKER_SCALE, MARKER_SCALE, MARKER_SCALE),
-    }
-}
-
 /// Builds all records of a map in the order of the newest known files.
 fn records(
     walls: &[Block],
@@ -432,9 +404,9 @@ fn records(
     let bots: Vec<_> = points
         .all
         .iter()
-        .map(|spawn| marker("AI_Spawn", spawn))
+        .map(|spawn| spawn::write::marker("AI_Spawn", spawn))
         .collect();
-    let player = [marker("P_Spawn", &player)];
+    let player = [spawn::write::marker("P_Spawn", &player)];
     let mut records = Vec::new();
     records.extend(block_records(["Objects", "ObjectsTransform"], walls));
     records.extend(block_records(
