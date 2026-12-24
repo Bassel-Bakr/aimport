@@ -10,7 +10,7 @@ const SOME: Section[] = [
     title: 'Bots',
     note: '',
     features: [
-      { names: ['<code>Jetpack</code>', 'Jetpack'], results: ['searched', 'close'], how: 'Slow' },
+      { names: ['`Jetpack`', 'Jetpack'], results: ['searched', 'close'], how: 'Slow' },
       { names: ['Jumps', '–'], results: ['left', null], how: 'No setting' },
     ],
   },
@@ -26,13 +26,13 @@ const isWhole = ({ results, names: both }: Feature): boolean =>
 
 test('only what the game of the original has is there', () => {
   expect(names({ from: 0, only: null, words: '' })).toHaveLength(2);
-  expect(names({ from: 1, only: null, words: '' })).toEqual(['<code>Jetpack</code>']);
+  expect(names({ from: 1, only: null, words: '' })).toEqual(['`Jetpack`']);
 });
 
-test('a result and words choose features, but not the marks of HTML', () => {
+test('a result and words choose features, but not the backticks', () => {
   expect(names({ from: 0, only: 'left', words: '' })).toEqual(['Jumps']);
-  expect(names({ from: 0, only: null, words: 'slow JET' })).toEqual(['<code>Jetpack</code>']);
-  expect(names({ from: 0, only: null, words: 'code' })).toEqual([]);
+  expect(names({ from: 0, only: null, words: 'slow JET' })).toEqual(['`Jetpack`']);
+  expect(names({ from: 0, only: null, words: '`' })).toEqual([]);
 });
 
 test('results are counted for one game', () => {

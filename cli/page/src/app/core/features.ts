@@ -7,11 +7,11 @@ export type Result = Exclude<State, 'none'> | 'searched';
 
 /** A feature of the games. The first of two is for KovaaKs, the second one for Aimbeast. */
 export interface Feature {
-  /** What it is called in each game, as HTML. */
+  /** What it is called in each game. Names from files stand between backticks. */
   names: [string, string];
   /** What becomes of what each game has, or nothing if the game does not have it. */
   results: [Result | null, Result | null];
-  /** How, as HTML. */
+  /** How. Names from files stand between backticks. */
   how: string;
 }
 
@@ -37,10 +37,7 @@ export interface Wanted {
 
 /** Returns the text of a feature that a search looks through. */
 const textOf = ({ names, how }: Feature): string =>
-  [...names, how]
-    .join(' ')
-    .replaceAll(/<[^>]*>/g, '')
-    .toLowerCase();
+  [...names, how].join(' ').replaceAll('`', '').toLowerCase();
 
 /** Returns what somebody wants to see of each section. */
 export function find(sections: Section[], { from, only, words }: Wanted): Section[] {

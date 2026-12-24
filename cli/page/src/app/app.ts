@@ -30,6 +30,7 @@ import { Theme } from './state/theme';
     class: 'flex h-dvh flex-col',
     '(dragover)': 'allow($event)',
     '(drop)': 'drop($event)',
+    '(window:hashchange)': 'panes.follow()',
   },
 })
 export class App {
@@ -58,15 +59,16 @@ export class App {
     { tab: 'playing', name: 'Playing' },
   ];
 
-  /** Reads the list. */
+  /** Reads the list, and opens what the address names. */
   constructor() {
     showTips();
+    this.panes.follow();
     void inject(Catalog).refresh();
   }
 
   /** Goes back from the help to the button that opened it. */
   protected closeHelp(button: HTMLElement): void {
-    this.panes.isHelp.set(false);
+    this.panes.showHelp(false);
     button.focus();
   }
 

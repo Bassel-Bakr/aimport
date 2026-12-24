@@ -7,14 +7,18 @@ import { LOOKS } from '../core/looks';
 import { ORDER, read } from '../core/report';
 import { Panes } from '../state/panes';
 import { Session } from '../state/session';
+import { Names } from './names';
 
 const MOST_TEXTS = 4;
 const FIRST_TEXTS = 3;
 
+/** Marks names that are all settings. */
+const mark = (names: string): string => `\`${names.replaceAll(', ', '`, `')}\``;
+
 /** Shows what the conversion lost, in groups that somebody can show and hide. */
 @Component({
   selector: 'app-report',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, Names],
   templateUrl: './report.html',
 })
 export class Report {
@@ -26,10 +30,11 @@ export class Report {
   private readonly all = computed(() =>
     read(this.session.pair()?.report ?? '').map((remark) => {
       const count = remark.texts.length > MOST_TEXTS ? FIRST_TEXTS : MOST_TEXTS;
-      const { texts, state } = remark;
+      const { texts, state, name } = remark;
       return {
         ...remark,
         look: LOOKS[state],
+        title: mark(name),
         first: texts.slice(0, count),
         rest: texts.slice(count),
       };

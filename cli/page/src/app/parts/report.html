@@ -1,4 +1,4 @@
-@if (session.pair()) {
+@if (session.pair(); as pair) {
 <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="What is listed">
   @for (group of groups(); track group.state) {
   <button
@@ -15,7 +15,8 @@
   }
 </div>
 <ul class="divide-y">
-  @for (remark of remarks(); track remark) {
+  @for (remark of remarks(); track remark) { @let games = remark.isNew ? pair.games.toReversed() :
+  pair.games;
   <li class="flex gap-3 py-3.5">
     <span
       class="icon mt-0.5 text-lg"
@@ -26,13 +27,17 @@
     ></span>
     <div class="min-w-0 flex-1">
       <p class="text-muted-foreground text-xs">{{ remark.kind }}</p>
-      <h2 class="mb-1 line-clamp-3 font-semibold wrap-anywhere">{{ remark.name }}</h2>
+      <h2 class="mb-1 line-clamp-3 font-semibold wrap-anywhere">
+        @if (remark.kind === 'Setting') {
+        <span [appNames]="remark.title" [games]="pair.games"></span>
+        } @else { {{ remark.name }} }
+      </h2>
       @if (remark.texts.length === 1) {
-      <p class="text-soft text-sm wrap-anywhere">{{ remark.texts[0] }}</p>
+      <p class="text-soft text-sm wrap-anywhere" [appNames]="remark.texts[0]" [games]="games"></p>
       } @else if (remark.texts.length) {
       <ul class="points text-soft text-sm wrap-anywhere">
         @for (text of remark.first; track $index) {
-        <li>{{ text }}</li>
+        <li [appNames]="text" [games]="games"></li>
         }
       </ul>
       } @if (remark.rest.length) {
@@ -40,7 +45,7 @@
         <summary class="text-muted-foreground">{{ remark.rest.length }} more</summary>
         <ul class="points text-soft ms-1.5 mt-1 wrap-anywhere">
           @for (text of remark.rest; track $index) {
-          <li>{{ text }}</li>
+          <li [appNames]="text" [games]="games"></li>
           }
         </ul>
       </details>
@@ -49,7 +54,7 @@
         <summary class="text-muted-foreground">Settings in the files</summary>
         <ul class="bg-muted text-soft ms-1.5 mt-1 flex flex-col gap-1.5 rounded-md p-2.5 text-sm">
           @for (file of remark.files; track $index) {
-          <li><code>{{ file }}</code></li>
+          <li><code [appNames]="file" [games]="pair.games"></code></li>
           }
         </ul>
       </details>

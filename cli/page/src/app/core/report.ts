@@ -13,6 +13,8 @@ export interface Remark {
   name: string;
   /** What is different and why, or what it is now if nothing is different. */
   texts: string[];
+  /** Whether the texts only name what the conversion has. */
+  isNew: boolean;
   /** The settings in the files. */
   files: string[];
 }
@@ -94,6 +96,7 @@ function remarkOf(state: State, line: string, reasons: string[]): Remark {
   return {
     ...topicOf(source, target),
     state: reasons.length && reasons.every(isHarmless) ? 'none' : state,
+    isNew: !reasons.length,
     texts: reasons.length ? reasons.map(sentence) : target ? [target] : [],
     files: [line.replace(ARROW, ' → ')],
   };

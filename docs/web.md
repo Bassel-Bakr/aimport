@@ -60,8 +60,8 @@ starts it by hand under "Actions". Before the first time, "GitHub Actions" must 
 
 ## Help
 
-The button "Help" opens two pages in both kinds of the app: `docs/about.md` and `docs/features.md`. `cli/page/help.ts`
-turns them into HTML when the page is built, so each text exists only once.
+The button "Help" opens three pages in both kinds of the app: `docs/about.md`, `docs/features.md` and `docs/settings.md`.
+`cli/page/help.ts` turns them into code when the page is built, so each text exists only once.
 
 ## Limits
 

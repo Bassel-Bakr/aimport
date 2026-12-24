@@ -1,4 +1,8 @@
-<span class="text-muted-foreground wrap-anywhere">{{ field().label ?? field().key }}</span>
+<span
+  class="text-muted-foreground wrap-anywhere"
+  [appNames]="field().label ?? '`' + field().key + '`'"
+  [games]="games()"
+></span>
 @if (options().length) {
 <select #select class="select" (change)="change(select.value)">
   @for (option of options(); track option) {

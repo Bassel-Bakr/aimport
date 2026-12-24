@@ -24,7 +24,7 @@
     type="button"
     aria-label="Help"
     [attr.aria-expanded]="panes.isHelp()"
-    (click)="panes.isHelp.set(!panes.isHelp())"
+    (click)="panes.showHelp(!panes.isHelp())"
   >
     <span class="icon icon-[lucide--circle-question-mark]"></span>
     <span class="max-md:hidden">Help</span>

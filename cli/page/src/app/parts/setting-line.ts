@@ -4,10 +4,13 @@ import { Component, computed, inject, input } from '@angular/core';
 
 import type { Field } from '../core/data';
 import { Builder } from '../state/builder';
+import { Session } from '../state/session';
+import { Names } from './names';
 
 /** Shows a setting and changes it. */
 @Component({
   selector: 'label[appSetting]',
+  imports: [Names],
   templateUrl: './setting-line.html',
   host: {
     class: 'grid items-center gap-2 py-0.5 ps-1.5',
@@ -19,10 +22,14 @@ import { Builder } from '../state/builder';
 export class SettingLine {
   /** The copy. */
   private readonly builder = inject(Builder);
+  /** The scenario that is shown. */
+  private readonly session = inject(Session);
   /** The setting. */
   readonly field = input.required<Field>({ alias: 'appSetting' });
   /** The group that it belongs to. */
   readonly group = input.required<string>();
+  /** The games, with the one of the copy first. */
+  protected readonly games = computed(() => this.session.pair()?.games ?? []);
   /** What can be chosen. A value that is none of the usual ones stays possible. */
   protected readonly options = computed(() => {
     const { options, value } = this.field();

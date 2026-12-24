@@ -12,33 +12,57 @@
   <button
     class="line max-md:w-auto max-md:whitespace-nowrap"
     type="button"
-    [attr.aria-current]="!isTable()"
-    (click)="open(false)"
+    [attr.aria-current]="page() === 'about'"
+    (click)="open('about')"
   >
     About AimPort
   </button>
   <button
     class="line max-md:w-auto max-md:whitespace-nowrap"
     type="button"
-    [attr.aria-current]="isTable()"
-    (click)="open(true)"
+    [attr.aria-current]="page() === 'features'"
+    (click)="open('features')"
   >
     Features
   </button>
-  @for (section of sections(); track section.title) {
+  @if (page() !== 'settings') { @for (section of sections(); track section.title) {
   <button
     class="line text-soft disabled:pointer-events-none disabled:opacity-50 max-md:w-auto max-md:whitespace-nowrap md:ps-6"
     type="button"
     [disabled]="!section.features.length"
-    (click)="open(true, section.title)"
+    (click)="open('features', section.title)"
   >
     <span class="flex-1">{{ section.title }}</span>
     <span class="text-muted-foreground text-xs tabular-nums">{{ section.features.length }}</span>
   </button>
-  }
+  } }
+  <button
+    class="line max-md:w-auto max-md:whitespace-nowrap"
+    type="button"
+    [attr.aria-current]="page() === 'settings'"
+    (click)="open('settings')"
+  >
+    Settings
+  </button>
+  @if (page() === 'settings') { @for (group of groups(); track group) {
+  <button
+    class="line text-soft items-center max-md:w-auto max-md:whitespace-nowrap md:ps-6"
+    type="button"
+    (click)="open('settings', group.game + ': ' + group.title)"
+  >
+    <span
+      class="game"
+      role="img"
+      [attr.data-game]="group.game"
+      [attr.aria-label]="group.game"
+    ></span>
+    <span class="flex-1">{{ group.title }}</span>
+    <span class="text-muted-foreground text-xs tabular-nums">{{ group.settings.length }}</span>
+  </button>
+  } }
 </nav>
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-  @if (isTable()) {
+  @if (page() === 'features') {
   <div class="flex shrink-0 flex-wrap items-center gap-2 border-b p-2.5 md:px-6">
     <div class="segments" role="group" aria-label="Direction">
       @for (side of sides; track side) {
@@ -92,11 +116,64 @@
       />
     </label>
   </div>
+  } @else if (page() === 'settings') {
+  <div class="flex shrink-0 border-b p-2.5 md:px-6">
+    <label class="group-box min-w-40 flex-1 md:max-w-96">
+      <span class="icon icon-[lucide--search]"></span>
+      <input
+        #search
+        class="input"
+        type="search"
+        placeholder="Search by either name or by what it does"
+        aria-label="Search settings"
+        autocomplete="off"
+        [value]="sought()"
+        (input)="sought.set(search.value)"
+      />
+    </label>
+  </div>
   }
   <div #text class="relative min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-16 md:px-8" tabindex="-1">
-    @if (!isTable()) {
+    @if (page() === 'about') {
     <div class="prose" [innerHTML]="about"></div>
-    } @else { @if (isAll()) {
+    } @else if (page() === 'settings') { @if (!sought().trim()) {
+    <div class="prose" [innerHTML]="note"></div>
+    } @for (group of groups(); track group) {
+    <section class="max-w-[80rem] pt-6" [attr.data-part]="group.game + ': ' + group.title">
+      <h2 class="mb-1 flex items-center gap-2 text-xl font-semibold tracking-tight">
+        <span class="game" [attr.data-game]="group.game"></span>{{ group.game }}: {{ group.title }}
+      </h2>
+      <table class="features">
+        <thead>
+          <tr>
+            <th class="md:w-[34%]" scope="col">In the files</th>
+            <th class="md:w-[26%]" scope="col">In the game</th>
+            <th scope="col">What it does</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (setting of group.settings; track setting) {
+          <tr>
+            <td class="md:w-[34%]">
+              @for (key of setting.keys; track key) { @let place = group.game + '/' + key;
+              <code
+                class="block w-fit"
+                [class.found]="place === panes.setting()"
+                [attr.data-part]="place"
+                >{{ key }}</code
+              >
+              }
+            </td>
+            <td class="font-medium md:w-[26%]">{{ setting.name }}</td>
+            <td class="text-soft">{{ setting.text }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+    } @empty {
+    <p class="text-muted-foreground py-6">No setting has these words.</p>
+    } } @else { @if (isAll()) {
     <div class="prose" [innerHTML]="intro"></div>
     } @for (section of sections(); track section.title) { @if (section.features.length) {
     <section class="max-w-[80rem] pt-6" [attr.data-part]="section.title">
@@ -116,7 +193,7 @@
         <tbody>
           @for (feature of section.features; track feature) {
           <tr>
-            <td [innerHTML]="feature.names[from()]"></td>
+            <td [appNames]="feature.names[from()]" [games]="[games[from()]]"></td>
             <td>
               @if (feature.results[from()]; as result) {
               <span
@@ -127,8 +204,8 @@
               </span>
               }
             </td>
-            <td [innerHTML]="feature.names[1 - from()]"></td>
-            <td class="text-soft" [innerHTML]="feature.how"></td>
+            <td [appNames]="feature.names[1 - from()]" [games]="[games[1 - from()]]"></td>
+            <td class="text-soft" [appNames]="feature.how" [games]="order()"></td>
           </tr>
           }
         </tbody>

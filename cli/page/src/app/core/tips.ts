@@ -1,12 +1,12 @@
-// Shows the names of icon buttons.
+// Shows the names of icon buttons, and what settings do.
 
 const GAP = 6;
 
-/** Shows the name of each icon button above it while the mouse or the keyboard is there. */
+/** Shows the name or the tip of an element above it while the mouse or the keyboard is there. */
 export function showTips(): void {
   const tip = document.createElement('div');
   tip.className =
-    'pointer-events-none fixed z-50 w-fit rounded-md bg-foreground px-2.5 py-1 text-xs text-background shadow-md';
+    'pointer-events-none fixed z-50 w-max max-w-72 whitespace-pre-line rounded-md bg-foreground px-2.5 py-1 text-xs text-background shadow-md';
   tip.hidden = true;
   document.body.append(tip);
   const show = ({ target }: Event) => {
@@ -14,6 +14,7 @@ export function showTips(): void {
     tip.hidden = !place;
     if (!place) return;
     tip.textContent = place.dataset['tip'] || place.ariaLabel;
+    tip.classList.toggle('first-line:font-semibold', !!place.dataset['tip']);
     put(tip, place.getBoundingClientRect());
   };
   addEventListener('pointerover', show);

@@ -246,6 +246,12 @@
   .features :is(th, td):last-child {
     @apply md:w-auto;
   }
+  .features tr:has(.found) {
+    @apply bg-muted;
+    box-shadow:
+      -0.5rem 0 var(--muted),
+      0.5rem 0 var(--muted);
+  }
   .features th {
     @apply text-muted-foreground font-medium;
   }
@@ -275,6 +281,13 @@
   }
   code {
     @apply font-mono text-[0.93em] wrap-anywhere;
+  }
+  /* The name of a setting. It has a tip and leads to the help. */
+  .setting {
+    @apply decoration-ring hover:text-foreground focus-visible:ring-ring/50 rounded-xs font-mono text-[0.93em] wrap-anywhere underline decoration-dotted underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-3;
+  }
+  code .setting {
+    @apply text-[1em];
   }
   /* The texts of the help. */
   .prose {

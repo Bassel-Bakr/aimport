@@ -21,6 +21,7 @@ test('what is lost comes first, with its reasons as sentences', () => {
       kind: 'Scenario',
       name: 'The whole scenario',
       texts: ['The other game has its own sounds.'],
+      isNew: false,
       files: ['the whole scenario'],
     },
     {
@@ -28,6 +29,7 @@ test('what is lost comes first, with its reasons as sentences', () => {
       kind: 'Setting',
       name: 'ScorePerKill',
       texts: ['ScorePerKill = 10'],
+      isNew: true,
       files: ['ScorePerKill=10.0 → ScorePerKill = 10'],
     },
   ]);
