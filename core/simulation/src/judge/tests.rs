@@ -86,6 +86,28 @@ fn distances_are_judged() {
     assert!(near > 1.5 * far, "{near} {far}");
 }
 
+/// The distances of long runs are those of the bot, and other ends change them. Runs that end early are not seen.
+#[test]
+fn distances_of_long_runs_are_seen() {
+    let mut own = bot(1.0);
+    let pattern = &mut own.patterns[0].value;
+    pattern.forward = pattern.sideways;
+    pattern.distance = Some(Range::new(2500.0, 3500.0));
+    let judge = judge(&own);
+    let found = judge.distances().expect("it lives");
+    assert_eq!(found.len(), LONG_RUNS.count() * FRAMES / SAMPLE);
+    assert!((2990.0..3010.0).contains(&found[0]), "{}", found[0]);
+    let sweep = Sweep {
+        ends: Range::new(1000.0, 1100.0),
+        chance: 0.0,
+        pause: Range::default(),
+    };
+    let near = judge.changed_distances(|_| (), Some(sweep));
+    let near = near.expect("it lives");
+    let last = [&found, &near].map(|places| places[places.len() - 1]);
+    assert!(last[0] > 2300.0 && last[1] < 1500.0, "{last:?}");
+}
+
 /// Others that push a bot back make it faster than it gets by itself, and are part of what a result depends on.
 #[test]
 fn helpers_push_the_judged_bot() {

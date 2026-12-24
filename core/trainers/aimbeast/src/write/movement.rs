@@ -32,6 +32,7 @@ use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Bot, First, Pattern, Range, weighted_mean};
 use physics::walls::Room;
+use simulation::judge::Judge;
 
 /// Reason for a bot whose movement profiles differ in what they share.
 const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \
@@ -209,9 +210,11 @@ pub(crate) fn write(
 }
 
 /// Returns the distance from the player that a bot gets, if it keeps one. It starts in some distance
-/// from a player who does not move, if that is known.
+/// from a player who does not move, and in a room, if these are known.
 pub(crate) fn new_distance(
+    name: &str,
     bot: &Bot,
+    room: Option<&Room>,
     start: Option<Range>,
     life: Life,
     effort: Effort,
@@ -220,7 +223,8 @@ pub(crate) fn new_distance(
     let main = longest_used(bot, patterns.iter().copied())?;
     let speed = only_speed(&patterns, bot, life, &mut Vec::new());
     let movement = &bot.character.movement;
-    NewDistance::new(&main.value, movement, speed, start, effort)
+    let judge = || Judge::all(name, bot, &[&main.value], room?).pop();
+    NewDistance::new(&main.value, movement, speed, start, effort, judge)
 }
 
 /// Returns how a bot in its room turns around at walls that keeps this distance, if it keeps one.

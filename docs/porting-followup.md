@@ -1871,7 +1871,21 @@ found tiny distances in which a bot trembles as often. The numbers looked good (
 wrong. The spectrum of the speed showed it. It is not part of the search, so it is a good check: it differs by
 2.7% in the middle now and by 5.3% with the whole distance.
 
-**Open.** The player stands still here. Walls are left out, and so is that a bot has less control in the air: the targets of VT
+**Bots without times of their own ahead and back** stop in both games as soon as they are back in their distance, so they
+keep all of it. They do not sweep. Until 0.1.0-beta.2, they got the short part of it that they reach in 0.1 s, as if they
+swept, and stayed at its far end: "Air Voltaic Bot 7 Only" was 2096 to 2701 cm away instead of 894 to 2587 cm. Now it is
+1048 to 2570 cm away.
+
+**Walls.** The search above knows none. In a room, a bot often rests at a wall before it reaches an end of its distance.
+Then ends behind that wall seemed good, and the bot stayed at the wall: "Leapstrafes Control Medium" moved ahead and back
+with 126 cm/s instead of 861 cm/s. So the bot is played once more in its room, with all rules of the map
+(`Judge::distances`, 4 runs of a minute). If it does not reach an end there, and the found settings differ by more than 8% in
+that room, the search starts again with only the part of the distance that the bot reaches. The best settings of both
+searches, also with a far end that is 5, 15 or 30% nearer, are played in the room, and the closest one is written. Where no wall
+is in the way, the settings of the first search differ by 1 to 6% in the room, and by 44 to 60% where one is. So the limit
+of 8% is not critical. Without it, six scenarios such as "Smoothsphere" got worse by chance.
+
+**Open.** The player stands still here. That a bot has less control in the air is left out: the targets of VT
 Popcorn Intermediate S5 are up to 6 m away from the distance of the original. A bot with several movement profiles has one
 distance, which fits the profile that it uses most, and only that one gets the pauses. Nothing of it was tried in
 the game.
@@ -4054,3 +4068,43 @@ animation, and with a scale of 1:
 of the chest, so their arms add only a part of their area [inferred]. The head becomes a ball with a radius of 14.4 cm, which has the visible area of
 the real one, 8 cm above the top of the body. A cylinder has the same width everywhere, so the chest is too narrow and the legs are too wide. Before, the
 cylinder was as wide as the capsule, 90 cm, and had no head.
+
+## C-092: Distance, speed and turns side by side
+
+A creator of Aimbeast scenarios wrote that conversions do not feel right because "Keep distance from player" works in another
+way, and that distance, speed and changes of direction are the hardest to copy. This is what differs, and by how much.
+
+| | KovaaKs | Aimbeast | What the converter does |
+|---|---|---|---|
+| Outside of the distance | moves back evenly, while its own times go on | moves back, and then on to the other end, whatever its times are | searches for other ends and pauses (C-038) |
+| The same without times ahead and back | moves back evenly, then stops | moves back in short pushes, then stops | keeps both ends |
+| Distances of movement profiles | each has its own | one for all | takes that of the profile in use most |
+| Walls before an end | the bot rests there until its time is over | the same, but it only turns around behind the end | chooses ends before the wall (C-038) |
+| Speeds ahead, back and to the sides | one each (C-008) | one for all | the mean of those in use (C-085) |
+| Acceleration and friction | those of the engine | the same | copies them, on the ground |
+| In the air | friction and control of its own (C-002, C-012) | control only | a stronger or weaker control (C-037) |
+| Pauses between ahead and back | none | a chance and a time, also before turns at the ends | used by the search above |
+| Turns at walls | after a wall has stopped the bot | before a wall | ranges and times (C-039) |
+| First direction | fixed or random | random after a new profile | C-040, C-078, C-079 |
+
+**How it was measured.** All 971 installed KovaaKs scenarios with a distance and their conversions, each in 4 runs of
+45 s in the simulation of the app, with walls and with a player who does nothing. Distances are those seen from above. All bots of a scenario count together. The ends are the
+distances below and above which a bot is for 5% of the time. Differences of places are shares of the way between
+both ends, all others are shares of the higher value. "Before" is without the last two changes in C-038.
+
+| | Mean before | Mean now | Nine of ten are below, before | Now | Scenarios above 25%, before | Now |
+|---|---|---|---|---|---|---|
+| near end | 15% | 12% | 41% | 30% | 176 | 129 |
+| middle | 11% | 9% | 27% | 21% | 112 | 76 |
+| far end | 10% | 9% | 22% | 19% | 83 | 72 |
+| speed ahead and back | 11% | 10% | 30% | 25% | 125 | 96 |
+| speed to the sides | 7% | 7% | 12% | 12% | 54 | 52 |
+| time between turns ahead and back | 17% | 14% | 46% | 38% | 241 | 182 |
+| time between turns to the sides | 10% | 9% | 23% | 21% | 87 | 76 |
+
+93 scenarios are clearly closer than before, and 3 are farther away. So the sides are close, and what is ahead and back is not
+yet. What is left, by its size: bots with their own times ahead and back, bots that are at the place of the player in
+KovaaKs for some time (Raw Control, Flower), bots with several profiles that have different distances, and waypoints.
+
+**Limits.** This compares two simulations, not the games themselves. Their rules for the distance are read in the code of both games
+(C-038). The player does nothing, so it says little about scenarios in which the player walks.

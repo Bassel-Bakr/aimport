@@ -85,7 +85,7 @@ pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
     let kinds = without_helpers(&scenario.bots.value.kinds, &pushes, &mut Report::default());
     let searches = kinds.iter().flat_map(|kind| {
         let bot = kind.profile.as_ref();
-        let kept = bot.and_then(|bot| distance(scenario, &kind.name, &bot.value, effort));
+        let kept = bot.and_then(|bot| distance(scenario, &pushes, &kind.name, &bot.value, effort));
         let turns = bot.map(|bot| turns(scenario, &pushes, &kind.name, &bot.value, effort));
         [
             pushes.search(kind),
@@ -121,7 +121,7 @@ pub(crate) fn write<'a>(
                 let life = life(scenario, &bot.value);
                 let influences = Influences {
                     turns: turns(scenario, &pushes, &kind.name, &bot.value, effort).settle(),
-                    distance: distance(scenario, &kind.name, &bot.value, effort),
+                    distance: distance(scenario, &pushes, &kind.name, &bot.value, effort),
                     shots: hits.as_ref().and_then(|hits| hits.shots(&bot.value)),
                     can_hurt: hits
                         .as_ref()
@@ -273,8 +273,16 @@ fn spawn_delay(kinds: &[&BotKind], count: i32, reasons: &mut Vec<&'static str>) 
 }
 
 /// Returns the distance from the player that a bot gets, if it keeps one.
-fn distance(scenario: &Scenario, name: &str, bot: &Bot, effort: Effort) -> Option<NewDistance> {
-    movement::new_distance(bot, start(scenario, name), life(scenario, bot), effort)
+fn distance(
+    scenario: &Scenario,
+    pushes: &Pushes,
+    name: &str,
+    bot: &Bot,
+    effort: Effort,
+) -> Option<NewDistance> {
+    let room = pushes.surroundings(name);
+    let start = start(scenario, name);
+    movement::new_distance(name, bot, room.as_ref(), start, life(scenario, bot), effort)
 }
 
 /// Returns how long a bot lives if only the player can kill it.
@@ -292,7 +300,7 @@ fn life(scenario: &Scenario, bot: &Bot) -> Life {
 
 /// Returns how a bot turns around at walls.
 fn turns(scenario: &Scenario, pushes: &Pushes, name: &str, bot: &Bot, effort: Effort) -> NewTurns {
-    let distance = distance(scenario, name, bot, effort);
+    let distance = distance(scenario, pushes, name, bot, effort);
     movement::new_turns(
         name,
         bot,

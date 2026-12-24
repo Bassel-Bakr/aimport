@@ -1,10 +1,27 @@
 //! Tests for distances.
 
 use super::{
-    Body, Course, FRAMES, Keeper, LANES, Returning, Tape, Walkers, Way, draw, first_way, sides,
-    time_of,
+    Body, Course, FRAMES, Keeper, LANES, LENGTH, Returning, Tape, Walkers, Way, Yardstick, draw,
+    first_way, sides, time_of,
 };
 use contracts::scenario::profiles::{Range, Swing};
+
+/// Distances are not far from themselves, but from others. A bot that stands still cannot be compared.
+#[test]
+fn yardsticks_compare_distances() {
+    let waves = |size: f32| -> Vec<f32> {
+        let steps = 0..LENGTH as i32;
+        steps
+            .map(|step| 1500.0 + size * (step % 20 - 10).abs() as f32)
+            .collect()
+    };
+    let distance = Range::new(1000.0, 2000.0);
+    let yardstick = Yardstick::new(distance, &waves(40.0)).expect("it moves");
+    let [same, near, far] = [40.0, 35.0, 5.0].map(|size| yardstick.gap(&waves(size)));
+    assert_eq!(same, 0.0);
+    assert!(near > 0.0 && far > 2.0 * near, "{near} {far}");
+    assert!(Yardstick::new(distance, &waves(0.0)).is_none());
+}
 
 /// A body that reaches its speed of 500 in half a second.
 const BODY: Body = Body {

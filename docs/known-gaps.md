@@ -6,8 +6,8 @@ in each row, and can be in several rows. `porting-followup.md` explains the sing
 
 ## KovaaKs to Aimbeast
 
-Counted anew on 2026-12-23: the reports of 1,556 of 1,888 scenarios (82%) leave out nothing that affects how they
-play. It is 1,665 (88%) without counting helper bots that only push or do nothing to a target (C-020). Looks, sounds,
+Counted anew on 2026-12-24: the reports of 1,546 of 1,883 scenarios (82%) leave out nothing that affects how they
+play. It is 1,655 (88%) without counting helper bots that only push or do nothing to a target (C-020). Looks, sounds,
 light and small settings do not count here. All but 44 have at least one approximation, often a small one. A bot can
 still move differently, which these counts do not show.
 
@@ -95,8 +95,19 @@ A second weapon to choose comes last of all.
 
 ## Aimbeast to KovaaKs
 
-Only 7 scenarios are installed, and 5 of them are conversions themselves, so counting says little. Of the
-42 from the Steam Workshop, the reports of 38 (90%) leave out nothing that affects how they play (2026-12-23).
+Of 300 scenarios from the Steam Workshop, the reports of 218 (73%) leave out nothing that affects how they play (2026-12-24).
+Before, it was 38 of only 42 (90%). What the other 82 lose, where a scenario can be in several rows:
+
+| What | Scenarios |
+|---|---|
+| Events of bots: mostly a jump, another speed or another direction after some time | 36 |
+| Extra points for movement, distance or stops | 13 |
+| Mirrored blocks of the map, such as walls | 13 |
+| Blocks that end the run or kill, and others that are not known | 10 |
+| The order in which the bots appear | 6 |
+| Every run scores 0, because nothing that gives points is converted | 5 |
+| Events that take points or time away | 6 |
+| Factors of the score, spawn points in their order, points for reloads, a setting that is not known | 6 |
 
 - Not built yet: bots that leap or shoot, and scenario events that cycle through bots. Blinks at hits are converted
   (C-046), and so is a single bot that hops along spawn points in their order, which follows a path then (C-051).

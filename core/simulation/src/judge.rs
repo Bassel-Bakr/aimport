@@ -12,14 +12,17 @@ use crate::zones::actor::{Actor, Height, Manner, Role};
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{Bot, Pattern, Swing};
 use contracts::scenario::{BotKind, Sourced};
-use physics::distances::FRAME;
 use physics::distances::crossing::Sweep;
+use physics::distances::{FRAME, FRAMES, SAMPLE};
 use physics::obstacles::Obstacles;
 use physics::pushing::Pushers;
 use physics::walls::{Room, Rule, Turning};
 
 /// The numbers of the runs. The app does not use them.
 const RUNS: ops::Range<u64> = 100..108;
+
+/// The numbers of the runs in which its distance to the player is compared, which last longer.
+const LONG_RUNS: ops::Range<u64> = 100..104;
 
 /// Seconds that a run lasts.
 const TIME: f64 = 24.0;
@@ -157,7 +160,31 @@ impl Judge {
         let bot = &self.kind.profile.as_ref()?.value;
         let walls = bot.patterns.first()?.value.walls;
         let speed = bot.character.movement.speed;
-        self.watch(&self.kind, || Turning::pair(walls, speed), None)
+        let rules = || Turning::pair(walls, speed);
+        Habit::new(&self.watch(&self.kind, RUNS, rules, None, angles)?)
+    }
+
+    /// Returns how far from the player the bot is by itself at fixed times of some runs, one after the other. There
+    /// is nothing if a run ends early.
+    pub fn distances(&self) -> Option<Vec<f32>> {
+        self.changed_distances(|_| (), None)
+    }
+
+    /// Returns the same with some changes, and another way to keep its distance.
+    pub fn changed_distances(
+        &self,
+        change: impl FnOnce(&mut Bot),
+        sweep: Option<Sweep>,
+    ) -> Option<Vec<f32>> {
+        let mut kind = self.kind.clone();
+        let sweep = adapt(&mut kind, change, sweep)?;
+        let bot = &kind.profile.as_ref()?.value;
+        let walls = bot.patterns.first()?.value.walls;
+        let speed = bot.character.movement.speed;
+        let rules = || Turning::pair(walls, speed);
+        let runs = self.watch(&kind, LONG_RUNS, rules, sweep, |actor, _| distances(actor))?;
+        let runs: Option<Vec<_>> = runs.into_iter().collect();
+        Some(runs?.concat())
     }
 
     /// Returns how it looks with some changes, other rules by which it turns around, and another way to keep its
@@ -169,22 +196,19 @@ impl Judge {
         sweep: Option<Sweep>,
     ) -> Option<Habit> {
         let mut kind = self.kind.clone();
-        let bot = &mut kind.profile.as_mut()?.value;
-        change(bot);
-        let pattern = &mut bot.patterns.first_mut()?.value;
-        let sweep = sweep.filter(|_| pattern.distance.is_some());
-        pattern.distance = sweep.map(|sweep| sweep.ends).or(pattern.distance);
-        let sweep = sweep.zip(pattern.forward);
-        self.watch(&kind, rules, sweep)
+        let sweep = adapt(&mut kind, change, sweep)?;
+        Habit::new(&self.watch(&kind, RUNS, rules, sweep, angles)?)
     }
 
-    /// Plays all runs of a bot.
-    fn watch<R: Rule>(
+    /// Plays some runs of a bot, and returns what is seen in each.
+    fn watch<R: Rule, T>(
         &self,
         kind: &BotKind,
+        runs: ops::Range<u64>,
         rules: impl Fn() -> [R; 2],
         sweep: Option<(Sweep, Swing)>,
-    ) -> Option<Habit> {
+        see: impl Fn(Actor<R>, [f64; 2]) -> T,
+    ) -> Option<Vec<T>> {
         let Place {
             map,
             obstacles,
@@ -199,12 +223,40 @@ impl Judge {
             sweep,
             growth: None,
         };
-        let runs = RUNS.map(|run| {
+        let runs = runs.map(|run| {
             let actor = Actor::new(&role, run, &manners, false);
-            angles(actor, [player.x, player.y])
+            see(actor, [player.x, player.y])
         });
-        Habit::new(&runs.collect::<Vec<_>>())
+        Some(runs.collect())
     }
+}
+
+/// Changes a bot with one pattern, also how it keeps its distance, if it keeps one. Returns how it does that.
+fn adapt(
+    kind: &mut BotKind,
+    change: impl FnOnce(&mut Bot),
+    sweep: Option<Sweep>,
+) -> Option<Option<(Sweep, Swing)>> {
+    let bot = &mut kind.profile.as_mut()?.value;
+    change(bot);
+    let pattern = &mut bot.patterns.first_mut()?.value;
+    let sweep = sweep.filter(|_| pattern.distance.is_some());
+    pattern.distance = sweep.map(|sweep| sweep.ends).or(pattern.distance);
+    Some(sweep.zip(pattern.forward))
+}
+
+/// Plays a long run. Returns how far from the player the bot is at fixed times, unless it dies before the end.
+fn distances<R: Rule>(mut actor: Actor<R>) -> Option<Vec<f32>> {
+    let mut distances = Vec::with_capacity(FRAMES / SAMPLE);
+    for frame in 0..FRAMES {
+        if frame.is_multiple_of(SAMPLE) {
+            distances.push(actor.away() as f32);
+        }
+        if actor.step(frame as f64 * FRAME) {
+            return None;
+        }
+    }
+    Some(distances)
 }
 
 /// Plays a run until the bot dies. Returns the angles in degrees in which the player sees it at each look.

@@ -461,7 +461,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Returns how far the middle of its body is from that of the player.
-    fn away(&self) -> f64 {
+    pub fn away(&self) -> f64 {
         (self.player - self.middle()).length()
     }
 

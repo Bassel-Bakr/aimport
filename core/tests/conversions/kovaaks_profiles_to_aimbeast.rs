@@ -761,14 +761,7 @@ fn distances_are_converted() {
             crosses,
         ),
         (3000, times, [1900, 2000], [1900.0, 2000.0], true, crosses),
-        (
-            3000,
-            "",
-            [1000, 2000],
-            [2000.0 - diagonal / 10.0, 2000.0],
-            false,
-            pushes,
-        ),
+        (3000, "", [1000, 2000], [1000.0, 2000.0], false, pushes),
         (1500, "", [1000, 2000], [1000.0, 2000.0], false, pushes),
         (1500, "", [2000, 2000], [2000.0, 2000.0], true, Ok(())),
         (1500, "", [1000, 900], [1000.0, 1000.0], true, Ok(())),
@@ -817,6 +810,36 @@ fn searched_distances_have_pauses() {
     );
     let (is_paused, found) = convert([1200, 1200], Effort::Usual);
     assert!(!is_paused && !found.contains("other ends"), "{found}");
+}
+
+/// A bot that a wall keeps from the far end of its distance rests there, like at an end. In Aimbeast, it only
+/// turns around by itself behind an end, so it gets one before the wall.
+#[test]
+fn searched_distances_end_before_walls() {
+    let band = "MinTargetDistance=1000\nToggleLeftRight=false\nToggleForwardBack=true\nMinFBTimeChange=2\nMaxFBTimeChange=4";
+    let block = |place: &str, size: &str| {
+        format!(
+            r#"{{"type":"brush","name":"Clip","mesh":"Cube","rotation":"0.0, 0.0, 0.0",
+            "location":"{place}","scale":"{size}"}}"#
+        )
+    };
+    let floor = block("-5000.0, -5000.0, -100.0", "100.0, 100.0, 1.0");
+    let wall = block("2000.0, -5000.0, -1000.0", "1.0, 100.0, 20.0");
+    let farthest = |objects: &[String]| {
+        let points = [spawn_point(1, 0, 100), spawn_point(2, 1500, 100)];
+        let objects = [&points, objects].concat().join(",");
+        let text = place_text(&with(PROFILES, "Dodge", band), &objects);
+        let files = convert_text_with(&text, Effort::Usual);
+        let bot = files.part("Box - A.bot");
+        let mut records = bot.records.iter();
+        let end = records.find(|it| it.name.to_string() == "DistanceFromPlayerMax");
+        match end.map(|end| &end.value) {
+            Some(Value::Float(end)) => *end,
+            other => panic!("{other:?}"),
+        }
+    };
+    let [free, stopped] = [&[floor.clone()][..], &[floor, wall]].map(farthest);
+    assert!(free > 2000.0 && stopped < 2000.0, "{free} {stopped}");
 }
 
 /// What a bot reaches from the end of its distance where it starts depends on how fast

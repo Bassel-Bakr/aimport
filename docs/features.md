@@ -183,7 +183,8 @@ random numbers, so the same scenario gives the same result. Three parts use it:
   and how far it moves up and down, and how much time it spends near the floor and the ceiling.
 - **The distance that a bot keeps to the player.** An Aimbeast bot that has once left its distance goes from one end to
   the other, whatever its own times are. The search changes both ends and the pauses. It compares where the bot is, how
-  fast it moves, how far it goes and how long it stays near the ends.
+  fast it moves, how far it goes and how long it stays near the ends. If a wall is in the way, it searches again in the room of
+  the bot.
 - **Launch pads along a path.** The bot must stay on its path with a low frame rate and with a high one. If it leaves the
   path at 60, 144 or 240 frames per second, the search changes how early the pads stand before a bend, and how far
   inward they push.

@@ -11,6 +11,7 @@ use contracts::scenario::profiles::{Movement, Pattern, Range};
 use contracts::trainer::Search;
 use physics::distances::Keeper;
 use physics::distances::crossing::Sweep;
+use simulation::judge::Judge;
 
 /// Time in seconds after which a bot that left its distance decides again.
 const NOTICE: f64 = 0.1;
@@ -37,13 +38,15 @@ pub(crate) struct NewDistance {
 
 impl NewDistance {
     /// Returns the distance for one that a pattern keeps, if that is any. The bot only has its new
-    /// speed, and starts in some distance from the player, if that is known.
+    /// speed, and starts in some distance from the player, if that is known. A judge plays it in its room, if
+    /// there is one.
     pub fn new(
         pattern: &Pattern,
         movement: &Movement,
         new_speed: f64,
         start: Option<Range>,
         effort: Effort,
+        judge: impl FnOnce() -> Option<Judge>,
     ) -> Option<Self> {
         let distance = pattern.distance?;
         let formula = Sweep {
@@ -62,6 +65,7 @@ impl NewDistance {
             start,
             speed: new_speed,
             formula,
+            judge: judge(),
             plan,
         });
         Some(Self {
@@ -98,7 +102,9 @@ fn reached(
     new_speed: f64,
     start: Option<Range>,
 ) -> Range {
-    let swing = pattern.forward.unwrap_or_default();
+    let Some(swing) = pattern.forward else {
+        return distance;
+    };
     let is_diagonal = pattern.sideways.is_some();
     let speed = movement.speed * pattern.mean_speed();
     let reach = |time: Range, factor: f64, part: f64| {

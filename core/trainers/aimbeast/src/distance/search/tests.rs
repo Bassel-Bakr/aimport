@@ -115,6 +115,7 @@ fn target(time: f64, effort: Effort) -> Target {
             swing,
             sideways: Some(swing),
         },
+        judge: None,
         start: Some(always(2100.0)),
         speed: 900.0,
         formula: Sweep {

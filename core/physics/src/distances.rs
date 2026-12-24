@@ -204,12 +204,8 @@ pub struct Course {
     runs: Vec<(u64, f64)>,
     /// Which way to the side the bot moves in each frame of each group of runs: -1, 0 or 1.
     sides: Vec<Lanes<i8>>,
-    /// The near end of the distance.
-    near: f64,
-    /// Size of the distance.
-    size: f64,
-    /// The highest values that are told apart.
-    scales: Scales,
+    /// How distances are looked at.
+    gauge: Gauge,
     /// What the runs look like with the own rule of the bot.
     goal: View,
 }
@@ -230,15 +226,10 @@ impl Course {
             let sides: Lanes<_> = array::from_fn(|lane| sides(keeper.sideways, group[lane].0 ^ 2));
             (0..FRAMES).map(move |frame| array::from_fn(|lane| sides[lane][frame]))
         });
-        let size = (deepest - min).max(SMALLEST);
-        let [speed, time] = FIRST_SCALES;
-        let room = size * (1.0 + 2.0 * MARGIN);
         let mut course = Self {
             sides: sides.collect(),
             runs,
-            near: min,
-            size,
-            scales: Scales { room, speed, time },
+            gauge: Gauge::new(keeper.distance),
             goal: View::default(),
         };
         let mut tape = Tape::default();
@@ -252,14 +243,12 @@ impl Course {
                 dice,
             }
         });
-        let [speed, way, time] = course.look(&tape).means;
-        course.scales.speed = SCALES[0] * speed;
-        course.scales.time = SCALES[1] * time;
+        let look = course.gauge.adapted(&tape.distances)?;
         course.goal = View {
-            look: Some(course.look(&tape)),
+            look: Some(look),
             aside: tape.aside(),
         };
-        (speed > 0.0 && way > 0.0).then_some(course)
+        Some(course)
     }
 
     /// Returns the number of groups of runs.
@@ -267,21 +256,12 @@ impl Course {
         self.runs.len() / LANES
     }
 
-    /// Returns what some distances look like.
-    fn look(&self, tape: &Tape) -> Look {
-        let margin = MARGIN * self.size;
-        let bounds = [margin, margin + self.size];
-        let mut counts = Counts::new();
-        counts.add(&tape.distances, bounds, &self.scales);
-        counts.look()
-    }
-
     /// Returns how far the runs on a tape are from those of the bot with its own rule, as a share. It is
     /// the mean of all differences that heights have, and of that between the speeds to the sides.
     pub fn gap(&self, tape: &Tape) -> f64 {
         let goal = self.goal.look.as_ref().expect("the bot has been played");
         let aside = (tape.aside() - self.goal.aside).abs() / self.goal.aside.max(1.0);
-        (self.look(tape).gap(goal, &self.scales) + aside) / 8.0
+        (self.gauge.gap(&tape.distances, goal) + aside) / 8.0
     }
 
     /// Plays some groups of runs, each with a new rule, and writes them to a tape.
@@ -292,7 +272,7 @@ impl Course {
         groups: ops::Range<usize>,
         rule: impl Fn(Dice) -> R,
     ) {
-        let offset = (self.near - MARGIN * self.size) as f32;
+        let offset = self.gauge.offset() as f32;
         for group in groups {
             let runs: Lanes<_> = array::from_fn(|lane| self.runs[group * LANES + lane]);
             let mut rules = runs.map(|(seed, _)| rule(Dice(seed)));
@@ -324,13 +304,96 @@ impl Course {
 
     /// Returns a place from its share of the size, counted from the near end.
     pub fn place(&self, share: f64) -> f64 {
-        (self.near + share * self.size).max(0.0)
+        (self.gauge.near + share * self.gauge.size).max(0.0)
     }
 
     /// Returns the share of the size at which a place is.
     pub fn share(&self, place: f64) -> f64 {
-        (place - self.near) / self.size
+        (place - self.gauge.near) / self.gauge.size
     }
+}
+
+/// How distances are looked at. They are counted from some place before the near end.
+#[derive(Debug)]
+struct Gauge {
+    /// The near end of the distance.
+    near: f64,
+    /// Size of the distance.
+    size: f64,
+    /// The highest values that are told apart.
+    scales: Scales,
+}
+
+impl Gauge {
+    /// Returns the one for a bot that keeps a distance.
+    fn new(distance: Range) -> Self {
+        let Range { min, max } = distance;
+        let size = (max.min(min + DEEPEST) - min).max(SMALLEST);
+        let [speed, time] = FIRST_SCALES;
+        let room = size * (1.0 + 2.0 * MARGIN);
+        Self {
+            near: min,
+            size,
+            scales: Scales { room, speed, time },
+        }
+    }
+
+    /// Returns the place from which distances are counted.
+    fn offset(&self) -> f64 {
+        self.near - MARGIN * self.size
+    }
+
+    /// Adapts the scales to some distances, and returns what these look like. There is nothing to compare if the
+    /// bot never turns around.
+    fn adapted(&mut self, distances: &[f32]) -> Option<Look> {
+        let [speed, way, time] = self.look(distances).means;
+        self.scales.speed = SCALES[0] * speed;
+        self.scales.time = SCALES[1] * time;
+        (speed > 0.0 && way > 0.0).then(|| self.look(distances))
+    }
+
+    /// Returns what some distances look like.
+    fn look(&self, distances: &[f32]) -> Look {
+        let margin = MARGIN * self.size;
+        let mut counts = Counts::new();
+        counts.add(distances, [margin, margin + self.size], &self.scales);
+        counts.look()
+    }
+
+    /// Returns how far some distances are from others.
+    fn gap(&self, distances: &[f32], goal: &Look) -> f64 {
+        self.look(distances).gap(goal, &self.scales)
+    }
+}
+
+/// Compares the distances of a bot in runs that something else has played, such as in its room. Each run has
+/// [`LENGTH`] distances, with [`STEP`] seconds between them.
+#[derive(Debug)]
+pub struct Yardstick {
+    /// How the distances are looked at.
+    gauge: Gauge,
+    /// What those of the bot look like by itself.
+    goal: Look,
+}
+
+impl Yardstick {
+    /// Returns the one for a bot that keeps a distance and is in these distances by itself, if it turns around.
+    pub fn new(distance: Range, own: &[f32]) -> Option<Self> {
+        let mut gauge = Gauge::new(distance);
+        let goal = gauge.adapted(&counted(own, &gauge))?;
+        Some(Self { gauge, goal })
+    }
+
+    /// Returns how far other distances are from those, as a share.
+    pub fn gap(&self, distances: &[f32]) -> f64 {
+        self.gauge.gap(&counted(distances, &self.gauge), &self.goal) / 7.0
+    }
+}
+
+/// Returns distances as a gauge counts them.
+fn counted(distances: &[f32], gauge: &Gauge) -> Vec<f32> {
+    let offset = gauge.offset() as f32;
+    distances.iter().map(|away| away - offset).collect()
 }
 
 /// What some runs look like.
