@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use crate::common::ability;
 use crate::common::ability::{ROUNDING, SHORTEST_TRY, tries_after};
+use crate::common::fuse::AT_ONCE;
 use crate::common::rise::Rise;
 use crate::crouch::read as crouching;
 use crate::dash::{drifts, read as dashes, sprints};
@@ -24,7 +25,6 @@ use crate::map::read::{distance_to_body, has_enemies, is_mate};
 use crate::movement::{cooldowns, rules};
 use crate::reaction::read as reactions;
 use crate::spawn::groups;
-use crate::weapon::fuses::AT_ONCE;
 use crate::weapon::{aiming, backfire, fuses, gunfire};
 use crate::{HEALTH_STEP, OUT_OF_REACH, STEEPEST_SLOPE};
 use contracts::model::profiles::{

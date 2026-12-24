@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::weapon::fuses::Fuse;
+use crate::common::fuse::Fuse;
 use contracts::model::profiles::{Change, Character, Pattern};
 use contracts::model::{Scenario, Sourced};
 use support::settings::Settings;

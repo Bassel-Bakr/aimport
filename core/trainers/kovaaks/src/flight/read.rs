@@ -6,7 +6,9 @@
 //! is played along the line to the player.
 
 use crate::common::ability::{hurts, is_along, is_used, step};
-use crate::weapon::fuses::{AT_ONCE, Charges, damage, own_damage};
+use crate::common::charges::Charges;
+use crate::common::explosion::{damage, own_damage};
+use crate::common::fuse::AT_ONCE;
 use contracts::model::Sourced;
 use contracts::model::profiles::{Approach, Character, Leg};
 use support::settings::Settings;
