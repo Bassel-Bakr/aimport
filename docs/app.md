@@ -227,6 +227,9 @@ engine only looks for walls when a body moves. The players of all "VT Floating H
 inside a block like that. Until 2026-12-24, the walls pushed them 10 m to the side in the pictures, and the bots kept their distance
 to that place.
 
+**Open.** A floor only counts if it is below the middle of a body. So a body falls through a gap that is narrower than itself. The
+players of the three "Auto Balanced Strafes" scenarios stand on one of 8 cm, and fall in the pictures. The conversion is not affected.
+
 The rest comes from the neutral scenario that both readers share: directions and their times, distance, speed and
 acceleration, jumps, jetpacks, dashes, pushes of a bot by itself, stops, other speeds while it crouches, launch pads,
 zones, paths, life times, and where and when the next bot appears.
