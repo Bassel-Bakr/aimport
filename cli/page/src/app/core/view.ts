@@ -1,7 +1,7 @@
 // Draws a scene with WebGL.
 
 import type { Cast, Scene, Size, Thing, ThingKind } from './data';
-import { PARTS, between, momentOf, sized } from './tracks';
+import { JUMP, PARTS, between, momentOf, sized } from './tracks';
 import {
   type Colour,
   type Eye,
@@ -79,7 +79,6 @@ const TRAIL_COLOUR: Colour = [1, 0.85, 0.5, 1];
 const WHITE: Colour = [1, 1, 1, 1];
 const FAR = 200000;
 const NEAR = 4;
-const JUMP = 400;
 const TRAIL = 1.5;
 const CIRCLE = 28;
 const RINGS = 14;

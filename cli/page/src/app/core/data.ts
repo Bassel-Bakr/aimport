@@ -106,6 +106,8 @@ export interface Scene {
   rate: number;
   /** For each place of a bot, six numbers for each moment: the kind or a negative number, the point, and the size. */
   tracks: number[][];
+  /** The eyes of the player, three numbers for each moment, if the scenario moves the player. */
+  player: number[];
 }
 
 /** Something that can be moved in the map of a copy. */

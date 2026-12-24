@@ -157,7 +157,7 @@
     @if (page() === 'about') {
     <div class="prose" [innerHTML]="about"></div>
     } @else if (page() === 'news') { @for (release of releases; track release.version) {
-    <section class="max-w-[54rem] pb-10" [attr.data-part]="release.version">
+    <section class="pb-10" [attr.data-part]="release.version">
       <h2 class="flex flex-wrap items-baseline gap-x-3 text-xl font-semibold tracking-tight">
         {{ release.version }}
         <span class="text-muted-foreground text-sm font-normal tracking-normal"
@@ -181,7 +181,7 @@
     } } @else if (page() === 'settings') { @if (!sought().trim()) {
     <div class="prose" [innerHTML]="note"></div>
     } @for (group of groups(); track group) {
-    <section class="max-w-[80rem] pt-6" [attr.data-part]="group.game + ': ' + group.title">
+    <section class="pt-6" [attr.data-part]="group.game + ': ' + group.title">
       <h2 class="mb-1 flex items-center gap-2 text-xl font-semibold tracking-tight">
         <span class="game" [attr.data-game]="group.game"></span>{{ group.game }}: {{ group.title }}
       </h2>
@@ -218,7 +218,7 @@
     } } @else { @if (isAll()) {
     <div class="prose" [innerHTML]="intro"></div>
     } @for (section of sections(); track section.title) { @if (section.features.length) {
-    <section class="max-w-[80rem] pt-6" [attr.data-part]="section.title">
+    <section class="pt-6" [attr.data-part]="section.title">
       <h2 class="mb-1 text-xl font-semibold tracking-tight">{{ section.title }}</h2>
       @if (isAll()) {
       <div class="prose" [innerHTML]="section.note"></div>

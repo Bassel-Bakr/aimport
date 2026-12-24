@@ -1,6 +1,7 @@
 @for (side of [0, 1]; track side) {
 <figure
   #figure
+  (contextmenu)="$event.preventDefault()"
   class="relative min-h-40 overflow-hidden rounded-xl border bg-black text-foreground scheme-dark max-md:aspect-video md:flex-1"
 >
   <canvas

@@ -11,8 +11,9 @@ import {
 } from '@angular/core';
 
 import type { Scene } from '../core/data';
-import { type Vec3, axes, clamp, plus } from '../core/vectors';
-import { type Shown, View, placeAt } from '../core/view';
+import { eyesAt } from '../core/tracks';
+import { type Colour, type Vec3, axes, clamp, length, minus, plus } from '../core/vectors';
+import { type Marks, type Shown, View, placeAt } from '../core/view';
 import { Builder } from '../state/builder';
 import { Grip } from '../state/grip';
 import { Notice } from '../state/notice';
@@ -25,6 +26,8 @@ const PATIENCE = 700;
 const WALK = 900;
 const TURN = 0.0035;
 const BEHIND = 450;
+const APART = 60;
+const PLAYER: Colour = [0.21, 0.95, 0.78, 1];
 
 /** Tells whether somebody types into something. */
 const isTyping = ({ target }: Event): boolean =>
@@ -49,6 +52,7 @@ function works(promise: Promise<unknown>): Promise<boolean> {
     '(window:keydown)': 'press($event)',
     '(window:keyup)': 'pictures.keys.delete($event.code)',
     '(window:blur)': 'pictures.keys.clear()',
+    '(window:contextmenu)': 'pictures.keys.clear()',
     '(window:mouseup)': '$event.button === 0 && session.run()?.run?.hold(false)',
     '(window:mousemove)': 'session.run()?.run?.turn($event.movementX, $event.movementY)',
     '(document:pointerlockchange)': 'release()',
@@ -138,21 +142,32 @@ export class Stage {
     const bots = scene.tracks
       .map((_, slot) => placeAt(scene, slot, time))
       .filter((bot): bot is Shown => bot !== null);
-    pictures.views[side].draw(plus(this.base(scene, bots), camera.offset), camera, {
+    const eyes = eyesAt(scene, time);
+    const place = plus(this.base(scene, bots, eyes), camera.offset);
+    pictures.views[side].draw(place, camera, {
       bots,
       field: clamp(session.mouse().field, 40, 150),
       clips: session.showsClips(),
       trails: session.showsTrails() ? time : undefined,
       highest: camera.highest === null ? null : scene.eyes[2] + camera.highest,
-      marks: side ? null : this.grip.marks(),
+      marks: this.marks(scene, side, eyes, place),
     });
   }
 
+  /** Returns what a picture shows besides its scene: what somebody edits, and a player who moves if the camera is not there. */
+  private marks(scene: Scene, side: number, eyes: Vec3, from: Vec3): Marks | null {
+    const marks = side ? null : this.grip.marks();
+    if (!scene.player.length || length(minus(from, eyes)) < APART) return marks;
+    const { lines, balls, top } = marks ?? { lines: [], balls: [], top: { lines: [], balls: [] } };
+    return { lines, balls: [...balls, { place: eyes, radius: 25, paint: PLAYER }], top };
+  }
+
   /** Returns the point of a scene from which the camera is measured. */
-  private base(scene: Scene, bots: Shown[]): Vec3 {
-    if (this.session.mode() !== 'bot') return scene.eyes;
+  private base(scene: Scene, bots: Shown[], eyes: Vec3): Vec3 {
+    const mode = this.session.mode();
+    if (mode !== 'bot') return mode === 'above' ? scene.eyes : eyes;
     const bot = bots.find(({ kind }) => !scene.bots[kind].is_helper);
-    if (!bot) return this.followed ?? scene.eyes;
+    if (!bot) return this.followed ?? eyes;
     const [ahead] = axes(this.pictures.camera);
     return (this.followed = plus(bot.place, ahead, -BEHIND));
   }

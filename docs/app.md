@@ -24,9 +24,12 @@ start, the window says why and waits for Enter, so that the reason can be read.
 1. **List.** All scenario files in the folders of both games and of their workshops, with a search by name.
 2. **Watch.** A click on one converts it in memory and plays both versions for the same time. The upper picture is the
    original, the lower one is the conversion. Both have the same camera, measured from the eyes of the player, so the
-   same spot of the screen shows the same place even if the converter moved the whole map.
+   same spot of the screen shows the same place even if the converter moved the whole map. The player touches no key, but
+   the scenario may move the player: launch pads, teleporters, steep slopes and the shots of bots do, as in Anti-Centering.
+   Then the pictures move along, and the distances next to them count from where the player is at that moment.
 3. **Camera.** It starts at the eyes of the player. The mouse turns it, the keys W A S D move it, Q and E move it down
    and up, and Shift makes it faster. Buttons bring it back to the eyes of the player, above the map, or behind a bot.
+   The view from above stays where it is, and a green ball shows a player who moves.
 4. **Time.** Pause, a slider for the time, and speeds from a quarter to double.
 5. **Hits.** Nobody shoots by itself. A bot that waits for the first hit would never move, so it gets one without damage
    a second after it appears, in both versions. A choice lets every bot die some time after it appears, which shows
@@ -94,7 +97,8 @@ a list of their sections on the left. "Back" above it, "Help" and the Esc key go
 - The tables of the features show one direction at a time, so they have one result for each feature instead of two.
   Features that do not exist in the game of the original are not shown then.
 - A search, and a button for each result with its count, choose what is shown.
-- In a narrow window, each row becomes a block with everything below each other.
+- In a narrow window, each row becomes a block with everything below each other. In a wide one, texts and tables use the
+  whole width.
 
 - "What's new" has all versions with their day, the newest one first. The changes are grouped by what is new,
   better or fixed, and by which scenarios are worth converting again. After an update, "Help" and "What's new" have a blue
@@ -193,7 +197,7 @@ of the scenario.
   view stops turning when the mouse is at the edge of the window. The page says so, and Chrome or Edge has no such
   limit.
 - **Bots.** The server plays them frame by frame, by the same rules and the same seed as in the pictures, but they
-  follow you instead of a player who stands still. A hit takes away health, wakes a bot that waits for the first hit,
+  follow you instead of a player who touches no key. A hit takes away health, wakes a bot that waits for the first hit,
   and a kill lets the next bot appear after its delay.
 - **Weapon.** Its damage to body and head, its bullets, its time between shots, whether it goes on while the button is
   held, its reach and its spread while standing. Walls stop shots, invisible walls for characters do not.
@@ -235,8 +239,8 @@ is the one in `Cargo.toml`.
   wrong here too.
 - The maps have plain greys without textures, and blocks of another size are a little lighter or darker. Decorations
   look like the simple shapes that the converter reads.
-- In the two pictures, the player stands still and does nothing. So nothing shows that depends on hits or on the
-  movement of the player: pushes by hits, and bots that react to hits. Only waiting bots get their first hit.
+- In the two pictures, the player touches no key and does not shoot. So nothing shows that depends on hits: pushes of
+  bots, and bots that react to hits. Only waiting bots get their first hit. A fall straight down at the start is left out.
 - Bots do not block the player, and none of them can stand on another one.
 - A body only looks at the floor below its middle. So it can get a few centimetres onto a steep slope before it slides back.
 - The size of a bot only changes how it looks and what hits it. Walls and floors still meet the body that it had at first.

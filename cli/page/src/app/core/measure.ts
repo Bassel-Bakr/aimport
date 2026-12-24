@@ -1,7 +1,7 @@
 // Measures how the bots of a scene move.
 
 import type { Scene } from './data';
-import { PARTS, momentOf } from './tracks';
+import { PARTS, eyesOf, momentOf } from './tracks';
 import { type Vec3, length, minus } from './vectors';
 
 const QUICKEST = 20000;
@@ -54,7 +54,7 @@ export function measure(scene: Scene): Measures {
     const all = places(scene, track);
     all.forEach(({ kind, place }, i) => {
       if (!place) return;
-      const from = minus(place, scene.eyes);
+      const from = minus(place, eyesOf(scene, i));
       far.push(length(from));
       high.push(from[2]);
       const next = all[i + 1];
@@ -72,11 +72,13 @@ export function measure(scene: Scene): Measures {
 export function bounds(scene: Scene): Bounds {
   const low: Vec3 = [...scene.eyes];
   const high: Vec3 = [...scene.eyes];
+  const grow = (value: number, axis: number) => {
+    low[axis] = Math.min(low[axis], value);
+    high[axis] = Math.max(high[axis], value);
+  };
   for (const { place } of scene.tracks.flatMap((track) => places(scene, track))) {
-    place?.forEach((value, axis) => {
-      low[axis] = Math.min(low[axis], value);
-      high[axis] = Math.max(high[axis], value);
-    });
+    place?.forEach(grow);
   }
+  scene.player.forEach((value, i) => grow(value, i % 3));
   return { low, high };
 }
