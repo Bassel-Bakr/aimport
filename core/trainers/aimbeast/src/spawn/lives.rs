@@ -1,9 +1,9 @@
 //! Gives bots a life time that zones kill, because nothing in Aimbeast hurts a bot.
 
+use crate::common::engine::FRAME;
 use crate::file::format::Value;
 use crate::file::parts::number;
 use crate::reaction::pushes::Effect;
-use crate::write::bots::FRAME;
 use simulation::zones::Fate;
 
 /// Reason for a bot whose lives take different times.

@@ -16,6 +16,7 @@
 //!
 //! If the jumps also stand for pushes up, [`boosts`] says when they come.
 
+use crate::common::engine::GRAVITY;
 use crate::common::events::read::Event;
 use crate::common::events::read::take;
 use crate::common::events::write::NewEvent;
@@ -28,7 +29,6 @@ use crate::file::parts::number;
 use crate::file::parts::text;
 use crate::jump::boosts;
 use crate::read::movement::uses;
-use crate::write::movement::GRAVITY;
 use crate::write::movement::SHORTEST_JUMP;
 use contracts::model::Sourced;
 use contracts::model::profiles::AirJumps;

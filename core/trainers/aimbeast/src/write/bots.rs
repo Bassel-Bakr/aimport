@@ -8,6 +8,7 @@
 use crate::body::growth;
 use crate::body::growth::IN_PLACE;
 use crate::common::bodies::is_capsule;
+use crate::common::engine::FRAME;
 use crate::common::steering as drag;
 use crate::common::steering::Steering;
 use crate::common::weapons::first_weapon;
@@ -78,9 +79,6 @@ pub(crate) const SHORTEST: f64 = 0.02;
 
 /// Delay in seconds from which a bot never comes back within a run.
 const NEVER: f64 = 100.0;
-
-/// Delay in seconds that nobody notices, because it is about one frame long.
-pub(crate) const FRAME: f64 = 0.02;
 
 /// Time in seconds after which a bot regains health again. It is so short that the health changes
 /// evenly.

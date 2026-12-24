@@ -7,11 +7,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::engine::GRAVITY;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
 use crate::jump::write::Rhythm;
-use crate::write::movement::GRAVITY;
 use contracts::Effort;
 use contracts::trainer::Search;
 use physics::heights::FASTEST_FALL;

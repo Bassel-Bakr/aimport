@@ -3,6 +3,7 @@
 
 use crate::common::events;
 use crate::common::events::write::must_wait;
+use crate::common::steering::back_factor;
 use crate::crouch;
 use crate::crouch::write::lasting_speed;
 use crate::distance;
@@ -53,9 +54,6 @@ use physics::heights::pushed::Lift;
 use physics::walls::Room;
 use std::error::Error;
 use std::ptr;
-
-/// Acceleration of a fall with the gravity 1.
-pub(crate) const GRAVITY: f64 = 980.0;
 
 /// How many cm/s² a flying body loses for each part of friction in the air while it presses no key.
 const AIR_BRAKING: f64 = 1000.0;
@@ -451,16 +449,6 @@ fn speeds_in_use(
     ]
     .into_iter()
     .filter_map(move |(speed, share)| Some((speed, pattern_share * share?)))
-}
-
-/// Returns the factor of the speed of a bot that moves back, and may move sideways at
-/// the same time.
-pub(crate) fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
-    if is_diagonal {
-        movement.directions.back_sideways
-    } else {
-        movement.directions.back
-    }
 }
 
 /// Tells whether a flying bot can turn around with the acceleration of its next direction.

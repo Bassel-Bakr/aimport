@@ -162,3 +162,13 @@ fn matching_friction(movement: &Movement, acceleration: f64) -> f64 {
     }
     limits[1]
 }
+
+/// Returns the factor of the speed of a bot that moves back, and may move sideways at
+/// the same time.
+pub(crate) fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
+    if is_diagonal {
+        movement.directions.back_sideways
+    } else {
+        movement.directions.back
+    }
+}
