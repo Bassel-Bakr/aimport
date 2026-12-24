@@ -8,7 +8,8 @@ use crate::file::templates::{AIM, BOT, CHARACTER};
 use crate::file::text::format_number;
 use crate::map::write::{Body, Frame};
 use crate::movement::write as movement;
-use crate::weapon::{misses, write as weapons};
+use crate::session::misses::HURT;
+use crate::weapon::write as weapons;
 use crate::write::abilities;
 use contracts::model::aiming::Aiming;
 use contracts::model::map::Path;
@@ -251,7 +252,7 @@ pub(crate) fn write_player(
     let name = sections.add(&CHARACTER, &model.character.value, pairs);
     let is_hurt = ends_at_miss && character.invincible;
     let mut reasons = Vec::from_iter(part_reason(&parts));
-    reasons.extend(is_hurt.then_some(misses::HURT));
+    reasons.extend(is_hurt.then_some(HURT));
     report.add_value(player, Some(show(&CHARACTER, &name)), &reasons);
     name
 }

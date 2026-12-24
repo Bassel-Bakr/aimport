@@ -38,9 +38,6 @@ use physics::walls::Turning;
 use simulation::scene;
 use simulation::zones::actor::{Height, Manner};
 
-/// Reason for the challenge mode, which KovaaKs stores and other games may not.
-const CHALLENGE: &str = "AimPort treats every scenario as a challenge with a time limit";
-
 /// The game KovaaKs.
 pub struct Kovaaks;
 
