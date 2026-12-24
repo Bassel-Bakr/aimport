@@ -167,18 +167,8 @@ fn convert_character(
         ),
     };
     let target = format!("CharacterProfile = {name}");
-    report_value(report, &model.character, target, reasons);
+    report.add_value(&model.character, Some(target), reasons);
     Ok(name)
-}
-
-/// Reports a value that became something in Aimbeast.
-fn report_value<T>(
-    report: &mut Report,
-    value: &Sourced<T>,
-    target: String,
-    reasons: &[&'static str],
-) {
-    report.add_value(value, Some(target), reasons);
 }
 
 /// Returns the time limit. One that is nearly whole becomes whole, because the
@@ -220,7 +210,7 @@ fn session_records(
     let time_scale = model.time_scale.value as f32;
     report_time_limit(model, time_limit, report);
     let target = format!("TimeScale = {time_scale}");
-    report_value(report, &model.time_scale, target, &[]);
+    report.add_value(&model.time_scale, Some(target), &[]);
     let kill_limit = report_kill_limit(model, report);
     let headshots = &model.points.only_headshots;
     let only_headshots = headshots.value || only_heads;
@@ -248,7 +238,7 @@ fn session_records(
 fn report_time_limit(model: &Model, limit: f32, report: &mut Report) {
     if model.infinite_time.value {
         let target = "InfiniteTime? = true".to_owned();
-        report_value(report, &model.infinite_time, target, &[]);
+        report.add_value(&model.infinite_time, Some(target), &[]);
     } else {
         let mut reasons = Vec::new();
         if limit.fract() != 0.0 {
@@ -258,7 +248,7 @@ fn report_time_limit(model: &Model, limit: f32, report: &mut Report) {
             reasons.push(NO_HOURS);
         }
         let target = format!("TimeLimit = {limit}");
-        report_value(report, &model.time_limit, target, &reasons);
+        report.add_value(&model.time_limit, Some(target), &reasons);
     }
 }
 
@@ -383,7 +373,7 @@ impl Score {
             "the score is the root of that in the source, which ranks runs in the same order",
         ];
         let reasons = &reasons[..2 - usize::from(is_whole)];
-        report_value(report, &model.points.per_second_left, target, reasons);
+        report.add_value(&model.points.per_second_left, Some(target), reasons);
         let reason = "Aimbeast cannot take points for misses from the time left";
         report.add_value(&model.losses.per_miss, None, &[reason]);
         Self {
@@ -416,7 +406,7 @@ impl Score {
         let mut scale = |name: &str, points: &Sourced<f64>, reasons: &[&'static str]| {
             let scaled = points.value * factor;
             let target = format!("{name} = {}", scaled as f32);
-            report_value(report, points, target, reasons);
+            report.add_value(points, Some(target), reasons);
             scaled
         };
         Self {
@@ -748,7 +738,7 @@ fn end_records(
 fn convert_player_lives(lives: &Sourced<Option<f64>>, report: &mut Report) -> &'static str {
     if lives.value == Some(1.0) {
         let action = "END SESSION";
-        report_value(report, lives, format!("OnPlayerDeath = {action}"), &[]);
+        report.add_value(lives, Some(format!("OnPlayerDeath = {action}")), &[]);
         action
     } else {
         let reason = "Aimbeast can only end a run at the first death of the player";
