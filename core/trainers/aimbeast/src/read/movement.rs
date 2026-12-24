@@ -118,8 +118,10 @@ pub(crate) fn read(
         found.patterns.push(bot.sourced(pattern, Vec::new()));
     }
     if movement.speed == 0.0 {
-        let caveats = found.patterns.iter_mut().map(|found| &mut found.caveats);
-        caveats.for_each(|caveats| caveats.retain(|caveat| *caveat != RECORDED));
+        for pattern in &mut found.patterns {
+            pattern.value.recording = None;
+            pattern.caveats.retain(|caveat| *caveat != RECORDED);
+        }
     }
     let waits = bot.flag("EnableMovement/FlyDodgeCooldown");
     let joins = bot.flag("EnableJoinDirectionsBelowCooldown");
@@ -235,7 +237,7 @@ fn pattern(
         found.value.forward = None;
     } else {
         found.value.distance = distance::read::distance(bot);
-        let stops = !is_recorded && stops_in_its_distance(&profile);
+        let stops = is_recorded || stops_in_its_distance(&profile);
         if let Some(distance) = found.value.distance.filter(|_| !stops) {
             let speed = movement.speed * found.value.mean_speed();
             found = cross(found, distance, speed, factors);

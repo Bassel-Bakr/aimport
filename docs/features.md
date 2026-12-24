@@ -108,7 +108,7 @@ row in their report. It does not say how much of the difference you will notice.
 | Path between two waypoints | – | Close | – | A movement to and fro. (14) |
 | Round path of three or more waypoints | `SpawnInOrderID?`, hops along spawn points | Searched | Close | Invisible launch pads at the bends carry the bot along its path (3). If it drifts off in bends, a search looks for how early and how far inward they push. A path that touches a wall becomes hops from point to point (5). |
 | Paths that take turns or do not come back, waits at waypoints | – | Left out | – | No setting. (4 with such paths, 4 maps with waits) |
-| Recorded movement, `PlaybackProfile` | Recorded movement | Left out | Close | Not built for Aimbeast (9). In KovaaKs, a random movement with similar times takes its place. |
+| Recorded movement, `PlaybackProfile` | Recorded movement | Left out | Close | In Aimbeast, only recordings that stop the bot are converted; 3 others are left out. In KovaaKs, the bot moves at random with similar times. With the option "Use recordings", it repeats the same parts in another order, but does not turn around at walls, and the scenario has a second file, `.bin`, which belongs next to it. The option does nothing for a bot that keeps a distance. |
 | Bots that shoot at the player | `CanShoot?` | Close | Left out | The bot shoots at once, and hits always or with a guessed chance of 35% (3). Shots at other bots are left out (16). The way back is not built. |
 
 ## Spawning

@@ -4,13 +4,16 @@ use crate::body::write as bodies;
 use crate::body::write::Role;
 use crate::crouch::write as crouching;
 use crate::file::header::Header;
+use crate::file::recordings::Recording;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::{AIM, BOT, CHARACTER};
 use crate::file::text::format_number;
 use crate::movement::directions::{
     TURNS, both_parts, forward_part, part_reason, parts_in_use, turns_in_air,
 };
+use crate::movement::pieces::cut;
 use crate::movement::write as movements;
+use crate::movement::write::Dodges;
 use crate::path::write::{follow, of_bot};
 use crate::session::write::bot_lives;
 use crate::spawn::write as slots;
@@ -40,14 +43,22 @@ pub(crate) struct NewBots {
     pub(crate) invincible: bool,
 }
 
-/// Writes the bots, what is in each slot, and the settings for each slot.
+/// Tells whether a bot can repeat its recorded movement. One that follows a path does not.
+pub(crate) fn can_record(scenario: &Scenario) -> bool {
+    let mut kinds = scenario.bots.value.kinds.iter();
+    kinds.any(|kind| of_bot(scenario, &kind.name).is_none() && cut(&bot(kind).value).is_some())
+}
+
+/// Writes the bots, what is in each slot, and the settings for each slot. Recorded movement is added to the
+/// recordings if there may be some.
 pub(crate) fn write(
     header: &mut Header,
     scenario: &Scenario,
     player: &Player,
     sections: &mut Sections,
+    recordings: Option<&mut Vec<Recording>>,
 ) -> NewBots {
-    let new = profiles(scenario, player, sections, header.report);
+    let new = profiles(scenario, player, sections, recordings, header.report);
     let bots = &scenario.bots;
     let mut slots = slots::fill(&bots.value, &new.names, sections);
     if bots.value.kinds.iter().any(|kind| kind.profile.is_none()) {
@@ -62,11 +73,12 @@ pub(crate) fn write(
     new
 }
 
-/// Writes all bots with their movement.
+/// Writes all bots with their movement, which is only recorded if there may be recordings.
 pub(crate) fn profiles(
     scenario: &Scenario,
     player: &Player,
     sections: &mut Sections,
+    mut recordings: Option<&mut Vec<Recording>>,
     report: &mut Report,
 ) -> NewBots {
     sections.add(&AIM, AIMING, Vec::new());
@@ -115,8 +127,9 @@ pub(crate) fn profiles(
         pairs.extend(abilities.character);
         let character = sections.add(&CHARACTER, &kind.name, pairs);
         let follows = path.is_some();
-        let patterns = movements::write(&bot.value.patterns, follows, sections, report);
-        let mut pairs = settings(&bot.value, &character, &patterns);
+        let recordings = recordings.as_deref_mut();
+        let dodges = movements::write(&bot.value, follows, sections, recordings, report);
+        let mut pairs = settings(&bot.value, &character, &dodges);
         pairs.extend(abilities.bot);
         let name = sections.add(&BOT, &kind.name, pairs);
         let target = format!("{}, {}", show(&BOT, &name), show(&CHARACTER, &character));
@@ -133,23 +146,19 @@ pub(crate) fn profiles(
 
 /// Returns the settings of a bot that differ from the template. The time that a
 /// single pattern takes does not matter.
-fn settings(bot: &Bot, character: &str, patterns: &[String]) -> Vec<Pair> {
-    let weights = bot.patterns.iter();
-    let weights = weights.map(|pattern| format_number(pattern.value.weight));
+fn settings(bot: &Bot, character: &str, dodges: &Dodges) -> Vec<Pair> {
+    let weights = dodges.weights.iter().copied().map(format_number);
     let mut pairs = vec![
         ("CharacterProfile", character.to_owned()),
-        ("DodgeProfileNames", patterns.join(";")),
+        ("DodgeProfileNames", dodges.names.join(";")),
         ("DodgeProfileWeights", weights.collect::<Vec<_>>().join(";")),
-        (
-            "RandomizeDodgeProfiles",
-            (!bot.patterns_in_order).to_string(),
-        ),
-        ("NoDodging", patterns.is_empty().to_string()),
+        ("RandomizeDodgeProfiles", (!dodges.in_order).to_string()),
+        ("NoDodging", dodges.names.is_empty().to_string()),
         ("StandStillUntilHurt", bot.waits.to_string()),
         ("NoAiming", bot.keeps_view.to_string()),
         ("DisableScoring", (!bot.scores).to_string()),
     ];
-    if patterns.len() > 1 {
+    if dodges.names.len() > 1 {
         let time = bot.pattern_time;
         pairs.extend([
             ("DodgeProfileMinChangeTime", format_number(time.min)),

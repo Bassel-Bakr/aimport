@@ -18,12 +18,14 @@ use std::sync::{LazyLock, Mutex};
 use aimbeast::file::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
 use aimbeast::file::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
 use contracts::report::Report;
+use contracts::scene::{Scene, Show, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
-use contracts::{Effort, NewScenario};
+use contracts::{Effort, NewScenario, Options};
 use convert::{TRAINERS, convert, find};
 use kovaaks::file::format::{Document, Line, Map, Section, decode_text};
 use physics::obstacles::Obstacles;
 use replay::known::{TO_AIMBEAST, TO_KOVAAKS};
+use simulation::session::finish;
 use support::parallel::in_parallel;
 
 mod aimbeast_map;
@@ -941,6 +943,117 @@ fn play_pushed(path: &Path) -> Vec<(String, Vec<replay::Habit>)> {
         new.expect("the scenario converts").0
     });
     replay::play_pushed(&file, &converted.each_ref()).expect("both scenarios can be read")
+}
+
+/// Runs of a scenario that are measured to compare how its bots look.
+const RUNS: u64 = 4;
+
+/// Scenarios of Aimbeast whose bots are closer to the source with recordings than with random movement.
+const CLOSER: [&str; 9] = [
+    "AIMTOP VALORANT SMOOTH HORIZONTAL",
+    "HELL TRACK 180",
+    "HIGH GROUND TRACKING CLOSE",
+    "KOVAAKS",
+    "PASU TRACK EVO (RCT) - 0.6X",
+    "POSSESSION DUELS",
+    "RTH HARD 15S",
+    "SUMO AIR TS 180 (NOHEAD)",
+    "SUMO AIR TS 180 V2 (EZ) - RANKED",
+];
+
+/// Plays a scenario, and returns how many degrees its bots move to the sides in a second, and how far around
+/// their middle.
+fn look(game: &dyn Trainer, file: &[u8], find_file: FindFile) -> [f64; 2] {
+    let (mut way, mut width, mut lives) = (0.0, 0.0, 0.0);
+    for seed in 0..RUNS {
+        let wish = Wish {
+            time: 60.0,
+            life: None,
+            seed,
+        };
+        let scene = finish(game.play(file, "File", find_file, Show::Watch(wish)));
+        let scene = scene.expect("nobody plays").expect("the file is valid");
+        for track in &scene.tracks {
+            let angles = angles(&scene, track);
+            let count = angles.len().max(1) as f64;
+            let mean = angles.iter().sum::<f64>() / count;
+            let steps = angles.windows(2).map(|pair| (pair[1] - pair[0]).abs());
+            way += steps.sum::<f64>() * scene.rate / count;
+            width += (angles.iter().map(|it| (it - mean).powi(2)).sum::<f64>() / count).sqrt();
+            lives += 1.0;
+        }
+    }
+    [way / lives, width / lives]
+}
+
+/// Returns the direction of a bot in each moment, seen by the player, in degrees that go on beyond a full turn.
+/// Where another bot takes its place, they go on from the last one.
+fn angles(scene: &Scene, track: &[f32]) -> Vec<f64> {
+    let there = track.chunks(6).filter(|moment| moment[0] >= 0.0);
+    let seen = there.map(|moment| {
+        let [x, y] = [1, 2].map(|axis| f64::from(moment[axis] - scene.eyes[axis - 1]));
+        y.atan2(x).to_degrees()
+    });
+    let seen: Vec<_> = seen.collect();
+    let turns = seen.windows(2).map(|pair| {
+        let turn = (pair[1] - pair[0] + 540.0).rem_euclid(360.0) - 180.0;
+        if turn.abs() < 20.0 { turn } else { 0.0 }
+    });
+    let sums = turns.scan(0.0, |sum, turn| {
+        *sum += turn;
+        Some(*sum)
+    });
+    sums.collect()
+}
+
+/// Returns by which share the look of bots differs from that of the source.
+fn gap(old: [f64; 2], new: [f64; 2]) -> f64 {
+    let shares = [0, 1].map(|index| (new[index] - old[index]).abs() / old[index]);
+    (shares[0] + shares[1]) / 2.0
+}
+
+/// With the option for recordings, the bots that repeat recorded movement in Aimbeast get closer to it in the
+/// scenarios of [`CLOSER`]. In others, random movement is closer, because recordings do not turn around at walls. The
+/// test prints all of them.
+#[test]
+#[ignore = "reads the installed Aimbeast scenarios"]
+fn recordings_come_closer() {
+    let [from, to] = [SCENARIO.extension, KOVAAKS].map(|it| find(it).expect("the game is known"));
+    let options = Options {
+        effort: Effort::Usual,
+        uses_recordings: true,
+    };
+    let looks = for_all(&find_files(&AIMBEAST_PATHS, SCENARIO.extension), |path| {
+        let file = fs::read(path).expect("the file is readable");
+        let find_file = |name: &FileName| find_part(from, path, name);
+        let (scenario, _) = from.read(&file, "File", &find_file).ok()?;
+        if !to.can_record(&scenario) {
+            return None;
+        }
+        let new = convert(from, to, &file, "File", "File", &find_file, options);
+        let new = new.expect("the scenario converts").0;
+        assert!(!new.parts.is_empty(), "{}: no recordings", path.display());
+        let own = |name: &FileName| {
+            let mut parts = new.parts.iter();
+            let part = parts.find(|part| part.file_name() == name.to_string());
+            part.map(|part| part.content.clone())
+        };
+        let random = convert(from, to, &file, "File", "File", &find_file, Effort::Usual);
+        let random = random.expect("the scenario converts").0;
+        let old = look(from, &file, &find_file);
+        let random = gap(old, look(to, &random.content, &find_nothing));
+        let recorded = gap(old, look(to, &new.content, &own));
+        let name = path.file_stem()?.to_string_lossy().into_owned();
+        Some((name, random, recorded))
+    });
+    let mut failures = Vec::new();
+    for (name, random, recorded) in looks.into_iter().flatten() {
+        println!("{random:.2} at random, {recorded:.2} recorded: {name}");
+        if CLOSER.contains(&name.as_str()) && recorded >= random {
+            failures.push(format!("{name}: {recorded:.2} instead of {random:.2}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Most that a pushed bot may differ from the source in [`replay::Habit::gap`] after the search.

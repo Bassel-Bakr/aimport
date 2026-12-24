@@ -5,7 +5,7 @@ use std::error::Error;
 use contracts::report::Report;
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FindFile, Search, Trainer, extensions};
-use contracts::{Effort, NewScenario};
+use contracts::{NewScenario, Options};
 
 /// Caveat of a name that the name of the new file replaced.
 const RENAMED: &str = "the scenario is named after the new file";
@@ -16,7 +16,7 @@ const RENAMED: &str = "the scenario is named after the new file";
 /// The files have the session settings, the score rules, the end conditions, the player,
 /// the weapons, the bots and the map. `find_file` finds the other files that the
 /// source needs. Each one that is missing or damaged is reported, and the new
-/// scenario gets something plain instead. The effort decides how long that may take.
+/// scenario gets something plain instead. The options say what somebody wants of it.
 pub fn convert(
     source: &dyn Trainer,
     target: &dyn Trainer,
@@ -24,10 +24,10 @@ pub fn convert(
     name: &str,
     new_name: &str,
     find_file: FindFile,
-    effort: Effort,
+    options: impl Into<Options>,
 ) -> Result<(NewScenario, Report), Box<dyn Error>> {
     let (scenario, report) = source.read(file, name, find_file)?;
-    Conversion::new(scenario, report, target, new_name, effort).write()
+    Conversion::new(scenario, report, target, new_name, options).write()
 }
 
 /// A scenario that has been read, and is to be written for another game.
@@ -38,8 +38,8 @@ pub struct Conversion<'a> {
     report: Report,
     /// The other game.
     target: &'a dyn Trainer,
-    /// How long it may take.
-    effort: Effort,
+    /// What somebody wants of it.
+    options: Options,
 }
 
 impl<'a> Conversion<'a> {
@@ -49,20 +49,25 @@ impl<'a> Conversion<'a> {
         report: Report,
         target: &'a dyn Trainer,
         new_name: &str,
-        effort: Effort,
+        options: impl Into<Options>,
     ) -> Self {
         rename(&mut scenario.name, new_name);
         Self {
             scenario,
             report,
             target,
-            effort,
+            options: options.into(),
         }
     }
 
     /// Returns what takes long to find for it.
     pub fn searches(&self) -> Vec<Search> {
-        self.target.searches(&self.scenario, self.effort)
+        self.target.searches(&self.scenario, self.options.effort)
+    }
+
+    /// Tells whether the option for recordings brings a bot closer.
+    pub fn can_record(&self) -> bool {
+        self.target.can_record(&self.scenario)
     }
 
     /// Writes the files.
@@ -70,7 +75,7 @@ impl<'a> Conversion<'a> {
         let mut report = self.report.clone();
         let files = self
             .target
-            .write(&self.scenario, self.effort, &mut report)?;
+            .write(&self.scenario, self.options, &mut report)?;
         report.finish();
         Ok((files, report))
     }

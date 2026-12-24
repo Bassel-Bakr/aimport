@@ -14,6 +14,7 @@ aimport-geometry.workspace = true
 aimport-physics.workspace = true
 aimport-simulation.workspace = true
 aimport-support.workspace = true
+flate2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

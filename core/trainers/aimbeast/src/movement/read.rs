@@ -31,7 +31,8 @@ const RANDOM_DIRECTION: &str =
 /// any direction by a chance does it in both games.
 pub(crate) fn turns_around(pattern: &Sourced<Pattern>) -> bool {
     let mut caveats = pattern.caveats.iter();
-    pattern.value.has_direction() && !caveats.any(|it| [RANDOM_DIRECTION, RECORDED].contains(it))
+    let is_random = caveats.any(|it| [RANDOM_DIRECTION, RECORDED].contains(it));
+    pattern.value.has_direction() && pattern.value.recording.is_none() && !is_random
 }
 
 /// Returns the reason for a bot that changes its movement profile, but starts with another one

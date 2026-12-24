@@ -79,10 +79,12 @@ impl Shelf {
         Some(file.content.clone())
     }
 
-    /// Returns the scenario that has a number, with something that finds the other files.
+    /// Returns the scenario that has a number, with something that finds the other files. Its conversion may use
+    /// recordings or not.
     pub fn old<'a>(
         &'a self,
         id: Option<f64>,
+        uses_recordings: bool,
         find: FindFile<'a>,
         installed: FindInstalled<'a>,
     ) -> Result<Old<'a>, String> {
@@ -95,6 +97,7 @@ impl Shelf {
             content: &file.content,
             find,
             installed,
+            uses_recordings,
         })
     }
 }

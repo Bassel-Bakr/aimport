@@ -78,6 +78,8 @@ export class Session {
   readonly run = signal<{ side: number; run: Run } | null>(null);
   /** The last run of each version. */
   readonly results = signal<(Count | null)[]>([null, null]);
+  /** Whether the conversion may use recordings. */
+  readonly usesRecordings = this.server.usesRecordings.asReadonly();
   /** Whether somebody can play. */
   readonly canPlay = computed(() => Boolean(this.pair()) && !this.isBusy() && !this.run());
   /** The name above the pictures. */
@@ -106,6 +108,7 @@ export class Session {
     this.id.set(id);
     this.conflicts.set(0);
     if (isNew) {
+      this.server.usesRecordings.set(false);
       this.results.set([null, null]);
       this.panes.place.set('stage');
     }
@@ -146,6 +149,12 @@ export class Session {
   reload(): void {
     const id = this.id();
     if (id !== null) void this.choose(id);
+  }
+
+  /** Lets the conversion use recordings, or not. */
+  setRecordings(isOn: boolean): void {
+    this.server.usesRecordings.set(isOn);
+    this.reload();
   }
 
   /** Has the bots die after some seconds, or not. */

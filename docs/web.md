@@ -20,7 +20,8 @@ computer, because nothing is sent anywhere.
 ## Opening files
 
 - A scenario is a `.sce` file of KovaaKs or a `.scen` file of Aimbeast. Several files can be opened at once.
-- A scenario of KovaaKs has everything inside. One of Aimbeast names other files: bots, movement profiles, characters,
+- A scenario of KovaaKs has everything inside, except for recorded movement. That is in a `.bin` with the same name, which has to
+  be opened too. Few scenarios have one, and the report says if it is missing. A scenario of Aimbeast names other files: bots, movement profiles, characters,
   weapons and maps. They must be opened too, together with it or later. The report names what is missing.
 - Files of both games can be open at the same time. A file with the same name as one that is open takes its place.
 - The list is empty again after the page is reloaded.

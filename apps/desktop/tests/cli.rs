@@ -176,7 +176,7 @@ fn validate_rejects_invalid_files() {
         (sce.as_path(), "line 3: invalid JSON map"),
         (&scen, "file offset 0x30: expected"),
         (&bot, "Map_C\" is not the class of .bot files"),
-        (&other, "other.txt: not a .sce or .scen or .bot or"),
+        (&other, "other.txt: not a .sce or .bin or .scen or .bot or"),
         (missing, "missing.sce: "),
     ] {
         let (success, output, error) = run("validate", &[path]);

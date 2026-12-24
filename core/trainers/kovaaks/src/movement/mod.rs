@@ -4,7 +4,9 @@
 pub(crate) mod cooldowns;
 pub(crate) mod directions;
 pub(crate) mod patterns;
+pub(crate) mod pieces;
 pub(crate) mod read;
+pub(crate) mod recordings;
 pub(crate) mod rules;
 pub(crate) mod slopes;
 pub(crate) mod tilts;

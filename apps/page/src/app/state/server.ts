@@ -1,6 +1,6 @@
 // Asks the program, or the converter in the browser.
 
-import { Service } from '@angular/core';
+import { Service, signal } from '@angular/core';
 
 import type { Begin, Line, Moment, Outcome, Pair, Plan, Post } from '../core/data';
 import { type Download, save } from '../core/download';
@@ -21,6 +21,14 @@ export interface Wish {
 /** Asks the server. Whatever goes wrong there is thrown here. */
 @Service()
 export class Server {
+  /** Whether conversions may use recordings. */
+  readonly usesRecordings = signal(false);
+
+  /** What a question about a conversion begins with after the question mark. */
+  private about(id: number): string {
+    return `id=${id}&recordings=${Number(this.usesRecordings())}`;
+  }
+
   /** Asks for something. */
   private async ask<T>(path: string, post?: Post): Promise<T> {
     const answer = await ask(path, post);
@@ -48,13 +56,13 @@ export class Server {
 
   /** Converts a scenario, or a copy of it with changes, and plays both versions. */
   play({ id, life, seed }: Wish, plan?: Plan): Promise<Pair> {
-    const query = `id=${id}&time=${TIME}&life=${life}&seed=${seed}`;
+    const query = `${this.about(id)}&time=${TIME}&life=${life}&seed=${seed}`;
     return plan ? this.send(`/api/build?${query}`, plan) : this.ask(`/api/play?${query}`);
   }
 
   /** Begins a run of a version. */
   start({ id, seed }: Wish, side: number, plan?: Plan): Promise<Begin> {
-    return this.send(`/api/start?id=${id}&side=${side}&seed=${seed}`, plan);
+    return this.send(`/api/start?${this.about(id)}&side=${side}&seed=${seed}`, plan);
   }
 
   /** Tells what the player of a run does, and returns what happens then. */
@@ -64,22 +72,22 @@ export class Server {
 
   /** Installs the conversion of a scenario. */
   install(id: number, replaces: boolean): Promise<Outcome> {
-    return this.send(`/api/install?id=${id}&replace=${Number(replaces)}`);
+    return this.send(`/api/install?${this.about(id)}&replace=${Number(replaces)}`);
   }
 
   /** Has the browser save the conversion of a scenario. */
   download(id: number): Promise<Download> {
-    return this.send(`/api/install?id=${id}`);
+    return this.send(`/api/install?${this.about(id)}`);
   }
 
   /** Has the browser save a copy, and its conversion if wanted. */
   downloadCopy(id: number, plan: Plan, hasBoth: boolean): Promise<Download> {
-    return this.send(`/api/save?id=${id}&both=${Number(hasBoth)}`, plan);
+    return this.send(`/api/save?${this.about(id)}&both=${Number(hasBoth)}`, plan);
   }
 
   /** Saves a copy, and its conversion if wanted. */
   save(id: number, plan: Plan, hasBoth: boolean, replaces: boolean): Promise<Outcome> {
-    const query = `id=${id}&both=${Number(hasBoth)}&replace=${Number(replaces)}`;
+    const query = `${this.about(id)}&both=${Number(hasBoth)}&replace=${Number(replaces)}`;
     return this.send(`/api/save?${query}`, plan);
   }
 }

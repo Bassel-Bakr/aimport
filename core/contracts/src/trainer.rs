@@ -5,7 +5,7 @@ use std::error::Error;
 use super::draft::{Draft, Order};
 use super::run::Later;
 use super::scene::{Scene, Show};
-use super::{Effort, NewScenario};
+use super::{Effort, NewScenario, Options};
 use crate::problem::Problem;
 use crate::report::Report;
 use crate::scenario::Scenario;
@@ -105,12 +105,17 @@ pub trait Trainer: Sync {
         Vec::new()
     }
 
-    /// Writes a new scenario, and reports what became of every value of the neutral scenario. The effort says how
-    /// long it may search for something better than its formulas.
+    /// Tells whether the option for recordings brings a bot closer.
+    fn can_record(&self, _: &Scenario) -> bool {
+        false
+    }
+
+    /// Writes a new scenario, and reports what became of every value of the neutral scenario. The options say how
+    /// long it may search for something better than its formulas, and whether it may use recordings.
     fn write(
         &self,
         scenario: &Scenario,
-        effort: Effort,
+        options: Options,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>>;
 }

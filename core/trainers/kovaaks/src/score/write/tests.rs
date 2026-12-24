@@ -24,7 +24,7 @@ fn points_for_the_time_left_depend_on_the_time_scale() {
         ..Bots::default()
     };
     scenario.bots.value.add("A", 1.0);
-    let file = Kovaaks.write(&scenario, Effort::Quick, &mut Report::default());
+    let file = Kovaaks.write(&scenario, Effort::Quick.into(), &mut Report::default());
     let new = file.expect("the scenario can be written");
     let text = String::from_utf8_lossy(&new.content);
     assert!(text.contains("\r\nScorePerTime=5.0\r\n"), "{text}");

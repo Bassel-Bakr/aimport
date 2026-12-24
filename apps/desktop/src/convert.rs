@@ -5,21 +5,21 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::game_file::{GameFile, find_scenario_game};
-use contracts::Effort;
+use contracts::Options;
 use convert::Conversion;
 use platform::library::Library;
 
 /// Converts a file and returns the report. The scenario and its parts are named
 /// after the output file. Files that the old scenario needs may
 /// also be in another folder. Those that the new one needs are written next to
-/// it. None of them may exist yet. The effort says how long the conversion may take.
+/// it. None of them may exist yet. The options say what somebody wants of the conversion.
 pub fn convert(
     input: &Path,
     output: &Path,
     files: Option<&Path>,
-    effort: Effort,
+    options: Options,
 ) -> Result<String, String> {
-    read(input, output, files, effort)?.convert()?.save()
+    read(input, output, files, options)?.convert()?.save()
 }
 
 /// A scenario that has been read, and is to be converted.
@@ -39,7 +39,7 @@ pub fn read(
     input: &Path,
     output: &Path,
     files: Option<&Path>,
-    effort: Effort,
+    options: Options,
 ) -> Result<Unwritten, String> {
     let target = find_scenario_game(output)?;
     find_scenario_game(input)?;
@@ -62,7 +62,7 @@ pub fn read(
         input: input.to_owned(),
         output: output.to_owned(),
         warnings: file.warning_lines(input),
-        conversion: Conversion::new(scenario, report, target, &new_name, effort),
+        conversion: Conversion::new(scenario, report, target, &new_name, options),
     })
 }
 

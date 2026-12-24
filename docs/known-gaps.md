@@ -19,7 +19,7 @@ nothing there. The last column says how many scenarios really play differently w
 | What | Notes | Play differently |
 |---|---|---|
 | Single pushes of a bot without gravity or at hits: Inclined Static Tracking, Flip off Flick Random, Emotional Damage (C-061), pushes up or down that nothing stands in for | 85 before C-061 | about 6 |
-| Recorded movement: the recordings can be read now, but are not converted yet. In 6 scenarios, the bot should stand still for a moment instead (C-087) | 9 | not counted yet |
+| Recorded movement of KovaaKs with directions: AAAA TrackStop and two Revolving scenarios. Where a recording only stops the bot for a moment, that is converted (C-087) | 3 | 3 |
 | Adaptive difficulty, put off by the user on 2026-12-23, because Aimbeast has no setting for it (C-086) | 8 | 8 |
 
 A second weapon to choose comes last of all.
@@ -106,7 +106,9 @@ Only 7 scenarios are installed, and 5 of them are conversions themselves, so cou
   change become the mean speed (C-066, C-067). Turns ahead and back that follow turns to the sides get a timer of their
   own (C-068). Points that fade over the life of a bot become points for its health (C-069).
 - No setting for it in KovaaKs, as far as is known: events that take time away, in 2 scenarios.
-- Planned: recorded movement, of which Aimbeast plays random parts, in 8 scenarios. KovaaKs can play such parts too (C-089).
+- Only close: recorded movement, of which Aimbeast plays random parts, in 6 scenarios. It becomes random movement with
+  similar times. In 4 of them, the option "Use recordings" has KovaaKs play the same parts from a second file (C-089). In CLOSE LONG STRAFES - S 15S and GROUND PLAZA, the bots keep a distance, which a recording would
+  ignore, so they move at random with similar times. A recording that keeps the distance itself is planned.
 
 ## What was never tried in a game
 

@@ -26,5 +26,9 @@ fn files_are_opened() {
     for (name, text) in [("a.txt", "Name=1"), ("a.scen", "Name=1"), ("a", "")] {
         assert!(shelf.open(name, text.as_bytes()).is_err(), "{name}");
     }
-    assert!(shelf.old(Some(2.0), &|_| None, &|_, _| None).is_err());
+    assert!(
+        shelf
+            .old(Some(2.0), false, &|_| None, &|_, _| None)
+            .is_err()
+    );
 }

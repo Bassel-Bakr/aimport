@@ -39,7 +39,7 @@ use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scene::Show;
 use contracts::trainer::{FindFile, Playing, Search, Trainer};
-use contracts::{Effort, NewScenario};
+use contracts::{Effort, NewScenario, Options};
 
 /// The game Aimbeast.
 pub struct Aimbeast;
@@ -184,10 +184,10 @@ impl Trainer for Aimbeast {
     fn write(
         &self,
         scenario: &Scenario,
-        effort: Effort,
+        options: Options,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
-        write::write(scenario, effort, report)
+        write::write(scenario, options.effort, report)
     }
 }
 

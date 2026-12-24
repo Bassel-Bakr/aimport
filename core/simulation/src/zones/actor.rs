@@ -410,6 +410,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Moves like its pattern wants.
     fn adapt(&mut self, now: f64) {
+        self.run.rewind(now);
         self.manner = (self.manners)(self.role.bot, self.run.pattern);
         let reach = self.manner.turns.iter().map(Rule::reach);
         self.run.reach = reach.fold(0.0, f64::max);
@@ -418,7 +419,8 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.movement.jetpack = None;
             self.movement.air_jumps = None;
         }
-        self.crossing = self.manner.sweep.map(|sweep| self.crossing(sweep, now));
+        let sweep = self.manner.sweep.filter(|_| self.run.tape.is_none());
+        self.crossing = sweep.map(|sweep| self.crossing(sweep, now));
         self.stoop = Stoop {
             until: now,
             ..Stoop::default()
@@ -499,6 +501,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let is_mortal = self.role.bot.character.health > 0.0;
         let is_dead = self.run.suffer(now, &mut self.fate) && is_mortal;
         self.choose(now);
+        self.replay(now);
         self.stoop(now);
         self.cross(now);
         self.turn(now);
@@ -576,6 +579,15 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
         }
         self.adapt(now);
+    }
+
+    /// Takes the directions of its recorded movement, if it repeats some.
+    fn replay(&mut self, now: f64) {
+        let run = &mut self.run;
+        if let Some(tape) = &mut run.tape {
+            let both = [&mut run.sides, &mut run.ahead];
+            tape.steer(now, both, &mut self.chances.sides);
+        }
     }
 
     /// Returns its directions ahead and to the right.

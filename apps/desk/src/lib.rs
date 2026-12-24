@@ -8,7 +8,7 @@ use contracts::report::Report;
 use contracts::run::Talk;
 use contracts::scene::{Scene, Show, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer};
-use contracts::{Effort, NewScenario};
+use contracts::{NewScenario, Options};
 use convert::{Conversion, TRAINERS};
 use serde::{Deserialize, Serialize};
 use simulation::session::finish;
@@ -37,6 +37,8 @@ pub struct Old<'a> {
     pub find: FindFile<'a>,
     /// Finds the files that its copies and conversions name.
     pub installed: FindInstalled<'a>,
+    /// Whether its conversion may use recordings.
+    pub uses_recordings: bool,
 }
 
 /// A scenario that is only in memory.
@@ -55,6 +57,8 @@ pub struct Converted {
     pub fresh: Fresh,
     /// What was lost.
     pub report: Report,
+    /// Whether recordings bring it closer.
+    pub can_record: bool,
 }
 
 /// A scenario and its conversion.
@@ -68,6 +72,8 @@ pub struct Pair {
     pub scenes: [Scene; 2],
     /// What the conversion lost.
     pub report: String,
+    /// Whether recordings bring the conversion closer.
+    pub can_record: bool,
 }
 
 /// What somebody wants of a copy.
@@ -135,14 +141,23 @@ impl Old<'_> {
             target.short_name(),
             self.name.trim()
         );
-        let conversion = Conversion::new(scenario, report, target, &name, Effort::default());
+        let options = Options {
+            uses_recordings: self.uses_recordings,
+            ..Options::default()
+        };
+        let conversion = Conversion::new(scenario, report, target, &name, options);
+        let can_record = conversion.can_record();
         let (files, report) = conversion.write().map_err(describe)?;
         let fresh = Fresh {
             game: target,
             name,
             files,
         };
-        Ok(Converted { fresh, report })
+        Ok(Converted {
+            fresh,
+            report,
+            can_record,
+        })
     }
 
     /// Makes a copy, and says what else somebody can change about it.
@@ -172,27 +187,32 @@ impl Old<'_> {
     /// Converts it, and plays both versions.
     pub fn pair(&self, wish: Wish) -> Result<Pair, String> {
         let source = self.watch(wish)?;
-        let Converted { fresh, report } = self.convert()?;
-        let target = fresh.with(self.installed, |new| new.watch(wish))?;
+        let Converted {
+            fresh,
+            report,
+            can_record,
+        } = self.convert()?;
+        let target = fresh.with(self, |new| new.watch(wish))?;
         Ok(Pair {
             games: [self.game.name(), fresh.game.name()],
             names: [self.name.to_owned(), fresh.name],
             scenes: [source, target],
             report: report.to_string(),
+            can_record,
         })
     }
 
     /// Makes a copy and its conversion, and plays both.
     pub fn build(&self, plan: &Plan, wish: Wish) -> Result<Built, String> {
         let (copy, sheet) = self.copy(plan)?;
-        let pair = copy.with(self.installed, |copy| copy.pair(wish))?;
+        let pair = copy.with(self, |copy| copy.pair(wish))?;
         Ok(Built { pair, sheet })
     }
 
     /// Makes a copy, and its conversion too if somebody wants both.
     pub fn save(&self, plan: &Plan, wants_both: bool) -> Result<Vec<Fresh>, String> {
         let (copy, _) = self.copy(plan)?;
-        let new = wants_both.then(|| copy.with(self.installed, |copy| copy.convert()));
+        let new = wants_both.then(|| copy.with(self, |copy| copy.convert()));
         let new = new.transpose()?.map(|converted| converted.fresh);
         Ok([Some(copy), new].into_iter().flatten().collect())
     }
@@ -202,7 +222,7 @@ impl Old<'_> {
         let copy = choice.plan.as_ref().map(|plan| self.copy(plan));
         let copy = copy.transpose()?.map(|(copy, _)| copy);
         let fresh = match (copy, choice.is_new) {
-            (Some(copy), true) => Some(copy.with(self.installed, |copy| copy.convert())?.fresh),
+            (Some(copy), true) => Some(copy.with(self, |copy| copy.convert())?.fresh),
             (None, true) => Some(self.convert()?.fresh),
             (copy, false) => copy,
         };
@@ -212,7 +232,7 @@ impl Old<'_> {
             return self.show(show).await.map(drop);
         };
         let find = |wanted: &FileName| fresh.find(self.installed, wanted);
-        fresh.old(&find, self.installed).show(show).await.map(drop)
+        fresh.old(&find, self).show(show).await.map(drop)
     }
 
     /// Plays it for somebody who watches.
@@ -238,21 +258,21 @@ impl Fresh {
             .or_else(|| installed(self.game, wanted))
     }
 
-    /// Returns it like one that is somewhere else.
-    fn old<'a>(&'a self, find: FindFile<'a>, installed: FindInstalled<'a>) -> Old<'a> {
+    /// Returns it like the one from which it was made.
+    fn old<'a>(&'a self, find: FindFile<'a>, origin: &Old<'a>) -> Old<'a> {
         Old {
             game: self.game,
             name: &self.name,
             content: &self.files.content,
             find,
-            installed,
+            ..*origin
         }
     }
 
-    /// Does something with it like with one that is somewhere else.
-    fn with<T>(&self, installed: FindInstalled, work: impl FnOnce(&Old) -> T) -> T {
-        let find = |wanted: &FileName| self.find(installed, wanted);
-        work(&self.old(&find, installed))
+    /// Does something with it like with the one from which it was made.
+    fn with<T>(&self, origin: &Old, work: impl FnOnce(&Old) -> T) -> T {
+        let find = |wanted: &FileName| self.find(origin.installed, wanted);
+        work(&self.old(&find, origin))
     }
 
     /// Returns where its files belong, seen from the `steamapps` folder of a Steam library, and what is in them. The
@@ -286,6 +306,11 @@ pub fn wish(number: impl Fn(&str) -> Option<f64>) -> Wish {
         life: life.map(|life| life.max(SHORTEST_LIFE)),
         seed: seed(number),
     }
+}
+
+/// Tells whether a conversion may use recordings, by the numbers that the page sent.
+pub fn uses_recordings(number: impl Fn(&str) -> Option<f64>) -> bool {
+    number("recordings") == Some(1.0)
 }
 
 /// Returns the number from which all chance comes.

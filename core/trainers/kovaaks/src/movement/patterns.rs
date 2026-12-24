@@ -63,6 +63,7 @@ pub(crate) fn pattern(
         turns: returns(profile, profile.flag("ToggleLeftRight")),
         walls: at_walls(profile),
         reaction: reaction.filter(|_| movement.speed > 0.0),
+        recording: None,
     }
 }
 

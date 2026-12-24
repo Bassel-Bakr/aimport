@@ -64,6 +64,7 @@
   ["CounterStrafeOnCollision", "false"],
   ["InitialLeftRightStrafeResetBehavior", "InitialSpawn"],
   ["InitialForwardBackStrafeResetBehavior", "InitialSpawn"],
+  ["PlaybackProfile", ""],
   ["PlaybackOptions.PlaybackMode", "Input"],
   ["PlaybackOptions.OverrideRotation", "true"],
   ["PlaybackOptions.OverrideAbilities", "true"],

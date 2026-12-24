@@ -8,6 +8,10 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 - The pictures move with a player whom the scenario moves, as in the Anti-Centering scenarios. From above, a green ball
   shows where the player is.
+- Some Aimbeast bots repeat recorded movement, and strafe at random in KovaaKs. The new switch "Use recordings" above the report
+  has them repeat it there too. Then they don't turn around at walls, so it is not closer in every scenario: compare the
+  pictures. The conversion has a second file with the ending .bin, which belongs next to the scenario.
+- The page opens the .bin of a KovaaKs scenario too. With it, bots that stop between their strafes also stop in Aimbeast.
 
 ### Better
 
@@ -30,6 +34,10 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 - Anti-Centering, Anti-Centering Easy, Anti-Centering Trippy, RX ANTICENTERING LVL 1 and VT AntiCentering Valorant.
 - ZigZag Tracking, World Map and all TSK scenarios with a path.
+- PASU TRACK EVO (SMOOTH) - RANKED, PASU TRACK EVO (RCT) - 0.6X, SUMO AIR TS 180 V2 (EZ) - RANKED and RTH HARD 15S: with
+  "Use recordings", if you want the recorded movement.
+- CLOSE LONG STRAFES - S 15S and GROUND PLAZA: the bots only move ahead or back to keep their distance.
+- The Plaza Palace Easy scenarios: the bots stop between their strafes.
 
 ## 0.1.0-beta.2 – 2026-12-24
 

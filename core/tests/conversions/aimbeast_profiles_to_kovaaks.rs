@@ -3,13 +3,13 @@
 
 use std::cell::RefCell;
 
-use super::aimbeast_to_kovaaks::{Named, convert_with, encode, needed, text, value};
+use super::aimbeast_to_kovaaks::{Named, convert_by, convert_with, encode, needed, text, value};
 use super::*;
 use aimbeast::Aimbeast;
 use aimbeast::file::format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
 use aimbeast::file::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
-use contracts::Effort;
 use contracts::trainer::FileName;
+use contracts::{Effort, Options};
 use kovaaks::file::format::{Document, Line, Map};
 
 /// A file that a scenario needs: its name with the extension, and its records.
@@ -1170,20 +1170,89 @@ fn pauses_are_converted() {
     }
 }
 
-/// A recorded movement gets the times between its changes, of which one that never
-/// ends does not count.
-#[test]
-fn recorded_movement_becomes_random() {
+/// Converts a bot that repeats recorded movement, after changing its records. The conversion may use recordings or
+/// not.
+fn convert_tape(changes: &[Named], uses_recordings: bool) -> New {
     let actions = ["Left", "Left", "Idle", "Right", "Left", "Right", "End"];
     let actions = actions.map(|action| action.into()).to_vec();
     let bot = change(moving(&["Tape"]), &[("MovementProfilesType", text("TDS"))]);
+    let bot = change(bot, changes);
     let starts = vec![0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 3.5, f32::INFINITY];
     let tape = vec![
         ("A_Idle_Actions", Value::Strs(actions)),
         ("A_Idle_Times", Value::Floats(starts)),
     ];
-    let new = convert(&[], &[("A.bot", bot), ("Tape.tds", tape)]);
+    let files = [("A.bot", bot), ("Tape.tds", tape)];
+    let options = Options {
+        effort: Effort::Quick,
+        uses_recordings,
+    };
+    let (document, report) = convert_by(&[], &|name| find_file(&files, name), options);
+    New { document, report }
+}
+
+/// If recordings are wanted, each place of a recorded movement becomes a profile with one that lasts as long.
+#[test]
+fn recorded_movement_is_repeated() {
+    let new = convert_tape(&[], true);
     let expected = [
+        ("PlaybackProfile", "Tape 001"),
+        ("PlaybackOptions.OverrideMovement", "true"),
+        ("PlaybackOptions.OverrideRotation", "false"),
+        ("ToggleLeftRight", "false"),
+        ("MinProfileChangeTime", "3.0"),
+        ("MaxProfileChangeTime", "3.0"),
+    ];
+    new.assert_profile("Dodge", "Tape 001", &expected);
+    assert_eq!(new.get("Bot", "A", "DodgeProfileNames"), "Tape 001");
+    let mut entries = new.report.entries.iter();
+    let is_random = |reason: &&str| reason.contains("random");
+    assert!(!entries.any(|entry| entry.reasons.iter().any(|it| is_random(&&**it))));
+}
+
+/// Without the option for recordings, recorded movement becomes random, and the report names the option.
+#[test]
+fn recorded_movement_is_random_at_first() {
+    let new = convert_tape(&[], false);
+    let expected = [
+        ("PlaybackProfile", ""),
+        ("ToggleLeftRight", "true"),
+        ("MinLRTimeChange", "1.0"),
+        ("RightStrafeTimeMult", "0.5"),
+    ];
+    new.assert_profile("Dodge", "Tape", &expected);
+    let reason = "The option for recordings brings it closer";
+    new.assert_source("Tape.tds", Outcome::Approximated, reason);
+}
+
+/// A bot without any speed never moves, so its recorded movement is no loss, and no recording helps.
+#[test]
+fn recorded_movement_needs_speed() {
+    for uses_recordings in [false, true] {
+        let new = convert_tape(&[("MovementSpeed", number(0.0))], uses_recordings);
+        new.assert_profile("Dodge", "Tape", &[("PlaybackProfile", "")]);
+        let mut entries = new.report.entries.iter();
+        let is_named = |reason: &&'static str| reason.contains("recorded movement");
+        assert!(!entries.any(|entry| entry.reasons.iter().any(|it| is_named(&&**it))));
+    }
+}
+
+/// A recorded movement of a bot that keeps a distance gets the times between its changes, of which one that
+/// never ends does not count. It only moves ahead or back at the ends of its distance. The option for recordings
+/// changes nothing.
+#[test]
+fn recorded_movement_with_a_distance_becomes_random() {
+    let changes = [
+        ("KeepDistanceFromPlayer?", flag(true)),
+        ("DistanceFromPlayerMin", number(400.0)),
+        ("DistanceFromPlayerMax", number(700.0)),
+        ("DisableWallDetection?", flag(false)),
+    ];
+    let new = convert_tape(&changes, true);
+    let expected = [
+        ("PlaybackProfile", ""),
+        ("ToggleForwardBack", "false"),
+        ("MinTargetDistance", "400.0"),
         ("MinLRTimeChange", "1.0"),
         ("MaxLRTimeChange", "1.0"),
         ("LeftStrafeTimeMult", "1.0"),

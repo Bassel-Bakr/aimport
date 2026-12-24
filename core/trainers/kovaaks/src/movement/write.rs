@@ -4,13 +4,15 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::sections::{Pair, Sections, show};
+use crate::file::recordings::Recording;
+use crate::file::sections::{Pair, Sections, profile_name, show};
 use crate::file::templates::DODGE;
 use crate::file::text::{SHORTEST_DELAY, format_number};
+use crate::movement::pieces::{Piece, cut};
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
-    Change, Crouching, First, Half, Held, Jumps, Movement, Pattern, Range, Reaction, Swing,
+    Bot, Change, Crouching, First, Half, Held, Jumps, Movement, Pattern, Range, Reaction, Swing,
     WallTurn,
 };
 
@@ -41,6 +43,45 @@ const FOLLOWS: [(&str, &str); 2] = [
 /// Reason for a bot that follows the movement of the player until a hit.
 const NO_FOLLOWER: &str =
     "hits do not change its direction, because it does not follow the player's movement here";
+
+/// Reason for a bot that keeps its distance instead of repeating recorded movement.
+const RANDOM: &str = "it repeats short parts of recorded movement in a random order in the source, but a \
+                      recording would ignore the distance that it keeps, so it moves at random with similar times";
+
+/// Reason for a bot whose recorded movement is only repeated if somebody wants that.
+const OPTIONAL: &str = "it repeats short parts of recorded movement in a random order in the source, and moves at \
+                        random with similar times here. The option for recordings brings it closer";
+
+/// Reason for a bot that ignores walls while it repeats recorded movement.
+const THROUGH_WALLS: &str =
+    "it does not turn around at walls while it repeats its recorded movement";
+
+/// Reason for a bot that ignores hits while it repeats recorded movement.
+const NO_REACTION: &str = "hits do not change its direction while it repeats its recorded movement";
+
+/// Reason for a bot that goes on with other parts of recorded movement in the same way each time.
+const SAME_REST: &str =
+    "after the same first part of its recorded movement, it always goes on with the same ones";
+
+/// Settings of a movement profile that plays a recording. Only the movement comes from it, and the profile
+/// ends before it does.
+const PLAYS: [(&str, &str); 5] = [
+    ("PlaybackOptions.OverrideRotation", "false"),
+    ("PlaybackOptions.OverrideAbilities", "false"),
+    ("PlaybackOptions.OverrideWeapons", "false"),
+    ("PlaybackOptions.OverrideMovement", "true"),
+    ("PlaybackOptions.LoopUponCompletion", "false"),
+];
+
+/// The movement profiles of a new bot.
+pub(crate) struct Dodges {
+    /// Their names.
+    pub(crate) names: Vec<String>,
+    /// How often each is used compared to the others.
+    pub(crate) weights: Vec<f64>,
+    /// Whether they follow each other in their order.
+    pub(crate) in_order: bool,
+}
 
 /// Returns the settings for how a character moves, and how far it does ahead or back for
 /// each part sideways.
@@ -104,16 +145,134 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
     pairs
 }
 
-/// Writes the patterns of a bot, which follows the path of its spawn point if it has one, and
-/// returns their names.
+/// Writes the patterns of a bot, which follows the path of its spawn point if it has one. Those with recorded
+/// movement also add recordings if there may be some.
 pub(crate) fn write(
+    bot: &Bot,
+    follows: bool,
+    sections: &mut Sections,
+    recordings: Option<&mut Vec<Recording>>,
+    report: &mut Report,
+) -> Dodges {
+    let pieces = cut(bot).filter(|_| !follows);
+    let reason = if pieces.is_some() { OPTIONAL } else { RANDOM };
+    match pieces.zip(recordings) {
+        Some((pieces, recordings)) => write_pieces(bot, &pieces, sections, recordings, report),
+        None => Dodges {
+            names: write_all(&bot.patterns, follows, reason, sections, report),
+            weights: bot.patterns.iter().map(|it| it.value.weight).collect(),
+            in_order: bot.patterns_in_order,
+        },
+    }
+}
+
+/// Writes the pieces of recorded movement that start in each pattern of a bot. A pattern without any is a part of
+/// those of the first one.
+fn write_pieces(
+    bot: &Bot,
+    pieces: &[Vec<Piece>],
+    sections: &mut Sections,
+    recordings: &mut Vec<Recording>,
+    report: &mut Report,
+) -> Dodges {
+    let mut dodges = Dodges {
+        names: Vec::new(),
+        weights: Vec::new(),
+        in_order: false,
+    };
+    let mut target = None;
+    for (index, pattern) in bot.patterns.iter().enumerate() {
+        let mut reasons = losses(&pattern.value, bot.patterns.len() > 1);
+        let own = pieces.get(index).into_iter().flatten().enumerate();
+        let names = own.map(|(number, piece)| {
+            let name = format!("{} {:03}", pattern.value.name, number + 1);
+            let name = add_recording(recordings, &name, piece);
+            let pairs = plays(&pattern.value, piece, &name, &mut reasons);
+            dodges.weights.push(piece.weight);
+            sections.add(&DODGE, &name, pairs)
+        });
+        let names: Vec<_> = names.collect();
+        if let [first, .., last] = names.as_slice() {
+            target = Some(format!("{} to {last}", show(&DODGE, first)));
+        } else if let [only] = names.as_slice() {
+            target = Some(show(&DODGE, only));
+        }
+        report.add_value(pattern, target.clone(), &reasons);
+        dodges.names.extend(names);
+    }
+    dodges
+}
+
+/// Returns what a bot no longer does while it repeats recorded movement.
+fn losses(pattern: &Pattern, several: bool) -> Vec<&'static str> {
+    let flies = pattern.upward.is_some();
+    let found = [
+        (pattern.walls.is_some(), THROUGH_WALLS),
+        (pattern.reaction.is_some(), NO_REACTION),
+        (several || flies, SAME_REST),
+    ];
+    let found = found.into_iter();
+    found
+        .filter_map(|(is_so, reason)| is_so.then_some(reason))
+        .collect()
+}
+
+/// Adds a piece to the recordings and returns its name, which no other one has. An equal one with the same name
+/// is only added once.
+fn add_recording(recordings: &mut Vec<Recording>, name: &str, piece: &Piece) -> String {
+    let steps = piece.recorded();
+    let first = profile_name(name);
+    let mut new = Recording {
+        name: first.clone(),
+        steps,
+    };
+    let mut number = 1;
+    while let Some(other) = recordings
+        .iter()
+        .find(|other| other.name.eq_ignore_ascii_case(&new.name))
+    {
+        if other.steps == new.steps {
+            return other.name.clone();
+        }
+        number += 1;
+        new.name = format!("{first} ({number})");
+    }
+    recordings.push(new);
+    recordings[recordings.len() - 1].name.clone()
+}
+
+/// Returns the settings of a movement profile that plays a piece of a pattern.
+fn plays(
+    pattern: &Pattern,
+    piece: &Piece,
+    name: &str,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<Pair> {
+    let time = piece.time();
+    let own = Pattern {
+        time: Some(Range::new(time, time)),
+        upward: pattern.upward,
+        jumps: pattern.jumps,
+        crouching: pattern.crouching,
+        ..Pattern::default()
+    };
+    let mut pairs = dodge(&own, reasons);
+    pairs.push(("PlaybackProfile", name.to_owned()));
+    pairs.extend(PLAYS.map(|(key, value)| (key, value.to_owned())));
+    pairs
+}
+
+/// Writes patterns without recordings, and returns their names. The reason is for those that have some in the source.
+fn write_all(
     patterns: &[Sourced<Pattern>],
     follows: bool,
+    reason: &'static str,
     sections: &mut Sections,
     report: &mut Report,
 ) -> Vec<String> {
     let names = patterns.iter().map(|pattern| {
-        let mut reasons = Vec::new();
+        let is_random = pattern.value.recording.is_some();
+        let mut reasons = Vec::from_iter(is_random.then_some(reason));
         let mut pairs = dodge(&pattern.value, &mut reasons);
         if follows {
             pairs.extend(FOLLOWS.map(|(key, value)| (key, value.to_owned())));

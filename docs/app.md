@@ -38,8 +38,12 @@ start, the window says why and waits for Enter, so that the reason can be read.
    number plays the same way again. "New seed" chooses another one.
 7. **Play it yourself.** Each picture has a button for that (see below).
 8. **Report.** What the conversion lost, with the same reasons that `aimport convert` prints (see below).
-9. **Edit a copy.** Changes the settings and the map of a copy (docs/builder.md).
-10. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
+9. **Use recordings.** A switch above the report, which is only there if the bots of an Aimbeast scenario repeat recorded
+   movement that KovaaKs can repeat too (C-089). It is off at first, and the bots move at random with similar times. With it, they
+   repeat the recording, but don't turn around at walls, and the conversion has a second file. The text beside the switch
+   says that. The switch counts for watching, playing, installing and copies, and goes off with another scenario.
+10. **Edit a copy.** Changes the settings and the map of a copy (docs/builder.md).
+11. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
    is replaced without a second click, and files that are replaced are kept in a backup folder, which the page names.
 
 ## How it looks
@@ -194,6 +198,7 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 | A speed up or down from a launch pad | a flying bot without times of its own brakes | it keeps the speed (C-037, C-052) |
 | A distance to the player | outside of it, a bot moves back to it, and its own times go on meanwhile (C-038) | a bot that was outside once moves from one end of it to the other from then on, whatever its times are. It may pause before each turn (C-038) |
 | Other bots | push it (C-010, C-045) | do not |
+| Recorded movement | goes through all steps in their order. Walls and a distance have no effect meanwhile (C-089) | goes on at a random place after some steps. Walls and a distance still count |
 | A jetpack | is on while the jump key is held. Keys in turns hold jump, then crouch for as long, each with a pause after it (C-011) | has its own times and chances to start and to stop, and its force grows evenly until it is there in full. It also starts when the floor is closer than its clearance, and stops when the ceiling is (C-010) |
 
 Bots can change their size, and hits count for the size that you see:
@@ -252,6 +257,28 @@ of the scenario.
 
 The page decides what a shot hits, because it knows what you saw. The server is about two frames ahead of the picture,
 so that the bots move smoothly.
+
+## Exporting movement (planned, not built)
+
+Somebody marks a stretch of the time below the pictures and clicks "Export". A dialog asks for the rest and saves the movement.
+
+- **Stretch.** Two handles on the slider are its start and its end. The pictures play it in a loop meanwhile.
+- **Bot.** The dialog lists the bots of both versions that are there for the whole stretch.
+- **Game.** The movement is for KovaaKs or for Aimbeast, whichever version the bot is from.
+- **Number.** One is the movement as it is in the pictures. With N, the scenario is played with N different seeds, and each file
+  has the same stretch of time of another run. The first one has the seed of the pictures.
+- **What is saved.** The directions that the bot presses, not its places. So the bot that repeats them has its own speed, and
+  does not turn around at walls or keep a distance.
+
+| | KovaaKs | Aimbeast |
+|---|---|---|
+| File | a recording, `.plbck` in `Playbacks`, and a movement profile that plays it, `.dodge` in `Dodge` | a recorded movement, `.tds` in `Bots/TDS` |
+| Directions | ahead, back and to the sides, jumping and crouching | ahead, back, to the sides and between them; no jumping, crouching or flying up and down |
+| How it is played | always from the start to the end | 5 steps from a random place, then from another one. If the stretch has 5 steps, always the same ones |
+| Most of them for a bot | no limit is known | 10 movement profiles |
+
+If the bot dies or appears within the stretch, the page says so and asks for another one. What a format cannot hold is
+listed before the files are saved. Whether the editor of KovaaKs offers a recording that was not made in the game is not known yet.
 
 ## Handing it to others
 

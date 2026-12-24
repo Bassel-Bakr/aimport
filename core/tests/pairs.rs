@@ -13,7 +13,7 @@ use contracts::scenario::profiles::Range;
 use contracts::scenario::{Bots, Points, Scenario, Sourced};
 use contracts::scene::Show;
 use contracts::trainer::{FindFile, Playing, Trainer, extensions, find_nothing};
-use contracts::{Effort, NewScenario};
+use contracts::{Effort, NewScenario, Options};
 use convert::{TRAINERS, convert, find};
 
 mod common;
@@ -131,7 +131,7 @@ const CHANGES: &[(&str, Change)] = &[
 
 /// Writes a scenario as files of a game.
 fn write(game: &dyn Trainer, scenario: &Scenario) -> NewScenario {
-    let new = game.write(scenario, Effort::Quick, &mut Report::default());
+    let new = game.write(scenario, Effort::Quick.into(), &mut Report::default());
     new.expect("the scenario can be written")
 }
 
@@ -250,7 +250,7 @@ impl Trainer for NewTrainer {
     fn write(
         &self,
         _: &Scenario,
-        _: Effort,
+        _: Options,
         _: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
         Ok(NewScenario {

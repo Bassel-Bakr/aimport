@@ -6,8 +6,8 @@ use aimbeast::file::format::{
     Container, FString, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
 };
 use aimbeast::file::schema::{Class, SCENARIO};
-use contracts::Effort;
 use contracts::trainer::{FindFile, find_nothing};
+use contracts::{Effort, Options};
 use kovaaks::Kovaaks;
 use kovaaks::file::format::{Document, Line};
 
@@ -55,20 +55,15 @@ fn parse(content: Vec<u8>) -> Document<'static> {
     Document::parse(text.leak()).expect("the new file is valid")
 }
 
-/// Converts records with other files, or returns the error as text.
-pub(super) fn try_convert(
+/// Converts records with other files and options, or returns the error as text.
+fn try_convert(
     records: Vec<Named>,
     find_file: FindFile,
+    options: Options,
 ) -> Result<(Document<'static>, Report), String> {
     let file = encode(&SCENARIO, records);
     let result = convert::convert(
-        &Aimbeast,
-        &Kovaaks,
-        &file,
-        "File",
-        "File",
-        find_file,
-        Effort::Quick,
+        &Aimbeast, &Kovaaks, &file, "File", "File", find_file, options,
     );
     let (new, report) = result.map_err(|error| error.to_string())?;
     Ok((parse(new.content), report))
@@ -82,10 +77,19 @@ fn convert(changes: &[Named]) -> (Document<'static>, Report) {
 /// Converts records with other files, together with the needed ones, which they
 /// replace.
 pub(super) fn convert_with(changes: &[Named], find_file: FindFile) -> (Document<'static>, Report) {
+    convert_by(changes, find_file, Effort::Quick.into())
+}
+
+/// Does the same with options.
+pub(super) fn convert_by(
+    changes: &[Named],
+    find_file: FindFile,
+    options: Options,
+) -> (Document<'static>, Report) {
     let mut records = needed();
     records.retain(|(name, _)| !changes.iter().any(|(changed, _)| changed == name));
     records.extend_from_slice(changes);
-    try_convert(records, find_file).expect("the needed records are there")
+    try_convert(records, find_file, options).expect("the needed records are there")
 }
 
 /// Returns the value of a setting.
@@ -642,8 +646,8 @@ fn missing_records_are_errors() {
         records.filter(move |(name, _)| *name != key)
     };
     for (key, _) in needed() {
-        let error =
-            try_convert(without(key).collect(), &find_nothing).expect_err("a record is missing");
+        let error = try_convert(without(key).collect(), &find_nothing, Options::default())
+            .expect_err("a record is missing");
         assert_eq!(error, format!("the scenario has no {key}"));
     }
     for (key, value) in [
@@ -653,7 +657,8 @@ fn missing_records_are_errors() {
         ("BotNumber", Value::Int(0)),
     ] {
         let records = without(key).chain([(key, value)]).collect();
-        let error = try_convert(records, &find_nothing).expect_err("a record is empty");
+        let error =
+            try_convert(records, &find_nothing, Options::default()).expect_err("a record is empty");
         assert_eq!(error, format!("the scenario has no {key}"));
     }
 }

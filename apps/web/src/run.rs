@@ -34,11 +34,18 @@ impl Run {
     pub fn start(
         shelf: Shelf,
         id: Option<f64>,
+        uses_recordings: bool,
         choice: Choice,
     ) -> Result<(Self, Vec<Moment>), String> {
         let shared = Rc::default();
         let mut run = Self {
-            rest: Some(Box::pin(play(shelf, id, choice, Rc::clone(&shared)))),
+            rest: Some(Box::pin(play(
+                shelf,
+                id,
+                uses_recordings,
+                choice,
+                Rc::clone(&shared),
+            ))),
             shared,
         };
         let moments = run.go_on()?;
@@ -68,6 +75,7 @@ impl Run {
 async fn play(
     shelf: Shelf,
     id: Option<f64>,
+    uses_recordings: bool,
     choice: Choice,
     shared: Rc<RefCell<Shared>>,
 ) -> Result<(), String> {
@@ -81,6 +89,6 @@ async fn play(
     };
     let find = |wanted: &_| shelf.find(wanted);
     let installed = |_, wanted: &_| shelf.find(wanted);
-    let old = shelf.old(id, &find, &installed)?;
+    let old = shelf.old(id, uses_recordings, &find, &installed)?;
     old.play(choice, &mut talk).await
 }

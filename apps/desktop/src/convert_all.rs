@@ -8,7 +8,7 @@ use std::{fs, iter, thread};
 
 use crate::convert::{Unsaved, read};
 use crate::game_file::{extension_of, scenario_game};
-use contracts::Effort;
+use contracts::Options;
 use contracts::trainer::Search;
 use support::parallel::{in_order, in_parallel};
 
@@ -27,8 +27,8 @@ pub struct Request<'a> {
     pub prefix: &'a str,
     /// Another folder with files that the scenarios need.
     pub files: Option<&'a Path>,
-    /// How long each conversion may take.
-    pub effort: Effort,
+    /// What somebody wants of each conversion.
+    pub options: Options,
 }
 
 /// What became of the scenarios of a folder.
@@ -108,7 +108,7 @@ fn make_all(jobs: &[Job], request: &Request, sender: Sender<Made>) {
     let places: Vec<_> = (0..jobs.len()).collect();
     let waiting = in_parallel(&places, |place| {
         let job = &jobs[*place];
-        let scenario = match read(&job.input, &job.output, request.files, request.effort) {
+        let scenario = match read(&job.input, &job.output, request.files, request.options) {
             Ok(scenario) => scenario,
             Err(failure) => {
                 send((*place, Err(failure)));

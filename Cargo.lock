@@ -78,6 +78,7 @@ dependencies = [
  "aimport-physics",
  "aimport-simulation",
  "aimport-support",
+ "flate2",
  "serde",
  "serde_json",
 ]

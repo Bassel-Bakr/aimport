@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use contracts::Effort;
+use contracts::{Effort, Options};
 use convert_all::{Request, convert_all};
 use game_file::GameFile;
 
@@ -58,6 +58,10 @@ enum Command {
         /// those of VT Controlsphere, and nothing more for all others.
         #[arg(long)]
         thorough: bool,
+        /// Let bots of KovaaKs repeat the recorded movement of Aimbeast's bots, which else move at random with
+        /// similar times. They do not turn around at walls then, and the movement is in a second file (.bin).
+        #[arg(long)]
+        recordings: bool,
     },
     /// Convert all scenarios in a folder and report what was lost.
     ///
@@ -82,6 +86,9 @@ enum Command {
         /// Search longer, as for `convert`.
         #[arg(long)]
         thorough: bool,
+        /// Let bots repeat recorded movement, as for `convert`.
+        #[arg(long)]
+        recordings: bool,
     },
     /// Open a page that plays scenarios and their conversions in 3D.
     ///
@@ -122,7 +129,13 @@ fn main() -> ExitCode {
             output,
             files,
             thorough,
-        } => convert::convert(&input, &output, files.as_deref(), effort(thorough)),
+            recordings,
+        } => convert::convert(
+            &input,
+            &output,
+            files.as_deref(),
+            options(thorough, recordings),
+        ),
         Command::ConvertAll {
             input,
             output,
@@ -130,13 +143,14 @@ fn main() -> ExitCode {
             prefix,
             files,
             thorough,
+            recordings,
         } => convert_folder(&Request {
             input: &input,
             output: &output,
             extension: &to,
             prefix: &prefix,
             files: files.as_deref(),
-            effort: effort(thorough),
+            options: options(thorough, recordings),
         }),
         Command::App {
             steam,
@@ -170,12 +184,15 @@ fn start() -> ExitCode {
     ExitCode::FAILURE
 }
 
-/// Returns the effort of a conversion, which is thorough if the user wants that.
-fn effort(thorough: bool) -> Effort {
-    if thorough {
-        Effort::Thorough
-    } else {
-        Effort::default()
+/// Returns what the user wants of a conversion.
+fn options(thorough: bool, uses_recordings: bool) -> Options {
+    Options {
+        effort: if thorough {
+            Effort::Thorough
+        } else {
+            Effort::default()
+        },
+        uses_recordings,
     }
 }
 

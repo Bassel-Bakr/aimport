@@ -194,7 +194,7 @@ fn build(solid: Solid) -> Vec<Block> {
         ..Scenario::default()
     };
     let game = find("scen").expect("the game is known");
-    let new = game.write(&scenario, Effort::Quick, &mut Report::default());
+    let new = game.write(&scenario, Effort::Quick.into(), &mut Report::default());
     let map = decode(&new.expect("the scenario can be written"));
     assert_room(&map);
     let [walls, invisible] = ["Objects", "InvisibleWalls"].map(|name| blocks(&map, name));

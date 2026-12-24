@@ -116,7 +116,7 @@ fn speeds_by_direction_are_kept() {
         found.expect("the file is valid")
     };
     let (scenario, mut report) = read(text.as_bytes());
-    let new = Kovaaks.write(&scenario, Effort::Quick, &mut report);
+    let new = Kovaaks.write(&scenario, Effort::Quick.into(), &mut report);
     let new = new.expect("the scenario can be written").content;
     let text = String::from_utf8_lossy(&new);
     for line in speeds.lines() {

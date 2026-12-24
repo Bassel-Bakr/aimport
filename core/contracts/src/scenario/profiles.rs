@@ -512,6 +512,9 @@ pub struct Pattern {
     pub walls: Option<WallTurn>,
     /// What hits make the bot do, if it reacts to them in a way that can show.
     pub reaction: Option<Reaction>,
+    /// Movement that a person recorded and that the bot repeats, if it does. Its movement to the sides, ahead
+    /// and back is then only similar to that.
+    pub recording: Option<Recording>,
 }
 
 impl Pattern {
@@ -651,6 +654,39 @@ pub struct Swing {
     pub back: Range,
     /// Time without movement after each change.
     pub pause: Range,
+}
+
+/// Movement that a person recorded, of which a bot repeats short parts in a random order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Recording {
+    /// All steps in their order. Each takes some time.
+    pub steps: Vec<Step>,
+    /// Number of steps that the bot takes in a row from a random place, before it goes on at another one. It is
+    /// at least 1, and at most the number of all steps.
+    pub run: usize,
+}
+
+impl Recording {
+    /// Returns the number of places where the bot can start.
+    pub fn places(&self) -> usize {
+        self.steps.len() + 1 - self.run
+    }
+
+    /// Returns the steps that the bot takes from a place.
+    pub fn from_place(&self, place: usize) -> &[Step] {
+        &self.steps[place..place + self.run]
+    }
+}
+
+/// A part of a recording in which the directions stay the same.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Step {
+    /// Left or right, if it goes there.
+    pub sideways: Option<Half>,
+    /// Ahead or back, if it goes there.
+    pub forward: Option<Half>,
+    /// How long it lasts.
+    pub time: f64,
 }
 
 /// How a bot reacts to hits that do enough damage.

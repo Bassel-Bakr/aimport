@@ -85,7 +85,7 @@ fn scored(accuracy: f64, critical_rate: f64) -> Scenario {
 
 /// Writes a scenario, reads it again, and returns what multiplies its score.
 fn rewritten(scenario: &Scenario) -> Multipliers {
-    let new = Aimbeast.write(scenario, Effort::Quick, &mut Report::default());
+    let new = Aimbeast.write(scenario, Effort::Quick.into(), &mut Report::default());
     let new = new.expect("the scenario can be written");
     let found = Aimbeast.read(&new.content, NAME, &|_| None);
     found.expect("the scenario can be read").0.multipliers

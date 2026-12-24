@@ -1,4 +1,25 @@
-@if (session.pair(); as pair) {
+@if (session.pair(); as pair) { @if (pair.can_record) {
+<label class="mb-3.5 flex items-start justify-between gap-3 rounded-lg border p-3 text-sm">
+  <span>
+    <span class="font-semibold">Use recordings</span>
+    <span class="text-muted-foreground mt-0.5 block">
+      Its bots repeat recorded movement. Without this, they move at random with similar times. With
+      it, they repeat the recording, but don’t turn around at walls, so it is not closer in every
+      scenario: compare the pictures. You get a second file, .bin, which has to stay next to the
+      scenario.
+    </span>
+  </span>
+  <input
+    #recordings
+    class="switch mt-0.5 shrink-0"
+    type="checkbox"
+    role="switch"
+    [checked]="session.usesRecordings()"
+    [disabled]="session.isBusy()"
+    (change)="session.setRecordings(recordings.checked)"
+  />
+</label>
+}
 <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="What is listed">
   @for (group of groups(); track group.state) {
   <button

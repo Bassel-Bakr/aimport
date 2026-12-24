@@ -127,7 +127,7 @@ pub(crate) fn show(template: &Template, name: &str) -> String {
 
 /// Builds the name of a profile. Lists of names have separators that no name may
 /// contain.
-fn profile_name(name: &str) -> String {
+pub(crate) fn profile_name(name: &str) -> String {
     let name = clean(name).replace([';', ','], "_");
     let name = name.trim();
     if name.is_empty() {

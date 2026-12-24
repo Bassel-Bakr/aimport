@@ -959,6 +959,8 @@ writes one for each picture, about 240 to 280 in a second. The places fit the sp
   (`FUN_1411e9c10`). It also ends when the bot dies.
 - `OverrideDodgeTime`: while something in the character is set (`+0x590`), the bot does not change its profile. What sets
   that, and whether it is this option, is unresolved.
+- A bot that appears chooses one of its movement profiles anew (`FUN_1411cd460`, `FUN_14120dad0`, `FUN_1411d8050`), and so its
+  recording too.
 
 ### 10.3 What a recording does [confirmed]
 
@@ -970,6 +972,11 @@ writes one for each picture, about 240 to 280 in a second. The places fit the sp
   seen from the bot, and speed, acceleration, walls and pushes are those of the character. Turns at walls, distances and
   reactions of the movement profile have no effect while it plays. The recorded view turns with the one that the bot had
   at the start. Without `OverrideRotation`, the bot looks where it aims.
+- A dash with `MainVelocitySetToMovementKeys` reads the pressed keys that these two functions write (`FUN_1411deca0`, `+0xda4` and
+  `+0xda8`), so it leads in the recorded direction.
+- With `OverrideMovement`, jumping by chance (`JumpFrequency`, `FUN_1411d0b30`) and crouching by chance (`FUN_1411cd1a0`) stop
+  meanwhile too. `AlterateJumpCrouchInput` goes on (`FUN_1411c98e0`), because it never asks whether a recording plays. So a flying
+  bot still goes up and down in turns.
 - **`PlaybackMode=AbsolutePosition`** puts the character at the recorded places, which are places in the map and not seen
   from its spawn point (`FUN_1411e7ee0`). Between two steps, it follows the cubic curve that fits the places and speeds of
   both. The movement physics are off (`FUN_1411e6440`), and nothing stops it at a wall [inferred: the place is set without

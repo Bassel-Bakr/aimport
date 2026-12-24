@@ -11,8 +11,11 @@ pub mod growth;
 #[cfg(any(test, feature = "samples"))]
 pub mod habits;
 pub mod hero;
+mod tape;
 
 use std::collections::BTreeMap;
+
+use tape::Tape;
 
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Effect, Harm, Map, Passage, Spawn};
@@ -277,6 +280,8 @@ struct Run<'a> {
     sides: Own,
     /// Its movement ahead and back.
     ahead: Own,
+    /// The recorded movement that it repeats, if it does.
+    tape: Option<Tape<'a>>,
     /// Where it is, seen from above.
     body: Body,
     /// How high it is above its base.
@@ -322,6 +327,7 @@ impl<'a> Run<'a> {
             view,
             sides: Own::new(swings[0], first.sideways, &mut dice),
             ahead: Own::new(swings[1], first.forward, &mut dice),
+            tape: Tape::of(pattern, 0.0),
             climb: Climb::new(swings[2], &mut dice),
             dice,
             body: Body::new([start.x, start.y]),
@@ -537,9 +543,23 @@ impl<'a> Run<'a> {
             self.until = self.traveler.pattern_end(now, pattern, &mut self.dice);
             self.sides.swing = pattern.and_then(|it| it.sideways);
             self.ahead.swing = pattern.and_then(|it| it.forward);
+            self.rewind(now);
+        }
+        if let Some(tape) = &mut self.tape {
+            tape.steer(now, [&mut self.sides, &mut self.ahead], &mut self.dice);
         }
         self.sides.pass(now, &mut self.dice);
         self.ahead.pass(now, &mut self.dice);
+    }
+
+    /// Begins the recording of its pattern, if it has one.
+    fn rewind(&mut self, now: f64) {
+        let was_playing = self.tape.is_some();
+        self.tape = Tape::of(self.pattern, now);
+        if was_playing && self.tape.is_none() {
+            self.sides.release(now);
+            self.ahead.release(now);
+        }
     }
 
     /// Moves it for a frame.

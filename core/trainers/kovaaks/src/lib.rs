@@ -24,17 +24,23 @@ pub(crate) mod zone;
 use std::error::Error;
 
 use crate::file::format::{Document, Line, Map, decode_text};
+use crate::file::recordings;
+use crate::file::recordings::Recording;
+use crate::movement::recordings::{attach, settle};
 use contracts::draft::{Draft, Order};
 use contracts::problem::Problem;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scene::Show;
-use contracts::trainer::{FindFile, Playing, Trainer};
-use contracts::{Effort, NewScenario};
+use contracts::trainer::{FileName, FindFile, Playing, Trainer};
+use contracts::{NewScenario, Options, Part};
 use physics::walls::Turning;
 use simulation::scene;
 use simulation::zones::actor::{Height, Manner};
+
+/// Name of the folder with the own scenarios of the user.
+const SCENARIOS: &str = "Scenarios";
 
 /// The game KovaaKs.
 pub struct Kovaaks;
@@ -63,14 +69,41 @@ impl Trainer for Kovaaks {
         "sce"
     }
 
+    /// Returns the extension of files with recorded movement.
+    fn part_extensions(&self) -> &'static [&'static str] {
+        &[recordings::EXTENSION]
+    }
+
+    /// Returns the folder with the own scenarios of the user, which are next to their recordings.
+    fn part_folders(&self) -> &'static [&'static str] {
+        &[SCENARIOS]
+    }
+
+    /// Returns the folder above it.
+    fn installed_folder(&self) -> Option<&'static str> {
+        Some("common/FPSAimTrainer/FPSAimTrainer/Saved/SaveGames")
+    }
+
+    /// Returns the folder of the scenarios for recordings.
+    fn folder_of(&self, extension: &str) -> Option<&'static str> {
+        (extension == recordings::EXTENSION).then_some(SCENARIOS)
+    }
+
     /// Parses the file and lists its oddities.
-    fn check(&self, file: &[u8], _: &str) -> Result<Vec<Problem>, Problem> {
+    fn check(&self, file: &[u8], extension: &str) -> Result<Vec<Problem>, Problem> {
+        if extension.eq_ignore_ascii_case(recordings::EXTENSION) {
+            return recordings::read(file).map(|_| Vec::new());
+        }
         let (_, text) = decode_text(file)?;
         Document::parse(&text).map(|document| document.warnings())
     }
 
-    /// Describes every line, with only a summary of the map.
-    fn describe(&self, file: &[u8], _: &str) -> Result<String, Problem> {
+    /// Describes every line, with only a summary of the map, or every recording.
+    fn describe(&self, file: &[u8], extension: &str) -> Result<String, Problem> {
+        if extension.eq_ignore_ascii_case(recordings::EXTENSION) {
+            let recordings = recordings::read(file)?;
+            return Ok(recordings.iter().map(describe_recording).collect());
+        }
         let (encoding, text) = decode_text(file)?;
         let document = Document::parse(&text)?;
         let mut lines = vec![format!("encoding: {encoding}"), "top".to_owned()];
@@ -88,19 +121,26 @@ impl Trainer for Kovaaks {
         Ok(lines.join("\n"))
     }
 
-    /// Reads the settings, the profiles and the map, which are all in the file. Its
-    /// name only counts if it has none inside.
+    /// Reads the settings, the profiles and the map, which are all in the file, and the recorded movement next
+    /// to it. The name of the file only counts for that, or if it has none inside.
     fn read(
         &self,
         file: &[u8],
         name: &str,
-        _: FindFile,
+        find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
         let (_, text) = decode_text(file)?;
-        Ok(read::read(&Document::parse(&text)?, name)?)
+        let mut document = Document::parse(&text)?;
+        let lost = settle(&mut document, name, find_file);
+        let (scenario, mut report) = read::read(&document, name)?;
+        if let Some((file, reason)) = lost {
+            report.add(&[file], None, &[reason]);
+        }
+        Ok((scenario, report))
     }
 
-    /// Plays a scenario in which walls turn a bot around after they have stopped it.
+    /// Plays a scenario in which walls turn a bot around after they have stopped it, unless it repeats recorded
+    /// movement.
     fn play<'a>(
         &'a self,
         file: &'a [u8],
@@ -118,33 +158,57 @@ impl Trainer for Kovaaks {
             }
         };
         Box::pin(async move {
-            let (scenario, _) = self.read(file, name, find_file)?;
+            let (mut scenario, _) = self.read(file, name, find_file)?;
+            let (_, text) = decode_text(file)?;
+            attach(&mut scenario, &Document::parse(&text)?, name, find_file);
             Ok(scene::perform(&scenario, show, manner).await)
         })
     }
 
-    /// Changes the lines of the file.
+    /// Changes the lines of the file. Its recorded movement stays as it is.
     fn edit(
         &self,
         file: &[u8],
-        _: &str,
-        _: FindFile,
+        name: &str,
+        find_file: FindFile,
         order: Order,
     ) -> Result<Draft, Box<dyn Error>> {
         let (_, text) = decode_text(file)?;
-        Ok(editing::edit(&mut Document::parse(&text)?, order)?)
+        let recorded = FileName::new(name, recordings::EXTENSION);
+        let recorded = recorded.and_then(|name| find_file(&name));
+        let part = recorded.map(|content| Part {
+            name: order.name.to_owned(),
+            extension: recordings::EXTENSION,
+            content,
+        });
+        let mut draft = editing::edit(&mut Document::parse(&text)?, order)?;
+        draft.files.parts.extend(part);
+        Ok(draft)
     }
 
-    /// Writes one file with the settings, the profiles and the map. There is nothing to search for.
+    /// Tells whether a bot can repeat its recorded movement.
+    fn can_record(&self, scenario: &Scenario) -> bool {
+        write::bots::can_record(scenario)
+    }
+
+    /// Writes one file with the settings, the profiles and the map, and one with recorded movement if a bot
+    /// repeats some. There is nothing to search for.
     fn write(
         &self,
         scenario: &Scenario,
-        _: Effort,
+        options: Options,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
+        let (document, recordings) = write::write(scenario, options.uses_recordings, report);
+        let has_some = !recordings.is_empty();
+        let part = has_some.then(|| Part {
+            name: scenario.name.value.clone(),
+            extension: recordings::EXTENSION,
+            content: recordings::write(&recordings),
+        });
         Ok(NewScenario {
-            content: write::write(scenario, report).to_string().into_bytes(),
-            parts: Vec::new(),
+            content: document.to_string().into_bytes(),
+            parts: Vec::from_iter(part),
         })
     }
 }
@@ -158,6 +222,13 @@ fn whole_speed(bot: &Bot, pattern: Option<&Pattern>) -> f64 {
     movement
         .speed
         .hypot(flight.map_or(0.0, |flight| flight.up_speed))
+}
+
+/// Describes a recording in one line.
+fn describe_recording(recording: &Recording) -> String {
+    let end = recording.steps.last().map_or(0.0, |step| step.time);
+    let count = recording.steps.len();
+    format!("{}: {count} steps in {end} s\n", recording.name)
 }
 
 /// Describes one line, or returns nothing if it is blank.

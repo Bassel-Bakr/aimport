@@ -20,6 +20,25 @@ pub enum Effort {
     Thorough,
 }
 
+/// What somebody wants of a conversion.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Options {
+    /// How much time it may take.
+    pub effort: Effort,
+    /// Whether bots may repeat recorded movement if nothing else comes as close (docs/porting-followup.md, C-089).
+    pub uses_recordings: bool,
+}
+
+impl From<Effort> for Options {
+    /// Only chooses the time.
+    fn from(effort: Effort) -> Self {
+        Self {
+            effort,
+            ..Self::default()
+        }
+    }
+}
+
 /// A new scenario, and the files that it needs next to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewScenario {

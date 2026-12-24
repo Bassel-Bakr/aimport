@@ -1,7 +1,6 @@
 //! Times the conversion of all scenarios below some folders on one thread.
 use contracts::Effort;
 use contracts::trainer::FileName;
-use convert::convert;
 use convert::find;
 use std::{
     fs,
@@ -61,14 +60,16 @@ fn main() {
         from.check(c, "sce").unwrap();
     }
     println!("check {:.2?}", start.elapsed());
-    let _ = (convert as *const () as usize, effort);
+    let _ = effort;
     let mut rows = Vec::new();
     for (c, p) in contents.iter().zip(&paths) {
         let t0 = Instant::now();
         let (scenario, mut report) = from.read(c, "File", &nothing).unwrap();
         let t1 = Instant::now();
         let entries = report.entries.len();
-        let new = to.write(&scenario, Effort::Quick, &mut report).unwrap();
+        let new = to
+            .write(&scenario, Effort::Quick.into(), &mut report)
+            .unwrap();
         let t2 = Instant::now();
         rows.push((
             [t1 - t0, t2 - t1].map(|t| t.as_secs_f64() * 1e3),

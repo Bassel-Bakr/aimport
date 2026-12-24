@@ -63,6 +63,20 @@ impl Own {
         self.until = self.rests + draw(time_of(&swing, is_back), dice);
     }
 
+    /// Takes a direction or none, whatever its own times are, until something else ends that.
+    pub fn hold(&mut self, half: Option<Half>, now: f64) {
+        self.swing.get_or_insert_default();
+        self.is_back = half == Some(Half::Back);
+        self.rests = half.map_or(f64::INFINITY, |_| now);
+        self.until = f64::INFINITY;
+    }
+
+    /// Moves by its own times again, and turns around for that.
+    pub fn release(&mut self, now: f64) {
+        self.rests = now;
+        self.until = now;
+    }
+
     /// Goes with another movement, whose first half comes with one of its own halves.
     pub fn join(&mut self, other: &Self, half: Half) {
         self.is_back = other.is_back != (half == Half::Back);

@@ -3882,9 +3882,17 @@ Any other second weapon that hurts or pushes is still lost, and in the report. O
 one, for weapons that the player would have to choose first.
 
 **Recorded movement** [read in the code]. The recordings are in a `.bin` next to the scenario, and all nine installed scenarios
-that use one have it (`kovaaks-decompiled.md` §10). They are not converted yet, and the bots keep their own times:
+that use one have it (`kovaaks-decompiled.md` §10).
 - `stop strafe` (Plaza Palace Easy, Easy Bot 3, Easy Bot 5 Only and copies, 6 scenarios): the bot stands still while the profile
-  lasts. That can be converted as a movement profile without directions.
+  lasts. A recording that never presses a direction becomes a movement profile without directions, which lasts as long as
+  before. This only holds with `OverrideMovement` and the mode `Input`, and if the recording lasts as long as the profile or
+  starts again. It presses the second ability at its start, which these bots do not have. If a bot with such a profile has
+  an ability, the recording counts as one of the others. Without the `.bin`, the report says that the recording is missing.
+
+  Aimbeast's own code does stop such a bot **[run in the interpreter]**: Palace 3 of Plaza Palace Easy stands still for 0.2 s after
+  each of its long strafes, 13.7% of 40 s. The times of KovaaKs give 13.3%. Until 2026-12-24, it went ahead or back meanwhile.
+
+The others are not converted yet, and the bots keep their own times:
 - `What the!` (AAAA TrackStop) and `AvasiveStrafes` (both Revolving Avasive Easier): 17 and 18 seconds of keys. A recording of
   Aimbeast with 7 entries always plays the same 5 steps, and a bot can have 10 movement profiles in order. So about 50
   steps could be repeated exactly [read in the code, not tried].
@@ -3913,17 +3921,22 @@ one in KovaaKs (`ParticleProjectileTrail`, or `ProjectileTrail` in older files).
 Aimbeast before. Rockets become balls, because the only shape in Aimbeast's files is `BALL`. From Aimbeast to KovaaKs,
 projectiles have no trail, because the names of the trails in KovaaKs are not known.
 
-## C-089: Recorded movement of Aimbeast in KovaaKs (planned, not built)
+## C-089: Recorded movement of Aimbeast in KovaaKs
 
 **Aimbeast [read in the code]** (C-069). A bot plays 5 steps from a random place of its recording, then 5 from another
 one, and so on. A step is a direction and how long it lasts.
 
+**Only if the user wants it.** Recordings are the last resort. A setting that both games have comes first, then random movement that
+comes close, and recordings only if neither is enough. So a conversion has the random movement of C-069, one file, and bots that turn
+around at walls, unless the option "Use recordings" is on (`--recordings` in the program). The report of a bot that the option brings
+closer says so. All of the following is about conversions with this option.
+
 **KovaaKs [read in the code]** (`kovaaks-decompiled.md` §10). A recording always starts at its first step. But a bot can
 have several movement profiles, each with a recording of its own, and changes between them at random.
 
-**Conversion.** Each place where Aimbeast can start becomes a piece: the 5 steps from there, as a recording in the `.bin` next to
-the `.sce`, and a movement profile of its own that lasts just as long. When a piece is over, the bot takes any of them again, with
-the same chance for each. That is what Aimbeast does, so nothing about the choice is lost.
+**Conversion.** The 5 steps from a place where Aimbeast can start are a part. One or more parts in a row become a piece: a recording in
+the `.bin` next to the `.sce`, and a movement profile of its own that lasts just as long. When a piece is over, the bot takes any of
+them again, with the same chance for each. With one part in each piece, that is exactly what Aimbeast does.
 
 | Setting | Value |
 |---|---|
@@ -3933,18 +3946,60 @@ the same chance for each. That is what Aimbeast does, so nothing about the choic
 | `LoopUponCompletion` | false; the last direction is held a little longer than the profile lasts, so that no gap can show |
 | `RandomizeDodgeProfiles`, `RepeatDodgeProfileEntries` | true, so that each choice is free of those before |
 
-The known recordings have 108 to 617 such places, with pieces of 0.25 to 7 seconds. The code has no limit for the number of
+The known recordings have 108 to 617 such places, with parts of 0.25 to 7 seconds. The code has no limit for the number of
 profiles where it loads and chooses them [read in the code], and AimPort sets none either. No installed scenario has more than
 24 for a bot, so what else in the game happens with so many is not known.
 
 **Several recordings.** Aimbeast changes between them after a fixed time and starts a new part then. A piece is then what the bot
-does until that change, or during one round of all recordings if they come in order. There is one for each place where its first
-part can start, and the parts after it are chosen at random when the scenario is converted. The choice depends on nothing but
+does until that change, or during one round of all recordings if they come in order. The parts after the first one
+are chosen at random when the scenario is converted. The choice depends on nothing but
 the files of the scenario, so it always becomes the same one. The weight of a piece keeps the share of time of its recording.
+
+**Bots that fly up and down.** Going up and down in turns never asks whether a recording plays (`FUN_1411c98e0`), so these bots
+keep doing it [read in the code]. But each change to another profile turns them around and starts the time up or down anew (C-023).
+With pieces of a few seconds, that would happen far too often. So a piece of such a bot goes on with further parts, chosen like
+those after a change, until it lasts at least 10 times the mean time up or down. The bots of PASU TRACK EVO and SUMO AIR TS need this.
+
+**Number of pieces.** The places are shuffled and dealt out like cards, over all parts of all pieces. There are as many pieces as it
+takes until each place was used, so no part of a recording is missing, and all are used about equally often. Only the recordings
+decide that number, and AimPort has no limit for it. A bot with one recording that does not fly has one piece for each place. The
+pieces of a flying bot are long and use many places each, so it has fewer: 63 or 96 in PASU TRACK EVO, and 51 in SUMO AIR TS.
+
+**Bots that keep a distance.** A recording ignores the distance of its profile, so such a bot could leave it and not come back until
+the next piece. These bots keep the random movement of C-069 for now: CLOSE LONG STRAFES - S 15S and GROUND PLAZA.
+In Aimbeast, such a bot does not move from one end of its distance to the other (C-038). It goes on with its recording, and only at
+an end, the next step gets the direction back into the distance (`AdjustMovementTDS`, `porting-open-questions.md`) [read in the code].
+
+**When recordings are closer [simulated, 2026-12-24].** 35 scenarios of the Steam Workshop with recorded movement were played for 4
+runs of a minute: how many degrees their bots move to the sides in a second, and how far around their middle, as the player sees
+it. With recordings, 14 of them are closer to the original, such as HELL TRACK 180 (8% off instead of 36%), SUMO AIR TS (5% instead of
+27%) and HIGH GROUND TRACKING CLOSE (7% instead of 36%). In 21, random movement is closer, such as Q AIM POPCORN ARENA (1% instead of
+53%). The bots mostly move too wide there, probably because a recording does not turn around at walls [inferred]. So the option is
+off at first, and its text says that it is not closer in every scenario. The test `recordings_come_closer` keeps 9 of the 14.
+
+**Tapes with corrections (planned, not built).** A plain recording of such a bot leads it away from the player, because it slides
+outwards while it circles: in CLOSE LONG STRAFES, its middle distance is 720 cm instead of 500 cm. So the bot is first played in
+the simulation, on an empty floor, with its recording and its distance. The keys ahead and back that it presses there to keep the
+distance become a part of its recording. A normal profile that moves at random and keeps the distance comes in between for a short
+time, because small errors add up. All parts come in a random order, as in a fixed one players could learn each run.
+
+A search decides for each bot how much of its time is recorded, from none to all, and how long the normal profile lasts each time. It
+compares how the player sees the bot, and its distance, with Aimbeast's bot in the simulation. Measured in 12 runs of 60 s
+for CLOSE LONG STRAFES [simulated, not seen in the game]:
+
+| | Turns each second | Width | Speed | Middle distance | Longest 5% of the strafes |
+|---|---|---|---|---|---|
+| Aimbeast | 0.61 | 209° | 83°/s | 500 cm | 3.5 s |
+| Random movement, as without the option | 0.70 | 86° | 81°/s | 502 cm | 2.0 s |
+| 90% recorded, normal profile for 0.5 s | 0.66 | 185° | 83°/s | 499 cm | 3.3 s |
+
+In GROUND PLAZA, recordings do worse than the random movement: the inner bots get up to 230 cm too close, and an outer one 140 cm
+too far away. Probably, the bots push each other there [inferred], which no recording can answer. So these bots may keep the random
+movement.
 
 **Limits, for the report.**
 - The bot does not turn around at walls while a recording plays, as Aimbeast's bot does (`CheckWallDistance`).
-- With several recordings, what follows on the first part of a piece is always the same.
+- If a piece has several parts, what follows on its first one is always the same.
 - The scenario has two files, and a player needs both in the same folder.
 
 **Not needed for it.** `AbsolutePosition` can carry any movement, also leaps and changing speeds, but it is the same in every

@@ -4389,7 +4389,7 @@ fn waiting_and_slowing_come_back() {
     let same = Kovaaks.read(text.as_bytes(), "File", &find_nothing);
     let same = same.expect("the file is valid").0;
     for (scenario, factor) in [(same, "0.85"), (read_back(&text), "0.5")] {
-        let new = Kovaaks.write(&scenario, Effort::Quick, &mut Report::default());
+        let new = Kovaaks.write(&scenario, Effort::Quick.into(), &mut Report::default());
         let content = new.expect("the scenario can be written").content;
         let content = String::from_utf8(content).expect("the new file is UTF-8");
         for setting in [

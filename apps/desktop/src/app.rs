@@ -169,6 +169,7 @@ impl App {
             content: &file.content,
             find: &|wanted| library.find(wanted),
             installed: &|game, wanted| self.library(game).find(wanted),
+            uses_recordings: desk::uses_recordings(|name| request.number(name)),
         })
     }
 

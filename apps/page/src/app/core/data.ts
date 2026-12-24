@@ -217,6 +217,8 @@ export interface Pair {
   scenes: [Scene, Scene];
   /** The report of the conversion. */
   report: string;
+  /** Whether recordings bring the conversion closer. */
+  can_record: boolean;
   /** What can be changed, if it is a copy. */
   sheet?: Sheet;
 }
