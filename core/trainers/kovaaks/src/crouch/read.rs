@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::read::profiles::turns;
+use crate::common::turns::turns;
 use contracts::model::profiles::{Character, Crouching, Held, Hitbox, Movement, Range, Swing};
 use support::settings::Settings;
 

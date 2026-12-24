@@ -11,6 +11,7 @@ use crate::common::ability;
 use crate::common::ability::{ROUNDING, SHORTEST_TRY, tries_after};
 use crate::common::fuse::AT_ONCE;
 use crate::common::rise::Rise;
+use crate::common::turns::turns;
 use crate::crouch::read as crouching;
 use crate::dash::{drifts, read as dashes, sprints};
 use crate::file::format::{Line, Section};
@@ -1323,16 +1324,6 @@ fn jumps(profile: &Settings) -> Option<Jumps> {
     (chance > 0.0).then(|| Jumps {
         interval: profile.range("MinJumpTime", "MaxJumpTime"),
         held: Held::ByChance(chance),
-    })
-}
-
-/// Reads the times of a bot that holds its keys for jumping and crouching in turns.
-pub(crate) fn turns(profile: &Settings) -> Option<Swing> {
-    let time = profile.range("ToggleUpDownMinTime", "ToggleUpDownMaxTime");
-    profile.flag("AlterateJumpCrouchInput").then(|| Swing {
-        there: time,
-        back: time,
-        pause: profile.range("UpDownSwapPauseMinTime", "UpDownSwapPauseMaxTime"),
     })
 }
 

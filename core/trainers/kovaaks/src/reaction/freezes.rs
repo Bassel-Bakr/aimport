@@ -3,10 +3,10 @@
 //! C-031 and C-049). The bot tries it like its other abilities (see [`super::abilities`]).
 
 use crate::common::ability::SHORTEST_TRY;
+use crate::common::tries::{Timing, Tries};
 use crate::file::sections::{Sections, show};
 use crate::file::templates::DASH;
 use crate::file::text::format_number;
-use crate::write::abilities::{Timing, Tries};
 use contracts::model::profiles::{Bot, Freeze};
 use contracts::report::Report;
 

@@ -6,10 +6,11 @@
 //! (docs/porting-followup.md, C-046).
 
 use crate::common::ability::SHORTEST_TRY;
+use crate::common::heading::{is_along, is_side};
+use crate::common::tries::{Timing, Tries};
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DASH;
 use crate::file::text::format_number;
-use crate::write::abilities::{Timing, Tries};
 use contracts::model::profiles::{Bot, Dash, Heading, Pattern};
 use contracts::report::Report;
 
@@ -68,16 +69,6 @@ pub(crate) fn write(
     let reasons = Vec::from_iter(losses(&dash.value, bot));
     report.add_value(dash, Some(show(&DASH, &name)), &reasons);
     Some(name)
-}
-
-/// Tells whether a dash always leads to the same side.
-pub(crate) fn is_side(heading: Heading) -> bool {
-    matches!(heading, Heading::Left | Heading::Right)
-}
-
-/// Tells whether a dash follows the keys of the bot and not its view.
-pub(crate) fn is_along(heading: Heading) -> bool {
-    heading == Heading::Moving || is_side(heading)
 }
 
 /// Returns the settings of the ability without its charge, for a bot with this speed. After a dash

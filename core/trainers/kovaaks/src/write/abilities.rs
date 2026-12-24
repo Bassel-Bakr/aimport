@@ -6,12 +6,13 @@
 //! keeps its mean time (docs/porting-followup.md, C-031 and C-049).
 
 use crate::common::ability::SHORTEST_TRY;
+use crate::common::tries::{Timing, Tries};
 use crate::dash::write as dashes;
 use crate::file::sections::{Pair, Sections};
 use crate::file::text::format_number;
 use crate::flight::write as boosts;
 use crate::reaction::freezes;
-use contracts::model::profiles::{Bot, Range};
+use contracts::model::profiles::Bot;
 use contracts::report::Report;
 
 /// Time in seconds between two tries of a bot, as most files have it.
@@ -30,36 +31,6 @@ pub(crate) struct Settings {
     pub bot: Vec<Pair>,
     /// Those of its character.
     pub character: Vec<Pair>,
-}
-
-/// How often a bot uses an ability by itself.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Timing {
-    /// Time from one use to the next.
-    pub pause: Range,
-    /// Whether the bot waits that long before its first use, each time that it appears.
-    pub waits: bool,
-}
-
-/// How a bot tries its abilities.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Tries {
-    /// Time between two tries.
-    pub step: f64,
-    /// Mean time that the bot does not want to, once an ability is ready.
-    pub wait: f64,
-}
-
-impl Tries {
-    /// Returns the settings of an ability that the bot uses by itself this often. Its charge is back
-    /// half a step before the try that uses it, so that rounded times do not matter.
-    pub fn charge(&self, timing: Timing) -> Vec<Pair> {
-        let charge = (timing.pause.mean() - self.wait - self.step / 2.0).max(0.0);
-        vec![
-            ("ChargesOnSpawn", format_number(f64::from(!timing.waits))),
-            ("ChargeTimer", format_number(charge)),
-        ]
-    }
 }
 
 /// Writes the abilities of a bot with this name, and returns the other settings for them.
