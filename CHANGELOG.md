@@ -36,6 +36,8 @@ What changed for players and scenario creators in each version of AimPort. The p
   their head can be hit.
 - Anti-Centering: in the conversion, the player got stuck at the start. Now launch pads throw the player back and forth as in
   the original.
+- In the pictures and when you play, a bot that appears just inside a floor no longer jumps to its edge at the start, as in
+  the TSK VSTP scenarios.
 - ZigZag Tracking, TSK 8 Tracking, TSK WHAT THE Tracking and three TSK Box Tracking scenarios: the target ran into a wall and
   left its path.
 - A right click on the pictures no longer opens a menu, and the camera no longer keeps moving after one.

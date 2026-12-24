@@ -23,7 +23,7 @@ use contracts::scenario::profiles::{Bot, Character, Pattern, Range};
 use geometry::space::{Point, bounds};
 use physics::distances::{FRAME, SPREAD, draw};
 use physics::heights::dice::Dice;
-use physics::obstacles::{Obstacles, Outline, Walkable};
+use physics::obstacles::{Capsule, Obstacles, Outline, Walkable};
 use physics::walking::{
     Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, dot, facing, moved,
 };
@@ -367,14 +367,15 @@ impl<'a> Run<'a> {
         Point::new(x, y, self.base + self.climb.height)
     }
 
-    /// Lifts it out of a floor, or lowers it out of a ceiling, if it appears partly in one.
+    /// Lifts it out of a floor, or lowers it out of a ceiling, if it appears in one.
     fn settle(&mut self) {
         let Traveler {
             character,
             obstacles,
             ..
         } = self.traveler;
-        self.base = above_floor(character, self.middle(), obstacles).z - self.climb.height;
+        let place = above_floor(character, self.middle(), obstacles);
+        self.base = place.z + rise(character, place, obstacles) - self.climb.height;
         self.look();
         let [low, high] = self.heights;
         self.base += self.climb.height.clamp(low, high) - self.climb.height;
@@ -604,6 +605,29 @@ pub fn above_floor(character: &Character, point: Point, obstacles: &Obstacles) -
         z: floor.map_or(point.z, |floor| floor + hitbox.height / 2.0),
         ..point
     }
+}
+
+/// Returns how far up a character moves to get out of the solid around its middle, or down if that is less than 0. It
+/// is 0 if the way to a side is shorter, or if the character never moves.
+fn rise(character: &Character, middle: Point, obstacles: &Obstacles) -> f64 {
+    let Character {
+        hitbox, movement, ..
+    } = character;
+    let moves = movement.speed > 0.0 || movement.gravity != 0.0 || movement.flight.is_some();
+    if !moves || !obstacles.contains(middle) {
+        return 0.0;
+    }
+    let ways = obstacles.ways_out(&Capsule {
+        middle,
+        radius: hitbox.radius,
+        half: hitbox.height / 2.0,
+    });
+    let longest = ways
+        .into_iter()
+        .max_by(|one, other| one.dot(*one).total_cmp(&other.dot(*other)));
+    longest
+        .filter(|way| way.z.abs() > way.x.hypot(way.y))
+        .map_or(0.0, |way| way.z)
 }
 
 #[cfg(test)]

@@ -219,6 +219,11 @@ Two more rules are the same in both games:
 A body that appears just below a floor, with its head above it, starts on top of that floor in both pictures, as the
 converter places it. "patTS Voltaic" and "patCircleSwitch" have such bots and players.
 
+A body whose middle appears inside a block gets out of it by the shortest way, like in the engine of both games
+**[inferred]**. If that is up or down, it starts there, and otherwise the walls push it to the side. Until 2026-12-24,
+it always went to the side, so the bot of "TSK - VSTP Soft", which appears 8 cm below the top of a platform, jumped 184 cm
+to its edge. A body that never moves stays inside the block.
+
 The rest comes from the neutral scenario that both readers share: directions and their times, distance, speed and
 acceleration, jumps, jetpacks, dashes, pushes of a bot by itself, stops, other speeds while it crouches, launch pads,
 zones, paths, life times, and where and when the next bot appears.

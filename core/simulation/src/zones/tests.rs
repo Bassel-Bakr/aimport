@@ -23,6 +23,26 @@ fn heads_decide_about_the_floor() {
     }
 }
 
+/// A body whose middle is in a block gets out of it up or down if that is shorter than to a side, unless it never moves.
+#[test]
+fn bodies_leave_blocks_by_the_shortest_way() {
+    let map = map(&[]);
+    let obstacles = Obstacles::of(&map);
+    let found = |speed: f64, x: f64, z: f64| {
+        let mut character = runner().character;
+        character.hitbox.radius = 4.0;
+        character.hitbox.height = 8.0;
+        character.movement.speed = speed;
+        character.movement.gravity = 0.0;
+        rise(&character, Point::new(x, 0.0, z), &obstacles)
+    };
+    assert_eq!(found(1000.0, 0.0, -4.0), 8.0);
+    assert_eq!(found(1000.0, 0.0, -96.0), -8.0);
+    assert_eq!(found(1000.0, 9_999.0, -50.0), 0.0);
+    assert_eq!(found(1000.0, 0.0, 1.0), 0.0);
+    assert_eq!(found(0.0, 0.0, -4.0), 0.0);
+}
+
 /// Plays a bot in a map.
 fn play(bot: &Bot, map: &Map) -> Fate {
     Fate::of_bot("Bot", bot, map, &Obstacles::of(&map)).expect("there are zones")
