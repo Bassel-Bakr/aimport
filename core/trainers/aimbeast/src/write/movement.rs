@@ -223,8 +223,29 @@ pub(crate) fn new_distance(
     let main = longest_used(bot, patterns.iter().copied())?;
     let speed = only_speed(&patterns, bot, life, &mut Vec::new());
     let movement = &bot.character.movement;
-    let judge = || Judge::all(name, bot, &[&main.value], room?).pop();
-    NewDistance::new(&main.value, movement, speed, start, effort, judge)
+    let pattern = Pattern {
+        distance: main
+            .value
+            .distance
+            .and_then(|it| shared_distance(bot, &patterns, it)),
+        ..main.value.clone()
+    };
+    let judge = || Judge::all(name, bot, &[&pattern], room?).pop();
+    NewDistance::new(&pattern, movement, speed, start, effort, judge)
+}
+
+/// Returns the mean of the distances that a bot keeps with its patterns, by how long it uses them. Only those count that
+/// share a part with the main one, because a mean of others would fit none of them.
+fn shared_distance(bot: &Bot, patterns: &[&Sourced<Pattern>], main: Range) -> Option<Range> {
+    let patterns = patterns.iter().map(|pattern| &pattern.value);
+    let kept = patterns.filter_map(|it| it.distance.map(|distance| (distance, bot.share(it))));
+    let near = kept.filter(|(it, _)| it.min <= main.max && it.max >= main.min);
+    let near: Vec<_> = near.collect();
+    let mean = |end: fn(&Range) -> f64| {
+        let ends = near.iter().map(|(distance, share)| (end(distance), *share));
+        weighted_mean(&ends.collect::<Vec<_>>())
+    };
+    Some(Range::new(mean(|it| it.min)?, mean(|it| it.max)?))
 }
 
 /// Returns how a bot in its room turns around at walls that keeps this distance, if it keeps one.

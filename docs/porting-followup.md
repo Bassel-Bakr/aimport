@@ -1889,6 +1889,13 @@ searches, also with a far end that is 5, 15 or 30% nearer, are played in the roo
 is in the way, the settings of the first search differ by 1 to 6% in the room, and by 44 to 60% where one is. So the limit
 of 8% is not critical. Without it, six scenarios such as "Smoothsphere" got worse by chance.
 
+**Several distances.** Each movement profile of KovaaKs has a distance of its own, but an Aimbeast bot has one for all of them.
+It gets the mean of both ends, by how long the bot uses each profile. Only profiles whose distance overlaps with that of the
+one in use most count, because a mean of 5 m and 30 m would fit neither of them. Until 2026-12-24, the bot took the distance of the
+profile in use most. Of 40 scenarios that this changes, 20 are closer now and 2 are farther off. With the mean of all profiles, 23 were closer, but 12
+farther off. The near end is 13% off on average instead of 18%, the middle 12% instead of 16%, and the far end 9% instead of 6%.
+The pauses still come from the profile in use most.
+
 **Back to KovaaKs.** The neutral scenario says that a bot moves from end to end (`Pattern::crossing`), with its own times
 until it has left its distance once, and the chance and time of its pauses. A KovaaKs bot cannot do that. It turns around
 by its times, and rests at an end until they are over. Until 0.1.0-beta.2, its time was the way between the ends divided by
@@ -1900,9 +1907,8 @@ the speed ahead and back was more than 25% off in 11 and is in 9 now, and the ti
 movement (C-089) does not go from end to end, and is not searched.
 
 **Open.** The player stands still here. A bot that floats has its friction and control in the air here, but one that jumps moves as
-on the ground: the targets of VT Popcorn Intermediate S5 are up to 6 m away from the distance of the original. A bot with several movement profiles has one
-distance, which fits the profile that it uses most, and only that one gets the pauses. Nothing of it was tried in
-the game.
+on the ground: the targets of VT Popcorn Intermediate S5 are up to 6 m away from the distance of the original. A bot whose movement
+profiles have distances far apart only keeps that of the profile in use most. Nothing of it was tried in the game.
 
 The conversion of 1,539 workshop scenarios takes 5.1 s instead of 4.3 s.
 
@@ -4095,7 +4101,7 @@ way, and that distance, speed and changes of direction are the hardest to copy. 
 |---|---|---|---|
 | Outside of the distance | moves back evenly, while its own times go on | moves back, and then on to the other end, whatever its times are | searches for other ends and pauses, or for other ends and times on the way back (C-038) |
 | The same without times ahead and back | moves back evenly, then stops | moves back in short pushes, then stops | keeps both ends |
-| Distances of movement profiles | each has its own | one for all | takes that of the profile in use most |
+| Distances of movement profiles | each has its own | one for all | takes the mean of those that overlap with the one in use most (C-038) |
 | Walls before an end | the bot rests there until its time is over | the same, but it only turns around behind the end | chooses ends before the wall (C-038) |
 | Speeds ahead, back and to the sides | one each (C-008) | one for all | the mean of those in use (C-085) |
 | Acceleration and friction | those of the engine | the same | copies them, on the ground |

@@ -783,6 +783,33 @@ fn distances_are_converted() {
     }
 }
 
+/// A bot with two profiles gets the mean of their distances by how often it uses them, if these overlap.
+/// Otherwise, it keeps that of the profile in use most.
+#[test]
+fn overlapping_distances_are_joined() {
+    let settings = "DodgeProfileNames=Dodge;Other\nDodgeProfileWeights=3;1";
+    let bot = PROFILES.replace("DodgeProfileNames=Dodge", settings);
+    for (most, other, [min, max]) in [
+        ([1000, 2000], [1400, 2200], [1100.0, 2050.0]),
+        ([1000, 2000], [2000, 2400], [1250.0, 2100.0]),
+        ([1500, 1500], [1100, 1900], [1400.0, 1600.0]),
+        ([1000, 2000], [3000, 4000], [1000.0, 2000.0]),
+    ] {
+        let band =
+            |[min, max]: [u32; 2]| format!("MinTargetDistance={min}\nMaxTargetDistance={max}");
+        let sections = with(&bot, "Dodge", &band(most));
+        let other = format!("[Dodge Profile]\nName=Other\n{}\n", band(other));
+        let files = convert_start(&format!("{sections}{other}"), 1500);
+        let expected = [
+            ("DistanceFromPlayerMin", float(min)),
+            ("DistanceFromPlayerMax", float(max)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        let reason = "distance and turns at walls are the same for all";
+        files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+    }
+}
+
 /// A bot that rests at the ends of its distance gets other ends and pauses before it turns around, if a
 /// search is allowed. A single distance needs none.
 #[test]
