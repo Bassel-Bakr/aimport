@@ -4,14 +4,15 @@
 #[cfg(test)]
 mod tests;
 
+use crate::file::format::Container;
 use crate::file::format::Record;
 use crate::file::format::SaveObject;
 use crate::file::format::Value;
 use crate::file::presets::Preset;
 use crate::file::schema::Class;
-use crate::parse;
 use contracts::model::Sourced;
 use contracts::model::profiles::Range;
+use contracts::problem::Problem;
 use contracts::report::Report;
 use contracts::trainer::FileName;
 use contracts::trainer::FindFile;
@@ -190,4 +191,9 @@ impl Profile {
             caveats,
         }
     }
+}
+
+/// Reads the bytes of a file, which must be of the given class.
+pub(crate) fn parse(file: &[u8], class: &Class) -> Result<SaveObject, Problem> {
+    SaveObject::decode(&Container::read(file)?.payload, class)
 }

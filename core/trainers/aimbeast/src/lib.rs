@@ -26,9 +26,8 @@ pub(crate) mod write;
 pub(crate) mod zone;
 
 use crate::editing::edit;
-use crate::file::format::Container;
+use crate::file::files::parse;
 use crate::file::format::FString;
-use crate::file::format::SaveObject;
 use crate::file::format::StructArray;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
@@ -227,11 +226,6 @@ fn find_class(extension: &str) -> Result<&'static Class, Problem> {
         let message = format!("Aimbeast has no .{extension} files");
         Problem::new(Location::FileOffset(0), message)
     })
-}
-
-/// Reads the bytes of a file, which must be of the given class.
-pub(crate) fn parse(file: &[u8], class: &Class) -> Result<SaveObject, Problem> {
-    SaveObject::decode(&Container::read(file)?.payload, class)
 }
 
 /// Adds the description of one property to `lines`.
