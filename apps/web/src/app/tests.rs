@@ -5,8 +5,11 @@ use serde_json::Value;
 
 /// A scenario with a bot in front of the player.
 const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nMapName=m.json\n\
-    [Bot Profile]\nName=a\nCharacterProfile=body\n[Character Profile]\nName=Me\nMaxHealth=1\n\
-    [Character Profile]\nName=body\nMaxHealth=5\nMainBBRadius=30\nMainBBHeight=60\n\
+    [Bot Profile]\nName=a\nCharacterProfile=body\nDodgeProfileNames=d\nDodgeProfileWeights=1.0\n\
+    [Dodge Profile]\nName=d\nToggleLeftRight=true\nMinLRTimeChange=0.3\nMaxLRTimeChange=0.9\n\
+    [Character Profile]\nName=Me\nMaxHealth=1\n\
+    [Character Profile]\nName=body\nMaxHealth=5\nMainBBRadius=30\nMainBBHeight=60\nMaxSpeed=500\n\
+    Acceleration=9000\n\
     [Map Data]\n{\"version\":\"1.0.0\",\"objects\":[\
     {\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"0.0, 0.0, 200.0\",\
     \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"1.0, 1.0, 1.0\",\
@@ -67,6 +70,22 @@ fn scenarios_are_shown_alone() {
         assert_eq!(pair["games"][1], "Aimbeast");
         assert_eq!(pair["report"], "");
     }
+}
+
+/// Movement can be looked at first, and is downloaded with all its files.
+#[test]
+fn movement_is_downloaded() {
+    let mut app = app();
+    let about = "id=0&from=0&to=2&slot=0";
+    let preview = ask(&mut app, &format!("/api/movement?{about}&game=1"));
+    assert_eq!(preview["files"][0], "Old 0-2 s bot 1.tds", "{preview}");
+    let (line, _) = fetch(&mut app, &format!("/api/export?{about}&game=1"));
+    assert_eq!(line["folder"], "common/Aimbeast/Aimbeast/Trainer/Bots/TDS");
+    let (line, _) = fetch(&mut app, &format!("/api/export?{about}&game=0"));
+    assert_eq!(
+        (&line["name"], &line["count"]),
+        (&"Movement.zip".into(), &2.into())
+    );
 }
 
 /// Several files are packed with their folders, and a single one stays as it is.

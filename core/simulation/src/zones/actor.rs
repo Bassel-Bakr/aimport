@@ -11,6 +11,7 @@ use contracts::scenario::map::{GRAVITY, Map, Path};
 use contracts::scenario::profiles::{
     Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Swing,
 };
+use contracts::scene::Press;
 use geometry::space::Point;
 use physics::distances::crossing::{Crossing, Sweep};
 use physics::distances::{self, FRAME, SPREAD, Way, draw};
@@ -337,6 +338,24 @@ impl<'a, R: Rule> Actor<'a, R> {
         let stands = self.run.climb.stands;
         let drop = if stands { half * (wide - tall) } else { 0.0 };
         (self.middle() - Point::new(0.0, 0.0, drop), self.size)
+    }
+
+    /// Returns what it presses now. One that follows a path or flies at the player has no keys.
+    pub fn press(&self, now: f64) -> Option<Press> {
+        let has_keys = self.role.path.is_none() && self.role.bot.approach.is_none();
+        let Run {
+            sides,
+            ahead,
+            climb,
+            ..
+        } = &self.run;
+        let [jumps, sinks] = climb.holds(&self.movement, now);
+        has_keys.then(|| Press {
+            sideways: sides.half(now),
+            forward: ahead.half(now),
+            jumps,
+            crouches: sinks || self.stoop.is_down,
+        })
     }
 
     /// Returns the health that it has left.

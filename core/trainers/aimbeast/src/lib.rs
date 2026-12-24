@@ -32,12 +32,14 @@ use crate::editing::edit;
 use crate::file::files::parse;
 use crate::file::format::{FString, StructArray, Tag, TagValue, Value};
 use crate::file::schema::{CLASSES, Class, SCENARIO};
+use crate::movement::takes;
 use crate::write::bots::searches;
 use contracts::draft::{Draft, Order};
 use contracts::problem::{Location, Problem};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scene::Show;
+use contracts::take::{Saved, Take};
 use contracts::trainer::{FindFile, Playing, Search, Trainer};
 use contracts::{Effort, NewScenario, Options};
 
@@ -172,6 +174,11 @@ impl Trainer for Aimbeast {
         order: Order,
     ) -> Result<Draft, Box<dyn Error>> {
         edit(parse(file, &SCENARIO)?, name, find_file, order)
+    }
+
+    /// Saves a recording, which a bot names as its movement profile.
+    fn save(&self, take: &Take) -> Result<Saved, Box<dyn Error>> {
+        takes::save(take)
     }
 
     /// Returns the searches for settings of jetpacks.

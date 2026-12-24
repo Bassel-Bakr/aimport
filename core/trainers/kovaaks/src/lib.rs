@@ -28,12 +28,14 @@ use crate::file::format::{Document, Line, Map, decode_text};
 use crate::file::recordings;
 use crate::file::recordings::Recording;
 use crate::movement::recordings::{attach, settle};
+use crate::movement::takes;
 use contracts::draft::{Draft, Order};
 use contracts::problem::Problem;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scene::Show;
+use contracts::take::{Saved, Take};
 use contracts::trainer::{FileName, FindFile, Playing, Search, Trainer};
 use contracts::{Effort, NewScenario, Options, Part};
 use physics::walls::Turning;
@@ -85,9 +87,14 @@ impl Trainer for Kovaaks {
         Some("common/FPSAimTrainer/FPSAimTrainer/Saved/SaveGames")
     }
 
-    /// Returns the folder of the scenarios for recordings.
+    /// Returns the folder of the scenarios for their recordings, and those of the player for saved movement.
     fn folder_of(&self, extension: &str) -> Option<&'static str> {
-        (extension == recordings::EXTENSION).then_some(SCENARIOS)
+        match extension {
+            recordings::EXTENSION => Some(SCENARIOS),
+            takes::RECORDING => Some("Playbacks"),
+            takes::PROFILE => Some("Dodge"),
+            _ => None,
+        }
     }
 
     /// Parses the file and lists its oddities.
@@ -185,6 +192,11 @@ impl Trainer for Kovaaks {
         let mut draft = editing::edit(&mut Document::parse(&text)?, order)?;
         draft.files.parts.extend(part);
         Ok(draft)
+    }
+
+    /// Saves a recording, and a movement profile that plays it.
+    fn save(&self, take: &Take) -> Result<Saved, Box<dyn Error>> {
+        Ok(takes::save(take))
     }
 
     /// Tells whether a bot can repeat its recorded movement.

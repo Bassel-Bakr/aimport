@@ -9,7 +9,7 @@ use contracts::scenario::profiles::{Half, Pattern, Range, Recording, Step, Swing
 pub(crate) const RECORDED: &str = "the game plays short parts of the recorded movement in a random order, so it becomes a random one with similar times";
 
 /// Number of steps that the game plays in a row from a random place.
-const RUN: usize = 5;
+pub(crate) const RUN: usize = 5;
 
 /// Reads a movement profile that repeats what a person did, and how long each direction lasts in it, unless
 /// that is no usable time.

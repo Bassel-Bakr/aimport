@@ -45,11 +45,14 @@ const KEY: usize = 8;
 /// Bytes of a key that also has the number of its slot.
 const SLOT: usize = 12;
 
-/// Bytes of the place, the view and the speed in a step.
-const PLACE: usize = 36;
-
 /// Way of moving of somebody on the ground.
 const ON_GROUND: u8 = 1;
+
+/// Way of moving of somebody in the air.
+const IN_AIR: u8 = 3;
+
+/// Lowest speed up or down in cm/s of somebody in the air.
+const RISING: f32 = 1.0;
 
 /// What somebody did for a while.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,6 +78,10 @@ pub(crate) struct Step {
     pub(crate) crouches: bool,
     /// Whether the key for an ability is held or pressed. New files never have that.
     pub(crate) acts: bool,
+    /// Where the middle of the body is in the map.
+    pub(crate) place: [f32; 3],
+    /// How fast it moves there.
+    pub(crate) speed: [f32; 3],
 }
 
 /// Reads all recordings of a file. The compressed part has the same ones again, so only its frame is checked.
@@ -110,7 +117,7 @@ fn recording(reader: &mut Reader) -> Result<Recording, Problem> {
     })
 }
 
-/// Reads a step, without its view, its place and the keys for weapons.
+/// Reads a step, without its view and the keys for weapons.
 fn step(reader: &mut Reader) -> Result<Step, Problem> {
     let time = reader.float()?;
     reader.take(2 * size_of::<f32>())?;
@@ -124,7 +131,9 @@ fn step(reader: &mut Reader) -> Result<Step, Problem> {
         .as_chunks::<SLOT>();
     let acts = abilities.iter().any(|slot| slot[..KEY] != [0; KEY]);
     let [jumps, crouches] = [reader.key()?, reader.key()?];
-    reader.take(KEYS - 2 * KEY + PLACE + size_of::<u8>())?;
+    reader.take(KEYS - 2 * KEY)?;
+    let [place, _, speed] = [reader.floats()?, reader.floats()?, reader.floats()?];
+    reader.take(size_of::<u8>())?;
     Ok(Step {
         time,
         forward,
@@ -132,6 +141,8 @@ fn step(reader: &mut Reader) -> Result<Step, Problem> {
         jumps,
         crouches,
         acts,
+        place,
+        speed,
     })
 }
 
@@ -145,16 +156,28 @@ fn skip_packed(reader: &mut Reader) -> Result<(), Problem> {
     reader.take(packed).map(|_| ())
 }
 
+/// Reads a file that has a single recording, like those of the player.
+#[cfg(test)]
+pub(crate) fn read_one(file: &[u8]) -> Result<Recording, Problem> {
+    recording(&mut Reader { file, at: 0 })
+}
+
+/// Writes a file with a single recording, like those of the player.
+pub(crate) fn write_one(recording: &Recording) -> Vec<u8> {
+    let mut file = RECORDING.to_le_bytes().to_vec();
+    file.extend(VERSION.to_le_bytes());
+    file.extend(text(&recording.name));
+    file.extend(length(recording.steps.len()));
+    file.extend(recording.steps.iter().flat_map(step_bytes));
+    file
+}
+
 /// Writes a file with recordings.
 pub(crate) fn write(recordings: &[Recording]) -> Vec<u8> {
     let mut plain = length(recordings.len()).to_vec();
     for recording in recordings {
         plain.extend(text(&recording.name));
-        plain.extend(RECORDING.to_le_bytes());
-        plain.extend(VERSION.to_le_bytes());
-        plain.extend(text(&recording.name));
-        plain.extend(length(recording.steps.len()));
-        plain.extend(recording.steps.iter().flat_map(step_bytes));
+        plain.extend(write_one(recording));
     }
     let mut file = START.to_le_bytes().to_vec();
     file.extend(&plain);
@@ -176,8 +199,10 @@ fn step_bytes(step: &Step) -> Vec<u8> {
     let keys = [step.jumps, step.crouches, false, false];
     let keys = keys.map(|is_held| [i32::from(is_held), 0].map(i32::to_le_bytes).concat());
     bytes.extend(keys.concat());
-    bytes.extend([0; PLACE]);
-    bytes.push(ON_GROUND);
+    let places = [step.place, [0.0; 3], step.speed].concat();
+    bytes.extend(places.into_iter().flat_map(f32::to_le_bytes));
+    let rises = step.speed[2].abs() >= RISING;
+    bytes.push(if rises { IN_AIR } else { ON_GROUND });
     bytes
 }
 
@@ -268,6 +293,11 @@ impl<'a> Reader<'a> {
     /// Reads a number with a fraction.
     fn float(&mut self) -> Result<f32, Problem> {
         self.array().map(f32::from_le_bytes)
+    }
+
+    /// Reads the three numbers of a place, a view or a speed.
+    fn floats(&mut self) -> Result<[f32; 3], Problem> {
+        Ok([self.float()?, self.float()?, self.float()?])
     }
 
     /// Reads a large number.

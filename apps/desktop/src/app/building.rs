@@ -6,7 +6,8 @@ use std::sync::{Arc, PoisonError};
 use super::App;
 use super::catalog::Found;
 use super::server::Request;
-use desk::{Fresh, Plan};
+use contracts::trainer::Trainer;
+use desk::{Fresh, Movement, Plan, Stretch};
 use platform::install::{self, Outcome};
 use platform::steam::Steam;
 
@@ -37,6 +38,20 @@ impl App {
         Ok(outcome)
     }
 
+    /// Saves the movement of a bot in memory.
+    pub(super) fn movement(&self, request: &Request) -> Result<Movement, String> {
+        let stretch = Stretch::read(|name| request.number(name))?;
+        let plan = Plan::read_any(&request.content)?;
+        self.with(request, |old| old.movement(plan.as_ref(), &stretch))
+    }
+
+    /// Puts the movement of a bot into the folders of a game.
+    pub(super) fn export(&self, request: &Request) -> Result<Outcome, String> {
+        let movement = self.movement(request)?;
+        let files = inside(&self.steam, movement.game, movement.places()?)?;
+        install::install(&self.steam, files, request.number("replace") == Some(1.0))
+    }
+
     /// Adds scenarios to the list, unless they are in it.
     fn remember(&self, new: Vec<Found>) {
         let all = self.scenarios.write();
@@ -52,11 +67,20 @@ impl App {
 /// Returns where the files of a new scenario belong, if its game is on this computer.
 pub(super) fn places(steam: &Steam, fresh: Fresh) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
     let game = fresh.game;
+    inside(steam, game, fresh.places()?)
+}
+
+/// Returns where files of a game belong on this computer, if the game is there.
+fn inside(
+    steam: &Steam,
+    game: &dyn Trainer,
+    places: Vec<(String, Vec<u8>)>,
+) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
     if !steam.has(game) {
         return Err(format!("{} is not installed", game.name()));
     }
     let library = steam.of(game);
-    let places = fresh.places()?.into_iter();
+    let places = places.into_iter();
     Ok(places
         .map(|(place, content)| (library.join(place), content))
         .collect())

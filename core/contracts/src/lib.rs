@@ -6,6 +6,7 @@ pub mod report;
 pub mod run;
 pub mod scenario;
 pub mod scene;
+pub mod take;
 pub mod trainer;
 
 /// How much time a conversion may take to become more alike.

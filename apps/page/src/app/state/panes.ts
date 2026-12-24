@@ -27,6 +27,8 @@ export class Panes {
   readonly runs = signal(0);
   /** The groups of the report that are shown. */
   readonly states = signal<ReadonlySet<State>>(new Set<State>(['left', 'close']));
+  /** Whether somebody chooses how to export a movement. */
+  readonly isExport = signal(false);
   /** Whether the help covers the page. */
   readonly isHelp = signal(false);
   /** The place of the setting that the address names, or nothing. */

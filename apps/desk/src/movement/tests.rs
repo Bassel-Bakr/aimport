@@ -1,0 +1,116 @@
+//! Tests for saved movement.
+
+use super::*;
+use contracts::trainer::FileName;
+
+/// A scenario with a bot that turns around every half second.
+const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nMapName=m.json\n\
+    [Bot Profile]\nName=a\nCharacterProfile=body\nDodgeProfileNames=d\nDodgeProfileWeights=1.0\n\
+    [Dodge Profile]\nName=d\nToggleLeftRight=true\nMinLRTimeChange=0.3\nMaxLRTimeChange=0.9\n\
+    [Character Profile]\nName=Me\nMaxHealth=1\n\
+    [Character Profile]\nName=body\nMaxHealth=5\nMainBBRadius=30\nMainBBHeight=60\nMaxSpeed=500\n\
+    Acceleration=9000\n\
+    [Map Data]\n{\"version\":\"1.0.0\",\"objects\":[\
+    {\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"0.0, 0.0, 200.0\",\
+    \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"1.0, 1.0, 1.0\",\
+    \"properties\":[{\"name\":\"PermittedCharacterProfiles\",\"value\":\"Me\"}]},\
+    {\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"900.0, 0.0, 200.0\",\
+    \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"1.0, 1.0, 1.0\",\
+    \"properties\":[{\"name\":\"PermittedCharacterProfiles\",\"value\":\"body\"}]},\
+    {\"type\":\"brush\",\"name\":\"Default\",\"mesh\":\"Cube\",\"location\":\"-5000.0, -5000.0, 0.0\",\
+    \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"200.0, 100.0, 1.0\"}]}";
+
+/// Saves a movement of the usual scenario with some numbers of the page.
+fn save(numbers: &[(&str, f64)]) -> Result<Movement, String> {
+    save_from(TEXT, numbers)
+}
+
+/// Saves a movement of a scenario with some numbers of the page.
+fn save_from(text: &str, numbers: &[(&str, f64)]) -> Result<Movement, String> {
+    let find = |_: &FileName| None;
+    let installed = |_: &'static dyn Trainer, _: &FileName| None;
+    let old = Old {
+        game: convert::find("sce").expect("the game is known"),
+        name: "Old",
+        content: text.as_bytes(),
+        find: &find,
+        installed: &installed,
+        uses_recordings: false,
+    };
+    let number = |name: &str| {
+        let found = numbers.iter().find(|(own, _)| *own == name);
+        found.map(|(_, number)| *number)
+    };
+    old.movement(None, &Stretch::read(number)?)
+}
+
+/// A movement can be saved for both games, from the scenario and from its conversion.
+#[test]
+fn stretches_are_saved_for_both_games() {
+    for side in [0.0, 1.0] {
+        let files = |game, count| {
+            let numbers = [
+                ("from", 1.0),
+                ("to", 4.0),
+                ("side", side),
+                ("game", game),
+                ("count", count),
+            ];
+            let movement = save(&numbers).unwrap_or_else(|error| panic!("{side} {game}: {error}"));
+            movement.preview().files
+        };
+        assert_eq!(files(0.0, 3.0).len(), 6);
+        let single = files(1.0, 1.0);
+        assert!(single[0].ends_with(" 1-4 s bot 1.tds"), "{single:?}");
+        let several = files(1.0, 3.0);
+        assert!(several[2].ends_with(" 1-4 s bot 1 3.tds"), "{several:?}");
+    }
+}
+
+/// Places can be saved for KovaaKs, and the other game says that it has none.
+#[test]
+fn places_are_saved_for_one_game() {
+    let stretch = [("from", 1.0), ("to", 4.0), ("places", 1.0), ("back", 1.0)];
+    let movement = save(&stretch).expect("the bot is there");
+    assert_eq!(movement.preview().files.len(), 2);
+    let numbers = [("from", 1.0), ("to", 4.0), ("places", 1.0), ("game", 1.0)];
+    let error = save(&numbers).err().expect("there is no such file");
+    assert!(error.contains("no places"), "{error}");
+}
+
+/// A bot that never presses a key only has places.
+#[test]
+fn keys_need_a_press() {
+    let text = TEXT.replace("DodgeProfileNames=d\nDodgeProfileWeights=1.0\n", "");
+    let stretch = [("from", 1.0), ("to", 4.0)];
+    let error = save_from(&text, &stretch).err();
+    assert_eq!(error.as_deref(), Some(KEYLESS));
+    let places = [("from", 1.0), ("to", 4.0), ("places", 1.0)];
+    assert!(save_from(&text, &places).is_ok());
+}
+
+/// The files belong into the folders of their game.
+#[test]
+fn files_have_their_places() {
+    let movement = save(&[("from", 1.0), ("to", 4.0)]).expect("the bot is there");
+    let places = movement.places().expect("the folders are known");
+    let paths: Vec<_> = places.iter().map(|(path, _)| path.as_str()).collect();
+    let folder = "common/FPSAimTrainer/FPSAimTrainer/Saved/SaveGames";
+    let expected = [
+        format!("{folder}/Playbacks/Old 1-4 s bot 1.plbck"),
+        format!("{folder}/Dodge/Old 1-4 s bot 1.dodge"),
+    ];
+    assert_eq!(paths, expected);
+}
+
+/// A bot that dies within the stretch, one that is not there, and a stretch without a length are refused.
+#[test]
+fn stretches_need_a_bot() {
+    for numbers in [
+        [("from", 1.0), ("to", 4.0), ("life", 2.0)],
+        [("from", 1.0), ("to", 4.0), ("slot", 1.0)],
+        [("from", 4.0), ("to", 4.0), ("slot", 0.0)],
+    ] {
+        assert!(save(&numbers).is_err(), "{numbers:?}");
+    }
+}

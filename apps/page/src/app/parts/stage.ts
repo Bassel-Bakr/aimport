@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 
 import type { Scene } from '../core/data';
+import { looped } from '../core/stretch';
 import { eyesAt } from '../core/tracks';
 import { type Colour, type Vec3, axes, clamp, length, minus, plus } from '../core/vectors';
 import { type Marks, type Shown, View, placeAt } from '../core/view';
@@ -21,7 +22,6 @@ import { Panes } from '../state/panes';
 import { Pictures } from '../state/pictures';
 import { Session } from '../state/session';
 
-const TIME = 60;
 const PATIENCE = 700;
 const WALK = 900;
 const TURN = 0.0035;
@@ -131,7 +131,8 @@ export class Stage {
     }
     if (!pair) return;
     this.walk(passed);
-    if (session.plays()) session.time.update((time) => (time + passed * session.speed()) % TIME);
+    const next = (time: number) => looped(time + passed * session.speed(), session.stretch());
+    if (session.plays()) session.time.update(next);
     pair.scenes.forEach((scene, side) => this.draw(scene, side));
   }
 
@@ -190,7 +191,7 @@ export class Stage {
 
   /** Does what a key says. */
   protected press(event: KeyboardEvent): void {
-    if (this.panes.isHelp()) return;
+    if (this.panes.isHelp() || this.panes.isExport()) return;
     const { session, pictures } = this;
     const played = session.run();
     if (played) {

@@ -8,6 +8,7 @@ pub(crate) mod recordings;
 pub(crate) mod restarts;
 pub(crate) mod speeds;
 pub(crate) mod stops;
+pub(crate) mod takes;
 #[cfg(test)]
 mod tests;
 pub(crate) mod waiting;

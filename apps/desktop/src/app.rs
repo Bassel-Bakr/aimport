@@ -121,6 +121,10 @@ impl App {
             ("POST", "/api/install") => tell(self.install(request)),
             ("POST", "/api/build") => Answer::result(self.build(request)),
             ("POST", "/api/save") => tell(self.save(request)),
+            ("POST", "/api/movement") => {
+                Answer::result(self.movement(request).map(|it| it.preview()))
+            }
+            ("POST", "/api/export") => tell(self.export(request)),
             ("GET", path) => page::find(path).unwrap_or_else(Answer::missing),
             _ => Answer::missing(),
         }

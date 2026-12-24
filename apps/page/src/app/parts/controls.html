@@ -1,4 +1,4 @@
-<div class="flex items-center gap-3">
+<div class="flex items-center gap-3" [class]="session.stretch() ? 'max-md:flex-wrap' : ''">
   <button
     class="btn btn-primary btn-icon"
     type="button"
@@ -11,19 +11,49 @@
       [class]="session.plays() ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'"
     ></span>
   </button>
-  <input
-    #time
-    class="slider flex-1"
-    type="range"
-    min="0"
-    max="60"
-    step="0.01"
-    aria-label="Time"
-    [value]="session.time()"
-    [style.--share]="session.time() / 0.6 + '%'"
-    (input)="session.time.set(time.valueAsNumber)"
-  />
-  <output class="text-muted-foreground w-12 text-end tabular-nums"
+  <button
+    class="btn btn-outline btn-icon aria-pressed:bg-muted"
+    type="button"
+    data-tip
+    aria-label="Mark a stretch"
+    [attr.aria-pressed]="!!session.stretch()"
+    (click)="mark()"
+  >
+    <span class="icon icon-[lucide--brackets]"></span>
+  </button>
+  <div
+    class="relative flex min-w-0 flex-1 items-center"
+    [class]="session.stretch() ? 'max-md:order-last max-md:basis-full' : ''"
+  >
+    <input
+      #time
+      class="slider"
+      type="range"
+      min="0"
+      max="60"
+      step="0.01"
+      aria-label="Time"
+      [value]="session.time()"
+      [style.--share]="session.time() / 0.6 + '%'"
+      (input)="session.time.set(time.valueAsNumber)"
+    />
+    @if (session.stretch(); as stretch) {
+    <span
+      class="bg-searched/25 pointer-events-none absolute -inset-y-1"
+      [style.left]="place(stretch[0])"
+      [style.right]="'calc(100% - ' + place(stretch[1]) + ')'"
+    ></span>
+    @for (end of ends; track end.side) {
+    <span
+      class="absolute -inset-y-1 w-5 -translate-x-1/2 cursor-ew-resize touch-none before:absolute before:inset-y-0 before:w-1 before:rounded-full before:bg-searched"
+      [class]="end.side ? 'before:start-2' : 'before:end-2'"
+      [style.left]="place(stretch[end.side])"
+      (pointerdown)="drag(end.side, $event, time)"
+      (pointermove)="drag(end.side, $event, time)"
+    ></span>
+    } }
+  </div>
+  <output class="text-muted-foreground w-12 max-md:ms-auto text-end tabular-nums"
     >{{ session.time() | number: '1.1-1' }} s</output
   >
   <div class="segments" role="group" aria-label="Speed">
@@ -39,6 +69,38 @@
     }
   </div>
 </div>
+@if (session.stretch(); as stretch) {
+<div class="flex flex-wrap items-center gap-2 text-sm">
+  <span class="font-medium max-md:sr-only">Stretch</span>
+  @for (end of ends; track end.side) { @if (end.side) {
+  <span class="text-muted-foreground">to</span>
+  }
+  <input
+    #number
+    class="input w-18 max-md:w-16"
+    type="number"
+    min="0"
+    max="60"
+    step="0.1"
+    [attr.aria-label]="end.name"
+    [value]="stretch[end.side]"
+    (change)="type(end.side, number)"
+  />
+  }
+  <span class="text-muted-foreground me-auto"
+    >s<span class="max-xl:hidden">, plays in a loop</span></span
+  >
+  <button class="btn btn-sm" type="button" (click)="mark()">Clear</button>
+  <button
+    class="btn btn-outline btn-sm"
+    type="button"
+    [disabled]="!session.isReady() || !!session.run()"
+    (click)="panes.isExport.set(true)"
+  >
+    <span class="icon icon-[lucide--share]"></span>Export
+  </button>
+</div>
+}
 <div class="flex flex-wrap items-center gap-1.5">
   <div class="segments *:px-1.5 *:text-xs" role="group" aria-label="Camera">
     @for (camera of cameras; track camera.mode) {

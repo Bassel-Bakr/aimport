@@ -273,27 +273,39 @@ of the scenario.
 The page decides what a shot hits, because it knows what you saw. The server is about two frames ahead of the picture,
 so that the bots move smoothly.
 
-## Exporting movement (planned, not built)
+## Exporting movement
 
-Somebody marks a stretch of the time below the pictures and clicks "Export". A dialog asks for the rest and saves the movement.
+Somebody marks a stretch of the time below the pictures and presses "Export". A dialog asks for the rest and saves the movement.
 
-- **Stretch.** Two handles on the slider are its start and its end. The pictures play it in a loop meanwhile.
-- **Bot.** The dialog lists the bots of both versions that are there for the whole stretch.
+- **Stretch.** The button with the brackets marks one around the time now. Two handles on the slider, or two numbers, are its
+  start and its end. The pictures play it in a loop until "Clear".
+- **Bot.** The dialog lists the bots that are there for the whole stretch. If none is, because all of them die or appear within
+  it, the page says so and asks for another stretch.
 - **Game.** The movement is for KovaaKs or for Aimbeast, whichever version the bot is from.
-- **Number.** One is the movement as it is in the pictures. With N, the scenario is played with N different seeds, and each file
-  has the same stretch of time of another run. The first one has the seed of the pictures.
-- **What is saved.** The directions that the bot presses, not its places. So the bot that repeats them has its own speed, and
-  does not turn around at walls or keep a distance.
+- **What it is saved as.** There are three ways, and a game has not all of them:
 
-| | KovaaKs | Aimbeast |
-|---|---|---|
-| File | a recording, `.plbck` in `Playbacks`, and a movement profile that plays it, `.dodge` in `Dodge` | a recorded movement, `.tds` in `Bots/TDS` |
-| Directions | ahead, back and to the sides, jumping and crouching | ahead, back, to the sides and between them; no jumping, crouching or flying up and down |
-| How it is played | always from the start to the end | 5 steps from a random place, then from another one. If the stretch has 5 steps, always the same ones |
-| Most of them for a bot | no limit is known | 10 movement profiles |
+| | Keeps | Loses | KovaaKs | Aimbeast |
+|---|---|---|---|---|
+| Path (planned) | the places | changes of speed: the bot has the mean speed of the stretch all the way | a new scenario whose bot follows waypoints (C-051) | a new scenario whose bot moves along launch pads or spawn points (C-051, C-052) |
+| Recording of keys | the directions that the bot presses | the places: the bot that repeats them has its own speed, does not turn around at walls and keeps no distance | `.plbck` in `Playbacks`, and a movement profile that plays it, `.dodge` in `Dodge` | `.tds` in `Bots/TDS`, which a bot names as its movement profile |
+| Recording of places | the places and the speeds | the physics: walls do not stop the bot, and the places are those of this map | the same two files, with `PlaybackMode=AbsolutePosition` | not possible, because recordings only have directions |
 
-If the bot dies or appears within the stretch, the page says so and asks for another one. What a format cannot hold is
-listed before the files are saved. Whether the editor of KovaaKs offers a recording that was not made in the game is not known yet.
+- **Way back.** A path and a recording of places are repeated again and again. The end leads straight to the start with the mean
+  speed of the stretch, or back the same way.
+- **Number.** One is the movement as it is in the pictures. With N recordings, the scenario is played with N different seeds, and
+  each file has the same stretch of time of another run. The first one has the seed of the pictures. A run in which the bot is not
+  there for the whole stretch is left out, and another seed takes its place.
+- **What the keys are.** In KovaaKs: ahead, back, the sides, jumping and crouching. In Aimbeast: ahead, back, the sides and
+  between them, but no jumping, crouching or flying up and down. The dialog lists what the format cannot hold before the files are saved.
+- **How Aimbeast plays them.** 5 steps from a random place of the recording, then 5 from another one, and never the first and the
+  last step of all. So the file has one more step without a direction at each end. A stretch of 5 steps always plays the same way.
+- **Saving** works like "Install": files that are there already with something else in them need a second click and are kept in the
+  backup folder. In a browser, the files are downloaded.
+
+Limits: whether the editor of KovaaKs offers a recording that was not made in the game is not known. The code that loads and plays
+recordings took such files in an emulator (C-089), but nobody tried them in the game. Bots that stand still, follow
+a path, are carried by launch pads, or fly at the player until they die, press no keys, so they can only be saved as a path or
+as places.
 
 ## Handing it to others
 

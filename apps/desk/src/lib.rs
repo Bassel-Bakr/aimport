@@ -3,12 +3,16 @@
 //! The app on a computer and the one in a browser share this. They only differ in where files come from, and
 //! where new ones go.
 
+mod movement;
+
+pub use movement::{Movement, Preview, Stretch};
+
 use contracts::draft::{Change, Order, Sheet};
 use contracts::report::Report;
 use contracts::run::Talk;
 use contracts::scene::{Scene, Show, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer};
-use contracts::{NewScenario, Options};
+use contracts::{NewScenario, Options, Part};
 use convert::{Conversion, TRAINERS};
 use serde::{Deserialize, Serialize};
 use simulation::session::finish;
@@ -111,14 +115,19 @@ impl Plan {
     pub fn read(content: &[u8]) -> Result<Self, String> {
         serde_json::from_slice(content).map_err(|error| error.to_string())
     }
+
+    /// Reads what the page sent, or nothing if it is not about a copy.
+    pub fn read_any(content: &[u8]) -> Result<Option<Self>, String> {
+        let is_copy = !content.is_empty();
+        is_copy.then(|| Self::read(content)).transpose()
+    }
 }
 
 impl Choice {
     /// Reads what the page sent, with its numbers and its content.
     pub fn read(number: impl Fn(&str) -> Option<f64>, content: &[u8]) -> Result<Self, String> {
-        let is_copy = !content.is_empty();
         Ok(Self {
-            plan: is_copy.then(|| Plan::read(content)).transpose()?,
+            plan: Plan::read_any(content)?,
             is_new: number("side") == Some(1.0),
             seed: seed(&number),
         })
@@ -230,15 +239,20 @@ impl Old<'_> {
         Ok([Some(copy), new].into_iter().flatten().collect())
     }
 
-    /// Lets somebody play a version of it until that is over.
-    pub async fn play<'a>(&'a self, choice: Choice, talk: &'a mut Talk<'a>) -> Result<(), String> {
-        let copy = choice.plan.as_ref().map(|plan| self.copy(plan));
+    /// Makes a copy with some changes, or the conversion of it or of the scenario. The scenario itself needs nothing.
+    fn version(&self, plan: Option<&Plan>, is_new: bool) -> Result<Option<Fresh>, String> {
+        let copy = plan.map(|plan| self.copy(plan));
         let copy = copy.transpose()?.map(|(copy, _)| copy);
-        let fresh = match (copy, choice.is_new) {
+        Ok(match (copy, is_new) {
             (Some(copy), true) => Some(copy.with(self, |copy| copy.convert())?.fresh),
             (None, true) => Some(self.convert()?.fresh),
             (copy, false) => copy,
-        };
+        })
+    }
+
+    /// Lets somebody play a version of it until that is over.
+    pub async fn play<'a>(&'a self, choice: Choice, talk: &'a mut Talk<'a>) -> Result<(), String> {
+        let fresh = self.version(choice.plan.as_ref(), choice.is_new)?;
         let seed = choice.seed;
         let show = Show::Play { seed, talk };
         let Some(fresh) = fresh else {
@@ -294,20 +308,20 @@ impl Fresh {
         let Self { game, name, files } = self;
         let folder = game.scenario_folders().first().copied().unwrap_or_default();
         let scenario = format!("{folder}/{name}.{}", game.extension());
-        let root = game.installed_folder().unwrap_or_default();
-        let parts = files.parts.into_iter().map(|part| {
-            let folder = game.folder_of(part.extension);
-            let folder =
-                folder.ok_or_else(|| format!("no folder is known for {}", part.extension))?;
-            Ok((
-                format!("{root}/{folder}/{}", part.file_name()),
-                part.content,
-            ))
-        });
+        let parts = files.parts.into_iter().map(|part| place(game, part));
         std::iter::once(Ok((scenario, files.content)))
             .chain(parts)
             .collect()
     }
+}
+
+/// Returns where a file of a game belongs, seen from the `steamapps` folder of a Steam library, and what is in it.
+fn place(game: &dyn Trainer, part: Part) -> Result<(String, Vec<u8>), String> {
+    let root = game.installed_folder().unwrap_or_default();
+    let folder = game.folder_of(part.extension);
+    let folder = folder.ok_or_else(|| format!("no folder is known for {}", part.extension))?;
+    let path = format!("{root}/{folder}/{}", part.file_name());
+    Ok((path, part.content))
 }
 
 /// Returns how a scenario should be played for somebody who watches, by the numbers that the page sent.

@@ -14,6 +14,7 @@ import { showTips } from './core/tips';
 import { Browse } from './parts/browse';
 import { Controls } from './parts/controls';
 import { Editor } from './parts/editor';
+import { Export } from './parts/export';
 import { Files } from './parts/files';
 import { Help } from './parts/help';
 import { Numbers } from './parts/numbers';
@@ -32,7 +33,19 @@ import { Theme } from './state/theme';
 /** The list or the copy on the left, the pictures in the middle, and everything about them on the right. */
 @Component({
   selector: 'app-root',
-  imports: [Browse, Controls, DecimalPipe, Editor, Files, Help, Numbers, Playing, Report, Stage],
+  imports: [
+    Browse,
+    Controls,
+    DecimalPipe,
+    Editor,
+    Export,
+    Files,
+    Help,
+    Numbers,
+    Playing,
+    Report,
+    Stage,
+  ],
   templateUrl: './app.html',
   host: {
     class: 'flex h-dvh flex-col',

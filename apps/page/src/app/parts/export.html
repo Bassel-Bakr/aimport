@@ -1,0 +1,173 @@
+<dialog
+  #box
+  class="bg-side text-foreground m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-md flex-col rounded-xl border text-sm shadow-2xl backdrop:bg-black/60 open:flex"
+  aria-labelledby="export-title"
+  (close)="leave()"
+>
+  <header class="flex items-start gap-3 border-b px-4 py-3">
+    <div class="min-w-0 flex-1">
+      <h2 id="export-title" class="text-base font-semibold tracking-tight">Export movement</h2>
+      <p class="text-muted-foreground mt-0.5 wrap-anywhere">
+        {{ session.title() }}, {{ stretch()[0] | number: '1.1-1' }} to {{ stretch()[1] | number:
+        '1.1-1' }} s
+      </p>
+    </div>
+    <button class="btn btn-icon btn-sm -me-1.5" type="button" aria-label="Close" (click)="close()">
+      <span class="icon icon-[lucide--x]"></span>
+    </button>
+  </header>
+  <div class="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
+    @if (sides().length > 1) {
+    <div class="flex flex-col gap-1.5">
+      <span class="font-medium">From</span>
+      <div class="segments flex" role="group" aria-label="From">
+        @for (it of sides(); track it.side) {
+        <button
+          class="segment"
+          type="button"
+          [attr.aria-pressed]="it.side === side()"
+          (click)="side.set(it.side)"
+        >
+          <span class="game" [attr.data-game]="it.game"></span>{{ it.name }}
+        </button>
+        }
+      </div>
+    </div>
+    } @if (bots().length) {
+    <label class="flex flex-col gap-1.5">
+      <span class="font-medium">Bot</span>
+      <select #bot class="select" (change)="slot.set(+bot.value)">
+        @for (it of bots(); track it.slot) {
+        <option [value]="it.slot" [selected]="it.slot === slot()">{{ it.name }}</option>
+        }
+      </select>
+    </label>
+    <div class="flex flex-col gap-1.5">
+      <span class="font-medium">Record</span>
+      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Record">
+        @for (it of kinds; track it.kind) {
+        <button
+          class="focus-visible:border-ring focus-visible:ring-ring/50 aria-pressed:border-ring aria-pressed:bg-muted flex flex-col items-start gap-1 rounded-lg border p-3 text-start transition-colors outline-none focus-visible:ring-3"
+          type="button"
+          [attr.aria-pressed]="it.kind === kind()"
+          (click)="kind.set(it.kind)"
+        >
+          <span class="flex items-center gap-2 font-medium">
+            <span class="icon" [class]="it.icon"></span>{{ it.name }}
+          </span>
+          <span class="text-muted-foreground text-xs leading-relaxed">{{ it.text }}</span>
+        </button>
+        }
+      </div>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <span class="font-medium">For</span>
+      <div class="segments flex" role="group" aria-label="For">
+        @for (it of games(); track it) {
+        <button
+          class="segment disabled:pointer-events-none disabled:opacity-50"
+          type="button"
+          [attr.aria-pressed]="$index === game()"
+          [disabled]="kind() === 'places' && $index !== game()"
+          (click)="choose($index)"
+        >
+          <span class="game" [attr.data-game]="it"></span>{{ it }}
+        </button>
+        }
+      </div>
+    </div>
+    @if (kind() === 'places') {
+    <div class="flex flex-col gap-1.5">
+      <span class="font-medium">Way back</span>
+      <div class="segments flex" role="group" aria-label="Way back">
+        @for (it of ways; track it.name) {
+        <button
+          class="segment"
+          type="button"
+          [attr.aria-pressed]="it.turns === turns()"
+          (click)="turns.set(it.turns)"
+        >
+          {{ it.name }}
+        </button>
+        }
+      </div>
+    </div>
+    }
+    <div class="flex flex-col gap-1.5">
+      <label class="font-medium" for="export-count">How many</label>
+      <div class="flex items-center gap-3">
+        <input
+          #many
+          id="export-count"
+          class="input w-18 shrink-0"
+          type="number"
+          min="1"
+          max="1000"
+          step="1"
+          aria-describedby="export-count-text"
+          [value]="count()"
+          (change)="setCount(many)"
+        />
+        <span id="export-count-text" class="text-muted-foreground text-xs leading-relaxed">
+          The first is the one in the picture. The others are the same stretch of runs with other
+          seeds.
+        </span>
+      </div>
+    </div>
+    <div class="flex flex-col gap-1.5" aria-live="polite">
+      <span class="font-medium">You get</span>
+      @if (preview.isLoading()) {
+      <p class="text-muted-foreground flex items-center gap-2 rounded-lg border p-3">
+        <span class="icon icon-[lucide--loader-circle] animate-spin"></span>Playing the scenario
+      </p>
+      } @else if (files().length) {
+      <ul class="flex flex-col gap-2 rounded-lg border p-3">
+        @for (file of files(); track file.name) {
+        <li class="flex gap-2.5">
+          <span class="icon icon-[lucide--file] text-muted-foreground mt-0.5"></span>
+          <span class="min-w-0 wrap-anywhere">
+            {{ file.name }}
+            <span class="text-muted-foreground block text-xs leading-relaxed">{{ file.text }}</span>
+          </span>
+        </li>
+        }
+      </ul>
+      } @if (losses().length) {
+      <ul class="mt-1 flex flex-col gap-1.5">
+        @for (loss of losses(); track loss) {
+        <li class="flex gap-2.5">
+          <span class="bg-close mt-1.75 size-2 shrink-0 rounded-full"></span>
+          <span class="first-letter:uppercase">{{ loss }}.</span>
+        </li>
+        }
+      </ul>
+      }
+    </div>
+    } @else {
+    <p class="text-muted-foreground">
+      No bot is there for the whole stretch. Choose a shorter one, or one in which no bot dies or
+      appears.
+    </p>
+    } @if (problem()) {
+    <p class="text-destructive flex gap-2 wrap-anywhere" role="alert">
+      <span class="icon icon-[lucide--triangle-alert] mt-0.5"></span>
+      <span class="first-letter:uppercase">{{ problem() }}</span>
+    </p>
+    }
+  </div>
+  <footer class="flex items-center justify-end gap-2 border-t px-4 py-3">
+    <button class="btn" type="button" (click)="close()">Cancel</button>
+    <button
+      class="btn btn-primary"
+      type="button"
+      [disabled]="isBusy() || !files().length"
+      (click)="save()"
+    >
+      @if (isBusy()) {
+      <span class="icon icon-[lucide--loader-circle] animate-spin"></span>Saving } @else if
+      (conflicts()) { <span class="icon icon-[lucide--replace]"></span>Replace {{ conflicts() }}
+      files } @else { <span class="icon icon-[lucide--save]"></span>Save {{ files().length * count()
+      }} {{ files().length * count() === 1 ? 'file' : 'files' }} }
+    </button>
+  </footer>
+</dialog>

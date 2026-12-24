@@ -67,6 +67,22 @@ fn copies_are_built() {
     fs::remove_dir_all(folder("build")).expect("only this test uses the folder");
 }
 
+/// Movement goes into the folders of the player, and is replaced only if somebody wants that.
+#[test]
+fn movement_is_saved() {
+    let app = app("movement");
+    let ask = |more: &str| app.export(&request(&format!("from=0&to=2&slot=0&places=1{more}"), ""));
+    assert!(ask("").expect("the bot is there").is_done());
+    let saved = folder("movement").join("common/FPSAimTrainer/FPSAimTrainer/Saved/SaveGames");
+    let recording = saved.join("Playbacks/Old 0-2 s bot 1.plbck");
+    let read = || fs::read(&recording).expect("it was written");
+    let first = read();
+    assert!(saved.join("Dodge/Old 0-2 s bot 1.dodge").is_file());
+    assert!(!ask("&back=1").expect("the bot is there").is_done());
+    assert_eq!(read(), first);
+    fs::remove_dir_all(folder("movement")).expect("only this test uses the folder");
+}
+
 /// Both versions are saved under the new name, and are in the list then.
 #[test]
 fn copies_are_saved() {

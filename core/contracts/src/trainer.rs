@@ -9,6 +9,7 @@ use super::{Effort, NewScenario, Options};
 use crate::problem::Problem;
 use crate::report::Report;
 use crate::scenario::Scenario;
+use crate::take::{Saved, Take};
 
 mod file_name;
 
@@ -98,6 +99,9 @@ pub trait Trainer: Sync {
         find_file: FindFile,
         order: Order,
     ) -> Result<Draft, Box<dyn Error>>;
+
+    /// Saves the movement of a bot in the files that this game has for that (docs/app.md).
+    fn save(&self, take: &Take) -> Result<Saved, Box<dyn Error>>;
 
     /// Returns what [`Self::write`] has to find for a scenario. It remembers what was found before, so
     /// that is done only once for all scenarios.

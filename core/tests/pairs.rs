@@ -12,6 +12,7 @@ use contracts::report::{Entry, Outcome, Report};
 use contracts::scenario::profiles::Range;
 use contracts::scenario::{Bots, Points, Scenario, Sourced};
 use contracts::scene::Show;
+use contracts::take::{Saved, Take};
 use contracts::trainer::{FindFile, Playing, Trainer, extensions, find_nothing};
 use contracts::{Effort, NewScenario, Options};
 use convert::{TRAINERS, convert, find};
@@ -244,6 +245,11 @@ impl Trainer for NewTrainer {
     /// Nobody changes its scenarios.
     fn edit(&self, _: &[u8], _: &str, _: FindFile, _: Order) -> Result<Draft, Box<dyn Error>> {
         unimplemented!()
+    }
+
+    /// It has no files for movement.
+    fn save(&self, _: &Take) -> Result<Saved, Box<dyn Error>> {
+        Err("it saves nothing".into())
     }
 
     /// Writes an empty file, and says nothing about it.

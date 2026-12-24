@@ -9,5 +9,6 @@ pub(crate) mod read;
 pub(crate) mod recordings;
 pub(crate) mod rules;
 pub(crate) mod slopes;
+pub(crate) mod takes;
 pub(crate) mod tilts;
 pub(crate) mod write;

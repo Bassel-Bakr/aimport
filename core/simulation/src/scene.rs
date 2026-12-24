@@ -11,7 +11,7 @@ use crate::zones::hero::{Hero, Keys, Stand};
 use contracts::scenario::map::{Effect, GRAVITY, Map, Spawn};
 use contracts::scenario::profiles::{Bot, Pattern, Player, Shape};
 use contracts::scenario::{BotKind, Scenario};
-use contracts::scene::{Arms, Bullet, Cast, Scene, Show, Thing, Wish};
+use contracts::scene::{Arms, Bullet, Cast, Press, Scene, Show, Thing, Wish};
 use geometry::solid::Surface;
 use geometry::space::{Point, hull};
 use physics::distances::FRAME;
@@ -22,7 +22,7 @@ use physics::walls::Rule;
 const WAKE: f64 = 1.0;
 
 /// Number of frames from one moment that is written down to the next.
-const EVERY: usize = 2;
+pub const EVERY: usize = 2;
 
 /// Shortest way in centimetres, to the side or up, that counts as a movement of the player.
 const MOVED: f64 = 1.0;
@@ -52,7 +52,11 @@ pub async fn perform<R: Rule>(
     let stand = player.zip(spawn.as_ref());
     let stand = stand.map(|(player, spawn)| Stand::new(&player.character, spawn, map, &obstacles));
     let screens = Obstacles::screens(map);
-    let (tracks, player_track) = match show {
+    let Film {
+        tracks,
+        player: player_track,
+        keys,
+    } = match show {
         Show::Watch(wish) => {
             let stage = Stage::new(bots, &roles, &manner, wish.seed, wish.life.is_none());
             let guest = stand.as_ref().map(|stand| Guest::new(stand, spawn));
@@ -78,6 +82,8 @@ pub async fn perform<R: Rule>(
         rate: speed / (EVERY as f64 * FRAME),
         tracks,
         player: player_track,
+        frame: FRAME,
+        keys,
     }
 }
 
@@ -260,16 +266,27 @@ impl<'a> Guest<'a> {
     }
 }
 
-/// Plays all bots for some real seconds, and returns where they are, and where the eyes of a player are who moves.
-/// Bots that wait for the first hit get one.
+/// What happened while somebody watched, like the parts of a [`Scene`] with the same names.
+#[derive(Default)]
+struct Film {
+    /// Where the bots are.
+    tracks: Vec<Vec<f32>>,
+    /// Where the eyes of a player are who moves.
+    player: Vec<f32>,
+    /// What the bots press.
+    keys: Vec<Vec<Option<Press>>>,
+}
+
+/// Plays all bots for some real seconds. Bots that wait for the first hit get one.
 fn watch<R: Rule>(
     mut stage: Stage<R>,
     mut guest: Option<Guest>,
     screens: &Obstacles,
     wish: &Wish,
     speed: f64,
-) -> (Vec<Vec<f32>>, Vec<f32>) {
+) -> Film {
     let mut tracks = vec![Vec::new(); stage.slots.len()];
+    let mut keys = vec![Vec::new(); stage.slots.len()];
     let mut fire = Fire::new(screens, stage.slots.len());
     let life = wish.life.map(|life| life * speed);
     for frame in 0..(wish.time * speed / FRAME).round() as usize {
@@ -291,8 +308,15 @@ fn watch<R: Rule>(
             guest.step(&mut stage, &mut fire, now);
         }
         stage.step(now, life);
+        for (slot, keys) in stage.slots.iter().zip(&mut keys) {
+            keys.push(slot.bot.as_ref().and_then(|bot| bot.actor.press(now)));
+        }
     }
-    (tracks, guest.map(Guest::finish).unwrap_or_default())
+    Film {
+        tracks,
+        player: guest.map(Guest::finish).unwrap_or_default(),
+        keys,
+    }
 }
 
 #[cfg(test)]

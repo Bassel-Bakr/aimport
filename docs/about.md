@@ -2,7 +2,8 @@
 
 AimPort converts scenarios between two aim trainers, KovaaKs and Aimbeast, in both directions. It shows the original and
 the conversion together in 3D, lets you play both, and lists what the conversion lost. Without the switch "Convert to …" at
-the top, it only shows the scenario itself, to watch, play or change it.
+the top, it only shows the scenario itself, to watch, play or change it. You can also mark a stretch of a run and export
+how a bot moves there as a recording for either game, once or many times with other seeds.
 
 I am not a scenario creator. All I wanted was to play some scenarios in the other aim trainer. The scenarios belong to
 the people who made them, so please ask them before you share a conversion. AimPort is not made or approved by the

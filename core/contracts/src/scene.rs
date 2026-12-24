@@ -1,6 +1,7 @@
 //! What somebody sees of a scenario (docs/app.md).
 
 use super::run::Talk;
+use super::scenario::profiles::Half;
 use serde::Serialize;
 
 /// What somebody wants to see of a scenario, in real seconds.
@@ -54,6 +55,26 @@ pub struct Scene {
     pub tracks: Vec<Vec<f32>>,
     /// The eyes of the player, three numbers for each moment, if the scenario moves a player who touches no key.
     pub player: Vec<f32>,
+    /// Seconds of the game from one frame to the next.
+    #[serde(skip)]
+    pub frame: f64,
+    /// For each of these bots, what it presses in each frame, if it is there and has keys. Only who saves movement needs
+    /// that, so the page does not get it.
+    #[serde(skip)]
+    pub keys: Vec<Vec<Option<Press>>>,
+}
+
+/// What a bot presses in a frame, as if it was a player.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Press {
+    /// Where it goes to the sides, if it does. The first half is to the left.
+    pub sideways: Option<Half>,
+    /// Where it goes ahead or back, if it does. The first half is ahead.
+    pub forward: Option<Half>,
+    /// Whether it holds the key for jumping, or for flying up.
+    pub jumps: bool,
+    /// Whether it holds the key for crouching, or for flying down.
+    pub crouches: bool,
 }
 
 /// Something in the map.

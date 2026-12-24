@@ -8,6 +8,9 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 - Converting is a mode now. Without the switch "Convert to …" at the top, the page shows only the scenario itself in one
   large picture, to watch, play or edit it. It opens sooner then, because nothing is converted.
+- Export how a bot moves: press the brackets below the pictures, choose a stretch of the time, and press "Export". You get a
+  recording of the keys that the bot presses, for KovaaKs or Aimbeast, or one of its exact places for KovaaKs. You can save
+  many at once, each from a run with another seed.
 
 ### Better
 

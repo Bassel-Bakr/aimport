@@ -2,7 +2,7 @@
 
 use super::*;
 use contracts::scenario::map::Launch;
-use contracts::scenario::profiles::Range;
+use contracts::scenario::profiles::{Half, Range};
 use contracts::scenario::{Bots, Order, Sourced};
 use contracts::scene::{Scene, Show, Wish};
 use physics::walls::Turning;
@@ -89,6 +89,28 @@ fn hits_wake_bots() {
     let late = watch(&scenario, 2.0, None);
     assert!(late.tracks[0][NUMBERS * 50 + 1] - late.tracks[0][1] > 100.0);
     assert!(way(&watch(&scenario, 1.0, Some(5.0))) > 100.0);
+}
+
+/// What a bot presses is written down for each frame, leads where it goes, and is missing while no bot is there.
+#[test]
+fn keys_lead_where_the_bot_goes() {
+    let mut scenario = scenario(1, &["Bot"], Order::Fixed);
+    let bot = scenario.bots.value.kinds[0].profile.as_mut();
+    let pattern = &mut bot.expect("the bot is known").value.patterns[0].value;
+    let swing = pattern.forward.as_mut().expect("it goes ahead");
+    [swing.there, swing.back] = [Range::new(1.0, 1.0); 2];
+    let scene = watch(&scenario, 2.0, None);
+    let [keys, track] = [scene.keys[0].len(), scene.tracks[0].len() / NUMBERS];
+    assert_eq!(keys, EVERY * track);
+    let place = |moment: usize| scene.tracks[0][NUMBERS * moment + 1];
+    for (middle, half) in [(track / 4, Half::There), (track * 3 / 4, Half::Back)] {
+        let press = scene.keys[0][EVERY * middle].expect("the bot is there");
+        assert_eq!((press.forward, press.sideways), (Some(half), None));
+        let goes_on = place(middle + 5) > place(middle);
+        assert_eq!(goes_on, half == Half::There);
+    }
+    let shot = watch(&scenario, 1.4, Some(1.0));
+    assert_eq!(shot.keys[0].last(), Some(&None));
 }
 
 /// Bots can come in turn, and each place of the list can have its own bot.

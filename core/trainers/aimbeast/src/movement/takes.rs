@@ -1,0 +1,152 @@
+//! Saves movement as a recording that a bot repeats (docs/app.md).
+//!
+//! The game plays five steps from a random place, but never the first and the last one of all
+//! (docs/porting-followup.md, C-069). So there is one without a direction at each end.
+
+#[cfg(test)]
+mod tests;
+
+use crate::file::format::{FString, Value};
+use crate::file::parts::{NamedValue, encode, number};
+use crate::file::schema::RECORDING;
+use crate::movement::recordings::RUN;
+use contracts::Part;
+use contracts::scenario::profiles::Half;
+use contracts::scene::Press;
+use contracts::take::{Moves, Saved, Take};
+use std::error::Error;
+
+/// Name of a step without a direction.
+const IDLE: &str = "Idle";
+
+/// Seconds of the step at the start, which the game never plays.
+const FIRST: f64 = 0.1;
+
+/// Version of the newest known recordings.
+const VERSION: f64 = 1.0;
+
+/// Reason for a bot that presses the same keys somewhere else.
+const FREE: &str = "the bot goes in the same directions, but its own speed and the walls decide where it gets, and it no longer \
+     turns around at walls or keeps a distance";
+
+/// Reason for the order of the steps.
+const MIXED: &str = "the game plays 5 directions in a row from a random place of the recording, and then 5 from another one";
+
+/// Reason for places, which no recording has.
+const PLACES: &str = "a recording of this game only has directions, but no places";
+
+/// Reason for keys that a recording has no place for.
+const LEVEL: &str = "a recording of this game only has directions on the ground, so jumping, crouching and flying up and down are left out";
+
+/// Numbers before the steps, which turn off what happens by chance.
+const BEFORE: [&str; 4] = [
+    "JumpChance",
+    "CrouchChance",
+    "CrouchMinTime",
+    "CrouchMaxTime",
+];
+
+/// Numbers after the steps, which do the same.
+const AFTER: [&str; 3] = ["IdleChance", "IdleMinTime", "IdleMaxTime"];
+
+/// Other steps for each direction of the player. No known recording has any.
+const TRACKS: [[&str; 2]; 8] = [
+    ["A_Right_Times", "A_Right_Actions"],
+    ["A_Left_Times", "A_Left_Actions"],
+    ["A_Forward_Times", "A_Forward_Actions"],
+    ["A_Backwards_Times", "A_Backwards_Actions"],
+    ["A_Right_Forward_Times", "A_Right_Forward_Actions"],
+    ["A_Left_Forward_Times", "A_Left_Forward_Actions"],
+    ["A_Right_Backwards_Times", "A_Right_Backwards_Actions"],
+    ["A_Left_Backwards_Times", "A_Left_Backwards_Actions"],
+];
+
+/// Returns the file of a movement, which only holds its directions.
+pub(crate) fn save(take: &Take) -> Result<Saved, Box<dyn Error>> {
+    let Moves::Keys(holds) = &take.moves else {
+        return Err(PLACES.into());
+    };
+    let is_level = |(press, _): &(Press, f64)| !press.jumps && !press.crouches;
+    let level = (!holds.iter().all(is_level)).then_some(LEVEL);
+    let steps = enough(steps(holds));
+    let part = Part {
+        name: take.name.clone(),
+        extension: RECORDING.extension,
+        content: encode(&RECORDING, records(&steps))?,
+    };
+    Ok(Saved {
+        parts: vec![part],
+        losses: [FREE, MIXED].into_iter().chain(level).collect(),
+    })
+}
+
+/// Returns the name of each direction after another one, and for how many seconds it lasts.
+fn steps(holds: &[(Press, f64)]) -> Vec<(&'static str, f64)> {
+    let mut steps: Vec<(&str, f64)> = Vec::new();
+    for (press, time) in holds {
+        let name = name(press);
+        match steps.last_mut().filter(|(last, _)| *last == name) {
+            Some((_, whole)) => *whole += time,
+            None => steps.push((name, *time)),
+        }
+    }
+    steps
+}
+
+/// Splits the longest steps until there are as many as the game plays in a row. The bot goes on in the same
+/// direction, so nobody sees that.
+fn enough(mut steps: Vec<(&'static str, f64)>) -> Vec<(&'static str, f64)> {
+    while !steps.is_empty() && steps.len() < RUN {
+        let each = steps.iter().enumerate();
+        let longest = each.max_by(|(_, one), (_, other)| one.1.total_cmp(&other.1));
+        let index = longest.map_or(0, |(index, _)| index);
+        steps[index].1 /= 2.0;
+        steps.insert(index, steps[index]);
+    }
+    steps
+}
+
+/// Returns the name of the direction that somebody holds.
+fn name(press: &Press) -> &'static str {
+    use Half::{Back, There};
+    match (press.forward, press.sideways) {
+        (None, None) => IDLE,
+        (None, Some(There)) => "Left",
+        (None, Some(Back)) => "Right",
+        (Some(There), None) => "Forward",
+        (Some(There), Some(There)) => "Forward Left",
+        (Some(There), Some(Back)) => "Forward Right",
+        (Some(Back), None) => "Back",
+        (Some(Back), Some(There)) => "Back Left",
+        (Some(Back), Some(Back)) => "Back Right",
+    }
+}
+
+/// Returns the records of a file with some steps.
+fn records(steps: &[(&'static str, f64)]) -> Vec<NamedValue> {
+    let mut time = 0.0;
+    let mut times = Vec::with_capacity(steps.len() + 2);
+    let mut actions = Vec::with_capacity(steps.len() + 2);
+    for (name, length) in [(IDLE, FIRST)].iter().chain(steps).chain([&(IDLE, 0.0)]) {
+        times.push(time as f32);
+        actions.push(FString::from(*name));
+        time += length;
+    }
+    let off = |key| (key, number(0.0));
+    let track = |[times, actions]: [&'static str; 2]| {
+        [
+            (times, Value::Floats(Vec::new())),
+            (actions, Value::Strs(Vec::new())),
+        ]
+    };
+    let mut records = Vec::from(BEFORE.map(off));
+    records.extend([
+        ("TotalTimeRecorded", number(time)),
+        ("A_Idle_Times", Value::Floats(times)),
+        ("A_Idle_Actions", Value::Strs(actions)),
+    ]);
+    records.extend(TRACKS.into_iter().flat_map(track));
+    records.extend(AFTER.map(off));
+    records.push(("GameVersion", number(VERSION)));
+    records
+}

@@ -265,6 +265,14 @@ export interface Outcome {
   backup: string | null;
 }
 
+/** The files of a movement that somebody could save. */
+export interface Preview {
+  /** Their names. */
+  files: string[];
+  /** What is different when a bot repeats the movement. */
+  losses: string[];
+}
+
 /** A bot at a moment of a run. */
 export interface Living {
   /** Its number, which no other bot of the run has. */

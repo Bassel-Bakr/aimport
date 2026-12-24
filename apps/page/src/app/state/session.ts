@@ -2,10 +2,11 @@
 
 import { Service, computed, inject, signal } from '@angular/core';
 
-import type { Pair } from '../core/data';
+import type { Pair, Plan } from '../core/data';
 import { advice } from '../core/download';
 import { bounds } from '../core/measure';
 import { type Count, type Mouse, Run } from '../core/run';
+import type { Stretch } from '../core/stretch';
 import { type Vec3, clamp, eyeOf } from '../core/vectors';
 import { Builder } from './builder';
 import { Catalog } from './catalog';
@@ -58,6 +59,8 @@ export class Session {
   readonly seed = signal(1);
   /** The time in the pictures. */
   readonly time = signal(0);
+  /** The stretch of the time that the pictures repeat, if somebody marked one. */
+  readonly stretch = signal<Stretch | null>(null);
   /** Whether the time goes on. */
   readonly plays = signal(true);
   /** How fast it goes. */
@@ -99,8 +102,13 @@ export class Session {
   }
 
   /** What the server should play. */
-  private get wish(): Wish {
+  get wish(): Wish {
     return { id: this.id() ?? 0, life: this.life(), seed: this.seed() };
+  }
+
+  /** The changes of the copy, if somebody edits one. */
+  get plan(): Plan | undefined {
+    return this.builder.isOn() ? this.builder.plan : undefined;
   }
 
   /** Shows a scenario, or the copy of it that somebody edits. */
@@ -112,6 +120,7 @@ export class Session {
     if (isNew) {
       this.server.usesRecordings.set(false);
       this.results.set([null, null]);
+      this.stretch.set(null);
       this.panes.place.set('stage');
     }
     this.isReady.set(false);
@@ -119,8 +128,7 @@ export class Session {
     const work = this.converts() ? 'Converting and playing' : 'Playing';
     this.notice.say(`${work}. Some scenarios take a few seconds.`);
     try {
-      const isCopy = this.builder.isOn();
-      const pair = await this.server.play(this.wish, isCopy ? this.builder.plan : undefined);
+      const pair = await this.server.play(this.wish, this.plan);
       if (number !== this.asked) return;
       this.isBusy.set(false);
       this.show(pair, isNew);
@@ -283,8 +291,7 @@ export class Session {
     this.isBusy.set(true);
     this.notice.say('Getting the run ready.');
     try {
-      const plan = this.builder.isOn() ? this.builder.plan : undefined;
-      const begin = await this.server.start(this.wish, side, plan);
+      const begin = await this.server.start(this.wish, side, this.plan);
       const done = (count: Count | null, message?: string) => {
         this.run.set(null);
         over();

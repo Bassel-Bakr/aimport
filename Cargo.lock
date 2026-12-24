@@ -44,6 +44,7 @@ version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-convert",
+ "aimport-geometry",
  "aimport-simulation",
  "serde",
  "serde_json",

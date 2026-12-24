@@ -97,6 +97,13 @@ impl Own {
         }
     }
 
+    /// Returns the half of its way on which it is, or nothing during a pause.
+    pub fn half(&self, now: f64) -> Option<Half> {
+        let way = self.way(now);
+        let half = if way < 0.0 { Half::Back } else { Half::There };
+        (way != 0.0).then_some(half)
+    }
+
     /// Returns where it moves: 1 there, -1 back, and 0 during a pause.
     pub fn way(&self, now: f64) -> f64 {
         match self.is_back {
@@ -177,6 +184,16 @@ impl Climb {
         } else if height >= high {
             let back = if movement.bounces { -self.speed } else { 0.0 };
             self.speed = self.speed.min(back);
+        }
+    }
+
+    /// Tells whether it holds its keys for up and for down. Who flies moves there, and others only jump.
+    pub fn holds(&self, movement: &Movement, now: f64) -> [bool; 2] {
+        let way = self.upward.way(now);
+        if movement.flight.is_some() {
+            [way > 0.0, way < 0.0]
+        } else {
+            [self.is_held, false]
         }
     }
 

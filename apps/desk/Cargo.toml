@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 aimport-contracts.workspace = true
 aimport-convert.workspace = true
+aimport-geometry.workspace = true
 aimport-simulation.workspace = true
 serde.workspace = true
 serde_json.workspace = true

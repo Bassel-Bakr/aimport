@@ -2,11 +2,11 @@
 
 import { Service, signal } from '@angular/core';
 
-import type { Begin, Line, Moment, Outcome, Pair, Plan, Post } from '../core/data';
+import type { Begin, Line, Moment, Outcome, Pair, Plan, Post, Preview } from '../core/data';
 import { type Download, save } from '../core/download';
+import { TIME } from '../core/stretch';
 import { ask } from './link';
 
-const TIME = 60;
 const KEY = 'converts';
 
 /** How a scenario is watched. */
@@ -17,6 +17,26 @@ export interface Wish {
   life: number;
   /** The number from which all chance comes. */
   seed: number;
+}
+
+/** Which movement of a bot somebody wants. Switches are 0 or 1. */
+export interface Movement {
+  /** The second at which it starts. */
+  from: number;
+  /** The second at which it ends. */
+  to: number;
+  /** The number of the version. */
+  side: number;
+  /** The place of the bot among those that are there at the same time. */
+  slot: number;
+  /** The number of the game that gets the files. */
+  game: number;
+  /** Whether the places are saved, and not the keys. */
+  places: number;
+  /** Whether the bot goes back the same way. */
+  back: number;
+  /** How many of them are saved, each with another seed. */
+  count: number;
 }
 
 /** Asks the server. Whatever goes wrong there is thrown here. */
@@ -78,6 +98,28 @@ export class Server {
   /** Tells what the player of a run does, and returns what happens then. */
   turn(run: number, turn: object): Promise<Moment[]> {
     return this.send(`/api/turn?run=${run}`, turn);
+  }
+
+  /** Returns the query about a movement in a scenario. */
+  private aboutMovement({ id, life, seed }: Wish, movement: Movement): string {
+    const parts = Object.entries(movement).map(([key, value]) => `${key}=${value}`);
+    return [this.about(id), `life=${life}`, `seed=${seed}`, ...parts].join('&');
+  }
+
+  /** Says which files a movement would have. */
+  movement(wish: Wish, movement: Movement, plan?: Plan): Promise<Preview> {
+    return this.send(`/api/movement?${this.aboutMovement(wish, movement)}`, plan);
+  }
+
+  /** Puts a movement into the folders of its game, or has the browser save it. */
+  exportMovement(
+    wish: Wish,
+    movement: Movement,
+    replaces: boolean,
+    plan?: Plan,
+  ): Promise<Outcome | Download> {
+    const query = `${this.aboutMovement(wish, movement)}&replace=${Number(replaces)}`;
+    return this.send(`/api/export?${query}`, plan);
   }
 
   /** Installs the conversion of a scenario. */

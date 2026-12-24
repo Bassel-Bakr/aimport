@@ -4,7 +4,7 @@ use crate::run::Run;
 use crate::shelf::Shelf;
 use crate::zip;
 use contracts::run::Start;
-use desk::{self, Choice, Converted, Fresh, Old, Plan};
+use desk::{self, Choice, Converted, Fresh, Movement, Old, Plan, Stretch};
 use serde::Serialize;
 
 /// What the path of an opened file begins with. The rest of it is the name of the file.
@@ -102,11 +102,23 @@ impl App {
             "/api/turn" => json(&self.turn(&question)),
             "/api/install" => {
                 let new = self.with(&question, |old| old.convert());
-                download(new.map(|Converted { fresh, .. }| vec![fresh]))
+                download(new.and_then(|Converted { fresh, .. }| bundle(vec![fresh])))
             }
             "/api/save" => {
                 let has_both = question.number("both") == Some(1.0);
-                download(self.with_plan(&question, |old, plan| old.save(plan, has_both)))
+                let new = self.with_plan(&question, |old, plan| old.save(plan, has_both));
+                download(new.and_then(bundle))
+            }
+            "/api/movement" => json(&self.movement(&question).map(|it| it.preview())),
+            "/api/export" => {
+                let movement = self.movement(&question);
+                download(movement.and_then(|movement| {
+                    Ok(Bundle {
+                        name: "Movement".to_owned(),
+                        games: vec![movement.game.name()],
+                        files: movement.places()?,
+                    })
+                }))
             }
             path => json::<()>(&Err(format!("{path} is not there"))),
         }
@@ -146,6 +158,13 @@ impl App {
         self.with(question, |old| work(old, &plan))
     }
 
+    /// Saves the movement of a bot in memory.
+    fn movement(&self, question: &Question) -> Result<Movement, String> {
+        let stretch = Stretch::read(|name| question.number(name))?;
+        let plan = Plan::read_any(question.content)?;
+        self.with(question, |old| old.movement(plan.as_ref(), &stretch))
+    }
+
     /// Begins a run, which ends the one before it.
     fn start(&mut self, question: &Question) -> Result<Start, String> {
         self.run = None;
@@ -182,28 +201,48 @@ fn json<T: Serialize>(data: &Result<T, String>) -> Vec<u8> {
     line.unwrap_or_default()
 }
 
-/// Writes new scenarios as one file, with a line about it before that.
-fn download(new: Result<Vec<Fresh>, String>) -> Vec<u8> {
-    match new.and_then(pack) {
+/// Files that are downloaded together.
+struct Bundle {
+    /// The name for all of them, without an extension.
+    name: String,
+    /// The games that they are for.
+    games: Vec<&'static str>,
+    /// Where each belongs, and what is in it.
+    files: Vec<(String, Vec<u8>)>,
+}
+
+/// Puts the files of new scenarios together.
+fn bundle(new: Vec<Fresh>) -> Result<Bundle, String> {
+    let name = new.first().map(|fresh| fresh.name.clone());
+    let games = new.iter().map(|fresh| fresh.game.name()).collect();
+    let files: Result<Vec<_>, _> = new.into_iter().map(Fresh::places).collect();
+    Ok(Bundle {
+        name: name.unwrap_or_default(),
+        games,
+        files: files?.concat(),
+    })
+}
+
+/// Writes files as one, with a line about it before that.
+fn download(files: Result<Bundle, String>) -> Vec<u8> {
+    match files.map(pack) {
         Ok((about, content)) => [json(&Ok(about)), content].join(&b'\n'),
         Err(error) => json::<()>(&Err(error)),
     }
 }
 
-/// Puts new scenarios into one file. It is a ZIP file if there are several.
-fn pack(new: Vec<Fresh>) -> Result<(Download, Vec<u8>), String> {
-    let name = new.first().map(|fresh| fresh.name.clone());
-    let games = new.iter().map(|fresh| fresh.game.name()).collect();
-    let files: Result<Vec<_>, _> = new.into_iter().map(Fresh::places).collect();
-    let mut files = files?.concat();
+/// Puts files into one. It is a ZIP file if there are several.
+fn pack(bundle: Bundle) -> (Download, Vec<u8>) {
+    let Bundle {
+        name,
+        games,
+        mut files,
+    } = bundle;
     let count = files.len();
     let single = (count == 1).then(|| files.remove(0));
     let (path, content) = match single {
         Some(file) => file,
-        None => (
-            format!("{}.zip", name.unwrap_or_default()),
-            zip::write(&files),
-        ),
+        None => (format!("{name}.zip"), zip::write(&files)),
     };
     let (folder, name) = path.rsplit_once('/').unwrap_or(("", &path));
     let about = Download {
@@ -212,7 +251,7 @@ fn pack(new: Vec<Fresh>) -> Result<(Download, Vec<u8>), String> {
         games,
         count,
     };
-    Ok((about, content))
+    (about, content)
 }
 
 #[cfg(test)]
