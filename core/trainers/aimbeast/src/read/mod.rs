@@ -217,27 +217,29 @@ impl Source<'_> {
         for key in ["TimeLimit", "TimeScale"] {
             self.value(key).ok_or(MissingKey(key))?;
         }
-        let infinite = self.settings.flag("InfiniteTime?");
-        let time_keys = ["InfiniteTime?", "TimeLimit"];
         let mut scenario = Scenario {
             name: Sourced::unsourced(file_name.to_owned()),
-            time_limit: self.time_limit(),
-            infinite_time: self
-                .settings
-                .sourced(infinite, &time_keys[..1 + usize::from(infinite)]),
+            time_limit: time_limit(&self.settings),
+            infinite_time: infinite_time(&self.settings),
             time_scale: self.settings.sourced_number("TimeScale"),
-            kill_limit: self.kill_limit(),
-            miss_limit: self.miss_limit(),
-            player_lives: self.player_lives(),
-            points: self.points(),
-            multipliers: self.multipliers(report),
+            kill_limit: kill_limit(&self.settings),
+            miss_limit: miss_limit(&self.settings),
+            player_lives: player_lives(&self.settings),
+            points: points(&self.settings),
+            multipliers: multipliers(&self.settings, report),
             character: self.name("CharacterProfile")?,
-            field_of_view: self.field_of_view(),
+            field_of_view: field_of_view(&self.settings),
             map: self.name("Map")?,
             bots: self.bots()?,
             ..Scenario::default()
         };
-        self.read_events(&mut scenario.points, &mut scenario.losses, report);
+        read_events(
+            &self.settings,
+            self.value("Events"),
+            &mut scenario.points,
+            &mut scenario.losses,
+            report,
+        );
         self.read_files(&mut scenario, &mut Files::new(find_file, report));
         hops::read(&self.settings, &mut scenario, report);
         Ok(scenario)
@@ -250,13 +252,14 @@ impl Source<'_> {
         let knockback = split_knockback(&mut player.value);
         let mut weapons = player.value.weapons.iter();
         let slows = weapons.any(|weapon| weapon.value.slowdown.is_some());
+        let size = self.value("SpawnOverlapProtectionBoxScale");
         let rules = Rules {
             player: player.value.character.movement.clone(),
             gravity,
             only_headshots: scenario.points.only_headshots.value,
-            delay: self.spawn_delay(),
-            free_radius: self.free_radius(),
-            free_box: self.free_box(),
+            delay: spawn_delay(&self.settings),
+            free_radius: free_radius(&self.settings, size),
+            free_box: free_box(&self.settings, size),
             knockback,
             slows,
             blocked: Rule::read(self.settings.text(BLOCKED)),
@@ -271,7 +274,10 @@ impl Source<'_> {
         } = read_all(&self.entries(), &rules, files);
         let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
         let moves = bots.any(|bot| !bot.value.patterns.is_empty());
-        scenario.bots.caveats.extend(self.block_caveats(moves));
+        scenario
+            .bots
+            .caveats
+            .extend(block_caveats(&self.settings, moves));
         scenario.bots.value.kinds = kinds;
         multiply(&mut scenario.points, &factors);
         let kills = scenario.player.as_ref().is_some_and(|player| {
@@ -313,162 +319,6 @@ impl Source<'_> {
             .map(|record| &record.value)
     }
 
-    /// Reads the time limit, of which only whole minutes and seconds count.
-    fn time_limit(&self) -> Sourced<f64> {
-        let mut limit = self.settings.sourced_number("TimeLimit");
-        if limit.value.fract() != 0.0 {
-            limit.value = limit.value.floor();
-            limit = limit.caveat(WHOLE_SECONDS);
-        }
-        if limit.value >= HOUR {
-            limit = limit.caveat(NO_HOURS);
-        }
-        limit
-    }
-
-    /// Reads the kill limit, which only works if it is a whole number.
-    fn kill_limit(&self) -> Sourced<Option<f64>> {
-        if !self.settings.flag("KillLimit?") {
-            return Sourced::default();
-        }
-        let kills = self.settings.get("KillLimit").and_then(parse_number);
-        let kills = kills.unwrap_or_default();
-        let works = kills > 0.0 && kills.fract() == 0.0;
-        let keys = ["KillLimit?", "KillLimit"];
-        let limit = self.settings.sourced(works.then_some(kills), &keys);
-        if works {
-            limit
-        } else {
-            limit.caveat("Aimbeast only ends a run at exactly this number, which no run reaches")
-        }
-    }
-
-    /// Reads the number of misses that ends a run, which is cut to a whole
-    /// number. The first miss always counts.
-    fn miss_limit(&self) -> Sourced<Option<f64>> {
-        if !self.settings.flag("EndGameOnMiss?") {
-            return Sourced::default();
-        }
-        let count = self.settings.number("EndGameOnMissCount");
-        let count = count.unwrap_or_default().trunc().max(1.0);
-        let keys = ["EndGameOnMiss?", "EndGameOnMissCount"];
-        self.settings.sourced(Some(count), &keys)
-    }
-
-    /// Reads the limits of the horizontal field of view.
-    fn field_of_view(&self) -> Sourced<Option<Range>> {
-        let [switch, min, max] = ["FixedHFOVRange?", "HFOVRangeMin", "HFOVRangeMax"];
-        if !self.settings.flag(switch) {
-            return Sourced::default();
-        }
-        let limits = Some(self.settings.range(min, max));
-        self.settings.sourced(limits, &[switch, min, max])
-    }
-
-    /// Reads whether the player has only one life.
-    fn player_lives(&self) -> Sourced<Option<f64>> {
-        let key = "OnPlayerDeath";
-        let ends = self.settings.text(key).eq_ignore_ascii_case("END SESSION");
-        self.settings.sourced(ends.then_some(1.0), &[key])
-    }
-
-    /// Reads what gives points, except for events.
-    fn points(&self) -> Points {
-        let per_kill = self.settings.sourced_number("ScorePerKill");
-        let key = "DivideByLifetime(ScorePerKill)";
-        let by_lifetime = per_kill.value > 0.0 && self.settings.flag(key);
-        Points {
-            per_kill: if by_lifetime {
-                per_kill
-            } else {
-                self.whole_points("ScorePerKill")
-            },
-            by_lifetime: self
-                .settings
-                .sourced(by_lifetime, &[key][..usize::from(by_lifetime)]),
-            per_body_hit: self.whole_points("ScorePerBodyHit"),
-            per_headshot: self.whole_points("ScorePerHeadshot"),
-            only_headshots: self
-                .settings
-                .sourced(self.settings.flag("OnlyHeadshot?"), &["OnlyHeadshot?"]),
-            others: !self.settings.is_default("ScoringSystem"),
-            ..Points::default()
-        }
-    }
-
-    /// Reads points, which Aimbeast rounds each time that it adds them.
-    fn whole_points(&self, key: &str) -> Sourced<f64> {
-        let mut points = self.settings.sourced_number(key);
-        if points.value.fract() != 0.0 {
-            points.value = points.value.round();
-            points = points.caveat(WHOLE_POINTS);
-        }
-        points
-    }
-
-    /// Reads both multipliers, which may be the same. The score has the square root of each
-    /// (docs/porting-followup.md, C-028).
-    fn multipliers(&self, report: &mut Report) -> Multipliers {
-        let mut multipliers = Multipliers::default();
-        for key in ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"] {
-            let sources = self.settings.describe(&[key]);
-            let multiplier = match self.settings.text(key).to_ascii_uppercase().as_str() {
-                "ACCURACY" => &mut multipliers.accuracy,
-                "CRITICAL RATE" => &mut multipliers.critical_rate,
-                "DAMAGE DONE" => &mut multipliers.damage_done,
-                "KILLS/DEATHS" => &mut multipliers.kills_per_death,
-                "TIME REMAINING" => &mut multipliers.time_left,
-                "NONE" => continue,
-                _ => {
-                    let reason = "Aimbeast does not know this multiplier, so it has no effect";
-                    report.add(&sources, None, &[reason]);
-                    continue;
-                }
-            };
-            multiplier.value += 0.5;
-            multiplier.sources.extend(sources);
-        }
-        multipliers
-    }
-
-    /// Reads the points that events take for each miss, and reports all other
-    /// active events. The first entries are active.
-    fn read_events(&self, points: &mut Points, losses: &mut Losses, report: &mut Report) {
-        let events = match self.value("Events") {
-            Some(Value::Structs(events)) if self.settings.flag("Enable Events?") => events,
-            _ => return,
-        };
-        let active = self.settings.number("Events Amount").unwrap_or_default() as usize;
-        for (number, event) in (1..).zip(&events.elements).take(active) {
-            let trigger = text_field(event, "EventTrigger");
-            let always = trigger == "ON MISS" && number_field(event, "EventChance") >= 1.0;
-            let effects = match field(event, "EventsTriggered") {
-                Some(TagValue::Structs(effects)) => effects.elements.as_slice(),
-                _ => &[],
-            };
-            let count = number_field(event, "EventTriggeredAmount") as usize;
-            for effect in effects.iter().take(count) {
-                let label = text_field(effect, "EventTriggered").to_ascii_uppercase();
-                let (amount, is_penalty) = match label.as_str() {
-                    "POINTS PENALTY" => (number_field(effect, "PointsPenaltyAmount"), true),
-                    "POINTS BONUS" => (number_field(effect, "PointsBonusAmount"), false),
-                    _ => (0.0, false),
-                };
-                let source = format!("event {number}: {trigger}, {label} {amount}");
-                if always && is_penalty && amount > 0.0 {
-                    losses.per_miss.value += amount;
-                    losses.per_miss.sources.push(source);
-                } else {
-                    points.others |= label == "POINTS BONUS";
-                    report.add(&[source], None, &["this event is not converted yet"]);
-                }
-            }
-        }
-        if losses.per_miss.value > 0.0 {
-            losses.per_miss.caveats.push(NO_DEBT);
-        }
-    }
-
     /// Reads a name, which must not be empty.
     fn name(&self, key: &'static str) -> Result<Sourced<String>, MissingKey> {
         match self.settings.text(key) {
@@ -485,83 +335,6 @@ impl Source<'_> {
         }
     }
 
-    /// Returns how the scenario blocks spawn points.
-    fn blocking(&self) -> Blocking {
-        let kind = self.settings.text("SpawnOverlapProtectionDurationType");
-        let time = self.settings.number("SpawnOverlapProtectionTime");
-        if self.settings.flag("DisableSpawnOverlapProtection?") {
-            Blocking::Occupied
-        } else if kind.eq_ignore_ascii_case("BOT LIFETIME") {
-            Blocking::Lifetime
-        } else if self.settings.flag(BLOCKING[6]) {
-            Blocking::Near
-        } else if time.is_some_and(|time| time > FRAME) {
-            Blocking::Timed
-        } else {
-            Blocking::Nothing
-        }
-    }
-
-    /// Returns how far a spawn point must be from every bot to be used.
-    fn free_radius(&self) -> f64 {
-        let radius = self.settings.number("SpawnOverlapProtectionRadius");
-        match self.blocking() {
-            Blocking::Nothing => 0.0,
-            Blocking::Occupied => MARKER,
-            _ if self.blocks_a_box() => self.narrowest_side() + MARKER,
-            _ => radius.unwrap_or_default() + MARKER,
-        }
-    }
-
-    /// Returns how far a spawn point must be from every bot in one of the three directions to be used, if the
-    /// blocked area is a box.
-    fn free_box(&self) -> Option<[f64; 3]> {
-        let is_box = self.blocks_a_box()
-            && !matches!(self.blocking(), Blocking::Occupied | Blocking::Nothing);
-        is_box.then(|| self.sides().map(|side| side + MARKER))
-    }
-
-    /// Tells whether the blocked area around a bot is a box.
-    fn blocks_a_box(&self) -> bool {
-        self.settings.number("SpawnOverlapProtectionShape") == Some(1.0)
-    }
-
-    /// Returns the distance from the middle of the blocked box to its nearest side.
-    fn narrowest_side(&self) -> f64 {
-        self.sides().into_iter().fold(f64::INFINITY, f64::min)
-    }
-
-    /// Returns the distances from the middle of the blocked box to its sides.
-    fn sides(&self) -> [f64; 3] {
-        let Some(Value::Vector(sides)) = self.value("SpawnOverlapProtectionBoxScale") else {
-            return [0.0; 3];
-        };
-        let sides = sides.map(f64::from);
-        sides.map(|side| if side.is_finite() { side.abs() } else { 0.0 })
-    }
-
-    /// Says how the blocked spawn points differ from those that are near a bot at
-    /// the moment. The bots may move.
-    fn block_caveats(&self, moves: bool) -> Vec<&'static str> {
-        let blocking = self.blocking();
-        let has_area = !matches!(blocking, Blocking::Occupied | Blocking::Nothing);
-        let mut reasons = Vec::new();
-        if has_area && self.blocks_a_box() {
-            reasons.push(NARROW);
-        }
-        match blocking {
-            Blocking::Timed => reasons.push(TIMED),
-            Blocking::Lifetime if moves => reasons.push(LEFT),
-            _ => {}
-        }
-        reasons
-    }
-
-    /// Tells whether the bots appear in their order.
-    fn in_turn(&self) -> bool {
-        self.settings.flag("SpawnInOrderBots?")
-    }
-
     /// Reads what the scenario says about the bots, without the bots themselves.
     /// Aimbeast chooses one for every spawn.
     fn bots(&self) -> Result<Sourced<Bots>, MissingKey> {
@@ -571,8 +344,8 @@ impl Source<'_> {
         }
         let count = self.settings.number("BotNumber");
         let count = count.ok_or(MissingKey("BotNumber"))?;
-        let count = self.threshold().map_or(count, |most| count.min(most));
-        let order = if self.in_turn() {
+        let count = threshold(&self.settings).map_or(count, |most| count.min(most));
+        let order = if in_turn(&self.settings) {
             Order::InTurn
         } else {
             Order::Random
@@ -601,13 +374,13 @@ impl Source<'_> {
             keys.extend(THRESHOLD);
         }
         let mut bots = self.settings.sourced(bots, &keys);
-        if self.settings.flag(THRESHOLD[0]) && self.spawns_at_once() {
+        if self.settings.flag(THRESHOLD[0]) && spawns_at_once(&self.settings) {
             bots = bots.caveat(ALL_AT_ONCE);
         }
         if names.len() > MOST_BOTS {
             bots = bots.caveat("AimPort reads at most 1000 bots");
         }
-        if is_delayed && self.spawns_at_once() {
+        if is_delayed && spawns_at_once(&self.settings) {
             bots = bots.caveat("Aimbeast ignores the spawn delay if bots spawn instantly");
         } else if is_delayed {
             if !self.settings.flag("SkipFirstSpawnDelay?") {
@@ -626,7 +399,7 @@ impl Source<'_> {
     /// numbers of their spawn points. Without usable weights it is always the
     /// first one.
     fn entries(&self) -> Vec<Entry> {
-        let in_turn = self.in_turn();
+        let in_turn = in_turn(&self.settings);
         let weights: &[f32] = match self.value("BotsWeight") {
             Some(Value::Floats(weights)) if weights.len() > 1 => weights,
             _ => &[],
@@ -659,30 +432,272 @@ impl Source<'_> {
             without_repeats(entries)
         }
     }
+}
 
-    /// Returns how many bots there are at the same time at most, if a new one only appears while few are
-    /// left.
-    fn threshold(&self) -> Option<f64> {
-        let [switch, most] = THRESHOLD;
-        let waits = self.settings.flag(switch) && !self.spawns_at_once();
-        let most = waits.then(|| self.settings.number(most).unwrap_or_default());
-        most.map(|most| most.floor() + 1.0)
+/// Reads whether a run never ends by itself.
+fn infinite_time(settings: &Settings) -> Sourced<bool> {
+    let infinite = settings.flag("InfiniteTime?");
+    let keys = ["InfiniteTime?", "TimeLimit"];
+    settings.sourced(infinite, &keys[..1 + usize::from(infinite)])
+}
+
+/// Reads the time limit, of which only whole minutes and seconds count.
+fn time_limit(settings: &Settings) -> Sourced<f64> {
+    let mut limit = settings.sourced_number("TimeLimit");
+    if limit.value.fract() != 0.0 {
+        limit.value = limit.value.floor();
+        limit = limit.caveat(WHOLE_SECONDS);
     }
-
-    /// Tells whether bots appear without any delay.
-    fn spawns_at_once(&self) -> bool {
-        let system = self.settings.text("SpawningSystem");
-        system.eq_ignore_ascii_case("INSTANT")
+    if limit.value >= HOUR {
+        limit = limit.caveat(NO_HOURS);
     }
+    limit
+}
 
-    /// Reads the time before each spawn.
-    fn spawn_delay(&self) -> Range {
-        if !self.settings.flag("CustomSpawnDelay?") || self.spawns_at_once() {
-            return Range::default();
+/// Reads the kill limit, which only works if it is a whole number.
+fn kill_limit(settings: &Settings) -> Sourced<Option<f64>> {
+    if !settings.flag("KillLimit?") {
+        return Sourced::default();
+    }
+    let kills = settings.get("KillLimit").and_then(parse_number);
+    let kills = kills.unwrap_or_default();
+    let works = kills > 0.0 && kills.fract() == 0.0;
+    let keys = ["KillLimit?", "KillLimit"];
+    let limit = settings.sourced(works.then_some(kills), &keys);
+    if works {
+        limit
+    } else {
+        limit.caveat("Aimbeast only ends a run at exactly this number, which no run reaches")
+    }
+}
+
+/// Reads the number of misses that ends a run, which is cut to a whole
+/// number. The first miss always counts.
+fn miss_limit(settings: &Settings) -> Sourced<Option<f64>> {
+    if !settings.flag("EndGameOnMiss?") {
+        return Sourced::default();
+    }
+    let count = settings.number("EndGameOnMissCount");
+    let count = count.unwrap_or_default().trunc().max(1.0);
+    let keys = ["EndGameOnMiss?", "EndGameOnMissCount"];
+    settings.sourced(Some(count), &keys)
+}
+
+/// Reads the limits of the horizontal field of view.
+fn field_of_view(settings: &Settings) -> Sourced<Option<Range>> {
+    let [switch, min, max] = ["FixedHFOVRange?", "HFOVRangeMin", "HFOVRangeMax"];
+    if !settings.flag(switch) {
+        return Sourced::default();
+    }
+    let limits = Some(settings.range(min, max));
+    settings.sourced(limits, &[switch, min, max])
+}
+
+/// Reads whether the player has only one life.
+fn player_lives(settings: &Settings) -> Sourced<Option<f64>> {
+    let key = "OnPlayerDeath";
+    let ends = settings.text(key).eq_ignore_ascii_case("END SESSION");
+    settings.sourced(ends.then_some(1.0), &[key])
+}
+
+/// Reads what gives points, except for events.
+fn points(settings: &Settings) -> Points {
+    let per_kill = settings.sourced_number("ScorePerKill");
+    let key = "DivideByLifetime(ScorePerKill)";
+    let by_lifetime = per_kill.value > 0.0 && settings.flag(key);
+    Points {
+        per_kill: if by_lifetime {
+            per_kill
+        } else {
+            whole_points(settings, "ScorePerKill")
+        },
+        by_lifetime: settings.sourced(by_lifetime, &[key][..usize::from(by_lifetime)]),
+        per_body_hit: whole_points(settings, "ScorePerBodyHit"),
+        per_headshot: whole_points(settings, "ScorePerHeadshot"),
+        only_headshots: settings.sourced(settings.flag("OnlyHeadshot?"), &["OnlyHeadshot?"]),
+        others: !settings.is_default("ScoringSystem"),
+        ..Points::default()
+    }
+}
+
+/// Reads points, which Aimbeast rounds each time that it adds them.
+fn whole_points(settings: &Settings, key: &str) -> Sourced<f64> {
+    let mut points = settings.sourced_number(key);
+    if points.value.fract() != 0.0 {
+        points.value = points.value.round();
+        points = points.caveat(WHOLE_POINTS);
+    }
+    points
+}
+
+/// Reads both multipliers, which may be the same. The score has the square root of each
+/// (docs/porting-followup.md, C-028).
+fn multipliers(settings: &Settings, report: &mut Report) -> Multipliers {
+    let mut multipliers = Multipliers::default();
+    for key in ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"] {
+        let sources = settings.describe(&[key]);
+        let multiplier = match settings.text(key).to_ascii_uppercase().as_str() {
+            "ACCURACY" => &mut multipliers.accuracy,
+            "CRITICAL RATE" => &mut multipliers.critical_rate,
+            "DAMAGE DONE" => &mut multipliers.damage_done,
+            "KILLS/DEATHS" => &mut multipliers.kills_per_death,
+            "TIME REMAINING" => &mut multipliers.time_left,
+            "NONE" => continue,
+            _ => {
+                let reason = "Aimbeast does not know this multiplier, so it has no effect";
+                report.add(&sources, None, &[reason]);
+                continue;
+            }
+        };
+        multiplier.value += 0.5;
+        multiplier.sources.extend(sources);
+    }
+    multipliers
+}
+
+/// Reads the points that these events take for each miss, and reports all other
+/// active ones. The first entries are active.
+fn read_events(
+    settings: &Settings,
+    events: Option<&Value>,
+    points: &mut Points,
+    losses: &mut Losses,
+    report: &mut Report,
+) {
+    let events = match events {
+        Some(Value::Structs(events)) if settings.flag("Enable Events?") => events,
+        _ => return,
+    };
+    let active = settings.number("Events Amount").unwrap_or_default() as usize;
+    for (number, event) in (1..).zip(&events.elements).take(active) {
+        let trigger = text_field(event, "EventTrigger");
+        let always = trigger == "ON MISS" && number_field(event, "EventChance") >= 1.0;
+        let effects = match field(event, "EventsTriggered") {
+            Some(TagValue::Structs(effects)) => effects.elements.as_slice(),
+            _ => &[],
+        };
+        let count = number_field(event, "EventTriggeredAmount") as usize;
+        for effect in effects.iter().take(count) {
+            let label = text_field(effect, "EventTriggered").to_ascii_uppercase();
+            let (amount, is_penalty) = match label.as_str() {
+                "POINTS PENALTY" => (number_field(effect, "PointsPenaltyAmount"), true),
+                "POINTS BONUS" => (number_field(effect, "PointsBonusAmount"), false),
+                _ => (0.0, false),
+            };
+            let source = format!("event {number}: {trigger}, {label} {amount}");
+            if always && is_penalty && amount > 0.0 {
+                losses.per_miss.value += amount;
+                losses.per_miss.sources.push(source);
+            } else {
+                points.others |= label == "POINTS BONUS";
+                report.add(&[source], None, &["this event is not converted yet"]);
+            }
         }
-        self.settings
-            .range("CustomSpawnDelay", "CustomSpawnDelayMax")
     }
+    if losses.per_miss.value > 0.0 {
+        losses.per_miss.caveats.push(NO_DEBT);
+    }
+}
+
+/// Returns how the scenario blocks spawn points.
+fn blocking(settings: &Settings) -> Blocking {
+    let kind = settings.text("SpawnOverlapProtectionDurationType");
+    let time = settings.number("SpawnOverlapProtectionTime");
+    if settings.flag("DisableSpawnOverlapProtection?") {
+        Blocking::Occupied
+    } else if kind.eq_ignore_ascii_case("BOT LIFETIME") {
+        Blocking::Lifetime
+    } else if settings.flag(BLOCKING[6]) {
+        Blocking::Near
+    } else if time.is_some_and(|time| time > FRAME) {
+        Blocking::Timed
+    } else {
+        Blocking::Nothing
+    }
+}
+
+/// Returns how far a spawn point must be from every bot to be used. The blocked area may be a box, which
+/// has this size then.
+fn free_radius(settings: &Settings, size: Option<&Value>) -> f64 {
+    let radius = settings.number("SpawnOverlapProtectionRadius");
+    match blocking(settings) {
+        Blocking::Nothing => 0.0,
+        Blocking::Occupied => MARKER,
+        _ if blocks_a_box(settings) => narrowest_side(size) + MARKER,
+        _ => radius.unwrap_or_default() + MARKER,
+    }
+}
+
+/// Returns how far a spawn point must be from every bot in one of the three directions to be used, if the
+/// blocked area is a box of this size.
+fn free_box(settings: &Settings, size: Option<&Value>) -> Option<[f64; 3]> {
+    let is_box = blocks_a_box(settings)
+        && !matches!(blocking(settings), Blocking::Occupied | Blocking::Nothing);
+    is_box.then(|| sides(size).map(|side| side + MARKER))
+}
+
+/// Tells whether the blocked area around a bot is a box.
+fn blocks_a_box(settings: &Settings) -> bool {
+    settings.number("SpawnOverlapProtectionShape") == Some(1.0)
+}
+
+/// Returns the distance from the middle of a blocked box of this size to its nearest side.
+fn narrowest_side(size: Option<&Value>) -> f64 {
+    sides(size).into_iter().fold(f64::INFINITY, f64::min)
+}
+
+/// Returns the distances from the middle of a blocked box of this size to its sides.
+fn sides(size: Option<&Value>) -> [f64; 3] {
+    let Some(Value::Vector(sides)) = size else {
+        return [0.0; 3];
+    };
+    let sides = sides.map(f64::from);
+    sides.map(|side| if side.is_finite() { side.abs() } else { 0.0 })
+}
+
+/// Says how the blocked spawn points differ from those that are near a bot at
+/// the moment. The bots may move.
+fn block_caveats(settings: &Settings, moves: bool) -> Vec<&'static str> {
+    let blocking = blocking(settings);
+    let has_area = !matches!(blocking, Blocking::Occupied | Blocking::Nothing);
+    let mut reasons = Vec::new();
+    if has_area && blocks_a_box(settings) {
+        reasons.push(NARROW);
+    }
+    match blocking {
+        Blocking::Timed => reasons.push(TIMED),
+        Blocking::Lifetime if moves => reasons.push(LEFT),
+        _ => {}
+    }
+    reasons
+}
+
+/// Tells whether the bots appear in their order.
+fn in_turn(settings: &Settings) -> bool {
+    settings.flag("SpawnInOrderBots?")
+}
+
+/// Returns how many bots there are at the same time at most, if a new one only appears while few are
+/// left.
+fn threshold(settings: &Settings) -> Option<f64> {
+    let [switch, most] = THRESHOLD;
+    let waits = settings.flag(switch) && !spawns_at_once(settings);
+    let most = waits.then(|| settings.number(most).unwrap_or_default());
+    most.map(|most| most.floor() + 1.0)
+}
+
+/// Tells whether bots appear without any delay.
+fn spawns_at_once(settings: &Settings) -> bool {
+    let system = settings.text("SpawningSystem");
+    system.eq_ignore_ascii_case("INSTANT")
+}
+
+/// Reads the time before each spawn.
+fn spawn_delay(settings: &Settings) -> Range {
+    if !settings.flag("CustomSpawnDelay?") || spawns_at_once(settings) {
+        return Range::default();
+    }
+    settings.range("CustomSpawnDelay", "CustomSpawnDelayMax")
 }
 
 /// Tells whether each hit on the body kills any of these bots.
