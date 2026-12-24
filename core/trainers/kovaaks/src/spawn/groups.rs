@@ -1,11 +1,30 @@
 //! Reads the spawn groups of bots (docs/porting-followup.md, C-062). If a bot with one dies, the game
 //! waits until all living bots of the same group are dead. Then all of them come back together.
 
+use crate::common::slots::slot_bots;
+use crate::file::kinds::BOT;
+use crate::file::names::split_names;
+use crate::file::profiles::Profiles;
 use contracts::model::Bots;
+use support::settings::Settings;
 
 /// Reason for a bot that waits for some of the others, but not for all.
 const ALONE: &str =
     "it comes back as soon as it is dead, not only when all bots of its spawn group are";
+
+/// Reads the bots that each slot can have with their spawn groups.
+pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Vec<Vec<(String, i32)>> {
+    let slots = split_names(top.text("AddedBots")).into_iter();
+    let groups = slots.map(|slot| {
+        let names = slot_bots(profiles, slot).into_iter();
+        let names = names.map(|name| {
+            let group = profiles.find(&BOT, &name, &[]).value.signed("SpawnGroup") as i32;
+            (name, group)
+        });
+        names.collect()
+    });
+    groups.collect()
+}
 
 /// Decides whether all bots come back together, from the spawn groups of the bots in each slot. If
 /// only some of them wait for each other, those bots say so.

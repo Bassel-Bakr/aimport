@@ -1,12 +1,12 @@
 //! Puts the player of a scenario together (docs/kovaaks-sce-format.md, sections 4.2 to 4.6).
 
+use crate::common::slots;
 use crate::file::kinds::{BOT, WEAPON};
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
-use crate::read::profiles::{
-    HEALING, INVERTED, blocks_view, character, clear_view, explosion_losses, heals,
-};
+use crate::read::profiles::{HEALING, character, explosion_losses, heals};
 use crate::read::{bots, profiles};
+use crate::spawn::room::{INVERTED, blocks_view, clear_view};
 use contracts::model::Sourced;
 use contracts::model::profiles::{Player, Weapon};
 use support::settings::Settings;
@@ -49,7 +49,7 @@ fn is_hurt(profiles: &Profiles, top: &Settings, player: &Settings) -> bool {
     let slots = split_names(top.text("AddedBots"));
     let mut names = slots
         .into_iter()
-        .flat_map(|slot| profiles::slot(profiles, slot));
+        .flat_map(|slot| slots::slot_bots(profiles, slot));
     let hurts = |name: String| {
         let bot = BOT.read(profiles.section(&BOT, &name));
         let body = profiles.character(bot.text("CharacterProfile"));

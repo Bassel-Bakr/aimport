@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::map::read::Layout;
+use crate::map::teams::Teams;
 use geometry::space::Point;
 
 /// A map with a cube, a volume for bots and a zone.

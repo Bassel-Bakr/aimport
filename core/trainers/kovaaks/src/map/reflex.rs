@@ -5,7 +5,8 @@
 mod tests;
 
 use crate::map::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
-use crate::map::read::{Layout, Place, Teams};
+use crate::map::read::{Layout, Place};
+use crate::map::teams::Teams;
 use contracts::model::map::Area;
 use geometry::mesh::{Part, Placement};
 use geometry::solid::Surface;

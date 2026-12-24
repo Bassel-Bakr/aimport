@@ -11,6 +11,11 @@ pub(crate) mod profiles;
 use crate::file::format::{Document, Line, Map};
 use crate::file::sections::Sections;
 use crate::file::text::{clean, format_number};
+use crate::map::write as maps;
+use crate::map::write::Frame;
+use crate::path::write as paths;
+use crate::spawn::write as slots;
+use crate::weapon::misses;
 use crate::write::profiles::{NAME_ONLY, NewBots};
 use crate::{CHALLENGE, INFINITE_TIME, STEEPEST_SLOPE};
 use contracts::model::profiles::{Movement, Player, Range};
@@ -126,7 +131,7 @@ pub(crate) fn write(model: &Scenario, report: &mut Report) -> Document<'static> 
     writer.write_score(model);
     writer.write_session(model);
     writer.convert(&model.name, "Name", clean(&model.name.value), &[]);
-    let player = crate::write::profiles::player(model);
+    let player = profiles::player(model);
     writer.write_player(model, &player, &mut sections);
     let bots = writer.write_bots(model, &player.value, &mut sections);
     let map = writer.write_map(model, &player.value, &bots);
@@ -200,8 +205,8 @@ impl Writer<'_> {
         self.convert_limit(&model.kill_limit, "EndChallengeAfterKills");
         self.convert_limit(&model.damage_limit, "EndChallengeAfterDamage");
         self.write_field_of_view(&model.field_of_view);
-        let lives = crate::weapon::misses::lives(model).to_string();
-        let reasons = crate::weapon::misses::reasons(model);
+        let lives = misses::lives(model).to_string();
+        let reasons = misses::reasons(model);
         let key = "PlayerMaxLives";
         self.convert(&model.miss_limit, key, lives.clone(), &reasons);
         self.convert(&model.player_lives, key, lives, &[]);
@@ -348,7 +353,7 @@ impl Writer<'_> {
         let (body, head) = (&points.per_body_hit, &points.per_headshot);
         let both = body.clone().with(head).with(&points.only_headshots);
         let (hit, reasons): (_, &[_]) = if points.only_headshots.value {
-            if crate::write::profiles::have_heads(model) {
+            if profiles::have_heads(model) {
                 (head.value, &[])
             } else {
                 let reason = "only headshots count, but some bots have no head, so all hits on \
@@ -422,7 +427,7 @@ impl Writer<'_> {
         player: &Sourced<Player>,
         sections: &mut Sections,
     ) {
-        let name = crate::write::profiles::write_player(model, player, sections, self.report);
+        let name = profiles::write_player(model, player, sections, self.report);
         let reasons: &[_] = if model.player.is_some() {
             &[]
         } else {
@@ -439,9 +444,9 @@ impl Writer<'_> {
         player: &Player,
         sections: &mut Sections,
     ) -> NewBots {
-        let new = crate::write::profiles::write_bots(model, player, sections, self.report);
+        let new = profiles::write_bots(model, player, sections, self.report);
         let bots = &model.bots;
-        let mut slots = crate::spawn::write::fill(&bots.value, &new.names, sections);
+        let mut slots = slots::fill(&bots.value, &new.names, sections);
         if bots.value.kinds.iter().any(|kind| kind.profile.is_none()) {
             slots.reasons.push(NAME_ONLY);
         }
@@ -472,10 +477,10 @@ impl Writer<'_> {
     fn write_map(&mut self, model: &Scenario, player: &Player, bots: &NewBots) -> String {
         let name = format!("{}.json", clean(&model.map.value));
         let mut reasons = Vec::new();
-        let frame = crate::map::write::Frame::of(&player.character);
+        let frame = Frame::of(&player.character);
         let empty = map::Map::default();
         let source = model.geometry.as_ref().map_or(&empty, |map| &map.value);
-        let new = crate::map::write::write(source, frame, &bots.bodies, &mut reasons);
+        let new = maps::write(source, frame, &bots.bodies, &mut reasons);
         reasons.extend(slope_loss(source, model));
         match &model.geometry {
             Some(geometry) => {
@@ -484,7 +489,7 @@ impl Writer<'_> {
                 self.report.add_value(geometry, Some(target), &reasons);
                 let groups = geometry.value.spawn_groups.iter();
                 for path in groups.filter_map(|group| group.path.as_ref()) {
-                    let count = crate::path::write::waypoints(&path.value.points).len();
+                    let count = paths::waypoints(&path.value.points).len();
                     let target = format!("[Map Data] {count} waypoints of a looping path");
                     self.report.add_value(path, Some(target), &[]);
                 }

@@ -9,21 +9,19 @@ use crate::common::ability::{ROUNDING, SHORTEST_TRY, tries_after};
 use crate::common::rise::Rise;
 use crate::common::turns::turns;
 use crate::file::format::Section;
-use crate::file::kinds::{BOT, CHARACTER, DODGE, MELEE, ROTATION, WEAPON};
-use crate::file::names::{split_extension, split_names, weighted};
+use crate::file::kinds::{CHARACTER, DODGE, MELEE, WEAPON};
+use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
 use crate::file::text::parse_vector;
-use crate::map::read::distance_to_body;
 use crate::movement::rules;
 use crate::weapon::{aiming, backfire};
 use crate::{HEALTH_STEP, OUT_OF_REACH, STEEPEST_SLOPE};
 use contracts::model::profiles::{
-    AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
-    Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
-    Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Start, Swing, WallTurn,
-    Weapon,
+    AirJumps, Bot, Change, Character, Directions, FARTHEST, Falloff, First, Flight, Half, Head,
+    Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Projectile,
+    Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Start, Swing, WallTurn, Weapon,
 };
-use contracts::model::{BotKind, Bots, HitDamage, Order, Sourced};
+use contracts::model::{HitDamage, Sourced};
 use support::settings::{Settings, parse_number, parse_signed};
 
 /// Delay in seconds that nobody notices.
@@ -48,50 +46,11 @@ const NO_SIGHTS: &str = "it also shoots without aiming down the sights";
 /// Reason for two weapons that become one.
 const TOGETHER: &str = "it and the weapon that shoots with it are one, so a shot counts as one hit";
 
-/// Reason for the bots of several rotations.
-pub(crate) const ONE_ORDER: &str =
-    "the bots of all slots follow each other in one order, which differs if some live longer";
-
-/// Reason for slots with different bots of which some come from a rotation.
-pub(crate) const MIXED: &str =
-    "every slot can have any of the bots, so the number of each bot varies";
-
-/// Reason for a player with the inverted rule for what is in view.
-pub(crate) const INVERTED: &str =
-    "new bots appear anywhere, not only where the player looks if possible";
-
-/// Share of its radius that a body keeps away from others in any case.
-const OWN_ROOM: f64 = 1.5;
-
 /// Reason for a character that hits or kills others to get health back.
 pub(crate) const HEALING: &str = "its hits and kills give it no health back";
 
 /// Distance in centimetres that a shot without a flight must reach to hit anybody.
 const NO_REACH: f64 = 1.0;
-
-/// Tells whether points in or out of the player's view are blocked.
-pub(crate) fn blocks_view(player: &Settings) -> bool {
-    let keys = ["BlockSpawnDistance", "BlockSpawnFOV"];
-    keys.iter().all(|key| player.signed(key) > 0.0)
-}
-
-/// Reads the part of the player's view in which no bot appears.
-pub(crate) fn clear_view(player: &Settings) -> Option<ClearView> {
-    let is_clear = blocks_view(player) && !player.flag("InvertBlockedSpawn");
-    is_clear.then(|| ClearView {
-        angle: player.signed("BlockSpawnFOV"),
-        reach: player.signed("BlockSpawnDistance"),
-    })
-}
-
-/// Returns the radius around the middle of a body in which no other one like it appears. The game
-/// measures from the spawn points, which are farther away from the bodies above them.
-pub(crate) fn free_radius(body: &Settings) -> f64 {
-    let own = OWN_ROOM * body.number("MainBBRadius").unwrap_or_default();
-    let radius = body.signed("BlockedSpawnRadius").max(own);
-    let distance = distance_to_body(body);
-    (radius.powi(2) - distance.powi(2)).max(0.0).sqrt()
-}
 
 /// Reads what the player and the bots have in common.
 pub(crate) fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
@@ -694,19 +653,6 @@ pub(crate) fn body<'a>(
     }
 }
 
-/// Returns the names of the bots that can be in a slot.
-pub(crate) fn slot(profiles: &Profiles, slot: &str) -> Vec<String> {
-    let (name, extension) = split_extension(slot, &["bot", "rot"]);
-    let is_rotation = extension.eq_ignore_ascii_case("rot");
-    match is_rotation.then(|| rotation(profiles, name)).flatten() {
-        Some(rotation) => {
-            let kinds = rotation.value.kinds.into_iter();
-            kinds.map(|kind| kind.name).collect()
-        }
-        None => vec![name.to_owned()],
-    }
-}
-
 /// Tells whether the shots of a weapon hurt or push somebody. One that the file does not have may
 /// do so.
 fn harms(profiles: &Profiles, name: &str) -> bool {
@@ -840,78 +786,6 @@ pub(crate) fn weapon(
         weapon = weapon.caveat("how it changes the player's speed is not converted yet");
     }
     weapon
-}
-
-/// Returns the names of the bots that a slot can have with their spawn groups: those of its
-/// rotation, or the one with its name.
-pub(crate) fn spawn_groups(
-    profiles: &Profiles,
-    name: &str,
-    rotation: Option<&Sourced<Bots>>,
-) -> Vec<(String, i32)> {
-    let kinds = rotation.map(|rotation| rotation.value.kinds.iter());
-    let names = kinds.map(|kinds| kinds.map(|kind| kind.name.clone()).collect());
-    let names: Vec<String> = names.unwrap_or_else(|| vec![name.to_owned()]);
-    let group = |name: &String| profiles.find(&BOT, name, &[]).value.signed("SpawnGroup") as i32;
-    let groups = names.iter().map(group).collect::<Vec<_>>();
-    names.into_iter().zip(groups).collect()
-}
-
-/// Returns the bots of several slots in the order in which they appear, as long as all of them live equally
-/// long. This needs a rotation in each slot, and all of the same length without any chance.
-pub(crate) fn one_order(profiles: &Profiles, slots: &[&str]) -> Option<Vec<BotKind>> {
-    let turns = slots.iter().map(|slot| {
-        let (name, extension) = split_extension(slot, &["bot", "rot"]);
-        let is_rotation = extension.eq_ignore_ascii_case("rot");
-        let found = is_rotation
-            .then(|| rotation(profiles, name))
-            .flatten()?
-            .value;
-        (found.order == Order::InTurn).then_some(found.kinds)
-    });
-    let turns: Vec<_> = turns.collect::<Option<_>>()?;
-    let count = turns.first()?.len();
-    let is_even = slots.len() > 1 && turns.iter().all(|kinds| kinds.len() == count);
-    let order = (0..count).flat_map(|turn| turns.iter().map(move |kinds| kinds[turn].clone()));
-    is_even.then(|| order.collect())
-}
-
-/// Reads the bots of a rotation, with weights that add up to 1. They only
-/// appear in turn if no weight matters.
-pub(crate) fn rotation(profiles: &Profiles, name: &str) -> Option<Sourced<Bots>> {
-    profiles.section(&ROTATION, name)?;
-    let found = profiles.find(&ROTATION, name, &[]);
-    let entries = weighted(&found.value, "ProfileNames", "ProfileWeights");
-    let total: f64 = entries.iter().map(|(_, weight)| weight).sum();
-    let first = entries.first()?.1;
-    let is_even = entries.iter().all(|(_, weight)| *weight == first);
-    let is_random = found.value.flag("Randomized");
-    let kinds = entries.iter().map(|(name, weight)| BotKind {
-        name: (*name).to_owned(),
-        weight: weight / total,
-        profile: None,
-    });
-    let bots = Bots {
-        kinds: kinds.collect(),
-        order: if !is_random && is_even {
-            Order::InTurn
-        } else {
-            Order::Random
-        },
-        ..Bots::default()
-    };
-    let first = entries.first()?.0;
-    let has_others = entries.iter().any(|(name, _)| *name != first);
-    let repeats = is_random && has_others && !found.value.flag("AllowRepeatEntries");
-    let mut bots = found.map(|_| bots);
-    if repeats {
-        bots = bots.caveat("a bot of the rotation may appear twice in a row here");
-    }
-    Some(if is_random || is_even {
-        bots
-    } else {
-        bots.caveat("bots of a rotation appear at random by their weight, not in turn")
-    })
 }
 
 /// Reads the melee abilities of a bot with this character that push others.

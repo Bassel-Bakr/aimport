@@ -2,12 +2,12 @@
 
 use super::*;
 use crate::Kovaaks;
-use crate::file::profiles::Profiles;
 use crate::recorded::{
     Cells, Finding, Known, Row, Table, compare, compare_equal, compare_key, compare_within, drawn,
     shown,
 };
 use contracts::model::Scenario;
+use contracts::model::profiles::ClearView;
 use contracts::trainer::{Trainer, find_nothing};
 use geometry::space::Point;
 

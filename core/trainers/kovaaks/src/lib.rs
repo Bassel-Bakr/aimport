@@ -113,7 +113,7 @@ impl Trainer for Kovaaks {
         _: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
         let (_, text) = decode_text(file)?;
-        Ok(crate::read::read(&Document::parse(&text)?, name)?)
+        Ok(read::read(&Document::parse(&text)?, name)?)
     }
 
     /// Plays a scenario in which walls turn a bot around after they have stopped it.
@@ -148,7 +148,7 @@ impl Trainer for Kovaaks {
         order: Order,
     ) -> Result<Draft, Box<dyn Error>> {
         let (_, text) = decode_text(file)?;
-        Ok(crate::editing::edit(&mut Document::parse(&text)?, order)?)
+        Ok(editing::edit(&mut Document::parse(&text)?, order)?)
     }
 
     /// Writes one file with the settings, the profiles and the map. There is nothing to search for.
@@ -159,9 +159,7 @@ impl Trainer for Kovaaks {
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
         Ok(NewScenario {
-            content: crate::write::write(scenario, report)
-                .to_string()
-                .into_bytes(),
+            content: write::write(scenario, report).to_string().into_bytes(),
             parts: Vec::new(),
         })
     }

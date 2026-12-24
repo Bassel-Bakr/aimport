@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::file::value::Value;
 use crate::map::meshes::{LENGTH, is_simplified, parts};
-use crate::map::read::{Layout, Path, Place, Teams};
+use crate::map::read::{Layout, Path, Place};
+use crate::map::teams::Teams;
 use crate::map::{bodies, drawings, props};
 use contracts::model::map::{Area, Effect, Harm, Passage, Zone};
 use geometry::mesh::{Part, Placement};

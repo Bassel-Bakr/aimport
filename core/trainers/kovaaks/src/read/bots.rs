@@ -4,22 +4,47 @@ use crate::common::fuse::AT_ONCE;
 use crate::crouch::read as crouching;
 use crate::dash::{drifts, read as dashes, sprints};
 use crate::file::kinds::{ABILITIES, BOT, DASH, DODGE, SPRINT};
-use crate::file::names::{split_extension, split_names, weighted};
+use crate::file::names::weighted;
 use crate::file::profiles::Profiles;
 use crate::flight::boosts;
-use crate::map::read::{has_enemies, is_mate};
+use crate::map::teams::{has_enemies, is_mate};
 use crate::movement::cooldowns;
 use crate::reaction::read as reactions;
 use crate::read::profiles::{
-    HEALING, MIXED, ONE_ORDER, air_jump_caveat, character, free_radius, heals, jetpack_caveats,
-    pattern, vertical_caveat,
+    HEALING, air_jump_caveat, character, heals, jetpack_caveats, pattern, vertical_caveat,
 };
 use crate::read::{abilities, player, profiles};
-use crate::spawn::groups;
+use crate::spawn::room::free_radius;
+use crate::spawn::{groups, read as slots};
 use crate::weapon::{fuses, gunfire};
 use contracts::model::profiles::{Bot, Change, Character, Pattern, Weapon};
-use contracts::model::{BotKind, Bots, Order, Scenario, Sourced};
+use contracts::model::{BotKind, Bots, Scenario, Sourced};
 use support::settings::{MissingKey, Settings};
+
+/// Reads the bot in each slot.
+pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>, MissingKey> {
+    let named_by = top.describe(&["AddedBots"]);
+    let mut bots = slots::read(profiles, top)?;
+    let names: Vec<_> = bots
+        .value
+        .kinds
+        .iter()
+        .map(|kind| kind.name.clone())
+        .collect();
+    for kind in &mut bots.value.kinds {
+        let mut bot = bot(profiles, &kind.name, &named_by, top);
+        let others = names.iter().filter(|name| **name != kind.name);
+        let has_enemies = has_enemies(top, profiles, &kind.name, others.map(String::as_str));
+        if !has_enemies {
+            bot.value.pushes.clear();
+        }
+        arm(profiles, &mut bot, &kind.name, top, has_enemies);
+        kind.profile = Some(bot);
+    }
+    groups::apply(&mut bots.value, &groups::read(profiles, top));
+    keep_targets(&mut bots.value.kinds);
+    Ok(bots)
+}
 
 /// Reads a bot. Hits on one in the player's team do not count.
 fn bot(profiles: &Profiles, name: &str, named_by: &[String], top: &Settings) -> Sourced<Bot> {
@@ -194,76 +219,6 @@ fn patterns(
         patterns.clear();
     }
     patterns
-}
-
-/// Reads the bot in each slot. The weight of a bot is its number of slots,
-/// and the bots of a rotation share theirs.
-pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>, MissingKey> {
-    let key = "AddedBots";
-    let slots = split_names(top.text(key));
-    let mut bots = top.sourced(Bots::default(), &[key]);
-    let named_by = bots.sources.clone();
-    let mut groups = Vec::new();
-    let are_ordered = profiles::one_order(profiles, &slots).is_some();
-    for slot in &slots {
-        let (name, extension) = split_extension(slot, &["bot", "rot"]);
-        let rotation = extension.eq_ignore_ascii_case("rot");
-        let rotation = rotation
-            .then(|| profiles::rotation(profiles, name))
-            .flatten();
-        groups.push(profiles::spawn_groups(profiles, name, rotation.as_ref()));
-        match rotation {
-            Some(rotation) if rotation.value.order == Order::InTurn && slots.len() == 1 => {
-                bots.value = rotation.value.clone();
-                bots = bots.with(&rotation);
-            }
-            Some(rotation) => {
-                for kind in &rotation.value.kinds {
-                    bots.value.add(&kind.name, kind.weight);
-                }
-                bots = bots.with(&rotation);
-                bots.value.order = Order::Random;
-                if rotation.value.order == Order::InTurn && !are_ordered {
-                    bots = bots.caveat("bots of a rotation appear at random, not in turn");
-                }
-            }
-            None => bots.value.add(name, 1.0),
-        }
-        bots.value.count += 1;
-    }
-    if bots.value.kinds.is_empty() {
-        return Err(MissingKey(key));
-    }
-    let is_mixed = slots
-        .iter()
-        .any(|slot| !slot.eq_ignore_ascii_case(slots[0]));
-    if is_mixed && !are_ordered && bots.value.order == Order::Random {
-        bots = bots.caveat(MIXED);
-    }
-    if let Some(kinds) = profiles::one_order(profiles, &slots) {
-        bots.value.kinds = kinds;
-        bots.value.order = Order::InTurn;
-        bots = bots.caveat(ONE_ORDER);
-    }
-    let names: Vec<_> = bots
-        .value
-        .kinds
-        .iter()
-        .map(|kind| kind.name.clone())
-        .collect();
-    for kind in &mut bots.value.kinds {
-        let mut bot = bot(profiles, &kind.name, &named_by, top);
-        let others = names.iter().filter(|name| **name != kind.name);
-        let has_enemies = has_enemies(top, profiles, &kind.name, others.map(String::as_str));
-        if !has_enemies {
-            bot.value.pushes.clear();
-        }
-        arm(profiles, &mut bot, &kind.name, top, has_enemies);
-        kind.profile = Some(bot);
-    }
-    groups::apply(&mut bots.value, &groups);
-    keep_targets(&mut bots.value.kinds);
-    Ok(bots)
 }
 
 /// Makes all bots targets if every one is a helper, because then they help nobody.
