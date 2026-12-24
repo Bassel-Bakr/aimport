@@ -1,6 +1,6 @@
 //! TODO: what file is.
 
-pub(crate) mod format;
+pub mod format;
 pub(crate) mod kinds;
 pub(crate) mod names;
 pub(crate) mod profiles;
