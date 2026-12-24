@@ -1,5 +1,9 @@
 //! Reads the bots from their `.bot` files.
 
+use crate::body::read::hitbox;
+use crate::body::read::physics;
+use crate::body::read::regeneration;
+use crate::body::write::HIT_PAUSE;
 use crate::dash;
 use crate::file::files::Files;
 use crate::file::files::Losses;
@@ -13,31 +17,15 @@ use crate::reaction::slowing;
 use crate::read::movement;
 use crate::spawn::blocked::Body;
 use crate::spawn::blocked::Rule;
-use crate::write::bots::BODY_RADIUS;
-use crate::write::bots::CAPSULE_RADIUS;
-use crate::write::bots::HEAD_RADIUS;
-use crate::write::bots::HEAD_STEP;
-use crate::write::bots::HIT_PAUSE;
 use crate::write::bots::SCORE_MULTIPLIERS;
-use crate::write::bots::SHORTEST;
-use crate::write::bots::capsule_height;
 use contracts::model::BotKind;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Character;
-use contracts::model::profiles::Directions;
-use contracts::model::profiles::Head;
 use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Movement;
 use contracts::model::profiles::Range;
-use contracts::model::profiles::Shape;
 use std::collections::BTreeMap;
-
-/// Radius that stands for the one of a human body.
-const HUMAN_RADIUS: f64 = 45.0;
-
-/// Height that stands for the one of a human body.
-const HUMAN_HEIGHT: f64 = 180.0;
 
 /// Highest distance between the target of a bot and its body for which hits push it as if it
 /// were on the ground.
@@ -175,7 +163,7 @@ pub(crate) fn read_all(entries: &[Entry], rules: &Rules, files: &mut Files) -> R
 fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let profile = files.load(&BOT, &BOT_RECORDS, name);
     let mut caveats = profile.losses(LOSSES);
-    let mut movement = physics(&profile, rules);
+    let mut movement = physics(&profile, &rules.player, rules.gravity, stays_up(&profile));
     let hitbox = hitbox(&profile, &mut caveats);
     let moves = movement::read(&profile, &hitbox, &mut movement, files, &mut caveats);
     if !moves.patterns.is_empty() {
@@ -246,7 +234,7 @@ fn rest_caveat(profile: &Profile) -> Option<&'static str> {
 /// Reads how high the target of a bot is where it appears. The target can be above
 /// the body that moves, which is as high (docs/porting-open-questions.md,
 /// question 4).
-fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
+pub(crate) fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
     let keeps = profile.flag("KeepSpawnHeightFromGround?");
     let in_air = profile.flag("SpawnInAir?");
     let half = hitbox.height / 2.0;
@@ -306,148 +294,4 @@ fn is_off_ground(profile: &Profile) -> bool {
 fn stays_up(profile: &Profile) -> bool {
     let is_raised = !profile.flag("SpawnInAir?") && added_height(profile) != Range::default();
     profile.flag("KeepSpawnHeightFromGround?") || is_raised
-}
-
-/// Reads the shape and size of a bot.
-fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitbox {
-    let kind = profile.text("BotType").to_ascii_uppercase();
-    let switch = match kind.as_str() {
-        "SPHERE" => "SphereRandomRadius?",
-        "BOX" => "BoxRandomDimensions?",
-        "HUMAN" => "HumanRandomDimensions?",
-        _ => "CapsuleRandomDimensions?",
-    };
-    if profile.flag(switch) {
-        caveats.push("its size is the mean of the random ones in Aimbeast");
-    }
-    let size = |name: &str| {
-        let [min, max] = ["Min", "Max"].map(|end| format!("{name}{end}"));
-        profile.switched_range(switch, &min, &max).mean()
-    };
-    let body = |shape, radius, height| Hitbox {
-        shape,
-        radius,
-        height,
-        head: None,
-        only_headshots: false,
-    };
-    match kind.as_str() {
-        "SPHERE" => {
-            let radius = BODY_RADIUS * size("SphereRadius");
-            body(Shape::Sphere, radius, 2.0 * radius)
-        }
-        "BOX" => {
-            let [width, length] = ["BoxWidth", "BoxLength"].map(size);
-            if width != length {
-                caveats.push("its body gets the same length and width");
-            }
-            let radius = BODY_RADIUS * f64::midpoint(width, length);
-            body(Shape::Box, radius, 2.0 * BODY_RADIUS * size("BoxHeight"))
-        }
-        "HUMAN" => {
-            caveats.push("its human body becomes a cylinder of about the same size");
-            let scale = size("HumanBodyScale");
-            body(Shape::Cylinder, HUMAN_RADIUS * scale, HUMAN_HEIGHT * scale)
-        }
-        _ => capsule(profile, size, caveats),
-    }
-}
-
-/// Reads a capsule, which is a ball if it has no straight part.
-fn capsule(
-    profile: &Profile,
-    size: impl Fn(&str) -> f64,
-    caveats: &mut Vec<&'static str>,
-) -> Hitbox {
-    let width = size("CapsuleRadius");
-    let radius = CAPSULE_RADIUS * width;
-    let length = size("CapsuleHeight");
-    let is_ball = length as f32 <= SHORTEST as f32;
-    if !is_ball {
-        caveats.push("its body has round ends in Aimbeast");
-    }
-    let head_radius = HEAD_RADIUS * size("CapsuleHeadRadius");
-    let full = capsule_height(radius, length);
-    let (shape, height) = if is_ball {
-        (Shape::Sphere, 2.0 * radius)
-    } else {
-        (Shape::Cylinder, full)
-    };
-    let gap = profile.signed("CapsuleHeadVerticalOffset") * HEAD_STEP * width;
-    Hitbox {
-        shape,
-        radius,
-        height,
-        head: (!profile.flag("CapsuleHideHead?")).then_some(Head {
-            radius: head_radius,
-            offset: gap + (full - height) / 2.0 + head_radius,
-        }),
-        only_headshots: false,
-    }
-}
-
-/// Reads how much health a bot gains in a second. One with a life time loses all
-/// of it until then.
-fn regeneration(profile: &Profile, health: f64) -> f64 {
-    let life = profile.number("LifeTime");
-    if profile.flag("LifeTime?") && life > 0.0 {
-        return -health / life;
-    }
-    let interval = profile.number("HealthRegenInterval");
-    if profile.flag("EnableHealthRegen?") && interval > 0.0 {
-        return profile.number("HealthRegenAmount") / interval;
-    }
-    0.0
-}
-
-/// Reads what moves or stops a bot. Some bots walk like the player. Those whose target stays
-/// above the ground float, but their body below it moves as well as on the ground. Any other one
-/// only takes new directions in the air if its file says so (docs/porting-followup.md, C-012).
-fn physics(profile: &Profile, rules: &Rules) -> Movement {
-    let stays_up = stays_up(profile);
-    let own = Movement {
-        speed: profile.number("MovementSpeed"),
-        directions: Directions::default(),
-        crouch_speed: profile.number("MovementSpeed"),
-        acceleration: profile.number("MovementAcceleration"),
-        friction: profile.number("GroundFriction"),
-        braking_friction: profile.number("BrakingFriction"),
-        braking_deceleration: profile.number("BrakingDeceleration"),
-        air_control: if stays_up {
-            1.0
-        } else {
-            profile.number("AirControl")
-        },
-        air_friction: 0.0,
-        keeps_direction: !stays_up && !profile.flag("ForceMaxAirAcceleration?"),
-        gravity: if stays_up {
-            0.0
-        } else {
-            profile.number("GravityScale") * rules.gravity
-        },
-        jump_speed: profile.number("JumpVelocity"),
-        air_jumps: None,
-        keeps_jumping: false,
-        fall_speed: profile
-            .flag("LimitTerminalVelocity?")
-            .then(|| profile.number("TerminalVelocity")),
-        step_height: profile.number("MaxStepHeight"),
-        steepest_slope: profile.number("MaxWalkableFloorAngle"),
-        bounces: false,
-        flight: None,
-        jetpack: None,
-    };
-    if !profile.flag("UseCharMovSettings?") {
-        return own;
-    }
-    let player = &rules.player;
-    Movement {
-        speed: player.speed,
-        crouch_speed: player.crouch_speed,
-        acceleration: player.acceleration,
-        friction: player.friction,
-        braking_friction: player.braking_friction,
-        braking_deceleration: player.braking_deceleration,
-        ..own
-    }
 }
