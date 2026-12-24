@@ -1,4 +1,5 @@
-//! TODO: what weapon is.
+//! The weapons of the player and the bots: their hits, spread and explosions, and how bots shoot
+//! (docs/kovaaks-sce-format.md, section 4.6).
 
 pub(crate) mod aiming;
 pub(crate) mod backfire;

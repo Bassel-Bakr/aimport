@@ -1,4 +1,5 @@
-//! Puts the map of a scenario together, with its zones and the paths of its spawn points.
+//! Puts the map of a scenario together, with its zones and the paths of its spawn points. It is either a
+//! JSON object or a Reflex map (docs/kovaaks-sce-format.md, section 5).
 
 use crate::common::waypoints::Waypoints;
 use crate::file::format;

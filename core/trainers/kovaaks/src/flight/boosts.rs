@@ -1,6 +1,6 @@
 //! Reads the push up that a bot gives itself again and again from the movement abilities of its
 //! character. An ability without a duration sets the speed up once, and the bot falls as after a
-//! jump. It may also add to the level speed. The bot tries it like a dash (see [`super::dashes`]).
+//! jump. It may also add to the level speed. The bot tries it like a dash (see [`crate::common::ability`]).
 
 use crate::common::ability::{
     NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause, step, wait,

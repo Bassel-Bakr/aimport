@@ -1,4 +1,7 @@
-//! TODO: what common is.
+//! What several features share: how bots use their abilities and take turns with their keys, where characters
+//! appear, and which bots, teams and waypoints there are.
+//!
+//! This layer knows the format and no feature. What only one feature needs belongs into that feature.
 
 pub(crate) mod ability;
 pub(crate) mod charges;

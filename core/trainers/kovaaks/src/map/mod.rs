@@ -1,4 +1,5 @@
-//! TODO: what map is.
+//! The map: its solids, props and spawn points, as a JSON object or a Reflex map (docs/kovaaks-sce-format.md,
+//! section 5), and its pieces for the builder.
 
 pub(crate) mod bends;
 pub(crate) mod bodies;

@@ -1,4 +1,4 @@
-//! TODO: what spawn is.
+//! Which bots are in the slots of a scenario, in which order and groups they appear, and where none does.
 
 pub(crate) mod groups;
 pub(crate) mod read;

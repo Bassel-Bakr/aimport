@@ -1,5 +1,5 @@
-//! Reads the map of a KovaaKs scenario, which is either a JSON object or a
-//! Reflex map (docs/kovaaks-sce-format.md, section 5).
+//! Says what is in a map, and finds the places of the player and the bots in it
+//! (docs/kovaaks-sce-format.md, section 5).
 //!
 //! One unit is 1 cm if `MapScale` is 1, which scales everything in the map, but
 //! no characters. A body appears above its spawn point by its own height.

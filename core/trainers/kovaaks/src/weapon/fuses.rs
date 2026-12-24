@@ -1,6 +1,6 @@
 //! Reads after which time a bot kills itself with the weapon of an ability.
 //!
-//! A bot tries its abilities in even steps, as in [`super::dashes`]. A use of this one pulls the
+//! A bot tries its abilities in even steps, as in [`crate::common::ability`]. A use of this one pulls the
 //! trigger for a moment, and the weapon shoots once its last shot is long enough ago. What it shoots
 //! explodes near the bot and also hurts itself. Authors give targets a short life that way. Some take
 //! a movement ability instead, which only takes some health away at each use

@@ -1,6 +1,6 @@
 //! Writes the stop of a bot again and again as a movement ability with a duration and no speed. It
 //! keeps the bot in place for that time, while gravity still pulls it down (docs/porting-followup.md,
-//! C-031 and C-049). The bot tries it like its other abilities (see [`super::abilities`]).
+//! C-031 and C-049). The bot tries it like its other abilities (see [`crate::common::tries`]).
 
 use crate::common::ability::SHORTEST_TRY;
 use crate::common::tries::{Timing, Tries};

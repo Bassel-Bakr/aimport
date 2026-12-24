@@ -1,6 +1,6 @@
 //! Writes the push up that a bot gives itself again and again as a movement ability without a
 //! duration. It sets the speed up once, and may add to the level speed. The bot tries it like its
-//! other abilities (see [`super::abilities`]), and only on the ground unless the push also comes in
+//! other abilities (see [`crate::common::tries`]), and only on the ground unless the push also comes in
 //! the air (docs/porting-followup.md, C-034 and C-049).
 
 use crate::common::heading::{is_along, is_side};

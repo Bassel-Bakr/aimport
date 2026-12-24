@@ -1,4 +1,4 @@
-//! TODO: what path is.
+//! The paths of bots along waypoints (docs/porting-followup.md, C-051).
 
 pub(crate) mod read;
 pub(crate) mod steering;

@@ -1,6 +1,6 @@
 //! Writes the dash of a bot as a movement ability.
 //!
-//! The bot tries it like its other abilities (see [`super::abilities`]). If the times between two
+//! The bot tries it like its other abilities (see [`crate::common::tries`]). If the times between two
 //! dashes are random, it decides about that at each step by a chance, so the mean time is right. A
 //! dash that hits make is a reaction to damage at once, and the bot never tries it
 //! (docs/porting-followup.md, C-046).
