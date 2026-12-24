@@ -59,16 +59,28 @@ function meetsBody(from: Vec3, way: Vec3, middle: Vec3, { shape, radius, height 
   return end < 0 ? Infinity : meetsSlabs([upright], Math.max(0, start), end);
 }
 
-/** Returns what a ray meets first: a bot and whether it is its head, or nothing. */
+/** Returns a kind of bot that is larger by the radius of a ball, so that a ray meets it where the ball would. */
+function wider(kind: Cast, ball: number): Cast {
+  const { radius, height, head } = kind;
+  return {
+    ...kind,
+    radius: radius + ball,
+    height: height + 2 * ball,
+    head: head && [head[0] + ball, head[1]],
+  };
+}
+
+/** Returns what a ray or a ball with a radius meets first: a bot and whether it is its head, or nothing. */
 export function aimedAt<T extends Pick<Living, 'kind' | 'place' | 'size'>>(
   from: Vec3,
   way: Vec3,
   bots: T[],
   kinds: Cast[],
+  ball = 0,
 ): Target<T> | null {
   let best: Target<T> | null = null;
   for (const bot of bots) {
-    const kind = sized(kinds[bot.kind], bot.size);
+    const kind = wider(sized(kinds[bot.kind], bot.size), ball);
     if (kind.is_helper) continue;
     const body = meetsBody(from, way, bot.place, kind);
     const [x, y, z] = bot.place;

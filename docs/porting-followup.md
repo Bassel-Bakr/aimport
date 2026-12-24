@@ -3423,14 +3423,17 @@ of which the app shows a random number in the original since then.
 
 ## C-074: Bots that block each other
 
-**KovaaKs.** `DisableCharacterCollision` is off unless a scenario says so [the effect is inferred from the name].
+**KovaaKs [read in the code of 3.9.10].** `DisableCharacterCollision` is off unless a scenario says so. It is at +0x231 of the
+character profile, so at +0x841 of the character. If it is off, `FUN_141211f50` and `FUN_1412036e0` let the capsule block the
+kinds 2 ("Pawn") and 7, and ignore them otherwise. In the engine, two bodies only block each other if both want to, so one
+character with the switch passes through all others.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L6757). With `EnableBotCollisions?`, the capsule of a bot blocks others of the kind
 "Pawn". 1 of 78 installed bots has it.
 
 **Conversion.** It is on if several bots are there at once, one of them moves, and this one blocks others in KovaaKs. Back to
-KovaaKs, `DisableCharacterCollision` is on for every bot without `EnableBotCollisions?`. The simulations do not
-play such collisions.
+KovaaKs, `DisableCharacterCollision` is on for every bot without `EnableBotCollisions?`. The app plays such collisions
+between bots (`docs/app.md`). The searches of the converter do not, because they play one bot at a time.
 
 ## C-075: Up and down in turns
 
@@ -3680,8 +3683,12 @@ in new files, which is what the converter wrote until 2026-12-22.
 **Conversion.** The angle is part of the model (`Movement::steepest_slope`). KovaaKs has no setting for it, so the report
 says that others can walk up a slope than before if the map has one between both angles and somebody walks there.
 
-**Limits.** The simulations and the app do not know the angle. A body goes up a slope there if each piece of the way is no
-higher than its highest step. Nothing of it was tried in the game.
+**In the app.** A body slides down a floor that is too steep for it, without friction, and cannot go up there (`docs/app.md`).
+The judge (C-084) plays with the same code. The search before it does not know the angle: a body goes up a slope there if
+each piece of the way is no higher than its highest step. This changed 17 of the about 13,900 files that the installed
+scenarios become, of about 11 scenarios such as "Curvesphere" and "VT ArcStrafe Advanced" (2026-12-24).
+
+**Limits.** Nothing of it was tried in the game.
 
 **Counts.** Of the maps of 1,888 scenarios, 299 have slopes of up to 40 degrees, 266 have steeper ones than 44.765 degrees,
 and 24 have some in between, not counting balls, cones and cylinders. Most of these are tiny. Large ones that

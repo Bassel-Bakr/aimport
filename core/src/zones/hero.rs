@@ -2,7 +2,7 @@
 
 use super::{Fate, Run, Traveler};
 use crate::distances::FRAME;
-use crate::model::map::{Map, Obstacles, Spawn};
+use crate::model::map::{GRAVITY, Map, Obstacles, Spawn};
 use crate::model::profiles::Character;
 use crate::model::space::Point;
 use crate::walking::Walls;
@@ -69,6 +69,39 @@ impl<'a> Hero<'a> {
         self.middle() + Point::new(0.0, 0.0, self.stand.0.character.eye_height)
     }
 
+    /// Returns the part of the health that is left.
+    pub fn health(&self) -> f64 {
+        let whole = self.stand.0.character.health;
+        if whole > 0.0 {
+            (self.run.health / whole).clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
+    }
+
+    /// Tells whether the player stands on something.
+    pub fn stands(&self) -> bool {
+        self.run.climb.stands
+    }
+
+    /// Returns how strongly hits push the player compared to others.
+    pub fn lightness(&self) -> f64 {
+        self.stand.0.character.knockback
+    }
+
+    /// Takes health away unless nothing can do that, and adds a speed.
+    pub fn suffer(&mut self, damage: f64, speed: Point) {
+        if !self.stand.0.character.invincible {
+            self.run.health -= damage;
+        }
+        let own = &mut self.run.body.speed;
+        *own = [own[0] + speed.x, own[1] + speed.y];
+        if speed.z > 0.0 || !self.stands() {
+            self.run.climb.speed += speed.z;
+            self.run.climb.stands = false;
+        }
+    }
+
     /// Lives for a frame.
     pub fn step(&mut self, keys: Keys, now: f64) {
         let age = now - self.born;
@@ -84,8 +117,10 @@ impl<'a> Hero<'a> {
             return;
         }
         run.climb.hold(movement, keys.jumps, age);
+        let fall = run.climb.speed - movement.gravity * GRAVITY * FRAME;
         run.climb
             .step(movement, None, None, run.heights, age, &mut run.dice);
+        run.slip(fall);
         let (y, x) = keys.yaw.sin_cos();
         let walls = Walls {
             near: &run.near,

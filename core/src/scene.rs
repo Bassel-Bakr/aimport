@@ -7,14 +7,15 @@ use serde::Serialize;
 
 use crate::distances::{FRAME, SPREAD, draw};
 use crate::heights::dice::Dice;
-use crate::model::map::{Effect, Map, Obstacles, Spawn, Surface};
-use crate::model::profiles::{Bot, Pattern, Player, Shape};
+use crate::model::map::{Effect, GRAVITY, Map, Obstacles, Spawn, Surface};
+use crate::model::profiles::{Bot, Gun, Pattern, Player, Shape};
 use crate::model::space::{Point, hull};
 use crate::model::{BotKind, Bots, Order, Scenario};
 use crate::session::{self, Talk};
 use crate::walls::Rule;
 use crate::zones::above_floor;
 use crate::zones::actor::{Actor, Manner, Manners, Role};
+use crate::zones::crowd::Blocker;
 use crate::zones::hero::Stand;
 
 /// Real seconds after which a bot that waits for the first hit gets it if nobody plays.
@@ -109,6 +110,21 @@ pub struct Arms {
     pub spread: f64,
     /// How far bullets reach, if that is limited.
     pub reach: Option<f64>,
+    /// What it shoots, if a shot does not hit at once.
+    pub projectile: Option<Bullet>,
+}
+
+/// What flies out of a weapon, with real seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Bullet {
+    /// Its speed.
+    pub speed: f64,
+    /// The speed down that it gains in a second.
+    pub gravity: f64,
+    /// Its radius.
+    pub radius: f64,
+    /// The radius of its explosion when it hits a bot, or 0.
+    pub blast: f64,
 }
 
 /// A kind of bot.
@@ -162,7 +178,7 @@ pub(crate) async fn perform<R: Rule>(
             let stand = player.zip(spawn.as_ref());
             let stand =
                 stand.map(|(player, spawn)| Stand::new(&player.character, spawn, map, &obstacles));
-            session::host(stage, stand.as_ref(), speed, talk).await;
+            session::host(stage, stand.as_ref(), &map.screens(), speed, talk).await;
             Vec::new()
         }
     };
@@ -193,6 +209,12 @@ fn arms(player: &Player, speed: f64) -> Option<Arms> {
         is_automatic: weapon.is_automatic,
         spread: weapon.spread.standing,
         reach: weapon.reach,
+        projectile: weapon.projectile.map(|projectile| Bullet {
+            speed: projectile.speed * speed,
+            gravity: projectile.gravity * GRAVITY * speed * speed,
+            radius: projectile.radius,
+            blast: projectile.explosion_radius,
+        }),
     })
 }
 
@@ -475,15 +497,31 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Lets all bots live for a frame. They may die after a time.
     pub fn step(&mut self, now: f64, life: Option<f64>) {
         for index in 0..self.slots.len() {
+            let others = self.others(index);
             let Some(living) = &mut self.slots[index].bot else {
                 continue;
             };
+            living.actor.meet(others.into_iter());
             let age = now - living.born;
             let is_dead = living.actor.step(age);
             if is_dead || life.is_some_and(|life| age >= life) {
                 self.remove(index, now);
             }
         }
+    }
+
+    /// Returns what a bot shoots with, if it does.
+    pub fn gun(&self, living: &Living<R>) -> Option<&'a Gun> {
+        let bot = self.bots.kinds[living.kind].profile.as_ref()?;
+        bot.value.gun.as_ref().map(|gun| &gun.value)
+    }
+
+    /// Returns the bodies of all bots that block others, except for one of them.
+    fn others(&self, index: usize) -> Vec<Blocker> {
+        let slots = self.slots.iter().enumerate();
+        let others = slots.filter(|(other, _)| *other != index);
+        let bots = others.filter_map(|(_, slot)| slot.bot.as_ref());
+        bots.filter_map(|bot| bot.actor.blocker()).collect()
     }
 
     /// Lets a shot without damage hit each bot that has been there for some time.
@@ -701,6 +739,28 @@ mod tests {
         let slow = watch(&scenario, 4.0, None);
         assert_eq!(slow.rate, normal.rate / 2.0);
         assert_eq!(slow.tracks, normal.tracks);
+    }
+
+    /// Bots that run to the same place push each other aside there if they block each other, and else meet in it.
+    #[test]
+    fn bots_block_each_other() {
+        for blocks in [true, false] {
+            let mut scenario = scenario(3, &["Bot"], Order::Fixed);
+            let bot = scenario.bots.value.kinds[0].profile.as_mut();
+            bot.expect("the bot is known").value.blocks = blocks;
+            let scene = watch(&scenario, 6.0, None);
+            let places = scene.tracks.iter().map(|track| {
+                let last = &track[track.len() - NUMBERS..];
+                [f64::from(last[1]), f64::from(last[2])]
+            });
+            let places: Vec<_> = places.collect();
+            let far = |one: usize, other: usize| {
+                let way = [0, 1].map(|axis| places[one][axis] - places[other][axis]);
+                way[0].hypot(way[1])
+            };
+            let least = far(0, 1).min(far(0, 2)).min(far(1, 2));
+            assert_eq!(least > 98.0, blocks, "{places:?}");
+        }
     }
 
     /// The map and the bots are written down as they are.

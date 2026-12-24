@@ -472,6 +472,15 @@ impl Map {
 /// reaches there from the origin.
 pub type Outline = Vec<([f64; 2], f64)>;
 
+/// Slopes that a character can walk up. They are no walls for it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Walkable {
+    /// Least part of the direction out of a slope that leads up.
+    pub least: f64,
+    /// The height at which slopes begin to stop it.
+    pub height: f64,
+}
+
 /// Some solids, ready to be searched.
 #[derive(Debug, Clone, Default)]
 pub struct Obstacles {
@@ -581,9 +590,11 @@ impl Body {
         if start <= end { start } else { f64::NAN }
     }
 
-    /// Returns how far a point is from the body in a direction, unless it is inside.
-    fn way(&self, from: Point, direction: Point) -> Option<f64> {
+    /// Returns how far a point is from the body in a direction, and the direction out of the side that it meets,
+    /// unless it is inside.
+    fn meet(&self, from: Point, direction: Point) -> Option<(f64, Point)> {
         let mut way = Range::new(f64::NEG_INFINITY, f64::INFINITY);
+        let mut out = Point::default();
         for (normal, distance) in &self.sides {
             let left = distance - normal.dot(from);
             let speed = normal.dot(direction);
@@ -591,20 +602,23 @@ impl Body {
                 if left < 0.0 {
                     return None;
                 }
-            } else if speed < 0.0 {
-                way.min = way.min.max(left / speed);
-            } else {
+            } else if speed > 0.0 {
                 way.max = way.max.min(left / speed);
+            } else if left / speed > way.min {
+                (way.min, out) = (left / speed, *normal);
             }
         }
         let is_hit = way.min > 0.0 && way.min <= way.max + ROUNDING;
-        (is_hit && self.is_near(from + direction * way.min)).then_some(way.min)
+        (is_hit && self.is_near(from + direction * way.min)).then_some((way.min, out))
     }
 
-    /// Returns its outline at a height, or at the nearest one that it has.
-    fn outline(&self, height: f64) -> Outline {
-        let height = height.clamp(self.low.z, self.high.z);
+    /// Returns its outline at a height, or at the nearest one that it has. Slopes that somebody can walk up have
+    /// their own height.
+    fn outline(&self, height: f64, walkable: Option<Walkable>) -> Outline {
+        let level = height.clamp(self.low.z, self.high.z);
         let sides = self.sides.iter().filter_map(|(normal, distance)| {
+            let own = walkable.filter(|slopes| normal.z >= slopes.least);
+            let height = own.map_or(level, |slopes| slopes.height);
             let length = normal.x.hypot(normal.y);
             let direction = [normal.x / length, normal.y / length];
             (length > FLAT).then(|| (direction, (distance - normal.z * height) / length))
@@ -632,20 +646,36 @@ impl Obstacles {
     /// Returns how far a point can move in a direction of length 1 until it gets into something.
     /// What it is already in does not count.
     pub fn way(&self, from: Point, direction: Point) -> Option<f64> {
+        self.meet(from, direction).map(|(way, _)| way)
+    }
+
+    /// Returns the same, and the direction out of the side that the point meets.
+    pub fn meet(&self, from: Point, direction: Point) -> Option<(f64, Point)> {
         let inverse = Point::from(direction.axes().map(f64::recip));
         self.bodies.iter().fold(None, |nearest, body| {
-            let is_open = body.way_to_box(from, inverse) <= nearest.unwrap_or(f64::INFINITY);
-            let way = is_open.then(|| body.way(from, direction)).flatten();
-            way.into_iter().chain(nearest).min_by(f64::total_cmp)
+            let most = nearest.map_or(f64::INFINITY, |(way, _)| way);
+            let is_open = body.way_to_box(from, inverse) <= most;
+            let found = is_open.then(|| body.meet(from, direction)).flatten();
+            found.filter(|(way, _)| *way < most).or(nearest)
         })
     }
 
     /// Returns the outlines of everything between two heights, each at some height or the nearest one that
     /// it has.
-    pub fn outlines(&self, [low, high]: [f64; 2], height: f64) -> Vec<Outline> {
+    pub fn outlines(&self, ends: [f64; 2], height: f64) -> Vec<Outline> {
+        self.outlines_for(ends, height, None)
+    }
+
+    /// Returns the same for somebody who can walk up some slopes.
+    pub fn outlines_for(
+        &self,
+        [low, high]: [f64; 2],
+        height: f64,
+        walkable: Option<Walkable>,
+    ) -> Vec<Outline> {
         let bodies = self.bodies.iter();
         let near = bodies.filter(|body| body.low.z < high && body.high.z > low);
-        near.map(|body| body.outline(height)).collect()
+        near.map(|body| body.outline(height, walkable)).collect()
     }
 
     /// Tells whether the upper side of something is steeper than one angle in degrees, but not than another.

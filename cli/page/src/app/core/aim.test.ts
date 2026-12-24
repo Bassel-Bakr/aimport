@@ -48,6 +48,12 @@ test('a bot is met as large as it is now', () => {
   expect(aimedAt([0, 0, 60], AHEAD, [low], [kind])?.isHead).toBe(true);
 });
 
+test('a ball meets a bot that a ray misses', () => {
+  const bots = [at(300, 25, 0)];
+  expect(aimedAt(EYES, AHEAD, bots, [cast({ shape: 'sphere' })])).toBeNull();
+  expect(aimedAt(EYES, AHEAD, bots, [cast({ shape: 'sphere' })], 10)?.bot).toBe(bots[0]);
+});
+
 test('helpers are not met', () => {
   expect(aimedAt(EYES, AHEAD, [at(300, 0, 0)], [cast({ is_helper: true })])).toBeNull();
 });

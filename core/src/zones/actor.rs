@@ -3,6 +3,7 @@
 //! This is the run of a bot among the zones of a map with everything else that it does: it turns around at
 //! walls by the rule of its game, others push it, and it dashes, stops and pushes itself up.
 
+use super::crowd::Blocker;
 use super::growth::Growth;
 use super::jet::{Burner, Jet};
 use super::{Fate, Run, Traveler, above_floor};
@@ -10,7 +11,7 @@ use crate::distances::crossing::{Crossing, Sweep};
 use crate::distances::{self, FRAME, SPREAD, Way, draw};
 use crate::heights::dice::Dice;
 use crate::model::BotKind;
-use crate::model::map::{Map, Obstacles, Outline, Path};
+use crate::model::map::{GRAVITY, Map, Obstacles, Outline, Path};
 use crate::model::profiles::{
     Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Swing,
 };
@@ -253,6 +254,8 @@ pub struct Actor<'a, R> {
     burner: Option<Burner>,
     /// Its way from one end of its distance to the other, if it moves like that.
     crossing: Option<Crossing>,
+    /// Other bots that are in its way now.
+    crowd: Vec<Outline>,
 }
 
 impl<'a, R: Rule> Actor<'a, R> {
@@ -312,6 +315,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             size: [1.0; 2],
             burner: None,
             crossing: None,
+            crowd: Vec::new(),
         };
         actor.begin(0.0);
         actor.settle();
@@ -342,6 +346,23 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Tells it where the middle of the player is.
     pub fn face(&mut self, player: Point) {
         self.player = player;
+    }
+
+    /// Returns its body if others cannot move through it.
+    pub fn blocker(&self) -> Option<Blocker> {
+        let bot = self.role.bot;
+        let body = || Blocker::new(&bot.character.hitbox, self.middle());
+        bot.blocks.then(body)
+    }
+
+    /// Tells it about the others that it cannot move through.
+    pub fn meet(&mut self, others: impl Iterator<Item = Blocker>) {
+        let own = self.blocker();
+        let walls = own.map(|own| others.filter_map(move |other| other.wall_for(&own)));
+        self.crowd = walls.into_iter().flatten().collect();
+        if !self.crowd.is_empty() {
+            self.run.body.free = 0.0;
+        }
     }
 
     /// Lets a shot hit it, and tells whether that kills it. The first hit wakes it.
@@ -661,6 +682,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let run = &mut self.run;
         let lift = (!self.role.pushers.is_empty()).then_some(self.push.z);
+        let fall = run.climb.speed - self.movement.gravity * GRAVITY * FRAME;
         run.climb.step(
             &self.movement,
             jumps,
@@ -669,6 +691,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             now,
             &mut self.chances.height,
         );
+        run.slip(fall);
     }
 
     /// Lets its jetpack change its speed.
@@ -797,8 +820,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.dash(now);
         let (keys, front) = (self.keys(now), self.front());
         let run = &mut self.run;
+        let near: Vec<&Outline> = run.near.iter().chain(&self.crowd).collect();
         let walls = Walls {
-            near: &run.near,
+            near: &near,
             radius: self.role.bot.character.hitbox.radius,
             reach: run.reach,
         };
@@ -855,6 +879,7 @@ mod tests {
     use super::*;
     use crate::model::Sourced;
     use crate::model::profiles::{Boost, Dash, Freeze, Half, Leg, Start, Swing, WallTurn};
+    use crate::model::space::Rotation;
     use crate::walls::Turning;
     use crate::zones::growth::End;
     use crate::zones::tests::{map, runner};
@@ -1013,6 +1038,50 @@ mod tests {
         let low = lowest(&turned);
         assert!((200.0..260.0).contains(&low), "{low}");
         assert!(turned.last().expect("it lives").z > low + 500.0);
+    }
+
+    /// Returns the room with a slope of some degrees that begins 1000 cm before the bot, and a bot that runs there.
+    fn hill(angle: f64) -> (Bot, Map) {
+        let mut room = map(&[]);
+        let mut slope = room.solids[0].clone();
+        slope.rotation = Rotation::from_degrees(0.0, angle, 0.0);
+        let (sin, cos) = angle.to_radians().sin_cos();
+        slope.position = Point::new(1000.0 + 50.0 * sin, 0.0, -50.0 * cos);
+        room.solids.push(slope);
+        room.player_spawns[0].position = Point::new(4000.0, 0.0, 50.0);
+        let mut bot = runner();
+        let movement = &mut bot.character.movement;
+        movement.speed = 500.0;
+        movement.gravity = 1.0;
+        movement.step_height = 45.0;
+        movement.steepest_slope = 44.765;
+        (bot, room)
+    }
+
+    /// Bots walk up slopes until an angle, and none that are steeper.
+    #[test]
+    fn bots_walk_up_some_slopes() {
+        for (angle, climbs) in [(40.0, true), (50.0, false)] {
+            let (bot, room) = hill(angle);
+            let places = live(bot, &room, Height::Stopped, 4.0);
+            let highest = places.iter().map(|it| it.z).fold(0.0, f64::max);
+            assert_eq!(highest > 400.0, climbs, "{angle}: {highest}");
+            assert!(climbs || highest < 120.0, "{highest}");
+        }
+    }
+
+    /// A bot that lands on a steep slope slides down faster and faster.
+    #[test]
+    fn bots_slide_down_steep_slopes() {
+        let (mut bot, mut room) = hill(60.0);
+        room.spawn_groups[0].areas[0].position = Point::new(1500.0, 0.0, 950.0);
+        bot.patterns.clear();
+        let places = live(bot, &room, Height::Stopped, 3.0);
+        let end = places.last().expect("it lives");
+        assert!((end.z - 50.0).abs() < 5.0 && end.x < 1000.0, "{end:?}");
+        let after = |time: f64| places[(time / FRAME) as usize].x;
+        let ways = [0.3, 0.6].map(|time| after(time) - after(time + 0.3));
+        assert!(ways[1] > 1.2 * ways[0] && ways[0] > 5.0, "{ways:?}");
     }
 
     /// A bot that flies down along a slope turns around as a whole at the floor, and also without a level part.

@@ -1,10 +1,22 @@
 // Lets somebody play a scenario. The server moves everything, and this file turns the view, shoots and counts.
 
 import { type Target, aimedAt } from './aim';
-import type { Arms, Begin, Living, Moment, Scene } from './data';
-import { type Eye, type Vec3, axes, clamp, eyeOf, length, minus, plus, scale } from './vectors';
+import type { Arms, Begin, Living, Moment, Scene, Shot } from './data';
+import { type Flying, fly, launch } from './flight';
 import { between } from './tracks';
-import type { View } from './view';
+import {
+  type Colour,
+  type Eye,
+  type Vec3,
+  axes,
+  clamp,
+  eyeOf,
+  length,
+  minus,
+  plus,
+  scale,
+} from './vectors';
+import { type Marks, type View, addLine } from './view';
 
 const LEAD = 0.035;
 const FLASH = 0.07;
@@ -18,7 +30,10 @@ const HANDS: Arms = {
   is_automatic: false,
   spread: 0,
   reach: null,
+  projectile: null,
 };
+const BEAM: Colour = [1, 0.35, 0.3, 1];
+const BULLET: Colour = [1, 0.9, 0.5, 1];
 
 /** The mouse and the view of the player. */
 export interface Mouse {
@@ -42,8 +57,16 @@ export interface Count {
   damage: number;
   /** How often the player died. */
   deaths: number;
+  /** The part of the player's health that is left. */
+  health: number;
   /** Seconds since the start. */
   time: number;
+}
+
+/** A shot of a bot that the picture still shows. */
+interface Beam extends Shot {
+  /** Until when. */
+  until: number;
 }
 
 /** A hit that the server should know. */
@@ -110,7 +133,7 @@ class Sounds {
 /** A run that somebody plays. */
 export class Run {
   /** What it has brought so far. */
-  readonly count: Count = { kills: 0, shots: 0, hits: 0, damage: 0, deaths: 0, time: 0 };
+  readonly count: Count = { kills: 0, shots: 0, hits: 0, damage: 0, deaths: 0, health: 1, time: 0 };
   /** Whether the time counts. */
   isOn = false;
   /** Seconds since the start. */
@@ -123,6 +146,10 @@ export class Run {
   private readonly dead = new Set<number>();
   /** Until when each bot glows. */
   private readonly flashes = new Map<number, number>();
+  /** The projectiles in the air. */
+  private flying: Flying[] = [];
+  /** The shots of bots that the picture shows. */
+  private beams: Beam[] = [];
   /** Hits that the server does not know. */
   private fresh: Hit[] = [];
   /** Hits that are on their way to it. */
@@ -177,10 +204,11 @@ export class Run {
     if (this.isOver) return;
     const { view, scene, mouse } = this.setup;
     if (this.isOn) this.clock = Math.min(this.clock + passed, this.newest.time);
-    while (this.moments.length > 2 && this.moments[1].time <= this.clock) this.moments.shift();
+    while (this.moments.length > 2 && this.moments[1].time <= this.clock) this.pass();
     const { eyes, bots } = this.now();
     if (this.isOn) {
       this.shoot(eyes, bots);
+      this.fly(passed, bots);
       void this.tell();
     }
     const alive = bots.filter((bot) => !this.dead.has(bot.number));
@@ -188,10 +216,27 @@ export class Run {
       ...bot,
       glow: (this.flashes.get(bot.number) ?? 0) > this.clock,
     }));
-    view.draw(eyes, this.camera, { bots: shown, field: mouse.field });
+    view.draw(eyes, this.camera, { bots: shown, field: mouse.field, marks: this.marks() });
     this.count.time = this.clock;
     const isLate = scene.time_limit && this.clock >= scene.time_limit;
     if (isLate || (scene.kill_limit && this.count.kills >= scene.kill_limit)) this.end();
+  }
+
+  /** Goes on to the next moment of the server, and shows the shots of the bots until then. */
+  private pass(): void {
+    this.moments.shift();
+    const until = this.clock + FLASH;
+    this.beams.push(...this.moments[0].shots.map((shot) => ({ ...shot, until })));
+  }
+
+  /** Returns what flies through the picture. */
+  private marks(): Marks {
+    this.beams = this.beams.filter(({ until }) => until > this.clock);
+    const lines: number[] = [];
+    for (const { from, to } of this.beams) addLine(lines, from, to, BEAM);
+    const radius = Math.max(this.setup.scene.arms?.projectile?.radius ?? 0, 2);
+    const balls = this.flying.map(({ place }) => ({ place, radius, paint: BULLET }));
+    return { lines, balls, top: { lines: [], balls: [] } };
   }
 
   /** Returns where everything is now, between two moments of the server. */
@@ -215,6 +260,7 @@ export class Run {
       return [{ ...bot, slot, place, size, share }];
     });
     this.count.deaths = from.deaths;
+    this.count.health = from.health;
     return { eyes: from.eyes ? mix(from.eyes, to.eyes ?? from.eyes) : scene.eyes, bots };
   }
 
@@ -244,25 +290,71 @@ export class Run {
 
   /** Fires one shot. */
   private fire(arms: Arms, eyes: Vec3, bots: Now[]): void {
-    const hits = Array.from({ length: Math.max(1, Math.round(arms.bullets)) }, () => {
-      const target = this.target(arms, eyes, bots);
-      return target && { isKill: this.hit(arms, target) };
-    }).filter((hit) => hit !== null);
+    const { projectile, reach, spread } = arms;
+    const ways = Array.from({ length: Math.max(1, Math.round(arms.bullets)) }, () =>
+      this.way(spread),
+    );
     this.count.shots++;
-    if (!hits.length) return;
-    this.count.hits++;
-    this.sounds?.play(hits.some(({ isKill }) => isKill));
+    if (projectile) {
+      this.flying.push(...ways.map((way) => launch(projectile, eyes, way)));
+      return;
+    }
+    const met = ways.map((way) => this.meet(bots, eyes, way, reach ?? Infinity));
+    this.land(
+      arms,
+      met.filter((target) => target !== null && target !== 'wall'),
+    );
   }
 
-  /** Returns what a bullet meets, if that counts. */
-  private target(arms: Arms, eyes: Vec3, bots: Now[]): Target<Now> | null {
+  /** Lets the projectiles in the air fly on, and what they meet takes the damage. */
+  private fly(passed: number, bots: Now[]): void {
+    const { arms } = this.setup.scene;
+    const kind = arms?.projectile;
+    if (!arms || !kind || !this.flying.length) return;
+    const { left, ended } = fly(kind, this.flying, passed, (from, way, far) =>
+      this.meet(bots, from, way, far, kind.radius),
+    );
+    this.flying = left;
+    for (const { place, target } of ended) {
+      if (target) this.land(arms, [target, ...this.shaken(kind.blast, place, target.bot, bots)]);
+    }
+  }
+
+  /** Returns all bots that an explosion hits besides the one that was met. */
+  private shaken(blast: number, place: Vec3, first: Now, bots: Now[]): Target<Now>[] {
+    if (!blast) return [];
+    const { scene } = this.setup;
+    const others = bots.filter((bot) => bot !== first && !scene.bots[bot.kind].is_helper);
+    const all = others.map((bot) => ({ bot, isHead: false, far: length(minus(bot.place, place)) }));
+    return all.filter(({ bot, far }) => far - scene.bots[bot.kind].radius * bot.size[0] <= blast);
+  }
+
+  /** Lets one shot hit some bots. */
+  private land(arms: Arms, targets: Target<Now>[]): void {
+    const { scene } = this.setup;
+    const counts = ({ bot, isHead }: Target<Now>) => isHead || !scene.bots[bot.kind].only_headshots;
+    const hits = targets
+      .filter((target) => counts(target) && !this.dead.has(target.bot.number))
+      .map((target) => this.hit(arms, target));
+    if (!hits.length) return;
+    this.count.hits++;
+    this.sounds?.play(hits.includes(true));
+  }
+
+  /** Returns what a bullet with a radius meets on a way: a bot, a wall or nothing. */
+  private meet(
+    bots: Now[],
+    from: Vec3,
+    way: Vec3,
+    far: number,
+    ball = 0,
+  ): Target<Now> | 'wall' | null {
     const { scene, view } = this.setup;
     const alive = bots.filter((bot) => !this.dead.has(bot.number));
-    const way = this.way(arms.spread);
-    const target = aimedAt(eyes, way, alive, scene.bots);
-    if (!target || target.far > (arms.reach ?? Infinity)) return null;
-    if (view.blocks(eyes, way, target.far)) return null;
-    return scene.bots[target.bot.kind].only_headshots && !target.isHead ? null : target;
+    const target = aimedAt(from, way, alive, scene.bots, ball);
+    const isNear = target !== null && target.far <= far;
+    if (view.blocks(from, way, isNear ? target.far : far)) return 'wall';
+    return isNear ? target : null;
   }
 
   /** Takes the health of a bot. Returns whether that kills it. */

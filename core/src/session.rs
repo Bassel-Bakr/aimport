@@ -3,15 +3,21 @@
 //! The page tells what the player does until some time, and gets back where everything is in each frame until
 //! then. It decides itself what the shots hit, because it knows what the player saw. Times are real seconds.
 
+mod fire;
+
 use std::pin::{Pin, pin};
 use std::task::{Context, Poll, Waker};
 
 use serde::{Deserialize, Serialize};
 
 use crate::distances::FRAME;
+use crate::model::map::Obstacles;
 use crate::scene::{Stage, numbers};
+use crate::session::fire::Fire;
 use crate::walls::Rule;
 use crate::zones::hero::{Hero, Keys, Stand};
+
+pub use fire::Shot;
 
 /// Most real seconds that are played at once.
 const LONGEST: f64 = 1.0;
@@ -59,6 +65,10 @@ pub struct Moment {
     pub eyes: Option<[f32; 3]>,
     /// How often the player has died.
     pub deaths: u32,
+    /// The part of the player's health that is left.
+    pub health: f32,
+    /// What the bots have shot since the moment before.
+    pub shots: Vec<Shot>,
     /// The bots at each place of the list.
     pub bots: Vec<Option<Seen>>,
 }
@@ -99,13 +109,15 @@ pub fn finish<T>(work: impl Future<Output = T>) -> Option<T> {
 pub(crate) async fn host<R: Rule>(
     mut stage: Stage<'_, R>,
     stand: Option<&Stand<'_>>,
+    screens: &Obstacles,
     speed: f64,
     talk: &mut Talk<'_>,
 ) {
     let mut hero = stand.map(Hero::new);
+    let mut fire = Fire::new(screens, stage.slots.len());
     let mut frame = 0;
     stage.fill(0.0);
-    let mut moments = vec![moment(&stage, hero.as_ref(), 0.0)];
+    let mut moments = vec![moment(&stage, hero.as_ref(), Vec::new(), 0.0)];
     while let Some(turn) = talk(std::mem::take(&mut moments)).await {
         let mut now = f64::from(frame) * FRAME;
         for hit in turn.hits.iter().filter(|hit| hit.damage >= 0.0) {
@@ -130,13 +142,15 @@ pub(crate) async fn host<R: Rule>(
             frame += 1;
             now = f64::from(frame) * FRAME;
             stage.fill(now);
-            moments.push(moment(&stage, hero.as_ref(), now / speed));
+            let shots = hero.as_mut().map(|hero| fire.step(&stage, hero, now));
+            let shots = shots.unwrap_or_default();
+            moments.push(moment(&stage, hero.as_ref(), shots, now / speed));
         }
     }
 }
 
 /// Writes down where everything is.
-fn moment<R: Rule>(stage: &Stage<R>, hero: Option<&Hero>, time: f64) -> Moment {
+fn moment<R: Rule>(stage: &Stage<R>, hero: Option<&Hero>, shots: Vec<Shot>, time: f64) -> Moment {
     let bots = stage.slots.iter().map(|slot| {
         let bot = slot.bot.as_ref()?;
         let (middle, size) = bot.actor.seen();
@@ -152,6 +166,8 @@ fn moment<R: Rule>(stage: &Stage<R>, hero: Option<&Hero>, time: f64) -> Moment {
         time,
         eyes: hero.map(|hero| numbers(hero.eyes())),
         deaths: hero.map_or(0, |hero| hero.deaths),
+        health: hero.map_or(1.0, |hero| hero.health() as f32),
+        shots,
         bots: bots.collect(),
     }
 }
@@ -160,9 +176,11 @@ fn moment<R: Rule>(stage: &Stage<R>, hero: Option<&Hero>, time: f64) -> Moment {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::aiming::Aiming;
     use crate::model::map::Map;
-    use crate::model::profiles::{Player, Range};
-    use crate::model::{BotKind, Bots, Scenario, Sourced};
+    use crate::model::profiles::{Gun, Knockback, Player, Range, Spread, Weapon};
+    use crate::model::space::Point;
+    use crate::model::{BotKind, Bots, HitDamage, Scenario, Sourced};
     use crate::scene::{Show, perform};
     use crate::walls::Turning;
     use crate::zones::actor::{Height, Manner};
@@ -202,6 +220,90 @@ mod tests {
 
     /// Plays some turns, and returns the last moment of each.
     fn play(turns: &[Turn]) -> Vec<Moment> {
+        play_in(&scenario(), turns)
+    }
+
+    /// Returns a weapon without anything special.
+    fn weapon() -> Weapon {
+        Weapon {
+            name: "Gun".to_owned(),
+            damage: HitDamage {
+                body: 1.0,
+                head: 1.0,
+            },
+            falloff: None,
+            reach: None,
+            bullets: 1.0,
+            shot_interval: 1.0,
+            is_automatic: true,
+            magazine: None,
+            projectile: None,
+            spread: Spread::default(),
+            recoil: None,
+            knockback: None,
+            stun: None,
+            slowdown: None,
+            aiming: Aiming::default(),
+        }
+    }
+
+    /// Returns the scenario with bots that hit for 30 health every 0.2 s after they saw the player for 0.5 s, and
+    /// push up. The player has 100 health.
+    fn duel() -> Scenario {
+        let mut scenario = scenario();
+        let player = scenario.player.as_mut().expect("there is one");
+        player.value.character.health = 100.0;
+        player.value.character.invincible = false;
+        player.value.character.movement.gravity = 1.0;
+        let bot = scenario.bots.value.kinds[0].profile.as_mut();
+        let mut weapon = weapon();
+        weapon.damage.body = 30.0;
+        weapon.shot_interval = 0.2;
+        weapon.knockback = Some(Knockback {
+            up: Range::new(300.0, 300.0),
+            ..Knockback::default()
+        });
+        bot.expect("the bot is known").value.gun = Some(Sourced::unsourced(Gun {
+            weapon,
+            chance: Some(1.0),
+            delay: Range::new(0.5, 0.5),
+        }));
+        scenario
+    }
+
+    /// Bots shoot after their delay and then at each interval, and what they hit loses health, is pushed and dies.
+    #[test]
+    fn bots_shoot_at_the_player() {
+        let moments = play_in(
+            &duel(),
+            &[turn(0.4, None), turn(0.65, None), turn(1.6, None)],
+        );
+        assert_eq!((moments[1].health, moments[1].deaths), (1.0, 0));
+        assert!(
+            (moments[2].health - 0.7).abs() < 1e-6,
+            "{}",
+            moments[2].health
+        );
+        let eyes = |index: usize| moments[index].eyes.expect("there is a player");
+        assert!(eyes(2)[2] > eyes(1)[2] + 20.0, "{:?}", eyes(2));
+        assert_eq!(moments[3].deaths, 1);
+    }
+
+    /// A wall between both stops all shots.
+    #[test]
+    fn walls_protect_the_player() {
+        let mut scenario = duel();
+        let map = &mut scenario.geometry.as_mut().expect("there is one").value;
+        let mut wall = map.solids[0].clone();
+        wall.position = Point::new(1500.0, 0.0, 0.0);
+        wall.size = Point::new(10.0, 2000.0, 2000.0);
+        map.solids.push(wall);
+        let moments = play_in(&scenario, &[turn(1.0, None), turn(2.0, None)]);
+        assert_eq!((moments[2].health, moments[2].deaths), (1.0, 0));
+    }
+
+    /// Plays some turns of a scenario, and returns the last moment of each.
+    fn play_in(scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
         let mut turns = turns.iter();
         let mut last = Vec::new();
         let mut talk = |mut moments: Vec<Moment>| {
@@ -213,8 +315,7 @@ mod tests {
             seed: 1,
             talk: &mut talk,
         };
-        let scenario = scenario();
-        let run = perform(&scenario, show, |bot, _| Manner {
+        let run = perform(scenario, show, |bot, _| Manner {
             turns: Turning::pair(None, bot.character.movement.speed),
             height: Height::Stopped,
             sweep: None,

@@ -113,11 +113,13 @@ export class Stage {
     if (played) {
       const { run, side } = played;
       run.frame(passed);
-      const { kills, hits, shots } = run.count;
+      const { kills, hits, shots, health } = run.count;
       const limit = pair?.scenes[side].time_limit;
       const time = (limit ? Math.max(0, limit - run.clock) : run.clock).toFixed(1);
       this.score.set(
-        `${time} s   ${kills} kills   ${shots ? Math.round((100 * hits) / shots) : 0}%`,
+        `${time} s   ${kills} kills   ${shots ? Math.round((100 * hits) / shots) : 0}%${
+          health < 1 ? `   ${Math.ceil(100 * health)} health` : ''
+        }`,
       );
       return;
     }

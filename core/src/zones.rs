@@ -6,6 +6,7 @@
 //! here gives the same result each time and on each computer.
 
 pub mod actor;
+pub mod crowd;
 pub mod growth;
 pub mod hero;
 pub mod jet;
@@ -15,10 +16,12 @@ use std::collections::BTreeMap;
 use crate::distances::{FRAME, SPREAD, draw};
 use crate::heights::dice::Dice;
 use crate::model::Sourced;
-use crate::model::map::{Area, Effect, Harm, Map, Obstacles, Outline, Passage, Spawn};
+use crate::model::map::{Area, Effect, Harm, Map, Obstacles, Outline, Passage, Spawn, Walkable};
 use crate::model::profiles::{Bot, Character, Pattern, Range};
 use crate::model::space::Point;
-use crate::walking::{Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, facing, moved};
+use crate::walking::{
+    Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, dot, facing, moved,
+};
 
 /// Number of runs that are played.
 const RUNS: u64 = 16;
@@ -31,6 +34,9 @@ const PACE: f64 = 10.0;
 
 /// Way down or up to nothing.
 const ENDLESS: f64 = 1e6;
+
+/// Number that only differs from 0 because numbers are rounded.
+const ROUNDING: f64 = 1e-6;
 
 /// Share of its mean by which a life may differ from others of the same character and still counts as
 /// the same.
@@ -208,6 +214,37 @@ impl<'a> Traveler<'a> {
         now + draw(own.unwrap_or(self.pattern_time), dice)
     }
 
+    /// Returns the slopes that it can walk up, if it can walk, while its middle is at a height.
+    fn walkable(&self, middle: f64) -> Option<Walkable> {
+        let Character {
+            hitbox, movement, ..
+        } = self.character;
+        let steepest = movement.steepest_slope.to_radians();
+        let reach = (hitbox.radius + PACE) * steepest.tan() + LEVEL;
+        (!movement.floats()).then(|| Walkable {
+            least: steepest.cos() - ROUNDING,
+            height: middle + (reach - self.half()).max(0.0),
+        })
+    }
+
+    /// Tells whether nobody of its kind can stand on the floor below a point. The direction out of that is known. What
+    /// is only as high as a step does not count.
+    fn is_steep(&self, middle: Point, out: Point) -> bool {
+        let movement = &self.character.movement;
+        if out.z >= movement.steepest_slope.to_radians().cos() - ROUNDING {
+            return false;
+        }
+        let reach = self.character.hitbox.radius.max(movement.step_height);
+        let side = Point::new(out.x, out.y, 0.0).unit() * reach;
+        let floor = |place: Point| {
+            let from = place + Point::new(0.0, 0.0, self.half() + reach);
+            self.obstacles.way(from, Point::new(0.0, 0.0, -1.0))
+        };
+        let ends = [floor(middle - side), floor(middle + side)];
+        let [above, below] = ends.map(|way| way.unwrap_or(ENDLESS));
+        below - above > movement.step_height
+    }
+
     /// Returns half the height of its body.
     fn half(&self) -> f64 {
         self.character.hitbox.height / 2.0
@@ -238,6 +275,8 @@ struct Run<'a> {
     base: f64,
     /// How low and how high it can get here, seen from its base.
     heights: [f64; 2],
+    /// The direction out of the floor below it, if that is too steep to stand on.
+    tilt: Option<Point>,
     /// Where it was when it looked for that.
     looked: Option<[f64; 2]>,
     /// The outlines that are near.
@@ -278,6 +317,7 @@ impl<'a> Run<'a> {
             body: Body::new([start.x, start.y]),
             base: start.z,
             heights: [0.0; 2],
+            tilt: None,
             looked: None,
             near: Vec::new(),
             center: None,
@@ -332,10 +372,14 @@ impl<'a> Run<'a> {
     fn find_heights(&mut self, middle: Point) {
         let Traveler { obstacles, .. } = self.traveler;
         let half = self.traveler.half();
-        let free = |up: f64| obstacles.way(middle, Point::new(0.0, 0.0, up));
+        let above = obstacles.way(middle, Point::new(0.0, 0.0, 1.0));
+        let below = obstacles.meet(middle, Point::new(0.0, 0.0, -1.0));
         let height = self.climb.height;
-        let low = height + half - free(-1.0).unwrap_or(ENDLESS);
-        let high = height - half + free(1.0).unwrap_or(ENDLESS);
+        let low = height + half - below.map_or(ENDLESS, |(way, _)| way);
+        let high = height - half + above.unwrap_or(ENDLESS);
+        self.tilt = below
+            .map(|(_, out)| out)
+            .filter(|out| self.traveler.is_steep(middle, *out));
         self.heights = [low, high.max(low)];
         let step = self.traveler.character.movement.step_height.max(1.0);
         if self.climb.stands && height - low <= step {
@@ -343,6 +387,22 @@ impl<'a> Run<'a> {
         } else {
             self.climb.stands = false;
         }
+    }
+
+    /// Lets it slide down if it stands on a floor that is too steep. It had a speed up when it met that. Its own
+    /// way cannot lead it up there.
+    fn slip(&mut self, speed: f64) {
+        let Some(out) = self.tilt.filter(|_| self.climb.stands) else {
+            return;
+        };
+        let level = out.x.hypot(out.y);
+        let down = [out.x / level, out.y / level];
+        let along = dot(self.body.speed, down);
+        let into = (along.max(0.0) * level + speed * out.z).min(0.0);
+        let gain = (-along).max(0.0) - into * level;
+        self.body.speed = moved(self.body.speed, down, gain);
+        self.climb.speed = speed - into * out.z;
+        self.climb.stands = false;
     }
 
     /// Collects the outlines that are near.
@@ -356,7 +416,8 @@ impl<'a> Run<'a> {
         let step = character.movement.step_height.clamp(1.0, half.max(1.0));
         let ends = [middle.z - half + step, middle.z + half - 1.0];
         let span = character.hitbox.radius + self.reach + STRIDE;
-        self.near = obstacles.outlines(ends, middle.z);
+        let slopes = self.traveler.walkable(middle.z);
+        self.near = obstacles.outlines_for(ends, middle.z, slopes);
         let place = self.body.place;
         self.near
             .retain(|outline| distance(outline, place).0 < span);

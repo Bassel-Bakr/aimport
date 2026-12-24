@@ -99,6 +99,13 @@ Bots can change their size, and hits count for the size that you see:
 - **Crouching.** The body gets lower and keeps its width. On the ground its feet stay where they are, and in the air it
   shrinks around its middle (C-022). It does so at once, because the time that it takes in KovaaKs is not known.
 
+Two more rules are the same in both games:
+
+- **Bots block each other (C-074)** if both of them allow it. The one that moves stops at the other one or slides along it,
+  and a KovaaKs bot turns around there as it does at a wall. Bots that already overlap let each other out.
+- **Steep floors (C-083).** Nobody can stand on a floor that is steeper than the angle of the character. A body slides
+  down there, and its keys only work as in the air. A steep part that is not higher than a step does not count.
+
 A body that appears just below a floor, with its head above it, starts on top of that floor in both pictures, as the
 converter places it. "patTS Voltaic" and "patCircleSwitch" have such bots and players.
 
@@ -128,6 +135,11 @@ of the scenario.
   and a kill lets the next bot appear after its delay.
 - **Weapon.** Its damage to body and head, its bullets, its time between shots, whether it goes on while the button is
   held, its reach and its spread while standing. Walls stop shots, invisible walls for characters do not.
+- **Projectiles.** A weapon with projectiles shoots balls that fly with their speed and gravity until they meet a bot or a
+  wall. If they explode, every bot within the radius of the explosion takes the whole damage of a hit on the body.
+- **Bots that shoot (C-056).** A bot with a gun shoots at you while it sees you: after its delay, then at each interval of its
+  weapon. The picture shows a line for each shot. Shots take your health away, which is next to the time, and push you as
+  the weapon does.
 - **You.** W A S D and Space move you as the character of the scenario moves. Zones hurt, move and throw you, as the
   launch pads in Revolving Tracking do. If you die, you start again at the spawn point.
 - **Result.** Kills, accuracy, damage and time, for the last run of each version next to each other, so that you can
@@ -150,17 +162,21 @@ is the one in `Cargo.toml`.
 ## Limits
 
 - Steam is not found by itself if the path of its own folder has letters that the console of Windows cannot show.
-- Playing has no projectiles that fly, recoil, magazines, loss of damage with distance, second weapons, crouching or
-  score of the games. Shots hit at once. Hits do not push, stun or slow down bots, and bots do not react to them or
-  shoot back.
+- Playing has no recoil, magazines, loss of damage with distance, second weapons, crouching or score of the games. Hits do
+  not push, stun or slow down bots, and bots do not react to them.
+- Your projectiles start at your eyes, not at the gun, and the damage of an explosion does not depend on the distance.
+- Shots of bots hit at once, also those that fly in the game. If nobody knows how well a KovaaKs bot aims, 35% of its
+  shots hit, which is also what the converter writes (C-056).
+- Only bots of KovaaKs scenarios shoot. AimPort does not read the guns of Aimbeast bots yet, so the conversion of such a
+  scenario has bots that shoot in Aimbeast, but not in the app.
 - It is a simulation from the rules that were found in the code of the games. It is not the games, and a wrong rule is
   wrong here too.
 - The maps have plain greys without textures, and blocks of another size are a little lighter or darker. Decorations
   look like the simple shapes that the converter reads.
 - In the two pictures, the player stands still and does nothing. So nothing shows that depends on hits or on the
   movement of the player: pushes by hits, and bots that react to hits. Only waiting bots get their first hit.
-- The distance to the player is measured level. Aimbeast counts the height too. Whether KovaaKs does is not known.
-- Bots do not block each other, and those of KovaaKs do not climb slopes by their real rules.
+- Bots do not block the player, and none of them can stand on another one.
+- A body only looks at the floor below its middle. So it can get a few centimetres onto a steep slope before it slides back.
 - The size of a bot only changes how it looks and what hits it. Walls and floors still meet the body that it had at first.
 - Sizes that depend on the health or on the time left (`SizeShiftingType`) do not change. The same goes for what a size
   sequence does at its end besides `LOOP` and `REVERSE`. No installed bot that others made has any of these.

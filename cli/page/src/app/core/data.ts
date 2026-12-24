@@ -25,6 +25,18 @@ export interface Thing {
   sides: Vec3[][];
 }
 
+/** What flies out of a weapon. */
+export interface Projectile {
+  /** Its speed. */
+  speed: number;
+  /** The speed down that it gains in a second. */
+  gravity: number;
+  /** Its radius. */
+  radius: number;
+  /** The radius of its explosion when it hits a bot, or 0. */
+  blast: number;
+}
+
 /** The weapon of the player. */
 export interface Arms {
   /** Its name. */
@@ -41,6 +53,8 @@ export interface Arms {
   spread: number;
   /** How far it reaches, if there is a limit. */
   reach: number | null;
+  /** What it shoots, if a shot does not hit at once. */
+  projectile: Projectile | null;
 }
 
 /** A kind of bot. */
@@ -261,6 +275,14 @@ export interface Living {
   health: number;
 }
 
+/** A shot of a bot. */
+export interface Shot {
+  /** Where it began. */
+  from: Vec3;
+  /** Where it led. */
+  to: Vec3;
+}
+
 /** Where everything is at a moment of a run. */
 export interface Moment {
   /** Seconds since the start. */
@@ -271,6 +293,10 @@ export interface Moment {
   bots: (Living | null)[];
   /** How often the player has died. */
   deaths: number;
+  /** The part of the player's health that is left. */
+  health: number;
+  /** What the bots have shot since the moment before. */
+  shots: Shot[];
 }
 
 /** The begin of a run. */
