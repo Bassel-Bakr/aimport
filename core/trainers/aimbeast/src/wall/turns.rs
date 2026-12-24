@@ -10,7 +10,7 @@ use crate::wall::read::{USUAL_RANGE, USUAL_SHARE};
 use crate::wall::search::{Gait, Keeping, Settings, Target};
 use crate::wall::write::Turns;
 use contracts::Effort;
-use contracts::scenario::profiles::{Bot, Pattern, WallTurn};
+use contracts::scenario::profiles::{Bot, Half, Pattern, Start, WallTurn};
 use contracts::trainer::Search;
 use physics::walls::{Room, Walker};
 use simulation::judge::Judge;
@@ -49,7 +49,7 @@ pub(crate) struct NewTurns {
     is_pushed: bool,
     /// How far it looks for walls if nothing better is found.
     range: f64,
-    /// Whether that one soon is on the other side than its first direction says, for each movement profile.
+    /// Whether that one soon is on the other side than it begins, for each movement profile.
     begins_opposite: Vec<bool>,
     /// The bot in its room, if something better than the formula can be found.
     target: Option<Target>,
@@ -106,9 +106,9 @@ impl NewTurns {
         let pairs = patterns.iter().zip(&walkers);
         let begins = pairs.map(|(pattern, walker)| {
             let is_slow = pattern.walls.is_some_and(|walls| walls.speed.is_some());
-            let start = pattern.first.sideways.filter(|_| is_slow);
-            let found = walker.as_ref().zip(start);
-            found.is_some_and(|(walker, start)| walker.begins_opposite(start))
+            let walker = walker.as_ref().filter(|_| is_slow);
+            let mut starts = starts(pattern);
+            walker.is_some_and(|walker| starts.all(|start| walker.begins_opposite(start)))
         });
         let begins_opposite = begins.collect();
         let has_target = walkers.iter().any(Option::is_some);
@@ -167,6 +167,17 @@ impl NewTurns {
             settings,
         }
     }
+}
+
+/// Returns the first directions to the sides that a bot can take with a movement profile.
+fn starts(pattern: &Pattern) -> impl Iterator<Item = Start> + use<> {
+    let known = pattern.first.sideways;
+    let any = [Half::There, Half::Back].map(|half| Start {
+        half,
+        returns: true,
+    });
+    let any = any.into_iter().filter(move |_| known.is_none());
+    known.into_iter().chain(any)
 }
 
 /// Tells whether walls throw a bot back because it is in the air while it moves.

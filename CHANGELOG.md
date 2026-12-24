@@ -2,6 +2,18 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.1.0-beta.4 – 2026-12-24
+
+### Better
+
+- Many KovaaKs bots go the wrong way for a moment at the start of each life and then turn around, because they are still slow.
+  Now they do that in Aimbeast too, instead of starting in their later direction. About 1 in 5 scenarios has such bots.
+
+### Convert again
+
+- Smooth Thin Strafe Always Left and Always Right, Centering I Easy, and others whose bots turn around right after they
+  appear.
+
 ## 0.1.0-beta.3 – 2026-12-24
 
 ### New

@@ -96,8 +96,8 @@ fn lasts(swing: Option<Swing>, half: Half) -> bool {
     time.is_some_and(|time| time >= USUAL_RUN)
 }
 
-/// Returns what is different about the first directions of a bot, if it gets some.
-pub(crate) fn start_losses(pattern: &Pattern, first: First) -> Vec<&'static str> {
+/// Returns what is different about the first directions of a bot. It may leave out a short way to the other side.
+pub(crate) fn start_losses(pattern: &Pattern, first: First, is_late: bool) -> Vec<&'static str> {
     let old = pattern.first;
     let is_lost = [
         (old.sideways, first.sideways),
@@ -106,8 +106,7 @@ pub(crate) fn start_losses(pattern: &Pattern, first: First) -> Vec<&'static str>
     ]
     .iter()
     .any(|(old, new)| old.is_some() && new.is_none());
-    let is_turned = first.sideways.is_some() && first.sideways != old.sideways;
-    let found = [(is_lost, FIRST_LIFE), (is_turned, AT_ONCE)];
+    let found = [(is_lost, FIRST_LIFE), (is_late, AT_ONCE)];
     let found = found.into_iter();
     found
         .filter_map(|(is_so, reason)| is_so.then_some(reason))

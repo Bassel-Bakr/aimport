@@ -149,6 +149,29 @@ fn bots_move_by_their_times() {
     assert!((after(15.0) - 1000.0).abs() < 40.0, "{}", after(15.0));
 }
 
+/// A bot with a detour goes to the other side for that time, and then in its first direction for its own time.
+#[test]
+fn detours_come_before_the_first_direction() {
+    let end = |detour, time| {
+        let mut bot = runner();
+        let pattern = &mut bot.patterns[0].value;
+        let always = Range::new(1000.0, 1000.0);
+        pattern.sideways = pattern.forward.take().map(|_| Swing {
+            there: always,
+            back: always,
+            ..Swing::default()
+        });
+        pattern.first.sideways = pattern.first.forward.take();
+        pattern.detour = detour;
+        let places = live(bot, &map(&[]), Height::default(), time);
+        places.last().expect("it lives").y
+    };
+    let detour = Some(Range::new(0.5, 0.5));
+    assert!(end(None, 0.4) * end(detour, 0.4) < 0.0);
+    assert!(end(None, 5.0) * end(detour, 5.0) > 0.0);
+    assert!(end(None, 5.0).abs() > end(detour, 5.0).abs());
+}
+
 /// A bot that crouches in turns has its own speed first and then the other one, after each time.
 #[test]
 fn crouching_bots_change_their_speed() {

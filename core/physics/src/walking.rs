@@ -52,6 +52,12 @@ impl Own {
         }
     }
 
+    /// Lets it go in the opposite direction for some time before its first one.
+    pub fn detour(&mut self, time: Range, dice: &mut Dice) {
+        self.is_back = !self.is_back;
+        self.until = draw(time, dice);
+    }
+
     /// Takes a direction, after a pause if one is wanted.
     pub fn go(&mut self, now: f64, is_back: bool, with_pause: bool, dice: &mut Dice) {
         let Some(swing) = self.swing else { return };

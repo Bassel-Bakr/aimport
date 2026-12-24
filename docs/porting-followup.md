@@ -3698,9 +3698,33 @@ without it. If its mean way to the side leads to the opposite side with the rule
 direction, and the report says so. A bot that turns around several times before it is fast enough needs this. A
 comparison of the times alone chose the wrong side for some of them.
 
-**Limits.** The short way before the turn is missing, about 50 cm for the bots above. If the time until the turn and the
-own time are about as long, chance decides in KovaaKs, and the conversion always begins in the more likely direction.
-Without a place for the bot in the map, nothing changes.
+**The short way before the turn** (since beta 4). The user noticed that it was missing in "Centering I Easy" and "Smooth Thin
+Strafe Always Left".
+
+Aimbeast **[confirmed]** (`AB_M_BOT.txt` L5516-5549, L4012-4021, L6456-6474, L2550-2565). A bot that swaps its movement
+profiles without `RandomizeProfileOnSpawn?` begins each life with the first one, and the time of that begins anew. It is
+chosen between the `MovementProfile01SwapTimeMin` and `...Max` of the bot. At the change, a bot without
+`FinishDodgeBeforeSwap?` chooses its next directions at once, and with `AvoidRepeatingDodgeDirections` this is the opposite
+one, for a new time and after its usual pause. KovaaKs does the same at its early turn.
+
+So such a bot gets two movement profiles, as in C-078 (`aimbeast/src/movement/restarts.rs`). The first one is like its own,
+but begins in the direction of the source and lasts as long as the reaction of the source, 0.125 to 0.2 s for the bots above. The
+second one never ends. Bots with a random first direction get this too, if they are soon on the other side whichever way
+they begin. The scenario has the time as `detour` of the movement profile, and the reader finds it again.
+
+331 of 1,470 scenarios of the workshop have such bots: 131 that began in their later direction before, and 200 with a
+random first direction. In 63 of them, played with 4 seeds, the way from the start in the first second is
+off by 52 instead of 114 cm on average. 53 are closer and 3 are farther, whose bots turn around by chance or
+are pushed at their start. "Smooth Thin Strafe Always Left" and "… Always Right" are at the same places as in KovaaKs in that second.
+The bot of "Centering I Easy" goes 110 instead of 60 cm before its turn, because it has more control in the air in Aimbeast.
+"TSK - Always Left" has no short way, because its bot only turns around at touches.
+
+**Limits.** A bot with several movement profiles, or one that waits for a hit, still begins in its later direction, and the
+report says so. A bot that turns around several times before it is fast enough only does that once. The change also ends the
+first way ahead or back, which goes on in KovaaKs. If its direction is known, the bot only begins it after the short
+way. The timers of jumps and crouching begin anew at the change, up to 0.2 s later. If the time until the turn
+and the own time are about as long, chance decides in KovaaKs, and the conversion always takes the more likely way. Without a
+place for the bot in the map, nothing changes.
 
 **Near ties.** The simulated bot now counts as slow in its first frame, as in the app. For 7 scenarios, that tipped the
 choice of C-039 to long own times with a look for walls instead of the times that the bot really has. "VT AngleStrafe
@@ -3715,7 +3739,7 @@ width and speed together, as the app plays them. Clearly farther are:
 - "VT PGT Advanced S5": 59 instead of 38 degrees wide.
 - "TSK - Wavy Tracking" and "TSK - Wavy Tracking Small", whose originals tremble at a wall in the app.
 
-**Counts.** 214 scenarios begin in the opposite direction now. Of 1,943 scenarios, 25 still begin on the other side of the
+**Counts** (before beta 4). 214 scenarios begin in the opposite direction now. Of 1,943 scenarios, 25 still begin on the other side of the
 original with each of 5 seeds, seen after 0.8 s. Most of them only lack the way before the turn, and are on the same side
 later. The others have a random first direction, a dash or a teleporter at their start, or a start in a wall.
 

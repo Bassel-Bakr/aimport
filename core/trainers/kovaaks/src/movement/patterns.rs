@@ -57,6 +57,7 @@ pub(crate) fn pattern(
         upward: movement.flight.and_then(|_| upward(profile)),
         slope: None,
         first: first(profile),
+        detour: None,
         jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
         crouching: None,
         distance: keeps_distance.then_some(distance),

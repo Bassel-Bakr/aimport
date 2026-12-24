@@ -5,7 +5,7 @@ use crate::file::parts::{NamedValue, number};
 use crate::wall::looking::{ENDS, SHARE, SIDES};
 use crate::wall::read::{USUAL_RANGE, USUAL_SHARE};
 use crate::wall::search::Settings;
-use contracts::scenario::profiles::{First, Pattern, Start, Swing, WallTurn};
+use contracts::scenario::profiles::{First, Pattern, Range, Start, Swing, WallTurn};
 
 /// A share with which the whole range turns the bot around after a delay. With 1, there is no delay.
 pub(crate) const WHOLE: f64 = 2.0;
@@ -45,7 +45,7 @@ pub(crate) struct Turns {
     pub is_thrown: bool,
     /// Whether other bots push that one to the side.
     pub is_pushed: bool,
-    /// Whether that one soon is on the other side than its first direction says, for each movement profile.
+    /// Whether that one soon is on the other side than it begins, for each movement profile.
     pub begins_opposite: Vec<bool>,
     /// The settings for one that does it at the wall.
     pub settings: Settings,
@@ -107,6 +107,12 @@ impl Turns {
     /// Returns the own movement of a movement profile to the sides.
     pub fn sideways(&self, index: usize, pattern: &Pattern) -> Option<Swing> {
         self.settings.sideways[index].or(pattern.sideways)
+    }
+
+    /// Returns how long the bot goes to the other side first with a movement profile, if it does.
+    pub fn detour(&self, index: usize, pattern: &Pattern) -> Option<Range> {
+        let walls = pattern.walls.filter(|_| self.begins_opposite[index]);
+        walls.map(|walls| walls.delay)
     }
 
     /// Returns the first directions of a movement profile that lead the bot to the same side.

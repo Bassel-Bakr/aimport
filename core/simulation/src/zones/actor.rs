@@ -398,6 +398,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         run.sides = Own::new(swings[0], first.sideways, &mut chances.sides);
         run.ahead = Own::new(swings[1], first.forward, &mut chances.ahead);
         run.climb.upward = Own::new(swings[2], first.upward, &mut chances.height);
+        if let Some(time) = run.pattern.and_then(|it| it.detour) {
+            run.sides.detour(time, &mut chances.sides);
+        }
         for own in [&mut run.sides, &mut run.ahead, &mut run.climb.upward] {
             own.rests += now;
             own.until += now;

@@ -30,7 +30,8 @@ use crate::{crouch, distance, flight, jump, movement, reaction};
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{Bot, First, Pattern, Range, weighted_mean};
+use contracts::scenario::profiles::{Bot, First, Pattern, Range, Swing, weighted_mean};
+use physics::distances::crossing::Sweep;
 use physics::walls::Room;
 use simulation::judge::Judge;
 
@@ -125,15 +126,33 @@ pub(crate) fn write(
     let is_flying = movement.flight.is_some() && main.upward.is_some();
     let looks = turns.looks() || keeping.is_some() || (is_flying && bot.keeps_view);
     let is_risky = |first| speed > 0.0 && looks && is_known(first);
-    let is_fresh = must_wait(bot)
-        && can_hurt
-        && patterns.len() == 1
-        && is_risky(movement::write::start(main, life.can_end));
-    if is_fresh {
+    let start = movement::write::start(main, life.can_end);
+    let waits = must_wait(bot) && can_hurt;
+    let is_alone = patterns.len() == 1 && speed > 0.0;
+    let detour = turns.detour(0, main).filter(|_| is_alone && !waits);
+    let short = if waits && is_alone && is_risky(start) {
         let still = movement::write::records(&Pattern::default(), None, First::default());
+        Some((still, restarts::SHORT))
+    } else {
+        detour.map(|time| {
+            let (pattern, first) = before_turn(main, start);
+            let sideways = turns.sideways(0, main);
+            let changes = changes(
+                &pattern,
+                sideways,
+                first,
+                keeping.as_ref(),
+                bot,
+                &mut Vec::new(),
+            );
+            (changes, time)
+        })
+    };
+    let is_fresh = short.is_some();
+    if let Some((changes, time)) = short {
         let name = restarts::name(&main.name);
-        let name = parts.add(&MOVEMENT, &name, &MOVEMENT_RECORDS, still)?;
-        records.extend(restarts::records(&name));
+        let name = parts.add(&MOVEMENT, &name, &MOVEMENT_RECORDS, changes)?;
+        records.extend(restarts::records(&name, time));
     }
     let slots = PROFILES.into_iter().skip(usize::from(is_fresh));
     for (index, (pattern, slot)) in patterns.iter().zip(slots).enumerate() {
@@ -142,16 +161,14 @@ pub(crate) fn write(
         let sideways = turns.sideways(index, &pattern.value);
         let first = turns.first(index, movement::write::start(&pattern.value, life.can_end));
         if speed > 0.0 {
-            reasons.extend(start_losses(&pattern.value, first));
+            let is_late = detour.is_none() && turns.detour(index, &pattern.value).is_some();
+            reasons.extend(start_losses(&pattern.value, first, is_late));
         }
-        reasons.extend((is_risky(first) && !is_fresh).then_some(OTHER_WAY));
-        let mut changes = movement::write::records(&pattern.value, sideways, first);
-        if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
-            changes.extend(distance::write::pauses(&keeping));
-        }
-        changes.extend(pattern_records(&pattern.value, bot));
+        let looks_first = is_fresh && detour.is_none();
+        reasons.extend((is_risky(first) && !looks_first).then_some(OTHER_WAY));
         reasons.extend(jump::write::loss(&pattern.value, bot));
-        changes.extend(crouch::write::records(&pattern.value, bot, &mut reasons));
+        let keeping = keeping.as_ref().filter(|_| ptr::eq(&pattern.value, main));
+        let changes = changes(&pattern.value, sideways, first, keeping, bot, &mut reasons);
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
         reasons.extend(reaction::write::loss(&pattern.value, shots));
@@ -207,6 +224,36 @@ pub(crate) fn write(
         ("SwapProfileTimeMax", number(bot.pattern_time.max)),
     ]);
     Ok(records)
+}
+
+/// Returns a movement profile and its first directions for the short way of a bot before it turns around. Its end also
+/// turns the bot around between ahead and back, so it only moves there if any direction is right.
+fn before_turn(main: &Pattern, start: First) -> (Pattern, First) {
+    let pattern = Pattern {
+        forward: main.forward.filter(|_| start.forward.is_none()),
+        ..main.clone()
+    };
+    let first = First {
+        forward: None,
+        ..start
+    };
+    (pattern, first)
+}
+
+/// Returns the records of a movement profile, with some times to the sides and a distance if the bot keeps one.
+fn changes(
+    pattern: &Pattern,
+    sideways: Option<Swing>,
+    first: First,
+    keeping: Option<&Sweep>,
+    bot: &Bot,
+    reasons: &mut Vec<&'static str>,
+) -> Vec<NamedValue> {
+    let mut changes = movement::write::records(pattern, sideways, first);
+    changes.extend(keeping.into_iter().flat_map(distance::write::pauses));
+    changes.extend(pattern_records(pattern, bot));
+    changes.extend(crouch::write::records(pattern, bot, reasons));
+    changes
 }
 
 /// Returns the distance from the player that a bot gets, if it keeps one. It starts in some distance

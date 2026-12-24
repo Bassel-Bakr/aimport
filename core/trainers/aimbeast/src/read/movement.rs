@@ -149,12 +149,16 @@ fn profiles(
     caveats: &mut Vec<&'static str>,
 ) -> (Read, Vec<Option<Tries>>) {
     let count = bot.number("MovementProfilesCount").round() as usize;
-    let is_fresh = restarts::is_short_first(bot);
+    let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
+    let beginning = restarts::beginning(bot, |index| {
+        let name = bot.text(PROFILES[index][0]);
+        pattern(&name, 1.0, is_recorded, bot, hitbox, movement, files).0
+    });
+    let is_fresh = beginning.is_some();
     let swaps = count > 1 && bot.flag("SwapMovementProfiles?") && !is_fresh;
     let in_order = swaps && bot.flag("CycleMovementProfiles?");
     let turns = swaps && !finishes(bot);
     let walls = wall::read::read(bot);
-    let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
     let mut patterns = Vec::new();
     let mut tries = Vec::new();
     if bot.flag("EnableBotMovement?") {
@@ -173,6 +177,10 @@ fn profiles(
                 let has_time = swaps && bot.flag(has_time);
                 found.value.time = has_time.then(|| bot.range(min, max));
                 found.value.turns = turns;
+                if let Some(beginning) = &beginning {
+                    found.value.detour = beginning.detour;
+                    found.sources.extend_from_slice(&beginning.sources);
+                }
                 found.value.walls = walls;
                 patterns.push(found);
                 tries.push(own_tries);

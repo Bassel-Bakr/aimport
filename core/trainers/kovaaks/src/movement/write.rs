@@ -59,6 +59,10 @@ const THROUGH_WALLS: &str =
 /// Reason for a bot that ignores hits while it repeats recorded movement.
 const NO_REACTION: &str = "hits do not change its direction while it repeats its recorded movement";
 
+/// Reason for a bot that goes to the other side for a short time first.
+const NO_DETOUR: &str =
+    "it begins in the direction that it takes after a short way to the other side";
+
 /// Reason for a bot that goes on with other parts of recorded movement in the same way each time.
 const SAME_REST: &str =
     "after the same first part of its recorded movement, it always goes on with the same ones";
@@ -286,6 +290,7 @@ fn write_all(
 
 /// Returns the settings of a pattern that differ from the template.
 fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
+    reasons.extend(pattern.detour.map(|_| NO_DETOUR));
     let mut pairs = vec![
         ("ToggleLeftRight", pattern.sideways.is_some().to_string()),
         ("ToggleForwardBack", pattern.forward.is_some().to_string()),

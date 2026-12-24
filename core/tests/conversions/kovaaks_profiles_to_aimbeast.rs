@@ -7,7 +7,7 @@ use aimbeast::file::format::{Container, SaveObject, Value};
 use aimbeast::file::schema::CLASSES;
 use contracts::Effort;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Change, Held, Range};
+use contracts::scenario::profiles::{Change, Half, Held, Range};
 use contracts::trainer::{FileName, Trainer, find_nothing};
 use kovaaks::Kovaaks;
 use physics::obstacles::Obstacles;
@@ -539,6 +539,11 @@ fn reasons(files: &Files, section: &str) -> String {
 
 /// Reads the files of a converted scenario.
 fn read_back(text: &str) -> Scenario {
+    read_back_with(text, Effort::Quick)
+}
+
+/// Does the same with an effort.
+fn read_back_with(text: &str, effort: Effort) -> Scenario {
     let text = with_plain(text);
     let result = convert::convert(
         &Kovaaks,
@@ -547,7 +552,7 @@ fn read_back(text: &str) -> Scenario {
         "File",
         "Box",
         &find_nothing,
-        Effort::Quick,
+        effort,
     );
     let (new, _) = result.expect("the needed names are there");
     let find_file = |name: &FileName| {
@@ -4218,6 +4223,9 @@ fn first_directions_survive_a_restart() {
     }
 }
 
+/// The files of a movement profile with a short one before it.
+const DODGES: [&str; 2] = ["Box - Dodge.lmp", "Box - Dodge Start.lmp"];
+
 /// The short movement profile before the first direction has no direction, the other one never ends, and
 /// neither of this comes back as a movement profile of its own.
 #[test]
@@ -4245,6 +4253,7 @@ fn short_first_profiles_do_not_come_back() {
     let bot = scenario.bots.value.kinds[0].profile.clone();
     let bot = bot.expect("the bot is there").value;
     assert_eq!(bot.patterns.len(), 1);
+    assert_eq!(bot.patterns[0].sources, DODGES);
     assert!(bot.waits && !bot.patterns_in_order);
     assert!(bot.patterns[0].value.first.sideways.is_some());
 }
@@ -4796,8 +4805,9 @@ fn first_directions_are_converted() {
     }
 }
 
-/// A bot that turns around soon after its start, because it is still slow there, begins in the direction that
-/// it takes then. That is not so if its own time for one of both sides is over sooner.
+/// A bot that turns around soon after its start, because it is still slow there, does so with a short movement profile
+/// before its own one. That is not so if its own time for one of both sides is over sooner. With a random first
+/// direction, both choose any.
 #[test]
 fn early_turns_choose_the_first_direction() {
     let side = |time: f64| format!("MinLRTimeChange={time}\nMaxLRTimeChange={time}");
@@ -4805,15 +4815,17 @@ fn early_turns_choose_the_first_direction() {
     let blind = "BlockedMovementPercent=0\nBlockedMovementReactionMin=0.125\nBlockedMovementReactionMax=0.2";
     let short_left = "LeftStrafeTimeMult=0.001";
     let short_right = "RightStrafeTimeMult=0.001";
-    for (time, walls, more, weights) in [
-        (10.0, slow, "", [1.0, 0.0]),
-        (10.0, blind, "", [0.0, 1.0]),
-        (0.1, slow, "", [0.0, 1.0]),
-        (10.0, slow, short_left, [0.0, 1.0]),
-        (10.0, slow, short_right, [0.0, 1.0]),
+    let [left, right, any] = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]];
+    for (time, walls, more, first, short, weights) in [
+        (10.0, slow, "", "Right", Some(right), left),
+        (10.0, slow, "", "Random", Some(any), any),
+        (10.0, blind, "", "Right", None, right),
+        (0.1, slow, "", "Right", None, right),
+        (10.0, slow, short_left, "Right", None, right),
+        (10.0, slow, short_right, "Right", None, right),
     ] {
         let dodge = format!(
-            "ToggleLeftRight=true\nToggleForwardBack=false\nInitialRightMovementState=Right\n\
+            "ToggleLeftRight=true\nToggleForwardBack=false\nInitialRightMovementState={first}\n\
              InitialLeftRightStrafeResetBehavior=EverySpawn\n{}\n{walls}\n{more}",
             side(time)
         );
@@ -4825,15 +4837,80 @@ fn early_turns_choose_the_first_direction() {
         ]
         .join(",");
         let files = convert_text_with(&place_text(&sections, &objects), Effort::Usual);
-        let expected = [("LeftWeight", weights[0]), ("RightWeight", weights[1])];
-        let expected = expected.map(|(key, weight)| (key, float(weight)));
-        files.assert_records("Box - Dodge.lmp", &expected);
-        let is_told = files
-            .report
-            .to_string()
-            .contains("because it was still slow");
-        assert_eq!(is_told, weights[0] > 0.0, "{dodge}");
+        let records =
+            |[left, right]: [f32; 2]| [("LeftWeight", float(left)), ("RightWeight", float(right))];
+        files.assert_records("Box - Dodge.lmp", &records(weights));
+        let has_short = files.names().contains(&"Box - Dodge Start.lmp");
+        assert_eq!(has_short, short.is_some(), "{dodge}");
+        if let Some(short) = short {
+            files.assert_records("Box - Dodge Start.lmp", &records(short));
+            let expected = [
+                ("MovementProfilesCount", float(2.0)),
+                ("CycleMovementProfiles?", flag(true)),
+                ("RandomizeProfileOnSpawn?", flag(false)),
+                ("FinishDodgeBeforeSwap?", flag(false)),
+                ("MovementProfile01SwapTimeMin", float(0.125)),
+                ("MovementProfile01SwapTimeMax", float(0.2)),
+                ("MovementProfile02SwapTimeMin", float(99_999.0)),
+            ];
+            files.assert_records("Box - A.bot", &expected);
+        }
+        let report = files.report.to_string();
+        assert!(!report.contains("because it was still slow"), "{dodge}");
     }
+}
+
+/// A short way to the other side comes back as a part of the only movement profile. It does not count as one that has no
+/// direction, however short it is, and KovaaKs gets a line in the report for it.
+#[test]
+fn short_ways_come_back() {
+    for delay in ["0.125", "0.05"] {
+        let dodge = format!(
+            "ToggleLeftRight=true\nToggleForwardBack=false\nInitialRightMovementState=Right\n\
+             InitialLeftRightStrafeResetBehavior=EverySpawn\nMinLRTimeChange=10\nMaxLRTimeChange=10\n\
+             BlockedMovementPercent=0.5\nBlockedMovementReactionMin={delay}\nBlockedMovementReactionMax={delay}"
+        );
+        let sections = with(&with_body(""), "Dodge", &dodge);
+        let objects = [
+            spawn_point(1, 0, 100),
+            spawn_point(2, 1000, 100),
+            plate(-50),
+        ]
+        .join(",");
+        let scenario = read_back_with(&place_text(&sections, &objects), Effort::Usual);
+        let bot = scenario.bots.value.kinds[0].profile.clone();
+        let bot = bot.expect("the bot is there").value;
+        assert_eq!(bot.patterns.len(), 1, "{delay}");
+        assert_eq!(bot.patterns[0].sources, DODGES);
+        let pattern = &bot.patterns[0].value;
+        let time = pattern.detour.expect("it goes to the other side first");
+        assert_eq!((time.min as f32).to_string(), delay);
+        assert_eq!(pattern.first.sideways.map(|it| it.half), Some(Half::There));
+        assert_eq!(pattern.time, None);
+    }
+}
+
+/// A bot that waits for a hit has no time for the short way, so the report says that it is missing.
+#[test]
+fn missing_short_ways_are_told() {
+    let dodge = "ToggleLeftRight=true\nToggleForwardBack=false\nInitialRightMovementState=Right\n\
+                 InitialLeftRightStrafeResetBehavior=EverySpawn\nMinLRTimeChange=10\nMaxLRTimeChange=10\n\
+                 BlockedMovementPercent=0.5\nBlockedMovementReactionMin=0.125\nBlockedMovementReactionMax=0.2";
+    let sections = with(
+        &with(&with_body(""), "A", "StandStillUntilHurt=true"),
+        "Dodge",
+        dodge,
+    );
+    let objects = [
+        spawn_point(1, 0, 100),
+        spawn_point(2, 1000, 100),
+        plate(-50),
+    ]
+    .join(",");
+    let files = convert_text_with(&place_text(&sections, &objects), Effort::Usual);
+    files.assert_records("Box - Dodge.lmp", &[("LeftWeight", float(1.0))]);
+    let report = files.report.to_string();
+    assert!(report.contains("because it was still slow"), "{report}");
 }
 
 /// Converts the common profiles in a map with some objects.

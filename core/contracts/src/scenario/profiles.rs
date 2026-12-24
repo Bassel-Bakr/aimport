@@ -503,6 +503,8 @@ pub struct Pattern {
     pub slope: Option<Half>,
     /// Where it first moves when it appears.
     pub first: First,
+    /// How long the bot goes to the other side before its first direction to the sides, if it does.
+    pub detour: Option<Range>,
     /// Jumps, or the use of a jetpack.
     pub jumps: Option<Jumps>,
     /// When the bot crouches, if that changes its speed or its height.

@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "aimport-aimbeast"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-geometry",
@@ -23,7 +23,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-contracts"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-geometry",
  "serde",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-convert"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-aimbeast",
  "aimport-contracts",
@@ -40,7 +40,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-desk"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-convert",
@@ -51,7 +51,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-desktop"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-aimbeast",
  "aimport-contracts",
@@ -67,11 +67,11 @@ dependencies = [
 
 [[package]]
 name = "aimport-geometry"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 
 [[package]]
 name = "aimport-kovaaks"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-geometry",
@@ -85,7 +85,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-physics"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-geometry",
@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-platform"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-convert",
@@ -103,7 +103,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-simulation"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-geometry",
@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-support"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-geometry",
@@ -122,7 +122,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-tests"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-aimbeast",
  "aimport-contracts",
@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-web"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 dependencies = [
  "aimport-contracts",
  "aimport-convert",
