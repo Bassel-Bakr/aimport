@@ -19,6 +19,7 @@ pub(crate) mod read;
 #[cfg(test)]
 pub(crate) mod recorded;
 pub(crate) mod score;
+pub(crate) mod session;
 pub(crate) mod spawn;
 pub(crate) mod wall;
 pub(crate) mod weapon;

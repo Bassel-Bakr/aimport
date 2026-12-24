@@ -33,13 +33,13 @@ use crate::reaction::pushes::Effect;
 use crate::reaction::pushes::Pushes;
 use crate::reaction::slowing;
 use crate::reaction::slowing::is_used;
+use crate::session::write::ends_by_kills;
 use crate::spawn::lives;
 use crate::spawn::waves;
 use crate::spawn::waves::TARGET;
 use crate::wall::slopes;
 use crate::wall::write::NewTurns;
 use crate::weapon::guns;
-use crate::write::ends_by_kills;
 use crate::write::movement;
 use crate::write::movement::Influences;
 use crate::write::penalty;
@@ -293,7 +293,7 @@ fn distance(model: &Scenario, name: &str, bot: &Bot, effort: Effort) -> Option<N
 }
 
 /// Returns how long a bot lives if only the player can kill it.
-pub(crate) fn life(model: &Scenario, bot: &Bot) -> Life {
+fn life(model: &Scenario, bot: &Bot) -> Life {
     let time_scale = model.time_scale.value;
     let run = model.time_limit.value * time_scale;
     let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));

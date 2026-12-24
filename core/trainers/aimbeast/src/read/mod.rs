@@ -22,14 +22,17 @@ use crate::read::bots::Entry;
 use crate::read::bots::ReadBots;
 use crate::read::bots::Rules;
 use crate::read::bots::read_all;
+use crate::session::read::field_of_view;
+use crate::session::read::infinite_time;
+use crate::session::read::kill_limit;
+use crate::session::read::miss_limit;
+use crate::session::read::player_lives;
+use crate::session::read::time_limit;
 use crate::spawn::blocked::Rule;
 use crate::weapon::read::Stances;
 use crate::weapon::read::split_knockback;
-use crate::write::HOUR;
 use crate::write::NO_DEBT;
-use crate::write::NO_HOURS;
 use crate::write::WHOLE_POINTS;
-use crate::write::WHOLE_SECONDS;
 use contracts::model::BotKind;
 use contracts::model::Bots;
 use contracts::model::Losses;
@@ -46,7 +49,6 @@ use support::settings::Group;
 use support::settings::MissingKey;
 use support::settings::Numbers;
 use support::settings::Settings;
-use support::settings::parse_number;
 use support::tables;
 use support::tables::Table;
 
@@ -432,72 +434,6 @@ impl Source<'_> {
             without_repeats(entries)
         }
     }
-}
-
-/// Reads whether a run never ends by itself.
-fn infinite_time(settings: &Settings) -> Sourced<bool> {
-    let infinite = settings.flag("InfiniteTime?");
-    let keys = ["InfiniteTime?", "TimeLimit"];
-    settings.sourced(infinite, &keys[..1 + usize::from(infinite)])
-}
-
-/// Reads the time limit, of which only whole minutes and seconds count.
-fn time_limit(settings: &Settings) -> Sourced<f64> {
-    let mut limit = settings.sourced_number("TimeLimit");
-    if limit.value.fract() != 0.0 {
-        limit.value = limit.value.floor();
-        limit = limit.caveat(WHOLE_SECONDS);
-    }
-    if limit.value >= HOUR {
-        limit = limit.caveat(NO_HOURS);
-    }
-    limit
-}
-
-/// Reads the kill limit, which only works if it is a whole number.
-fn kill_limit(settings: &Settings) -> Sourced<Option<f64>> {
-    if !settings.flag("KillLimit?") {
-        return Sourced::default();
-    }
-    let kills = settings.get("KillLimit").and_then(parse_number);
-    let kills = kills.unwrap_or_default();
-    let works = kills > 0.0 && kills.fract() == 0.0;
-    let keys = ["KillLimit?", "KillLimit"];
-    let limit = settings.sourced(works.then_some(kills), &keys);
-    if works {
-        limit
-    } else {
-        limit.caveat("Aimbeast only ends a run at exactly this number, which no run reaches")
-    }
-}
-
-/// Reads the number of misses that ends a run, which is cut to a whole
-/// number. The first miss always counts.
-fn miss_limit(settings: &Settings) -> Sourced<Option<f64>> {
-    if !settings.flag("EndGameOnMiss?") {
-        return Sourced::default();
-    }
-    let count = settings.number("EndGameOnMissCount");
-    let count = count.unwrap_or_default().trunc().max(1.0);
-    let keys = ["EndGameOnMiss?", "EndGameOnMissCount"];
-    settings.sourced(Some(count), &keys)
-}
-
-/// Reads the limits of the horizontal field of view.
-fn field_of_view(settings: &Settings) -> Sourced<Option<Range>> {
-    let [switch, min, max] = ["FixedHFOVRange?", "HFOVRangeMin", "HFOVRangeMax"];
-    if !settings.flag(switch) {
-        return Sourced::default();
-    }
-    let limits = Some(settings.range(min, max));
-    settings.sourced(limits, &[switch, min, max])
-}
-
-/// Reads whether the player has only one life.
-fn player_lives(settings: &Settings) -> Sourced<Option<f64>> {
-    let key = "OnPlayerDeath";
-    let ends = settings.text(key).eq_ignore_ascii_case("END SESSION");
-    settings.sourced(ends.then_some(1.0), &[key])
 }
 
 /// Reads what gives points, except for events.

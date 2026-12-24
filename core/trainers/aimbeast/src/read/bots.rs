@@ -234,7 +234,7 @@ fn rest_caveat(profile: &Profile) -> Option<&'static str> {
 /// Reads how high the target of a bot is where it appears. The target can be above
 /// the body that moves, which is as high (docs/porting-open-questions.md,
 /// question 4).
-pub(crate) fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
+fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
     let keeps = profile.flag("KeepSpawnHeightFromGround?");
     let in_air = profile.flag("SpawnInAir?");
     let half = hitbox.height / 2.0;
