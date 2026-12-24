@@ -9,11 +9,16 @@ mod tests;
 
 use crate::zone::write as zones;
 use contracts::model::map::Path;
+use contracts::model::profiles::{Bot, Pattern};
+use contracts::model::{Scenario, Sourced};
 use geometry::space::{Point, Rotation, thin};
 use serde_json::{Value, json};
 
 /// Distance in centimetres from the line between two kept points within which a point is left out.
 const TOLERANCE: f64 = 2.0;
+
+/// Acceleration of a bot that follows a path, in cm/s², so high that it reaches its speed at once.
+const PATH_ACCELERATION: f64 = 1_000_000.0;
 
 /// Team of the bots in a new map.
 const BOTS: u32 = 2;
@@ -53,4 +58,26 @@ fn spawn(position: Point, path: &str, characters: &str) -> Value {
         scale,
         &properties,
     )
+}
+
+/// Returns the path that a bot with this name follows, if it does.
+pub(crate) fn of_bot<'a>(model: &'a Scenario, name: &str) -> Option<&'a Path> {
+    let map = &model.geometry.as_ref()?.value;
+    let mut groups = map.spawn_groups.iter();
+    let group = groups.find(|group| group.bots.iter().any(|bot| bot == name))?;
+    group.path.as_ref().map(|path| &path.value)
+}
+
+/// Lets a bot with this name follow a path with its speed instead of its own movement. Its
+/// acceleration is so high that its speed stays the same.
+pub(crate) fn follow(bot: &mut Bot, path: &Path, name: &str) {
+    let movement = &mut bot.character.movement;
+    movement.speed = path.speed;
+    movement.acceleration = PATH_ACCELERATION;
+    let pattern = Pattern {
+        name: format!("{name} Path"),
+        weight: 1.0,
+        ..Pattern::default()
+    };
+    bot.patterns = vec![Sourced::unsourced(pattern)];
 }

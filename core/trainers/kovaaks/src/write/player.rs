@@ -1,0 +1,67 @@
+//! Writes the player with the weapons.
+
+use crate::body::write as bodies;
+use crate::body::write::Role;
+use crate::file::header::Header;
+use crate::file::sections::{Sections, show};
+use crate::file::templates::CHARACTER;
+use crate::movement::directions::{both_parts, forward_part, part_reason};
+use crate::session::misses::HURT;
+use crate::weapon::write as weapons;
+use crate::write::bots::ignores_body_hits;
+use crate::write::plain::{NAME_ONLY, bot};
+use contracts::model::profiles::{Player, Range};
+use contracts::model::{Scenario, Sourced};
+use contracts::report::Report;
+
+/// Writes the player with the weapons.
+pub(crate) fn write(
+    header: &mut Header,
+    model: &Scenario,
+    player: &Sourced<Player>,
+    sections: &mut Sections,
+) {
+    let name = character(model, player, sections, header.report);
+    let reasons: &[_] = if model.player.is_some() {
+        &[]
+    } else {
+        &[NAME_ONLY]
+    };
+    header.set("PlayerCharacters", name.clone());
+    header.convert(&model.character, "PlayerProfile", name, reasons);
+}
+
+/// Writes the character of the player and the weapons, and returns the name of the character.
+pub(crate) fn character(
+    model: &Scenario,
+    player: &Sourced<Player>,
+    sections: &mut Sections,
+    report: &mut Report,
+) -> String {
+    let kinds = model.bots.value.kinds.iter();
+    let bots: Vec<_> = kinds.map(|kind| bot(kind).value).collect();
+    let mut targets = bots.iter();
+    let needs_heads = targets.any(|bot| ignores_body_hits(model, &player.value, bot));
+    let weapons = &player.value.weapons;
+    let ends_at_miss = model.miss_limit.value.is_some();
+    let weapons = weapons::write(weapons, &bots, needs_heads, ends_at_miss, sections, report);
+    let character = &player.value.character;
+    let parts = both_parts(character.movement.directions);
+    let role = Role {
+        forward_part: forward_part(&parts),
+        weapons: &weapons,
+        respawn_delay: Range::default(),
+        free_radius: 0.0,
+        clear_view: player.value.clear_view,
+        only_headshots: character.hitbox.only_headshots,
+        can_crouch: character.movement.crouch_speed > 0.0,
+        invincible: character.invincible && !ends_at_miss,
+    };
+    let pairs = bodies::character(character, &role);
+    let name = sections.add(&CHARACTER, &model.character.value, pairs);
+    let is_hurt = ends_at_miss && character.invincible;
+    let mut reasons = Vec::from_iter(part_reason(&parts));
+    reasons.extend(is_hurt.then_some(HURT));
+    report.add_value(player, Some(show(&CHARACTER, &name)), &reasons);
+    name
+}

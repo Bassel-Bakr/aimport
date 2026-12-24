@@ -1,0 +1,173 @@
+//! Writes the bots with everything that they need.
+
+use crate::body::write as bodies;
+use crate::body::write::Role;
+use crate::crouch::write as crouching;
+use crate::file::header::Header;
+use crate::file::sections::{Pair, Sections, show};
+use crate::file::templates::{AIM, BOT, CHARACTER};
+use crate::file::text::format_number;
+use crate::map::write::{Body, Frame};
+use crate::movement::directions::{
+    TURNS, both_parts, forward_part, part_reason, parts_in_use, turns_in_air,
+};
+use crate::movement::write as movement;
+use crate::path::write::{follow, of_bot};
+use crate::session::write::bot_lives;
+use crate::spawn::write as slots;
+use crate::weapon::write as weapons;
+use crate::write::abilities;
+use crate::write::plain::{NAME_ONLY, bot};
+use contracts::model::Scenario;
+use contracts::model::profiles::{Bot, Player};
+use contracts::report::Report;
+
+/// Name of the profile for how bots aim, which all bots share.
+const AIMING: &str = "Default";
+
+/// Reason for a bot without a head that only takes headshots in the source.
+const NO_HEAD: &str = "only hits on the head count in the source, but this bot has none, so all \
+                       hits count";
+
+/// The bots of a new scenario.
+pub(crate) struct NewBots {
+    /// Name of each kind of bots.
+    pub names: Vec<String>,
+    /// What the map must know about each kind.
+    pub bodies: Vec<Body>,
+    /// Whether nothing takes health away from any bot.
+    pub invincible: bool,
+}
+
+/// Writes the bots, what is in each slot, and the settings for each slot.
+pub(crate) fn write(
+    header: &mut Header,
+    model: &Scenario,
+    player: &Player,
+    sections: &mut Sections,
+) -> NewBots {
+    let new = profiles(model, player, sections, header.report);
+    let bots = &model.bots;
+    let mut slots = slots::fill(&bots.value, &new.names, sections);
+    if bots.value.kinds.iter().any(|kind| kind.profile.is_none()) {
+        slots.reasons.push(NAME_ONLY);
+    }
+    let count = slots.added.len();
+    header.convert(bots, "AddedBots", slots.added.join(";"), &slots.reasons);
+    header.set("BotCharacters", slots.all.join(";"));
+    header.set("BotTeams", vec!["2"; count].join(";"));
+    header.set("InvincibleBots", new.invincible.to_string());
+    bot_lives(header, &model.bot_lives, count);
+    new
+}
+
+/// Writes all bots with their movement.
+pub(crate) fn profiles(
+    model: &Scenario,
+    player: &Player,
+    sections: &mut Sections,
+    report: &mut Report,
+) -> NewBots {
+    sections.add(&AIM, AIMING, Vec::new());
+    let kinds = &model.bots.value.kinds;
+    let mut bots = kinds.iter().map(bot);
+    let invincible = bots.all(|bot| bot.value.character.invincible);
+    let mut new = NewBots {
+        names: Vec::new(),
+        bodies: Vec::new(),
+        invincible,
+    };
+    for kind in kinds {
+        let mut bot = bot(kind);
+        let path = of_bot(model, &kind.name);
+        if let Some(path) = path {
+            follow(&mut bot.value, path, &kind.name);
+        }
+        let mut reasons = Vec::new();
+        crouching::fit(&mut bot.value, &mut reasons);
+        let only_headshots = ignores_body_hits(model, player, &bot.value);
+        let has_head = bot.value.character.hitbox.head.is_some();
+        if only_headshots && !has_head {
+            reasons.push(NO_HEAD);
+        }
+        reasons.extend(turns_in_air(&bot.value).then_some(TURNS));
+        let mut parts = parts_in_use(&bot.value);
+        reasons.extend(part_reason(&parts));
+        if parts.is_empty() {
+            parts = both_parts(bot.value.character.movement.directions);
+        }
+        let role = Role {
+            forward_part: forward_part(&parts),
+            weapons: &[],
+            respawn_delay: bot.value.respawn_delay,
+            free_radius: bot.value.free_radius,
+            clear_view: None,
+            only_headshots: only_headshots && has_head,
+            can_crouch: false,
+            invincible: bot.value.character.invincible && !invincible,
+        };
+        let mut pairs = bodies::character(&bot.value.character, &role);
+        pairs.extend(crouching::character(&bot.value, &mut reasons));
+        pairs.push(("DisableCharacterCollision", (!bot.value.blocks).to_string()));
+        let abilities = abilities::write(&bot.value, &kind.name, sections, report);
+        pairs.extend(abilities.character);
+        let character = sections.add(&CHARACTER, &kind.name, pairs);
+        let follows = path.is_some();
+        let patterns = movement::write(&bot.value.patterns, follows, sections, report);
+        let mut pairs = settings(&bot.value, &character, &patterns);
+        pairs.extend(abilities.bot);
+        let name = sections.add(&BOT, &kind.name, pairs);
+        let target = format!("{}, {}", show(&BOT, &name), show(&CHARACTER, &character));
+        report.add_value(&bot, Some(target), &reasons);
+        new.names.push(name);
+        new.bodies.push(Body {
+            bot: kind.name.clone(),
+            character,
+            frame: Frame::of(&bot.value.character),
+        });
+    }
+    new
+}
+
+/// Returns the settings of a bot that differ from the template. The time that a
+/// single pattern takes does not matter.
+fn settings(bot: &Bot, character: &str, patterns: &[String]) -> Vec<Pair> {
+    let weights = bot.patterns.iter();
+    let weights = weights.map(|pattern| format_number(pattern.value.weight));
+    let mut pairs = vec![
+        ("CharacterProfile", character.to_owned()),
+        ("DodgeProfileNames", patterns.join(";")),
+        ("DodgeProfileWeights", weights.collect::<Vec<_>>().join(";")),
+        (
+            "RandomizeDodgeProfiles",
+            (!bot.patterns_in_order).to_string(),
+        ),
+        ("NoDodging", patterns.is_empty().to_string()),
+        ("StandStillUntilHurt", bot.waits.to_string()),
+        ("NoAiming", bot.keeps_view.to_string()),
+        ("DisableScoring", (!bot.scores).to_string()),
+    ];
+    if patterns.len() > 1 {
+        let time = bot.pattern_time;
+        pairs.extend([
+            ("DodgeProfileMinChangeTime", format_number(time.min)),
+            ("DodgeProfileMaxChangeTime", format_number(time.max)),
+        ]);
+    }
+    pairs
+}
+
+/// Tells whether hits on the body of a bot do nothing in the source.
+pub(crate) fn ignores_body_hits(model: &Scenario, player: &Player, bot: &Bot) -> bool {
+    let mut weapons = player.weapons.iter();
+    let hits_only_heads = weapons
+        .next()
+        .is_some_and(|weapon| weapons::hits_only_heads(&weapon.value));
+    hits_only_heads || model.points.only_headshots.value || bot.character.hitbox.only_headshots
+}
+
+/// Tells whether all bots have a head.
+pub(crate) fn have_heads(model: &Scenario) -> bool {
+    let mut kinds = model.bots.value.kinds.iter();
+    kinds.all(|kind| bot(kind).value.character.hitbox.head.is_some())
+}
