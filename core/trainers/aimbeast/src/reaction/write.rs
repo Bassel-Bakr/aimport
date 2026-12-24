@@ -7,8 +7,6 @@
 //!
 //! `chance of a reaction * part that still happens * time between shots / time between reactions`
 
-use crate::common::events::read::Event;
-use crate::common::events::read::take;
 use crate::common::events::write::NewEvent;
 use crate::reaction::hits::Shots;
 use contracts::model::Sourced;
@@ -21,10 +19,10 @@ use contracts::model::profiles::Swing;
 use contracts::model::profiles::weighted_mean;
 
 /// Name of what starts an event at each hit.
-const ON_HIT: &str = "ON HIT";
+pub(crate) const ON_HIT: &str = "ON HIT";
 
 /// Names of the events that turn a bot around. The game only knows them in capital letters.
-const TURNS: [(Change, &str); 2] = [
+pub(crate) const TURNS: [(Change, &str); 2] = [
     (Change::Sideways, "SWITCH DIRECTION (L/R)"),
     (Change::Forward, "SWITCH DIRECTION (F/B)"),
 ];
@@ -157,32 +155,4 @@ fn time_between(reaction: Reaction, shots: Shots) -> Option<f64> {
 /// Tells whether the event of a reaction is the same as the reaction itself.
 fn is_same(reaction: Reaction, shots: Shots) -> bool {
     reaction.delay.max == 0.0 && time_between(reaction, shots) == Some(shots.interval)
-}
-
-/// Takes the first event with which hits turn a bot around out of a list, and adds it to every
-/// movement profile that moves the bot in these directions.
-pub(crate) fn read(events: &mut Vec<Event>, patterns: &mut [Sourced<Pattern>]) {
-    let moves = |pattern: &Pattern, it: Reaction| pattern.turned_swing(it.change).is_some();
-    let found = take(events, |event| {
-        let is_used = |it: &Reaction| patterns.iter().any(|pattern| moves(&pattern.value, *it));
-        reaction(event).filter(is_used)
-    });
-    for pattern in patterns {
-        let pattern = &mut pattern.value;
-        pattern.reaction = found.filter(|it| moves(pattern, *it));
-    }
-}
-
-/// Returns the reaction to hits that an event is, if it ever turns the bot around.
-fn reaction(event: &Event) -> Option<Reaction> {
-    let mut turns = TURNS.into_iter();
-    let (change, _) = turns.find(|(_, effect)| event.is([ON_HIT, effect]))?;
-    (event.chance > 0.0).then(|| Reaction {
-        change,
-        chance: event.chance,
-        delay: Range::default(),
-        cooldown: 0.0,
-        damage: 0.0,
-        memory: 0.0,
-    })
 }

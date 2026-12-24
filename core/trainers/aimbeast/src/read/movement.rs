@@ -37,7 +37,7 @@ use crate::movement::restarts;
 use crate::movement::speeds;
 use crate::movement::stops;
 use crate::movement::waiting;
-use crate::reaction::write as reactions;
+use crate::reaction;
 use crate::score::health;
 use crate::wall;
 use crate::wall::read::WALLS;
@@ -112,7 +112,7 @@ pub(crate) fn read(
     let own_jumps = jump::read::read(&tries, patterns, &mut events, movement, caveats);
     found.waits = waits;
     found.hovers = hovers;
-    reactions::read(&mut events, &mut found.patterns);
+    reaction::read::read(&mut events, &mut found.patterns);
     found.boost = boosts::read(&mut events, bot, movement);
     found.freeze = freezes::freeze(&mut events, bot).or_else(|| {
         stops::read(
