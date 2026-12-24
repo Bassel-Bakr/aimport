@@ -9,7 +9,7 @@
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
 use crate::file::parts::text;
-use crate::score::write::WHOLE_POINTS;
+use crate::score::factor::WHOLE_POINTS;
 use contracts::model::Scenario as Model;
 use contracts::model::Strafes;
 use contracts::report::Report;

@@ -9,36 +9,25 @@ use crate::file::parts::text;
 use crate::score::events;
 use crate::score::events::EVENT_COUNT;
 use crate::score::events::EVENT_GUID;
+use crate::score::factor::convert_factor;
+use crate::score::factor::event_points;
+use crate::score::penalties::BLAST;
+use crate::score::penalties::blasts;
 use crate::score::systems::System;
 use contracts::model::Multipliers;
 use contracts::model::Points;
 use contracts::model::Scenario as Model;
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::report::NO_POINTS;
 use contracts::report::Report;
 
 /// Reason for points that a miss takes away.
 pub(crate) const NO_DEBT: &str = "Aimbeast never lets the score fall below zero";
 
-/// Reason for points with a fraction.
-pub(crate) const WHOLE_POINTS: &str =
-    "Aimbeast rounds the points for each hit, kill and miss to whole numbers";
-
-/// Factors that can make points whole, smallest first.
-const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
-
-/// Factor that is used if none of those makes all points whole.
-const MOST: f64 = 1000.0;
-
 /// Number of the kinds of events that give points.
-const GAINS: usize = 3;
+pub(crate) const GAINS: usize = 3;
 
 /// Reason for points that nothing takes away.
 const NO_LOSS: &str = "an Aimbeast scenario cannot take points away for this";
-
-/// What takes points away when a bot hurts the player by its own death.
-const BLAST: &str = "POINTS PENALTY event of each bot that dies by itself and hurts the player";
 
 /// Name of the multiplier for the seconds that are left.
 const TIME_LEFT: &str = "TIME REMAINING";
@@ -180,7 +169,7 @@ impl Score {
 }
 
 /// Tells whether only the time left after all kills gives points, if a number of kills ends a run.
-fn is_race(model: &Model, ends_by_kills: bool) -> bool {
+pub(crate) fn is_race(model: &Model, ends_by_kills: bool) -> bool {
     let points = &model.points;
     points.per_second_left.value > 0.0 && ends_by_kills && !gives_other_points(points)
 }
@@ -201,7 +190,7 @@ fn gives_other_points(points: &Points) -> bool {
 
 /// Returns the points for hits on the body and the head, which include the
 /// points for the damage of such a hit. If that varies, the new weapon decides.
-fn hit_points(model: &Model) -> [Sourced<f64>; 2] {
+pub(crate) fn hit_points(model: &Model) -> [Sourced<f64>; 2] {
     let points = &model.points;
     let weapon = first_weapon(model);
     let bullets = weapon.map_or(1.0, merged_bullets);
@@ -305,102 +294,4 @@ fn convert_multipliers(
     }
     names.resize(2, rest);
     [names[0], names[1]]
-}
-
-/// Returns the factor of all points for this scoring system, and whether it makes all points whole.
-/// A system for the distance decides the factor. Otherwise it is the smallest one that makes the
-/// points of events and of each check of the system whole.
-fn chosen_factor(all: &[Sourced<f64>], system: System) -> (f64, bool) {
-    let mut values = Vec::from_iter(all.iter().map(|points| points.value));
-    if let Some(factor) = system.factor() {
-        let is_whole = values.iter().all(|value| is_whole(value * factor));
-        return (factor, is_whole);
-    }
-    values.extend(system.checks());
-    match whole_factor(&values) {
-        Some(factor) => (factor, true),
-        None => (MOST, false),
-    }
-}
-
-/// Chooses the factor of all points for a scoring system and reports it. Without anything that gives
-/// points, it reports that instead.
-fn convert_factor(all: &[Sourced<f64>], system: System, report: &mut Report) -> f64 {
-    let no_events = all[..GAINS].iter().all(|points| points.value == 0.0);
-    if no_events && !system.gives_points() {
-        report.add(&[], None, &[NO_POINTS]);
-    }
-    let (factor, exact) = chosen_factor(all, system);
-    if factor != 1.0 {
-        let sources: Vec<_> = all
-            .iter()
-            .flat_map(|points| points.sources.clone())
-            .collect();
-        let target = format!(
-            "all points multiplied by {} to make them whole",
-            factor as f32
-        );
-        let reasons: &[_] = if exact { &[] } else { &[WHOLE_POINTS] };
-        report.add(&sources, Some(target), reasons);
-    }
-    factor
-}
-
-/// Finds the smallest factor that makes all values whole.
-fn whole_factor(values: &[f64]) -> Option<f64> {
-    let mut factors = FACTORS.into_iter();
-    factors.find(|factor| values.iter().all(|value| is_whole(value * factor)))
-}
-
-/// Tells whether a number of points is whole as the file stores it.
-fn is_whole(value: f64) -> bool {
-    (value as f32).fract() == 0.0
-}
-
-/// Returns the points that each kind of event gives or takes away: a kill, a hit on the body, one on
-/// the head, a miss, and then for each bot that it dies by itself.
-fn event_points(model: &Model) -> Vec<Sourced<f64>> {
-    let points = &model.points;
-    let per_kill = points.per_kill.clone().with(&points.by_lifetime);
-    let [per_body_hit, per_headshot] = hit_points(model);
-    let mut all = vec![
-        per_kill,
-        per_body_hit,
-        per_headshot,
-        model.losses.per_miss.clone(),
-    ];
-    all.extend(blasts(model));
-    all
-}
-
-/// Returns the points that the player loses for each bot that hurts it when it dies by itself.
-fn blasts(model: &Model) -> impl Iterator<Item = Sourced<f64>> {
-    let kinds = model.bots.value.kinds.iter();
-    let bots = kinds.filter_map(|kind| kind.profile.as_ref());
-    let blasts = bots.map(|bot| blast(model, &bot.value));
-    let lost = &model.losses.per_damage_taken;
-    let blasts = blasts.filter(|points| *points > 0.0);
-    blasts.map(|points| lost.clone().map(|_| points))
-}
-
-/// Returns the points that the player loses when a bot dies by itself. They are lost even if nothing
-/// can kill the player.
-fn blast(model: &Model, bot: &Bot) -> f64 {
-    if bot.is_helper {
-        0.0
-    } else {
-        model.losses.per_damage_taken.value * bot.blast
-    }
-}
-
-/// Returns the points that a new bot takes away when it dies by itself. Nothing does in a race, which a
-/// number of kills ends.
-pub(crate) fn penalty(model: &Model, ends_by_kills: bool, bot: &Bot) -> f64 {
-    let events = event_points(model);
-    let factor = chosen_factor(&events, System::new(model)).0;
-    if is_race(model, ends_by_kills) {
-        0.0
-    } else {
-        (blast(model, bot) * factor).round()
-    }
 }

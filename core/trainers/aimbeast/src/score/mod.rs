@@ -1,6 +1,7 @@
 //! TODO: what score is.
 
 pub(crate) mod events;
+pub(crate) mod factor;
 pub(crate) mod health;
 pub(crate) mod penalties;
 pub(crate) mod read;

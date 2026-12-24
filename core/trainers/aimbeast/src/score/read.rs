@@ -3,8 +3,8 @@
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
+use crate::score::factor::WHOLE_POINTS;
 use crate::score::write::NO_DEBT;
-use crate::score::write::WHOLE_POINTS;
 use contracts::model::BotKind;
 use contracts::model::Losses;
 use contracts::model::Multipliers;

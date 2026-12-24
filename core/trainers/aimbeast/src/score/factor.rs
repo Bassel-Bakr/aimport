@@ -1,0 +1,86 @@
+//! Chooses the factor that makes the points of a scenario whole numbers, as the game stores them.
+
+use crate::score::penalties::blasts;
+use crate::score::systems::System;
+use crate::score::write::GAINS;
+use crate::score::write::hit_points;
+use contracts::model::Scenario as Model;
+use contracts::model::Sourced;
+use contracts::report::NO_POINTS;
+use contracts::report::Report;
+
+/// Reason for points with a fraction.
+pub(crate) const WHOLE_POINTS: &str =
+    "Aimbeast rounds the points for each hit, kill and miss to whole numbers";
+
+/// Factors that can make points whole, smallest first.
+const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
+
+/// Factor that is used if none of those makes all points whole.
+const MOST: f64 = 1000.0;
+
+/// Returns the factor of all points for this scoring system, and whether it makes all points whole.
+/// A system for the distance decides the factor. Otherwise it is the smallest one that makes the
+/// points of events and of each check of the system whole.
+pub(crate) fn chosen_factor(all: &[Sourced<f64>], system: System) -> (f64, bool) {
+    let mut values = Vec::from_iter(all.iter().map(|points| points.value));
+    if let Some(factor) = system.factor() {
+        let is_whole = values.iter().all(|value| is_whole(value * factor));
+        return (factor, is_whole);
+    }
+    values.extend(system.checks());
+    match whole_factor(&values) {
+        Some(factor) => (factor, true),
+        None => (MOST, false),
+    }
+}
+
+/// Chooses the factor of all points for a scoring system and reports it. Without anything that gives
+/// points, it reports that instead.
+pub(crate) fn convert_factor(all: &[Sourced<f64>], system: System, report: &mut Report) -> f64 {
+    let no_events = all[..GAINS].iter().all(|points| points.value == 0.0);
+    if no_events && !system.gives_points() {
+        report.add(&[], None, &[NO_POINTS]);
+    }
+    let (factor, exact) = chosen_factor(all, system);
+    if factor != 1.0 {
+        let sources: Vec<_> = all
+            .iter()
+            .flat_map(|points| points.sources.clone())
+            .collect();
+        let target = format!(
+            "all points multiplied by {} to make them whole",
+            factor as f32
+        );
+        let reasons: &[_] = if exact { &[] } else { &[WHOLE_POINTS] };
+        report.add(&sources, Some(target), reasons);
+    }
+    factor
+}
+
+/// Finds the smallest factor that makes all values whole.
+fn whole_factor(values: &[f64]) -> Option<f64> {
+    let mut factors = FACTORS.into_iter();
+    factors.find(|factor| values.iter().all(|value| is_whole(value * factor)))
+}
+
+/// Tells whether a number of points is whole as the file stores it.
+fn is_whole(value: f64) -> bool {
+    (value as f32).fract() == 0.0
+}
+
+/// Returns the points that each kind of event gives or takes away: a kill, a hit on the body, one on
+/// the head, a miss, and then for each bot that it dies by itself.
+pub(crate) fn event_points(model: &Model) -> Vec<Sourced<f64>> {
+    let points = &model.points;
+    let per_kill = points.per_kill.clone().with(&points.by_lifetime);
+    let [per_body_hit, per_headshot] = hit_points(model);
+    let mut all = vec![
+        per_kill,
+        per_body_hit,
+        per_headshot,
+        model.losses.per_miss.clone(),
+    ];
+    all.extend(blasts(model));
+    all
+}
