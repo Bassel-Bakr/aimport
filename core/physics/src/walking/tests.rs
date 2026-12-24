@@ -35,6 +35,38 @@ fn bodies_bounce_in_the_air() {
     assert!(close(after_hit(true, true), [300.0, 300.0]));
 }
 
+/// What is solid pushes a body out only if it can move by itself or something has thrown it.
+#[test]
+fn still_bodies_stay_in_blocks() {
+    let near = [vec![
+        ([1.0, 0.0], 100.0),
+        ([-1.0, 0.0], 100.0),
+        ([0.0, 1.0], 100.0),
+        ([0.0, -1.0], 100.0),
+    ]];
+    for (own, gravity, thrown, expected) in [
+        (0.0, 0.0, 0.0, 90.0),
+        (500.0, 0.0, 0.0, 100.0),
+        (0.0, 1.0, 0.0, 100.0),
+        (0.0, 0.0, 60.0, 100.0),
+    ] {
+        let movement = Movement {
+            speed: own,
+            gravity,
+            ..Movement::default()
+        };
+        let mut body = Body::new([90.0, 0.0]);
+        body.speed = [0.0, thrown];
+        let walls = Walls {
+            near: &near,
+            radius: 0.0,
+            reach: 0.0,
+        };
+        body.go(&movement, [0.0; 2], [[1.0, 0.0], [0.0, 1.0]], false, walls);
+        assert_eq!(body.place[0], expected, "{own} {gravity} {thrown}");
+    }
+}
+
 /// The direction changes the speed and the way of a body in the air as on the ground.
 #[test]
 fn directions_count_in_the_air() {

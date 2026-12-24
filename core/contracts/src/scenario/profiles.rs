@@ -173,6 +173,11 @@ pub struct Movement {
 }
 
 impl Movement {
+    /// Tells whether a body with it moves without being thrown: by its keys, by falling or by flying.
+    pub fn is_mobile(&self) -> bool {
+        self.speed > 0.0 || self.gravity != 0.0 || self.flight.is_some()
+    }
+
     /// Tells whether nothing pulls the character down.
     pub fn floats(&self) -> bool {
         self.flight.is_some() || self.gravity == 0.0

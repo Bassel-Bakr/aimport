@@ -613,8 +613,7 @@ fn rise(character: &Character, middle: Point, obstacles: &Obstacles) -> f64 {
     let Character {
         hitbox, movement, ..
     } = character;
-    let moves = movement.speed > 0.0 || movement.gravity != 0.0 || movement.flight.is_some();
-    if !moves || !obstacles.contains(middle) {
+    if !movement.is_mobile() || !obstacles.contains(middle) {
         return 0.0;
     }
     let ways = obstacles.ways_out(&Capsule {

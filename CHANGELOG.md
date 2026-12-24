@@ -36,6 +36,8 @@ What changed for players and scenario creators in each version of AimPort. The p
   their head can be hit.
 - Anti-Centering: in the conversion, the player got stuck at the start. Now launch pads throw the player back and forth, about
   as fast as in the original, so the target crosses your view as fast too.
+- In the pictures and when you play, a player who floats inside a block stays there. Before, the walls pushed the player up to
+  13 m aside in 25 scenarios, such as VT Floating Heads S5 and VT DriftTS S5, and the bots moved around the wrong place.
 - In the pictures and when you play, a bot that appears just inside a floor no longer jumps to its edge at the start, as in
   the TSK VSTP scenarios.
 - ZigZag Tracking, TSK 8 Tracking, TSK WHAT THE Tracking and three TSK Box Tracking scenarios: the target ran into a wall and

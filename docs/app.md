@@ -222,7 +222,10 @@ converter places it. "patTS Voltaic" and "patCircleSwitch" have such bots and pl
 A body whose middle appears inside a block gets out of it by the shortest way, like in the engine of both games
 **[inferred]**. If that is up or down, it starts there, and otherwise the walls push it to the side. Until 2026-12-24,
 it always went to the side, so the bot of "TSK - VSTP Soft", which appears 8 cm below the top of a platform, jumped 184 cm
-to its edge. A body that never moves stays inside the block.
+to its edge. A body that has neither a speed of its own nor gravity, and that nothing throws, stays inside the block, because the
+engine only looks for walls when a body moves. The players of all "VT Floating Heads S5" and "VT DriftTS S5" scenarios float
+inside a block like that. Until 2026-12-24, the walls pushed them 10 m to the side in the pictures, and the bots kept their distance
+to that place.
 
 The rest comes from the neutral scenario that both readers share: directions and their times, distance, speed and
 acceleration, jumps, jetpacks, dashes, pushes of a bot by itself, stops, other speeds while it crouches, launch pads,

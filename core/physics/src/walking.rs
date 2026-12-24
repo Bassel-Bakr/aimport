@@ -334,6 +334,9 @@ impl Body {
         walls: Walls<impl Borrow<Outline>>,
     ) {
         let before = self.speed;
+        if !movement.is_mobile() && before == [0.0; 2] {
+            return;
+        }
         if stands {
             self.drive(movement, keys, directions);
         } else {
