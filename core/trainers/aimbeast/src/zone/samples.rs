@@ -1,6 +1,15 @@
 //! Lists of things for tests.
 
-use super::*;
+use crate::common::blocks::Block;
+use crate::common::places::structs;
+use crate::file::parts::NamedValue;
+use crate::zone::things::PAD;
+use crate::zone::things::PADS;
+use crate::zone::things::PORTAL;
+use crate::zone::things::PORTALS;
+use crate::zone::things::pad;
+use crate::zone::things::portal;
+use geometry::space::Point;
 use geometry::space::Rotation;
 
 /// Returns a list with one launch pad that has this speed and direction.

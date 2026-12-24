@@ -123,3 +123,23 @@ fn tags<const N: usize>(names: [&'static str; N], values: [TagValue; N]) -> Vec<
     let named = names.into_iter().zip(values);
     named.map(|(name, value)| field(name, value)).collect()
 }
+
+/// A launch pad.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Pad {
+    /// Where it is.
+    pub(crate) block: Block,
+    /// The speed that it gives.
+    pub(crate) speed: Point,
+}
+
+impl Pad {
+    /// Returns its fields. The game turns the direction up by a pitch and a yaw, and then like the pad.
+    pub(crate) fn fields(&self) -> Vec<Tag> {
+        let way = self.block.rotation.inverse().apply(self.speed);
+        let level = way.x.hypot(way.y);
+        let yaw = way.y.atan2(way.x).to_degrees();
+        let pitch = -level.atan2(way.z).to_degrees();
+        pad(&self.block, self.speed.length(), [0.0, pitch, yaw])
+    }
+}

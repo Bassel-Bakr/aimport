@@ -6,7 +6,7 @@ use crate::common::bodies::HALF_PLAYER;
 use crate::common::bodies::PLAYER_RADIUS;
 use crate::file::schema::MAP;
 use crate::read::map;
-use crate::zone::write::samples;
+use crate::zone::samples;
 use contracts::model::map::Area;
 use contracts::model::map::Effect;
 use contracts::model::map::Harm;

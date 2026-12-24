@@ -2,8 +2,6 @@
 
 use super::*;
 use crate::path::samples::along;
-use contracts::model::map::Path;
-use geometry::space::Point;
 
 /// Points are equally far apart, and the last one is the first again.
 #[test]

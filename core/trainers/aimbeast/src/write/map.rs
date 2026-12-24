@@ -31,7 +31,7 @@ use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
 use crate::zone;
-use crate::zone::write::Visitor;
+use crate::zone::users::Visitor;
 use contracts::model::BotKind;
 use contracts::model::Scenario;
 use contracts::model::map::Map;

@@ -1,15 +1,12 @@
 //! Tests for the layers of tracks.
 
 use super::*;
-use crate::path::gates::ALLOWED;
 use crate::path::samples::along;
-use crate::path::track::Track;
 use crate::path::ways::bent;
 use contracts::model::map::Path;
 use geometry::solid::Shape;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
-use geometry::space::Point;
 use geometry::space::Rotation;
 
 /// A path that comes back along the same corners gets its whole way back in one layer, and stays on its track.

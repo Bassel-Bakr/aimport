@@ -2,12 +2,8 @@
 
 use super::*;
 use crate::path::samples::along;
-use crate::path::track::Track;
 use crate::path::ways::bent;
 use crate::path::ways::even_points;
-use crate::path::ways::length;
-use contracts::model::map::Path;
-use geometry::space::Point;
 
 /// Returns a track around a square with sides of this length.
 fn square(side: f64, speed: f64) -> Track {
