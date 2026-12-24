@@ -2,8 +2,13 @@
 
 use super::*;
 use crate::distance::write::pauses;
+use contracts::scenario::profiles::{Held, Jumps, Movement, Pattern};
 use physics::distances::{Rule, Way};
 use physics::heights::dice::Dice;
+use physics::obstacles::Obstacles;
+use physics::pushing::Pushers;
+use physics::walls::Room;
+use simulation::samples::{map, runner};
 use support::recorded::{Finding, Table};
 
 /// Seconds between two looks at the distance in the recorded table.
@@ -159,6 +164,69 @@ fn longer_searches_are_as_good() {
         let [[usual, _], [thorough, _]] = targets.each_ref().map(gaps);
         assert!(thorough < 1.1 * usual, "{time}: {thorough} {usual}");
     }
+}
+
+/// A bot that always jumps and can hardly steer in the air gets other settings if the full simulation of its room is
+/// known, with which it is clearly more like in the source there.
+#[test]
+fn jumping_bots_are_judged_in_their_room() {
+    let mut bot = runner();
+    bot.character.movement = Movement {
+        speed: 900.0,
+        acceleration: 12_000.0,
+        friction: 0.0,
+        air_control: 0.05,
+        gravity: 2.0,
+        jump_speed: 2000.0,
+        keeps_jumping: true,
+        ..bot.character.movement
+    };
+    let swing = |min, max| {
+        let time = Range::new(min, max);
+        Some(Swing {
+            there: time,
+            back: time,
+            pause: always(0.0),
+        })
+    };
+    let pattern = Pattern {
+        sideways: swing(1.5, 8.0),
+        forward: swing(1.5, 4.3),
+        distance: Some(Range::new(2000.0, 2200.0)),
+        jumps: Some(Jumps {
+            interval: always(0.05),
+            held: Held::ByChance(1.0),
+        }),
+        ..Pattern::default()
+    };
+    let map = map(&[]);
+    let room = Room {
+        map: &map,
+        obstacles: &Obstacles::of(&map),
+        pushers: Pushers::default(),
+    };
+    let mut target = Target {
+        keeper: Keeper::new(&pattern, &bot.character.movement).expect("it keeps a distance"),
+        judge: None,
+        start: Some(always(3000.0)),
+        formula: Sweep {
+            ends: Range::new(2000.0, 2200.0),
+            chance: 0.0,
+            pause: always(0.0),
+        },
+        ..target(1.0, Effort::Usual)
+    };
+    let alone = target.tune().unwrap_or(target.formula);
+    target.judge = Judge::all("Bot", &bot, &[&pattern], &room).pop();
+    let judged = target.tune().unwrap_or(target.formula);
+    let judge = target.judge.as_ref().expect("it is known");
+    let own = judge.distances().expect("the bot lives");
+    let yardstick = Yardstick::new(target.keeper.distance, &own).expect("it moves");
+    let [alone, judged] = [alone, judged].map(|sweep| {
+        let found = judge.changed_distances(|bot| target.apply(bot), Some(sweep));
+        yardstick.gap(&found.expect("the bot lives"))
+    });
+    assert!(judged < CLEARLY * alone, "{judged} {alone}");
 }
 
 /// A bot without pauses gets no records for them.

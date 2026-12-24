@@ -26,6 +26,8 @@ What changed for players and scenario creators in each version of AimPort. The p
 - Aimbeast bots stayed too far away in many conversions of KovaaKs scenarios that keep a distance to the player. Bots that only
   strafe now use all of their distance, and bots in front of a wall no longer stay at it. 93 of 971 scenarios are clearly closer
   to the original.
+- Bots that often jump and can hardly steer in the air drifted away from their distance in Aimbeast. Now they are closer to the
+  original, such as those of VT Popcorn, VT Poptrack and VT Raw Control.
 - Bots that switch between several distances to the player now keep the mean of those that overlap in Aimbeast, instead of only
   the one that they use most. 20 scenarios are closer, such as Smoothair Voltaic and Close FS Easy Dodge.
 - KovaaKs bots from Aimbeast turned around too early on their way to the player and back. AimPort now searches for the

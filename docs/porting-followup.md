@@ -1889,6 +1889,14 @@ searches, also with a far end that is 5, 15 or 30% nearer, are played in the roo
 is in the way, the settings of the first search differ by 1 to 6% in the room, and by 44 to 60% where one is. So the limit
 of 8% is not critical. Without it, six scenarios such as "Smoothsphere" got worse by chance.
 
+**Jumps.** The search moves a bot that jumps as on the ground. In the air, it may have 5% of that control. Then it goes on along a
+straight line during a pause and gets away from its distance: "VT Poptrack Intermediate S5", which jumps all the time, was up to
+33 m away instead of 26 m. So the bot is also played in its room if no wall is in the way. If
+the settings differ by more than 8% there, the best ones of the search are tried again, each also without its pauses, and the closest one
+is written if its difference is at least 10% smaller. Since 2026-12-24, 32 scenarios are closer because of that, such as those of VT Popcorn, VT
+Poptrack and VT Raw Control, and 14 are farther off. With 0, 20 and 35% instead of 10%, it was 37 and 21, 23 and 8, and 19 and 4. If the search also moves bots that always hold
+the jump key as in the air, 36 are closer and 27 farther off, so it does not.
+
 **Several distances.** Each movement profile of KovaaKs has a distance of its own, but an Aimbeast bot has one for all of them.
 It gets the mean of both ends, by how long the bot uses each profile. Only profiles whose distance overlaps with that of the
 one in use most count, because a mean of 5 m and 30 m would fit neither of them. Until 2026-12-24, the bot took the distance of the
@@ -1906,8 +1914,8 @@ the speed ahead and back was more than 25% off in 11 and is in 9 now, and the ti
 13 now (C-092). The search knows neither walls nor jumps, so bots that jump are still off, such as those of JUMPTRACK V2 INT. Recorded
 movement (C-089) does not go from end to end, and is not searched.
 
-**Open.** The player stands still here. A bot that floats has its friction and control in the air here, but one that jumps moves as
-on the ground: the targets of VT Popcorn Intermediate S5 are up to 6 m away from the distance of the original. A bot whose movement
+**Open.** The player stands still here. A bot that floats has its friction and control in the air here, but the search still moves one that jumps as
+on the ground. A bot whose movement
 profiles have distances far apart only keeps that of the profile in use most. Nothing of it was tried in the game.
 
 The conversion of 1,539 workshop scenarios takes 5.1 s instead of 4.3 s.

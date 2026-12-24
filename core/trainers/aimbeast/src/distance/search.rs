@@ -37,6 +37,10 @@ const CLOSER: [f64; 4] = [0.0, 0.05, 0.15, 0.3];
 /// Gap to the source in the room up to which the settings without walls stay. Chance alone gives up to half of it.
 const FITS: f64 = 0.08;
 
+/// Share of the gap in the room that other settings may have at most to replace those of the search where no wall is in
+/// the way.
+const CLEARLY: f64 = 0.9;
+
 /// The first run of that comparison, which the search has not seen.
 const LAST: u64 = 1_000_000;
 
@@ -129,20 +133,37 @@ impl Target {
         Some(sorted(finalists, |settings| self.gap(&last, settings)))
     }
 
-    /// Returns the best settings in the room of the bot, if walls keep it from an end of its distance there and
-    /// those without walls do not fit.
+    /// Returns the best settings in the room of the bot, if those of the first search do not fit there: because walls
+    /// keep it from an end of its distance, or because it drifts on in its jumps.
     fn in_room(&self, open: &[Sweep]) -> Option<Sweep> {
         let judge = self.judge.as_ref()?;
         let own = judge.distances()?;
-        let reached = self.reached(&own)?;
-        let yardstick = Yardstick::new(reached, &own)?;
+        let reached = self.reached(&own);
+        let yardstick = Yardstick::new(reached.unwrap_or(self.keeper.distance), &own)?;
         let gap = |settings: &Sweep| {
             let distances = judge.changed_distances(|bot| self.apply(bot), Some(*settings));
             distances.map_or(f64::INFINITY, |distances| yardstick.gap(&distances))
         };
-        if gap(open.first()?) <= FITS {
+        let now = gap(open.first()?);
+        if now <= FITS {
             return None;
         }
+        let steady = open.iter().map(|sweep| Sweep {
+            chance: 0.0,
+            pause: Range::default(),
+            ..*sweep
+        });
+        let mut choices: Vec<_> = open.iter().copied().chain(steady).collect();
+        if let Some(reached) = reached {
+            choices.extend(self.before_walls(open, reached)?);
+        }
+        let best = sorted(choices, gap).first().copied()?;
+        (reached.is_some() || gap(&best) < CLEARLY * now).then_some(best)
+    }
+
+    /// Returns settings for a bot that only reaches a part of its distance: those of the first search and of one for that
+    /// part, also with far ends that are closer to the player.
+    fn before_walls(&self, open: &[Sweep], reached: Range) -> Option<Vec<Sweep>> {
         let limited = Keeper {
             distance: reached,
             ..self.keeper
@@ -156,8 +177,7 @@ impl Target {
                 Sweep { ends, ..*sweep }
             })
         });
-        let choices = open.iter().copied().chain(choices).collect();
-        sorted(choices, gap).first().copied()
+        Some(choices.collect())
     }
 
     /// Returns the part of its distance in which a bot is, if that is not all of it.
