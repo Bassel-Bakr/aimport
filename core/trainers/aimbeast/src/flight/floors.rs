@@ -24,7 +24,7 @@ const USED: f64 = 0.9;
 const HALF: f64 = 0.5;
 
 /// Longest time in seconds between two looks.
-pub(crate) const FRAME: f64 = 1.0 / 60.0;
+const FRAME: f64 = 1.0 / 60.0;
 
 /// How a bot flies up, or how it flies down.
 #[derive(Debug, Clone, Copy, PartialEq)]

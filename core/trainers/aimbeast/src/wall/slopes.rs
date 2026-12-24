@@ -17,13 +17,13 @@
 mod tests;
 
 use crate::common::bodies::half_body;
-use crate::common::looks::ENDS;
 use crate::common::looks::HEIGHTS;
-use crate::common::looks::SHARE;
-use crate::common::looks::SIDES;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
+use crate::wall::looking::ENDS;
+use crate::wall::looking::SHARE;
+use crate::wall::looking::SIDES;
 use contracts::model::BotKind;
 use contracts::model::map::Area;
 use contracts::model::map::Map;

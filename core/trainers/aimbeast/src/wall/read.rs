@@ -1,10 +1,10 @@
 //! Reads when a bot turns around at walls.
 
-use crate::common::looks::ENDS;
-use crate::common::looks::SHARE;
-use crate::common::looks::SIDES;
 use crate::file::files::Profile;
 use crate::wall::looking::DELAY;
+use crate::wall::looking::ENDS;
+use crate::wall::looking::SHARE;
+use crate::wall::looking::SIDES;
 use contracts::model::profiles::Range;
 use contracts::model::profiles::WallTurn;
 

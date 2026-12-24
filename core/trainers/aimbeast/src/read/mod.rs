@@ -113,7 +113,7 @@ pub(crate) fn read(
 }
 
 /// An Aimbeast scenario that is being read.
-struct Source<'a> {
+pub(crate) struct Source<'a> {
     /// The whole scenario.
     scenario: &'a format::SaveObject,
     /// Every record as text.

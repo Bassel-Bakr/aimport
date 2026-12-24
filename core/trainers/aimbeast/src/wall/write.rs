@@ -1,11 +1,11 @@
 //! Writes how a bot turns around at walls, and says what is different.
 
-use crate::common::looks::ENDS;
-use crate::common::looks::SHARE;
-use crate::common::looks::SIDES;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
+use crate::wall::looking::ENDS;
+use crate::wall::looking::SHARE;
+use crate::wall::looking::SIDES;
 use crate::wall::read::USUAL_RANGE;
 use crate::wall::read::USUAL_SHARE;
 use crate::wall::search::Settings;

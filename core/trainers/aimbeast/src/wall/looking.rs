@@ -12,6 +12,15 @@ use physics::walls::View;
 /// until it looks again.
 pub(crate) const DELAY: f64 = 0.05;
 
+/// How far a bot looks to its left and its right.
+pub(crate) const SIDES: [&str; 2] = ["Left Wall Detection Range", "Right Wall Detection Range"];
+
+/// How far it looks ahead and back.
+pub(crate) const ENDS: [&str; 2] = ["Forward Wall Detection Range", "Back Wall Detection Range"];
+
+/// The share of these ranges in which a wall turns the bot around even if its time is not over.
+pub(crate) const SHARE: &str = "Wall Detection Horizontal Force Swap Threshold";
+
 /// The rule of a bot in Aimbeast that turns around each time that a wall is close.
 #[derive(Debug)]
 pub(crate) struct Looking {
