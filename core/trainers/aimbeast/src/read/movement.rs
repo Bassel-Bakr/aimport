@@ -772,7 +772,7 @@ fn vertical(
     let has_times = bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)");
     let mut found = has_times.then(|| flown(bot, caveats));
     for event in events {
-        let vertical = event.vertical(bot, movement);
+        let vertical = moved(event, bot, movement);
         if found.is_none() && vertical.is_some() {
             caveats.extend(event.is_random().then_some(BY_EVENTS));
             found = vertical;
@@ -940,69 +940,69 @@ impl Event {
     fn reach(&self) -> [f64; 2] {
         [self.power.max, -self.power.min].map(|power| power.max(0.0))
     }
+}
 
-    /// Returns how a timer moves the bot up and down, if it does.
-    fn vertical(&self, bot: &Profile, movement: &Movement) -> Option<Vertical> {
-        let moves = self.trigger == "TIMER" && self.chance > 0.0 && self.reach() != [0.0; 2];
-        match self.effect.as_str() {
-            "FLY UP/DOWN" if moves => self.way(bot),
-            "JUMP (IN AIR)" if moves && movement.gravity == 0.0 => Some(self.push()),
-            _ => None,
-        }
+/// Returns how a timer moves the bot up and down, if it does.
+fn moved(event: &Event, bot: &Profile, movement: &Movement) -> Option<Vertical> {
+    let moves = event.trigger == "TIMER" && event.chance > 0.0 && event.reach() != [0.0; 2];
+    match event.effect.as_str() {
+        "FLY UP/DOWN" if moves => way(event, bot),
+        "JUMP (IN AIR)" if moves && movement.gravity == 0.0 => Some(push(event)),
+        _ => None,
     }
+}
 
-    /// Returns the movement of a bot that flies a way up or down at each event.
-    /// The next event waits until it is done.
-    fn way(&self, bot: &Profile) -> Option<Vertical> {
-        let speed = bot.number("FlyMovementSpeed");
-        let shortest = bot.number("MinimumDistanceThreshold");
-        let [there, back] = self.reach().map(|reach| {
-            let way = Range::new(shortest.min(reach), reach);
-            way.times(1.0 / speed.max(1.0))
-        });
-        (speed > 0.0).then_some(Vertical {
-            first: None,
-            flight: Flight {
-                up_speed: speed,
-                down_speed: speed,
-                up_acceleration: EVENT_ACCELERATION,
-                down_acceleration: EVENT_ACCELERATION,
-            },
-            swing: Swing {
-                there,
-                back,
-                pause: Range::new(0.0, self.interval.max / self.chance),
-            },
-        })
-    }
+/// Returns the movement of a bot that flies a way up or down at each event.
+/// The next event waits until it is done.
+fn way(event: &Event, bot: &Profile) -> Option<Vertical> {
+    let speed = bot.number("FlyMovementSpeed");
+    let shortest = bot.number("MinimumDistanceThreshold");
+    let [there, back] = event.reach().map(|reach| {
+        let way = Range::new(shortest.min(reach), reach);
+        way.times(1.0 / speed.max(1.0))
+    });
+    (speed > 0.0).then_some(Vertical {
+        first: None,
+        flight: Flight {
+            up_speed: speed,
+            down_speed: speed,
+            up_acceleration: EVENT_ACCELERATION,
+            down_acceleration: EVENT_ACCELERATION,
+        },
+        swing: Swing {
+            there,
+            back,
+            pause: Range::new(0.0, event.interval.max / event.chance),
+        },
+    })
+}
 
-    /// Returns the movement of a bot that gets a push up or down at each event.
-    /// Nothing slows it down until the next one.
-    fn push(&self) -> Vertical {
-        let [up, down] = self.reach();
-        let both = up > 0.0 && down > 0.0;
-        let mean = |reach: f64| {
-            if both {
-                reach / 2.0
-            } else {
-                self.power.mean().abs().min(reach)
-            }
-        };
-        let time = Range::new(self.interval.min, self.interval.max / self.chance);
-        let used = |reach: f64| if reach > 0.0 { time } else { Range::default() };
-        Vertical {
-            first: None,
-            flight: Flight {
-                up_speed: mean(up),
-                down_speed: mean(down),
-                up_acceleration: AT_ONCE,
-                down_acceleration: AT_ONCE,
-            },
-            swing: Swing {
-                there: used(up),
-                back: used(down),
-                pause: Range::default(),
-            },
+/// Returns the movement of a bot that gets a push up or down at each event.
+/// Nothing slows it down until the next one.
+fn push(event: &Event) -> Vertical {
+    let [up, down] = event.reach();
+    let both = up > 0.0 && down > 0.0;
+    let mean = |reach: f64| {
+        if both {
+            reach / 2.0
+        } else {
+            event.power.mean().abs().min(reach)
         }
+    };
+    let time = Range::new(event.interval.min, event.interval.max / event.chance);
+    let used = |reach: f64| if reach > 0.0 { time } else { Range::default() };
+    Vertical {
+        first: None,
+        flight: Flight {
+            up_speed: mean(up),
+            down_speed: mean(down),
+            up_acceleration: AT_ONCE,
+            down_acceleration: AT_ONCE,
+        },
+        swing: Swing {
+            there: used(up),
+            back: used(down),
+            pause: Range::default(),
+        },
     }
 }
