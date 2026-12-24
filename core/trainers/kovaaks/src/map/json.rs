@@ -6,12 +6,12 @@ mod tests;
 
 use std::collections::BTreeMap;
 
+use crate::common::teams::Teams;
 use crate::common::waypoints::Path;
 use crate::file::json::{LENGTH, UNUSABLE, placement, property, vector};
 use crate::file::value::Value;
 use crate::map::meshes::{is_simplified, parts};
 use crate::map::read::{Layout, Place};
-use crate::map::teams::Teams;
 use crate::map::{bodies, drawings, props};
 use contracts::model::map::Area;
 use geometry::mesh::{Part, Placement};

@@ -8,9 +8,9 @@ mod tests;
 
 use std::ops::Range;
 
+use crate::common::teams::Teams;
 use crate::file::format::Map;
 use crate::file::value::Value;
-use crate::map::teams::Teams;
 use contracts::draft::{Item, Kind};
 use geometry::mesh::Placement;
 use serde::Deserialize;

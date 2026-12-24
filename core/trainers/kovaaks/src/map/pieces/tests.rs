@@ -1,6 +1,7 @@
 //! Tests for the pieces.
 
 use super::*;
+use crate::common::teams::Teams;
 use crate::read::map as maps;
 use geometry::space::Point;
 

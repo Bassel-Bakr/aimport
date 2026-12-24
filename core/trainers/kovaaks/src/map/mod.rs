@@ -9,5 +9,4 @@ pub(crate) mod pieces;
 pub(crate) mod props;
 pub(crate) mod read;
 pub(crate) mod reflex;
-pub(crate) mod teams;
 pub(crate) mod write;

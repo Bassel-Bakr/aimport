@@ -10,9 +10,9 @@ mod tests;
 use std::collections::BTreeMap;
 
 use crate::common::step::Step;
+use crate::common::teams::{Teams, slot_teams};
 use crate::common::waypoints::Path;
 use crate::file::profiles::Profiles;
-use crate::map::teams::{Teams, bot_teams};
 use contracts::model::map::{Area, Effect, Map, Passage, Spawn, SpawnGroup, Zone};
 use contracts::model::{Bots, Sourced};
 use contracts::report::Report;
@@ -213,7 +213,7 @@ impl Layout {
     fn player_spawns(&self, top: &Settings, profiles: &Profiles, scale: f64) -> Vec<Spawn> {
         let team = Teams::of(top.text("PlayerTeam"));
         let name = top.text("PlayerProfile");
-        let mut places = self.find(|place| team.may_use(place) && place.is_for(name));
+        let mut places = self.find(|place| team.may_use(place.teams) && place.is_for(name));
         if places.is_empty() {
             places = self.find(|_| true);
         }
@@ -273,7 +273,7 @@ impl Layout {
         let is_players = |place: &Place| place.teams == player && player.0 != 0;
         let own = self.find(|place| {
             let is_open = teams.0 != 0 || !is_players(place);
-            is_open && teams.may_use(place) && place.is_for(character)
+            is_open && teams.may_use(place.teams) && place.is_for(character)
         });
         if !own.is_empty() || self.places.is_empty() {
             return (own, true);
@@ -345,4 +345,10 @@ fn scaled_zone(zone: &Zone, scale: f64) -> Zone {
         },
         ..zone.clone()
     }
+}
+
+/// Returns the teams of a bot in all of its slots.
+pub(crate) fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
+    let teams = slot_teams(top, profiles, name).into_iter();
+    teams.fold(Teams(0), Teams::with)
 }
