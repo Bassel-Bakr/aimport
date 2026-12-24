@@ -13,7 +13,7 @@ pub(crate) mod player;
 use crate::file::files::Files;
 use crate::file::format;
 use crate::file::format::Value;
-use crate::path::hops;
+use crate::path;
 use crate::read::bots::Entry;
 use crate::read::bots::ReadBots;
 use crate::read::bots::Rules;
@@ -176,7 +176,7 @@ impl Source<'_> {
             report,
         );
         self.read_files(&mut scenario, &mut Files::new(find_file, report));
-        hops::read(&self.settings, &mut scenario, report);
+        path::read::read(&self.settings, &mut scenario, report);
         Ok(scenario)
     }
 
