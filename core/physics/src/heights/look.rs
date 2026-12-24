@@ -97,6 +97,13 @@ pub struct Counts {
     heights: usize,
 }
 
+impl Default for Counts {
+    /// Starts with nothing.
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Counts {
     /// Starts with nothing.
     pub fn new() -> Self {

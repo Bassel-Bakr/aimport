@@ -6,6 +6,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 /// Results by everything that they depend on, written as text.
 pub struct Memory<V>(Mutex<BTreeMap<String, Arc<OnceLock<V>>>>);
 
+impl<V: Copy> Default for Memory<V> {
+    /// Starts with nothing.
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<V: Copy> Memory<V> {
     /// Starts with nothing.
     pub const fn new() -> Self {
