@@ -2,7 +2,7 @@
 label: Aerial Friction
 scenario: character.movement.air_friction
 unit: –
-depends on:
+depends on: IsFlyer
 status: read
 rules: C-002, C-012, C-037, C-061
 section: Character

@@ -2,7 +2,7 @@
 label: Protection Time
 scenario: bot.free_radius
 unit: s
-depends on: DisableSpawnOverlapProtection?
+depends on: DisableSpawnOverlapProtection?, SpawnOverlapProtectionDurationType
 status: read
 rules: C-027
 section: Spawns

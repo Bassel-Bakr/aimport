@@ -2,7 +2,7 @@
 label: Damage Reaction: Taking Damage Toggles L/R
 scenario: bot.patterns.reaction.change
 unit: –
-depends on:
+depends on: ToggleLeftRight, DamageReactionThreshold, DamageReactionCooldown, DamageReactionChanceToIgnore
 status: read
 rules: C-014, C-054
 section: Dodge profile

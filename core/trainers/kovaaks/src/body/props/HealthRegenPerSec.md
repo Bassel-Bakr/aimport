@@ -2,7 +2,7 @@
 label: Health Regen Per Sec
 scenario: character.regeneration
 unit: –
-depends on:
+depends on: HealthRegenDelay
 status: confirmed
 rules:
 section: Character

@@ -2,7 +2,7 @@
 label: Tagging Duration
 scenario: player.weapons.slowdown
 unit: s
-depends on:
+depends on: TaggingHitFactor, TaggingMaxFactor
 status: read
 rules: C-017
 section: Weapon

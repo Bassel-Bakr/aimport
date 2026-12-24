@@ -2,7 +2,7 @@
 label: Dodge Profile
 scenario: bot.patterns
 unit: –
-depends on:
+depends on: NoDodging
 status: confirmed
 rules:
 section: Bot

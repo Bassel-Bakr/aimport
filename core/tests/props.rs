@@ -1,10 +1,16 @@
 //! The props: one Markdown file for each setting of a game, in the folder of its feature (docs/app.md).
+//!
+//! Which settings need one comes from the code. All names that a game knows are in the tables of its trainer: in the
+//! JSON files, and in the classes of `schema.rs`. Each of them that is a string of its own in the code needs a prop. The
+//! tests do not see names that the code puts together, such as those of the numbered movement profiles, names that only
+//! a table has, and whether a place or a unit is the right one.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use convert::TRAINERS;
+use serde_json::Value;
 
 /// The fields that every prop has, in their order. `name` may follow.
 const FIELDS: [&str; 7] = [
@@ -50,6 +56,99 @@ const WRAPPERS: [&str; 3] = ["Sourced", "Option", "Vec"];
 
 /// The characters that no name of a file on Windows can have.
 const FORBIDDEN: [char; 9] = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+
+/// Settings that the code only looks at to say what a conversion leaves out, so the report has all about them.
+const LEFT_OUT: [(&str, &[&str]); 2] = [
+    (
+        "kovaaks",
+        &[
+            "AAAlpha",
+            "AAFOV",
+            "AAMaxSpeed",
+            "AAMode",
+            "AIMaxTargFOV",
+            "AIMaxTargHealth",
+            "AIMinTargHealth",
+            "AccelSpeedModifier",
+            "AirJumpExtraControl",
+            "AllowRepeatEntries",
+            "CircularSpread",
+            "HealthRegainedonkill",
+            "HurtboxDamage",
+            "LOSReactDurationMax",
+            "LifeStealPercent",
+            "LockDirectionForDuration",
+            "MaxSpeedModifier",
+            "TrackHorizontal",
+            "TrackVertical",
+        ],
+    ),
+    (
+        "aimbeast",
+        &[
+            "AimPunchBody",
+            "AimPunchHead",
+            "BlinkAngleMax",
+            "BlinkAngleMin",
+            "Containers",
+            "EnableBlinkWallDetection?",
+            "EnableJoinDirectionsBelowCooldown",
+            "EnableMovement/FlyDodgeCooldown",
+            "EnableMultipleJump?",
+            "IdleChance",
+            "Image Planes",
+            "JetpackForceActivateWhenGrounded",
+            "Override Movement Dir To Blink Dir?",
+            "PossessionMovProfile",
+        ],
+    ),
+];
+
+/// Settings that always get the same value, because no conversion uses what they do.
+const FIXED: [(&str, &[&str]); 2] = [
+    (
+        "kovaaks",
+        &[
+            "DistScoreCondAcceptTime",
+            "ForceParticleEffectsOn",
+            "PerformanceThreshold",
+        ],
+    ),
+    (
+        "aimbeast",
+        &[
+            "CS_BonusPoints",
+            "CS_BotBackLeftMov",
+            "CS_BotBackMov",
+            "CS_BotBackRightMov",
+            "CS_BotForwardLeftMov",
+            "CS_BotForwardMov",
+            "CS_BotForwardRightMov",
+            "CS_BotLeftMov",
+            "CS_BotRightMov",
+            "CS_CheckInterval",
+            "Cycle Bot Profiles Only with Events?",
+            "EnableTimeCap?",
+            "LastEdited",
+            "MapScale",
+            "TimeCap",
+        ],
+    ),
+];
+
+/// Names of settings that the code only uses as the value of another one.
+const VALUES: [(&str, &[&str]); 1] = [("kovaaks", &["FullyAuto"])];
+
+/// Settings that the prop with another name is about, and that name.
+const SHARED: [(&str, &str); 7] = [
+    ("DivideByLifetime(ScorePerKill)", "DivideByLifetime"),
+    ("Back Wall Detection Range", "Wall Detection Range"),
+    ("Down Wall Detection Range", "Wall Detection Range"),
+    ("Forward Wall Detection Range", "Wall Detection Range"),
+    ("Left Wall Detection Range", "Wall Detection Range"),
+    ("Right Wall Detection Range", "Wall Detection Range"),
+    ("Up Wall Detection Range", "Wall Detection Range"),
+];
 
 /// A prop.
 struct Prop {
@@ -112,7 +211,7 @@ impl Prop {
         let is_empty = |key: &&str| !LISTS.contains(key) && self.field(key).is_empty();
         let checks = [
             (has_right_fields, "its fields are not the right ones"),
-            (!FIELDS.iter().any(|key| is_empty(&key)), "a field is empty"),
+            (!FIELDS.iter().any(is_empty), "a field is empty"),
             (UNITS.contains(&self.field("unit")), "its unit is unknown"),
             (
                 STATUSES.contains(&self.field("status")),
@@ -145,7 +244,11 @@ fn files(path: &Path) -> Vec<PathBuf> {
 
 /// Returns a folder or file of the repository.
 fn place(path: &str) -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = folder
+        .ancestors()
+        .nth(2)
+        .expect("the crate is in core/tests");
     root.join(path)
 }
 
@@ -156,10 +259,7 @@ fn games() -> impl Iterator<Item = String> {
 
 /// Reads all props of a game. They are the Markdown files in folders called `props`.
 fn props(game: &str) -> Vec<Prop> {
-    let sources = place("core/trainers").join(game).join("src");
-    let paths = files(&sources)
-        .into_iter()
-        .filter(|path| path.extension().is_some_and(|it| it == "md"));
+    let paths = sources(game, "md").into_iter();
     let props: Vec<_> = paths.map(Prop::read).collect();
     assert!(!props.is_empty(), "{game} has no props");
     props
@@ -231,6 +331,99 @@ fn exists(types: &Types, place: &str) -> bool {
     let start = STARTS.into_iter().find(|(name, _)| *name == path[0]);
     leads_somewhere(types, "Scenario", &path)
         || start.is_some_and(|(_, kind)| leads_somewhere(types, kind, &path[1..]))
+}
+
+/// Lists the files of a trainer with an extension.
+fn sources(game: &str, extension: &str) -> Vec<PathBuf> {
+    let folder = place("core/trainers").join(game).join("src");
+    let paths = files(&folder).into_iter();
+    let has_it = |path: &PathBuf| path.extension().is_some_and(|it| it == extension);
+    paths.filter(has_it).collect()
+}
+
+/// Returns the strings in a piece of code, without those in comments. None of them may go over several lines.
+fn strings(code: &str) -> Vec<String> {
+    let lines = code.lines().map(str::trim_start);
+    let lines = lines.filter(|line| !line.starts_with("//"));
+    let lines = lines.map(|line| line.replace("\\\"", "").replace("'\"'", ""));
+    let parts = lines.flat_map(|line| {
+        let parts = line.split('"').skip(1).step_by(2);
+        parts.map(str::to_owned).collect::<Vec<_>>()
+    });
+    parts.collect()
+}
+
+/// Adds the names in a table of settings. Each is the first of two values, and the second one is its default.
+fn add_names(table: &Value, names: &mut BTreeSet<String>) {
+    match table {
+        Value::Array(parts) => match &parts[..] {
+            [Value::String(name), _] => _ = names.insert(name.clone()),
+            _ => parts.iter().for_each(|part| add_names(part, names)),
+        },
+        Value::Object(parts) => parts.values().for_each(|part| add_names(part, names)),
+        _ => {}
+    }
+}
+
+/// Tells whether a file has the classes of a game with all their settings.
+fn is_schema(path: &Path) -> bool {
+    path.ends_with("schema.rs")
+}
+
+/// Returns the names of all settings that the tables of a trainer have. Those in the classes begin with a capital
+/// letter, and other strings beside them, such as the ends of files, do not.
+fn known(game: &str) -> BTreeSet<String> {
+    let read = |path: PathBuf| fs::read_to_string(path).expect("the table is readable");
+    let schemas = sources(game, "rs")
+        .into_iter()
+        .filter(|path| is_schema(path));
+    let mut names: BTreeSet<_> = schemas.flat_map(|path| strings(&read(path))).collect();
+    names.retain(|name| name.starts_with(char::is_uppercase));
+    for path in sources(game, "json") {
+        let table = serde_json::from_str(&read(path)).expect("the table is JSON");
+        add_names(&table, &mut names);
+    }
+    names
+}
+
+/// Returns the names of all settings that the code of a trainer has as strings, without its tests.
+fn used(game: &str) -> BTreeSet<String> {
+    let known = known(game);
+    let is_test = |path: &Path| {
+        let mut parts = path.components().map(|part| part.as_os_str());
+        parts.any(|part| part == "tests" || part == "recorded")
+            || path.ends_with("tests.rs")
+            || path.ends_with("recorded.rs")
+    };
+    let paths = sources(game, "rs").into_iter();
+    let paths = paths.filter(|path| !is_schema(path) && !is_test(path));
+    let code = paths.map(|path| fs::read_to_string(path).expect("the code is readable"));
+    let names = code.flat_map(|code| strings(&code));
+    names.filter(|name| known.contains(name)).collect()
+}
+
+/// Returns the name that the prop of a setting may have instead of the setting's own one: that of a prop for
+/// several settings, or one with `#` for each number.
+fn shared(name: &str) -> String {
+    if let Some((_, shared)) = SHARED.iter().find(|(it, _)| *it == name) {
+        return (*shared).to_owned();
+    }
+    let mut short = String::new();
+    for part in name.chars() {
+        match part.is_ascii_digit() {
+            true if short.ends_with('#') => {}
+            true => short.push('#'),
+            false => short.push(part),
+        }
+    }
+    short
+}
+
+/// Returns the settings of a game that need no prop.
+fn exceptions(game: &str) -> BTreeSet<&'static str> {
+    let lists = LEFT_OUT.iter().chain(&FIXED).chain(&VALUES);
+    let lists = lists.filter(|(it, _)| *it == game);
+    lists.flat_map(|(_, names)| names.iter().copied()).collect()
 }
 
 /// Every prop has all fields with values that exist, a text, and a name of its own.
@@ -327,4 +520,48 @@ fn rules_exist() {
         });
         stop_at(wrong);
     }
+}
+
+/// Every setting that the code of a trainer names has a prop, or a reason for having none, and not both.
+#[test]
+fn settings_of_the_code_have_props() {
+    for game in games() {
+        let names: BTreeSet<_> = props(&game).iter().map(Prop::name).collect();
+        let exceptions = exceptions(&game);
+        let has_prop = |name: &str| names.contains(name) || names.contains(&shared(name));
+        let used = used(&game);
+        assert!(used.len() > 100, "{game} has more settings in its code");
+        let wrong = used
+            .iter()
+            .filter(|name| has_prop(name) == exceptions.contains(name.as_str()));
+        stop_at(wrong.map(|name| match has_prop(name) {
+            true => format!("{game}: {name} has a prop, so it is no exception"),
+            false => format!("{game}: {name} has no prop"),
+        }));
+    }
+}
+
+/// Every prop is about a setting that its game has.
+#[test]
+fn props_are_about_settings() {
+    for game in games() {
+        let known = known(&game);
+        let names: BTreeSet<_> = known
+            .iter()
+            .flat_map(|name| [name.clone(), shared(name)])
+            .collect();
+        let props = props(&game);
+        let wrong = props.iter().filter(|prop| !names.contains(&prop.name()));
+        stop_at(wrong.map(|prop| prop.say("the game has no such setting")));
+    }
+}
+
+/// Strings in comments, quotation marks in strings and single characters do not confuse the search for names.
+#[test]
+fn strings_are_found() {
+    let code = r#"
+        /// Not "this".
+        ("First", 'x', '"'), ["Second \"name\"", "Third"]
+    "#;
+    assert_eq!(strings(code), ["First", "Second name", "Third"]);
 }

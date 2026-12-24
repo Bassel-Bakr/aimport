@@ -2,7 +2,7 @@
 label: Recoil Type
 scenario: player.weapons.aiming.pattern
 unit: –
-depends on:
+depends on: EnableRecoil?
 status: read
 rules: C-058
 section: Weapon

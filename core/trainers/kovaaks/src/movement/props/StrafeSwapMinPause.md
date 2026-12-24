@@ -2,7 +2,7 @@
 label: Strafe Swap Pause
 scenario: bot.patterns.sideways.pause
 unit: s
-depends on:
+depends on: ToggleLeftRight
 status: read
 rules:
 section: Dodge profile

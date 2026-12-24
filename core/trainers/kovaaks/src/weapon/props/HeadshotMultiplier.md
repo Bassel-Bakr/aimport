@@ -2,7 +2,7 @@
 label: Headshot Factor
 scenario: player.weapons.damage.head
 unit: –
-depends on: DamagePerShot
+depends on: HeadshotCapable, DamagePerShot
 status: read
 rules:
 section: Weapon

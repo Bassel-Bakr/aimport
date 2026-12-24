@@ -2,7 +2,7 @@
 label: Protection Sphere Radius
 scenario: bot.free_radius
 unit: cm
-depends on: DisableSpawnOverlapProtection?
+depends on: DisableSpawnOverlapProtection?, SpawnOverlapProtectionShape
 status: read
 rules: C-027, C-080
 section: Spawns

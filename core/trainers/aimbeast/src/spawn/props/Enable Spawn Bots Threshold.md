@@ -2,7 +2,7 @@
 label: Spawn Bots Threshold
 scenario: bots.together
 unit: –
-depends on:
+depends on: Spawn Bots Threshold
 status: read
 rules: C-062, C-069
 section: Spawns

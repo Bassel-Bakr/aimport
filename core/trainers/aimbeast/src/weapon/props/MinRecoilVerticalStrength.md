@@ -2,7 +2,7 @@
 label: Vertical Strength (MIN/MAX)
 scenario: player.weapons.recoil.up.min
 unit: °
-depends on: RecoilType
+depends on: EnableRecoil?, RecoilType, RecoilScale
 status: read
 rules: C-005
 section: Weapon

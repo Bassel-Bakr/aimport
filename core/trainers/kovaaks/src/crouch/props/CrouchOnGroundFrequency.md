@@ -2,7 +2,7 @@
 label: Crouching Frequency
 scenario: bot.patterns.crouching.held
 unit: –
-depends on: AlterateJumpCrouchInput
+depends on: MinCrouchTime, MaxCrouchTime, CanCrouch, AlterateJumpCrouchInput
 status: read
 rules: C-022
 section: Dodge profile

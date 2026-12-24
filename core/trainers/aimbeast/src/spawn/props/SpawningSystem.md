@@ -1,6 +1,6 @@
 ---
 label: Spawning System
-scenario: bot.respawn_delay
+scenario: bots.together
 unit: –
 depends on:
 status: read

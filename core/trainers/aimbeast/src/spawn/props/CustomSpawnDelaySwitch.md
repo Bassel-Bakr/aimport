@@ -2,7 +2,7 @@
 label: Spawn Delay (Min / Max)
 scenario: bot.respawn_delay
 unit: –
-depends on: CustomSpawnDelay, CustomSpawnDelayMax
+depends on: CustomSpawnDelay, CustomSpawnDelayMax, SpawningSystem
 status: read
 rules:
 section: Spawns

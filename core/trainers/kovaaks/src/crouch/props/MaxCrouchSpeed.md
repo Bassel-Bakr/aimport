@@ -2,7 +2,7 @@
 label: Crouch Speed
 scenario: character.movement.crouch_speed
 unit: cm/s
-depends on:
+depends on: CanCrouch
 status: read
 rules: C-008, C-022
 section: Character

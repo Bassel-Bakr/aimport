@@ -2,7 +2,7 @@
 label: Score per Body Hit
 scenario: points.per_body_hit
 unit: –
-depends on:
+depends on: BodyHitScoreMultiplier
 status: read
 rules:
 section: Score

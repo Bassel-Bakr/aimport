@@ -2,7 +2,7 @@
 label: Slow Enemy on Hit
 scenario: player.weapons.slowdown
 unit: –
-depends on:
+depends on: SlowEnemyOnHitAmount, SlowEnemyOnHitDuration
 status: read
 rules: C-017
 section: Weapon

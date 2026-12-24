@@ -2,7 +2,7 @@
 label: Events
 scenario: losses.per_miss
 unit: –
-depends on:
+depends on: Enable Events?, Events Amount
 status: read
 rules: C-069
 section: Scenario

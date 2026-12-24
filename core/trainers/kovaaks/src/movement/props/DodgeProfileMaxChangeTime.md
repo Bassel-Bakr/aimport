@@ -2,7 +2,7 @@
 label: Change Dodge Profile Time
 scenario: bot.pattern_time.max
 unit: s
-depends on:
+depends on: MinProfileChangeTime, MaxProfileChangeTime
 status: read
 rules: C-013
 section: Bot

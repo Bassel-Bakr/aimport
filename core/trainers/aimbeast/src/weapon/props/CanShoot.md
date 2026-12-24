@@ -2,7 +2,7 @@
 label: Can Shoot
 scenario: bot.gun
 unit: –
-depends on:
+depends on: Weapon
 status: read
 rules: C-056
 section: Characters and bots

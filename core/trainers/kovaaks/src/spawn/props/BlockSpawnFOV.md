@@ -2,7 +2,7 @@
 label: Block Other Spawn FOV
 scenario: player.clear_view.angle
 unit: °
-depends on:
+depends on: BlockSpawnDistance, InvertBlockedSpawn
 status: read
 rules: C-027
 section: Character

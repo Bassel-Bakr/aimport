@@ -2,7 +2,7 @@
 label: Enable Health Regen
 scenario: character.regeneration
 unit: –
-depends on:
+depends on: HealthRegenAmount, HealthRegenInterval
 status: read
 rules:
 section: Characters and bots

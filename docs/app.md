@@ -173,6 +173,8 @@ How fast the character runs.
 
 - The text below is for players.
 - `#` in a name stands for a number. `MovementProfileWeight#` is about `MovementProfileWeight01` and all others.
+- Settings that only differ in a direction, such as `Left Wall Detection Range`, may share one prop. The test has the list
+  of them.
 - A file never names the other game.
 - A new setting that a conversion reads or writes needs a prop. A setting that is only left out does not, because the
   report has the reason. `core/tests/props.rs` checks both, and that all fields are right.

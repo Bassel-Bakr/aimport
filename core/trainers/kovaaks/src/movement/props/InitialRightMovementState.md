@@ -2,7 +2,7 @@
 label: Initial Strafe
 scenario: bot.patterns.first.sideways.half
 unit: –
-depends on:
+depends on: ToggleLeftRight, InitialLeftRightStrafeResetBehavior
 status: read
 rules: C-012, C-040
 section: Dodge profile

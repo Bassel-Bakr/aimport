@@ -2,7 +2,7 @@
 label: –
 scenario: bot.patterns.weight
 unit: –
-depends on:
+depends on: RandomizeDodgeProfiles
 status: confirmed
 rules:
 section: Bot

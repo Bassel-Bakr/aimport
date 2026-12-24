@@ -2,7 +2,7 @@
 label: Bot Profiles: ID
 scenario: geometry.spawn_groups.bots
 unit: –
-depends on:
+depends on: AISpawnPointsGroups
 status: read
 rules:
 section: Spawns

@@ -2,7 +2,7 @@
 label: Magazine Max
 scenario: player.weapons.magazine.shots
 unit: –
-depends on:
+depends on: AmmoPerShot
 status: read
 rules: C-058
 section: Weapon

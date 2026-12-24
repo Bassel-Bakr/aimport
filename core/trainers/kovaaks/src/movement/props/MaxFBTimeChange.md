@@ -2,7 +2,7 @@
 label: Toggle F/B Time
 scenario: bot.patterns.forward.there
 unit: s
-depends on:
+depends on: ToggleForwardBack, ForwardTimeMult, BackTimeMult
 status: read
 rules:
 section: Dodge profile

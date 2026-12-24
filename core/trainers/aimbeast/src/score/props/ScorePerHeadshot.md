@@ -2,7 +2,7 @@
 label: Score per Headshot
 scenario: points.per_headshot
 unit: –
-depends on:
+depends on: HeadshotScoreMultiplier
 status: read
 rules:
 section: Score
