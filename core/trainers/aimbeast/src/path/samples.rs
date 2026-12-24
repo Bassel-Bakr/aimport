@@ -7,7 +7,7 @@ use contracts::model::map::Path;
 use geometry::space::Point;
 
 /// Returns a track along points around a path for a body of a radius and a speed.
-pub fn along(corners: Vec<Point>, radius: f64, speed: f64) -> Track {
+pub(crate) fn along(corners: Vec<Point>, radius: f64, speed: f64) -> Track {
     let points = even_points(&corners, spacing(radius, speed));
     let path = Path {
         points: corners,

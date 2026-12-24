@@ -179,7 +179,7 @@ fn best_place_is_used() {
     let mut map = map(100.0, &[50.0, -500.0, 200.0]);
     let place = |map: &Map| {
         let mut reasons = Vec::new();
-        let start = place_player(None, map, &Obstacles::of(&map), &mut reasons);
+        let start = place_player(None, map, &Obstacles::of(map), &mut reasons);
         let height = start.spawn.position.z;
         (height, start.ground.is_some(), reasons.len())
     };

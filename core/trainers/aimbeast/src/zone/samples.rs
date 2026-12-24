@@ -7,7 +7,7 @@ use crate::zone::things::{PAD, PADS, PORTAL, PORTALS, pad, portal};
 use geometry::space::{Point, Rotation};
 
 /// Returns a list with one launch pad that has this speed and direction.
-pub fn pads(rotation: Rotation, speed: f64, directions: [f64; 3]) -> NamedValue {
+pub(crate) fn pads(rotation: Rotation, speed: f64, directions: [f64; 3]) -> NamedValue {
     let size = Point::new(1.0, 1.0, 1.0);
     let block = PAD.fill(Point::default(), rotation, size);
     structs(&PADS, vec![pad(&block, speed, directions)])
@@ -15,7 +15,7 @@ pub fn pads(rotation: Rotation, speed: f64, directions: [f64; 3]) -> NamedValue 
 
 /// Returns a list with two teleporters. The first one leads to the second one, which has this place,
 /// turn and scale.
-pub fn portals(position: Point, rotation: Rotation, scale: f64) -> NamedValue {
+pub(crate) fn portals(position: Point, rotation: Rotation, scale: f64) -> NamedValue {
     let size = Point::new(1.0, 1.0, 1.0);
     let into = PORTAL.fill(Point::new(5000.0, 0.0, 0.0), Rotation::default(), size);
     let out = Block {

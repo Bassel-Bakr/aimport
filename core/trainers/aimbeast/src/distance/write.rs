@@ -121,7 +121,7 @@ fn reached(
 }
 
 /// Returns the records of the bot.
-pub fn records(sweep: &Sweep) -> [NamedValue; 3] {
+pub(crate) fn records(sweep: &Sweep) -> [NamedValue; 3] {
     [
         ("KeepDistanceFromPlayer?", Value::Bool(true)),
         ("DistanceFromPlayerMin", number(sweep.ends.min)),
@@ -130,7 +130,7 @@ pub fn records(sweep: &Sweep) -> [NamedValue; 3] {
 }
 
 /// Returns the records of its movement profile for the pauses, if it makes any.
-pub fn pauses(sweep: &Sweep) -> Vec<NamedValue> {
+pub(crate) fn pauses(sweep: &Sweep) -> Vec<NamedValue> {
     if sweep.chance * sweep.pause.max <= 0.0 {
         return Vec::new();
     }

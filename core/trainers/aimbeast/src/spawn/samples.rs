@@ -8,7 +8,7 @@ use geometry::solid::Surface;
 use geometry::space::Point;
 
 /// Builds a character that cannot walk and falls, unless its gravity is 0.
-pub fn character(height: f64, gravity: f64) -> Character {
+pub(crate) fn character(height: f64, gravity: f64) -> Character {
     Character {
         name: String::new(),
         hitbox: Hitbox {
@@ -33,7 +33,7 @@ pub fn character(height: f64, gravity: f64) -> Character {
 
 /// Builds a map with a floor whose top is at 0 and a ceiling, and with some
 /// spawn points of the player at these heights.
-pub fn map(ceiling: f64, heights: &[f64]) -> Map {
+pub(crate) fn map(ceiling: f64, heights: &[f64]) -> Map {
     let size = Point::new(1000.0, 1000.0, 20.0);
     let slab = |z| box_solid(Point::new(0.0, 0.0, z), size, Surface::Wall);
     let spawns = heights.iter().map(|height| Spawn {
@@ -48,7 +48,7 @@ pub fn map(ceiling: f64, heights: &[f64]) -> Map {
 }
 
 /// Builds a kind of bots that fall or float.
-pub fn kind(name: &str, gravity: f64) -> BotKind {
+pub(crate) fn kind(name: &str, gravity: f64) -> BotKind {
     let bot = Bot {
         character: character(100.0, gravity),
         patterns: Vec::new(),
@@ -78,7 +78,7 @@ pub fn kind(name: &str, gravity: f64) -> BotKind {
 }
 
 /// Builds a place for bots at a height, with the same size in each direction.
-pub fn area(x: f64, z: f64, size: f64) -> Area {
+pub(crate) fn area(x: f64, z: f64, size: f64) -> Area {
     Area {
         position: Point::new(x, 0.0, z),
         size: Point::new(size, size, size),
