@@ -1,8 +1,14 @@
 //! TODO: what spawn is.
 
 pub(crate) mod blocked;
+pub(crate) mod crowds;
 pub(crate) mod heights;
+pub(crate) mod hole;
 pub(crate) mod lives;
+pub(crate) mod player;
+pub(crate) mod points;
 pub(crate) mod read;
+#[cfg(test)]
+pub(crate) mod samples;
 pub(crate) mod waves;
 pub(crate) mod write;

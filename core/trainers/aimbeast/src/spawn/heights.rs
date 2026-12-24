@@ -10,6 +10,7 @@ use crate::spawn::blocked::NOWHERE;
 use crate::spawn::blocked::Rule;
 use contracts::model::map::Area;
 use contracts::model::map::Spawn;
+use contracts::model::map::SpawnGroup;
 use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Range;
 use geometry::space::Point;
@@ -23,8 +24,10 @@ const ON_GROUND: f64 = 0.5;
 const DEEPEST: f64 = 10_000.0;
 
 /// Reason for a player who would be partly in the ground.
-pub(crate) const RAISED: &str =
-    "the spawn point is so low that the player is put on top of the ground";
+const RAISED: &str = "the spawn point is so low that the player is put on top of the ground";
+
+/// Most places that the bots may have together.
+const MOST_PLACES: usize = 100_000;
 
 /// Says how a bot that falls rests lower on the ground than in Aimbeast, if it does.
 pub(crate) fn rest_caveat(profile: &Profile) -> Option<&'static str> {
@@ -119,14 +122,14 @@ pub(crate) struct Height {
 }
 
 /// Returns the spawn points of some groups.
-pub(crate) fn find(points: &[(Spawn, i32)], is_wanted: impl Fn(i32) -> bool) -> Vec<Spawn> {
+fn find(points: &[(Spawn, i32)], is_wanted: impl Fn(i32) -> bool) -> Vec<Spawn> {
     let points = points.iter().filter(|(_, group)| is_wanted(*group));
     points.map(|(spawn, _)| *spawn).collect()
 }
 
 /// Moves a spawn point so far up that the player is not in the ground, if there is
 /// room.
-pub(crate) fn raise(mut spawn: Spawn, obstacles: &Obstacles) -> Spawn {
+fn raise(mut spawn: Spawn, obstacles: &Obstacles) -> Spawn {
     let Point { x, y, z } = spawn.position;
     let room = Room::find(&obstacles.column(x, y), z, HALF_PLAYER);
     if let Some((height, true)) = room.map(|room| room.fit(z, HALF_PLAYER)) {
@@ -137,7 +140,7 @@ pub(crate) fn raise(mut spawn: Spawn, obstacles: &Obstacles) -> Spawn {
 
 /// Returns where the target of a bot appears at some spawn points, and what is not as in Aimbeast
 /// because a block is there.
-pub(crate) fn areas(
+fn areas(
     points: &[Spawn],
     need: &Need,
     obstacles: &Obstacles,
@@ -193,4 +196,61 @@ pub(crate) fn ground(point: Point, obstacles: &Obstacles) -> f64 {
     let ground = below.map(|solid| solid.max.min(point.z));
     let near = ground.filter(|ground| point.z - ground <= DEEPEST);
     near.unwrap_or(point.z)
+}
+
+/// Puts a player on top of the ground who would be partly in it at some spawn points.
+pub(crate) fn raise_all(
+    spawns: &mut [Spawn],
+    obstacles: &Obstacles,
+    caveats: &mut Vec<&'static str>,
+) {
+    for spawn in spawns {
+        let raised = raise(*spawn, obstacles);
+        if raised != *spawn && !caveats.contains(&RAISED) {
+            caveats.push(RAISED);
+        }
+        *spawn = raised;
+    }
+}
+
+/// Returns the places of some bots at the points of a map. Those with the same needs share them, and bots
+/// without a spawn point of their own use all of them.
+pub(crate) fn groups(
+    all: &[(Spawn, i32)],
+    bots: &[(String, Need)],
+    obstacles: &Obstacles,
+    caveats: &mut Vec<&'static str>,
+) -> Vec<SpawnGroup> {
+    let mut needs: Vec<(Need, SpawnGroup)> = Vec::new();
+    let mut left = MOST_PLACES;
+    for (name, need) in bots {
+        if let Some((_, group)) = needs.iter_mut().find(|(other, _)| other == need) {
+            if !group.bots.contains(name) {
+                group.bots.push(name.clone());
+            }
+            continue;
+        }
+        let mut points = find(all, |group| group == need.group);
+        if points.is_empty() && !all.is_empty() {
+            points = find(all, |_| true);
+            caveats.push("some bots have no spawn point, so they use all of them");
+        }
+        if points.len() > left {
+            points.truncate(left);
+            caveats.push("the bots have too many spawn points, so some are left out");
+        }
+        left -= points.len();
+        if points.is_empty() {
+            continue;
+        }
+        let (areas, reason) = areas(&points, need, obstacles);
+        caveats.extend(reason);
+        let group = SpawnGroup {
+            bots: vec![name.clone()],
+            areas,
+            path: None,
+        };
+        needs.push((*need, group));
+    }
+    needs.into_iter().map(|(_, group)| group).collect()
 }

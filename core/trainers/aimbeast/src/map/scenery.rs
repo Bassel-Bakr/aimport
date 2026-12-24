@@ -10,10 +10,7 @@
 mod tests;
 
 use crate::common::bodies::EYE_HEIGHT;
-use crate::spawn::write::place_bots;
-use contracts::model::BotKind;
 use contracts::model::map::Map;
-use contracts::model::map::Spawn;
 use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
@@ -145,32 +142,6 @@ impl Scene {
         };
         shape.contains(self.eyes) || self.aims.iter().any(is_hit)
     }
-}
-
-/// Returns where the bots that move appear, and where the others do.
-pub(crate) fn bots(
-    map: &Map,
-    kinds: &[&BotKind],
-    obstacles: &Obstacles,
-    player: Spawn,
-) -> [Vec<Point>; 2] {
-    let (points, numbers) = place_bots(map, kinds, obstacles, player, &mut Vec::new());
-    let movers = kinds.iter().zip(numbers).filter(|(kind, _)| moves(kind));
-    let movers: Vec<_> = movers.map(|(_, number)| number).collect();
-    let mut found = [Vec::new(), Vec::new()];
-    for (spawn, group) in points.all.iter().zip(points.groups) {
-        found[usize::from(!movers.contains(&group))].push(spawn.position);
-    }
-    found
-}
-
-/// Tells whether a bot leaves the place where it appears.
-fn moves(kind: &BotKind) -> bool {
-    let bot = kind
-        .profile
-        .as_ref()
-        .map(|bot| &bot.value.character.movement);
-    bot.is_none_or(|movement| movement.speed > 0.0 || !movement.floats())
 }
 
 /// Returns at most some of the points, evenly spread.

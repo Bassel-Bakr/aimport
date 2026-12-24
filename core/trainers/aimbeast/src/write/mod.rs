@@ -14,11 +14,8 @@ use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
 use crate::file::parts::encode;
-use crate::file::parts::number;
-use crate::file::parts::text;
 use crate::file::schema::SCENARIO;
 use crate::map::write as map;
-use crate::map::write::Blocked;
 use crate::path::hops;
 use crate::path::write as tracks;
 use crate::score::write::Score;
@@ -26,13 +23,11 @@ use crate::session;
 use crate::session::write::end_records;
 use crate::session::write::ends_by_kills;
 use crate::session::write::player_records;
-use crate::spawn::waves;
-use crate::spawn::write::MARKER;
+use crate::spawn;
 use crate::write::bots::NewBots;
 use contracts::Effort;
 use contracts::NewScenario;
 use contracts::model::Scenario as Model;
-use contracts::model::profiles::Range;
 use contracts::report::Report;
 use std::error::Error;
 
@@ -58,7 +53,7 @@ pub(crate) fn write(
     let records = [
         session::write::records(model, &character, bots.only_headshots, &map.name, report),
         bot_records(&bots),
-        spawn_records(bots.delay, [bots.together, bots.in_turn], &map.blocked),
+        spawn::write::records(bots.delay, [bots.together, bots.in_turn], &map.blocked),
         score.records(model),
         score.system.movement_records(score.factor),
         player_records(model, report),
@@ -115,59 +110,5 @@ fn bot_records(bots: &NewBots) -> Vec<NamedValue> {
         ("Bots", Value::Strs(names.collect())),
         ("BotsWeight", Value::Floats(bots.weights.clone())),
         ("BotNumber", Value::Int(bots.count)),
-    ]
-}
-
-/// Time in seconds for which spawn points near a bot are blocked. The game looks
-/// for a free one every 0.02 seconds, and 0 would block a point for ever.
-const BLOCKED: f64 = 0.02;
-
-/// Time in seconds in which the game notices that a bot died and looks for a free point, with some
-/// to spare.
-const NOTICES: f64 = 0.1;
-
-/// Builds the records about spawning. The delay does not count for the first
-/// bot. Spawn points near the bots are blocked each time that a bot appears. All bots may appear
-/// together, or in their order.
-fn spawn_records(
-    delay: Option<Range>,
-    [together, in_turn]: [bool; 2],
-    points: &Blocked,
-) -> Vec<NamedValue> {
-    let is_delayed = Value::Bool(delay.is_some());
-    let own = delay.unwrap_or(Range::new(0.25, 0.25));
-    let radius = (points.radius.unwrap_or_default() - MARKER).max(0.0);
-    let blocked = if points.outlasts {
-        delay.map_or(0.0, |delay| delay.max) + NOTICES
-    } else {
-        BLOCKED
-    };
-    let [system, waits] = waves::records(together);
-    vec![
-        system,
-        ("CustomSpawnDelay?", is_delayed.clone()),
-        ("CustomSpawnDelay", number(own.min)),
-        ("CustomSpawnDelayMax", number(own.max)),
-        ("SkipFirstSpawnDelay?", is_delayed),
-        waits,
-        ("Spawn Bots Threshold", Value::Float(0.0)),
-        ("SpawnInOrderID?", Value::Bool(false)),
-        ("SpawnInOrderBots?", Value::Bool(in_turn)),
-        ("CycleBotProfiles?", Value::Bool(false)),
-        ("OnBotCycleFinished", text("RESET CYCLE")),
-        ("DisableSpawnOverlapProtection?", Value::Bool(false)),
-        ("SpawnOverlapProtectionDurationType", text("TIME")),
-        ("SpawnOverlapProtectionTime", number(blocked)),
-        ("SpawnOverlapProtectionShape", Value::Int(0)),
-        ("SpawnOverlapProtectionRadius", number(radius)),
-        ("SpawnOverlapProtectionBoxScale", Value::Vector([0.0; 3])),
-        (
-            "SpawnOverlapProtectionRefreshBeforeSpawning?",
-            Value::Bool(points.radius.is_some()),
-        ),
-        (
-            "SpawnCollisionHandling",
-            text("ALWAYS SPAWN, IGNORE COLLISIONS"),
-        ),
     ]
 }

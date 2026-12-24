@@ -1,7 +1,7 @@
 //! Tests for the heights in a map.
 
 use super::*;
-use crate::spawn::write::box_solid;
+use crate::spawn::hole::box_solid;
 use geometry::space::Rotation;
 
 /// Returns a spawn point at a height.

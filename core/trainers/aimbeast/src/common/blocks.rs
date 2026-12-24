@@ -16,7 +16,6 @@ use geometry::solid::Surface;
 use geometry::space::Face;
 use geometry::space::Point;
 use geometry::space::Rotation;
-use geometry::space::bounds;
 use geometry::space::hull;
 use std::collections::BTreeMap;
 use std::f64::consts::SQRT_2;
@@ -241,37 +240,6 @@ fn build_invisible(solid: &Solid) -> Vec<Block> {
             bodies.flat_map(|corners| boxed(&hull(&corners))).collect()
         }
     }
-}
-
-/// Returns what is left of an invisible block around a hole: at most a box on each side. The hole
-/// in a turned block is as large as the box around it along the sides of the block.
-pub(crate) fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
-    let solid = INVISIBLE.solid(block);
-    let back = solid.rotation.inverse();
-    let corners = hole.bodies().concat().into_iter();
-    let corners: Vec<_> = corners.map(|it| back.apply(it - solid.position)).collect();
-    let (low, high) = bounds(&corners);
-    let [low, high] = [low, high].map(Point::axes);
-    let [mut from, mut to] = [-0.5, 0.5].map(|side| (solid.size * side).axes());
-    if (0..3).any(|axis| low[axis] >= to[axis] || high[axis] <= from[axis]) {
-        return vec![*block];
-    }
-    let mut left = Vec::new();
-    for axis in 0..3 {
-        let [mut end, mut start] = [to, from];
-        end[axis] = low[axis];
-        start[axis] = high[axis];
-        left.extend((from[axis] < low[axis]).then_some([from, end]));
-        left.extend((high[axis] < to[axis]).then_some([start, to]));
-        from[axis] = from[axis].max(low[axis]);
-        to[axis] = to[axis].min(high[axis]);
-    }
-    let parts = left.into_iter().map(|ends| ends.map(Point::from));
-    let parts = parts.map(|[from, to]| {
-        let middle = solid.position + solid.rotation.apply((from + to) * 0.5);
-        INVISIBLE.fill(middle, solid.rotation, to - from)
-    });
-    parts.collect()
 }
 
 /// Fills the tip of an invisible cone, where its sides leave a hole, with boxes from its base up to

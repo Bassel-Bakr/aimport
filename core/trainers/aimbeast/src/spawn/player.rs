@@ -1,0 +1,330 @@
+//! Decides where the player of a new map appears.
+//!
+//! A character appears with its middle where its spawn point is, and falls from there if something pulls it down, even if it
+//! cannot walk. The player is always 170 cm high.
+
+#[cfg(test)]
+mod tests;
+
+use crate::common::bodies::EYE_HEIGHT;
+use crate::common::bodies::HALF_PLAYER;
+use crate::common::bodies::PLAYER_RADIUS;
+use crate::common::bodies::is_still;
+use crate::common::room::GAP;
+use crate::common::room::Room;
+use crate::spawn::hole::Hole;
+use crate::spawn::hole::body;
+use crate::spawn::hole::box_solid;
+use contracts::model::map::Effect;
+use contracts::model::map::Map;
+use contracts::model::map::Spawn;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use physics::obstacles::Obstacles;
+use physics::walking::Body;
+use physics::walking::Walls;
+use simulation::zones::Fate;
+
+/// Reason for a player who bounces off walls between zones.
+const SLOWED: &str =
+    "walls do not throw an Aimbeast player back, so zones move the player a bit slower along them";
+
+/// Why a player starts at another place, seen from above.
+pub(crate) const ASIDE_OF_WALLS: &str = "the player starts beside a wall that the smaller body was in, because every player is 52 cm wide";
+
+/// Room in centimetres to each side of the way on which zones throw the player. The new body is wider, so it
+/// turns around a bit elsewhere than the old one.
+const ASIDE: f64 = 100.0;
+
+/// Size of the invisible block below a player.
+const GROUND_BLOCK: Point = Point::new(100.0, 100.0, 20.0);
+
+/// Distance in centimetres that a player may fall who cannot walk.
+const HIGHEST_FALL: f64 = 5.0;
+
+/// Where the player starts, and what the map needs for it.
+#[derive(Debug)]
+pub(crate) struct Start {
+    /// Where the player appears.
+    pub spawn: Spawn,
+    /// An invisible block to stand on.
+    pub ground: Option<Solid>,
+    /// The space that invisible blocks have to leave free.
+    pub hole: Option<Hole>,
+    /// What the zones of the map do to the player.
+    pub fate: Option<Fate>,
+    /// How far the middle of the body is above that in the source.
+    pub rise: f64,
+}
+
+/// A place for the player.
+#[derive(Debug, Clone)]
+struct Place {
+    /// Where the player appears.
+    spawn: Spawn,
+    /// How far up or down that is from where the source has the player.
+    step: f64,
+    /// Top of what is below.
+    ground: Option<f64>,
+    /// Whether the body is in nothing solid.
+    has_room: bool,
+    /// The hole in what is invisible without which that is not true.
+    hole: Option<Hole>,
+    /// What the zones of the map do to the player.
+    fate: Option<Fate>,
+    /// Whether one of them does something before the player lands.
+    is_caught: bool,
+    /// How far the middle of the body is above that in the source.
+    rise: f64,
+}
+
+impl Place {
+    /// Finds the place at a spawn point. Only the eyes or the feet can be where
+    /// the source has them. These are the feet of a player who walks and falls. The
+    /// eyes of any other are where they come to rest in the source, or where they start if a zone
+    /// catches the player. Then the new body needs room above the ground at its lowest point, too. One
+    /// who starts deep in something falls out of it.
+    fn new(spawn: &Spawn, player: Option<&Player>, map: &Map, obstacles: &Obstacles) -> Self {
+        let Point { x, y, z } = spawn.position;
+        let character = player.map(|player| &player.character);
+        let floats = character.is_some_and(|character| character.movement.floats());
+        let half = match character {
+            _ if floats => 0.0,
+            Some(character) => character.hitbox.height / 2.0,
+            None => HALF_PLAYER,
+        };
+        let lift = character.map_or(0.0, |character| character.hitbox.lift());
+        let room = Room::find(&obstacles.column(x, y), z + lift, half + lift);
+        let ground = room.map_or_else(
+            || fallen(Point::new(x, y, z + lift), obstacles),
+            |room| room.ground,
+        );
+        let fate = character.and_then(|it| Fate::of_player(it, spawn, map, obstacles));
+        let catch = fate.as_ref().filter(|fate| !floats && is_caught(fate, map));
+        let is_caught = catch.is_some();
+        let feet = ground.map_or(z - half, |ground| ground.max(z - half));
+        let rest = ground.filter(|_| !floats && !is_caught);
+        let rest = rest.map_or(z, |ground| ground + half);
+        let watcher = player.filter(|player| floats || is_still(player));
+        let rise = watcher.map_or(HALF_PLAYER - half, |player| {
+            player.character.eye_height - EYE_HEIGHT
+        });
+        let wanted = if watcher.is_some() {
+            rest + rise
+        } else {
+            feet + HALF_PLAYER
+        };
+        let lowest = catch.zip(ground).map_or(wanted, |(fate, ground)| {
+            wanted.max(ground + HALF_PLAYER + fate.drop)
+        });
+        let (height, has_room) = room.map_or((lowest, false), |room| room.fit(lowest, HALF_PLAYER));
+        Self {
+            rise: rise + height - wanted,
+            is_caught,
+            fate,
+            spawn: Spawn {
+                position: Point::new(x, y, height),
+                ..*spawn
+            },
+            step: height - wanted,
+            ground,
+            has_room,
+            hole: None,
+        }
+    }
+
+    /// Returns the place where the eyes are as high as in the source, if only invisible blocks are
+    /// in the way there. These have to get a hole, and what is left of them is the ground.
+    fn with_hole(&self, map: &Map, obstacles: &Obstacles) -> Option<Self> {
+        let Point { x, y, z } = self.spawn.position;
+        let wanted = z - self.step;
+        let walls = map.solids.iter();
+        let walls = walls.filter(|solid| solid.surface == Surface::Wall);
+        let room = Room::find(&Obstacles::new(walls).column(x, y), wanted, HALF_PLAYER)?;
+        let bottom = wanted - HALF_PLAYER - GAP;
+        let column = obstacles.column(x, y);
+        let below = column.iter().rfind(|solid| solid.min < bottom);
+        let spawn = Spawn {
+            position: Point::new(x, y, wanted),
+            ..self.spawn
+        };
+        (room.fit(wanted, HALF_PLAYER) == (wanted, true)).then(|| Self {
+            spawn,
+            step: 0.0,
+            ground: below.map(|solid| solid.max.min(bottom)),
+            has_room: true,
+            hole: Some(Hole {
+                space: body(spawn.position),
+                guided: None,
+            }),
+            rise: self.rise - self.step,
+            ..self.clone()
+        })
+    }
+
+    /// Tells whether the player starts elsewhere than at all of some spawn points, seen from above.
+    fn is_aside(&self, spawns: &[Spawn]) -> bool {
+        spawns.iter().all(|spawn| {
+            let step = self.spawn.position - spawn.position;
+            step.x.hypot(step.y) > 2.0 * GAP
+        })
+    }
+
+    /// Returns the place of a player whom zones throw about, with a tunnel along the whole way in which the
+    /// eyes get as low and as high as in the source. There is none if something visible is in the way.
+    fn with_tunnel(&self, player: &Player, map: &Map, obstacles: &Obstacles) -> Option<Self> {
+        let fate = self.fate.as_ref()?;
+        let [low, high] = fate.way?;
+        let rise = self.rise - self.step;
+        let half = player.character.hitbox.height / 2.0;
+        let guided = Range::new(low.z - half, high.z + half);
+        let reach = Point::new(
+            PLAYER_RADIUS + ASIDE,
+            PLAYER_RADIUS + ASIDE,
+            HALF_PLAYER + GAP,
+        );
+        let up = Point::new(0.0, 0.0, rise);
+        let [from, to] = [low + up - reach, high + up + reach];
+        let hole = Hole {
+            space: box_solid((from + to) * 0.5, to - from, Surface::CharacterClip),
+            guided: Some(guided),
+        };
+        let start = Point {
+            z: low.z + fate.drop + rise,
+            ..self.spawn.position
+        };
+        (!hole.is_closed(map)).then(|| Self {
+            spawn: Spawn {
+                position: beside(start, guided, obstacles),
+                ..self.spawn
+            },
+            step: 0.0,
+            has_room: true,
+            hole: Some(hole),
+            rise,
+            ..self.clone()
+        })
+    }
+}
+
+/// Returns the place nearest to a point where the player's body is beside everything that reaches between
+/// some heights.
+fn beside(point: Point, heights: Range, obstacles: &Obstacles) -> Point {
+    let near = obstacles.outlines([heights.min + GAP, heights.max - GAP], point.z);
+    let mut body = Body::new([point.x, point.y]);
+    body.slide(Walls {
+        near: &near,
+        radius: PLAYER_RADIUS + GAP,
+        reach: 0.0,
+    });
+    let [x, y] = body.place;
+    Point { x, y, ..point }
+}
+
+/// Tells whether a zone moves, throws or kills the player at once.
+fn is_caught(fate: &Fate, map: &Map) -> bool {
+    let mut effects = fate.touched.keys().map(|index| map.zones[*index].effect);
+    effects.any(|effect| match effect {
+        Effect::Throw(_) | Effect::Launch(_) => true,
+        Effect::Move(passage) => passage.delay == 0.0,
+        Effect::Hurt(harm) => harm.damage.is_infinite() && !harm.spares_player,
+    })
+}
+
+/// Returns the height of the first thing below a point that is not around it.
+fn fallen(from: Point, obstacles: &Obstacles) -> Option<f64> {
+    let way = obstacles.way(from, Point::new(0.0, 0.0, -1.0))?;
+    Some(from.z - way)
+}
+
+/// Tells whether the player has enough room at any spawn point, if there are some.
+pub(crate) fn is_free(player: Option<&Player>, map: &Map, obstacles: &Obstacles) -> bool {
+    let mut places = map
+        .player_spawns
+        .iter()
+        .map(|spawn| Place::new(spawn, player, map, obstacles));
+    map.player_spawns.is_empty() || places.any(|place| place.has_room)
+}
+
+/// Finds where the player appears: at the first point with ground below and
+/// enough room. One who cannot walk gets a hole in invisible blocks if these move the eyes, and a
+/// tunnel if there is no room on the way that zones lead. A player who falls gets an invisible block
+/// to stand on if there is no ground, or if it is too low for the eyes of one who cannot walk.
+pub(crate) fn place_player(
+    player: Option<&Player>,
+    map: &Map,
+    obstacles: &Obstacles,
+    reasons: &mut Vec<&'static str>,
+) -> Start {
+    let top = obstacles.column(0.0, 0.0).last().map_or(0.0, |top| top.max);
+    let default = [Spawn {
+        position: Point::new(0.0, 0.0, top + HALF_PLAYER),
+        ..Spawn::default()
+    }];
+    let spawns = match map.player_spawns.as_slice() {
+        [] => {
+            reasons.push("the map has no spawn point for the player, so it gets one");
+            &default
+        }
+        [spawn] => std::slice::from_ref(spawn),
+        spawns => {
+            reasons.push("only one of the spawn points of the player is used");
+            spawns
+        }
+    };
+    let places = spawns
+        .iter()
+        .map(|spawn| Place::new(spawn, player, map, obstacles));
+    let rank = |place: &Place| (!place.has_room, place.ground.is_none());
+    let best = places.min_by_key(rank);
+    let place = best.unwrap_or_else(|| Place::new(&default[0], player, map, obstacles));
+    let is_still = player.is_some_and(is_still);
+    let is_moved = !place.has_room || place.step.abs() > 2.0 * GAP;
+    let better = match player.filter(|_| is_still && is_moved) {
+        Some(player) if place.is_caught && !place.has_room => {
+            place.with_tunnel(player, map, obstacles)
+        }
+        Some(_) if !place.is_caught => place.with_hole(map, obstacles),
+        _ => None,
+    };
+    let place = better.unwrap_or(place);
+    let is_guided = place.hole.as_ref().is_some_and(|it| it.guided.is_some());
+    if is_guided && player.is_some_and(|it| it.character.movement.bounces) {
+        reasons.push(SLOWED);
+    }
+    if is_guided && place.is_aside(spawns) {
+        reasons.push(ASIDE_OF_WALLS);
+    }
+    if !place.has_room {
+        reasons.push("there is not enough room for the player, who may be stuck");
+    }
+    let falls = player.is_none_or(|player| player.character.movement.gravity > 0.0);
+    let gets_away = falls && !place.has_room;
+    if gets_away || place.step.abs() > 2.0 * GAP {
+        reasons.push("the player's eyes are higher or lower, because every player is 170 cm high");
+    }
+    let feet = place.spawn.position.z - HALF_PLAYER;
+    let is_too_high = |ground: f64| is_still && feet - ground > HIGHEST_FALL;
+    let needs_block = falls && !place.is_caught && place.ground.is_none_or(is_too_high);
+    let mut start = Start {
+        spawn: place.spawn,
+        ground: None,
+        hole: place.hole,
+        rise: place.rise,
+        fate: place.fate,
+    };
+    if !needs_block || !place.has_room {
+        return start;
+    }
+    reasons.push("the player would fall, so there is an invisible block to stand on");
+    let below = Point::new(0.0, 0.0, HALF_PLAYER + GAP + GROUND_BLOCK.z / 2.0);
+    start.ground = Some(box_solid(
+        place.spawn.position - below,
+        GROUND_BLOCK,
+        Surface::CharacterClip,
+    ));
+    start
+}

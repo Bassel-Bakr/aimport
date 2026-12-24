@@ -1,5 +1,8 @@
 //! The free heights around a character.
 
+#[cfg(test)]
+mod tests;
+
 use contracts::model::profiles::Range;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;

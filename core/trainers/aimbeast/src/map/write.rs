@@ -26,13 +26,14 @@ use crate::file::parts::text;
 use crate::file::schema::MAP;
 use crate::map::scenery::Changes;
 use crate::map::scenery::Starts;
-use crate::map::scenery::bots;
 use crate::map::scenery::settle;
-use crate::spawn::write::MARKER;
-use crate::spawn::write::Points;
-use crate::spawn::write::is_free;
-use crate::spawn::write::place_bots;
-use crate::spawn::write::place_player;
+use crate::spawn::crowds::place_bots;
+use crate::spawn::crowds::places;
+use crate::spawn::player::is_free;
+use crate::spawn::player::place_player;
+use crate::spawn::points;
+use crate::spawn::points::Blocked;
+use crate::spawn::points::Points;
 use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
@@ -44,28 +45,12 @@ use contracts::model::Sourced;
 use contracts::model::map::Map;
 use contracts::model::map::Spawn;
 use contracts::model::profiles::Player;
-use contracts::model::profiles::Range;
 use contracts::report::Report;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 use std::error::Error;
-
-/// Reason for bots that only block the spawn points that they stand on.
-const TOO_FEW: &str = "there are too few spawn points to block those near other bots, because \
-                       Aimbeast bots only appear at free ones";
-
-/// Reason for a player whose view stays clear because the last bot did not appear elsewhere.
-const AWAY_FROM_LAST: &str =
-    "new bots keep away from where the last one died, not from where the player looks";
-
-/// Reason for a player whose view does not stay clear.
-const IN_VIEW: &str = "new bots may appear where the player looks";
-
-/// Longest time in seconds for which the player still looks at the place of the last bot if there
-/// are others.
-const LOOKS_ON: f64 = 0.25;
 
 /// Depth in centimetres below 0 that does not matter, because numbers are rounded.
 const ROUNDING: f64 = 0.01;
@@ -89,15 +74,6 @@ pub(crate) struct NewMap {
     pub groups: Vec<i32>,
     /// Which spawn points are blocked.
     pub blocked: Blocked,
-}
-
-/// Which spawn points the bots block.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Blocked {
-    /// Radius around a bot, unless the points would run out.
-    pub radius: Option<f64>,
-    /// Whether a bot that died still blocks its points when the next one appears.
-    pub outlasts: bool,
 }
 
 /// Writes the map for some bots, if there is more than a name.
@@ -164,7 +140,7 @@ pub(crate) fn write(
         free_radius,
         ..
     } = *bots;
-    let blocked = blocked(&points, count, delay, free_radius, seen, &mut reasons);
+    let blocked = points::blocked(&points, count, delay, free_radius, seen, &mut reasons);
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
     things.raise(lift);
@@ -193,7 +169,7 @@ pub(crate) fn write(
 pub(crate) fn settled(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> (Map, Changes) {
     settle(map, |obstacles| {
         let start = place_player(player, map, obstacles, &mut Vec::new()).spawn;
-        let [movers, others] = bots(map, kinds, obstacles, start);
+        let [movers, others] = places(map, kinds, obstacles, start);
         Starts {
             player: start.position,
             walks: !player.is_some_and(is_still),
@@ -201,47 +177,6 @@ pub(crate) fn settled(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) ->
             others,
         }
     })
-}
-
-/// Decides which spawn points a number of bots block, which also keep a radius around them free. The
-/// player sees those within another radius around the last bot, if any. A dead bot only blocks its
-/// points for a short time, so only the living ones can use them up.
-fn blocked(
-    points: &Points,
-    count: i32,
-    delay: Option<Range>,
-    free_radius: f64,
-    seen: f64,
-    reasons: &mut Vec<&'static str>,
-) -> Blocked {
-    let lasting = |count: i32, radius: f64| {
-        let lasts = points.last(count, radius.max(MARKER));
-        lasts.then_some(radius)
-    };
-    if seen > 0.0 {
-        let looks_on = delay.is_none_or(|delay| delay.max <= LOOKS_ON);
-        let radius = lasting(count.max(2), seen.max(free_radius));
-        let radius = radius.filter(|_| looks_on || count == 1);
-        reasons.push(if radius.is_some() {
-            AWAY_FROM_LAST
-        } else {
-            IN_VIEW
-        });
-        if radius.is_some() {
-            return Blocked {
-                radius,
-                outlasts: true,
-            };
-        }
-    }
-    let radius = lasting(count, free_radius);
-    if radius.is_none() {
-        reasons.push(TOO_FEW);
-    }
-    Blocked {
-        radius: radius.or_else(|| lasting(count, 0.0)),
-        outlasts: false,
-    }
 }
 
 /// Returns the map with a ground if it has nothing solid. It is so low that the player's eyes can be

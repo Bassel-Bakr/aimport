@@ -2,10 +2,11 @@
 
 use super::*;
 use crate::map::write::settled;
-use crate::spawn::write::box_solid;
-use crate::spawn::write::tests::character;
-use crate::spawn::write::tests::kind;
+use crate::spawn::hole::box_solid;
+use crate::spawn::samples::character;
+use crate::spawn::samples::kind;
 use contracts::model::map::Area;
+use contracts::model::map::Spawn;
 use contracts::model::map::SpawnGroup;
 use contracts::model::profiles::Player;
 use geometry::solid::Solid;

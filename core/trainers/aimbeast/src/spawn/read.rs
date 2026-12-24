@@ -1,8 +1,12 @@
 //! Reads when bots appear, and which spawn points are blocked for them.
 
+use crate::common::places;
+use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::spawn::write::MARKER;
+use contracts::model::map::Spawn;
 use contracts::model::profiles::Range;
+use geometry::mesh::Placement;
 use support::settings::Settings;
 
 /// Records about the spawn points that are blocked.
@@ -146,4 +150,29 @@ pub(crate) fn threshold(settings: &Settings) -> Option<f64> {
     let waits = settings.flag(switch) && !spawns_at_once(settings);
     let most = waits.then(|| settings.number(most).unwrap_or_default());
     most.map(|most| most.floor() + 1.0)
+}
+
+/// Reads where bots can appear in a map, with the number of those that do.
+pub(crate) fn points(profile: &Profile) -> Vec<(Spawn, i32)> {
+    let groups = match profile.value("AISpawnPointsGroups") {
+        Some(Value::Ints(groups)) => groups.as_slice(),
+        _ => &[],
+    };
+    let points = places::blocks(profile, "AISpawnPoints").map(|(_, place)| spawn(&place));
+    let groups = groups.iter().copied().chain(std::iter::repeat(1));
+    points.zip(groups).collect()
+}
+
+/// Reads where the player can appear in a map.
+pub(crate) fn player_spawns(profile: &Profile) -> Vec<Spawn> {
+    let places = places::blocks(profile, "PSpawnPoints");
+    places.map(|(_, place)| spawn(&place)).collect()
+}
+
+/// Returns where a spawn point is, and where it looks.
+fn spawn(place: &Placement) -> Spawn {
+    Spawn {
+        position: place.position,
+        rotation: place.rotation.upright(),
+    }
 }
