@@ -8,11 +8,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::profiles::PAUSES;
 use crate::common::steering::back_factor;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
-use crate::write::movement::PAUSES;
 use crate::write::movement::speed_ahead;
 use contracts::Effort;
 use contracts::model::profiles::Movement;

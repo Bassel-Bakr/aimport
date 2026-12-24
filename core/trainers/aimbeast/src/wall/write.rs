@@ -14,6 +14,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::profiles::PROFILES;
 use crate::common::steering::Steering;
 use crate::common::steering::is_in_air;
 use crate::distance::write::NewDistance;
@@ -21,7 +22,6 @@ use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
-use crate::write::movement::PROFILES;
 use contracts::Effort;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::First;

@@ -5,12 +5,12 @@
 //! direction before the real one gives the bot time to look for walls again, which sets the factors back
 //! (docs/porting-followup.md, C-078). That costs nothing for a bot that waits for a hit anyway.
 
+use crate::common::profiles::PROFILES;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
 use crate::file::parts::scenario_text;
-use crate::write::movement::PROFILES;
 use contracts::model::profiles::First;
 use contracts::model::profiles::Range;
 

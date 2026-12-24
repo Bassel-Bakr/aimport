@@ -3,6 +3,9 @@
 
 use crate::common::events;
 use crate::common::events::read::Event;
+use crate::common::profiles::PAUSES;
+use crate::common::profiles::PROFILES;
+use crate::common::profiles::avoids_repeating;
 use crate::crouch::write as crouching;
 use crate::file::files::Files;
 use crate::file::files::Losses;
@@ -25,8 +28,6 @@ use crate::movement::timers;
 use crate::movement::waiting;
 use crate::reaction::write as reactions;
 use crate::wall::write as walls;
-use crate::write::movement::PAUSES;
-use crate::write::movement::PROFILES;
 use crate::write::movement::speed_ahead;
 use contracts::model::Sourced;
 use contracts::model::profiles::Boost;
@@ -470,13 +471,6 @@ fn stops_in_its_distance(profile: &Profile) -> bool {
         && !["ForwardMaxTime", "BackMaxTime"]
             .into_iter()
             .any(takes_time)
-}
-
-/// Tells whether a bot never takes the same direction twice in a row. The game has the switch for
-/// that off if a file from before lacks it.
-fn avoids_repeating(profile: &Profile) -> bool {
-    let key = "AvoidRepeatingDodgeDirections";
-    (profile.is_plain() || profile.value(key).is_some()) && profile.flag(key)
 }
 
 /// Tells whether a bot takes two directions in turns with a movement profile. Then their weights only
