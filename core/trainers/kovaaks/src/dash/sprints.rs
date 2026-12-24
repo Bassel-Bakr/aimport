@@ -6,7 +6,7 @@
 //! acceleration limits how much faster or slower it gets. The model has no sprints, so the bot gets
 //! the mean speed in each direction for good (docs/porting-followup.md, C-047).
 
-use crate::dash::read::{NO_LIMITS, hurts, is_limited, is_used, pause};
+use crate::common::ability::{NO_LIMITS, hurts, is_limited, is_used, pause};
 use contracts::model::Sourced;
 use contracts::model::profiles::{Character, Movement};
 use support::settings::Settings;

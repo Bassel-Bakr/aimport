@@ -5,7 +5,7 @@
 //! weapon explodes as soon as it touches the player. All of that only depends on the distance, so it
 //! is played along the line to the player.
 
-use crate::dash::read::{hurts, is_along, is_used, step};
+use crate::common::ability::{hurts, is_along, is_used, step};
 use crate::weapon::fuses::{AT_ONCE, Charges, damage, own_damage};
 use contracts::model::Sourced;
 use contracts::model::profiles::{Approach, Character, Leg};

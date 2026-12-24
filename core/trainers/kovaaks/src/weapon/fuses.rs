@@ -6,9 +6,10 @@
 //! a movement ability instead, which only takes some health away at each use
 //! (docs/porting-followup.md, C-048).
 
-use crate::dash::read::{hurts, is_limited, is_used, pause, step, wait};
+use crate::common::ability::{
+    ROUNDING, SHORTEST_TRY, hurts, is_limited, is_used, pause, step, wait,
+};
 use crate::file::text::parse_vector;
-use crate::read::profiles::{ROUNDING, SHORTEST_TRY};
 use contracts::model::Sourced;
 use contracts::model::profiles::Character;
 use support::settings::Settings;

@@ -5,12 +5,12 @@
 //! last use. The least random times between two uses decide the chance, and the charge of each ability
 //! keeps its mean time (docs/porting-followup.md, C-031 and C-049).
 
+use crate::common::ability::SHORTEST_TRY;
 use crate::dash::write as dashes;
 use crate::file::sections::{Pair, Sections};
 use crate::file::text::format_number;
 use crate::flight::write as boosts;
 use crate::reaction::freezes;
-use crate::read::profiles::SHORTEST_TRY;
 use contracts::model::profiles::{Bot, Range};
 use contracts::report::Report;
 

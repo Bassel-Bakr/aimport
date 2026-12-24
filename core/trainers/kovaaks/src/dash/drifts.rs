@@ -2,7 +2,7 @@
 //! C-061). Nothing slows it down, so it drifts away evenly. The push takes some of its health, and so
 //! does the next one, as soon as the ability is ready again. That one kills it.
 
-use crate::dash::read::{heading, hurts, is_along, is_used};
+use crate::common::ability::{heading, hurts, is_along, is_used};
 use contracts::model::Sourced;
 use contracts::model::profiles::{Bot, Dash, Range};
 use support::settings::Settings;

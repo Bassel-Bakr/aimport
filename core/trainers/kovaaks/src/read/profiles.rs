@@ -7,6 +7,8 @@ mod tests;
 
 use std::collections::BTreeSet;
 
+use crate::common::ability;
+use crate::common::ability::{ROUNDING, SHORTEST_TRY, tries_after};
 use crate::common::rise::Rise;
 use crate::crouch::read as crouching;
 use crate::dash::{drifts, read as dashes, sprints};
@@ -38,16 +40,9 @@ use support::settings::{MissingKey, Settings, parse_number, parse_signed, shorte
 /// Delay in seconds that nobody notices.
 const FRAME: f64 = 0.02;
 
-/// Shortest time in seconds between two tries of a bot to use an ability, because it only
-/// tries once in a frame.
-pub(crate) const SHORTEST_TRY: f64 = 0.01;
-
 /// Time in seconds of one frame in the game. Players decide about it, and many who train to aim have
 /// a screen for 240 frames in a second.
 const PLAYED_FRAME: f64 = 1.0 / 240.0;
-
-/// Share of the time between two tries that only comes from rounded numbers.
-pub(crate) const ROUNDING: f64 = 1e-6;
 
 /// Seconds of fuel that last for a whole run.
 const ENDLESS: f64 = 100.0;
@@ -733,7 +728,7 @@ impl<'a> Profiles<'a> {
         self.section(kind, stem)?;
         let ability = self.find(kind, stem, &[]);
         let settings = &ability.value;
-        let is_used = dashes::hurts(settings) || dashes::is_used(settings, profile);
+        let is_used = ability::hurts(settings) || ability::is_used(settings, profile);
         let is_helper = bot.is_helper;
         let pushes = extension == "abilmelee" && push(settings, profile, body).is_some();
         let reason = match extension {
@@ -1181,12 +1176,6 @@ fn push_interval(ability: &Settings, bot: &Settings) -> f64 {
     let blocked = timers.into_iter().fold(0.0, f64::max);
     let charge = (number("ChargeTimer") / step - ROUNDING).ceil();
     step * tries_after(blocked, step).max(charge)
-}
-
-/// Returns which try is the first one after a time that started at a try, with this time between two
-/// tries. One at the end of the time comes too early.
-pub(crate) fn tries_after(time: f64, step: f64) -> f64 {
-    (time / step + ROUNDING).floor() + 1.0
 }
 
 /// Reads a movement pattern for a bot that moves in some way. It jumps and uses
