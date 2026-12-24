@@ -36,7 +36,7 @@ struct Shooter {
 }
 
 /// How all bots shoot.
-pub(super) struct Fire<'a> {
+pub(crate) struct Fire<'a> {
     /// What stops their shots.
     screens: &'a Obstacles,
     /// The bots at the places of the list.

@@ -6,7 +6,7 @@
 use super::crowd::Blocker;
 use super::growth::Growth;
 use super::jet::{Burner, Jet};
-use super::{Fate, Run, Traveler, above_floor};
+use super::{Fate, Run, Traveler};
 use crate::distances::crossing::{Crossing, Sweep};
 use crate::distances::{self, FRAME, SPREAD, Way, draw};
 use crate::heights::dice::Dice;
@@ -318,7 +318,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             crowd: Vec::new(),
         };
         actor.begin(0.0);
-        actor.settle();
+        actor.run.settle();
         actor.resize(0.0);
         actor
     }
@@ -405,22 +405,6 @@ impl<'a, R: Rule> Actor<'a, R> {
             run.until = f64::INFINITY;
         }
         self.adapt(now);
-    }
-
-    /// Lifts it out of a floor, or lowers it out of a ceiling, if it appears partly in one.
-    fn settle(&mut self) {
-        let run = &mut self.run;
-        let Traveler {
-            character,
-            obstacles,
-            ..
-        } = run.traveler;
-        run.base = above_floor(character, run.middle(), obstacles).z - run.climb.height;
-        run.look();
-        let [low, high] = run.heights;
-        run.base += run.climb.height.clamp(low, high) - run.climb.height;
-        run.looked = None;
-        run.center = None;
     }
 
     /// Moves like its pattern wants.
@@ -878,7 +862,8 @@ fn side_of(own: &Own) -> Way {
 mod tests {
     use super::*;
     use crate::model::Sourced;
-    use crate::model::profiles::{Boost, Dash, Freeze, Half, Leg, Start, Swing, WallTurn};
+    use crate::model::map::{Shape, Solid, Surface};
+    use crate::model::profiles::{Boost, Dash, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn};
     use crate::model::space::Rotation;
     use crate::walls::Turning;
     use crate::zones::growth::End;
@@ -944,6 +929,70 @@ mod tests {
             down_acceleration: 5000.0,
         });
         bot
+    }
+
+    /// Returns the longest time in seconds that a bot stays at one of the side walls of its room. It turns around when it
+    /// is slower than 95% of its speed of 1000 cm/s, and jumps with a speed under a gravity. The player is so far away
+    /// that it meets the walls head-on.
+    fn longest_ride(jump_speed: f64, gravity: f64) -> f64 {
+        let mut bot = runner();
+        bot.character.hitbox.radius = 50.0;
+        let movement = &mut bot.character.movement;
+        movement.speed = 1000.0;
+        movement.acceleration = 15000.0;
+        movement.jump_speed = jump_speed;
+        movement.gravity = gravity;
+        movement.air_control = 1.0;
+        movement.keeps_jumping = true;
+        let pattern = &mut bot.patterns[0].value;
+        let always = Range::new(1000.0, 1000.0);
+        pattern.sideways = pattern.forward.take().map(|_| Swing {
+            there: always,
+            back: always,
+            ..Swing::default()
+        });
+        pattern.first.sideways = pattern.first.forward.take();
+        pattern.walls = Some(WallTurn {
+            delay: Range::new(0.01, 0.02),
+            speed: Some(0.95),
+            gap: 0.0,
+            ahead: false,
+        });
+        pattern.jumps = Some(Jumps {
+            held: Held::ByChance(1.0),
+            interval: Range::new(0.3, 0.7),
+        });
+        let mut room = map(&[]);
+        room.player_spawns[0].position.x = -100_000.0;
+        room.solids.extend([-1000.0, 1000.0].map(|side| Solid {
+            shape: Shape::Box,
+            position: Point::new(0.0, side, 0.0),
+            rotation: Rotation::default(),
+            size: Point::new(20000.0, 100.0, 20000.0),
+            surface: Surface::Wall,
+        }));
+        let places = live(bot, &room, Height::default(), 60.0);
+        let ends = places.iter().map(|place| place.y.abs());
+        let end = ends.clone().fold(0.0, f64::max);
+        let mut rides = vec![0_usize];
+        for place in ends {
+            if end - place < 3.0 {
+                *rides.last_mut().expect("there is one") += 1;
+            } else {
+                rides.push(0);
+            }
+        }
+        rides.into_iter().max().unwrap_or_default() as f64 * FRAME
+    }
+
+    /// The speed up or down counts for whether a bot is blocked. So a bot like the one of Pasu Track Extrasmooth TE rides
+    /// along a wall while its jump is faster than that share of its speed, and one with a slower jump never does.
+    #[test]
+    fn fast_jumps_ride_walls() {
+        let ride = longest_ride(1200.0, 0.35);
+        assert!((0.3..0.85).contains(&ride), "{ride}");
+        let ride = longest_ride(900.0, 0.197);
+        assert!(ride < 0.12, "{ride}");
     }
 
     /// A bot moves with its speed to the player, and comes back after its time.

@@ -488,6 +488,9 @@ pub struct Obstacles {
     bodies: Vec<Body>,
 }
 
+/// Turns to all sides of a body in which its nearest point to another one is found.
+const PROJECTIONS: usize = 40;
+
 /// Steepness of a side below which it counts as a floor or a ceiling, which no outline has.
 const FLAT: f64 = 0.01;
 
@@ -503,6 +506,34 @@ struct Body {
 }
 
 impl Body {
+    /// Tells whether it is closer to a point than a distance.
+    fn is_within(&self, point: Point, distance: f64) -> bool {
+        let gap = |at: f64, low: f64, high: f64| (low - at).max(at - high).max(0.0);
+        let to_box = Point::new(
+            gap(point.x, self.low.x, self.high.x),
+            gap(point.y, self.low.y, self.high.y),
+            gap(point.z, self.low.z, self.high.z),
+        );
+        let mut sides = self.sides.iter();
+        to_box.length() < distance
+            && sides.all(|(normal, side)| normal.dot(point) - side < distance)
+            && (self.nearest(point) - point).length() < distance
+    }
+
+    /// Returns its point that is nearest to another one, by turns to all of its sides (Dykstra's projection).
+    fn nearest(&self, point: Point) -> Point {
+        let mut found = point;
+        let mut left_over = vec![0.0_f64; self.sides.len()];
+        for _ in 0..PROJECTIONS {
+            for ((normal, side), left) in self.sides.iter().zip(&mut left_over) {
+                let beyond = normal.dot(found) + *left - side;
+                found = found + *normal * (*left - beyond.max(0.0));
+                *left = beyond.max(0.0);
+            }
+        }
+        found
+    }
+
     /// Builds the smallest body around some points.
     fn new(corners: &[Point]) -> Self {
         let (low, high) = bounds(corners);
@@ -690,6 +721,13 @@ impl Obstacles {
         self.bodies.iter().any(|body| body.contains(point))
     }
 
+    /// Tells whether a ball around a point touches anything.
+    pub fn touch(&self, middle: Point, radius: f64) -> bool {
+        self.bodies
+            .iter()
+            .any(|body| body.is_within(middle, radius))
+    }
+
     /// Tells whether everything has a flat side with all points in front of it, so that nobody who
     /// only gets to these points and between them touches anything.
     pub fn is_behind(&self, points: &[Point]) -> bool {
@@ -717,6 +755,22 @@ impl Obstacles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A ball touches a box at its sides as soon as it is close enough, and at a corner only if that is close enough.
+    #[test]
+    fn balls_touch_corners_late() {
+        let solid = Solid {
+            shape: Shape::Box,
+            position: Point::default(),
+            rotation: Rotation::default(),
+            size: Point::new(20.0, 20.0, 20.0),
+            surface: Surface::Wall,
+        };
+        let walls = Obstacles::new([&solid]);
+        let touches = |x, y| walls.touch(Point::new(x, y, 0.0), 10.0);
+        assert!(touches(19.0, 0.0) && touches(0.0, 0.0) && !touches(21.0, 0.0));
+        assert!(touches(16.5, 16.5) && !touches(17.5, 17.5));
+    }
 
     /// A box also fits in one that is turned another way, whichever of them is turned.
     #[test]

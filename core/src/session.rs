@@ -13,11 +13,12 @@ use serde::{Deserialize, Serialize};
 use crate::distances::FRAME;
 use crate::model::map::Obstacles;
 use crate::scene::{Stage, numbers};
-use crate::session::fire::Fire;
 use crate::walls::Rule;
 use crate::zones::hero::{Hero, Keys, Stand};
 
 pub use fire::Shot;
+
+pub(crate) use fire::Fire;
 
 /// Most real seconds that are played at once.
 const LONGEST: f64 = 1.0;
@@ -133,10 +134,7 @@ pub(crate) async fn host<R: Rule>(
         while now < end {
             if let Some(hero) = &mut hero {
                 hero.step(keys, now);
-                let place = hero.middle();
-                let bots = stage.slots.iter_mut();
-                let bots = bots.filter_map(|slot| slot.bot.as_mut());
-                bots.for_each(|bot| bot.actor.face(place));
+                stage.face(hero.middle());
             }
             stage.step(now, None);
             frame += 1;

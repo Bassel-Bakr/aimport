@@ -1122,6 +1122,8 @@ Sphere apex. From the new height, the rule of C-024 leaves out one visible block
 Frenzy 180 Strafing 400Prct Track, because it would stop shots. How the engine treats a body next to such
 a hole was not seen **[unresolved]**.
 
+A player whom zones throw about gets a hole along the whole way instead (C-041).
+
 ## C-022: Bots that crouch
 
 **KovaaKs [confirmed]** (`range.txt` L4515-4530, L12930-12985, L13407-13452). A bot decides anew after
@@ -1890,7 +1892,11 @@ left and right, also if the bot moves ahead and back.
 
 The second rule does not know about walls. Three things follow from that:
 
-- The speed counts in three dimensions. A bot that jumps at a wall is fast enough, so it stays there.
+- The speed counts in three dimensions. A bot that jumps at a wall is fast enough, so it stays there. Pasu Track
+  Extrasmooth TE shows it, and a creator found the same in the game: its bot jumps with 1200 cm/s and turns below 950, so it rides
+  along a side wall for up to 0.7 s, about once a minute. With a jump of 900 cm/s, or with an own turn every 3.05 s, it
+  never does. The simulation gives the same for all three versions, and `fast_jumps_ride_walls` keeps it. The bot in Aimbeast turns
+  before it touches the wall, so its conversion loses these rides.
 - A bot that is slow for another reason turns around too, for example after each turn ahead or back.
 - With a share of 1, the rounding of numbers alone makes a bot at its whole speed count as slower, in 14% to 75%
   of the looks. Such bots turn around about every half second. 52 scenarios of the workshop have them.
@@ -2044,6 +2050,24 @@ The player has another size in Aimbeast, and its eyes have another height in the
 player gets into moves until the new body touches it at the same moment, and the player starts so that its eyes are
 where they were. A player who is thrown before it lands gets no ground to stand on.
 
+**A way that is too low.** In the "Anti-Centering" scenarios, jump pads throw a player without keys back and forth between
+an invisible floor and an invisible ceiling, along an invisible round wall. The body is 64 cm high there and the way 160 cm,
+but every body in Aimbeast is 170 cm high. So a player who cannot walk, whom a zone catches and who has no room gets a
+tunnel. It is as long and as wide as the way of the player, with room for the new body and 1 m more to each side, because
+that body turns around a bit elsewhere. It is so high that the eyes get as low and as high as in the source, within 2 cm.
+It is cut out of the invisible blocks that are wholly below the lowest feet or above the highest body of the source, because
+these never stopped it from the side. All others stay, so they still guide the player. The player starts beside them, not
+in them, where a wall pushes the body of the source to at once. In three of the five, that is 54 cm away, and the report says so.
+
+- There is no tunnel if something visible is in its way. Then the player may be stuck, and the report says so.
+- The tunnel is a box around the way, also if the way is round. A bot that stands on the same invisible floor would fall
+  into it.
+- What is left of a floor below the tunnel carries the player. If nothing is left, the player falls to what is below.
+- The new body is wider, so its middle is up to 24 cm farther away from the wall.
+- Walls threw the player of the source back without a loss (C-042). Here they take a part of the speed at each corner of
+  the round wall, so a way takes 5% longer: 3.9 s instead of 3.7 s in "Anti-Centering". The report says that walls do not
+  throw the player back. In 20 s, the player turns around as often in all five scenarios: 5, 5, 4, 5 and 6 times.
+
 **Back to KovaaKs,** a launch pad becomes a jump pad whose waypoint is the highest point of the way of somebody
 who stands in it. One that does not throw up, or only characters without gravity, is left out. Both installed maps
 with launch pads have such a player.
@@ -2051,12 +2075,11 @@ with launch pads have such a player.
 **How it was checked.** All 59 installed scenarios with zones were converted and read back, and both versions were
 played with the same numbers. Who gets into which zone, and who dies when, is the same, or the report says why not.
 `wide_pads_throw_to_their_point` and five more tests compare the pads to the recorded tables.
+`low_ways_get_a_tunnel` plays a way that is too low in both versions.
 
 **Open.**
 
 - Teleporters with a delay (3 scenarios), and damage that does not kill.
-- "Anti-Centering Trippy": the player's way to the zone is 160 cm high, and the body in Aimbeast is 170 cm high. It
-  is stuck there, and the report says that the player may be stuck.
 - "Vertical Nirvana": its player walks, so nobody knows from where it gets into a zone. Its pads use the speed from
   their middle.
 
@@ -2613,6 +2636,27 @@ holds for two parts of the same track that are more than one gate apart. Whether
 gets there is not checked yet, so such a player keeps the hops. Otherwise hops stand for
 the path if the bot is alone, or it is lost.
 
+**Gates at the bends only.** On a straight way, a gate sends the bot on in the direction that it already has, so it
+changes nothing. So AimPort first tries a track with gates only where the path bends.
+- Points within 2 cm of the straight line between the points that stay are left out (Douglas–Peucker, as on the way back
+  to KovaaKs). Each of the others gets a gate. The first point always stays.
+- Two gates in a row keep the distance above, and no other part of the way comes closer to a gate than the radius of the
+  body, the drift that the check allows and half of the diagonal of the gate. Only gates need that room, so ways may
+  cross each other or lie side by side between them.
+- While a gate does not have that room, one of those is left out: the one without which the track stays closest to the
+  path, but at most 20 cm beside it. The report says how far the track lies beside the path.
+- If gates without room remain, the points get layers in depth as below, but here the ways between the gates count too.
+  The bot of ZigZag Tracking comes back along the same corners, and a gate cannot tell where a bot comes from. So its
+  whole way back lies in one layer, 66 cm nearer, and it only changes the layer on the legs at both ends.
+- A bend may be as sharp as it likes, up to a way straight back, because the gate before it is far away.
+- The path keeps its place and its corners, with fewer launch pads and no layers. The check below still decides whether the
+  bot stays on it.
+- If that does not work for all paths of a scenario, the evenly spread gates and the layers stand for them, as before.
+
+In ZigZag Tracking, the legs lie so close to each other at each corner that evenly spread gates needed four layers there.
+The target stood nearly still in the view while it changed its layer, its corners were cut by up to 80 cm, and it left
+the track after 1.4 s because its farther layers were in the wall behind it.
+
 **Why layers are needed.** A launch pad fires whichever way a body crosses it, so a path that runs back over itself
 cannot have a track as it is: the gates of its way back stand on its way out. The loops of the Flow Fix Osu sliders
 do that. A big body needs gates far apart, and a path that comes back near itself would let it touch the gates of
@@ -2630,8 +2674,21 @@ the drift, 2 × (radius + 10 cm) + 20 cm + 10 cm.
   count. Spawn points of other bots count too, where they are, with their radius added.
 - So the way back of a slider moves away from its way out, a slider that crosses another one moves behind it, and the
   coasts of World Map that come close to each other move apart. Where a track changes its layer, the bot moves a
-  step straight away from the player or towards it between two gates. The last gate leads back to the layer of the
-  first one.
+  step away from the player or towards it between two gates. The last gate leads back to the layer of the first one.
+- **Pace.** The way between two gates takes as long as without layers. So the gate gives more speed where the way got
+  longer, as on the way to another layer, and less where it got shorter, as in a nearer layer. The player sees the bot
+  move as on its path. A track that cuts corners is shorter than its path, so all its ways get as much less speed that
+  a round takes as long as in the original. Before, the target nearly stood still in the view where it
+  changed its layer.
+- **Scenery.** What everybody sees but nothing touches becomes a wall in Aimbeast (C-024). Where a track leads through
+  such a piece, it is left out instead, and the report says so.
+- **Walls.** The body must not touch anything solid on its track. A bot that steers to its waypoints comes back after a
+  touch, but one on a track slides along the wall and misses its next gate. The path of TSK WHAT THE Tracking leads into a
+  letter of its map, so it keeps the hops. ZigZag Tracking has a wall 16 cm behind
+  its target, where the bot was pressed against the wall, missed the next gate and flew away for good. A point far below
+  the eyes also gets lower with each layer, and may end up in the floor. If anything is in the way, the layers go towards the
+  player instead, by the same steps, and the bot looks a little larger there. A layer never lies nearer than half of the
+  distance to the player. If that is blocked too, the path keeps the hops.
 - At most 4 layers. A track that needs more keeps the hops. The report says how much farther the farthest part lies.
   The Flow Fix Osu sliders are balls 3 m wide, so a layer is 3.4 m deep there, and their courses would need 8 layers,
   which makes the farthest sliders look about a quarter smaller. They keep their fallback.
@@ -2651,10 +2708,15 @@ so the search never makes a track worse.
 (C-041), which is its own choice. A track of World Map with pads every 40 cm needs about 2,700 of them in its middle row.
 Every pad throws whoever touches it, which the rule above keeps away from the track.
 
-**Counts.** 7 scenarios get tracks: World Map with 619 launch pads along the curves of its round (C-051), of which the
-farthest lie 360 cm farther away,
-TSK 8 Tracking, TSK WHAT THE Tracking, and four TSK Box Tracking scenarios. One more keeps the hops. The Flow Fix Osu
-scenarios need more layers and keep their fallback.
+**Counts.** 3 scenarios get tracks: World Map with 619 launch pads along the curves of its round (C-051), of which the
+farthest lie 360 cm farther away, ZigZag Tracking with 31 and TSK 8 Tracking with 28. TSK WHAT THE Tracking and four TSK Box
+Tracking scenarios keep the hops, because their paths touch a wall. The Flow Fix Osu scenarios need more layers and keep
+their fallback.
+
+**In the view of the player,** over 40 s at 60 frames a second, the target of all these is mostly within 0.2° to 1° of the
+nearest point of its original way. Before 2026-12-24, it left its track in six of them and ended up 20° to 120° away,
+because nothing looked for walls. At 60 frames a second, late turns let it fall behind by up to 1 s in a run, and at more
+frames by less.
 
 **Back to KovaaKs [later].** A floating bot without its own movement that touches a chain of invisible launch pads is
 read back as a path along the middles of the pads, and the KovaaKs writer writes it as waypoints (C-051).

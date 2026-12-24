@@ -106,7 +106,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `DamageReactionChangesDirection` | Event for a hit that changes the direction | Close | Close | Hits turn the bot around equally often, but at random and without a delay. (305, with other reactions to hits) |
 | `TargetStrafeOverride`, going back to the spawn point at the sight of the player | – | Left out | – | No setting: the bot keeps its own strafes instead of following those of the player (21), and does not go back (3). |
 | Path between two waypoints | – | Close | – | A movement to and fro. (14) |
-| Round path of three or more waypoints | `SpawnInOrderID?`, hops along spawn points | Searched | Close | Invisible launch pads carry the bot along its path (7). If it drifts off in bends, a search looks for how early and how far inward they push. One path becomes hops from point to point (1). |
+| Round path of three or more waypoints | `SpawnInOrderID?`, hops along spawn points | Searched | Close | Invisible launch pads at the bends carry the bot along its path (3). If it drifts off in bends, a search looks for how early and how far inward they push. A path that touches a wall becomes hops from point to point (5). |
 | Paths that take turns or do not come back, waits at waypoints | – | Left out | – | No setting. (4 with such paths, 4 maps with waits) |
 | Recorded movement, `PlaybackProfile` | Recorded movement | Left out | Close | Not built for Aimbeast (9). In KovaaKs, a random movement with similar times takes its place. |
 | Bots that shoot at the player | `CanShoot?` | Close | Left out | The bot shoots at once, and hits always or with a guessed chance of 35% (3). Shots at other bots are left out (16). The way back is not built. |

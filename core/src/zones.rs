@@ -18,7 +18,7 @@ use crate::heights::dice::Dice;
 use crate::model::Sourced;
 use crate::model::map::{Area, Effect, Harm, Map, Obstacles, Outline, Passage, Spawn, Walkable};
 use crate::model::profiles::{Bot, Character, Pattern, Range};
-use crate::model::space::Point;
+use crate::model::space::{Point, bounds};
 use crate::walking::{
     Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, dot, facing, moved,
 };
@@ -55,6 +55,8 @@ pub struct Fate {
     pub is_hurt: bool,
     /// How far it got below where it started.
     pub drop: f64,
+    /// The lowest and the highest corner of the box around all places where the middle of its body was.
+    pub way: Option<[Point; 2]>,
 }
 
 /// What a zone does to a character that it throws.
@@ -103,6 +105,12 @@ impl Fate {
         obstacles: &Obstacles,
     ) -> Option<Self> {
         Traveler::of_player(character, spawn, map, obstacles).play()
+    }
+
+    /// Counts a place where the middle of its body is.
+    fn visit(&mut self, place: Point) {
+        let [low, high] = self.way.unwrap_or([place; 2]);
+        self.way = Some(bounds(&[low, high, place]).into());
     }
 
     /// Returns for how long it lives if zones kill it in at least half of the runs. A run in which it
@@ -331,11 +339,13 @@ impl<'a> Run<'a> {
 
     /// Plays it, and returns when the character died.
     fn play(&mut self, fate: &mut Fate) -> Option<f64> {
+        self.settle();
         let frames = (LONGEST / FRAME) as usize;
         let start = self.base;
         (0..frames).map(|frame| frame as f64 * FRAME).find(|now| {
             self.look();
             fate.drop = fate.drop.max(start - self.middle().z);
+            fate.visit(self.middle());
             let is_dead = self.suffer(*now, fate);
             self.decide(*now);
             self.step(*now);
@@ -347,6 +357,21 @@ impl<'a> Run<'a> {
     fn middle(&self) -> Point {
         let [x, y] = self.body.place;
         Point::new(x, y, self.base + self.climb.height)
+    }
+
+    /// Lifts it out of a floor, or lowers it out of a ceiling, if it appears partly in one.
+    fn settle(&mut self) {
+        let Traveler {
+            character,
+            obstacles,
+            ..
+        } = self.traveler;
+        self.base = above_floor(character, self.middle(), obstacles).z - self.climb.height;
+        self.look();
+        let [low, high] = self.heights;
+        self.base += self.climb.height.clamp(low, high) - self.climb.height;
+        self.looked = None;
+        self.center = None;
     }
 
     /// Looks for the floor, the ceiling and the walls if it has moved far enough.

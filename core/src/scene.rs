@@ -11,18 +11,21 @@ use crate::model::map::{Effect, GRAVITY, Map, Obstacles, Spawn, Surface};
 use crate::model::profiles::{Bot, Gun, Pattern, Player, Shape};
 use crate::model::space::{Point, hull};
 use crate::model::{BotKind, Bots, Order, Scenario};
-use crate::session::{self, Talk};
+use crate::session::{self, Fire, Talk};
 use crate::walls::Rule;
 use crate::zones::above_floor;
 use crate::zones::actor::{Actor, Manner, Manners, Role};
 use crate::zones::crowd::Blocker;
-use crate::zones::hero::Stand;
+use crate::zones::hero::{Hero, Keys, Stand};
 
 /// Real seconds after which a bot that waits for the first hit gets it if nobody plays.
 const WAKE: f64 = 1.0;
 
 /// Number of frames from one moment that is written down to the next.
 const EVERY: usize = 2;
+
+/// Shortest way in centimetres, to the side or up, that counts as a movement of the player.
+const MOVED: f64 = 1.0;
 
 /// Number of places that are tried for a bot until one is free.
 const TRIES: u64 = 30;
@@ -82,6 +85,8 @@ pub struct Scene {
     /// number of its kind, or -1 while there is none, its middle, and how wide and how high it is, as multiples
     /// of what its kind is.
     pub tracks: Vec<Vec<f32>>,
+    /// The eyes of the player, three numbers for each moment, if the scenario moves a player who touches no key.
+    pub player: Vec<f32>,
 }
 
 /// Something in the map.
@@ -167,19 +172,20 @@ pub(crate) async fn perform<R: Rule>(
     let roles = bots.kinds.iter();
     let roles = roles.map(|kind| Role::new(kind, &bots.kinds, map, &obstacles));
     let roles: Vec<_> = roles.collect();
-    let tracks = match show {
+    let spawn = first_spawn(scenario, map, &obstacles);
+    let stand = player.zip(spawn.as_ref());
+    let stand = stand.map(|(player, spawn)| Stand::new(&player.character, spawn, map, &obstacles));
+    let screens = map.screens();
+    let (tracks, player_track) = match show {
         Show::Watch(wish) => {
             let stage = Stage::new(bots, &roles, &manner, wish.seed, wish.life.is_none());
-            watch(stage, &wish, speed)
+            let guest = stand.as_ref().map(|stand| Guest::new(stand, spawn));
+            watch(stage, guest, &screens, &wish, speed)
         }
         Show::Play { seed, talk } => {
             let stage = Stage::new(bots, &roles, &manner, seed, true);
-            let spawn = first_spawn(scenario, map, &obstacles);
-            let stand = player.zip(spawn.as_ref());
-            let stand =
-                stand.map(|(player, spawn)| Stand::new(&player.character, spawn, map, &obstacles));
-            session::host(stage, stand.as_ref(), &map.screens(), speed, talk).await;
-            Vec::new()
+            session::host(stage, stand.as_ref(), &screens, speed, talk).await;
+            Default::default()
         }
     };
     let [eyes, ahead] = view(scenario, map, &obstacles);
@@ -195,6 +201,7 @@ pub(crate) async fn perform<R: Rule>(
         kill_limit: scenario.kill_limit.value,
         rate: speed / (EVERY as f64 * FRAME),
         tracks,
+        player: player_track,
     }
 }
 
@@ -494,6 +501,12 @@ impl<'a, R: Rule> Stage<'a, R> {
         })
     }
 
+    /// Tells all bots where the middle of the player is.
+    pub fn face(&mut self, player: Point) {
+        let bots = self.slots.iter_mut().filter_map(|slot| slot.bot.as_mut());
+        bots.for_each(|bot| bot.actor.face(player));
+    }
+
     /// Lets all bots live for a frame. They may die after a time.
     pub fn step(&mut self, now: f64, life: Option<f64>) {
         for index in 0..self.slots.len() {
@@ -569,9 +582,72 @@ fn is_free<R: Rule>(bot: &Bot, actor: &Actor<R>, slots: &[Slot<R>]) -> bool {
     others.all(|other| is_outside(other.actor.middle() - place))
 }
 
-/// Plays all bots for some real seconds, and returns where they are. Those that wait for the first hit get one.
-fn watch<R: Rule>(mut stage: Stage<R>, wish: &Wish, speed: f64) -> Vec<Vec<f32>> {
+/// A player who touches no key, and only moves if the scenario does that.
+struct Guest<'a> {
+    /// The player.
+    hero: Hero<'a>,
+    /// Where the player looks, as an angle to the right of the x axis.
+    yaw: f64,
+    /// The eyes, three numbers for each moment.
+    track: Vec<f32>,
+    /// Whether the player has moved to the side or up.
+    is_moved: bool,
+}
+
+impl<'a> Guest<'a> {
+    /// Returns a player at the start, who looks as the spawn point does.
+    fn new(stand: &'a Stand<'a>, spawn: Option<Spawn>) -> Self {
+        let ahead = spawn.unwrap_or_default().rotation;
+        let ahead = ahead.apply(Point::new(1.0, 0.0, 0.0));
+        Self {
+            hero: Hero::new(stand),
+            yaw: ahead.y.atan2(ahead.x),
+            track: Vec::new(),
+            is_moved: false,
+        }
+    }
+
+    /// Writes down where the eyes are.
+    fn note(&mut self) {
+        self.track.extend(numbers(self.hero.eyes()));
+    }
+
+    /// Lives for a frame, with the shots of the bots, and shows itself to them.
+    fn step<R: Rule>(&mut self, stage: &mut Stage<R>, fire: &mut Fire, now: f64) {
+        let before = self.hero.middle();
+        let keys = Keys {
+            yaw: self.yaw,
+            ..Keys::default()
+        };
+        self.hero.step(keys, now);
+        fire.step(stage, &mut self.hero, now);
+        let place = self.hero.middle();
+        let way = place - before;
+        self.is_moved |= way.x.hypot(way.y).max(way.z) > MOVED * FRAME;
+        stage.face(place);
+    }
+
+    /// Returns where the eyes were, if the player has moved.
+    fn finish(self) -> Vec<f32> {
+        if self.is_moved {
+            self.track
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+/// Plays all bots for some real seconds, and returns where they are, and where the eyes of a player are who moves.
+/// Bots that wait for the first hit get one.
+fn watch<R: Rule>(
+    mut stage: Stage<R>,
+    mut guest: Option<Guest>,
+    screens: &Obstacles,
+    wish: &Wish,
+    speed: f64,
+) -> (Vec<Vec<f32>>, Vec<f32>) {
     let mut tracks = vec![Vec::new(); stage.slots.len()];
+    let mut fire = Fire::new(screens, stage.slots.len());
     let life = wish.life.map(|life| life * speed);
     for frame in 0..(wish.time * speed / FRAME).round() as usize {
         let now = frame as f64 * FRAME;
@@ -585,11 +661,15 @@ fn watch<R: Rule>(mut stage: Stage<R>, wish: &Wish, speed: f64) -> Vec<Vec<f32>>
                 track.extend(numbers(middle));
                 track.extend(size.map(|part| part as f32));
             }
+            guest.iter_mut().for_each(Guest::note);
         }
         stage.wake(now, WAKE * speed);
+        if let Some(guest) = &mut guest {
+            guest.step(&mut stage, &mut fire, now);
+        }
         stage.step(now, life);
     }
-    tracks
+    (tracks, guest.map(Guest::finish).unwrap_or_default())
 }
 
 /// Tests for the player of scenarios.
@@ -597,6 +677,7 @@ fn watch<R: Rule>(mut stage: Stage<R>, wish: &Wish, speed: f64) -> Vec<Vec<f32>>
 mod tests {
     use super::*;
     use crate::model::Sourced;
+    use crate::model::map::Launch;
     use crate::model::profiles::Range;
     use crate::walls::Turning;
 
@@ -760,6 +841,38 @@ mod tests {
             };
             let least = far(0, 1).min(far(0, 2)).min(far(1, 2));
             assert_eq!(least > 98.0, blocks, "{places:?}");
+        }
+    }
+
+    /// A launch pad moves a player who touches no key, and nobody else moves without one.
+    #[test]
+    fn scenarios_move_the_player() {
+        let launch = Effect::Launch(Launch {
+            way: Point::new(0.0, 1.0, 0.0),
+            speed: Range::new(300.0, 300.0),
+        });
+        for zones in [&[][..], &[(Point::new(3000.0, 0.0, 50.0), launch)]] {
+            let mut scenario = scenario(1, &["Bot"], Order::Fixed);
+            let map = scenario.geometry.as_mut().expect("there is a map");
+            map.value.zones = crate::zones::tests::map(zones).zones;
+            let mut character = runner().character;
+            character.movement.speed = 0.0;
+            character.movement.friction = 0.0;
+            character.movement.gravity = 1.0;
+            scenario.player = Some(Sourced::unsourced(Player {
+                character,
+                weapons: Vec::new(),
+                clear_view: None,
+            }));
+            let scene = watch(&scenario, 2.0, None);
+            assert_eq!(scene.player.is_empty(), zones.is_empty());
+            if let [.., x, y, _] = scene.player[..] {
+                assert_eq!(scene.player.len(), scene.tracks[0].len() / NUMBERS * 3);
+                assert!(
+                    (x - 3000.0).abs() < 1.0 && (550.0..650.0).contains(&y),
+                    "{x} {y}"
+                );
+            }
         }
     }
 

@@ -94,6 +94,7 @@ const SIZE: Kind = Kind {
         "a path through all of them",
         "starts at the first waypoint",
         "farther from the player",
+        "nearer to the player",
     ],
 };
 
@@ -107,6 +108,7 @@ const DISTANCE: Kind = Kind {
         "a path through all of them",
         "starts at the first waypoint",
         "farther from the player",
+        "nearer to the player",
     ],
 };
 

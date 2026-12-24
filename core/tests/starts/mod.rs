@@ -141,9 +141,14 @@ impl Placed<'_> {
         ways.next()
     }
 
-    /// Returns where the eyes are when the player appears.
+    /// Returns where the eyes are when the player appears. The game pushes a body out of the ground at
+    /// once.
     fn first_eyes(&self) -> Point {
-        self.spawn.position + Point::new(0.0, 0.0, self.player.eye_height)
+        let eyes = self.spawn.position + Point::new(0.0, 0.0, self.player.eye_height);
+        Point {
+            z: eyes.z.max(self.start().eyes),
+            ..eyes
+        }
     }
 
     /// Returns where the eyes are once the player no longer falls.

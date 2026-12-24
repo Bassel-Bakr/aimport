@@ -18,7 +18,7 @@ use crate::model::profiles::Player;
 use crate::model::space::{Point, Rotation};
 use crate::model::{BotKind, Scenario, Sourced};
 use crate::report::Report;
-use blocks::{Block, INVISIBLE, build, cut, tip};
+use blocks::{Block, INVISIBLE, build, tip};
 use scenery::{Changes, settle};
 use spawns::{Points, is_free, place_bots, place_player};
 use zones::{Things, Visitor};
@@ -150,7 +150,7 @@ pub(super) fn write(
     let obstacles = obstacles(&map, &invisible);
     let start = place_player(player, &map, &obstacles, &mut reasons);
     if let Some(hole) = &start.hole {
-        invisible = invisible.iter().flat_map(|it| cut(it, hole)).collect();
+        invisible = hole.cut(&invisible);
     }
     invisible.extend(start.ground);
     let fates = bots

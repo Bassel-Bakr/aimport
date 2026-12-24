@@ -49,7 +49,21 @@ pub static TO_AIMBEAST: Limits = Limits {
             cause: "the replay takes a path along straight legs between its waypoints, but a bot cuts the \
                     corners within its reach (C-051)",
             findings: &[PLACES],
-            scenarios: &["TSK WHAT THE Tracking"],
+            scenarios: &[
+                "TSK - Box Tracking",
+                "TSK - Box Tracking Close",
+                "TSK - Box Tracking Small",
+                "TSK WHAT THE Tracking",
+            ],
+        },
+        Known {
+            cause: "a player in a tunnel starts beside the walls and not in them, because the body is wider (C-041)",
+            findings: &[STARTS],
+            scenarios: &[
+                "Anti-Centering",
+                "Anti-Centering Easy",
+                "Anti-Centering Trippy",
+            ],
         },
         Known {
             cause: "a player who only glides starts in the ring, where launch pads keep the speed, and not \

@@ -382,6 +382,54 @@ fn needless_corner(corners: &[Point], normal: Point) -> Option<usize> {
     })
 }
 
+/// Returns the points of a closed path that it needs: the first one, and those where it bends. A point that lies within
+/// a tolerance of the straight line between points that stay is left out (Douglas–Peucker).
+pub fn thin(points: &[Point], tolerance: f64) -> Vec<Point> {
+    let found = bends(points, tolerance).into_iter();
+    found.map(|index| points[index]).collect()
+}
+
+/// Returns the numbers of the points that [`thin`] keeps.
+pub fn bends(points: &[Point], tolerance: f64) -> Vec<usize> {
+    let Some(&first) = points.first() else {
+        return Vec::new();
+    };
+    let mut closed = points.to_vec();
+    closed.push(first);
+    let last = closed.len() - 1;
+    let mut kept = vec![false; closed.len()];
+    kept[0] = true;
+    kept[last] = true;
+    keep_bends(&closed, tolerance, 0, last, &mut kept);
+    (0..last).filter(|&index| kept[index]).collect()
+}
+
+/// Marks the points between two kept ones that stay.
+fn keep_bends(points: &[Point], tolerance: f64, first: usize, last: usize, kept: &mut [bool]) {
+    let between = (first + 1..last)
+        .map(|index| (index, off_line(points[index], points[first], points[last])));
+    let Some((farthest, distance)) = between.max_by(|one, other| one.1.total_cmp(&other.1)) else {
+        return;
+    };
+    if distance > tolerance {
+        kept[farthest] = true;
+        keep_bends(points, tolerance, first, farthest, kept);
+        keep_bends(points, tolerance, farthest, last, kept);
+    }
+}
+
+/// Returns the distance of a point from the stretch between two others.
+pub fn off_line(point: Point, start: Point, end: Point) -> f64 {
+    let way = end - start;
+    let length = way.dot(way);
+    let share = if length > 0.0 {
+        ((point - start).dot(way) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (point - (start + way * share)).length()
+}
+
 /// Tests for turns and convex bodies.
 #[cfg(test)]
 mod tests {

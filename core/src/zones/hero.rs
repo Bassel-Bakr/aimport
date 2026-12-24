@@ -34,6 +34,13 @@ impl<'a> Stand<'a> {
     ) -> Self {
         Self(Traveler::of_player(character, spawn, map, obstacles))
     }
+
+    /// Begins a life.
+    fn life(&'a self) -> Run<'a> {
+        let mut run = Run::new(&self.0, 0);
+        run.settle();
+        run
+    }
 }
 
 /// A player.
@@ -53,7 +60,7 @@ impl<'a> Hero<'a> {
     pub fn new(stand: &'a Stand<'a>) -> Self {
         Self {
             stand,
-            run: Run::new(&stand.0, 0),
+            run: stand.life(),
             born: 0.0,
             deaths: 0,
         }
@@ -113,7 +120,7 @@ impl<'a> Hero<'a> {
         if is_dead || run.climb.height < -DEEPEST {
             self.deaths += 1;
             self.born = now + FRAME;
-            self.run = Run::new(&stand.0, 0);
+            self.run = stand.life();
             return;
         }
         run.climb.hold(movement, keys.jumps, age);
@@ -176,6 +183,17 @@ mod tests {
         };
         walk(&map(&[]), jumps, 0.4, |hero| {
             assert!(hero.middle().z > 100.0, "{:?}", hero.middle());
+        });
+    }
+
+    /// A floor lifts players who begin with their feet in it, and does not push them out of its side.
+    #[test]
+    fn floors_lift_players() {
+        let mut map = map(&[]);
+        map.player_spawns[0].position.z = 30.0;
+        walk(&map, Keys::default(), 1.0, |hero| {
+            let way = hero.middle() - Point::new(3000.0, 0.0, 50.0);
+            assert!(way.length() < 0.1, "{way:?}");
         });
     }
 

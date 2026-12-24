@@ -1,12 +1,13 @@
 //! Compares launch pads and teleporters of maps with what the game does.
 
 use super::*;
-use crate::games::aimbeast::map::{HALF_PLAYER, read, samples};
+use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER, read, samples};
 use crate::games::aimbeast::schema::MAP;
 use crate::heights::pushed::samples::sphere;
 use crate::model::map::{
     Area, Effect, Harm, Map, Passage, Shape, Solid, Spawn, SpawnGroup, Surface, Zone,
 };
+use crate::model::profiles::Character;
 use crate::model::space::{Point, Rotation};
 use crate::zones::Fate;
 
@@ -169,6 +170,78 @@ fn players_are_thrown_as_before() {
         "{after:?} {before:?}"
     );
     assert!(before.z > 1000.0, "{before:?}");
+}
+
+/// Builds a room in which two jump pads throw a player without keys back and forth along an invisible wall, between
+/// an invisible floor and an invisible ceiling. The body of the source fits between these, but no other one.
+fn low_room() -> Scenario {
+    let size = Point::new(100.0, 400.0, 100.0);
+    let pads = [-1.0, 1.0].map(|side| {
+        let peak = Point::new(-15000.0 * side, 2000.0, 2000.0);
+        zone(
+            Point::new(1000.0 * side, 0.0, 450.0),
+            size,
+            Effect::Throw(peak),
+        )
+    });
+    let [first, second] = pads;
+    let mut model = room(first, Point::new(-1000.0, 0.0, 420.0), far_away());
+    let map = &mut model.geometry.as_mut().expect("it is there").value;
+    map.zones.push(second);
+    let clip = |middle: Point, size: Point| Solid {
+        position: middle,
+        size,
+        surface: Surface::CharacterClip,
+        ..map.solids[0].clone()
+    };
+    let slab = Point::new(6000.0, 4000.0, 150.0);
+    let walls = [
+        clip(Point::new(0.0, 0.0, 325.0), slab),
+        clip(Point::new(0.0, 0.0, 635.0), slab),
+        clip(
+            Point::new(0.0, 100.0, 500.0),
+            Point::new(6000.0, 100.0, 300.0),
+        ),
+    ];
+    map.solids.extend(walls);
+    let character = &mut model.player.as_mut().expect("it is there").value.character;
+    character.hitbox.height = 60.0;
+    character.hitbox.radius = 2.0;
+    character.eye_height = 40.0;
+    character.movement.gravity = 0.025;
+    model
+}
+
+/// A player whom jump pads throw back and forth in a way that is too low for the new body gets a tunnel. So the player
+/// turns around as often, and the eyes get as low and as high within the gap of 2 cm around each body.
+#[test]
+fn low_ways_get_a_tunnel() {
+    let model = low_room();
+    let map = &model.geometry.as_ref().expect("it is there").value;
+    let player = model.player.as_ref().expect("it is there");
+    let mut character = player.value.character.clone();
+    let play = |character: &Character, map: &Map| {
+        let spawn = &map.player_spawns[0];
+        let fate = Fate::of_player(character, spawn, map, &map.obstacles());
+        let fate = fate.expect("there are zones");
+        let floor = map.solids[0].position.z - character.eye_height;
+        let heights = fate.way.expect("it is somewhere").map(|end| end.z - floor);
+        (fate.throws.len() as f64, heights)
+    };
+    let (count, heights) = play(&character, map);
+    let (new, _) = converted(&model);
+    character.hitbox.height = 2.0 * HALF_PLAYER;
+    character.hitbox.radius = characters::PLAYER_RADIUS;
+    character.eye_height = EYE_HEIGHT;
+    let (new_count, new_heights) = play(&character, &new);
+    assert!(count > 500.0, "{count}");
+    assert!(
+        (new_count / count - 1.0).abs() < 0.05,
+        "{new_count} {count}"
+    );
+    let mut pairs = heights.iter().zip(new_heights);
+    let is_same = pairs.all(|(old, new)| (old - new).abs() < 2.01);
+    assert!(is_same, "{new_heights:?} {heights:?}");
 }
 
 /// A wide jump pad throws to its point from everywhere. Many launch pads do about the same, and no bot
