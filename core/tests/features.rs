@@ -99,14 +99,12 @@ fn check(trainer: &str) {
 
 /// The features of KovaaKs stay apart.
 #[test]
-#[ignore = "the features are still being taken apart"]
 fn features_of_kovaaks_stay_apart() {
     check("kovaaks");
 }
 
 /// The features of Aimbeast stay apart.
 #[test]
-#[ignore = "the features are still being taken apart"]
 fn features_of_aimbeast_stay_apart() {
     check("aimbeast");
 }
