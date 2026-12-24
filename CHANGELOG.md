@@ -13,6 +13,8 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 - Bots that follow a path need far fewer launch pads in Aimbeast, and cut fewer corners: 31 pads instead of 198 in ZigZag
   Tracking. Where a part of the path has to lie nearer or farther away, the target still moves as fast in your view.
+- The help explains 716 settings of both games instead of 254, with new groups for the aim profiles and abilities of KovaaKs
+  and the maps of Aimbeast. So the report can also say what many more settings do.
 - The texts of the help use the whole width of the page.
 
 ### Fixed
