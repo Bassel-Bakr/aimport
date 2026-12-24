@@ -3,8 +3,8 @@
 use crate::common::bodies::{HALF_PLAYER, PLAYER_RADIUS};
 use crate::zone::parts::{divided, nearest};
 use crate::zone::things::{PAD, Pad};
-use contracts::model::map::{Passage, Zone, reach};
-use contracts::model::profiles::Character;
+use contracts::scenario::map::{Passage, Zone, reach};
+use contracts::scenario::profiles::Character;
 use geometry::space::Point;
 use simulation::zones::{Fate, Thrown};
 

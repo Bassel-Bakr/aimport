@@ -9,8 +9,8 @@ use crate::common::ability::{hurts, is_along, is_used, step};
 use crate::common::charges::Charges;
 use crate::common::explosion::{damage, own_damage};
 use crate::common::fuse::AT_ONCE;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Approach, Character, Leg};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Approach, Character, Leg};
 use support::settings::Settings;
 
 /// Time in seconds after which a bot counts as one that never kills itself.

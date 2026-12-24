@@ -4,8 +4,8 @@ use crate::common::places;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::spawn::write::MARKER;
-use contracts::model::map::Spawn;
-use contracts::model::profiles::Range;
+use contracts::scenario::map::Spawn;
+use contracts::scenario::profiles::Range;
 use geometry::mesh::Placement;
 use support::settings::Settings;
 

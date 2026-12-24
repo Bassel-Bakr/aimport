@@ -2,8 +2,8 @@
 
 use crate::common::events::write::NewEvent;
 use crate::file::files::Profile;
-use contracts::model::Sourced;
-use contracts::model::profiles::Range;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Range;
 
 /// Most events that a bot has.
 const MOST: usize = 5;

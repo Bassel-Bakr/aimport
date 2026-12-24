@@ -4,7 +4,7 @@ use super::samples::{JUMPS, gain, play_frames, pushed, sphere, sphere_with};
 use super::{Key, Pushed};
 use crate::heights::dice::Dice;
 use crate::heights::look::assert_alike;
-use contracts::model::profiles::{Bot, Held, Jumps, Range};
+use contracts::scenario::profiles::{Bot, Held, Jumps, Range};
 
 /// Lets a bot use its key for a time, and returns how often it pressed it and how long it held it
 /// in each second.

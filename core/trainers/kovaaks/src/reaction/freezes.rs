@@ -7,8 +7,8 @@ use crate::common::tries::{Timing, Tries};
 use crate::file::sections::{Sections, show};
 use crate::file::templates::DASH;
 use crate::file::text::format_number;
-use contracts::model::profiles::{Bot, Freeze};
 use contracts::report::Report;
+use contracts::scenario::profiles::{Bot, Freeze};
 
 /// Reason for stops of random length.
 const SAME_TIME: &str = "its stops all last as long as their mean";

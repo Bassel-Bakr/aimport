@@ -4,10 +4,10 @@ use std::collections::HashSet;
 use std::hash::Hash;
 use std::{fmt, mem};
 
-use crate::model::Sourced;
+use crate::scenario::Sourced;
 
 /// Reason for a setting that the writer did not report, because its game has
-/// nothing for this part of the model.
+/// nothing for this part of the neutral scenario.
 pub const UNHANDLED: &str = "AimPort does not convert this setting to the new file's game yet";
 
 /// Reason for a scenario in which nothing gives points anymore.
@@ -20,7 +20,7 @@ pub struct Report {
     pub entries: Vec<Entry>,
     /// How many settings are at their defaults.
     pub defaults: usize,
-    /// Sources that are in the model and that no entry may have yet.
+    /// Sources that are in the neutral scenario and that no entry may have yet.
     expected: Vec<String>,
 }
 
@@ -52,7 +52,7 @@ impl Report {
         }
     }
 
-    /// Notes sources that are in the model, so the writer must report them.
+    /// Notes sources that are in the neutral scenario, so the writer must report them.
     pub fn expect(&mut self, sources: Vec<String>) {
         self.expected.extend(sources);
     }

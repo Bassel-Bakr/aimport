@@ -10,8 +10,8 @@ use crate::common::ability::{ROUNDING, hurts, is_limited, is_used, pause, step, 
 use crate::common::charges::Charges;
 use crate::common::explosion::{ROOM, damage, own_damage};
 use crate::common::fuse::{AT_ONCE, Fuse};
-use contracts::model::Sourced;
-use contracts::model::profiles::Character;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Character;
 use support::settings::Settings;
 
 /// Time in seconds for which a use pulls the trigger.

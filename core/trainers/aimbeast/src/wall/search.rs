@@ -8,7 +8,7 @@ use std::{fmt, iter, ops, ptr};
 use crate::common::profiles::PROFILES;
 use crate::common::steering::Steering;
 use crate::wall::looking::Looking;
-use contracts::model::profiles::{Bot, Movement, Swing};
+use contracts::scenario::profiles::{Bot, Movement, Swing};
 use physics::distances::crossing::Sweep;
 use physics::heights::memory::Memory;
 use physics::walls::{Course, Walker};

@@ -3,7 +3,7 @@
 use crate::path::gates::spacing;
 use crate::path::track::Track;
 use crate::path::ways::even_points;
-use contracts::model::map::Path;
+use contracts::scenario::map::Path;
 use geometry::space::Point;
 
 /// Returns a track along points around a path for a body of a radius and a speed.

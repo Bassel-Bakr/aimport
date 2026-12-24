@@ -4,7 +4,7 @@ use crate::file::format::Value;
 use crate::file::parts::number;
 use crate::file::schema::BOT;
 use crate::recorded::{Records, both, moving, read_bot};
-use contracts::model::profiles::Change;
+use contracts::scenario::profiles::Change;
 use support::recorded::{Finding, Table, compare, compare_equal};
 
 /// A hit makes a bot turn around if an event says so, unless the bot keeps its way in the air. The

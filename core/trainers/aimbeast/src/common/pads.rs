@@ -2,7 +2,7 @@
 
 use geometry::space::{Point, Rotation};
 
-/// A launch pad of a track, in the coordinates of the model: a gate across the way to a point, which sends
+/// A launch pad of a track, in the coordinates of the neutral scenario: a gate across the way to a point, which sends
 /// the bot on to the next one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct TrackPad {

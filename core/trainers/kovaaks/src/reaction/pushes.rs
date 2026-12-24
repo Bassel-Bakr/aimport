@@ -4,7 +4,7 @@ use crate::common::ability::{ROUNDING, SHORTEST_TRY, tries_after};
 use crate::file::kinds::MELEE;
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
-use contracts::model::profiles::{Push, Range};
+use contracts::scenario::profiles::{Push, Range};
 use support::settings::Settings;
 
 /// Reads the melee abilities of a bot with this character that push others.

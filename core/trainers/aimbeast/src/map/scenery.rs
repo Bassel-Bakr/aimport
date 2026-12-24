@@ -10,7 +10,7 @@
 mod tests;
 
 use crate::common::bodies::EYE_HEIGHT;
-use contracts::model::map::Map;
+use contracts::scenario::map::Map;
 use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;

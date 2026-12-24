@@ -4,9 +4,9 @@
 #[cfg(test)]
 mod tests;
 
-use contracts::model::Scenario;
-use contracts::model::map::{Effect, Launch, Map, Spawn, Zone};
-use contracts::model::profiles::{Bot, Character, Movement, Range};
+use contracts::scenario::Scenario;
+use contracts::scenario::map::{Effect, Launch, Map, Spawn, Zone};
+use contracts::scenario::profiles::{Bot, Character, Movement, Range};
 use geometry::space::{Point, Rotation};
 use physics::distances::FRAME;
 use physics::obstacles::{Obstacles, Outline};

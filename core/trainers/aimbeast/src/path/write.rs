@@ -10,9 +10,9 @@ use crate::path::gates::{reach, spacing};
 use crate::path::layers::layer;
 use crate::path::track::{Track, are_apart, are_pairs_apart};
 use crate::path::ways::{STRAIGHT, bent, blunt, even_points};
-use contracts::model::map::{Area, Path};
-use contracts::model::{Scenario as Model, Sourced};
 use contracts::report::Report;
+use contracts::scenario::map::{Area, Path};
+use contracts::scenario::{Scenario, Sourced};
 use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
@@ -42,23 +42,23 @@ const FEW_FRAMES: &str = "below 60 frames a second, it may leave its track";
 
 /// Returns the scenario in which every bot that follows a path does so along a track of launch pads,
 /// and the pads, if all paths can have one. Reports each path then.
-pub(crate) fn lay(model: &Model, report: &mut Report) -> Option<(Model, Vec<TrackPad>)> {
-    let map = &model.geometry.as_ref()?.value;
+pub(crate) fn lay(scenario: &Scenario, report: &mut Report) -> Option<(Scenario, Vec<TrackPad>)> {
+    let map = &scenario.geometry.as_ref()?.value;
     let paths = Vec::from_iter(
         map.spawn_groups
             .iter()
             .enumerate()
             .filter_map(|(index, group)| Some((index, group.path.as_ref()?))),
     );
-    let eyes = player_eyes(model)?;
+    let eyes = player_eyes(scenario)?;
     if paths.is_empty() {
         return None;
     }
     let ways = Vec::from_iter(paths.iter().map(|(index, path)| (*index, &path.value)));
     let walls = Obstacles::of(map);
-    let (tracks, deeper) =
-        at_bends(model, &ways, eyes, &walls).or_else(|| in_layers(model, &ways, eyes, &walls))?;
-    let mut new = model.clone();
+    let (tracks, deeper) = at_bends(scenario, &ways, eyes, &walls)
+        .or_else(|| in_layers(scenario, &ways, eyes, &walls))?;
+    let mut new = scenario.clone();
     let is_open = clear_way(&mut new, &tracks);
     for (((index, path), track), deeper) in paths.iter().zip(&tracks).zip(deeper) {
         follow(&mut new, *index, track);
@@ -73,14 +73,14 @@ pub(crate) fn lay(model: &Model, report: &mut Report) -> Option<(Model, Vec<Trac
 /// Returns tracks with gates only where the paths of spawn groups bend, in layers seen from the eyes of the player if
 /// they need any, and how much deeper each one gets, if the bots stay on them.
 fn at_bends(
-    model: &Model,
+    scenario: &Scenario,
     paths: &[(usize, &Path)],
     eyes: Point,
     walls: &Obstacles,
 ) -> Option<(Vec<Track>, Vec<f64>)> {
     let tracks = paths
         .iter()
-        .map(|(index, path)| bent(path, body(model, *index, path)?));
+        .map(|(index, path)| bent(path, body(scenario, *index, path)?));
     let mut tracks = tracks.collect::<Option<Vec<_>>>()?;
     let have_room = |tracks: &[Track]| {
         tracks.iter().all(|track| track.blocked().is_empty()) && are_pairs_apart(tracks)
@@ -89,43 +89,43 @@ fn at_bends(
     let deeper = if is_open {
         vec![0.0; tracks.len()]
     } else {
-        let others = obstacles(model);
+        let others = obstacles(scenario);
         layer(&mut tracks, eyes, &others, walls, true)?
     };
-    let is_clear = have_room(&tracks) && others_stay_away(model, &tracks);
-    (is_clear && are_held(model, &mut tracks)).then_some((tracks, deeper))
+    let is_clear = have_room(&tracks) && others_stay_away(scenario, &tracks);
+    (is_clear && are_held(scenario, &mut tracks)).then_some((tracks, deeper))
 }
 
 /// Returns tracks with gates spread evenly along the paths of spawn groups, in layers seen from the eyes of the player,
 /// and how much deeper each one gets, if the bots stay on them.
 fn in_layers(
-    model: &Model,
+    scenario: &Scenario,
     paths: &[(usize, &Path)],
     eyes: Point,
     walls: &Obstacles,
 ) -> Option<(Vec<Track>, Vec<f64>)> {
     let tracks = paths.iter().map(|(index, path)| {
-        let radius = body(model, *index, path)?;
+        let radius = body(scenario, *index, path)?;
         let spaced = spacing(radius, path.speed);
         let points = blunt(even_points(&path.points, spaced), spaced);
         Some(Track::new(points, radius, path))
     });
     let mut tracks = tracks.collect::<Option<Vec<_>>>()?;
-    let deeper = layer(&mut tracks, eyes, &obstacles(model), walls, false)?;
-    let is_clear = are_apart(&tracks) && others_stay_away(model, &tracks);
-    (is_clear && are_held(model, &mut tracks)).then_some((tracks, deeper))
+    let deeper = layer(&mut tracks, eyes, &obstacles(scenario), walls, false)?;
+    let is_clear = are_apart(&tracks) && others_stay_away(scenario, &tracks);
+    (is_clear && are_held(scenario, &mut tracks)).then_some((tracks, deeper))
 }
 
 /// Tells whether the bots stay on tracks that do not need too many pads, and tunes their gates.
-fn are_held(model: &Model, tracks: &mut [Track]) -> bool {
-    let run = run_time(model);
+fn are_held(scenario: &Scenario, tracks: &mut [Track]) -> bool {
+    let run = run_time(scenario);
     let pads = tracks.iter().map(|track| track.pads.len()).sum::<usize>();
     pads <= MOST_PADS && tracks.iter_mut().all(|track| track.tune(run))
 }
 
 /// Leaves out the scenery that tracks lead through, because it becomes solid. Tells whether there was any.
-fn clear_way(model: &mut Model, tracks: &[Track]) -> bool {
-    let Some(map) = model.geometry.as_mut().map(|map| &mut map.value) else {
+fn clear_way(scenario: &mut Scenario, tracks: &[Track]) -> bool {
+    let Some(map) = scenario.geometry.as_mut().map(|map| &mut map.value) else {
         return false;
     };
     let count = map.solids.len();
@@ -139,22 +139,22 @@ fn clear_way(model: &mut Model, tracks: &[Track]) -> bool {
 
 /// Returns where the eyes of the player are, if the player cannot move, so that it never gets into a
 /// track.
-fn player_eyes(model: &Model) -> Option<Point> {
-    let player = &model.player.as_ref()?.value.character;
-    let spawn = model.geometry.as_ref()?.value.player_spawns.first()?;
+fn player_eyes(scenario: &Scenario) -> Option<Point> {
+    let player = &scenario.player.as_ref()?.value.character;
+    let spawn = scenario.geometry.as_ref()?.value.player_spawns.first()?;
     let eyes = spawn.position + Point::new(0.0, 0.0, player.eye_height);
     (player.movement.speed <= 0.0).then_some(eyes)
 }
 
 /// Returns the places where other bots appear, each with how far from it a track has to stay: their
 /// radius and the size of the place.
-fn obstacles(model: &Model) -> Vec<(Point, f64)> {
-    let Some(map) = model.geometry.as_ref().map(|map| &map.value) else {
+fn obstacles(scenario: &Scenario) -> Vec<(Point, f64)> {
+    let Some(map) = scenario.geometry.as_ref().map(|map| &map.value) else {
         return Vec::new();
     };
     let others = map.spawn_groups.iter().filter(|group| group.path.is_none());
     let found = others.flat_map(|group| {
-        let kinds = model.bots.value.kinds.iter();
+        let kinds = scenario.bots.value.kinds.iter();
         let bots = kinds.filter(|kind| group.bots.contains(&kind.name));
         let radius = bots
             .filter_map(|kind| kind.profile.as_ref())
@@ -167,14 +167,14 @@ fn obstacles(model: &Model) -> Vec<(Point, f64)> {
 }
 
 /// Returns the time of a run in seconds of the game, if a run ends.
-fn run_time(model: &Model) -> Option<f64> {
-    (!model.infinite_time.value).then_some(model.time_limit.value * model.time_scale.value)
+fn run_time(scenario: &Scenario) -> Option<f64> {
+    (!scenario.infinite_time.value).then_some(scenario.time_limit.value * scenario.time_scale.value)
 }
 
 /// Returns the radius of the largest bot of a spawn group, if it can follow a track along a path.
-fn body(model: &Model, index: usize, path: &Path) -> Option<f64> {
-    let group = &model.geometry.as_ref()?.value.spawn_groups[index];
-    let kinds = model.bots.value.kinds.iter();
+fn body(scenario: &Scenario, index: usize, path: &Path) -> Option<f64> {
+    let group = &scenario.geometry.as_ref()?.value.spawn_groups[index];
+    let kinds = scenario.bots.value.kinds.iter();
     let radius = kinds
         .filter(|kind| group.bots.contains(&kind.name))
         .filter_map(|kind| kind.profile.as_ref())
@@ -188,24 +188,24 @@ fn body(model: &Model, index: usize, path: &Path) -> Option<f64> {
 /// Tells whether every other bot stands still and appears away from all tracks: farther from each gate
 /// than the layers keep it, and, if two bots can be there at once, farther from each way than the bodies
 /// reach.
-fn others_stay_away(model: &Model, tracks: &[Track]) -> bool {
-    let Some(map) = model.geometry.as_ref().map(|map| &map.value) else {
+fn others_stay_away(scenario: &Scenario, tracks: &[Track]) -> bool {
+    let Some(map) = scenario.geometry.as_ref().map(|map| &map.value) else {
         return false;
     };
     let others = map.spawn_groups.iter().filter(|group| group.path.is_none());
-    let kinds = model.bots.value.kinds.iter();
+    let kinds = scenario.bots.value.kinds.iter();
     let mut bots = kinds.filter(|kind| others.clone().any(|group| group.bots.contains(&kind.name)));
     let still = bots.all(|kind| {
         kind.profile
             .as_ref()
             .is_none_or(|bot| stands_still(&bot.value))
     });
-    let away = obstacles(model).iter().all(|&(place, radius)| {
+    let away = obstacles(scenario).iter().all(|&(place, radius)| {
         tracks.iter().all(|track| {
             let mut gates = track.points.iter();
             let gates_away =
                 gates.all(|point| (*point - place).length() > reach(track.radius) / 2.0 + radius);
-            let alone = model.bots.value.count <= 1;
+            let alone = scenario.bots.value.count <= 1;
             gates_away && (alone || track.distance(place) > track.radius + radius)
         })
     });
@@ -213,14 +213,14 @@ fn others_stay_away(model: &Model, tracks: &[Track]) -> bool {
 }
 
 /// Tells whether a bot never moves by itself.
-fn stands_still(bot: &contracts::model::profiles::Bot) -> bool {
+fn stands_still(bot: &contracts::scenario::profiles::Bot) -> bool {
     bot.patterns.is_empty() && bot.boost.is_none() && bot.dash.is_none() && bot.approach.is_none()
 }
 
 /// Lets the bots of a spawn group follow its track: they float, have no movement of their own, and
 /// appear just past its first point.
-fn follow(model: &mut Model, index: usize, track: &Track) {
-    let Some(map) = model.geometry.as_mut().map(|map| &mut map.value) else {
+fn follow(scenario: &mut Scenario, index: usize, track: &Track) {
+    let Some(map) = scenario.geometry.as_mut().map(|map| &mut map.value) else {
         return;
     };
     let group = &mut map.spawn_groups[index];
@@ -233,7 +233,7 @@ fn follow(model: &mut Model, index: usize, track: &Track) {
     }];
     group.path = None;
     let names = group.bots.clone();
-    let kinds = model
+    let kinds = scenario
         .bots
         .value
         .kinds

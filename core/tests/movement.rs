@@ -4,10 +4,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use contracts::Effort;
-use contracts::model::Scenario;
-use contracts::model::map::Map;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Directions;
+use contracts::scenario::Scenario;
+use contracts::scenario::map::Map;
+use contracts::scenario::profiles::Bot;
+use contracts::scenario::profiles::Directions;
 use contracts::trainer::{FileName, find_nothing};
 use convert::{convert, find};
 use physics::obstacles::Obstacles;

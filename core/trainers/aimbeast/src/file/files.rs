@@ -7,10 +7,10 @@ mod tests;
 use crate::file::format::{Container, Record, SaveObject, Value};
 use crate::file::presets::Preset;
 use crate::file::schema::Class;
-use contracts::model::Sourced;
-use contracts::model::profiles::Range;
 use contracts::problem::Problem;
 use contracts::report::Report;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Range;
 use contracts::trainer::{FileName, FindFile};
 use support::settings::shorten;
 
@@ -26,7 +26,7 @@ const DAMAGED: &str = "this file is damaged, so a plain one is used";
 /// Reason for records that the class does not have.
 const UNKNOWN_RECORD: &str = "it has a record that is not known";
 
-/// Records that the model has no place for if they differ from a new file, with
+/// Records that the neutral scenario has no place for if they differ from a new file, with
 /// the reason.
 pub(crate) type Losses<'a> = &'a [(&'static str, &'a [&'a str])];
 

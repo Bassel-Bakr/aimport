@@ -6,7 +6,7 @@ use crate::file::format::{FString, Record, Tag, TagValue, Value};
 use crate::spawn::write::marker;
 use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PORTALS};
 use contracts::draft::{Item, Kind};
-use contracts::model::map::Spawn;
+use contracts::scenario::map::Spawn;
 use geometry::mesh::Placement;
 use support::draft::{Body, fresh};
 use support::settings::shorten;

@@ -11,13 +11,13 @@ use crate::file::schema::{CHARACTER, WEAPON};
 use crate::jump::air::time_in_air;
 use crate::reaction::{knockback, slowing};
 use crate::weapon;
-use contracts::model::profiles::{Player, Weapon};
-use contracts::model::{Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::profiles::{Player, Weapon};
+use contracts::scenario::{Scenario, Sourced};
 
 /// Writes the player of a scenario and the first weapon, and returns the character's name.
 pub(crate) fn write(
-    model: &Scenario,
+    scenario: &Scenario,
     player: &Sourced<Player>,
     parts: &mut Parts,
     report: &mut Report,
@@ -32,7 +32,7 @@ pub(crate) fn write(
         reasons.push("every Aimbeast player has the same size and eye height");
     }
     let weapon = match weapons.first() {
-        Some(weapon) => write_weapon(model, weapon, parts, report)?,
+        Some(weapon) => write_weapon(scenario, weapon, parts, report)?,
         None => {
             reasons.push("Aimbeast needs a weapon, so the player gets one that does no damage");
             parts.add(&WEAPON, "no weapon", &WEAPON_RECORDS, Vec::new())?
@@ -56,7 +56,7 @@ pub(crate) fn write(
 
 /// Writes a weapon for the bots of a scenario and returns its name.
 fn write_weapon(
-    model: &Scenario,
+    scenario: &Scenario,
     weapon: &Sourced<Weapon>,
     parts: &mut Parts,
     report: &mut Report,
@@ -65,11 +65,11 @@ fn write_weapon(
     let mut changes = weapon::write::records(&weapon.value, &mut reasons);
     changes.extend(knockback::records(
         &weapon.value,
-        model,
+        scenario,
         time_in_air,
         &mut reasons,
     ));
-    changes.extend(slowing::records(&weapon.value, model, &mut reasons));
+    changes.extend(slowing::records(&weapon.value, scenario, &mut reasons));
     let name = parts.add(&WEAPON, &weapon.value.name, &WEAPON_RECORDS, changes)?;
     let target = format!("{name}.{}", WEAPON.extension);
     report.add_value(weapon, Some(target), &reasons);

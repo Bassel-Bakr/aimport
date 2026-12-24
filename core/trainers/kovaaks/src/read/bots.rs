@@ -21,8 +21,8 @@ use crate::session::teams::{has_enemies, is_mate};
 use crate::spawn::room::free_radius;
 use crate::spawn::{groups, read as slots};
 use crate::weapon::{fuses, gunfire};
-use contracts::model::profiles::{Bot, Change, Character, Pattern, Weapon};
-use contracts::model::{BotKind, Bots, Scenario, Sourced};
+use contracts::scenario::profiles::{Bot, Change, Character, Pattern, Weapon};
+use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use support::settings::{MissingKey, Settings};
 
 /// Reads the bot in each slot.

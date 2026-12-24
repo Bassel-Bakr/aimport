@@ -8,8 +8,8 @@ use crate::zone::things::{
     EXIT, PAD, PAD_MIDDLE, PAD_SIZE, PADS, PORTAL, PORTALS, Pad, SOCKET, portal,
 };
 use crate::zone::users::{SAME, Users, Visitor};
-use contracts::model::map::{Effect, Map, Zone};
-use contracts::model::profiles::Character;
+use contracts::scenario::map::{Effect, Map, Zone};
+use contracts::scenario::profiles::Character;
 use geometry::space::Point;
 use simulation::zones::{Fate, Thrown};
 

@@ -23,10 +23,10 @@ use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
 use crate::zone::users::Visitor;
 use crate::{map, zone};
-use contracts::model::map::{Map, Spawn};
-use contracts::model::profiles::Player;
-use contracts::model::{BotKind, Scenario};
 use contracts::report::Report;
+use contracts::scenario::map::{Map, Spawn};
+use contracts::scenario::profiles::Player;
+use contracts::scenario::{BotKind, Scenario};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 
@@ -49,16 +49,16 @@ pub(crate) struct NewMap {
 
 /// Writes the map for some bots, if there is more than a name.
 pub(crate) fn write(
-    model: &Scenario,
+    scenario: &Scenario,
     bots: &NewBots,
     gates: &[TrackPad],
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewMap, Box<dyn Error>> {
-    let name = &model.map.value;
-    let Some(geometry) = &model.geometry else {
+    let name = &scenario.map.value;
+    let Some(geometry) = &scenario.geometry else {
         let reason = "maps are not converted yet, so Aimbeast needs one with this name";
-        report.add_value(&model.map, Some(format!("Map = {name}")), &[reason]);
+        report.add_value(&scenario.map, Some(format!("Map = {name}")), &[reason]);
         return Ok(NewMap {
             name: name.clone(),
             groups: vec![1; bots.kinds.len()],
@@ -69,7 +69,7 @@ pub(crate) fn write(
         });
     };
     let mut reasons = Vec::new();
-    let player = model.player.as_ref().map(|player| &player.value);
+    let player = scenario.player.as_ref().map(|player| &player.value);
     let view = player.and_then(|player| player.clear_view);
     let (map, changes) = settled(&geometry.value, player, &bots.kinds);
     let map = with_ground(map, &bots.kinds, &mut reasons);
@@ -119,7 +119,7 @@ pub(crate) fn write(
     let spawns = point_records(&points, player);
     let records = map::write::records(&walls, &invisible, spawns, things.records());
     let name = parts.add_records(&MAP, name, records)?;
-    report.add_value(&model.map, Some(format!("Map = {name}")), &[]);
+    report.add_value(&scenario.map, Some(format!("Map = {name}")), &[]);
     let mut target = format!(
         "{name}.{} with {} blocks, {} invisible ones, {} spawn points for bots",
         MAP.extension, counts[0], counts[1], counts[2]

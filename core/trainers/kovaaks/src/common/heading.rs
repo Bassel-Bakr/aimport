@@ -1,6 +1,6 @@
 //! What a direction means for an ability that leads there.
 
-use contracts::model::profiles::Heading;
+use contracts::scenario::profiles::Heading;
 
 /// Tells whether a dash always leads to the same side.
 pub(crate) fn is_side(heading: Heading) -> bool {

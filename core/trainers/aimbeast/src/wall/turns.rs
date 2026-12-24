@@ -10,7 +10,7 @@ use crate::wall::read::{USUAL_RANGE, USUAL_SHARE};
 use crate::wall::search::{Gait, Keeping, Settings, Target};
 use crate::wall::write::Turns;
 use contracts::Effort;
-use contracts::model::profiles::{Bot, Pattern, WallTurn};
+use contracts::scenario::profiles::{Bot, Pattern, WallTurn};
 use contracts::trainer::Search;
 use physics::walls::{Room, Walker};
 use simulation::judge::Judge;

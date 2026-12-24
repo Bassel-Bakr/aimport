@@ -15,8 +15,8 @@ use crate::common::events::write::NewEvent;
 use crate::common::lifts::SHORTEST_JUMP;
 use crate::file::files::Profile;
 use crate::file::parts::{NamedValue, number};
-use contracts::model::Sourced;
-use contracts::model::profiles::{Boost, Bot, Movement, Range};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Boost, Bot, Movement, Range};
 
 /// Version of a movement profile from which on it has one time between two tries to jump on the
 /// ground, which starts at each landing, and another one in the air.

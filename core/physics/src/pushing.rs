@@ -4,9 +4,9 @@
 //! place nearest to it that it can get to. One that does not move stays where it appears.
 
 use crate::obstacles::Obstacles;
-use contracts::model::BotKind;
-use contracts::model::map::{Area, Map};
-use contracts::model::profiles::{Bot, Push};
+use contracts::scenario::BotKind;
+use contracts::scenario::map::{Area, Map};
+use contracts::scenario::profiles::{Bot, Push};
 use geometry::space::Point;
 
 /// How far behind its place a bot looks for walls, so that it also finds one that it touches, and how far

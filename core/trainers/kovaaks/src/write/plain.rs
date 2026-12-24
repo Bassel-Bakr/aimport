@@ -1,10 +1,10 @@
 //! Builds plain characters for what the source only has a name of.
 
-use contracts::model::aiming::Aiming;
-use contracts::model::profiles::{
+use contracts::scenario::aiming::Aiming;
+use contracts::scenario::profiles::{
     Bot, Character, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
 };
-use contracts::model::{BotKind, HitDamage, Scenario, Sourced};
+use contracts::scenario::{BotKind, HitDamage, Scenario, Sourced};
 
 /// Health, and damage of a shot, if the source only has names.
 const PLAIN_HEALTH: f64 = 100.0;
@@ -95,9 +95,9 @@ fn plain_bot(name: &str) -> Bot {
 }
 
 /// Returns the player, who is a plain one if the source only has a name.
-pub(crate) fn player(model: &Scenario) -> Sourced<Player> {
-    let player = model.player.clone();
-    player.unwrap_or_else(|| Sourced::unsourced(plain_player(&model.character.value)))
+pub(crate) fn player(scenario: &Scenario) -> Sourced<Player> {
+    let player = scenario.player.clone();
+    player.unwrap_or_else(|| Sourced::unsourced(plain_player(&scenario.character.value)))
 }
 
 /// Returns a bot, which is a plain one if the source only has a name.

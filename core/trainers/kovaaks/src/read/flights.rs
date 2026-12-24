@@ -8,8 +8,8 @@ use crate::flight::read::{Journey, Means};
 use crate::read::abilities::GUN_ABILITIES;
 use crate::read::{abilities, characters};
 use crate::weapon::gunfire;
-use contracts::model::profiles::Bot;
-use contracts::model::{Scenario, Sourced};
+use contracts::scenario::profiles::Bot;
+use contracts::scenario::{Scenario, Sourced};
 
 /// Lets the bots of a scenario fly that do so until they die. That depends on their distance from
 /// the player, who must stay in one place.

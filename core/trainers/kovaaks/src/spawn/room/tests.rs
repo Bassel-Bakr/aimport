@@ -6,7 +6,7 @@ use geometry::space::Point;
 use support::settings::parse_signed;
 
 /// A bot appears at a point with no other body near it that the player does not see, if there is
-/// one. The bodies of the table have their middle at their spawn points. Nothing in the model
+/// one. The bodies of the table have their middle at their spawn points. Nothing in the neutral scenario
 /// stands for the inverted rule.
 #[test]
 fn bots_appear_away_from_others() {

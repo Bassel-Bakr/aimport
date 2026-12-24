@@ -10,8 +10,8 @@ use crate::session::read as sessions;
 use crate::spawn::room::{INVERTED, blocks_view, clear_view};
 use crate::weapon::backfire::explosion_losses;
 use crate::weapon::read as weapons;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Player, Weapon};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Player, Weapon};
 use support::settings::Settings;
 
 /// Reads the player.

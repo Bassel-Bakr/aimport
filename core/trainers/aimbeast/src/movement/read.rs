@@ -4,13 +4,13 @@ use crate::common::profiles::{PAUSES, PROFILES, avoids_repeating};
 use crate::file::files::{Losses, Profile};
 use crate::file::format::Value;
 use crate::movement::recordings::RECORDED;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Crouching, First, Half, Pattern, Range, Start, Swing};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Crouching, First, Half, Pattern, Range, Start, Swing};
 
 /// Share of all weights from which on that of a direction makes it the first one.
 const SURE: f64 = 0.99;
 
-/// Records of a movement profile that the model has no place for.
+/// Records of a movement profile that the neutral scenario has no place for.
 const PATTERN_LOSSES: Losses = &[("the bot does not stop by chance yet", &["CanIdle?"])];
 
 /// Version of the game from which bots have their own factor for the way back.

@@ -1,6 +1,6 @@
 //! Divides a zone into smaller ones for several launch pads.
 
-use contracts::model::map::Zone;
+use contracts::scenario::map::Zone;
 use geometry::space::Point;
 
 /// How fast the parts of a zone grow until there are not too many.

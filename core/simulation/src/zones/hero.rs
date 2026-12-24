@@ -1,8 +1,8 @@
 //! Lets a player move in the map frame by frame.
 
 use super::{Fate, Run, Traveler};
-use contracts::model::map::{GRAVITY, Map, Spawn};
-use contracts::model::profiles::Character;
+use contracts::scenario::map::{GRAVITY, Map, Spawn};
+use contracts::scenario::profiles::Character;
 use geometry::space::Point;
 use physics::distances::FRAME;
 use physics::obstacles::Obstacles;

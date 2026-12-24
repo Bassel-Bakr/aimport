@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use contracts::model::profiles::Swing;
+use contracts::scenario::profiles::Swing;
 use support::settings::Settings;
 
 /// Reads the times of a bot that holds its keys for jumping and crouching in turns.

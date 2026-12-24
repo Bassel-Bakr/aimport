@@ -5,7 +5,7 @@ use crate::file::parts::{NamedValue, number};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::recorded::{Records, read_bot, read_bots, record};
-use contracts::model::profiles::Shape;
+use contracts::scenario::profiles::Shape;
 use support::recorded::{
     Finding, Known, Table, compare, compare_equal, compare_within, drawn, shown,
 };
@@ -144,7 +144,7 @@ fn health_changes_the_same_way() {
     });
 }
 
-/// A bot with a life time is gone after the same time. In the model it loses its health until
+/// A bot with a life time is gone after the same time. In the neutral scenario it loses its health until
 /// then, so that a hit makes it go away earlier, which a row does not say.
 #[test]
 fn life_times_are_the_same() {

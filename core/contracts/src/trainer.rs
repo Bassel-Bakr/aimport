@@ -6,9 +6,9 @@ use super::draft::{Draft, Order};
 use super::run::Later;
 use super::scene::{Scene, Show};
 use super::{Effort, NewScenario};
-use crate::model::Scenario;
 use crate::problem::Problem;
 use crate::report::Report;
+use crate::scenario::Scenario;
 
 mod file_name;
 
@@ -70,7 +70,7 @@ pub trait Trainer: Sync {
     fn describe(&self, file: &[u8], extension: &str) -> Result<String, Problem>;
 
     /// Reads a scenario called `name`, without its extension, and the files that
-    /// it needs. The report has every setting that the model has no place for,
+    /// it needs. The report has every setting that the neutral scenario has no place for,
     /// and must not name another game.
     fn read(
         &self,
@@ -90,7 +90,7 @@ pub trait Trainer: Sync {
     ) -> Playing<'a>;
 
     /// Changes a copy of a scenario and of the files that it needs (docs/builder.md). What nobody changes stays as
-    /// it is, also if the model has no place for it.
+    /// it is, also if the neutral scenario has no place for it.
     fn edit(
         &self,
         file: &[u8],
@@ -105,7 +105,7 @@ pub trait Trainer: Sync {
         Vec::new()
     }
 
-    /// Writes a new scenario, and reports what became of every value of the model. The effort says how
+    /// Writes a new scenario, and reports what became of every value of the neutral scenario. The effort says how
     /// long it may search for something better than its formulas.
     fn write(
         &self,

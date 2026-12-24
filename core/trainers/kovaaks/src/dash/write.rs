@@ -11,8 +11,8 @@ use crate::common::tries::{Timing, Tries};
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DASH;
 use crate::file::text::format_number;
-use contracts::model::profiles::{Bot, Dash, Heading, Pattern};
 use contracts::report::Report;
+use contracts::scenario::profiles::{Bot, Dash, Heading, Pattern};
 
 /// Reason for random times between two dashes.
 const SPREAD: &str = "the times between its dashes are random in another way, with the same mean";

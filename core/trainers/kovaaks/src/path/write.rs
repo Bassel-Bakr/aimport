@@ -8,9 +8,9 @@
 mod tests;
 
 use crate::file::objects;
-use contracts::model::map::Path;
-use contracts::model::profiles::{Bot, Pattern};
-use contracts::model::{Scenario, Sourced};
+use contracts::scenario::map::Path;
+use contracts::scenario::profiles::{Bot, Pattern};
+use contracts::scenario::{Scenario, Sourced};
 use geometry::space::{Point, Rotation, thin};
 use serde_json::{Value, json};
 
@@ -61,8 +61,8 @@ fn spawn(position: Point, path: &str, characters: &str) -> Value {
 }
 
 /// Returns the path that a bot with this name follows, if it does.
-pub(crate) fn of_bot<'a>(model: &'a Scenario, name: &str) -> Option<&'a Path> {
-    let map = &model.geometry.as_ref()?.value;
+pub(crate) fn of_bot<'a>(scenario: &'a Scenario, name: &str) -> Option<&'a Path> {
+    let map = &scenario.geometry.as_ref()?.value;
     let mut groups = map.spawn_groups.iter();
     let group = groups.find(|group| group.bots.iter().any(|bot| bot == name))?;
     group.path.as_ref().map(|path| &path.value)

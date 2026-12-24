@@ -2,13 +2,13 @@
 
 use crate::dash::write::{GAP, WAYS};
 use crate::file::files::{Losses, Profile};
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Dash, Heading, Range};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Bot, Dash, Heading, Range};
 
 /// First version of a bot that draws the time of each blink.
 const DRAWN_TIME: f64 = 2.0;
 
-/// Records of a blink that the model has no place for.
+/// Records of a blink that the neutral scenario has no place for.
 const LOSSES: Losses = &[
     (
         "its dashes do not avoid walls",
@@ -32,7 +32,7 @@ const GOES_ON: &str = "in Aimbeast, it goes on in the direction of its dash";
 /// Reason for a bot that stands still and draws the direction of each dash.
 const NO_SIDES: &str = "it does not dash to the sides";
 
-/// Directions for the weights of a bot, as far as the model has them.
+/// Directions for the weights of a bot, as far as the neutral scenario has them.
 const SINGLE: [Option<Heading>; 8] = [
     Some(Heading::Ahead),
     Some(Heading::Back),

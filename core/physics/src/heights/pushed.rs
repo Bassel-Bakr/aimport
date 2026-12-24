@@ -4,7 +4,7 @@
 use super::body::{Body, Drive};
 use super::dice::Dice;
 use super::{FASTEST_FALL, SOON, bounds};
-use contracts::model::profiles::{Bot, Held, Jetpack, Pattern, Range};
+use contracts::scenario::profiles::{Bot, Held, Jetpack, Pattern, Range};
 
 /// The zone in which a bot is pushed away from the floor or from the ceiling.
 #[derive(Debug, Clone, Copy)]
@@ -317,8 +317,8 @@ pub mod samples {
     use super::{Lift, Pushed, Zone};
     use crate::heights::dice::Dice;
     use crate::heights::{LENGTH, STEP};
-    use contracts::model::Sourced;
-    use contracts::model::profiles::{
+    use contracts::scenario::Sourced;
+    use contracts::scenario::profiles::{
         Bot, Character, Held, Hitbox, Jetpack, Jumps, Movement, Pattern, Range, Shape,
     };
 

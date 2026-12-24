@@ -2,8 +2,8 @@
 
 use crate::stage::{Living, Stage, numbers};
 use crate::zones::hero::Hero;
-use contracts::model::profiles::{Gun, Weapon};
 use contracts::run::Shot;
+use contracts::scenario::profiles::{Gun, Weapon};
 use geometry::space::Point;
 use physics::distances::{FRAME, draw};
 use physics::heights::dice::Dice;

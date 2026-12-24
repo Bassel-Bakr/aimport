@@ -10,8 +10,8 @@ use crate::weapon::hits::{damage, falloff, knockback, slowdown};
 use crate::weapon::spread::{Growth, PLAYED_FRAME};
 use crate::weapon::together::{NO_SIGHTS, TOGETHER, add_weapon, only_in_sights, second_weapons};
 use crate::weapon::{OUT_OF_REACH, aiming};
-use contracts::model::Sourced;
-use contracts::model::profiles::{Magazine, Projectile, Range, Recoil, Spread, Weapon};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Magazine, Projectile, Range, Recoil, Spread, Weapon};
 use support::settings::Settings;
 
 /// Distance in centimetres that a shot without a flight must reach to hit anybody.

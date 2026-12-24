@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::file::json::LENGTH;
-use contracts::model::map::Map;
+use contracts::scenario::map::Map;
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
 use geometry::space::Rotation;

@@ -3,7 +3,7 @@
 use super::*;
 use crate::Kovaaks;
 use contracts::Effort;
-use contracts::model::Scenario;
+use contracts::scenario::Scenario;
 use contracts::trainer::{Trainer, find_nothing};
 
 /// Returns the settings of a pattern as text, and the reasons.

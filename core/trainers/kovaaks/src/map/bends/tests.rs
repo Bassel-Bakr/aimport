@@ -1,7 +1,7 @@
 //! Tests for the bent meshes.
 
 use super::*;
-use contracts::model::map::Map;
+use contracts::scenario::map::Map;
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
 use geometry::space::{Point, Rotation};

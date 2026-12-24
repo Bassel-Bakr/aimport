@@ -7,12 +7,12 @@ mod tests;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DODGE;
 use crate::file::text::{SHORTEST_DELAY, format_number};
-use contracts::model::Sourced;
-use contracts::model::profiles::{
+use contracts::report::Report;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{
     Change, Crouching, First, Half, Held, Jumps, Movement, Pattern, Range, Reaction, Swing,
     WallTurn,
 };
-use contracts::report::Report;
 
 /// Seconds of fuel, and of new fuel in each second, that never runs out.
 const ENDLESS: f64 = 999.0;

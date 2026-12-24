@@ -42,9 +42,9 @@ use crate::weapon::guns;
 use crate::write::movement;
 use crate::write::movement::Influences;
 use contracts::Effort;
-use contracts::model::profiles::{Bot, Range};
-use contracts::model::{BotKind, Order, Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::profiles::{Bot, Range};
+use contracts::scenario::{BotKind, Order, Scenario, Sourced};
 use contracts::trainer::Search;
 use simulation::zones::Fate;
 
@@ -80,13 +80,13 @@ pub(crate) struct NewBots<'a> {
 }
 
 /// Returns the searches that the bots need that are no helpers.
-pub(crate) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
-    let pushes = Pushes::new(model, effort, time_in_air);
-    let kinds = without_helpers(&model.bots.value.kinds, &pushes, &mut Report::default());
+pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
+    let pushes = Pushes::new(scenario, effort, time_in_air);
+    let kinds = without_helpers(&scenario.bots.value.kinds, &pushes, &mut Report::default());
     let searches = kinds.iter().flat_map(|kind| {
         let bot = kind.profile.as_ref();
-        let kept = bot.and_then(|bot| distance(model, &kind.name, &bot.value, effort));
-        let turns = bot.map(|bot| turns(model, &pushes, &kind.name, &bot.value, effort));
+        let kept = bot.and_then(|bot| distance(scenario, &kind.name, &bot.value, effort));
+        let turns = bot.map(|bot| turns(scenario, &pushes, &kind.name, &bot.value, effort));
         [
             pushes.search(kind),
             kept.and_then(NewDistance::search),
@@ -99,29 +99,29 @@ pub(crate) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
 /// Writes every bot that is no helper, and returns what the scenario must say
 /// about them.
 pub(crate) fn write<'a>(
-    model: &'a Scenario,
+    scenario: &'a Scenario,
     effort: Effort,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewBots<'a>, Box<dyn Error>> {
-    let bots = &model.bots.value;
-    let pushes = Pushes::new(model, effort, time_in_air);
+    let bots = &scenario.bots.value;
+    let pushes = Pushes::new(scenario, effort, time_in_air);
     let kinds = without_helpers(&bots.kinds, &pushes, report);
     let mut profiles = kinds.iter().filter_map(|kind| kind.profile.as_ref());
     let is_known = profiles.clone().next().is_some();
     let only_headshots = is_known && profiles.all(|bot| bot.value.character.hitbox.only_headshots);
     let mut names: Vec<String> = Vec::new();
-    let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
-    let is_slowed = is_used(model);
+    let hits = first_weapon(scenario).map(|weapon| Hits::new(weapon, scenario));
+    let is_slowed = is_used(scenario);
     let fates: Vec<_> = kinds.iter().map(|kind| pushes.fate(kind)).collect();
     let meet = bots.count > 1 && kinds.iter().any(|kind| moves(kind));
     for (kind, fate) in kinds.iter().zip(&fates) {
         names.push(match &kind.profile {
             Some(bot) => {
-                let life = life(model, &bot.value);
+                let life = life(scenario, &bot.value);
                 let influences = Influences {
-                    turns: turns(model, &pushes, &kind.name, &bot.value, effort).settle(),
-                    distance: distance(model, &kind.name, &bot.value, effort),
+                    turns: turns(scenario, &pushes, &kind.name, &bot.value, effort).settle(),
+                    distance: distance(scenario, &kind.name, &bot.value, effort),
                     shots: hits.as_ref().and_then(|hits| hits.shots(&bot.value)),
                     can_hurt: hits
                         .as_ref()
@@ -132,7 +132,7 @@ pub(crate) fn write<'a>(
                             || fate.as_ref().is_some_and(|fate| fate.life().is_some()),
                         ..life
                     },
-                    penalty: penalty(model, ends_by_kills(model), &bot.value),
+                    penalty: penalty(scenario, ends_by_kills(scenario), &bot.value),
                     height: pushes.free_height(kind),
                 };
                 let mut effect = pushes.effect(kind, &kinds);
@@ -142,12 +142,12 @@ pub(crate) fn write<'a>(
                 let blocks = meet && bot.value.blocks;
                 let blocks = ("EnableBotCollisions?", Value::Bool(blocks));
                 effect.records.push(blocks);
-                let map = model.geometry.as_ref().map(|map| &map.value);
+                let map = scenario.geometry.as_ref().map(|map| &map.value);
                 let ends = slopes::records(map, &kind.name, &bot.value);
                 effect.records.extend(ends);
-                let lifted = bot_records(&bot.value, model, time_in_air, &mut effect.reasons);
+                let lifted = bot_records(&bot.value, scenario, time_in_air, &mut effect.reasons);
                 effect.records.extend(lifted);
-                effect.reasons.extend(slowing::loss(&bot.value, model));
+                effect.reasons.extend(slowing::loss(&bot.value, scenario));
                 write_bot(
                     &kind.name,
                     bot,
@@ -186,7 +186,7 @@ pub(crate) fn write<'a>(
     if bots.together {
         target.push_str(TARGET);
     }
-    report.add_value(&model.bots, Some(target), &reasons);
+    report.add_value(&scenario.bots, Some(target), &reasons);
     Ok(NewBots {
         names,
         weights: kinds.iter().map(|kind| kind.weight as f32).collect(),
@@ -273,15 +273,15 @@ fn spawn_delay(kinds: &[&BotKind], count: i32, reasons: &mut Vec<&'static str>) 
 }
 
 /// Returns the distance from the player that a bot gets, if it keeps one.
-fn distance(model: &Scenario, name: &str, bot: &Bot, effort: Effort) -> Option<NewDistance> {
-    movement::new_distance(bot, start(model, name), life(model, bot), effort)
+fn distance(scenario: &Scenario, name: &str, bot: &Bot, effort: Effort) -> Option<NewDistance> {
+    movement::new_distance(bot, start(scenario, name), life(scenario, bot), effort)
 }
 
 /// Returns how long a bot lives if only the player can kill it.
-fn life(model: &Scenario, bot: &Bot) -> Life {
-    let time_scale = model.time_scale.value;
-    let run = model.time_limit.value * time_scale;
-    let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
+fn life(scenario: &Scenario, bot: &Bot) -> Life {
+    let time_scale = scenario.time_scale.value;
+    let run = scenario.time_limit.value * time_scale;
+    let hits = first_weapon(scenario).map(|weapon| Hits::new(weapon, scenario));
     Life {
         time: hits
             .as_ref()
@@ -291,8 +291,8 @@ fn life(model: &Scenario, bot: &Bot) -> Life {
 }
 
 /// Returns how a bot turns around at walls.
-fn turns(model: &Scenario, pushes: &Pushes, name: &str, bot: &Bot, effort: Effort) -> NewTurns {
-    let distance = distance(model, name, bot, effort);
+fn turns(scenario: &Scenario, pushes: &Pushes, name: &str, bot: &Bot, effort: Effort) -> NewTurns {
+    let distance = distance(scenario, name, bot, effort);
     movement::new_turns(
         name,
         bot,
@@ -303,9 +303,9 @@ fn turns(model: &Scenario, pushes: &Pushes, name: &str, bot: &Bot, effort: Effor
 }
 
 /// Returns how far from the player a bot starts, unless the player can move.
-fn start(model: &Scenario, bot: &str) -> Option<Range> {
-    let player = &model.player.as_ref()?.value;
-    let map = &model.geometry.as_ref()?.value;
+fn start(scenario: &Scenario, bot: &str) -> Option<Range> {
+    let player = &scenario.player.as_ref()?.value;
+    let map = &scenario.geometry.as_ref()?.value;
     let is_still = player.character.movement.speed == 0.0;
     is_still.then(|| map.distances(bot)).flatten()
 }

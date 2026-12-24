@@ -4,13 +4,13 @@
 use std::collections::BTreeSet;
 
 use crate::starts::{self, Start};
-use contracts::model::map::Map;
-use contracts::model::profiles::{
+use contracts::report::Report;
+use contracts::scenario::map::Map;
+use contracts::scenario::profiles::{
     Bot, Change, Character, Crouching, Held, Jumps, Magazine, Movement, Pattern, Player, Range,
     Reaction, Swing, Weapon,
 };
-use contracts::model::{Scenario, Sourced};
-use contracts::report::Report;
+use contracts::scenario::{Scenario, Sourced};
 use geometry::solid::Surface;
 use geometry::space::{Point, bounds};
 use physics::obstacles::Obstacles;

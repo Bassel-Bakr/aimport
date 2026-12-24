@@ -5,13 +5,13 @@ mod tests;
 
 use crate::file::header::Header;
 use crate::file::text::format_number;
-use contracts::model::{Losses, Multipliers, Points, Scenario, Sourced};
 use contracts::report::NO_POINTS;
+use contracts::scenario::{Losses, Multipliers, Points, Scenario, Sourced};
 
 /// Writes what gives points, takes them away and multiplies them, for bots that all have heads or not.
-pub(crate) fn write(header: &mut Header, model: &Scenario, have_heads: bool) {
-    let points = &model.points;
-    let hit = hits(header, model, have_heads);
+pub(crate) fn write(header: &mut Header, scenario: &Scenario, have_heads: bool) {
+    let points = &scenario.points;
+    let hit = hits(header, scenario, have_heads);
     header.convert_number(&points.per_damage, "ScorePerDamage");
     let over_damage = !points.capped_damage.value;
     let text = over_damage.to_string();
@@ -20,8 +20,8 @@ pub(crate) fn write(header: &mut Header, model: &Scenario, have_heads: bool) {
     header.convert_number(&points.per_any_direct, "ScorePerAnyDirect");
     distance(header, points);
     strafes(header, points);
-    losses(header, &model.losses);
-    multipliers(header, &model.multipliers);
+    losses(header, &scenario.losses);
+    multipliers(header, &scenario.multipliers);
     let others = [
         hit,
         points.per_damage.value,
@@ -35,12 +35,12 @@ pub(crate) fn write(header: &mut Header, model: &Scenario, have_heads: bool) {
         && !points.others
         && points.per_kill.value > 0.0
         && !points.by_lifetime.value
-        && model.kill_limit.value.is_some()
-        && model.multipliers.time_left.value > 0.0
+        && scenario.kill_limit.value.is_some()
+        && scenario.multipliers.time_left.value > 0.0
     {
-        race(header, model);
+        race(header, scenario);
     } else {
-        kills(header, model);
+        kills(header, scenario);
     }
     if only_kills && points.per_kill.value == 0.0 {
         header.report.add(&[], None, &[NO_POINTS]);
@@ -49,8 +49,8 @@ pub(crate) fn write(header: &mut Header, model: &Scenario, have_heads: bool) {
 
 /// Writes the points for hits and returns them. KovaaKs gives the same
 /// points wherever a hit lands.
-fn hits(header: &mut Header, model: &Scenario, have_heads: bool) -> f64 {
-    let points: &Points = &model.points;
+fn hits(header: &mut Header, scenario: &Scenario, have_heads: bool) -> f64 {
+    let points: &Points = &scenario.points;
     let (body, head) = (&points.per_body_hit, &points.per_headshot);
     let both = body.clone().with(head).with(&points.only_headshots);
     let (hit, reasons): (_, &[_]) = if points.only_headshots.value {
@@ -112,20 +112,20 @@ fn strafes(header: &mut Header, points: &Points) {
 /// Writes the score of a run that is multiplied by the time left. As each
 /// finished run has the same kills, points for the time left rank them in
 /// the same order.
-fn race(header: &mut Header, model: &Scenario) {
-    let time = &model.multipliers.time_left;
-    let score = time.clone().with(&model.points.per_kill);
+fn race(header: &mut Header, scenario: &Scenario) {
+    let time = &scenario.multipliers.time_left;
+    let score = time.clone().with(&scenario.points.per_kill);
     let reason = "KovaaKs cannot multiply by the time left, but points for it rank finished runs \
                   in the same order";
     header.convert(&score, "ScorePerTime", format_number(1.0), &[reason]);
     let reason = "KovaaKs cannot weigh misses against the time left like this, so they cost \
                   nothing";
-    header.leave_out(&model.losses.per_miss, &[reason]);
+    header.leave_out(&scenario.losses.per_miss, &[reason]);
 }
 
 /// Writes the points for kills, for the time left and for misses.
-fn kills(header: &mut Header, model: &Scenario) {
-    let points = &model.points;
+fn kills(header: &mut Header, scenario: &Scenario) {
+    let points = &scenario.points;
     let kill = points.per_kill.clone().with(&points.by_lifetime);
     let text = format_number(kill.value);
     let reasons: &[_] = if points.by_lifetime.value {
@@ -134,12 +134,12 @@ fn kills(header: &mut Header, model: &Scenario) {
         &[]
     };
     header.convert(&kill, "ScorePerKill", text, reasons);
-    let per_game_second = points.per_second_left.value / model.time_scale.value;
+    let per_game_second = points.per_second_left.value / scenario.time_scale.value;
     let text = format_number(per_game_second);
     header.convert(&points.per_second_left, "ScorePerTime", text, &[]);
-    header.convert_number(&model.losses.per_miss, "ScoreLossPerMiss");
+    header.convert_number(&scenario.losses.per_miss, "ScoreLossPerMiss");
     let reason = "KovaaKs can add points for the time left, but not multiply by it";
-    header.leave_out(&model.multipliers.time_left, &[reason]);
+    header.leave_out(&scenario.multipliers.time_left, &[reason]);
 }
 
 /// Writes what takes points away, except for misses.

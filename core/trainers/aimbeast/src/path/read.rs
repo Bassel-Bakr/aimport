@@ -1,9 +1,9 @@
 //! Reads a single bot that hops along its spawn points as one that follows a path.
 
 use crate::path::hops::{CHECK, length};
-use contracts::model::Scenario as Model;
-use contracts::model::map::Path;
 use contracts::report::Report;
+use contracts::scenario::Scenario;
+use contracts::scenario::map::Path;
 use support::settings::Settings;
 
 /// Longest life time in seconds that stands for hops along a path.
@@ -21,7 +21,7 @@ const IN_ORDER: &str = "no other known game uses the spawn points in their order
 
 /// Reads a scenario in which a single bot hops along its spawn points in their order as one that
 /// follows a path along them, or reports that the order is lost.
-pub(crate) fn read(settings: &Settings, scenario: &mut Model, report: &mut Report) {
+pub(crate) fn read(settings: &Settings, scenario: &mut Scenario, report: &mut Report) {
     let key = ["SpawnInOrderID?"];
     if !settings.flag(key[0]) {
         return;
@@ -41,7 +41,7 @@ pub(crate) fn read(settings: &Settings, scenario: &mut Model, report: &mut Repor
 
 /// Returns the spawn group of a single bot that hops along its points, and the path that it follows.
 /// Its speed is the mean distance between two points over its life time, which ends at a check.
-fn hopped(scenario: &Model) -> Option<(usize, Path)> {
+fn hopped(scenario: &Scenario) -> Option<(usize, Path)> {
     let bots = &scenario.bots.value;
     let ([kind], 1) = (&bots.kinds[..], bots.count) else {
         return None;

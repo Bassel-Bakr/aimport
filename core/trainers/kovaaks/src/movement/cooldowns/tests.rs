@@ -1,7 +1,7 @@
 //! Tests for cooldowns.
 
 use crate::movement::cooldowns::{Entry, order, play};
-use contracts::model::profiles::Range;
+use contracts::scenario::profiles::Range;
 
 /// Builds a movement profile that lasts from one time to another.
 fn entry(weight: f64, min: f64, max: f64, cooldown: f64) -> Entry {

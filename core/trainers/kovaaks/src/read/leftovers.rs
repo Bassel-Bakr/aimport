@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use crate::file::kinds::{ABILITIES, BOT, CHARACTER, DETAILS, DODGE, ROTATION, WEAPON};
 use crate::file::profiles::{Profiles, show};
 use crate::weapon::gunfire;
-use contracts::model::Scenario;
 use contracts::report::Report;
+use contracts::scenario::Scenario;
 use support::settings::shorten;
 
 /// Reason for a section of a kind that no known file has.

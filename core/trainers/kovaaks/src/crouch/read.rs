@@ -8,7 +8,7 @@
 mod tests;
 
 use crate::common::turns::turns;
-use contracts::model::profiles::{Character, Crouching, Held, Hitbox, Movement, Range, Swing};
+use contracts::scenario::profiles::{Character, Crouching, Held, Hitbox, Movement, Range, Swing};
 use support::settings::Settings;
 
 /// Reason for a bot that crouches in another way while it is in the air or jumps.

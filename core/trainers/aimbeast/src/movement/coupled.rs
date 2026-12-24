@@ -4,8 +4,8 @@
 use crate::common::events::read::{Event, take};
 use crate::file::files::Profile;
 use crate::movement::stops::ON_SIDE;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Pattern, Range, Swing};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Pattern, Range, Swing};
 
 /// Names of the event that turns a bot ahead or back when it changes its side.
 const TURN: [&str; 2] = [ON_SIDE, "SWITCH DIRECTION (F/B)"];

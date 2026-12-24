@@ -5,9 +5,9 @@
 mod tests;
 
 use crate::file::profiles::Profiles;
-use contracts::model::map::{Area, SpawnGroup};
-use contracts::model::profiles::{Bot, Directions, Flight, Half, Pattern, Start, Swing};
-use contracts::model::{BotKind, Order, Scenario, Sourced};
+use contracts::scenario::map::{Area, SpawnGroup};
+use contracts::scenario::profiles::{Bot, Directions, Flight, Half, Pattern, Start, Swing};
+use contracts::scenario::{BotKind, Order, Scenario, Sourced};
 use geometry::space::{Point, Rotation};
 
 /// Reason for a bot whose spawn points are tilted in different ways.

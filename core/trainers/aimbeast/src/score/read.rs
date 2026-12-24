@@ -3,9 +3,9 @@
 use crate::file::format::{Tag, TagValue, Value};
 use crate::score::factor::WHOLE_POINTS;
 use crate::score::write::NO_DEBT;
-use contracts::model::profiles::Player;
-use contracts::model::{BotKind, Losses, Multipliers, Points, Sourced};
 use contracts::report::Report;
+use contracts::scenario::profiles::Player;
+use contracts::scenario::{BotKind, Losses, Multipliers, Points, Sourced};
 use support::settings::Settings;
 
 /// Reads what gives points, except for events.

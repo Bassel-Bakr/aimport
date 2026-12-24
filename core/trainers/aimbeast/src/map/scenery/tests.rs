@@ -4,8 +4,8 @@ use super::*;
 use crate::spawn::hole::box_solid;
 use crate::spawn::samples::{character, kind};
 use crate::write::map::settled;
-use contracts::model::map::{Area, Spawn, SpawnGroup};
-use contracts::model::profiles::Player;
+use contracts::scenario::map::{Area, Spawn, SpawnGroup};
+use contracts::scenario::profiles::Player;
 use geometry::solid::Solid;
 
 /// Builds a plate that stands across the way forward.

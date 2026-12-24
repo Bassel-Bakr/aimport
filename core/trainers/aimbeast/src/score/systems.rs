@@ -8,8 +8,8 @@
 
 use crate::file::parts::{NamedValue, number, text};
 use crate::score::factor::WHOLE_POINTS;
-use contracts::model::{Scenario as Model, Strafes};
 use contracts::report::Report;
+use contracts::scenario::{Scenario, Strafes};
 
 /// Points for each second in which the player moves at full speed, in the distance system.
 const PER_SECOND: f64 = 20.0;
@@ -58,9 +58,9 @@ pub(crate) enum System {
 impl System {
     /// Chooses the system for the points of a scenario. The distance only gives points if the
     /// player can move.
-    pub fn new(model: &Model) -> Self {
-        let points = &model.points;
-        let speed = model.player.as_ref();
+    pub fn new(scenario: &Scenario) -> Self {
+        let points = &scenario.points;
+        let speed = scenario.player.as_ref();
         let speed = speed.map_or(0.0, |player| player.value.character.movement.speed);
         let per_second = points.per_distance.value * speed;
         if per_second > 0.0 {
@@ -106,8 +106,8 @@ impl System {
 
     /// Returns the limit of the points for the distance, after the factor of all points, or 0 for
     /// none.
-    pub fn distance_limit(&self, model: &Model) -> f64 {
-        let most = model.points.most_for_distance.value;
+    pub fn distance_limit(&self, scenario: &Scenario) -> f64 {
+        let most = scenario.points.most_for_distance.value;
         match (self, most) {
             (Self::Distance(factor), Some(most)) => most * factor,
             _ => 0.0,
@@ -154,12 +154,12 @@ impl System {
 
     /// Reports what became of the points for the distance and the strafes, with this factor of all
     /// points.
-    pub fn report(&self, model: &Model, factor: f64, report: &mut Report) {
-        let points = &model.points;
+    pub fn report(&self, scenario: &Scenario, factor: f64, report: &mut Report) {
+        let points = &scenario.points;
         let target = format!("ScoringSystem = {}", self.name());
         if let Self::Distance(_) = self {
             report.add_value(&points.per_distance, Some(target.clone()), &[FULL_SPEED]);
-            let limit = self.distance_limit(model);
+            let limit = self.distance_limit(scenario);
             let limit = (limit > 0.0).then(|| format!("DistanceTraveledLimit = {}", limit as f32));
             report.add_value(&points.most_for_distance, limit, &[]);
         } else {

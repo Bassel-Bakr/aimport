@@ -4,7 +4,7 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::file::schema::{BOT, MOVEMENT};
 use crate::recorded::{NAME, Records, STEP, both, moving, read_bot, read_pattern};
-use contracts::model::profiles::{Held, Jumps};
+use contracts::scenario::profiles::{Held, Jumps};
 use support::recorded::{Finding, Table, compare_within};
 
 /// How much later than its time a jump can be for each jump before it.

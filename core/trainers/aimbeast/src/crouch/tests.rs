@@ -4,7 +4,7 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, scenario_text, text};
 use crate::file::schema::MOVEMENT;
 use crate::recorded::{Records, SPEED, both, moving, read_bot};
-use contracts::model::profiles::{Crouching, Held};
+use contracts::scenario::profiles::{Crouching, Held};
 use support::recorded::{Finding, Row, Table, compare_equal, compare_within};
 
 /// Number of tries to crouch for a mean time.

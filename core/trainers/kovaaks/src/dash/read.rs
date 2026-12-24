@@ -8,8 +8,8 @@
 
 use crate::common::ability::{NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause};
 use crate::dash::drifts::is_drift;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Dash, Heading, Range};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Bot, Dash, Heading, Range};
 use support::settings::Settings;
 
 /// Reason for the one dash that is kept of several.
@@ -147,7 +147,7 @@ fn choose(
     Some((ability, dash, is_only))
 }
 
-/// Returns a dash with the reasons for what the model cannot have of it.
+/// Returns a dash with the reasons for what the neutral scenario cannot have of it.
 fn caveats((ability, dash, is_only): (Sourced<Settings>, Dash, bool), bot: &Bot) -> Sourced<Dash> {
     let losses = losses(&ability.value, bot, dash);
     let losses = losses.into_iter().chain([(!is_only, ONLY_ONE)]);
@@ -167,7 +167,7 @@ fn dash(ability: &Settings, bot: &Settings, has_keys: bool) -> Dash {
     }
 }
 
-/// Says what the model cannot have of a dash, and whether that applies to the bot.
+/// Says what the neutral scenario cannot have of a dash, and whether that applies to the bot.
 fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> Vec<(bool, &'static str)> {
     let mut losses = Vec::from(motion_losses(ability, bot, dash));
     match dash.hits {
@@ -177,7 +177,7 @@ fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> Vec<(bool, &'static str)
     losses
 }
 
-/// Says what the model cannot have of the movement of a dash.
+/// Says what the neutral scenario cannot have of the movement of a dash.
 fn motion_losses(ability: &Settings, bot: &Bot, dash: Dash) -> [(bool, &'static str); 3] {
     let rest = ability.number("EndVelocityFactor").unwrap_or_default() * dash.way / dash.time;
     let climbs = ability.flag("MainVelocityCanGoVertical") || ability.signed("UpVelocity") != 0.0;
@@ -192,7 +192,7 @@ fn motion_losses(ability: &Settings, bot: &Bot, dash: Dash) -> [(bool, &'static 
     ]
 }
 
-/// Says what the model cannot have of the tries of a bot to dash.
+/// Says what the neutral scenario cannot have of the tries of a bot to dash.
 fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 5] {
     let [ground, air] = states(bot).map(|(key, is_there)| is_there && !ability.flag(key));
     [
@@ -210,7 +210,7 @@ fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 5] {
     ]
 }
 
-/// Says what the model cannot have of a dash that hits make: its delay, the time until it is ready
+/// Says what the neutral scenario cannot have of a dash that hits make: its delay, the time until it is ready
 /// again, and the damage that it needs.
 fn reaction_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 3] {
     let number = |key| ability.number(key).unwrap_or_default();

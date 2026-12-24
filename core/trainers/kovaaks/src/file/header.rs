@@ -3,8 +3,8 @@
 use crate::file::format::{Document, Line};
 use crate::file::kinds::pairs;
 use crate::file::text::format_number;
-use contracts::model::Sourced;
 use contracts::report::Report;
+use contracts::scenario::Sourced;
 use support::settings::{Group, Numbers, Settings};
 use support::tables;
 use support::tables::Table;

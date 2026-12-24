@@ -4,8 +4,8 @@ use crate::common::events::read::{Event, take};
 use crate::common::lifts::ROUNDING;
 use crate::jump::tries::Tries;
 use crate::jump::write::ON_JUMP;
-use contracts::model::Sourced;
-use contracts::model::profiles::{AirJumps, Held, Jumps, Movement, Pattern, Range, stay};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{AirJumps, Held, Jumps, Movement, Pattern, Range, stay};
 
 /// How often the intervals and the chances to hold the key are found anew, because each movement
 /// profile needs those of the others. They hardly change any more after a few times.

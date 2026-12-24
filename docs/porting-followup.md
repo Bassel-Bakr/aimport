@@ -769,7 +769,7 @@ ends below the domed floor of ControlTrack and TornadoTrack, and the first place
 inside a wall in the three Pasu Revosect scenarios.
 
 In 9 scenarios, such as Bounce House and Frog House, the pushing bots and the targets are in one team,
-so nobody is pushed. The model has no teams, so the report still says that pushes to the side are lost.
+so nobody is pushed. The neutral scenario has no teams, so the report still says that pushes to the side are lost.
 
 **Unresolved.** Which shape of the target the ball of the helper has to touch, and how closely moving
 helpers follow the target.
@@ -2164,9 +2164,9 @@ it shoots explodes next to the target and hurts it too.
 **Aimbeast.** A bot has a `LifeTime`, and an event `TIMER` can take points away (`POINTS PENALTY`).
 
 **What the converter does.** `kovaaks/src/weapon/fuses.rs` plays the tries and the shots until the bot has no health left. That is
-its life time in the model, as a loss of health for each second. Blows in the first 0.15 s, before anybody can hit it,
-are taken off its health instead, so it needs as many hits as before. If an explosion reaches the player and costs
-points, an event takes them away 0.02 s before the end of the life. All points of a scenario are multiplied by
+its life time in the neutral scenario, as a loss of health for each second. Blows in the first 0.15 s, before anybody
+can hit it, are taken off its health instead, so it needs as many hits as before. If an explosion reaches the player and
+costs points, an event takes them away 0.02 s before the end of the life. All points of a scenario are multiplied by
 the same factor, as always. It only does so if the bot dies like that whatever the player does: it always uses the
 ability, and neither a distance nor its health nor damage decides about it.
 
@@ -2413,12 +2413,12 @@ without a duration is one push up by `UpVelocity`, which replaces the speed up w
 character lists up to four abilities, separated by `;`. The bot tries each of them at every try, and its wish to use
 them, drawn by `UseAbilityFrequency`, is the same for all.
 
-**Conversion.** A timer push of a bot that falls becomes a push up of the model, and a timer stop becomes a new stop:
-its length, its pause, and whether it waits. With a chance below 1, the pause keeps its shortest time and gets the mean
-of the interval over the chance. Back to KovaaKs, the dash, the push up and the stop each become an ability of the
-character. They share the step of the tries, of which a whole number fits into the shortest pause, and the chance, which
-the least random pause decides. The charge of each ability is its mean pause less the mean wait and half a step, so
-each keeps its mean time. With only a dash, all values stay as they were. A stop lasts its mean time. Between two
+**Conversion.** A timer push of a bot that falls becomes a push up of the neutral scenario, and a timer stop becomes a
+new stop: its length, its pause, and whether it waits. With a chance below 1, the pause keeps its shortest time and gets
+the mean of the interval over the chance. Back to KovaaKs, the dash, the push up and the stop each become an ability of
+the character. They share the step of the tries, of which a whole number fits into the shortest pause, and the chance,
+which the least random pause decides. The charge of each ability is its mean pause less the mean wait and half a step,
+so each keeps its mean time. With only a dash, all values stay as they were. A stop lasts its mean time. Between two
 Aimbeast files, a stop stays a TIMER and FREEZE event with its mean time as the power. The new scenario property
 `ScorePenaltyPerWeaponReload` (a float, 0 by default) is known now, and any other value is reported.
 
@@ -2467,7 +2467,7 @@ between the ends of two ranges has other points. Their time only counts at full 
 slows down, their points have no limit, and they also count while no bot is alive. Points of a strafe never shrink
 while it lasts. A condition for the distance is not converted. Nothing of it was tried in the game.
 
-**Left.** The Aimbeast reader does not read its scoring systems into the model yet.
+**Left.** The Aimbeast reader does not read its scoring systems into the neutral scenario yet.
 
 ## C-051: Paths along waypoints
 
@@ -2490,13 +2490,14 @@ appear, and spawns it at once without a custom delay. The end of a `LifeTime` hi
   to reach that speed under its acceleration, because the bot turns around at each end. Seen from where the player
   appears, the sideways, ahead and up parts of the way get the same parts of the speed and the acceleration. The bot
   starts at the lower waypoint and first moves up. That is exact while the acceleration is steady.
-- Round along three waypoints or more: a path of the spawn group in the model, with the speed of the bot, which has no
-  movement patterns of its own then. If a round through the spawn point takes at least as long as a run, the path starts
-  at the spawn point, so that the bot first moves to the first waypoint as in KovaaKs, and only comes back to the spawn
-  point after the run. Otherwise it starts at the first waypoint, and the report says so. Aimbeast gets spawn points along it, as far apart as the bot moves in 0.04 s and
-  used in their order, and a bot that stands still and dies after 0.039 s. So it appears again at the next point at the
-  next check, 25 times a second. A path that would need more than 5,000 points gets longer hops, each a whole number of
-  checks. This only works if the bot is the only one, because the order covers all spawn points.
+- Round along three waypoints or more: a path of the spawn group in the neutral scenario, with the speed of the bot,
+  which has no movement patterns of its own then. If a round through the spawn point takes at least as long as a run,
+  the path starts at the spawn point, so that the bot first moves to the first waypoint as in KovaaKs, and only comes
+  back to the spawn point after the run. Otherwise it starts at the first waypoint, and the report says so. Aimbeast
+  gets spawn points along it, as far apart as the bot moves in 0.04 s and used in their order, and a bot that stands
+  still and dies after 0.039 s. So it appears again at the next point at the next check, 25 times a second. A path that
+  would need more than 5,000 points gets longer hops, each a whole number of checks. This only works if the bot is the
+  only one, because the order covers all spawn points.
 
 **Conversion back to KovaaKs.** The Aimbeast reader reads a scenario with `SpawnInOrderID?`, a single bot, at most one
 at a time, at least three spawn points, and a `LifeTime` below 0.1 s, as such a path. Its points are the spawn points in
@@ -2515,10 +2516,10 @@ follows the path starts at the first one and then moves along all of them, which
 **Reaching a waypoint [read in the code of 3.9.10, not run].** `FUN_1411cabb0` decides when a bot has reached its
 waypoint: when the waypoint is nearer than its reach to a point below the middle of its body. That point is lower by
 half of `MainBBHeight` (`FUN_141206790`, `+0x6f4`; half of `MainBBRadius` in a case that was not read), and by twice the
-head radius and the head offset if the body has a head (field names after porting-open-questions.md). In the model, that
-is half the height and the radius and the offset of the head. The reach is twice `MainBBRadius` (`+0xd48` is 2, set
-only by the constructor), and three times that while the bot climbs (below). A bot that cannot fly also arrives once it
-is within half its reach on the level ("Arrived horizontally"). Then it waits for a random time between
+head radius and the head offset if the body has a head (field names after porting-open-questions.md). In the neutral
+scenario, that is half the height and the radius and the offset of the head. The reach is twice `MainBBRadius` (`+0xd48`
+is 2, set only by the constructor), and three times that while the bot climbs (below). A bot that cannot fly also
+arrives once it is within half its reach on the level ("Arrived horizontally"). Then it waits for a random time between
 `BotPauseTimeMin` and `BotPauseTimeMax` of that waypoint (`+0x238`, `+0x23c`, `FUN_1411d1fa0`; no wait if the least is 0
 or the most is smaller), and heads for the next one, or the first one again with `LoopingPath`, or stops. Each frame
 it moves on by one waypoint at most.
@@ -2835,8 +2836,9 @@ is an order. In loli prediction cancelling, "SL VSS" comes less often. In AMS Av
   `D` brake too, so it ends at `(a - D) / (c + F * B)`, if that is above `MaxSpeed`.
 - `JumpSkipsFriction` leaves out the rest of the frame in which the character lands, which nobody sees.
 
-**Conversion.** The model and Aimbeast have a highest speed, and an acceleration that stays the same until then. A speed
-that ends at `v` by itself with a rate `r` gets there late by the way `v / r`, and one with an acceleration `A` by
+**Conversion.** The neutral scenario and Aimbeast have a highest speed, and an acceleration that stays the same until
+then. A speed that ends at `v` by itself with a rate `r` gets there late by the way `v / r`, and one with an
+acceleration `A` by
 `v * v / 2A`. So `A = v * r / 2`, which is half of `a`, or of `a - D` above `MaxSpeed`. A turn adds
 the friction: `F` becomes `F + c / 2` below `MaxSpeed`, and `(c + F * B) / 2` above.
 
@@ -3383,8 +3385,9 @@ bots have it. It is the rotation of the spawn block without its roll (`AI_Spawne
 The behavior tree of each bot has a service that turns it to the player, but with this switch it looks at the goal ahead
 of the bot instead (`SetTargetFocus` 730-816).
 
-**Conversion.** `NoAiming` and `LockRotationOnSpawn?` are the same flag of a bot in the model, in both directions. The
-simulations of turns at walls (C-039) and of zones (C-041) take the direction of the spawn point for such a bot.
+**Conversion.** `NoAiming` and `LockRotationOnSpawn?` are the same flag of a bot in the neutral scenario, in both
+directions. The simulations of turns at walls (C-039) and of zones (C-041) take the direction of the spawn point for
+such a bot.
 
 **Why it matters.** 279 KovaaKs scenarios have bots with `NoAiming` that move. Until now, all of them went around the
 player. In "KovaaKs Sandbox Intro Scenario", the bot came down the front of the stairs on the right that way, which the
@@ -3431,10 +3434,10 @@ in which the slope leads. The spawn point is stood upright so that its axes lead
 bot whose movement lasts at least a minute always begins the same way.
 
 **One movement.** In KovaaKs, both parts are one movement between left and right. So what stops a part of it, also a floor
-or a ceiling, slows the bot down, and it turns around as a whole (C-039). `Pattern::slope` in the model says that the parts
-belong together, and which of their directions. Until 2026-12-22, it was missing there. The conversion was right, but the
-picture of the original in the app only turned the level part around, "Hewchy's VAI 0" stayed at the ceiling, and the
-report said that the original waits there.
+or a ceiling, slows the bot down, and it turns around as a whole (C-039). `Pattern::slope` in the neutral scenario says
+that the parts belong together, and which of their directions. Until 2026-12-22, it was missing there. The conversion
+was right, but the picture of the original in the app only turned the level part around, "Hewchy's VAI 0" stayed at the
+ceiling, and the report said that the original waits there.
 
 **Turns by time.** When the time of a direction is over, the level part always takes the opposite one, but the part up and
 down only does so with `FlyAvoidRepeatingDodgeDirections` (C-075). Until 2026-12-22, that was missing. A bot that waits for
@@ -3688,8 +3691,8 @@ random choice.
 the sides, up and down. The points of the scenario are 400 cm wide and 350 cm high, so the next target is on the other
 side of the one that is still there, or above or below it, at each depth. KovaaKs only has a radius around a body
 (`BlockedSpawnRadius`), so the converter takes the narrowest side of the box. At the same depth that is nearly the same
-rule. At another depth it blocks nothing. The model has the box besides the radius (`free_box`), and the app uses it for
-the original.
+rule. At another depth it blocks nothing. The neutral scenario has the box besides the radius (`free_box`), and the app
+uses it for the original.
 
 ## C-081: Bots that change between two speeds
 
@@ -3742,8 +3745,9 @@ steeper.
 **Aimbeast [confirmed].** `MaxWalkableFloorAngle` of a bot and `MaxWalkableAngle` of a character are that angle, 40
 in new files, which is what the converter wrote until 2026-12-22.
 
-**Conversion.** The angle is part of the model (`Movement::steepest_slope`). KovaaKs has no setting for it, so the report
-says that others can walk up a slope than before if the map has one between both angles and somebody walks there.
+**Conversion.** The angle is part of the neutral scenario (`Movement::steepest_slope`). KovaaKs has no setting for it,
+so the report says that others can walk up a slope than before if the map has one between both angles and somebody walks
+there.
 
 **In the app.** A body slides down a floor that is too steep for it, without friction, and cannot go up there (`docs/app.md`).
 The judge (C-084) plays with the same code. The search before it does not know the angle: a body goes up a slope there if

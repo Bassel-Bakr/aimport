@@ -4,7 +4,7 @@ use crate::common::engine::GRAVITY;
 use crate::common::room::Room;
 use crate::file::parts::{NamedValue, number};
 use crate::reaction::tuning::Wanted;
-use contracts::model::profiles::Movement;
+use contracts::scenario::profiles::Movement;
 use physics::heights::pushed::{Lift, Zone};
 
 /// Reason for a bot whose jetpack does the work of the pushes.

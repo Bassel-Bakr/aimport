@@ -9,9 +9,9 @@ use crate::write::bots::NewBots;
 use crate::write::plain::NAME_ONLY;
 use crate::zone::write as zones;
 use crate::zone::write::Frame;
-use contracts::model::Scenario;
-use contracts::model::map::{Map, SpawnGroup};
-use contracts::model::profiles::Player;
+use contracts::scenario::Scenario;
+use contracts::scenario::map::{Map, SpawnGroup};
+use contracts::scenario::profiles::Player;
 
 /// Most letters in the lists of characters of all spawn points together.
 const MOST_LETTERS: usize = 20_000_000;
@@ -37,20 +37,20 @@ pub(crate) struct NewMap {
 /// Writes the name of the map and returns its content.
 pub(crate) fn write(
     header: &mut Header,
-    model: &Scenario,
+    scenario: &Scenario,
     player: &Player,
     bots: &NewBots,
 ) -> String {
-    let name = format!("{}.json", clean(&model.map.value));
+    let name = format!("{}.json", clean(&scenario.map.value));
     let mut reasons = Vec::new();
     let frame = Frame::of(&player.character);
     let empty = Map::default();
-    let source = model.geometry.as_ref().map_or(&empty, |map| &map.value);
+    let source = scenario.geometry.as_ref().map_or(&empty, |map| &map.value);
     let new = build(source, frame, &bots.bodies, &mut reasons);
-    reasons.extend(slope_loss(source, model));
-    match &model.geometry {
+    reasons.extend(slope_loss(source, scenario));
+    match &scenario.geometry {
         Some(geometry) => {
-            header.convert(&model.map, "MapName", name, &[]);
+            header.convert(&scenario.map, "MapName", name, &[]);
             let target = format!("[Map Data] {}", new.summary);
             header.report.add_value(geometry, Some(target), &reasons);
             let groups = geometry.value.spawn_groups.iter();
@@ -62,7 +62,7 @@ pub(crate) fn write(
         }
         None => {
             let reasons = [vec![NAME_ONLY], reasons].concat();
-            header.convert(&model.map, "MapName", name, &reasons);
+            header.convert(&scenario.map, "MapName", name, &reasons);
         }
     }
     new.text

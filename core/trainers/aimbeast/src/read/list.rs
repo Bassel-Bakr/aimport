@@ -5,7 +5,7 @@ use crate::file::format::Value;
 use crate::read::Source;
 use crate::read::bots::Entry;
 use crate::spawn::read::{BLOCKING, THRESHOLD, spawns_at_once, threshold};
-use contracts::model::{Bots, Order, Sourced};
+use contracts::scenario::{Bots, Order, Sourced};
 use support::settings::{MissingKey, Settings};
 
 /// Records that decide when a bot appears if there is a delay.

@@ -18,8 +18,8 @@ use crate::pushing::Pushers;
 use crate::walking::{
     Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, dot, facing, moved, way_to,
 };
-use contracts::model::map::{GRAVITY, Map};
-use contracts::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Start, Swing, WallTurn};
+use contracts::scenario::map::{GRAVITY, Map};
+use contracts::scenario::profiles::{Bot, Jumps, Movement, Pattern, Range, Start, Swing, WallTurn};
 use geometry::space::Point;
 
 /// Height of a room without a ceiling.

@@ -5,7 +5,7 @@ use crate::common::slots::slot_bots;
 use crate::file::kinds::BOT;
 use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
-use contracts::model::Bots;
+use contracts::scenario::Bots;
 use support::settings::Settings;
 
 /// Reason for a bot that waits for some of the others, but not for all.

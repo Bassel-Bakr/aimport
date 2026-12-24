@@ -5,8 +5,8 @@ use crate::common::room::Room;
 use crate::file::files::Profile;
 use crate::spawn::blocked;
 use crate::spawn::blocked::{Body, MOVED, NOWHERE, Rule};
-use contracts::model::map::{Area, Spawn, SpawnGroup};
-use contracts::model::profiles::{Hitbox, Range};
+use contracts::scenario::map::{Area, Spawn, SpawnGroup};
+use contracts::scenario::profiles::{Hitbox, Range};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 

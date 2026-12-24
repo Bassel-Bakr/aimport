@@ -2,7 +2,7 @@
 
 use crate::file::format::{Line, Section};
 use crate::file::kinds::{CHARACTER, Kind};
-use contracts::model::Sourced;
+use contracts::scenario::Sourced;
 use support::settings::{Settings, shorten};
 
 /// Reason for a profile that the file does not have.
@@ -29,7 +29,7 @@ impl<'a> Profiles<'a> {
         exact.or_else(|| sections.find(|found| section_name(found).eq_ignore_ascii_case(name)))
     }
 
-    /// Reads a profile, with everything that the model cannot have as caveats.
+    /// Reads a profile, with everything that the neutral scenario cannot have as caveats.
     /// If it is missing, the settings with its name are the sources, and
     /// everything is at its default.
     pub(crate) fn find(

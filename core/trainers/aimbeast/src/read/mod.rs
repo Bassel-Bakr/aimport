@@ -1,5 +1,5 @@
-//! Reads an Aimbeast scenario and the files that it names into the shared model,
-//! and reports every record that the model has no place for.
+//! Reads an Aimbeast scenario and the files that it names into the neutral scenario,
+//! and reports every record that the neutral scenario has no place for.
 //!
 //! Score rules and end conditions follow docs/aimbeast-decompiled-gaps.md,
 //! section 4. A record counts as a default if it has the value that a new
@@ -24,9 +24,9 @@ use crate::spawn::blocked::Rule;
 use crate::spawn::read::{BLOCKED, block_caveats, free_box, free_radius, spawn_delay};
 use crate::weapon::read::{Stances, split_knockback};
 use crate::{path, score};
-use contracts::model::profiles::Player;
-use contracts::model::{Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::profiles::Player;
+use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::FindFile;
 use support::settings::{Group, MissingKey, Numbers, Settings};
 use support::tables;
@@ -74,8 +74,8 @@ fn text_of(value: &Value) -> String {
     }
 }
 
-/// Reads a scenario and the files that it names into the model, and reports what
-/// the model has no place for.
+/// Reads a scenario and the files that it names into the neutral scenario, and reports what
+/// the neutral scenario has no place for.
 pub(crate) fn read(
     scenario: &format::SaveObject,
     file_name: &str,
@@ -103,7 +103,7 @@ pub(crate) struct Source<'a> {
 }
 
 impl Source<'_> {
-    /// Reads the records that the model has, and the files that they name.
+    /// Reads the records that the neutral scenario has, and the files that they name.
     fn read(
         &self,
         file_name: &str,

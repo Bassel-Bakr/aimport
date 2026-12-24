@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::heights::pushed::samples::sphere;
-use contracts::model::Sourced;
-use contracts::model::map::{Spawn, SpawnGroup};
-use contracts::model::profiles::Range;
+use contracts::scenario::Sourced;
+use contracts::scenario::map::{Spawn, SpawnGroup};
+use contracts::scenario::profiles::Range;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 

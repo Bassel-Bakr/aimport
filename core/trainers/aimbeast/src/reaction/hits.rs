@@ -1,8 +1,8 @@
 //! Tells which bots survive the hits of the new weapon.
 
 use crate::common::weapons::{SHORTEST_INTERVAL, merged_bullets};
-use contracts::model::Scenario;
-use contracts::model::profiles::{Bot, Character, Weapon};
+use contracts::scenario::Scenario;
+use contracts::scenario::profiles::{Bot, Character, Weapon};
 
 /// Real seconds that a player usually needs to aim at a new target.
 const AIMING: f64 = 1.0;
@@ -28,10 +28,10 @@ pub(crate) struct Shots {
 
 impl<'a> Hits<'a> {
     /// Takes a weapon and the bots of a scenario.
-    pub fn new(weapon: &'a Weapon, model: &Scenario) -> Self {
+    pub fn new(weapon: &'a Weapon, scenario: &Scenario) -> Self {
         Self {
             weapon,
-            only_headshots: model.points.only_headshots.value,
+            only_headshots: scenario.points.only_headshots.value,
         }
     }
 

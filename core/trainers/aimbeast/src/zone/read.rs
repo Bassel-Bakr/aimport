@@ -5,8 +5,8 @@ use crate::common::places::{find_tag, placement};
 use crate::file::files::Profile;
 use crate::file::format::{Tag, TagValue, Value};
 use crate::zone::things::{EXIT, PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PORTALS, SOCKET};
-use contracts::model::map::{Effect, Launch, Passage, Zone};
-use contracts::model::profiles::Range;
+use contracts::scenario::map::{Effect, Launch, Passage, Zone};
+use contracts::scenario::profiles::Range;
 use geometry::mesh::Placement;
 use geometry::space::Rotation;
 

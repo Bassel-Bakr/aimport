@@ -8,7 +8,9 @@ use crate::common::engine::GRAVITY;
 use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
-use contracts::model::profiles::{Along, Boost, Bot, Character, Heading, Movement, Pattern, Range};
+use contracts::scenario::profiles::{
+    Along, Boost, Bot, Character, Heading, Movement, Pattern, Range,
+};
 
 /// Time in seconds from the jump at the start of a leap until it sets the speed.
 const DELAY: f64 = 0.2;

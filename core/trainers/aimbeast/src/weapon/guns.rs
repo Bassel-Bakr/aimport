@@ -9,9 +9,9 @@ use crate::file::parts::{NamedValue, Parts, number, scenario_text};
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::WEAPON;
 use crate::weapon::write::records;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Gun, Knockback, Range};
 use contracts::report::Report;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Gun, Knockback, Range};
 
 /// Chance of a shot to hit in every known file, for a bot whose chance is not known.
 const USUAL_CHANCE: f64 = 0.35;

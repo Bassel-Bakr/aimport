@@ -1,6 +1,6 @@
 //! The tries of a bot to crouch, which the game makes with each movement profile.
 
-use contracts::model::profiles::Range;
+use contracts::scenario::profiles::Range;
 
 /// Shortest interval in seconds of a new bot. Its timer is about as short if the interval allows
 /// that, and at least 0.03 s.

@@ -6,8 +6,8 @@ mod tests;
 use std::collections::BTreeSet;
 
 use crate::spawn::write::MARKER;
-use contracts::model::map::Spawn;
-use contracts::model::profiles::{ClearView, Range};
+use contracts::scenario::map::Spawn;
+use contracts::scenario::profiles::{ClearView, Range};
 use geometry::space::{Point, bounds};
 
 /// Reason for bots that only block the spawn points that they stand on.

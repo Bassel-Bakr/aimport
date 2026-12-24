@@ -3,7 +3,7 @@
 use crate::file::files::Profile;
 use crate::file::format::{TagValue, Value};
 use crate::weapon::aiming::write::{HALF, MULTISHOT, PER_DEGREE, PLACE, TURN};
-use contracts::model::aiming::{Aiming, Pattern, Sights, Turn};
+use contracts::scenario::aiming::{Aiming, Pattern, Sights, Turn};
 
 /// Reads where the shots of a weapon go. Each point has this number of bullets if every one has its
 /// own place.

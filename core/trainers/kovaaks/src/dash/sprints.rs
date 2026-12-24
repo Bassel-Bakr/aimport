@@ -3,12 +3,12 @@
 //! A sprint multiplies the highest speed of a bot by `SpeedModifier` for `AbilityDuration`. The bot
 //! tries it like a dash (see [`super::read`]), so it sprints for a share of its time. Ahead, it always
 //! does, and in the other directions only where the ability allows it. Within one sprint, its
-//! acceleration limits how much faster or slower it gets. The model has no sprints, so the bot gets
+//! acceleration limits how much faster or slower it gets. The neutral scenario has no sprints, so the bot gets
 //! the mean speed in each direction for good (docs/porting-followup.md, C-047).
 
 use crate::common::ability::{NO_LIMITS, hurts, is_limited, is_used, pause};
-use contracts::model::Sourced;
-use contracts::model::profiles::{Character, Movement};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Character, Movement};
 use support::settings::Settings;
 
 /// Reason for sprints that become a steady speed.

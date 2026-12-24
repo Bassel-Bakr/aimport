@@ -4,8 +4,8 @@ use crate::common::profiles::{PAUSES, avoids_repeating};
 use crate::file::files::{Files, Profile};
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::MOVEMENT;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Pattern, Range, Swing};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Pattern, Range, Swing};
 use physics::distances::crossing::Sweep;
 
 /// Reason for bots that cross the distance that they keep.

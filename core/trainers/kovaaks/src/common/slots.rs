@@ -3,7 +3,7 @@
 use crate::file::kinds::ROTATION;
 use crate::file::names::{split_extension, weighted};
 use crate::file::profiles::Profiles;
-use contracts::model::{BotKind, Bots, Order, Sourced};
+use contracts::scenario::{BotKind, Bots, Order, Sourced};
 
 /// Returns the names of the bots that can be in a slot.
 pub(crate) fn slot_bots(profiles: &Profiles, slot: &str) -> Vec<String> {

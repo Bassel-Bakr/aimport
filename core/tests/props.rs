@@ -51,7 +51,7 @@ const STATUSES: [&str; 3] = ["confirmed", "read", "inferred"];
 /// Where a path in the scenario may begin besides the scenario itself, and the type there.
 const STARTS: [(&str, &str); 2] = [("character", "Character"), ("bot", "Bot")];
 
-/// The types of the model that only hold another one.
+/// The types of the neutral scenario that only hold another one.
 const WRAPPERS: [&str; 3] = ["Sourced", "Option", "Vec"];
 
 /// The characters that no name of a file on Windows can have.
@@ -229,7 +229,8 @@ impl Prop {
     }
 }
 
-/// The public fields of each type of the model with the types that they hold, by the file and the name of the type.
+/// The public fields of each type of the neutral scenario with the types that they hold, by the file and the name of
+/// the type.
 type Types = BTreeMap<(PathBuf, String), BTreeMap<String, String>>;
 
 /// Lists the files at or below a path.
@@ -278,14 +279,14 @@ fn held(kind: &str) -> String {
     names.next().unwrap_or_default().to_owned()
 }
 
-/// Reads the types of the model from its source files. A field with a type is on a line of its own there.
+/// Reads the types of the neutral scenario from its source files. A field with a type is on a line of its own there.
 fn types() -> Types {
     let folder = place("core/contracts/src");
-    let mut paths = files(&folder.join("model"));
-    paths.push(folder.join("model.rs"));
+    let mut paths = files(&folder.join("scenario"));
+    paths.push(folder.join("scenario.rs"));
     let mut types = Types::new();
     for path in paths {
-        let code = fs::read_to_string(&path).expect("the model is readable");
+        let code = fs::read_to_string(&path).expect("the neutral scenario is readable");
         let mut name = String::new();
         for line in code.lines() {
             if let Some(rest) = line.strip_prefix("pub struct ") {

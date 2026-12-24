@@ -14,9 +14,9 @@ pub mod hero;
 
 use std::collections::BTreeMap;
 
-use contracts::model::Sourced;
-use contracts::model::map::{Area, Effect, Harm, Map, Passage, Spawn};
-use contracts::model::profiles::{Bot, Character, Pattern, Range};
+use contracts::scenario::Sourced;
+use contracts::scenario::map::{Area, Effect, Harm, Map, Passage, Spawn};
+use contracts::scenario::profiles::{Bot, Character, Pattern, Range};
 use geometry::space::{Point, bounds};
 use physics::distances::{FRAME, SPREAD, draw};
 use physics::heights::dice::Dice;

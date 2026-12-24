@@ -1,6 +1,6 @@
 //! Says how far a character moves ahead and back while it moves sideways, and when it takes new directions.
 
-use contracts::model::profiles::{Bot, Directions, weighted_mean};
+use contracts::scenario::profiles::{Bot, Directions, weighted_mean};
 
 /// Reason for a character that moves another way ahead than back while it moves sideways.
 const ONE_PART: &str = "KovaaKs has one number for ahead and back, so how far it moves that way \

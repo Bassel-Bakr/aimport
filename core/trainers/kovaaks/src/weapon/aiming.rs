@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use crate::file::format::Section;
 use crate::file::kinds::pairs;
-use contracts::model::aiming::{Aiming, Pattern, Sights, Turn};
-use contracts::model::profiles::Spread;
+use contracts::scenario::aiming::{Aiming, Pattern, Sights, Turn};
+use contracts::scenario::profiles::Spread;
 use support::settings::{Settings, parse_number, parse_signed};
 
 /// Most bullets of one shot that get a place, so that a damaged file does not need much memory.

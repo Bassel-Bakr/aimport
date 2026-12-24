@@ -1,14 +1,14 @@
 //! Works out how often a bot takes its movement profiles if some have a cooldown.
 //!
 //! A profile with a cooldown cannot come again for that time after it ends, unless all others have to
-//! wait too. The model only knows weights and a fixed order, so the changes are played, and the
+//! wait too. The neutral scenario only knows weights and a fixed order, so the changes are played, and the
 //! weights become the shares of them. Profiles that always follow each other in the same way become a
 //! fixed order (docs/porting-followup.md, C-055).
 
 #[cfg(test)]
 mod tests;
 
-use contracts::model::profiles::{Bot, Range};
+use contracts::scenario::profiles::{Bot, Range};
 use physics::heights::dice::Dice;
 use support::settings::Settings;
 

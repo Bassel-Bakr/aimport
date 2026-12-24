@@ -2,8 +2,8 @@
 
 use crate::file::files::Profile;
 use crate::file::format::{FString, Value};
-use contracts::model::Sourced;
-use contracts::model::profiles::{Pattern, Range, Swing};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Pattern, Range, Swing};
 
 /// Reason for a bot that repeats the movement of a player.
 pub(crate) const RECORDED: &str = "the game plays short parts of the recorded movement in a random order, so it becomes a random one with similar times";

@@ -5,8 +5,8 @@
 use crate::common::ability::{
     NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause, step, wait,
 };
-use contracts::model::Sourced;
-use contracts::model::profiles::{Along, Boost, Bot, Heading, Range};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Along, Boost, Bot, Heading, Range};
 use support::settings::Settings;
 
 /// Reason for the one push that is kept of several.

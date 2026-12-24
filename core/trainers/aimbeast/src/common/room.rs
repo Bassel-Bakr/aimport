@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use contracts::model::profiles::Range;
+use contracts::scenario::profiles::Range;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 

@@ -18,9 +18,9 @@ use crate::reaction::knockback;
 use crate::reaction::replacement::{Effect, Fall, Replacement, clearance_records};
 use crate::reaction::tuning::Wanted;
 use contracts::Effort;
-use contracts::model::map::Map;
-use contracts::model::profiles::{Bot, Movement, Push, Range};
-use contracts::model::{BotKind, Scenario};
+use contracts::scenario::map::Map;
+use contracts::scenario::profiles::{Bot, Movement, Push, Range};
+use contracts::scenario::{BotKind, Scenario};
 use contracts::trainer::Search;
 use geometry::space::Point;
 use physics::heights::pushed::{Lift, Pushed, Zone};
@@ -39,7 +39,7 @@ const NO_SIDE_PUSHES: &str = "it pushes other bots to the side, which no Aimbeas
 /// The bots of a scenario that push each other, and their map.
 pub(crate) struct Pushes<'a> {
     /// The scenario.
-    model: &'a Scenario,
+    scenario: &'a Scenario,
     /// How long a search for better settings of a jetpack may take.
     effort: Effort,
     /// Returns how much of its time a bot is in the air.
@@ -55,9 +55,9 @@ pub(crate) struct Pushes<'a> {
 
 impl<'a> Pushes<'a> {
     /// Takes the bots and the map of a scenario, and how much of its time each bot is in the air.
-    pub fn new(model: &'a Scenario, effort: Effort, time_in_air: fn(&Bot) -> f64) -> Self {
-        let kinds = &model.bots.value.kinds;
-        let map = model.geometry.as_ref().map(|map| &map.value);
+    pub fn new(scenario: &'a Scenario, effort: Effort, time_in_air: fn(&Bot) -> f64) -> Self {
+        let kinds = &scenario.bots.value.kinds;
+        let map = scenario.geometry.as_ref().map(|map| &map.value);
         let turns = |kind: &BotKind| {
             let bot = kind.profile.as_ref();
             let mut patterns = bot.iter().flat_map(|bot| &bot.value.patterns);
@@ -76,7 +76,7 @@ impl<'a> Pushes<'a> {
         let obstacles = map.filter(|map| is_needed || has_zones(map));
         let obstacles = obstacles.map(Obstacles::of);
         Self {
-            model,
+            scenario,
             effort,
             time_in_air,
             kinds,
@@ -184,7 +184,7 @@ impl<'a> Pushes<'a> {
             zones,
         };
         let keeps_fall =
-            leaves_floor(bot, lift) || knockback::is_moved(bot, self.model, self.time_in_air);
+            leaves_floor(bot, lift) || knockback::is_moved(bot, self.scenario, self.time_in_air);
         let formula = Settings::new(&pushed, Rhythm::new(jumps), clearances);
         Some(Replacement {
             lift,

@@ -3,8 +3,8 @@
 use crate::score::penalties::blasts;
 use crate::score::systems::System;
 use crate::score::write::{GAINS, hit_points};
-use contracts::model::{Scenario as Model, Sourced};
 use contracts::report::{NO_POINTS, Report};
+use contracts::scenario::{Scenario, Sourced};
 
 /// Reason for points with a fraction.
 pub(crate) const WHOLE_POINTS: &str =
@@ -68,16 +68,16 @@ fn is_whole(value: f64) -> bool {
 
 /// Returns the points that each kind of event gives or takes away: a kill, a hit on the body, one on
 /// the head, a miss, and then for each bot that it dies by itself.
-pub(crate) fn event_points(model: &Model) -> Vec<Sourced<f64>> {
-    let points = &model.points;
+pub(crate) fn event_points(scenario: &Scenario) -> Vec<Sourced<f64>> {
+    let points = &scenario.points;
     let per_kill = points.per_kill.clone().with(&points.by_lifetime);
-    let [per_body_hit, per_headshot] = hit_points(model);
+    let [per_body_hit, per_headshot] = hit_points(scenario);
     let mut all = vec![
         per_kill,
         per_body_hit,
         per_headshot,
-        model.losses.per_miss.clone(),
+        scenario.losses.per_miss.clone(),
     ];
-    all.extend(blasts(model));
+    all.extend(blasts(scenario));
     all
 }

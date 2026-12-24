@@ -1,7 +1,7 @@
 //! Ends a run after some misses: a shot that misses explodes at the wall behind and kills the player,
 //! who has one life for each miss (docs/porting-followup.md, C-064).
 
-use contracts::model::Scenario;
+use contracts::scenario::Scenario;
 
 /// Reason for a run that ends after a miss.
 const DEADLY: &str = "a shot that misses explodes at the wall behind and kills the player, so shots are very \
@@ -19,19 +19,19 @@ const AGAIN: &str = "each miss before the last one puts the player back to a spa
                      the bots around";
 
 /// Returns the lives of the player, or 0 if nothing limits them.
-pub(crate) fn lives(model: &Scenario) -> f64 {
-    let limits = [model.player_lives.value, model.miss_limit.value];
+pub(crate) fn lives(scenario: &Scenario) -> f64 {
+    let limits = [scenario.player_lives.value, scenario.miss_limit.value];
     let limits = limits.into_iter().flatten();
     limits.min_by(f64::total_cmp).unwrap_or_default()
 }
 
 /// Says how a run ends after some misses, if it does.
-pub(crate) fn reasons(model: &Scenario) -> Vec<&'static str> {
-    let limit = model.miss_limit.value;
+pub(crate) fn reasons(scenario: &Scenario) -> Vec<&'static str> {
+    let limit = scenario.miss_limit.value;
     let reasons = [
         (limit.is_some(), DEADLY),
         (
-            limit.is_some() && model.player_lives.value.is_none(),
+            limit.is_some() && scenario.player_lives.value.is_none(),
             MORTAL,
         ),
         (limit.is_some_and(|limit| limit > 1.0), AGAIN),

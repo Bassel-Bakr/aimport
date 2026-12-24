@@ -4,7 +4,7 @@ use super::{
     Body, Course, FRAMES, Keeper, LANES, Returning, Tape, Walkers, Way, draw, first_way, sides,
     time_of,
 };
-use contracts::model::profiles::{Range, Swing};
+use contracts::scenario::profiles::{Range, Swing};
 
 /// A body that reaches its speed of 500 in half a second.
 const BODY: Body = Body {

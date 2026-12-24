@@ -1,6 +1,6 @@
 //! Bodies that cannot move through each other (docs/porting-followup.md, C-074).
 
-use contracts::model::profiles::Hitbox;
+use contracts::scenario::profiles::Hitbox;
 use geometry::space::Point;
 use physics::obstacles::Outline;
 

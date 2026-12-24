@@ -3,7 +3,7 @@
 use crate::body::HEALTH_STEP;
 use crate::common::rise::Rise;
 use crate::file::text::parse_vector;
-use contracts::model::profiles::{Character, Head, Hitbox, Movement, Shape};
+use contracts::scenario::profiles::{Character, Head, Hitbox, Movement, Shape};
 use support::settings::Settings;
 
 /// Reason for a character that hits or kills others to get health back.

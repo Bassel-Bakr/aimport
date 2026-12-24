@@ -1,8 +1,8 @@
 //! Reads what limits and ends a run, and what the player sees and may do in it.
 
 use crate::session::write::{HOUR, NO_HOURS, WHOLE_SECONDS};
-use contracts::model::Sourced;
-use contracts::model::profiles::Range;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Range;
 use support::settings::{Settings, parse_number};
 
 /// Reads whether a run never ends by itself.

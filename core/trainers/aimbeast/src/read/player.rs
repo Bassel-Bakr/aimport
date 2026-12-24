@@ -6,10 +6,10 @@ use crate::file::presets::CHARACTER_RECORDS;
 use crate::file::schema::CHARACTER;
 use crate::weapon;
 use crate::weapon::read::Stances;
-use contracts::model::Sourced;
-use contracts::model::profiles::Player;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Player;
 
-/// Records of a character that the model has no place for.
+/// Records of a character that the neutral scenario has no place for.
 const CHARACTER_LOSSES: Losses = &[
     ("the player's leaps are not converted yet", &["EnableLeap?"]),
     (

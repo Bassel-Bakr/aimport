@@ -1,9 +1,9 @@
 //! Tests for the player of scenarios.
 
 use super::*;
-use contracts::model::map::Launch;
-use contracts::model::profiles::Range;
-use contracts::model::{Bots, Order, Sourced};
+use contracts::scenario::map::Launch;
+use contracts::scenario::profiles::Range;
+use contracts::scenario::{Bots, Order, Sourced};
 use contracts::scene::{Scene, Show, Wish};
 use physics::walls::Turning;
 

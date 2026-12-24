@@ -3,7 +3,7 @@
 use super::*;
 use crate::read::map as maps;
 use crate::recorded::{Table, compare_equal};
-use contracts::model::map::Map;
+use contracts::scenario::map::Map;
 use physics::obstacles::Obstacles;
 
 /// Reads a map with one object, which has these fields.

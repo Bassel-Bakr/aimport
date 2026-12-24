@@ -6,8 +6,8 @@ mod tests;
 use crate::common::turns::turns;
 use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
-use contracts::model::Sourced;
-use contracts::model::profiles::{
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{
     FARTHEST, First, Half, Heading, Held, Jumps, Movement, Pattern, Range, Reaction, Start, Swing,
     WallTurn,
 };

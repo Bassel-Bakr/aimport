@@ -16,11 +16,11 @@ use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
 use crate::file::value::Value;
 use crate::path::steering::{FULL, Facing, Steering, round_length};
-use contracts::model::map::{Map, Path as Route};
-use contracts::model::profiles::{
+use contracts::scenario::map::{Map, Path as Route};
+use contracts::scenario::profiles::{
     Bot, Directions, First, Flight, Half, Movement, Pattern, Range, Start, Swing,
 };
-use contracts::model::{Scenario, Sourced};
+use contracts::scenario::{Scenario, Sourced};
 use geometry::space::Point;
 
 /// Shortest part of a way in centimetres that counts as a movement in that direction.

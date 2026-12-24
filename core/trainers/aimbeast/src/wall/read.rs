@@ -2,7 +2,7 @@
 
 use crate::file::files::Profile;
 use crate::wall::looking::{DELAY, ENDS, SHARE, SIDES};
-use contracts::model::profiles::{Range, WallTurn};
+use contracts::scenario::profiles::{Range, WallTurn};
 
 /// The ranges of a bot that says nothing about them.
 pub(crate) const USUAL_RANGE: f64 = 300.0;

@@ -1,6 +1,6 @@
 //! The size of the player and of the bodies that move, as several features need it.
 
-use contracts::model::profiles::{Hitbox, Player, Shape};
+use contracts::scenario::profiles::{Hitbox, Player, Shape};
 
 /// Radius of every player.
 pub(crate) const PLAYER_RADIUS: f64 = 26.0;

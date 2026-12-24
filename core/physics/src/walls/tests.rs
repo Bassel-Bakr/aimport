@@ -1,7 +1,7 @@
 //! Tests for walls.
 
 use super::*;
-use contracts::model::profiles::{Half, Held};
+use contracts::scenario::profiles::{Half, Held};
 
 /// Returns a time that is always the same.
 fn always(time: f64) -> Range {

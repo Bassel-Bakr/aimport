@@ -19,9 +19,9 @@ use crate::write::abilities;
 use crate::write::map::Body;
 use crate::write::plain::{NAME_ONLY, bot};
 use crate::zone::write::Frame;
-use contracts::model::Scenario;
-use contracts::model::profiles::{Bot, Player};
 use contracts::report::Report;
+use contracts::scenario::Scenario;
+use contracts::scenario::profiles::{Bot, Player};
 
 /// Name of the profile for how bots aim, which all bots share.
 const AIMING: &str = "Default";
@@ -43,12 +43,12 @@ pub(crate) struct NewBots {
 /// Writes the bots, what is in each slot, and the settings for each slot.
 pub(crate) fn write(
     header: &mut Header,
-    model: &Scenario,
+    scenario: &Scenario,
     player: &Player,
     sections: &mut Sections,
 ) -> NewBots {
-    let new = profiles(model, player, sections, header.report);
-    let bots = &model.bots;
+    let new = profiles(scenario, player, sections, header.report);
+    let bots = &scenario.bots;
     let mut slots = slots::fill(&bots.value, &new.names, sections);
     if bots.value.kinds.iter().any(|kind| kind.profile.is_none()) {
         slots.reasons.push(NAME_ONLY);
@@ -58,19 +58,19 @@ pub(crate) fn write(
     header.set("BotCharacters", slots.all.join(";"));
     header.set("BotTeams", vec!["2"; count].join(";"));
     header.set("InvincibleBots", new.invincible.to_string());
-    bot_lives(header, &model.bot_lives, count);
+    bot_lives(header, &scenario.bot_lives, count);
     new
 }
 
 /// Writes all bots with their movement.
 pub(crate) fn profiles(
-    model: &Scenario,
+    scenario: &Scenario,
     player: &Player,
     sections: &mut Sections,
     report: &mut Report,
 ) -> NewBots {
     sections.add(&AIM, AIMING, Vec::new());
-    let kinds = &model.bots.value.kinds;
+    let kinds = &scenario.bots.value.kinds;
     let mut bots = kinds.iter().map(bot);
     let invincible = bots.all(|bot| bot.value.character.invincible);
     let mut new = NewBots {
@@ -80,13 +80,13 @@ pub(crate) fn profiles(
     };
     for kind in kinds {
         let mut bot = bot(kind);
-        let path = of_bot(model, &kind.name);
+        let path = of_bot(scenario, &kind.name);
         if let Some(path) = path {
             follow(&mut bot.value, path, &kind.name);
         }
         let mut reasons = Vec::new();
         crouching::fit(&mut bot.value, &mut reasons);
-        let only_headshots = ignores_body_hits(model, player, &bot.value);
+        let only_headshots = ignores_body_hits(scenario, player, &bot.value);
         let has_head = bot.value.character.hitbox.head.is_some();
         if only_headshots && !has_head {
             reasons.push(NO_HEAD);
@@ -160,16 +160,16 @@ fn settings(bot: &Bot, character: &str, patterns: &[String]) -> Vec<Pair> {
 }
 
 /// Tells whether hits on the body of a bot do nothing in the source.
-pub(crate) fn ignores_body_hits(model: &Scenario, player: &Player, bot: &Bot) -> bool {
+pub(crate) fn ignores_body_hits(scenario: &Scenario, player: &Player, bot: &Bot) -> bool {
     let mut weapons = player.weapons.iter();
     let hits_only_heads = weapons
         .next()
         .is_some_and(|weapon| weapons::hits_only_heads(&weapon.value));
-    hits_only_heads || model.points.only_headshots.value || bot.character.hitbox.only_headshots
+    hits_only_heads || scenario.points.only_headshots.value || bot.character.hitbox.only_headshots
 }
 
 /// Tells whether all bots have a head.
-pub(crate) fn have_heads(model: &Scenario) -> bool {
-    let mut kinds = model.bots.value.kinds.iter();
+pub(crate) fn have_heads(scenario: &Scenario) -> bool {
+    let mut kinds = scenario.bots.value.kinds.iter();
     kinds.all(|kind| bot(kind).value.character.hitbox.head.is_some())
 }

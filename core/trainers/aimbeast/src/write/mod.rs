@@ -1,4 +1,4 @@
-//! Writes the shared model as an Aimbeast scenario, and reports what each value
+//! Writes the neutral scenario as an Aimbeast scenario, and reports what each value
 //! became.
 //!
 //! The records are those of the newest known files, in their order
@@ -20,40 +20,40 @@ use crate::score::write::Score;
 use crate::session::write::{end_records, ends_by_kills, player_records};
 use crate::write::bots::NewBots;
 use crate::{session, spawn};
-use contracts::model::Scenario as Model;
 use contracts::report::Report;
+use contracts::scenario::Scenario;
 use contracts::{Effort, NewScenario};
 
 /// Writes a scenario with the files that it needs, and reports what each value
 /// became.
 pub(crate) fn write(
-    model: &Model,
+    scenario: &Scenario,
     effort: Effort,
     report: &mut Report,
 ) -> Result<NewScenario, Box<dyn Error>> {
-    let (tracked, gates) = tracks::lay(model, report).unzip();
+    let (tracked, gates) = tracks::lay(scenario, report).unzip();
     let hopped = tracked
         .is_none()
-        .then(|| hops::hop(model, report))
+        .then(|| hops::hop(scenario, report))
         .flatten();
-    let model = tracked.as_ref().or(hopped.as_ref()).unwrap_or(model);
+    let scenario = tracked.as_ref().or(hopped.as_ref()).unwrap_or(scenario);
     let gates = gates.unwrap_or_default();
-    let mut parts = Parts::new(&model.name.value);
-    let score = Score::new(model, ends_by_kills(model), report);
-    let character = convert_character(model, &mut parts, report)?;
-    let bots = bots::write(model, effort, &mut parts, report)?;
-    let map = map::write(model, &bots, &gates, &mut parts, report)?;
+    let mut parts = Parts::new(&scenario.name.value);
+    let score = Score::new(scenario, ends_by_kills(scenario), report);
+    let character = convert_character(scenario, &mut parts, report)?;
+    let bots = bots::write(scenario, effort, &mut parts, report)?;
+    let map = map::write(scenario, &bots, &gates, &mut parts, report)?;
     let records = [
-        session::write::records(model, &character, bots.only_headshots, &map.name, report),
+        session::write::records(scenario, &character, bots.only_headshots, &map.name, report),
         bot_records(&bots),
         spawn::write::records(bots.delay, [bots.together, bots.in_turn], &map.blocked),
-        score.records(model),
+        score.records(scenario),
         score.system.movement_records(score.factor),
-        player_records(model, report),
+        player_records(scenario, report),
         end_records(
-            model,
+            scenario,
             &map.groups,
-            score.system.distance_limit(model),
+            score.system.distance_limit(scenario),
             report,
         ),
         score.event_records(),
@@ -80,19 +80,22 @@ fn replace(records: &mut [NamedValue], changes: Vec<NamedValue>) {
 /// Writes the player, if there is more than a name, and returns the name of the
 /// character.
 fn convert_character(
-    model: &Model,
+    scenario: &Scenario,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
-    let (name, reasons) = match &model.player {
-        Some(player) => (player::write(model, player, parts, report)?, [].as_slice()),
+    let (name, reasons) = match &scenario.player {
+        Some(player) => (
+            player::write(scenario, player, parts, report)?,
+            [].as_slice(),
+        ),
         None => (
-            model.character.value.clone(),
+            scenario.character.value.clone(),
             ["characters are not converted yet, so Aimbeast needs one with this name"].as_slice(),
         ),
     };
     let target = format!("CharacterProfile = {name}");
-    report.add_value(&model.character, Some(target), reasons);
+    report.add_value(&scenario.character, Some(target), reasons);
     Ok(name)
 }
 

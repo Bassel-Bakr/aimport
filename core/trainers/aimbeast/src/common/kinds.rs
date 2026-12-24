@@ -1,7 +1,7 @@
 //! What the kinds of bots of a scenario have in common.
 
-use contracts::model::BotKind;
-use contracts::model::profiles::Bot;
+use contracts::scenario::BotKind;
+use contracts::scenario::profiles::Bot;
 
 /// Returns what the most common bot says about something that all bots share, and
 /// whether others say something else.

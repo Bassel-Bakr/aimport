@@ -33,9 +33,9 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
 
 ## How it works
 
-The copy is not built from the model that both games share, because the model does not have everything. Instead, the changes go into the
-files of the original, and all that nobody touched stays as it is. A `.sce` keeps every other byte. The files of Aimbeast are packed
-again, so only what they contain stays the same:
+The copy is not built from the neutral scenario that both games share, because the neutral scenario does not have
+everything. Instead, the changes go into the files of the original, and all that nobody touched stays as it is. A `.sce`
+keeps every other byte. The files of Aimbeast are packed again, so only what they contain stays the same:
 
 | | KovaaKs | Aimbeast |
 |---|---|---|

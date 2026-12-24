@@ -6,7 +6,7 @@
 
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
-use contracts::model::BotKind;
+use contracts::scenario::BotKind;
 
 /// The records for bots that appear together, as a report shows them.
 pub(crate) const TARGET: &str =

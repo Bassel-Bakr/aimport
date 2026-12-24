@@ -3,7 +3,7 @@
 use crate::file::format::Value;
 use crate::file::parts::number;
 use crate::recorded::{STEP, changes, read_weapon};
-use contracts::model::profiles::Slowdown;
+use contracts::scenario::profiles::Slowdown;
 use support::recorded::{Finding, Known, Table, compare};
 
 /// A slow-down takes the same speed away for the same time, and the last one counts. AimPort

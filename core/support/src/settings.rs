@@ -1,4 +1,4 @@
-//! The settings of a source file, and the account of those that the model has
+//! The settings of a source file, and the account of those that the neutral scenario has
 //! no place for. Readers of all games share it.
 
 use std::collections::{HashMap, HashSet};
@@ -6,9 +6,9 @@ use std::error::Error;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-use contracts::model::Sourced;
-use contracts::model::profiles::Range;
 use contracts::report::Report;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Range;
 use serde::Deserialize;
 
 /// Longest part of a value that a report shows.
@@ -38,7 +38,7 @@ pub struct Group {
     #[serde(default)]
     idle: &'static str,
     /// Reason while the group is on, or nothing if the settings are in the
-    /// model, so that the writer reports them.
+    /// neutral scenario, so that the writer reports them.
     #[serde(borrow)]
     reason: Option<&'static str>,
     /// Each key, with the value that the game uses if it is missing. The value
@@ -248,7 +248,7 @@ impl<'a> Settings<'a> {
     }
 
     /// Returns the reasons of all settings that have an effect, but no place in
-    /// the model.
+    /// the neutral scenario.
     pub fn losses(&self) -> Vec<&'static str> {
         let changed = |group: &&Group| group.keys.iter().any(|(key, _)| !self.is_default(key));
         let groups = self.groups.iter().filter(|group| self.is_on(group));
@@ -266,7 +266,7 @@ impl<'a> Settings<'a> {
         reasons
     }
 
-    /// Reports every setting that the model does not have, and notes the others
+    /// Reports every setting that the neutral scenario does not have, and notes the others
     /// for the writer.
     pub fn account_for_all(&self, report: &mut Report) {
         for (key, value) in &self.unusable {

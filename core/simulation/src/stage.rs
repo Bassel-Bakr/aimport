@@ -2,8 +2,8 @@
 
 use crate::zones::actor::{Actor, Manners, Role};
 use crate::zones::crowd::Blocker;
-use contracts::model::profiles::{Bot, Gun};
-use contracts::model::{Bots, Order};
+use contracts::scenario::profiles::{Bot, Gun};
+use contracts::scenario::{Bots, Order};
 use geometry::space::Point;
 use physics::distances::{SPREAD, draw};
 use physics::heights::dice::Dice;

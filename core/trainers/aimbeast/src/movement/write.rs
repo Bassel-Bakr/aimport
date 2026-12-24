@@ -4,7 +4,7 @@ use crate::common::profiles::{PAUSES, weights};
 use crate::common::steering::back_factor;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
-use contracts::model::profiles::{Change, First, Half, Movement, Pattern, Range, Start, Swing};
+use contracts::scenario::profiles::{Change, First, Half, Movement, Pattern, Range, Start, Swing};
 
 /// Weight of left and right if the first direction ahead or back is known. The game divides the weights
 /// of ahead and back by the sum of all four, and those of left and right only by their own.

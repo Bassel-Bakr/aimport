@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::common;
 use contracts::draft::{Change, Draft, Entry, Field, Group, Item, Order};
-use contracts::model::Scenario;
+use contracts::scenario::Scenario;
 use contracts::trainer::{FileName, FindFile, Trainer};
 
 /// The name of the copies, which is nowhere in a scenario.

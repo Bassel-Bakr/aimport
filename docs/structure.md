@@ -66,8 +66,9 @@ Each crate may only use those above it in this table. The compiler refuses loops
 Every crate depends on it, so a change there rebuilds everything and can break everybody's work. It gets a small commit of its
 own, before work in parallel starts.
 
-It has the scenario (`model`), the report, what can be wrong in a file, the `Trainer` interface with `Search`, `NewScenario`,
-`Part`, `FileName` and `FindFile`, the types of a scene and of a run, and what somebody changes in a copy (`draft`).
+It has the neutral scenario (`scenario`), the report, what can be wrong in a file, the `Trainer` interface with `Search`,
+`NewScenario`, `Part`, `FileName` and `FindFile`, the types of a scene and of a run, and what somebody changes in a copy
+(`draft`).
 
 - **Only the types of the scenario are there.** Small functions that only read one type stay with it. Finding obstacles in a map
   and the like is in `physics`.

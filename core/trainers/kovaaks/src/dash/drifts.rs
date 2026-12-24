@@ -3,8 +3,8 @@
 //! does the next one, as soon as the ability is ready again. That one kills it.
 
 use crate::common::ability::{heading, hurts, is_along, is_used};
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Dash, Range};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Bot, Dash, Range};
 use support::settings::Settings;
 
 /// Health of a character that nothing has hurt, in percent.

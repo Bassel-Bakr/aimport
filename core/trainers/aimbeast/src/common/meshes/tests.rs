@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::map::build::build;
-use contracts::model::map::Map;
+use contracts::scenario::map::Map;
 use geometry::mesh::Placement;
 use geometry::solid::{Solid, Surface};
 use geometry::space::{Rotation, bounds};

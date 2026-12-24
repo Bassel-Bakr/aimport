@@ -1,7 +1,7 @@
 //! Tests for Reflex maps.
 
 use super::*;
-use contracts::model::map::Map;
+use contracts::scenario::map::Map;
 use physics::obstacles::Obstacles;
 
 /// A clipped ramp, which rises to the right. It is 100 wide, 50 high and 300
@@ -13,7 +13,7 @@ const RAMP: &str = "reflex map version 8\nglobal\n\tbrush\n\t\tvertices\n\
     \t\t\t0.0 0.0 1.0 1.0 0.0 0 1 2 0x00000000 internal/editor/textures/editor_clip\n\
     \t\t\t0.0 0.0 1.0 1.0 0.0 3 4 5 0x00000000 internal/editor/textures/editor_clip\n";
 
-/// The axes of a brush are put in the order of the model.
+/// The axes of a brush are put in the order of the neutral scenario.
 #[test]
 fn brushes_are_read() {
     let layout = read(RAMP);

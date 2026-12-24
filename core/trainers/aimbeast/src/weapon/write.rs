@@ -5,7 +5,7 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::weapon::aiming;
 use crate::weapon::read::PROJECTILE_RADIUS;
-use contracts::model::profiles::{Magazine, Weapon};
+use contracts::scenario::profiles::{Magazine, Weapon};
 
 /// Records of a weapon for the bullets that a hit and a kill put back: the switch for all of them,
 /// and the number that counts without it.

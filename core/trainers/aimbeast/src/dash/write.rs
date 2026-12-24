@@ -3,7 +3,7 @@
 use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
-use contracts::model::profiles::{Bot, Dash, Heading, Pattern};
+use contracts::scenario::profiles::{Bot, Dash, Heading, Pattern};
 
 /// Distance in centimetres before the end of its way at which the game stops a blink.
 pub(crate) const GAP: f64 = 2.0;

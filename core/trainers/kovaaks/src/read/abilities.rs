@@ -7,8 +7,8 @@ use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
 use crate::reaction::pushes::push;
 use crate::weapon::read::reaches_nobody;
-use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Bot;
 use support::settings::Settings;
 
 /// Reason for melee abilities that hurt or push others, unless they are the pushes of a helper.

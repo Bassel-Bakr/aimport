@@ -9,7 +9,7 @@ use crate::file::objects;
 use crate::file::objects::vector_text;
 use crate::map::json::VOLUME;
 use crate::map::meshes::parts;
-use contracts::model::map::{Area, Map, Spawn, SpawnGroup};
+use contracts::scenario::map::{Area, Map, Spawn, SpawnGroup};
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation, hull};

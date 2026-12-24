@@ -6,7 +6,7 @@ mod tests;
 use crate::common::waypoints::Waypoints;
 use crate::file::json::{LENGTH, UNUSABLE, placement, property};
 use crate::file::value::Value;
-use contracts::model::map::{Effect, Harm, Passage, Zone};
+use contracts::scenario::map::{Effect, Harm, Passage, Zone};
 use geometry::mesh::Placement;
 
 /// Returns where the place of a zone is in it, as a share of its size from its middle. Maps before version

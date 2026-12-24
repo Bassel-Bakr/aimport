@@ -6,8 +6,8 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::spawn::points::{Blocked, Points};
 use crate::spawn::waves;
-use contracts::model::map::Spawn;
-use contracts::model::profiles::Range;
+use contracts::scenario::map::Spawn;
+use contracts::scenario::profiles::Range;
 use geometry::space::Point;
 
 /// Scale of every spawn point in a known file.

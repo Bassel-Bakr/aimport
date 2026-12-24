@@ -1,8 +1,8 @@
 //! A bot and a map for tests.
 
-use contracts::model::Sourced;
-use contracts::model::map::{Area, Effect, Map, Spawn, SpawnGroup, Zone};
-use contracts::model::profiles::{Bot, First, Half, Movement, Pattern, Range, Start, Swing};
+use contracts::scenario::Sourced;
+use contracts::scenario::map::{Area, Effect, Map, Spawn, SpawnGroup, Zone};
+use contracts::scenario::profiles::{Bot, First, Half, Movement, Pattern, Range, Start, Swing};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::heights::pushed::samples::sphere;

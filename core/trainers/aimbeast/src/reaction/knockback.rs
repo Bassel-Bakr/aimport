@@ -20,8 +20,8 @@ use crate::common::weapons::{PUSH, first_weapon, merged_bullets};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use crate::reaction::hits::Hits;
-use contracts::model::profiles::{Bot, Knockback, Range, Weapon};
-use contracts::model::{BotKind, Scenario};
+use contracts::scenario::profiles::{Bot, Knockback, Range, Weapon};
+use contracts::scenario::{BotKind, Scenario};
 
 /// Share of its time in the air from which a bot is hardly ever on the ground.
 const NEARLY_ALWAYS: f64 = 0.9;
@@ -70,11 +70,11 @@ const UPWARD: &str = "a hit does not push it up or down by itself";
 /// depends on how much of its time each bot is in the air.
 pub(crate) fn records(
     weapon: &Weapon,
-    model: &Scenario,
+    scenario: &Scenario,
     time_in_air: fn(&Bot) -> f64,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
-    let Some(hits) = PushingHits::new(weapon, model, time_in_air) else {
+    let Some(hits) = PushingHits::new(weapon, scenario, time_in_air) else {
         return Vec::new();
     };
     let Some((speed, differs)) = hits.shared_speed() else {
@@ -116,12 +116,12 @@ pub(crate) fn records(
 /// only walks, and adds the reason. Others need none.
 pub(crate) fn bot_records(
     bot: &Bot,
-    model: &Scenario,
+    scenario: &Scenario,
     time_in_air: fn(&Bot) -> f64,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
-    let hits = first_weapon(model);
-    let hits = hits.and_then(|weapon| PushingHits::new(weapon, model, time_in_air));
+    let hits = first_weapon(scenario);
+    let hits = hits.and_then(|weapon| PushingHits::new(weapon, scenario, time_in_air));
     if !hits.is_some_and(|hits| hits.lift(bot)) {
         return Vec::new();
     }
@@ -133,9 +133,9 @@ pub(crate) fn bot_records(
 }
 
 /// Tells whether the hits of the first weapon move a bot in the source.
-pub(crate) fn is_moved(bot: &Bot, model: &Scenario, time_in_air: fn(&Bot) -> f64) -> bool {
-    let hits = first_weapon(model);
-    let hits = hits.and_then(|weapon| PushingHits::new(weapon, model, time_in_air));
+pub(crate) fn is_moved(bot: &Bot, scenario: &Scenario, time_in_air: fn(&Bot) -> f64) -> bool {
+    let hits = first_weapon(scenario);
+    let hits = hits.and_then(|weapon| PushingHits::new(weapon, scenario, time_in_air));
     hits.is_some_and(|hits| hits.hits.is_survivor(bot) && hits.moves(bot))
 }
 
@@ -162,11 +162,15 @@ struct PushingHits<'a> {
 
 impl<'a> PushingHits<'a> {
     /// Takes a weapon and the bots of a scenario, if its hits push at all.
-    fn new(weapon: &'a Weapon, model: &'a Scenario, time_in_air: fn(&Bot) -> f64) -> Option<Self> {
+    fn new(
+        weapon: &'a Weapon,
+        scenario: &'a Scenario,
+        time_in_air: fn(&Bot) -> f64,
+    ) -> Option<Self> {
         Some(Self {
-            hits: Hits::new(weapon, model),
+            hits: Hits::new(weapon, scenario),
             knockback: weapon.knockback?,
-            kinds: &model.bots.value.kinds,
+            kinds: &scenario.bots.value.kinds,
             time_in_air,
         })
     }

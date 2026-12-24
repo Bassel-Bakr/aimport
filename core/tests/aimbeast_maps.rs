@@ -5,9 +5,9 @@
 use aimbeast::file::format::{Container, SaveObject};
 use aimbeast::file::schema::MAP;
 use aimbeast_map::{Block, Vector, blocks, check, turn};
-use contracts::model::map::{Map, Spawn};
-use contracts::model::{Bots, Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::map::{Map, Spawn};
+use contracts::scenario::{Bots, Scenario, Sourced};
 use contracts::trainer::find_nothing;
 use contracts::{Effort, NewScenario};
 use convert::{convert, find};

@@ -1,8 +1,8 @@
 //! Compares where the player starts in a scenario and in its conversion.
 
-use contracts::model::Scenario;
-use contracts::model::map::{Effect, Map, Spawn};
-use contracts::model::profiles::{self, Character, Head, Hitbox, Movement, Range};
+use contracts::scenario::Scenario;
+use contracts::scenario::map::{Effect, Map, Spawn};
+use contracts::scenario::profiles::{self, Character, Head, Hitbox, Movement, Range};
 use geometry::solid::{self, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::obstacles::Obstacles;

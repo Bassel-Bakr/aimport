@@ -5,7 +5,7 @@ use crate::body::write::{
 };
 use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS};
 use crate::file::files::Profile;
-use contracts::model::profiles::{Character, Directions, Head, Hitbox, Movement, Shape};
+use contracts::scenario::profiles::{Character, Directions, Head, Hitbox, Movement, Shape};
 
 /// Radius that stands for the one of a human body.
 const HUMAN_RADIUS: f64 = 45.0;

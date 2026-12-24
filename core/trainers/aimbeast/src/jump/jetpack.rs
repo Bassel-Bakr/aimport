@@ -7,13 +7,13 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::jump::read::ON_SPAWN;
 use crate::jump::tries::Tries;
-use contracts::model::profiles::{AirJumps, Held, Jetpack, Jumps, Movement, Range};
+use contracts::scenario::profiles::{AirJumps, Held, Jetpack, Jumps, Movement, Range};
 
 /// Reason for a jetpack that is not on and off by a single chance or in turns.
 const RHYTHM: &str =
     "its jetpack is on and off for as long as in Aimbeast on average, but at other times";
 
-/// Records of a jetpack that the model has no place for.
+/// Records of a jetpack that the neutral scenario has no place for.
 const LOSSES: Losses = &[
     (
         "its jetpack always has the mean of the random forces in Aimbeast",
@@ -56,7 +56,7 @@ const NOTHING: [&str; 6] = [
     "JetpackFallingBrakingSpeedSpin",
 ];
 
-/// Records of a jetpack for the jump key that the model has no place for.
+/// Records of a jetpack for the jump key that the neutral scenario has no place for.
 const KEY_LOSSES: Losses = &[(
     "it does not jump by itself close to the ground",
     &["JetpackMinFloorClearance"],

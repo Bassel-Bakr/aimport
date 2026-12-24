@@ -5,7 +5,7 @@ mod tests;
 
 use crate::movement::rules;
 use crate::movement::slopes::STEEPEST_SLOPE;
-use contracts::model::profiles::{AirJumps, Bot, Directions, Flight, Jetpack, Movement};
+use contracts::scenario::profiles::{AirJumps, Bot, Directions, Flight, Jetpack, Movement};
 use support::settings::Settings;
 
 /// Delay in seconds that nobody notices.

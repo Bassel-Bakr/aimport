@@ -1,5 +1,5 @@
-//! Reads a KovaaKs scenario into the shared model, and reports every setting
-//! and section that the model has no place for.
+//! Reads a KovaaKs scenario into the neutral scenario, and reports every setting
+//! and section that the neutral scenario has no place for.
 
 pub(crate) mod abilities;
 pub(crate) mod bots;
@@ -21,12 +21,12 @@ use crate::read::bots::forget_steps;
 use crate::score::read as scores;
 use crate::session::read as sessions;
 use crate::weapon::{backfire, hits};
-use contracts::model::{Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::{Scenario, Sourced};
 use support::settings::{MissingKey, Settings};
 
-/// Reads a scenario into the model, and reports the settings and sections that
-/// the model has no place for.
+/// Reads a scenario into the neutral scenario, and reports the settings and sections that
+/// the neutral scenario has no place for.
 pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Report), MissingKey> {
     let profiles = Profiles::new(&document.sections);
     let top = header::read(document);
@@ -49,7 +49,7 @@ pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     Ok((scenario, report))
 }
 
-/// Reads the settings that the model has.
+/// Reads the settings that the neutral scenario has.
 fn scenario(profiles: &Profiles, top: &Settings, file_name: &str) -> Result<Scenario, MissingKey> {
     let found = Some(top.text("Name")).filter(|name| !name.is_empty());
     let run = sessions::read(top);

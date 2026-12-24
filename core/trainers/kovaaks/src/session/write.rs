@@ -3,27 +3,27 @@
 use crate::file::header::Header;
 use crate::file::text::format_number;
 use crate::session::{INFINITE_TIME, misses};
-use contracts::model::profiles::Range;
-use contracts::model::{Scenario, Sourced};
+use contracts::scenario::profiles::Range;
+use contracts::scenario::{Scenario, Sourced};
 
 /// Reason for the challenge mode, which KovaaKs stores and other games may not.
 const CHALLENGE: &str = "AimPort treats every scenario as a challenge with a time limit";
 
 /// Writes the settings about the session and the end of a run.
-pub(crate) fn write(header: &mut Header, model: &Scenario) {
+pub(crate) fn write(header: &mut Header, scenario: &Scenario) {
     let target = Some("IsChallenge = true".to_owned());
     header.report.add(&[], target, &[CHALLENGE]);
-    time_limit(header, model);
-    header.convert_number(&model.time_scale, "Timescale");
-    header.convert_number(&model.time_per_kill, "TimeRefilledByKill");
-    header.convert_limit(&model.kill_limit, "EndChallengeAfterKills");
-    header.convert_limit(&model.damage_limit, "EndChallengeAfterDamage");
-    field_of_view(header, &model.field_of_view);
-    let lives = misses::lives(model).to_string();
-    let reasons = misses::reasons(model);
+    time_limit(header, scenario);
+    header.convert_number(&scenario.time_scale, "Timescale");
+    header.convert_number(&scenario.time_per_kill, "TimeRefilledByKill");
+    header.convert_limit(&scenario.kill_limit, "EndChallengeAfterKills");
+    header.convert_limit(&scenario.damage_limit, "EndChallengeAfterDamage");
+    field_of_view(header, &scenario.field_of_view);
+    let lives = misses::lives(scenario).to_string();
+    let reasons = misses::reasons(scenario);
     let key = "PlayerMaxLives";
-    header.convert(&model.miss_limit, key, lives.clone(), &reasons);
-    header.convert(&model.player_lives, key, lives, &[]);
+    header.convert(&scenario.miss_limit, key, lives.clone(), &reasons);
+    header.convert(&scenario.player_lives, key, lives, &[]);
 }
 
 /// Writes the limits of the horizontal field of view.
@@ -41,14 +41,14 @@ fn field_of_view(header: &mut Header, limits: &Sourced<Option<Range>>) {
 
 /// Writes the time limit in game seconds, which is very long if a run has
 /// no end.
-fn time_limit(header: &mut Header, model: &Scenario) {
+fn time_limit(header: &mut Header, scenario: &Scenario) {
     let key = "Timelimit";
-    let limit = model.time_limit.value * model.time_scale.value;
-    if model.infinite_time.value {
+    let limit = scenario.time_limit.value * scenario.time_scale.value;
+    if scenario.infinite_time.value {
         let text = format_number(limit.max(INFINITE_TIME));
-        header.convert(&model.infinite_time, key, text, &[]);
+        header.convert(&scenario.infinite_time, key, text, &[]);
     } else {
-        let sources = model.time_limit.clone().with(&model.time_scale);
+        let sources = scenario.time_limit.clone().with(&scenario.time_scale);
         header.convert(&sources, key, format_number(limit), &[]);
     }
 }

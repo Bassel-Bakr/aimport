@@ -11,9 +11,9 @@ mod tests;
 
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
-use contracts::model::Scenario as Model;
-use contracts::model::map::{Area, Path};
 use contracts::report::Report;
+use contracts::scenario::Scenario;
+use contracts::scenario::map::{Area, Path};
 use geometry::space::Point;
 
 /// Time in seconds between two checks for a spawn.
@@ -44,20 +44,20 @@ const ALONE: &str = "Aimbeast can only let a bot hop along a path if it is the o
 
 /// Returns the scenario in which the bot hops along the points of its path instead, if the scenario
 /// has a path that it can follow like that, and reports the path.
-pub(crate) fn hop(model: &Model, report: &mut Report) -> Option<Model> {
-    let map = &model.geometry.as_ref()?.value;
+pub(crate) fn hop(scenario: &Scenario, report: &mut Report) -> Option<Scenario> {
+    let map = &scenario.geometry.as_ref()?.value;
     let groups = map.spawn_groups.iter().enumerate();
     let mut paths = groups.filter_map(|(index, group)| Some((index, group.path.as_ref()?)));
     let (index, path) = paths.next()?;
-    let bots = &model.bots.value;
+    let bots = &scenario.bots.value;
     let is_alone = bots.count == 1 && bots.kinds.len() == 1 && paths.next().is_none();
     if !is_alone || path.value.speed <= 0.0 {
-        report_all(model, report);
+        report_all(scenario, report);
         return None;
     }
     let hop = hop_time(&path.value);
     let points = points(&path.value, hop);
-    let mut new = model.clone();
+    let mut new = scenario.clone();
     let group = &mut new.geometry.as_mut()?.value.spawn_groups[index];
     let first = group.areas.first().copied().unwrap_or_default();
     group.areas = points.iter().map(|&position| at(first, position)).collect();
@@ -80,8 +80,8 @@ pub(crate) fn hop(model: &Model, report: &mut Report) -> Option<Model> {
 }
 
 /// Reports every path as lost.
-fn report_all(model: &Model, report: &mut Report) {
-    let maps = model.geometry.iter().map(|map| &map.value);
+fn report_all(scenario: &Scenario, report: &mut Report) {
+    let maps = scenario.geometry.iter().map(|map| &map.value);
     let groups = maps.flat_map(|map| &map.spawn_groups);
     for path in groups.filter_map(|group| group.path.as_ref()) {
         report.add_value(path, None, &[ALONE]);

@@ -4,8 +4,8 @@ use crate::Kovaaks;
 use crate::file::kinds::DODGE;
 use crate::reaction::read::{FOLLOWS, RETURNS, change_by_hits, to_hits};
 use crate::recorded::{Cells, Finding, Row, Table, compare_equal, drawn, shown};
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Change, Reaction};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Bot, Change, Reaction};
 use contracts::trainer::{Trainer, find_nothing};
 
 /// Reason for a bot that dies some time after it sees the player.

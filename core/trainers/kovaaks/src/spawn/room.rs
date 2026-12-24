@@ -4,7 +4,7 @@
 mod tests;
 
 use crate::common::step::distance_to_body;
-use contracts::model::profiles::ClearView;
+use contracts::scenario::profiles::ClearView;
 use support::settings::Settings;
 
 /// Share of its radius that a body keeps away from others in any case.

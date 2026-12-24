@@ -7,8 +7,8 @@
 use crate::common::events::read::{Event, take};
 use crate::common::events::write::NewEvent;
 use crate::file::files::Profile;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Freeze, Range};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Bot, Freeze, Range};
 
 /// Names of an event that stops a bot for a time when its timer ends.
 const FREEZE: [&str; 2] = ["TIMER", "FREEZE"];

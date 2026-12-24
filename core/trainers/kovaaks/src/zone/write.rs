@@ -6,8 +6,8 @@ mod tests;
 
 use crate::file::json::LENGTH;
 use crate::file::objects::{game_object, waypoint};
-use contracts::model::map::{Effect, GRAVITY, Harm, Launch, Passage, Zone};
-use contracts::model::profiles::Character;
+use contracts::scenario::map::{Effect, GRAVITY, Harm, Launch, Passage, Zone};
+use contracts::scenario::profiles::Character;
 use geometry::space::{Point, Rotation};
 use serde_json::{Value, json};
 

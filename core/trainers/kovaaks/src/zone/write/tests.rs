@@ -3,7 +3,7 @@
 use super::*;
 use crate::file::format;
 use crate::read::map as maps;
-use contracts::model::profiles::Range;
+use contracts::scenario::profiles::Range;
 
 /// A player and a bot.
 const FRAMES: [Frame; 2] = [

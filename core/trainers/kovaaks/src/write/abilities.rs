@@ -12,8 +12,8 @@ use crate::file::sections::{Pair, Sections};
 use crate::file::text::format_number;
 use crate::flight::write as boosts;
 use crate::reaction::freezes;
-use contracts::model::profiles::Bot;
 use contracts::report::Report;
+use contracts::scenario::profiles::Bot;
 
 /// Time in seconds between two tries of a bot, as most files have it.
 const STEP: f64 = 0.1;

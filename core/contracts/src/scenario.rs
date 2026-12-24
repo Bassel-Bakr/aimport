@@ -1,4 +1,4 @@
-//! Shared scenario model, independent of any game. It says what the source
+//! The neutral scenario, independent of any game. It says what the source
 //! scenario does, and each writer decides whether its game can do the same.
 //!
 //! It has the session, the score rules, what ends a run, the player, the bots
@@ -152,7 +152,7 @@ pub struct Points {
     pub most_for_distance: Sourced<Option<f64>>,
     /// Points for the strafes of the player, if it gets some.
     pub strafes: Option<Sourced<Strafes>>,
-    /// Whether anything that the model does not have gives points too.
+    /// Whether anything that the neutral scenario does not have gives points too.
     pub others: bool,
 }
 

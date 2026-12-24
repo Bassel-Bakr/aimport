@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::samples::{map, runner};
-use contracts::model::map::{Effect, Harm};
+use contracts::scenario::map::{Effect, Harm};
 
 /// Lets a player hold the same keys for some seconds, and returns the player.
 fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {

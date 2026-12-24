@@ -8,8 +8,8 @@ use crate::score::events::{EVENT_COUNT, EVENT_GUID};
 use crate::score::factor::{convert_factor, event_points};
 use crate::score::penalties::{BLAST, blasts};
 use crate::score::systems::System;
-use contracts::model::{Multipliers, Points, Scenario as Model, Sourced};
 use contracts::report::Report;
+use contracts::scenario::{Multipliers, Points, Scenario, Sourced};
 
 /// Reason for points that a miss takes away.
 pub(crate) const NO_DEBT: &str = "Aimbeast never lets the score fall below zero";
@@ -52,20 +52,24 @@ pub(crate) struct Score {
 impl Score {
     /// Converts the score rules of a scenario that a number of kills may end. The time left can only be
     /// scored by itself.
-    pub(crate) fn new(model: &Model, ends_by_kills: bool, report: &mut Report) -> Self {
-        let is_race = is_race(model, ends_by_kills);
-        let multipliers = convert_multipliers(&model.multipliers, is_race, report);
-        report_missing_rules(model, is_race, report);
+    pub(crate) fn new(scenario: &Scenario, ends_by_kills: bool, report: &mut Report) -> Self {
+        let is_race = is_race(scenario, ends_by_kills);
+        let multipliers = convert_multipliers(&scenario.multipliers, is_race, report);
+        report_missing_rules(scenario, is_race, report);
         if is_race {
-            Self::for_time_left(model, multipliers, report)
+            Self::for_time_left(scenario, multipliers, report)
         } else {
-            Self::for_events(model, multipliers, report)
+            Self::for_events(scenario, multipliers, report)
         }
     }
 
     /// Scores the time left. As each finished run has the same kills, one point
     /// for a kill makes the time left decide.
-    fn for_time_left(model: &Model, multipliers: [&'static str; 2], report: &mut Report) -> Self {
+    fn for_time_left(
+        scenario: &Scenario,
+        multipliers: [&'static str; 2],
+        report: &mut Report,
+    ) -> Self {
         let is_whole = multipliers == [TIME_LEFT; 2];
         let factor = if is_whole { "" } else { "the root of " };
         let target = format!("ScorePerKill = 1, multiplied by {factor}{TIME_LEFT}");
@@ -74,9 +78,9 @@ impl Score {
             "the score is the root of that in the source, which ranks runs in the same order",
         ];
         let reasons = &reasons[..2 - usize::from(is_whole)];
-        report.add_value(&model.points.per_second_left, Some(target), reasons);
+        report.add_value(&scenario.points.per_second_left, Some(target), reasons);
         let reason = "Aimbeast cannot take points for misses from the time left";
-        report.add_value(&model.losses.per_miss, None, &[reason]);
+        report.add_value(&scenario.losses.per_miss, None, &[reason]);
         Self {
             per_kill: 1.0,
             per_body_hit: 0.0,
@@ -89,18 +93,22 @@ impl Score {
     }
 
     /// Scores kills, hits and misses.
-    fn for_events(model: &Model, multipliers: [&'static str; 2], report: &mut Report) -> Self {
-        let points = &model.points;
+    fn for_events(
+        scenario: &Scenario,
+        multipliers: [&'static str; 2],
+        report: &mut Report,
+    ) -> Self {
+        let points = &scenario.points;
         let reason = if gives_other_points(points) {
             "Aimbeast cannot add points for the time left to other points"
         } else {
             "Aimbeast can only rank runs by time if they end at a number of kills"
         };
         report.add_value(&points.per_second_left, None, &[reason]);
-        let events = event_points(model);
-        let system = System::new(model);
+        let events = event_points(scenario);
+        let system = System::new(scenario);
         let factor = convert_factor(&events, system, report);
-        system.report(model, factor, report);
+        system.report(scenario, factor, report);
         let [per_kill, per_body_hit, per_headshot, per_miss, ..] = &events[..] else {
             unreachable!("each scenario has these four")
         };
@@ -122,9 +130,9 @@ impl Score {
     }
 
     /// Builds the score records.
-    pub(crate) fn records(&self, model: &Model) -> Vec<NamedValue> {
+    pub(crate) fn records(&self, scenario: &Scenario) -> Vec<NamedValue> {
         let [primary, secondary] = self.multipliers;
-        let by_lifetime = model.points.by_lifetime.value;
+        let by_lifetime = scenario.points.by_lifetime.value;
         vec![
             ("ScoringSystem", text(self.system.name())),
             ("ScorePerKill", Value::Float(self.per_kill as f32)),
@@ -160,8 +168,8 @@ impl Score {
 }
 
 /// Tells whether only the time left after all kills gives points, if a number of kills ends a run.
-pub(crate) fn is_race(model: &Model, ends_by_kills: bool) -> bool {
-    let points = &model.points;
+pub(crate) fn is_race(scenario: &Scenario, ends_by_kills: bool) -> bool {
+    let points = &scenario.points;
     points.per_second_left.value > 0.0 && ends_by_kills && !gives_other_points(points)
 }
 
@@ -181,9 +189,9 @@ fn gives_other_points(points: &Points) -> bool {
 
 /// Returns the points for hits on the body and the head, which include the
 /// points for the damage of such a hit. If that varies, the new weapon decides.
-pub(crate) fn hit_points(model: &Model) -> [Sourced<f64>; 2] {
-    let points = &model.points;
-    let weapon = first_weapon(model);
+pub(crate) fn hit_points(scenario: &Scenario) -> [Sourced<f64>; 2] {
+    let points = &scenario.points;
+    let weapon = first_weapon(scenario);
     let bullets = weapon.map_or(1.0, merged_bullets);
     let damage = points.hit_damage.or(weapon.map(|weapon| weapon.damage));
     let damage = damage.map_or([1.0; 2], |hit| [hit.body, hit.head]);
@@ -220,14 +228,14 @@ pub(crate) fn hit_points(model: &Model) -> [Sourced<f64>; 2] {
 }
 
 /// Reports score rules that Aimbeast has nothing for, for a scenario that may only score the time left.
-fn report_missing_rules(model: &Model, is_race: bool, report: &mut Report) {
-    let points = &model.points;
+fn report_missing_rules(scenario: &Scenario, is_race: bool, report: &mut Report) {
+    let points = &scenario.points;
     for direct in [&points.per_midair_direct, &points.per_any_direct] {
         let reason = "Aimbeast has no extra points for direct hits";
         report.add_value(direct, None, &[reason]);
     }
-    let losses = &model.losses;
-    let has_blasts = !is_race && blasts(model).next().is_some();
+    let losses = &scenario.losses;
+    let has_blasts = !is_race && blasts(scenario).next().is_some();
     let target = has_blasts.then(|| BLAST.to_owned());
     let reason = if has_blasts { NO_DEBT } else { NO_LOSS };
     report.add_value(&losses.per_damage_taken, target, &[reason]);
@@ -239,7 +247,7 @@ fn report_missing_rules(model: &Model, is_race: bool, report: &mut Report) {
     ] {
         report.add_value(loss, None, &[NO_LOSS]);
     }
-    let multipliers = &model.multipliers;
+    let multipliers = &scenario.multipliers;
     for missing in [&multipliers.damage_efficiency, &multipliers.kill_efficiency] {
         report.add_value(missing, None, &["Aimbeast has no such score multiplier"]);
     }

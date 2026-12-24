@@ -2,7 +2,7 @@
 
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
-use contracts::model::profiles::{Bot, Range};
+use contracts::scenario::profiles::{Bot, Range};
 
 /// An event of a new bot.
 pub(crate) struct NewEvent {

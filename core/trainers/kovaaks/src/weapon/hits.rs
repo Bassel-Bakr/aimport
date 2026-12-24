@@ -7,8 +7,8 @@ use crate::file::kinds::{CHARACTER, WEAPON};
 use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
 use crate::weapon::OUT_OF_REACH;
-use contracts::model::HitDamage;
-use contracts::model::profiles::{Falloff, Knockback, Slowdown};
+use contracts::scenario::HitDamage;
+use contracts::scenario::profiles::{Falloff, Knockback, Slowdown};
 use support::settings::{Settings, parse_number};
 
 /// Reads the damage of a bullet.

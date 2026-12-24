@@ -9,10 +9,10 @@ use crate::recorded::{NAME, file, read_weapon, scenario, with_files};
 use crate::write;
 use crate::zone::samples;
 use contracts::Effort;
-use contracts::model::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
-use contracts::model::profiles::{Character, Movement};
-use contracts::model::{Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
+use contracts::scenario::profiles::{Character, Movement};
+use contracts::scenario::{Scenario, Sourced};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::heights::pushed::samples::sphere;
@@ -118,8 +118,8 @@ fn room(zone: Zone, player: Point, bot: Area) -> Scenario {
 }
 
 /// Converts a scenario, and returns its map with the records of its first bot.
-fn converted(model: &Scenario) -> (Map, Profile) {
-    let new = write::write(model, Effort::Quick, &mut Report::default());
+fn converted(scenario: &Scenario) -> (Map, Profile) {
+    let new = write::write(scenario, Effort::Quick, &mut Report::default());
     let files = new.expect("the scenario can be written").parts;
     let name = |class: &Class| {
         let mut files = files.iter();
@@ -160,16 +160,16 @@ fn players_are_thrown_as_before() {
         Point::new(200.0, 200.0, 20.0),
         peak,
     );
-    let model = room(pad, place, far_away());
-    let map = &model.geometry.as_ref().expect("it is there").value;
-    let player = model.player.as_ref().expect("it is there");
+    let scenario = room(pad, place, far_away());
+    let map = &scenario.geometry.as_ref().expect("it is there").value;
+    let player = scenario.player.as_ref().expect("it is there");
     let mut character = player.value.character.clone();
     let play = |character: &_, map: &Map| {
         let spawn = &map.player_spawns[0];
         Fate::of_player(character, spawn, map, &Obstacles::of(map)).expect("there are zones")
     };
     let before = play(&character, map);
-    let (new, _) = converted(&model);
+    let (new, _) = converted(&scenario);
     character.hitbox.height = 2.0 * HALF_PLAYER;
     character.hitbox.radius = PLAYER_RADIUS;
     let after = play(&character, &new);
@@ -194,8 +194,8 @@ fn low_room() -> Scenario {
         )
     });
     let [first, second] = pads;
-    let mut model = room(first, Point::new(-1000.0, 0.0, 420.0), far_away());
-    let map = &mut model.geometry.as_mut().expect("it is there").value;
+    let mut scenario = room(first, Point::new(-1000.0, 0.0, 420.0), far_away());
+    let map = &mut scenario.geometry.as_mut().expect("it is there").value;
     map.zones.push(second);
     let clip = |middle: Point, size: Point| Solid {
         position: middle,
@@ -213,21 +213,26 @@ fn low_room() -> Scenario {
         ),
     ];
     map.solids.extend(walls);
-    let character = &mut model.player.as_mut().expect("it is there").value.character;
+    let character = &mut scenario
+        .player
+        .as_mut()
+        .expect("it is there")
+        .value
+        .character;
     character.hitbox.height = 60.0;
     character.hitbox.radius = 2.0;
     character.eye_height = 40.0;
     character.movement.gravity = 0.025;
-    model
+    scenario
 }
 
 /// A player whom jump pads throw back and forth in a way that is too low for the new body gets a tunnel. So the player
 /// turns around as often, and the eyes get as low and as high within the gap of 2 cm around each body.
 #[test]
 fn low_ways_get_a_tunnel() {
-    let model = low_room();
-    let map = &model.geometry.as_ref().expect("it is there").value;
-    let player = model.player.as_ref().expect("it is there");
+    let scenario = low_room();
+    let map = &scenario.geometry.as_ref().expect("it is there").value;
+    let player = scenario.player.as_ref().expect("it is there");
     let mut character = player.value.character.clone();
     let play = |character: &Character, map: &Map| {
         let spawn = &map.player_spawns[0];
@@ -238,7 +243,7 @@ fn low_ways_get_a_tunnel() {
         (fate.throws.len() as f64, heights)
     };
     let (count, heights) = play(&character, map);
-    let (new, _) = converted(&model);
+    let (new, _) = converted(&scenario);
     character.hitbox.height = 2.0 * HALF_PLAYER;
     character.hitbox.radius = PLAYER_RADIUS;
     character.eye_height = EYE_HEIGHT;
@@ -265,8 +270,8 @@ fn wide_pads_throw_to_their_point() {
     let peak = Point::new(0.0, 0.0, 1100.0);
     let size = Point::new(2000.0, 2000.0, 50.0);
     let pad = zone(Point::new(0.0, 0.0, 125.0), size, Effect::Throw(peak));
-    let mut model = room(pad, Point::new(-4000.0, 0.0, 200.0), start);
-    let bot = model.bots.value.kinds[0].profile.as_mut();
+    let mut scenario = room(pad, Point::new(-4000.0, 0.0, 200.0), start);
+    let bot = scenario.bots.value.kinds[0].profile.as_mut();
     let bot = &mut bot.expect("it is there").value;
     bot.patterns.clear();
     bot.character.movement = Movement {
@@ -274,8 +279,8 @@ fn wide_pads_throw_to_their_point() {
         ..Movement::default()
     };
     let bot = bot.clone();
-    let (new, _) = converted(&model);
-    let map = &model.geometry.as_ref().expect("it is there").value;
+    let (new, _) = converted(&scenario);
+    let map = &scenario.geometry.as_ref().expect("it is there").value;
     assert!((40..=96).contains(&new.zones.len()), "{}", new.zones.len());
     let new = Map {
         zones: new.zones,
@@ -313,9 +318,9 @@ fn bots_are_moved_as_before() {
             Point::new(500.0, 500.0, 500.0),
             Effect::Move(passage),
         );
-        let model = room(door, player, start);
+        let scenario = room(door, player, start);
         let height = sphere().character.hitbox.height;
-        let (new, _) = converted(&model);
+        let (new, _) = converted(&scenario);
         assert_eq!(new.zones.len(), count);
         for zone in new.zones {
             let Effect::Move(found) = zone.effect else {
@@ -340,7 +345,7 @@ fn killed_bots_have_a_life_time() {
     let player = Point::new(-3000.0, 0.0, 200.0);
     for (distance, lives) in [(0.0, false), (3000.0, true)] {
         let size = Point::new(500.0, 500.0, 500.0);
-        let model = room(
+        let scenario = room(
             zone(place + Point::new(distance, 0.0, 0.0), size, harm),
             player,
             Area {
@@ -348,7 +353,7 @@ fn killed_bots_have_a_life_time() {
                 ..Area::default()
             },
         );
-        let (new, bot) = converted(&model);
+        let (new, bot) = converted(&scenario);
         assert_eq!(new.zones, []);
         assert_eq!(bot.flag("LifeTime?"), !lives, "{distance}");
     }

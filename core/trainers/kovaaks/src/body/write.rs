@@ -5,7 +5,7 @@ use crate::body::HEALTH_STEP;
 use crate::common::rise::Rise;
 use crate::file::sections::Pair;
 use crate::file::text::{SHORTEST_DELAY, format_number, format_vector};
-use contracts::model::profiles::{Character, ClearView, Hitbox, Range, Shape};
+use contracts::scenario::profiles::{Character, ClearView, Hitbox, Range, Shape};
 
 /// Number of weapons that a character can carry.
 const WEAPONS: usize = 8;
@@ -66,7 +66,7 @@ pub(crate) fn character(character: &Character, role: &Role, movement: Vec<Pair>)
 }
 
 /// Returns the delay after a hit that costs a character as much of its gain of health. It only
-/// counts for a gain, because hits never stop a loss in the model.
+/// counts for a gain, because hits never stop a loss in the neutral scenario.
 fn regain_delay(character: &Character) -> f64 {
     if character.regeneration > 0.0 {
         (character.hit_pause - HEALTH_STEP / 2.0).max(0.0)

@@ -7,7 +7,7 @@ use crate::distance::search::{Plan, Target};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use contracts::Effort;
-use contracts::model::profiles::{Movement, Pattern, Range};
+use contracts::scenario::profiles::{Movement, Pattern, Range};
 use contracts::trainer::Search;
 use physics::distances::Keeper;
 use physics::distances::crossing::Sweep;

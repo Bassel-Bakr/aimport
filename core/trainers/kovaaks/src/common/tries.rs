@@ -5,7 +5,7 @@
 
 use crate::file::sections::Pair;
 use crate::file::text::format_number;
-use contracts::model::profiles::Range;
+use contracts::scenario::profiles::Range;
 
 /// How often a bot uses an ability by itself.
 #[derive(Debug, Clone, Copy)]

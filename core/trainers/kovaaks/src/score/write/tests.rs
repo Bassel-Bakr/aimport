@@ -3,11 +3,11 @@
 use super::*;
 use crate::Kovaaks;
 use contracts::Effort;
-use contracts::model::Bots;
 use contracts::report::Report;
+use contracts::scenario::Bots;
 use contracts::trainer::{Trainer, find_nothing};
 
-/// The file has the points for a game second, and the model has those for a
+/// The file has the points for a game second, and the neutral scenario has those for a
 /// real second.
 #[test]
 fn points_for_the_time_left_depend_on_the_time_scale() {

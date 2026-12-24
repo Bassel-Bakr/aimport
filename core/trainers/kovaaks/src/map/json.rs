@@ -13,7 +13,7 @@ use crate::file::value::Value;
 use crate::map::meshes::{is_simplified, parts};
 use crate::map::read::{Layout, Place};
 use crate::map::{bodies, drawings, props};
-use contracts::model::map::Area;
+use contracts::scenario::map::Area;
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Surface};
 use geometry::space::{Point, Rotation, bounds};

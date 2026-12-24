@@ -6,7 +6,7 @@ use crate::file::kinds::CHARACTER;
 use crate::map::json;
 use crate::read::map as maps;
 use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within};
-use contracts::model::Scenario;
+use contracts::scenario::Scenario;
 use contracts::trainer::{Trainer, find_nothing};
 use geometry::space::Rotation;
 

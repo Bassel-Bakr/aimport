@@ -6,7 +6,7 @@ use crate::file::profiles::Profiles;
 use crate::weapon::hits::{damage, falloff, knockback};
 use crate::weapon::read::{is_projectile, projectile};
 use crate::weapon::spread::{Growth, PLAYED_FRAME};
-use contracts::model::profiles::Weapon;
+use contracts::scenario::profiles::Weapon;
 use support::settings::{Settings, parse_number};
 
 /// Distance in cm that a projectile must be able to fly, so that it can hit anybody.

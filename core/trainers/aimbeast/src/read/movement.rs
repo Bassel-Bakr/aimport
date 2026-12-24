@@ -21,8 +21,8 @@ use crate::movement::{coupled, freezes, recordings, restarts, speeds, stops, wai
 use crate::score::health;
 use crate::wall::read::WALLS;
 use crate::{crouch, distance, flight, jump, reaction, wall};
-use contracts::model::Sourced;
-use contracts::model::profiles::{
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{
     Boost, Directions, Flight, Freeze, Hitbox, Movement, Pattern, Range,
 };
 

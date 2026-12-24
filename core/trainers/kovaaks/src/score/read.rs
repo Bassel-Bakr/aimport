@@ -2,7 +2,7 @@
 //! in game seconds, of which `Timescale` pass in a real second.
 
 use crate::file::header::limit;
-use contracts::model::{HitDamage, Losses, Multipliers, Points, Sourced, Strafes, Tier};
+use contracts::scenario::{HitDamage, Losses, Multipliers, Points, Sourced, Strafes, Tier};
 use support::settings::Settings;
 
 /// Settings of the points for strafes.

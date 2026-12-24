@@ -8,8 +8,8 @@ use crate::common::tries::{Timing, Tries};
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DASH;
 use crate::file::text::format_number;
-use contracts::model::profiles::{Boost, Bot, Heading};
 use contracts::report::Report;
+use contracts::scenario::profiles::{Boost, Bot, Heading};
 
 /// Time in seconds that nobody notices.
 const UNNOTICED: f64 = 0.02;

@@ -5,10 +5,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::{drift, starts};
-use contracts::model::map::{Area, Map};
-use contracts::model::profiles::{Bot, Pattern};
-use contracts::model::{BotKind, Scenario};
 use contracts::report::Report;
+use contracts::scenario::map::{Area, Map};
+use contracts::scenario::profiles::{Bot, Pattern};
+use contracts::scenario::{BotKind, Scenario};
 use contracts::trainer::FindFile;
 use geometry::space::Point;
 

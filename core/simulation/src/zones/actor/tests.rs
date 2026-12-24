@@ -3,8 +3,10 @@
 use super::*;
 use crate::samples::{map, runner};
 use crate::zones::growth::End;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Boost, Dash, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{
+    Boost, Dash, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn,
+};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 use physics::walls::Turning;
@@ -311,7 +313,7 @@ fn floors_turn_bots_on_a_slope() {
 #[test]
 fn thrown_bots_brake_or_go_on() {
     let up = Point::new(0.0, 0.0, 1.0);
-    let launch = contracts::model::map::Effect::Launch(contracts::model::map::Launch {
+    let launch = contracts::scenario::map::Effect::Launch(contracts::scenario::map::Launch {
         way: up,
         speed: Range::new(500.0, 500.0),
     });

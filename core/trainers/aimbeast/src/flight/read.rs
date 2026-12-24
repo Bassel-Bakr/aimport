@@ -3,7 +3,7 @@
 use crate::common::events::read::Event;
 use crate::file::files::{Files, Profile};
 use crate::flight::lost;
-use contracts::model::profiles::{Flight, Half, Movement, Range, Start, Swing};
+use contracts::scenario::profiles::{Flight, Half, Movement, Range, Start, Swing};
 
 /// Acceleration of bots that events move up and down.
 const EVENT_ACCELERATION: f64 = 4096.0;

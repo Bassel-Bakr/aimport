@@ -2,15 +2,15 @@
 //!
 //! A constant friction takes away a part of the speed at each moment, also while a key is pressed, so
 //! the speed may end below the highest one. The rules of another game do not cut the speed to the
-//! highest one either, so it may also end above it. The model has a highest speed and an acceleration
+//! highest one either, so it may also end above it. The neutral scenario has a highest speed and an acceleration
 //! that stays the same until then, so the character gets those with which it falls behind by the same
 //! way (docs/porting-followup.md, C-055).
 
 #[cfg(test)]
 mod tests;
 
-use contracts::model::Sourced;
-use contracts::model::profiles::Movement;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Movement;
 use support::settings::Settings;
 
 /// Reason for a character with the movement rules of another game.

@@ -5,7 +5,7 @@
 use std::fs;
 
 use crate::settings::parse_signed;
-use contracts::model::profiles::Range;
+use contracts::scenario::profiles::Range;
 use geometry::space::Point;
 
 /// Number of rows that a failed check shows.

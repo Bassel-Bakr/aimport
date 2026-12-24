@@ -5,8 +5,8 @@ use crate::common::blocks::INVISIBLE;
 use crate::map::build::build;
 use crate::spawn::crowds::place_bots;
 use crate::spawn::samples::{area, character, kind, map};
-use contracts::model::map::{SpawnGroup, Zone};
-use contracts::model::profiles::Head;
+use contracts::scenario::map::{SpawnGroup, Zone};
+use contracts::scenario::profiles::Head;
 use geometry::space::Rotation;
 
 /// The feet of a player who walks and falls are where the source has them, and the eyes of

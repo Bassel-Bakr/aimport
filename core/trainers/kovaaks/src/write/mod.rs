@@ -1,4 +1,4 @@
-//! Writes the shared model as a KovaaKs scenario, which has everything in one
+//! Writes the neutral scenario as a KovaaKs scenario, which has everything in one
 //! file, and reports what each value became.
 //!
 //! The settings are those of a file from KovaaKs 3.9.10, in its order
@@ -17,20 +17,20 @@ use crate::file::sections::Sections;
 use crate::file::text::clean;
 use crate::score::write as scores;
 use crate::session::write as sessions;
-use contracts::model::Scenario;
 use contracts::report::Report;
+use contracts::scenario::Scenario;
 
 /// Writes a scenario and reports what each value became.
-pub(crate) fn write(model: &Scenario, report: &mut Report) -> Document<'static> {
+pub(crate) fn write(scenario: &Scenario, report: &mut Report) -> Document<'static> {
     let mut header = Header::new(report);
     let mut sections = Sections::default();
-    scores::write(&mut header, model, bots::have_heads(model));
-    sessions::write(&mut header, model);
-    header.convert(&model.name, "Name", clean(&model.name.value), &[]);
-    let player = plain::player(model);
-    player::write(&mut header, model, &player, &mut sections);
-    let bots = bots::write(&mut header, model, &player.value, &mut sections);
-    let map = map::write(&mut header, model, &player.value, &bots);
+    scores::write(&mut header, scenario, bots::have_heads(scenario));
+    sessions::write(&mut header, scenario);
+    header.convert(&scenario.name, "Name", clean(&scenario.name.value), &[]);
+    let player = plain::player(scenario);
+    player::write(&mut header, scenario, &player, &mut sections);
+    let bots = bots::write(&mut header, scenario, &player.value, &mut sections);
+    let map = map::write(&mut header, scenario, &player.value, &bots);
     Document {
         top: header.into_lines(),
         sections: sections.into_sections(),

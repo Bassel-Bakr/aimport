@@ -6,8 +6,8 @@ mod tests;
 use crate::common::bodies::half_body;
 use crate::common::room::Room;
 use crate::spawn::points::Points;
-use contracts::model::BotKind;
-use contracts::model::map::{Area, Map, Spawn};
+use contracts::scenario::BotKind;
+use contracts::scenario::map::{Area, Map, Spawn};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 

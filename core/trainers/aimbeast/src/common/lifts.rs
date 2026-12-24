@@ -3,7 +3,7 @@
 
 use crate::common::profiles::longest_used;
 use crate::file::files::Profile;
-use contracts::model::profiles::{Bot, Held, Jetpack, Jumps, Movement, Range};
+use contracts::scenario::profiles::{Bot, Held, Jetpack, Jumps, Movement, Range};
 use physics::heights::pushed::Lift;
 
 /// Number of jumps in the air from which on a bot never runs out of them. No known file has
@@ -70,7 +70,7 @@ pub(crate) struct Rhythm {
 }
 
 impl Rhythm {
-    /// Does what a bot does with its jump key. One in the model that decides again after each
+    /// Does what a bot does with its jump key. One in the neutral scenario that decides again after each
     /// interval whether its jetpack is on starts by that chance in the game, and else stops
     /// (docs/porting-open-questions.md, question 8). If it is on in turns, it always starts and
     /// always stops, and the pauses before and after the other key also pass until it starts.
@@ -108,7 +108,7 @@ impl Rhythm {
         }
     }
 
-    /// Returns when a bot in the model holds its key to have the same rhythm, if it can: by a
+    /// Returns when a bot in the neutral scenario holds its key to have the same rhythm, if it can: by a
     /// chance, or in turns if the jetpack is not off for a shorter time than on.
     pub fn jumps(self) -> Option<Jumps> {
         let Self {

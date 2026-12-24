@@ -6,8 +6,8 @@ mod tests;
 
 use crate::file::header::limit;
 use crate::session::INFINITE_TIME;
-use contracts::model::profiles::Range;
-use contracts::model::{Scenario, Sourced};
+use contracts::scenario::profiles::Range;
+use contracts::scenario::{Scenario, Sourced};
 use support::settings::{Settings, parse_number};
 
 /// Reads what a scenario says about the run. Everything else of it is empty.

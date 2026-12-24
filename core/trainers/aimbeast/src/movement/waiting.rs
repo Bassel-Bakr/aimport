@@ -12,7 +12,7 @@
 
 use crate::common::events::read::{Event, take};
 use crate::common::events::write::{NewEvent, must_wait};
-use contracts::model::profiles::Bot;
+use contracts::scenario::profiles::Bot;
 
 /// The event that stops a bot when it appears.
 const STOP: NewEvent = NewEvent {

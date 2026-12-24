@@ -3,7 +3,7 @@
 use crate::file::kinds::CHARACTER;
 use crate::movement::read as movements;
 use crate::movement::rules::RULES;
-use contracts::model::profiles::Movement;
+use contracts::scenario::profiles::Movement;
 
 /// Returns how a character with these settings moves, and whether its rules have a reason.
 fn read(settings: &[(&'static str, &'static str)]) -> (Movement, bool) {

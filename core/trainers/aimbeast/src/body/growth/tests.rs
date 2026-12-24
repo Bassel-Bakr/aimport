@@ -1,7 +1,7 @@
 //! Tests for growth.
 
 use super::*;
-use contracts::model::profiles::Leg;
+use contracts::scenario::profiles::Leg;
 
 /// A bot looks nearly as large as one that flies, also if that flies back. Three even changes
 /// cannot come closer than 12 percent on average to a flight that ends right before the eyes.

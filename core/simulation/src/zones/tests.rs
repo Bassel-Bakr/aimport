@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::samples::{map, runner};
-use contracts::model::profiles::{Head, Movement};
+use contracts::scenario::profiles::{Head, Movement};
 use geometry::space::Rotation;
 
 /// A tiny body below a floor is on top of it if its head is above, and stays where it is without that.

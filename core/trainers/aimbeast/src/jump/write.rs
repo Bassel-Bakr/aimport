@@ -9,7 +9,7 @@ use crate::jump::air::flight_time;
 use crate::jump::boosts;
 use crate::jump::jetpack::{jetpack_records, key_records};
 use crate::jump::tries::tries;
-use contracts::model::profiles::{Bot, Held, Jumps, Movement, Pattern};
+use contracts::scenario::profiles::{Bot, Held, Jumps, Movement, Pattern};
 
 /// Names of an event that gives a jump off the ground another speed.
 pub(crate) const ON_JUMP: [&str; 2] = ["ON JUMP", "JUMP"];
@@ -42,7 +42,7 @@ const LATE: &str = "it waits before it uses its jetpack for the first time";
 /// Reason for a bot that only jumps with the help of its jetpack.
 const NO_JUMP: &str = "it does not jump off the ground before its jetpack starts";
 
-/// Reason for a bot that has to wait after its landing, but jumps again soon in the model.
+/// Reason for a bot that has to wait after its landing, but jumps again soon in the neutral scenario.
 const RARER: &str = "it jumps less often, because it only tries again some time after it lands";
 
 /// Part of the time between two tries from which on a landing comes long before the next one.
@@ -152,7 +152,7 @@ pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
     records
 }
 
-/// Says whether a bot jumps less often with a movement profile than in the model, because it lands long
+/// Says whether a bot jumps less often with a movement profile than in the neutral scenario, because it lands long
 /// before its next try. If it already lands before the first one, the time between them is right.
 pub(crate) fn loss(pattern: &Pattern, bot: &Bot) -> Option<&'static str> {
     let movement = &bot.character.movement;

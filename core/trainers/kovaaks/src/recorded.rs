@@ -4,8 +4,8 @@
 use crate::Kovaaks;
 use crate::file::format::{Line, Section};
 use crate::file::kinds::Kind;
-use contracts::model::Scenario;
-use contracts::model::profiles::{Bot, Held, Range};
+use contracts::scenario::Scenario;
+use contracts::scenario::profiles::{Bot, Held, Range};
 use contracts::trainer::{Trainer, find_nothing};
 use support::settings::Settings;
 

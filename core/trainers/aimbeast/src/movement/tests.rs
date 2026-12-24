@@ -8,8 +8,8 @@ use crate::recorded::{
     NAME, Records, SPEED, STEP, both, changes, moving, read_bot, read_pattern, read_weapon,
     scenario, written,
 };
-use contracts::model::Sourced;
-use contracts::model::profiles::{First, Half, Pattern, Slowdown, Swing};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{First, Half, Pattern, Slowdown, Swing};
 use support::recorded::{Finding, Known, Row, Table, compare, compare_equal, compare_within};
 
 /// Highest damage of a hit that the table about lives has.

@@ -1,8 +1,8 @@
 //! The movement profiles of a bot: the records that lead to them, and what several features need of them.
 
 use crate::file::files::Profile;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Half, Pattern, Start, Swing};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Bot, Half, Pattern, Start, Swing};
 
 /// Records of a movement profile for the stops between left and right, and between ahead and back:
 /// their chance, and the ends of their time. The bot of the installed game takes them from its

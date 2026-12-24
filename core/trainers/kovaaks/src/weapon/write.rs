@@ -4,9 +4,11 @@ use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::WEAPON;
 use crate::file::text::{format_number, format_vector};
 use crate::weapon::{OUT_OF_REACH, misses};
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
 use contracts::report::Report;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{
+    Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon,
+};
 
 /// Shortest time in seconds between two shots that is written.
 const SHORTEST_INTERVAL: f64 = 0.001;

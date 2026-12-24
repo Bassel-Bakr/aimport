@@ -95,7 +95,7 @@ fn jump_key_must_be_new() {
 }
 
 /// Returns 1 if the jump key has no effect on the ground until it is released, and else 0. A jump
-/// may have used it up. The model only asks whether it was released.
+/// may have used it up. The neutral scenario only asks whether it was released.
 fn key_after(row: &Row, uses_up: bool) -> f64 {
     let is_used = row.text("jump key") == "held" && row.number("ground key used") == 1.0;
     f64::from(u8::from(is_used || uses_up))

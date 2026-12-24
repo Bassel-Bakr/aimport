@@ -7,7 +7,7 @@ conversion loses. This file is for everybody who changes the code, people and AI
 
 | Folder | What is in it |
 |---|---|
-| `core/geometry/`, `core/contracts/` | places and shapes, and what all parts agree on: the model, scenes, runs, drafts, the report and what a trainer has to do |
+| `core/geometry/`, `core/contracts/` | places and shapes, and what all parts agree on: the neutral scenario, scenes, runs, drafts, the report and what a trainer has to do |
 | `core/support/` | tables, settings and other helpers |
 | `core/physics/`, `core/simulation/` | how players and bots move, and playing a scenario with both |
 | `core/trainers/` | the reader and writer of each game, which don't know each other |
@@ -29,7 +29,8 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **Docs first.** The docs are the source of truth. Write down a feature and its limits there, then write the code.
 - **Report every loss.** Whatever a conversion leaves out or only approximates belongs into its report.
 - **The games do not know each other.** A reader never names the game that a scenario goes to, and a writer never names the
-  one that it comes from. Everything goes through the model in `core/contracts/src/model`. A test checks this.
+  one that it comes from. Everything goes through the neutral scenario in `core/contracts/src/scenario`. A test checks
+  this.
 - **Features stay apart.** A trainer has a folder for each feature, such as `dash`, with the same name in every trainer. Below the
   features are `file` (the format of the game) and `common` (what several features share), and above them `read`, `write`,
   `play` and `editing`, which put whole scenarios together. A feature only uses what is below it, never another feature.

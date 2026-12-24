@@ -3,7 +3,7 @@
 use super::*;
 use crate::path::samples::along;
 use crate::path::ways::bent;
-use contracts::model::map::Path;
+use contracts::scenario::map::Path;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 

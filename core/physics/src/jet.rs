@@ -4,7 +4,7 @@ use std::mem;
 
 use crate::distances::{FRAME, draw};
 use crate::heights::dice::Dice;
-use contracts::model::profiles::Range;
+use contracts::scenario::profiles::Range;
 
 /// When a jetpack starts and stops, and what it does.
 #[derive(Debug, Clone, Copy, PartialEq)]

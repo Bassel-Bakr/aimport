@@ -6,10 +6,10 @@ use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::WEAPON;
 use crate::weapon::aiming;
 use crate::weapon::write::{MINUTE, REFILLS, SPREAD_PER_DEGREE};
-use contracts::model::profiles::{
+use contracts::scenario::profiles::{
     Knockback, Magazine, Player, Projectile, Range, Recoil, Slowdown, Spread, Weapon,
 };
-use contracts::model::{HitDamage, Sourced};
+use contracts::scenario::{HitDamage, Sourced};
 
 /// Radius of a projectile with a scale of 1. Its ball looks as big as it is.
 pub(crate) const PROJECTILE_RADIUS: f64 = 50.0;
@@ -20,7 +20,7 @@ const PLAIN_DAMAGE: f64 = 100.0;
 /// Version of a weapon from which it takes another time to reload each time, as files store it.
 const RELOAD_RANGE: f64 = 2.1_f32 as f64;
 
-/// Records of a weapon that the model has no place for.
+/// Records of a weapon that the neutral scenario has no place for.
 const LOSSES: Losses = &[(
     "what a hit does to the aim of a bot is not converted yet",
     &["AimPunchBody", "AimPunchHead"],

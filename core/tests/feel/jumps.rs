@@ -6,8 +6,8 @@ use crate::{common, parse_save};
 use aimbeast::file::format::{SaveObject, Value};
 use aimbeast::file::schema::{BOT, Class, MOVEMENT};
 use contracts::Effort;
-use contracts::model::Scenario;
-use contracts::model::profiles::{Bot, Held, Jumps, Range};
+use contracts::scenario::Scenario;
+use contracts::scenario::profiles::{Bot, Held, Jumps, Range};
 use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
 use convert::{convert, find};
 

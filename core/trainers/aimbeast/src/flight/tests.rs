@@ -3,11 +3,11 @@
 use crate::file::parts::text;
 use crate::file::schema::BOT;
 use crate::recorded::{Records, STEP, moving, read_bot};
-use contracts::model::profiles::Flight;
+use contracts::scenario::profiles::Flight;
 use support::recorded::{Table, compare_within};
 
 /// A flying bot is as fast at each time. How it slows down before it turns around comes from the
-/// row, because the model has no number for it.
+/// row, because the neutral scenario has no number for it.
 #[test]
 fn bots_fly_as_fast() {
     let settings = [

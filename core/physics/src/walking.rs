@@ -9,8 +9,8 @@ use crate::distances::{FRAME, draw};
 use crate::heights::FASTEST_FALL;
 use crate::heights::dice::Dice;
 use crate::obstacles::Outline;
-use contracts::model::map::GRAVITY;
-use contracts::model::profiles::{Half, Held, Jumps, Movement, Range, Start, Swing};
+use contracts::scenario::map::GRAVITY;
+use contracts::scenario::profiles::{Half, Held, Jumps, Movement, Range, Start, Swing};
 use geometry::space::{Point, Rotation};
 
 /// Centimetres that are nothing but a rounding error.

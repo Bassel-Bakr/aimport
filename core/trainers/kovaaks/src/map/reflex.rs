@@ -7,7 +7,7 @@ mod tests;
 use crate::common::teams::Teams;
 use crate::map::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
 use crate::map::read::{Layout, Place};
-use contracts::model::map::Area;
+use contracts::scenario::map::Area;
 use geometry::mesh::{Part, Placement};
 use geometry::solid::Surface;
 use geometry::space::{Point, Rotation};
@@ -130,7 +130,7 @@ fn surface(words: &[&str]) -> Surface {
     }
 }
 
-/// Reads a point, with the axes in the order of the model.
+/// Reads a point, with the axes in the order of the neutral scenario.
 pub(crate) fn point(words: &[&str]) -> Option<Point> {
     let [right, up, forward] = words else {
         return None;

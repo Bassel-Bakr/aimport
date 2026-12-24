@@ -6,8 +6,8 @@ use crate::file::parts::{NamedValue, number, text};
 use crate::file::schema::{BOT, SCENARIO};
 use crate::recorded::{NAME, Records, file, moving, read_bot, read_weapon, scenario};
 use contracts::Effort;
-use contracts::model::{Multipliers, Scenario};
 use contracts::report::Report;
+use contracts::scenario::{Multipliers, Scenario};
 use contracts::trainer::{FileName, Trainer};
 use support::recorded::{Finding, Known, Row, Table, compare};
 
@@ -32,7 +32,7 @@ fn read_scenario(records: Vec<NamedValue>, bot: Vec<NamedValue>) -> Scenario {
     found.expect("the scenario can be read").0
 }
 
-/// Returns what the model multiplies the points of the table's run by: 64 % accuracy, 25 % of
+/// Returns what the neutral scenario multiplies the points of the table's run by: 64 % accuracy, 25 % of
 /// the hits on the head, 49 damage, 4 kills for each death, and 16 s left.
 fn factor(multipliers: &Multipliers) -> f64 {
     let Multipliers {
@@ -64,8 +64,8 @@ fn scores_are_the_same() {
             return Finding::NoRule;
         }
         let names = ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"];
-        let model = read_scenario(row.records(&SCENARIO, &names), Vec::new());
-        let found = POINTS * factor(&model.multipliers);
+        let scenario = read_scenario(row.records(&SCENARIO, &names), Vec::new());
+        let found = POINTS * factor(&scenario.multipliers);
         compare(&[found], &[row.number("final score")])
     });
 }
@@ -73,19 +73,19 @@ fn scores_are_the_same() {
 /// Returns a scenario that gives points for kills and multiplies them by powers of the accuracy
 /// and of another part, which is 0 for both at the start.
 fn scored(accuracy: f64, critical_rate: f64) -> Scenario {
-    let mut model = scenario(
+    let mut scenario = scenario(
         read_bot(moving(), Vec::new()).value,
         read_weapon(Vec::new()).value,
     );
-    model.points.per_kill.value = 10.0;
-    model.multipliers.accuracy.value = accuracy;
-    model.multipliers.critical_rate.value = critical_rate;
-    model
+    scenario.points.per_kill.value = 10.0;
+    scenario.multipliers.accuracy.value = accuracy;
+    scenario.multipliers.critical_rate.value = critical_rate;
+    scenario
 }
 
 /// Writes a scenario, reads it again, and returns what multiplies its score.
-fn rewritten(model: &Scenario) -> Multipliers {
-    let new = Aimbeast.write(model, Effort::Quick, &mut Report::default());
+fn rewritten(scenario: &Scenario) -> Multipliers {
+    let new = Aimbeast.write(scenario, Effort::Quick, &mut Report::default());
     let new = new.expect("the scenario can be written");
     let found = Aimbeast.read(&new.content, NAME, &|_| None);
     found.expect("the scenario can be read").0.multipliers
@@ -110,11 +110,11 @@ fn new_scenarios_multiply_by_the_same() {
 #[test]
 fn new_races_rank_runs_by_the_same() {
     for (accuracy, expected) in [(0.0, [0.0, 1.0]), (1.0, [0.5, 0.5])] {
-        let mut model = scored(accuracy, 0.0);
-        model.points.per_kill.value = 0.0;
-        model.points.per_second_left.value = 1.0;
-        model.kill_limit.value = Some(20.0);
-        let found = rewritten(&model);
+        let mut scenario = scored(accuracy, 0.0);
+        scenario.points.per_kill.value = 0.0;
+        scenario.points.per_second_left.value = 1.0;
+        scenario.kill_limit.value = Some(20.0);
+        let found = rewritten(&scenario);
         assert_eq!([found.accuracy.value, found.time_left.value], expected);
     }
 }
@@ -129,7 +129,7 @@ fn points(row: &Row) -> f64 {
     value_and_factor(row).into_iter().product()
 }
 
-/// A hit or a kill gives as many points. Points for the life of a bot are no number of the model.
+/// A hit or a kill gives as many points. Points for the life of a bot are no number of the neutral scenario.
 #[test]
 fn hits_and_kills_give_the_same_points() {
     let factors = [

@@ -6,8 +6,8 @@ use crate::map::read::solids;
 use crate::spawn::heights::{Need, groups, raise_all};
 use crate::spawn::read::{player_spawns, points};
 use crate::zone;
-use contracts::model::Sourced;
-use contracts::model::map::{Map, Spawn, Zone};
+use contracts::scenario::Sourced;
+use contracts::scenario::map::{Map, Spawn, Zone};
 use geometry::solid::Solid;
 use physics::obstacles::Obstacles;
 

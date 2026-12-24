@@ -9,7 +9,7 @@ mod tests;
 
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
-use contracts::model::profiles::Approach;
+use contracts::scenario::profiles::Approach;
 use simulation::zones::growth::{End, Growth};
 
 /// Reason for a bot that does not move.

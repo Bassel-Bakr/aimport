@@ -5,7 +5,7 @@ use crate::file::parts::{NamedValue, number, text};
 use crate::file::schema::WEAPON;
 use crate::recorded::{Records, both, read_bot, read_player, read_weapon};
 use crate::weapon::read::split_knockback;
-use contracts::model::profiles::{Magazine, Slowdown, Weapon};
+use contracts::scenario::profiles::{Magazine, Slowdown, Weapon};
 use geometry::space::Point;
 use support::recorded::{
     Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn,

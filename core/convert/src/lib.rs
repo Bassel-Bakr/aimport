@@ -1,9 +1,9 @@
-//! Conversion between any two games, through the shared model.
+//! Conversion between any two games, through the neutral scenario.
 
 use std::error::Error;
 
-use contracts::model::{Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FindFile, Search, Trainer, extensions};
 use contracts::{Effort, NewScenario};
 

@@ -5,7 +5,7 @@ use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS, is_capsule, 
 use crate::common::steering::{DRIFTS, Steering};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, scenario_text, text};
-use contracts::model::profiles::{Character, Directions, Hitbox, Movement, Player, Shape};
+use contracts::scenario::profiles::{Character, Directions, Hitbox, Movement, Player, Shape};
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a
 /// box.

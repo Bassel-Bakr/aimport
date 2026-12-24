@@ -9,9 +9,9 @@ use std::sync::Arc;
 use std::{fmt, ops};
 
 use crate::zones::actor::{Actor, Height, Manner, Role};
-use contracts::model::map::Map;
-use contracts::model::profiles::{Bot, Pattern, Swing};
-use contracts::model::{BotKind, Sourced};
+use contracts::scenario::map::Map;
+use contracts::scenario::profiles::{Bot, Pattern, Swing};
+use contracts::scenario::{BotKind, Sourced};
 use physics::distances::FRAME;
 use physics::distances::crossing::Sweep;
 use physics::obstacles::Obstacles;

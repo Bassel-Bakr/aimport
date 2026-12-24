@@ -4,7 +4,7 @@
 //! random time. Each try blocks the ability for a time of its own, even if it was not ready. All these
 //! times start in the moment of a try, so another try at their end comes too early.
 
-use contracts::model::profiles::{FARTHEST, Heading, Range};
+use contracts::scenario::profiles::{FARTHEST, Heading, Range};
 use support::settings::Settings;
 
 /// Shortest time in seconds between two tries of a bot to use an ability, because it only

@@ -1,7 +1,7 @@
 //! Tests for what the bots of a scenario need from its map.
 
 use super::*;
-use contracts::model::{Bots, Sourced};
+use contracts::scenario::{Bots, Sourced};
 use simulation::samples::{map, runner};
 
 /// The walls of the map are there for a walking bot that they throw back in its jumps.
@@ -15,7 +15,7 @@ fn walls_are_there_for_bots_that_bounce() {
             weight: 1.0,
             profile: Some(Sourced::unsourced(bot)),
         };
-        let model = Scenario {
+        let scenario = Scenario {
             geometry: Some(Sourced::unsourced(map(&[]))),
             bots: Sourced::unsourced(Bots {
                 count: 1,
@@ -24,7 +24,7 @@ fn walls_are_there_for_bots_that_bounce() {
             }),
             ..Scenario::default()
         };
-        let pushes = Pushes::new(&model, Effort::Usual, |_| 0.0);
+        let pushes = Pushes::new(&scenario, Effort::Usual, |_| 0.0);
         let is_empty = pushes.obstacles.column(0.0, 0.0).is_empty();
         assert_eq!(is_empty, !bounces);
     }

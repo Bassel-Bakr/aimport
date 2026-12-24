@@ -9,7 +9,7 @@ use crate::common::profiles::PROFILES;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, scenario_text};
-use contracts::model::profiles::{First, Range};
+use contracts::scenario::profiles::{First, Range};
 
 /// How long the short movement profile lasts. The bot looks for walls in each frame.
 const SHORT: f64 = 0.1;

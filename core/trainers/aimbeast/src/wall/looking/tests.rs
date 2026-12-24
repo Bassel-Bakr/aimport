@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::wall::write::WHOLE;
-use contracts::model::profiles::{Bot, Pattern};
-use contracts::model::{BotKind, Sourced};
+use contracts::scenario::profiles::{Bot, Pattern};
+use contracts::scenario::{BotKind, Sourced};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::distances::FRAME;

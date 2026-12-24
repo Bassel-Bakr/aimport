@@ -4,7 +4,7 @@
 mod tests;
 
 use contracts::Effort;
-use contracts::model::profiles::{Range, Swing};
+use contracts::scenario::profiles::{Range, Swing};
 use physics::distances::crossing::{Crossing, Sweep};
 use physics::distances::{Body, Course, Keeper, Tape};
 use physics::heights::memory::Memory;

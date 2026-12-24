@@ -7,10 +7,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use contracts::draft::{Draft, Order};
-use contracts::model::profiles::Range;
-use contracts::model::{Bots, Points, Scenario, Sourced};
 use contracts::problem::Problem;
 use contracts::report::{Entry, Outcome, Report};
+use contracts::scenario::profiles::Range;
+use contracts::scenario::{Bots, Points, Scenario, Sourced};
 use contracts::scene::Show;
 use contracts::trainer::{FindFile, Playing, Trainer, extensions, find_nothing};
 use contracts::{Effort, NewScenario};

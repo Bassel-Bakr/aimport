@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::spawn::samples::{area, kind, map};
-use contracts::model::map::SpawnGroup;
-use contracts::model::profiles::Shape;
+use contracts::scenario::map::SpawnGroup;
+use contracts::scenario::profiles::Shape;
 use geometry::space::Rotation;
 
 /// A turned box with a random step along the axes of the map has no points in the corners that

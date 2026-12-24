@@ -8,7 +8,7 @@ use crate::path::gates::{
     ALLOWED, JITTER, SLOWEST_FRAMES, UNTUNED, direction, gates, reach, spacing,
 };
 use crate::path::ways::{closed, length};
-use contracts::model::map::Path;
+use contracts::scenario::map::Path;
 use geometry::space::{Point, off_line};
 use physics::heights::search::{Genes, Size, search};
 use physics::obstacles::Obstacles;

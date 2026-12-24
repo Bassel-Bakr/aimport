@@ -4,8 +4,8 @@ use crate::body::read as bodies;
 use crate::file::kinds::CHARACTER;
 use crate::file::profiles::Profiles;
 use crate::movement::{read as movements, rules};
-use contracts::model::Sourced;
-use contracts::model::profiles::Character;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::Character;
 use support::settings::Settings;
 
 /// Reads the profile of a character.

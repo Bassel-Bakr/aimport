@@ -25,10 +25,10 @@ use std::error::Error;
 
 use crate::file::format::{Document, Line, Map, decode_text};
 use contracts::draft::{Draft, Order};
-use contracts::model::Scenario;
-use contracts::model::profiles::{Bot, Pattern};
 use contracts::problem::Problem;
 use contracts::report::Report;
+use contracts::scenario::Scenario;
+use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scene::Show;
 use contracts::trainer::{FindFile, Playing, Trainer};
 use contracts::{Effort, NewScenario};

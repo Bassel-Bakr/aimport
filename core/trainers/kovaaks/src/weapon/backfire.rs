@@ -4,8 +4,8 @@ use crate::file::format::Section;
 use crate::file::kinds::WEAPON;
 use crate::file::profiles::Profiles;
 use crate::weapon::backfire;
-use contracts::model::profiles::{Bot, Character};
-use contracts::model::{Scenario, Sourced};
+use contracts::scenario::profiles::{Bot, Character};
+use contracts::scenario::{Scenario, Sourced};
 use support::settings::Settings;
 
 /// Reason for a weapon whose explosions at walls would hurt bots.

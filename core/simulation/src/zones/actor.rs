@@ -6,9 +6,9 @@
 use super::crowd::Blocker;
 use super::growth::Growth;
 use super::{Fate, Run, Traveler};
-use contracts::model::BotKind;
-use contracts::model::map::{GRAVITY, Map, Path};
-use contracts::model::profiles::{
+use contracts::scenario::BotKind;
+use contracts::scenario::map::{GRAVITY, Map, Path};
+use contracts::scenario::profiles::{
     Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Swing,
 };
 use geometry::space::Point;

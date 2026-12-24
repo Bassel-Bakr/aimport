@@ -1,7 +1,7 @@
 //! Tests for bodies that hit something.
 
 use super::*;
-use contracts::model::profiles::Jetpack;
+use contracts::scenario::profiles::Jetpack;
 
 /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
 /// before. It uses no keys.

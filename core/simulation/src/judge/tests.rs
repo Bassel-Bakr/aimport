@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::samples::{map, runner};
-use contracts::model::map::{Area, SpawnGroup};
-use contracts::model::profiles::{Push, Range};
+use contracts::scenario::map::{Area, SpawnGroup};
+use contracts::scenario::profiles::{Push, Range};
 use geometry::space::Point;
 
 /// Returns a bot that moves to each side for some time.

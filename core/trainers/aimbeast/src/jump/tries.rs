@@ -3,9 +3,9 @@
 use crate::common::lifts::{ROUNDING, SHORTEST_JUMP};
 use crate::file::files::Profile;
 use crate::jump::boosts;
-use contracts::model::profiles::{Bot, Held, Jumps, Movement, Pattern, Range, Stay, stay};
+use contracts::scenario::profiles::{Bot, Held, Jumps, Movement, Pattern, Range, Stay, stay};
 
-/// Intervals of the model that one try to jump stands for if the key must be released.
+/// Intervals of the neutral scenario that one try to jump stands for if the key must be released.
 const INTERVALS: f64 = 3.0;
 
 /// Highest chance of a try to jump if the key must be released.
@@ -42,7 +42,7 @@ pub(crate) fn tries(pattern: &Pattern, bot: &Bot) -> Option<[f64; 2]> {
 /// average as many tries happen until the next profile, whether that comes early or late. There
 /// are at least as many as [`endless_tries`] would have, and more if the chance would be too high.
 ///
-/// The model decides about the key after the first decision with the profile, and then after each
+/// The neutral scenario decides about the key after the first decision with the profile, and then after each
 /// interval. Since the next profile cuts an interval short, the first one adds half a decision. It
 /// only leads to a jump if the key was up with the profile before.
 fn tries_in(stay: Stay, jumps: Jumps, must_release: bool) -> [f64; 2] {

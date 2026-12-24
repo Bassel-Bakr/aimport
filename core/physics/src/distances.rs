@@ -11,7 +11,7 @@ use std::{array, ops};
 use crate::heights::dice::Dice;
 use crate::heights::look::{Counts, Look, Scales};
 use crate::heights::{LENGTH, STEP};
-use contracts::model::profiles::{Movement, Pattern, Range, Swing};
+use contracts::scenario::profiles::{Movement, Pattern, Range, Swing};
 
 /// Number of runs that are played at once.
 const LANES: usize = 4;

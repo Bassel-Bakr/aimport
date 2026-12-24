@@ -1,7 +1,7 @@
 //! What several features must know about the weapon of the player.
 
-use contracts::model::Scenario;
-use contracts::model::profiles::Weapon;
+use contracts::scenario::Scenario;
+use contracts::scenario::profiles::Weapon;
 
 /// Shortest time between two shots.
 pub(crate) const SHORTEST_INTERVAL: f64 = 0.001;
@@ -10,8 +10,8 @@ pub(crate) const SHORTEST_INTERVAL: f64 = 0.001;
 pub(crate) const PUSH: f64 = 100.0;
 
 /// Returns the only weapon that the new player has, if it is known.
-pub(crate) fn first_weapon(model: &Scenario) -> Option<&Weapon> {
-    let player = &model.player.as_ref()?.value;
+pub(crate) fn first_weapon(scenario: &Scenario) -> Option<&Weapon> {
+    let player = &scenario.player.as_ref()?.value;
     Some(&player.weapons.first()?.value)
 }
 

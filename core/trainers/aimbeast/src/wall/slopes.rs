@@ -21,9 +21,9 @@ use crate::common::looks::HEIGHTS;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use crate::wall::looking::{ENDS, SHARE, SIDES};
-use contracts::model::BotKind;
-use contracts::model::map::{Area, Map};
-use contracts::model::profiles::{Bot, Half, Start};
+use contracts::scenario::BotKind;
+use contracts::scenario::map::{Area, Map};
+use contracts::scenario::profiles::{Bot, Half, Start};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Point;
 

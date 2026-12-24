@@ -14,9 +14,9 @@ use crate::read::bots::{Entry, ReadBots, Rules, read_all};
 use crate::read::player;
 use crate::weapon::read::Stances;
 use crate::write;
-use contracts::model::profiles::{Bot, Movement, Pattern, Player, Range, Weapon};
-use contracts::model::{BotKind, Bots, Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::profiles::{Bot, Movement, Pattern, Player, Range, Weapon};
+use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use contracts::trainer::FileName;
 use contracts::{Effort, Part};
 use support::recorded::Row;
@@ -159,8 +159,8 @@ pub(crate) fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
 }
 
 /// Writes a scenario and returns its first file of a class.
-pub(crate) fn written(model: &Scenario, class: &'static Class, presets: Presets) -> Profile {
-    let new = write::write(model, Effort::Quick, &mut Report::default());
+pub(crate) fn written(scenario: &Scenario, class: &'static Class, presets: Presets) -> Profile {
+    let new = write::write(scenario, Effort::Quick, &mut Report::default());
     let files = new.expect("the scenario can be written").parts;
     let mut names = files
         .iter()

@@ -1,9 +1,9 @@
 //! Tests for slopes, which play the rules of the game from the head of this file.
 
 use super::*;
-use contracts::model::Sourced;
-use contracts::model::map::SpawnGroup;
-use contracts::model::profiles::{First, Flight, Pattern};
+use contracts::scenario::Sourced;
+use contracts::scenario::map::SpawnGroup;
+use contracts::scenario::profiles::{First, Flight, Pattern};
 use geometry::space::Rotation;
 use physics::heights::pushed::samples::sphere;
 

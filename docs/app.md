@@ -165,7 +165,7 @@ How fast the character runs.
 | Field | What it says |
 |---|---|
 | `label` | what the editor of the game calls it, or `–` |
-| `scenario` | its place in the neutral scenario (`core/contracts/src/model.rs`), or `none`. `character` and `bot` begin a path that is the same for each character or bot |
+| `scenario` | its place in the neutral scenario (`core/contracts/src/scenario.rs`), or `none`. `character` and `bot` begin a path that is the same for each character or bot |
 | `unit` | its unit in the file, or `–` for a switch, a name or a plain number |
 | `depends on` | other settings of the same game that change what it does |
 | `status` | `confirmed` in the running game, `read` in its code or files, or `inferred` |
@@ -214,9 +214,9 @@ Two more rules are the same in both games:
 A body that appears just below a floor, with its head above it, starts on top of that floor in both pictures, as the
 converter places it. "patTS Voltaic" and "patCircleSwitch" have such bots and players.
 
-The rest comes from the model that both readers share: directions and their times, distance, speed and acceleration,
-jumps, jetpacks, dashes, pushes of a bot by itself, stops, other speeds while it crouches, launch pads, zones, paths,
-life times, and where and when the next bot appears.
+The rest comes from the neutral scenario that both readers share: directions and their times, distance, speed and
+acceleration, jumps, jetpacks, dashes, pushes of a bot by itself, stops, other speeds while it crouches, launch pads,
+zones, paths, life times, and where and when the next bot appears.
 
 Chance comes from fixed seeds, so a scenario always plays the same way. Both versions have the same seeds, with one of
 its own for each thing that a bot decides: sides, ahead and back, up and down, patterns, and dashes, stops and pushes.

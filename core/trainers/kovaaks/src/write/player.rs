@@ -11,40 +11,40 @@ use crate::session::misses::HURT;
 use crate::weapon::write as weapons;
 use crate::write::bots::ignores_body_hits;
 use crate::write::plain::{NAME_ONLY, bot};
-use contracts::model::profiles::{Player, Range};
-use contracts::model::{Scenario, Sourced};
 use contracts::report::Report;
+use contracts::scenario::profiles::{Player, Range};
+use contracts::scenario::{Scenario, Sourced};
 
 /// Writes the player with the weapons.
 pub(crate) fn write(
     header: &mut Header,
-    model: &Scenario,
+    scenario: &Scenario,
     player: &Sourced<Player>,
     sections: &mut Sections,
 ) {
-    let name = character(model, player, sections, header.report);
-    let reasons: &[_] = if model.player.is_some() {
+    let name = character(scenario, player, sections, header.report);
+    let reasons: &[_] = if scenario.player.is_some() {
         &[]
     } else {
         &[NAME_ONLY]
     };
     header.set("PlayerCharacters", name.clone());
-    header.convert(&model.character, "PlayerProfile", name, reasons);
+    header.convert(&scenario.character, "PlayerProfile", name, reasons);
 }
 
 /// Writes the character of the player and the weapons, and returns the name of the character.
 pub(crate) fn character(
-    model: &Scenario,
+    scenario: &Scenario,
     player: &Sourced<Player>,
     sections: &mut Sections,
     report: &mut Report,
 ) -> String {
-    let kinds = model.bots.value.kinds.iter();
+    let kinds = scenario.bots.value.kinds.iter();
     let bots: Vec<_> = kinds.map(|kind| bot(kind).value).collect();
     let mut targets = bots.iter();
-    let needs_heads = targets.any(|bot| ignores_body_hits(model, &player.value, bot));
+    let needs_heads = targets.any(|bot| ignores_body_hits(scenario, &player.value, bot));
     let weapons = &player.value.weapons;
-    let ends_at_miss = model.miss_limit.value.is_some();
+    let ends_at_miss = scenario.miss_limit.value.is_some();
     let weapons = weapons::write(weapons, &bots, needs_heads, ends_at_miss, sections, report);
     let character = &player.value.character;
     let parts = both_parts(character.movement.directions);
@@ -59,7 +59,7 @@ pub(crate) fn character(
     };
     let movement = movements::character(&character.movement, forward_part(&parts));
     let pairs = bodies::character(character, &role, movement);
-    let name = sections.add(&CHARACTER, &model.character.value, pairs);
+    let name = sections.add(&CHARACTER, &scenario.character.value, pairs);
     let is_hurt = ends_at_miss && character.invincible;
     let mut reasons = Vec::from_iter(part_reason(&parts));
     reasons.extend(is_hurt.then_some(HURT));

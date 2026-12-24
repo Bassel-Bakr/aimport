@@ -7,9 +7,9 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, text};
 use crate::map::build::{build, tip};
 use crate::map::scenery::Changes;
-use contracts::model::map::Map;
-use contracts::model::{BotKind, Sourced};
 use contracts::report::Report;
+use contracts::scenario::map::Map;
+use contracts::scenario::{BotKind, Sourced};
 use geometry::solid::{Solid, Surface};
 use physics::obstacles::Obstacles;
 

@@ -5,7 +5,7 @@ mod tests;
 
 use crate::path::gates::direction;
 use crate::path::track::Track;
-use contracts::model::map::Path;
+use contracts::scenario::map::Path;
 use geometry::space::{Point, bends, off_line};
 
 /// Sharpest bend in degrees at a gate. At a sharper one, the bot would touch the gate before it again.

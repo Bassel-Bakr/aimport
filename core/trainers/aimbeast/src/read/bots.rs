@@ -14,10 +14,10 @@ use crate::read::movement;
 use crate::score::write::SCORE_MULTIPLIERS;
 use crate::spawn::blocked::{Body, Rule};
 use crate::spawn::heights::{Height, Need, body, height, is_off_ground, rest_caveat, stays_up};
-use contracts::model::profiles::{Bot, Character, Hitbox, Movement, Range};
-use contracts::model::{BotKind, Sourced};
+use contracts::scenario::profiles::{Bot, Character, Hitbox, Movement, Range};
+use contracts::scenario::{BotKind, Sourced};
 
-/// Records of a bot that the model has no place for.
+/// Records of a bot that the neutral scenario has no place for.
 const LOSSES: Losses = &[
     ("the bot does not leap yet", &["EnableLeap?"]),
     ("the bot does not shoot yet", &["CanShoot?"]),
@@ -32,7 +32,7 @@ const LOSSES: Losses = &[
     ("the bot is not slower or faster yet", &["TimeScale"]),
 ];
 
-/// Records of a bot that only matter if it moves, and that the model has no place
+/// Records of a bot that only matter if it moves, and that the neutral scenario has no place
 /// for.
 const MOVING_LOSSES: Losses = &[(
     "the bot does not need room above it to jump yet",

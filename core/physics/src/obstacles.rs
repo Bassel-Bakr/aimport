@@ -4,8 +4,8 @@ mod capsules;
 
 pub use capsules::Capsule;
 
-use contracts::model::map::{Map, TOUCH};
-use contracts::model::profiles::Range;
+use contracts::scenario::map::{Map, TOUCH};
+use contracts::scenario::profiles::Range;
 use geometry::solid::{Shape, Solid};
 use geometry::space::{Point, bounds, hull};
 

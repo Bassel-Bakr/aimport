@@ -1,6 +1,6 @@
 //! Writes how hits turn a bot around.
 //!
-//! In the model, a bot reacts by a chance to a hit with enough damage. It turns around after a
+//! In the neutral scenario, a bot reacts by a chance to a hit with enough damage. It turns around after a
 //! delay, unless it does so by itself or reacts again before that, and ignores other hits for a
 //! while. In the game, each hit that does not kill it turns it around at once by a chance. This
 //! one makes it turn around about as often (docs/porting-followup.md, C-014):
@@ -9,8 +9,8 @@
 
 use crate::common::events::write::NewEvent;
 use crate::reaction::hits::Shots;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Change, Pattern, Range, Reaction, Swing, weighted_mean};
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Bot, Change, Pattern, Range, Reaction, Swing, weighted_mean};
 
 /// Name of what starts an event at each hit.
 pub(crate) const ON_HIT: &str = "ON HIT";

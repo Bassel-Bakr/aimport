@@ -1,10 +1,10 @@
 //! What the parts of the program agree on.
 
 pub mod draft;
-pub mod model;
 pub mod problem;
 pub mod report;
 pub mod run;
+pub mod scenario;
 pub mod scene;
 pub mod trainer;
 

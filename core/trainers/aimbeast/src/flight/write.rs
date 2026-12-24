@@ -5,7 +5,7 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::flight::floors;
 use crate::flight::floors::{SLOWER, Way, fit};
-use contracts::model::profiles::{Flight, Movement, Pattern, Range, Swing};
+use contracts::scenario::profiles::{Flight, Movement, Pattern, Range, Swing};
 
 /// How many cm/s² a flying body loses for each part of friction in the air while it presses no key.
 const AIR_BRAKING: f64 = 1000.0;

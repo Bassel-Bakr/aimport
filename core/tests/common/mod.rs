@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use contracts::model::map::Effect;
-use contracts::model::{Scenario, Sourced};
 use contracts::report::{Outcome, Report, UNHANDLED};
+use contracts::scenario::map::Effect;
+use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FileName, FindFile, Trainer};
 use contracts::{Effort, NewScenario};
 use convert::convert;
@@ -22,7 +22,7 @@ const LIFTED: &str = ", lifted by ";
 /// Start of the reason for a player whose lives limit the misses.
 const MORTAL: &str = "the run now ends when the player has no life left";
 
-/// A value of the model that a game can keep or lose.
+/// A value of the neutral scenario that a game can keep or lose.
 struct Field {
     /// Name of the value.
     name: &'static str,
@@ -198,7 +198,7 @@ pub fn find_in(new: &NewScenario) -> impl Fn(&FileName) -> Option<Vec<u8>> {
 
 /// Converts a file. The new files must be valid and have no oddities, no two may
 /// have the same name on Windows, and the writer must have reported every value
-/// of the model.
+/// of the neutral scenario.
 pub fn check_conversion(
     source: &dyn Trainer,
     target: &dyn Trainer,

@@ -1,7 +1,7 @@
 //! Reads how bots react to hits, and to the strafes and the sight of the player.
 //!
-//! No other setting of the model stands for the reactions to the player. A bot that follows the strafes of the
-//! player has its own ones whenever the player has none, so nothing is lost with a player who
+//! No other setting of the neutral scenario stands for the reactions to the player. A bot that follows the strafes of
+//! the player has its own ones whenever the player has none, so nothing is lost with a player who
 //! cannot move. A bot that dies at the sight of the player gets a life time, and one that goes back to
 //! its spawn point for less than a frame shows nothing of it (docs/porting-followup.md, C-054).
 
@@ -9,8 +9,8 @@
 mod tests;
 
 use crate::common::fuse::Fuse;
-use contracts::model::profiles::{Change, Character, Pattern, Reaction};
-use contracts::model::{Scenario, Sourced};
+use contracts::scenario::profiles::{Change, Character, Pattern, Reaction};
+use contracts::scenario::{Scenario, Sourced};
 use support::settings::Settings;
 
 /// Reason for a bot that follows the strafes of the player.

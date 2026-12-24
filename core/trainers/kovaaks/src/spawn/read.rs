@@ -3,7 +3,7 @@
 use crate::common::slots::rotation;
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
-use contracts::model::{BotKind, Bots, Order, Sourced};
+use contracts::scenario::{BotKind, Bots, Order, Sourced};
 use support::settings::{MissingKey, Settings};
 
 /// Reason for the bots of several rotations.

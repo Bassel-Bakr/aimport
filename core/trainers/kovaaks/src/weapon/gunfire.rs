@@ -3,9 +3,9 @@
 use crate::file::kinds::{AIM, WEAPON};
 use crate::file::profiles::Profiles;
 use crate::weapon::read as weapons;
-use contracts::model::aiming::Aiming;
-use contracts::model::profiles::{Bot, Gun, Player, Range, Spread, Weapon};
-use contracts::model::{HitDamage, Sourced};
+use contracts::scenario::aiming::Aiming;
+use contracts::scenario::profiles::{Bot, Gun, Player, Range, Spread, Weapon};
+use contracts::scenario::{HitDamage, Sourced};
 use support::settings::Settings;
 
 /// Reason for a bot whose shots hurt other bots.

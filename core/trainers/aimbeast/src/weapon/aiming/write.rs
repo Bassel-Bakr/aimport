@@ -3,8 +3,8 @@
 use crate::common::weapons::SHORTEST_INTERVAL;
 use crate::file::format::{StructArray, Tag, Value};
 use crate::file::parts::{NamedValue, number, text};
-use contracts::model::aiming::{Aiming, Pattern, Turn};
-use contracts::model::profiles::{Spread, Weapon};
+use contracts::scenario::aiming::{Aiming, Pattern, Turn};
+use contracts::scenario::profiles::{Spread, Weapon};
 
 /// Number of a point for a place whose angle has a tangent of 1.
 pub(crate) const PLACE: f64 = 500.0;

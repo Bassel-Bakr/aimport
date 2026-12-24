@@ -28,9 +28,9 @@ use crate::wall::turns::NewTurns;
 use crate::wall::write::Turns;
 use crate::{crouch, distance, flight, jump, movement, reaction};
 use contracts::Effort;
-use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, First, Pattern, Range, weighted_mean};
 use contracts::report::Report;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Bot, First, Pattern, Range, weighted_mean};
 use physics::walls::Room;
 
 /// Reason for a bot whose movement profiles differ in what they share.
