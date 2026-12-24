@@ -95,6 +95,7 @@ pub(crate) fn read_events(
             let source = format!("event {number}: {trigger}, {label} {amount}");
             if always && is_penalty && amount > 0.0 {
                 losses.per_miss.value += amount;
+                report.expect(vec![source.clone()]);
                 losses.per_miss.sources.push(source);
             } else {
                 points.others |= label == "POINTS BONUS";

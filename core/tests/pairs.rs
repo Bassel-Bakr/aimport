@@ -1,15 +1,20 @@
 //! What must hold for every game, and between every two games, in the list. A
 //! new game is checked as soon as it is there.
 
+use std::collections::BTreeSet;
+use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use contracts::draft::{Draft, Order};
 use contracts::model::profiles::Range;
 use contracts::model::{Bots, Points, Scenario, Sourced};
-use contracts::report::Report;
-use contracts::trainer::{Trainer, extensions, find_nothing};
+use contracts::problem::Problem;
+use contracts::report::{Entry, Outcome, Report};
+use contracts::scene::Show;
+use contracts::trainer::{FindFile, Playing, Trainer, extensions, find_nothing};
 use contracts::{Effort, NewScenario};
-use convert::{TRAINERS, find};
+use convert::{TRAINERS, convert, find};
 
 mod common;
 
@@ -188,6 +193,112 @@ fn every_rule_is_kept_or_reported() {
             let result = common::check_round_trip(source, target, &file.content, &find_file);
             let (kept, ..) = result.unwrap_or_else(|error| panic!("{name}, {pair}: {error}"));
             assert!(*name != "nothing" || kept >= 2, "{pair} keeps {kept}");
+        }
+    });
+}
+
+/// A trainer on its first day: it reads and writes nothing.
+struct NewTrainer;
+
+impl Trainer for NewTrainer {
+    /// Returns a name that no game has.
+    fn name(&self) -> &'static str {
+        "New"
+    }
+
+    /// Returns the same name.
+    fn short_name(&self) -> &'static str {
+        self.name()
+    }
+
+    /// It is not installed.
+    fn scenario_folders(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Returns an extension that no game has.
+    fn extension(&self) -> &'static str {
+        "new"
+    }
+
+    /// Nobody checks its files.
+    fn check(&self, _: &[u8], _: &str) -> Result<Vec<Problem>, Problem> {
+        unimplemented!()
+    }
+
+    /// Nobody looks at its files.
+    fn describe(&self, _: &[u8], _: &str) -> Result<String, Problem> {
+        unimplemented!()
+    }
+
+    /// Nobody reads its files.
+    fn read(&self, _: &[u8], _: &str, _: FindFile) -> Result<(Scenario, Report), Box<dyn Error>> {
+        unimplemented!()
+    }
+
+    /// Nobody plays its scenarios.
+    fn play<'a>(&'a self, _: &'a [u8], _: &'a str, _: FindFile<'a>, _: Show<'a>) -> Playing<'a> {
+        unimplemented!()
+    }
+
+    /// Nobody changes its scenarios.
+    fn edit(&self, _: &[u8], _: &str, _: FindFile, _: Order) -> Result<Draft, Box<dyn Error>> {
+        unimplemented!()
+    }
+
+    /// Writes an empty file, and says nothing about it.
+    fn write(
+        &self,
+        _: &Scenario,
+        _: Effort,
+        _: &mut Report,
+    ) -> Result<NewScenario, Box<dyn Error>> {
+        Ok(NewScenario {
+            content: Vec::new(),
+            parts: Vec::new(),
+        })
+    }
+}
+
+/// Returns the sources of all entries of a report that a check wants.
+fn sources(report: &Report, is_wanted: impl Fn(&Entry) -> bool) -> BTreeSet<String> {
+    let entries = report.entries.iter().filter(|entry| is_wanted(entry));
+    entries.flat_map(|entry| entry.sources.clone()).collect()
+}
+
+/// What a trainer does not convert is "not converted" in the report, without a line of its own code.
+#[test]
+fn a_new_trainer_reports_every_loss() {
+    for_every_pair(|source, target, pair| {
+        for (name, change) in CHANGES {
+            let mut scenario = basic();
+            change(&mut scenario);
+            let file = write(source, &scenario);
+            let find_file = common::find_in(&file);
+            let report = |target| {
+                let new = convert(
+                    source,
+                    target,
+                    &file.content,
+                    "File",
+                    "File",
+                    &find_file,
+                    Effort::Quick,
+                );
+                new.unwrap_or_else(|error| panic!("{name}, {pair}: {error}"))
+                    .1
+            };
+            let known = sources(&report(target), |entry| {
+                entry.outcome() != Outcome::NotConverted
+            });
+            let lost = sources(&report(&NewTrainer), |entry| {
+                entry.outcome() == Outcome::NotConverted
+            });
+            let silent: Vec<_> = known.difference(&lost).collect();
+            assert!(
+                silent.is_empty(),
+                "{name}, {pair}: {silent:?} is lost in silence"
+            );
         }
     });
 }
