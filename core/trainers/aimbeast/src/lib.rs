@@ -51,23 +51,6 @@ use contracts::trainer::Search;
 use contracts::trainer::Trainer;
 use std::error::Error;
 
-/// Seconds in an hour, which Aimbeast does not count in a time limit.
-pub(crate) const HOUR: f64 = 3600.0;
-
-/// Reason for a time limit with a fraction.
-pub(crate) const WHOLE_SECONDS: &str = "Aimbeast only counts whole seconds";
-
-/// Reason for a time limit of an hour or more.
-pub(crate) const NO_HOURS: &str =
-    "Aimbeast leaves whole hours out of a time limit, so its runs end too early";
-
-/// Reason for points with a fraction.
-pub(crate) const WHOLE_POINTS: &str =
-    "Aimbeast rounds the points for each hit, kill and miss to whole numbers";
-
-/// Reason for points that a miss takes away.
-pub(crate) const NO_DEBT: &str = "Aimbeast never lets the score fall below zero";
-
 /// The game Aimbeast.
 pub struct Aimbeast;
 

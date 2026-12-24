@@ -6,10 +6,10 @@
 //! the current strafe again and again, and add the points of its range of times each time. So the
 //! points of a strafe grow while it lasts, and are right at the end of each range.
 
-use crate::WHOLE_POINTS;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
 use crate::file::parts::text;
+use crate::write::WHOLE_POINTS;
 use contracts::model::Scenario as Model;
 use contracts::model::Strafes;
 use contracts::report::Report;

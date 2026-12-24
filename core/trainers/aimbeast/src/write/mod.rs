@@ -9,11 +9,6 @@ pub(crate) mod bots;
 pub(crate) mod movement;
 pub(crate) mod player;
 
-use crate::HOUR;
-use crate::NO_DEBT;
-use crate::NO_HOURS;
-use crate::WHOLE_POINTS;
-use crate::WHOLE_SECONDS;
 use crate::common::bodies::is_still;
 use crate::common::weapons::first_weapon;
 use crate::common::weapons::merged_bullets;
@@ -30,8 +25,8 @@ use crate::file::parts::scenario_text;
 use crate::file::parts::text;
 use crate::file::schema::SCENARIO;
 use crate::map::write as map;
+use crate::map::write::Blocked;
 use crate::map::write::MARKER;
-use crate::map::write::NewMap;
 use crate::path::hops;
 use crate::path::write as tracks;
 use crate::score::systems::System;
@@ -48,6 +43,23 @@ use contracts::model::profiles::Range;
 use contracts::report::NO_POINTS;
 use contracts::report::Report;
 use std::error::Error;
+
+/// Seconds in an hour, which Aimbeast does not count in a time limit.
+pub(crate) const HOUR: f64 = 3600.0;
+
+/// Reason for a time limit with a fraction.
+pub(crate) const WHOLE_SECONDS: &str = "Aimbeast only counts whole seconds";
+
+/// Reason for a time limit of an hour or more.
+pub(crate) const NO_HOURS: &str =
+    "Aimbeast leaves whole hours out of a time limit, so its runs end too early";
+
+/// Reason for points with a fraction.
+pub(crate) const WHOLE_POINTS: &str =
+    "Aimbeast rounds the points for each hit, kill and miss to whole numbers";
+
+/// Reason for points that a miss takes away.
+pub(crate) const NO_DEBT: &str = "Aimbeast never lets the score fall below zero";
 
 /// Factors that can make points whole, smallest first.
 const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
@@ -102,18 +114,23 @@ pub(crate) fn write(
     let model = tracked.as_ref().or(hopped.as_ref()).unwrap_or(model);
     let gates = gates.unwrap_or_default();
     let mut parts = Parts::new(&model.name.value);
-    let score = Score::new(model, report);
+    let score = Score::new(model, ends_by_kills(model), report);
     let character = convert_character(model, &mut parts, report)?;
     let bots = bots::write(model, effort, &mut parts, report)?;
     let map = map::write(model, &bots, &gates, &mut parts, report)?;
     let records = [
-        session_records(model, &character, &bots, &map, report),
+        session_records(model, &character, bots.only_headshots, &map.name, report),
         bot_records(&bots),
-        spawn_records(&bots, &map),
+        spawn_records(bots.delay, [bots.together, bots.in_turn], &map.blocked),
         score.records(model),
         score.system.movement_records(score.factor),
         player_records(model, report),
-        end_records(model, &map, score.system.distance_limit(model), report),
+        end_records(
+            model,
+            &map.groups,
+            score.system.distance_limit(model),
+            report,
+        ),
         score.event_records(),
     ];
     let mut records = records.concat();
@@ -185,12 +202,18 @@ fn kill_limit(model: &Model) -> Sourced<Option<f64>> {
     limit
 }
 
-/// Builds the records about the session, the character and the map.
+/// Tells whether a number of kills ends a run.
+pub(crate) fn ends_by_kills(model: &Model) -> bool {
+    kill_limit(model).value.is_some()
+}
+
+/// Builds the records about the session, the character and the map. Hits on the body do nothing if the
+/// scenario or all bots say so.
 fn session_records(
     model: &Model,
     character: &str,
-    bots: &NewBots,
-    map: &NewMap,
+    only_heads: bool,
+    map: &str,
     report: &mut Report,
 ) -> Vec<NamedValue> {
     let time_limit = time_limit(model);
@@ -200,7 +223,7 @@ fn session_records(
     report_value(report, &model.time_scale, target, &[]);
     let kill_limit = report_kill_limit(model, report);
     let headshots = &model.points.only_headshots;
-    let only_headshots = headshots.value || bots.only_headshots;
+    let only_headshots = headshots.value || only_heads;
     let target = format!("OnlyHeadshot? = {only_headshots}");
     report.add_value(headshots, Some(target), &[]);
     let reason = "Aimbeast names a scenario after its file";
@@ -216,7 +239,7 @@ fn session_records(
         ("TimeLimit", Value::Float(time_limit)),
         ("KillLimit?", Value::Bool(kill_limit.is_some())),
         ("KillLimit", Value::Float(kill_limit.unwrap_or(50.0))),
-        ("Map", scenario_text(&map.name)),
+        ("Map", scenario_text(map)),
         ("MapScale", Value::Float(1.0)),
     ]
 }
@@ -272,26 +295,32 @@ const BLOCKED: f64 = 0.02;
 const NOTICES: f64 = 0.1;
 
 /// Builds the records about spawning. The delay does not count for the first
-/// bot. Spawn points near the bots are blocked each time that a bot appears.
-fn spawn_records(bots: &NewBots, map: &NewMap) -> Vec<NamedValue> {
-    let delay = bots.delay.unwrap_or(Range::new(0.25, 0.25));
-    let radius = (map.blocked.radius.unwrap_or_default() - MARKER).max(0.0);
-    let blocked = if map.blocked.outlasts {
-        bots.delay.map_or(0.0, |delay| delay.max) + NOTICES
+/// bot. Spawn points near the bots are blocked each time that a bot appears. All bots may appear
+/// together, or in their order.
+fn spawn_records(
+    delay: Option<Range>,
+    [together, in_turn]: [bool; 2],
+    points: &Blocked,
+) -> Vec<NamedValue> {
+    let is_delayed = Value::Bool(delay.is_some());
+    let own = delay.unwrap_or(Range::new(0.25, 0.25));
+    let radius = (points.radius.unwrap_or_default() - MARKER).max(0.0);
+    let blocked = if points.outlasts {
+        delay.map_or(0.0, |delay| delay.max) + NOTICES
     } else {
         BLOCKED
     };
-    let [system, waits] = waves::records(bots.together);
+    let [system, waits] = waves::records(together);
     vec![
         system,
-        ("CustomSpawnDelay?", Value::Bool(bots.delay.is_some())),
-        ("CustomSpawnDelay", number(delay.min)),
-        ("CustomSpawnDelayMax", number(delay.max)),
-        ("SkipFirstSpawnDelay?", Value::Bool(bots.delay.is_some())),
+        ("CustomSpawnDelay?", is_delayed.clone()),
+        ("CustomSpawnDelay", number(own.min)),
+        ("CustomSpawnDelayMax", number(own.max)),
+        ("SkipFirstSpawnDelay?", is_delayed),
         waits,
         ("Spawn Bots Threshold", Value::Float(0.0)),
         ("SpawnInOrderID?", Value::Bool(false)),
-        ("SpawnInOrderBots?", Value::Bool(bots.in_turn)),
+        ("SpawnInOrderBots?", Value::Bool(in_turn)),
         ("CycleBotProfiles?", Value::Bool(false)),
         ("OnBotCycleFinished", text("RESET CYCLE")),
         ("DisableSpawnOverlapProtection?", Value::Bool(false)),
@@ -302,7 +331,7 @@ fn spawn_records(bots: &NewBots, map: &NewMap) -> Vec<NamedValue> {
         ("SpawnOverlapProtectionBoxScale", Value::Vector([0.0; 3])),
         (
             "SpawnOverlapProtectionRefreshBeforeSpawning?",
-            Value::Bool(map.blocked.radius.is_some()),
+            Value::Bool(points.radius.is_some()),
         ),
         (
             "SpawnCollisionHandling",
@@ -330,11 +359,12 @@ struct Score {
 }
 
 impl Score {
-    /// Converts the score rules. The time left can only be scored by itself.
-    fn new(model: &Model, report: &mut Report) -> Self {
-        let is_race = is_race(model);
+    /// Converts the score rules of a scenario that a number of kills may end. The time left can only be
+    /// scored by itself.
+    fn new(model: &Model, ends_by_kills: bool, report: &mut Report) -> Self {
+        let is_race = is_race(model, ends_by_kills);
         let multipliers = convert_multipliers(&model.multipliers, is_race, report);
-        report_missing_rules(model, report);
+        report_missing_rules(model, is_race, report);
         if is_race {
             Self::for_time_left(model, multipliers, report)
         } else {
@@ -438,12 +468,10 @@ impl Score {
     }
 }
 
-/// Tells whether only the time left after all kills gives points.
-fn is_race(model: &Model) -> bool {
+/// Tells whether only the time left after all kills gives points, if a number of kills ends a run.
+fn is_race(model: &Model, ends_by_kills: bool) -> bool {
     let points = &model.points;
-    points.per_second_left.value > 0.0
-        && kill_limit(model).value.is_some()
-        && !gives_other_points(points)
+    points.per_second_left.value > 0.0 && ends_by_kills && !gives_other_points(points)
 }
 
 /// Tells whether anything but the time left gives points.
@@ -500,15 +528,15 @@ fn hit_points(model: &Model) -> [Sourced<f64>; 2] {
     ]
 }
 
-/// Reports score rules that Aimbeast has nothing for.
-fn report_missing_rules(model: &Model, report: &mut Report) {
+/// Reports score rules that Aimbeast has nothing for, for a scenario that may only score the time left.
+fn report_missing_rules(model: &Model, is_race: bool, report: &mut Report) {
     let points = &model.points;
     for direct in [&points.per_midair_direct, &points.per_any_direct] {
         let reason = "Aimbeast has no extra points for direct hits";
         report.add_value(direct, None, &[reason]);
     }
     let losses = &model.losses;
-    let has_blasts = !is_race(model) && blasts(model).next().is_some();
+    let has_blasts = !is_race && blasts(model).next().is_some();
     let target = has_blasts.then(|| BLAST.to_owned());
     let reason = if has_blasts { NO_DEBT } else { NO_LOSS };
     report.add_value(&losses.per_damage_taken, target, &[reason]);
@@ -654,11 +682,12 @@ fn blast(model: &Model, bot: &Bot) -> f64 {
     }
 }
 
-/// Returns the points that a new bot takes away when it dies by itself. Nothing does in a race.
-pub(crate) fn penalty(model: &Model, bot: &Bot) -> f64 {
+/// Returns the points that a new bot takes away when it dies by itself. Nothing does in a race, which a
+/// number of kills ends.
+pub(crate) fn penalty(model: &Model, ends_by_kills: bool, bot: &Bot) -> f64 {
     let events = event_points(model);
     let factor = chosen_factor(&events, System::new(model)).0;
-    if is_race(model) {
+    if is_race(model, ends_by_kills) {
         0.0
     } else {
         (blast(model, bot) * factor).round()
@@ -688,7 +717,7 @@ fn player_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
 /// kills, the spawn group of each bot, and the limit of the points for the distance.
 fn end_records(
     model: &Model,
-    map: &NewMap,
+    groups: &[i32],
     distance_limit: f64,
     report: &mut Report,
 ) -> Vec<NamedValue> {
@@ -708,7 +737,7 @@ fn end_records(
         ("TimeCap", Value::Float(60.0)),
         ("EndGameOnMiss?", Value::Bool(misses.value.is_some())),
         ("EndGameOnMissCount", Value::Float(miss_count)),
-        ("BotsGroups", Value::Ints(map.groups.clone())),
+        ("BotsGroups", Value::Ints(groups.to_vec())),
         ("OnPlayerDeath", text(on_death)),
         ("DistanceTraveledLimit", number(distance_limit)),
     ]

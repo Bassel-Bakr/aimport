@@ -39,6 +39,7 @@ use crate::spawn::waves::TARGET;
 use crate::wall::slopes;
 use crate::wall::write::NewTurns;
 use crate::weapon::guns;
+use crate::write::ends_by_kills;
 use crate::write::movement;
 use crate::write::movement::Influences;
 use crate::write::penalty;
@@ -146,7 +147,7 @@ pub(crate) fn write<'a>(
                             || fate.as_ref().is_some_and(|fate| fate.life().is_some()),
                         ..life
                     },
-                    penalty: penalty(model, &bot.value),
+                    penalty: penalty(model, ends_by_kills(model), &bot.value),
                     height: pushes.free_height(kind),
                 };
                 let mut effect = pushes.effect(kind, &kinds);
