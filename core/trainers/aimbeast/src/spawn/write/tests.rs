@@ -1,6 +1,7 @@
 //! Tests for the places of the player and the bots.
 
 use super::*;
+use crate::common::blocks::build;
 use contracts::model::Sourced;
 use contracts::model::map::SpawnGroup;
 use contracts::model::map::Zone;

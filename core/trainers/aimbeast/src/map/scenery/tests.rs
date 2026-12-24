@@ -1,11 +1,13 @@
 //! Tests for solids that stop nothing.
 
 use super::*;
+use crate::map::write::settled;
 use crate::spawn::write::box_solid;
 use crate::spawn::write::tests::character;
 use crate::spawn::write::tests::kind;
 use contracts::model::map::Area;
 use contracts::model::map::SpawnGroup;
+use contracts::model::profiles::Player;
 use geometry::solid::Solid;
 
 /// Builds a plate that stands across the way forward.
@@ -56,7 +58,7 @@ fn settle_last(map: &Map, [player, bot]: [f64; 2]) -> (bool, [usize; 2]) {
     let mut kind = kind("Bot", 0.0);
     let target = kind.profile.as_mut().expect("the bot is known");
     target.value.character.movement.speed = bot;
-    let (new, changes) = settle(map, Some(&player), &[&kind]);
+    let (new, changes) = settled(map, Some(&player), &[&kind]);
     let is_wall = new.solids.len() == map.solids.len();
     if is_wall {
         let last = new.solids.last().expect("the map has solids");

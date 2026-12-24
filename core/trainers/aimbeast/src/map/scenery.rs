@@ -10,13 +10,10 @@
 mod tests;
 
 use crate::common::bodies::EYE_HEIGHT;
-use crate::common::bodies::is_still;
 use crate::spawn::write::place_bots;
-use crate::spawn::write::place_player;
 use contracts::model::BotKind;
 use contracts::model::map::Map;
 use contracts::model::map::Spawn;
-use contracts::model::profiles::Player;
 use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
@@ -54,6 +51,18 @@ pub(crate) struct Changes {
     pub left_out: usize,
 }
 
+/// Where the player and the bots of a map start.
+pub(crate) struct Starts {
+    /// The place of the player.
+    pub player: Point,
+    /// Whether the player can walk.
+    pub walks: bool,
+    /// The places of the bots that move.
+    pub movers: Vec<Point>,
+    /// Those of the others.
+    pub others: Vec<Point>,
+}
+
 /// Where somebody can be, and where shots go.
 struct Scene {
     /// Points around the space that somebody can get to.
@@ -64,8 +73,9 @@ struct Scene {
     aims: Vec<Point>,
 }
 
-/// Returns the map without solids that stop nothing: they are walls now, or gone.
-pub(crate) fn settle(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> (Map, Changes) {
+/// Returns the map without solids that stop nothing: they are walls now, or gone. Where everybody starts
+/// between its obstacles is only looked up if there are some.
+pub(crate) fn settle(map: &Map, starts: impl FnOnce(&Obstacles) -> Starts) -> (Map, Changes) {
     let mut map = map.clone();
     let mut changes = Changes::default();
     if map
@@ -75,7 +85,7 @@ pub(crate) fn settle(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> 
     {
         return (map, changes);
     }
-    let scene = Scene::new(&map, player, kinds);
+    let scene = Scene::new(&map, starts);
     map.solids.retain_mut(|solid| {
         if solid.surface != Surface::Scenery {
             return true;
@@ -96,17 +106,20 @@ pub(crate) fn settle(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> 
 impl Scene {
     /// Looks around in a map. If the player sees no bot at the start, they come into sight later, so
     /// then the player may aim at any place.
-    fn new(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> Self {
+    fn new(map: &Map, starts: impl FnOnce(&Obstacles) -> Starts) -> Self {
         let obstacles = Obstacles::of(map);
-        let start = place_player(player, map, &obstacles, &mut Vec::new()).spawn;
-        let eyes = start.position + Point::new(0.0, 0.0, EYE_HEIGHT);
-        let [mut movers, others] = bots(map, kinds, &obstacles, start);
+        let Starts {
+            player,
+            walks,
+            mut movers,
+            others,
+        } = starts(&obstacles);
+        let eyes = player + Point::new(0.0, 0.0, EYE_HEIGHT);
         let spawns = [&movers[..], &others[..]].concat();
-        let walks = !player.is_some_and(is_still);
         if walks {
-            movers.push(start.position);
+            movers.push(player);
         }
-        let mut places = vec![start.position, eyes];
+        let mut places = vec![player, eyes];
         places.extend(others);
         places.extend(reach(movers, &obstacles));
         let cover = map.solids.iter();
@@ -135,7 +148,12 @@ impl Scene {
 }
 
 /// Returns where the bots that move appear, and where the others do.
-fn bots(map: &Map, kinds: &[&BotKind], obstacles: &Obstacles, player: Spawn) -> [Vec<Point>; 2] {
+pub(crate) fn bots(
+    map: &Map,
+    kinds: &[&BotKind],
+    obstacles: &Obstacles,
+    player: Spawn,
+) -> [Vec<Point>; 2] {
     let (points, numbers) = place_bots(map, kinds, obstacles, player, &mut Vec::new());
     let movers = kinds.iter().zip(numbers).filter(|(kind, _)| moves(kind));
     let movers: Vec<_> = movers.map(|(_, number)| number).collect();

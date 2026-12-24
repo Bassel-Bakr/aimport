@@ -9,15 +9,17 @@ pub(crate) mod tests;
 
 use crate::common::blocks::Block;
 use crate::common::blocks::INVISIBLE;
-use crate::common::blocks::build;
 use crate::common::blocks::cut;
 use crate::common::bodies::EYE_HEIGHT;
 use crate::common::bodies::HALF_PLAYER;
 use crate::common::bodies::PLAYER_RADIUS;
 use crate::common::bodies::half_body;
 use crate::common::bodies::is_still;
+use crate::common::places::block_records;
 use crate::common::room::GAP;
 use crate::common::room::Room;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
 use contracts::model::BotKind;
 use contracts::model::map::Area;
 use contracts::model::map::Effect;
@@ -212,7 +214,7 @@ pub(crate) struct Start {
     /// Where the player appears.
     pub spawn: Spawn,
     /// An invisible block to stand on.
-    pub ground: Option<Block>,
+    pub ground: Option<Solid>,
     /// The space that invisible blocks have to leave free.
     pub hole: Option<Hole>,
     /// What the zones of the map do to the player.
@@ -489,12 +491,11 @@ pub(crate) fn place_player(
     }
     reasons.push("the player would fall, so there is an invisible block to stand on");
     let below = Point::new(0.0, 0.0, HALF_PLAYER + GAP + GROUND_BLOCK.z / 2.0);
-    let block = box_solid(
+    start.ground = Some(box_solid(
         place.spawn.position - below,
         GROUND_BLOCK,
         Surface::CharacterClip,
-    );
-    start.ground = build(&block).pop();
+    ));
     start
 }
 
@@ -752,6 +753,24 @@ pub(crate) fn box_solid(position: Point, size: Point, surface: Surface) -> Solid
         size,
         surface,
     }
+}
+
+/// Builds the records of a map with the spawn points of the bots and of the player.
+pub(crate) fn point_records(points: &Points, player: Spawn) -> Vec<NamedValue> {
+    let bots = points.all.iter();
+    let bots: Vec<_> = bots.map(|spawn| marker("AI_Spawn", spawn)).collect();
+    let player = [marker("P_Spawn", &player)];
+    let mut records = Vec::new();
+    records.extend(block_records(
+        ["AISpawnPoints", "AISpawnPointsTransform"],
+        &bots,
+    ));
+    records.push(("AISpawnPointsGroups", Value::Ints(points.groups.clone())));
+    records.extend(block_records(
+        ["PSpawnPoints", "PSpawnPointsTransform"],
+        &player,
+    ));
+    records
 }
 
 /// Builds the block that marks a spawn point.

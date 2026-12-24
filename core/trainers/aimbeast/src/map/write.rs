@@ -25,17 +25,18 @@ use crate::file::parts::Parts;
 use crate::file::parts::text;
 use crate::file::schema::MAP;
 use crate::map::scenery::Changes;
+use crate::map::scenery::Starts;
+use crate::map::scenery::bots;
 use crate::map::scenery::settle;
-use crate::spawn;
 use crate::spawn::write::MARKER;
 use crate::spawn::write::Points;
 use crate::spawn::write::is_free;
 use crate::spawn::write::place_bots;
 use crate::spawn::write::place_player;
+use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
 use crate::zone;
-use crate::zone::write::Things;
 use crate::zone::write::Visitor;
 use contracts::model::BotKind;
 use contracts::model::Scenario;
@@ -43,6 +44,7 @@ use contracts::model::Sourced;
 use contracts::model::map::Map;
 use contracts::model::map::Spawn;
 use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
 use contracts::report::Report;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
@@ -122,17 +124,18 @@ pub(crate) fn write(
     let mut reasons = Vec::new();
     let player = model.player.as_ref().map(|player| &player.value);
     let view = player.and_then(|player| player.clear_view);
-    let (map, changes) = settle(&geometry.value, player, &bots.kinds);
+    let (map, changes) = settled(&geometry.value, player, &bots.kinds);
     let map = with_ground(map, &bots.kinds, &mut reasons);
     let map = with_ends(map, &bots.kinds, &mut reasons);
     let (mut walls, invisible) = blocks(&map);
-    let mut invisible = with_tips(invisible, &map, player);
+    let is_free = |obstacles: &Obstacles| is_free(player, &map, obstacles);
+    let mut invisible = with_tips(invisible, &map, is_free);
     let obstacles = obstacles(&map, &invisible);
     let start = place_player(player, &map, &obstacles, &mut reasons);
     if let Some(hole) = &start.hole {
         invisible = hole.cut(&invisible);
     }
-    invisible.extend(start.ground);
+    invisible.extend(start.ground.iter().flat_map(build));
     let fates = bots
         .kinds
         .iter()
@@ -155,12 +158,19 @@ pub(crate) fn write(
     let (mut points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
     let eyes = player.position + Point::new(0.0, 0.0, EYE_HEIGHT);
     let seen = view.map_or(0.0, |view| points.seen_radius(view, eyes));
-    let blocked = blocked(&points, bots, seen, &mut reasons);
+    let NewBots {
+        count,
+        delay,
+        free_radius,
+        ..
+    } = *bots;
+    let blocked = blocked(&points, count, delay, free_radius, seen, &mut reasons);
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
     things.raise(lift);
     walls.extend(&things.deadly);
-    let records = records(&walls, &invisible, &points, player, &things);
+    let spawns = point_records(&points, player);
+    let records = records(&walls, &invisible, spawns, things.records());
     let name = parts.add_records(&MAP, name, records)?;
     report.add_value(&model.map, Some(format!("Map = {name}")), &[]);
     let mut target = format!(
@@ -179,18 +189,39 @@ pub(crate) fn write(
     })
 }
 
-/// Decides which spawn points the bots block. The player sees those within a radius around the
-/// last bot, if any. A dead bot only blocks its points for a short time, so only the living ones
-/// can use them up.
-fn blocked(points: &Points, bots: &NewBots, seen: f64, reasons: &mut Vec<&'static str>) -> Blocked {
+/// Returns the map without solids that stop nothing, and how many of them are walls now or gone.
+pub(crate) fn settled(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> (Map, Changes) {
+    settle(map, |obstacles| {
+        let start = place_player(player, map, obstacles, &mut Vec::new()).spawn;
+        let [movers, others] = bots(map, kinds, obstacles, start);
+        Starts {
+            player: start.position,
+            walks: !player.is_some_and(is_still),
+            movers,
+            others,
+        }
+    })
+}
+
+/// Decides which spawn points a number of bots block, which also keep a radius around them free. The
+/// player sees those within another radius around the last bot, if any. A dead bot only blocks its
+/// points for a short time, so only the living ones can use them up.
+fn blocked(
+    points: &Points,
+    count: i32,
+    delay: Option<Range>,
+    free_radius: f64,
+    seen: f64,
+    reasons: &mut Vec<&'static str>,
+) -> Blocked {
     let lasting = |count: i32, radius: f64| {
         let lasts = points.last(count, radius.max(MARKER));
         lasts.then_some(radius)
     };
     if seen > 0.0 {
-        let looks_on = bots.delay.is_none_or(|delay| delay.max <= LOOKS_ON);
-        let radius = lasting(bots.count.max(2), seen.max(bots.free_radius));
-        let radius = radius.filter(|_| looks_on || bots.count == 1);
+        let looks_on = delay.is_none_or(|delay| delay.max <= LOOKS_ON);
+        let radius = lasting(count.max(2), seen.max(free_radius));
+        let radius = radius.filter(|_| looks_on || count == 1);
         reasons.push(if radius.is_some() {
             AWAY_FROM_LAST
         } else {
@@ -203,12 +234,12 @@ fn blocked(points: &Points, bots: &NewBots, seen: f64, reasons: &mut Vec<&'stati
             };
         }
     }
-    let radius = lasting(bots.count, bots.free_radius);
+    let radius = lasting(count, free_radius);
     if radius.is_none() {
         reasons.push(TOO_FEW);
     }
     Blocked {
-        radius: radius.or_else(|| lasting(bots.count, 0.0)),
+        radius: radius.or_else(|| lasting(count, 0.0)),
         outlasts: false,
     }
 }
@@ -240,14 +271,15 @@ fn blocks(map: &Map) -> (Vec<Block>, Vec<Block>) {
 }
 
 /// Returns the invisible blocks of a map with the tips of its cones, unless a tip takes the room of
-/// the player. The new body may be taller than the old one and hang into a cone.
-fn with_tips(invisible: Vec<Block>, map: &Map, player: Option<&Player>) -> Vec<Block> {
+/// the player, who needs some that is free. The new body may be taller than the old one and hang into a
+/// cone.
+fn with_tips(invisible: Vec<Block>, map: &Map, is_free: impl Fn(&Obstacles) -> bool) -> Vec<Block> {
     let tips: Vec<_> = map.solids.iter().flat_map(tip).collect();
     if tips.is_empty() {
         return invisible;
     }
     let all = [invisible.as_slice(), &tips].concat();
-    if is_free(player, map, &obstacles(map, &all)) {
+    if is_free(&obstacles(map, &all)) {
         all
     } else {
         invisible
@@ -339,36 +371,22 @@ fn report_surfaces(geometry: &Sourced<Map>, changes: &Changes, report: &mut Repo
     }
 }
 
-/// Builds all records of a map in the order of the newest known files.
+/// Builds all records of a map in the order of the newest known files, with those of its spawn points and
+/// of its zones.
 fn records(
     walls: &[Block],
     invisible: &[Block],
-    points: &Points,
-    player: Spawn,
-    things: &Things,
+    spawns: Vec<NamedValue>,
+    zones: [NamedValue; 2],
 ) -> Vec<NamedValue> {
-    let bots: Vec<_> = points
-        .all
-        .iter()
-        .map(|spawn| spawn::write::marker("AI_Spawn", spawn))
-        .collect();
-    let player = [spawn::write::marker("P_Spawn", &player)];
     let mut records = Vec::new();
     records.extend(block_records(["Objects", "ObjectsTransform"], walls));
     records.extend(block_records(
         ["InvisibleWalls", "InvisibleWallsTransform"],
         invisible,
     ));
-    records.extend(block_records(
-        ["AISpawnPoints", "AISpawnPointsTransform"],
-        &bots,
-    ));
-    records.push(("AISpawnPointsGroups", Value::Ints(points.groups.clone())));
-    records.extend(block_records(
-        ["PSpawnPoints", "PSpawnPointsTransform"],
-        &player,
-    ));
-    records.extend(things.records());
+    records.extend(spawns);
+    records.extend(zones);
     records.push(structs(&CONTAINERS, Vec::new()));
     records.push(("LastEdited", text("01/01/2026")));
     records.push(("GameVersion", Value::Float(1.8)));
