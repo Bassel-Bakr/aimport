@@ -49,8 +49,10 @@ A button in the bar at the top switches between dark and light, and the page rem
   because they are as wide as a screen of a game then. The time and the camera are below them. On the right is a panel
   with "Report", "Numbers" and "Playing".
 - **Messages.** One line above the pictures says how things go, and what went wrong.
-- **Narrow windows.** Below 1280 pixels, the list and the report share one place, with a switch between them. Below 768
-  pixels, the pictures share it too, and "Help" and "Edit a copy" are icons.
+- **Narrow windows.** Below 1280 pixels, the panel with the report is below the pictures and scrolls with them. The pictures
+  leave room for its first lines, so that everybody sees that it is there, and its tabs stay at the top. After a run, the
+  page scrolls to its results. Below 768 pixels, a switch shows either the list or the conversion, which are the pictures
+  and the report, and "Help" and "Edit a copy" are icons.
 - **Sizes.** Texts have at least 13 pixels, and those that somebody reads for long at least 14. Lines of the help have at
   most about 75 letters.
 - **Games.** Each game has its own icon next to its name: an orange target with a dart for KovaaKs, and a dark

@@ -1,7 +1,7 @@
 // The page.
 
 import { DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, type ElementRef, afterRenderEffect, inject, viewChild } from '@angular/core';
 
 import { showTips } from './core/tips';
 import { Browse } from './parts/browse';
@@ -49,11 +49,12 @@ export class App {
   protected readonly theme = inject(Theme);
   /** Whether files are opened and downloaded. */
   protected readonly isWeb = isWeb;
-  /** The columns, for windows that are too narrow for all of them. */
+  /** The panel about the conversion. */
+  private readonly about = viewChild.required<ElementRef<HTMLElement>>('about');
+  /** The halves of the page, for phones. */
   protected readonly places: { place: Place; name: string }[] = [
     { place: 'list', name: 'Scenarios' },
-    { place: 'stage', name: 'Pictures' },
-    { place: 'report', name: 'Report' },
+    { place: 'stage', name: 'Conversion' },
   ];
   /** The pages of the panel on the right. */
   protected readonly tabs: { tab: Tab; name: string }[] = [
@@ -62,11 +63,14 @@ export class App {
     { tab: 'playing', name: 'Playing' },
   ];
 
-  /** Reads the list, and opens what the address names. */
+  /** Reads the list, opens what the address names, and scrolls to the results of runs. */
   constructor() {
     showTips();
     this.panes.follow();
     void inject(Catalog).refresh();
+    afterRenderEffect(() => {
+      if (this.panes.runs()) this.about().nativeElement.scrollIntoView();
+    });
   }
 
   /** Goes back from the help to the button that opened it. */

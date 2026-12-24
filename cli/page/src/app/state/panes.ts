@@ -10,8 +10,8 @@ import { isWeb } from './link';
 /** All settings that the help knows. */
 export const KNOWN = byPlace(GROUPS);
 
-/** A column of the page. In a narrow window, not all of them are there at once. */
-export type Place = 'list' | 'stage' | 'report';
+/** A half of the page: the list, or the pictures with the report. A phone shows one of them. */
+export type Place = 'list' | 'stage';
 
 /** A page of the panel on the right. */
 export type Tab = 'report' | 'numbers' | 'playing';
@@ -19,10 +19,12 @@ export type Tab = 'report' | 'numbers' | 'playing';
 /** Knows which parts of the page somebody looks at. */
 @Service()
 export class Panes {
-  /** The column that a narrow window shows. */
+  /** The half that a phone shows. */
   readonly place = signal<Place>(isWeb ? 'stage' : 'list');
   /** The open page of the panel on the right. */
   readonly tab = signal<Tab>('report');
+  /** How often the last runs were shown. */
+  readonly runs = signal(0);
   /** The groups of the report that are shown. */
   readonly states = signal<ReadonlySet<State>>(new Set<State>(['left', 'close']));
   /** Whether the help covers the page. */
@@ -63,6 +65,7 @@ export class Panes {
   /** Shows the last runs. */
   showRuns(): void {
     this.tab.set('playing');
-    this.place.set('report');
+    this.place.set('stage');
+    this.runs.update((count) => count + 1);
   }
 }

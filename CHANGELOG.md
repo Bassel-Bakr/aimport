@@ -6,7 +6,8 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 ### New
 
-- The scenarios, the pictures and the report are side by side, so you no longer scroll from one to the other.
+- The scenarios, the pictures and the report are side by side, so you no longer scroll from one to the other. In a narrow
+  window, the report is below the pictures.
 - The report is grouped by what is left out, close, the same or without effect. The numbers of both versions are bars.
 - The page also has light colours, and remembers your choice.
 - The name of a setting shows what the game calls it and what it does. The help has a page with 254 settings of both games.
