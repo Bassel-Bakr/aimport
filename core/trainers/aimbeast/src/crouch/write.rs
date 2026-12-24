@@ -10,10 +10,9 @@
 //! some bots change that quickly. So the new one is as short as it can be.
 
 use crate::common::bodies::is_capsule;
-use crate::common::events::read::Event;
 use crate::common::events::write::NewEvent;
 use crate::common::events::write::must_wait;
-use crate::file::files::Profile;
+use crate::crouch::tries::Tries;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
@@ -24,22 +23,8 @@ use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Range;
 
-/// Shortest interval in seconds of a new bot. Its timer is about as short if the interval allows
-/// that, and at least 0.03 s.
-const SHORTEST: f64 = 0.05;
-
-/// Rest in seconds of the time of a new bot after its last try. It keeps a bot down that always
-/// succeeds, even if a frame is late.
-const REST: f64 = 0.02;
-
-/// Number of equal parts of a range of times whose middles stand for all of it.
-const PARTS: u32 = 100;
-
-/// Part of the time between two tries that only comes from rounded numbers.
-const ROUNDING: f64 = 1e-4;
-
 /// Reason for a bot whose single times of crouching and standing differ.
-const TIMES: &str =
+pub(crate) const TIMES: &str =
     "it crouches as often and as long on average, but the single times are different";
 
 /// Reason for a bot that crouches in the air.
@@ -53,77 +38,14 @@ const LOST: &str =
 const LATER: &str = "it changes back to its own speed 0.05 s later each time";
 
 /// Names of the event by which a timer changes the speed of a bot.
-const CHANGE: [&str; 2] = ["TIMER", "SPEED UP/DOWN"];
+pub(crate) const CHANGE: [&str; 2] = ["TIMER", "SPEED UP/DOWN"];
 
 /// Seconds by which the event that brings the own speed back comes later than the one before it, which its
 /// timer may delay by a frame twice as often.
-const DELAY: f64 = 0.05;
+pub(crate) const DELAY: f64 = 0.05;
 
 /// Shortest time for which a bot can keep each of two speeds by events.
 const SHORTEST_TURN: f64 = 1.0;
-
-/// When a bot crouches with a movement profile in the game.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Tries {
-    /// Time between two tries.
-    timer: f64,
-    /// Chance of each.
-    chance: f64,
-    /// How long a success lasts.
-    time: Range,
-}
-
-impl Tries {
-    /// Returns the tries of a bot that crouches in intervals of this mean length by this chance.
-    fn new(interval: f64, chance: f64) -> Self {
-        if chance == 1.0 {
-            return Self::lasting(SHORTEST, chance, 1.0);
-        }
-        let interval = interval.max(SHORTEST);
-        let between = interval / chance + REST;
-        let missed = (1.0 - chance) * (1.0 + chance * REST / interval);
-        let count = (missed.ln() / (1.0 - SHORTEST / between).ln()).floor();
-        let count = count.max(1.0);
-        let chance = 1.0 - missed.powf(count.recip());
-        Self::lasting(chance * between, chance, count)
-    }
-
-    /// Returns tries of which each lasts for this number of the next ones.
-    fn lasting(timer: f64, chance: f64, count: f64) -> Self {
-        let time = count * timer + REST;
-        Self {
-            timer,
-            chance,
-            time: Range::new(time, time),
-        }
-    }
-
-    /// Returns the interval and the chance of a bot that crouches as often and as long.
-    fn intervals(self) -> (f64, f64) {
-        let Self {
-            timer,
-            chance,
-            time,
-        } = self;
-        let length = (time.max - time.min) / f64::from(PARTS);
-        let parts = (0..PARTS).map(|part| time.min + (f64::from(part) + 0.5) * length);
-        let mut missed = 0.0;
-        let mut rest = 0.0;
-        for time in parts {
-            let count = (time / timer + ROUNDING).floor();
-            let none = (1.0 - chance).powf(count) / f64::from(PARTS);
-            missed += none;
-            rest += none * (time - count * timer);
-        }
-        if missed == 0.0 {
-            return (timer, 1.0);
-        }
-        let rest = rest / missed;
-        let stands = timer / chance - rest;
-        let share = 1.0 - stands * chance * missed / timer;
-        (stands * share, share)
-    }
-}
 
 /// Returns how a bot crouches with a movement profile, if it does that in the game. Crouching
 /// changes the speed, so it would start a bot that waits for a hit.
@@ -167,34 +89,6 @@ pub(crate) fn events(bot: &Bot) -> Vec<NewEvent> {
         interval: Some(Range::new(time, time)),
     };
     [(speed, time), (1.0, 2.0 * time + DELAY)].map(event).into()
-}
-
-/// Takes such a pair of events out of a list, and returns how the bot changes its speed.
-pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
-    let pair = events.iter().filter(|event| event.does(CHANGE[1]));
-    let pair = pair.map(|event| {
-        let (time, power) = event.timed(CHANGE)?;
-        let is_sure = event.chance == 1.0 && time.min == time.max && power.min == power.max;
-        is_sure.then_some((time.min, power.min))
-    });
-    let mut pair = pair.collect::<Option<Vec<_>>>()?;
-    pair.sort_by(|(one, _), (other, _)| one.total_cmp(other));
-    let [(time, speed), (round, own)] = pair[..] else {
-        return None;
-    };
-    let is_round = (0.0..=2.0 * DELAY).contains(&(round - 2.0 * time));
-    if !is_round || own != 1.0 || speed < 0.0 {
-        return None;
-    }
-    events.retain(|event| !event.does(CHANGE[1]));
-    Some(Crouching {
-        interval: Range::new(time, time),
-        held: Held::InTurns {
-            pause: Range::default(),
-        },
-        speed,
-        height: 1.0,
-    })
 }
 
 /// Returns the part of its speed that a bot always has with a movement profile, because it does
@@ -251,7 +145,7 @@ pub(crate) fn records(
 }
 
 /// Returns the height of a capsule without its round ends.
-fn straight(hitbox: &Hitbox) -> f64 {
+pub(crate) fn straight(hitbox: &Hitbox) -> f64 {
     (hitbox.height - 2.0 * hitbox.radius).max(0.0)
 }
 
@@ -264,54 +158,4 @@ fn straight_part(hitbox: &Hitbox, height: f64) -> f64 {
     } else {
         1.0
     }
-}
-
-/// Reads how a bot with this body crouches with a movement profile, if that changes it. The bot
-/// can have its own numbers instead of those of the profile.
-pub(crate) fn read(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Option<Crouching> {
-    let tries = Tries {
-        timer: profile.number("CrouchTimer"),
-        chance: profile.number("CrouchChance").min(1.0),
-        time: profile.range("CrouchTimeMin", "CrouchTimeMax"),
-    };
-    let kind = bot.text("BotType").to_ascii_uppercase();
-    let can_crouch = profile.flag("CanCrouch?") && !["SPHERE", "BOX"].contains(&kind.as_str());
-    if !can_crouch || tries.timer <= 0.0 || tries.chance <= 0.0 {
-        return None;
-    }
-    let part = |switch, own, shared| {
-        let is_own = bot.flag(switch);
-        if is_own {
-            bot.number(own)
-        } else {
-            profile.number(shared)
-        }
-    };
-    let left = part(
-        "OverrideCrouchHeightM?",
-        "OverrideCrouchHeight",
-        "CrouchHeightMultiplier",
-    );
-    let whole = if kind == "HUMAN" {
-        hitbox.height
-    } else {
-        straight(hitbox)
-    };
-    let (interval, chance) = tries.intervals();
-    let crouching = Crouching {
-        interval: Range::new(interval, interval),
-        held: Held::ByChance(chance),
-        speed: part(
-            "OverrideCrouchSpeedM?",
-            "OverrideCrouchSpeed",
-            "CrouchSpeedMultiplier",
-        ),
-        height: 1.0 - whole * (1.0 - left) / hitbox.height,
-    };
-    Some(crouching).filter(|it| it.speed != 1.0 || it.height != 1.0)
-}
-
-/// Returns what is different about a bot that does not always crouch with a movement profile.
-pub(crate) fn caveat(crouching: Option<Crouching>) -> Option<&'static str> {
-    crouching.filter(|it| it.share() < 1.0).map(|_| TIMES)
 }

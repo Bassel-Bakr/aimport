@@ -405,9 +405,9 @@ fn key_records(speed: f64, jumps: Jumps, air_control: f64) -> Vec<NamedValue> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Tries {
     /// Time between two tries.
-    timer: f64,
+    pub(crate) timer: f64,
     /// Chance of each.
-    chance: f64,
+    pub(crate) chance: f64,
     /// How many jumps the bot has in the air until it lands.
     air_jumps: u32,
     /// Time until the bot swaps its movement profile, if it does. Then the first try needs the

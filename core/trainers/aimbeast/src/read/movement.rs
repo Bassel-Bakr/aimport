@@ -7,7 +7,8 @@ use crate::common::lifts::Rhythm;
 use crate::common::profiles::PAUSES;
 use crate::common::profiles::PROFILES;
 use crate::common::profiles::avoids_repeating;
-use crate::crouch::write as crouching;
+use crate::crouch;
+use crate::crouch::read::read_turns;
 use crate::file::files::Files;
 use crate::file::files::Losses;
 use crate::file::files::Profile;
@@ -181,7 +182,7 @@ pub(crate) fn read(
     let can_hover = waits || movement.speed == 0.0;
     let hovers = can_hover && waiting::read_flight(&mut events);
     let waits = waits || hovers;
-    let turns = crouching::read_turns(&mut events);
+    let turns = read_turns(&mut events);
     speeds::read(&mut events, movement, caveats);
     let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
     for pattern in &mut found.patterns {
@@ -569,8 +570,8 @@ fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern>
     };
     let sideways = swing("Left", "Right", sure_sides, PAUSES[0]);
     let forward = swing("Forward", "Back", sure_ends, PAUSES[1]);
-    let crouching = crouching::read(profile, bot, hitbox);
-    caveats.extend(crouching::caveat(crouching));
+    let crouching = crouch::read::read(profile, bot, hitbox);
+    caveats.extend(crouch::read::caveat(crouching));
     let weights = |directions: [&str; 2]| {
         directions.map(|direction| profile.number(&format!("{direction}Weight")).max(0.0))
     };
