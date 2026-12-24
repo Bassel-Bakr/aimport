@@ -7,6 +7,7 @@ use crate::common::profiles::PROFILES;
 use crate::common::profiles::avoids_repeating;
 use crate::crouch;
 use crate::crouch::read::read_turns;
+use crate::dash::read::mean_pause;
 use crate::distance;
 use crate::distance::read::cross;
 use crate::distance::read::stops_in_its_distance;
@@ -37,6 +38,7 @@ use crate::reaction::write as reactions;
 use crate::wall::write as walls;
 use contracts::model::Sourced;
 use contracts::model::profiles::Boost;
+use contracts::model::profiles::Crouching;
 use contracts::model::profiles::Directions;
 use contracts::model::profiles::First;
 use contracts::model::profiles::Flight;
@@ -138,8 +140,14 @@ pub(crate) fn read(
     found.hovers = hovers;
     reactions::read(&mut events, &mut found.patterns);
     found.boost = boosts::read(&mut events, bot, movement);
-    found.freeze = timers::freeze(&mut events, bot)
-        .or_else(|| stops::read(&mut events, bot, (&found.patterns, found.time)));
+    found.freeze = timers::freeze(&mut events, bot).or_else(|| {
+        stops::read(
+            &mut events,
+            bot,
+            (&found.patterns, found.time),
+            mean_pause(bot),
+        )
+    });
     found.worth = fading::read(&mut events, bot);
     let vertical = flight::read::read(bot, movement, &events, files, caveats);
     if let Some(vertical) = &vertical {
@@ -320,7 +328,9 @@ fn pattern(
         (recorded(&profile), None)
     } else {
         let tries = Tries::read(&profile, movement.jump_speed);
-        let found = chosen(&profile, bot, hitbox);
+        let crouching = crouch::read::read(&profile, bot, hitbox);
+        let caveat = crouch::read::caveat(crouching);
+        let found = chosen(&profile, bot, (crouching, caveat));
         (
             coupled::turn(found, &profile, &events::read::events(bot)),
             tries,
@@ -387,9 +397,13 @@ fn longest_swap(bot: &Profile) -> Option<f64> {
     times.reduce(f64::max).filter(|_| swaps)
 }
 
-/// Reads a movement profile with which a bot with this body chooses its directions. Directions
-/// without any time move the bot nowhere.
-fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern> {
+/// Reads a movement profile with which a bot chooses its directions. Directions without any time move
+/// the bot nowhere. How it crouches with the profile comes with what is different about that.
+fn chosen(
+    profile: &Profile,
+    bot: &Profile,
+    (crouching, crouching_caveat): (Option<Crouching>, Option<&'static str>),
+) -> Sourced<Pattern> {
     let mut caveats = profile.losses(PATTERN_LOSSES);
     let has_weight = |direction: &str| profile.number(&format!("{direction}Weight")) > 0.0;
     let sure_sides = takes_turns(profile, bot, ["Left", "Right"], "LR");
@@ -423,8 +437,7 @@ fn chosen(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Sourced<Pattern>
     };
     let sideways = swing("Left", "Right", sure_sides, PAUSES[0]);
     let forward = swing("Forward", "Back", sure_ends, PAUSES[1]);
-    let crouching = crouch::read::read(profile, bot, hitbox);
-    caveats.extend(crouch::read::caveat(crouching));
+    caveats.extend(crouching_caveat);
     let weights = |directions: [&str; 2]| {
         directions.map(|direction| profile.number(&format!("{direction}Weight")).max(0.0))
     };

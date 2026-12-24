@@ -3,7 +3,6 @@
 
 use crate::common::events::read::Event;
 use crate::common::events::read::ON_BLINK;
-use crate::dash::read::mean_pause;
 use crate::file::files::Profile;
 use contracts::model::Sourced;
 use contracts::model::profiles::Freeze;
@@ -29,16 +28,18 @@ const OTHER_TIMES: &str = "it stops as often as after its blinks and changes of 
 pub(crate) type Moves<'a> = (&'a [Sourced<Pattern>], Range);
 
 /// Takes all events by which blinks or changes of direction stop a bot out of a list, and returns one
-/// stop that comes as often as all of them. Events without a known rate stay in the list.
+/// stop that comes as often as all of them. Events without a known rate stay in the list. The mean time
+/// between two blinks is only there if the bot blinks by itself.
 pub(crate) fn read(
     events: &mut Vec<Event>,
     bot: &Profile,
     moves: Moves,
+    blinks: Option<f64>,
 ) -> Option<Sourced<Freeze>> {
     let mut found: Vec<(f64, Range)> = Vec::new();
     let mut sources = Vec::new();
     events.retain(|event| {
-        let stop = stop(event, bot, moves);
+        let stop = stop(event, moves, blinks);
         sources.extend(stop.iter().flat_map(|_| event.sourced(bot, ()).sources));
         found.extend(stop);
         stop.is_none()
@@ -62,10 +63,10 @@ pub(crate) fn read(
 }
 
 /// Returns how often an event stops a bot in each second, and for how long, if a blink or a change of
-/// direction starts it.
-fn stop(event: &Event, bot: &Profile, moves: Moves) -> Option<(f64, Range)> {
+/// direction starts it. The bot blinks after this mean time, if it does.
+fn stop(event: &Event, moves: Moves, blinks: Option<f64>) -> Option<(f64, Range)> {
     let triggers: [(&str, f64); 3] = [
-        (ON_BLINK, mean_pause(bot).map_or(0.0, f64::recip)),
+        (ON_BLINK, blinks.map_or(0.0, f64::recip)),
         (ON_SIDE, changes(moves, |pattern| pattern.sideways)),
         (ON_AHEAD, changes(moves, |pattern| pattern.forward)),
     ];
