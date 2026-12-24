@@ -4,6 +4,7 @@ pub(crate) mod body;
 pub(crate) mod common;
 pub(crate) mod crouch;
 pub(crate) mod dash;
+pub(crate) mod distance;
 pub(crate) mod editing;
 pub mod file;
 pub(crate) mod flight;
@@ -33,8 +34,8 @@ use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scene::Show;
-use contracts::trainer::{FileName, FindFile, Playing, Trainer};
-use contracts::{NewScenario, Options, Part};
+use contracts::trainer::{FileName, FindFile, Playing, Search, Trainer};
+use contracts::{Effort, NewScenario, Options, Part};
 use physics::walls::Turning;
 use simulation::scene;
 use simulation::zones::actor::{Height, Manner};
@@ -191,15 +192,20 @@ impl Trainer for Kovaaks {
         write::bots::can_record(scenario)
     }
 
+    /// Returns the searches for the distances that the bots keep.
+    fn searches(&self, scenario: &Scenario, effort: Effort) -> Vec<Search> {
+        write::bots::searches(scenario, effort)
+    }
+
     /// Writes one file with the settings, the profiles and the map, and one with recorded movement if a bot
-    /// repeats some. There is nothing to search for.
+    /// repeats some.
     fn write(
         &self,
         scenario: &Scenario,
         options: Options,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
-        let (document, recordings) = write::write(scenario, options.uses_recordings, report);
+        let (document, recordings) = write::write(scenario, options, report);
         let has_some = !recordings.is_empty();
         let part = has_some.then(|| Part {
             name: scenario.name.value.clone(),

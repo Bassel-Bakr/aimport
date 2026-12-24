@@ -26,6 +26,10 @@ What changed for players and scenario creators in each version of AimPort. The p
 - Aimbeast bots stayed too far away in many conversions of KovaaKs scenarios that keep a distance to the player. Bots that only
   strafe now use all of their distance, and bots in front of a wall no longer stay at it. 93 of 971 scenarios are clearly closer
   to the original.
+- KovaaKs bots from Aimbeast turned around too early on their way to the player and back. AimPort now searches for the
+  distances and times with which they move most like the original.
+- Floating bots kept their whole speed in every direction in the pictures and when you play. Now they are slower to the sides and
+  back if the scenario says so, and move at the right angle.
 - Headshots keep their own points in KovaaKs if these fit their damage. Before, they always counted as body hits, and the report
   said so even for bots without a head.
 - Human bots of Aimbeast were almost twice as wide in KovaaKs as they look, and had no head. Now they look about as large, and
@@ -42,6 +46,7 @@ What changed for players and scenario creators in each version of AimPort. The p
 - Anti-Centering, Anti-Centering Easy, Anti-Centering Trippy, RX ANTICENTERING LVL 1 and VT AntiCentering Valorant.
 - KovaaKs scenarios whose bots keep a distance: above all Air Voltaic, Air Angelic 4 Voltaic, VT Air, Leapstrafes Control,
   Leapcorn Pure and Fisher Simulator.
+- Aimbeast scenarios whose bots keep a distance, such as SMOOTH THIN TRACK, CS CATCHING HEADS and DODGY - L - WCL.
 - ZigZag Tracking, World Map and all TSK scenarios with a path.
 - PASU TRACK EVO (SMOOTH) - RANKED, PASU TRACK EVO (RCT) - 0.6X, SUMO AIR TS 180 V2 (EZ) - RANKED and RTH HARD 15S: with
   "Use recordings", if you want the recorded movement.

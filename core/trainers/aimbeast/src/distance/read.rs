@@ -1,15 +1,8 @@
 //! Reads the distance that a bot keeps from the player, and how it moves through it.
 
 use crate::common::profiles::{PAUSES, avoids_repeating};
-use crate::file::files::{Files, Profile};
-use crate::file::presets::MOVEMENT_RECORDS;
-use crate::file::schema::MOVEMENT;
-use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{Pattern, Range, Swing};
-use physics::distances::crossing::Sweep;
-
-/// Reason for bots that cross the distance that they keep.
-const CROSSING: &str = "it turns around by the time of the way between the ends of its distance, not at these ends, and even before it has left its distance once";
+use crate::file::files::Profile;
+use contracts::scenario::profiles::{Passage, Pattern, Range, Swing};
 
 /// Returns the distance that a bot keeps, which it only looks at together with
 /// the walls around it.
@@ -18,28 +11,22 @@ pub(crate) fn distance(bot: &Profile) -> Option<Range> {
     keeps.then(|| bot.range("DistanceFromPlayerMin", "DistanceFromPlayerMax"))
 }
 
-/// Returns how a bot moves through its distance with one of its movement profiles, and its own times ahead and
-/// back, if it does that.
-pub(crate) fn sweep(bot: &Profile, name: &str, files: &mut Files) -> Option<(Sweep, Swing)> {
-    let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
-    let ends = distance(bot).filter(|_| !is_recorded)?;
-    let profile = files.load(&MOVEMENT, &MOVEMENT_RECORDS, name);
+/// Returns how a bot moves from one end of its distance to the other with a movement profile.
+fn passage(profile: &Profile) -> Passage {
     let time = |direction: &str| {
         let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
         profile.range(&min, &max)
     };
-    let swing = Swing {
-        there: time("Forward"),
-        back: time("Back"),
-        pause: Range::default(),
-    };
     let [chance, min, max] = PAUSES[1];
-    let sweep = Sweep {
-        ends,
+    Passage {
+        own: Swing {
+            there: time("Forward"),
+            back: time("Back"),
+            pause: Range::default(),
+        },
         chance: profile.number(chance),
         pause: profile.range(min, max),
-    };
-    (!stops_in_its_distance(&profile)).then_some((sweep, swing))
+    }
 }
 
 /// Tells whether a bot that comes back to its distance stops there. It then
@@ -57,26 +44,27 @@ pub(crate) fn stops_in_its_distance(profile: &Profile) -> bool {
 /// does as soon as it left its distance once
 /// (docs/porting-open-questions.md, question 6).
 pub(crate) fn cross(
-    mut found: Sourced<Pattern>,
+    found: &mut Pattern,
+    profile: &Profile,
     distance: Range,
     speed: f64,
     factors: Option<[f64; 2]>,
-) -> Sourced<Pattern> {
+) {
+    found.crossing = Some(passage(profile));
     let way = distance.max - distance.min;
     if way == 0.0 || speed == 0.0 {
-        return found;
+        return;
     }
     let [there, back] = [0, 1].map(|end| {
         let speed = speed_ahead(speed, factors.map(|factors| factors[end]));
         let time = if speed > 0.0 { way / speed } else { 0.0 };
         Range::new(time, time)
     });
-    found.value.forward = Some(Swing {
+    found.forward = Some(Swing {
         there,
         back,
         pause: Range::default(),
     });
-    found.caveat(CROSSING)
 }
 
 /// Returns how fast a bot moves ahead or back. If it moves sideways at the same

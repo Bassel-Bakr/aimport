@@ -71,7 +71,7 @@ impl Way {
     }
 }
 
-/// How a body moves on the ground, as in the Unreal Engine. The speeds are for each [`Way`].
+/// How a body moves on the ground or in the air, as in the Unreal Engine. The speeds are for each [`Way`].
 #[derive(Debug, Clone, Copy)]
 pub struct Body {
     /// Acceleration.
@@ -86,6 +86,50 @@ pub struct Body {
     pub speeds: [f64; 3],
     /// How far it moves ahead and back for each part sideways, if it does both at once.
     pub parts: [f64; 2],
+}
+
+impl Body {
+    /// Returns the body of a bot with this highest speed, which may move to the sides as well.
+    pub fn new(movement: &Movement, speed: f64, is_diagonal: bool) -> Self {
+        let directions = movement.directions;
+        let back = if is_diagonal {
+            directions.back_sideways
+        } else {
+            directions.back
+        };
+        let speeds = [1.0, directions.sideways, back].map(|factor| speed * factor);
+        let parts = [directions.ahead_part, directions.back_part];
+        if movement.floats() {
+            Self::in_air(movement, speeds, parts)
+        } else {
+            Self::on_ground(movement, speeds, parts)
+        }
+    }
+
+    /// Returns the body of a bot that walks.
+    fn on_ground(movement: &Movement, speeds: [f64; 3], parts: [f64; 2]) -> Self {
+        Self {
+            acceleration: movement.acceleration,
+            friction: movement.friction,
+            braking: movement.friction * movement.braking_friction,
+            deceleration: movement.braking_deceleration,
+            speeds,
+            parts,
+        }
+    }
+
+    /// Returns the body of a bot that is always in the air. If it flies, the friction there does not turn it.
+    fn in_air(movement: &Movement, speeds: [f64; 3], parts: [f64; 2]) -> Self {
+        let friction = movement.air_friction;
+        Self {
+            acceleration: movement.acceleration * movement.air_control,
+            friction: movement.flight.map_or(friction, |_| 0.0),
+            braking: friction * movement.braking_friction,
+            deceleration: 0.0,
+            speeds,
+            parts,
+        }
+    }
 }
 
 /// A bot that keeps its distance, and moves ahead and back by itself.
@@ -108,21 +152,8 @@ impl Keeper {
         let moves =
             |swing: &Swing| swing.there.max > 0.0 && swing.back.max > 0.0 && swing.pause.max == 0.0;
         let swing = pattern.forward.filter(moves)?;
-        let directions = movement.directions;
-        let back = if pattern.sideways.is_some() {
-            directions.back_sideways
-        } else {
-            directions.back
-        };
         let speed = movement.speed * pattern.mean_speed();
-        let body = Body {
-            acceleration: movement.acceleration,
-            friction: movement.friction,
-            braking: movement.friction * movement.braking_friction,
-            deceleration: movement.braking_deceleration,
-            speeds: [1.0, directions.sideways, back].map(|factor| speed * factor),
-            parts: [directions.ahead_part, directions.back_part],
-        };
+        let body = Body::new(movement, speed, pattern.sideways.is_some());
         body.speeds
             .iter()
             .all(|speed| *speed > 0.0)
@@ -145,7 +176,7 @@ pub trait Rule {
 /// The rule of a bot that moves back to its distance while it is outside, and whose own times go on
 /// there.
 #[derive(Debug)]
-struct Returning {
+pub struct Returning {
     /// The distance.
     distance: Range,
     /// Its own movement.
@@ -156,6 +187,20 @@ struct Returning {
     until: f64,
     /// The chance for the times.
     dice: Dice,
+}
+
+impl Returning {
+    /// Begins a run.
+    pub fn new(distance: Range, swing: Swing, mut dice: Dice) -> Self {
+        let way = first_way(&mut dice);
+        Self {
+            distance,
+            swing,
+            way,
+            until: draw(time_of(&swing, way), &mut dice),
+            dice,
+        }
+    }
 }
 
 impl Rule for Returning {
@@ -206,7 +251,7 @@ pub struct Course {
     sides: Vec<Lanes<i8>>,
     /// How distances are looked at.
     gauge: Gauge,
-    /// What the runs look like with the own rule of the bot.
+    /// What the runs look like with the rule of the bot in the source.
     goal: View,
 }
 
@@ -214,6 +259,17 @@ impl Course {
     /// Plays some runs, from a number on, for a bot that starts in this distance, or else anywhere in the
     /// one that it keeps. There is nothing to compare if it never turns around.
     pub fn new(keeper: &Keeper, start: Option<Range>, runs: ops::Range<u64>) -> Option<Self> {
+        let rule = |dice| Returning::new(keeper.distance, keeper.swing, dice);
+        Self::with(keeper, start, runs, rule)
+    }
+
+    /// Does the same for a bot that moves ahead and back by another rule.
+    pub fn with<R: Rule>(
+        keeper: &Keeper,
+        start: Option<Range>,
+        runs: ops::Range<u64>,
+        rule: impl Fn(Dice) -> R,
+    ) -> Option<Self> {
         let Range { min, max } = keeper.distance;
         let deepest = max.min(min + DEEPEST);
         let start = start.unwrap_or(Range::new(min, deepest));
@@ -233,16 +289,7 @@ impl Course {
             goal: View::default(),
         };
         let mut tape = Tape::default();
-        course.play(&mut tape, &keeper.body, 0..course.groups(), |mut dice| {
-            let way = first_way(&mut dice);
-            Returning {
-                distance: keeper.distance,
-                swing: keeper.swing,
-                way,
-                until: draw(time_of(&keeper.swing, way), &mut dice),
-                dice,
-            }
-        });
+        course.play(&mut tape, &keeper.body, 0..course.groups(), rule);
         let look = course.gauge.adapted(&tape.distances)?;
         course.goal = View {
             look: Some(look),

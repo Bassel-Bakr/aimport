@@ -578,6 +578,10 @@ depend on the direction.
 then cut to length 1, and `SetMoveSpeed` uses F and R from before that. So B never changes the
 speed. It only turns diagonals: forward to sideways is B to 1.
 
+**In the air.** Both formulas hold there too, and so do the angles of Aimbeast below if `ForceMaxAirAcceleration?` is on (C-012).
+Until 0.1.0-beta.2, the simulation only used them on the ground. A floating bot moved straight ahead or diagonally at 45 degrees
+at its whole speed, whatever its settings are.
+
 **What is forward for a bot.** The yaw of its own aim [confirmed], so the direction to the player
 only as far as it aims well. A bot with `NoAiming` keeps the yaw of its spawn (C-071).
 
@@ -1885,8 +1889,18 @@ searches, also with a far end that is 5, 15 or 30% nearer, are played in the roo
 is in the way, the settings of the first search differ by 1 to 6% in the room, and by 44 to 60% where one is. So the limit
 of 8% is not critical. Without it, six scenarios such as "Smoothsphere" got worse by chance.
 
-**Open.** The player stands still here. That a bot has less control in the air is left out: the targets of VT
-Popcorn Intermediate S5 are up to 6 m away from the distance of the original. A bot with several movement profiles has one
+**Back to KovaaKs.** The neutral scenario says that a bot moves from end to end (`Pattern::crossing`), with its own times
+until it has left its distance once, and the chance and time of its pauses. A KovaaKs bot cannot do that. It turns around
+by its times, and rests at an end until they are over. Until 0.1.0-beta.2, its time was the way between the ends divided by
+its speed. A real bot needs longer, because it has to gain speed and gets beyond the ends, so the new one turned around before
+it was there. The same search as above now looks for five numbers of each movement profile, which has a distance of its own in
+KovaaKs: both ends, the shortest and the longest time, and how much longer the time back is. Of 45 scenarios with a distance,
+the speed ahead and back was more than 25% off in 11 and is in 9 now, and the time between turns ahead and back in 19 and is in
+13 now (C-092). The search knows neither walls nor jumps, so bots that jump are still off, such as those of JUMPTRACK V2 INT. Recorded
+movement (C-089) does not go from end to end, and is not searched.
+
+**Open.** The player stands still here. A bot that floats has its friction and control in the air here, but one that jumps moves as
+on the ground: the targets of VT Popcorn Intermediate S5 are up to 6 m away from the distance of the original. A bot with several movement profiles has one
 distance, which fits the profile that it uses most, and only that one gets the pauses. Nothing of it was tried in
 the game.
 
@@ -4076,7 +4090,7 @@ way, and that distance, speed and changes of direction are the hardest to copy. 
 
 | | KovaaKs | Aimbeast | What the converter does |
 |---|---|---|---|
-| Outside of the distance | moves back evenly, while its own times go on | moves back, and then on to the other end, whatever its times are | searches for other ends and pauses (C-038) |
+| Outside of the distance | moves back evenly, while its own times go on | moves back, and then on to the other end, whatever its times are | searches for other ends and pauses, or for other ends and times on the way back (C-038) |
 | The same without times ahead and back | moves back evenly, then stops | moves back in short pushes, then stops | keeps both ends |
 | Distances of movement profiles | each has its own | one for all | takes that of the profile in use most |
 | Walls before an end | the bot rests there until its time is over | the same, but it only turns around behind the end | chooses ends before the wall (C-038) |
@@ -4087,24 +4101,40 @@ way, and that distance, speed and changes of direction are the hardest to copy. 
 | Turns at walls | after a wall has stopped the bot | before a wall | ranges and times (C-039) |
 | First direction | fixed or random | random after a new profile | C-040, C-078, C-079 |
 
-**How it was measured.** All 971 installed KovaaKs scenarios with a distance and their conversions, each in 4 runs of
-45 s in the simulation of the app, with walls and with a player who does nothing. Distances are those seen from above. All bots of a scenario count together. The ends are the
-distances below and above which a bot is for 5% of the time. Differences of places are shares of the way between
-both ends, all others are shares of the higher value. "Before" is without the last two changes in C-038.
+**How it was measured.** All installed scenarios with a distance and their conversions, each in 4 runs of 45 s in the simulation of
+the app, with walls and with a player who does nothing. Distances are those seen from above. All bots of a scenario that has the
+same names in both count together, without helpers that nobody sees. The ends are the distances below and above which a bot is for 5%
+of the time. Speeds are over 0.2 s, and a turn counts from 2% of the distance on. Differences of places are shares of the way
+between both ends, all others are shares of the higher value. "By chance" compares the original with itself in four other runs.
 
-| | Mean before | Mean now | Nine of ten are below, before | Now | Scenarios above 25%, before | Now |
+KovaaKs to Aimbeast, 959 scenarios:
+
+| | Mean | By chance | Nine of ten are below | By chance | Scenarios above 25% | By chance |
 |---|---|---|---|---|---|---|
-| near end | 15% | 12% | 41% | 30% | 176 | 129 |
-| middle | 11% | 9% | 27% | 21% | 112 | 76 |
-| far end | 10% | 9% | 22% | 19% | 83 | 72 |
-| speed ahead and back | 11% | 10% | 30% | 25% | 125 | 96 |
-| speed to the sides | 7% | 7% | 12% | 12% | 54 | 52 |
-| time between turns ahead and back | 17% | 14% | 46% | 38% | 241 | 182 |
-| time between turns to the sides | 10% | 9% | 23% | 21% | 87 | 76 |
+| near end | 12% | 3% | 24% | 9% | 88 | 12 |
+| middle | 8% | 3% | 17% | 7% | 49 | 12 |
+| far end | 9% | 2% | 17% | 6% | 56 | 10 |
+| speed ahead and back | 7% | 3% | 19% | 7% | 65 | 3 |
+| speed to the sides | 3% | 2% | 8% | 5% | 9 | 1 |
+| time between turns ahead and back | 10% | 4% | 23% | 11% | 85 | 20 |
+| time between turns to the sides | 7% | 3% | 15% | 9% | 48 | 4 |
 
-93 scenarios are clearly closer than before, and 3 are farther away. So the sides are close, and what is ahead and back is not
-yet. What is left, by its size: bots with their own times ahead and back, bots that are at the place of the player in
-KovaaKs for some time (Raw Control, Flower), bots with several profiles that have different distances, and waypoints.
+Aimbeast to KovaaKs, 45 scenarios. "Before" is without the search for the way back (C-038):
+
+| | Mean before | Mean now | By chance | Scenarios above 25%, before | Now | By chance |
+|---|---|---|---|---|---|---|
+| near end | 12% | 12% | 3% | 9 | 7 | 1 |
+| middle | 9% | 10% | 3% | 4 | 3 | 1 |
+| far end | 9% | 9% | 2% | 3 | 4 | 1 |
+| speed ahead and back | 20% | 16% | 4% | 11 | 9 | 1 |
+| speed to the sides | 5% | 5% | 3% | 1 | 1 | 2 |
+| time between turns ahead and back | 23% | 19% | 4% | 19 | 13 | 0 |
+| time between turns to the sides | 5% | 5% | 3% | 1 | 1 | 0 |
+
+The conversion itself makes at least one of the seven more than 25% off in 212 of the 959 scenarios, and in 14 of the 45, instead of
+20 before. What is left there: eight scenarios with recorded movement, and bots that jump. What is left from KovaaKs: floating bots
+without friction that drift away, bots that are at the place of the player for some time (Raw Control, Flower), bots with several
+profiles that have different distances, and waypoints.
 
 **Limits.** This compares two simulations, not the games themselves. Their rules for the distance are read in the code of both games
 (C-038). The player does nothing, so it says little about scenarios in which the player walks.

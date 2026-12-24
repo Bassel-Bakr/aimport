@@ -18,13 +18,14 @@ use crate::file::sections::Sections;
 use crate::file::text::clean;
 use crate::score::{headshots, write as scores};
 use crate::session::write as sessions;
+use contracts::Options;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 
 /// Writes a scenario, with the recorded movement of its bots if it may, and reports what each value became.
 pub(crate) fn write(
     scenario: &Scenario,
-    uses_recordings: bool,
+    options: Options,
     report: &mut Report,
 ) -> (Document<'static>, Vec<Recording>) {
     let mut header = Header::new(report);
@@ -37,8 +38,16 @@ pub(crate) fn write(
     header.convert(&scenario.name, "Name", clean(&scenario.name.value), &[]);
     player::write(&mut header, scenario, &player, &mut sections);
     let mut recordings = Vec::new();
-    let allowed = uses_recordings.then_some(&mut recordings);
-    let bots = bots::write(&mut header, scenario, &player.value, &mut sections, allowed);
+    let allowed = options.uses_recordings.then_some(&mut recordings);
+    let effort = options.effort;
+    let bots = bots::write(
+        &mut header,
+        scenario,
+        &player.value,
+        &mut sections,
+        effort,
+        allowed,
+    );
     let map = map::write(&mut header, scenario, &player.value, &bots);
     let document = Document {
         top: header.into_lines(),

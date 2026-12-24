@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 
 use crate::common::lifts::Rhythm;
 use crate::common::looks::HEIGHTS;
-use crate::distance::read::sweep;
 use crate::file::files::{Files, Profile};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
@@ -14,6 +13,7 @@ use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scene::{Scene, Show};
 use contracts::trainer::FindFile;
+use physics::distances::crossing::Sweep;
 use physics::jet::{Hop, Jet};
 use simulation::scene;
 use simulation::zones::actor::{Height, Looks, Manner};
@@ -40,24 +40,19 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
             } else {
                 jet(&file).map(Height::Lifted)
             };
-            let patterns = bot.patterns.iter().map(|pattern| &pattern.value);
-            let sweeps: BTreeMap<_, _> = patterns
-                .filter(|pattern| pattern.forward.is_some() && pattern.distance.is_some())
-                .filter_map(|it| Some((it.name.clone(), sweep(&file, &it.name, &mut files)?)))
-                .collect();
-            (name, (ranges(&file), height, sweeps, growth(&file)))
+            (name, (ranges(&file), height, growth(&file)))
         })
         .collect();
     let unknown = Default::default();
     scene::perform(scenario, show, |bot, pattern| {
-        let (ranges, height, sweeps, growth) = own.get(&bot.character.name).unwrap_or(&unknown);
+        let (ranges, height, growth) = own.get(&bot.character.name).unwrap_or(&unknown);
         let looks = pattern.is_some_and(|pattern| pattern.walls.is_some());
         let rises = pattern.is_some_and(|pattern| pattern.upward.is_some());
         let usual = if rises { Height::Stopped } else { Height::Kept };
         Manner {
             turns: ranges.map(|range| Looking::new(if looks { range } else { 0.0 })),
             height: height.unwrap_or(usual),
-            sweep: pattern.and_then(|pattern| sweeps.get(&pattern.name).copied()),
+            sweep: pattern.and_then(Sweep::of),
             growth: *growth,
         }
     })

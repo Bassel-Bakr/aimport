@@ -2,7 +2,7 @@
 
 use super::{Rule, Way, draw, first_way, time_of};
 use crate::heights::dice::Dice;
-use contracts::scenario::profiles::{Range, Swing};
+use contracts::scenario::profiles::{Pattern, Range, Swing};
 
 /// Number of frames from one look at the distance to the next.
 const CHECK: usize = 3;
@@ -16,6 +16,21 @@ pub struct Sweep {
     pub chance: f64,
     /// The time of such a pause.
     pub pause: Range,
+}
+
+impl Sweep {
+    /// Returns how a bot with a pattern keeps its distance, and its own movement ahead and back, if it moves from one
+    /// end of it to the other.
+    pub fn of(pattern: &Pattern) -> Option<(Self, Swing)> {
+        let (ends, passage) = pattern.distance.zip(pattern.crossing)?;
+        pattern.forward?;
+        let sweep = Self {
+            ends,
+            chance: passage.chance,
+            pause: passage.pause,
+        };
+        Some((sweep, passage.own))
+    }
 }
 
 /// The rule of a bot that sweeps. Outside of its distance, it turns around to it. It remembers which end

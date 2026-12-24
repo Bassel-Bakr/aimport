@@ -989,6 +989,11 @@ fn diagonals_count_by_their_time() {
 /// Converts a bot that keeps a distance of 4 to 7 metres, after changing its
 /// records and those of its movement profile.
 fn convert_keeper(changes: &[Named], pattern: &[Named]) -> New {
+    convert(&[], &keeper(changes, pattern))
+}
+
+/// Returns the files of that bot.
+fn keeper(changes: &[Named], pattern: &[Named]) -> [File<'static>; 2] {
     let keeps = [
         ("KeepDistanceFromPlayer?", flag(true)),
         ("DistanceFromPlayerMin", number(400.0)),
@@ -1000,8 +1005,7 @@ fn convert_keeper(changes: &[Named], pattern: &[Named]) -> New {
         strafes([0.4, 0.8], [0.4, 0.8]),
         &[("AvoidRepeatingDodgeDirections", flag(false))],
     );
-    let files = [("A.bot", bot), ("Slow.lmp", change(times, pattern))];
-    convert(&[], &files)
+    [("A.bot", bot), ("Slow.lmp", change(times, pattern))]
 }
 
 /// A bot that left its distance crosses all 300 cm of it before it turns around,
@@ -1030,9 +1034,40 @@ fn distances_are_crossed() {
             ("BackTimeMult", back),
         ];
         new.assert_profile("Dodge", "Slow", &expected);
-        let reason = "by the time of the way between the ends of its distance";
+        let reason = "it gets the time of the way between them";
         new.assert_source("Slow.lmp", Outcome::Approximated, reason);
     }
+}
+
+/// With enough time, a bot that crosses its distance gets longer times than the way takes at its full speed, because it
+/// has to gain that first. Its ends stay close to those of its distance.
+#[test]
+fn distances_are_searched() {
+    let body = [
+        ("MovementAcceleration", number(2000.0)),
+        ("GroundFriction", number(4.0)),
+        ("BrakingFriction", number(2.0)),
+        ("GravityScale", number(1.0)),
+    ];
+    let files = keeper(&body, &[]);
+    let find = |name: &FileName| find_file(&files, name);
+    let (document, report) = convert_by(&[], &find, Effort::Usual.into());
+    let new = New { document, report };
+    let get = |key| -> f64 {
+        new.get("Dodge", "Slow", key)
+            .parse()
+            .expect("it is a number")
+    };
+    let longest = get("MaxFBTimeChange") * get("ForwardTimeMult").max(get("BackTimeMult"));
+    assert!(longest > 0.9, "{longest}");
+    for (key, end) in [("MinTargetDistance", 400.0), ("MaxTargetDistance", 700.0)] {
+        assert!((get(key) - end).abs() < 90.0, "{key}: {}", get(key));
+    }
+    new.assert_source(
+        "Slow.lmp",
+        Outcome::Approximated,
+        "it has other ends and times",
+    );
 }
 
 /// A bot moves as much ahead and back for each part sideways as in Aimbeast. If both

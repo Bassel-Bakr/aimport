@@ -240,7 +240,7 @@ fn pattern(
         let stops = is_recorded || stops_in_its_distance(&profile);
         if let Some(distance) = found.value.distance.filter(|_| !stops) {
             let speed = movement.speed * found.value.mean_speed();
-            found = cross(found, distance, speed, factors);
+            cross(&mut found.value, &profile, distance, speed, factors);
         }
     }
     found.value.name = name.to_owned();

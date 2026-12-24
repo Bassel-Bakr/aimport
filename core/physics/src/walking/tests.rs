@@ -35,6 +35,39 @@ fn bodies_bounce_in_the_air() {
     assert!(close(after_hit(true, true), [300.0, 300.0]));
 }
 
+/// The direction changes the speed and the way of a body in the air as on the ground.
+#[test]
+fn directions_count_in_the_air() {
+    let movement = Movement {
+        speed: 500.0,
+        acceleration: 5000.0,
+        air_control: 1.0,
+        directions: Directions {
+            back: 0.4,
+            ahead_part: 0.75,
+            ..Directions::default()
+        },
+        ..Movement::default()
+    };
+    let axes = [[1.0, 0.0], [0.0, 1.0]];
+    for stands in [true, false] {
+        for (keys, expected) in [([1.0, 1.0], [300.0, 400.0]), ([-1.0, 0.0], [-200.0, 0.0])] {
+            let mut body = Body::new([0.0; 2]);
+            let near: [Outline; 0] = [];
+            for _ in 0..120 {
+                let walls = Walls {
+                    near: &near,
+                    radius: 0.0,
+                    reach: 0.0,
+                };
+                body.go(&movement, keys, axes, stands, walls);
+            }
+            let gaps = [0, 1].map(|axis| (body.speed[axis] - expected[axis]).abs());
+            assert!(gaps[0].max(gaps[1]) < 1.0, "{stands}: {:?}", body.speed);
+        }
+    }
+}
+
 /// A body slides along a wall of two parts, over the edge between them, and around its last corner.
 #[test]
 fn bodies_slide_over_edges() {

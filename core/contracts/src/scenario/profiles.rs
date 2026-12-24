@@ -505,6 +505,9 @@ pub struct Pattern {
     /// Distance from the player that the bot keeps, if it does. Outside of it, the
     /// bot moves back to the nearest end, whatever its pattern is.
     pub distance: Option<Range>,
+    /// How the bot moves from one end of this distance to the other, if it does that. Its movement ahead and back is
+    /// then only similar to that.
+    pub crossing: Option<Passage>,
     /// Whether the bot chooses a new direction as soon as it changes to this
     /// pattern. If not, it first goes on as before.
     pub turns: bool,
@@ -515,6 +518,18 @@ pub struct Pattern {
     /// Movement that a person recorded and that the bot repeats, if it does. Its movement to the sides, ahead
     /// and back is then only similar to that.
     pub recording: Option<Recording>,
+}
+
+/// Movement of a bot that goes from one end of its distance to the other, and only turns around there, once it has left
+/// that distance.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Passage {
+    /// Its movement ahead and back until then.
+    pub own: Swing,
+    /// Chance of a pause before it turns around.
+    pub chance: f64,
+    /// Time of such a pause.
+    pub pause: Range,
 }
 
 impl Pattern {

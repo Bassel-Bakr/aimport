@@ -90,7 +90,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `DodgeProfileNames` with weights and times | Movement profiles, at most 10 | Close | Close | In Aimbeast, all profiles of a bot share flight, jumps and distance (130). The cooldown of a profile becomes a lower weight (1). |
 | `AerialFriction` of players and bots | – | Close | – | More control in the air or a stronger acceleration, so that they turn around about as fast. Nothing slows down a character without a key. (338) |
 | `TerminalVelocity` | `LimitTerminalVelocity?` | Same | Close | An Aimbeast bot slows down gradually to this speed, and a KovaaKs bot does not. |
-| `MinTargetDistance`, `MaxTargetDistance` | `DistanceFromPlayerMin`, `DistanceFromPlayerMax` | Searched | Close | The search looks for both ends and the pauses, so that the bot is as often at each distance as before. (998) |
+| `MinTargetDistance`, `MaxTargetDistance` | `DistanceFromPlayerMin`, `DistanceFromPlayerMax` | Searched | Searched | The search looks for both ends, and for the pauses in Aimbeast or the times ahead and back in KovaaKs, so that the bot is as often at each distance as before. (998) |
 | Turns at walls, `BlockedMovementPercent` | `Wall Detection Range` | Searched | Close | AimPort tries how far from a wall the bot turns around. It mostly turns just before a wall in Aimbeast, and at the wall in KovaaKs. (1,063) |
 | `BounceOffWalls` | – | Searched | – | Walls only stop the bot. AimPort tries wall ranges and more control in the air, so that it leaves walls about as fast. (122) |
 | Helper bots that push a target up or down | Jetpack | Searched | – | The search looks for a jetpack that keeps the target at the same heights and speeds. The helper bots are gone. (211, with other jetpacks) |
@@ -184,7 +184,7 @@ random numbers, so the same scenario gives the same result. Three parts use it:
 - **The distance that a bot keeps to the player.** An Aimbeast bot that has once left its distance goes from one end to
   the other, whatever its own times are. The search changes both ends and the pauses. It compares where the bot is, how
   fast it moves, how far it goes and how long it stays near the ends. If a wall is in the way, it searches again in the room of
-  the bot.
+  the bot. The other way round, a KovaaKs bot turns around by its times, so the search changes both ends and these times.
 - **Launch pads along a path.** The bot must stay on its path with a low frame rate and with a high one. If it leaves the
   path at 60, 144 or 240 frames per second, the search changes how early the pads stand before a bend, and how far
   inward they push.

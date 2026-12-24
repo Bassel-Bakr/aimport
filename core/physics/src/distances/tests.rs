@@ -1,10 +1,9 @@
 //! Tests for distances.
 
 use super::{
-    Body, Course, FRAMES, Keeper, LANES, LENGTH, Returning, Tape, Walkers, Way, Yardstick, draw,
-    first_way, sides, time_of,
+    Body, Course, FRAMES, Keeper, LANES, LENGTH, Returning, Tape, Walkers, Way, Yardstick, sides,
 };
-use contracts::scenario::profiles::{Range, Swing};
+use contracts::scenario::profiles::{Directions, Movement, Range, Swing};
 
 /// Distances are not far from themselves, but from others. A bot that stands still cannot be compared.
 #[test]
@@ -32,6 +31,43 @@ const BODY: Body = Body {
     speeds: [500.0, 400.0, 300.0],
     parts: [1.0, 1.0],
 };
+
+/// A bot in the air has the friction and the control there, but its speeds depend on the direction as on the ground.
+#[test]
+fn bodies_float() {
+    let movement = |gravity| Movement {
+        gravity,
+        acceleration: 1000.0,
+        air_control: 0.5,
+        friction: 8.0,
+        air_friction: 2.0,
+        braking_friction: 2.0,
+        braking_deceleration: 100.0,
+        directions: Directions {
+            sideways: 0.8,
+            back: 0.4,
+            back_sideways: 0.6,
+            ahead_part: 0.2,
+            back_part: 0.1,
+        },
+        ..Movement::default()
+    };
+    let [walks, floats] = [1.0, 0.0].map(|gravity| Body::new(&movement(gravity), 500.0, true));
+    for body in [walks, floats] {
+        assert_eq!(body.speeds, [500.0, 400.0, 300.0]);
+        assert_eq!(body.parts, [0.2, 0.1]);
+    }
+    let numbers = |body: Body| {
+        [
+            body.acceleration,
+            body.friction,
+            body.braking,
+            body.deceleration,
+        ]
+    };
+    assert_eq!(numbers(walks), [1000.0, 8.0, 16.0, 100.0]);
+    assert_eq!(numbers(floats), [500.0, 2.0, 4.0, 0.0]);
+}
 
 /// Moves bodies for some seconds, and returns their distance and how far they moved to the side.
 fn moved(walkers: &mut Walkers, way: Way, side: i8, seconds: usize) -> [f32; 2] {
@@ -100,16 +136,8 @@ fn differences_come_from_the_rule() {
     let course = Course::new(&goal, None, 0..8).expect("the bot turns around");
     let gap = |keeper: &Keeper| {
         let mut tape = Tape::default();
-        course.play(&mut tape, &keeper.body, 0..course.groups(), |mut dice| {
-            let way = first_way(&mut dice);
-            Returning {
-                distance: keeper.distance,
-                swing: keeper.swing,
-                way,
-                until: draw(time_of(&keeper.swing, way), &mut dice),
-                dice,
-            }
-        });
+        let rule = |dice| Returning::new(keeper.distance, keeper.swing, dice);
+        course.play(&mut tape, &keeper.body, 0..course.groups(), rule);
         course.gap(&tape)
     };
     assert_eq!(gap(&goal), 0.0);

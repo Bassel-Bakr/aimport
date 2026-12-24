@@ -10,7 +10,7 @@ use crate::heights::FASTEST_FALL;
 use crate::heights::dice::Dice;
 use crate::obstacles::Outline;
 use contracts::scenario::map::GRAVITY;
-use contracts::scenario::profiles::{Half, Held, Jumps, Movement, Range, Start, Swing};
+use contracts::scenario::profiles::{Directions, Half, Held, Jumps, Movement, Range, Start, Swing};
 use geometry::space::{Point, Rotation};
 
 /// Centimetres that are nothing but a rounding error.
@@ -350,18 +350,8 @@ impl Body {
     }
 
     /// Changes its speed by its keys on the ground.
-    fn drive(&mut self, movement: &Movement, [ahead, right]: [f64; 2], directions: [[f64; 2]; 2]) {
-        let factors = movement.directions;
-        let (part, most) = if ahead > 0.0 {
-            (factors.ahead_part, 1.0)
-        } else if ahead < 0.0 && right != 0.0 {
-            (factors.back_part, factors.back_sideways)
-        } else if ahead < 0.0 {
-            (1.0, factors.back)
-        } else {
-            (1.0, factors.sideways)
-        };
-        let ahead = if right == 0.0 { ahead } else { ahead * part };
+    fn drive(&mut self, movement: &Movement, keys: [f64; 2], directions: [[f64; 2]; 2]) {
+        let (keys, most) = lead(&movement.directions, keys);
         let grip = Grip {
             friction: movement.friction,
             braking: movement.friction * movement.braking_friction,
@@ -369,12 +359,13 @@ impl Body {
             acceleration: movement.acceleration,
             most: most * movement.speed,
         };
-        self.accelerate(&grip, way_of([ahead, right], directions));
+        self.accelerate(&grip, way_of(keys, directions));
     }
 
     /// Changes its speed by its keys in the air, where only its own control and friction of the air count.
     /// If it flies, that friction does not turn it.
     fn glide(&mut self, movement: &Movement, keys: [f64; 2], directions: [[f64; 2]; 2]) {
+        let (keys, most) = lead(&movement.directions, keys);
         let grip = Grip {
             friction: match movement.flight {
                 Some(_) => 0.0,
@@ -383,7 +374,7 @@ impl Body {
             braking: movement.air_friction * movement.braking_friction,
             deceleration: 0.0,
             acceleration: movement.acceleration * movement.air_control,
-            most: movement.speed,
+            most: most * movement.speed,
         };
         self.accelerate(&grip, way_of(keys, directions));
     }
@@ -469,6 +460,22 @@ impl Body {
             }
         }
     }
+}
+
+/// Returns the keys ahead and to the right as parts of the way that they lead to, and the share of its highest speed that
+/// a character has there. This is the same on the ground and in the air (docs/porting-followup.md, C-008).
+fn lead(factors: &Directions, [ahead, right]: [f64; 2]) -> ([f64; 2], f64) {
+    let (part, most) = if ahead > 0.0 {
+        (factors.ahead_part, 1.0)
+    } else if ahead < 0.0 && right != 0.0 {
+        (factors.back_part, factors.back_sideways)
+    } else if ahead < 0.0 {
+        (1.0, factors.back)
+    } else {
+        (1.0, factors.sideways)
+    };
+    let ahead = if right == 0.0 { ahead } else { ahead * part };
+    ([ahead, right], most)
 }
 
 /// Returns the direction of some keys ahead and to the right, if any is used.

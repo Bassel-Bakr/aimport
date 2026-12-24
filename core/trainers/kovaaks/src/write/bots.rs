@@ -3,6 +3,7 @@
 use crate::body::write as bodies;
 use crate::body::write::Role;
 use crate::crouch::write as crouching;
+use crate::distance;
 use crate::file::header::Header;
 use crate::file::recordings::Recording;
 use crate::file::sections::{Pair, Sections, show};
@@ -22,9 +23,11 @@ use crate::write::abilities;
 use crate::write::map::Body;
 use crate::write::plain::{NAME_ONLY, bot};
 use crate::zone::write::Frame;
+use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Character, Player};
+use contracts::trainer::Search;
 
 /// Name of the profile for how bots aim, which all bots share.
 const AIMING: &str = "Default";
@@ -56,9 +59,17 @@ pub(crate) fn write(
     scenario: &Scenario,
     player: &Player,
     sections: &mut Sections,
+    effort: Effort,
     recordings: Option<&mut Vec<Recording>>,
 ) -> NewBots {
-    let new = profiles(scenario, player, sections, recordings, header.report);
+    let new = profiles(
+        scenario,
+        player,
+        sections,
+        effort,
+        recordings,
+        header.report,
+    );
     let bots = &scenario.bots;
     let mut slots = slots::fill(&bots.value, &new.names, sections);
     if bots.value.kinds.iter().any(|kind| kind.profile.is_none()) {
@@ -73,11 +84,20 @@ pub(crate) fn write(
     new
 }
 
+/// Returns the searches for the distances that all bots keep.
+pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
+    let kinds = scenario.bots.value.kinds.iter();
+    let bots = kinds.filter_map(|kind| kind.profile.as_ref());
+    let searches = bots.flat_map(|bot| distance::write::searches(&bot.value, effort));
+    searches.collect()
+}
+
 /// Writes all bots with their movement, which is only recorded if there may be recordings.
 pub(crate) fn profiles(
     scenario: &Scenario,
     player: &Player,
     sections: &mut Sections,
+    effort: Effort,
     mut recordings: Option<&mut Vec<Recording>>,
     report: &mut Report,
 ) -> NewBots {
@@ -96,6 +116,7 @@ pub(crate) fn profiles(
         if let Some(path) = path {
             follow(&mut bot.value, path, &kind.name);
         }
+        distance::write::fit(&mut bot.value, effort);
         let mut reasons = Vec::new();
         crouching::fit(&mut bot.value, &mut reasons);
         let only_headshots = ignores_body_hits(scenario, player, &bot.value);
