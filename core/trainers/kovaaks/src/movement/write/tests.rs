@@ -1,6 +1,10 @@
-//! Tests for the settings of patterns.
+//! Tests for the settings of movement.
 
 use super::*;
+use crate::Kovaaks;
+use contracts::Effort;
+use contracts::model::Scenario;
+use contracts::trainer::{Trainer, find_nothing};
 
 /// Returns the settings of a pattern as text, and the reasons.
 fn show_dodge(pattern: &Pattern) -> (Vec<String>, Vec<&'static str>) {
@@ -93,4 +97,36 @@ fn other_times_are_approximated() {
         assert!(pairs.contains(&pair.to_owned()), "{pair} {pairs:?}");
     }
     assert_eq!(reasons.len(), 3, "{reasons:?}");
+}
+
+/// Reading and writing a file keeps how the speed of the player and of a bot
+/// depends on the direction.
+#[test]
+fn speeds_by_direction_are_kept() {
+    let speeds = "MaxSpeed=600\nStrafeSpeedMult=0.9\nBackSpeedMult=0.7\nForwardSpeedBias=0.8";
+    let text = format!(
+        "PlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n\
+         [Character Profile]\nName=Me\n{speeds}\n\
+         [Bot Profile]\nName=A\nCharacterProfile=Me\nDodgeProfileNames=Dodge\n\
+         [Dodge Profile]\nName=Dodge\nToggleForwardBack=true\n\
+         [Map Data]\nreflex map version 8"
+    );
+    let read = |file: &[u8]| {
+        let found = Kovaaks.read(file, "File", &find_nothing);
+        found.expect("the file is valid")
+    };
+    let (scenario, mut report) = read(text.as_bytes());
+    let new = Kovaaks.write(&scenario, Effort::Quick, &mut report);
+    let new = new.expect("the scenario can be written").content;
+    let text = String::from_utf8_lossy(&new);
+    for line in speeds.lines() {
+        assert_eq!(text.matches(&format!("\r\n{line}")).count(), 2, "{line}");
+    }
+    let movement = |scenario: &Scenario| {
+        let player = scenario.player.as_ref().expect("the player is there");
+        player.value.character.movement.clone()
+    };
+    assert_eq!(movement(&read(&new).0), movement(&scenario));
+    let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
+    assert!(!reasons.any(|reason| reason.contains("in every direction")));
 }

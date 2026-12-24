@@ -1,4 +1,4 @@
-//! Tests with the recorded tables.
+//! Compares when bots crouch with the game.
 
 use super::*;
 use crate::file::kinds::{CHARACTER, DODGE};

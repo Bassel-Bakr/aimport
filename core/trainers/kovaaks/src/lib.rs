@@ -17,8 +17,6 @@ pub(crate) mod recorded;
 pub(crate) mod score;
 pub(crate) mod session;
 pub(crate) mod spawn;
-#[cfg(test)]
-mod tests;
 pub(crate) mod weapon;
 pub(crate) mod write;
 pub(crate) mod zone;

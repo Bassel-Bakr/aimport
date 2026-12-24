@@ -1,5 +1,8 @@
 //! Writes the rules of the score.
 
+#[cfg(test)]
+mod tests;
+
 use crate::file::header::Header;
 use crate::file::text::format_number;
 use contracts::model::{Losses, Multipliers, Points, Scenario, Sourced};

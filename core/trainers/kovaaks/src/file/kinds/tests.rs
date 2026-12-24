@@ -1,4 +1,4 @@
-//! Tests with the recorded tables.
+//! Compares what the game takes for settings that are missing.
 
 use super::*;
 use crate::file::text::parse_vector;
