@@ -11,8 +11,8 @@
 //! The new weapon has this part for half of the time, because that loses as much of the way as a
 //! speed that comes back evenly in all of it.
 
-use crate::body::write::SHORTEST_INTERVAL;
-use crate::body::write::first_weapon;
+use crate::common::weapons::SHORTEST_INTERVAL;
+use crate::common::weapons::first_weapon;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;

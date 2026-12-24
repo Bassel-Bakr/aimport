@@ -1,7 +1,7 @@
 //! Writes where the shots of a weapon go besides its random spread and recoil
 //! (docs/porting-followup.md, C-058).
 
-use crate::body::write::SHORTEST_INTERVAL;
+use crate::common::weapons::SHORTEST_INTERVAL;
 use crate::file::format::StructArray;
 use crate::file::format::Tag;
 use crate::file::format::Value;

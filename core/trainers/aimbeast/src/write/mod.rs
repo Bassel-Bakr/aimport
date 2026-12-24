@@ -15,6 +15,8 @@ use crate::WHOLE_POINTS;
 use crate::WHOLE_SECONDS;
 use crate::body::write as characters;
 use crate::common::bodies::is_still;
+use crate::common::weapons::first_weapon;
+use crate::common::weapons::merged_bullets;
 use crate::file::format::FString;
 use crate::file::format::StructArray;
 use crate::file::format::Tag;
@@ -465,8 +467,8 @@ fn gives_other_points(points: &Points) -> bool {
 /// points for the damage of such a hit. If that varies, the new weapon decides.
 fn hit_points(model: &Model) -> [Sourced<f64>; 2] {
     let points = &model.points;
-    let weapon = characters::first_weapon(model);
-    let bullets = weapon.map_or(1.0, characters::merged_bullets);
+    let weapon = first_weapon(model);
+    let bullets = weapon.map_or(1.0, merged_bullets);
     let damage = points.hit_damage.or(weapon.map(|weapon| weapon.damage));
     let damage = damage.map_or([1.0; 2], |hit| [hit.body, hit.head]);
     let [body, head] = damage.map(|damage| damage * bullets);

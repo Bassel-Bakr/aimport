@@ -7,10 +7,10 @@
 
 use crate::body::growth;
 use crate::body::growth::IN_PLACE;
-use crate::body::write::first_weapon;
 use crate::common::bodies::is_capsule;
 use crate::common::steering as drag;
 use crate::common::steering::Steering;
+use crate::common::weapons::first_weapon;
 use crate::dash;
 use crate::distance::write::NewDistance;
 use crate::file::format::Value;

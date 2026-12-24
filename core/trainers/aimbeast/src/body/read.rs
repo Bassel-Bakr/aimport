@@ -6,6 +6,7 @@ use crate::body::write::SPREAD_PER_DEGREE;
 use crate::common::bodies::EYE_HEIGHT;
 use crate::common::bodies::HALF_PLAYER;
 use crate::common::bodies::PLAYER_RADIUS;
+use crate::common::weapons::PUSH;
 use crate::file::files::Files;
 use crate::file::files::Losses;
 use crate::file::files::Profile;
@@ -13,7 +14,6 @@ use crate::file::presets::CHARACTER_RECORDS;
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::CHARACTER;
 use crate::file::schema::WEAPON;
-use crate::reaction::knockback::SPEED;
 use crate::weapon::aiming;
 use contracts::model::HitDamage;
 use contracts::model::Sourced;
@@ -204,8 +204,8 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
 /// Reads how a hit pushes a bot, which does not depend on the damage.
 fn knockback(profile: &Profile) -> Option<Knockback> {
     let knockback = Knockback {
-        ground: SPEED * profile.signed("GroundKnockback"),
-        air: SPEED * profile.signed("AirKnockback"),
+        ground: PUSH * profile.signed("GroundKnockback"),
+        air: PUSH * profile.signed("AirKnockback"),
         head_factor: 1.0,
         ..Knockback::default()
     };

@@ -1,6 +1,7 @@
 //! Writes what a bot shoots at the player as a weapon of its own (docs/porting-followup.md, C-056).
 
 use crate::body::write::weapon_records;
+use crate::common::weapons::PUSH;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
@@ -8,7 +9,6 @@ use crate::file::parts::number;
 use crate::file::parts::scenario_text;
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::WEAPON;
-use crate::reaction::knockback::SPEED;
 use crate::write::bots::FRAME;
 use contracts::model::Sourced;
 use contracts::model::profiles::Gun;
@@ -64,11 +64,8 @@ pub(crate) fn write(
 fn pushes(knockback: &Knockback) -> [NamedValue; 2] {
     let level = knockback.level.mean();
     [
-        (
-            "GroundKnockback",
-            number((knockback.ground + level) / SPEED),
-        ),
-        ("AirKnockback", number((knockback.air + level) / SPEED)),
+        ("GroundKnockback", number((knockback.ground + level) / PUSH)),
+        ("AirKnockback", number((knockback.air + level) / PUSH)),
     ]
 }
 

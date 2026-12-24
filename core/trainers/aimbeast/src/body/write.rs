@@ -8,6 +8,8 @@ use crate::common::bodies::PLAYER_RADIUS;
 use crate::common::bodies::is_still;
 use crate::common::steering as drag;
 use crate::common::steering::Steering;
+use crate::common::weapons::SHORTEST_INTERVAL;
+use crate::common::weapons::merged_bullets;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
@@ -44,9 +46,6 @@ pub(crate) const SPREAD_PER_DEGREE: f64 = 20.0;
 
 /// Seconds in a minute, for which a fire rate counts the shots.
 pub(crate) const MINUTE: f64 = 60.0;
-
-/// Shortest time between two shots.
-pub(crate) const SHORTEST_INTERVAL: f64 = 0.001;
 
 /// Writes the player of a scenario and the first weapon, and returns the character's name.
 pub(crate) fn write(
@@ -137,22 +136,6 @@ pub(crate) fn write(
 fn is_as_big(character: &Character) -> bool {
     let Hitbox { radius, height, .. } = character.hitbox;
     [radius, height, character.eye_height] == [PLAYER_RADIUS, 2.0 * HALF_PLAYER, EYE_HEIGHT]
-}
-
-/// Returns the only weapon that the new player has, if it is known.
-pub(crate) fn first_weapon(model: &Scenario) -> Option<&Weapon> {
-    let player = &model.player.as_ref()?.value;
-    Some(&player.weapons.first()?.value)
-}
-
-/// Returns how many bullets of a shot become one. Automatic weapons here only
-/// shoot single ones, unless each has its own place.
-pub(crate) fn merged_bullets(weapon: &Weapon) -> f64 {
-    if weapon.is_automatic && weapon.aiming.places.is_empty() {
-        weapon.bullets
-    } else {
-        1.0
-    }
 }
 
 /// Writes a weapon for the bots of a scenario and returns its name.

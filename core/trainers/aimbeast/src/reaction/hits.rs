@@ -1,7 +1,7 @@
 //! Tells which bots survive the hits of the new weapon.
 
-use crate::body::write::SHORTEST_INTERVAL;
-use crate::body::write::merged_bullets;
+use crate::common::weapons::SHORTEST_INTERVAL;
+use crate::common::weapons::merged_bullets;
 use contracts::model::Scenario;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Character;

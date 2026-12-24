@@ -15,8 +15,9 @@
 //! starts with it. One that moves by itself or touches the ground soon loses that speed. One that
 //! floats and stands still keeps it for good, so no bot is pushed if there is one of these.
 
-use crate::body::write::first_weapon;
-use crate::body::write::merged_bullets;
+use crate::common::weapons::PUSH;
+use crate::common::weapons::first_weapon;
+use crate::common::weapons::merged_bullets;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
@@ -29,9 +30,6 @@ use contracts::model::profiles::Bot;
 use contracts::model::profiles::Knockback;
 use contracts::model::profiles::Range;
 use contracts::model::profiles::Weapon;
-
-/// Speed in centimetres per second that a hit adds for each 1 in a record.
-pub(crate) const SPEED: f64 = 100.0;
 
 /// Share of its time in the air from which a bot is hardly ever on the ground.
 const NEARLY_ALWAYS: f64 = 0.9;
@@ -116,7 +114,7 @@ pub(crate) fn records(
     ];
     let losses = losses.into_iter().filter(|(is_lost, _)| *is_lost);
     reasons.extend(losses.map(|(_, reason)| reason));
-    let speed = number(speed * merged_bullets(weapon) / SPEED);
+    let speed = number(speed * merged_bullets(weapon) / PUSH);
     vec![("GroundKnockback", speed.clone()), ("AirKnockback", speed)]
 }
 
