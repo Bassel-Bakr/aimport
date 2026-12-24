@@ -435,7 +435,7 @@ Each limit names where it comes from. Those of AimPort are its own choices, not 
 | Flight up and down | one setting per bot (`FlyUp*`, `FlyDown*`), for all its movement profiles | bot SGO [code] |
 | Events of a bot | 5 slots (`EventTrigger_1` to `EventTrigger_5`) | bot SGO [files] |
 | Events of a scenario | 10 entries in every known file | scenario SGO [files] |
-| Recorded movement (`.tds`) | level directions only: Idle, Forward, Back, Left, Right and the four diagonals, played in recorded chunks | `UpdateMovementTDS`, `AB_M_BOT.txt` L855-900 [code] |
+| Recorded movement (`.tds`) | level directions only: Idle, Forward, Back, Left, Right and the four diagonals, played in parts of 5 steps from random places. One with 7 entries always plays the same 5 steps | `UpdateMovementTDS`, `AB_M_BOT.txt` L855-900 [code] |
 | Paths or waypoints | none, in bots and maps | docs/porting-profiles.md [files] |
 | Launch pads | fire once when a body begins to touch them, and replace its whole speed; how many a map can have is not known | `launch_pads.tsv`, C-041 and C-052 [code] |
 | Scoring systems | one per scenario | `ScoringSystem`, §1.4 [code] |

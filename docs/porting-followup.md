@@ -3333,11 +3333,10 @@ says so. 1 scenario, 143 DOUBLE SPEED, now has one bot at a time instead of two.
 for each bot that nobody has killed after 2.99 s. The scenario settings of KovaaKs have a time limit and time that a kill
 adds (`TimeRefilledByKill`), but nothing that takes time away [confirmed in the list of its settings].
 
-**Impossible: recorded movement** (8 scenarios). A `.tds` file is not one way that a bot follows. The game picks a random
-place in the recording, plays 5 steps from there, and then picks another place [read in the code]. KovaaKs can only repeat
-a path or a recording as a whole. So the bot moves at random with the same distribution of times, as before. A bot without
-any speed does not move in either game, so nothing is lost there (both PRESSURE scenarios), and the report no longer names
-it.
+**Recorded movement** (8 scenarios). A `.tds` file is not one way that a bot follows. The game picks a random place in the
+recording, plays 5 steps from there, and then picks another place [read in the code]. A recording of KovaaKs always starts at its
+first step. So the bot moves at random with the same distribution of times, as before, until C-089 is built. A bot without any
+speed does not move in either game, so nothing is lost there (both PRESSURE scenarios), and the report no longer names it.
 
 ## C-070: Players who only glide
 
@@ -3882,10 +3881,13 @@ Aimbeast character has a single weapon, so there are three cases that become one
 Any other second weapon that hurts or pushes is still lost, and in the report. Of the installed scenarios, only Multi-FOV Warmup has
 one, for weapons that the player would have to choose first.
 
-**Recorded movement** [read in the files]. A scenario only has the name of a recording (`PlaybackProfile`, `PlaybackOnSpawn`). The
-recording is a file in `Saved/SaveGames/Playbacks`. Only `stop strafe` is installed, which the Plaza Palace scenarios use for some of
-their movement profiles. In 67 steps of 273 bytes, it holds the first of 8 keys for 0.53 s, and the second of 4
-others for the first 0.09 s, again and again. Which keys these are is not known, so the bots keep their own times there. The recordings of AAAA TrackStop and of both Revolving Avasive Easier are not installed.
+**Recorded movement** [read in the code]. The recordings are in a `.bin` next to the scenario, and all nine installed scenarios
+that use one have it (`kovaaks-decompiled.md` §10). They are not converted yet, and the bots keep their own times:
+- `stop strafe` (Plaza Palace Easy, Easy Bot 3, Easy Bot 5 Only and copies, 6 scenarios): the bot stands still while the profile
+  lasts. That can be converted as a movement profile without directions.
+- `What the!` (AAAA TrackStop) and `AvasiveStrafes` (both Revolving Avasive Easier): 17 and 18 seconds of keys. A recording of
+  Aimbeast with 7 entries always plays the same 5 steps, and a bot can have 10 movement profiles in order. So about 50
+  steps could be repeated exactly [read in the code, not tried].
 
 **Pushes that stay lost** (C-061). The dash in Flip off Flick Random lasts 0 s, and its character has a highest speed of almost 0 in
 the air. How far that moves it is not known. The pushes in Inclined Static Tracking come by a chance while a target is hurt, and no
@@ -3910,3 +3912,40 @@ direction. This is a limit of Aimbeast. Skins, muzzle flashes and sounds have no
 one in KovaaKs (`ParticleProjectileTrail`, or `ProjectileTrail` in older files). 16 converted weapons have none there, but had one in
 Aimbeast before. Rockets become balls, because the only shape in Aimbeast's files is `BALL`. From Aimbeast to KovaaKs,
 projectiles have no trail, because the names of the trails in KovaaKs are not known.
+
+## C-089: Recorded movement of Aimbeast in KovaaKs (planned, not built)
+
+**Aimbeast [read in the code]** (C-069). A bot plays 5 steps from a random place of its recording, then 5 from another
+one, and so on. A step is a direction and how long it lasts.
+
+**KovaaKs [read in the code]** (`kovaaks-decompiled.md` §10). A recording always starts at its first step. But a bot can
+have several movement profiles, each with a recording of its own, and changes between them at random.
+
+**Conversion.** Several such parts of 5 steps, chosen at random when the scenario is converted, become a piece of about 30
+seconds. Each piece is a recording in the `.bin` next to the `.sce`, and a movement profile of its own:
+
+| Setting | Value |
+|---|---|
+| `PlaybackMode` | `Input` |
+| `OverrideMovement` | true; the view, the weapons and the abilities stay with the bot |
+| `MinProfileChangeTime`, `MaxProfileChangeTime` | both the length of the piece |
+| `LoopUponCompletion` | false; the last direction is held a little longer than the profile lasts, so that no gap can show |
+| `RandomizeDodgeProfiles` | true, with the same weight for all pieces of a recording |
+
+A bot gets up to 24 profiles, because no installed scenario has more. Whether the game has a limit is not known. So one
+recording becomes 24 pieces, and three become 8 each. No limit for the length of a piece was found either. With 30 seconds, a run
+of a minute has two of them, and seldom the same one twice. A step is only needed where the direction changes, so the file has
+less than 2 MB, like the largest installed one. The choice depends on nothing but the recording, so the same scenario always becomes the same files.
+
+**Limits, for the report.**
+- The bot repeats its pieces. With 24 of them, it has about 12 minutes of different movement.
+- Each new bot starts a piece at its beginning. If bots die quickly, players only see 24 different beginnings.
+- It does not turn around at walls while a recording plays, as Aimbeast's bot does (`CheckWallDistance`).
+- A bot that takes its movement profiles in order keeps the random movement of C-069, because its pieces need the random
+  choice.
+- The scenario has two files, and a player needs both in the same folder.
+
+**Not needed for it.** `AbsolutePosition` can carry any movement, also leaps and changing speeds, but it is the same in every
+run and stays at one place of the map. It would fit bots on fixed paths. No rule uses it yet.
+
+**To try first in the game:** whether the game loads a `.bin` that it did not write.

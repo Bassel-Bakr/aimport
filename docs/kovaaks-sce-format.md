@@ -75,7 +75,7 @@ schema as the corresponding embedded `.sce` section (section 3.2), without the `
 | `Dodge` | 75 | `.dodge` | `[Dodge Profile]` |
 | `Weapons` | 48 | `.wep` | `[Weapon Profile]` |
 | `Abilities` | 13 `.abilwep`, 9 `.abilmov`, 4 `.abilmelee`, 1 `.abilsprint`, 1 `.abilrecall` | | `[Weapon/Movement/Melee/Sprint Ability Profile]` |
-| `Playbacks` | 1 | `.plbck` | binary playback (magic `45 a9 be 54 01 00 00 00` + length-prefixed name; `stop strafe.plbck`) |
+| `Playbacks` | 1 | `.plbck` | the player's own recordings, such as `stop strafe.plbck` (`kovaaks-decompiled.md` §10.1) |
 | `Playlists` | 4 | `.json` | user playlists |
 | `Themes` | 149 `.json` + 1 `.exe` | | map themes (replace materials by surface type, confirmed) |
 
@@ -372,7 +372,8 @@ Profile). Key families (all in Appendix A):
   `TargetStrafeOverride` (`Ignore` / `Mimic` / `Oppose`), `TargetStrafeMinDelay`/`MaxDelay`.
 - Playback: `PlaybackOptions.*` (`PlaybackMode=Input`, `OverrideRotation`, `OverrideAbilities`,
   `OverrideWeapons`, `OverrideMovement`, `OverrideDodgeTime`, `LoopUponCompletion`, `BreakToInputMode`),
-  `PlaybackProfile` (name of a `.plbck` playback, `""` when none; e.g. `stop strafe`).
+  `PlaybackProfile` (name of a recording in the `.bin` next to the scenario, `""` when none; e.g. `stop strafe`).
+  What they do is in `kovaaks-decompiled.md` §10.
 
 ### 4.6 Weapon Profile (250 keys)
 
@@ -671,8 +672,7 @@ suggested porting stance.
     `PBS10..15` appear only in 3 installed files. `ADSScope` mixes `No Scope` with numeric-looking `50`.
 10. **Reflex map semantics**: how `Target` entities and brush face flags (`0x00000000`) are used by
     the game is unverified; `PlayerSpawn` positions/angles/team bools are the usable spawn data.
-11. **Playback**: `.plbck`/`.bin` binary formats, `PlaybackOptions.*`, `PlaybackProfile` — only names
-    observed; binary layout unexplored.
+11. **Playback**: answered in `kovaaks-decompiled.md` §10. Only what `PlaybackOptions.OverrideDodgeTime` does is open.
 12. **Missing keys = defaults**: default values for omitted keys are not stored anywhere; a writer
     must emit the full Appendix A set (the 94 top keys + all family keys) to round-trip safely.
 13. **Whitespace in names**: 55 `Name` values and 28 `CharacterProfile` values have leading/trailing

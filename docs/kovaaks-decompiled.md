@@ -892,3 +892,87 @@ Notes:
   (`FUN_1413890e0`, `FUN_141247db0`, `FUN_14120a040`), `challengeflag.txt`, `off550.txt`, `spawn340.txt`,
   `off110.txt`, `botlives_all.txt`, `refill_scen.txt`, `refill_game_all.txt`, `refill_all.txt`, `fnames.txt`,
   `table.txt` (UFunction name → wrapper thunk table), `a08.txt`.
+
+---
+
+## 10. Recordings (playback)
+
+A character or a movement profile can repeat what somebody did in the game. All of this was read in the code of the
+component that records and plays (`MetaInputRecordingComponent`, `0x1411e7000`-`0x1411eb400`), and the files were
+checked with the four different recordings of the installed scenarios. Nothing of it was tried in the game yet.
+
+### 10.1 Files [confirmed]
+
+- `<name of the scenario>.bin` is next to the `.sce`, also in workshop items, and has every recording that the scenario
+  uses (`FUN_1412f5fd0`). All nine installed scenarios with a recording have one.
+- `Saved/SaveGames/Playbacks/*.plbck` are the player's own recordings. Such a file is a single recording without the
+  frame around it.
+
+All numbers are little-endian. A text is an i32 with its length, then its characters and a 0, which counts.
+
+| `.bin` | Type | Value |
+|---|---|---|
+| start mark | u32 | `0x4eeefa5e` |
+| count | i32 | number of recordings |
+| for each: name, recording | text, see below | the name that the profiles use |
+| size | i64 | bytes of the part above without the start mark, or 0 if the next part is not there |
+| the same part again | Unreal's compressed form (zlib) | u64 `0x9e2a83c1`, i64 131072 as the size of a chunk, i64 compressed and i64 plain size of all, both sizes of each chunk, then the chunks |
+| end mark | u32 | `0x2bc73598`; without it, the file counts as broken |
+
+The game reads the recordings from the plain part, then once more from the compressed one if there is one, and adds the
+bytes of that to a sum over the scenario [inferred: the hash that tells versions of a scenario apart].
+
+| Recording | Type | Value |
+|---|---|---|
+| start mark | u32 | `0x54bea945` |
+| version | i32 | 1 |
+| name | text | |
+| count | i32 | number of steps |
+| steps | below | |
+
+| Step (`MetaPlaybackFrame`) | Type | Value |
+|---|---|---|
+| `CurrentPathTime` | f32 | seconds since the start, which grow |
+| `Turn`, `LookUp` | 2 f32 | |
+| `MoveForward`, `MoveRight` | 2 f32 | -1, 0 or 1 |
+| `WeaponKeys` | 4 keys, i32 count, that many keys with a slot | 8 slots, one for each weapon |
+| `AbilityKeys` | i32 count, that many keys with a slot | 4 slots, one for each ability |
+| `MovementKeys` | 4 keys | the first one is the jump and the second one crouches [inferred from `What the!`] |
+| place, view, speed | 3 × 3 f32 | in the map; the view is pitch, yaw and roll |
+| `MovementMode` | u8 | 1 on the ground, 3 in the air |
+
+A key is an i32 that tells whether it is held and an i32 that counts how often it was pressed since the step before. One
+with a slot has the number of the slot after them. With 8 weapons and 4 abilities, a step takes 273 bytes. The game
+writes one for each picture, about 240 to 280 in a second. The places fit the speeds, with a median error below 0.1 cm.
+
+### 10.2 When a recording plays [confirmed]
+
+- **`PlaybackOnSpawn`** of a character starts when it appears (`FUN_14120dad0`).
+- **`PlaybackProfile`** of a movement profile starts whenever the bot changes to this profile (`FUN_1411d5eb0`), also if
+  it had the same one before. The change first stops the recording that plays. So the time of the profile
+  (`MinProfileChangeTime`, `MaxProfileChangeTime`, or those of the bot if the largest is 0) cuts a recording off.
+- It always starts at the first step (`FUN_1411e9310`). So every bot and every run sees the same movement from the same
+  recording, and only the choice between several profiles is random.
+- After the last step, it starts again with `LoopUponCompletion`. If not, the bot goes on with its own movement
+  (`FUN_1411e9c10`). It also ends when the bot dies.
+- `OverrideDodgeTime`: while something in the character is set (`+0x590`), the bot does not change its profile. What sets
+  that, and whether it is this option, is unresolved.
+
+### 10.3 What a recording does [confirmed]
+
+`PlaybackOptions.*` choose what it takes over: the view (`OverrideRotation`), the abilities, the weapons and the movement.
+
+- **`PlaybackMode=Input`** presses the recorded keys. `MoveForward` and `MoveRight` of a step hold until the next step.
+  They go through the same two functions as the directions of a movement profile (`FUN_14120e290`, `FUN_14120e3f0`), which
+  do nothing by themselves meanwhile. So a direction in a recording is the same as that direction in a profile: it is
+  seen from the bot, and speed, acceleration, walls and pushes are those of the character. Turns at walls, distances and
+  reactions of the movement profile have no effect while it plays. The recorded view turns with the one that the bot had
+  at the start. Without `OverrideRotation`, the bot looks where it aims.
+- **`PlaybackMode=AbsolutePosition`** puts the character at the recorded places, which are places in the map and not seen
+  from its spawn point (`FUN_1411e7ee0`). Between two steps, it follows the cubic curve that fits the places and speeds of
+  both. The movement physics are off (`FUN_1411e6440`), and nothing stops it at a wall [inferred: the place is set without
+  a sweep]. If the first step has a time above 0, it glides there from where it is.
+- **`BreakToInputMode`** goes over from places to keys as soon as something else changes the speed, such as a push.
+
+`stop strafe` of the Plaza Palace scenarios has neither a direction nor a changing place. The bot stands still for as long as
+the profile lasts, and presses its second ability for the first 0.09 s.
