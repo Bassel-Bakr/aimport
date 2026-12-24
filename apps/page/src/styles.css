@@ -264,7 +264,7 @@
   }
   /* A line of a list that somebody can choose. */
   .line {
-    @apply hover:bg-muted/60 focus-visible:ring-ring/50 aria-[current=true]:bg-muted flex w-full items-baseline gap-2.5 rounded-md px-2.5 py-1.5 text-start text-sm outline-none focus-visible:ring-3 aria-[current=true]:font-medium;
+    @apply focus-visible:ring-ring/50 flex min-w-0 flex-1 items-baseline gap-2.5 rounded-md px-2.5 py-1.5 text-start text-sm outline-none focus-visible:ring-3 aria-[current=true]:font-medium;
   }
   /* The icon of a game, in its colour. */
   .game {

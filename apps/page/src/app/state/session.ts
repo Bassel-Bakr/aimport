@@ -93,6 +93,8 @@ export class Session {
     const line = this.catalog.all().find(({ id }) => id === this.id());
     return line?.name ?? (isWeb ? 'Open a scenario' : 'Choose a scenario');
   });
+  /** Gets a run of a version ready. The pictures say how. */
+  begin: (side: number) => void = () => undefined;
   /** Counts the questions to the server, so that late answers do not matter. */
   private asked = 0;
 
@@ -141,10 +143,18 @@ export class Session {
     }
   }
 
+  /** Shows a scenario, and gets a run of it ready. */
+  async play(id: number): Promise<void> {
+    if (id !== this.id() || !this.isReady()) await this.choose(id);
+    if (id !== this.id() || !this.isReady() || !this.canPlay()) return;
+    this.panes.place.set('stage');
+    this.begin(0);
+  }
+
   /** Shows the scenario and its conversion. */
   private show(pair: Pair, isNew: boolean): void {
     const isCopy = this.builder.isOn();
-    if (!isCopy) this.time.set(0);
+    if (!isCopy || isNew) this.time.set(0);
     pair.scenes.forEach((scene, i) => this.pictures.views[i]?.load(scene));
     this.pair.set(pair);
     if (isCopy) this.builder.accept(pair);
@@ -206,13 +216,13 @@ export class Session {
     this.mouse.update((mouse) => ({ ...mouse, [key]: Number(input.value) }));
   }
 
-  /** Begins to edit a copy of the scenario. */
-  edit(): void {
-    const line = this.catalog.all().find(({ id }) => id === this.id());
+  /** Begins to edit a copy of a scenario, or of the one that is shown. */
+  edit(wanted = this.id()): void {
+    const line = this.catalog.all().find(({ id }) => id === wanted);
     if (!line) return;
     this.builder.start(line);
+    void this.choose(line.id);
     this.panes.place.set('list');
-    this.reload();
   }
 
   /** Adds a change to the copy that is open, or to a new one, and shows it from its start. */

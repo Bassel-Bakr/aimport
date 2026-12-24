@@ -35,28 +35,53 @@
 }
 <ul class="-mx-1.5 min-h-0 flex-1 overflow-y-auto px-1.5 pb-2.5">
   @for (line of lines(); track line.id) {
-  <li>
+  <li
+    class="hover:bg-muted/60 has-aria-[current=true]:bg-muted flex items-start gap-0.5 rounded-md pe-1"
+  >
     <button
       class="line"
       type="button"
       [attr.aria-current]="line.id === session.id()"
       (click)="session.choose(line.id)"
     >
-      <span
-        class="game mt-0.5 self-start"
-        role="img"
-        [attr.data-game]="line.game"
-        [attr.aria-label]="line.game"
-      ></span>
+      <span class="relative mt-0.5 flex self-start">
+        <span
+          class="game"
+          role="img"
+          [attr.data-game]="line.game"
+          [attr.aria-label]="line.game"
+        ></span>
+        @if (line.is_shared) {
+        <span
+          class="bg-side text-soft absolute -top-1.5 -right-1.5 flex rounded-full p-px"
+          role="img"
+          data-tip
+          aria-label="From the workshop"
+          ><span class="icon icon-[lucide--globe] text-[0.625rem]"></span
+        ></span>
+        }
+      </span>
       <span class="min-w-0 flex-1 wrap-anywhere">{{ line.name }}</span>
-      @if (line.is_shared) {
-      <span
-        class="icon icon-[lucide--globe] text-muted-foreground self-center"
-        role="img"
-        data-tip
-        aria-label="From the workshop"
-      ></span>
-      }
+    </button>
+    <button
+      class="btn btn-icon btn-xs text-muted-foreground hover:text-foreground mt-0.5"
+      type="button"
+      data-tip="Edit a copy"
+      [attr.aria-label]="'Edit a copy of ' + line.name"
+      [disabled]="!!session.run()"
+      (click)="session.edit(line.id)"
+    >
+      <span class="icon icon-[lucide--pencil]"></span>
+    </button>
+    <button
+      class="btn btn-icon btn-xs text-muted-foreground hover:text-foreground mt-0.5"
+      type="button"
+      data-tip="Play"
+      [attr.aria-label]="'Play ' + line.name"
+      [disabled]="!!session.run()"
+      (click)="session.play(line.id)"
+    >
+      <span class="icon icon-[lucide--gamepad-2]"></span>
     </button>
   </li>
   } @empty { @if (catalog.all().length) {

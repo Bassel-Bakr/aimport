@@ -21,7 +21,9 @@ start, the window says why and waits for Enter, so that the reason can be read.
 
 ## What it does
 
-1. **List.** All scenario files in the folders of both games and of their workshops, with a search by name.
+1. **List.** All scenario files in the folders of both games and of their workshops, with a search by name. A small globe at the
+   icon of the game marks those from a workshop. Each line has two buttons: "Edit" opens a copy at once, and "Play" shows the
+   scenario and gets a run of the original ready, which starts with a click into the picture.
 2. **Watch.** A click on one converts it in memory and plays both versions for the same time. The upper picture is the
    original, the lower one is the conversion. Both have the same camera, measured from the eyes of the player, so the
    same spot of the screen shows the same place even if the converter moved the whole map. The player touches no key, but

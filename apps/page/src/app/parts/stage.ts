@@ -86,6 +86,7 @@ export class Stage {
 
   /** Begins to draw as soon as the pictures are there. */
   constructor() {
+    this.session.begin = (side) => void this.take(side);
     let next = 0;
     const frame = (now: number) => {
       this.frame(now);

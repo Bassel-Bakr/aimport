@@ -95,8 +95,7 @@
 <app-help class="flex min-h-0 flex-1 flex-col md:flex-row" (closed)="closeHelp(help)" />
 }
 <div
-  class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1"
-  [class]="builder.isOn() ? 'md:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)_25rem]' : 'md:grid-cols-[17.5rem_minmax(0,1fr)] xl:grid-cols-[17.5rem_minmax(0,1fr)_25rem]'"
+  class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)] md:grid-rows-1 xl:grid-cols-[22rem_minmax(0,1fr)_25rem]"
   [hidden]="panes.isHelp()"
 >
   <div class="bg-side p-2.5 pb-0 md:hidden">
