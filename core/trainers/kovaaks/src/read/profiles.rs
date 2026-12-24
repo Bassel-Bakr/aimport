@@ -6,16 +6,14 @@
 mod tests;
 
 use crate::OUT_OF_REACH;
-use crate::common::ability::{ROUNDING, SHORTEST_TRY, tries_after};
 use crate::file::format::Section;
-use crate::file::kinds::{MELEE, WEAPON};
-use crate::file::names::{split_extension, split_names};
+use crate::file::kinds::WEAPON;
+use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
 use crate::file::text::parse_vector;
 use crate::weapon::{aiming, backfire};
 use contracts::model::profiles::{
-    Change, Falloff, Knockback, Magazine, Projectile, Push, Range, Reaction, Recoil, Slowdown,
-    Spread, Weapon,
+    Falloff, Knockback, Magazine, Projectile, Range, Recoil, Slowdown, Spread, Weapon,
 };
 use contracts::model::{HitDamage, Sourced};
 use support::settings::{Settings, parse_number, parse_signed};
@@ -45,65 +43,6 @@ pub(crate) fn reaches_nobody(weapon: &Settings) -> bool {
     let flies = weapon.text("Type").eq_ignore_ascii_case("Projectile");
     let reach = weapon.number("MaxHitscanRange").unwrap_or_default();
     !flies && !weapon.flag("Explosive") && reach < NO_REACH
-}
-
-/// Reads the pushes of a melee ability, if it has any. They reach all that touches a ball
-/// right in front of the bot (docs/porting-followup.md, C-010).
-pub(crate) fn push(ability: &Settings, bot: &Settings, body: &Settings) -> Option<Push> {
-    let number = |settings: &Settings, key| settings.number(key).unwrap_or_default();
-    let upward = ability.range("FlatKnockbackVerticalMin", "FlatKnockbackVertical");
-    let sideways = ability.range("FlatKnockbackHorizontalMin", "FlatKnockbackHorizontal");
-    let interval = push_interval(ability, bot);
-    let push = Push {
-        up: upward.mean() / interval,
-        aside: Range::new(sideways.min / interval, sideways.max / interval),
-        reach: number(body, "MainBBRadius") + 2.0 * number(ability, "HurtboxRadius"),
-    };
-    (push.up != 0.0 || push.aside != Range::default()).then_some(push)
-}
-
-/// Returns the time between two uses of an ability. A bot uses it at its first try after
-/// the other timers have ended.
-fn push_interval(ability: &Settings, bot: &Settings) -> f64 {
-    let number = |key| ability.number(key).unwrap_or_default();
-    let step = bot.number("AbilityUseTimer").unwrap_or_default();
-    let step = step.max(SHORTEST_TRY);
-    let timers = ["AIReuseTimer", "DelayAfterUse", "AbilityDuration"].map(number);
-    let blocked = timers.into_iter().fold(0.0, f64::max);
-    let charge = (number("ChargeTimer") / step - ROUNDING).ceil();
-    step * tries_after(blocked, step).max(charge)
-}
-
-/// Reads how a bot reacts to hits, if it does that more than once and it can show
-/// (docs/porting-followup.md, C-014).
-pub(crate) fn reaction(profile: &Settings) -> Option<Reaction> {
-    let number = |key| profile.number(key).unwrap_or_default();
-    let reaction = Reaction {
-        change: change_by_hits(profile)?,
-        chance: 1.0 - number("DamageReactionChanceToIgnore").min(1.0),
-        delay: profile.range("DamageReactionMinimumDelay", "DamageReactionMaximumDelay"),
-        cooldown: number("DamageReactionCooldown"),
-        damage: number("DamageReactionThreshold"),
-        memory: number("DamageReactionResetTimer"),
-    };
-    (reaction.chance > 0.0 && reaction.cooldown > 0.0).then_some(reaction)
-}
-
-/// Reads what hits make a bot do. Only the first of several switches counts, and a change of the
-/// profile needs the one for the direction too.
-fn change_by_hits(profile: &Settings) -> Option<Change> {
-    let switch = |end| profile.flag(&format!("DamageReaction{end}"));
-    let strafes = profile.text("TargetStrafeOverride");
-    let follows = ["Mimic", "Oppose"]
-        .into_iter()
-        .any(|name| strafes.eq_ignore_ascii_case(name));
-    match (switch("ChangesDirection"), switch("ChangesFB")) {
-        (true, _) if follows => Some(Change::Unfollow),
-        (true, _) if switch("TriggersProfileChange") => Some(Change::Pattern),
-        (true, _) => profile.flag("ToggleLeftRight").then_some(Change::Sideways),
-        (false, true) => profile.flag("ToggleForwardBack").then_some(Change::Forward),
-        (false, false) => None,
-    }
 }
 
 /// Reads the recoil of a weapon with this time between its shots. A new shot drops what is left of
@@ -460,15 +399,4 @@ pub(crate) fn weapon(
         weapon = weapon.caveat("how it changes the player's speed is not converted yet");
     }
     weapon
-}
-
-/// Reads the melee abilities of a bot with this character that push others.
-pub(crate) fn pushes(profiles: &Profiles, bot: &Settings, body: &Settings) -> Vec<Push> {
-    let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
-    let abilities = abilities.map(|name| split_extension(name, &["abilmelee"]));
-    let melee = abilities.filter(|(_, extension)| !extension.is_empty());
-    let melee = melee.map(|(name, _)| MELEE.read(profiles.section(&MELEE, name)));
-    melee
-        .filter_map(|ability| push(&ability, bot, body))
-        .collect()
 }

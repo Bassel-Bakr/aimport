@@ -12,9 +12,8 @@ use crate::map::teams::{has_enemies, is_mate};
 use crate::movement::patterns::{pattern, vertical_caveat};
 use crate::movement::read::{air_jump_caveat, jetpack_caveats};
 use crate::movement::{cooldowns, patterns};
-use crate::reaction::read as reactions;
-use crate::read::profiles::reaction;
-use crate::read::{abilities, characters, player, profiles};
+use crate::reaction::{pushes, read as reactions};
+use crate::read::{abilities, characters, player};
 use crate::spawn::room::free_radius;
 use crate::spawn::{groups, read as slots};
 use crate::weapon::{fuses, gunfire};
@@ -80,7 +79,7 @@ fn bot(profiles: &Profiles, name: &str, named_by: &[String], top: &Settings) -> 
         free_radius: free_radius(&body.value),
         free_box: None,
         is_helper: is_mate || (!scores && invincible.value),
-        pushes: profiles::pushes(profiles, profile, &body.value),
+        pushes: pushes::pushes(profiles, profile, &body.value),
         boost: None,
         dash: None,
         freeze: None,
@@ -183,7 +182,7 @@ fn patterns(
     let patterns = entries.into_iter().map(|(name, weight)| {
         let mut found = profiles.find(&DODGE, name, &bot.sources);
         reactions::forget_short_ways(&mut found);
-        let reaction = reaction(&found.value);
+        let reaction = reactions::to_hits(&found.value);
         let pattern = pattern(name, weight, &found.value, &character.movement, reaction);
         (found, pattern)
     });

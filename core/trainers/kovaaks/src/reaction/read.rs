@@ -1,6 +1,6 @@
-//! Reads how bots react to the strafes and the sight of the player.
+//! Reads how bots react to hits, and to the strafes and the sight of the player.
 //!
-//! No other setting of the model stands for these reactions. A bot that follows the strafes of the
+//! No other setting of the model stands for the reactions to the player. A bot that follows the strafes of the
 //! player has its own ones whenever the player has none, so nothing is lost with a player who
 //! cannot move. A bot that dies at the sight of the player gets a life time, and one that goes back to
 //! its spawn point for less than a frame shows nothing of it (docs/porting-followup.md, C-054).
@@ -9,7 +9,7 @@
 mod tests;
 
 use crate::common::fuse::Fuse;
-use contracts::model::profiles::{Change, Character, Pattern};
+use contracts::model::profiles::{Change, Character, Pattern, Reaction};
 use contracts::model::{Scenario, Sourced};
 use support::settings::Settings;
 
@@ -77,5 +77,37 @@ pub(crate) fn settle_followers(scenario: &mut Scenario) {
         for pattern in &mut bot.patterns {
             pattern.caveats.retain(|caveat| *caveat != FOLLOWS);
         }
+    }
+}
+
+/// Reads how a bot reacts to hits, if it does that more than once and it can show
+/// (docs/porting-followup.md, C-014).
+pub(crate) fn to_hits(profile: &Settings) -> Option<Reaction> {
+    let number = |key| profile.number(key).unwrap_or_default();
+    let reaction = Reaction {
+        change: change_by_hits(profile)?,
+        chance: 1.0 - number("DamageReactionChanceToIgnore").min(1.0),
+        delay: profile.range("DamageReactionMinimumDelay", "DamageReactionMaximumDelay"),
+        cooldown: number("DamageReactionCooldown"),
+        damage: number("DamageReactionThreshold"),
+        memory: number("DamageReactionResetTimer"),
+    };
+    (reaction.chance > 0.0 && reaction.cooldown > 0.0).then_some(reaction)
+}
+
+/// Reads what hits make a bot do. Only the first of several switches counts, and a change of the
+/// profile needs the one for the direction too.
+fn change_by_hits(profile: &Settings) -> Option<Change> {
+    let switch = |end| profile.flag(&format!("DamageReaction{end}"));
+    let strafes = profile.text("TargetStrafeOverride");
+    let follows = ["Mimic", "Oppose"]
+        .into_iter()
+        .any(|name| strafes.eq_ignore_ascii_case(name));
+    match (switch("ChangesDirection"), switch("ChangesFB")) {
+        (true, _) if follows => Some(Change::Unfollow),
+        (true, _) if switch("TriggersProfileChange") => Some(Change::Pattern),
+        (true, _) => profile.flag("ToggleLeftRight").then_some(Change::Sideways),
+        (false, true) => profile.flag("ToggleForwardBack").then_some(Change::Forward),
+        (false, false) => None,
     }
 }

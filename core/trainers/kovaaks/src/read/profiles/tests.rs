@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::Kovaaks;
-use crate::file::kinds::{CHARACTER, DODGE};
+use crate::file::kinds::CHARACTER;
 use crate::read::characters;
 use crate::recorded::{
-    Cells, Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn, shown,
+    Cells, Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn,
 };
 use contracts::model::Scenario;
 use contracts::model::profiles::{Bot, ClearView};
@@ -14,9 +14,6 @@ use geometry::space::Point;
 
 /// Highest angle of the spread in the game.
 const WIDEST: f64 = 360.0;
-
-/// Shortest time in seconds until a bot in the game reacts to a hit.
-const SHORTEST_DELAY: f64 = 0.001;
 
 /// Reads a weapon from the settings of a row and some others.
 fn weapon(row: &Row, others: &[(&str, &str)]) -> Sourced<Weapon> {
@@ -182,86 +179,6 @@ fn hits_push_their_target() {
         let push = knockback(&row.settings(&WEAPON, &weapon)).map_or(0.0, |push| push.ground);
         let push = row.point("from the source").unit() * (push * body.knockback);
         compare(&push.axes(), &row.numbers("change of the velocity"))
-    });
-}
-
-/// A bot reacts to the hits of a row as often and as late as in the game.
-#[test]
-fn bots_react_to_hits() {
-    Table::read("c014_hits").check(&[], 0, |row| {
-        let toggles = [("ToggleLeftRight", "true"), ("ToggleForwardBack", "true")];
-        let reaction = reaction(&row.settings(&DODGE, &toggles));
-        let expected: Vec<_> = row.text("steps").split(" | ").collect();
-        match reaction {
-            Some(reaction) => compare_equal(steps(reaction, row), expected.join(" | ")),
-            None if expected.iter().any(|step| step.contains("react")) => {
-                Finding::Different("it never reacts".to_owned())
-            }
-            None => Finding::Same,
-        }
-    });
-}
-
-/// Says what five hits in a row do to a bot with this reaction. Before the last one, the cooldown
-/// ends if there is one.
-fn steps(reaction: Reaction, row: &Row) -> String {
-    let dice = row.dice();
-    let delay = drawn(reaction.delay, dice[1]).max(SHORTEST_DELAY);
-    let start = if dice[0] > 1.0 - reaction.chance {
-        let cooldown = shown(reaction.cooldown);
-        format!("cooldown {cooldown}, react in {} (sum 0)", shown(delay))
-    } else {
-        format!("cooldown {} (sum 0)", shown(reaction.cooldown))
-    };
-    let mut sum = 0.0;
-    let mut is_cooling = false;
-    let mut steps = Vec::new();
-    for hit in 1..=5 {
-        if hit == 5 && is_cooling {
-            is_cooling = false;
-            steps.push("cooldown over".to_owned());
-        }
-        if is_cooling {
-            steps.push("nothing (sum 0)".to_owned());
-            continue;
-        }
-        sum += row.number("damage of a hit");
-        is_cooling = sum >= reaction.damage;
-        steps.push(if is_cooling {
-            sum = 0.0;
-            start.clone()
-        } else {
-            let memory = shown(reaction.memory);
-            format!("forget in {memory} (sum {})", shown(sum))
-        });
-    }
-    steps.join(" | ")
-}
-
-/// Only one of the switches decides what a bot does after a hit.
-#[test]
-fn one_switch_decides_the_reaction() {
-    Table::read("c014_reaction").check(&[], 0, |row| {
-        let strafes = match row.text("TargetStrafeOverride") {
-            "0" => "Ignore",
-            "1" => "Mimic",
-            "2" => "Oppose",
-            _ => "Other",
-        };
-        let keys = [
-            ("TargetStrafeOverride", strafes),
-            ("ToggleLeftRight", "true"),
-            ("ToggleForwardBack", "true"),
-        ];
-        let found = match change_by_hits(&row.settings(&DODGE, &keys)) {
-            Some(Change::Sideways) => "turns left or right",
-            Some(Change::Forward) => "turns ahead or back",
-            Some(Change::Pattern) => "another profile",
-            Some(Change::Unfollow) => "another profile without mimicking",
-            None => "nothing",
-        };
-        let happens = row.text("what happens").split(',').next();
-        compare_equal(found, happens.unwrap_or_default())
     });
 }
 
