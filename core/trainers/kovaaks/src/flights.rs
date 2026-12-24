@@ -7,9 +7,9 @@
 
 use super::dashes::{hurts, is_along, is_used, step};
 use super::fuses::{AT_ONCE, Charges, damage, own_damage};
-use crate::model::Sourced;
-use crate::model::profiles::{Approach, Character, Leg};
-use crate::settings::Settings;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Approach, Character, Leg};
+use support::settings::Settings;
 
 /// Time in seconds after which a bot counts as one that never kills itself.
 const LONGEST: f64 = 60.0;

@@ -4,21 +4,21 @@
 
 use std::fs;
 
-use crate::model::profiles::Range;
-use crate::model::space::Point;
 use crate::settings::parse_signed;
+use contracts::model::profiles::Range;
+use geometry::space::Point;
 
 /// Number of rows that a failed check shows.
 const SHOWN: usize = 12;
 
 /// Largest difference that only comes from rounded numbers.
-pub(crate) const ROUNDING: f64 = 2e-5;
+pub const ROUNDING: f64 = 2e-5;
 
 /// A cell for a setting that is missing.
 const MISSING: &str = "-";
 
 /// A recorded table.
-pub(crate) struct Table {
+pub struct Table {
     /// Name of the file without its extension.
     name: &'static str,
     /// Names of the columns.
@@ -28,7 +28,7 @@ pub(crate) struct Table {
 }
 
 /// A row of a table.
-pub(crate) struct Row<'a> {
+pub struct Row<'a> {
     /// Number of the row, from 1.
     pub index: usize,
     /// Names of the columns.
@@ -39,7 +39,7 @@ pub(crate) struct Row<'a> {
 
 /// What a comparison with a row found.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Finding {
+pub enum Finding {
     /// AimPort has the same result.
     Same,
     /// AimPort has this other result.
@@ -49,7 +49,7 @@ pub(crate) enum Finding {
 }
 
 /// Rows that AimPort has wrong until it is fixed, or because no other game can do the same.
-pub(crate) struct Known {
+pub struct Known {
     /// Why they differ.
     pub reason: &'static str,
     /// Tells whether a row belongs to them.
@@ -59,7 +59,7 @@ pub(crate) struct Known {
 impl Table {
     /// Reads a table.
     pub fn read(name: &'static str) -> Self {
-        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/recorded");
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/recorded");
         let text = fs::read_to_string(format!("{folder}/{name}.tsv"));
         let text = text.expect("the table is there");
         let cells = |line: &str| line.split('\t').map(str::to_owned).collect();
@@ -168,15 +168,20 @@ impl<'a> Row<'a> {
     pub fn point(&self, column: &str) -> Point {
         Point::from(<[f64; 3]>::try_from(self.numbers(column)).expect("there are three"))
     }
+
+    /// Tells whether a cell says yes.
+    pub fn is_on(&self, column: &str) -> bool {
+        self.text(column) == "yes"
+    }
 }
 
 /// Compares numbers of AimPort with those of the game.
-pub(crate) fn compare(found: &[f64], expected: &[f64]) -> Finding {
+pub fn compare(found: &[f64], expected: &[f64]) -> Finding {
     compare_within(ROUNDING, found, expected)
 }
 
 /// Compares numbers that may differ by this much, besides the rounded digits of large ones.
-pub(crate) fn compare_within(limit: f64, found: &[f64], expected: &[f64]) -> Finding {
+pub fn compare_within(limit: f64, found: &[f64], expected: &[f64]) -> Finding {
     let mut pairs = found.iter().zip(expected);
     let is_close = |(one, other): (&f64, &f64)| (one - other).abs() <= limit + one.abs() * 1e-6;
     if found.len() == expected.len() && pairs.all(is_close) {
@@ -187,7 +192,7 @@ pub(crate) fn compare_within(limit: f64, found: &[f64], expected: &[f64]) -> Fin
 }
 
 /// Compares any other results of AimPort and the game.
-pub(crate) fn compare_equal<T: PartialEq + std::fmt::Debug>(found: T, expected: T) -> Finding {
+pub fn compare_equal<T: PartialEq + std::fmt::Debug>(found: T, expected: T) -> Finding {
     if found == expected {
         Finding::Same
     } else {
@@ -196,12 +201,12 @@ pub(crate) fn compare_equal<T: PartialEq + std::fmt::Debug>(found: T, expected: 
 }
 
 /// Returns the value of a range that the game draws with a random number from 0 to 1.
-pub(crate) fn drawn(range: Range, dice: f64) -> f64 {
+pub fn drawn(range: Range, dice: f64) -> f64 {
     range.min + (range.max - range.min) * dice
 }
 
 /// Shows a number as the tables do.
-pub(crate) fn shown(number: f64) -> String {
+pub fn shown(number: f64) -> String {
     let digits = format!("{number:.5}");
     digits
         .trim_end_matches('0')

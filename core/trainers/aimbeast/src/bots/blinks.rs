@@ -6,11 +6,11 @@
 //! blinks when it is hit has no timer, and blinks at once after each hit that leaves it alive, unless it
 //! still blinks (docs/porting-followup.md, C-046).
 
-use crate::games::aimbeast::files::{Losses, Profile};
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::{NamedValue, number, text};
-use crate::model::Sourced;
-use crate::model::profiles::{Bot, Dash, Heading, Pattern, Range};
+use crate::files::{Losses, Profile};
+use crate::format::Value;
+use crate::parts::{NamedValue, number, text};
+use contracts::model::Sourced;
+use contracts::model::profiles::{Bot, Dash, Heading, Pattern, Range};
 
 /// Distance in centimetres before the end of its way at which the game stops a blink.
 const GAP: f64 = 2.0;

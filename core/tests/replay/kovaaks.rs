@@ -8,7 +8,7 @@ use super::shapes::mesh;
 use super::space::{Body, Turn, Vector, add, length, sub, times};
 use super::world::{Person, Place, Projectile, Solid, Target, Weapon, World};
 use super::{dashes, keys};
-use aimport_core::games::kovaaks::format::decode_text;
+use kovaaks::format::decode_text;
 use serde_json::Value;
 
 /// Settings of a section by their name.

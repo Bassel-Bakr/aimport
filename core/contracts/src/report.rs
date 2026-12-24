@@ -11,7 +11,7 @@ use crate::model::Sourced;
 pub const UNHANDLED: &str = "AimPort does not convert this setting to the new file's game yet";
 
 /// Reason for a scenario in which nothing gives points anymore.
-pub(crate) const NO_POINTS: &str = "nothing that gives points was converted, so every run scores 0";
+pub const NO_POINTS: &str = "nothing that gives points was converted, so every run scores 0";
 
 /// What became of every setting and section of the source.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -27,12 +27,7 @@ pub struct Report {
 impl Report {
     /// Adds an entry for some sources, or for the scenario as a whole if there
     /// are none. An entry that is there already is not added again.
-    pub(crate) fn add(
-        &mut self,
-        sources: &[String],
-        target: Option<String>,
-        reasons: &[&'static str],
-    ) {
+    pub fn add(&mut self, sources: &[String], target: Option<String>, reasons: &[&'static str]) {
         let entry = Entry {
             sources: without_repeats(sources),
             target,
@@ -45,7 +40,7 @@ impl Report {
 
     /// Adds what became of a value, unless no setting of the source decided it.
     /// The caveats of the value are reasons too.
-    pub(crate) fn add_value<T>(
+    pub fn add_value<T>(
         &mut self,
         value: &Sourced<T>,
         target: Option<String>,
@@ -58,12 +53,12 @@ impl Report {
     }
 
     /// Notes sources that are in the model, so the writer must report them.
-    pub(crate) fn expect(&mut self, sources: Vec<String>) {
+    pub fn expect(&mut self, sources: Vec<String>) {
         self.expected.extend(sources);
     }
 
     /// Reports the expected sources that the writer left out.
-    pub(crate) fn finish(&mut self) {
+    pub fn finish(&mut self) {
         for source in mem::take(&mut self.expected) {
             let mut entries = self.entries.iter();
             if !entries.any(|entry| entry.sources.contains(&source)) {

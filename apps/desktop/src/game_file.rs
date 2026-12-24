@@ -3,9 +3,9 @@
 use std::fs;
 use std::path::Path;
 
-use aimport_core::contracts::trainer::{Trainer, extensions};
-use aimport_core::convert::{TRAINERS, find};
-use aimport_core::problem::Problem;
+use contracts::problem::Problem;
+use contracts::trainer::{Trainer, extensions};
+use convert::{TRAINERS, find};
 
 /// A file that was read without errors.
 pub struct GameFile {

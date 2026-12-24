@@ -1,0 +1,21 @@
+[package]
+name = "aimport-simulation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "simulation"
+doctest = false
+
+[features]
+# What only tests need.
+samples = ["aimport-physics/samples"]
+
+[dependencies]
+aimport-contracts.workspace = true
+aimport-geometry.workspace = true
+aimport-physics.workspace = true
+
+[dev-dependencies]
+aimport-physics = { workspace = true, features = ["samples"] }

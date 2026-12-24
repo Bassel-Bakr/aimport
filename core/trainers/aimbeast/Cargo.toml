@@ -1,0 +1,23 @@
+[package]
+name = "aimport-aimbeast"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "aimbeast"
+doctest = false
+
+[dependencies]
+aimport-contracts.workspace = true
+aimport-geometry.workspace = true
+aimport-physics.workspace = true
+aimport-simulation.workspace = true
+aimport-support.workspace = true
+flate2.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+aimport-physics = { workspace = true, features = ["samples"] }
+aimport-simulation = { workspace = true, features = ["samples"] }
+aimport-support = { workspace = true, features = ["recorded"] }

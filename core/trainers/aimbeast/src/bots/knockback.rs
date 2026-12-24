@@ -17,15 +17,15 @@
 
 use super::hits::Hits;
 use super::shared;
-use crate::games::aimbeast::characters::{first_weapon, merged_bullets};
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::movement::time_in_air;
-use crate::games::aimbeast::parts::{NamedValue, number};
-use crate::model::profiles::{Bot, Knockback, Range, Weapon};
-use crate::model::{BotKind, Scenario};
+use crate::characters::{first_weapon, merged_bullets};
+use crate::format::Value;
+use crate::movement::time_in_air;
+use crate::parts::{NamedValue, number};
+use contracts::model::profiles::{Bot, Knockback, Range, Weapon};
+use contracts::model::{BotKind, Scenario};
 
 /// Speed in centimetres per second that a hit adds for each 1 in a record.
-pub(in crate::games::aimbeast) const SPEED: f64 = 100.0;
+pub(crate) const SPEED: f64 = 100.0;
 
 /// Share of its time in the air from which a bot is hardly ever on the ground.
 const NEARLY_ALWAYS: f64 = 0.9;
@@ -71,7 +71,7 @@ const UPWARD: &str = "a hit does not push it up or down by itself";
 
 /// Returns the records of a weapon for how hard it pushes the bots, and adds the reasons for
 /// what is not the same. There are none if it moves no bot that survives a hit.
-pub(in crate::games::aimbeast) fn records(
+pub(crate) fn records(
     weapon: &Weapon,
     model: &Scenario,
     reasons: &mut Vec<&'static str>,

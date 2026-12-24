@@ -5,8 +5,8 @@
 //! wide. The body and its head fill that capsule together, so a head makes the
 //! body lower. The camera is in the middle of the capsule, or of the head if there is one.
 
-use crate::model::profiles::Hitbox;
-use crate::settings::Settings;
+use contracts::model::profiles::Hitbox;
+use support::settings::Settings;
 
 /// The sizes that decide it.
 pub(super) struct Rise {

@@ -45,7 +45,7 @@ impl Range {
 }
 
 /// Returns the mean of some values by their weights, which are equal if all are 0.
-pub(crate) fn weighted_mean(values: &[(f64, f64)]) -> Option<f64> {
+pub fn weighted_mean(values: &[(f64, f64)]) -> Option<f64> {
     let total: f64 = values.iter().map(|(_, weight)| weight).sum();
     let sum: f64 = values.iter().map(|(value, weight)| value * weight).sum();
     if total > 0.0 {

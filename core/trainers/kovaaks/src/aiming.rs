@@ -5,9 +5,9 @@ use std::collections::HashMap;
 
 use super::format::Section;
 use super::kinds::pairs;
-use crate::model::aiming::{Aiming, Pattern, Sights, Turn};
-use crate::model::profiles::Spread;
-use crate::settings::{Settings, parse_number, parse_signed};
+use contracts::model::aiming::{Aiming, Pattern, Sights, Turn};
+use contracts::model::profiles::Spread;
+use support::settings::{Settings, parse_number, parse_signed};
 
 /// Most bullets of one shot that get a place, so that a damaged file does not need much memory.
 const MOST_BULLETS: usize = 1000;

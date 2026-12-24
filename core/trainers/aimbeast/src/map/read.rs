@@ -5,18 +5,18 @@ use std::collections::BTreeMap;
 use super::blocked::{self, MOVED, NOWHERE};
 use super::meshes::{is_simplified, parts};
 use super::spawns::{HALF_PLAYER, Room};
-use crate::games::aimbeast::files::{Files, Profile};
-use crate::games::aimbeast::format::{FString, Tag, TagValue, Value};
-use crate::games::aimbeast::schema::MAP;
-use crate::model::Sourced;
-use crate::model::map::{Area, Map, Spawn, SpawnGroup, Zone};
-use crate::model::mesh::Placement;
-use crate::model::profiles::Range;
-use crate::model::solid::{Solid, Surface};
-use crate::model::space::{Point, Rotation};
-use crate::obstacles::Obstacles;
-use crate::report::Report;
-use crate::settings::shorten;
+use crate::files::{Files, Profile};
+use crate::format::{FString, Tag, TagValue, Value};
+use crate::schema::MAP;
+use contracts::model::Sourced;
+use contracts::model::map::{Area, Map, Spawn, SpawnGroup, Zone};
+use contracts::model::profiles::Range;
+use contracts::report::Report;
+use geometry::mesh::Placement;
+use geometry::solid::{Solid, Surface};
+use geometry::space::{Point, Rotation};
+use physics::obstacles::Obstacles;
+use support::settings::shorten;
 
 mod zones;
 
@@ -42,7 +42,7 @@ const LEFT_OUT: [(&str, &str); 2] = [
 ];
 
 /// A map before anything is known about the bots.
-pub(in crate::games::aimbeast) struct ReadMap {
+pub(crate) struct ReadMap {
     /// Where the map comes from.
     source: Sourced<()>,
     /// Everything solid.
@@ -57,7 +57,7 @@ pub(in crate::games::aimbeast) struct ReadMap {
 
 /// What a bot needs to appear.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(in crate::games::aimbeast) struct Need {
+pub(crate) struct Need {
     /// Number of the spawn points that it uses.
     pub group: i32,
     /// How high its target is.
@@ -68,7 +68,7 @@ pub(in crate::games::aimbeast) struct Need {
 
 /// How high the target of a bot is where it appears.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(in crate::games::aimbeast) struct Height {
+pub(crate) struct Height {
     /// Whether it depends on the ground below the spawn point, and not on that
     /// point.
     pub is_from_ground: bool,
@@ -77,7 +77,7 @@ pub(in crate::games::aimbeast) struct Height {
 }
 
 /// Reads a map. One that cannot be read is empty.
-pub(in crate::games::aimbeast) fn read(name: &str, files: &mut Files) -> ReadMap {
+pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
     let profile = files.load(&MAP, &[], name);
     let mut caveats = Vec::new();
     let mut solids = Vec::new();

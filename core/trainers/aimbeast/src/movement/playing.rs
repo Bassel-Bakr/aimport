@@ -5,28 +5,24 @@ use std::collections::BTreeMap;
 use super::Rhythm;
 use super::read::sweep;
 use super::walls::{HEIGHTS, Looking, ranges};
-use crate::contracts::scene::{Scene, Show};
-use crate::contracts::trainer::FindFile;
-use crate::games::aimbeast::files::{Files, Profile};
-use crate::games::aimbeast::presets::BOT_RECORDS;
-use crate::games::aimbeast::schema::BOT;
-use crate::model::Scenario;
-use crate::report::Report;
-use crate::scene::{self};
-use crate::zones::actor::{Height, Looks, Manner};
-use crate::zones::growth::{End, Growth};
-use crate::zones::jet::{Hop, Jet};
+use crate::files::{Files, Profile};
+use crate::presets::BOT_RECORDS;
+use crate::schema::BOT;
+use contracts::model::Scenario;
+use contracts::report::Report;
+use contracts::scene::{Scene, Show};
+use contracts::trainer::FindFile;
+use physics::jet::{Hop, Jet};
+use simulation::scene::{self};
+use simulation::zones::actor::{Height, Looks, Manner};
+use simulation::zones::growth::{End, Growth};
 
 /// How far a bot looks up and down that says nothing about it.
 const USUAL_HEIGHT: f64 = 50.0;
 
 /// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, when their
 /// jetpacks are on, how they keep their distance, and how they change their size.
-pub(in crate::games::aimbeast) async fn play(
-    scenario: &Scenario,
-    find_file: FindFile<'_>,
-    show: Show<'_>,
-) -> Scene {
+pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Show<'_>) -> Scene {
     let mut unused = Report::default();
     let mut files = Files::new(find_file, &mut unused);
     let bots = scenario.bots.value.kinds.iter();

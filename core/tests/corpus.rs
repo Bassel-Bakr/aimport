@@ -2,7 +2,7 @@
 //! computer. The files are only read. Each check passes with a note if its
 //! folders are missing.
 //!
-//! Run with `cargo test --package aimport-core --test corpus -- --ignored --nocapture`.
+//! Run with `cargo test --package aimport-tests --test corpus -- --ignored --nocapture`.
 //!
 //! While working on something, only convert the scenarios that it changes: set `AIMPORT_ONLY` to a text
 //! that their names or contents have, such as `NoAiming=true`, and run `corpora_convert`. Run everything
@@ -15,18 +15,16 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 
-use aimport_core::contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
-use aimport_core::contracts::{Effort, NewScenario};
-use aimport_core::convert::{TRAINERS, convert, find};
-use aimport_core::games::aimbeast::format::{
-    Container, SaveObject, StructArray, Tag, TagValue, Value,
-};
-use aimport_core::games::aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
-use aimport_core::games::kovaaks::format::{Document, Line, Map, Section, decode_text};
-use aimport_core::obstacles::Obstacles;
-use aimport_core::parallel::in_parallel;
-use aimport_core::report::Report;
+use aimbeast::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
+use aimbeast::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
+use contracts::report::Report;
+use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
+use contracts::{Effort, NewScenario};
+use convert::{TRAINERS, convert, find};
+use kovaaks::format::{Document, Line, Map, Section, decode_text};
+use physics::obstacles::Obstacles;
 use replay::known::{TO_AIMBEAST, TO_KOVAAKS};
+use support::parallel::in_parallel;
 
 mod aimbeast_map;
 mod common;
@@ -58,10 +56,10 @@ const AIMBEAST_PAKS: [&str; 2] = [
 ];
 
 /// The tables with what the functions of KovaaKs return.
-const RECORDED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/recorded");
+const RECORDED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/recorded");
 
 /// The tables with what the bytecode of Aimbeast does.
-const RECORDED_AIMBEAST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/recorded/aimbeast");
+const RECORDED_AIMBEAST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/recorded/aimbeast");
 
 /// Aimbeast scenario locations, the same as in `docs/aimbeast-scen-format.md`.
 const AIMBEAST_PATHS: [&str; 2] = [

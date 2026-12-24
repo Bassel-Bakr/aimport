@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / "target" / "package"
 """The folder for the build, so that it does not disturb the usual ones."""
 
-PAGE = ROOT / "cli" / "page"
+PAGE = ROOT / "apps" / "page"
 """The folder of the page."""
 
 PAGE_PARTS = {
@@ -62,7 +62,7 @@ def build():
     flags = [f"--remap-path-prefix={folder}={name}" for folder, name in private_folders().items()]
     flags += ["-Ctarget-feature=+crt-static"]
     environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
-    run("cargo", "build", "-q", "--release", "-p", "aimport-cli", "--target-dir", str(TARGET), env=environment)
+    run("cargo", "build", "-q", "--release", "-p", "aimport-desktop", "--target-dir", str(TARGET), env=environment)
     return (TARGET / "release" / "aimport.exe").read_bytes()
 
 
@@ -93,11 +93,11 @@ def join(texts, used):
 
 def licenses():
     """Returns the text with all licenses."""
-    scripts = max(TARGET.glob("release/build/aimport-cli*/**/out/page/3rdpartylicenses.txt"), key=os.path.getmtime)
+    scripts = max(TARGET.glob("release/build/aimport-desktop*/**/out/page/3rdpartylicenses.txt"), key=os.path.getmtime)
     texts = {LUCIDE: ["Lucide"], scripts.read_text("utf-8"): ["The scripts of the page"]}
     for name, path in PAGE_PARTS.items():
         texts.setdefault(path.read_text("utf-8"), []).append(name)
-    return join(texts, crates("aimport-cli"))
+    return join(texts, crates("aimport-desktop"))
 
 
 def names_user(content):

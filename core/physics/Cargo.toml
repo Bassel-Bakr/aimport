@@ -1,0 +1,18 @@
+[package]
+name = "aimport-physics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "physics"
+doctest = false
+
+[features]
+# What only tests need.
+samples = []
+
+[dependencies]
+aimport-contracts.workspace = true
+aimport-geometry.workspace = true
+aimport-support.workspace = true

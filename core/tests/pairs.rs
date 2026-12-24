@@ -4,12 +4,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aimport_core::contracts::trainer::{Trainer, extensions, find_nothing};
-use aimport_core::contracts::{Effort, NewScenario};
-use aimport_core::convert::{TRAINERS, find};
-use aimport_core::model::profiles::Range;
-use aimport_core::model::{Bots, Points, Scenario, Sourced};
-use aimport_core::report::Report;
+use contracts::model::profiles::Range;
+use contracts::model::{Bots, Points, Scenario, Sourced};
+use contracts::report::Report;
+use contracts::trainer::{Trainer, extensions, find_nothing};
+use contracts::{Effort, NewScenario};
+use convert::{TRAINERS, find};
 
 mod common;
 
@@ -254,7 +254,7 @@ fn files(path: &Path) -> Vec<PathBuf> {
 /// game. Each game has a folder with its name.
 #[test]
 fn games_do_not_know_each_other() {
-    let games = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/games");
+    let games = Path::new(env!("CARGO_MANIFEST_DIR")).join("../trainers");
     for game in TRAINERS {
         let folder = games.join(game.name().to_lowercase());
         for path in files(&folder) {

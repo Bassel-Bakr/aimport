@@ -5,14 +5,13 @@ mod app;
 mod convert;
 mod convert_all;
 mod game_file;
-mod library;
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aimport_core::contracts::Effort;
 use clap::{Parser, Subcommand};
+use contracts::Effort;
 use convert_all::{Request, convert_all};
 use game_file::GameFile;
 

@@ -11,14 +11,14 @@
 use super::blocks::{Block, Kind};
 use super::spawns::HALF_PLAYER;
 use super::{PADS, PORTALS, field, structs, transform};
-use crate::games::aimbeast::characters::PLAYER_RADIUS;
-use crate::games::aimbeast::format::{Tag, TagValue};
-use crate::games::aimbeast::parts::NamedValue;
-use crate::games::aimbeast::tracks::TrackPad;
-use crate::model::map::{Effect, Map, Passage, Zone, reach};
-use crate::model::profiles::Character;
-use crate::model::space::Point;
-use crate::zones::{Fate, Thrown};
+use crate::characters::PLAYER_RADIUS;
+use crate::format::{Tag, TagValue};
+use crate::parts::NamedValue;
+use crate::tracks::TrackPad;
+use contracts::model::map::{Effect, Map, Passage, Zone, reach};
+use contracts::model::profiles::Character;
+use geometry::space::Point;
+use simulation::zones::{Fate, Thrown};
 
 /// The box of a launch pad that characters touch.
 pub(super) const PAD: Kind = Kind::new("LaunchPad", [-48.0, -48.0, 3.4], [48.0, 48.0, 16.6]);
@@ -528,9 +528,9 @@ fn tags<const N: usize>(names: [&'static str; N], values: [TagValue; N]) -> Vec<
 
 /// Lists of things for tests.
 #[cfg(test)]
-pub(in crate::games::aimbeast) mod samples {
+pub(crate) mod samples {
     use super::*;
-    use crate::model::space::Rotation;
+    use geometry::space::Rotation;
 
     /// Returns a list with one launch pad that has this speed and direction.
     pub fn pads(rotation: Rotation, speed: f64, directions: [f64; 3]) -> NamedValue {

@@ -10,11 +10,11 @@ use super::kinds::{CHARACTER, WEAPON, pairs};
 use super::map::Layout;
 use super::profiles::{Profiles, forget_steps, split_names};
 use super::{INFINITE_TIME, OUT_OF_REACH, backfire, glides, paths, reactions, tilts};
-use crate::model::profiles::Range;
-use crate::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced, Strafes, Tier};
-use crate::report::Report;
-use crate::settings::{Group, MissingKey, Numbers, Settings, parse_number};
-use crate::tables::{self, Table};
+use contracts::model::profiles::Range;
+use contracts::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced, Strafes, Tier};
+use contracts::report::Report;
+use support::settings::{Group, MissingKey, Numbers, Settings, parse_number};
+use support::tables::{self, Table};
 
 /// Lowest value of settings that must be more than 0.
 const POSITIVE: f64 = f32::MIN_POSITIVE as f64;

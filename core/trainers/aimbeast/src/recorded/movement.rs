@@ -1,7 +1,10 @@
 //! Compares how bots walk, fly, jump and react.
 
+use super::Records;
 use super::*;
-use crate::model::profiles::{Change, First, Flight, Half, Held, Jumps, Pattern, Slowdown, Swing};
+use contracts::model::profiles::{
+    Change, First, Flight, Half, Held, Jumps, Pattern, Slowdown, Swing,
+};
 
 /// How far ahead or to a side of itself a bot chooses its next place.
 const AHEAD: f64 = 125.0;

@@ -2,7 +2,7 @@
 //! and C-067).
 
 use super::read::{Event, take};
-use crate::model::profiles::Movement;
+use contracts::model::profiles::Movement;
 
 /// What gives a bot another speed for good.
 const SPEED: &str = "SPEED UP/DOWN";

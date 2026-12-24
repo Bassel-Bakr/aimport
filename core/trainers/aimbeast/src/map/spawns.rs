@@ -8,15 +8,15 @@ use std::collections::BTreeSet;
 
 use super::blocks::{Block, INVISIBLE, build, cut};
 use super::box_solid;
-use crate::games::aimbeast::characters::{self, PLAYER_RADIUS};
-use crate::model::BotKind;
-use crate::model::map::{Area, Effect, Map, Spawn};
-use crate::model::profiles::{ClearView, Hitbox, Player, Range};
-use crate::model::solid::{Solid, Surface};
-use crate::model::space::{Point, bounds};
-use crate::obstacles::Obstacles;
-use crate::walking::{Body, Walls};
-use crate::zones::Fate;
+use crate::characters::{self, PLAYER_RADIUS};
+use contracts::model::BotKind;
+use contracts::model::map::{Area, Effect, Map, Spawn};
+use contracts::model::profiles::{ClearView, Hitbox, Player, Range};
+use geometry::solid::{Solid, Surface};
+use geometry::space::{Point, bounds};
+use physics::obstacles::Obstacles;
+use physics::walking::{Body, Walls};
+use simulation::zones::Fate;
 
 /// Reason for a player who bounces off walls between zones.
 const SLOWED: &str =
@@ -26,10 +26,10 @@ const SLOWED: &str =
 const ASIDE_OF_WALLS: &str = "the player starts beside a wall that the smaller body was in, because every player is 52 cm wide";
 
 /// Half the height of the player in centimetres.
-pub(in crate::games::aimbeast) const HALF_PLAYER: f64 = 85.0;
+pub(crate) const HALF_PLAYER: f64 = 85.0;
 
 /// How far the player's eyes are above the middle of the body.
-pub(in crate::games::aimbeast) const EYE_HEIGHT: f64 = 75.0;
+pub(crate) const EYE_HEIGHT: f64 = 75.0;
 
 /// Gap in centimetres between a character and what is above or below.
 const GAP: f64 = 2.0;
@@ -155,7 +155,7 @@ impl Points {
 
 /// The free heights around a character.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(in crate::games::aimbeast) struct Room {
+pub(crate) struct Room {
     /// Top of what is below.
     pub ground: Option<f64>,
     /// Bottom of what is above.
@@ -591,7 +591,7 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
 
 /// Returns half the height of the body that moves for a bot with this target. Such
 /// a body is a capsule, which is at least as high as it is wide.
-pub(in crate::games::aimbeast) fn half_body(target: &Hitbox) -> f64 {
+pub(crate) fn half_body(target: &Hitbox) -> f64 {
     target.radius.max(target.height / 2.0)
 }
 
@@ -786,10 +786,10 @@ fn raise(spawn: &mut Spawn, crowd: &Crowd, obstacles: &Obstacles, reasons: &mut 
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::model::Sourced;
-    use crate::model::map::{SpawnGroup, Zone};
-    use crate::model::profiles::{Bot, Character, Head, Hitbox, Movement, Shape};
-    use crate::model::space::Rotation;
+    use contracts::model::Sourced;
+    use contracts::model::map::{SpawnGroup, Zone};
+    use contracts::model::profiles::{Bot, Character, Head, Hitbox, Movement, Shape};
+    use geometry::space::Rotation;
 
     /// Builds a character that cannot walk and falls, unless its gravity is 0.
     pub fn character(height: f64, gravity: f64) -> Character {

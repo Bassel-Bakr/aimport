@@ -2,9 +2,9 @@
 //! health that it has left (docs/porting-followup.md, C-069).
 
 use super::read::Event;
-use crate::games::aimbeast::files::Profile;
-use crate::model::{Points, Sourced};
-use crate::report::Report;
+use crate::files::Profile;
+use contracts::model::{Points, Sourced};
+use contracts::report::Report;
 
 /// Names of the event that gives points when a bot appears.
 const BONUS: [&str; 2] = ["ON SPAWN", "POINTS BONUS"];
@@ -54,7 +54,7 @@ pub(super) fn read(events: &mut Vec<Event>, bot: &Profile) -> Option<Sourced<f64
 
 /// Gives a scenario the points for the health of its bots, if all bots with points have the same and a
 /// hit kills each of them. If not, the report has them.
-pub(in crate::games::aimbeast) fn apply(
+pub(crate) fn apply(
     all: Vec<Option<Sourced<f64>>>,
     kills_at_once: bool,
     points: &mut Points,

@@ -1,8 +1,8 @@
 //! The files that somebody has opened.
 
-use aimport_core::contracts::trainer::{FileName, FindFile, Trainer, extensions};
-use aimport_core::convert::{TRAINERS, find};
-use aimport_core::desk::{FindInstalled, Old};
+use contracts::trainer::{FileName, FindFile, Trainer, extensions};
+use convert::{TRAINERS, find};
+use desk::{FindInstalled, Old};
 use serde::Serialize;
 
 /// A file that somebody has opened.
@@ -112,35 +112,5 @@ fn split(name: &str) -> (&str, &str) {
     name.rsplit_once('.').unwrap_or((name, ""))
 }
 
-/// Tests for the opened files.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The end of each scenario of KovaaKs.
-    const MAP: &str = "\n[Map Data]\n{\"version\":\"1.0.0\",\"objects\":[]}";
-
-    /// Files with the same name take the place of older ones, and only scenarios are in the list.
-    #[test]
-    fn files_are_opened() {
-        let mut shelf = Shelf::default();
-        for (name, text) in [
-            ("b.sce", "Name=1"),
-            ("A.sce", "Name=2"),
-            ("B.SCE", "Name=3"),
-        ] {
-            let text = format!("{text}{MAP}");
-            shelf.open(name, text.as_bytes()).expect("it is valid");
-        }
-        let lines = shelf.lines();
-        let lines: Vec<_> = lines.iter().map(|it| (it.id, it.name.as_str())).collect();
-        assert_eq!(lines, [(1, "A"), (0, "B")]);
-        let name = FileName::new("b", "sce").expect("it is valid");
-        let expected = format!("Name=3{MAP}").into_bytes();
-        assert_eq!(shelf.find(&name), Some(expected));
-        for (name, text) in [("a.txt", "Name=1"), ("a.scen", "Name=1"), ("a", "")] {
-            assert!(shelf.open(name, text.as_bytes()).is_err(), "{name}");
-        }
-        assert!(shelf.old(Some(2.0), &|_| None, &|_, _| None).is_err());
-    }
-}
+mod tests;

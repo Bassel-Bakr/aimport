@@ -9,9 +9,9 @@ use super::abilities::{Timing, Tries};
 use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::DASH;
-use crate::games::kovaaks::profiles::SHORTEST_TRY;
-use crate::model::profiles::{Bot, Dash, Heading, Pattern};
-use crate::report::Report;
+use crate::profiles::SHORTEST_TRY;
+use contracts::model::profiles::{Bot, Dash, Heading, Pattern};
+use contracts::report::Report;
 
 /// Reason for random times between two dashes.
 const SPREAD: &str = "the times between its dashes are random in another way, with the same mean";

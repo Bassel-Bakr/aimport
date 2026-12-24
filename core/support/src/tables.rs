@@ -6,9 +6,9 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 /// A table that is read when it is first needed.
-pub(crate) type Table<T> = LazyLock<T>;
+pub type Table<T> = LazyLock<T>;
 
 /// Reads the content of a table.
-pub(crate) fn read<T: Deserialize<'static>>(content: &'static str) -> T {
+pub fn read<T: Deserialize<'static>>(content: &'static str) -> T {
     serde_json::from_str(content).expect("the tables of the program are valid")
 }

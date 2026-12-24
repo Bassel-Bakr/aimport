@@ -1,11 +1,11 @@
 //! Changes the blocks of a Reflex map, whose axes are to the right, up and forward.
 
 use super::{Piece, Shown};
-use crate::draft::Body;
-use crate::games::kovaaks::map::reflex::{Block, Brush, Entity, is_start, point};
-use crate::model::mesh::Placement;
-use crate::model::solid::Surface;
-use crate::model::space::{Point, Rotation};
+use crate::map::reflex::{Block, Brush, Entity, is_start, point};
+use geometry::mesh::Placement;
+use geometry::solid::Surface;
+use geometry::space::{Point, Rotation};
+use support::draft::Body;
 
 /// The corners of a box as most maps have them, to the right, up and forward.
 const CORNERS: [[u8; 3]; 8] = [

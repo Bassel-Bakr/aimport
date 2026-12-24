@@ -9,20 +9,20 @@
 
 use super::knockback;
 use super::tuning::{Settings, Wanted};
-use crate::contracts::Effort;
-use crate::contracts::trainer::Search;
-use crate::games::aimbeast::map::{Room, half_body};
-use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_lift};
-use crate::games::aimbeast::parts::{NamedValue, number};
-use crate::heights::pushed::{Lift, Pushed, Zone};
-use crate::model::map::Map;
-use crate::model::profiles::{Bot, Movement, Push, Range};
-use crate::model::space::Point;
-use crate::model::{BotKind, Scenario};
-use crate::obstacles::Obstacles;
-use crate::pushing::Pushers;
-use crate::walls::Room as Surroundings;
-use crate::zones::Fate;
+use crate::map::{Room, half_body};
+use crate::movement::{GRAVITY, Rhythm, used_lift};
+use crate::parts::{NamedValue, number};
+use contracts::Effort;
+use contracts::model::map::Map;
+use contracts::model::profiles::{Bot, Movement, Push, Range};
+use contracts::model::{BotKind, Scenario};
+use contracts::trainer::Search;
+use geometry::space::Point;
+use physics::heights::pushed::{Lift, Pushed, Zone};
+use physics::obstacles::Obstacles;
+use physics::pushing::Pushers;
+use physics::walls::Room as Surroundings;
+use simulation::zones::Fate;
 
 /// Reason for a bot whose pushes keep others at their height, if nothing replaces them.
 const NO_PUSHES: &str =
@@ -102,42 +102,6 @@ impl Replacement {
 /// as with the pushes. In simulations, going all the way is worse, and so is half of it
 /// (docs/porting-followup.md, C-010).
 const CORRECTION: f64 = 0.75;
-
-impl Zone {
-    /// Joins zones into the highest one of them, in which the pushes do the work of all.
-    fn join(zones: &[Self]) -> Self {
-        let height = zones.iter().map(|zone| zone.height).fold(0.0, f64::max);
-        let parts = zones
-            .iter()
-            .map(|zone| zone.height / height * zone.acceleration);
-        Self {
-            height,
-            acceleration: parts.fold(0.0, |sum, part| sum + part),
-        }
-    }
-
-    /// Returns the zones with what is left of their pushes if one that fills a whole room works
-    /// against the other.
-    fn left([below, above]: [Self; 2], room: f64) -> [Self; 2] {
-        [(below, above), (above, below)].map(|(own, other)| {
-            let against = if other.height < room {
-                0.0
-            } else {
-                other.acceleration
-            };
-            Self {
-                acceleration: (own.acceleration - against).max(0.0),
-                ..own
-            }
-        })
-    }
-
-    /// Returns the geometric middle between the zone and the one in which a jetpack does as much
-    /// work as the pushes, but no more than the zone.
-    fn middle(self, thrust: f64) -> f64 {
-        self.height * (self.acceleration / thrust).sqrt().min(1.0)
-    }
-}
 
 /// What moves a bot up and down between a floor and a ceiling, if its jetpack is strong enough to
 /// lift it. Jumps are like one with endless strength that is on for no time.
@@ -470,36 +434,5 @@ fn movement(kind: &BotKind) -> Option<&Movement> {
     bot.map(|bot| &bot.value.character.movement)
 }
 
-/// Tests for what the bots of a scenario need from its map.
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::{Bots, Sourced};
-    use crate::samples::{map, runner};
-
-    /// The walls of the map are there for a walking bot that they throw back in its jumps.
-    #[test]
-    fn walls_are_there_for_bots_that_bounce() {
-        for bounces in [false, true] {
-            let mut bot = runner();
-            bot.character.movement.bounces = bounces;
-            let kind = BotKind {
-                name: "Bot".to_owned(),
-                weight: 1.0,
-                profile: Some(Sourced::unsourced(bot)),
-            };
-            let model = Scenario {
-                geometry: Some(Sourced::unsourced(map(&[]))),
-                bots: Sourced::unsourced(Bots {
-                    count: 1,
-                    kinds: vec![kind],
-                    ..Bots::default()
-                }),
-                ..Scenario::default()
-            };
-            let pushes = Pushes::new(&model, Effort::Usual);
-            let is_empty = pushes.obstacles.column(0.0, 0.0).is_empty();
-            assert_eq!(is_empty, !bounces);
-        }
-    }
-}
+mod tests;

@@ -5,14 +5,14 @@ use super::map_data::{Body, Frame};
 use super::sections::{Pair, Sections, show};
 use super::templates::{AIM, BOT, CHARACTER};
 use super::{abilities, crouching, format_number, misses, movement, weapons};
-use crate::model::aiming::Aiming;
-use crate::model::map::Path;
-use crate::model::profiles::{
+use contracts::model::aiming::Aiming;
+use contracts::model::map::Path;
+use contracts::model::profiles::{
     Bot, Character, Directions, Hitbox, Movement, Pattern, Player, Range, Shape, Spread, Weapon,
     weighted_mean,
 };
-use crate::model::{BotKind, HitDamage, Scenario, Sourced};
-use crate::report::Report;
+use contracts::model::{BotKind, HitDamage, Scenario, Sourced};
+use contracts::report::Report;
 
 /// Name of the profile for how bots aim, which all bots share.
 const AIMING: &str = "Default";

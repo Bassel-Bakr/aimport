@@ -109,7 +109,7 @@ a list of their sections on the left. "Back" above it, "Help" and the Esc key go
 
 ## How it is built
 
-The page is an Angular project in `cli/page`. `cargo build` builds it with Bun (`cli/build.rs`) and puts the result into
+The page is an Angular project in `apps/page`. `cargo build` builds it with Bun (`apps/desktop/build.rs`) and puts the result into
 the program, so the program needs neither Bun nor the internet. Building it needs Bun 1.5 and Node, and the internet
 once for the packages.
 
@@ -129,7 +129,7 @@ once for the packages.
   controls, the three pages of the panel on the right, the help, the editor, and its groups, lists and settings, which
   repeat.
 
-| Command in `cli/page` | What it does |
+| Command in `apps/page` | What it does |
 |---|---|
 | `bun run build` | builds the page, which also checks the templates |
 | `bun check` | checks the types |

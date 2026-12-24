@@ -1,8 +1,8 @@
 //! Takes points from the player when a bot dies by itself at the end of its life.
 
 use super::events::NewEvent;
-use crate::games::aimbeast::bots::FRAME;
-use crate::model::profiles::{Character, Range};
+use crate::bots::FRAME;
+use contracts::model::profiles::{Character, Range};
 
 /// Names of the event that takes points away after a time.
 const LATE: [&str; 2] = ["TIMER", "POINTS PENALTY"];

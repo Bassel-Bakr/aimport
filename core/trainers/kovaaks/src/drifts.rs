@@ -3,9 +3,9 @@
 //! does the next one, as soon as the ability is ready again. That one kills it.
 
 use super::dashes::{heading, hurts, is_along, is_used};
-use crate::model::Sourced;
-use crate::model::profiles::{Bot, Dash, Range};
-use crate::settings::Settings;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Bot, Dash, Range};
+use support::settings::Settings;
 
 /// Health of a character that nothing has hurt, in percent.
 const UNHURT: f64 = 100.0;

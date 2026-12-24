@@ -5,10 +5,10 @@
 //! an interval of 0, the bot only leaps once, right after it appears.
 
 use super::blinks::{Ways, way_records};
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::movement::GRAVITY;
-use crate::games::aimbeast::parts::{NamedValue, number};
-use crate::model::profiles::{Along, Boost, Bot, Character, Heading, Movement, Pattern, Range};
+use crate::format::Value;
+use crate::movement::GRAVITY;
+use crate::parts::{NamedValue, number};
+use contracts::model::profiles::{Along, Boost, Bot, Character, Heading, Movement, Pattern, Range};
 
 /// Time in seconds from the jump at the start of a leap until it sets the speed.
 const DELAY: f64 = 0.2;

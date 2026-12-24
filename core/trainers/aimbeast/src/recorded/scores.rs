@@ -1,10 +1,12 @@
 //! Compares points and scores.
 
+use super::Records;
 use super::*;
-use crate::contracts::Effort;
-use crate::contracts::trainer::Trainer;
-use crate::games::aimbeast::{Aimbeast, schema::SCENARIO};
-use crate::model::Multipliers;
+use crate::Aimbeast;
+use crate::schema::SCENARIO;
+use contracts::Effort;
+use contracts::model::Multipliers;
+use contracts::trainer::Trainer;
 
 /// Points of a run in the table about scores.
 const POINTS: f64 = 1000.0;

@@ -12,12 +12,12 @@ use super::map::MARKER;
 use super::map::blocked::Rule;
 use super::movement::apply_fading_points;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, hops, map};
-use crate::contracts::trainer::FindFile;
-use crate::model::profiles::{Player, Range};
-use crate::model::{BotKind, Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
-use crate::report::Report;
-use crate::settings::{Group, MissingKey, Numbers, Settings, parse_number};
-use crate::tables::{self, Table};
+use contracts::model::profiles::{Player, Range};
+use contracts::model::{BotKind, Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
+use contracts::report::Report;
+use contracts::trainer::FindFile;
+use support::settings::{Group, MissingKey, Numbers, Settings, parse_number};
+use support::tables::{self, Table};
 
 /// Records that must be numbers, with the lowest usable value of each.
 const NUMBERS: [(&str, f64); 10] = [

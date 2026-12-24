@@ -1,5 +1,5 @@
 [package]
-name = "aimport-cli"
+name = "aimport-desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,15 @@ name = "aimport"
 path = "src/main.rs"
 
 [dependencies]
-aimport-core = { path = "../core" }
-clap = { version = "4", features = ["derive"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+aimport-contracts.workspace = true
+aimport-convert.workspace = true
+aimport-desk.workspace = true
+aimport-platform.workspace = true
+aimport-simulation.workspace = true
+aimport-support.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+aimport-aimbeast.workspace = true

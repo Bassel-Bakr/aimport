@@ -9,9 +9,9 @@
 
 use super::events::NewEvent;
 use super::read::{Event, take};
-use crate::games::aimbeast::bots::Shots;
-use crate::model::Sourced;
-use crate::model::profiles::{Bot, Change, Pattern, Range, Reaction, Swing, weighted_mean};
+use crate::bots::Shots;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Bot, Change, Pattern, Range, Reaction, Swing, weighted_mean};
 
 /// Name of what starts an event at each hit.
 const ON_HIT: &str = "ON HIT";

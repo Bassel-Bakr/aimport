@@ -14,12 +14,12 @@ use super::kinds::DODGE;
 use super::map::Path;
 use super::profiles::Profiles;
 use super::steering::{FULL, Facing, Steering, round_length};
-use crate::model::map::{Map, Path as Route};
-use crate::model::profiles::{
+use contracts::model::map::{Map, Path as Route};
+use contracts::model::profiles::{
     Bot, Directions, First, Flight, Half, Movement, Pattern, Range, Start, Swing,
 };
-use crate::model::space::Point;
-use crate::model::{Scenario, Sourced};
+use contracts::model::{Scenario, Sourced};
+use geometry::space::Point;
 
 /// Shortest part of a way in centimetres that counts as a movement in that direction.
 const SHORTEST: f64 = 1.0;

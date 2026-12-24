@@ -1,0 +1,181 @@
+//! Tests for distances.
+
+use super::pauses;
+use super::{LAST, LAST_RUNS, Plan, Target};
+use contracts::Effort;
+use contracts::model::profiles::{Range, Swing};
+use physics::distances::crossing::{Crossing, Sweep};
+use physics::distances::{Body, Course, Keeper, Rule, Way};
+use physics::heights::dice::Dice;
+use support::recorded::{Finding, Table};
+
+/// Seconds between two looks at the distance in the recorded table.
+const STEP: f64 = 0.01;
+
+/// How much later a change can be in the table, because nothing looks at the distance at once.
+const LATE: f64 = 0.065;
+
+/// Returns a time or a distance that is always the same.
+fn always(value: f64) -> Range {
+    Range::new(value, value)
+}
+
+/// Returns the numbers and what belongs to them in a cell such as `0:750 6:760`.
+fn pairs(cell: &str) -> Vec<(f64, &str)> {
+    let pairs = cell.split(' ').filter_map(|pair| pair.split_once(':'));
+    let pairs = pairs.map(|(time, rest)| (time.parse().expect("it is a time"), rest));
+    pairs.collect()
+}
+
+/// Returns the distance at a time, if it changes evenly between some others.
+fn distance_at(now: f64, path: &[(f64, f64)]) -> f64 {
+    let part = path.windows(2).find(|pair| now <= pair[1].0);
+    let [(start, from), (end, to)] = part.map_or([path[0]; 2], |pair| [pair[0], pair[1]]);
+    from + (to - from) * ((now - start) / (end - start).max(STEP))
+}
+
+/// A bot takes the same ways at the same times, also while its distance changes.
+#[test]
+fn bots_cross_their_distance_like_in_the_game() {
+    Table::read("aimbeast/kept_distances").check(&[], 0, |row| {
+        let path = pairs(row.text("distances"));
+        let path = path
+            .iter()
+            .map(|(time, distance)| (*time, distance.parse().expect("it is a distance")));
+        let path: Vec<_> = path.collect();
+        let is_paused = row.text("time of each pause") != "-";
+        let sweep = Sweep {
+            ends: Range::new(
+                row.number("DistanceFromPlayerMin"),
+                row.number("DistanceFromPlayerMax"),
+            ),
+            chance: f64::from(u8::from(is_paused)),
+            pause: always(if is_paused {
+                row.number("time of each pause")
+            } else {
+                0.0
+            }),
+        };
+        let swing = Swing {
+            there: always(0.6),
+            back: always(0.8),
+            pause: always(0.0),
+        };
+        let mut recorded = pairs(row.text("changes of its way"));
+        let mut bot = Crossing::new(sweep, swing, Dice(1));
+        (bot.way, bot.until) = (
+            Way::Back,
+            if recorded.get(1).is_some_and(|it| it.0 < 0.02) {
+                0.0
+            } else {
+                0.8
+            },
+        );
+        let mut found = vec![(0.0, "Back")];
+        for step in 1..600 {
+            let now = f64::from(step) * STEP;
+            let name = match bot.way(0, now, distance_at(now, &path)) {
+                Way::Ahead => "Forward",
+                Way::Level => "None",
+                Way::Back => "Back",
+            };
+            if found.last().is_some_and(|(_, last)| *last != name) {
+                found.push((now, name));
+            }
+        }
+        let is_same = found.len() == recorded.len();
+        let pairs = found.iter().zip(recorded.drain(..));
+        let mut pairs =
+            pairs.map(|(one, other)| one.1 == other.1 && (one.0 - other.0).abs() < LATE);
+        if is_same && pairs.all(|is_same| is_same) {
+            Finding::Same
+        } else {
+            Finding::Different(format!("{found:?}"))
+        }
+    });
+}
+
+/// Returns a bot that moves ahead and back for some time, from farther away than its distance.
+fn target(time: f64, effort: Effort) -> Target {
+    let time = Range::new(0.5 * time, 1.5 * time);
+    let swing = Swing {
+        there: time,
+        back: time,
+        pause: always(0.0),
+    };
+    let body = Body {
+        acceleration: 8000.0,
+        friction: 8.0,
+        braking: 16.0,
+        deceleration: 2048.0,
+        speeds: [900.0; 3],
+        parts: [1.0; 2],
+    };
+    Target {
+        keeper: Keeper {
+            body,
+            distance: Range::new(1000.0, 1900.0),
+            swing,
+            sideways: Some(swing),
+        },
+        start: Some(always(2100.0)),
+        speed: 900.0,
+        formula: Sweep {
+            ends: Range::new(1000.0, 1900.0),
+            chance: 0.0,
+            pause: always(0.0),
+        },
+        plan: Plan::new(effort).expect("the effort allows a search"),
+    }
+}
+
+/// Returns how far a bot is from that in the source with the settings that a search finds, and with
+/// those of the formula, in runs that the search has not seen.
+fn gaps(target: &Target) -> [f64; 2] {
+    let found = target.tune().expect("the formula is not the best");
+    let runs = LAST + LAST_RUNS..LAST + 2 * LAST_RUNS;
+    let course = Course::new(&target.keeper, target.start, runs);
+    let course = course.expect("the bot turns around");
+    [found, target.formula].map(|settings| target.gap(&course, &settings))
+}
+
+/// Bots that often turn around before they reach an end of their distance, or rest there, move much
+/// more like in the source with the settings that are found.
+#[test]
+fn searches_find_better_distances() {
+    for time in [0.4, 3.0] {
+        let [found, formula] = gaps(&target(time, Effort::Usual));
+        assert!(found < 0.6 * formula, "{time}: {found} {formula}");
+    }
+}
+
+/// The result of a search is always the same, and a longer one is at least about as good.
+#[test]
+#[ignore = "takes long without optimizations"]
+fn longer_searches_are_as_good() {
+    for time in [0.4, 1.0, 3.0] {
+        let targets = [Effort::Usual, Effort::Thorough].map(|effort| target(time, effort));
+        for target in &targets {
+            assert_eq!(target.tune(), target.tune());
+        }
+        let [[usual, _], [thorough, _]] = targets.each_ref().map(gaps);
+        assert!(thorough < 1.1 * usual, "{time}: {thorough} {usual}");
+    }
+}
+
+/// A bot without pauses gets no records for them.
+#[test]
+fn pauses_are_only_written_if_there_are_some() {
+    let mut settings = target(1.0, Effort::Usual).formula;
+    assert!(pauses(&settings).is_empty());
+    settings.pause = Range::new(0.0, 0.5);
+    assert!(pauses(&settings).is_empty());
+    settings.chance = 0.25;
+    let names = pauses(&settings).into_iter().map(|(name, _)| name);
+    let expected = [
+        "FB Swap Pause Chance",
+        "FB Swap Pause Time",
+        "FB Swap Pause Time Max",
+    ];
+    assert_eq!(names.collect::<Vec<_>>(), expected);
+}

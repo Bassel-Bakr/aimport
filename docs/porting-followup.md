@@ -1037,7 +1037,7 @@ trims a name.
 player fell by 164 to 166 cm (170 to 172 expected) in 1 WALL 6 TARGETS and GRIDSHOT 3X3, and targets without
 gravity were above their points by their height.
 
-**Conversion.** `core/src/games/kovaaks/rise.rs` holds this rule. Reading adds the height, and writing
+**Conversion.** `core/trainers/kovaaks/src/rise.rs` holds this rule. Reading adds the height, and writing
 sets both offsets to minus the height, so that the point is the middle of the body as in Aimbeast.
 Before, all 46 Aimbeast scenarios started 170 cm too high in KovaaKs, for good without gravity (143
 LINEAR CLICK), and bots from KovaaKs were too low in Aimbeast. Where KovaaKs puts a body that appears in
@@ -1842,7 +1842,7 @@ never rests. A pause by `FB Swap Pause Chance` comes before each turn, also befo
 converter.
 
 **What the converter does.** Other ends and pauses let the bot move about like in the source. It plays both games
-(`core/src/distances.rs`, 60 frames per second, with the acceleration and friction of the engine), and
+(`core/physics/src/distances.rs`, 60 frames per second, with the acceleration and friction of the engine), and
 searches for five numbers: both ends, the chance of a pause, and its shortest and longest time. Each search
 begins with 24 sets that are good for many bots (`movement/distances.json`). With `--thorough` it is larger.
 The result is compared with the old formula in runs that the search has not seen, and the better one is
@@ -1910,7 +1910,7 @@ bot reads them. A bot with ranges of 0 still keeps its distance to the player. T
 cases, and a test compares them with the rule of the converter.
 
 **What the converter does.** Ahead and back, the ranges are 0, because KovaaKs never turns there. For the sides, it
-plays both games in the room of the bot (`core/src/walls.rs`), and tries three ranges: half of the radius, which
+plays both games in the room of the bot (`core/physics/src/walls.rs`), and tries three ranges: half of the radius, which
 is where a round body touches a wall that it meets at an angle, 0, and 60 cm, which is what each bot had
 before. Each is tried with the own times of the bot, and with the times that it really has in KovaaKs, with every
 turn at a wall or while it was slow. Other times have to be better by 2 percent, so that chance does not decide.
@@ -3395,7 +3395,7 @@ A simulation of its strafes over the stairs came down the front in 8 of 32 runs 
 
 ## C-072: Check of how bots move
 
-**What it does.** `cargo test --release -p aimport-core --lib -- --ignored bots_move_the_same --nocapture` plays the bots of all
+**What it does.** `cargo test --release -p aimport-tests --test movement -- --ignored bots_move_the_same --nocapture` plays the bots of all
 installed KovaaKs scenarios and of their conversions, which it reads back, 24 times for 15 s with the engine for zones
 (C-041). It prints a line for each bot: its speed, how often it falls more than 1 m, and how far its places are
 apart from those of the conversion. Next to that is how far two sets of runs of the same bot are apart, which is chance.
@@ -3773,7 +3773,7 @@ Tracking" and "TSK - Wavy Tracking Small".
   "Skisphere" circles in one direction for good, because it reaches each end of the bowl with the same speed along the
   wall. With 60 cm, it does not.
 
-**Conversion** (`core/src/judge.rs`). The four best choices of the simulation are played again by the code that plays
+**Conversion** (`core/simulation/src/judge.rs`). The four best choices of the simulation are played again by the code that plays
 bots in the app (`docs/app.md`), with all floors, ledges, slopes and first directions of the map: 8 runs of 24 s, with other
 seeds than those of the app. Three numbers count, all as the player sees them: turns to the side per second, the spread of
 the angle to the side, and its mean speed. The gap to the original is the sum of the differences of their logarithms. Other
@@ -3784,7 +3784,7 @@ became better and 33 worse. With the 0.2, it was 16 and 11.
 **The distance to the player (2026-12-23).** The judge and the app played new bots with the rule of KovaaKs for distances
 (C-038), not with the one of Aimbeast. This mattered most for fast bots with little control in the air: a target of VT
 Popcorn Advanced S5 Speed seemed to come 7 m closer to the player than in the original, and it is 4 m. Now both use the rule of
-Aimbeast that is compared with its code (`core/src/distances/crossing.rs`), and the judge knows the ends and pauses that the new
+Aimbeast that is compared with its code (`core/physics/src/distances/crossing.rs`), and the judge knows the ends and pauses that the new
 bot gets. The gap of the 40 bots of VT Popcorn is 0.138 in 24 runs. It was 0.146 with the judge before, and 0.141 before
 C-045 judged pushed bots, so nothing is left of what looked like a side effect of that. By chance it is 0.038.
 
@@ -3796,7 +3796,7 @@ before, 0.340 now, 0.336 with more runs).
 
 **Heights count too (2026-12-24).** Until then, the judge and the app measured the distance to the player along the floor.
 Both games measure it with the heights (C-038). That matters for bots that jump or fly near the player, and changes 148 of
-about 13,900 new files, such as those of Popcorn and Air Angelic. The search before the judge (`core/src/distances.rs`) still
+about 13,900 new files, such as those of Popcorn and Air Angelic. The search before the judge (`core/physics/src/distances.rs`) still
 measures along the floor.
 
 **Counts.** All six are close to their originals again, as the app plays them. Of 362 installed scenarios that change with this

@@ -12,11 +12,11 @@
 use super::events::NewEvent;
 use super::read::Event;
 use super::waiting;
-use crate::games::aimbeast::bots::is_capsule;
-use crate::games::aimbeast::files::Profile;
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::{NamedValue, number};
-use crate::model::profiles::{Bot, Crouching, Held, Hitbox, Pattern, Range};
+use crate::bots::is_capsule;
+use crate::files::Profile;
+use crate::format::Value;
+use crate::parts::{NamedValue, number};
+use contracts::model::profiles::{Bot, Crouching, Held, Hitbox, Pattern, Range};
 
 /// Shortest interval in seconds of a new bot. Its timer is about as short if the interval allows
 /// that, and at least 0.03 s.

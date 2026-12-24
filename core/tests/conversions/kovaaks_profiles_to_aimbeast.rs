@@ -2,15 +2,15 @@
 //! to Aimbeast, one rule at a time.
 
 use super::*;
-use crate::contracts::Effort;
-use crate::contracts::trainer::{FileName, Trainer, find_nothing};
-use crate::games::aimbeast::Aimbeast;
-use crate::games::aimbeast::format::{Container, SaveObject, Value};
-use crate::games::aimbeast::schema::CLASSES;
-use crate::games::kovaaks::Kovaaks;
-use crate::model::Scenario;
-use crate::model::profiles::{Change, Held, Range};
-use crate::obstacles::Obstacles;
+use aimbeast::Aimbeast;
+use aimbeast::format::{Container, SaveObject, Value};
+use aimbeast::schema::CLASSES;
+use contracts::Effort;
+use contracts::model::Scenario;
+use contracts::model::profiles::{Change, Held, Range};
+use contracts::trainer::{FileName, Trainer, find_nothing};
+use kovaaks::Kovaaks;
+use physics::obstacles::Obstacles;
 
 mod weapon_details;
 
@@ -140,7 +140,7 @@ fn convert_text(text: &str) -> Files {
 /// Does the same with an effort.
 fn convert_text_with(text: &str, effort: Effort) -> Files {
     let text = with_plain(text);
-    let result = crate::convert::convert(
+    let result = convert::convert(
         &Kovaaks,
         &Aimbeast,
         text.as_bytes(),
@@ -540,7 +540,7 @@ fn reasons(files: &Files, section: &str) -> String {
 /// Reads the files of a converted scenario.
 fn read_back(text: &str) -> Scenario {
     let text = with_plain(text);
-    let result = crate::convert::convert(
+    let result = convert::convert(
         &Kovaaks,
         &Aimbeast,
         text.as_bytes(),
@@ -3748,7 +3748,7 @@ fn knockback_stays_the_same() {
     let sections = with(PROFILES, "Gun", &gun);
     let sections = with(&sections, "Body", "DamageKnockbackFactor=8\nMaxHealth=1");
     let text = format!("{TOP}\n{sections}[Map Data]\nreflex map version 8");
-    let result = crate::convert::convert(
+    let result = convert::convert(
         &Kovaaks,
         &Kovaaks,
         text.as_bytes(),
@@ -4041,7 +4041,7 @@ fn reactions_to_hits_stay_the_same() {
         let dodge = format!("{switches}\n{numbers}");
         let sections = two_movement_profiles([&dodge, ""]);
         let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
-        let result = crate::convert::convert(
+        let result = convert::convert(
             &Kovaaks,
             &Kovaaks,
             text.as_bytes(),
@@ -5323,7 +5323,7 @@ fn dashes_of_others_are_reported() {
     let sections = sections.replace("DisableScoring=true", "DisableScoring=false");
     let text = format!("{TOP}AddedBots=B.bot\n{sections}[Map Data]\nreflex map version 8");
     let text = with_plain(&text);
-    let result = crate::convert::convert(
+    let result = convert::convert(
         &Kovaaks,
         &Kovaaks,
         text.as_bytes(),

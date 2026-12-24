@@ -1,10 +1,10 @@
 //! Reads where the shots of a weapon go besides its random spread and recoil
 //! (docs/porting-followup.md, C-058).
 
-use crate::games::aimbeast::characters::aiming::{HALF, MULTISHOT, PER_DEGREE, PLACE, TURN};
-use crate::games::aimbeast::files::Profile;
-use crate::games::aimbeast::format::{TagValue, Value};
-use crate::model::aiming::{Aiming, Pattern, Sights, Turn};
+use crate::characters::aiming::{HALF, MULTISHOT, PER_DEGREE, PLACE, TURN};
+use crate::files::Profile;
+use crate::format::{TagValue, Value};
+use contracts::model::aiming::{Aiming, Pattern, Sights, Turn};
 
 /// Reads where the shots of a weapon go. Each point has this number of bullets if every one has its
 /// own place.

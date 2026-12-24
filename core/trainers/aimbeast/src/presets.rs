@@ -3,8 +3,8 @@
 //! 8). The values turn every feature off or are what most files have, so a writer
 //! only sets what it knows.
 
-use crate::tables::{self, Table};
 use serde::Deserialize;
+use support::tables::{self, Table};
 
 /// The first value of a record.
 #[derive(Debug, Clone, Copy, Deserialize)]

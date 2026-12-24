@@ -2,9 +2,9 @@
 //!
 //! Lengths are in centimetres as a scene has them, x leads ahead, y to the right and z up.
 
-use crate::contracts::draft::{Field, Item};
-use crate::model::mesh::{Part, Placement};
-use crate::model::space::{Point, Rotation, bounds};
+use contracts::draft::{Field, Item};
+use geometry::mesh::{Part, Placement};
+use geometry::space::{Point, Rotation, bounds};
 
 /// Longest text of a setting.
 const LONGEST: usize = 20_000;
@@ -25,12 +25,12 @@ const GAP: f64 = 20.0;
 const NEW: f64 = 100.0;
 
 /// Returns the middle, the size and the turn of something new.
-pub(crate) fn fresh(middle: [f64; 3]) -> [[f64; 3]; 3] {
+pub fn fresh(middle: [f64; 3]) -> [[f64; 3]; 3] {
     [middle, [NEW; 3], [0.0; 3]]
 }
 
 /// A usual setting.
-pub(crate) struct Usual {
+pub struct Usual {
     /// Its name in the file.
     pub key: &'static str,
     /// Its plain name.
@@ -42,7 +42,7 @@ pub(crate) struct Usual {
 }
 
 /// Describes a usual setting.
-pub(crate) const fn usual(key: &'static str, label: &'static str, unit: &'static str) -> Usual {
+pub const fn usual(key: &'static str, label: &'static str, unit: &'static str) -> Usual {
     Usual {
         key,
         label,
@@ -52,7 +52,7 @@ pub(crate) const fn usual(key: &'static str, label: &'static str, unit: &'static
 }
 
 /// Describes a usual setting that has one of these values.
-pub(crate) const fn choice(
+pub const fn choice(
     key: &'static str,
     label: &'static str,
     options: &'static [&'static str],
@@ -66,7 +66,7 @@ pub(crate) const fn choice(
 }
 
 /// Describes a setting with this value. The usual ones have a plain name.
-pub(crate) fn setting(key: &str, value: String, kind: &'static str, usual: &[Usual]) -> Field {
+pub fn setting(key: &str, value: String, kind: &'static str, usual: &[Usual]) -> Field {
     let mut usual = usual.iter();
     let found = usual.find(|usual| usual.key.eq_ignore_ascii_case(key));
     Field {
@@ -80,7 +80,7 @@ pub(crate) fn setting(key: &str, value: String, kind: &'static str, usual: &[Usu
 }
 
 /// Puts the usual settings first, in their order.
-pub(crate) fn sort(fields: &mut [Field], usual: &[Usual]) {
+pub fn sort(fields: &mut [Field], usual: &[Usual]) {
     fields.sort_by_key(|field| {
         let mut usual = usual.iter();
         let found = usual.position(|usual| usual.key.eq_ignore_ascii_case(&field.key));
@@ -89,7 +89,7 @@ pub(crate) fn sort(fields: &mut [Field], usual: &[Usual]) {
 }
 
 /// Checks a new value of a setting that takes this.
-pub(crate) fn check(kind: &str, value: &str) -> Result<(), String> {
+pub fn check(kind: &str, value: &str) -> Result<(), String> {
     let is_valid = match kind {
         "number" => value.trim().parse().is_ok_and(f64::is_finite),
         "switch" => ["true", "false"].contains(&value),
@@ -102,7 +102,7 @@ pub(crate) fn check(kind: &str, value: &str) -> Result<(), String> {
 
 /// Something in a map as its file has it.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Body {
+pub struct Body {
     /// Where the file puts it.
     pub place: Placement,
     /// The box around it before it is moved, turned and stretched.
@@ -215,93 +215,5 @@ impl Body {
     }
 }
 
-/// Tests for the places of items.
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::contracts::draft::Change;
-
-    /// Asserts that two lists have nearly the same numbers.
-    #[track_caller]
-    fn assert_near(found: [f64; 3], expected: [f64; 3]) {
-        let mut pairs = found.iter().zip(&expected);
-        assert!(
-            pairs.all(|(one, other)| (one - other).abs() < 1e-6),
-            "{found:?} instead of {expected:?}"
-        );
-    }
-
-    /// A block whose place is one of its corners, in a map at the scale 2.
-    fn block() -> Body {
-        let place = Placement {
-            position: Point::new(10.0, 20.0, 30.0),
-            rotation: Rotation::from_degrees(0.0, 0.0, 90.0),
-            scale: Point::new(1.0, 2.0, 4.0),
-        };
-        Body::new(place, &[Point::default(), Point::new(100.0, 100.0, 100.0)])
-    }
-
-    /// A box around a block is where the block is.
-    #[test]
-    fn items_are_around_blocks() {
-        let item = block().item("1".to_owned(), "block", String::new(), 2.0);
-        assert_near(item.middle, [-180.0, 140.0, 460.0]);
-        assert_near(item.size, [200.0, 400.0, 800.0]);
-        assert_near(item.turn, [0.0, 0.0, 90.0]);
-        assert_near(item.axes[0], [0.0, 1.0, 0.0]);
-    }
-
-    /// Something is where somebody puts it, whatever its pivot is, and stays there without a change.
-    #[test]
-    fn items_are_where_they_are_put() {
-        let same = block().item(String::new(), "block", String::new(), 2.0);
-        let other = [[1.0, 2.0, 3.0], [50.0, 60.0, 70.0], [10.0, 20.0, 30.0]];
-        for wanted in [[same.middle, same.size, same.turn], other] {
-            let place = block().put(wanted, 2.0).expect("the place is usable");
-            let found = Body { place, ..block() }.item(String::new(), "block", String::new(), 2.0);
-            let [middle, size, turn] = wanted;
-            assert_near(found.middle, middle);
-            assert_near(found.size, size);
-            assert_near(found.turn, turn);
-        }
-        assert!(block().put([[f64::NAN; 3]; 3], 2.0).is_err());
-    }
-
-    /// A mark keeps its size.
-    #[test]
-    fn marks_have_no_size() {
-        let mark = Body::mark(block().place);
-        let place = mark.put([[1.0; 3], [500.0; 3], [0.0; 3]], 1.0);
-        let place = place.expect("the place is usable");
-        assert_eq!(place.position, Point::new(1.0, 1.0, 1.0));
-        assert_eq!(place.scale, Point::new(1.0, 1.0, 1.0));
-    }
-
-    /// Changes come from a page as JSON.
-    #[test]
-    fn changes_are_read() {
-        let text = r#"[{"do":"set","group":"top","key":"A","value":"1"},{"do":"copy","item":"3"}]"#;
-        let changes: Vec<Change> = serde_json::from_str(text).expect("the changes are valid");
-        let expected = Change::Copy {
-            item: "3".to_owned(),
-        };
-        assert_eq!(changes[1], expected);
-        assert!(serde_json::from_str::<Change>(r#"{"do":"delete all"}"#).is_err());
-    }
-
-    /// Values must fit to what a setting takes.
-    #[test]
-    fn values_are_checked() {
-        for (kind, value, is_valid) in [
-            ("number", "1.5", true),
-            ("number", "inf", false),
-            ("number", "x", false),
-            ("switch", "true", true),
-            ("switch", "yes", false),
-            ("text", "a;b", true),
-            ("text", "a\nb=c", false),
-        ] {
-            assert_eq!(check(kind, value).is_ok(), is_valid, "{kind} {value}");
-        }
-    }
-}
+mod tests;

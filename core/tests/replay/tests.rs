@@ -8,11 +8,11 @@ use super::space::{Turn, add};
 use super::world::Place;
 use super::{Outcome, rules};
 use crate::common;
-use aimport_core::contracts::trainer::find_nothing;
-use aimport_core::contracts::{NewScenario, Part};
-use aimport_core::convert::find;
-use aimport_core::games::aimbeast::format::{Container, Record, SaveObject, TagValue, Value};
-use aimport_core::games::aimbeast::schema::{BOT, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
+use aimbeast::format::{Container, Record, SaveObject, TagValue, Value};
+use aimbeast::schema::{BOT, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
+use contracts::trainer::find_nothing;
+use contracts::{NewScenario, Part};
+use convert::find;
 
 /// Height in centimetres by which the player once started too high.
 const TOO_HIGH: f32 = 170.0;

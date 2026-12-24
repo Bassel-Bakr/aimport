@@ -16,16 +16,16 @@ use super::{
     HEALTH_STEP, OUT_OF_REACH, STEEPEST_SLOPE, aiming, backfire, boosts, cooldowns, crouching,
     dashes, drifts, flights, fuses, groups, gunfire, reactions, rules, sprints,
 };
-use crate::model::profiles::{
+use contracts::model::profiles::{
     AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
     Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
     Player, Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Start, Swing,
     WallTurn, Weapon,
 };
-use crate::model::space::Point;
-use crate::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
-use crate::report::Report;
-use crate::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
+use contracts::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
+use contracts::report::Report;
+use geometry::space::Point;
+use support::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
 
 /// Delay in seconds that nobody notices.
 const FRAME: f64 = 0.02;

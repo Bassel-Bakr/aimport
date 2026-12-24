@@ -6,10 +6,10 @@
 //! (docs/porting-followup.md, C-078). That costs nothing for a bot that waits for a hit anyway.
 
 use super::PROFILES;
-use crate::games::aimbeast::files::Profile;
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::{NamedValue, number, scenario_text};
-use crate::model::profiles::{First, Range};
+use crate::files::Profile;
+use crate::format::Value;
+use crate::parts::{NamedValue, number, scenario_text};
+use contracts::model::profiles::{First, Range};
 
 /// How long the short movement profile lasts. The bot looks for walls in each frame.
 const SHORT: f64 = 0.1;

@@ -2,10 +2,10 @@
 //! (docs/porting-followup.md, C-058).
 
 use super::SHORTEST_INTERVAL;
-use crate::games::aimbeast::format::{StructArray, Tag, Value};
-use crate::games::aimbeast::parts::{NamedValue, number, text};
-use crate::model::aiming::{Aiming, Pattern, Turn};
-use crate::model::profiles::{Spread, Weapon};
+use crate::format::{StructArray, Tag, Value};
+use crate::parts::{NamedValue, number, text};
+use contracts::model::aiming::{Aiming, Pattern, Turn};
+use contracts::model::profiles::{Spread, Weapon};
 
 /// Number of a point for a place whose angle has a tangent of 1.
 pub(super) const PLACE: f64 = 500.0;

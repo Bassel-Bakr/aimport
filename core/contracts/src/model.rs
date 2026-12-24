@@ -10,10 +10,7 @@
 
 pub mod aiming;
 pub mod map;
-pub mod mesh;
 pub mod profiles;
-pub mod solid;
-pub mod space;
 
 use map::Map;
 use profiles::{Bot, Player, Range};

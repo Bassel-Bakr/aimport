@@ -8,9 +8,9 @@ use std::{fs, iter, thread};
 
 use crate::convert::{Unsaved, read};
 use crate::game_file::{extension_of, scenario_game};
-use aimport_core::contracts::Effort;
-use aimport_core::contracts::trainer::Search;
-use aimport_core::parallel::{in_order, in_parallel};
+use contracts::Effort;
+use contracts::trainer::Search;
+use support::parallel::{in_order, in_parallel};
 
 /// Number of threads that write files. More are not faster in one folder.
 const WRITERS: usize = 4;

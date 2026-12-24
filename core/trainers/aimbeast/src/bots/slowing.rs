@@ -12,11 +12,11 @@
 //! speed that comes back evenly in all of it.
 
 use super::hits::Hits;
-use crate::games::aimbeast::characters::{SHORTEST_INTERVAL, first_weapon};
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::{NamedValue, number};
-use crate::model::Scenario;
-use crate::model::profiles::{Bot, Slowdown, Weapon};
+use crate::characters::{SHORTEST_INTERVAL, first_weapon};
+use crate::format::Value;
+use crate::parts::{NamedValue, number};
+use contracts::model::Scenario;
+use contracts::model::profiles::{Bot, Slowdown, Weapon};
 
 /// Reason for a bot that waits for a hit and that hits should slow down.
 pub(super) const NOT_SLOWED: &str =
@@ -32,7 +32,7 @@ const STILL_JUMPS: &str =
 
 /// Returns the records of a weapon for how it slows down the bots, and adds the reasons for what
 /// is not the same. There are none if it slows down no bot that survives a hit.
-pub(in crate::games::aimbeast) fn records(
+pub(crate) fn records(
     weapon: &Weapon,
     model: &Scenario,
     reasons: &mut Vec<&'static str>,

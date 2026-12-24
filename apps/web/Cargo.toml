@@ -9,7 +9,9 @@ crate-type = ["cdylib"]
 doc = false
 
 [dependencies]
-aimport-core = { path = "../core" }
-flate2 = "1.1.11"
-serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+aimport-contracts.workspace = true
+aimport-convert.workspace = true
+aimport-desk.workspace = true
+flate2.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -11,8 +11,8 @@
 
 use super::events::NewEvent;
 use super::{GRAVITY, SHORTEST_JUMP};
-use crate::games::aimbeast::parts::{NamedValue, number};
-use crate::model::profiles::{Boost, Bot, Movement, Range};
+use crate::parts::{NamedValue, number};
+use contracts::model::profiles::{Boost, Bot, Movement, Range};
 
 /// Version of a movement profile from which on it has one time between two tries to jump on the
 /// ground, which starts at each landing, and another one in the air.
@@ -119,10 +119,7 @@ pub(super) fn time_in_air(bot: &Bot) -> f64 {
 }
 
 /// Returns what a bot loses of its pushes straight up.
-pub(in crate::games::aimbeast) fn losses(
-    boost: &Boost,
-    bot: &Bot,
-) -> impl Iterator<Item = &'static str> + use<> {
+pub(crate) fn losses(boost: &Boost, bot: &Bot) -> impl Iterator<Item = &'static str> + use<> {
     let movement = &bot.character.movement;
     let jumps = bot.patterns.iter().any(|it| it.value.jumps.is_some());
     let stands = jumped(bot).is_some();

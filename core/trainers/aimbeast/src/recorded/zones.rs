@@ -1,15 +1,15 @@
 //! Compares launch pads and teleporters of maps with what the game does.
 
 use super::*;
-use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER, read, samples};
-use crate::games::aimbeast::schema::MAP;
-use crate::heights::pushed::samples::sphere;
-use crate::model::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
-use crate::model::profiles::Character;
-use crate::model::solid::{Shape, Solid, Surface};
-use crate::model::space::{Point, Rotation};
-use crate::obstacles::Obstacles;
-use crate::zones::Fate;
+use crate::map::{EYE_HEIGHT, HALF_PLAYER, read, samples};
+use crate::schema::MAP;
+use contracts::model::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
+use contracts::model::profiles::Character;
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation};
+use physics::heights::pushed::samples::sphere;
+use physics::obstacles::Obstacles;
+use simulation::zones::Fate;
 
 /// Reads the only zone of a map with a list of things, of which some have these fields.
 fn read_zone(list: NamedValue) -> Zone {

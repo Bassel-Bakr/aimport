@@ -3,8 +3,8 @@
 use crate::run::Run;
 use crate::shelf::Shelf;
 use crate::zip;
-use aimport_core::contracts::run::Start;
-use aimport_core::desk::{self, Choice, Converted, Fresh, Old, Plan};
+use contracts::run::Start;
+use desk::{self, Choice, Converted, Fresh, Old, Plan};
 use serde::Serialize;
 
 /// What the path of an opened file begins with. The rest of it is the name of the file.
@@ -154,10 +154,7 @@ impl App {
     }
 
     /// Plays the next turn of the run.
-    fn turn(
-        &mut self,
-        question: &Question,
-    ) -> Result<Vec<aimport_core::contracts::run::Moment>, String> {
+    fn turn(&mut self, question: &Question) -> Result<Vec<contracts::run::Moment>, String> {
         let turn = serde_json::from_slice(question.content);
         let turn = turn.map_err(|error| error.to_string())?;
         let is_last = question.number("run") == Some(self.runs as f64);
@@ -210,98 +207,5 @@ fn pack(new: Vec<Fresh>) -> Result<(Download, Vec<u8>), String> {
     Ok((about, content))
 }
 
-/// Tests for the answers.
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::Value;
-
-    /// A scenario with a bot in front of the player.
-    const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nMapName=m.json\n\
-        [Bot Profile]\nName=a\nCharacterProfile=body\n[Character Profile]\nName=Me\nMaxHealth=1\n\
-        [Character Profile]\nName=body\nMaxHealth=5\nMainBBRadius=30\nMainBBHeight=60\n\
-        [Map Data]\n{\"version\":\"1.0.0\",\"objects\":[\
-        {\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"0.0, 0.0, 200.0\",\
-        \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"1.0, 1.0, 1.0\",\
-        \"properties\":[{\"name\":\"PermittedCharacterProfiles\",\"value\":\"Me\"}]},\
-        {\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"900.0, 0.0, 200.0\",\
-        \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"1.0, 1.0, 1.0\",\
-        \"properties\":[{\"name\":\"PermittedCharacterProfiles\",\"value\":\"body\"}]},\
-        {\"type\":\"brush\",\"name\":\"Default\",\"mesh\":\"Cube\",\"location\":\"-500.0, -500.0, 0.0\",\
-        \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"20.0, 10.0, 1.0\"}]}";
-
-    /// Returns an app with an opened scenario.
-    fn app() -> App {
-        let mut app = App::default();
-        let lines = ask(&mut app, &format!("/api/open?name=Old.sce\n{TEXT}"));
-        assert_eq!(lines[0]["name"], "Old", "{lines}");
-        app
-    }
-
-    /// Asks something that has no file as its answer.
-    fn ask(app: &mut App, question: &str) -> Value {
-        serde_json::from_slice(&app.answer(question.as_bytes())).expect("it is a line")
-    }
-
-    /// Asks for a file, and returns the line about it and its content.
-    fn fetch(app: &mut App, question: &str) -> (Value, Vec<u8>) {
-        let answer = app.answer(question.as_bytes());
-        let end = answer.iter().position(|byte| *byte == b'\n');
-        let (line, content) = answer.split_at(end.expect("there is a file"));
-        let line = serde_json::from_slice(line).expect("it is a line");
-        (line, content[1..].to_vec())
-    }
-
-    /// A scenario is converted, and both versions are played.
-    #[test]
-    fn scenarios_are_converted() {
-        let mut app = app();
-        let pair = ask(&mut app, "/api/play?id=0&time=1&seed=1");
-        assert_eq!(pair["names"][1], "Kov2Beast Old", "{pair}");
-        assert_eq!(pair["scenes"].as_array().map(Vec::len), Some(2));
-        let missing = ask(&mut app, "/api/play?id=7");
-        assert_eq!(missing["error"], "there is no such scenario");
-        assert!(ask(&mut app, "/api/other")["error"].is_string());
-    }
-
-    /// Several files are packed with their folders, and a single one stays as it is.
-    #[test]
-    fn files_are_downloaded() {
-        let mut app = app();
-        let (about, content) = fetch(&mut app, "/api/install?id=0");
-        assert_eq!(about["name"], "Kov2Beast Old.zip");
-        assert_eq!(about["folder"], "");
-        assert!(content.starts_with(b"PK"));
-        let plan = r#"{"name":"New","changes":[]}"#;
-        let (about, content) = fetch(&mut app, &format!("/api/save?id=0&both=0\n{plan}"));
-        assert_eq!(about["name"], "New.sce");
-        let folder = about["folder"].as_str().expect("it has a folder");
-        assert!(folder.ends_with("/Scenarios"), "{folder}");
-        assert!(content.starts_with(b"Name=New"));
-        let (about, _) = fetch(&mut app, &format!("/api/save?id=0&both=1\n{plan}"));
-        assert_eq!(about["games"].as_array().map(Vec::len), Some(2));
-    }
-
-    /// A run goes on with each turn, until another one begins.
-    #[test]
-    fn runs_wait_for_the_page() {
-        let mut app = app();
-        for side in [0, 1] {
-            let start = ask(&mut app, &format!("/api/start?id=0&side={side}&seed=1"));
-            let number = start["number"].as_u64().expect("it has begun");
-            for until in [0.1, 0.2] {
-                let turn =
-                    format!(r#"{{"until":{until},"yaw":0,"keys":[0,0],"jumps":false,"hits":[]}}"#);
-                let moments = ask(&mut app, &format!("/api/turn?run={number}\n{turn}"));
-                let last = moments.as_array().and_then(|all| all.last());
-                let time = last.and_then(|last| last["time"].as_f64());
-                assert!(
-                    time.is_some_and(|time| (time - until).abs() < 0.02),
-                    "{moments}"
-                );
-            }
-            let old = ask(&mut app, &format!("/api/turn?run={}\n{{}}", number - 1));
-            assert!(old["error"].is_string());
-        }
-    }
-}
+mod tests;

@@ -2,7 +2,7 @@
 
 use super::read::Event;
 use super::stops::ON_BLINK;
-use crate::games::aimbeast::files::Profile;
+use crate::files::Profile;
 
 /// Reason for an event that nothing is known about.
 const UNKNOWN: &str = "this event is not converted yet";

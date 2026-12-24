@@ -1,0 +1,14 @@
+[package]
+name = "aimport-convert"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "convert"
+doctest = false
+
+[dependencies]
+aimport-aimbeast.workspace = true
+aimport-contracts.workspace = true
+aimport-kovaaks.workspace = true

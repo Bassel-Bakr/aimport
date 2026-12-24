@@ -2,9 +2,9 @@
 
 use super::FRAME;
 use super::pushes::Effect;
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::number;
-use crate::zones::Fate;
+use crate::format::Value;
+use crate::parts::number;
+use simulation::zones::Fate;
 
 /// Reason for a bot whose lives take different times.
 const VARIES: &str = "it dies after the same time in each life instead of when a zone has killed it, \

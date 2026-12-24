@@ -1,11 +1,11 @@
 //! A bot and a map for tests.
 
-use crate::heights::pushed::samples::sphere;
-use crate::model::Sourced;
-use crate::model::map::{Area, Effect, Map, Spawn, SpawnGroup, Zone};
-use crate::model::profiles::{Bot, First, Half, Movement, Pattern, Range, Start, Swing};
-use crate::model::solid::{Shape, Solid, Surface};
-use crate::model::space::{Point, Rotation};
+use contracts::model::Sourced;
+use contracts::model::map::{Area, Effect, Map, Spawn, SpawnGroup, Zone};
+use contracts::model::profiles::{Bot, First, Half, Movement, Pattern, Range, Start, Swing};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation};
+use physics::heights::pushed::samples::sphere;
 
 /// Returns a bot that moves to the player for 10 s, then back.
 pub fn runner() -> Bot {

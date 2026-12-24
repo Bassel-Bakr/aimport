@@ -3,9 +3,9 @@
 
 use super::format_number;
 use super::sections::Pair;
-use crate::games::kovaaks::HEALTH_STEP;
-use crate::games::kovaaks::rise::Rise;
-use crate::model::profiles::{Character, ClearView, Hitbox, Movement, Range, Shape};
+use crate::HEALTH_STEP;
+use crate::rise::Rise;
+use contracts::model::profiles::{Character, ClearView, Hitbox, Movement, Range, Shape};
 
 /// Number of weapons that a character can carry.
 const WEAPONS: usize = 8;

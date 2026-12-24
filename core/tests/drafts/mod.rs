@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use crate::common;
-use aimport_core::contracts::draft::{Change, Draft, Entry, Field, Group, Item, Order};
-use aimport_core::contracts::trainer::{FileName, FindFile, Trainer};
-use aimport_core::model::Scenario;
+use contracts::draft::{Change, Draft, Entry, Field, Group, Item, Order};
+use contracts::model::Scenario;
+use contracts::trainer::{FileName, FindFile, Trainer};
 
 /// The name of the copies, which is nowhere in a scenario.
 const COPY: &str = "Qz Copy";

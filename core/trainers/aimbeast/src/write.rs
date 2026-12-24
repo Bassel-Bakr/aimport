@@ -14,10 +14,10 @@ use super::parts::{NamedValue, Parts, encode, number, scenario_text, text};
 use super::schema::SCENARIO;
 use super::systems::System;
 use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, hops, tracks};
-use crate::contracts::{Effort, NewScenario};
-use crate::model::profiles::{Bot, Range};
-use crate::model::{Multipliers, Points, Scenario as Model, Sourced};
-use crate::report::{NO_POINTS, Report};
+use contracts::model::profiles::{Bot, Range};
+use contracts::model::{Multipliers, Points, Scenario as Model, Sourced};
+use contracts::report::{NO_POINTS, Report};
+use contracts::{Effort, NewScenario};
 
 /// Factors that can make points whole, smallest first.
 const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];

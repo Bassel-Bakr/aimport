@@ -1,8 +1,8 @@
 //! Shows which functions allocate most.
-use aimport_core::contracts::Effort;
-use aimport_core::contracts::trainer::FileName;
-use aimport_core::convert::convert;
-use aimport_core::convert::find;
+use contracts::Effort;
+use contracts::trainer::FileName;
+use convert::convert;
+use convert::find;
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,
@@ -11,6 +11,17 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering::Relaxed},
     time::Instant,
 };
+/// How the names of our own functions begin.
+const OWN: [&str; 8] = [
+    "geometry::",
+    "contracts::",
+    "support::",
+    "physics::",
+    "simulation::",
+    "kovaaks::",
+    "aimbeast::",
+    "convert::",
+];
 struct Counting;
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 static BYTES: AtomicUsize = AtomicUsize::new(0);
@@ -121,7 +132,7 @@ fn main() {
             .filter_map(|line| line.trim().split_once(": "))
             .map(|(_, name)| name.to_owned());
         let own: Vec<_> = names
-            .filter(|name| name.contains("aimport_core::"))
+            .filter(|name| OWN.iter().any(|own| name.contains(own)))
             .collect();
         if let Some(first) = own.first() {
             *nearest.entry(first.clone()).or_default() += 1;
@@ -139,10 +150,7 @@ fn main() {
             println!(
                 "{:5.1}% {}",
                 *count as f64 * 100.0 / traces.len() as f64,
-                name.replace("aimport_core::", "")
-                    .chars()
-                    .take(150)
-                    .collect::<String>()
+                name.chars().take(150).collect::<String>()
             );
         }
     }

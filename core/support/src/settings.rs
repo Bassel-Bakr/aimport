@@ -6,9 +6,9 @@ use std::error::Error;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-use crate::model::Sourced;
-use crate::model::profiles::Range;
-use crate::report::Report;
+use contracts::model::Sourced;
+use contracts::model::profiles::Range;
+use contracts::report::Report;
 use serde::Deserialize;
 
 /// Longest part of a value that a report shows.
@@ -16,7 +16,7 @@ const SHOWN_CHARACTERS: usize = 60;
 
 /// A setting that every scenario needs is missing or empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct MissingKey(pub &'static str);
+pub struct MissingKey(pub &'static str);
 
 impl fmt::Display for MissingKey {
     /// Names the setting.
@@ -30,7 +30,7 @@ impl Error for MissingKey {}
 /// Settings that a report treats in the same way.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Group {
+pub struct Group {
     /// Settings that turn the group on. Without any, it is always on.
     #[serde(borrow, default)]
     switches: Vec<&'static str>,
@@ -58,13 +58,13 @@ impl Group {
 }
 
 /// Reads a number that is not too large for the games.
-pub(crate) fn parse_signed(value: &str) -> Option<f64> {
+pub fn parse_signed(value: &str) -> Option<f64> {
     let number: f64 = value.trim().parse().ok()?;
     (number.abs() <= f64::from(f32::MAX)).then_some(number)
 }
 
 /// Reads a number that is neither negative nor too large for the games.
-pub(crate) fn parse_number(value: &str) -> Option<f64> {
+pub fn parse_number(value: &str) -> Option<f64> {
     parse_signed(value).filter(|number| *number >= 0.0)
 }
 
@@ -89,7 +89,7 @@ fn means_default(value: &str, default: &str) -> bool {
 }
 
 /// Shortens a value to what a report can show in a line.
-pub(crate) fn shorten(value: &str) -> String {
+pub fn shorten(value: &str) -> String {
     let mut characters = value.chars().filter(|character| !character.is_control());
     let mut shown: String = characters.by_ref().take(SHOWN_CHARACTERS).collect();
     if characters.next().is_some() {
@@ -105,7 +105,7 @@ fn show(key: &str, value: &str) -> String {
 
 /// A key. Those that only differ in case are the same.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Key<'a>(pub &'a str);
+pub struct Key<'a>(pub &'a str);
 
 impl PartialEq for Key<'_> {
     /// Compares them without their case.
@@ -126,7 +126,7 @@ impl Hash for Key<'_> {
 }
 
 /// The settings that must be numbers, with the lowest usable value of each.
-pub(crate) struct Numbers(HashMap<Key<'static>, f64>);
+pub struct Numbers(HashMap<Key<'static>, f64>);
 
 impl Numbers {
     /// Collects settings. Only the first one of repeated keys counts.
@@ -155,7 +155,7 @@ fn are_last(pairs: &[(&str, &str)]) -> Vec<bool> {
 }
 
 /// The settings of a scenario, or of one block of it. Keys may differ in case.
-pub(crate) struct Settings<'a> {
+pub struct Settings<'a> {
     /// Each key and value, without the unusable ones.
     pairs: Vec<(&'a str, &'a str)>,
     /// Settings with a bad number. They count as missing.

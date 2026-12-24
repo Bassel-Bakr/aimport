@@ -1,8 +1,8 @@
 //! Tells which bots survive the hits of the new weapon.
 
-use crate::games::aimbeast::characters::{SHORTEST_INTERVAL, merged_bullets};
-use crate::model::Scenario;
-use crate::model::profiles::{Bot, Character, Weapon};
+use crate::characters::{SHORTEST_INTERVAL, merged_bullets};
+use contracts::model::Scenario;
+use contracts::model::profiles::{Bot, Character, Weapon};
 
 /// Real seconds that a player usually needs to aim at a new target.
 const AIMING: f64 = 1.0;
@@ -17,7 +17,7 @@ pub(super) struct Hits<'a> {
 
 /// The shots of a weapon that hit a bot and do not kill it at once.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(in crate::games::aimbeast) struct Shots {
+pub(crate) struct Shots {
     /// Time from one to the next.
     pub interval: f64,
     /// Damage of all bullets of one.

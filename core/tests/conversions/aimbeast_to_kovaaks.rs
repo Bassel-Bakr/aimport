@@ -1,15 +1,15 @@
 //! Tests for the conversion from Aimbeast to KovaaKs, one rule at a time.
 
 use super::*;
-use crate::contracts::Effort;
-use crate::contracts::trainer::{FindFile, find_nothing};
-use crate::games::aimbeast::Aimbeast;
-use crate::games::aimbeast::format::{
+use aimbeast::Aimbeast;
+use aimbeast::format::{
     Container, FString, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
 };
-use crate::games::aimbeast::schema::{Class, SCENARIO};
-use crate::games::kovaaks::Kovaaks;
-use crate::games::kovaaks::format::{Document, Line};
+use aimbeast::schema::{Class, SCENARIO};
+use contracts::Effort;
+use contracts::trainer::{FindFile, find_nothing};
+use kovaaks::Kovaaks;
+use kovaaks::format::{Document, Line};
 
 /// A record's name and value.
 pub(super) type Named = (&'static str, Value);
@@ -61,7 +61,7 @@ pub(super) fn try_convert(
     find_file: FindFile,
 ) -> Result<(Document<'static>, Report), String> {
     let file = encode(&SCENARIO, records);
-    let result = crate::convert::convert(
+    let result = convert::convert(
         &Aimbeast,
         &Kovaaks,
         &file,
@@ -145,7 +145,7 @@ fn events(active: i32, events: Vec<Vec<Tag>>) -> Vec<Named> {
 fn the_name_is_the_one_given() {
     let file = encode(&SCENARIO, needed());
     let run = |new_name| {
-        let result = crate::convert::convert(
+        let result = convert::convert(
             &Aimbeast,
             &Kovaaks,
             &file,
@@ -169,7 +169,7 @@ fn the_name_is_the_one_given() {
     assert_eq!(entry.target.as_deref(), Some("Name = GRIDSHOT 3X3 "));
     let (document, report) = run("File");
     assert_eq!(value(&document, "Name"), "File");
-    let says = |entry: &crate::report::Entry| entry.reasons.contains(&renamed);
+    let says = |entry: &contracts::report::Entry| entry.reasons.contains(&renamed);
     assert!(!report.entries.iter().any(says));
 }
 

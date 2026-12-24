@@ -1,7 +1,7 @@
 //! Tests for the rules of the conversion between two games. What must hold
 //! between every two games is in `tests/pairs.rs`.
 
-use crate::report::{Outcome, Report};
+use contracts::report::{Outcome, Report};
 
 mod aimbeast_profiles_to_kovaaks;
 mod aimbeast_to_kovaaks;

@@ -5,8 +5,8 @@
 //! over the installed files show that no key is missing here.
 
 use super::format::{Line, Section};
-use crate::settings::{Group, Numbers, Settings};
-use crate::tables::{self, Table};
+use support::settings::{Group, Numbers, Settings};
+use support::tables::{self, Table};
 
 /// Reason for the settings that are not worth a reason for each profile.
 pub(super) const DETAILS: &str =
@@ -153,31 +153,5 @@ pub(super) static DODGE: Table<Kind> =
 pub(super) static WEAPON: Table<Kind> =
     Table::new(|| Kind::new("Weapon Profile", include_str!("settings/weapon.json")));
 
-/// Tests with the recorded tables.
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::games::kovaaks::profiles::vector;
-    use crate::games::kovaaks::recorded::{Finding, Table, compare, compare_equal};
-
-    /// Settings that the game sets to 0 first, and then to what its file `ProfileDefaults` has.
-    const REPLACED: [&str; 3] = ["BackSpeedMult", "ForwardSpeedBias", "StrafeSpeedMult"];
-
-    /// A key that a file leaves out has the value of the game.
-    #[test]
-    fn missing_keys_have_the_defaults_of_the_game() {
-        Table::read("reader_defaults").check(&[], 3, |row| {
-            let kinds = [&CHARACTER, &DODGE].into_iter();
-            let mut kinds = kinds.filter(|kind| kind.name == row.text("section"));
-            let settings = kinds.next().expect("the kind is known").read(None);
-            let key = row.text("key");
-            if REPLACED.contains(&key) {
-                Finding::NoRule
-            } else if row.numbers("value").len() == 3 {
-                compare(&vector(settings.text(key)).axes(), &row.numbers("value"))
-            } else {
-                compare_equal(settings.number(key), Some(row.number("value")))
-            }
-        });
-    }
-}
+mod tests;

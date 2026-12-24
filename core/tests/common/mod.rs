@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::contracts::trainer::{FileName, FindFile, Trainer};
-use aimport_core::contracts::{Effort, NewScenario};
-use aimport_core::convert::convert;
-use aimport_core::model::map::Effect;
-use aimport_core::model::{Scenario, Sourced};
-use aimport_core::report::{Outcome, Report, UNHANDLED};
+use contracts::model::map::Effect;
+use contracts::model::{Scenario, Sourced};
+use contracts::report::{Outcome, Report, UNHANDLED};
+use contracts::trainer::{FileName, FindFile, Trainer};
+use contracts::{Effort, NewScenario};
+use convert::convert;
 
 /// Largest difference of two numbers that mean the same, compared to the
 /// larger one. The games store numbers with at least six digits.

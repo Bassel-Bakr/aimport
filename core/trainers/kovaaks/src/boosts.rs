@@ -3,9 +3,9 @@
 //! jump. It may also add to the level speed. The bot tries it like a dash (see [`super::dashes`]).
 
 use super::dashes::{NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause, step, wait};
-use crate::model::Sourced;
-use crate::model::profiles::{Along, Boost, Bot, Heading, Range};
-use crate::settings::Settings;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Along, Boost, Bot, Heading, Range};
+use support::settings::Settings;
 
 /// Reason for the one push that is kept of several.
 const ONLY_ONE: &str = "only the strongest of its pushes up is converted";

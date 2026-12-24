@@ -7,9 +7,9 @@
 
 use super::sections::{Pair, Sections};
 use super::{boosts, dashes, format_number, freezes};
-use crate::games::kovaaks::profiles::SHORTEST_TRY;
-use crate::model::profiles::{Bot, Range};
-use crate::report::Report;
+use crate::profiles::SHORTEST_TRY;
+use contracts::model::profiles::{Bot, Range};
+use contracts::report::Report;
 
 /// Time in seconds between two tries of a bot, as most files have it.
 const STEP: f64 = 0.1;

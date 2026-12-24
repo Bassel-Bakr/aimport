@@ -8,9 +8,9 @@
 
 use super::drifts::is_drift;
 use super::profiles::{ROUNDING, SHORTEST_TRY, tries_after};
-use crate::model::Sourced;
-use crate::model::profiles::{Bot, Dash, FARTHEST, Heading, Range};
-use crate::settings::Settings;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Bot, Dash, FARTHEST, Heading, Range};
+use support::settings::Settings;
 
 /// Reason for the one dash that is kept of several.
 const ONLY_ONE: &str = "only this one of its dashes is converted, which moves it the farthest";

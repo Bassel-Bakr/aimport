@@ -1,14 +1,14 @@
 //! Bots that shoot at the player (docs/porting-followup.md, C-056).
 
-use crate::contracts::run::Shot;
-use crate::distances::{FRAME, draw};
-use crate::heights::dice::Dice;
-use crate::model::profiles::{Gun, Weapon};
-use crate::model::space::Point;
-use crate::obstacles::Obstacles;
 use crate::stage::{Living, Stage, numbers};
-use crate::walls::Rule;
 use crate::zones::hero::Hero;
+use contracts::model::profiles::{Gun, Weapon};
+use contracts::run::Shot;
+use geometry::space::Point;
+use physics::distances::{FRAME, draw};
+use physics::heights::dice::Dice;
+use physics::obstacles::Obstacles;
+use physics::walls::Rule;
 
 /// Chance of a shot to hit if nobody knows it.
 const USUAL: f64 = 0.35;
@@ -26,7 +26,7 @@ struct Shooter {
 }
 
 /// How all bots shoot.
-pub(crate) struct Fire<'a> {
+pub struct Fire<'a> {
     /// What stops their shots.
     screens: &'a Obstacles,
     /// The bots at the places of the list.

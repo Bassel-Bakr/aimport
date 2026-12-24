@@ -8,8 +8,8 @@ use super::dashes::{is_along, is_side};
 use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::DASH;
-use crate::model::profiles::{Boost, Bot, Heading};
-use crate::report::Report;
+use contracts::model::profiles::{Boost, Bot, Heading};
+use contracts::report::Report;
 
 /// Time in seconds that nobody notices.
 const UNNOTICED: f64 = 0.02;

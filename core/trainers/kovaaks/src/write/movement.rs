@@ -4,11 +4,11 @@
 use super::format_number;
 use super::sections::{Pair, Sections, show};
 use super::templates::DODGE;
-use crate::model::Sourced;
-use crate::model::profiles::{
+use contracts::model::Sourced;
+use contracts::model::profiles::{
     Change, Crouching, First, Half, Held, Jumps, Pattern, Range, Reaction, Swing, WallTurn,
 };
-use crate::report::Report;
+use contracts::report::Report;
 
 /// Largest difference between two times that count as the same, as a share of the
 /// longest one.
@@ -253,101 +253,5 @@ fn changes(
     pairs
 }
 
-/// Tests for the settings of patterns.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Returns the settings of a pattern as text, and the reasons.
-    fn show_dodge(pattern: &Pattern) -> (Vec<String>, Vec<&'static str>) {
-        let mut reasons = Vec::new();
-        let pairs = dodge(pattern, &mut reasons).into_iter();
-        let pairs = pairs.map(|(key, value)| format!("{key}={value}"));
-        (pairs.collect(), reasons)
-    }
-
-    /// Directions with different times share the times of the longer one.
-    #[test]
-    fn directions_have_factors() {
-        let (pairs, reasons) = show_dodge(&Pattern {
-            sideways: Some(Swing {
-                there: Range::new(0.1, 0.3),
-                back: Range::new(0.4, 1.2),
-                pause: Range::new(0.0, 0.5),
-            }),
-            distance: Some(Range::new(200.0, 900.0)),
-            ..Pattern::default()
-        });
-        let expected = [
-            "ToggleLeftRight=true",
-            "ToggleForwardBack=false",
-            "MinLRTimeChange=0.4",
-            "MaxLRTimeChange=1.2",
-            "LeftStrafeTimeMult=0.25",
-            "RightStrafeTimeMult=1.0",
-            "StrafeSwapMinPause=0.0",
-            "StrafeSwapMaxPause=0.5",
-            "MinTargetDistance=200.0",
-            "MaxTargetDistance=900.0",
-            "BlockedMovementPercent=0.0",
-            "CounterStrafeOnCollision=false",
-            "BlockedMovementReactionMin=0.0",
-            "BlockedMovementReactionMax=0.0",
-        ];
-        assert_eq!(pairs, expected);
-        assert_eq!(reasons, Vec::<&str>::new());
-    }
-
-    /// A bot reacts to its low speed or to a touch after its time. One that turns around before a wall
-    /// reacts to the touch at once.
-    #[test]
-    fn bots_turn_at_walls() {
-        for (speed, gap, expected) in [
-            (Some(0.4), 0.0, ["0.4", "false", "0.1", "0.2"]),
-            (None, 0.0, ["0.0", "true", "0.1", "0.2"]),
-            (None, 60.0, ["0.0", "true", "0.0", "0.0"]),
-        ] {
-            let walls = WallTurn {
-                delay: Range::new(0.1, 0.2),
-                speed,
-                gap,
-                ahead: false,
-            };
-            let values = at_walls(Some(walls)).into_iter().map(|(_, value)| value);
-            assert_eq!(values.collect::<Vec<_>>(), expected);
-        }
-    }
-
-    /// What KovaaKs cannot have is close to the source and has a reason.
-    #[test]
-    fn other_times_are_approximated() {
-        let swing = Swing {
-            there: Range::new(1.0, 1.0),
-            back: Range::new(0.0, 4.0),
-            pause: Range::new(0.1, 0.1),
-        };
-        let (pairs, reasons) = show_dodge(&Pattern {
-            forward: Some(swing),
-            upward: Some(swing),
-            jumps: Some(Jumps {
-                interval: Range::new(0.5, 0.75),
-                held: Held::ByChance(0.25),
-            }),
-            ..Pattern::default()
-        });
-        for pair in [
-            "MaxFBTimeChange=4.0",
-            "ForwardTimeMult=0.5",
-            "BackTimeMult=1.0",
-            "AlterateJumpCrouchInput=true",
-            "ToggleUpDownMinTime=0.5",
-            "ToggleUpDownMaxTime=2.5",
-            "UpDownSwapPauseMaxTime=0.1",
-            "JumpFrequency=0.25",
-            "MaxJumpTime=0.75",
-        ] {
-            assert!(pairs.contains(&pair.to_owned()), "{pair} {pairs:?}");
-        }
-        assert_eq!(reasons.len(), 3, "{reasons:?}");
-    }
-}
+mod tests;

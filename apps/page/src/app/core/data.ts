@@ -1,4 +1,4 @@
-// What the server sends and takes (cli/src/app.rs, core/src/scene.rs, core/src/draft.rs).
+// What the server sends and takes (apps/desktop/src/app.rs, core/simulation/src/scene.rs, core/support/src/draft.rs).
 
 import type { Vec3 } from './vectors';
 

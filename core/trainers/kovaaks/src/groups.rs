@@ -1,7 +1,7 @@
 //! Reads the spawn groups of bots (docs/porting-followup.md, C-062). If a bot with one dies, the game
 //! waits until all living bots of the same group are dead. Then all of them come back together.
 
-use crate::model::Bots;
+use contracts::model::Bots;
 
 /// Reason for a bot that waits for some of the others, but not for all.
 const ALONE: &str =

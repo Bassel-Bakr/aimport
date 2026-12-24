@@ -6,9 +6,9 @@ use super::abilities::{Timing, Tries};
 use super::format_number;
 use super::sections::{Sections, show};
 use super::templates::DASH;
-use crate::games::kovaaks::profiles::SHORTEST_TRY;
-use crate::model::profiles::{Bot, Freeze};
-use crate::report::Report;
+use crate::profiles::SHORTEST_TRY;
+use contracts::model::profiles::{Bot, Freeze};
+use contracts::report::Report;
 
 /// Reason for stops of random length.
 const SAME_TIME: &str = "its stops all last as long as their mean";

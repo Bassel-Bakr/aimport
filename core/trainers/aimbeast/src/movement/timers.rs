@@ -8,9 +8,9 @@
 
 use super::events::NewEvent;
 use super::read::{Event, take};
-use crate::games::aimbeast::files::Profile;
-use crate::model::Sourced;
-use crate::model::profiles::{Boost, Bot, Freeze, Movement, Range};
+use crate::files::Profile;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Boost, Bot, Freeze, Movement, Range};
 
 /// Names of an event that pushes a bot up when its timer ends, even in the air.
 const AIR_JUMP: [&str; 2] = ["TIMER", "JUMP (IN AIR)"];
@@ -85,7 +85,7 @@ pub(super) fn event(bot: &Bot) -> Option<NewEvent> {
 }
 
 /// Says what the event cannot do like the stops of a bot.
-pub(in crate::games::aimbeast) fn losses(freeze: &Freeze) -> Vec<&'static str> {
+pub(crate) fn losses(freeze: &Freeze) -> Vec<&'static str> {
     let losses = [
         (freeze.time.min < freeze.time.max, SAME_TIME),
         (!freeze.waits, EARLY),

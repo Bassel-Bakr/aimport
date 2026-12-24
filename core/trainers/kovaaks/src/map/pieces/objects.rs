@@ -1,17 +1,17 @@
 //! Changes the objects of a JSON map.
 
 use super::{Shown, span};
-use crate::draft::Body;
-use crate::games::kovaaks::map::json::{MOST_CORNERS, VOLUME, WATER, placement, property, vector};
-use crate::games::kovaaks::map::meshes::{LENGTH, parts};
-use crate::games::kovaaks::map::props;
-use crate::games::kovaaks::map::value::Value;
-use crate::games::kovaaks::write::map_data::{new_brush, new_spawn};
-use crate::model::mesh::Placement;
-use crate::model::solid::Surface;
-use crate::model::space::{Point, bounds};
+use crate::map::json::{MOST_CORNERS, VOLUME, WATER, placement, property, vector};
+use crate::map::meshes::{LENGTH, parts};
+use crate::map::props;
+use crate::map::value::Value;
+use crate::write::map_data::{new_brush, new_spawn};
+use geometry::mesh::Placement;
+use geometry::solid::Surface;
+use geometry::space::{Point, bounds};
 use serde::Deserialize;
 use serde_json::value::RawValue;
+use support::draft::Body;
 
 /// The text between two objects.
 pub(super) const GAP: &str = ",\n        ";

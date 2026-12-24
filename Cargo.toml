@@ -1,6 +1,20 @@
 [workspace]
 resolver = "3"
-members = ["core", "cli", "web"]
+members = [
+    "core/geometry",
+    "core/contracts",
+    "core/support",
+    "core/physics",
+    "core/simulation",
+    "core/trainers/kovaaks",
+    "core/trainers/aimbeast",
+    "core/convert",
+    "apps/desk",
+    "platform/desktop",
+    "apps/desktop",
+    "apps/web",
+    "core/tests",
+]
 
 [profile.web]
 inherits = "release"
@@ -12,3 +26,19 @@ strip = true
 version = "0.1.0-beta.3"
 edition = "2024"
 license = "MIT"
+
+[workspace.dependencies]
+aimport-geometry = { path = "core/geometry" }
+aimport-contracts = { path = "core/contracts" }
+aimport-support = { path = "core/support" }
+aimport-physics = { path = "core/physics" }
+aimport-simulation = { path = "core/simulation" }
+aimport-kovaaks = { path = "core/trainers/kovaaks" }
+aimport-aimbeast = { path = "core/trainers/aimbeast" }
+aimport-convert = { path = "core/convert" }
+aimport-desk = { path = "apps/desk" }
+aimport-platform = { path = "platform/desktop" }
+clap = { version = "4", features = ["derive"] }
+flate2 = "1.1.11"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }

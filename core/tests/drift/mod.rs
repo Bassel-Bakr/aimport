@@ -4,16 +4,16 @@
 use std::collections::BTreeSet;
 
 use crate::starts::{self, Start};
-use aimport_core::model::map::Map;
-use aimport_core::model::profiles::{
+use contracts::model::map::Map;
+use contracts::model::profiles::{
     Bot, Change, Character, Crouching, Held, Jumps, Magazine, Movement, Pattern, Player, Range,
     Reaction, Swing, Weapon,
 };
-use aimport_core::model::solid::Surface;
-use aimport_core::model::space::{Point, bounds};
-use aimport_core::model::{Scenario, Sourced};
-use aimport_core::obstacles::Obstacles;
-use aimport_core::report::Report;
+use contracts::model::{Scenario, Sourced};
+use contracts::report::Report;
+use geometry::solid::Surface;
+use geometry::space::{Point, bounds};
+use physics::obstacles::Obstacles;
 
 /// Largest difference between equal numbers, as a share of the larger one.
 const NEAR: f64 = 0.001;

@@ -5,8 +5,8 @@
 //! setting for that. The feet stay where they are.
 
 use super::profiles::turns;
-use crate::model::profiles::{Character, Crouching, Held, Hitbox, Movement, Range, Swing};
-use crate::settings::Settings;
+use contracts::model::profiles::{Character, Crouching, Held, Hitbox, Movement, Range, Swing};
+use support::settings::Settings;
 
 /// Reason for a bot that crouches in another way while it is in the air or jumps.
 const IN_AIR: &str = "jumps and being in the air do not change when it crouches";
@@ -119,31 +119,5 @@ fn height(body: &Settings, hitbox: &Hitbox) -> f64 {
     }
 }
 
-/// Tests with the recorded tables.
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::games::kovaaks::kinds::{CHARACTER, DODGE};
-    use crate::games::kovaaks::recorded::{Finding, Table, compare_key};
-
-    /// A bot holds its crouch key by one chance on the ground and by another one in the air.
-    #[test]
-    fn bots_hold_their_crouch_key_by_chance() {
-        Table::read("c010_c022_keys").check(&[], 0, |row| {
-            let dodge = row.settings(&DODGE, &[]);
-            let places = [("on the ground", "3"), ("in the air", "0")];
-            let found = places.map(|(place, gravity)| {
-                let can = [
-                    ("CanCrouch", "true"),
-                    ("CanCrouchInAir", "true"),
-                    ("Gravity", gravity),
-                ];
-                let key = keys(&dodge, &row.settings(&CHARACTER, &can));
-                let times = ["MinCrouchTime", "MaxCrouchTime"];
-                compare_key(row, &format!("crouch key {place}"), times, key)
-            });
-            let [ground, air] = found;
-            if ground == Finding::Same { air } else { ground }
-        });
-    }
-}
+mod tests;

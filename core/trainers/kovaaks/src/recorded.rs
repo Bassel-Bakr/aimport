@@ -3,31 +3,50 @@
 
 use super::format::{Line, Section};
 use super::kinds::Kind;
-use crate::model::profiles::{Held, Range};
-use crate::settings::Settings;
+use contracts::model::profiles::{Held, Range};
+use support::settings::Settings;
 
-pub(super) use crate::recorded::{
+pub(super) use support::recorded::{
     Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn, shown,
 };
 
 /// Highest random number of the game.
 const HIGHEST_DICE: f64 = 32767.0;
 
-impl Row<'_> {
+/// Reads what only these tables have from the cells of a row.
+pub(crate) trait Cells {
     /// Returns the random numbers of a row, from 0 to 1.
-    pub fn dice(&self) -> Vec<f64> {
+    fn dice(&self) -> Vec<f64>;
+
+    /// Returns the random numbers in one of the columns for them, from 0 to 1.
+    fn dice_of(&self, column: &str) -> Vec<f64>;
+
+    /// Returns the random number that draws the same time from a range if the lower one of its two
+    /// settings always comes first, which a row may have the other way round.
+    fn dice_between(&self, dice: f64, keys: [&str; 2]) -> f64;
+
+    /// Builds a section with some settings, and one for each column with its name.
+    fn section<'a>(&'a self, kind: &Kind, others: &[(&'a str, &'a str)]) -> Section<'a>;
+
+    /// Reads the settings of such a section.
+    fn settings<'a>(&'a self, kind: &'static Kind, others: &[(&'a str, &'a str)]) -> Settings<'a>;
+}
+
+impl Cells for Row<'_> {
+    /// Returns the random numbers of a row, from 0 to 1.
+    fn dice(&self) -> Vec<f64> {
         self.dice_of("dice")
     }
 
     /// Returns the random numbers in one of the columns for them, from 0 to 1.
-    pub fn dice_of(&self, column: &str) -> Vec<f64> {
+    fn dice_of(&self, column: &str) -> Vec<f64> {
         let dice = self.numbers(column).into_iter();
         dice.map(|number| number / HIGHEST_DICE).collect()
     }
 
     /// Returns the random number that draws the same time from a range if the lower one of its two
     /// settings always comes first, which a row may have the other way round.
-    pub fn dice_between(&self, dice: f64, [first, second]: [&str; 2]) -> f64 {
+    fn dice_between(&self, dice: f64, [first, second]: [&str; 2]) -> f64 {
         if self.number(first) > self.number(second) {
             1.0 - dice
         } else {
@@ -36,7 +55,7 @@ impl Row<'_> {
     }
 
     /// Builds a section with some settings, and one for each column with its name.
-    pub(super) fn section<'a>(&'a self, kind: &Kind, others: &[(&'a str, &'a str)]) -> Section<'a> {
+    fn section<'a>(&'a self, kind: &Kind, others: &[(&'a str, &'a str)]) -> Section<'a> {
         let lines = self.named_cells().chain(others.iter().copied());
         let lines = lines.map(|(key, value)| Line::Pair {
             key: key.into(),
@@ -49,11 +68,7 @@ impl Row<'_> {
     }
 
     /// Reads the settings of such a section.
-    pub(super) fn settings<'a>(
-        &'a self,
-        kind: &'static Kind,
-        others: &[(&'a str, &'a str)],
-    ) -> Settings<'a> {
+    fn settings<'a>(&'a self, kind: &'static Kind, others: &[(&'a str, &'a str)]) -> Settings<'a> {
         kind.settings(self.named_cells().chain(others.iter().copied()))
     }
 }
@@ -61,7 +76,7 @@ impl Row<'_> {
 /// Compares when a bot holds a key with a cell such as `held 0.6`. The game draws the time with
 /// the opposite of the random number for the chance, between two settings. Without any chance the
 /// time does not matter.
-pub(super) fn compare_key(
+pub(crate) fn compare_key(
     row: &Row,
     column: &str,
     times: [&str; 2],

@@ -7,10 +7,17 @@ conversion loses. This file is for everybody who changes the code, people and AI
 
 | Folder | What is in it |
 |---|---|
-| `core/` | the readers and writers of both games, the model between them, the conversion, the searches and the simulation |
-| `cli/` | the program: commands, and a small server for the page |
-| `cli/page/` | the page of the app, with Angular and Tailwind CSS, built with Bun 1.5 |
-| `web/` | the converter as WebAssembly, for the version that runs in a browser |
+| `core/geometry/`, `core/contracts/` | places and shapes, and what all parts agree on: the model, scenes, runs, drafts, the report and what a trainer has to do |
+| `core/support/` | tables, settings and other helpers |
+| `core/physics/`, `core/simulation/` | how players and bots move, and playing a scenario with both |
+| `core/trainers/` | the reader and writer of each game, which don't know each other |
+| `core/convert/` | the list of the trainers, and the conversion |
+| `core/tests/` | tests over all of it, and recorded numbers |
+| `platform/desktop/` | what only a computer with the games has: the folders of Steam, and installing files |
+| `apps/desk/` | what the app does with a scenario, on a computer and in a browser |
+| `apps/desktop/` | the program: commands, and a small server for the page |
+| `apps/page/` | the page of the app, with Angular and Tailwind CSS, built with Bun 1.5 |
+| `apps/web/` | the converter as WebAssembly, for the version that runs in a browser |
 | `docs/` | how both games work, the rules of the conversion, and the design of the app |
 | `scripts/` | builds of the program and the page for others, and small research tools |
 
@@ -22,7 +29,7 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **Docs first.** The docs are the source of truth. Write down a feature and its limits there, then write the code.
 - **Report every loss.** Whatever a conversion leaves out or only approximates belongs into its report.
 - **The games do not know each other.** A reader never names the game that a scenario goes to, and a writer never names the
-  one that it comes from. Everything goes through the model in `core/src/model`. A test checks this.
+  one that it comes from. Everything goes through the model in `core/contracts/src/model`. A test checks this.
 - **Check rules against the games, not against guesses.** The docs say for each rule whether it was confirmed, read or only
   inferred. Keep that up to date.
 - **Doc comments** on every module, type, function, field and variant, tests included. No comments inside of functions:
@@ -42,7 +49,7 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
     cargo clippy --all --workspace
     cargo test --release --workspace
 
-In `cli/page`: `bun fmt`, `bun check`, `bun lint` and `bun test`.
+In `apps/page`: `bun fmt`, `bun check`, `bun lint` and `bun test`.
 
 Some tests need the installed games or take minutes, and only run with `-- --include-ignored`. While working, set
 `AIMPORT_ONLY` so that they only use the scenarios that a change can affect (`core/tests/corpus.rs`). Run all of them once

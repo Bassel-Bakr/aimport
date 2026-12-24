@@ -36,10 +36,10 @@ const KINDS: [(&str, &str); 4] = [
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     for source in SOURCES {
-        println!("cargo::rerun-if-changed=page/{source}");
+        println!("cargo::rerun-if-changed=../page/{source}");
     }
     for text in HELP {
-        println!("cargo::rerun-if-changed=../{text}");
+        println!("cargo::rerun-if-changed=../../{text}");
     }
     if let Err(reason) = build() {
         println!("cargo::error=the page cannot be built: {reason}");
@@ -65,7 +65,7 @@ fn build() -> Result<(), String> {
 fn bun(arguments: &[&str]) -> Result<(), String> {
     let run = |name| {
         let mut command = Command::new(name);
-        command.args(arguments).current_dir("page").output()
+        command.args(arguments).current_dir("../page").output()
     };
     let output = run("bun").or_else(|error| match error.kind() {
         io::ErrorKind::NotFound if cfg!(windows) => run("bun.cmd"),

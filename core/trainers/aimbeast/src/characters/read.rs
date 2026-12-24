@@ -1,21 +1,21 @@
 //! Reads the player from a `.char` file, and the weapon from a `.weap` file.
 
 use super::{MINUTE, REFILLS, SPREAD_PER_DEGREE};
-use crate::games::aimbeast::bots::knockback::SPEED;
-use crate::games::aimbeast::files::{Files, Losses, Profile};
-use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER};
-use crate::games::aimbeast::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
-use crate::games::aimbeast::schema::{CHARACTER, WEAPON};
-use crate::model::profiles::{
+use crate::bots::knockback::SPEED;
+use crate::files::{Files, Losses, Profile};
+use crate::map::{EYE_HEIGHT, HALF_PLAYER};
+use crate::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
+use crate::schema::{CHARACTER, WEAPON};
+use contracts::model::profiles::{
     Character, Directions, Hitbox, Knockback, Magazine, Movement, Player, Projectile, Range,
     Recoil, Shape, Slowdown, Spread, Weapon,
 };
-use crate::model::{HitDamage, Sourced};
+use contracts::model::{HitDamage, Sourced};
 
 mod aiming;
 
 /// Radius of every player.
-pub(in crate::games::aimbeast) const PLAYER_RADIUS: f64 = 26.0;
+pub(crate) const PLAYER_RADIUS: f64 = 26.0;
 
 /// Radius of a projectile with a scale of 1. Its ball looks as big as it is.
 pub(super) const PROJECTILE_RADIUS: f64 = 50.0;
@@ -43,7 +43,7 @@ const WEAPON_LOSSES: Losses = &[(
 
 /// What the player can do besides standing and shooting from the hip.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::games::aimbeast) struct Stances {
+pub(crate) struct Stances {
     /// Whether the player can aim down sights.
     pub aims: bool,
     /// Whether the player can crouch.
@@ -51,11 +51,7 @@ pub(in crate::games::aimbeast) struct Stances {
 }
 
 /// Reads the player with the weapon, as the files have them.
-pub(in crate::games::aimbeast) fn read(
-    name: &str,
-    stances: Stances,
-    files: &mut Files,
-) -> Sourced<Player> {
+pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<Player> {
     let profile = files.load(&CHARACTER, &CHARACTER_RECORDS, name);
     let mut caveats = profile.losses(CHARACTER_LOSSES);
     if ["", "Crouch"].iter().any(|kind| {
@@ -213,7 +209,7 @@ fn slowdown(profile: &Profile) -> Option<Slowdown> {
 /// strongly it pushes a bot whose target appears at the height of its body, and any other
 /// bot. Only that decides it in the game, wherever the bot is later (docs/porting-followup.md,
 /// C-005). Projectiles stay as they are, because for them the place of the bot decides.
-pub(in crate::games::aimbeast) fn split_knockback(player: &mut Player) -> [f64; 2] {
+pub(crate) fn split_knockback(player: &mut Player) -> [f64; 2] {
     let weapons = player.weapons.iter_mut().map(|weapon| &mut weapon.value);
     let mut rays = weapons.filter(|weapon| weapon.projectile.is_none());
     let Some(knockback) = rays.find_map(|weapon| weapon.knockback.as_mut()) else {

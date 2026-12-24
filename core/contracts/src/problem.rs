@@ -14,7 +14,7 @@ pub struct Problem {
 
 impl Problem {
     /// Builds a problem from its location and message.
-    pub(crate) fn new(location: Location, message: impl Into<String>) -> Self {
+    pub fn new(location: Location, message: impl Into<String>) -> Self {
         Self {
             location,
             message: message.into(),

@@ -10,9 +10,9 @@ use super::map::{EYE_HEIGHT, HALF_PLAYER};
 use super::parts::{NamedValue, Parts, number, scenario_text, text};
 use super::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use super::schema::{CHARACTER, WEAPON};
-use crate::model::profiles::{Character, Directions, Hitbox, Magazine, Player, Weapon};
-use crate::model::{Scenario, Sourced};
-use crate::report::Report;
+use contracts::model::profiles::{Character, Directions, Hitbox, Magazine, Player, Weapon};
+use contracts::model::{Scenario, Sourced};
+use contracts::report::Report;
 
 mod aiming;
 mod read;

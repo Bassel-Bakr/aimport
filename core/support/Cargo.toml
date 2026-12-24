@@ -1,0 +1,19 @@
+[package]
+name = "aimport-support"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "support"
+doctest = false
+
+[features]
+# What only tests need.
+recorded = []
+
+[dependencies]
+aimport-contracts.workspace = true
+aimport-geometry.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -1,12 +1,13 @@
 //! Compares the profiles with what KovaaKs' own functions return.
 
 use super::*;
-use crate::contracts::trainer::{Trainer, find_nothing};
-use crate::games::kovaaks::Kovaaks;
-use crate::games::kovaaks::recorded::{
+use crate::Kovaaks;
+use crate::recorded::Cells;
+use crate::recorded::{
     Finding, Known, Row, Table, compare, compare_equal, compare_key, compare_within, drawn, shown,
 };
-use crate::model::space::Point;
+use contracts::trainer::{Trainer, find_nothing};
+use geometry::space::Point;
 
 /// Highest angle of the spread in the game.
 const WIDEST: f64 = 360.0;

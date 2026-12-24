@@ -2,12 +2,12 @@
 
 use std::path::PathBuf;
 
-use super::steam::Steam;
 use super::stem;
 use crate::convert_all::collect;
 use crate::game_file::extension_of;
-use aimport_core::contracts::trainer::Trainer;
-use aimport_core::convert::TRAINERS;
+use contracts::trainer::Trainer;
+use convert::TRAINERS;
+use platform::steam::Steam;
 
 /// A scenario on this computer.
 pub struct Found {

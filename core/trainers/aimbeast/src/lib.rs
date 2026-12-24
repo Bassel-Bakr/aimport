@@ -3,13 +3,13 @@
 
 use std::error::Error;
 
-use crate::contracts::draft::{Draft, Order};
-use crate::contracts::scene::Show;
-use crate::contracts::trainer::{FindFile, Playing, Search, Trainer};
-use crate::contracts::{Effort, NewScenario};
-use crate::model::Scenario;
-use crate::problem::{Location, Problem};
-use crate::report::Report;
+use contracts::draft::{Draft, Order};
+use contracts::model::Scenario;
+use contracts::problem::{Location, Problem};
+use contracts::report::Report;
+use contracts::scene::Show;
+use contracts::trainer::{FindFile, Playing, Search, Trainer};
+use contracts::{Effort, NewScenario};
 use format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
 use schema::{CLASSES, Class, SCENARIO};
 

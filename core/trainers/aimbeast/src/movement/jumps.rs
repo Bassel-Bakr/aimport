@@ -19,12 +19,12 @@
 use super::events::NewEvent;
 use super::read::{Event, take, uses};
 use super::{GRAVITY, SHORTEST_JUMP, boosts};
-use crate::games::aimbeast::drag::Steering;
-use crate::games::aimbeast::files::{Losses, Profile};
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::{NamedValue, number, text};
-use crate::model::Sourced;
-use crate::model::profiles::{
+use crate::drag::Steering;
+use crate::files::{Losses, Profile};
+use crate::format::Value;
+use crate::parts::{NamedValue, number, text};
+use contracts::model::Sourced;
+use contracts::model::profiles::{
     AirJumps, Bot, Held, Jetpack, Jumps, Movement, Pattern, Range, Stay, stay,
 };
 
@@ -681,7 +681,7 @@ pub(super) fn read_key(
 
 /// When a jetpack is on and off.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(in crate::games::aimbeast) struct Rhythm {
+pub(crate) struct Rhythm {
     /// Time until it may start.
     pub interval: Range,
     /// Time until it may stop.

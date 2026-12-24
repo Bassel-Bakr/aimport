@@ -2,10 +2,10 @@
 //! (docs/porting-followup.md, C-065).
 
 use super::read::Event;
-use crate::games::aimbeast::bots::blink_pause;
-use crate::games::aimbeast::files::Profile;
-use crate::model::Sourced;
-use crate::model::profiles::{Freeze, Pattern, Range, Swing, weighted_mean};
+use crate::bots::blink_pause;
+use crate::files::Profile;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Freeze, Pattern, Range, Swing, weighted_mean};
 
 /// What starts an event at the end of each blink.
 pub(super) const ON_BLINK: &str = "ON BLINK";

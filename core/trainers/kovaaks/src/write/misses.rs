@@ -3,7 +3,7 @@
 
 use super::bodies::vector;
 use super::sections::Pair;
-use crate::model::Scenario;
+use contracts::model::Scenario;
 
 /// Speed of the shots of a weapon that hits at once otherwise.
 const SPEED: f64 = 1_000_000.0;

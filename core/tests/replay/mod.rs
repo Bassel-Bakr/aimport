@@ -10,8 +10,8 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::contracts::NewScenario;
-use aimport_core::contracts::trainer::FindFile;
+use contracts::NewScenario;
+use contracts::trainer::FindFile;
 
 mod aimbeast;
 mod dashes;

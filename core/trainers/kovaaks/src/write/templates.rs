@@ -5,7 +5,7 @@
 //! nothing changes how a bot moves or how a weapon shoots.
 
 use super::sections::Template;
-use crate::tables::Table;
+use support::tables::Table;
 
 /// How bots aim and shoot.
 pub(super) static AIM: Table<Template> =

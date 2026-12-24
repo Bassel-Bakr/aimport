@@ -8,9 +8,9 @@
 
 use super::dashes::{hurts, is_limited, is_used, pause, step, wait};
 use super::profiles::{ROUNDING, SHORTEST_TRY, vector};
-use crate::model::Sourced;
-use crate::model::profiles::Character;
-use crate::settings::Settings;
+use contracts::model::Sourced;
+use contracts::model::profiles::Character;
+use support::settings::Settings;
 
 /// Time in seconds for which a use pulls the trigger.
 const HELD: f64 = 0.1;

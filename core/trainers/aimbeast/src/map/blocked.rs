@@ -2,8 +2,8 @@
 //! (docs/porting-followup.md, C-063).
 
 use super::read::ground;
-use crate::model::space::Point;
-use crate::obstacles::{Capsule, Obstacles};
+use geometry::space::Point;
+use physics::obstacles::{Capsule, Obstacles};
 
 /// Reason for spawn points that are moved out of a block.
 pub(super) const MOVED: &str = "spawn points where a bot would start inside a block are moved out of it, \
@@ -15,7 +15,7 @@ pub(super) const NOWHERE: &str = "a bot would start inside a block at each of it
 
 /// What a scenario does with a bot that would appear inside a block, unless it ignores that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::games::aimbeast) enum Rule {
+pub(crate) enum Rule {
     /// The bot moves out of it, and appears inside if that does not work.
     Adjust,
     /// The bot moves out of it, and does not appear if that does not work.
@@ -38,7 +38,7 @@ impl Rule {
 
 /// The body of a bot that a scenario keeps out of blocks.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(in crate::games::aimbeast) struct Body {
+pub(crate) struct Body {
     /// What happens to a bot inside a block.
     pub rule: Rule,
     /// Radius of its capsule.

@@ -1,11 +1,11 @@
 //! Compares where the player starts in a scenario and in its conversion.
 
-use aimport_core::model::Scenario;
-use aimport_core::model::map::{Effect, Map, Spawn};
-use aimport_core::model::profiles::{self, Character, Head, Hitbox, Movement, Range};
-use aimport_core::model::solid::{self, Solid, Surface};
-use aimport_core::model::space::{Point, Rotation};
-use aimport_core::obstacles::Obstacles;
+use contracts::model::Scenario;
+use contracts::model::map::{Effect, Map, Spawn};
+use contracts::model::profiles::{self, Character, Head, Hitbox, Movement, Range};
+use geometry::solid::{self, Solid, Surface};
+use geometry::space::{Point, Rotation};
+use physics::obstacles::Obstacles;
 
 /// Largest difference in centimetres between equal heights. A player may be 2 cm above the
 /// ground.

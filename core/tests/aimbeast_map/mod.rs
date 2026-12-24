@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use aimport_core::games::aimbeast::format::{SaveObject, Tag, TagValue, Value};
+use aimbeast::format::{SaveObject, Tag, TagValue, Value};
 
 mod zones;
 

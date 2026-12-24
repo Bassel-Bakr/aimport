@@ -1,8 +1,8 @@
 //! Writes the events that make a bot do something.
 
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::{NamedValue, number, text};
-use crate::model::profiles::Range;
+use crate::format::Value;
+use crate::parts::{NamedValue, number, text};
+use contracts::model::profiles::Range;
 
 /// An event of a new bot.
 pub(super) struct NewEvent {

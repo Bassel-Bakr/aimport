@@ -5,12 +5,12 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::{drift, starts};
-use aimport_core::contracts::trainer::FindFile;
-use aimport_core::model::map::{Area, Map};
-use aimport_core::model::profiles::{Bot, Pattern};
-use aimport_core::model::space::Point;
-use aimport_core::model::{BotKind, Scenario};
-use aimport_core::report::Report;
+use contracts::model::map::{Area, Map};
+use contracts::model::profiles::{Bot, Pattern};
+use contracts::model::{BotKind, Scenario};
+use contracts::report::Report;
+use contracts::trainer::FindFile;
+use geometry::space::Point;
 
 mod jumps;
 

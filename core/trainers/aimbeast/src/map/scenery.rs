@@ -7,13 +7,13 @@
 //! corners can be missed.
 
 use super::spawns::{EYE_HEIGHT, place_bots, place_player};
-use crate::games::aimbeast::characters;
-use crate::model::BotKind;
-use crate::model::map::{Map, Spawn};
-use crate::model::profiles::Player;
-use crate::model::solid::Surface;
-use crate::model::space::Point;
-use crate::obstacles::Obstacles;
+use crate::characters;
+use contracts::model::BotKind;
+use contracts::model::map::{Map, Spawn};
+use contracts::model::profiles::Player;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use physics::obstacles::Obstacles;
 
 /// Number of directions in which somebody leaves a place.
 const DIRECTIONS: usize = 150;
@@ -91,7 +91,7 @@ impl Scene {
     /// Looks around in a map. If the player sees no bot at the start, they come into sight later, so
     /// then the player may aim at any place.
     fn new(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> Self {
-        let obstacles = Obstacles::of(&map);
+        let obstacles = Obstacles::of(map);
         let start = place_player(player, map, &obstacles, &mut Vec::new()).spawn;
         let eyes = start.position + Point::new(0.0, 0.0, EYE_HEIGHT);
         let [mut movers, others] = bots(map, kinds, &obstacles, start);
@@ -200,104 +200,5 @@ fn leave(start: Point, obstacles: &Obstacles) -> (Vec<Point>, Vec<Point>) {
     (ends, hits)
 }
 
-/// Tests for solids that stop nothing.
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::games::aimbeast::map::box_solid;
-    use crate::games::aimbeast::map::spawns::tests::{character, kind};
-    use crate::model::map::{Area, SpawnGroup};
-    use crate::model::solid::Solid;
-
-    /// Builds a plate that stands across the way forward.
-    fn plate([x, y, z]: [f64; 3], surface: Surface) -> Solid {
-        let size = Point::new(20.0, 200.0, 200.0);
-        box_solid(Point::new(x, y, z), size, surface)
-    }
-
-    /// Builds an invisible room between -1000 and 1000 with the player at one end and a bot at the
-    /// other.
-    fn room() -> Map {
-        let walls = [0, 1, 2].into_iter().flat_map(|axis| {
-            [-1050.0, 1050.0].map(|far| {
-                let (mut place, mut size) = ([0.0; 3], [2100.0; 3]);
-                (place[axis], size[axis]) = (far, 100.0);
-                box_solid(place.into(), size.into(), Surface::CharacterClip)
-            })
-        });
-        let place = |x| Point::new(x, 0.0, 0.0);
-        Map {
-            solids: walls.collect(),
-            player_spawns: vec![Spawn {
-                position: place(-800.0),
-                ..Spawn::default()
-            }],
-            spawn_groups: vec![SpawnGroup {
-                path: None,
-                bots: vec!["Bot".to_owned()],
-                areas: vec![Area {
-                    position: place(800.0),
-                    ..Area::default()
-                }],
-            }],
-            zones: Vec::new(),
-        }
-    }
-
-    /// Settles a map whose last solid stops nothing. The player and the bot float with these
-    /// speeds. It returns whether there is a wall now, and the changes.
-    fn settle_last(map: &Map, [player, bot]: [f64; 2]) -> (bool, [usize; 2]) {
-        let mut shooter = character(170.0, 0.0);
-        shooter.movement.speed = player;
-        let player = Player {
-            character: shooter,
-            weapons: Vec::new(),
-            clear_view: None,
-        };
-        let mut kind = kind("Bot", 0.0);
-        let target = kind.profile.as_mut().expect("the bot is known");
-        target.value.character.movement.speed = bot;
-        let (new, changes) = settle(map, Some(&player), &[&kind]);
-        let is_wall = new.solids.len() == map.solids.len();
-        if is_wall {
-            let last = new.solids.last().expect("the map has solids");
-            assert_eq!(last.surface, Surface::Wall);
-        }
-        (is_wall, [changes.reached, changes.left_out])
-    }
-
-    /// A plate that nobody can get to becomes a wall without a word. In reach, it does the same
-    /// with one, or is left out if it is in front of the bot or around somebody.
-    #[test]
-    fn plates_become_walls_or_go() {
-        for (place, speeds, expected) in [
-            ([1200.0, 0.0, 0.0], [300.0, 300.0], (true, [0, 0])),
-            ([0.0, 0.0, 1200.0], [300.0, 300.0], (true, [0, 0])),
-            ([0.0, 700.0, 0.0], [0.0, 0.0], (true, [0, 0])),
-            ([0.0, 700.0, 0.0], [0.0, 300.0], (true, [1, 0])),
-            ([0.0, 700.0, 0.0], [300.0, 0.0], (false, [0, 1])),
-            ([0.0, 0.0, 0.0], [0.0, 300.0], (false, [0, 1])),
-            ([0.0, 0.0, 0.0], [0.0, 0.0], (false, [0, 1])),
-            ([805.0, 0.0, 0.0], [0.0, 0.0], (false, [0, 1])),
-            ([-805.0, 0.0, 0.0], [0.0, 0.0], (false, [0, 1])),
-        ] {
-            let mut map = room();
-            map.solids.push(plate(place, Surface::Scenery));
-            assert_eq!(settle_last(&map, speeds), expected, "{place:?} {speeds:?}");
-        }
-    }
-
-    /// Shots at a bot behind a wall do not count. If that is the only bot and it moves, the player
-    /// may aim anywhere.
-    #[test]
-    fn hidden_bots_come_into_sight() {
-        let mut map = room();
-        map.solids.push(plate([-600.0, 0.0, 0.0], Surface::Wall));
-        map.solids.push(plate([0.0, 700.0, 0.0], Surface::Scenery));
-        assert_eq!(settle_last(&map, [0.0, 300.0]), (false, [0, 1]));
-        let mut other = map.spawn_groups[0].areas[0];
-        other.position = Point::new(0.0, -900.0, 0.0);
-        map.spawn_groups[0].areas.push(other);
-        assert_eq!(settle_last(&map, [0.0, 300.0]), (true, [1, 0]));
-    }
-}
+mod tests;

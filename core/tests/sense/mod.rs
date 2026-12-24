@@ -2,12 +2,12 @@
 //! their scenarios, so in most of them the player can stand, see and aim.
 
 use crate::starts::{Start, TOUCH};
-use aimport_core::model::Scenario;
-use aimport_core::model::map::{Map, Spawn};
-use aimport_core::model::profiles::{Bot, Character, Shape};
-use aimport_core::model::solid::{Solid, Surface};
-use aimport_core::model::space::{Face, Point, hull};
-use aimport_core::obstacles::Obstacles;
+use contracts::model::Scenario;
+use contracts::model::map::{Map, Spawn};
+use contracts::model::profiles::{Bot, Character, Shape};
+use geometry::solid::{Solid, Surface};
+use geometry::space::{Face, Point, hull};
+use physics::obstacles::Obstacles;
 
 /// Most places of a bot that are looked at, because it can have thousands.
 const PLACES: usize = 50;

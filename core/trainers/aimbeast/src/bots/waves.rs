@@ -4,9 +4,9 @@
 //! The game looks every 0.02 s whether bots are missing. With a threshold of 0, it only adds some if
 //! there are none, and with instant spawns it then adds all of them at once.
 
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::NamedValue;
-use crate::model::BotKind;
+use crate::format::Value;
+use crate::parts::NamedValue;
+use contracts::model::BotKind;
 
 /// The records for bots that appear together, as a report shows them.
 pub(super) const TARGET: &str =
@@ -20,7 +20,7 @@ const AT_ONCE: &str =
     "all bots come back at once when the last one is dead, because instant spawns have no delay";
 
 /// Returns the records that decide whether all bots appear together.
-pub(in crate::games::aimbeast) fn records(together: bool) -> [NamedValue; 2] {
+pub(crate) fn records(together: bool) -> [NamedValue; 2] {
     let system = if together { "INSTANT" } else { "NORMAL" };
     [
         ("SpawningSystem", Value::Str(system.into())),

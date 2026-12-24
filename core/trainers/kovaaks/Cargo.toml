@@ -1,0 +1,22 @@
+[package]
+name = "aimport-kovaaks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "kovaaks"
+doctest = false
+
+[dependencies]
+aimport-contracts.workspace = true
+aimport-geometry.workspace = true
+aimport-physics.workspace = true
+aimport-simulation.workspace = true
+aimport-support.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+aimport-physics = { workspace = true, features = ["samples"] }
+aimport-support = { workspace = true, features = ["recorded"] }

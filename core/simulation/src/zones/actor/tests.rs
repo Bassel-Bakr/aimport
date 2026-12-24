@@ -1,0 +1,517 @@
+//! Tests for bots in their rooms.
+
+use super::*;
+use crate::samples::{map, runner};
+use crate::zones::growth::End;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Boost, Dash, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::Rotation;
+use physics::walls::Turning;
+
+/// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.
+fn live(bot: Bot, map: &Map, height: Height, time: f64) -> Vec<Point> {
+    watch(bot, map, (height, None), time, |actor| actor.middle())
+}
+
+/// Lets a bot live for some seconds in a map with its height and growth, and returns what is to see of it after
+/// each frame, until it dies.
+fn watch<T>(
+    bot: Bot,
+    map: &Map,
+    (height, growth): (Height, Option<Growth>),
+    time: f64,
+    look: impl Fn(&Actor<Turning>) -> T,
+) -> Vec<T> {
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let obstacles = Obstacles::of(&map);
+    let kinds = std::slice::from_ref(&kind);
+    let role = Role::new(&kind, kinds, map, &obstacles).expect("there is a place for it");
+    let manners = |bot: &Bot, pattern: Option<&Pattern>| Manner {
+        turns: Turning::pair(
+            pattern.and_then(|it| it.walls),
+            bot.character.movement.speed,
+        ),
+        height,
+        sweep: None,
+        growth,
+    };
+    let mut actor = Actor::new(&role, 1, &manners, true);
+    let mut places = Vec::new();
+    for frame in 0..(time / FRAME).round() as usize {
+        if actor.step(frame as f64 * FRAME) {
+            break;
+        }
+        places.push(look(&actor));
+    }
+    places
+}
+
+/// Returns a bot that flies down for 100 s, then up.
+fn flier() -> Bot {
+    let mut bot = runner();
+    let time = Range::new(100.0, 100.0);
+    let pattern = &mut bot.patterns[0].value;
+    pattern.upward = pattern.forward.take().map(|_| Swing {
+        there: time,
+        back: time,
+        ..Swing::default()
+    });
+    pattern.first.upward = pattern.first.forward.take();
+    bot.character.movement.flight = Some(Flight {
+        up_speed: 500.0,
+        down_speed: 500.0,
+        up_acceleration: 5000.0,
+        down_acceleration: 5000.0,
+    });
+    bot
+}
+
+/// Returns the longest time in seconds that a bot stays at one of the side walls of its room. It turns around when it
+/// is slower than 95% of its speed of 1000 cm/s, and jumps with a speed under a gravity. The player is so far away
+/// that it meets the walls head-on.
+fn longest_ride(jump_speed: f64, gravity: f64) -> f64 {
+    let mut bot = runner();
+    bot.character.hitbox.radius = 50.0;
+    let movement = &mut bot.character.movement;
+    movement.speed = 1000.0;
+    movement.acceleration = 15000.0;
+    movement.jump_speed = jump_speed;
+    movement.gravity = gravity;
+    movement.air_control = 1.0;
+    movement.keeps_jumping = true;
+    let pattern = &mut bot.patterns[0].value;
+    let always = Range::new(1000.0, 1000.0);
+    pattern.sideways = pattern.forward.take().map(|_| Swing {
+        there: always,
+        back: always,
+        ..Swing::default()
+    });
+    pattern.first.sideways = pattern.first.forward.take();
+    pattern.walls = Some(WallTurn {
+        delay: Range::new(0.01, 0.02),
+        speed: Some(0.95),
+        gap: 0.0,
+        ahead: false,
+    });
+    pattern.jumps = Some(Jumps {
+        held: Held::ByChance(1.0),
+        interval: Range::new(0.3, 0.7),
+    });
+    let mut room = map(&[]);
+    room.player_spawns[0].position.x = -100_000.0;
+    room.solids.extend([-1000.0, 1000.0].map(|side| Solid {
+        shape: Shape::Box,
+        position: Point::new(0.0, side, 0.0),
+        rotation: Rotation::default(),
+        size: Point::new(20000.0, 100.0, 20000.0),
+        surface: Surface::Wall,
+    }));
+    let places = live(bot, &room, Height::default(), 60.0);
+    let ends = places.iter().map(|place| place.y.abs());
+    let end = ends.clone().fold(0.0, f64::max);
+    let mut rides = vec![0_usize];
+    for place in ends {
+        if end - place < 3.0 {
+            *rides.last_mut().expect("there is one") += 1;
+        } else {
+            rides.push(0);
+        }
+    }
+    rides.into_iter().max().unwrap_or_default() as f64 * FRAME
+}
+
+/// The speed up or down counts for whether a bot is blocked. So a bot like the one of Pasu Track Extrasmooth TE rides
+/// along a wall while its jump is faster than that share of its speed, and one with a slower jump never does.
+#[test]
+fn fast_jumps_ride_walls() {
+    let ride = longest_ride(1200.0, 0.35);
+    assert!((0.3..0.85).contains(&ride), "{ride}");
+    let ride = longest_ride(900.0, 0.197);
+    assert!(ride < 0.12, "{ride}");
+}
+
+/// A bot moves with its speed to the player, and comes back after its time.
+#[test]
+fn bots_move_by_their_times() {
+    let mut bot = runner();
+    bot.character.movement.speed = 200.0;
+    let places = live(bot, &map(&[]), Height::Stopped, 20.0);
+    let after = |time: f64| places[(time / FRAME).round() as usize - 1].x;
+    assert!((after(5.0) - 1000.0).abs() < 20.0, "{}", after(5.0));
+    assert!((after(10.0) - 2000.0).abs() < 20.0, "{}", after(10.0));
+    assert!((after(15.0) - 1000.0).abs() < 40.0, "{}", after(15.0));
+}
+
+/// A bot that crouches in turns has its own speed first and then the other one, after each time.
+#[test]
+fn crouching_bots_change_their_speed() {
+    let mut bot = runner();
+    bot.character.movement.speed = 200.0;
+    bot.character.movement.braking_friction = 1.0;
+    bot.character.movement.gravity = 1.0;
+    bot.patterns[0].value.crouching = Some(Crouching {
+        interval: Range::new(1.0, 1.0),
+        held: Held::InTurns {
+            pause: Range::default(),
+        },
+        speed: 2.0,
+        height: 1.0,
+    });
+    let places = live(bot, &map(&[]), Height::Stopped, 4.0);
+    let at = |time: f64| places[((time / FRAME).round() as usize).max(1) - 1].x;
+    let ways = [0.0, 1.0, 2.0, 3.0].map(|time| at(time + 1.0) - at(time));
+    for (way, expected) in ways.into_iter().zip([200.0, 400.0, 200.0, 400.0]) {
+        assert!((way - expected).abs() < 15.0, "{ways:?}");
+    }
+}
+
+/// A bot that crouches on the ground gets lower with its feet in place, and one that grows does so around its
+/// middle.
+#[test]
+fn bots_change_their_size() {
+    let mut bot = runner();
+    bot.character.movement.gravity = 1.0;
+    let grown = Growth {
+        sizes: [2.0, 3.0, 3.0],
+        times: [1.0, 100.0, 1.0],
+        end: End::Stays,
+    };
+    let manner = (Height::Stopped, Some(grown));
+    let look = |bot: &Bot| watch(bot.clone(), &map(&[]), manner, 2.0, |actor| actor.seen());
+    let sizes = look(&bot);
+    let (middle, size) = sizes[(0.5 / FRAME) as usize];
+    assert!(
+        (size[0] - 2.5).abs() < 0.03 && size[0] == size[1],
+        "{size:?}"
+    );
+    assert!((middle.z - 50.0).abs() < 1.0, "{middle:?}");
+    bot.patterns[0].value.crouching = Some(Crouching {
+        interval: Range::new(9.0, 9.0),
+        held: Held::ByChance(1.0),
+        speed: 1.0,
+        height: 0.5,
+    });
+    let sizes = watch(bot, &map(&[]), (Height::Stopped, None), 2.0, |actor| {
+        actor.seen()
+    });
+    let (middle, size) = sizes[60];
+    assert_eq!(size, [1.0, 0.5]);
+    assert!((middle.z - 25.0).abs() < 1.0, "{middle:?}");
+}
+
+/// A floor stops a flying bot in one game, and turns it around in the other one.
+#[test]
+fn floors_stop_or_turn_flying_bots() {
+    let mut room = map(&[]);
+    room.spawn_groups[0].areas[0].position.z = 1000.0;
+    let lowest = |places: &[Point]| places.iter().map(|it| it.z).fold(f64::INFINITY, f64::min);
+    let mut bots = [flier(), flier()];
+    for bot in &mut bots {
+        let first = &mut bot.patterns[0].value.first.upward;
+        first.as_mut().expect("it has one").half = Half::Back;
+    }
+    let [stopped, turned] = bots;
+    let stopped = live(stopped, &room, Height::Stopped, 6.0);
+    let end = stopped.last().expect("it lives").z;
+    assert!((end - 50.0).abs() < 5.0, "{end}");
+    let looks = Looks {
+        ranges: [200.0, 200.0],
+        braking: [5000.0, 5000.0],
+    };
+    let turned = live(turned, &room, Height::Turned(looks), 6.0);
+    let low = lowest(&turned);
+    assert!((200.0..260.0).contains(&low), "{low}");
+    assert!(turned.last().expect("it lives").z > low + 500.0);
+}
+
+/// Returns the room with a slope of some degrees that begins 1000 cm before the bot, and a bot that runs there.
+fn hill(angle: f64) -> (Bot, Map) {
+    let mut room = map(&[]);
+    let mut slope = room.solids[0].clone();
+    slope.rotation = Rotation::from_degrees(0.0, angle, 0.0);
+    let (sin, cos) = angle.to_radians().sin_cos();
+    slope.position = Point::new(1000.0 + 50.0 * sin, 0.0, -50.0 * cos);
+    room.solids.push(slope);
+    room.player_spawns[0].position = Point::new(4000.0, 0.0, 50.0);
+    let mut bot = runner();
+    let movement = &mut bot.character.movement;
+    movement.speed = 500.0;
+    movement.gravity = 1.0;
+    movement.step_height = 45.0;
+    movement.steepest_slope = 44.765;
+    (bot, room)
+}
+
+/// Bots walk up slopes until an angle, and none that are steeper.
+#[test]
+fn bots_walk_up_some_slopes() {
+    for (angle, climbs) in [(40.0, true), (50.0, false)] {
+        let (bot, room) = hill(angle);
+        let places = live(bot, &room, Height::Stopped, 4.0);
+        let highest = places.iter().map(|it| it.z).fold(0.0, f64::max);
+        assert_eq!(highest > 400.0, climbs, "{angle}: {highest}");
+        assert!(climbs || highest < 120.0, "{highest}");
+    }
+}
+
+/// A bot that lands on a steep slope slides down faster and faster.
+#[test]
+fn bots_slide_down_steep_slopes() {
+    let (mut bot, mut room) = hill(60.0);
+    room.spawn_groups[0].areas[0].position = Point::new(1500.0, 0.0, 950.0);
+    bot.patterns.clear();
+    let places = live(bot, &room, Height::Stopped, 3.0);
+    let end = places.last().expect("it lives");
+    assert!((end.z - 50.0).abs() < 5.0 && end.x < 1000.0, "{end:?}");
+    let after = |time: f64| places[(time / FRAME) as usize].x;
+    let ways = [0.3, 0.6].map(|time| after(time) - after(time + 0.3));
+    assert!(ways[1] > 1.2 * ways[0] && ways[0] > 5.0, "{ways:?}");
+}
+
+/// A bot that flies down along a slope turns around as a whole at the floor, and also without a level part.
+#[test]
+fn floors_turn_bots_on_a_slope() {
+    let mut room = map(&[]);
+    room.spawn_groups[0].areas[0].position.z = 1000.0;
+    for is_level in [false, true] {
+        let mut bot = flier();
+        let pattern = &mut bot.patterns[0].value;
+        let first = pattern.first.upward.as_mut().expect("it has one");
+        first.half = Half::Back;
+        pattern.slope = Some(Half::Back);
+        pattern.walls = Some(WallTurn {
+            delay: Range::default(),
+            speed: None,
+            gap: 0.0,
+            ahead: false,
+        });
+        if is_level {
+            pattern.sideways = pattern.upward;
+            pattern.first.sideways = Some(Start {
+                half: Half::There,
+                returns: true,
+            });
+        }
+        let places = live(bot, &room, Height::Stopped, 3.0);
+        let side = |place: &Point| place.y.abs();
+        let far = places.iter().map(side).fold(0.0, f64::max);
+        let end = places.last().expect("it lives");
+        assert!(end.z > 400.0, "{is_level}: {end:?}");
+        assert_eq!(far > 500.0, is_level, "{far}");
+        assert!(!is_level || side(end) < far - 300.0, "{far} {end:?}");
+    }
+}
+
+/// A flying bot without times brakes in one game and keeps its speed in the other one.
+#[test]
+fn thrown_bots_brake_or_go_on() {
+    let up = Point::new(0.0, 0.0, 1.0);
+    let launch = contracts::model::map::Effect::Launch(contracts::model::map::Launch {
+        way: up,
+        speed: Range::new(500.0, 500.0),
+    });
+    let room = map(&[(Point::new(0.0, 0.0, 50.0), launch)]);
+    let mut bot = flier();
+    bot.patterns.clear();
+    let end = |height| {
+        live(bot.clone(), &room, height, 2.0)
+            .last()
+            .expect("it lives")
+            .z
+    };
+    assert!(
+        (end(Height::Kept) - 1050.0).abs() < 20.0,
+        "{}",
+        end(Height::Kept)
+    );
+    assert!(end(Height::Stopped) < 100.0, "{}", end(Height::Stopped));
+}
+
+/// A jetpack that starts close to the floor holds a bot above it, which falls without one.
+#[test]
+fn jetpacks_hold_bots_above_the_floor() {
+    let mut room = map(&[]);
+    room.spawn_groups[0].areas[0].position.z = 1000.0;
+    let mut bot = runner();
+    bot.character.movement.gravity = 1.0;
+    let never = Range::new(100.0, 100.0);
+    let jet = Jet {
+        interval: never,
+        duration: Range::new(0.5, 0.5),
+        starts: 1.0,
+        stops: 1.0,
+        force: Range::new(6000.0, 6000.0),
+        ramp: 0.0,
+        speed: 1000.0,
+        braking: 0.0,
+        clearances: [600.0, 0.0],
+        jump: None,
+    };
+    let lowest = |height| {
+        let places = live(bot.clone(), &room, height, 6.0);
+        places.iter().map(|it| it.z).fold(f64::INFINITY, f64::min)
+    };
+    assert!((lowest(Height::Stopped) - 50.0).abs() < 1.0);
+    assert!(lowest(Height::Lifted(jet)) > 400.0);
+}
+
+/// A bot that appears partly in the floor or in a ceiling gets out of it and stays in the room.
+#[test]
+fn bots_get_out_of_floors_and_ceilings() {
+    for height in [40.0, 60.0] {
+        let mut room = map(&[]);
+        let mut roof = room.solids[0].clone();
+        roof.position.z = 155.0;
+        room.solids.push(roof);
+        room.spawn_groups[0].areas[0].position.z = height;
+        let mut bot = runner();
+        bot.patterns.clear();
+        let end = *live(bot, &room, Height::Stopped, 0.5)
+            .last()
+            .expect("it lives");
+        assert!(end.x.hypot(end.y) < 1.0, "{end:?}");
+        assert!((50.0..=55.0).contains(&end.z), "{end:?}");
+    }
+}
+
+/// A bot on a path comes back to its start after a round.
+#[test]
+fn paths_are_closed() {
+    let mut room = map(&[]);
+    let corners = [[0.0, 0.0], [300.0, 0.0], [300.0, 400.0]];
+    room.spawn_groups[0].path = Some(Sourced::unsourced(Path {
+        points: corners.map(|[x, y]| Point::new(x, y, 100.0)).to_vec(),
+        speed: 600.0,
+    }));
+    let places = live(runner(), &room, Height::Stopped, 3.0);
+    let after = |time: f64| places[(time / FRAME).round() as usize];
+    assert!((after(0.5) - Point::new(300.0, 0.0, 100.0)).length() < 1.0);
+    assert!((after(2.0) - Point::new(0.0, 0.0, 100.0)).length() < 1.0);
+}
+
+/// A bot that flies at the player dies at the end of its last leg.
+#[test]
+fn approaches_end() {
+    let mut bot = runner();
+    bot.approach = Some(Approach {
+        start: 0.0,
+        legs: vec![
+            Leg {
+                time: 1.0,
+                speed: 300.0,
+            },
+            Leg {
+                time: 0.5,
+                speed: 600.0,
+            },
+        ],
+    });
+    let places = live(bot, &map(&[]), Height::Stopped, 5.0);
+    assert!((places.len() as f64 * FRAME - 1.5).abs() < 0.05);
+    let end = places.last().expect("it lives").x;
+    assert!((end - 600.0).abs() < 20.0, "{end}");
+}
+
+/// A dash leads a bot as far as it says, a stop holds it, and a push lifts it.
+#[test]
+fn bots_dash_stop_and_rise() {
+    let often = Range::new(100.0, 100.0);
+    let mut calm = runner();
+    calm.patterns.clear();
+    let mut dashes = calm.clone();
+    dashes.dash = Some(Sourced::unsourced(Dash {
+        heading: Heading::Ahead,
+        way: 500.0,
+        time: 0.25,
+        pause: often,
+        waits: false,
+        hits: None,
+    }));
+    let end = |bot| {
+        *live(bot, &map(&[]), Height::Stopped, 1.0)
+            .last()
+            .expect("it lives")
+    };
+    assert!((end(dashes).x - 500.0).abs() < 20.0);
+    let mut stops = runner();
+    stops.freeze = Some(Sourced::unsourced(Freeze {
+        time: Range::new(0.5, 0.5),
+        pause: often,
+        waits: false,
+    }));
+    assert!((end(runner()).x - end(stops).x - 500.0).abs() < 20.0);
+    let mut boosts = calm;
+    boosts.character.movement.gravity = 1.0;
+    boosts.boost = Some(Sourced::unsourced(Boost {
+        speed: 600.0,
+        along: None,
+        in_air: true,
+        health: 0.0,
+        pause: often,
+        delay: Range::default(),
+        waits: false,
+    }));
+    let places = live(boosts, &map(&[]), Height::Stopped, 1.0);
+    let top = places.iter().map(|it| it.z).fold(0.0, f64::max);
+    assert!(top > 150.0, "{top}");
+}
+
+/// Returns how far from the player a bot is in each frame of 20 s that sweeps through its distance.
+fn sweeping(chance: f64) -> Vec<f64> {
+    let mut bot = runner();
+    let movement = &mut bot.character.movement;
+    (movement.gravity, movement.braking_friction) = (1.0, 10.0);
+    let ends = Range::new(1500.0, 2000.0);
+    let pattern = &mut bot.patterns[0].value;
+    pattern.distance = Some(ends);
+    let sweep = Sweep {
+        ends,
+        chance,
+        pause: Range::new(1.0, 1.0),
+    };
+    let sweep = pattern.forward.map(|swing| (sweep, swing));
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let map = map(&[]);
+    let obstacles = Obstacles::of(&map);
+    let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
+    let manners = |_: &Bot, _: Option<&Pattern>| Manner {
+        growth: None,
+        turns: Turning::pair(None, 1000.0),
+        height: Height::Stopped,
+        sweep,
+    };
+    let mut actor = Actor::new(&role, 1, &manners, false);
+    let frames = 0..(20.0 / FRAME) as usize;
+    let away = frames.map(|frame| {
+        actor.step(frame as f64 * FRAME);
+        actor.away()
+    });
+    away.collect()
+}
+
+/// A bot that sweeps moves from one end of its distance to the other, although its own times are much longer.
+/// It may pause before it turns around.
+#[test]
+fn bots_sweep_through_their_distance() {
+    let is_still = |away: &[f64]| (away[0] - away[1]).abs() < 0.1;
+    let [free, paused] = [0.0, 1.0].map(sweeping);
+    for away in [&free, &paused] {
+        let after = &away[(2.0 / FRAME) as usize..];
+        let nearest = after.iter().copied().fold(f64::INFINITY, f64::min);
+        let farthest = after.iter().copied().fold(0.0, f64::max);
+        assert!((1350.0..1500.0).contains(&nearest), "{nearest}");
+        assert!((2000.0..2150.0).contains(&farthest), "{farthest}");
+    }
+    let still = |away: &[f64]| away.windows(2).filter(|pair| is_still(pair)).count();
+    assert!(still(&free) < 60, "{}", still(&free));
+    assert!(still(&paused) as f64 * FRAME > 8.0, "{}", still(&paused));
+}

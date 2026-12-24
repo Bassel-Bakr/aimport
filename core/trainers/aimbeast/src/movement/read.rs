@@ -7,16 +7,16 @@ use super::{
     PAUSES, PROFILES, coupled, crouching, fading, lost, reactions, restarts, speed_ahead, speeds,
     stops, timers, waiting, walls,
 };
-use crate::distances::crossing::Sweep;
-use crate::games::aimbeast::files::{Files, Losses, Profile};
-use crate::games::aimbeast::format::{FString, Value};
-use crate::games::aimbeast::presets::MOVEMENT_RECORDS;
-use crate::games::aimbeast::schema::{MOVEMENT, RECORDING};
-use crate::model::Sourced;
-use crate::model::profiles::{
+use crate::files::{Files, Losses, Profile};
+use crate::format::{FString, Value};
+use crate::presets::MOVEMENT_RECORDS;
+use crate::schema::{MOVEMENT, RECORDING};
+use contracts::model::Sourced;
+use contracts::model::profiles::{
     Boost, Directions, First, Flight, Freeze, Half, Held, Hitbox, Jetpack, Jumps, Movement,
     Pattern, Range, Start, Swing,
 };
+use physics::distances::crossing::Sweep;
 
 /// Share of all weights from which on that of a direction makes it the first one.
 const SURE: f64 = 0.99;
@@ -106,7 +106,7 @@ const RANDOM_DIRECTION: &str =
 const SPEED_OF_WHOLE: f64 = 500.0;
 
 /// How a bot moves.
-pub(in crate::games::aimbeast) struct Read {
+pub(crate) struct Read {
     /// The movement profiles.
     pub patterns: Vec<Sourced<Pattern>>,
     /// Whether they follow each other in their order.
@@ -137,7 +137,7 @@ struct Vertical {
 
 /// Reads the movement of a bot with this body, and adds its directions, its flight, its jumps and
 /// its jetpack to what it can do.
-pub(in crate::games::aimbeast) fn read(
+pub(crate) fn read(
     bot: &Profile,
     hitbox: &Hitbox,
     movement: &mut Movement,

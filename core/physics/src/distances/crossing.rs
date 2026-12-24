@@ -2,7 +2,7 @@
 
 use super::{Rule, Way, draw, first_way, time_of};
 use crate::heights::dice::Dice;
-use crate::model::profiles::{Range, Swing};
+use contracts::model::profiles::{Range, Swing};
 
 /// Number of frames from one look at the distance to the next.
 const CHECK: usize = 3;

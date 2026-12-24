@@ -3,15 +3,15 @@
 //! The app on a computer and the one in a browser share this. They only differ in where files come from, and
 //! where new ones go.
 
-use crate::contracts::draft::{Change, Order, Sheet};
-use crate::contracts::run::Talk;
-use crate::contracts::scene::{Scene, Show, Wish};
-use crate::contracts::trainer::{FileName, FindFile, Trainer};
-use crate::contracts::{Effort, NewScenario};
-use crate::convert::{Conversion, TRAINERS};
-use crate::report::Report;
-use crate::session::finish;
+use contracts::draft::{Change, Order, Sheet};
+use contracts::report::Report;
+use contracts::run::Talk;
+use contracts::scene::{Scene, Show, Wish};
+use contracts::trainer::{FileName, FindFile, Trainer};
+use contracts::{Effort, NewScenario};
+use convert::{Conversion, TRAINERS};
 use serde::{Deserialize, Serialize};
+use simulation::session::finish;
 
 /// Shortest and longest time in seconds for which a scenario is played.
 const TIMES: [f64; 2] = [1.0, 120.0];

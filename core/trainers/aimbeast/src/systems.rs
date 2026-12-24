@@ -8,8 +8,8 @@
 
 use super::WHOLE_POINTS;
 use super::parts::{NamedValue, number, text};
-use crate::model::{Scenario as Model, Strafes};
-use crate::report::Report;
+use contracts::model::{Scenario as Model, Strafes};
+use contracts::report::Report;
 
 /// Points for each second in which the player moves at full speed, in the distance system.
 const PER_SECOND: f64 = 20.0;

@@ -4,12 +4,12 @@ use super::meshes::parts;
 use super::read::{find_tag, kind, placement};
 use super::zones::{PAD, PAD_FIELDS, PORTAL, PORTAL_FIELDS};
 use super::{PADS, PORTALS, marker};
-use crate::contracts::draft::{Item, Kind};
-use crate::draft::{Body, fresh};
-use crate::games::aimbeast::format::{FString, Record, Tag, TagValue, Value};
-use crate::model::map::Spawn;
-use crate::model::mesh::Placement;
-use crate::settings::shorten;
+use crate::format::{FString, Record, Tag, TagValue, Value};
+use contracts::draft::{Item, Kind};
+use contracts::model::map::Spawn;
+use geometry::mesh::Placement;
+use support::draft::{Body, fresh};
+use support::settings::shorten;
 
 /// The lists of classes, each with what its items are. Another list has their places.
 const LISTS: [(&str, &str); 4] = [
@@ -64,7 +64,7 @@ const NO_LIST: &str = "the map has no list for this";
 const COUNTED: &str = "a teleporter cannot be deleted, because others count on its number";
 
 /// The records of a map.
-pub(in crate::games::aimbeast) struct Items<'a>(pub &'a mut Vec<Record>);
+pub(crate) struct Items<'a>(pub &'a mut Vec<Record>);
 
 /// Finds the value of a record.
 fn find<'a>(records: &'a [Record], name: &str) -> Option<&'a Value> {

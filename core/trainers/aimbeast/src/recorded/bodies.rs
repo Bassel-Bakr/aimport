@@ -1,8 +1,9 @@
 //! Compares the bodies of bots, their health, and how they fall and crouch.
 
+use super::Records;
 use super::*;
-use crate::model::profiles::{Crouching, Held, Shape, Slowdown};
-use crate::recorded::shown;
+use contracts::model::profiles::{Crouching, Held, Shape, Slowdown};
+use support::recorded::shown;
 
 /// Half the width of every part of a body with the scale 1.
 const HALF_PART: f64 = 50.0;

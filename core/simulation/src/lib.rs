@@ -1,0 +1,9 @@
+//! Bots, the player, zones and whole scenes, by rules whose settings a trainer chooses.
+
+pub mod judge;
+#[cfg(any(test, feature = "samples"))]
+pub mod samples;
+pub mod scene;
+pub mod session;
+pub mod stage;
+pub mod zones;

@@ -4,10 +4,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use aimport_core::games::aimbeast::format::{
+use aimbeast::format::{
     Container, Record, SaveHeader, SaveObject, StructArray, Tag, TagValue, Value,
 };
-use aimport_core::games::aimbeast::schema::MAP;
+use aimbeast::schema::MAP;
 
 /// Writes a file for one test and returns its path.
 fn write_file(name: &str, content: &[u8]) -> PathBuf {

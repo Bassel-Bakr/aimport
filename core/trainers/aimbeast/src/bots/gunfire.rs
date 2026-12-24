@@ -4,14 +4,14 @@ use std::error::Error;
 
 use super::FRAME;
 use super::knockback::SPEED;
-use crate::games::aimbeast::characters::weapon_records;
-use crate::games::aimbeast::format::Value;
-use crate::games::aimbeast::parts::{NamedValue, Parts, number, scenario_text};
-use crate::games::aimbeast::presets::WEAPON_RECORDS;
-use crate::games::aimbeast::schema::WEAPON;
-use crate::model::Sourced;
-use crate::model::profiles::{Gun, Knockback, Range};
-use crate::report::Report;
+use crate::characters::weapon_records;
+use crate::format::Value;
+use crate::parts::{NamedValue, Parts, number, scenario_text};
+use crate::presets::WEAPON_RECORDS;
+use crate::schema::WEAPON;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Gun, Knockback, Range};
+use contracts::report::Report;
 
 /// Chance of a shot to hit in every known file, for a bot whose chance is not known.
 const USUAL_CHANCE: f64 = 0.35;

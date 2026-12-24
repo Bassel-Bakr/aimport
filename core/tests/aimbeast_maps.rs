@@ -2,17 +2,17 @@
 //! built from the blocks of Aimbeast. The shapes are described a second time
 //! here.
 
+use aimbeast::format::{Container, SaveObject};
+use aimbeast::schema::MAP;
 use aimbeast_map::{Block, Vector, blocks, check, turn};
-use aimport_core::contracts::trainer::find_nothing;
-use aimport_core::contracts::{Effort, NewScenario};
-use aimport_core::convert::{convert, find};
-use aimport_core::games::aimbeast::format::{Container, SaveObject};
-use aimport_core::games::aimbeast::schema::MAP;
-use aimport_core::model::map::{Map, Spawn};
-use aimport_core::model::solid::{Shape, Solid, Surface};
-use aimport_core::model::space::{Point, Rotation};
-use aimport_core::model::{Bots, Scenario, Sourced};
-use aimport_core::report::Report;
+use contracts::model::map::{Map, Spawn};
+use contracts::model::{Bots, Scenario, Sourced};
+use contracts::report::Report;
+use contracts::trainer::find_nothing;
+use contracts::{Effort, NewScenario};
+use convert::{convert, find};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation};
 
 mod aimbeast_map;
 

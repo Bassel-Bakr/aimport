@@ -6,14 +6,16 @@ use super::{
     BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, HIT_PAUSE, SCORE_MULTIPLIERS, SHORTEST,
     blinks, capsule_height, slowing,
 };
-use crate::games::aimbeast::files::{Files, Losses, Profile};
-use crate::games::aimbeast::map::blocked::{Body, Rule};
-use crate::games::aimbeast::map::read::{Height, Need};
-use crate::games::aimbeast::movement;
-use crate::games::aimbeast::presets::BOT_RECORDS;
-use crate::games::aimbeast::schema::BOT;
-use crate::model::profiles::{Bot, Character, Directions, Head, Hitbox, Movement, Range, Shape};
-use crate::model::{BotKind, Sourced};
+use crate::files::{Files, Losses, Profile};
+use crate::map::blocked::{Body, Rule};
+use crate::map::read::{Height, Need};
+use crate::movement;
+use crate::presets::BOT_RECORDS;
+use crate::schema::BOT;
+use contracts::model::profiles::{
+    Bot, Character, Directions, Head, Hitbox, Movement, Range, Shape,
+};
+use contracts::model::{BotKind, Sourced};
 
 /// Radius that stands for the one of a human body.
 const HUMAN_RADIUS: f64 = 45.0;
@@ -48,7 +50,7 @@ const MOVING_LOSSES: Losses = &[(
 )];
 
 /// What the scenario says about all its bots.
-pub(in crate::games::aimbeast) struct Rules {
+pub(crate) struct Rules {
     /// Movement of the player, which some bots copy.
     pub player: Movement,
     /// Factor of the gravity.
@@ -72,7 +74,7 @@ pub(in crate::games::aimbeast) struct Rules {
 
 /// A bot in the list of a scenario.
 #[derive(Debug, Clone, PartialEq)]
-pub(in crate::games::aimbeast) struct Entry {
+pub(crate) struct Entry {
     /// Name of its file.
     pub name: String,
     /// How often it appears compared to the others.
@@ -83,7 +85,7 @@ pub(in crate::games::aimbeast) struct Entry {
 
 /// All bots of a scenario.
 #[derive(Debug, Default)]
-pub(in crate::games::aimbeast) struct ReadBots {
+pub(crate) struct ReadBots {
     /// The bots in their order.
     pub kinds: Vec<BotKind>,
     /// What each kind needs to appear.
@@ -111,11 +113,7 @@ struct ReadBot {
 
 /// Reads all bots. One that uses several groups of spawn points becomes a kind
 /// for each of them.
-pub(in crate::games::aimbeast) fn read_all(
-    entries: &[Entry],
-    rules: &Rules,
-    files: &mut Files,
-) -> ReadBots {
+pub(crate) fn read_all(entries: &[Entry], rules: &Rules, files: &mut Files) -> ReadBots {
     let mut known: BTreeMap<String, ReadBot> = BTreeMap::new();
     let mut all = ReadBots::default();
     for Entry {

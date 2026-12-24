@@ -1,12 +1,12 @@
 //! Tests for the conversion from KovaaKs to Aimbeast, one rule at a time.
 
 use super::*;
-use crate::contracts::Effort;
-use crate::contracts::trainer::find_nothing;
-use crate::games::aimbeast::Aimbeast;
-use crate::games::aimbeast::format::{Container, SaveObject, TagValue, Value};
-use crate::games::aimbeast::schema::SCENARIO;
-use crate::games::kovaaks::Kovaaks;
+use aimbeast::Aimbeast;
+use aimbeast::format::{Container, SaveObject, TagValue, Value};
+use aimbeast::schema::SCENARIO;
+use contracts::Effort;
+use contracts::trainer::find_nothing;
+use kovaaks::Kovaaks;
 
 /// Settings that a scenario needs, all others missing.
 const NAMES: &str = "PlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
@@ -19,7 +19,7 @@ const PLAYER: &str = "[Character Profile]\nName=Me\nWeaponProfileNames=Gun;;\n\
 /// Converts settings and sections, or returns the error as text.
 fn try_convert(settings: &str, sections: &str) -> Result<(SaveObject, Report), String> {
     let text = format!("{settings}{sections}[Map Data]\nreflex map version 8");
-    let result = crate::convert::convert(
+    let result = convert::convert(
         &Kovaaks,
         &Aimbeast,
         text.as_bytes(),
@@ -728,7 +728,7 @@ fn distance_and_strafe_points_stay_the_same() {
     let settings = "ScorePerDistance=0.01\nMaxDistanceTraveledScore=100\nMBSEnable=true\n\
         MBSTime2Mult=4\nMBSFBInstead=true\nMaxMBSScore=50\n";
     let text = format!("{NAMES}{settings}{PLAYER}[Map Data]\nreflex map version 8");
-    let result = crate::convert::convert(
+    let result = convert::convert(
         &Kovaaks,
         &Kovaaks,
         text.as_bytes(),

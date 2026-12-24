@@ -2,11 +2,10 @@
 
 use std::error::Error;
 
-use crate::contracts::trainer::{FindFile, Search, Trainer, extensions};
-use crate::contracts::{Effort, NewScenario};
-use crate::games::{aimbeast, kovaaks};
-use crate::model::{Scenario, Sourced};
-use crate::report::Report;
+use contracts::model::{Scenario, Sourced};
+use contracts::report::Report;
+use contracts::trainer::{FindFile, Search, Trainer, extensions};
+use contracts::{Effort, NewScenario};
 
 /// Caveat of a name that the name of the new file replaced.
 const RENAMED: &str = "the scenario is named after the new file";
@@ -99,6 +98,3 @@ pub fn find(extension: &str) -> Option<&'static dyn Trainer> {
     let mut games = TRAINERS.iter().copied();
     games.find(|game| extensions(*game).iter().any(is_it))
 }
-
-#[cfg(test)]
-mod tests;

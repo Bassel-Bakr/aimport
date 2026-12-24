@@ -12,13 +12,13 @@ use super::format::Value;
 use super::parts::{NamedValue, encode, number, scenario_text, text};
 use super::presets::{BOT_RECORDS, Preset};
 use super::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
-use crate::contracts::trainer::FileName;
-use crate::contracts::{Effort, Part};
-use crate::model::profiles::{Bot, Movement, Player, Range, Weapon};
-use crate::model::{BotKind, Bots, Scenario, Sourced};
-use crate::report::Report;
+use contracts::model::profiles::{Bot, Movement, Player, Range, Weapon};
+use contracts::model::{BotKind, Bots, Scenario, Sourced};
+use contracts::report::Report;
+use contracts::trainer::FileName;
+use contracts::{Effort, Part};
 
-pub(super) use crate::recorded::{
+pub(super) use support::recorded::{
     Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn,
 };
 
@@ -45,17 +45,18 @@ fn record(class: &Class, name: &'static str, cell: &str) -> NamedValue {
     (name, value)
 }
 
-impl Row<'_> {
+/// Builds records from the cells of a row.
+pub(crate) trait Records {
     /// Returns the records of a row for some settings that its columns name, if it has them.
-    pub(super) fn records(&self, class: &Class, names: &[&'static str]) -> Vec<NamedValue> {
+    fn records(&self, class: &Class, names: &[&'static str]) -> Vec<NamedValue>;
+}
+
+impl Records for Row<'_> {
+    /// Returns the records of a row for some settings that its columns name, if it has them.
+    fn records(&self, class: &Class, names: &[&'static str]) -> Vec<NamedValue> {
         let names = names.iter().filter(|name| self.text(name) != "-");
         let records = names.map(|name| record(class, name, self.text(name)));
         records.collect()
-    }
-
-    /// Tells whether a cell says yes.
-    pub(super) fn is_on(&self, column: &str) -> bool {
-        self.text(column) == "yes"
     }
 }
 

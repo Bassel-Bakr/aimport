@@ -2,9 +2,9 @@
 
 use super::kinds::WEAPON;
 use super::profiles::Profiles;
-use crate::model::profiles::{Bot, Character};
-use crate::model::{Scenario, Sourced};
-use crate::settings::Settings;
+use contracts::model::profiles::{Bot, Character};
+use contracts::model::{Scenario, Sourced};
+use support::settings::Settings;
 
 /// Reason for a weapon whose explosions at walls would hurt bots.
 pub(super) const WALL: &str =

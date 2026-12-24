@@ -12,7 +12,7 @@
 
 use super::events::NewEvent;
 use super::read::{Event, take};
-use crate::model::profiles::Bot;
+use contracts::model::profiles::Bot;
 
 /// The event that stops a bot when it appears.
 const STOP: NewEvent = NewEvent {
@@ -92,7 +92,7 @@ pub(super) fn flights(bot: &Bot, can_hurt: bool, others: usize) -> Vec<NewEvent>
 }
 
 /// Returns the reason for a bot that waits and also jumps or flies up and down.
-pub(in crate::games::aimbeast) fn early_moves(bot: &Bot) -> Option<&'static str> {
+pub(crate) fn early_moves(bot: &Bot) -> Option<&'static str> {
     (bot.waits && bot.moves_up()).then_some(EARLY)
 }
 

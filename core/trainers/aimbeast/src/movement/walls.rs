@@ -14,33 +14,30 @@
 use std::{iter, ops, ptr};
 
 use super::{NamedValue, NewDistance, PROFILES, number};
-use crate::contracts::Effort;
-use crate::contracts::trainer::Search;
-use crate::distances::crossing::Sweep;
-use crate::games::aimbeast::drag::{Steering, is_in_air};
-use crate::games::aimbeast::files::Profile;
-use crate::games::aimbeast::format::Value;
-use crate::heights::dice::Dice;
-use crate::heights::memory::Memory;
-use crate::judge::Judge;
-use crate::model::profiles::{Bot, First, Movement, Pattern, Range, Start, Swing, WallTurn};
-use crate::parallel::in_parallel;
-use crate::walls::{Course, Room, Rule, Side, View, Walker};
+use crate::drag::{Steering, is_in_air};
+use crate::files::Profile;
+use crate::format::Value;
+use contracts::Effort;
+use contracts::model::profiles::{Bot, First, Movement, Pattern, Range, Start, Swing, WallTurn};
+use contracts::trainer::Search;
+use physics::distances::crossing::Sweep;
+use physics::heights::dice::Dice;
+use physics::heights::memory::Memory;
+use physics::walls::{Course, Room, Rule, Side, View, Walker};
+use simulation::judge::Judge;
+use support::parallel::in_parallel;
 
 /// How far a bot looks to its left and its right.
-pub(in crate::games::aimbeast) const SIDES: [&str; 2] =
-    ["Left Wall Detection Range", "Right Wall Detection Range"];
+pub(crate) const SIDES: [&str; 2] = ["Left Wall Detection Range", "Right Wall Detection Range"];
 
 /// How far it looks ahead and back.
-pub(in crate::games::aimbeast) const ENDS: [&str; 2] =
-    ["Forward Wall Detection Range", "Back Wall Detection Range"];
+pub(crate) const ENDS: [&str; 2] = ["Forward Wall Detection Range", "Back Wall Detection Range"];
 
 /// How far it looks up and down.
-pub(in crate::games::aimbeast) const HEIGHTS: [&str; 2] =
-    ["Up Wall Detection Range", "Down Wall Detection Range"];
+pub(crate) const HEIGHTS: [&str; 2] = ["Up Wall Detection Range", "Down Wall Detection Range"];
 
 /// The share of these ranges in which a wall turns the bot around even if its time is not over.
-pub(in crate::games::aimbeast) const SHARE: &str = "Wall Detection Horizontal Force Swap Threshold";
+pub(crate) const SHARE: &str = "Wall Detection Horizontal Force Swap Threshold";
 
 /// The ranges of a bot that says nothing about them.
 const USUAL_RANGE: f64 = 300.0;
@@ -170,7 +167,7 @@ struct Settings {
 
 /// How a new bot turns around.
 #[derive(Debug)]
-pub(in crate::games::aimbeast) struct NewTurns {
+pub(crate) struct NewTurns {
     /// When the one of the source does that at walls.
     walls: Option<WallTurn>,
     /// Whether walls throw that one back.
@@ -301,7 +298,7 @@ impl NewTurns {
 
 /// How a bot turns around.
 #[derive(Debug)]
-pub(in crate::games::aimbeast) struct Turns {
+pub(crate) struct Turns {
     /// When the one of the source does that at walls.
     walls: Option<WallTurn>,
     /// Whether walls throw that one back.
@@ -721,167 +718,4 @@ impl Rule for Looking {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Looking, WHOLE, closest, is_thrown_back};
-    use crate::distances::FRAME;
-    use crate::heights::pushed::samples::sphere;
-    use crate::model::profiles::{Bot, Pattern};
-    use crate::model::solid::{Shape, Solid, Surface};
-    use crate::model::space::{Point, Rotation};
-    use crate::model::{BotKind, Sourced};
-    use crate::obstacles::Obstacles;
-    use crate::recorded::{Finding, Table};
-    use crate::samples::{map, runner};
-    use crate::walls::{Rule, Side};
-    use crate::zones::actor::{Actor, Height, Manner, Role};
-
-    /// Seconds between two looks in the recorded table.
-    const STEP: f64 = 0.01;
-
-    /// How much earlier or later a turn can be in the table. A bot looks again and again while a wall is
-    /// close, and each time can be a step later.
-    const LATE: f64 = 0.045;
-
-    /// A bot turns around as far from a wall as it looks, also if that is far.
-    #[test]
-    fn bots_turn_around_at_their_range() {
-        let mut room = map(&[]);
-        room.solids.push(Solid {
-            shape: Shape::Box,
-            position: Point::new(2550.0, 0.0, 500.0),
-            rotation: Rotation::default(),
-            size: Point::new(100.0, 5000.0, 1000.0),
-            surface: Surface::Wall,
-        });
-        let kind = BotKind {
-            name: "Bot".to_owned(),
-            weight: 1.0,
-            profile: Some(Sourced::unsourced(runner())),
-        };
-        let obstacles = Obstacles::of(&room);
-        let role = Role::new(&kind, &[], &room, &obstacles).expect("there is a place for it");
-        for range in [200.0, 1000.0] {
-            let manners = |_: &Bot, _: Option<&Pattern>| Manner {
-                turns: [0.0, range].map(Looking::new),
-                height: Height::Stopped,
-                sweep: None,
-                growth: None,
-            };
-            let mut actor = Actor::new(&role, 1, &manners, false);
-            let places = (0..240).map(|frame| {
-                actor.step(f64::from(frame) * FRAME);
-                actor.middle().x
-            });
-            let nearest = 2500.0 - 50.0 - places.fold(0.0, f64::max);
-            assert!((nearest - range).abs() < 90.0, "{range} {nearest}");
-        }
-    }
-
-    /// The columns with the range and with the share of it.
-    const SETTINGS: [&str; 2] = [
-        "Wall Detection Range of each side",
-        "Wall Detection Horizontal Force Swap Threshold",
-    ];
-
-    /// Returns the numbers and what belongs to them in a cell such as `0:30 6:30`.
-    fn pairs(cell: &str) -> Vec<(f64, &str)> {
-        let pairs = cell.split(' ').filter_map(|pair| pair.split_once(':'));
-        let pairs = pairs.map(|(time, rest)| (time.parse().expect("it is a time"), rest));
-        pairs.collect()
-    }
-
-    /// Returns the distance from the wall at a time, which changes evenly between some times.
-    fn distance_at(now: f64, path: &[(f64, f64)]) -> f64 {
-        let part = path.windows(2).find(|pair| now <= pair[1].0);
-        let [(start, from), (end, to)] = part.map_or([path[0]; 2], |pair| [pair[0], pair[1]]);
-        from + (to - from) * ((now - start) / (end - start).max(STEP))
-    }
-
-    /// Returns when a bot begins to move to which side, while its distance from a wall changes. It moves
-    /// for 0.6 s to the left and for 0.8 s to the right.
-    fn turns(range: f64, wall: Side, path: &[(f64, f64)]) -> Vec<(f64, Side)> {
-        let mut rule = Looking::new(range);
-        let time = |side| if side == Side::Left { 0.6 } else { 0.8 };
-        let mut turns = vec![(0.0, Side::Left)];
-        let (mut side, mut until) = (Side::Left, time(Side::Left));
-        for step in 1..600 {
-            let now = f64::from(step) * STEP;
-            rule.is_close[wall as usize] = distance_at(now, path) < range;
-            let is_over = now >= until;
-            let own = [side, side.opposite()][usize::from(rule.allows(side.opposite()))];
-            if let Some(next) = rule.look(now).or(is_over.then_some(own)) {
-                (side, until) = (next, now + time(next));
-            }
-            if turns.last().is_some_and(|(_, last)| *last != side) {
-                turns.push((now, side));
-            }
-        }
-        turns
-    }
-
-    /// The first choice stays unless another one is much closer.
-    #[test]
-    fn clear_mistakes_are_overruled() {
-        for (gaps, expected) in [
-            (&[0.5, 0.4, 0.35][..], 0),
-            (&[0.5, 0.25, 0.2], 2),
-            (&[f64::INFINITY, 0.3], 1),
-            (&[0.1], 0),
-            (&[], 0),
-        ] {
-            assert_eq!(closest(gaps), expected, "{gaps:?}");
-        }
-    }
-
-    /// Only bots in the air are thrown back by walls.
-    #[test]
-    fn only_bots_in_the_air_bounce() {
-        let mut bot = sphere();
-        let movement = &mut bot.character.movement;
-        (movement.speed, movement.gravity, movement.flight) = (500.0, 1.0, None);
-        bot.character.knockback = 0.0;
-        for pattern in &mut bot.patterns {
-            pattern.value.jumps = None;
-        }
-        assert!(!is_thrown_back(&bot));
-        bot.character.movement.bounces = true;
-        assert!(!is_thrown_back(&bot), "it walks");
-        bot.character.movement.gravity = 0.0;
-        assert!(is_thrown_back(&bot));
-        bot.character.movement.speed = 0.0;
-        assert!(!is_thrown_back(&bot), "it is still");
-    }
-
-    /// A bot in Aimbeast turns around at the same times near a wall.
-    #[test]
-    fn bots_turn_at_walls_like_in_the_game() {
-        Table::read("aimbeast/walls").check(&[], 24, |row| {
-            let [range, share] = SETTINGS.map(|column| row.number(column));
-            if share != WHOLE {
-                return Finding::NoRule;
-            }
-            let side = |name| match name {
-                "Left" | "Back" => Side::Left,
-                _ => Side::Right,
-            };
-            let path = pairs(row.text("distances"));
-            let path = path.iter().map(|(time, distance)| {
-                let distance = distance.parse().expect("it is a distance");
-                (*time, distance)
-            });
-            let path: Vec<_> = path.collect();
-            let found = turns(range, side(row.text("side")), &path);
-            let recorded = pairs(row.text("changes of its way"));
-            let is_same = found.len() == recorded.len();
-            let mut pairs = found.iter().zip(&recorded);
-            if is_same
-                && pairs
-                    .all(|(one, other)| one.1 == side(other.1) && (one.0 - other.0).abs() < LATE)
-            {
-                Finding::Same
-            } else {
-                Finding::Different(format!("{found:?}"))
-            }
-        });
-    }
-}
+mod tests;

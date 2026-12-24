@@ -3,8 +3,8 @@
 //! A setting in a list has the name of the list, its position and its own name, with colons between them.
 
 use super::super::format::{FString, Record, StructArray, Tag, TagValue, Value};
-use crate::contracts::draft::{Entry, Field, List};
-use crate::draft::{Usual, check, choice, setting, usual};
+use contracts::draft::{Entry, Field, List};
+use support::draft::{Usual, check, choice, setting, usual};
 
 /// The list with the bots of a scenario.
 pub(super) const BOTS: &str = "Bots";

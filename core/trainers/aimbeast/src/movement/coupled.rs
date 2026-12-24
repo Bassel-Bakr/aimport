@@ -3,9 +3,9 @@
 
 use super::read::{Event, take};
 use super::stops::ON_SIDE;
-use crate::games::aimbeast::files::Profile;
-use crate::model::Sourced;
-use crate::model::profiles::{Pattern, Range, Swing};
+use crate::files::Profile;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Pattern, Range, Swing};
 
 /// Names of the event that turns a bot ahead or back when it changes its side.
 const TURN: [&str; 2] = [ON_SIDE, "SWITCH DIRECTION (F/B)"];

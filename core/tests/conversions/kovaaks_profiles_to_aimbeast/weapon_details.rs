@@ -1,7 +1,7 @@
 //! Tests for the details of weapons from KovaaKs to Aimbeast (docs/porting-followup.md, C-058).
 
 use super::*;
-use crate::games::aimbeast::format::TagValue;
+use aimbeast::format::TagValue;
 
 /// Section of the only weapon.
 const GUN: &str = "[Weapon Profile] Gun";

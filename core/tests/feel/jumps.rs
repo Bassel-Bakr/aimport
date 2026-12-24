@@ -3,13 +3,13 @@
 //! how the converter chooses them.
 
 use crate::{common, parse_save};
-use aimport_core::contracts::Effort;
-use aimport_core::contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
-use aimport_core::convert::{convert, find};
-use aimport_core::games::aimbeast::format::{SaveObject, Value};
-use aimport_core::games::aimbeast::schema::{BOT, Class, MOVEMENT};
-use aimport_core::model::Scenario;
-use aimport_core::model::profiles::{Bot, Held, Jumps, Range};
+use aimbeast::format::{SaveObject, Value};
+use aimbeast::schema::{BOT, Class, MOVEMENT};
+use contracts::Effort;
+use contracts::model::Scenario;
+use contracts::model::profiles::{Bot, Held, Jumps, Range};
+use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
+use convert::{convert, find};
 
 /// How many times a bot takes a pattern until its jumps are counted.
 const STAYS: usize = 20_000;

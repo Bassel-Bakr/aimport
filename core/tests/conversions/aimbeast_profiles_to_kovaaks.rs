@@ -5,14 +5,12 @@ use std::cell::RefCell;
 
 use super::aimbeast_to_kovaaks::{Named, convert_with, encode, needed, text, value};
 use super::*;
-use crate::contracts::Effort;
-use crate::contracts::trainer::FileName;
-use crate::games::aimbeast::Aimbeast;
-use crate::games::aimbeast::format::{
-    Container, FString, SaveObject, StructArray, Tag, TagValue, Value,
-};
-use crate::games::aimbeast::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
-use crate::games::kovaaks::format::{Document, Line, Map};
+use aimbeast::Aimbeast;
+use aimbeast::format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
+use aimbeast::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
+use contracts::Effort;
+use contracts::trainer::FileName;
+use kovaaks::format::{Document, Line, Map};
 
 /// A file that a scenario needs: its name with the extension, and its records.
 type File<'a> = (&'a str, Vec<Named>);
@@ -108,7 +106,7 @@ fn convert(changes: &[Named], files: &[File]) -> New {
 fn convert_to_itself(files: &[File], class: &Class, key: &str) -> Value {
     let find_file = |name: &FileName| find_file(files, name);
     let scenario = encode(&SCENARIO, needed());
-    let result = crate::convert::convert(
+    let result = convert::convert(
         &Aimbeast,
         &Aimbeast,
         &scenario,

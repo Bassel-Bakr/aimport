@@ -4,10 +4,10 @@ use super::bodies::vector;
 use super::sections::{Pair, Sections, show};
 use super::templates::WEAPON;
 use super::{format_number, misses};
-use crate::games::kovaaks::OUT_OF_REACH;
-use crate::model::Sourced;
-use crate::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
-use crate::report::Report;
+use crate::OUT_OF_REACH;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
+use contracts::report::Report;
 
 /// Shortest time in seconds between two shots that is written.
 const SHORTEST_INTERVAL: f64 = 0.001;

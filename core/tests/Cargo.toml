@@ -1,0 +1,37 @@
+[package]
+name = "aimport-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+autotests = false
+
+[[test]]
+name = "corpus"
+path = "corpus.rs"
+
+[[test]]
+name = "pairs"
+path = "pairs.rs"
+
+[[test]]
+name = "aimbeast_maps"
+path = "aimbeast_maps.rs"
+
+[[test]]
+name = "movement"
+path = "movement.rs"
+
+[[test]]
+name = "conversions"
+path = "conversions/main.rs"
+
+[dev-dependencies]
+aimport-aimbeast.workspace = true
+aimport-contracts.workspace = true
+aimport-convert.workspace = true
+aimport-geometry.workspace = true
+aimport-kovaaks.workspace = true
+aimport-physics = { workspace = true, features = ["samples"] }
+aimport-simulation = { workspace = true, features = ["samples"] }
+aimport-support = { workspace = true, features = ["recorded"] }
+serde_json.workspace = true

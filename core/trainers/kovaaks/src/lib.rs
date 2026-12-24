@@ -2,18 +2,18 @@
 
 use std::error::Error;
 
-use crate::contracts::draft::{Draft, Order};
-use crate::contracts::scene::Show;
-use crate::contracts::trainer::{FindFile, Playing, Trainer};
-use crate::contracts::{Effort, NewScenario};
-use crate::model::Scenario;
-use crate::model::profiles::{Bot, Pattern};
-use crate::problem::Problem;
-use crate::report::Report;
-use crate::scene::{self};
-use crate::walls::Turning;
-use crate::zones::actor::{Height, Manner};
+use contracts::draft::{Draft, Order};
+use contracts::model::Scenario;
+use contracts::model::profiles::{Bot, Pattern};
+use contracts::problem::Problem;
+use contracts::report::Report;
+use contracts::scene::Show;
+use contracts::trainer::{FindFile, Playing, Trainer};
+use contracts::{Effort, NewScenario};
 use format::{Document, Line, Map, decode_text};
+use physics::walls::Turning;
+use simulation::scene::{self};
+use simulation::zones::actor::{Height, Manner};
 
 mod aiming;
 mod backfire;
@@ -193,71 +193,5 @@ fn describe_line(line: &Line) -> Option<String> {
     }
 }
 
-/// Tests for rules that no conversion to another game shows.
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::contracts::trainer::find_nothing;
-    use crate::model::{Bots, Sourced};
-
-    /// The file has the points for a game second, and the model has those for a
-    /// real second.
-    #[test]
-    fn points_for_the_time_left_depend_on_the_time_scale() {
-        let mut scenario = Scenario {
-            time_limit: Sourced::unsourced(60.0),
-            time_scale: Sourced::unsourced(0.8),
-            character: Sourced::unsourced("Me".to_owned()),
-            map: Sourced::unsourced("Box".to_owned()),
-            ..Scenario::default()
-        };
-        scenario.points.per_second_left.value = 4.0;
-        scenario.bots.value = Bots {
-            count: 1,
-            ..Bots::default()
-        };
-        scenario.bots.value.add("A", 1.0);
-        let file = Kovaaks.write(&scenario, Effort::Quick, &mut Report::default());
-        let new = file.expect("the scenario can be written");
-        let text = String::from_utf8_lossy(&new.content);
-        assert!(text.contains("\r\nScorePerTime=5.0\r\n"), "{text}");
-        assert!(text.contains("\r\nTimelimit=48.0\r\n"), "{text}");
-        let (found, _) = Kovaaks
-            .read(&new.content, "File", &find_nothing)
-            .expect("the file is valid");
-        assert_eq!(found.points.per_second_left.value, 4.0);
-        assert_eq!(found.time_limit.value, 60.0);
-    }
-
-    /// Reading and writing a file keeps how the speed of the player and of a bot
-    /// depends on the direction.
-    #[test]
-    fn speeds_by_direction_are_kept() {
-        let speeds = "MaxSpeed=600\nStrafeSpeedMult=0.9\nBackSpeedMult=0.7\nForwardSpeedBias=0.8";
-        let text = format!(
-            "PlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n\
-             [Character Profile]\nName=Me\n{speeds}\n\
-             [Bot Profile]\nName=A\nCharacterProfile=Me\nDodgeProfileNames=Dodge\n\
-             [Dodge Profile]\nName=Dodge\nToggleForwardBack=true\n\
-             [Map Data]\nreflex map version 8"
-        );
-        let read = |file: &[u8]| {
-            let found = Kovaaks.read(file, "File", &find_nothing);
-            found.expect("the file is valid")
-        };
-        let (scenario, mut report) = read(text.as_bytes());
-        let new = Kovaaks.write(&scenario, Effort::Quick, &mut report);
-        let new = new.expect("the scenario can be written").content;
-        let text = String::from_utf8_lossy(&new);
-        for line in speeds.lines() {
-            assert_eq!(text.matches(&format!("\r\n{line}")).count(), 2, "{line}");
-        }
-        let movement = |scenario: &Scenario| {
-            let player = scenario.player.as_ref().expect("the player is there");
-            player.value.character.movement.clone()
-        };
-        assert_eq!(movement(&read(&new).0), movement(&scenario));
-        let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
-        assert!(!reasons.any(|reason| reason.contains("in every direction")));
-    }
-}
+mod tests;

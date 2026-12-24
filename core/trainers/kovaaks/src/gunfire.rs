@@ -2,10 +2,10 @@
 
 use super::kinds::{AIM, WEAPON};
 use super::profiles::Profiles;
-use crate::model::aiming::Aiming;
-use crate::model::profiles::{Bot, Gun, Player, Range, Spread, Weapon};
-use crate::model::{HitDamage, Sourced};
-use crate::settings::Settings;
+use contracts::model::aiming::Aiming;
+use contracts::model::profiles::{Bot, Gun, Player, Range, Spread, Weapon};
+use contracts::model::{HitDamage, Sourced};
+use support::settings::Settings;
 
 /// Reason for a bot whose shots hurt other bots.
 const OTHERS: &str = "its shots at other bots are lost";

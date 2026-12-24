@@ -1,15 +1,15 @@
 //! Reads the launch pads and teleporters of a map.
 
 use super::{find_tag, placement};
-use crate::games::aimbeast::files::Profile;
-use crate::games::aimbeast::format::{Tag, TagValue, Value};
-use crate::games::aimbeast::map::blocks::Kind;
-use crate::games::aimbeast::map::zones::{EXIT, PAD, PAD_FIELDS, PORTAL, PORTAL_FIELDS, SOCKET};
-use crate::games::aimbeast::map::{PADS, PORTALS};
-use crate::model::map::{Effect, Launch, Passage, Zone};
-use crate::model::mesh::Placement;
-use crate::model::profiles::Range;
-use crate::model::space::Rotation;
+use crate::files::Profile;
+use crate::format::{Tag, TagValue, Value};
+use crate::map::blocks::Kind;
+use crate::map::zones::{EXIT, PAD, PAD_FIELDS, PORTAL, PORTAL_FIELDS, SOCKET};
+use crate::map::{PADS, PORTALS};
+use contracts::model::map::{Effect, Launch, Passage, Zone};
+use contracts::model::profiles::Range;
+use geometry::mesh::Placement;
+use geometry::space::Rotation;
 
 /// Reason for things that look different.
 const VISIBLE: &str = "launch pads and teleporters that can be seen are invisible";

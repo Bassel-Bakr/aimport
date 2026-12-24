@@ -7,9 +7,9 @@
 //! the mean speed in each direction for good (docs/porting-followup.md, C-047).
 
 use super::dashes::{NO_LIMITS, hurts, is_limited, is_used, pause};
-use crate::model::Sourced;
-use crate::model::profiles::{Character, Movement};
-use crate::settings::Settings;
+use contracts::model::Sourced;
+use contracts::model::profiles::{Character, Movement};
+use support::settings::Settings;
 
 /// Reason for sprints that become a steady speed.
 const STEADY: &str = "its sprints become a steady speed that is as fast on average";

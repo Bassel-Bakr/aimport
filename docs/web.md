@@ -39,9 +39,9 @@ computer, because nothing is sent anywhere.
 `python scripts/web.py` builds everything into `dist/web`, and `python scripts/web.py --serve 4748` also shows it at that
 port of this computer. It needs what the program needs (docs/app.md), and the target `wasm32-unknown-unknown` of Rust.
 
-- `core/src/desk.rs` has what both kinds of the app do with a scenario. `cli/src/app` adds the server and the folders of
-  Steam, and `web/` adds opened files and downloads.
-- `web/` becomes `aimport.wasm`. The page writes a question into its memory: a line with the same path that the server of
+- `apps/desk/src/lib.rs` has what both kinds of the app do with a scenario. `apps/desktop/src/app` adds the server and the folders of
+  Steam, and `apps/web` adds opened files and downloads.
+- `apps/web` becomes `aimport.wasm`. The page writes a question into its memory: a line with the same path that the server of
   the program understands, and the content after it. The answer is a line of JSON, and after it the file to download, if
   there is one.
 - The page asks through `state/link.ts` in the program and through `state/link.web.ts` in the browser. The build with the
@@ -62,7 +62,7 @@ starts it by hand under "Actions". Before the first time, "GitHub Actions" must 
 
 The button "Help" opens four pages in both kinds of the app: `docs/about.md`, `docs/features.md`, `docs/settings.md` and
 `CHANGELOG.md`.
-`cli/page/help.ts` turns them into code when the page is built, so each text exists only once.
+`apps/page/help.ts` turns them into code when the page is built, so each text exists only once.
 The build stops if the first version in `CHANGELOG.md` is not the one in `Cargo.toml`, so no version comes without notes.
 
 ## Limits

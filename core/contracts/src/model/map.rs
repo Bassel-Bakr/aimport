@@ -6,11 +6,11 @@
 
 use super::Sourced;
 use super::profiles::Range;
-use super::space::{Point, Rotation};
-use crate::model::solid::{Shape, Solid, Surface};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation};
 
 /// Gap in centimetres that still counts as no gap.
-pub(crate) const TOUCH: f64 = 0.1;
+pub const TOUCH: f64 = 0.1;
 
 /// Size in centimetres of the floor that a map without anything solid gets.
 const FLOOR: Point = Point::new(4000.0, 4000.0, 100.0);
@@ -280,25 +280,5 @@ impl Map {
     }
 }
 
-/// Tests for the places of a map.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A box also fits in one that is turned another way, whichever of them is turned.
-    #[test]
-    fn boxes_fit_in_turned_ones() {
-        let size = Point::new(100.0, 20.0, 5.0);
-        let turns = [0.0, 90.0].map(|yaw| Rotation::from_degrees(0.0, 0.0, yaw));
-        for (own, other) in [(turns[0], turns[1]), (turns[1], turns[0])] {
-            let area = Area {
-                turn: own,
-                size,
-                ..Area::default()
-            };
-            let found = area.size_along(other);
-            assert!((found - Point::new(20.0, 100.0, 5.0)).length() < 1e-9);
-            assert!((area.size_along(own) - size).length() < 1e-9);
-        }
-    }
-}
+mod tests;

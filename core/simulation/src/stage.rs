@@ -1,19 +1,19 @@
 //! The bots that are there at the same time, which appear, live and die (docs/app.md).
 
-use crate::distances::{SPREAD, draw};
-use crate::heights::dice::Dice;
-use crate::model::profiles::{Bot, Gun};
-use crate::model::space::Point;
-use crate::model::{Bots, Order};
-use crate::walls::Rule;
 use crate::zones::actor::{Actor, Manners, Role};
 use crate::zones::crowd::Blocker;
+use contracts::model::profiles::{Bot, Gun};
+use contracts::model::{Bots, Order};
+use geometry::space::Point;
+use physics::distances::{SPREAD, draw};
+use physics::heights::dice::Dice;
+use physics::walls::Rule;
 
 /// Number of places that are tried for a bot until one is free.
 const TRIES: u64 = 30;
 
 /// Returns a place as numbers with one digit after the point.
-pub(crate) fn numbers(point: Point) -> [f32; 3] {
+pub fn numbers(point: Point) -> [f32; 3] {
     point
         .axes()
         .map(|part| ((part * 10.0).round() / 10.0) as f32)
@@ -67,7 +67,7 @@ impl<'a> Choice<'a> {
 }
 
 /// A bot that is there.
-pub(crate) struct Living<'a, R> {
+pub struct Living<'a, R> {
     /// Its number among all that have appeared.
     pub number: u64,
     /// The number of its kind.
@@ -81,7 +81,7 @@ pub(crate) struct Living<'a, R> {
 }
 
 /// A place in the list of the bots that are there at the same time.
-pub(crate) struct Slot<'a, R> {
+pub struct Slot<'a, R> {
     /// The bot, if there is one.
     pub bot: Option<Living<'a, R>>,
     /// When the next one appears.
@@ -89,7 +89,7 @@ pub(crate) struct Slot<'a, R> {
 }
 
 /// Lets bots appear, live and die. All times are those of the game.
-pub(crate) struct Stage<'a, R> {
+pub struct Stage<'a, R> {
     /// The bots.
     bots: &'a Bots,
     /// Each kind in its room, if there is a place for it.

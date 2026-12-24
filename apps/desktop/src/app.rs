@@ -2,29 +2,27 @@
 
 mod building;
 mod catalog;
-mod install;
 mod page;
 mod runs;
 mod server;
-mod steam;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::game_file::GameFile;
-use crate::library::Library;
-use aimport_core::contracts::run::Start;
-use aimport_core::contracts::scene::Wish;
-use aimport_core::contracts::trainer::Trainer;
-use aimport_core::desk::{self, Built, Choice, Old, Pair, Plan};
-use aimport_core::session::finish;
 use catalog::Found;
-use install::Outcome;
+use contracts::run::Start;
+use contracts::scene::Wish;
+use contracts::trainer::Trainer;
+use desk::{self, Built, Choice, Old, Pair, Plan};
+use platform::install::{self, Outcome};
+use platform::library::Library;
+use platform::steam::Steam;
 use runs::Runs;
 use serde::Serialize;
 use server::{Answer, Request};
-use steam::Steam;
+use simulation::session::finish;
 
 /// The port that the page usually has.
 const PORT: u16 = 4747;
@@ -207,7 +205,7 @@ impl App {
     /// Installs the conversion of a scenario.
     fn install(&self, request: &Request) -> Result<Outcome, String> {
         let fresh = self.with(request, |old| old.convert())?.fresh;
-        let files = install::places(&self.steam, fresh)?;
+        let files = building::places(&self.steam, fresh)?;
         install::install(&self.steam, files, request.number("replace") == Some(1.0))
     }
 }

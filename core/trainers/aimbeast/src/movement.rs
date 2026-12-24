@@ -9,16 +9,16 @@ use super::format::Value;
 use super::parts::{NamedValue, Parts, number, scenario_text, text};
 use super::presets::MOVEMENT_RECORDS;
 use super::schema::MOVEMENT;
-use crate::contracts::Effort;
-use crate::heights::pushed::Lift;
-use crate::model::Sourced;
-use crate::model::profiles::{
+use contracts::Effort;
+use contracts::model::Sourced;
+use contracts::model::profiles::{
     Bot, Change, First, Flight, Half, Jumps, Movement, Pattern, Range, Start, Swing, weighted_mean,
 };
-use crate::report::Report;
-use crate::walls::Room;
+use contracts::report::Report;
 pub(super) use jumps::Rhythm;
 use jumps::Way;
+use physics::heights::pushed::Lift;
+use physics::walls::Room;
 
 mod boosts;
 mod coupled;
@@ -208,7 +208,7 @@ pub(super) fn write(
     records.extend(events::records(events, reasons));
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
-        records.extend(keeping.records());
+        records.extend(distances::records(keeping));
     }
     let share = |pattern: &Pattern| {
         let jumps = pattern.jumps.filter(|_| Way::new(movement) != Way::Tries);
@@ -246,7 +246,7 @@ pub(super) fn write(
         reasons.extend((is_risky(first) && !is_fresh).then_some(restarts::OTHER_WAY));
         let mut changes = pattern_records(&pattern.value, sideways, first);
         if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
-            changes.extend(keeping.pauses());
+            changes.extend(distances::pauses(&keeping));
         }
         changes.extend(jumps::pattern_records(&pattern.value, bot));
         reasons.extend(jumps::loss(&pattern.value, bot));
