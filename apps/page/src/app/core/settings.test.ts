@@ -56,5 +56,5 @@ test('both names find a setting', () => {
 
 test('a tip has the name in the game first', () => {
   expect(tip('KovaaKs/ScorePerTime')).toBe('Score per... Time Left');
-  expect(tip('KovaaKs/BotTeams')).toBe('No name in the game');
+  expect(tip('KovaaKs/BotTeams')).toBe('No known name in the game');
 });

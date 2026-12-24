@@ -44,7 +44,8 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **The smallest correct change.** No changes on the side.
 - **No files of the games, no scenarios by others and no keys** in this repository, not even in tests. Recorded numbers are
   fine.
-- `docs/about.md`, `docs/features.md` and `docs/settings.md` are also the help of the app. Write them for
+- **Each setting of a game has a prop**, a Markdown file in the folder `props` of its feature (docs/app.md).
+- `docs/about.md`, `docs/features.md` and the texts of the props are also the help of the app. Write them for
   players, and update them when a conversion gets better.
 - **Every release has notes.** Before the program or the page is published, raise the version in `Cargo.toml` and write a
   section for it in `CHANGELOG.md`, for players: what is new, better or fixed, and which scenarios are worth converting

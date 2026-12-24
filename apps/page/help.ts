@@ -1,11 +1,14 @@
 // Turns the texts for the help of the page into code (docs/web.md).
 
+import { basename } from 'node:path';
+
 import type { Feature, Result, Section } from './src/app/core/features';
 import type { Changes, Kind, Release } from './src/app/core/releases';
 import { type Group, type Setting, byPlace } from './src/app/core/settings';
 
 const ROOT = `${import.meta.dir}/../..`;
 const DOCS = `${ROOT}/docs`;
+const TRAINERS = `${ROOT}/core/trainers`;
 const TARGET = `${import.meta.dir}/src/app/core/pages.gen.ts`;
 const NOTHING = '–';
 const RESULTS: Record<string, Result | null> = {
@@ -21,7 +24,51 @@ const KINDS: Record<string, Kind> = {
   Fixed: 'fixed',
   'Convert again': 'again',
 };
+/** The parts of the editor of each game, in the order of the page. */
+const EDITORS: Record<string, string[]> = {
+  KovaaKs: [
+    'Scenario',
+    'Score',
+    'Adaptive difficulty',
+    'Display',
+    'Description',
+    'Character',
+    'Bot',
+    'Dodge profile',
+    'Aim profile',
+    'Ability',
+    'Weapon',
+  ],
+  Aimbeast: [
+    'Scenario',
+    'Score',
+    'Spawns',
+    'Characters and bots',
+    'Movement profile',
+    'Weapon',
+    'Map',
+  ],
+};
+/** What stands above the settings. */
+const ABOVE = `What the settings of both games are called and what they do. Each has a name in the files, which the
+report uses, and most have another one in the editor of the game. A name with a heading in front of it, such as "Score per...
+Kill", is the label "Kill" below the heading "Score per...". \`–\` means that the editor has no name for it, or that we do
+not know it. \`#\` stands for a number.`;
 const DAY = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+
+/** What the page shows of the file of a setting. */
+interface Prop {
+  /** The game that has the setting. */
+  game: string;
+  /** The part of the editor that has it. */
+  title: string;
+  /** Its name in the files of the game. */
+  key: string;
+  /** Its name in the editor, or `–`. */
+  label: string;
+  /** What it does. */
+  text: string;
+}
 
 /** Returns the cells of a row. */
 const cellsOf = (line: string): string[] =>
@@ -58,28 +105,52 @@ function section(text: string): Section {
   };
 }
 
-/** Reads a row of the settings. */
-function setting(game: string, line: string): Setting {
-  const cells = cellsOf(line);
-  const [files, name, text] = cells;
-  const keys = [...files.matchAll(/`([^`]+)`/g)].map(([, key]) => key);
-  if (cells.length !== 3 || !keys.length || !name || !text) {
-    throw new Error(`docs/settings.md has a row that the page cannot show: ${line}`);
+/** Reads the file of a setting (docs/app.md). */
+async function prop(game: string, path: string): Promise<Prop> {
+  const [before, head = '', text = ''] = (await Bun.file(path).text()).split(/^---\r?\n/m);
+  const field = (name: string): string =>
+    new RegExp(`^${name}:(.*)$`, 'm').exec(head)?.[1].trim() ?? '';
+  const key = field('name') || basename(path, '.md');
+  const [label, title] = [field('label'), field('section')];
+  if (before || !label || !text.trim() || !EDITORS[game].includes(title)) {
+    throw new Error(`${path} is no setting that the page can show`);
   }
-  return { game, keys, name, text };
+  return { game, title, key, label, text: text.trim() };
 }
 
-/** Reads a part of the settings. Its title starts with the game. */
-function group(text: string): Group {
-  const [head, ...lines] = text.split(/\r?\n/);
-  const [game, title] = head.trim().split(': ');
-  return { game, title, settings: rowsOf(lines).map((line) => setting(game, line)) };
+/** Reads all settings of a game. */
+async function propsOf(game: string): Promise<Prop[]> {
+  const files = new Bun.Glob(`${game.toLowerCase()}/src/*/props/*.md`);
+  const paths = await Array.fromAsync(files.scan({ cwd: TRAINERS, absolute: true }));
+  return Promise.all(paths.map((path) => prop(game, path)));
+}
+
+/** Compares two texts by their letters. Then a missing name (`–`) is the last one. */
+const compare = (one: string, other: string): number => Number(one > other) - Number(one < other);
+
+/** Returns the settings of a part of the editor. Those with the same name and text are one. */
+function group(props: Prop[], game: string, title: string): Group {
+  const own = props
+    .filter((it) => it.title === title)
+    .toSorted((one, other) => compare(one.label, other.label) || compare(one.key, other.key));
+  const same = Map.groupBy(own, ({ label, text }) => `${label}\n${text}`);
+  const settings = [...same.values()].map((all): Setting => {
+    const [{ label, text }] = all;
+    return { game, keys: all.map(({ key }) => key), name: label, text };
+  });
+  return { game, title, settings };
+}
+
+/** Returns the settings of a game in the order of its editor. */
+async function groupsOf(game: string): Promise<Group[]> {
+  const props = await propsOf(game);
+  return EDITORS[game].map((title) => group(props, game, title));
 }
 
 /** Stops if a game has a setting twice. */
 function check(groups: Group[]): void {
   const count = groups.flatMap(({ settings }) => settings.flatMap(({ keys }) => keys)).length;
-  if (byPlace(groups).size !== count) throw new Error('docs/settings.md has a setting twice');
+  if (byPlace(groups).size !== count) throw new Error('a game has two files for a setting');
 }
 
 /** Reads the changes of one kind. */
@@ -106,13 +177,12 @@ function checkNewest([newest]: Release[], cargo: string): void {
   if (newest.version !== version) throw new Error(`CHANGELOG.md does not begin with ${version}`);
 }
 
-const [about, features, settings] = await Promise.all(
-  ['about.md', 'features.md', 'settings.md'].map((file) => Bun.file(`${DOCS}/${file}`).text()),
+const [about, features] = await Promise.all(
+  ['about.md', 'features.md'].map((file) => Bun.file(`${DOCS}/${file}`).text()),
 );
 const [intro, ...parts] = features.split(/^## /m);
 const sections = parts.map(section);
-const [note, ...kinds] = settings.split(/^## /m);
-const groups = kinds.map(group);
+const groups = (await Promise.all(Object.keys(EDITORS).map(groupsOf))).flat();
 check(groups);
 const [log, cargo] = await Promise.all(
   ['CHANGELOG.md', 'Cargo.toml'].map((file) => Bun.file(`${ROOT}/${file}`).text()),
@@ -146,7 +216,7 @@ export const ENDS: Section[] = ${JSON.stringify(
 )};
 
 /** What stands above the settings, as HTML. */
-export const NOTE: string = ${JSON.stringify(Bun.markdown.html(note.replace(/^# .*/, '')))};
+export const NOTE: string = ${JSON.stringify(Bun.markdown.html(ABOVE))};
 
 /** The settings of both games. */
 export const GROUPS: Group[] = ${JSON.stringify(groups, null, 2)};

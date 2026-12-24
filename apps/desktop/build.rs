@@ -17,11 +17,10 @@ const SOURCES: [&str; 8] = [
 ];
 
 /// The texts of its help.
-const HELP: [&str; 4] = [
+const HELP: [&str; 3] = [
     "CHANGELOG.md",
     "docs/about.md",
     "docs/features.md",
-    "docs/settings.md",
 ];
 
 /// The types of the files that the page can have, by the ends of their names.
@@ -41,9 +40,23 @@ fn main() {
     for text in HELP {
         println!("cargo::rerun-if-changed=../../{text}");
     }
-    if let Err(reason) = build() {
+    if let Err(reason) = watch_props().map_err(describe).and_then(|()| build()) {
         println!("cargo::error=the page cannot be built: {reason}");
     }
+}
+
+/// Lets a change of the settings in its help build the page again. The first prop of a feature is only noticed
+/// together with another change, because its folder is new.
+fn watch_props() -> io::Result<()> {
+    for game in fs::read_dir("../../core/trainers")? {
+        for feature in fs::read_dir(game?.path().join("src"))? {
+            let props = feature?.path().join("props");
+            if props.is_dir() {
+                println!("cargo::rerun-if-changed={}", props.display());
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Builds the page into the folder of Cargo, and writes the list of its files next to it.

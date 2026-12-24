@@ -1,6 +1,6 @@
-// The rows of docs/settings.md, and the names of settings in a text.
+// The settings of both games (docs/app.md), and their names in a text.
 
-/** Stands in place of a name that the editor of a game does not have. */
+/** Stands in place of a name in the editor of a game that does not exist or is not known. */
 const NOTHING = '–';
 /** Stands between what the original has and what the conversion has. */
 const ARROW = ' → ';
@@ -58,7 +58,7 @@ export const placeOf = (hash: string, known: Known): string | null =>
 
 /** Returns the name of a setting in its game and what it does, below each other. */
 export const tipOf = ({ name, text }: Setting): string =>
-  `${name === NOTHING ? 'No name in the game' : name}\n${text}`;
+  `${name === NOTHING ? 'No known name in the game' : name}\n${text}`;
 
 /** Tells whether a word is written like a setting and not like an ordinary word. */
 const isKey = (word: string, after: string): boolean =>

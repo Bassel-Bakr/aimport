@@ -84,14 +84,15 @@ The report is written for players. What a setting is called in the files comes l
 - Entries of the same kind with the same reasons are one entry with all their names, for example five helper bots.
 - The name of a setting is a link with dots below it, in the report and in the help. While the mouse or the keyboard is
   there, a tip shows its name in the editor of the game and what it does. A click opens it on the page "Settings" of the
-  help. Names without a row in `docs/settings.md` have no link.
+  help. Names without a prop have no link, and neither do
+  numbered ones, such as `MovementProfileWeight01`.
 
 "Numbers" shows how fast the bots are, how far away and how high, as bars on one scale for both versions. "Playing" has
 the settings of the mouse, the last runs and the keys. It opens by itself after a run.
 
 ### The help
 
-"Help" covers the page. It has the texts of `docs/about.md`, `docs/features.md`, `docs/settings.md` and `CHANGELOG.md`, with
+"Help" covers the page. It has the texts of `docs/about.md`, `docs/features.md`, the props and `CHANGELOG.md`, with
 a list of their sections on the left. "Back" above it, "Help" and the Esc key go back to the scenario.
 
 - The tables of the features show one direction at a time, so they have one result for each feature instead of two.
@@ -103,9 +104,10 @@ a list of their sections on the left. "Back" above it, "Help" and the Esc key go
 - "What's new" has all versions with their day, the newest one first. The changes are grouped by what is new,
   better or fixed, and by which scenarios are worth converting again. After an update, "Help" and "What's new" have a blue
   dot until somebody opens that page. The browser remembers the version for that, and a new visitor sees no dot.
-- "Settings" has all rows of `docs/settings.md`. The search finds a setting by its name in the files, by its name in the
-  game and by what it does. `#setting/KovaaKs/ScorePerKill` in the address opens it at one setting, so a link can be shared,
-  and the Back button of the browser returns to where somebody clicked.
+- "Settings" has all props, by the parts of the editors. Within a part they are sorted by their names in the game, and
+  those without one come last. Settings with the same name and text are one row. The search finds a setting by its name in
+  the files, by its name in the game and by what it does. `#setting/KovaaKs/ScorePerKill` in the address opens it at one
+  setting, so a link can be shared, and the Back button of the browser returns to where somebody clicked.
 
 ## How it is built
 
@@ -117,8 +119,8 @@ once for the packages.
   classes in `src/styles.css`. There is no library of components, because buttons, switches and folds of the browser
   itself need no code and work with the keyboard and with screen readers.
 - `help.ts` turns the texts of the help into HTML before each build, and the tables of `docs/features.md` into a list of
-  rows. The build stops if a row has a result that the page does not know, or a cell too many. The same goes for
-  `docs/settings.md`, where no game may have a setting twice.
+  rows. The build stops if a row has a result that the page does not know, or a cell too many. It also makes the page
+  "Settings" from the props, and stops if one has no text or a part of the editor that the page does not know.
 - A directive (`parts/names.ts`) finds the names of settings in a text and makes the links. A tip is one element for the
   whole page, so names need no component of their own.
 - An icon is a class too: `icon icon-[lucide--pencil]`. The build finds these names in the source and puts only those
