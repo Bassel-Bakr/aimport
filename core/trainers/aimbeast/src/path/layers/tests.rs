@@ -40,6 +40,23 @@ fn way_and_back() -> Track {
     along(corners, 20.0, 400.0)
 }
 
+/// A bot that turns back between two gates changes its layer at about its own speed, and stays on its track.
+#[test]
+fn turns_between_gates_keep_the_speed() {
+    let corners = vec![
+        Point::new(3000.0, 0.0, 0.0),
+        Point::new(3000.0, 1000.0, 0.0),
+    ];
+    let mut tracks = [along(corners, 20.0, 400.0)];
+    let mut ways = tracks[0].points.windows(2);
+    assert!(ways.any(|way| (way[1] - way[0]).length() < 1.0));
+    let walls = Obstacles::default();
+    layer(&mut tracks, Point::default(), &[], &walls, false).expect("one is free");
+    let fastest = tracks[0].paces.iter().copied().fold(0.0, f64::max);
+    assert!(fastest < 800.0, "{fastest}");
+    assert!(tracks[0].tune(Some(60.0)));
+}
+
 /// Returns a wall across the way of the player's view at a distance.
 fn wall(distance: f64) -> Solid {
     Solid {

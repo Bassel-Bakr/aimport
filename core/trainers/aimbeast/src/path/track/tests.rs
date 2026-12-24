@@ -64,3 +64,28 @@ fn tuned_gates_keep_bots_on_curves() {
     assert!(!track.holds(None));
     assert!(track.tune(None));
 }
+
+/// A gate at a sharp bend sends a bot close to the end of the long way behind it, even if it is tuned.
+#[test]
+fn tuned_gates_aim_at_the_next_one() {
+    let corners = [
+        [307.0, 1185.0],
+        [611.0, 850.0],
+        [851.0, 402.0],
+        [967.0, -64.0],
+        [952.0, -657.0],
+    ];
+    let mut corners = Vec::from(corners.map(|[x, y]| Point::new(x, y, 150.0)));
+    corners.push(Point::new(813.0, -1117.0, 150.0));
+    let path = Path {
+        points: corners,
+        speed: 850.0,
+    };
+    let mut track = bent(&path, 20.0).expect("it bends");
+    assert!(track.tune(None));
+    let last = track.pads.len() - 1;
+    let ends = &track.points[last..];
+    let aimed = ends[0] + direction(track.pads[last].speed) * length(ends);
+    let beside = (aimed - ends[1]).length();
+    assert!(beside < 25.0, "{beside}");
+}

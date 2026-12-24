@@ -9,9 +9,10 @@ use crate::path::gates::{
 };
 use crate::path::ways::{closed, length};
 use contracts::scenario::map::Path;
-use geometry::space::{Point, off_line};
+use geometry::space::{Point, bounds, off_line};
 use physics::heights::search::{Genes, Size, search};
 use physics::obstacles::Obstacles;
+use simulation::zones::{Fate, Thrown};
 
 /// Frames a second that the check plays.
 const FRAMES: [f64; 3] = [60.0, 144.0, 240.0];
@@ -103,11 +104,16 @@ impl Track {
         !self.places().any(|place| self.meets(walls, place))
     }
 
-    /// Builds new gates that let each way take as long as it did between the points where they were before.
+    /// Builds new gates that let each way take as long as it did between the points where they were before. Where the
+    /// path turned back between two points, they were close together, and the bot keeps its speed.
     pub(crate) fn keep_time(&mut self, old: &[Point]) {
+        let spaced = spacing(self.radius, self.speed);
         let ways = self.points.windows(2).zip(old.windows(2));
         let paces = ways.zip(&self.paces);
-        let paces = paces.map(|((new, old), pace)| pace * length(new) / length(old).max(ROUNDING));
+        let paces = paces.map(|((new, old), pace)| match length(old) {
+            old if old < spaced / 2.0 => *pace,
+            old => pace * length(new) / old,
+        });
         self.paces = paces.collect();
         self.pads = gates(&self.points, self.radius, &self.paces, UNTUNED);
     }
@@ -157,6 +163,29 @@ impl Track {
         let ways = self.points.windows(2);
         ways.map(|pair| off_line(point, pair[0], pair[1]))
             .fold(f64::INFINITY, f64::min)
+    }
+
+    /// Tells whether a bot whose fate was played got from pad to pad in their order and never left the space around the
+    /// track. In a sharp turn, it may touch the pad before again, which sends it the right way. The pads have these
+    /// numbers in the map. Each run begins at the same place.
+    pub(crate) fn is_kept(&self, fate: &Fate, pads: std::ops::Range<usize>) -> bool {
+        let Some(first) = fate.throws.first() else {
+            return false;
+        };
+        let count = pads.len();
+        let follows = |[one, next]: &[Thrown; 2]| {
+            let ahead = (next.zone + count - one.zone) % count;
+            next.place == first.place || ahead <= NEIGHBOURS || ahead >= count - NEIGHBOURS
+        };
+        let is_own = fate.throws.iter().all(|it| pads.contains(&it.zone));
+        let (low, high) = bounds(&self.points);
+        let room = ALLOWED + self.radius;
+        let is_near = |[from, to]: [Point; 2]| {
+            let ends = low.axes().into_iter().zip(from.axes());
+            let others = to.axes().into_iter().zip(high.axes());
+            ends.chain(others).all(|(less, more)| less - more <= room)
+        };
+        is_own && fate.throws.array_windows().all(follows) && fate.way.is_some_and(is_near)
     }
 
     /// Tells whether the bot stays on the track, and tunes its gates if it does not. Keeps the tuned gates
@@ -299,9 +328,9 @@ impl Track {
         (local - nearest).length()
     }
 
-    /// Returns how far a place is beside the line along which the last gate that the bot touched sent it.
+    /// Returns how far a place is beside the way from the last gate that the bot touched to the next one.
     fn off_path(&self, place: Point, last: usize) -> f64 {
-        let along = direction(self.pads[last].speed);
+        let along = direction(self.points[last + 1] - self.points[last]);
         let from = place - self.points[last];
         (from - along * from.dot(along)).length()
     }

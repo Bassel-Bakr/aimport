@@ -6,16 +6,19 @@
 //! with one spawn. A step by step check makes sure that it stays on the track.
 
 use crate::common::pads::TrackPad;
+use crate::common::steering::Steering;
 use crate::path::gates::{reach, spacing};
 use crate::path::layers::layer;
 use crate::path::track::{Track, are_apart, are_pairs_apart};
 use crate::path::ways::{STRAIGHT, bent, blunt, even_points};
 use contracts::report::Report;
-use contracts::scenario::map::{Area, Path};
+use contracts::scenario::map::{Area, Effect, Launch, Path, Zone};
+use contracts::scenario::profiles::{Bot, Movement, Range};
 use contracts::scenario::{Scenario, Sourced};
 use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
+use simulation::zones::Fate;
 
 /// Most launch pads of all tracks.
 const MOST_PADS: usize = 5000;
@@ -56,18 +59,81 @@ pub(crate) fn lay(scenario: &Scenario, report: &mut Report) -> Option<(Scenario,
     }
     let ways = Vec::from_iter(paths.iter().map(|(index, path)| (*index, &path.value)));
     let walls = Obstacles::of(map);
+    let is_followed = |found: &(Vec<Track>, Vec<f64>)| {
+        let (new, _) = rebuild(scenario, &ways, &found.0);
+        are_followed(new, &ways, &found.0)
+    };
     let (tracks, deeper) = at_bends(scenario, &ways, eyes, &walls)
-        .or_else(|| in_layers(scenario, &ways, eyes, &walls))?;
-    let mut new = scenario.clone();
-    let is_open = clear_way(&mut new, &tracks);
-    for (((index, path), track), deeper) in paths.iter().zip(&tracks).zip(deeper) {
-        follow(&mut new, *index, track);
+        .filter(is_followed)
+        .or_else(|| in_layers(scenario, &ways, eyes, &walls).filter(is_followed))?;
+    let (new, is_open) = rebuild(scenario, &ways, &tracks);
+    for (((_, path), track), deeper) in paths.iter().zip(&tracks).zip(deeper) {
         report_track(path, track, deeper, is_open, report);
     }
     Some((
         new,
         tracks.into_iter().flat_map(|track| track.pads).collect(),
     ))
+}
+
+/// Returns the scenario with bots that follow their tracks, and whether scenery had to make room.
+fn rebuild(scenario: &Scenario, paths: &[(usize, &Path)], tracks: &[Track]) -> (Scenario, bool) {
+    let mut new = scenario.clone();
+    let is_open = clear_way(&mut new, tracks);
+    for ((index, _), track) in paths.iter().zip(tracks) {
+        follow(&mut new, *index, track);
+    }
+    (new, is_open)
+}
+
+/// Plays the scenario with the pads of all tracks in its map, and tells whether each bot gets from pad to pad in their
+/// order and never leaves its track.
+fn are_followed(mut scenario: Scenario, paths: &[(usize, &Path)], tracks: &[Track]) -> bool {
+    let Some(map) = scenario.geometry.as_mut().map(|map| &mut map.value) else {
+        return false;
+    };
+    let walls = Obstacles::of(map);
+    let mut first = map.zones.len();
+    let pads = tracks.iter().flat_map(|track| &track.pads);
+    map.zones.extend(pads.map(zone));
+    paths.iter().zip(tracks).all(|((index, _), track)| {
+        let names = &map.spawn_groups[*index].bots;
+        let own = first..first + track.pads.len();
+        first = own.end;
+        let kinds = scenario.bots.value.kinds.iter();
+        let mut bots = kinds
+            .filter(|kind| names.contains(&kind.name))
+            .filter_map(|kind| Some((&kind.name, &kind.profile.as_ref()?.value)));
+        bots.all(|(name, bot)| {
+            let fate = Fate::of_bot(name, &gliding(bot), map, &walls);
+            fate.is_some_and(|fate| track.is_kept(&fate, own.clone()))
+        })
+    })
+}
+
+/// Returns a bot of a track the way Aimbeast moves it: nothing slows it down between two pads.
+fn gliding(bot: &Bot) -> Bot {
+    let mut bot = bot.clone();
+    let movement = Steering::of_bot(&bot, 1.0).applied(&bot.character.movement);
+    bot.character.movement = Movement {
+        flight: None,
+        ..movement
+    };
+    bot
+}
+
+/// Returns what a launch pad does in the map.
+fn zone(pad: &TrackPad) -> Zone {
+    let speed = pad.speed.length();
+    Zone {
+        position: pad.middle,
+        rotation: pad.rotation,
+        size: pad.size,
+        effect: Effect::Launch(Launch {
+            way: pad.speed.unit(),
+            speed: Range::new(speed, speed),
+        }),
+    }
 }
 
 /// Returns tracks with gates only where the paths of spawn groups bend, in layers seen from the eyes of the player if
@@ -213,7 +279,7 @@ fn others_stay_away(scenario: &Scenario, tracks: &[Track]) -> bool {
 }
 
 /// Tells whether a bot never moves by itself.
-fn stands_still(bot: &contracts::scenario::profiles::Bot) -> bool {
+fn stands_still(bot: &Bot) -> bool {
     bot.patterns.is_empty() && bot.boost.is_none() && bot.dash.is_none() && bot.approach.is_none()
 }
 

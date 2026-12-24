@@ -6511,6 +6511,32 @@ fn open_paths_are_reported() {
     assert!(report.contains(reason), "{report}");
 }
 
+/// A jump pad of 3 m around the highest waypoint of [`circle`], which throws up everybody who gets into it.
+const JUMP_PAD: &str = r#"{"type":"gameObject","name":"JumpPad","location":"850.0, -150.0, 600.0",
+    "rotation":"0.0, 0.0, 0.0","scale":"3.0, 3.0, 3.0","properties":[{"name":"Target","value":"up"}]}"#;
+
+/// Returns the names and the objects of twelve waypoints on a circle of 250 cm.
+fn circle() -> (String, Vec<String>) {
+    let names = Vec::from_iter((0..12).map(|index| format!("p{index}")));
+    let waypoints = names.iter().enumerate().map(|(index, name)| {
+        let angle = (index as f64 * 30.0).to_radians();
+        let [side, height] = [250.0 * angle.cos(), 500.0 + 250.0 * angle.sin()];
+        waypoint(name, side.round() as i32, height.round() as i32)
+    });
+    (names.join(","), waypoints.collect())
+}
+
+/// A jump pad of the map in the way of a track would throw the bot off it, so the bot hops along its path instead.
+#[test]
+fn tracks_need_a_way_without_other_pads() {
+    let (names, mut waypoints) = circle();
+    waypoints.push(waypoint("up", 0, 3000));
+    waypoints.push(JUMP_PAD.to_owned());
+    let report = convert_path(&names, true, &waypoints).report.to_string();
+    assert!(!report.contains("track of "), "{report}");
+    assert!(report.contains("spawn points used in order"), "{report}");
+}
+
 /// A bot that goes round along more waypoints follows a track of launch pads if nothing else can get
 /// into it: here a player who cannot move, and a loop of twelve waypoints 250 cm around its middle. It
 /// floats, has no movement of its own, and keeps its health. Its body is 110 cm wide, so the gates are
@@ -6518,13 +6544,8 @@ fn open_paths_are_reported() {
 /// 250 cm, so it goes round wider than its waypoints in KovaaKs, and gets 16 gates.
 #[test]
 fn paths_round_waypoints_become_tracks() {
-    let names = Vec::from_iter((0..12).map(|index| format!("p{index}")));
-    let waypoints = names.iter().enumerate().map(|(index, name)| {
-        let angle = (index as f64 * 30.0).to_radians();
-        let [side, height] = [250.0 * angle.cos(), 500.0 + 250.0 * angle.sin()];
-        waypoint(name, side.round() as i32, height.round() as i32)
-    });
-    let files = convert_path(&names.join(","), true, &Vec::from_iter(waypoints));
+    let (names, waypoints) = circle();
+    let files = convert_path(&names, true, &waypoints);
     files.assert_records("", &[("SpawnInOrderID?", flag(false))]);
     let expected = [
         ("EnableBotMovement?", flag(false)),

@@ -2603,8 +2603,19 @@ from the spawn point takes at least as long as a run, that first round gives the
 - Back to KovaaKs, the points of the path stay the waypoints, thinned as before: a bot that flies heads its middle for
   them, and one that walks reaches them on the level within half its reach. KovaaKs then cuts the corners by the bot's
   reach, twice its radius, or six times it while the bot climbs, so tight curves come back flatter. Waypoints that make
-  up for that are [later]. A bot that flies and is so high that it never reaches a waypoint circles it, and the report
+  up for that (below) are [later] for conversions. A bot that flies and is so high that it never reaches a waypoint circles it, and the report
   does not say so yet [later].
+
+**Waypoints that make up for the reach.** The builder (docs/builder.md) puts a path into a KovaaKs scenario whose bot should turn at given points. The bot
+heads straight for its waypoint, so the waypoint of a point lies farther along the same line, by as much as the bot arrives early:
+- For a bot that flies, the way from the middle of the body to the waypoint and the point below the middle, at the distance `b`, have to be the reach `r`
+  apart when the middle is at the point. In a direction with the vertical part `z`, that is `sqrt(r² - b² (1 - z²)) - b z` farther.
+  The reach is three times as long if the direction is more than 30° above the level.
+- Within 1° of these 30°, the bot could be on either side of the limit, so the point moves up or down until its way is 1° away from it.
+- If `b` is not below `r`, the bot could never arrive on a level way. Then it walks, and its waypoints lie the reach farther on the level and
+  `b` lower.
+- With an acceleration of 1,000,000 cm/s², it turns within a frame. In the simulation, the bots of 48 paths from 12 scenarios stay within 3 cm of the wanted ones, and that of World Map within 5 cm.
+- The body appears above its spawn point (C-018), so the character of the path has the same negative spawn offset as in conversions.
 
 **Courses of bots in turn, such as the Flow Fix Osu sliders.** A rotation brings a hit circle, then a slider, then the
 next circle, one at a time. Each slider is a bot of its own that follows a path of 10 to 50 waypoints. In Flow Fix Osu
@@ -2670,9 +2681,23 @@ check moves the body through the pads at 60, 144 and 240 frames a second, with a
 Players of aim trainers run them fast. At fewer frames, the bot turns later, and on a curve each late turn takes it a
 little farther out, so it may leave the track, which the report says. The
 bot stays on the track while it touches every gate in turn, and its middle stays within the drift plus its radius of
-the line along which the last gate sent it, so that it can touch the next one. If it leaves the track even with tuned gates (see below), or if the map would get more launch pads
+the way from the last gate to the next one, so that it can touch that. Tuned gates (see below) aim beside that way, so on a long one
+the aim counts too. If it leaves the track even with tuned gates (see below), or if the map would get more launch pads
 than the limit, hops (C-051) stand for the path instead. Rows of gates beside the middle row that aim back to the line at a small angle, like a guide
 rail, could keep such a bot on the track [not built yet].
+
+**In the real map.** That check looks at the pads near the last one and at nothing else. So each finished track is also
+played for 60 s with the walls, zones and all pads of the map, by the same simulation that plays zones
+(`simulation/src/zones.rs`), with the bot moved like in Aimbeast, where nothing slows it down between two pads. The bot
+has to get from each pad to the next one, and never leave the box around its track by more than the drift and its radius.
+In a sharp turn it may touch the pad before once more, which sends it the right way again. If a track with gates at the
+bends fails this, the one with evenly spread gates gets its turn, and then the hops.
+
+This matters most for paths that somebody exports from a stretch of a bot's movement, because they have many turns close
+together. In a test with 652 such paths from 368 scenarios, 100 got a track before, and 7 of these lost their bot. Now 90
+get one, and 4 lose it. The likely reason is that a bot close to a wall or a floor touches it a little earlier or later than
+in the check. More room beside the walls would cost half of the tracks, mostly those just above a floor, so it is not
+asked for.
 
 **When pads are used.** Only if no other character can get into the track: the player cannot move, no other bot moves
 by itself, no spawn point of another bot lies near a gate, and, if two bots can be there at once, near the way of a
@@ -2721,7 +2746,7 @@ the drift, 2 × (radius + 10 cm) + 20 cm + 10 cm.
 - So the way back of a slider moves away from its way out, a slider that crosses another one moves behind it, and the
   coasts of World Map that come close to each other move apart. Where a track changes its layer, the bot moves a
   step away from the player or towards it between two gates. The last gate leads back to the layer of the first one.
-- **Pace.** The way between two gates takes as long as without layers. So the gate gives more speed where the way got
+- **Pace.** The way between two gates takes as long as without layers. Only where the path turns back between two gates, so that they were at almost the same place, the bot keeps its speed. So the gate gives more speed where the way got
   longer, as on the way to another layer, and less where it got shorter, as in a nearer layer. The player sees the bot
   move as on its path. A track that cuts corners is shorter than its path, so all its ways get as much less speed that
   a round takes as long as in the original. Before, the target nearly stood still in the view where it
