@@ -5,28 +5,56 @@
 //! Each row becomes a file with its settings. Tests compare what AimPort reads from that, or what
 //! it writes, with what the game does.
 
-use super::bots::read::{Entry, ReadBots, Rules, read_all};
-use super::characters::{self, Stances};
-use super::files::{Files, Profile};
-use super::format::Value;
-use super::parts::{NamedValue, encode, number, scenario_text, text};
-use super::presets::{BOT_RECORDS, Preset};
-use super::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
-use contracts::model::profiles::{Bot, Movement, Player, Range, Weapon};
-use contracts::model::{BotKind, Bots, Scenario, Sourced};
+pub(crate) mod bodies;
+pub(crate) mod movement;
+pub(crate) mod scores;
+pub(crate) mod weapons;
+pub(crate) mod zones;
+
+use crate::body::write as characters;
+use crate::body::write::Stances;
+use crate::file::files::Files;
+use crate::file::files::Profile;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::encode;
+use crate::file::parts::number;
+use crate::file::parts::scenario_text;
+use crate::file::parts::text;
+use crate::file::presets::BOT_RECORDS;
+use crate::file::presets::Preset;
+use crate::file::schema::BOT;
+use crate::file::schema::CHARACTER;
+use crate::file::schema::Class;
+use crate::file::schema::Kind;
+use crate::file::schema::MOVEMENT;
+use crate::file::schema::WEAPON;
+use crate::read::bots::Entry;
+use crate::read::bots::ReadBots;
+use crate::read::bots::Rules;
+use crate::read::bots::read_all;
+use contracts::Effort;
+use contracts::Part;
+use contracts::model::BotKind;
+use contracts::model::Bots;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Weapon;
 use contracts::report::Report;
 use contracts::trainer::FileName;
-use contracts::{Effort, Part};
 
-pub(super) use support::recorded::{
-    Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn,
-};
-
-mod bodies;
-mod movement;
-mod scores;
-mod weapons;
-mod zones;
+pub(crate) use support::recorded::Finding;
+pub(crate) use support::recorded::Known;
+pub(crate) use support::recorded::Row;
+pub(crate) use support::recorded::Table;
+pub(crate) use support::recorded::compare;
+pub(crate) use support::recorded::compare_equal;
+pub(crate) use support::recorded::compare_within;
+pub(crate) use support::recorded::drawn;
 
 /// Name of every file.
 const NAME: &str = "file";
@@ -167,7 +195,7 @@ fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
 
 /// Writes a scenario and returns its first file of a class.
 fn written(model: &Scenario, class: &'static Class, presets: Presets) -> Profile {
-    let new = super::write::write(model, Effort::Quick, &mut Report::default());
+    let new = crate::write::write(model, Effort::Quick, &mut Report::default());
     let files = new.expect("the scenario can be written").parts;
     let mut names = files
         .iter()

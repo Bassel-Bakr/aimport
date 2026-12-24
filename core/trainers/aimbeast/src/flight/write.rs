@@ -9,14 +9,19 @@
 //! first one. So one with jumps in the air jumps itself right after each landing instead. From
 //! [`TWO_TIMERS`] on, a movement profile has another time for that than for the jumps in the air.
 
-use super::events::NewEvent;
-use super::{GRAVITY, SHORTEST_JUMP};
-use crate::parts::{NamedValue, number};
-use contracts::model::profiles::{Boost, Bot, Movement, Range};
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::reaction::events::NewEvent;
+use crate::write::movement::GRAVITY;
+use crate::write::movement::SHORTEST_JUMP;
+use contracts::model::profiles::Boost;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Range;
 
 /// Version of a movement profile from which on it has one time between two tries to jump on the
 /// ground, which starts at each landing, and another one in the air.
-pub(super) const TWO_TIMERS: f64 = 2.2;
+pub(crate) const TWO_TIMERS: f64 = 2.2;
 
 /// Names of an event that makes a bot jump on the ground when its timer ends.
 const TIMER: [&str; 2] = ["TIMER", "JUMP"];
@@ -59,7 +64,7 @@ fn flight(boost: &Boost, movement: &Movement) -> f64 {
 }
 
 /// Returns the push of a bot whose own jumps stand for it, because it also jumps in the air.
-pub(super) fn jumped(bot: &Bot) -> Option<&Boost> {
+pub(crate) fn jumped(bot: &Bot) -> Option<&Boost> {
     let movement = &bot.character.movement;
     let has_air_jumps = movement.air_jumps.is_some_and(|air| air.count > 0);
     let always_jumps = bot.patterns.iter().all(|it| it.value.jumps.is_some());
@@ -70,7 +75,7 @@ pub(super) fn jumped(bot: &Bot) -> Option<&Boost> {
 
 /// Returns the event that pushes a bot up, if its own jumps do not stand for that, or the one that
 /// changes its health when it leaps.
-pub(super) fn event(bot: &Bot) -> Option<NewEvent> {
+pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
     let boost = &bot.boost.as_ref()?.value;
     if boost.along.is_some() {
         return (boost.health != 0.0).then_some(NewEvent {
@@ -96,7 +101,7 @@ pub(super) fn event(bot: &Bot) -> Option<NewEvent> {
 
 /// Returns the records of a movement profile whose jumps stand for the pushes of a bot: the time
 /// between two tries on the ground and in the air. Each works by the same chance.
-pub(super) fn timers(boost: &Boost, air_time: f64, chance: f64) -> Vec<NamedValue> {
+pub(crate) fn timers(boost: &Boost, air_time: f64, chance: f64) -> Vec<NamedValue> {
     let ground_time = (boost.delay.mean() * chance).max(SHORTEST_JUMP);
     vec![
         ("GameVersion", number(TWO_TIMERS)),
@@ -108,7 +113,7 @@ pub(super) fn timers(boost: &Boost, air_time: f64, chance: f64) -> Vec<NamedValu
 }
 
 /// Returns how much of its time a bot is in the air only because it pushes itself up.
-pub(super) fn time_in_air(bot: &Bot) -> f64 {
+pub(crate) fn time_in_air(bot: &Bot) -> f64 {
     let movement = &bot.character.movement;
     let share = bot.boost.as_ref().map(|boost| {
         let boost = &boost.value;

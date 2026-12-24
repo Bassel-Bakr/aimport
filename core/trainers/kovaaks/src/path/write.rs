@@ -57,4 +57,3 @@ fn spawn(position: Point, path: &str, characters: &str) -> Value {
         &properties,
     )
 }
-

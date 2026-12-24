@@ -7,11 +7,18 @@
 //!
 //! `chance of a reaction * part that still happens * time between shots / time between reactions`
 
-use super::events::NewEvent;
-use super::read::{Event, take};
-use crate::bots::Shots;
+use crate::reaction::events::NewEvent;
+use crate::read::movement::Event;
+use crate::read::movement::take;
+use crate::write::bots::Shots;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Change, Pattern, Range, Reaction, Swing, weighted_mean};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Change;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Reaction;
+use contracts::model::profiles::Swing;
+use contracts::model::profiles::weighted_mean;
 
 /// Name of what starts an event at each hit.
 const ON_HIT: &str = "ON HIT";
@@ -44,7 +51,7 @@ const LAST_HIT: &str = "it does not change direction shortly after the last of s
 /// Returns the events of a bot that some of these movement profiles let turn around when it is
 /// hit. Every event counts for all of them, so it has the mean chance of those that move the bot
 /// in its directions.
-pub(super) fn events(
+pub(crate) fn events(
     patterns: &[&Sourced<Pattern>],
     bot: &Bot,
     shots: Option<Shots>,
@@ -80,7 +87,7 @@ pub(super) fn events(
 
 /// Returns the reason for a movement profile with which hits make a bot do what no event can, if
 /// that ever happens.
-pub(super) fn loss(pattern: &Pattern, shots: Option<Shots>) -> Option<&'static str> {
+pub(crate) fn loss(pattern: &Pattern, shots: Option<Shots>) -> Option<&'static str> {
     let reaction = pattern.reaction?;
     let shots = shots?;
     time_between(reaction, shots)?;
@@ -154,7 +161,7 @@ fn is_same(reaction: Reaction, shots: Shots) -> bool {
 
 /// Takes the first event with which hits turn a bot around out of a list, and adds it to every
 /// movement profile that moves the bot in these directions.
-pub(super) fn read(events: &mut Vec<Event>, patterns: &mut [Sourced<Pattern>]) {
+pub(crate) fn read(events: &mut Vec<Event>, patterns: &mut [Sourced<Pattern>]) {
     let moves = |pattern: &Pattern, it: Reaction| pattern.turned_swing(it.change).is_some();
     let found = take(events, |event| {
         let is_used = |it: &Reaction| patterns.iter().any(|pattern| moves(&pattern.value, *it));

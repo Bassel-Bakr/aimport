@@ -11,15 +11,19 @@
 //! The new weapon has this part for half of the time, because that loses as much of the way as a
 //! speed that comes back evenly in all of it.
 
-use super::hits::Hits;
-use crate::characters::{SHORTEST_INTERVAL, first_weapon};
-use crate::format::Value;
-use crate::parts::{NamedValue, number};
+use crate::body::write::SHORTEST_INTERVAL;
+use crate::body::write::first_weapon;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::reaction::hits::Hits;
 use contracts::model::Scenario;
-use contracts::model::profiles::{Bot, Slowdown, Weapon};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Slowdown;
+use contracts::model::profiles::Weapon;
 
 /// Reason for a bot that waits for a hit and that hits should slow down.
-pub(super) const NOT_SLOWED: &str =
+pub(crate) const NOT_SLOWED: &str =
     "hits do not slow it down in Aimbeast, because each one gives it its whole speed again";
 
 /// Reason for a weapon whose targets get their speed back in another way.
@@ -57,7 +61,7 @@ pub(crate) fn records(
 
 /// Tells whether hits of the new weapon slow down the bots. It does that to all of them or to
 /// none, also to those that a single hit kills.
-pub(super) fn is_used(model: &Scenario) -> bool {
+pub(crate) fn is_used(model: &Scenario) -> bool {
     first_weapon(model).is_some_and(|it| part_and_time(it).is_some() && is_shown(it, model))
 }
 
@@ -76,7 +80,7 @@ fn survivors<'a>(weapon: &'a Weapon, model: &'a Scenario) -> impl Iterator<Item 
 
 /// Returns the reason for a bot that waits for a hit, if hits of the new weapon should also slow
 /// it down.
-pub(super) fn loss(bot: &Bot, model: &Scenario) -> Option<&'static str> {
+pub(crate) fn loss(bot: &Bot, model: &Scenario) -> Option<&'static str> {
     let weapon = first_weapon(model)?;
     part_and_time(weapon)?;
     let is_lost = bot.waits && bot.moves_level() && Hits::new(weapon, model).is_survivor(bot);

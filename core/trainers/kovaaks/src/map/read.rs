@@ -9,10 +9,12 @@ mod tests;
 
 use std::collections::BTreeMap;
 
+use crate::common::rise::Rise;
 use crate::file::format;
 use crate::read::profiles::Profiles;
 use crate::read::profiles::vector;
-use crate::common::rise::Rise;
+use contracts::model::Bots;
+use contracts::model::Sourced;
 use contracts::model::map::Area;
 use contracts::model::map::Effect;
 use contracts::model::map::Map;
@@ -20,8 +22,6 @@ use contracts::model::map::Passage;
 use contracts::model::map::Spawn;
 use contracts::model::map::SpawnGroup;
 use contracts::model::map::Zone;
-use contracts::model::Bots;
-use contracts::model::Sourced;
 use contracts::report::Report;
 use geometry::solid::Solid;
 use geometry::space::Point;
@@ -30,7 +30,6 @@ use physics::obstacles::Obstacles;
 use support::settings::Settings;
 use support::settings::parse_number;
 use support::settings::shorten;
-
 
 /// The map's section, as a report shows it.
 const MAP_DATA: &str = "[Map Data]";
@@ -60,29 +59,29 @@ pub(crate) struct Layout {
     /// Everything that stops something.
     pub(crate) solids: Vec<Solid>,
     /// The parts of each prop that only looks good.
-    props: Vec<Vec<Solid>>,
+    pub(crate) props: Vec<Vec<Solid>>,
     /// Where characters can appear.
-    places: Vec<Place>,
+    pub(crate) places: Vec<Place>,
     /// The zones that do something to characters.
     pub(crate) zones: Vec<Zone>,
     /// Names of the objects that are left out, with the reason and how many
     /// there are.
-    left_out: BTreeMap<(String, &'static str), usize>,
+    pub(crate) left_out: BTreeMap<(String, &'static str), usize>,
     /// Ways in which the map may differ from what the file means.
-    caveats: Vec<&'static str>,
+    pub(crate) caveats: Vec<&'static str>,
 }
 
 /// A place where characters can appear.
 #[derive(Debug, Clone, PartialEq)]
-struct Place {
+pub(crate) struct Place {
     /// The place itself.
-    area: Area,
+    pub(crate) area: Area,
     /// The teams that use it.
-    teams: Teams,
+    pub(crate) teams: Teams,
     /// Names of the characters that use it with commas between them, or nothing if all do.
-    characters: String,
+    pub(crate) characters: String,
     /// The way along waypoints that bots from here follow if their movement patterns say so.
-    path: Option<Path>,
+    pub(crate) path: Option<Path>,
 }
 
 /// A way along waypoints.
@@ -96,11 +95,11 @@ pub(crate) struct Path {
 
 /// Some teams, with a bit for each one. The first team has the lowest bit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Teams(u32);
+pub(crate) struct Teams(pub(crate) u32);
 
 impl Teams {
     /// Reads the number of a team, where 0 is no team.
-    fn of(number: &str) -> Self {
+    pub(crate) fn of(number: &str) -> Self {
         match parse_number(number).unwrap_or_default() as u32 {
             number @ 1..=32 => Self(1 << (number - 1)),
             _ => Self(0),
@@ -226,12 +225,12 @@ impl Layout {
     }
 
     /// Notes that an object is left out.
-    fn leave_out(&mut self, name: &str, reason: &'static str) {
+    pub(crate) fn leave_out(&mut self, name: &str, reason: &'static str) {
         *self.left_out.entry((shorten(name), reason)).or_default() += 1;
     }
 
     /// Adds a caveat that may be there already.
-    fn add_caveat(&mut self, caveat: &'static str) {
+    pub(crate) fn add_caveat(&mut self, caveat: &'static str) {
         if !self.caveats.contains(&caveat) {
             self.caveats.push(caveat);
         }
@@ -402,7 +401,7 @@ impl Layout {
 
 impl Place {
     /// Tells whether a character may appear here.
-    fn is_for(&self, character: &str) -> bool {
+    pub(crate) fn is_for(&self, character: &str) -> bool {
         let mut names = self.characters.split(',').filter(|name| !name.is_empty());
         self.characters.is_empty() || names.any(|name| name.eq_ignore_ascii_case(character))
     }
@@ -477,4 +476,3 @@ pub(crate) fn has_enemies<'a>(
         teams.any(|team| own.iter().any(|own| *own == Teams(0) || *own != team))
     })
 }
-

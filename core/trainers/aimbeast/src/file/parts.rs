@@ -1,12 +1,22 @@
 //! The files that a new scenario needs next to it, and their names.
 
+#[cfg(test)]
+mod tests;
+
 use std::error::Error;
 
-use super::format::{Container, FString, Record, SaveHeader, SaveObject, StructArray, Value};
-use super::presets::Preset;
-use super::schema::Class;
+use crate::file::format::Container;
+use crate::file::format::FString;
+use crate::file::format::Record;
+use crate::file::format::SaveHeader;
+use crate::file::format::SaveObject;
+use crate::file::format::StructArray;
+use crate::file::format::Value;
+use crate::file::presets::Preset;
+use crate::file::schema::Class;
 use contracts::Part;
-use contracts::trainer::{is_allowed, is_device};
+use contracts::trainer::is_allowed;
+use contracts::trainer::is_device;
 
 /// Longest part of a scenario's name in the name of another file.
 const SCENARIO_CHARACTERS: usize = 100;
@@ -15,26 +25,26 @@ const SCENARIO_CHARACTERS: usize = 100;
 const PROFILE_CHARACTERS: usize = 80;
 
 /// A record's name and value.
-pub(super) type NamedValue = (&'static str, Value);
+pub(crate) type NamedValue = (&'static str, Value);
 
 /// Builds a value from text of this program.
-pub(super) fn text(text: &'static str) -> Value {
+pub(crate) fn text(text: &'static str) -> Value {
     Value::Str(text.into())
 }
 
 /// Builds a value from text that a scenario has.
-pub(super) fn scenario_text(text: &str) -> Value {
+pub(crate) fn scenario_text(text: &str) -> Value {
     Value::Str(FString::new(text))
 }
 
 /// Builds a number value. One that is too large becomes the largest.
-pub(super) fn number(number: f64) -> Value {
+pub(crate) fn number(number: f64) -> Value {
     let largest = f64::from(f32::MAX);
     Value::Float(number.clamp(-largest, largest) as f32)
 }
 
 /// Writes a file with some records.
-pub(super) fn encode(class: &Class, records: Vec<NamedValue>) -> Result<Vec<u8>, Box<dyn Error>> {
+pub(crate) fn encode(class: &Class, records: Vec<NamedValue>) -> Result<Vec<u8>, Box<dyn Error>> {
     let records = records.into_iter().map(|(name, value)| Record {
         name: name.into(),
         value,
@@ -79,7 +89,7 @@ fn fill(presets: &'static [(&'static str, Preset)], changes: Vec<NamedValue>) ->
 }
 
 /// The files that a scenario needs, all with names that start with its name.
-pub(super) struct Parts {
+pub(crate) struct Parts {
     /// Name of the scenario.
     scenario: String,
     /// The files so far.
@@ -174,6 +184,3 @@ fn shorten(name: &str, characters: usize) -> String {
     });
     name.collect::<String>().trim().to_owned()
 }
-
-#[cfg(test)]
-mod tests;

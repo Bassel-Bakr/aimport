@@ -7,77 +7,81 @@
 
 use std::error::Error;
 
-use super::characters::first_weapon;
-use super::drag::{self, Steering};
-use super::format::Value;
-use super::movement::{self, Influences, Life, NewDistance, NewTurns};
-use super::parts::{NamedValue, Parts, number, text};
-use super::presets::BOT_RECORDS;
-use super::schema::BOT;
-use super::slopes;
-use super::write::penalty;
+use crate::body::write::first_weapon;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::Parts;
+use crate::file::parts::number;
+use crate::file::parts::text;
+use crate::file::presets::BOT_RECORDS;
+use crate::file::schema::BOT;
+use crate::map::slopes;
+use crate::movement::drag;
+use crate::movement::drag::Steering;
+use crate::reaction::hits::Hits;
+use crate::reaction::pushes::Effect;
+use crate::reaction::pushes::Pushes;
+use crate::write::movement;
+use crate::write::movement::Influences;
+use crate::write::movement::Life;
+use crate::write::movement::NewDistance;
+use crate::write::movement::NewTurns;
+use crate::write::penalty;
 use contracts::Effort;
-use contracts::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
-use contracts::model::{BotKind, Order, Scenario, Sourced};
+use contracts::model::BotKind;
+use contracts::model::Order;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Shape;
 use contracts::report::Report;
 use contracts::trainer::Search;
-use hits::Hits;
-use pushes::{Effect, Pushes};
 use simulation::zones::Fate;
 
-mod blinks;
-mod growth;
-mod gunfire;
-mod hits;
-pub(super) mod knockback;
-mod leaps;
-mod lives;
-mod pushes;
-pub(super) mod read;
-pub(super) mod slowing;
-mod tuning;
-pub(super) mod waves;
-
-pub(super) use blinks::mean_pause as blink_pause;
-pub(super) use hits::Shots;
+pub(crate) use crate::dash::write::mean_pause as blink_pause;
+pub(crate) use crate::reaction::hits::Shots;
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a
 /// box.
-const BODY_RADIUS: f64 = 25.0;
+pub(crate) const BODY_RADIUS: f64 = 25.0;
 
 /// Radius of the body of a capsule with the size 1.
-const CAPSULE_RADIUS: f64 = 35.0;
+pub(crate) const CAPSULE_RADIUS: f64 = 35.0;
 
 /// Height of the straight part of a capsule with the size 1.
 const CAPSULE_LENGTH: f64 = 100.0;
 
 /// Radius of a head with the size 1.
-const HEAD_RADIUS: f64 = 17.5;
+pub(crate) const HEAD_RADIUS: f64 = 17.5;
 
 /// Distance between the top of a capsule and the bottom of its head for each size 1
 /// of the body, if the offset of the head is 1 (docs/porting-open-questions.md,
 /// question 7).
-const HEAD_STEP: f64 = 0.35;
+pub(crate) const HEAD_STEP: f64 = 0.35;
 
 /// Smallest size of a capsule's straight part that a known file has.
-const SHORTEST: f64 = 0.02;
+pub(crate) const SHORTEST: f64 = 0.02;
 
 /// Delay in seconds from which a bot never comes back within a run.
 const NEVER: f64 = 100.0;
 
 /// Delay in seconds that nobody notices, because it is about one frame long.
-pub(super) const FRAME: f64 = 0.02;
+pub(crate) const FRAME: f64 = 0.02;
 
 /// Time in seconds after which a bot regains health again. It is so short that the health changes
 /// evenly.
 const HEALTH_INTERVAL: f64 = 0.1;
 
 /// Time in seconds after a hit in which a bot gains no health.
-pub(super) const HIT_PAUSE: f64 = 0.25;
+pub(crate) const HIT_PAUSE: f64 = 0.25;
 
 /// Records with the factors of the points for a kill, a hit on the body and a hit
 /// on the head.
-const SCORE_MULTIPLIERS: [&str; 3] = [
+pub(crate) const SCORE_MULTIPLIERS: [&str; 3] = [
     "KillScoreMultiplier",
     "BodyHitScoreMultiplier",
     "HeadshotScoreMultiplier",
@@ -88,7 +92,7 @@ const HELPER: &str =
     "it is no target but would take the place of one in Aimbeast, so this helper is left out";
 
 /// The bots of a new scenario.
-pub(super) struct NewBots<'a> {
+pub(crate) struct NewBots<'a> {
     /// The kinds that are kept. The lists below are in the same order.
     pub kinds: Vec<&'a BotKind>,
     /// Name of each kind.
@@ -112,7 +116,7 @@ pub(super) struct NewBots<'a> {
 }
 
 /// Returns the searches that the bots need that are no helpers.
-pub(super) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
+pub(crate) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
     let pushes = Pushes::new(model, effort);
     let kinds = without_helpers(&model.bots.value.kinds, &pushes, &mut Report::default());
     let searches = kinds.iter().flat_map(|kind| {
@@ -130,7 +134,7 @@ pub(super) fn searches(model: &Scenario, effort: Effort) -> Vec<Search> {
 
 /// Writes every bot that is no helper, and returns what the scenario must say
 /// about them.
-pub(super) fn write<'a>(
+pub(crate) fn write<'a>(
     model: &'a Scenario,
     effort: Effort,
     parts: &mut Parts,
@@ -144,7 +148,7 @@ pub(super) fn write<'a>(
     let only_headshots = is_known && profiles.all(|bot| bot.value.character.hitbox.only_headshots);
     let mut names: Vec<String> = Vec::new();
     let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
-    let is_slowed = slowing::is_used(model);
+    let is_slowed = crate::reaction::slowing::is_used(model);
     let fates: Vec<_> = kinds.iter().map(|kind| pushes.fate(kind)).collect();
     let meet = bots.count > 1 && kinds.iter().any(|kind| moves(kind));
     for (kind, fate) in kinds.iter().zip(&fates) {
@@ -169,7 +173,7 @@ pub(super) fn write<'a>(
                 };
                 let mut effect = pushes.effect(kind, &kinds);
                 if let Some(fate) = fate {
-                    lives::add(fate, &mut effect);
+                    crate::spawn::lives::add(fate, &mut effect);
                 }
                 let blocks = meet && bot.value.blocks;
                 let blocks = ("EnableBotCollisions?", Value::Bool(blocks));
@@ -177,9 +181,12 @@ pub(super) fn write<'a>(
                 let map = model.geometry.as_ref().map(|map| &map.value);
                 let ends = slopes::records(map, &kind.name, &bot.value);
                 effect.records.extend(ends);
-                let lifted = knockback::bot_records(&bot.value, model, &mut effect.reasons);
+                let lifted =
+                    crate::reaction::knockback::bot_records(&bot.value, model, &mut effect.reasons);
                 effect.records.extend(lifted);
-                effect.reasons.extend(slowing::loss(&bot.value, model));
+                effect
+                    .reasons
+                    .extend(crate::reaction::slowing::loss(&bot.value, model));
                 write_bot(
                     &kind.name,
                     bot,
@@ -202,7 +209,7 @@ pub(super) fn write<'a>(
         reasons.push("Aimbeast chooses a bot for every spawn, so the number of each bot varies");
     }
     let delay = if bots.together {
-        reasons.extend(waves::loss(&kinds));
+        reasons.extend(crate::spawn::waves::loss(&kinds));
         None
     } else {
         spawn_delay(&kinds, count, &mut reasons)
@@ -216,7 +223,7 @@ pub(super) fn write<'a>(
         target.push_str(&format!(", CustomSpawnDelay = {}", delay.min));
     }
     if bots.together {
-        target.push_str(waves::TARGET);
+        target.push_str(crate::spawn::waves::TARGET);
     }
     report.add_value(&model.bots, Some(target), &reasons);
     Ok(NewBots {
@@ -286,7 +293,7 @@ fn without_helpers<'a>(
 
 /// Returns what the most common bot says about something that all bots share, and
 /// whether others say something else.
-fn shared<T: Copy + PartialEq>(kinds: &[&BotKind], get: impl Fn(&Bot) -> T) -> Option<(T, bool)> {
+pub(crate) fn shared<T: Copy + PartialEq>(kinds: &[&BotKind], get: impl Fn(&Bot) -> T) -> Option<(T, bool)> {
     let known = kinds
         .iter()
         .filter_map(|kind| Some((kind.weight, get(&kind.profile.as_ref()?.value))));
@@ -390,16 +397,16 @@ fn write_bot(
     let leap = bot.value.boost.as_ref();
     let leap = leap.and_then(|boost| Some((&boost.value, boost.value.along?)));
     records.extend(leap.map_or(Vec::new(), |(boost, along)| {
-        leaps::records(boost, along, character)
+        crate::jump::leaps::records(boost, along, character)
     }));
     if let Some(approach) = &bot.value.approach {
-        records.extend(growth::records(approach));
-        reasons.push(growth::IN_PLACE);
+        records.extend(crate::body::growth::records(approach));
+        reasons.push(crate::body::growth::IN_PLACE);
     }
     let dash = bot.value.dash.as_ref();
-    records.extend(dash.map_or(Vec::new(), |dash| blinks::records(&dash.value)));
+    records.extend(dash.map_or(Vec::new(), |dash| crate::dash::write::records(&dash.value)));
     if let Some(gun) = &bot.value.gun {
-        records.extend(gunfire::write(gun, parts, report)?);
+        records.extend(crate::weapon::write::write(gun, parts, report)?);
     }
     if !bot.value.scores {
         records.extend(SCORE_MULTIPLIERS.map(|name| (name, number(0.0))));
@@ -408,13 +415,13 @@ fn write_bot(
     let target = format!("{name}.{}", BOT.extension);
     if let Some(boost) = &bot.value.boost {
         let losses: Vec<_> = match leap {
-            Some((boost, along)) => leaps::losses(boost, along, &bot.value).collect(),
+            Some((boost, along)) => crate::jump::leaps::losses(boost, along, &bot.value).collect(),
             None => movement::boost_losses(&boost.value, &bot.value).collect(),
         };
         report.add_value(boost, Some(target.clone()), &losses);
     }
     if let Some(dash) = dash {
-        let losses: Vec<_> = blinks::losses(&dash.value, &bot.value).collect();
+        let losses: Vec<_> = crate::dash::write::losses(&dash.value, &bot.value).collect();
         report.add_value(dash, Some(target.clone()), &losses);
     }
     if let Some(freeze) = &bot.value.freeze {
@@ -427,7 +434,7 @@ fn write_bot(
 
 /// Tells whether a body becomes a capsule. With a head, every one does, because only capsules have
 /// heads.
-pub(super) fn is_capsule(hitbox: &Hitbox) -> bool {
+pub(crate) fn is_capsule(hitbox: &Hitbox) -> bool {
     hitbox.shape == Shape::Cylinder || hitbox.head.is_some()
 }
 
@@ -457,7 +464,7 @@ fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedVa
 }
 
 /// Returns the height of a capsule with this radius and size of its straight part.
-fn capsule_height(radius: f64, length: f64) -> f64 {
+pub(crate) fn capsule_height(radius: f64, length: f64) -> f64 {
     2.0 * radius + CAPSULE_LENGTH * length
 }
 

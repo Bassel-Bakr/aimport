@@ -164,4 +164,3 @@ impl<'de> Visitor<'de> for Builder {
         Ok(Value::Object(fields))
     }
 }
-

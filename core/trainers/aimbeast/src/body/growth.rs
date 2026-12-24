@@ -4,13 +4,19 @@
 //! all that the player sees of such a flight is how large the bot looks, and a bot in Aimbeast can
 //! change its size: evenly from a first one to a second, then to a third, and back to the first.
 
-use crate::format::Value;
-use crate::parts::{NamedValue, number, text};
+#[cfg(test)]
+mod tests;
+
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::file::parts::text;
 use contracts::model::profiles::Approach;
-use simulation::zones::growth::{End, Growth};
+use simulation::zones::growth::End;
+use simulation::zones::growth::Growth;
 
 /// Reason for a bot that does not move.
-pub(super) const IN_PLACE: &str =
+pub(crate) const IN_PLACE: &str =
     "it grows in its place instead of flying at the player, which looks nearly the same";
 
 /// Number of moments of a flight at which the sizes are compared.
@@ -91,7 +97,7 @@ fn fitting(approach: &Approach) -> Growth {
 }
 
 /// Returns the records that let a bot grow like one that flies at the player.
-pub(super) fn records(approach: &Approach) -> Vec<NamedValue> {
+pub(crate) fn records(approach: &Approach) -> Vec<NamedValue> {
     let Growth { sizes, times, .. } = fitting(approach);
     vec![
         ("EnableSizeShifting?", Value::Bool(true)),
@@ -105,6 +111,3 @@ pub(super) fn records(approach: &Approach) -> Vec<NamedValue> {
         ("SizeShiftEndTrigger", text("NONE")),
     ]
 }
-
-#[cfg(test)]
-mod tests;

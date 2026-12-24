@@ -9,14 +9,20 @@
 //! for a/(1 - p) at once and stands for a/p. The timer starts anew with each movement profile, and
 //! some bots change that quickly. So the new one is as short as it can be.
 
-use super::events::NewEvent;
-use super::read::Event;
-use super::waiting;
-use crate::bots::is_capsule;
-use crate::files::Profile;
-use crate::format::Value;
-use crate::parts::{NamedValue, number};
-use contracts::model::profiles::{Bot, Crouching, Held, Hitbox, Pattern, Range};
+use crate::file::files::Profile;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::movement::waiting;
+use crate::reaction::events::NewEvent;
+use crate::read::movement::Event;
+use crate::write::bots::is_capsule;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Crouching;
+use contracts::model::profiles::Held;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
 
 /// Shortest interval in seconds of a new bot. Its timer is about as short if the interval allows
 /// that, and at least 0.03 s.
@@ -149,7 +155,7 @@ fn turns(pattern: &Pattern, bot: &Bot) -> Option<(f64, f64)> {
 }
 
 /// Returns the events that change a bot between two speeds, if it needs some.
-pub(super) fn events(bot: &Bot) -> Vec<NewEvent> {
+pub(crate) fn events(bot: &Bot) -> Vec<NewEvent> {
     let mut patterns = bot.patterns.iter();
     let Some((time, speed)) = patterns.find_map(|pattern| turns(&pattern.value, bot)) else {
         return Vec::new();
@@ -164,7 +170,7 @@ pub(super) fn events(bot: &Bot) -> Vec<NewEvent> {
 }
 
 /// Takes such a pair of events out of a list, and returns how the bot changes its speed.
-pub(super) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
+pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
     let pair = events.iter().filter(|event| event.does(CHANGE[1]));
     let pair = pair.map(|event| {
         let (time, power) = event.timed(CHANGE)?;
@@ -193,14 +199,14 @@ pub(super) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
 
 /// Returns the part of its speed that a bot always has with a movement profile, because it does
 /// not crouch in the game as it should.
-pub(super) fn lasting_speed(pattern: &Pattern, bot: &Bot) -> f64 {
+pub(crate) fn lasting_speed(pattern: &Pattern, bot: &Bot) -> f64 {
     let is_right = possible(pattern, bot).is_some() || turns(pattern, bot).is_some();
     if is_right { 1.0 } else { pattern.mean_speed() }
 }
 
 /// Returns the reason for a bot that does not crouch in the game with one of its patterns, or not quite as
 /// it should.
-pub(super) fn loss(bot: &Bot) -> Option<&'static str> {
+pub(crate) fn loss(bot: &Bot) -> Option<&'static str> {
     let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
     let is_late = patterns.clone().any(|it| turns(it, bot).is_some());
     let is_lost = |it: &Pattern| it.crouching.is_some() && possible(it, bot).is_none();
@@ -211,7 +217,7 @@ pub(super) fn loss(bot: &Bot) -> Option<&'static str> {
 /// Returns the records of a movement profile for crouching, and adds what is lost. A bot goes on
 /// trying to crouch with a profile that does not allow it, so that one gets no chance if another
 /// one has some.
-pub(super) fn records(
+pub(crate) fn records(
     pattern: &Pattern,
     bot: &Bot,
     reasons: &mut Vec<&'static str>,
@@ -262,7 +268,7 @@ fn straight_part(hitbox: &Hitbox, height: f64) -> f64 {
 
 /// Reads how a bot with this body crouches with a movement profile, if that changes it. The bot
 /// can have its own numbers instead of those of the profile.
-pub(super) fn read(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Option<Crouching> {
+pub(crate) fn read(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Option<Crouching> {
     let tries = Tries {
         timer: profile.number("CrouchTimer"),
         chance: profile.number("CrouchChance").min(1.0),
@@ -306,6 +312,6 @@ pub(super) fn read(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Option<
 }
 
 /// Returns what is different about a bot that does not always crouch with a movement profile.
-pub(super) fn caveat(crouching: Option<Crouching>) -> Option<&'static str> {
+pub(crate) fn caveat(crouching: Option<Crouching>) -> Option<&'static str> {
     crouching.filter(|it| it.share() < 1.0).map(|_| TIMES)
 }

@@ -1,7 +1,7 @@
 //! Tests for flights, which play the rule of the game from the head of this file.
 
 use super::*;
-use crate::format::Value;
+use crate::file::format::Value;
 use physics::heights::dice::Dice;
 
 /// Length of a run in frames of 1/60 s.

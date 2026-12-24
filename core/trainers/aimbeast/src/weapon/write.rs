@@ -2,15 +2,20 @@
 
 use std::error::Error;
 
-use super::FRAME;
-use super::knockback::SPEED;
-use crate::characters::weapon_records;
-use crate::format::Value;
-use crate::parts::{NamedValue, Parts, number, scenario_text};
-use crate::presets::WEAPON_RECORDS;
-use crate::schema::WEAPON;
+use crate::body::write::weapon_records;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::Parts;
+use crate::file::parts::number;
+use crate::file::parts::scenario_text;
+use crate::file::presets::WEAPON_RECORDS;
+use crate::file::schema::WEAPON;
+use crate::reaction::knockback::SPEED;
+use crate::write::bots::FRAME;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Gun, Knockback, Range};
+use contracts::model::profiles::Gun;
+use contracts::model::profiles::Knockback;
+use contracts::model::profiles::Range;
 use contracts::report::Report;
 
 /// Chance of a shot to hit in every known file, for a bot whose chance is not known.
@@ -33,7 +38,7 @@ const ALONG: &str = "its hits push the player along the shot, equally hard each 
 const EXPLOSIONS: &str = "its explosions do the same damage at any distance";
 
 /// Writes the weapon of a bot, and returns the records with which the bot shoots it.
-pub(super) fn write(
+pub(crate) fn write(
     gun: &Sourced<Gun>,
     parts: &mut Parts,
     report: &mut Report,

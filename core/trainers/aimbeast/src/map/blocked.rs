@@ -1,16 +1,17 @@
 //! Applies the rule of a scenario for bots that would appear inside a block
 //! (docs/porting-followup.md, C-063).
 
-use super::read::ground;
+use crate::map::read::ground;
 use geometry::space::Point;
-use physics::obstacles::{Capsule, Obstacles};
+use physics::obstacles::Capsule;
+use physics::obstacles::Obstacles;
 
 /// Reason for spawn points that are moved out of a block.
-pub(super) const MOVED: &str = "spawn points where a bot would start inside a block are moved out of it, \
+pub(crate) const MOVED: &str = "spawn points where a bot would start inside a block are moved out of it, \
                                 about as Aimbeast does";
 
 /// Reason for bots of which every spawn point is inside a block.
-pub(super) const NOWHERE: &str = "a bot would start inside a block at each of its spawn points, so it does \
+pub(crate) const NOWHERE: &str = "a bot would start inside a block at each of its spawn points, so it does \
                                   not appear in Aimbeast, but here it does";
 
 /// What a scenario does with a bot that would appear inside a block, unless it ignores that.

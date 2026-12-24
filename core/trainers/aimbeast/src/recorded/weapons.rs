@@ -1,10 +1,12 @@
 //! Compares what weapons do.
 
-use super::Records;
 use super::*;
-use crate::characters::split_knockback;
-use crate::format::{StructArray, Tag};
-use contracts::model::profiles::{Magazine, Slowdown};
+use crate::body::write::split_knockback;
+use crate::file::format::StructArray;
+use crate::file::format::Tag;
+use crate::recorded::Records;
+use contracts::model::profiles::Magazine;
+use contracts::model::profiles::Slowdown;
 use geometry::space::Point;
 
 /// Step of the game's time in the tables.

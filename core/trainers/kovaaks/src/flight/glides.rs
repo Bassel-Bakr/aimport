@@ -19,7 +19,7 @@ use geometry::space::Rotation;
 use physics::distances::FRAME;
 use physics::obstacles::Obstacles;
 use physics::obstacles::Outline;
-use physics::walking::self as walking;
+use physics::walking as walking;
 use physics::walking::Body;
 use physics::walking::Walls;
 use physics::walking::dot;
@@ -417,4 +417,3 @@ impl Rink {
         }
     }
 }
-

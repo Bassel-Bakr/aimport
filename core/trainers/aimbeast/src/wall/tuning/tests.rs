@@ -1,11 +1,22 @@
 //! Tests for tuning.
 
-use super::{GENES, Jump, LIMITS, NO_LIMIT, Plan, SOURCE_SEED, Settings, Target};
+use crate::wall::tuning::GENES;
+use crate::wall::tuning::Jump;
+use crate::wall::tuning::LIMITS;
+use crate::wall::tuning::NO_LIMIT;
+use crate::wall::tuning::Plan;
+use crate::wall::tuning::SOURCE_SEED;
+use crate::wall::tuning::Settings;
+use crate::wall::tuning::Target;
 use contracts::Effort;
 use physics::heights::dice::Dice;
 use physics::heights::look::assert_alike;
 use physics::heights::pushed::Pushed;
-use physics::heights::pushed::samples::{JUMPS, gain, play_frames, pushed, sphere};
+use physics::heights::pushed::samples::JUMPS;
+use physics::heights::pushed::samples::gain;
+use physics::heights::pushed::samples::play_frames;
+use physics::heights::pushed::samples::pushed;
+use physics::heights::pushed::samples::sphere;
 use physics::heights::search::Size;
 
 /// What the formula gives for the sphere.

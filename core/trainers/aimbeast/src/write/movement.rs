@@ -4,60 +4,57 @@
 use std::error::Error;
 use std::ptr;
 
-use super::bots::Shots;
-use super::format::Value;
-use super::parts::{NamedValue, Parts, number, scenario_text, text};
-use super::presets::MOVEMENT_RECORDS;
-use super::schema::MOVEMENT;
+use crate::file::format::Value;
+pub(crate) use crate::file::parts::NamedValue;
+use crate::file::parts::Parts;
+pub(crate) use crate::file::parts::number;
+use crate::file::parts::scenario_text;
+use crate::file::parts::text;
+use crate::file::presets::MOVEMENT_RECORDS;
+use crate::file::schema::MOVEMENT;
+pub(crate) use crate::jump::write::Rhythm;
+use crate::jump::write::Way;
+use crate::write::bots::Shots;
 use contracts::Effort;
 use contracts::model::Sourced;
-use contracts::model::profiles::{
-    Bot, Change, First, Flight, Half, Jumps, Movement, Pattern, Range, Start, Swing, weighted_mean,
-};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Change;
+use contracts::model::profiles::First;
+use contracts::model::profiles::Flight;
+use contracts::model::profiles::Half;
+use contracts::model::profiles::Jumps;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Start;
+use contracts::model::profiles::Swing;
+use contracts::model::profiles::weighted_mean;
 use contracts::report::Report;
-pub(super) use jumps::Rhythm;
-use jumps::Way;
 use physics::heights::pushed::Lift;
 use physics::walls::Room;
 
-mod boosts;
-mod coupled;
-mod crouching;
-mod distances;
-mod events;
-mod fading;
-mod floors;
-mod jumps;
-mod lives;
-mod lost;
-mod playing;
-mod reactions;
-mod read;
-mod restarts;
-mod speeds;
-mod stops;
-mod timers;
-mod waiting;
-mod walls;
-
-pub(super) use boosts::losses as boost_losses;
-pub(super) use distances::NewDistance;
-pub(super) use fading::apply as apply_fading_points;
-pub(super) use playing::play;
-pub(super) use read::read;
-pub(super) use timers::losses as freeze_losses;
-pub(super) use waiting::early_moves;
-pub(super) use walls::{ENDS, HEIGHTS, SHARE, SIDES};
-pub(super) use walls::{NewTurns, Turns};
+pub(crate) use crate::distance::write::NewDistance;
+pub(crate) use crate::flight::write::losses as boost_losses;
+pub(crate) use crate::movement::fading::apply as apply_fading_points;
+pub(crate) use crate::movement::timers::losses as freeze_losses;
+pub(crate) use crate::movement::waiting::early_moves;
+pub(crate) use crate::play::play;
+pub(crate) use crate::read::movement::read;
+pub(crate) use crate::wall::write::ENDS;
+pub(crate) use crate::wall::write::HEIGHTS;
+pub(crate) use crate::wall::write::NewTurns;
+pub(crate) use crate::wall::write::SHARE;
+pub(crate) use crate::wall::write::SIDES;
+pub(crate) use crate::wall::write::Turns;
 
 /// Acceleration of a fall with the gravity 1.
-pub(super) const GRAVITY: f64 = 980.0;
+pub(crate) const GRAVITY: f64 = 980.0;
 
 /// How many cm/s² a flying body loses for each part of friction in the air while it presses no key.
 const AIR_BRAKING: f64 = 1000.0;
 
 /// Shortest time in seconds between two decisions to jump that a known file has.
-const SHORTEST_JUMP: f64 = 0.05;
+pub(crate) const SHORTEST_JUMP: f64 = 0.05;
 
 /// Reason for a bot whose movement profiles differ in what they share.
 const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \
@@ -91,7 +88,7 @@ const LIGHT: f64 = 1e-3;
 /// Records of a movement profile for the stops between left and right, and between ahead and back:
 /// their chance, and the ends of their time. The bot of the installed game takes them from its
 /// movement profile, but no known file has them (docs/porting-followup.md, C-028).
-const PAUSES: [[&str; 3]; 2] = [
+pub(crate) const PAUSES: [[&str; 3]; 2] = [
     [
         "LR Swap Pause Chance",
         "LR Swap Pause Time",
@@ -119,7 +116,7 @@ macro_rules! slot {
 }
 
 /// Records of a bot for each movement profile.
-const PROFILES: [[&str; 5]; 10] = [
+pub(crate) const PROFILES: [[&str; 5]; 10] = [
     slot!("01"),
     slot!("02"),
     slot!("03"),
@@ -134,7 +131,7 @@ const PROFILES: [[&str; 5]; 10] = [
 
 /// How long a bot lives.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Life {
+pub(crate) struct Life {
     /// Its usual length in seconds.
     pub time: f64,
     /// Whether it can end within a run.
@@ -143,7 +140,7 @@ pub(super) struct Life {
 
 /// What the player and the room have to do with the movement of a bot.
 #[derive(Debug)]
-pub(super) struct Influences {
+pub(crate) struct Influences {
     /// How the bot turns around at walls.
     pub turns: Turns,
     /// The distance from the player that the bot keeps, if it does.
@@ -164,7 +161,7 @@ pub(super) struct Influences {
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
 /// its movement and its speed. One without profiles stays where it is, or only pushes itself up.
-pub(super) fn write(
+pub(crate) fn write(
     bot: &Bot,
     Influences {
         turns,
@@ -183,32 +180,40 @@ pub(super) fn write(
     let patterns = most_common(bot, report);
     let main = longest_used(bot, patterns.iter().copied());
     let movement = &bot.character.movement;
-    let mut events = Vec::from_iter(boosts::event(bot));
-    events.extend(timers::event(bot));
-    events.extend(lives::event(&bot.character, penalty));
+    let mut events = Vec::from_iter(crate::flight::write::event(bot));
+    events.extend(crate::movement::timers::event(bot));
+    events.extend(crate::movement::lives::event(&bot.character, penalty));
     let Some(main) = main.map(|pattern| &pattern.value) else {
-        let mut records = events::records(events, reasons);
+        let mut records = crate::reaction::events::records(events, reasons);
         records.push(("MovementSpeed", number(movement.speed)));
         return Ok(records);
     };
     let speed = only_speed(&patterns, bot, life, reasons) * turns.speed();
     let mut records = shared_records(main, movement, height, reasons);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
-        let jumps = jumps::bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
+        let jumps = crate::jump::write::bot_records(
+            main.jumps,
+            bot,
+            turns.strength(),
+            &mut events,
+            reasons,
+        );
         records.extend(jumps);
     }
-    reasons.extend(crouching::loss(bot));
-    events.extend(crouching::events(bot));
-    let flights = waiting::flights(bot, can_hurt, events.len());
+    reasons.extend(crate::crouch::write::loss(bot));
+    events.extend(crate::crouch::write::events(bot));
+    let flights = crate::movement::waiting::flights(bot, can_hurt, events.len());
     let is_early = flights.is_empty();
-    events.extend(waiting::events(bot, can_hurt, is_slowed));
+    events.extend(crate::movement::waiting::events(bot, can_hurt, is_slowed));
     events.extend(flights);
     reasons.extend(early_moves(bot).filter(|_| is_early));
-    events.extend(reactions::events(&patterns, bot, shots, reasons));
-    records.extend(events::records(events, reasons));
+    events.extend(crate::reaction::write::events(
+        &patterns, bot, shots, reasons,
+    ));
+    records.extend(crate::reaction::events::records(events, reasons));
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
-        records.extend(distances::records(keeping));
+        records.extend(crate::distance::write::records(keeping));
     }
     let share = |pattern: &Pattern| {
         let jumps = pattern.jumps.filter(|_| Way::new(movement) != Way::Tries);
@@ -223,16 +228,16 @@ pub(super) fn write(
     }
     let is_flying = movement.flight.is_some() && main.upward.is_some();
     let looks = turns.looks() || keeping.is_some() || (is_flying && bot.keeps_view);
-    let is_risky = |first| speed > 0.0 && looks && restarts::is_known(first);
-    let is_fresh = waiting::is_needed(bot)
+    let is_risky = |first| speed > 0.0 && looks && crate::movement::restarts::is_known(first);
+    let is_fresh = crate::movement::waiting::is_needed(bot)
         && can_hurt
         && patterns.len() == 1
         && is_risky(start(main, life.can_end));
     if is_fresh {
         let still = pattern_records(&Pattern::default(), None, First::default());
-        let name = restarts::name(&main.name);
+        let name = crate::movement::restarts::name(&main.name);
         let name = parts.add(&MOVEMENT, &name, &MOVEMENT_RECORDS, still)?;
-        records.extend(restarts::records(&name));
+        records.extend(crate::movement::restarts::records(&name));
     }
     let slots = PROFILES.into_iter().skip(usize::from(is_fresh));
     for (index, (pattern, slot)) in patterns.iter().zip(slots).enumerate() {
@@ -243,21 +248,26 @@ pub(super) fn write(
         if speed > 0.0 {
             reasons.extend(start_losses(&pattern.value, first));
         }
-        reasons.extend((is_risky(first) && !is_fresh).then_some(restarts::OTHER_WAY));
+        reasons
+            .extend((is_risky(first) && !is_fresh).then_some(crate::movement::restarts::OTHER_WAY));
         let mut changes = pattern_records(&pattern.value, sideways, first);
         if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
-            changes.extend(distances::pauses(&keeping));
+            changes.extend(crate::distance::write::pauses(&keeping));
         }
-        changes.extend(jumps::pattern_records(&pattern.value, bot));
-        reasons.extend(jumps::loss(&pattern.value, bot));
-        changes.extend(crouching::records(&pattern.value, bot, &mut reasons));
+        changes.extend(crate::jump::write::pattern_records(&pattern.value, bot));
+        reasons.extend(crate::jump::write::loss(&pattern.value, bot));
+        changes.extend(crate::crouch::write::records(
+            &pattern.value,
+            bot,
+            &mut reasons,
+        ));
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
-        reasons.extend(reactions::loss(&pattern.value, shots));
+        reasons.extend(crate::reaction::write::loss(&pattern.value, shots));
         report.add_value(pattern, Some(target), &reasons);
         records.push((profile, scenario_text(&name)));
         records.push((weight, number(pattern.value.weight)));
-        let endless = is_fresh.then(restarts::endless);
+        let endless = is_fresh.then(crate::movement::restarts::endless);
         if let Some(time) = endless.or(pattern.value.time) {
             records.extend([
                 (has_time, Value::Bool(true)),
@@ -310,7 +320,7 @@ pub(super) fn write(
 
 /// Returns the distance from the player that a bot gets, if it keeps one. It starts in some distance
 /// from a player who does not move, if that is known.
-pub(super) fn new_distance(
+pub(crate) fn new_distance(
     bot: &Bot,
     start: Option<Range>,
     life: Life,
@@ -324,7 +334,7 @@ pub(super) fn new_distance(
 }
 
 /// Returns how a bot in its room turns around at walls that keeps this distance, if it keeps one.
-pub(super) fn new_turns(
+pub(crate) fn new_turns(
     name: &str,
     bot: &Bot,
     room: Option<&Room>,
@@ -343,7 +353,7 @@ pub(super) fn new_turns(
 
 /// Returns what lifts a new bot again and again in the air and when it does, if its most common
 /// movement profile uses that.
-pub(super) fn used_lift(bot: &Bot) -> Option<(Lift, Jumps)> {
+pub(crate) fn used_lift(bot: &Bot) -> Option<(Lift, Jumps)> {
     let main = longest_used(bot, &bot.patterns)?;
     let jumps = main.value.jumps?;
     match Way::new(&bot.character.movement) {
@@ -359,17 +369,17 @@ pub(super) fn used_lift(bot: &Bot) -> Option<(Lift, Jumps)> {
 }
 
 /// Returns how much of its time a bot is in the air, with all its movement profiles.
-pub(super) fn time_in_air(bot: &Bot) -> f64 {
+pub(crate) fn time_in_air(bot: &Bot) -> f64 {
     let movement = &bot.character.movement;
     if movement.floats() {
         return 1.0;
     }
     let shares = bot.patterns.iter().map(|pattern| {
-        let share = jumps::time_in_air(&pattern.value, bot);
+        let share = crate::jump::write::time_in_air(&pattern.value, bot);
         (share, bot.share(&pattern.value))
     });
     let jumps = weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default();
-    jumps.max(boosts::time_in_air(bot))
+    jumps.max(crate::flight::write::time_in_air(bot))
 }
 
 /// Returns the movement profile that a bot uses for most of its time, or the first such one.
@@ -411,7 +421,7 @@ fn only_speed(
     let speeds = patterns.iter().map(|pattern| &pattern.value);
     let speeds: Vec<_> = speeds
         .flat_map(|pattern| {
-            let part = crouching::lasting_speed(pattern, bot);
+            let part = crate::crouch::write::lasting_speed(pattern, bot);
             let speeds = speeds_in_use(pattern, bot.share(pattern), life, movement);
             speeds.map(move |(speed, share)| (speed, part, share))
         })
@@ -453,7 +463,7 @@ fn speeds_in_use(
 
 /// Returns the factor of the speed of a bot that moves back, and may move sideways at
 /// the same time.
-fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
+pub(crate) fn back_factor(movement: &Movement, is_diagonal: bool) -> f64 {
     if is_diagonal {
         movement.directions.back_sideways
     } else {
@@ -512,19 +522,19 @@ fn shared_records(
         [flight.down_acceleration, flight.up_acceleration]
     };
     let ways = [
-        floors::Way {
+        crate::movement::floors::Way {
             speed: flight.up_speed,
             acceleration: flight.up_acceleration,
             deceleration: slows[0],
         },
-        floors::Way {
+        crate::movement::floors::Way {
             speed: flight.down_speed,
             acceleration: flight.down_acceleration,
             deceleration: slows[1],
         },
     ];
-    let own = floors::fit(ways, height);
-    reasons.extend((own != ways).then_some(floors::SLOWER));
+    let own = crate::movement::floors::fit(ways, height);
+    reasons.extend((own != ways).then_some(crate::movement::floors::SLOWER));
     let [up, down] = weights(pattern.upward, pattern.first.upward);
     let mut records = vec![
         ("Fly System", text("V2 (LMP)")),
@@ -543,7 +553,7 @@ fn shared_records(
         ("FlyDownDeceleration", number(slows[1])),
         ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
     ];
-    records.extend(floors::records(own, height));
+    records.extend(crate::movement::floors::records(own, height));
     if stops {
         records.extend([
             ("FlyPauseSwap", Value::Bool(true)),
@@ -556,7 +566,7 @@ fn shared_records(
 
 /// Returns how fast a bot moves ahead or back. If it moves sideways at the same
 /// time, the factor is how far it moves ahead for each part of that.
-fn speed_ahead(speed: f64, factor: Option<f64>) -> f64 {
+pub(crate) fn speed_ahead(speed: f64, factor: Option<f64>) -> f64 {
     factor.map_or(speed, |factor| speed * factor / factor.hypot(1.0))
 }
 

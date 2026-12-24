@@ -1,5 +1,7 @@
 //! Tests for the names and the order of sections.
 
+use super::*;
+use crate::file::kinds;
 use crate::file::templates::AIM;
 use crate::file::templates::BOT;
 use crate::file::templates::CHARACTER;
@@ -7,8 +9,6 @@ use crate::file::templates::DASH;
 use crate::file::templates::DODGE;
 use crate::file::templates::ROTATION;
 use crate::file::templates::WEAPON;
-use super::*;
-use crate::file::kinds;
 
 /// Profiles that differ get different names, and equal ones share theirs.
 #[test]

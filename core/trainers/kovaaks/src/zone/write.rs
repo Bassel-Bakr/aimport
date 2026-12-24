@@ -4,9 +4,9 @@
 #[cfg(test)]
 mod tests;
 
+use crate::map::meshes::LENGTH;
 use crate::map::write::Frame;
 use crate::map::write::vector;
-use crate::map::meshes::LENGTH;
 use contracts::model::map::Effect;
 use contracts::model::map::GRAVITY;
 use contracts::model::map::Harm;
@@ -172,4 +172,3 @@ pub(crate) fn game_object(
         "type": "gameObject",
     })
 }
-

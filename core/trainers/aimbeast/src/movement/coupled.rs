@@ -1,11 +1,14 @@
 //! Reads how changes to the sides also turn a bot ahead or back, as turns of their own
 //! (docs/porting-followup.md, C-068).
 
-use super::read::{Event, take};
-use super::stops::ON_SIDE;
-use crate::files::Profile;
+use crate::file::files::Profile;
+use crate::movement::stops::ON_SIDE;
+use crate::read::movement::Event;
+use crate::read::movement::take;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Pattern, Range, Swing};
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Swing;
 
 /// Names of the event that turns a bot ahead or back when it changes its side.
 const TURN: [&str; 2] = [ON_SIDE, "SWITCH DIRECTION (F/B)"];
@@ -16,7 +19,7 @@ const OTHER_TIMES: &str = "it changes between ahead and back as often as in Aimb
 
 /// Lets a movement profile without own times ahead and back turn there, if one of these events does that
 /// at some of its changes to the sides.
-pub(super) fn turn(
+pub(crate) fn turn(
     mut found: Sourced<Pattern>,
     profile: &Profile,
     events: &[Event],
@@ -41,7 +44,7 @@ pub(super) fn turn(
 }
 
 /// Takes the event out of a list if a movement profile turns ahead and back because of it.
-pub(super) fn remove(events: &mut Vec<Event>, patterns: &[Sourced<Pattern>]) {
+pub(crate) fn remove(events: &mut Vec<Event>, patterns: &[Sourced<Pattern>]) {
     let mut patterns = patterns.iter();
     if patterns.any(|pattern| pattern.caveats.contains(&OTHER_TIMES)) {
         take(events, |event| event.is(TURN).then_some(()));

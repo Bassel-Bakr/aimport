@@ -4,46 +4,63 @@
 //! The scale of a scenario's map has no effect in the game, so every block has
 //! its final size.
 
+#[cfg(test)]
+mod tests;
+
 use std::error::Error;
 
-use super::bots::NewBots;
-use super::characters::is_still;
-use super::format::{FString, StructArray, Tag, TagValue, Value};
-use super::parts::{NamedValue, Parts, text};
-use super::schema::MAP;
-use super::slopes;
-use super::tracks::TrackPad;
-use blocks::{Block, INVISIBLE, build, tip};
-use contracts::model::map::{Map, Spawn};
+use crate::body::write::is_still;
+use crate::file::format::FString;
+use crate::file::format::StructArray;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::Parts;
+use crate::file::parts::text;
+use crate::file::schema::MAP;
+use crate::map::blocks::Block;
+use crate::map::blocks::INVISIBLE;
+use crate::map::blocks::build;
+use crate::map::blocks::tip;
+use crate::map::scenery::Changes;
+use crate::map::scenery::settle;
+use crate::map::slopes;
+use crate::path::write::TrackPad;
+use crate::spawn::write::Points;
+use crate::spawn::write::is_free;
+use crate::spawn::write::place_bots;
+use crate::spawn::write::place_player;
+use crate::write::bots::NewBots;
+use crate::zone::write::Things;
+use crate::zone::write::Visitor;
+use contracts::model::BotKind;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
+use contracts::model::map::Map;
+use contracts::model::map::Spawn;
 use contracts::model::profiles::Player;
-use contracts::model::{BotKind, Scenario, Sourced};
 use contracts::report::Report;
-use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Point, Rotation};
+use geometry::solid::Shape;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::Rotation;
 use physics::obstacles::Obstacles;
-use scenery::{Changes, settle};
-use spawns::{Points, is_free, place_bots, place_player};
-use zones::{Things, Visitor};
 
-pub(super) mod blocked;
-mod blocks;
-pub(super) mod items;
-mod meshes;
-pub(super) mod read;
-mod scenery;
-mod spawns;
-mod zones;
-
-pub(super) use spawns::{EYE_HEIGHT, HALF_PLAYER, Room, half_body};
+pub(crate) use crate::spawn::write::EYE_HEIGHT;
+pub(crate) use crate::spawn::write::HALF_PLAYER;
+pub(crate) use crate::spawn::write::Room;
+pub(crate) use crate::spawn::write::half_body;
 #[cfg(test)]
-pub(super) use zones::samples;
+pub(crate) use crate::zone::write::samples;
 
 /// Scale of every spawn point in a known file.
 const MARKER_SCALE: f64 = 0.2;
 
 /// Radius in centimetres of the ball that marks a spawn point. A blocked area
 /// that touches it blocks the point.
-pub(super) const MARKER: f64 = 50.0 * MARKER_SCALE;
+pub(crate) const MARKER: f64 = 50.0 * MARKER_SCALE;
 
 /// Reason for bots that only block the spawn points that they stand on.
 const TOO_FEW: &str = "there are too few spawn points to block those near other bots, because \
@@ -71,9 +88,9 @@ const DEEPEST: f64 = 50_000.0;
 const ENGINE: [u8; 16] = [0; 16];
 
 /// A list of things in a map.
-struct List {
+pub(crate) struct List {
     /// Name of its record.
-    name: &'static str,
+    pub(crate) name: &'static str,
     /// Name of the struct of each thing.
     struct_name: &'static str,
     /// Identifier of that struct.
@@ -81,14 +98,14 @@ struct List {
 }
 
 /// The launch pads.
-const PADS: List = List {
+pub(crate) const PADS: List = List {
     name: "JumpPads",
     struct_name: "Jump_Pad_Struct",
     guid: 0x747a_385d_b822_3944_b99e_a73e_718b_7d38,
 };
 
 /// The teleporters.
-const PORTALS: List = List {
+pub(crate) const PORTALS: List = List {
     name: "Teleporters",
     struct_name: "Teleporter_Struct",
     guid: 0xfb23_f4de_89e3_6348_a2d4_6962_a5f8_4e33,
@@ -102,7 +119,7 @@ const CONTAINERS: List = List {
 };
 
 /// What a scenario must say about its map.
-pub(super) struct NewMap {
+pub(crate) struct NewMap {
     /// Name of the map.
     pub name: String,
     /// Number of the spawn points that each kind of bots uses.
@@ -113,7 +130,7 @@ pub(super) struct NewMap {
 
 /// Which spawn points the bots block.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Blocked {
+pub(crate) struct Blocked {
     /// Radius around a bot, unless the points would run out.
     pub radius: Option<f64>,
     /// Whether a bot that died still blocks its points when the next one appears.
@@ -121,7 +138,7 @@ pub(super) struct Blocked {
 }
 
 /// Writes the map for some bots, if there is more than a name.
-pub(super) fn write(
+pub(crate) fn write(
     model: &Scenario,
     bots: &NewBots,
     gates: &[TrackPad],
@@ -171,7 +188,7 @@ pub(super) fn write(
         rise: start.rise,
     });
     let fates: Vec<_> = fates.collect();
-    let mut things = zones::build(&map, &fates, visitor.as_ref(), &mut reasons);
+    let mut things = crate::zone::write::build(&map, &fates, visitor.as_ref(), &mut reasons);
     things.add_tracks(gates);
     let mut player = start.spawn;
     let (mut points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
@@ -261,7 +278,7 @@ fn with_ends(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>) 
 }
 
 /// Builds a box that is not turned.
-fn box_solid(position: Point, size: Point, surface: Surface) -> Solid {
+pub(crate) fn box_solid(position: Point, size: Point, surface: Surface) -> Solid {
     Solid {
         shape: Shape::Box,
         position,
@@ -386,12 +403,12 @@ fn report_surfaces(geometry: &Sourced<Map>, changes: &Changes, report: &mut Repo
 }
 
 /// Returns the path of a block's class.
-fn class(kind: &str) -> FString {
+pub(crate) fn class(kind: &str) -> FString {
     FString::new(&format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C"))
 }
 
 /// Builds a field of a transform.
-fn field(name: &'static str, value: TagValue) -> Tag {
+pub(crate) fn field(name: &'static str, value: TagValue) -> Tag {
     Tag {
         name: name.into(),
         array_index: 0,
@@ -410,7 +427,7 @@ fn vector(point: Point) -> TagValue {
 }
 
 /// Returns where a block is.
-fn transform(block: &Block) -> Vec<Tag> {
+pub(crate) fn transform(block: &Block) -> Vec<Tag> {
     let Rotation { x, y, z, w } = block.rotation;
     let rotation = TagValue::Quat([x, y, z, w].map(|part| part as f32));
     vec![
@@ -421,7 +438,7 @@ fn transform(block: &Block) -> Vec<Tag> {
 }
 
 /// Builds a list of things from their fields.
-fn structs(list: &List, elements: Vec<Vec<Tag>>) -> NamedValue {
+pub(crate) fn structs(list: &List, elements: Vec<Vec<Tag>>) -> NamedValue {
     let things = StructArray {
         name: list.name.into(),
         array_index: 0,
@@ -450,7 +467,7 @@ fn block_records(names: [&'static str; 2], blocks: &[Block]) -> [NamedValue; 2] 
 }
 
 /// Builds the block that marks a spawn point.
-fn marker(kind: &'static str, spawn: &Spawn) -> Block {
+pub(crate) fn marker(kind: &'static str, spawn: &Spawn) -> Block {
     Block {
         kind,
         position: spawn.position,
@@ -494,6 +511,3 @@ fn records(
     records.push(("GameVersion", Value::Float(1.8)));
     records
 }
-
-#[cfg(test)]
-mod tests;

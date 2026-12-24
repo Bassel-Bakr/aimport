@@ -10,8 +10,9 @@
 //! the speed again. So an event gives a bot its whole speed each time that it appears. This rests on
 //! two assumptions about parts of the game that nobody has read (docs/porting-followup.md, C-028).
 
-use super::events::NewEvent;
-use super::read::{Event, take};
+use crate::reaction::events::NewEvent;
+use crate::read::movement::Event;
+use crate::read::movement::take;
 use contracts::model::profiles::Bot;
 
 /// The event that stops a bot when it appears.
@@ -55,13 +56,13 @@ const MOST: usize = 5;
 const EARLY: &str = "it also jumps or flies up and down before the first hit in Aimbeast";
 
 /// Tells whether a bot needs events because it waits and then moves.
-pub(super) fn is_needed(bot: &Bot) -> bool {
+pub(crate) fn is_needed(bot: &Bot) -> bool {
     bot.waits && bot.moves_level()
 }
 
 /// Returns the events of a bot that waits and then moves, or that hits slow down. If no hit leaves
 /// a waiting bot alive, it only has to stop.
-pub(super) fn events(
+pub(crate) fn events(
     bot: &Bot,
     can_hurt: bool,
     is_slowed: bool,
@@ -78,7 +79,7 @@ pub(super) fn events(
 
 /// Returns the events of a bot that waits and then flies up and down, if there is a place for them next
 /// to those for its level movement and some others.
-pub(super) fn flights(bot: &Bot, can_hurt: bool, others: usize) -> Vec<NewEvent> {
+pub(crate) fn flights(bot: &Bot, can_hurt: bool, others: usize) -> Vec<NewEvent> {
     let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
     let flies = bot.character.movement.flight.is_some()
         && bot.boost.is_none()
@@ -98,7 +99,7 @@ pub(crate) fn early_moves(bot: &Bot) -> Option<&'static str> {
 
 /// Takes the two events of a bot that waits out of a list, and tells whether both were there. An
 /// event that only gives a bot its own speed when it appears changes nothing, so it goes, too.
-pub(super) fn read(events: &mut Vec<Event>) -> bool {
+pub(crate) fn read(events: &mut Vec<Event>) -> bool {
     take(events, |event| event.is_same(&RESTORE).then_some(()));
     let waits = [STOP, START]
         .iter()
@@ -113,7 +114,7 @@ pub(super) fn read(events: &mut Vec<Event>) -> bool {
 
 /// Takes the two events of a bot whose flight up and down waits out of a list, and tells whether both
 /// were there.
-pub(super) fn read_flight(events: &mut Vec<Event>) -> bool {
+pub(crate) fn read_flight(events: &mut Vec<Event>) -> bool {
     let waits = [HOVER, RISE]
         .iter()
         .all(|wanted| events.iter().any(|event| event.is_same(wanted)));

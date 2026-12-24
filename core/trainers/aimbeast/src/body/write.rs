@@ -3,43 +3,57 @@
 
 use std::error::Error;
 
-use super::bots::{knockback, slowing};
-use super::drag::{self, Steering};
-use super::format::Value;
-use super::map::{EYE_HEIGHT, HALF_PLAYER};
-use super::parts::{NamedValue, Parts, number, scenario_text, text};
-use super::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
-use super::schema::{CHARACTER, WEAPON};
-use contracts::model::profiles::{Character, Directions, Hitbox, Magazine, Player, Weapon};
-use contracts::model::{Scenario, Sourced};
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::Parts;
+use crate::file::parts::number;
+use crate::file::parts::scenario_text;
+use crate::file::parts::text;
+use crate::file::presets::CHARACTER_RECORDS;
+use crate::file::presets::WEAPON_RECORDS;
+use crate::file::schema::CHARACTER;
+use crate::file::schema::WEAPON;
+use crate::map::write::EYE_HEIGHT;
+use crate::map::write::HALF_PLAYER;
+use crate::movement::drag;
+use crate::movement::drag::Steering;
+use crate::reaction::knockback;
+use crate::reaction::slowing;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Directions;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Magazine;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Weapon;
 use contracts::report::Report;
 
-mod aiming;
-mod read;
+use crate::body::read::PROJECTILE_RADIUS;
 
-use read::PROJECTILE_RADIUS;
-
-pub(super) use read::PLAYER_RADIUS;
-pub(super) use read::{Stances, read, split_knockback};
+pub(crate) use crate::body::read::PLAYER_RADIUS;
+pub(crate) use crate::body::read::Stances;
+pub(crate) use crate::body::read::read;
+pub(crate) use crate::body::read::split_knockback;
 
 /// Records of a weapon for the bullets that a hit and a kill put back: the switch for all of them,
 /// and the number that counts without it.
-const REFILLS: [[&str; 2]; 2] = [
+pub(crate) const REFILLS: [[&str; 2]; 2] = [
     ["RefillAmmoOnHit?", "RefillAmmoOnHitAmount"],
     ["RefillAmmoOnKill?", "RefillAmmoOnKillAmount"],
 ];
 
 /// Number that Aimbeast divides a spread by to get degrees.
-const SPREAD_PER_DEGREE: f64 = 20.0;
+pub(crate) const SPREAD_PER_DEGREE: f64 = 20.0;
 
 /// Seconds in a minute, for which a fire rate counts the shots.
-const MINUTE: f64 = 60.0;
+pub(crate) const MINUTE: f64 = 60.0;
 
 /// Shortest time between two shots.
-pub(super) const SHORTEST_INTERVAL: f64 = 0.001;
+pub(crate) const SHORTEST_INTERVAL: f64 = 0.001;
 
 /// Writes the player of a scenario and the first weapon, and returns the character's name.
-pub(super) fn write(
+pub(crate) fn write(
     model: &Scenario,
     player: &Sourced<Player>,
     parts: &mut Parts,
@@ -130,19 +144,19 @@ fn is_as_big(character: &Character) -> bool {
 }
 
 /// Tells whether the player cannot walk.
-pub(super) fn is_still(player: &Player) -> bool {
+pub(crate) fn is_still(player: &Player) -> bool {
     player.character.movement.speed == 0.0
 }
 
 /// Returns the only weapon that the new player has, if it is known.
-pub(super) fn first_weapon(model: &Scenario) -> Option<&Weapon> {
+pub(crate) fn first_weapon(model: &Scenario) -> Option<&Weapon> {
     let player = &model.player.as_ref()?.value;
     Some(&player.weapons.first()?.value)
 }
 
 /// Returns how many bullets of a shot become one. Automatic weapons here only
 /// shoot single ones, unless each has its own place.
-pub(super) fn merged_bullets(weapon: &Weapon) -> f64 {
+pub(crate) fn merged_bullets(weapon: &Weapon) -> f64 {
     if weapon.is_automatic && weapon.aiming.places.is_empty() {
         weapon.bullets
     } else {
@@ -169,7 +183,7 @@ fn write_weapon(
 
 /// Returns the records of a weapon that differ from the table, and adds the
 /// reasons for what is not the same.
-pub(super) fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+pub(crate) fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
     let merged = merged_bullets(weapon);
     let for_each_point = if weapon.aiming.places.is_empty() {
         weapon.bullets / merged
@@ -212,7 +226,7 @@ pub(super) fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -
         ]);
     }
     records.extend(aim_records(weapon));
-    records.extend(aiming::records(weapon, reasons));
+    records.extend(crate::weapon::aiming::records(weapon, reasons));
     records
 }
 

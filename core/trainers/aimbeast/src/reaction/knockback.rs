@@ -15,14 +15,20 @@
 //! starts with it. One that moves by itself or touches the ground soon loses that speed. One that
 //! floats and stands still keeps it for good, so no bot is pushed if there is one of these.
 
-use super::hits::Hits;
-use super::shared;
-use crate::characters::{first_weapon, merged_bullets};
-use crate::format::Value;
-use crate::movement::time_in_air;
-use crate::parts::{NamedValue, number};
-use contracts::model::profiles::{Bot, Knockback, Range, Weapon};
-use contracts::model::{BotKind, Scenario};
+use crate::body::write::first_weapon;
+use crate::body::write::merged_bullets;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::reaction::hits::Hits;
+use crate::write::bots::shared;
+use crate::write::movement::time_in_air;
+use contracts::model::BotKind;
+use contracts::model::Scenario;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Knockback;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Weapon;
 
 /// Speed in centimetres per second that a hit adds for each 1 in a record.
 pub(crate) const SPEED: f64 = 100.0;
@@ -116,7 +122,7 @@ pub(crate) fn records(
 
 /// Returns the records of a bot that the hits of the new weapon lift off the ground although it
 /// only walks, and adds the reason. Others need none.
-pub(super) fn bot_records(
+pub(crate) fn bot_records(
     bot: &Bot,
     model: &Scenario,
     reasons: &mut Vec<&'static str>,
@@ -133,7 +139,7 @@ pub(super) fn bot_records(
 }
 
 /// Tells whether the hits of the first weapon move a bot in the source.
-pub(super) fn is_moved(bot: &Bot, model: &Scenario) -> bool {
+pub(crate) fn is_moved(bot: &Bot, model: &Scenario) -> bool {
     let hits = first_weapon(model).and_then(|weapon| PushingHits::new(weapon, model));
     hits.is_some_and(|hits| hits.hits.is_survivor(bot) && hits.moves(bot))
 }

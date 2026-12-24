@@ -1,7 +1,8 @@
 //! Reads the events that change the speed of a bot as its mean speed (docs/porting-followup.md, C-066
 //! and C-067).
 
-use super::read::{Event, take};
+use crate::read::movement::Event;
+use crate::read::movement::take;
 use contracts::model::profiles::Movement;
 
 /// What gives a bot another speed for good.
@@ -21,7 +22,7 @@ const TRIGGERS: [(&str, &str); 2] = [
 
 /// Takes the only event that changes the speed of a bot out of a list, and gives the bot the mean speed.
 /// Several such events stay, because each one ends the speed of the one before.
-pub(super) fn read(
+pub(crate) fn read(
     events: &mut Vec<Event>,
     movement: &mut Movement,
     caveats: &mut Vec<&'static str>,

@@ -342,4 +342,3 @@ fn fields(lines: &[Line], usual: &[Usual]) -> Vec<Field> {
     sort(&mut fields, usual);
     fields
 }
-

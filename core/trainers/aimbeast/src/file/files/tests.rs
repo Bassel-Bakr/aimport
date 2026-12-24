@@ -1,9 +1,11 @@
 //! Tests for the files and their records.
 
 use super::*;
-use crate::parts::{encode, number, text};
-use crate::presets::WEAPON_RECORDS;
-use crate::schema::WEAPON;
+use crate::file::parts::encode;
+use crate::file::parts::number;
+use crate::file::parts::text;
+use crate::file::presets::WEAPON_RECORDS;
+use crate::file::schema::WEAPON;
 
 /// Looks for a weapon among a good and a damaged one.
 fn load(name: &str) -> Profile {

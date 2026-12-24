@@ -1,24 +1,40 @@
 //! Reads the player from a `.char` file, and the weapon from a `.weap` file.
 
-use super::{MINUTE, REFILLS, SPREAD_PER_DEGREE};
-use crate::bots::knockback::SPEED;
-use crate::files::{Files, Losses, Profile};
-use crate::map::{EYE_HEIGHT, HALF_PLAYER};
-use crate::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
-use crate::schema::{CHARACTER, WEAPON};
-use contracts::model::profiles::{
-    Character, Directions, Hitbox, Knockback, Magazine, Movement, Player, Projectile, Range,
-    Recoil, Shape, Slowdown, Spread, Weapon,
-};
-use contracts::model::{HitDamage, Sourced};
-
-mod aiming;
+use crate::body::write::MINUTE;
+use crate::body::write::REFILLS;
+use crate::body::write::SPREAD_PER_DEGREE;
+use crate::file::files::Files;
+use crate::file::files::Losses;
+use crate::file::files::Profile;
+use crate::file::presets::CHARACTER_RECORDS;
+use crate::file::presets::WEAPON_RECORDS;
+use crate::file::schema::CHARACTER;
+use crate::file::schema::WEAPON;
+use crate::map::write::EYE_HEIGHT;
+use crate::map::write::HALF_PLAYER;
+use crate::reaction::knockback::SPEED;
+use contracts::model::HitDamage;
+use contracts::model::Sourced;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Directions;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Knockback;
+use contracts::model::profiles::Magazine;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Projectile;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Recoil;
+use contracts::model::profiles::Shape;
+use contracts::model::profiles::Slowdown;
+use contracts::model::profiles::Spread;
+use contracts::model::profiles::Weapon;
 
 /// Radius of every player.
 pub(crate) const PLAYER_RADIUS: f64 = 26.0;
 
 /// Radius of a projectile with a scale of 1. Its ball looks as big as it is.
-pub(super) const PROJECTILE_RADIUS: f64 = 50.0;
+pub(crate) const PROJECTILE_RADIUS: f64 = 50.0;
 
 /// Damage of a weapon without a file, which is the health of a new bot.
 const PLAIN_DAMAGE: f64 = 100.0;
@@ -132,7 +148,7 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
     let is_automatic = category == "FULL AUTO";
     let bullets = profile.number("BulletsPerShot").round().max(1.0);
     let rounds = if is_automatic { 1.0 } else { bullets };
-    let aiming = aiming::read(profile, rounds);
+    let aiming = crate::weapon::read::read(profile, rounds);
     let (bullets, rounds) = match aiming.places.len() {
         0 => (bullets, rounds),
         places => (places as f64, places as f64),

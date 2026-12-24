@@ -233,4 +233,3 @@ impl Entity {
         layout.leave_out(&self.kind, reason);
     }
 }
-

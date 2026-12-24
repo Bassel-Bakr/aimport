@@ -6,17 +6,17 @@ mod tests;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
+use crate::file::value::Value;
+use crate::map::bodies;
+use crate::map::drawings;
 use crate::map::meshes::LENGTH;
 use crate::map::meshes::is_simplified;
 use crate::map::meshes::parts;
-use crate::file::value::Value;
+use crate::map::props;
 use crate::map::read::Layout;
 use crate::map::read::Path;
 use crate::map::read::Place;
 use crate::map::read::Teams;
-use crate::map::bodies;
-use crate::map::drawings;
-use crate::map::props;
 use contracts::model::map::Area;
 use contracts::model::map::Effect;
 use contracts::model::map::Harm;
@@ -451,4 +451,3 @@ fn path(object: &Value, common: &Common) -> Option<Path> {
             .unwrap_or_default(),
     })
 }
-

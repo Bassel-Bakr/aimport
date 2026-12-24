@@ -6,11 +6,16 @@
 //! up in the air sets the speed up to its power. One that only works on the ground waits for the next
 //! time of the timer after a landing.
 
-use super::events::NewEvent;
-use super::read::{Event, take};
-use crate::files::Profile;
+use crate::file::files::Profile;
+use crate::reaction::events::NewEvent;
+use crate::read::movement::Event;
+use crate::read::movement::take;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Boost, Bot, Freeze, Movement, Range};
+use contracts::model::profiles::Boost;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Freeze;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Range;
 
 /// Names of an event that pushes a bot up when its timer ends, even in the air.
 const AIR_JUMP: [&str; 2] = ["TIMER", "JUMP (IN AIR)"];
@@ -29,7 +34,7 @@ const EARLY: &str = "it waits for a whole pause before its first stop";
 
 /// Takes the first event out of a list by which a timer pushes a bot that falls up, always as fast,
 /// and returns that push.
-pub(super) fn boost(
+pub(crate) fn boost(
     events: &mut Vec<Event>,
     bot: &Profile,
     movement: &Movement,
@@ -61,7 +66,7 @@ pub(super) fn boost(
 }
 
 /// Takes the first event out of a list by which a timer stops a bot, and returns that stop.
-pub(super) fn freeze(events: &mut Vec<Event>, bot: &Profile) -> Option<Sourced<Freeze>> {
+pub(crate) fn freeze(events: &mut Vec<Event>, bot: &Profile) -> Option<Sourced<Freeze>> {
     take(events, |event| {
         let (pause, time) = event.timed(FREEZE)?;
         let freeze = Freeze {
@@ -74,7 +79,7 @@ pub(super) fn freeze(events: &mut Vec<Event>, bot: &Profile) -> Option<Sourced<F
 }
 
 /// Returns the event that stops a bot again and again, if it does.
-pub(super) fn event(bot: &Bot) -> Option<NewEvent> {
+pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
     let freeze = &bot.freeze.as_ref()?.value;
     Some(NewEvent {
         names: FREEZE,

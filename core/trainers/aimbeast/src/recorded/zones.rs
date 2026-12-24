@@ -1,12 +1,25 @@
 //! Compares launch pads and teleporters of maps with what the game does.
 
 use super::*;
-use crate::map::{EYE_HEIGHT, HALF_PLAYER, read, samples};
-use crate::schema::MAP;
-use contracts::model::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
+use crate::file::schema::MAP;
+use crate::map::read;
+use crate::map::write::EYE_HEIGHT;
+use crate::map::write::HALF_PLAYER;
+use crate::map::write::samples;
+use contracts::model::map::Area;
+use contracts::model::map::Effect;
+use contracts::model::map::Harm;
+use contracts::model::map::Map;
+use contracts::model::map::Passage;
+use contracts::model::map::Spawn;
+use contracts::model::map::SpawnGroup;
+use contracts::model::map::Zone;
 use contracts::model::profiles::Character;
-use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Point, Rotation};
+use geometry::solid::Shape;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::Rotation;
 use physics::heights::pushed::samples::sphere;
 use physics::obstacles::Obstacles;
 use simulation::zones::Fate;
@@ -110,7 +123,7 @@ fn room(zone: Zone, player: Point, bot: Area) -> Scenario {
 
 /// Converts a scenario, and returns its map with the records of its first bot.
 fn converted(model: &Scenario) -> (Map, Profile) {
-    let new = super::super::write::write(model, Effort::Quick, &mut Report::default());
+    let new = crate::write::write(model, Effort::Quick, &mut Report::default());
     let files = new.expect("the scenario can be written").parts;
     let name = |class: &Class| {
         let mut files = files.iter();

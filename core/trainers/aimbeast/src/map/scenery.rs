@@ -6,10 +6,16 @@
 //! hit it. Straight ways with one turn show where somebody can get to, so a room behind more
 //! corners can be missed.
 
-use super::spawns::{EYE_HEIGHT, place_bots, place_player};
-use crate::characters;
+#[cfg(test)]
+mod tests;
+
+use crate::body::write as characters;
+use crate::spawn::write::EYE_HEIGHT;
+use crate::spawn::write::place_bots;
+use crate::spawn::write::place_player;
 use contracts::model::BotKind;
-use contracts::model::map::{Map, Spawn};
+use contracts::model::map::Map;
+use contracts::model::map::Spawn;
 use contracts::model::profiles::Player;
 use geometry::solid::Surface;
 use geometry::space::Point;
@@ -41,7 +47,7 @@ const MOST_AIMS: usize = 200;
 
 /// What became of the solids that stop nothing, apart from those that nobody can get to.
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Changes {
+pub(crate) struct Changes {
     /// How many are walls that somebody can get to.
     pub reached: usize,
     /// How many are left out, because they would stop shots.
@@ -59,7 +65,7 @@ struct Scene {
 }
 
 /// Returns the map without solids that stop nothing: they are walls now, or gone.
-pub(super) fn settle(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> (Map, Changes) {
+pub(crate) fn settle(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> (Map, Changes) {
     let mut map = map.clone();
     let mut changes = Changes::default();
     if map
@@ -199,6 +205,3 @@ fn leave(start: Point, obstacles: &Obstacles) -> (Vec<Point>, Vec<Point>) {
     }
     (ends, hits)
 }
-
-#[cfg(test)]
-mod tests;

@@ -6,15 +6,25 @@
 //! and recomputed on writing; everything else is kept as stored, so decoding
 //! and encoding a payload gives back the same bytes.
 
+#[cfg(test)]
+mod tests;
+
 use std::cell::RefCell;
 use std::fmt;
-use std::io::{self, Read};
+use std::io as io;
+use std::io::Read;
 use std::num::NonZeroUsize;
 
-use super::schema::{Class, Kind, SCENARIO};
-use contracts::problem::{Location, Problem};
+use crate::file::schema::Class;
+use crate::file::schema::Kind;
+use crate::file::schema::SCENARIO;
+use contracts::problem::Location;
+use contracts::problem::Problem;
+use flate2::Compress;
+use flate2::Compression;
+use flate2::FlushCompress;
+use flate2::Status;
 use flate2::bufread::ZlibDecoder;
-use flate2::{Compress, Compression, FlushCompress, Status};
 
 /// First eight bytes of every container record, read as a little-endian number.
 const MAGIC: u64 = 0x9E2A_83C1;
@@ -1021,6 +1031,3 @@ impl Writer {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -108,4 +108,3 @@ pub(crate) fn forget_unused(body: &mut Sourced<Settings>) {
         body.caveats.retain(|caveat| *caveat != RULES);
     }
 }
-

@@ -13,16 +13,28 @@
 //! 3. A look starts at the surface of the bot. It is as long as its range only for bots of version 1.9 or
 //!    later (L8508).
 
-use super::map::half_body;
-use super::movement::{ENDS, HEIGHTS, SHARE, SIDES};
-use super::parts::{NamedValue, number};
-use contracts::model::map::{Area, Map};
-use contracts::model::profiles::{Bot, Half, Start};
-use geometry::solid::{Shape, Solid, Surface};
+#[cfg(test)]
+mod tests;
+
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::map::write::half_body;
+use crate::write::movement::ENDS;
+use crate::write::movement::HEIGHTS;
+use crate::write::movement::SHARE;
+use crate::write::movement::SIDES;
+use contracts::model::map::Area;
+use contracts::model::map::Map;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Half;
+use contracts::model::profiles::Start;
+use geometry::solid::Shape;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
 use geometry::space::Point;
 
 /// Reason for a bot that may leave its slope.
-pub(super) const LEAVES: &str = "a bot that flies along a slope leaves it at walls that are not across it, \
+pub(crate) const LEAVES: &str = "a bot that flies along a slope leaves it at walls that are not across it, \
                                  because Aimbeast looks for walls to the side and above by itself";
 
 /// Smallest part of a direction in another one that is the same.
@@ -141,7 +153,7 @@ fn ends(map: &Map, name: &str, slope: Slope) -> Option<Vec<(usize, Point)>> {
 }
 
 /// Makes the walls at the ends of the slopes of a bot large enough. Tells whether the bot stays on them.
-pub(super) fn widen(map: &mut Map, name: &str, bot: &Bot) -> bool {
+pub(crate) fn widen(map: &mut Map, name: &str, bot: &Bot) -> bool {
     let Some(slope) = Slope::of(bot) else {
         return true;
     };
@@ -160,7 +172,7 @@ pub(super) fn widen(map: &mut Map, name: &str, bot: &Bot) -> bool {
 }
 
 /// Returns the records with which both parts of a bot turn around at once at the ends of its slope.
-pub(super) fn records(map: Option<&Map>, name: &str, bot: &Bot) -> Vec<NamedValue> {
+pub(crate) fn records(map: Option<&Map>, name: &str, bot: &Bot) -> Vec<NamedValue> {
     let found = Slope::of(bot).zip(map);
     let Some((slope, _)) = found.filter(|(slope, map)| ends(map, name, *slope).is_some()) else {
         return Vec::new();
@@ -173,7 +185,10 @@ pub(super) fn records(map: Option<&Map>, name: &str, bot: &Bot) -> Vec<NamedValu
     } else {
         [0.0, level]
     };
-    let mut records = vec![("DisableWallDetection?", super::format::Value::Bool(false))];
+    let mut records = vec![(
+        "DisableWallDetection?",
+        crate::file::format::Value::Bool(false),
+    )];
     records.extend(SIDES.map(|key| (key, number(sides[0]))));
     records.extend(ENDS.map(|key| (key, number(sides[1]))));
     records.extend(HEIGHTS.map(|key| (key, number(height.max(0.0)))));
@@ -181,6 +196,3 @@ pub(super) fn records(map: Option<&Map>, name: &str, bot: &Bot) -> Vec<NamedValu
     records.push(("GameVersion", number(EXACT_LOOKS)));
     records
 }
-
-#[cfg(test)]
-mod tests;

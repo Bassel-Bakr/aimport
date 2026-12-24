@@ -4,11 +4,11 @@
 #[cfg(test)]
 mod tests;
 
-use crate::write::format_number;
 use crate::file::sections::Pair;
 use crate::file::sections::Sections;
 use crate::file::sections::show;
 use crate::file::templates::DODGE;
+use crate::write::format_number;
 use contracts::model::Sourced;
 use contracts::model::profiles::Change;
 use contracts::model::profiles::Crouching;
@@ -265,4 +265,3 @@ fn changes(
     }
     pairs
 }
-

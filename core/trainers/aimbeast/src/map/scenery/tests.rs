@@ -1,9 +1,11 @@
 //! Tests for solids that stop nothing.
 
 use super::*;
-use crate::map::box_solid;
-use crate::map::spawns::tests::{character, kind};
-use contracts::model::map::{Area, SpawnGroup};
+use crate::map::write::box_solid;
+use crate::spawn::write::tests::character;
+use crate::spawn::write::tests::kind;
+use contracts::model::map::Area;
+use contracts::model::map::SpawnGroup;
 use geometry::solid::Solid;
 
 /// Builds a plate that stands across the way forward.

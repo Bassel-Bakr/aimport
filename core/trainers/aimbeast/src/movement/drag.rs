@@ -1,14 +1,19 @@
 //! Imitates friction in the air, which Aimbeast does not have. Friction turns a character around
 //! faster, and a stronger acceleration does about the same (docs/porting-followup.md, C-037).
 
-use contracts::model::profiles::{Bot, Movement, Pattern};
+#[cfg(test)]
+mod tests;
+
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
 
 /// Reason for a bot that turns around in the air without the help of friction.
 const STRONGER: &str =
     "its acceleration is stronger instead of friction in the air, so it turns around about as fast";
 
 /// Reason for a character that keeps more of its speed in the air.
-pub(super) const DRIFTS: &str = "friction in the air does not slow it down";
+pub(crate) const DRIFTS: &str = "friction in the air does not slow it down";
 
 /// Smallest share of its friction on the ground that a bot keeps, so that it still stops there.
 const LEAST: f64 = 0.01;
@@ -18,7 +23,7 @@ const HALVINGS: usize = 40;
 
 /// What turns a character around and stops it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Steering {
+pub(crate) struct Steering {
     /// Acceleration.
     pub acceleration: f64,
     /// Friction on the ground.
@@ -87,7 +92,7 @@ impl Steering {
 }
 
 /// Returns what a bot loses of its friction in the air.
-pub(super) fn losses(bot: &Bot) -> impl Iterator<Item = &'static str> {
+pub(crate) fn losses(bot: &Bot) -> impl Iterator<Item = &'static str> {
     let movement = &bot.character.movement;
     let is_slowed = movement.air_friction > 0.0 && movement.speed > 0.0;
     let turns = is_in_air(bot) && wanted_control(movement).is_some();
@@ -105,7 +110,7 @@ pub(super) fn losses(bot: &Bot) -> impl Iterator<Item = &'static str> {
 
 /// Tells whether friction in the air changes how a bot turns around: if it floats, jumps or is pushed.
 /// One that flies only slows down with it while it stops (docs/porting-followup.md, C-002 and C-012).
-pub(super) fn is_in_air(bot: &Bot) -> bool {
+pub(crate) fn is_in_air(bot: &Bot) -> bool {
     let movement = &bot.character.movement;
     let jumps = bot.patterns.iter().any(|it| it.value.jumps.is_some());
     movement.flight.is_none()
@@ -157,6 +162,3 @@ fn matching_friction(movement: &Movement, acceleration: f64) -> f64 {
     }
     limits[1]
 }
-
-#[cfg(test)]
-mod tests;

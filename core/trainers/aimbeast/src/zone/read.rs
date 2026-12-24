@@ -1,12 +1,24 @@
 //! Reads the launch pads and teleporters of a map.
 
-use super::{find_tag, placement};
-use crate::files::Profile;
-use crate::format::{Tag, TagValue, Value};
+use crate::file::files::Profile;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
 use crate::map::blocks::Kind;
-use crate::map::zones::{EXIT, PAD, PAD_FIELDS, PORTAL, PORTAL_FIELDS, SOCKET};
-use crate::map::{PADS, PORTALS};
-use contracts::model::map::{Effect, Launch, Passage, Zone};
+use crate::map::read::find_tag;
+use crate::map::read::placement;
+use crate::map::write::PADS;
+use crate::map::write::PORTALS;
+use crate::zone::write::EXIT;
+use crate::zone::write::PAD;
+use crate::zone::write::PAD_FIELDS;
+use crate::zone::write::PORTAL;
+use crate::zone::write::PORTAL_FIELDS;
+use crate::zone::write::SOCKET;
+use contracts::model::map::Effect;
+use contracts::model::map::Launch;
+use contracts::model::map::Passage;
+use contracts::model::map::Zone;
 use contracts::model::profiles::Range;
 use geometry::mesh::Placement;
 use geometry::space::Rotation;
@@ -83,7 +95,7 @@ impl<'a> Thing<'a> {
 }
 
 /// Reads all zones of a map, and what differs about them. A teleporter without a way out does nothing.
-pub(super) fn read(profile: &Profile) -> (Vec<Zone>, Vec<&'static str>) {
+pub(crate) fn read(profile: &Profile) -> (Vec<Zone>, Vec<&'static str>) {
     let mut caveats = Vec::new();
     let pads = Thing::all(profile, PADS.name, PAD_FIELDS[0]);
     let portals = Thing::all(profile, PORTALS.name, PORTAL_FIELDS[0]);

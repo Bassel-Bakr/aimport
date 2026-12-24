@@ -1,9 +1,10 @@
 //! Reads the points that a bot gives when it appears and takes away while it lives, as points for the
 //! health that it has left (docs/porting-followup.md, C-069).
 
-use super::read::Event;
-use crate::files::Profile;
-use contracts::model::{Points, Sourced};
+use crate::file::files::Profile;
+use crate::read::movement::Event;
+use contracts::model::Points;
+use contracts::model::Sourced;
 use contracts::report::Report;
 
 /// Names of the event that gives points when a bot appears.
@@ -25,7 +26,7 @@ const NOT_BY_HEALTH: &str = "points that get fewer while a bot lives need the sa
 
 /// Takes both events out of a list if they give a bot points that are used up at the end of its life,
 /// and returns the points for each point of its health.
-pub(super) fn read(events: &mut Vec<Event>, bot: &Profile) -> Option<Sourced<f64>> {
+pub(crate) fn read(events: &mut Vec<Event>, bot: &Profile) -> Option<Sourced<f64>> {
     let life = bot.flag("LifeTime?").then(|| bot.number("LifeTime"))?;
     let health = bot.number("Health");
     let mut bonuses = events.iter().filter(|event| event.chance == 1.0);

@@ -32,8 +32,12 @@ pub(crate) static CHARACTER: Table<Template> = Table::new(|| {
 });
 
 /// A movement pattern.
-pub(crate) static DODGE: Table<Template> =
-    Table::new(|| Template::new("Dodge Profile", include_str!("../write/templates/dodge.json")));
+pub(crate) static DODGE: Table<Template> = Table::new(|| {
+    Template::new(
+        "Dodge Profile",
+        include_str!("../write/templates/dodge.json"),
+    )
+});
 
 /// A dash.
 pub(crate) static DASH: Table<Template> = Table::new(|| {
@@ -44,5 +48,9 @@ pub(crate) static DASH: Table<Template> = Table::new(|| {
 });
 
 /// A weapon.
-pub(crate) static WEAPON: Table<Template> =
-    Table::new(|| Template::new("Weapon Profile", include_str!("../write/templates/weapon.json")));
+pub(crate) static WEAPON: Table<Template> = Table::new(|| {
+    Template::new(
+        "Weapon Profile",
+        include_str!("../write/templates/weapon.json"),
+    )
+});

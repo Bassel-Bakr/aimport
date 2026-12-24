@@ -2,20 +2,28 @@
 
 use std::collections::BTreeMap;
 
-use super::Rhythm;
-use super::read::sweep;
-use super::walls::{HEIGHTS, Looking, ranges};
-use crate::files::{Files, Profile};
-use crate::presets::BOT_RECORDS;
-use crate::schema::BOT;
+use crate::file::files::Files;
+use crate::file::files::Profile;
+use crate::file::presets::BOT_RECORDS;
+use crate::file::schema::BOT;
+use crate::read::movement::sweep;
+use crate::wall::write::HEIGHTS;
+use crate::wall::write::Looking;
+use crate::wall::write::ranges;
+use crate::write::movement::Rhythm;
 use contracts::model::Scenario;
 use contracts::report::Report;
-use contracts::scene::{Scene, Show};
+use contracts::scene::Scene;
+use contracts::scene::Show;
 use contracts::trainer::FindFile;
-use physics::jet::{Hop, Jet};
-use simulation::scene::{self};
-use simulation::zones::actor::{Height, Looks, Manner};
-use simulation::zones::growth::{End, Growth};
+use physics::jet::Hop;
+use physics::jet::Jet;
+use simulation::scene as scene;
+use simulation::zones::actor::Height;
+use simulation::zones::actor::Looks;
+use simulation::zones::actor::Manner;
+use simulation::zones::growth::End;
+use simulation::zones::growth::Growth;
 
 /// How far a bot looks up and down that says nothing about it.
 const USUAL_HEIGHT: f64 = 50.0;

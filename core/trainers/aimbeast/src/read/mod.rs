@@ -5,19 +5,48 @@
 //! section 4. A record counts as a default if it has the value that a new
 //! scenario gets or that does nothing.
 
-use super::bots::read::{Entry, ReadBots, Rules, read_all};
-use super::files::Files;
-use super::format::{self, Tag, TagValue, Value};
-use super::map::MARKER;
-use super::map::blocked::Rule;
-use super::movement::apply_fading_points;
-use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, hops, map};
-use contracts::model::profiles::{Player, Range};
-use contracts::model::{BotKind, Bots, Losses, Multipliers, Order, Points, Scenario, Sourced};
+pub(crate) mod bots;
+pub(crate) mod movement;
+
+use crate::HOUR;
+use crate::NO_DEBT;
+use crate::NO_HOURS;
+use crate::WHOLE_POINTS;
+use crate::WHOLE_SECONDS;
+use crate::body::write as characters;
+use crate::file::files::Files;
+use crate::file::format;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use crate::map::blocked::Rule;
+use crate::map::write as map;
+use crate::map::write::MARKER;
+use crate::path::hops;
+use crate::read::bots::Entry;
+use crate::read::bots::ReadBots;
+use crate::read::bots::Rules;
+use crate::read::bots::read_all;
+use crate::write::movement::apply_fading_points;
+use contracts::model::BotKind;
+use contracts::model::Bots;
+use contracts::model::Losses;
+use contracts::model::Multipliers;
+use contracts::model::Order;
+use contracts::model::Points;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
 use contracts::report::Report;
 use contracts::trainer::FindFile;
-use support::settings::{Group, MissingKey, Numbers, Settings, parse_number};
-use support::tables::{self, Table};
+use support::settings::Group;
+use support::settings::MissingKey;
+use support::settings::Numbers;
+use support::settings::Settings;
+use support::settings::parse_number;
+use support::tables as tables;
+use support::tables::Table;
 
 /// Records that must be numbers, with the lowest usable value of each.
 const NUMBERS: [(&str, f64); 10] = [
@@ -49,7 +78,7 @@ const MOST_BOTS: usize = 1000;
 
 /// Every known record.
 static GROUPS: Table<Vec<Group>> =
-    Table::new(|| tables::read(include_str!("settings/scenario.json")));
+    Table::new(|| tables::read(include_str!("../settings/scenario.json")));
 
 /// Records about the spawn points that are blocked.
 const BLOCKING: [&str; 7] = [
@@ -150,7 +179,7 @@ fn number_field(tags: &[Tag], name: &str) -> f64 {
 
 /// Reads a scenario and the files that it names into the model, and reports what
 /// the model has no place for.
-pub(super) fn read(
+pub(crate) fn read(
     scenario: &format::SaveObject,
     file_name: &str,
     find_file: FindFile,
@@ -250,7 +279,7 @@ impl Source<'_> {
         });
         apply_fading_points(worths, kills, &mut scenario.points, files.report);
         let key = "RandomizeInitialPlayerSpawnPoint";
-        let map = map::read::read(&scenario.map.value, files);
+        let map = crate::map::read::read(&scenario.map.value, files);
         let map = map.convert(&needs, self.settings.flag(key));
         scenario.geometry = Some(map.with(&self.settings.sourced((), &[key, BLOCKED])));
     }

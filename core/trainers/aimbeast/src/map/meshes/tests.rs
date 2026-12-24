@@ -1,11 +1,13 @@
 //! Tests for the shapes of the blocks.
 
-use super::super::blocks::build;
 use super::*;
+use crate::map::blocks::build;
 use contracts::model::map::Map;
 use geometry::mesh::Placement;
-use geometry::solid::{Solid, Surface};
-use geometry::space::{Rotation, bounds};
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Rotation;
+use geometry::space::bounds;
 use physics::obstacles::Obstacles;
 
 /// A point next to the origin, and the heights between which the block is

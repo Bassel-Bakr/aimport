@@ -300,4 +300,3 @@ fn level(way: Point) -> Point {
 fn pitch(way: Point) -> f64 {
     way.z.atan2(level(way).length()).to_degrees()
 }
-

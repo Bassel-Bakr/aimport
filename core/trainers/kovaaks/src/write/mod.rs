@@ -7,28 +7,27 @@
 
 pub(crate) mod profiles;
 
-use crate::file::format::Document;
-use crate::file::format::Line;
-use crate::file::format::Map;
 use crate::CHALLENGE;
 use crate::INFINITE_TIME;
 use crate::STEEPEST_SLOPE;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Player;
-use contracts::model::profiles::Range;
+use crate::file::format::Document;
+use crate::file::format::Line;
+use crate::file::format::Map;
+use crate::file::sections::Sections;
+use crate::write::profiles::NAME_ONLY;
+use crate::write::profiles::NewBots;
 use contracts::model::Losses;
 use contracts::model::Multipliers;
 use contracts::model::Points;
 use contracts::model::Scenario;
 use contracts::model::Sourced;
 use contracts::model::map;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
 use contracts::report::NO_POINTS;
 use contracts::report::Report;
 use physics::obstacles::Obstacles;
-use crate::write::profiles::NAME_ONLY;
-use crate::write::profiles::NewBots;
-use crate::file::sections::Sections;
-
 
 /// Reason for a map with a slope that is a floor in only one of the games.
 const OTHER_SLOPES: &str = "KovaaKs lets everybody walk up slopes of up to 44.8 degrees, so some of this map can be \
@@ -154,7 +153,7 @@ pub(crate) fn write(model: &Scenario, report: &mut Report) -> Document<'static> 
 }
 
 /// Writes a number like the game, with up to six decimals and at least one.
-fn format_number(number: f64) -> String {
+pub(crate) fn format_number(number: f64) -> String {
     let text = format!("{number:.6}");
     let text = text.trim_end_matches('0');
     let zero = if text.ends_with('.') { "0" } else { "" };
@@ -162,7 +161,7 @@ fn format_number(number: f64) -> String {
 }
 
 /// Replaces characters that would end a line.
-fn clean(name: &str) -> String {
+pub(crate) fn clean(name: &str) -> String {
     name.replace(char::is_control, "_")
 }
 

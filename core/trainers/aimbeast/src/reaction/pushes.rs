@@ -7,18 +7,32 @@
 //! other settings of the jetpack and of the fall. A bot that jumps in the air again and again does that
 //! at each start of a jetpack without force, so its jumps replace the pushes in the same way.
 
-use super::knockback;
-use super::tuning::{Settings, Wanted};
-use crate::map::{Room, half_body};
-use crate::movement::{GRAVITY, Rhythm, used_lift};
-use crate::parts::{NamedValue, number};
+#[cfg(test)]
+mod tests;
+
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::map::write::Room;
+use crate::map::write::half_body;
+use crate::reaction::knockback;
+use crate::wall::tuning::Settings;
+use crate::wall::tuning::Wanted;
+use crate::write::movement::GRAVITY;
+use crate::write::movement::Rhythm;
+use crate::write::movement::used_lift;
 use contracts::Effort;
+use contracts::model::BotKind;
+use contracts::model::Scenario;
 use contracts::model::map::Map;
-use contracts::model::profiles::{Bot, Movement, Push, Range};
-use contracts::model::{BotKind, Scenario};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Push;
+use contracts::model::profiles::Range;
 use contracts::trainer::Search;
 use geometry::space::Point;
-use physics::heights::pushed::{Lift, Pushed, Zone};
+use physics::heights::pushed::Lift;
+use physics::heights::pushed::Pushed;
+use physics::heights::pushed::Zone;
 use physics::obstacles::Obstacles;
 use physics::pushing::Pushers;
 use physics::walls::Room as Surroundings;
@@ -46,7 +60,7 @@ const OTHER_JUMPS: &str =
 
 /// What the pushes of all bots mean for one that is kept.
 #[derive(Default)]
-pub(super) struct Effect {
+pub(crate) struct Effect {
     /// Records for what its jetpack does instead.
     pub records: Vec<NamedValue>,
     /// What is lost or differs.
@@ -178,7 +192,7 @@ impl Fall {
 }
 
 /// The bots of a scenario that push each other, and their map.
-pub(super) struct Pushes<'a> {
+pub(crate) struct Pushes<'a> {
     /// The scenario.
     model: &'a Scenario,
     /// How long a search for better settings of a jetpack may take.
@@ -433,6 +447,3 @@ fn movement(kind: &BotKind) -> Option<&Movement> {
     let bot = kind.profile.as_ref();
     bot.map(|bot| &bot.value.character.movement)
 }
-
-#[cfg(test)]
-mod tests;

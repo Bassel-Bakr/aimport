@@ -7,10 +7,10 @@ mod tests;
 
 use std::collections::BTreeMap;
 
+use crate::file::json::MOST_CORNERS;
 use crate::map::drawings::THICKNESS;
 use crate::map::drawings::doubled_area;
 use crate::map::drawings::sides;
-use crate::file::json::MOST_CORNERS;
 use geometry::solid::Shape;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
@@ -145,4 +145,3 @@ fn box_along(corners: &[Point], axes: [Point; 3]) -> ([Point; 2], Point) {
     });
     ([middle, axes[0]], high - low)
 }
-

@@ -4,11 +4,11 @@
 #[cfg(test)]
 mod tests;
 
-use crate::path::write as paths;
-use crate::zone::write as zones;
 use crate::file::json::VOLUME;
 use crate::map::meshes::LENGTH;
 use crate::map::meshes::parts;
+use crate::path::write as paths;
+use crate::zone::write as zones;
 use contracts::model::map::Area;
 use contracts::model::map::Map;
 use contracts::model::map::Spawn;
@@ -472,4 +472,3 @@ fn bot_spawns(
         }
     }
 }
-

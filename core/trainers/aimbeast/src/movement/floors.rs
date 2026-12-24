@@ -4,11 +4,15 @@
 //! turns the bot around if one is nearer than its range (`AB_M_BOT.txt` L3205-3230). The bot still has to
 //! slow down then. A look is only as long as its range for bots of version 1.9 or later (L8508).
 
-use super::walls::HEIGHTS;
-use super::{NamedValue, number};
+#[cfg(test)]
+mod tests;
+
+use crate::wall::write::HEIGHTS;
+use crate::write::movement::NamedValue;
+use crate::write::movement::number;
 
 /// Reason for a bot whose full speed does not fit in its room.
-pub(super) const SLOWER: &str = "it flies up and down more slowly, because Aimbeast does not stop it at a floor or a ceiling, and it could not turn around in time";
+pub(crate) const SLOWER: &str = "it flies up and down more slowly, because Aimbeast does not stop it at a floor or a ceiling, and it could not turn around in time";
 
 /// The first version of the game whose bots look as far as their ranges say.
 const EXACT_LOOKS: f64 = 1.9;
@@ -24,7 +28,7 @@ const FRAME: f64 = 1.0 / 60.0;
 
 /// How a bot flies up, or how it flies down.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Way {
+pub(crate) struct Way {
     /// Its highest speed.
     pub speed: f64,
     /// How fast it gains that.
@@ -60,7 +64,7 @@ impl Way {
 }
 
 /// Returns the ways up and down that fit in the free height of a bot, if that is known.
-pub(super) fn fit(ways: [Way; 2], height: Option<f64>) -> [Way; 2] {
+pub(crate) fn fit(ways: [Way; 2], height: Option<f64>) -> [Way; 2] {
     let height = height.filter(|_| ways.iter().all(|way| way.stops()));
     height.map_or(ways, |height| {
         ways.map(|way| match way.speed {
@@ -71,7 +75,7 @@ pub(super) fn fit(ways: [Way; 2], height: Option<f64>) -> [Way; 2] {
 }
 
 /// Returns the records for how far a bot looks up and down. One that cannot stop keeps the usual ranges.
-pub(super) fn records(ways: [Way; 2], height: Option<f64>) -> Vec<NamedValue> {
+pub(crate) fn records(ways: [Way; 2], height: Option<f64>) -> Vec<NamedValue> {
     if !ways.iter().all(|way| way.stops()) {
         return Vec::new();
     }
@@ -81,6 +85,3 @@ pub(super) fn records(ways: [Way; 2], height: Option<f64>) -> Vec<NamedValue> {
     records.push(("GameVersion", number(EXACT_LOOKS)));
     records
 }
-
-#[cfg(test)]
-mod tests;

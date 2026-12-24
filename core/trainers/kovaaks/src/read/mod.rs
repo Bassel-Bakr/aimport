@@ -7,22 +7,21 @@
 
 pub(crate) mod profiles;
 
+use crate::INFINITE_TIME;
+use crate::OUT_OF_REACH;
 use crate::file::format::Document;
 use crate::file::kinds::CHARACTER;
 use crate::file::kinds::WEAPON;
 use crate::file::kinds::pairs;
+use crate::flight::glides;
 use crate::map::read::Layout;
+use crate::movement::tilts;
+use crate::path::read as paths;
+use crate::reaction::read as reactions;
 use crate::read::profiles::Profiles;
 use crate::read::profiles::forget_steps;
 use crate::read::profiles::split_names;
-use crate::INFINITE_TIME;
-use crate::OUT_OF_REACH;
 use crate::weapon::backfire;
-use crate::flight::glides;
-use crate::path::read as paths;
-use crate::reaction::read as reactions;
-use crate::movement::tilts;
-use contracts::model::profiles::Range;
 use contracts::model::HitDamage;
 use contracts::model::Losses;
 use contracts::model::Multipliers;
@@ -31,13 +30,14 @@ use contracts::model::Scenario;
 use contracts::model::Sourced;
 use contracts::model::Strafes;
 use contracts::model::Tier;
+use contracts::model::profiles::Range;
 use contracts::report::Report;
 use support::settings::Group;
 use support::settings::MissingKey;
 use support::settings::Numbers;
 use support::settings::Settings;
 use support::settings::parse_number;
-use support::tables::self as tables;
+use support::tables as tables;
 use support::tables::Table;
 
 /// Lowest value of settings that must be more than 0.

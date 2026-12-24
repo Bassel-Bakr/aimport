@@ -12,7 +12,7 @@ use crate::file::format::Section;
 use support::settings::Group;
 use support::settings::Numbers;
 use support::settings::Settings;
-use support::tables::self as tables;
+use support::tables as tables;
 use support::tables::Table;
 
 /// Reason for the settings that are not worth a reason for each profile.
@@ -117,12 +117,20 @@ pub(crate) static ROTATION: Table<Kind> = Table::new(|| {
 });
 
 /// Bodies of the player and the bots.
-pub(crate) static CHARACTER: Table<Kind> =
-    Table::new(|| Kind::new("Character Profile", include_str!("../settings/character.json")));
+pub(crate) static CHARACTER: Table<Kind> = Table::new(|| {
+    Kind::new(
+        "Character Profile",
+        include_str!("../settings/character.json"),
+    )
+});
 
 /// Melee abilities, of which only the pushes matter.
-pub(crate) static MELEE: Table<Kind> =
-    Table::new(|| Kind::new("Melee Ability Profile", include_str!("../settings/melee.json")));
+pub(crate) static MELEE: Table<Kind> = Table::new(|| {
+    Kind::new(
+        "Melee Ability Profile",
+        include_str!("../settings/melee.json"),
+    )
+});
 
 /// Movement abilities, of which dashes, pushes up and those that take health are converted.
 pub(crate) static DASH: Table<Kind> = Table::new(|| {
@@ -159,4 +167,3 @@ pub(crate) static DODGE: Table<Kind> =
 /// Weapons.
 pub(crate) static WEAPON: Table<Kind> =
     Table::new(|| Kind::new("Weapon Profile", include_str!("../settings/weapon.json")));
-

@@ -5,17 +5,34 @@
 //! pauses let the new bot move about like that. No formula gives them, so they are searched for
 //! (docs/porting-followup.md, C-038).
 
-use super::{NamedValue, PAUSES, back_factor, number, speed_ahead};
-use crate::format::Value;
+#[cfg(test)]
+mod tests;
+
+use crate::file::format::Value;
+use crate::write::movement::NamedValue;
+use crate::write::movement::PAUSES;
+use crate::write::movement::back_factor;
+use crate::write::movement::number;
+use crate::write::movement::speed_ahead;
 use contracts::Effort;
-use contracts::model::profiles::{Movement, Pattern, Range, Swing};
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Swing;
 use contracts::trainer::Search;
-use physics::distances::crossing::{Crossing, Sweep};
-use physics::distances::{Body, Course, Keeper, Tape};
+use physics::distances::Body;
+use physics::distances::Course;
+use physics::distances::Keeper;
+use physics::distances::Tape;
+use physics::distances::crossing::Crossing;
+use physics::distances::crossing::Sweep;
 use physics::heights::memory::Memory;
-use physics::heights::search::{Genes, Size, search};
+use physics::heights::search::Genes;
+use physics::heights::search::Size;
+use physics::heights::search::search;
 use support::parallel::in_parallel;
-use support::tables::{self, Table};
+use support::tables as tables;
+use support::tables::Table;
 
 /// Time in seconds after which a bot that left its distance decides again.
 const NOTICE: f64 = 0.1;
@@ -50,7 +67,7 @@ const ADAPTED: &str = "Aimbeast moves it from one end of its distance to the oth
 
 /// Numbers with which each search begins. Most bots need similar ones.
 static TYPICAL: Table<Vec<Genes<GENES>>> =
-    Table::new(|| tables::read(include_str!("distances.json")));
+    Table::new(|| tables::read(include_str!("../movement/distances.json")));
 
 /// What the searches have found so far.
 static FOUND: Memory<Option<Sweep>> = Memory::new();
@@ -279,6 +296,3 @@ impl Target {
         [first, course.gap(&tape)]
     }
 }
-
-#[cfg(test)]
-mod tests;

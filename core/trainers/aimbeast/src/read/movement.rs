@@ -1,21 +1,48 @@
 //! Reads how a bot moves: its `.lmp` and `.tds` movement profiles, its flight and
 //! its jetpack.
 
-use super::events::NewEvent;
-use super::jumps::{self, Rhythm, Tries};
-use super::{
-    PAUSES, PROFILES, coupled, crouching, fading, lost, reactions, restarts, speed_ahead, speeds,
-    stops, timers, waiting, walls,
-};
-use crate::files::{Files, Losses, Profile};
-use crate::format::{FString, Value};
-use crate::presets::MOVEMENT_RECORDS;
-use crate::schema::{MOVEMENT, RECORDING};
+use crate::crouch::write as crouching;
+use crate::file::files::Files;
+use crate::file::files::Losses;
+use crate::file::files::Profile;
+use crate::file::format::FString;
+use crate::file::format::Value;
+use crate::file::presets::MOVEMENT_RECORDS;
+use crate::file::schema::MOVEMENT;
+use crate::file::schema::RECORDING;
+use crate::jump::write as jumps;
+use crate::jump::write::Rhythm;
+use crate::jump::write::Tries;
+use crate::movement::coupled;
+use crate::movement::fading;
+use crate::movement::lost;
+use crate::movement::restarts;
+use crate::movement::speeds;
+use crate::movement::stops;
+use crate::movement::timers;
+use crate::movement::waiting;
+use crate::reaction::events::NewEvent;
+use crate::reaction::write as reactions;
+use crate::wall::write as walls;
+use crate::write::movement::PAUSES;
+use crate::write::movement::PROFILES;
+use crate::write::movement::speed_ahead;
 use contracts::model::Sourced;
-use contracts::model::profiles::{
-    Boost, Directions, First, Flight, Freeze, Half, Held, Hitbox, Jetpack, Jumps, Movement,
-    Pattern, Range, Start, Swing,
-};
+use contracts::model::profiles::Boost;
+use contracts::model::profiles::Directions;
+use contracts::model::profiles::First;
+use contracts::model::profiles::Flight;
+use contracts::model::profiles::Freeze;
+use contracts::model::profiles::Half;
+use contracts::model::profiles::Held;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Jetpack;
+use contracts::model::profiles::Jumps;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Start;
+use contracts::model::profiles::Swing;
 use physics::distances::crossing::Sweep;
 
 /// Share of all weights from which on that of a direction makes it the first one.
@@ -411,7 +438,7 @@ fn distance(bot: &Profile) -> Option<Range> {
 
 /// Returns how a bot moves through its distance with one of its movement profiles, and its own times ahead and
 /// back, if it does that.
-pub(super) fn sweep(bot: &Profile, name: &str, files: &mut Files) -> Option<(Sweep, Swing)> {
+pub(crate) fn sweep(bot: &Profile, name: &str, files: &mut Files) -> Option<(Sweep, Swing)> {
     let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
     let ends = distance(bot).filter(|_| !is_recorded)?;
     let profile = files.load(&MOVEMENT, &MOVEMENT_RECORDS, name);
@@ -680,7 +707,7 @@ fn jetpack(
 }
 
 /// Returns when a bot uses its jetpack, at least on average.
-pub(super) fn uses(bot: &Profile, caveats: &mut Vec<&'static str>) -> Option<Jumps> {
+pub(crate) fn uses(bot: &Profile, caveats: &mut Vec<&'static str>) -> Option<Jumps> {
     let rhythm = Rhythm::read(bot);
     rhythm.jumps().or_else(|| {
         let similar = decisions(rhythm)?;
@@ -726,7 +753,7 @@ fn events(bot: &Profile) -> Vec<Event> {
 }
 
 /// Takes the first event out of a list that has some value, and returns that.
-pub(super) fn take<T>(events: &mut Vec<Event>, get: impl Fn(&Event) -> Option<T>) -> Option<T> {
+pub(crate) fn take<T>(events: &mut Vec<Event>, get: impl Fn(&Event) -> Option<T>) -> Option<T> {
     let mut values = events.iter().map(get).enumerate();
     let (index, value) = values.find_map(|(index, value)| Some((index, value?)))?;
     events.remove(index);
@@ -823,7 +850,7 @@ fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
 }
 
 /// Something that happens to a bot.
-pub(super) struct Event {
+pub(crate) struct Event {
     /// What starts it.
     trigger: String,
     /// What it does.

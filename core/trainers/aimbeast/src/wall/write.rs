@@ -11,19 +11,40 @@
 //! away from a wall, so the new one turns around farther from that wall. Pushes also make it faster than it
 //! gets by itself, which a higher speed can stand in for (C-045).
 
-use std::{iter, ops, ptr};
+#[cfg(test)]
+mod tests;
 
-use super::{NamedValue, NewDistance, PROFILES, number};
-use crate::drag::{Steering, is_in_air};
-use crate::files::Profile;
-use crate::format::Value;
+use std::iter;
+use std::ops;
+use std::ptr;
+
+use crate::file::files::Profile;
+use crate::file::format::Value;
+use crate::movement::drag::Steering;
+use crate::movement::drag::is_in_air;
+use crate::write::movement::NamedValue;
+use crate::write::movement::NewDistance;
+use crate::write::movement::PROFILES;
+use crate::write::movement::number;
 use contracts::Effort;
-use contracts::model::profiles::{Bot, First, Movement, Pattern, Range, Start, Swing, WallTurn};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::First;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Start;
+use contracts::model::profiles::Swing;
+use contracts::model::profiles::WallTurn;
 use contracts::trainer::Search;
 use physics::distances::crossing::Sweep;
 use physics::heights::dice::Dice;
 use physics::heights::memory::Memory;
-use physics::walls::{Course, Room, Rule, Side, View, Walker};
+use physics::walls::Course;
+use physics::walls::Room;
+use physics::walls::Rule;
+use physics::walls::Side;
+use physics::walls::View;
+use physics::walls::Walker;
 use simulation::judge::Judge;
 use support::parallel::in_parallel;
 
@@ -128,7 +149,7 @@ const FASTER: &str = "it is faster, because those pushes often give it a higher 
 static FOUND: Memory<Settings> = Memory::new();
 
 /// Returns how close a wall has to be until a bot turns away from it: at its sides, and ahead and back.
-pub(super) fn ranges(bot: &Profile) -> [f64; 2] {
+pub(crate) fn ranges(bot: &Profile) -> [f64; 2] {
     let get = |key: &str, usual: f64| bot.value(key).map_or(usual, |_| bot.number(key));
     let share = if bot.flag("DisableWallDetection?") {
         0.0
@@ -142,7 +163,7 @@ pub(super) fn ranges(bot: &Profile) -> [f64; 2] {
 }
 
 /// Returns when a bot turns around at walls, if it does.
-pub(super) fn read(bot: &Profile) -> Option<WallTurn> {
+pub(crate) fn read(bot: &Profile) -> Option<WallTurn> {
     let [sides, ends] = ranges(bot);
     (sides.max(ends) > 0.0).then(|| WallTurn {
         delay: Range::new(DELAY, DELAY),
@@ -657,7 +678,7 @@ fn choices(course: &Course, gaits: ops::Range<usize>, [sides, ends]: [&[f64]; 2]
 
 /// The rule of a bot in Aimbeast that turns around each time that a wall is close.
 #[derive(Debug)]
-pub(super) struct Looking {
+pub(crate) struct Looking {
     /// How close a wall has to be.
     range: f64,
     /// On which sides one is.
@@ -716,6 +737,3 @@ impl Rule for Looking {
         self.look(view.now)
     }
 }
-
-#[cfg(test)]
-mod tests;

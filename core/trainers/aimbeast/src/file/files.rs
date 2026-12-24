@@ -1,14 +1,20 @@
 //! Finds and reads the files that a scenario names. One that cannot be read has
 //! the records of a new file, and the report says so.
 
-use super::format::{Record, SaveObject, Value};
-use super::parse;
-use super::presets::Preset;
-use super::schema::Class;
+#[cfg(test)]
+mod tests;
+
+use crate::file::format::Record;
+use crate::file::format::SaveObject;
+use crate::file::format::Value;
+use crate::file::presets::Preset;
+use crate::file::schema::Class;
+use crate::parse;
 use contracts::model::Sourced;
 use contracts::model::profiles::Range;
 use contracts::report::Report;
-use contracts::trainer::{FileName, FindFile};
+use contracts::trainer::FileName;
+use contracts::trainer::FindFile;
 use support::settings::shorten;
 
 /// Reason for a name that no file can have.
@@ -25,10 +31,10 @@ const UNKNOWN_RECORD: &str = "it has a record that is not known";
 
 /// Records that the model has no place for if they differ from a new file, with
 /// the reason.
-pub(super) type Losses<'a> = &'a [(&'static str, &'a [&'a str])];
+pub(crate) type Losses<'a> = &'a [(&'static str, &'a [&'a str])];
 
 /// Reads the files that a scenario names.
-pub(super) struct Files<'a> {
+pub(crate) struct Files<'a> {
     /// Finds the content of a file.
     find_file: FindFile<'a>,
     /// Says what is lost.
@@ -72,7 +78,7 @@ impl<'a> Files<'a> {
 }
 
 /// The records of a file that a scenario names.
-pub(super) struct Profile {
+pub(crate) struct Profile {
     /// Name of the file, as the report shows it.
     pub source: String,
     /// The records of the file.
@@ -185,6 +191,3 @@ impl Profile {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

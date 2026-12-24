@@ -6,11 +6,18 @@
 //! blinks when it is hit has no timer, and blinks at once after each hit that leaves it alive, unless it
 //! still blinks (docs/porting-followup.md, C-046).
 
-use crate::files::{Losses, Profile};
-use crate::format::Value;
-use crate::parts::{NamedValue, number, text};
+use crate::file::files::Losses;
+use crate::file::files::Profile;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::file::parts::text;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Dash, Heading, Pattern, Range};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Dash;
+use contracts::model::profiles::Heading;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
 
 /// Distance in centimetres before the end of its way at which the game stops a blink.
 const GAP: f64 = 2.0;
@@ -49,7 +56,7 @@ const LATE: &str = "its first dash comes after a whole pause, not at once";
 const NOT_STILL: &str = "it does not dash while it makes a pause";
 
 /// Names of the records for where a bot blinks or leaps.
-pub(super) struct Ways {
+pub(crate) struct Ways {
     /// Whether it takes the direction in which the bot moves.
     pub moving: &'static str,
     /// How often it takes each other one: ahead, back, left, right, and all others.
@@ -84,7 +91,7 @@ const SINGLE: [Option<Heading>; 8] = [
 ];
 
 /// Reads the dash of a bot, whose own reasons are the caveats here.
-pub(super) fn read(
+pub(crate) fn read(
     profile: &Profile,
     bot: &Bot,
     caveats: &mut Vec<&'static str>,
@@ -175,7 +182,7 @@ fn pause(profile: &Profile, chance: f64) -> Range {
 }
 
 /// Returns the records for where a bot blinks or leaps.
-pub(super) fn way_records(ways: &Ways, heading: Heading) -> Vec<NamedValue> {
+pub(crate) fn way_records(ways: &Ways, heading: Heading) -> Vec<NamedValue> {
     let only = match heading {
         Heading::Moving => return vec![(ways.moving, Value::Bool(true))],
         Heading::Ahead => ways.weights[0],
@@ -189,7 +196,7 @@ pub(super) fn way_records(ways: &Ways, heading: Heading) -> Vec<NamedValue> {
 }
 
 /// Returns the records of a bot for its dash.
-pub(super) fn records(dash: &Dash) -> Vec<NamedValue> {
+pub(crate) fn records(dash: &Dash) -> Vec<NamedValue> {
     let way = number(dash.way + GAP);
     let mut records = vec![
         ("EnableBlink?", Value::Bool(true)),
@@ -211,7 +218,7 @@ pub(super) fn records(dash: &Dash) -> Vec<NamedValue> {
 }
 
 /// Says what a blink cannot do like the dash of a bot.
-pub(super) fn losses(dash: &Dash, bot: &Bot) -> impl Iterator<Item = &'static str> + use<> {
+pub(crate) fn losses(dash: &Dash, bot: &Bot) -> impl Iterator<Item = &'static str> + use<> {
     let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
     let skips = dash.heading == Heading::Moving && patterns.any(Pattern::stands_still);
     let is_late = !dash.waits && dash.hits.is_none();

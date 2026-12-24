@@ -125,4 +125,3 @@ fn spiral() -> Vec<Part> {
     });
     [pillar].into_iter().chain(steps).collect()
 }
-

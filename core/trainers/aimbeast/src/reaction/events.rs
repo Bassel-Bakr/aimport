@@ -1,11 +1,13 @@
 //! Writes the events that make a bot do something.
 
-use crate::format::Value;
-use crate::parts::{NamedValue, number, text};
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::file::parts::text;
 use contracts::model::profiles::Range;
 
 /// An event of a new bot.
-pub(super) struct NewEvent {
+pub(crate) struct NewEvent {
     /// Names of what starts it and of what it does.
     pub names: [&'static str; 2],
     /// Chance that it does that each time.
@@ -45,7 +47,7 @@ const TOO_MANY: &str = "hits do not turn it around between ahead and back, becau
 /// Returns the records of the events of a bot. It may need two for its pushes up and its jumps, two
 /// to wait for a hit or one for its whole speed, and two to turn around at hits. The last one of all
 /// these, which turns it around between ahead and back, is left out if there is no place for it.
-pub(super) fn records(
+pub(crate) fn records(
     mut events: Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {

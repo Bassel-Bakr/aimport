@@ -1,9 +1,14 @@
 //! Tests for the copies.
 
 use super::*;
-use crate::format::{StructArray, Tag, TagValue};
-use crate::parts::{NamedValue, encode, number, text};
-use crate::schema;
+use crate::file::format::StructArray;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::parts::NamedValue;
+use crate::file::parts::encode;
+use crate::file::parts::number;
+use crate::file::parts::text;
+use crate::file::schema;
 
 /// Builds a list of things at some places along the first axis.
 fn things(list: &'static str, places: &[f32]) -> NamedValue {

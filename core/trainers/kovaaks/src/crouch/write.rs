@@ -1,7 +1,7 @@
 //! Writes how bots crouch (docs/porting-followup.md, C-022).
 
-use crate::write::format_number;
 use crate::file::sections::Pair;
+use crate::write::format_number;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Crouching;
 use contracts::model::profiles::Held;

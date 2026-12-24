@@ -4,12 +4,13 @@
 //! only sets what it knows.
 
 use serde::Deserialize;
-use support::tables::{self, Table};
+use support::tables as tables;
+use support::tables::Table;
 
 /// The first value of a record.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(untagged)]
-pub(super) enum Preset {
+pub(crate) enum Preset {
     /// True or false.
     Flag(bool),
     /// Whole number.
@@ -28,20 +29,20 @@ pub(super) enum Preset {
 }
 
 /// Records with their first values, in the order of the files.
-pub(super) type Presets = Vec<(&'static str, Preset)>;
+pub(crate) type Presets = Vec<(&'static str, Preset)>;
 
 /// Records of a movement profile.
-pub(super) static MOVEMENT_RECORDS: Table<Presets> =
-    Table::new(|| tables::read(include_str!("presets/movement.json")));
+pub(crate) static MOVEMENT_RECORDS: Table<Presets> =
+    Table::new(|| tables::read(include_str!("../presets/movement.json")));
 
 /// Records of a character.
-pub(super) static CHARACTER_RECORDS: Table<Presets> =
-    Table::new(|| tables::read(include_str!("presets/character.json")));
+pub(crate) static CHARACTER_RECORDS: Table<Presets> =
+    Table::new(|| tables::read(include_str!("../presets/character.json")));
 
 /// Records of a weapon.
-pub(super) static WEAPON_RECORDS: Table<Presets> =
-    Table::new(|| tables::read(include_str!("presets/weapon.json")));
+pub(crate) static WEAPON_RECORDS: Table<Presets> =
+    Table::new(|| tables::read(include_str!("../presets/weapon.json")));
 
 /// Records of a bot.
-pub(super) static BOT_RECORDS: Table<Presets> =
-    Table::new(|| tables::read(include_str!("presets/bot.json")));
+pub(crate) static BOT_RECORDS: Table<Presets> =
+    Table::new(|| tables::read(include_str!("../presets/bot.json")));

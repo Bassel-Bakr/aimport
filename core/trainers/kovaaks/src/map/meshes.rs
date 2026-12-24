@@ -229,4 +229,3 @@ fn half_ball(eighths: u32) -> Part {
     let points = circle(0.0).chain(circle(0.5_f64.sqrt())).chain(ends);
     Part::convex(&points.collect::<Vec<_>>())
 }
-

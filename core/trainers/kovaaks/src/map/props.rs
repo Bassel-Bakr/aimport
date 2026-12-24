@@ -109,4 +109,3 @@ fn roof() -> Vec<Part> {
     });
     pieces.collect()
 }
-

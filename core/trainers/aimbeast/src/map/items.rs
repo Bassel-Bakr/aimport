@@ -1,14 +1,27 @@
 //! Changes the lists of a map file (docs/builder.md).
 
-use super::meshes::parts;
-use super::read::{find_tag, kind, placement};
-use super::zones::{PAD, PAD_FIELDS, PORTAL, PORTAL_FIELDS};
-use super::{PADS, PORTALS, marker};
-use crate::format::{FString, Record, Tag, TagValue, Value};
-use contracts::draft::{Item, Kind};
+use crate::file::format::FString;
+use crate::file::format::Record;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use crate::map::meshes::parts;
+use crate::map::read::find_tag;
+use crate::map::read::kind;
+use crate::map::read::placement;
+use crate::map::write::PADS;
+use crate::map::write::PORTALS;
+use crate::map::write::marker;
+use crate::zone::write::PAD;
+use crate::zone::write::PAD_FIELDS;
+use crate::zone::write::PORTAL;
+use crate::zone::write::PORTAL_FIELDS;
+use contracts::draft::Item;
+use contracts::draft::Kind;
 use contracts::model::map::Spawn;
 use geometry::mesh::Placement;
-use support::draft::{Body, fresh};
+use support::draft::Body;
+use support::draft::fresh;
 use support::settings::shorten;
 
 /// The lists of classes, each with what its items are. Another list has their places.
@@ -263,12 +276,15 @@ impl Items<'_> {
         let (_, list, class) = *found.ok_or("nothing like this can be added")?;
         let places = structs_mut(self.0, &places(list)).ok_or(NO_LIST)?;
         let index = places.len();
-        places.push(super::transform(&marker(class, &Spawn::default())));
+        places.push(crate::map::write::transform(&marker(
+            class,
+            &Spawn::default(),
+        )));
         let Some(Value::Strs(classes)) = find_mut(self.0, list) else {
             return Err(NO_LIST.to_owned());
         };
         classes.truncate(index);
-        classes.push(super::class(class));
+        classes.push(crate::map::write::class(class));
         if let Some(Value::Ints(groups)) = self.groups(list) {
             groups.resize(index + 1, 1);
         }

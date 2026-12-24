@@ -1,8 +1,8 @@
 //! Tests for reactions.
 
+use crate::Kovaaks;
 use crate::reaction::read::FOLLOWS;
 use crate::reaction::read::RETURNS;
-use crate::Kovaaks;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Change;

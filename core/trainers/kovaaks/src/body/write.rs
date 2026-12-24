@@ -1,10 +1,10 @@
 //! Writes the bodies of the player and the bots as character profiles
 //! (docs/kovaaks-sce-format.md, section 4.4).
 
-use crate::write::format_number;
-use crate::file::sections::Pair;
 use crate::HEALTH_STEP;
 use crate::common::rise::Rise;
+use crate::file::sections::Pair;
+use crate::write::format_number;
 use contracts::model::profiles::Character;
 use contracts::model::profiles::ClearView;
 use contracts::model::profiles::Hitbox;

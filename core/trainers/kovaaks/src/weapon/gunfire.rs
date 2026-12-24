@@ -3,6 +3,8 @@
 use crate::file::kinds::AIM;
 use crate::file::kinds::WEAPON;
 use crate::read::profiles::Profiles;
+use contracts::model::HitDamage;
+use contracts::model::Sourced;
 use contracts::model::aiming::Aiming;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Gun;
@@ -10,8 +12,6 @@ use contracts::model::profiles::Player;
 use contracts::model::profiles::Range;
 use contracts::model::profiles::Spread;
 use contracts::model::profiles::Weapon;
-use contracts::model::HitDamage;
-use contracts::model::Sourced;
 use support::settings::Settings;
 
 /// Reason for a bot whose shots hurt other bots.

@@ -1,14 +1,22 @@
 //! Reads where the shots of a weapon go besides its random spread and recoil
 //! (docs/porting-followup.md, C-058).
 
-use crate::characters::aiming::{HALF, MULTISHOT, PER_DEGREE, PLACE, TURN};
-use crate::files::Profile;
-use crate::format::{TagValue, Value};
-use contracts::model::aiming::{Aiming, Pattern, Sights, Turn};
+use crate::file::files::Profile;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use crate::weapon::aiming::HALF;
+use crate::weapon::aiming::MULTISHOT;
+use crate::weapon::aiming::PER_DEGREE;
+use crate::weapon::aiming::PLACE;
+use crate::weapon::aiming::TURN;
+use contracts::model::aiming::Aiming;
+use contracts::model::aiming::Pattern;
+use contracts::model::aiming::Sights;
+use contracts::model::aiming::Turn;
 
 /// Reads where the shots of a weapon go. Each point has this number of bullets if every one has its
 /// own place.
-pub(super) fn read(profile: &Profile, bullets: f64) -> Aiming {
+pub(crate) fn read(profile: &Profile, bullets: f64) -> Aiming {
     let kind = profile.text("RecoilType").to_ascii_uppercase();
     let points = points(profile);
     let is_on = profile.flag("EnableRecoil?");

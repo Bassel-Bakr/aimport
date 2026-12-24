@@ -1,37 +1,54 @@
 //! Aimbeast, its `.scen` scenarios, and the bots, characters, weapons, movement
 //! profiles and maps that they need.
 
+pub(crate) mod body;
+pub(crate) mod common;
+pub(crate) mod crouch;
+pub(crate) mod dash;
+pub(crate) mod distance;
+pub(crate) mod editing;
+pub(crate) mod file;
+pub(crate) mod flight;
+pub(crate) mod jump;
+pub(crate) mod map;
+pub(crate) mod movement;
+pub(crate) mod path;
+pub(crate) mod play;
+pub(crate) mod reaction;
+pub(crate) mod read;
+#[cfg(test)]
+pub(crate) mod recorded;
+pub(crate) mod spawn;
+pub(crate) mod wall;
+pub(crate) mod weapon;
+pub(crate) mod write;
+pub(crate) mod zone;
+
 use std::error::Error;
 
-use contracts::draft::{Draft, Order};
+use crate::file::format::Container;
+use crate::file::format::FString;
+use crate::file::format::SaveObject;
+use crate::file::format::StructArray;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use crate::file::schema::CLASSES;
+use crate::file::schema::Class;
+use crate::file::schema::SCENARIO;
+use contracts::Effort;
+use contracts::NewScenario;
+use contracts::draft::Draft;
+use contracts::draft::Order;
 use contracts::model::Scenario;
-use contracts::problem::{Location, Problem};
+use contracts::problem::Location;
+use contracts::problem::Problem;
 use contracts::report::Report;
 use contracts::scene::Show;
-use contracts::trainer::{FindFile, Playing, Search, Trainer};
-use contracts::{Effort, NewScenario};
-use format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
-use schema::{CLASSES, Class, SCENARIO};
-
-mod bots;
-mod characters;
-mod drag;
-mod editing;
-mod files;
-pub mod format;
-mod hops;
-mod map;
-mod movement;
-mod parts;
-mod presets;
-mod read;
-#[cfg(test)]
-mod recorded;
-pub mod schema;
-mod slopes;
-mod systems;
-mod tracks;
-mod write;
+use contracts::trainer::FindFile;
+use contracts::trainer::Playing;
+use contracts::trainer::Search;
+use contracts::trainer::Trainer;
 
 /// Seconds in an hour, which Aimbeast does not count in a time limit.
 const HOUR: f64 = 3600.0;
@@ -154,7 +171,11 @@ impl Trainer for Aimbeast {
         name: &str,
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
-        Ok(read::read(&parse(file, &SCENARIO)?, name, find_file)?)
+        Ok(crate::read::read(
+            &parse(file, &SCENARIO)?,
+            name,
+            find_file,
+        )?)
     }
 
     /// Plays a scenario in which bots turn around at walls that are close to them.
@@ -167,7 +188,7 @@ impl Trainer for Aimbeast {
     ) -> Playing<'a> {
         Box::pin(async move {
             let (scenario, _) = self.read(file, name, find_file)?;
-            Ok(movement::play(&scenario, find_file, show).await)
+            Ok(crate::write::movement::play(&scenario, find_file, show).await)
         })
     }
 
@@ -179,12 +200,12 @@ impl Trainer for Aimbeast {
         find_file: FindFile,
         order: Order,
     ) -> Result<Draft, Box<dyn Error>> {
-        editing::edit(parse(file, &SCENARIO)?, name, find_file, order)
+        crate::editing::edit(parse(file, &SCENARIO)?, name, find_file, order)
     }
 
     /// Returns the searches for settings of jetpacks.
     fn searches(&self, scenario: &Scenario, effort: Effort) -> Vec<Search> {
-        bots::searches(scenario, effort)
+        crate::write::bots::searches(scenario, effort)
     }
 
     /// Writes a file with all settings, and files for the player, the weapon and
@@ -195,7 +216,7 @@ impl Trainer for Aimbeast {
         effort: Effort,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
-        write::write(scenario, effort, report)
+        crate::write::write(scenario, effort, report)
     }
 }
 

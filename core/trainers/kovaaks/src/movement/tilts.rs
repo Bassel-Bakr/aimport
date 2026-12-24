@@ -5,6 +5,10 @@
 mod tests;
 
 use crate::read::profiles::Profiles;
+use contracts::model::BotKind;
+use contracts::model::Order;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
 use contracts::model::map::Area;
 use contracts::model::map::SpawnGroup;
 use contracts::model::profiles::Bot;
@@ -14,10 +18,6 @@ use contracts::model::profiles::Half;
 use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Start;
 use contracts::model::profiles::Swing;
-use contracts::model::BotKind;
-use contracts::model::Order;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
 use geometry::space::Point;
 use geometry::space::Rotation;
 
@@ -416,4 +416,3 @@ fn other(half: Half) -> Half {
         Half::Back => Half::There,
     }
 }
-

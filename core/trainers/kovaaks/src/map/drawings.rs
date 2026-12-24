@@ -235,4 +235,3 @@ fn triangle_solid(
     };
     Part::convex(&prism.collect::<Vec<_>>()).place(&place, surface)
 }
-

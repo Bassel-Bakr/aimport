@@ -8,20 +8,31 @@
 //! The player is as big as every other one in Aimbeast. So a zone that only the player gets into moves
 //! until the new body touches it at the same moment as the old one.
 
-use super::blocks::{Block, Kind};
-use super::spawns::HALF_PLAYER;
-use super::{PADS, PORTALS, field, structs, transform};
-use crate::characters::PLAYER_RADIUS;
-use crate::format::{Tag, TagValue};
-use crate::parts::NamedValue;
-use crate::tracks::TrackPad;
-use contracts::model::map::{Effect, Map, Passage, Zone, reach};
+use crate::body::write::PLAYER_RADIUS;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::parts::NamedValue;
+use crate::map::blocks::Block;
+use crate::map::blocks::Kind;
+use crate::map::write::PADS;
+use crate::map::write::PORTALS;
+use crate::map::write::field;
+use crate::map::write::structs;
+use crate::map::write::transform;
+use crate::path::write::TrackPad;
+use crate::spawn::write::HALF_PLAYER;
+use contracts::model::map::Effect;
+use contracts::model::map::Map;
+use contracts::model::map::Passage;
+use contracts::model::map::Zone;
+use contracts::model::map::reach;
 use contracts::model::profiles::Character;
 use geometry::space::Point;
-use simulation::zones::{Fate, Thrown};
+use simulation::zones::Fate;
+use simulation::zones::Thrown;
 
 /// The box of a launch pad that characters touch.
-pub(super) const PAD: Kind = Kind::new("LaunchPad", [-48.0, -48.0, 3.4], [48.0, 48.0, 16.6]);
+pub(crate) const PAD: Kind = Kind::new("LaunchPad", [-48.0, -48.0, 3.4], [48.0, 48.0, 16.6]);
 
 /// Size of the box of a launch pad at scale 1.
 const PAD_SIZE: Point = Point::new(96.0, 96.0, 13.2);
@@ -30,14 +41,14 @@ const PAD_SIZE: Point = Point::new(96.0, 96.0, 13.2);
 const PAD_MIDDLE: f64 = 10.0;
 
 /// The box of a teleporter that characters touch.
-pub(super) const PORTAL: Kind = Kind::new("Teleporter", [-7.5, -50.0, 0.0], [7.5, 50.0, 200.0]);
+pub(crate) const PORTAL: Kind = Kind::new("Teleporter", [-7.5, -50.0, 0.0], [7.5, 50.0, 200.0]);
 
 /// A box that kills the player.
 const DEADLY: Kind = Kind::corner("Kill_Block", 100.0);
 
 /// Fields of a launch pad: its place, whether everybody sees it, its lowest and highest speed, the ends of
 /// two random angles, and the roll, pitch and yaw that turn its direction.
-pub(super) const PAD_FIELDS: [&str; 11] = [
+pub(crate) const PAD_FIELDS: [&str; 11] = [
     "Transform_2_838FEC674885AD481EF67B97882E9264",
     "ShowinGame?_5_1E1F38194B7E264B843CEBAFC53C12F6",
     "MinHeight_8_57EF6FCC471720C46A6AD5966C553CBC",
@@ -54,7 +65,7 @@ pub(super) const PAD_FIELDS: [&str; 11] = [
 /// Fields of a teleporter: its place, whether everybody sees it, whether it stops whoever gets out, whether
 /// it takes a random way out, whether whoever gets out looks ahead, its number, the numbers of the
 /// ways out, and how often it takes each of them.
-pub(super) const PORTAL_FIELDS: [&str; 8] = [
+pub(crate) const PORTAL_FIELDS: [&str; 8] = [
     "Transform_41_EA3AD2F14D8AFBF66B3664B69AAE6BF8",
     "ShowInGame_22_AC115820445E2329647E11A272F8D8CF",
     "ResetVelocity_24_A44393394D41DB6073DB688997FDDA24",
@@ -69,10 +80,10 @@ pub(super) const PORTAL_FIELDS: [&str; 8] = [
 const OUT_SCALE: f64 = 0.01;
 
 /// Where the arrow of a teleporter is, seen from its place. It moves with the size of the teleporter.
-pub(super) const SOCKET: Point = Point::new(10.0, 0.0, 100.0);
+pub(crate) const SOCKET: Point = Point::new(10.0, 0.0, 100.0);
 
 /// Where the middle of a character gets out of a teleporter, seen from its arrow.
-pub(super) const EXIT: Point = Point::new(40.0, 0.0, -30.0);
+pub(crate) const EXIT: Point = Point::new(40.0, 0.0, -30.0);
 
 /// Longest delay in seconds of a teleporter that nobody notices.
 const SHORT: f64 = 0.1;
@@ -111,7 +122,7 @@ const SHARED: &str =
 const FOR_BOTS: &str = "bots and the player share zones, which fit the bodies of the bots";
 
 /// The player of the source with what zones do to it.
-pub(super) struct Visitor<'a> {
+pub(crate) struct Visitor<'a> {
     /// The character of the source.
     pub character: &'a Character,
     /// What happens to it if nobody touches a key.
@@ -146,7 +157,7 @@ struct Pad {
 
 /// What a new map has for the zones of the source.
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Things {
+pub(crate) struct Things {
     /// Blocks that kill the player.
     pub deadly: Vec<Block>,
     /// The launch pads.
@@ -156,7 +167,7 @@ pub(super) struct Things {
 }
 
 /// Builds everything for the bots and the player that get into the zones of a map.
-pub(super) fn build(
+pub(crate) fn build(
     map: &Map,
     bots: &[(&Character, &Fate)],
     player: Option<&Visitor>,

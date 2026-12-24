@@ -16,17 +16,31 @@
 //!
 //! If the jumps also stand for pushes up, [`boosts`] says when they come.
 
-use super::events::NewEvent;
-use super::read::{Event, take, uses};
-use super::{GRAVITY, SHORTEST_JUMP, boosts};
-use crate::drag::Steering;
-use crate::files::{Losses, Profile};
-use crate::format::Value;
-use crate::parts::{NamedValue, number, text};
+use crate::file::files::Losses;
+use crate::file::files::Profile;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::file::parts::text;
+use crate::flight::write as boosts;
+use crate::movement::drag::Steering;
+use crate::reaction::events::NewEvent;
+use crate::read::movement::Event;
+use crate::read::movement::take;
+use crate::read::movement::uses;
+use crate::write::movement::GRAVITY;
+use crate::write::movement::SHORTEST_JUMP;
 use contracts::model::Sourced;
-use contracts::model::profiles::{
-    AirJumps, Bot, Held, Jetpack, Jumps, Movement, Pattern, Range, Stay, stay,
-};
+use contracts::model::profiles::AirJumps;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Held;
+use contracts::model::profiles::Jetpack;
+use contracts::model::profiles::Jumps;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Stay;
+use contracts::model::profiles::stay;
 
 /// Number of jumps in the air from which on a bot never runs out of them. No known file has
 /// a number between 10 and 1000.
@@ -125,7 +139,7 @@ const ONLY_JETPACK: &str = "it only uses its jetpack and does not also jump by i
 
 /// What lets a bot jump in the game.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) enum Way {
+pub(crate) enum Way {
     /// Its movement profile does, as often as there are jumps until it lands.
     Tries,
     /// A jetpack without force does, and all jumps have this speed.
@@ -149,7 +163,7 @@ impl Way {
 /// Returns the records of a bot that jumps with any of its movement profiles, and adds the events
 /// that it needs for that. The jumps are those of its most common one, if that has some. Its control in
 /// the air is stronger by a factor.
-pub(super) fn bot_records(
+pub(crate) fn bot_records(
     jumps: Option<Jumps>,
     bot: &Bot,
     strength: f64,
@@ -235,7 +249,7 @@ fn first_chance(held: Held) -> f64 {
 }
 
 /// Returns the records of a movement profile of a bot for its jumps.
-pub(super) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
+pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
     let tries = tries(pattern, bot).filter(|_| Way::new(movement) == Way::Tries);
     let Some([timer, chance]) = tries else {
@@ -263,7 +277,7 @@ fn must_release(movement: &Movement) -> bool {
 /// Returns how much of its time a bot that falls is in the air with a movement profile. Without
 /// a jetpack, a try to jump only counts after it has landed. Jumps in the air would make that
 /// time a bit longer.
-pub(super) fn time_in_air(pattern: &Pattern, bot: &Bot) -> f64 {
+pub(crate) fn time_in_air(pattern: &Pattern, bot: &Bot) -> f64 {
     let movement = &bot.character.movement;
     let Some([timer, chance]) = tries(pattern, bot) else {
         return 0.0;
@@ -283,7 +297,7 @@ fn flight_time(movement: &Movement) -> f64 {
 
 /// Says whether a bot jumps less often with a movement profile than in the model, because it lands long
 /// before its next try. If it already lands before the first one, the time between them is right.
-pub(super) fn loss(pattern: &Pattern, bot: &Bot) -> Option<&'static str> {
+pub(crate) fn loss(pattern: &Pattern, bot: &Bot) -> Option<&'static str> {
     let movement = &bot.character.movement;
     let [timer, _] = tries(pattern, bot).filter(|_| Way::new(movement) == Way::Tries)?;
     let flight = flight_time(movement) / timer;
@@ -416,7 +430,7 @@ fn key_records(speed: f64, jumps: Jumps, air_control: f64) -> Vec<NamedValue> {
 
 /// How a movement profile lets a bot try to jump.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Tries {
+pub(crate) struct Tries {
     /// Time between two tries.
     timer: f64,
     /// Chance of each.
@@ -584,7 +598,7 @@ fn damped(jumps: Jumps, last: Option<Jumps>) -> Jumps {
 /// Reads when a bot holds its jump key with each movement profile, and adds to its movement
 /// how it jumps. The events that belong to that are taken out of the list. The movement profiles
 /// come with the time of those without an own one, and whether they follow each other in their order.
-pub(super) fn read(
+pub(crate) fn read(
     tries: &[Option<Tries>],
     patterns: (&[Sourced<Pattern>], Range, bool),
     events: &mut Vec<Event>,
@@ -655,7 +669,7 @@ fn read_start(
 /// Reads a jetpack that only stands for the jump key of a bot, adds to its movement how it
 /// jumps, and returns when it holds the key. The event for its first decision is taken out of
 /// the list. Such a bot may also jump by itself close to the ground, which is lost.
-pub(super) fn read_key(
+pub(crate) fn read_key(
     bot: &Profile,
     tries: &[Option<Tries>],
     events: &mut Vec<Event>,

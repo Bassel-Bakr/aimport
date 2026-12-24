@@ -5,19 +5,46 @@
 //! (docs/aimbeast-scen-format.md, section 7). Records that no rule sets have a
 //! value that real files use or that turns the feature off.
 
+pub(crate) mod bots;
+pub(crate) mod movement;
+
 use std::error::Error;
 
-use super::bots::{self, NewBots};
-use super::format::{FString, StructArray, Tag, TagValue, Value};
-use super::map::{self, MARKER, NewMap};
-use super::parts::{NamedValue, Parts, encode, number, scenario_text, text};
-use super::schema::SCENARIO;
-use super::systems::System;
-use super::{HOUR, NO_DEBT, NO_HOURS, WHOLE_POINTS, WHOLE_SECONDS, characters, hops, tracks};
-use contracts::model::profiles::{Bot, Range};
-use contracts::model::{Multipliers, Points, Scenario as Model, Sourced};
-use contracts::report::{NO_POINTS, Report};
-use contracts::{Effort, NewScenario};
+use crate::HOUR;
+use crate::NO_DEBT;
+use crate::NO_HOURS;
+use crate::WHOLE_POINTS;
+use crate::WHOLE_SECONDS;
+use crate::body::write as characters;
+use crate::common::systems::System;
+use crate::file::format::FString;
+use crate::file::format::StructArray;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::Parts;
+use crate::file::parts::encode;
+use crate::file::parts::number;
+use crate::file::parts::scenario_text;
+use crate::file::parts::text;
+use crate::file::schema::SCENARIO;
+use crate::map::write as map;
+use crate::map::write::MARKER;
+use crate::map::write::NewMap;
+use crate::path::hops;
+use crate::path::write as tracks;
+use crate::write::bots::NewBots;
+use contracts::Effort;
+use contracts::NewScenario;
+use contracts::model::Multipliers;
+use contracts::model::Points;
+use contracts::model::Scenario as Model;
+use contracts::model::Sourced;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Range;
+use contracts::report::NO_POINTS;
+use contracts::report::Report;
 
 /// Factors that can make points whole, smallest first.
 const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
@@ -59,7 +86,7 @@ const EFFECT_GUID: [u8; 16] = 0x0afd_4a4e_913b_0c4a_a494_5a3b_d8a4_3a8b_u128.to_
 
 /// Writes a scenario with the files that it needs, and reports what each value
 /// became.
-pub(super) fn write(
+pub(crate) fn write(
     model: &Model,
     effort: Effort,
     report: &mut Report,
@@ -254,7 +281,7 @@ fn spawn_records(bots: &NewBots, map: &NewMap) -> Vec<NamedValue> {
     } else {
         BLOCKED
     };
-    let [system, waits] = bots::waves::records(bots.together);
+    let [system, waits] = crate::spawn::waves::records(bots.together);
     vec![
         system,
         ("CustomSpawnDelay?", Value::Bool(bots.delay.is_some())),
@@ -628,7 +655,7 @@ fn blast(model: &Model, bot: &Bot) -> f64 {
 }
 
 /// Returns the points that a new bot takes away when it dies by itself. Nothing does in a race.
-pub(super) fn penalty(model: &Model, bot: &Bot) -> f64 {
+pub(crate) fn penalty(model: &Model, bot: &Bot) -> f64 {
     let events = event_points(model);
     let factor = chosen_factor(&events, System::new(model)).0;
     if is_race(model) {

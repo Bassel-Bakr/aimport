@@ -4,24 +4,39 @@
 //! the bot with its pushes and one with a jetpack of the game, and searches for the settings with
 //! which they move most alike (docs/porting-followup.md, C-010).
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeMap;
 use std::mem;
 use std::ops::Range;
 
-use crate::format::Value;
-use crate::movement::{GRAVITY, Rhythm};
-use crate::parts::{NamedValue, number};
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::write::movement::GRAVITY;
+use crate::write::movement::Rhythm;
 use contracts::Effort;
 use contracts::trainer::Search;
-use physics::heights::body::{Body, Drive};
+use physics::heights::FASTEST_FALL;
+use physics::heights::LENGTH;
+use physics::heights::SOON;
+use physics::heights::body::Body;
+use physics::heights::body::Drive;
 use physics::heights::dice::Dice;
-use physics::heights::look::{Counts, Look, Scales};
+use physics::heights::look::Counts;
+use physics::heights::look::Look;
+use physics::heights::look::Scales;
 use physics::heights::memory::Memory;
-use physics::heights::pushed::{Lift, Pushed, ends};
-use physics::heights::search::{Genes, Size, search};
-use physics::heights::{FASTEST_FALL, LENGTH, SOON};
+use physics::heights::pushed::Lift;
+use physics::heights::pushed::Pushed;
+use physics::heights::pushed::ends;
+use physics::heights::search::Genes;
+use physics::heights::search::Size;
+use physics::heights::search::search;
 use support::parallel::in_parallel;
-use support::tables::{self, Table};
+use support::tables as tables;
+use support::tables::Table;
 
 /// Number of runs that show how the bot moves with its pushes.
 const SOURCE_RUNS: usize = 2000;
@@ -63,7 +78,7 @@ const SCALES: [f64; 2] = [4.0, 5.0];
 const ENDLESS: f64 = 1.45;
 
 /// Top speed of a jetpack without a limit.
-pub(super) const NO_LIMIT: f64 = 100_000.0;
+pub(crate) const NO_LIMIT: f64 = 100_000.0;
 
 /// The gene of the braking is that much higher than the braking, so that the lowest ones mean none.
 const NO_BRAKING: f64 = 0.5;
@@ -101,7 +116,7 @@ const LIMITS: [[f64; 2]; GENES] = [
 
 /// A jump at each start of a jetpack that has no force.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Jump {
+pub(crate) struct Jump {
     /// Its speed.
     pub speed: f64,
     /// Distance to the ceiling below which the bot does not jump.
@@ -110,7 +125,7 @@ pub(super) struct Jump {
 
 /// Settings of a jetpack of the game, and of the fall of its bot.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Settings {
+pub(crate) struct Settings {
     /// Distance to the floor at which it starts at once.
     pub floor: f64,
     /// Distance to the ceiling at which it stops.
@@ -349,7 +364,7 @@ impl Plan {
 /// The best known genes for some targets, in the order of [`Target::genes`]. Similar targets need
 /// similar ones, so each search begins with them.
 static SOLVED: Table<BTreeMap<&'static str, Genes<GENES>>> =
-    Table::new(|| tables::read(include_str!("solved.json")));
+    Table::new(|| tables::read(include_str!("../bots/solved.json")));
 
 /// What the searches have found so far.
 static FOUND: Memory<Option<Settings>> = Memory::new();
@@ -593,7 +608,7 @@ fn starts(formula: Genes<GENES>, limits: &[[f64; 2]; GENES]) -> Vec<Genes<GENES>
 
 /// Settings with which a bot moves more like with its pushes than with those of the formula. They have
 /// to be searched for, but only once for all bots that move in the same way.
-pub(super) struct Wanted {
+pub(crate) struct Wanted {
     /// The bot.
     target: Target,
     /// How to search.
@@ -633,6 +648,3 @@ impl Wanted {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

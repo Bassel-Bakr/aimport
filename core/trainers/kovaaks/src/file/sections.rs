@@ -3,9 +3,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::write::clean;
 use crate::file::format::Line;
 use crate::file::format::Section;
+use crate::write::clean;
 use support::tables;
 
 /// A setting and its value.
@@ -137,4 +137,3 @@ fn profile_name(name: &str) -> String {
         name.to_owned()
     }
 }
-

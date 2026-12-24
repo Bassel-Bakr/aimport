@@ -3,9 +3,12 @@
 //! sections 6 to 9). Some properties are in the class, but not in any known
 //! file.
 
+#[cfg(test)]
+mod tests;
+
 /// Type of a property's value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Kind {
+pub(crate) enum Kind {
     /// True or false.
     Bool,
     /// Whole number.
@@ -39,7 +42,7 @@ pub struct Class {
 
 impl Class {
     /// Returns the type of a property, if the class has it.
-    pub(super) fn kind(&self, name: &str) -> Option<Kind> {
+    pub(crate) fn kind(&self, name: &str) -> Option<Kind> {
         let mut groups = self.properties.iter();
         groups
             .find(|(_, names)| names.contains(&name))
@@ -780,6 +783,3 @@ pub static MAP: Class = Class {
         ),
     ],
 };
-
-#[cfg(test)]
-mod tests;

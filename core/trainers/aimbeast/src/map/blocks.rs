@@ -5,14 +5,23 @@
 //! thin boxes. Visible shapes without a block of their own are tiled with
 //! triangular ones, which is exact.
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeMap;
 use std::f64::consts::SQRT_2;
 use std::sync::LazyLock;
 
-use super::meshes::parts;
+use crate::map::meshes::parts;
 use geometry::mesh::Placement;
-use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Face, Point, Rotation, bounds, hull};
+use geometry::solid::Shape;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Face;
+use geometry::space::Point;
+use geometry::space::Rotation;
+use geometry::space::bounds;
+use geometry::space::hull;
 
 /// Thickness in centimetres of the sides of a shell.
 const PLATE: f64 = 2.0;
@@ -35,11 +44,11 @@ const STRIPS: [f64; 2] = [3.0, 40.0];
 const TIP: [f64; 7] = [0.32, 0.16, 0.08, 0.04, 0.02, 0.01, 0.005];
 
 /// Share of the width that is empty in the game's round wall.
-pub(super) const HOLE: f64 = 0.75;
+pub(crate) const HOLE: f64 = 0.75;
 
 /// A kind of blocks, with the box around its mesh in centimetres.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Kind {
+pub(crate) struct Kind {
     /// Name in the game.
     pub name: &'static str,
     /// Corner with the lowest distances.
@@ -121,7 +130,7 @@ impl Kind {
 const CUBE: Kind = Kind::corner("SM_Cube_1x1", 100.0);
 
 /// A box that nobody sees, and that shots pass.
-pub(super) const INVISIBLE: Kind = Kind::corner("Invisible_Block", 100.0);
+pub(crate) const INVISIBLE: Kind = Kind::corner("Invisible_Block", 100.0);
 
 /// Half a box, which is cut upright between two corners. The right angle is at
 /// the origin.
@@ -176,7 +185,7 @@ fn corners(kind: &str) -> Vec<Point> {
 
 /// A block in a map.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Block {
+pub(crate) struct Block {
     /// Name of its kind.
     pub kind: &'static str,
     /// Where its origin is.
@@ -197,7 +206,7 @@ impl Block {
 }
 
 /// Builds a solid. What nobody sees gets invisible blocks.
-pub(super) fn build(solid: &Solid) -> Vec<Block> {
+pub(crate) fn build(solid: &Solid) -> Vec<Block> {
     if solid.surface != Surface::Wall {
         return build_invisible(solid);
     }
@@ -237,7 +246,7 @@ fn build_invisible(solid: &Solid) -> Vec<Block> {
 
 /// Returns what is left of an invisible block around a hole: at most a box on each side. The hole
 /// in a turned block is as large as the box around it along the sides of the block.
-pub(super) fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
+pub(crate) fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
     let solid = INVISIBLE.solid(block);
     let back = solid.rotation.inverse();
     let corners = hole.bodies().concat().into_iter();
@@ -268,7 +277,7 @@ pub(super) fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
 
 /// Fills the tip of an invisible cone, where its sides leave a hole, with boxes from its base up to
 /// its sides. Other solids have none.
-pub(super) fn tip(solid: &Solid) -> impl Iterator<Item = Block> {
+pub(crate) fn tip(solid: &Solid) -> impl Iterator<Item = Block> {
     let widths = TIP.into_iter().filter(|width| {
         let is_hollow = matches!(solid.surface, Surface::Glass | Surface::CharacterClip);
         is_hollow && solid.shape == Shape::Cone && width * solid.size.x.min(solid.size.y) > TINY
@@ -547,6 +556,3 @@ fn chord(outline: &[[f64; 2]], y: f64) -> (f64, f64) {
     let nothing = (f64::INFINITY, f64::NEG_INFINITY);
     crossings.fold(nothing, |(low, high), x| (low.min(x), high.max(x)))
 }
-
-#[cfg(test)]
-mod tests;

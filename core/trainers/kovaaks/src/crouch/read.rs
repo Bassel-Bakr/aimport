@@ -127,4 +127,3 @@ fn height(body: &Settings, hitbox: &Hitbox) -> f64 {
         1.0
     }
 }
-

@@ -130,4 +130,3 @@ fn order(changes: &[usize], count: usize) -> Option<Vec<usize>> {
     let mut pairs = changes[start..].iter().zip(expected);
     (has_all && pairs.all(|(change, next)| change == next)).then_some(round)
 }
-

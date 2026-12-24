@@ -2,23 +2,35 @@
 
 use std::collections::BTreeMap;
 
-use super::blocked::{self, MOVED, NOWHERE};
-use super::meshes::{is_simplified, parts};
-use super::spawns::{HALF_PLAYER, Room};
-use crate::files::{Files, Profile};
-use crate::format::{FString, Tag, TagValue, Value};
-use crate::schema::MAP;
+use crate::file::files::Files;
+use crate::file::files::Profile;
+use crate::file::format::FString;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use crate::file::schema::MAP;
+use crate::map::blocked;
+use crate::map::blocked::MOVED;
+use crate::map::blocked::NOWHERE;
+use crate::map::meshes::is_simplified;
+use crate::map::meshes::parts;
+use crate::spawn::write::HALF_PLAYER;
+use crate::spawn::write::Room;
 use contracts::model::Sourced;
-use contracts::model::map::{Area, Map, Spawn, SpawnGroup, Zone};
+use contracts::model::map::Area;
+use contracts::model::map::Map;
+use contracts::model::map::Spawn;
+use contracts::model::map::SpawnGroup;
+use contracts::model::map::Zone;
 use contracts::model::profiles::Range;
 use contracts::report::Report;
 use geometry::mesh::Placement;
-use geometry::solid::{Solid, Surface};
-use geometry::space::{Point, Rotation};
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::Rotation;
 use physics::obstacles::Obstacles;
 use support::settings::shorten;
-
-mod zones;
 
 /// Most places that the bots may have together.
 const MOST_PLACES: usize = 100_000;
@@ -97,7 +109,7 @@ pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
         }
     }
     caveats.dedup();
-    let (zones, differences) = zones::read(&profile);
+    let (zones, differences) = crate::zone::read::read(&profile);
     caveats.extend(differences);
     for (objects, reason) in LEFT_OUT {
         if let Some(Value::Structs(found)) = profile.value(objects)
@@ -154,14 +166,14 @@ fn blocks<'a>(
 }
 
 /// Returns the name of a kind from the path of its class.
-pub(super) fn kind(class: &FString) -> String {
+pub(crate) fn kind(class: &FString) -> String {
     let class = class.to_string();
     let name = class.rsplit('/').next().unwrap_or_default();
     name.split('.').next().unwrap_or_default().to_owned()
 }
 
 /// Returns the value of a tag with a name.
-pub(super) fn find_tag<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
+pub(crate) fn find_tag<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
     let mut tags = tags.iter();
     let tag = tags.find(|tag| tag.name.to_string() == name);
     tag.map(|tag| &tag.value)
@@ -169,7 +181,7 @@ pub(super) fn find_tag<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> 
 
 /// Reads a transform. Numbers that are missing or not usable are those of a
 /// block that is not moved, turned or stretched.
-pub(super) fn placement(transform: &[Tag]) -> Placement {
+pub(crate) fn placement(transform: &[Tag]) -> Placement {
     let vector = |name: &str, default: f64| {
         let axes = match find_tag(transform, name) {
             Some(TagValue::Vector(axes)) if axes.iter().all(|axis| axis.is_finite()) => {
@@ -346,7 +358,7 @@ fn area(
 
 /// Returns the height of the ground below a spawn point. Without any, the game
 /// uses the point itself.
-pub(super) fn ground(point: Point, obstacles: &Obstacles) -> f64 {
+pub(crate) fn ground(point: Point, obstacles: &Obstacles) -> f64 {
     let column = obstacles.column(point.x, point.y);
     let below = column.iter().rev().find(|solid| solid.min <= point.z);
     let ground = below.map(|solid| solid.max.min(point.z));

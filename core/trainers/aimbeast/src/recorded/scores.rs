@@ -1,9 +1,9 @@
 //! Compares points and scores.
 
-use super::Records;
 use super::*;
 use crate::Aimbeast;
-use crate::schema::SCENARIO;
+use crate::file::schema::SCENARIO;
+use crate::recorded::Records;
 use contracts::Effort;
 use contracts::model::Multipliers;
 use contracts::trainer::Trainer;

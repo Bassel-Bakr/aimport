@@ -4,11 +4,11 @@
 
 use crate::dash::abilities::Timing;
 use crate::dash::abilities::Tries;
-use crate::write::format_number;
 use crate::file::sections::Sections;
 use crate::file::sections::show;
 use crate::file::templates::DASH;
 use crate::read::profiles::SHORTEST_TRY;
+use crate::write::format_number;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Freeze;
 use contracts::report::Report;

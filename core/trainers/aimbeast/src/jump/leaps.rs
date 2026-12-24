@@ -4,11 +4,20 @@
 //! again. A leap is a normal jump at first. [`DELAY`] later, it sets the whole speed of the bot. With
 //! an interval of 0, the bot only leaps once, right after it appears.
 
-use super::blinks::{Ways, way_records};
-use crate::format::Value;
-use crate::movement::GRAVITY;
-use crate::parts::{NamedValue, number};
-use contracts::model::profiles::{Along, Boost, Bot, Character, Heading, Movement, Pattern, Range};
+use crate::dash::write::Ways;
+use crate::dash::write::way_records;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::write::movement::GRAVITY;
+use contracts::model::profiles::Along;
+use contracts::model::profiles::Boost;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Heading;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
 
 /// Time in seconds from the jump at the start of a leap until it sets the speed.
 const DELAY: f64 = 0.2;
@@ -42,7 +51,7 @@ const WAYS: Ways = Ways {
 };
 
 /// Returns the records of a bot for a push that also leads along.
-pub(super) fn records(boost: &Boost, along: Along, character: &Character) -> Vec<NamedValue> {
+pub(crate) fn records(boost: &Boost, along: Along, character: &Character) -> Vec<NamedValue> {
     let is_once = leaps_once(boost, character);
     let interval = if is_once {
         Range::default()
@@ -101,7 +110,7 @@ fn speed_up(boost: &Boost, movement: &Movement) -> f64 {
 }
 
 /// Says what a leap cannot do like the push of a bot.
-pub(super) fn losses(
+pub(crate) fn losses(
     boost: &Boost,
     along: Along,
     bot: &Bot,

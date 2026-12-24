@@ -1,17 +1,31 @@
 //! Tests for walls.
 
-use super::{Looking, WHOLE, closest, is_thrown_back};
-use contracts::model::profiles::{Bot, Pattern};
-use contracts::model::{BotKind, Sourced};
-use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Point, Rotation};
+use crate::wall::write::Looking;
+use crate::wall::write::WHOLE;
+use crate::wall::write::closest;
+use crate::wall::write::is_thrown_back;
+use contracts::model::BotKind;
+use contracts::model::Sourced;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Pattern;
+use geometry::solid::Shape;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::Rotation;
 use physics::distances::FRAME;
 use physics::heights::pushed::samples::sphere;
 use physics::obstacles::Obstacles;
-use physics::walls::{Rule, Side};
-use simulation::samples::{map, runner};
-use simulation::zones::actor::{Actor, Height, Manner, Role};
-use support::recorded::{Finding, Table};
+use physics::walls::Rule;
+use physics::walls::Side;
+use simulation::samples::map;
+use simulation::samples::runner;
+use simulation::zones::actor::Actor;
+use simulation::zones::actor::Height;
+use simulation::zones::actor::Manner;
+use simulation::zones::actor::Role;
+use support::recorded::Finding;
+use support::recorded::Table;
 
 /// Seconds between two looks in the recorded table.
 const STEP: f64 = 0.01;

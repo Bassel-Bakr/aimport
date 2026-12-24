@@ -5,9 +5,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::write::format_number;
 use crate::file::sections::Sections;
 use crate::file::templates::ROTATION;
+use crate::write::format_number;
 use contracts::model::Bots;
 use contracts::model::Order;
 
@@ -141,4 +141,3 @@ fn greatest_divisor(one: usize, other: usize) -> usize {
         greatest_divisor(other, one % other)
     }
 }
-

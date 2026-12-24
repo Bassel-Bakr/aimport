@@ -6,9 +6,12 @@
 //! the current strafe again and again, and add the points of its range of times each time. So the
 //! points of a strafe grow while it lasts, and are right at the end of each range.
 
-use super::WHOLE_POINTS;
-use super::parts::{NamedValue, number, text};
-use contracts::model::{Scenario as Model, Strafes};
+use crate::WHOLE_POINTS;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::file::parts::text;
+use contracts::model::Scenario as Model;
+use contracts::model::Strafes;
 use contracts::report::Report;
 
 /// Points for each second in which the player moves at full speed, in the distance system.
@@ -46,7 +49,7 @@ const ONE_SYSTEM: &str = "Aimbeast has only one scoring system, which the distan
 
 /// What gives the extra points of a scenario.
 #[derive(Debug, Clone, Copy)]
-pub(super) enum System {
+pub(crate) enum System {
     /// Nothing does.
     Normal,
     /// The distance, which needs this factor for all other points.

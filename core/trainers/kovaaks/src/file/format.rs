@@ -358,4 +358,3 @@ fn check_json(text: &str, first: usize) -> Result<(), Problem> {
             )
         })
 }
-

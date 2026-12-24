@@ -8,9 +8,9 @@ mod tests;
 
 use std::ops::Range;
 
-use crate::map::read::Teams;
-use crate::file::value::Value;
 use crate::file::format::Map;
+use crate::file::value::Value;
+use crate::map::read::Teams;
 use contracts::draft::Item;
 use contracts::draft::Kind;
 use geometry::mesh::Placement;
@@ -18,7 +18,6 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 use support::draft::Body;
 use support::draft::fresh;
-
 
 /// Reason for items that the map does not have.
 const NOTHING: &str = "the map has no such item";
@@ -228,7 +227,10 @@ impl<'a> Pieces<'a> {
     fn push(&mut self, text: String) -> usize {
         let (place, gap) = match self.form {
             Form::Json { .. } => (self.all.len(), crate::map::pieces::objects::GAP),
-            Form::Reflex => (crate::map::pieces::reflex::end(self.all.iter().map(|it| it.text.as_str())), ""),
+            Form::Reflex => (
+                crate::map::pieces::reflex::end(self.all.iter().map(|it| it.text.as_str())),
+                "",
+            ),
         };
         let gap = gap.to_owned();
         self.all.insert(place, Piece { gap, text });
@@ -279,4 +281,3 @@ impl<'a> Pieces<'a> {
         text + self.end
     }
 }
-

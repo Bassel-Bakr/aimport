@@ -6,16 +6,29 @@
 
 use std::collections::BTreeSet;
 
-use super::blocks::{Block, INVISIBLE, build, cut};
-use super::box_solid;
-use crate::characters::{self, PLAYER_RADIUS};
+use crate::body::write as characters;
+use crate::body::write::PLAYER_RADIUS;
+use crate::map::blocks::Block;
+use crate::map::blocks::INVISIBLE;
+use crate::map::blocks::build;
+use crate::map::blocks::cut;
+use crate::map::write::box_solid;
 use contracts::model::BotKind;
-use contracts::model::map::{Area, Effect, Map, Spawn};
-use contracts::model::profiles::{ClearView, Hitbox, Player, Range};
-use geometry::solid::{Solid, Surface};
-use geometry::space::{Point, bounds};
+use contracts::model::map::Area;
+use contracts::model::map::Effect;
+use contracts::model::map::Map;
+use contracts::model::map::Spawn;
+use contracts::model::profiles::ClearView;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::bounds;
 use physics::obstacles::Obstacles;
-use physics::walking::{Body, Walls};
+use physics::walking::Body;
+use physics::walking::Walls;
 use simulation::zones::Fate;
 
 /// Reason for a player who bounces off walls between zones.
@@ -105,7 +118,7 @@ impl Row {
 
 /// Where bots appear.
 #[derive(Debug, Default)]
-pub(super) struct Points {
+pub(crate) struct Points {
     /// The points.
     pub all: Vec<Spawn>,
     /// Number of the bots that use each point.
@@ -199,7 +212,7 @@ impl Room {
 
 /// The space that invisible blocks have to leave free for the player.
 #[derive(Debug, Clone)]
-pub(super) struct Hole {
+pub(crate) struct Hole {
     /// The space.
     space: Solid,
     /// The heights that the body of the source had on its way, if zones throw it about. What is between these
@@ -241,7 +254,7 @@ impl Hole {
 
 /// Where the player starts, and what the map needs for it.
 #[derive(Debug)]
-pub(super) struct Start {
+pub(crate) struct Start {
     /// Where the player appears.
     pub spawn: Spawn,
     /// An invisible block to stand on.
@@ -442,7 +455,7 @@ fn fallen(from: Point, obstacles: &Obstacles) -> Option<f64> {
 }
 
 /// Tells whether the player has enough room at any spawn point, if there are some.
-pub(super) fn is_free(player: Option<&Player>, map: &Map, obstacles: &Obstacles) -> bool {
+pub(crate) fn is_free(player: Option<&Player>, map: &Map, obstacles: &Obstacles) -> bool {
     let mut places = map
         .player_spawns
         .iter()
@@ -454,7 +467,7 @@ pub(super) fn is_free(player: Option<&Player>, map: &Map, obstacles: &Obstacles)
 /// enough room. One who cannot walk gets a hole in invisible blocks if these move the eyes, and a
 /// tunnel if there is no room on the way that zones lead. A player who falls gets an invisible block
 /// to stand on if there is no ground, or if it is too low for the eyes of one who cannot walk.
-pub(super) fn place_player(
+pub(crate) fn place_player(
     player: Option<&Player>,
     map: &Map,
     obstacles: &Obstacles,
@@ -597,7 +610,7 @@ pub(crate) fn half_body(target: &Hitbox) -> f64 {
 
 /// Builds the spawn points of the bots, and returns the number of those that
 /// each kind uses.
-pub(super) fn place_bots(
+pub(crate) fn place_bots(
     map: &Map,
     kinds: &[&BotKind],
     obstacles: &Obstacles,
@@ -784,11 +797,17 @@ fn raise(spawn: &mut Spawn, crowd: &Crowd, obstacles: &Obstacles, reasons: &mut 
 
 /// Tests for the places of the player and the bots.
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::*;
     use contracts::model::Sourced;
-    use contracts::model::map::{SpawnGroup, Zone};
-    use contracts::model::profiles::{Bot, Character, Head, Hitbox, Movement, Shape};
+    use contracts::model::map::SpawnGroup;
+    use contracts::model::map::Zone;
+    use contracts::model::profiles::Bot;
+    use contracts::model::profiles::Character;
+    use contracts::model::profiles::Head;
+    use contracts::model::profiles::Hitbox;
+    use contracts::model::profiles::Movement;
+    use contracts::model::profiles::Shape;
     use geometry::space::Rotation;
 
     /// Builds a character that cannot walk and falls, unless its gravity is 0.

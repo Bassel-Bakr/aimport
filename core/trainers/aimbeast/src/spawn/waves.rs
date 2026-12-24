@@ -4,12 +4,12 @@
 //! The game looks every 0.02 s whether bots are missing. With a threshold of 0, it only adds some if
 //! there are none, and with instant spawns it then adds all of them at once.
 
-use crate::format::Value;
-use crate::parts::NamedValue;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
 use contracts::model::BotKind;
 
 /// The records for bots that appear together, as a report shows them.
-pub(super) const TARGET: &str =
+pub(crate) const TARGET: &str =
     ", SpawningSystem = INSTANT, Enable Spawn Bots Threshold? = true, Spawn Bots Threshold = 0";
 
 /// Longest delay in seconds that nobody notices.
@@ -29,7 +29,7 @@ pub(crate) fn records(together: bool) -> [NamedValue; 2] {
 }
 
 /// Says that some of these bots lose their delay, if somebody notices that.
-pub(super) fn loss(kinds: &[&BotKind]) -> Option<&'static str> {
+pub(crate) fn loss(kinds: &[&BotKind]) -> Option<&'static str> {
     let bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
     let mut delays = bots.map(|bot| bot.value.respawn_delay.max);
     delays.any(|delay| delay > NOTICED).then_some(AT_ONCE)

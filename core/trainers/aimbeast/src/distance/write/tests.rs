@@ -1,13 +1,23 @@
 //! Tests for distances.
 
-use super::pauses;
-use super::{LAST, LAST_RUNS, Plan, Target};
+use crate::distance::write::LAST;
+use crate::distance::write::LAST_RUNS;
+use crate::distance::write::Plan;
+use crate::distance::write::Target;
+use crate::distance::write::pauses;
 use contracts::Effort;
-use contracts::model::profiles::{Range, Swing};
-use physics::distances::crossing::{Crossing, Sweep};
-use physics::distances::{Body, Course, Keeper, Rule, Way};
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Swing;
+use physics::distances::Body;
+use physics::distances::Course;
+use physics::distances::Keeper;
+use physics::distances::Rule;
+use physics::distances::Way;
+use physics::distances::crossing::Crossing;
+use physics::distances::crossing::Sweep;
 use physics::heights::dice::Dice;
-use support::recorded::{Finding, Table};
+use support::recorded::Finding;
+use support::recorded::Table;
 
 /// Seconds between two looks at the distance in the recorded table.
 const STEP: f64 = 0.01;

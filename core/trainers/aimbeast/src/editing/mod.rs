@@ -1,17 +1,39 @@
 //! Changes a copy of a scenario and of the files that it names (docs/builder.md).
 
+pub(crate) mod lists;
+#[cfg(test)]
+mod tests;
+
 use std::error::Error;
 
-use super::format::{Container, FString, SaveObject, Value};
-use super::map::items::Items;
-use super::parse;
-use super::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
-use contracts::draft::{Change, Draft, Group, Order, Sheet};
-use contracts::trainer::{FileName, FindFile};
-use contracts::{NewScenario, Part};
-use support::draft::{Usual, choice, setting, sort, usual};
-
-mod lists;
+use crate::file::format::Container;
+use crate::file::format::FString;
+use crate::file::format::SaveObject;
+use crate::file::format::Value;
+use crate::file::schema::BOT;
+use crate::file::schema::CHARACTER;
+use crate::file::schema::Class;
+use crate::file::schema::MAP;
+use crate::file::schema::MOVEMENT;
+use crate::file::schema::RECORDING;
+use crate::file::schema::SCENARIO;
+use crate::file::schema::WEAPON;
+use crate::map::items::Items;
+use crate::parse;
+use contracts::NewScenario;
+use contracts::Part;
+use contracts::draft::Change;
+use contracts::draft::Draft;
+use contracts::draft::Group;
+use contracts::draft::Order;
+use contracts::draft::Sheet;
+use contracts::trainer::FileName;
+use contracts::trainer::FindFile;
+use support::draft::Usual;
+use support::draft::choice;
+use support::draft::setting;
+use support::draft::sort;
+use support::draft::usual;
 
 /// Names the settings of the scenario itself in a change.
 const TOP: &str = "top";
@@ -207,7 +229,8 @@ impl Stored {
 
     /// Changes a setting.
     fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
-        let cell = lists::find(&mut self.object.records, key).filter(|_| key != VERSION);
+        let cell =
+            crate::editing::lists::find(&mut self.object.records, key).filter(|_| key != VERSION);
         let cell = cell.ok_or_else(|| format!("there is no setting {key}"))?;
         cell.set(value).map_err(|error| format!("{key}: {error}"))
     }
@@ -223,7 +246,7 @@ impl Stored {
             _ => ("other", &[]),
         };
         let fields = self.object.records.iter().filter_map(|record| {
-            let (kind, value) = lists::describe(&record.value)?;
+            let (kind, value) = crate::editing::lists::describe(&record.value)?;
             Some(setting(&record.name.to_string(), value, kind, usual))
         });
         let mut fields: Vec<_> = fields.filter(|field| field.key != VERSION).collect();
@@ -234,7 +257,7 @@ impl Stored {
             name: self.name.clone(),
             is_used: true,
             fields,
-            lists: lists::all(&self.object.records),
+            lists: crate::editing::lists::all(&self.object.records),
         }
     }
 }
@@ -261,7 +284,7 @@ fn load(files: &mut Vec<Stored>, find_file: FindFile) {
 }
 
 /// Changes a scenario.
-pub(super) fn edit(
+pub(crate) fn edit(
     scenario: SaveObject,
     name: &str,
     find_file: FindFile,
@@ -294,14 +317,14 @@ fn apply(files: &mut Vec<Stored>, change: &Change, find_file: FindFile) -> Resul
     match change {
         Change::Set { group, key, value } => file(files, group)?.set(key, value),
         Change::Grow { group, list } => {
-            lists::grow(&mut file(files, group)?.object.records, list)?;
-            if list == lists::BOTS {
+            crate::editing::lists::grow(&mut file(files, group)?.object.records, list)?;
+            if list == crate::editing::lists::BOTS {
                 own_bot(files, find_file);
             }
             Ok(())
         }
         Change::Shrink { group, list, index } => {
-            lists::shrink(&mut file(files, group)?.object.records, list, *index)
+            crate::editing::lists::shrink(&mut file(files, group)?.object.records, list, *index)
         }
         _ => change_map(files, change),
     }
@@ -326,7 +349,7 @@ fn own_bot(files: &mut Vec<Stored>, find_file: FindFile) {
     };
     let object = file.object.clone();
     let name = free_name(files, &old, find_file);
-    if let Some(cell) = lists::last_bot(&mut files[0].object.records) {
+    if let Some(cell) = crate::editing::lists::last_bot(&mut files[0].object.records) {
         *cell = FString::new(&name);
     }
     files.push(Stored {
@@ -443,6 +466,3 @@ fn write(mut files: Vec<Stored>, old: &str, new: &str) -> Result<NewScenario, Bo
         parts: parts.collect(),
     })
 }
-
-#[cfg(test)]
-mod tests;

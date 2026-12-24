@@ -2,12 +2,23 @@
 //!
 //! A setting in a list has the name of the list, its position and its own name, with colons between them.
 
-use super::super::format::{FString, Record, StructArray, Tag, TagValue, Value};
-use contracts::draft::{Entry, Field, List};
-use support::draft::{Usual, check, choice, setting, usual};
+use crate::file::format::FString;
+use crate::file::format::Record;
+use crate::file::format::StructArray;
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use contracts::draft::Entry;
+use contracts::draft::Field;
+use contracts::draft::List;
+use support::draft::Usual;
+use support::draft::check;
+use support::draft::choice;
+use support::draft::setting;
+use support::draft::usual;
 
 /// The list with the bots of a scenario.
-pub(super) const BOTS: &str = "Bots";
+pub(crate) const BOTS: &str = "Bots";
 
 /// The list with their groups of spawn points.
 const GROUPS: &str = "BotsGroups";
@@ -92,7 +103,7 @@ const ACTION_USUAL: &[Usual] = &[
 const POINT_USUAL: &[Usual] = &[usual("0", "To the right", ""), usual("1", "Down", "")];
 
 /// The place of a value in a file, to change it.
-pub(super) enum Cell<'a> {
+pub(crate) enum Cell<'a> {
     /// True or false.
     Switch(&'a mut bool),
     /// A whole number.
@@ -131,7 +142,7 @@ impl Cell<'_> {
 }
 
 /// Says what a setting with this value takes, and writes its value, unless it is a list.
-pub(super) fn describe(value: &Value) -> Option<(&'static str, String)> {
+pub(crate) fn describe(value: &Value) -> Option<(&'static str, String)> {
     Some(match value {
         Value::Bool(value) => ("switch", value.to_string()),
         Value::Int(value) => ("number", value.to_string()),
@@ -173,7 +184,7 @@ fn value_mut<'a>(records: &'a mut [Record], wanted: &str) -> Option<&'a mut Valu
 }
 
 /// Finds a setting to change it, also in a list.
-pub(super) fn find<'a>(records: &'a mut [Record], key: &str) -> Option<Cell<'a>> {
+pub(crate) fn find<'a>(records: &'a mut [Record], key: &str) -> Option<Cell<'a>> {
     let path: Vec<_> = key.split(':').collect();
     let (first, rest) = path.split_first()?;
     let value = value_mut(records, first)?;
@@ -231,7 +242,7 @@ fn field(start: &str, key: &str, (kind, value): (&'static str, String), usual: &
 }
 
 /// Lists all lists of a file.
-pub(super) fn all(records: &[Record]) -> Vec<List> {
+pub(crate) fn all(records: &[Record]) -> Vec<List> {
     let lists = records.iter().filter_map(|record| {
         let key = record.name.to_string();
         match (key.as_str(), &record.value) {
@@ -363,7 +374,7 @@ fn pattern(points: &StructArray) -> List {
 }
 
 /// Returns the name of the last bot of a scenario to change it.
-pub(super) fn last_bot(records: &mut [Record]) -> Option<&mut FString> {
+pub(crate) fn last_bot(records: &mut [Record]) -> Option<&mut FString> {
     match value_mut(records, BOTS)? {
         Value::Strs(names) => names.last_mut(),
         _ => None,
@@ -378,7 +389,7 @@ fn repeat<T: Clone>(list: &mut Vec<T>, count: usize, missing: T) {
 }
 
 /// Puts something like the last entry at the end of a list. The first point of a recoil pattern is at the crosshair.
-pub(super) fn grow(records: &mut [Record], list: &str) -> Result<(), String> {
+pub(crate) fn grow(records: &mut [Record], list: &str) -> Result<(), String> {
     if list == PATTERN {
         let Some(Value::Structs(points)) = value_mut(records, PATTERN) else {
             return Err(FIXED.to_owned());
@@ -406,7 +417,7 @@ pub(super) fn grow(records: &mut [Record], list: &str) -> Result<(), String> {
 }
 
 /// Takes an entry out of a list. The last bot stays.
-pub(super) fn shrink(records: &mut [Record], list: &str, index: usize) -> Result<(), String> {
+pub(crate) fn shrink(records: &mut [Record], list: &str, index: usize) -> Result<(), String> {
     match value_mut(records, list) {
         Some(Value::Structs(points)) if list == PATTERN => {
             return remove(&mut points.elements, index).ok_or_else(|| NOTHING.to_owned());

@@ -2,10 +2,14 @@
 //! meshes in centimetres. Blocks mostly go forward and to the left from their
 //! origin.
 
+#[cfg(test)]
+mod tests;
+
 use std::f64::consts::FRAC_PI_2;
 
-use super::blocks::HOLE;
-use geometry::mesh::{Axis, Part};
+use crate::map::blocks::HOLE;
+use geometry::mesh::Axis;
+use geometry::mesh::Part;
 use geometry::solid::Shape;
 use geometry::space::Point;
 
@@ -28,12 +32,12 @@ const TERRAIN: &str = "SM_Terrain_4x4_";
 const RING: &str = "SM_Torus_2x2";
 
 /// Tells whether the parts of a block are not quite the same as the block.
-pub(super) fn is_simplified(kind: &str) -> bool {
+pub(crate) fn is_simplified(kind: &str) -> bool {
     kind == RING || kind.starts_with(TERRAIN)
 }
 
 /// Returns the parts of a block, or nothing if its shape is not known.
-pub(super) fn parts(kind: &str) -> Option<Vec<Part>> {
+pub(crate) fn parts(kind: &str) -> Option<Vec<Part>> {
     let single = match kind {
         "SM_Cube_1x1" | "Invisible_Block" => cuboid([100.0, 100.0, 100.0]),
         "SM_Platform_4x4" => cuboid([400.0, 400.0, 100.0]),
@@ -164,6 +168,3 @@ fn frame(length: f64, bottom: f64, top: f64) -> Vec<Part> {
         side(inside, ends[1]),
     ]
 }
-
-#[cfg(test)]
-mod tests;

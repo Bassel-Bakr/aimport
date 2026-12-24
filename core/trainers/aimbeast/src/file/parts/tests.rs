@@ -1,8 +1,8 @@
 //! Tests for the names of the files.
 
 use super::*;
-use crate::presets::MOVEMENT_RECORDS;
-use crate::schema::MOVEMENT;
+use crate::file::presets::MOVEMENT_RECORDS;
+use crate::file::schema::MOVEMENT;
 
 /// Names are valid on Windows and keep both names.
 #[test]

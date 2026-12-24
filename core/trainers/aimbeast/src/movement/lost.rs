@@ -1,8 +1,8 @@
 //! Says why an event of a bot is lost (docs/porting-followup.md, C-065 and C-069).
 
-use super::read::Event;
-use super::stops::ON_BLINK;
-use crate::files::Profile;
+use crate::file::files::Profile;
+use crate::movement::stops::ON_BLINK;
+use crate::read::movement::Event;
 
 /// Reason for an event that nothing is known about.
 const UNKNOWN: &str = "this event is not converted yet";
@@ -27,7 +27,7 @@ const EFFECTS: [(&str, &str); 3] = [
 ];
 
 /// Returns the reason why an event of a bot is lost.
-pub(super) fn reason(event: &Event, bot: &Profile) -> &'static str {
+pub(crate) fn reason(event: &Event, bot: &Profile) -> &'static str {
     if event.starts_with(ON_BLINK) && !bot.flag("EnableBlink?") {
         return NO_BLINK;
     }

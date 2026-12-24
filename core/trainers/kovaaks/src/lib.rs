@@ -24,6 +24,12 @@ pub(crate) mod zone;
 
 use std::error::Error;
 
+use crate::file::format::Document;
+use crate::file::format::Line;
+use crate::file::format::Map;
+use crate::file::format::decode_text;
+use contracts::Effort;
+use contracts::NewScenario;
 use contracts::draft::Draft;
 use contracts::draft::Order;
 use contracts::model::Scenario;
@@ -35,17 +41,10 @@ use contracts::scene::Show;
 use contracts::trainer::FindFile;
 use contracts::trainer::Playing;
 use contracts::trainer::Trainer;
-use contracts::Effort;
-use contracts::NewScenario;
-use crate::file::format::Document;
-use crate::file::format::Line;
-use crate::file::format::Map;
-use crate::file::format::decode_text;
 use physics::walls::Turning;
-use simulation::scene::self as scene;
+use simulation::scene as scene;
 use simulation::zones::actor::Height;
 use simulation::zones::actor::Manner;
-
 
 /// Time limit in game seconds from which KovaaKs authors mean "no time limit".
 const INFINITE_TIME: f64 = 100_000.0;
@@ -170,7 +169,9 @@ impl Trainer for Kovaaks {
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
         Ok(NewScenario {
-            content: crate::write::write(scenario, report).to_string().into_bytes(),
+            content: crate::write::write(scenario, report)
+                .to_string()
+                .into_bytes(),
             parts: Vec::new(),
         })
     }
@@ -195,4 +196,3 @@ fn describe_line(line: &Line) -> Option<String> {
         Line::Other(text) => Some(format!("  (no key) {text:?}")),
     }
 }
-

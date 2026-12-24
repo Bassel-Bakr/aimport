@@ -1,17 +1,21 @@
 //! Reads how blinks and changes of direction stop a bot, as stops that come as often by themselves
 //! (docs/porting-followup.md, C-065).
 
-use super::read::Event;
-use crate::bots::blink_pause;
-use crate::files::Profile;
+use crate::file::files::Profile;
+use crate::read::movement::Event;
+use crate::write::bots::blink_pause;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Freeze, Pattern, Range, Swing, weighted_mean};
+use contracts::model::profiles::Freeze;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Swing;
+use contracts::model::profiles::weighted_mean;
 
 /// What starts an event at the end of each blink.
-pub(super) const ON_BLINK: &str = "ON BLINK";
+pub(crate) const ON_BLINK: &str = "ON BLINK";
 
 /// What starts an event at each change between left and right.
-pub(super) const ON_SIDE: &str = "ON DIRECTION CHANGED (L/R)";
+pub(crate) const ON_SIDE: &str = "ON DIRECTION CHANGED (L/R)";
 
 /// What starts an event at each change between ahead and back.
 const ON_AHEAD: &str = "ON DIRECTION CHANGED (F/B)";
@@ -24,11 +28,11 @@ const OTHER_TIMES: &str = "it stops as often as after its blinks and changes of 
                            other moments";
 
 /// The movement profiles of a bot, with the time for which it has one without its own time.
-pub(super) type Moves<'a> = (&'a [Sourced<Pattern>], Range);
+pub(crate) type Moves<'a> = (&'a [Sourced<Pattern>], Range);
 
 /// Takes all events by which blinks or changes of direction stop a bot out of a list, and returns one
 /// stop that comes as often as all of them. Events without a known rate stay in the list.
-pub(super) fn read(
+pub(crate) fn read(
     events: &mut Vec<Event>,
     bot: &Profile,
     moves: Moves,

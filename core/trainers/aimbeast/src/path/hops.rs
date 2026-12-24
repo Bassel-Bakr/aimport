@@ -7,10 +7,15 @@
 //! need more than 5000 points gets longer hops, each a whole number of checks. Back from Aimbeast, a
 //! single bot that hops like that follows a path along its spawn points.
 
-use super::format::Value;
-use super::parts::{NamedValue, number};
+#[cfg(test)]
+mod tests;
+
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
 use contracts::model::Scenario as Model;
-use contracts::model::map::{Area, Path};
+use contracts::model::map::Area;
+use contracts::model::map::Path;
 use contracts::report::Report;
 use geometry::space::Point;
 use support::settings::Settings;
@@ -56,7 +61,7 @@ const ALONE: &str = "Aimbeast can only let a bot hop along a path if it is the o
 
 /// Returns the scenario in which the bot hops along the points of its path instead, if the scenario
 /// has a path that it can follow like that, and reports the path.
-pub(super) fn hop(model: &Model, report: &mut Report) -> Option<Model> {
+pub(crate) fn hop(model: &Model, report: &mut Report) -> Option<Model> {
     let map = &model.geometry.as_ref()?.value;
     let groups = map.spawn_groups.iter().enumerate();
     let mut paths = groups.filter_map(|(index, group)| Some((index, group.path.as_ref()?)));
@@ -102,7 +107,7 @@ fn report_all(model: &Model, report: &mut Report) {
 
 /// Returns the records of a scenario in which a bot hops along its spawn points: they are used in
 /// their order, and no point is ever blocked.
-pub(super) fn records() -> Vec<NamedValue> {
+pub(crate) fn records() -> Vec<NamedValue> {
     vec![
         ("SpawnInOrderID?", Value::Bool(true)),
         ("DisableSpawnOverlapProtection?", Value::Bool(true)),
@@ -122,7 +127,7 @@ fn at(area: Area, position: Point) -> Area {
 
 /// Reads a scenario in which a single bot hops along its spawn points in their order as one that
 /// follows a path along them, or reports that the order is lost.
-pub(super) fn read(settings: &Settings, scenario: &mut Model, report: &mut Report) {
+pub(crate) fn read(settings: &Settings, scenario: &mut Model, report: &mut Report) {
     let key = ["SpawnInOrderID?"];
     if !settings.flag(key[0]) {
         return;
@@ -203,6 +208,3 @@ fn points(path: &Path, hop: f64) -> Vec<Point> {
     }
     found
 }
-
-#[cfg(test)]
-mod tests;

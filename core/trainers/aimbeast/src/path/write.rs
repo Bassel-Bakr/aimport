@@ -5,12 +5,22 @@
 //! way where it lies and with the speed of the path, let the bot follow the path smoothly as one bot
 //! with one spawn. A step by step check makes sure that it stays on the track.
 
-use contracts::model::map::{Area, Path};
-use contracts::model::{Scenario as Model, Sourced};
+#[cfg(test)]
+mod tests;
+
+use contracts::model::Scenario as Model;
+use contracts::model::Sourced;
+use contracts::model::map::Area;
+use contracts::model::map::Path;
 use contracts::report::Report;
 use geometry::solid::Surface;
-use geometry::space::{Point, Rotation, bends, off_line};
-use physics::heights::search::{Genes, Size, search};
+use geometry::space::Point;
+use geometry::space::Rotation;
+use geometry::space::bends;
+use geometry::space::off_line;
+use physics::heights::search::Genes;
+use physics::heights::search::Size;
+use physics::heights::search::search;
 use physics::obstacles::Obstacles;
 
 /// Drift in centimetres from the path that the check allows, which is also half the width and height of
@@ -113,7 +123,7 @@ const FEW_FRAMES: &str = "below 60 frames a second, it may leave its track";
 /// A launch pad of a track, in the coordinates of the model: a gate across the way to a point, which sends
 /// the bot on to the next one.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct TrackPad {
+pub(crate) struct TrackPad {
     /// Middle of its box.
     pub middle: Point,
     /// How it is turned: its first axis leads along the way to its point.
@@ -180,7 +190,7 @@ impl Placed {
 
 /// Returns the scenario in which every bot that follows a path does so along a track of launch pads,
 /// and the pads, if all paths can have one. Reports each path then.
-pub(super) fn lay(model: &Model, report: &mut Report) -> Option<(Model, Vec<TrackPad>)> {
+pub(crate) fn lay(model: &Model, report: &mut Report) -> Option<(Model, Vec<TrackPad>)> {
     let map = &model.geometry.as_ref()?.value;
     let paths = Vec::from_iter(
         map.spawn_groups
@@ -918,6 +928,3 @@ impl Track {
         (from - along * from.dot(along)).length()
     }
 }
-
-#[cfg(test)]
-mod tests;

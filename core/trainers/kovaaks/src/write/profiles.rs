@@ -2,20 +2,24 @@
 
 use crate::body::write as bodies;
 use crate::body::write::Role;
-use crate::map::write::Body;
-use crate::map::write::Frame;
+use crate::crouch::write as crouching;
+use crate::dash::abilities;
 use crate::file::sections::Pair;
 use crate::file::sections::Sections;
 use crate::file::sections::show;
 use crate::file::templates::AIM;
 use crate::file::templates::BOT;
 use crate::file::templates::CHARACTER;
-use crate::dash::abilities;
-use crate::crouch::write as crouching;
-use crate::write::format_number;
-use crate::weapon::misses;
+use crate::map::write::Body;
+use crate::map::write::Frame;
 use crate::movement::write as movement;
+use crate::weapon::misses;
 use crate::weapon::write as weapons;
+use crate::write::format_number;
+use contracts::model::BotKind;
+use contracts::model::HitDamage;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
 use contracts::model::aiming::Aiming;
 use contracts::model::map::Path;
 use contracts::model::profiles::Bot;
@@ -30,10 +34,6 @@ use contracts::model::profiles::Shape;
 use contracts::model::profiles::Spread;
 use contracts::model::profiles::Weapon;
 use contracts::model::profiles::weighted_mean;
-use contracts::model::BotKind;
-use contracts::model::HitDamage;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
 use contracts::report::Report;
 
 /// Name of the profile for how bots aim, which all bots share.

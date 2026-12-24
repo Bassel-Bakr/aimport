@@ -1,26 +1,33 @@
 //! Writes where the shots of a weapon go besides its random spread and recoil
 //! (docs/porting-followup.md, C-058).
 
-use super::SHORTEST_INTERVAL;
-use crate::format::{StructArray, Tag, Value};
-use crate::parts::{NamedValue, number, text};
-use contracts::model::aiming::{Aiming, Pattern, Turn};
-use contracts::model::profiles::{Spread, Weapon};
+use crate::body::write::SHORTEST_INTERVAL;
+use crate::file::format::StructArray;
+use crate::file::format::Tag;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::file::parts::text;
+use contracts::model::aiming::Aiming;
+use contracts::model::aiming::Pattern;
+use contracts::model::aiming::Turn;
+use contracts::model::profiles::Spread;
+use contracts::model::profiles::Weapon;
 
 /// Number of a point for a place whose angle has a tangent of 1.
-pub(super) const PLACE: f64 = 500.0;
+pub(crate) const PLACE: f64 = 500.0;
 
 /// Kind of recoil with a point for each bullet of one shot.
-pub(super) const MULTISHOT: &str = "PREDICTIVE (MULTISHOT)";
+pub(crate) const MULTISHOT: &str = "PREDICTIVE (MULTISHOT)";
 
 /// Largest angle of a bullet off the crosshair, which keeps its tangent small.
 const WIDEST: f64 = 80.0;
 
 /// Units of a point of a recoil pattern for each degree.
-pub(super) const PER_DEGREE: f64 = 40.0;
+pub(crate) const PER_DEGREE: f64 = 40.0;
 
 /// Time that a turn or the way back takes at a speed of 1.
-pub(super) const TURN: f64 = 0.2;
+pub(crate) const TURN: f64 = 0.2;
 
 /// Shortest time that a turn or the way back gets.
 const SHORTEST_TURN: f64 = 0.005;
@@ -37,11 +44,11 @@ const AFTER_INTERVAL: f64 = 1.1;
 const MOST: f64 = 0.75;
 
 /// Part of the recoil that the view follows if bullets fly by more than the view turns.
-pub(super) const HALF: f64 = 0.5;
+pub(crate) const HALF: f64 = 0.5;
 
 /// Returns the records for where the shots of a weapon go, and adds the reasons for what is not the
 /// same.
-pub(super) fn records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+pub(crate) fn records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
     let Aiming {
         places,
         pattern,

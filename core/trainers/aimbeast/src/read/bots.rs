@@ -2,20 +2,36 @@
 
 use std::collections::BTreeMap;
 
-use super::{
-    BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, HIT_PAUSE, SCORE_MULTIPLIERS, SHORTEST,
-    blinks, capsule_height, slowing,
-};
-use crate::files::{Files, Losses, Profile};
-use crate::map::blocked::{Body, Rule};
-use crate::map::read::{Height, Need};
-use crate::movement;
-use crate::presets::BOT_RECORDS;
-use crate::schema::BOT;
-use contracts::model::profiles::{
-    Bot, Character, Directions, Head, Hitbox, Movement, Range, Shape,
-};
-use contracts::model::{BotKind, Sourced};
+use crate::dash::write as blinks;
+use crate::file::files::Files;
+use crate::file::files::Losses;
+use crate::file::files::Profile;
+use crate::file::presets::BOT_RECORDS;
+use crate::file::schema::BOT;
+use crate::map::blocked::Body;
+use crate::map::blocked::Rule;
+use crate::map::read::Height;
+use crate::map::read::Need;
+use crate::reaction::slowing;
+use crate::write::bots::BODY_RADIUS;
+use crate::write::bots::CAPSULE_RADIUS;
+use crate::write::bots::HEAD_RADIUS;
+use crate::write::bots::HEAD_STEP;
+use crate::write::bots::HIT_PAUSE;
+use crate::write::bots::SCORE_MULTIPLIERS;
+use crate::write::bots::SHORTEST;
+use crate::write::bots::capsule_height;
+use crate::write::movement;
+use contracts::model::BotKind;
+use contracts::model::Sourced;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Directions;
+use contracts::model::profiles::Head;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Shape;
 
 /// Radius that stands for the one of a human body.
 const HUMAN_RADIUS: f64 = 45.0;
