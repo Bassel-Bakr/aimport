@@ -1,9 +1,7 @@
 //! Times the conversion of all scenarios below some folders on one thread.
-use aimport_core::{
-    contracts::Effort,
-    convert::convert,
-    games::{FileName, Game, find},
-};
+use aimport_core::contracts::Effort;
+use aimport_core::convert::convert;
+use aimport_core::games::{FileName, Game, find};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -62,7 +60,7 @@ fn main() {
         from.check(c, "sce").unwrap();
     }
     println!("check {:.2?}", start.elapsed());
-    let _ = (convert as usize, effort);
+    let _ = (convert as *const () as usize, effort);
     let mut rows = Vec::new();
     for (c, p) in contents.iter().zip(&paths) {
         let t0 = Instant::now();

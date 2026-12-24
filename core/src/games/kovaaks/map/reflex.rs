@@ -3,9 +3,11 @@
 
 use super::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
 use super::{Layout, Place, Teams};
-use crate::model::map::{Area, Surface};
+use crate::model::map::Area;
 use crate::model::mesh::{Part, Placement};
+use crate::model::solid::Surface;
 use crate::model::space::{Point, Rotation};
+use crate::obstacles::Obstacles;
 use crate::settings::parse_signed;
 
 /// Reason for objects that nobody sees themselves.
@@ -248,7 +250,7 @@ mod tests {
             solids: layout.solids,
             ..Map::default()
         };
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         let top = |x, y| {
             obstacles
                 .column(x, y)

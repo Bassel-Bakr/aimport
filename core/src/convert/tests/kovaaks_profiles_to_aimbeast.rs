@@ -10,6 +10,7 @@ use crate::games::kovaaks::Kovaaks;
 use crate::games::{FileName, Game, find_nothing};
 use crate::model::Scenario;
 use crate::model::profiles::{Change, Held, Range};
+use crate::obstacles::Obstacles;
 
 mod weapon_details;
 
@@ -5765,7 +5766,7 @@ fn plain_floors_are_below_everybody() {
     let map = found.geometry.expect("the map is there").value;
     let bot = map.spawn_groups[0].areas[0].position.z;
     assert_eq!(map.player_spawns[0].position.z - bot, 87.0 - 200.0);
-    let floor = map.obstacles().column(1000.0, 1000.0);
+    let floor = Obstacles::of(&map).column(1000.0, 1000.0);
     assert!(floor[0].max <= bot - 200.0, "{floor:?}");
 }
 

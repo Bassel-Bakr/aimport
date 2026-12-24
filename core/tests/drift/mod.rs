@@ -1,13 +1,15 @@
 //! Compares what a scenario is like with what is left of it after a conversion
 //! there and back.
 
+use aimport_core::obstacles::Obstacles;
 use std::collections::BTreeSet;
 
-use aimport_core::model::map::{Map, Surface};
+use aimport_core::model::map::Map;
 use aimport_core::model::profiles::{
     Bot, Change, Character, Crouching, Held, Jumps, Magazine, Movement, Pattern, Player, Range,
     Reaction, Swing, Weapon,
 };
+use aimport_core::model::solid::Surface;
 use aimport_core::model::space::{Point, bounds};
 use aimport_core::model::{Scenario, Sourced};
 use aimport_core::report::Report;
@@ -92,7 +94,7 @@ impl Trip<'_> {
         let Some(map) = scenario.geometry.as_ref().map(|map| &map.value) else {
             return false;
         };
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         scenario.bots.value.kinds.iter().any(|kind| {
             let bot = kind.profile.as_ref().map(|bot| &bot.value.character);
             let falling = bot.filter(|character| !character.movement.floats());
@@ -550,7 +552,7 @@ fn marks(before: &Scenario, after: &Scenario) -> [Point; 2] {
         }
         let map = &scenario.geometry.as_ref()?.value;
         let place = map.player_spawns.first()?.position;
-        let start = Start::new(place, &player, &map.obstacles());
+        let start = Start::new(place, &player, &Obstacles::of(&map));
         Some(start.eyes - place.z)
     };
     [before, after].map(|it| Point::new(0.0, 0.0, mark(it).unwrap_or_default()))

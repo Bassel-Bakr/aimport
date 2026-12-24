@@ -3,9 +3,10 @@
 
 use crate::distances::FRAME;
 use crate::model::Scenario;
-use crate::model::map::{Effect, Launch, Map, Obstacles, Outline, Spawn, Zone};
+use crate::model::map::{Effect, Launch, Map, Spawn, Zone};
 use crate::model::profiles::{Bot, Character, Movement, Range};
 use crate::model::space::{Point, Rotation};
+use crate::obstacles::{Obstacles, Outline};
 use crate::walking::{self, Body, Walls, dot, moved};
 
 /// Reason for a bot that does not push the player on any more.
@@ -405,7 +406,7 @@ impl Rink {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::map::{Shape, Solid, Surface};
+    use crate::model::solid::{Shape, Solid, Surface};
 
     /// Returns a rink around a bot at 0 whose wall has some equal sides at a distance of 500.
     fn rink(sides: usize) -> Rink {

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use super::drawings::{THICKNESS, doubled_area, sides};
 use super::json::MOST_CORNERS;
-use crate::model::map::{Shape, Solid, Surface};
+use crate::model::solid::{Shape, Solid, Surface};
 use crate::model::space::{Point, Rotation, bounds};
 
 /// Number of slices of a part with more corners than a convex body may have.

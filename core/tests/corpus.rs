@@ -8,6 +8,7 @@
 //! that their names or contents have, such as `NoAiming=true`, and run `corpora_convert`. Run everything
 //! once before a commit.
 
+use aimport_core::obstacles::Obstacles;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -515,7 +516,7 @@ fn check_kovaaks_map(
         aimbeast_map::size_class(map.solids.len())
     )]);
     let place = player.position;
-    let obstacles = map.obstacles().column(place.x, place.y);
+    let obstacles = Obstacles::of(&map).column(place.x, place.y);
     if obstacles
         .iter()
         .any(|it| it.min < place.z + half - 1.0 && it.max > place.z - half + 1.0)

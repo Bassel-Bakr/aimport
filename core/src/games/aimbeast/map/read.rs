@@ -9,10 +9,12 @@ use crate::games::aimbeast::files::{Files, Profile};
 use crate::games::aimbeast::format::{FString, Tag, TagValue, Value};
 use crate::games::aimbeast::schema::MAP;
 use crate::model::Sourced;
-use crate::model::map::{Area, Map, Obstacles, Solid, Spawn, SpawnGroup, Surface, Zone};
+use crate::model::map::{Area, Map, Spawn, SpawnGroup, Zone};
 use crate::model::mesh::Placement;
 use crate::model::profiles::Range;
+use crate::model::solid::{Solid, Surface};
 use crate::model::space::{Point, Rotation};
+use crate::obstacles::Obstacles;
 use crate::report::Report;
 use crate::settings::shorten;
 
@@ -231,7 +233,7 @@ impl ReadMap {
             map.player_spawns.truncate(1);
         }
         let mut result = self.source;
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         for spawn in &mut map.player_spawns {
             let raised = raise(*spawn, &obstacles);
             if raised != *spawn && !result.caveats.contains(&RAISED) {

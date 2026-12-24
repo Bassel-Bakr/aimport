@@ -16,8 +16,9 @@
 use super::map::half_body;
 use super::movement::{ENDS, HEIGHTS, SHARE, SIDES};
 use super::parts::{NamedValue, number};
-use crate::model::map::{Area, Map, Shape, Solid, Surface};
+use crate::model::map::{Area, Map};
 use crate::model::profiles::{Bot, Half, Start};
+use crate::model::solid::{Shape, Solid, Surface};
 use crate::model::space::Point;
 
 /// Reason for a bot that may leave its slope.

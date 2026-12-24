@@ -64,7 +64,7 @@ impl Obstacles {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::map::{Shape, Solid, Surface};
+    use crate::model::solid::{Shape, Solid, Surface};
     use crate::model::space::Rotation;
 
     /// A capsule touches a box only where its round body reaches it, and moves out over the nearest

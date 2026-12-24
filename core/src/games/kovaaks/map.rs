@@ -9,9 +9,11 @@ use std::collections::BTreeMap;
 use super::format;
 use super::profiles::{Profiles, vector};
 use super::rise::Rise;
-use crate::model::map::{Area, Effect, Map, Obstacles, Passage, Solid, Spawn, SpawnGroup, Zone};
+use crate::model::map::{Area, Effect, Map, Passage, Spawn, SpawnGroup, Zone};
+use crate::model::solid::Solid;
 use crate::model::space::{Point, bounds};
 use crate::model::{Bots, Sourced};
+use crate::obstacles::Obstacles;
 use crate::report::Report;
 use crate::settings::{Settings, parse_number, shorten};
 

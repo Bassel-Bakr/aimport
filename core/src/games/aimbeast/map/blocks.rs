@@ -10,8 +10,8 @@ use std::f64::consts::SQRT_2;
 use std::sync::LazyLock;
 
 use super::meshes::parts;
-use crate::model::map::{Shape, Solid, Surface};
 use crate::model::mesh::Placement;
+use crate::model::solid::{Shape, Solid, Surface};
 use crate::model::space::{Face, Point, Rotation, bounds, hull};
 
 /// Thickness in centimetres of the sides of a shell.
@@ -552,7 +552,7 @@ fn chord(outline: &[[f64; 2]], y: f64) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::map::Obstacles;
+    use crate::obstacles::Obstacles;
 
     /// Builds an invisible cube.
     fn cube(position: Point, length: f64, yaw: f64) -> Solid {

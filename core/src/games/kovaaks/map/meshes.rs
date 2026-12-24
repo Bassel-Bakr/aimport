@@ -4,11 +4,12 @@
 //! The origin of a mesh is where the brush is placed. It may be in a corner, in
 //! the middle of the base or in the middle of the mesh.
 
+use crate::obstacles::Obstacles;
 use std::f64::consts::TAU;
 
 use super::bends;
-use crate::model::map::Shape;
 use crate::model::mesh::{Axis, Part};
+use crate::model::solid::Shape;
 use crate::model::space::Point;
 
 /// Length in centimetres of most meshes, which the parts are measured in.
@@ -230,8 +231,9 @@ fn half_ball(eighths: u32) -> Part {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::map::{Map, Surface};
+    use crate::model::map::Map;
     use crate::model::mesh::Placement;
+    use crate::model::solid::Surface;
     use crate::model::space::Rotation;
 
     /// A point as shares of the brush's lengths from its origin, and the heights
@@ -368,7 +370,7 @@ mod tests {
     #[test]
     fn meshes_have_the_right_shape() {
         for (mesh, points) in MESHES {
-            let obstacles = place(mesh, Rotation::default()).obstacles();
+            let obstacles = Obstacles::of(&place(mesh, Rotation::default()));
             for ([x, y], expected) in points {
                 let column = obstacles.column(1000.0 + 200.0 * x, 2000.0 + 400.0 * y);
                 let found = column.first().map_or(NONE, |found| {
@@ -383,7 +385,7 @@ mod tests {
     /// The steps of a round staircase get smaller, and other meshes are unknown.
     #[test]
     fn round_stairs_are_known() {
-        let obstacles = place("StairsConvex", Rotation::default()).obstacles();
+        let obstacles = Obstacles::of(&place("StairsConvex", Rotation::default()));
         let top = |x, y| {
             obstacles
                 .column(x, y)
@@ -399,7 +401,7 @@ mod tests {
     #[test]
     fn brushes_turn_about_their_origin() {
         let turned = Rotation::from_degrees(0.0, 0.0, 90.0);
-        let obstacles = place("Cube", turned).obstacles();
+        let obstacles = Obstacles::of(&place("Cube", turned));
         assert_eq!(obstacles.column(700.0, 2150.0).len(), 1);
         assert_eq!(obstacles.column(1100.0, 2150.0).len(), 0);
         assert_eq!(obstacles.column(700.0, 1950.0).len(), 0);

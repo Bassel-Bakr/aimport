@@ -13,9 +13,10 @@ use crate::distances::{FRAME, FRAMES, SAMPLE, SPREAD, draw};
 use crate::heights::LENGTH;
 use crate::heights::dice::Dice;
 use crate::heights::look::{Counts, Look, Scales};
-use crate::model::map::{GRAVITY, Map, Obstacles, Outline};
+use crate::model::map::{GRAVITY, Map};
 use crate::model::profiles::{Bot, Jumps, Movement, Pattern, Range, Start, Swing, WallTurn};
 use crate::model::space::Point;
+use crate::obstacles::{Obstacles, Outline};
 use crate::pushing::Pushers;
 use crate::walking::{
     Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, dot, facing, moved, way_to,

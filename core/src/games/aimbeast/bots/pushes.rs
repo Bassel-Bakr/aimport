@@ -15,10 +15,11 @@ use crate::games::aimbeast::map::{Room, half_body};
 use crate::games::aimbeast::movement::{GRAVITY, Rhythm, used_lift};
 use crate::games::aimbeast::parts::{NamedValue, number};
 use crate::heights::pushed::{Lift, Pushed, Zone};
-use crate::model::map::{Map, Obstacles};
+use crate::model::map::Map;
 use crate::model::profiles::{Bot, Movement, Push, Range};
 use crate::model::space::Point;
 use crate::model::{BotKind, Scenario};
+use crate::obstacles::Obstacles;
 use crate::pushing::Pushers;
 use crate::walls::Room as Surroundings;
 use crate::zones::Fate;
@@ -248,7 +249,7 @@ impl<'a> Pushes<'a> {
         let is_needed = kinds.iter().any(is_needed);
         let has_zones = |map: &Map| !map.zones.is_empty();
         let obstacles = map.filter(|map| is_needed || has_zones(map));
-        let obstacles = obstacles.map(Map::obstacles);
+        let obstacles = obstacles.map(Obstacles::of);
         Self {
             model,
             effort,

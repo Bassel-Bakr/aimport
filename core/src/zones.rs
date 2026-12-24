@@ -16,9 +16,10 @@ use std::collections::BTreeMap;
 use crate::distances::{FRAME, SPREAD, draw};
 use crate::heights::dice::Dice;
 use crate::model::Sourced;
-use crate::model::map::{Area, Effect, Harm, Map, Obstacles, Outline, Passage, Spawn, Walkable};
+use crate::model::map::{Area, Effect, Harm, Map, Passage, Spawn};
 use crate::model::profiles::{Bot, Character, Pattern, Range};
 use crate::model::space::{Point, bounds};
+use crate::obstacles::{Obstacles, Outline, Walkable};
 use crate::walking::{
     Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, dot, facing, moved,
 };
@@ -588,8 +589,9 @@ pub fn above_floor(character: &Character, point: Point, obstacles: &Obstacles) -
 pub(crate) mod tests {
     use super::*;
     use crate::heights::pushed::samples::sphere;
-    use crate::model::map::{Shape, Solid, Spawn, SpawnGroup, Surface, Zone};
+    use crate::model::map::{Spawn, SpawnGroup, Zone};
     use crate::model::profiles::{First, Half, Head, Movement, Start, Swing};
+    use crate::model::solid::{Shape, Solid, Surface};
     use crate::model::space::Rotation;
 
     /// Returns a bot that moves to the player for 10 s, then back.
@@ -671,14 +673,14 @@ pub(crate) mod tests {
         };
         for (head, expected) in [(None, -120.0), (Some(head), 0.5)] {
             character.hitbox.head = head;
-            let found = above_floor(&character, start, &map.obstacles());
+            let found = above_floor(&character, start, &Obstacles::of(&map));
             assert_eq!(found.z, expected);
         }
     }
 
     /// Plays a bot in a map.
     fn play(bot: &Bot, map: &Map) -> Fate {
-        Fate::of_bot("Bot", bot, map, &map.obstacles()).expect("there are zones")
+        Fate::of_bot("Bot", bot, map, &Obstacles::of(&map)).expect("there are zones")
     }
 
     /// Returns a zone that takes away so much health each second, or kills.
@@ -793,7 +795,7 @@ pub(crate) mod tests {
         player.movement.gravity = 1.0;
         let spawn = map.player_spawns[0];
         let play = |map: &Map| {
-            let fate = Fate::of_player(&player, &spawn, map, &map.obstacles());
+            let fate = Fate::of_player(&player, &spawn, map, &Obstacles::of(&map));
             fate.expect("there are zones")
         };
         let fate = play(&map);
@@ -1030,7 +1032,7 @@ mod movement_check {
         let Some((old, new)) = before.geometry.as_ref().zip(after.geometry.as_ref()) else {
             return Vec::new();
         };
-        let [solid, new_solid] = [old, new].map(|map| map.value.obstacles());
+        let [solid, new_solid] = [old, new].map(|map| Obstacles::of(&map.value));
         let kinds = before.bots.value.kinds.iter();
         let lines = kinds.filter_map(|kind| {
             let bot = &kind.profile.as_ref()?.value;

@@ -2,8 +2,9 @@
 //! measured in the game's own files in centimetres, which a prop with the scale 1 has
 //! (docs/porting-followup.md, C-060).
 
-use crate::model::map::Shape;
 use crate::model::mesh::{Axis, Part};
+use crate::model::solid::Shape;
+use crate::obstacles::Obstacles;
 
 /// The boxes of most props, with one prop in each line: its name and the lowest and the highest corner
 /// of each box. What another prop stops has a line of its own, with `stops` behind the name.
@@ -110,8 +111,9 @@ fn roof() -> Vec<Part> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::map::{Map, Surface};
+    use crate::model::map::Map;
     use crate::model::mesh::Placement;
+    use crate::model::solid::Surface;
     use crate::model::space::{Point, Rotation};
 
     /// Returns the heights between which a prop is at a place, in centimetres.
@@ -129,7 +131,7 @@ mod tests {
                 .collect(),
             ..Map::default()
         };
-        let column = map.obstacles().column(x, y);
+        let column = Obstacles::of(&map).column(x, y);
         column
             .iter()
             .map(|it| [it.min, it.max].map(f64::round))

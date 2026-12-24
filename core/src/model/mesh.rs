@@ -1,7 +1,7 @@
 //! The shapes that a game's blocks have: simple parts, measured from the origin
 //! of a block, which a map moves, turns and stretches.
 
-use super::map::{Shape, Solid, Surface};
+use super::solid::{Shape, Solid, Surface};
 use super::space::{Point, Rotation, bounds};
 
 /// Smallest length of a solid in centimetres. Some blocks are flat.

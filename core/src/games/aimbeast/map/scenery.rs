@@ -9,9 +9,11 @@
 use super::spawns::{EYE_HEIGHT, place_bots, place_player};
 use crate::games::aimbeast::characters;
 use crate::model::BotKind;
-use crate::model::map::{Map, Obstacles, Spawn, Surface};
+use crate::model::map::{Map, Spawn};
 use crate::model::profiles::Player;
+use crate::model::solid::Surface;
 use crate::model::space::Point;
+use crate::obstacles::Obstacles;
 
 /// Number of directions in which somebody leaves a place.
 const DIRECTIONS: usize = 150;
@@ -89,7 +91,7 @@ impl Scene {
     /// Looks around in a map. If the player sees no bot at the start, they come into sight later, so
     /// then the player may aim at any place.
     fn new(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> Self {
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         let start = place_player(player, map, &obstacles, &mut Vec::new()).spawn;
         let eyes = start.position + Point::new(0.0, 0.0, EYE_HEIGHT);
         let [mut movers, others] = bots(map, kinds, &obstacles, start);
@@ -204,7 +206,8 @@ mod tests {
     use super::*;
     use crate::games::aimbeast::map::box_solid;
     use crate::games::aimbeast::map::spawns::tests::{character, kind};
-    use crate::model::map::{Area, Solid, SpawnGroup};
+    use crate::model::map::{Area, SpawnGroup};
+    use crate::model::solid::Solid;
 
     /// Builds a plate that stands across the way forward.
     fn plate([x, y, z]: [f64; 3], surface: Surface) -> Solid {

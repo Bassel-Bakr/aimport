@@ -6,9 +6,11 @@
 //! with one spawn. A step by step check makes sure that it stays on the track.
 
 use crate::heights::search::{Genes, Size, search};
-use crate::model::map::{Area, Obstacles, Path, Surface};
+use crate::model::map::{Area, Path};
+use crate::model::solid::Surface;
 use crate::model::space::{Point, Rotation, bends, off_line};
 use crate::model::{Scenario as Model, Sourced};
+use crate::obstacles::Obstacles;
 use crate::report::Report;
 
 /// Drift in centimetres from the path that the check allows, which is also half the width and height of
@@ -191,7 +193,7 @@ pub(super) fn lay(model: &Model, report: &mut Report) -> Option<(Model, Vec<Trac
         return None;
     }
     let ways = Vec::from_iter(paths.iter().map(|(index, path)| (*index, &path.value)));
-    let walls = map.obstacles();
+    let walls = Obstacles::of(&map);
     let (tracks, deeper) =
         at_bends(model, &ways, eyes, &walls).or_else(|| in_layers(model, &ways, eyes, &walls))?;
     let mut new = model.clone();
@@ -921,7 +923,7 @@ impl Track {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::map::{Shape, Solid, Surface};
+    use crate::model::solid::{Shape, Solid, Surface};
 
     /// Returns a track around a square with sides of this length.
     fn square(side: f64, speed: f64) -> Track {

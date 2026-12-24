@@ -1,10 +1,11 @@
 //! The shapes of the meshes of brushes that go around a corner: bent pipes, bent trims and the spiral
 //! staircase. They are measured like the other meshes (docs/porting-followup.md, C-060).
 
+use crate::obstacles::Obstacles;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use crate::model::map::Shape;
 use crate::model::mesh::{Axis, Part};
+use crate::model::solid::Shape;
 
 /// Number of the straight pieces of a pipe for each quarter of a circle.
 const PIECES: u32 = 4;
@@ -125,8 +126,9 @@ fn spiral() -> Vec<Part> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::map::{Map, Surface};
+    use crate::model::map::Map;
     use crate::model::mesh::Placement;
+    use crate::model::solid::Surface;
     use crate::model::space::{Point, Rotation};
 
     /// Returns the heights between which a mesh with a length of 100 is at a place, as shares of it.
@@ -144,7 +146,7 @@ mod tests {
                 .collect(),
             ..Map::default()
         };
-        let column = map.obstacles().column(100.0 * x, 100.0 * y);
+        let column = Obstacles::of(&map).column(100.0 * x, 100.0 * y);
         let found = column.iter().map(|it| [it.min, it.max]);
         found
             .map(|ends| ends.map(|it| (it / 10.0).round() / 10.0))

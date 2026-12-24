@@ -11,11 +11,12 @@ use crate::distances::crossing::{Crossing, Sweep};
 use crate::distances::{self, FRAME, SPREAD, Way, draw};
 use crate::heights::dice::Dice;
 use crate::model::BotKind;
-use crate::model::map::{GRAVITY, Map, Obstacles, Outline, Path};
+use crate::model::map::{GRAVITY, Map, Path};
 use crate::model::profiles::{
     Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Swing,
 };
 use crate::model::space::Point;
+use crate::obstacles::{Obstacles, Outline};
 use crate::pushing::Pushers;
 use crate::walking::{Own, Walls, directions, moved, time_of};
 use crate::walls::{Rule, Side, View, end_time, leads_away, obey};
@@ -862,8 +863,8 @@ fn side_of(own: &Own) -> Way {
 mod tests {
     use super::*;
     use crate::model::Sourced;
-    use crate::model::map::{Shape, Solid, Surface};
     use crate::model::profiles::{Boost, Dash, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn};
+    use crate::model::solid::{Shape, Solid, Surface};
     use crate::model::space::Rotation;
     use crate::walls::Turning;
     use crate::zones::growth::End;
@@ -888,7 +889,7 @@ mod tests {
             weight: 1.0,
             profile: Some(Sourced::unsourced(bot)),
         };
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         let kinds = std::slice::from_ref(&kind);
         let role = Role::new(&kind, kinds, map, &obstacles).expect("there is a place for it");
         let manners = |bot: &Bot, pattern: Option<&Pattern>| Manner {
@@ -1341,7 +1342,7 @@ mod tests {
             profile: Some(Sourced::unsourced(bot)),
         };
         let map = map(&[]);
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
         let manners = |_: &Bot, _: Option<&Pattern>| Manner {
             growth: None,

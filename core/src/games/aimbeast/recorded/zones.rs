@@ -4,11 +4,11 @@ use super::*;
 use crate::games::aimbeast::map::{EYE_HEIGHT, HALF_PLAYER, read, samples};
 use crate::games::aimbeast::schema::MAP;
 use crate::heights::pushed::samples::sphere;
-use crate::model::map::{
-    Area, Effect, Harm, Map, Passage, Shape, Solid, Spawn, SpawnGroup, Surface, Zone,
-};
+use crate::model::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
 use crate::model::profiles::Character;
+use crate::model::solid::{Shape, Solid, Surface};
 use crate::model::space::{Point, Rotation};
+use crate::obstacles::Obstacles;
 use crate::zones::Fate;
 
 /// Reads the only zone of a map with a list of things, of which some have these fields.
@@ -157,7 +157,7 @@ fn players_are_thrown_as_before() {
     let mut character = player.value.character.clone();
     let play = |character: &_, map: &Map| {
         let spawn = &map.player_spawns[0];
-        Fate::of_player(character, spawn, map, &map.obstacles()).expect("there are zones")
+        Fate::of_player(character, spawn, map, &Obstacles::of(&map)).expect("there are zones")
     };
     let before = play(&character, map);
     let (new, _) = converted(&model);
@@ -222,7 +222,7 @@ fn low_ways_get_a_tunnel() {
     let mut character = player.value.character.clone();
     let play = |character: &Character, map: &Map| {
         let spawn = &map.player_spawns[0];
-        let fate = Fate::of_player(character, spawn, map, &map.obstacles());
+        let fate = Fate::of_player(character, spawn, map, &Obstacles::of(&map));
         let fate = fate.expect("there are zones");
         let floor = map.solids[0].position.z - character.eye_height;
         let heights = fate.way.expect("it is somewhere").map(|end| end.z - floor);
@@ -273,7 +273,7 @@ fn wide_pads_throw_to_their_point() {
         ..map.clone()
     };
     let fates = [map, &new]
-        .map(|map| Fate::of_bot(NAME, &bot, map, &map.obstacles()).expect("there are zones"));
+        .map(|map| Fate::of_bot(NAME, &bot, map, &Obstacles::of(&map)).expect("there are zones"));
     for thrown in &fates[1].throws {
         let way = thrown.speed * (thrown.speed.z / 980.0);
         let miss = thrown.place + way - peak;

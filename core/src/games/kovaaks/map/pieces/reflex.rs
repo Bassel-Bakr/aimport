@@ -3,8 +3,8 @@
 use super::{Piece, Shown};
 use crate::draft::Body;
 use crate::games::kovaaks::map::reflex::{Block, Brush, Entity, is_start, point};
-use crate::model::map::Surface;
 use crate::model::mesh::Placement;
+use crate::model::solid::Surface;
 use crate::model::space::{Point, Rotation};
 
 /// The corners of a box as most maps have them, to the right, up and forward.

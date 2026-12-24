@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::model::map::{Shape, Solid, Surface};
 use crate::model::mesh::{Part, Placement};
+use crate::model::solid::{Shape, Solid, Surface};
 use crate::model::space::{Point, Rotation, bounds};
 
 /// Thickness of a drawing in centimetres.

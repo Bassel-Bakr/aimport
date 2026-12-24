@@ -4,9 +4,10 @@
 //! place nearest to it that it can get to. One that does not move stays where it appears.
 
 use crate::model::BotKind;
-use crate::model::map::{Area, Map, Obstacles};
+use crate::model::map::{Area, Map};
 use crate::model::profiles::{Bot, Push};
 use crate::model::space::Point;
+use crate::obstacles::Obstacles;
 
 /// How far behind its place a bot looks for walls, so that it also finds one that it touches, and how far
 /// from the player another bot has to appear.
@@ -78,7 +79,7 @@ impl Pushers {
         let screens = if all.is_empty() {
             Obstacles::default()
         } else {
-            map.screens()
+            Obstacles::screens(&map)
         };
         Self { all, screens }
     }
@@ -149,8 +150,9 @@ mod tests {
     use super::*;
     use crate::heights::pushed::samples::sphere;
     use crate::model::Sourced;
-    use crate::model::map::{Shape, Solid, Spawn, SpawnGroup, Surface};
+    use crate::model::map::{Spawn, SpawnGroup};
     use crate::model::profiles::Range;
+    use crate::model::solid::{Shape, Solid, Surface};
     use crate::model::space::Rotation;
 
     /// Returns how one or more bots push another one at a place. They appear at some places behind a wall
@@ -196,7 +198,7 @@ mod tests {
             weight: count,
             profile: Some(Sourced::unsourced(bot)),
         }];
-        let pushers = Pushers::of("Target", &kinds, &map, &map.obstacles());
+        let pushers = Pushers::of("Target", &kinds, &map, &Obstacles::of(&map));
         assert!(!pushers.is_empty() && pushers.push_aside());
         let [x, y] = target;
         let found = pushers.push(Point::new(x, y, 0.0), 20.0, true).axes();

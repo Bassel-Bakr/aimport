@@ -9,6 +9,7 @@ use super::format::{Document, Line, Map};
 use super::{CHALLENGE, INFINITE_TIME, STEEPEST_SLOPE};
 use crate::model::profiles::{Movement, Player, Range};
 use crate::model::{Losses, Multipliers, Points, Scenario, Sourced, map};
+use crate::obstacles::Obstacles;
 use crate::report::{NO_POINTS, Report};
 use profiles::{NAME_ONLY, NewBots};
 use sections::Sections;
@@ -529,7 +530,7 @@ fn slope_loss(map: &map::Map, model: &Scenario) -> Option<&'static str> {
     let bots = bots.filter_map(|kind| Some(&kind.profile.as_ref()?.value.character));
     let player = model.player.iter().map(|player| &player.value.character);
     let mut walkers = bots.chain(player).map(|character| &character.movement);
-    let obstacles = map.obstacles();
+    let obstacles = Obstacles::of(&map);
     let is_changed = |movement: &Movement| {
         let old = movement.steepest_slope;
         let limits = [old.min(STEEPEST_SLOPE), old.max(STEEPEST_SLOPE)];

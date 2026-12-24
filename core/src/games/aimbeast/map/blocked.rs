@@ -2,8 +2,8 @@
 //! (docs/porting-followup.md, C-063).
 
 use super::read::ground;
-use crate::model::map::{Capsule, Obstacles};
 use crate::model::space::Point;
+use crate::obstacles::{Capsule, Obstacles};
 
 /// Reason for spawn points that are moved out of a block.
 pub(super) const MOVED: &str = "spawn points where a bot would start inside a block are moved out of it, \

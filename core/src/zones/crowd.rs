@@ -1,8 +1,8 @@
 //! Bodies that cannot move through each other (docs/porting-followup.md, C-074).
 
-use crate::model::map::Outline;
 use crate::model::profiles::Hitbox;
 use crate::model::space::Point;
+use crate::obstacles::Outline;
 
 /// How far two bodies can be in each other and still block each other. Those that are deeper in each other let each
 /// other out.

@@ -6,10 +6,12 @@
 use serde::Serialize;
 
 use crate::distances::FRAME;
-use crate::model::map::{Effect, GRAVITY, Map, Obstacles, Spawn, Surface};
+use crate::model::map::{Effect, GRAVITY, Map, Spawn};
 use crate::model::profiles::{Bot, Pattern, Player, Shape};
+use crate::model::solid::Surface;
 use crate::model::space::{Point, hull};
 use crate::model::{BotKind, Scenario};
+use crate::obstacles::Obstacles;
 use crate::session::{self, Fire, Talk};
 use crate::stage::{Stage, numbers};
 use crate::walls::Rule;
@@ -161,7 +163,7 @@ pub(crate) async fn perform<R: Rule>(
 ) -> Scene {
     let empty = Map::default();
     let map = scenario.geometry.as_ref().map_or(&empty, |map| &map.value);
-    let obstacles = map.obstacles();
+    let obstacles = Obstacles::of(&map);
     let bots = &scenario.bots.value;
     let player = scenario.player.as_ref().map(|player| &player.value);
     let speed = scenario.time_scale.value.max(SLOWEST);
@@ -171,7 +173,7 @@ pub(crate) async fn perform<R: Rule>(
     let spawn = first_spawn(scenario, map, &obstacles);
     let stand = player.zip(spawn.as_ref());
     let stand = stand.map(|(player, spawn)| Stand::new(&player.character, spawn, map, &obstacles));
-    let screens = map.screens();
+    let screens = Obstacles::screens(&map);
     let (tracks, player_track) = match show {
         Show::Watch(wish) => {
             let stage = Stage::new(bots, &roles, &manner, wish.seed, wish.life.is_none());

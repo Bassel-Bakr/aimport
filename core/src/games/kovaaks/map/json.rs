@@ -1,5 +1,6 @@
 //! Reads the JSON maps of KovaaKs (docs/kovaaks-sce-format.md, section 5).
 
+use crate::obstacles::Obstacles;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::bodies;
@@ -8,8 +9,9 @@ use super::meshes::{LENGTH, is_simplified, parts};
 use super::props;
 use super::value::Value;
 use super::{Layout, Path, Place, Teams};
-use crate::model::map::{Area, Effect, Harm, Passage, Shape, Surface, Zone};
+use crate::model::map::{Area, Effect, Harm, Passage, Zone};
 use crate::model::mesh::{Part, Placement};
+use crate::model::solid::{Shape, Surface};
 use crate::model::space::{Point, Rotation, bounds};
 use crate::settings::parse_signed;
 
@@ -518,7 +520,7 @@ mod tests {
             solids: layout.solids,
             ..Map::default()
         };
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         let top = |x, y| {
             obstacles
                 .column(x, y)

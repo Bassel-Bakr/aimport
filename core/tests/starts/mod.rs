@@ -1,9 +1,11 @@
 //! Compares where the player starts in a scenario and in its conversion.
 
 use aimport_core::model::Scenario;
-use aimport_core::model::map::{self, Effect, Map, Obstacles, Solid, Spawn, Surface};
+use aimport_core::model::map::{Effect, Map, Spawn};
 use aimport_core::model::profiles::{self, Character, Head, Hitbox, Movement, Range};
+use aimport_core::model::solid::{self, Solid, Surface};
 use aimport_core::model::space::{Point, Rotation};
+use aimport_core::obstacles::Obstacles;
 
 /// Largest difference in centimetres between equal heights. A player may be 2 cm above the
 /// ground.
@@ -117,7 +119,7 @@ struct Placed<'a> {
 impl Placed<'_> {
     /// Finds out where the player is.
     fn start(&self) -> Start {
-        Start::new(self.spawn.position, self.player, &self.map.obstacles())
+        Start::new(self.spawn.position, self.player, &Obstacles::of(&self.map))
     }
 
     /// Returns how far the player falls until a zone of the map throws or moves the body, if one does
@@ -233,7 +235,11 @@ pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static st
     let [first, last] = places.each_ref().map(Placed::start);
     let [old, new] = places.each_ref().map(|placed| placed.player);
     let only_looks = only_looks(old);
-    let on_old_map = Start::new(places[1].spawn.position, new, &places[0].map.obstacles());
+    let on_old_map = Start::new(
+        places[1].spawn.position,
+        new,
+        &Obstacles::of(&places[0].map),
+    );
     let most = if only_looks { LOWEST } else { NEAR };
     let falls_little = last.fall.is_some_and(|fall| fall <= most);
     let stands = falls_little && on_old_map.fall.is_none_or(|fall| fall <= NEAR);
@@ -281,7 +287,7 @@ pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static st
 /// Returns a floor with its top at this height.
 fn floor(top: f64) -> Solid {
     Solid {
-        shape: map::Shape::Box,
+        shape: solid::Shape::Box,
         position: Point::new(0.0, 0.0, top - 50.0),
         rotation: Rotation::default(),
         size: Point::new(500.0, 500.0, 100.0),

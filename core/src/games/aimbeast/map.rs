@@ -13,10 +13,12 @@ use super::parts::{NamedValue, Parts, text};
 use super::schema::MAP;
 use super::slopes;
 use super::tracks::TrackPad;
-use crate::model::map::{Map, Obstacles, Shape, Solid, Spawn, Surface};
+use crate::model::map::{Map, Spawn};
 use crate::model::profiles::Player;
+use crate::model::solid::{Shape, Solid, Surface};
 use crate::model::space::{Point, Rotation};
 use crate::model::{BotKind, Scenario, Sourced};
+use crate::obstacles::Obstacles;
 use crate::report::Report;
 use blocks::{Block, INVISIBLE, build, tip};
 use scenery::{Changes, settle};
@@ -310,7 +312,7 @@ fn obstacles(map: &Map, invisible: &[Block]) -> Obstacles {
         solids: walls.cloned().chain(invisible).collect(),
         ..Map::default()
     };
-    map.obstacles()
+    Obstacles::of(&map)
 }
 
 /// Moves everything in a map up by the same whole number of centimetres, so that no body at its spawn

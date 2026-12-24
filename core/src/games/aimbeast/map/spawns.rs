@@ -10,9 +10,11 @@ use super::blocks::{Block, INVISIBLE, build, cut};
 use super::box_solid;
 use crate::games::aimbeast::characters::{self, PLAYER_RADIUS};
 use crate::model::BotKind;
-use crate::model::map::{Area, Effect, Map, Obstacles, Solid, Spawn, Surface};
+use crate::model::map::{Area, Effect, Map, Spawn};
 use crate::model::profiles::{ClearView, Hitbox, Player, Range};
+use crate::model::solid::{Solid, Surface};
 use crate::model::space::{Point, bounds};
+use crate::obstacles::Obstacles;
 use crate::walking::{Body, Walls};
 use crate::zones::Fate;
 
@@ -842,7 +844,7 @@ pub(super) mod tests {
             ceiling: Some(900.0),
         };
         for (x, expected) in [(49.0, Some(room)), (50.0005, Some(room)), (60.0, None)] {
-            let found = Room::around(&map.obstacles(), Point::new(x, 0.0, 300.0), 50.0);
+            let found = Room::around(&Obstacles::of(&map), Point::new(x, 0.0, 300.0), 50.0);
             assert_eq!(found, expected, "{x}");
         }
     }
@@ -881,7 +883,7 @@ pub(super) mod tests {
                 clear_view: None,
             };
             let mut given = Vec::new();
-            let start = place_player(Some(&player), &map, &map.obstacles(), &mut given);
+            let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut given);
             let name = format!("{speed} {height} {gravity} {spawn}");
             assert_eq!(start.spawn.position.z, expected, "{name}");
             assert_eq!(start.ground.is_some(), reasons == falls, "{name}");
@@ -930,7 +932,7 @@ pub(super) mod tests {
                 weapons: Vec::new(),
                 clear_view: None,
             };
-            let start = place_player(Some(&player), &map, &map.obstacles(), &mut Vec::new());
+            let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut Vec::new());
             let name = format!("{speed} {gravity} {surface:?} {heights:?}");
             assert_eq!(start.spawn.position.z, expected, "{name}");
             let found = [start.hole.is_some(), start.ground.is_some()];
@@ -969,7 +971,7 @@ pub(super) mod tests {
                 clear_view: None,
             };
             let mut reasons = Vec::new();
-            let start = place_player(Some(&player), &map, &map.obstacles(), &mut reasons);
+            let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut reasons);
             assert_eq!(reasons.len(), 2, "{reasons:?}");
             assert!(start.ground.is_none());
             let Some(hole) = start.hole else {
@@ -1004,7 +1006,7 @@ pub(super) mod tests {
                 clear_view: None,
             };
             let mut reasons = Vec::new();
-            place_player(Some(&player), &map, &map.obstacles(), &mut reasons);
+            place_player(Some(&player), &map, &Obstacles::of(&map), &mut reasons);
             assert_eq!(reasons.len(), expected, "{gravity}: {reasons:?}");
             assert!(reasons[0].contains("enough room"), "{reasons:?}");
         }
@@ -1017,7 +1019,7 @@ pub(super) mod tests {
         let mut map = map(100.0, &[50.0, -500.0, 200.0]);
         let place = |map: &Map| {
             let mut reasons = Vec::new();
-            let start = place_player(None, map, &map.obstacles(), &mut reasons);
+            let start = place_player(None, map, &Obstacles::of(&map), &mut reasons);
             let height = start.spawn.position.z;
             (height, start.ground.is_some(), reasons.len())
         };
@@ -1122,7 +1124,7 @@ pub(super) mod tests {
             kind("d", 1.0),
         ];
         let kinds: Vec<_> = kinds.iter().collect();
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         let mut reasons = Vec::new();
         let place = |map: &Map, reasons: &mut _| {
             place_bots(map, &kinds, &obstacles, Spawn::default(), reasons)
@@ -1168,7 +1170,13 @@ pub(super) mod tests {
                 areas: vec![area(0.0, height, 0.0)],
             }];
             let player = Spawn::default();
-            let (points, _) = place_bots(&map, &[&kind], &map.obstacles(), player, &mut Vec::new());
+            let (points, _) = place_bots(
+                &map,
+                &[&kind],
+                &Obstacles::of(&map),
+                player,
+                &mut Vec::new(),
+            );
             let found = points.all[0].position.z;
             assert_eq!(found, expected, "{shape:?} {radius} {gravity} {height}");
         }
@@ -1198,7 +1206,7 @@ pub(super) mod tests {
             bots: vec!["a".to_owned()],
             areas: vec![area(0.0, -174.0, 0.0)],
         }];
-        let (obstacles, mut reasons) = (map.obstacles(), Vec::new());
+        let (obstacles, mut reasons) = (Obstacles::of(&map), Vec::new());
         let spawn = place_player(Some(&player), &map, &obstacles, &mut reasons).spawn;
         let (points, _) = place_bots(&map, &[&kind], &obstacles, spawn, &mut reasons);
         let found = [spawn, points.all[0]].map(|spawn| spawn.position.z);
@@ -1234,7 +1242,7 @@ pub(super) mod tests {
             });
             map.spawn_groups = groups.collect();
             let kinds: Vec<_> = kinds.iter().collect();
-            let obstacles = map.obstacles();
+            let obstacles = Obstacles::of(&map);
             let start = Spawn::default();
             let (points, _) = place_bots(&map, &kinds, &obstacles, start, &mut Vec::new());
             assert_eq!(points.all.len(), 13 * expected);

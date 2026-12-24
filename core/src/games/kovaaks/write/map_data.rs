@@ -1,14 +1,16 @@
 //! Writes the map of a scenario as a JSON object (docs/kovaaks-sce-format.md,
 //! section 5). The scale of the new map is 1, so one unit is 1 cm.
 
+use crate::obstacles::Obstacles;
 use serde_json::{Value, json};
 
 use super::{paths, zones};
 use crate::games::kovaaks::map::json::VOLUME;
 use crate::games::kovaaks::map::meshes::{LENGTH, parts};
-use crate::model::map::{Area, Map, Shape, Solid, Spawn, SpawnGroup, Surface};
+use crate::model::map::{Area, Map, Spawn, SpawnGroup};
 use crate::model::mesh::{Part, Placement};
 use crate::model::profiles::Character;
+use crate::model::solid::{Shape, Solid, Surface};
 use crate::model::space::{Point, Rotation, hull};
 
 /// Meshes that a solid may become, with the surface of each of their sides: the
@@ -153,7 +155,7 @@ fn complete(map: &Map, [half_player, half]: [f64; 2], reasons: &mut Vec<&'static
     }
     if map.player_spawns.is_empty() {
         reasons.push("the map has no spawn point for the player, so it gets one");
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         let top = obstacles.column(0.0, 0.0).last().map_or(0.0, |top| top.max);
         map.player_spawns.push(Spawn {
             position: Point::new(0.0, 0.0, top + half_player + GAP),
@@ -517,8 +519,8 @@ mod tests {
                 solids: Layout::read(&format::Map::Json(text.into()), 1.0).solids,
                 ..Map::default()
             };
-            let [before, after] = [&map, &read].map(Map::obstacles);
-            let height = |solids: &crate::model::map::Obstacles, x: i32, y: i32| -> f64 {
+            let [before, after] = [&map, &read].map(Obstacles::of);
+            let height = |solids: &crate::obstacles::Obstacles, x: i32, y: i32| -> f64 {
                 let column = solids.column(f64::from(x), f64::from(y)).into_iter();
                 column.map(|range| range.max - range.min).sum()
             };

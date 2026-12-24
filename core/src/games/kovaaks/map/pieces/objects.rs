@@ -10,8 +10,8 @@ use crate::games::kovaaks::map::meshes::{LENGTH, parts};
 use crate::games::kovaaks::map::props;
 use crate::games::kovaaks::map::value::Value;
 use crate::games::kovaaks::write::map_data::{new_brush, new_spawn};
-use crate::model::map::Surface;
 use crate::model::mesh::Placement;
+use crate::model::solid::Surface;
 use crate::model::space::{Point, bounds};
 
 /// The text between two objects.

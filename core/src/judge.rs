@@ -11,9 +11,10 @@ use std::sync::Arc;
 
 use crate::distances::FRAME;
 use crate::distances::crossing::Sweep;
-use crate::model::map::{Map, Obstacles};
+use crate::model::map::Map;
 use crate::model::profiles::{Bot, Pattern, Swing};
 use crate::model::{BotKind, Sourced};
+use crate::obstacles::Obstacles;
 use crate::pushing::Pushers;
 use crate::walls::{Room, Rule, Turning};
 use crate::zones::actor::{Actor, Height, Manner, Role};
@@ -251,7 +252,7 @@ mod tests {
         let map = map(&[]);
         let room = Room {
             map: &map,
-            obstacles: &map.obstacles(),
+            obstacles: &Obstacles::of(&map),
             pushers: Pushers::default(),
         };
         let mut judges = Judge::all("Bot", bot, &[&bot.patterns[0].value], &room);
@@ -341,7 +342,7 @@ mod tests {
                 profile: Some(Sourced::unsourced(helper)),
             }
         });
-        let obstacles = map.obstacles();
+        let obstacles = Obstacles::of(&map);
         let look = |pushers: Pushers| {
             let room = Room {
                 map: &map,
@@ -366,7 +367,7 @@ mod tests {
         other.solids[0].size.x += 1.0;
         let room = Room {
             map: &other,
-            obstacles: &other.obstacles(),
+            obstacles: &Obstacles::of(&other),
             pushers: Pushers::default(),
         };
         let others = Judge::all("Bot", &bot, &[&bot.patterns[0].value], &room);

@@ -726,10 +726,11 @@ mod tests {
     use crate::distances::FRAME;
     use crate::games::recorded::{Finding, Table};
     use crate::heights::pushed::samples::sphere;
-    use crate::model::map::{Shape, Solid, Surface};
     use crate::model::profiles::{Bot, Pattern};
+    use crate::model::solid::{Shape, Solid, Surface};
     use crate::model::space::{Point, Rotation};
     use crate::model::{BotKind, Sourced};
+    use crate::obstacles::Obstacles;
     use crate::walls::{Rule, Side};
     use crate::zones::actor::{Actor, Height, Manner, Role};
     use crate::zones::tests::{map, runner};
@@ -757,7 +758,7 @@ mod tests {
             weight: 1.0,
             profile: Some(Sourced::unsourced(runner())),
         };
-        let obstacles = room.obstacles();
+        let obstacles = Obstacles::of(&room);
         let role = Role::new(&kind, &[], &room, &obstacles).expect("there is a place for it");
         for range in [200.0, 1000.0] {
             let manners = |_: &Bot, _: Option<&Pattern>| Manner {

@@ -2,11 +2,12 @@
 //! meshes in centimetres. Blocks mostly go forward and to the left from their
 //! origin.
 
+use crate::obstacles::Obstacles;
 use std::f64::consts::FRAC_PI_2;
 
 use super::blocks::HOLE;
-use crate::model::map::Shape;
 use crate::model::mesh::{Axis, Part};
+use crate::model::solid::Shape;
 use crate::model::space::Point;
 
 /// Width in centimetres of every rim.
@@ -170,8 +171,9 @@ fn frame(length: f64, bottom: f64, top: f64) -> Vec<Part> {
 mod tests {
     use super::super::blocks::build;
     use super::*;
-    use crate::model::map::{Map, Solid, Surface};
+    use crate::model::map::Map;
     use crate::model::mesh::Placement;
+    use crate::model::solid::{Solid, Surface};
     use crate::model::space::{Rotation, bounds};
 
     /// A point next to the origin, and the heights between which the block is
@@ -284,7 +286,7 @@ mod tests {
                 solids: place(kind, &origin),
                 ..Map::default()
             };
-            let obstacles = map.obstacles();
+            let obstacles = Obstacles::of(&map);
             for ([x, y], expected) in points {
                 let column = obstacles.column(x, y);
                 let found = column.first().map_or(NONE, |found| [found.min, found.max]);

@@ -10,6 +10,7 @@ pub mod games;
 mod heights;
 mod judge;
 pub mod model;
+pub mod obstacles;
 pub mod parallel;
 pub mod problem;
 mod pushing;

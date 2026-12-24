@@ -11,7 +11,7 @@ use std::task::{Context, Poll, Waker};
 use serde::{Deserialize, Serialize};
 
 use crate::distances::FRAME;
-use crate::model::map::Obstacles;
+use crate::obstacles::Obstacles;
 use crate::stage::{Stage, numbers};
 use crate::walls::Rule;
 use crate::zones::hero::{Hero, Keys, Stand};

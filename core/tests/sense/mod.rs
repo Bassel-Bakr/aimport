@@ -2,9 +2,11 @@
 //! their scenarios, so in most of them the player can stand, see and aim.
 
 use aimport_core::model::Scenario;
-use aimport_core::model::map::{Map, Obstacles, Solid, Spawn, Surface};
+use aimport_core::model::map::{Map, Spawn};
 use aimport_core::model::profiles::{Bot, Character, Shape};
+use aimport_core::model::solid::{Solid, Surface};
 use aimport_core::model::space::{Face, Point, hull};
+use aimport_core::obstacles::Obstacles;
 
 use crate::starts::{Start, TOUCH};
 
@@ -74,7 +76,7 @@ impl<'a> Scene<'a> {
         });
         Some(Self {
             map,
-            obstacles: map.obstacles(),
+            obstacles: Obstacles::of(&map),
             player: &scenario.player.as_ref()?.value.character,
             spawn: map.player_spawns.first()?,
             bots: bots.collect(),

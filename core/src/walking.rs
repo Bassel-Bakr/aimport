@@ -8,9 +8,10 @@ use std::borrow::Borrow;
 use crate::distances::{FRAME, draw};
 use crate::heights::FASTEST_FALL;
 use crate::heights::dice::Dice;
-use crate::model::map::{GRAVITY, Outline};
+use crate::model::map::GRAVITY;
 use crate::model::profiles::{Half, Held, Jumps, Movement, Range, Start, Swing};
 use crate::model::space::{Point, Rotation};
+use crate::obstacles::Outline;
 
 /// Centimetres that are nothing but a rounding error.
 const EDGE: f64 = 1e-6;
