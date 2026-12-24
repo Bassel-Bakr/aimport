@@ -1,5 +1,5 @@
-//! The format of `.sce` files (docs/kovaaks-sce-format.md): their lines, settings and sections, and the values and
-//! objects of a JSON map. This layer knows no feature.
+//! The format of `.sce` files (docs/kovaaks-sce-format.md): their lines, settings and sections, and the
+//! values and objects of a JSON map. This layer knows no feature.
 
 pub mod format;
 pub(crate) mod header;

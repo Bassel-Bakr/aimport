@@ -1,5 +1,5 @@
-//! Reads how a run goes and what ends it. KovaaKs counts the time limit in game seconds, of which `Timescale` pass
-//! in a real second (docs/kovaaks-decompiled.md, section 9).
+//! Reads how a run goes and what ends it. KovaaKs counts the time limit in game seconds, of which
+//! `Timescale` pass in a real second (docs/kovaaks-decompiled.md, section 9).
 
 #[cfg(test)]
 mod tests;

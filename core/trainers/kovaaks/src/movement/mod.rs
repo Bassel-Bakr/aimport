@@ -1,5 +1,5 @@
-//! How characters move by themselves, and the patterns in which bots do (docs/kovaaks-sce-format.md, sections 4.4
-//! and 4.5).
+//! How characters move by themselves, and the patterns in which bots do (docs/kovaaks-sce-format.md,
+//! sections 4.4 and 4.5).
 
 pub(crate) mod cooldowns;
 pub(crate) mod directions;

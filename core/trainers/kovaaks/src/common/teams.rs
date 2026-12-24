@@ -22,8 +22,8 @@ impl Teams {
         Self(self.0 | other.0)
     }
 
-    /// Tells whether one of the teams may use a place that is for these ones. Who has no team may use all, and nobody else uses
-    /// those without a team (docs/porting-followup.md, C-082).
+    /// Tells whether one of the teams may use a place that is for these ones. Who has no team may use
+    /// all, and nobody else uses those without a team (docs/porting-followup.md, C-082).
     pub(crate) fn may_use(self, place: Self) -> bool {
         self.0 == 0 || place.0 & self.0 != 0
     }

@@ -1,5 +1,5 @@
-//! Reads the rules of the score (docs/kovaaks-decompiled.md, section 8). KovaaKs counts the time left in game seconds, of
-//! which `Timescale` pass in a real second.
+//! Reads the rules of the score (docs/kovaaks-decompiled.md, section 8). KovaaKs counts the time left
+//! in game seconds, of which `Timescale` pass in a real second.
 
 use crate::file::header::limit;
 use contracts::model::{HitDamage, Losses, Multipliers, Points, Sourced, Strafes, Tier};

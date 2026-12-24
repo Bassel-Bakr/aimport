@@ -1,8 +1,8 @@
 //! Reads when and how often a bot uses an ability of its character.
 //!
-//! A bot tries all its abilities in even steps, but only while it wants to. It draws that anew after a random time. Each
-//! try blocks the ability for a time of its own, even if it was not ready. All these times start in the moment of a try,
-//! so another try at their end comes too early.
+//! A bot tries all its abilities in even steps, but only while it wants to. It draws that anew after a
+//! random time. Each try blocks the ability for a time of its own, even if it was not ready. All these
+//! times start in the moment of a try, so another try at their end comes too early.
 
 use contracts::model::profiles::{FARTHEST, Heading, Range};
 use support::settings::Settings;

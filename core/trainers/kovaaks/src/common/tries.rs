@@ -1,7 +1,7 @@
 //! Says how a new bot tries its abilities, which it does with all of them alike.
 //!
-//! An ability only works once it has got its charge back, which starts with its last use (docs/porting-followup.md, C-031 and
-//! C-049).
+//! An ability only works once it has got its charge back, which starts with its last use
+//! (docs/porting-followup.md, C-031 and C-049).
 
 use crate::file::sections::Pair;
 use crate::file::text::format_number;
