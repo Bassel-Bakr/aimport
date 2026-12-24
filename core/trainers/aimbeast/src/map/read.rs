@@ -2,10 +2,8 @@
 
 use crate::common::meshes::is_simplified;
 use crate::common::meshes::parts;
-use crate::common::places::placement;
+use crate::common::places;
 use crate::file::files::Files;
-use crate::file::files::Profile;
-use crate::file::format::FString;
 use crate::file::format::Value;
 use crate::file::schema::MAP;
 use crate::spawn::heights;
@@ -65,7 +63,7 @@ pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
         ("Objects", Surface::Wall),
         ("InvisibleWalls", Surface::CharacterClip),
     ] {
-        for (kind, place) in blocks(&profile, objects) {
+        for (kind, place) in places::blocks(&profile, objects) {
             match build(&kind, &place, surface) {
                 Ok(parts) => solids.extend(parts),
                 Err(reason) => *left_out.entry((shorten(&kind), reason)).or_default() += 1,
@@ -90,11 +88,11 @@ pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
         Some(Value::Ints(groups)) => groups.as_slice(),
         _ => &[],
     };
-    let points = blocks(&profile, "AISpawnPoints").map(|(_, place)| spawn(&place));
+    let points = places::blocks(&profile, "AISpawnPoints").map(|(_, place)| spawn(&place));
     let groups = groups.iter().copied().chain(std::iter::repeat(1));
     ReadMap {
         points: points.zip(groups).collect(),
-        player_spawns: blocks(&profile, "PSpawnPoints")
+        player_spawns: places::blocks(&profile, "PSpawnPoints")
             .map(|(_, place)| spawn(&place))
             .collect(),
         solids,
@@ -112,31 +110,6 @@ fn report_left_out(
     for ((name, reason), count) in left_out {
         report.add(&[format!("{source}: {count} x {name}")], None, &[reason]);
     }
-}
-
-/// Returns the kind of each block in a list, and where it is. Those without a
-/// place are left out.
-fn blocks<'a>(
-    profile: &'a Profile,
-    name: &str,
-) -> impl Iterator<Item = (String, Placement)> + use<'a> {
-    let classes = match profile.value(name) {
-        Some(Value::Strs(classes)) => classes.as_slice(),
-        _ => &[],
-    };
-    let transforms = match profile.value(&format!("{name}Transform")) {
-        Some(Value::Structs(transforms)) => transforms.elements.as_slice(),
-        _ => &[],
-    };
-    let blocks = classes.iter().zip(transforms);
-    blocks.map(|(class, transform)| (kind(class), placement(transform)))
-}
-
-/// Returns the name of a kind from the path of its class.
-pub(crate) fn kind(class: &FString) -> String {
-    let class = class.to_string();
-    let name = class.rsplit('/').next().unwrap_or_default();
-    name.split('.').next().unwrap_or_default().to_owned()
 }
 
 /// Returns where a spawn point is, and where it looks.

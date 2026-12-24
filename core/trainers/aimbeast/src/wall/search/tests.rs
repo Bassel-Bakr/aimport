@@ -1,6 +1,6 @@
 //! Tests for the search for turns at walls.
 
-use crate::wall::search::closest;
+use super::*;
 
 /// The first choice stays unless another one is much closer.
 #[test]

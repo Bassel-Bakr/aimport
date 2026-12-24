@@ -177,7 +177,7 @@ impl NewTurns {
 }
 
 /// Tells whether walls throw a bot back because it is in the air while it moves.
-pub(crate) fn is_thrown_back(bot: &Bot) -> bool {
+fn is_thrown_back(bot: &Bot) -> bool {
     let movement = &bot.character.movement;
     movement.bounces && movement.speed > 0.0 && (movement.flight.is_some() || is_in_air(bot))
 }

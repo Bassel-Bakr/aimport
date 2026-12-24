@@ -280,7 +280,7 @@ impl Target {
 }
 
 /// Returns the place of the smallest gap, or 0 if the first one is not much larger.
-pub(crate) fn closest(gaps: &[f64]) -> usize {
+fn closest(gaps: &[f64]) -> usize {
     let places = 0..gaps.len();
     let best = places.min_by(|one, other| gaps[*one].total_cmp(&gaps[*other]));
     let better = best.filter(|best| gaps[0] - gaps[*best] >= OVERRULED);

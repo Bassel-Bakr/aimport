@@ -1,6 +1,6 @@
 //! Tests for how a new bot may turn around at walls.
 
-use crate::wall::turns::is_thrown_back;
+use super::*;
 use physics::heights::pushed::samples::sphere;
 
 /// Only bots in the air are thrown back by walls.

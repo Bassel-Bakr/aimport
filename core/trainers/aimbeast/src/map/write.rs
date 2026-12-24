@@ -17,10 +17,8 @@ use crate::common::bodies::half_body;
 use crate::common::bodies::is_still;
 use crate::common::pads::TrackPad;
 use crate::common::places::List;
+use crate::common::places::block_records;
 use crate::common::places::structs;
-use crate::common::places::transform;
-use crate::file::format::FString;
-use crate::file::format::StructArray;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
@@ -34,7 +32,7 @@ use crate::spawn::write::Points;
 use crate::spawn::write::is_free;
 use crate::spawn::write::place_bots;
 use crate::spawn::write::place_player;
-use crate::wall::slopes;
+use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
 use crate::zone;
 use crate::zone::write::Things;
@@ -73,23 +71,6 @@ const ROUNDING: f64 = 0.01;
 /// Depth in centimetres below the lowest body from which on a block does not count. Some maps have
 /// walls that go down for kilometres, and only what is near the bodies can be in the way of a shot.
 const DEEPEST: f64 = 50_000.0;
-
-/// Identifier of the engine's own structs.
-const ENGINE: [u8; 16] = [0; 16];
-
-/// The launch pads.
-pub(crate) const PADS: List = List {
-    name: "JumpPads",
-    struct_name: "Jump_Pad_Struct",
-    guid: 0x747a_385d_b822_3944_b99e_a73e_718b_7d38,
-};
-
-/// The teleporters.
-pub(crate) const PORTALS: List = List {
-    name: "Teleporters",
-    struct_name: "Teleporter_Struct",
-    guid: 0xfb23_f4de_89e3_6348_a2d4_6962_a5f8_4e33,
-};
 
 /// The containers of blocks, which a new map never has.
 const CONTAINERS: List = List {
@@ -244,19 +225,6 @@ fn with_ground(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>
     map
 }
 
-/// Returns the map with walls that are large enough at the ends of the slopes along which bots fly.
-fn with_ends(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>) -> Map {
-    let bots = kinds
-        .iter()
-        .filter_map(|kind| Some((&kind.name, kind.profile.as_ref()?)));
-    let mut stay = true;
-    for (name, bot) in bots {
-        stay &= slopes::widen(&mut map, name, &bot.value);
-    }
-    reasons.extend((!stay).then_some(slopes::LEAVES));
-    map
-}
-
 /// Builds the visible and the invisible blocks of a map, in which nothing visible is left that
 /// stops nothing.
 fn blocks(map: &Map) -> (Vec<Block>, Vec<Block>) {
@@ -369,28 +337,6 @@ fn report_surfaces(geometry: &Sourced<Map>, changes: &Changes, report: &mut Repo
         let reason = "only boxes can be invisible in Aimbeast, so thin ones follow each side";
         report.add_value(geometry, Some(target), &[reason]);
     }
-}
-
-/// Returns the path of a block's class.
-pub(crate) fn class(kind: &str) -> FString {
-    FString::new(&format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C"))
-}
-
-/// Builds the two lists for some blocks: their classes, and where they are.
-fn block_records(names: [&'static str; 2], blocks: &[Block]) -> [NamedValue; 2] {
-    let transforms = blocks.iter().map(transform);
-    let transforms = StructArray {
-        name: names[1].into(),
-        array_index: 0,
-        struct_name: "Transform".into(),
-        guid: ENGINE,
-        elements: transforms.collect(),
-    };
-    let classes = blocks.iter().map(|block| class(block.kind));
-    [
-        (names[0], Value::Strs(classes.collect())),
-        (names[1], Value::Structs(transforms)),
-    ]
 }
 
 /// Builds all records of a map in the order of the newest known files.

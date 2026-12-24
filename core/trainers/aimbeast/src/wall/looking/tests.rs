@@ -1,6 +1,6 @@
 //! Tests for bots that look for walls.
 
-use crate::wall::looking::Looking;
+use super::*;
 use crate::wall::write::WHOLE;
 use contracts::model::BotKind;
 use contracts::model::Sourced;
@@ -14,7 +14,6 @@ use geometry::space::Rotation;
 use physics::distances::FRAME;
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
-use physics::walls::Side;
 use simulation::samples::map;
 use simulation::samples::runner;
 use simulation::zones::actor::Actor;

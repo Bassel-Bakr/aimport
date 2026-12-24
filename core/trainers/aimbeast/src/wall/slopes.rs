@@ -24,6 +24,7 @@ use crate::common::looks::SIDES;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
+use contracts::model::BotKind;
 use contracts::model::map::Area;
 use contracts::model::map::Map;
 use contracts::model::profiles::Bot;
@@ -35,7 +36,7 @@ use geometry::solid::Surface;
 use geometry::space::Point;
 
 /// Reason for a bot that may leave its slope.
-pub(crate) const LEAVES: &str = "a bot that flies along a slope leaves it at walls that are not across it, \
+const LEAVES: &str = "a bot that flies along a slope leaves it at walls that are not across it, \
                                  because Aimbeast looks for walls to the side and above by itself";
 
 /// Smallest part of a direction in another one that is the same.
@@ -154,7 +155,7 @@ fn ends(map: &Map, name: &str, slope: Slope) -> Option<Vec<(usize, Point)>> {
 }
 
 /// Makes the walls at the ends of the slopes of a bot large enough. Tells whether the bot stays on them.
-pub(crate) fn widen(map: &mut Map, name: &str, bot: &Bot) -> bool {
+fn widen(map: &mut Map, name: &str, bot: &Bot) -> bool {
     let Some(slope) = Slope::of(bot) else {
         return true;
     };
@@ -193,4 +194,17 @@ pub(crate) fn records(map: Option<&Map>, name: &str, bot: &Bot) -> Vec<NamedValu
     records.push((SHARE, number(1.0)));
     records.push(("GameVersion", number(EXACT_LOOKS)));
     records
+}
+
+/// Returns the map with walls that are large enough at the ends of the slopes along which bots fly.
+pub(crate) fn with_ends(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>) -> Map {
+    let bots = kinds
+        .iter()
+        .filter_map(|kind| Some((&kind.name, kind.profile.as_ref()?)));
+    let mut stay = true;
+    for (name, bot) in bots {
+        stay &= widen(&mut map, name, &bot.value);
+    }
+    reasons.extend((!stay).then_some(LEAVES));
+    map
 }

@@ -1,6 +1,8 @@
 //! The things in a map file: where each of them is, and the lists of them.
 
 use crate::common::blocks::Block;
+use crate::file::files::Profile;
+use crate::file::format::FString;
 use crate::file::format::StructArray;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
@@ -9,6 +11,9 @@ use crate::file::parts::NamedValue;
 use geometry::mesh::Placement;
 use geometry::space::Point;
 use geometry::space::Rotation;
+
+/// Identifier of the engine's own structs.
+const ENGINE: [u8; 16] = [0; 16];
 
 /// A list of things in a map.
 pub(crate) struct List {
@@ -99,4 +104,51 @@ pub(crate) fn structs(list: &List, elements: Vec<Vec<Tag>>) -> NamedValue {
         elements,
     };
     (list.name, Value::Structs(things))
+}
+
+/// Returns the path of a block's class.
+pub(crate) fn class(kind: &str) -> FString {
+    FString::new(&format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C"))
+}
+
+/// Builds the two lists for some blocks: their classes, and where they are.
+pub(crate) fn block_records(names: [&'static str; 2], blocks: &[Block]) -> [NamedValue; 2] {
+    let transforms = blocks.iter().map(transform);
+    let transforms = StructArray {
+        name: names[1].into(),
+        array_index: 0,
+        struct_name: "Transform".into(),
+        guid: ENGINE,
+        elements: transforms.collect(),
+    };
+    let classes = blocks.iter().map(|block| class(block.kind));
+    [
+        (names[0], Value::Strs(classes.collect())),
+        (names[1], Value::Structs(transforms)),
+    ]
+}
+
+/// Returns the name of a kind from the path of its class.
+pub(crate) fn kind(class: &FString) -> String {
+    let class = class.to_string();
+    let name = class.rsplit('/').next().unwrap_or_default();
+    name.split('.').next().unwrap_or_default().to_owned()
+}
+
+/// Returns the kind of each block in a list, and where it is. Those without a
+/// place are left out.
+pub(crate) fn blocks<'a>(
+    profile: &'a Profile,
+    name: &str,
+) -> impl Iterator<Item = (String, Placement)> + use<'a> {
+    let classes = match profile.value(name) {
+        Some(Value::Strs(classes)) => classes.as_slice(),
+        _ => &[],
+    };
+    let transforms = match profile.value(&format!("{name}Transform")) {
+        Some(Value::Structs(transforms)) => transforms.elements.as_slice(),
+        _ => &[],
+    };
+    let blocks = classes.iter().zip(transforms);
+    blocks.map(|(class, transform)| (kind(class), placement(transform)))
 }

@@ -2,21 +2,20 @@
 
 use crate::common::meshes::parts;
 use crate::common::places::find_tag;
+use crate::common::places::kind;
 use crate::common::places::placement;
 use crate::file::format::FString;
 use crate::file::format::Record;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
-use crate::map;
-use crate::map::read::kind;
-use crate::map::write::PADS;
-use crate::map::write::PORTALS;
 use crate::spawn::write::marker;
-use crate::zone::write::PAD;
-use crate::zone::write::PAD_FIELDS;
-use crate::zone::write::PORTAL;
-use crate::zone::write::PORTAL_FIELDS;
+use crate::zone::things::PAD;
+use crate::zone::things::PAD_FIELDS;
+use crate::zone::things::PADS;
+use crate::zone::things::PORTAL;
+use crate::zone::things::PORTAL_FIELDS;
+use crate::zone::things::PORTALS;
 use contracts::draft::Item;
 use contracts::draft::Kind;
 use contracts::model::map::Spawn;
@@ -285,7 +284,7 @@ impl Items<'_> {
             return Err(NO_LIST.to_owned());
         };
         classes.truncate(index);
-        classes.push(map::write::class(class));
+        classes.push(crate::common::places::class(class));
         if let Some(Value::Ints(groups)) = self.groups(list) {
             groups.resize(index + 1, 1);
         }
