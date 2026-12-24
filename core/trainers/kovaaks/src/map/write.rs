@@ -126,15 +126,24 @@ pub(crate) fn new_brush(mesh: &str, surface: Surface) -> Option<String> {
         rotation: Rotation::default(),
         scale: Point::new(1.0, 1.0, 1.0),
     };
-    let brush = brush(surface, mesh, &place, sides);
-    Some(indent(&show(&brush), OBJECT))
+    Some(object_text(&brush(surface, mesh, &place, sides)))
 }
 
 /// Returns the text of a new spawn point for some teams in the middle of a map, as it is in the list of objects.
 pub(crate) fn new_spawn(teams: u32) -> String {
     let middle = Point::default();
-    let spawn = spawn(teams, middle, Rotation::default(), Point::default(), "");
-    indent(&show(&spawn), OBJECT)
+    object_text(&spawn(
+        teams,
+        middle,
+        Rotation::default(),
+        Point::default(),
+        "",
+    ))
+}
+
+/// Returns the text of an object as it is in the list of objects.
+pub(crate) fn object_text(object: &Value) -> String {
+    indent(&show(object), OBJECT)
 }
 
 /// Writes a whole map from the text of its objects.

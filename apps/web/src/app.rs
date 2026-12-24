@@ -4,7 +4,7 @@ use crate::run::Run;
 use crate::shelf::Shelf;
 use crate::zip;
 use contracts::run::Start;
-use desk::{self, Choice, Converted, Fresh, Movement, Old, Plan, Stretch};
+use desk::{self, Choice, Converted, Course, Fresh, Movement, Old, Plan, Stretch};
 use serde::Serialize;
 
 /// What the path of an opened file begins with. The rest of it is the name of the file.
@@ -109,6 +109,7 @@ impl App {
                 let new = self.with_plan(&question, |old, plan| old.save(plan, has_both));
                 download(new.and_then(bundle))
             }
+            "/api/path" => json(&self.path(&question)),
             "/api/movement" => json(&self.movement(&question).map(|it| it.preview())),
             "/api/export" => {
                 let movement = self.movement(&question);
@@ -163,6 +164,13 @@ impl App {
         let stretch = Stretch::read(|name| question.number(name))?;
         let plan = Plan::read_any(question.content)?;
         self.with(question, |old| old.movement(plan.as_ref(), &stretch))
+    }
+
+    /// Returns a path that lets a bot repeat a stretch of its way.
+    fn path(&self, question: &Question) -> Result<Course, String> {
+        let stretch = Stretch::read(|name| question.number(name))?;
+        let plan = Plan::read_any(question.content)?;
+        self.with(question, |old| old.path(plan.as_ref(), &stretch))
     }
 
     /// Begins a run, which ends the one before it.

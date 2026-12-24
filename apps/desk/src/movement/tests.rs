@@ -27,6 +27,15 @@ fn save(numbers: &[(&str, f64)]) -> Result<Movement, String> {
 
 /// Saves a movement of a scenario with some numbers of the page.
 fn save_from(text: &str, numbers: &[(&str, f64)]) -> Result<Movement, String> {
+    with(text, numbers, |old, stretch| old.movement(None, stretch))
+}
+
+/// Does something with a scenario and the stretch that some numbers of the page say.
+fn with<T>(
+    text: &str,
+    numbers: &[(&str, f64)],
+    work: impl FnOnce(&Old, &Stretch) -> Result<T, String>,
+) -> Result<T, String> {
     let find = |_: &FileName| None;
     let installed = |_: &'static dyn Trainer, _: &FileName| None;
     let old = Old {
@@ -41,7 +50,7 @@ fn save_from(text: &str, numbers: &[(&str, f64)]) -> Result<Movement, String> {
         let found = numbers.iter().find(|(own, _)| *own == name);
         found.map(|(_, number)| *number)
     };
-    old.movement(None, &Stretch::read(number)?)
+    work(&old, &Stretch::read(number)?)
 }
 
 /// A movement can be saved for both games, from the scenario and from its conversion.
@@ -113,4 +122,71 @@ fn stretches_need_a_bot() {
     ] {
         assert!(save(&numbers).is_err(), "{numbers:?}");
     }
+}
+
+/// A stretch becomes a path with the turns of the bot, and the bot of the copy follows it.
+#[test]
+fn stretches_become_paths() {
+    let numbers = [("from", 1.0), ("to", 4.0), ("back", 1.0)];
+    let path = with(TEXT, &numbers, |old, stretch| old.path(None, stretch));
+    let Course {
+        change: path,
+        beside,
+    } = path.expect("the bot moves");
+    assert!(beside < 10.0, "{beside}");
+    let Change::Path { bot, points, speed } = &path else {
+        panic!("{path:?}");
+    };
+    assert_eq!(bot, "a");
+    assert!((3..200).contains(&points.len()), "{points:?}");
+    assert!((400.0..=500.0).contains(speed), "{speed}");
+    let sides = points.iter().map(|[_, y, _]| *y);
+    let ends = [
+        sides.clone().fold(f64::MAX, f64::min),
+        sides.fold(f64::MIN, f64::max),
+    ];
+    let plan = Plan {
+        name: "New".to_owned(),
+        changes: vec![path.clone()],
+    };
+    let again = with(TEXT, &numbers, |old, stretch| {
+        old.path(Some(&plan), stretch)
+    });
+    let again = again.expect("the bot moves").change;
+    let Change::Path { points, .. } = &again else {
+        panic!("{again:?}");
+    };
+    let is_within = |y: f64| y > ends[0] - 5.0 && y < ends[1] + 5.0;
+    assert!(
+        points.iter().all(|[_, y, _]| is_within(*y)),
+        "{points:?} {ends:?}"
+    );
+}
+
+/// A bot that stands still has no path.
+#[test]
+fn paths_need_a_way() {
+    let text = TEXT.replace("DodgeProfileNames=d\nDodgeProfileWeights=1.0\n", "");
+    let stretch = [("from", 1.0), ("to", 4.0)];
+    let error = with(&text, &stretch, |old, stretch| old.path(None, stretch)).err();
+    assert_eq!(error.as_deref(), Some(STILL));
+}
+
+/// A body that is too high to fly along waypoints stays at one height, and the path says how far that is beside it.
+#[test]
+fn paths_tell_how_well_they_work() {
+    let text = TEXT.replace("MainBBHeight=60", "MainBBHeight=300");
+    let text = text.replace(
+        "ToggleLeftRight=true",
+        "ToggleLeftRight=true\nJumpFrequency=0.5\nMinJumpTime=0.1\nMaxJumpTime=0.2",
+    );
+    let text = text.replace(
+        "MaxSpeed=500",
+        "MaxSpeed=500\nGravity=3\nJumpVelocityMin=800\nJumpVelocityMax=800",
+    );
+    let path = with(&text, &[("from", 1.0), ("to", 4.0)], |old, stretch| {
+        old.path(None, stretch)
+    });
+    let beside = path.expect("the bot moves").beside;
+    assert!(beside > 30.0, "{beside}");
 }

@@ -20,10 +20,10 @@ const FRAME: f64 = 1.0 / 240.0;
 const KEPT: usize = 4;
 
 /// Angle in degrees above the level from which a bot that flies climbs.
-const CLIMB: f64 = 30.0;
+pub(crate) const CLIMB: f64 = 30.0;
 
 /// Factor of the reach while a bot climbs.
-const CLIMB_REACH: f64 = 3.0;
+pub(crate) const CLIMB_REACH: f64 = 3.0;
 
 /// Widest angle in degrees between a waypoint and where a bot faces at which it presses ahead.
 const AHEAD: f64 = 45.0;
@@ -297,11 +297,11 @@ fn right_of(direction: Point) -> Point {
 }
 
 /// Returns the level part of a way.
-fn level(way: Point) -> Point {
+pub(crate) fn level(way: Point) -> Point {
     Point::new(way.x, way.y, 0.0)
 }
 
 /// Returns the angle of a way above the level, in degrees.
-fn pitch(way: Point) -> f64 {
+pub(crate) fn pitch(way: Point) -> f64 {
     way.z.atan2(level(way).length()).to_degrees()
 }

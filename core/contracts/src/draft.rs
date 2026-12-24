@@ -125,7 +125,7 @@ pub struct Item {
 }
 
 /// A change of a scenario.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Change {
     /// Gives a setting another value.
@@ -180,5 +180,14 @@ pub enum Change {
         list: String,
         /// The position in it.
         index: usize,
+    },
+    /// Lets all bots with a name follow a closed path again and again, instead of moving by themselves.
+    Path {
+        /// Their name in the scenario.
+        bot: String,
+        /// Where the middle of their body turns, at least three places. After the last one comes the first one.
+        points: Vec<[f64; 3]>,
+        /// Their speed in centimetres in each second of the game.
+        speed: f64,
     },
 }

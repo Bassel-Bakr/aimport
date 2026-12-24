@@ -17,6 +17,9 @@ use support::draft::Body;
 /// The text between two objects.
 pub(crate) const GAP: &str = ",\n        ";
 
+/// The property with the names of the characters that a spawn point takes.
+const CHARACTERS: &str = "PermittedCharacterProfiles";
+
 /// Longest distance between two corners of a mesh that count as one.
 const SAME: f64 = 0.01;
 
@@ -32,6 +35,24 @@ struct Texts<'a> {
     /// How it is stretched.
     #[serde(borrow)]
     scale: &'a RawValue,
+}
+
+/// The text of the properties of an object.
+#[derive(Deserialize)]
+struct Outline<'a> {
+    /// Its properties, if it has any.
+    #[serde(borrow, default)]
+    properties: Option<&'a RawValue>,
+}
+
+/// A property as text.
+#[derive(Deserialize)]
+struct Property<'a> {
+    /// Its name.
+    name: String,
+    /// Its value.
+    #[serde(borrow)]
+    value: &'a RawValue,
 }
 
 /// Returns where the place of a zone is in it, as a share of its size from its middle, for the version of a map.
@@ -140,6 +161,40 @@ pub(crate) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
         _ => return None,
     };
     new_brush(mesh, surface)
+}
+
+/// Returns the text of a spawn point for any character of some teams, so that it only takes characters with these names.
+/// Returns nothing for other objects.
+pub(crate) fn reserve(text: &str, names: &str, teams: u32) -> Option<String> {
+    let object: Value = serde_json::from_str(text).ok()?;
+    let is_spawn = matches!(object["name"].as_str(), Some("SpawnPoint" | "SpawnVolume"));
+    let mask = property(&object, "TeamMask").as_u64();
+    let is_met = mask.is_none_or(|mask| mask & u64::from(teams) != 0);
+    let own = property(&object, CHARACTERS).as_str().unwrap_or_default();
+    (is_spawn && is_met && own.trim().is_empty()).then(|| name_characters(text, names))?
+}
+
+/// Writes names into the text of a spawn point without any.
+fn name_characters(text: &str, names: &str) -> Option<String> {
+    let names = serde_json::to_string(names).ok()?;
+    let entry = format!("{{\"name\": \"{CHARACTERS}\", \"value\": {names}}}");
+    let outline: Outline = serde_json::from_str(text).ok()?;
+    let (place, new) = match outline.properties.map(RawValue::get) {
+        None => (text.rfind('}')?, format!(", \"properties\": [{entry}]")),
+        Some(list) => {
+            let properties: Vec<Property> = serde_json::from_str(list).ok()?;
+            let mut own = properties.iter();
+            if let Some(old) = own.find(|property| property.name == CHARACTERS) {
+                let old = span(text, old.value.get());
+                return Some([&text[..old.start], &names, &text[old.end..]].concat());
+            }
+            let gap = if properties.is_empty() { "" } else { ", " };
+            (span(text, list).start + 1, entry + gap)
+        }
+    };
+    let mut text = text.to_owned();
+    text.insert_str(place, &new);
+    Some(text)
 }
 
 /// Returns the text of an object that is somewhere else.

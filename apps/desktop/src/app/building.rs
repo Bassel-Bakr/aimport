@@ -7,7 +7,7 @@ use super::App;
 use super::catalog::Found;
 use super::server::Request;
 use contracts::trainer::Trainer;
-use desk::{Fresh, Movement, Plan, Stretch};
+use desk::{Course, Fresh, Movement, Plan, Stretch};
 use platform::install::{self, Outcome};
 use platform::steam::Steam;
 
@@ -43,6 +43,13 @@ impl App {
         let stretch = Stretch::read(|name| request.number(name))?;
         let plan = Plan::read_any(&request.content)?;
         self.with(request, |old| old.movement(plan.as_ref(), &stretch))
+    }
+
+    /// Returns a path that lets a bot repeat a stretch of its way.
+    pub(super) fn path(&self, request: &Request) -> Result<Course, String> {
+        let stretch = Stretch::read(|name| request.number(name))?;
+        let plan = Plan::read_any(&request.content)?;
+        self.with(request, |old| old.path(plan.as_ref(), &stretch))
     }
 
     /// Puts the movement of a bot into the folders of a game.

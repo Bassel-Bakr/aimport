@@ -1,8 +1,10 @@
 //! Changes a copy of a scenario in its text (docs/builder.md).
 
+mod path;
 #[cfg(test)]
 mod tests;
 
+use crate::editing::path::Course;
 use crate::file::format::{Document, Line, Map, Section};
 use crate::map::pieces::Pieces;
 use contracts::NewScenario;
@@ -125,6 +127,11 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
             Change::Copy { item } => pieces.copy(item)?,
             Change::Remove { item } => pieces.remove(item)?,
             Change::Add { kind, middle } => pieces.add(kind, *middle, teams(top))?,
+            Change::Path { bot, points, speed } => {
+                let speed = *speed;
+                let course = Course { bot, points, speed };
+                course.apply(top, sections, &mut pieces)?;
+            }
             Change::Grow { .. } | Change::Shrink { .. } => {
                 return Err("a scenario of KovaaKs has no such list".to_owned());
             }

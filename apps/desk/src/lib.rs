@@ -5,7 +5,7 @@
 
 mod movement;
 
-pub use movement::{Movement, Preview, Stretch};
+pub use movement::{Course, Movement, Preview, Stretch};
 
 use contracts::draft::{Change, Order, Sheet};
 use contracts::report::Report;

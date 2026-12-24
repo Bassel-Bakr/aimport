@@ -293,6 +293,9 @@ pub(crate) fn edit(
     Ok(Draft { sheet, files })
 }
 
+/// Reason for a path.
+const NO_PATHS: &str = "bots of Aimbeast cannot get a path yet";
+
 /// Makes one change.
 fn apply(files: &mut Vec<Stored>, change: &Change, find_file: FindFile) -> Result<(), String> {
     match change {
@@ -369,6 +372,7 @@ fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
         Change::Copy { item } => items.copy(item),
         Change::Remove { item } => items.remove(item),
         Change::Add { kind, middle } => items.add(kind, *middle),
+        Change::Path { .. } => Err(NO_PATHS.to_owned()),
         Change::Set { .. } | Change::Grow { .. } | Change::Shrink { .. } => Ok(()),
     }
 }

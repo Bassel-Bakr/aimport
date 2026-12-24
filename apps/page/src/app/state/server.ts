@@ -2,7 +2,7 @@
 
 import { Service, signal } from '@angular/core';
 
-import type { Begin, Line, Moment, Outcome, Pair, Plan, Post, Preview } from '../core/data';
+import type { Begin, Course, Line, Moment, Outcome, Pair, Plan, Post, Preview } from '../core/data';
 import { type Download, save } from '../core/download';
 import { TIME } from '../core/stretch';
 import { ask } from './link';
@@ -109,6 +109,11 @@ export class Server {
   /** Says which files a movement would have. */
   movement(wish: Wish, movement: Movement, plan?: Plan): Promise<Preview> {
     return this.send(`/api/movement?${this.aboutMovement(wish, movement)}`, plan);
+  }
+
+  /** Returns a path that lets a bot repeat a stretch of its way. */
+  path(wish: Wish, movement: Movement, plan?: Plan): Promise<Course> {
+    return this.send(`/api/path?${this.aboutMovement(wish, movement)}`, plan);
   }
 
   /** Puts a movement into the folders of its game, or has the browser save it. */

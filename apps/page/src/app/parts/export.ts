@@ -15,6 +15,7 @@ import {
 
 import { advice } from '../core/download';
 import { type Stretch, TIME, present } from '../core/stretch';
+import { Builder } from '../state/builder';
 import { Notice } from '../state/notice';
 import { Panes } from '../state/panes';
 import { type Movement, Server } from '../state/server';
@@ -22,8 +23,11 @@ import { Session } from '../state/session';
 
 const MOST = 1000;
 
+/** How far in centimetres a bot can be beside its path before the dialog says so. */
+const NOTICED = 25;
+
 /** What a movement is saved as. */
-type Kind = 'keys' | 'places';
+type Kind = 'path' | 'keys' | 'places';
 
 /** What the page knows about a kind of file. */
 const FILES: Record<string, { one: string; many: string; text: string }> = {
@@ -51,6 +55,8 @@ const FILES: Record<string, { one: string; many: string; text: string }> = {
   templateUrl: './export.html',
 })
 export class Export {
+  /** The copy that somebody edits. */
+  protected readonly builder = inject(Builder);
   /** The scenario that is shown. */
   protected readonly session = inject(Session);
   /** What is open. */
@@ -63,6 +69,12 @@ export class Export {
   private readonly box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
   /** The kinds of movement. */
   protected readonly kinds: { kind: Kind; name: string; icon: string; text: string }[] = [
+    {
+      kind: 'path',
+      name: 'Path',
+      icon: 'icon-[lucide--route]',
+      text: 'The bot follows the same way at one speed.',
+    },
     {
       kind: 'keys',
       name: 'Keys',
@@ -92,8 +104,10 @@ export class Export {
       game: games[side],
     }));
   });
-  /** The version of the bot. */
-  protected readonly side = signal(0);
+  /** The version that somebody chose. */
+  protected readonly origin = signal(0);
+  /** The version of the bot. A path is always that of the scenario itself. */
+  protected readonly side = computed(() => (this.isPath() ? 0 : this.origin()));
   /** The bots of that version that are there for the whole stretch. */
   protected readonly bots = computed(() => {
     const scene = this.session.pair()?.scenes[this.side()];
@@ -101,10 +115,14 @@ export class Export {
   });
   /** The place of the chosen bot. */
   protected readonly slot = linkedSignal(() => this.bots().at(0)?.slot);
-  /** What the movement is saved as. */
-  protected readonly kind = signal<Kind>('keys');
+  /** What the movement is saved as. Only scenarios of KovaaKs can have paths so far. */
+  protected readonly kind = linkedSignal((): Kind => (this.hasPaths() ? 'path' : 'keys'));
+  /** Whether it becomes a path in a copy of the scenario. */
+  protected readonly isPath = computed(() => this.kind() === 'path');
   /** The names of both games, the one of the scenario first. */
   protected readonly games = computed((): string[] => this.session.pair()?.games ?? []);
+  /** Whether bots of the scenario can follow a path. */
+  protected readonly hasPaths = computed(() => this.games()[0] === 'KovaaKs');
   /** The number of the game that somebody chose. */
   private readonly wanted = signal(0);
   /** The number of the game that gets the files. Only KovaaKs has recordings of places. */
@@ -145,8 +163,22 @@ export class Export {
   });
   /** What a single movement would be. More of them only have other names. */
   protected readonly preview = resource({
-    params: () => this.first(),
+    params: () => (this.isPath() ? undefined : this.first()),
     loader: ({ params }) => this.server.movement(this.session.wish, params, this.session.plan),
+  });
+  /** The path that the bot can follow. */
+  protected readonly path = resource({
+    params: () => (this.isPath() ? this.first() : undefined),
+    loader: ({ params }) => this.server.path(this.session.wish, params, this.session.plan),
+  });
+  /** What the path is like. */
+  protected readonly course = computed(() => {
+    const path = this.path.hasValue() ? this.path.value() : null;
+    if (path?.change.do !== 'path') return null;
+    const { bot, points, speed } = path.change;
+    const count = this.bots().filter(({ name }) => name.startsWith(`${bot}, place `)).length;
+    const beside = path.beside > NOTICED ? path.beside / 100 : 0;
+    return { bot, turns: points.length, speed, count, beside };
   });
   /** The files that somebody gets. */
   protected readonly files = computed(() => {
@@ -167,7 +199,7 @@ export class Export {
   );
   /** What went wrong. */
   protected readonly problem = computed(() => {
-    const error = this.preview.error();
+    const error = this.isPath() ? this.path.error() : this.preview.error();
     return error ? error.message : this.failure();
   });
 
@@ -196,6 +228,14 @@ export class Export {
   /** Forgets the dialog after it was closed. */
   protected leave(): void {
     this.panes.isExport.set(false);
+  }
+
+  /** Opens a copy with the path, or adds it to the one that is open. */
+  protected follow(): void {
+    const path = this.path.value();
+    if (!path) return;
+    this.session.change(path.change);
+    this.close();
   }
 
   /** Saves the files. Those that would be replaced need a second click. */

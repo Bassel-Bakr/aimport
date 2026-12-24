@@ -47,7 +47,7 @@ fn hit_pause(profile: &Settings) -> f64 {
 }
 
 /// Reads the main hitbox. A ball ignores its height.
-fn hitbox(profile: &Settings) -> Hitbox {
+pub(crate) fn hitbox(profile: &Settings) -> Hitbox {
     let number = |key| profile.number(key).unwrap_or_default();
     let radius = number("MainBBRadius");
     let shape = match profile.text("MainBBType") {

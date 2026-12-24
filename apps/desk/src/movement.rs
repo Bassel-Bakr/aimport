@@ -5,10 +5,11 @@ mod tests;
 
 use crate::{Old, Plan, TIMES, place, wish};
 use contracts::Part;
+use contracts::draft::Change;
 use contracts::scene::{Press, Scene, Wish};
 use contracts::take::{Moves, Take};
 use contracts::trainer::{Trainer, is_allowed};
-use geometry::space::Point;
+use geometry::space::{Point, off_line, thin};
 use serde::Serialize;
 use simulation::scene::EVERY;
 
@@ -24,11 +25,29 @@ const PARTS: usize = 6;
 /// A way in centimetres from one moment to the next that is a jump to another place.
 const JUMP: f64 = 400.0;
 
+/// Distance in centimetres from a straight way within which a path has no turn.
+const BESIDE: f64 = 2.0;
+
+/// Slowest mean speed of a path in centimetres a second.
+const SLOWEST: f64 = 1.0;
+
+/// Reason for a stretch in which the bot stays where it is.
+const STILL: &str = "this bot does not move here, so there is no path";
+
 /// Reason for a stretch without a bot.
 const GONE: &str = "this bot is not there for the whole stretch";
 
 /// Reason for a stretch without keys.
 const KEYLESS: &str = "this bot presses no keys here, so only its places can be saved";
+
+/// A path for a bot.
+#[derive(Debug, Serialize)]
+pub struct Course {
+    /// The change that lets the bot follow it.
+    pub change: Change,
+    /// How far in centimetres the bot of the copy is beside it at most.
+    pub beside: f64,
+}
 
 /// Which movement somebody saves.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,10 +129,43 @@ impl Stretch {
         all.get(first..).unwrap_or_default()
     }
 
+    /// Returns the numbers of the track of the bot for each moment of the stretch.
+    fn moments<'a>(&self, scene: &'a Scene) -> Option<&'a [[f32; PARTS]]> {
+        let (moments, _) = scene.tracks.get(self.slot)?.as_chunks::<PARTS>();
+        Some(self.part(moments))
+    }
+
+    /// Returns the change that lets the bot repeat the stretch as a path with its mean speed.
+    fn path(&self, scene: &Scene) -> Result<Change, &'static str> {
+        let mut points = self.points(scene).ok_or(GONE)?;
+        let [kind, ..] = self.moments(scene).ok_or(GONE)?[0];
+        let time = (points.len() - 1) as f64 * scene.frame * EVERY as f64;
+        let speed = way(&points) / time;
+        if speed.is_nan() || speed < SLOWEST {
+            return Err(STILL);
+        }
+        if self.turns_back {
+            points.extend_from_within(1..points.len() - 1);
+            let turn = points.len() / 2 + 1;
+            points[turn..].reverse();
+        }
+        let mut turns = thin(&points, BESIDE);
+        if let [one, other] = turns[..] {
+            turns.insert(1, (one + other) * 0.5);
+        }
+        Ok(Change::Path {
+            bot: scene.bots[kind as usize].name.clone(),
+            points: turns
+                .into_iter()
+                .map(|turn| turn.axes().map(rounded))
+                .collect(),
+            speed: rounded(speed),
+        })
+    }
+
     /// Returns where the bot was, if it was the same one all the time.
     fn points(&self, scene: &Scene) -> Option<Vec<Point>> {
-        let (moments, _) = scene.tracks.get(self.slot)?.as_chunks::<PARTS>();
-        let moments = self.part(moments);
+        let moments = self.moments(scene)?;
         let [kind, ..] = moments.first()?;
         let is_same = *kind >= 0.0 && moments.iter().all(|moment| moment[0] == *kind);
         let points = moments.iter().map(|[_, x, y, z, ..]| {
@@ -171,6 +223,24 @@ impl Old<'_> {
         Ok(movement)
     }
 
+    /// Returns the change of the scenario, or of a copy of it, that lets a bot repeat a stretch of its way, and how well it
+    /// does.
+    pub fn path(&self, plan: Option<&Plan>, stretch: &Stretch) -> Result<Course, String> {
+        let find =
+            |old: &Old| -> Result<Change, String> { Ok(stretch.path(&old.watch(stretch.wish)?)?) };
+        let change = match self.version(plan, false)? {
+            Some(fresh) => fresh.with(self, find)?,
+            None => find(self)?,
+        };
+        let mut changes = plan.map_or_else(Vec::new, |plan| plan.changes.clone());
+        changes.push(change.clone());
+        let name = "Path".to_owned();
+        let copy = self.version(Some(&Plan { name, changes }), false)?;
+        let copy = copy.ok_or(GONE)?;
+        let beside = copy.with(self, |copy| strays(copy, &change, stretch.wish.seed))?;
+        Ok(Course { change, beside })
+    }
+
     /// Plays it with one seed after the other until there are as many different movements as somebody wants. The first
     /// one has to be there, because it is the one that somebody saw.
     fn takes(&self, stretch: &Stretch) -> Result<Vec<Take>, String> {
@@ -217,4 +287,48 @@ impl Movement {
         let parts = self.parts.into_iter();
         parts.map(|part| place(self.game, part)).collect()
     }
+}
+
+/// Returns how far in centimetres the bot of a path is beside it at most, in the first round.
+fn strays(copy: &Old, change: &Change, seed: u64) -> Result<f64, String> {
+    let Change::Path { bot, points, speed } = change else {
+        return Ok(0.0);
+    };
+    let mut corners: Vec<_> = points.iter().copied().map(Point::from).collect();
+    corners.extend_from_within(..1);
+    let time = (way(&corners) / speed).clamp(TIMES[0], TIMES[1]);
+    let life = Some(time);
+    let scene = copy.watch(Wish { time, life, seed })?;
+    let is_own = |kind: f32| {
+        scene
+            .bots
+            .get(kind as usize)
+            .is_some_and(|it| it.name == *bot)
+    };
+    let moments = scene
+        .tracks
+        .iter()
+        .flat_map(|track| track.as_chunks::<PARTS>().0);
+    let own = moments.filter(|[kind, ..]| *kind >= 0.0 && is_own(*kind));
+    let places = own.map(|&[_, x, y, z, ..]| Point::from([x, y, z].map(f64::from)));
+    let distances = places.map(|place| beside(place, &corners));
+    distances.reduce(f64::max).ok_or_else(|| GONE.to_owned())
+}
+
+/// Returns how far a place is from a way along points.
+fn beside(place: Point, points: &[Point]) -> f64 {
+    let steps = points.windows(2);
+    let distances = steps.map(|ends| off_line(place, ends[0], ends[1]));
+    distances.fold(f64::INFINITY, f64::min)
+}
+
+/// Returns the length of a way along points.
+fn way(points: &[Point]) -> f64 {
+    let steps = points.windows(2);
+    steps.map(|pair| (pair[1] - pair[0]).length()).sum()
+}
+
+/// Returns a length in whole tenths of a millimetre, so that a change stays short.
+fn rounded(length: f64) -> f64 {
+    (length * 100.0).round() / 100.0
 }

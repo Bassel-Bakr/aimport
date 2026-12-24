@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::file::format::Section;
 use crate::file::recordings::Recording;
 use crate::file::sections::{Pair, Sections, profile_name, show};
 use crate::file::templates::DODGE;
@@ -286,6 +287,15 @@ fn write_all(
         name
     });
     names.collect()
+}
+
+/// Returns a pattern with this name that only follows the path of the spawn point.
+pub(crate) fn follower(name: &str) -> Vec<Section<'static>> {
+    let mut sections = Sections::default();
+    let mut pairs = dodge(&Pattern::default(), &mut Vec::new());
+    pairs.extend(FOLLOWS.map(|(key, value)| (key, value.to_owned())));
+    sections.add(&DODGE, name, pairs);
+    sections.into_sections()
 }
 
 /// Returns the settings of a pattern that differ from the template.

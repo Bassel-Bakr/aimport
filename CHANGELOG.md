@@ -11,12 +11,18 @@ What changed for players and scenario creators in each version of AimPort. The p
 - Export how a bot moves: press the brackets below the pictures, choose a stretch of the time, and press "Export". You get a
   recording of the keys that the bot presses, for KovaaKs or Aimbeast, or one of its exact places for KovaaKs. You can save
   many at once, each from a run with another seed.
+- Or export it as a path: a copy of the scenario opens whose bot follows that stretch again and again, there and straight
+  back or the same way back. The page tells you if the bot cannot follow it closely. This is for KovaaKs scenarios so far,
+  except those with maps in the old format of Reflex. In Aimbeast, the bot follows the same path if it is alone or if its
+  path has enough room.
 
 ### Better
 
 - Many KovaaKs bots go the wrong way for a moment at the start of each life and then turn around, because they are still slow.
   Now they do that in Aimbeast too, instead of starting in their later direction. About 1 in 5 scenarios has such bots.
 - When you edit a copy, the mark of your own start no longer fills the whole picture with green if your eyes are right there.
+- Bots that follow a path on launch pads in Aimbeast miss one less often. The scenarios of the workshop that we tried
+  convert as before, so this is mostly for paths that you make yourself.
 
 ### Convert again
 

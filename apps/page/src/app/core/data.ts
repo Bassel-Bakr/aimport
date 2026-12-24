@@ -231,7 +231,8 @@ export type Change =
   | { do: 'add'; kind: string; middle: Vec3 }
   | { do: 'place'; item: string; middle: Vec3; size: Vec3; turn: Vec3 }
   | { do: 'copy'; item: string }
-  | { do: 'remove'; item: string };
+  | { do: 'remove'; item: string }
+  | { do: 'path'; bot: string; points: Vec3[]; speed: number };
 
 /** What the server needs to make a copy. */
 export interface Plan {
@@ -263,6 +264,14 @@ export interface Outcome {
   existing: string[];
   /** The folder with the old files, if any were replaced. */
   backup: string | null;
+}
+
+/** A path for a bot. */
+export interface Course {
+  /** The change that lets the bot follow it. */
+  change: Change;
+  /** How far in centimetres the bot of the copy is beside it at most. */
+  beside: number;
 }
 
 /** The files of a movement that somebody could save. */

@@ -121,6 +121,7 @@ impl App {
             ("POST", "/api/install") => tell(self.install(request)),
             ("POST", "/api/build") => Answer::result(self.build(request)),
             ("POST", "/api/save") => tell(self.save(request)),
+            ("POST", "/api/path") => Answer::result(self.path(request)),
             ("POST", "/api/movement") => {
                 Answer::result(self.movement(request).map(|it| it.preview()))
             }

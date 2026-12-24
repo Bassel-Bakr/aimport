@@ -21,6 +21,14 @@ const APART: &str =
 /// Reason for a bot whose first direction is random.
 const MIRRORED: &str = "it flies along a slope, but may begin along the opposite one";
 
+/// What stands between the name of a bot and the slope along which it flies.
+const SLOPE: &str = " (slope ";
+
+/// Returns the name that a bot has in the file, without a slope along which it flies.
+pub(crate) fn own_name(name: &str) -> &str {
+    name.rsplit_once(SLOPE).map_or(name, |(own, _)| own)
+}
+
 /// Reason for a bot with so many slopes that they are rounded.
 const ROUNDED: &str =
     "it flies along slopes that are up to some degrees off, because each needs a bot of its own";
@@ -248,9 +256,9 @@ impl Slopes {
     fn name(&self, bot: &str, angle: f64) -> String {
         let first = if self.is_reversed { -angle } else { angle };
         match first {
-            0.0 => format!("{bot} (slope 0)"),
-            up if up > 0.0 => format!("{bot} (slope {up} up)"),
-            down => format!("{bot} (slope {} down)", -down),
+            0.0 => format!("{bot}{SLOPE}0)"),
+            up if up > 0.0 => format!("{bot}{SLOPE}{up} up)"),
+            down => format!("{bot}{SLOPE}{} down)", -down),
         }
     }
 

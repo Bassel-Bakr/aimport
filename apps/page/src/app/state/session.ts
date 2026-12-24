@@ -2,7 +2,7 @@
 
 import { Service, computed, inject, signal } from '@angular/core';
 
-import type { Pair, Plan } from '../core/data';
+import type { Change, Pair, Plan } from '../core/data';
 import { advice } from '../core/download';
 import { bounds } from '../core/measure';
 import { type Count, type Mouse, Run } from '../core/run';
@@ -213,6 +213,13 @@ export class Session {
     this.builder.start(line);
     this.panes.place.set('list');
     this.reload();
+  }
+
+  /** Adds a change to the copy that is open, or to a new one, and shows it from its start. */
+  change(change: Change): void {
+    if (!this.builder.isOn()) this.edit();
+    this.builder.add(change);
+    this.stretch.set(null);
   }
 
   /** Goes back from the copy to the list. */

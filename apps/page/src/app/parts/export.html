@@ -1,6 +1,6 @@
 <dialog
   #box
-  class="bg-side text-foreground m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-md flex-col rounded-xl border text-sm shadow-2xl backdrop:bg-black/60 open:flex"
+  class="bg-side text-foreground m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-lg flex-col rounded-xl border text-sm shadow-2xl backdrop:bg-black/60 open:flex"
   aria-labelledby="export-title"
   (close)="leave()"
 >
@@ -17,7 +17,7 @@
     </button>
   </header>
   <div class="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
-    @if (sides().length > 1) {
+    @if (sides().length > 1 && !isPath()) {
     <div class="flex flex-col gap-1.5">
       <span class="font-medium">From</span>
       <div class="segments flex" role="group" aria-label="From">
@@ -26,7 +26,7 @@
           class="segment"
           type="button"
           [attr.aria-pressed]="it.side === side()"
-          (click)="side.set(it.side)"
+          (click)="origin.set(it.side)"
         >
           <span class="game" [attr.data-game]="it.game"></span>{{ it.name }}
         </button>
@@ -43,23 +43,28 @@
       </select>
     </label>
     <div class="flex flex-col gap-1.5">
-      <span class="font-medium">Record</span>
-      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Record">
+      <span class="font-medium">As</span>
+      <div class="grid gap-2 sm:grid-cols-3" role="group" aria-label="As">
         @for (it of kinds; track it.kind) {
         <button
-          class="focus-visible:border-ring focus-visible:ring-ring/50 aria-pressed:border-ring aria-pressed:bg-muted flex flex-col items-start gap-1 rounded-lg border p-3 text-start transition-colors outline-none focus-visible:ring-3"
+          class="focus-visible:border-ring focus-visible:ring-ring/50 aria-pressed:border-ring aria-pressed:bg-muted flex flex-col items-start gap-1 rounded-lg border p-3 text-start transition-colors outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50"
           type="button"
+          [disabled]="it.kind === 'path' && !hasPaths()"
           [attr.aria-pressed]="it.kind === kind()"
           (click)="kind.set(it.kind)"
         >
           <span class="flex items-center gap-2 font-medium">
             <span class="icon" [class]="it.icon"></span>{{ it.name }}
           </span>
-          <span class="text-muted-foreground text-xs leading-relaxed">{{ it.text }}</span>
+          <span class="text-muted-foreground text-xs leading-relaxed"
+            >{{ it.text }}{{ it.kind === 'path' && !hasPaths() ? ' Only for scenarios of KovaaKs so
+            far.' : '' }}</span
+          >
         </button>
         }
       </div>
     </div>
+    @if (!isPath()) {
     <div class="flex flex-col gap-1.5">
       <span class="font-medium">For</span>
       <div class="segments flex" role="group" aria-label="For">
@@ -76,7 +81,7 @@
         }
       </div>
     </div>
-    @if (kind() === 'places') {
+    } @if (kind() !== 'keys') {
     <div class="flex flex-col gap-1.5">
       <span class="font-medium">Way back</span>
       <div class="segments flex" role="group" aria-label="Way back">
@@ -92,7 +97,7 @@
         }
       </div>
     </div>
-    }
+    } @if (!isPath()) {
     <div class="flex flex-col gap-1.5">
       <label class="font-medium" for="export-count">How many</label>
       <div class="flex items-center gap-3">
@@ -114,13 +119,33 @@
         </span>
       </div>
     </div>
+    }
     <div class="flex flex-col gap-1.5" aria-live="polite">
       <span class="font-medium">You get</span>
-      @if (preview.isLoading()) {
+      @if (preview.isLoading() || path.isLoading()) {
       <p class="text-muted-foreground flex items-center gap-2 rounded-lg border p-3">
         <span class="icon icon-[lucide--loader-circle] animate-spin"></span>Playing the scenario
       </p>
-      } @else if (files().length) {
+      } @else if (isPath()) { @if (course(); as course) {
+      <p class="flex gap-2.5 rounded-lg border p-3">
+        <span class="icon icon-[lucide--pencil] text-muted-foreground mt-0.5"></span>
+        <span class="min-w-0 wrap-anywhere">
+          {{ builder.isOn() ? 'A path in the copy that is open' : 'A copy of the scenario' }}
+          <span class="text-muted-foreground block text-xs leading-relaxed">
+            {{ course.count > 1 ? 'All ' + course.count + ' bots called ' : '' }}{{ course.bot }} {{
+            course.count > 1 ? 'follow' : 'follows' }} the path with {{ course.turns }} turns at {{
+            course.speed | number: '1.0-0' }} cm/s, again and again. You see it in the pictures
+            before you save the copy.
+          </span>
+          @if (course.beside) {
+          <span class="mt-1.5 block text-xs leading-relaxed text-close">
+            It gets up to {{ course.beside | number: '1.1-1' }} m away from the stretch, because
+            tall or very fast bots cannot follow waypoints closely. “Places” keeps it exactly.
+          </span>
+          }
+        </span>
+      </p>
+      } } @else if (files().length) {
       <ul class="flex flex-col gap-2 rounded-lg border p-3">
         @for (file of files(); track file.name) {
         <li class="flex gap-2.5">
@@ -157,6 +182,12 @@
   </div>
   <footer class="flex items-center justify-end gap-2 border-t px-4 py-3">
     <button class="btn" type="button" (click)="close()">Cancel</button>
+    @if (isPath()) {
+    <button class="btn btn-primary" type="button" [disabled]="!course()" (click)="follow()">
+      <span class="icon icon-[lucide--pencil]"></span>
+      {{ builder.isOn() ? 'Add to the copy' : 'Open the copy' }}
+    </button>
+    } @else {
     <button
       class="btn btn-primary"
       type="button"
@@ -169,5 +200,6 @@
       files } @else { <span class="icon icon-[lucide--save]"></span>Save {{ files().length * count()
       }} {{ files().length * count() === 1 ? 'file' : 'files' }} }
     </button>
+    }
   </footer>
 </dialog>

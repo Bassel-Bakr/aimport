@@ -286,7 +286,7 @@ Somebody marks a stretch of the time below the pictures and presses "Export". A 
 
 | | Keeps | Loses | KovaaKs | Aimbeast |
 |---|---|---|---|---|
-| Path (planned) | the places | changes of speed: the bot has the mean speed of the stretch all the way | a new scenario whose bot follows waypoints (C-051) | a new scenario whose bot moves along launch pads or spawn points (C-051, C-052) |
+| Path | the places | changes of speed: the bot has the mean speed of the stretch all the way | a copy whose bot follows waypoints (docs/builder.md, C-051) | not yet for a scenario of Aimbeast. The conversion of the copy has launch pads or spawn points instead (C-051, C-052) |
 | Recording of keys | the directions that the bot presses | the places: the bot that repeats them has its own speed, does not turn around at walls and keeps no distance | `.plbck` in `Playbacks`, and a movement profile that plays it, `.dodge` in `Dodge` | `.tds` in `Bots/TDS`, which a bot names as its movement profile |
 | Recording of places | the places and the speeds | the physics: walls do not stop the bot, and the places are those of this map | the same two files, with `PlaybackMode=AbsolutePosition` | not possible, because recordings only have directions |
 
@@ -299,7 +299,10 @@ Somebody marks a stretch of the time below the pictures and presses "Export". A 
   between them, but no jumping, crouching or flying up and down. The dialog lists what the format cannot hold before the files are saved.
 - **How Aimbeast plays them.** 5 steps from a random place of the recording, then 5 from another one, and never the first and the
   last step of all. So the file has one more step without a direction at each end. A stretch of 5 steps always plays the same way.
-- **Saving** works like "Install": files that are there already with something else in them need a second click and are kept in the
+- **Path** saves nothing at first. It opens "Edit a copy" with the path as a change, or adds it to the copy that is open. The pictures show how the bot follows it in both
+  games, and the copy is saved there. The path is always that of the bot in the scenario itself, not in the conversion.
+  If the bot of the copy would get more than 25 cm away from the stretch, the dialog says how far before anything opens.
+- **Saving** of recordings works like "Install": files that are there already with something else in them need a second click and are kept in the
   backup folder. In a browser, the files are downloaded.
 
 Limits: whether the editor of KovaaKs offers a recording that was not made in the game is not known. The code that loads and plays

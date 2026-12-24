@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 const TOLERANCE: f64 = 2.0;
 
 /// Acceleration of a bot that follows a path, in cm/s², so high that it reaches its speed at once.
-const PATH_ACCELERATION: f64 = 1_000_000.0;
+pub(crate) const PATH_ACCELERATION: f64 = 1_000_000.0;
 
 /// Team of the bots in a new map.
 const BOTS: u32 = 2;
@@ -26,12 +26,23 @@ const BOTS: u32 = 2;
 /// Returns the waypoints of a path and the spawn point of its bots, which starts at its first point.
 pub(crate) fn objects(path: &Path, group: usize, characters: &str) -> Vec<Value> {
     let points = waypoints(&path.points);
+    course(&points, points[0], group, characters, BOTS)
+}
+
+/// Returns waypoints, and the spawn point of characters of some teams that follow them from a start on again and again.
+pub(crate) fn course(
+    points: &[Point],
+    start: Point,
+    group: usize,
+    characters: &str,
+    teams: u32,
+) -> Vec<Value> {
     let names = Vec::from_iter((1..=points.len()).map(|number| format!("Path{group}_{number}")));
-    let waypoints = names.iter().zip(&points);
+    let waypoints = names.iter().zip(points);
     let waypoints =
         waypoints.map(|(name, point)| objects::waypoint(name, *point, Rotation::default()));
     let mut objects = Vec::from_iter(waypoints);
-    objects.push(spawn(points[0], &names.join(","), characters));
+    objects.push(spawn(start, &names.join(","), characters, teams));
     objects
 }
 
@@ -40,11 +51,11 @@ pub(crate) fn waypoints(points: &[Point]) -> Vec<Point> {
     thin(points, TOLERANCE)
 }
 
-/// Builds the spawn point of bots that follow a path along waypoints with these names again and again.
-fn spawn(position: Point, path: &str, characters: &str) -> Value {
+/// Builds the spawn point of bots of some teams that follow a path along waypoints with these names again and again.
+fn spawn(position: Point, path: &str, characters: &str, teams: u32) -> Value {
     let properties = json!([
         {"name": "Name", "value": ""},
-        {"name": "TeamMask", "value": BOTS},
+        {"name": "TeamMask", "value": teams},
         {"name": "Path", "value": path},
         {"name": "LoopingPath", "value": true},
         {"name": "PermittedCharacterProfiles", "value": characters},

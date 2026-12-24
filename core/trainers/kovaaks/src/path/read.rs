@@ -15,6 +15,7 @@ use crate::file::json::property;
 use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
 use crate::file::value::Value;
+use crate::path::aiming::Aim;
 use crate::path::steering::{FULL, Facing, Steering, round_length};
 use contracts::scenario::map::{Map, Path as Route};
 use contracts::scenario::profiles::{
@@ -217,14 +218,13 @@ fn route(path: &Path, scene: Scene, bot: &mut Sourced<Bot>, follows: Follows) ->
 /// Returns how a bot steers along a path, as it follows it, where the player stands.
 fn steering(bot: &Bot, follows: Follows, player: Point) -> Steering {
     let movement = &bot.character.movement;
-    let hitbox = &bot.character.hitbox;
-    let head = hitbox.head.map_or(0.0, |head| head.radius + head.offset);
+    let aim = Aim::of(&bot.character.hitbox);
     Steering {
         speed: movement.speed,
         acceleration: movement.acceleration,
         friction: movement.friction,
-        below: hitbox.height / 2.0 + head,
-        reach: 2.0 * hitbox.radius,
+        below: aim.below,
+        reach: aim.reach,
         flies: movement.flight.is_some(),
         faces: if follows.at_player {
             Facing::Player(player)

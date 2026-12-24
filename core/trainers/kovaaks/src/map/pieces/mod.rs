@@ -11,6 +11,7 @@ use std::ops::Range;
 use crate::common::teams::Teams;
 use crate::file::format::Map;
 use crate::file::value::Value;
+use crate::map::write::object_text;
 use contracts::draft::{Item, Kind};
 use geometry::mesh::Placement;
 use serde::Deserialize;
@@ -35,6 +36,9 @@ const KINDS: [(Kind, bool); 7] = [
 const fn kind_of(id: &'static str, name: &'static str) -> Kind {
     Kind { id, name }
 }
+
+/// Reason for waypoints in a map that cannot have any.
+const OLD: &str = "this map is in the old format of Reflex, which has no waypoints, but you can export places there";
 
 /// Reason for items whose text is too unusual.
 const UNUSUAL: &str = "this item cannot be moved";
@@ -262,6 +266,32 @@ impl<'a> Pieces<'a> {
         let text = text.filter(|_| self.is_open);
         let index = self.push(text.ok_or("nothing like this can be added")?);
         self.place(&index.to_string(), fresh(middle))
+    }
+
+    /// Puts objects behind all others, if the map can have any.
+    pub(crate) fn append(&mut self, objects: &[serde_json::Value]) -> Result<(), &'static str> {
+        if !self.is_open || matches!(self.form, Form::Reflex) {
+            return Err(OLD);
+        }
+        for object in objects {
+            self.push(object_text(object));
+        }
+        Ok(())
+    }
+
+    /// Has every spawn point that any character of some teams can use only take characters with these names, which
+    /// have commas between them.
+    pub(crate) fn reserve(&mut self, names: &str, teams: u32) {
+        for piece in &mut self.all {
+            if let Some(text) = objects::reserve(&piece.text, names, teams) {
+                piece.text = text;
+            }
+        }
+    }
+
+    /// Tells whether a text is in any object.
+    pub(crate) fn has(&self, text: &str) -> bool {
+        self.all.iter().any(|piece| piece.text.contains(text))
     }
 
     /// Takes an item away.
