@@ -16,8 +16,13 @@ const SOURCES: [&str; 8] = [
     ".postcssrc.json",
 ];
 
-/// The texts of its help, which are in the docs.
-const HELP: [&str; 2] = ["about.md", "features.md"];
+/// The texts of its help.
+const HELP: [&str; 4] = [
+    "CHANGELOG.md",
+    "docs/about.md",
+    "docs/features.md",
+    "docs/settings.md",
+];
 
 /// The types of the files that the page can have, by the ends of their names.
 const KINDS: [(&str, &str); 4] = [
@@ -34,7 +39,7 @@ fn main() {
         println!("cargo::rerun-if-changed=page/{source}");
     }
     for text in HELP {
-        println!("cargo::rerun-if-changed=../docs/{text}");
+        println!("cargo::rerun-if-changed=../{text}");
     }
     if let Err(reason) = build() {
         println!("cargo::error=the page cannot be built: {reason}");

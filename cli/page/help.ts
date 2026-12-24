@@ -1,9 +1,11 @@
 // Turns the texts for the help of the page into code (docs/web.md).
 
 import type { Feature, Result, Section } from './src/app/core/features';
+import type { Changes, Kind, Release } from './src/app/core/releases';
 import { type Group, type Setting, byPlace } from './src/app/core/settings';
 
-const DOCS = `${import.meta.dir}/../../docs`;
+const ROOT = `${import.meta.dir}/../..`;
+const DOCS = `${ROOT}/docs`;
 const TARGET = `${import.meta.dir}/src/app/core/pages.gen.ts`;
 const NOTHING = '–';
 const RESULTS: Record<string, Result | null> = {
@@ -13,6 +15,13 @@ const RESULTS: Record<string, Result | null> = {
   'Left out': 'left',
   [NOTHING]: null,
 };
+const KINDS: Record<string, Kind> = {
+  New: 'new',
+  Better: 'better',
+  Fixed: 'fixed',
+  'Convert again': 'again',
+};
+const DAY = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
 /** Returns the cells of a row. */
 const cellsOf = (line: string): string[] =>
@@ -73,6 +82,30 @@ function check(groups: Group[]): void {
   if (byPlace(groups).size !== count) throw new Error('docs/settings.md has a setting twice');
 }
 
+/** Reads the changes of one kind. */
+function changes(text: string): Changes {
+  const [title, ...lines] = text.split(/\r?\n/);
+  const kind = KINDS[title.trim()];
+  const [, ...items] = lines.join('\n').split(/^- /m);
+  if (!kind || !items.length) {
+    throw new Error(`CHANGELOG.md has a part that the page cannot show: ${title}`);
+  }
+  return { kind, texts: items.map((item) => item.replace(/\s+/g, ' ').trim()) };
+}
+
+/** Reads a version of the changelog. Its title ends with the day. */
+function release(text: string): Release {
+  const [head, ...parts] = text.split(/^### /m);
+  const [version, day] = head.trim().split(` ${NOTHING} `);
+  return { version, date: DAY.format(new Date(day)), changes: parts.map(changes) };
+}
+
+/** Stops if the newest version has no notes. */
+function checkNewest([newest]: Release[], cargo: string): void {
+  const version = /^version = "(.+)"/m.exec(cargo)?.[1];
+  if (newest.version !== version) throw new Error(`CHANGELOG.md does not begin with ${version}`);
+}
+
 const [about, features, settings] = await Promise.all(
   ['about.md', 'features.md', 'settings.md'].map((file) => Bun.file(`${DOCS}/${file}`).text()),
 );
@@ -81,9 +114,15 @@ const sections = parts.map(section);
 const [note, ...kinds] = settings.split(/^## /m);
 const groups = kinds.map(group);
 check(groups);
+const [log, cargo] = await Promise.all(
+  ['CHANGELOG.md', 'Cargo.toml'].map((file) => Bun.file(`${ROOT}/${file}`).text()),
+);
+const releases = log.split(/^## /m).slice(1).map(release);
+checkNewest(releases, cargo);
 const code = `// Written by help.ts.
 
 import type { Section } from './features';
+import type { Release } from './releases';
 import type { Group } from './settings';
 
 /** The text about AimPort, as HTML. */
@@ -111,5 +150,8 @@ export const NOTE: string = ${JSON.stringify(Bun.markdown.html(note.replace(/^# 
 
 /** The settings of both games. */
 export const GROUPS: Group[] = ${JSON.stringify(groups, null, 2)};
+
+/** All versions with their changes, the newest one first. */
+export const RELEASES: Release[] = ${JSON.stringify(releases, null, 2)};
 `;
 await Bun.write(TARGET, code);

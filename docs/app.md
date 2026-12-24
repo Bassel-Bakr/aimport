@@ -86,14 +86,17 @@ the settings of the mouse, the last runs and the keys. It opens by itself after 
 
 ### The help
 
-"Help" covers the page. It has the texts of `docs/about.md`, `docs/features.md` and `docs/settings.md`, with a list of their sections on the
-left. "Back" above it, "Help" and the Esc key go back to the scenario.
+"Help" covers the page. It has the texts of `docs/about.md`, `docs/features.md`, `docs/settings.md` and `CHANGELOG.md`, with
+a list of their sections on the left. "Back" above it, "Help" and the Esc key go back to the scenario.
 
 - The tables of the features show one direction at a time, so they have one result for each feature instead of two.
   Features that do not exist in the game of the original are not shown then.
 - A search, and a button for each result with its count, choose what is shown.
 - In a narrow window, each row becomes a block with everything below each other.
 
+- "What's new" has all versions with their day, the newest one first. The changes are grouped by what is new,
+  better or fixed, and by which scenarios are worth converting again. After an update, "Help" and "What's new" have a blue
+  dot until somebody opens that page. The browser remembers the version for that, and a new visitor sees no dot.
 - "Settings" has all rows of `docs/settings.md`. The search finds a setting by its name in the files, by its name in the
   game and by what it does. `#setting/KovaaKs/ScorePerKill` in the address opens it at one setting, so a link can be shared,
   and the Back button of the browser returns to where somebody clicked.

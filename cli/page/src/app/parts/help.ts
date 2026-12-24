@@ -14,17 +14,19 @@ import {
 
 import { type Result, count, find } from '../core/features';
 import { LOOKS } from '../core/looks';
-import { ABOUT, ENDS, GROUPS, INTRO, NOTE, SECTIONS } from '../core/pages.gen';
+import { ABOUT, ENDS, GROUPS, INTRO, NOTE, RELEASES, SECTIONS } from '../core/pages.gen';
+import { KINDS } from '../core/releases';
 import { seek } from '../core/settings';
+import { News } from '../state/news';
 import { Panes } from '../state/panes';
 import { Names } from './names';
 
 const RESULTS: Result[] = ['same', 'close', 'searched', 'left'];
 
 /** A page of the help. */
-type Page = 'about' | 'features' | 'settings';
+type Page = 'about' | 'features' | 'settings' | 'news';
 
-/** Shows the text about the app, the features and the settings in place of everything else. */
+/** Shows the text about the app, the features, the settings and the versions in place of everything else. */
 @Component({
   selector: 'app-help',
   imports: [Names],
@@ -39,6 +41,8 @@ export class Help {
   readonly closed = output();
   /** What is open. */
   protected readonly panes = inject(Panes);
+  /** Whether there is something new. */
+  protected readonly news = inject(News);
   /** Everything that waits for the next picture. */
   private readonly injector = inject(Injector);
   /** The part that scrolls. */
@@ -53,6 +57,10 @@ export class Help {
   protected readonly note = NOTE;
   /** What stands below the tables. */
   protected readonly ends = ENDS;
+  /** All versions with their changes. */
+  protected readonly releases = RELEASES;
+  /** How kinds of changes look. */
+  protected readonly kinds = KINDS;
   /** How results look. */
   protected readonly looks = LOOKS;
   /** The names of the games, in the order of the tables. */
@@ -104,6 +112,7 @@ export class Help {
     this.top = null;
     this.panes.leave();
     this.chosen.set(page);
+    if (page === 'news') this.news.see();
     this.go(part ?? 0);
   }
 

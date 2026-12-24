@@ -16,6 +16,7 @@ import { Stage } from './parts/stage';
 import { Builder } from './state/builder';
 import { Catalog } from './state/catalog';
 import { isWeb } from './state/link';
+import { News } from './state/news';
 import { Notice } from './state/notice';
 import { Panes, type Place, type Tab } from './state/panes';
 import { Session } from './state/session';
@@ -40,6 +41,8 @@ export class App {
   protected readonly builder = inject(Builder);
   /** What it says. */
   protected readonly notice = inject(Notice);
+  /** Whether there is something new. */
+  protected readonly news = inject(News);
   /** What is open. */
   protected readonly panes = inject(Panes);
   /** The colours. */

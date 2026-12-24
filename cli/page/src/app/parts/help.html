@@ -60,6 +60,26 @@
     <span class="text-muted-foreground text-xs tabular-nums">{{ group.settings.length }}</span>
   </button>
   } }
+  <button
+    class="line items-center max-md:w-auto max-md:whitespace-nowrap"
+    type="button"
+    [attr.aria-current]="page() === 'news'"
+    (click)="open('news')"
+  >
+    What's new @if (news.isUnseen()) {
+    <span class="bg-searched size-2 rounded-full" role="img" aria-label="not read yet"></span>
+    }
+  </button>
+  @if (page() === 'news') { @for (release of releases; track release.version) {
+  <button
+    class="line text-soft items-center max-md:w-auto max-md:whitespace-nowrap md:ps-6"
+    type="button"
+    (click)="open('news', release.version)"
+  >
+    <span class="flex-1">{{ release.version }}</span>
+    <span class="text-muted-foreground text-xs tabular-nums max-md:hidden">{{ release.date }}</span>
+  </button>
+  } }
 </nav>
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
   @if (page() === 'features') {
@@ -136,7 +156,29 @@
   <div #text class="relative min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-16 md:px-8" tabindex="-1">
     @if (page() === 'about') {
     <div class="prose" [innerHTML]="about"></div>
-    } @else if (page() === 'settings') { @if (!sought().trim()) {
+    } @else if (page() === 'news') { @for (release of releases; track release.version) {
+    <section class="max-w-[54rem] pb-10" [attr.data-part]="release.version">
+      <h2 class="flex flex-wrap items-baseline gap-x-3 text-xl font-semibold tracking-tight">
+        {{ release.version }}
+        <span class="text-muted-foreground text-sm font-normal tracking-normal"
+          >{{ release.date }}</span
+        >
+      </h2>
+      @for (part of release.changes; track part.kind) {
+      <div class="gap-6 border-b py-4 md:flex">
+        <h3 class="flex shrink-0 items-center gap-2 self-start font-medium max-md:mb-2 md:w-36">
+          <span class="icon text-muted-foreground" [class]="kinds[part.kind].icon"></span>{{
+          kinds[part.kind].name }}
+        </h3>
+        <ul class="text-soft flex min-w-0 list-disc flex-col gap-2 ps-4">
+          @for (text of part.texts; track text) {
+          <li [appNames]="text" [games]="games"></li>
+          }
+        </ul>
+      </div>
+      }
+    </section>
+    } } @else if (page() === 'settings') { @if (!sought().trim()) {
     <div class="prose" [innerHTML]="note"></div>
     } @for (group of groups(); track group) {
     <section class="max-w-[80rem] pt-6" [attr.data-part]="group.game + ': ' + group.title">

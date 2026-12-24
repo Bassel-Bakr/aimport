@@ -22,12 +22,13 @@
     #help
     class="btn btn-sm md:ms-auto"
     type="button"
-    aria-label="Help"
+    [attr.aria-label]="news.isUnseen() ? 'Help, with something new' : 'Help'"
     [attr.aria-expanded]="panes.isHelp()"
     (click)="panes.showHelp(!panes.isHelp())"
   >
     <span class="icon icon-[lucide--circle-question-mark]"></span>
     <span class="max-md:hidden">Help</span>
+    @if (news.isUnseen()) { <span class="bg-searched size-2 rounded-full"></span> }
   </button>
   <button
     class="btn btn-icon btn-sm"

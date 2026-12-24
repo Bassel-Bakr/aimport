@@ -1,0 +1,42 @@
+# Changelog
+
+What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
+
+## 0.1.0-beta.2 – 2026-12-24
+
+### New
+
+- The scenarios, the pictures and the report are side by side, so you no longer scroll from one to the other.
+- The report is grouped by what is left out, close, the same or without effect. The numbers of both versions are bars.
+- The page also has light colours, and remembers your choice.
+- The name of a setting shows what the game calls it and what it does. The help has a page with 254 settings of both games.
+- Rockets and other projectiles fly when you play, and their explosions hit every bot nearby.
+- Bots with a gun shoot at you when you play a KovaaKs scenario. Their hits push you and take health away.
+- The help lists what each version changed.
+
+### Better
+
+- Bots that block each other no longer run through each other in the pictures.
+- Bots and players slide down slopes that are too steep to walk on, as in the games.
+- The distance between a bot and the player also counts the height, as both games do.
+- Jetpacks of Aimbeast bots take their time to reach their full force.
+
+### Fixed
+
+- Targets that change their size in Aimbeast (`EnableSizeShifting?`) also do that in the pictures and when you play.
+- Bots are as low as in the game while they crouch, and as hard to hit.
+
+### Convert again
+
+- About 70 scenarios convert a little differently now, such as Popcorn, Air Angelic, Curvesphere and VT ArcStrafe Advanced,
+  because distances and slopes are closer to the games.
+
+## 0.1.0-beta.1 – 2026-12-23
+
+### New
+
+- The first version. It converts scenarios in both directions, and reports what each conversion leaves out or only comes
+  close to.
+- It shows the original and the conversion together in 3D, and lets you play both.
+- You can change a copy of a scenario, and convert that too.
+- It runs as a program for Windows, and in the browser.
