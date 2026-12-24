@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::pads::TrackPad;
 use contracts::model::Scenario as Model;
 use contracts::model::Sourced;
 use contracts::model::map::Area;
@@ -119,20 +120,6 @@ const OPENED: &str = "scenery that nothing touches is left out where the bot pas
 
 /// Reason for frame rates that the check does not cover.
 const FEW_FRAMES: &str = "below 60 frames a second, it may leave its track";
-
-/// A launch pad of a track, in the coordinates of the model: a gate across the way to a point, which sends
-/// the bot on to the next one.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct TrackPad {
-    /// Middle of its box.
-    pub middle: Point,
-    /// How it is turned: its first axis leads along the way to its point.
-    pub rotation: Rotation,
-    /// Thickness of its box along that way, and its width and height.
-    pub size: Point,
-    /// Speed that it gives along the way to the next point.
-    pub speed: Point,
-}
 
 /// A path that a bot follows along a track.
 #[derive(Clone)]

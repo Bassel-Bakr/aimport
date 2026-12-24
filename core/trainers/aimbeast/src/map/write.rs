@@ -15,10 +15,12 @@ use crate::common::bodies::EYE_HEIGHT;
 use crate::common::bodies::HALF_PLAYER;
 use crate::common::bodies::half_body;
 use crate::common::bodies::is_still;
+use crate::common::pads::TrackPad;
+use crate::common::places::List;
+use crate::common::places::structs;
+use crate::common::places::transform;
 use crate::file::format::FString;
 use crate::file::format::StructArray;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
@@ -26,7 +28,6 @@ use crate::file::parts::text;
 use crate::file::schema::MAP;
 use crate::map::scenery::Changes;
 use crate::map::scenery::settle;
-use crate::path::write::TrackPad;
 use crate::spawn::write::Points;
 use crate::spawn::write::is_free;
 use crate::spawn::write::place_bots;
@@ -82,16 +83,6 @@ const DEEPEST: f64 = 50_000.0;
 
 /// Identifier of the engine's own structs.
 const ENGINE: [u8; 16] = [0; 16];
-
-/// A list of things in a map.
-pub(crate) struct List {
-    /// Name of its record.
-    pub(crate) name: &'static str,
-    /// Name of the struct of each thing.
-    struct_name: &'static str,
-    /// Identifier of that struct.
-    guid: u128,
-}
 
 /// The launch pads.
 pub(crate) const PADS: List = List {
@@ -401,48 +392,6 @@ fn report_surfaces(geometry: &Sourced<Map>, changes: &Changes, report: &mut Repo
 /// Returns the path of a block's class.
 pub(crate) fn class(kind: &str) -> FString {
     FString::new(&format!("/Game/Aimbeast/Editor/Blocks/{kind}.{kind}_C"))
-}
-
-/// Builds a field of a transform.
-pub(crate) fn field(name: &'static str, value: TagValue) -> Tag {
-    Tag {
-        name: name.into(),
-        array_index: 0,
-        value,
-    }
-}
-
-/// Returns three distances as the file has them.
-fn vector(point: Point) -> TagValue {
-    let largest = f64::from(f32::MAX);
-    TagValue::Vector(
-        point
-            .axes()
-            .map(|axis| axis.clamp(-largest, largest) as f32),
-    )
-}
-
-/// Returns where a block is.
-pub(crate) fn transform(block: &Block) -> Vec<Tag> {
-    let Rotation { x, y, z, w } = block.rotation;
-    let rotation = TagValue::Quat([x, y, z, w].map(|part| part as f32));
-    vec![
-        field("Rotation", rotation),
-        field("Translation", vector(block.position)),
-        field("Scale3D", vector(block.scale)),
-    ]
-}
-
-/// Builds a list of things from their fields.
-pub(crate) fn structs(list: &List, elements: Vec<Vec<Tag>>) -> NamedValue {
-    let things = StructArray {
-        name: list.name.into(),
-        array_index: 0,
-        struct_name: list.struct_name.into(),
-        guid: list.guid.to_be_bytes(),
-        elements,
-    };
-    (list.name, Value::Structs(things))
 }
 
 /// Builds the two lists for some blocks: their classes, and where they are.

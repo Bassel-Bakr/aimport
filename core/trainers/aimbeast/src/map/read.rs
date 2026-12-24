@@ -3,12 +3,11 @@
 use crate::common::bodies::HALF_PLAYER;
 use crate::common::meshes::is_simplified;
 use crate::common::meshes::parts;
+use crate::common::places::placement;
 use crate::common::room::Room;
 use crate::file::files::Files;
 use crate::file::files::Profile;
 use crate::file::format::FString;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
 use crate::file::format::Value;
 use crate::file::schema::MAP;
 use crate::spawn::blocked;
@@ -27,7 +26,6 @@ use geometry::mesh::Placement;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
 use geometry::space::Point;
-use geometry::space::Rotation;
 use physics::obstacles::Obstacles;
 use std::collections::BTreeMap;
 use support::settings::shorten;
@@ -170,45 +168,6 @@ pub(crate) fn kind(class: &FString) -> String {
     let class = class.to_string();
     let name = class.rsplit('/').next().unwrap_or_default();
     name.split('.').next().unwrap_or_default().to_owned()
-}
-
-/// Returns the value of a tag with a name.
-pub(crate) fn find_tag<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
-    let mut tags = tags.iter();
-    let tag = tags.find(|tag| tag.name.to_string() == name);
-    tag.map(|tag| &tag.value)
-}
-
-/// Reads a transform. Numbers that are missing or not usable are those of a
-/// block that is not moved, turned or stretched.
-pub(crate) fn placement(transform: &[Tag]) -> Placement {
-    let vector = |name: &str, default: f64| {
-        let axes = match find_tag(transform, name) {
-            Some(TagValue::Vector(axes)) if axes.iter().all(|axis| axis.is_finite()) => {
-                axes.map(f64::from)
-            }
-            _ => [default; 3],
-        };
-        Point::from(axes)
-    };
-    Placement {
-        position: vector("Translation", 0.0),
-        rotation: match find_tag(transform, "Rotation") {
-            Some(TagValue::Quat(parts)) => rotation(parts.map(f64::from)),
-            _ => Rotation::default(),
-        },
-        scale: vector("Scale3D", 1.0),
-    }
-}
-
-/// Builds a turn from a quaternion of any length.
-fn rotation(parts: [f64; 4]) -> Rotation {
-    let length = parts.iter().map(|part| part * part).sum::<f64>().sqrt();
-    if !(length.is_finite() && length > 1e-6) {
-        return Rotation::default();
-    }
-    let [x, y, z, w] = parts.map(|part| part / length);
-    Rotation { x, y, z, w }
 }
 
 /// Returns where a spawn point is, and where it looks.

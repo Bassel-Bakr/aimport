@@ -1,15 +1,15 @@
 //! Changes the lists of a map file (docs/builder.md).
 
 use crate::common::meshes::parts;
+use crate::common::places::find_tag;
+use crate::common::places::placement;
 use crate::file::format::FString;
 use crate::file::format::Record;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
 use crate::map;
-use crate::map::read::find_tag;
 use crate::map::read::kind;
-use crate::map::read::placement;
 use crate::map::write::PADS;
 use crate::map::write::PORTALS;
 use crate::map::write::marker;
@@ -277,7 +277,10 @@ impl Items<'_> {
         let (_, list, class) = *found.ok_or("nothing like this can be added")?;
         let places = structs_mut(self.0, &places(list)).ok_or(NO_LIST)?;
         let index = places.len();
-        places.push(map::write::transform(&marker(class, &Spawn::default())));
+        places.push(crate::common::places::transform(&marker(
+            class,
+            &Spawn::default(),
+        )));
         let Some(Value::Strs(classes)) = find_mut(self.0, list) else {
             return Err(NO_LIST.to_owned());
         };
