@@ -1,8 +1,8 @@
 //! Reads the points that a bot gives when it appears and takes away while it lives, as points for the
 //! health that it has left (docs/porting-followup.md, C-069).
 
+use crate::common::events::read::Event;
 use crate::file::files::Profile;
-use crate::read::movement::Event;
 use contracts::model::Points;
 use contracts::model::Sourced;
 use contracts::report::Report;

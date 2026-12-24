@@ -4,6 +4,7 @@ use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
 use crate::file::parts::text;
+use contracts::model::profiles::Bot;
 use contracts::model::profiles::Range;
 
 /// An event of a new bot.
@@ -84,4 +85,9 @@ pub(crate) fn records(
         }
     }
     records
+}
+
+/// Tells whether a bot needs events because it waits and then moves.
+pub(crate) fn must_wait(bot: &Bot) -> bool {
+    bot.waits && bot.moves_level()
 }

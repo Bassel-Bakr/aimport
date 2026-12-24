@@ -1,7 +1,8 @@
 //! Reads how a bot moves: its `.lmp` and `.tds` movement profiles, its flight and
 //! its jetpack.
 
-use crate::common::events::write::NewEvent;
+use crate::common::events;
+use crate::common::events::read::Event;
 use crate::crouch::write as crouching;
 use crate::file::files::Files;
 use crate::file::files::Losses;
@@ -53,9 +54,6 @@ const EVENT_ACCELERATION: f64 = 4096.0;
 
 /// Acceleration of bots that get their whole speed at once.
 const AT_ONCE: f64 = 10_000.0;
-
-/// Most events that a bot has.
-const MOST_EVENTS: usize = 5;
 
 /// Records of a movement profile that the model has no place for.
 const PATTERN_LOSSES: Losses = &[("the bot does not stop by chance yet", &["CanIdle?"])];
@@ -177,7 +175,7 @@ pub(crate) fn read(
         back_part,
         ..Directions::default()
     };
-    let mut events = events(bot);
+    let mut events = events::read::events(bot);
     let waits = waiting::read(&mut events);
     let can_hover = waits || movement.speed == 0.0;
     let hovers = can_hover && waiting::read_flight(&mut events);
@@ -400,7 +398,10 @@ fn pattern(
     } else {
         let tries = Tries::read(&profile, movement.jump_speed);
         let found = chosen(&profile, bot, hitbox);
-        (coupled::turn(found, &profile, &events(bot)), tries)
+        (
+            coupled::turn(found, &profile, &events::read::events(bot)),
+            tries,
+        )
     };
     let factors = found.value.sideways.map(|_| factors(bot));
     if factors == Some([0.0; 2]) {
@@ -744,22 +745,6 @@ fn decisions(
     })
 }
 
-/// Reads the events of a bot.
-fn events(bot: &Profile) -> Vec<Event> {
-    let count = bot.number("EventsCount").round() as usize;
-    let count = if bot.flag("EnableEvents?") { count } else { 0 };
-    let numbers = 1..=count.min(MOST_EVENTS);
-    numbers.map(|number| Event::read(bot, number)).collect()
-}
-
-/// Takes the first event out of a list that has some value, and returns that.
-pub(crate) fn take<T>(events: &mut Vec<Event>, get: impl Fn(&Event) -> Option<T>) -> Option<T> {
-    let mut values = events.iter().map(get).enumerate();
-    let (index, value) = values.find_map(|(index, value)| Some((index, value?)))?;
-    events.remove(index);
-    Some(value)
-}
-
 /// Reads how a bot flies up and down: by its own times, or because one of some events moves
 /// it. All others are reported.
 fn vertical(
@@ -846,99 +831,6 @@ fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
                 Range::default()
             },
         },
-    }
-}
-
-/// Something that happens to a bot.
-pub(crate) struct Event {
-    /// What starts it.
-    trigger: String,
-    /// What it does.
-    effect: String,
-    /// Time between two decisions of a timer.
-    interval: Range,
-    /// Chance of each decision.
-    pub chance: f64,
-    /// Strength, which may be negative. Every value between both is equally
-    /// likely.
-    power: Range,
-}
-
-impl Event {
-    /// Reads the event with a number.
-    fn read(bot: &Profile, number: usize) -> Self {
-        let key = |name: &str| format!("Event{name}_{number}");
-        let power = bot.signed(&key("PowerMin"));
-        let is_random = bot.flag(&format!("{}?", key("IsRandomized")));
-        Self {
-            trigger: bot.text(&key("Trigger")).to_ascii_uppercase(),
-            effect: bot.text(&key("Triggered")).to_ascii_uppercase(),
-            interval: bot.switched_range(
-                &format!("{}?", key("RandomizeInterval")),
-                &key("Interval"),
-                &key("IntervalMax"),
-            ),
-            chance: bot.number(&key("Chance")).min(1.0),
-            power: if is_random {
-                Range::new(power, bot.signed(&key("PowerMax")))
-            } else {
-                Range::new(power, power)
-            },
-        }
-    }
-
-    /// Tells whether an event has these names for what starts it and what it does.
-    pub fn is(&self, [trigger, effect]: [&str; 2]) -> bool {
-        self.trigger == trigger && self.effect == effect
-    }
-
-    /// Tells whether this starts an event.
-    pub fn starts_with(&self, trigger: &str) -> bool {
-        self.trigger == trigger
-    }
-
-    /// Tells whether an event does this.
-    pub fn does(&self, effect: &str) -> bool {
-        self.effect == effect
-    }
-
-    /// Tells whether an event does exactly what a new one does.
-    pub fn is_same(&self, other: &NewEvent) -> bool {
-        let power = other.power.map(|power| Range::new(power, power));
-        self.is(other.names) && self.chance == other.chance && power == Some(self.power)
-    }
-
-    /// Returns the strength of an event with these names, if that is upwards and always the same.
-    pub fn power_of(&self, names: [&str; 2]) -> Option<f64> {
-        let Range { min, max } = self.power;
-        (self.is(names) && min == max && min > 0.0).then_some(min)
-    }
-
-    /// Returns the time from one event to the next and the power, if a timer brings the event with
-    /// these names. The mean time takes the chance into account.
-    pub fn timed(&self, names: [&str; 2]) -> Option<(Range, Range)> {
-        let Range { min, .. } = self.interval;
-        let pause = Range::new(min, 2.0 * self.interval.mean() / self.chance - min);
-        (self.is(names) && self.chance > 0.0).then_some((pause, self.power))
-    }
-
-    /// Wraps a value that the event of a bot decides, with the event as its source.
-    pub fn sourced<T>(&self, bot: &Profile, value: T) -> Sourced<T> {
-        Sourced {
-            value,
-            sources: vec![format!("{}: {}, {}", bot.source, self.trigger, self.effect)],
-            caveats: Vec::new(),
-        }
-    }
-
-    /// Tells whether only a chance decides when the event comes, or which way it moves a bot.
-    fn is_random(&self) -> bool {
-        self.chance < 1.0 || self.power.min != self.power.max
-    }
-
-    /// Returns the longest way up and the longest way down.
-    fn reach(&self) -> [f64; 2] {
-        [self.power.max, -self.power.min].map(|power| power.max(0.0))
     }
 }
 

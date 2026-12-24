@@ -1,10 +1,10 @@
 //! Reads how changes to the sides also turn a bot ahead or back, as turns of their own
 //! (docs/porting-followup.md, C-068).
 
+use crate::common::events::read::Event;
+use crate::common::events::read::take;
 use crate::file::files::Profile;
 use crate::movement::stops::ON_SIDE;
-use crate::read::movement::Event;
-use crate::read::movement::take;
 use contracts::model::Sourced;
 use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Range;

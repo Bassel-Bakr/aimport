@@ -10,13 +10,13 @@
 //! some bots change that quickly. So the new one is as short as it can be.
 
 use crate::common::bodies::is_capsule;
+use crate::common::events::read::Event;
 use crate::common::events::write::NewEvent;
+use crate::common::events::write::must_wait;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
-use crate::movement::waiting;
-use crate::read::movement::Event;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Crouching;
 use contracts::model::profiles::Held;
@@ -132,7 +132,7 @@ fn possible(pattern: &Pattern, bot: &Bot) -> Option<(Crouching, f64)> {
     let Held::ByChance(chance) = crouching.held else {
         return None;
     };
-    let can_crouch = is_capsule(&bot.character.hitbox) && !waiting::is_needed(bot);
+    let can_crouch = is_capsule(&bot.character.hitbox) && !must_wait(bot);
     can_crouch.then_some((crouching, chance))
 }
 
@@ -150,7 +150,7 @@ fn turns(pattern: &Pattern, bot: &Bot) -> Option<(f64, f64)> {
     let is_free = bot.patterns.len() == 1
         && bot.freeze.is_none()
         && bot.character.movement.flight.is_none()
-        && !waiting::is_needed(bot);
+        && !must_wait(bot);
     (is_even && is_in_turns && is_free && height == 1.0).then_some((interval.min, speed))
 }
 

@@ -6,10 +6,10 @@
 //! up in the air sets the speed up to its power. One that only works on the ground waits for the next
 //! time of the timer after a landing.
 
+use crate::common::events::read::Event;
+use crate::common::events::read::take;
 use crate::common::events::write::NewEvent;
 use crate::file::files::Profile;
-use crate::read::movement::Event;
-use crate::read::movement::take;
 use contracts::model::Sourced;
 use contracts::model::profiles::Boost;
 use contracts::model::profiles::Bot;

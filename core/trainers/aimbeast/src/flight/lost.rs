@@ -1,8 +1,8 @@
 //! Says why an event of a bot is lost (docs/porting-followup.md, C-065 and C-069).
 
+use crate::common::events::read::Event;
+use crate::common::events::read::ON_BLINK;
 use crate::file::files::Profile;
-use crate::movement::stops::ON_BLINK;
-use crate::read::movement::Event;
 
 /// Reason for an event that nothing is known about.
 const UNKNOWN: &str = "this event is not converted yet";

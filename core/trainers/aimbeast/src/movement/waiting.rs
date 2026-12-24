@@ -10,9 +10,10 @@
 //! the speed again. So an event gives a bot its whole speed each time that it appears. This rests on
 //! two assumptions about parts of the game that nobody has read (docs/porting-followup.md, C-028).
 
+use crate::common::events::read::Event;
+use crate::common::events::read::take;
 use crate::common::events::write::NewEvent;
-use crate::read::movement::Event;
-use crate::read::movement::take;
+use crate::common::events::write::must_wait;
 use contracts::model::profiles::Bot;
 
 /// The event that stops a bot when it appears.
@@ -55,11 +56,6 @@ const MOST: usize = 5;
 /// Reason for a bot that waits, but not with everything that it does.
 const EARLY: &str = "it also jumps or flies up and down before the first hit in Aimbeast";
 
-/// Tells whether a bot needs events because it waits and then moves.
-pub(crate) fn is_needed(bot: &Bot) -> bool {
-    bot.waits && bot.moves_level()
-}
-
 /// Returns the events of a bot that waits and then moves, or that hits slow down. If no hit leaves
 /// a waiting bot alive, it only has to stop.
 pub(crate) fn events(
@@ -67,7 +63,7 @@ pub(crate) fn events(
     can_hurt: bool,
     is_slowed: bool,
 ) -> impl Iterator<Item = NewEvent> + use<> {
-    let waits = is_needed(bot);
+    let waits = must_wait(bot);
     let events = [
         (STOP, waits),
         (START, waits && can_hurt),
@@ -84,7 +80,7 @@ pub(crate) fn flights(bot: &Bot, can_hurt: bool, others: usize) -> Vec<NewEvent>
     let flies = bot.character.movement.flight.is_some()
         && bot.boost.is_none()
         && patterns.all(|pattern| pattern.upward.is_some() && pattern.jumps.is_none());
-    let level = if is_needed(bot) { 2 } else { 0 };
+    let level = if must_wait(bot) { 2 } else { 0 };
     if !bot.waits || !flies || others + level + 2 > MOST {
         return Vec::new();
     }

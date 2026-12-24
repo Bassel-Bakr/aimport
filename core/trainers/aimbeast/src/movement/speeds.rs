@@ -1,8 +1,8 @@
 //! Reads the events that change the speed of a bot as its mean speed (docs/porting-followup.md, C-066
 //! and C-067).
 
-use crate::read::movement::Event;
-use crate::read::movement::take;
+use crate::common::events::read::Event;
+use crate::common::events::read::take;
 use contracts::model::profiles::Movement;
 
 /// What gives a bot another speed for good.

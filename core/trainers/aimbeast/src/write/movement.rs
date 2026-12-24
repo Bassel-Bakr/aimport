@@ -2,6 +2,7 @@
 //! records of the bot that all its profiles share. It also reads them.
 
 use crate::common::events;
+use crate::common::events::write::must_wait;
 use crate::crouch;
 use crate::crouch::write::lasting_speed;
 use crate::distance;
@@ -26,7 +27,6 @@ use crate::movement::timers;
 use crate::movement::waiting;
 use crate::movement::waiting::early_moves;
 use crate::movement::waiting::flights;
-use crate::movement::waiting::is_needed;
 use crate::reaction;
 use crate::reaction::hits::Shots;
 use crate::wall::floors;
@@ -229,7 +229,7 @@ pub(crate) fn write(
     let looks = turns.looks() || keeping.is_some() || (is_flying && bot.keeps_view);
     let is_risky = |first| speed > 0.0 && looks && is_known(first);
     let is_fresh =
-        is_needed(bot) && can_hurt && patterns.len() == 1 && is_risky(start(main, life.can_end));
+        must_wait(bot) && can_hurt && patterns.len() == 1 && is_risky(start(main, life.can_end));
     if is_fresh {
         let still = pattern_records(&Pattern::default(), None, First::default());
         let name = restarts::name(&main.name);
