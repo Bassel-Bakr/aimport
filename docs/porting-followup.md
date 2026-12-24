@@ -4128,13 +4128,13 @@ KovaaKs to Aimbeast, 959 scenarios:
 
 | | Mean | By chance | Nine of ten are below | By chance | Scenarios above 25% | By chance |
 |---|---|---|---|---|---|---|
-| near end | 12% | 3% | 24% | 9% | 88 | 12 |
-| middle | 8% | 3% | 17% | 7% | 49 | 12 |
-| far end | 9% | 2% | 17% | 6% | 56 | 10 |
-| speed ahead and back | 7% | 3% | 19% | 7% | 65 | 3 |
-| speed to the sides | 3% | 2% | 8% | 5% | 9 | 1 |
-| time between turns ahead and back | 10% | 4% | 23% | 11% | 85 | 20 |
-| time between turns to the sides | 7% | 3% | 15% | 9% | 48 | 4 |
+| near end | 9% | 3% | 21% | 9% | 65 | 12 |
+| middle | 6% | 3% | 15% | 7% | 38 | 12 |
+| far end | 6% | 2% | 16% | 6% | 43 | 10 |
+| speed ahead and back | 7% | 3% | 19% | 7% | 59 | 3 |
+| speed to the sides | 3% | 2% | 7% | 5% | 9 | 1 |
+| time between turns ahead and back | 10% | 4% | 22% | 11% | 69 | 20 |
+| time between turns to the sides | 7% | 3% | 15% | 9% | 46 | 4 |
 
 Aimbeast to KovaaKs, 45 scenarios. "Before" is without the search for the way back (C-038):
 
@@ -4148,10 +4148,36 @@ Aimbeast to KovaaKs, 45 scenarios. "Before" is without the search for the way ba
 | time between turns ahead and back | 23% | 19% | 4% | 19 | 13 | 0 |
 | time between turns to the sides | 5% | 5% | 3% | 1 | 1 | 0 |
 
-The conversion itself makes at least one of the seven more than 25% off in 212 of the 959 scenarios, and in 14 of the 45, instead of
-20 before. What is left there: eight scenarios with recorded movement, and bots that jump. What is left from KovaaKs: floating bots
-without friction that drift away, bots that are at the place of the player for some time (Raw Control, Flower), bots with several
-profiles that have different distances, and waypoints.
+**What is left from Aimbeast.** The conversion itself makes at least one of the seven more than 25% off in 14 of the
+45, instead of 20 before: eight scenarios with recorded movement, and bots that jump.
+
+**What is left from KovaaKs**, on 2026-12-24. At least one of the seven is more than 25% off in 221 of the 959
+scenarios: a place in 125 of them, and only speeds or times in 96. Some of that is chance, because bots with little
+friction move differently in each run. So the original and the conversion of the 125 were played six more times, with
+slightly changed starts. In 59 the conversion stays within what the original does itself, in 64 it does not, and two
+could not be compared. The 96 were not checked like this.
+
+Of the 64, the cause is known in five:
+
+- The three "Auto Balanced Strafes" are wrong in the pictures only: the player falls through a gap there
+  (docs/app.md).
+- TornadoTrack: the measurement takes another bot of the original, which stays at the place of the player.
+- High Ground Tracking a+ Easy: the eyes of the player are 5 m below the middle of the body. The distance counts from
+  the middle, but the conversion only keeps the place of the eyes.
+
+The cause of the other 59 is open, the largest difference first: e1se Braking Reflex Flick EASY, Narrow Strafe Test,
+e1se Braking Reflex Flick, Pasu Revosect Int, Pasu Revosect Entry, e1se One Tap EASY, VSFSI Raspberry 85%, Switching
+Spheres, SnowClick Revosect Int, PlazaStrafes, Polarized Hell Easy 20% Slower, CB AerialTrack, Close FS Easy Dodge,
+Close Fast Colosseum Robots, XYZ AirTrack, kinTS Voltaic, kinTS Voltaic Easy, Close Mid Strafes Dodge Low Ground,
+Close Mid Strafes Dodge High Ground, TP Track the Floating apex, cA REACTIVE Easy S1, Overwatch 2 - Vertical Tracking,
+Flicker Plaza Final Bot, VT Poptrack Novice S5, RawControlSphere, Centering II 90 No Strafes Fixed, inovaTrack, VT
+Poptrack Advanced S5, loli prediction cancelling, Flicker Plaza no strafes invincible 7, Smooth Thin Strafes Raspberry
+Easy, CatClick Medium, LDDH Fixed, Amare DotTrack, lgc3 Reborn, Smooth Thin Strafes Raspberry, VT evaTS Intermediate,
+lgc3 Reborn Easy, RawControlSphere Easier, Air Tracking 180, VT Smoothbot Advanced, ReactiveSphere, LDDH V2 Reupload,
+VT Smoothbot Novice, Aimerz+ Week #4 - B180TI, Prediction Cancelling - Far I, VT Smoothbot Novice but 50% THICCER,
+Whisphere Viscose, VT Plaza Novice, Flicker Plaza no strafes, Centering I 90 no strafes, FuglaaXYZ Voltaic Easy, VT
+Smoothbot Intermediate, SmoothBot Perfected Easier, VT PGT Novice S5 Bot 2, VT Aether Intermediate S5 Bot 2, Houston
+Outlaws - Blink Tracking OW2, Smooth Vertical Tracking, Swing Tracking Easy 80%.
 
 **Limits.** This compares two simulations, not the games themselves. Their rules for the distance are read in the code of both games
 (C-038). The player does nothing, so it says little about scenarios in which the player walks.

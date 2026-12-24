@@ -117,7 +117,8 @@ Before, it was 38 of only 42 (90%). What the other 82 lose, where a scenario can
   change become the mean speed (C-066, C-067). Turns ahead and back that follow turns to the sides get a timer of their
   own (C-068). Points that fade over the life of a bot become points for its health (C-069).
 - Only close: the way of bots through the distance that they keep. KovaaKs turns them around by their times and not at the
-  ends of the distance, so a search chooses both (C-038).
+  ends of the distance, so a search chooses both (C-038). In 64 of 959 scenarios from KovaaKs, the bots are clearly nearer or
+  farther away than in the original. C-092 names them.
 - No setting for it in KovaaKs, as far as is known: events that take time away, in 2 scenarios.
 - Only close: recorded movement, of which Aimbeast plays random parts, in 6 scenarios. It becomes random movement with
   similar times. In 4 of them, the option "Use recordings" has KovaaKs play the same parts from a second file (C-089). In CLOSE LONG STRAFES - S 15S and GROUND PLAZA, the bots keep a distance, which a recording would
