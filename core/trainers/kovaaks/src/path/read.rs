@@ -12,7 +12,7 @@
 
 use crate::file::kinds::DODGE;
 use crate::map::read::Path;
-use crate::movement::steering::{FULL, Facing, Steering, round_length};
+use crate::path::steering::{FULL, Facing, Steering, round_length};
 use crate::read::profiles::Profiles;
 use contracts::model::map::{Map, Path as Route};
 use contracts::model::profiles::{

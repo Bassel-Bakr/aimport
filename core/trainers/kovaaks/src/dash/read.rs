@@ -6,7 +6,7 @@
 //! which comes back later. All these times start in the moment of a try, so another try at their end
 //! comes too early. A bot that never tries a dash may still make it when a hit hurts it.
 
-use crate::flight::drifts::is_drift;
+use crate::dash::drifts::is_drift;
 use crate::read::profiles::{ROUNDING, SHORTEST_TRY, tries_after};
 use contracts::model::Sourced;
 use contracts::model::profiles::{Bot, Dash, FARTHEST, Heading, Range};

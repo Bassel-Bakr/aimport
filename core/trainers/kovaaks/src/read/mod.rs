@@ -77,7 +77,7 @@ const STRAFES: [&str; 10] = [
 
 /// Every known top-level setting.
 static GROUPS: Table<Vec<Group>> =
-    Table::new(|| tables::read(include_str!("../settings/scenario.json")));
+    Table::new(|| tables::read(include_str!("../file/settings/scenario.json")));
 
 /// Splits a name from its extension, if it has one of the given ones.
 pub(crate) fn split_extension<'a>(name: &'a str, extensions: &[&str]) -> (&'a str, &'a str) {

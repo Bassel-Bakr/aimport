@@ -3,13 +3,12 @@
 use crate::body::write as bodies;
 use crate::body::write::Role;
 use crate::crouch::write as crouching;
-use crate::dash::abilities;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::{AIM, BOT, CHARACTER};
 use crate::map::write::{Body, Frame};
 use crate::movement::write as movement;
 use crate::weapon::{misses, write as weapons};
-use crate::write::format_number;
+use crate::write::{abilities, format_number};
 use contracts::model::aiming::Aiming;
 use contracts::model::map::Path;
 use contracts::model::profiles::{

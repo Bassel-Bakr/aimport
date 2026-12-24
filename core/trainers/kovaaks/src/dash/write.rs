@@ -5,10 +5,10 @@
 //! dash that hits make is a reaction to damage at once, and the bot never tries it
 //! (docs/porting-followup.md, C-046).
 
-use crate::dash::abilities::{Timing, Tries};
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DASH;
 use crate::read::profiles::SHORTEST_TRY;
+use crate::write::abilities::{Timing, Tries};
 use crate::write::format_number;
 use contracts::model::profiles::{Bot, Dash, Heading, Pattern};
 use contracts::report::Report;

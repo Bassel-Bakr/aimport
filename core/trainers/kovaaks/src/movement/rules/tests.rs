@@ -1,7 +1,7 @@
 //! Tests for rules.
 
 use crate::file::kinds::CHARACTER;
-use crate::score::read::RULES;
+use crate::movement::rules::RULES;
 use contracts::model::profiles::Movement;
 
 /// Returns how a character with these settings moves, and whether its rules have a reason.

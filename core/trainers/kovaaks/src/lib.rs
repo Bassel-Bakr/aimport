@@ -5,7 +5,7 @@ pub(crate) mod common;
 pub(crate) mod crouch;
 pub(crate) mod dash;
 pub(crate) mod editing;
-pub mod file;
+pub(crate) mod file;
 pub(crate) mod flight;
 pub(crate) mod map;
 pub(crate) mod movement;
@@ -14,7 +14,6 @@ pub(crate) mod reaction;
 pub(crate) mod read;
 #[cfg(test)]
 pub(crate) mod recorded;
-pub(crate) mod score;
 pub(crate) mod spawn;
 #[cfg(test)]
 mod tests;

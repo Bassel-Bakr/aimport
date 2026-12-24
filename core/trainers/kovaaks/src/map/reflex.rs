@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
+use crate::map::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
 use crate::map::read::{Layout, Place, Teams};
 use contracts::model::map::Area;
 use geometry::mesh::{Part, Placement};

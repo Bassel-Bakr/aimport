@@ -5,6 +5,7 @@
 //! (docs/kovaaks-sce-format.md, section 2). Settings that no rule sets keep
 //! their defaults.
 
+pub(crate) mod abilities;
 pub(crate) mod profiles;
 
 use crate::file::format::{Document, Line, Map};
@@ -452,7 +453,7 @@ impl Writer<'_> {
     ) -> NewBots {
         let new = crate::write::profiles::write_bots(model, player, sections, self.report);
         let bots = &model.bots;
-        let mut slots = crate::file::slots::fill(&bots.value, &new.names, sections);
+        let mut slots = crate::spawn::write::fill(&bots.value, &new.names, sections);
         if bots.value.kinds.iter().any(|kind| kind.profile.is_none()) {
             slots.reasons.push(NAME_ONLY);
         }

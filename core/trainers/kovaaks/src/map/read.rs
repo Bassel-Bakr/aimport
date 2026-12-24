@@ -208,7 +208,7 @@ impl Layout {
     /// Reads a map with this scale. One that cannot be read is empty.
     pub fn read(map: &format::Map, scale: f64) -> Self {
         match map {
-            format::Map::Json(text) => crate::file::json::read(text, scale),
+            format::Map::Json(text) => crate::map::json::read(text, scale),
             format::Map::Reflex(text) => crate::map::reflex::read(text),
         }
     }

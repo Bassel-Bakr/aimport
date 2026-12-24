@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::json::VOLUME;
+use crate::map::json::VOLUME;
 use crate::map::meshes::{LENGTH, parts};
 use crate::path::write as paths;
 use crate::zone::write as zones;

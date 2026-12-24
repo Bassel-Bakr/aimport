@@ -3,10 +3,10 @@
 //! other abilities (see [`super::abilities`]), and only on the ground unless the push also comes in
 //! the air (docs/porting-followup.md, C-034 and C-049).
 
-use crate::dash::abilities::{Timing, Tries};
 use crate::dash::write::{is_along, is_side};
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DASH;
+use crate::write::abilities::{Timing, Tries};
 use crate::write::format_number;
 use contracts::model::profiles::{Boost, Bot, Heading};
 use contracts::report::Report;

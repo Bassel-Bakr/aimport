@@ -7,8 +7,8 @@ mod tests;
 
 use std::collections::BTreeMap;
 
-use crate::file::json::MOST_CORNERS;
 use crate::map::drawings::{THICKNESS, doubled_area, sides};
+use crate::map::json::MOST_CORNERS;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation, bounds};
 

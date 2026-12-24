@@ -9,18 +9,18 @@ use std::collections::BTreeSet;
 
 use crate::common::rise::Rise;
 use crate::crouch::read as crouching;
-use crate::dash::{cooldowns, read as dashes, sprints};
+use crate::dash::{drifts, read as dashes, sprints};
 use crate::file::format::{Line, Section};
 use crate::file::kinds::{
     ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, SPRINT, WEAPON,
 };
 use crate::flight::read::{Journey, Means};
-use crate::flight::{boosts, drifts, read as flights};
+use crate::flight::{boosts, read as flights};
 use crate::map::read::{distance_to_body, has_enemies, is_mate};
+use crate::movement::{cooldowns, rules};
 use crate::reaction::read as reactions;
 use crate::read::split_extension;
-use crate::score::read as rules;
-use crate::spawn::read as groups;
+use crate::spawn::groups;
 use crate::weapon::fuses::AT_ONCE;
 use crate::weapon::{aiming, backfire, fuses, gunfire};
 use crate::{HEALTH_STEP, OUT_OF_REACH, STEEPEST_SLOPE};
