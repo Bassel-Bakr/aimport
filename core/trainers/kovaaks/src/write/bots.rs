@@ -24,7 +24,7 @@ use crate::write::plain::{NAME_ONLY, bot};
 use crate::zone::write::Frame;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Player};
+use contracts::scenario::profiles::{Bot, Character, Player};
 
 /// Name of the profile for how bots aim, which all bots share.
 const AIMING: &str = "Default";
@@ -177,8 +177,8 @@ pub(crate) fn ignores_body_hits(scenario: &Scenario, player: &Player, bot: &Bot)
     hits_only_heads || scenario.points.only_headshots.value || bot.character.hitbox.only_headshots
 }
 
-/// Tells whether all bots have a head.
-pub(crate) fn have_heads(scenario: &Scenario) -> bool {
-    let mut kinds = scenario.bots.value.kinds.iter();
-    kinds.all(|kind| bot(kind).value.character.hitbox.head.is_some())
+/// Returns the bodies of all bots.
+pub(crate) fn characters(scenario: &Scenario) -> Vec<Character> {
+    let kinds = scenario.bots.value.kinds.iter();
+    kinds.map(|kind| bot(kind).value.character).collect()
 }

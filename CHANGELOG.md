@@ -23,6 +23,10 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 ### Fixed
 
+- Headshots keep their own points in KovaaKs if these fit their damage. Before, they always counted as body hits, and the report
+  said so even for bots without a head.
+- Human bots of Aimbeast were almost twice as wide in KovaaKs as they look, and had no head. Now they look about as large, and
+  their head can be hit.
 - Anti-Centering: in the conversion, the player got stuck at the start. Now launch pads throw the player back and forth as in
   the original.
 - ZigZag Tracking, TSK 8 Tracking, TSK WHAT THE Tracking and three TSK Box Tracking scenarios: the target ran into a wall and
@@ -36,6 +40,8 @@ What changed for players and scenario creators in each version of AimPort. The p
 - ZigZag Tracking, World Map and all TSK scenarios with a path.
 - PASU TRACK EVO (SMOOTH) - RANKED, PASU TRACK EVO (RCT) - 0.6X, SUMO AIR TS 180 V2 (EZ) - RANKED and RTH HARD 15S: with
   "Use recordings", if you want the recorded movement.
+- All Aimbeast scenarios with human bots, and those with other points for headshots, such as CLOSE HUMAN DODGE - TRACKING,
+  HUMAN FLICK - 600MS and POSSESSION DUELS.
 - CLOSE LONG STRAFES - S 15S and GROUND PLAZA: the bots only move ahead or back to keep their distance.
 - The Plaza Palace Easy scenarios: the bots stop between their strafes.
 

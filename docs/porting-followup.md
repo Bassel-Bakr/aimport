@@ -4017,3 +4017,40 @@ script, with 120 pieces. These functions of the game then ran in an emulator:
 **Not checked:** the installed build 3.9.16, the change from one piece to the next, which may have no direction for one picture
 [inferred], the compressed part of the file, for which only our own reader was used, and the rest of the game with so many
 profiles, such as its menus.
+
+## C-090: Points for headshots
+
+**Aimbeast [confirmed]** (`T_HUD`, `AB_C_Trainer.CalculateHit`). A hit on the body adds `ScorePerBodyHit`, and one on the head
+`ScorePerHeadshot`, also if that is 0. A bot has a head if it is `HUMAN`, or a `CAPSULE` without `CapsuleHideHead?`. Balls and
+boxes have none.
+
+**KovaaKs [read in the code, 3.9.16].** The score is `ScorePerHit` for each hit and `ScorePerDamage` for each point of damage
+(`kovaaks-decompiled.md` §8.3). The damage of a hit (`0x141084a50`) is the number that the bot loses, with `HeadshotMultiplier`. With
+`EnableOverDamage`, the hit that kills counts in full. Hits on invincible bots count too.
+
+**From Aimbeast to KovaaKs.** `B` and `H` are the points for the body and the head, `d` and `e` the damage.
+- If no bot has a head, only `B` counts, and nothing is lost.
+- `ScorePerDamage = (H - B) / (e - d)` and `ScorePerHit = B - ScorePerDamage * d` give exactly the same points, as long as neither is
+  negative. No installed scenario has negative points, so AimPort does not write any.
+- If that does not work, the damage to the head becomes `d * H / B`, with `ScorePerDamage = B / d` and no points for each hit. That is
+  only done if it changes nothing else: each bot with a head is invincible or dies from any headshot, before and after, and
+  hits do not push.
+- Both need one weapon, or several with the same damage, and no loss of damage with the distance.
+- Otherwise, headshots give the points of body hits, and the report says so.
+
+**Counted [2026-12-24]** in 300 scenarios of the Steam Workshop: 172 have different points for the body and the head. In 124 of them
+no bot has a head, in 42 the bots are human, and in 6 they are capsules with a head.
+
+## C-091: Human bodies
+
+**Aimbeast [read in the game's files].** A shot at a `HUMAN` bot hits only its mesh, not the capsule with which it moves (45 cm radius, 180 cm
+high, times `HumanBodyScale`). The mesh has 17 rounded parts (`Char_arena_rigged_Physics_Simple`). As the skeleton stands without an
+animation, and with a scale of 1:
+- The head has a radius of 12.9 cm and is 32 cm high. Its middle is 170 cm above the feet, and its top 185 cm.
+- The body below ends at 162 cm. From the front, it is 65 cm wide at the chest and 55 cm at the hips. From the side, it is narrower.
+- Seen from all sides, the mean visible area of the body is 0.69 m² without the arms and 0.79 m² with all of the arms spread.
+
+**From Aimbeast to KovaaKs.** The body becomes a cylinder of 162 cm with a radius of 23 cm, so its visible area is 0.75 m². The bots hold a rifle in front
+of the chest, so their arms add only a part of their area [inferred]. The head becomes a ball with a radius of 14.4 cm, which has the visible area of
+the real one, 8 cm above the top of the body. A cylinder has the same width everywhere, so the chest is too narrow and the legs are too wide. Before, the
+cylinder was as wide as the capsule, 90 cm, and had no head.

@@ -1666,7 +1666,8 @@ Rows give the target parameter(s). "LMP" = `.lmp`/LEGACY `LMP_C`; "TDS" = `.tds`
   - CAPSULE: `radius_cm = 35·CapsuleRadius`, `halfHeight_cm = 50·CapsuleHeight + 35·CapsuleRadius`, `fullHeight_cm = 100·CapsuleHeight + 70·CapsuleRadius`.
   - SPHERE: `radius_cm = 25·SphereRadius` (diameter `50·SphereRadius`).
   - BOX: `radius_cm = 25·BoxWidth`, `halfHeight_cm = 25·BoxHeight` (Length visual only).
-  - HUMAN: `radius_cm = 45·HumanBodyScale`, `halfHeight_cm = 90·HumanBodyScale`.
+  - HUMAN: `radius_cm = 45·HumanBodyScale`, `halfHeight_cm = 90·HumanBodyScale` is the capsule that moves. Shots only hit the mesh, which is
+    narrower and has a head (C-091).
   - Inverting to KovaaKs (`MainBBHeight` full Z extent, `MainBBRadius` half-extent X/Y):
     - Spheroid → SPHERE: `SphereRadiusMin = MainBBRadius / 25`.
     - Cylindrical → CAPSULE: `CapsuleRadiusMin = MainBBRadius / 35`, `CapsuleHeightMin = (MainBBHeight/2 − MainBBRadius) / 50` (e.g. 180 cm tall, 45 cm radius → R 1.286, H 0.90).

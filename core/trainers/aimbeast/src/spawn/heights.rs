@@ -1,6 +1,6 @@
 //! Reads how high a bot is where it appears, and finds that place in a map.
 
-use crate::common::bodies::HALF_PLAYER;
+use crate::common::bodies::{HALF_PLAYER, mover};
 use crate::common::room::Room;
 use crate::file::files::Profile;
 use crate::spawn::blocked;
@@ -37,10 +37,11 @@ pub(crate) fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
     let in_air = profile.flag("SpawnInAir?");
     let half = hitbox.height / 2.0;
     let gap = profile.number("CapsuleHeightMin");
+    let [_, moving_half] = mover(is_human(profile), hitbox);
     let body = match (keeps, in_air) {
         (_, false) => gap + half,
-        (true, true) => gap,
-        (false, true) => 0.0,
+        (true, true) => gap + half - moving_half,
+        (false, true) => half - moving_half,
     };
     let added = added_height(profile);
     Height {
@@ -54,15 +55,20 @@ pub(crate) fn height(profile: &Profile, hitbox: &Hitbox) -> Height {
 pub(crate) fn body(profile: &Profile, hitbox: &Hitbox, rule: Rule) -> Body {
     let keeps = profile.flag("KeepSpawnHeightFromGround?");
     let in_air = profile.flag("SpawnInAir?");
-    let half = hitbox.height / 2.0;
+    let [radius, half] = mover(is_human(profile), hitbox);
     let gap = profile.number("CapsuleHeightMin");
     let lift = if in_air { 0.0 } else { half };
     Body {
         rule,
-        radius: hitbox.radius,
+        radius,
         half,
         rise: (keeps || !in_air).then_some(gap + lift),
     }
+}
+
+/// Tells whether a bot has a human body.
+fn is_human(profile: &Profile) -> bool {
+    profile.text("BotType").eq_ignore_ascii_case("HUMAN")
 }
 
 /// Returns how far the target of a bot always is above the body that moves,

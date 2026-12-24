@@ -4,7 +4,7 @@ scenario: points.per_headshot
 unit: –
 depends on: HeadshotScoreMultiplier
 status: read
-rules:
+rules: C-090
 section: Score
 ---
 Points for each hit on the head.

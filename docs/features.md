@@ -22,7 +22,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `BotMaxLives` | – | Close | – | If all lives together are limited, they become a kill limit. Otherwise the limit is left out. (177, with other ways to end a run) |
 | Shots that explode at a wall and end the run | `EndGameOnMiss?` | Close | Close | In Aimbeast, every miss counts, wherever it goes. In KovaaKs, the weapon shoots very fast projectiles, and a miss kills the player. (11) |
 | `LockFOVRange` | `FixedHFOVRange?` | Same | Same | A range that is not given as a horizontal angle still counts as one. |
-| `ScorePerKill`, `ScorePerHit`, `ScorePerDamage` | `ScorePerKill`, `ScorePerBodyHit`, `ScorePerHeadshot` | Close | Close | Points for damage become points for each hit, and points that are not whole are all multiplied by one number. KovaaKs gives the same points for hits on the body and the head. |
+| `ScorePerKill`, `ScorePerHit`, `ScorePerDamage` | `ScorePerKill`, `ScorePerBodyHit`, `ScorePerHeadshot` | Close | Close | Points for damage become points for each hit, and points that are not whole are all multiplied by one number. From Aimbeast, headshots keep their own points if these fit the damage; otherwise they count as body hits (C-090). |
 | `ScorePerTime` | Score multiplier `TIME REMAINING` | Close | Close | Finished runs rank in the same order, but the numbers differ. |
 | `ScoreLossPerMiss` | Event for a miss with a points penalty | Close | Close | The score of Aimbeast never falls below 0. |
 | `ScoreMultAccuracy` | Score multiplier `ACCURACY` | Same | Same | One multiplier of Aimbeast is a square root, so full accuracy takes both. |
@@ -70,7 +70,7 @@ row in their report. It does not say how much of the difference you will notice.
 |---|---|---|---|---|
 | Body `Spheroid` | Body `SPHERE` | Same | Same | |
 | Body `Cuboid` | Body `BOX` | Same | Close | KovaaKs has one size for length and width. |
-| Body `Cylindrical` | Body `CAPSULE`, `HUMAN` | Close | Close | Round ends in Aimbeast, flat ones in KovaaKs. A human body becomes a cylinder of about the same size. (568) |
+| Body `Cylindrical` | Body `CAPSULE`, `HUMAN` | Close | Close | Round ends in Aimbeast, flat ones in KovaaKs. A human body becomes a cylinder with a ball as its head, which look about as large (C-091). (568) |
 | `MainBBHasHead` | Head of a capsule | Close | Close | Every body with a head becomes a capsule in Aimbeast. |
 | `ProjBBType` and similar | – | Left out | – | No setting: projectiles and bullets hit the same body. |
 | `MaxHealth`, `InvincibleBots`, negative `HealthRegenPerSec` | `Health`, `Invincible?`, `LifeTime` | Same | Same | Creators use health that runs out as a timer, so it becomes a life time. |

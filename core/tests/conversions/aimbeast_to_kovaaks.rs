@@ -263,7 +263,7 @@ fn kill_points_are_copied() {
 }
 
 /// Equal points for all hits are copied. Otherwise the points for the body
-/// count, or the ones for the head if nothing else does.
+/// count for bots without a head, or the ones for the head if nothing else does.
 #[test]
 fn hit_points_need_one_value() {
     let hits = |body, head| {
@@ -278,8 +278,7 @@ fn hit_points_need_one_value() {
     assert_entry(&report, "ScorePerHeadshot=5", Outcome::Converted, "");
     let (document, report) = convert(&hits(4.0, 8.0));
     assert_eq!(value(&document, "ScorePerHit"), "4.0");
-    let reason = "headshots count as body hits";
-    assert_entry(&report, "ScorePerHeadshot=8", Outcome::Approximated, reason);
+    assert_entry(&report, "ScorePerHeadshot=8", Outcome::Converted, "");
     let only = ("OnlyHeadshot?", Value::Bool(true));
     let (document, report) = convert(&[hits(4.0, 8.0), vec![only.clone()]].concat());
     assert_eq!(value(&document, "ScorePerHit"), "8.0");

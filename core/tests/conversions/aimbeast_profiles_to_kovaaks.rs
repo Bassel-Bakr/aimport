@@ -658,6 +658,82 @@ fn only_headshots_need_a_head() {
     ball.assert_source("A.bot", Outcome::Approximated, "this bot has none");
 }
 
+/// A human body becomes a cylinder that looks as wide, with a head.
+#[test]
+fn human_bodies_have_a_head() {
+    let human = vec![
+        ("BotType", text("HUMAN")),
+        ("HumanBodyScaleMin", number(2.0)),
+    ];
+    let bot = convert(&[("OnlyHeadshot?", flag(true))], &[("A.bot", human)]);
+    let expected = [
+        ("MainBBType", "Cylindrical"),
+        ("MainBBRadius", "46.0"),
+        ("MainBBHeight", "324.0"),
+        ("MainBBHasHead", "true"),
+        ("MainBBHeadRadius", "28.8"),
+        ("MainBBHeadOffset", "-12.8"),
+        ("HeadshotOnly", "true"),
+    ];
+    bot.assert_profile("Character", "A", &expected);
+    bot.assert_source("A.bot", Outcome::Approximated, "with a ball as its head");
+}
+
+/// Headshots get their points by their damage. If the damage does not fit, it changes for bots that die from
+/// any headshot, and otherwise the points are lost. Nothing is lost if no bot has a head.
+#[test]
+fn headshots_get_their_points() {
+    let convert_hits = |[body, head]: [f32; 2], [hurt, more]: [f32; 2], health, hides| {
+        let points = [
+            ("ScorePerBodyHit", number(body)),
+            ("ScorePerHeadshot", number(head)),
+        ];
+        let bot = vec![
+            ("BotType", text("CAPSULE")),
+            ("CapsuleHideHead?", flag(hides)),
+            ("Health", number(health)),
+        ];
+        let weapon = vec![("BodyDamage", number(hurt)), ("HeadDamage", number(more))];
+        convert(&points, &[("A.bot", bot), ("LG.weap", weapon)])
+    };
+    let cases = [
+        (
+            [5.0, 10.0],
+            [5.0, 10.0],
+            100.0,
+            false,
+            ["0.0", "1.0", "2.0"],
+        ),
+        (
+            [2.0, 3.0],
+            [10.0, 20.0],
+            100.0,
+            false,
+            ["1.0", "0.1", "2.0"],
+        ),
+        (
+            [1.0, 3.0],
+            [50.0, 50.0],
+            50.0,
+            false,
+            ["0.0", "0.02", "3.0"],
+        ),
+        ([1.0, 0.0], [5.0, 10.0], 100.0, true, ["1.0", "0.0", "2.0"]),
+    ];
+    let reason = "headshots count as body hits";
+    for (points, damage, health, hides, [per_hit, per_damage, factor]) in cases {
+        let new = convert_hits(points, damage, health, hides);
+        new.assert_top("ScorePerHit", per_hit);
+        new.assert_top("ScorePerDamage", per_damage);
+        new.assert_profile("Weapon", "LG", &[("HeadshotMultiplier", factor)]);
+        assert!(!new.report.to_string().contains(reason), "{points:?}");
+    }
+    let new = convert_hits([1.0, 3.0], [5.0, 10.0], 100.0, false);
+    new.assert_top("ScorePerHit", "1.0");
+    new.assert_top("ScorePerDamage", "0.0");
+    new.assert_source("ScorePerHeadshot=3", Outcome::Approximated, reason);
+}
+
 /// Movement profiles keep their times. A bot that finishes its way has the next
 /// one later.
 #[test]

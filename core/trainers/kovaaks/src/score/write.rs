@@ -5,14 +5,25 @@ mod tests;
 
 use crate::file::header::Header;
 use crate::file::text::format_number;
+use crate::score::headshots::Split;
 use contracts::report::NO_POINTS;
+use contracts::scenario::profiles::Character;
 use contracts::scenario::{Losses, Multipliers, Points, Scenario, Sourced};
 
-/// Writes what gives points, takes them away and multiplies them, for bots that all have heads or not.
-pub(crate) fn write(header: &mut Header, scenario: &Scenario, have_heads: bool) {
+/// Reason for points for headshots that do not fit their damage.
+const SAME_POINTS: &str = "KovaaKs only gives headshots other points together with other damage, which does not fit \
+                           here, so headshots count as body hits";
+
+/// Writes what gives points, takes them away and multiplies them, for some bots and what tells headshots
+/// from other hits on them.
+pub(crate) fn write(
+    header: &mut Header,
+    scenario: &Scenario,
+    bots: &[Character],
+    split: Option<Split>,
+) {
     let points = &scenario.points;
-    let hit = hits(header, scenario, have_heads);
-    header.convert_number(&points.per_damage, "ScorePerDamage");
+    let [hit, per_damage] = hits(header, points, bots, split);
     let over_damage = !points.capped_damage.value;
     let text = over_damage.to_string();
     header.convert(&points.capped_damage, "EnableOverDamage", text, &[]);
@@ -24,7 +35,7 @@ pub(crate) fn write(header: &mut Header, scenario: &Scenario, have_heads: bool) 
     multipliers(header, &scenario.multipliers);
     let others = [
         hit,
-        points.per_damage.value,
+        per_damage,
         points.per_midair_direct.value,
         points.per_any_direct.value,
         points.per_second_left.value,
@@ -47,29 +58,40 @@ pub(crate) fn write(header: &mut Header, scenario: &Scenario, have_heads: bool) 
     }
 }
 
-/// Writes the points for hits and returns them. KovaaKs gives the same
-/// points wherever a hit lands.
-fn hits(header: &mut Header, scenario: &Scenario, have_heads: bool) -> f64 {
-    let points: &Points = &scenario.points;
+/// Writes the points for hits and for their damage, and returns them. KovaaKs gives the same
+/// points for a hit wherever it lands, but the damage can differ.
+fn hits(
+    header: &mut Header,
+    points: &Points,
+    bots: &[Character],
+    split: Option<Split>,
+) -> [f64; 2] {
+    let mut heads = bots.iter().map(|bot| bot.hitbox.head.is_some());
     let (body, head) = (&points.per_body_hit, &points.per_headshot);
     let both = body.clone().with(head).with(&points.only_headshots);
     let (hit, reasons): (_, &[_]) = if points.only_headshots.value {
-        if have_heads {
+        if heads.all(|has_head| has_head) {
             (head.value, &[])
         } else {
             let reason = "only headshots count, but some bots have no head, so all hits on \
                           them count";
             (head.value, &[reason])
         }
-    } else if body.value != head.value {
-        let reason = "KovaaKs gives the same points for all hits, so headshots count as body \
-                      hits";
-        (body.value, &[reason])
+    } else if let Some(split) = split {
+        (split.per_hit, &[])
+    } else if body.value != head.value && heads.any(|has_head| has_head) {
+        (body.value, &[SAME_POINTS])
     } else {
         (body.value, &[])
     };
     header.convert(&both, "ScorePerHit", format_number(hit), reasons);
-    hit
+    let Some(split) = split else {
+        header.convert_number(&points.per_damage, "ScorePerDamage");
+        return [hit, points.per_damage.value];
+    };
+    let text = format_number(split.per_damage);
+    header.convert(&both, "ScorePerDamage", text, &[]);
+    [hit, split.per_damage]
 }
 
 /// Writes the points for the distance and their limit.

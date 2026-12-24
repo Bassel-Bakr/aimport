@@ -1,5 +1,6 @@
 //! Compares the bodies of bots, their health and their falls with recordings of the game.
 
+use crate::common::bodies::mover;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use crate::file::presets::BOT_RECORDS;
@@ -63,7 +64,8 @@ fn bodies_have_the_same_size() {
         } else {
             0.0
         };
-        let mut sizes = vec![hitbox.radius, hitbox.height / 2.0 + rest, above - middle];
+        let [moving_radius, moving_half] = mover(kind == "HUMAN", hitbox);
+        let mut sizes = vec![moving_radius, moving_half + rest, above - middle];
         let [width, length, height] = row.point("scale of the ball").axes();
         let radius = match kind {
             "BOX" => f64::midpoint(width, length) * HALF_PART,
@@ -74,6 +76,9 @@ fn bodies_have_the_same_size() {
             _ => row.number("half of its height"),
         };
         let mut expected = vec![radius, half, row.numbers("its place above the middle")[2]];
+        if kind == "HUMAN" {
+            return compare_within(1e-3, &sizes, &expected);
+        }
         if let Some(head) = hitbox.head {
             sizes.extend([head.radius, head.offset - head.radius - rest]);
             let [ends, place] = ["scale of the capsule's two ends", "place of the head"];

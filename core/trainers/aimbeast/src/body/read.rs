@@ -3,15 +3,11 @@
 use crate::body::write::{
     BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, SHORTEST, capsule_height,
 };
-use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS};
+use crate::common::bodies::{
+    EYE_HEIGHT, HALF_PLAYER, HUMAN_HEAD, HUMAN_HEIGHT, HUMAN_RADIUS, PLAYER_RADIUS,
+};
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Character, Directions, Head, Hitbox, Movement, Shape};
-
-/// Radius that stands for the one of a human body.
-const HUMAN_RADIUS: f64 = 45.0;
-
-/// Height that stands for the one of a human body.
-const HUMAN_HEIGHT: f64 = 180.0;
 
 /// Reads the player's body. All players have the same size.
 pub(crate) fn character(name: &str, profile: &Profile) -> Character {
@@ -92,9 +88,15 @@ pub(crate) fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitb
             body(Shape::Box, radius, 2.0 * BODY_RADIUS * size("BoxHeight"))
         }
         "HUMAN" => {
-            caveats.push("its human body becomes a cylinder of about the same size");
+            caveats.push("its human body becomes a cylinder with a ball as its head, which look about as large");
             let scale = size("HumanBodyScale");
-            body(Shape::Cylinder, HUMAN_RADIUS * scale, HUMAN_HEIGHT * scale)
+            Hitbox {
+                head: Some(Head {
+                    radius: HUMAN_HEAD.radius * scale,
+                    offset: HUMAN_HEAD.offset * scale,
+                }),
+                ..body(Shape::Cylinder, HUMAN_RADIUS * scale, HUMAN_HEIGHT * scale)
+            }
         }
         _ => capsule(profile, size, caveats),
     }

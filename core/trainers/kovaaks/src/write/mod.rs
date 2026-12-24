@@ -16,7 +16,7 @@ use crate::file::header::Header;
 use crate::file::recordings::Recording;
 use crate::file::sections::Sections;
 use crate::file::text::clean;
-use crate::score::write as scores;
+use crate::score::{headshots, write as scores};
 use crate::session::write as sessions;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
@@ -29,10 +29,12 @@ pub(crate) fn write(
 ) -> (Document<'static>, Vec<Recording>) {
     let mut header = Header::new(report);
     let mut sections = Sections::default();
-    scores::write(&mut header, scenario, bots::have_heads(scenario));
+    let characters = bots::characters(scenario);
+    let mut player = plain::player(scenario);
+    let split = headshots::split(&scenario.points, &mut player.value, &characters);
+    scores::write(&mut header, scenario, &characters, split);
     sessions::write(&mut header, scenario);
     header.convert(&scenario.name, "Name", clean(&scenario.name.value), &[]);
-    let player = plain::player(scenario);
     player::write(&mut header, scenario, &player, &mut sections);
     let mut recordings = Vec::new();
     let allowed = uses_recordings.then_some(&mut recordings);

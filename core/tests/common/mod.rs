@@ -44,10 +44,18 @@ fn field<T>(name: &'static str, value: &Sourced<T>, number: f64, is_points: bool
     }
 }
 
+/// Tells whether any bot has a head.
+fn have_heads(scenario: &Scenario) -> bool {
+    let kinds = scenario.bots.value.kinds.iter();
+    let mut profiles = kinds.filter_map(|kind| kind.profile.as_ref());
+    profiles.any(|bot| bot.value.character.hitbox.head.is_some())
+}
+
 /// Lists all values of a scenario, except for names. Points for damage count as
 /// points for hits, all hits share their settings because a game may have one value
-/// for them, body hits have no points if only headshots count, a time limit only counts if it ends runs, and the lives of all bots
-/// also limit the kills.
+/// for them, body hits have no points if only headshots count, headshots have those of body hits if no
+/// bot has a head, a time limit only counts if it ends runs, and the lives of all bots also limit the
+/// kills.
 fn fields(scenario: &Scenario) -> Vec<Field> {
     let points = &scenario.points;
     let losses = &scenario.losses;
@@ -66,7 +74,11 @@ fn fields(scenario: &Scenario) -> Vec<Field> {
     } else {
         hit_points(&points.per_body_hit, damage[0])
     };
-    let head = hit_points(&points.per_headshot, damage[1]);
+    let head = if points.only_headshots.value || have_heads(scenario) {
+        hit_points(&points.per_headshot, damage[1])
+    } else {
+        body
+    };
     let limit = |limit: &Sourced<Option<f64>>| limit.value.unwrap_or_default().ceil();
     let time_limit = if scenario.infinite_time.value {
         0.0
