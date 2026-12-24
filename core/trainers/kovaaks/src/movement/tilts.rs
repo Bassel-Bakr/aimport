@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::read::profiles::Profiles;
+use crate::file::profiles::Profiles;
 use contracts::model::map::{Area, SpawnGroup};
 use contracts::model::profiles::{Bot, Directions, Flight, Half, Pattern, Start, Swing};
 use contracts::model::{BotKind, Order, Scenario, Sourced};

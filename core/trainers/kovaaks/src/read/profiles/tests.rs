@@ -2,11 +2,12 @@
 
 use super::*;
 use crate::Kovaaks;
-use crate::common::turns::turns;
+use crate::file::profiles::Profiles;
 use crate::recorded::{
     Cells, Finding, Known, Row, Table, compare, compare_equal, compare_key, compare_within, drawn,
     shown,
 };
+use contracts::model::Scenario;
 use contracts::trainer::{Trainer, find_nothing};
 use geometry::space::Point;
 
@@ -20,7 +21,7 @@ const SHORTEST_DELAY: f64 = 0.001;
 fn weapon(row: &Row, others: &[(&str, &str)]) -> Sourced<Weapon> {
     let sections = [row.section(&WEAPON, others)];
     let profiles = Profiles::new(&sections);
-    profiles.weapon("", &[], &profiles.character(""))
+    super::weapon(&profiles, "", &[], &profiles.character(""))
 }
 
 /// Reads a scenario with one bot that has the same character as the player.

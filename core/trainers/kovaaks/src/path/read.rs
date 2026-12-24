@@ -11,9 +11,9 @@
 //! goes as it steers, and the bot does nothing else.
 
 use crate::file::kinds::DODGE;
+use crate::file::profiles::Profiles;
 use crate::map::read::Path;
 use crate::path::steering::{FULL, Facing, Steering, round_length};
-use crate::read::profiles::Profiles;
 use contracts::model::map::{Map, Path as Route};
 use contracts::model::profiles::{
     Bot, Directions, First, Flight, Half, Movement, Pattern, Range, Start, Swing,

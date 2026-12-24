@@ -1,7 +1,7 @@
 //! Reads what a miss costs a player whose shots explode at walls (docs/porting-followup.md, C-057).
 
 use crate::file::kinds::WEAPON;
-use crate::read::profiles::Profiles;
+use crate::file::profiles::Profiles;
 use contracts::model::profiles::{Bot, Character};
 use contracts::model::{Scenario, Sourced};
 use support::settings::Settings;

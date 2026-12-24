@@ -11,8 +11,9 @@ use std::collections::BTreeMap;
 
 use crate::common::rise::Rise;
 use crate::file::format;
+use crate::file::profiles::Profiles;
 use crate::file::text::parse_vector;
-use crate::read::profiles::Profiles;
+use crate::read::profiles;
 use contracts::model::map::{Area, Effect, Map, Passage, Spawn, SpawnGroup, Zone};
 use contracts::model::{Bots, Sourced};
 use contracts::report::Report;
@@ -429,7 +430,7 @@ fn slot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Vec<Teams> {
     let teams = top.text("BotTeams").split(';').chain(std::iter::repeat(""));
     let slots = top.text("AddedBots").split(';').zip(teams);
     let slots = slots.filter(|(slot, _)| {
-        let mut names = profiles.slot(slot).into_iter();
+        let mut names = profiles::slot(profiles, slot).into_iter();
         names.any(|found| found.eq_ignore_ascii_case(name))
     });
     slots.map(|(_, team)| Teams::of(team)).collect()

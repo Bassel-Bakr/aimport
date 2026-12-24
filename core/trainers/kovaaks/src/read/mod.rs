@@ -5,17 +5,23 @@
 //! times and lives follow section 9. KovaaKs counts the time limit and the time
 //! left in game seconds, of which `Timescale` pass in a real second.
 
+pub(crate) mod abilities;
+pub(crate) mod bots;
+pub(crate) mod flights;
+pub(crate) mod leftovers;
+pub(crate) mod player;
 pub(crate) mod profiles;
 
 use crate::file::format::Document;
 use crate::file::kinds::{CHARACTER, WEAPON, pairs};
 use crate::file::names::{split_extension, split_names};
+use crate::file::profiles::Profiles;
 use crate::flight::glides;
 use crate::map::read::Layout;
 use crate::movement::tilts;
 use crate::path::read as paths;
 use crate::reaction::read as reactions;
-use crate::read::profiles::{Profiles, forget_steps};
+use crate::read::bots::forget_steps;
 use crate::weapon::backfire;
 use crate::{INFINITE_TIME, OUT_OF_REACH};
 use contracts::model::profiles::Range;
@@ -98,7 +104,7 @@ pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     let paths = layout.paths(&source.top, &source.profiles, &scenario.bots.value);
     scenario.geometry = Some(map);
     paths::follow(&source.profiles, &paths, &mut scenario);
-    source.profiles.add_flights(&mut scenario);
+    flights::add(&source.profiles, &mut scenario);
     backfire::apply(&source.profiles, &mut scenario);
     glides::apply(&mut scenario);
     tilts::apply(&source.profiles, &mut scenario);
@@ -106,7 +112,7 @@ pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     reactions::settle_followers(&mut scenario);
     let mut report = Report::default();
     source.top.account_for_all(&mut report);
-    source.profiles.account_for_all(&scenario, &mut report);
+    leftovers::report(&source.profiles, &scenario, &mut report);
     layout.account_for_all(&mut report);
     Ok((scenario, report))
 }
@@ -140,10 +146,10 @@ impl Source<'_> {
             losses: self.losses(),
             multipliers: self.multipliers(),
             character: self.name("PlayerProfile", &[])?,
-            player: Some(self.profiles.player(&self.top)),
+            player: Some(player::read(&self.profiles, &self.top)),
             field_of_view: self.field_of_view(),
             map: self.name("MapName", &["json", "map"])?,
-            bots: self.profiles.bots(&self.top)?,
+            bots: bots::read(&self.profiles, &self.top)?,
             ..Scenario::default()
         })
     }
