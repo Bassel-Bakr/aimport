@@ -3,7 +3,7 @@
 
 use crate::common::events::read::Event;
 use crate::common::events::read::ON_BLINK;
-use crate::dash::write::mean_pause;
+use crate::dash::read::mean_pause;
 use crate::file::files::Profile;
 use contracts::model::Sourced;
 use contracts::model::profiles::Freeze;

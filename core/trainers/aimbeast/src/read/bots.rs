@@ -1,6 +1,6 @@
 //! Reads the bots from their `.bot` files.
 
-use crate::dash::write as blinks;
+use crate::dash;
 use crate::file::files::Files;
 use crate::file::files::Losses;
 use crate::file::files::Profile;
@@ -225,7 +225,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         blast: 0.0,
         scores: factors != [0.0; 3],
     };
-    bot.dash = blinks::read(&profile, &bot, &mut caveats);
+    bot.dash = dash::read::read(&profile, &bot, &mut caveats);
     caveats.extend(early_moves(&bot).filter(|_| !moves.hovers));
     caveats.extend((rules.slows && bot.waits).then_some(slowing::NOT_SLOWED));
     ReadBot {
