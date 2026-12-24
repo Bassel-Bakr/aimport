@@ -2,14 +2,9 @@
 
 use crate::file::format::Value;
 use crate::file::parts::number;
-use crate::recorded::STEP;
-use crate::recorded::changes;
-use crate::recorded::read_weapon;
+use crate::recorded::{STEP, changes, read_weapon};
 use contracts::model::profiles::Slowdown;
-use support::recorded::Finding;
-use support::recorded::Known;
-use support::recorded::Table;
-use support::recorded::compare;
+use support::recorded::{Finding, Known, Table, compare};
 
 /// A slow-down takes the same speed away for the same time, and the last one counts. AimPort
 /// reports what differs for bots that crouch.

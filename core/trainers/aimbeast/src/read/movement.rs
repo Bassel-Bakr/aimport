@@ -3,53 +3,28 @@
 
 use crate::common::events;
 use crate::common::profiles::PROFILES;
-use crate::crouch;
 use crate::crouch::read::read_turns;
 use crate::dash::read::mean_pause;
-use crate::distance;
-use crate::distance::read::cross;
-use crate::distance::read::stops_in_its_distance;
-use crate::file::files::Files;
-use crate::file::files::Profile;
+use crate::distance::read::{cross, stops_in_its_distance};
+use crate::file::files::{Files, Profile};
 use crate::file::presets::MOVEMENT_RECORDS;
-use crate::file::schema::MOVEMENT;
-use crate::file::schema::RECORDING;
-use crate::flight;
-use crate::flight::read::flies_level;
-use crate::flight::read::fly;
-use crate::jump;
-use crate::jump::boosts;
-use crate::jump::jetpack;
+use crate::file::schema::{MOVEMENT, RECORDING};
+use crate::flight::read::{flies_level, fly};
 use crate::jump::jetpack::read_key;
 use crate::jump::tries::Tries;
-use crate::movement::coupled;
-use crate::movement::freezes;
-use crate::movement::read::TURNS;
-use crate::movement::read::chosen;
-use crate::movement::read::factors;
-use crate::movement::read::finish;
-use crate::movement::read::finishes;
-use crate::movement::read::first_profile_caveat;
-use crate::movement::read::turns_around;
-use crate::movement::recordings;
+use crate::jump::{boosts, jetpack};
+use crate::movement::read::{
+    TURNS, chosen, factors, finish, finishes, first_profile_caveat, turns_around,
+};
 use crate::movement::recordings::RECORDED;
-use crate::movement::restarts;
-use crate::movement::speeds;
-use crate::movement::stops;
-use crate::movement::waiting;
-use crate::reaction;
+use crate::movement::{coupled, freezes, recordings, restarts, speeds, stops, waiting};
 use crate::score::health;
-use crate::wall;
 use crate::wall::read::WALLS;
+use crate::{crouch, distance, flight, jump, reaction, wall};
 use contracts::model::Sourced;
-use contracts::model::profiles::Boost;
-use contracts::model::profiles::Directions;
-use contracts::model::profiles::Flight;
-use contracts::model::profiles::Freeze;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{
+    Boost, Directions, Flight, Freeze, Hitbox, Movement, Pattern, Range,
+};
 
 /// Reason for a bot that waits with changes.
 const COOLDOWN: &str =

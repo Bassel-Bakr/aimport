@@ -1,14 +1,9 @@
 //! Tests for the jetpack.
 
 use super::*;
-use crate::reaction::samples::FORMULA;
-use crate::reaction::samples::JUMPING;
-use crate::reaction::samples::TUNED;
+use crate::reaction::samples::{FORMULA, JUMPING, TUNED};
 use physics::heights::look::assert_alike;
-use physics::heights::pushed::samples::gain;
-use physics::heights::pushed::samples::play_frames;
-use physics::heights::pushed::samples::pushed;
-use physics::heights::pushed::samples::sphere;
+use physics::heights::pushed::samples::{gain, play_frames, pushed, sphere};
 
 /// Plays some settings frame by frame. The timer for the next stop goes on if the ceiling has
 /// stopped the jetpack.

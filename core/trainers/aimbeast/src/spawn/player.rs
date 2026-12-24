@@ -6,26 +6,15 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::bodies::EYE_HEIGHT;
-use crate::common::bodies::HALF_PLAYER;
-use crate::common::bodies::PLAYER_RADIUS;
-use crate::common::bodies::is_still;
-use crate::common::room::GAP;
-use crate::common::room::Room;
-use crate::spawn::hole::Hole;
-use crate::spawn::hole::body;
-use crate::spawn::hole::box_solid;
-use contracts::model::map::Effect;
-use contracts::model::map::Map;
-use contracts::model::map::Spawn;
-use contracts::model::profiles::Player;
-use contracts::model::profiles::Range;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
+use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS, is_still};
+use crate::common::room::{GAP, Room};
+use crate::spawn::hole::{Hole, body, box_solid};
+use contracts::model::map::{Effect, Map, Spawn};
+use contracts::model::profiles::{Player, Range};
+use geometry::solid::{Solid, Surface};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
-use physics::walking::Body;
-use physics::walking::Walls;
+use physics::walking::{Body, Walls};
 use simulation::zones::Fate;
 
 /// Reason for a player who bounces off walls between zones.

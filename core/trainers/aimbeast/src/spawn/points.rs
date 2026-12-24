@@ -3,13 +3,12 @@
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
+
 use crate::spawn::write::MARKER;
 use contracts::model::map::Spawn;
-use contracts::model::profiles::ClearView;
-use contracts::model::profiles::Range;
-use geometry::space::Point;
-use geometry::space::bounds;
-use std::collections::BTreeSet;
+use contracts::model::profiles::{ClearView, Range};
+use geometry::space::{Point, bounds};
 
 /// Reason for bots that only block the spawn points that they stand on.
 const TOO_FEW: &str = "there are too few spawn points to block those near other bots, because \

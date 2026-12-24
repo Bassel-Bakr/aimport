@@ -1,12 +1,9 @@
 //! Reads a movement profile that repeats what a person did.
 
 use crate::file::files::Profile;
-use crate::file::format::FString;
-use crate::file::format::Value;
+use crate::file::format::{FString, Value};
 use contracts::model::Sourced;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Swing;
+use contracts::model::profiles::{Pattern, Range, Swing};
 
 /// Reason for a bot that repeats the movement of a player.
 pub(crate) const RECORDED: &str = "the game plays short parts of the recorded movement in a random order, so it becomes a random one with similar times";

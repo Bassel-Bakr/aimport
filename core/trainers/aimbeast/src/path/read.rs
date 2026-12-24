@@ -1,7 +1,6 @@
 //! Reads a single bot that hops along its spawn points as one that follows a path.
 
-use crate::path::hops::CHECK;
-use crate::path::hops::length;
+use crate::path::hops::{CHECK, length};
 use contracts::model::Scenario as Model;
 use contracts::model::map::Path;
 use contracts::report::Report;

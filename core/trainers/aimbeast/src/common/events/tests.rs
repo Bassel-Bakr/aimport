@@ -3,15 +3,9 @@
 use crate::file::format::Value;
 use crate::file::parts::number;
 use crate::file::schema::BOT;
-use crate::recorded::Records;
-use crate::recorded::both;
-use crate::recorded::moving;
-use crate::recorded::read_bot;
+use crate::recorded::{Records, both, moving, read_bot};
 use contracts::model::profiles::Change;
-use support::recorded::Finding;
-use support::recorded::Table;
-use support::recorded::compare;
-use support::recorded::compare_equal;
+use support::recorded::{Finding, Table, compare, compare_equal};
 
 /// A hit makes a bot turn around if an event says so, unless the bot keeps its way in the air. The
 /// event for a jump gives it its speed. All others are reported, or belong to several.

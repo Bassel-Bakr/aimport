@@ -10,18 +10,13 @@
 //! [`TWO_TIMERS`] on, a movement profile has another time for that than for the jumps in the air.
 
 use crate::common::engine::GRAVITY;
-use crate::common::events::read::Event;
-use crate::common::events::read::take;
+use crate::common::events::read::{Event, take};
 use crate::common::events::write::NewEvent;
 use crate::common::lifts::SHORTEST_JUMP;
 use crate::file::files::Profile;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use contracts::model::Sourced;
-use contracts::model::profiles::Boost;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Boost, Bot, Movement, Range};
 
 /// Version of a movement profile from which on it has one time between two tries to jump on the
 /// ground, which starts at each landing, and another one in the air.

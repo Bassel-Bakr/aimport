@@ -4,43 +4,31 @@
 #[cfg(test)]
 mod tests;
 
+use std::error::Error;
+
 use crate::common::blocks::Block;
-use crate::common::bodies::EYE_HEIGHT;
-use crate::common::bodies::HALF_PLAYER;
-use crate::common::bodies::is_still;
+use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, is_still};
 use crate::common::pads::TrackPad;
 use crate::file::parts::Parts;
 use crate::file::schema::MAP;
-use crate::map;
 use crate::map::build::build;
-use crate::map::scenery::Changes;
-use crate::map::scenery::Starts;
-use crate::map::scenery::settle;
-use crate::map::write::obstacles;
-use crate::map::write::report_surfaces;
-use crate::map::write::with_ground;
-use crate::map::write::with_tips;
-use crate::spawn::crowds::place_bots;
-use crate::spawn::crowds::places;
-use crate::spawn::player::is_free;
-use crate::spawn::player::place_player;
+use crate::map::scenery::{Changes, Starts, settle};
+use crate::map::write::{obstacles, report_surfaces, with_ground, with_tips};
+use crate::spawn::crowds::{place_bots, places};
+use crate::spawn::player::{is_free, place_player};
 use crate::spawn::points;
-use crate::spawn::points::Blocked;
-use crate::spawn::points::Points;
+use crate::spawn::points::{Blocked, Points};
 use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
-use crate::zone;
 use crate::zone::users::Visitor;
-use contracts::model::BotKind;
-use contracts::model::Scenario;
-use contracts::model::map::Map;
-use contracts::model::map::Spawn;
+use crate::{map, zone};
+use contracts::model::map::{Map, Spawn};
 use contracts::model::profiles::Player;
+use contracts::model::{BotKind, Scenario};
 use contracts::report::Report;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
-use std::error::Error;
 
 /// Depth in centimetres below the lowest body from which on a block does not count. Some maps have
 /// walls that go down for kilometres, and only what is near the bodies can be in the way of a shot.

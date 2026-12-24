@@ -2,12 +2,8 @@
 
 use crate::file::format::Value;
 use crate::file::schema::BOT;
-use crate::recorded::Records;
-use crate::recorded::changes;
-use crate::recorded::read_pattern;
-use support::recorded::Finding;
-use support::recorded::Table;
-use support::recorded::compare_equal;
+use crate::recorded::{Records, changes, read_pattern};
+use support::recorded::{Finding, Table, compare_equal};
 
 /// A bot comes back to the distance that it keeps. What it does within that changes as soon as it
 /// has left it once, which no row says.

@@ -2,11 +2,9 @@
 
 use super::*;
 use crate::distance::write::pauses;
-use physics::distances::Rule;
-use physics::distances::Way;
+use physics::distances::{Rule, Way};
 use physics::heights::dice::Dice;
-use support::recorded::Finding;
-use support::recorded::Table;
+use support::recorded::{Finding, Table};
 
 /// Seconds between two looks at the distance in the recorded table.
 const STEP: f64 = 0.01;

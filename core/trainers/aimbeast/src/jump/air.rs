@@ -3,10 +3,7 @@
 use crate::common::engine::GRAVITY;
 use crate::jump::boosts;
 use crate::jump::tries::tries;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::weighted_mean;
+use contracts::model::profiles::{Bot, Movement, Pattern, weighted_mean};
 
 /// Share of its time that a bot with a jetpack is taken to be in the air, because it only
 /// comes down to the ground now and then.

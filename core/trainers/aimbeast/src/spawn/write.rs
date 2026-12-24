@@ -3,11 +3,8 @@
 use crate::common::blocks::Block;
 use crate::common::places::block_records;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
-use crate::spawn::points::Blocked;
-use crate::spawn::points::Points;
+use crate::file::parts::{NamedValue, number, text};
+use crate::spawn::points::{Blocked, Points};
 use crate::spawn::waves;
 use contracts::model::map::Spawn;
 use contracts::model::profiles::Range;

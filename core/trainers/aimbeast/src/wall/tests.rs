@@ -3,8 +3,7 @@
 use crate::file::format::Value;
 use crate::file::parts::number;
 use crate::recorded::read_pattern;
-use support::recorded::Finding;
-use support::recorded::Table;
+use support::recorded::{Finding, Table};
 
 /// How far a bot looks for walls in each direction.
 const RANGES: [&str; 4] = [

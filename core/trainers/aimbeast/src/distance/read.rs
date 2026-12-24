@@ -1,15 +1,11 @@
 //! Reads the distance that a bot keeps from the player, and how it moves through it.
 
-use crate::common::profiles::PAUSES;
-use crate::common::profiles::avoids_repeating;
-use crate::file::files::Files;
-use crate::file::files::Profile;
+use crate::common::profiles::{PAUSES, avoids_repeating};
+use crate::file::files::{Files, Profile};
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::MOVEMENT;
 use contracts::model::Sourced;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Swing;
+use contracts::model::profiles::{Pattern, Range, Swing};
 use physics::distances::crossing::Sweep;
 
 /// Reason for bots that cross the distance that they keep.

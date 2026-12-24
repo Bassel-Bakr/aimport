@@ -4,9 +4,7 @@
 mod tests;
 
 use physics::heights::dice::Dice;
-use physics::walls::Rule;
-use physics::walls::Side;
-use physics::walls::View;
+use physics::walls::{Rule, Side, View};
 
 /// Time in seconds from the moment in which the bot sees a wall until it turns around, and from there
 /// until it looks again.

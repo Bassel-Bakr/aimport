@@ -10,26 +10,19 @@ pub(crate) mod map;
 pub(crate) mod movement;
 pub(crate) mod player;
 
-use crate::file::format::FString;
-use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::Parts;
-use crate::file::parts::encode;
+use std::error::Error;
+
+use crate::file::format::{FString, Value};
+use crate::file::parts::{NamedValue, Parts, encode};
 use crate::file::schema::SCENARIO;
-use crate::path::hops;
-use crate::path::write as tracks;
+use crate::path::{hops, write as tracks};
 use crate::score::write::Score;
-use crate::session;
-use crate::session::write::end_records;
-use crate::session::write::ends_by_kills;
-use crate::session::write::player_records;
-use crate::spawn;
+use crate::session::write::{end_records, ends_by_kills, player_records};
 use crate::write::bots::NewBots;
-use contracts::Effort;
-use contracts::NewScenario;
+use crate::{session, spawn};
 use contracts::model::Scenario as Model;
 use contracts::report::Report;
-use std::error::Error;
+use contracts::{Effort, NewScenario};
 
 /// Writes a scenario with the files that it needs, and reports what each value
 /// became.

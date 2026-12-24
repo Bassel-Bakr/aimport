@@ -1,23 +1,14 @@
 //! Writes what gives points and what multiplies the score.
 
-use crate::common::weapons::first_weapon;
-use crate::common::weapons::merged_bullets;
-use crate::file::format::StructArray;
-use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::text;
+use crate::common::weapons::{first_weapon, merged_bullets};
+use crate::file::format::{StructArray, Value};
+use crate::file::parts::{NamedValue, text};
 use crate::score::events;
-use crate::score::events::EVENT_COUNT;
-use crate::score::events::EVENT_GUID;
-use crate::score::factor::convert_factor;
-use crate::score::factor::event_points;
-use crate::score::penalties::BLAST;
-use crate::score::penalties::blasts;
+use crate::score::events::{EVENT_COUNT, EVENT_GUID};
+use crate::score::factor::{convert_factor, event_points};
+use crate::score::penalties::{BLAST, blasts};
 use crate::score::systems::System;
-use contracts::model::Multipliers;
-use contracts::model::Points;
-use contracts::model::Scenario as Model;
-use contracts::model::Sourced;
+use contracts::model::{Multipliers, Points, Scenario as Model, Sourced};
 use contracts::report::Report;
 
 /// Reason for points that a miss takes away.

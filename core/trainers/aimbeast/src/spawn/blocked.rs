@@ -3,8 +3,7 @@
 
 use crate::spawn::heights::ground;
 use geometry::space::Point;
-use physics::obstacles::Capsule;
-use physics::obstacles::Obstacles;
+use physics::obstacles::{Capsule, Obstacles};
 
 /// Reason for spawn points that are moved out of a block.
 pub(crate) const MOVED: &str = "spawn points where a bot would start inside a block are moved out of it, \

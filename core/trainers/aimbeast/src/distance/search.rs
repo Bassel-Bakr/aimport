@@ -4,18 +4,11 @@
 mod tests;
 
 use contracts::Effort;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Swing;
-use physics::distances::Body;
-use physics::distances::Course;
-use physics::distances::Keeper;
-use physics::distances::Tape;
-use physics::distances::crossing::Crossing;
-use physics::distances::crossing::Sweep;
+use contracts::model::profiles::{Range, Swing};
+use physics::distances::crossing::{Crossing, Sweep};
+use physics::distances::{Body, Course, Keeper, Tape};
 use physics::heights::memory::Memory;
-use physics::heights::search::Genes;
-use physics::heights::search::Size;
-use physics::heights::search::search;
+use physics::heights::search::{Genes, Size, search};
 use support::parallel::in_parallel;
 use support::tables;
 use support::tables::Table;

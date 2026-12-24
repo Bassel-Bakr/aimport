@@ -1,8 +1,7 @@
 //! Reads the player from a `.char` file, with the weapon.
 
 use crate::body::read::character;
-use crate::file::files::Files;
-use crate::file::files::Losses;
+use crate::file::files::{Files, Losses};
 use crate::file::presets::CHARACTER_RECORDS;
 use crate::file::schema::CHARACTER;
 use crate::weapon;

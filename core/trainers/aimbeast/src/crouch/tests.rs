@@ -1,23 +1,11 @@
 //! Compares how bots crouch with recordings of the game.
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::scenario_text;
-use crate::file::parts::text;
+use crate::file::parts::{NamedValue, number, scenario_text, text};
 use crate::file::schema::MOVEMENT;
-use crate::recorded::Records;
-use crate::recorded::SPEED;
-use crate::recorded::both;
-use crate::recorded::moving;
-use crate::recorded::read_bot;
-use contracts::model::profiles::Crouching;
-use contracts::model::profiles::Held;
-use support::recorded::Finding;
-use support::recorded::Row;
-use support::recorded::Table;
-use support::recorded::compare_equal;
-use support::recorded::compare_within;
+use crate::recorded::{Records, SPEED, both, moving, read_bot};
+use contracts::model::profiles::{Crouching, Held};
+use support::recorded::{Finding, Row, Table, compare_equal, compare_within};
 
 /// Number of tries to crouch for a mean time.
 const TRIES: usize = 400_000;

@@ -5,42 +5,20 @@
 //! Each row becomes a file with its settings. Tests compare what AimPort reads from that, or what it
 //! writes, with what the game does.
 
-use crate::file::files::Files;
-use crate::file::files::Profile;
+use crate::file::files::{Files, Profile};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::encode;
-use crate::file::parts::number;
-use crate::file::parts::scenario_text;
-use crate::file::parts::text;
+use crate::file::parts::{NamedValue, encode, number, scenario_text, text};
 use crate::file::presets::Preset;
-use crate::file::schema::BOT;
-use crate::file::schema::CHARACTER;
-use crate::file::schema::Class;
-use crate::file::schema::Kind;
-use crate::file::schema::MOVEMENT;
-use crate::file::schema::WEAPON;
-use crate::read::bots::Entry;
-use crate::read::bots::ReadBots;
-use crate::read::bots::Rules;
-use crate::read::bots::read_all;
+use crate::file::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
+use crate::read::bots::{Entry, ReadBots, Rules, read_all};
 use crate::read::player;
 use crate::weapon::read::Stances;
 use crate::write;
-use contracts::Effort;
-use contracts::Part;
-use contracts::model::BotKind;
-use contracts::model::Bots;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Player;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Weapon;
+use contracts::model::profiles::{Bot, Movement, Pattern, Player, Range, Weapon};
+use contracts::model::{BotKind, Bots, Scenario, Sourced};
 use contracts::report::Report;
 use contracts::trainer::FileName;
+use contracts::{Effort, Part};
 use support::recorded::Row;
 
 /// Name of every file.

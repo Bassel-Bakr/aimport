@@ -4,14 +4,11 @@
 //! A timer starts when the bot appears, so the first event comes after a whole interval. A stop sets
 //! the speed of the bot to 0 for the time that its power gives, and then back to its own speed.
 
-use crate::common::events::read::Event;
-use crate::common::events::read::take;
+use crate::common::events::read::{Event, take};
 use crate::common::events::write::NewEvent;
 use crate::file::files::Profile;
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Freeze;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Freeze, Range};
 
 /// Names of an event that stops a bot for a time when its timer ends.
 const FREEZE: [&str; 2] = ["TIMER", "FREEZE"];

@@ -9,21 +9,15 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::schema::Class;
-use crate::file::schema::Kind;
-use crate::file::schema::SCENARIO;
-use contracts::problem::Location;
-use contracts::problem::Problem;
-use flate2::Compress;
-use flate2::Compression;
-use flate2::FlushCompress;
-use flate2::Status;
-use flate2::bufread::ZlibDecoder;
 use std::cell::RefCell;
-use std::fmt;
-use std::io;
 use std::io::Read;
 use std::num::NonZeroUsize;
+use std::{fmt, io};
+
+use crate::file::schema::{Class, Kind, SCENARIO};
+use contracts::problem::{Location, Problem};
+use flate2::bufread::ZlibDecoder;
+use flate2::{Compress, Compression, FlushCompress, Status};
 
 /// First eight bytes of every container record, read as a little-endian number.
 const MAGIC: u64 = 0x9E2A_83C1;

@@ -4,9 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
+use contracts::model::profiles::{Bot, Movement, Pattern};
 
 /// Reason for a bot that turns around in the air without the help of friction.
 const STRONGER: &str =

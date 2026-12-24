@@ -1,8 +1,6 @@
 //! The list of events of a scenario, of which one takes points away for a miss.
 
-use crate::file::format::StructArray;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
+use crate::file::format::{StructArray, Tag, TagValue};
 
 /// Number of event entries in every known file.
 pub(crate) const EVENT_COUNT: usize = 10;

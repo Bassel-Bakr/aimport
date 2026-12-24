@@ -4,12 +4,8 @@ use super::*;
 use crate::common::blocks::INVISIBLE;
 use crate::map::build::build;
 use crate::spawn::crowds::place_bots;
-use crate::spawn::samples::area;
-use crate::spawn::samples::character;
-use crate::spawn::samples::kind;
-use crate::spawn::samples::map;
-use contracts::model::map::SpawnGroup;
-use contracts::model::map::Zone;
+use crate::spawn::samples::{area, character, kind, map};
+use contracts::model::map::{SpawnGroup, Zone};
 use contracts::model::profiles::Head;
 use geometry::space::Rotation;
 

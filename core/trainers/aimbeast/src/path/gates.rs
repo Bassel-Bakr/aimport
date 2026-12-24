@@ -1,8 +1,7 @@
 //! The gates of a track: launch pads across the way of a bot, each of which sends it on to the next one.
 
 use crate::common::pads::TrackPad;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use geometry::space::{Point, Rotation};
 use physics::heights::search::Genes;
 
 /// Drift in centimetres from the path that the check allows, which is also half the width and height of

@@ -3,9 +3,7 @@
 use super::*;
 use contracts::model::Sourced;
 use contracts::model::map::SpawnGroup;
-use contracts::model::profiles::First;
-use contracts::model::profiles::Flight;
-use contracts::model::profiles::Pattern;
+use contracts::model::profiles::{First, Flight, Pattern};
 use geometry::space::Rotation;
 use physics::heights::pushed::samples::sphere;
 

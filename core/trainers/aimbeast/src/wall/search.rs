@@ -3,21 +3,16 @@
 #[cfg(test)]
 mod tests;
 
+use std::{fmt, iter, ops, ptr};
+
 use crate::common::profiles::PROFILES;
 use crate::common::steering::Steering;
 use crate::wall::looking::Looking;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Swing;
+use contracts::model::profiles::{Bot, Movement, Swing};
 use physics::distances::crossing::Sweep;
 use physics::heights::memory::Memory;
-use physics::walls::Course;
-use physics::walls::Walker;
+use physics::walls::{Course, Walker};
 use simulation::judge::Judge;
-use std::fmt;
-use std::iter;
-use std::ops;
-use std::ptr;
 use support::parallel::in_parallel;
 
 /// How many of the last gaits, which are the fastest, only the judge tries.

@@ -1,30 +1,17 @@
 //! Builds the launch pads, the teleporters and the deadly blocks of a new map.
 
-use crate::common::blocks::Block;
-use crate::common::blocks::Kind;
+use crate::common::blocks::{Block, Kind};
 use crate::common::pads::TrackPad;
 use crate::common::places::structs;
 use crate::file::parts::NamedValue;
-use crate::zone::things::EXIT;
-use crate::zone::things::PAD;
-use crate::zone::things::PAD_MIDDLE;
-use crate::zone::things::PAD_SIZE;
-use crate::zone::things::PADS;
-use crate::zone::things::PORTAL;
-use crate::zone::things::PORTALS;
-use crate::zone::things::Pad;
-use crate::zone::things::SOCKET;
-use crate::zone::things::portal;
-use crate::zone::users::SAME;
-use crate::zone::users::Users;
-use crate::zone::users::Visitor;
-use contracts::model::map::Effect;
-use contracts::model::map::Map;
-use contracts::model::map::Zone;
+use crate::zone::things::{
+    EXIT, PAD, PAD_MIDDLE, PAD_SIZE, PADS, PORTAL, PORTALS, Pad, SOCKET, portal,
+};
+use crate::zone::users::{SAME, Users, Visitor};
+use contracts::model::map::{Effect, Map, Zone};
 use contracts::model::profiles::Character;
 use geometry::space::Point;
-use simulation::zones::Fate;
-use simulation::zones::Thrown;
+use simulation::zones::{Fate, Thrown};
 
 /// A box that kills the player.
 const DEADLY: Kind = Kind::corner("Kill_Block", 100.0);

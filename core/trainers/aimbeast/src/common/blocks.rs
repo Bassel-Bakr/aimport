@@ -3,15 +3,13 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::meshes::parts;
-use geometry::mesh::Placement;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
+
+use crate::common::meshes::parts;
+use geometry::mesh::Placement;
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation};
 
 /// Share of the width that is empty in the game's round wall.
 pub(crate) const HOLE: f64 = 0.75;

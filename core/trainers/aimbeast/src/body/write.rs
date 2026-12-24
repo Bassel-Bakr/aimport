@@ -1,24 +1,11 @@
 //! Writes the body of the player or of a bot as records of its file (docs/aimbeast-sgo-format.md,
 //! sections 6 and 7).
 
-use crate::common::bodies::EYE_HEIGHT;
-use crate::common::bodies::HALF_PLAYER;
-use crate::common::bodies::PLAYER_RADIUS;
-use crate::common::bodies::is_capsule;
-use crate::common::bodies::is_still;
-use crate::common::steering::DRIFTS;
-use crate::common::steering::Steering;
+use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS, is_capsule, is_still};
+use crate::common::steering::{DRIFTS, Steering};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::scenario_text;
-use crate::file::parts::text;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Directions;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Player;
-use contracts::model::profiles::Shape;
+use crate::file::parts::{NamedValue, number, scenario_text, text};
+use contracts::model::profiles::{Character, Directions, Hitbox, Movement, Player, Shape};
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a
 /// box.

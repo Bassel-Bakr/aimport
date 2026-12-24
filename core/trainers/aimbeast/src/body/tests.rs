@@ -1,23 +1,14 @@
 //! Compares the bodies of bots, their health and their falls with recordings of the game.
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::recorded::Records;
-use crate::recorded::read_bot;
-use crate::recorded::read_bots;
-use crate::recorded::record;
+use crate::recorded::{Records, read_bot, read_bots, record};
 use contracts::model::profiles::Shape;
-use support::recorded::Finding;
-use support::recorded::Known;
-use support::recorded::Table;
-use support::recorded::compare;
-use support::recorded::compare_equal;
-use support::recorded::compare_within;
-use support::recorded::drawn;
-use support::recorded::shown;
+use support::recorded::{
+    Finding, Known, Table, compare, compare_equal, compare_within, drawn, shown,
+};
 
 /// Half the width of every part of a body with the scale 1.
 const HALF_PART: f64 = 50.0;

@@ -5,12 +5,11 @@
 //! are factors of shapes whose real size comes from the game's own bot and its
 //! meshes.
 
+use std::error::Error;
+
 use crate::body::growth;
 use crate::body::growth::IN_PLACE;
-use crate::body::write::body_records;
-use crate::body::write::gain_loss;
-use crate::body::write::health_records;
-use crate::body::write::physics_records;
+use crate::body::write::{body_records, gain_loss, health_records, physics_records};
 use crate::common::engine::FRAME;
 use crate::common::kinds::shared;
 use crate::common::steering as drag;
@@ -19,13 +18,11 @@ use crate::common::weapons::first_weapon;
 use crate::dash;
 use crate::distance::write::NewDistance;
 use crate::file::format::Value;
-use crate::file::parts::Parts;
-use crate::file::parts::number;
+use crate::file::parts::{Parts, number};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::jump::air::time_in_air;
-use crate::jump::boosts;
-use crate::jump::leaps;
+use crate::jump::{boosts, leaps};
 use crate::movement::freezes;
 use crate::movement::write::Life;
 use crate::reaction::hits::Hits;
@@ -37,25 +34,19 @@ use crate::reaction::slowing::is_used;
 use crate::score::penalties::penalty;
 use crate::score::write::SCORE_MULTIPLIERS;
 use crate::session::write::ends_by_kills;
-use crate::spawn::lives;
-use crate::spawn::waves;
 use crate::spawn::waves::TARGET;
+use crate::spawn::{lives, waves};
 use crate::wall::slopes;
 use crate::wall::turns::NewTurns;
 use crate::weapon::guns;
 use crate::write::movement;
 use crate::write::movement::Influences;
 use contracts::Effort;
-use contracts::model::BotKind;
-use contracts::model::Order;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Range};
+use contracts::model::{BotKind, Order, Scenario, Sourced};
 use contracts::report::Report;
 use contracts::trainer::Search;
 use simulation::zones::Fate;
-use std::error::Error;
 
 /// Delay in seconds from which a bot never comes back within a run.
 const NEVER: f64 = 100.0;

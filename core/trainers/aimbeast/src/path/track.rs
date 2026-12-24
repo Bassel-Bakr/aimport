@@ -4,22 +4,13 @@
 mod tests;
 
 use crate::common::pads::TrackPad;
-use crate::path::gates::ALLOWED;
-use crate::path::gates::JITTER;
-use crate::path::gates::SLOWEST_FRAMES;
-use crate::path::gates::UNTUNED;
-use crate::path::gates::direction;
-use crate::path::gates::gates;
-use crate::path::gates::reach;
-use crate::path::gates::spacing;
-use crate::path::ways::closed;
-use crate::path::ways::length;
+use crate::path::gates::{
+    ALLOWED, JITTER, SLOWEST_FRAMES, UNTUNED, direction, gates, reach, spacing,
+};
+use crate::path::ways::{closed, length};
 use contracts::model::map::Path;
-use geometry::space::Point;
-use geometry::space::off_line;
-use physics::heights::search::Genes;
-use physics::heights::search::Size;
-use physics::heights::search::search;
+use geometry::space::{Point, off_line};
+use physics::heights::search::{Genes, Size, search};
 use physics::obstacles::Obstacles;
 
 /// Frames a second that the check plays.

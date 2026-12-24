@@ -8,8 +8,7 @@
 mod tests;
 
 use crate::common::looks::HEIGHTS;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 
 /// Reason for a bot whose full speed does not fit in its room.
 pub(crate) const SLOWER: &str = "it flies up and down more slowly, because Aimbeast does not stop it at a floor or a ceiling, and it could not turn around in time";

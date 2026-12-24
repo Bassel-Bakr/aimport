@@ -2,29 +2,14 @@
 
 use crate::Aimbeast;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
-use crate::file::schema::BOT;
-use crate::file::schema::SCENARIO;
-use crate::recorded::NAME;
-use crate::recorded::Records;
-use crate::recorded::file;
-use crate::recorded::moving;
-use crate::recorded::read_bot;
-use crate::recorded::read_weapon;
-use crate::recorded::scenario;
+use crate::file::parts::{NamedValue, number, text};
+use crate::file::schema::{BOT, SCENARIO};
+use crate::recorded::{NAME, Records, file, moving, read_bot, read_weapon, scenario};
 use contracts::Effort;
-use contracts::model::Multipliers;
-use contracts::model::Scenario;
+use contracts::model::{Multipliers, Scenario};
 use contracts::report::Report;
-use contracts::trainer::FileName;
-use contracts::trainer::Trainer;
-use support::recorded::Finding;
-use support::recorded::Known;
-use support::recorded::Row;
-use support::recorded::Table;
-use support::recorded::compare;
+use contracts::trainer::{FileName, Trainer};
+use support::recorded::{Finding, Known, Row, Table, compare};
 
 /// Points of a run in the table about scores.
 const POINTS: f64 = 1000.0;

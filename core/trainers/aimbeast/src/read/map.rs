@@ -3,16 +3,11 @@
 use crate::file::files::Files;
 use crate::file::schema::MAP;
 use crate::map::read::solids;
-use crate::spawn::heights::Need;
-use crate::spawn::heights::groups;
-use crate::spawn::heights::raise_all;
-use crate::spawn::read::player_spawns;
-use crate::spawn::read::points;
+use crate::spawn::heights::{Need, groups, raise_all};
+use crate::spawn::read::{player_spawns, points};
 use crate::zone;
 use contracts::model::Sourced;
-use contracts::model::map::Map;
-use contracts::model::map::Spawn;
-use contracts::model::map::Zone;
+use contracts::model::map::{Map, Spawn, Zone};
 use geometry::solid::Solid;
 use physics::obstacles::Obstacles;
 

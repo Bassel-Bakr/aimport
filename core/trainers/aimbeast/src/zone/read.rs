@@ -1,24 +1,11 @@
 //! Reads the launch pads and teleporters of a map.
 
 use crate::common::blocks::Kind;
-use crate::common::places::find_tag;
-use crate::common::places::placement;
+use crate::common::places::{find_tag, placement};
 use crate::file::files::Profile;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
-use crate::file::format::Value;
-use crate::zone::things::EXIT;
-use crate::zone::things::PAD;
-use crate::zone::things::PAD_FIELDS;
-use crate::zone::things::PADS;
-use crate::zone::things::PORTAL;
-use crate::zone::things::PORTAL_FIELDS;
-use crate::zone::things::PORTALS;
-use crate::zone::things::SOCKET;
-use contracts::model::map::Effect;
-use contracts::model::map::Launch;
-use contracts::model::map::Passage;
-use contracts::model::map::Zone;
+use crate::file::format::{Tag, TagValue, Value};
+use crate::zone::things::{EXIT, PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PORTALS, SOCKET};
+use contracts::model::map::{Effect, Launch, Passage, Zone};
 use contracts::model::profiles::Range;
 use geometry::mesh::Placement;
 use geometry::space::Rotation;

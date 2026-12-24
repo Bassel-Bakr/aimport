@@ -1,28 +1,23 @@
 //! Plays the bots of a scenario by the rules of the game (docs/app.md).
 
+use std::collections::BTreeMap;
+
 use crate::common::lifts::Rhythm;
 use crate::common::looks::HEIGHTS;
 use crate::distance::read::sweep;
-use crate::file::files::Files;
-use crate::file::files::Profile;
+use crate::file::files::{Files, Profile};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::wall::looking::Looking;
 use crate::wall::read::ranges;
 use contracts::model::Scenario;
 use contracts::report::Report;
-use contracts::scene::Scene;
-use contracts::scene::Show;
+use contracts::scene::{Scene, Show};
 use contracts::trainer::FindFile;
-use physics::jet::Hop;
-use physics::jet::Jet;
+use physics::jet::{Hop, Jet};
 use simulation::scene;
-use simulation::zones::actor::Height;
-use simulation::zones::actor::Looks;
-use simulation::zones::actor::Manner;
-use simulation::zones::growth::End;
-use simulation::zones::growth::Growth;
-use std::collections::BTreeMap;
+use simulation::zones::actor::{Height, Looks, Manner};
+use simulation::zones::growth::{End, Growth};
 
 /// How far a bot looks up and down that says nothing about it.
 const USUAL_HEIGHT: f64 = 50.0;

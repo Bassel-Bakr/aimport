@@ -1,12 +1,9 @@
 //! Reads what limits and ends a run, and what the player sees and may do in it.
 
-use crate::session::write::HOUR;
-use crate::session::write::NO_HOURS;
-use crate::session::write::WHOLE_SECONDS;
+use crate::session::write::{HOUR, NO_HOURS, WHOLE_SECONDS};
 use contracts::model::Sourced;
 use contracts::model::profiles::Range;
-use support::settings::Settings;
-use support::settings::parse_number;
+use support::settings::{Settings, parse_number};
 
 /// Reads whether a run never ends by itself.
 pub(crate) fn infinite_time(settings: &Settings) -> Sourced<bool> {

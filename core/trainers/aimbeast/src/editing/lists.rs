@@ -2,20 +2,9 @@
 //!
 //! A setting in a list has the name of the list, its position and its own name, with colons between them.
 
-use crate::file::format::FString;
-use crate::file::format::Record;
-use crate::file::format::StructArray;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
-use crate::file::format::Value;
-use contracts::draft::Entry;
-use contracts::draft::Field;
-use contracts::draft::List;
-use support::draft::Usual;
-use support::draft::check;
-use support::draft::choice;
-use support::draft::setting;
-use support::draft::usual;
+use crate::file::format::{FString, Record, StructArray, Tag, TagValue, Value};
+use contracts::draft::{Entry, Field, List};
+use support::draft::{Usual, check, choice, setting, usual};
 
 /// The list with the bots of a scenario.
 pub(crate) const BOTS: &str = "Bots";

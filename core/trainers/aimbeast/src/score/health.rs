@@ -3,8 +3,7 @@
 
 use crate::common::events::read::Event;
 use crate::file::files::Profile;
-use contracts::model::Points;
-use contracts::model::Sourced;
+use contracts::model::{Points, Sourced};
 use contracts::report::Report;
 
 /// Names of the event that gives points when a bot appears.

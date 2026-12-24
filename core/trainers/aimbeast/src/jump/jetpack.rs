@@ -1,23 +1,13 @@
 //! Reads and writes the jetpack of a bot, which may only stand for its jump key.
 
-use crate::common::events::read::Event;
-use crate::common::events::read::take;
-use crate::common::lifts::Rhythm;
-use crate::common::lifts::SHORTEST_JUMP;
-use crate::file::files::Losses;
-use crate::file::files::Profile;
+use crate::common::events::read::{Event, take};
+use crate::common::lifts::{Rhythm, SHORTEST_JUMP};
+use crate::file::files::{Losses, Profile};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
+use crate::file::parts::{NamedValue, number, text};
 use crate::jump::read::ON_SPAWN;
 use crate::jump::tries::Tries;
-use contracts::model::profiles::AirJumps;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Jetpack;
-use contracts::model::profiles::Jumps;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{AirJumps, Held, Jetpack, Jumps, Movement, Range};
 
 /// Reason for a jetpack that is not on and off by a single chance or in turns.
 const RHYTHM: &str =

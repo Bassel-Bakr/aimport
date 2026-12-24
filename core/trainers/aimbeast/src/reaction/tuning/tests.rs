@@ -1,11 +1,8 @@
 //! Tests for tuning.
 
 use super::*;
-use crate::reaction::samples::FORMULA;
-use crate::reaction::samples::JUMPING;
-use physics::heights::pushed::samples::JUMPS;
-use physics::heights::pushed::samples::pushed;
-use physics::heights::pushed::samples::sphere;
+use crate::reaction::samples::{FORMULA, JUMPING};
+use physics::heights::pushed::samples::{JUMPS, pushed, sphere};
 
 /// Seed of runs that nothing else uses.
 const OTHER_SEED: u64 = 5_000_000;

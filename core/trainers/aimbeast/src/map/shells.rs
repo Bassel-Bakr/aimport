@@ -1,14 +1,8 @@
 //! Builds bodies with flat sides: from full blocks, or as a shell with a thin plate for each side.
 
-use crate::common::blocks::Block;
-use crate::common::blocks::CUBE;
-use crate::common::blocks::INVISIBLE;
-use crate::common::blocks::Kind;
-use crate::common::blocks::WEDGE;
+use crate::common::blocks::{Block, CUBE, INVISIBLE, Kind, WEDGE};
 use crate::map::build::along;
-use geometry::space::Face;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use geometry::space::{Face, Point, Rotation};
 
 /// Thickness in centimetres of the sides of a shell.
 const PLATE: f64 = 2.0;

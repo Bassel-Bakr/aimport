@@ -1,7 +1,6 @@
 //! Says why an event of a bot is lost (docs/porting-followup.md, C-065 and C-069).
 
-use crate::common::events::read::Event;
-use crate::common::events::read::ON_BLINK;
+use crate::common::events::read::{Event, ON_BLINK};
 use crate::file::files::Profile;
 
 /// Reason for an event that nothing is known about.

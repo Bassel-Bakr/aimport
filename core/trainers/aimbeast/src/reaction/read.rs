@@ -1,13 +1,9 @@
 //! Reads how hits turn a bot around.
 
-use crate::common::events::read::Event;
-use crate::common::events::read::take;
-use crate::reaction::write::ON_HIT;
-use crate::reaction::write::TURNS;
+use crate::common::events::read::{Event, take};
+use crate::reaction::write::{ON_HIT, TURNS};
 use contracts::model::Sourced;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Reaction;
+use contracts::model::profiles::{Pattern, Range, Reaction};
 
 /// Takes the first event with which hits turn a bot around out of a list, and adds it to every
 /// movement profile that moves the bot in these directions.

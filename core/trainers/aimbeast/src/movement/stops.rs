@@ -1,15 +1,10 @@
 //! Reads how blinks and changes of direction stop a bot, as stops that come as often by themselves
 //! (docs/porting-followup.md, C-065).
 
-use crate::common::events::read::Event;
-use crate::common::events::read::ON_BLINK;
+use crate::common::events::read::{Event, ON_BLINK};
 use crate::file::files::Profile;
 use contracts::model::Sourced;
-use contracts::model::profiles::Freeze;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Swing;
-use contracts::model::profiles::weighted_mean;
+use contracts::model::profiles::{Freeze, Pattern, Range, Swing, weighted_mean};
 
 /// What starts an event at each change between left and right.
 pub(crate) const ON_SIDE: &str = "ON DIRECTION CHANGED (L/R)";

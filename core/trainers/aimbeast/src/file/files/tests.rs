@@ -1,9 +1,7 @@
 //! Tests for the files and their records.
 
 use super::*;
-use crate::file::parts::encode;
-use crate::file::parts::number;
-use crate::file::parts::text;
+use crate::file::parts::{encode, number, text};
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::WEAPON;
 

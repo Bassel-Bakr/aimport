@@ -1,18 +1,11 @@
 //! Writes how a bot crouches, also as a change between two speeds.
 
 use crate::common::bodies::is_capsule;
-use crate::common::events::write::NewEvent;
-use crate::common::events::write::must_wait;
+use crate::common::events::write::{NewEvent, must_wait};
 use crate::crouch::tries::Tries;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Crouching;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
+use crate::file::parts::{NamedValue, number};
+use contracts::model::profiles::{Bot, Crouching, Held, Hitbox, Pattern, Range};
 
 /// Reason for a bot whose single times of crouching and standing differ.
 pub(crate) const TIMES: &str =

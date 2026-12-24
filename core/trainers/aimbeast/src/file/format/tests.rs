@@ -1,10 +1,7 @@
 //! Tests for the codec of save files.
 
 use super::*;
-use crate::file::schema::CLASSES;
-use crate::file::schema::MAP;
-use crate::file::schema::MOVEMENT;
-use crate::file::schema::WEAPON;
+use crate::file::schema::{CLASSES, MAP, MOVEMENT, WEAPON};
 
 /// Builds a property.
 fn record(name: &'static str, value: Value) -> Record {

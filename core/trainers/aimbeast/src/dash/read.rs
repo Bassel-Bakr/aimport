@@ -1,14 +1,9 @@
 //! Reads the dash of a bot from its records for blinks.
 
-use crate::dash::write::GAP;
-use crate::dash::write::WAYS;
-use crate::file::files::Losses;
-use crate::file::files::Profile;
+use crate::dash::write::{GAP, WAYS};
+use crate::file::files::{Losses, Profile};
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Dash;
-use contracts::model::profiles::Heading;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Dash, Heading, Range};
 
 /// First version of a bot that draws the time of each blink.
 const DRAWN_TIME: f64 = 2.0;

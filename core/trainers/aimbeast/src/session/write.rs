@@ -2,13 +2,9 @@
 
 use crate::common::bodies::is_still;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::scenario_text;
-use crate::file::parts::text;
-use contracts::model::Scenario as Model;
-use contracts::model::Sourced;
+use crate::file::parts::{NamedValue, number, scenario_text, text};
 use contracts::model::profiles::Range;
+use contracts::model::{Scenario as Model, Sourced};
 use contracts::report::Report;
 
 /// Seconds in an hour, which Aimbeast does not count in a time limit.

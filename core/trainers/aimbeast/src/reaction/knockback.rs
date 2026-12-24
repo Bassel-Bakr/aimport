@@ -16,19 +16,12 @@
 //! floats and stands still keeps it for good, so no bot is pushed if there is one of these.
 
 use crate::common::kinds::shared;
-use crate::common::weapons::PUSH;
-use crate::common::weapons::first_weapon;
-use crate::common::weapons::merged_bullets;
+use crate::common::weapons::{PUSH, first_weapon, merged_bullets};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use crate::reaction::hits::Hits;
-use contracts::model::BotKind;
-use contracts::model::Scenario;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Knockback;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Weapon;
+use contracts::model::profiles::{Bot, Knockback, Range, Weapon};
+use contracts::model::{BotKind, Scenario};
 
 /// Share of its time in the air from which a bot is hardly ever on the ground.
 const NEARLY_ALWAYS: f64 = 0.9;

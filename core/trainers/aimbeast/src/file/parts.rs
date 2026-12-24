@@ -3,19 +3,13 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::format::Container;
-use crate::file::format::FString;
-use crate::file::format::Record;
-use crate::file::format::SaveHeader;
-use crate::file::format::SaveObject;
-use crate::file::format::StructArray;
-use crate::file::format::Value;
+use std::error::Error;
+
+use crate::file::format::{Container, FString, Record, SaveHeader, SaveObject, StructArray, Value};
 use crate::file::presets::Preset;
 use crate::file::schema::Class;
 use contracts::Part;
-use contracts::trainer::is_allowed;
-use contracts::trainer::is_device;
-use std::error::Error;
+use contracts::trainer::{is_allowed, is_device};
 
 /// Longest part of a scenario's name in the name of another file.
 const SCENARIO_CHARACTERS: usize = 100;

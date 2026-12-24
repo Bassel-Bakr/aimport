@@ -11,16 +11,12 @@
 //! The new weapon has this part for half of the time, because that loses as much of the way as a
 //! speed that comes back evenly in all of it.
 
-use crate::common::weapons::SHORTEST_INTERVAL;
-use crate::common::weapons::first_weapon;
+use crate::common::weapons::{SHORTEST_INTERVAL, first_weapon};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use crate::reaction::hits::Hits;
 use contracts::model::Scenario;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Slowdown;
-use contracts::model::profiles::Weapon;
+use contracts::model::profiles::{Bot, Slowdown, Weapon};
 
 /// Reason for a bot that waits for a hit and that hits should slow down.
 pub(crate) const NOT_SLOWED: &str =

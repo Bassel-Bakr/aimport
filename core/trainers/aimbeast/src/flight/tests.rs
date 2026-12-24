@@ -2,13 +2,9 @@
 
 use crate::file::parts::text;
 use crate::file::schema::BOT;
-use crate::recorded::Records;
-use crate::recorded::STEP;
-use crate::recorded::moving;
-use crate::recorded::read_bot;
+use crate::recorded::{Records, STEP, moving, read_bot};
 use contracts::model::profiles::Flight;
-use support::recorded::Table;
-use support::recorded::compare_within;
+use support::recorded::{Table, compare_within};
 
 /// A flying bot is as fast at each time. How it slows down before it turns around comes from the
 /// row, because the model has no number for it.

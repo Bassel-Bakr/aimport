@@ -1,19 +1,11 @@
 //! Writes how a bot turns around at walls, and says what is different.
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::wall::looking::ENDS;
-use crate::wall::looking::SHARE;
-use crate::wall::looking::SIDES;
-use crate::wall::read::USUAL_RANGE;
-use crate::wall::read::USUAL_SHARE;
+use crate::file::parts::{NamedValue, number};
+use crate::wall::looking::{ENDS, SHARE, SIDES};
+use crate::wall::read::{USUAL_RANGE, USUAL_SHARE};
 use crate::wall::search::Settings;
-use contracts::model::profiles::First;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Start;
-use contracts::model::profiles::Swing;
-use contracts::model::profiles::WallTurn;
+use contracts::model::profiles::{First, Pattern, Start, Swing, WallTurn};
 
 /// A share with which the whole range turns the bot around after a delay. With 1, there is no delay.
 pub(crate) const WHOLE: f64 = 2.0;

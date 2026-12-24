@@ -1,17 +1,9 @@
 //! Characters, maps and bots for tests.
 
 use crate::spawn::hole::box_solid;
-use contracts::model::BotKind;
-use contracts::model::Sourced;
-use contracts::model::map::Area;
-use contracts::model::map::Map;
-use contracts::model::map::Spawn;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Shape;
+use contracts::model::map::{Area, Map, Spawn};
+use contracts::model::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
+use contracts::model::{BotKind, Sourced};
 use geometry::solid::Surface;
 use geometry::space::Point;
 

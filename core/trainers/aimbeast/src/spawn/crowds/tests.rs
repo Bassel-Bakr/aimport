@@ -1,9 +1,7 @@
 //! Tests for the places of the bots.
 
 use super::*;
-use crate::spawn::samples::area;
-use crate::spawn::samples::kind;
-use crate::spawn::samples::map;
+use crate::spawn::samples::{area, kind, map};
 use contracts::model::map::SpawnGroup;
 use contracts::model::profiles::Shape;
 use geometry::space::Rotation;

@@ -1,21 +1,11 @@
 //! Reads the body of the player or of a bot from its file.
 
-use crate::body::write::BODY_RADIUS;
-use crate::body::write::CAPSULE_RADIUS;
-use crate::body::write::HEAD_RADIUS;
-use crate::body::write::HEAD_STEP;
-use crate::body::write::SHORTEST;
-use crate::body::write::capsule_height;
-use crate::common::bodies::EYE_HEIGHT;
-use crate::common::bodies::HALF_PLAYER;
-use crate::common::bodies::PLAYER_RADIUS;
+use crate::body::write::{
+    BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, SHORTEST, capsule_height,
+};
+use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS};
 use crate::file::files::Profile;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Directions;
-use contracts::model::profiles::Head;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Shape;
+use contracts::model::profiles::{Character, Directions, Head, Hitbox, Movement, Shape};
 
 /// Radius that stands for the one of a human body.
 const HUMAN_RADIUS: f64 = 45.0;

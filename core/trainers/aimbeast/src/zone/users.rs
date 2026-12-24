@@ -1,18 +1,12 @@
 //! The characters that get into a zone, and what the new map needs to do the same to them.
 
-use crate::common::bodies::HALF_PLAYER;
-use crate::common::bodies::PLAYER_RADIUS;
-use crate::zone::parts::divided;
-use crate::zone::parts::nearest;
-use crate::zone::things::PAD;
-use crate::zone::things::Pad;
-use contracts::model::map::Passage;
-use contracts::model::map::Zone;
-use contracts::model::map::reach;
+use crate::common::bodies::{HALF_PLAYER, PLAYER_RADIUS};
+use crate::zone::parts::{divided, nearest};
+use crate::zone::things::{PAD, Pad};
+use contracts::model::map::{Passage, Zone, reach};
 use contracts::model::profiles::Character;
 use geometry::space::Point;
-use simulation::zones::Fate;
-use simulation::zones::Thrown;
+use simulation::zones::{Fate, Thrown};
 
 /// Share of a speed by which those of different characters may differ from it.
 pub(crate) const SAME: f64 = 0.1;

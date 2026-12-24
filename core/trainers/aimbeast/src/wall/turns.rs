@@ -6,20 +6,13 @@ mod tests;
 
 use crate::common::profiles::PROFILES;
 use crate::common::steering::is_in_air;
-use crate::wall::read::USUAL_RANGE;
-use crate::wall::read::USUAL_SHARE;
-use crate::wall::search::Gait;
-use crate::wall::search::Keeping;
-use crate::wall::search::Settings;
-use crate::wall::search::Target;
+use crate::wall::read::{USUAL_RANGE, USUAL_SHARE};
+use crate::wall::search::{Gait, Keeping, Settings, Target};
 use crate::wall::write::Turns;
 use contracts::Effort;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::WallTurn;
+use contracts::model::profiles::{Bot, Pattern, WallTurn};
 use contracts::trainer::Search;
-use physics::walls::Room;
-use physics::walls::Walker;
+use physics::walls::{Room, Walker};
 use simulation::judge::Judge;
 
 /// Range in which a bot looks for walls, as a share of its radius. A round body that moves ahead and to

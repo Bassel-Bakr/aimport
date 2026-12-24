@@ -1,11 +1,8 @@
 //! Tells which bots survive the hits of the new weapon.
 
-use crate::common::weapons::SHORTEST_INTERVAL;
-use crate::common::weapons::merged_bullets;
+use crate::common::weapons::{SHORTEST_INTERVAL, merged_bullets};
 use contracts::model::Scenario;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Weapon;
+use contracts::model::profiles::{Bot, Character, Weapon};
 
 /// Real seconds that a player usually needs to aim at a new target.
 const AIMING: f64 = 1.0;

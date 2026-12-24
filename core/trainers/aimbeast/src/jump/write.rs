@@ -4,18 +4,12 @@ use crate::common::events::write::NewEvent;
 use crate::common::lifts::Way;
 use crate::common::steering::Steering;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use crate::jump::air::flight_time;
 use crate::jump::boosts;
-use crate::jump::jetpack::jetpack_records;
-use crate::jump::jetpack::key_records;
+use crate::jump::jetpack::{jetpack_records, key_records};
 use crate::jump::tries::tries;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Jumps;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
+use contracts::model::profiles::{Bot, Held, Jumps, Movement, Pattern};
 
 /// Names of an event that gives a jump off the ground another speed.
 pub(crate) const ON_JUMP: [&str; 2] = ["ON JUMP", "JUMP"];

@@ -1,7 +1,6 @@
 //! The launch pads that lead a bot along a path.
 
-use geometry::space::Point;
-use geometry::space::Rotation;
+use geometry::space::{Point, Rotation};
 
 /// A launch pad of a track, in the coordinates of the model: a gate across the way to a point, which sends
 /// the bot on to the next one.

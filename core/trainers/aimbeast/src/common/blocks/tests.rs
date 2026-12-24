@@ -1,8 +1,9 @@
 //! Tests for the blocks.
 
+use std::f64::consts::SQRT_2;
+
 use super::*;
 use crate::map::build::build;
-use std::f64::consts::SQRT_2;
 
 /// The lowest corner of a block depends on its turn and its shape. Half a box has none where
 /// the other half would be, and a thin block is not thicker than it is.

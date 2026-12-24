@@ -1,17 +1,9 @@
 //! Reads the recoil pattern of a weapon and the places of its bullets.
 
 use crate::file::files::Profile;
-use crate::file::format::TagValue;
-use crate::file::format::Value;
-use crate::weapon::aiming::write::HALF;
-use crate::weapon::aiming::write::MULTISHOT;
-use crate::weapon::aiming::write::PER_DEGREE;
-use crate::weapon::aiming::write::PLACE;
-use crate::weapon::aiming::write::TURN;
-use contracts::model::aiming::Aiming;
-use contracts::model::aiming::Pattern;
-use contracts::model::aiming::Sights;
-use contracts::model::aiming::Turn;
+use crate::file::format::{TagValue, Value};
+use crate::weapon::aiming::write::{HALF, MULTISHOT, PER_DEGREE, PLACE, TURN};
+use contracts::model::aiming::{Aiming, Pattern, Sights, Turn};
 
 /// Reads where the shots of a weapon go. Each point has this number of bullets if every one has its
 /// own place.

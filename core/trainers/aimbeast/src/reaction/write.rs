@@ -10,13 +10,7 @@
 use crate::common::events::write::NewEvent;
 use crate::reaction::hits::Shots;
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Change;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Reaction;
-use contracts::model::profiles::Swing;
-use contracts::model::profiles::weighted_mean;
+use contracts::model::profiles::{Bot, Change, Pattern, Range, Reaction, Swing, weighted_mean};
 
 /// Name of what starts an event at each hit.
 pub(crate) const ON_HIT: &str = "ON HIT";

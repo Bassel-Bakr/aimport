@@ -4,15 +4,9 @@ use crate::file::format;
 use crate::file::format::Value;
 use crate::read::Source;
 use crate::read::bots::Entry;
-use crate::spawn::read::BLOCKING;
-use crate::spawn::read::THRESHOLD;
-use crate::spawn::read::spawns_at_once;
-use crate::spawn::read::threshold;
-use contracts::model::Bots;
-use contracts::model::Order;
-use contracts::model::Sourced;
-use support::settings::MissingKey;
-use support::settings::Settings;
+use crate::spawn::read::{BLOCKING, THRESHOLD, spawns_at_once, threshold};
+use contracts::model::{Bots, Order, Sourced};
+use support::settings::{MissingKey, Settings};
 
 /// Records that decide when a bot appears if there is a delay.
 const DELAY: [&str; 3] = [

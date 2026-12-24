@@ -1,27 +1,14 @@
 //! Changes the lists of a map file (docs/builder.md).
 
 use crate::common::meshes::parts;
-use crate::common::places::find_tag;
-use crate::common::places::kind;
-use crate::common::places::placement;
-use crate::file::format::FString;
-use crate::file::format::Record;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
-use crate::file::format::Value;
+use crate::common::places::{find_tag, kind, placement};
+use crate::file::format::{FString, Record, Tag, TagValue, Value};
 use crate::spawn::write::marker;
-use crate::zone::things::PAD;
-use crate::zone::things::PAD_FIELDS;
-use crate::zone::things::PADS;
-use crate::zone::things::PORTAL;
-use crate::zone::things::PORTAL_FIELDS;
-use crate::zone::things::PORTALS;
-use contracts::draft::Item;
-use contracts::draft::Kind;
+use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PORTALS};
+use contracts::draft::{Item, Kind};
 use contracts::model::map::Spawn;
 use geometry::mesh::Placement;
-use support::draft::Body;
-use support::draft::fresh;
+use support::draft::{Body, fresh};
 use support::settings::shorten;
 
 /// The lists of classes, each with what its items are. Another list has their places.

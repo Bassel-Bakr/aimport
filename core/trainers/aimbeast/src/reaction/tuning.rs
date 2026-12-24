@@ -7,25 +7,18 @@
 #[cfg(test)]
 mod tests;
 
-use crate::reaction::jetpack::Jump;
-use crate::reaction::jetpack::NO_LIMIT;
-use crate::reaction::jetpack::Settings;
-use contracts::Effort;
-use contracts::trainer::Search;
-use physics::heights::FASTEST_FALL;
-use physics::heights::LENGTH;
-use physics::heights::dice::Dice;
-use physics::heights::look::Counts;
-use physics::heights::look::Look;
-use physics::heights::look::Scales;
-use physics::heights::memory::Memory;
-use physics::heights::pushed::Lift;
-use physics::heights::pushed::Pushed;
-use physics::heights::search::Genes;
-use physics::heights::search::Size;
-use physics::heights::search::search;
 use std::collections::BTreeMap;
 use std::ops::Range;
+
+use crate::reaction::jetpack::{Jump, NO_LIMIT, Settings};
+use contracts::Effort;
+use contracts::trainer::Search;
+use physics::heights::dice::Dice;
+use physics::heights::look::{Counts, Look, Scales};
+use physics::heights::memory::Memory;
+use physics::heights::pushed::{Lift, Pushed};
+use physics::heights::search::{Genes, Size, search};
+use physics::heights::{FASTEST_FALL, LENGTH};
 use support::parallel::in_parallel;
 use support::tables;
 use support::tables::Table;

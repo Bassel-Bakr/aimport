@@ -1,12 +1,8 @@
 //! The launch pads and teleporters in a map file: their lists, fields and boxes.
 
-use crate::common::blocks::Block;
-use crate::common::blocks::Kind;
-use crate::common::places::List;
-use crate::common::places::field;
-use crate::common::places::transform;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
+use crate::common::blocks::{Block, Kind};
+use crate::common::places::{List, field, transform};
+use crate::file::format::{Tag, TagValue};
 use geometry::space::Point;
 
 /// The launch pads.

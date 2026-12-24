@@ -2,12 +2,9 @@
 
 use super::*;
 use crate::spawn::hole::box_solid;
-use crate::spawn::samples::character;
-use crate::spawn::samples::kind;
+use crate::spawn::samples::{character, kind};
 use crate::write::map::settled;
-use contracts::model::map::Area;
-use contracts::model::map::Spawn;
-use contracts::model::map::SpawnGroup;
+use contracts::model::map::{Area, Spawn, SpawnGroup};
 use contracts::model::profiles::Player;
 use geometry::solid::Solid;
 

@@ -2,18 +2,10 @@
 
 use crate::common::profiles::weights;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
+use crate::file::parts::{NamedValue, number, text};
 use crate::flight::floors;
-use crate::flight::floors::SLOWER;
-use crate::flight::floors::Way;
-use crate::flight::floors::fit;
-use contracts::model::profiles::Flight;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Swing;
+use crate::flight::floors::{SLOWER, Way, fit};
+use contracts::model::profiles::{Flight, Movement, Pattern, Range, Swing};
 
 /// How many cm/s² a flying body loses for each part of friction in the air while it presses no key.
 const AIR_BRAKING: f64 = 1000.0;

@@ -2,15 +2,9 @@
 
 use crate::common::events::read::Event;
 use crate::crouch::tries::Tries;
-use crate::crouch::write::CHANGE;
-use crate::crouch::write::DELAY;
-use crate::crouch::write::TIMES;
-use crate::crouch::write::straight;
+use crate::crouch::write::{CHANGE, DELAY, TIMES, straight};
 use crate::file::files::Profile;
-use contracts::model::profiles::Crouching;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Crouching, Held, Hitbox, Range};
 
 /// Takes such a pair of events out of a list, and returns how the bot changes its speed.
 pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {

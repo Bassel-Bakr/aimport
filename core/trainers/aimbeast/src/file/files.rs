@@ -4,18 +4,14 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::format::Container;
-use crate::file::format::Record;
-use crate::file::format::SaveObject;
-use crate::file::format::Value;
+use crate::file::format::{Container, Record, SaveObject, Value};
 use crate::file::presets::Preset;
 use crate::file::schema::Class;
 use contracts::model::Sourced;
 use contracts::model::profiles::Range;
 use contracts::problem::Problem;
 use contracts::report::Report;
-use contracts::trainer::FileName;
-use contracts::trainer::FindFile;
+use contracts::trainer::{FileName, FindFile};
 use support::settings::shorten;
 
 /// Reason for a name that no file can have.

@@ -1,15 +1,9 @@
 //! Writes the dash of a bot as a blink.
 
-use crate::common::ways::Ways;
-use crate::common::ways::way_records;
+use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Dash;
-use contracts::model::profiles::Heading;
-use contracts::model::profiles::Pattern;
+use crate::file::parts::{NamedValue, number, text};
+use contracts::model::profiles::{Bot, Dash, Heading, Pattern};
 
 /// Distance in centimetres before the end of its way at which the game stops a blink.
 pub(crate) const GAP: f64 = 2.0;

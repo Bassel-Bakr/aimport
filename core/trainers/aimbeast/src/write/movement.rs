@@ -1,56 +1,37 @@
 //! Writes how a bot moves: a `.lmp` file for each movement profile, and the
 //! records of the bot that all its profiles share.
 
+use std::error::Error;
+use std::ptr;
+
 use crate::common::events;
 use crate::common::events::write::must_wait;
 use crate::common::lifts::Way;
-use crate::common::profiles::PROFILES;
-use crate::common::profiles::longest_used;
-use crate::crouch;
+use crate::common::profiles::{PROFILES, longest_used};
 use crate::crouch::write::lasting_speed;
-use crate::distance;
 use crate::distance::write::NewDistance;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::Parts;
-use crate::file::parts::number;
-use crate::file::parts::scenario_text;
+use crate::file::parts::{NamedValue, Parts, number, scenario_text};
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::MOVEMENT;
-use crate::flight;
 use crate::flight::write::BEFORE_FLOORS;
-use crate::jump;
 use crate::jump::boosts;
-use crate::jump::write::bot_records;
-use crate::jump::write::pattern_records;
-use crate::movement;
-use crate::movement::freezes;
-use crate::movement::restarts;
-use crate::movement::restarts::OTHER_WAY;
-use crate::movement::restarts::is_known;
-use crate::movement::waiting;
-use crate::movement::waiting::early_moves;
-use crate::movement::waiting::flights;
-use crate::movement::write::Life;
-use crate::movement::write::speeds_in_use;
-use crate::movement::write::start_losses;
-use crate::reaction;
+use crate::jump::write::{bot_records, pattern_records};
+use crate::movement::restarts::{OTHER_WAY, is_known};
+use crate::movement::waiting::{early_moves, flights};
+use crate::movement::write::{Life, speeds_in_use, start_losses};
+use crate::movement::{freezes, restarts, waiting};
 use crate::reaction::hits::Shots;
 use crate::score::penalties;
 use crate::wall::search::Keeping;
 use crate::wall::turns::NewTurns;
 use crate::wall::write::Turns;
+use crate::{crouch, distance, flight, jump, movement, reaction};
 use contracts::Effort;
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::First;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::weighted_mean;
+use contracts::model::profiles::{Bot, First, Pattern, Range, weighted_mean};
 use contracts::report::Report;
 use physics::walls::Room;
-use std::error::Error;
-use std::ptr;
 
 /// Reason for a bot whose movement profiles differ in what they share.
 const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \

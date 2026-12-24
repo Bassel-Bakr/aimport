@@ -26,31 +26,20 @@ pub(crate) mod weapon;
 pub(crate) mod write;
 pub(crate) mod zone;
 
+use std::error::Error;
+
 use crate::editing::edit;
 use crate::file::files::parse;
-use crate::file::format::FString;
-use crate::file::format::StructArray;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
-use crate::file::format::Value;
-use crate::file::schema::CLASSES;
-use crate::file::schema::Class;
-use crate::file::schema::SCENARIO;
+use crate::file::format::{FString, StructArray, Tag, TagValue, Value};
+use crate::file::schema::{CLASSES, Class, SCENARIO};
 use crate::write::bots::searches;
-use contracts::Effort;
-use contracts::NewScenario;
-use contracts::draft::Draft;
-use contracts::draft::Order;
+use contracts::draft::{Draft, Order};
 use contracts::model::Scenario;
-use contracts::problem::Location;
-use contracts::problem::Problem;
+use contracts::problem::{Location, Problem};
 use contracts::report::Report;
 use contracts::scene::Show;
-use contracts::trainer::FindFile;
-use contracts::trainer::Playing;
-use contracts::trainer::Search;
-use contracts::trainer::Trainer;
-use std::error::Error;
+use contracts::trainer::{FindFile, Playing, Search, Trainer};
+use contracts::{Effort, NewScenario};
 
 /// The game Aimbeast.
 pub struct Aimbeast;

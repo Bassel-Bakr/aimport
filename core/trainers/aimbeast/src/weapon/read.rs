@@ -1,26 +1,15 @@
 //! Reads the weapon of the player from a `.weap` file.
 
 use crate::common::weapons::PUSH;
-use crate::file::files::Files;
-use crate::file::files::Losses;
-use crate::file::files::Profile;
+use crate::file::files::{Files, Losses, Profile};
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::WEAPON;
 use crate::weapon::aiming;
-use crate::weapon::write::MINUTE;
-use crate::weapon::write::REFILLS;
-use crate::weapon::write::SPREAD_PER_DEGREE;
-use contracts::model::HitDamage;
-use contracts::model::Sourced;
-use contracts::model::profiles::Knockback;
-use contracts::model::profiles::Magazine;
-use contracts::model::profiles::Player;
-use contracts::model::profiles::Projectile;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Recoil;
-use contracts::model::profiles::Slowdown;
-use contracts::model::profiles::Spread;
-use contracts::model::profiles::Weapon;
+use crate::weapon::write::{MINUTE, REFILLS, SPREAD_PER_DEGREE};
+use contracts::model::profiles::{
+    Knockback, Magazine, Player, Projectile, Range, Recoil, Slowdown, Spread, Weapon,
+};
+use contracts::model::{HitDamage, Sourced};
 
 /// Radius of a projectile with a scale of 1. Its ball looks as big as it is.
 pub(crate) const PROJECTILE_RADIUS: f64 = 50.0;

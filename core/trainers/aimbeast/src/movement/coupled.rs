@@ -1,14 +1,11 @@
 //! Reads how changes to the sides also turn a bot ahead or back, as turns of their own
 //! (docs/porting-followup.md, C-068).
 
-use crate::common::events::read::Event;
-use crate::common::events::read::take;
+use crate::common::events::read::{Event, take};
 use crate::file::files::Profile;
 use crate::movement::stops::ON_SIDE;
 use contracts::model::Sourced;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Swing;
+use contracts::model::profiles::{Pattern, Range, Swing};
 
 /// Names of the event that turns a bot ahead or back when it changes its side.
 const TURN: [&str; 2] = [ON_SIDE, "SWITCH DIRECTION (F/B)"];

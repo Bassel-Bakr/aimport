@@ -1,11 +1,8 @@
 //! Writes the events that make a bot do something.
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Range;
+use crate::file::parts::{NamedValue, number, text};
+use contracts::model::profiles::{Bot, Range};
 
 /// An event of a new bot.
 pub(crate) struct NewEvent {

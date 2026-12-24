@@ -1,8 +1,6 @@
 //! Settings of jetpacks for tests.
 
-use crate::reaction::jetpack::Jump;
-use crate::reaction::jetpack::NO_LIMIT;
-use crate::reaction::jetpack::Settings;
+use crate::reaction::jetpack::{Jump, NO_LIMIT, Settings};
 
 /// What the formula gives for the sphere.
 pub(crate) const FORMULA: Settings = Settings {

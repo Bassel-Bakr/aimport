@@ -19,20 +19,12 @@ mod tests;
 use crate::common::bodies::half_body;
 use crate::common::looks::HEIGHTS;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::wall::looking::ENDS;
-use crate::wall::looking::SHARE;
-use crate::wall::looking::SIDES;
+use crate::file::parts::{NamedValue, number};
+use crate::wall::looking::{ENDS, SHARE, SIDES};
 use contracts::model::BotKind;
-use contracts::model::map::Area;
-use contracts::model::map::Map;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Start;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
+use contracts::model::map::{Area, Map};
+use contracts::model::profiles::{Bot, Half, Start};
+use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Point;
 
 /// Reason for a bot that may leave its slope.

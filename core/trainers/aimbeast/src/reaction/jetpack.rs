@@ -3,20 +3,16 @@
 #[cfg(test)]
 mod tests;
 
+use std::mem;
+
 use crate::common::engine::GRAVITY;
 use crate::common::lifts::Rhythm;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use physics::heights::FASTEST_FALL;
-use physics::heights::SOON;
-use physics::heights::body::Body;
-use physics::heights::body::Drive;
+use crate::file::parts::{NamedValue, number};
+use physics::heights::body::{Body, Drive};
 use physics::heights::dice::Dice;
-use physics::heights::pushed::Lift;
-use physics::heights::pushed::Pushed;
-use physics::heights::pushed::ends;
-use std::mem;
+use physics::heights::pushed::{Lift, Pushed, ends};
+use physics::heights::{FASTEST_FALL, SOON};
 
 /// Top speed of a jetpack without a limit.
 pub(crate) const NO_LIMIT: f64 = 100_000.0;

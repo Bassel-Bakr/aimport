@@ -5,41 +5,17 @@ pub(crate) mod lists;
 #[cfg(test)]
 mod tests;
 
-use crate::editing::items::Items;
-use crate::editing::lists::BOTS;
-use crate::editing::lists::all;
-use crate::editing::lists::describe;
-use crate::editing::lists::grow;
-use crate::editing::lists::last_bot;
-use crate::editing::lists::shrink;
-use crate::file::files::parse;
-use crate::file::format::Container;
-use crate::file::format::FString;
-use crate::file::format::SaveObject;
-use crate::file::format::Value;
-use crate::file::schema::BOT;
-use crate::file::schema::CHARACTER;
-use crate::file::schema::Class;
-use crate::file::schema::MAP;
-use crate::file::schema::MOVEMENT;
-use crate::file::schema::RECORDING;
-use crate::file::schema::SCENARIO;
-use crate::file::schema::WEAPON;
-use contracts::NewScenario;
-use contracts::Part;
-use contracts::draft::Change;
-use contracts::draft::Draft;
-use contracts::draft::Group;
-use contracts::draft::Order;
-use contracts::draft::Sheet;
-use contracts::trainer::FileName;
-use contracts::trainer::FindFile;
 use std::error::Error;
-use support::draft::Usual;
-use support::draft::choice;
-use support::draft::setting;
-use support::draft::sort;
-use support::draft::usual;
+
+use crate::editing::items::Items;
+use crate::editing::lists::{BOTS, all, describe, grow, last_bot, shrink};
+use crate::file::files::parse;
+use crate::file::format::{Container, FString, SaveObject, Value};
+use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
+use contracts::draft::{Change, Draft, Group, Order, Sheet};
+use contracts::trainer::{FileName, FindFile};
+use contracts::{NewScenario, Part};
+use support::draft::{Usual, choice, setting, sort, usual};
 
 /// Names the settings of the scenario itself in a change.
 const TOP: &str = "top";

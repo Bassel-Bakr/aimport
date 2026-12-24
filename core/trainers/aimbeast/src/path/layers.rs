@@ -3,13 +3,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::path::gates::ALLOWED;
-use crate::path::gates::direction;
-use crate::path::gates::reach;
-use crate::path::track::NEIGHBOURS;
-use crate::path::track::Track;
-use geometry::space::Point;
-use geometry::space::off_line;
+use crate::path::gates::{ALLOWED, direction, reach};
+use crate::path::track::{NEIGHBOURS, Track};
+use geometry::space::{Point, off_line};
 use physics::obstacles::Obstacles;
 
 /// Most layers in depth of all tracks.

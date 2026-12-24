@@ -3,15 +3,11 @@
 use crate::common::profiles::PAUSES;
 use crate::common::steering::back_factor;
 use crate::distance::read::speed_ahead;
-use crate::distance::search::Plan;
-use crate::distance::search::Target;
+use crate::distance::search::{Plan, Target};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use contracts::Effort;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Movement, Pattern, Range};
 use contracts::trainer::Search;
 use physics::distances::Keeper;
 use physics::distances::crossing::Sweep;

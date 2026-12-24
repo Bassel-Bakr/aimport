@@ -1,20 +1,11 @@
 //! Reads the times and the directions of a movement profile, and how a bot changes between several.
 
-use crate::common::profiles::PAUSES;
-use crate::common::profiles::PROFILES;
-use crate::common::profiles::avoids_repeating;
-use crate::file::files::Losses;
-use crate::file::files::Profile;
+use crate::common::profiles::{PAUSES, PROFILES, avoids_repeating};
+use crate::file::files::{Losses, Profile};
 use crate::file::format::Value;
 use crate::movement::recordings::RECORDED;
 use contracts::model::Sourced;
-use contracts::model::profiles::Crouching;
-use contracts::model::profiles::First;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Start;
-use contracts::model::profiles::Swing;
+use contracts::model::profiles::{Crouching, First, Half, Pattern, Range, Start, Swing};
 
 /// Share of all weights from which on that of a direction makes it the first one.
 const SURE: f64 = 0.99;

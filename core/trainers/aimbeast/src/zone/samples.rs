@@ -3,14 +3,8 @@
 use crate::common::blocks::Block;
 use crate::common::places::structs;
 use crate::file::parts::NamedValue;
-use crate::zone::things::PAD;
-use crate::zone::things::PADS;
-use crate::zone::things::PORTAL;
-use crate::zone::things::PORTALS;
-use crate::zone::things::pad;
-use crate::zone::things::portal;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use crate::zone::things::{PAD, PADS, PORTAL, PORTALS, pad, portal};
+use geometry::space::{Point, Rotation};
 
 /// Returns a list with one launch pad that has this speed and direction.
 pub fn pads(rotation: Rotation, speed: f64, directions: [f64; 3]) -> NamedValue {

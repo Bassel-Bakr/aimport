@@ -8,12 +8,9 @@
 mod tests;
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
+use crate::file::parts::{NamedValue, number, text};
 use contracts::model::profiles::Approach;
-use simulation::zones::growth::End;
-use simulation::zones::growth::Growth;
+use simulation::zones::growth::{End, Growth};
 
 /// Reason for a bot that does not move.
 pub(crate) const IN_PLACE: &str =

@@ -3,19 +3,13 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::blocks::Block;
-use crate::common::blocks::INVISIBLE;
-use crate::common::bodies::HALF_PLAYER;
-use crate::common::bodies::PLAYER_RADIUS;
+use crate::common::blocks::{Block, INVISIBLE};
+use crate::common::bodies::{HALF_PLAYER, PLAYER_RADIUS};
 use crate::common::room::GAP;
 use contracts::model::map::Map;
 use contracts::model::profiles::Range;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
-use geometry::space::bounds;
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation, bounds};
 use physics::obstacles::Obstacles;
 
 /// The space that invisible blocks have to leave free for the player.

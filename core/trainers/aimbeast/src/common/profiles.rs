@@ -2,11 +2,7 @@
 
 use crate::file::files::Profile;
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Start;
-use contracts::model::profiles::Swing;
+use contracts::model::profiles::{Bot, Half, Pattern, Start, Swing};
 
 /// Records of a movement profile for the stops between left and right, and between ahead and back:
 /// their chance, and the ends of their time. The bot of the installed game takes them from its

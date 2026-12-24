@@ -1,12 +1,8 @@
 //! Reads when a bot turns around at walls.
 
 use crate::file::files::Profile;
-use crate::wall::looking::DELAY;
-use crate::wall::looking::ENDS;
-use crate::wall::looking::SHARE;
-use crate::wall::looking::SIDES;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::WallTurn;
+use crate::wall::looking::{DELAY, ENDS, SHARE, SIDES};
+use contracts::model::profiles::{Range, WallTurn};
 
 /// The ranges of a bot that says nothing about them.
 pub(crate) const USUAL_RANGE: f64 = 300.0;

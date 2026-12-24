@@ -1,25 +1,19 @@
 //! Writes the player as a `.char` file, with a `.weap` file for the weapon
 //! (docs/aimbeast-sgo-format.md, sections 7 and 8).
 
-use crate::body::write::is_as_big;
-use crate::body::write::player_losses;
-use crate::body::write::player_records;
+use std::error::Error;
+
+use crate::body::write::{is_as_big, player_losses, player_records};
 use crate::common::bodies::is_still;
 use crate::file::parts::Parts;
-use crate::file::presets::CHARACTER_RECORDS;
-use crate::file::presets::WEAPON_RECORDS;
-use crate::file::schema::CHARACTER;
-use crate::file::schema::WEAPON;
+use crate::file::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
+use crate::file::schema::{CHARACTER, WEAPON};
 use crate::jump::air::time_in_air;
-use crate::reaction::knockback;
-use crate::reaction::slowing;
+use crate::reaction::{knockback, slowing};
 use crate::weapon;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::profiles::Player;
-use contracts::model::profiles::Weapon;
+use contracts::model::profiles::{Player, Weapon};
+use contracts::model::{Scenario, Sourced};
 use contracts::report::Report;
-use std::error::Error;
 
 /// Writes the player of a scenario and the first weapon, and returns the character's name.
 pub(crate) fn write(

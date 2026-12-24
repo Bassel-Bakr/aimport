@@ -5,19 +5,10 @@
 //! an interval of 0, the bot only leaps once, right after it appears.
 
 use crate::common::engine::GRAVITY;
-use crate::common::ways::Ways;
-use crate::common::ways::way_records;
+use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use contracts::model::profiles::Along;
-use contracts::model::profiles::Boost;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Heading;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
+use crate::file::parts::{NamedValue, number};
+use contracts::model::profiles::{Along, Boost, Bot, Character, Heading, Movement, Pattern, Range};
 
 /// Time in seconds from the jump at the start of a leap until it sets the speed.
 const DELAY: f64 = 0.2;

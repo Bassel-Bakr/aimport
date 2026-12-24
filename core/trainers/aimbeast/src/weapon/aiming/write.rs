@@ -1,17 +1,10 @@
 //! Writes the recoil pattern of a weapon and the places of its bullets.
 
 use crate::common::weapons::SHORTEST_INTERVAL;
-use crate::file::format::StructArray;
-use crate::file::format::Tag;
-use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
-use contracts::model::aiming::Aiming;
-use contracts::model::aiming::Pattern;
-use contracts::model::aiming::Turn;
-use contracts::model::profiles::Spread;
-use contracts::model::profiles::Weapon;
+use crate::file::format::{StructArray, Tag, Value};
+use crate::file::parts::{NamedValue, number, text};
+use contracts::model::aiming::{Aiming, Pattern, Turn};
+use contracts::model::profiles::{Spread, Weapon};
 
 /// Number of a point for a place whose angle has a tangent of 1.
 pub(crate) const PLACE: f64 = 500.0;

@@ -2,15 +2,10 @@
 
 use crate::common::blocks::Block;
 use crate::file::files::Profile;
-use crate::file::format::FString;
-use crate::file::format::StructArray;
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
-use crate::file::format::Value;
+use crate::file::format::{FString, StructArray, Tag, TagValue, Value};
 use crate::file::parts::NamedValue;
 use geometry::mesh::Placement;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use geometry::space::{Point, Rotation};
 
 /// Identifier of the engine's own structs.
 const ENGINE: [u8; 16] = [0; 16];

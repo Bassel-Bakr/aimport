@@ -6,12 +6,9 @@
 //! the current strafe again and again, and add the points of its range of times each time. So the
 //! points of a strafe grow while it lasts, and are right at the end of each range.
 
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
+use crate::file::parts::{NamedValue, number, text};
 use crate::score::factor::WHOLE_POINTS;
-use contracts::model::Scenario as Model;
-use contracts::model::Strafes;
+use contracts::model::{Scenario as Model, Strafes};
 use contracts::report::Report;
 
 /// Points for each second in which the player moves at full speed, in the distance system.

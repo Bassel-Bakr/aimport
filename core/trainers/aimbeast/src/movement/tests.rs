@@ -1,37 +1,16 @@
 //! Compares how bots walk with recordings of the game.
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
+use crate::file::parts::{NamedValue, number, text};
 use crate::file::presets::BOT_RECORDS;
-use crate::file::schema::BOT;
-use crate::file::schema::MOVEMENT;
-use crate::recorded::NAME;
-use crate::recorded::Records;
-use crate::recorded::SPEED;
-use crate::recorded::STEP;
-use crate::recorded::both;
-use crate::recorded::changes;
-use crate::recorded::moving;
-use crate::recorded::read_bot;
-use crate::recorded::read_pattern;
-use crate::recorded::read_weapon;
-use crate::recorded::scenario;
-use crate::recorded::written;
+use crate::file::schema::{BOT, MOVEMENT};
+use crate::recorded::{
+    NAME, Records, SPEED, STEP, both, changes, moving, read_bot, read_pattern, read_weapon,
+    scenario, written,
+};
 use contracts::model::Sourced;
-use contracts::model::profiles::First;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Slowdown;
-use contracts::model::profiles::Swing;
-use support::recorded::Finding;
-use support::recorded::Known;
-use support::recorded::Row;
-use support::recorded::Table;
-use support::recorded::compare;
-use support::recorded::compare_equal;
-use support::recorded::compare_within;
+use contracts::model::profiles::{First, Half, Pattern, Slowdown, Swing};
+use support::recorded::{Finding, Known, Row, Table, compare, compare_equal, compare_within};
 
 /// Highest damage of a hit that the table about lives has.
 const DAMAGE: f64 = 40.0;

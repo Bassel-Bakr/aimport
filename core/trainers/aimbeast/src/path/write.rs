@@ -6,20 +6,12 @@
 //! with one spawn. A step by step check makes sure that it stays on the track.
 
 use crate::common::pads::TrackPad;
-use crate::path::gates::reach;
-use crate::path::gates::spacing;
+use crate::path::gates::{reach, spacing};
 use crate::path::layers::layer;
-use crate::path::track::Track;
-use crate::path::track::are_apart;
-use crate::path::track::are_pairs_apart;
-use crate::path::ways::STRAIGHT;
-use crate::path::ways::bent;
-use crate::path::ways::blunt;
-use crate::path::ways::even_points;
-use contracts::model::Scenario as Model;
-use contracts::model::Sourced;
-use contracts::model::map::Area;
-use contracts::model::map::Path;
+use crate::path::track::{Track, are_apart, are_pairs_apart};
+use crate::path::ways::{STRAIGHT, bent, blunt, even_points};
+use contracts::model::map::{Area, Path};
+use contracts::model::{Scenario as Model, Sourced};
 use contracts::report::Report;
 use geometry::solid::Surface;
 use geometry::space::Point;

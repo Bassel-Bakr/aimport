@@ -4,29 +4,14 @@
 //! shapes become hollow shells of thin boxes. Visible shapes without a block of their own are tiled with triangular ones,
 //! which is exact.
 
-use crate::common::blocks::BALL;
-use crate::common::blocks::Block;
-use crate::common::blocks::COVE;
-use crate::common::blocks::CUBE;
-use crate::common::blocks::CYLINDER;
-use crate::common::blocks::HOLE;
-use crate::common::blocks::INVISIBLE;
-use crate::common::blocks::Kind;
-use crate::common::blocks::QUARTER;
-use crate::common::blocks::QUARTER_CONE;
-use crate::common::blocks::TUBE;
-use crate::map::shells::TINY;
-use crate::map::shells::TINY_SHARE;
-use crate::map::shells::boxed;
-use crate::map::shells::tiled;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
-use geometry::space::Face;
-use geometry::space::Point;
-use geometry::space::Rotation;
-use geometry::space::hull;
 use std::f64::consts::SQRT_2;
+
+use crate::common::blocks::{
+    BALL, Block, COVE, CUBE, CYLINDER, HOLE, INVISIBLE, Kind, QUARTER, QUARTER_CONE, TUBE,
+};
+use crate::map::shells::{TINY, TINY_SHARE, boxed, tiled};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Face, Point, Rotation, hull};
 
 /// Widths of the boxes that fill the tip of an invisible cone, as shares of its own. The sides leave
 /// a hole there that is smaller than the first one.

@@ -2,8 +2,7 @@
 
 use crate::common::engine::FRAME;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use simulation::zones::Fate;
 
 /// Reason for a bot whose lives take different times.

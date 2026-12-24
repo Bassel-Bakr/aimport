@@ -10,11 +10,9 @@
 mod tests;
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use contracts::model::Scenario as Model;
-use contracts::model::map::Area;
-use contracts::model::map::Path;
+use contracts::model::map::{Area, Path};
 use contracts::report::Report;
 use geometry::space::Point;
 

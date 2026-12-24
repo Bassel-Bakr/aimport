@@ -1,23 +1,11 @@
 //! Compares how bots jump, also with jetpacks, with recordings of the game.
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
-use crate::file::schema::BOT;
-use crate::file::schema::MOVEMENT;
-use crate::recorded::NAME;
-use crate::recorded::Records;
-use crate::recorded::STEP;
-use crate::recorded::both;
-use crate::recorded::moving;
-use crate::recorded::read_bot;
-use crate::recorded::read_pattern;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Jumps;
-use support::recorded::Finding;
-use support::recorded::Table;
-use support::recorded::compare_within;
+use crate::file::parts::{NamedValue, number, text};
+use crate::file::schema::{BOT, MOVEMENT};
+use crate::recorded::{NAME, Records, STEP, both, moving, read_bot, read_pattern};
+use contracts::model::profiles::{Held, Jumps};
+use support::recorded::{Finding, Table, compare_within};
 
 /// How much later than its time a jump can be for each jump before it.
 const LATE: f64 = 0.011;

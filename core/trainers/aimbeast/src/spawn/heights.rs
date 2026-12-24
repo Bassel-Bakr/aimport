@@ -4,15 +4,9 @@ use crate::common::bodies::HALF_PLAYER;
 use crate::common::room::Room;
 use crate::file::files::Profile;
 use crate::spawn::blocked;
-use crate::spawn::blocked::Body;
-use crate::spawn::blocked::MOVED;
-use crate::spawn::blocked::NOWHERE;
-use crate::spawn::blocked::Rule;
-use contracts::model::map::Area;
-use contracts::model::map::Spawn;
-use contracts::model::map::SpawnGroup;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Range;
+use crate::spawn::blocked::{Body, MOVED, NOWHERE, Rule};
+use contracts::model::map::{Area, Spawn, SpawnGroup};
+use contracts::model::profiles::{Hitbox, Range};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 

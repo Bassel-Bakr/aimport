@@ -2,12 +2,10 @@
 
 use crate::common::engine::GRAVITY;
 use crate::common::room::Room;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use crate::reaction::tuning::Wanted;
 use contracts::model::profiles::Movement;
-use physics::heights::pushed::Lift;
-use physics::heights::pushed::Zone;
+use physics::heights::pushed::{Lift, Zone};
 
 /// Reason for a bot whose jetpack does the work of the pushes.
 const BY_JETPACK: &str = "its jetpack keeps it off the floor and the ceiling instead of the pushes of other bots, so it moves a bit differently there";

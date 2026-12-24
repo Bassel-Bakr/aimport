@@ -2,15 +2,11 @@
 
 use crate::common::engine::FRAME;
 use crate::common::events::write::NewEvent;
-use crate::score::factor::chosen_factor;
-use crate::score::factor::event_points;
+use crate::score::factor::{chosen_factor, event_points};
 use crate::score::systems::System;
 use crate::score::write::is_race;
-use contracts::model::Scenario as Model;
-use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Character, Range};
+use contracts::model::{Scenario as Model, Sourced};
 
 /// Names of the event that takes points away after a time.
 const LATE: [&str; 2] = ["TIMER", "POINTS PENALTY"];

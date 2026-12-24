@@ -1,17 +1,9 @@
 //! The tries of a bot to jump, which the game makes with each movement profile.
 
-use crate::common::lifts::ROUNDING;
-use crate::common::lifts::SHORTEST_JUMP;
+use crate::common::lifts::{ROUNDING, SHORTEST_JUMP};
 use crate::file::files::Profile;
 use crate::jump::boosts;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Jumps;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Stay;
-use contracts::model::profiles::stay;
+use contracts::model::profiles::{Bot, Held, Jumps, Movement, Pattern, Range, Stay, stay};
 
 /// Intervals of the model that one try to jump stands for if the key must be released.
 const INTERVALS: f64 = 3.0;

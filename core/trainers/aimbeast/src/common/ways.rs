@@ -1,8 +1,7 @@
 //! The directions in which a bot can go by itself, as dashes and leaps have them.
 
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number};
 use contracts::model::profiles::Heading;
 
 /// Names of the records for where a bot blinks or leaps.

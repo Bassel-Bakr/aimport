@@ -3,12 +3,7 @@
 
 use crate::common::profiles::longest_used;
 use crate::file::files::Profile;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Jetpack;
-use contracts::model::profiles::Jumps;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Held, Jetpack, Jumps, Movement, Range};
 use physics::heights::pushed::Lift;
 
 /// Number of jumps in the air from which on a bot never runs out of them. No known file has

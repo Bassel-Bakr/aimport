@@ -4,9 +4,7 @@ use super::*;
 use crate::path::samples::along;
 use crate::path::ways::bent;
 use contracts::model::map::Path;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
+use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 
 /// A path that comes back along the same corners gets its whole way back in one layer, and stays on its track.

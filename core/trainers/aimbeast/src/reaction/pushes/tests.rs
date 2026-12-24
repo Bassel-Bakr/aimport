@@ -1,10 +1,8 @@
 //! Tests for what the bots of a scenario need from its map.
 
 use super::*;
-use contracts::model::Bots;
-use contracts::model::Sourced;
-use simulation::samples::map;
-use simulation::samples::runner;
+use contracts::model::{Bots, Sourced};
+use simulation::samples::{map, runner};
 
 /// The walls of the map are there for a walking bot that they throw back in its jumps.
 #[test]

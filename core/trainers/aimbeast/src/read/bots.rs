@@ -1,35 +1,21 @@
 //! Reads the bots from their `.bot` files.
 
-use crate::body::read::hitbox;
-use crate::body::read::physics;
-use crate::body::read::regeneration;
+use std::collections::BTreeMap;
+
+use crate::body::read::{hitbox, physics, regeneration};
 use crate::body::write::HIT_PAUSE;
 use crate::dash;
-use crate::file::files::Files;
-use crate::file::files::Losses;
+use crate::file::files::{Files, Losses};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::movement::waiting::early_moves;
 use crate::reaction::slowing;
 use crate::read::movement;
 use crate::score::write::SCORE_MULTIPLIERS;
-use crate::spawn::blocked::Body;
-use crate::spawn::blocked::Rule;
-use crate::spawn::heights::Height;
-use crate::spawn::heights::Need;
-use crate::spawn::heights::body;
-use crate::spawn::heights::height;
-use crate::spawn::heights::is_off_ground;
-use crate::spawn::heights::rest_caveat;
-use crate::spawn::heights::stays_up;
-use contracts::model::BotKind;
-use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Range;
-use std::collections::BTreeMap;
+use crate::spawn::blocked::{Body, Rule};
+use crate::spawn::heights::{Height, Need, body, height, is_off_ground, rest_caveat, stays_up};
+use contracts::model::profiles::{Bot, Character, Hitbox, Movement, Range};
+use contracts::model::{BotKind, Sourced};
 
 /// Records of a bot that the model has no place for.
 const LOSSES: Losses = &[

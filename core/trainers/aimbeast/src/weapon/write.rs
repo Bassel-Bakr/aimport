@@ -1,15 +1,11 @@
 //! Writes the weapon of the player as records of a `.weap` file (docs/aimbeast-sgo-format.md, section 8).
 
-use crate::common::weapons::SHORTEST_INTERVAL;
-use crate::common::weapons::merged_bullets;
+use crate::common::weapons::{SHORTEST_INTERVAL, merged_bullets};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::number;
-use crate::file::parts::text;
+use crate::file::parts::{NamedValue, number, text};
 use crate::weapon::aiming;
 use crate::weapon::read::PROJECTILE_RADIUS;
-use contracts::model::profiles::Magazine;
-use contracts::model::profiles::Weapon;
+use contracts::model::profiles::{Magazine, Weapon};
 
 /// Records of a weapon for the bullets that a hit and a kill put back: the switch for all of them,
 /// and the number that counts without it.

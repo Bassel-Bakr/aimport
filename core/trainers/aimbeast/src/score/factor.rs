@@ -2,12 +2,9 @@
 
 use crate::score::penalties::blasts;
 use crate::score::systems::System;
-use crate::score::write::GAINS;
-use crate::score::write::hit_points;
-use contracts::model::Scenario as Model;
-use contracts::model::Sourced;
-use contracts::report::NO_POINTS;
-use contracts::report::Report;
+use crate::score::write::{GAINS, hit_points};
+use contracts::model::{Scenario as Model, Sourced};
+use contracts::report::{NO_POINTS, Report};
 
 /// Reason for points with a fraction.
 pub(crate) const WHOLE_POINTS: &str =

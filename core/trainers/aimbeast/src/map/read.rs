@@ -1,15 +1,14 @@
 //! Reads the map of a scenario from a `.map` file.
 
-use crate::common::meshes::is_simplified;
-use crate::common::meshes::parts;
+use std::collections::BTreeMap;
+
+use crate::common::meshes::{is_simplified, parts};
 use crate::common::places;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use contracts::report::Report;
 use geometry::mesh::Placement;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
-use std::collections::BTreeMap;
+use geometry::solid::{Solid, Surface};
 use support::settings::shorten;
 
 /// Reason for blocks whose shape or effect is not known.

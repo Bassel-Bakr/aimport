@@ -1,24 +1,16 @@
 //! Writes the blocks of a map as records of a `.map` file (docs/aimbeast-sgo-format.md, section 9).
 
-use crate::common::blocks::Block;
-use crate::common::blocks::INVISIBLE;
-use crate::common::bodies::HALF_PLAYER;
-use crate::common::bodies::half_body;
-use crate::common::places::List;
-use crate::common::places::block_records;
-use crate::common::places::structs;
+use crate::common::blocks::{Block, INVISIBLE};
+use crate::common::bodies::{HALF_PLAYER, half_body};
+use crate::common::places::{List, block_records, structs};
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::text;
-use crate::map::build::build;
-use crate::map::build::tip;
+use crate::file::parts::{NamedValue, text};
+use crate::map::build::{build, tip};
 use crate::map::scenery::Changes;
-use contracts::model::BotKind;
-use contracts::model::Sourced;
 use contracts::model::map::Map;
+use contracts::model::{BotKind, Sourced};
 use contracts::report::Report;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
+use geometry::solid::{Solid, Surface};
 use physics::obstacles::Obstacles;
 
 /// The containers of blocks, which a new map never has.

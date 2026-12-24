@@ -1,15 +1,9 @@
 //! Reads how a bot flies: by its own times for up and down, or because events move it.
 
 use crate::common::events::read::Event;
-use crate::file::files::Files;
-use crate::file::files::Profile;
+use crate::file::files::{Files, Profile};
 use crate::flight::lost;
-use contracts::model::profiles::Flight;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Start;
-use contracts::model::profiles::Swing;
+use contracts::model::profiles::{Flight, Half, Movement, Range, Start, Swing};
 
 /// Acceleration of bots that events move up and down.
 const EVENT_ACCELERATION: f64 = 4096.0;

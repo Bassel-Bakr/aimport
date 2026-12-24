@@ -1,21 +1,17 @@
 //! Writes what a bot shoots at the player as a weapon of its own (docs/porting-followup.md, C-056).
 
+use std::error::Error;
+
 use crate::common::engine::FRAME;
 use crate::common::weapons::PUSH;
 use crate::file::format::Value;
-use crate::file::parts::NamedValue;
-use crate::file::parts::Parts;
-use crate::file::parts::number;
-use crate::file::parts::scenario_text;
+use crate::file::parts::{NamedValue, Parts, number, scenario_text};
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::WEAPON;
 use crate::weapon::write::records;
 use contracts::model::Sourced;
-use contracts::model::profiles::Gun;
-use contracts::model::profiles::Knockback;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Gun, Knockback, Range};
 use contracts::report::Report;
-use std::error::Error;
 
 /// Chance of a shot to hit in every known file, for a bot whose chance is not known.
 const USUAL_CHANCE: f64 = 0.35;

@@ -1,16 +1,10 @@
 //! Reads what gives points and what multiplies the score.
 
-use crate::file::format::Tag;
-use crate::file::format::TagValue;
-use crate::file::format::Value;
+use crate::file::format::{Tag, TagValue, Value};
 use crate::score::factor::WHOLE_POINTS;
 use crate::score::write::NO_DEBT;
-use contracts::model::BotKind;
-use contracts::model::Losses;
-use contracts::model::Multipliers;
-use contracts::model::Points;
-use contracts::model::Sourced;
 use contracts::model::profiles::Player;
+use contracts::model::{BotKind, Losses, Multipliers, Points, Sourced};
 use contracts::report::Report;
 use support::settings::Settings;
 
