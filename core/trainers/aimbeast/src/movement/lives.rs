@@ -1,6 +1,6 @@
 //! Takes points from the player when a bot dies by itself at the end of its life.
 
-use crate::reaction::events::NewEvent;
+use crate::common::events::write::NewEvent;
 use crate::write::bots::FRAME;
 use contracts::model::profiles::Character;
 use contracts::model::profiles::Range;

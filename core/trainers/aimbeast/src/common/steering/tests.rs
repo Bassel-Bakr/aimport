@@ -1,9 +1,9 @@
 //! Tests for the imitation of friction in the air.
 
-use crate::movement::drag::LEAST;
-use crate::movement::drag::Steering;
-use crate::movement::drag::gain;
-use crate::movement::drag::matching_friction;
+use crate::common::steering::LEAST;
+use crate::common::steering::Steering;
+use crate::common::steering::gain;
+use crate::common::steering::matching_friction;
 use contracts::model::profiles::Movement;
 use physics::heights::pushed::samples::sphere;
 

@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::f64::consts::SQRT_2;
 use std::sync::LazyLock;
 
-use crate::map::meshes::parts;
+use crate::common::meshes::parts;
 use geometry::mesh::Placement;
 use geometry::solid::Shape;
 use geometry::solid::Solid;

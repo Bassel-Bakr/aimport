@@ -364,7 +364,7 @@ impl Plan {
 /// The best known genes for some targets, in the order of [`Target::genes`]. Similar targets need
 /// similar ones, so each search begins with them.
 static SOLVED: Table<BTreeMap<&'static str, Genes<GENES>>> =
-    Table::new(|| tables::read(include_str!("../bots/solved.json")));
+    Table::new(|| tables::read(include_str!("solved.json")));
 
 /// What the searches have found so far.
 static FOUND: Memory<Option<Settings>> = Memory::new();

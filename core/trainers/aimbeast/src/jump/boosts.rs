@@ -9,9 +9,9 @@
 //! first one. So one with jumps in the air jumps itself right after each landing instead. From
 //! [`TWO_TIMERS`] on, a movement profile has another time for that than for the jumps in the air.
 
+use crate::common::events::write::NewEvent;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
-use crate::reaction::events::NewEvent;
 use crate::write::movement::GRAVITY;
 use crate::write::movement::SHORTEST_JUMP;
 use contracts::model::profiles::Boost;

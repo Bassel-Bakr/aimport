@@ -1,6 +1,7 @@
 //! Reads how a bot moves: its `.lmp` and `.tds` movement profiles, its flight and
 //! its jetpack.
 
+use crate::common::events::write::NewEvent;
 use crate::crouch::write as crouching;
 use crate::file::files::Files;
 use crate::file::files::Losses;
@@ -10,18 +11,17 @@ use crate::file::format::Value;
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::MOVEMENT;
 use crate::file::schema::RECORDING;
+use crate::flight::lost;
 use crate::jump::write as jumps;
 use crate::jump::write::Rhythm;
 use crate::jump::write::Tries;
 use crate::movement::coupled;
 use crate::movement::fading;
-use crate::movement::lost;
 use crate::movement::restarts;
 use crate::movement::speeds;
 use crate::movement::stops;
 use crate::movement::timers;
 use crate::movement::waiting;
-use crate::reaction::events::NewEvent;
 use crate::reaction::write as reactions;
 use crate::wall::write as walls;
 use crate::write::movement::PAUSES;

@@ -8,6 +8,8 @@
 use std::error::Error;
 
 use crate::body::write::first_weapon;
+use crate::common::steering as drag;
+use crate::common::steering::Steering;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
@@ -15,12 +17,10 @@ use crate::file::parts::number;
 use crate::file::parts::text;
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::map::slopes;
-use crate::movement::drag;
-use crate::movement::drag::Steering;
 use crate::reaction::hits::Hits;
 use crate::reaction::pushes::Effect;
 use crate::reaction::pushes::Pushes;
+use crate::wall::slopes;
 use crate::write::movement;
 use crate::write::movement::Influences;
 use crate::write::movement::Life;
@@ -409,7 +409,7 @@ fn write_bot(
     let dash = bot.value.dash.as_ref();
     records.extend(dash.map_or(Vec::new(), |dash| crate::dash::write::records(&dash.value)));
     if let Some(gun) = &bot.value.gun {
-        records.extend(crate::weapon::write::write(gun, parts, report)?);
+        records.extend(crate::weapon::guns::write(gun, parts, report)?);
     }
     if !bot.value.scores {
         records.extend(SCORE_MULTIPLIERS.map(|name| (name, number(0.0))));

@@ -8,10 +8,10 @@ use std::collections::BTreeSet;
 
 use crate::body::write as characters;
 use crate::body::write::PLAYER_RADIUS;
-use crate::map::blocks::Block;
-use crate::map::blocks::INVISIBLE;
-use crate::map::blocks::build;
-use crate::map::blocks::cut;
+use crate::common::blocks::Block;
+use crate::common::blocks::INVISIBLE;
+use crate::common::blocks::build;
+use crate::common::blocks::cut;
 use crate::map::write::box_solid;
 use contracts::model::BotKind;
 use contracts::model::map::Area;

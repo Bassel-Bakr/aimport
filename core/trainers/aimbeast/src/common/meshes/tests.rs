@@ -1,7 +1,7 @@
 //! Tests for the shapes of the blocks.
 
 use super::*;
-use crate::map::blocks::build;
+use crate::common::blocks::build;
 use contracts::model::map::Map;
 use geometry::mesh::Placement;
 use geometry::solid::Solid;

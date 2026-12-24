@@ -1,13 +1,13 @@
 //! Tests for tuning.
 
-use crate::wall::tuning::GENES;
-use crate::wall::tuning::Jump;
-use crate::wall::tuning::LIMITS;
-use crate::wall::tuning::NO_LIMIT;
-use crate::wall::tuning::Plan;
-use crate::wall::tuning::SOURCE_SEED;
-use crate::wall::tuning::Settings;
-use crate::wall::tuning::Target;
+use crate::reaction::tuning::GENES;
+use crate::reaction::tuning::Jump;
+use crate::reaction::tuning::LIMITS;
+use crate::reaction::tuning::NO_LIMIT;
+use crate::reaction::tuning::Plan;
+use crate::reaction::tuning::SOURCE_SEED;
+use crate::reaction::tuning::Settings;
+use crate::reaction::tuning::Target;
 use contracts::Effort;
 use physics::heights::dice::Dice;
 use physics::heights::look::assert_alike;

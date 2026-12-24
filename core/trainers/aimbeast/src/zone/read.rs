@@ -1,10 +1,10 @@
 //! Reads the launch pads and teleporters of a map.
 
+use crate::common::blocks::Kind;
 use crate::file::files::Profile;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
-use crate::map::blocks::Kind;
 use crate::map::read::find_tag;
 use crate::map::read::placement;
 use crate::map::write::PADS;

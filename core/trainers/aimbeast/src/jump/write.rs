@@ -16,15 +16,15 @@
 //!
 //! If the jumps also stand for pushes up, [`boosts`] says when they come.
 
+use crate::common::events::write::NewEvent;
+use crate::common::steering::Steering;
 use crate::file::files::Losses;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
 use crate::file::parts::text;
-use crate::flight::write as boosts;
-use crate::movement::drag::Steering;
-use crate::reaction::events::NewEvent;
+use crate::jump::boosts;
 use crate::read::movement::Event;
 use crate::read::movement::take;
 use crate::read::movement::uses;

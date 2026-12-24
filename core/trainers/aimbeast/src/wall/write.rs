@@ -18,10 +18,10 @@ use std::iter;
 use std::ops;
 use std::ptr;
 
+use crate::common::steering::Steering;
+use crate::common::steering::is_in_air;
 use crate::file::files::Profile;
 use crate::file::format::Value;
-use crate::movement::drag::Steering;
-use crate::movement::drag::is_in_air;
 use crate::write::movement::NamedValue;
 use crate::write::movement::NewDistance;
 use crate::write::movement::PROFILES;

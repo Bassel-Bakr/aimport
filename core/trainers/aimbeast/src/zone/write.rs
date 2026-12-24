@@ -9,11 +9,11 @@
 //! until the new body touches it at the same moment as the old one.
 
 use crate::body::write::PLAYER_RADIUS;
+use crate::common::blocks::Block;
+use crate::common::blocks::Kind;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::parts::NamedValue;
-use crate::map::blocks::Block;
-use crate::map::blocks::Kind;
 use crate::map::write::PADS;
 use crate::map::write::PORTALS;
 use crate::map::write::field;

@@ -33,16 +33,16 @@ pub(crate) type Presets = Vec<(&'static str, Preset)>;
 
 /// Records of a movement profile.
 pub(crate) static MOVEMENT_RECORDS: Table<Presets> =
-    Table::new(|| tables::read(include_str!("../presets/movement.json")));
+    Table::new(|| tables::read(include_str!("presets/movement.json")));
 
 /// Records of a character.
 pub(crate) static CHARACTER_RECORDS: Table<Presets> =
-    Table::new(|| tables::read(include_str!("../presets/character.json")));
+    Table::new(|| tables::read(include_str!("presets/character.json")));
 
 /// Records of a weapon.
 pub(crate) static WEAPON_RECORDS: Table<Presets> =
-    Table::new(|| tables::read(include_str!("../presets/weapon.json")));
+    Table::new(|| tables::read(include_str!("presets/weapon.json")));
 
 /// Records of a bot.
 pub(crate) static BOT_RECORDS: Table<Presets> =
-    Table::new(|| tables::read(include_str!("../presets/bot.json")));
+    Table::new(|| tables::read(include_str!("presets/bot.json")));

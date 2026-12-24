@@ -9,12 +9,12 @@
 //! for a/(1 - p) at once and stands for a/p. The timer starts anew with each movement profile, and
 //! some bots change that quickly. So the new one is as short as it can be.
 
+use crate::common::events::write::NewEvent;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
 use crate::movement::waiting;
-use crate::reaction::events::NewEvent;
 use crate::read::movement::Event;
 use crate::write::bots::is_capsule;
 use contracts::model::profiles::Bot;

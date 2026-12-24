@@ -1,11 +1,13 @@
 //! Changes a copy of a scenario and of the files that it names (docs/builder.md).
 
+pub(crate) mod items;
 pub(crate) mod lists;
 #[cfg(test)]
 mod tests;
 
 use std::error::Error;
 
+use crate::editing::items::Items;
 use crate::file::format::Container;
 use crate::file::format::FString;
 use crate::file::format::SaveObject;
@@ -18,7 +20,6 @@ use crate::file::schema::MOVEMENT;
 use crate::file::schema::RECORDING;
 use crate::file::schema::SCENARIO;
 use crate::file::schema::WEAPON;
-use crate::map::items::Items;
 use crate::parse;
 use contracts::NewScenario;
 use contracts::Part;

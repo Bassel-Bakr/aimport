@@ -4,11 +4,11 @@
 use crate::file::files::Profile;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
-use crate::weapon::aiming::HALF;
-use crate::weapon::aiming::MULTISHOT;
-use crate::weapon::aiming::PER_DEGREE;
-use crate::weapon::aiming::PLACE;
-use crate::weapon::aiming::TURN;
+use crate::weapon::aiming::write::HALF;
+use crate::weapon::aiming::write::MULTISHOT;
+use crate::weapon::aiming::write::PER_DEGREE;
+use crate::weapon::aiming::write::PLACE;
+use crate::weapon::aiming::write::TURN;
 use contracts::model::aiming::Aiming;
 use contracts::model::aiming::Pattern;
 use contracts::model::aiming::Sights;

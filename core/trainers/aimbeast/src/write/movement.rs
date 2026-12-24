@@ -34,7 +34,7 @@ use physics::heights::pushed::Lift;
 use physics::walls::Room;
 
 pub(crate) use crate::distance::write::NewDistance;
-pub(crate) use crate::flight::write::losses as boost_losses;
+pub(crate) use crate::jump::boosts::losses as boost_losses;
 pub(crate) use crate::movement::fading::apply as apply_fading_points;
 pub(crate) use crate::movement::timers::losses as freeze_losses;
 pub(crate) use crate::movement::waiting::early_moves;
@@ -180,11 +180,11 @@ pub(crate) fn write(
     let patterns = most_common(bot, report);
     let main = longest_used(bot, patterns.iter().copied());
     let movement = &bot.character.movement;
-    let mut events = Vec::from_iter(crate::flight::write::event(bot));
+    let mut events = Vec::from_iter(crate::jump::boosts::event(bot));
     events.extend(crate::movement::timers::event(bot));
     events.extend(crate::movement::lives::event(&bot.character, penalty));
     let Some(main) = main.map(|pattern| &pattern.value) else {
-        let mut records = crate::reaction::events::records(events, reasons);
+        let mut records = crate::common::events::write::records(events, reasons);
         records.push(("MovementSpeed", number(movement.speed)));
         return Ok(records);
     };
@@ -210,7 +210,7 @@ pub(crate) fn write(
     events.extend(crate::reaction::write::events(
         &patterns, bot, shots, reasons,
     ));
-    records.extend(crate::reaction::events::records(events, reasons));
+    records.extend(crate::common::events::write::records(events, reasons));
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
         records.extend(crate::distance::write::records(keeping));
@@ -379,7 +379,7 @@ pub(crate) fn time_in_air(bot: &Bot) -> f64 {
         (share, bot.share(&pattern.value))
     });
     let jumps = weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default();
-    jumps.max(crate::flight::write::time_in_air(bot))
+    jumps.max(crate::jump::boosts::time_in_air(bot))
 }
 
 /// Returns the movement profile that a bot uses for most of its time, or the first such one.
@@ -522,19 +522,19 @@ fn shared_records(
         [flight.down_acceleration, flight.up_acceleration]
     };
     let ways = [
-        crate::movement::floors::Way {
+        crate::wall::floors::Way {
             speed: flight.up_speed,
             acceleration: flight.up_acceleration,
             deceleration: slows[0],
         },
-        crate::movement::floors::Way {
+        crate::wall::floors::Way {
             speed: flight.down_speed,
             acceleration: flight.down_acceleration,
             deceleration: slows[1],
         },
     ];
-    let own = crate::movement::floors::fit(ways, height);
-    reasons.extend((own != ways).then_some(crate::movement::floors::SLOWER));
+    let own = crate::wall::floors::fit(ways, height);
+    reasons.extend((own != ways).then_some(crate::wall::floors::SLOWER));
     let [up, down] = weights(pattern.upward, pattern.first.upward);
     let mut records = vec![
         ("Fly System", text("V2 (LMP)")),
@@ -553,7 +553,7 @@ fn shared_records(
         ("FlyDownDeceleration", number(slows[1])),
         ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
     ];
-    records.extend(crate::movement::floors::records(own, height));
+    records.extend(crate::wall::floors::records(own, height));
     if stops {
         records.extend([
             ("FlyPauseSwap", Value::Bool(true)),

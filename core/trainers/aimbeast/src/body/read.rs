@@ -148,7 +148,7 @@ fn read_weapon(name: &str, stances: Stances, files: &mut Files) -> Sourced<Weapo
     let is_automatic = category == "FULL AUTO";
     let bullets = profile.number("BulletsPerShot").round().max(1.0);
     let rounds = if is_automatic { 1.0 } else { bullets };
-    let aiming = crate::weapon::read::read(profile, rounds);
+    let aiming = crate::weapon::aiming::read::read(profile, rounds);
     let (bullets, rounds) = match aiming.places.len() {
         0 => (bullets, rounds),
         places => (places as f64, places as f64),

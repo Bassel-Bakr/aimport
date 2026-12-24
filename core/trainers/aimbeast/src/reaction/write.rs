@@ -7,7 +7,7 @@
 //!
 //! `chance of a reaction * part that still happens * time between shots / time between reactions`
 
-use crate::reaction::events::NewEvent;
+use crate::common::events::write::NewEvent;
 use crate::read::movement::Event;
 use crate::read::movement::take;
 use crate::write::bots::Shots;

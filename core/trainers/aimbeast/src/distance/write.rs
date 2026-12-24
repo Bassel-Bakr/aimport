@@ -67,7 +67,7 @@ const ADAPTED: &str = "Aimbeast moves it from one end of its distance to the oth
 
 /// Numbers with which each search begins. Most bots need similar ones.
 static TYPICAL: Table<Vec<Genes<GENES>>> =
-    Table::new(|| tables::read(include_str!("../movement/distances.json")));
+    Table::new(|| tables::read(include_str!("distances.json")));
 
 /// What the searches have found so far.
 static FOUND: Memory<Option<Sweep>> = Memory::new();

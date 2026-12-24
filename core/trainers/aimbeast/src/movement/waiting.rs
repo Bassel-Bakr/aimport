@@ -10,7 +10,7 @@
 //! the speed again. So an event gives a bot its whole speed each time that it appears. This rests on
 //! two assumptions about parts of the game that nobody has read (docs/porting-followup.md, C-028).
 
-use crate::reaction::events::NewEvent;
+use crate::common::events::write::NewEvent;
 use crate::read::movement::Event;
 use crate::read::movement::take;
 use contracts::model::profiles::Bot;

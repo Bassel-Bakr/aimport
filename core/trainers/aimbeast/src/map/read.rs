@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::common::meshes::is_simplified;
+use crate::common::meshes::parts;
 use crate::file::files::Files;
 use crate::file::files::Profile;
 use crate::file::format::FString;
@@ -9,11 +11,9 @@ use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
 use crate::file::schema::MAP;
-use crate::map::blocked;
-use crate::map::blocked::MOVED;
-use crate::map::blocked::NOWHERE;
-use crate::map::meshes::is_simplified;
-use crate::map::meshes::parts;
+use crate::spawn::blocked;
+use crate::spawn::blocked::MOVED;
+use crate::spawn::blocked::NOWHERE;
 use crate::spawn::write::HALF_PLAYER;
 use crate::spawn::write::Room;
 use contracts::model::Sourced;

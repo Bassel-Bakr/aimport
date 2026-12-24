@@ -16,7 +16,6 @@ use crate::NO_HOURS;
 use crate::WHOLE_POINTS;
 use crate::WHOLE_SECONDS;
 use crate::body::write as characters;
-use crate::common::systems::System;
 use crate::file::format::FString;
 use crate::file::format::StructArray;
 use crate::file::format::Tag;
@@ -34,6 +33,7 @@ use crate::map::write::MARKER;
 use crate::map::write::NewMap;
 use crate::path::hops;
 use crate::path::write as tracks;
+use crate::score::systems::System;
 use crate::write::bots::NewBots;
 use contracts::Effort;
 use contracts::NewScenario;
@@ -101,7 +101,7 @@ pub(crate) fn write(
     let mut parts = Parts::new(&model.name.value);
     let score = Score::new(model, report);
     let character = convert_character(model, &mut parts, report)?;
-    let bots = bots::write(model, effort, &mut parts, report)?;
+    let bots = crate::write::bots::write(model, effort, &mut parts, report)?;
     let map = map::write(model, &bots, &gates, &mut parts, report)?;
     let records = [
         session_records(model, &character, &bots, &map, report),

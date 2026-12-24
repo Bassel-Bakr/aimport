@@ -1,11 +1,11 @@
 //! Changes the lists of a map file (docs/builder.md).
 
+use crate::common::meshes::parts;
 use crate::file::format::FString;
 use crate::file::format::Record;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
-use crate::map::meshes::parts;
 use crate::map::read::find_tag;
 use crate::map::read::kind;
 use crate::map::read::placement;

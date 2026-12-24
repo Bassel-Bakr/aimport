@@ -3,6 +3,8 @@
 
 use std::error::Error;
 
+use crate::common::steering as drag;
+use crate::common::steering::Steering;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
@@ -15,8 +17,6 @@ use crate::file::schema::CHARACTER;
 use crate::file::schema::WEAPON;
 use crate::map::write::EYE_HEIGHT;
 use crate::map::write::HALF_PLAYER;
-use crate::movement::drag;
-use crate::movement::drag::Steering;
 use crate::reaction::knockback;
 use crate::reaction::slowing;
 use contracts::model::Scenario;
@@ -226,7 +226,7 @@ pub(crate) fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -
         ]);
     }
     records.extend(aim_records(weapon));
-    records.extend(crate::weapon::aiming::records(weapon, reasons));
+    records.extend(crate::weapon::aiming::write::records(weapon, reasons));
     records
 }
 

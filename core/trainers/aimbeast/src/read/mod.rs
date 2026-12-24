@@ -19,14 +19,13 @@ use crate::file::format;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
-use crate::map::blocked::Rule;
-use crate::map::write as map;
 use crate::map::write::MARKER;
 use crate::path::hops;
 use crate::read::bots::Entry;
 use crate::read::bots::ReadBots;
 use crate::read::bots::Rules;
 use crate::read::bots::read_all;
+use crate::spawn::blocked::Rule;
 use crate::write::movement::apply_fading_points;
 use contracts::model::BotKind;
 use contracts::model::Bots;
@@ -77,8 +76,7 @@ const PLAYER_MOVEMENT: [&str; 2] = ["GravityMultiplier", "DisablePlayerMovement?
 const MOST_BOTS: usize = 1000;
 
 /// Every known record.
-static GROUPS: Table<Vec<Group>> =
-    Table::new(|| tables::read(include_str!("../settings/scenario.json")));
+static GROUPS: Table<Vec<Group>> = Table::new(|| tables::read(include_str!("scenario.json")));
 
 /// Records about the spawn points that are blocked.
 const BLOCKING: [&str; 7] = [

@@ -7,7 +7,7 @@ mod tests;
 
 use std::f64::consts::FRAC_PI_2;
 
-use crate::map::blocks::HOLE;
+use crate::common::blocks::HOLE;
 use geometry::mesh::Axis;
 use geometry::mesh::Part;
 use geometry::solid::Shape;
