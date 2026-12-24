@@ -4,28 +4,33 @@
 //! One unit is 1 cm if `MapScale` is 1, which scales everything in the map, but
 //! no characters. A body appears above its spawn point by its own height.
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeMap;
 
-use super::format;
-use super::profiles::{Profiles, vector};
-use super::rise::Rise;
-use contracts::model::map::{Area, Effect, Map, Passage, Spawn, SpawnGroup, Zone};
-use contracts::model::{Bots, Sourced};
+use crate::file::format;
+use crate::read::profiles::Profiles;
+use crate::read::profiles::vector;
+use crate::common::rise::Rise;
+use contracts::model::map::Area;
+use contracts::model::map::Effect;
+use contracts::model::map::Map;
+use contracts::model::map::Passage;
+use contracts::model::map::Spawn;
+use contracts::model::map::SpawnGroup;
+use contracts::model::map::Zone;
+use contracts::model::Bots;
+use contracts::model::Sourced;
 use contracts::report::Report;
 use geometry::solid::Solid;
-use geometry::space::{Point, bounds};
+use geometry::space::Point;
+use geometry::space::bounds;
 use physics::obstacles::Obstacles;
-use support::settings::{Settings, parse_number, shorten};
+use support::settings::Settings;
+use support::settings::parse_number;
+use support::settings::shorten;
 
-mod bends;
-mod bodies;
-mod drawings;
-pub(super) mod json;
-pub(super) mod meshes;
-pub(super) mod pieces;
-mod props;
-mod reflex;
-mod value;
 
 /// The map's section, as a report shows it.
 const MAP_DATA: &str = "[Map Data]";
@@ -51,15 +56,15 @@ const PROP_ANGLE: f64 = 15.0;
 
 /// What is in a map, before anything is known about the characters.
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Layout {
+pub(crate) struct Layout {
     /// Everything that stops something.
-    pub(super) solids: Vec<Solid>,
+    pub(crate) solids: Vec<Solid>,
     /// The parts of each prop that only looks good.
     props: Vec<Vec<Solid>>,
     /// Where characters can appear.
     places: Vec<Place>,
     /// The zones that do something to characters.
-    pub(super) zones: Vec<Zone>,
+    pub(crate) zones: Vec<Zone>,
     /// Names of the objects that are left out, with the reason and how many
     /// there are.
     left_out: BTreeMap<(String, &'static str), usize>,
@@ -82,7 +87,7 @@ struct Place {
 
 /// A way along waypoints.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Path {
+pub(crate) struct Path {
     /// Where the waypoints are, in their order.
     pub points: Vec<Point>,
     /// Whether the bots go back to the first waypoint after the last one, again and again.
@@ -215,8 +220,8 @@ impl Layout {
     /// Reads a map with this scale. One that cannot be read is empty.
     pub fn read(map: &format::Map, scale: f64) -> Self {
         match map {
-            format::Map::Json(text) => json::read(text, scale),
-            format::Map::Reflex(text) => reflex::read(text),
+            format::Map::Json(text) => crate::file::json::read(text, scale),
+            format::Map::Reflex(text) => crate::map::reflex::read(text),
         }
     }
 
@@ -447,12 +452,12 @@ fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
 }
 
 /// Returns how far the middle of a body is from its spawn point on average.
-pub(super) fn distance_to_body(profile: &Settings) -> f64 {
+pub(crate) fn distance_to_body(profile: &Settings) -> f64 {
     Step::read(profile).to_body().length()
 }
 
 /// Tells whether a bot is in the player's team in all of its slots.
-pub(super) fn is_mate(top: &Settings, profiles: &Profiles, name: &str) -> bool {
+pub(crate) fn is_mate(top: &Settings, profiles: &Profiles, name: &str) -> bool {
     let player = Teams::of(top.text("PlayerTeam"));
     let mut teams = slot_teams(top, profiles, name).into_iter();
     player != Teams(0) && teams.all(|team| team == player)
@@ -460,7 +465,7 @@ pub(super) fn is_mate(top: &Settings, profiles: &Profiles, name: &str) -> bool {
 
 /// Tells whether a bot has another team than one of the others, whom it can only hurt and push then. One
 /// without a team is nobody's mate.
-pub(super) fn has_enemies<'a>(
+pub(crate) fn has_enemies<'a>(
     top: &Settings,
     profiles: &Profiles,
     name: &str,
@@ -473,5 +478,3 @@ pub(super) fn has_enemies<'a>(
     })
 }
 
-#[cfg(test)]
-mod tests;

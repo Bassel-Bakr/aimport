@@ -1,17 +1,39 @@
 //! Writes the player and the bots with everything that they need.
 
-use super::bodies::{self, Role};
-use super::map_data::{Body, Frame};
-use super::sections::{Pair, Sections, show};
-use super::templates::{AIM, BOT, CHARACTER};
-use super::{abilities, crouching, format_number, misses, movement, weapons};
+use crate::body::write as bodies;
+use crate::body::write::Role;
+use crate::map::write::Body;
+use crate::map::write::Frame;
+use crate::file::sections::Pair;
+use crate::file::sections::Sections;
+use crate::file::sections::show;
+use crate::file::templates::AIM;
+use crate::file::templates::BOT;
+use crate::file::templates::CHARACTER;
+use crate::dash::abilities;
+use crate::crouch::write as crouching;
+use crate::write::format_number;
+use crate::weapon::misses;
+use crate::movement::write as movement;
+use crate::weapon::write as weapons;
 use contracts::model::aiming::Aiming;
 use contracts::model::map::Path;
-use contracts::model::profiles::{
-    Bot, Character, Directions, Hitbox, Movement, Pattern, Player, Range, Shape, Spread, Weapon,
-    weighted_mean,
-};
-use contracts::model::{BotKind, HitDamage, Scenario, Sourced};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Directions;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Shape;
+use contracts::model::profiles::Spread;
+use contracts::model::profiles::Weapon;
+use contracts::model::profiles::weighted_mean;
+use contracts::model::BotKind;
+use contracts::model::HitDamage;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
 use contracts::report::Report;
 
 /// Name of the profile for how bots aim, which all bots share.
@@ -28,7 +50,7 @@ const PLAIN_HEALTH: f64 = 100.0;
 const PLAIN_TIME: f64 = 1.0;
 
 /// Reason for what the source only has a name of.
-pub(super) const NAME_ONLY: &str = "the source has only a name for it, so a plain one is used";
+pub(crate) const NAME_ONLY: &str = "the source has only a name for it, so a plain one is used";
 
 /// Reason for a bot without a head that only takes headshots in the source.
 const NO_HEAD: &str = "only hits on the head count in the source, but this bot has none, so all \
@@ -43,7 +65,7 @@ const TURNS: &str =
     "it also takes new directions in the air, where it keeps its last one in the source";
 
 /// The bots of a new scenario.
-pub(super) struct NewBots {
+pub(crate) struct NewBots {
     /// Name of each kind of bots.
     pub names: Vec<String>,
     /// What the map must know about each kind.
@@ -131,7 +153,7 @@ fn plain_bot(name: &str) -> Bot {
 }
 
 /// Returns the player, who is a plain one if the source only has a name.
-pub(super) fn player(model: &Scenario) -> Sourced<Player> {
+pub(crate) fn player(model: &Scenario) -> Sourced<Player> {
     let player = model.player.clone();
     player.unwrap_or_else(|| Sourced::unsourced(plain_player(&model.character.value)))
 }
@@ -152,7 +174,7 @@ fn ignores_body_hits(model: &Scenario, player: &Player, bot: &Bot) -> bool {
 }
 
 /// Tells whether all bots have a head.
-pub(super) fn have_heads(model: &Scenario) -> bool {
+pub(crate) fn have_heads(model: &Scenario) -> bool {
     let mut kinds = model.bots.value.kinds.iter();
     kinds.all(|kind| bot(kind).value.character.hitbox.head.is_some())
 }
@@ -217,7 +239,7 @@ fn part_reason(parts: &[(f64, f64)]) -> Option<&'static str> {
 }
 
 /// Writes the player and the weapons, and returns the name of the character.
-pub(super) fn write_player(
+pub(crate) fn write_player(
     model: &Scenario,
     player: &Sourced<Player>,
     sections: &mut Sections,
@@ -252,7 +274,7 @@ pub(super) fn write_player(
 }
 
 /// Writes all bots with their movement.
-pub(super) fn write_bots(
+pub(crate) fn write_bots(
     model: &Scenario,
     player: &Player,
     sections: &mut Sections,

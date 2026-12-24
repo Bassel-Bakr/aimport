@@ -1,13 +1,29 @@
 //! Keeps a player moving who only glides along walls and whom explosions push on
 //! (docs/porting-followup.md, C-070).
 
+#[cfg(test)]
+mod tests;
+
 use contracts::model::Scenario;
-use contracts::model::map::{Effect, Launch, Map, Spawn, Zone};
-use contracts::model::profiles::{Bot, Character, Movement, Range};
-use geometry::space::{Point, Rotation};
+use contracts::model::map::Effect;
+use contracts::model::map::Launch;
+use contracts::model::map::Map;
+use contracts::model::map::Spawn;
+use contracts::model::map::Zone;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Range;
+use geometry::space::Point;
+use geometry::space::Rotation;
 use physics::distances::FRAME;
-use physics::obstacles::{Obstacles, Outline};
-use physics::walking::{self, Body, Walls, dot, moved};
+use physics::obstacles::Obstacles;
+use physics::obstacles::Outline;
+use physics::walking::self as walking;
+use physics::walking::Body;
+use physics::walking::Walls;
+use physics::walking::dot;
+use physics::walking::moved;
 
 /// Reason for a bot that does not push the player on any more.
 const STEADY: &str = "its explosions keep the player gliding, which zones along the way do instead, always at \
@@ -114,7 +130,7 @@ struct Rink {
 
 /// Lets zones keep a player moving who can only glide, instead of the explosions of bots that stand
 /// still.
-pub(super) fn apply(scenario: &mut Scenario) {
+pub(crate) fn apply(scenario: &mut Scenario) {
     let Some((map, player)) = scenario.geometry.as_mut().zip(scenario.player.as_mut()) else {
         return;
     };
@@ -402,5 +418,3 @@ impl Rink {
     }
 }
 
-#[cfg(test)]
-mod tests;

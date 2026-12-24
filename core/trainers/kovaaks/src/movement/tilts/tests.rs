@@ -1,7 +1,8 @@
 //! Tests for tilted spawn points.
 
 use super::*;
-use contracts::model::profiles::{First, Range};
+use contracts::model::profiles::First;
+use contracts::model::profiles::Range;
 use physics::heights::pushed::samples::sphere;
 
 /// Returns a bot that first flies to the right with 1000 cm/s, at a spawn point with some roll.

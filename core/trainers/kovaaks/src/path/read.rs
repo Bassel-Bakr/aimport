@@ -10,15 +10,27 @@
 //! goes round along more waypoints stays a path of the spawn group, along the places where the bot
 //! goes as it steers, and the bot does nothing else.
 
-use super::kinds::DODGE;
-use super::map::Path;
-use super::profiles::Profiles;
-use super::steering::{FULL, Facing, Steering, round_length};
-use contracts::model::map::{Map, Path as Route};
-use contracts::model::profiles::{
-    Bot, Directions, First, Flight, Half, Movement, Pattern, Range, Start, Swing,
-};
-use contracts::model::{Scenario, Sourced};
+use crate::file::kinds::DODGE;
+use crate::map::read::Path;
+use crate::read::profiles::Profiles;
+use crate::movement::steering::FULL;
+use crate::movement::steering::Facing;
+use crate::movement::steering::Steering;
+use crate::movement::steering::round_length;
+use contracts::model::map::Map;
+use contracts::model::map::Path as Route;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Directions;
+use contracts::model::profiles::First;
+use contracts::model::profiles::Flight;
+use contracts::model::profiles::Half;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Start;
+use contracts::model::profiles::Swing;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
 use geometry::space::Point;
 
 /// Shortest part of a way in centimetres that counts as a movement in that direction.
@@ -100,7 +112,7 @@ struct Follows {
 
 /// Lets the bots of each spawn group follow its path, if they do, and moves their spawn point to where
 /// they start.
-pub(super) fn follow(profiles: &Profiles, paths: &[Option<Path>], scenario: &mut Scenario) {
+pub(crate) fn follow(profiles: &Profiles, paths: &[Option<Path>], scenario: &mut Scenario) {
     let run = (!scenario.infinite_time.value)
         .then_some(scenario.time_limit.value * scenario.time_scale.value);
     let Some(map) = scenario.geometry.as_mut().map(|map| &mut map.value) else {

@@ -9,7 +9,7 @@ use contracts::model::profiles::Hitbox;
 use support::settings::Settings;
 
 /// The sizes that decide it.
-pub(super) struct Rise {
+pub(crate) struct Rise {
     /// Height of the body as a file has it, but of a ball at least its width.
     height: f64,
     /// How far the top of the body is above its middle.

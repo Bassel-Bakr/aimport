@@ -1,11 +1,16 @@
 //! Writes the bodies of the player and the bots as character profiles
 //! (docs/kovaaks-sce-format.md, section 4.4).
 
-use super::format_number;
-use super::sections::Pair;
+use crate::write::format_number;
+use crate::file::sections::Pair;
 use crate::HEALTH_STEP;
-use crate::rise::Rise;
-use contracts::model::profiles::{Character, ClearView, Hitbox, Movement, Range, Shape};
+use crate::common::rise::Rise;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::ClearView;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Shape;
 
 /// Number of weapons that a character can carry.
 const WEAPONS: usize = 8;
@@ -23,7 +28,7 @@ const SLOWEST_FALL: f64 = 0.001;
 const SMALLEST_PART: f64 = 0.01;
 
 /// What a character profile says besides the character itself.
-pub(super) struct Role<'a> {
+pub(crate) struct Role<'a> {
     /// Names of the weapons.
     pub weapons: &'a [String],
     /// Time before a spawn.
@@ -43,12 +48,12 @@ pub(super) struct Role<'a> {
 }
 
 /// Writes three distances.
-pub(super) fn vector([x, y, z]: [f64; 3]) -> String {
+pub(crate) fn vector([x, y, z]: [f64; 3]) -> String {
     format!("X={x:.3} Y={y:.3} Z={z:.3}")
 }
 
 /// Returns the settings of a character that differ from the template.
-pub(super) fn character(character: &Character, role: &Role) -> Vec<Pair> {
+pub(crate) fn character(character: &Character, role: &Role) -> Vec<Pair> {
     let mut weapons = role.weapons.to_vec();
     weapons.resize(WEAPONS, String::new());
     let delay = |time: f64| format_number(time.max(SHORTEST_DELAY));

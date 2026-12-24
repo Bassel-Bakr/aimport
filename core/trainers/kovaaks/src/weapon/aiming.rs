@@ -3,11 +3,16 @@
 
 use std::collections::HashMap;
 
-use super::format::Section;
-use super::kinds::pairs;
-use contracts::model::aiming::{Aiming, Pattern, Sights, Turn};
+use crate::file::format::Section;
+use crate::file::kinds::pairs;
+use contracts::model::aiming::Aiming;
+use contracts::model::aiming::Pattern;
+use contracts::model::aiming::Sights;
+use contracts::model::aiming::Turn;
 use contracts::model::profiles::Spread;
-use support::settings::{Settings, parse_number, parse_signed};
+use support::settings::Settings;
+use support::settings::parse_number;
+use support::settings::parse_signed;
 
 /// Most bullets of one shot that get a place, so that a damaged file does not need much memory.
 const MOST_BULLETS: usize = 1000;
@@ -17,7 +22,7 @@ const SAME_SPREAD: f64 = 0.01;
 
 /// Reads where the shots of a weapon with these settings go, which come from this section. The
 /// spreads are those from the hip and in the sights.
-pub(super) fn read(
+pub(crate) fn read(
     profile: &Settings,
     section: Option<&Section>,
     [hip, sights]: [Spread; 2],
@@ -60,7 +65,7 @@ fn spread_factor(hip: Spread, sights: Spread) -> f64 {
 
 /// Lists what is lost about a weapon with this aiming, and these spreads from the hip and in the
 /// sights. The last value tells whether a second weapon that shoots too is lost.
-pub(super) fn losses(
+pub(crate) fn losses(
     profile: &Settings,
     aiming: &Aiming,
     [hip, sights]: [Spread; 2],

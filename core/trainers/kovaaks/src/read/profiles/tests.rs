@@ -3,10 +3,18 @@
 use super::*;
 use crate::Kovaaks;
 use crate::recorded::Cells;
-use crate::recorded::{
-    Finding, Known, Row, Table, compare, compare_equal, compare_key, compare_within, drawn, shown,
-};
-use contracts::trainer::{Trainer, find_nothing};
+use crate::recorded::Finding;
+use crate::recorded::Known;
+use crate::recorded::Row;
+use crate::recorded::Table;
+use crate::recorded::compare;
+use crate::recorded::compare_equal;
+use crate::recorded::compare_key;
+use crate::recorded::compare_within;
+use crate::recorded::drawn;
+use crate::recorded::shown;
+use contracts::trainer::Trainer;
+use contracts::trainer::find_nothing;
 use geometry::space::Point;
 
 /// Highest angle of the spread in the game.

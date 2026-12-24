@@ -2,12 +2,21 @@
 //! one box around each part that hangs together, and several around a part with many corners
 //! (docs/porting-followup.md, C-060).
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeMap;
 
-use super::drawings::{THICKNESS, doubled_area, sides};
-use super::json::MOST_CORNERS;
-use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Point, Rotation, bounds};
+use crate::map::drawings::THICKNESS;
+use crate::map::drawings::doubled_area;
+use crate::map::drawings::sides;
+use crate::file::json::MOST_CORNERS;
+use geometry::solid::Shape;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::Rotation;
+use geometry::space::bounds;
 
 /// Number of slices of a part with more corners than a convex body may have.
 const SLICES: usize = 8;
@@ -17,7 +26,7 @@ type Triangles = Vec<[usize; 3]>;
 
 /// Builds a mesh from boxes in a map with this scale. The corners are in units of the map, and each
 /// triangle has the indices of its corners.
-pub(super) fn build(
+pub(crate) fn build(
     corners: &[Point],
     triangles: &[[usize; 3]],
     scale: f64,
@@ -137,5 +146,3 @@ fn box_along(corners: &[Point], axes: [Point; 3]) -> ([Point; 2], Point) {
     ([middle, axes[0]], high - low)
 }
 
-#[cfg(test)]
-mod tests;

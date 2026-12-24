@@ -4,10 +4,16 @@
 //! A point that lies within 2 cm of the straight line between the points that are kept is left out.
 //! So only bends get waypoints.
 
-use super::zones;
+#[cfg(test)]
+mod tests;
+
+use crate::zone::write as zones;
 use contracts::model::map::Path;
-use geometry::space::{Point, Rotation, thin};
-use serde_json::{Value, json};
+use geometry::space::Point;
+use geometry::space::Rotation;
+use geometry::space::thin;
+use serde_json::Value;
+use serde_json::json;
 
 /// Distance in centimetres from the line between two kept points within which a point is left out.
 const TOLERANCE: f64 = 2.0;
@@ -16,7 +22,7 @@ const TOLERANCE: f64 = 2.0;
 const BOTS: u32 = 2;
 
 /// Returns the waypoints of a path and the spawn point of its bots, which starts at its first point.
-pub(super) fn objects(path: &Path, group: usize, characters: &str) -> Vec<Value> {
+pub(crate) fn objects(path: &Path, group: usize, characters: &str) -> Vec<Value> {
     let points = waypoints(&path.points);
     let names = Vec::from_iter((1..=points.len()).map(|number| format!("Path{group}_{number}")));
     let waypoints = names.iter().zip(&points);
@@ -28,7 +34,7 @@ pub(super) fn objects(path: &Path, group: usize, characters: &str) -> Vec<Value>
 }
 
 /// Returns the points of a closed path that its waypoints need: the first one, and those where it bends.
-pub(super) fn waypoints(points: &[Point]) -> Vec<Point> {
+pub(crate) fn waypoints(points: &[Point]) -> Vec<Point> {
     thin(points, TOLERANCE)
 }
 
@@ -52,5 +58,3 @@ fn spawn(position: Point, path: &str, characters: &str) -> Value {
     )
 }
 
-#[cfg(test)]
-mod tests;

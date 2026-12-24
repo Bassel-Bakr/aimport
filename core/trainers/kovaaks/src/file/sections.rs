@@ -1,11 +1,15 @@
 //! The profile sections that a new scenario needs, and their names.
 
-use super::clean;
-use crate::format::{Line, Section};
+#[cfg(test)]
+mod tests;
+
+use crate::write::clean;
+use crate::file::format::Line;
+use crate::file::format::Section;
 use support::tables;
 
 /// A setting and its value.
-pub(super) type Pair = (&'static str, String);
+pub(crate) type Pair = (&'static str, String);
 
 /// Kinds of sections in the order of the game.
 const ORDER: [&str; 7] = [
@@ -19,7 +23,7 @@ const ORDER: [&str; 7] = [
 ];
 
 /// A kind of profile sections with the values that most files have.
-pub(super) struct Template {
+pub(crate) struct Template {
     /// Name of the sections, without the brackets.
     pub name: &'static str,
     /// Every key with its value, in the order of the game.
@@ -63,7 +67,7 @@ struct NewSection {
 
 /// All sections of a new scenario.
 #[derive(Debug, Default)]
-pub(super) struct Sections {
+pub(crate) struct Sections {
     /// The sections so far.
     all: Vec<NewSection>,
 }
@@ -118,7 +122,7 @@ impl Sections {
 }
 
 /// Shows a profile as a report does.
-pub(super) fn show(template: &Template, name: &str) -> String {
+pub(crate) fn show(template: &Template, name: &str) -> String {
     format!("[{}] {name}", template.name)
 }
 
@@ -134,5 +138,3 @@ fn profile_name(name: &str) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests;

@@ -2,7 +2,11 @@
 //! measured in the game's own files in centimetres, which a prop with the scale 1 has
 //! (docs/porting-followup.md, C-060).
 
-use geometry::mesh::{Axis, Part};
+#[cfg(test)]
+mod tests;
+
+use geometry::mesh::Axis;
+use geometry::mesh::Part;
 use geometry::solid::Shape;
 
 /// The boxes of most props, with one prop in each line: its name and the lowest and the highest corner
@@ -46,7 +50,7 @@ fn eight_sides(half: f64, side: f64) -> [[f64; 2]; 8] {
 }
 
 /// Returns the parts of a prop in centimetres, or nothing if its shape is not known.
-pub(super) fn parts(name: &str) -> Option<Vec<Part>> {
+pub(crate) fn parts(name: &str) -> Option<Vec<Part>> {
     let some = |shape: Shape, ends: &[([f64; 3], [f64; 3])]| {
         let parts = ends
             .iter()
@@ -69,7 +73,7 @@ pub(super) fn parts(name: &str) -> Option<Vec<Part>> {
 }
 
 /// Returns the parts of a prop that stop something, if they are not the ones that it shows.
-pub(super) fn stopping_parts(name: &str) -> Option<Vec<Part>> {
+pub(crate) fn stopping_parts(name: &str) -> Option<Vec<Part>> {
     boxes(&format!("{name} stops"))
 }
 
@@ -106,5 +110,3 @@ fn roof() -> Vec<Part> {
     pieces.collect()
 }
 
-#[cfg(test)]
-mod tests;

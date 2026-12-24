@@ -1,9 +1,14 @@
 //! The shapes of the meshes of brushes that go around a corner: bent pipes, bent trims and the spiral
 //! staircase. They are measured like the other meshes (docs/porting-followup.md, C-060).
 
-use std::f64::consts::{FRAC_PI_2, TAU};
+#[cfg(test)]
+mod tests;
 
-use geometry::mesh::{Axis, Part};
+use std::f64::consts::FRAC_PI_2;
+use std::f64::consts::TAU;
+
+use geometry::mesh::Axis;
+use geometry::mesh::Part;
 use geometry::solid::Shape;
 
 /// Number of the straight pieces of a pipe for each quarter of a circle.
@@ -55,7 +60,7 @@ const THICKNESS: f64 = 0.0444;
 const PILLAR: f64 = 0.088;
 
 /// Returns the parts of a mesh, or nothing if its shape is not known.
-pub(super) fn parts(mesh: &str) -> Option<Vec<Part>> {
+pub(crate) fn parts(mesh: &str) -> Option<Vec<Part>> {
     Some(match mesh {
         "Pipe90" => pipe(1),
         "Pipe180" => pipe(2),
@@ -121,5 +126,3 @@ fn spiral() -> Vec<Part> {
     [pillar].into_iter().chain(steps).collect()
 }
 
-#[cfg(test)]
-mod tests;

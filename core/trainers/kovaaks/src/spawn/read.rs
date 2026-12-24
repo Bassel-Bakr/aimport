@@ -9,7 +9,7 @@ const ALONE: &str =
 
 /// Decides whether all bots come back together, from the spawn groups of the bots in each slot. If
 /// only some of them wait for each other, those bots say so.
-pub(super) fn apply(bots: &mut Bots, slots: &[Vec<(String, i32)>]) {
+pub(crate) fn apply(bots: &mut Bots, slots: &[Vec<(String, i32)>]) {
     let all: Vec<i32> = slots.iter().flatten().map(|(_, group)| *group).collect();
     let has_one = all.iter().all(|group| *group != 0 && *group == all[0]);
     bots.together = slots.len() > 1 && has_one;

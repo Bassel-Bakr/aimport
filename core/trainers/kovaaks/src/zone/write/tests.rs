@@ -1,8 +1,8 @@
 //! Tests for new zones.
 
 use super::*;
-use crate::format;
-use crate::map::Layout;
+use crate::file::format;
+use crate::map::read::Layout;
 use contracts::model::profiles::Range;
 
 /// A player and a bot.

@@ -1,14 +1,22 @@
 //! What only the tables of KovaaKs have (docs/porting-followup.md, C-027): the random numbers of the
 //! game, and the settings of a section.
 
-use super::format::{Line, Section};
-use super::kinds::Kind;
-use contracts::model::profiles::{Held, Range};
+use crate::file::format::Line;
+use crate::file::format::Section;
+use crate::file::kinds::Kind;
+use contracts::model::profiles::Held;
+use contracts::model::profiles::Range;
 use support::settings::Settings;
 
-pub(super) use support::recorded::{
-    Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn, shown,
-};
+pub(crate) use support::recorded::Finding;
+pub(crate) use support::recorded::Known;
+pub(crate) use support::recorded::Row;
+pub(crate) use support::recorded::Table;
+pub(crate) use support::recorded::compare;
+pub(crate) use support::recorded::compare_equal;
+pub(crate) use support::recorded::compare_within;
+pub(crate) use support::recorded::drawn;
+pub(crate) use support::recorded::shown;
 
 /// Highest random number of the game.
 const HIGHEST_DICE: f64 = 32767.0;

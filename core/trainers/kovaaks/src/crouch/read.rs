@@ -4,8 +4,17 @@
 //! turns with the one for jumping. A ball never crouches, and nobody does so in the air without a
 //! setting for that. The feet stay where they are.
 
-use super::profiles::turns;
-use contracts::model::profiles::{Character, Crouching, Held, Hitbox, Movement, Range, Swing};
+#[cfg(test)]
+mod tests;
+
+use crate::read::profiles::turns;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Crouching;
+use contracts::model::profiles::Held;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Swing;
 use support::settings::Settings;
 
 /// Reason for a bot that crouches in another way while it is in the air or jumps.
@@ -21,21 +30,21 @@ const AT_ONCE: &str = "it goes down and up faster when it crouches";
 const NO_SPEED: &str = "it does not move while it crouches";
 
 /// Tells whether a bot always crouches with a dodge profile, with which it may also jump.
-pub(super) fn is_constant(dodge: &Settings, body: &Settings, jumps: bool) -> bool {
+pub(crate) fn is_constant(dodge: &Settings, body: &Settings, jumps: bool) -> bool {
     let held = keys(dodge, body).map(|(_, held)| held);
     held == Some(Held::ByChance(1.0)) && !(jumps && depends_on_air(dodge, body))
 }
 
 /// Gives a character that always crouches the speed and the acceleration for that. How low it is
 /// stays with its patterns.
-pub(super) fn slow_down(movement: &mut Movement, body: &Settings) {
+pub(crate) fn slow_down(movement: &mut Movement, body: &Settings) {
     movement.speed = movement.crouch_speed;
     movement.acceleration = acceleration(body).unwrap_or(movement.acceleration);
 }
 
 /// Reads how a bot crouches with a dodge profile, with which it may also jump, and what is lost of
 /// that. One that only crouches without a change does not count.
-pub(super) fn read(
+pub(crate) fn read(
     dodge: &Settings,
     body: &Settings,
     character: &Character,
@@ -119,5 +128,3 @@ fn height(body: &Settings, hitbox: &Hitbox) -> f64 {
     }
 }
 
-#[cfg(test)]
-mod tests;

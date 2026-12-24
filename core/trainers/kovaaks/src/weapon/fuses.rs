@@ -6,8 +6,15 @@
 //! a movement ability instead, which only takes some health away at each use
 //! (docs/porting-followup.md, C-048).
 
-use super::dashes::{hurts, is_limited, is_used, pause, step, wait};
-use super::profiles::{ROUNDING, SHORTEST_TRY, vector};
+use crate::dash::read::hurts;
+use crate::dash::read::is_limited;
+use crate::dash::read::is_used;
+use crate::dash::read::pause;
+use crate::dash::read::step;
+use crate::dash::read::wait;
+use crate::read::profiles::ROUNDING;
+use crate::read::profiles::SHORTEST_TRY;
+use crate::read::profiles::vector;
 use contracts::model::Sourced;
 use contracts::model::profiles::Character;
 use support::settings::Settings;
@@ -26,7 +33,7 @@ const ROOM: f64 = 5000.0;
 const TRIES: u32 = 100_000;
 
 /// Reason for a bot that hurts itself more than once while the player can hit it.
-pub(super) const AT_ONCE: &str =
+pub(crate) const AT_ONCE: &str =
     "it keeps its health until it dies, instead of losing some of it in steps";
 
 /// Reason for a bot that only uses an ability by a chance.
@@ -34,7 +41,7 @@ const MEAN_LIFE: &str = "it dies after its mean life time, not after a random on
 
 /// How a bot kills itself.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Fuse {
+pub(crate) struct Fuse {
     /// Time from its spawn to its death.
     pub life: f64,
     /// Its health once the player can hit it.
@@ -44,7 +51,7 @@ pub(super) struct Fuse {
 }
 
 /// The charges of an ability, while a bot tries to use it.
-pub(super) struct Charges {
+pub(crate) struct Charges {
     /// Time for which each try blocks the next ones.
     block: f64,
     /// Time after a use in which there is no other one.
@@ -128,7 +135,7 @@ impl Gun {
 }
 
 /// Returns the damage of an explosion at a distance, or none if it does not reach that far.
-pub(super) fn damage(weapon: &Settings, distance: f64) -> Option<f64> {
+pub(crate) fn damage(weapon: &Settings, distance: f64) -> Option<f64> {
     let number = |key| weapon.number(key).unwrap_or_default();
     let radius = number("Radius");
     let [center, edge] = ["DamageAtCenter", "DamageAtEdge"].map(number);
@@ -150,7 +157,7 @@ fn explosion(weapon: &Settings) -> Option<[f64; 2]> {
 }
 
 /// Returns how long after a shot the weapon of a bot hurts the bot itself, and how much, if it does.
-pub(super) fn own_damage(weapon: &Settings) -> Option<[f64; 2]> {
+pub(crate) fn own_damage(weapon: &Settings) -> Option<[f64; 2]> {
     let [delay, distance] = explosion(weapon).filter(|_| weapon.flag("Explosive"))?;
     let factor = weapon.number("SelfDamageMultiplier").unwrap_or_default();
     let hurt = damage(weapon, distance)? * factor;
@@ -159,7 +166,7 @@ pub(super) fn own_damage(weapon: &Settings) -> Option<[f64; 2]> {
 
 /// Reads how a bot with this character kills itself with its only ability with a weapon. Nothing else
 /// may change its health, and it must use the ability whatever the player does.
-pub(super) fn read(
+pub(crate) fn read(
     guns: Vec<[Sourced<Settings>; 2]>,
     bot: &Settings,
     character: &Character,
@@ -185,7 +192,7 @@ pub(super) fn read(
 
 /// Reads how a bot with this character kills itself with a movement ability that only takes health
 /// away. Nothing else may change its health, and it must use the ability whatever the player does.
-pub(super) fn drain(
+pub(crate) fn drain(
     abilities: &[Sourced<Settings>],
     bot: &Settings,
     character: &Character,

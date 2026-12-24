@@ -1,20 +1,29 @@
 //! Changes the objects of a JSON map.
 
-use super::{Shown, span};
-use crate::map::json::{MOST_CORNERS, VOLUME, WATER, placement, property, vector};
-use crate::map::meshes::{LENGTH, parts};
+use crate::map::pieces::Shown;
+use crate::map::pieces::span;
+use crate::file::json::MOST_CORNERS;
+use crate::file::json::VOLUME;
+use crate::file::json::WATER;
+use crate::file::json::placement;
+use crate::file::json::property;
+use crate::file::json::vector;
+use crate::map::meshes::LENGTH;
+use crate::map::meshes::parts;
 use crate::map::props;
-use crate::map::value::Value;
-use crate::write::map_data::{new_brush, new_spawn};
+use crate::file::value::Value;
+use crate::map::write::new_brush;
+use crate::map::write::new_spawn;
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
-use geometry::space::{Point, bounds};
+use geometry::space::Point;
+use geometry::space::bounds;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use support::draft::Body;
 
 /// The text between two objects.
-pub(super) const GAP: &str = ",\n        ";
+pub(crate) const GAP: &str = ",\n        ";
 
 /// Longest distance between two corners of a mesh that count as one.
 const SAME: f64 = 0.01;
@@ -34,12 +43,12 @@ struct Texts<'a> {
 }
 
 /// Returns where the place of a zone is in it, as a share of its size from its middle, for the version of a map.
-pub(super) fn origin(version: &str) -> f64 {
+pub(crate) fn origin(version: &str) -> f64 {
     if version.starts_with("0.") { 0.0 } else { -0.5 }
 }
 
 /// Reads an object of a map with this origin and scale.
-pub(super) fn read(object: &Value, origin: f64, scale: f64) -> Option<Shown> {
+pub(crate) fn read(object: &Value, origin: f64, scale: f64) -> Option<Shown> {
     let place = placement(object)?;
     let name = object["name"].as_str()?;
     let cube = |low: f64, high: f64| {
@@ -127,7 +136,7 @@ fn has_many(corners: &[Point]) -> bool {
 }
 
 /// Returns the text of a new object of a kind, with the teams of the player and of the bots.
-pub(super) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
+pub(crate) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
     let (mesh, surface) = match kind {
         "cube" => ("Cube", Surface::Wall),
         "ball" => ("Sphere", Surface::Wall),
@@ -142,7 +151,7 @@ pub(super) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
 }
 
 /// Returns the text of an object that is somewhere else.
-pub(super) fn put(text: &str, body: &Body, place: &Placement) -> Option<String> {
+pub(crate) fn put(text: &str, body: &Body, place: &Placement) -> Option<String> {
     let texts: Texts = serde_json::from_str(text).ok()?;
     let mut changes = vec![
         (texts.location, place.position.axes()),

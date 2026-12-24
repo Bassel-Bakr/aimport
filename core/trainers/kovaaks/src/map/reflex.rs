@@ -1,12 +1,21 @@
 //! Reads Reflex maps (docs/kovaaks-sce-format.md, section 5). Their axes are to
 //! the right, up and forward.
 
-use super::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
-use super::{Layout, Place, Teams};
+#[cfg(test)]
+mod tests;
+
+use crate::file::json::MOST_CORNERS;
+use crate::file::json::TRANSPORT;
+use crate::file::json::UNKNOWN;
+use crate::map::read::Layout;
+use crate::map::read::Place;
+use crate::map::read::Teams;
 use contracts::model::map::Area;
-use geometry::mesh::{Part, Placement};
+use geometry::mesh::Part;
+use geometry::mesh::Placement;
 use geometry::solid::Surface;
-use geometry::space::{Point, Rotation};
+use geometry::space::Point;
+use geometry::space::Rotation;
 use support::settings::parse_signed;
 
 /// Reason for objects that nobody sees themselves.
@@ -20,7 +29,7 @@ const MOST_WORDS: usize = 64;
 
 /// A part of a Reflex map.
 #[derive(Debug)]
-pub(super) enum Block {
+pub(crate) enum Block {
     /// A solid.
     Brush(Brush),
     /// An object.
@@ -31,31 +40,31 @@ pub(super) enum Block {
 
 /// A solid as the file has it.
 #[derive(Debug, Default)]
-pub(super) struct Brush {
+pub(crate) struct Brush {
     /// Whether the lines are about its faces already, not its corners.
     is_in_faces: bool,
     /// Its corners, with nothing for each line that is no corner.
-    pub(super) corners: Vec<Option<Point>>,
+    pub(crate) corners: Vec<Option<Point>>,
     /// What its faces stop, or nothing before the first one.
-    pub(super) surface: Option<Surface>,
+    pub(crate) surface: Option<Surface>,
 }
 
 /// An object as the file has it. Values that are missing are 0.
 #[derive(Debug)]
-pub(super) struct Entity {
+pub(crate) struct Entity {
     /// What it is.
-    pub(super) kind: String,
+    pub(crate) kind: String,
     /// Where it is.
-    pub(super) position: Point,
+    pub(crate) position: Point,
     /// How it is turned about the axis up, in degrees.
-    pub(super) yaw: f64,
+    pub(crate) yaw: f64,
     /// The teams that may use it.
     teams: Teams,
 }
 
 /// Reads the blocks of a map. Those that are not in `global` do not count, and unknown lines have no
 /// effect.
-pub(super) fn read(text: &str) -> Layout {
+pub(crate) fn read(text: &str) -> Layout {
     let mut is_global = false;
     let mut blocks: Vec<Block> = Vec::new();
     let mut words = Vec::new();
@@ -87,14 +96,14 @@ pub(super) fn read(text: &str) -> Layout {
 }
 
 /// Tells whether a line starts with a name, as the game does. A note may follow.
-pub(super) fn is_start(line: &str, name: &str) -> bool {
+pub(crate) fn is_start(line: &str, name: &str) -> bool {
     let start = line.trim_start().get(..name.len());
     start.is_some_and(|start| start.eq_ignore_ascii_case(name))
 }
 
 impl Block {
     /// Starts the block of a line. Any line but the name of a block hides the lines below it.
-    pub(super) fn new(line: &str) -> Self {
+    pub(crate) fn new(line: &str) -> Self {
         if is_start(line, "entity") {
             Self::Entity(Entity::new())
         } else if is_start(line, "brush") {
@@ -105,7 +114,7 @@ impl Block {
     }
 
     /// Reads a line of the block.
-    pub(super) fn read(&mut self, words: &[&str]) {
+    pub(crate) fn read(&mut self, words: &[&str]) {
         match self {
             Self::Brush(brush) => brush.read(words),
             Self::Entity(entity) => entity.read(words),
@@ -127,7 +136,7 @@ fn surface(words: &[&str]) -> Surface {
 }
 
 /// Reads a point, with the axes in the order of the model.
-pub(super) fn point(words: &[&str]) -> Option<Point> {
+pub(crate) fn point(words: &[&str]) -> Option<Point> {
     let [right, up, forward] = words else {
         return None;
     };
@@ -225,5 +234,3 @@ impl Entity {
     }
 }
 
-#[cfg(test)]
-mod tests;

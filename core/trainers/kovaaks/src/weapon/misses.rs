@@ -1,8 +1,8 @@
 //! Ends a run after some misses: a shot that misses explodes at the wall behind and kills the player,
 //! who has one life for each miss (docs/porting-followup.md, C-064).
 
-use super::bodies::vector;
-use super::sections::Pair;
+use crate::body::write::vector;
+use crate::file::sections::Pair;
 use contracts::model::Scenario;
 
 /// Speed of the shots of a weapon that hits at once otherwise.
@@ -17,21 +17,21 @@ const MORTAL: &str =
     "the run now ends when the player has no life left, whatever takes the last one";
 
 /// Reason for a player whom nothing hurts in the source.
-pub(super) const HURT: &str = "the player can be hurt, because a miss has to kill it";
+pub(crate) const HURT: &str = "the player can be hurt, because a miss has to kill it";
 
 /// Reason for a player who may miss more than once.
 const AGAIN: &str = "each miss before the last one puts the player back to a spawn point and also kills \
                      the bots around";
 
 /// Returns the lives of the player, or 0 if nothing limits them.
-pub(super) fn lives(model: &Scenario) -> f64 {
+pub(crate) fn lives(model: &Scenario) -> f64 {
     let limits = [model.player_lives.value, model.miss_limit.value];
     let limits = limits.into_iter().flatten();
     limits.min_by(f64::total_cmp).unwrap_or_default()
 }
 
 /// Says how a run ends after some misses, if it does.
-pub(super) fn reasons(model: &Scenario) -> Vec<&'static str> {
+pub(crate) fn reasons(model: &Scenario) -> Vec<&'static str> {
     let limit = model.miss_limit.value;
     let reasons = [
         (limit.is_some(), DEADLY),
@@ -46,7 +46,7 @@ pub(super) fn reasons(model: &Scenario) -> Vec<&'static str> {
 }
 
 /// Lets the shots of a weapon with these settings explode where they miss.
-pub(super) fn arm(pairs: &mut Vec<Pair>) {
+pub(crate) fn arm(pairs: &mut Vec<Pair>) {
     let is_projectile = pairs.iter().any(|(key, _)| *key == "MuzzleVelocityMin");
     if !is_projectile {
         let speed = vector([SPEED, 0.0, 0.0]);

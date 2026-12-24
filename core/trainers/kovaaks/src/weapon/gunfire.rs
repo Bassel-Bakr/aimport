@@ -1,10 +1,17 @@
 //! Reads how bots shoot at the player (docs/porting-followup.md, C-056).
 
-use super::kinds::{AIM, WEAPON};
-use super::profiles::Profiles;
+use crate::file::kinds::AIM;
+use crate::file::kinds::WEAPON;
+use crate::read::profiles::Profiles;
 use contracts::model::aiming::Aiming;
-use contracts::model::profiles::{Bot, Gun, Player, Range, Spread, Weapon};
-use contracts::model::{HitDamage, Sourced};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Gun;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Spread;
+use contracts::model::profiles::Weapon;
+use contracts::model::HitDamage;
+use contracts::model::Sourced;
 use support::settings::Settings;
 
 /// Reason for a bot whose shots hurt other bots.
@@ -27,7 +34,7 @@ const ERRORS: [&str; 3] = ["TrackError", "FlickError", "MaxError"];
 
 /// Whom a bot can shoot at.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Foes {
+pub(crate) struct Foes {
     /// Whether the player is one.
     pub player: bool,
     /// Whether other bots are.
@@ -35,14 +42,14 @@ pub(super) struct Foes {
 }
 
 /// Returns the first of some reasons that is about shots that are lost.
-pub(super) fn loss(losses: &[&'static str]) -> Option<&'static str> {
+pub(crate) fn loss(losses: &[&'static str]) -> Option<&'static str> {
     let mut losses = losses.iter().copied();
     losses.find(|caveat| LOST.contains(caveat))
 }
 
 /// Takes the shots away from a bot that flies until it dies. It has hit what it touches by then, and
 /// maybe the flight stands in for all of its shots.
-pub(super) fn disarm(bot: &mut Sourced<Bot>, all: bool) {
+pub(crate) fn disarm(bot: &mut Sourced<Bot>, all: bool) {
     bot.value.gun = bot.value.gun.take().filter(|_| !all);
     let is_done = |caveat| caveat == NEAR || all && LOST.contains(&caveat);
     bot.caveats.retain(|caveat| !is_done(*caveat));
@@ -50,7 +57,7 @@ pub(super) fn disarm(bot: &mut Sourced<Bot>, all: bool) {
 
 /// Adds to a bot what it shoots at the player, and why its other shots are lost. It gets neither if
 /// they change nothing. Points can also be lost for the damage that the player takes.
-pub(super) fn arm(
+pub(crate) fn arm(
     bot: &mut Sourced<Bot>,
     gun: Option<(Sourced<Gun>, f64)>,
     player: &Player,
@@ -87,7 +94,7 @@ fn matters(weapon: &Weapon, player: &Player, costs_points: bool) -> bool {
 /// Reads the first weapon that a bot with this character may shoot, and how far above the middle of
 /// its target it aims. Each weapon has its own way to aim, and a bot only shoots while it aims closer
 /// to its target than at the angle of that. One that does not aim never shoots.
-pub(super) fn read(
+pub(crate) fn read(
     profiles: &Profiles,
     bot: &Settings,
     body: &Settings,

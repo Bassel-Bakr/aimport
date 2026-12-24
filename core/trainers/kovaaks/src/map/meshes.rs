@@ -4,10 +4,14 @@
 //! The origin of a mesh is where the brush is placed. It may be in a corner, in
 //! the middle of the base or in the middle of the mesh.
 
+#[cfg(test)]
+mod tests;
+
 use std::f64::consts::TAU;
 
-use super::bends;
-use geometry::mesh::{Axis, Part};
+use crate::map::bends;
+use geometry::mesh::Axis;
+use geometry::mesh::Part;
 use geometry::solid::Shape;
 use geometry::space::Point;
 
@@ -43,7 +47,7 @@ const DOME_RINGS: [f64; 5] = [0.0, 0.18, 0.36, 0.54, 0.72];
 const DOME_INSIDE: f64 = 0.81;
 
 /// Tells whether the parts of a mesh are not quite the same as the mesh.
-pub(super) fn is_simplified(mesh: &str) -> bool {
+pub(crate) fn is_simplified(mesh: &str) -> bool {
     SIMPLIFIED.contains(&mesh)
 }
 
@@ -226,5 +230,3 @@ fn half_ball(eighths: u32) -> Part {
     Part::convex(&points.collect::<Vec<_>>())
 }
 
-#[cfg(test)]
-mod tests;

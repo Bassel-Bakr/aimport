@@ -1,7 +1,8 @@
 //! Tests for JSON maps.
 
 use super::*;
-use crate::recorded::{Table, compare_equal};
+use crate::recorded::Table;
+use crate::recorded::compare_equal;
 use contracts::model::map::Map;
 use physics::obstacles::Obstacles;
 

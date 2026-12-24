@@ -1,19 +1,39 @@
 //! Reads the JSON maps of KovaaKs (docs/kovaaks-sce-format.md, section 5).
 
-use std::collections::{BTreeMap, BTreeSet};
+#[cfg(test)]
+mod tests;
 
-use super::meshes::{LENGTH, is_simplified, parts};
-use super::value::Value;
-use super::{Layout, Path, Place, Teams, bodies, drawings, props};
-use contracts::model::map::{Area, Effect, Harm, Passage, Zone};
-use geometry::mesh::{Part, Placement};
-use geometry::solid::{Shape, Surface};
-use geometry::space::{Point, Rotation, bounds};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
+use crate::map::meshes::LENGTH;
+use crate::map::meshes::is_simplified;
+use crate::map::meshes::parts;
+use crate::file::value::Value;
+use crate::map::read::Layout;
+use crate::map::read::Path;
+use crate::map::read::Place;
+use crate::map::read::Teams;
+use crate::map::bodies;
+use crate::map::drawings;
+use crate::map::props;
+use contracts::model::map::Area;
+use contracts::model::map::Effect;
+use contracts::model::map::Harm;
+use contracts::model::map::Passage;
+use contracts::model::map::Zone;
+use geometry::mesh::Part;
+use geometry::mesh::Placement;
+use geometry::solid::Shape;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::Rotation;
+use geometry::space::bounds;
 use support::settings::parse_signed;
 
 /// Most corners of a convex body. Finding its sides takes too long if it has
 /// more, and real ones have at most eight.
-pub(super) const MOST_CORNERS: usize = 32;
+pub(crate) const MOST_CORNERS: usize = 32;
 
 /// Reason for meshes with more corners than a convex body may have and no triangles.
 const TOO_MANY: &str = "its shape has too many corners";
@@ -22,7 +42,7 @@ const TOO_MANY: &str = "its shape has too many corners";
 const UNUSABLE: &str = "it has no usable position, rotation or size";
 
 /// Reason for objects whose shape or effect is not known.
-pub(super) const UNKNOWN: &str = "AimPort does not know what this object looks like or does";
+pub(crate) const UNKNOWN: &str = "AimPort does not know what this object looks like or does";
 
 /// Reason for objects that only look good.
 const DECORATION: &str = "it is only for decoration";
@@ -31,7 +51,7 @@ const DECORATION: &str = "it is only for decoration";
 const MARKER: &str = "it is only a mark, because the game has no such object";
 
 /// Reason for what moves characters in a map of another kind.
-pub(super) const TRANSPORT: &str = "teleporters and jump pads are not converted yet";
+pub(crate) const TRANSPORT: &str = "teleporters and jump pads are not converted yet";
 
 /// Reason for what should move characters to a place that the map does not have.
 const NO_TARGET: &str = "it does nothing, because the map does not have its target";
@@ -40,10 +60,10 @@ const NO_TARGET: &str = "it does nothing, because the map does not have its targ
 pub(crate) const VOLUME: f64 = 200.0;
 
 /// Half of the length in centimetres of the cube of water in each direction.
-pub(super) const WATER: f64 = 100.0;
+pub(crate) const WATER: f64 = 100.0;
 
 /// Reads the objects of a map with this scale.
-pub(super) fn read(text: &str, scale: f64) -> Layout {
+pub(crate) fn read(text: &str, scale: f64) -> Layout {
     let mut layout = Layout::default();
     let Ok(map) = serde_json::from_str::<Value>(text) else {
         layout.add_caveat("the map cannot be read, so nothing of it is kept");
@@ -145,21 +165,21 @@ fn stops_something(object: &Value) -> bool {
 }
 
 /// Returns the value of a property, or null if there is none.
-pub(super) fn property<'a>(object: &'a Value, name: &str) -> &'a Value<'a> {
+pub(crate) fn property<'a>(object: &'a Value, name: &str) -> &'a Value<'a> {
     let mut properties = object["properties"].items().iter();
     let property = properties.find(|property| property["name"].as_str() == Some(name));
     property.map_or(&Value::Null, |property| &property["value"])
 }
 
 /// Reads three numbers such as `1.0, 2.0, 3.0`.
-pub(super) fn vector(text: &Value) -> Option<Point> {
+pub(crate) fn vector(text: &Value) -> Option<Point> {
     let mut numbers = text.as_str()?.split(',').map(parse_signed);
     let mut next = || numbers.next().flatten();
     Some(Point::new(next()?, next()?, next()?))
 }
 
 /// Reads where an object is. Its rotation has the roll first.
-pub(super) fn placement(object: &Value) -> Option<Placement> {
+pub(crate) fn placement(object: &Value) -> Option<Placement> {
     let angles = vector(&object["rotation"])?;
     let scale = vector(&object["scale"])?;
     let is_usable = scale.axes().iter().all(|length| *length >= 0.0);
@@ -432,5 +452,3 @@ fn path(object: &Value, common: &Common) -> Option<Path> {
     })
 }
 
-#[cfg(test)]
-mod tests;

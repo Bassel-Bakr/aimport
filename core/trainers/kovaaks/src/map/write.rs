@@ -1,16 +1,30 @@
 //! Writes the map of a scenario as a JSON object (docs/kovaaks-sce-format.md,
 //! section 5). The scale of the new map is 1, so one unit is 1 cm.
 
-use super::{paths, zones};
-use crate::map::json::VOLUME;
-use crate::map::meshes::{LENGTH, parts};
-use contracts::model::map::{Area, Map, Spawn, SpawnGroup};
+#[cfg(test)]
+mod tests;
+
+use crate::path::write as paths;
+use crate::zone::write as zones;
+use crate::file::json::VOLUME;
+use crate::map::meshes::LENGTH;
+use crate::map::meshes::parts;
+use contracts::model::map::Area;
+use contracts::model::map::Map;
+use contracts::model::map::Spawn;
+use contracts::model::map::SpawnGroup;
 use contracts::model::profiles::Character;
-use geometry::mesh::{Part, Placement};
-use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Point, Rotation, hull};
+use geometry::mesh::Part;
+use geometry::mesh::Placement;
+use geometry::solid::Shape;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::Rotation;
+use geometry::space::hull;
 use physics::obstacles::Obstacles;
-use serde_json::{Value, json};
+use serde_json::Value;
+use serde_json::json;
 
 /// Meshes that a solid may become, with the surface of each of their sides: the
 /// first letters of wall, ground, ceiling and ramp.
@@ -67,7 +81,7 @@ const SLOPE: f64 = 0.1;
 
 /// The body of a character, as far as a map must know it.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Frame {
+pub(crate) struct Frame {
     /// Half its height.
     pub half: f64,
     /// Its gravity, where 1 is normal.
@@ -85,7 +99,7 @@ impl Frame {
 }
 
 /// The bots of a new scenario, as far as a map must know them.
-pub(super) struct Body {
+pub(crate) struct Body {
     /// Name of the bot in the source.
     pub bot: String,
     /// Name of its character in the new file.
@@ -95,7 +109,7 @@ pub(super) struct Body {
 }
 
 /// A map that is ready to be written.
-pub(super) struct NewMap {
+pub(crate) struct NewMap {
     /// The JSON text.
     pub text: String,
     /// Says what is in it.
@@ -104,7 +118,7 @@ pub(super) struct NewMap {
 
 /// Writes a map for some bots. It gets what it lacks: a ground, and places for
 /// the player and for the bots.
-pub(super) fn write(
+pub(crate) fn write(
     map: &Map,
     player: Frame,
     bots: &[Body],
@@ -268,7 +282,7 @@ fn side_materials(surfaces: &str) -> Value {
 }
 
 /// Writes three numbers.
-pub(super) fn vector(point: Point) -> String {
+pub(crate) fn vector(point: Point) -> String {
     format!("{:.6}, {:.6}, {:.6}", point.x, point.y, point.z)
 }
 
@@ -459,5 +473,3 @@ fn bot_spawns(
     }
 }
 
-#[cfg(test)]
-mod tests;

@@ -4,16 +4,23 @@
 //! A key that older files lack has the value that most files give it. The tests
 //! over the installed files show that no key is missing here.
 
-use super::format::{Line, Section};
-use support::settings::{Group, Numbers, Settings};
-use support::tables::{self, Table};
+#[cfg(test)]
+mod tests;
+
+use crate::file::format::Line;
+use crate::file::format::Section;
+use support::settings::Group;
+use support::settings::Numbers;
+use support::settings::Settings;
+use support::tables::self as tables;
+use support::tables::Table;
 
 /// Reason for the settings that are not worth a reason for each profile.
-pub(super) const DETAILS: &str =
+pub(crate) const DETAILS: &str =
     "looks, sounds and some details of movement and weapons are not converted yet";
 
 /// Reason for the abilities of characters that are lost.
-pub(super) const ABILITIES: &str = "abilities are not converted yet";
+pub(crate) const ABILITIES: &str = "abilities are not converted yet";
 
 /// Settings that may be negative. All other numbers must not be.
 const SIGNED: [&str; 14] = [
@@ -34,7 +41,7 @@ const SIGNED: [&str; 14] = [
 ];
 
 /// A kind of profile sections.
-pub(super) struct Kind {
+pub(crate) struct Kind {
     /// Name of the sections, without the brackets.
     pub name: &'static str,
     /// Every known key. The last group often has looks, sounds and details of what other reasons
@@ -83,7 +90,7 @@ fn lowest(key: &str) -> f64 {
 }
 
 /// Returns the keys and values of a block.
-pub(super) fn pairs<'a>(lines: &'a [Line]) -> impl Iterator<Item = (&'a str, &'a str)> {
+pub(crate) fn pairs<'a>(lines: &'a [Line]) -> impl Iterator<Item = (&'a str, &'a str)> {
     lines.iter().filter_map(|line| match line {
         Line::Pair { key, value } => Some((key.as_ref(), value.as_ref())),
         Line::Other(_) => None,
@@ -98,60 +105,58 @@ fn is_numbered(key: &str) -> bool {
 }
 
 /// Bots.
-pub(super) static BOT: Table<Kind> =
-    Table::new(|| Kind::new("Bot Profile", include_str!("settings/bot.json")));
+pub(crate) static BOT: Table<Kind> =
+    Table::new(|| Kind::new("Bot Profile", include_str!("../settings/bot.json")));
 
 /// Bots that take turns in one slot.
-pub(super) static ROTATION: Table<Kind> = Table::new(|| {
+pub(crate) static ROTATION: Table<Kind> = Table::new(|| {
     Kind::new(
         "Bot Rotation Profile",
-        include_str!("settings/rotation.json"),
+        include_str!("../settings/rotation.json"),
     )
 });
 
 /// Bodies of the player and the bots.
-pub(super) static CHARACTER: Table<Kind> =
-    Table::new(|| Kind::new("Character Profile", include_str!("settings/character.json")));
+pub(crate) static CHARACTER: Table<Kind> =
+    Table::new(|| Kind::new("Character Profile", include_str!("../settings/character.json")));
 
 /// Melee abilities, of which only the pushes matter.
-pub(super) static MELEE: Table<Kind> =
-    Table::new(|| Kind::new("Melee Ability Profile", include_str!("settings/melee.json")));
+pub(crate) static MELEE: Table<Kind> =
+    Table::new(|| Kind::new("Melee Ability Profile", include_str!("../settings/melee.json")));
 
 /// Movement abilities, of which dashes, pushes up and those that take health are converted.
-pub(super) static DASH: Table<Kind> = Table::new(|| {
+pub(crate) static DASH: Table<Kind> = Table::new(|| {
     Kind::new(
         "Movement Ability Profile",
-        include_str!("settings/dash.json"),
+        include_str!("../settings/dash.json"),
     )
 });
 
 /// Abilities that change the speed of a bot for a time.
-pub(super) static SPRINT: Table<Kind> = Table::new(|| {
+pub(crate) static SPRINT: Table<Kind> = Table::new(|| {
     Kind::new(
         "Sprint Ability Profile",
-        include_str!("settings/sprint.json"),
+        include_str!("../settings/sprint.json"),
     )
 });
 
 /// Abilities that shoot a weapon, of which only those count with which a bot kills itself.
-pub(super) static GUN: Table<Kind> = Table::new(|| {
+pub(crate) static GUN: Table<Kind> = Table::new(|| {
     Kind::new(
         "Weapon Ability Profile",
-        include_str!("settings/weapon_ability.json"),
+        include_str!("../settings/weapon_ability.json"),
     )
 });
 
 /// The ways in which bots aim. They only count for whether a bot shoots.
-pub(super) static AIM: Table<Kind> =
-    Table::new(|| Kind::new("Aim Profile", include_str!("settings/aim.json")));
+pub(crate) static AIM: Table<Kind> =
+    Table::new(|| Kind::new("Aim Profile", include_str!("../settings/aim.json")));
 
 /// Movement of bots.
-pub(super) static DODGE: Table<Kind> =
-    Table::new(|| Kind::new("Dodge Profile", include_str!("settings/dodge.json")));
+pub(crate) static DODGE: Table<Kind> =
+    Table::new(|| Kind::new("Dodge Profile", include_str!("../settings/dodge.json")));
 
 /// Weapons.
-pub(super) static WEAPON: Table<Kind> =
-    Table::new(|| Kind::new("Weapon Profile", include_str!("settings/weapon.json")));
+pub(crate) static WEAPON: Table<Kind> =
+    Table::new(|| Kind::new("Weapon Profile", include_str!("../settings/weapon.json")));
 
-#[cfg(test)]
-mod tests;

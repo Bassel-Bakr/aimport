@@ -5,9 +5,15 @@
 //! cannot move. A bot that dies at the sight of the player gets a life time, and one that goes back to
 //! its spawn point for less than a frame shows nothing of it (docs/porting-followup.md, C-054).
 
-use super::fuses::Fuse;
-use contracts::model::profiles::{Change, Character, Pattern};
-use contracts::model::{Scenario, Sourced};
+#[cfg(test)]
+mod tests;
+
+use crate::weapon::fuses::Fuse;
+use contracts::model::profiles::Change;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Pattern;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
 use support::settings::Settings;
 
 /// Reason for a bot that follows the strafes of the player.
@@ -22,7 +28,7 @@ const FRAME: f64 = 1.0 / 60.0;
 
 /// Reads after which time a bot kills itself because it sees the player, if it does that with one of its
 /// movement profiles. It counts as seen at once.
-pub(super) fn fuse(profiles: &[Settings], character: &Character) -> Option<Sourced<Fuse>> {
+pub(crate) fn fuse(profiles: &[Settings], character: &Character) -> Option<Sourced<Fuse>> {
     let keys = ["LOSReactKillBotTimerMin", "LOSReactKillBotTimerMax"];
     let kills = profiles.iter().filter(|it| it.flag("LOSReactKillBot"));
     let lives: Vec<_> = kills.map(|it| it.range(keys[0], keys[1]).mean()).collect();
@@ -38,7 +44,7 @@ pub(super) fn fuse(profiles: &[Settings], character: &Character) -> Option<Sourc
 
 /// Forgets the reason for a movement profile with which a bot goes back to its spawn point for less than
 /// a frame.
-pub(super) fn forget_short_ways(profile: &mut Sourced<Settings>) {
+pub(crate) fn forget_short_ways(profile: &mut Sourced<Settings>) {
     if profile.value.signed("LOSReactDurationMax") < FRAME {
         profile.caveats.retain(|caveat| *caveat != RETURNS);
     }
@@ -61,7 +67,7 @@ fn keep_followers(patterns: &mut [Sourced<Pattern>]) {
 
 /// Settles what hits do to bots that follow the strafes of the player. Forgets the reasons for that if
 /// there are no strafes, or if the bot has no speed for its own.
-pub(super) fn settle_followers(scenario: &mut Scenario) {
+pub(crate) fn settle_followers(scenario: &mut Scenario) {
     let player = scenario.player.as_ref();
     let is_still = player.is_some_and(|it| it.value.character.movement.speed == 0.0);
     let kinds = scenario.bots.value.kinds.iter_mut();
@@ -77,5 +83,3 @@ pub(super) fn settle_followers(scenario: &mut Scenario) {
     }
 }
 
-#[cfg(test)]
-mod tests;

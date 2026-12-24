@@ -1,45 +1,112 @@
 //! Reads the player, the bots and the weapons from the profile sections of a
 //! KovaaKs scenario (docs/kovaaks-sce-format.md, sections 3.4 and 4.2 to 4.6).
 
+/// Tests with the recorded tables.
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeSet;
 
-use super::flights::{Journey, Means};
-use super::format::{Line, Section};
-use super::fuses::AT_ONCE;
-use super::kinds::{
-    ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, SPRINT, WEAPON,
-};
-use super::map::{distance_to_body, has_enemies, is_mate};
-use super::read::split_extension;
-use super::rise::Rise;
-use super::{
-    HEALTH_STEP, OUT_OF_REACH, STEEPEST_SLOPE, aiming, backfire, boosts, cooldowns, crouching,
-    dashes, drifts, flights, fuses, groups, gunfire, reactions, rules, sprints,
-};
-use contracts::model::profiles::{
-    AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
-    Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
-    Player, Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Start, Swing,
-    WallTurn, Weapon,
-};
-use contracts::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
+use crate::flight::read::Journey;
+use crate::flight::read::Means;
+use crate::file::format::Line;
+use crate::file::format::Section;
+use crate::weapon::fuses::AT_ONCE;
+use crate::file::kinds::ABILITIES;
+use crate::file::kinds::BOT;
+use crate::file::kinds::CHARACTER;
+use crate::file::kinds::DASH;
+use crate::file::kinds::DETAILS;
+use crate::file::kinds::DODGE;
+use crate::file::kinds::GUN;
+use crate::file::kinds::Kind;
+use crate::file::kinds::MELEE;
+use crate::file::kinds::ROTATION;
+use crate::file::kinds::SPRINT;
+use crate::file::kinds::WEAPON;
+use crate::map::read::distance_to_body;
+use crate::map::read::has_enemies;
+use crate::map::read::is_mate;
+use crate::read::split_extension;
+use crate::common::rise::Rise;
+use crate::HEALTH_STEP;
+use crate::OUT_OF_REACH;
+use crate::STEEPEST_SLOPE;
+use crate::weapon::aiming;
+use crate::weapon::backfire;
+use crate::flight::boosts;
+use crate::dash::cooldowns;
+use crate::crouch::read as crouching;
+use crate::dash::read as dashes;
+use crate::flight::drifts;
+use crate::flight::read as flights;
+use crate::weapon::fuses;
+use crate::spawn::read as groups;
+use crate::weapon::gunfire;
+use crate::reaction::read as reactions;
+use crate::score::read as rules;
+use crate::dash::sprints;
+use contracts::model::profiles::AirJumps;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Change;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::ClearView;
+use contracts::model::profiles::Directions;
+use contracts::model::profiles::FARTHEST;
+use contracts::model::profiles::Falloff;
+use contracts::model::profiles::First;
+use contracts::model::profiles::Flight;
+use contracts::model::profiles::Half;
+use contracts::model::profiles::Head;
+use contracts::model::profiles::Heading;
+use contracts::model::profiles::Held;
+use contracts::model::profiles::Hitbox;
+use contracts::model::profiles::Jetpack;
+use contracts::model::profiles::Jumps;
+use contracts::model::profiles::Knockback;
+use contracts::model::profiles::Magazine;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Projectile;
+use contracts::model::profiles::Push;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Reaction;
+use contracts::model::profiles::Recoil;
+use contracts::model::profiles::Shape;
+use contracts::model::profiles::Slowdown;
+use contracts::model::profiles::Spread;
+use contracts::model::profiles::Start;
+use contracts::model::profiles::Swing;
+use contracts::model::profiles::WallTurn;
+use contracts::model::profiles::Weapon;
+use contracts::model::BotKind;
+use contracts::model::Bots;
+use contracts::model::HitDamage;
+use contracts::model::Order;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
 use contracts::report::Report;
 use geometry::space::Point;
-use support::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
+use support::settings::MissingKey;
+use support::settings::Settings;
+use support::settings::parse_number;
+use support::settings::parse_signed;
+use support::settings::shorten;
 
 /// Delay in seconds that nobody notices.
 const FRAME: f64 = 0.02;
 
 /// Shortest time in seconds between two tries of a bot to use an ability, because it only
 /// tries once in a frame.
-pub(super) const SHORTEST_TRY: f64 = 0.01;
+pub(crate) const SHORTEST_TRY: f64 = 0.01;
 
 /// Time in seconds of one frame in the game. Players decide about it, and many who train to aim have
 /// a screen for 240 frames in a second.
 const PLAYED_FRAME: f64 = 1.0 / 240.0;
 
 /// Share of the time between two tries that only comes from rounded numbers.
-pub(super) const ROUNDING: f64 = 1e-6;
+pub(crate) const ROUNDING: f64 = 1e-6;
 
 /// Seconds of fuel that last for a whole run.
 const ENDLESS: f64 = 100.0;
@@ -92,7 +159,7 @@ const NO_REACH: f64 = 1.0;
 
 /// Forgets for each bot that it hurts itself before it dies, if the player kills it with any hit anyway
 /// and the points for its damage, if there are any, do not depend on the health that is left.
-pub(super) fn forget_steps(scenario: &mut Scenario) {
+pub(crate) fn forget_steps(scenario: &mut Scenario) {
     let player = scenario.player.iter();
     let weapons = player.flat_map(|player| &player.value.weapons);
     let damages = weapons.map(|weapon| match &weapon.value {
@@ -137,7 +204,7 @@ fn fly(bot: Sourced<Bot>, flight: Sourced<Journey>) -> Sourced<Bot> {
 }
 
 /// Returns the items of a list that are not empty.
-pub(super) fn split_names(list: &str) -> Vec<&str> {
+pub(crate) fn split_names(list: &str) -> Vec<&str> {
     list.split(';').filter(|name| !name.is_empty()).collect()
 }
 
@@ -159,7 +226,7 @@ fn weighted<'a>(profile: &'a Settings, names: &str, weights: &str) -> Vec<(&'a s
 
 /// Reads a vector such as `X=3000.000 Y=0.000 Z=0.000`. Numbers that are missing
 /// or not usable are 0.
-pub(super) fn vector(text: &str) -> Point {
+pub(crate) fn vector(text: &str) -> Point {
     let axes = text.split_whitespace();
     let axes = axes.map(|axis| parse_signed(axis.split_once('=')?.1));
     let mut axes = axes.map(Option::unwrap_or_default);
@@ -186,7 +253,7 @@ fn show(kind: &str, section: &Section) -> String {
 }
 
 /// The profile sections of a scenario.
-pub(super) struct Profiles<'a> {
+pub(crate) struct Profiles<'a> {
     /// All sections in their order.
     sections: &'a [Section<'a>],
 }
@@ -209,7 +276,7 @@ impl<'a> Profiles<'a> {
     /// Reads a profile, with everything that the model cannot have as caveats.
     /// If it is missing, the settings with its name are the sources, and
     /// everything is at its default.
-    pub(super) fn find(
+    pub(crate) fn find(
         &self,
         kind: &'static Kind,
         name: &str,
@@ -351,7 +418,7 @@ impl<'a> Profiles<'a> {
     }
 
     /// Reads a weapon of a character with these settings.
-    pub(super) fn weapon(
+    pub(crate) fn weapon(
         &self,
         name: &str,
         named_by: &[String],
@@ -1101,7 +1168,7 @@ fn hitbox(profile: &Settings) -> Hitbox {
 /// Reads how a character moves. One that cannot jump off the ground has no jumps in the air
 /// either, and a flying one has all of its acceleration whatever its control in the air is
 /// (docs/porting-followup.md, C-002).
-pub(super) fn movement(profile: &Settings) -> Movement {
+pub(crate) fn movement(profile: &Settings) -> Movement {
     let flies = profile.flag("IsFlyer");
     let number = |key| profile.number(key).unwrap_or_default();
     let old_jump = profile.number("JumpVelocity");
@@ -1207,7 +1274,7 @@ fn push_interval(ability: &Settings, bot: &Settings) -> f64 {
 
 /// Returns which try is the first one after a time that started at a try, with this time between two
 /// tries. One at the end of the time comes too early.
-pub(super) fn tries_after(time: f64, step: f64) -> f64 {
+pub(crate) fn tries_after(time: f64, step: f64) -> f64 {
     (time / step + ROUNDING).floor() + 1.0
 }
 
@@ -1360,7 +1427,7 @@ fn jumps(profile: &Settings) -> Option<Jumps> {
 }
 
 /// Reads the times of a bot that holds its keys for jumping and crouching in turns.
-pub(super) fn turns(profile: &Settings) -> Option<Swing> {
+pub(crate) fn turns(profile: &Settings) -> Option<Swing> {
     let time = profile.range("ToggleUpDownMinTime", "ToggleUpDownMaxTime");
     profile.flag("AlterateJumpCrouchInput").then(|| Swing {
         there: time,
@@ -1640,6 +1707,3 @@ impl Growth {
     }
 }
 
-/// Tests with the recorded tables.
-#[cfg(test)]
-mod tests;

@@ -2,9 +2,21 @@
 //! character. An ability without a duration sets the speed up once, and the bot falls as after a
 //! jump. It may also add to the level speed. The bot tries it like a dash (see [`super::dashes`]).
 
-use super::dashes::{NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause, step, wait};
+use crate::dash::read::NO_LIMITS;
+use crate::dash::read::heading;
+use crate::dash::read::hurts;
+use crate::dash::read::is_along;
+use crate::dash::read::is_limited;
+use crate::dash::read::is_used;
+use crate::dash::read::pause;
+use crate::dash::read::step;
+use crate::dash::read::wait;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Along, Boost, Bot, Heading, Range};
+use contracts::model::profiles::Along;
+use contracts::model::profiles::Boost;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Heading;
+use contracts::model::profiles::Range;
 use support::settings::Settings;
 
 /// Reason for the one push that is kept of several.
@@ -38,14 +50,14 @@ fn leads_along(ability: &Settings) -> bool {
 
 /// Tells whether a bot needs the directions of its movement profiles for one of these abilities, even
 /// if it has no speed of its own.
-pub(super) fn needs_keys(abilities: &[Sourced<Settings>], bot: &Settings) -> bool {
+pub(crate) fn needs_keys(abilities: &[Sourced<Settings>], bot: &Settings) -> bool {
     let mut abilities = abilities.iter().map(|ability| &ability.value);
     abilities.any(|ability| leads_along(ability) && is_boost(ability, bot))
 }
 
 /// Reads the push up of a bot with these settings, if it is ever on the ground. The bot may always
 /// move to the same side.
-pub(super) fn read(
+pub(crate) fn read(
     abilities: &[Sourced<Settings>],
     settings: &Settings,
     bot: &Bot,

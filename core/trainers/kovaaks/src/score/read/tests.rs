@@ -1,14 +1,14 @@
 //! Tests for rules.
 
-use super::RULES;
-use crate::kinds::CHARACTER;
+use crate::score::read::RULES;
+use crate::file::kinds::CHARACTER;
 use contracts::model::profiles::Movement;
 
 /// Returns how a character with these settings moves, and whether its rules have a reason.
 fn read(settings: &[(&'static str, &'static str)]) -> (Movement, bool) {
     let settings = CHARACTER.settings(settings.iter().copied());
     let has_reason = settings.losses().contains(&RULES);
-    (crate::profiles::movement(&settings), has_reason)
+    (crate::read::profiles::movement(&settings), has_reason)
 }
 
 /// Settings of a body in TRACKHEAD VALORANT REGEN.

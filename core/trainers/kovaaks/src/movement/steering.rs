@@ -6,6 +6,9 @@
 //! right, left or back, by the angle of its waypoint from where it faces, and the key adds its
 //! acceleration to its speed.
 
+#[cfg(test)]
+mod tests;
+
 use std::f64::consts::PI;
 
 use geometry::space::Point;
@@ -32,11 +35,11 @@ const SIDEWAYS: f64 = 135.0;
 const ROUNDS_OF_TIME: f64 = 4.0;
 
 /// Share of its highest speed from which the slowest speed of a bot counts.
-pub(super) const FULL: f64 = 0.9;
+pub(crate) const FULL: f64 = 0.9;
 
 /// How a bot moves along a path.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Steering {
+pub(crate) struct Steering {
     /// Highest speed in centimetres a second.
     pub speed: f64,
     /// Acceleration in centimetres a second squared.
@@ -55,7 +58,7 @@ pub(super) struct Steering {
 
 /// Where a bot faces while it follows a path.
 #[derive(Debug, Clone, Copy)]
-pub(super) enum Facing {
+pub(crate) enum Facing {
     /// At its waypoint, turning at most this many degrees a second.
     Waypoint(f64),
     /// At the player, who stands at this point.
@@ -64,7 +67,7 @@ pub(super) enum Facing {
 
 /// A round that a bot went along a path.
 #[derive(Debug, Clone)]
-pub(super) struct Round {
+pub(crate) struct Round {
     /// Places of the middle of its body, one each 1/60 s.
     pub points: Vec<Point>,
     /// Its lowest speed once it first had nine tenths of its highest speed, or its highest speed if it
@@ -259,7 +262,7 @@ impl Lap {
 }
 
 /// Returns the length of a way along points that comes back to the first one.
-pub(super) fn round_length(points: &[Point]) -> f64 {
+pub(crate) fn round_length(points: &[Point]) -> f64 {
     let ends = points.iter().zip(points.iter().cycle().skip(1));
     ends.map(|(one, other)| (*other - *one).length()).sum()
 }
@@ -298,5 +301,3 @@ fn pitch(way: Point) -> f64 {
     way.z.atan2(level(way).length()).to_degrees()
 }
 
-#[cfg(test)]
-mod tests;

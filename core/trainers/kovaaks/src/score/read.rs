@@ -6,6 +6,9 @@
 //! that stays the same until then, so the character gets those with which it falls behind by the same
 //! way (docs/porting-followup.md, C-055).
 
+#[cfg(test)]
+mod tests;
+
 use contracts::model::Sourced;
 use contracts::model::profiles::Movement;
 use support::settings::Settings;
@@ -74,7 +77,7 @@ impl Ground {
 }
 
 /// Changes the speed and the acceleration of a character that walks to those that it really has.
-pub(super) fn apply(profile: &Settings, movement: Movement) -> Movement {
+pub(crate) fn apply(profile: &Settings, movement: Movement) -> Movement {
     let ground = Ground::read(profile);
     let Some(end) = ground
         .end(movement.speed)
@@ -99,12 +102,10 @@ pub(super) fn apply(profile: &Settings, movement: Movement) -> Movement {
 }
 
 /// Forgets the reason for the movement rules of a character with which they change nothing.
-pub(super) fn forget_unused(body: &mut Sourced<Settings>) {
+pub(crate) fn forget_unused(body: &mut Sourced<Settings>) {
     let highest = body.value.number("MaxSpeed").unwrap_or_default();
     if Ground::read(&body.value).end(highest).is_none() {
         body.caveats.retain(|caveat| *caveat != RULES);
     }
 }
 
-#[cfg(test)]
-mod tests;

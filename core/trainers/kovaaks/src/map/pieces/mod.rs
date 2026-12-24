@@ -1,19 +1,24 @@
 //! The text of a map in pieces, so that one object can change while everything else stays as it is
 //! (docs/builder.md).
 
+pub(crate) mod objects;
+pub(crate) mod reflex;
+#[cfg(test)]
+mod tests;
+
 use std::ops::Range;
 
-use super::Teams;
-use super::value::Value;
-use crate::format::Map;
-use contracts::draft::{Item, Kind};
+use crate::map::read::Teams;
+use crate::file::value::Value;
+use crate::file::format::Map;
+use contracts::draft::Item;
+use contracts::draft::Kind;
 use geometry::mesh::Placement;
 use serde::Deserialize;
 use serde_json::value::RawValue;
-use support::draft::{Body, fresh};
+use support::draft::Body;
+use support::draft::fresh;
 
-mod objects;
-mod reflex;
 
 /// Reason for items that the map does not have.
 const NOTHING: &str = "the map has no such item";
@@ -109,17 +114,17 @@ impl Form {
         match self {
             Self::Json { origin } => {
                 let object: Value = serde_json::from_str(text).ok()?;
-                objects::read(&object, origin, scale)
+                crate::map::pieces::objects::read(&object, origin, scale)
             }
-            Self::Reflex => reflex::read(text),
+            Self::Reflex => crate::map::pieces::reflex::read(text),
         }
     }
 
     /// Returns the text of an object that is somewhere else.
     fn put(self, text: &str, body: &Body, place: &Placement) -> Option<String> {
         match self {
-            Self::Json { .. } => objects::put(text, body, place),
-            Self::Reflex => reflex::put(text, place),
+            Self::Json { .. } => crate::map::pieces::objects::put(text, body, place),
+            Self::Reflex => crate::map::pieces::reflex::put(text, place),
         }
     }
 }
@@ -131,7 +136,7 @@ impl<'a> Pieces<'a> {
             Map::Json(text) => Self::read_json(text, scale),
             Map::Reflex(text) => Self {
                 start: "",
-                all: reflex::split(text),
+                all: crate::map::pieces::reflex::split(text),
                 end: "",
                 is_open: true,
                 form: Form::Reflex,
@@ -169,7 +174,7 @@ impl<'a> Pieces<'a> {
             end: &text[end..],
             is_open,
             form: Form::Json {
-                origin: objects::origin(&outline.version),
+                origin: crate::map::pieces::objects::origin(&outline.version),
             },
             scale,
         }
@@ -222,8 +227,8 @@ impl<'a> Pieces<'a> {
     /// Puts the text of an object behind all others, and returns its position.
     fn push(&mut self, text: String) -> usize {
         let (place, gap) = match self.form {
-            Form::Json { .. } => (self.all.len(), objects::GAP),
-            Form::Reflex => (reflex::end(self.all.iter().map(|it| it.text.as_str())), ""),
+            Form::Json { .. } => (self.all.len(), crate::map::pieces::objects::GAP),
+            Form::Reflex => (crate::map::pieces::reflex::end(self.all.iter().map(|it| it.text.as_str())), ""),
         };
         let gap = gap.to_owned();
         self.all.insert(place, Piece { gap, text });
@@ -249,8 +254,8 @@ impl<'a> Pieces<'a> {
             *team = if *team == 0 { usual } else { *team };
         }
         let text = match self.form {
-            Form::Json { .. } => objects::new(kind, teams),
-            Form::Reflex => reflex::new(kind, teams),
+            Form::Json { .. } => crate::map::pieces::objects::new(kind, teams),
+            Form::Reflex => crate::map::pieces::reflex::new(kind, teams),
         };
         let text = text.filter(|_| self.is_open);
         let index = self.push(text.ok_or("nothing like this can be added")?);
@@ -275,5 +280,3 @@ impl<'a> Pieces<'a> {
     }
 }
 
-#[cfg(test)]
-mod tests;

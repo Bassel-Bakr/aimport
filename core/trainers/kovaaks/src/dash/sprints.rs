@@ -6,9 +6,14 @@
 //! acceleration limits how much faster or slower it gets. The model has no sprints, so the bot gets
 //! the mean speed in each direction for good (docs/porting-followup.md, C-047).
 
-use super::dashes::{NO_LIMITS, hurts, is_limited, is_used, pause};
+use crate::dash::read::NO_LIMITS;
+use crate::dash::read::hurts;
+use crate::dash::read::is_limited;
+use crate::dash::read::is_used;
+use crate::dash::read::pause;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Character, Movement};
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Movement;
 use support::settings::Settings;
 
 /// Reason for sprints that become a steady speed.
@@ -34,7 +39,7 @@ struct Gains {
 
 /// Changes the speed of a bot with this character by its sprints, and returns where that comes from.
 /// There is nothing if it has none.
-pub(super) fn apply(
+pub(crate) fn apply(
     abilities: &[Sourced<Settings>],
     bot: &Settings,
     character: &mut Character,

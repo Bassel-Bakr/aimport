@@ -1,11 +1,28 @@
 //! Changes a copy of a scenario in its text (docs/builder.md).
 
-use super::format::{Document, Line, Map, Section};
-use super::map::pieces::Pieces;
+#[cfg(test)]
+mod tests;
+
+use crate::file::format::Document;
+use crate::file::format::Line;
+use crate::file::format::Map;
+use crate::file::format::Section;
+use crate::map::pieces::Pieces;
 use contracts::NewScenario;
-use contracts::draft::{Change, Draft, Field, Group, Order, Sheet};
-use support::draft::{Usual, check, choice, setting, sort, usual};
-use support::settings::{Key, parse_signed};
+use contracts::draft::Change;
+use contracts::draft::Draft;
+use contracts::draft::Field;
+use contracts::draft::Group;
+use contracts::draft::Order;
+use contracts::draft::Sheet;
+use support::draft::Usual;
+use support::draft::check;
+use support::draft::choice;
+use support::draft::setting;
+use support::draft::sort;
+use support::draft::usual;
+use support::settings::Key;
+use support::settings::parse_signed;
 
 /// Names the settings of the scenario itself in a change.
 const TOP: &str = "top";
@@ -104,7 +121,7 @@ const MOVEMENT: &[Usual] = &[
 ];
 
 /// Changes a scenario.
-pub(super) fn edit(document: &mut Document, order: Order) -> Result<Draft, String> {
+pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, String> {
     let Document { top, sections, map } = document;
     let mut pieces = Pieces::read(map, scale(top));
     for change in order.changes {
@@ -326,5 +343,3 @@ fn fields(lines: &[Line], usual: &[Usual]) -> Vec<Field> {
     fields
 }
 
-#[cfg(test)]
-mod tests;

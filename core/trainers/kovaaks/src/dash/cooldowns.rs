@@ -5,7 +5,11 @@
 //! weights become the shares of them. Profiles that always follow each other in the same way become a
 //! fixed order (docs/porting-followup.md, C-055).
 
-use contracts::model::profiles::{Bot, Range};
+#[cfg(test)]
+mod tests;
+
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Range;
 use physics::heights::dice::Dice;
 use support::settings::Settings;
 
@@ -31,7 +35,7 @@ struct Entry {
 
 /// Changes how often a bot takes its movement profiles by their cooldowns, or their order. The settings
 /// of these profiles are in the order of the patterns.
-pub(super) fn apply(bot: &mut Bot, profile: &Settings, dodges: &[Settings]) {
+pub(crate) fn apply(bot: &mut Bot, profile: &Settings, dodges: &[Settings]) {
     if bot.patterns_in_order && bot.patterns.len() > 1 {
         return;
     }
@@ -127,5 +131,3 @@ fn order(changes: &[usize], count: usize) -> Option<Vec<usize>> {
     (has_all && pairs.all(|(change, next)| change == next)).then_some(round)
 }
 
-#[cfg(test)]
-mod tests;

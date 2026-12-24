@@ -1,6 +1,8 @@
 //! Tests for cooldowns.
 
-use super::{Entry, order, play};
+use crate::dash::cooldowns::Entry;
+use crate::dash::cooldowns::order;
+use crate::dash::cooldowns::play;
 use contracts::model::profiles::Range;
 
 /// Builds a movement profile that lasts from one time to another.

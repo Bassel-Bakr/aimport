@@ -1,12 +1,21 @@
 //! Writes the weapons (docs/kovaaks-sce-format.md, section 4.6).
 
-use super::bodies::vector;
-use super::sections::{Pair, Sections, show};
-use super::templates::WEAPON;
-use super::{format_number, misses};
+use crate::body::write::vector;
+use crate::file::sections::Pair;
+use crate::file::sections::Sections;
+use crate::file::sections::show;
+use crate::file::templates::WEAPON;
+use crate::write::format_number;
+use crate::weapon::misses;
 use crate::OUT_OF_REACH;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Falloff;
+use contracts::model::profiles::Knockback;
+use contracts::model::profiles::Magazine;
+use contracts::model::profiles::Projectile;
+use contracts::model::profiles::Slowdown;
+use contracts::model::profiles::Weapon;
 use contracts::report::Report;
 
 /// Shortest time in seconds between two shots that is written.
@@ -35,13 +44,13 @@ const NO_JUMPS: &str =
 const NO_REFILL: &str = "only a hit that kills puts bullets back in KovaaKs";
 
 /// Tells whether a weapon only does damage to heads.
-pub(super) fn hits_only_heads(weapon: &Weapon) -> bool {
+pub(crate) fn hits_only_heads(weapon: &Weapon) -> bool {
     weapon.damage.body == 0.0 && weapon.damage.head > 0.0
 }
 
 /// Writes the weapons of the player for some bots and returns their names. They can hit heads
 /// if that matters, also because bots only take headshots. A shot that misses can kill the player.
-pub(super) fn write(
+pub(crate) fn write(
     weapons: &[Sourced<Weapon>],
     bots: &[Bot],
     only_headshots: bool,

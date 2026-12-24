@@ -1,17 +1,19 @@
 //! Reads what a miss costs a player whose shots explode at walls (docs/porting-followup.md, C-057).
 
-use super::kinds::WEAPON;
-use super::profiles::Profiles;
-use contracts::model::profiles::{Bot, Character};
-use contracts::model::{Scenario, Sourced};
+use crate::file::kinds::WEAPON;
+use crate::read::profiles::Profiles;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Character;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
 use support::settings::Settings;
 
 /// Reason for a weapon whose explosions at walls would hurt bots.
-pub(super) const WALL: &str =
+pub(crate) const WALL: &str =
     "a shot that misses does not explode at a wall, where it would hit bots nearby";
 
 /// Reason for a weapon whose explosions would hurt the player.
-pub(super) const PLAYER: &str = "explosions do not hurt the player who shot";
+pub(crate) const PLAYER: &str = "explosions do not hurt the player who shot";
 
 /// Reason for a miss that counts instead of an explosion near the player.
 const ANY_MISS: &str = "every miss counts like an explosion that reaches the player, also one that \
@@ -50,7 +52,7 @@ impl Explosion {
 
 /// Lets misses end the run or cost points as their explosions do, if the player cannot walk and the
 /// bots are mostly so near that a wall behind them is within reach.
-pub(super) fn apply(profiles: &Profiles, scenario: &mut Scenario) {
+pub(crate) fn apply(profiles: &Profiles, scenario: &mut Scenario) {
     let Some(player) = &scenario.player else {
         return;
     };

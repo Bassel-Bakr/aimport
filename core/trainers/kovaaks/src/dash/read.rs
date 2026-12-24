@@ -6,10 +6,16 @@
 //! which comes back later. All these times start in the moment of a try, so another try at their end
 //! comes too early. A bot that never tries a dash may still make it when a hit hurts it.
 
-use super::drifts::is_drift;
-use super::profiles::{ROUNDING, SHORTEST_TRY, tries_after};
+use crate::flight::drifts::is_drift;
+use crate::read::profiles::ROUNDING;
+use crate::read::profiles::SHORTEST_TRY;
+use crate::read::profiles::tries_after;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Dash, FARTHEST, Heading, Range};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Dash;
+use contracts::model::profiles::FARTHEST;
+use contracts::model::profiles::Heading;
+use contracts::model::profiles::Range;
 use support::settings::Settings;
 
 /// Reason for the one dash that is kept of several.
@@ -22,7 +28,7 @@ const BEHIND: f64 = 180.0;
 const UNHURT: f64 = 100.0;
 
 /// Reason for the limits of an ability.
-pub(super) const NO_LIMITS: &str =
+pub(crate) const NO_LIMITS: &str =
     "its limits for the distance, the angle and the health do not count";
 
 /// Reason for a bot that dashes some time after a hit.
@@ -43,7 +49,7 @@ fn way(ability: &Settings) -> f64 {
 }
 
 /// Tells whether an ability follows the keys of the bot and not its view.
-pub(super) fn is_along(ability: &Settings) -> bool {
+pub(crate) fn is_along(ability: &Settings) -> bool {
     ability.flag("MainVelocitySetToMovementKeys")
 }
 
@@ -66,24 +72,24 @@ fn is_hit_dash(ability: &Settings, bot: &Settings) -> bool {
 }
 
 /// Tells whether an ability is a dash that a bot with these settings makes, by itself or at hits.
-pub(super) fn is_any_dash(ability: &Settings, bot: &Settings) -> bool {
+pub(crate) fn is_any_dash(ability: &Settings, bot: &Settings) -> bool {
     is_dash(ability, bot) || is_hit_dash(ability, bot)
 }
 
 /// Tells whether a bot can ever use an ability: hits make it, or it is in a state where it can.
-pub(super) fn can_work(ability: &Settings, bot: &Bot) -> bool {
+pub(crate) fn can_work(ability: &Settings, bot: &Bot) -> bool {
     let works = |(key, is_there): (&str, bool)| is_there && ability.flag(key);
     hurts(ability) || states(bot).into_iter().any(works)
 }
 
 /// Tells whether a bot ever wants to use an ability without being hurt.
-pub(super) fn is_used(ability: &Settings, bot: &Settings) -> bool {
+pub(crate) fn is_used(ability: &Settings, bot: &Settings) -> bool {
     let places = ["AIUseInCombat", "AIUseOutOfCombat"];
     bot.signed("UseAbilityFrequency") > 0.0 && places.iter().any(|key| ability.flag(key))
 }
 
 /// Tells whether an ability only works at some distances, at some angles or with some health.
-pub(super) fn is_limited(ability: &Settings) -> bool {
+pub(crate) fn is_limited(ability: &Settings) -> bool {
     let number = |key| ability.number(key).unwrap_or_default();
     let lowest = ["AIMinTargDist", "AIMinSelfHealth", "AIMinTargHealth"];
     let health = ["AIMaxSelfHealth", "AIMaxTargHealth"];
@@ -94,13 +100,13 @@ pub(super) fn is_limited(ability: &Settings) -> bool {
 }
 
 /// Tells whether hits make a bot use an ability.
-pub(super) fn hurts(ability: &Settings) -> bool {
+pub(crate) fn hurts(ability: &Settings) -> bool {
     let ignored = ability.number("AIDamageReactionIgnoreChance");
     ability.flag("AIDamageReaction") && ignored.unwrap_or_default() < 1.0
 }
 
 /// Returns where an ability leads, if the bot moves along its keys or does not.
-pub(super) fn heading(ability: &Settings, has_keys: bool) -> Heading {
+pub(crate) fn heading(ability: &Settings, has_keys: bool) -> Heading {
     if is_along(ability) && has_keys {
         Heading::Moving
     } else if ability.signed("MainVelocity") < 0.0 {
@@ -112,7 +118,7 @@ pub(super) fn heading(ability: &Settings, has_keys: bool) -> Heading {
 
 /// Returns the time from one dash to the next. With several charges, the time for a new one decides
 /// how many dashes there are, whatever the tries are.
-pub(super) fn pause(ability: &Settings, bot: &Settings) -> Range {
+pub(crate) fn pause(ability: &Settings, bot: &Settings) -> Range {
     let number = |key| ability.number(key).unwrap_or_default();
     let step = step(bot);
     let block = step * tries_after(number("AIReuseTimer"), step);
@@ -128,7 +134,7 @@ pub(super) fn pause(ability: &Settings, bot: &Settings) -> Range {
 }
 
 /// Returns the time between two tries of a bot to use its abilities.
-pub(super) fn step(bot: &Settings) -> f64 {
+pub(crate) fn step(bot: &Settings) -> f64 {
     let step = bot.number("AbilityUseTimer").unwrap_or_default();
     step.max(SHORTEST_TRY)
 }
@@ -136,7 +142,7 @@ pub(super) fn step(bot: &Settings) -> f64 {
 /// Returns the mean time that a bot with this time between two tries does not want to use an ability
 /// that is ready. It waits for the rest of the time until it draws anew, and then for all draws
 /// against it. A draw lasts at least until the next try.
-pub(super) fn wait(bot: &Settings, step: f64) -> f64 {
+pub(crate) fn wait(bot: &Settings, step: f64) -> f64 {
     let chance = bot.signed("UseAbilityFrequency").min(1.0);
     let draw = bot.range("UseAbilityFreqMinTime", "UseAbilityFreqMaxTime");
     let draw = draw.mean().max(step);
@@ -146,7 +152,7 @@ pub(super) fn wait(bot: &Settings, step: f64) -> f64 {
 
 /// Tells whether a bot needs the directions of its movement profiles for one of these abilities, even
 /// if it has no speed of its own.
-pub(super) fn needs_keys(abilities: &[Sourced<Settings>], bot: &Settings) -> bool {
+pub(crate) fn needs_keys(abilities: &[Sourced<Settings>], bot: &Settings) -> bool {
     let mut abilities = abilities.iter().map(|ability| &ability.value);
     abilities
         .any(|ability| is_along(ability) && (is_any_dash(ability, bot) || is_drift(ability, bot)))
@@ -164,7 +170,7 @@ fn states(bot: &Bot) -> [(&'static str, bool); 2] {
 /// Reads the dash of a bot with these settings. Of several, it is the one that moves the bot the
 /// farthest over time. If some lead ahead and others back, there is none, because only the distance
 /// to the player decides between them. Without any, it may dash when it is hit.
-pub(super) fn read(
+pub(crate) fn read(
     abilities: Vec<Sourced<Settings>>,
     settings: &Settings,
     bot: &Bot,

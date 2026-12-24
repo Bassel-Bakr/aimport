@@ -2,12 +2,15 @@
 //! keeps the bot in place for that time, while gravity still pulls it down (docs/porting-followup.md,
 //! C-031 and C-049). The bot tries it like its other abilities (see [`super::abilities`]).
 
-use super::abilities::{Timing, Tries};
-use super::format_number;
-use super::sections::{Sections, show};
-use super::templates::DASH;
-use crate::profiles::SHORTEST_TRY;
-use contracts::model::profiles::{Bot, Freeze};
+use crate::dash::abilities::Timing;
+use crate::dash::abilities::Tries;
+use crate::write::format_number;
+use crate::file::sections::Sections;
+use crate::file::sections::show;
+use crate::file::templates::DASH;
+use crate::read::profiles::SHORTEST_TRY;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Freeze;
 use contracts::report::Report;
 
 /// Reason for stops of random length.
@@ -20,7 +23,7 @@ const SPREAD: &str = "the times between its stops are random in another way, wit
 const AT_ONCE: &str = "it stops at once and not by braking";
 
 /// Returns how often a bot stops, if it does.
-pub(super) fn timing(bot: &Bot) -> Option<Timing> {
+pub(crate) fn timing(bot: &Bot) -> Option<Timing> {
     let freeze = &bot.freeze.as_ref()?.value;
     Some(Timing {
         pause: freeze.pause,
@@ -30,7 +33,7 @@ pub(super) fn timing(bot: &Bot) -> Option<Timing> {
 
 /// Writes the ability for the stops of a bot with this name, which tries its abilities like this, and
 /// returns the name of the ability.
-pub(super) fn write(
+pub(crate) fn write(
     bot: &Bot,
     name: &str,
     tries: Option<Tries>,

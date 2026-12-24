@@ -1,13 +1,26 @@
 //! Writes the movement of bots as dodge profiles (docs/kovaaks-sce-format.md,
 //! section 4.5).
 
-use super::format_number;
-use super::sections::{Pair, Sections, show};
-use super::templates::DODGE;
+#[cfg(test)]
+mod tests;
+
+use crate::write::format_number;
+use crate::file::sections::Pair;
+use crate::file::sections::Sections;
+use crate::file::sections::show;
+use crate::file::templates::DODGE;
 use contracts::model::Sourced;
-use contracts::model::profiles::{
-    Change, Crouching, First, Half, Held, Jumps, Pattern, Range, Reaction, Swing, WallTurn,
-};
+use contracts::model::profiles::Change;
+use contracts::model::profiles::Crouching;
+use contracts::model::profiles::First;
+use contracts::model::profiles::Half;
+use contracts::model::profiles::Held;
+use contracts::model::profiles::Jumps;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Range;
+use contracts::model::profiles::Reaction;
+use contracts::model::profiles::Swing;
+use contracts::model::profiles::WallTurn;
 use contracts::report::Report;
 
 /// Largest difference between two times that count as the same, as a share of the
@@ -31,7 +44,7 @@ const NO_FOLLOWER: &str =
 
 /// Writes the patterns of a bot, which follows the path of its spawn point if it has one, and
 /// returns their names.
-pub(super) fn write(
+pub(crate) fn write(
     patterns: &[Sourced<Pattern>],
     follows: bool,
     sections: &mut Sections,
@@ -253,5 +266,3 @@ fn changes(
     pairs
 }
 
-#[cfg(test)]
-mod tests;

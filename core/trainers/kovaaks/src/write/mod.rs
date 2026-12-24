@@ -5,31 +5,30 @@
 //! (docs/kovaaks-sce-format.md, section 2). Settings that no rule sets keep
 //! their defaults.
 
-use super::format::{Document, Line, Map};
-use super::{CHALLENGE, INFINITE_TIME, STEEPEST_SLOPE};
-use contracts::model::profiles::{Movement, Player, Range};
-use contracts::model::{Losses, Multipliers, Points, Scenario, Sourced, map};
-use contracts::report::{NO_POINTS, Report};
-use physics::obstacles::Obstacles;
-use profiles::{NAME_ONLY, NewBots};
-use sections::Sections;
+pub(crate) mod profiles;
 
-mod abilities;
-mod bodies;
-mod boosts;
-mod crouching;
-mod dashes;
-mod freezes;
-pub(super) mod map_data;
-mod misses;
-mod movement;
-mod paths;
-mod profiles;
-mod sections;
-mod slots;
-mod templates;
-mod weapons;
-mod zones;
+use crate::file::format::Document;
+use crate::file::format::Line;
+use crate::file::format::Map;
+use crate::CHALLENGE;
+use crate::INFINITE_TIME;
+use crate::STEEPEST_SLOPE;
+use contracts::model::profiles::Movement;
+use contracts::model::profiles::Player;
+use contracts::model::profiles::Range;
+use contracts::model::Losses;
+use contracts::model::Multipliers;
+use contracts::model::Points;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
+use contracts::model::map;
+use contracts::report::NO_POINTS;
+use contracts::report::Report;
+use physics::obstacles::Obstacles;
+use crate::write::profiles::NAME_ONLY;
+use crate::write::profiles::NewBots;
+use crate::file::sections::Sections;
+
 
 /// Reason for a map with a slope that is a floor in only one of the games.
 const OTHER_SLOPES: &str = "KovaaKs lets everybody walk up slopes of up to 44.8 degrees, so some of this map can be \
@@ -130,7 +129,7 @@ const HEADER: [(&str, &str); 90] = [
 ];
 
 /// Writes a scenario and reports what each value became.
-pub(super) fn write(model: &Scenario, report: &mut Report) -> Document<'static> {
+pub(crate) fn write(model: &Scenario, report: &mut Report) -> Document<'static> {
     let mut writer = Writer {
         header: HEADER.map(|(key, value)| (key, value.to_owned())),
         report,
@@ -139,7 +138,7 @@ pub(super) fn write(model: &Scenario, report: &mut Report) -> Document<'static> 
     writer.write_score(model);
     writer.write_session(model);
     writer.convert(&model.name, "Name", clean(&model.name.value), &[]);
-    let player = profiles::player(model);
+    let player = crate::write::profiles::player(model);
     writer.write_player(model, &player, &mut sections);
     let bots = writer.write_bots(model, &player.value, &mut sections);
     let map = writer.write_map(model, &player.value, &bots);
@@ -226,8 +225,8 @@ impl Writer<'_> {
         self.convert_limit(&model.kill_limit, "EndChallengeAfterKills");
         self.convert_limit(&model.damage_limit, "EndChallengeAfterDamage");
         self.write_field_of_view(&model.field_of_view);
-        let lives = misses::lives(model).to_string();
-        let reasons = misses::reasons(model);
+        let lives = crate::weapon::misses::lives(model).to_string();
+        let reasons = crate::weapon::misses::reasons(model);
         let key = "PlayerMaxLives";
         self.convert(&model.miss_limit, key, lives.clone(), &reasons);
         self.convert(&model.player_lives, key, lives, &[]);
@@ -374,7 +373,7 @@ impl Writer<'_> {
         let (body, head) = (&points.per_body_hit, &points.per_headshot);
         let both = body.clone().with(head).with(&points.only_headshots);
         let (hit, reasons): (_, &[_]) = if points.only_headshots.value {
-            if profiles::have_heads(model) {
+            if crate::write::profiles::have_heads(model) {
                 (head.value, &[])
             } else {
                 let reason = "only headshots count, but some bots have no head, so all hits on \
@@ -448,7 +447,7 @@ impl Writer<'_> {
         player: &Sourced<Player>,
         sections: &mut Sections,
     ) {
-        let name = profiles::write_player(model, player, sections, self.report);
+        let name = crate::write::profiles::write_player(model, player, sections, self.report);
         let reasons: &[_] = if model.player.is_some() {
             &[]
         } else {
@@ -465,9 +464,9 @@ impl Writer<'_> {
         player: &Player,
         sections: &mut Sections,
     ) -> NewBots {
-        let new = profiles::write_bots(model, player, sections, self.report);
+        let new = crate::write::profiles::write_bots(model, player, sections, self.report);
         let bots = &model.bots;
-        let mut slots = slots::fill(&bots.value, &new.names, sections);
+        let mut slots = crate::file::slots::fill(&bots.value, &new.names, sections);
         if bots.value.kinds.iter().any(|kind| kind.profile.is_none()) {
             slots.reasons.push(NAME_ONLY);
         }
@@ -498,10 +497,10 @@ impl Writer<'_> {
     fn write_map(&mut self, model: &Scenario, player: &Player, bots: &NewBots) -> String {
         let name = format!("{}.json", clean(&model.map.value));
         let mut reasons = Vec::new();
-        let frame = map_data::Frame::of(&player.character);
+        let frame = crate::map::write::Frame::of(&player.character);
         let empty = map::Map::default();
         let source = model.geometry.as_ref().map_or(&empty, |map| &map.value);
-        let new = map_data::write(source, frame, &bots.bodies, &mut reasons);
+        let new = crate::map::write::write(source, frame, &bots.bodies, &mut reasons);
         reasons.extend(slope_loss(source, model));
         match &model.geometry {
             Some(geometry) => {
@@ -510,7 +509,7 @@ impl Writer<'_> {
                 self.report.add_value(geometry, Some(target), &reasons);
                 let groups = geometry.value.spawn_groups.iter();
                 for path in groups.filter_map(|group| group.path.as_ref()) {
-                    let count = paths::waypoints(&path.value.points).len();
+                    let count = crate::path::write::waypoints(&path.value.points).len();
                     let target = format!("[Map Data] {count} waypoints of a looping path");
                     self.report.add_value(path, Some(target), &[]);
                 }

@@ -2,10 +2,14 @@
 //!
 //! The same bot always comes back to a slot, unless the slot has a rotation.
 
-use super::format_number;
-use super::sections::Sections;
-use super::templates::ROTATION;
-use contracts::model::{Bots, Order};
+#[cfg(test)]
+mod tests;
+
+use crate::write::format_number;
+use crate::file::sections::Sections;
+use crate::file::templates::ROTATION;
+use contracts::model::Bots;
+use contracts::model::Order;
 
 /// Most slots for bots that are written.
 const MOST_SLOTS: i32 = 1000;
@@ -18,7 +22,7 @@ const NAME: &str = "Bots";
 
 /// The slots of a new scenario.
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Slots {
+pub(crate) struct Slots {
     /// What is in each slot, with its extension.
     pub added: Vec<String>,
     /// Everything that the slots need: first all bots, then the rotations.
@@ -29,7 +33,7 @@ pub(super) struct Slots {
 
 /// Fills the slots with bots that have these names, and adds the rotations that
 /// they need.
-pub(super) fn fill(bots: &Bots, names: &[String], sections: &mut Sections) -> Slots {
+pub(crate) fn fill(bots: &Bots, names: &[String], sections: &mut Sections) -> Slots {
     let mut slots = Slots::default();
     if bots.count > MOST_SLOTS {
         slots.reasons.push("AimPort writes at most 1000 bots");
@@ -138,5 +142,3 @@ fn greatest_divisor(one: usize, other: usize) -> usize {
     }
 }
 
-#[cfg(test)]
-mod tests;

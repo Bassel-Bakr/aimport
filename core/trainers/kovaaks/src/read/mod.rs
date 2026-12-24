@@ -5,16 +5,40 @@
 //! times and lives follow section 9. KovaaKs counts the time limit and the time
 //! left in game seconds, of which `Timescale` pass in a real second.
 
-use super::format::Document;
-use super::kinds::{CHARACTER, WEAPON, pairs};
-use super::map::Layout;
-use super::profiles::{Profiles, forget_steps, split_names};
-use super::{INFINITE_TIME, OUT_OF_REACH, backfire, glides, paths, reactions, tilts};
+pub(crate) mod profiles;
+
+use crate::file::format::Document;
+use crate::file::kinds::CHARACTER;
+use crate::file::kinds::WEAPON;
+use crate::file::kinds::pairs;
+use crate::map::read::Layout;
+use crate::read::profiles::Profiles;
+use crate::read::profiles::forget_steps;
+use crate::read::profiles::split_names;
+use crate::INFINITE_TIME;
+use crate::OUT_OF_REACH;
+use crate::weapon::backfire;
+use crate::flight::glides;
+use crate::path::read as paths;
+use crate::reaction::read as reactions;
+use crate::movement::tilts;
 use contracts::model::profiles::Range;
-use contracts::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced, Strafes, Tier};
+use contracts::model::HitDamage;
+use contracts::model::Losses;
+use contracts::model::Multipliers;
+use contracts::model::Points;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
+use contracts::model::Strafes;
+use contracts::model::Tier;
 use contracts::report::Report;
-use support::settings::{Group, MissingKey, Numbers, Settings, parse_number};
-use support::tables::{self, Table};
+use support::settings::Group;
+use support::settings::MissingKey;
+use support::settings::Numbers;
+use support::settings::Settings;
+use support::settings::parse_number;
+use support::tables::self as tables;
+use support::tables::Table;
 
 /// Lowest value of settings that must be more than 0.
 const POSITIVE: f64 = f32::MIN_POSITIVE as f64;
@@ -69,10 +93,10 @@ const STRAFES: [&str; 10] = [
 
 /// Every known top-level setting.
 static GROUPS: Table<Vec<Group>> =
-    Table::new(|| tables::read(include_str!("settings/scenario.json")));
+    Table::new(|| tables::read(include_str!("../settings/scenario.json")));
 
 /// Splits a name from its extension, if it has one of the given ones.
-pub(super) fn split_extension<'a>(name: &'a str, extensions: &[&str]) -> (&'a str, &'a str) {
+pub(crate) fn split_extension<'a>(name: &'a str, extensions: &[&str]) -> (&'a str, &'a str) {
     name.rsplit_once('.')
         .filter(|(_, found)| extensions.iter().any(|e| e.eq_ignore_ascii_case(found)))
         .unwrap_or((name, ""))
@@ -80,7 +104,7 @@ pub(super) fn split_extension<'a>(name: &'a str, extensions: &[&str]) -> (&'a st
 
 /// Reads a scenario into the model, and reports the settings and sections that
 /// the model has no place for.
-pub(super) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Report), MissingKey> {
+pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Report), MissingKey> {
     let source = Source {
         profiles: Profiles::new(&document.sections),
         top: Settings::new(

@@ -5,10 +5,18 @@
 //! weapon explodes as soon as it touches the player. All of that only depends on the distance, so it
 //! is played along the line to the player.
 
-use super::dashes::{hurts, is_along, is_used, step};
-use super::fuses::{AT_ONCE, Charges, damage, own_damage};
+use crate::dash::read::hurts;
+use crate::dash::read::is_along;
+use crate::dash::read::is_used;
+use crate::dash::read::step;
+use crate::weapon::fuses::AT_ONCE;
+use crate::weapon::fuses::Charges;
+use crate::weapon::fuses::damage;
+use crate::weapon::fuses::own_damage;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Approach, Character, Leg};
+use contracts::model::profiles::Approach;
+use contracts::model::profiles::Character;
+use contracts::model::profiles::Leg;
 use support::settings::Settings;
 
 /// Time in seconds after which a bot counts as one that never kills itself.
@@ -24,7 +32,7 @@ const REST: Leg = Leg {
 };
 
 /// What moves a bot and hurts it.
-pub(super) struct Means<'a> {
+pub(crate) struct Means<'a> {
     /// The abilities that move it.
     pub moves: Vec<Sourced<Settings<'a>>>,
     /// The abilities that shoot a weapon, each with that weapon.
@@ -35,7 +43,7 @@ pub(super) struct Means<'a> {
 
 /// How a bot flies until it dies or stays at the player.
 #[derive(Debug)]
-pub(super) struct Journey {
+pub(crate) struct Journey {
     /// The way along the line to the player.
     pub approach: Approach,
     /// Damage that its explosions have done to the player by then.
@@ -142,7 +150,7 @@ impl Course {
 /// Reads the flight of a bot with this character from a distance to the player, whom it touches at
 /// another one. There is none if the bot does not use all of it whatever the player does, or if it
 /// neither dies nor comes to rest.
-pub(super) fn read(
+pub(crate) fn read(
     means: Means,
     bot: &Settings,
     character: &Character,

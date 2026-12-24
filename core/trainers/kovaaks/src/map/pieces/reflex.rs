@@ -1,10 +1,16 @@
 //! Changes the blocks of a Reflex map, whose axes are to the right, up and forward.
 
-use super::{Piece, Shown};
-use crate::map::reflex::{Block, Brush, Entity, is_start, point};
+use crate::map::pieces::Piece;
+use crate::map::pieces::Shown;
+use crate::map::reflex::Block;
+use crate::map::reflex::Brush;
+use crate::map::reflex::Entity;
+use crate::map::reflex::is_start;
+use crate::map::reflex::point;
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
-use geometry::space::{Point, Rotation};
+use geometry::space::Point;
+use geometry::space::Rotation;
 use support::draft::Body;
 
 /// The corners of a box as most maps have them, to the right, up and forward.
@@ -28,7 +34,7 @@ const FACES: [&str; 6] = [
 const CLIP: &str = "internal/editor/textures/editor_clip";
 
 /// Returns the text of a new block of a kind, with the teams of the player and of the bots.
-pub(super) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
+pub(crate) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
     match kind {
         "cube" => Some(new_box("")),
         "wall" => Some(new_box(CLIP)),
@@ -62,7 +68,7 @@ fn new_spawn(teams: u32) -> String {
 }
 
 /// Splits a map into its blocks. Everything that is in none is a piece of its own.
-pub(super) fn split(text: &str) -> Vec<Piece> {
+pub(crate) fn split(text: &str) -> Vec<Piece> {
     let mut is_global = false;
     let mut pieces: Vec<Piece> = Vec::new();
     for line in text.split_inclusive('\n') {
@@ -84,14 +90,14 @@ pub(super) fn split(text: &str) -> Vec<Piece> {
 }
 
 /// Returns where a new block belongs: behind the last one that counts.
-pub(super) fn end<'a>(pieces: impl Iterator<Item = &'a str>) -> usize {
+pub(crate) fn end<'a>(pieces: impl Iterator<Item = &'a str>) -> usize {
     let pieces = pieces.enumerate();
     let last = pieces.filter(|(_, text)| text.starts_with('\t')).last();
     last.map_or(0, |(index, _)| index + 1)
 }
 
 /// Reads a block, if it is a solid or a spawn point.
-pub(super) fn read(text: &str) -> Option<Shown> {
+pub(crate) fn read(text: &str) -> Option<Shown> {
     let mut lines = text.lines();
     let first = lines.next().filter(|line| line.starts_with('\t'))?;
     let mut block = Block::new(first);
@@ -141,7 +147,7 @@ fn spawn(entity: &Entity) -> Option<Shown> {
 }
 
 /// Returns the text of a block that is somewhere else.
-pub(super) fn put(text: &str, place: &Placement) -> Option<String> {
+pub(crate) fn put(text: &str, place: &Placement) -> Option<String> {
     let mut text = text.to_owned();
     if !text.ends_with('\n') {
         text.push('\n');

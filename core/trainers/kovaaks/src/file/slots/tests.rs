@@ -1,7 +1,7 @@
 //! Tests for the slots.
 
 use super::*;
-use crate::format::Line;
+use crate::file::format::Line;
 
 /// Fills slots with bots that have one letter as their name. Returns what is
 /// in the slots and the names in each rotation.

@@ -1,11 +1,25 @@
 //! Splits the movement of bots that fly along the axes of a tilted spawn point into a level part and one up
 //! and down, and divides a bot with several slopes into one kind for each (docs/porting-followup.md, C-073).
 
-use super::profiles::Profiles;
-use contracts::model::map::{Area, SpawnGroup};
-use contracts::model::profiles::{Bot, Directions, Flight, Half, Pattern, Start, Swing};
-use contracts::model::{BotKind, Order, Scenario, Sourced};
-use geometry::space::{Point, Rotation};
+#[cfg(test)]
+mod tests;
+
+use crate::read::profiles::Profiles;
+use contracts::model::map::Area;
+use contracts::model::map::SpawnGroup;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Directions;
+use contracts::model::profiles::Flight;
+use contracts::model::profiles::Half;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Start;
+use contracts::model::profiles::Swing;
+use contracts::model::BotKind;
+use contracts::model::Order;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
+use geometry::space::Point;
+use geometry::space::Rotation;
 
 /// Reason for a bot whose spawn points are tilted in different ways.
 const DIFFERENT: &str = "its spawn points are tilted by different angles, along which it flies, so it flies level \
@@ -116,7 +130,7 @@ impl Axis {
 
 /// Splits the movement of each bot that keeps the view of a tilted spawn point and flies along it. The only
 /// target is divided if it has several slopes.
-pub(super) fn apply(profiles: &Profiles, scenario: &mut Scenario) {
+pub(crate) fn apply(profiles: &Profiles, scenario: &mut Scenario) {
     let Some(map) = &mut scenario.geometry else {
         return;
     };
@@ -403,5 +417,3 @@ fn other(half: Half) -> Half {
     }
 }
 
-#[cfg(test)]
-mod tests;

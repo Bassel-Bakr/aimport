@@ -3,12 +3,18 @@
 //! other abilities (see [`super::abilities`]), and only on the ground unless the push also comes in
 //! the air (docs/porting-followup.md, C-034 and C-049).
 
-use super::abilities::{Timing, Tries};
-use super::dashes::{is_along, is_side};
-use super::format_number;
-use super::sections::{Pair, Sections, show};
-use super::templates::DASH;
-use contracts::model::profiles::{Boost, Bot, Heading};
+use crate::dash::abilities::Timing;
+use crate::dash::abilities::Tries;
+use crate::dash::write::is_along;
+use crate::dash::write::is_side;
+use crate::write::format_number;
+use crate::file::sections::Pair;
+use crate::file::sections::Sections;
+use crate::file::sections::show;
+use crate::file::templates::DASH;
+use contracts::model::profiles::Boost;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Heading;
 use contracts::report::Report;
 
 /// Time in seconds that nobody notices.
@@ -25,7 +31,7 @@ const ONE_SIDE: &str = "its pushes follow its movement and not always the same s
 const LANDING: &str = "it pushes itself up sooner after a landing";
 
 /// Returns how often a bot pushes itself up, if it does.
-pub(super) fn timing(bot: &Bot) -> Option<Timing> {
+pub(crate) fn timing(bot: &Bot) -> Option<Timing> {
     let boost = &bot.boost.as_ref()?.value;
     Some(Timing {
         pause: boost.pause,
@@ -35,7 +41,7 @@ pub(super) fn timing(bot: &Bot) -> Option<Timing> {
 
 /// Writes the ability for the push up of a bot with this name, which tries its abilities like this,
 /// and returns the name of the ability.
-pub(super) fn write(
+pub(crate) fn write(
     bot: &Bot,
     name: &str,
     tries: Option<Tries>,

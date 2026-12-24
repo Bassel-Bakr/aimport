@@ -5,12 +5,18 @@
 //! dash that hits make is a reaction to damage at once, and the bot never tries it
 //! (docs/porting-followup.md, C-046).
 
-use super::abilities::{Timing, Tries};
-use super::format_number;
-use super::sections::{Pair, Sections, show};
-use super::templates::DASH;
-use crate::profiles::SHORTEST_TRY;
-use contracts::model::profiles::{Bot, Dash, Heading, Pattern};
+use crate::dash::abilities::Timing;
+use crate::dash::abilities::Tries;
+use crate::write::format_number;
+use crate::file::sections::Pair;
+use crate::file::sections::Sections;
+use crate::file::sections::show;
+use crate::file::templates::DASH;
+use crate::read::profiles::SHORTEST_TRY;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Dash;
+use contracts::model::profiles::Heading;
+use contracts::model::profiles::Pattern;
 use contracts::report::Report;
 
 /// Reason for random times between two dashes.
@@ -29,7 +35,7 @@ const AHEAD: &str = "it dashes ahead while it makes a pause";
 const STOPS: &str = "it stands still for a moment after a dash";
 
 /// Returns how often a bot makes its dash by itself, if it does.
-pub(super) fn timing(bot: &Bot) -> Option<Timing> {
+pub(crate) fn timing(bot: &Bot) -> Option<Timing> {
     let dash = &bot.dash.as_ref()?.value;
     let is_timed = dash.hits.is_none() && can_dash(dash, bot);
     is_timed.then_some(Timing {
@@ -45,7 +51,7 @@ fn can_dash(dash: &Dash, bot: &Bot) -> bool {
 
 /// Writes the ability for the dash of a bot with this name, which tries its abilities like this, and
 /// returns the name of the ability.
-pub(super) fn write(
+pub(crate) fn write(
     bot: &Bot,
     name: &str,
     tries: Option<Tries>,
@@ -71,12 +77,12 @@ pub(super) fn write(
 }
 
 /// Tells whether a dash always leads to the same side.
-pub(super) fn is_side(heading: Heading) -> bool {
+pub(crate) fn is_side(heading: Heading) -> bool {
     matches!(heading, Heading::Left | Heading::Right)
 }
 
 /// Tells whether a dash follows the keys of the bot and not its view.
-pub(super) fn is_along(heading: Heading) -> bool {
+pub(crate) fn is_along(heading: Heading) -> bool {
     heading == Heading::Moving || is_side(heading)
 }
 

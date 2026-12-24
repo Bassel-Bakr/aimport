@@ -1,8 +1,8 @@
 //! Tests for the new map. The reader has its own tests for the shapes of meshes.
 
 use super::*;
-use crate::format;
-use crate::map::Layout;
+use crate::file::format;
+use crate::map::read::Layout;
 
 /// Writes a map without bots, and returns it with the number of reasons.
 fn write_map(map: &Map) -> (String, usize) {

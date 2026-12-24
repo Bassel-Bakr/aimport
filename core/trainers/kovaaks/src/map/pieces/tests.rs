@@ -1,7 +1,7 @@
 //! Tests for the pieces.
 
 use super::*;
-use crate::map::Layout;
+use crate::map::read::Layout;
 use geometry::space::Point;
 
 /// A map with a cube, a volume for bots and a zone.

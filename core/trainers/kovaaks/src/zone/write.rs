@@ -1,11 +1,22 @@
 //! Writes the zones of a map: hurt zones, teleporters and jump pads, with the waypoints to which the
 //! last two lead.
 
-use super::map_data::{Frame, vector};
+#[cfg(test)]
+mod tests;
+
+use crate::map::write::Frame;
+use crate::map::write::vector;
 use crate::map::meshes::LENGTH;
-use contracts::model::map::{Effect, GRAVITY, Harm, Launch, Passage, Zone};
-use geometry::space::{Point, Rotation};
-use serde_json::{Value, json};
+use contracts::model::map::Effect;
+use contracts::model::map::GRAVITY;
+use contracts::model::map::Harm;
+use contracts::model::map::Launch;
+use contracts::model::map::Passage;
+use contracts::model::map::Zone;
+use geometry::space::Point;
+use geometry::space::Rotation;
+use serde_json::Value;
+use serde_json::json;
 
 /// Gravity below which nothing in KovaaKs throws a character.
 const WEIGHTLESS: f64 = 1e-3;
@@ -29,7 +40,7 @@ const HEIGHTS: &str =
     "characters of another height than the player leave teleporters higher or lower";
 
 /// Writes zones for some characters, of which the first one is the player.
-pub(super) fn write(
+pub(crate) fn write(
     zones: &[Zone],
     frames: &[Frame],
     reasons: &mut Vec<&'static str>,
@@ -69,7 +80,7 @@ pub(super) fn write(
 }
 
 /// Returns how many objects are no waypoints.
-pub(super) fn count(objects: &[Value]) -> usize {
+pub(crate) fn count(objects: &[Value]) -> usize {
     let zones = objects.iter().filter(|object| object["name"] != "Waypoint");
     zones.count()
 }
@@ -129,7 +140,7 @@ fn object(name: &str, zone: &Zone, properties: &Value) -> Value {
 }
 
 /// Builds a waypoint.
-pub(super) fn waypoint(name: &str, place: Point, rotation: Rotation) -> Value {
+pub(crate) fn waypoint(name: &str, place: Point, rotation: Rotation) -> Value {
     let values = json!([
         {"name": "Name", "value": name},
         {"name": "BotPauseTimeMin", "value": 0.0},
@@ -145,7 +156,7 @@ pub(super) fn waypoint(name: &str, place: Point, rotation: Rotation) -> Value {
 }
 
 /// Builds an object that does something.
-pub(super) fn game_object(
+pub(crate) fn game_object(
     name: &str,
     position: Point,
     rotation: Rotation,
@@ -162,5 +173,3 @@ pub(super) fn game_object(
     })
 }
 
-#[cfg(test)]
-mod tests;

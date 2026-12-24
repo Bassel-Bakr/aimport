@@ -2,9 +2,14 @@
 //! C-061). Nothing slows it down, so it drifts away evenly. The push takes some of its health, and so
 //! does the next one, as soon as the ability is ready again. That one kills it.
 
-use super::dashes::{heading, hurts, is_along, is_used};
+use crate::dash::read::heading;
+use crate::dash::read::hurts;
+use crate::dash::read::is_along;
+use crate::dash::read::is_used;
 use contracts::model::Sourced;
-use contracts::model::profiles::{Bot, Dash, Range};
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Dash;
+use contracts::model::profiles::Range;
 use support::settings::Settings;
 
 /// Health of a character that nothing has hurt, in percent.
@@ -21,7 +26,7 @@ const HEALTH: &str = "the health that its push takes is gone from the start";
 
 /// Tells whether an ability is a push without a duration along the keys that hits make a bot with
 /// these settings use, and that also takes health. Without a hit, the bot has too much health for it.
-pub(super) fn is_drift(ability: &Settings, bot: &Settings) -> bool {
+pub(crate) fn is_drift(ability: &Settings, bot: &Settings) -> bool {
     ability.signed("AbilityDuration") == 0.0
         && ability.signed("MainVelocity") > 0.0
         && ability.signed("HealthRestore") < 0.0
@@ -34,7 +39,7 @@ pub(super) fn is_drift(ability: &Settings, bot: &Settings) -> bool {
 
 /// Reads the drift of a bot with these settings as a dash that hits make, if the bot floats and stands
 /// still, and takes the health of one push from it.
-pub(super) fn read(
+pub(crate) fn read(
     abilities: &[Sourced<Settings>],
     settings: &Settings,
     bot: &mut Bot,

@@ -2,14 +2,22 @@
 //! may have. Pairs of triangles that are nearly rectangles become thin boxes, and the other triangles
 //! stay as they are (docs/porting-followup.md, C-053).
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeMap;
 
-use geometry::mesh::{Part, Placement};
-use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Point, Rotation, bounds};
+use geometry::mesh::Part;
+use geometry::mesh::Placement;
+use geometry::solid::Shape;
+use geometry::solid::Solid;
+use geometry::solid::Surface;
+use geometry::space::Point;
+use geometry::space::Rotation;
+use geometry::space::bounds;
 
 /// Thickness of a drawing in centimetres.
-pub(super) const THICKNESS: f64 = 1.0;
+pub(crate) const THICKNESS: f64 = 1.0;
 
 /// Largest distance of a corner from the plane of a drawing, as a share of the size of the drawing.
 const FLAT: f64 = 1e-3;
@@ -46,7 +54,7 @@ impl Rectangle {
 
 /// Builds a mesh as a drawing in a map with this scale, or nothing if its corners do not lie in one
 /// plane. The corners are in units of the map, and each triangle has the indices of its corners.
-pub(super) fn build(
+pub(crate) fn build(
     corners: &[Point],
     triangles: &[[usize; 3]],
     scale: f64,
@@ -76,7 +84,7 @@ fn plane(corners: &[Point], triangles: &[[usize; 3]]) -> Option<Point> {
 }
 
 /// Returns twice the area of a triangle, as a direction at right angles to it.
-pub(super) fn doubled_area(corners: &[Point], [a, b, c]: [usize; 3]) -> Point {
+pub(crate) fn doubled_area(corners: &[Point], [a, b, c]: [usize; 3]) -> Point {
     (corners[b] - corners[a]).cross(corners[c] - corners[a])
 }
 
@@ -112,7 +120,7 @@ fn pair_up(corners: &[Point], triangles: &[[usize; 3]]) -> Vec<Piece> {
 }
 
 /// Returns the sides of a triangle, each with the lower index first.
-pub(super) fn sides([a, b, c]: [usize; 3]) -> [[usize; 2]; 3] {
+pub(crate) fn sides([a, b, c]: [usize; 3]) -> [[usize; 2]; 3] {
     [[a, b], [b, c], [c, a]].map(|[from, to]| [from.min(to), from.max(to)])
 }
 
@@ -228,5 +236,3 @@ fn triangle_solid(
     Part::convex(&prism.collect::<Vec<_>>()).place(&place, surface)
 }
 
-#[cfg(test)]
-mod tests;

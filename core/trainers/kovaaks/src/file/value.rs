@@ -1,16 +1,23 @@
 //! A JSON value that borrows its texts, so that reading a map copies almost nothing.
 
+#[cfg(test)]
+mod tests;
+
 use std::borrow::Cow;
 use std::fmt;
 use std::ops::Index;
 
 use serde::Deserialize;
-use serde::de::{Deserializer, Error, MapAccess, SeqAccess, Visitor};
+use serde::de::Deserializer;
+use serde::de::Error;
+use serde::de::MapAccess;
+use serde::de::SeqAccess;
+use serde::de::Visitor;
 use serde_json::Number;
 
 /// Any JSON value.
 #[derive(Debug, PartialEq)]
-pub(super) enum Value<'a> {
+pub(crate) enum Value<'a> {
     /// Nothing, which also stands for what is missing.
     Null,
     /// True or false.
@@ -158,5 +165,3 @@ impl<'de> Visitor<'de> for Builder {
     }
 }
 
-#[cfg(test)]
-mod tests;

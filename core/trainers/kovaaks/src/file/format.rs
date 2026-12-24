@@ -4,11 +4,15 @@
 //! [`Document::parse`] splits the text. Writing is the [`Document`]'s `Display`
 //! text, stored as UTF-8 without a byte order mark.
 
+#[cfg(test)]
+mod tests;
+
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fmt;
 
-use contracts::problem::{Location, Problem};
+use contracts::problem::Location;
+use contracts::problem::Problem;
 use serde_json::value::RawValue;
 use support::settings::Key;
 
@@ -355,5 +359,3 @@ fn check_json(text: &str, first: usize) -> Result<(), Problem> {
         })
 }
 
-#[cfg(test)]
-mod tests;

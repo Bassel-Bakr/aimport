@@ -1,8 +1,13 @@
 //! Writes how bots crouch (docs/porting-followup.md, C-022).
 
-use super::format_number;
-use super::sections::Pair;
-use contracts::model::profiles::{Bot, Crouching, Held, Pattern, Shape, weighted_mean};
+use crate::write::format_number;
+use crate::file::sections::Pair;
+use contracts::model::profiles::Bot;
+use contracts::model::profiles::Crouching;
+use contracts::model::profiles::Held;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Shape;
+use contracts::model::profiles::weighted_mean;
 
 /// How fast a bot goes down and up, as files have it for one that does so at once.
 const AT_ONCE: f64 = 100.0;
@@ -16,7 +21,7 @@ const ALIKE: &str = "it is equally fast and low with all its movement profiles w
 
 /// Takes the crouching from a bot that cannot do it here as it should. It always has the mean of
 /// its speeds instead.
-pub(super) fn fit(bot: &mut Bot, reasons: &mut Vec<&'static str>) {
+pub(crate) fn fit(bot: &mut Bot, reasons: &mut Vec<&'static str>) {
     if used(bot).next().is_none() || is_possible(bot) {
         return;
     }
@@ -57,7 +62,7 @@ fn is_possible(bot: &Bot) -> bool {
 
 /// Returns the settings of a character for how it crouches, if it does. It has one speed and one
 /// height for that, which are the means for all its movement profiles.
-pub(super) fn character(bot: &Bot, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
+pub(crate) fn character(bot: &Bot, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     let found: Vec<_> = used(bot).collect();
     let Some((first, _)) = found.first() else {
         return Vec::new();
