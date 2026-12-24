@@ -6,7 +6,7 @@ mod tests;
 
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DODGE;
-use crate::write::format_number;
+use crate::file::text::format_number;
 use contracts::model::Sourced;
 use contracts::model::profiles::{
     Change, Crouching, First, Half, Held, Jumps, Pattern, Range, Reaction, Swing, WallTurn,

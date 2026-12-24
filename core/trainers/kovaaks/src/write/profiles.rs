@@ -5,10 +5,11 @@ use crate::body::write::Role;
 use crate::crouch::write as crouching;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::{AIM, BOT, CHARACTER};
+use crate::file::text::format_number;
 use crate::map::write::{Body, Frame};
 use crate::movement::write as movement;
 use crate::weapon::{misses, write as weapons};
-use crate::write::{abilities, format_number};
+use crate::write::abilities;
 use contracts::model::aiming::Aiming;
 use contracts::model::map::Path;
 use contracts::model::profiles::{

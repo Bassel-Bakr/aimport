@@ -1,8 +1,8 @@
 //! Ends a run after some misses: a shot that misses explodes at the wall behind and kills the player,
 //! who has one life for each miss (docs/porting-followup.md, C-064).
 
-use crate::body::write::vector;
 use crate::file::sections::Pair;
+use crate::file::text::format_vector;
 use contracts::model::Scenario;
 
 /// Speed of the shots of a weapon that hits at once otherwise.
@@ -49,7 +49,7 @@ pub(crate) fn reasons(model: &Scenario) -> Vec<&'static str> {
 pub(crate) fn arm(pairs: &mut Vec<Pair>) {
     let is_projectile = pairs.iter().any(|(key, _)| *key == "MuzzleVelocityMin");
     if !is_projectile {
-        let speed = vector([SPEED, 0.0, 0.0]);
+        let speed = format_vector([SPEED, 0.0, 0.0]);
         let flight = [
             ("Type", "Projectile".to_owned()),
             ("MuzzleVelocityMin", speed.clone()),

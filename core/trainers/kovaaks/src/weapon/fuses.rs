@@ -7,7 +7,8 @@
 //! (docs/porting-followup.md, C-048).
 
 use crate::dash::read::{hurts, is_limited, is_used, pause, step, wait};
-use crate::read::profiles::{ROUNDING, SHORTEST_TRY, vector};
+use crate::file::text::parse_vector;
+use crate::read::profiles::{ROUNDING, SHORTEST_TRY};
 use contracts::model::Sourced;
 use contracts::model::profiles::Character;
 use support::settings::Settings;
@@ -144,7 +145,7 @@ fn explosion(weapon: &Settings) -> Option<[f64; 2]> {
         return Some([wait, number("MaxHitscanRange").min(ROOM)]);
     }
     let flight = number("DelayAfterSpawn");
-    let speed = vector(weapon.text("MuzzleVelocityMin")).x;
+    let speed = parse_vector(weapon.text("MuzzleVelocityMin")).x;
     let explodes = flight > 0.0 && flight <= number("MaxTravelTime");
     explodes.then_some([wait + flight, speed * flight])
 }

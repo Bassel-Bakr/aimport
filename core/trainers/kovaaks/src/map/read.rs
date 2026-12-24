@@ -11,7 +11,8 @@ use std::collections::BTreeMap;
 
 use crate::common::rise::Rise;
 use crate::file::format;
-use crate::read::profiles::{Profiles, vector};
+use crate::file::text::parse_vector;
+use crate::read::profiles::Profiles;
 use contracts::model::map::{Area, Effect, Map, Passage, Spawn, SpawnGroup, Zone};
 use contracts::model::{Bots, Sourced};
 use contracts::report::Report;
@@ -130,7 +131,8 @@ struct Step {
 impl Step {
     /// Reads the random distance, or the fixed one of older files if an end of it is missing.
     fn read(profile: &Settings) -> Self {
-        let ends = ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| profile.get(key).map(vector));
+        let ends =
+            ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| profile.get(key).map(parse_vector));
         let fixed = ["SpawnXOffset", "SpawnYOffset", "VerticalSpawnOffset"];
         let fixed = Point::from(fixed.map(|key| profile.signed(key)));
         let [low, high] = match ends {

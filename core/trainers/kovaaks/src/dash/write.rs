@@ -7,9 +7,9 @@
 
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DASH;
+use crate::file::text::format_number;
 use crate::read::profiles::SHORTEST_TRY;
 use crate::write::abilities::{Timing, Tries};
-use crate::write::format_number;
 use contracts::model::profiles::{Bot, Dash, Heading, Pattern};
 use contracts::report::Report;
 

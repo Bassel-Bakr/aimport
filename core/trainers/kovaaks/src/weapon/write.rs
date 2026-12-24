@@ -1,11 +1,10 @@
 //! Writes the weapons (docs/kovaaks-sce-format.md, section 4.6).
 
 use crate::OUT_OF_REACH;
-use crate::body::write::vector;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::WEAPON;
+use crate::file::text::{format_number, format_vector};
 use crate::weapon::misses;
-use crate::write::format_number;
 use contracts::model::Sourced;
 use contracts::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
 use contracts::report::Report;
@@ -237,7 +236,7 @@ fn whole(number: f64) -> String {
 
 /// Returns the settings for bullets that fly and may explode.
 fn projectile(bullet: Projectile, damage: f64) -> Vec<Pair> {
-    let speed = vector([bullet.speed, 0.0, 0.0]);
+    let speed = format_vector([bullet.speed, 0.0, 0.0]);
     let explodes = (bullet.explosion_radius > 0.0).to_string();
     let mut pairs = vec![
         ("Type", "Projectile".to_owned()),

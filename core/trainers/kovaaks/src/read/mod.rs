@@ -9,12 +9,13 @@ pub(crate) mod profiles;
 
 use crate::file::format::Document;
 use crate::file::kinds::{CHARACTER, WEAPON, pairs};
+use crate::file::names::{split_extension, split_names};
 use crate::flight::glides;
 use crate::map::read::Layout;
 use crate::movement::tilts;
 use crate::path::read as paths;
 use crate::reaction::read as reactions;
-use crate::read::profiles::{Profiles, forget_steps, split_names};
+use crate::read::profiles::{Profiles, forget_steps};
 use crate::weapon::backfire;
 use crate::{INFINITE_TIME, OUT_OF_REACH};
 use contracts::model::profiles::Range;
@@ -78,13 +79,6 @@ const STRAFES: [&str; 10] = [
 /// Every known top-level setting.
 static GROUPS: Table<Vec<Group>> =
     Table::new(|| tables::read(include_str!("../file/settings/scenario.json")));
-
-/// Splits a name from its extension, if it has one of the given ones.
-pub(crate) fn split_extension<'a>(name: &'a str, extensions: &[&str]) -> (&'a str, &'a str) {
-    name.rsplit_once('.')
-        .filter(|(_, found)| extensions.iter().any(|e| e.eq_ignore_ascii_case(found)))
-        .unwrap_or((name, ""))
-}
 
 /// Reads a scenario into the model, and reports the settings and sections that
 /// the model has no place for.

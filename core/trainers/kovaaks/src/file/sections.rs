@@ -4,7 +4,7 @@
 mod tests;
 
 use crate::file::format::{Line, Section};
-use crate::write::clean;
+use crate::file::text::clean;
 use support::tables;
 
 /// A setting and its value.

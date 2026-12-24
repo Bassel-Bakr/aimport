@@ -10,6 +10,7 @@ pub(crate) mod profiles;
 
 use crate::file::format::{Document, Line, Map};
 use crate::file::sections::Sections;
+use crate::file::text::{clean, format_number};
 use crate::write::profiles::{NAME_ONLY, NewBots};
 use crate::{CHALLENGE, INFINITE_TIME, STEEPEST_SLOPE};
 use contracts::model::profiles::{Movement, Player, Range};
@@ -138,19 +139,6 @@ pub(crate) fn write(model: &Scenario, report: &mut Report) -> Document<'static> 
         sections: sections.into_sections(),
         map: Map::Json(map.into()),
     }
-}
-
-/// Writes a number like the game, with up to six decimals and at least one.
-pub(crate) fn format_number(number: f64) -> String {
-    let text = format!("{number:.6}");
-    let text = text.trim_end_matches('0');
-    let zero = if text.ends_with('.') { "0" } else { "" };
-    format!("{text}{zero}")
-}
-
-/// Replaces characters that would end a line.
-pub(crate) fn clean(name: &str) -> String {
-    name.replace(char::is_control, "_")
 }
 
 /// A scenario that is being written.

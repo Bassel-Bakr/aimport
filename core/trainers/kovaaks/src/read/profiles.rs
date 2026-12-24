@@ -14,12 +14,13 @@ use crate::file::format::{Line, Section};
 use crate::file::kinds::{
     ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, SPRINT, WEAPON,
 };
+use crate::file::names::{split_extension, split_names, weighted};
+use crate::file::text::parse_vector;
 use crate::flight::read::{Journey, Means};
 use crate::flight::{boosts, read as flights};
 use crate::map::read::{distance_to_body, has_enemies, is_mate};
 use crate::movement::{cooldowns, rules};
 use crate::reaction::read as reactions;
-use crate::read::split_extension;
 use crate::spawn::groups;
 use crate::weapon::fuses::AT_ONCE;
 use crate::weapon::{aiming, backfire, fuses, gunfire};
@@ -32,7 +33,6 @@ use contracts::model::profiles::{
 };
 use contracts::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
 use contracts::report::Report;
-use geometry::space::Point;
 use support::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
 
 /// Delay in seconds that nobody notices.
@@ -142,36 +142,6 @@ fn fly(bot: Sourced<Bot>, flight: Sourced<Journey>) -> Sourced<Bot> {
     bot.value.blast = blast;
     (bot.value.boost, bot.value.dash) = (None, None);
     bot
-}
-
-/// Returns the items of a list that are not empty.
-pub(crate) fn split_names(list: &str) -> Vec<&str> {
-    list.split(';').filter(|name| !name.is_empty()).collect()
-}
-
-/// Returns the names in a list with their weights. Names without a usable
-/// weight have the weight 1, and those with the weight 0 are left out, unless
-/// that leaves none.
-fn weighted<'a>(profile: &'a Settings, names: &str, weights: &str) -> Vec<(&'a str, f64)> {
-    let weights = profile.text(weights).split(';');
-    let weights = weights.map(|weight| parse_number(weight).unwrap_or(1.0));
-    let names = profile.text(names).split(';');
-    let names = names.zip(weights.chain(std::iter::repeat(1.0)));
-    let mut entries: Vec<_> = names.filter(|(name, _)| !name.is_empty()).collect();
-    if entries.iter().all(|(_, weight)| *weight == 0.0) {
-        entries.iter_mut().for_each(|(_, weight)| *weight = 1.0);
-    }
-    entries.retain(|(_, weight)| *weight > 0.0);
-    entries
-}
-
-/// Reads a vector such as `X=3000.000 Y=0.000 Z=0.000`. Numbers that are missing
-/// or not usable are 0.
-pub(crate) fn vector(text: &str) -> Point {
-    let axes = text.split_whitespace();
-    let axes = axes.map(|axis| parse_signed(axis.split_once('=')?.1));
-    let mut axes = axes.map(Option::unwrap_or_default);
-    Point::from([(); 3].map(|()| axes.next().unwrap_or_default()))
 }
 
 /// Returns the name of a section.
@@ -1050,7 +1020,7 @@ fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
     Character {
         name: name.to_owned(),
         hitbox: hitbox(profile),
-        eye_height: vector(profile.text("CameraOffset")).z + Rise::read(profile).camera(),
+        eye_height: parse_vector(profile.text("CameraOffset")).z + Rise::read(profile).camera(),
         health: profile.number("MaxHealth").unwrap_or_default(),
         regeneration: profile.signed("HealthRegenPerSec"),
         hit_pause: hit_pause(profile),
@@ -1585,7 +1555,7 @@ fn explosion_losses(
 fn projectile(profile: &Settings) -> Projectile {
     let number = |key| profile.number(key).unwrap_or_default();
     let speeds = ["MuzzleVelocityMin", "MuzzleVelocityMax"];
-    let speeds = speeds.map(|key| vector(profile.text(key)).length());
+    let speeds = speeds.map(|key| parse_vector(profile.text(key)).length());
     let trails = ["ParticleProjectileTrail", "ProjectileTrail"].map(|key| profile.text(key));
     Projectile {
         speed: Range::new(speeds[0], speeds[1]).mean(),

@@ -7,7 +7,7 @@ mod tests;
 
 use crate::file::sections::Sections;
 use crate::file::templates::ROTATION;
-use crate::write::format_number;
+use crate::file::text::format_number;
 use contracts::model::{Bots, Order};
 
 /// Most slots for bots that are written.

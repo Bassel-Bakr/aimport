@@ -1,7 +1,7 @@
 //! Tests with the recorded tables.
 
 use super::*;
-use crate::read::profiles::vector;
+use crate::file::text::parse_vector;
 use crate::recorded::{Finding, Table, compare, compare_equal};
 
 /// Settings that the game sets to 0 first, and then to what its file `ProfileDefaults` has.
@@ -18,7 +18,10 @@ fn missing_keys_have_the_defaults_of_the_game() {
         if REPLACED.contains(&key) {
             Finding::NoRule
         } else if row.numbers("value").len() == 3 {
-            compare(&vector(settings.text(key)).axes(), &row.numbers("value"))
+            compare(
+                &parse_vector(settings.text(key)).axes(),
+                &row.numbers("value"),
+            )
         } else {
             compare_equal(settings.number(key), Some(row.number("value")))
         }

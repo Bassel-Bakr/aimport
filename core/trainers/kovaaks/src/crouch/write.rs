@@ -1,7 +1,7 @@
 //! Writes how bots crouch (docs/porting-followup.md, C-022).
 
 use crate::file::sections::Pair;
-use crate::write::format_number;
+use crate::file::text::format_number;
 use contracts::model::profiles::{Bot, Crouching, Held, Pattern, Shape, weighted_mean};
 
 /// How fast a bot goes down and up, as files have it for one that does so at once.

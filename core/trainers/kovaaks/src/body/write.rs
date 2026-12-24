@@ -4,7 +4,7 @@
 use crate::HEALTH_STEP;
 use crate::common::rise::Rise;
 use crate::file::sections::Pair;
-use crate::write::format_number;
+use crate::file::text::{format_number, format_vector};
 use contracts::model::profiles::{Character, ClearView, Hitbox, Movement, Range, Shape};
 
 /// Number of weapons that a character can carry.
@@ -42,11 +42,6 @@ pub(crate) struct Role<'a> {
     pub invincible: bool,
 }
 
-/// Writes three distances.
-pub(crate) fn vector([x, y, z]: [f64; 3]) -> String {
-    format!("X={x:.3} Y={y:.3} Z={z:.3}")
-}
-
 /// Returns the settings of a character that differ from the template.
 pub(crate) fn character(character: &Character, role: &Role) -> Vec<Pair> {
     let mut weapons = role.weapons.to_vec();
@@ -54,7 +49,7 @@ pub(crate) fn character(character: &Character, role: &Role) -> Vec<Pair> {
     let delay = |time: f64| format_number(time.max(SHORTEST_DELAY));
     let invincible = role.invincible.to_string();
     let rise = Rise::of(&character.hitbox);
-    let offset = vector([0.0, 0.0, -rise.body()]);
+    let offset = format_vector([0.0, 0.0, -rise.body()]);
     let mut pairs = vec![
         ("MaxHealth", format_number(character.health)),
         ("WeaponProfileNames", weapons.join(";")),
@@ -63,7 +58,7 @@ pub(crate) fn character(character: &Character, role: &Role) -> Vec<Pair> {
         ("BlockedSpawnRadius", format_number(role.free_radius)),
         (
             "CameraOffset",
-            vector([0.0, 0.0, character.eye_height - rise.camera()]),
+            format_vector([0.0, 0.0, character.eye_height - rise.camera()]),
         ),
         ("SpawnOffsetMin", offset.clone()),
         ("SpawnOffsetMax", offset),

@@ -7,6 +7,7 @@ use crate::recorded::{
     shown,
 };
 use contracts::trainer::{Trainer, find_nothing};
+use geometry::space::Point;
 
 /// Highest angle of the spread in the game.
 const WIDEST: f64 = 360.0;

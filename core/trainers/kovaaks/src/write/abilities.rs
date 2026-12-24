@@ -7,10 +7,10 @@
 
 use crate::dash::write as dashes;
 use crate::file::sections::{Pair, Sections};
+use crate::file::text::format_number;
 use crate::flight::write as boosts;
 use crate::reaction::freezes;
 use crate::read::profiles::SHORTEST_TRY;
-use crate::write::format_number;
 use contracts::model::profiles::{Bot, Range};
 use contracts::report::Report;
 
