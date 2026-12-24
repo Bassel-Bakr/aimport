@@ -7,5 +7,6 @@ pub(crate) mod events;
 pub(crate) mod lifts;
 pub(crate) mod meshes;
 pub(crate) mod profiles;
+pub(crate) mod room;
 pub(crate) mod steering;
 pub(crate) mod weapons;

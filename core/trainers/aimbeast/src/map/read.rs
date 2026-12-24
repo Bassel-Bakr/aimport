@@ -3,6 +3,7 @@
 use crate::common::bodies::HALF_PLAYER;
 use crate::common::meshes::is_simplified;
 use crate::common::meshes::parts;
+use crate::common::room::Room;
 use crate::file::files::Files;
 use crate::file::files::Profile;
 use crate::file::format::FString;
@@ -13,7 +14,6 @@ use crate::file::schema::MAP;
 use crate::spawn::blocked;
 use crate::spawn::blocked::MOVED;
 use crate::spawn::blocked::NOWHERE;
-use crate::spawn::write::Room;
 use crate::zone;
 use contracts::model::Sourced;
 use contracts::model::map::Area;
