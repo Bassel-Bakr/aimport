@@ -6,6 +6,7 @@ import type { Change, Item, Line, Pair, Plan, Sheet } from '../core/data';
 import { advice } from '../core/download';
 import { type Aim, aimAt } from '../core/forming';
 import { type Met, pick } from '../core/picking';
+import { type Source, sourceOf } from '../core/source';
 import { type Ray, type Vec3, each, plus } from '../core/vectors';
 import { Catalog } from './catalog';
 import { isWeb } from './link';
@@ -20,6 +21,37 @@ const STAND = 100;
 
 /** Rounds a length to whole steps. */
 export const snap = (value: number): number => Math.round(value / SNAP) * SNAP;
+
+/** A change with what only the page knows about it. */
+export type Step = Change & {
+  /** How somebody made the shape that begins here. */
+  source?: Source;
+  /** Whether it belongs together with the one before it. */
+  isJoined?: boolean;
+};
+
+/** An imported shape of the map. */
+export interface Root {
+  /** Its settings. */
+  source: Source;
+  /** Its mesh, if it has any. */
+  body: Item | null;
+  /** The changes that take it away. */
+  gone: Change[];
+}
+
+/** Returns what the server needs to know about a change. */
+const bare = ({ source: _source, isJoined: _isJoined, ...change }: Step): Change => change;
+
+/** Returns the position of the first of the changes that belong together with one. */
+function firstOf(steps: Step[], at: number): number {
+  let first = at;
+  while (first > 0 && steps[first]?.isJoined) first--;
+  return first;
+}
+
+/** Returns all changes but the last ones that belong together. */
+const withoutLast = (steps: Step[]): Step[] => steps.slice(0, firstOf(steps, steps.length - 1));
 
 /** Where an item is while somebody drags it. */
 export type Dragged = Pick<Item, 'middle'> & Partial<Pick<Item, 'size'>>;
@@ -42,7 +74,9 @@ export class Builder {
   /** The name of the copy. */
   readonly name = signal('');
   /** All changes in their order. */
-  readonly changes = signal<Change[]>([]);
+  readonly changes = signal<Step[]>([]);
+  /** How many steps somebody can take back. */
+  readonly count = computed(() => this.changes().filter((step) => !step.isJoined).length);
   /** What can be changed. */
   readonly sheet = signal<Sheet | null>(null);
   /** The game of the conversion. */
@@ -70,6 +104,16 @@ export class Builder {
     const item = this.sheet()?.items.find(({ id }) => id === this.id());
     return item ? { ...item, ...this.dragged() } : null;
   });
+  /** Everything in the map with a mesh that is not one of the game, and how it was made if that is known. */
+  readonly shapes = computed(() => {
+    const items = this.sheet()?.items.filter(({ mesh }) => mesh) ?? [];
+    return items.map((item) => ({ item, root: this.rootOf(item) }));
+  });
+  /** How the chosen item was imported, if that is known. */
+  readonly root = computed(() => {
+    const chosen = this.chosen();
+    return chosen && this.rootOf(chosen);
+  });
   /** Whether the numbers of items are about to change, so nobody can use them. */
   isStale = false;
   /** The number of the scenario. */
@@ -83,7 +127,7 @@ export class Builder {
 
   /** What the server needs to make the copy. */
   get plan(): Plan {
-    return { name: this.name(), changes: this.changes() };
+    return { name: this.name(), changes: this.changes().map(bare) };
   }
 
   /** Begins to edit a copy of a scenario, with the changes of last time. */
@@ -120,7 +164,11 @@ export class Builder {
   accept({ sheet, games }: Pair): void {
     if (!sheet) return;
     const old = new Set(this.sheet()?.items.map(({ id }) => id));
-    if (this.wantsNew) this.id.set(sheet.items.find(({ id }) => !old.has(id))?.id ?? null);
+    if (this.wantsNew) {
+      const made = sheet.items.find(({ change }) => (change ?? -1) >= this.good);
+      const item = made ?? sheet.items.find(({ id }) => !old.has(id));
+      this.id.set(item?.id ?? null);
+    }
     this.wantsNew = this.isStale = false;
     this.sheet.set(sheet);
     this.good = this.changes().length;
@@ -136,7 +184,7 @@ export class Builder {
       this.notice.complain(message + (count ? hint : ''));
       return;
     }
-    if (count > this.good) this.changes.update((changes) => changes.slice(0, -1));
+    if (count > this.good) this.changes.update(withoutLast);
     this.keep();
     this.forget();
     this.refusals.update((refusals) => refusals + 1);
@@ -148,7 +196,10 @@ export class Builder {
   /** Remembers the changes in this browser. */
   private keep(): void {
     try {
-      localStorage.setItem(this.key, JSON.stringify(this.plan));
+      localStorage.setItem(
+        this.key,
+        JSON.stringify({ name: this.name(), changes: this.changes() }),
+      );
     } catch {
       this.notice.complain(
         'This browser has no room to remember all changes. Save the copy before you close the page.',
@@ -198,7 +249,7 @@ export class Builder {
   /** Takes back the last change. */
   undo(): void {
     if (!this.changes().length) return;
-    this.changes.update((changes) => changes.slice(0, -1));
+    this.changes.update(withoutLast);
     this.good = Math.min(this.good, this.changes().length);
     this.renumber();
   }
@@ -266,38 +317,74 @@ export class Builder {
     this.add({ do: 'place', item: id, middle, size, turn });
   }
 
-  /** Copies or removes the chosen item. */
+  /** Copies or removes the chosen item. A shape goes away with its path. */
   act(what: 'copy' | 'remove'): void {
     const item = this.id();
     if (item === null || this.isStale) return;
+    const root = this.root();
+    const isShape = what === 'remove' && root?.body?.id === item;
+    const steps: Change[] = isShape ? root.gone : [{ do: what, item }];
+    this.put(steps);
     this.wantsNew = what === 'copy';
-    this.changes.update((changes) => [...changes, { do: what, item }]);
-    this.renumber();
   }
 
   /** Returns what the middle of the picture looks at, and how far away that is. */
-  private seen(showsHidden: boolean): (Met & { ray: Ray }) | null {
+  private seen(
+    showsHidden: boolean,
+    counts: (item: Item) => boolean = () => true,
+  ): (Met & { ray: Ray }) | null {
     const [view] = this.pictures.views;
     const ray = view.ray(0.5, 0.5);
     const sheet = this.sheet();
     if (!ray || !sheet) return null;
-    const seen = sheet.items.filter((item) => showsHidden || !item.is_hidden);
+    const seen = sheet.items.filter((item) => (showsHidden || !item.is_hidden) && counts(item));
     return { ray, ...pick(seen, ray, view.last?.highest ?? null) };
   }
 
-  /** Returns where something flat has to stand to be in the middle of the picture. */
-  aim(eyes: Vec3, showsHidden: boolean): Aim | null {
-    const met = this.seen(showsHidden);
+  /** Returns where something flat has to stand to be in the middle of the picture. Only blocks count, but not the shape itself. */
+  aim(eyes: Vec3, showsHidden: boolean, shape: Item | null = null): Aim | null {
+    const met = this.seen(showsHidden, ({ id, kind }) => kind === 'block' && id !== shape?.id);
     if (!met) return null;
     const { ray, far, item } = met;
     return far <= FARTHEST ? aimAt(ray, far, item, eyes) : aimAt(ray, FARTHEST, null, eyes);
   }
 
-  /** Adds changes that put something new into the map. */
-  put(...changes: Change[]): void {
+  /** Returns how an item was imported and what takes it away again. A duplicate goes alone. */
+  private rootOf(item: Item): Root | null {
+    const steps = this.changes();
+    const remove: Change = { do: 'remove', item: item.id };
+    if (item.change === null) {
+      const source = item.mesh?.note ? sourceOf(item.mesh.note) : null;
+      return source && { source: { ...source, isFollowed: false }, body: item, gone: [remove] };
+    }
+    const first = firstOf(steps, item.change);
+    const source = steps[first]?.source;
+    if (!source) return null;
+    const next = steps.findIndex((step, i) => i > first && !step.isJoined);
+    const last = next < 0 ? steps.length : next;
+    const isOwn = ({ change }: Item): boolean =>
+      change !== null && change >= first && change < last;
+    const meshes = this.sheet()?.items.filter((it) => it.mesh && isOwn(it)) ?? [];
+    if (item.mesh && source.kind === 'prop' && meshes[0]?.id !== item.id) {
+      return { source: { ...source, isFollowed: false }, body: item, gone: [remove] };
+    }
+    const made = steps.flatMap((step, change): Change[] =>
+      change >= first && change < last && ['shape', 'path', 'spawns'].includes(step.do)
+        ? [{ do: 'drop', change }]
+        : [],
+    );
+    return { source, body: item.mesh ? item : (meshes[0] ?? null), gone: [remove, ...made] };
+  }
+
+  /** Adds changes that belong together and put something new into the map, with the settings that it was made with. */
+  put(changes: Change[], source?: Source): void {
     if (this.isStale) return;
     this.wantsNew = true;
-    this.changes.update((old) => [...old, ...changes]);
+    const steps = changes.map((change, i) => ({
+      ...change,
+      ...(i ? { isJoined: true } : { source }),
+    }));
+    this.changes.update((old) => [...old, ...steps]);
     this.renumber();
   }
 
@@ -309,6 +396,6 @@ export class Builder {
     const place = each(plus(ray.from, ray.way, Math.min(far, FARTHEST)), snap);
     const lift: Vec3 = [0, 0, ['bots', 'player'].includes(kind) ? STAND : HALF];
     const middle = far <= FARTHEST ? plus(place, lift) : place;
-    this.put({ do: 'add', kind, middle });
+    this.put([{ do: 'add', kind, middle }]);
   }
 }

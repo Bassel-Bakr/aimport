@@ -9,19 +9,28 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
-import type { Change } from '../core/data';
-import { type Drawing, drawFile, drawText } from '../core/drawing';
+import type { Change, Item } from '../core/data';
+import { type Drawing, drawAgain, drawFile, drawText, pictureOf } from '../core/drawing';
 import {
+  type Aim,
+  type Box,
   type Frame,
+  ROOM,
+  boxAround,
+  carried,
   coatsOf,
+  inPlaceOf,
   lengthOf,
   middleOf,
   placeAt,
   roundTrip,
+  sideOf,
   strip,
+  upright,
 } from '../core/forming';
 import {
   type Spot,
@@ -34,14 +43,15 @@ import {
   spread,
   thin,
   toleranceOf,
+  tour,
 } from '../core/shape';
+import { type ShapeKind, type Source, noteOf } from '../core/source';
 import { type Vec3, each, length, minus } from '../core/vectors';
 import { Builder } from '../state/builder';
 import { Panes } from '../state/panes';
+import { Notice } from '../state/notice';
 import { Session } from '../state/session';
-
-/** What a shape becomes. */
-type Kind = 'prop' | 'path' | 'spawns';
+import { Hint } from './hint';
 
 const FONTS = [
   { name: 'Sans', font: '"Geist Variable", sans-serif' },
@@ -51,10 +61,38 @@ const FONTS = [
 ];
 const SHARE = 0.6;
 const STEP = 50;
-const ROOM = 5;
+const ROW = 20;
+const GAP_STEP = 10;
 const LINE_WIDTH = 6;
-const LINE_COLOUR = 'ffffff';
 const MARGIN = 0.06;
+const WORDS = {
+  add: {
+    title: 'Import a shape',
+    about: 'A picture, an SVG or text. It lands where the upper picture looks.',
+    button: 'Add to the map',
+    icon: 'icon-[lucide--plus]',
+  },
+  edit: {
+    title: 'Edit a shape',
+    about: 'It stays where it is in the map.',
+    button: 'Apply',
+    icon: 'icon-[lucide--check]',
+  },
+  replace: {
+    title: 'Replace a wall',
+    about: 'The shape takes its place. The wall stays there, solid but invisible.',
+    button: 'Replace the wall',
+    icon: 'icon-[lucide--replace]',
+  },
+};
+const WIDTHS: Record<ShapeKind, string> = {
+  prop: 'How wide the whole shape is in the map. Its height follows from that.',
+  path: 'How wide the whole path is in the map. A wider one is longer, so a round takes more time at the same speed.',
+  spawns:
+    'How wide the whole word or picture is in the map. A wider one has room for more spawn points at the same distance.',
+};
+const GAP =
+  'How far each spawn point is from its neighbours. With less distance there are more of them, and the shape is easier to recognise. Parts that are much thinner than the distance can stay empty.';
 
 /** Rounds a point to a tenth of a millimetre. */
 const rounded = (place: Vec3): Vec3 => each(place, (value) => Math.round(value * 100) / 100);
@@ -66,7 +104,7 @@ const written = (line: Spot[]): string =>
 /** Asks for a picture or text and what it becomes, and shows what somebody gets. */
 @Component({
   selector: 'app-import',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, Hint],
   templateUrl: './import.html',
 })
 export class Import {
@@ -74,28 +112,54 @@ export class Import {
   protected readonly builder = inject(Builder);
   /** The scenario that is shown. */
   private readonly session = inject(Session);
+  /** What says that something does not work. */
+  private readonly notice = inject(Notice);
   /** What is open. */
   private readonly panes = inject(Panes);
   /** The dialog. */
   private readonly box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
+  /** What the width is. */
+  protected readonly widths = WIDTHS;
+  /** What the distance is. */
+  protected readonly gaps = GAP;
+  /** The scenario of the copy. */
+  private readonly scene = computed(() => this.session.pair()?.scenes[0]);
+  /** The shape that somebody edits, if it is no new one. */
+  private readonly root = ['edit', 'bring'].includes(this.panes.shape() ?? '')
+    ? this.builder.root()
+    : null;
+  /** Whether it only comes to where the upper picture looks, without the dialog. */
+  private readonly isBrought = this.panes.shape() === 'bring';
+  /** The settings that it was made with. */
+  private readonly last = this.root?.source;
+  /** The wall that the shape replaces. */
+  private readonly block = this.panes.shape() === 'replace' ? this.builder.chosen() : null;
+  /** What the dialog says. */
+  protected readonly words = WORDS[this.last ? 'edit' : this.block ? 'replace' : 'add'];
+  /** The side of it that the player sees. */
+  private readonly side = this.block && sideOf(this.block, this.eyes());
+  /** The width and height of the wall whose place the shape has. */
+  protected readonly wall = this.last?.wall ?? this.side?.wall ?? null;
   /** The fonts for text. */
   protected readonly fonts = FONTS;
   /** What a shape can become. */
-  protected readonly kinds: { kind: Kind; name: string; icon: string }[] = [
+  protected readonly kinds: { kind: ShapeKind; name: string; icon: string }[] = [
     { kind: 'prop', name: 'Prop', icon: 'icon-[lucide--box]' },
     { kind: 'path', name: 'Path', icon: 'icon-[lucide--route]' },
     { kind: 'spawns', name: 'Spawn points', icon: 'icon-[lucide--map-pin]' },
   ];
   /** Whether the shape is text. */
-  protected readonly isText = signal(false);
+  protected readonly isText = signal(this.last?.isText ?? false);
   /** The text. */
-  protected readonly text = signal('AIM');
-  /** The font of the text. */
-  protected readonly font = signal(FONTS[0].font);
+  protected readonly text = signal(this.last?.text ?? 'AIM');
+  /** The name of its font. */
+  protected readonly font = signal(this.last?.font ?? 'Mono');
   /** The colour of the text. */
-  protected readonly colour = signal('#ffffff');
+  protected readonly colour = signal(this.last?.colour ?? '#ffffff');
+  /** The colours that replace those of the picture. */
+  private readonly paints = signal(this.last?.paints ?? {});
   /** The name of the file. */
-  protected readonly name = signal('');
+  protected readonly name = signal(this.last?.name ?? '');
   /** What is in the file. */
   private readonly drawn = signal<Drawing | null>(null);
   /** What went wrong with the file. */
@@ -103,26 +167,33 @@ export class Import {
   /** What somebody imports. */
   protected readonly drawing = computed(() => {
     if (!this.isText()) return this.drawn();
-    return this.text().trim() ? drawText(this.text(), this.font(), this.colour()) : null;
+    const { font } = FONTS.find(({ name }) => name === this.font()) ?? FONTS[0];
+    return this.text().trim() ? drawText(this.text(), font, this.colour()) : null;
   });
-  /** The scenario of the copy. */
-  private readonly scene = computed(() => this.session.pair()?.scenes[0]);
   /** The names of both games, the one of the copy first. */
   protected readonly games = computed((): string[] => this.session.pair()?.games ?? []);
   /** How many colours the map has room for, or nothing if it cannot have shapes and paths. */
-  protected readonly room = computed(() => this.builder.sheet()?.colours ?? null);
+  protected readonly room = computed(() => {
+    const free = this.builder.sheet()?.colours ?? null;
+    return free === null ? null : free + this.freed();
+  });
   /** What the shape becomes. */
-  protected readonly kind = linkedSignal((): Kind => (this.room() === null ? 'spawns' : 'prop'));
+  protected readonly kind = linkedSignal((): ShapeKind =>
+    this.room() === null ? 'spawns' : (this.last?.kind ?? 'prop'),
+  );
   /** The largest number of colours that somebody wants. */
-  protected readonly most = linkedSignal(() => this.room() ?? 0);
-  /** Whether the background is no part of the shape. */
-  protected readonly isCutOut = signal(true);
+  protected readonly most = linkedSignal(() => {
+    const room = this.room() ?? 0;
+    return Math.min(this.last?.kind === 'prop' ? this.last.most : room, room);
+  });
+  /** Whether the background is no part of the shape. A wall has no holes, so there it is one. */
+  protected readonly isCutOut = signal(this.last?.isCutOut ?? !this.wall);
   /** How closely the shape follows the picture, in percent. */
-  protected readonly detail = signal(60);
+  protected readonly detail = signal(this.last?.detail ?? 60);
   /** Whether only the front is there. */
-  protected readonly isFlat = linkedSignal(() => this.isFixed());
+  protected readonly isFlat = linkedSignal(() => this.last?.isFlat ?? this.isFixed());
   /** How thick the shape is. */
-  protected readonly thickness = signal(10);
+  protected readonly thickness = signal(this.last?.thickness ?? 10);
   /** Whether the player always stays at the same place. */
   protected readonly isFixed = computed(() => this.scene()?.is_fixed ?? false);
   /** The bots that can get a path. */
@@ -130,20 +201,42 @@ export class Import {
     const bots = this.scene()?.bots.filter((bot) => !bot.is_helper) ?? [];
     return [...new Set(bots.map(({ name }) => name))];
   });
+  /** The bots that cannot fly along it. */
+  private readonly walkers = computed(() => this.builder.sheet()?.walkers ?? []);
+  /** Whether the bot of the path is one of them. */
+  protected readonly isWalking = computed(() => this.walkers().includes(this.bot()));
   /** The bot that gets the path. */
-  protected readonly bot = linkedSignal(() => this.bots().at(0) ?? '');
+  protected readonly bot = linkedSignal(() => {
+    const bots = this.bots();
+    const best = bots.find((bot) => !this.walkers().includes(bot)) ?? bots.at(0);
+    return bots.find((bot) => bot === this.last?.bot) ?? best ?? '';
+  });
+  /** Whether a bot flies along the edge of a prop. */
+  protected readonly isFollowed = signal(this.last?.isFollowed ?? false);
+  /** Whether it does that now. */
+  private readonly follows = computed(
+    () => this.kind() === 'prop' && this.isFollowed() && !!this.bot(),
+  );
   /** The speed of the bot. */
-  protected readonly speed = signal(800);
+  protected readonly speed = signal(this.last?.speed ?? 800);
   /** Whether the end of a line leads straight back to its start. */
-  protected readonly isRound = signal(false);
+  protected readonly isRound = signal(this.last?.isRound ?? false);
   /** Whether the player sees the path. */
-  protected readonly isDrawn = signal(false);
-  /** The distance between two spawn points. */
-  protected readonly gap = signal(100);
-  /** Where the upper picture looked when the dialog was opened. */
-  private readonly aim = this.builder.aim(this.eyes(), this.session.showsClips());
+  protected readonly isDrawn = signal(this.last?.isDrawn ?? false);
+  /** The colour of the path. */
+  protected readonly ink = signal(this.last?.ink ?? '#ffffff');
+  /** Where the shape stands: as before, at the wall, or where the upper picture looked when the dialog was opened. */
+  private readonly aim = this.isBrought
+    ? this.seen()
+    : (this.last?.aim ?? this.side?.aim ?? this.seen());
+  /** Whether the shape has exactly the size of the wall. */
+  protected readonly isStretched = signal(this.last?.isStretched ?? false);
   /** How wide the shape is in the map. */
-  protected readonly width = signal(this.firstWidth());
+  protected readonly width = linkedSignal(() => this.last?.width ?? this.firstWidth());
+  /** The distance between two spawn points. At first, letters of a short word are easy to read. */
+  protected readonly gap = signal(this.last?.gap ?? this.firstGap());
+  /** Whether the old spawn points go away. */
+  protected readonly isOnly = signal(this.last?.isOnly ?? true);
 
   /** The cells, sorted into colours. */
   protected readonly grid = computed(() => {
@@ -153,11 +246,15 @@ export class Import {
   });
   /** How closely the shape follows the picture, from 0 to 1. */
   private readonly share = computed(() => this.detail() / 100);
-  /** The areas of all colours. */
+  /** The areas of all colours of the picture. */
   protected readonly parts = computed(() => {
     const grid = this.grid();
     return grid ? partsOf(grid, this.share()) : [];
   });
+  /** The same areas with the colours that somebody wants. */
+  protected readonly painted = computed(() =>
+    this.parts().map((part) => ({ ...part, colour: this.paints()[part.colour] ?? part.colour })),
+  );
   /** Whether the shape is a line that ends somewhere else than it begins. */
   protected readonly isOpen = computed(() => {
     const drawing = this.drawing();
@@ -168,7 +265,7 @@ export class Import {
     const [grid, drawing] = [this.grid(), this.drawing()];
     if (!grid || !drawing) return [];
     const { line, isClosed } = drawing;
-    if (!line) return outline(grid, this.share());
+    if (!line) return (this.isText() ? tour : outline)(grid, this.share());
     const whole = isClosed ? [...line, line[0]] : line;
     const thinned = thin(whole, toleranceOf(this.share(), grid));
     return isClosed ? thinned.slice(0, -1) : roundTrip(thinned, this.isRound());
@@ -182,43 +279,58 @@ export class Import {
   /** Centimetres of a cell. */
   private readonly size = computed(() => {
     const [low, high] = this.bounds();
-    return this.width() / Math.max(high[0] - low[0], 1);
+    const width = this.wall && this.isStretched() ? this.wall[0] : this.width();
+    return width / Math.max(high[0] - low[0], 1);
+  });
+  /** How many times as high as wide a cell is. */
+  private readonly tall = computed(() => {
+    const [low, high] = this.bounds();
+    if (!this.wall || !this.isStretched()) return 1;
+    return this.wall[1] / Math.max(high[1] - low[1], 1) / this.size();
   });
   /** Where the spawn points are in the picture. */
   protected readonly spots = computed(() => {
     const grid = this.grid();
     return grid && this.kind() === 'spawns' ? spread(grid, this.gap() / this.size()) : [];
   });
-  /** How much the shape needs in front of a wall. */
-  private readonly space = computed(() => {
-    if (this.kind() === 'prop') {
-      return this.aim?.isTop ? 0 : ROOM + (this.isFlat() ? 0 : this.thickness());
-    }
+  /** How far a bot must stay away from everything. */
+  private readonly reach = computed(() => {
     const bots = this.scene()?.bots ?? [];
     return ROOM + Math.max(0, ...bots.map(({ radius, height }) => Math.max(radius, height / 2)));
+  });
+  /** How much the shape needs in front of a wall or above the ground. */
+  private readonly space = computed(() => {
+    if (this.kind() !== 'prop') return this.reach();
+    if (this.aim?.isTop) return this.follows() ? this.reach() : 0;
+    return this.wall ? 0 : ROOM + (this.isFlat() ? 0 : this.thickness());
   });
   /** Where the shape stands in the map. */
   private readonly frame = computed((): Frame | null => {
     if (!this.aim) return null;
     const [low, high] = this.bounds();
-    const size = this.size();
+    const [size, tall] = [this.size(), this.tall()];
     return {
-      middle: middleOf(this.aim, (high[1] - low[1]) * size, this.space()),
+      middle: middleOf(this.aim, (high[1] - low[1]) * size * tall, this.space()),
       yaw: this.aim.yaw,
       size,
+      tall,
       centre: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2],
     };
   });
-  /** The mesh. */
+  /** The mesh, as it is before somebody moves it. */
   private readonly coats = computed(() => {
     const frame = this.frame();
-    if (!frame || this.kind() !== 'prop') return [];
-    return coatsOf(this.parts(), frame, this.isFlat() ? 0 : this.thickness());
+    if (!frame || this.kind() === 'spawns') return [];
+    if (this.kind() === 'prop') {
+      return coatsOf(this.painted(), frame, this.isFlat() ? 0 : this.thickness());
+    }
+    const isThere = this.isDrawn() && this.line().length > 2;
+    return isThere ? [strip(this.line(), frame, this.ink().slice(1), LINE_WIDTH)] : [];
   });
   /** Count of the corners of the mesh, and of those that it would have with all faces. */
   protected readonly corners = computed(() => {
     const frame = this.frame();
-    const whole = frame && this.isFlat() ? coatsOf(this.parts(), frame, 1) : [];
+    const whole = frame && this.isFlat() ? coatsOf(this.painted(), frame, 1) : [];
     return [this.coats(), whole].map((coats) =>
       coats.reduce((sum, coat) => sum + coat.corners.length, 0),
     );
@@ -233,40 +345,58 @@ export class Import {
     const [low, high] = this.bounds();
     const edge = MARGIN * Math.max(high[0] - low[0], high[1] - low[1], 1);
     const [left, top] = [low[0] - edge, low[1] - edge];
-    const view = [left, top, high[0] - low[0] + 2 * edge, high[1] - low[1] + 2 * edge];
+    const tall = this.tall();
+    const height = high[1] - low[1] + 2 * edge;
+    const view = [left, top * tall, high[0] - low[0] + 2 * edge, height * tall];
     const isPath = this.kind() === 'path';
+    const hasLine = isPath || this.follows();
     return {
       view: view.join(' '),
-      parts: isPath ? [] : this.parts().map((part) => this.triangles(part.colour, part.areas)),
-      line: isPath && this.line().length ? `${written(this.line())}Z` : '',
-      start: isPath ? this.line().at(0) : undefined,
+      stretch: `scale(1 ${tall})`,
+      parts: isPath ? [] : this.painted().map((part) => this.triangles(part.colour, part.areas)),
+      line: hasLine && this.line().length ? `${written(this.line())}Z` : '',
+      start: hasLine ? this.line().at(0) : undefined,
       dot: Math.max(edge / 4, 2),
       radius: Math.min(this.gap() / this.size() / 3, edge),
     };
   });
-  /** What changes in the copy, or nothing if something is missing. */
+  /** The path of the bot, if it has one. */
+  private readonly path = computed((): Change[] => {
+    const [frame, line] = [this.frame(), this.line()];
+    if (!frame || line.length < 3 || !this.bot()) return [];
+    const depth = this.kind() === 'prop' ? -this.reach() : 0;
+    const points = line.map((spot) => this.moved(placeAt(frame, spot, depth)));
+    return [{ do: 'path', bot: this.bot(), points, speed: this.speed() }];
+  });
+  /** The change that adds the mesh, if there is any. */
+  private readonly mesh = computed((): Change[] => {
+    const coats = this.coats().map((coat) => ({ ...coat, corners: coat.corners.map(rounded) }));
+    const box = boxAround(this.coats());
+    if (!box) return [];
+    const old = this.old();
+    if (!old) return [{ do: 'shape', coats }];
+    const [middle, size, turn] = inPlaceOf(old.item, old.box, box);
+    return [{ do: 'shape', coats, place: [rounded(middle), rounded(size), turn] }];
+  });
+  /** The mesh from before, and the box that the shape would have if nobody had moved it. */
+  private readonly old = computed((): { item: Item; box: Box } | null => {
+    const { body, source } = this.root ?? {};
+    if (!body || !source?.box) return null;
+    if (!this.isBrought) return { item: body, box: source.box };
+    const box = boxAround(this.coats());
+    return box && { item: upright(body, source.box, box, !!this.aim?.isTop), box };
+  });
+  /** What becomes of the shape in the copy, or nothing if something is missing. */
   protected readonly result = computed((): Change[] => {
     const frame = this.frame();
     if (!frame) return [];
     if (this.kind() === 'prop') {
-      const coats = this.coats().map((coat) => ({ ...coat, corners: coat.corners.map(rounded) }));
-      return coats.length ? [{ do: 'shape', coats }] : [];
+      const mesh = this.mesh();
+      return mesh.length && this.follows() ? [...mesh, ...this.path()] : mesh;
     }
-    const at = (spot: Spot): Vec3 => rounded(placeAt(frame, spot));
-    if (this.kind() === 'spawns') {
-      return this.spots().length ? [{ do: 'spawns', places: this.spots().map(at) }] : [];
-    }
-    const line = this.line();
-    if (line.length < 3 || !this.bot()) return [];
-    const path: Change = {
-      do: 'path',
-      bot: this.bot(),
-      points: line.map(at),
-      speed: this.speed(),
-    };
-    if (!this.isDrawn()) return [path];
-    const drawn = strip(line, frame, LINE_COLOUR, LINE_WIDTH);
-    return [{ do: 'shape', coats: [{ ...drawn, corners: drawn.corners.map(rounded) }] }, path];
+    if (this.kind() === 'path') return this.path().length ? [...this.mesh(), ...this.path()] : [];
+    const places = this.spots().map((spot) => this.moved(placeAt(frame, spot)));
+    return places.length ? [{ do: 'spawns', places, is_only: this.isOnly() }] : [];
   });
 
   /** What helps if nothing is left of the shape. */
@@ -279,9 +409,31 @@ export class Import {
       : 'Try it with the background or with more detail.';
   });
 
-  /** Opens the dialog above everything else. */
+  /** Opens the dialog above everything else, and draws the picture of last time. */
   constructor() {
-    afterNextRender(() => this.box().nativeElement.showModal());
+    const picture = this.last?.picture;
+    const isDrawn = picture ? this.show(drawAgain(picture)) : Promise.resolve(true);
+    afterNextRender(() => {
+      if (this.isBrought) void isDrawn.then(() => this.bring());
+      else this.box().nativeElement.showModal();
+    });
+  }
+
+  /** Puts the shape where the upper picture looks. */
+  private bring(): void {
+    if (this.result().length) {
+      this.add();
+    } else {
+      this.notice.complain(this.problem() || 'There is nothing in front of you to put it at.');
+    }
+    this.leave();
+  }
+
+  /** Returns where the upper picture looks. A shape that had the size of a wall is a bit in front of the new one. */
+  private seen(): Aim | null {
+    const aim = this.builder.aim(this.eyes(), this.session.showsClips(), this.root?.body);
+    if (!aim || aim.isTop || !this.last?.wall) return aim;
+    return { ...aim, place: middleOf(aim, 0, ROOM) };
   }
 
   /** Returns the eyes of the player. */
@@ -289,10 +441,34 @@ export class Import {
     return this.scene()?.eyes ?? [0, 0, 0];
   }
 
-  /** Returns a width that fills a good part of what the player sees. */
+  /** Counts the colours that nothing else needs once the old shape is gone. */
+  private freed(): number {
+    const { body } = this.root ?? {};
+    const others = this.builder.shapes().filter(({ item }) => item.id !== body?.id);
+    const used = new Set(others.flatMap(({ item }) => item.mesh?.colours ?? []));
+    return [...new Set(body?.mesh?.colours)].filter((colour) => !used.has(colour)).length;
+  }
+
+  /** Returns a width that fits the wall, or fills a good part of what the player sees. */
   private firstWidth(): number {
+    if (this.wall && this.drawing()) {
+      const [low, high] = untracked(this.bounds);
+      const share = (high[0] - low[0]) / Math.max(high[1] - low[1], 1);
+      return Math.max(1, Math.round(Math.min(this.wall[0], this.wall[1] * share)));
+    }
     const far = this.aim ? length(minus(this.aim.place, this.eyes())) : 0;
     return Math.max(1, Math.round((far * SHARE) / STEP)) * STEP;
+  }
+
+  /** Returns a distance that leaves some spawn points beside each other in a letter. */
+  private firstGap(): number {
+    return Math.max(1, Math.round(this.width() / ROW / GAP_STEP)) * GAP_STEP;
+  }
+
+  /** Returns where a place of the shape is, if somebody has moved the old one. */
+  private moved(place: Vec3): Vec3 {
+    const old = this.old();
+    return rounded(old ? carried(old.item, old.box, place) : place);
   }
 
   /** Draws the triangles of a colour. */
@@ -309,13 +485,25 @@ export class Import {
     const file = files?.[0];
     if (!file) return;
     this.isText.set(false);
+    if (await this.show(drawFile(file))) this.name.set(file.name);
+  }
+
+  /** Shows a picture as soon as it is drawn. */
+  private async show(drawing: Promise<Drawing>): Promise<boolean> {
     this.problem.set('');
     try {
-      this.drawn.set(await drawFile(file));
-      this.name.set(file.name);
+      this.drawn.set(await drawing);
+      return true;
     } catch (error) {
       this.problem.set(error instanceof Error ? error.message : String(error));
+      return false;
     }
+  }
+
+  /** Gives a colour of the picture, or the text, another one. */
+  protected paint(own: string, wanted: string): void {
+    if (this.isText()) this.colour.set(wanted);
+    else this.paints.update((paints) => ({ ...paints, [own]: wanted.slice(1) }));
   }
 
   /** Takes a file that somebody drops. */
@@ -335,9 +523,46 @@ export class Import {
     input.value = String(this[what]());
   }
 
-  /** Puts the shape into the map. */
+  /** Returns all settings. */
+  private settings(): Source {
+    return {
+      kind: this.kind(),
+      isText: this.isText(),
+      text: this.text(),
+      font: this.font(),
+      colour: this.colour(),
+      name: this.name(),
+      picture: this.isText() ? '' : (this.drawing()?.picture ?? ''),
+      paints: this.paints(),
+      most: this.most(),
+      isCutOut: this.isCutOut(),
+      detail: this.detail(),
+      isFlat: this.isFlat(),
+      thickness: this.thickness(),
+      width: this.width(),
+      isStretched: this.isStretched(),
+      isFollowed: this.isFollowed(),
+      bot: this.bot(),
+      speed: this.speed(),
+      isRound: this.isRound(),
+      isDrawn: this.isDrawn(),
+      ink: this.ink(),
+      gap: this.gap(),
+      isOnly: this.isOnly(),
+      aim: this.aim ?? { place: [0, 0, 0], yaw: 0, isTop: false },
+      wall: this.wall,
+      box: boxAround(this.coats()),
+    };
+  }
+
+  /** Puts the shape into the map, in place of the old one or of a wall. */
   protected add(): void {
-    this.builder.put(...this.result());
+    const source = this.settings();
+    const grid = this.grid();
+    const note = noteOf(source, () => (grid ? pictureOf(grid) : ''));
+    const made = this.result().map((it) => (it.do === 'shape' ? { ...it, note } : it));
+    const hidden: Change[] = this.block ? [{ do: 'hide', item: this.block.id }] : [];
+    this.builder.put([...(this.root?.gone ?? []), ...hidden, ...made], source);
     this.close();
   }
 
@@ -348,6 +573,6 @@ export class Import {
 
   /** Forgets the dialog after it was closed. */
   protected leave(): void {
-    this.panes.isImport.set(false);
+    this.panes.shape.set(null);
   }
 }

@@ -3,23 +3,25 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::teams::Teams;
 use crate::file::json::LENGTH;
 use crate::file::objects::vector_text;
-use crate::map::pieces::{Form, Pieces, Shown};
+use crate::map::pieces::{Form, Piece, Pieces, Shown, masks};
 use crate::map::write::object_text;
 use contracts::draft::Coat;
 use geometry::space::{Point, bounds};
 use serde_json::json;
 
 /// Reason for a shape in a map that cannot have any.
-const NO_MESHES: &str = "this map is in the old format of Reflex, which has no meshes, so a shape can only become spawn points";
+pub(super) const NO_MESHES: &str = "this map is in the old format of Reflex, which has no meshes, so a shape can only become spawn points";
 
 /// Reason for a shape without triangles, or with corners that it does not have.
 const EMPTY: &str = "this shape has no area";
 
 /// Reason for spawn points that cannot be made.
 const NO_SPAWNS: &str = "the spawn points of this map are too unusual to repeat";
+
+/// Reason to keep the old spawn points.
+const SHARED: &str = "the player and the bots are in the same team here and share their spawn points, so the old ones have to stay";
 
 /// Most indices in a line of the file.
 const LINE: usize = 60;
@@ -28,6 +30,20 @@ const LINE: usize = 60;
 const MESH: &str = "@mesh";
 
 impl Pieces<'_> {
+    /// Puts a shape behind all other objects, and then somewhere else if it was moved. It keeps the settings that it was
+    /// made with.
+    pub(crate) fn shape(
+        &mut self,
+        coats: &[Coat],
+        place: Option<[[f64; 3]; 3]>,
+        note: Option<&str>,
+    ) -> Result<(), String> {
+        self.draw(coats)?;
+        let index = self.all.len() - 1;
+        self.all[index].note = note.map(str::to_owned);
+        place.map_or(Ok(()), |place| self.place(&index.to_string(), place))
+    }
+
     /// Puts a shape that stops nothing behind all other objects, as one brush with a part for each colour. Like the cut
     /// cubes of the game, its mesh is as long as a cube, and the brush stretches it.
     pub(crate) fn draw(&mut self, coats: &[Coat]) -> Result<(), &'static str> {
@@ -70,16 +86,22 @@ impl Pieces<'_> {
     }
 
     /// Puts spawn points for bots at some places, which take over everything else from the first one that the map has. It
-    /// knows the numbers of the teams of the player and of a bot.
-    pub(crate) fn spread(&mut self, places: &[[f64; 3]], teams: [&str; 2]) -> Result<(), String> {
-        let team = match Teams::of(teams[1]).0 {
-            0 => 0b10,
-            team => team,
-        };
+    /// knows the numbers of the teams of the player and of a bot. They can replace the old ones of the same characters.
+    pub(crate) fn spread(
+        &mut self,
+        places: &[[f64; 3]],
+        teams: [&str; 2],
+        is_only: bool,
+    ) -> Result<(), String> {
+        let masks = masks(teams);
         let mut all = self.all.iter();
-        let first = all.position(|piece| self.form.serves(&piece.text, team));
+        let first = all.find(|piece| self.form.serves(&piece.text, masks[1]));
+        let first = first.map(|piece| piece.text.clone());
+        if is_only {
+            self.retire(first.as_deref(), masks)?;
+        }
         for middle in places {
-            match first {
+            match &first {
                 Some(first) => self.repeat(first, *middle)?,
                 None => self.add("bots", *middle, teams)?,
             }
@@ -87,12 +109,40 @@ impl Pieces<'_> {
         Ok(())
     }
 
-    /// Puts a copy of the object with a number somewhere, behind all others.
-    fn repeat(&mut self, index: usize, middle: [f64; 3]) -> Result<(), String> {
-        let (_, Shown { body, .. }) = self.find(&index.to_string())?;
+    /// Takes the spawn points of bots out of the map that are for the same characters as the first one. Those that the
+    /// player uses too are only for the player then.
+    fn retire(&mut self, first: Option<&str>, [player, bots]: [u32; 2]) -> Result<(), String> {
+        if player & bots != 0 {
+            return Err(SHARED.to_owned());
+        }
+        let form = self.form;
+        let guests = first.and_then(|first| form.guests(first, bots));
+        for piece in std::mem::take(&mut self.all) {
+            let own = form.guests(&piece.text, bots);
+            if own.is_none() || guests.is_some() && own != guests {
+                self.all.push(piece);
+                continue;
+            }
+            if let Some(text) = form.spare(&piece.text, player, bots) {
+                self.all.push(Piece {
+                    gap: piece.gap.clone(),
+                    text,
+                    change: self.change,
+                    ..Piece::default()
+                });
+            }
+            self.old.push((self.change, piece));
+        }
+        Ok(())
+    }
+
+    /// Puts a copy of an object with this text somewhere, behind all others.
+    fn repeat(&mut self, text: &str, middle: [f64; 3]) -> Result<(), String> {
+        let shown = self.form.read(text, self.scale);
+        let Shown { body, .. } = shown.ok_or(NO_SPAWNS)?;
         let old = body.item(String::new(), "spawn", String::new(), self.scale);
         let place = body.put([middle, old.size, old.turn], self.scale)?;
-        let text = self.form.put(&self.all[index].text, &body, &place);
+        let text = self.form.put(text, &body, &place);
         self.push(text.ok_or(NO_SPAWNS)?);
         Ok(())
     }

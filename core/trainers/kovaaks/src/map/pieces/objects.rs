@@ -2,11 +2,13 @@
 
 use crate::file::json::{LENGTH, placement, property, vector};
 use crate::file::value::Value;
+use crate::map::colours::Colours;
 use crate::map::json::{MOST_CORNERS, VOLUME, WATER};
 use crate::map::meshes::parts;
 use crate::map::pieces::{Shown, span};
 use crate::map::props;
 use crate::map::write::{new_brush, new_spawn};
+use contracts::draft::Mesh;
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
 use geometry::space::{Point, bounds};
@@ -19,6 +21,9 @@ pub(crate) const GAP: &str = ",\n        ";
 
 /// The property with the names of the characters that a spawn point takes.
 const CHARACTERS: &str = "PermittedCharacterProfiles";
+
+/// The property of a spawn point with the bits of the teams that it is for.
+const TEAM_MASK: &str = "TeamMask";
 
 /// Longest distance between two corners of a mesh that count as one.
 const SAME: f64 = 0.01;
@@ -35,6 +40,14 @@ struct Texts<'a> {
     /// How it is stretched.
     #[serde(borrow)]
     scale: &'a RawValue,
+}
+
+/// The text of the name of an object.
+#[derive(Deserialize)]
+struct Named<'a> {
+    /// Its name.
+    #[serde(borrow)]
+    name: &'a RawValue,
 }
 
 /// The text of the properties of an object.
@@ -148,6 +161,33 @@ fn has_many(corners: &[Point]) -> bool {
     false
 }
 
+/// Returns the mesh of an object if it has one of its own, and whether that has more corners than a cut cube may have.
+pub(crate) fn mesh(text: &str, colours: &Colours) -> Option<(Mesh, bool)> {
+    let object: Value = serde_json::from_str(text).ok()?;
+    let sections = object["procedural"].items();
+    let count = sections.iter().map(|it| it["vertices"].items().len()).sum();
+    let paints = (0..sections.len()).filter_map(|at| colours.find(&object["materialSets"], at));
+    let paints = paints.map(|[r, g, b]| format!("{r:02x}{g:02x}{b:02x}"));
+    let mesh = Mesh {
+        corners: count,
+        colours: paints.collect(),
+        note: None,
+    };
+    (count > 0).then(|| (mesh, has_many(&corners(&object["procedural"], 1.0))))
+}
+
+/// Tells whether an object has a value.
+pub(crate) fn says(text: &str, key: &str, value: &str) -> bool {
+    serde_json::from_str::<Value>(text).is_ok_and(|object| object[key].as_str() == Some(value))
+}
+
+/// Returns the text of an object with another name.
+pub(crate) fn rename(text: &str, name: &str) -> Option<String> {
+    let old: Named = serde_json::from_str(text).ok()?;
+    let old = span(text, old.name.get());
+    Some([&text[..old.start], "\"", name, "\"", &text[old.end..]].concat())
+}
+
 /// Returns the text of a new object of a kind, with the teams of the player and of the bots.
 pub(crate) fn new(kind: &str, [player, bots]: [u32; 2]) -> Option<String> {
     let (mesh, surface) = match kind {
@@ -168,9 +208,27 @@ pub(crate) fn serves(text: &str, teams: u32) -> bool {
     let Ok(object) = serde_json::from_str::<Value>(text) else {
         return false;
     };
-    let mask = property(&object, "TeamMask").as_u64();
+    let mask = property(&object, TEAM_MASK).as_u64();
     object["name"].as_str() == Some("SpawnPoint")
         && mask.is_none_or(|mask| mask & u64::from(teams) != 0)
+}
+
+/// Returns the names of the characters that a spawn point or a spawn volume takes, if it is for some teams.
+pub(crate) fn guests(text: &str, teams: u32) -> Option<String> {
+    let object: Value = serde_json::from_str(text).ok()?;
+    let is_spawn = matches!(object["name"].as_str(), Some("SpawnPoint" | "SpawnVolume"));
+    let mask = property(&object, TEAM_MASK).as_u64();
+    let is_met = mask.is_none_or(|mask| mask & u64::from(teams) != 0);
+    let own = property(&object, CHARACTERS).as_str().unwrap_or_default();
+    (is_spawn && is_met).then(|| own.trim().to_owned())
+}
+
+/// Returns the text of a spawn point without the teams of the bots, if the player uses it too.
+pub(crate) fn spare(text: &str, player: u32, bots: u32) -> Option<String> {
+    let object: Value = serde_json::from_str(text).ok()?;
+    let mask = property(&object, TEAM_MASK).as_u64();
+    let mask = mask.map_or(player.into(), |mask| mask & !u64::from(bots));
+    (mask & u64::from(player) != 0).then(|| with_property(text, TEAM_MASK, &mask.to_string()))?
 }
 
 /// Returns the text of a spawn point for any character of some teams, so that it only takes characters with these names.
@@ -178,25 +236,26 @@ pub(crate) fn serves(text: &str, teams: u32) -> bool {
 pub(crate) fn reserve(text: &str, names: &str, teams: u32) -> Option<String> {
     let object: Value = serde_json::from_str(text).ok()?;
     let is_spawn = matches!(object["name"].as_str(), Some("SpawnPoint" | "SpawnVolume"));
-    let mask = property(&object, "TeamMask").as_u64();
+    let mask = property(&object, TEAM_MASK).as_u64();
     let is_met = mask.is_none_or(|mask| mask & u64::from(teams) != 0);
     let own = property(&object, CHARACTERS).as_str().unwrap_or_default();
-    (is_spawn && is_met && own.trim().is_empty()).then(|| name_characters(text, names))?
+    let names = serde_json::to_string(names).ok()?;
+    (is_spawn && is_met && own.trim().is_empty())
+        .then(|| with_property(text, CHARACTERS, &names))?
 }
 
-/// Writes names into the text of a spawn point without any.
-fn name_characters(text: &str, names: &str) -> Option<String> {
-    let names = serde_json::to_string(names).ok()?;
-    let entry = format!("{{\"name\": \"{CHARACTERS}\", \"value\": {names}}}");
+/// Gives the text of an object a property with a value that is JSON.
+fn with_property(text: &str, name: &str, value: &str) -> Option<String> {
+    let entry = format!("{{\"name\": \"{name}\", \"value\": {value}}}");
     let outline: Outline = serde_json::from_str(text).ok()?;
     let (place, new) = match outline.properties.map(RawValue::get) {
         None => (text.rfind('}')?, format!(", \"properties\": [{entry}]")),
         Some(list) => {
             let properties: Vec<Property> = serde_json::from_str(list).ok()?;
             let mut own = properties.iter();
-            if let Some(old) = own.find(|property| property.name == CHARACTERS) {
+            if let Some(old) = own.find(|property| property.name == name) {
                 let old = span(text, old.value.get());
-                return Some([&text[..old.start], &names, &text[old.end..]].concat());
+                return Some([&text[..old.start], value, &text[old.end..]].concat());
             }
             let gap = if properties.is_empty() { "" } else { ", " };
             (span(text, list).start + 1, entry + gap)

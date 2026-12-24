@@ -5,12 +5,14 @@ mod tests;
 
 use crate::body::read::hitbox;
 use crate::common::rise::Rise;
+use crate::common::slots::slot_bots;
 use crate::common::teams::Teams;
+use crate::editing::trails::{Trail, Trails};
 use crate::editing::{NAME, is_named, replace, teams, text};
 use crate::file::format::{Line, Section};
 use crate::file::profiles::Profiles;
 use crate::file::sections::profile_name;
-use crate::file::text::{format_number, format_vector};
+use crate::file::text::{format_number, format_vector, parse_vector};
 use crate::map::pieces::Pieces;
 use crate::movement::tilts::own_name;
 use crate::movement::write::follower;
@@ -20,13 +22,13 @@ use geometry::space::Point;
 use support::settings::Settings;
 
 /// The sections of bots.
-const BOT: &str = "Bot Profile";
+pub(super) const BOT: &str = "Bot Profile";
 
 /// The sections of characters.
-const CHARACTER: &str = "Character Profile";
+pub(super) const CHARACTER: &str = "Character Profile";
 
 /// The sections of movements.
-const DODGE: &str = "Dodge Profile";
+pub(super) const DODGE: &str = "Dodge Profile";
 
 /// Fewest points of a path. With two of them, it would be a movement to and fro.
 const FEWEST: usize = 3;
@@ -50,12 +52,14 @@ pub(super) struct Course<'a> {
 
 impl Course<'_> {
     /// Gives the bot a character and a movement of its own that follow the path, and puts its waypoints into the map.
+    /// Returns how it was before.
     pub(super) fn apply(
         self,
         top: &[Line],
         sections: &mut Vec<Section>,
         pieces: &mut Pieces,
-    ) -> Result<(), String> {
+        trails: &Trails,
+    ) -> Result<Trail, String> {
         let own = own_name(self.bot);
         let bot = find(sections, BOT, self.bot).or_else(|| find(sections, BOT, own));
         let bot = bot.ok_or(NO_BOT)?;
@@ -71,7 +75,8 @@ impl Course<'_> {
         waypoints.rotate_left(1);
         let settings = self.settings(&profile, aim.can_fly());
         let all = names(sections);
-        let [character, movement] = [CHARACTER, DODGE].map(|kind| free_name(sections, kind, own));
+        let [character, movement] =
+            [CHARACTER, DODGE].map(|kind| free_name(sections, trails, kind, own));
         pieces.append(&objects(
             points[0],
             &waypoints,
@@ -86,12 +91,13 @@ impl Course<'_> {
             put(&mut new.lines, key, value);
         }
         let lines = &mut sections[bot].lines;
+        let trail = Trail::of(lines, character.clone(), movement.clone());
         put(lines, "CharacterProfile", character);
         put(lines, "DodgeProfileNames", movement.clone());
         put(lines, "DodgeProfileWeights", "1.0".to_owned());
         sections.push(new);
         sections.extend(follower(&movement));
-        Ok(())
+        Ok(trail)
     }
 
     /// Returns the settings of a character with a profile that follows the path with its speed, and flies if it can. It
@@ -124,6 +130,35 @@ impl Course<'_> {
         }
         settings
     }
+}
+
+/// Returns how far above its spawn point the middle of the first bot appears.
+pub(super) fn first_rise(top: &[Line], sections: &[Section]) -> f64 {
+    let profiles = Profiles::new(sections);
+    let slots = text(top, "AddedBots").unwrap_or_default();
+    let slot = slots.split(';').next().unwrap_or_default();
+    let bots = slot_bots(&profiles, slot);
+    let bot = bots.first().and_then(|name| find(sections, BOT, name));
+    let character = bot.and_then(|bot| text(&sections[bot].lines, "CharacterProfile"));
+    let Some(character) = character else {
+        return 0.0;
+    };
+    let profile = profiles.character(character);
+    let ends = ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| profile.get(key).map(parse_vector));
+    let ends = ends.map(|end| end.map_or(0.0, |end| end.z));
+    Rise::read(&profile).body() + f64::midpoint(ends[0], ends[1])
+}
+
+/// Returns the names of all bots that are too high to fly along a path.
+pub(super) fn walkers(sections: &[Section]) -> Vec<String> {
+    let profiles = Profiles::new(sections);
+    let bots = sections.iter().filter(|section| section.name == BOT);
+    let bots = bots.filter(|bot| {
+        let character = text(&bot.lines, "CharacterProfile").unwrap_or_default();
+        !Aim::of(&hitbox(&profiles.character(character))).can_fly()
+    });
+    let names = bots.filter_map(|bot| text(&bot.lines, NAME));
+    names.map(ToOwned::to_owned).collect()
 }
 
 /// Returns the waypoints of a map and the spawn point of a character of some teams that follows them from a start on.
@@ -163,11 +198,11 @@ fn team(top: &[Line]) -> u32 {
     }
 }
 
-/// Returns a name for something of a bot that no other section of a kind has.
-fn free_name(sections: &[Section], kind: &str, bot: &str) -> String {
+/// Returns a name for something of a bot that no other section of a kind has, and no path ever had.
+fn free_name(sections: &[Section], trails: &Trails, kind: &str, bot: &str) -> String {
     let first = profile_name(&format!("{bot} path"));
     let mut names = std::iter::once(first.clone()).chain((2..).map(|it| format!("{first} {it}")));
-    let free = names.find(|name| find(sections, kind, name).is_none());
+    let free = names.find(|name| find(sections, kind, name).is_none() && !trails.has(name));
     free.unwrap_or(first)
 }
 

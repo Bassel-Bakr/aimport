@@ -6,23 +6,27 @@ const GAP = 6;
 export function showTips(): void {
   const tip = document.createElement('div');
   tip.className =
-    'pointer-events-none fixed z-50 w-max max-w-72 whitespace-pre-line rounded-md bg-foreground px-2.5 py-1 text-xs text-background shadow-md';
-  tip.hidden = true;
+    'pointer-events-none fixed inset-auto m-0 w-max max-w-72 overflow-visible whitespace-pre-line rounded-md border-0 bg-foreground px-2.5 py-1 text-xs text-background shadow-md';
+  tip.popover = 'manual';
   document.body.append(tip);
   const show = ({ target }: Event) => {
     const place = target instanceof Element ? target.closest<HTMLElement>('[data-tip]') : null;
-    tip.hidden = !place;
+    tip.hidePopover();
     if (!place) return;
     tip.textContent = place.dataset['tip'] || place.ariaLabel;
     tip.classList.toggle('first-line:font-semibold', !!place.dataset['tip']);
+    tip.showPopover();
     put(tip, place.getBoundingClientRect());
   };
   addEventListener('pointerover', show);
   addEventListener('focusin', (event) => {
     if (event.target instanceof Element && event.target.matches(':focus-visible')) show(event);
   });
+  addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.role === 'note') show(event);
+  });
   for (const kind of ['pointerdown', 'focusout', 'scroll']) {
-    addEventListener(kind, () => (tip.hidden = true), true);
+    addEventListener(kind, () => tip.hidePopover(), true);
   }
 }
 

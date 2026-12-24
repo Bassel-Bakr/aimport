@@ -14,6 +14,8 @@ export interface Frame {
   size: number;
   /** The middle of the shape in cells. */
   centre: Spot;
+  /** How many times as high as wide a cell is, if it is no square. */
+  tall?: number;
 }
 
 /** What somebody looks at in the map. */
@@ -26,7 +28,19 @@ export interface Aim {
   isTop: boolean;
 }
 
+/** A box that is not turned. */
+export interface Box {
+  /** Its middle. */
+  middle: Vec3;
+  /** Its size. */
+  size: Vec3;
+}
+
+/** Centimetres between a shape and what is behind it. */
+export const ROOM = 5;
+
 const STEEP = 0.5;
+const FLAT = 0.01;
 const UP: Vec3 = [0, 0, 1];
 
 /** Returns the way out of the side of an item on which a point lies. */
@@ -49,6 +63,82 @@ export function aimAt(ray: Ray, far: number, item: Item | null, eyes: Vec3): Aim
   return { place, yaw: Math.atan2(y, x), isTop: !!out && out[2] >= STEEP };
 }
 
+/** Returns the side of a block that somebody sees best, and its width and height, if any side of it faces them. */
+export function sideOf(
+  { middle, size, axes: own }: Item,
+  eyes: Vec3,
+): { aim: Aim; wall: [number, number] } | null {
+  const sides = own.flatMap((axis, i) => [-1, 1].map((sign) => ({ i, out: scale(axis, sign) })));
+  const seen = sides.flatMap(({ i, out }) => {
+    const place = plus(middle, out, size[i] / 2);
+    const sight = minus(eyes, place);
+    const others = [0, 1, 2].filter((other) => other !== i);
+    const [wide, high] = others.toSorted((a, b) => Math.abs(own[a][2]) - Math.abs(own[b][2]));
+    const share = (size[wide] * size[high] * dot(out, sight)) / Math.max(length(sight), 1) ** 3;
+    if (Math.abs(out[2]) >= STEEP || share <= 0) return [];
+    const aim = { place, yaw: Math.atan2(-out[1], -out[0]), isTop: false };
+    return [{ aim, wall: [size[wide], size[high]] as [number, number], share }];
+  });
+  const [best] = seen.toSorted((a, b) => b.share - a.share);
+  return best ? { aim: best.aim, wall: best.wall } : null;
+}
+
+/** Returns the box around the corners of a mesh. */
+export function boxAround(coats: Coat[]): Box | null {
+  const corners = coats.flatMap((coat) => coat.corners);
+  if (!corners.length) return null;
+  const end = (axis: number, pick: (a: number, b: number) => number): number =>
+    corners.reduce((best, corner) => pick(best, corner[axis]), corners[0][axis]);
+  const low = [0, 1, 2].map((axis) => end(axis, Math.min)) as Vec3;
+  const high = [0, 1, 2].map((axis) => end(axis, Math.max)) as Vec3;
+  return { middle: scale(plus(low, high), 0.5), size: minus(high, low) };
+}
+
+/** Returns where a place goes if it moves, grows and turns with an item that had this box once. */
+export function carried({ middle, size, axes: own }: Item, box: Box, place: Vec3): Vec3 {
+  const from = minus(place, box.middle);
+  const by = box.size.map((old, i) => (old > FLAT ? size[i] / old : 1));
+  return own.reduce((sum, axis, i) => plus(sum, axis, from[i] * by[i]), middle);
+}
+
+/** Returns the middle, the size and the turn of a new mesh that takes the place of an item that had a box once. */
+export const inPlaceOf = (item: Item, old: Box, box: Box): [Vec3, Vec3, Vec3] => [
+  carried(item, old, box.middle),
+  box.size.map((size, i) =>
+    old.size[i] > FLAT ? (size * item.size[i]) / old.size[i] : size,
+  ) as Vec3,
+  item.turn,
+];
+
+/** Returns how many times as long something is now. What was flat has no share. */
+const share = (now: number, before: number): number => (before > FLAT ? now / before : 1);
+
+/** Returns an item without a turn in the place of a box, as much larger than that as somebody has made it before. */
+export function upright(item: Item, old: Box, box: Box, isTop: boolean): Item {
+  const across = share(Math.hypot(...item.size.slice(0, 2)), Math.hypot(...old.size.slice(0, 2)));
+  const up = share(item.size[2], old.size[2]);
+  const [wide, deep, high] = box.size;
+  return {
+    ...item,
+    middle: plus(box.middle, UP, isTop ? ((up - 1) * high) / 2 : 0),
+    size: [wide * across, deep * across, high * up],
+    turn: [0, 0, 0],
+    axes: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+  };
+}
+
+/** Returns where an item has its middle if it keeps its turn and comes to what somebody looks at. */
+export function inFrontOf({ size, axes: own }: Item, aim: Aim): Vec3 {
+  const long = (way: Vec3): number =>
+    own.reduce((sum, axis, i) => sum + Math.abs(dot(axis, way)) * size[i], 0);
+  const [ahead] = axes({ yaw: aim.yaw, pitch: 0 });
+  return middleOf(aim, long(UP), aim.isTop ? 0 : long(ahead) / 2 + ROOM);
+}
+
 /** Returns where a shape has its middle, so that it stands on the ground or is a bit in front of a wall. */
 export function middleOf({ place, yaw, isTop }: Aim, height: number, gap: number): Vec3 {
   const [ahead] = axes({ yaw, pitch: 0 });
@@ -56,10 +146,14 @@ export function middleOf({ place, yaw, isTop }: Aim, height: number, gap: number
 }
 
 /** Returns the place of a point of a shape, some centimetres behind its front. */
-export function placeAt({ middle, yaw, size, centre }: Frame, [x, y]: Spot, depth = 0): Vec3 {
+export function placeAt(
+  { middle, yaw, size, centre, tall = 1 }: Frame,
+  [x, y]: Spot,
+  depth = 0,
+): Vec3 {
   const [ahead, right] = axes({ yaw, pitch: 0 });
   const across = plus(middle, right, (x - centre[0]) * size);
-  return plus(plus(across, UP, (centre[1] - y) * size), ahead, depth);
+  return plus(plus(across, UP, (centre[1] - y) * size * tall), ahead, depth);
 }
 
 /** Names an edge of an area. */

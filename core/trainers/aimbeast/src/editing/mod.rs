@@ -289,6 +289,7 @@ pub(crate) fn edit(
         kinds: items.as_ref().map_or_else(Vec::new, |_| Items::kinds()),
         items: items.unwrap_or_default(),
         colours: None,
+        walkers: Vec::new(),
     };
     let files = write(files, name, order.name)?;
     Ok(Draft { sheet, files })
@@ -365,6 +366,11 @@ fn free_name(files: &[Stored], old: &str, find_file: FindFile) -> String {
 fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
     let map = files.iter().position(|file| is_used_map(files, file));
     let map = map.ok_or("the map cannot be read")?;
+    let is_ordered = matches!(files[0].value("SpawnInOrderID?"), Some(Value::Bool(true)));
+    let group = match files[0].value("BotsGroups") {
+        Some(Value::Ints(groups)) => groups.first().copied().unwrap_or(1),
+        _ => 1,
+    };
     let mut items = Items(&mut files[map].object.records);
     match change {
         Change::Place {
@@ -377,8 +383,15 @@ fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
         Change::Remove { item } => items.remove(item),
         Change::Add { kind, middle } => items.add(kind, *middle),
         Change::Path { .. } => Err(NO_PATHS.to_owned()),
-        Change::Shape { .. } => Err(NO_SHAPES.to_owned()),
-        Change::Spawns { places } => places.iter().try_for_each(|it| items.add("bots", *it)),
+        Change::Shape { .. } | Change::Hide { .. } | Change::Drop { .. } => {
+            Err(NO_SHAPES.to_owned())
+        }
+        Change::Spawns { places, is_only } => {
+            if *is_only {
+                items.clear((!is_ordered).then_some(group));
+            }
+            places.iter().try_for_each(|it| items.host(*it, group))
+        }
         Change::Set { .. } | Change::Grow { .. } | Change::Shrink { .. } => Ok(()),
     }
 }

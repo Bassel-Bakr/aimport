@@ -34,6 +34,8 @@ pub struct Sheet {
     pub kinds: Vec<Kind>,
     /// How many colours of shapes its map still has room for, or nothing if it cannot have shapes.
     pub colours: Option<usize>,
+    /// The names of the bots that are too high to fly along a path, so that they walk along it.
+    pub walkers: Vec<String>,
 }
 
 /// Something that can be added to a map.
@@ -124,6 +126,24 @@ pub struct Item {
     pub can_size: bool,
     /// Whether nobody sees it in the game.
     pub is_hidden: bool,
+    /// Whether a shape can take its place.
+    pub can_hide: bool,
+    /// The position of the change that put it into the map, if that was a shape, a path or spawn points. A copy has the
+    /// same one.
+    pub change: Option<usize>,
+    /// What it is made of, if somebody has made its mesh.
+    pub mesh: Option<Mesh>,
+}
+
+/// A mesh that is not one of the game.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Mesh {
+    /// Count of its corners.
+    pub corners: usize,
+    /// Its flat colours, as red, green and blue with two hexadecimal digits each.
+    pub colours: Vec<String>,
+    /// The settings that it was made with, as the page has written them.
+    pub note: Option<String>,
 }
 
 /// The part of a shape with one colour.
@@ -199,11 +219,28 @@ pub enum Change {
     Shape {
         /// Its parts.
         coats: Vec<Coat>,
+        /// The middle of the box around it, its size and its turn, if they are others than those of its corners.
+        place: Option<[[f64; 3]; 3]>,
+        /// The settings that it was made with, for the page.
+        note: Option<String>,
+    },
+    /// Hides a block, so that a shape can take its place. It still stops what it stopped before.
+    Hide {
+        /// Its name.
+        item: String,
+    },
+    /// Takes away all that an earlier change has put into the map, but no copies of it.
+    Drop {
+        /// The position of that change.
+        change: usize,
     },
     /// Puts spawn points for bots into the map.
     Spawns {
         /// Where they are.
         places: Vec<[f64; 3]>,
+        /// Whether the old ones of the same bots go away.
+        #[serde(default)]
+        is_only: bool,
     },
     /// Lets all bots with a name follow a closed path again and again, instead of moving by themselves.
     Path {

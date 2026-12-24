@@ -171,6 +171,9 @@ impl Body {
             axes: rotation.axes().map(Point::axes),
             can_size: self.can_size,
             is_hidden: false,
+            can_hide: false,
+            change: None,
+            mesh: None,
         }
     }
 

@@ -22,6 +22,9 @@ const LISTS: [(&str, &str); 4] = [
 /// The list with the group of each spawn point for bots.
 const GROUPS: &str = "AISpawnPointsGroups";
 
+/// Names spawn points for bots in a change.
+const BOTS: &str = "bots";
+
 /// What can be added, each with its list and the name of its class.
 const KINDS: [(Kind, &str, &str); 7] = [
     (kind_of("cube", "Cube"), LISTS[0].0, "SM_Cube_1x1"),
@@ -38,7 +41,7 @@ const KINDS: [(Kind, &str, &str); 7] = [
         "Invisible_Block",
     ),
     (
-        kind_of("bots", "Spawn point for bots"),
+        kind_of(BOTS, "Spawn point for bots"),
         LISTS[2].0,
         "AI_Spawn",
     ),
@@ -276,6 +279,33 @@ impl Items<'_> {
             groups.resize(index + 1, 1);
         }
         self.place(&format!("{list}:{index}"), fresh(middle))
+    }
+
+    /// Adds a spawn point for the bots of a group around a place.
+    pub fn host(&mut self, middle: [f64; 3], group: i32) -> Result<(), String> {
+        self.add(BOTS, middle)?;
+        if let Some(Value::Ints(groups)) = self.groups(LISTS[2].0)
+            && let Some(last) = groups.last_mut()
+        {
+            *last = group;
+        }
+        Ok(())
+    }
+
+    /// Takes away the spawn points for the bots of a group, or of all of them.
+    pub fn clear(&mut self, group: Option<i32>) {
+        let list = LISTS[2].0;
+        let groups = match self.groups(list) {
+            Some(Value::Ints(groups)) => groups.clone(),
+            _ => Vec::new(),
+        };
+        let count = structs_mut(self.0, &places(list)).map_or(0, |places| places.len());
+        for index in (0..count).rev() {
+            let own = groups.get(index).copied().unwrap_or(1);
+            if group.is_none_or(|group| group == own) {
+                let _ = self.remove(&format!("{list}:{index}"));
+            }
+        }
     }
 
     /// Takes an item away.

@@ -16,9 +16,15 @@ What changed for players and scenario creators in each version of AimPort. The p
   except those with maps in the old format of Reflex. In Aimbeast, the bot follows the same path if it is alone or if its
   path has enough room.
 - Import a shape: edit a copy and turn a picture, an SVG file or text into a prop with colours, a path for a bot or spawn
-  points. If the player never moves, the prop only gets the faces that somebody can see, which keeps the map small. Nothing is
+  points. If the player never moves, the prop only gets the faces that somebody can see, which keeps the map small. You can give
+  each colour another one, and let a bot fly along the edge of the prop, for example around the letters of a word. Nothing is
   uploaded. Props and paths are for KovaaKs scenarios, except those with maps in the old format of Reflex. Spawn points work
-  for both games.
+  for both games, and take the place of the old ones if you do not switch that off.
+- Change imported shapes later: "Edit shape" opens the picture or the text again with all settings, also after you saved the
+  copy and opened it again. The list "Shapes" shows all custom meshes of a map, also those of other tools.
+- "Bring here" moves a shape, with its path and its spawn points, to where the picture looks.
+- Replace a wall with a shape: choose the wall and press "Replace with a shape". The wall still stops bots and shots, but
+  nobody sees it.
 
 ### Better
 

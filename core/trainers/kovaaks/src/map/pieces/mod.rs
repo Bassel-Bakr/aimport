@@ -1,6 +1,7 @@
 //! The text of a map in pieces, so that one object can change while everything else stays as it is
 //! (docs/builder.md).
 
+pub(crate) mod marks;
 pub(crate) mod objects;
 mod paints;
 pub(crate) mod reflex;
@@ -15,7 +16,7 @@ use crate::common::teams::Teams;
 use crate::file::format::Map;
 use crate::file::value::Value;
 use crate::map::write::object_text;
-use contracts::draft::{Item, Kind};
+use contracts::draft::{Item, Kind, Mesh};
 use geometry::mesh::Placement;
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -34,6 +35,13 @@ const KINDS: [(Kind, bool); 7] = [
     (kind_of("bots", "Spawn point for bots"), true),
     (kind_of("player", "Spawn point for the player"), true),
 ];
+
+/// Returns the bits of the teams of the player and of a bot from their numbers. Without a team, they have the usual ones.
+fn masks(teams: [&str; 2]) -> [u32; 2] {
+    let [player, bots] = teams.map(|team| Teams::of(team).0);
+    let or = |team, usual| if team == 0 { usual } else { team };
+    [or(player, 0b01), or(bots, 0b10)]
+}
 
 /// Describes something that can be added.
 const fn kind_of(id: &'static str, name: &'static str) -> Kind {
@@ -62,15 +70,25 @@ pub(crate) struct Pieces<'a> {
     form: Form,
     /// The scale of the map.
     pub(crate) scale: f64,
+    /// The position of the change that is being made, if it can be taken back later.
+    pub(crate) change: Option<usize>,
+    /// What changes have taken out of the map, and the position of each of these changes.
+    old: Vec<(Option<usize>, Piece)>,
 }
 
 /// An object of a map.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Piece {
     /// The text between it and the one before it.
     gap: String,
     /// Its own text.
     text: String,
+    /// The position of the change that made it, or that made what it is a copy of.
+    change: Option<usize>,
+    /// Whether it is a copy.
+    is_copy: bool,
+    /// The settings of its mesh.
+    note: Option<String>,
 }
 
 /// How the objects of a map are written.
@@ -137,6 +155,22 @@ impl Form {
         }
     }
 
+    /// Returns the names of the characters that a place takes where bots of some teams appear, or nothing for others.
+    fn guests(self, text: &str, teams: u32) -> Option<String> {
+        match self {
+            Self::Json { .. } => objects::guests(text, teams),
+            Self::Reflex => reflex::serves(text, teams).then(String::new),
+        }
+    }
+
+    /// Returns the text of a spawn point that is only for the player, if it was for the player and for bots.
+    fn spare(self, text: &str, player: u32, bots: u32) -> Option<String> {
+        match self {
+            Self::Json { .. } => objects::spare(text, player, bots),
+            Self::Reflex => reflex::spare(text, player, bots),
+        }
+    }
+
     /// Returns the text of an object that is somewhere else.
     fn put(self, text: &str, body: &Body, place: &Placement) -> Option<String> {
         match self {
@@ -159,6 +193,8 @@ impl<'a> Pieces<'a> {
                 is_open: true,
                 form: Form::Reflex,
                 scale,
+                change: None,
+                old: Vec::new(),
             },
         }
     }
@@ -187,6 +223,7 @@ impl<'a> Pieces<'a> {
         let all = spans.iter().zip(before).map(|(span, before)| Piece {
             gap: text[before.end..span.start].to_owned(),
             text: text[span.clone()].to_owned(),
+            ..Piece::default()
         });
         Self {
             start: text[..start].into(),
@@ -198,19 +235,35 @@ impl<'a> Pieces<'a> {
                 origin: objects::origin(&outline.version),
             },
             scale,
+            change: None,
+            old: Vec::new(),
         }
     }
 
     /// Lists everything that somebody can change.
     pub(crate) fn items(&self) -> Vec<Item> {
+        let colours = self.colours();
+        let is_json = matches!(self.form, Form::Json { .. });
         let pieces = self.all.iter().enumerate();
         let items = pieces.filter_map(|(index, piece)| {
             let shown = self.form.read(&piece.text, self.scale)?;
             let Shown {
                 body, kind, name, ..
             } = shown;
+            let mesh = objects::mesh(&piece.text, &colours).filter(|(_, is_large)| {
+                *is_large || piece.note.is_some() || piece.change.is_some()
+            });
             Some(Item {
                 is_hidden: shown.is_hidden,
+                can_hide: is_json
+                    && !shown.is_hidden
+                    && mesh.is_none()
+                    && objects::says(&piece.text, "type", "brush"),
+                change: piece.change,
+                mesh: mesh.map(|(mesh, _)| Mesh {
+                    note: piece.note.clone(),
+                    ..mesh
+                }),
                 ..body.item(index.to_string(), kind, name, self.scale)
             })
         });
@@ -241,18 +294,31 @@ impl<'a> Pieces<'a> {
             .form
             .put(&self.all[index].text, &body, &body.beside())
             .ok_or(UNUSUAL)?;
-        self.push(text);
+        let Piece { change, note, .. } = self.all[index].clone();
+        let new = self.push(text);
+        let new = &mut self.all[new];
+        (new.change, new.note, new.is_copy) = (change, note, true);
         Ok(())
     }
 
     /// Puts the text of an object behind all others, and returns its position.
     fn push(&mut self, text: String) -> usize {
+        let piece = Piece {
+            text,
+            change: self.change,
+            ..Piece::default()
+        };
+        self.append_piece(piece)
+    }
+
+    /// Puts an object behind all others, and returns its position.
+    fn append_piece(&mut self, piece: Piece) -> usize {
         let (place, gap) = match self.form {
             Form::Json { .. } => (self.all.len(), crate::map::pieces::objects::GAP),
             Form::Reflex => (reflex::end(self.all.iter().map(|it| it.text.as_str())), ""),
         };
         let gap = gap.to_owned();
-        self.all.insert(place, Piece { gap, text });
+        self.all.insert(place, Piece { gap, ..piece });
         place
     }
 
@@ -275,10 +341,7 @@ impl<'a> Pieces<'a> {
         middle: [f64; 3],
         teams: [&str; 2],
     ) -> Result<(), String> {
-        let mut teams = teams.map(|team| Teams::of(team).0);
-        for (team, usual) in teams.iter_mut().zip([0b01, 0b10]) {
-            *team = if *team == 0 { usual } else { *team };
-        }
+        let teams = masks(teams);
         let text = match self.form {
             Form::Json { .. } => objects::new(kind, teams),
             Form::Reflex => reflex::new(kind, teams),

@@ -1,10 +1,13 @@
 //! Changes a copy of a scenario in its text (docs/builder.md).
 
+mod notes;
 mod path;
 #[cfg(test)]
 mod tests;
+mod trails;
 
 use crate::editing::path::Course;
+use crate::editing::trails::Trails;
 use crate::file::format::{Document, Line, Map, Section};
 use crate::map::pieces::Pieces;
 use contracts::NewScenario;
@@ -112,7 +115,14 @@ const MOVEMENT: &[Usual] = &[
 pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, String> {
     let Document { top, sections, map } = document;
     let mut pieces = Pieces::read(map, scale(top));
-    for change in order.changes {
+    let mut trails = Trails::default();
+    pieces.annotate(notes::take(sections));
+    for (position, change) in order.changes.iter().enumerate() {
+        pieces.change = matches!(
+            change,
+            Change::Shape { .. } | Change::Path { .. } | Change::Spawns { .. }
+        )
+        .then_some(position);
         match change {
             Change::Set { group, key, value } => {
                 set(top, sections, group, key, value)?;
@@ -130,10 +140,20 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
             Change::Path { bot, points, speed } => {
                 let speed = *speed;
                 let course = Course { bot, points, speed };
-                course.apply(top, sections, &mut pieces)?;
+                let trail = course.apply(top, sections, &mut pieces, &trails)?;
+                trails.add(trail, position);
             }
-            Change::Shape { coats } => pieces.draw(coats)?,
-            Change::Spawns { places } => pieces.spread(places, teams(top))?,
+            Change::Shape { coats, place, note } => pieces.shape(coats, *place, note.as_deref())?,
+            Change::Hide { item } => pieces.hide(item)?,
+            Change::Drop { change } => {
+                pieces.take_back(*change);
+                trails.take_back(*change, sections);
+            }
+            Change::Spawns { places, is_only } => {
+                let rise = path::first_rise(top, sections);
+                let places: Vec<_> = places.iter().map(|[x, y, z]| [*x, *y, z - rise]).collect();
+                pieces.spread(&places, teams(top), *is_only)?;
+            }
             Change::Grow { .. } | Change::Shrink { .. } => {
                 return Err("a scenario of KovaaKs has no such list".to_owned());
             }
@@ -143,6 +163,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
     let kinds = pieces.kinds();
     let colours = pieces.free_colours();
     let text = pieces.text();
+    notes::put(sections, &pieces.marks());
     document.map = match map {
         Map::Json(_) => Map::Json(text.into()),
         Map::Reflex(_) => Map::Reflex(text.into()),
@@ -152,6 +173,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         items,
         kinds,
         colours,
+        walkers: path::walkers(&document.sections),
     };
     rename(&mut document.top, order.name);
     Ok(Draft {

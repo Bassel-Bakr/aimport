@@ -435,6 +435,30 @@ export function outline(grid: Grid, detail: number): Spot[] {
   return rings[0] ?? [];
 }
 
+/** Returns the number of the point of a ring that is nearest to a place, and how far away that is. */
+function nearestTo(ring: Spot[], [x, y]: Spot): [number, number] {
+  const far = ring.map(([u, v]) => Math.hypot(u - x, v - y));
+  const best = Math.min(...far);
+  return [far.indexOf(best), best];
+}
+
+/** Returns a way around all separate parts: around one, then on to the nearest one that is left. */
+export function tour(grid: Grid, detail: number): Spot[] {
+  const areas = partsOf(flattened(grid), detail).flatMap((part) => part.areas);
+  const left = areas.map(([ring]) => ring).toSorted((a, b) => boxOf(a)[0][0] - boxOf(b)[0][0]);
+  if (left.length < 2) return left[0] ?? [];
+  const way: Spot[] = [];
+  let place: Spot = [0, 0];
+  for (let next = left.shift(); next; next = left.shift()) {
+    const [start] = nearestTo(next, place);
+    way.push(...next.slice(start), ...next.slice(0, start + 1));
+    place = next[start];
+    const from = place;
+    left.sort((a, b) => nearestTo(a, from)[1] - nearestTo(b, from)[1]);
+  }
+  return way;
+}
+
 /** Returns places all over a shape that are so many cells apart, in rows that are shifted by half. */
 export function spread({ width, height, cells }: Grid, gap: number): Spot[] {
   const [low, high] = boundsOf({ width, height, cells, colours: [] });

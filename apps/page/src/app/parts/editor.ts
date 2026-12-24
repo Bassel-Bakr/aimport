@@ -1,10 +1,13 @@
 // The copy that somebody edits, in place of the list.
 
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
 import type { GroupKind, Item } from '../core/data';
+import { inFrontOf, sideOf } from '../core/forming';
+import { titleOf } from '../core/source';
 import { type Vec3, each } from '../core/vectors';
-import { Builder } from '../state/builder';
+import { Builder, type Root } from '../state/builder';
 import { Panes } from '../state/panes';
 import { Session } from '../state/session';
 import { GroupFold } from './group-fold';
@@ -26,7 +29,7 @@ const NUMBERS = [
 /** Changes a copy: its name, its map and its settings. */
 @Component({
   selector: 'app-editor',
-  imports: [GroupFold],
+  imports: [DecimalPipe, GroupFold],
   templateUrl: './editor.html',
 })
 export class Editor {
@@ -47,6 +50,14 @@ export class Editor {
     const chosen = this.builder.chosen();
     return chosen ? ICONS[chosen.kind] : '';
   });
+  /** Whether the chosen item is a wall that a shape can replace. The floor and the ceiling are none. */
+  protected readonly canReplace = computed(() => {
+    const chosen = this.builder.chosen();
+    const eyes = this.session.pair()?.scenes[0].eyes;
+    if (!chosen?.can_hide || !eyes) return false;
+    const side = sideOf(chosen, eyes);
+    return !!side && side.wall[1] > Math.min(...chosen.size);
+  });
   /** The numbers of the chosen item. */
   protected readonly numbers = computed(() => {
     const chosen = this.builder.chosen();
@@ -57,6 +68,29 @@ export class Editor {
       values: chosen[row.key].map((value) => Number(value.toFixed(2))),
     }));
   });
+
+  /** Returns what somebody calls a mesh. */
+  protected titled({ root }: { root: Root | null }): string {
+    return (root && titleOf(root.source)) || 'Mesh';
+  }
+
+  /** Brings the chosen shape to where the upper picture looks. */
+  protected bring(): void {
+    if (this.builder.root()) {
+      this.panes.shape.set('bring');
+      return;
+    }
+    const chosen = this.builder.chosen();
+    const eyes = this.session.pair()?.scenes[0].eyes;
+    const aim = chosen && eyes && this.builder.aim(eyes, this.session.showsClips(), chosen);
+    if (aim) this.builder.place({ ...chosen, middle: inFrontOf(chosen, aim) });
+  }
+
+  /** Opens the settings of a shape. */
+  protected rework(id: string): void {
+    this.builder.choose(id);
+    this.panes.shape.set('edit');
+  }
 
   /** Changes a number of the chosen item. */
   protected change(key: 'middle' | 'size' | 'turn', axis: number, input: HTMLInputElement): void {

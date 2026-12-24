@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::file::format::Map;
+use crate::map::pieces::{objects, reflex};
 use crate::map::write::show_map;
 use crate::read::map as maps;
 use contracts::draft::Change;
@@ -107,7 +108,7 @@ fn spawn_points_take_over_the_first_one() {
     assert_eq!(pieces.add("bots", [100.0, 0.0, 0.0], ["1", "2"]), Ok(()));
     pieces.all[1].text = pieces.all[1].text.replace("\"Weight\"", "\"Mark\"");
     let places = [[500.0, 20.0, 30.0], [500.0, -20.0, 30.0]];
-    assert_eq!(pieces.spread(&places, ["1", "2"]), Ok(()));
+    assert_eq!(pieces.spread(&places, ["1", "2"], false), Ok(()));
     let items = pieces.items();
     let middles: Vec<_> = items[2..].iter().map(|item| item.middle).collect();
     assert_eq!(middles, places);
@@ -120,9 +121,68 @@ fn reflex_maps_get_spawn_points() {
     let map = Map::Reflex("reflex map version 8\nglobal\n".into());
     let mut pieces = Pieces::read(&map, 1.0);
     let places = [[500.0, 20.0, 30.0], [500.0, -20.0, 30.0]];
-    assert_eq!(pieces.spread(&places, ["1", "2"]), Ok(()));
+    assert_eq!(pieces.spread(&places, ["1", "2"], false), Ok(()));
     let middles: Vec<_> = pieces.items().iter().map(|item| item.middle).collect();
     assert_eq!(middles, places);
+}
+
+/// New spawn points can replace those of the same bots, until somebody takes them back. The player and other bots keep
+/// theirs.
+#[test]
+fn spawn_points_replace_the_old_ones() {
+    let map = empty();
+    let mut pieces = Pieces::read(&map, 1.0);
+    assert_eq!(pieces.add("player", [0.0; 3], ["1", "2"]), Ok(()));
+    for x in [100.0, 200.0, 300.0, 400.0] {
+        assert_eq!(pieces.add("bots", [x, 0.0, 0.0], ["1", "2"]), Ok(()));
+    }
+    let other = objects::reserve(&pieces.all[3].text, "other", 0b10).expect("it is for everybody");
+    pieces.all[3].text = other;
+    let shared = pieces.all[4].text.replace("\"value\": 2", "\"value\": 3");
+    pieces.all[4].text = shared;
+    let old = pieces.items();
+    let xs = |pieces: &Pieces| -> Vec<f64> {
+        let mut xs: Vec<_> = pieces.items().iter().map(|item| item.middle[0]).collect();
+        xs.sort_by(f64::total_cmp);
+        xs
+    };
+    pieces.change = Some(7);
+    assert_eq!(
+        pieces.spread(&[[900.0, 0.0, 50.0]], ["1", "2"], true),
+        Ok(())
+    );
+    assert_eq!(xs(&pieces), [0.0, 300.0, 400.0, 900.0]);
+    let bots = pieces
+        .all
+        .iter()
+        .filter(|piece| objects::serves(&piece.text, 0b10));
+    assert_eq!(bots.count(), 2);
+    pieces.take_back(7);
+    assert_eq!(xs(&pieces), [0.0, 100.0, 200.0, 300.0, 400.0]);
+    assert_eq!(pieces.items().len(), old.len());
+    assert!(serde_json::from_str::<serde_json::Value>(&pieces.text()).is_ok());
+    assert!(pieces.spread(&[[900.0; 3]], ["2", "2"], true).is_err());
+}
+
+/// In a Reflex map, a spawn point that the player uses too stays for the player.
+#[test]
+fn reflex_maps_replace_spawn_points() {
+    let spawn = "\tentity\r\n\t\ttype PlayerSpawn\r\n\t\tVector3 position 1.0 2.0 3.0\r\n";
+    let own = format!("{spawn}\t\tBool8 teamA 0\r\n");
+    let map = Map::Reflex(format!("reflex map version 8\r\nglobal\r\n{spawn}{own}{own}").into());
+    let mut pieces = Pieces::read(&map, 1.0);
+    assert_eq!(
+        pieces.spread(&[[500.0, 0.0, 30.0]], ["1", "2"], true),
+        Ok(())
+    );
+    let count = |team| {
+        pieces
+            .all
+            .iter()
+            .filter(|it| reflex::serves(&it.text, team))
+            .count()
+    };
+    assert_eq!([count(0b01), count(0b10), pieces.items().len()], [2, 1, 2]);
 }
 
 /// The page sends shapes in this form.
@@ -131,7 +191,9 @@ fn shapes_are_read_from_the_page() {
     let text =
         r#"{"do":"shape","coats":[{"colour":"ff8800","corners":[[1,2,3]],"triangles":[[0,0,0]]}]}"#;
     let change: Change = serde_json::from_str(text).expect("it is a change");
-    assert!(matches!(change, Change::Shape { coats } if coats[0].colour == "ff8800"));
+    assert!(
+        matches!(change, Change::Shape { coats, place: None, note: None } if coats[0].colour == "ff8800")
+    );
 }
 
 /// A flat shape with few corners is read as its triangles, not as a body around all of its corners: two squares far apart

@@ -1,7 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { Coat, Item } from './data';
-import { type Frame, aimAt, coatsOf, middleOf, placeAt, roundTrip, strip } from './forming';
+import {
+  type Frame,
+  aimAt,
+  boxAround,
+  carried,
+  coatsOf,
+  inFrontOf,
+  inPlaceOf,
+  middleOf,
+  placeAt,
+  roundTrip,
+  sideOf,
+  strip,
+  upright,
+} from './forming';
 import type { Part, Spot } from './shape';
 import { type Vec3, cross, dot, minus } from './vectors';
 
@@ -76,7 +90,61 @@ describe('places', () => {
     ],
     can_size: true,
     is_hidden: false,
+    can_hide: true,
+    change: null,
+    mesh: null,
   };
+
+  test('a wall shows the side that faces the player', () => {
+    const side = sideOf(wall, [0, 0, 0]);
+    expect(side?.wall).toEqual([2000, 1000]);
+    expect(side?.aim.place).toEqual([500, 0, 0]);
+    expect(side?.aim.yaw).toBeCloseTo(0);
+    expect(sideOf({ ...wall, middle: [0, 0, -510], size: [2000, 2000, 20] }, [0, 0, 0])).toBeNull();
+  });
+
+  test('a shape stays where somebody has put it', () => {
+    const old = { middle: [500, 0, 50] as Vec3, size: [0, 200, 100] as Vec3 };
+    const item: Item = {
+      ...wall,
+      middle: [0, 300, 80],
+      size: [0, 400, 100],
+      turn: [0, 0, 90],
+      axes: [
+        [0, 1, 0],
+        [-1, 0, 0],
+        [0, 0, 1],
+      ],
+    };
+    expect(carried(item, old, old.middle)).toEqual(item.middle);
+    expect(carried(item, old, [500, 100, 100])).toEqual([-200, 300, 130]);
+    const wider = { middle: [500, 0, 60] as Vec3, size: [0, 300, 120] as Vec3 };
+    expect(inPlaceOf(item, old, wider)).toEqual([[0, 300, 90], [0, 600, 120], item.turn]);
+  });
+
+  test('a shape that comes here is upright and as large as before', () => {
+    const old = { middle: [500, 0, 50] as Vec3, size: [0, 200, 100] as Vec3 };
+    const item: Item = { ...wall, middle: [1, 2, 3], size: [0, 400, 300], turn: [0, 0, 90] };
+    const box = { middle: [0, 800, 50] as Vec3, size: [200, 0, 100] as Vec3 };
+    const here = upright(item, old, box, true);
+    expect(here.size).toEqual([400, 0, 300]);
+    expect(here.middle).toEqual([0, 800, 150]);
+    expect(here.turn).toEqual([0, 0, 0]);
+    expect(upright(item, old, box, false).middle).toEqual(box.middle);
+  });
+
+  test('a mesh comes in front of a wall or onto the ground', () => {
+    const aim = { place: [500, 0, 0] as Vec3, yaw: 0, isTop: false };
+    expect(inFrontOf({ ...wall, size: [20, 200, 100] }, aim)[0]).toBeCloseTo(485);
+    const ground = inFrontOf({ ...wall, size: [20, 200, 100] }, { ...aim, isTop: true });
+    expect(ground).toEqual([500, 0, 50]);
+  });
+
+  test('a box is around all colours', () => {
+    const box = boxAround(coatsOf(PARTS, FRAME, 10));
+    expect(box?.size).toEqual([10, 40, 20]);
+    expect(boxAround([])).toBeNull();
+  });
 
   test('a shape is flat on a wall, also from the side', () => {
     const way: Vec3 = [Math.SQRT1_2, Math.SQRT1_2, 0];

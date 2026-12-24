@@ -6,7 +6,7 @@ mod tests;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::file::value::Value;
-use crate::map::colours::{FLAT, TINT};
+use crate::map::colours::{Colours, FLAT, TINT};
 use crate::map::pieces::{Form, Pieces, span};
 use crate::map::write::object_text;
 use serde_json::json;
@@ -63,6 +63,14 @@ impl Pieces<'_> {
         let paint = all.find(|paint| !used.contains(paint)).ok_or(FULL)?;
         self.repaint(&paint, &text).ok_or(FULL)?;
         Ok(paint)
+    }
+
+    /// Reads which surfaces have a flat colour.
+    pub(super) fn colours(&self) -> Colours {
+        let sets = &self.start[self.sets.clone()];
+        let sets = if sets.is_empty() { "[]" } else { sets };
+        let map = format!("{{\"materialSets\":{sets}}}");
+        serde_json::from_str(&map).map_or_else(|_| Colours::default(), |map| Colours::of(&map))
     }
 
     /// Reads the groups of materials.

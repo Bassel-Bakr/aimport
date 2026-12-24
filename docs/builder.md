@@ -27,6 +27,10 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - **Prop:** a flat body with the colours of the picture, which nothing touches.
    - **Path:** its outline, which a bot follows again and again, like a path from "Export".
    - **Spawn points:** places for the bots, spread evenly over it.
+
+   Each colour of a prop can be changed to any other. With "A bot follows it", the bot flies along the edge of the prop.
+   "Edit shape" opens the same dialog again with everything as it was, also after the copy was saved and opened again. "Replace
+   with a shape" at a wall puts a shape in its place. The list "Shapes" has all meshes of the map, also those of other tools.
 7. **Lists of Aimbeast.** Three lists can be changed under the settings:
    - **Bots** of the scenario, each with its file, its group of spawn points and its weight. "Add" makes a copy of the last bot with a
      file of its own, so its settings can differ. Another name in "File" takes a bot that is installed instead.
@@ -63,6 +67,7 @@ A path in KovaaKs gives the bot a character and a movement of its own, so nothin
 
 - The character is a copy with the speed of the path and an acceleration that gives it that speed at once. It flies, so that it follows the path up and
   down too. A body that is too high for its radius would circle its waypoints if it flew (C-051), so it walks instead, and stays at one height.
+  The dialog says so, and chooses a bot that can fly if there is one.
 - The movement only follows the waypoints and faces them.
 - The waypoints and one spawn point for the bot are new objects at the end of the map. A bot heads for the next waypoint before it is there, so each waypoint
   lies as much farther along the way (C-051), and the bot turns where the path does.
@@ -81,7 +86,8 @@ the places of spawn points. Nothing of the picture is uploaded or kept.
 2. **Background.** What is transparent does not count. If nothing is, the colour that most cells of the border have is the
    background. "Leave out the background" can be turned off.
 3. **Colours.** The cells are sorted into a few colours, at most as many as the map has free surfaces (below). Spots that are
-   too small to see at the wanted detail join their neighbours.
+   too small to see at the wanted detail join their neighbours. Then somebody can give each colour another one. Two that become
+   the same share a surface.
 4. **Outlines.** The borders of each colour are traced along the edges of the cells and thinned (Douglas–Peucker). "Detail" says
    how far they may be off. A border between two colours is thinned once for both, from one point where three colours meet to
    the next one, so no gap opens and nothing overlaps. The whole shape lies in one plane.
@@ -105,15 +111,53 @@ A third group made the game crash, so none is ever added.
 all of them, which is much coarser. An Aimbeast original
 cannot get a prop yet.
 
-**Path.** The longest outline, or the longest line if an SVG only has lines. An outline is a round. The bot goes along a line that
+**Path.** The longest outline, or the longest line if an SVG only has lines. Around text, the bot goes along the outer edge of
+one letter after the other, each time to the nearest one that is left. An outline is a round. The bot goes along a line that
 ends somewhere else than it begins and the same way back, or straight back to the start if "Goes round" is on. "Draw the line"
 adds a strip of 6 cm as a prop, which takes a colour. The rules for paths above hold for it.
 
+**A path over a prop.** "A bot follows it" adds such a path to a prop. It is in front of the prop by the radius of the largest
+bot, and a prop on the ground is raised by as much, so that the bot does not get stuck. Moving the prop does not move its path, but
+"Edit shape" lays it over the prop again.
+
 **Spawn points.** On a grid of triangles, which gives each point the same distance to its neighbours, with at least the
 distance that was asked for. In KovaaKs, they take over everything else from the first spawn point of the bots, such as its
-team and its characters. In Aimbeast, they belong to group 1, like those of "Add". The old ones stay.
+team and its characters. In Aimbeast, they belong to the group of the first bot.
+KovaaKs puts a bot above its spawn point (C-018), so the points are as much lower and the middle of the first bot is in the shape.
+"Instead of the old ones" is on at first, because many maps have hundreds of old ones, so that a bot would hardly ever appear in the
+shape. It takes those out of the map that are for the same characters, or in Aimbeast for the same group, or all of them if the bots use
+them in their order. One that the player uses too is only for the player then. Those for other bots stay. "Undo" brings the
+old ones back, and so does "Edit shape" if it becomes something else.
+
+**Delete.** A shape goes away with its path, and the bot gets its old movement back. What it was copied to stays.
+
+**Edit shape.** The change of a shape keeps the settings of the dialog, with the picture at the size of the raster, the SVG or the
+text. The new shape stays where the old one was moved, as large in proportion and turned as much. All that the old one had put into the map goes away
+first: its mesh, its path and its spawn points, but not what was duplicated from it. The bot of a path gets its old character and movement
+back before it gets new ones. All of it is one step for "Undo".
+
+**In the file.** A `.sce` keeps the settings of each shape as a line `// AimPort shape …` in the first `[Character Profile]`. KovaaKs
+writes comments of its own there and skips all lines without `=` (docs/kovaaks-sce-format.md), so the line has none. It has the
+picture only with the colours of the shape, which keeps it small. It names its mesh by its position and its count of corners. If the
+editor of KovaaKs saves the scenario, the line may get lost, and the mesh is then like one of another tool.
+
+**Bring here.** It moves the chosen shape to the block at which the middle of the upper picture looks, and turns it as if it was imported
+there. It keeps its settings, its width and its share of height. Its path and its spawn points move with it. A mesh of another tool only
+moves and keeps its turn. A path that was already in the file stays, as for "Edit shape".
+
+**List.** "Shapes" has every mesh of the settings above, and every other one with more corners than a cut cube of the game. A click chooses it. Only
+those with settings can be edited, all others can be moved, duplicated and removed.
+
+**Replace with a shape.** For each visible block of a JSON map with a side that the player sees. The shape faces the same way as this side, with its front where that was,
+and as large as fits on it. "Stretch it over the wall" gives it exactly the size of the side. The
+block becomes invisible: `Clip` stops bodies, and a copy of it as `WeaponClip` stops shots (C-024). So everything plays as before.
+A block that stops nothing goes away.
 
 **Limits.**
+- Spawn points: a bot that does not fly falls to the ground after it has appeared, so nobody sees the shape in the air. If the player
+  and the bots are in the same team, they share their spawn points, and the old ones cannot go.
+- Edit shape: a path that was already in the file when the copy was opened stays, because it cannot be told from others. In an Aimbeast original, spawn points can only be
+  imported anew.
 - KovaaKs reads no pictures of its own, so a photo becomes a few flat colours.
 - The theme of a player replaces the materials of every map, and so the colours of a shape, unless "Override Scenario Visuals"
   is off **[read in the notes of Flow Fix]**.

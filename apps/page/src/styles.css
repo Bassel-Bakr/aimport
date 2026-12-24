@@ -130,6 +130,17 @@
   .card {
     @apply bg-card ring-foreground/10 rounded-xl shadow-xs ring-1;
   }
+  /* A colour that somebody can change. */
+  .swatch {
+    @apply border-input size-7 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-md border bg-transparent p-0;
+    @apply focus-visible:ring-ring/50 outline-none focus-visible:ring-3;
+  }
+  .swatch::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .swatch::-webkit-color-swatch {
+    border: 0;
+  }
   .badge {
     @apply bg-muted text-foreground inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium tabular-nums;
   }

@@ -134,6 +134,22 @@ export interface Item {
   can_size: boolean;
   /** Whether nobody sees it in the game. */
   is_hidden: boolean;
+  /** Whether a shape can take its place. */
+  can_hide: boolean;
+  /** The position of the change that put it into the map, if that was a shape, a path or spawn points. */
+  change: number | null;
+  /** What it is made of, if somebody has made its mesh. */
+  mesh: Mesh | null;
+}
+
+/** A mesh that is not one of the game. */
+export interface Mesh {
+  /** Count of its corners. */
+  corners: number;
+  /** Its flat colours, as red, green and blue with two hexadecimal digits each. */
+  colours: string[];
+  /** The settings that it was made with. */
+  note: string | null;
 }
 
 /** A setting. */
@@ -211,6 +227,8 @@ export interface Sheet {
   kinds: Kind[];
   /** How many colours of shapes the map still has room for, or nothing if it cannot have shapes. */
   colours: number | null;
+  /** The names of the bots that are too high to fly along a path, so that they walk along it. */
+  walkers: string[];
 }
 
 /** A scenario and its conversion. */
@@ -239,8 +257,10 @@ export type Change =
   | { do: 'copy'; item: string }
   | { do: 'remove'; item: string }
   | { do: 'path'; bot: string; points: Vec3[]; speed: number }
-  | { do: 'shape'; coats: Coat[] }
-  | { do: 'spawns'; places: Vec3[] };
+  | { do: 'shape'; coats: Coat[]; place?: [Vec3, Vec3, Vec3]; note?: string }
+  | { do: 'hide'; item: string }
+  | { do: 'drop'; change: number }
+  | { do: 'spawns'; places: Vec3[]; is_only: boolean };
 
 /** The part of a shape with one colour. */
 export interface Coat {

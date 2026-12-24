@@ -7,6 +7,7 @@ import {
   boundsOf,
   cut,
   outline,
+  tour,
   partsOf,
   sortColours,
   spread,
@@ -128,6 +129,18 @@ describe('areas', () => {
         for (const [x, y] of [a, b]) expect(Math.hypot(x - 30, y - 30)).toBeGreaterThan(20);
       }
     }
+  });
+
+  test('a tour goes around each part and on to the nearest one', () => {
+    const size = 90;
+    const cells = Uint8Array.from({ length: size * size }, (_, i) =>
+      i % 30 < 20 && Math.floor(i / size) > 9 && Math.floor(i / size) < 40 ? 1 : 0,
+    );
+    const way = tour({ width: size, height: size, cells, colours: ['a'] }, 0.6);
+    const parts = way.map(([x]) => Math.floor(x / 30));
+    expect(parts).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
+    expect(way[4]).toEqual(way[0]);
+    expect(way[5][0] - way[4][0]).toBeLessThanOrEqual(30);
   });
 
   test('less detail needs fewer points', () => {

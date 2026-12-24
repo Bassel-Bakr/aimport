@@ -55,6 +55,39 @@ fn map(text: &str) -> Map {
     scenario.geometry.expect("it has a map").value
 }
 
+/// Bots appear with their middle in a shape of spawn points, although the game puts them above these.
+#[test]
+fn bots_appear_in_a_shape() {
+    let mut document = Document::parse(TEXT).expect("the text is valid");
+    let changes = [Change::Spawns {
+        places: vec![[900.0, 0.0, 500.0]],
+        is_only: true,
+    }];
+    let order = Order {
+        name: "New",
+        changes: &changes,
+    };
+    let draft = edit(&mut document, order).expect("the map has spawn points");
+    let middles: Vec<_> = draft.sheet.items.iter().map(|item| item.middle).collect();
+    assert_eq!(middles, [[0.0, 0.0, 200.0], [900.0, 0.0, 440.0]]);
+}
+
+/// A bot that is too high for its radius cannot fly along a path.
+#[test]
+fn high_bots_walk() {
+    let high = TEXT.replace("MainBBType=Spheroid", "MainBBType=Cylindrical");
+    let high = high.replace("MainBBHeight=60.0", "MainBBHeight=200.0");
+    for (text, walkers) in [(TEXT, 0), (high.as_str(), 2)] {
+        let mut document = Document::parse(text).expect("the text is valid");
+        let order = Order {
+            name: "New",
+            changes: &[],
+        };
+        let draft = edit(&mut document, order).expect("nothing changes");
+        assert_eq!(draft.sheet.walkers.len(), walkers);
+    }
+}
+
 /// The bot follows the path in the scenario that comes out, and the other one stays where it was.
 #[test]
 fn bots_follow_a_path() {
@@ -155,4 +188,42 @@ fn high_bodies_keep_their_height() {
     let path = &paths.next().expect("a bot follows a path").value;
     let is_level = |point: &Point| (point.z - 150.0).abs() < 0.1;
     assert!(path.points.iter().all(is_level), "{:?}", path.points);
+}
+
+/// Makes changes to the scenario, and returns its new text.
+fn changed(changes: &[Change]) -> String {
+    let mut document = Document::parse(TEXT).expect("the text is valid");
+    let order = Order {
+        name: "New",
+        changes,
+    };
+    let draft = edit(&mut document, order).expect("the changes are valid");
+    String::from_utf8(draft.files.content).expect("it is text")
+}
+
+/// A path that is taken back leaves the bots as they were, also if another one was put on top of it. One that replaces
+/// it is the only one that is left.
+#[test]
+fn paths_can_be_taken_back() {
+    let path = || Change::Path {
+        bot: "a.bot".to_owned(),
+        points: POINTS.to_vec(),
+        speed: 500.0,
+    };
+    let sections = |text: &str| text[..text.find("[Map Data]").expect("a map")].to_owned();
+    let old = sections(&changed(&[]));
+    let drop = |change| Change::Drop { change };
+    for changes in [
+        vec![path(), drop(0)],
+        vec![path(), path(), drop(0), drop(1)],
+        vec![path(), path(), drop(1), drop(0)],
+    ] {
+        let new = changed(&changes);
+        assert_eq!(sections(&new), old);
+        assert!(!new.contains("Path1_1"));
+    }
+    let new = changed(&[path(), drop(0), path()]);
+    assert_eq!(new.matches("[Character Profile]").count(), 3);
+    assert_eq!(new.matches("[Dodge Profile]").count(), 2);
+    assert_eq!(new.matches("\"Path1_1\"").count(), 1);
 }

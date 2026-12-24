@@ -1,6 +1,6 @@
 // Reads pictures, SVG files and text with the browser (docs/builder.md).
 
-import type { Raster, Spot } from './shape';
+import type { Grid, Raster, Spot } from './shape';
 
 /** What somebody imports. */
 export interface Drawing {
@@ -10,6 +10,8 @@ export interface Drawing {
   line: Spot[] | null;
   /** Whether that line ends where it began. */
   isClosed: boolean;
+  /** What it can be drawn from again: the address of a picture, or the text of an SVG. */
+  picture: string;
 }
 
 /** A line of an SVG file. */
@@ -62,17 +64,18 @@ const addressOf = (file: Blob): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
-/** Draws a picture into cells. */
-async function drawPicture(address: string): Promise<Raster> {
+/** Draws a picture into cells. One that was in cells before keeps them. */
+async function drawPicture(address: string): Promise<[Raster, string]> {
   const image = await load(address);
   const longest = Math.max(image.naturalWidth, image.naturalHeight, 1);
   const isPixelArt = longest <= PIXEL_ART;
-  const by = isPixelArt ? Math.floor(CELLS / longest) : CELLS / longest;
+  const isDone = longest <= CELLS && longest > CELLS - PIXEL_ART;
+  const by = isPixelArt ? Math.floor(CELLS / longest) : isDone ? 1 : CELLS / longest;
   const context = blank(image.naturalWidth * by, image.naturalHeight * by);
   context.imageSmoothingEnabled = !isPixelArt;
   context.imageSmoothingQuality = 'high';
   context.drawImage(image, 0, 0, context.canvas.width, context.canvas.height);
-  return cellsOf(context);
+  return [cellsOf(context), context.canvas.toDataURL()];
 }
 
 /** Tells whether an SVG paints the inside of a line. */
@@ -133,17 +136,38 @@ async function drawVectors(text: string): Promise<Drawing> {
   root.setAttribute('width', String(Math.max(1, Math.round(width * by))));
   root.setAttribute('height', String(Math.max(1, Math.round(height * by))));
   const written = new XMLSerializer().serializeToString(root);
-  const raster = await drawPicture(
+  const [raster] = await drawPicture(
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(written)}`,
   );
-  return { raster, ...longestLine(root, [left, top], by) };
+  return { raster, picture: text, ...longestLine(root, [left, top], by) };
 }
 
 /** Reads a picture or an SVG file. */
 export async function drawFile(file: File): Promise<Drawing> {
   const isVector = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
   if (isVector) return drawVectors(await file.text());
-  return { raster: await drawPicture(await addressOf(file)), ...NO_LINE };
+  return drawAgain(await addressOf(file));
+}
+
+/** Draws a picture from its address or an SVG from its text. */
+export async function drawAgain(picture: string): Promise<Drawing> {
+  if (!picture.startsWith('data:')) return drawVectors(picture);
+  const [raster, own] = await drawPicture(picture);
+  return { raster, picture: own, ...NO_LINE };
+}
+
+/** Returns the address of a picture that only has the colours of a grid. */
+export function pictureOf({ width, height, cells, colours }: Grid): string {
+  const context = blank(width, height);
+  const image = context.createImageData(context.canvas.width, context.canvas.height);
+  const paints = colours.map((colour) => parseInt(colour, 16));
+  cells.forEach((there, cell) => {
+    const paint = paints[there - 1] ?? 0;
+    const parts = [paint >> 16, (paint >> 8) & 255, paint & 255, there ? 255 : 0];
+    image.data.set(parts, cell * 4);
+  });
+  context.putImageData(image, 0, 0);
+  return context.canvas.toDataURL();
 }
 
 /** Draws lines of text with a font and a colour. */
@@ -164,5 +188,5 @@ export function drawText(text: string, font: string, colour: string): Drawing {
   rows.forEach((row, i) => {
     context.fillText(row, width / 2, LETTER / 10 + (i + 0.5) * LETTER * ROW);
   });
-  return { raster: cellsOf(context), ...NO_LINE };
+  return { raster: cellsOf(context), picture: '', ...NO_LINE };
 }

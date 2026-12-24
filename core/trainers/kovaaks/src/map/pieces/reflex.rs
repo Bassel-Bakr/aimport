@@ -69,6 +69,13 @@ pub(crate) fn serves(text: &str, teams: u32) -> bool {
     lines().any(|line| line == ["type", "PlayerSpawn"]) && teams & !excluded != 0
 }
 
+/// Returns the text of a spawn point that keeps the teams of the bots away, if the player uses it too.
+pub(crate) fn spare(text: &str, player: u32, bots: u32) -> Option<String> {
+    let kept = TEAMS.into_iter().filter(|(_, team)| bots & team != 0);
+    let kept = kept.map(|(name, _)| format!("\t\tBool8 {name} 0\r\n"));
+    serves(text, player).then(|| text.to_owned() + &kept.collect::<String>())
+}
+
 /// Writes a spawn point for some teams. Everybody may use one that excludes nobody.
 fn new_spawn(teams: u32) -> String {
     let excluded = TEAMS.into_iter().filter(|(_, team)| teams & team == 0);
@@ -93,6 +100,7 @@ pub(crate) fn split(text: &str) -> Vec<Piece> {
             _ => pieces.push(Piece {
                 gap: String::new(),
                 text: line.to_owned(),
+                ..Piece::default()
             }),
         }
     }

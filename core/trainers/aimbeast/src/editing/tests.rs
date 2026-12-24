@@ -322,6 +322,19 @@ fn items_are_added() {
     }
 }
 
+/// Spawn points of a shape are for the group of the first bot, and can replace the old ones of that group.
+#[test]
+fn spawn_points_replace_the_old_ones() {
+    let count = |is_only| {
+        let places = vec![[10.0, 20.0, 30.0], [10.0, 80.0, 30.0]];
+        let draft = change(&[Change::Spawns { places, is_only }]).expect("the lists are there");
+        let items = draft.sheet.items.iter();
+        items.filter(|item| item.name == "Bots of group 1").count()
+    };
+    assert!(count(false) > 2);
+    assert_eq!(count(true), 2);
+}
+
 /// Spawn points keep their groups when others are copied or removed. Teleporters cannot be removed.
 #[test]
 fn items_change() {
