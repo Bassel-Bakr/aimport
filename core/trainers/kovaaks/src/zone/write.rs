@@ -5,8 +5,9 @@
 mod tests;
 
 use crate::file::json::LENGTH;
-use crate::map::write::{Frame, vector};
+use crate::file::objects::{game_object, waypoint};
 use contracts::model::map::{Effect, GRAVITY, Harm, Launch, Passage, Zone};
+use contracts::model::profiles::Character;
 use geometry::space::{Point, Rotation};
 use serde_json::{Value, json};
 
@@ -30,6 +31,25 @@ const RANDOM: &str = "a jump pad in KovaaKs has no random speed, so it is the me
 /// Reason for teleporters that different characters use.
 const HEIGHTS: &str =
     "characters of another height than the player leave teleporters higher or lower";
+
+/// The body of a character, as far as a map must know it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Frame {
+    /// Half its height.
+    pub half: f64,
+    /// Its gravity, where 1 is normal.
+    pub gravity: f64,
+}
+
+impl Frame {
+    /// Returns that of a character.
+    pub fn of(character: &Character) -> Self {
+        Self {
+            half: character.hitbox.height / 2.0,
+            gravity: character.movement.gravity,
+        }
+    }
+}
 
 /// Writes zones for some characters, of which the first one is the player.
 pub(crate) fn write(
@@ -129,38 +149,4 @@ fn object(name: &str, zone: &Zone, properties: &Value) -> Value {
         zone.size * (1.0 / LENGTH),
         properties,
     )
-}
-
-/// Builds a waypoint.
-pub(crate) fn waypoint(name: &str, place: Point, rotation: Rotation) -> Value {
-    let values = json!([
-        {"name": "Name", "value": name},
-        {"name": "BotPauseTimeMin", "value": 0.0},
-        {"name": "BotPauseTimeMax", "value": 0.0},
-    ]);
-    game_object(
-        "Waypoint",
-        place,
-        rotation,
-        Point::new(1.0, 1.0, 1.0),
-        &values,
-    )
-}
-
-/// Builds an object that does something.
-pub(crate) fn game_object(
-    name: &str,
-    position: Point,
-    rotation: Rotation,
-    scale: Point,
-    properties: &Value,
-) -> Value {
-    json!({
-        "location": vector(position),
-        "name": name,
-        "properties": properties,
-        "rotation": vector(Point::from(rotation.degrees())),
-        "scale": vector(scale),
-        "type": "gameObject",
-    })
 }

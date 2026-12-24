@@ -3,6 +3,8 @@
 use super::*;
 use crate::file::format;
 use crate::read::map as maps;
+use crate::write::map::build;
+use crate::zone::write::Frame;
 
 /// Writes a map without bots, and returns it with the number of reasons.
 fn write_map(map: &Map) -> (String, usize) {
@@ -11,7 +13,7 @@ fn write_map(map: &Map) -> (String, usize) {
         half: 85.0,
         gravity: 1.0,
     };
-    (write(map, player, &[], &mut reasons).text, reasons.len())
+    (build(map, player, &[], &mut reasons).text, reasons.len())
 }
 
 /// Returns the corners of a body that is lower on the right and ahead.

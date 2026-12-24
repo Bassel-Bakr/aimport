@@ -7,7 +7,6 @@ use crate::file::header::Header;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::{AIM, BOT, CHARACTER};
 use crate::file::text::format_number;
-use crate::map::write::{Body, Frame};
 use crate::movement::directions::{
     TURNS, both_parts, forward_part, part_reason, parts_in_use, turns_in_air,
 };
@@ -17,7 +16,9 @@ use crate::session::write::bot_lives;
 use crate::spawn::write as slots;
 use crate::weapon::write as weapons;
 use crate::write::abilities;
+use crate::write::map::Body;
 use crate::write::plain::{NAME_ONLY, bot};
+use crate::zone::write::Frame;
 use contracts::model::Scenario;
 use contracts::model::profiles::{Bot, Player};
 use contracts::report::Report;

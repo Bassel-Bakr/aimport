@@ -1,16 +1,15 @@
-//! Writes the map of a scenario as a JSON object (docs/kovaaks-sce-format.md,
+//! Writes the solids and the spawn points of a map as JSON objects (docs/kovaaks-sce-format.md,
 //! section 5). The scale of the new map is 1, so one unit is 1 cm.
 
 #[cfg(test)]
 mod tests;
 
 use crate::file::json::LENGTH;
+use crate::file::objects;
+use crate::file::objects::vector_text;
 use crate::map::json::VOLUME;
 use crate::map::meshes::parts;
-use crate::path::write as paths;
-use crate::zone::write as zones;
 use contracts::model::map::{Area, Map, Spawn, SpawnGroup};
-use contracts::model::profiles::Character;
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation, hull};
@@ -45,9 +44,6 @@ const MESHES: [(&str, &str); 20] = [
 /// Most brushes that are written. The largest known map has far fewer.
 const MOST_BRUSHES: usize = 50_000;
 
-/// Most letters in the lists of characters of all spawn points together.
-const MOST_LETTERS: usize = 20_000_000;
-
 /// Distance in centimetres between the player and the bots in a map that has no
 /// place for them.
 const IN_FRONT: f64 = 1000.0;
@@ -70,88 +66,13 @@ const LEVEL: f64 = 0.7;
 /// Least upward part of the direction of a side that is no wall.
 const SLOPE: f64 = 0.1;
 
-/// The body of a character, as far as a map must know it.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Frame {
-    /// Half its height.
-    pub half: f64,
-    /// Its gravity, where 1 is normal.
-    pub gravity: f64,
-}
-
-impl Frame {
-    /// Returns that of a character.
-    pub fn of(character: &Character) -> Self {
-        Self {
-            half: character.hitbox.height / 2.0,
-            gravity: character.movement.gravity,
-        }
-    }
-}
-
-/// The bots of a new scenario, as far as a map must know them.
-pub(crate) struct Body {
-    /// Name of the bot in the source.
-    pub bot: String,
-    /// Name of its character in the new file.
-    pub character: String,
-    /// Its body.
-    pub frame: Frame,
-}
-
-/// A map that is ready to be written.
-pub(crate) struct NewMap {
-    /// The JSON text.
-    pub text: String,
-    /// Says what is in it.
-    pub summary: String,
-}
-
-/// Writes a map for some bots. It gets what it lacks: a ground, and places for
-/// the player and for the bots.
-pub(crate) fn write(
-    map: &Map,
-    player: Frame,
-    bots: &[Body],
-    reasons: &mut Vec<&'static str>,
-) -> NewMap {
-    let frames = std::iter::once(player).chain(bots.iter().map(|bot| bot.frame));
-    let frames: Vec<_> = frames.collect();
-    let half = frames.iter().map(|frame| frame.half).fold(0.0, f64::max);
-    let map = complete(map, [player.half, half], reasons);
-    let mut objects = Vec::new();
-    let meshes = known_meshes();
-    for solid in &map.solids {
-        if objects.len() >= MOST_BRUSHES {
-            reasons.push("AimPort writes at most 50000 brushes, so some are missing");
-            break;
-        }
-        objects.extend(brushes(solid, &meshes).iter().map(show));
-    }
-    let brushes = objects.len();
-    let spawns = map.player_spawns.iter();
-    let spawns = spawns.map(|spawn| show(&player_spawn(spawn)));
-    objects.extend(spawns);
-    let zones = zones::write(&map.zones, &frames, reasons);
-    objects.extend(zones.iter().map(show));
-    let first = objects.len();
-    bot_spawns(&map.spawn_groups, bots, &mut objects, reasons);
-    NewMap {
-        summary: format!(
-            "{brushes} brushes, {} spawn points for bots{}",
-            objects.len() - first,
-            match zones::count(&zones) {
-                0 => String::new(),
-                count => format!(", {count} zones"),
-            }
-        ),
-        text: show_map(&objects),
-    }
-}
-
 /// Returns the map with a ground and with places for everyone. The heights are half of those of the
 /// player and of the highest body.
-fn complete(map: &Map, [half_player, half]: [f64; 2], reasons: &mut Vec<&'static str>) -> Map {
+pub(crate) fn complete(
+    map: &Map,
+    [half_player, half]: [f64; 2],
+    reasons: &mut Vec<&'static str>,
+) -> Map {
     let mut map = map.clone();
     if let Some(floor) = map.missing_floor(half) {
         reasons.push("there is nothing solid in the map, so it gets a plain floor");
@@ -182,7 +103,7 @@ fn complete(map: &Map, [half_player, half]: [f64; 2], reasons: &mut Vec<&'static
 }
 
 /// Writes a JSON value with four spaces for each level, as the game does.
-fn show(value: &Value) -> String {
+pub(crate) fn show(value: &Value) -> String {
     let text = serde_json::to_string_pretty(value).unwrap_or_default();
     let lines = text.lines().map(|line| {
         let text = line.trim_start();
@@ -217,7 +138,7 @@ pub(crate) fn new_spawn(teams: u32) -> String {
 }
 
 /// Writes a whole map from the text of its objects.
-fn show_map(objects: &[String]) -> String {
+pub(crate) fn show_map(objects: &[String]) -> String {
     let objects = objects.iter();
     let objects = objects.map(|object| format!("{OBJECT}{}", indent(object, OBJECT)));
     format!(
@@ -272,11 +193,6 @@ fn side_materials(surfaces: &str) -> Value {
     sides.collect()
 }
 
-/// Writes three numbers.
-pub(crate) fn vector(point: Point) -> String {
-    format!("{:.6}, {:.6}, {:.6}", point.x, point.y, point.z)
-}
-
 /// A mesh that a solid may become.
 struct Mesh {
     /// Name of the mesh.
@@ -297,6 +213,20 @@ fn known_meshes() -> Vec<Mesh> {
         })
     });
     meshes.collect()
+}
+
+/// Writes the brushes of some solids.
+pub(crate) fn solids(solids: &[Solid], reasons: &mut Vec<&'static str>) -> Vec<String> {
+    let mut objects = Vec::new();
+    let meshes = known_meshes();
+    for solid in solids {
+        if objects.len() >= MOST_BRUSHES {
+            reasons.push("AimPort writes at most 50000 brushes, so some are missing");
+            break;
+        }
+        objects.extend(brushes(solid, &meshes).iter().map(show));
+    }
+    objects
 }
 
 /// Builds the brushes that fill a solid: a mesh of the same shape, or else cubes
@@ -323,12 +253,12 @@ fn brush(surface: Surface, mesh: &str, placement: &Placement, surfaces: &str) ->
         Surface::Scenery => "DefaultNoCollision",
     };
     json!({
-        "location": vector(placement.position),
+        "location": vector_text(placement.position),
         "materialSets": side_materials(surfaces),
         "mesh": mesh,
         "name": name,
-        "rotation": vector(Point::from(placement.rotation.degrees())),
-        "scale": vector(placement.scale * (1.0 / LENGTH)),
+        "rotation": vector_text(Point::from(placement.rotation.degrees())),
+        "scale": vector_text(placement.scale * (1.0 / LENGTH)),
         "type": "brush",
     })
 }
@@ -378,7 +308,7 @@ fn cut_cube(solid: &Solid, corners: &[Point]) -> Value {
 fn polygon(corners: &[Point], normal: Point) -> Value {
     let vertices = corners.iter();
     let vertices = vertices
-        .map(|corner| json!({"location": vector(*corner), "normal": vector(normal)}))
+        .map(|corner| json!({"location": vector_text(*corner), "normal": vector_text(normal)}))
         .collect::<Vec<_>>();
     let triangles = 2..corners.len();
     let indices: Vec<_> = triangles.flat_map(|last| [last, last - 1, 0]).collect();
@@ -400,11 +330,11 @@ fn spawn(team: u32, position: Point, rotation: Rotation, size: Point, characters
         {"name": "PermittedCharacterProfiles", "value": characters},
         {"name": "Weight", "value": 1.0},
     ]);
-    zones::game_object(name, position, rotation, scale, &properties)
+    objects::game_object(name, position, rotation, scale, &properties)
 }
 
 /// Builds a spawn point of the player.
-fn player_spawn(place: &Spawn) -> Value {
+pub(crate) fn player_spawn(place: &Spawn) -> Value {
     spawn(PLAYER, place.position, place.rotation, Point::default(), "")
 }
 
@@ -419,47 +349,8 @@ fn turned_box(area: &Area) -> (Rotation, Point) {
     (rotation, area.size_along(rotation))
 }
 
-/// Adds the spawn points of the bots. If some bots use other ones, each point
-/// names the characters that may appear there.
-fn bot_spawns(
-    groups: &[SpawnGroup],
-    bots: &[Body],
-    objects: &mut Vec<String>,
-    reasons: &mut Vec<&'static str>,
-) {
-    let mut letters = 0;
-    for (index, group) in groups.iter().enumerate() {
-        let is_lost = |body: &&Body| !groups.iter().any(|group| group.bots.contains(&body.bot));
-        let is_here =
-            |body: &&Body| group.bots.contains(&body.bot) || (index == 0 && is_lost(body));
-        let mut characters: Vec<&str> = Vec::new();
-        for body in bots.iter().filter(is_here) {
-            if !characters.contains(&body.character.as_str()) {
-                characters.push(&body.character);
-            }
-        }
-        if characters.is_empty() && !bots.is_empty() {
-            continue;
-        }
-        let characters = if groups.len() == 1 {
-            String::new()
-        } else {
-            characters.join(",")
-        };
-        if let Some(path) = &group.path {
-            let found = paths::objects(&path.value, index + 1, &characters);
-            objects.extend(found.iter().map(show));
-            continue;
-        }
-        for area in &group.areas {
-            letters += characters.len();
-            if letters > MOST_LETTERS {
-                reasons.push("there are too many spawn points for different bots");
-                return;
-            }
-            let (rotation, size) = turned_box(area);
-            let spawn = spawn(BOTS, area.position, rotation, size, &characters);
-            objects.push(show(&spawn));
-        }
-    }
+/// Builds the place of an area where bots with these characters appear.
+pub(crate) fn bot_spawn(area: &Area, characters: &str) -> Value {
+    let (rotation, size) = turned_box(area);
+    spawn(BOTS, area.position, rotation, size, characters)
 }

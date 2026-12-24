@@ -2,14 +2,37 @@
 
 use crate::file::header::Header;
 use crate::file::text::clean;
-use crate::map::write as maps;
-use crate::map::write::Frame;
+use crate::map::write::{bot_spawn, complete, player_spawn, show, show_map, solids};
 use crate::movement::slopes::slope_loss;
 use crate::path::write as paths;
 use crate::write::bots::NewBots;
 use crate::write::plain::NAME_ONLY;
+use crate::zone::write as zones;
+use crate::zone::write::Frame;
+use contracts::model::Scenario;
+use contracts::model::map::{Map, SpawnGroup};
 use contracts::model::profiles::Player;
-use contracts::model::{Scenario, map};
+
+/// Most letters in the lists of characters of all spawn points together.
+const MOST_LETTERS: usize = 20_000_000;
+
+/// The bots of a new scenario, as far as a map must know them.
+pub(crate) struct Body {
+    /// Name of the bot in the source.
+    pub bot: String,
+    /// Name of its character in the new file.
+    pub character: String,
+    /// Its body.
+    pub frame: Frame,
+}
+
+/// A map that is ready to be written.
+pub(crate) struct NewMap {
+    /// The JSON text.
+    pub text: String,
+    /// Says what is in it.
+    pub summary: String,
+}
 
 /// Writes the name of the map and returns its content.
 pub(crate) fn write(
@@ -21,9 +44,9 @@ pub(crate) fn write(
     let name = format!("{}.json", clean(&model.map.value));
     let mut reasons = Vec::new();
     let frame = Frame::of(&player.character);
-    let empty = map::Map::default();
+    let empty = Map::default();
     let source = model.geometry.as_ref().map_or(&empty, |map| &map.value);
-    let new = maps::write(source, frame, &bots.bodies, &mut reasons);
+    let new = build(source, frame, &bots.bodies, &mut reasons);
     reasons.extend(slope_loss(source, model));
     match &model.geometry {
         Some(geometry) => {
@@ -43,4 +66,81 @@ pub(crate) fn write(
         }
     }
     new.text
+}
+
+/// Writes a map for some bots. It gets what it lacks: a ground, and places for
+/// the player and for the bots.
+pub(crate) fn build(
+    map: &Map,
+    player: Frame,
+    bots: &[Body],
+    reasons: &mut Vec<&'static str>,
+) -> NewMap {
+    let frames = std::iter::once(player).chain(bots.iter().map(|bot| bot.frame));
+    let frames: Vec<_> = frames.collect();
+    let half = frames.iter().map(|frame| frame.half).fold(0.0, f64::max);
+    let map = complete(map, [player.half, half], reasons);
+    let mut objects = solids(&map.solids, reasons);
+    let brushes = objects.len();
+    let spawns = map.player_spawns.iter();
+    let spawns = spawns.map(|spawn| show(&player_spawn(spawn)));
+    objects.extend(spawns);
+    let zones = zones::write(&map.zones, &frames, reasons);
+    objects.extend(zones.iter().map(show));
+    let first = objects.len();
+    bot_spawns(&map.spawn_groups, bots, &mut objects, reasons);
+    NewMap {
+        summary: format!(
+            "{brushes} brushes, {} spawn points for bots{}",
+            objects.len() - first,
+            match zones::count(&zones) {
+                0 => String::new(),
+                count => format!(", {count} zones"),
+            }
+        ),
+        text: show_map(&objects),
+    }
+}
+
+/// Adds the spawn points of the bots. If some bots use other ones, each point
+/// names the characters that may appear there.
+fn bot_spawns(
+    groups: &[SpawnGroup],
+    bots: &[Body],
+    objects: &mut Vec<String>,
+    reasons: &mut Vec<&'static str>,
+) {
+    let mut letters = 0;
+    for (index, group) in groups.iter().enumerate() {
+        let is_lost = |body: &&Body| !groups.iter().any(|group| group.bots.contains(&body.bot));
+        let is_here =
+            |body: &&Body| group.bots.contains(&body.bot) || (index == 0 && is_lost(body));
+        let mut characters: Vec<&str> = Vec::new();
+        for body in bots.iter().filter(is_here) {
+            if !characters.contains(&body.character.as_str()) {
+                characters.push(&body.character);
+            }
+        }
+        if characters.is_empty() && !bots.is_empty() {
+            continue;
+        }
+        let characters = if groups.len() == 1 {
+            String::new()
+        } else {
+            characters.join(",")
+        };
+        if let Some(path) = &group.path {
+            let found = paths::objects(&path.value, index + 1, &characters);
+            objects.extend(found.iter().map(show));
+            continue;
+        }
+        for area in &group.areas {
+            letters += characters.len();
+            if letters > MOST_LETTERS {
+                reasons.push("there are too many spawn points for different bots");
+                return;
+            }
+            objects.push(show(&bot_spawn(area, &characters)));
+        }
+    }
 }

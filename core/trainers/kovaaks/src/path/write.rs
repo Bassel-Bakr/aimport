@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::zone::write as zones;
+use crate::file::objects;
 use contracts::model::map::Path;
 use contracts::model::profiles::{Bot, Pattern};
 use contracts::model::{Scenario, Sourced};
@@ -29,7 +29,7 @@ pub(crate) fn objects(path: &Path, group: usize, characters: &str) -> Vec<Value>
     let names = Vec::from_iter((1..=points.len()).map(|number| format!("Path{group}_{number}")));
     let waypoints = names.iter().zip(&points);
     let waypoints =
-        waypoints.map(|(name, point)| zones::waypoint(name, *point, Rotation::default()));
+        waypoints.map(|(name, point)| objects::waypoint(name, *point, Rotation::default()));
     let mut objects = Vec::from_iter(waypoints);
     objects.push(spawn(points[0], &names.join(","), characters));
     objects
@@ -51,7 +51,7 @@ fn spawn(position: Point, path: &str, characters: &str) -> Value {
         {"name": "Weight", "value": 1.0},
     ]);
     let scale = Point::new(1.0, 1.0, 1.0);
-    zones::game_object(
+    objects::game_object(
         "SpawnPoint",
         position,
         Rotation::default(),
