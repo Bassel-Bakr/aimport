@@ -3921,8 +3921,8 @@ one, and so on. A step is a direction and how long it lasts.
 **KovaaKs [read in the code]** (`kovaaks-decompiled.md` §10). A recording always starts at its first step. But a bot can
 have several movement profiles, each with a recording of its own, and changes between them at random.
 
-**Conversion.** Several such parts of 5 steps, chosen at random when the scenario is converted, become a piece of about 30
-seconds. Each piece is a recording in the `.bin` next to the `.sce`, and a movement profile of its own:
+**Conversion.** The movement of the bot is played for about 30 seconds when the scenario is converted, with its random parts
+of 5 steps and with its changes between several recordings, at random or in order. That is a piece. Each piece is a recording in the `.bin` next to the `.sce`, and a movement profile of its own:
 
 | Setting | Value |
 |---|---|
@@ -3930,10 +3930,10 @@ seconds. Each piece is a recording in the `.bin` next to the `.sce`, and a movem
 | `OverrideMovement` | true; the view, the weapons and the abilities stay with the bot |
 | `MinProfileChangeTime`, `MaxProfileChangeTime` | both the length of the piece |
 | `LoopUponCompletion` | false; the last direction is held a little longer than the profile lasts, so that no gap can show |
-| `RandomizeDodgeProfiles` | true, with the same weight for all pieces of a recording |
+| `RandomizeDodgeProfiles` | true, with the same weight for all pieces |
 
-A bot gets up to 24 profiles, because no installed scenario has more. Whether the game has a limit is not known. So one
-recording becomes 24 pieces, and three become 8 each. No limit for the length of a piece was found either. With 30 seconds, a run
+A bot gets up to 24 profiles, because no installed scenario has more. Whether the game has a limit is not known. So each
+bot gets 24 pieces. No limit for the length of a piece was found either. With 30 seconds, a run
 of a minute has two of them, and seldom the same one twice. A step is only needed where the direction changes, so the file has
 less than 2 MB, like the largest installed one. The choice depends on nothing but the recording, so the same scenario always becomes the same files.
 
@@ -3941,8 +3941,6 @@ less than 2 MB, like the largest installed one. The choice depends on nothing bu
 - The bot repeats its pieces. With 24 of them, it has about 12 minutes of different movement.
 - Each new bot starts a piece at its beginning. If bots die quickly, players only see 24 different beginnings.
 - It does not turn around at walls while a recording plays, as Aimbeast's bot does (`CheckWallDistance`).
-- A bot that takes its movement profiles in order keeps the random movement of C-069, because its pieces need the random
-  choice.
 - The scenario has two files, and a player needs both in the same folder.
 
 **Not needed for it.** `AbsolutePosition` can carry any movement, also leaps and changing speeds, but it is the same in every
