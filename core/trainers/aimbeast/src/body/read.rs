@@ -157,7 +157,7 @@ pub(crate) fn regeneration(profile: &Profile, health: f64) -> f64 {
     0.0
 }
 
-/// Reads what moves or stops a bot. Some bots walk like the player. Those whose target stays up
+/// Reads what moves or stops a bot. Some bots walk like the player. Those whose target stays
 /// above the ground float, but their body below it moves as well as on the ground. Any other one
 /// only takes new directions in the air if its file says so (docs/porting-followup.md, C-012). The
 /// gravity of the scenario is a factor.

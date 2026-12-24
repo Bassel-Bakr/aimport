@@ -5,14 +5,19 @@ use crate::common::bodies::EYE_HEIGHT;
 use crate::common::bodies::HALF_PLAYER;
 use crate::common::bodies::PLAYER_RADIUS;
 use crate::common::bodies::is_capsule;
+use crate::common::bodies::is_still;
+use crate::common::steering::DRIFTS;
 use crate::common::steering::Steering;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
+use crate::file::parts::scenario_text;
 use crate::file::parts::text;
 use contracts::model::profiles::Character;
+use contracts::model::profiles::Directions;
 use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Movement;
+use contracts::model::profiles::Player;
 use contracts::model::profiles::Shape;
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a
@@ -47,6 +52,72 @@ pub(crate) const HIT_PAUSE: f64 = 0.25;
 pub(crate) fn is_as_big(character: &Character) -> bool {
     let Hitbox { radius, height, .. } = character.hitbox;
     [radius, height, character.eye_height] == [PLAYER_RADIUS, 2.0 * HALF_PLAYER, EYE_HEIGHT]
+}
+
+/// Returns what a player loses because those of the game cannot do it.
+pub(crate) fn player_losses(player: &Player) -> Vec<&'static str> {
+    let character = &player.character;
+    let movement = &character.movement;
+    let is_still = is_still(player);
+    let mut reasons = Vec::new();
+    if character.regeneration != 0.0 {
+        reasons.push("the health of an Aimbeast player does not change by itself");
+    }
+    if movement.flight.is_some() || movement.jetpack.is_some() {
+        reasons.push("an Aimbeast player cannot fly");
+    }
+    if movement.fall_speed.is_some() && !movement.floats() && !is_still {
+        reasons.push("an Aimbeast player has no highest speed of falling");
+    }
+    if movement.directions != Directions::default() && !is_still {
+        reasons.push("an Aimbeast player moves equally fast ahead, back and to the sides");
+    }
+    let jumps = movement.jump_speed > 0.0 && !is_still;
+    if jumps && movement.air_jumps.is_some() {
+        reasons.push("an Aimbeast player cannot jump in the air");
+    }
+    if jumps && movement.keeps_jumping {
+        reasons.push("the player has to press the key again for each jump");
+    }
+    let is_in_air = movement.floats() || movement.jump_speed > 0.0;
+    if movement.air_friction > 0.0 && is_in_air && !is_still {
+        reasons.push(DRIFTS);
+    }
+    if movement.bounces && is_in_air && !is_still {
+        reasons.push("walls do not throw an Aimbeast player back");
+    }
+    reasons
+}
+
+/// Returns the records of a player with this weapon, who moves at a part of its speed while it aims
+/// down sights.
+pub(crate) fn player_records(
+    character: &Character,
+    in_sights: f64,
+    weapon: &str,
+) -> Vec<NamedValue> {
+    let movement = &character.movement;
+    vec![
+        ("Health", number(character.health)),
+        ("MovSpeed", number(movement.speed)),
+        ("ADSMovSpeed", number(movement.speed * in_sights)),
+        ("CrouchMovSpeed", number(movement.crouch_speed)),
+        (
+            "ADSCrouchMovSpeed",
+            number(movement.crouch_speed * in_sights),
+        ),
+        ("MovAcceleration", number(movement.acceleration)),
+        ("JumpVelocity", number(movement.jump_speed)),
+        ("AirControl", number(Steering::player_control(movement))),
+        ("GroundFriction", number(movement.friction)),
+        ("BrakingFriction", number(movement.braking_friction)),
+        ("BrakingDeceleration", number(movement.braking_deceleration)),
+        ("GravityScale", number(movement.gravity)),
+        ("MaxStepHeight", number(movement.step_height)),
+        ("MaxWalkableAngle", number(movement.steepest_slope)),
+        ("Invincible?", Value::Bool(character.invincible)),
+        ("Weapon", scenario_text(weapon)),
+    ]
 }
 
 /// Returns the records for the shape and size of a bot.

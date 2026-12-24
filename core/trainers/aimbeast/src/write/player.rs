@@ -2,13 +2,10 @@
 //! (docs/aimbeast-sgo-format.md, sections 7 and 8).
 
 use crate::body::write::is_as_big;
+use crate::body::write::player_losses;
+use crate::body::write::player_records;
 use crate::common::bodies::is_still;
-use crate::common::steering as drag;
-use crate::common::steering::Steering;
-use crate::file::format::Value;
 use crate::file::parts::Parts;
-use crate::file::parts::number;
-use crate::file::parts::scenario_text;
 use crate::file::presets::CHARACTER_RECORDS;
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::CHARACTER;
@@ -18,7 +15,6 @@ use crate::reaction::slowing;
 use crate::weapon;
 use contracts::model::Scenario;
 use contracts::model::Sourced;
-use contracts::model::profiles::Directions;
 use contracts::model::profiles::Player;
 use contracts::model::profiles::Weapon;
 use contracts::report::Report;
@@ -50,56 +46,10 @@ pub(crate) fn write(
     for weapon in weapons.iter().skip(1) {
         report.add_value(weapon, None, &["an Aimbeast character only has one weapon"]);
     }
-    let movement = &character.movement;
-    if character.regeneration != 0.0 {
-        reasons.push("the health of an Aimbeast player does not change by itself");
-    }
-    if movement.flight.is_some() || movement.jetpack.is_some() {
-        reasons.push("an Aimbeast player cannot fly");
-    }
-    if movement.fall_speed.is_some() && !movement.floats() && !is_still(&player.value) {
-        reasons.push("an Aimbeast player has no highest speed of falling");
-    }
-    if movement.directions != Directions::default() && !is_still(&player.value) {
-        reasons.push("an Aimbeast player moves equally fast ahead, back and to the sides");
-    }
-    let jumps = movement.jump_speed > 0.0 && !is_still(&player.value);
-    if jumps && movement.air_jumps.is_some() {
-        reasons.push("an Aimbeast player cannot jump in the air");
-    }
-    if jumps && movement.keeps_jumping {
-        reasons.push("the player has to press the key again for each jump");
-    }
-    let is_in_air = movement.floats() || movement.jump_speed > 0.0;
-    if movement.air_friction > 0.0 && is_in_air && !is_still(&player.value) {
-        reasons.push(drag::DRIFTS);
-    }
-    if movement.bounces && is_in_air && !is_still(&player.value) {
-        reasons.push("walls do not throw an Aimbeast player back");
-    }
+    reasons.extend(player_losses(&player.value));
     let weapon_in_hand = weapons.first().map(|weapon| &weapon.value);
     let in_sights = weapon_in_hand.map_or(1.0, |weapon| weapon.aiming.sights.speed);
-    let changes = vec![
-        ("Health", number(character.health)),
-        ("MovSpeed", number(movement.speed)),
-        ("ADSMovSpeed", number(movement.speed * in_sights)),
-        ("CrouchMovSpeed", number(movement.crouch_speed)),
-        (
-            "ADSCrouchMovSpeed",
-            number(movement.crouch_speed * in_sights),
-        ),
-        ("MovAcceleration", number(movement.acceleration)),
-        ("JumpVelocity", number(movement.jump_speed)),
-        ("AirControl", number(Steering::player_control(movement))),
-        ("GroundFriction", number(movement.friction)),
-        ("BrakingFriction", number(movement.braking_friction)),
-        ("BrakingDeceleration", number(movement.braking_deceleration)),
-        ("GravityScale", number(movement.gravity)),
-        ("MaxStepHeight", number(movement.step_height)),
-        ("MaxWalkableAngle", number(movement.steepest_slope)),
-        ("Invincible?", Value::Bool(character.invincible)),
-        ("Weapon", scenario_text(&weapon)),
-    ];
+    let changes = player_records(character, in_sights, &weapon);
     let name = parts.add(&CHARACTER, &character.name, &CHARACTER_RECORDS, changes)?;
     let mut target = format!("{name}.{}", CHARACTER.extension);
     if is_still(&player.value) {
