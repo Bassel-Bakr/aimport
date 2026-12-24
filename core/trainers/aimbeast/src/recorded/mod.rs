@@ -11,8 +11,6 @@ pub(crate) mod scores;
 pub(crate) mod weapons;
 pub(crate) mod zones;
 
-use crate::body;
-use crate::body::read::Stances;
 use crate::file::files::Files;
 use crate::file::files::Profile;
 use crate::file::format::Value;
@@ -32,6 +30,8 @@ use crate::read::bots::Entry;
 use crate::read::bots::ReadBots;
 use crate::read::bots::Rules;
 use crate::read::bots::read_all;
+use crate::read::player;
+use crate::weapon::read::Stances;
 use crate::write;
 use contracts::Effort;
 use contracts::Part;
@@ -161,7 +161,7 @@ pub(crate) fn read_player(weapon: Vec<NamedValue>) -> Sourced<Player> {
     };
     with_files(
         &[file(&CHARACTER, character), file(&WEAPON, weapon)],
-        |files| body::read::read(NAME, stances, files),
+        |files| player::read(NAME, stances, files),
     )
 }
 

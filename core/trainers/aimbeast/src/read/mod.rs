@@ -7,15 +7,13 @@
 
 pub(crate) mod bots;
 pub(crate) mod movement;
+pub(crate) mod player;
 
 use crate::HOUR;
 use crate::NO_DEBT;
 use crate::NO_HOURS;
 use crate::WHOLE_POINTS;
 use crate::WHOLE_SECONDS;
-use crate::body;
-use crate::body::read::Stances;
-use crate::body::read::split_knockback;
 use crate::file::files::Files;
 use crate::file::format;
 use crate::file::format::Tag;
@@ -30,6 +28,8 @@ use crate::read::bots::ReadBots;
 use crate::read::bots::Rules;
 use crate::read::bots::read_all;
 use crate::spawn::blocked::Rule;
+use crate::weapon::read::Stances;
+use crate::weapon::read::split_knockback;
 use contracts::model::BotKind;
 use contracts::model::Bots;
 use contracts::model::Losses;
@@ -245,7 +245,7 @@ impl Source<'_> {
 
     /// Reads the files of the player, the bots and the map.
     fn read_files(&self, scenario: &mut Scenario, files: &mut Files) {
-        let mut player = body::read::read(&scenario.character.value, self.stances(), files);
+        let mut player = player::read(&scenario.character.value, self.stances(), files);
         let gravity = self.settings.signed("GravityMultiplier");
         let knockback = split_knockback(&mut player.value);
         let mut weapons = player.value.weapons.iter();

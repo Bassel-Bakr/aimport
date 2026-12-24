@@ -1,6 +1,5 @@
 //! Writes what a bot shoots at the player as a weapon of its own (docs/porting-followup.md, C-056).
 
-use crate::body::write::weapon_records;
 use crate::common::engine::FRAME;
 use crate::common::weapons::PUSH;
 use crate::file::format::Value;
@@ -10,6 +9,7 @@ use crate::file::parts::number;
 use crate::file::parts::scenario_text;
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::WEAPON;
+use crate::weapon::write::records;
 use contracts::model::Sourced;
 use contracts::model::profiles::Gun;
 use contracts::model::profiles::Knockback;
@@ -44,7 +44,7 @@ pub(crate) fn write(
 ) -> Result<Vec<NamedValue>, Box<dyn Error>> {
     let Gun { weapon, chance, .. } = &gun.value;
     let mut reasons = losses(&gun.value);
-    let mut changes = weapon_records(weapon, &mut reasons);
+    let mut changes = records(weapon, &mut reasons);
     changes.extend(weapon.knockback.iter().flat_map(pushes));
     let name = parts.add(&WEAPON, &weapon.name, &WEAPON_RECORDS, changes)?;
     let target = format!("CanShoot? = true, {name}.{}", WEAPON.extension);

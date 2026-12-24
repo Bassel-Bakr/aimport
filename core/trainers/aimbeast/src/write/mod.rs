@@ -7,13 +7,13 @@
 
 pub(crate) mod bots;
 pub(crate) mod movement;
+pub(crate) mod player;
 
 use crate::HOUR;
 use crate::NO_DEBT;
 use crate::NO_HOURS;
 use crate::WHOLE_POINTS;
 use crate::WHOLE_SECONDS;
-use crate::body::write as characters;
 use crate::common::bodies::is_still;
 use crate::common::weapons::first_weapon;
 use crate::common::weapons::merged_bullets;
@@ -143,10 +143,7 @@ fn convert_character(
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
     let (name, reasons) = match &model.player {
-        Some(player) => (
-            characters::write(model, player, parts, report)?,
-            [].as_slice(),
-        ),
+        Some(player) => (player::write(model, player, parts, report)?, [].as_slice()),
         None => (
             model.character.value.clone(),
             ["characters are not converted yet, so Aimbeast needs one with this name"].as_slice(),
