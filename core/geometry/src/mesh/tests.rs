@@ -40,6 +40,27 @@ fn blocks_are_found() {
     }
 }
 
+/// A box or a round part of a mirrored block is on the other side of the origin, and as large as without the mirror.
+#[test]
+fn even_parts_can_be_mirrored() {
+    let place = |scale: [f64; 3]| Placement {
+        position: Point::new(10.0, 20.0, 30.0),
+        rotation: Rotation::from_degrees(0.0, 0.0, 90.0),
+        scale: scale.into(),
+    };
+    for shape in [Shape::Box, Shape::Cylinder, Shape::Tube(0.5), Shape::Ball] {
+        let part = Part::new(shape, [0.0; 3], [2.0, 4.0, 6.0]);
+        assert!(part.is_even());
+        let solid = part.place(&place([-10.0, 10.0, 10.0]), Surface::Wall);
+        assert_eq!(solid.size, Point::new(20.0, 40.0, 60.0));
+        let expected = Point::new(-10.0, 10.0, 60.0);
+        assert!((solid.position - expected).length() < 1e-9, "{solid:?}");
+    }
+    for shape in [Shape::Cone, Shape::Quarter, Shape::Cove] {
+        assert!(!Part::new(shape, [0.0; 3], [1.0; 3]).is_even());
+    }
+}
+
 /// Other shapes do not fill a solid.
 #[test]
 fn other_shapes_are_not_found() {

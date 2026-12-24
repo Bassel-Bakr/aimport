@@ -49,6 +49,20 @@ fn items_are_where_they_are_put() {
     assert!(block().put([[f64::NAN; 3]; 3], 2.0).is_err());
 }
 
+/// A mirrored block has a usual size, and stays mirrored where somebody puts it.
+#[test]
+fn mirrored_items_stay_mirrored() {
+    let mut mirrored = block();
+    mirrored.place.scale = Point::new(-1.0, 2.0, 4.0);
+    let item = mirrored.item(String::new(), "block", String::new(), 1.0);
+    assert_near(item.middle, [-90.0, -30.0, 230.0]);
+    assert_near(item.size, [100.0, 200.0, 400.0]);
+    let place = mirrored.put([item.middle, item.size, item.turn], 1.0);
+    let place = place.expect("the place is usable");
+    assert_near(place.position.axes(), mirrored.place.position.axes());
+    assert_near(place.scale.axes(), mirrored.place.scale.axes());
+}
+
 /// A mark keeps its size.
 #[test]
 fn marks_have_no_size() {

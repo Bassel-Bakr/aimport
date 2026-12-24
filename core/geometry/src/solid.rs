@@ -66,6 +66,14 @@ pub enum Surface {
 }
 
 impl Shape {
+    /// Tells whether the shape stays the same if it is mirrored along any of its directions.
+    pub(crate) fn is_even(&self) -> bool {
+        matches!(
+            self,
+            Self::Box | Self::Cylinder | Self::Tube(_) | Self::Ball
+        )
+    }
+
     /// Returns the corners of convex bodies that fill the shape together. Round
     /// sides are flat between points on the circle.
     fn bodies(&self) -> Vec<Vec<Point>> {

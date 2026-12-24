@@ -445,6 +445,11 @@ exact shape geometry not extracted]. See §3.4 and §7.
   Non-uniform scaling is routine in real maps (e.g. `SM_Cube_1x1` up to 64x64 in
   XY and 22 in Z, `SM_Wall_4x4` up to 10 in Y and 4.75 in Z) [confirmed: corpus
   statistics].
+- **Mirrored blocks.** A scale below 0 mirrors a block at its origin, so a wall of -10 in Y goes to the other side of it
+  [inferred: 29 blocks in 13 of 300 Workshop scenarios have one, all of them boxes. 17 are in line with more of the
+  other blocks like this than without the mirror, none with fewer, and 12 with as many]. Boxes, cylinders, tubes and balls
+  keep their shape in a mirror, so they are converted exactly. Any other mirrored block is left out and reported. No known
+  scenario has one.
 - **[confirmed]** `Invisible_Block` (InvisibleWalls, n=293): scales from `(0.0,
   0.2, 0.25)` up to `(65.75, 54.0, 17.25)`; most frequent `(1,2,8)`x72,
   `(0.25,3,10)`x53, `(1,1,7.5)`x36, `(2.5,16.25,1)`x8, `(1,2,8.5)`x7,

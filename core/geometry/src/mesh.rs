@@ -128,6 +128,11 @@ impl Part {
         Point::from(self.axes.map(|axis| axis.step().dot(lengths).abs()))
     }
 
+    /// Tells whether its shape stays the same if the block is mirrored. Only then a placement can have lengths below 0.
+    pub fn is_even(&self) -> bool {
+        self.shape.is_even()
+    }
+
     /// Places the part in a map.
     pub fn place(&self, block: &Placement, surface: Surface) -> Solid {
         let middle = (self.low + self.high) * 0.5;

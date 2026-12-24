@@ -3194,12 +3194,28 @@ fn targets_have_their_height() {
     }
 }
 
+/// A mirrored box is the same as one on the other side of its origin, and nothing of it is lost.
+#[test]
+fn mirrored_boxes_are_kept() {
+    let convert = |x, scale| {
+        let block = ("SM_Wall_2x4", [x, 0.0, 100.0], QUARTER, scale);
+        convert(&[], &[("Box.map", map(&[block], &[(1, [-500.0; 3])]))])
+    };
+    let [mirrored, plain] = [
+        convert(900.0, [1.0, -2.0, 1.0]),
+        convert(500.0, [1.0, 2.0, 1.0]),
+    ];
+    let [mirrored, plain] = [mirrored, plain].map(|new| new.objects("Default").to_vec());
+    assert_eq!(plain.len(), 2);
+    assert_eq!(mirrored, plain);
+}
+
 /// What a map has no place for is added, and unknown things are reported.
 #[test]
 fn odd_maps_are_completed() {
     let nan = [f32::NAN; 3];
     let odd = [
-        ("SM_Cube_1x1", [0.0; 3], STRAIGHT, [-1.0, 1.0, 1.0]),
+        ("SM_Angle_1x1_A", [0.0; 3], STRAIGHT, [-1.0, 1.0, 1.0]),
         ("Kill_Block", [0.0; 3], STRAIGHT, [1.0; 3]),
         ("SM_Cube_1x1", nan, [0.0; 4], [f32::INFINITY; 3]),
     ];
@@ -3207,7 +3223,7 @@ fn odd_maps_are_completed() {
     let reason = "no spawn point for the bots";
     new.assert_source("Box.map", Outcome::Approximated, reason);
     for (source, reason) in [
-        ("Box.map: 1 x SM_Cube_1x1", "mirrored"),
+        ("Box.map: 1 x SM_Angle_1x1_A", "mirrored"),
         ("Box.map: 1 x Kill_Block", "does not know"),
     ] {
         new.assert_source(source, Outcome::NotConverted, reason);

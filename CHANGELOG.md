@@ -30,6 +30,8 @@ What changed for players and scenario creators in each version of AimPort. The p
   original, such as those of VT Popcorn, VT Poptrack and VT Raw Control.
 - Bots that switch between several distances to the player now keep the mean of those that overlap in Aimbeast, instead of only
   the one that they use most. 20 scenarios are closer, such as Smoothair Voltaic and Close FS Easy Dodge.
+- Mirrored walls, platforms and invisible blocks of Aimbeast maps were missing in KovaaKs, in 13 of 300 scenarios. When you
+  changed one of them in the builder, it jumped away.
 - KovaaKs bots from Aimbeast turned around too early on their way to the player and back. AimPort now searches for the
   distances and times with which they move most like the original.
 - Floating bots kept their whole speed in every direction in the pictures and when you play. Now they are slower to the sides and
@@ -62,6 +64,8 @@ What changed for players and scenario creators in each version of AimPort. The p
   HUMAN FLICK - 600MS and POSSESSION DUELS.
 - CLOSE LONG STRAFES - S 15S and GROUND PLAZA: the bots only move ahead or back to keep their distance.
 - The Plaza Palace Easy scenarios: the bots stop between their strafes.
+- RAINBOW TRACK, AVOID SWITCH EZ - WCL, GRIDSHOT 5X5, MICRO STAR EASY, LEINADSPHERE EZ and WIDOWS MR.GL: no walls or platforms
+  are missing.
 
 ## 0.1.0-beta.2 – 2026-12-24
 

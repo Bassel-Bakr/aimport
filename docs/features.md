@@ -138,7 +138,7 @@ Notes about invisible walls, walls that only stop shots, and round shapes are in
 | `Clip`, `FullClip` | Invisible blocks | Close | Same | Shots pass invisible blocks in Aimbeast. Only boxes can be invisible, so other shapes are built from several. |
 | `WeaponClip` | – | Left out | – | No setting for walls that only stop shots. |
 | `DefaultNoCollision` | – | Close | – | Everything visible in Aimbeast is solid. The object becomes a wall, or is left out where it would stop shots at bots. |
-| – | Containers, mirrored and unknown blocks | – | Left out | Not built. |
+| – | Containers, unknown blocks and mirrored angle blocks | – | Left out | Not built. Mirrored boxes and round blocks are the same as others. |
 
 ## Props and decorations
 

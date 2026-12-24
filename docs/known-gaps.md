@@ -95,14 +95,13 @@ A second weapon to choose comes last of all.
 
 ## Aimbeast to KovaaKs
 
-Of 300 scenarios from the Steam Workshop, the reports of 218 (73%) leave out nothing that affects how they play (2026-12-24).
-Before, it was 38 of only 42 (90%). What the other 82 lose, where a scenario can be in several rows:
+Of 300 scenarios from the Steam Workshop, the reports of 228 (76%) leave out nothing that affects how they play (2026-12-24).
+Before, it was 38 of only 42 (90%). What the other 72 lose, where a scenario can be in several rows:
 
 | What | Scenarios |
 |---|---|
 | Events of bots: mostly a jump, another speed or another direction after some time | 36 |
 | Extra points for movement, distance or stops | 13 |
-| Mirrored blocks of the map, such as walls | 13 |
 | Blocks that end the run or kill, and others that are not known | 10 |
 | The order in which the bots appear | 6 |
 | Every run scores 0, because nothing that gives points is converted | 5 |

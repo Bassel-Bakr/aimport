@@ -7,15 +7,15 @@ use crate::common::places;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use contracts::report::Report;
-use geometry::mesh::Placement;
+use geometry::mesh::{Part, Placement};
 use geometry::solid::{Solid, Surface};
 use support::settings::shorten;
 
 /// Reason for blocks whose shape or effect is not known.
 const UNKNOWN: &str = "AimPort does not know what this block looks like or does";
 
-/// Reason for blocks with a negative size.
-const MIRRORED: &str = "a mirrored block is not converted yet";
+/// Reason for blocks with a negative size that look different then.
+const MIRRORED: &str = "a mirrored block with this shape is not converted yet";
 
 /// Things of a map that are not converted, with the reason.
 const LEFT_OUT: [(&str, &str); 2] = [
@@ -68,7 +68,8 @@ fn report_left_out(
 /// Builds the solids of a block.
 fn placed(kind: &str, place: &Placement, surface: Surface) -> Result<Vec<Solid>, &'static str> {
     let parts = parts(kind).ok_or(UNKNOWN)?;
-    if place.scale.axes().iter().any(|length| *length < 0.0) {
+    let is_mirrored = place.scale.axes().iter().any(|length| *length < 0.0);
+    if is_mirrored && !parts.iter().all(Part::is_even) {
         return Err(MIRRORED);
     }
     Ok(parts

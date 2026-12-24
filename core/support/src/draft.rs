@@ -145,7 +145,8 @@ impl Body {
     /// Returns the size of the box around it in its own directions.
     fn size(&self) -> Point {
         let [low, high] = self.ends;
-        (high - low).scaled(self.place.scale)
+        let size = (high - low).scaled(self.place.scale);
+        Point::from(size.axes().map(f64::abs))
     }
 
     /// Returns the way from its place to the middle of the box around it, for a turn and a stretch.
@@ -173,7 +174,8 @@ impl Body {
         }
     }
 
-    /// Returns where the file must put it, so that the box around it is there in a map at this scale.
+    /// Returns where the file must put it, so that the box around it is there in a map at this scale. What is mirrored
+    /// stays so.
     pub fn put(
         &self,
         [middle, size, turn]: [[f64; 3]; 3],
@@ -192,7 +194,7 @@ impl Body {
             if is_flat {
                 old[axis]
             } else {
-                size[axis].max(SMALLEST) / scale / whole[axis]
+                (size[axis].max(SMALLEST) / scale / whole[axis]).copysign(old[axis])
             }
         });
         let stretch = Point::from(stretch);
