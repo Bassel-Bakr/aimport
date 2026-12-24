@@ -22,6 +22,10 @@ name = "features"
 path = "features.rs"
 
 [[test]]
+name = "props"
+path = "props.rs"
+
+[[test]]
 name = "movement"
 path = "movement.rs"
 

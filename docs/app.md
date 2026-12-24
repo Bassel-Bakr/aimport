@@ -142,6 +142,41 @@ once for the packages.
 - The server only allows scripts and styles that come from itself, so components have no styles of their own. Pictures
   may also be inside the styles, because the icons are.
 
+## Props
+
+Each setting of a game has one Markdown file, a prop, in the folder of the feature that it belongs to, such as
+`core/trainers/kovaaks/src/movement/props/MaxSpeed.md`:
+
+```markdown
+---
+label: Run Speed
+scenario: character.movement.speed
+unit: cm/s
+depends on: StrafeSpeedMult, BackSpeedMult
+status: read
+rules: C-008, C-055
+section: Character
+---
+How fast the character runs.
+```
+
+| Field | What it says |
+|---|---|
+| `label` | what the editor of the game calls it, or `–` |
+| `scenario` | its place in the neutral scenario (`core/contracts/src/model.rs`), or `none`. `character` and `bot` begin a path that is the same for each character or bot |
+| `unit` | its unit in the file, or `–` for a switch, a name or a plain number |
+| `depends on` | other settings of the same game that change what it does |
+| `status` | `confirmed` in the running game, `read` in its code or files, or `inferred` |
+| `rules` | the rules in `docs/porting-followup.md` that are about it |
+| `section` | where the editor of the game has it |
+| `name` | its name in the files of the game, only if no file can be called that, such as `Invincible?` |
+
+- The text below is for players.
+- `#` in a name stands for a number. `MovementProfileWeight#` is about `MovementProfileWeight01` and all others.
+- A file never names the other game.
+- A new setting that a conversion reads or writes needs a prop. A setting that is only left out does not, because the
+  report has the reason. `core/tests/props.rs` checks both, and that all fields are right.
+
 ## How it plays
 
 Both versions are read from their files: the conversion from the files that would be installed, and not from what the
