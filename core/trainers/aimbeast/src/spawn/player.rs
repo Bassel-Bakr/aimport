@@ -33,7 +33,7 @@ const SLOWED: &str =
     "walls do not throw an Aimbeast player back, so zones move the player a bit slower along them";
 
 /// Why a player starts at another place, seen from above.
-pub(crate) const ASIDE_OF_WALLS: &str = "the player starts beside a wall that the smaller body was in, because every player is 52 cm wide";
+const ASIDE_OF_WALLS: &str = "the player starts beside a wall that the smaller body was in, because every player is 52 cm wide";
 
 /// Room in centimetres to each side of the way on which zones throw the player. The new body is wider, so it
 /// turns around a bit elsewhere than the old one.

@@ -14,7 +14,7 @@ use geometry::space::Point;
 use physics::obstacles::Obstacles;
 
 /// Most spawn points for bots. The largest known map has 1,887.
-pub(crate) const MOST_POINTS: usize = 2000;
+const MOST_POINTS: usize = 2000;
 
 /// Most spawn points for bots if each place is a single point, which no grid divides.
 const MOST_SINGLE: usize = 5000;
@@ -23,7 +23,7 @@ const MOST_SINGLE: usize = 5000;
 const FEWEST: usize = 8;
 
 /// Smallest distance in centimetres between the points that stand for an area.
-pub(crate) const CLOSEST: f64 = 25.0;
+const CLOSEST: f64 = 25.0;
 
 /// Distance in centimetres between the player and the bots in a map that has no
 /// place for them.
@@ -148,7 +148,7 @@ fn shares(crowds: &[Crowd], most: usize) -> Vec<usize> {
 
 /// Divides a number of points by what each group needs, so that small groups get
 /// all of theirs.
-pub(crate) fn share(needs: &[usize], most: usize) -> Vec<usize> {
+fn share(needs: &[usize], most: usize) -> Vec<usize> {
     let mut order: Vec<_> = (0..needs.len()).collect();
     order.sort_by_key(|index| needs[*index]);
     let mut shares = vec![0; needs.len()];
@@ -163,7 +163,7 @@ pub(crate) fn share(needs: &[usize], most: usize) -> Vec<usize> {
 
 /// Returns how many points stand for an area in each direction. Bots that do not
 /// float only need one layer.
-pub(crate) fn grid(area: &Area, floats: bool, most: usize) -> [usize; 3] {
+fn grid(area: &Area, floats: bool, most: usize) -> [usize; 3] {
     let mut size = area.size;
     if !floats {
         size.z = 0.0;
@@ -182,7 +182,7 @@ pub(crate) fn grid(area: &Area, floats: bool, most: usize) -> [usize; 3] {
 
 /// Returns how many spawn points for bots a map may have: more if all its places are single points, or if
 /// they are so many that some would get none.
-pub(crate) fn most_points(map: &Map) -> usize {
+fn most_points(map: &Map) -> usize {
     let mut areas = map.spawn_groups.iter().flat_map(|group| &group.areas);
     let places = areas.clone().count();
     if areas.all(|area| area.size == Point::default()) {
@@ -194,7 +194,7 @@ pub(crate) fn most_points(map: &Map) -> usize {
 
 /// Builds at most `most` points in some areas. Those of small areas are there
 /// several times, because bots are equally likely to appear in each area.
-pub(crate) fn spread(
+fn spread(
     areas: &[Area],
     floats: bool,
     most: usize,
@@ -227,7 +227,7 @@ pub(crate) fn spread(
 
 /// Divides an area into equal boxes, and returns the middle of each that bots get to. If there is
 /// none, it is the middle of the area.
-pub(crate) fn fill(area: &Area, counts: [usize; 3]) -> Vec<Spawn> {
+fn fill(area: &Area, counts: [usize; 3]) -> Vec<Spawn> {
     let steps = (0..counts.iter().product()).map(|index| {
         let steps = [
             index % counts[0],

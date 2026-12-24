@@ -5,7 +5,7 @@ use crate::common::bodies::EYE_HEIGHT;
 use crate::common::bodies::HALF_PLAYER;
 use crate::common::bodies::PLAYER_RADIUS;
 use crate::file::schema::MAP;
-use crate::map::read;
+use crate::read::map;
 use crate::zone::write::samples;
 use contracts::model::map::Area;
 use contracts::model::map::Effect;
@@ -28,7 +28,7 @@ use simulation::zones::Fate;
 /// Reads the only zone of a map with a list of things, of which some have these fields.
 fn read_zone(list: NamedValue) -> Zone {
     let map = file(&MAP, vec![list]);
-    let read = with_files(&[map], |files| read::read(NAME, files));
+    let read = with_files(&[map], |files| map::read(NAME, files));
     let mut zones = read.convert(&[], false).value.zones;
     assert_eq!(zones.len(), 1);
     zones.remove(0)
@@ -131,7 +131,7 @@ fn converted(model: &Scenario) -> (Map, Profile) {
         let file = files.find(|file| file.extension == class.extension);
         file.expect("there is such a file").name.clone()
     };
-    let map = with_files(&files, |files| read::read(&name(&MAP), files));
+    let map = with_files(&files, |files| map::read(&name(&MAP), files));
     let bot = with_files(&files, |files| files.load(&BOT, &[], &name(&BOT)));
     (map.convert(&[], false).value, bot)
 }

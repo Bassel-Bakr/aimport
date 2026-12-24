@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::spawn::hole::box_solid;
+use geometry::solid::Surface;
 use geometry::space::Rotation;
 
 /// Returns a spawn point at a height.

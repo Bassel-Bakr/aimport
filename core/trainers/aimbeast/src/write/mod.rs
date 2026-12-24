@@ -6,6 +6,7 @@
 //! value that real files use or that turns the feature off.
 
 pub(crate) mod bots;
+pub(crate) mod map;
 pub(crate) mod movement;
 pub(crate) mod player;
 
@@ -15,7 +16,6 @@ use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
 use crate::file::parts::encode;
 use crate::file::schema::SCENARIO;
-use crate::map::write as map;
 use crate::path::hops;
 use crate::path::write as tracks;
 use crate::score::write::Score;

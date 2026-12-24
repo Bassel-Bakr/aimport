@@ -80,7 +80,7 @@ pub(crate) fn box_solid(position: Point, size: Point, surface: Surface) -> Solid
 
 /// Returns what is left of an invisible block around a hole: at most a box on each side. The hole
 /// in a turned block is as large as the box around it along the sides of the block.
-pub(crate) fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
+fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
     let solid = INVISIBLE.solid(block);
     let back = solid.rotation.inverse();
     let corners = hole.bodies().concat().into_iter();

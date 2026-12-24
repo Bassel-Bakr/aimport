@@ -1,23 +1,12 @@
 //! Tests for the places of the bots.
 
 use super::*;
-use crate::spawn::crowds::CLOSEST;
-use crate::spawn::crowds::MOST_POINTS;
-use crate::spawn::crowds::fill;
-use crate::spawn::crowds::grid;
-use crate::spawn::crowds::most_points;
-use crate::spawn::crowds::place_bots;
-use crate::spawn::crowds::share;
-use crate::spawn::crowds::spread;
 use crate::spawn::samples::area;
 use crate::spawn::samples::kind;
 use crate::spawn::samples::map;
-use contracts::model::map::Area;
-use contracts::model::map::Map;
 use contracts::model::map::SpawnGroup;
 use contracts::model::profiles::Shape;
 use geometry::space::Rotation;
-use physics::obstacles::Obstacles;
 
 /// A turned box with a random step along the axes of the map has no points in the corners that
 /// nothing gets to, but always at least one.

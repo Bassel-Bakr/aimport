@@ -1,10 +1,10 @@
 //! Tests for solids that stop nothing.
 
 use super::*;
-use crate::map::write::settled;
 use crate::spawn::hole::box_solid;
 use crate::spawn::samples::character;
 use crate::spawn::samples::kind;
+use crate::write::map::settled;
 use contracts::model::map::Area;
 use contracts::model::map::Spawn;
 use contracts::model::map::SpawnGroup;

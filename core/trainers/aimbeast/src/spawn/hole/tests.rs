@@ -1,9 +1,7 @@
 //! Tests for the space of the player.
 
 use super::*;
-use crate::common::blocks::build;
-use crate::spawn::hole::cut;
-use physics::obstacles::Obstacles;
+use crate::map::build::build;
 
 /// Builds an invisible cube.
 fn cube(position: Point, length: f64, yaw: f64) -> Solid {

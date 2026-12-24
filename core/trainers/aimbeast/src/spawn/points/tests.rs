@@ -1,7 +1,6 @@
 //! Tests for the spawn points of the bots.
 
 use super::*;
-use contracts::model::profiles::ClearView;
 
 /// Points last if the other bots cannot block all of any group, wherever they
 /// appear.

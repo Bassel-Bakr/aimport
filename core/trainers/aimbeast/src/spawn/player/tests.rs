@@ -2,24 +2,16 @@
 
 use super::*;
 use crate::common::blocks::INVISIBLE;
-use crate::common::blocks::build;
+use crate::map::build::build;
 use crate::spawn::crowds::place_bots;
-use crate::spawn::hole::box_solid;
-use crate::spawn::player::ASIDE_OF_WALLS;
-use crate::spawn::player::place_player;
 use crate::spawn::samples::area;
 use crate::spawn::samples::character;
 use crate::spawn::samples::kind;
 use crate::spawn::samples::map;
-use contracts::model::map::Effect;
-use contracts::model::map::Map;
 use contracts::model::map::SpawnGroup;
 use contracts::model::map::Zone;
 use contracts::model::profiles::Head;
-use contracts::model::profiles::Player;
-use geometry::solid::Surface;
 use geometry::space::Rotation;
-use physics::obstacles::Obstacles;
 
 /// The feet of a player who walks and falls are where the source has them, and the eyes of
 /// any other are where they come to rest there, if the body fits. Nobody without gravity

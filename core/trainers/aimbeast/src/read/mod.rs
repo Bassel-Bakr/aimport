@@ -6,13 +6,13 @@
 //! scenario gets or that does nothing.
 
 pub(crate) mod bots;
+pub(crate) mod map;
 pub(crate) mod movement;
 pub(crate) mod player;
 
 use crate::file::files::Files;
 use crate::file::format;
 use crate::file::format::Value;
-use crate::map;
 use crate::path::hops;
 use crate::read::bots::Entry;
 use crate::read::bots::ReadBots;
@@ -221,7 +221,7 @@ impl Source<'_> {
         });
         apply(worths, kills, &mut scenario.points, files.report);
         let key = "RandomizeInitialPlayerSpawnPoint";
-        let map = map::read::read(&scenario.map.value, files);
+        let map = map::read(&scenario.map.value, files);
         let map = map.convert(&needs, self.settings.flag(key));
         scenario.geometry = Some(map.with(&self.settings.sourced((), &[key, BLOCKED])));
     }

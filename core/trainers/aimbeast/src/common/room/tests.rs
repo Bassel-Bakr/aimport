@@ -1,11 +1,9 @@
 //! Tests for the room of a body.
 
-use crate::common::room::Room;
+use super::*;
 use crate::spawn::hole::box_solid;
 use crate::spawn::samples::map;
 use geometry::solid::Surface;
-use geometry::space::Point;
-use physics::obstacles::Obstacles;
 
 /// A body at the side of a wall has the room beside it, even if its middle is a bit inside, but none
 /// deeper in it.
