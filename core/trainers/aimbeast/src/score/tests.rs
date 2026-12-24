@@ -1,10 +1,30 @@
-//! Compares points and scores.
+//! Compares points and scores with recordings of the game.
 
-use super::*;
 use crate::Aimbeast;
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::file::parts::text;
+use crate::file::schema::BOT;
 use crate::file::schema::SCENARIO;
+use crate::recorded::NAME;
+use crate::recorded::Records;
+use crate::recorded::file;
+use crate::recorded::moving;
+use crate::recorded::read_bot;
+use crate::recorded::read_weapon;
+use crate::recorded::scenario;
+use contracts::Effort;
 use contracts::model::Multipliers;
+use contracts::model::Scenario;
+use contracts::report::Report;
+use contracts::trainer::FileName;
 use contracts::trainer::Trainer;
+use support::recorded::Finding;
+use support::recorded::Known;
+use support::recorded::Row;
+use support::recorded::Table;
+use support::recorded::compare;
 
 /// Points of a run in the table about scores.
 const POINTS: f64 = 1000.0;

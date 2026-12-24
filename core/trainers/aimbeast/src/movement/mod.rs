@@ -1,5 +1,8 @@
 //! TODO: what movement is.
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) mod coupled;
 pub(crate) mod freezes;
 pub(crate) mod read;

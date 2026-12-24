@@ -1,5 +1,8 @@
 //! TODO: what jump is.
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) mod air;
 pub(crate) mod boosts;
 pub(crate) mod jetpack;

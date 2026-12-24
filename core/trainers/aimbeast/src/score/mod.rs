@@ -1,5 +1,8 @@
 //! TODO: what score is.
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) mod events;
 pub(crate) mod health;
 pub(crate) mod penalties;

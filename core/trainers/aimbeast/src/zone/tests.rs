@@ -1,12 +1,24 @@
-//! Compares launch pads and teleporters of maps with what the game does.
+//! Compares launch pads and teleporters of maps with recordings of the game.
 
-use super::*;
 use crate::common::bodies::EYE_HEIGHT;
 use crate::common::bodies::HALF_PLAYER;
 use crate::common::bodies::PLAYER_RADIUS;
+use crate::file::files::Profile;
+use crate::file::parts::NamedValue;
+use crate::file::schema::BOT;
+use crate::file::schema::Class;
 use crate::file::schema::MAP;
 use crate::read::map;
+use crate::recorded::NAME;
+use crate::recorded::file;
+use crate::recorded::read_weapon;
+use crate::recorded::scenario;
+use crate::recorded::with_files;
+use crate::write;
 use crate::zone::samples;
+use contracts::Effort;
+use contracts::model::Scenario;
+use contracts::model::Sourced;
 use contracts::model::map::Area;
 use contracts::model::map::Effect;
 use contracts::model::map::Harm;
@@ -16,6 +28,8 @@ use contracts::model::map::Spawn;
 use contracts::model::map::SpawnGroup;
 use contracts::model::map::Zone;
 use contracts::model::profiles::Character;
+use contracts::model::profiles::Movement;
+use contracts::report::Report;
 use geometry::solid::Shape;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
@@ -24,6 +38,13 @@ use geometry::space::Rotation;
 use physics::heights::pushed::samples::sphere;
 use physics::obstacles::Obstacles;
 use simulation::zones::Fate;
+use support::recorded::Finding;
+use support::recorded::Row;
+use support::recorded::Table;
+use support::recorded::compare_within;
+
+/// Half the height of the player in the source.
+const HALF: f64 = 100.0;
 
 /// Reads the only zone of a map with a list of things, of which some have these fields.
 fn read_zone(list: NamedValue) -> Zone {
@@ -76,9 +97,6 @@ fn teleporters_are_the_same() {
         compare_within(0.01, &passage.place.axes(), &expected)
     });
 }
-
-/// Half the height of the player in the source.
-const HALF: f64 = 100.0;
 
 /// Builds a room with a floor and a zone, a still player, and a bot that moves to the right.
 fn room(zone: Zone, player: Point, bot: Area) -> Scenario {

@@ -1,0 +1,448 @@
+//! Compares how bots walk with recordings of the game.
+
+use crate::file::format::Value;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
+use crate::file::parts::text;
+use crate::file::presets::BOT_RECORDS;
+use crate::file::schema::BOT;
+use crate::file::schema::MOVEMENT;
+use crate::recorded::NAME;
+use crate::recorded::Records;
+use crate::recorded::SPEED;
+use crate::recorded::STEP;
+use crate::recorded::both;
+use crate::recorded::changes;
+use crate::recorded::moving;
+use crate::recorded::read_bot;
+use crate::recorded::read_pattern;
+use crate::recorded::read_weapon;
+use crate::recorded::scenario;
+use crate::recorded::written;
+use contracts::model::Sourced;
+use contracts::model::profiles::First;
+use contracts::model::profiles::Half;
+use contracts::model::profiles::Pattern;
+use contracts::model::profiles::Slowdown;
+use contracts::model::profiles::Swing;
+use support::recorded::Finding;
+use support::recorded::Known;
+use support::recorded::Row;
+use support::recorded::Table;
+use support::recorded::compare;
+use support::recorded::compare_equal;
+use support::recorded::compare_within;
+
+/// Highest damage of a hit that the table about lives has.
+const DAMAGE: f64 = 40.0;
+
+/// Names of the event that gives a bot its whole speed.
+const WHOLE_SPEED: &str = "ON SPAWN SPEED UP/DOWN";
+
+/// How far ahead or to a side of itself a bot chooses its next place.
+const AHEAD: f64 = 125.0;
+
+/// Last second of the table about turns.
+const END: f64 = 6.0;
+
+/// How long a bot waits before it flies, in that table.
+const START: f64 = 0.15;
+
+/// How many movement profiles the longest list has.
+const PROFILES: [[&str; 2]; 5] = [
+    ["MovementProfile01", "MovementProfileWeight01"],
+    ["MovementProfile02", "MovementProfileWeight02"],
+    ["MovementProfile03", "MovementProfileWeight03"],
+    ["MovementProfile04", "MovementProfileWeight04"],
+    ["MovementProfile05", "MovementProfileWeight05"],
+];
+
+/// Chance from which on a first direction counts as certain.
+const SURE: f64 = 0.99;
+
+/// A new bot always has its whole speed when it appears again. Only a slow-down can change it
+/// before, because no new bot has an event that makes it faster.
+#[test]
+fn bots_appear_with_their_whole_speed() {
+    let is_reset = new_events(true) == WHOLE_SPEED;
+    Table::read("aimbeast/lives").check(&[], 18, |row| {
+        let has_event = is_slowed(row) && is_reset;
+        let is_faster = row.text("what happened before").contains("doubled");
+        if is_faster || row.is_on("has an event") != has_event {
+            return Finding::NoRule;
+        }
+        compare(&[SPEED], &[row.number("MaxWalkSpeed")])
+    });
+}
+
+/// The event of a new bot gives it its whole speed. Those that also make it jump in the air are not
+/// written.
+#[test]
+fn bots_start_with_their_whole_speed() {
+    Table::read("aimbeast/second_lives").check(&[], 8, |row| {
+        let names = row.text("its events").trim_start_matches('-');
+        let slows = row.is_on("the hit that killed it slowed it down");
+        if names != new_events(slows) {
+            return Finding::NoRule;
+        }
+        compare(&[SPEED], &[row.number("MaxWalkSpeed")])
+    });
+}
+
+/// Returns the names of the events of a new bot, which hits may slow down.
+fn new_events(slows: bool) -> String {
+    let mut bot = read_bot(moving(), Vec::new()).value;
+    bot.character.health = 100.0;
+    let mut weapon = read_weapon(Vec::new()).value;
+    weapon.damage.body = DAMAGE;
+    weapon.slowdown = slows.then_some(Slowdown::Steady {
+        part: 0.5,
+        time: 0.2,
+    });
+    let bot = written(&scenario(bot, weapon), &BOT, &BOT_RECORDS);
+    let count = if bot.flag("EnableEvents?") {
+        bot.number("EventsCount") as usize
+    } else {
+        0
+    };
+    let names = (1..=count).map(|number| {
+        let names = ["Trigger", "Triggered"].map(|key| bot.text(&format!("Event{key}_{number}")));
+        names.join(" ")
+    });
+    names.collect::<Vec<_>>().join(", ")
+}
+
+/// Tells whether a hit has slowed a bot down in its last life.
+fn is_slowed(row: &Row) -> bool {
+    row.text("what happened before").contains("slow")
+}
+
+/// The same movement profile follows. A weight of 0 means that it never does.
+#[test]
+fn movement_profiles_follow_each_other() {
+    let known = [Known {
+        reason: "no profile follows one with the weight 0 in the list. No known file has that",
+        has: |row| {
+            let weights = row.numbers("weights of the profiles");
+            let dice = row.numbers("dice");
+            let after = row.number("profile after") as usize;
+            dice.first()
+                .is_some_and(|dice| pick(&weights, *dice) != after)
+        },
+    }];
+    Table::read("aimbeast/next_profile").check(&known, 0, |row| {
+        let weights = row.numbers("weights of the profiles");
+        let mut records = moving();
+        records.extend([
+            ("MovementProfilesCount", number(weights.len() as f64)),
+            ("SwapMovementProfiles?", Value::Bool(true)),
+            (
+                "CycleMovementProfiles?",
+                Value::Bool(row.is_on("CycleMovementProfiles?")),
+            ),
+        ]);
+        for ([name, weight], value) in PROFILES.iter().zip(&weights) {
+            records.extend([(*name, text(NAME)), (*weight, number(*value))]);
+        }
+        let bot = read_bot(records, Vec::new()).value;
+        let before = row.text("profile before").parse::<usize>();
+        let found = if bot.patterns_in_order {
+            before.expect("it is a whole number") % bot.patterns.len() + 1
+        } else {
+            let mut own = bot.patterns.iter().map(|pattern| pattern.value.weight);
+            let all = weights
+                .iter()
+                .map(|weight| if *weight > 0.0 { own.next() } else { None });
+            let all: Vec<_> = all.map(Option::unwrap_or_default).collect();
+            pick(&all, row.number("dice"))
+        };
+        compare_equal(found, row.number("profile after") as usize)
+    });
+}
+
+/// Returns the number of the choice that dice from 0 to 1 fall on.
+fn pick(weights: &[f64], dice: f64) -> usize {
+    let mut left = dice * weights.iter().sum::<f64>();
+    for (number, weight) in (1..).zip(weights) {
+        left -= weight;
+        if *weight > 0.0 && left <= 1e-6 {
+            return number;
+        }
+    }
+    weights.len()
+}
+
+/// A bot turns around for the time of the other direction. If AimPort does not say that the game
+/// takes the directions by chance, it always does.
+#[test]
+fn directions_follow_each_other() {
+    let known = [Known {
+        reason: "the game does not always leave a direction with the weight 0 out. No known file has one",
+        has: |row| {
+            let weights = row.numbers("their weights");
+            let is_sure = row.is_on("Forced?") && row.is_on("AvoidRepeatingDodgeDirections");
+            let is_next = chance(row, next(row, &weights)) == 1.0;
+            has_rule(row) && has_no_weight(row) && !is_next && (!is_sure || weights == [0.0; 2])
+        },
+    }];
+    Table::read("aimbeast/directions").check(&known, 100, |row| {
+        if !has_rule(row) {
+            return Finding::NoRule;
+        }
+        let pattern = read_directions(row);
+        let swing = match row.text("way") {
+            "LR" => pattern.value.sideways,
+            _ => pattern.value.forward,
+        };
+        let swing = swing.unwrap_or_default();
+        let is_sure = chance(row, next(row, &[swing.there.max, swing.back.max])) == 1.0;
+        let says_chance = pattern
+            .caveats
+            .iter()
+            .any(|caveat| caveat.contains("at random"));
+        compare_equal(says_chance, !is_sure)
+    });
+}
+
+/// A bot that takes both directions in turns starts with the same one, or with either of them.
+#[test]
+fn first_directions_are_the_same() {
+    Table::read("aimbeast/first_directions").check(&[], 0, |row| {
+        let weights = row.numbers("weights of left, right, ahead and back");
+        let names = ["LeftWeight", "RightWeight", "ForwardWeight", "BackWeight"];
+        let times = [
+            "LeftMaxTime",
+            "RightMaxTime",
+            "ForwardMaxTime",
+            "BackMaxTime",
+        ];
+        let mut records: Vec<_> = names
+            .into_iter()
+            .zip(weights.iter().map(|it| number(*it)))
+            .collect();
+        records.extend(times.map(|name| (name, number(1.0))));
+        let flags = ["ForcedLR?", "ForcedFB?", "AvoidRepeatingDodgeDirections"];
+        records.extend(flags.map(|name| (name, Value::Bool(true))));
+        let is_moving = weights.iter().any(|weight| *weight > 0.0);
+        let first = if is_moving {
+            read_pattern(Vec::new(), records).value.first
+        } else {
+            First::default()
+        };
+        let found = [first.sideways, first.forward].map(|start| start.map(|start| start.half));
+        let chances = row.numbers("chances");
+        let expected = [0, 2].map(|way| match chances[way..way + 2] {
+            [there, _] if there > SURE => Some(Half::There),
+            [_, back] if back > SURE => Some(Half::Back),
+            _ => None,
+        });
+        compare_equal(found, expected)
+    });
+}
+
+/// Tells whether a row says what follows one of the two directions. The first one is random, and
+/// AimPort reports what differs after a change of the movement profile.
+fn has_rule(row: &Row) -> bool {
+    row.text("direction before") != "None" && !row.is_on("has to change after a swap")
+}
+
+/// Returns the number of the direction that follows if a bot takes each in turn that is more than
+/// 0 here, or 2 if it takes none.
+fn next(row: &Row, directions: &[f64]) -> usize {
+    let second = row.text("the two directions").split(',').nth(1);
+    let before = usize::from(second == Some(row.text("direction before")));
+    let mut ways = [1 - before, before].into_iter();
+    ways.find(|way| directions[*way] > 0.0).unwrap_or(2)
+}
+
+/// Returns the chance of a direction with such a number.
+fn chance(row: &Row, number: usize) -> f64 {
+    row.number(
+        [
+            "chance of the first",
+            "chance of the second",
+            "chance of None",
+        ][number],
+    )
+}
+
+/// Tells whether one of the two directions of a row has no weight.
+fn has_no_weight(row: &Row) -> bool {
+    row.numbers("their weights").contains(&0.0)
+}
+
+/// Reads the movement of a row about directions. The bot does not move any other way.
+fn read_directions(row: &Row) -> Sourced<Pattern> {
+    let is_sideways = row.text("way") == "LR";
+    let names = if is_sideways {
+        [
+            ["LeftWeight", "LeftMinTime", "LeftMaxTime"],
+            ["RightWeight", "RightMinTime", "RightMaxTime"],
+        ]
+    } else {
+        [
+            ["ForwardWeight", "ForwardMinTime", "ForwardMaxTime"],
+            ["BackWeight", "BackMinTime", "BackMaxTime"],
+        ]
+    };
+    let times = [[0.5, 1.0], [2.0, 4.0]];
+    let mut records = row.records(&MOVEMENT, &["AvoidRepeatingDodgeDirections"]);
+    let forced = if is_sideways {
+        "ForcedLR?"
+    } else {
+        records.extend(["LeftWeight", "RightWeight"].map(|weight| (weight, number(0.0))));
+        "ForcedFB?"
+    };
+    records.push((forced, Value::Bool(row.is_on("Forced?"))));
+    let weights = row.numbers("their weights");
+    for (([weight, min, max], own), times) in names.into_iter().zip(weights).zip(times) {
+        let values = [own, times[0], times[1]].map(number);
+        records.extend([weight, min, max].into_iter().zip(values));
+    }
+    read_pattern(Vec::new(), records)
+}
+
+/// A bot walks to the same place, seen from itself. In the air, it may keep its last directions.
+#[test]
+fn bots_walk_to_the_same_place() {
+    Table::read("aimbeast/places").check(&[], 0, |row| {
+        let mut records = row.records(&BOT, &["GameVersion", "ForceMaxAirAcceleration?"]);
+        let factors = row.numbers("ForwardAngleMultiplier,BackAngleMultiplier");
+        records.push(("ForwardAngleMultiplier", number(factors[0])));
+        records.push(("BackAngleMultiplier", number(factors[1])));
+        let movement = read_bot([moving(), records].concat(), Vec::new()).value;
+        let movement = movement.character.movement;
+        let keeps = movement.keeps_direction && !row.is_on("is on the ground");
+        let column = ["new directions", "directions before"][usize::from(keeps)];
+        let (aside, ahead) = row.text(column).split_once(" + ").expect("there are two");
+        let way = |name: &str, [plus, minus]: [&str; 2]| {
+            f64::from(name == plus) - f64::from(name == minus)
+        };
+        let y = way(aside, ["Right", "Left"]);
+        let x = way(ahead, ["Forward", "Back"]);
+        let directions = movement.directions;
+        let part = match x {
+            _ if y == 0.0 => 1.0,
+            1.0 => directions.ahead_part,
+            _ => directions.back_part,
+        };
+        compare(&[x * part * AHEAD, y * AHEAD, 0.0], &row.numbers("place"))
+    });
+}
+
+/// A bot changes its directions at the same times. The cooldown only postpones a change if another
+/// one was just before it, which AimPort reports.
+#[test]
+fn bots_turn_at_the_same_times() {
+    Table::read("aimbeast/pauses").check(&[], 20, |row| {
+        let flies = row.is_on("flies up and down");
+        let ahead = row.text("its ways").split(" for ").nth(1);
+        let ahead = ahead.map(|end| {
+            end.trim_end_matches(" s each")
+                .parse()
+                .expect("it is a time")
+        });
+        let has_cooldown = row.is_on("EnableMovement/FlyDodgeCooldown");
+        if has_cooldown && (flies || ahead.is_some()) {
+            return Finding::NoRule;
+        }
+        let mut bot = flying(flies);
+        bot.push(("EnableMovement/FlyDodgeCooldown", Value::Bool(has_cooldown)));
+        let cooldown = [
+            "Movement/FlyDodgeCooldownMin",
+            "Movement/FlyDodgeCooldownMax",
+        ];
+        let time = row.numbers("Movement/FlyDodgeCooldownMin and Max");
+        bot.extend(
+            time.first()
+                .into_iter()
+                .flat_map(|time| both(cooldown, *time)),
+        );
+        let pattern = read_pattern(bot, ways(ahead.unwrap_or(0.0)));
+        compare_within(STEP, &starts(&pattern.value), &recorded_starts(row))
+    });
+}
+
+/// A bot makes the same pauses before it goes on in the other direction.
+#[test]
+fn pauses_are_the_same() {
+    let on_the_ground = [
+        "LR Swap Pause Chance",
+        "LR Swap Pause Time",
+        "LR Swap Pause Time Max",
+        "FB Swap Pause Chance",
+        "FB Swap Pause Time",
+        "FB Swap Pause Time Max",
+    ];
+    let in_flight = ["FlyPauseSwap", "FlyPauseTimeMin", "FlyPauseTimeMax"];
+    Table::read("aimbeast/swap_pauses").check(&[], 0, |row| {
+        let has = |column: &str| row.text(column) != "-";
+        let mut bot = flying(has("FlyPauseSwap"));
+        bot.extend(row.records(&BOT, &in_flight));
+        let ahead = if has("FB Swap Pause Chance") {
+            0.7
+        } else {
+            0.0
+        };
+        let profile = [ways(ahead), row.records(&MOVEMENT, &on_the_ground)].concat();
+        let pattern = read_pattern(bot, profile).value;
+        compare_within(2.0 * STEP, &starts(&pattern), &recorded_starts(row))
+    });
+}
+
+/// Returns the records of a bot that flies up and down, if it does.
+fn flying(flies: bool) -> Vec<NamedValue> {
+    if !flies {
+        return Vec::new();
+    }
+    let mut records = vec![("Fly System", text("V2 (LMP)"))];
+    records.extend(both(["FlyUpMinTime", "FlyUpMaxTime"], 1.1));
+    records.extend(both(["FlyDownMinTime", "FlyDownMaxTime"], 1.1));
+    records
+}
+
+/// Returns the records of a movement profile that goes left and right for a second each, and ahead
+/// and back for some time each.
+fn ways(ahead: f64) -> Vec<NamedValue> {
+    let mut records = Vec::new();
+    records.extend(both(["LeftMinTime", "LeftMaxTime"], 1.0));
+    records.extend(both(["RightMinTime", "RightMaxTime"], 1.0));
+    records.extend(both(["ForwardMinTime", "ForwardMaxTime"], ahead));
+    records.extend(both(["BackMinTime", "BackMaxTime"], ahead));
+    records
+}
+
+/// Returns when a bot starts to go in each direction: to its sides, then ahead and back, and then
+/// up and down.
+fn starts(pattern: &Pattern) -> Vec<f64> {
+    let mut found = [turns(pattern.sideways), turns(pattern.forward), vec![0.0]].concat();
+    if pattern.upward.is_some() {
+        found.extend(turns(pattern.upward).iter().map(|time| time + START));
+    }
+    found.retain(|time| *time < END + STEP / 2.0);
+    found
+}
+
+/// Returns when the bot of a row starts to go in each direction, without the pauses in between.
+fn recorded_starts(row: &Row) -> Vec<f64> {
+    let columns = ["left and right", "ahead and back", "up and down"];
+    let cells = columns
+        .into_iter()
+        .flat_map(|column| changes(row.text(column)));
+    let starts = cells.filter(|(time, way)| *time == 0.0 || *way != "None");
+    starts.map(|(time, _)| time).collect()
+}
+
+/// Returns when a movement in two directions begins and changes. One that the bot does not have is
+/// nowhere from the start.
+fn turns(swing: Option<Swing>) -> Vec<f64> {
+    let Some(Swing { there, back, pause }) = swing else {
+        return vec![0.0];
+    };
+    let times = [there, back].map(|time| time.mean() + pause.mean());
+    let mut ways = times.iter().cycle();
+    let starts = std::iter::successors(Some(0.0), |start| Some(start + ways.next()?));
+    starts
+        .take_while(|start| *start < END + STEP / 2.0)
+        .collect()
+}

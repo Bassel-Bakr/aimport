@@ -5,12 +5,6 @@
 //! Each row becomes a file with its settings. Tests compare what AimPort reads from that, or what
 //! it writes, with what the game does.
 
-pub(crate) mod bodies;
-pub(crate) mod movement;
-pub(crate) mod scores;
-pub(crate) mod weapons;
-pub(crate) mod zones;
-
 use crate::file::files::Files;
 use crate::file::files::Profile;
 use crate::file::format::Value;
@@ -41,19 +35,13 @@ use contracts::model::Scenario;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Movement;
+use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Player;
 use contracts::model::profiles::Range;
 use contracts::model::profiles::Weapon;
 use contracts::report::Report;
 use contracts::trainer::FileName;
-use support::recorded::Finding;
-use support::recorded::Known;
 use support::recorded::Row;
-use support::recorded::Table;
-use support::recorded::compare;
-use support::recorded::compare_equal;
-use support::recorded::compare_within;
-use support::recorded::drawn;
 
 /// Name of every file.
 pub(crate) const NAME: &str = "file";
@@ -201,4 +189,23 @@ pub(crate) fn written(model: &Scenario, class: &'static Class, presets: Presets)
         .filter(|file| file.extension == class.extension);
     let name = names.next().expect("there is such a file").name.clone();
     with_files(&files, |files| files.load(class, presets, &name))
+}
+
+/// Speed of the bots in the tables.
+pub(crate) const SPEED: f64 = 1000.0;
+
+/// Step of the time in the tables.
+pub(crate) const STEP: f64 = 0.01;
+
+/// Reads the first pattern of a bot that moves, with these records and this movement profile.
+pub(crate) fn read_pattern(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> Sourced<Pattern> {
+    let bot = [moving(), bot].concat();
+    read_bot(bot, profile).value.patterns.remove(0)
+}
+
+/// Reads changes such as `0.00:Left 1.00:Right`.
+pub(crate) fn changes(cell: &str) -> Vec<(f64, &str)> {
+    let words = cell.split(' ').filter_map(|word| word.split_once(':'));
+    let changes = words.map(|(time, way)| (time.parse().expect("the cell has times"), way));
+    changes.collect()
 }

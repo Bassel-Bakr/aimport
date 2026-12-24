@@ -1,5 +1,8 @@
 //! TODO: what zone is.
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) mod parts;
 pub(crate) mod read;
 #[cfg(test)]
