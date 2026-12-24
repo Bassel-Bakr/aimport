@@ -1,10 +1,6 @@
 //! Tests for the imitation of friction in the air.
 
-use crate::common::steering::LEAST;
-use crate::common::steering::Steering;
-use crate::common::steering::gain;
-use crate::common::steering::matching_friction;
-use contracts::model::profiles::Movement;
+use super::*;
 use physics::heights::pushed::samples::sphere;
 
 /// Time of a step in seconds.

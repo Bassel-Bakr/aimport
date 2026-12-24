@@ -1,20 +1,39 @@
 //! Writes how a bot moves: a `.lmp` file for each movement profile, and the
 //! records of the bot that all its profiles share. It also reads them.
 
-use std::error::Error;
-use std::ptr;
-
+use crate::common::events;
+use crate::crouch;
+use crate::crouch::write::lasting_speed;
+use crate::distance;
+use crate::distance::write::NewDistance;
 use crate::file::format::Value;
-pub(crate) use crate::file::parts::NamedValue;
+use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
-pub(crate) use crate::file::parts::number;
+use crate::file::parts::number;
 use crate::file::parts::scenario_text;
 use crate::file::parts::text;
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::MOVEMENT;
-pub(crate) use crate::jump::write::Rhythm;
+use crate::jump;
+use crate::jump::boosts;
 use crate::jump::write::Way;
-use crate::write::bots::Shots;
+use crate::jump::write::bot_records;
+use crate::movement::lives;
+use crate::movement::restarts;
+use crate::movement::restarts::OTHER_WAY;
+use crate::movement::restarts::is_known;
+use crate::movement::timers;
+use crate::movement::waiting;
+use crate::movement::waiting::early_moves;
+use crate::movement::waiting::flights;
+use crate::movement::waiting::is_needed;
+use crate::reaction;
+use crate::reaction::hits::Shots;
+use crate::wall::floors;
+use crate::wall::floors::SLOWER;
+use crate::wall::floors::fit;
+use crate::wall::write::NewTurns;
+use crate::wall::write::Turns;
 use contracts::Effort;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
@@ -32,20 +51,8 @@ use contracts::model::profiles::weighted_mean;
 use contracts::report::Report;
 use physics::heights::pushed::Lift;
 use physics::walls::Room;
-
-pub(crate) use crate::distance::write::NewDistance;
-pub(crate) use crate::jump::boosts::losses as boost_losses;
-pub(crate) use crate::movement::fading::apply as apply_fading_points;
-pub(crate) use crate::movement::timers::losses as freeze_losses;
-pub(crate) use crate::movement::waiting::early_moves;
-pub(crate) use crate::play::play;
-pub(crate) use crate::read::movement::read;
-pub(crate) use crate::wall::write::ENDS;
-pub(crate) use crate::wall::write::HEIGHTS;
-pub(crate) use crate::wall::write::NewTurns;
-pub(crate) use crate::wall::write::SHARE;
-pub(crate) use crate::wall::write::SIDES;
-pub(crate) use crate::wall::write::Turns;
+use std::error::Error;
+use std::ptr;
 
 /// Acceleration of a fall with the gravity 1.
 pub(crate) const GRAVITY: f64 = 980.0;
@@ -180,40 +187,32 @@ pub(crate) fn write(
     let patterns = most_common(bot, report);
     let main = longest_used(bot, patterns.iter().copied());
     let movement = &bot.character.movement;
-    let mut events = Vec::from_iter(crate::jump::boosts::event(bot));
-    events.extend(crate::movement::timers::event(bot));
-    events.extend(crate::movement::lives::event(&bot.character, penalty));
+    let mut events = Vec::from_iter(boosts::event(bot));
+    events.extend(timers::event(bot));
+    events.extend(lives::event(&bot.character, penalty));
     let Some(main) = main.map(|pattern| &pattern.value) else {
-        let mut records = crate::common::events::write::records(events, reasons);
+        let mut records = events::write::records(events, reasons);
         records.push(("MovementSpeed", number(movement.speed)));
         return Ok(records);
     };
     let speed = only_speed(&patterns, bot, life, reasons) * turns.speed();
     let mut records = shared_records(main, movement, height, reasons);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
-        let jumps = crate::jump::write::bot_records(
-            main.jumps,
-            bot,
-            turns.strength(),
-            &mut events,
-            reasons,
-        );
+        let jumps = bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
         records.extend(jumps);
     }
-    reasons.extend(crate::crouch::write::loss(bot));
-    events.extend(crate::crouch::write::events(bot));
-    let flights = crate::movement::waiting::flights(bot, can_hurt, events.len());
+    reasons.extend(crouch::write::loss(bot));
+    events.extend(crouch::write::events(bot));
+    let flights = flights(bot, can_hurt, events.len());
     let is_early = flights.is_empty();
-    events.extend(crate::movement::waiting::events(bot, can_hurt, is_slowed));
+    events.extend(waiting::events(bot, can_hurt, is_slowed));
     events.extend(flights);
     reasons.extend(early_moves(bot).filter(|_| is_early));
-    events.extend(crate::reaction::write::events(
-        &patterns, bot, shots, reasons,
-    ));
-    records.extend(crate::common::events::write::records(events, reasons));
+    events.extend(reaction::write::events(&patterns, bot, shots, reasons));
+    records.extend(events::write::records(events, reasons));
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
-        records.extend(crate::distance::write::records(keeping));
+        records.extend(distance::write::records(keeping));
     }
     let share = |pattern: &Pattern| {
         let jumps = pattern.jumps.filter(|_| Way::new(movement) != Way::Tries);
@@ -228,16 +227,14 @@ pub(crate) fn write(
     }
     let is_flying = movement.flight.is_some() && main.upward.is_some();
     let looks = turns.looks() || keeping.is_some() || (is_flying && bot.keeps_view);
-    let is_risky = |first| speed > 0.0 && looks && crate::movement::restarts::is_known(first);
-    let is_fresh = crate::movement::waiting::is_needed(bot)
-        && can_hurt
-        && patterns.len() == 1
-        && is_risky(start(main, life.can_end));
+    let is_risky = |first| speed > 0.0 && looks && is_known(first);
+    let is_fresh =
+        is_needed(bot) && can_hurt && patterns.len() == 1 && is_risky(start(main, life.can_end));
     if is_fresh {
         let still = pattern_records(&Pattern::default(), None, First::default());
-        let name = crate::movement::restarts::name(&main.name);
+        let name = restarts::name(&main.name);
         let name = parts.add(&MOVEMENT, &name, &MOVEMENT_RECORDS, still)?;
-        records.extend(crate::movement::restarts::records(&name));
+        records.extend(restarts::records(&name));
     }
     let slots = PROFILES.into_iter().skip(usize::from(is_fresh));
     for (index, (pattern, slot)) in patterns.iter().zip(slots).enumerate() {
@@ -248,26 +245,21 @@ pub(crate) fn write(
         if speed > 0.0 {
             reasons.extend(start_losses(&pattern.value, first));
         }
-        reasons
-            .extend((is_risky(first) && !is_fresh).then_some(crate::movement::restarts::OTHER_WAY));
+        reasons.extend((is_risky(first) && !is_fresh).then_some(OTHER_WAY));
         let mut changes = pattern_records(&pattern.value, sideways, first);
         if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
-            changes.extend(crate::distance::write::pauses(&keeping));
+            changes.extend(distance::write::pauses(&keeping));
         }
-        changes.extend(crate::jump::write::pattern_records(&pattern.value, bot));
-        reasons.extend(crate::jump::write::loss(&pattern.value, bot));
-        changes.extend(crate::crouch::write::records(
-            &pattern.value,
-            bot,
-            &mut reasons,
-        ));
+        changes.extend(jump::write::pattern_records(&pattern.value, bot));
+        reasons.extend(jump::write::loss(&pattern.value, bot));
+        changes.extend(crouch::write::records(&pattern.value, bot, &mut reasons));
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
-        reasons.extend(crate::reaction::write::loss(&pattern.value, shots));
+        reasons.extend(reaction::write::loss(&pattern.value, shots));
         report.add_value(pattern, Some(target), &reasons);
         records.push((profile, scenario_text(&name)));
         records.push((weight, number(pattern.value.weight)));
-        let endless = is_fresh.then(crate::movement::restarts::endless);
+        let endless = is_fresh.then(restarts::endless);
         if let Some(time) = endless.or(pattern.value.time) {
             records.extend([
                 (has_time, Value::Bool(true)),
@@ -375,11 +367,11 @@ pub(crate) fn time_in_air(bot: &Bot) -> f64 {
         return 1.0;
     }
     let shares = bot.patterns.iter().map(|pattern| {
-        let share = crate::jump::write::time_in_air(&pattern.value, bot);
+        let share = jump::write::time_in_air(&pattern.value, bot);
         (share, bot.share(&pattern.value))
     });
     let jumps = weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default();
-    jumps.max(crate::jump::boosts::time_in_air(bot))
+    jumps.max(boosts::time_in_air(bot))
 }
 
 /// Returns the movement profile that a bot uses for most of its time, or the first such one.
@@ -421,7 +413,7 @@ fn only_speed(
     let speeds = patterns.iter().map(|pattern| &pattern.value);
     let speeds: Vec<_> = speeds
         .flat_map(|pattern| {
-            let part = crate::crouch::write::lasting_speed(pattern, bot);
+            let part = lasting_speed(pattern, bot);
             let speeds = speeds_in_use(pattern, bot.share(pattern), life, movement);
             speeds.map(move |(speed, share)| (speed, part, share))
         })
@@ -522,19 +514,19 @@ fn shared_records(
         [flight.down_acceleration, flight.up_acceleration]
     };
     let ways = [
-        crate::wall::floors::Way {
+        floors::Way {
             speed: flight.up_speed,
             acceleration: flight.up_acceleration,
             deceleration: slows[0],
         },
-        crate::wall::floors::Way {
+        floors::Way {
             speed: flight.down_speed,
             acceleration: flight.down_acceleration,
             deceleration: slows[1],
         },
     ];
-    let own = crate::wall::floors::fit(ways, height);
-    reasons.extend((own != ways).then_some(crate::wall::floors::SLOWER));
+    let own = fit(ways, height);
+    reasons.extend((own != ways).then_some(SLOWER));
     let [up, down] = weights(pattern.upward, pattern.first.upward);
     let mut records = vec![
         ("Fly System", text("V2 (LMP)")),
@@ -553,7 +545,7 @@ fn shared_records(
         ("FlyDownDeceleration", number(slows[1])),
         ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
     ];
-    records.extend(crate::wall::floors::records(own, height));
+    records.extend(floors::records(own, height));
     if stops {
         records.extend([
             ("FlyPauseSwap", Value::Bool(true)),

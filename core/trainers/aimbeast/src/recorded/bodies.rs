@@ -1,7 +1,7 @@
 //! Compares the bodies of bots, their health, and how they fall and crouch.
 
 use super::*;
-use crate::recorded::Records;
+use crate::file::presets::BOT_RECORDS;
 use contracts::model::profiles::Crouching;
 use contracts::model::profiles::Held;
 use contracts::model::profiles::Shape;

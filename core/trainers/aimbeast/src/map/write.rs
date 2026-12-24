@@ -7,13 +7,14 @@
 #[cfg(test)]
 mod tests;
 
-use std::error::Error;
-
-use crate::body::write::is_still;
 use crate::common::blocks::Block;
 use crate::common::blocks::INVISIBLE;
 use crate::common::blocks::build;
 use crate::common::blocks::tip;
+use crate::common::bodies::EYE_HEIGHT;
+use crate::common::bodies::HALF_PLAYER;
+use crate::common::bodies::half_body;
+use crate::common::bodies::is_still;
 use crate::file::format::FString;
 use crate::file::format::StructArray;
 use crate::file::format::Tag;
@@ -32,6 +33,7 @@ use crate::spawn::write::place_bots;
 use crate::spawn::write::place_player;
 use crate::wall::slopes;
 use crate::write::bots::NewBots;
+use crate::zone;
 use crate::zone::write::Things;
 use crate::zone::write::Visitor;
 use contracts::model::BotKind;
@@ -47,13 +49,7 @@ use geometry::solid::Surface;
 use geometry::space::Point;
 use geometry::space::Rotation;
 use physics::obstacles::Obstacles;
-
-pub(crate) use crate::spawn::write::EYE_HEIGHT;
-pub(crate) use crate::spawn::write::HALF_PLAYER;
-pub(crate) use crate::spawn::write::Room;
-pub(crate) use crate::spawn::write::half_body;
-#[cfg(test)]
-pub(crate) use crate::zone::write::samples;
+use std::error::Error;
 
 /// Scale of every spawn point in a known file.
 const MARKER_SCALE: f64 = 0.2;
@@ -188,7 +184,7 @@ pub(crate) fn write(
         rise: start.rise,
     });
     let fates: Vec<_> = fates.collect();
-    let mut things = crate::zone::write::build(&map, &fates, visitor.as_ref(), &mut reasons);
+    let mut things = zone::write::build(&map, &fates, visitor.as_ref(), &mut reasons);
     things.add_tracks(gates);
     let mut player = start.spawn;
     let (mut points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);

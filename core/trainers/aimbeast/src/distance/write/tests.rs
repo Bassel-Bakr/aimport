@@ -1,20 +1,8 @@
 //! Tests for distances.
 
-use crate::distance::write::LAST;
-use crate::distance::write::LAST_RUNS;
-use crate::distance::write::Plan;
-use crate::distance::write::Target;
-use crate::distance::write::pauses;
-use contracts::Effort;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Swing;
-use physics::distances::Body;
-use physics::distances::Course;
-use physics::distances::Keeper;
+use super::*;
 use physics::distances::Rule;
 use physics::distances::Way;
-use physics::distances::crossing::Crossing;
-use physics::distances::crossing::Sweep;
 use physics::heights::dice::Dice;
 use support::recorded::Finding;
 use support::recorded::Table;

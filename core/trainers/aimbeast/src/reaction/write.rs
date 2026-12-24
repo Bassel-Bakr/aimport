@@ -8,9 +8,9 @@
 //! `chance of a reaction * part that still happens * time between shots / time between reactions`
 
 use crate::common::events::write::NewEvent;
+use crate::reaction::hits::Shots;
 use crate::read::movement::Event;
 use crate::read::movement::take;
-use crate::write::bots::Shots;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Change;

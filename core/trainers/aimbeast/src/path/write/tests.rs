@@ -3,7 +3,6 @@
 use super::*;
 use geometry::solid::Shape;
 use geometry::solid::Solid;
-use geometry::solid::Surface;
 
 /// Returns a track around a square with sides of this length.
 fn square(side: f64, speed: f64) -> Track {

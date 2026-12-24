@@ -7,15 +7,11 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
-use std::mem;
-use std::ops::Range;
-
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
+use crate::jump::write::Rhythm;
 use crate::write::movement::GRAVITY;
-use crate::write::movement::Rhythm;
 use contracts::Effort;
 use contracts::trainer::Search;
 use physics::heights::FASTEST_FALL;
@@ -34,6 +30,9 @@ use physics::heights::pushed::ends;
 use physics::heights::search::Genes;
 use physics::heights::search::Size;
 use physics::heights::search::search;
+use std::collections::BTreeMap;
+use std::mem;
+use std::ops::Range;
 use support::parallel::in_parallel;
 use support::tables;
 use support::tables::Table;
@@ -78,7 +77,7 @@ const SCALES: [f64; 2] = [4.0, 5.0];
 const ENDLESS: f64 = 1.45;
 
 /// Top speed of a jetpack without a limit.
-pub(crate) const NO_LIMIT: f64 = 100_000.0;
+const NO_LIMIT: f64 = 100_000.0;
 
 /// The gene of the braking is that much higher than the braking, so that the lowest ones mean none.
 const NO_BRAKING: f64 = 0.5;

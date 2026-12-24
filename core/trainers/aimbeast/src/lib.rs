@@ -25,8 +25,7 @@ pub(crate) mod weapon;
 pub(crate) mod write;
 pub(crate) mod zone;
 
-use std::error::Error;
-
+use crate::editing::edit;
 use crate::file::format::Container;
 use crate::file::format::FString;
 use crate::file::format::SaveObject;
@@ -37,6 +36,7 @@ use crate::file::format::Value;
 use crate::file::schema::CLASSES;
 use crate::file::schema::Class;
 use crate::file::schema::SCENARIO;
+use crate::write::bots::searches;
 use contracts::Effort;
 use contracts::NewScenario;
 use contracts::draft::Draft;
@@ -50,22 +50,24 @@ use contracts::trainer::FindFile;
 use contracts::trainer::Playing;
 use contracts::trainer::Search;
 use contracts::trainer::Trainer;
+use std::error::Error;
 
 /// Seconds in an hour, which Aimbeast does not count in a time limit.
-const HOUR: f64 = 3600.0;
+pub(crate) const HOUR: f64 = 3600.0;
 
 /// Reason for a time limit with a fraction.
-const WHOLE_SECONDS: &str = "Aimbeast only counts whole seconds";
+pub(crate) const WHOLE_SECONDS: &str = "Aimbeast only counts whole seconds";
 
 /// Reason for a time limit of an hour or more.
-const NO_HOURS: &str = "Aimbeast leaves whole hours out of a time limit, so its runs end too early";
+pub(crate) const NO_HOURS: &str =
+    "Aimbeast leaves whole hours out of a time limit, so its runs end too early";
 
 /// Reason for points with a fraction.
-const WHOLE_POINTS: &str =
+pub(crate) const WHOLE_POINTS: &str =
     "Aimbeast rounds the points for each hit, kill and miss to whole numbers";
 
 /// Reason for points that a miss takes away.
-const NO_DEBT: &str = "Aimbeast never lets the score fall below zero";
+pub(crate) const NO_DEBT: &str = "Aimbeast never lets the score fall below zero";
 
 /// The game Aimbeast.
 pub struct Aimbeast;
@@ -172,11 +174,7 @@ impl Trainer for Aimbeast {
         name: &str,
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
-        Ok(crate::read::read(
-            &parse(file, &SCENARIO)?,
-            name,
-            find_file,
-        )?)
+        Ok(read::read(&parse(file, &SCENARIO)?, name, find_file)?)
     }
 
     /// Plays a scenario in which bots turn around at walls that are close to them.
@@ -189,7 +187,7 @@ impl Trainer for Aimbeast {
     ) -> Playing<'a> {
         Box::pin(async move {
             let (scenario, _) = self.read(file, name, find_file)?;
-            Ok(crate::write::movement::play(&scenario, find_file, show).await)
+            Ok(play::play(&scenario, find_file, show).await)
         })
     }
 
@@ -201,12 +199,12 @@ impl Trainer for Aimbeast {
         find_file: FindFile,
         order: Order,
     ) -> Result<Draft, Box<dyn Error>> {
-        crate::editing::edit(parse(file, &SCENARIO)?, name, find_file, order)
+        edit(parse(file, &SCENARIO)?, name, find_file, order)
     }
 
     /// Returns the searches for settings of jetpacks.
     fn searches(&self, scenario: &Scenario, effort: Effort) -> Vec<Search> {
-        crate::write::bots::searches(scenario, effort)
+        searches(scenario, effort)
     }
 
     /// Writes a file with all settings, and files for the player, the weapon and
@@ -217,7 +215,7 @@ impl Trainer for Aimbeast {
         effort: Effort,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
-        crate::write::write(scenario, effort, report)
+        write::write(scenario, effort, report)
     }
 }
 
@@ -232,7 +230,7 @@ fn find_class(extension: &str) -> Result<&'static Class, Problem> {
 }
 
 /// Reads the bytes of a file, which must be of the given class.
-fn parse(file: &[u8], class: &Class) -> Result<SaveObject, Problem> {
+pub(crate) fn parse(file: &[u8], class: &Class) -> Result<SaveObject, Problem> {
     SaveObject::decode(&Container::read(file)?.payload, class)
 }
 

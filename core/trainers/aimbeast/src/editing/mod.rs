@@ -5,9 +5,13 @@ pub(crate) mod lists;
 #[cfg(test)]
 mod tests;
 
-use std::error::Error;
-
 use crate::editing::items::Items;
+use crate::editing::lists::BOTS;
+use crate::editing::lists::all;
+use crate::editing::lists::describe;
+use crate::editing::lists::grow;
+use crate::editing::lists::last_bot;
+use crate::editing::lists::shrink;
 use crate::file::format::Container;
 use crate::file::format::FString;
 use crate::file::format::SaveObject;
@@ -30,6 +34,7 @@ use contracts::draft::Order;
 use contracts::draft::Sheet;
 use contracts::trainer::FileName;
 use contracts::trainer::FindFile;
+use std::error::Error;
 use support::draft::Usual;
 use support::draft::choice;
 use support::draft::setting;
@@ -230,8 +235,7 @@ impl Stored {
 
     /// Changes a setting.
     fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
-        let cell =
-            crate::editing::lists::find(&mut self.object.records, key).filter(|_| key != VERSION);
+        let cell = lists::find(&mut self.object.records, key).filter(|_| key != VERSION);
         let cell = cell.ok_or_else(|| format!("there is no setting {key}"))?;
         cell.set(value).map_err(|error| format!("{key}: {error}"))
     }
@@ -247,7 +251,7 @@ impl Stored {
             _ => ("other", &[]),
         };
         let fields = self.object.records.iter().filter_map(|record| {
-            let (kind, value) = crate::editing::lists::describe(&record.value)?;
+            let (kind, value) = describe(&record.value)?;
             Some(setting(&record.name.to_string(), value, kind, usual))
         });
         let mut fields: Vec<_> = fields.filter(|field| field.key != VERSION).collect();
@@ -258,7 +262,7 @@ impl Stored {
             name: self.name.clone(),
             is_used: true,
             fields,
-            lists: crate::editing::lists::all(&self.object.records),
+            lists: all(&self.object.records),
         }
     }
 }
@@ -318,14 +322,14 @@ fn apply(files: &mut Vec<Stored>, change: &Change, find_file: FindFile) -> Resul
     match change {
         Change::Set { group, key, value } => file(files, group)?.set(key, value),
         Change::Grow { group, list } => {
-            crate::editing::lists::grow(&mut file(files, group)?.object.records, list)?;
-            if list == crate::editing::lists::BOTS {
+            grow(&mut file(files, group)?.object.records, list)?;
+            if list == BOTS {
                 own_bot(files, find_file);
             }
             Ok(())
         }
         Change::Shrink { group, list, index } => {
-            crate::editing::lists::shrink(&mut file(files, group)?.object.records, list, *index)
+            shrink(&mut file(files, group)?.object.records, list, *index)
         }
         _ => change_map(files, change),
     }
@@ -350,7 +354,7 @@ fn own_bot(files: &mut Vec<Stored>, find_file: FindFile) {
     };
     let object = file.object.clone();
     let name = free_name(files, &old, find_file);
-    if let Some(cell) = crate::editing::lists::last_bot(&mut files[0].object.records) {
+    if let Some(cell) = last_bot(&mut files[0].object.records) {
         *cell = FString::new(&name);
     }
     files.push(Stored {

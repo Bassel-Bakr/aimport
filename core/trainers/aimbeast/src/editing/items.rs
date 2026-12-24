@@ -6,6 +6,7 @@ use crate::file::format::Record;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
+use crate::map;
 use crate::map::read::find_tag;
 use crate::map::read::kind;
 use crate::map::read::placement;
@@ -276,15 +277,12 @@ impl Items<'_> {
         let (_, list, class) = *found.ok_or("nothing like this can be added")?;
         let places = structs_mut(self.0, &places(list)).ok_or(NO_LIST)?;
         let index = places.len();
-        places.push(crate::map::write::transform(&marker(
-            class,
-            &Spawn::default(),
-        )));
+        places.push(map::write::transform(&marker(class, &Spawn::default())));
         let Some(Value::Strs(classes)) = find_mut(self.0, list) else {
             return Err(NO_LIST.to_owned());
         };
         classes.truncate(index);
-        classes.push(crate::map::write::class(class));
+        classes.push(map::write::class(class));
         if let Some(Value::Ints(groups)) = self.groups(list) {
             groups.resize(index + 1, 1);
         }

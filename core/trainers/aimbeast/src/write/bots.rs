@@ -5,11 +5,14 @@
 //! are factors of shapes whose real size comes from the game's own bot and its
 //! meshes.
 
-use std::error::Error;
-
+use crate::body::growth;
+use crate::body::growth::IN_PLACE;
 use crate::body::write::first_weapon;
+use crate::common::bodies::is_capsule;
 use crate::common::steering as drag;
 use crate::common::steering::Steering;
+use crate::dash;
+use crate::distance::write::NewDistance;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::Parts;
@@ -17,15 +20,24 @@ use crate::file::parts::number;
 use crate::file::parts::text;
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
+use crate::jump::boosts;
+use crate::jump::leaps;
+use crate::movement::timers;
 use crate::reaction::hits::Hits;
+use crate::reaction::knockback::bot_records;
 use crate::reaction::pushes::Effect;
 use crate::reaction::pushes::Pushes;
+use crate::reaction::slowing;
+use crate::reaction::slowing::is_used;
+use crate::spawn::lives;
+use crate::spawn::waves;
+use crate::spawn::waves::TARGET;
 use crate::wall::slopes;
+use crate::wall::write::NewTurns;
+use crate::weapon::guns;
 use crate::write::movement;
 use crate::write::movement::Influences;
 use crate::write::movement::Life;
-use crate::write::movement::NewDistance;
-use crate::write::movement::NewTurns;
 use crate::write::penalty;
 use contracts::Effort;
 use contracts::model::BotKind;
@@ -41,9 +53,7 @@ use contracts::model::profiles::Shape;
 use contracts::report::Report;
 use contracts::trainer::Search;
 use simulation::zones::Fate;
-
-pub(crate) use crate::dash::write::mean_pause as blink_pause;
-pub(crate) use crate::reaction::hits::Shots;
+use std::error::Error;
 
 /// Radius in centimetres of a ball with the size 1, and half the length of such a
 /// box.
@@ -148,7 +158,7 @@ pub(crate) fn write<'a>(
     let only_headshots = is_known && profiles.all(|bot| bot.value.character.hitbox.only_headshots);
     let mut names: Vec<String> = Vec::new();
     let hits = first_weapon(model).map(|weapon| Hits::new(weapon, model));
-    let is_slowed = crate::reaction::slowing::is_used(model);
+    let is_slowed = is_used(model);
     let fates: Vec<_> = kinds.iter().map(|kind| pushes.fate(kind)).collect();
     let meet = bots.count > 1 && kinds.iter().any(|kind| moves(kind));
     for (kind, fate) in kinds.iter().zip(&fates) {
@@ -173,7 +183,7 @@ pub(crate) fn write<'a>(
                 };
                 let mut effect = pushes.effect(kind, &kinds);
                 if let Some(fate) = fate {
-                    crate::spawn::lives::add(fate, &mut effect);
+                    lives::add(fate, &mut effect);
                 }
                 let blocks = meet && bot.value.blocks;
                 let blocks = ("EnableBotCollisions?", Value::Bool(blocks));
@@ -181,12 +191,9 @@ pub(crate) fn write<'a>(
                 let map = model.geometry.as_ref().map(|map| &map.value);
                 let ends = slopes::records(map, &kind.name, &bot.value);
                 effect.records.extend(ends);
-                let lifted =
-                    crate::reaction::knockback::bot_records(&bot.value, model, &mut effect.reasons);
+                let lifted = bot_records(&bot.value, model, &mut effect.reasons);
                 effect.records.extend(lifted);
-                effect
-                    .reasons
-                    .extend(crate::reaction::slowing::loss(&bot.value, model));
+                effect.reasons.extend(slowing::loss(&bot.value, model));
                 write_bot(
                     &kind.name,
                     bot,
@@ -209,7 +216,7 @@ pub(crate) fn write<'a>(
         reasons.push("Aimbeast chooses a bot for every spawn, so the number of each bot varies");
     }
     let delay = if bots.together {
-        reasons.extend(crate::spawn::waves::loss(&kinds));
+        reasons.extend(waves::loss(&kinds));
         None
     } else {
         spawn_delay(&kinds, count, &mut reasons)
@@ -223,7 +230,7 @@ pub(crate) fn write<'a>(
         target.push_str(&format!(", CustomSpawnDelay = {}", delay.min));
     }
     if bots.together {
-        target.push_str(crate::spawn::waves::TARGET);
+        target.push_str(TARGET);
     }
     report.add_value(&model.bots, Some(target), &reasons);
     Ok(NewBots {
@@ -400,16 +407,16 @@ fn write_bot(
     let leap = bot.value.boost.as_ref();
     let leap = leap.and_then(|boost| Some((&boost.value, boost.value.along?)));
     records.extend(leap.map_or(Vec::new(), |(boost, along)| {
-        crate::jump::leaps::records(boost, along, character)
+        leaps::records(boost, along, character)
     }));
     if let Some(approach) = &bot.value.approach {
-        records.extend(crate::body::growth::records(approach));
-        reasons.push(crate::body::growth::IN_PLACE);
+        records.extend(growth::records(approach));
+        reasons.push(IN_PLACE);
     }
     let dash = bot.value.dash.as_ref();
-    records.extend(dash.map_or(Vec::new(), |dash| crate::dash::write::records(&dash.value)));
+    records.extend(dash.map_or(Vec::new(), |dash| dash::write::records(&dash.value)));
     if let Some(gun) = &bot.value.gun {
-        records.extend(crate::weapon::guns::write(gun, parts, report)?);
+        records.extend(guns::write(gun, parts, report)?);
     }
     if !bot.value.scores {
         records.extend(SCORE_MULTIPLIERS.map(|name| (name, number(0.0))));
@@ -418,27 +425,21 @@ fn write_bot(
     let target = format!("{name}.{}", BOT.extension);
     if let Some(boost) = &bot.value.boost {
         let losses: Vec<_> = match leap {
-            Some((boost, along)) => crate::jump::leaps::losses(boost, along, &bot.value).collect(),
-            None => movement::boost_losses(&boost.value, &bot.value).collect(),
+            Some((boost, along)) => leaps::losses(boost, along, &bot.value).collect(),
+            None => boosts::losses(&boost.value, &bot.value).collect(),
         };
         report.add_value(boost, Some(target.clone()), &losses);
     }
     if let Some(dash) = dash {
-        let losses: Vec<_> = crate::dash::write::losses(&dash.value, &bot.value).collect();
+        let losses: Vec<_> = dash::write::losses(&dash.value, &bot.value).collect();
         report.add_value(dash, Some(target.clone()), &losses);
     }
     if let Some(freeze) = &bot.value.freeze {
-        let losses = movement::freeze_losses(&freeze.value);
+        let losses = timers::losses(&freeze.value);
         report.add_value(freeze, Some(target.clone()), &losses);
     }
     report.add_value(bot, Some(target), &reasons);
     Ok(name)
-}
-
-/// Tells whether a body becomes a capsule. With a head, every one does, because only capsules have
-/// heads.
-pub(crate) fn is_capsule(hitbox: &Hitbox) -> bool {
-    hitbox.shape == Shape::Cylinder || hitbox.head.is_some()
 }
 
 /// Returns the records for the shape and size of a bot.

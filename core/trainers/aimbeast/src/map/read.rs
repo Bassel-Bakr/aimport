@@ -1,7 +1,6 @@
 //! Reads the map of a scenario from a `.map` file.
 
-use std::collections::BTreeMap;
-
+use crate::common::bodies::HALF_PLAYER;
 use crate::common::meshes::is_simplified;
 use crate::common::meshes::parts;
 use crate::file::files::Files;
@@ -14,8 +13,8 @@ use crate::file::schema::MAP;
 use crate::spawn::blocked;
 use crate::spawn::blocked::MOVED;
 use crate::spawn::blocked::NOWHERE;
-use crate::spawn::write::HALF_PLAYER;
 use crate::spawn::write::Room;
+use crate::zone;
 use contracts::model::Sourced;
 use contracts::model::map::Area;
 use contracts::model::map::Map;
@@ -30,6 +29,7 @@ use geometry::solid::Surface;
 use geometry::space::Point;
 use geometry::space::Rotation;
 use physics::obstacles::Obstacles;
+use std::collections::BTreeMap;
 use support::settings::shorten;
 
 /// Most places that the bots may have together.
@@ -109,7 +109,7 @@ pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
         }
     }
     caveats.dedup();
-    let (zones, differences) = crate::zone::read::read(&profile);
+    let (zones, differences) = zone::read::read(&profile);
     caveats.extend(differences);
     for (objects, reason) in LEFT_OUT {
         if let Some(Value::Structs(found)) = profile.value(objects)

@@ -1,16 +1,14 @@
 //! Plays the bots of a scenario by the rules of the game (docs/app.md).
 
-use std::collections::BTreeMap;
-
 use crate::file::files::Files;
 use crate::file::files::Profile;
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
+use crate::jump::write::Rhythm;
 use crate::read::movement::sweep;
 use crate::wall::write::HEIGHTS;
 use crate::wall::write::Looking;
 use crate::wall::write::ranges;
-use crate::write::movement::Rhythm;
 use contracts::model::Scenario;
 use contracts::report::Report;
 use contracts::scene::Scene;
@@ -24,6 +22,7 @@ use simulation::zones::actor::Looks;
 use simulation::zones::actor::Manner;
 use simulation::zones::growth::End;
 use simulation::zones::growth::Growth;
+use std::collections::BTreeMap;
 
 /// How far a bot looks up and down that says nothing about it.
 const USUAL_HEIGHT: f64 = 50.0;

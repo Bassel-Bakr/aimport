@@ -1,10 +1,9 @@
 //! Tests for the list of classes.
 
-use std::collections::HashSet;
-
 use super::*;
 use crate::Aimbeast;
 use contracts::trainer::extensions;
+use std::collections::HashSet;
 
 /// No class has two types for a property.
 #[test]

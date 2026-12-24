@@ -1,7 +1,6 @@
 //! Compares how bots walk, fly, jump and react.
 
 use super::*;
-use crate::recorded::Records;
 use contracts::model::profiles::Change;
 use contracts::model::profiles::First;
 use contracts::model::profiles::Flight;

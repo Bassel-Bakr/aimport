@@ -1,7 +1,6 @@
 //! Tests for slopes, which play the rules of the game from the head of this file.
 
 use super::*;
-use crate::file::format::Value;
 use contracts::model::Sourced;
 use contracts::model::map::SpawnGroup;
 use contracts::model::profiles::First;

@@ -16,13 +16,14 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::bodies::half_body;
+use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
-use crate::map::write::half_body;
-use crate::write::movement::ENDS;
-use crate::write::movement::HEIGHTS;
-use crate::write::movement::SHARE;
-use crate::write::movement::SIDES;
+use crate::wall::write::ENDS;
+use crate::wall::write::HEIGHTS;
+use crate::wall::write::SHARE;
+use crate::wall::write::SIDES;
 use contracts::model::map::Area;
 use contracts::model::map::Map;
 use contracts::model::profiles::Bot;
@@ -185,10 +186,7 @@ pub(crate) fn records(map: Option<&Map>, name: &str, bot: &Bot) -> Vec<NamedValu
     } else {
         [0.0, level]
     };
-    let mut records = vec![(
-        "DisableWallDetection?",
-        crate::file::format::Value::Bool(false),
-    )];
+    let mut records = vec![("DisableWallDetection?", Value::Bool(false))];
     records.extend(SIDES.map(|key| (key, number(sides[0]))));
     records.extend(ENDS.map(|key| (key, number(sides[1]))));
     records.extend(HEIGHTS.map(|key| (key, number(height.max(0.0)))));

@@ -8,10 +8,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
-use std::f64::consts::SQRT_2;
-use std::sync::LazyLock;
-
 use crate::common::meshes::parts;
 use geometry::mesh::Placement;
 use geometry::solid::Shape;
@@ -22,6 +18,9 @@ use geometry::space::Point;
 use geometry::space::Rotation;
 use geometry::space::bounds;
 use geometry::space::hull;
+use std::collections::BTreeMap;
+use std::f64::consts::SQRT_2;
+use std::sync::LazyLock;
 
 /// Thickness in centimetres of the sides of a shell.
 const PLATE: f64 = 2.0;

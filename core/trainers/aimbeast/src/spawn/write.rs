@@ -7,14 +7,15 @@
 #[cfg(test)]
 pub(crate) mod tests;
 
-use std::collections::BTreeSet;
-
-use crate::body::write as characters;
-use crate::body::write::PLAYER_RADIUS;
 use crate::common::blocks::Block;
 use crate::common::blocks::INVISIBLE;
 use crate::common::blocks::build;
 use crate::common::blocks::cut;
+use crate::common::bodies::EYE_HEIGHT;
+use crate::common::bodies::HALF_PLAYER;
+use crate::common::bodies::PLAYER_RADIUS;
+use crate::common::bodies::half_body;
+use crate::common::bodies::is_still;
 use crate::map::write::box_solid;
 use contracts::model::BotKind;
 use contracts::model::map::Area;
@@ -22,7 +23,6 @@ use contracts::model::map::Effect;
 use contracts::model::map::Map;
 use contracts::model::map::Spawn;
 use contracts::model::profiles::ClearView;
-use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Player;
 use contracts::model::profiles::Range;
 use geometry::solid::Solid;
@@ -33,6 +33,7 @@ use physics::obstacles::Obstacles;
 use physics::walking::Body;
 use physics::walking::Walls;
 use simulation::zones::Fate;
+use std::collections::BTreeSet;
 
 /// Reason for a player who bounces off walls between zones.
 const SLOWED: &str =
@@ -40,12 +41,6 @@ const SLOWED: &str =
 
 /// Why a player starts at another place, seen from above.
 const ASIDE_OF_WALLS: &str = "the player starts beside a wall that the smaller body was in, because every player is 52 cm wide";
-
-/// Half the height of the player in centimetres.
-pub(crate) const HALF_PLAYER: f64 = 85.0;
-
-/// How far the player's eyes are above the middle of the body.
-pub(crate) const EYE_HEIGHT: f64 = 75.0;
 
 /// Gap in centimetres between a character and what is above or below.
 const GAP: f64 = 2.0;
@@ -318,7 +313,7 @@ impl Place {
         let feet = ground.map_or(z - half, |ground| ground.max(z - half));
         let rest = ground.filter(|_| !floats && !is_caught);
         let rest = rest.map_or(z, |ground| ground + half);
-        let watcher = player.filter(|player| floats || characters::is_still(player));
+        let watcher = player.filter(|player| floats || is_still(player));
         let rise = watcher.map_or(HALF_PLAYER - half, |player| {
             player.character.eye_height - EYE_HEIGHT
         });
@@ -498,7 +493,7 @@ pub(crate) fn place_player(
     let rank = |place: &Place| (!place.has_room, place.ground.is_none());
     let best = places.min_by_key(rank);
     let place = best.unwrap_or_else(|| Place::new(&default[0], player, map, obstacles));
-    let is_still = player.is_some_and(characters::is_still);
+    let is_still = player.is_some_and(is_still);
     let is_moved = !place.has_room || place.step.abs() > 2.0 * GAP;
     let better = match player.filter(|_| is_still && is_moved) {
         Some(player) if place.is_caught && !place.has_room => {
@@ -603,12 +598,6 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
         numbers.push(index as i32 + 1);
     }
     (crowds, numbers)
-}
-
-/// Returns half the height of the body that moves for a bot with this target. Such
-/// a body is a capsule, which is at least as high as it is wide.
-pub(crate) fn half_body(target: &Hitbox) -> f64 {
-    target.radius.max(target.height / 2.0)
 }
 
 /// Builds the spawn points of the bots, and returns the number of those that

@@ -1,23 +1,12 @@
 //! Tests for tuning.
 
-use crate::reaction::tuning::GENES;
-use crate::reaction::tuning::Jump;
-use crate::reaction::tuning::LIMITS;
-use crate::reaction::tuning::NO_LIMIT;
-use crate::reaction::tuning::Plan;
-use crate::reaction::tuning::SOURCE_SEED;
-use crate::reaction::tuning::Settings;
-use crate::reaction::tuning::Target;
-use contracts::Effort;
-use physics::heights::dice::Dice;
+use super::*;
 use physics::heights::look::assert_alike;
-use physics::heights::pushed::Pushed;
 use physics::heights::pushed::samples::JUMPS;
 use physics::heights::pushed::samples::gain;
 use physics::heights::pushed::samples::play_frames;
 use physics::heights::pushed::samples::pushed;
 use physics::heights::pushed::samples::sphere;
-use physics::heights::search::Size;
 
 /// What the formula gives for the sphere.
 const FORMULA: Settings = Settings {
@@ -216,7 +205,7 @@ fn thorough_searches_are_not_worse() {
     let same = {
         let (mut dice, mut pattern) = (Dice(SOURCE_SEED + 1), Vec::new());
         (0..3000).for_each(|_| pushed.play(&mut dice, &mut pattern));
-        let look = super::Look::new(&pattern, pushed.bounds(), &target.scales);
+        let look = Look::new(&pattern, pushed.bounds(), &target.scales);
         look.gap(&target.look, &target.scales)
     };
     println!(

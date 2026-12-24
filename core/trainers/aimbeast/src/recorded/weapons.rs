@@ -1,10 +1,9 @@
 //! Compares what weapons do.
 
 use super::*;
-use crate::body::write::split_knockback;
+use crate::body::read::split_knockback;
 use crate::file::format::StructArray;
 use crate::file::format::Tag;
-use crate::recorded::Records;
 use contracts::model::profiles::Magazine;
 use contracts::model::profiles::Slowdown;
 use geometry::space::Point;

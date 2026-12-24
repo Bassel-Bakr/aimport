@@ -13,20 +13,23 @@ use crate::NO_DEBT;
 use crate::NO_HOURS;
 use crate::WHOLE_POINTS;
 use crate::WHOLE_SECONDS;
-use crate::body::write as characters;
+use crate::body;
+use crate::body::read::Stances;
+use crate::body::read::split_knockback;
 use crate::file::files::Files;
 use crate::file::format;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::format::Value;
+use crate::map;
 use crate::map::write::MARKER;
+use crate::movement::fading::apply;
 use crate::path::hops;
 use crate::read::bots::Entry;
 use crate::read::bots::ReadBots;
 use crate::read::bots::Rules;
 use crate::read::bots::read_all;
 use crate::spawn::blocked::Rule;
-use crate::write::movement::apply_fading_points;
 use contracts::model::BotKind;
 use contracts::model::Bots;
 use contracts::model::Losses;
@@ -242,9 +245,9 @@ impl Source<'_> {
 
     /// Reads the files of the player, the bots and the map.
     fn read_files(&self, scenario: &mut Scenario, files: &mut Files) {
-        let mut player = characters::read(&scenario.character.value, self.stances(), files);
+        let mut player = body::read::read(&scenario.character.value, self.stances(), files);
         let gravity = self.settings.signed("GravityMultiplier");
-        let knockback = characters::split_knockback(&mut player.value);
+        let knockback = split_knockback(&mut player.value);
         let mut weapons = player.value.weapons.iter();
         let slows = weapons.any(|weapon| weapon.value.slowdown.is_some());
         let rules = Rules {
@@ -275,17 +278,17 @@ impl Source<'_> {
             let kinds = &scenario.bots.value.kinds;
             kills_at_once(&player.value, kinds)
         });
-        apply_fading_points(worths, kills, &mut scenario.points, files.report);
+        apply(worths, kills, &mut scenario.points, files.report);
         let key = "RandomizeInitialPlayerSpawnPoint";
-        let map = crate::map::read::read(&scenario.map.value, files);
+        let map = map::read::read(&scenario.map.value, files);
         let map = map.convert(&needs, self.settings.flag(key));
         scenario.geometry = Some(map.with(&self.settings.sourced((), &[key, BLOCKED])));
     }
 
     /// Returns what the player can do. Nobody can aim down sights with a fixed
     /// field of view, or crouch without being able to move.
-    fn stances(&self) -> characters::Stances {
-        characters::Stances {
+    fn stances(&self) -> Stances {
+        Stances {
             aims: !self.settings.flag("FixedHFOVRange?"),
             crouches: !self.settings.flag("DisablePlayerMovement?"),
         }

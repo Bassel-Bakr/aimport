@@ -11,8 +11,8 @@ pub(crate) mod scores;
 pub(crate) mod weapons;
 pub(crate) mod zones;
 
-use crate::body::write as characters;
-use crate::body::write::Stances;
+use crate::body;
+use crate::body::read::Stances;
 use crate::file::files::Files;
 use crate::file::files::Profile;
 use crate::file::format::Value;
@@ -21,7 +21,6 @@ use crate::file::parts::encode;
 use crate::file::parts::number;
 use crate::file::parts::scenario_text;
 use crate::file::parts::text;
-use crate::file::presets::BOT_RECORDS;
 use crate::file::presets::Preset;
 use crate::file::schema::BOT;
 use crate::file::schema::CHARACTER;
@@ -33,6 +32,7 @@ use crate::read::bots::Entry;
 use crate::read::bots::ReadBots;
 use crate::read::bots::Rules;
 use crate::read::bots::read_all;
+use crate::write;
 use contracts::Effort;
 use contracts::Part;
 use contracts::model::BotKind;
@@ -46,24 +46,23 @@ use contracts::model::profiles::Range;
 use contracts::model::profiles::Weapon;
 use contracts::report::Report;
 use contracts::trainer::FileName;
-
-pub(crate) use support::recorded::Finding;
-pub(crate) use support::recorded::Known;
-pub(crate) use support::recorded::Row;
-pub(crate) use support::recorded::Table;
-pub(crate) use support::recorded::compare;
-pub(crate) use support::recorded::compare_equal;
-pub(crate) use support::recorded::compare_within;
-pub(crate) use support::recorded::drawn;
+use support::recorded::Finding;
+use support::recorded::Known;
+use support::recorded::Row;
+use support::recorded::Table;
+use support::recorded::compare;
+use support::recorded::compare_equal;
+use support::recorded::compare_within;
+use support::recorded::drawn;
 
 /// Name of every file.
-const NAME: &str = "file";
+pub(crate) const NAME: &str = "file";
 
 /// The presets of a new file.
 type Presets = &'static [(&'static str, Preset)];
 
 /// Builds a record from the text of a table, with the type that its class says.
-fn record(class: &Class, name: &'static str, cell: &str) -> NamedValue {
+pub(crate) fn record(class: &Class, name: &'static str, cell: &str) -> NamedValue {
     let value = match class.kind(name) {
         Some(Kind::Bool) => Value::Bool(["yes", "1"].contains(&cell)),
         Some(Kind::Int) => Value::Int(cell.parse().expect("the cell is a whole number")),
@@ -89,12 +88,12 @@ impl Records for Row<'_> {
 }
 
 /// Builds a record for both ends of a range.
-fn both([min, max]: [&'static str; 2], value: f64) -> [NamedValue; 2] {
+pub(crate) fn both([min, max]: [&'static str; 2], value: f64) -> [NamedValue; 2] {
     [(min, number(value)), (max, number(value))]
 }
 
 /// Builds a file with some records.
-fn file(class: &Class, records: Vec<NamedValue>) -> Part {
+pub(crate) fn file(class: &Class, records: Vec<NamedValue>) -> Part {
     Part {
         name: NAME.to_owned(),
         extension: class.extension,
@@ -103,7 +102,7 @@ fn file(class: &Class, records: Vec<NamedValue>) -> Part {
 }
 
 /// Gives a function the files of a scenario.
-fn with_files<T>(files: &[Part], read: impl FnOnce(&mut Files) -> T) -> T {
+pub(crate) fn with_files<T>(files: &[Part], read: impl FnOnce(&mut Files) -> T) -> T {
     let find = |name: &FileName| {
         let mut files = files.iter();
         let found =
@@ -114,7 +113,7 @@ fn with_files<T>(files: &[Part], read: impl FnOnce(&mut Files) -> T) -> T {
 }
 
 /// Reads a bot with these records whose movement profiles all have some others.
-fn read_bots(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> ReadBots {
+pub(crate) fn read_bots(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> ReadBots {
     let entries = [Entry {
         name: NAME.to_owned(),
         weight: 1.0,
@@ -137,13 +136,13 @@ fn read_bots(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> ReadBots {
 }
 
 /// Reads such a bot alone.
-fn read_bot(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> Sourced<Bot> {
+pub(crate) fn read_bot(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> Sourced<Bot> {
     let kind = read_bots(bot, profile).kinds.remove(0);
     kind.profile.expect("the bot is there")
 }
 
 /// Returns the records of a bot that only moves with its movement profile.
-fn moving() -> Vec<NamedValue> {
+pub(crate) fn moving() -> Vec<NamedValue> {
     vec![
         ("EnableBotMovement?", Value::Bool(true)),
         ("MovementProfile01", text(NAME)),
@@ -154,7 +153,7 @@ fn moving() -> Vec<NamedValue> {
 }
 
 /// Reads a player with a weapon that has these records.
-fn read_player(weapon: Vec<NamedValue>) -> Sourced<Player> {
+pub(crate) fn read_player(weapon: Vec<NamedValue>) -> Sourced<Player> {
     let character = vec![("Weapon", text(NAME))];
     let stances = Stances {
         aims: true,
@@ -162,17 +161,17 @@ fn read_player(weapon: Vec<NamedValue>) -> Sourced<Player> {
     };
     with_files(
         &[file(&CHARACTER, character), file(&WEAPON, weapon)],
-        |files| characters::read(NAME, stances, files),
+        |files| body::read::read(NAME, stances, files),
     )
 }
 
 /// Reads such a weapon alone.
-fn read_weapon(weapon: Vec<NamedValue>) -> Sourced<Weapon> {
+pub(crate) fn read_weapon(weapon: Vec<NamedValue>) -> Sourced<Weapon> {
     read_player(weapon).value.weapons.remove(0)
 }
 
 /// Returns a scenario with one bot, and a player who has a weapon.
-fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
+pub(crate) fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
     let mut player = read_player(Vec::new());
     player.value.weapons = vec![Sourced::unsourced(weapon)];
     let kind = BotKind {
@@ -194,8 +193,8 @@ fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
 }
 
 /// Writes a scenario and returns its first file of a class.
-fn written(model: &Scenario, class: &'static Class, presets: Presets) -> Profile {
-    let new = crate::write::write(model, Effort::Quick, &mut Report::default());
+pub(crate) fn written(model: &Scenario, class: &'static Class, presets: Presets) -> Profile {
+    let new = write::write(model, Effort::Quick, &mut Report::default());
     let files = new.expect("the scenario can be written").parts;
     let mut names = files
         .iter()

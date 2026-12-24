@@ -11,9 +11,10 @@
 #[cfg(test)]
 pub(crate) mod samples;
 
-use crate::body::write::PLAYER_RADIUS;
 use crate::common::blocks::Block;
 use crate::common::blocks::Kind;
+use crate::common::bodies::HALF_PLAYER;
+use crate::common::bodies::PLAYER_RADIUS;
 use crate::file::format::Tag;
 use crate::file::format::TagValue;
 use crate::file::parts::NamedValue;
@@ -23,7 +24,6 @@ use crate::map::write::field;
 use crate::map::write::structs;
 use crate::map::write::transform;
 use crate::path::write::TrackPad;
-use crate::spawn::write::HALF_PLAYER;
 use contracts::model::map::Effect;
 use contracts::model::map::Map;
 use contracts::model::map::Passage;
@@ -488,7 +488,7 @@ impl Pad {
 }
 
 /// Returns the fields of a launch pad, with its speed and the roll, pitch and yaw of its direction.
-fn pad(block: &Block, speed: f64, [roll, pitch, yaw]: [f64; 3]) -> Vec<Tag> {
+pub(crate) fn pad(block: &Block, speed: f64, [roll, pitch, yaw]: [f64; 3]) -> Vec<Tag> {
     let number = |value: f64| TagValue::Float(value as f32);
     let values = [
         TagValue::Transform(transform(block)),
@@ -508,7 +508,7 @@ fn pad(block: &Block, speed: f64, [roll, pitch, yaw]: [f64; 3]) -> Vec<Tag> {
 
 /// Returns the fields of a teleporter with a number, which leads to the one with another number.
 /// Whoever gets out looks ahead and stands nearly still.
-fn portal(block: &Block, id: i32, to: Option<i32>) -> Vec<Tag> {
+pub(crate) fn portal(block: &Block, id: i32, to: Option<i32>) -> Vec<Tag> {
     let count = to.iter().len() as u32;
     let list = |kind: &str, value: Option<[u8; 4]>| {
         let mut header = (kind.len() as u32 + 1).to_le_bytes().to_vec();

@@ -3,8 +3,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::error::Error;
-
 use crate::file::format::Container;
 use crate::file::format::FString;
 use crate::file::format::Record;
@@ -17,6 +15,7 @@ use crate::file::schema::Class;
 use contracts::Part;
 use contracts::trainer::is_allowed;
 use contracts::trainer::is_device;
+use std::error::Error;
 
 /// Longest part of a scenario's name in the name of another file.
 const SCENARIO_CHARACTERS: usize = 100;

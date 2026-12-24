@@ -10,15 +10,15 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::bodies::half_body;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
-use crate::map::write::Room;
-use crate::map::write::half_body;
+use crate::jump::write::Rhythm;
 use crate::reaction::knockback;
 use crate::reaction::tuning::Settings;
 use crate::reaction::tuning::Wanted;
+use crate::spawn::write::Room;
 use crate::write::movement::GRAVITY;
-use crate::write::movement::Rhythm;
 use crate::write::movement::used_lift;
 use contracts::Effort;
 use contracts::model::BotKind;

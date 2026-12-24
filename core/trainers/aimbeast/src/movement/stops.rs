@@ -1,9 +1,9 @@
 //! Reads how blinks and changes of direction stop a bot, as stops that come as often by themselves
 //! (docs/porting-followup.md, C-065).
 
+use crate::dash::write::mean_pause;
 use crate::file::files::Profile;
 use crate::read::movement::Event;
-use crate::write::bots::blink_pause;
 use contracts::model::Sourced;
 use contracts::model::profiles::Freeze;
 use contracts::model::profiles::Pattern;
@@ -67,7 +67,7 @@ pub(crate) fn read(
 /// direction starts it.
 fn stop(event: &Event, bot: &Profile, moves: Moves) -> Option<(f64, Range)> {
     let triggers: [(&str, f64); 3] = [
-        (ON_BLINK, blink_pause(bot).map_or(0.0, f64::recip)),
+        (ON_BLINK, mean_pause(bot).map_or(0.0, f64::recip)),
         (ON_SIDE, changes(moves, |pattern| pattern.sideways)),
         (ON_AHEAD, changes(moves, |pattern| pattern.forward)),
     ];

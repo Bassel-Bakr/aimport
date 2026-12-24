@@ -9,8 +9,8 @@
 #[cfg(test)]
 mod tests;
 
-use crate::body::write as characters;
-use crate::spawn::write::EYE_HEIGHT;
+use crate::common::bodies::EYE_HEIGHT;
+use crate::common::bodies::is_still;
 use crate::spawn::write::place_bots;
 use crate::spawn::write::place_player;
 use contracts::model::BotKind;
@@ -102,7 +102,7 @@ impl Scene {
         let eyes = start.position + Point::new(0.0, 0.0, EYE_HEIGHT);
         let [mut movers, others] = bots(map, kinds, &obstacles, start);
         let spawns = [&movers[..], &others[..]].concat();
-        let walks = !player.is_some_and(characters::is_still);
+        let walks = !player.is_some_and(is_still);
         if walks {
             movers.push(start.position);
         }

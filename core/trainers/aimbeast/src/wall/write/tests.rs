@@ -1,13 +1,8 @@
 //! Tests for walls.
 
-use crate::wall::write::Looking;
-use crate::wall::write::WHOLE;
-use crate::wall::write::closest;
-use crate::wall::write::is_thrown_back;
+use super::*;
 use contracts::model::BotKind;
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Pattern;
 use geometry::solid::Shape;
 use geometry::solid::Solid;
 use geometry::solid::Surface;
@@ -17,7 +12,6 @@ use physics::distances::FRAME;
 use physics::heights::pushed::samples::sphere;
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
-use physics::walls::Side;
 use simulation::samples::map;
 use simulation::samples::runner;
 use simulation::zones::actor::Actor;

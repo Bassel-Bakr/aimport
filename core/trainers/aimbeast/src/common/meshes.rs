@@ -5,13 +5,12 @@
 #[cfg(test)]
 mod tests;
 
-use std::f64::consts::FRAC_PI_2;
-
 use crate::common::blocks::HOLE;
 use geometry::mesh::Axis;
 use geometry::mesh::Part;
 use geometry::solid::Shape;
 use geometry::space::Point;
+use std::f64::consts::FRAC_PI_2;
 
 /// Width in centimetres of every rim.
 const RIM: f64 = 25.0;

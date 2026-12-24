@@ -14,18 +14,14 @@
 #[cfg(test)]
 mod tests;
 
-use std::iter;
-use std::ops;
-use std::ptr;
-
 use crate::common::steering::Steering;
 use crate::common::steering::is_in_air;
+use crate::distance::write::NewDistance;
 use crate::file::files::Profile;
 use crate::file::format::Value;
-use crate::write::movement::NamedValue;
-use crate::write::movement::NewDistance;
+use crate::file::parts::NamedValue;
+use crate::file::parts::number;
 use crate::write::movement::PROFILES;
-use crate::write::movement::number;
 use contracts::Effort;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::First;
@@ -46,6 +42,9 @@ use physics::walls::Side;
 use physics::walls::View;
 use physics::walls::Walker;
 use simulation::judge::Judge;
+use std::iter;
+use std::ops;
+use std::ptr;
 use support::parallel::in_parallel;
 
 /// How far a bot looks to its left and its right.

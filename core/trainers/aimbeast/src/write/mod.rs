@@ -8,14 +8,13 @@
 pub(crate) mod bots;
 pub(crate) mod movement;
 
-use std::error::Error;
-
 use crate::HOUR;
 use crate::NO_DEBT;
 use crate::NO_HOURS;
 use crate::WHOLE_POINTS;
 use crate::WHOLE_SECONDS;
 use crate::body::write as characters;
+use crate::common::bodies::is_still;
 use crate::file::format::FString;
 use crate::file::format::StructArray;
 use crate::file::format::Tag;
@@ -34,6 +33,7 @@ use crate::map::write::NewMap;
 use crate::path::hops;
 use crate::path::write as tracks;
 use crate::score::systems::System;
+use crate::spawn::waves;
 use crate::write::bots::NewBots;
 use contracts::Effort;
 use contracts::NewScenario;
@@ -45,6 +45,7 @@ use contracts::model::profiles::Bot;
 use contracts::model::profiles::Range;
 use contracts::report::NO_POINTS;
 use contracts::report::Report;
+use std::error::Error;
 
 /// Factors that can make points whole, smallest first.
 const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
@@ -101,7 +102,7 @@ pub(crate) fn write(
     let mut parts = Parts::new(&model.name.value);
     let score = Score::new(model, report);
     let character = convert_character(model, &mut parts, report)?;
-    let bots = crate::write::bots::write(model, effort, &mut parts, report)?;
+    let bots = bots::write(model, effort, &mut parts, report)?;
     let map = map::write(model, &bots, &gates, &mut parts, report)?;
     let records = [
         session_records(model, &character, &bots, &map, report),
@@ -281,7 +282,7 @@ fn spawn_records(bots: &NewBots, map: &NewMap) -> Vec<NamedValue> {
     } else {
         BLOCKED
     };
-    let [system, waits] = crate::spawn::waves::records(bots.together);
+    let [system, waits] = waves::records(bots.together);
     vec![
         system,
         ("CustomSpawnDelay?", Value::Bool(bots.delay.is_some())),
@@ -673,7 +674,7 @@ fn player_records(model: &Model, report: &mut Report) -> Vec<NamedValue> {
     let Range { min, max } = limits.value.unwrap_or(Range::new(90.0, 120.0));
     let target = format!("FixedHFOVRange? = true, HFOVRangeMin = {min}, HFOVRangeMax = {max}");
     report.add_value(limits, limits.value.map(|_| target), &[]);
-    let is_still = player.is_some_and(|player| characters::is_still(&player.value));
+    let is_still = player.is_some_and(|player| is_still(&player.value));
     vec![
         ("DisablePlayerMovement?", Value::Bool(is_still)),
         ("DisableThirdPerson?", Value::Bool(true)),

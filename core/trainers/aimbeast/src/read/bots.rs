@@ -1,7 +1,5 @@
 //! Reads the bots from their `.bot` files.
 
-use std::collections::BTreeMap;
-
 use crate::dash::write as blinks;
 use crate::file::files::Files;
 use crate::file::files::Losses;
@@ -10,7 +8,9 @@ use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::map::read::Height;
 use crate::map::read::Need;
+use crate::movement::waiting::early_moves;
 use crate::reaction::slowing;
+use crate::read::movement;
 use crate::spawn::blocked::Body;
 use crate::spawn::blocked::Rule;
 use crate::write::bots::BODY_RADIUS;
@@ -21,7 +21,6 @@ use crate::write::bots::HIT_PAUSE;
 use crate::write::bots::SCORE_MULTIPLIERS;
 use crate::write::bots::SHORTEST;
 use crate::write::bots::capsule_height;
-use crate::write::movement;
 use contracts::model::BotKind;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
@@ -32,6 +31,7 @@ use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Movement;
 use contracts::model::profiles::Range;
 use contracts::model::profiles::Shape;
+use std::collections::BTreeMap;
 
 /// Radius that stands for the one of a human body.
 const HUMAN_RADIUS: f64 = 45.0;
@@ -226,7 +226,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         scores: factors != [0.0; 3],
     };
     bot.dash = blinks::read(&profile, &bot, &mut caveats);
-    caveats.extend(movement::early_moves(&bot).filter(|_| !moves.hovers));
+    caveats.extend(early_moves(&bot).filter(|_| !moves.hovers));
     caveats.extend((rules.slows && bot.waits).then_some(slowing::NOT_SLOWED));
     ReadBot {
         bot: profile.sourced(bot, caveats),

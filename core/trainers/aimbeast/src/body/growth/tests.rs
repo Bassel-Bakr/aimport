@@ -1,7 +1,5 @@
 //! Tests for growth.
 
-//! Tests of the growth.
-
 use super::*;
 use contracts::model::profiles::Leg;
 
@@ -23,7 +21,7 @@ fn growth_looks_like_the_flight() {
         let time = approach.time();
         let moments = (0..1000).map(|moment| (f64::from(moment) + 0.5) / 1000.0 * time);
         let wanted = moments.map(|time| (time, start / approach.distance(time)));
-        let gap = crate::body::growth::gap(&growth, &Vec::from_iter(wanted));
+        let gap = gap(&growth, &Vec::from_iter(wanted));
         assert!(gap < most, "{gap} {growth:?}");
     }
 }

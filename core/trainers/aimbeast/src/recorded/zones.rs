@@ -1,11 +1,12 @@
 //! Compares launch pads and teleporters of maps with what the game does.
 
 use super::*;
+use crate::common::bodies::EYE_HEIGHT;
+use crate::common::bodies::HALF_PLAYER;
+use crate::common::bodies::PLAYER_RADIUS;
 use crate::file::schema::MAP;
 use crate::map::read;
-use crate::map::write::EYE_HEIGHT;
-use crate::map::write::HALF_PLAYER;
-use crate::map::write::samples;
+use crate::zone::write::samples;
 use contracts::model::map::Area;
 use contracts::model::map::Effect;
 use contracts::model::map::Harm;
@@ -123,7 +124,7 @@ fn room(zone: Zone, player: Point, bot: Area) -> Scenario {
 
 /// Converts a scenario, and returns its map with the records of its first bot.
 fn converted(model: &Scenario) -> (Map, Profile) {
-    let new = crate::write::write(model, Effort::Quick, &mut Report::default());
+    let new = write::write(model, Effort::Quick, &mut Report::default());
     let files = new.expect("the scenario can be written").parts;
     let name = |class: &Class| {
         let mut files = files.iter();
@@ -175,7 +176,7 @@ fn players_are_thrown_as_before() {
     let before = play(&character, map);
     let (new, _) = converted(&model);
     character.hitbox.height = 2.0 * HALF_PLAYER;
-    character.hitbox.radius = characters::PLAYER_RADIUS;
+    character.hitbox.radius = PLAYER_RADIUS;
     let after = play(&character, &new);
     let [before, after] = [before, after].map(|fate| fate.throws[0].speed);
     assert!(
@@ -244,7 +245,7 @@ fn low_ways_get_a_tunnel() {
     let (count, heights) = play(&character, map);
     let (new, _) = converted(&model);
     character.hitbox.height = 2.0 * HALF_PLAYER;
-    character.hitbox.radius = characters::PLAYER_RADIUS;
+    character.hitbox.radius = PLAYER_RADIUS;
     character.eye_height = EYE_HEIGHT;
     let (new_count, new_heights) = play(&character, &new);
     assert!(count > 500.0, "{count}");

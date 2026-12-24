@@ -1,8 +1,11 @@
 //! Writes the player as a `.char` file, with a `.weap` file for the weapon
 //! (docs/aimbeast-sgo-format.md, sections 7 and 8), and reads such files.
 
-use std::error::Error;
-
+use crate::body::read::PROJECTILE_RADIUS;
+use crate::common::bodies::EYE_HEIGHT;
+use crate::common::bodies::HALF_PLAYER;
+use crate::common::bodies::PLAYER_RADIUS;
+use crate::common::bodies::is_still;
 use crate::common::steering as drag;
 use crate::common::steering::Steering;
 use crate::file::format::Value;
@@ -15,10 +18,9 @@ use crate::file::presets::CHARACTER_RECORDS;
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::CHARACTER;
 use crate::file::schema::WEAPON;
-use crate::map::write::EYE_HEIGHT;
-use crate::map::write::HALF_PLAYER;
 use crate::reaction::knockback;
 use crate::reaction::slowing;
+use crate::weapon::aiming;
 use contracts::model::Scenario;
 use contracts::model::Sourced;
 use contracts::model::profiles::Character;
@@ -28,13 +30,7 @@ use contracts::model::profiles::Magazine;
 use contracts::model::profiles::Player;
 use contracts::model::profiles::Weapon;
 use contracts::report::Report;
-
-use crate::body::read::PROJECTILE_RADIUS;
-
-pub(crate) use crate::body::read::PLAYER_RADIUS;
-pub(crate) use crate::body::read::Stances;
-pub(crate) use crate::body::read::read;
-pub(crate) use crate::body::read::split_knockback;
+use std::error::Error;
 
 /// Records of a weapon for the bullets that a hit and a kill put back: the switch for all of them,
 /// and the number that counts without it.
@@ -143,11 +139,6 @@ fn is_as_big(character: &Character) -> bool {
     [radius, height, character.eye_height] == [PLAYER_RADIUS, 2.0 * HALF_PLAYER, EYE_HEIGHT]
 }
 
-/// Tells whether the player cannot walk.
-pub(crate) fn is_still(player: &Player) -> bool {
-    player.character.movement.speed == 0.0
-}
-
 /// Returns the only weapon that the new player has, if it is known.
 pub(crate) fn first_weapon(model: &Scenario) -> Option<&Weapon> {
     let player = &model.player.as_ref()?.value;
@@ -226,7 +217,7 @@ pub(crate) fn weapon_records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -
         ]);
     }
     records.extend(aim_records(weapon));
-    records.extend(crate::weapon::aiming::write::records(weapon, reasons));
+    records.extend(aiming::write::records(weapon, reasons));
     records
 }
 
