@@ -39,7 +39,8 @@ use crate::movement::stops;
 use crate::movement::waiting;
 use crate::reaction::write as reactions;
 use crate::score::health;
-use crate::wall::write as walls;
+use crate::wall;
+use crate::wall::read::WALLS;
 use contracts::model::Sourced;
 use contracts::model::profiles::Boost;
 use contracts::model::profiles::Directions;
@@ -49,9 +50,6 @@ use contracts::model::profiles::Hitbox;
 use contracts::model::profiles::Movement;
 use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Range;
-
-/// Reason for bots that look for walls.
-const WALLS: &str = "it turns around shortly before a wall in Aimbeast, not at the wall";
 
 /// Reason for a bot that waits with changes.
 const COOLDOWN: &str =
@@ -178,7 +176,7 @@ fn profiles(
     let swaps = count > 1 && bot.flag("SwapMovementProfiles?") && !is_fresh;
     let in_order = swaps && bot.flag("CycleMovementProfiles?");
     let turns = swaps && !finishes(bot);
-    let walls = walls::read(bot);
+    let walls = wall::read::read(bot);
     let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
     let mut patterns = Vec::new();
     let mut tries = Vec::new();

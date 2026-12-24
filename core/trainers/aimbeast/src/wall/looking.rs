@@ -1,0 +1,75 @@
+//! How a bot of the game looks for walls and turns around at them.
+
+#[cfg(test)]
+mod tests;
+
+use physics::heights::dice::Dice;
+use physics::walls::Rule;
+use physics::walls::Side;
+use physics::walls::View;
+
+/// Time in seconds from the moment in which the bot sees a wall until it turns around, and from there
+/// until it looks again.
+pub(crate) const DELAY: f64 = 0.05;
+
+/// The rule of a bot in Aimbeast that turns around each time that a wall is close.
+#[derive(Debug)]
+pub(crate) struct Looking {
+    /// How close a wall has to be.
+    range: f64,
+    /// On which sides one is.
+    is_close: [bool; 2],
+    /// When the bot looks again on each side.
+    gates: [f64; 2],
+    /// When the bot turns away from each side, if it is about to do that.
+    pending: [f64; 2],
+}
+
+impl Looking {
+    /// Returns the rule for a range.
+    pub fn new(range: f64) -> Self {
+        Self {
+            range,
+            is_close: [false; 2],
+            gates: [0.0; 2],
+            pending: [f64::INFINITY; 2],
+        }
+    }
+
+    /// Returns the side to which the bot turns now because of the walls that are close.
+    fn look(&mut self, now: f64) -> Option<Side> {
+        let mut turn = None;
+        for (index, side) in Side::ALL.into_iter().enumerate() {
+            if self.is_close[index] && now >= self.gates[index] {
+                self.pending[index] = now + DELAY;
+                self.gates[index] = now + 2.0 * DELAY;
+            }
+            if now >= self.pending[index] {
+                self.pending[index] = f64::INFINITY;
+                turn = Some(side.opposite());
+            }
+        }
+        turn
+    }
+}
+
+impl Rule for Looking {
+    const IS_PUSHED: bool = false;
+
+    const DURING_PAUSES: bool = false;
+
+    fn reach(&self) -> f64 {
+        self.range
+    }
+
+    fn turned(&mut self, _: f64) {}
+
+    fn allows(&self, side: Side) -> bool {
+        !self.is_close[side as usize]
+    }
+
+    fn turn(&mut self, view: &View, _: &mut Dice) -> Option<Side> {
+        self.is_close = Side::ALL.map(|side| view.gap(side, self.range).is_some());
+        self.look(view.now)
+    }
+}

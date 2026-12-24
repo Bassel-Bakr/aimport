@@ -41,7 +41,7 @@ use crate::spawn::lives;
 use crate::spawn::waves;
 use crate::spawn::waves::TARGET;
 use crate::wall::slopes;
-use crate::wall::write::NewTurns;
+use crate::wall::turns::NewTurns;
 use crate::weapon::guns;
 use crate::write::movement;
 use crate::write::movement::Influences;
