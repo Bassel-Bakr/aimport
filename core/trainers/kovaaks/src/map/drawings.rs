@@ -7,14 +7,9 @@ mod tests;
 
 use std::collections::BTreeMap;
 
-use geometry::mesh::Part;
-use geometry::mesh::Placement;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
-use geometry::space::bounds;
+use geometry::mesh::{Part, Placement};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation, bounds};
 
 /// Thickness of a drawing in centimetres.
 pub(crate) const THICKNESS: f64 = 1.0;

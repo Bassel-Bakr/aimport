@@ -5,26 +5,16 @@
 mod tests;
 
 use crate::file::json::VOLUME;
-use crate::map::meshes::LENGTH;
-use crate::map::meshes::parts;
+use crate::map::meshes::{LENGTH, parts};
 use crate::path::write as paths;
 use crate::zone::write as zones;
-use contracts::model::map::Area;
-use contracts::model::map::Map;
-use contracts::model::map::Spawn;
-use contracts::model::map::SpawnGroup;
+use contracts::model::map::{Area, Map, Spawn, SpawnGroup};
 use contracts::model::profiles::Character;
-use geometry::mesh::Part;
-use geometry::mesh::Placement;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
-use geometry::space::hull;
+use geometry::mesh::{Part, Placement};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation, hull};
 use physics::obstacles::Obstacles;
-use serde_json::Value;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// Meshes that a solid may become, with the surface of each of their sides: the
 /// first letters of wall, ground, ceiling and ramp.

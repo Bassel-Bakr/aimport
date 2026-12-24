@@ -1,8 +1,7 @@
 //! Tests for rules that no conversion to another game shows.
 
 use crate::*;
-use contracts::model::Bots;
-use contracts::model::Sourced;
+use contracts::model::{Bots, Sourced};
 use contracts::trainer::find_nothing;
 
 /// The file has the points for a game second, and the model has those for a

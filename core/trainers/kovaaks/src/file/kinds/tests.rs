@@ -2,10 +2,7 @@
 
 use super::*;
 use crate::read::profiles::vector;
-use crate::recorded::Finding;
-use crate::recorded::Table;
-use crate::recorded::compare;
-use crate::recorded::compare_equal;
+use crate::recorded::{Finding, Table, compare, compare_equal};
 
 /// Settings that the game sets to 0 first, and then to what its file `ProfileDefaults` has.
 const REPLACED: [&str; 3] = ["BackSpeedMult", "ForwardSpeedBias", "StrafeSpeedMult"];

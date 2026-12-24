@@ -3,32 +3,16 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::file::value::Value;
-use crate::map::bodies;
-use crate::map::drawings;
-use crate::map::meshes::LENGTH;
-use crate::map::meshes::is_simplified;
-use crate::map::meshes::parts;
-use crate::map::props;
-use crate::map::read::Layout;
-use crate::map::read::Path;
-use crate::map::read::Place;
-use crate::map::read::Teams;
-use contracts::model::map::Area;
-use contracts::model::map::Effect;
-use contracts::model::map::Harm;
-use contracts::model::map::Passage;
-use contracts::model::map::Zone;
-use geometry::mesh::Part;
-use geometry::mesh::Placement;
-use geometry::solid::Shape;
-use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
-use geometry::space::bounds;
+use crate::map::meshes::{LENGTH, is_simplified, parts};
+use crate::map::read::{Layout, Path, Place, Teams};
+use crate::map::{bodies, drawings, props};
+use contracts::model::map::{Area, Effect, Harm, Passage, Zone};
+use geometry::mesh::{Part, Placement};
+use geometry::solid::{Shape, Surface};
+use geometry::space::{Point, Rotation, bounds};
 use support::settings::parse_signed;
 
 /// Most corners of a convex body. Finding its sides takes too long if it has

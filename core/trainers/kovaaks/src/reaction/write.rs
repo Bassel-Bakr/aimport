@@ -2,15 +2,12 @@
 //! keeps the bot in place for that time, while gravity still pulls it down (docs/porting-followup.md,
 //! C-031 and C-049). The bot tries it like its other abilities (see [`super::abilities`]).
 
-use crate::dash::abilities::Timing;
-use crate::dash::abilities::Tries;
-use crate::file::sections::Sections;
-use crate::file::sections::show;
+use crate::dash::abilities::{Timing, Tries};
+use crate::file::sections::{Sections, show};
 use crate::file::templates::DASH;
 use crate::read::profiles::SHORTEST_TRY;
 use crate::write::format_number;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Freeze;
+use contracts::model::profiles::{Bot, Freeze};
 use contracts::report::Report;
 
 /// Reason for stops of random length.

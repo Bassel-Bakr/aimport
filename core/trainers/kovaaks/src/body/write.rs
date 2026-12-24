@@ -5,12 +5,7 @@ use crate::HEALTH_STEP;
 use crate::common::rise::Rise;
 use crate::file::sections::Pair;
 use crate::write::format_number;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::ClearView;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Shape;
+use contracts::model::profiles::{Character, ClearView, Hitbox, Movement, Range, Shape};
 
 /// Number of weapons that a character can carry.
 const WEAPONS: usize = 8;

@@ -1,11 +1,9 @@
 //! What only the tables of KovaaKs have (docs/porting-followup.md, C-027): the random numbers of the
 //! game, and the settings of a section.
 
-use crate::file::format::Line;
-use crate::file::format::Section;
+use crate::file::format::{Line, Section};
 use crate::file::kinds::Kind;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Held, Range};
 use support::settings::Settings;
 
 pub(crate) use support::recorded::Finding;

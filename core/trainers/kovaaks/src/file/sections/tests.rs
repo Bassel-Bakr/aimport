@@ -2,13 +2,7 @@
 
 use super::*;
 use crate::file::kinds;
-use crate::file::templates::AIM;
-use crate::file::templates::BOT;
-use crate::file::templates::CHARACTER;
-use crate::file::templates::DASH;
-use crate::file::templates::DODGE;
-use crate::file::templates::ROTATION;
-use crate::file::templates::WEAPON;
+use crate::file::templates::{AIM, BOT, CHARACTER, DASH, DODGE, ROTATION, WEAPON};
 
 /// Profiles that differ get different names, and equal ones share theirs.
 #[test]

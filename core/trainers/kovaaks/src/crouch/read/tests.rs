@@ -1,12 +1,8 @@
 //! Tests with the recorded tables.
 
 use super::*;
-use crate::file::kinds::CHARACTER;
-use crate::file::kinds::DODGE;
-use crate::recorded::Cells;
-use crate::recorded::Finding;
-use crate::recorded::Table;
-use crate::recorded::compare_key;
+use crate::file::kinds::{CHARACTER, DODGE};
+use crate::recorded::{Cells, Finding, Table, compare_key};
 
 /// A bot holds its crouch key by one chance on the ground and by another one in the air.
 #[test]

@@ -3,8 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::format::Line;
-use crate::file::format::Section;
+use crate::file::format::{Line, Section};
 use crate::write::clean;
 use support::tables;
 

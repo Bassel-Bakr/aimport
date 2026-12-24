@@ -4,8 +4,7 @@ use super::*;
 use contracts::model::map::Map;
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use geometry::space::{Point, Rotation};
 use physics::obstacles::Obstacles;
 
 /// Returns the heights between which a mesh with a length of 100 is at a place, as shares of it.

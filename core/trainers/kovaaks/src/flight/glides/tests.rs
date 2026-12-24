@@ -1,9 +1,7 @@
 //! Tests for players who only glide.
 
 use super::*;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
+use geometry::solid::{Shape, Solid, Surface};
 
 /// Returns a rink around a bot at 0 whose wall has some equal sides at a distance of 500.
 fn rink(sides: usize) -> Rink {

@@ -10,8 +10,7 @@ mod tests;
 use std::f64::consts::TAU;
 
 use crate::map::bends;
-use geometry::mesh::Axis;
-use geometry::mesh::Part;
+use geometry::mesh::{Axis, Part};
 use geometry::solid::Shape;
 use geometry::space::Point;
 

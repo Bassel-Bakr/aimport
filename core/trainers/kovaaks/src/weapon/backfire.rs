@@ -2,10 +2,8 @@
 
 use crate::file::kinds::WEAPON;
 use crate::read::profiles::Profiles;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Character;
+use contracts::model::profiles::{Bot, Character};
+use contracts::model::{Scenario, Sourced};
 use support::settings::Settings;
 
 /// Reason for a weapon whose explosions at walls would hurt bots.

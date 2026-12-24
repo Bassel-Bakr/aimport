@@ -9,11 +9,8 @@ mod tests;
 
 use crate::zone::write as zones;
 use contracts::model::map::Path;
-use geometry::space::Point;
-use geometry::space::Rotation;
-use geometry::space::thin;
-use serde_json::Value;
-use serde_json::json;
+use geometry::space::{Point, Rotation, thin};
+use serde_json::{Value, json};
 
 /// Distance in centimetres from the line between two kept points within which a point is left out.
 const TOLERANCE: f64 = 2.0;

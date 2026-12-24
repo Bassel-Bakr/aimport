@@ -24,27 +24,18 @@ pub(crate) mod zone;
 
 use std::error::Error;
 
-use crate::file::format::Document;
-use crate::file::format::Line;
-use crate::file::format::Map;
-use crate::file::format::decode_text;
-use contracts::Effort;
-use contracts::NewScenario;
-use contracts::draft::Draft;
-use contracts::draft::Order;
+use crate::file::format::{Document, Line, Map, decode_text};
+use contracts::draft::{Draft, Order};
 use contracts::model::Scenario;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Pattern;
+use contracts::model::profiles::{Bot, Pattern};
 use contracts::problem::Problem;
 use contracts::report::Report;
 use contracts::scene::Show;
-use contracts::trainer::FindFile;
-use contracts::trainer::Playing;
-use contracts::trainer::Trainer;
+use contracts::trainer::{FindFile, Playing, Trainer};
+use contracts::{Effort, NewScenario};
 use physics::walls::Turning;
 use simulation::scene;
-use simulation::zones::actor::Height;
-use simulation::zones::actor::Manner;
+use simulation::zones::actor::{Height, Manner};
 
 /// Time limit in game seconds from which KovaaKs authors mean "no time limit".
 const INFINITE_TIME: f64 = 100_000.0;

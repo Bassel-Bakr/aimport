@@ -1,16 +1,10 @@
 //! Changes the blocks of a Reflex map, whose axes are to the right, up and forward.
 
-use crate::map::pieces::Piece;
-use crate::map::pieces::Shown;
-use crate::map::reflex::Block;
-use crate::map::reflex::Brush;
-use crate::map::reflex::Entity;
-use crate::map::reflex::is_start;
-use crate::map::reflex::point;
+use crate::map::pieces::{Piece, Shown};
+use crate::map::reflex::{Block, Brush, Entity, is_start, point};
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use geometry::space::{Point, Rotation};
 use support::draft::Body;
 
 /// The corners of a box as most maps have them, to the right, up and forward.

@@ -6,15 +6,8 @@
 //! a movement ability instead, which only takes some health away at each use
 //! (docs/porting-followup.md, C-048).
 
-use crate::dash::read::hurts;
-use crate::dash::read::is_limited;
-use crate::dash::read::is_used;
-use crate::dash::read::pause;
-use crate::dash::read::step;
-use crate::dash::read::wait;
-use crate::read::profiles::ROUNDING;
-use crate::read::profiles::SHORTEST_TRY;
-use crate::read::profiles::vector;
+use crate::dash::read::{hurts, is_limited, is_used, pause, step, wait};
+use crate::read::profiles::{ROUNDING, SHORTEST_TRY, vector};
 use contracts::model::Sourced;
 use contracts::model::profiles::Character;
 use support::settings::Settings;

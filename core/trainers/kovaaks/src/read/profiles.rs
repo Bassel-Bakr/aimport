@@ -7,92 +7,33 @@ mod tests;
 
 use std::collections::BTreeSet;
 
-use crate::HEALTH_STEP;
-use crate::OUT_OF_REACH;
-use crate::STEEPEST_SLOPE;
 use crate::common::rise::Rise;
 use crate::crouch::read as crouching;
-use crate::dash::cooldowns;
-use crate::dash::read as dashes;
-use crate::dash::sprints;
-use crate::file::format::Line;
-use crate::file::format::Section;
-use crate::file::kinds::ABILITIES;
-use crate::file::kinds::BOT;
-use crate::file::kinds::CHARACTER;
-use crate::file::kinds::DASH;
-use crate::file::kinds::DETAILS;
-use crate::file::kinds::DODGE;
-use crate::file::kinds::GUN;
-use crate::file::kinds::Kind;
-use crate::file::kinds::MELEE;
-use crate::file::kinds::ROTATION;
-use crate::file::kinds::SPRINT;
-use crate::file::kinds::WEAPON;
-use crate::flight::boosts;
-use crate::flight::drifts;
-use crate::flight::read as flights;
-use crate::flight::read::Journey;
-use crate::flight::read::Means;
-use crate::map::read::distance_to_body;
-use crate::map::read::has_enemies;
-use crate::map::read::is_mate;
+use crate::dash::{cooldowns, read as dashes, sprints};
+use crate::file::format::{Line, Section};
+use crate::file::kinds::{
+    ABILITIES, BOT, CHARACTER, DASH, DETAILS, DODGE, GUN, Kind, MELEE, ROTATION, SPRINT, WEAPON,
+};
+use crate::flight::read::{Journey, Means};
+use crate::flight::{boosts, drifts, read as flights};
+use crate::map::read::{distance_to_body, has_enemies, is_mate};
 use crate::reaction::read as reactions;
 use crate::read::split_extension;
 use crate::score::read as rules;
 use crate::spawn::read as groups;
-use crate::weapon::aiming;
-use crate::weapon::backfire;
-use crate::weapon::fuses;
 use crate::weapon::fuses::AT_ONCE;
-use crate::weapon::gunfire;
-use contracts::model::BotKind;
-use contracts::model::Bots;
-use contracts::model::HitDamage;
-use contracts::model::Order;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::profiles::AirJumps;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Change;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::ClearView;
-use contracts::model::profiles::Directions;
-use contracts::model::profiles::FARTHEST;
-use contracts::model::profiles::Falloff;
-use contracts::model::profiles::First;
-use contracts::model::profiles::Flight;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Head;
-use contracts::model::profiles::Heading;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Jetpack;
-use contracts::model::profiles::Jumps;
-use contracts::model::profiles::Knockback;
-use contracts::model::profiles::Magazine;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Player;
-use contracts::model::profiles::Projectile;
-use contracts::model::profiles::Push;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Reaction;
-use contracts::model::profiles::Recoil;
-use contracts::model::profiles::Shape;
-use contracts::model::profiles::Slowdown;
-use contracts::model::profiles::Spread;
-use contracts::model::profiles::Start;
-use contracts::model::profiles::Swing;
-use contracts::model::profiles::WallTurn;
-use contracts::model::profiles::Weapon;
+use crate::weapon::{aiming, backfire, fuses, gunfire};
+use crate::{HEALTH_STEP, OUT_OF_REACH, STEEPEST_SLOPE};
+use contracts::model::profiles::{
+    AirJumps, Bot, Change, Character, ClearView, Directions, FARTHEST, Falloff, First, Flight,
+    Half, Head, Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern,
+    Player, Projectile, Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Start, Swing,
+    WallTurn, Weapon,
+};
+use contracts::model::{BotKind, Bots, HitDamage, Order, Scenario, Sourced};
 use contracts::report::Report;
 use geometry::space::Point;
-use support::settings::MissingKey;
-use support::settings::Settings;
-use support::settings::parse_number;
-use support::settings::parse_signed;
-use support::settings::shorten;
+use support::settings::{MissingKey, Settings, parse_number, parse_signed, shorten};
 
 /// Delay in seconds that nobody notices.
 const FRAME: f64 = 0.02;

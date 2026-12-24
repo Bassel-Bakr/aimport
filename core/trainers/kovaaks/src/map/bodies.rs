@@ -8,15 +8,9 @@ mod tests;
 use std::collections::BTreeMap;
 
 use crate::file::json::MOST_CORNERS;
-use crate::map::drawings::THICKNESS;
-use crate::map::drawings::doubled_area;
-use crate::map::drawings::sides;
-use geometry::solid::Shape;
-use geometry::solid::Solid;
-use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
-use geometry::space::bounds;
+use crate::map::drawings::{THICKNESS, doubled_area, sides};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation, bounds};
 
 /// Number of slices of a part with more corners than a convex body may have.
 const SLICES: usize = 8;

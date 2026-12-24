@@ -5,18 +5,10 @@
 mod tests;
 
 use crate::map::meshes::LENGTH;
-use crate::map::write::Frame;
-use crate::map::write::vector;
-use contracts::model::map::Effect;
-use contracts::model::map::GRAVITY;
-use contracts::model::map::Harm;
-use contracts::model::map::Launch;
-use contracts::model::map::Passage;
-use contracts::model::map::Zone;
-use geometry::space::Point;
-use geometry::space::Rotation;
-use serde_json::Value;
-use serde_json::json;
+use crate::map::write::{Frame, vector};
+use contracts::model::map::{Effect, GRAVITY, Harm, Launch, Passage, Zone};
+use geometry::space::{Point, Rotation};
+use serde_json::{Value, json};
 
 /// Gravity below which nothing in KovaaKs throws a character.
 const WEIGHTLESS: f64 = 1e-3;

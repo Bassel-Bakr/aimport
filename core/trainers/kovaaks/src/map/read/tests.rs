@@ -4,16 +4,9 @@ use super::*;
 use crate::Kovaaks;
 use crate::file::json;
 use crate::file::kinds::CHARACTER;
-use crate::recorded::Cells;
-use crate::recorded::Finding;
-use crate::recorded::Known;
-use crate::recorded::Row;
-use crate::recorded::Table;
-use crate::recorded::compare;
-use crate::recorded::compare_within;
+use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within};
 use contracts::model::Scenario;
-use contracts::trainer::Trainer;
-use contracts::trainer::find_nothing;
+use contracts::trainer::{Trainer, find_nothing};
 use geometry::space::Rotation;
 
 /// A scenario with three bots, of which two share a character.

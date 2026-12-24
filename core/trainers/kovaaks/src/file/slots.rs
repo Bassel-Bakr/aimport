@@ -8,8 +8,7 @@ mod tests;
 use crate::file::sections::Sections;
 use crate::file::templates::ROTATION;
 use crate::write::format_number;
-use contracts::model::Bots;
-use contracts::model::Order;
+use contracts::model::{Bots, Order};
 
 /// Most slots for bots that are written.
 const MOST_SLOTS: i32 = 1000;

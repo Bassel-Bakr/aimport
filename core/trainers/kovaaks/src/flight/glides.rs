@@ -5,25 +5,13 @@
 mod tests;
 
 use contracts::model::Scenario;
-use contracts::model::map::Effect;
-use contracts::model::map::Launch;
-use contracts::model::map::Map;
-use contracts::model::map::Spawn;
-use contracts::model::map::Zone;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Range;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use contracts::model::map::{Effect, Launch, Map, Spawn, Zone};
+use contracts::model::profiles::{Bot, Character, Movement, Range};
+use geometry::space::{Point, Rotation};
 use physics::distances::FRAME;
-use physics::obstacles::Obstacles;
-use physics::obstacles::Outline;
+use physics::obstacles::{Obstacles, Outline};
 use physics::walking;
-use physics::walking::Body;
-use physics::walking::Walls;
-use physics::walking::dot;
-use physics::walking::moved;
+use physics::walking::{Body, Walls, dot, moved};
 
 /// Reason for a bot that does not push the player on any more.
 const STEADY: &str = "its explosions keep the player gliding, which zones along the way do instead, always at \

@@ -11,25 +11,14 @@ use std::collections::BTreeMap;
 
 use crate::common::rise::Rise;
 use crate::file::format;
-use crate::read::profiles::Profiles;
-use crate::read::profiles::vector;
-use contracts::model::Bots;
-use contracts::model::Sourced;
-use contracts::model::map::Area;
-use contracts::model::map::Effect;
-use contracts::model::map::Map;
-use contracts::model::map::Passage;
-use contracts::model::map::Spawn;
-use contracts::model::map::SpawnGroup;
-use contracts::model::map::Zone;
+use crate::read::profiles::{Profiles, vector};
+use contracts::model::map::{Area, Effect, Map, Passage, Spawn, SpawnGroup, Zone};
+use contracts::model::{Bots, Sourced};
 use contracts::report::Report;
 use geometry::solid::Solid;
-use geometry::space::Point;
-use geometry::space::bounds;
+use geometry::space::{Point, bounds};
 use physics::obstacles::Obstacles;
-use support::settings::Settings;
-use support::settings::parse_number;
-use support::settings::shorten;
+use support::settings::{Settings, parse_number, shorten};
 
 /// The map's section, as a report shows it.
 const MAP_DATA: &str = "[Map Data]";

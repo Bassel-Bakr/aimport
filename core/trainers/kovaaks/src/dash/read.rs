@@ -7,15 +7,9 @@
 //! comes too early. A bot that never tries a dash may still make it when a hit hurts it.
 
 use crate::flight::drifts::is_drift;
-use crate::read::profiles::ROUNDING;
-use crate::read::profiles::SHORTEST_TRY;
-use crate::read::profiles::tries_after;
+use crate::read::profiles::{ROUNDING, SHORTEST_TRY, tries_after};
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Dash;
-use contracts::model::profiles::FARTHEST;
-use contracts::model::profiles::Heading;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Dash, FARTHEST, Heading, Range};
 use support::settings::Settings;
 
 /// Reason for the one dash that is kept of several.

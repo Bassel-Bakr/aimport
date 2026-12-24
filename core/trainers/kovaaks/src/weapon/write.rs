@@ -2,20 +2,12 @@
 
 use crate::OUT_OF_REACH;
 use crate::body::write::vector;
-use crate::file::sections::Pair;
-use crate::file::sections::Sections;
-use crate::file::sections::show;
+use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::WEAPON;
 use crate::weapon::misses;
 use crate::write::format_number;
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Falloff;
-use contracts::model::profiles::Knockback;
-use contracts::model::profiles::Magazine;
-use contracts::model::profiles::Projectile;
-use contracts::model::profiles::Slowdown;
-use contracts::model::profiles::Weapon;
+use contracts::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
 use contracts::report::Report;
 
 /// Shortest time in seconds between two shots that is written.

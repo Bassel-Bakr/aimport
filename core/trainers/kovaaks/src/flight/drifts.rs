@@ -2,14 +2,9 @@
 //! C-061). Nothing slows it down, so it drifts away evenly. The push takes some of its health, and so
 //! does the next one, as soon as the ability is ready again. That one kills it.
 
-use crate::dash::read::heading;
-use crate::dash::read::hurts;
-use crate::dash::read::is_along;
-use crate::dash::read::is_used;
+use crate::dash::read::{heading, hurts, is_along, is_used};
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Dash;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Dash, Range};
 use support::settings::Settings;
 
 /// Health of a character that nothing has hurt, in percent.

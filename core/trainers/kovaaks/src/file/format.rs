@@ -11,8 +11,7 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fmt;
 
-use contracts::problem::Location;
-use contracts::problem::Problem;
+use contracts::problem::{Location, Problem};
 use serde_json::value::RawValue;
 use support::settings::Key;
 

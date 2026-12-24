@@ -8,8 +8,7 @@
 #[cfg(test)]
 mod tests;
 
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Range};
 use physics::heights::dice::Dice;
 use support::settings::Settings;
 

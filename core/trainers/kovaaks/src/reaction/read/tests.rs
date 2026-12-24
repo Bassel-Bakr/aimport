@@ -1,13 +1,10 @@
 //! Tests for reactions.
 
 use crate::Kovaaks;
-use crate::reaction::read::FOLLOWS;
-use crate::reaction::read::RETURNS;
+use crate::reaction::read::{FOLLOWS, RETURNS};
 use contracts::model::Sourced;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Change;
-use contracts::trainer::Trainer;
-use contracts::trainer::find_nothing;
+use contracts::model::profiles::{Bot, Change};
+use contracts::trainer::{Trainer, find_nothing};
 
 /// Reason for a bot that dies some time after it sees the player.
 const DIES: &str = "it dies a time after it appears, not after it first sees the player";

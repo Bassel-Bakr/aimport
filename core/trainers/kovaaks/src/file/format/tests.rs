@@ -1,8 +1,7 @@
 //! Tests for the `.sce` codec.
 
 use super::*;
-use crate::recorded::Table;
-use crate::recorded::compare_equal;
+use crate::recorded::{Table, compare_equal};
 
 /// A small scenario with the quirks of real files: repeated sections,
 /// repeated and unknown keys, outer spaces, a comment, a blank line, a

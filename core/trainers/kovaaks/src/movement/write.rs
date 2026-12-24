@@ -4,23 +4,13 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::sections::Pair;
-use crate::file::sections::Sections;
-use crate::file::sections::show;
+use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DODGE;
 use crate::write::format_number;
 use contracts::model::Sourced;
-use contracts::model::profiles::Change;
-use contracts::model::profiles::Crouching;
-use contracts::model::profiles::First;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Jumps;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Range;
-use contracts::model::profiles::Reaction;
-use contracts::model::profiles::Swing;
-use contracts::model::profiles::WallTurn;
+use contracts::model::profiles::{
+    Change, Crouching, First, Half, Held, Jumps, Pattern, Range, Reaction, Swing, WallTurn,
+};
 use contracts::report::Report;
 
 /// Largest difference between two times that count as the same, as a share of the

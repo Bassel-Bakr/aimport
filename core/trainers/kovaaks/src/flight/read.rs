@@ -5,18 +5,10 @@
 //! weapon explodes as soon as it touches the player. All of that only depends on the distance, so it
 //! is played along the line to the player.
 
-use crate::dash::read::hurts;
-use crate::dash::read::is_along;
-use crate::dash::read::is_used;
-use crate::dash::read::step;
-use crate::weapon::fuses::AT_ONCE;
-use crate::weapon::fuses::Charges;
-use crate::weapon::fuses::damage;
-use crate::weapon::fuses::own_damage;
+use crate::dash::read::{hurts, is_along, is_used, step};
+use crate::weapon::fuses::{AT_ONCE, Charges, damage, own_damage};
 use contracts::model::Sourced;
-use contracts::model::profiles::Approach;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Leg;
+use contracts::model::profiles::{Approach, Character, Leg};
 use support::settings::Settings;
 
 /// Time in seconds after which a bot counts as one that never kills itself.

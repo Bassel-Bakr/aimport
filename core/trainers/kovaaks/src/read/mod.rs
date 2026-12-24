@@ -7,36 +7,20 @@
 
 pub(crate) mod profiles;
 
-use crate::INFINITE_TIME;
-use crate::OUT_OF_REACH;
 use crate::file::format::Document;
-use crate::file::kinds::CHARACTER;
-use crate::file::kinds::WEAPON;
-use crate::file::kinds::pairs;
+use crate::file::kinds::{CHARACTER, WEAPON, pairs};
 use crate::flight::glides;
 use crate::map::read::Layout;
 use crate::movement::tilts;
 use crate::path::read as paths;
 use crate::reaction::read as reactions;
-use crate::read::profiles::Profiles;
-use crate::read::profiles::forget_steps;
-use crate::read::profiles::split_names;
+use crate::read::profiles::{Profiles, forget_steps, split_names};
 use crate::weapon::backfire;
-use contracts::model::HitDamage;
-use contracts::model::Losses;
-use contracts::model::Multipliers;
-use contracts::model::Points;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::Strafes;
-use contracts::model::Tier;
+use crate::{INFINITE_TIME, OUT_OF_REACH};
 use contracts::model::profiles::Range;
+use contracts::model::{HitDamage, Losses, Multipliers, Points, Scenario, Sourced, Strafes, Tier};
 use contracts::report::Report;
-use support::settings::Group;
-use support::settings::MissingKey;
-use support::settings::Numbers;
-use support::settings::Settings;
-use support::settings::parse_number;
+use support::settings::{Group, MissingKey, Numbers, Settings, parse_number};
 use support::tables;
 use support::tables::Table;
 

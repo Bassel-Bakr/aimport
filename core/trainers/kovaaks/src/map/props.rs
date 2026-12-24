@@ -5,8 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use geometry::mesh::Axis;
-use geometry::mesh::Part;
+use geometry::mesh::{Axis, Part};
 use geometry::solid::Shape;
 
 /// The boxes of most props, with one prop in each line: its name and the lowest and the highest corner

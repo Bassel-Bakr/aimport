@@ -4,18 +4,12 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::json::MOST_CORNERS;
-use crate::file::json::TRANSPORT;
-use crate::file::json::UNKNOWN;
-use crate::map::read::Layout;
-use crate::map::read::Place;
-use crate::map::read::Teams;
+use crate::file::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
+use crate::map::read::{Layout, Place, Teams};
 use contracts::model::map::Area;
-use geometry::mesh::Part;
-use geometry::mesh::Placement;
+use geometry::mesh::{Part, Placement};
 use geometry::solid::Surface;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use geometry::space::{Point, Rotation};
 use support::settings::parse_signed;
 
 /// Reason for objects that nobody sees themselves.

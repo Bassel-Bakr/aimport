@@ -11,13 +11,11 @@ use std::ops::Range;
 use crate::file::format::Map;
 use crate::file::value::Value;
 use crate::map::read::Teams;
-use contracts::draft::Item;
-use contracts::draft::Kind;
+use contracts::draft::{Item, Kind};
 use geometry::mesh::Placement;
 use serde::Deserialize;
 use serde_json::value::RawValue;
-use support::draft::Body;
-use support::draft::fresh;
+use support::draft::{Body, fresh};
 
 /// Reason for items that the map does not have.
 const NOTHING: &str = "the map has no such item";
@@ -59,7 +57,7 @@ pub struct Pieces<'a> {
 
 /// An object of a map.
 #[derive(Debug, Clone)]
-struct Piece {
+pub(crate) struct Piece {
     /// The text between it and the one before it.
     gap: String,
     /// Its own text.
@@ -79,7 +77,7 @@ enum Form {
 }
 
 /// What an object is, if somebody can change it.
-struct Shown {
+pub(crate) struct Shown {
     /// Where it is.
     body: Body,
     /// What an item can be.

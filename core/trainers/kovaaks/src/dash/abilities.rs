@@ -6,14 +6,12 @@
 //! keeps its mean time (docs/porting-followup.md, C-031 and C-049).
 
 use crate::dash::write as dashes;
-use crate::file::sections::Pair;
-use crate::file::sections::Sections;
+use crate::file::sections::{Pair, Sections};
 use crate::flight::write as boosts;
 use crate::reaction::write as freezes;
 use crate::read::profiles::SHORTEST_TRY;
 use crate::write::format_number;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Range;
+use contracts::model::profiles::{Bot, Range};
 use contracts::report::Report;
 
 /// Time in seconds between two tries of a bot, as most files have it.

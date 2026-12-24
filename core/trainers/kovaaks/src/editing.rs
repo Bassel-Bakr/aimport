@@ -3,26 +3,12 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::format::Document;
-use crate::file::format::Line;
-use crate::file::format::Map;
-use crate::file::format::Section;
+use crate::file::format::{Document, Line, Map, Section};
 use crate::map::pieces::Pieces;
 use contracts::NewScenario;
-use contracts::draft::Change;
-use contracts::draft::Draft;
-use contracts::draft::Field;
-use contracts::draft::Group;
-use contracts::draft::Order;
-use contracts::draft::Sheet;
-use support::draft::Usual;
-use support::draft::check;
-use support::draft::choice;
-use support::draft::setting;
-use support::draft::sort;
-use support::draft::usual;
-use support::settings::Key;
-use support::settings::parse_signed;
+use contracts::draft::{Change, Draft, Field, Group, Order, Sheet};
+use support::draft::{Usual, check, choice, setting, sort, usual};
+use support::settings::{Key, parse_signed};
 
 /// Names the settings of the scenario itself in a change.
 const TOP: &str = "top";

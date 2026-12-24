@@ -9,11 +9,8 @@
 mod tests;
 
 use crate::weapon::fuses::Fuse;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::profiles::Change;
-use contracts::model::profiles::Character;
-use contracts::model::profiles::Pattern;
+use contracts::model::profiles::{Change, Character, Pattern};
+use contracts::model::{Scenario, Sourced};
 use support::settings::Settings;
 
 /// Reason for a bot that follows the strafes of the player.

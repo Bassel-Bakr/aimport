@@ -5,21 +5,10 @@
 mod tests;
 
 use crate::read::profiles::Profiles;
-use contracts::model::BotKind;
-use contracts::model::Order;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::map::Area;
-use contracts::model::map::SpawnGroup;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Directions;
-use contracts::model::profiles::Flight;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Start;
-use contracts::model::profiles::Swing;
-use geometry::space::Point;
-use geometry::space::Rotation;
+use contracts::model::map::{Area, SpawnGroup};
+use contracts::model::profiles::{Bot, Directions, Flight, Half, Pattern, Start, Swing};
+use contracts::model::{BotKind, Order, Scenario, Sourced};
+use geometry::space::{Point, Rotation};
 
 /// Reason for a bot whose spawn points are tilted in different ways.
 const DIFFERENT: &str = "its spawn points are tilted by different angles, along which it flies, so it flies level \

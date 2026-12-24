@@ -2,12 +2,7 @@
 
 use crate::file::sections::Pair;
 use crate::write::format_number;
-use contracts::model::profiles::Bot;
-use contracts::model::profiles::Crouching;
-use contracts::model::profiles::Held;
-use contracts::model::profiles::Pattern;
-use contracts::model::profiles::Shape;
-use contracts::model::profiles::weighted_mean;
+use contracts::model::profiles::{Bot, Crouching, Held, Pattern, Shape, weighted_mean};
 
 /// How fast a bot goes down and up, as files have it for one that does so at once.
 const AT_ONCE: f64 = 100.0;

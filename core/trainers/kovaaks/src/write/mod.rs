@@ -7,26 +7,13 @@
 
 pub(crate) mod profiles;
 
-use crate::CHALLENGE;
-use crate::INFINITE_TIME;
-use crate::STEEPEST_SLOPE;
-use crate::file::format::Document;
-use crate::file::format::Line;
-use crate::file::format::Map;
+use crate::file::format::{Document, Line, Map};
 use crate::file::sections::Sections;
-use crate::write::profiles::NAME_ONLY;
-use crate::write::profiles::NewBots;
-use contracts::model::Losses;
-use contracts::model::Multipliers;
-use contracts::model::Points;
-use contracts::model::Scenario;
-use contracts::model::Sourced;
-use contracts::model::map;
-use contracts::model::profiles::Movement;
-use contracts::model::profiles::Player;
-use contracts::model::profiles::Range;
-use contracts::report::NO_POINTS;
-use contracts::report::Report;
+use crate::write::profiles::{NAME_ONLY, NewBots};
+use crate::{CHALLENGE, INFINITE_TIME, STEEPEST_SLOPE};
+use contracts::model::profiles::{Movement, Player, Range};
+use contracts::model::{Losses, Multipliers, Points, Scenario, Sourced, map};
+use contracts::report::{NO_POINTS, Report};
 use physics::obstacles::Obstacles;
 
 /// Reason for a map with a slope that is a floor in only one of the games.

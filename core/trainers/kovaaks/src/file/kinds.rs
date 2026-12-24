@@ -7,11 +7,8 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::format::Line;
-use crate::file::format::Section;
-use support::settings::Group;
-use support::settings::Numbers;
-use support::settings::Settings;
+use crate::file::format::{Line, Section};
+use support::settings::{Group, Numbers, Settings};
 use support::tables;
 use support::tables::Table;
 
