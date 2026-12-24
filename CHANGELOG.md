@@ -53,7 +53,7 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 - Anti-Centering, Anti-Centering Easy, Anti-Centering Trippy, RX ANTICENTERING LVL 1 and VT AntiCentering Valorant.
 - KovaaKs scenarios whose bots keep a distance: above all Air Voltaic, Air Angelic 4 Voltaic, VT Air, Leapstrafes Control,
-  Leapcorn Pure and Fisher Simulator.
+  Leapcorn Pure, Fisher Simulator, VT Popcorn, VT Poptrack Intermediate and VT Raw Control.
 - Aimbeast scenarios whose bots keep a distance, such as SMOOTH THIN TRACK, CS CATCHING HEADS and DODGY - L - WCL.
 - ZigZag Tracking, World Map and all TSK scenarios with a path.
 - PASU TRACK EVO (SMOOTH) - RANKED, PASU TRACK EVO (RCT) - 0.6X, SUMO AIR TS 180 V2 (EZ) - RANKED and RTH HARD 15S: with
