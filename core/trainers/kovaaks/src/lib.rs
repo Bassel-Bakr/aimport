@@ -14,6 +14,8 @@ pub(crate) mod reaction;
 pub(crate) mod read;
 #[cfg(test)]
 pub(crate) mod recorded;
+pub(crate) mod score;
+pub(crate) mod session;
 pub(crate) mod spawn;
 #[cfg(test)]
 mod tests;
@@ -35,9 +37,6 @@ use contracts::{Effort, NewScenario};
 use physics::walls::Turning;
 use simulation::scene;
 use simulation::zones::actor::{Height, Manner};
-
-/// Time limit in game seconds from which KovaaKs authors mean "no time limit".
-const INFINITE_TIME: f64 = 100_000.0;
 
 /// Reason for the challenge mode, which KovaaKs stores and other games may not.
 const CHALLENGE: &str = "AimPort treats every scenario as a challenge with a time limit";

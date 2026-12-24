@@ -8,6 +8,7 @@
 pub(crate) mod abilities;
 pub(crate) mod profiles;
 
+use crate::CHALLENGE;
 use crate::file::format::{Document, Line, Map};
 use crate::file::sections::Sections;
 use crate::file::text::{clean, format_number};
@@ -15,10 +16,10 @@ use crate::map::write as maps;
 use crate::map::write::Frame;
 use crate::movement::slopes::slope_loss;
 use crate::path::write as paths;
+use crate::session::INFINITE_TIME;
 use crate::spawn::write as slots;
 use crate::weapon::misses;
 use crate::write::profiles::{NAME_ONLY, NewBots};
-use crate::{CHALLENGE, INFINITE_TIME};
 use contracts::model::profiles::{Player, Range};
 use contracts::model::{Losses, Multipliers, Points, Scenario, Sourced, map};
 use contracts::report::{NO_POINTS, Report};

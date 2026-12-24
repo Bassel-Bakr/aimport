@@ -1,0 +1,62 @@
+//! Reads how a run goes and what ends it. KovaaKs counts the time limit in game seconds, of which `Timescale` pass
+//! in a real second (docs/kovaaks-decompiled.md, section 9).
+
+use crate::file::header::limit;
+use crate::session::INFINITE_TIME;
+use contracts::model::profiles::Range;
+use contracts::model::{Scenario, Sourced};
+use support::settings::{Settings, parse_number};
+
+/// Reads what a scenario says about the run. Everything else of it is empty.
+pub(crate) fn read(top: &Settings) -> Scenario {
+    let infinite = top.number("Timelimit").unwrap_or_default() >= INFINITE_TIME;
+    Scenario {
+        time_limit: time_limit(top),
+        infinite_time: top.sourced(infinite, &["Timelimit"]),
+        time_per_kill: top.sourced_number("TimeRefilledByKill"),
+        time_scale: top.sourced_number("Timescale"),
+        kill_limit: limit(top, "EndChallengeAfterKills"),
+        damage_limit: limit(top, "EndChallengeAfterDamage"),
+        player_lives: limit(top, "PlayerMaxLives"),
+        bot_lives: bot_lives(top),
+        field_of_view: field_of_view(top),
+        ..Scenario::default()
+    }
+}
+
+/// Reads whether nothing takes health away from somebody with these settings, which a switch of the
+/// scenario or the same one of the character says.
+pub(crate) fn invincible(top: &Settings, body: &Settings, switch: &str) -> Sourced<bool> {
+    top.sourced(top.flag(switch) || body.flag(switch), &[switch])
+}
+
+/// Reads the time limit. At a time scale of 0, which counts as the default
+/// 1, the game does not divide it either.
+fn time_limit(top: &Settings) -> Sourced<f64> {
+    let number = |key| top.number(key).unwrap_or_default();
+    let limit = number("Timelimit") / number("Timescale");
+    top.sourced(limit, &["Timelimit", "Timescale"])
+}
+
+/// Reads the limits of the horizontal field of view.
+fn field_of_view(top: &Settings) -> Sourced<Option<Range>> {
+    let [switch, min, max] = ["LockFOVRange", "LockedFOVMin", "LockedFOVMax"];
+    if !top.flag(switch) {
+        return Sourced::default();
+    }
+    let limits = Some(top.range(min, max));
+    top.sourced(limits, &[switch, min, max])
+}
+
+/// Reads the lives of the bot in each slot. Invincible bots have no limit,
+/// as they never lose one.
+fn bot_lives(top: &Settings) -> Sourced<Vec<f64>> {
+    let key = "BotMaxLives";
+    if top.flag("InvincibleBots") {
+        let lives = top.sourced(Vec::new(), &[key]);
+        return lives.caveat("the bots are invincible, so they never lose a life");
+    }
+    let lives = top.text(key).split(';');
+    let lives = lives.map(|lives| parse_number(lives).unwrap_or_default());
+    top.sourced(lives.collect(), &[key])
+}

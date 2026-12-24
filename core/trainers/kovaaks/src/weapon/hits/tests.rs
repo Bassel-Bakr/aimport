@@ -1,7 +1,6 @@
 //! Compares the hits with those of the game.
 
 use super::*;
-use crate::file::kinds::{CHARACTER, WEAPON};
 use crate::read::characters;
 use crate::recorded::{Cells, Finding, Table, compare};
 

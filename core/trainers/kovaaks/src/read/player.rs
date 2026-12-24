@@ -6,6 +6,7 @@ use crate::file::kinds::{BOT, WEAPON};
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
 use crate::read::{bots, characters};
+use crate::session::read as sessions;
 use crate::spawn::room::{INVERTED, blocks_view, clear_view};
 use crate::weapon::backfire::explosion_losses;
 use crate::weapon::read as weapons;
@@ -18,8 +19,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
     let named_by = top.describe(&["PlayerProfile"]);
     let found = characters::find(profiles, top.text("PlayerProfile"), &named_by);
     let profile = &found.value;
-    let key = "InvinciblePlayer";
-    let invincible = top.sourced(top.flag(key) || profile.flag(key), &[key]);
+    let invincible = sessions::invincible(top, profile, "InvinciblePlayer");
     let mut weapons: Vec<Sourced<Weapon>> = Vec::new();
     for name in split_names(profile.text("WeaponProfileNames")) {
         let weapon = weapons::read(profiles, name, &found.sources, profile);

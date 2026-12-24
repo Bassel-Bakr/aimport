@@ -17,6 +17,7 @@ use crate::movement::read::{air_jump_caveat, jetpack_caveats};
 use crate::movement::{cooldowns, patterns};
 use crate::reaction::{pushes, read as reactions};
 use crate::read::{abilities, characters, player};
+use crate::session::read as sessions;
 use crate::spawn::room::free_radius;
 use crate::spawn::{groups, read as slots};
 use crate::weapon::{fuses, gunfire};
@@ -55,8 +56,7 @@ fn bot(profiles: &Profiles, name: &str, named_by: &[String], top: &Settings) -> 
     let profile = &found.value;
     let body_name = profile.text("CharacterProfile");
     let body = characters::find(profiles, body_name, &found.sources);
-    let key = "InvincibleBots";
-    let invincible = top.sourced(top.flag(key) || body.value.flag(key), &[key]);
+    let invincible = sessions::invincible(top, &body.value, "InvincibleBots");
     let mut character = characters::read(body_name, &body.value, invincible.value);
     let sprints = abilities::of_kind(profiles, &found, &body.value, &SPRINT, "abilsprint");
     let sprints = sprints::apply(&sprints, profile, &mut character);

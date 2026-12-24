@@ -3,10 +3,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::file::kinds::{CHARACTER, WEAPON};
+use crate::file::names::split_names;
+use crate::file::profiles::Profiles;
 use crate::weapon::OUT_OF_REACH;
 use contracts::model::HitDamage;
 use contracts::model::profiles::{Falloff, Knockback, Slowdown};
-use support::settings::Settings;
+use support::settings::{Settings, parse_number};
 
 /// Reads the damage of a bullet.
 pub(crate) fn damage(profile: &Settings) -> HitDamage {
@@ -65,4 +68,30 @@ pub(crate) fn slowdown(profile: &Settings) -> Option<Slowdown> {
         least,
         time,
     })
+}
+
+/// Returns the damage of the player's hits, if it is always the same: one
+/// weapon, no abilities, no explosions, no charging and no damage lost to
+/// distance.
+pub(crate) fn hit_damage(profiles: &Profiles, top: &Settings) -> Option<HitDamage> {
+    let name = top.text("PlayerProfile");
+    let character = CHARACTER.read(Some(profiles.section(&CHARACTER, name)?));
+    let weapons = split_names(character.text("WeaponProfileNames"));
+    let name = weapons.first()?;
+    let weapon = WEAPON.read(Some(profiles.section(&WEAPON, name)?));
+    let number = |key| weapon.get(key).and_then(parse_number);
+    let body = number("DamagePerShot")?;
+    let one_weapon = weapons.iter().all(|other| other.eq_ignore_ascii_case(name))
+        && split_names(character.text("AbilityProfileNames")).is_empty()
+        && split_names(weapon.text("AlsoShoot")).is_empty()
+        && split_names(weapon.text("ADSShoot")).is_empty();
+    let loses_damage = number("DamageAtMaxRange") != Some(body)
+        && number("DamageFalloffStartDistance").is_none_or(|start| start < OUT_OF_REACH);
+    let varies = weapon.flag("Explosive") || weapon.text("Category") == "Charge";
+    let head = if weapon.flag("HeadshotCapable") {
+        body * number("HeadshotMultiplier")?
+    } else {
+        body
+    };
+    (one_weapon && !loses_damage && !varies).then_some(HitDamage { body, head })
 }
