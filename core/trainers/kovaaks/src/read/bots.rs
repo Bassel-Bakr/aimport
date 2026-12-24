@@ -1,5 +1,6 @@
 //! Puts the bots of a scenario together (docs/kovaaks-sce-format.md, sections 3.4 and 4.2 to 4.6).
 
+use crate::body::read::{HEALING, heals};
 use crate::common::fuse::AT_ONCE;
 use crate::crouch::read as crouching;
 use crate::dash::{drifts, read as dashes, sprints};
@@ -8,12 +9,12 @@ use crate::file::names::weighted;
 use crate::file::profiles::Profiles;
 use crate::flight::boosts;
 use crate::map::teams::{has_enemies, is_mate};
-use crate::movement::cooldowns;
+use crate::movement::patterns::{pattern, vertical_caveat};
+use crate::movement::read::{air_jump_caveat, jetpack_caveats};
+use crate::movement::{cooldowns, patterns};
 use crate::reaction::read as reactions;
-use crate::read::profiles::{
-    HEALING, air_jump_caveat, character, heals, jetpack_caveats, pattern, vertical_caveat,
-};
-use crate::read::{abilities, player, profiles};
+use crate::read::profiles::reaction;
+use crate::read::{abilities, characters, player, profiles};
 use crate::spawn::room::free_radius;
 use crate::spawn::{groups, read as slots};
 use crate::weapon::{fuses, gunfire};
@@ -51,10 +52,10 @@ fn bot(profiles: &Profiles, name: &str, named_by: &[String], top: &Settings) -> 
     let found = profiles.find(&BOT, name, named_by);
     let profile = &found.value;
     let body_name = profile.text("CharacterProfile");
-    let body = profiles::body(profiles, body_name, &found.sources);
+    let body = characters::find(profiles, body_name, &found.sources);
     let key = "InvincibleBots";
     let invincible = top.sourced(top.flag(key) || body.value.flag(key), &[key]);
-    let mut character = character(body_name, &body.value, invincible.value);
+    let mut character = characters::read(body_name, &body.value, invincible.value);
     let sprints = abilities::of_kind(profiles, &found, &body.value, &SPRINT, "abilsprint");
     let sprints = sprints::apply(&sprints, profile, &mut character);
     let abilities = abilities::of_kind(profiles, &found, &body.value, &DASH, "abilmov");
@@ -62,7 +63,7 @@ fn bot(profiles: &Profiles, name: &str, named_by: &[String], top: &Settings) -> 
         || !character.movement.floats() && boosts::needs_keys(&abilities, profile);
     let patterns = patterns(profiles, &found, &body.value, &mut character, needs_keys);
     let run = top.number("Timelimit").unwrap_or_default();
-    let side = profiles::only_side(profiles, &patterns, &found.sources, run);
+    let side = patterns::only_side(profiles, &patterns, &found.sources, run);
     let is_mate = is_mate(top, profiles, name);
     let teams = ["PlayerTeam", "BotTeams"];
     let teams = top.sourced((), if is_mate { &teams } else { &[] });
@@ -182,7 +183,8 @@ fn patterns(
     let patterns = entries.into_iter().map(|(name, weight)| {
         let mut found = profiles.find(&DODGE, name, &bot.sources);
         reactions::forget_short_ways(&mut found);
-        let pattern = pattern(name, weight, &found.value, &character.movement);
+        let reaction = reaction(&found.value);
+        let pattern = pattern(name, weight, &found.value, &character.movement, reaction);
         (found, pattern)
     });
     let patterns: Vec<_> = patterns.collect();

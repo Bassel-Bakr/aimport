@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::Kovaaks;
-use crate::common::step::Step;
 use crate::file::kinds::CHARACTER;
 use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within};
 use contracts::model::Scenario;

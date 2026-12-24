@@ -13,19 +13,15 @@ use crate::file::sections::Sections;
 use crate::file::text::{clean, format_number};
 use crate::map::write as maps;
 use crate::map::write::Frame;
+use crate::movement::slopes::slope_loss;
 use crate::path::write as paths;
 use crate::spawn::write as slots;
 use crate::weapon::misses;
 use crate::write::profiles::{NAME_ONLY, NewBots};
-use crate::{CHALLENGE, INFINITE_TIME, STEEPEST_SLOPE};
-use contracts::model::profiles::{Movement, Player, Range};
+use crate::{CHALLENGE, INFINITE_TIME};
+use contracts::model::profiles::{Player, Range};
 use contracts::model::{Losses, Multipliers, Points, Scenario, Sourced, map};
 use contracts::report::{NO_POINTS, Report};
-use physics::obstacles::Obstacles;
-
-/// Reason for a map with a slope that is a floor in only one of the games.
-const OTHER_SLOPES: &str = "KovaaKs lets everybody walk up slopes of up to 44.8 degrees, so some of this map can be \
-                            walked up by others than before";
 
 /// Every setting with its default, in the order of the game.
 const HEADER: [(&str, &str); 90] = [
@@ -501,19 +497,4 @@ impl Writer<'_> {
         }
         new.text
     }
-}
-
-/// Returns the reason for a map with a slope that somebody only walks up before or after the conversion.
-fn slope_loss(map: &map::Map, model: &Scenario) -> Option<&'static str> {
-    let bots = model.bots.value.kinds.iter();
-    let bots = bots.filter_map(|kind| Some(&kind.profile.as_ref()?.value.character));
-    let player = model.player.iter().map(|player| &player.value.character);
-    let mut walkers = bots.chain(player).map(|character| &character.movement);
-    let obstacles = Obstacles::of(map);
-    let is_changed = |movement: &Movement| {
-        let old = movement.steepest_slope;
-        let limits = [old.min(STEEPEST_SLOPE), old.max(STEEPEST_SLOPE)];
-        movement.speed > 0.0 && !movement.floats() && obstacles.has_slope(limits)
-    };
-    walkers.any(is_changed).then_some(OTHER_SLOPES)
 }

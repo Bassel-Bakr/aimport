@@ -6,7 +6,7 @@ use crate::file::profiles::Profiles;
 use crate::flight::read as flights;
 use crate::flight::read::{Journey, Means};
 use crate::read::abilities::GUN_ABILITIES;
-use crate::read::{abilities, profiles};
+use crate::read::{abilities, characters};
 use crate::weapon::gunfire;
 use contracts::model::profiles::Bot;
 use contracts::model::{Scenario, Sourced};
@@ -40,7 +40,7 @@ fn flight(
     distances: [f64; 2],
 ) -> Option<Sourced<Journey>> {
     let found = profiles.find(&BOT, name, &[]);
-    let body = profiles::body(
+    let body = characters::find(
         profiles,
         found.value.text("CharacterProfile"),
         &found.sources,

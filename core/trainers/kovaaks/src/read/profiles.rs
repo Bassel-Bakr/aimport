@@ -5,34 +5,24 @@
 #[cfg(test)]
 mod tests;
 
+use crate::OUT_OF_REACH;
 use crate::common::ability::{ROUNDING, SHORTEST_TRY, tries_after};
-use crate::common::rise::Rise;
-use crate::common::turns::turns;
 use crate::file::format::Section;
-use crate::file::kinds::{CHARACTER, DODGE, MELEE, WEAPON};
+use crate::file::kinds::{MELEE, WEAPON};
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
 use crate::file::text::parse_vector;
-use crate::movement::rules;
 use crate::weapon::{aiming, backfire};
-use crate::{HEALTH_STEP, OUT_OF_REACH, STEEPEST_SLOPE};
 use contracts::model::profiles::{
-    AirJumps, Bot, Change, Character, Directions, FARTHEST, Falloff, First, Flight, Half, Head,
-    Heading, Held, Hitbox, Jetpack, Jumps, Knockback, Magazine, Movement, Pattern, Projectile,
-    Push, Range, Reaction, Recoil, Shape, Slowdown, Spread, Start, Swing, WallTurn, Weapon,
+    Change, Falloff, Knockback, Magazine, Projectile, Push, Range, Reaction, Recoil, Slowdown,
+    Spread, Weapon,
 };
 use contracts::model::{HitDamage, Sourced};
 use support::settings::{Settings, parse_number, parse_signed};
 
-/// Delay in seconds that nobody notices.
-const FRAME: f64 = 0.02;
-
 /// Time in seconds of one frame in the game. Players decide about it, and many who train to aim have
 /// a screen for 240 frames in a second.
 const PLAYED_FRAME: f64 = 1.0 / 240.0;
-
-/// Seconds of fuel that last for a whole run.
-const ENDLESS: f64 = 100.0;
 
 /// Distance in cm that a projectile must be able to fly, so that it can hit anybody.
 const NEAREST: f64 = 100.0;
@@ -46,138 +36,8 @@ const NO_SIGHTS: &str = "it also shoots without aiming down the sights";
 /// Reason for two weapons that become one.
 const TOGETHER: &str = "it and the weapon that shoots with it are one, so a shot counts as one hit";
 
-/// Reason for a character that hits or kills others to get health back.
-pub(crate) const HEALING: &str = "its hits and kills give it no health back";
-
 /// Distance in centimetres that a shot without a flight must reach to hit anybody.
 const NO_REACH: f64 = 1.0;
-
-/// Reads what the player and the bots have in common.
-pub(crate) fn character(name: &str, profile: &Settings, invincible: bool) -> Character {
-    Character {
-        name: name.to_owned(),
-        hitbox: hitbox(profile),
-        eye_height: parse_vector(profile.text("CameraOffset")).z + Rise::read(profile).camera(),
-        health: profile.number("MaxHealth").unwrap_or_default(),
-        regeneration: profile.signed("HealthRegenPerSec"),
-        hit_pause: hit_pause(profile),
-        invincible,
-        knockback: profile.number("DamageKnockbackFactor").unwrap_or_default(),
-        movement: movement(profile),
-    }
-}
-
-/// Tells whether a character gets health back for its hits or kills.
-pub(crate) fn heals(profile: &Settings) -> bool {
-    let mut keys = ["HealthRegainedonkill", "LifeStealPercent"].into_iter();
-    keys.any(|key| !profile.is_default(key))
-}
-
-/// Reads how much of its gain of health a character loses by a hit. Without a delay, hits do not
-/// touch the gain. With one, the steps start again after it, so half a step is lost on top.
-fn hit_pause(profile: &Settings) -> f64 {
-    let delay = profile.number("HealthRegenDelay").unwrap_or_default();
-    if delay > 0.0 {
-        delay + HEALTH_STEP / 2.0
-    } else {
-        0.0
-    }
-}
-
-/// Reads the main hitbox. A ball ignores its height.
-fn hitbox(profile: &Settings) -> Hitbox {
-    let number = |key| profile.number(key).unwrap_or_default();
-    let radius = number("MainBBRadius");
-    let shape = match profile.text("MainBBType") {
-        "Spheroid" => Shape::Sphere,
-        "Cuboid" => Shape::Box,
-        _ => Shape::Cylinder,
-    };
-    let given_height = number("MainBBHeight");
-    let height = if shape == Shape::Sphere {
-        radius * 2.0
-    } else {
-        given_height
-    };
-    let head_radius = number("MainBBHeadRadius");
-    let gap = profile.signed("MainBBHeadOffset") + (given_height - height) / 2.0;
-    Hitbox {
-        shape,
-        radius,
-        height,
-        head: profile.flag("MainBBHasHead").then_some(Head {
-            radius: head_radius,
-            offset: gap + head_radius,
-        }),
-        only_headshots: profile.flag("HeadshotOnly"),
-    }
-}
-
-/// Reads how a character moves. One that cannot jump off the ground has no jumps in the air
-/// either, and a flying one has all of its acceleration whatever its control in the air is
-/// (docs/porting-followup.md, C-002).
-pub(crate) fn movement(profile: &Settings) -> Movement {
-    let flies = profile.flag("IsFlyer");
-    let number = |key| profile.number(key).unwrap_or_default();
-    let old_jump = profile.number("JumpVelocity");
-    let jump_speed = old_jump.unwrap_or_else(|| number("JumpVelocityMax"));
-    let air_jumps = AirJumps {
-        count: number("AirJumpCount") as u32,
-        speed: number("AirJumpVelocity"),
-    };
-    let movement = Movement {
-        speed: number("MaxSpeed"),
-        directions: directions(profile),
-        crouch_speed: number("MaxCrouchSpeed"),
-        acceleration: number("Acceleration"),
-        friction: number("Friction"),
-        braking_friction: number("BrakingFrictionFactor"),
-        braking_deceleration: number("BrakingDeceleration"),
-        air_control: if flies { 1.0 } else { number("AirControl") },
-        air_friction: number("AerialFriction"),
-        keeps_direction: false,
-        gravity: number("Gravity"),
-        jump_speed,
-        air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed > 0.0),
-        keeps_jumping: profile.flag("CanPogoJump"),
-        fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
-        step_height: number("StepUpHeight"),
-        steepest_slope: STEEPEST_SLOPE,
-        bounces: profile.flag("BounceOffWalls"),
-        flight: flies.then(|| Flight {
-            up_speed: number("FlightVelocityUp"),
-            down_speed: number("FlightVelocityDown"),
-            up_acceleration: number("FlightAccelUp"),
-            down_acceleration: number("FlightAccelDown"),
-        }),
-        jetpack: profile.flag("HasJetpack").then(|| Jetpack {
-            acceleration: number("JetpackThrust"),
-            speed: number("JetpackMaxZVelocity"),
-            air_control: number("JetpackAirControlWithThrust"),
-            delay: number("JetpackActivationDelay"),
-        }),
-    };
-    rules::apply(profile, movement)
-}
-
-/// Reads how the direction changes the speed and the way of a character. Ahead,
-/// nothing does, and on a way back and sideways a third of what is lost on the way
-/// back comes again (docs/porting-followup.md, C-008).
-fn directions(profile: &Settings) -> Directions {
-    let factor = |key| profile.number(key).unwrap_or(1.0);
-    let back = factor("BackSpeedMult");
-    let part = match factor("ForwardSpeedBias") {
-        bias if bias > 0.0 => bias,
-        _ => 1.0,
-    };
-    Directions {
-        sideways: factor("StrafeSpeedMult"),
-        back,
-        back_sideways: back + (1.0 - back) / 3.0,
-        ahead_part: part,
-        back_part: part,
-    }
-}
 
 /// Tells whether a weapon hits nobody: what it shoots does not fly, does not explode, and does not
 /// reach far enough.
@@ -214,78 +74,9 @@ fn push_interval(ability: &Settings, bot: &Settings) -> f64 {
     step * tries_after(blocked, step).max(charge)
 }
 
-/// Reads a movement pattern for a bot that moves in some way. It jumps and uses
-/// a jetpack with the same input, and flies up and down with the inputs for
-/// jumping and crouching.
-pub(crate) fn pattern(name: &str, weight: f64, profile: &Settings, movement: &Movement) -> Pattern {
-    let swing = |toggle, keys: [&str; 2], factors: [&str; 2]| {
-        let time = profile.range(keys[0], keys[1]);
-        let factor = |key| profile.number(key).unwrap_or(1.0);
-        profile.flag(toggle).then(|| Swing {
-            there: time.times(factor(factors[0])),
-            back: time.times(factor(factors[1])),
-            pause: Range::default(),
-        })
-    };
-    let sideways = swing(
-        "ToggleLeftRight",
-        ["MinLRTimeChange", "MaxLRTimeChange"],
-        ["LeftStrafeTimeMult", "RightStrafeTimeMult"],
-    );
-    let [min, max] = ["MinTargetDistance", "MaxTargetDistance"].map(|key| profile.signed(key));
-    let distance = Range::new(min, max.max(min));
-    let keeps_distance = distance.min > 0.0 || distance.max < FARTHEST;
-    let can_jump = movement.jetpack.is_some() || movement.jump_speed > 0.0;
-    Pattern {
-        name: name.to_owned(),
-        weight,
-        time: own_time(profile),
-        sideways: sideways.map(|swing| Swing {
-            pause: profile.range("StrafeSwapMinPause", "StrafeSwapMaxPause"),
-            ..swing
-        }),
-        forward: swing(
-            "ToggleForwardBack",
-            ["MinFBTimeChange", "MaxFBTimeChange"],
-            ["ForwardTimeMult", "BackTimeMult"],
-        ),
-        upward: movement.flight.and_then(|_| upward(profile)),
-        slope: None,
-        first: first(profile),
-        jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
-        crouching: None,
-        distance: keeps_distance.then_some(distance),
-        turns: returns(profile, profile.flag("ToggleLeftRight")),
-        walls: at_walls(profile),
-        reaction: reaction(profile).filter(|_| movement.speed > 0.0),
-    }
-}
-
-/// Returns how long a bot takes a pattern that has its own time for that. Only its longest time
-/// decides whether it does (docs/porting-followup.md, C-013).
-fn own_time(profile: &Settings) -> Option<Range> {
-    let [min, max] = ["MinProfileChangeTime", "MaxProfileChangeTime"];
-    let counts = profile.number(max).is_some_and(|max| max > 0.0);
-    counts.then(|| profile.range(min, max))
-}
-
-/// Returns when a bot turns around because of a wall. It reacts either to each touch, or to its own low
-/// speed.
-fn at_walls(profile: &Settings) -> Option<WallTurn> {
-    let is_touch = profile.flag("CounterStrafeOnCollision");
-    let speed = profile.number("BlockedMovementPercent");
-    let speed = speed.filter(|speed| !is_touch && *speed > 0.0);
-    (is_touch || speed.is_some()).then(|| WallTurn {
-        delay: profile.range("BlockedMovementReactionMin", "BlockedMovementReactionMax"),
-        speed,
-        gap: 0.0,
-        ahead: false,
-    })
-}
-
 /// Reads how a bot reacts to hits, if it does that more than once and it can show
 /// (docs/porting-followup.md, C-014).
-fn reaction(profile: &Settings) -> Option<Reaction> {
+pub(crate) fn reaction(profile: &Settings) -> Option<Reaction> {
     let number = |key| profile.number(key).unwrap_or_default();
     let reaction = Reaction {
         change: change_by_hits(profile)?,
@@ -313,106 +104,6 @@ fn change_by_hits(profile: &Settings) -> Option<Change> {
         (false, true) => profile.flag("ToggleForwardBack").then_some(Change::Forward),
         (false, false) => None,
     }
-}
-
-/// Returns the first directions of a bot, which a missing setting means too.
-fn first(profile: &Settings) -> First {
-    let start = |toggle, key, there, back, usual| {
-        let half = match profile.text(key) {
-            "Random" => return None,
-            text if text == there => Half::There,
-            text if text == back => Half::Back,
-            _ => usual,
-        };
-        let returns = returns(profile, toggle == "ToggleLeftRight");
-        profile.flag(toggle).then_some(Start { half, returns })
-    };
-    let sideways = "InitialRightMovementState";
-    let forward = "InitialForwardMovementState";
-    First {
-        sideways: start("ToggleLeftRight", sideways, "Left", "Right", Half::Back),
-        forward: start("ToggleForwardBack", forward, "Forward", "Back", Half::There),
-        upward: None,
-    }
-}
-
-/// Tells whether a bot takes its first direction to the sides, or ahead and back, again in each life
-/// and with each change of its profile.
-fn returns(profile: &Settings, sideways: bool) -> bool {
-    profile.text(if sideways {
-        "InitialLeftRightStrafeResetBehavior"
-    } else {
-        "InitialForwardBackStrafeResetBehavior"
-    }) == "EverySpawn"
-}
-
-/// Reads how a bot that does not fly uses its jump key, if it does. If it takes turns with the
-/// key for crouching, its chances do not matter (docs/porting-followup.md).
-fn jumps(profile: &Settings) -> Option<Jumps> {
-    if let Some(Swing { there, pause, .. }) = turns(profile) {
-        return Some(Jumps {
-            interval: there,
-            held: Held::InTurns { pause },
-        });
-    }
-    let chance = profile.number("JumpFrequency")?.min(1.0);
-    (chance > 0.0).then(|| Jumps {
-        interval: profile.range("MinJumpTime", "MaxJumpTime"),
-        held: Held::ByChance(chance),
-    })
-}
-
-/// Says what is lost of how a bot flies up and down, if it flies.
-pub(crate) fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'static str> {
-    let is_used = |key| profile.signed(key) > 0.0;
-    let in_turns = profile.flag("AlterateJumpCrouchInput");
-    match (is_used("JumpFrequency"), is_used("CrouchInAirFrequency")) {
-        _ if in_turns || !body.flag("IsFlyer") => None,
-        (true, true) => Some("it flies up and down in turn instead of by chance"),
-        (false, false) => None,
-        _ => Some("a bot that only flies up or only down stays at its height"),
-    }
-}
-
-/// Says what is lost if the jumps in the air also turn the movement of a bot.
-pub(crate) fn air_jump_caveat(bot: &Bot, body: &Settings) -> Option<&'static str> {
-    let mut patterns = bot.patterns.iter();
-    let has_jumps = bot.character.movement.air_jumps.is_some()
-        && patterns.any(|pattern| pattern.value.jumps.is_some());
-    let turns = has_jumps && bot.moves_level() && body.signed("AirJumpExtraControl") != 0.0;
-    turns.then_some("its jumps in the air do not turn it to its new direction at once")
-}
-
-/// Says what is lost of the jetpack of a bot, if it uses one.
-pub(crate) fn jetpack_caveats(
-    bot: &Bot,
-    body: &Settings,
-) -> impl Iterator<Item = &'static str> + use<> {
-    let mut patterns = bot.patterns.iter();
-    let is_used = bot.character.movement.jetpack.is_some()
-        && patterns.any(|pattern| pattern.value.jumps.is_some());
-    let number = |key| body.number(key).unwrap_or_default();
-    let starts_late = number("JetpackActivationDelay") > FRAME;
-    let ends = number("JetpackFullFuelTime") < ENDLESS;
-    [
-        (starts_late, "its jetpack starts without a delay"),
-        (ends, "the fuel of its jetpack never ends"),
-    ]
-    .into_iter()
-    .filter(move |(is_lost, _)| is_used && *is_lost)
-    .map(|(_, caveat)| caveat)
-}
-
-/// Reads how a flying bot moves up and down, if it does both.
-fn upward(profile: &Settings) -> Option<Swing> {
-    let inputs = ["JumpFrequency", "CrouchInAirFrequency"];
-    let does_both = inputs.iter().all(|key| profile.signed(key) > 0.0);
-    let by_chance = does_both.then(|| Swing {
-        there: profile.range("MinJumpTime", "MaxJumpTime"),
-        back: profile.range("MinCrouchTime", "MaxCrouchTime"),
-        pause: Range::default(),
-    });
-    turns(profile).or(by_chance)
 }
 
 /// Reads the recoil of a weapon with this time between its shots. A new shot drops what is left of
@@ -636,23 +327,6 @@ impl Growth {
     }
 }
 
-/// Reads the profile of a character.
-pub(crate) fn body<'a>(
-    profiles: &Profiles<'a>,
-    name: &str,
-    named_by: &[String],
-) -> Sourced<Settings<'a>> {
-    let mut found = profiles.find(&CHARACTER, name, named_by);
-    rules::forget_unused(&mut found);
-    let jump = found.value.range("JumpVelocityMin", "JumpVelocityMax");
-    let varies = found.value.is_default("JumpVelocity") && jump.min < jump.max;
-    if varies {
-        found.caveat("the height of its jumps varies, so the highest is used")
-    } else {
-        found
-    }
-}
-
 /// Tells whether the shots of a weapon hurt or push somebody. One that the file does not have may
 /// do so.
 fn harms(profiles: &Profiles, name: &str) -> bool {
@@ -797,27 +471,4 @@ pub(crate) fn pushes(profiles: &Profiles, bot: &Settings, body: &Settings) -> Ve
     melee
         .filter_map(|ability| push(&ability, bot, body))
         .collect()
-}
-
-/// Returns the side to which a bot moves for a whole run, if its only movement pattern always
-/// starts with the same one and keeps it for that long.
-pub(crate) fn only_side(
-    profiles: &Profiles,
-    patterns: &[Sourced<Pattern>],
-    named_by: &[String],
-    run: f64,
-) -> Option<Heading> {
-    let [pattern] = patterns else {
-        return None;
-    };
-    let pattern = &pattern.value;
-    let turns = pattern.forward.is_some() || pattern.distance.is_some();
-    let swing = pattern.sideways.filter(|_| !turns)?;
-    let profile = profiles.find(&DODGE, &pattern.name, named_by).value;
-    let (side, time) = match profile.text("InitialRightMovementState") {
-        "Random" => return None,
-        "Left" => (Heading::Left, swing.there),
-        _ => (Heading::Right, swing.back),
-    };
-    (time.min >= run).then_some(side)
 }

@@ -1,5 +1,8 @@
 //! Reads how a bot takes turns with its keys for jumping and crouching.
 
+#[cfg(test)]
+mod tests;
+
 use contracts::model::profiles::Swing;
 use support::settings::Settings;
 

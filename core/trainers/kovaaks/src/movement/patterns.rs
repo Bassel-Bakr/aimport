@@ -1,0 +1,183 @@
+//! Reads the movement patterns of bots from their dodge profiles.
+
+#[cfg(test)]
+mod tests;
+
+use crate::common::turns::turns;
+use crate::file::kinds::DODGE;
+use crate::file::profiles::Profiles;
+use contracts::model::Sourced;
+use contracts::model::profiles::{
+    FARTHEST, First, Half, Heading, Held, Jumps, Movement, Pattern, Range, Reaction, Start, Swing,
+    WallTurn,
+};
+use support::settings::Settings;
+
+/// Reads a movement pattern for a bot that moves in some way. It jumps and uses
+/// a jetpack with the same input, and flies up and down with the inputs for
+/// jumping and crouching. Its reaction to hits only counts if it moves.
+pub(crate) fn pattern(
+    name: &str,
+    weight: f64,
+    profile: &Settings,
+    movement: &Movement,
+    reaction: Option<Reaction>,
+) -> Pattern {
+    let swing = |toggle, keys: [&str; 2], factors: [&str; 2]| {
+        let time = profile.range(keys[0], keys[1]);
+        let factor = |key| profile.number(key).unwrap_or(1.0);
+        profile.flag(toggle).then(|| Swing {
+            there: time.times(factor(factors[0])),
+            back: time.times(factor(factors[1])),
+            pause: Range::default(),
+        })
+    };
+    let sideways = swing(
+        "ToggleLeftRight",
+        ["MinLRTimeChange", "MaxLRTimeChange"],
+        ["LeftStrafeTimeMult", "RightStrafeTimeMult"],
+    );
+    let [min, max] = ["MinTargetDistance", "MaxTargetDistance"].map(|key| profile.signed(key));
+    let distance = Range::new(min, max.max(min));
+    let keeps_distance = distance.min > 0.0 || distance.max < FARTHEST;
+    let can_jump = movement.jetpack.is_some() || movement.jump_speed > 0.0;
+    Pattern {
+        name: name.to_owned(),
+        weight,
+        time: own_time(profile),
+        sideways: sideways.map(|swing| Swing {
+            pause: profile.range("StrafeSwapMinPause", "StrafeSwapMaxPause"),
+            ..swing
+        }),
+        forward: swing(
+            "ToggleForwardBack",
+            ["MinFBTimeChange", "MaxFBTimeChange"],
+            ["ForwardTimeMult", "BackTimeMult"],
+        ),
+        upward: movement.flight.and_then(|_| upward(profile)),
+        slope: None,
+        first: first(profile),
+        jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
+        crouching: None,
+        distance: keeps_distance.then_some(distance),
+        turns: returns(profile, profile.flag("ToggleLeftRight")),
+        walls: at_walls(profile),
+        reaction: reaction.filter(|_| movement.speed > 0.0),
+    }
+}
+
+/// Returns how long a bot takes a pattern that has its own time for that. Only its longest time
+/// decides whether it does (docs/porting-followup.md, C-013).
+fn own_time(profile: &Settings) -> Option<Range> {
+    let [min, max] = ["MinProfileChangeTime", "MaxProfileChangeTime"];
+    let counts = profile.number(max).is_some_and(|max| max > 0.0);
+    counts.then(|| profile.range(min, max))
+}
+
+/// Returns when a bot turns around because of a wall. It reacts either to each touch, or to its own low
+/// speed.
+fn at_walls(profile: &Settings) -> Option<WallTurn> {
+    let is_touch = profile.flag("CounterStrafeOnCollision");
+    let speed = profile.number("BlockedMovementPercent");
+    let speed = speed.filter(|speed| !is_touch && *speed > 0.0);
+    (is_touch || speed.is_some()).then(|| WallTurn {
+        delay: profile.range("BlockedMovementReactionMin", "BlockedMovementReactionMax"),
+        speed,
+        gap: 0.0,
+        ahead: false,
+    })
+}
+
+/// Returns the first directions of a bot, which a missing setting means too.
+fn first(profile: &Settings) -> First {
+    let start = |toggle, key, there, back, usual| {
+        let half = match profile.text(key) {
+            "Random" => return None,
+            text if text == there => Half::There,
+            text if text == back => Half::Back,
+            _ => usual,
+        };
+        let returns = returns(profile, toggle == "ToggleLeftRight");
+        profile.flag(toggle).then_some(Start { half, returns })
+    };
+    let sideways = "InitialRightMovementState";
+    let forward = "InitialForwardMovementState";
+    First {
+        sideways: start("ToggleLeftRight", sideways, "Left", "Right", Half::Back),
+        forward: start("ToggleForwardBack", forward, "Forward", "Back", Half::There),
+        upward: None,
+    }
+}
+
+/// Tells whether a bot takes its first direction to the sides, or ahead and back, again in each life
+/// and with each change of its profile.
+fn returns(profile: &Settings, sideways: bool) -> bool {
+    profile.text(if sideways {
+        "InitialLeftRightStrafeResetBehavior"
+    } else {
+        "InitialForwardBackStrafeResetBehavior"
+    }) == "EverySpawn"
+}
+
+/// Reads how a bot that does not fly uses its jump key, if it does. If it takes turns with the
+/// key for crouching, its chances do not matter (docs/porting-followup.md).
+fn jumps(profile: &Settings) -> Option<Jumps> {
+    if let Some(Swing { there, pause, .. }) = turns(profile) {
+        return Some(Jumps {
+            interval: there,
+            held: Held::InTurns { pause },
+        });
+    }
+    let chance = profile.number("JumpFrequency")?.min(1.0);
+    (chance > 0.0).then(|| Jumps {
+        interval: profile.range("MinJumpTime", "MaxJumpTime"),
+        held: Held::ByChance(chance),
+    })
+}
+
+/// Reads how a flying bot moves up and down, if it does both.
+fn upward(profile: &Settings) -> Option<Swing> {
+    let inputs = ["JumpFrequency", "CrouchInAirFrequency"];
+    let does_both = inputs.iter().all(|key| profile.signed(key) > 0.0);
+    let by_chance = does_both.then(|| Swing {
+        there: profile.range("MinJumpTime", "MaxJumpTime"),
+        back: profile.range("MinCrouchTime", "MaxCrouchTime"),
+        pause: Range::default(),
+    });
+    turns(profile).or(by_chance)
+}
+
+/// Says what is lost of how a bot flies up and down, if it flies.
+pub(crate) fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'static str> {
+    let is_used = |key| profile.signed(key) > 0.0;
+    let in_turns = profile.flag("AlterateJumpCrouchInput");
+    match (is_used("JumpFrequency"), is_used("CrouchInAirFrequency")) {
+        _ if in_turns || !body.flag("IsFlyer") => None,
+        (true, true) => Some("it flies up and down in turn instead of by chance"),
+        (false, false) => None,
+        _ => Some("a bot that only flies up or only down stays at its height"),
+    }
+}
+
+/// Returns the side to which a bot moves for a whole run, if its only movement pattern always
+/// starts with the same one and keeps it for that long.
+pub(crate) fn only_side(
+    profiles: &Profiles,
+    patterns: &[Sourced<Pattern>],
+    named_by: &[String],
+    run: f64,
+) -> Option<Heading> {
+    let [pattern] = patterns else {
+        return None;
+    };
+    let pattern = &pattern.value;
+    let turns = pattern.forward.is_some() || pattern.distance.is_some();
+    let swing = pattern.sideways.filter(|_| !turns)?;
+    let profile = profiles.find(&DODGE, &pattern.name, named_by).value;
+    let (side, time) = match profile.text("InitialRightMovementState") {
+        "Random" => return None,
+        "Left" => (Heading::Left, swing.there),
+        _ => (Heading::Right, swing.back),
+    };
+    (time.min >= run).then_some(side)
+}

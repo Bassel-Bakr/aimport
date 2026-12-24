@@ -1,7 +1,7 @@
 //! Writes the bodies of the player and the bots as character profiles
 //! (docs/kovaaks-sce-format.md, section 4.4).
 
-use crate::HEALTH_STEP;
+use crate::body::HEALTH_STEP;
 use crate::common::rise::Rise;
 use crate::file::sections::Pair;
 use crate::file::text::{format_number, format_vector};

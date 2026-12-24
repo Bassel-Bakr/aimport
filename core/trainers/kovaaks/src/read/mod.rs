@@ -7,6 +7,7 @@
 
 pub(crate) mod abilities;
 pub(crate) mod bots;
+pub(crate) mod characters;
 pub(crate) mod flights;
 pub(crate) mod leftovers;
 pub(crate) mod player;

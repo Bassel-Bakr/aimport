@@ -1,11 +1,12 @@
 //! Puts the player of a scenario together (docs/kovaaks-sce-format.md, sections 4.2 to 4.6).
 
+use crate::body::read::{HEALING, heals};
 use crate::common::slots;
 use crate::file::kinds::{BOT, WEAPON};
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
-use crate::read::profiles::{HEALING, character, explosion_losses, heals};
-use crate::read::{bots, profiles};
+use crate::read::profiles::explosion_losses;
+use crate::read::{bots, characters, profiles};
 use crate::spawn::room::{INVERTED, blocks_view, clear_view};
 use contracts::model::Sourced;
 use contracts::model::profiles::{Player, Weapon};
@@ -14,7 +15,7 @@ use support::settings::Settings;
 /// Reads the player.
 pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
     let named_by = top.describe(&["PlayerProfile"]);
-    let found = profiles::body(profiles, top.text("PlayerProfile"), &named_by);
+    let found = characters::find(profiles, top.text("PlayerProfile"), &named_by);
     let profile = &found.value;
     let key = "InvinciblePlayer";
     let invincible = top.sourced(top.flag(key) || profile.flag(key), &[key]);
@@ -28,7 +29,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
         }
     }
     let player = Player {
-        character: character(top.text("PlayerProfile"), profile, invincible.value),
+        character: characters::read(top.text("PlayerProfile"), profile, invincible.value),
         weapons,
         clear_view: clear_view(profile),
     };
