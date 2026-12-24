@@ -1,7 +1,7 @@
 # Which of the eight spreads counts at a speed, and how two of them blend
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141097c80 = 3.9.10 141238160; 3.9.16 141097340 = 3.9.10 141237820
-# compare with: core/src/games/kovaaks/profiles.rs Profiles::weapon (takes SpreadSSH and SpreadMSH only)
+# compare with: core/trainers/kovaaks/src/weapon/read/tests.rs
 # from	setting (C/S crouched or not, A/H aimed or hip)	standing spread	moving spread	SpreadStationaryVelocity	MaxSpeed	speed	spread that counts: growth for each shot, recovery in degrees a second, smallest, largest
 installed	CA	0.0,0.0,0.0,0.0	1.0,1.0,-1.0,5.0	0	0	0	0,0,0,0
 installed	CA	0.0,0.0,0.0,0.0	1.0,1.0,-1.0,5.0	0	0	1	1,1,-1,5

@@ -1,7 +1,7 @@
 # The speed that a hit adds to a bot; the shot starts at 0,0,0
 # recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
 # functions: ApplyKnockback (own function, from 0)
-# compare with: core/src/games/aimbeast/bots/knockback.rs SPEED, docs/porting-followup.md C-005
+# compare with: core/trainers/aimbeast/src/weapon/tests.rs, docs/porting-followup.md C-005
 # GroundKnockback	AirKnockback	HeightFromGround of the bot	place of the hit	added speed	replaces the level speed	replaces the speed up
 3	7	0	800,0,0	300,0,0	no	no
 3	7	0	300,400,0	180,240,0	no	no

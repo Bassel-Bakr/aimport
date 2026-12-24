@@ -1,7 +1,7 @@
 # What a bot does that keeps a distance, with its own times of 0.6 s ahead and 0.8 s back, while the distance changes evenly between some times; it looks at the distance every 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: EnvironmentCheck (from 67367); UpdateNextMovementFB (from 69971)
-# compare with: core/src/games/aimbeast/movement/distances.rs
+# compare with: core/trainers/aimbeast/src/distance/search/tests.rs
 # DistanceFromPlayerMin	DistanceFromPlayerMax	time of each pause	distances (second:cm)	changes of its way ahead or back (second:direction)
 500	1000	-	0:750 6:760	0.00:Back 0.01:Forward 0.61:Back 1.41:Forward 2.01:Back 2.81:Forward 3.41:Back 4.21:Forward 4.81:Back 5.61:Forward
 500	1000	0.3	0:750 6:760	0.00:Back 0.01:None 0.31:Forward 0.91:None 1.21:Back 2.01:None 2.31:Forward 2.91:None 3.21:Back 4.01:None 4.31:Forward 4.91:None 5.21:Back

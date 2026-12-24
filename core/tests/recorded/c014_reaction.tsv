@@ -1,7 +1,7 @@
 # What a reaction does
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141027920 = 3.9.10 1411c81a0
-# compare with: core/src/games/kovaaks/profiles.rs change_by_hits
+# compare with: core/trainers/kovaaks/src/reaction/read/tests.rs
 # DamageReactionChangesDirection	DamageReactionChangesFB	DamageReactionTriggersProfileChange	TargetStrafeOverride (number: 0 Ignore, 1 and 2 follow the player, 3 other)	what happens
 false	false	false	0	nothing
 false	false	false	1	nothing

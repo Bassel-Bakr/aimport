@@ -1,7 +1,7 @@
 # Health after hits at some times, with health that comes back; the health is loaded at 0 s, steps of 0.02 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: ReceiveAnyDamage (own function, from 0); HealthRegen (from 62466)
-# compare with: core/src/games/aimbeast/bots.rs health_records, bots/read.rs regeneration and docs/porting-followup.md
+# compare with: core/trainers/aimbeast/src/body/tests.rs
 # Health	damage of a hit	Invincible?	HealthRegenAmount,HealthRegenInterval	times of the hits	changes of the health (second:health)	hits that were taken	hits that set off ON HIT	is gone	kills counted	reloads for the kill
 1	1	no	-	1.02	1.02:0 (hit)	1	0	yes	1	1
 1	1	no	-	1.02,1.12,1.22,1.32	1.02:0 (hit)	1	0	yes	1	1

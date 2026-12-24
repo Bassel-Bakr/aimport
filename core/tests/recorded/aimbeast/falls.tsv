@@ -1,7 +1,7 @@
 # The speed after the game has checked the limit for falls once
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: Check & Limit Terminal Velocity (own function, from 0)
-# compare with: core/src/games/aimbeast/bots.rs physics_records, docs/porting-followup.md C-006
+# compare with: core/trainers/aimbeast/src/body/tests.rs, docs/porting-followup.md C-006
 # LimitTerminalVelocity?	TerminalVelocity	TerminalVelocityDrag	time of the frame	speed up before	speed after (it was 300,-20 to the sides)
 no	500	0	0.01666667	700	300,-20,700
 no	500	0	0.01666667	0	300,-20,0

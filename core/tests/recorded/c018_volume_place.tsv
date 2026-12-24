@@ -1,7 +1,7 @@
 # Where a spawn volume puts the middle of the capsule, and how the view is turned; dice go from 0 to 32767; nothing stands in the volume. The mesh of the volume is an input: its size is not in the program (100 is AimPort's value)
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141064600 = 3.9.10 141204b10; 3.9.16 141068ac0 = 3.9.10 141209170; 3.9.16 14111be00 = 3.9.10 1412c10f0
-# compare with: core/src/games/kovaaks/map.rs Layout::areas; core/src/games/kovaaks/map/json.rs VOLUME
+# compare with: core/trainers/kovaaks/src/map/read/tests.rs
 # pitch,yaw,roll of the volume	scale of the volume	middle of its mesh	half size of its mesh	place of the volume	dice in the volume for x,y,z	SpawnOffsetMin	SpawnOffsetMax	dice of the offset for x,y,z	MainBBHeight	place of the body	pitch,yaw,roll of the view
 0,0,0	1,1,1	0,0,0	100,100,100	500,-700,100	0,0,0	0,0,0	0,0,0	32767,0,16384	230	400,-800,230	0,0,0
 0,0,0	1,1,1	0,0,0	100,100,100	500,-700,100	32767,32767,32767	0,0,0	0,0,0	4096,28672,32767	230	600,-600,430	0,0,0

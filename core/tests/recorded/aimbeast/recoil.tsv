@@ -1,7 +1,7 @@
 # The turn of the view by one shot at 0 s, in degrees with the game's setting of 2.5 for each axis
 # recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
 # functions: Fire (from 33382); AddRecoil (from 76382); ResetRecoil (from 76552); UpdatePlayerYawAndPitch (own function, from 0); GetRecoilYawAndPitchStrenght (own function, from 0)
-# compare with: core/src/games/aimbeast/characters.rs aim_records, docs/porting-followup.md C-005
+# compare with: core/trainers/aimbeast/src/weapon/tests.rs, docs/porting-followup.md C-005
 # vertical strength from,to	horizontal strength from,to	answer of the dice (0 is the low end, 1 the high one)	aims (factor 0.5)	crouches (0.75, both 0.25)	RecoilSpeed	ResetRecoil?	RecoilResetDelay	RecoilResetSpeed	highest turn up	widest turn to the right	turn up after 2 s	turn to the right after 2 s
 0.5,1.5	-1,0.5	0	no	no	1	no	0.1	1	0.5	-1	0.5	-1
 0.5,1.5	-1,0.5	0	no	no	1	yes	0.1	1	0.5	-1	0	0

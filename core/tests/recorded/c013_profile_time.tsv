@@ -1,7 +1,7 @@
 # How long a movement profile lasts; BotMin and BotMax are DodgeProfileMinChangeTime and DodgeProfileMaxChangeTime
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 14102b720 = 3.9.10 1411cbfa0
-# compare with: core/src/games/kovaaks/profiles.rs own_time
+# compare with: core/trainers/kovaaks/src/movement/patterns/tests.rs
 # MinProfileChangeTime	MaxProfileChangeTime	BotMin	BotMax	dice	seconds
 0.0	0.0	1.0	5.0	0	1
 0.0	0.0	1.0	5.0	12345	2.507

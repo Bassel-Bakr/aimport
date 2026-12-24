@@ -1,7 +1,7 @@
 # What one event does; the bot has the speed 1000 and 100 health, a hit takes 10
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: InitEvents (from 88219); Event1OnHit (from 95732); Event1OnJump (from 95742); Event1Timer (from 95747)
-# compare with: core/src/games/aimbeast/movement/events.rs, movement/reactions.rs, movement/waiting.rs, docs/porting-followup.md C-014 and C-016
+# compare with: core/trainers/aimbeast/src/common/events/tests.rs, docs/porting-followup.md C-014, C-016
 # EventTrigger_1	EventTriggered_1	EventPowerMin_1 and Max	is on the ground	ForceMaxAirAcceleration?	draws of the chance in 1.2 s	pushes up	MaxWalkSpeed at once	health at once	MaxWalkSpeed 0.6 s later	health 0.6 s later	walks another way left or right	walks another way ahead or back	is gone
 ON SPAWN	JUMP	700	yes	no	1	700	1000	100	1000	100	no	no	no
 ON SPAWN	JUMP	700	no	no	1	-	1000	100	1000	100	no	no	no

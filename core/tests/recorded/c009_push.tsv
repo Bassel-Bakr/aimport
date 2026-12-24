@@ -1,7 +1,7 @@
 # Change of the velocity by a hit; the body is at a distance from the source
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141063480 = 3.9.10 141203a50
-# compare with: core/src/games/kovaaks/profiles.rs character (knockback) and knockback
+# compare with: core/trainers/kovaaks/src/weapon/hits/tests.rs
 # DamageKnockbackFactor of the target	KnockbackFactor of the weapon	damage	from the source to the body	change of the velocity
 0.0	0.5	1	1000,0,0	0,0,0
 0.0	4	1	1000,0,0	0,0,0

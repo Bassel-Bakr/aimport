@@ -1,7 +1,7 @@
 # What a jetpack adds to the speed up in one frame
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: Jetpack Apply Force (from 104793)
-# compare with: core/src/games/aimbeast/movement/jumps.rs jetpack_records
+# compare with: core/trainers/aimbeast/src/jump/tests.rs
 # force	JetpackMaxSpeed	JetpackFallingBrakingSpeedSpin	time of the frame	speed up before	speed up after braking	added speed	replaces the speed
 256	9999	0	0.01666667	-800	-800	4.266667	no
 256	9999	0	0.01666667	0	0	4.266667	no

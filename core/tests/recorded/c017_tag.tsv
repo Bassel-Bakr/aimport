@@ -1,7 +1,7 @@
 # What a hit sends to slow down its target; - means nothing
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141085500 = 3.9.10 141225cb0
-# compare with: core/src/games/kovaaks/profiles.rs slowdown
+# compare with: core/trainers/kovaaks/src/weapon/hits/tests.rs
 # TaggingDuration	TaggingHitFactor	TaggingMaxFactor	team of the shooter	team of the target	health	sent duration	sent hit factor	sent max factor
 0.5	0.85	0.4	0	0	100	0.5	0.85	0.4
 0.5	0.85	0.4	0	0	0.5	0.5	0.85	0.4

@@ -1,7 +1,7 @@
 # The points that one hit or one kill adds
 # recorded from the bytecode of T_HUD as it was on 2026-10-11, which may be older than the installed game
 # functions: UpdateScoreBody (from 45793); UpdateScoreHeadshot (from 45955); UpdateScoreKill (from 45950)
-# compare with: core/src/games/aimbeast/write.rs Score
+# compare with: core/trainers/aimbeast/src/score/tests.rs
 # key	its value	multiplier of the bot	DivideByLifetime(ScorePerKill)	life of the bot in s	added points
 ScorePerBodyHit	0.4	1	no	-	0
 ScorePerHeadshot	0.4	1	no	-	0

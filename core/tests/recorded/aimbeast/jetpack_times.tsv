@@ -1,7 +1,7 @@
 # When a jetpack is on, for the answers of the dice; the bot is in the air, steps of 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: JetpackATimer (from 104404); TryActivateJetpack (from 104634); TryStopJetpack (from 105512)
-# compare with: core/src/games/aimbeast/movement/jumps.rs jetpack_records, key_records, docs/porting-followup.md C-011
+# compare with: core/trainers/aimbeast/src/jump/tests.rs, docs/porting-followup.md C-011
 # JetpackActivationInterval,JetpackForceDuration	JetpackJumpBeforeActivation	JetpackAllowJumpInAir	answers of the dice (to start or to stop), then always no	when it is on and off	times of the draws	pushes up by jumps
 0.5,1	no	no	y	on 0.50	0.50	-
 0.5,1	no	no	yy	on 0.50 off 1.50	0.50 1.50	-

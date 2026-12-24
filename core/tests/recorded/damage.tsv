@@ -1,7 +1,7 @@
 # Health after damage, and whether a bot notices it
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 14106bbf0 = 3.9.10 14120c3a0
-# compare with: core/src/games/kovaaks/profiles.rs Profiles::bot and Profiles::player (invincible)
+# compare with: core/trainers/kovaaks/src/session/read/tests.rs
 # target	source	switch of the target	InvinciblePlayer or InvincibleBots of the scenario	damage	health before	MaxHealth	health after	what else happens
 player	other team	-	off	30	60	100	30	push, push
 player	other team	-	off	100	60	100	0	push, push, dies

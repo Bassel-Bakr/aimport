@@ -1,7 +1,7 @@
 # Which spawn point is chosen (number in the list, from 0); weights are from the map
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141068ac0 = 3.9.10 141209170; 3.9.16 14111a7a0 = 3.9.10 1412bfa90
-# compare with: core/src/games/kovaaks/profiles.rs Profiles::bot (free_radius), Profiles::player
+# compare with: core/trainers/kovaaks/src/spawn/room/tests.rs
 # points x,y,z,Weight	other bodies x,y,z	MainBBRadius of the new body	BlockedSpawnRadius of the new body	BlockSpawnDistance of the player	BlockSpawnFOV of the player	InvertBlockedSpawn of the player	place of the player	view pitch,yaw	dice	chosen point
 -800,-600,0,1	-	100	50	0	45	false	0,-100,100	10,45	0	0
 800,1000,300,1;0,-500,200,1;1000,500,100,1	0,-500,200	20	50	5000	60	false	0,0,100	0,105	16384	2

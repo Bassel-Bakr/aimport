@@ -1,7 +1,7 @@
 # The size and the speed of a projectile of the player
 # recorded from the bytecode of AB_Projectile as it was on 2026-10-11, which may be older than the installed game
 # functions: UserConstructionScript (own function, from 0)
-# compare with: core/src/games/aimbeast/characters.rs weapon_records, characters/read.rs PROJECTILE_RADIUS
+# compare with: core/trainers/aimbeast/src/weapon/tests.rs
 # ProjectileBulletRenderScale	ProjectileVelocity	ProjectileGravityScale	ProjectileSplashRange	radius that hits	scale of the visible ball (it is 100 wide at 1)	radius of the explosion	first speed	highest speed	part of the gravity
 1	2000	0	0	50	1	0	2000	2000	0
 0.1	2000	0.5	100	5	0.1	100	2000	2000	0.5

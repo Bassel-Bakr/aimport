@@ -1,7 +1,7 @@
 # When a bot goes down and up again; its timer starts at 0 s, steps of 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: CrouchATimer (from 73304); CrouchTimerEvent (from 104036)
-# compare with: core/src/games/aimbeast/movement/crouching.rs Tries::intervals (C-022)
+# compare with: core/trainers/aimbeast/src/crouch/tests.rs, docs/porting-followup.md C-022
 # CrouchTimer	CrouchTimeMin and Max	answers of the dice (y: it crouches), then always no	moves
 0.5	0.2	y	down 0.50 up 0.70
 0.5	0.2	ny	down 1.00 up 1.20

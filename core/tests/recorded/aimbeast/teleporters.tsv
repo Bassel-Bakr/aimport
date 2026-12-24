@@ -1,7 +1,7 @@
 # Where the middle of a body is after it has touched a teleporter, and how fast it is; it got in with 500 cm/s
 # recorded from the bytecode of Teleporter in pakchunk104-WindowsNoEditor.pak (sha256 024e9d6fe31eb10f5b6259040cb49b7e0a9a8e4873a54a1a7ae9b6f19d05bb0e)
 # functions: LoadTeleporterSettings (from 3913); BndEvt__Portal_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature (own function, from 0)
-# compare with: core/src/games/aimbeast/map/zones.rs, docs/porting-followup.md C-041
+# compare with: core/trainers/aimbeast/src/zone/tests.rs, docs/porting-followup.md C-041
 # who	ResetVelocity	way out x	way out y	way out z	its pitch	its yaw	its roll	its scale	new place x	new place y	new place z	new speed x	new speed y	new speed z
 bot	yes	0	0	0	0	0	0	1	50	0	70	25	0	0
 bot	yes	1000	-500	250	0	90	0	1	1000	-450	320	0	25	0

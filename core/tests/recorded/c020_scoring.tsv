@@ -1,7 +1,7 @@
 # Which hits count as hits, and which bots another bot may choose as its target
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141078350 = 3.9.10 141218c10; 3.9.16 14106e7d0 = 3.9.10 14120ef40
-# compare with: core/src/games/kovaaks/profiles.rs Profiles::bot (scores, is_helper)
+# compare with: core/trainers/kovaaks/src/read/bots/tests.rs
 # team of the shooter	team of the bot	DisableScoring	Untargetable	hits counted	may be chosen
 0	0	false	false	1	true
 0	0	false	true	1	false

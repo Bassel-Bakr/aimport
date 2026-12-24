@@ -1,7 +1,7 @@
 # Keys of a bot with AlterateJumpCrouchInput; the last column has the steps, each with what happens next
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141029060 = 3.9.10 1411c98e0; 3.9.16 141029290 = 3.9.10 1411c9b10
-# compare with: core/src/games/kovaaks/profiles.rs turns, jumps
+# compare with: core/trainers/kovaaks/src/common/turns/tests.rs
 # ToggleUpDownMinTime	ToggleUpDownMaxTime	UpDownSwapPauseMinTime	UpDownSwapPauseMaxTime	StandStillUntilHurt	dice	steps
 1.0	2.0	0.0	0.0	never waits	0	jump pressed, hold 1 | jump released, crouch released, crouch pressed, hold 1 | jump released, crouch released, jump pressed, hold 1 | jump released, crouch released, crouch pressed, hold 1
 1.0	2.0	0.0	0.0	waits, not hurt	0	hold 1 | jump released, crouch released, hold 1 | jump released, crouch released, hold 1 | jump released, crouch released, hold 1

@@ -1,7 +1,7 @@
 # When a weapon shoots and when it reloads; 2 s in steps of 0.01 s
 # recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
 # functions: InpActEvt_Fire_K2Node_InputActionEvent_18 (from 62366); InpActEvt_Fire_K2Node_InputActionEvent_19 (from 59997); Fire (from 33382); ReloadWeapon (from 68016)
-# compare with: core/src/games/aimbeast/characters.rs weapon_records, magazine_records
+# compare with: core/trainers/aimbeast/src/weapon/tests.rs
 # WeaponCategory	FireRate	InfiniteAmmo?	AmmoCount	ReloadTime	ReloadTimeMax (the dice give the middle)	GameVersion	the mouse is	times of the shots	when it reloads
 FULL AUTO	600	yes	30	0.5	0.5	1.8	held	0.00 0.10 0.20 0.30 0.40 0.50 0.60 0.70 0.80 0.90 1.00 1.10 1.20 1.30 1.40 1.50 1.60 1.70 1.80 1.90 2.00	-
 FULL AUTO	600	yes	30	0.5	0.5	1.8	held until 0.35 s	0.00 0.10 0.20 0.30	-

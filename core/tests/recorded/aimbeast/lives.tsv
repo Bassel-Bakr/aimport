@@ -1,7 +1,7 @@
 # What a bot has 0.5 s after it has appeared again, for what happened in its last life; it has 100 health and the speed 1000
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: Disable Bot (own function, from 0); Respawn Bot At Location & Initiate (own function, from 0); Reset Bot Variables (own function, from 0)
-# compare with: core/src/games/aimbeast/bots.rs
+# compare with: core/trainers/aimbeast/src/movement/tests.rs
 # what happened before	time in s until it appears again	has an event ON SPAWN that sets its speed to 1 times its own	health	MaxWalkSpeed	its directions	number of its movement profile	is gone	seconds after which it has its speed of 1000 again, looked at from 0.5 to 12 s	variables that are not the same as without it
 nothing	0	no	100	1000	Right + Forward	0	no	0.5	-
 nothing	0	yes	100	1000	Right + Forward	0	no	0.5	-

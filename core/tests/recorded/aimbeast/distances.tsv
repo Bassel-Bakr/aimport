@@ -1,7 +1,7 @@
 # What a bot does that keeps a distance, with its own times of 0.6 s ahead and 0.8 s back or with none; the distance does not change here
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: EnvironmentCheck (from 67367); UpdateNextMovementFB (from 69971)
-# compare with: core/src/games/aimbeast/movement/distances.rs
+# compare with: core/trainers/aimbeast/src/distance/tests.rs
 # DistanceFromPlayerMin	DistanceFromPlayerMax	place of the player (the bot is at 0,0,0)	moves ahead and back by itself	ForcedFB?	the dice say yes	changes of its way ahead or back (second:direction)
 500	1000	400,0,0	yes	yes	yes	0.00:Back
 500	1000	400,0,0	yes	yes	no	0.00:Back

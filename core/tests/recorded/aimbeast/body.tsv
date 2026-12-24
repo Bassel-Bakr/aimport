@@ -1,7 +1,7 @@
 # Scales and places of the parts of a bot's body, and the capsule that moves; a random size is taken at the part between its ends
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: LoadBotModel (own function, from 0)
-# compare with: core/src/games/aimbeast/bots.rs body_records, capsule_records and bots/read.rs hitbox, height, added_height
+# compare with: core/trainers/aimbeast/src/body/tests.rs
 # BotType	other settings (all others are 1, and 0 for offsets and heights)	part between the ends	scale of the ball, box, straight part or human	its place above the middle	scale of the capsule's two ends	scale of the head	place of the head	head is there	radius of the moving capsule	half of its height
 SPHERE	SphereRadiusMin=0.02;SphereRadiusMax=0.02	-	0.01,0.01,0.01	0,0,0	-	-	-	no	0.5	0.5
 SPHERE	HeightFromGroundMin=150;HeightFromGroundMax=150;SphereRadiusMin=0.02;SphereRadiusMax=0.02	-	0.01,0.01,0.01	0,0,150	-	-	-	no	0.5	0.5

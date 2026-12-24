@@ -1,7 +1,7 @@
 # Tries to jump of a bot that keeps its profile; it loads the profile at 0 s, steps of 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: JumpATimer (from 73289); JumpTimerEvent (from 104021); OnLanded (from 96764); Reset Jump Timer (from 105935)
-# compare with: core/src/games/aimbeast/movement/jumps.rs endless_tries, pattern_records, docs/porting-followup.md C-011
+# compare with: core/trainers/aimbeast/src/jump/tests.rs, docs/porting-followup.md C-011
 # JumpTimer,JumpTimerMax (the dice give the middle)	InAirJumpTimer and Max	JumpMaxCount	time in the air after each jump (set by the table)	GameVersion of the profile	answers of the dice (y: it tries), then always no	times of these tries	times of the jumps
 0.5,0.7	0.3	1	0.35	1.8	y	0.50	0.50
 0.5,0.7	0.3	1	0.35	1.8	yyyyyy	0.50 1.01 1.52 2.03 2.54 3.05	0.50 1.01 1.52 2.03 2.54 3.05

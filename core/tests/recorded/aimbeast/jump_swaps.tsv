@@ -1,7 +1,7 @@
 # Tries to jump of a bot that swaps between two profiles with the same jump timer; each try succeeds
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: JumpATimer (from 73289); JumpTimerEvent (from 104021); SwapMovProfileATimer (from 96970); InitLMP (from 73548)
-# compare with: core/src/games/aimbeast/movement/jumps.rs tries_in, docs/porting-followup.md C-023
+# compare with: core/trainers/aimbeast/src/jump/tests.rs, docs/porting-followup.md C-023
 # JumpTimer	SwapProfileTime	FinishDodgeBeforeSwap?	GameVersion of the profile	time in the air after each jump (set by the table)	swaps in 6 s	times of the tries	times of the jumps
 0.2	0.3	no	1.8	0.35	20	0.20 0.50 0.80 1.10 1.40 1.70 2.00 2.30 2.60 2.90 3.20 3.50 3.80 4.10 4.40 4.70 5.00 5.30 5.60 5.90	0.20 0.80 1.40 2.00 2.60 3.20 3.80 4.40 5.00 5.60
 0.2	0.3	no	2.2	0.35	20	0.20 0.50 0.80 1.10 1.40 1.70 2.00 2.30 2.60 2.90 3.20 3.50 3.80 4.10 4.40 4.70 5.00 5.30 5.60 5.90	0.20 0.80 1.40 2.00 2.60 3.20 3.80 4.40 5.00 5.60

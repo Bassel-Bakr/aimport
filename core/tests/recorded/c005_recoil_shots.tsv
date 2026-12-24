@@ -1,7 +1,7 @@
 # View after the 1st, 2nd, 3rd and 10th shot of a row; a new shot drops what is left of the last one
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141091260 = 3.9.10 1412318f0; 3.9.16 141097810 = 3.9.10 141237cf0; 3.9.16 141097c80 = 3.9.10 141238160
-# compare with: core/src/games/kovaaks/profiles.rs Profiles::weapon (Recoil)
+# compare with: core/trainers/kovaaks/src/weapon/read/tests.rs
 # from	TimeBetweenShots	MinRecoilUp	MaxRecoilUp	MinRecoilHoriz	MaxRecoilHoriz	FirstShotRecoilMult	RecoilAutoReset	TimeToRecoilPeak	TimeToRecoilReset	dice	frames a second	frames between two shots	up,aside after shot 1	after shot 2	after shot 3	after shot 10
 installed	0.0267	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	16384	240	6	0.05785,0.03115	0.17355,0.09345	0.28925,0.15575	1.09916,0.59186
 installed	0.0267	1.0	1.6	0.5	0.9	0.5	false	0.3	0.1	16384	60	2	0.05785,0.03115	0.17355,0.09345	0.28925,0.15575	1.09916,0.59186

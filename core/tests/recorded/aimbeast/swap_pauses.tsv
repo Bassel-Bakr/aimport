@@ -1,7 +1,7 @@
 # The directions of a bot that goes left and right for 1 s each, ahead and back for 0.7 s each if it has a chance for that, and up and down for 1.1 s each (V2) if it has a switch for that; each change as second:direction, steps of 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971); Swap Pause LR Timer Finished (from 106034); Swap Pause FB Timer Finished (from 106058)
-# compare with: core/src/games/aimbeast/movement.rs pattern_records, movement/read.rs chosen
+# compare with: core/trainers/aimbeast/src/movement/tests.rs
 # LR Swap Pause Chance	LR Swap Pause Time	LR Swap Pause Time Max	FB Swap Pause Chance	FB Swap Pause Time	FB Swap Pause Time Max	FlyPauseSwap	FlyPauseTimeMin	FlyPauseTimeMax	left and right	ahead and back	up and down
 0	0.3	0.3	-	-	-	-	-	-	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None
 0	0.2	0.4	-	-	-	-	-	-	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None

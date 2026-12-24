@@ -1,7 +1,7 @@
 # Distance from the spawn point to the middle of the capsule of a body without a head, with the dice at 0 and at 32767
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141064600 = 3.9.10 141204b10
-# compare with: core/src/games/kovaaks/map.rs Step::read, Step::to_body; core/src/games/kovaaks/rise.rs Rise::read, Rise::body
+# compare with: core/trainers/kovaaks/src/map/read/tests.rs
 # MainBBType	MainBBHeight	MainBBRadius	SpawnOffsetMin	SpawnOffsetMax	SpawnXOffset	SpawnYOffset	VerticalSpawnOffset	lowest dice	highest dice
 Spheroid	2.0	1.0	X=0.000 Y=0.000 Z=-2.000	X=0.000 Y=0.000 Z=-2.000	-	-	-	0,0,0	0,0,0
 Cylindrical	230.0	55.0	X=-0.000 Y=0.000 Z=0.000	X=-0.000 Y=0.000 Z=0.000	-	-	-	0,0,230	0,0,230

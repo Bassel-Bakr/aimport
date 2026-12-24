@@ -1,7 +1,7 @@
 # What a bot does near a wall, with its own times of 0.6 s to the left or back and 0.8 s to the right or ahead, while its distance from the wall changes evenly between some times; it looks every 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: EnvironmentCheck (from 67367); UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971)
-# compare with: core/src/games/aimbeast/movement/walls.rs
+# compare with: core/trainers/aimbeast/src/wall/looking/tests.rs, core/trainers/aimbeast/src/wall/tests.rs
 # side of the wall	Wall Detection Range of each side	Wall Detection Horizontal Force Swap Threshold	distances from the wall (second:cm)	changes of its way along this direction (second:direction)
 Left	300	0.2	0:900 1.0:900 1.5:0 2.5:0 3.0:900 6:900	0.00:Left 0.60:Right 3.32:Left 3.92:Right 4.72:Left 5.32:Right
 Left	300	0.2	0:900 0.2:0 6:0	0.00:Left 0.24:Right

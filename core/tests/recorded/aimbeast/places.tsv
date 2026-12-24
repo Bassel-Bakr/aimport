@@ -1,7 +1,7 @@
 # The place that a bot walks to, seen from itself, with the way ahead along X
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: UpdateNextMovementPosition (from 65533); LoadBotModel (own function, from 0)
-# compare with: core/src/games/aimbeast/movement/read.rs factors, pattern, docs/porting-followup.md C-012
+# compare with: core/trainers/aimbeast/src/movement/tests.rs, docs/porting-followup.md C-012
 # GameVersion	ForwardAngleMultiplier,BackAngleMultiplier	is on the ground	ForceMaxAirAcceleration?	directions before	new directions	place	seconds between two looks, if a frame takes 0.05 s
 1.5	1,1	yes	no	None + None	None + None	0,0,0	0.15
 1.5	1,1	yes	no	None + None	None + Forward	125,0,0	0.15

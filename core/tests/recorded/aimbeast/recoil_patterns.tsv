@@ -1,7 +1,7 @@
 # The turn of the view before each shot of a row, and where the shot goes from the middle of the view, in degrees
 # recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
 # functions: Fire (from 33382); AddRecoil (from 76382); GetRecoilYawAndPitchStrenght (own function, from 0); GetShotLinetracePositions (own function, from 0)
-# compare with: core/src/games/aimbeast/characters.rs aim_records, docs/porting-followup.md C-058
+# compare with: core/trainers/aimbeast/src/weapon/tests.rs, docs/porting-followup.md C-058
 # RecoilType	RecoilPattern	RecoilLoopRangeStart	RecoilLoopRangeEnd	RecoilSpeed	aims (factor 0.5)	crouches (factor 2)	FireRate	view up,right before each shot	shot up,right of the view
 PREDICTIVE	0,0 20,-40 0,-80 20,-120 40,-140	0	0	1	no	no	600	0.000,0.000 0.750,0.375 1.500,0.000 2.250,0.375 2.625,0.750 2.625,0.750 2.625,0.750 2.625,0.750 2.625,0.750 2.625,0.750	0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000
 PREDICTIVE	0,0 20,-40 0,-80 20,-120 40,-140	0	0	1	no	no	240	0.000,0.000 1.000,0.500 2.000,0.000 3.000,0.500 3.500,1.000 3.500,1.000 3.500,1.000 3.500,1.000 3.500,1.000 3.500,1.000	0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000 0.000,0.000

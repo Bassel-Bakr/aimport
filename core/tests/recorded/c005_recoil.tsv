@@ -1,7 +1,7 @@
 # How far one shot turns the view, at the peak and after the way back
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141091260 = 3.9.10 1412318f0; 3.9.16 141097810 = 3.9.10 141237cf0; 3.9.16 141097c80 = 3.9.10 141238160
-# compare with: core/src/games/kovaaks/profiles.rs Profiles::weapon (Recoil); core/src/games/aimbeast/characters.rs aim_records
+# compare with: core/trainers/kovaaks/src/weapon/read/tests.rs
 # from	Category	MinRecoilUp	MaxRecoilUp	MinRecoilHoriz	MaxRecoilHoriz	FirstShotRecoilMult	RecoilAutoReset	TimeToRecoilPeak	TimeToRecoilReset	RecoilCrouchScale	RecoilADSScale	dice (up, aside)	shot	stance	charge	frames a second	degrees up at the peak	degrees aside at the peak	degrees up at the end	degrees aside at the end
 installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	0,0	first	stands	-	240	0.3	-0.3	0.01667	-0.01667
 installed	FullyAuto	0.3	0.3	-0.3	0.3	1.0	true	0.0001	0.075	1.0	1.0	0,0	first	stands	-	60	0.3	-0.3	0.03333	-0.03333

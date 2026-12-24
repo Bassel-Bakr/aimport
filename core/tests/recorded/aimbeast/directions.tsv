@@ -1,7 +1,7 @@
 # Chance and time of the next direction, with every outcome of the dice; the times of the two directions are 0.5 to 1 s and 2 to 4 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971)
-# compare with: core/src/games/aimbeast/movement.rs pattern_records, movement/read.rs chosen (docs/porting-followup.md, C-011)
+# compare with: core/trainers/aimbeast/src/movement/tests.rs, docs/porting-followup.md C-011
 # way	the two directions	their weights	Forced?	AvoidRepeatingDodgeDirections	direction before	has to change after a swap	the switches of the game (all: the mean of every state)	chance of the first	its time	chance of the second	its time	chance of None	its time
 LR	Left,Right	1,1	no	no	None	no	all	0.46875	0.5,1	0.46875	2,4	0.0625	1.25,2.5
 LR	Left,Right	1,1	no	no	Left	no	all	0.46875	0.5,1	0.46875	2,4	0.0625	1.25,2.5

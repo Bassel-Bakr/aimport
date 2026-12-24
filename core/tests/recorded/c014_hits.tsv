@@ -1,7 +1,7 @@
 # What five hits in a row do to a bot; before the last one the cooldown ends if there is one
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 14102cc10 = 3.9.10 1411cd490
-# compare with: core/src/games/kovaaks/profiles.rs reaction
+# compare with: core/trainers/kovaaks/src/reaction/read/tests.rs
 # DamageReactionChangesDirection	DamageReactionChangesFB	DamageReactionChanceToIgnore	DamageReactionMinimumDelay	DamageReactionMaximumDelay	DamageReactionCooldown	DamageReactionThreshold	DamageReactionResetTimer	damage of a hit	dice (ignore, delay)	steps, with the summed damage
 false	false	0.5	0.125	0.25	1.0	0.0	0.1	10	32767,16384	nothing (sum 0) | nothing (sum 0) | nothing (sum 0) | nothing (sum 0) | nothing (sum 0)
 false	false	0.5	0.125	0.25	1.0	0.0	0.1	10	16384,0	nothing (sum 0) | nothing (sum 0) | nothing (sum 0) | nothing (sum 0) | nothing (sum 0)

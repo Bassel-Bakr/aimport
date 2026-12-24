@@ -1,7 +1,7 @@
 # When a bot holds its keys for jumping and crouching, and for how long; the time uses the dice 32767 - dice
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 14102c920 = 3.9.10 1411cd1a0; 3.9.16 141030280 = 3.9.10 1411d0b30
-# compare with: core/src/games/kovaaks/profiles.rs jumps; core/src/games/kovaaks/crouching.rs keys, chances
+# compare with: core/trainers/kovaaks/src/crouch/read/tests.rs, core/trainers/kovaaks/src/movement/patterns/tests.rs
 # JumpFrequency	CrouchInAirFrequency	CrouchOnGroundFrequency	MinCrouchTime	MaxCrouchTime	MinJumpTime	MaxJumpTime	dice	crouch key on the ground	crouch key in the air	jump key on the ground	jump key in the air
 0.0	0.0	0.0	0.3	0.6	0.3	0.6	0	up 0.6	up 0.6	up 0.6	up 0.6
 0.0	0.0	0.0	0.3	0.6	0.3	0.6	8191	up 0.52501	up 0.52501	up 0.52501	up 0.52501

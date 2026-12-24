@@ -1,7 +1,7 @@
 # Highest speed by direction, and the length of the two keys
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141072160 = 3.9.10 1412128d0; 3.9.16 141063fc0 = 3.9.10 1412044d0
-# compare with: core/src/games/kovaaks/profiles.rs directions, movement
+# compare with: core/trainers/kovaaks/src/movement/read/tests.rs
 # MaxSpeed	MaxCrouchSpeed	StrafeSpeedMult	BackSpeedMult	ForwardSpeedBias	crouched	ahead	aside	ahead and aside	back	back and aside	no key	key ahead	key aside
 0.0	0.0	1.0	1.0	1.0	0	0	0	0	0	0	0	1	1
 0.0	0.0	1.0	1.0	1.0	1	0	0	0	0	0	0	1	1

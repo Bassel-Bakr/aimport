@@ -1,7 +1,7 @@
 # The speed up of a bot that flies up for 0.6 s, then down for 0.6 s and then nowhere for 0.6 s, after each 0.1 s; steps of 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: Update Fly V2 Acceleration (own function, from 0)
-# compare with: core/src/games/aimbeast/movement.rs shared_records
+# compare with: core/trainers/aimbeast/src/flight/tests.rs
 # FlyUpSpeed	FlyDownSpeed	FlyUpAcceleration	FlyDownAcceleration	FlyUpDeceleration	FlyDownDeceleration	FlySpeedScaledAccelerationDeceleration	speeds while it goes up	while it goes down	while it goes nowhere
 400	400	1000	1000	2000	2000	no	80 160 240 320 400 400	240 80 -40 -120 -200 -280	-120 0 0 0 0 0
 400	400	1000	1000	2000	2000	yes	100 200 300 400 400 400	200 0 -100 -200 -300 -400	-200 0 0 0 0 0

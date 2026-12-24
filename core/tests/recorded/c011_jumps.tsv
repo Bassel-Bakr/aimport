@@ -1,7 +1,7 @@
 # Whether a key makes a body jump; speeds before are 100,-200,-300, MaxSpeed 600, key ahead, AirJumpVelocity 700, jump from the ground 800
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 14106c810 = 3.9.10 14120cfc0; 3.9.16 14106e900 = 3.9.10 14120f070
-# compare with: core/src/games/kovaaks/profiles.rs movement (keeps_jumping, air_jumps); core/src/games/aimbeast/movement/jumps.rs
+# compare with: core/trainers/kovaaks/src/movement/read/tests.rs
 # CanPogoJump	AllowBufferedJumps	AirJumpExtraControl	place	jump key	crouch key	air jumps left	ground key used	air key used	jump (velocity)	air jumps left after	ground key used after	air key used after
 false	false	0.0	ground	up	up	0	0	0	no jump	0	0	0
 false	false	0.0	ground	up	up	0	1	0	no jump	0	0	0

@@ -1,7 +1,7 @@
 # The final score of 900 points and 100 extra points with 64 % accuracy, 25 % hits on the head, 49 damage, 4 kills for each death, 16 of 60 s left and 250 of distance
 # recorded from the bytecode of T_HUD as it was on 2026-10-11, which may be older than the installed game
 # functions: CalculateScore (from 23837)
-# compare with: core/src/games/aimbeast/write.rs convert_multipliers
+# compare with: core/trainers/aimbeast/src/score/tests.rs
 # PrimaryScoreMultiplier	SecondaryScoreMultiplier	ScoringSystem	final score
 NONE	NONE	NORMAL	1000
 NONE	NONE	DISTANCE TRAVELED	1250

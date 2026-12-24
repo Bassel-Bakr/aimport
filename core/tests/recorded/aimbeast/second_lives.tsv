@@ -1,7 +1,7 @@
 # The speed of a bot 0.5 s after it has appeared again, and how hard its events push it up then; it has the speed 1000, the events with a speed have the power 1 and the others 700
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: InitEvents (from 88219); Disable Bot (own function, from 0); Respawn Bot At Location & Initiate (own function, from 0)
-# compare with: core/src/games/aimbeast/movement/events.rs, movement/waiting.rs
+# compare with: core/trainers/aimbeast/src/movement/tests.rs
 # its events	the hit that killed it slowed it down	MaxWalkSpeed	pushes up
 -	no	1000	-
 -	yes	500	-

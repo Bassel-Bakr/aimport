@@ -1,7 +1,7 @@
 # The speed of a bot after things that change it; each change as second:MaxWalkSpeed, steps of 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: Apply Slow (from 96809); CrouchTimerEvent (from 104036); Event1Timer (from 95747)
-# compare with: core/src/games/aimbeast/bots/slowing.rs part_and_time, characters/read.rs, docs/porting-followup.md C-017, C-022
+# compare with: core/trainers/aimbeast/src/reaction/tests.rs, docs/porting-followup.md C-017, C-022
 # what happens	MovementSpeed	changes
 slow 0.5 for 1 s at 0.5	1000	0.00:1000 0.50:500 1.50:1000
 slow 0.5 for 1 s at 0.5	400	0.00:400 0.50:200 1.50:400

@@ -1,7 +1,7 @@
 # What a hit does, in its order
 # recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
 # functions: Hit (own function, from 0); CalculateHit (from 48430)
-# compare with: core/src/games/aimbeast/bots/hits.rs, bots/slowing.rs, docs/porting-followup.md C-017
+# compare with: core/trainers/aimbeast/src/weapon/tests.rs, docs/porting-followup.md C-017
 # part that is hit	name of the bone	OnlyHeadshot?	SlowEnemyOnHit?	HeadDamage	BodyDamage	what happens	counted hits	counted headshots
 head	None	no	no	3.5	2	points of the head x 2, then damage 3.5	1	1
 head	None	no	no	1	2	points of the head x 2, then damage 1	1	1

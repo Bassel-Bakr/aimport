@@ -1,7 +1,7 @@
 # Bullets of a magazine of 10 that are used after a hit or a kill
 # recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
 # functions: ReloadOnHit (from 78486); ReloadOnKill (from 68379); ReloadAmmoAmount (from 79223)
-# compare with: core/src/games/aimbeast/characters.rs magazine_records, characters/read.rs magazine, docs/porting-followup.md C-019
+# compare with: core/trainers/aimbeast/src/weapon/tests.rs, docs/porting-followup.md C-019
 # RefillAmmoOnKill?	RefillAmmoOnHit?	RefillAmmoOnKillAmount	RefillAmmoOnHitAmount	used before	reloads	event	used at once	still reloads	used 1.2 s later
 no	no	0	0	1	no	hit	1	no	1
 no	no	0	0	1	no	kill	1	no	1

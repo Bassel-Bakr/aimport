@@ -1,7 +1,7 @@
 # Values of keys that a file leaves out, as the constructor makes them; the game's object ProfileDefaults may replace those of characters and weapons
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 140d08460 = 3.9.10 140eb0ab0; 3.9.16 140d08950 = 3.9.10 140eb0fa0; 3.9.16 1411a9180 = 3.9.10 141347780; 3.9.16 1411af040 = 3.9.10 14134d640
-# compare with: core/src/games/kovaaks/kinds.rs CHARACTER, DODGE
+# compare with: core/trainers/kovaaks/src/file/kinds/tests.rs
 # section	key	value
 Character Profile	BackSpeedMult	0
 Character Profile	DamageKnockbackFactor	4

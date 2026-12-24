@@ -1,7 +1,7 @@
 # The directions of a bot that goes left and right for 1 s each, with and without the cooldown of its changes; each change as second:direction, steps of 0.01 s
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971); Add Movement Dodge Cooldowns (own function, from 0)
-# compare with: core/src/games/aimbeast/movement.rs shared_records, movement/read.rs
+# compare with: core/trainers/aimbeast/src/movement/tests.rs
 # its ways	flies up and down for 1.1 s each (V2)	EnableMovement/FlyDodgeCooldown	Movement/FlyDodgeCooldownMin and Max	EnableJoinDirectionsBelowCooldown	left and right	ahead and back	up and down
 left and right	no	no	-	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None
 left and right	yes	no	-	no	0.00:Left 1.00:Right 2.00:Left 3.00:Right 4.00:Left 5.00:Right 6.00:Left	0.00:None	0.00:None 0.15:Down 1.25:Up 2.35:Down 3.45:Up 4.55:Down 5.65:Up

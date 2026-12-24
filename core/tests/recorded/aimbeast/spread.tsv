@@ -1,7 +1,7 @@
 # Half the angle of the cone of a shot, for a player with the speeds 500, crouched 250, aiming 400, both 200 and the factors 0.5 for aiming, 0.75 crouched, 0.25 both
 # recorded from the bytecode of AB_C_Trainer as it was on 2026-10-11, which may be older than the installed game
 # functions: GetShotLinetracePositions (own function, from 0)
-# compare with: core/src/games/aimbeast/characters.rs SPREAD_PER_DEGREE, docs/porting-followup.md C-003
+# compare with: core/trainers/aimbeast/src/weapon/tests.rs, docs/porting-followup.md C-003
 # Spread	SpreadMoving	aims	crouches	speed	half angle in degrees
 20	20	no	no	0	1
 20	20	no	no	100	1

@@ -1,7 +1,7 @@
 # Where the middle of the capsule is put and how it is turned, for spawn points that are turned and scaled; dice go from 0 to 32767
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
 # functions: 3.9.16 141064600 = 3.9.10 141204b10; 3.9.16 141068ac0 = 3.9.10 141209170; 3.9.16 14111a7a0 = 3.9.10 1412bfa90
-# compare with: core/src/games/kovaaks/map.rs Layout::areas, turned_box, Step::read, Step::to_body
+# compare with: core/trainers/kovaaks/src/map/read/tests.rs
 # pitch,yaw,roll of the spawn point	scale of the spawn point	place of the spawn point	smallest offset	largest offset	keys of the offset	MainBBHeight	dice for x,y,z	place of the body	pitch,yaw,roll of the body and of the view
 0,0,0	1,1,1	500,-700,100	0,0,0	0,0,0	SpawnOffsetMin, SpawnOffsetMax	230	32767,0,16384	500,-700,330	0,0,0
 0,0,0	2,3,0.5	500,-700,100	0,0,0	0,0,0	SpawnOffsetMin, SpawnOffsetMax	230	32767,0,16384	500,-700,330	0,0,0

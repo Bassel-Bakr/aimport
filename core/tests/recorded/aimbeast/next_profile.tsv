@@ -1,7 +1,7 @@
 # Number of the movement profile that follows, for dice from 0 to 1
 # recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
 # functions: SwapMovProfileATimer (from 96970); GetNextMovementProfile (own function, from 0)
-# compare with: core/src/games/aimbeast/movement.rs shared_records, movement/read.rs profiles (C-013)
+# compare with: core/trainers/aimbeast/src/movement/tests.rs, docs/porting-followup.md C-013
 # weights of the profiles	CycleMovementProfiles?	profile before, and the one that the dice chose last	dice	profile after
 1	no	1	0	1
 1	no	1	0.05	1
