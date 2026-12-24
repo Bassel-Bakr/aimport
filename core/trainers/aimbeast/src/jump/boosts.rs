@@ -10,10 +10,14 @@
 //! [`TWO_TIMERS`] on, a movement profile has another time for that than for the jumps in the air.
 
 use crate::common::engine::GRAVITY;
+use crate::common::events::read::Event;
+use crate::common::events::read::take;
 use crate::common::events::write::NewEvent;
 use crate::common::lifts::SHORTEST_JUMP;
+use crate::file::files::Profile;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
+use contracts::model::Sourced;
 use contracts::model::profiles::Boost;
 use contracts::model::profiles::Bot;
 use contracts::model::profiles::Movement;
@@ -50,6 +54,12 @@ const NO_AIR_JUMPS: &str = "it does not jump in the air after it has pushed itse
 
 /// Reason for a bot that gets or loses health with each push straight up.
 const NO_HEALTH: &str = "its pushes up do not change its health";
+
+/// Names of an event that pushes a bot up when its timer ends, even in the air.
+const AIR_JUMP: [&str; 2] = ["TIMER", "JUMP (IN AIR)"];
+
+/// Names of an event that pushes a bot up when its timer ends, if it is on the ground.
+const JUMP: [&str; 2] = ["TIMER", "JUMP"];
 
 /// Tells whether a push comes right after each landing, because the bot is in the air for longer
 /// than its pause. One with a jetpack only comes down now and then.
@@ -143,4 +153,37 @@ pub(crate) fn losses(boost: &Boost, bot: &Bot) -> impl Iterator<Item = &'static 
     ];
     let found = found.into_iter().filter(|(is_lost, _)| *is_lost);
     found.map(|(_, reason)| reason)
+}
+
+/// Takes the first event out of a list by which a timer pushes a bot that falls up, always as fast,
+/// and returns that push.
+pub(crate) fn read(
+    events: &mut Vec<Event>,
+    bot: &Profile,
+    movement: &Movement,
+) -> Option<Sourced<Boost>> {
+    if movement.gravity == 0.0 {
+        return None;
+    }
+    take(events, |event| {
+        let kinds = [(AIR_JUMP, true), (JUMP, false)];
+        let (speed, names, in_air) = kinds.into_iter().find_map(|(names, in_air)| {
+            event.power_of(names).map(|speed| (speed, names, in_air))
+        })?;
+        let (pause, _) = event.timed(names)?;
+        let boost = Boost {
+            speed,
+            along: None,
+            in_air,
+            health: 0.0,
+            pause,
+            delay: if in_air {
+                Range::default()
+            } else {
+                Range::new(0.0, pause.max)
+            },
+            waits: true,
+        };
+        Some(event.sourced(bot, boost))
+    })
 }

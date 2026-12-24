@@ -284,20 +284,6 @@ pub(crate) fn new_turns(
     turns
 }
 
-/// Returns how much of its time a bot is in the air, with all its movement profiles.
-pub(crate) fn time_in_air(bot: &Bot) -> f64 {
-    let movement = &bot.character.movement;
-    if movement.floats() {
-        return 1.0;
-    }
-    let shares = bot.patterns.iter().map(|pattern| {
-        let share = jump::write::time_in_air(&pattern.value, bot);
-        (share, bot.share(&pattern.value))
-    });
-    let jumps = weighted_mean(&shares.collect::<Vec<_>>()).unwrap_or_default();
-    jumps.max(boosts::time_in_air(bot))
-}
-
 /// Returns the movement profiles that a bot uses for most of its time in their order, as many
 /// as a bot can have.
 fn most_common<'a>(bot: &'a Bot, report: &mut Report) -> Vec<&'a Sourced<Pattern>> {

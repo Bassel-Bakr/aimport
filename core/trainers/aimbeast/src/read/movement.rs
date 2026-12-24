@@ -2,7 +2,6 @@
 //! its jetpack.
 
 use crate::common::events;
-use crate::common::lifts::Rhythm;
 use crate::common::profiles::PAUSES;
 use crate::common::profiles::PROFILES;
 use crate::common::profiles::avoids_repeating;
@@ -22,8 +21,11 @@ use crate::file::schema::RECORDING;
 use crate::flight;
 use crate::flight::read::flies_level;
 use crate::flight::read::fly;
-use crate::jump::write as jumps;
-use crate::jump::write::Tries;
+use crate::jump;
+use crate::jump::boosts;
+use crate::jump::jetpack;
+use crate::jump::jetpack::read_key;
+use crate::jump::tries::Tries;
 use crate::movement::coupled;
 use crate::movement::fading;
 use crate::movement::restarts;
@@ -40,10 +42,7 @@ use contracts::model::profiles::First;
 use contracts::model::profiles::Flight;
 use contracts::model::profiles::Freeze;
 use contracts::model::profiles::Half;
-use contracts::model::profiles::Held;
 use contracts::model::profiles::Hitbox;
-use contracts::model::profiles::Jetpack;
-use contracts::model::profiles::Jumps;
 use contracts::model::profiles::Movement;
 use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Range;
@@ -68,37 +67,6 @@ const RECORDED: &str = "the game plays short parts of the recorded movement in a
 /// Reason for a bot that always turns around when its movement profile changes.
 const TURNS: &str = "it always turns around when its movement profile changes in Aimbeast, but here \
                      it takes a random direction";
-
-/// Reason for a jetpack that is not on and off by a single chance or in turns.
-const RHYTHM: &str =
-    "its jetpack is on and off for as long as in Aimbeast on average, but at other times";
-
-/// Records of a jetpack that the model has no place for.
-const JETPACK_LOSSES: Losses = &[
-    (
-        "its jetpack always has the mean of the random forces in Aimbeast",
-        &["JetpackRandomizeForce"],
-    ),
-    (
-        "its jetpack does not start by itself close to the ground",
-        &[
-            "JetpackMinFloorClearance",
-            "JetpackForceActivateWhenGrounded",
-        ],
-    ),
-    (
-        "its jetpack does not stop by itself close to the ceiling",
-        &["JetpackMinCeilingClearance"],
-    ),
-    (
-        "its jetpack does not stop a fall faster than its force does",
-        &["JetpackFallingBrakingSpeedSpin"],
-    ),
-    (
-        "it does not jump before its jetpack starts",
-        &["JetpackJumpBeforeActivation"],
-    ),
-];
 
 /// Reason for a bot that does not stop at each change of its direction.
 const SOME_PAUSES: &str = "it only stops at some changes of its direction in Aimbeast, but here it always does for less time";
@@ -162,14 +130,14 @@ pub(crate) fn read(
         pattern.value.crouching = pattern.value.crouching.or(turns);
     }
     coupled::remove(&mut events, &found.patterns);
-    let key = jumps::read_key(bot, &tries, &mut events, movement, caveats);
-    let jets = key.or_else(|| jetpack(bot, movement, caveats));
+    let key = read_key(bot, &tries, &mut events, movement, caveats);
+    let jets = key.or_else(|| jetpack::read(bot, movement, caveats));
     let patterns = (&found.patterns[..], found.time, found.in_order);
-    let own_jumps = jumps::read(&tries, patterns, &mut events, movement, caveats);
+    let own_jumps = jump::read::read(&tries, patterns, &mut events, movement, caveats);
     found.waits = waits;
     found.hovers = hovers;
     reactions::read(&mut events, &mut found.patterns);
-    found.boost = timers::boost(&mut events, bot, movement);
+    found.boost = boosts::read(&mut events, bot, movement);
     found.freeze = timers::freeze(&mut events, bot)
         .or_else(|| stops::read(&mut events, bot, (&found.patterns, found.time)));
     found.worth = fading::read(&mut events, bot);
@@ -554,73 +522,4 @@ fn similar(times: &[f64]) -> Range {
     let squares = times.iter().map(|time| (time - mean).powi(2)).sum::<f64>();
     let half = (3.0 * squares / count).sqrt().min(mean);
     Range::new(mean - half, mean + half)
-}
-
-/// Reads the jetpack of a bot, and returns when it uses it.
-fn jetpack(
-    bot: &Profile,
-    movement: &mut Movement,
-    caveats: &mut Vec<&'static str>,
-) -> Option<Jumps> {
-    if !bot.text("Fly System").eq_ignore_ascii_case("JETPACK") {
-        return None;
-    }
-    let force = bot.switched_range(
-        "JetpackRandomizeForce",
-        "JetpackForceMin",
-        "JetpackForceMax",
-    );
-    movement.jetpack = Some(Jetpack {
-        acceleration: force.mean(),
-        speed: bot.number("JetpackMaxSpeed"),
-        air_control: if bot.flag("JetpackOverrideAirControl") {
-            bot.number("JetpackAirControl")
-        } else {
-            movement.air_control
-        },
-        delay: 0.0,
-    });
-    caveats.extend(bot.losses(JETPACK_LOSSES));
-    if bot.number("JetpackTimeToFullForce") > 0.0 {
-        caveats.push("its jetpack has its full force at once");
-    }
-    uses(bot, caveats)
-}
-
-/// Returns when a bot uses its jetpack, at least on average.
-pub(crate) fn uses(bot: &Profile, caveats: &mut Vec<&'static str>) -> Option<Jumps> {
-    let rhythm = Rhythm::read(bot);
-    rhythm.jumps().or_else(|| {
-        let similar = decisions(rhythm)?;
-        caveats.push(RHYTHM);
-        Some(similar)
-    })
-}
-
-/// Returns the decisions after which a jetpack is as long on and off on average as
-/// one that waits for an interval until it starts by a chance, and burns for
-/// another one until it stops by a chance.
-fn decisions(
-    Rhythm {
-        interval,
-        duration,
-        starts,
-        stops,
-    }: Rhythm,
-) -> Option<Jumps> {
-    let [off, on] = [interval.mean() / starts, duration.mean() / stops];
-    let chance = if on.is_infinite() {
-        1.0
-    } else {
-        on / (on + off)
-    };
-    let shorter = if chance < 1.0 {
-        (1.0 - chance) / stops
-    } else {
-        1.0
-    };
-    (chance > 0.0).then(|| Jumps {
-        interval: duration.times(shorter),
-        held: Held::ByChance(chance),
-    })
 }
