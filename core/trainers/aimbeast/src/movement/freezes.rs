@@ -1,10 +1,8 @@
-//! Reads the pushes up and the stops that the timers of a bot bring, and writes its stops as such
-//! events (docs/porting-followup.md, C-049).
+//! Reads the stops that the timer of a bot brings, and writes its stops as such events
+//! (docs/porting-followup.md, C-049).
 //!
 //! A timer starts when the bot appears, so the first event comes after a whole interval. A stop sets
-//! the speed of the bot to 0 for the time that its power gives, and then back to its own speed. A push
-//! up in the air sets the speed up to its power. One that only works on the ground waits for the next
-//! time of the timer after a landing.
+//! the speed of the bot to 0 for the time that its power gives, and then back to its own speed.
 
 use crate::common::events::read::Event;
 use crate::common::events::read::take;

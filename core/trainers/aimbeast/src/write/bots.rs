@@ -24,7 +24,8 @@ use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::jump::boosts;
 use crate::jump::leaps;
-use crate::movement::timers;
+use crate::movement::freezes;
+use crate::movement::write::Life;
 use crate::reaction::hits::Hits;
 use crate::reaction::knockback::bot_records;
 use crate::reaction::pushes::Effect;
@@ -39,7 +40,6 @@ use crate::wall::write::NewTurns;
 use crate::weapon::guns;
 use crate::write::movement;
 use crate::write::movement::Influences;
-use crate::write::movement::Life;
 use crate::write::penalty;
 use contracts::Effort;
 use contracts::model::BotKind;
@@ -419,7 +419,7 @@ fn write_bot(
         report.add_value(dash, Some(target.clone()), &losses);
     }
     if let Some(freeze) = &bot.value.freeze {
-        let losses = timers::losses(&freeze.value);
+        let losses = freezes::losses(&freeze.value);
         report.add_value(freeze, Some(target.clone()), &losses);
     }
     report.add_value(bot, Some(target), &reasons);

@@ -4,11 +4,8 @@
 use crate::common::events;
 use crate::common::events::write::must_wait;
 use crate::common::lifts::Way;
-use crate::common::profiles::PAUSES;
 use crate::common::profiles::PROFILES;
 use crate::common::profiles::longest_used;
-use crate::common::profiles::weights;
-use crate::common::steering::back_factor;
 use crate::crouch;
 use crate::crouch::write::lasting_speed;
 use crate::distance;
@@ -25,14 +22,19 @@ use crate::flight::write::BEFORE_FLOORS;
 use crate::jump;
 use crate::jump::boosts;
 use crate::jump::write::bot_records;
+use crate::jump::write::pattern_records;
+use crate::movement;
+use crate::movement::freezes;
 use crate::movement::lives;
 use crate::movement::restarts;
 use crate::movement::restarts::OTHER_WAY;
 use crate::movement::restarts::is_known;
-use crate::movement::timers;
 use crate::movement::waiting;
 use crate::movement::waiting::early_moves;
 use crate::movement::waiting::flights;
+use crate::movement::write::Life;
+use crate::movement::write::speeds_in_use;
+use crate::movement::write::start_losses;
 use crate::reaction;
 use crate::reaction::hits::Shots;
 use crate::wall::write::NewTurns;
@@ -40,14 +42,9 @@ use crate::wall::write::Turns;
 use contracts::Effort;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
-use contracts::model::profiles::Change;
 use contracts::model::profiles::First;
-use contracts::model::profiles::Half;
-use contracts::model::profiles::Movement;
 use contracts::model::profiles::Pattern;
 use contracts::model::profiles::Range;
-use contracts::model::profiles::Start;
-use contracts::model::profiles::Swing;
 use contracts::model::profiles::weighted_mean;
 use contracts::report::Report;
 use physics::walls::Room;
@@ -61,30 +58,6 @@ const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the 
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
-
-/// Reason for a bot that only starts its first life in the same direction each time.
-const FIRST_LIFE: &str =
-    "the direction in which its first life begins is random instead of always the same";
-
-/// What happens to a bot that turns around at its start.
-const AT_ONCE: &str = "it begins in the direction that it took after a short way in the other one, where it \
-                       turned around because it was still slow";
-
-/// Seconds that a run usually lasts.
-const USUAL_RUN: f64 = 60.0;
-
-/// Weight of left and right if the first direction ahead or back is known. The game divides the weights
-/// of ahead and back by the sum of all four, and those of left and right only by their own.
-const LIGHT: f64 = 1e-3;
-
-/// How long a bot lives.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Life {
-    /// Its usual length in seconds.
-    pub time: f64,
-    /// Whether it can end within a run.
-    pub can_end: bool,
-}
 
 /// What the player and the room have to do with the movement of a bot.
 #[derive(Debug)]
@@ -129,7 +102,7 @@ pub(crate) fn write(
     let main = longest_used(bot, patterns.iter().copied());
     let movement = &bot.character.movement;
     let mut events = Vec::from_iter(boosts::event(bot));
-    events.extend(timers::event(bot));
+    events.extend(freezes::event(bot));
     events.extend(lives::event(&bot.character, penalty));
     let Some(main) = main.map(|pattern| &pattern.value) else {
         let mut records = events::write::records(events, reasons);
@@ -169,10 +142,12 @@ pub(crate) fn write(
     let is_flying = movement.flight.is_some() && main.upward.is_some();
     let looks = turns.looks() || keeping.is_some() || (is_flying && bot.keeps_view);
     let is_risky = |first| speed > 0.0 && looks && is_known(first);
-    let is_fresh =
-        must_wait(bot) && can_hurt && patterns.len() == 1 && is_risky(start(main, life.can_end));
+    let is_fresh = must_wait(bot)
+        && can_hurt
+        && patterns.len() == 1
+        && is_risky(movement::write::start(main, life.can_end));
     if is_fresh {
-        let still = pattern_records(&Pattern::default(), None, First::default());
+        let still = movement::write::records(&Pattern::default(), None, First::default());
         let name = restarts::name(&main.name);
         let name = parts.add(&MOVEMENT, &name, &MOVEMENT_RECORDS, still)?;
         records.extend(restarts::records(&name));
@@ -182,16 +157,16 @@ pub(crate) fn write(
         let [profile, weight, has_time, min, max] = slot;
         let mut reasons = turns.losses(index, &pattern.value);
         let sideways = turns.sideways(index, &pattern.value);
-        let first = turns.first(index, start(&pattern.value, life.can_end));
+        let first = turns.first(index, movement::write::start(&pattern.value, life.can_end));
         if speed > 0.0 {
             reasons.extend(start_losses(&pattern.value, first));
         }
         reasons.extend((is_risky(first) && !is_fresh).then_some(OTHER_WAY));
-        let mut changes = pattern_records(&pattern.value, sideways, first);
+        let mut changes = movement::write::records(&pattern.value, sideways, first);
         if let Some(keeping) = keeping.filter(|_| ptr::eq(&pattern.value, main)) {
             changes.extend(distance::write::pauses(&keeping));
         }
-        changes.extend(jump::write::pattern_records(&pattern.value, bot));
+        changes.extend(pattern_records(&pattern.value, bot));
         reasons.extend(jump::write::loss(&pattern.value, bot));
         changes.extend(crouch::write::records(&pattern.value, bot, &mut reasons));
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
@@ -322,123 +297,4 @@ fn only_speed(
     let speeds = speeds.iter();
     let speeds = speeds.map(|(speed, part, share)| (speed * part, *share));
     weighted_mean(&speeds.collect::<Vec<_>>()).unwrap_or(movement.speed)
-}
-
-/// Returns the speed in each direction that a bot takes with a movement profile, with how long
-/// it does, if the profile has this share of its time.
-fn speeds_in_use(
-    pattern: &Pattern,
-    pattern_share: f64,
-    life: Life,
-    movement: &Movement,
-) -> impl Iterator<Item = (f64, f64)> + use<> {
-    let is_diagonal = pattern.sideways.is_some();
-    let first = start(pattern, life.can_end).forward;
-    let [level, ahead, back] = first.map_or_else(
-        || pattern.shares(),
-        |first| pattern.shares_in_life(first.half, life.time),
-    );
-    let speed = movement.speed;
-    [
-        (
-            speed * movement.directions.sideways,
-            level.filter(|_| is_diagonal),
-        ),
-        (speed, ahead),
-        (speed * back_factor(movement, is_diagonal), back),
-    ]
-    .into_iter()
-    .filter_map(move |(speed, share)| Some((speed, pattern_share * share?)))
-}
-
-/// Tells whether a bot moves ahead and back without a pause when it left its
-/// distance: by its own pattern, or because it never reaches a single distance.
-fn is_forced(pattern: &Pattern) -> bool {
-    let is_single = |distance: Range| distance.min == distance.max;
-    pattern.forward.is_some() || pattern.distance.is_some_and(is_single)
-}
-
-/// Returns the first directions that a bot gets. It takes them in each life, so one that can die only
-/// gets those that it does so in the source, and those in which it stays.
-fn start(pattern: &Pattern, can_die: bool) -> First {
-    let is_kept = |start: &Start| start.returns || !can_die;
-    let turns_by_hits = |other: Change| {
-        let change = pattern.reaction.map(|reaction| reaction.change);
-        change.is_some_and(|change| change != other)
-    };
-    let stays_ahead = !pattern.turns && !turns_by_hits(Change::Sideways);
-    let stays_aside = !pattern.turns && !turns_by_hits(Change::Forward) && pattern.walls.is_none();
-    First {
-        sideways: pattern
-            .first
-            .sideways
-            .filter(|start| is_kept(start) || stays_aside && lasts(pattern.sideways, start.half)),
-        forward: pattern
-            .first
-            .forward
-            .filter(|start| is_kept(start) || stays_ahead && lasts(pattern.forward, start.half)),
-        upward: pattern.first.upward.filter(is_kept),
-    }
-}
-
-/// Tells whether a bot does not end one of the directions of a movement by its own times in a usual run.
-fn lasts(swing: Option<Swing>, half: Half) -> bool {
-    let time = swing.map(|swing| match half {
-        Half::There => swing.there.min,
-        Half::Back => swing.back.min,
-    });
-    time.is_some_and(|time| time >= USUAL_RUN)
-}
-
-/// Returns what is different about the first directions of a bot, if it gets some.
-fn start_losses(pattern: &Pattern, first: First) -> Vec<&'static str> {
-    let old = pattern.first;
-    let is_lost = [
-        (old.sideways, first.sideways),
-        (old.forward, first.forward),
-        (old.upward, first.upward),
-    ]
-    .iter()
-    .any(|(old, new)| old.is_some() && new.is_none());
-    let is_turned = first.sideways.is_some() && first.sideways != old.sideways;
-    let found = [(is_lost, FIRST_LIFE), (is_turned, AT_ONCE)];
-    let found = found.into_iter();
-    found
-        .filter_map(|(is_so, reason)| is_so.then_some(reason))
-        .collect()
-}
-
-/// Returns the records of a movement profile for its directions, with some times to the sides.
-fn pattern_records(pattern: &Pattern, sideways: Option<Swing>, first: First) -> Vec<NamedValue> {
-    let [left, right] = weights(pattern.sideways, first.sideways);
-    let [ahead, back] = weights(pattern.forward, first.forward);
-    let scale = if first.forward.is_some() { LIGHT } else { 1.0 };
-    let sideways = sideways.unwrap_or_default();
-    let forward = pattern.forward.unwrap_or_default();
-    let mut records = vec![
-        ("LeftWeight", number(scale * left)),
-        ("RightWeight", number(scale * right)),
-        ("ForwardWeight", number(ahead)),
-        ("BackWeight", number(back)),
-        ("LeftMinTime", number(sideways.there.min)),
-        ("LeftMaxTime", number(sideways.there.max)),
-        ("RightMinTime", number(sideways.back.min)),
-        ("RightMaxTime", number(sideways.back.max)),
-        ("ForwardMinTime", number(forward.there.min)),
-        ("ForwardMaxTime", number(forward.there.max)),
-        ("BackMinTime", number(forward.back.min)),
-        ("BackMaxTime", number(forward.back.max)),
-        ("ForcedLR?", Value::Bool(pattern.sideways.is_some())),
-        ("ForcedFB?", Value::Bool(is_forced(pattern))),
-    ];
-    for (swing, [chance, min, max]) in [sideways, forward].into_iter().zip(PAUSES) {
-        if swing.pause.max > 0.0 {
-            records.extend([
-                (chance, number(1.0)),
-                (min, number(swing.pause.min)),
-                (max, number(swing.pause.max)),
-            ]);
-        }
-    }
-    records
 }
