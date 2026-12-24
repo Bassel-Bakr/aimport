@@ -11,7 +11,6 @@
 //! away from a wall, so the new one turns around farther from that wall. Pushes also make it faster than
 //! it gets by itself, which a higher speed can stand in for (C-045).
 
-pub(crate) mod floors;
 pub(crate) mod looking;
 pub(crate) mod read;
 pub(crate) mod search;

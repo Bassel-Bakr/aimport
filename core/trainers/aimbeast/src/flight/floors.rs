@@ -4,6 +4,9 @@
 //! turns the bot around if one is nearer than its range (`AB_M_BOT.txt` L3205-3230). The bot still has to
 //! slow down then. A look is only as long as its range for bots of version 1.9 or later (L8508).
 
+#[cfg(test)]
+mod tests;
+
 use crate::common::looks::HEIGHTS;
 use crate::file::parts::NamedValue;
 use crate::file::parts::number;
