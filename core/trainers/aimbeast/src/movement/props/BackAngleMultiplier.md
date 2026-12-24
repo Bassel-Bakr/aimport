@@ -2,7 +2,7 @@
 label: –
 scenario: character.movement.directions.back_part
 unit: –
-depends on:
+depends on: GameVersion
 status: read
 rules: C-008
 section: Characters and bots

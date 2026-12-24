@@ -2,7 +2,7 @@
 label: –
 scenario: bot.patterns.jumps.interval
 unit: s
-depends on: JumpMaxCount
+depends on: JumpMaxCount, GameVersion
 status: read
 rules: C-028, C-034
 section: Movement profile

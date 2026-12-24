@@ -2,7 +2,7 @@
 label: –
 scenario: bot.character.movement
 unit: –
-depends on: MovSpeed, MovAcceleration
+depends on: MovSpeed, CrouchMovSpeed, MovAcceleration
 status: read
 rules:
 section: Characters and bots
