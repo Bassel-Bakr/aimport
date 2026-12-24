@@ -17,11 +17,7 @@ const SOURCES: [&str; 8] = [
 ];
 
 /// The texts of its help.
-const HELP: [&str; 3] = [
-    "CHANGELOG.md",
-    "docs/about.md",
-    "docs/features.md",
-];
+const HELP: [&str; 3] = ["CHANGELOG.md", "docs/about.md", "docs/features.md"];
 
 /// The types of the files that the page can have, by the ends of their names.
 const KINDS: [(&str, &str); 4] = [
