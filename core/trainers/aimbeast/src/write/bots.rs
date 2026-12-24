@@ -33,6 +33,8 @@ use crate::reaction::pushes::Effect;
 use crate::reaction::pushes::Pushes;
 use crate::reaction::slowing;
 use crate::reaction::slowing::is_used;
+use crate::score::write::SCORE_MULTIPLIERS;
+use crate::score::write::penalty;
 use crate::session::write::ends_by_kills;
 use crate::spawn::lives;
 use crate::spawn::waves;
@@ -42,7 +44,6 @@ use crate::wall::write::NewTurns;
 use crate::weapon::guns;
 use crate::write::movement;
 use crate::write::movement::Influences;
-use crate::write::penalty;
 use contracts::Effort;
 use contracts::model::BotKind;
 use contracts::model::Order;
@@ -57,14 +58,6 @@ use std::error::Error;
 
 /// Delay in seconds from which a bot never comes back within a run.
 const NEVER: f64 = 100.0;
-
-/// Records with the factors of the points for a kill, a hit on the body and a hit
-/// on the head.
-pub(crate) const SCORE_MULTIPLIERS: [&str; 3] = [
-    "KillScoreMultiplier",
-    "BodyHitScoreMultiplier",
-    "HeadshotScoreMultiplier",
-];
 
 /// Reason for bots that only help others.
 const HELPER: &str =

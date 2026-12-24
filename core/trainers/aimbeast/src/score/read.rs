@@ -1,0 +1,171 @@
+//! Reads what gives points and what multiplies the score.
+
+use crate::file::format::Tag;
+use crate::file::format::TagValue;
+use crate::file::format::Value;
+use crate::score::write::NO_DEBT;
+use crate::score::write::WHOLE_POINTS;
+use contracts::model::BotKind;
+use contracts::model::Losses;
+use contracts::model::Multipliers;
+use contracts::model::Points;
+use contracts::model::Sourced;
+use contracts::model::profiles::Player;
+use contracts::report::Report;
+use support::settings::Settings;
+
+/// Reads what gives points, except for events.
+pub(crate) fn points(settings: &Settings) -> Points {
+    let per_kill = settings.sourced_number("ScorePerKill");
+    let key = "DivideByLifetime(ScorePerKill)";
+    let by_lifetime = per_kill.value > 0.0 && settings.flag(key);
+    Points {
+        per_kill: if by_lifetime {
+            per_kill
+        } else {
+            whole_points(settings, "ScorePerKill")
+        },
+        by_lifetime: settings.sourced(by_lifetime, &[key][..usize::from(by_lifetime)]),
+        per_body_hit: whole_points(settings, "ScorePerBodyHit"),
+        per_headshot: whole_points(settings, "ScorePerHeadshot"),
+        only_headshots: settings.sourced(settings.flag("OnlyHeadshot?"), &["OnlyHeadshot?"]),
+        others: !settings.is_default("ScoringSystem"),
+        ..Points::default()
+    }
+}
+
+/// Reads points, which Aimbeast rounds each time that it adds them.
+fn whole_points(settings: &Settings, key: &str) -> Sourced<f64> {
+    let mut points = settings.sourced_number(key);
+    if points.value.fract() != 0.0 {
+        points.value = points.value.round();
+        points = points.caveat(WHOLE_POINTS);
+    }
+    points
+}
+
+/// Reads both multipliers, which may be the same. The score has the square root of each
+/// (docs/porting-followup.md, C-028).
+pub(crate) fn multipliers(settings: &Settings, report: &mut Report) -> Multipliers {
+    let mut multipliers = Multipliers::default();
+    for key in ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"] {
+        let sources = settings.describe(&[key]);
+        let multiplier = match settings.text(key).to_ascii_uppercase().as_str() {
+            "ACCURACY" => &mut multipliers.accuracy,
+            "CRITICAL RATE" => &mut multipliers.critical_rate,
+            "DAMAGE DONE" => &mut multipliers.damage_done,
+            "KILLS/DEATHS" => &mut multipliers.kills_per_death,
+            "TIME REMAINING" => &mut multipliers.time_left,
+            "NONE" => continue,
+            _ => {
+                let reason = "Aimbeast does not know this multiplier, so it has no effect";
+                report.add(&sources, None, &[reason]);
+                continue;
+            }
+        };
+        multiplier.value += 0.5;
+        multiplier.sources.extend(sources);
+    }
+    multipliers
+}
+
+/// Reads the points that these events take for each miss, and reports all other
+/// active ones. The first entries are active.
+pub(crate) fn read_events(
+    settings: &Settings,
+    events: Option<&Value>,
+    points: &mut Points,
+    losses: &mut Losses,
+    report: &mut Report,
+) {
+    let events = match events {
+        Some(Value::Structs(events)) if settings.flag("Enable Events?") => events,
+        _ => return,
+    };
+    let active = settings.number("Events Amount").unwrap_or_default() as usize;
+    for (number, event) in (1..).zip(&events.elements).take(active) {
+        let trigger = text_field(event, "EventTrigger");
+        let always = trigger == "ON MISS" && number_field(event, "EventChance") >= 1.0;
+        let effects = match field(event, "EventsTriggered") {
+            Some(TagValue::Structs(effects)) => effects.elements.as_slice(),
+            _ => &[],
+        };
+        let count = number_field(event, "EventTriggeredAmount") as usize;
+        for effect in effects.iter().take(count) {
+            let label = text_field(effect, "EventTriggered").to_ascii_uppercase();
+            let (amount, is_penalty) = match label.as_str() {
+                "POINTS PENALTY" => (number_field(effect, "PointsPenaltyAmount"), true),
+                "POINTS BONUS" => (number_field(effect, "PointsBonusAmount"), false),
+                _ => (0.0, false),
+            };
+            let source = format!("event {number}: {trigger}, {label} {amount}");
+            if always && is_penalty && amount > 0.0 {
+                losses.per_miss.value += amount;
+                losses.per_miss.sources.push(source);
+            } else {
+                points.others |= label == "POINTS BONUS";
+                report.add(&[source], None, &["this event is not converted yet"]);
+            }
+        }
+    }
+    if losses.per_miss.value > 0.0 {
+        losses.per_miss.caveats.push(NO_DEBT);
+    }
+}
+
+/// Finds a struct field by its name without the generated suffix.
+fn field<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
+    let mut tags = tags.iter();
+    tags.find(|tag| tag.name.to_string().split('_').next() == Some(name))
+        .map(|tag| &tag.value)
+}
+
+/// Returns a text field, which is empty if it is missing.
+fn text_field(tags: &[Tag], name: &str) -> String {
+    match field(tags, name) {
+        Some(TagValue::Str(text)) => text.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// Returns a number field, which is 0 if it is missing.
+fn number_field(tags: &[Tag], name: &str) -> f64 {
+    match field(tags, name) {
+        Some(TagValue::Int(number)) => f64::from(*number),
+        Some(TagValue::Float(number)) => f64::from(*number),
+        _ => 0.0,
+    }
+}
+
+/// Multiplies the points by the factors of the bots for a kill, a hit on the body
+/// and one on the head, if all bots have the same ones.
+pub(crate) fn multiply(points: &mut Points, factors: &[[f64; 3]]) {
+    let Some(first) = factors.first() else {
+        return;
+    };
+    let is_even = factors.iter().all(|factors| factors == first);
+    let all = [
+        &mut points.per_kill,
+        &mut points.per_body_hit,
+        &mut points.per_headshot,
+    ];
+    for (index, points) in all.into_iter().enumerate() {
+        if !is_even {
+            let caveat = "the bots have different factors for points, which are not converted yet";
+            points.caveats.push(caveat);
+        } else if first[index] != 1.0 {
+            points.value = (points.value * first[index]).round();
+            points
+                .caveats
+                .push("the bots' own factor for these points is included");
+        }
+    }
+}
+
+/// Tells whether each hit on the body kills any of these bots.
+pub(crate) fn kills_at_once(player: &Player, kinds: &[BotKind]) -> bool {
+    let damages = player.weapons.iter().map(|it| it.value.damage.body);
+    let weakest = damages.fold(f64::INFINITY, f64::min);
+    let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
+    bots.all(|bot| !bot.value.survives(weakest))
+}

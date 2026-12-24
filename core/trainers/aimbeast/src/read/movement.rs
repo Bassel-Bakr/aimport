@@ -23,7 +23,6 @@ use crate::jump::jetpack;
 use crate::jump::jetpack::read_key;
 use crate::jump::tries::Tries;
 use crate::movement::coupled;
-use crate::movement::fading;
 use crate::movement::freezes;
 use crate::movement::read::TURNS;
 use crate::movement::read::chosen;
@@ -39,6 +38,7 @@ use crate::movement::speeds;
 use crate::movement::stops;
 use crate::movement::waiting;
 use crate::reaction::write as reactions;
+use crate::score::health;
 use crate::wall::write as walls;
 use contracts::model::Sourced;
 use contracts::model::profiles::Boost;
@@ -124,7 +124,7 @@ pub(crate) fn read(
             mean_pause(bot),
         )
     });
-    found.worth = fading::read(&mut events, bot);
+    found.worth = health::read(&mut events, bot);
     let vertical = flight::read::read(bot, movement, &events, files, caveats);
     if let Some(vertical) = &vertical {
         fly(bot, movement, vertical.flight);

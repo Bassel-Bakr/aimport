@@ -25,7 +25,6 @@ use crate::jump::write::bot_records;
 use crate::jump::write::pattern_records;
 use crate::movement;
 use crate::movement::freezes;
-use crate::movement::lives;
 use crate::movement::restarts;
 use crate::movement::restarts::OTHER_WAY;
 use crate::movement::restarts::is_known;
@@ -37,6 +36,7 @@ use crate::movement::write::speeds_in_use;
 use crate::movement::write::start_losses;
 use crate::reaction;
 use crate::reaction::hits::Shots;
+use crate::score::penalties;
 use crate::wall::write::NewTurns;
 use crate::wall::write::Turns;
 use contracts::Effort;
@@ -103,7 +103,7 @@ pub(crate) fn write(
     let movement = &bot.character.movement;
     let mut events = Vec::from_iter(boosts::event(bot));
     events.extend(freezes::event(bot));
-    events.extend(lives::event(&bot.character, penalty));
+    events.extend(penalties::event(&bot.character, penalty));
     let Some(main) = main.map(|pattern| &pattern.value) else {
         let mut records = events::write::records(events, reasons);
         records.push(("MovementSpeed", number(movement.speed)));
