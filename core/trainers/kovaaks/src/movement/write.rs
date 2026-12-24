@@ -1,17 +1,27 @@
-//! Writes the movement of bots as dodge profiles (docs/kovaaks-sce-format.md,
-//! section 4.5).
+//! Writes the movement of characters, and that of bots as dodge profiles (docs/kovaaks-sce-format.md,
+//! sections 4.4 and 4.5).
 
 #[cfg(test)]
 mod tests;
 
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DODGE;
-use crate::file::text::format_number;
+use crate::file::text::{SHORTEST_DELAY, format_number};
 use contracts::model::Sourced;
 use contracts::model::profiles::{
-    Change, Crouching, First, Half, Held, Jumps, Pattern, Range, Reaction, Swing, WallTurn,
+    Change, Crouching, First, Half, Held, Jumps, Movement, Pattern, Range, Reaction, Swing,
+    WallTurn,
 };
 use contracts::report::Report;
+
+/// Seconds of fuel, and of new fuel in each second, that never runs out.
+const ENDLESS: f64 = 999.0;
+
+/// Lowest limit for the speed of falling that is written, because 0 means none.
+const SLOWEST_FALL: f64 = 0.001;
+
+/// Smallest way ahead for each part sideways that is written, because 0 means 1.
+const SMALLEST_PART: f64 = 0.01;
 
 /// Largest difference between two times that count as the same, as a share of the
 /// longest one.
@@ -31,6 +41,68 @@ const FOLLOWS: [(&str, &str); 2] = [
 /// Reason for a bot that follows the movement of the player until a hit.
 const NO_FOLLOWER: &str =
     "hits do not change its direction, because it does not follow the player's movement here";
+
+/// Returns the settings for how a character moves, and how far it does ahead or back for
+/// each part sideways.
+pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
+    let braking = movement.braking_deceleration;
+    let numbers = [
+        ("MaxSpeed", movement.speed),
+        ("StrafeSpeedMult", movement.directions.sideways),
+        ("BackSpeedMult", movement.directions.back),
+        ("ForwardSpeedBias", forward_part.max(SMALLEST_PART)),
+        ("MaxCrouchSpeed", movement.crouch_speed),
+        ("Acceleration", movement.acceleration),
+        ("CrouchingAcceleration", movement.acceleration),
+        ("Friction", movement.friction),
+        ("BrakingFrictionFactor", movement.braking_friction),
+        ("BrakingDeceleration", braking),
+        ("AirControl", movement.air_control),
+        ("AerialFriction", movement.air_friction),
+        ("Gravity", movement.gravity),
+        ("JumpVelocityMin", movement.jump_speed),
+        ("JumpVelocityMax", movement.jump_speed),
+        ("StepUpHeight", movement.step_height),
+    ];
+    let mut pairs = numbers
+        .map(|(key, value)| (key, format_number(value)))
+        .to_vec();
+    pairs.push(("CanPogoJump", movement.keeps_jumping.to_string()));
+    pairs.push(("BounceOffWalls", movement.bounces.to_string()));
+    if let Some(air) = movement.air_jumps {
+        pairs.push(("AirJumpCount", air.count.to_string()));
+        pairs.push(("AirJumpVelocity", format_number(air.speed)));
+    }
+    if let Some(speed) = movement.fall_speed {
+        let speed = format_number(speed.max(SLOWEST_FALL));
+        pairs.push(("TerminalVelocity", speed));
+    }
+    if let Some(flight) = movement.flight {
+        pairs.extend([
+            ("IsFlyer", true.to_string()),
+            ("FlightVelocityUp", format_number(flight.up_speed)),
+            ("FlightVelocityDown", format_number(flight.down_speed)),
+            ("FlightAccelUp", format_number(flight.up_acceleration)),
+            ("FlightAccelDown", format_number(flight.down_acceleration)),
+        ]);
+    }
+    if let Some(jetpack) = movement.jetpack {
+        pairs.extend([
+            ("HasJetpack", true.to_string()),
+            ("JetpackThrust", format_number(jetpack.acceleration)),
+            ("JetpackMaxZVelocity", format_number(jetpack.speed)),
+            (
+                "JetpackAirControlWithThrust",
+                format_number(jetpack.air_control),
+            ),
+            ("JetpackActivationDelay", format_number(SHORTEST_DELAY)),
+            ("JetpackFullFuelTime", format_number(ENDLESS)),
+            ("JetpackFuelIncPerSec", format_number(ENDLESS)),
+            ("JetpackFuelRegensInAir", true.to_string()),
+        ]);
+    }
+    pairs
+}
 
 /// Writes the patterns of a bot, which follows the path of its spawn point if it has one, and
 /// returns their names.

@@ -3,6 +3,9 @@
 use geometry::space::Point;
 use support::settings::parse_signed;
 
+/// Shortest time in seconds before something happens that is written.
+pub(crate) const SHORTEST_DELAY: f64 = 0.001;
+
 /// Writes a number like the game, with up to six decimals and at least one.
 pub(crate) fn format_number(number: f64) -> String {
     let text = format!("{number:.6}");

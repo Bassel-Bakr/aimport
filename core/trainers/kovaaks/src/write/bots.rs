@@ -10,7 +10,7 @@ use crate::file::text::format_number;
 use crate::movement::directions::{
     TURNS, both_parts, forward_part, part_reason, parts_in_use, turns_in_air,
 };
-use crate::movement::write as movement;
+use crate::movement::write as movements;
 use crate::path::write::{follow, of_bot};
 use crate::session::write::bot_lives;
 use crate::spawn::write as slots;
@@ -98,7 +98,6 @@ pub(crate) fn profiles(
             parts = both_parts(bot.value.character.movement.directions);
         }
         let role = Role {
-            forward_part: forward_part(&parts),
             weapons: &[],
             respawn_delay: bot.value.respawn_delay,
             free_radius: bot.value.free_radius,
@@ -107,14 +106,16 @@ pub(crate) fn profiles(
             can_crouch: false,
             invincible: bot.value.character.invincible && !invincible,
         };
-        let mut pairs = bodies::character(&bot.value.character, &role);
+        let character = &bot.value.character;
+        let movement = movements::character(&character.movement, forward_part(&parts));
+        let mut pairs = bodies::character(character, &role, movement);
         pairs.extend(crouching::character(&bot.value, &mut reasons));
         pairs.push(("DisableCharacterCollision", (!bot.value.blocks).to_string()));
         let abilities = abilities::write(&bot.value, &kind.name, sections, report);
         pairs.extend(abilities.character);
         let character = sections.add(&CHARACTER, &kind.name, pairs);
         let follows = path.is_some();
-        let patterns = movement::write(&bot.value.patterns, follows, sections, report);
+        let patterns = movements::write(&bot.value.patterns, follows, sections, report);
         let mut pairs = settings(&bot.value, &character, &patterns);
         pairs.extend(abilities.bot);
         let name = sections.add(&BOT, &kind.name, pairs);

@@ -6,6 +6,7 @@ use crate::file::header::Header;
 use crate::file::sections::{Sections, show};
 use crate::file::templates::CHARACTER;
 use crate::movement::directions::{both_parts, forward_part, part_reason};
+use crate::movement::write as movements;
 use crate::session::misses::HURT;
 use crate::weapon::write as weapons;
 use crate::write::bots::ignores_body_hits;
@@ -48,7 +49,6 @@ pub(crate) fn character(
     let character = &player.value.character;
     let parts = both_parts(character.movement.directions);
     let role = Role {
-        forward_part: forward_part(&parts),
         weapons: &weapons,
         respawn_delay: Range::default(),
         free_radius: 0.0,
@@ -57,7 +57,8 @@ pub(crate) fn character(
         can_crouch: character.movement.crouch_speed > 0.0,
         invincible: character.invincible && !ends_at_miss,
     };
-    let pairs = bodies::character(character, &role);
+    let movement = movements::character(&character.movement, forward_part(&parts));
+    let pairs = bodies::character(character, &role, movement);
     let name = sections.add(&CHARACTER, &model.character.value, pairs);
     let is_hurt = ends_at_miss && character.invincible;
     let mut reasons = Vec::from_iter(part_reason(&parts));

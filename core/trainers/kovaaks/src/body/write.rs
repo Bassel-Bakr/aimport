@@ -4,23 +4,11 @@
 use crate::body::HEALTH_STEP;
 use crate::common::rise::Rise;
 use crate::file::sections::Pair;
-use crate::file::text::{format_number, format_vector};
-use contracts::model::profiles::{Character, ClearView, Hitbox, Movement, Range, Shape};
+use crate::file::text::{SHORTEST_DELAY, format_number, format_vector};
+use contracts::model::profiles::{Character, ClearView, Hitbox, Range, Shape};
 
 /// Number of weapons that a character can carry.
 const WEAPONS: usize = 8;
-
-/// Shortest time in seconds before something happens that is written.
-const SHORTEST_DELAY: f64 = 0.001;
-
-/// Seconds of fuel, and of new fuel in each second, that never runs out.
-const ENDLESS: f64 = 999.0;
-
-/// Lowest limit for the speed of falling that is written, because 0 means none.
-const SLOWEST_FALL: f64 = 0.001;
-
-/// Smallest way ahead for each part sideways that is written, because 0 means 1.
-const SMALLEST_PART: f64 = 0.01;
 
 /// What a character profile says besides the character itself.
 pub(crate) struct Role<'a> {
@@ -34,16 +22,14 @@ pub(crate) struct Role<'a> {
     pub clear_view: Option<ClearView>,
     /// Whether hits on the body do nothing.
     pub only_headshots: bool,
-    /// How far it moves ahead or back for each part sideways, if it does both at once.
-    pub forward_part: f64,
     /// Whether the character can crouch.
     pub can_crouch: bool,
     /// Whether the profile says that nothing takes health away.
     pub invincible: bool,
 }
 
-/// Returns the settings of a character that differ from the template.
-pub(crate) fn character(character: &Character, role: &Role) -> Vec<Pair> {
+/// Returns the settings of a character that differ from the template, with these for its movement.
+pub(crate) fn character(character: &Character, role: &Role, movement: Vec<Pair>) -> Vec<Pair> {
     let mut weapons = role.weapons.to_vec();
     weapons.resize(WEAPONS, String::new());
     let delay = |time: f64| format_number(time.max(SHORTEST_DELAY));
@@ -75,7 +61,7 @@ pub(crate) fn character(character: &Character, role: &Role) -> Vec<Pair> {
         pairs.push(("BlockSpawnDistance", format_number(view.reach)));
     }
     pairs.extend(hitbox(&character.hitbox));
-    pairs.extend(movement(&character.movement, role.forward_part));
+    pairs.extend(movement);
     pairs
 }
 
@@ -127,68 +113,6 @@ fn hitbox(hitbox: &Hitbox) -> Vec<Pair> {
             pairs.push((radius, format_number(head.radius)));
             pairs.push((offset, format_number(head.offset - head.radius)));
         }
-    }
-    pairs
-}
-
-/// Returns the settings for how a character moves, and how far it does ahead or back for
-/// each part sideways.
-fn movement(movement: &Movement, forward_part: f64) -> Vec<Pair> {
-    let braking = movement.braking_deceleration;
-    let numbers = [
-        ("MaxSpeed", movement.speed),
-        ("StrafeSpeedMult", movement.directions.sideways),
-        ("BackSpeedMult", movement.directions.back),
-        ("ForwardSpeedBias", forward_part.max(SMALLEST_PART)),
-        ("MaxCrouchSpeed", movement.crouch_speed),
-        ("Acceleration", movement.acceleration),
-        ("CrouchingAcceleration", movement.acceleration),
-        ("Friction", movement.friction),
-        ("BrakingFrictionFactor", movement.braking_friction),
-        ("BrakingDeceleration", braking),
-        ("AirControl", movement.air_control),
-        ("AerialFriction", movement.air_friction),
-        ("Gravity", movement.gravity),
-        ("JumpVelocityMin", movement.jump_speed),
-        ("JumpVelocityMax", movement.jump_speed),
-        ("StepUpHeight", movement.step_height),
-    ];
-    let mut pairs = numbers
-        .map(|(key, value)| (key, format_number(value)))
-        .to_vec();
-    pairs.push(("CanPogoJump", movement.keeps_jumping.to_string()));
-    pairs.push(("BounceOffWalls", movement.bounces.to_string()));
-    if let Some(air) = movement.air_jumps {
-        pairs.push(("AirJumpCount", air.count.to_string()));
-        pairs.push(("AirJumpVelocity", format_number(air.speed)));
-    }
-    if let Some(speed) = movement.fall_speed {
-        let speed = format_number(speed.max(SLOWEST_FALL));
-        pairs.push(("TerminalVelocity", speed));
-    }
-    if let Some(flight) = movement.flight {
-        pairs.extend([
-            ("IsFlyer", true.to_string()),
-            ("FlightVelocityUp", format_number(flight.up_speed)),
-            ("FlightVelocityDown", format_number(flight.down_speed)),
-            ("FlightAccelUp", format_number(flight.up_acceleration)),
-            ("FlightAccelDown", format_number(flight.down_acceleration)),
-        ]);
-    }
-    if let Some(jetpack) = movement.jetpack {
-        pairs.extend([
-            ("HasJetpack", true.to_string()),
-            ("JetpackThrust", format_number(jetpack.acceleration)),
-            ("JetpackMaxZVelocity", format_number(jetpack.speed)),
-            (
-                "JetpackAirControlWithThrust",
-                format_number(jetpack.air_control),
-            ),
-            ("JetpackActivationDelay", format_number(SHORTEST_DELAY)),
-            ("JetpackFullFuelTime", format_number(ENDLESS)),
-            ("JetpackFuelIncPerSec", format_number(ENDLESS)),
-            ("JetpackFuelRegensInAir", true.to_string()),
-        ]);
     }
     pairs
 }
