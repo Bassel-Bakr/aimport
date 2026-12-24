@@ -1,7 +1,9 @@
 //! Reads what a miss costs a player whose shots explode at walls (docs/porting-followup.md, C-057).
 
+use crate::file::format::Section;
 use crate::file::kinds::WEAPON;
 use crate::file::profiles::Profiles;
+use crate::weapon::backfire;
 use contracts::model::profiles::{Bot, Character};
 use contracts::model::{Scenario, Sourced};
 use support::settings::Settings;
@@ -128,4 +130,34 @@ fn charge_misses(scenario: &mut Scenario, hurt: f64, sources: Vec<String>) {
 /// Tells whether a bot also hurts the player.
 fn hurts_player(bot: &Bot) -> bool {
     bot.gun.is_some() || bot.blast > 0.0
+}
+
+/// Lists what is lost about the explosions of a weapon. They are always there at walls, and for
+/// projectiles that hit a bot only with a switch (docs/porting-followup.md, C-029).
+pub(crate) fn explosion_losses(
+    section: Option<&Section>,
+    is_invincible: bool,
+) -> impl Iterator<Item = &'static str> {
+    let profile = WEAPON.read(section);
+    let number = |key| profile.number(key).unwrap_or_default();
+    let [center, edge] = ["DamageAtCenter", "DamageAtEdge"].map(number);
+    let explodes = profile.flag("Explosive") && number("Radius") > 0.0;
+    let is_projectile = profile.text("Type").eq_ignore_ascii_case("Projectile");
+    let hits = profile.flag("ExplodesOnContactWithEnemy");
+    let hurts_player = center.max(edge) * number("SelfDamageMultiplier") > 0.0 && !is_invincible;
+    let varies = [center, edge] != [number("DamagePerShot"); 2];
+    let losses = [
+        (
+            !is_projectile,
+            "its bullets do not explode, because only projectiles do",
+        ),
+        (is_projectile && !hits, backfire::WALL),
+        (is_projectile && hurts_player, backfire::PLAYER),
+        (
+            is_projectile && hits && varies,
+            "explosions do the same damage at any distance",
+        ),
+    ];
+    let losses = losses.into_iter();
+    losses.filter_map(move |(is_lost, loss)| (explodes && is_lost).then_some(loss))
 }

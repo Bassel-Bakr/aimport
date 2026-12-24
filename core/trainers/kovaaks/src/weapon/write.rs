@@ -1,10 +1,9 @@
 //! Writes the weapons (docs/kovaaks-sce-format.md, section 4.6).
 
-use crate::OUT_OF_REACH;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::WEAPON;
 use crate::file::text::{format_number, format_vector};
-use crate::weapon::misses;
+use crate::weapon::{OUT_OF_REACH, misses};
 use contracts::model::Sourced;
 use contracts::model::profiles::{Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon};
 use contracts::report::Report;

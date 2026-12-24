@@ -5,9 +5,10 @@ use crate::common::slots;
 use crate::file::kinds::{BOT, WEAPON};
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
-use crate::read::profiles::explosion_losses;
-use crate::read::{bots, characters, profiles};
+use crate::read::{bots, characters};
 use crate::spawn::room::{INVERTED, blocks_view, clear_view};
+use crate::weapon::backfire::explosion_losses;
+use crate::weapon::read as weapons;
 use contracts::model::Sourced;
 use contracts::model::profiles::{Player, Weapon};
 use support::settings::Settings;
@@ -21,7 +22,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
     let invincible = top.sourced(top.flag(key) || profile.flag(key), &[key]);
     let mut weapons: Vec<Sourced<Weapon>> = Vec::new();
     for name in split_names(profile.text("WeaponProfileNames")) {
-        let weapon = profiles::weapon(profiles, name, &found.sources, profile);
+        let weapon = weapons::read(profiles, name, &found.sources, profile);
         let losses = explosion_losses(profiles.section(&WEAPON, name), invincible.value);
         let weapon = losses.fold(weapon, Sourced::caveat);
         if !weapons.contains(&weapon) {

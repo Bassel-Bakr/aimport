@@ -39,10 +39,6 @@ use simulation::zones::actor::{Height, Manner};
 /// Time limit in game seconds from which KovaaKs authors mean "no time limit".
 const INFINITE_TIME: f64 = 100_000.0;
 
-/// Distance at which nearly all real weapons start to lose damage, which is
-/// farther than any map is wide.
-const OUT_OF_REACH: f64 = 100_000.0;
-
 /// Reason for the challenge mode, which KovaaKs stores and other games may not.
 const CHALLENGE: &str = "AimPort treats every scenario as a challenge with a time limit";
 

@@ -1,5 +1,8 @@
 //! Puts the bots of a scenario together (docs/kovaaks-sce-format.md, sections 3.4 and 4.2 to 4.6).
 
+#[cfg(test)]
+mod tests;
+
 use crate::body::read::{HEALING, heals};
 use crate::common::fuse::AT_ONCE;
 use crate::crouch::read as crouching;

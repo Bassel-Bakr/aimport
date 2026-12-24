@@ -6,7 +6,7 @@ use crate::file::kinds::{ABILITIES, DASH, GUN, Kind, MELEE, WEAPON};
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
 use crate::reaction::pushes::push;
-use crate::read::profiles::reaches_nobody;
+use crate::weapon::read::reaches_nobody;
 use contracts::model::Sourced;
 use contracts::model::profiles::Bot;
 use support::settings::Settings;

@@ -1,9 +1,12 @@
 //! What only the tables of KovaaKs have (docs/porting-followup.md, C-027): the random numbers of the
 //! game, and the settings of a section.
 
+use crate::Kovaaks;
 use crate::file::format::{Line, Section};
 use crate::file::kinds::Kind;
-use contracts::model::profiles::{Held, Range};
+use contracts::model::Scenario;
+use contracts::model::profiles::{Bot, Held, Range};
+use contracts::trainer::{Trainer, find_nothing};
 use support::settings::Settings;
 
 pub(crate) use support::recorded::Finding;
@@ -102,4 +105,21 @@ pub(crate) fn compare_key(
         return Finding::Same;
     }
     compare_equal(state.as_str(), expected)
+}
+
+/// Reads a scenario with one bot that has the same character as the player.
+pub(crate) fn scenario(top: &str, bot: &str, character: &str) -> Scenario {
+    let text = format!(
+        "PlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n{top}\n\
+         [Bot Profile]\nName=A\nCharacterProfile=Me\n{bot}\n\
+         [Character Profile]\nName=Me\n{character}\n[Map Data]\nreflex map version 8"
+    );
+    let found = Kovaaks.read(text.as_bytes(), "File", &find_nothing);
+    found.expect("the scenario is valid").0
+}
+
+/// Returns the bot of such a scenario.
+pub(crate) fn bot(scenario: &Scenario) -> &Bot {
+    let bot = scenario.bots.value.kinds[0].profile.as_ref();
+    &bot.expect("the bot is there").value
 }

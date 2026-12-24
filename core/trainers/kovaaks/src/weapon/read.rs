@@ -1,0 +1,157 @@
+//! Reads the weapons of the player and the bots (docs/kovaaks-sce-format.md, section 4.6).
+
+#[cfg(test)]
+mod tests;
+
+use crate::file::kinds::WEAPON;
+use crate::file::profiles::Profiles;
+use crate::file::text::parse_vector;
+use crate::weapon::hits::{damage, falloff, knockback, slowdown};
+use crate::weapon::spread::{Growth, PLAYED_FRAME};
+use crate::weapon::together::{NO_SIGHTS, TOGETHER, add_weapon, only_in_sights, second_weapons};
+use crate::weapon::{OUT_OF_REACH, aiming};
+use contracts::model::Sourced;
+use contracts::model::profiles::{Magazine, Projectile, Range, Recoil, Spread, Weapon};
+use support::settings::Settings;
+
+/// Distance in centimetres that a shot without a flight must reach to hit anybody.
+const NO_REACH: f64 = 1.0;
+
+/// Reads a weapon of a character with these settings.
+pub(crate) fn read(
+    profiles: &Profiles,
+    name: &str,
+    named_by: &[String],
+    player: &Settings,
+) -> Sourced<Weapon> {
+    let found = profiles.find(&WEAPON, name, named_by);
+    let profile = &found.value;
+    if let Some(other) = only_in_sights(profiles, profile) {
+        let other = read(profiles, other, named_by, player);
+        return other.with(&found).caveat(NO_SIGHTS);
+    }
+    let is_projectile = is_projectile(profile);
+    let number = |key| profile.number(key).unwrap_or_default();
+    let shots = |key| number(key) / number("AmmoPerShot").max(1.0);
+    let reach = number("MaxHitscanRange");
+    let pause = number("TimeBetweenShots");
+    let recoil = recoil(profile, pause);
+    let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
+    let growths = |keys: [&str; 2]| keys.map(|key| Growth::read(profile.text(key)));
+    let angles = |growths: &[Growth; 2]| growths.each_ref().map(|it| it.last(pause, PLAYED_FRAME));
+    let upright = growths(["SpreadSSH", "SpreadMSH"]);
+    let [standing, moving] = angles(&upright);
+    let crouched = angles(&growths(["SpreadSCH", "SpreadMCH"]));
+    let in_sights = angles(&growths(["SpreadSSA", "SpreadMSA"]));
+    let spreads =
+        [[standing, moving], in_sights].map(|[standing, moving]| Spread { standing, moving });
+    let aiming = aiming::read(profile, profiles.section(&WEAPON, name), spreads);
+    let (seconds, loses_other) = second_weapons(profiles, profile);
+    let aiming_losses = aiming::losses(profile, &aiming, spreads, loses_other);
+    let mut weapon = Weapon {
+        name: name.to_owned(),
+        damage: damage(profile),
+        falloff: falloff(profile),
+        reach: (!is_projectile && reach < OUT_OF_REACH).then_some(reach),
+        bullets: number("ShotsPerClick").max(1.0),
+        shot_interval: pause,
+        is_automatic: profile.text("Category").eq_ignore_ascii_case("FullyAuto"),
+        magazine: (shots("MagazineMax") > 0.0 && number("AmmoPerShot") > 0.0).then(|| Magazine {
+            shots: shots("MagazineMax"),
+            reload_time: number("ReloadTimeFromEmpty"),
+            shots_per_hit: 0.0,
+            shots_per_kill: shots("AmmoReloadedOnKill"),
+        }),
+        projectile: is_projectile.then(|| projectile(profile)),
+        spread: spreads[0],
+        recoil: has_recoil.then_some(recoil),
+        knockback: knockback(profile),
+        stun: Some(number("StunDuration")).filter(|time| *time > 0.0),
+        slowdown: slowdown(profile),
+        aiming,
+    };
+    for second in &seconds {
+        add_weapon(&mut weapon, second);
+    }
+    let is_charged = profile.text("Category") == "Charge";
+    let grows = upright
+        .iter()
+        .any(|it| it.last(pause, PLAYED_FRAME) > it.first());
+    let has_spread = weapon.spread != Spread::default();
+    let is_square = has_spread && !profile.flag("CircularSpread");
+    let can_walk = player.number("MaxSpeed") != Some(0.0);
+    let mut factors = ["AccelSpeedModifier", "MaxSpeedModifier"].into_iter();
+    let slows = can_walk && factors.any(|key| !profile.is_default(key));
+    let mut weapon = aiming_losses
+        .into_iter()
+        .fold(found.map(|_| weapon), Sourced::caveat);
+    if !seconds.is_empty() {
+        weapon = weapon.caveat(TOGETHER);
+    }
+    if is_charged {
+        weapon = weapon.caveat("it shoots at once instead of charging first");
+    }
+    if grows {
+        let caveat = "the spread is always as large as after many shots instead of growing";
+        weapon = weapon.caveat(caveat);
+    }
+    if is_square {
+        weapon = weapon.caveat("the spread is a circle instead of a square");
+    }
+    if player.flag("CanCrouch") && crouched != [standing, moving] {
+        weapon = weapon.caveat("the spread stays the same while the player crouches");
+    }
+    if slows {
+        weapon = weapon.caveat("how it changes the player's speed is not converted yet");
+    }
+    weapon
+}
+
+/// Reads the recoil of a weapon with this time between its shots. A new shot drops what is left of
+/// the last kick.
+fn recoil(profile: &Settings, pause: f64) -> Recoil {
+    let peak = profile.number("TimeToRecoilPeak").unwrap_or_default();
+    let share = if peak > pause { pause / peak } else { 1.0 };
+    Recoil {
+        up: profile.range("MinRecoilUp", "MaxRecoilUp").times(share),
+        sideways: profile
+            .range("MinRecoilHoriz", "MaxRecoilHoriz")
+            .times(share),
+        returns: profile.flag("RecoilAutoReset"),
+    }
+}
+
+/// Reads what a weapon shoots.
+pub(crate) fn projectile(profile: &Settings) -> Projectile {
+    let number = |key| profile.number(key).unwrap_or_default();
+    let speeds = ["MuzzleVelocityMin", "MuzzleVelocityMax"];
+    let speeds = speeds.map(|key| parse_vector(profile.text(key)).length());
+    let trails = ["ParticleProjectileTrail", "ProjectileTrail"].map(|key| profile.text(key));
+    Projectile {
+        speed: Range::new(speeds[0], speeds[1]).mean(),
+        gravity: number("GravityScale"),
+        radius: number("ProjectileEnemyHitRadius"),
+        explosion_radius: if profile.flag("Explosive") && profile.flag("ExplodesOnContactWithEnemy")
+        {
+            number("Radius")
+        } else {
+            0.0
+        },
+        has_trail: trails
+            .into_iter()
+            .any(|trail| !["", "None"].contains(&trail)),
+    }
+}
+
+/// Tells whether a weapon shoots projectiles that take time to fly.
+pub(crate) fn is_projectile(profile: &Settings) -> bool {
+    profile.text("Type").eq_ignore_ascii_case("Projectile")
+}
+
+/// Tells whether a weapon hits nobody: what it shoots does not fly, does not explode, and does not
+/// reach far enough.
+pub(crate) fn reaches_nobody(weapon: &Settings) -> bool {
+    let flies = weapon.text("Type").eq_ignore_ascii_case("Projectile");
+    let reach = weapon.number("MaxHitscanRange").unwrap_or_default();
+    !flies && !weapon.flag("Explosive") && reach < NO_REACH
+}

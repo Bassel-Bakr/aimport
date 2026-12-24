@@ -2,7 +2,7 @@
 
 use crate::file::kinds::{AIM, WEAPON};
 use crate::file::profiles::Profiles;
-use crate::read::profiles;
+use crate::weapon::read as weapons;
 use contracts::model::aiming::Aiming;
 use contracts::model::profiles::{Bot, Gun, Player, Range, Spread, Weapon};
 use contracts::model::{HitDamage, Sourced};
@@ -106,7 +106,7 @@ pub(crate) fn read(
         angle.is_some_and(|angle| angle > 0.0)
     })?;
     let gun = Gun {
-        weapon: one_bullet(profiles::weapon(profiles, name, &[], body).value),
+        weapon: one_bullet(weapons::read(profiles, name, &[], body).value),
         chance: chance(&way.value),
         delay: delay(&way.value),
     };

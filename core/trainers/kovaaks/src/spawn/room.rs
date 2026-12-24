@@ -1,5 +1,8 @@
 //! Reads where no bot appears: around others, and in the view of the player.
 
+#[cfg(test)]
+mod tests;
+
 use crate::common::step::distance_to_body;
 use contracts::model::profiles::ClearView;
 use support::settings::Settings;
