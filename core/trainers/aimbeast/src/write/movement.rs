@@ -469,12 +469,6 @@ fn shared_records(
     records
 }
 
-/// Returns how fast a bot moves ahead or back. If it moves sideways at the same
-/// time, the factor is how far it moves ahead for each part of that.
-pub(crate) fn speed_ahead(speed: f64, factor: Option<f64>) -> f64 {
-    factor.map_or(speed, |factor| speed * factor / factor.hypot(1.0))
-}
-
 /// Tells whether a bot moves ahead and back without a pause when it left its
 /// distance: by its own pattern, or because it never reaches a single distance.
 fn is_forced(pattern: &Pattern) -> bool {

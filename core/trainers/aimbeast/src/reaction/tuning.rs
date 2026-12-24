@@ -374,7 +374,7 @@ struct Target {
     /// Lowest and highest place of its middle.
     bounds: [f64; 2],
     /// Height above the floor at which its middle appears.
-    start: f64,
+    pub(crate) start: f64,
     /// Height from the floor to the ceiling.
     room: f64,
     /// The acceleration of its fall.
@@ -386,7 +386,7 @@ struct Target {
     /// The highest values in that.
     scales: Scales,
     /// Settings that come from the formula and from the keys of the bot.
-    formula: Settings,
+    pub(crate) formula: Settings,
     /// Whether the fall has to stay as it is.
     keeps_fall: bool,
 }
