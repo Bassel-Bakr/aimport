@@ -5,6 +5,7 @@ pub(crate) mod jetpack;
 pub(crate) mod knockback;
 pub(crate) mod pushes;
 pub(crate) mod read;
+pub(crate) mod replacement;
 #[cfg(test)]
 pub(crate) mod samples;
 pub(crate) mod slowing;
