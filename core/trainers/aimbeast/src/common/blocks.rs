@@ -1,9 +1,4 @@
-//! Builds solids from the blocks of the map editor.
-//!
-//! The size and origin of each block are measured in the game's own meshes. Only
-//! boxes can be invisible, so other invisible shapes become hollow shells of
-//! thin boxes. Visible shapes without a block of their own are tiled with
-//! triangular ones, which is exact.
+//! The blocks of the map editor. The size and origin of each one are measured in the game's own meshes.
 
 #[cfg(test)]
 mod tests;

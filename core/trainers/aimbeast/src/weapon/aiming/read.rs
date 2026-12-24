@@ -1,5 +1,4 @@
-//! Reads where the shots of a weapon go besides its random spread and recoil
-//! (docs/porting-followup.md, C-058).
+//! Reads the recoil pattern of a weapon and the places of its bullets.
 
 use crate::file::files::Profile;
 use crate::file::format::TagValue;

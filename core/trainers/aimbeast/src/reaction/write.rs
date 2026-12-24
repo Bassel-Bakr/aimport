@@ -1,4 +1,4 @@
-//! Writes and reads how hits turn a bot around.
+//! Writes how hits turn a bot around.
 //!
 //! In the model, a bot reacts by a chance to a hit with enough damage. It turns around after a
 //! delay, unless it does so by itself or reacts again before that, and ignores other hits for a

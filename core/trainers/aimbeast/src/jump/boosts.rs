@@ -3,7 +3,7 @@
 //! An event with its own timer does that, so it does not matter how often the bot changes its
 //! movement profile. If the bot always lands after its pause is over, the event comes again and again
 //! at once, and only works on the ground. A push that also leads along is a leap instead (see
-//! `bots/leaps.rs`), and only needs an event if it changes the health of the bot.
+//! [`leaps`](super::leaps)), and only needs an event if it changes the health of the bot.
 //!
 //! After an event, a bot of the game cannot jump in the air, because only its own jump counts as the
 //! first one. So one with jumps in the air jumps itself right after each landing instead. From

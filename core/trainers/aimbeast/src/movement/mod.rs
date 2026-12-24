@@ -1,4 +1,5 @@
-//! TODO: what movement is.
+//! Where bots go by themselves: the directions of their movement profiles with their times, what stops
+//! them or changes their speed meanwhile, and how they wait for a hit before they move.
 
 pub(crate) mod coupled;
 pub(crate) mod freezes;

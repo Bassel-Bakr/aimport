@@ -1,4 +1,4 @@
-//! TODO: what spawn is.
+//! Where and when the player and the bots appear, and what keeps them out of blocks.
 
 pub(crate) mod blocked;
 pub(crate) mod crowds;

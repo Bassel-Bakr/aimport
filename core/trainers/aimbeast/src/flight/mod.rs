@@ -1,4 +1,4 @@
-//! TODO: what flight is.
+//! How bots fly up and down.
 
 pub(crate) mod floors;
 pub(crate) mod lost;

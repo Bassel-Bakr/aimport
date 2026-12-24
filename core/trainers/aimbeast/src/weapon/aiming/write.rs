@@ -1,5 +1,4 @@
-//! Writes where the shots of a weapon go besides its random spread and recoil
-//! (docs/porting-followup.md, C-058).
+//! Writes the recoil pattern of a weapon and the places of its bullets.
 
 use crate::common::weapons::SHORTEST_INTERVAL;
 use crate::file::format::StructArray;

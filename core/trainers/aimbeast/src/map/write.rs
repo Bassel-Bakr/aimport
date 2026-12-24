@@ -1,8 +1,4 @@
-//! Writes the map of a scenario as a `.map` file (docs/aimbeast-sgo-format.md,
-//! section 9), and reads such files.
-//!
-//! The scale of a scenario's map has no effect in the game, so every block has
-//! its final size.
+//! Writes the blocks of a map as records of a `.map` file (docs/aimbeast-sgo-format.md, section 9).
 
 use crate::common::blocks::Block;
 use crate::common::blocks::INVISIBLE;

@@ -1,8 +1,4 @@
-//! Decides where the player and the bots of a new map appear.
-//!
-//! A character appears with its middle where its spawn point is, and falls from
-//! there if something pulls it down, even if it cannot walk. The player is always
-//! 170 cm high.
+//! Writes the spawn points into a map, and the records of a scenario about when its bots appear.
 
 use crate::common::blocks::Block;
 use crate::common::places::block_records;

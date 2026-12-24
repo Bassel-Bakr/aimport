@@ -1,5 +1,5 @@
 //! Writes how a bot moves: a `.lmp` file for each movement profile, and the
-//! records of the bot that all its profiles share. It also reads them.
+//! records of the bot that all its profiles share.
 
 use crate::common::events;
 use crate::common::events::write::must_wait;

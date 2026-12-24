@@ -3,7 +3,7 @@
 //!
 //! Near the floor and the ceiling, a jetpack can replace them. It starts at once if
 //! there is less room than one setting below the bot, and stops if there is less than
-//! another one above it. A formula gives both, and [`tuning`] then searches for better ones, and for
+//! another one above it. A formula gives both, and [`tuning`](super::tuning) then searches for better ones, and for
 //! other settings of the jetpack and of the fall. A bot that jumps in the air again and again does that
 //! at each start of a jetpack without force, so its jumps replace the pushes in the same way.
 

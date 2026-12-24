@@ -1,4 +1,4 @@
-//! TODO: what score is.
+//! What gives points in a scenario, and what multiplies its score.
 
 pub(crate) mod events;
 pub(crate) mod factor;

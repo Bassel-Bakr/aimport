@@ -1,5 +1,5 @@
-//! Writes the player as a `.char` file, with a `.weap` file for the weapon
-//! (docs/aimbeast-sgo-format.md, sections 7 and 8), and reads such files.
+//! Writes the body of the player or of a bot as records of its file (docs/aimbeast-sgo-format.md,
+//! sections 6 and 7).
 
 use crate::common::bodies::EYE_HEIGHT;
 use crate::common::bodies::HALF_PLAYER;

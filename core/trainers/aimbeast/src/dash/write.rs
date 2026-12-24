@@ -1,10 +1,4 @@
-//! Reads and writes the dash of a bot as a blink.
-//!
-//! A blink moves the bot evenly to a place, and walls stop it. The bot does not walk meanwhile. A
-//! timer starts when the bot appears, and each time that it ends, the bot blinks and the timer starts
-//! again. If the bot does not move at that moment, a blink along its movement is left out. A bot that
-//! blinks when it is hit has no timer, and blinks at once after each hit that leaves it alive, unless it
-//! still blinks (docs/porting-followup.md, C-046).
+//! Writes the dash of a bot as a blink.
 
 use crate::common::ways::Ways;
 use crate::common::ways::way_records;

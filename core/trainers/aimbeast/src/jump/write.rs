@@ -1,20 +1,4 @@
-//! Writes and reads how a bot jumps.
-//!
-//! A bot in the model holds its jump key for whole intervals of the mean length m. In the game,
-//! it tries to jump after each time by a chance. These lead to as many jumps:
-//!
-//! | The key is held | Time | Chance |
-//! |---|---|---|
-//! | by a chance p, and must be released before the next jump | 3m | 3p(1 - p) |
-//! | by a chance p, and the bot jumps at each landing meanwhile | m(1 - p) | p |
-//! | in turns with another key | 2m, with two pauses | 1 |
-//!
-//! That is for a bot that keeps its movement profile. If it changes it, the model decides about the
-//! key at once, or after the running interval if the profiles come in order. In the game, the bot
-//! first waits for the whole time after a change, and never jumps if the next one comes before. So
-//! [`tries_in`] fits the time into that of the profile, and [`keys_in`] does the opposite.
-//!
-//! If the jumps also stand for pushes up, [`boosts`] says when they come.
+//! Writes how a bot jumps.
 
 use crate::common::events::write::NewEvent;
 use crate::common::lifts::Way;

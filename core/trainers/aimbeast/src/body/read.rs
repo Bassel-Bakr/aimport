@@ -1,4 +1,4 @@
-//! Reads the player from a `.char` file, and the weapon from a `.weap` file.
+//! Reads the body of the player or of a bot from its file.
 
 use crate::body::write::BODY_RADIUS;
 use crate::body::write::CAPSULE_RADIUS;

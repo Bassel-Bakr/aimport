@@ -1,5 +1,5 @@
 //! Writes the bots as `.bot` files, with a `.lmp` file for each movement profile
-//! (docs/aimbeast-sgo-format.md, section 6), and reads such files.
+//! (docs/aimbeast-sgo-format.md, section 6).
 //!
 //! Distances and speeds are the same numbers in every Unreal Engine game. Sizes
 //! are factors of shapes whose real size comes from the game's own bot and its

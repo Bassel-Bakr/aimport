@@ -1,4 +1,5 @@
-//! TODO: what reaction is.
+//! What hits and other bots do to a bot: hits turn it around, slow it down or push it, and other bots
+//! keep it off the floor and the ceiling.
 
 pub(crate) mod hits;
 pub(crate) mod jetpack;

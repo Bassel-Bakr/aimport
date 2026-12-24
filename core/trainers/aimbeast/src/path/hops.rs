@@ -4,8 +4,7 @@
 //! whether a bot has to appear. A bot that stands still and dies by itself just before every second
 //! check appears again at once at the next point. So points along the path at the distance that the bot
 //! covers in that time let it hop along the path with its speed, 25 times a second. A path that would
-//! need more than 5000 points gets longer hops, each a whole number of checks. Back from Aimbeast, a
-//! single bot that hops like that follows a path along its spawn points.
+//! need more than 5000 points gets longer hops, each a whole number of checks.
 
 #[cfg(test)]
 mod tests;
