@@ -61,15 +61,15 @@ pub struct Converted {
     pub can_record: bool,
 }
 
-/// A scenario and its conversion.
+/// A scenario, and its conversion if somebody wants one.
 #[derive(Serialize)]
 pub struct Pair {
-    /// The names of both games.
+    /// The names of both games, also without a conversion.
     pub games: [&'static str; 2],
-    /// The names of both scenarios.
-    pub names: [String; 2],
-    /// Both, after they have been played.
-    pub scenes: [Scene; 2],
+    /// The name of each version.
+    pub names: Vec<String>,
+    /// Each version, after it has been played.
+    pub scenes: Vec<Scene>,
     /// What the conversion lost.
     pub report: String,
     /// Whether recordings bring the conversion closer.
@@ -86,10 +86,10 @@ pub struct Plan {
     pub changes: Vec<Change>,
 }
 
-/// A changed copy with its conversion.
+/// A changed copy, and its conversion if somebody wants one.
 #[derive(Serialize)]
 pub struct Built {
-    /// Both, after they have been played.
+    /// Each version, after it has been played.
     #[serde(flatten)]
     pub pair: Pair,
     /// What somebody can change about the copy.
@@ -126,12 +126,17 @@ impl Choice {
 }
 
 impl Old<'_> {
+    /// Returns the game for which it is converted.
+    fn target(&self) -> Result<&'static dyn Trainer, String> {
+        let mut games = TRAINERS.iter().copied();
+        let target = games.find(|game| game.extension() != self.game.extension());
+        target.ok_or_else(|| "there is no other game".to_owned())
+    }
+
     /// Converts it for the other game.
     pub fn convert(&self) -> Result<Converted, String> {
         let source = self.game;
-        let mut games = TRAINERS.iter().copied();
-        let target = games.find(|game| game.extension() != source.extension());
-        let target = target.ok_or("there is no other game")?;
+        let target = self.target()?;
         let describe = |error: Box<dyn std::error::Error>| error.to_string();
         let read = source.read(self.content, self.name, self.find);
         let (scenario, report) = read.map_err(describe)?;
@@ -184,28 +189,36 @@ impl Old<'_> {
         Ok((fresh, draft.sheet))
     }
 
-    /// Converts it, and plays both versions.
-    pub fn pair(&self, wish: Wish) -> Result<Pair, String> {
-        let source = self.watch(wish)?;
-        let Converted {
-            fresh,
-            report,
-            can_record,
-        } = self.convert()?;
-        let target = fresh.with(self, |new| new.watch(wish))?;
-        Ok(Pair {
-            games: [self.game.name(), fresh.game.name()],
-            names: [self.name.to_owned(), fresh.name],
-            scenes: [source, target],
-            report: report.to_string(),
-            can_record,
-        })
+    /// Plays it, and its conversion too if somebody wants one.
+    pub fn pair(&self, wish: Wish, converts: bool) -> Result<Pair, String> {
+        let mut pair = Pair {
+            games: [self.game.name(), self.target()?.name()],
+            names: vec![self.name.to_owned()],
+            scenes: vec![self.watch(wish)?],
+            report: String::new(),
+            can_record: false,
+        };
+        if converts {
+            self.add_conversion(&mut pair, wish)?;
+        }
+        Ok(pair)
     }
 
-    /// Makes a copy and its conversion, and plays both.
-    pub fn build(&self, plan: &Plan, wish: Wish) -> Result<Built, String> {
+    /// Converts it, and adds the conversion after it has been played.
+    fn add_conversion(&self, pair: &mut Pair, wish: Wish) -> Result<(), String> {
+        let new = self.convert()?;
+        let scene = new.fresh.with(self, |fresh| fresh.watch(wish))?;
+        pair.scenes.push(scene);
+        pair.names.push(new.fresh.name);
+        pair.report = new.report.to_string();
+        pair.can_record = new.can_record;
+        Ok(())
+    }
+
+    /// Makes a copy and plays it, and its conversion too if somebody wants one.
+    pub fn build(&self, plan: &Plan, wish: Wish, converts: bool) -> Result<Built, String> {
         let (copy, sheet) = self.copy(plan)?;
-        let pair = copy.with(self, |copy| copy.pair(wish))?;
+        let pair = copy.with(self, |copy| copy.pair(wish, converts))?;
         Ok(Built { pair, sheet })
     }
 
@@ -311,6 +324,11 @@ pub fn wish(number: impl Fn(&str) -> Option<f64>) -> Wish {
 /// Tells whether a conversion may use recordings, by the numbers that the page sent.
 pub fn uses_recordings(number: impl Fn(&str) -> Option<f64>) -> bool {
     number("recordings") == Some(1.0)
+}
+
+/// Tells whether somebody wants a conversion too, by the numbers that the page sent.
+pub fn converts(number: impl Fn(&str) -> Option<f64>) -> bool {
+    number("convert") != Some(0.0)
 }
 
 /// Returns the number from which all chance comes.

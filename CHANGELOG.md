@@ -4,6 +4,11 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 ## 0.1.0-beta.4 – 2026-12-24
 
+### New
+
+- Converting is a mode now. Without the switch "Convert to …" at the top, the page shows only the scenario itself in one
+  large picture, to watch, play or edit it. It opens sooner then, because nothing is converted.
+
 ### Better
 
 - Many KovaaKs bots go the wrong way for a moment at the start of each life and then turn around, because they are still slow.

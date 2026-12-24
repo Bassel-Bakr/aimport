@@ -53,6 +53,7 @@
         (change)="builder.rename(name.value)"
       />
     </label>
+    @if (builder.converts()) {
     <label class="text-muted-foreground flex items-center justify-between gap-3">
       Also save its conversion for {{ builder.other() }}
       <input
@@ -64,6 +65,7 @@
         (change)="builder.hasBoth.set(both.checked)"
       />
     </label>
+    }
     <button
       class="btn btn-primary"
       type="button"
@@ -139,7 +141,7 @@
       <kbd class="kbd">Alt</kbd>.
     </p>
     } @else {
-    <p class="text-muted-foreground">Click something in the upper picture to change it.</p>
+    <p class="text-muted-foreground">Click something in the picture of your copy to change it.</p>
     }
   </section>
   <section class="card p-2" aria-label="Settings">

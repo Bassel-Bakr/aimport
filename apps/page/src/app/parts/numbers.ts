@@ -1,4 +1,4 @@
-// The numbers of both versions.
+// The numbers of each version.
 
 import { Component, computed, inject } from '@angular/core';
 
@@ -10,7 +10,7 @@ import { Session } from '../state/session';
 const show = (range: Range | null): string =>
   range ? `${range.map((end) => end.toFixed(1)).join(' to ')} m` : 'no bots';
 
-/** Shows how the bots of both versions move, as bars. */
+/** Shows how the bots of each version move, as bars. */
 @Component({
   selector: 'app-numbers',
   templateUrl: './numbers.html',
@@ -37,7 +37,7 @@ export class Numbers {
     ];
     return rows.map(({ name, bars: both, texts }) => ({
       name,
-      lines: pair.games.map((game, side) => ({ game, bar: both[side], text: texts[side] })),
+      lines: texts.map((text, side) => ({ game: pair.games[side], bar: both[side], text })),
     }));
   });
 }

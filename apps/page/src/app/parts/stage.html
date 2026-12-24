@@ -2,6 +2,7 @@
 <figure
   #figure
   (contextmenu)="$event.preventDefault()"
+  [hidden]="side && !session.converts()"
   class="relative min-h-40 overflow-hidden rounded-xl border bg-black text-foreground scheme-dark max-md:aspect-video md:flex-1"
 >
   <canvas
@@ -17,7 +18,7 @@
   <figcaption
     class="pointer-events-none absolute start-2.5 top-2.5 flex h-7 items-center gap-2 rounded-md bg-black/65 px-2.5 text-xs font-medium"
   >
-    <span class="game" [attr.data-game]="pair.games[side]"></span>{{ caption(side) }}, {{
+    <span class="game" [attr.data-game]="pair.games[side]"></span>{{ caption(side) }}{{
     pair.games[side] }}
   </figcaption>
   } } @if (session.canPlay()) {

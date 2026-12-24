@@ -1,7 +1,5 @@
 @if (rows().length) {
-<p class="text-muted-foreground mb-5 text-sm">
-  How the bots move in both versions, measured over the whole minute.
-</p>
+<p class="text-muted-foreground mb-5 text-sm">How the bots move, measured over the whole minute.</p>
 <div class="flex flex-col gap-6">
   @for (row of rows(); track row.name) {
   <section>
@@ -29,6 +27,6 @@
 </div>
 } @else {
 <p class="text-muted-foreground text-sm">
-  How fast the bots are, how far away and how high is compared here.
+  How fast the bots are, how far away and how high is shown here.
 </p>
 }

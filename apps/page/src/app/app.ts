@@ -1,7 +1,14 @@
 // The page.
 
 import { DecimalPipe } from '@angular/common';
-import { Component, type ElementRef, afterRenderEffect, inject, viewChild } from '@angular/core';
+import {
+  Component,
+  type ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 
 import { showTips } from './core/tips';
 import { Browse } from './parts/browse';
@@ -49,19 +56,24 @@ export class App {
   protected readonly theme = inject(Theme);
   /** Whether files are opened and downloaded. */
   protected readonly isWeb = isWeb;
-  /** The panel about the conversion. */
+  /** The panel about the scenario. */
   private readonly about = viewChild.required<ElementRef<HTMLElement>>('about');
   /** The halves of the page, for phones. */
-  protected readonly places: { place: Place; name: string }[] = [
-    { place: 'list', name: 'Scenarios' },
-    { place: 'stage', name: 'Conversion' },
-  ];
-  /** The pages of the panel on the right. */
-  protected readonly tabs: { tab: Tab; name: string }[] = [
-    { tab: 'report', name: 'Report' },
+  protected readonly places = computed((): { place: Place; name: string }[] => [
+    { place: 'list', name: this.builder.isOn() ? 'Your copy' : 'Scenarios' },
+    { place: 'stage', name: this.session.converts() ? 'Conversion' : 'Watch' },
+  ]);
+  /** The pages of the panel on the right. Only a conversion has a report. */
+  protected readonly tabs = computed((): { tab: Tab; name: string }[] => [
+    ...(this.session.converts() ? [{ tab: 'report', name: 'Report' } as const] : []),
     { tab: 'numbers', name: 'Numbers' },
     { tab: 'playing', name: 'Playing' },
-  ];
+  ]);
+  /** The open page of the panel, or the first one if that is not there. */
+  protected readonly tab = computed(() => {
+    const [first, ...others] = this.tabs().map(({ tab }) => tab);
+    return others.find((tab) => tab === this.panes.tab()) ?? first;
+  });
 
   /** Reads the list, opens what the address names, and scrolls to the results of runs. */
   constructor() {

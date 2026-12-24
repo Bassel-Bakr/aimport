@@ -46,7 +46,9 @@ export class Builder {
   readonly sheet = signal<Sheet | null>(null);
   /** The game of the conversion. */
   readonly other = signal('the other game');
-  /** Whether the conversion is saved too. */
+  /** Whether scenarios are converted. */
+  readonly converts = this.server.converts.asReadonly();
+  /** Whether the conversion is saved too, if there is one. */
   readonly hasBoth = signal(true);
   /** Whether it is being saved. */
   readonly isSaving = signal(false);
@@ -208,9 +210,10 @@ export class Builder {
   /** Saves the copy, and its conversion if the user wants that too. */
   async save(): Promise<void> {
     this.isSaving.set(true);
+    const hasBoth = this.converts() && this.hasBoth();
     try {
       if (isWeb) {
-        const copy = this.server.downloadCopy(this.scenario, this.plan, this.hasBoth());
+        const copy = this.server.downloadCopy(this.scenario, this.plan, hasBoth);
         this.notice.say(advice(await copy));
         this.isSaving.set(false);
         return;
@@ -218,7 +221,7 @@ export class Builder {
       const { written, existing, backup } = await this.server.save(
         this.scenario,
         this.plan,
-        this.hasBoth(),
+        hasBoth,
         this.conflicts() > 0,
       );
       this.conflicts.set(existing.length);

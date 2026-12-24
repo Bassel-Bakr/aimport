@@ -5,18 +5,38 @@
     <span class="icon icon-[lucide--arrow-left-right]"></span>AimPort
   </span>
   @if (session.id() !== null) {
-  <h1
-    class="truncate text-lg font-semibold tracking-tight max-md:order-last max-md:w-full"
-    [title]="session.title()"
-  >
-    {{ session.title() }}
-  </h1>
-  } @if (session.pair(); as pair) {
-  <p class="text-muted-foreground flex shrink-0 items-center gap-1.5 ps-2 text-sm max-xl:hidden">
-    <span class="game" [attr.data-game]="pair.games[0]"></span>{{ pair.games[0] }}
-    <span class="icon icon-[lucide--arrow-right]" role="img" aria-label="to"></span>
-    <span class="game" [attr.data-game]="pair.games[1]"></span>{{ pair.games[1] }}
-  </p>
+  <div class="flex min-w-0 items-center gap-2 max-md:order-last max-md:w-full">
+    <h1
+      class="truncate text-lg font-semibold tracking-tight max-md:me-auto"
+      [title]="session.title()"
+    >
+      {{ session.title() }}
+    </h1>
+    @if (session.pair(); as pair) {
+    <span
+      class="text-muted-foreground flex shrink-0 items-center gap-1.5 ps-2 text-sm max-xl:hidden"
+    >
+      <span class="game" [attr.data-game]="pair.games[0]"></span>{{ pair.games[0] }}
+    </span>
+    <label
+      class="flex shrink-0 cursor-pointer items-center gap-1.5 ps-2 text-sm"
+      [class]="session.converts() ? '' : 'text-muted-foreground'"
+    >
+      <span class="max-xl:sr-only">Convert to</span>
+      <span class="icon icon-[lucide--arrow-right] xl:hidden"></span>
+      <span class="game" [attr.data-game]="pair.games[1]"></span>{{ pair.games[1] }}
+      <input
+        #converts
+        class="switch ms-1"
+        type="checkbox"
+        role="switch"
+        [checked]="session.converts()"
+        [disabled]="!!session.run()"
+        (change)="session.setConverts(converts.checked)"
+      />
+    </label>
+    }
+  </div>
   }
   <button
     #help
@@ -53,6 +73,7 @@
     <span class="icon icon-[lucide--pencil]"></span>
     <span class="max-md:hidden">Edit a copy</span>
   </button>
+  @if (session.converts()) {
   <button
     class="btn btn-primary btn-sm"
     type="button"
@@ -64,7 +85,7 @@
     session.conflicts() | number }} files } @else {
     <span class="icon icon-[lucide--download]"></span>Install }
   </button>
-  }
+  } }
 </header>
 @if (panes.isHelp()) {
 <app-help class="flex min-h-0 flex-1 flex-col md:flex-row" (closed)="closeHelp(help)" />
@@ -76,14 +97,14 @@
 >
   <div class="bg-side p-2.5 pb-0 md:hidden">
     <div class="segments flex" role="group" aria-label="What is shown">
-      @for (it of places; track it.place) {
+      @for (it of places(); track it.place) {
       <button
         class="segment"
         type="button"
         [attr.aria-pressed]="it.place === panes.place()"
         (click)="panes.place.set(it.place)"
       >
-        {{ it.place === 'list' && builder.isOn() ? 'Your copy' : it.name }}
+        {{ it.name }}
       </button>
       }
     </div>
@@ -130,8 +151,8 @@
         <app-files look="btn-primary" />
         } @else {
         <p class="text-muted-foreground max-w-[52ch] text-balance">
-          Click one in the list. You see it here together with its conversion, and you can play
-          both.
+          Click one in the list. You see it here, together with its conversion if you want, and you
+          can play it.
         </p>
         }
       </section>
@@ -146,18 +167,18 @@
       #about
       class="bg-side flex-col max-xl:shrink-0 max-xl:border-t xl:flex xl:min-h-0 xl:border-s"
       [class]="session.id() === null ? 'hidden' : 'flex'"
-      aria-label="About the conversion"
+      aria-label="About the scenario"
     >
       <div
         class="bg-side flex h-11.5 shrink-0 border-b px-2 max-xl:sticky max-xl:top-0 max-xl:z-10"
         role="group"
         aria-label="Page"
       >
-        @for (it of tabs; track it.tab) {
+        @for (it of tabs(); track it.tab) {
         <button
           class="tab"
           type="button"
-          [attr.aria-pressed]="it.tab === panes.tab()"
+          [attr.aria-pressed]="it.tab === tab()"
           (click)="panes.tab.set(it.tab)"
         >
           {{ it.name }}
@@ -165,8 +186,8 @@
         }
       </div>
       <div class="p-3.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-        @switch (panes.tab()) { @case ('report') { <app-report /> } @case ('numbers') {
-        <app-numbers /> } @case ('playing') { <app-playing /> } }
+        @switch (tab()) { @case ('report') { <app-report /> } @case ('numbers') { <app-numbers /> }
+        @case ('playing') { <app-playing /> } }
       </div>
     </aside>
   </div>

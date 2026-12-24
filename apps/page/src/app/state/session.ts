@@ -44,7 +44,7 @@ export class Session {
   private readonly grip = inject(Grip);
   /** The number of the scenario. */
   readonly id = signal<number | null>(null);
-  /** Both versions. */
+  /** The scenario and its conversion. */
   readonly pair = signal<Pair | null>(null);
   /** Whether the server is at work. */
   readonly isBusy = signal(false);
@@ -78,6 +78,8 @@ export class Session {
   readonly run = signal<{ side: number; run: Run } | null>(null);
   /** The last run of each version. */
   readonly results = signal<(Count | null)[]>([null, null]);
+  /** Whether scenarios are converted. */
+  readonly converts = this.server.converts.asReadonly();
   /** Whether the conversion may use recordings. */
   readonly usesRecordings = this.server.usesRecordings.asReadonly();
   /** Whether somebody can play. */
@@ -114,7 +116,8 @@ export class Session {
     }
     this.isReady.set(false);
     this.isBusy.set(true);
-    this.notice.say('Converting and playing. Some scenarios take a few seconds.');
+    const work = this.converts() ? 'Converting and playing' : 'Playing';
+    this.notice.say(`${work}. Some scenarios take a few seconds.`);
     try {
       const isCopy = this.builder.isOn();
       const pair = await this.server.play(this.wish, isCopy ? this.builder.plan : undefined);
@@ -130,7 +133,7 @@ export class Session {
     }
   }
 
-  /** Shows both versions. */
+  /** Shows the scenario and its conversion. */
   private show(pair: Pair, isNew: boolean): void {
     const isCopy = this.builder.isOn();
     if (!isCopy) this.time.set(0);
@@ -141,7 +144,11 @@ export class Session {
     if (isNew) this.aim('eyes');
     const waits = pair.scenes[0].bots.some((bot) => bot.waits) && !this.life();
     const hint = ' Its bots wait for the first hit, which they get after a second here.';
-    this.notice.say(`The conversion is called “${pair.names[1]}”.${waits ? hint : ''}`);
+    const [, name] = pair.names;
+    const text = name
+      ? `The conversion is called “${name}”.`
+      : 'This is how it plays while nobody shoots.';
+    this.notice.say(text + (waits ? hint : ''));
     this.isReady.set(true);
   }
 
@@ -149,6 +156,12 @@ export class Session {
   reload(): void {
     const id = this.id();
     if (id !== null) void this.choose(id);
+  }
+
+  /** Converts scenarios from now on, or shows them alone. */
+  setConverts(isOn: boolean): void {
+    this.server.setConverts(isOn);
+    this.reload();
   }
 
   /** Lets the conversion use recordings, or not. */
@@ -280,7 +293,7 @@ export class Session {
           this.panes.showRuns();
         }
         if (message) this.notice.complain(message);
-        else this.notice.say('The run is over. “Playing” shows your last run of each version.');
+        else this.notice.say('The run is over. “Playing” shows your last runs.');
       };
       const { views, keys } = this.pictures;
       const mouse = { ...this.mouse(), field: clamp(this.mouse().field, 40, 150) };

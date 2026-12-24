@@ -43,7 +43,11 @@ start, the window says why and waits for Enter, so that the reason can be read.
    repeat the recording, but don't turn around at walls, and the conversion has a second file. The text beside the switch
    says that. The switch counts for watching, playing, installing and copies, and goes off with another scenario.
 10. **Edit a copy.** Changes the settings and the map of a copy (docs/builder.md).
-11. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
+11. **Convert or not.** The switch "Convert to …" at the top is on at first, and the page remembers it. Without it, the
+   app is only about the scenario itself: one large picture, the numbers and runs of its own game, and no report, "Use
+   recordings" or "Install". Nothing is converted then, so a scenario is there sooner, and it also opens if its conversion
+   would fail. Copies are saved without a conversion.
+12. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
    is replaced without a second click, and files that are replaced are kept in a backup folder, which the page names.
 
 ## How it looks
@@ -54,12 +58,12 @@ A button in the bar at the top switches between dark and light, and the page rem
 - **Places.** The list, the pictures and the report are next to each other, so that nobody has to scroll from one to the
   other. The list, or the settings of a copy, is on the left. The two pictures are in the middle, one above the other,
   because they are as wide as a screen of a game then. The time and the camera are below them. On the right is a panel
-  with "Report", "Numbers" and "Playing".
+  with "Report", "Numbers" and "Playing". Without a conversion, there is one picture with all the room and no "Report".
 - **Messages.** One line above the pictures says how things go, and what went wrong.
 - **Narrow windows.** Below 1280 pixels, the panel with the report is below the pictures and scrolls with them. The pictures
   leave room for its first lines, so that everybody sees that it is there, and its tabs stay at the top. After a run, the
-  page scrolls to its results. Below 768 pixels, a switch shows either the list or the conversion, which are the pictures
-  and the report, and "Help" and "Edit a copy" are icons.
+  page scrolls to its results. Below 768 pixels, a switch shows either the list or the pictures with the report, and "Help"
+  and "Edit a copy" are icons.
 - **Sizes.** Texts have at least 13 pixels, and those that somebody reads for long at least 14. Lines of the help have at
   most about 75 letters.
 - **Games.** Each game has its own icon next to its name: an orange target with a dart for KovaaKs, and a dark

@@ -5,7 +5,7 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
 ## What it does
 
 1. **Start.** Choose a scenario of either game and press "Edit a copy". The upper picture becomes the copy, the lower one is
-   its conversion for the other game.
+   its conversion for the other game. Without "Convert to …" (docs/app.md), there is only the copy.
 2. **Change.** Each change plays both versions again and writes the report anew. So the losses for the other game are there
    at once. Everything is allowed that the game of the copy can do, also if the other game cannot.
 3. **Settings.** The panel on the left has the settings of the scenario, the player, the weapons, the bots and their movement. The
@@ -28,7 +28,7 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - **Recoil pattern** of a weapon, as points to the right and down.
 6. **Undo.** Takes back the last change, as often as there are changes, also with Ctrl+Z. "Throw away" takes back all after a second click. The page remembers the changes to a scenario until they are
    thrown away, also after it was closed.
-7. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game. It never
+7. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game if that is wanted. It never
    writes over the original. Other files that are there already need a second click and are kept in the backup folder.
 
 ## How it works

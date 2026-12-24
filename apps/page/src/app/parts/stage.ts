@@ -102,10 +102,11 @@ export class Stage {
     inject(DestroyRef).onDestroy(() => cancelAnimationFrame(next));
   }
 
-  /** Returns what a picture shows. */
+  /** Returns what a picture shows, before the name of its game. */
   protected caption(side: number): string {
-    if (side) return 'Conversion';
-    return this.builder.isOn() ? 'Your copy' : 'Original';
+    if (side) return 'Conversion, ';
+    if (this.builder.isOn()) return 'Your copy, ';
+    return this.session.converts() ? 'Original, ' : '';
   }
 
   /** Draws the next picture. */

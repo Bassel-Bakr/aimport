@@ -7,6 +7,7 @@ import { type Download, save } from '../core/download';
 import { ask } from './link';
 
 const TIME = 60;
+const KEY = 'converts';
 
 /** How a scenario is watched. */
 export interface Wish {
@@ -21,8 +22,16 @@ export interface Wish {
 /** Asks the server. Whatever goes wrong there is thrown here. */
 @Service()
 export class Server {
+  /** Whether scenarios are converted. The browser remembers it. */
+  readonly converts = signal(localStorage.getItem(KEY) !== String(false));
   /** Whether conversions may use recordings. */
   readonly usesRecordings = signal(false);
+
+  /** Converts scenarios from now on, or not. */
+  setConverts(isOn: boolean): void {
+    localStorage.setItem(KEY, String(isOn));
+    this.converts.set(isOn);
+  }
 
   /** What a question about a conversion begins with after the question mark. */
   private about(id: number): string {
@@ -54,9 +63,10 @@ export class Server {
     return this.ask('/api/scenarios');
   }
 
-  /** Converts a scenario, or a copy of it with changes, and plays both versions. */
+  /** Plays a scenario, or a copy of it with changes, and its conversion if scenarios are converted. */
   play({ id, life, seed }: Wish, plan?: Plan): Promise<Pair> {
-    const query = `${this.about(id)}&time=${TIME}&life=${life}&seed=${seed}`;
+    const convert = Number(this.converts());
+    const query = `${this.about(id)}&time=${TIME}&life=${life}&seed=${seed}&convert=${convert}`;
     return plan ? this.send(`/api/build?${query}`, plan) : this.ask(`/api/play?${query}`);
   }
 

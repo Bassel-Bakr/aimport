@@ -209,12 +209,12 @@ export interface Sheet {
 
 /** A scenario and its conversion. */
 export interface Pair {
-  /** The names of both games. */
+  /** The names of both games, also without a conversion. */
   games: [string, string];
-  /** The names of both versions. */
-  names: [string, string];
-  /** How both play. */
-  scenes: [Scene, Scene];
+  /** The name of each version. There is only one without a conversion. */
+  names: string[];
+  /** How each version plays. */
+  scenes: Scene[];
   /** The report of the conversion. */
   report: string;
   /** Whether recordings bring the conversion closer. */

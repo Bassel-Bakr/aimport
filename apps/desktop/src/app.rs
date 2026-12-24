@@ -173,15 +173,17 @@ impl App {
         })
     }
 
-    /// Converts a scenario and plays both versions.
+    /// Plays a scenario, and its conversion too if the page wants one.
     fn play(&self, request: &Request) -> Result<Pair, String> {
-        self.with(request, |old| old.pair(wish(request)))
+        self.with(request, |old| old.pair(wish(request), converts(request)))
     }
 
-    /// Makes a copy of a scenario and its conversion, and plays both.
+    /// Makes a copy of a scenario and plays it, and its conversion too if the page wants one.
     fn build(&self, request: &Request) -> Result<Built, String> {
         let plan = Plan::read(&request.content)?;
-        self.with(request, |old| old.build(&plan, wish(request)))
+        self.with(request, |old| {
+            old.build(&plan, wish(request), converts(request))
+        })
     }
 
     /// Begins a run of a scenario or of its conversion. If the page changes a copy, that is the scenario.
@@ -223,6 +225,11 @@ fn tell(outcome: Result<Outcome, String>) -> Answer {
 /// Returns how a scenario should be played for somebody who watches.
 fn wish(request: &Request) -> Wish {
     desk::wish(|name| request.number(name))
+}
+
+/// Tells whether the page wants a conversion too.
+fn converts(request: &Request) -> bool {
+    desk::converts(|name| request.number(name))
 }
 
 /// Returns the name of a file without its extension.

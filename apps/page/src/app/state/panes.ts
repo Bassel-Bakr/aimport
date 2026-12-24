@@ -10,7 +10,7 @@ import { isWeb } from './link';
 /** All settings that the help knows. */
 export const KNOWN = byPlace(GROUPS);
 
-/** A half of the page: the list, or the pictures with the report. A phone shows one of them. */
+/** A half of the page: the list, or the pictures with what is about them. A phone shows one of them. */
 export type Place = 'list' | 'stage';
 
 /** A page of the panel on the right. */

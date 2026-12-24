@@ -51,6 +51,24 @@ fn scenarios_are_converted() {
     assert!(ask(&mut app, "/api/other")["error"].is_string());
 }
 
+/// Without a conversion, there is only the scenario, and the name of the other game.
+#[test]
+fn scenarios_are_shown_alone() {
+    let mut app = app();
+    let plan = r#"{"name":"New","changes":[]}"#;
+    let questions = [
+        "/api/play?id=0&time=1&convert=0".to_owned(),
+        format!("/api/build?id=0&time=1&convert=0\n{plan}"),
+    ];
+    for (question, name) in questions.iter().zip(["Old", "New"]) {
+        let pair = ask(&mut app, question);
+        assert_eq!(pair["names"], serde_json::json!([name]), "{pair}");
+        assert_eq!(pair["scenes"].as_array().map(Vec::len), Some(1));
+        assert_eq!(pair["games"][1], "Aimbeast");
+        assert_eq!(pair["report"], "");
+    }
+}
+
 /// Several files are packed with their folders, and a single one stays as it is.
 #[test]
 fn files_are_downloaded() {

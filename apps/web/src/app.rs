@@ -90,11 +90,13 @@ impl App {
             "/api/scenarios" => json(&Ok(self.shelf.lines())),
             "/api/play" => {
                 let wish = desk::wish(|name| question.number(name));
-                json(&self.with(&question, |old| old.pair(wish)))
+                let converts = desk::converts(|name| question.number(name));
+                json(&self.with(&question, |old| old.pair(wish, converts)))
             }
             "/api/build" => {
                 let wish = desk::wish(|name| question.number(name));
-                json(&self.with_plan(&question, |old, plan| old.build(plan, wish)))
+                let converts = desk::converts(|name| question.number(name));
+                json(&self.with_plan(&question, |old, plan| old.build(plan, wish, converts)))
             }
             "/api/start" => json(&self.start(&question)),
             "/api/turn" => json(&self.turn(&question)),
