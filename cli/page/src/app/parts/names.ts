@@ -7,7 +7,9 @@ import { KNOWN } from '../state/panes';
 
 /** Lets a long name continue on the next line between its words. */
 const wordsOf = (name: string): (Node | string)[] =>
-  name.split(/(?<=[a-z\d])(?=[A-Z])/).flatMap((word) => [document.createElement('wbr'), word]);
+  name
+    .split(/(?<=[a-z\d])(?=[A-Z])/)
+    .flatMap((word, at) => (at ? [document.createElement('wbr'), word] : [word]));
 
 /** Makes a link of the name of a setting. Other names from files only look like code. */
 function nodeOf({ text, isCode, place }: Piece): Node | string {
