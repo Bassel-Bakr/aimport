@@ -37,6 +37,7 @@ use crate::movement::write::start_losses;
 use crate::reaction;
 use crate::reaction::hits::Shots;
 use crate::score::penalties;
+use crate::wall::write::Keeping;
 use crate::wall::write::NewTurns;
 use crate::wall::write::Turns;
 use contracts::Effort;
@@ -255,8 +256,16 @@ pub(crate) fn new_turns(
     let main = places.position(|pattern| main.is_some_and(|main| ptr::eq(*pattern, main)));
     let patterns: Vec<_> = patterns.iter().map(|pattern| &pattern.value).collect();
     let mut turns = NewTurns::new(name, bot, &patterns, main.unwrap_or(0), room, effort);
-    turns.keep(distance);
+    turns.keep(distance.map(keeping));
     turns
+}
+
+/// Returns how a bot keeps this distance while it is judged.
+fn keeping(distance: NewDistance) -> Keeping {
+    Keeping {
+        key: format!("{distance:?}"),
+        sweep: Box::new(move || distance.settle(&mut Vec::new())),
+    }
 }
 
 /// Returns the movement profiles that a bot uses for most of its time in their order, as many

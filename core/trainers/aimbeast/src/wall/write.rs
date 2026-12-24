@@ -20,7 +20,6 @@ use crate::common::looks::SIDES;
 use crate::common::profiles::PROFILES;
 use crate::common::steering::Steering;
 use crate::common::steering::is_in_air;
-use crate::distance::write::NewDistance;
 use crate::file::files::Profile;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
@@ -45,6 +44,7 @@ use physics::walls::Side;
 use physics::walls::View;
 use physics::walls::Walker;
 use simulation::judge::Judge;
+use std::fmt;
 use std::iter;
 use std::ops;
 use std::ptr;
@@ -258,7 +258,7 @@ impl NewTurns {
             gaits: gaits.collect(),
             sides,
             ends: ends.to_vec(),
-            distance: None,
+            keeping: None,
             in_turn: is_pushed,
             runs,
         });
@@ -273,9 +273,9 @@ impl NewTurns {
     }
 
     /// Lets the bot keep a distance to the player while it is judged.
-    pub fn keep(&mut self, distance: Option<NewDistance>) {
+    pub fn keep(&mut self, keeping: Option<Keeping>) {
         if let Some(target) = &mut self.target {
-            target.distance = distance;
+            target.keeping = keeping;
         }
     }
 
@@ -436,6 +436,21 @@ impl Gait {
     }
 }
 
+/// How a new bot keeps its distance to the player. Finding that out may take long.
+pub(crate) struct Keeping {
+    /// Everything that it depends on.
+    pub key: String,
+    /// Finds it out.
+    pub sweep: Box<dyn Fn() -> Sweep + Send + Sync>,
+}
+
+impl fmt::Debug for Keeping {
+    /// Writes everything that it depends on.
+    fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str(&self.key)
+    }
+}
+
 /// A bot that turns around at walls, or because it is slow. This is all that its settings depend on.
 #[derive(Debug)]
 struct Target {
@@ -451,8 +466,8 @@ struct Target {
     sides: Vec<f64>,
     /// How far it may look ahead and back.
     ends: Vec<f64>,
-    /// The distance that the new bot keeps, if it keeps one.
-    distance: Option<NewDistance>,
+    /// How the new bot keeps its distance, if it keeps one.
+    keeping: Option<Keeping>,
     /// Whether these are chosen one after the other, because there are too many combinations.
     in_turn: bool,
     /// Number of runs with which settings are compared.
@@ -548,7 +563,7 @@ impl Target {
 
     /// Returns how the new bot keeps its distance for a judge. Only its main movement profile makes pauses.
     fn sweep(&self, judge: &Judge) -> Option<Sweep> {
-        let sweep = self.distance.as_ref()?.settle(&mut Vec::new());
+        let sweep = (self.keeping.as_ref()?.sweep)();
         let is_main = ptr::eq(&self.judges[self.main], judge);
         let chance = if is_main { sweep.chance } else { 0.0 };
         Some(Sweep { chance, ..sweep })
