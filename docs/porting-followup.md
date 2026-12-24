@@ -3921,9 +3921,9 @@ one, and so on. A step is a direction and how long it lasts.
 **KovaaKs [read in the code]** (`kovaaks-decompiled.md` §10). A recording always starts at its first step. But a bot can
 have several movement profiles, each with a recording of its own, and changes between them at random.
 
-**Conversion.** The movement of the bot is played for about 15 seconds when the scenario is converted, with its random parts
-of 5 steps and with its changes between several recordings, at random or in order. That is a piece. Each piece is a recording
-in the `.bin` next to the `.sce`, and a movement profile of its own:
+**Conversion.** Each place where Aimbeast can start becomes a piece: the 5 steps from there, as a recording in the `.bin` next to
+the `.sce`, and a movement profile of its own that lasts just as long. When a piece is over, the bot takes any of them again, with
+the same chance for each. That is what Aimbeast does, so nothing about the choice is lost.
 
 | Setting | Value |
 |---|---|
@@ -3931,21 +3931,34 @@ in the `.bin` next to the `.sce`, and a movement profile of its own:
 | `OverrideMovement` | true; the view, the weapons and the abilities stay with the bot |
 | `MinProfileChangeTime`, `MaxProfileChangeTime` | both the length of the piece |
 | `LoopUponCompletion` | false; the last direction is held a little longer than the profile lasts, so that no gap can show |
-| `RandomizeDodgeProfiles` | true, with the same weight for all pieces |
+| `RandomizeDodgeProfiles`, `RepeatDodgeProfileEntries` | true, so that each choice is free of those before |
 
-Each bot gets 60 pieces. The code has no limit for the number of profiles where it loads and chooses them, or for the length of a
-piece [read in the code], but no installed scenario has more than 24 profiles for a bot. With 15 seconds, a run of a minute has
-four pieces, and nine of ten such runs have none twice. A step is only needed where the direction changes, so the file has less
-than 2 MB, like the largest installed one. The choice depends on nothing but the files of the scenario, so it always becomes the
-same one.
+The known recordings have 108 to 617 such places, with pieces of 0.25 to 7 seconds. The code has no limit for the number of
+profiles where it loads and chooses them [read in the code], and AimPort sets none either. No installed scenario has more than
+24 for a bot, so what else in the game happens with so many is not known.
+
+**Several recordings.** Aimbeast changes between them after a fixed time and starts a new part then. A piece is then what the bot
+does until that change, or during one round of all recordings if they come in order. There is one for each place where its first
+part can start, and the parts after it are chosen at random when the scenario is converted. The choice depends on nothing but
+the files of the scenario, so it always becomes the same one. The weight of a piece keeps the share of time of its recording.
 
 **Limits, for the report.**
-- The bot repeats its pieces. With 60 of them, it has about 15 minutes of different movement.
-- Each new bot starts a piece at its beginning. If bots die quickly, players only see 60 different beginnings.
-- It does not turn around at walls while a recording plays, as Aimbeast's bot does (`CheckWallDistance`).
+- The bot does not turn around at walls while a recording plays, as Aimbeast's bot does (`CheckWallDistance`).
+- With several recordings, what follows on the first part of a piece is always the same.
 - The scenario has two files, and a player needs both in the same folder.
 
 **Not needed for it.** `AbsolutePosition` can carry any movement, also leaps and changing speeds, but it is the same in every
 run and stays at one place of the map. It would fit bots on fixed paths. No rule uses it yet.
 
-**To try first in the game:** whether the game loads a `.bin` that it did not write, and 60 profiles for a bot.
+**Checked with the game's own code** [confirmed for 3.9.10, the analysed build]. CLOSE LONG STRAFES - S 15S was made this way by a
+script, with 120 pieces. These functions of the game then ran in an emulator:
+- The loader (`FUN_1412f5430`) reads the whole `.bin`, all 202,088 bytes of its plain part, without an error.
+- The reader of the movement profiles (`FUN_14134d640`) finds the recording of all 120, with their times and options.
+- The player (`FUN_1411e9310`, `FUN_1411e9c10`) ran each piece with 60, 144 and 240 pictures a second of uneven length. In 170,662 of
+  170,663 pictures, it presses the direction that Aimbeast's recording has at that moment. In the other one, it changes one
+  picture away from it.
+- The choice (`FUN_141246b80`) between 120 profiles is even: 3,600 choices, chi square 103 for 119 degrees of freedom.
+
+**Not checked:** the installed build 3.9.16, the change from one piece to the next, which may have no direction for one picture
+[inferred], the compressed part of the file, for which only our own reader was used, and the rest of the game with so many
+profiles, such as its menus.

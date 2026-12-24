@@ -899,12 +899,14 @@ Notes:
 
 A character or a movement profile can repeat what somebody did in the game. All of this was read in the code of the
 component that records and plays (`MetaInputRecordingComponent`, `0x1411e7000`-`0x1411eb400`), and the files were
-checked with the four different recordings of the installed scenarios. Nothing of it was tried in the game yet.
+checked with the four different recordings of the installed scenarios. The game's own code for loading and playing also ran
+in an emulator with files that AimPort's authors made (C-089). Nothing of it was tried in the game yet.
 
 ### 10.1 Files [confirmed]
 
 - `<name of the scenario>.bin` is next to the `.sce`, also in workshop items, and has every recording that the scenario
   uses (`FUN_1412f5fd0`). All nine installed scenarios with a recording have one.
+- A movement profile looks for its recording by its name in this file (`FUN_14134d640`). One that is not there is left out.
 - `Saved/SaveGames/Playbacks/*.plbck` are the player's own recordings. Such a file is a single recording without the
   frame around it.
 
