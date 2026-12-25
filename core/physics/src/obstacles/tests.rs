@@ -37,7 +37,7 @@ fn map(shape: Shape, rotation: Rotation) -> Map {
 /// Asserts that the solids of a map are at these heights above a point.
 #[track_caller]
 fn assert_column(map: &Map, [x, y]: [f64; 2], expected: &[[f64; 2]]) {
-    let found = Obstacles::of(&map).column(x, y);
+    let found = Obstacles::of(map).column(x, y);
     let is_near = |(found, expected): (&Range, &[f64; 2])| {
         (found.min - expected[0]).abs() < 0.5 && (found.max - expected[1]).abs() < 0.5
     };

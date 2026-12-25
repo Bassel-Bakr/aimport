@@ -45,7 +45,7 @@ fn bodies_leave_blocks_by_the_shortest_way() {
 
 /// Plays a bot in a map.
 fn play(bot: &Bot, map: &Map) -> Fate {
-    Fate::of_bot("Bot", bot, map, &Obstacles::of(&map)).expect("there are zones")
+    Fate::of_bot("Bot", bot, map, &Obstacles::of(map)).expect("there are zones")
 }
 
 /// Returns a zone that takes away so much health each second, or kills.
@@ -160,7 +160,7 @@ fn players_fall_into_zones() {
     player.movement.gravity = 1.0;
     let spawn = map.player_spawns[0];
     let play = |map: &Map| {
-        let fate = Fate::of_player(&player, &spawn, map, &Obstacles::of(&map));
+        let fate = Fate::of_player(&player, &spawn, map, &Obstacles::of(map));
         fate.expect("there are zones")
     };
     let fate = play(&map);

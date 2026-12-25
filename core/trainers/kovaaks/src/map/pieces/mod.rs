@@ -10,6 +10,7 @@ mod shapes;
 mod tests;
 
 use std::borrow::Cow;
+use std::iter;
 use std::ops::Range;
 
 use crate::common::teams::Teams;
@@ -219,9 +220,9 @@ impl<'a> Pieces<'a> {
         let spans: Vec<_> = spans.map(|object| span(text, object.get())).collect();
         let ends = spans.first().zip(spans.last());
         let (start, end) = ends.map_or((empty, empty), |(first, last)| (first.start, last.end));
-        let before = [start..start].into_iter().chain(spans.iter().cloned());
+        let before = iter::once(start).chain(spans.iter().map(|span| span.end));
         let all = spans.iter().zip(before).map(|(span, before)| Piece {
-            gap: text[before.end..span.start].to_owned(),
+            gap: text[before..span.start].to_owned(),
             text: text[span.clone()].to_owned(),
             ..Piece::default()
         });

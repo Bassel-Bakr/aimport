@@ -75,7 +75,7 @@ impl<'a> Scene<'a> {
         });
         Some(Self {
             map,
-            obstacles: Obstacles::of(&map),
+            obstacles: Obstacles::of(map),
             player: &scenario.player.as_ref()?.value.character,
             spawn: map.player_spawns.first()?,
             bots: bots.collect(),

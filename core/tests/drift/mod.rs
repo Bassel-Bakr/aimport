@@ -93,7 +93,7 @@ impl Trip<'_> {
         let Some(map) = scenario.geometry.as_ref().map(|map| &map.value) else {
             return false;
         };
-        let obstacles = Obstacles::of(&map);
+        let obstacles = Obstacles::of(map);
         scenario.bots.value.kinds.iter().any(|kind| {
             let bot = kind.profile.as_ref().map(|bot| &bot.value.character);
             let falling = bot.filter(|character| !character.movement.floats());
@@ -551,7 +551,7 @@ fn marks(before: &Scenario, after: &Scenario) -> [Point; 2] {
         }
         let map = &scenario.geometry.as_ref()?.value;
         let place = map.player_spawns.first()?.position;
-        let start = Start::new(place, &player, &Obstacles::of(&map));
+        let start = Start::new(place, &player, &Obstacles::of(map));
         Some(start.eyes - place.z)
     };
     [before, after].map(|it| Point::new(0.0, 0.0, mark(it).unwrap_or_default()))

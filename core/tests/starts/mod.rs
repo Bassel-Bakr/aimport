@@ -119,7 +119,7 @@ struct Placed<'a> {
 impl Placed<'_> {
     /// Finds out where the player is.
     fn start(&self) -> Start {
-        Start::new(self.spawn.position, self.player, &Obstacles::of(&self.map))
+        Start::new(self.spawn.position, self.player, &Obstacles::of(self.map))
     }
 
     /// Returns how far the player falls until a zone of the map throws or moves the body, if one does
@@ -235,11 +235,7 @@ pub fn compare(before: &Scenario, after: &Scenario) -> Option<Result<&'static st
     let [first, last] = places.each_ref().map(Placed::start);
     let [old, new] = places.each_ref().map(|placed| placed.player);
     let only_looks = only_looks(old);
-    let on_old_map = Start::new(
-        places[1].spawn.position,
-        new,
-        &Obstacles::of(&places[0].map),
-    );
+    let on_old_map = Start::new(places[1].spawn.position, new, &Obstacles::of(places[0].map));
     let most = if only_looks { LOWEST } else { NEAR };
     let falls_little = last.fall.is_some_and(|fall| fall <= most);
     let stands = falls_little && on_old_map.fall.is_none_or(|fall| fall <= NEAR);

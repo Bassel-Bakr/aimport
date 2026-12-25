@@ -168,9 +168,7 @@ fn wrong_paths_are_refused() {
     assert!(follow(TEXT, "a", &POINTS[..2]).is_err());
     let (settings, _) = TEXT.split_once("[Map Data]").expect("it has a map");
     let old = format!("{settings}[Map Data]\r\nreflex map version 8\r\nglobal\r\n");
-    let error = follow(&old, "a", &POINTS)
-        .err()
-        .expect("it has no waypoints");
+    let error = follow(&old, "a", &POINTS).expect_err("it has no waypoints");
     assert!(error.contains("Reflex"), "{error}");
 }
 

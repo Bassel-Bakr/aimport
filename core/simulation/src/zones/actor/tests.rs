@@ -30,7 +30,7 @@ fn watch<T>(
         weight: 1.0,
         profile: Some(Sourced::unsourced(bot)),
     };
-    let obstacles = Obstacles::of(&map);
+    let obstacles = Obstacles::of(map);
     let kinds = std::slice::from_ref(&kind);
     let role = Role::new(&kind, kinds, map, &obstacles).expect("there is a place for it");
     let manners = |bot: &Bot, pattern: Option<&Pattern>| Manner {

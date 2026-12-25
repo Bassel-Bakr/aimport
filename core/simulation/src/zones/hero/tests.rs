@@ -12,7 +12,7 @@ fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {
     character.movement.keeps_jumping = true;
     character.movement.speed = 400.0;
     character.eye_height = 30.0;
-    let obstacles = Obstacles::of(&map);
+    let obstacles = Obstacles::of(map);
     let stand = Stand::new(&character, &map.player_spawns[0], map, &obstacles);
     let mut hero = Hero::new(&stand);
     for frame in 0..(time / FRAME).round() as usize {
