@@ -14,8 +14,9 @@ conversion loses. This file is for everybody who changes the code, people and AI
 | `core/convert/` | the list of the trainers, and the conversion |
 | `core/tests/` | tests over all of it, and recorded numbers |
 | `platform/desktop/` | what only a computer with the games has: the folders of Steam, and installing files |
+| `platform/window/` | the window of the app on a computer, with Tauri |
 | `apps/desk/` | what the app does with a scenario, on a computer and in a browser |
-| `apps/desktop/` | the program: commands, and a small server for the page |
+| `apps/desktop/` | the programs: the app in its window for players, and commands with a small server for debugging |
 | `apps/page/` | the page of the app, with Angular and Tailwind CSS, built with Bun 1.5 |
 | `apps/web/` | the converter as WebAssembly, for the version that runs in a browser |
 | `docs/` | how both games work, the rules of the conversion, and the design of the app |

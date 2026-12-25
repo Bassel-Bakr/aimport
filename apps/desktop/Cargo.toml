@@ -7,9 +7,17 @@ license.workspace = true
 [lints]
 workspace = true
 
+[lib]
+name = "desktop"
+doctest = false
+
 [[bin]]
 name = "aimport"
 path = "src/main.rs"
+
+[[bin]]
+name = "aimport-window"
+path = "src/window.rs"
 
 [dependencies]
 aimport-contracts.workspace = true
@@ -18,9 +26,13 @@ aimport-desk.workspace = true
 aimport-platform.workspace = true
 aimport-simulation.workspace = true
 aimport-support.workspace = true
+aimport-window.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
 aimport-aimbeast.workspace = true
+
+[build-dependencies]
+embed-resource = "3.0.12"

@@ -1,20 +1,29 @@
 # The app
 
-`aimport app` opens a page in the browser that lists the installed scenarios of both games, plays a scenario and its
-conversion together in 3D, shows the report, and installs the conversion. Everything runs on this computer.
-The page needs no internet. docs/web.md describes the version that runs in the browser alone.
+The app lists the installed scenarios of both games, plays a scenario and its conversion together in 3D, shows the
+report, and installs the conversion. Everything runs on this computer, and nothing needs the internet.
+
+The same page is shown in three ways:
+
+| | For | How |
+|---|---|---|
+| The window | players | `AimPort.exe` shows the page in a window of its own, with Tauri |
+| The browser version | players without the program | GitHub Pages, without a program behind it (docs/web.md) |
+| The server | debugging | `aimport app` serves the page to a browser on this computer, with its developer tools |
 
 ## Starting it
 
-A double click on `aimport.exe`, or `aimport` without a command, starts the app as well. The window that opens stays open
-while the app runs, names the version and the address of the page, and stops the app when it is closed. If the app cannot
-start, the window says why and waits for Enter, so that the reason can be read.
+A double click on `AimPort.exe` opens the window. Closing it stops the program. If the app cannot start, for example because
+there are no scenarios, the window says why.
+
+`aimport app` starts the server instead, and opens the page in the browser. The console names the version and the address of the
+page, and closing it stops the server.
 
 - **Games.** The app asks the registry of Windows where Steam is, and reads the other libraries of Steam from
   `steamapps/libraryfolders.vdf`. For each game it takes the library in which Steam has installed it
   (`appmanifest_<number>.acf`), or else the first one with a folder of the game. So the games can be on different drives.
   `--steam` names a library or the folder of Steam instead.
-- **Port.** The page is on port 4747. If that one is taken, for example because the app runs already, it gets a free
+- **Port.** Only the server has one. The page is on port 4747. If that one is taken, for example because the app runs already, it gets a free
   one. A port that is chosen with `--port` is never exchanged for another.
 - **A game that is missing.** Its scenarios are missing in the list. Conversions for it can be watched and played in the
   page, but not installed.
@@ -396,6 +405,26 @@ Limits: whether the editor of KovaaKs offers a recording that was not made in th
 recordings took such files in an emulator (C-089), but nobody tried them in the game. Bots that stand still, follow
 a path, are carried by launch pads, or fly at the player until they die, press no keys, so they can only be saved as a path or
 as places.
+
+### The window
+
+`platform/window` knows Tauri and nothing about scenarios: it gets a function that turns a request into an answer, and shows
+the page with it. The server has the same function (`App::answer`), so the page and everything behind it are the same in both.
+
+- The window opens no port. Its requests go through a protocol of its own (`aimport`), which only this window can use.
+- Each request has a thread, as in the server, so that a long one does not stop the window.
+- The window never leaves the page, and opens no others. The page has no links to other pages.
+- When the page fills the screen, the window does the same, because the browser inside it only fills the window.
+- `AimPort.exe` has no console. The commands (`convert`, `inspect` and the others) stay in `aimport.exe`, which is not in the
+  zip for players.
+- The window needs WebView2, which is a part of Windows 11 and of Windows 10 since version 1803.
+- Choices that the page remembers, such as the theme, are in `%LOCALAPPDATA%\io.github.bassel-bakr.aimport`. They start anew
+  once, because the window does not share them with the browser.
+- The linker gives `AimPort.exe` its icon (`apps/desktop/window.rc`). `platform/window/icons/icon.ico` is the icon of the page
+  in several sizes.
+
+Checked in the window on Windows 11 with WebView2 159: it catches the mouse without its acceleration while somebody plays,
+fills the screen and gets its old size back, and refuses other addresses. Not checked: Windows 10.
 
 ## Handing it to others
 

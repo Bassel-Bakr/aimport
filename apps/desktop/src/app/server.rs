@@ -19,7 +19,7 @@ const PATIENCE: Duration = Duration::from_secs(10);
 
 /// The header that only the page of the app sends. Pages of others would need a permission for it, which the
 /// server never gives.
-const OWN_HEADER: &str = "x-aimport";
+pub const OWN_HEADER: &str = "x-aimport";
 
 /// What the page may load: only what is from the server itself, and the icons that are in its styles.
 const POLICY: &str = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
@@ -61,20 +61,26 @@ impl Request {
         let mut content = vec![0; if is_short { length as usize } else { 0 }];
         stream.read_exact(&mut content).ok()?;
         let hosts = ["127.0.0.1", "localhost"].map(|host| format!("{host}:{port}"));
+        let is_valid = is_short && hosts.contains(headers.get("host")?);
+        let is_from_page = headers.contains_key(OWN_HEADER);
+        is_valid.then(|| Self::new(method, target, is_from_page, content))
+    }
+
+    /// Builds a request for a path, with the part after the question mark.
+    pub fn new(method: &str, target: &str, is_from_page: bool, content: Vec<u8>) -> Self {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let pairs = query.split('&').filter_map(|pair| pair.split_once('='));
         let numbers = pairs.filter_map(|(name, value)| {
             let number = value.parse().ok().filter(|it: &f64| it.is_finite())?;
             Some((name.to_owned(), number))
         });
-        let is_valid = is_short && hosts.contains(headers.get("host")?);
-        is_valid.then(|| Self {
+        Self {
             method: method.to_owned(),
             path: path.to_owned(),
             numbers: numbers.collect(),
-            is_from_page: headers.contains_key(OWN_HEADER),
+            is_from_page,
             content,
-        })
+        }
     }
 
     /// Builds a request of the page, for tests.
@@ -101,7 +107,7 @@ pub struct Answer {
     /// The type of its content.
     kind: &'static str,
     /// Its content.
-    content: Vec<u8>,
+    pub content: Vec<u8>,
 }
 
 impl Answer {
@@ -151,18 +157,35 @@ impl Answer {
         Self { status, ..self }
     }
 
+    /// Returns its number.
+    pub fn number(&self) -> u16 {
+        let number = self.status.split(' ').next();
+        number.and_then(|it| it.parse().ok()).unwrap_or(500)
+    }
+
+    /// Returns its headers besides the length, the same for the server and the window.
+    pub fn headers(&self) -> [(&'static str, String); 4] {
+        [
+            ("Content-Type", format!("{}; charset=utf-8", self.kind)),
+            ("Content-Security-Policy", POLICY.to_owned()),
+            ("X-Content-Type-Options", "nosniff".to_owned()),
+            ("Cache-Control", "no-store".to_owned()),
+        ]
+    }
+
     /// Writes it at once.
     fn write(&self, stream: &mut impl Write) -> io::Result<()> {
         let mut all = Vec::with_capacity(self.content.len() + 512);
+        let length = self.content.len();
         write!(
             all,
-            "HTTP/1.1 {}\r\nContent-Type: {}; charset=utf-8\r\nContent-Length: {}\r\n\
-             Content-Security-Policy: {POLICY}\r\nX-Content-Type-Options: nosniff\r\n\
-             Cache-Control: no-store\r\n\r\n",
-            self.status,
-            self.kind,
-            self.content.len()
+            "HTTP/1.1 {}\r\nContent-Length: {length}\r\n",
+            self.status
         )?;
+        for (name, value) in self.headers() {
+            write!(all, "{name}: {value}\r\n")?;
+        }
+        all.extend_from_slice(b"\r\n");
         all.extend_from_slice(&self.content);
         stream.write_all(&all)
     }
