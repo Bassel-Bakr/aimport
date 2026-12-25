@@ -37,11 +37,10 @@ fn files(folder: &Path, found: &mut Vec<PathBuf>) {
 
 /// Returns how far the places of two habits are apart on average, along each axis.
 fn gaps(one: &Habit, other: &Habit) -> [f64; 3] {
-    let at = |all: &[f64], share: f64| all.get((all.len() as f64 * share) as usize).copied();
     [0, 1, 2].map(|axis| {
         let shares = (0..STEPS).map(|step| (step as f64 + 0.5) / STEPS as f64);
-        let pairs = shares
-            .filter_map(|share| at(&one.places[axis], share).zip(at(&other.places[axis], share)));
+        let [one, other] = [one, other].map(|habit| &habit.places[axis]);
+        let pairs = shares.filter_map(|share| one.at(share).zip(other.at(share)));
         pairs.map(|(a, b)| (a - b).abs()).sum::<f64>() / STEPS as f64
     })
 }
