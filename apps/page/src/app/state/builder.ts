@@ -4,10 +4,11 @@ import { Service, computed, inject, signal } from '@angular/core';
 
 import type { Change, Item, Line, Pair, Plan, Sheet } from '../core/data';
 import { advice } from '../core/download';
+import { type Figure, changeOf, itemOf } from '../core/figure';
 import { type Aim, aimAt } from '../core/forming';
 import { type Met, pick } from '../core/picking';
 import { type Source, sourceOf } from '../core/source';
-import { type Ray, type Vec3, each, plus } from '../core/vectors';
+import { type Ray, type Vec3, axesOf, each, plus } from '../core/vectors';
 import { Catalog } from './catalog';
 import { isWeb } from './link';
 import { Notice } from './notice';
@@ -26,6 +27,8 @@ export const snap = (value: number): number => Math.round(value / SNAP) * SNAP;
 export type Step = Change & {
   /** How somebody made the shape that begins here. */
   source?: Source;
+  /** The shape whose points this change puts into the map. */
+  figure?: Figure;
   /** Whether it belongs together with the one before it. */
   isJoined?: boolean;
 };
@@ -40,8 +43,35 @@ export interface Root {
   gone: Change[];
 }
 
+/** A shape with points that is in the map. */
+export interface Formed {
+  /** The position of the change that put it there. */
+  change: number;
+  /** The shape. */
+  figure: Figure;
+}
+
+/** Names the box around a shape with points, which is nothing in the map itself. */
+const FIGURE = 'figure';
+
 /** Returns what the server needs to know about a change. */
-const bare = ({ source: _source, isJoined: _isJoined, ...change }: Step): Change => change;
+const bare = ({ source: _source, figure: _figure, isJoined: _isJoined, ...change }: Step): Change =>
+  change;
+
+/** Returns the step that puts the points of a shape into the map. */
+const stepOf = (figure: Figure): Step => ({ ...changeOf(figure), figure });
+
+/** Returns a step as the browser remembers it. The points of a shape follow from its settings, so they would only need room. */
+const kept = (step: Step): object =>
+  step.figure ? { do: step.do, figure: step.figure, isJoined: step.isJoined } : step;
+
+/** Returns the step that the browser has remembered. */
+const known = (step: Step): Step =>
+  step.figure ? { ...stepOf(step.figure), isJoined: step.isJoined } : step;
+
+/** Joins steps, so that somebody takes them back at once. */
+const joined = (steps: Step[]): Step[] =>
+  steps.map((step, i) => (i ? { ...step, isJoined: true } : step));
 
 /** Returns the position of the first of the changes that belong together with one. */
 function firstOf(steps: Step[], at: number): number {
@@ -108,6 +138,34 @@ export class Builder {
     const item = this.sheet()?.items.find(({ id }) => id === this.id());
     return item ? { ...item, ...this.dragged() } : null;
   });
+  /** All shapes with points that are in the map. */
+  readonly figures = computed((): Formed[] => {
+    const steps = this.changes();
+    const gone = new Set(steps.map((step) => (step.do === 'drop' ? step.change : -1)));
+    return steps.flatMap(({ figure }, change) =>
+      figure && !gone.has(change) ? [{ change, figure }] : [],
+    );
+  });
+  /** The position of the chosen shape among them. */
+  readonly at = signal<number | null>(null);
+  /** The chosen shape with points, where somebody drags it. */
+  readonly formed = computed((): Formed | null => {
+    const at = this.at();
+    const formed = at === null ? undefined : this.figures()[at];
+    if (!formed) return null;
+    const { middle, size } = this.dragged() ?? {};
+    const { figure } = formed;
+    const next = { ...figure, middle: middle ?? figure.middle };
+    return {
+      ...formed,
+      figure: size ? { ...next, width: size[1], height: size[2] || figure.height } : next,
+    };
+  });
+  /** What the mouse can drag: the chosen item, or the box around the chosen shape with points. */
+  readonly held = computed((): Item | null => {
+    const formed = this.formed();
+    return formed ? itemOf(formed.figure, FIGURE) : this.chosen();
+  });
   /** Everything in the map with a mesh that is not one of the game, and how it was made if that is known. */
   readonly shapes = computed(() => {
     const items = this.sheet()?.items.filter(({ mesh }) => mesh) ?? [];
@@ -141,7 +199,7 @@ export class Builder {
     this.good = 0;
     this.wantsNew = this.isStale = false;
     this.sheet.set(null);
-    this.id.set(null);
+    this.choose(null);
     this.dragged.set(null);
     const last = this.remembered();
     this.name.set(last?.name ?? `${name} copy`);
@@ -160,7 +218,8 @@ export class Builder {
   /** Returns the changes of last time. What is not readable does not count. */
   private remembered(): Partial<Plan> | null {
     try {
-      return JSON.parse(localStorage.getItem(this.key) ?? 'null') as Partial<Plan> | null;
+      const last = JSON.parse(localStorage.getItem(this.key) ?? 'null') as Partial<Plan> | null;
+      return last && { ...last, changes: last.changes?.map(known) };
     } catch {
       return null;
     }
@@ -204,7 +263,7 @@ export class Builder {
     try {
       localStorage.setItem(
         this.key,
-        JSON.stringify({ name: this.name(), changes: this.changes() }),
+        JSON.stringify({ name: this.name(), changes: this.changes().map(kept) }),
       );
     } catch {
       this.notice.complain(
@@ -253,7 +312,7 @@ export class Builder {
 
   /** Adds changes of settings that are one step. */
   join(changes: Change[]): void {
-    this.append(changes.map((change, i) => (i ? { ...change, isJoined: true } : change)));
+    this.append(joined(changes));
     this.changed();
   }
 
@@ -341,15 +400,73 @@ export class Builder {
   /** Chooses an item, or none. */
   choose(id: string | null): void {
     this.id.set(id);
+    this.at.set(null);
   }
 
-  /** Puts the chosen item somewhere. */
+  /** Chooses a shape with points, or none. */
+  chooseFigure(at: number | null): void {
+    this.id.set(null);
+    this.at.set(at);
+  }
+
+  /** Chooses what somebody has clicked. A point is first chosen with its shape, and alone with another click. */
+  click(item: Item | null): void {
+    const change = item?.change ?? null;
+    const at = this.figures().findIndex((formed) => formed.change === change);
+    if (at < 0 || at === this.at()) this.choose(item?.id ?? null);
+    else this.chooseFigure(at);
+  }
+
+  /** Adds a shape with points, and chooses it. */
+  form(figure: Figure): void {
+    this.append([stepOf(figure)]);
+    this.renumber();
+    this.chooseFigure(this.figures().length - 1);
+  }
+
+  /** Changes the chosen shape with points. */
+  reform(part: Partial<Figure>): void {
+    const figure = this.formed()?.figure;
+    if (figure) this.replace({ ...figure, ...part });
+  }
+
+  /**
+   * Puts another shape in the place of the chosen one, or nothing. All that came later are put back behind it, because each
+   * of them can have taken points away.
+   */
+  private replace(next: Figure | null): void {
+    const at = this.at();
+    if (at === null) return;
+    const later = this.figures().slice(at);
+    const drops = later.toReversed().map(({ change }): Step => ({ do: 'drop', change }));
+    const others = later.slice(1).map(({ figure }) => figure);
+    this.append(joined([...drops, ...(next ? [next, ...others] : others).map(stepOf)]));
+    this.renumber();
+    this.chooseFigure(next && at);
+  }
+
+  /** Puts the chosen item or shape somewhere. */
   place({ id, middle, size, turn }: Item): void {
-    this.add({ do: 'place', item: id, middle, size, turn });
+    if (id === FIGURE) {
+      const figure = this.formed()?.figure;
+      this.reform({ middle, width: size[1], height: size[2] || (figure?.height ?? 0) });
+    } else this.add({ do: 'place', item: id, middle, size, turn });
   }
 
-  /** Copies or removes the chosen item. A shape goes away with its path. */
+  /** Puts a copy of the chosen shape with points beside it. */
+  private double({ middle, turn, width, ...figure }: Figure): void {
+    const beside = plus(middle, axesOf(turn)[1], width + SNAP);
+    this.form({ ...figure, turn, width, middle: each(beside, Math.round), isOnly: false });
+  }
+
+  /** Copies or removes the chosen item. A shape goes away with its path or its points. */
   act(what: 'copy' | 'remove'): void {
+    const formed = this.formed();
+    if (formed) {
+      if (what === 'copy') this.double(formed.figure);
+      else this.replace(null);
+      return;
+    }
     const item = this.id();
     if (item === null || this.isStale) return;
     const root = this.root();

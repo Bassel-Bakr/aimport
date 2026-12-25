@@ -76,6 +76,14 @@ export function axes({ yaw, pitch }: Eye): [Vec3, Vec3, Vec3] {
   return [ahead, right, cross(ahead, right)];
 }
 
+/** Returns the axes of something with a turn in degrees: roll, pitch and yaw. */
+export function axesOf(turn: Vec3): [Vec3, Vec3, Vec3] {
+  const [roll, pitch, yaw] = turn.map((degrees) => (degrees * Math.PI) / 180);
+  const [ahead, right, up] = axes({ yaw, pitch });
+  const [level, tilt] = [Math.cos(roll), Math.sin(roll)];
+  return [ahead, plus(scale(right, level), up, -tilt), plus(scale(up, level), right, tilt)];
+}
+
 /** Returns the camera that looks along a way. */
 export const eyeOf = (way: Vec3): Eye => ({
   yaw: Math.atan2(way[1], way[0]),

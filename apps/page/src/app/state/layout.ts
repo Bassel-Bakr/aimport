@@ -45,7 +45,9 @@ function remembered(): Kept {
   return {
     widths: { left: width('left'), right: width('right') },
     closed: (['left', 'right'] as const).filter((side) => closed?.includes?.(side)),
-    open: FIRST.left.filter((id) => (open ?? ['save', 'about', 'map', 'scenario']).includes?.(id)),
+    open: FIRST.left.filter((id) =>
+      (open ?? ['save', 'about', 'map', 'points', 'scenario']).includes?.(id),
+    ),
     places: placesOf(places),
   };
 }
@@ -71,7 +73,7 @@ export class Layout {
     const groups = sheet?.groups ?? [];
     const isThere = (id: PanelId): boolean => {
       if (id === 'save') return true;
-      if (id === 'about' || id === 'map') return !!sheet;
+      if (id === 'about' || id === 'map' || id === 'points') return !!sheet;
       if (id === 'unused') return groups.some((group) => !group.is_used);
       return groups.some((group) => group.is_used && group.kind === id);
     };

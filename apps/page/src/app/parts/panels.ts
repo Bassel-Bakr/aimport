@@ -14,6 +14,7 @@ import { Builder } from '../state/builder';
 import { Layout } from '../state/layout';
 import { Details } from './details';
 import { MapItems } from './map-items';
+import { Points } from './points';
 import { Saving } from './saving';
 import { Settings } from './settings';
 
@@ -28,7 +29,7 @@ const sectionsIn = (side: Element): HTMLElement[] => [
 /** Shows the panels of a side, and lets somebody fold and move them. */
 @Component({
   selector: 'app-panels',
-  imports: [Details, MapItems, Saving, Settings],
+  imports: [Details, MapItems, Points, Saving, Settings],
   templateUrl: './panels.html',
   host: { class: 'flex flex-col gap-2.5 text-sm *:shrink-0', '[attr.data-side]': 'side()' },
 })
@@ -50,6 +51,7 @@ export class Panels {
   protected aside(id: PanelId): string {
     const groups = this.builder.sheet()?.groups ?? [];
     if (id === 'scenario') return '';
+    if (id === 'points') return String(this.builder.figures().length || '');
     if (id === 'unused') return String(groups.filter((group) => !group.is_used).length);
     const own = groups.filter((group) => group.is_used && group.kind === id);
     return own.length > 1 ? String(own.length) : (own[0]?.name ?? '');

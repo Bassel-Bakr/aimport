@@ -95,7 +95,8 @@ is, so the animation shows what the setting does in this scenario.
 
 ## Points in shapes
 
-"Add" in the panel "Points in shapes" puts points where the middle of the upper picture looks, flat on a wall or facing the player.
+A click on a shape in the panel "Points in shapes" puts it where the middle of the upper picture looks, flat on a wall or facing the
+player. It is selected then, and the same buttons give it another form until "Done".
 
 - **Spawn points** for the bots, or **waypoints** which one bot follows round and round, like a path from "Export".
 - **Shape.** A line, a circle, a polygon with 3 to 24 corners, a box, a star with 3 to 24 tips, a wave, a spiral, or one of your own. Your own has up to 40 corners
@@ -108,7 +109,8 @@ is, so the animation shows what the setting does in this scenario.
   higher. The panel has its middle, its size and its turn as numbers. A click on any of its points selects the whole shape, and another click
   the single point, which can be moved like all others. The next change of the shape puts it back into its row.
 - **More than one.** The list has all shapes of the copy, to select, duplicate or delete them. "Instead of the old ones" takes the spawn points of the same bots out of
-  the map, as for an imported shape (see "Shapes"). It is on for the first shape and off for all others.
+  the map, as for an imported shape (see "Shapes"). It is on for the first shape and off for all others. If two shapes lead the same bot, it follows
+  the later one.
 
 A shape keeps its settings in the list of changes, with the points that come out. A new version takes the old points away and puts the new
 ones there as one change for "Undo". If there are more shapes with spawn points, all of them are put back in their order, so that

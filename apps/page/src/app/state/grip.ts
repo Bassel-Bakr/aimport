@@ -3,7 +3,8 @@
 import { Service, inject } from '@angular/core';
 
 import type { Item } from '../core/data';
-import { cornerOf, pick } from '../core/picking';
+import { type Figure, outlineOf, placedAt, spotsOf } from '../core/figure';
+import { cornerOf, meet, pick } from '../core/picking';
 import {
   type Colour,
   type Ray,
@@ -34,6 +35,7 @@ const CORNERS: [number, number][] = [
   [1, 1],
 ];
 const CHOSEN: Colour = [1, 1, 1, 1];
+const LINE: Colour = [0.35, 1, 0.55, 0.8];
 const AXES: Colour[] = [
   [1, 0.4, 0.35, 1],
   [0.4, 0.9, 0.45, 1],
@@ -89,12 +91,13 @@ export class Grip {
     return view.ray((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
   }
 
-  /** Returns the handles at the sides of the chosen item. */
+  /** Returns the handles at the sides of what is chosen. A flat shape with points has none for its depth. */
   private handles(): Handle[] {
-    const chosen = this.builder.chosen();
+    const chosen = this.builder.held();
     const eye = this.pictures.views[0]?.last?.place;
     if (!chosen?.can_size || !eye) return [];
-    return [0, 1, 2].flatMap((axis) =>
+    const sides = [0, 1, 2].filter((axis) => !this.builder.formed() || chosen.size[axis] > 0);
+    return sides.flatMap((axis) =>
       [1, -1].map((sign) => {
         const way = scale(chosen.axes[axis], sign);
         const place = plus(chosen.middle, way, chosen.size[axis] / 2);
@@ -115,11 +118,18 @@ export class Grip {
       return along > 0 && length(minus(to, scale(ray.way, along))) < radius * 1.6;
     });
     const seen = sheet.items.filter((item) => showsHidden || !item.is_hidden);
-    const { item, far } = pick(seen, ray, this.pictures.views[0].last?.highest ?? null);
-    const chosen = builder.chosen();
-    this.press = { start: event, item };
+    const met = pick(seen, ray, this.pictures.views[0].last?.highest ?? null);
+    const chosen = builder.held();
+    const formed = builder.formed();
+    const flat = formed && chosen ? meet(chosen, ray, 0) : null;
+    const isOwn = !!formed && met.item?.change === formed.change;
+    const isHeld = formed
+      ? isOwn || (flat !== null && flat < met.far)
+      : met.item?.id === chosen?.id;
+    this.press = { start: event, item: met.item };
     this.drag = null;
-    if (chosen && (handle || item?.id === chosen.id)) {
+    if (chosen && (handle || isHeld)) {
+      const far = flat ?? met.far;
       const point = plus(ray.from, ray.way, far);
       this.drag = { start: event, item: chosen, handle: handle ?? null, point, far };
     }
@@ -186,7 +196,8 @@ export class Grip {
     this.press = null;
     this.drag = null;
     if (!builder.isOn() || !press) return;
-    const chosen = builder.chosen();
+    const chosen = builder.held();
+    const formed = builder.formed();
     if (drag && chosen && builder.dragged()) {
       const isSame = (['middle', 'size'] as const).every(
         (key) => length(minus(chosen[key], drag.item[key])) < 1e-6,
@@ -199,12 +210,26 @@ export class Grip {
       event.clientX - press.start.clientX,
       event.clientY - press.start.clientY,
     );
-    if (way < CLICK) builder.choose(press.item?.id ?? null);
+    const isInside = !!drag && !!formed && press.item?.change !== formed.change;
+    if (way < CLICK && !isInside) builder.click(press.item);
   }
 
   /** Ends the picture of a drag as soon as its result is there. */
   settle(): void {
     if (!this.press) this.builder.dragged.set(null);
+  }
+
+  /** Draws the line and the points of a shape, also where somebody drags it. */
+  private trace({ balls, top }: Marks, figure: Figure): void {
+    const { line, isClosed } = outlineOf(figure);
+    const places = placedAt(figure, line);
+    places.slice(isClosed ? 0 : 1).forEach((end, i) => {
+      const next = isClosed ? places[(i + 1) % places.length] : places[i];
+      addLine(top.lines, end, next, LINE);
+    });
+    for (const place of placedAt(figure, spotsOf(figure))) {
+      balls.push({ place, radius: 14, paint: CHOSEN });
+    }
   }
 
   /** Returns what the picture of the copy shows besides the scene. */
@@ -213,14 +238,18 @@ export class Grip {
     if (!this.builder.isOn() || !sheet) return null;
     const marks: Marks = { lines: [], balls: [], top: { lines: [], balls: [] } };
     const eye = this.pictures.views[0]?.last?.place;
+    const formed = this.builder.formed();
+    const isOld = ({ change }: Item): boolean => !!formed && change === formed.change;
     for (const { kind, middle, axes: own } of sheet.items
       .filter((it) => COLOURS[it.kind] && !(eye && length(minus(it.middle, eye)) < CLOSE))
+      .filter((it) => !isOld(it))
       .slice(0, MOST_MARKS)) {
       const paint = COLOURS[kind] ?? CHOSEN;
       marks.balls.push({ place: middle, radius: 14, paint });
       addLine(marks.lines, middle, plus(middle, own[0], SHAFT), paint);
     }
-    const chosen = this.builder.chosen();
+    if (formed) this.trace(marks, formed.figure);
+    const chosen = this.builder.held();
     if (!chosen) return marks;
     for (const axis of [0, 1, 2]) {
       for (const corner of CORNERS) {

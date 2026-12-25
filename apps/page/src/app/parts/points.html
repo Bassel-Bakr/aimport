@@ -1,0 +1,182 @@
+@if (builder.figures().length) {
+<ul class="-mx-1 flex max-h-56 flex-col overflow-y-auto" aria-label="Points in shapes">
+  @for (it of rows(); track it.at) {
+  <li class="hover:bg-muted/60 has-aria-[current=true]:bg-muted flex items-center rounded-md pe-1">
+    <button
+      class="line px-2"
+      type="button"
+      [attr.aria-current]="it.at === builder.at()"
+      (click)="builder.chooseFigure(it.at === builder.at() ? null : it.at)"
+    >
+      <span class="icon text-muted-foreground self-center" [class]="it.icon"></span>
+      <span class="min-w-0 flex-1 truncate">{{ it.name }}</span>
+      <span class="text-muted-foreground text-xs tabular-nums"
+        >{{ it.count }} {{ it.isPath ? 'waypoints' : it.count === 1 ? 'spawn point' : 'spawn points'
+        }}</span
+      >
+    </button>
+    <button
+      class="btn btn-icon btn-xs text-muted-foreground hover:text-foreground"
+      type="button"
+      data-tip="Duplicate"
+      [attr.aria-label]="'Duplicate ' + it.name"
+      (click)="builder.chooseFigure(it.at); builder.act('copy')"
+    >
+      <span class="icon icon-[lucide--copy]"></span>
+    </button>
+    <button
+      class="btn btn-icon btn-xs text-muted-foreground hover:text-foreground"
+      type="button"
+      data-tip="Delete"
+      [attr.aria-label]="'Delete ' + it.name"
+      (click)="builder.chooseFigure(it.at); builder.act('remove')"
+    >
+      <span class="icon icon-[lucide--trash-2]"></span>
+    </button>
+  </li>
+  }
+</ul>
+}
+<div class="flex flex-col gap-1.5">
+  <span class="text-muted-foreground text-xs"
+    >{{ figure() ? 'Shape' : 'Add a shape where the upper picture looks' }}</span
+  >
+  <div
+    class="grid grid-cols-8 gap-1"
+    role="group"
+    [attr.aria-label]="figure() ? 'Shape' : 'Add a shape'"
+  >
+    @for (it of figures; track it.kind) {
+    <button
+      class="btn btn-outline btn-icon aria-pressed:bg-primary aria-pressed:text-primary-foreground h-8 w-full"
+      type="button"
+      [attr.data-tip]="it.name"
+      [attr.aria-label]="it.name"
+      [attr.aria-pressed]="figure() ? figure()?.kind === it.kind : null"
+      (click)="pick(it.kind)"
+    >
+      <span class="icon" [class]="it.icon"></span>
+    </button>
+    }
+  </div>
+</div>
+@if (figure(); as it) {
+<div class="flex flex-col gap-2.5" [attr.data-version]="builder.refusals()">
+  @if (it.kind === 'own') {
+  <app-corners [corners]="it.own" (changed)="builder.reform({ own: $event })" />
+  } @if (builder.sheet()?.has_paths) {
+  <div class="segments w-full" role="group" aria-label="What the points are">
+    <button
+      class="segment"
+      type="button"
+      [attr.aria-pressed]="it.use === 'spawns'"
+      (click)="use('spawns')"
+    >
+      <span class="icon icon-[lucide--map-pin]"></span>Spawn points
+    </button>
+    <button
+      class="segment"
+      type="button"
+      [attr.aria-pressed]="it.use === 'path'"
+      [disabled]="!bots().length"
+      (click)="use('path')"
+    >
+      <span class="icon icon-[lucide--route]"></span>Waypoints
+    </button>
+  </div>
+  } @if (spreads().length > 1) {
+  <div class="segments w-full" role="group" aria-label="Where the points are">
+    @for (spread of spreads(); track spread.id) {
+    <button
+      class="segment"
+      type="button"
+      [attr.aria-pressed]="spread.id === it.spread"
+      (click)="builder.reform({ spread: spread.id })"
+    >
+      {{ spread.name }}
+    </button>
+    }
+  </div>
+  }
+  <div class="grid grid-cols-2 gap-2">
+    @for (row of counts(); track row.key + builder.refusals()) {
+    <label class="text-muted-foreground flex min-w-0 flex-col gap-1">
+      <span class="truncate">{{ row.name }}</span>
+      <input
+        #number
+        class="input text-foreground px-2"
+        type="number"
+        step="1"
+        [appWheel]="{ step: 1, isWhole: true }"
+        [min]="row.limits[0]"
+        [max]="row.limits[1]"
+        [value]="row.value"
+        (change)="count(row.key, row.limits, number)"
+      />
+    </label>
+    }
+  </div>
+  @if (hint(); as text) {
+  <p class="text-muted-foreground text-xs leading-relaxed">{{ text }}</p>
+  } @for (row of numbers(); track row.key + builder.refusals()) {
+  <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1.5">
+    <span class="text-muted-foreground">{{ row.name }} {{ row.unit }}</span>
+    @for (value of row.values; track $index) {
+    <input
+      #place
+      class="input px-2"
+      type="number"
+      step="any"
+      [appWheel]="{ step: row.step, isSigned: row.key !== 'size' }"
+      [attr.aria-label]="row.name + ', ' + row.axes[$index]"
+      [attr.data-tip]="row.axes[$index]"
+      [value]="value"
+      (change)="move(row.key, $index, place)"
+    />
+    }
+  </div>
+  } @if (it.use === 'path') {
+  <div class="grid grid-cols-2 gap-2">
+    <label class="text-muted-foreground flex min-w-0 flex-col gap-1">
+      Bot
+      <select #bot class="select text-foreground" (change)="builder.reform({ bot: bot.value })">
+        @for (name of bots(); track name) {
+        <option [value]="name" [selected]="name === it.bot">{{ name }}</option>
+        }
+      </select>
+    </label>
+    <label class="text-muted-foreground flex min-w-0 flex-col gap-1">
+      Speed cm/s
+      <input
+        #speed
+        class="input text-foreground px-2"
+        type="number"
+        min="1"
+        [appWheel]="{ step: 50 }"
+        [value]="it.speed"
+        (change)="hasten(speed)"
+      />
+    </label>
+  </div>
+  @if (isBeaten()) {
+  <p class="text-muted-foreground text-xs leading-relaxed">
+    A later shape leads the same bot, so it follows that one.
+  </p>
+  } } @else {
+  <label class="flex items-center justify-between gap-3">
+    <span class="text-muted-foreground">Instead of the old ones</span>
+    <input
+      #only
+      class="switch"
+      type="checkbox"
+      role="switch"
+      [checked]="it.isOnly"
+      (change)="builder.reform({ isOnly: only.checked })"
+    />
+  </label>
+  }
+  <button class="btn btn-outline btn-sm" type="button" (click)="builder.chooseFigure(null)">
+    <span class="icon icon-[lucide--check]"></span>Done
+  </button>
+</div>
+}

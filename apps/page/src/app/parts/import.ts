@@ -15,6 +15,7 @@ import {
 
 import type { Change, Item } from '../core/data';
 import { type Drawing, drawAgain, drawFile, drawText, pictureOf } from '../core/drawing';
+import { leadable, reachOf } from '../core/figure';
 import {
   type Aim,
   type Box,
@@ -204,15 +205,10 @@ export class Import {
   protected readonly thickness = signal(this.last?.thickness ?? 10);
   /** Whether the player always stays at the same place. */
   protected readonly isFixed = computed(() => this.scene()?.is_fixed ?? false);
-  /** The bots that can get a path. In Aimbeast, a change names the file of the original, not the one of the copy. */
-  protected readonly bots = computed(() => {
-    if (!this.isKovaaks()) {
-      const groups = this.builder.sheet()?.groups ?? [];
-      return groups.filter(({ kind }) => kind === 'bot').map(({ name }) => name);
-    }
-    const bots = this.scene()?.bots.filter((bot) => !bot.is_helper) ?? [];
-    return [...new Set(bots.map(({ name }) => name))];
-  });
+  /** The bots that can get a path. */
+  protected readonly bots = computed(() =>
+    leadable(this.builder.sheet(), this.scene(), this.isKovaaks()),
+  );
   /** The bots that cannot fly along it. */
   private readonly walkers = computed(() => this.builder.sheet()?.walkers ?? []);
   /** Whether the bot of the path is one of them. */
@@ -306,10 +302,7 @@ export class Import {
     return grid && this.kind() === 'spawns' ? spread(grid, this.gap() / this.size()) : [];
   });
   /** How far a bot must stay away from everything. */
-  private readonly reach = computed(() => {
-    const bots = this.scene()?.bots ?? [];
-    return ROOM + Math.max(0, ...bots.map(({ radius, height }) => Math.max(radius, height / 2)));
-  });
+  private readonly reach = computed(() => reachOf(this.scene()));
   /** How much the shape needs in front of a wall or above the ground. */
   private readonly space = computed(() => {
     if (this.kind() !== 'prop') return this.reach();

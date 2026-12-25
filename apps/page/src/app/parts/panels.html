@@ -43,7 +43,7 @@ layout.isOpen(id);
   @if (isOpen) {
   <div class="px-3 pb-3">
     @switch (id) { @case ('save') { <app-saving /> } @case ('about') { <app-details /> } @case
-    ('map') { <app-map /> } @default {
+    ('map') { <app-map /> } @case ('points') { <app-points /> } @default {
     <app-settings [panel]="id" />
     } }
   </div>
