@@ -1784,6 +1784,12 @@ without searches, kept in memory:
 
 The times of one core are from a busier computer than those above, so only compare them with each other.
 
+**Code that runs in each frame (2026-12-25).** Bots and rooms play much more by now, so that quick conversions of all
+KovaaKs scenarios allocated 131 million times again. Now it is 28 million times, and a sample of 219 scenarios converts in
+6.6 s instead of 10.1 s, with the same output to the byte. Before, 28% came from the outlines of everything at the height of a
+bot, of which only the near ones were used, 28% from lists of the pads near a bot on a track, and 14% from reading the slots
+of the bots for each pair of them. The files with such code deny lists and texts that are new in each frame (AGENTS.md).
+
 **What did not help, or is not used.**
 
 - An arena that starts over for each scenario instead of the allocator of Windows: 29% faster at first,
