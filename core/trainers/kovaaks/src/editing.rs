@@ -168,7 +168,10 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
     for (position, change) in order.changes.iter().enumerate() {
         pieces.change = matches!(
             change,
-            Change::Shape { .. } | Change::Path { .. } | Change::Spawns { .. }
+            Change::Shape { .. }
+                | Change::Labels { .. }
+                | Change::Path { .. }
+                | Change::Spawns { .. }
         )
         .then_some(position);
         match change {
@@ -192,6 +195,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
                 trails.add(trail, position);
             }
             Change::Shape { coats, place, note } => pieces.shape(coats, *place, note.as_deref())?,
+            Change::Labels { writing, note } => pieces.write(writing, note.as_deref())?,
             Change::Hide { item } => pieces.hide(item)?,
             Change::Drop { change } => {
                 pieces.take_back(*change);

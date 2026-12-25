@@ -6,6 +6,7 @@ use crate::file::format;
 use crate::file::value::Value;
 use crate::map::colours::Colours;
 use crate::map::json::{UNKNOWN, add_brush, add_game_object, add_prop};
+use crate::map::labels;
 use crate::map::read::Layout;
 use crate::map::reflex;
 use crate::path::read as paths;
@@ -45,6 +46,7 @@ pub(crate) fn read_json(text: &str, scale: f64) -> Layout {
             layout.leave_out(mesh.as_deref().unwrap_or(name), reason);
         }
     }
+    layout.looks.extend(labels::look(&layout.labels));
     layout
 }
 

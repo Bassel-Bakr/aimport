@@ -2,7 +2,18 @@
 
 import type { Coat, Item } from './data';
 import { type Area, type Part, type Spot, boxOf, cut } from './shape';
-import { type Ray, type Vec3, axes, dot, length, minus, plus, scale } from './vectors';
+import {
+  type Ray,
+  type Vec3,
+  axes,
+  dot,
+  each,
+  length,
+  minus,
+  plus,
+  scale,
+  turnOf,
+} from './vectors';
 
 /** Where a flat shape stands in the map. */
 export interface Frame {
@@ -28,12 +39,14 @@ export interface Aim {
   isTop: boolean;
 }
 
-/** A box that is not turned. */
+/** A box. */
 export interface Box {
   /** Its middle. */
   middle: Vec3;
   /** Its size. */
   size: Vec3;
+  /** Its own directions, if it is turned. */
+  axes?: [Vec3, Vec3, Vec3];
 }
 
 /** Centimetres between a shape and what is behind it. */
@@ -43,6 +56,7 @@ const STEEP = 0.5;
 const FLAT = 0.01;
 const LAYERS = 8e-4;
 const UP: Vec3 = [0, 0, 1];
+const WAYS: [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, 1, 0], UP];
 
 /** Returns the way out of the side of an item on which a point lies. */
 function wayOut({ middle, size, axes: own }: Item, point: Vec3): Vec3 {
@@ -114,6 +128,30 @@ export const inPlaceOf = (item: Item, old: Box, box: Box): [Vec3, Vec3, Vec3] =>
 /** Returns how many times as long something is now. What was flat has no share. */
 const share = (now: number, before: number): number => (before > FLAT ? now / before : 1);
 
+/** Returns an item and the box that it had once as if that was not turned. Something flat grows as much in its depth. */
+export function plain(item: Item, box: Box): { item: Item; box: Box } {
+  const { middle, size, axes: own } = box;
+  if (!own) return { item, box };
+  const by = [1, 1, 2].map((axis) => share(item.size[axis], size[axis]));
+  const from: Vec3 = [0, 0, 0];
+  const ways = WAYS.map((way) =>
+    own.reduce((sum, axis, i) => plus(sum, item.axes[i], dot(axis, way) * by[i]), from),
+  );
+  const around = each(from, (_, i) =>
+    own.reduce((sum, axis, k) => sum + Math.abs(dot(axis, WAYS[i])) * size[k], 0),
+  );
+  const turned = ways.map((way) => scale(way, 1 / length(way))) as [Vec3, Vec3, Vec3];
+  return {
+    item: {
+      ...item,
+      size: each(around, (long, i) => long * length(ways[i])),
+      axes: turned,
+      turn: turnOf(turned),
+    },
+    box: { middle, size: around },
+  };
+}
+
 /** Returns an item without a turn in the place of a box, as much larger than that as somebody has made it before. */
 export function upright(item: Item, old: Box, box: Box, isTop: boolean): Item {
   const across = share(Math.hypot(...item.size.slice(0, 2)), Math.hypot(...old.size.slice(0, 2)));
@@ -124,11 +162,7 @@ export function upright(item: Item, old: Box, box: Box, isTop: boolean): Item {
     middle: plus(box.middle, UP, isTop ? ((up - 1) * high) / 2 : 0),
     size: [wide * across, deep * across, high * up],
     turn: [0, 0, 0],
-    axes: [
-      [1, 0, 0],
-      [0, 1, 0],
-      [0, 0, 1],
-    ],
+    axes: WAYS,
   };
 }
 

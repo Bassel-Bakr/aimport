@@ -46,7 +46,8 @@
         </span>
         <span class="min-w-0 flex-1 truncate">{{ titled(shape) }}</span>
         <span class="text-muted-foreground text-xs tabular-nums"
-          >{{ shape.item.mesh?.corners | number }} vertices</span
+          >{{ shape.item.mesh?.labels || shape.item.mesh?.corners | number }} {{
+          shape.item.mesh?.labels ? 'labels' : 'vertices' }}</span
         >
       </button>
       @if (shape.root) {

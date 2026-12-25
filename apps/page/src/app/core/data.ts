@@ -202,6 +202,8 @@ export interface Item {
 export interface Mesh {
   /** Count of its corners. */
   corners: number;
+  /** Count of its text labels, if it is made of them. */
+  labels: number;
   /** Its flat colours, as red, green and blue with two hexadecimal digits each. */
   colours: string[];
   /** The settings that it was made with. */
@@ -386,9 +388,32 @@ export type Change =
   | { do: 'remove'; item: string }
   | { do: 'path'; bot: string; points: Vec3[]; speed: number }
   | { do: 'shape'; coats: Coat[]; place?: [Vec3, Vec3, Vec3]; note?: string }
+  | { do: 'labels'; writing: Writing; note?: string }
   | { do: 'hide'; item: string }
   | { do: 'drop'; change: number }
   | { do: 'spawns'; places: Vec3[]; is_only: boolean };
+
+/** Text labels that belong together. */
+export interface Writing {
+  /** The labels. */
+  labels: Label[];
+  /** The size of their letters in centimetres. */
+  size: number;
+  /** How many times as high as usual these are. */
+  tall: number;
+  /** Their roll, pitch and yaw in degrees. */
+  turn: Vec3;
+}
+
+/** A text in the map. */
+export interface Label {
+  /** Its colour, as red, green and blue with two hexadecimal digits each. */
+  colour: string;
+  /** Its text. */
+  text: string;
+  /** Its middle. */
+  middle: Vec3;
+}
 
 /** The part of a shape with one colour. */
 export interface Coat {

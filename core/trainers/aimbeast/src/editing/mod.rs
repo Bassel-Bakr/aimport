@@ -480,7 +480,9 @@ fn change_map(files: &mut [Stored], marks: &mut Marks, change: &Change) -> Resul
         Change::Copy { item } => items.copy(item),
         Change::Remove { item } => items.remove(item),
         Change::Add { kind, middle } => items.add(kind, *middle),
-        Change::Shape { .. } | Change::Hide { .. } => Err(NO_SHAPES.to_owned()),
+        Change::Shape { .. } | Change::Labels { .. } | Change::Hide { .. } => {
+            Err(NO_SHAPES.to_owned())
+        }
         Change::Spawns { places, is_only } => {
             if *is_only {
                 items.clear((!is_ordered).then_some(group));

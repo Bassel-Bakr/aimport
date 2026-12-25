@@ -109,8 +109,9 @@ const isAim = (value: unknown): value is Aim => {
 
 /** Tells whether something is a box. */
 const isBox = (value: unknown): value is Box => {
-  const { middle, size } = (value ?? {}) as Partial<Box>;
-  return isNumbers(middle, 3) && isNumbers(size, 3);
+  const { middle, size, axes } = (value ?? {}) as Partial<Box>;
+  const isTurned = Array.isArray(axes) && axes.length === 3 && axes.every((it) => isNumbers(it, 3));
+  return isNumbers(middle, 3) && isNumbers(size, 3) && (axes === undefined || isTurned);
 };
 
 /** Keeps the colours among some values. */

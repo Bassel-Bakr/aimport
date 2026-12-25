@@ -1,6 +1,7 @@
 //! The text of a map in pieces, so that one object can change while everything else stays as it is
 //! (docs/builder.md).
 
+mod labels;
 pub(crate) mod marks;
 pub(crate) mod objects;
 mod paints;
@@ -82,7 +83,7 @@ pub(crate) struct Pieces<'a> {
 pub(crate) struct Piece {
     /// The text between it and the one before it.
     gap: String,
-    /// Its own text.
+    /// Its own text. Labels of one group are one piece.
     text: String,
     /// The position of the change that made it, or that made what it is a copy of.
     change: Option<usize>,
@@ -141,6 +142,9 @@ impl Form {
     fn read(self, text: &str, scale: f64) -> Option<Shown> {
         match self {
             Self::Json { origin } => {
+                if let Some(shown) = labels::read(text) {
+                    return Some(shown);
+                }
                 let object: Value = serde_json::from_str(text).ok()?;
                 objects::read(&object, origin, scale)
             }
@@ -175,7 +179,9 @@ impl Form {
     /// Returns the text of an object that is somewhere else.
     fn put(self, text: &str, body: &Body, place: &Placement) -> Option<String> {
         match self {
-            Self::Json { .. } => objects::put(text, body, place),
+            Self::Json { .. } => {
+                labels::put(text, body, place).or_else(|| objects::put(text, body, place))
+            }
             Self::Reflex => reflex::put(text, place),
         }
     }
@@ -229,7 +235,7 @@ impl<'a> Pieces<'a> {
         Self {
             start: text[..start].into(),
             sets: sets.filter(|sets| sets.end <= start).unwrap_or(0..0),
-            all: all.collect(),
+            all: labels::joined(all),
             end: &text[end..],
             is_open,
             form: Form::Json {
@@ -251,7 +257,9 @@ impl<'a> Pieces<'a> {
             let Shown {
                 body, kind, name, ..
             } = shown;
-            let mesh = objects::mesh(&piece.text, &colours).filter(|(_, is_large)| {
+            let labels = labels::mesh(&piece.text).map(|mesh| (mesh, true));
+            let mesh = labels.or_else(|| objects::mesh(&piece.text, &colours));
+            let mesh = mesh.filter(|(_, is_large)| {
                 *is_large || piece.note.is_some() || piece.change.is_some()
             });
             Some(Item {
@@ -296,7 +304,7 @@ impl<'a> Pieces<'a> {
             .put(&self.all[index].text, &body, &body.beside())
             .ok_or(UNUSUAL)?;
         let Piece { change, note, .. } = self.all[index].clone();
-        let new = self.push(text);
+        let new = self.push(self.apart(text));
         let new = &mut self.all[new];
         (new.change, new.note, new.is_copy) = (change, note, true);
         Ok(())

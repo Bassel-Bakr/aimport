@@ -170,6 +170,7 @@ pub(crate) fn mesh(text: &str, colours: &Colours) -> Option<(Mesh, bool)> {
     let paints = paints.map(|[r, g, b]| format!("{r:02x}{g:02x}{b:02x}"));
     let mesh = Mesh {
         corners: count,
+        labels: 0,
         colours: paints.collect(),
         note: None,
     };
@@ -245,7 +246,7 @@ pub(crate) fn reserve(text: &str, names: &str, teams: u32) -> Option<String> {
 }
 
 /// Gives the text of an object a property with a value that is JSON.
-fn with_property(text: &str, name: &str, value: &str) -> Option<String> {
+pub(super) fn with_property(text: &str, name: &str, value: &str) -> Option<String> {
     let entry = format!("{{\"name\": \"{name}\", \"value\": {value}}}");
     let outline: Outline = serde_json::from_str(text).ok()?;
     let (place, new) = match outline.properties.map(RawValue::get) {

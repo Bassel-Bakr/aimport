@@ -206,11 +206,13 @@ pub struct Item {
     pub mesh: Option<Mesh>,
 }
 
-/// A mesh that is not one of the game.
+/// A mesh that is not one of the game, or a picture of text labels.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Mesh {
     /// Count of its corners.
     pub corners: usize,
+    /// Count of its text labels, if it is made of them.
+    pub labels: usize,
     /// Its flat colours, as red, green and blue with two hexadecimal digits each.
     pub colours: Vec<String>,
     /// The settings that it was made with, as the page has written them.
@@ -227,6 +229,32 @@ pub struct Coat {
     pub corners: Vec<[f64; 3]>,
     /// Its triangles, as the numbers of three corners a, b and c. Everybody whom (c − a) × (b − a) points at sees it.
     pub triangles: Vec<[usize; 3]>,
+}
+
+/// Text labels that belong together.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Writing {
+    /// The labels.
+    pub labels: Vec<Label>,
+    /// The size of their letters in centimetres.
+    pub size: f64,
+    /// How many times as high as usual these are.
+    pub tall: f64,
+    /// Their roll, pitch and yaw in degrees.
+    pub turn: [f64; 3],
+}
+
+/// A text in the map.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Label {
+    /// Its colour, as red, green and blue with two hexadecimal digits each.
+    pub colour: String,
+    /// Its text.
+    pub text: String,
+    /// Its middle.
+    pub middle: [f64; 3],
 }
 
 /// A change of a scenario.
@@ -292,6 +320,13 @@ pub enum Change {
         coats: Vec<Coat>,
         /// The middle of the box around it, its size and its turn, if they are others than those of its corners.
         place: Option<[[f64; 3]; 3]>,
+        /// The settings that it was made with, for the page.
+        note: Option<String>,
+    },
+    /// Puts a picture made of text labels into the map.
+    Labels {
+        /// The labels.
+        writing: Writing,
         /// The settings that it was made with, for the page.
         note: Option<String>,
     },

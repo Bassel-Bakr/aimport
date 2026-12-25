@@ -10,9 +10,10 @@ use crate::common::teams::Teams;
 use crate::common::waypoints::Path;
 use crate::file::json::{LENGTH, UNUSABLE, any_placement, placement, property, vector};
 use crate::file::value::Value;
+use crate::map::labels::LABEL;
 use crate::map::meshes::{is_simplified, parts};
 use crate::map::read::{Layout, Place};
-use crate::map::{bodies, drawings, props};
+use crate::map::{bodies, drawings, labels, props};
 use contracts::scenario::map::{Area, Look, Patch};
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Surface};
@@ -280,7 +281,10 @@ pub(crate) fn add_game_object(
         "SpawnVolume" => (VOLUME, true),
         "Waypoint" => return Ok(()),
         "Water" => return add_water(object, layout),
-        "TextLabel" => return Err(DECORATION),
+        LABEL => {
+            layout.labels.extend(labels::read(object));
+            return Err(DECORATION);
+        }
         "SmileyPoint" | "SmilePoint" | "Eye" => return Err(MARKER),
         _ => return Err(UNKNOWN),
     };

@@ -517,7 +517,7 @@ export class Builder {
       return { source: { ...source, isFollowed: false }, body: item, gone: [remove] };
     }
     const made = steps.flatMap((step, change): Change[] =>
-      change >= first && change < last && ['shape', 'path', 'spawns'].includes(step.do)
+      change >= first && change < last && ['shape', 'labels', 'path', 'spawns'].includes(step.do)
         ? [{ do: 'drop', change }]
         : [],
     );

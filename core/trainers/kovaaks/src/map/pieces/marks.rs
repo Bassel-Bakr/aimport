@@ -5,7 +5,7 @@ mod tests;
 
 use crate::map::colours::Colours;
 use crate::map::pieces::shapes::NO_MESHES;
-use crate::map::pieces::{Form, Piece, Pieces, UNUSUAL, objects};
+use crate::map::pieces::{Form, Piece, Pieces, UNUSUAL, labels, objects};
 use serde::{Deserialize, Serialize};
 
 /// Reason for items that no shape can replace.
@@ -16,7 +16,7 @@ const NO_WALL: &str = "a shape can only replace a block that somebody sees";
 pub(crate) struct Mark {
     /// The position of the mesh among all objects.
     at: usize,
-    /// Count of its corners, which tells whether it is still the same.
+    /// Count of its corners or of its text labels, which tells whether it is still the same.
     corners: usize,
     /// The settings, as the page has written them.
     note: String,
@@ -78,7 +78,10 @@ impl Pieces<'_> {
     }
 }
 
-/// Counts the corners of the mesh of an object.
+/// Counts the corners of the mesh of an object, or its text labels.
 fn corners_of(text: &str) -> usize {
+    if let Some(mesh) = labels::mesh(text) {
+        return mesh.labels;
+    }
     objects::mesh(text, &Colours::default()).map_or(0, |(mesh, _)| mesh.corners)
 }

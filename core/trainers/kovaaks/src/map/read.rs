@@ -14,6 +14,7 @@ use crate::common::teams::{Roster, Teams};
 use crate::common::waypoints::Path;
 use crate::file::profiles::Profiles;
 use crate::map::colours::Colours;
+use crate::map::labels::Label;
 use contracts::report::Report;
 use contracts::scenario::map::{Area, Effect, Look, Map, Passage, Patch, Spawn, SpawnGroup, Zone};
 use contracts::scenario::{Bots, Sourced};
@@ -57,6 +58,8 @@ pub(crate) struct Layout {
     pub(crate) zones: Vec<Zone>,
     /// What everybody sees instead of some of the solids.
     pub(crate) looks: Vec<Look>,
+    /// The text labels.
+    pub(crate) labels: Vec<Label>,
     /// The surfaces with a flat colour.
     pub(crate) colours: Colours,
     /// Names of the objects that are left out, with the reason and how many
