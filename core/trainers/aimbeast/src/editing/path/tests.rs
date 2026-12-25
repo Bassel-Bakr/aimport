@@ -203,6 +203,43 @@ fn paths_replace_each_other() {
     }
 }
 
+/// Without its path, a copy is as it was before, except what somebody has changed since. An older path comes back.
+#[test]
+fn paths_can_be_taken_back() {
+    let drop = |change| Change::Drop { change };
+    let set = |group: &str, key: &str, value: &str| Change::Set {
+        group: group.to_owned(),
+        key: key.to_owned(),
+        value: value.to_owned(),
+    };
+    for settings in [vec![fixed()], Vec::new()] {
+        let draft = |changes: &[Change]| change(&["One"], &settings, changes).expect("it works");
+        let all = |draft: &Draft| {
+            let groups = draft.sheet.groups.iter();
+            let fields = groups.flat_map(|group| &group.fields);
+            let fields = fields.filter(|it| it.key != "BotsGroups");
+            let fields = fields.map(|it| (it.key.clone(), it.value.clone()));
+            let items = draft.sheet.items.iter();
+            let items = items.map(|it| (it.name.clone(), format!("{:?}", it.middle)));
+            fields.chain(items).collect::<Vec<_>>()
+        };
+        let time = || set("top", "TimeLimit", "30");
+        let old = draft(&[time()]);
+        let gone = draft(&[path("One", 0.0), time(), drop(0)]);
+        assert_eq!(all(&gone), all(&old));
+        let life = [path("One", 0.0), set("One.bot", "LifeTime", "9"), drop(0)];
+        assert_eq!(value(&draft(&life), "One.bot", "LifeTime"), "9");
+        assert_eq!(value(&draft(&life), "One.bot", "LifeTime?"), "true");
+        let first = [path("One", 0.0), path("One", 300.0), time(), drop(1)];
+        let first = draft(&first);
+        assert!(nearest(&first).iter().all(|it| *it < 40.0));
+        assert_eq!(
+            count(&first, "zone"),
+            count(&draft(&[path("One", 0.0)]), "zone")
+        );
+    }
+}
+
 /// Another bot keeps its spawn points, but only launch pads can lead one of several bots.
 #[test]
 fn others_keep_their_places() {

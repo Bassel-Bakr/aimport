@@ -2,6 +2,7 @@
 
 pub(crate) mod items;
 pub(crate) mod lists;
+pub(crate) mod marks;
 pub(crate) mod path;
 #[cfg(test)]
 mod tests;
@@ -10,6 +11,7 @@ use std::error::Error;
 
 use crate::editing::items::Items;
 use crate::editing::lists::{BOTS, all, describe, grow, last_bot, shrink};
+use crate::editing::marks::Marks;
 use crate::editing::path::Course;
 use crate::file::files::parse;
 use crate::file::format::{Container, FString, Record, SaveObject, Value};
@@ -325,19 +327,33 @@ pub(crate) fn edit(
     }];
     load(&mut files, find_file);
     let mut trails = Vec::new();
-    for change in order.changes {
-        if let Change::Path { bot, points, speed } = change {
-            let speed = *speed;
-            let course = Course { bot, points, speed };
-            trails.push(course.apply(&mut files, &trails, name, find_file)?);
-        } else {
-            apply(&mut files, change, find_file)?;
+    let mut marks = Marks::default();
+    let lasts = lasting(order.changes);
+    for (now, change) in order
+        .changes
+        .iter()
+        .enumerate()
+        .filter(|(now, _)| lasts[*now])
+    {
+        marks.now = now;
+        match change {
+            Change::Path { bot, points, speed } => {
+                let speed = *speed;
+                let course = Course { bot, points, speed };
+                let known = (trails.as_slice(), &mut marks);
+                let trail = course.apply(&mut files, known, name, find_file)?;
+                trails.push(trail);
+            }
+            Change::Drop { change } => {
+                path::take_back(&mut files, &mut trails, &mut marks, *change);
+            }
+            _ => apply(&mut files, &mut marks, change, find_file)?,
         }
         load(&mut files, find_file);
     }
     keep_used(&mut files);
     let map = files.iter_mut().find(|file| file.class.extension == "map");
-    let items = map.map(|map| Items(&mut map.object.records).all());
+    let items = map.map(|map| Items(&mut map.object.records, &mut marks).all());
     let sheet = Sheet {
         has_paths: items.is_some(),
         groups: files.iter().map(Stored::group).collect(),
@@ -352,12 +368,39 @@ pub(crate) fn edit(
     Ok(Draft { sheet, files })
 }
 
+/// Tells for each change whether it has to be made. Paths and spawn points that go away again before anything else
+/// happens leave nothing behind, and the search for a path would take long.
+fn lasting(changes: &[Change]) -> Vec<bool> {
+    let mut lasts = vec![true; changes.len()];
+    let mut made: Vec<usize> = Vec::with_capacity(changes.len());
+    for (now, change) in changes.iter().enumerate() {
+        let last = made.last().copied();
+        let gone = last.filter(|last| {
+            let can_go = matches!(changes[*last], Change::Path { .. } | Change::Spawns { .. });
+            can_go && matches!(change, Change::Drop { change } if change == last)
+        });
+        if let Some(gone) = gone {
+            made.pop();
+            lasts[gone] = false;
+            lasts[now] = false;
+        } else {
+            made.push(now);
+        }
+    }
+    lasts
+}
+
 /// Reason for shapes, which would need meshes.
 const NO_SHAPES: &str =
     "Aimbeast has no meshes, so a shape can only become a path or spawn points here";
 
 /// Makes one change.
-fn apply(files: &mut Vec<Stored>, change: &Change, find_file: FindFile) -> Result<(), String> {
+fn apply(
+    files: &mut Vec<Stored>,
+    marks: &mut Marks,
+    change: &Change,
+    find_file: FindFile,
+) -> Result<(), String> {
     match change {
         Change::Set { group, key, value } => file(files, group)?.set(key, value),
         Change::Grow { group, list } => {
@@ -370,7 +413,7 @@ fn apply(files: &mut Vec<Stored>, change: &Change, find_file: FindFile) -> Resul
         Change::Shrink { group, list, index } => {
             shrink(&mut file(files, group)?.object.records, list, *index)
         }
-        _ => change_map(files, change),
+        _ => change_map(files, marks, change),
     }
 }
 
@@ -418,7 +461,7 @@ fn free_name(files: &[Stored], old: &str, find_file: FindFile) -> String {
 }
 
 /// Makes a change in the map.
-fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
+fn change_map(files: &mut [Stored], marks: &mut Marks, change: &Change) -> Result<(), String> {
     let map = files.iter().position(|file| is_used_map(files, file));
     let map = map.ok_or("the map cannot be read")?;
     let is_ordered = matches!(files[0].value("SpawnInOrderID?"), Some(Value::Bool(true)));
@@ -426,7 +469,7 @@ fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
         Some(Value::Ints(groups)) => groups.first().copied().unwrap_or(1),
         _ => 1,
     };
-    let mut items = Items(&mut files[map].object.records);
+    let mut items = Items(&mut files[map].object.records, marks);
     match change {
         Change::Place {
             item,
@@ -437,18 +480,18 @@ fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
         Change::Copy { item } => items.copy(item),
         Change::Remove { item } => items.remove(item),
         Change::Add { kind, middle } => items.add(kind, *middle),
-        Change::Shape { .. } | Change::Hide { .. } | Change::Drop { .. } => {
-            Err(NO_SHAPES.to_owned())
-        }
+        Change::Shape { .. } | Change::Hide { .. } => Err(NO_SHAPES.to_owned()),
         Change::Spawns { places, is_only } => {
             if *is_only {
                 items.clear((!is_ordered).then_some(group));
             }
             places.iter().try_for_each(|it| items.host(*it, group))
         }
-        Change::Set { .. } | Change::Grow { .. } | Change::Shrink { .. } | Change::Path { .. } => {
-            Ok(())
-        }
+        Change::Set { .. }
+        | Change::Grow { .. }
+        | Change::Shrink { .. }
+        | Change::Path { .. }
+        | Change::Drop { .. } => Ok(()),
     }
 }
 

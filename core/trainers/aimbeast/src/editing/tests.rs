@@ -335,6 +335,52 @@ fn spawn_points_replace_the_old_ones() {
     assert_eq!(count(true), 2);
 }
 
+/// Spawn points of a shape know which change made them, and bring the old ones back when they go.
+#[test]
+fn spawn_points_can_be_taken_back() {
+    let spawns = |y: f64, is_only| Change::Spawns {
+        places: vec![[10.0, y, 30.0], [10.0, 80.0, 30.0]],
+        is_only,
+    };
+    let copy = Change::Copy {
+        item: "AISpawnPoints:0".to_owned(),
+    };
+    let drop = |change| Change::Drop { change };
+    let hosts = |changes: &[Change]| {
+        let draft = change(changes).expect("the lists are there");
+        let items = draft.sheet.items.into_iter();
+        let hosts = items.filter(|item| item.name.starts_with("Bots of"));
+        hosts
+            .map(|item| (item.name, item.middle, item.change))
+            .collect::<Vec<_>>()
+    };
+    let old = hosts(&[]);
+    let new = hosts(&[spawns(20.0, true), spawns(40.0, false)]);
+    let made: Vec<_> = new.iter().filter_map(|(.., change)| *change).collect();
+    assert_eq!(made, [0, 0, 1, 1]);
+    let sorted = |mut hosts: Vec<(String, [f64; 3], Option<usize>)>| {
+        hosts.sort_by(|a, b| a.0.cmp(&b.0).then(a.1[0].total_cmp(&b.1[0])));
+        hosts
+    };
+    let both = [spawns(20.0, true), spawns(40.0, false)];
+    let gone = hosts(&[&both[..], &[drop(1), drop(0)]].concat());
+    assert_eq!(sorted(gone), sorted(old.clone()));
+    let late = hosts(&[&both[..1], &[copy, drop(0)]].concat());
+    assert_eq!(late.len(), old.len() + 1);
+    let again = hosts(&[&both[..1], &[drop(0), spawns(50.0, true)]].concat());
+    assert_eq!(
+        again.iter().filter_map(|it| it.2).collect::<Vec<_>>(),
+        [2, 2]
+    );
+    assert_eq!(again.len(), old.len() - replaced(&old) + 2);
+}
+
+/// Counts the spawn points of the first group.
+fn replaced(hosts: &[(String, [f64; 3], Option<usize>)]) -> usize {
+    let hosts = hosts.iter();
+    hosts.filter(|(name, ..)| name == "Bots of group 1").count()
+}
+
 /// Spawn points keep their groups when others are copied or removed. Teleporters cannot be removed.
 #[test]
 fn items_change() {

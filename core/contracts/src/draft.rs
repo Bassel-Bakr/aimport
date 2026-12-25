@@ -199,8 +199,8 @@ pub struct Item {
     pub is_hidden: bool,
     /// Whether a shape can take its place.
     pub can_hide: bool,
-    /// The position of the change that put it into the map, if that was a shape, a path or spawn points. A copy has the
-    /// same one.
+    /// The position of the change that put it into the map, if that was a shape, a path or spawn points. A copy of a shape
+    /// has the same one.
     pub change: Option<usize>,
     /// What it is made of, if somebody has made its mesh.
     pub mesh: Option<Mesh>,
@@ -300,7 +300,7 @@ pub enum Change {
         /// Its name.
         item: String,
     },
-    /// Takes away all that an earlier change has put into the map, but no copies of it.
+    /// Takes away all that an earlier change has put into the map, but no copies of it. What it had replaced is back.
     Drop {
         /// The position of that change.
         change: usize,

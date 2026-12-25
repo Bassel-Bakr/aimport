@@ -9,8 +9,9 @@ use crate::body::write::health_records;
 use crate::common::pads::TrackPad;
 use crate::editing::items::Items;
 use crate::editing::lists::BOTS;
+use crate::editing::marks::Marks;
 use crate::editing::{Stored, is_used_map};
-use crate::file::format::{Container, Tag, Value};
+use crate::file::format::{Container, Record, Tag, Value};
 use crate::file::parts::{NamedValue, number};
 use crate::file::schema::BOT;
 use crate::path::gates::turn;
@@ -33,7 +34,7 @@ static LAST: Mutex<Vec<Known>> = Mutex::new(Vec::new());
 const MOST_MISSED: f64 = 0.05;
 
 /// Most tracks that are kept.
-const MOST_KNOWN: usize = 4;
+const MOST_KNOWN: usize = 16;
 
 /// The list with the group of spawn points of each bot.
 const GROUPS: &str = "BotsGroups";
@@ -88,15 +89,35 @@ pub(super) struct Course<'a> {
     pub(super) speed: f64,
 }
 
-/// What a path has put into a copy, so that the next one of the same bot can take its place.
+/// The settings of a file before and after a change.
+#[derive(Debug)]
+struct Turned {
+    /// The position of the file.
+    file: usize,
+    /// All settings before it.
+    before: Vec<Record>,
+    /// All settings after it.
+    after: Vec<Record>,
+}
+
+/// What a path has put into a copy, so that the next one of the same bot can take its place, and so that it can be taken
+/// back.
 #[derive(Debug)]
 pub(super) struct Trail {
+    /// The position of the change that has added it.
+    change: usize,
     /// The name of the file of its bot.
     bot: String,
     /// The group of its spawn points.
     group: i32,
     /// Its launch pads.
     pads: Vec<Vec<Tag>>,
+    /// The launch pads of the path that it has replaced.
+    replaced: Vec<Vec<Tag>>,
+    /// The groups that its bots had before.
+    groups: Vec<i32>,
+    /// What it has changed in the files of the scenario and of its bot.
+    turned: [Turned; 2],
 }
 
 impl Course<'_> {
@@ -105,7 +126,7 @@ impl Course<'_> {
     pub(super) fn apply(
         self,
         files: &mut [Stored],
-        trails: &[Trail],
+        (trails, marks): (&[Trail], &mut Marks),
         name: &str,
         find_file: FindFile,
     ) -> Result<Trail, String> {
@@ -115,8 +136,12 @@ impl Course<'_> {
         let bot = files.iter().position(|file| file.is(&BOT, self.bot));
         let map = files.iter().position(|file| is_used_map(files, file));
         let (bot, map) = bot.zip(map).ok_or(NO_BOT)?;
+        let turned = [0, bot].map(|file| (file, files[file].object.records.clone()));
+        let mut replaced = Vec::new();
         for trail in trails.iter().filter(|trail| trail.bot == self.bot) {
-            trail.take_back(&mut Items(&mut files[map].object.records));
+            let mut items = Items(&mut files[map].object.records, marks);
+            items.clear(Some(trail.group));
+            replaced.extend(items.unlay(&trail.pads));
         }
         let is_alone = names(&files[0]).iter().all(|name| self.is_own(name));
         if is_alone {
@@ -129,9 +154,9 @@ impl Course<'_> {
             return Err(IN_ORDER.to_owned());
         }
         still(&mut files[bot]);
-        let group = self.regroup(files, map);
+        let (group, groups) = self.regroup(files, map, marks);
         let start = Point::from(self.points[0]);
-        Items(&mut files[map].object.records).host(start.axes(), group)?;
+        Items(&mut files[map].object.records, marks).host(start.axes(), group)?;
         let (scenario, index) = self.read_back(files, name, find_file).ok_or(NO_BOT)?;
         let rise = *places(&scenario, index).first().ok_or(NO_BOT)? - start;
         let (led, pads) = match track(&scenario, index) {
@@ -144,15 +169,24 @@ impl Course<'_> {
             files[bot].put_all(health_records(&character.value.character));
             files[0].put_all(hopping());
         }
-        let mut items = Items(&mut files[map].object.records);
+        let mut items = Items(&mut files[map].object.records, marks);
         items.clear((!hops).then_some(group));
         for place in places(&led, index) {
             items.host((place - rise).axes(), group)?;
         }
+        let pads = items.lay(&pads);
         Ok(Trail {
+            change: marks.now,
             bot: self.bot.to_owned(),
             group,
-            pads: items.lay(&pads),
+            pads,
+            replaced,
+            groups,
+            turned: turned.map(|(file, before)| Turned {
+                file,
+                before,
+                after: files[file].object.records.clone(),
+            }),
         })
     }
 
@@ -161,23 +195,23 @@ impl Course<'_> {
         name.eq_ignore_ascii_case(self.bot)
     }
 
-    /// Gives the bot a group of spawn points that nobody else has, and returns its number.
-    fn regroup(self, files: &mut [Stored], map: usize) -> i32 {
+    /// Gives the bot a group of spawn points that nobody else has. Returns its number, and the groups that it had.
+    fn regroup(self, files: &mut [Stored], map: usize, marks: &mut Marks) -> (i32, Vec<i32>) {
         let names = names(&files[0]);
         let mut groups = match files[0].value(GROUPS) {
             Some(Value::Ints(groups)) => groups.clone(),
             _ => Vec::new(),
         };
         groups.resize(names.len(), 1);
-        let used = Items(&mut files[map].object.records).numbers();
+        let used = Items(&mut files[map].object.records, marks).numbers();
         let last = groups.iter().chain(&used).copied().max();
         let free = last.unwrap_or_default().max(1).saturating_add(1);
         let own = groups.iter_mut().zip(&names);
-        for (group, _) in own.filter(|(_, name)| self.is_own(name)) {
-            *group = free;
-        }
+        let own = own.filter(|(_, name)| self.is_own(name));
+        let old = own.map(|(group, _)| std::mem::replace(group, free));
+        let old = old.collect();
         files[0].put_all([(GROUPS, Value::Ints(groups))]);
-        free
+        (free, old)
     }
 
     /// Reads the copy as it is now, and gives the bot the path there. Returns the number of its spawn group too.
@@ -200,11 +234,62 @@ impl Course<'_> {
     }
 }
 
+impl Turned {
+    /// Gives the settings their old values again, except those that another change has touched since.
+    fn restore(&self, files: &mut [Stored]) {
+        let records = &mut files[self.file].object.records;
+        for new in self.after.iter().filter(|it| !self.before.contains(it)) {
+            let Some(index) = records.iter().position(|record| record == new) else {
+                continue;
+            };
+            match self.before.iter().find(|old| old.name == new.name) {
+                Some(old) => records[index] = old.clone(),
+                None => drop(records.remove(index)),
+            }
+        }
+    }
+}
+
 impl Trail {
-    /// Takes the launch pads and the spawn points away.
-    fn take_back(&self, items: &mut Items) {
-        items.clear(Some(self.group));
-        items.unlay(&self.pads);
+    /// Gives the bots of this path their old groups again.
+    fn regroup(&self, scenario: &mut Stored) {
+        let names = names(scenario);
+        let Some(Value::Ints(mut groups)) = scenario.value(GROUPS).cloned() else {
+            return;
+        };
+        let mut old = self.groups.iter().copied();
+        let own = groups.iter_mut().zip(&names);
+        for (group, name) in own {
+            if *group == self.group && name.eq_ignore_ascii_case(&self.bot) {
+                *group = old.next().or(self.groups.last().copied()).unwrap_or(1);
+            }
+        }
+        scenario.put_all([(GROUPS, Value::Ints(groups))]);
+    }
+}
+
+/// Takes away what a change has put into the map, and brings back what it has replaced, if it added spawn points or a
+/// path. The bots of a path move as they did before.
+pub(super) fn take_back(
+    files: &mut [Stored],
+    trails: &mut Vec<Trail>,
+    marks: &mut Marks,
+    change: usize,
+) {
+    let trail = trails.iter().position(|trail| trail.change == change);
+    let trail = trail.map(|index| trails.remove(index));
+    if let Some(trail) = &trail {
+        trail.turned.iter().for_each(|turned| turned.restore(files));
+        trail.regroup(&mut files[0]);
+    }
+    let Some(map) = files.iter().position(|file| is_used_map(files, file)) else {
+        return;
+    };
+    let mut items = Items(&mut files[map].object.records, marks);
+    items.take_back(change);
+    if let Some(trail) = trail {
+        items.unlay(&trail.pads);
+        items.relay(trail.replaced);
     }
 }
 
