@@ -62,8 +62,7 @@ impl<T> Sourced<T> {
 }
 
 /// A scenario. The default has no effect on the score or the end of a run, so a
-/// reader only sets what its game has. Every reader must set the time limit,
-/// time scale, character, map and bots.
+/// reader only sets what its game has.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Scenario {
     /// Name of the scenario.
