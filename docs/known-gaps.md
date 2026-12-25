@@ -128,7 +128,7 @@ Before, it was 38 of only 42 (90%). What the other 72 lose, where a scenario can
 In this order. What testers reported was not checked yet, so its cause is not known.
 
 1. **Possession.** A recording moves the player: `EnablePossession?` and `PossessionMovProfile` in Aimbeast (5 of 323 installed
-   characters), `PlaybackOnSpawn` of the player in KovaaKs (2 scenarios, "Revolving Avasive Easier"). Both are left out today.
+   characters), `PlaybackOnSpawn` of the player in KovaaKs (2 scenarios, "Revolving Avasive Easier"). Both are left out today (C-094).
 2. **Reports of testers**, all from KovaaKs to Aimbeast:
    - Blinks have the longest duration 0, and it is not sure whether even and uneven speeds are told apart (C-046).
    - Bots with gravity bounce to clearly wrong heights.

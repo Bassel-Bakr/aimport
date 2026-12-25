@@ -4286,3 +4286,23 @@ table says (docs/builder.md, "Old maps").
 
 **Limits.** Of `angles`, only the yaw is read. Two installed maps have other ones, for bots, which stand upright anyway. Jump pads
 and teleporters are reported and not converted. No installed old map has any.
+
+## C-094: Possession, a player whom a recording moves (planned, not built)
+
+**Aimbeast [read in the code]** (`AB_C_Trainer.txt` L1786-2260). With `EnablePossession?`, the player's character moves like a bot
+with the recording `PossessionMovProfile` (`.tds`): 5 steps from a random place, then 5 from another one (C-089). The
+directions are seen from where the player looks. Nearer than 300 cm to a wall, the next direction leads away from it. The
+player also stands still for a random time (`IdleChance`) and jumps (`JumpChance`, asked every 0.2 s). 5 of the 323 installed
+characters have it.
+
+**KovaaKs [confirmed for characters, `kovaaks-decompiled.md` §10.2].** `PlaybackOnSpawn` of the player's character plays one recording
+from the `.bin` when the player appears, from its first step on, and repeats it with `LoopUponCompletion`. "AngelClick
+Revolving Avasive Easier" and "Smoothsphere Revolving Avasive Easier" use it.
+
+**What a conversion can do.**
+
+- To Aimbeast: the pressed keys become a `.tds`. Aimbeast plays its parts in a random order, so the player no longer moves
+  the same way in each run.
+- To KovaaKs: many random parts in a row become one long recording. It is the same in each run, because a
+  character has only one such recording. It does not turn around at walls either, so the parts have to be chosen so that they stay
+  away from walls.
