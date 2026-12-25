@@ -10,10 +10,11 @@ use crate::common::teams::Teams;
 use crate::common::waypoints::Path;
 use crate::file::json::{LENGTH, UNUSABLE, any_placement, placement, property, vector};
 use crate::file::value::Value;
+use crate::map::colours::Tint;
 use crate::map::labels::LABEL;
 use crate::map::meshes::{is_simplified, parts};
 use crate::map::read::{Layout, Place};
-use crate::map::{bodies, drawings, labels, props};
+use crate::map::{bodies, drawings, labels, light, props};
 use contracts::scenario::map::{Area, Look, Patch};
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Surface};
@@ -43,6 +44,9 @@ pub(crate) const VOLUME: f64 = 200.0;
 
 /// Half of the length in centimetres of the cube of water in each direction.
 pub(crate) const WATER: f64 = 100.0;
+
+/// Degrees between two shades that are shown as one.
+const SHADE: f64 = 1.5;
 
 /// The corners of a mesh, and the triangles of each of its sections.
 type Mesh = (Vec<Point>, Vec<Vec<[usize; 3]>>);
@@ -181,18 +185,55 @@ fn add_look(
     layout: &mut Layout,
 ) -> Option<()> {
     let (corners, triangles) = mesh(&object["procedural"], placement, scale)?;
-    let parts = triangles.iter().enumerate();
-    let parts = parts.map(|(section, triangles)| Patch {
-        colour: layout.colours.find(&object["materialSets"], section),
-        triangles: triangles
-            .iter()
-            .map(|it| it.map(|index| corners[index]))
-            .collect(),
+    let sections = object["procedural"].items().iter().zip(&triangles);
+    let parts = sections.enumerate().flat_map(|(at, (section, triangles))| {
+        let tint = layout.colours.find(&object["materialSets"], at);
+        let triangles = triangles.iter().map(|it| it.map(|index| corners[index]));
+        patches(section, tint, placement.rotation, triangles.collect())
     });
     let parts: Vec<_> = parts.collect();
     let solids = first..layout.solids.len();
     let is_seen = parts.iter().any(|part| !part.triangles.is_empty());
     is_seen.then(|| layout.looks.push(Look { solids, parts }))
+}
+
+/// Returns what somebody sees of a section of a mesh: one part, or one for each shade that the light makes.
+fn patches(
+    section: &Value,
+    tint: Option<Tint>,
+    turn: Rotation,
+    triangles: Vec<[Point; 3]>,
+) -> Vec<Patch> {
+    let colour = tint.map(|tint| tint.colour);
+    let lit = tint.filter(|tint| tint.is_lit);
+    let Some((tint, steps)) = lit.zip(shades(section, turn)) else {
+        return vec![Patch { colour, triangles }];
+    };
+    let mut parts: BTreeMap<i64, Vec<[Point; 3]>> = BTreeMap::new();
+    for (step, triangle) in steps.into_iter().zip(triangles) {
+        parts.entry(step).or_default().push(triangle);
+    }
+    let parts = parts.into_iter().map(|(step, triangles)| Patch {
+        colour: Some(light::seen(tint.colour, step as f64 * SHADE)),
+        triangles,
+    });
+    parts.collect()
+}
+
+/// Returns how the light falls on each triangle of a section of a mesh with this turn, as a number of steps, if all of its
+/// corners face up or down towards the sun.
+fn shades(section: &Value, turn: Rotation) -> Option<Vec<i64>> {
+    let vertices = section["vertices"].items().iter();
+    let angles = vertices.map(|vertex| light::angle(turn.apply(vector(&vertex["normal"])?)));
+    let angles = angles.collect::<Option<Vec<_>>>()?;
+    let (order, _) = section["indices"].items().as_chunks::<3>();
+    let steps = order.iter().map(|triangle| {
+        let corners = triangle.iter();
+        let own = corners.map(|index| angles.get(usize::try_from(index.as_u64()?).ok()?));
+        let sum: f64 = own.sum::<Option<f64>>()?;
+        Some((sum / 3.0 / SHADE).round() as i64)
+    });
+    steps.collect()
 }
 
 /// Tells whether a mesh is a drawing.

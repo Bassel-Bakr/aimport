@@ -6,6 +6,7 @@ import {
   type ElementRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -14,7 +15,7 @@ import {
 } from '@angular/core';
 
 import type { Change, Item } from '../core/data';
-import { type Drawing, drawAgain, drawFile, drawText, pictureOf } from '../core/drawing';
+import { type Drawing, drawAgain, drawFile, drawText, pictureOf, smallOf } from '../core/drawing';
 import { leadable, reachOf } from '../core/figure';
 import {
   type Aim,
@@ -27,19 +28,30 @@ import {
   inPlaceOf,
   lengthOf,
   middleOf,
+  photoCoats,
   placeAt,
   roundTrip,
   sideOf,
   strip,
   upright,
 } from '../core/forming';
-import { type Area, type Spot, boundsOf, boxOf, cut, sortColours, spread } from '../core/shape';
-import { FIRST, type ShapeKind, type Source, noteOf } from '../core/source';
+import {
+  type Area,
+  type Spot,
+  boundsOf,
+  boxOf,
+  cut,
+  isSoft,
+  sortColours,
+  spread,
+} from '../core/shape';
+import { FIRST, type Make, type ShapeKind, type Source, noteOf } from '../core/source';
 import { FINEST, Tracing, closest, outline, thinner, toleranceOf, tour } from '../core/tracing';
 import { type Vec3, each, length, minus } from '../core/vectors';
 import { Builder } from '../state/builder';
 import { Panes } from '../state/panes';
 import { Notice } from '../state/notice';
+import { Photos, type Step } from '../state/photos';
 import { Session } from '../state/session';
 import { Hint } from './hint';
 import { Wheel } from './wheel';
@@ -86,6 +98,16 @@ const WIDTHS: Record<ShapeKind, string> = {
 const GAP =
   'How far each spawn point is from its neighbours. With less distance there are more of them, and the shape is easier to recognise. Parts that are much thinner than the distance can stay empty.';
 
+const MADE =
+  'Shades are for photos and everything else with soft colours. The light of KovaaKs makes them from a few tints. A theme of the game replaces the colours of both.';
+const FINENESS =
+  'The largest number of vertices of the photo. Parts with many details get most of them. The slider has the usual numbers, but any number works. More of them make the file larger, which then takes longer to load.';
+const RANGES: Record<Make, [number, number]> = { areas: [30, 30_000], shades: [2000, 200_000] };
+const MOST_TINTS = 7;
+const CELLS_EACH = 13;
+const FEWEST_CELLS = 60_000;
+const MOST_CELLS = 2_500_000;
+const BYTES_EACH = 80;
 const VERTICES =
   'The largest number of vertices of the shape. The page leaves out what matters least until it fits. More of them show finer details, but make the file larger, and a large file makes each restart of a run hitch.';
 const TURNS =
@@ -125,8 +147,14 @@ export class Import {
   protected readonly widths = WIDTHS;
   /** What the distance is. */
   protected readonly gaps = GAP;
+  /** What finds the triangles of photos. */
+  protected readonly photos = inject(Photos);
+  /** Where the photo is shown. */
+  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
+  /** What a prop is made of. */
+  protected readonly makes = MADE;
   /** What the number of vertices is. */
-  protected readonly finer = VERTICES;
+  protected readonly finer = computed(() => (this.isPhoto() ? FINENESS : VERTICES));
   /** What the number of turns is. */
   protected readonly bends = TURNS;
   /** The scenario of the copy. */
@@ -202,6 +230,33 @@ export class Import {
     const room = this.room() ?? 0;
     return Math.min(this.last?.kind === 'prop' ? this.last.most : room, room);
   });
+  /** What the light of the game makes of colours. */
+  protected readonly light = computed(() => this.builder.sheet()?.light ?? null);
+  /** Whether the picture is another one than last time. */
+  private readonly isNew = signal(!this.last);
+  /** What a prop is made of. */
+  protected readonly made = linkedSignal((): Make => {
+    if (!this.isNew() && this.last) return this.last.made;
+    const raster = this.drawn()?.raster;
+    return raster && isSoft(raster) ? 'shades' : 'areas';
+  });
+  /** Whether the shape is a photo. */
+  protected readonly isPhoto = computed(
+    () =>
+      this.kind() === 'prop' &&
+      !this.isText() &&
+      this.made() === 'shades' &&
+      !!this.light() &&
+      !!this.room(),
+  );
+  /** The picture of a photo as an address that needs little space, the one from before if it is the same photo. */
+  private readonly compact = computed(() => {
+    if (!this.isNew() && this.last?.made === 'shades') return this.last.picture;
+    const raster = this.drawn()?.raster;
+    return raster ? smallOf(raster) : '';
+  });
+  /** The largest number of vertices of a photo. */
+  protected readonly fineness = signal(this.last?.fineness ?? FIRST.fineness);
   /** Whether the background is no part of the shape. A wall has no holes, so there it is one. */
   protected readonly isCutOut = signal(this.last?.isCutOut ?? !this.wall);
   /** The largest number of vertices of the mesh. */
@@ -212,6 +267,8 @@ export class Import {
   protected readonly isFlat = linkedSignal(() => this.last?.isFlat ?? this.isFixed());
   /** How thick the shape is. */
   protected readonly thickness = signal(this.last?.thickness ?? 10);
+  /** How thick it really is. */
+  private readonly depth = computed(() => (this.isFlat() || this.isPhoto() ? 0 : this.thickness()));
   /** Whether the player always stays at the same place. */
   protected readonly isFixed = computed(() => this.scene()?.is_fixed ?? false);
   /** The bots that can get a path. */
@@ -232,7 +289,7 @@ export class Import {
   protected readonly isFollowed = signal(this.last?.isFollowed ?? false);
   /** Whether it does that now. */
   private readonly follows = computed(
-    () => this.kind() === 'prop' && this.isFollowed() && !!this.bot(),
+    () => this.kind() === 'prop' && !this.isPhoto() && this.isFollowed() && !!this.bot(),
   );
   /** The speed of the bot. */
   protected readonly speed = signal(this.last?.speed ?? 800);
@@ -299,6 +356,13 @@ export class Import {
   });
   /** The corners of the box around the shape. */
   private readonly bounds = computed((): [Spot, Spot] => {
+    const raster = this.drawing()?.raster;
+    if (raster && this.isPhoto()) {
+      return [
+        [0, 0],
+        [raster.width, raster.height],
+      ];
+    }
     const grid = this.grid();
     if (this.kind() === 'path') return boxOf(this.line());
     return grid ? boundsOf(grid) : boxOf([]);
@@ -326,7 +390,7 @@ export class Import {
   private readonly space = computed(() => {
     if (this.kind() !== 'prop') return this.reach();
     if (this.aim?.isTop) return this.follows() ? this.reach() : 0;
-    return this.wall ? 0 : ROOM + (this.isFlat() ? 0 : this.thickness());
+    return this.wall ? 0 : ROOM + this.depth();
   });
   /** Where the shape stands in the map. */
   private readonly frame = computed((): Frame | null => {
@@ -345,9 +409,11 @@ export class Import {
   private readonly coats = computed(() => {
     const frame = this.frame();
     if (!frame || this.kind() === 'spawns') return [];
-    if (this.kind() === 'prop') {
-      return coatsOf(this.painted(), frame, this.isFlat() ? 0 : this.thickness());
+    if (this.isPhoto()) {
+      const [photo, raster] = [this.photos.photo(), this.drawing()?.raster];
+      return photo && raster ? photoCoats(photo, frame, raster.width / photo.width) : [];
     }
+    if (this.kind() === 'prop') return coatsOf(this.painted(), frame, this.depth());
     const isThere = this.isDrawn() && this.line().length > 2;
     return isThere ? [strip(this.line(), frame, this.ink().slice(1), LINE_WIDTH)] : [];
   });
@@ -355,8 +421,32 @@ export class Import {
   protected readonly corners = computed(() =>
     this.coats().reduce((sum, coat) => sum + coat.corners.length, 0),
   );
+  /** The size of the mesh in the file, in megabytes. */
+  protected readonly weight = computed(() => (this.corners() * BYTES_EACH) / 1e6);
+  /** What happens with the photo. */
+  protected readonly status = computed(() => {
+    const gain = this.photos.gain();
+    const closer = `${gain} % closer to the picture than at first.`;
+    const all: Record<Step, string> = {
+      first: this.photos.photo()
+        ? 'Trying other ways to make it. You can already add this one.'
+        : 'Making the first version …',
+      enhance: gain ? `Getting better: ${closer}` : 'Looking for a better version …',
+      ending: 'Finishing the last versions …',
+      nothing: gain ? closer : 'You can add it now, or let it get closer to the picture first.',
+    };
+    return all[this.photos.step()];
+  });
+  /** Where the slider for the number of vertices is, in percent. */
+  protected readonly level = computed(() => {
+    const [low, high] = RANGES[this.isPhoto() ? 'shades' : 'areas'];
+    const count = this.isPhoto() ? this.fineness() : this.vertices();
+    const share = Math.log(count / low) / Math.log(high / low);
+    return Math.min(100, Math.max(0, share * 100));
+  });
   /** Count of the vertices that all details would take, if that is more than somebody wants. */
   protected readonly whole = computed(() => {
+    if (this.isPhoto()) return 0;
     const count = this.tracing()?.count(FINEST) ?? 0;
     return count > this.vertices() ? count : 0;
   });
@@ -444,6 +534,40 @@ export class Import {
       if (this.isBrought) void isDrawn.then(() => this.bring());
       else this.box().nativeElement.showModal();
     });
+    effect(() => this.look());
+    effect(() => this.paintPhoto());
+  }
+
+  /** Has the triangles of a photo found, if the shape is one. */
+  private look(): void {
+    const [drawing, light] = [this.drawing(), this.light()];
+    if (!this.isPhoto() || !drawing || !light) {
+      untracked(() => this.photos.stop());
+      return;
+    }
+    const [vertices, tints] = [this.fineness(), Math.min(this.most(), MOST_TINTS)];
+    const cells = Math.min(MOST_CELLS, Math.max(FEWEST_CELLS, vertices * CELLS_EACH));
+    untracked(() =>
+      this.photos.open(`${vertices} ${tints} ${this.compact()}`, () => ({
+        raster: drawing.at(cells),
+        light,
+        tints,
+        vertices,
+      })),
+    );
+  }
+
+  /** Shows the best photo so far. */
+  private paintPhoto(): void {
+    const [canvas, look] = [this.canvas()?.nativeElement, this.photos.look()];
+    if (!canvas) return;
+    canvas.width = look?.width ?? 1;
+    canvas.height = look?.height ?? 1;
+    if (look) {
+      canvas
+        .getContext('2d')
+        ?.putImageData(new ImageData(look.pixels, look.width, look.height), 0, 0);
+    }
   }
 
   /** Puts the shape where the upper picture looks. */
@@ -513,8 +637,10 @@ export class Import {
 
   /** Sets the numbers of a shape from before there were any. */
   private count(): void {
-    const [detail, grid, tracing] = [this.last?.detail ?? null, this.grid(), this.tracing()];
-    if (detail === null || !grid || !tracing) return;
+    const detail = this.last?.detail ?? null;
+    if (detail === null) return;
+    const [grid, tracing] = [this.grid(), this.tracing()];
+    if (!grid || !tracing) return;
     const tolerance = toleranceOf(detail, grid);
     this.vertices.set(Math.max(tracing.count(tolerance), FEWEST));
     this.turns.set(Math.max(this.way()(tolerance).length, FEWEST));
@@ -525,7 +651,9 @@ export class Import {
     const file = files?.[0];
     if (!file) return;
     this.isText.set(false);
-    if (await this.show(drawFile(file))) this.name.set(file.name);
+    if (!(await this.show(drawFile(file)))) return;
+    this.isNew.set(true);
+    this.name.set(file.name);
   }
 
   /** Shows a picture as soon as it is drawn. */
@@ -554,13 +682,20 @@ export class Import {
 
   /** Changes a length, or shows the old one again if the new one makes no sense. */
   protected change(
-    what: 'width' | 'thickness' | 'speed' | 'gap' | 'most' | 'vertices' | 'turns',
+    what: 'width' | 'thickness' | 'speed' | 'gap' | 'most' | 'vertices' | 'fineness' | 'turns',
     input: HTMLInputElement,
   ): void {
     const [low, high] = [Number(input.min), Number(input.max || Infinity)];
     const value = input.valueAsNumber;
     if (value >= low && value <= high) this[what].set(value);
     input.value = String(this[what]());
+  }
+
+  /** Sets the number of vertices with the slider. */
+  protected slide(share: number): void {
+    const [low, high] = RANGES[this.isPhoto() ? 'shades' : 'areas'];
+    const count = Number((low * (high / low) ** (share / 100)).toPrecision(2));
+    (this.isPhoto() ? this.fineness : this.vertices).set(count);
   }
 
   /** Returns all settings. */
@@ -572,11 +707,13 @@ export class Import {
       font: this.font(),
       colour: this.colour(),
       name: this.name(),
-      picture: this.isText() ? '' : (this.drawing()?.picture ?? ''),
+      picture: this.picture(),
       paints: this.paints(),
       most: this.most(),
       isCutOut: this.isCutOut(),
       vertices: this.vertices(),
+      made: this.made(),
+      fineness: this.fineness(),
       turns: this.turns(),
       detail: null,
       isFlat: this.isFlat(),
@@ -600,12 +737,24 @@ export class Import {
   /** Puts the shape into the map, in place of the old one or of a wall. */
   protected add(): void {
     const source = this.settings();
-    const grid = this.grid();
-    const note = noteOf(source, () => (grid ? pictureOf(grid) : ''));
+    const note = noteOf(source, () => this.simple());
     const made = this.result().map((it) => (it.do === 'shape' ? { ...it, note } : it));
     const hidden: Change[] = this.block ? [{ do: 'hide', item: this.block.id }] : [];
     this.builder.put([...(this.root?.gone ?? []), ...hidden, ...made], source);
     this.close();
+  }
+
+  /** Returns what the shape can be drawn from again. */
+  private picture(): string {
+    if (this.isPhoto()) return this.compact();
+    return this.isText() ? '' : (this.drawing()?.picture ?? '');
+  }
+
+  /** Returns a picture that needs little space in a file. */
+  private simple(): string {
+    if (this.isPhoto()) return this.compact();
+    const grid = this.grid();
+    return grid ? pictureOf(grid) : '';
   }
 
   /** Closes the dialog. */
@@ -615,6 +764,7 @@ export class Import {
 
   /** Forgets the dialog after it was closed. */
   protected leave(): void {
+    this.photos.stop();
     this.panes.shape.set(null);
   }
 }

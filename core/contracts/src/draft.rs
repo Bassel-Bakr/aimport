@@ -34,6 +34,8 @@ pub struct Sheet {
     pub kinds: Vec<Kind>,
     /// How many colours of shapes its map still has room for, or nothing if it cannot have shapes.
     pub colours: Option<usize>,
+    /// What the light makes of a colour there, if that is known.
+    pub light: Option<Light>,
     /// Whether its bots can follow paths.
     pub has_paths: bool,
     /// The names of the bots that are too high to fly along a path, so that they walk along it.
@@ -42,6 +44,22 @@ pub struct Sheet {
     pub dials: &'static [Dial],
     /// What it says about itself.
     pub about: About,
+}
+
+/// What the light of a game makes of a colour. The linear light of a tint is multiplied by a shade, goes through `mix`, and
+/// then a sum s becomes top · sᵖ / (sᵖ + 1), where p is the power.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Light {
+    /// Degrees from one shade to the next.
+    pub step: f64,
+    /// Red, green and blue of the light at a corner that faces down, and then further and further up to the sun.
+    pub shades: &'static [[f64; 3]],
+    /// How much red, green and blue of the light each of the three gets.
+    pub mix: [[f64; 3]; 3],
+    /// How much stronger differences get.
+    pub power: f64,
+    /// The brightest value.
+    pub top: f64,
 }
 
 /// What a scenario says about itself in its file, which changes nothing in the game (docs/builder.md, "Description and
@@ -229,6 +247,10 @@ pub struct Coat {
     pub corners: Vec<[f64; 3]>,
     /// Its triangles, as the numbers of three corners a, b and c. Everybody whom (c − a) × (b − a) points at sees it.
     pub triangles: Vec<[usize; 3]>,
+    /// The angle of the light at each corner in degrees, from 0 where it faces down, if the light makes its shades. The
+    /// colour is a tint then, and otherwise the same in any light.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub light: Vec<f64>,
 }
 
 /// Text labels that belong together.

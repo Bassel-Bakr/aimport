@@ -20,13 +20,42 @@ fn sorted_size(solid: &Solid) -> [f64; 3] {
     size.map(|it| (it * 1000.0).round() / 1000.0)
 }
 
-/// The quads of a strip become boxes around them, as thick as a drawing and around its plane.
+/// A strip fills a rectangle, so it becomes one box, however many triangles it has.
+#[test]
+fn a_filled_rectangle_is_one_box() {
+    let (corners, mut triangles) = strip(40);
+    triangles.push([0, 1, 80]);
+    let solids = build(&corners, &triangles, 2.0, Surface::Scenery).unwrap();
+    let [solid] = &solids[..] else {
+        panic!("{} solids", solids.len());
+    };
+    assert_eq!(sorted_size(solid), [0.5, 2.0, 400.0]);
+    assert!((solid.position - Point::new(0.0, 200.0, 1.0)).length() < 1e-9);
+    let corners = solid.bodies().concat();
+    assert!(corners.iter().all(|it| (it.x.abs() - 0.25).abs() < 1e-9));
+}
+
+/// One with a hole, or whose rim is no rectangle, is not filled.
+#[test]
+fn others_are_not_filled() {
+    let (corners, mut triangles) = strip(40);
+    triangles.drain(30..32);
+    let solids = build(&corners, &triangles, 2.0, Surface::Scenery).unwrap();
+    assert_eq!(solids.len(), 39);
+    let (mut corners, triangles) = strip(40);
+    corners[80].y = 420.0;
+    let solids = build(&corners, &triangles, 2.0, Surface::Scenery).unwrap();
+    assert_eq!(solids.len(), 40);
+}
+
+/// The quads of a strip with a gap become boxes around them, as thick as a drawing and around its plane.
 #[test]
 fn strips_become_boxes() {
-    let (corners, triangles) = strip(3);
+    let (corners, mut triangles) = strip(5);
+    triangles.drain(6..8);
     let solids = build(&corners, &triangles, 2.0, Surface::Scenery).unwrap();
-    assert_eq!(solids.len(), 3);
-    for (index, solid) in solids.iter().enumerate() {
+    assert_eq!(solids.len(), 4);
+    for (index, solid) in solids.iter().take(3).enumerate() {
         assert_eq!(solid.shape, Shape::Box);
         assert_eq!(solid.surface, Surface::Scenery);
         assert_eq!(sorted_size(solid), [0.5, 2.0, 10.0]);

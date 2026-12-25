@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { type Grid, type Raster, boundsOf, cleaned, sortColours, spread } from './shape';
+import { type Grid, type Raster, boundsOf, cleaned, isSoft, sortColours, spread } from './shape';
 
 /** Makes a grid from rows of digits. */
 function gridOf(...rows: string[]): Grid {
@@ -94,4 +94,18 @@ test('the box is around everything', () => {
     [1, 1],
     [3, 2],
   ]);
+});
+
+test('only a picture with many soft colours and no holes is a photo', () => {
+  const width = 64;
+  const drawn = (colour: (x: number, y: number) => number[]): Raster => ({
+    width,
+    height: width,
+    pixels: Array.from({ length: width * width }, (_, i) =>
+      colour(i % width, Math.floor(i / width)),
+    ).flat(),
+  });
+  expect(isSoft(drawn((x, y) => [x * 4, y * 4, 128, 255]))).toBeTrue();
+  expect(isSoft(drawn((x, y) => [x * 4, y * 4, 128, x < 9 ? 0 : 255]))).toBeFalse();
+  expect(isSoft(drawn((x) => (x < 20 ? [255, 0, 0, 255] : [0, 0, 255, 255])))).toBeFalse();
 });

@@ -360,6 +360,7 @@ pub(crate) fn edit(
         kinds: items.as_ref().map_or_else(Vec::new, |_| Items::kinds()),
         items: items.unwrap_or_default(),
         colours: None,
+        light: None,
         walkers: Vec::new(),
         dials: DIALS,
         about: ABOUT,

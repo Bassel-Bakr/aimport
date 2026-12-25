@@ -40,11 +40,13 @@ fn clips_use_no_surface() {
 fn colours_take_free_surfaces() {
     let map = map(&[(0, "wall"), (1, "wall")]);
     let mut pieces = Pieces::read(&map, 1.0);
-    let paints = pieces.paint(&["ff8800"]).expect("a surface is free");
+    let paints = pieces
+        .paint(&[("ff8800", false)])
+        .expect("a surface is free");
     assert_eq!((paints[0].group, paints[0].surface.as_str()), (0, "ground"));
     let new: serde_json::Value = serde_json::from_str(&pieces.text()).expect("it is JSON");
     let mut old: serde_json::Value = serde_json::from_str(map.text()).expect("it is JSON");
-    old["materialSets"][0]["ground"] = flat("ff8800");
+    old["materialSets"][0]["ground"] = flat("ff8800", false);
     assert_eq!(new, old);
 }
 
@@ -53,11 +55,14 @@ fn colours_take_free_surfaces() {
 fn colours_share_surfaces() {
     let map = map(&[(0, "wall"), (1, "wall")]);
     let mut pieces = Pieces::read(&map, 1.0);
-    let paints = pieces.paint(&["ff8800", "0088ff", "ff8800"]);
+    let paints = pieces.paint(&[("ff8800", false), ("0088ff", false), ("ff8800", false)]);
     let paints = paints.expect("two surfaces are free");
     assert_eq!(paints[0], paints[2]);
     assert_ne!(paints[0], paints[1]);
-    assert_eq!(pieces.paint(&["0088ff"]), Ok(vec![paints[1].clone()]));
+    assert_eq!(
+        pieces.paint(&[("0088ff", false)]),
+        Ok(vec![paints[1].clone()])
+    );
 }
 
 /// Without a free surface, nothing changes.
@@ -65,6 +70,6 @@ fn colours_share_surfaces() {
 fn full_maps_say_so() {
     let map = map(&[(0, "wall"), (0, "ground"), (1, "wall"), (1, "ground")]);
     let mut pieces = Pieces::read(&map, 1.0);
-    assert_eq!(pieces.paint(&["ff8800"]), Err(FULL));
+    assert_eq!(pieces.paint(&[("ff8800", false)]), Err(FULL));
     assert_eq!(pieces.text(), map.text());
 }

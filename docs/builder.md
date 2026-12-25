@@ -196,7 +196,7 @@ the places of spawn points. Nothing of the picture is uploaded or kept.
 5. **Vertices.** Somebody says how many vertices the mesh may have, 3,000 at first. The page finds the smallest distance that
    lines may be off for which it needs no more. Spots with less than eight times the square of this distance in cells join
    their neighbours, so a small number is not spent on specks. The dialog also says how many vertices all details would take,
-   and takes at most 60,000. A path has a number of turns in the same way, 50 at first.
+   and takes any number. A path has a number of turns in the same way, 50 at first.
 6. **Layers.** Without a thickness, small areas lie in front of large ones, which then need no hole there. So most borders
    are only stored once, which saves 20 to 45 percent of the vertices. An area goes on behind a smaller neighbour if that
    makes its own border shorter. All layers together are as deep as 0.08 percent of the length of the shape, so nobody sees a
@@ -217,6 +217,43 @@ A third group made the game crash, so none is ever added.
 - The mesh is as long as a cube of the game and the brush stretches it, like the cut cubes of the game (C-053).
 - The numbers of a mesh are written in few lines and with four decimals, because a large file makes each restart of a run
   hitch. 3,000 vertices take about 0.3 MB. Files with 5 MB still start well **[read in the notes of Flow Fix]**.
+
+**Photos.** KovaaKs only. "Made of" says whether a prop is made of flat areas, as above, or of shades. Shades are for photos and
+everything else with soft colours. The page finds the triangles in the background, and shows the best picture so far.
+- **Light.** A surface has one tint, but the light of the game makes it darker or brighter for each corner by the direction that
+  this corner faces in the file (`normal`). The corners of a triangle can differ, and the game blends between them. So each
+  tint has all of its shades. This needs `FullBright` 0 **[confirmed in the game]**.
+- **What a shade looks like** was measured in seven pictures of the game with 317,000 points: the light for each angle up to the sun, which is
+  bluish where it is dark, and a curve that makes dark colours darker and bright ones softer. On average, it is 2 to 3 of 255 steps
+  off, and up to 14 for the strongest colours. The direction of the sun was the same in all of them. It was only measured for a picture
+  that faces one way and is under the open sky, and is inferred for others.
+- **Tints.** As many as the map has free surfaces, at most 7. Those are chosen that come closest to the picture alone or mixed in pairs.
+- **Triangles.** Each has one tint and a shade at each corner. The first ones cover the whole picture, and each new vertex goes to the worst
+  place of the worst triangle. So parts with details get many, and plain ones few. Corners at the same place with the same tint and
+  about the same shade are one vertex.
+- **Dots.** A smooth area whose colour is between two tints gets small triangles of the second one, just before the first. Those of a photo
+  are as bright as what is around them. The page tries different shares of vertices for them, two ways to place them and several
+  sizes.
+- **Genetic search.** Several versions of the picture live at the same time, one for each core of the processor that can be spared. A new one takes a part of the picture from
+  one parent and the rest from another. Then it loses the vertices that matter least and gets new ones where it is furthest off, and its vertices move and
+  its edges flip at random as long as that helps. The worst version makes room for it. The tints are found in the same way.
+  The first picture comes without it, after some seconds, and can be added at once. "Enhance" starts the search, which shows each better
+  picture as soon as it is there. It goes on until "Stop", or until the picture has hardly become better for about half a minute. Closing the
+  dialog stops it too, and "Edit shape" goes on from there until the page is loaded again.
+- **Score.** How far the picture is off as somebody sees it from a normal distance, and a fourth of how far it is off close by. The best picture so far
+  is the one that is used, so the search never makes it worse.
+- **Vertices.** Any number, 50,000 at first, with a slider for usual numbers. For a photo of a lake, twice as many made hardly any difference from a normal
+  distance. The dialog says how large the file gets, about 80 bytes for each vertex. Meshes with 700,000 vertices ran as fast as
+  the game allows, but a file of 50 MB took long to load **[confirmed in the game]**. The program refuses copies with more than 4 MB of
+  changes, so more than about 100,000 vertices cannot be added yet [later].
+- The 3D pictures of the app show one shade for each triangle, so a photo is rougher there than in the game.
+- A photo is one item of the map, always without its background cut out and only with a front, and nothing of it can be moved by accident.
+- If somebody turns it, the light falls on it in another way. "Edit shape" and "Apply" make it right again.
+- A theme replaces its surfaces like all others.
+- KovaaKs can blend no surfaces: all of its about 120 materials for them are opaque **[read in the files]**. So layers of red, green and blue
+  cannot make other colours.
+- For everything that moves and for Aimbeast, a photo is one thin box as large as its rectangle (C-053). Aimbeast gives blocks no colours, so
+  it is only a blank panel there. The dialog says so.
 
 **Prop in Aimbeast.** It has no meshes and no colours for blocks. The conversion builds a flat shape from thin blocks
 (C-053), and one with a thickness from a box around each of its parts (C-060) or, with at most 32 corners, as one body around
@@ -250,7 +287,8 @@ back before it gets new ones. All of it is one step for "Undo".
 
 **In the file.** A `.sce` keeps the settings of each shape as a line `// AimPort shape …` in the first `[Character Profile]`. KovaaKs
 writes comments of its own there and skips all lines without `=` (docs/kovaaks-sce-format.md), so the line has none. It has the
-picture only with the colours of the shape, which keeps it small. A shape from before there were numbers of vertices has a
+picture only with the colours of the shape, which keeps it small. The one of a photo is compressed instead, with at most 1024 pixels
+on its longer side. A shape from before there were numbers of vertices has a
 detail in percent instead, and gets the number that this stood for. It names its mesh by its position and its count of corners. If the
 editor of KovaaKs saves the scenario, the line may get lost, and the mesh is then like one of another tool.
 
@@ -270,7 +308,8 @@ A block that stops nothing goes away.
 - Spawn points: a bot that does not fly falls to the ground after it has appeared, so nobody sees the shape in the air. If the player
   and the bots are in the same team, they share their spawn points, and the old ones cannot go.
 - Edit shape: a path that was already in the file when the copy was opened stays, because it cannot be told from others.
-- KovaaKs reads no pictures of its own, so a photo becomes a few flat colours.
+- KovaaKs reads no pictures of its own, so a photo becomes triangles. Colours that change everywhere, such as a rainbow, show dots close by.
+- A browser has room to remember about 100,000 vertices of a copy that is not saved. The page says so if there are more.
 - The theme of a player replaces the materials of every map, and so the colours of a shape **[confirmed in the game]**. Nothing
   in a scenario can turn it off.
 - Maps in the old format of Reflex have no meshes, so there it can only be spawn points.

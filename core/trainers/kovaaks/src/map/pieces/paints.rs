@@ -6,7 +6,7 @@ mod tests;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::file::value::Value;
-use crate::map::colours::{Colours, FLAT, TINT};
+use crate::map::colours::{Colours, FLAT, GLOW, TINT};
 use crate::map::pieces::{Form, Pieces, span};
 use crate::map::write::object_text;
 use serde_json::json;
@@ -42,26 +42,26 @@ impl Pieces<'_> {
         (self.is_open && matches!(self.form, Form::Json { .. })).then_some(free)
     }
 
-    /// Returns a surface for each colour, such as `ff8800`: one that has it already, or a free one, which gets it.
-    pub(crate) fn paint(&mut self, colours: &[&str]) -> Result<Vec<Paint>, &'static str> {
+    /// Returns a surface for each colour, such as `ff8800`: one that has it already, or a free one, which gets it. The light
+    /// changes a colour if that is said beside it.
+    pub(crate) fn paint(&mut self, colours: &[(&str, bool)]) -> Result<Vec<Paint>, &'static str> {
         let mut used = self.used();
-        let paints = colours.iter().map(|colour| {
-            let paint = self.paint_one(colour, &used)?;
+        let paints = colours.iter().map(|(colour, is_lit)| {
+            let paint = self.paint_one(&object_text(&flat(colour, *is_lit)), &used)?;
             used.insert(paint.clone());
             Ok(paint)
         });
         paints.collect()
     }
 
-    /// Returns a surface for a colour. Others use some already.
-    fn paint_one(&mut self, colour: &str, used: &BTreeSet<Paint>) -> Result<Paint, &'static str> {
-        let text = object_text(&flat(colour));
-        if let Some(paint) = self.painted(&text) {
+    /// Returns a surface for a material. Others use some already.
+    fn paint_one(&mut self, text: &str, used: &BTreeSet<Paint>) -> Result<Paint, &'static str> {
+        if let Some(paint) = self.painted(text) {
             return Ok(paint);
         }
         let mut all = self.paints().into_iter();
         let paint = all.find(|paint| !used.contains(paint)).ok_or(FULL)?;
-        self.repaint(&paint, &text).ok_or(FULL)?;
+        self.repaint(&paint, text).ok_or(FULL)?;
         Ok(paint)
     }
 
@@ -143,13 +143,13 @@ fn paint(side: &Value) -> Option<Paint> {
     })
 }
 
-/// Returns the material of a flat colour that no light changes.
-fn flat(colour: &str) -> serde_json::Value {
+/// Returns the material of a flat colour, which the light can change.
+fn flat(colour: &str, is_lit: bool) -> serde_json::Value {
     json!({"material": FLAT, "pack": "Default", "properties": [
         {"name": TINT, "value": format!("{colour}ff")},
         {"name": "Scale", "value": 1.0},
         {"name": "Roughness", "value": 1.0},
         {"name": "Metallic", "value": 0.0},
-        {"name": "FullBright", "value": 1.0},
+        {"name": GLOW, "value": if is_lit { 0.0 } else { 1.0 }},
     ]})
 }

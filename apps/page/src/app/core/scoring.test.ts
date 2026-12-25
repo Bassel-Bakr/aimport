@@ -24,6 +24,7 @@ function sheet(values: string[]): Sheet {
     items: [],
     kinds: [],
     colours: null,
+    light: null,
     has_paths: false,
     walkers: [],
     dials,

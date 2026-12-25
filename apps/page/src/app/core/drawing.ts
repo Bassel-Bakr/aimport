@@ -12,6 +12,8 @@ export interface Drawing {
   isClosed: boolean;
   /** What it can be drawn from again: the address of a picture, or the text of an SVG. */
   picture: string;
+  /** Returns its cells if there are about so many, but not more than the file has. */
+  at(cells: number): Raster;
 }
 
 /** A line of an SVG file. */
@@ -20,6 +22,8 @@ type Way = Pick<Drawing, 'line' | 'isClosed'>;
 const CELLS = 1024;
 const SIZES = [512, CELLS];
 const PIXEL_ART = 48;
+const SMALL = 1024;
+const QUALITY = 0.8;
 const LETTER = 100;
 const ROW = 1.2;
 const CLOSE = 6;
@@ -65,8 +69,18 @@ const addressOf = (file: Blob): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
+/** Draws a picture with about so many cells, but not more than it has. */
+function sized(image: HTMLImageElement, cells: number): Raster {
+  const { naturalWidth: width, naturalHeight: height } = image;
+  const by = Math.min(1, Math.sqrt(cells / (width * height)));
+  const context = blank(width * by, height * by);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, context.canvas.width, context.canvas.height);
+  return cellsOf(context);
+}
+
 /** Draws a picture into cells. One that was in cells before keeps them. */
-async function drawPicture(address: string): Promise<[Raster, string]> {
+async function drawPicture(address: string): Promise<Pick<Drawing, 'raster' | 'picture' | 'at'>> {
   const image = await load(address);
   const longest = Math.max(image.naturalWidth, image.naturalHeight, 1);
   const isPixelArt = longest <= PIXEL_ART;
@@ -76,7 +90,11 @@ async function drawPicture(address: string): Promise<[Raster, string]> {
   context.imageSmoothingEnabled = !isPixelArt;
   context.imageSmoothingQuality = 'high';
   context.drawImage(image, 0, 0, context.canvas.width, context.canvas.height);
-  return [cellsOf(context), context.canvas.toDataURL()];
+  return {
+    raster: cellsOf(context),
+    picture: context.canvas.toDataURL(),
+    at: (cells) => sized(image, cells),
+  };
 }
 
 /** Tells whether an SVG paints the inside of a line. */
@@ -137,10 +155,10 @@ async function drawVectors(text: string): Promise<Drawing> {
   root.setAttribute('width', String(Math.max(1, Math.round(width * by))));
   root.setAttribute('height', String(Math.max(1, Math.round(height * by))));
   const written = new XMLSerializer().serializeToString(root);
-  const [raster] = await drawPicture(
+  const drawn = await drawPicture(
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(written)}`,
   );
-  return { raster, picture: text, ...longestLine(root, [left, top], by) };
+  return { ...drawn, picture: text, ...longestLine(root, [left, top], by) };
 }
 
 /** Reads a picture or an SVG file. */
@@ -153,8 +171,7 @@ export async function drawFile(file: File): Promise<Drawing> {
 /** Draws a picture from its address or an SVG from its text. */
 export async function drawAgain(picture: string): Promise<Drawing> {
   if (!picture.startsWith('data:')) return drawVectors(picture);
-  const [raster, own] = await drawPicture(picture);
-  return { raster, picture: own, ...NO_LINE };
+  return { ...(await drawPicture(picture)), ...NO_LINE };
 }
 
 /** Returns the address of a picture that only has the colours of a grid. */
@@ -169,6 +186,17 @@ export function pictureOf({ width, height, cells, colours }: Grid): string {
   });
   context.putImageData(image, 0, 0);
   return context.canvas.toDataURL();
+}
+
+/** Returns the address of a small copy of a picture. */
+export function smallOf({ width, height, pixels }: Raster): string {
+  const whole = blank(width, height);
+  whole.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
+  const by = Math.min(1, SMALL / Math.max(width, height));
+  const context = blank(width * by, height * by);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(whole.canvas, 0, 0, context.canvas.width, context.canvas.height);
+  return context.canvas.toDataURL('image/webp', QUALITY);
 }
 
 /** Draws lines of text with a font and a colour. */
@@ -189,5 +217,6 @@ export function drawText(text: string, font: string, colour: string): Drawing {
   rows.forEach((row, i) => {
     context.fillText(row, width / 2, LETTER / 10 + (i + 0.5) * LETTER * ROW);
   });
-  return { raster: cellsOf(context), picture: '', ...NO_LINE };
+  const raster = cellsOf(context);
+  return { raster, picture: '', at: () => raster, ...NO_LINE };
 }

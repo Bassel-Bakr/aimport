@@ -1,6 +1,7 @@
 // Puts a flat shape into the map: as a mesh with colours, as a path or as places (docs/builder.md).
 
 import type { Coat, Item } from './data';
+import type { Photo } from './photo/photo';
 import { type Area, type Part, type Spot, boxOf, cut } from './shape';
 import {
   type Ray,
@@ -55,6 +56,8 @@ export const ROOM = 5;
 const STEEP = 0.5;
 const FLAT = 0.01;
 const LAYERS = 8e-4;
+const BEFORE = 5e-5;
+const LEAST = 0.02;
 const UP: Vec3 = [0, 0, 1];
 const WAYS: [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, 1, 0], UP];
 
@@ -278,6 +281,27 @@ export function coatsOf(parts: Part[], frame: Frame, thickness: number): Coat[] 
     }
     return mesh.coat;
   });
+}
+
+/** Turns a photo into a mesh for each tint, where a cell of the photo has so many cells of the frame. Its dots are just before
+ * everything else. */
+export function photoCoats({ width, height, layers }: Photo, frame: Frame, by: number): Coat[] {
+  const longest = Math.max(width, height * (frame.tall ?? 1)) * by * frame.size;
+  const before = -Math.max(BEFORE * longest, LEAST);
+  return layers
+    .filter(({ index }) => index.length)
+    .map(({ colour, spots, light, index, first }) => ({
+      colour,
+      light,
+      corners: light.map((_, i) =>
+        placeAt(frame, [spots[i * 2] * by, spots[i * 2 + 1] * by], i < first ? 0 : before),
+      ),
+      triangles: Array.from({ length: index.length / 3 }, (_, i): [number, number, number] => [
+        index[i * 3],
+        index[i * 3 + 2],
+        index[i * 3 + 1],
+      ]),
+    }));
 }
 
 /** Returns the closed line along which a bot goes: around an outline, or along a line and the same way back. */

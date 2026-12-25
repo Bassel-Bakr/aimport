@@ -19,6 +19,7 @@ fn square(colour: &str) -> Coat {
         colour: colour.to_owned(),
         corners: corners.map(|[y, z]| [500.0, y, z]).to_vec(),
         triangles: vec![[0, 1, 2], [0, 2, 3]],
+        light: Vec::new(),
     }
 }
 
@@ -28,7 +29,10 @@ fn shapes_keep_their_place() {
     for scale in [1.0, 2.5, 4.0] {
         let map = empty();
         let mut pieces = Pieces::read(&map, scale);
-        assert_eq!(pieces.draw(&[square("ff8800"), square("0088ff")]), Ok(()));
+        assert_eq!(
+            pieces.draw(&[square("ff8800"), square("0088ff")], Rotation::default()),
+            Ok(())
+        );
         let items = pieces.items();
         let [item] = &items[..] else {
             panic!("one item: {items:?}");
@@ -54,7 +58,10 @@ fn shapes_keep_their_place() {
 fn shapes_have_a_part_for_each_colour() {
     let map = empty();
     let mut pieces = Pieces::read(&map, 2.0);
-    assert_eq!(pieces.draw(&[square("ff8800"), square("0088ff")]), Ok(()));
+    assert_eq!(
+        pieces.draw(&[square("ff8800"), square("0088ff")], Rotation::default()),
+        Ok(())
+    );
     let new: serde_json::Value = serde_json::from_str(&pieces.text()).expect("it is JSON");
     let brush = &new["objects"][0];
     let paints = brush["materialSets"].as_array().expect("a list");
@@ -75,7 +82,10 @@ fn shapes_are_written_in_few_lines() {
     let map = empty();
     let mut pieces = Pieces::read(&map, 1.0);
     let before = pieces.text().lines().count();
-    assert_eq!(pieces.draw(&[square("ff8800")]), Ok(()));
+    assert_eq!(
+        pieces.draw(&[square("ff8800")], Rotation::default()),
+        Ok(())
+    );
     let lines = pieces.text().lines().count() - before;
     assert!(lines < 32, "{lines}");
 }
@@ -89,12 +99,12 @@ fn shapes_need_triangles_and_meshes() {
         triangles: vec![[0, 1, 9]],
         ..square("ff8800")
     };
-    assert_eq!(pieces.draw(&[broken]), Err(EMPTY));
-    assert_eq!(pieces.draw(&[]), Err(EMPTY));
+    assert_eq!(pieces.draw(&[broken], Rotation::default()), Err(EMPTY));
+    assert_eq!(pieces.draw(&[], Rotation::default()), Err(EMPTY));
     assert_eq!(pieces.text(), map.text());
     let map = Map::Reflex("reflex map version 8\nglobal\n".into());
     assert_eq!(
-        Pieces::read(&map, 1.0).draw(&[square("ff8800")]),
+        Pieces::read(&map, 1.0).draw(&[square("ff8800")], Rotation::default()),
         Err(NO_MESHES)
     );
 }
@@ -210,7 +220,10 @@ fn small_shapes_keep_their_outline() {
     };
     let map = empty();
     let mut pieces = Pieces::read(&map, 2.0);
-    assert_eq!(pieces.draw(&[square("ff8800"), far]), Ok(()));
+    assert_eq!(
+        pieces.draw(&[square("ff8800"), far], Rotation::default()),
+        Ok(())
+    );
     let layout = maps::read_json(&pieces.text(), 2.0);
     assert!(layout.solids.len() >= 2, "{:?}", layout.solids);
     let middle = Point::new(250.0, 100.0, 25.0);
@@ -240,7 +253,7 @@ fn shapes_are_seen_in_their_colours() {
     ] {
         let map = empty();
         let mut pieces = Pieces::read(&map, 2.0);
-        assert_eq!(pieces.draw(&coats), Ok(()));
+        assert_eq!(pieces.draw(&coats, Rotation::default()), Ok(()));
         let layout = maps::read_json(&pieces.text(), 2.0);
         let [look] = &layout.looks[..] else {
             panic!("one look: {:?}", layout.looks);
@@ -256,4 +269,41 @@ fn shapes_are_seen_in_their_colours() {
             "{corner:?}"
         );
     }
+}
+
+/// The light makes the shades of a photo, whatever its scale is and however somebody has turned it.
+#[test]
+fn shapes_keep_their_shades() {
+    let lit = Coat {
+        light: vec![60.0, 60.0, 90.0, 90.0],
+        ..square("ff8800")
+    };
+    for turn in [[0.0; 3], [0.0, 0.0, 130.0], [20.0, 10.0, -40.0]] {
+        let map = empty();
+        let mut pieces = Pieces::read(&map, 2.0);
+        let place = [[500.0, 0.0, 50.0], [0.0, 100.0, 100.0], turn];
+        assert_eq!(
+            pieces.shape(std::slice::from_ref(&lit), Some(place), None),
+            Ok(())
+        );
+        let layout = maps::read_json(&pieces.text(), 2.0);
+        let [look] = &layout.looks[..] else {
+            panic!("one look: {:?}", layout.looks);
+        };
+        let colours: Vec<_> = look.parts.iter().map(|part| part.colour).collect();
+        let shade = |angle| Some(light::seen([0xff, 0x88, 0], angle));
+        assert_eq!(colours, [shade(70.5), shade(79.5)], "{turn:?}");
+    }
+}
+
+/// A shape needs the light at each of its corners or at none.
+#[test]
+fn shapes_know_the_light_of_all_corners() {
+    let map = empty();
+    let half = Coat {
+        light: vec![60.0],
+        ..square("ff8800")
+    };
+    let mut pieces = Pieces::read(&map, 1.0);
+    assert_eq!(pieces.draw(&[half], Rotation::default()), Err(EMPTY));
 }

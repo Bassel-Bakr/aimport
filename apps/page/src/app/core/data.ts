@@ -285,6 +285,8 @@ export interface Sheet {
   kinds: Kind[];
   /** How many colours of shapes the map still has room for, or nothing if it cannot have shapes. */
   colours: number | null;
+  /** What the light makes of a colour there, if that is known. */
+  light: Light | null;
   /** Whether its bots can follow paths. */
   has_paths: boolean;
   /** The names of the bots that are too high to fly along a path, so that they walk along it. */
@@ -293,6 +295,21 @@ export interface Sheet {
   dials: Dial[];
   /** What it says about itself. */
   about: About;
+}
+
+/** What the light of a game makes of a colour. The light of a tint is multiplied by a shade, goes through `mix`, and then a
+ * sum s becomes top · sᵖ / (sᵖ + 1), where p is the power. */
+export interface Light {
+  /** Degrees from one shade to the next. */
+  step: number;
+  /** Red, green and blue of the light at a corner that faces down, and then further and further up to the sun. */
+  shades: Vec3[];
+  /** How much red, green and blue of the light each of the three gets. */
+  mix: [Vec3, Vec3, Vec3];
+  /** How much stronger differences get. */
+  power: number;
+  /** The brightest value. */
+  top: number;
 }
 
 /** What a scenario says about itself in its file, which changes nothing in the game. */
@@ -423,6 +440,8 @@ export interface Coat {
   corners: Vec3[];
   /** Its triangles, as the numbers of three corners, counterclockwise for who sees them. */
   triangles: [number, number, number][];
+  /** The angle of the light at each corner in degrees, if the light makes its shades. */
+  light?: number[];
 }
 
 /** What the server needs to make a copy. */

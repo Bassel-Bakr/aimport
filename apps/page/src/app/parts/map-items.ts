@@ -5,7 +5,7 @@ import { Component, computed, inject } from '@angular/core';
 
 import type { Item } from '../core/data';
 import { inFrontOf, sideOf } from '../core/forming';
-import { titleOf } from '../core/source';
+import { isPhoto, titleOf } from '../core/source';
 import { type Vec3, each } from '../core/vectors';
 import { Builder, type Root } from '../state/builder';
 import { Panes } from '../state/panes';
@@ -70,7 +70,8 @@ export class MapItems {
 
   /** Brings the chosen shape to where the upper picture looks. */
   protected bring(): void {
-    if (this.builder.root()) {
+    const { source } = this.builder.root() ?? {};
+    if (source && !isPhoto(source)) {
       this.panes.shape.set('bring');
       return;
     }

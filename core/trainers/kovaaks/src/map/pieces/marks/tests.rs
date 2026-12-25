@@ -18,6 +18,7 @@ fn triangle(colour: &str) -> Coat {
         colour: colour.to_owned(),
         corners: vec![[500.0, 0.0, 0.0], [500.0, 90.0, 0.0], [500.0, 0.0, 60.0]],
         triangles: vec![[0, 1, 2]],
+        light: Vec::new(),
     }
 }
 

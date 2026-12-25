@@ -5,10 +5,11 @@ mod tests;
 
 use crate::file::json::LENGTH;
 use crate::file::objects::vector_text;
+use crate::map::light;
 use crate::map::pieces::{Form, Piece, Pieces, Shown, masks};
 use crate::map::write::object_text;
 use contracts::draft::Coat;
-use geometry::space::{Point, bounds};
+use geometry::space::{Point, Rotation, bounds};
 use serde_json::json;
 
 /// Reason for a shape in a map that cannot have any.
@@ -38,21 +39,23 @@ impl Pieces<'_> {
         place: Option<[[f64; 3]; 3]>,
         note: Option<&str>,
     ) -> Result<(), String> {
-        self.draw(coats)?;
+        let [roll, pitch, yaw] = place.map_or([0.0; 3], |[_, _, turn]| turn);
+        self.draw(coats, Rotation::from_degrees(roll, pitch, yaw))?;
         let index = self.all.len() - 1;
         self.all[index].note = note.map(str::to_owned);
         place.map_or(Ok(()), |place| self.place(&index.to_string(), place))
     }
 
     /// Puts a shape that stops nothing behind all other objects, as one brush with a part for each colour. Like the cut
-    /// cubes of the game, its mesh is as long as a cube, and the brush stretches it.
-    pub(crate) fn draw(&mut self, coats: &[Coat]) -> Result<(), &'static str> {
+    /// cubes of the game, its mesh is as long as a cube, and the brush stretches it. Somebody turns it afterwards, but the light stays.
+    pub(crate) fn draw(&mut self, coats: &[Coat], turn: Rotation) -> Result<(), &'static str> {
         if !self.is_open || matches!(self.form, Form::Reflex) {
             return Err(NO_MESHES);
         }
         let is_whole = |coat: &Coat| {
             let mut corners = coat.triangles.iter().flatten();
-            !coat.triangles.is_empty() && corners.all(|index| *index < coat.corners.len())
+            let is_lit = [0, coat.corners.len()].contains(&coat.light.len());
+            is_lit && !coat.triangles.is_empty() && corners.all(|index| *index < coat.corners.len())
         };
         if coats.is_empty() || !coats.iter().all(is_whole) {
             return Err(EMPTY);
@@ -64,8 +67,9 @@ impl Pieces<'_> {
         if longest <= 0.0 {
             return Err(EMPTY);
         }
-        let colours: Vec<_> = coats.iter().map(|coat| coat.colour.as_str()).collect();
-        let paints = self.paint(&colours)?;
+        let colours = coats.iter();
+        let colours = colours.map(|coat| (coat.colour.as_str(), !coat.light.is_empty()));
+        let paints = self.paint(&colours.collect::<Vec<_>>())?;
         let paints = paints.iter();
         let paints = paints.map(|it| json!({"group": it.group, "surface": it.surface}));
         let object = json!({
@@ -79,7 +83,7 @@ impl Pieces<'_> {
             "type": "brush",
         });
         let shrink = LENGTH / (self.scale * longest);
-        let sections = coats.iter().map(|coat| section(coat, low, shrink));
+        let sections = coats.iter().map(|coat| section(coat, low, shrink, turn));
         let mesh = format!("[\r\n{}\r\n]", sections.collect::<Vec<_>>().join(",\r\n"));
         self.push(object_text(&object).replace(&format!("\"{MESH}\""), &mesh));
         Ok(())
@@ -150,7 +154,7 @@ impl Pieces<'_> {
 
 /// Writes the part of a mesh with one colour in few lines, seen from a corner of the whole shape. A long file makes each
 /// restart of a run hitch.
-fn section(coat: &Coat, low: Point, shrink: f64) -> String {
+fn section(coat: &Coat, low: Point, shrink: f64, turn: Rotation) -> String {
     let indices: Vec<_> = coat
         .triangles
         .iter()
@@ -158,7 +162,13 @@ fn section(coat: &Coat, low: Point, shrink: f64) -> String {
         .map(usize::to_string)
         .collect();
     let indices = indices.chunks(LINE).map(|line| line.join(","));
-    let normals = normals(coat);
+    let normals = if coat.light.is_empty() {
+        normals(coat)
+    } else {
+        let back = turn.inverse();
+        let angles = coat.light.iter();
+        angles.map(|angle| back.apply(light::way(*angle))).collect()
+    };
     let vertices = coat.corners.iter().zip(normals).map(|(corner, normal)| {
         let place = (Point::from(*corner) - low) * shrink;
         let [place, normal] = [place, normal].map(short);

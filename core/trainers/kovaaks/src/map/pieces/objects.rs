@@ -167,7 +167,7 @@ pub(crate) fn mesh(text: &str, colours: &Colours) -> Option<(Mesh, bool)> {
     let sections = object["procedural"].items();
     let count = sections.iter().map(|it| it["vertices"].items().len()).sum();
     let paints = (0..sections.len()).filter_map(|at| colours.find(&object["materialSets"], at));
-    let paints = paints.map(|[r, g, b]| format!("{r:02x}{g:02x}{b:02x}"));
+    let paints = paints.map(|tint| tint.colour.map(|value| format!("{value:02x}")).concat());
     let mesh = Mesh {
         corners: count,
         labels: 0,

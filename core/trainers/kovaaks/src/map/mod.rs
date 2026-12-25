@@ -7,6 +7,7 @@ pub(crate) mod colours;
 pub(crate) mod drawings;
 pub(crate) mod json;
 pub(crate) mod labels;
+pub(crate) mod light;
 pub(crate) mod meshes;
 pub(crate) mod pieces;
 pub(crate) mod props;

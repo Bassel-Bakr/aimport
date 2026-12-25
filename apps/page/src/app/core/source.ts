@@ -5,6 +5,9 @@ import type { Aim, Box } from './forming';
 /** What a shape becomes. */
 export type ShapeKind = 'prop' | 'path' | 'spawns';
 
+/** What a prop is made of: areas that have one colour each, or triangles with shades. */
+export type Make = 'areas' | 'shades';
+
 /** The settings of a shape. */
 export interface Source {
   /** What it becomes. */
@@ -27,8 +30,12 @@ export interface Source {
   most: number;
   /** Whether the background is no part of it. */
   isCutOut: boolean;
-  /** The largest number of vertices of its mesh. */
+  /** The largest number of vertices of its mesh, if it is made of areas. */
   vertices: number;
+  /** What a prop is made of. */
+  made: Make;
+  /** The largest number of vertices if it is made of shades. */
+  fineness: number;
   /** The largest number of turns of its path. */
   turns: number;
   /** How closely it follows the picture in percent, if it is from before there were such numbers. */
@@ -79,6 +86,8 @@ export const FIRST: Omit<Source, 'aim'> = {
   most: 1,
   isCutOut: true,
   vertices: 3000,
+  made: 'areas',
+  fineness: 50_000,
   turns: 50,
   detail: null,
   isFlat: false,
@@ -149,6 +158,7 @@ export function sourceOf(note: string): Source | null {
   return {
     ...(Object.fromEntries(known) as typeof FIRST),
     kind: (['prop', 'path', 'spawns'] as const).find((kind) => kind === read.kind) ?? FIRST.kind,
+    made: read.made === 'shades' ? 'shades' : 'areas',
     colour: isColour(read.colour) ? String(read.colour) : FIRST.colour,
     ink: isColour(read.ink) ? String(read.ink) : FIRST.ink,
     paints: coloursOf(read.paints),
@@ -158,6 +168,10 @@ export function sourceOf(note: string): Source | null {
     box: isBox(read.box) ? read.box : null,
   };
 }
+
+/** Tells whether a shape is a photo. */
+export const isPhoto = ({ kind, isText, made }: Source): boolean =>
+  kind === 'prop' && !isText && made === 'shades';
 
 /** Returns what somebody calls a shape. */
 export const titleOf = ({ isText, text, name }: Source): string =>

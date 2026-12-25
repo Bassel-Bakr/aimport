@@ -10,6 +10,7 @@ import {
   inFrontOf,
   inPlaceOf,
   middleOf,
+  photoCoats,
   placeAt,
   roundTrip,
   sideOf,
@@ -81,6 +82,35 @@ describe('meshes', () => {
     expect(coat.corners).toHaveLength(16);
     for (const way of ways(coat)) expect(way[0]).toBeLessThan(0);
   });
+});
+
+test('a photo has its light, and its dots are just before its triangles', () => {
+  const photo = {
+    width: 2,
+    height: 1,
+    vertices: 6,
+    layers: [
+      {
+        colour: 'ff8800',
+        spots: [0, 0, 2, 0, 2, 1, 1, 0, 1.5, 0.5, 0.5, 0.5],
+        light: [90, 100, 110, 120, 120, 120],
+        index: [0, 1, 2, 3, 4, 5],
+        first: 3,
+      },
+      { colour: '000000', spots: [], light: [], index: [], first: 0 },
+    ],
+  };
+  const coats = photoCoats(photo, FRAME, 2);
+  expect(coats).toHaveLength(1);
+  const [{ corners, light, triangles }] = coats;
+  expect(light).toEqual([90, 100, 110, 120, 120, 120]);
+  expect(corners.slice(0, 2)).toEqual([placeAt(FRAME, [0, 0]), placeAt(FRAME, [4, 0])]);
+  for (const [ahead] of corners.slice(3)) expect(500 - ahead).toBeCloseTo(0.02, 5);
+  expect(triangles).toEqual([
+    [0, 2, 1],
+    [3, 5, 4],
+  ]);
+  for (const [ahead] of ways(coats[0])) expect(ahead).toBeLessThan(0);
 });
 
 describe('places', () => {

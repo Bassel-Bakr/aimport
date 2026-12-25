@@ -115,14 +115,14 @@ fn strip(quads: usize, bend: impl Fn(usize) -> f64) -> String {
 }
 
 /// A flat mesh with more corners than a convex body may have is a drawing of thin boxes, whose
-/// corners are times the scale of the map. One that is not flat is cut into boxes.
+/// corners are times the scale of the map. One that is not flat is cut into boxes. Neither fills a rectangle.
 #[test]
 fn drawings_are_read() {
     let flat = brush(
         "DefaultNoCollision",
         "100.0, 0.0, 0.0",
         "1.0, 1.0, 1.0",
-        &strip(17, |_| 0.0),
+        &strip(17, |_| 0.0).replace("170.0, 2.0", "170.0, 3.0"),
     );
     let layout = maps::read_json(&format!(r#"{{"objects":[{{{flat}}}]}}"#), 2.0);
     assert!(layout.left_out.is_empty(), "{:?}", layout.left_out);

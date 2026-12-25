@@ -10,6 +10,7 @@ use crate::editing::path::Course;
 use crate::editing::trails::Trails;
 use crate::file::format::{Document, Line, Map, Section};
 use crate::file::header;
+use crate::map::light::LIGHT;
 use crate::map::pieces::Pieces;
 use contracts::NewScenario;
 use contracts::draft::{About, Change, Dial, Draft, Field, Goal, Group, Order, Pick, Sheet, dial};
@@ -225,6 +226,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         items,
         kinds,
         colours,
+        light: colours.is_some().then_some(LIGHT),
         has_paths: colours.is_some(),
         walkers: path::walkers(&document.sections),
         dials: DIALS,

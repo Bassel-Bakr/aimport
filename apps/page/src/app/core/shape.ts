@@ -15,6 +15,26 @@ export interface Raster {
   pixels: ArrayLike<number>;
 }
 
+const TONES = 16;
+const MANY_TONES = 40;
+const RARE = 1 / 2000;
+const SOLID = 0.98;
+
+/** Tells whether a picture has soft colours and no holes, as photos do. */
+export function isSoft({ pixels }: Raster): boolean {
+  const counts = new Map<number, number>();
+  let solid = 0;
+  for (let at = 0; at < pixels.length; at += 4) {
+    if (pixels[at + 3] < 255) continue;
+    solid++;
+    const [r, g, b] = [0, 1, 2].map((c) => Math.floor(pixels[at + c] / TONES));
+    const tone = (r * TONES + g) * TONES + b;
+    counts.set(tone, (counts.get(tone) ?? 0) + 1);
+  }
+  const usual = [...counts.values()].filter((count) => count > solid * RARE);
+  return solid > (pixels.length / 4) * SOLID && usual.length > MANY_TONES;
+}
+
 /** The cells of a picture, sorted into a few colours. */
 export interface Grid {
   /** Cells in a row. */

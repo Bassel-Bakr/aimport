@@ -1,6 +1,6 @@
 //! Builds the drawings of a KovaaKs map: flat meshes of its own with more corners than a convex body
-//! may have. Pairs of triangles that are nearly rectangles become thin boxes, and the other triangles
-//! stay as they are (docs/porting-followup.md, C-053).
+//! may have. One that fills a rectangle becomes one thin box. Of others, pairs of triangles that are nearly
+//! rectangles become thin boxes, and the other triangles stay as they are (docs/porting-followup.md, C-053).
 
 #[cfg(test)]
 mod tests;
@@ -19,6 +19,12 @@ const FLAT: f64 = 1e-3;
 
 /// Largest area of the box around a pair of triangles, as a share of the area of the pair.
 const FILLED: f64 = 1.5;
+
+/// Count of the places along each side of a rectangle at which a drawing that fills it has no hole.
+const PLACES: usize = 100;
+
+/// Largest error of a right angle and of a place in a rectangle, as a share of its sides.
+const ROUNDING: f64 = 1e-3;
 
 /// A piece of a drawing, with the indices of the corners of its triangles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +63,9 @@ pub(crate) fn build(
 ) -> Option<Vec<Solid>> {
     let normal = plane(corners, triangles)?;
     let thickness = THICKNESS / scale;
+    if let Some(rectangle) = filled(corners, triangles, normal) {
+        return Some(vec![box_solid(&rectangle, thickness, surface)]);
+    }
     let pieces = pair_up(corners, triangles).into_iter();
     let solids = pieces.flat_map(|piece| piece_solids(corners, piece, normal, thickness, surface));
     Some(solids.collect())
@@ -86,6 +95,69 @@ fn plane(corners: &[Point], triangles: &[[usize; 3]]) -> Option<Point> {
 /// Returns twice the area of a triangle, as a direction at right angles to it.
 pub(crate) fn doubled_area(corners: &[Point], [a, b, c]: [usize; 3]) -> Point {
     (corners[b] - corners[a]).cross(corners[c] - corners[a])
+}
+
+/// Returns the rectangle that more than a pair of triangles fills without a hole, if it does.
+fn filled(corners: &[Point], triangles: &[[usize; 3]], normal: Point) -> Option<Rectangle> {
+    if triangles.len() < 3 {
+        return None;
+    }
+    let first = *corners.first()?;
+    let one = furthest(corners, |it| (it - first).length())?;
+    let across = furthest(corners, |it| (it - one).length())?;
+    let line = (across - one).unit();
+    let corner = furthest(corners, |it| (it - one).cross(line).length())?;
+    let sides = [one - corner, across - corner];
+    let is_right = sides[0].unit().dot(sides[1].unit()).abs() < ROUNDING;
+    let along = |side: Point, it: &Point| (*it - corner).dot(side) / side.dot(side);
+    let places = corners.iter().map(|it| sides.map(|side| along(side, it)));
+    let places: Vec<_> = places.collect();
+    let within = -ROUNDING..=1.0 + ROUNDING;
+    let is_inside = places.as_flattened().iter().all(|it| within.contains(it));
+    let axis = sides[0].unit();
+    (is_right && is_inside && is_covered(&places, triangles)).then(|| Rectangle {
+        middle: (one + across) * 0.5,
+        axes: [axis, normal.cross(axis)],
+        lengths: sides.map(|side| side.length()),
+    })
+}
+
+/// Returns the corner for which a number is the largest.
+fn furthest(corners: &[Point], number: impl Fn(Point) -> f64) -> Option<Point> {
+    let corners = corners.iter().copied();
+    corners.max_by(|one, other| number(*one).total_cmp(&number(*other)))
+}
+
+/// Tells whether triangles cover all places of a grid. Their corners are between 0 and 1 in both directions.
+fn is_covered(corners: &[[f64; 2]], triangles: &[[usize; 3]]) -> bool {
+    let mut is_free = vec![true; PLACES * PLACES];
+    let middle = |step: usize| (step as f64 + 0.5) / PLACES as f64;
+    for triangle in triangles {
+        let own = triangle.map(|it| corners[it]);
+        let [columns, rows] = [0, 1].map(|axis| {
+            let ends = own.map(|it| it[axis] * PLACES as f64);
+            let low = ends.into_iter().fold(f64::INFINITY, f64::min);
+            let high = ends.into_iter().fold(0.0, f64::max);
+            low.max(0.0) as usize..(high.ceil() as usize).min(PLACES)
+        });
+        for row in rows {
+            for column in columns.clone() {
+                if is_in(own, [middle(column), middle(row)]) {
+                    is_free[row * PLACES + column] = false;
+                }
+            }
+        }
+    }
+    !is_free.contains(&true)
+}
+
+/// Tells whether a place is in a triangle or at its rim.
+fn is_in([a, b, c]: [[f64; 2]; 3], place: [f64; 2]) -> bool {
+    let side = |from: [f64; 2], to: [f64; 2]| {
+        (to[0] - from[0]) * (place[1] - from[1]) - (to[1] - from[1]) * (place[0] - from[0])
+    };
+    let sides = [side(a, b), side(b, c), side(c, a)];
+    sides.iter().all(|it| *it >= -1e-9) || sides.iter().all(|it| *it <= 1e-9)
 }
 
 /// Pairs each triangle in turn with a free one across its longest side, else across its next longest

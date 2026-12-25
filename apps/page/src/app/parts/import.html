@@ -46,7 +46,18 @@
       <div
         class="relative grid aspect-4/3 place-items-center overflow-hidden rounded-lg border bg-black"
       >
-        @if (drawing()) { @if (kind() === 'prop') {
+        @if (drawing() && isPhoto()) {
+        <canvas
+          #canvas
+          class="size-full object-contain"
+          role="img"
+          aria-label="What becomes of it"
+        ></canvas>
+        @if (!photos.photo()) {
+        <span
+          class="icon icon-[lucide--loader-circle] text-muted-foreground absolute size-6 animate-spin"
+        ></span>
+        } } @else if (drawing()) { @if (kind() === 'prop') {
         <button
           class="btn btn-icon btn-sm bg-background/80 absolute end-2 top-2"
           type="button"
@@ -107,7 +118,33 @@
         </button>
         }
       </div>
-      @if (isText()) {
+      @if (drawing() && isPhoto()) {
+      <div class="flex items-center gap-3">
+        <p class="text-muted-foreground min-w-0 flex-1 text-xs leading-relaxed" aria-live="polite">
+          {{ photos.problem() || status() }}
+        </p>
+        @if (photos.step() === 'enhance' || photos.step() === 'ending') {
+        <button
+          class="btn btn-outline btn-sm"
+          type="button"
+          [disabled]="photos.step() === 'ending'"
+          (click)="photos.stop()"
+        >
+          <span class="icon icon-[lucide--loader-circle] animate-spin"></span>Stop
+        </button>
+        } @else {
+        <button
+          class="btn btn-outline btn-sm"
+          type="button"
+          data-tip="Improves the picture until you stop it"
+          [disabled]="photos.step() !== 'nothing' || !photos.photo()"
+          (click)="photos.enhance()"
+        >
+          <span class="icon icon-[lucide--sparkles]"></span>Enhance
+        </button>
+        }
+      </div>
+      } @if (isText()) {
       <textarea
         #words
         class="input h-16 resize-none py-1.5"
@@ -200,12 +237,34 @@
           (change)="isStretched.set(full.checked)"
         />
       </label>
-      } @switch (kind()) { @case ('prop') {
+      } @switch (kind()) { @case ('prop') { @if (light() && room() && !isText()) {
       <div class="flex items-center justify-between gap-3">
-        <label for="import-colours">Colours</label>
+        <span>Made of <app-hint name="Made of" [text]="makes" /></span>
+        <div class="segments flex" role="group" aria-label="Made of">
+          <button
+            class="segment"
+            type="button"
+            [attr.aria-pressed]="made() === 'areas'"
+            (click)="made.set('areas')"
+          >
+            Flat colours
+          </button>
+          <button
+            class="segment"
+            type="button"
+            [attr.aria-pressed]="made() === 'shades'"
+            (click)="made.set('shades')"
+          >
+            Shades
+          </button>
+        </div>
+      </div>
+      }
+      <div class="flex items-center justify-between gap-3">
+        <label for="import-colours">{{ isPhoto() ? 'Tints' : 'Colours' }}</label>
         <span class="flex min-w-0 items-center gap-2">
           <span class="flex flex-wrap justify-end gap-1">
-            @for (part of painted(); track $index) {
+            @for (part of isPhoto() ? [] : painted(); track $index) {
             <input
               #tint
               class="swatch"
@@ -232,21 +291,34 @@
           />
         </span>
       </div>
-      <label class="flex items-center justify-between gap-3">
-        <span>Vertices <app-hint name="Vertices" [text]="finer" /></span>
+      <div class="flex flex-col gap-2">
+        <label class="flex items-center justify-between gap-3">
+          <span>Vertices <app-hint name="Vertices" [text]="finer()" /></span>
+          <input
+            #fine
+            class="input w-24"
+            type="number"
+            appWheel
+            [min]="isPhoto() ? 100 : 3"
+            [step]="isPhoto() ? 1000 : 100"
+            aria-describedby="import-vertices"
+            [value]="isPhoto() ? fineness() : vertices()"
+            (change)="change(isPhoto() ? 'fineness' : 'vertices', fine)"
+          />
+        </label>
         <input
-          #fine
-          class="input w-24"
-          type="number"
-          appWheel
-          min="3"
-          max="60000"
-          step="100"
-          aria-describedby="import-vertices"
-          [value]="vertices()"
-          (change)="change('vertices', fine)"
+          #lever
+          class="slider"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          aria-label="Level of detail"
+          [value]="level()"
+          [style.--share]="level() + '%'"
+          (change)="slide(lever.valueAsNumber)"
         />
-      </label>
+      </div>
       } @case ('spawns') {
       <label class="flex items-center justify-between gap-3">
         <span>Distance <app-hint name="Distance" [text]="gaps" /></span>
@@ -280,7 +352,7 @@
           (change)="isOnly.set(only.checked)"
         />
       </label>
-      } } @if (kind() === 'prop' && bots().length) {
+      } } @if (kind() === 'prop' && !isPhoto() && bots().length) {
       <label class="flex cursor-pointer items-start justify-between gap-3">
         <span>
           A bot follows it
@@ -298,7 +370,8 @@
           (change)="isFollowed.set(led.checked)"
         />
       </label>
-      } @if (kind() === 'path' || (kind() === 'prop' && isFollowed() && bots().length)) {
+      } @if (kind() === 'path' || (kind() === 'prop' && !isPhoto() && isFollowed() &&
+      bots().length)) {
       <label class="flex items-center justify-between gap-3">
         Speed
         <span class="flex items-center gap-2">
@@ -327,7 +400,8 @@
         This bot is too tall for its width to fly in KovaaKs. It walks along the path at one height
         instead, so it does not trace the shape.
       </p>
-      } } @if (kind() === 'path' || (kind() === 'prop' && isFollowed() && bots().length)) {
+      } } @if (kind() === 'path' || (kind() === 'prop' && !isPhoto() && isFollowed() &&
+      bots().length)) {
       <label class="flex items-center justify-between gap-3">
         <span>Turns <app-hint name="Turns" [text]="bends" /></span>
         <input
@@ -342,7 +416,7 @@
           (change)="change('turns', bent)"
         />
       </label>
-      } @if (!isText()) {
+      } @if (!isText() && !isPhoto()) {
       <label class="flex cursor-pointer items-start justify-between gap-3">
         Leave out the background
         <input
@@ -354,7 +428,7 @@
           (change)="isCutOut.set(cutout.checked)"
         />
       </label>
-      } @if (kind() === 'prop') {
+      } @if (kind() === 'prop' && !isPhoto()) {
       <label class="flex cursor-pointer items-start justify-between gap-3">
         <span>
           Leave out hidden faces
@@ -430,7 +504,9 @@
       </label>
       } } @if (drawing()) {
       <ul class="flex flex-col gap-2 rounded-lg border p-3" aria-live="polite">
-        @if (!result().length) {
+        @if (isPhoto() && !photos.photo()) {
+        <li>The first version takes some seconds.</li>
+        } @else if (!result().length) {
         <li>Nothing is left of it. {{ advice() }}</li>
         } @else {
         <li class="flex gap-2.5">
@@ -439,6 +515,10 @@
             @switch (kind()) { @case ('prop') { {{ corners() | number }} vertices @if (whole()) {
             <span id="import-vertices" class="text-muted-foreground block text-xs leading-relaxed">
               All details would take {{ whole() | number }}.
+            </span>
+            } @if (isPhoto()) {
+            <span id="import-vertices" class="text-muted-foreground block text-xs leading-relaxed">
+              About {{ weight() | number: '1.0-1' }} MB in the file.
             </span>
             }
             <span id="import-room" class="text-muted-foreground block text-xs leading-relaxed">
@@ -464,12 +544,13 @@
         <li class="flex gap-2.5">
           <span class="game mt-0.5" [attr.data-game]="games()[1]"></span>
           <span class="min-w-0">
-            {{ kind() === 'prop' ? 'Blocks without colours' : isKovaaks() ? 'Launch pads or single
-            places' : 'A path if the bot hops' }}
+            {{ isPhoto() ? 'A blank panel' : kind() === 'prop' ? 'Blocks without colours' :
+            isKovaaks() ? 'Launch pads or single places' : 'A path if the bot hops' }}
             <span class="text-muted-foreground block text-xs leading-relaxed">
-              {{ kind() === 'prop' ? 'It has no meshes, and everything is solid there. What would
-              stop shots at bots is left out.' : isKovaaks() ? 'It has no paths. The report says
-              what became of this one.' : 'What launch pads do to a bot is left out.' }}
+              {{ isPhoto() ? 'It has no meshes, and blocks have no colours there, so it cannot show
+              the photo.' : kind() === 'prop' ? 'It has no meshes, and everything is solid there.
+              What would stop shots at bots is left out.' : isKovaaks() ? 'It has no paths. The
+              report says what became of this one.' : 'What launch pads do to a bot is left out.' }}
             </span>
           </span>
         </li>
