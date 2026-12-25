@@ -10,7 +10,7 @@ use support::settings::parse_signed;
 pub(crate) const PLAYED_FRAME: f64 = 1.0 / 240.0;
 
 /// How the angle of a spread changes, in degrees (docs/porting-followup.md, C-003).
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 pub(crate) struct Growth {
     /// What each shot adds, after it has used the angle.
     per_shot: f64,
@@ -35,6 +35,12 @@ impl Growth {
             },
             _ => Self::default(),
         }
+    }
+
+    /// Returns the spread of a player who moves, which is that of one who stands if its own largest angle
+    /// is below 0.
+    pub(crate) fn or_standing(self, standing: Self) -> Self {
+        if self.max < 0.0 { standing } else { self }
     }
 
     /// Returns the angle of the first shot.

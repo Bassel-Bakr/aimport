@@ -37,7 +37,10 @@ pub(crate) fn read(
     let pause = number("TimeBetweenShots");
     let recoil = recoil(profile, pause);
     let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
-    let growths = |keys: [&str; 2]| keys.map(|key| Growth::read(profile.text(key)));
+    let growths = |keys: [&str; 2]| {
+        let [standing, moving] = keys.map(|key| Growth::read(profile.text(key)));
+        [standing, moving.or_standing(standing)]
+    };
     let angles = |growths: &[Growth; 2]| growths.each_ref().map(|it| it.last(pause, PLAYED_FRAME));
     let upright = growths(["SpreadSSH", "SpreadMSH"]);
     let [standing, moving] = angles(&upright);

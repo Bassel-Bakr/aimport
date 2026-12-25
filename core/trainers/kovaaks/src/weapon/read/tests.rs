@@ -16,11 +16,7 @@ fn weapon(row: &Row, others: &[(&str, &str)]) -> Sourced<Weapon> {
 /// The player stands or moves with full speed, and shoots without aiming down the sight.
 #[test]
 fn spread_depends_on_the_speed() {
-    let negative = Known {
-        reason: "no file has a largest angle below 0, with which the moving spread does not count",
-        has: |row| row.numbers("moving spread")[3] < 0.0 && row.number("speed") == 1000.0,
-    };
-    Table::read("c006_spread_choice").check(&[negative], 310, |row| {
+    Table::read("c006_spread_choice").check(&[], 310, |row| {
         let keys = [
             ("SpreadSSH", row.text("standing spread")),
             ("SpreadMSH", row.text("moving spread")),
