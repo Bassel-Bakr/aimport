@@ -1,10 +1,11 @@
-// Finds the triangles of photos in the background (docs/builder.md, "Photos").
+// Finds the triangles or the text labels of photos in the background (docs/builder.md, "Photos" and "Text labels").
 
 import { Injectable, computed, signal } from '@angular/core';
 
 import type { Look, Photo } from '../core/photo/photo';
 import type { Reply } from '../core/photo/photo.worker';
-import { type Ask, type Found, Search, type Wish } from '../core/photo/search';
+import { type Mosaic, Mosaics, type Order } from '../core/photo/mosaic';
+import { type Ask, type Found, Search, type Seeker, type Wish } from '../core/photo/search';
 
 /** What the search does. */
 export type Step = 'nothing' | 'first' | 'enhance' | 'ending';
@@ -36,7 +37,7 @@ function hire(): { worker: Worker; ask: Ask } {
 @Injectable({ providedIn: 'root' })
 export class Photos {
   /** The best photo so far. */
-  private readonly best = signal<Found | null>(null);
+  private readonly best = signal<Found | Mosaic | null>(null);
   /** How far the first one was off. */
   private readonly before = signal(0);
   /** What the search does now. */
@@ -44,7 +45,15 @@ export class Photos {
   /** What went wrong. */
   readonly problem = signal('');
   /** The best photo so far, if there is any. */
-  readonly photo = computed((): Photo | null => this.best()?.photo ?? null);
+  readonly photo = computed((): Photo | null => {
+    const best = this.best();
+    return best && 'photo' in best ? best.photo : null;
+  });
+  /** The best picture of text labels so far, if there is any. */
+  readonly mosaic = computed((): Mosaic | null => {
+    const best = this.best();
+    return best && 'labels' in best ? best : null;
+  });
   /** How that looks. */
   readonly look = computed((): Look | null => this.best()?.look ?? null);
   /** How many percent closer it is than the one without the genetic search. */
@@ -57,12 +66,12 @@ export class Photos {
   /** What works in the background. */
   private workers: Worker[] = [];
   /** What looks for the photo. */
-  private search: Search | null = null;
+  private search: Seeker | null = null;
   /** What starts it in a moment. */
   private timer = 0;
 
   /** Makes a photo, unless it is the one from before. */
-  open(key: string, wish: () => Wish): void {
+  open(key: string, wish: () => Wish | Order): void {
     if (key === this.key) return;
     this.forget();
     this.key = key;
@@ -84,21 +93,20 @@ export class Photos {
   }
 
   /** Makes the first version. */
-  private async start(wish: Wish): Promise<void> {
+  private async start(wish: Wish | Order): Promise<void> {
     const { width, height } = wish.raster;
     const cores = (navigator.hardwareConcurrency || MOST_WORKERS) - SPARED;
     const count = Math.min(MOST_WORKERS, cores, Math.ceil(CELLS / (width * height)));
     const crew = Array.from({ length: Math.max(1, count) }, hire);
     this.workers = crew.map(({ worker }) => worker);
-    const own = new Search(
-      crew.map(({ ask }) => ask),
-      wish,
-      (found) => {
-        if (this.search !== own) return;
-        this.best.set(found);
-        if (!found.isEvolved) this.before.set(found.look.score);
-      },
-    );
+    const asks = crew.map(({ ask }) => ask);
+    const tell = (found: Found | Mosaic): void => {
+      if (this.search !== own) return;
+      this.best.set(found);
+      if (!found.isEvolved) this.before.set(found.look.score);
+    };
+    const own: Seeker =
+      'labels' in wish ? new Mosaics(asks, wish, tell) : new Search(asks, wish, tell);
     this.search = own;
     await this.during(own, own.start());
   }
@@ -119,7 +127,7 @@ export class Photos {
   }
 
   /** Waits for something that a search does, and tells if it fails. */
-  private async during(search: Search, work: Promise<void>): Promise<void> {
+  private async during(search: Seeker, work: Promise<void>): Promise<void> {
     try {
       await work;
     } catch (error) {

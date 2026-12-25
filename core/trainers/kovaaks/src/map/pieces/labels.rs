@@ -162,20 +162,20 @@ impl Pieces<'_> {
         }
         let group = self.free_group();
         let texts = writing.labels.iter().map(|label| {
-            let numbers = [writing.size, writing.tall].into_iter();
+            let numbers = [label.size, label.tall].into_iter();
             let mut numbers = numbers.chain(label.middle).chain(writing.turn);
-            let is_usable = numbers.all(f64::is_finite) && writing.size > 0.0 && writing.tall > 0.0;
+            let is_usable = numbers.all(f64::is_finite) && label.size > 0.0 && label.tall > 0.0;
             let [red, green, blue] = parse(&label.colour)?.map(dimmed);
             let [roll, pitch, yaw] = writing.turn;
             let mut object = game_object(
                 LABEL,
                 Point::from(label.middle) * (1.0 / self.scale),
                 Rotation::from_degrees(roll, pitch, yaw),
-                Point::new(1.0, 1.0, writing.tall),
+                Point::new(1.0, 1.0, label.tall),
                 &json!([
                     {"name": "Text", "value": label.text},
                     {"name": "TextColor", "value": format!("{red:02x}{green:02x}{blue:02x}ff")},
-                    {"name": SIZE, "value": writing.size / self.scale},
+                    {"name": SIZE, "value": label.size / self.scale},
                 ]),
             );
             object["group"] = json!(group);

@@ -46,14 +46,14 @@
       <div
         class="relative grid aspect-4/3 place-items-center overflow-hidden rounded-lg border bg-black"
       >
-        @if (drawing() && isPhoto()) {
+        @if (drawing() && isSearched()) {
         <canvas
           #canvas
           class="size-full object-contain"
           role="img"
           aria-label="What becomes of it"
         ></canvas>
-        @if (!photos.photo()) {
+        @if (!photos.look()) {
         <span
           class="icon icon-[lucide--loader-circle] text-muted-foreground absolute size-6 animate-spin"
         ></span>
@@ -118,7 +118,7 @@
         </button>
         }
       </div>
-      @if (drawing() && isPhoto()) {
+      @if (drawing() && isSearched()) {
       <div class="flex items-center gap-3">
         <p class="text-muted-foreground min-w-0 flex-1 text-xs leading-relaxed" aria-live="polite">
           {{ photos.problem() || status() }}
@@ -137,7 +137,7 @@
           class="btn btn-outline btn-sm"
           type="button"
           data-tip="Improves the picture until you stop it"
-          [disabled]="photos.step() !== 'nothing' || !photos.photo()"
+          [disabled]="photos.step() !== 'nothing' || !photos.look()"
           (click)="photos.enhance()"
         >
           <span class="icon icon-[lucide--sparkles]"></span>Enhance
@@ -237,29 +237,29 @@
           (change)="isStretched.set(full.checked)"
         />
       </label>
-      } @switch (kind()) { @case ('prop') { @if (light() && room() && !isText()) {
-      <div class="flex items-center justify-between gap-3">
-        <span>Made of <app-hint name="Made of" [text]="makes" /></span>
+      } @switch (kind()) { @case ('prop') { @if (light() && !isText()) {
+      <div class="flex flex-col gap-1.5">
+        <span class="font-medium">Made of <app-hint name="Made of" [text]="makes" /></span>
         <div class="segments flex" role="group" aria-label="Made of">
+          @for (it of materials; track it.made) {
           <button
-            class="segment"
+            class="segment disabled:pointer-events-none disabled:opacity-50"
             type="button"
-            [attr.aria-pressed]="made() === 'areas'"
-            (click)="made.set('areas')"
+            [disabled]="it.made !== 'labels' && !room()"
+            [attr.aria-pressed]="made() === it.made"
+            (click)="made.set(it.made)"
           >
-            Flat colours
+            {{ it.name }}
           </button>
-          <button
-            class="segment"
-            type="button"
-            [attr.aria-pressed]="made() === 'shades'"
-            (click)="made.set('shades')"
-          >
-            Shades
-          </button>
+          }
         </div>
+        @if (!room()) {
+        <span class="text-muted-foreground text-xs leading-relaxed">
+          No surface of this map is free for a colour, so it can only be text labels.
+        </span>
+        }
       </div>
-      }
+      } @if (!isLabels()) {
       <div class="flex items-center justify-between gap-3">
         <label for="import-colours">{{ isPhoto() ? 'Tints' : 'Colours' }}</label>
         <span class="flex min-w-0 items-center gap-2">
@@ -291,19 +291,24 @@
           />
         </span>
       </div>
+      }
       <div class="flex flex-col gap-2">
         <label class="flex items-center justify-between gap-3">
-          <span>Vertices <app-hint name="Vertices" [text]="finer()" /></span>
+          <span>
+            {{ isLabels() ? 'Labels' : 'Vertices' }}
+            <app-hint [name]="isLabels() ? 'Labels' : 'Vertices'" [text]="finer()" />
+          </span>
           <input
             #fine
             class="input w-24"
             type="number"
             appWheel
-            [min]="isPhoto() ? 100 : 3"
+            [min]="isLabels() ? 1 : isPhoto() ? 100 : 3"
+            [max]="isLabels() ? 10000 : null"
             [step]="isPhoto() ? 1000 : 100"
             aria-describedby="import-vertices"
-            [value]="isPhoto() ? fineness() : vertices()"
-            (change)="change(isPhoto() ? 'fineness' : 'vertices', fine)"
+            [value]="wanted()"
+            (change)="change(amount(), fine)"
           />
         </label>
         <input
@@ -352,7 +357,7 @@
           (change)="isOnly.set(only.checked)"
         />
       </label>
-      } } @if (kind() === 'prop' && !isPhoto() && bots().length) {
+      } } @if (kind() === 'prop' && !isSearched() && bots().length) {
       <label class="flex cursor-pointer items-start justify-between gap-3">
         <span>
           A bot follows it
@@ -370,7 +375,7 @@
           (change)="isFollowed.set(led.checked)"
         />
       </label>
-      } @if (kind() === 'path' || (kind() === 'prop' && !isPhoto() && isFollowed() &&
+      } @if (kind() === 'path' || (kind() === 'prop' && !isSearched() && isFollowed() &&
       bots().length)) {
       <label class="flex items-center justify-between gap-3">
         Speed
@@ -400,7 +405,7 @@
         This bot is too tall for its width to fly in KovaaKs. It walks along the path at one height
         instead, so it does not trace the shape.
       </p>
-      } } @if (kind() === 'path' || (kind() === 'prop' && !isPhoto() && isFollowed() &&
+      } } @if (kind() === 'path' || (kind() === 'prop' && !isSearched() && isFollowed() &&
       bots().length)) {
       <label class="flex items-center justify-between gap-3">
         <span>Turns <app-hint name="Turns" [text]="bends" /></span>
@@ -428,7 +433,7 @@
           (change)="isCutOut.set(cutout.checked)"
         />
       </label>
-      } @if (kind() === 'prop' && !isPhoto()) {
+      } @if (kind() === 'prop' && !isSearched()) {
       <label class="flex cursor-pointer items-start justify-between gap-3">
         <span>
           Leave out hidden faces
@@ -504,7 +509,7 @@
       </label>
       } } @if (drawing()) {
       <ul class="flex flex-col gap-2 rounded-lg border p-3" aria-live="polite">
-        @if (isPhoto() && !photos.photo()) {
+        @if (isSearched() && !photos.look()) {
         <li>The first version takes some seconds.</li>
         } @else if (!result().length) {
         <li>Nothing is left of it. {{ advice() }}</li>
@@ -512,7 +517,16 @@
         <li class="flex gap-2.5">
           <span class="game mt-0.5" [attr.data-game]="games()[0]"></span>
           <span class="min-w-0">
-            @switch (kind()) { @case ('prop') { {{ corners() | number }} vertices @if (whole()) {
+            @switch (kind()) { @case ('prop') { @if (isLabels()) { {{ tally() | number }} text
+            labels
+            <span class="text-muted-foreground block text-xs leading-relaxed">
+              About {{ weight() | number: '1.0-1' }} MB in the file.
+            </span>
+            <span id="import-vertices" class="text-muted-foreground block text-xs leading-relaxed">
+              Many labels slow the game down a lot. In tests, 2,400 brought 440 frames a second down
+              to 375, and 7,000 or more brought them down to 25.
+            </span>
+            } @else { {{ corners() | number }} vertices @if (whole()) {
             <span id="import-vertices" class="text-muted-foreground block text-xs leading-relaxed">
               All details would take {{ whole() | number }}.
             </span>
@@ -524,7 +538,7 @@
             <span id="import-room" class="text-muted-foreground block text-xs leading-relaxed">
               This map has room for {{ room() }} more {{ room() === 1 ? 'colour' : 'colours' }}.
             </span>
-            } @case ('path') { {{ round().turns | number }} turns, once round in {{ round().time |
+            } } @case ('path') { {{ round().turns | number }} turns, once round in {{ round().time |
             number: '1.1-1' }} s
             <span class="text-muted-foreground block text-xs leading-relaxed">
               All bots called {{ bot() }} follow it, at one speed all the way. {{ isKovaaks() ? '' :
@@ -544,13 +558,16 @@
         <li class="flex gap-2.5">
           <span class="game mt-0.5" [attr.data-game]="games()[1]"></span>
           <span class="min-w-0">
-            {{ isPhoto() ? 'A blank panel' : kind() === 'prop' ? 'Blocks without colours' :
-            isKovaaks() ? 'Launch pads or single places' : 'A path if the bot hops' }}
+            {{ isLabels() ? 'Nothing' : isPhoto() ? 'A blank panel' : kind() === 'prop' ? 'Blocks
+            without colours' : isKovaaks() ? 'Launch pads or single places' : 'A path if the bot
+            hops' }}
             <span class="text-muted-foreground block text-xs leading-relaxed">
-              {{ isPhoto() ? 'It has no meshes, and blocks have no colours there, so it cannot show
-              the photo.' : kind() === 'prop' ? 'It has no meshes, and everything is solid there.
-              What would stop shots at bots is left out.' : isKovaaks() ? 'It has no paths. The
-              report says what became of this one.' : 'What launch pads do to a bot is left out.' }}
+              {{ isLabels() ? 'It has no text labels, so the conversion leaves them out and says
+              so.' : isPhoto() ? 'It has no meshes, and blocks have no colours there, so it cannot
+              show the photo.' : kind() === 'prop' ? 'It has no meshes, and everything is solid
+              there. What would stop shots at bots is left out.' : isKovaaks() ? 'It has no paths.
+              The report says what became of this one.' : 'What launch pads do to a bot is left
+              out.' }}
             </span>
           </span>
         </li>

@@ -2,8 +2,8 @@
 
 import type { Light } from '../data';
 import type { Raster } from '../shape';
-import { Dice, choose } from './dice';
 import type { Dotting } from './dots';
+import { Life } from './life';
 import type { Rgb } from './light';
 import type { Version } from './painter';
 import type { Finished, Results, Task } from './work';
@@ -67,15 +67,9 @@ const FEWEST = 6;
 const TINT_TIME = 1500;
 const LONGEST_SLICE = 2500;
 const SLICE_PER_CELL = 1 / 400;
-const SIZE = 6;
-const MIXING = 0.6;
-const PAUSE = 4000;
-const LITTLE = 0.004;
-const PATIENCE = 6;
-const LOOK = 100;
 
 /** Some workers, each of which does one thing at a time. */
-class Crew {
+export class Crew {
   /** Those who have nothing to do. */
   private readonly idle: Ask[];
   /** What waits for one of them. */
@@ -129,11 +123,18 @@ async function plain(crew: Crew, wish: Wish, split: Split): Promise<Made> {
   return { photo, look, split, tints, version };
 }
 
-/** Returns how far a version is off. */
-const costOf = (one: Version): number => one.cost;
+/** Looks for the best version of a picture. */
+export interface Seeker {
+  /** Makes a first version. */
+  start: () => Promise<void>;
+  /** Improves it until somebody stops that or it hardly gets better. */
+  enhance: () => Promise<void>;
+  /** Stops improving it. */
+  stop: () => void;
+}
 
 /** Looks for the best photo of a picture. */
-export class Search {
+export class Search implements Seeker {
   /** The workers. */
   private readonly crew: Crew;
   /** The best photo without the genetic search, once it is there. */
@@ -142,12 +143,8 @@ export class Search {
   private best: Found | null = null;
   /** The tints of the genetic search. */
   private tints: Rgb[] = [];
-  /** The versions that live now. */
-  private readonly living: Version[] = [];
-  /** What picks at random. */
-  private readonly dice = new Dice(5);
-  /** Whether the genetic search goes on. */
-  private isOn = false;
+  /** The genetic search, once somebody wants it. */
+  private life: Life<Version> | null = null;
 
   /** Knows the workers, what somebody wants and who hears about each better photo. */
   constructor(
@@ -170,21 +167,42 @@ export class Search {
 
   /** Lets versions live, mix and die until somebody stops it or it hardly gets better. */
   async enhance(): Promise<void> {
-    const { made, crew } = this;
-    if (!made || this.isOn) return;
-    this.isOn = true;
-    if (!this.tints.length) {
-      const { grain } = made.split;
-      const count = this.wish.tints;
-      this.tints = await crew.ask({ do: 'tints', count, grain, time: TINT_TIME, seed: 7 });
-    }
-    await Promise.all([this.watch(made), ...crew.all.map(() => this.live(made))]);
-    await this.present(made, true);
+    if (!this.made) return;
+    this.life ??= this.begin(this.made);
+    await this.life.go();
   }
 
   /** Ends the genetic search after what the workers do now. */
   stop(): void {
-    this.isOn = false;
+    this.life?.stop();
+  }
+
+  /** Returns a genetic search that begins with a photo. */
+  private begin(made: Made): Life<Version> {
+    const { crew, wish } = this;
+    const { grain } = made.split;
+    const { width, height } = wish.raster;
+    const time = Math.min(LONGEST_SLICE, width * height * SLICE_PER_CELL);
+    const most = forTriangles(wish, made.split);
+    return new Life<Version>({
+      count: crew.all.length,
+      first: async () => {
+        const wanted = { do: 'tints', count: wish.tints, grain, time: TINT_TIME, seed: 7 } as const;
+        this.tints = await crew.ask(wanted);
+        return made.version;
+      },
+      change: (one, other, seed) => {
+        const own = { tints: this.tints, most, one, time, seed };
+        return other
+          ? crew.ask({ do: 'cross', other, ...own })
+          : crew.ask({ do: 'polish', ...own });
+      },
+      show: async (version, isThorough) => {
+        const { split } = made;
+        this.show(await this.finish({ split, tints: this.tints, version }, isThorough), true);
+        return this.best?.look.score ?? Infinity;
+      },
+    });
   }
 
   /** Tells about a photo if it is the best one. */
@@ -192,59 +210,6 @@ export class Search {
     if (this.best && look.score >= this.best.look.score) return;
     this.best = { photo, look, isEvolved };
     this.tell(this.best);
-  }
-
-  /** Makes one new version after the other. */
-  private async live(made: Made): Promise<void> {
-    if (!this.isOn) return;
-    const { living, dice, tints } = this;
-    const isMixing = living.length > 2 && dice.next() < MIXING;
-    const one = living.length ? choose(living, costOf, dice) : made.version;
-    const { width, height } = this.wish.raster;
-    const time = Math.min(LONGEST_SLICE, width * height * SLICE_PER_CELL);
-    const most = forTriangles(this.wish, made.split);
-    const own = { tints, most, one, time, seed: dice.below(1e9) };
-    const child = await this.crew.ask<Extract<Task, { do: 'cross' | 'polish' }>>(
-      isMixing
-        ? { do: 'cross', other: dice.pick(living.filter((it) => it !== one)), ...own }
-        : { do: 'polish', ...own },
-    );
-    this.welcome(child);
-    await this.live(made);
-  }
-
-  /** Lets a new version live, and the worst one die if there are too many. */
-  private welcome(child: Version): void {
-    const { living, crew } = this;
-    living.push(child);
-    if (living.length <= Math.max(SIZE, crew.all.length)) return;
-    const worst = living.reduce((a, b) => (b.cost > a.cost ? b : a));
-    living.splice(living.indexOf(worst), 1);
-  }
-
-  /** Shows the best version now and then, and ends the search if it has hardly become better for a while. */
-  private async watch(made: Made, idle = 0): Promise<void> {
-    const before = this.best?.look.score ?? Infinity;
-    await this.wait(PAUSE);
-    if (!this.isOn) return;
-    await this.present(made, false);
-    const isBetter = (this.best?.look.score ?? 0) < before * (1 - LITTLE);
-    if (!isBetter && idle + 1 >= PATIENCE) this.stop();
-    else await this.watch(made, isBetter ? 0 : idle + 1);
-  }
-
-  /** Waits for so many milliseconds, or until the search is stopped. */
-  private async wait(time: number): Promise<void> {
-    if (time <= 0 || !this.isOn) return;
-    await new Promise((resolve) => setTimeout(resolve, LOOK));
-    await this.wait(time - LOOK);
-  }
-
-  /** Shows the best version. */
-  private async present({ split }: Made, isThorough: boolean): Promise<void> {
-    if (!this.living.length) return;
-    const version = this.living.reduce((a, b) => (b.cost < a.cost ? b : a));
-    this.show(await this.finish({ split, tints: this.tints, version }, isThorough), true);
   }
 
   /** Puts dots on a version, and returns the best photo. */

@@ -433,6 +433,17 @@ export const flattened = (grid: Grid): Grid => ({
   colours: grid.colours.slice(0, 1),
 });
 
+/** Returns a picture that is transparent where nothing is in the grid of a coarser or finer one. */
+export function without({ width, height, pixels }: Raster, grid: Grid): Raster {
+  const left = new Uint8ClampedArray(pixels);
+  for (let cell = 0; cell < width * height; cell++) {
+    const x = Math.floor(((cell % width) * grid.width) / width);
+    const y = Math.floor((Math.floor(cell / width) * grid.height) / height);
+    if (!grid.cells[y * grid.width + x]) left[cell * 4 + 3] = 0;
+  }
+  return { width, height, pixels: left };
+}
+
 /** Returns twice the surface of a ring, which is negative if it is a hole. */
 export function surface(ring: Spot[]): number {
   return ring.reduce((sum, [x, y], i) => {

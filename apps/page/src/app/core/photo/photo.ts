@@ -135,25 +135,28 @@ const apart = (one: Float32Array, other: Float32Array): number =>
   Math.sqrt(one.reduce((sum, value, i) => sum + (value - other[i]) ** 2, 0) / one.length);
 
 /** Shows a photo, and tells how far it is off. */
-export function lookAt(photo: Photo, picture: Picture, shades: Shades): Look {
-  const { width, height } = photo;
-  const shown = draw(photo, shades, ZOOM);
-  const pixels = new Uint8ClampedArray(width * height * ZOOM * ZOOM * 4);
+export const lookAt = (photo: Photo, picture: Picture, shades: Shades): Look =>
+  judged(draw(photo, shades, ZOOM), picture, ZOOM);
+
+/** Shows amounts of light with so many pixels for each cell of a picture, and tells how far they are off. */
+export function judged(shown: Float32Array, picture: Picture, zoom: number): Look {
+  const { width, height } = picture;
+  const pixels = new Uint8ClampedArray(width * height * zoom * zoom * 4);
   const small = new Float32Array(width * height * 3);
   const wanted = picture.light.map(lookOf);
   let sum = 0;
   for (let i = 0; i < shown.length / 3; i++) {
-    const [x, y] = [i % (width * ZOOM), Math.floor(i / (width * ZOOM))];
-    const cell = Math.floor(y / ZOOM) * width + Math.floor(x / ZOOM);
+    const [x, y] = [i % (width * zoom), Math.floor(i / (width * zoom))];
+    const cell = Math.floor(y / zoom) * width + Math.floor(x / zoom);
     for (let c = 0; c < 3; c++) {
       const look = lookOf(shown[i * 3 + c]);
       pixels[i * 4 + c] = look;
-      small[cell * 3 + c] += shown[i * 3 + c] / ZOOM ** 2;
+      small[cell * 3 + c] += shown[i * 3 + c] / zoom ** 2;
       sum += (look - wanted[cell * 3 + c]) ** 2;
     }
     pixels[i * 4 + 3] = 255;
   }
   const far = apart(fromAfar(small, width), fromAfar(picture.light, width));
   const near = Math.sqrt(sum / shown.length);
-  return { width: width * ZOOM, height: height * ZOOM, pixels, score: far + NEAR * near };
+  return { width: width * zoom, height: height * zoom, pixels, score: far + NEAR * near };
 }

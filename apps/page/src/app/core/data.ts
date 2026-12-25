@@ -414,10 +414,6 @@ export type Change =
 export interface Writing {
   /** The labels. */
   labels: Label[];
-  /** The size of their letters in centimetres. */
-  size: number;
-  /** How many times as high as usual these are. */
-  tall: number;
   /** Their roll, pitch and yaw in degrees. */
   turn: Vec3;
 }
@@ -428,6 +424,10 @@ export interface Label {
   colour: string;
   /** Its text. */
   text: string;
+  /** The size of its letters in centimetres. */
+  size: number;
+  /** How many times as high as usual these are. */
+  tall: number;
   /** Its middle. */
   middle: Vec3;
 }

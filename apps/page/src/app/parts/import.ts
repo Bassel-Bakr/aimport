@@ -30,6 +30,7 @@ import {
   middleOf,
   photoCoats,
   placeAt,
+  plain,
   roundTrip,
   sideOf,
   strip,
@@ -44,9 +45,11 @@ import {
   isSoft,
   sortColours,
   spread,
+  without,
 } from '../core/shape';
-import { FIRST, type Make, type ShapeKind, type Source, noteOf } from '../core/source';
+import { FIRST, type Make, type ShapeKind, type Source, isPhoto, noteOf } from '../core/source';
 import { FINEST, Tracing, closest, outline, thinner, toleranceOf, tour } from '../core/tracing';
+import { boxOfLabels, placed } from '../core/labels';
 import { type Vec3, each, length, minus } from '../core/vectors';
 import { Builder } from '../state/builder';
 import { Panes } from '../state/panes';
@@ -99,15 +102,25 @@ const GAP =
   'How far each spawn point is from its neighbours. With less distance there are more of them, and the shape is easier to recognise. Parts that are much thinner than the distance can stay empty.';
 
 const MADE =
-  'Shades are for photos and everything else with soft colours. The light of KovaaKs makes them from a few tints. A theme of the game replaces the colours of both.';
+  'Shades are for photos and everything else with soft colours. The light of KovaaKs makes them from a few tints. A theme of the game replaces the colours of both. Text labels keep their colours and need no free surface, but many of them slow the game down a lot.';
+const LABELS =
+  'The largest number of text labels. Large ones fill even areas, and small ones show details. More of them look better, but slow the game down.';
 const FINENESS =
   'The largest number of vertices of the photo. Parts with many details get most of them. The slider has the usual numbers, but any number works. More of them make the file larger, which then takes longer to load.';
-const RANGES: Record<Make, [number, number]> = { areas: [30, 30_000], shades: [2000, 200_000] };
+const RANGES = {
+  vertices: [30, 30_000],
+  fineness: [2000, 200_000],
+  labels: [100, 10_000],
+} as const;
 const MOST_TINTS = 7;
 const CELLS_EACH = 13;
 const FEWEST_CELLS = 60_000;
 const MOST_CELLS = 2_500_000;
 const BYTES_EACH = 80;
+const BYTES_OF_LABEL = 480;
+const MANY_LABELS = 600;
+const FEW_SIGNS = 160_000;
+const MANY_SIGNS = 650_000;
 const VERTICES =
   'The largest number of vertices of the shape. The page leaves out what matters least until it fits. More of them show finer details, but make the file larger, and a large file makes each restart of a run hitch.';
 const TURNS =
@@ -154,7 +167,9 @@ export class Import {
   /** What a prop is made of. */
   protected readonly makes = MADE;
   /** What the number of vertices is. */
-  protected readonly finer = computed(() => (this.isPhoto() ? FINENESS : VERTICES));
+  protected readonly finer = computed(
+    () => ({ vertices: VERTICES, fineness: FINENESS, labels: LABELS })[this.amount()],
+  );
   /** What the number of turns is. */
   protected readonly bends = TURNS;
   /** The scenario of the copy. */
@@ -182,6 +197,12 @@ export class Import {
     { kind: 'prop', name: 'Prop', icon: 'icon-[lucide--box]' },
     { kind: 'path', name: 'Path', icon: 'icon-[lucide--route]' },
     { kind: 'spawns', name: 'Spawn points', icon: 'icon-[lucide--map-pin]' },
+  ];
+  /** What a prop can be made of. */
+  protected readonly materials: { made: Make; name: string }[] = [
+    { made: 'areas', name: 'Flat colours' },
+    { made: 'shades', name: 'Shades' },
+    { made: 'labels', name: 'Text labels' },
   ];
   /** Whether the shape is text. */
   protected readonly isText = signal(this.last?.isText ?? false);
@@ -237,6 +258,7 @@ export class Import {
   /** What a prop is made of. */
   protected readonly made = linkedSignal((): Make => {
     if (!this.isNew() && this.last) return this.last.made;
+    if (this.room() === 0) return 'labels';
     const raster = this.drawn()?.raster;
     return raster && isSoft(raster) ? 'shades' : 'areas';
   });
@@ -249,14 +271,30 @@ export class Import {
       !!this.light() &&
       !!this.room(),
   );
+  /** Whether the shape is made of text labels. */
+  protected readonly isLabels = computed(
+    () =>
+      this.kind() === 'prop' && !this.isText() && this.made() === 'labels' && this.room() !== null,
+  );
+  /** Whether workers look for the best version of the shape. */
+  protected readonly isSearched = computed(() => this.isPhoto() || this.isLabels());
+  /** What says how detailed the shape is. */
+  protected readonly amount = computed(() => {
+    if (this.isLabels()) return 'labels';
+    return this.isPhoto() ? 'fineness' : 'vertices';
+  });
+  /** How detailed somebody wants it. */
+  protected readonly wanted = computed(() => this[this.amount()]());
   /** The picture of a photo as an address that needs little space, the one from before if it is the same photo. */
   private readonly compact = computed(() => {
-    if (!this.isNew() && this.last?.made === 'shades') return this.last.picture;
+    if (!this.isNew() && this.last && isPhoto(this.last)) return this.last.picture;
     const raster = this.drawn()?.raster;
     return raster ? smallOf(raster) : '';
   });
   /** The largest number of vertices of a photo. */
   protected readonly fineness = signal(this.last?.fineness ?? FIRST.fineness);
+  /** The largest number of text labels. */
+  protected readonly labels = signal(this.last?.labels ?? FIRST.labels);
   /** Whether the background is no part of the shape. A wall has no holes, so there it is one. */
   protected readonly isCutOut = signal(this.last?.isCutOut ?? !this.wall);
   /** The largest number of vertices of the mesh. */
@@ -268,7 +306,9 @@ export class Import {
   /** How thick the shape is. */
   protected readonly thickness = signal(this.last?.thickness ?? 10);
   /** How thick it really is. */
-  private readonly depth = computed(() => (this.isFlat() || this.isPhoto() ? 0 : this.thickness()));
+  private readonly depth = computed(() =>
+    this.isFlat() || this.isSearched() ? 0 : this.thickness(),
+  );
   /** Whether the player always stays at the same place. */
   protected readonly isFixed = computed(() => this.scene()?.is_fixed ?? false);
   /** The bots that can get a path. */
@@ -289,7 +329,7 @@ export class Import {
   protected readonly isFollowed = signal(this.last?.isFollowed ?? false);
   /** Whether it does that now. */
   private readonly follows = computed(
-    () => this.kind() === 'prop' && !this.isPhoto() && this.isFollowed() && !!this.bot(),
+    () => this.kind() === 'prop' && !this.isSearched() && this.isFollowed() && !!this.bot(),
   );
   /** The speed of the bot. */
   protected readonly speed = signal(this.last?.speed ?? 800);
@@ -315,7 +355,7 @@ export class Import {
   /** The cells, sorted into colours. */
   protected readonly grid = computed(() => {
     const raster = this.drawing()?.raster;
-    const most = this.kind() === 'prop' ? this.most() : 1;
+    const most = this.kind() === 'prop' && !this.isLabels() ? this.most() : 1;
     return raster ? sortColours(raster, most, this.isCutOut()) : null;
   });
   /** The borders of all colours. */
@@ -408,7 +448,7 @@ export class Import {
   /** The mesh, as it is before somebody moves it. */
   private readonly coats = computed(() => {
     const frame = this.frame();
-    if (!frame || this.kind() === 'spawns') return [];
+    if (!frame || this.kind() === 'spawns' || this.isLabels()) return [];
     if (this.isPhoto()) {
       const [photo, raster] = [this.photos.photo(), this.drawing()?.raster];
       return photo && raster ? photoCoats(photo, frame, raster.width / photo.width) : [];
@@ -417,18 +457,35 @@ export class Import {
     const isThere = this.isDrawn() && this.line().length > 2;
     return isThere ? [strip(this.line(), frame, this.ink().slice(1), LINE_WIDTH)] : [];
   });
+  /** The text labels, and how many cells of the picture are as long as one of theirs. */
+  private readonly signs = computed(() => {
+    const [mosaic, raster] = [this.photos.mosaic(), this.drawing()?.raster];
+    if (!this.isLabels() || !mosaic || !raster) return null;
+    return { all: mosaic.labels, by: raster.width / mosaic.width };
+  });
+  /** Count of the text labels. */
+  protected readonly tally = computed(() => this.signs()?.all.length ?? 0);
+  /** The box around the shape, as it is before somebody moves it. */
+  private readonly around = computed(() => {
+    const [signs, frame] = [this.signs(), this.frame()];
+    return signs && frame ? boxOfLabels(signs.all, frame, signs.by) : boxAround(this.coats());
+  });
   /** Count of the vertices of the mesh. */
   protected readonly corners = computed(() =>
     this.coats().reduce((sum, coat) => sum + coat.corners.length, 0),
   );
-  /** The size of the mesh in the file, in megabytes. */
-  protected readonly weight = computed(() => (this.corners() * BYTES_EACH) / 1e6);
+  /** The size of the shape in the file, in megabytes. */
+  protected readonly weight = computed(() => {
+    const texts = this.signs()?.all.reduce((sum, { text }) => sum + text.length, 0) ?? 0;
+    const bytes = this.corners() * BYTES_EACH + this.tally() * BYTES_OF_LABEL + texts;
+    return bytes / 1e6;
+  });
   /** What happens with the photo. */
   protected readonly status = computed(() => {
     const gain = this.photos.gain();
     const closer = `${gain} % closer to the picture than at first.`;
     const all: Record<Step, string> = {
-      first: this.photos.photo()
+      first: this.photos.look()
         ? 'Trying other ways to make it. You can already add this one.'
         : 'Making the first version …',
       enhance: gain ? `Getting better: ${closer}` : 'Looking for a better version …',
@@ -437,16 +494,15 @@ export class Import {
     };
     return all[this.photos.step()];
   });
-  /** Where the slider for the number of vertices is, in percent. */
+  /** Where the slider for the level of detail is, in percent. */
   protected readonly level = computed(() => {
-    const [low, high] = RANGES[this.isPhoto() ? 'shades' : 'areas'];
-    const count = this.isPhoto() ? this.fineness() : this.vertices();
-    const share = Math.log(count / low) / Math.log(high / low);
+    const [low, high] = RANGES[this.amount()];
+    const share = Math.log(this.wanted() / low) / Math.log(high / low);
     return Math.min(100, Math.max(0, share * 100));
   });
   /** Count of the vertices that all details would take, if that is more than somebody wants. */
   protected readonly whole = computed(() => {
-    if (this.isPhoto()) return 0;
+    if (this.isSearched()) return 0;
     const count = this.tracing()?.count(FINEST) ?? 0;
     return count > this.vertices() ? count : 0;
   });
@@ -493,11 +549,22 @@ export class Import {
     const [middle, size, turn] = inPlaceOf(old.item, old.box, box);
     return [{ do: 'shape', coats, place: [rounded(middle), rounded(size), turn] }];
   });
-  /** The mesh from before, and the box that the shape would have if nobody had moved it. */
+  /** The change that adds the text labels, if there are any. */
+  private readonly writing = computed((): Change[] => {
+    const [signs, frame] = [this.signs(), this.frame()];
+    if (!signs?.all.length || !frame) return [];
+    return [
+      {
+        do: 'labels',
+        writing: placed(signs.all, frame, signs.by, (place) => this.carry(place)),
+      },
+    ];
+  });
+  /** The shape from before, and the box that it would have if nobody had moved it. */
   private readonly old = computed((): { item: Item; box: Box } | null => {
     const { body, source } = this.root ?? {};
     if (!body || !source?.box) return null;
-    if (!this.isBrought) return { item: body, box: source.box };
+    if (!this.isBrought) return plain(body, source.box);
     const box = boxAround(this.coats());
     return box && { item: upright(body, source.box, box, !!this.aim?.isTop), box };
   });
@@ -505,6 +572,7 @@ export class Import {
   protected readonly result = computed((): Change[] => {
     const frame = this.frame();
     if (!frame) return [];
+    if (this.isLabels()) return this.writing();
     if (this.kind() === 'prop') {
       const mesh = this.mesh();
       return mesh.length && this.follows() ? [...mesh, ...this.path()] : mesh;
@@ -538,9 +606,13 @@ export class Import {
     effect(() => this.paintPhoto());
   }
 
-  /** Has the triangles of a photo found, if the shape is one. */
+  /** Has the triangles or the text labels of a photo found, if the shape is one. */
   private look(): void {
     const [drawing, light] = [this.drawing(), this.light()];
+    if (this.isLabels() && drawing) {
+      this.lookForLabels(drawing);
+      return;
+    }
     if (!this.isPhoto() || !drawing || !light) {
       untracked(() => this.photos.stop());
       return;
@@ -554,6 +626,18 @@ export class Import {
         tints,
         vertices,
       })),
+    );
+  }
+
+  /** Has the text labels of a picture found. */
+  private lookForLabels(drawing: Drawing): void {
+    const [labels, isCutOut, grid] = [this.labels(), this.isCutOut(), this.grid()];
+    const cells = labels > MANY_LABELS ? MANY_SIGNS : FEW_SIGNS;
+    untracked(() =>
+      this.photos.open(`labels ${labels} ${isCutOut} ${this.compact()}`, () => {
+        const raster = drawing.at(cells);
+        return { raster: grid ? without(raster, grid) : raster, labels };
+      }),
     );
   }
 
@@ -616,10 +700,15 @@ export class Import {
     return Math.max(1, Math.round(this.width() / ROW / GAP_STEP)) * GAP_STEP;
   }
 
-  /** Returns where a place of the shape is, if somebody has moved the old one. */
-  private moved(place: Vec3): Vec3 {
+  /** Returns exactly where a place of the shape is, if somebody has moved the old one. */
+  private carry(place: Vec3): Vec3 {
     const old = this.old();
-    return rounded(old ? carried(old.item, old.box, place) : place);
+    return old ? carried(old.item, old.box, place) : place;
+  }
+
+  /** Returns where a place of the shape is, without more digits than it needs. */
+  private moved(place: Vec3): Vec3 {
+    return rounded(this.carry(place));
   }
 
   /** Draws the triangles of all colours, those of the layer at the back first. */
@@ -682,7 +771,16 @@ export class Import {
 
   /** Changes a length, or shows the old one again if the new one makes no sense. */
   protected change(
-    what: 'width' | 'thickness' | 'speed' | 'gap' | 'most' | 'vertices' | 'fineness' | 'turns',
+    what:
+      | 'width'
+      | 'thickness'
+      | 'speed'
+      | 'gap'
+      | 'most'
+      | 'vertices'
+      | 'fineness'
+      | 'labels'
+      | 'turns',
     input: HTMLInputElement,
   ): void {
     const [low, high] = [Number(input.min), Number(input.max || Infinity)];
@@ -691,11 +789,10 @@ export class Import {
     input.value = String(this[what]());
   }
 
-  /** Sets the number of vertices with the slider. */
+  /** Sets the level of detail with the slider. */
   protected slide(share: number): void {
-    const [low, high] = RANGES[this.isPhoto() ? 'shades' : 'areas'];
-    const count = Number((low * (high / low) ** (share / 100)).toPrecision(2));
-    (this.isPhoto() ? this.fineness : this.vertices).set(count);
+    const [low, high] = RANGES[this.amount()];
+    this[this.amount()].set(Number((low * (high / low) ** (share / 100)).toPrecision(2)));
   }
 
   /** Returns all settings. */
@@ -714,6 +811,7 @@ export class Import {
       vertices: this.vertices(),
       made: this.made(),
       fineness: this.fineness(),
+      labels: this.labels(),
       turns: this.turns(),
       detail: null,
       isFlat: this.isFlat(),
@@ -730,7 +828,7 @@ export class Import {
       isOnly: this.isOnly(),
       aim: this.aim ?? { place: [0, 0, 0], yaw: 0, isTop: false },
       wall: this.wall,
-      box: boxAround(this.coats()),
+      box: this.around(),
     };
   }
 
@@ -738,7 +836,9 @@ export class Import {
   protected add(): void {
     const source = this.settings();
     const note = noteOf(source, () => this.simple());
-    const made = this.result().map((it) => (it.do === 'shape' ? { ...it, note } : it));
+    const made = this.result().map((it) =>
+      it.do === 'shape' || it.do === 'labels' ? { ...it, note } : it,
+    );
     const hidden: Change[] = this.block ? [{ do: 'hide', item: this.block.id }] : [];
     this.builder.put([...(this.root?.gone ?? []), ...hidden, ...made], source);
     this.close();
@@ -746,13 +846,13 @@ export class Import {
 
   /** Returns what the shape can be drawn from again. */
   private picture(): string {
-    if (this.isPhoto()) return this.compact();
+    if (this.isSearched()) return this.compact();
     return this.isText() ? '' : (this.drawing()?.picture ?? '');
   }
 
   /** Returns a picture that needs little space in a file. */
   private simple(): string {
-    if (this.isPhoto()) return this.compact();
+    if (this.isSearched()) return this.compact();
     const grid = this.grid();
     return grid ? pictureOf(grid) : '';
   }

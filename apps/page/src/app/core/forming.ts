@@ -135,7 +135,8 @@ const share = (now: number, before: number): number => (before > FLAT ? now / be
 export function plain(item: Item, box: Box): { item: Item; box: Box } {
   const { middle, size, axes: own } = box;
   if (!own) return { item, box };
-  const by = [1, 1, 2].map((axis) => share(item.size[axis], size[axis]));
+  const deep = size[0] > FLAT ? 0 : 1;
+  const by = [deep, 1, 2].map((axis) => share(item.size[axis], size[axis]));
   const from: Vec3 = [0, 0, 0];
   const ways = WAYS.map((way) =>
     own.reduce((sum, axis, i) => plus(sum, item.axes[i], dot(axis, way) * by[i]), from),

@@ -255,6 +255,33 @@ everything else with soft colours. The page finds the triangles in the backgroun
 - For everything that moves and for Aimbeast, a photo is one thin box as large as its rectangle (C-053). Aimbeast gives blocks no colours, so
   it is only a blank panel there. The dialog says so.
 
+**Text labels.** KovaaKs only. The third choice of "Made of", and the only one if a map has no free surface. A theme replaces the
+surfaces of a map, but not its labels **[confirmed in the game]**, so such a picture keeps its colours.
+- **Labels.** Any number up to 10,000, 1,000 at first, with a slider from 100. Many of them slow the game down a lot, and the dialog says
+  so: 2,366 labels ran with about 375 frames in each second where 440 were usual, and tests with 7,000 to 14,000 went down to
+  25 **[confirmed in the game, on one computer]**.
+- **Signs.** A cell is the sign `|` of a `TextLabel`. The sign only fills 40 percent of its width and 69 percent of its line, so a
+  label has every third column and every second row of a block, and six labels fill all of them. `FontSize` is 13 times the
+  length of a cell, and the label is stretched up until two rows are as high as one line. A label has at most 20 × 20 signs, because the game cuts
+  a text after about 480 characters with the spaces **[confirmed in the game]**.
+- **Sizes.** The smallest cells are those of the picture, with about 650,000 of them, or 160,000 for few labels. Those of each next size are
+  about twice as long, so that the signs of all sizes end exactly at the edges of the picture. So one large label fills an even area, and small ones are left for details.
+- **Which labels.** Each new label is the one that brings the picture closest: the size, the place, the colour, and only the signs that
+  help. It covers what is behind it. With 3,000 labels,
+  three test pictures came about as close as with 7,600 to 13,700 labels of one size.
+- **"Enhance"** works as for photos. A new version takes one side of a line from one parent and the other side from another one. Then the labels that matter least
+  go away, the others get the mean colour of what is still seen of them, and new ones are placed.
+- **Depth.** A label is 0.1 cm before those that it covers, or less if all of them would be deeper than 10 cm. Overlapping signs of
+  two colours at one depth flicker.
+- `TextColor` has the linear value of the colour, not the one of sRGB **[confirmed in the game]**.
+- All labels of a picture have the same number as `group`, which is how the editor of the game saves a group. AimPort shows labels
+  that follow each other with the same number as one item. It moves, turns, grows, is duplicated and goes away as a whole,
+  and a duplicate gets a number of its own.
+- The editor of the game moves such a group, but cannot resize it: each label grows about its own middle and stays where it was
+  **[confirmed in the game]**. AimPort places all of them anew.
+- In a map with a scale, the labels grow with everything else (inferred).
+- Aimbeast has no labels, so the conversion leaves them out and says so.
+
 **Prop in Aimbeast.** It has no meshes and no colours for blocks. The conversion builds a flat shape from thin blocks
 (C-053), and one with a thickness from a box around each of its parts (C-060) or, with at most 32 corners, as one body around
 all of them, which is much coarser. An Aimbeast original
@@ -311,7 +338,7 @@ A block that stops nothing goes away.
 - KovaaKs reads no pictures of its own, so a photo becomes triangles. Colours that change everywhere, such as a rainbow, show dots close by.
 - A browser has room to remember about 100,000 vertices of a copy that is not saved. The page says so if there are more.
 - The theme of a player replaces the materials of every map, and so the colours of a shape **[confirmed in the game]**. Nothing
-  in a scenario can turn it off.
+  in a scenario can turn it off. Text labels keep their colours.
 - Maps in the old format of Reflex have no meshes, so there it can only be spawn points.
 - The pictures show the mesh in its colours, but also from behind, where the game shows nothing if it only has a front.
 - An SVG with scripts or with pictures from elsewhere is drawn without them. Its lines only count as lines if nothing in it is

@@ -16,12 +16,12 @@ fn writing() -> Writing {
     let label = |y: f64, colour: &str| Text {
         colour: colour.to_owned(),
         text: "|".to_owned(),
+        size: 260.0,
+        tall: 0.5,
         middle: [500.0, y, 100.0],
     };
     Writing {
         labels: vec![label(-50.0, "ff0000"), label(50.0, "0000ff")],
-        size: 260.0,
-        tall: 0.5,
         turn: [0.0, 0.0, 180.0],
     }
 }
@@ -111,6 +111,26 @@ fn copies_are_apart() {
     assert_eq!(pieces.text().matches(LABEL).count(), 4);
 }
 
+/// A picture can have large and small labels, which keep their sizes beside each other.
+#[test]
+fn labels_have_sizes() {
+    let map = empty();
+    let mut pieces = Pieces::read(&map, 1.0);
+    let mut writing = writing();
+    writing.labels[1].size = 130.0;
+    pieces.write(&writing, None).expect("there is room");
+    let size = only(&pieces).size;
+    let wanted = [
+        [500.0, 0.0, 100.0],
+        size.map(|it| it * 2.0),
+        [0.0, 0.0, 0.0],
+    ];
+    assert_eq!(pieces.place("0", wanted), Ok(()));
+    let labels = labels(&pieces.all[0].text).expect("they are labels");
+    let sizes = labels.iter().map(|it| it.size().round());
+    assert_eq!(sizes.collect::<Vec<_>>(), [520.0, 260.0]);
+}
+
 /// Labels without a group stay as they were.
 #[test]
 fn other_labels_stay_alone() {
@@ -143,15 +163,12 @@ fn unusable_labels_are_refused() {
     assert_eq!(refused, Err(NO_LABELS.to_owned()));
     let map = empty();
     let mut pieces = Pieces::read(&map, 1.0);
+    let [mut flat, mut odd] = [writing(), writing()];
+    flat.labels[1].size = 0.0;
+    odd.labels[0].tall = f64::NAN;
     let wrong = [
-        Writing {
-            size: 0.0,
-            ..writing()
-        },
-        Writing {
-            tall: f64::NAN,
-            ..writing()
-        },
+        flat,
+        odd,
         Writing {
             labels: Vec::new(),
             ..writing()

@@ -259,10 +259,6 @@ pub struct Coat {
 pub struct Writing {
     /// The labels.
     pub labels: Vec<Label>,
-    /// The size of their letters in centimetres.
-    pub size: f64,
-    /// How many times as high as usual these are.
-    pub tall: f64,
     /// Their roll, pitch and yaw in degrees.
     pub turn: [f64; 3],
 }
@@ -275,6 +271,10 @@ pub struct Label {
     pub colour: String,
     /// Its text.
     pub text: String,
+    /// The size of its letters in centimetres.
+    pub size: f64,
+    /// How many times as high as usual these are.
+    pub tall: f64,
     /// Its middle.
     pub middle: [f64; 3],
 }

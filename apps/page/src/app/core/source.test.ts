@@ -16,6 +16,7 @@ const SOURCE: Source = {
   vertices: 5000,
   made: 'shades',
   fineness: 80_000,
+  labels: 400,
   turns: 70,
   detail: null,
   isFlat: true,

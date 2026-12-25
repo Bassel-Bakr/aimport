@@ -5,8 +5,8 @@ import type { Aim, Box } from './forming';
 /** What a shape becomes. */
 export type ShapeKind = 'prop' | 'path' | 'spawns';
 
-/** What a prop is made of: areas that have one colour each, or triangles with shades. */
-export type Make = 'areas' | 'shades';
+/** What a prop is made of: areas that have one colour each, triangles with shades, or text labels. */
+export type Make = 'areas' | 'shades' | 'labels';
 
 /** The settings of a shape. */
 export interface Source {
@@ -36,6 +36,8 @@ export interface Source {
   made: Make;
   /** The largest number of vertices if it is made of shades. */
   fineness: number;
+  /** The largest number of text labels if it is made of them. */
+  labels: number;
   /** The largest number of turns of its path. */
   turns: number;
   /** How closely it follows the picture in percent, if it is from before there were such numbers. */
@@ -88,6 +90,7 @@ export const FIRST: Omit<Source, 'aim'> = {
   vertices: 3000,
   made: 'areas',
   fineness: 50_000,
+  labels: 1000,
   turns: 50,
   detail: null,
   isFlat: false,
@@ -158,7 +161,7 @@ export function sourceOf(note: string): Source | null {
   return {
     ...(Object.fromEntries(known) as typeof FIRST),
     kind: (['prop', 'path', 'spawns'] as const).find((kind) => kind === read.kind) ?? FIRST.kind,
-    made: read.made === 'shades' ? 'shades' : 'areas',
+    made: (['shades', 'labels'] as const).find((made) => made === read.made) ?? FIRST.made,
     colour: isColour(read.colour) ? String(read.colour) : FIRST.colour,
     ink: isColour(read.ink) ? String(read.ink) : FIRST.ink,
     paints: coloursOf(read.paints),
@@ -169,9 +172,9 @@ export function sourceOf(note: string): Source | null {
   };
 }
 
-/** Tells whether a shape is a photo. */
+/** Tells whether a shape is a photo, made of shades or of text labels. */
 export const isPhoto = ({ kind, isText, made }: Source): boolean =>
-  kind === 'prop' && !isText && made === 'shades';
+  kind === 'prop' && !isText && made !== 'areas';
 
 /** Returns what somebody calls a shape. */
 export const titleOf = ({ isText, text, name }: Source): string =>
