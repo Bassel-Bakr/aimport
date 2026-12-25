@@ -27,6 +27,18 @@ const SOME_PAUSES: &str = "it only stops at some changes of its direction in Aim
 const RANDOM_DIRECTION: &str =
     "Aimbeast chooses the next direction at random, but here the directions alternate";
 
+/// Reason for a bot with a movement profile that has no weight.
+const KEEPS_PROFILE: &str = "it keeps its movement profile more often in Aimbeast, where the random choice ends at \
+                             the first one with the weight 0";
+
+/// Returns how many movement profiles a bot can change to at random, and what differs. The choice ends at
+/// the first one with the weight 0, and then the bot keeps its profile.
+pub(crate) fn reachable(bot: &Profile, count: usize) -> (usize, Option<&'static str>) {
+    let mut slots = PROFILES.iter().take(count);
+    let end = slots.position(|[_, weight, ..]| bot.number(weight) <= 0.0);
+    (end.unwrap_or(count).max(1), end.map(|_| KEEPS_PROFILE))
+}
+
 /// Tells whether a bot always turns around when it changes to a movement profile. One that takes
 /// any direction by a chance does it in both games.
 pub(crate) fn turns_around(pattern: &Sourced<Pattern>) -> bool {

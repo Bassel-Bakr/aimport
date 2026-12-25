@@ -14,7 +14,7 @@ use crate::jump::jetpack::read_key;
 use crate::jump::tries::Tries;
 use crate::jump::{boosts, jetpack};
 use crate::movement::read::{
-    TURNS, chosen, factors, finish, finishes, first_profile_caveat, turns_around,
+    TURNS, chosen, factors, finish, finishes, first_profile_caveat, reachable, turns_around,
 };
 use crate::movement::recordings::RECORDED;
 use crate::movement::{coupled, freezes, recordings, restarts, speeds, stops, waiting};
@@ -155,6 +155,13 @@ fn profiles(
         pattern(&name, 1.0, is_recorded, bot, hitbox, movement, files).0
     });
     let is_fresh = beginning.is_some();
+    let is_random = bot.flag("SwapMovementProfiles?") && !bot.flag("CycleMovementProfiles?");
+    let (count, caveat) = if is_random && !is_fresh {
+        reachable(bot, count)
+    } else {
+        (count, None)
+    };
+    caveats.extend(caveat);
     let swaps = count > 1 && bot.flag("SwapMovementProfiles?") && !is_fresh;
     let in_order = swaps && bot.flag("CycleMovementProfiles?");
     let turns = swaps && !finishes(bot);
@@ -170,21 +177,19 @@ fn profiles(
             } else {
                 1.0
             };
-            if weight > 0.0 {
-                let name = bot.text(profile);
-                let (mut found, own_tries) =
-                    pattern(&name, weight, is_recorded, bot, hitbox, movement, files);
-                let has_time = swaps && bot.flag(has_time);
-                found.value.time = has_time.then(|| bot.range(min, max));
-                found.value.turns = turns;
-                if let Some(beginning) = &beginning {
-                    found.value.detour = beginning.detour;
-                    found.sources.extend_from_slice(&beginning.sources);
-                }
-                found.value.walls = walls;
-                patterns.push(found);
-                tries.push(own_tries);
+            let name = bot.text(profile);
+            let (mut found, own_tries) =
+                pattern(&name, weight, is_recorded, bot, hitbox, movement, files);
+            let has_time = swaps && bot.flag(has_time);
+            found.value.time = has_time.then(|| bot.range(min, max));
+            found.value.turns = turns;
+            if let Some(beginning) = &beginning {
+                found.value.detour = beginning.detour;
+                found.sources.extend_from_slice(&beginning.sources);
             }
+            found.value.walls = walls;
+            patterns.push(found);
+            tries.push(own_tries);
         }
         caveats.extend(walls.map(|_| WALLS));
         if swaps {

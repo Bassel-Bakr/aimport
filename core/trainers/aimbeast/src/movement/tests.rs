@@ -5,8 +5,8 @@ use crate::file::parts::{NamedValue, number, text};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::{BOT, MOVEMENT};
 use crate::recorded::{
-    NAME, Records, SPEED, STEP, both, changes, moving, read_bot, read_pattern, read_weapon,
-    scenario, written,
+    NAME, Records, SPEED, STEP, both, changes, check_report, moving, read_bot, read_pattern,
+    read_weapon, scenario, written,
 };
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{First, Half, Pattern, Slowdown, Swing};
@@ -96,20 +96,10 @@ fn is_slowed(row: &Row) -> bool {
     row.text("what happened before").contains("slow")
 }
 
-/// The same movement profile follows. A weight of 0 means that it never does.
+/// The same movement profile follows. A weight of 0 ends the random choice, which is reported.
 #[test]
 fn movement_profiles_follow_each_other() {
-    let known = [Known {
-        reason: "no profile follows one with the weight 0 in the list. No known file has that",
-        has: |row| {
-            let weights = row.numbers("weights of the profiles");
-            let dice = row.numbers("dice");
-            let after = row.number("profile after") as usize;
-            dice.first()
-                .is_some_and(|dice| pick(&weights, *dice) != after)
-        },
-    }];
-    Table::read("aimbeast/next_profile").check(&known, 0, |row| {
+    Table::read("aimbeast/next_profile").check(&[], 0, |row| {
         let weights = row.numbers("weights of the profiles");
         let mut records = moving();
         records.extend([
@@ -123,17 +113,17 @@ fn movement_profiles_follow_each_other() {
         for ([name, weight], value) in PROFILES.iter().zip(&weights) {
             records.extend([(*name, text(NAME)), (*weight, number(*value))]);
         }
-        let bot = read_bot(records, Vec::new()).value;
+        let bot = read_bot(records, Vec::new());
+        if weights.contains(&0.0) && !row.is_on("CycleMovementProfiles?") {
+            return check_report(&bot.caveats, "keeps its movement profile more often");
+        }
+        let bot = bot.value;
         let before = row.text("profile before").parse::<usize>();
         let found = if bot.patterns_in_order {
             before.expect("it is a whole number") % bot.patterns.len() + 1
         } else {
-            let mut own = bot.patterns.iter().map(|pattern| pattern.value.weight);
-            let all = weights
-                .iter()
-                .map(|weight| if *weight > 0.0 { own.next() } else { None });
-            let all: Vec<_> = all.map(Option::unwrap_or_default).collect();
-            pick(&all, row.number("dice"))
+            let own = bot.patterns.iter().map(|pattern| pattern.value.weight);
+            pick(&own.collect::<Vec<_>>(), row.number("dice"))
         };
         compare_equal(found, row.number("profile after") as usize)
     });
@@ -144,7 +134,7 @@ fn pick(weights: &[f64], dice: f64) -> usize {
     let mut left = dice * weights.iter().sum::<f64>();
     for (number, weight) in (1..).zip(weights) {
         left -= weight;
-        if *weight > 0.0 && left <= 1e-6 {
+        if left < 0.0 {
             return number;
         }
     }
@@ -156,7 +146,7 @@ fn pick(weights: &[f64], dice: f64) -> usize {
 #[test]
 fn directions_follow_each_other() {
     let known = [Known {
-        reason: "the game does not always leave a direction with the weight 0 out. No known file has one",
+        reason: "the game also takes directions with the weight 0, which are left out in conversions so far",
         has: |row| {
             let weights = row.numbers("their weights");
             let is_sure = row.is_on("Forced?") && row.is_on("AvoidRepeatingDodgeDirections");
