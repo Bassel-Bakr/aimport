@@ -1,0 +1,9 @@
+# Files with code that runs in each frame deny these at the top (AGENTS.md).
+disallowed-macros = ["std::format", "std::vec"]
+disallowed-methods = [
+    "slice::to_vec",
+    "std::boxed::Box::new",
+    "std::iter::FromIterator::from_iter",
+    "std::iter::Iterator::collect",
+    "std::vec::Vec::with_capacity",
+]

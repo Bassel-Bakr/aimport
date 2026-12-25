@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 autotests = false
 
+[lints]
+workspace = true
+
 [[test]]
 name = "corpus"
 path = "corpus.rs"

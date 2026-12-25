@@ -45,10 +45,9 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **Comments never excuse a workaround.** Fix the cause, then delete the comment. If the cause is upstream, keep one line
   with the URL of the issue. No narration, no stale notes and no code that is commented out. Where possible, a type, an
   assert or a test takes the place of a comment.
-- **Lints are fixed, not silenced.** Denied for the whole workspace: `undocumented_unsafe_blocks`, `allow_attributes`,
-  `allow_attributes_without_reason`, `todo` and `dbg_macro`.
-- **Code that runs in each frame does not allocate:** no `Vec::with_capacity`, `Box::new`, `collect`, `vec!` or `format!`,
-  and no `Vec` that grows through `push`. Its files deny `disallowed_methods` and `disallowed_macros` at the top.
+- **Lints are fixed, not silenced.** `Cargo.toml` has those that are denied for the whole workspace.
+- **Code that runs in each frame does not allocate**, and no `Vec` grows there through `push`. Its files deny
+  `disallowed_methods` and `disallowed_macros` at the top, and `clippy.toml` lists what these are.
 - **Cleanups** start with a list of findings, and wait for an OK. The output stays the same to the byte and gets no slower,
   both compared before and after. Each commit has one concern. If the right fix is big, say so instead of taking a shortcut.
   Tell the progress after each step.
@@ -66,7 +65,7 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 ## Checks before a commit
 
     cargo fmt
-    cargo clippy --all --workspace
+    cargo clippy --workspace --all-targets
     cargo test --release --workspace
 
 In `apps/page`: `bun fmt`, `bun check`, `bun lint` and `bun test`.
