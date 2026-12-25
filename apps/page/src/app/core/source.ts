@@ -27,8 +27,12 @@ export interface Source {
   most: number;
   /** Whether the background is no part of it. */
   isCutOut: boolean;
-  /** How closely it follows the picture, in percent. */
-  detail: number;
+  /** The largest number of vertices of its mesh. */
+  vertices: number;
+  /** The largest number of turns of its path. */
+  turns: number;
+  /** How closely it follows the picture in percent, if it is from before there were such numbers. */
+  detail: number | null;
   /** Whether only the front is there. */
   isFlat: boolean;
   /** How thick it is in centimetres. */
@@ -62,7 +66,8 @@ export interface Source {
 }
 
 const LONGEST = 20_000;
-const FIRST: Omit<Source, 'aim'> = {
+/** The settings of a new shape. */
+export const FIRST: Omit<Source, 'aim'> = {
   kind: 'prop',
   isText: false,
   text: 'AIM',
@@ -73,7 +78,9 @@ const FIRST: Omit<Source, 'aim'> = {
   paints: {},
   most: 1,
   isCutOut: true,
-  detail: 60,
+  vertices: 3000,
+  turns: 50,
+  detail: null,
   isFlat: false,
   thickness: 10,
   width: 100,
@@ -144,6 +151,7 @@ export function sourceOf(note: string): Source | null {
     colour: isColour(read.colour) ? String(read.colour) : FIRST.colour,
     ink: isColour(read.ink) ? String(read.ink) : FIRST.ink,
     paints: coloursOf(read.paints),
+    detail: typeof read.detail === 'number' ? read.detail : null,
     aim: read.aim,
     wall: isNumbers(read.wall, 2) ? (read.wall as [number, number]) : null,
     box: isBox(read.box) ? read.box : null,

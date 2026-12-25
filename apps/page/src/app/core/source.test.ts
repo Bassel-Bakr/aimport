@@ -13,7 +13,9 @@ const SOURCE: Source = {
   paints: { ffffff: '00ff00' },
   most: 3,
   isCutOut: false,
-  detail: 40,
+  vertices: 5000,
+  turns: 70,
+  detail: null,
   isFlat: true,
   thickness: 5,
   width: 640,
@@ -37,6 +39,13 @@ const written = (picture: string) => sourceOf(noteOf({ ...SOURCE, picture }, () 
 test('settings survive the file', () => {
   expect(sourceOf(noteOf(SOURCE, () => ''))).toEqual(SOURCE);
   expect(titleOf(SOURCE)).toBe('a = b "c"');
+});
+
+test('a shape from before there were vertices keeps its detail', () => {
+  const { vertices, turns, ...before } = SOURCE;
+  const read = sourceOf(JSON.stringify({ ...before, detail: 40 }));
+  expect(read).toEqual({ ...SOURCE, vertices: 3000, turns: 50, detail: 40 });
+  expect([vertices, turns]).toEqual([5000, 70]);
 });
 
 test('only a long picture becomes a simpler one', () => {

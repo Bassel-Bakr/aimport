@@ -33,20 +33,9 @@ import {
   strip,
   upright,
 } from '../core/forming';
-import {
-  type Spot,
-  boundsOf,
-  boxOf,
-  cut,
-  outline,
-  partsOf,
-  sortColours,
-  spread,
-  thin,
-  toleranceOf,
-  tour,
-} from '../core/shape';
-import { type ShapeKind, type Source, noteOf } from '../core/source';
+import { type Area, type Spot, boundsOf, boxOf, cut, sortColours, spread } from '../core/shape';
+import { FIRST, type ShapeKind, type Source, noteOf } from '../core/source';
+import { FINEST, Tracing, closest, outline, thinner, toleranceOf, tour } from '../core/tracing';
 import { type Vec3, each, length, minus } from '../core/vectors';
 import { Builder } from '../state/builder';
 import { Panes } from '../state/panes';
@@ -65,6 +54,7 @@ const SHARE = 0.6;
 const STEP = 50;
 const ROW = 20;
 const GAP_STEP = 10;
+const FEWEST = 3;
 const LINE_WIDTH = 6;
 const MARGIN = 0.06;
 const WORDS = {
@@ -96,12 +86,23 @@ const WIDTHS: Record<ShapeKind, string> = {
 const GAP =
   'How far each spawn point is from its neighbours. With less distance there are more of them, and the shape is easier to recognise. Parts that are much thinner than the distance can stay empty.';
 
+const VERTICES =
+  'The largest number of vertices of the shape. The page leaves out what matters least until it fits. More of them show finer details, but make the file larger, and a large file makes each restart of a run hitch.';
+const TURNS =
+  'The largest number of turns on the way around the shape. More of them follow it more closely, but a fast bot cannot take turns that are close to each other.';
+
 /** Rounds a point to a tenth of a millimetre. */
 const rounded = (place: Vec3): Vec3 => each(place, (value) => Math.round(value * 100) / 100);
 
 /** Writes a line for a picture. */
 const written = (line: Spot[]): string =>
   `M${line.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`;
+
+/** Draws the triangles of an area. */
+function triangles(area: Area): string {
+  const [spots, all] = cut(area);
+  return all.map((triangle) => `${written(triangle.map((i) => spots[i]))}Z`).join('');
+}
 
 /** Asks for a picture or text and what it becomes, and shows what somebody gets. */
 @Component({
@@ -124,6 +125,10 @@ export class Import {
   protected readonly widths = WIDTHS;
   /** What the distance is. */
   protected readonly gaps = GAP;
+  /** What the number of vertices is. */
+  protected readonly finer = VERTICES;
+  /** What the number of turns is. */
+  protected readonly bends = TURNS;
   /** The scenario of the copy. */
   private readonly scene = computed(() => this.session.pair()?.scenes[0]);
   /** The shape that somebody edits, if it is no new one. */
@@ -162,6 +167,8 @@ export class Import {
   private readonly paints = signal(this.last?.paints ?? {});
   /** The name of the file. */
   protected readonly name = signal(this.last?.name ?? '');
+  /** Whether the picture shows the triangles of the mesh. */
+  protected readonly showsTriangles = signal(false);
   /** What is in the file. */
   private readonly drawn = signal<Drawing | null>(null);
   /** What went wrong with the file. */
@@ -197,8 +204,10 @@ export class Import {
   });
   /** Whether the background is no part of the shape. A wall has no holes, so there it is one. */
   protected readonly isCutOut = signal(this.last?.isCutOut ?? !this.wall);
-  /** How closely the shape follows the picture, in percent. */
-  protected readonly detail = signal(this.last?.detail ?? 60);
+  /** The largest number of vertices of the mesh. */
+  protected readonly vertices = signal(this.last?.vertices ?? FIRST.vertices);
+  /** The largest number of turns of the path. */
+  protected readonly turns = signal(this.last?.turns ?? FIRST.turns);
   /** Whether only the front is there. */
   protected readonly isFlat = linkedSignal(() => this.last?.isFlat ?? this.isFixed());
   /** How thick the shape is. */
@@ -252,12 +261,15 @@ export class Import {
     const most = this.kind() === 'prop' ? this.most() : 1;
     return raster ? sortColours(raster, most, this.isCutOut()) : null;
   });
-  /** How closely the shape follows the picture, from 0 to 1. */
-  private readonly share = computed(() => this.detail() / 100);
+  /** The borders of all colours. */
+  private readonly tracing = computed(() => {
+    const grid = this.grid();
+    return grid && new Tracing(grid, this.kind() === 'prop' && !this.isFlat());
+  });
   /** The areas of all colours of the picture. */
   protected readonly parts = computed(() => {
-    const grid = this.grid();
-    return grid ? partsOf(grid, this.share()) : [];
+    const tracing = this.tracing();
+    return tracing ? tracing.parts(tracing.within(this.vertices())) : [];
   });
   /** The same areas with the colours that somebody wants. */
   protected readonly painted = computed(() =>
@@ -268,15 +280,22 @@ export class Import {
     const drawing = this.drawing();
     return !!drawing?.line && !drawing.isClosed;
   });
+  /** Returns the closed line along which the bot goes, if it may be so many cells off. */
+  private readonly way = computed((): ((tolerance: number) => Spot[]) => {
+    const [tracing, drawing] = [this.tracing(), this.drawing()];
+    if (!tracing || !drawing) return () => [];
+    const { line, isClosed } = drawing;
+    const trace = this.isText() ? tour : outline;
+    if (!line) return (tolerance) => trace(tracing, tolerance);
+    const thinned = thinner(isClosed ? [...line, line[0]] : line);
+    const isRound = this.isRound();
+    return (tolerance) =>
+      isClosed ? thinned(tolerance).slice(0, -1) : roundTrip(thinned(tolerance), isRound);
+  });
   /** The closed line along which the bot goes. */
   private readonly line = computed((): Spot[] => {
-    const [grid, drawing] = [this.grid(), this.drawing()];
-    if (!grid || !drawing) return [];
-    const { line, isClosed } = drawing;
-    if (!line) return (this.isText() ? tour : outline)(grid, this.share());
-    const whole = isClosed ? [...line, line[0]] : line;
-    const thinned = thin(whole, toleranceOf(this.share(), grid));
-    return isClosed ? thinned.slice(0, -1) : roundTrip(thinned, this.isRound());
+    const grid = this.grid();
+    return grid ? closest(this.turns(), grid, this.way()) : [];
   });
   /** The corners of the box around the shape. */
   private readonly bounds = computed((): [Spot, Spot] => {
@@ -332,13 +351,14 @@ export class Import {
     const isThere = this.isDrawn() && this.line().length > 2;
     return isThere ? [strip(this.line(), frame, this.ink().slice(1), LINE_WIDTH)] : [];
   });
-  /** Count of the corners of the mesh, and of those that it would have with all faces. */
-  protected readonly corners = computed(() => {
-    const frame = this.frame();
-    const whole = frame && this.isFlat() ? coatsOf(this.painted(), frame, 1) : [];
-    return [this.coats(), whole].map((coats) =>
-      coats.reduce((sum, coat) => sum + coat.corners.length, 0),
-    );
+  /** Count of the vertices of the mesh. */
+  protected readonly corners = computed(() =>
+    this.coats().reduce((sum, coat) => sum + coat.corners.length, 0),
+  );
+  /** Count of the vertices that all details would take, if that is more than somebody wants. */
+  protected readonly whole = computed(() => {
+    const count = this.tracing()?.count(FINEST) ?? 0;
+    return count > this.vertices() ? count : 0;
   });
   /** How often the bot turns, and the seconds of a round. */
   protected readonly round = computed(() => {
@@ -358,7 +378,7 @@ export class Import {
     return {
       view: view.join(' '),
       stretch: `scale(1 ${tall})`,
-      parts: isPath ? [] : this.painted().map((part) => this.triangles(part.colour, part.areas)),
+      parts: isPath ? [] : this.layers(),
       line: hasLine && this.line().length ? `${written(this.line())}Z` : '',
       start: hasLine ? this.line().at(0) : undefined,
       dot: Math.max(edge / 4, 2),
@@ -411,13 +431,15 @@ export class Import {
     }
     return this.kind() === 'spawns'
       ? 'Try it with a smaller distance.'
-      : 'Try it with the background or with more detail.';
+      : 'Try it with the background or with larger numbers.';
   });
 
   /** Opens the dialog above everything else, and draws the picture of last time. */
   constructor() {
     const picture = this.last?.picture;
-    const isDrawn = picture ? this.show(drawAgain(picture)) : Promise.resolve(true);
+    const isDrawn = (picture ? this.show(drawAgain(picture)) : Promise.resolve(true)).then(() =>
+      this.count(),
+    );
     afterNextRender(() => {
       if (this.isBrought) void isDrawn.then(() => this.bring());
       else this.box().nativeElement.showModal();
@@ -476,13 +498,26 @@ export class Import {
     return rounded(old ? carried(old.item, old.box, place) : place);
   }
 
-  /** Draws the triangles of a colour. */
-  private triangles(colour: string, areas: Spot[][][]): { colour: string; path: string } {
-    const all = areas.flatMap((area) => {
-      const [spots, triangles] = cut(area);
-      return triangles.map((triangle) => `${written(triangle.map((i) => spots[i]))}Z`);
-    });
-    return { colour: `#${colour}`, path: all.join('') };
+  /** Draws the triangles of all colours, those of the layer at the back first. */
+  private layers(): { colour: string; path: string }[] {
+    const all = this.painted().flatMap(({ colour, areas, levels }) =>
+      areas.map((area, i) => ({ colour, area, level: levels[i] })),
+    );
+    const groups = Map.groupBy(all, ({ colour, level }) => `${level} ${colour}`);
+    const sorted = [...groups.values()].toSorted((a, b) => a[0].level - b[0].level);
+    return sorted.map((group) => ({
+      colour: `#${group[0].colour}`,
+      path: group.map(({ area }) => triangles(area)).join(''),
+    }));
+  }
+
+  /** Sets the numbers of a shape from before there were any. */
+  private count(): void {
+    const [detail, grid, tracing] = [this.last?.detail ?? null, this.grid(), this.tracing()];
+    if (detail === null || !grid || !tracing) return;
+    const tolerance = toleranceOf(detail, grid);
+    this.vertices.set(Math.max(tracing.count(tolerance), FEWEST));
+    this.turns.set(Math.max(this.way()(tolerance).length, FEWEST));
   }
 
   /** Reads a file. */
@@ -519,7 +554,7 @@ export class Import {
 
   /** Changes a length, or shows the old one again if the new one makes no sense. */
   protected change(
-    what: 'width' | 'thickness' | 'speed' | 'gap' | 'most',
+    what: 'width' | 'thickness' | 'speed' | 'gap' | 'most' | 'vertices' | 'turns',
     input: HTMLInputElement,
   ): void {
     const [low, high] = [Number(input.min), Number(input.max || Infinity)];
@@ -541,7 +576,9 @@ export class Import {
       paints: this.paints(),
       most: this.most(),
       isCutOut: this.isCutOut(),
-      detail: this.detail(),
+      vertices: this.vertices(),
+      turns: this.turns(),
+      detail: null,
       isFlat: this.isFlat(),
       thickness: this.thickness(),
       width: this.width(),

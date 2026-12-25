@@ -80,7 +80,7 @@ const WHITE: Colour = [1, 1, 1, 1];
 /** The opacity of what has the same colour in any light. */
 const GLOWS = 2;
 const FAR = 200000;
-const NEAR = 4;
+const NEAR = 10;
 const TRAIL = 1.5;
 const CIRCLE = 28;
 const RINGS = 14;

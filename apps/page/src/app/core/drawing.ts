@@ -17,11 +17,12 @@ export interface Drawing {
 /** A line of an SVG file. */
 type Way = Pick<Drawing, 'line' | 'isClosed'>;
 
-const CELLS = 512;
+const CELLS = 1024;
+const SIZES = [512, CELLS];
 const PIXEL_ART = 48;
 const LETTER = 100;
 const ROW = 1.2;
-const CLOSE = 3;
+const CLOSE = 6;
 const LINES = 'path, line, polyline, polygon, circle, ellipse, rect';
 const OTHERS = 'text, image, use, foreignObject';
 const APART = 'defs, clipPath, mask, symbol, marker, pattern';
@@ -69,7 +70,7 @@ async function drawPicture(address: string): Promise<[Raster, string]> {
   const image = await load(address);
   const longest = Math.max(image.naturalWidth, image.naturalHeight, 1);
   const isPixelArt = longest <= PIXEL_ART;
-  const isDone = longest <= CELLS && longest > CELLS - PIXEL_ART;
+  const isDone = SIZES.some((size) => longest <= size && longest > size - PIXEL_ART);
   const by = isPixelArt ? Math.floor(CELLS / longest) : isDone ? 1 : CELLS / longest;
   const context = blank(image.naturalWidth * by, image.naturalHeight * by);
   context.imageSmoothingEnabled = !isPixelArt;

@@ -43,8 +43,21 @@
         aria-label="Picture or SVG"
         (change)="open(file.files); file.value = ''"
       />
-      <div class="grid aspect-4/3 place-items-center overflow-hidden rounded-lg border bg-black">
-        @if (drawing()) {
+      <div
+        class="relative grid aspect-4/3 place-items-center overflow-hidden rounded-lg border bg-black"
+      >
+        @if (drawing()) { @if (kind() === 'prop') {
+        <button
+          class="btn btn-icon btn-sm bg-background/80 absolute end-2 top-2"
+          type="button"
+          aria-label="Triangles"
+          data-tip="Show the triangles of the mesh"
+          [attr.aria-pressed]="showsTriangles()"
+          (click)="showsTriangles.set(!showsTriangles())"
+        >
+          <span class="icon icon-[lucide--triangle]"></span>
+        </button>
+        }
         <svg
           class="size-full"
           role="img"
@@ -57,9 +70,9 @@
               [attr.d]="part.path"
               [attr.fill]="part.colour"
               [attr.fill-opacity]="kind() === 'spawns' ? 0.25 : 1"
-              [attr.stroke]="kind() === 'spawns' ? 'none' : '#808080'"
-              stroke-opacity="0.6"
-              stroke-width="1"
+              [attr.stroke]="kind() === 'spawns' ? 'none' : showsTriangles() ? '#808080' : part.colour"
+              [attr.stroke-opacity]="showsTriangles() ? 0.6 : 1"
+              [attr.stroke-width]="showsTriangles() ? 1 : 0.5"
               vector-effect="non-scaling-stroke"
             />
             } @if (preview().line) {
@@ -219,6 +232,21 @@
           />
         </span>
       </div>
+      <label class="flex items-center justify-between gap-3">
+        <span>Vertices <app-hint name="Vertices" [text]="finer" /></span>
+        <input
+          #fine
+          class="input w-24"
+          type="number"
+          appWheel
+          min="3"
+          max="60000"
+          step="100"
+          aria-describedby="import-vertices"
+          [value]="vertices()"
+          (change)="change('vertices', fine)"
+        />
+      </label>
       } @case ('spawns') {
       <label class="flex items-center justify-between gap-3">
         <span>Distance <app-hint name="Distance" [text]="gaps" /></span>
@@ -299,20 +327,19 @@
         This bot is too tall for its width to fly in KovaaKs. It walks along the path at one height
         instead, so it does not trace the shape.
       </p>
-      } } @if (kind() !== 'spawns') {
-      <label class="flex flex-col gap-1">
-        <span class="flex justify-between">
-          Detail<span class="text-muted-foreground tabular-nums">{{ detail() }}%</span>
-        </span>
+      } } @if (kind() === 'path' || (kind() === 'prop' && isFollowed() && bots().length)) {
+      <label class="flex items-center justify-between gap-3">
+        <span>Turns <app-hint name="Turns" [text]="bends" /></span>
         <input
-          #close
-          class="slider"
-          type="range"
-          min="0"
-          max="100"
-          [style.--share]="detail() + '%'"
-          [value]="detail()"
-          (input)="detail.set(close.valueAsNumber)"
+          #bent
+          class="input w-24"
+          type="number"
+          appWheel
+          min="3"
+          max="2000"
+          step="1"
+          [value]="turns()"
+          (change)="change('turns', bent)"
         />
       </label>
       } @if (!isText()) {
@@ -409,8 +436,11 @@
         <li class="flex gap-2.5">
           <span class="game mt-0.5" [attr.data-game]="games()[0]"></span>
           <span class="min-w-0">
-            @switch (kind()) { @case ('prop') { {{ corners()[0] | number }} vertices{{ corners()[1]
-            ? ' instead of ' + (corners()[1] | number) : '' }}
+            @switch (kind()) { @case ('prop') { {{ corners() | number }} vertices @if (whole()) {
+            <span id="import-vertices" class="text-muted-foreground block text-xs leading-relaxed">
+              All details would take {{ whole() | number }}.
+            </span>
+            }
             <span id="import-room" class="text-muted-foreground block text-xs leading-relaxed">
               This map has room for {{ room() }} more {{ room() === 1 ? 'colour' : 'colours' }}.
             </span>

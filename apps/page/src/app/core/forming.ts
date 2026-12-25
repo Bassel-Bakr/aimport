@@ -1,7 +1,7 @@
 // Puts a flat shape into the map: as a mesh with colours, as a path or as places (docs/builder.md).
 
 import type { Coat, Item } from './data';
-import { type Area, type Part, type Spot, cut } from './shape';
+import { type Area, type Part, type Spot, boxOf, cut } from './shape';
 import { type Ray, type Vec3, axes, dot, length, minus, plus, scale } from './vectors';
 
 /** Where a flat shape stands in the map. */
@@ -41,6 +41,7 @@ export const ROOM = 5;
 
 const STEEP = 0.5;
 const FLAT = 0.01;
+const LAYERS = 8e-4;
 const UP: Vec3 = [0, 0, 1];
 
 /** Returns the way out of the side of an item on which a point lies. */
@@ -184,13 +185,13 @@ class Mesh {
     for (const [a, b, c] of triangles) this.coat.triangles.push([first + a, first + c, first + b]);
   }
 
-  /** Adds the front of an area, and its back too if it has a thickness. */
-  face(area: Area, thickness: number): void {
+  /** Adds the front of an area some centimetres behind the one of the shape, and its back if it has a thickness. */
+  face(area: Area, depth: number, thickness: number): void {
     const [spots, triangles] = cut(area);
     const back = triangles.map(([a, b, c]): [number, number, number] => [a, c, b]);
     this.add(
       spots,
-      spots.map(() => 0),
+      spots.map(() => depth),
       triangles,
     );
     if (thickness) {
@@ -215,15 +216,27 @@ class Mesh {
   }
 }
 
-/** Turns areas into a mesh for each colour. Without a thickness, it only has a front. */
+/** Returns the centimetres between two layers. All together are so thin that the shape still counts as flat. */
+function gapOf(parts: Part[], { size, tall = 1 }: Frame): number {
+  const count = parts.reduce(
+    (most, { levels }) => levels.reduce((a, b) => Math.max(a, b), most),
+    0,
+  );
+  const [low, high] = boxOf(parts.flatMap(({ areas }) => areas.flatMap(([ring]) => ring)));
+  const longest = Math.max(high[0] - low[0], (high[1] - low[1]) * tall) * size;
+  return (LAYERS * longest) / Math.max(count, 1);
+}
+
+/** Turns areas into a mesh for each colour. Without a thickness, it only has a front, with its layers before each other. */
 export function coatsOf(parts: Part[], frame: Frame, thickness: number): Coat[] {
   const edges = new Set<string>();
   const areas = parts.flatMap((part) => part.areas);
   if (thickness) for (const area of areas) eachEdge(area, (a, b) => edges.add(edge(a, b)));
+  const gap = gapOf(parts, frame);
   return parts.map((part) => {
     const mesh = new Mesh(part.colour, frame);
-    for (const area of part.areas) {
-      mesh.face(area, thickness);
+    for (const [i, area] of part.areas.entries()) {
+      mesh.face(area, -gap * part.levels[i], thickness);
       if (!thickness) continue;
       eachEdge(area, (a, b) => {
         if (!edges.has(edge(b, a))) mesh.side(a, b, thickness);

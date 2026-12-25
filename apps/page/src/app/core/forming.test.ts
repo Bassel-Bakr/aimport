@@ -23,8 +23,8 @@ const FRAME: Frame = { middle: [500, 0, 100], yaw: 0, size: 10, centre: [2, 1] }
 
 /** Two squares beside each other. */
 const PARTS: Part[] = [
-  { colour: 'ff0000', areas: [[square(0)]] },
-  { colour: '0000ff', areas: [[square(2)]] },
+  { colour: 'ff0000', areas: [[square(0)]], levels: [0] },
+  { colour: '0000ff', areas: [[square(2)]], levels: [0] },
 ];
 
 /** Returns a square of two cells, clockwise. */
@@ -60,6 +60,14 @@ describe('meshes', () => {
     const coats = coatsOf(PARTS, FRAME, 0);
     expect(coats.map(({ corners }) => corners.length)).toEqual([4, 4]);
     for (const way of coats.flatMap(ways)) expect(way[0]).toBeLessThan(0);
+  });
+
+  test('layers are before each other, but all of them are flat', () => {
+    const [back, front] = PARTS;
+    const coats = coatsOf([back, { ...front, levels: [2] }], FRAME, 0);
+    const [far, near] = coats.map(({ corners }) => corners[0][0]);
+    expect(far).toBe(500);
+    expect(far - near).toBeCloseTo(40 * 8e-4);
   });
 
   test('a thick shape is closed, without a wall between its colours', () => {

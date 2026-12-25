@@ -163,7 +163,7 @@ Aimbeast has no paths, so a path in one of its scenarios becomes what the conver
   that is small for the body. If it passes a corner of the shape by more than 5% of its size, as the player sees it, it does not count.
 - **Hops along spawn points** (C-051) otherwise, if the scenario has only this bot, and one at a time.
 - If neither works, the change is refused, and the page says why. That only happens with several bots. A small bot overshoots
-  sharp corners, because it turns up to a frame late, so a slower speed, a larger shape or less detail can help there.
+  sharp corners, because it turns up to a frame late, so a slower speed, a larger shape or fewer turns can help there.
 
 What changes in the files:
 
@@ -185,29 +185,38 @@ The page works out the shape itself, because a browser can read pictures, SVG fi
 version for the browser (docs/web.md). The change of the copy only has the result: a mesh with colours, the points of a path or
 the places of spawn points. Nothing of the picture is uploaded or kept.
 
-1. **Raster.** The browser draws the picture, the SVG or the text into a grid with at most 512 cells on its longer side.
+1. **Raster.** The browser draws the picture, the SVG or the text into a grid with at most 1024 cells on its longer side.
 2. **Background.** What is transparent does not count. If nothing is, the colour that most cells of the border have is the
-   background. "Leave out the background" can be turned off.
-3. **Colours.** The cells are sorted into a few colours, at most as many as the map has free surfaces (below). Spots that are
-   too small to see at the wanted detail join their neighbours. Then somebody can give each colour another one. Two that become
-   the same share a surface.
-4. **Outlines.** The borders of each colour are traced along the edges of the cells and thinned (Douglas–Peucker). "Detail" says
-   how far they may be off. A border between two colours is thinned once for both, from one point where three colours meet to
-   the next one, so no gap opens and nothing overlaps. The whole shape lies in one plane.
-5. **Triangles.** Each outline with its holes is cut into triangles by its ears.
+   background, if at least half of them look like it. So a photo keeps its sky. "Leave out the background" can be turned off.
+3. **Colours.** The cells are sorted into a few colours, at most as many as the map has free surfaces (below). Each new colour is
+   the one that brings the picture closest to the original. What only is a blend of two others at an edge gets none. Then
+   somebody can give each colour another one. Two that become the same share a surface.
+4. **Outlines.** The borders of each colour are traced along the edges of the cells and thinned (Douglas–Peucker). A border
+   between two colours is thinned once for both, from one point where three colours meet to the next one, so no gap opens.
+5. **Vertices.** Somebody says how many vertices the mesh may have, 3,000 at first. The page finds the smallest distance that
+   lines may be off for which it needs no more. Spots with less than eight times the square of this distance in cells join
+   their neighbours, so a small number is not spent on specks. The dialog also says how many vertices all details would take,
+   and takes at most 60,000. A path has a number of turns in the same way, 50 at first.
+6. **Layers.** Without a thickness, small areas lie in front of large ones, which then need no hole there. So most borders
+   are only stored once, which saves 20 to 45 percent of the vertices. An area goes on behind a smaller neighbour if that
+   makes its own border shorter. All layers together are as deep as 0.08 percent of the length of the shape, so nobody sees a
+   gap and conversions still take it for flat. A shape with a thickness has no layers, but holes.
+7. **Triangles.** Each outline with its holes is cut into triangles by its ears.
 
 **Prop in KovaaKs.** One brush called `DefaultNoCollision` with a section for each colour in `procedural` (C-053). Each
 section names a surface of `materialSets`, of which a map has eight: two groups with a wall, a ground, a ceiling and a ramp.
 A third group made the game crash, so none is ever added.
 - A colour takes a surface that has just this flat colour already, or one that no visible brush uses, which gets the material
   `MI_WA_PureColor` with the colour as its tint. A surface that something else uses never changes.
-- Of 830 maps in the workshop folder, 761 leave 4 or 5 surfaces free, 44 more, and 25 fewer, 3 of these none. The dialog says
-  how many colours there is room for.
+- Of 1,073 maps, 957 leave 4 or 5 surfaces free, 49 more, and 67 fewer, 25 of these none. The dialog says how many colours
+  there is room for.
+- The game picks the place in a texture by the place in the map and not by the mesh **[confirmed in the game]**, so a texture
+  cannot serve as a palette for more colours.
 - "Leave out hidden faces" is on if the player cannot move. Then only the front is written, which faces the player. Without
   it, the shape has a thickness, a back and sides, which takes about six times as many vertices.
 - The mesh is as long as a cube of the game and the brush stretches it, like the cut cubes of the game (C-053).
 - The numbers of a mesh are written in few lines and with four decimals, because a large file makes each restart of a run
-  hitch.
+  hitch. 3,000 vertices take about 0.3 MB. Files with 5 MB still start well **[read in the notes of Flow Fix]**.
 
 **Prop in Aimbeast.** It has no meshes and no colours for blocks. The conversion builds a flat shape from thin blocks
 (C-053), and one with a thickness from a box around each of its parts (C-060) or, with at most 32 corners, as one body around
@@ -241,7 +250,8 @@ back before it gets new ones. All of it is one step for "Undo".
 
 **In the file.** A `.sce` keeps the settings of each shape as a line `// AimPort shape …` in the first `[Character Profile]`. KovaaKs
 writes comments of its own there and skips all lines without `=` (docs/kovaaks-sce-format.md), so the line has none. It has the
-picture only with the colours of the shape, which keeps it small. It names its mesh by its position and its count of corners. If the
+picture only with the colours of the shape, which keeps it small. A shape from before there were numbers of vertices has a
+detail in percent instead, and gets the number that this stood for. It names its mesh by its position and its count of corners. If the
 editor of KovaaKs saves the scenario, the line may get lost, and the mesh is then like one of another tool.
 
 **Bring here.** It moves the chosen shape to the block at which the middle of the upper picture looks, and turns it as if it was imported
@@ -261,13 +271,15 @@ A block that stops nothing goes away.
   and the bots are in the same team, they share their spawn points, and the old ones cannot go.
 - Edit shape: a path that was already in the file when the copy was opened stays, because it cannot be told from others.
 - KovaaKs reads no pictures of its own, so a photo becomes a few flat colours.
-- The theme of a player replaces the materials of every map, and so the colours of a shape, unless "Override Scenario Visuals"
-  is off **[read in the notes of Flow Fix]**.
+- The theme of a player replaces the materials of every map, and so the colours of a shape **[confirmed in the game]**. Nothing
+  in a scenario can turn it off.
 - Maps in the old format of Reflex have no meshes, so there it can only be spawn points.
 - The pictures show the mesh in its colours, but also from behind, where the game shows nothing if it only has a front.
 - An SVG with scripts or with pictures from elsewhere is drawn without them. Its lines only count as lines if nothing in it is
   filled, and its fills are only known from attributes, not from its style sheets.
 - A picture of at most 48 pixels counts as pixel art and keeps its steps. All others are smoothed.
+- Aimbeast gets about one block for every two triangles of a shape and none of its colours, so a detailed one makes a heavy
+  map there.
 
 A length in the panel is in centimetres as they are in the pictures. A block grows and turns about its middle, although the game
 has its pivot elsewhere. What both games call a turn is a roll, a pitch and a yaw in degrees.

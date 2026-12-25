@@ -36,38 +36,36 @@ export interface Part {
   colour: string;
   /** Its areas. */
   areas: Area[];
+  /** For each area how many layers are behind it. */
+  levels: number[];
 }
 
 type Rgb = [number, number, number];
 
 const OPAQUE = 128;
-const SIDES = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-] as const;
-const SAME = 24;
-const APART = 48;
+const SIDES = [0, 1, 2, 3];
+const SAME = 24 ** 2;
+const APART = 24;
 const BACKGROUND = 40;
-const LEAST_SHARE = 0.004;
-const INNER_SHARE = 0.1;
+const MOST = 0.5;
+const LEAST_GAIN = 1;
 const ROUNDS = 6;
-const SPECK = 0.0002;
-const STAIRS = 0.8;
-const COARSEST = 11;
-const FULL = 512;
+const ALIKE = 20;
+const NOTHING = 60;
+const NO_BOX: [Spot, Spot] = [
+  [0, 0],
+  [0, 0],
+];
 
 /** Returns how different two colours are. */
 const differ = (a: Rgb, b: Rgb): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** Returns the numbers of the cells beside a cell. */
-function* beside(cell: number, width: number, height: number): Generator<number> {
-  const [x, y] = [cell % width, Math.floor(cell / width)];
-  for (const [right, down] of SIDES) {
-    const [i, j] = [x + right, y + down];
-    if (i >= 0 && i < width && j >= 0 && j < height) yield j * width + i;
-  }
+/** Returns the number of the cell on one of the four sides of another one, or a negative one outside. */
+function beside(cell: number, side: number, width: number, count: number): number {
+  if (side === 0) return cell - width;
+  if (side === 1) return (cell + 1) % width ? cell + 1 : -1;
+  if (side === 2) return cell + width < count ? cell + width : -1;
+  return cell % width ? cell - 1 : -1;
 }
 
 /** Returns the item that is there most often. */
@@ -104,9 +102,11 @@ function present(raster: Raster, dropsBackground: boolean): boolean[] {
   const key = commonest(border.map((cell) => colourAt(raster, cell).join()));
   const ground = (key ?? '').split(',').map(Number) as Rgb;
   const open = border.filter((cell) => differ(colourAt(raster, cell), ground) < BACKGROUND);
+  if (open.length < border.length * MOST) return is;
   for (const cell of open) is[cell] = false;
   for (let cell = open.pop(); cell !== undefined; cell = open.pop()) {
-    for (const next of beside(cell, width, height)) {
+    for (const side of SIDES) {
+      const next = beside(cell, side, width, is.length);
       if (!is[next] || differ(colourAt(raster, next), ground) >= BACKGROUND) continue;
       is[next] = false;
       open.push(next);
@@ -115,11 +115,17 @@ function present(raster: Raster, dropsBackground: boolean): boolean[] {
   return is;
 }
 
+/** Returns the square of how different the colours of two cells are. */
+const differAt = ({ pixels }: Raster, a: number, b: number): number =>
+  (pixels[a * 4] - pixels[b * 4]) ** 2 +
+  (pixels[a * 4 + 1] - pixels[b * 4 + 1]) ** 2 +
+  (pixels[a * 4 + 2] - pixels[b * 4 + 2]) ** 2;
+
 /** Tells whether a cell looks like all cells beside it, and so is no blend at an edge. */
 function isInner(raster: Raster, is: boolean[], cell: number): boolean {
-  const own = colourAt(raster, cell);
-  for (const next of beside(cell, raster.width, raster.height)) {
-    if (!is[next] || differ(colourAt(raster, next), own) > SAME) return false;
+  for (const side of SIDES) {
+    const next = beside(cell, side, raster.width, is.length);
+    if (next >= 0 && (!is[next] || differAt(raster, cell, next) > SAME)) return false;
   }
   return true;
 }
@@ -137,59 +143,103 @@ function nearest(colour: Rgb, all: Rgb[]): number {
 interface Bin {
   /** The colour. */
   colour: Rgb;
-  /** Count of the cells. */
-  count: number;
+  /** Count of the cells that look like all cells beside them. */
+  inner: number;
+  /** Count of the cells at an edge. */
+  outer: number;
 }
 
 /** Counts how many cells have about the same colour. */
-function bins(raster: Raster, cells: number[]): Bin[] {
-  const all = new Map<number, [number, number, number, number]>();
-  for (const cell of cells) {
+function bins(raster: Raster, is: boolean[]): Bin[] {
+  const all = new Map<number, [number, number, number, number, number]>();
+  for (let cell = 0; cell < is.length; cell++) {
+    if (!is[cell]) continue;
     const [r, g, b] = colourAt(raster, cell);
     const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-    const sum = all.get(key) ?? [0, 0, 0, 0];
-    all.set(key, [sum[0] + r, sum[1] + g, sum[2] + b, sum[3] + 1]);
+    let sum = all.get(key);
+    if (!sum) all.set(key, (sum = [0, 0, 0, 0, 0]));
+    sum[0] += r;
+    sum[1] += g;
+    sum[2] += b;
+    sum[isInner(raster, is, cell) ? 3 : 4]++;
   }
-  const found = [...all.values()].map(([r, g, b, count]) => ({
-    colour: [r / count, g / count, b / count] as Rgb,
-    count,
-  }));
-  return found.toSorted((a, b) => b.count - a.count);
+  return [...all.values()].map(([r, g, b, inner, outer]) => {
+    const count = inner + outer;
+    return { colour: [r / count, g / count, b / count], inner, outer };
+  });
 }
 
-/** Moves each colour into the middle of the cells that are nearest to it. */
-function centred(colours: Rgb[], all: Bin[]): Bin[] {
-  const sums = colours.map(() => [0, 0, 0, 0]);
-  for (const { colour, count } of all) {
-    const sum = sums[nearest(colour, colours)];
-    colour.forEach((value, i) => (sum[i] += value * count));
-    sum[3] += count;
+/** Returns how different a colour is from all blends of two others. */
+function apart(colour: Rgb, from: Rgb, to: Rgb): number {
+  const way = to.map((value, i) => value - from[i]);
+  const long = way.reduce((sum, value) => sum + value * value, 0);
+  const along = way.reduce((sum, value, i) => sum + value * (colour[i] - from[i]), 0);
+  const share = long ? Math.max(0, Math.min(1, along / long)) : 0;
+  return differ(colour, from.map((value, i) => value + way[i] * share) as Rgb);
+}
+
+/** Tells how much closer a picture gets with the colour of a bin. At an edge, a blend of two others gains nothing. */
+class Gain {
+  /** The colours so far. */
+  readonly found: Rgb[] = [];
+  /** For each bin how different its colour is from the nearest one. */
+  private readonly far: number[];
+  /** For each bin how different its colour is from the nearest blend of two. */
+  private readonly mixed: number[];
+
+  /** Knows the colours of the picture, and begins with the one that most cells have. */
+  constructor(private readonly all: Bin[]) {
+    this.far = all.map(() => Infinity);
+    this.mixed = all.map(() => Infinity);
+    const weight = ({ inner, outer }: Bin): number => inner * (all.length + 1) + outer;
+    this.add(all.reduce((best, bin) => (weight(bin) > weight(best) ? bin : best)).colour);
   }
-  return sums.map(([r, g, b, count], i) => ({
-    colour: count ? [r / count, g / count, b / count] : colours[i],
-    count,
-  }));
+
+  /** Adds a colour. */
+  private add(colour: Rgb): void {
+    this.all.forEach((bin, i) => {
+      this.far[i] = Math.min(this.far[i], differ(bin.colour, colour));
+      const blends = this.found.map((other) => apart(bin.colour, other, colour));
+      this.mixed[i] = Math.min(this.mixed[i], this.far[i], ...blends);
+    });
+    this.found.push(colour);
+  }
+
+  /** Adds the colour that brings the picture closest, unless that is hardly any closer. */
+  next(cells: number): boolean {
+    let [best, most] = [-1, LEAST_GAIN * cells];
+    this.all.forEach(({ inner, outer }, i) => {
+      const gain = inner * this.far[i] ** 2 + outer * this.mixed[i] ** 2;
+      if (this.far[i] > APART && gain > most) [best, most] = [i, gain];
+    });
+    if (best >= 0) this.add(this.all[best].colour);
+    return best >= 0;
+  }
+}
+
+/** Moves each colour into the middle of the cells that are nearest to it. One that is only at edges stays. */
+function centred(colours: Rgb[], all: Bin[]): Rgb[] {
+  const sums = colours.map(() => [0, 0, 0, 0]);
+  for (const { colour, inner } of all) {
+    if (!inner) continue;
+    const sum = sums[nearest(colour, colours)];
+    colour.forEach((value, i) => (sum[i] += value * inner));
+    sum[3] += inner;
+  }
+  return sums.map(([r, g, b, count], i) =>
+    count ? [r / count, g / count, b / count] : colours[i],
+  );
 }
 
 /** Chooses the colours that stand for all cells, at most so many. */
 function palette(raster: Raster, is: boolean[], most: number): Rgb[] {
-  const cells = is.flatMap((there, cell) => (there ? [cell] : []));
-  const inner = cells.filter((cell) => isInner(raster, is, cell));
-  const all = bins(raster, inner.length >= cells.length * INNER_SHARE ? inner : cells);
-  const total = all.reduce((sum, { count }) => sum + count, 0);
-  let found: Bin[] = [];
-  for (const bin of all) {
-    if (found.length === most) break;
-    if (found.every(({ colour }) => differ(colour, bin.colour) > APART)) found.push(bin);
-  }
-  for (let round = 0; round < ROUNDS; round++) {
-    found = centred(
-      found.map(({ colour }) => colour),
-      all,
-    );
-  }
-  const large = found.filter(({ count }, i) => i === 0 || count >= total * LEAST_SHARE);
-  return large.map(({ colour }) => colour);
+  const all = bins(raster, is);
+  const cells = all.reduce((sum, { inner, outer }) => sum + inner + outer, 0);
+  const gain = new Gain(all);
+  while (gain.found.length < most && gain.next(cells));
+  let found = gain.found;
+  for (let round = 0; round < ROUNDS; round++) found = centred(found, all);
+  return found;
 }
 
 /** Gives each cell the commonest colour of the nine around it, which takes away blends at edges. */
@@ -208,40 +258,138 @@ function calmed({ width, height, cells, colours }: Grid): Grid {
   return { width, height, cells: calm, colours };
 }
 
-/** Finds the connected pieces of a grid. Returns the number of the piece of each cell, and the cells of each piece. */
-function pieces({ width, height, cells }: Grid): [Int32Array, number[][]] {
-  const numbers = new Int32Array(cells.length).fill(-1);
-  const all: number[][] = [];
-  for (let start = 0; start < cells.length; start++) {
-    if (numbers[start] >= 0) continue;
-    const piece = [start];
-    numbers[start] = all.length;
-    for (const cell of piece) {
-      for (const next of beside(cell, width, height)) {
-        if (numbers[next] >= 0 || cells[next] !== cells[start]) continue;
-        numbers[next] = all.length;
-        piece.push(next);
-      }
-    }
-    all.push(piece);
-  }
-  return [numbers, all];
+/** The connected pieces of a grid. */
+export interface Pieces {
+  /** The number of the piece of each cell. */
+  numbers: Int32Array;
+  /** The first cell of each piece. */
+  firsts: number[];
+  /** Count of the cells of each piece. */
+  sizes: number[];
 }
 
-/** Lets tiny spots and holes join what is around them. */
-function cleaned(grid: Grid): Grid {
-  const { width, height } = grid;
-  const cells = grid.cells.slice();
-  const least = Math.max(4, SPECK * cells.length);
-  const small = pieces(grid)[1].filter((piece) => piece.length < least);
-  for (const piece of small.toSorted((a, b) => a.length - b.length)) {
-    const own = cells[piece[0]];
-    const around = piece.flatMap((cell) => [...beside(cell, width, height)].map((it) => cells[it]));
-    const other = commonest(around.filter((it) => it !== own));
-    if (other !== undefined) for (const cell of piece) cells[cell] = other;
+/** Finds the connected pieces of a grid. */
+export function piecesOf({ width, cells }: Grid): Pieces {
+  const numbers = new Int32Array(cells.length).fill(-1);
+  const open = new Int32Array(cells.length);
+  const [firsts, sizes]: number[][] = [[], []];
+  for (let start = 0; start < cells.length; start++) {
+    if (numbers[start] >= 0) continue;
+    const own = firsts.length;
+    let count = 0;
+    open[count++] = start;
+    numbers[start] = own;
+    for (let i = 0; i < count; i++) {
+      for (const side of SIDES) {
+        const next = beside(open[i], side, width, cells.length);
+        if (next < 0 || numbers[next] >= 0 || cells[next] !== cells[start]) continue;
+        numbers[next] = own;
+        open[count++] = next;
+      }
+    }
+    firsts.push(start);
+    sizes.push(count);
   }
-  return { ...grid, cells };
+  return { numbers, firsts, sizes };
 }
+
+/** The pieces of a grid while small ones join others. */
+class Joining {
+  /** The number of the piece of each cell. */
+  private readonly numbers: Int32Array;
+  /** The colour of each piece. */
+  private readonly own: number[];
+  /** Count of the cells of each piece, with all that have joined it. */
+  private readonly sizes: number[];
+  /** What each piece has joined, or itself. */
+  private readonly homes: number[];
+  /** How long the border between each piece and each of its neighbours is. */
+  private readonly near: Map<number, number>[];
+  /** The colours as numbers. */
+  private readonly paints: Rgb[];
+
+  /** Finds the pieces and their neighbours. */
+  constructor(private readonly grid: Grid) {
+    const { numbers, firsts, sizes } = piecesOf(grid);
+    this.numbers = numbers;
+    this.own = firsts.map((cell) => grid.cells[cell]);
+    this.sizes = sizes;
+    this.homes = firsts.map((_, i) => i);
+    this.near = firsts.map(() => new Map<number, number>());
+    this.paints = grid.colours.map((colour) => read(colour));
+    for (let cell = 0; cell < numbers.length; cell++) {
+      if ((cell + 1) % grid.width) this.meet(cell, cell + 1);
+      if (cell + grid.width < numbers.length) this.meet(cell, cell + grid.width);
+    }
+  }
+
+  /** Notes that two cells are beside each other. */
+  private meet(cell: number, next: number): void {
+    const [a, b] = [this.numbers[cell], this.numbers[next]];
+    if (a === b) return;
+    this.near[a].set(b, (this.near[a].get(b) ?? 0) + 1);
+    this.near[b].set(a, (this.near[b].get(a) ?? 0) + 1);
+  }
+
+  /** Returns the piece that another one is part of now. */
+  private home(piece: number): number {
+    let at = piece;
+    while (this.homes[at] !== at) at = this.homes[at] = this.homes[this.homes[at]];
+    return at;
+  }
+
+  /** Tells how much a piece would like to join another one: along a long border, and if both look alike. */
+  private pull(piece: number, other: number, border: number): number {
+    const [a, b] = [this.paints[this.own[piece] - 1], this.paints[this.own[other] - 1]];
+    return border / (ALIKE + (a && b ? differ(a, b) : NOTHING));
+  }
+
+  /** Lets a piece join the neighbour that suits it best. */
+  private join(piece: number): void {
+    const near = new Map<number, number>();
+    for (const [other, border] of this.near[piece]) {
+      const home = this.home(other);
+      if (home !== piece) near.set(home, (near.get(home) ?? 0) + border);
+    }
+    let [best, most] = [-1, 0];
+    for (const [other, border] of near) {
+      const pull = this.pull(piece, other, border);
+      if (pull > most) [best, most] = [other, pull];
+    }
+    if (best < 0) return;
+    this.homes[piece] = best;
+    this.sizes[best] += this.sizes[piece];
+    const into = this.near[best];
+    for (const [other, border] of near) {
+      if (other !== best) into.set(other, (into.get(other) ?? 0) + border);
+    }
+  }
+
+  /** Lets all pieces with fewer cells join others, the smallest ones first. Returns the grid that is left. */
+  without(least: number): Grid {
+    const isSmall = (piece: number): boolean =>
+      this.homes[piece] === piece && this.sizes[piece] < least;
+    let small = this.homes.filter(isSmall);
+    for (let before = Infinity; small.length && small.length < before;) {
+      for (const piece of small.toSorted((a, b) => this.sizes[a] - this.sizes[b])) {
+        if (isSmall(piece)) this.join(piece);
+      }
+      before = small.length;
+      small = small.filter(isSmall);
+    }
+    const cells = this.grid.cells.map((_, cell) => this.own[this.home(this.numbers[cell])]);
+    return { ...this.grid, cells };
+  }
+}
+
+/** Lets spots and holes with fewer cells join what is around them. */
+export const cleaned = (grid: Grid, least: number): Grid => new Joining(grid).without(least);
+
+/** Reads a colour with hexadecimal digits. */
+const read = (colour: string): Rgb => {
+  const all = parseInt(colour, 16);
+  return [all >> 16, (all >> 8) & 255, all & 255];
+};
 
 /** Writes a colour with hexadecimal digits. */
 const written = (colour: Rgb): string =>
@@ -255,7 +403,7 @@ export function sortColours(raster: Raster, most: number, dropsBackground: boole
   const cells = Uint8Array.from(is, (there, cell) =>
     there && colours.length ? nearest(colourAt(raster, cell), colours) + 1 : 0,
   );
-  return cleaned(calmed({ width, height, cells, colours: colours.map(written) }));
+  return calmed({ width, height, cells, colours: colours.map(written) });
 }
 
 /** Returns a grid that only knows where something is. */
@@ -265,147 +413,12 @@ export const flattened = (grid: Grid): Grid => ({
   colours: grid.colours.slice(0, 1),
 });
 
-/** Returns how far a line may be off, in cells, for a detail from 0 to 1. */
-export const toleranceOf = (detail: number, { width, height }: Grid): number =>
-  STAIRS + (COARSEST * (1 - detail) ** 2 * Math.max(width, height)) / FULL;
-
-/** Returns the distance of a point from the line between two others. */
-function off(point: Spot, from: Spot, to: Spot): number {
-  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-  const long = dx * dx + dy * dy;
-  const along = long ? ((point[0] - from[0]) * dx + (point[1] - from[1]) * dy) / long : 0;
-  const share = Math.max(0, Math.min(1, along));
-  return Math.hypot(point[0] - from[0] - dx * share, point[1] - from[1] - dy * share);
-}
-
-/** Leaves out the points of a line that are nearly on the way between others (Douglas–Peucker). */
-export function thin(line: Spot[], tolerance: number): Spot[] {
-  const keeps = new Set([0, line.length - 1]);
-  const open: [number, number][] = [[0, line.length - 1]];
-  for (let span = open.pop(); span; span = open.pop()) {
-    const [first, last] = span;
-    let [worst, far] = [0, tolerance];
-    for (let i = first + 1; i < last; i++) {
-      const distance = off(line[i], line[first], line[last]);
-      if (distance > far) [worst, far] = [i, distance];
-    }
-    if (!worst) continue;
-    keeps.add(worst);
-    open.push([first, worst], [worst, last]);
-  }
-  return line.filter((_, i) => keeps.has(i));
-}
-
-/** Tells which of two points comes first in the rows of a picture. */
-const order = (a: Spot, b: Spot): number => a[1] - b[1] || a[0] - b[0];
-
-/** Thins a line the same way in both directions, so that both sides of a border keep the same points. */
-function thinBoth(line: Spot[], tolerance: number): Spot[] {
-  const [first, last] = [line[0], line.at(-1) ?? line[0]];
-  const way = order(first, last) || order(line[1], line.at(-2) ?? line[1]);
-  return way <= 0 ? thin(line, tolerance) : thin(line.toReversed(), tolerance).toReversed();
-}
-
-/** Follows the borders of the pieces of a grid. */
-class Borders {
-  /** The number of the piece of each cell. */
-  private readonly numbers: Int32Array;
-
-  /** Knows the grid, and how far lines may be off. */
-  constructor(
-    private readonly grid: Grid,
-    private readonly tolerance: number,
-  ) {
-    [this.numbers] = pieces(grid);
-  }
-
-  /** Returns the areas of all pieces with something in them, each with the number of its colour. */
-  areas(): [number, Area][] {
-    const { width, height, cells } = this.grid;
-    const seen = new Uint8Array(cells.length);
-    const all = new Map<number, [number, Area]>();
-    for (let cell = 0; cell < cells.length; cell++) {
-      const isTop = this.piece(cell % width, Math.floor(cell / width) - 1) !== this.numbers[cell];
-      if (!cells[cell] || !isTop || seen[cell]) continue;
-      const ring = this.closed(this.ring(cell, seen));
-      const entry = all.get(this.numbers[cell]) ?? [cells[cell], []];
-      if (ring.length > 2) entry[1].push(ring);
-      all.set(this.numbers[cell], entry);
-    }
-    if (!height) return [];
-    const areas = [...all.values()].map(([colour, rings]): [number, Area] => [
-      colour,
-      rings.toSorted((a, b) => surface(b) - surface(a)),
-    ]);
-    return areas.filter(([, area]) => area.length > 0 && surface(area[0]) > 0);
-  }
-
-  /** Returns the number of the piece at a place, or a negative one outside. */
-  private piece(x: number, y: number): number {
-    const { width, height } = this.grid;
-    return x < 0 || y < 0 || x >= width || y >= height ? -1 : this.numbers[y * width + x];
-  }
-
-  /** Follows a border from the top of a cell on, with its piece on the right. Marks the tops that it passes. */
-  private ring(cell: number, seen: Uint8Array): Spot[] {
-    const { width } = this.grid;
-    const own = this.numbers[cell];
-    const start: Spot = [cell % width, Math.floor(cell / width)];
-    const ring: Spot[] = [];
-    let [[x, y], dx, dy] = [start, 1, 0];
-    do {
-      if (dx === 1) seen[y * width + x] = 1;
-      ring.push([x, y]);
-      [x, y] = [x + dx, y + dy];
-      const right = this.piece(x + (dx - dy - 1) / 2, y + (dy + dx - 1) / 2) === own;
-      const left = this.piece(x + (dx + dy - 1) / 2, y + (dy - dx - 1) / 2) === own;
-      if (!right) [dx, dy] = [-dy, dx];
-      else if (left) [dx, dy] = [dy, -dx];
-    } while (x !== start[0] || y !== start[1] || dx !== 1);
-    return ring;
-  }
-
-  /** Tells whether more than two borders meet at a point. */
-  private isKnot([x, y]: Spot): boolean {
-    const around = [
-      this.piece(x - 1, y - 1),
-      this.piece(x, y - 1),
-      this.piece(x, y),
-      this.piece(x - 1, y),
-    ];
-    return around.filter((piece, i) => piece !== around[(i + 1) % 4]).length > 2;
-  }
-
-  /** Thins a ring from one knot to the next one. One without knots begins at its first point in the picture. */
-  private closed(ring: Spot[]): Spot[] {
-    const knots = ring.flatMap((spot, i) => (this.isKnot(spot) ? [i] : []));
-    if (!knots.length) {
-      const first = ring.reduce((best, spot, i) => (order(spot, ring[best]) < 0 ? i : best), 0);
-      knots.push(first);
-    }
-    const round = [...ring.slice(knots[0]), ...ring.slice(0, knots[0]), ring[knots[0]]];
-    const stops = [...knots.map((knot) => knot - knots[0]), ring.length];
-    const lines = stops.slice(1).map((stop, i) => round.slice(stops[i], stop + 1));
-    return lines.flatMap((line) => thinBoth(line, this.tolerance).slice(0, -1));
-  }
-}
-
 /** Returns twice the surface of a ring, which is negative if it is a hole. */
 export function surface(ring: Spot[]): number {
   return ring.reduce((sum, [x, y], i) => {
     const [u, v] = ring[(i + 1) % ring.length];
     return sum + x * v - u * y;
   }, 0);
-}
-
-/** Returns the areas of each colour. */
-export function partsOf(grid: Grid, detail: number): Part[] {
-  const areas = new Borders(grid, toleranceOf(detail, grid)).areas();
-  const parts = grid.colours.map((colour, i) => ({
-    colour,
-    areas: areas.filter(([number]) => number === i + 1).map(([, area]) => area),
-  }));
-  return parts.filter((part) => part.areas.length > 0);
 }
 
 /** Cuts an area into triangles. Returns all points, and three numbers of them for each triangle, clockwise. */
@@ -421,42 +434,6 @@ export function cut(area: Area): [Spot[], [number, number, number][]] {
     return isClockwise ? [a, b, c] : [a, c, b];
   });
   return [spots, triangles];
-}
-
-/** Returns the longest line around something. */
-export function outline(grid: Grid, detail: number): Spot[] {
-  const areas = partsOf(flattened(grid), detail).flatMap((part) => part.areas);
-  const round = (ring: Spot[]): number =>
-    ring.reduce((sum, [x, y], i) => {
-      const [u, v] = ring[(i + 1) % ring.length];
-      return sum + Math.hypot(u - x, v - y);
-    }, 0);
-  const rings = areas.map(([ring]) => ring).toSorted((a, b) => round(b) - round(a));
-  return rings[0] ?? [];
-}
-
-/** Returns the number of the point of a ring that is nearest to a place, and how far away that is. */
-function nearestTo(ring: Spot[], [x, y]: Spot): [number, number] {
-  const far = ring.map(([u, v]) => Math.hypot(u - x, v - y));
-  const best = Math.min(...far);
-  return [far.indexOf(best), best];
-}
-
-/** Returns a way around all separate parts: around one, then on to the nearest one that is left. */
-export function tour(grid: Grid, detail: number): Spot[] {
-  const areas = partsOf(flattened(grid), detail).flatMap((part) => part.areas);
-  const left = areas.map(([ring]) => ring).toSorted((a, b) => boxOf(a)[0][0] - boxOf(b)[0][0]);
-  if (left.length < 2) return left[0] ?? [];
-  const way: Spot[] = [];
-  let place: Spot = [0, 0];
-  for (let next = left.shift(); next; next = left.shift()) {
-    const [start] = nearestTo(next, place);
-    way.push(...next.slice(start), ...next.slice(0, start + 1));
-    place = next[start];
-    const from = place;
-    left.sort((a, b) => nearestTo(a, from)[1] - nearestTo(b, from)[1]);
-  }
-  return way;
 }
 
 /** Returns places all over a shape that are so many cells apart, in rows that are shifted by half. */
@@ -482,16 +459,19 @@ export function spread({ width, height, cells }: Grid, gap: number): Spot[] {
 }
 
 /** Returns the corners of the box around some points. */
-export const boxOf = (spots: Spot[]): [Spot, Spot] =>
-  spots.length
-    ? [
-        [Math.min(...spots.map(([x]) => x)), Math.min(...spots.map(([, y]) => y))],
-        [Math.max(...spots.map(([x]) => x)), Math.max(...spots.map(([, y]) => y))],
-      ]
-    : [
-        [0, 0],
-        [0, 0],
-      ];
+export function boxOf(spots: Spot[]): [Spot, Spot] {
+  const [low, high]: [Spot, Spot] = [
+    [Infinity, Infinity],
+    [-Infinity, -Infinity],
+  ];
+  for (const spot of spots) {
+    for (const axis of [0, 1]) {
+      low[axis] = Math.min(low[axis], spot[axis]);
+      high[axis] = Math.max(high[axis], spot[axis]);
+    }
+  }
+  return spots.length ? [low, high] : NO_BOX;
+}
 
 /** Returns the corners of the box around everything. */
 export function boundsOf({ width, cells }: Grid): [Spot, Spot] {
@@ -505,10 +485,5 @@ export function boundsOf({ width, cells }: Grid): [Spot, Spot] {
       high[axis] = Math.max(high[axis], spot[axis] + 1);
     }
   });
-  return low[0] === Infinity
-    ? [
-        [0, 0],
-        [0, 0],
-      ]
-    : [low, high];
+  return low[0] === Infinity ? NO_BOX : [low, high];
 }
