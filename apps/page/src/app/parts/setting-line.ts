@@ -5,6 +5,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import type { Field } from '../core/data';
 import type { Steps } from '../core/steps';
 import { Builder } from '../state/builder';
+import { KNOWN } from '../state/panes';
 import { Session } from '../state/session';
 import { Names } from './names';
 import { Wheel } from './wheel';
@@ -18,7 +19,7 @@ import { Wheel } from './wheel';
     class: 'grid items-center gap-2 py-0.5 ps-1.5',
     '[class]':
       "field().kind === 'text' ? 'grid-cols-[minmax(0,1fr)_10rem]' : 'grid-cols-[minmax(0,1fr)_7.5rem_2rem]'",
-    '[title]': 'field().key',
+    '[title]': "tip() ? '' : field().key",
   },
 })
 export class SettingLine {
@@ -36,6 +37,13 @@ export class SettingLine {
   protected readonly options = computed(() => {
     const { options, value } = this.field();
     return !options.length || options.includes(value) ? options : [value, ...options];
+  });
+
+  /** What it does, if it has a name of ours. Other names have their own tip. */
+  protected readonly tip = computed(() => {
+    const { key, label } = this.field();
+    const setting = label && KNOWN.get(`${this.games()[0]}/${key}`);
+    return setting ? `${label}\n${setting.text}\nIn the file: ${key}` : null;
   });
 
   /** How its number changes in steps, if it has one. */

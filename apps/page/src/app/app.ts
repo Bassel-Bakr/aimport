@@ -32,6 +32,7 @@ import { Builder } from './state/builder';
 import { Catalog } from './state/catalog';
 import { Layout } from './state/layout';
 import { isWeb } from './state/link';
+import { Motion } from './state/motion';
 import { News } from './state/news';
 import { Notice } from './state/notice';
 import { Panes, type Place, type Tab } from './state/panes';
@@ -91,6 +92,8 @@ export class App {
   protected readonly panes = inject(Panes);
   /** The arrangement of the sides. */
   protected readonly layout = inject(Layout);
+  /** What animates the tips of settings. */
+  private readonly motion = inject(Motion);
   /** The colours. */
   protected readonly theme = inject(Theme);
   /** Whether files are opened and downloaded. */
@@ -117,7 +120,7 @@ export class App {
 
   /** Reads the list, opens what the address names, and scrolls to the results of runs. */
   constructor() {
-    showTips();
+    showTips((place, isThere) => this.motion.picture(place, isThere));
     this.panes.follow();
     void inject(Catalog).refresh();
     afterRenderEffect(() => {

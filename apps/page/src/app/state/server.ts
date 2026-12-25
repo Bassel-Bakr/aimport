@@ -13,6 +13,7 @@ import type {
   Plan,
   Post,
   Preview,
+  Scene,
   Traits,
 } from '../core/data';
 import { type Download, save } from '../core/download';
@@ -110,6 +111,13 @@ export class Server {
     const second = other === undefined ? `convert=${Number(this.converts())}` : `beside=${other}`;
     const query = `${this.about(id)}&time=${TIME}&life=${life}&seed=${seed}&${second}`;
     return plan ? this.send(`/api/build?${query}`, plan) : this.ask(`/api/play?${query}`);
+  }
+
+  /** Plays only a copy for some seconds in which nobody shoots. */
+  async glimpse(id: number, seed: number, plan: Plan, time: number): Promise<Scene> {
+    const query = `${this.about(id)}&time=${time}&life=0&seed=${seed}&convert=0`;
+    const pair = await this.send<Pair>(`/api/build?${query}`, plan);
+    return pair.scenes[0];
   }
 
   /** Begins a run of a version. */

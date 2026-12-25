@@ -1,6 +1,9 @@
 <span
   class="text-muted-foreground wrap-anywhere"
   [appNames]="field().label ?? '`' + field().key + '`'"
+  [attr.data-tip]="tip()"
+  [attr.data-group]="group()"
+  [attr.data-setting]="field().key"
   [games]="games()"
 ></span>
 @if (options().length) {

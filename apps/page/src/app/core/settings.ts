@@ -15,6 +15,8 @@ export interface Setting {
   name: string;
   /** What it does. */
   text: string;
+  /** Whether it can change how bots move. */
+  moves: boolean;
 }
 
 /** Settings that belong together. */

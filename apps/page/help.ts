@@ -54,6 +54,9 @@ const ABOVE = `What the settings of both games are called and what they do. Each
 report uses, and most have another one in the editor of the game. A name with a heading in front of it, such as "Score per...
 Kill", is the label "Kill" below the heading "Score per...". \`–\` means that the editor has no name for it, or that we do
 not know it. \`#\` stands for a number.`;
+/** The parts of the neutral scenario that decide how bots move (docs/builder.md). */
+const MOVES =
+  /\b(bot\.(patterns|pattern_time|patterns_in_order|approach|dash|boost)|character\.movement|time_scale)\b/;
 const DAY = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
 /** What the page shows of the file of a setting. */
@@ -68,6 +71,8 @@ interface Prop {
   label: string;
   /** What it does. */
   text: string;
+  /** Whether it can change how bots move. */
+  moves: boolean;
 }
 
 /** Returns the cells of a row. */
@@ -115,7 +120,7 @@ async function prop(game: string, path: string): Promise<Prop> {
   if (before || !label || !text.trim() || !EDITORS[game].includes(title)) {
     throw new Error(`${path} is no setting that the page can show`);
   }
-  return { game, title, key, label, text: text.trim() };
+  return { game, title, key, label, text: text.trim(), moves: MOVES.test(field('scenario')) };
 }
 
 /** Reads all settings of a game. */
@@ -136,7 +141,8 @@ function group(props: Prop[], game: string, title: string): Group {
   const same = Map.groupBy(own, ({ label, text }) => `${label}\n${text}`);
   const settings = [...same.values()].map((all): Setting => {
     const [{ label, text }] = all;
-    return { game, keys: all.map(({ key }) => key), name: label, text };
+    const moves = all.some((it) => it.moves);
+    return { game, keys: all.map(({ key }) => key), name: label, text, moves };
   });
   return { game, title, settings };
 }

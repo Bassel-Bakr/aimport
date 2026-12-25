@@ -77,7 +77,7 @@ under the mouse because the panel scrolls does not count, so scrolling changes n
 
 ## What a setting does
 
-The tip of a setting that changes how bots move also has an animation. It starts after the mouse has rested there for half a second. The same bot
+The tip over the name of a setting says what it does and what it is called in the file. If it changes how bots move, the tip also has an animation. It starts after the mouse has rested there for half a second. The same bot
 moves in it twice: with the value of now, and with a higher or lower one. Both are really played by the simulation, with the copy as it
 is, so the animation shows what the setting does in this scenario.
 
