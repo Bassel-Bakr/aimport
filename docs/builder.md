@@ -23,8 +23,8 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - Places and sizes snap to 10 cm. With Alt they do not.
 5. **Paths.** "Export" with "Path" (docs/app.md) opens a copy whose bot follows the marked stretch again and again. That is one
    change like all others: the pictures show it at once, and "Undo" takes it back.
-6. **Points in shapes.** Spawn points or waypoints in a circle, a polygon or another shape, spread evenly, which stay one thing that can
-   be moved, resized and changed later (see "Points in shapes").
+6. **Spawns and shapes.** Spawn points or waypoints in a circle, a polygon or another shape, spread evenly, which stay one thing that can
+   be moved, resized and changed later (see "Spawns and shapes").
 7. **Shapes.** "Import a shape" in the panel of the map takes a picture, an SVG or a text and puts it where the
    middle of the upper picture looks: flat on a wall, or facing the player and standing on what is there. It becomes one of these:
    - **Prop:** a flat body with the colours of the picture, which nothing touches.
@@ -49,7 +49,7 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
 
 ## The panels
 
-Everything about the copy is in panels: name and save, description, map, points in shapes, the settings of the scenario, the player, the
+Everything about the copy is in panels: name and save, description, map, spawns and shapes, the settings of the scenario, the player, the
 weapons, the bots, their movement and others, and what the scenario does not use. A panel is only there if the copy has something for it.
 
 - **Fold.** A click on the heading opens or folds a panel. Each heading has an icon.
@@ -94,9 +94,9 @@ is, so the animation shows what the setting does in this scenario.
   settings that only matter after a hit, because nobody shoots here.
 - Somebody who asked their system for less motion sees both trails without movement.
 
-## Points in shapes
+## Spawns and shapes
 
-A click on a shape in the panel "Points in shapes" puts it where the middle of the upper picture looks, flat on a wall or facing the
+A click on a shape in the panel "Spawns and shapes" puts it where the middle of the upper picture looks, flat on a wall or facing the
 player. It is selected then, and the same buttons give it another form until "Done".
 
 - **Spawn points** for the bots, or **waypoints** which one bot follows round and round, like a path from "Export".
@@ -308,7 +308,7 @@ The panel "Description" has what the file of the copy says about itself. None of
 - A Reflex map has corners and no turns. A block that was turned there shows a turn of 0 again, with the box around its corners.
 - Two settings that must fit together are not checked. The simulation shows what comes out.
 - The limits of the simulation are those of docs/app.md.
-- Points in shapes: a saved copy only has the points. Their shape is still there after "Edit a copy" of the original, where the changes are
+- Spawns and shapes: a saved copy only has the points. Their shape is still there after "Edit a copy" of the original, where the changes are
   remembered, but not after opening the saved copy itself. A Reflex map takes no waypoints. A bot that does not fly falls down from spawn
   points in the air.
 - Aimbeast: taking a path away also gives the bot and the scenario their old settings back, except those that somebody has changed since then. A path that became a track of

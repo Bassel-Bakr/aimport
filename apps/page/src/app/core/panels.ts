@@ -37,7 +37,7 @@ export const PANELS: Record<PanelId, { name: string; icon: string }> = {
   save: { name: 'Name and save', icon: 'icon-[lucide--save]' },
   about: { name: 'Description', icon: 'icon-[lucide--text-align-start]' },
   map: { name: 'Map', icon: 'icon-[lucide--box]' },
-  points: { name: 'Points in shapes', icon: 'icon-[lucide--hexagon]' },
+  points: { name: 'Spawns and shapes', icon: 'icon-[lucide--hexagon]' },
   scenario: { name: 'Scenario', icon: 'icon-[lucide--sliders-horizontal]' },
   player: { name: 'Player', icon: 'icon-[lucide--user]' },
   weapon: { name: 'Weapon', icon: 'icon-[lucide--crosshair]' },
