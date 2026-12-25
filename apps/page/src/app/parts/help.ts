@@ -14,7 +14,7 @@ import {
 
 import { type Result, count, find } from '../core/features';
 import { LOOKS } from '../core/looks';
-import { ABOUT, ENDS, GROUPS, INTRO, NOTE, RELEASES, SECTIONS } from '../core/pages.gen';
+import { ABOUT, CREDITS, ENDS, GROUPS, INTRO, NOTE, RELEASES, SECTIONS } from '../core/pages.gen';
 import { KINDS } from '../core/releases';
 import { seek } from '../core/settings';
 import { News } from '../state/news';
@@ -24,9 +24,9 @@ import { Names } from './names';
 const RESULTS: Result[] = ['same', 'close', 'searched', 'left'];
 
 /** A page of the help. */
-type Page = 'about' | 'features' | 'settings' | 'news';
+type Page = 'about' | 'features' | 'settings' | 'news' | 'credits';
 
-/** Shows the text about the app, the features, the settings and the versions in place of everything else. */
+/** Shows the text about the app, the features, the settings, the versions and the credits in place of everything else. */
 @Component({
   selector: 'app-help',
   imports: [Names],
@@ -51,6 +51,8 @@ export class Help {
   private top: number | null = null;
   /** The text about the app. */
   protected readonly about = ABOUT;
+  /** The people who helped and the software in the app. */
+  protected readonly credits = CREDITS;
   /** What stands above the tables. */
   protected readonly intro = INTRO;
   /** What stands above the settings. */

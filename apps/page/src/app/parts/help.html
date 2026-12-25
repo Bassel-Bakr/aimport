@@ -80,6 +80,14 @@
     <span class="text-muted-foreground text-xs tabular-nums max-md:hidden">{{ release.date }}</span>
   </button>
   } }
+  <button
+    class="line max-md:w-auto max-md:whitespace-nowrap"
+    type="button"
+    [attr.aria-current]="page() === 'credits'"
+    (click)="open('credits')"
+  >
+    Credits
+  </button>
 </nav>
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
   @if (page() === 'features') {
@@ -156,6 +164,8 @@
   <div #text class="relative min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-16 md:px-8" tabindex="-1">
     @if (page() === 'about') {
     <div class="prose" [innerHTML]="about"></div>
+    } @else if (page() === 'credits') {
+    <div class="prose" [innerHTML]="credits"></div>
     } @else if (page() === 'news') { @for (release of releases; track release.version) {
     <section class="pb-10" [attr.data-part]="release.version">
       <h2 class="flex flex-wrap items-baseline gap-x-3 text-xl font-semibold tracking-tight">

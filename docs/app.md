@@ -107,7 +107,7 @@ the settings of the mouse, the last runs and the keys. It opens by itself after 
 
 ### The help
 
-"Help" covers the page. It has the texts of `docs/about.md`, `docs/features.md`, the props and `CHANGELOG.md`, with
+"Help" covers the page. It has the texts of `docs/about.md`, `docs/features.md`, the props, `CHANGELOG.md` and `docs/credits.md`, with
 a list of their sections on the left. "Back" above it, "Help" and the Esc key go back to the scenario.
 
 - The tables of the features show one direction at a time, so they have one result for each feature instead of two.
@@ -123,6 +123,8 @@ a list of their sections on the left. "Back" above it, "Help" and the Esc key go
   those without one come last. Settings with the same name and text are one row. The search finds a setting by its name in
   the files, by its name in the game and by what it does. `#setting/KovaaKs/ScorePerKill` in the address opens it at one
   setting, so a link can be shared, and the Back button of the browser returns to where somebody clicked.
+- "Credits" names the people who helped, with what they did and a public link, how to help, and the software in AimPort. Its links
+  open in a new tab, so that the scenario stays open.
 
 ## How it is built
 

@@ -61,8 +61,8 @@ starts it by hand under "Actions". Before the first time, "GitHub Actions" must 
 
 ## Help
 
-The button "Help" opens four pages in both kinds of the app: `docs/about.md`, `docs/features.md`, the settings from their props
-(docs/app.md) and `CHANGELOG.md`.
+The button "Help" opens five pages in both kinds of the app: `docs/about.md`, `docs/features.md`, the settings from their props
+(docs/app.md), `CHANGELOG.md` and `docs/credits.md`.
 `apps/page/help.ts` turns them into code when the page is built, so each text exists only once.
 The build stops if the first version in `CHANGELOG.md` is not the one in `Cargo.toml`, so no version comes without notes.
 

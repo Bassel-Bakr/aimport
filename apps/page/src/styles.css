@@ -352,6 +352,9 @@
   .prose strong {
     @apply text-foreground font-medium;
   }
+  .prose a {
+    @apply text-foreground decoration-ring focus-visible:ring-ring/50 rounded-xs underline underline-offset-4 outline-none hover:decoration-current focus-visible:ring-3;
+  }
   .prose table {
     @apply mb-4 w-full;
   }

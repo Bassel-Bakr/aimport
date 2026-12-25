@@ -85,6 +85,10 @@ const cellsOf = (line: string): string[] =>
 /** Returns the rows of the table in a part of a text. */
 const rowsOf = (lines: string[]): string[] => lines.filter((line) => line.startsWith('|')).slice(2);
 
+/** Lets the links of a text open in a new tab. */
+const outside = (html: string): string =>
+  html.replaceAll('<a href="https:', '<a target="_blank" rel="noopener" href="https:');
+
 /** Reads a row of the features. */
 function feature(line: string): Feature {
   const cells = cellsOf(line);
@@ -183,8 +187,8 @@ function checkNewest([newest]: Release[], cargo: string): void {
   if (newest.version !== version) throw new Error(`CHANGELOG.md does not begin with ${version}`);
 }
 
-const [about, features] = await Promise.all(
-  ['about.md', 'features.md'].map((file) => Bun.file(`${DOCS}/${file}`).text()),
+const [about, features, credits] = await Promise.all(
+  ['about.md', 'features.md', 'credits.md'].map((file) => Bun.file(`${DOCS}/${file}`).text()),
 );
 const [intro, ...parts] = features.split(/^## /m);
 const sections = parts.map(section);
@@ -203,6 +207,9 @@ import type { Group } from './settings';
 
 /** The text about AimPort, as HTML. */
 export const ABOUT: string = ${JSON.stringify(Bun.markdown.html(about))};
+
+/** The people who helped and the software in the app, as HTML. */
+export const CREDITS: string = ${JSON.stringify(outside(Bun.markdown.html(credits)))};
 
 /** What stands above the tables of features, as HTML. */
 export const INTRO: string = ${JSON.stringify(Bun.markdown.html(intro.replace(/^# .*/, '')))};
