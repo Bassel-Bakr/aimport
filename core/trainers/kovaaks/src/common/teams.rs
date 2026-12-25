@@ -29,13 +29,24 @@ impl Teams {
     }
 }
 
-/// Returns the team of a bot in each of its slots.
-pub(crate) fn slot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Vec<Teams> {
-    let teams = top.text("BotTeams").split(';').chain(std::iter::repeat(""));
-    let slots = top.text("AddedBots").split(';').zip(teams);
-    let slots = slots.filter(|(slot, _)| {
-        let mut names = slots::slot_bots(profiles, slot).into_iter();
-        names.any(|found| found.eq_ignore_ascii_case(name))
-    });
-    slots.map(|(_, team)| Teams::of(team)).collect()
+/// The bots that can be in each slot, with its team.
+pub(crate) struct Roster(Vec<(Vec<String>, Teams)>);
+
+impl Roster {
+    /// Reads the slots of a scenario.
+    pub(crate) fn read(top: &Settings, profiles: &Profiles) -> Self {
+        let teams = top.text("BotTeams").split(';').chain(std::iter::repeat(""));
+        let slots = top.text("AddedBots").split(';').zip(teams);
+        let slots = slots.map(|(slot, team)| (slots::slot_bots(profiles, slot), Teams::of(team)));
+        Self(slots.collect())
+    }
+
+    /// Returns the team of a bot in each of its slots.
+    pub(crate) fn teams(&self, name: &str) -> impl Iterator<Item = Teams> + Clone {
+        let slots = self.0.iter().filter(move |(names, _)| {
+            let mut names = names.iter();
+            names.any(|found| found.eq_ignore_ascii_case(name))
+        });
+        slots.map(|(_, team)| *team)
+    }
 }

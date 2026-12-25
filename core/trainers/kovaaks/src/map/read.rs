@@ -10,7 +10,7 @@ mod tests;
 use std::collections::BTreeMap;
 
 use crate::common::step::Step;
-use crate::common::teams::{Teams, slot_teams};
+use crate::common::teams::{Roster, Teams};
 use crate::common::waypoints::Path;
 use crate::file::profiles::Profiles;
 use crate::map::colours::Colours;
@@ -376,6 +376,6 @@ fn scaled_zone(zone: &Zone, scale: f64) -> Zone {
 
 /// Returns the teams of a bot in all of its slots.
 fn bot_teams(top: &Settings, profiles: &Profiles, name: &str) -> Teams {
-    let teams = slot_teams(top, profiles, name).into_iter();
-    teams.fold(Teams(0), Teams::with)
+    let roster = Roster::read(top, profiles);
+    roster.teams(name).fold(Teams(0), Teams::with)
 }

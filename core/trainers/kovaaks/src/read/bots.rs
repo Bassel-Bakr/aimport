@@ -5,6 +5,7 @@ mod tests;
 
 use crate::body::read::{HEALING, heals};
 use crate::common::fuse::AT_ONCE;
+use crate::common::teams::Roster;
 use crate::crouch::read as crouching;
 use crate::dash::{drifts, read as dashes, sprints};
 use crate::file::kinds::{ABILITIES, BOT, DASH, DODGE, SPRINT};
@@ -35,14 +36,19 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
         .iter()
         .map(|kind| kind.name.clone())
         .collect();
+    let roster = Roster::read(top, profiles);
     for kind in &mut bots.value.kinds {
-        let mut bot = bot(profiles, &kind.name, &named_by, top);
+        let is_mate = is_mate(top, &roster, &kind.name);
+        let mut bot = bot(profiles, &kind.name, &named_by, top, is_mate);
         let others = names.iter().filter(|name| **name != kind.name);
-        let has_enemies = has_enemies(top, profiles, &kind.name, others.map(String::as_str));
-        if !has_enemies {
+        let foes = gunfire::Foes {
+            player: !is_mate,
+            bots: has_enemies(&roster, &kind.name, others.map(String::as_str)),
+        };
+        if !foes.bots {
             bot.value.pushes.clear();
         }
-        arm(profiles, &mut bot, &kind.name, top, has_enemies);
+        arm(profiles, &mut bot, &kind.name, top, foes);
         kind.profile = Some(bot);
     }
     groups::apply(&mut bots.value, &groups::read(profiles, top));
@@ -50,8 +56,14 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     Ok(bots)
 }
 
-/// Reads a bot. Hits on one in the player's team do not count.
-fn bot(profiles: &Profiles, name: &str, named_by: &[String], top: &Settings) -> Sourced<Bot> {
+/// Reads a bot, which may be in the player's team. Hits on one that is do not count.
+fn bot(
+    profiles: &Profiles,
+    name: &str,
+    named_by: &[String],
+    top: &Settings,
+    is_mate: bool,
+) -> Sourced<Bot> {
     let found = profiles.find(&BOT, name, named_by);
     let profile = &found.value;
     let body_name = profile.text("CharacterProfile");
@@ -66,7 +78,6 @@ fn bot(profiles: &Profiles, name: &str, named_by: &[String], top: &Settings) -> 
     let patterns = patterns(profiles, &found, &body.value, &mut character, needs_keys);
     let run = top.number("Timelimit").unwrap_or_default();
     let side = patterns::only_side(profiles, &patterns, &found.sources, run);
-    let is_mate = is_mate(top, profiles, name);
     let teams = ["PlayerTeam", "BotTeams"];
     let teams = top.sourced((), if is_mate { &teams } else { &[] });
     let scores = !is_mate && !profile.flag("DisableScoring");
@@ -148,15 +159,17 @@ pub(crate) fn shoots(profiles: &Profiles, bot: &Settings, body: &Settings) -> bo
     gunfire::read(profiles, bot, body).is_some()
 }
 
-/// Reads what a bot shoots, and adds it to the bot.
-fn arm(profiles: &Profiles, bot: &mut Sourced<Bot>, name: &str, top: &Settings, has_enemies: bool) {
+/// Reads what a bot shoots at others, and adds it to the bot.
+fn arm(
+    profiles: &Profiles,
+    bot: &mut Sourced<Bot>,
+    name: &str,
+    top: &Settings,
+    foes: gunfire::Foes,
+) {
     let settings = BOT.read(profiles.section(&BOT, name));
     let body = profiles.character(settings.text("CharacterProfile"));
     let gun = gunfire::read(profiles, &settings, &body);
-    let foes = gunfire::Foes {
-        player: !is_mate(top, profiles, name),
-        bots: has_enemies,
-    };
     let costs_points = top.signed("ScoreLossPerDamageTaken") != 0.0;
     gunfire::arm(
         bot,
