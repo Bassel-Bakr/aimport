@@ -145,7 +145,7 @@ fn wedge(corner: Point, one: Point, other: Point, normal: Point, depth: f64) -> 
     Block {
         kind: WEDGE.name,
         position: corner - normal * start,
-        rotation: Rotation::from_axes([x, y, up]),
+        rotation: Rotation::lying(x, y),
         scale: size * 0.01,
     }
 }

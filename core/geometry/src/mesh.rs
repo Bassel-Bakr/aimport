@@ -112,8 +112,10 @@ impl Part {
     }
 
     /// Turns the shape in the same box, so that its own axes have these
-    /// directions. The third one must be the cross product of the first two.
+    /// directions.
     pub fn turned(self, axes: [Axis; 3]) -> Self {
+        let [ahead, right, up] = axes.map(Axis::step);
+        assert_eq!(ahead.cross(right), up, "a turn does not mirror");
         Self { axes, ..self }
     }
 

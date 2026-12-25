@@ -209,7 +209,7 @@ fn box_solid(rectangle: &Rectangle, thickness: f64, surface: Surface) -> Solid {
     Solid {
         shape: Shape::Box,
         position: rectangle.middle,
-        rotation: Rotation::from_axes([one, other, one.cross(other)]),
+        rotation: Rotation::lying(one, other),
         size: Point::new(length, width, thickness),
         surface,
     }

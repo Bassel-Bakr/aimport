@@ -124,7 +124,7 @@ fn smallest_box(faces: &[Face], corners: &[Point]) -> Option<(Point, Rotation, P
 /// normal, which must be at right angles to the step.
 pub(crate) fn along(step: Point, normal: Point) -> Rotation {
     let x = (step - normal * step.dot(normal)).unit();
-    Rotation::from_axes([x, normal.cross(x), normal])
+    Rotation::standing(x, normal)
 }
 
 /// Returns a turn about the axis up by some quarters of a circle, after which

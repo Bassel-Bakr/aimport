@@ -396,7 +396,7 @@ impl Rink {
         let up = Point::new(0.0, 0.0, 1.0);
         Zone {
             position: Point::new(x, y, self.floor + ZONE.z / 2.0),
-            rotation: Rotation::from_axes([along, up.cross(along), up]),
+            rotation: Rotation::standing(along, up),
             size: ZONE,
             effect: Effect::Launch(Launch {
                 way: (along * OUTWARD.cos() + to_wall * OUTWARD.sin()).unit(),

@@ -11,6 +11,14 @@ fn block() -> Placement {
     }
 }
 
+/// Axes that would mirror a shape are refused.
+#[test]
+#[should_panic(expected = "a turn does not mirror")]
+fn shapes_are_not_mirrored() {
+    let quarter = Part::new(Shape::Quarter, [0.0; 3], [1.0, 2.0, 3.0]);
+    let _ = quarter.turned([Axis::Y, Axis::X, Axis::Z]);
+}
+
 /// The block for a solid has the same corners, also if the shape of the mesh
 /// is the same after a turn.
 #[test]

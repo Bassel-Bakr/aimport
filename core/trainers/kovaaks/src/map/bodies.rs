@@ -120,7 +120,7 @@ fn smallest_box(
     Some(Solid {
         shape: Shape::Box,
         position: middle,
-        rotation: Rotation::from_axes([along, normal.cross(along), normal]),
+        rotation: Rotation::standing(along, normal),
         size: Point::from(size.axes().map(|length| length.max(thinnest))),
         surface,
     })

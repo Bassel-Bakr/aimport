@@ -147,10 +147,19 @@ impl Rotation {
         }
     }
 
+    /// Builds the turn that moves the axes forward and to the right to two directions of length 1 at right angles.
+    pub fn lying(ahead: Point, right: Point) -> Self {
+        Self::from_axes([ahead, right, ahead.cross(right)])
+    }
+
+    /// Builds the turn that moves the axes forward and up to two directions of length 1 at right angles.
+    pub fn standing(ahead: Point, up: Point) -> Self {
+        Self::from_axes([ahead, up.cross(ahead), up])
+    }
+
     /// Builds the turn that moves the axes forward, to the right and up to
-    /// three others, which must be at right angles and of length 1. The third
-    /// one must be the cross product of the first two.
-    pub fn from_axes([x, y, z]: [Point; 3]) -> Self {
+    /// three others of length 1. The third one is the cross product of the first two.
+    pub(crate) fn from_axes([x, y, z]: [Point; 3]) -> Self {
         let trace = [
             x.x + y.y + z.z,
             x.x - y.y - z.z,

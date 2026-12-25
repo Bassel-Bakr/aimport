@@ -57,6 +57,20 @@ fn turns_can_be_combined() {
     }
 }
 
+/// Two directions are enough to build a turn.
+#[test]
+fn two_directions_build_a_turn() {
+    for angles in [[0.0, 0.0, 0.0], [10.0, 20.0, 150.0], [-100.0, 70.0, -20.0]] {
+        let turn = Rotation::from_degrees(angles[0], angles[1], angles[2]);
+        let [ahead, right, up] = turn.axes();
+        for built in [Rotation::lying(ahead, right), Rotation::standing(ahead, up)] {
+            for (axis, direction) in [(X, ahead), (Y, right), (Z, up)] {
+                assert_near(built.apply(axis), direction);
+            }
+        }
+    }
+}
+
 /// The angles of a turn build it again, also if it looks straight up or down.
 #[test]
 fn turns_have_angles() {
