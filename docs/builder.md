@@ -146,7 +146,8 @@ A path in KovaaKs gives the bot a character and a movement of its own, so nothin
 - The character is a copy with the speed of the path and an acceleration that gives it that speed at once. It flies, so that it follows the path up and
   down too. A body that is too high for its radius would circle its waypoints if it flew (C-051), so it walks instead, and stays at one height.
   The dialog says so, and chooses a bot that can fly if there is one.
-- The movement only follows the waypoints and faces them.
+- The movement only follows the waypoints and faces them. `NoDodging` is switched off, because a bot with it never uses its movement. A bot that
+  waits for the first hit still does.
 - The waypoints and one spawn point for the bot are new objects at the end of the map. A bot heads for the next waypoint before it is there, so each waypoint
   lies as much farther along the way (C-051), and the bot turns where the path does.
 - Spawn points that were for everybody of the team name all old characters now, so that the bot only appears at its path.

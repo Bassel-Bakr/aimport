@@ -6,11 +6,15 @@ use crate::file::format::{Line, Section};
 use support::settings::Key;
 
 /// The settings of a bot that a path changes.
-const CHANGED: [&str; 3] = [
+const CHANGED: [&str; 4] = [
     "CharacterProfile",
     "DodgeProfileNames",
     "DodgeProfileWeights",
+    STILL,
 ];
+
+/// The setting that keeps a bot from using its movements.
+pub(super) const STILL: &str = "NoDodging";
 
 /// What a path has changed about its bot.
 #[derive(Debug, Clone)]
@@ -20,7 +24,7 @@ pub(super) struct Trail {
     /// The name of the movement that it got.
     pub(super) movement: String,
     /// The settings that it had before.
-    before: [Option<String>; 3],
+    before: [Option<String>; 4],
     /// The position of the change that added the path.
     change: usize,
     /// Whether the path is gone.

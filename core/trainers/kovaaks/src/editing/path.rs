@@ -7,7 +7,7 @@ use crate::body::read::hitbox;
 use crate::common::rise::Rise;
 use crate::common::slots::slot_bots;
 use crate::common::teams::Teams;
-use crate::editing::trails::{Trail, Trails};
+use crate::editing::trails::{STILL, Trail, Trails};
 use crate::editing::{NAME, is_named, replace, teams, text};
 use crate::file::format::{Line, Section};
 use crate::file::profiles::Profiles;
@@ -95,6 +95,7 @@ impl Course<'_> {
         put(lines, "CharacterProfile", character);
         put(lines, "DodgeProfileNames", movement.clone());
         put(lines, "DodgeProfileWeights", "1.0".to_owned());
+        replace(lines, STILL, "false");
         sections.push(new);
         sections.extend(follower(&movement));
         Ok(trail)

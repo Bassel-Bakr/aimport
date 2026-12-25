@@ -225,3 +225,27 @@ fn paths_can_be_taken_back() {
     assert_eq!(new.matches("[Dodge Profile]").count(), 2);
     assert_eq!(new.matches("\"Path1_1\"").count(), 1);
 }
+
+/// A bot that may not use its movements gets a path all the same, and stands still again when the path is gone.
+#[test]
+fn bots_that_stand_still_follow_a_path() {
+    let still = "Name=a\r\nNoDodging=true\r\n";
+    let text = TEXT.replacen("Name=a\r\n", still, 1);
+    let new = follow(&text, "a", &POINTS).expect("the bot is there");
+    let groups = map(&new).spawn_groups;
+    assert!(groups.iter().any(|group| group.path.is_some()));
+    let path = Change::Path {
+        bot: "a".to_owned(),
+        points: POINTS.to_vec(),
+        speed: 300.0,
+    };
+    let changes = [path, Change::Drop { change: 0 }];
+    let order = Order {
+        name: "New",
+        changes: &changes,
+    };
+    let mut document = Document::parse(&text).expect("the text is valid");
+    let draft = edit(&mut document, order).expect("a path can be taken back");
+    let old = String::from_utf8(draft.files.content).expect("it is text");
+    assert!(old.contains("NoDodging=true"), "{old}");
+}
