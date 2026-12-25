@@ -1,6 +1,7 @@
 //! How bots move, for comparing two versions of a scenario.
 
 use super::*;
+use physics::distances::FRAME;
 
 /// Number of runs of each version.
 const PLAYED: u64 = 24;

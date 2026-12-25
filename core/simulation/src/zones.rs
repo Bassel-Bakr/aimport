@@ -23,7 +23,7 @@ use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Map, Passage, Spawn};
 use contracts::scenario::profiles::{Bot, Character, Pattern, Range};
 use geometry::space::{Point, bounds};
-use physics::distances::{FRAME, SPREAD, draw};
+use physics::distances::{SPREAD, draw};
 use physics::heights::dice::Dice;
 use physics::obstacles::{Capsule, Near, Obstacles, Walkable};
 use physics::walking::{Body, Climb, LEVEL, Own, STRIDE, facing};
