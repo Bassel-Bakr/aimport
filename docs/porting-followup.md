@@ -1028,8 +1028,11 @@ do not count. If only one is there, it does not count.
 
 **Volumes [confirmed]** (`FUN_1412c10f0`, 0x14111be00 in 3.9.16). A `SpawnVolume` chooses a place in its
 box, which is scaled and then turned. The offset is added afterwards along the axes of the map, then
-`MainBBHeight`. The size of the box, 100 cm to each side times the scale, comes from a Blueprint and was
-not checked **[unresolved]**.
+`MainBBHeight`. The box is the one of the volume's mesh, and the Blueprint `SpawnableSpawnVolume` has `SM_Cube`
+there, the mesh of a cube of the map **[confirmed in the files]**. So the place of a volume is a corner of its
+box, which goes from there 100 cm times the scale along each axis. The installed maps fit to that: in 7 of the
+109 with version 1.0.0, a corner of such a box is more than 5 cm outside of all cubes, and in 65 of them if the
+place was the middle.
 
 **Whom a point is for [confirmed]** (`FUN_1412bfd00`, 0x14111aa10 in 3.9.16). An empty
 `PermittedCharacterProfiles` means everyone. Otherwise it is split at commas only, empty parts are
@@ -1041,15 +1044,20 @@ trims a name.
 player fell by 164 to 166 cm (170 to 172 expected) in 1 WALL 6 TARGETS and GRIDSHOT 3X3, and targets without
 gravity were above their points by their height.
 
-**Conversion.** `core/trainers/kovaaks/src/common/rise.rs` holds this rule. Reading adds the height, and writing
-sets both offsets to minus the height, so that the point is the middle of the body as in Aimbeast.
-Before, all 46 Aimbeast scenarios started 170 cm too high in KovaaKs, for good without gravity (143
-LINEAR CLICK), and bots from KovaaKs were too low in Aimbeast. Where KovaaKs puts a body that appears in
-a block is not known **[unresolved]**. In four scenarios, the player of Aimbeast does not fit between the
-ground and the ceiling, which the report says. The box of random distances is no longer turned with the
-spawn point, which moved the places of 81 scenarios. If a turned volume also has random distances, the
-converter leaves out the points of its grid that no body gets to (CatClick Medium, cA x-axis flick). In
-Aimbeast, a random height goes straight up, also from a tilted point.
+**Conversion.** `core/trainers/kovaaks/src/common/rise.rs` holds this rule. Reading adds the height, and
+writing sets both offsets to minus the height, so that the point is the middle of the body as in
+Aimbeast. Before, all 46 Aimbeast scenarios started 170 cm too high in KovaaKs, for good without gravity
+(143 LINEAR CLICK), and bots from KovaaKs were too low in Aimbeast. Where KovaaKs puts a body that
+appears in a block is not known **[unresolved]**. In four scenarios, the player of Aimbeast does not fit
+between the ground and the ceiling, which the report says. The box of random distances is no longer
+turned with the spawn point, which moved the places of 81 scenarios. If a turned volume also has random
+distances, the converter leaves out the points of its grid that no body gets to (CatClick Medium, cA
+x-axis flick). In Aimbeast, a random height goes straight up, also from a tilted point.
+
+**Volumes were wrong until 2026-12-25.** AimPort took the place of a volume for the middle of a box that is 200 cm
+long times the scale. So bots also appeared next to where they should, and outside of the map, in both directions of
+the conversion. Played for 8 s, bots were outside of the map in 60 of the 137 converted scenarios with volumes, and are
+in 7 now, in which they also are in the original **[simulated]**.
 
 ## C-019: Hits that put bullets back
 

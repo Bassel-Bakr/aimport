@@ -63,8 +63,8 @@ struct Layout {
     unknown: Vec<String>,
 }
 
-/// Length in centimetres of a mesh, and of a volume in which characters appear.
-const LENGTHS: [f64; 2] = [100.0, 200.0];
+/// Length in centimetres of a mesh, also of the one of a volume in which characters appear.
+const LENGTH: f64 = 100.0;
 
 /// Part of a way that leads up from which a bot that flies climbs, at 30 degrees.
 const STEEP: f64 = 0.5;
@@ -272,12 +272,12 @@ impl Layout {
             self.unknown_shapes.push("brush without a place".to_owned());
             return;
         };
-        let own = own_mesh(&object["procedural"], scale / LENGTHS[0]);
+        let own = own_mesh(&object["procedural"], scale / LENGTH);
         let Some(bodies) = own.as_deref().or_else(|| mesh(shape)) else {
             self.unknown_shapes.push(format!("mesh {shape}"));
             return;
         };
-        let size = times(size, LENGTHS[0] * scale);
+        let size = times(size, LENGTH * scale);
         let turn = Turn::rotator(angles);
         let bodies = bodies.iter();
         let bodies = bodies.map(|body| body.placed(size, &turn, times(place, scale)));
@@ -288,12 +288,14 @@ impl Layout {
     fn add_spawn(&mut self, object: &Value, name: &str, waypoints: &BTreeMap<String, Vector>) {
         let length = match name {
             "SpawnPoint" => 0.0,
-            "SpawnVolume" => LENGTHS[1],
+            "SpawnVolume" => LENGTH,
             _ => return,
         };
-        let Some([middle, angles, size]) = placement(object) else {
+        let Some([corner, angles, size]) = placement(object) else {
             return;
         };
+        let turn = Turn::rotator(angles);
+        let half = times(size, length / 2.0);
         let names = property(object, "PermittedCharacterProfiles").as_str();
         let names = names.filter(|names| !names.is_empty()).map(|names| {
             let names = names.split(',').filter(|name| !name.is_empty());
@@ -301,9 +303,9 @@ impl Layout {
         });
         let teams = property(object, "TeamMask").as_u64().unwrap_or_default();
         self.spawns.push(Spawn {
-            middle,
-            turn: Turn::rotator(angles),
-            half: times(size, length / 2.0),
+            middle: add(corner, turn.apply(half)),
+            turn,
+            half,
             teams,
             characters: names,
             path: Path::read(object, waypoints).unwrap_or_default(),

@@ -3,7 +3,6 @@
 use super::*;
 use crate::Kovaaks;
 use crate::file::kinds::CHARACTER;
-use crate::map::json;
 use crate::read::map as maps;
 use crate::recorded::{Cells, Finding, Row, Table, compare, compare_within};
 use contracts::scenario::Scenario;
@@ -230,23 +229,34 @@ fn turn_to(turn: Rotation, other: Point) -> f64 {
     axes.map(|(one, other)| (one - other).length()).sum()
 }
 
+/// Returns the place and the scale of the volume with the mesh of the game, from 0 to 100 cm along each axis, whose box is
+/// the one of a row with any mesh.
+fn volume_of(row: &Row) -> [Point; 2] {
+    let keys = [
+        "place of the volume",
+        "scale of the volume",
+        "middle of its mesh",
+        "half size of its mesh",
+    ];
+    let [place, scale, middle, half] = keys.map(|key| row.point(key));
+    let [pitch, yaw, roll] = row.point("pitch,yaw,roll of the volume").axes();
+    let turn = Rotation::from_degrees(roll, pitch, yaw);
+    [
+        place + turn.apply((middle - half).scaled(scale)),
+        half.scaled(scale) * (1.0 / 50.0),
+    ]
+}
+
 /// A body appears anywhere in the turned box of a volume, and then moves along the axes of the
-/// map. Volumes with a mesh of another size have no rule, as only the one of the game matters.
+/// map.
 #[test]
 fn volumes_put_bodies_where_the_game_does() {
-    Table::read("c018_volume_place").check(&[], 21, |row| {
-        let mesh = ["middle of its mesh", "half size of its mesh"].map(|key| row.point(key));
-        if mesh
-            != [
-                Point::default(),
-                Point::new(1.0, 1.0, 1.0) * (json::VOLUME / 2.0),
-            ]
-        {
-            return Finding::NoRule;
-        }
+    Table::read("c018_volume_place").check(&[], 0, |row| {
         let [pitch, yaw, roll] = row.point("pitch,yaw,roll of the volume").axes();
-        let [location, scale] =
-            ["place of the volume", "scale of the volume"].map(|key| row.text(key));
+        let [location, scale] = volume_of(row).map(|point| {
+            let [x, y, z] = point.axes();
+            format!("{x}, {y}, {z}")
+        });
         let layout = maps::read_json(
             &format!(
                 r#"{{"objects":[{{"type":"gameObject","name":"SpawnVolume","location":"{location}",
@@ -295,4 +305,18 @@ fn offset(row: &Row) -> String {
             .map(|(key, value)| format!("{key}={value}"));
         lines.collect::<Vec<_>>().join("\n")
     }
+}
+
+/// The place of a volume is a corner of its box, which turns around it.
+#[test]
+fn volumes_start_at_a_corner() {
+    let layout = maps::read_json(
+        r#"{"objects":[{"type":"gameObject","name":"SpawnVolume","location":"100.0, 200.0, 300.0",
+        "rotation":"0.0, 0.0, 90.0","scale":"4.0, 2.0, 1.0"}]}"#,
+        1.0,
+    );
+    let area = layout.places[0].area;
+    let middle = Point::new(0.0, 400.0, 350.0);
+    assert!((area.position - middle).length() < 1e-9, "{area:?}");
+    assert_eq!(area.size, Point::new(400.0, 200.0, 100.0));
 }

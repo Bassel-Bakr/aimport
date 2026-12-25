@@ -7,7 +7,6 @@ mod tests;
 use crate::file::json::LENGTH;
 use crate::file::objects;
 use crate::file::objects::vector_text;
-use crate::map::json::VOLUME;
 use crate::map::meshes::parts;
 use contracts::scenario::map::{Area, Map, Spawn, SpawnGroup};
 use geometry::mesh::{Part, Placement};
@@ -359,13 +358,15 @@ fn polygon(corners: &[Point], normal: Point) -> Value {
     json!({"indices": indices, "vertices": vertices})
 }
 
-/// Builds a place where characters appear. One without a size is a point.
-fn spawn(team: u32, position: Point, rotation: Rotation, size: Point, characters: &str) -> Value {
+/// Builds a place where characters appear, with this middle. One without a size is a point, and any other one is where a
+/// corner of its box is.
+fn spawn(team: u32, middle: Point, rotation: Rotation, size: Point, characters: &str) -> Value {
     let (name, scale) = if size == Point::default() {
         ("SpawnPoint", Point::new(1.0, 1.0, 1.0))
     } else {
-        ("SpawnVolume", size * (1.0 / VOLUME))
+        ("SpawnVolume", size * (1.0 / LENGTH))
     };
+    let position = middle - rotation.apply(size * 0.5);
     let properties = json!([
         {"name": "Name", "value": ""},
         {"name": "TeamMask", "value": team},

@@ -3144,7 +3144,7 @@ fn random_heights_are_upright() {
         .objects("SpawnVolume")
         .pop()
         .expect("the bot has a place");
-    assert_eq!(place["scale"], "0.000000, 0.000000, 1.000000");
+    assert_eq!(place["scale"], "0.000000, 0.000000, 2.000000");
     let rotation = place["rotation"].as_str().expect("it is text");
     assert_eq!(rotation.replace('-', ""), "0.000000, 0.000000, 0.000000");
 }
@@ -3152,7 +3152,7 @@ fn random_heights_are_upright() {
 /// A bot on the ground is as high as half its capsule, which is as large as a ball.
 /// One that keeps the height of its spawn point has its target above itself, by as
 /// much as that point is above the ground. Any other height is added, and may be
-/// random. Such a target never comes down.
+/// random, from the lowest one up to the highest one. Such a target never comes down.
 #[test]
 fn targets_have_their_height() {
     let keeps = ("KeepSpawnHeightFromGround?", flag(true));
@@ -3167,7 +3167,7 @@ fn targets_have_their_height() {
     ]
     .concat();
     let point = "1.000000, 1.000000, 1.000000";
-    let volume = "0.000000, 0.000000, 1.000000";
+    let volume = "0.000000, 0.000000, 2.000000";
     for (bot, name, height, scale, gravity) in [
         (vec![on_ground.clone()], "SpawnPoint", 126, point, "2.0"),
         (
@@ -3179,7 +3179,7 @@ fn targets_have_their_height() {
         ),
         (vec![keeps], "SpawnPoint", 401, point, "0.0"),
         (heights.to_vec(), "SpawnPoint", 500, point, "2.0"),
-        (random, "SpawnVolume", 326, volume, "0.0"),
+        (random, "SpawnVolume", 226, volume, "0.0"),
     ] {
         let map = map(&[], &[(1, [500.0, 10.0, 400.0])]);
         let bot_records = change(bot, &[("GravityScale", number(2.0))]);

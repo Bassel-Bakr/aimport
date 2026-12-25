@@ -3,7 +3,7 @@
 use crate::file::json::{LENGTH, placement, property, vector};
 use crate::file::value::Value;
 use crate::map::colours::Colours;
-use crate::map::json::{MOST_CORNERS, VOLUME, WATER};
+use crate::map::json::{MOST_CORNERS, WATER};
 use crate::map::meshes::parts;
 use crate::map::pieces::{Shown, span};
 use crate::map::props;
@@ -86,7 +86,7 @@ pub(crate) fn read(object: &Value, origin: f64, scale: f64) -> Option<Shown> {
         ("prop", _) => ("block", prop(name, place)),
         (_, "Water") => ("block", cube(-WATER, WATER)),
         (_, "SpawnPoint") => ("spawn", Body::mark(place)),
-        (_, "SpawnVolume") => ("spawn", cube(-VOLUME / 2.0, VOLUME / 2.0)),
+        (_, "SpawnVolume") => ("spawn", cube(0.0, LENGTH)),
         (_, "Hurt" | "Teleporter" | "JumpPad") => {
             let [low, high] = [-0.5, 0.5].map(|end| (end - origin) * LENGTH);
             ("zone", cube(low, high))

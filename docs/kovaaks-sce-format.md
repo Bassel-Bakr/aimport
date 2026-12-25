@@ -476,7 +476,7 @@ Name-inferred; only the melee-knocker case is confirmed.
 | Object | Properties | Gameplay effect |
 |---|---|---|
 | `SpawnPoint` | `Name`, `TeamMask`, `Path`, `LoopingPath`, `PermittedCharacterProfiles`, `Weight` | spawn location for player/bots; confirmed: `PermittedCharacterProfiles` = a character profile name (`""` = any); `Path` = waypoint route (e.g. `T0,B180` or comma-separated waypoint names); `Weight` selection weight |
-| `SpawnVolume` | same six keys | box volume spawn area; confirmed: half-extent = `scale × 100` uu, rotation turns bots, `PermittedCharacterProfiles` filters which characters may spawn inside, `Path` optional |
+| `SpawnVolume` | same six keys | box volume spawn area; confirmed: from `location`, a corner, `scale × 100` uu along each axis (C-018 in `porting-followup.md`), rotation turns bots, `PermittedCharacterProfiles` filters which characters may spawn inside, `Path` optional |
 | `Waypoint` | `Name`, `BotPauseTimeMin`, `BotPauseTimeMax` | named path node for `Path` / waypoint logic; bots pause 0..N s there (name-inferred) |
 | `Hurt` | `Kill`, `Damage`, `Cooldown` | damage/kill zone (lava etc.); read in the code, see C-041 in `porting-followup.md` |
 | `JumpPad` | `Target` | throws the character so that it is at the waypoint when it is highest; read in the code |

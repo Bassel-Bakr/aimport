@@ -501,7 +501,7 @@ exact shape geometry not extracted]. See §3.4 and §7.
 | KvK JSON object / Reflex item | Aimbeast target | Notes | Status |
 |---|---|---|---|
 | JSON `gameObject` `SpawnPoint` | `PSpawnPoints` (`P_Spawn`) or `AISpawnPoints` (`AI_Spawn`) | See §4: team == `PlayerTeam` are player candidates (one becomes `P_Spawn`), all remaining spawns become `AI_Spawn` | confirmed for team split; inferred for selection/placement |
-| JSON `gameObject` `SpawnVolume` (2107) | no volume record in `Map_C`; approximate by rasterizing the box into `AI_Spawn` points | SpawnVolume half-extent = `scale*100` uu, rotation turns bots; no volume sampling code was found in `AI_Spawner_Manager` (only `AI_Spawn` point actors) | unresolved mapping / lossy |
+| JSON `gameObject` `SpawnVolume` (2107) | no volume record in `Map_C`; approximate by rasterizing the box into `AI_Spawn` points | SpawnVolume goes from its `location`, a corner, `scale*100` uu along each axis (C-018), rotation turns bots; no volume sampling code was found in `AI_Spawner_Manager` (only `AI_Spawn` point actors) | unresolved mapping / lossy |
 | JSON `Waypoint` (1963) | none | No waypoint record in `.map`; `Path`/`LoopingPath` semantics lost | confirmed absent in `.map`; lossy |
 | JSON `Hurt` (92: `Kill`, `Damage`, `Cooldown`) | candidate `Kill_Block` or `End_Game_Block` (Overlap trigger volumes, cube bounds) | Mapping which of the two corresponds to Hurt (and whether damage without kill is representable) is not confirmed; `Cooldown`/non-lethal damage have no field | inferred (Kill_Block/End_Game_Block as trigger), unresolved details, lossy |
 | JSON `JumpPad` (86: `Target`) | `JumpPads` array element (`Jump_Pad_Struct`) | Struct has Transform, `ShowinGame?`, MinHeight/MaxHeight/MinAngle*/MaxAngle*/Direction*; Target name/path is lost; corpus pads all have angles 0 and Direction 0, heights 1200/1800 | inferred; lossy |
@@ -1340,7 +1340,7 @@ Corpus identity facts: `.sce` has 3275 `[Dodge Profile]` blocks (758 installed /
 
 | Quantity | KovaaKs | Aimbeast | Status |
 |---|---|---|---|
-| Distance | "uu" = cm (`DOC:SCE` line 8; SpawnVolume half-extent = scale × 100 uu, §4.8) | cm (UE4.26: SGO payload engine branch `++UE4+Release-4.26`) | [confirmed] |
+| Distance | "uu" = cm (`DOC:SCE` line 8; SpawnVolume length = scale × 100 uu, §4.8) | cm (UE4.26: SGO payload engine branch `++UE4+Release-4.26`) | [confirmed] |
 | Time | seconds (dodge hold times, delays, profile change times are passed straight to timers) | seconds (`K2_SetTimerDelegate`, `RetriggerableDelay`, TDS timestamps) | [confirmed] |
 | Linear speed | uu/s = cm/s (magnitudes: `MaxSpeed` 1300, 1000 typical; 100000 outliers) | cm/s (`MaxWalkSpeed = MovementSpeed`, AB:L6164-6175 bc 15639) | KovaaKs [inferred], Aimbeast [confirmed] |
 | Acceleration | uu/s² = cm/s² (9000, 16000, 100000 typical) | cm/s² (`MaxAcceleration = MovementAcceleration`, bc 15688) | KovaaKs [inferred], Aimbeast [confirmed] |

@@ -39,9 +39,6 @@ const MARKER: &str = "it is only a mark, because the game has no such object";
 /// Reason for what moves characters in a map of another kind.
 pub(crate) const TRANSPORT: &str = "teleporters and jump pads are not converted yet";
 
-/// Length in centimetres of a spawn volume in each direction.
-pub(crate) const VOLUME: f64 = 200.0;
-
 /// Half of the length in centimetres of the cube of water in each direction.
 pub(crate) const WATER: f64 = 100.0;
 
@@ -319,7 +316,7 @@ pub(crate) fn add_game_object(
 ) -> Result<(), &'static str> {
     let (size, is_turned) = match name {
         "SpawnPoint" => (0.0, false),
-        "SpawnVolume" => (VOLUME, true),
+        "SpawnVolume" => (LENGTH, true),
         "Waypoint" => return Ok(()),
         "Water" => return add_water(object, layout),
         LABEL => {
@@ -335,6 +332,7 @@ pub(crate) fn add_game_object(
         any_placement(object)
     };
     let placement = found.ok_or(UNUSABLE)?;
+    let size = placement.scale * size;
     let teams = property(object, "TeamMask").as_u64().unwrap_or_default();
     let names = property(object, "PermittedCharacterProfiles").as_str();
     let weight = property(object, "Weight").as_f64();
@@ -343,14 +341,14 @@ pub(crate) fn add_game_object(
     }
     layout.places.push(Place {
         area: Area {
-            position: placement.position,
+            position: placement.position + placement.rotation.apply(size * 0.5),
             rotation: placement.rotation,
             turn: if is_turned {
                 placement.rotation
             } else {
                 Rotation::default()
             },
-            size: placement.scale * size,
+            size,
             ..Area::default()
         },
         teams: Teams(u32::try_from(teams).unwrap_or_default()),
