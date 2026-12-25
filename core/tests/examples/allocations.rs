@@ -11,44 +11,32 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering::Relaxed},
     time::Instant,
 };
+/// The allocator of the system, which also counts.
 struct Counting;
+/// Allocations of all threads that are done.
 static COUNT: AtomicUsize = AtomicUsize::new(0);
+/// Bytes of these allocations.
 static BYTES: AtomicUsize = AtomicUsize::new(0);
-static BUMP: AtomicUsize = AtomicUsize::new(0);
-thread_local! { static PLACE: Cell<(usize, usize)> = const { Cell::new((0, 0)) }; static MINE: Cell<(usize, usize)> = const { Cell::new((0, 0)) }; }
-const CHUNK: usize = 64 << 20;
-fn bump(layout: Layout) -> *mut u8 {
-    PLACE.with(|place| {
-        let (at, end) = place.get();
-        let start = at.next_multiple_of(layout.align().max(16));
-        if at != 0 && start + layout.size() <= end {
-            place.set((start + layout.size(), end));
-            return start as *mut u8;
-        }
-        let size = CHUNK.max(layout.size() + 64);
-        let chunk = unsafe { System.alloc(Layout::from_size_align(size, 64).unwrap()) } as usize;
-        place.set((chunk + layout.size(), chunk + size));
-        chunk as *mut u8
-    })
+thread_local! {
+    /// Allocations of this thread, and their bytes.
+    static MINE: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
 }
+// SAFETY: every call goes to the allocator of the system unchanged. Counting neither allocates nor panics.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         MINE.with(|mine| {
             let (n, b) = mine.get();
             mine.set((n + 1, b + layout.size()));
         });
-        if BUMP.load(Relaxed) == 1 {
-            bump(layout)
-        } else {
-            unsafe { System.alloc(layout) }
-        }
+        // SAFETY: the caller keeps the rules of this method, which are the same.
+        unsafe { System.alloc(layout) }
     }
     unsafe fn dealloc(&self, at: *mut u8, layout: Layout) {
-        if BUMP.load(Relaxed) == 0 {
-            unsafe { System.dealloc(at, layout) }
-        }
+        // SAFETY: `at` came from the allocator of the system with this layout, because all of them do.
+        unsafe { System.dealloc(at, layout) }
     }
 }
+/// The allocator of this program.
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 fn files(folder: &Path, all: &mut Vec<PathBuf>) {
@@ -78,9 +66,6 @@ fn main() {
     }
     paths.sort();
     let contents: Vec<_> = paths.iter().map(|p| fs::read(p).unwrap()).collect();
-    if std::env::args().nth(2).is_some() {
-        BUMP.store(1, Relaxed);
-    }
     let [from, to] = ["sce", "scen"].map(|e| find(e).unwrap());
     let nothing = |_: &FileName| -> Option<Vec<u8>> { None };
     let next = AtomicUsize::new(0);
@@ -103,5 +88,4 @@ fn main() {
         COUNT.load(Relaxed) / 1_000_000,
         BYTES.load(Relaxed) >> 20
     );
-    std::process::exit(0);
 }
