@@ -1,8 +1,7 @@
 //! Tests for distances.
 
-use super::{
-    Body, Course, FRAMES, Keeper, LANES, LENGTH, Returning, Tape, Walkers, Way, Yardstick, sides,
-};
+use super::walkers::Walkers;
+use super::{Body, Course, FRAMES, Keeper, LANES, LENGTH, Returning, Tape, Way, Yardstick, sides};
 use contracts::scenario::profiles::{Directions, Movement, Range, Swing};
 
 /// Distances are not far from themselves, but from others. A bot that stands still cannot be compared.

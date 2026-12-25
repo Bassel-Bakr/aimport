@@ -1,0 +1,170 @@
+//! Moves the bodies of several runs at once, frame by frame.
+
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
+use std::{array, ops};
+
+use super::{Body, Course, FRAME, FRAMES, LANES, Lanes, Rule, SAMPLE, SHORTEST, Tape, Way};
+use crate::heights::LENGTH;
+use crate::heights::dice::Dice;
+
+impl Course {
+    /// Plays some groups of runs, each with a new rule, and writes them to a tape.
+    pub fn play<R: Rule>(
+        &self,
+        tape: &mut Tape,
+        body: &Body,
+        groups: ops::Range<usize>,
+        rule: impl Fn(Dice) -> R,
+    ) {
+        let offset = self.gauge.offset() as f32;
+        for group in groups {
+            let runs: Lanes<_> = array::from_fn(|lane| self.runs[group * LANES + lane]);
+            let mut rules = runs.map(|(seed, _)| rule(Dice(seed)));
+            let mut walkers = Walkers::new(body, runs.map(|(_, start)| start as f32));
+            let first = tape.distances.len();
+            tape.distances.resize(first + LANES * LENGTH, 0.0);
+            for (frame, sides) in self.sides[group * FRAMES..][..FRAMES].iter().enumerate() {
+                if frame.is_multiple_of(SAMPLE) {
+                    for (lane, away) in walkers.away.iter().enumerate() {
+                        let place = first + lane * LENGTH + frame / SAMPLE;
+                        tape.distances[place] = away - offset;
+                    }
+                }
+                let now = frame as f64 * FRAME;
+                let ways = array::from_fn(|lane| {
+                    let away = f64::from(walkers.away[lane]);
+                    rules[lane].way(frame, now, away)
+                });
+                walkers.step(ways, *sides);
+            }
+            tape.ways_aside += walkers
+                .ways_aside
+                .iter()
+                .copied()
+                .map(f64::from)
+                .sum::<f64>();
+        }
+    }
+}
+
+/// The bodies of a group of runs, which move around the player. The direction away from the player is the
+/// first one of their own, and that to the side is the second one.
+#[derive(Debug)]
+pub(super) struct Walkers {
+    /// Their distances from the player.
+    pub(super) away: Lanes<f32>,
+    /// Their speeds in both directions.
+    pub(super) speed: [Lanes<f32>; 2],
+    /// How far they have moved to the sides.
+    pub(super) ways_aside: Lanes<f32>,
+    /// The direction of the keys for each [`Way`], with the one side, none, and the other one.
+    keys: [[[f32; 2]; 3]; 3],
+    /// The highest speed for each [`Way`].
+    speeds: [f32; 3],
+    /// The speed that they gain in a frame.
+    gain: f32,
+    /// The share of their speed that friction turns in a frame.
+    turned: f32,
+    /// The share of their speed that is left after a frame without a key.
+    kept: f32,
+    /// The speed that they lose besides in such a frame.
+    lost: f32,
+}
+
+impl Walkers {
+    /// Returns bodies that start without speed.
+    pub(super) fn new(body: &Body, away: Lanes<f32>) -> Self {
+        let [ahead, back] = body.parts;
+        let keys = [(-1.0, ahead), (0.0, 1.0), (1.0, back)].map(|(way, part)| {
+            let part = way * part;
+            let length = part.hypot(1.0);
+            let keys = [
+                [part / length, -1.0 / length],
+                [way, 0.0],
+                [part / length, 1.0 / length],
+            ];
+            keys.map(|keys| keys.map(|key| key as f32))
+        });
+        Self {
+            away,
+            speed: [[0.0; LANES]; 2],
+            ways_aside: [0.0; LANES],
+            keys,
+            speeds: body.speeds.map(|speed| speed as f32),
+            gain: (body.acceleration * FRAME) as f32,
+            turned: (body.friction * FRAME).min(1.0) as f32,
+            kept: (1.0 - body.braking * FRAME).max(0.0) as f32,
+            lost: (body.deceleration * FRAME) as f32,
+        }
+    }
+
+    /// Moves for a frame. Each step is worked out for all runs, so the compiler can do that at once.
+    #[inline]
+    pub(super) fn step(&mut self, ways: Lanes<Way>, sides: Lanes<i8>) {
+        let frame = FRAME as f32;
+        let keys = each(|lane| self.keys[ways[lane] as usize][(sides[lane] + 1) as usize]);
+        let most = each(|lane| self.speeds[ways[lane] as usize]);
+        let [along, aside] = [0, 1].map(|part| each(|lane| keys[lane][part]));
+        let [out, round] = self.speed;
+        let old = lengths(&out, &round);
+        let slowed = each(|lane| (old[lane] * self.kept - self.lost).max(0.0) / old[lane]);
+        let pull = |speed: &Lanes<f32>, key: &Lanes<f32>| {
+            each(|lane| {
+                let turned = (speed[lane] - key[lane] * old[lane]) * self.turned;
+                speed[lane] - turned + key[lane] * self.gain
+            })
+        };
+        let rests = each(|lane| along[lane] == 0.0 && aside[lane] == 0.0);
+        let [pulled_out, pulled_round] = [pull(&out, &along), pull(&round, &aside)];
+        let out = each(|lane| {
+            if rests[lane] {
+                out[lane] * slowed[lane]
+            } else {
+                pulled_out[lane]
+            }
+        });
+        let round = each(|lane| {
+            if rests[lane] {
+                round[lane] * slowed[lane]
+            } else {
+                pulled_round[lane]
+            }
+        });
+        let new = lengths(&out, &round);
+        let scale = each(|lane| (most[lane] / new[lane]).min(1.0));
+        let [out, round] = [
+            each(|lane| out[lane] * scale[lane]),
+            each(|lane| round[lane] * scale[lane]),
+        ];
+        let [ahead, beside] = [
+            each(|lane| self.away[lane] + out[lane] * frame),
+            each(|lane| round[lane] * frame),
+        ];
+        self.away = lengths(&ahead, &beside);
+        let [cos, sin] = [
+            each(|lane| ahead[lane] / self.away[lane]),
+            each(|lane| beside[lane] / self.away[lane]),
+        ];
+        self.speed = [
+            each(|lane| out[lane] * cos[lane] + round[lane] * sin[lane]),
+            each(|lane| round[lane] * cos[lane] - out[lane] * sin[lane]),
+        ];
+        self.ways_aside = each(|lane| self.ways_aside[lane] + beside[lane].abs());
+    }
+}
+
+/// Works out something for each run that is played at once.
+#[inline(always)]
+fn each<T>(work: impl Fn(usize) -> T) -> Lanes<T> {
+    array::from_fn(work)
+}
+
+/// Returns the lengths of ways with two parts, which are never 0.
+#[inline(always)]
+fn lengths(one: &Lanes<f32>, other: &Lanes<f32>) -> Lanes<f32> {
+    each(|lane| {
+        let square = one[lane] * one[lane] + other[lane] * other[lane];
+        square.max(SHORTEST * SHORTEST).sqrt()
+    })
+}

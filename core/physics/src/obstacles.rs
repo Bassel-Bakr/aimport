@@ -1,10 +1,11 @@
 //! What is in the way of characters and shots in a map.
 
 mod capsules;
+mod near;
 
 pub use capsules::Capsule;
+pub use near::{Around, Near};
 
-use crate::walking::dot;
 use contracts::scenario::map::{Map, TOUCH};
 use contracts::scenario::profiles::Range;
 use geometry::solid::{Shape, Solid};
@@ -27,28 +28,6 @@ pub struct Walkable {
     pub least: f64,
     /// The height at which slopes begin to stop it.
     pub height: f64,
-}
-
-/// What somebody at a place has around.
-#[derive(Debug, Clone, Copy)]
-pub struct Around {
-    /// The place.
-    pub place: [f64; 2],
-    /// How far something may be away from it.
-    pub span: f64,
-    /// The heights between which something counts.
-    pub ends: [f64; 2],
-    /// The height of the outlines, or the nearest one that something has.
-    pub height: f64,
-    /// Slopes that are no walls.
-    pub walkable: Option<Walkable>,
-}
-
-impl Around {
-    /// Tells whether none of the lines of an outline is too far away.
-    fn is_near(&self, mut outline: impl Iterator<Item = Line>) -> bool {
-        !outline.any(|(normal, distance)| dot(self.place, normal) - distance >= self.span)
-    }
 }
 
 /// Some solids, ready to be searched.
@@ -289,22 +268,6 @@ impl Obstacles {
     fn between(&self, [low, high]: [f64; 2]) -> impl Iterator<Item = &Body> {
         let bodies = self.bodies.iter();
         bodies.filter(move |body| body.low.z < high && body.high.z > low)
-    }
-
-    /// Replaces some outlines by those of everything that somebody has around, and uses their memory again.
-    pub fn collect_around(&self, around: &Around, found: &mut Vec<Outline>) {
-        let near = self
-            .between(around.ends)
-            .map(|body| body.outline(around.height, around.walkable));
-        let mut near = near.filter(|outline| around.is_near(outline.clone()));
-        let mut count = 0;
-        for (outline, lines) in found.iter_mut().zip(near.by_ref()) {
-            outline.clear();
-            outline.extend(lines);
-            count += 1;
-        }
-        found.truncate(count);
-        found.extend(near.map(Iterator::collect::<Outline>));
     }
 
     /// Tells whether the upper side of something is steeper than one angle in degrees, but not than another.

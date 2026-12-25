@@ -1,5 +1,7 @@
 //! Bots that change their size by themselves.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 /// How a bot changes its size.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Growth {

@@ -3,6 +3,8 @@
 //! Everything is played frame by frame, with the same rules for speed, friction and gravity that every game
 //! of the Unreal Engine has.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 use std::borrow::Borrow;
 use std::slice;
 

@@ -1,0 +1,227 @@
+//! Decides when bots turn around in their room, frame by frame.
+
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
+use std::borrow::Borrow;
+
+use super::{GRACE, ROUNDED, ROUNDING, SOONEST, Walker};
+use crate::distances::draw;
+use crate::heights::dice::Dice;
+use crate::obstacles::Outline;
+use crate::walking::{Body, Own, dot, moved, way_to};
+use contracts::scenario::profiles::{Range, WallTurn};
+
+/// A side of the bot, or an end of its way ahead and back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    /// Its left, or ahead.
+    Left,
+    /// Its right, or back.
+    Right,
+}
+
+impl Side {
+    /// Both sides.
+    pub const ALL: [Self; 2] = [Self::Left, Self::Right];
+
+    /// Returns the other side.
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+
+    /// Returns the side to which a bot moves by its keys, or will after a pause.
+    pub fn of(own: &Own) -> Self {
+        if own.is_back { Self::Right } else { Self::Left }
+    }
+
+    /// Returns how far a way to this side leads to the right, or back.
+    pub(super) fn sign(self) -> f64 {
+        match self {
+            Self::Left => -1.0,
+            Self::Right => 1.0,
+        }
+    }
+}
+
+/// What a bot is about to do in a frame.
+#[derive(Debug)]
+pub struct View<'a, O> {
+    /// The time.
+    pub now: f64,
+    /// Where it moves by its keys, or will after a pause.
+    pub side: Side,
+    /// Its whole speed, with that up or down.
+    pub speed: f64,
+    /// How much its keys lead it away from the wall that it touches, if it does.
+    pub leads_away: Option<f64>,
+    /// Its body.
+    pub body: &'a Body,
+    /// Where its right is, or its back.
+    pub right: [f64; 2],
+    /// Its radius.
+    pub radius: f64,
+    /// What is near.
+    pub near: &'a [O],
+}
+
+impl<O: Borrow<Outline>> View<'_, O> {
+    /// Returns how far its surface is from something solid on one side, if that is less than some
+    /// distance.
+    pub fn gap(&self, side: Side, most: f64) -> Option<f64> {
+        if self.body.free >= most {
+            return None;
+        }
+        let way = self.right.map(|part| part * side.sign());
+        let edge = moved(self.body.place, way, self.radius);
+        let gaps = self
+            .near
+            .iter()
+            .map(|outline| way_to(outline.borrow(), edge, way));
+        let gap = gaps.fold(f64::INFINITY, f64::min);
+        (gap < most).then_some(gap)
+    }
+}
+
+/// Decides when a bot turns around between left and right besides its own times, or between ahead and back.
+pub trait Rule {
+    /// Whether other bots push it to the side. They push it up and down with every rule.
+    const IS_PUSHED: bool;
+
+    /// Whether it can also turn the bot around during a pause, which begins anew then.
+    const DURING_PAUSES: bool;
+
+    /// Returns how far from its surface the bot looks for walls.
+    fn reach(&self) -> f64;
+
+    /// Hears that the bot turns around by its own time.
+    fn turned(&mut self, now: f64);
+
+    /// Tells whether the bot may turn to a side by its own time.
+    fn allows(&self, side: Side) -> bool;
+
+    /// Returns the side to which the bot turns now, if it does.
+    fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side>;
+}
+
+/// The rule of a bot that turns around some time after it was slow, or after it touched a wall to which
+/// its keys lead.
+#[derive(Debug)]
+pub struct Turning {
+    /// When it does that, if it does.
+    walls: Option<WallTurn>,
+    /// Its highest speed.
+    speed: f64,
+    /// Until when it does not care about being slow.
+    grace: f64,
+    /// When it turns around, if it is about to do that.
+    pending: f64,
+}
+
+impl Turning {
+    /// Returns the rules of a bot.
+    pub(super) fn both(walker: &Walker) -> [Self; 2] {
+        Self::pair(walker.walls, walker.movement.speed)
+    }
+
+    /// Returns the rules of a bot with a highest speed. It only turns around by its own times ahead and
+    /// back.
+    pub fn pair(walls: Option<WallTurn>, speed: f64) -> [Self; 2] {
+        [walls, None].map(|walls| Self {
+            walls,
+            speed,
+            grace: 0.0,
+            pending: f64::INFINITY,
+        })
+    }
+
+    /// Tells whether something makes the bot turn around.
+    fn is_stopped<O>(&self, view: &View<O>, dice: &mut Dice) -> bool {
+        let Some(walls) = self.walls else {
+            return false;
+        };
+        let Some(share) = walls.speed else {
+            return view.leads_away.is_some_and(|away| away < 0.0);
+        };
+        let limit = share * self.speed;
+        let is_whole = share >= 1.0 && view.speed <= limit * (1.0 + ROUNDING);
+        view.now >= self.grace
+            && (view.speed < limit * (1.0 - ROUNDING) || (is_whole && dice.roll() < ROUNDED))
+    }
+}
+
+impl Rule for Turning {
+    const IS_PUSHED: bool = true;
+
+    const DURING_PAUSES: bool = true;
+
+    fn reach(&self) -> f64 {
+        0.0
+    }
+
+    fn turned(&mut self, now: f64) {
+        self.grace = now + GRACE;
+        if self.walls.is_some_and(|walls| walls.speed.is_some()) {
+            self.pending = f64::INFINITY;
+        }
+    }
+
+    fn allows(&self, _: Side) -> bool {
+        true
+    }
+
+    fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side> {
+        if view.now >= self.pending {
+            self.pending = f64::INFINITY;
+            self.grace = view.now + GRACE;
+            return Some(view.side.opposite());
+        }
+        if self.pending == f64::INFINITY && self.is_stopped(view, dice) {
+            let delay = self.walls.map_or(Range::default(), |walls| walls.delay);
+            self.pending = view.now + draw(delay, dice).max(SOONEST);
+        }
+        None
+    }
+}
+
+/// Returns how much the keys of a body for the sides and for ahead and back lead it away from the wall that
+/// it touches, if it does.
+pub fn leads_away(
+    body: &Body,
+    [sides, ends]: [&Own; 2],
+    [front, right]: [[f64; 2]; 2],
+) -> Option<f64> {
+    let normal = body.touches?;
+    let ahead = match ends.is_back {
+        _ if ends.swing.is_none() => 0.0,
+        false => 1.0,
+        true => -1.0,
+    };
+    Some(Side::of(sides).sign() * dot(right, normal) + ahead * dot(front, normal))
+}
+
+/// Turns a bot around if its own time is over, as far as its rule allows that.
+pub fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice) {
+    if now < own.until {
+        return;
+    }
+    let turns = rule.allows(Side::of(own).opposite());
+    own.go(now, own.is_back != turns, turns, dice);
+    rule.turned(now);
+}
+
+/// Turns a bot around if its rule wants that for what it sees.
+pub fn obey<R: Rule>(
+    own: &mut Own,
+    rule: &mut R,
+    view: &View<impl Borrow<Outline>>,
+    dice: &mut Dice,
+) {
+    let turn = rule.turn(view, dice);
+    if let Some(side) = turn.filter(|_| R::DURING_PAUSES || view.now >= own.rests) {
+        let is_back = side == Side::Right;
+        own.go(view.now, is_back, is_back != own.is_back, dice);
+    }
+}

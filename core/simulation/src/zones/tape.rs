@@ -1,5 +1,7 @@
 //! Recorded movement that a character repeats (docs/porting-followup.md, C-089).
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 #[cfg(test)]
 mod tests;
 

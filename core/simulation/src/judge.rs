@@ -8,7 +8,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 use std::{fmt, ops};
 
-use crate::zones::actor::{Actor, Height, Manner, Role};
+use crate::zones::actor::{Actor, Height, Manner};
+use crate::zones::role::Role;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{Bot, Pattern, Swing};
 use contracts::scenario::{BotKind, Sourced};

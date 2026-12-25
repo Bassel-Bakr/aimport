@@ -3,6 +3,8 @@
 //! It goes from one event to the next: an edge is reached, a speed is reached, or the time is over.
 //! Between two events its way has a formula, so nothing has to be played frame by frame.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 use super::{LENGTH, STEP};
 
 /// Distance by which a body passes an edge, so that it is on the other side. Speeds that are closer

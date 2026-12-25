@@ -3,12 +3,15 @@
 use super::*;
 use crate::samples::{map, runner};
 use crate::zones::growth::End;
+use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
+use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{
     Boost, Dash, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn,
 };
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
+use physics::obstacles::Obstacles;
 use physics::walls::Turning;
 
 /// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.

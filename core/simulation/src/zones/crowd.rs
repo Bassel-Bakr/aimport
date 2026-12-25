@@ -1,5 +1,7 @@
 //! Bodies that cannot move through each other (docs/porting-followup.md, C-074).
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 use contracts::scenario::profiles::Hitbox;
 use geometry::space::Point;
 use physics::obstacles::Line;

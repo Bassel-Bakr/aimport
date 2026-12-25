@@ -1,5 +1,7 @@
 //! A jetpack that starts and stops by its own times, and minds the floor and the ceiling.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 use std::mem;
 
 use crate::distances::{FRAME, draw};

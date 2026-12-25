@@ -1,5 +1,7 @@
 //! How a bot of the game looks for walls and turns around at them.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 #[cfg(test)]
 mod tests;
 

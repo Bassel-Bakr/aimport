@@ -1,5 +1,7 @@
 //! Bots that move from one end of their distance to the other.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 use super::{Rule, Way, draw, first_way, time_of};
 use crate::heights::dice::Dice;
 use contracts::scenario::profiles::{Pattern, Range, Swing};

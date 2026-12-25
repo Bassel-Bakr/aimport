@@ -10,7 +10,8 @@ use physics::distances::FRAME;
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
 use simulation::samples::{map, runner};
-use simulation::zones::actor::{Actor, Height, Manner, Role};
+use simulation::zones::actor::{Actor, Height, Manner};
+use simulation::zones::role::Role;
 use support::recorded::{Finding, Table};
 
 /// Seconds between two looks in the recorded table.

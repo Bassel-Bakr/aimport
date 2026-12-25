@@ -1,0 +1,222 @@
+//! Plays a bot between the walls of its room, frame by frame.
+
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
+use super::rules::{Rule, Side, View, end_time, leads_away, obey};
+use super::{Leg, PUSH, Tape, Walker};
+use crate::distances::{FRAME, FRAMES, SAMPLE, SPREAD};
+use crate::heights::dice::Dice;
+use crate::obstacles::Outline;
+use crate::walking::{Body, Climb, Own, STRIDE, Walls, distance, dot, moved};
+use contracts::scenario::profiles::{Movement, Range, Start, Swing};
+use geometry::space::Point;
+
+/// A run of a bot.
+pub(super) struct Run<'a, R> {
+    /// The bot in its room.
+    walker: &'a Walker,
+    /// How it moves in this run.
+    movement: &'a Movement,
+    /// The rules by which it turns around besides its own times: between left and right, and between ahead
+    /// and back.
+    rules: [R; 2],
+    /// The chance for everything.
+    dice: Dice,
+    /// The directions ahead and to the right at its start.
+    view: [[f64; 2]; 2],
+    /// Its body.
+    body: Body,
+    /// Its own movement to the sides.
+    sides: Own,
+    /// Its own movement ahead and back.
+    pub(super) ahead: Own,
+    /// Its movement up and down.
+    climb: Climb,
+    /// Where it last began to move to a side or to rest.
+    leg: Leg,
+    /// The outlines that are near.
+    near: Vec<&'a Outline>,
+    /// Where the bot was when they were collected.
+    center: [f64; 2],
+    /// The number of the layer from which they are.
+    layer: usize,
+    /// The mean acceleration by the pushes of other bots.
+    push: Point,
+}
+
+impl<'a, R: Rule> Run<'a, R> {
+    /// Begins the run with a number.
+    pub(super) fn new(
+        walker: &'a Walker,
+        movement: &'a Movement,
+        sideways: &Swing,
+        run: u64,
+        rules: [R; 2],
+    ) -> Self {
+        let mut dice = Dice(run.wrapping_mul(SPREAD));
+        let place = walker.starts[dice.pick(walker.starts.len())];
+        let sides = Own::new(Some(*sideways), None, &mut dice);
+        let ahead = Own::new(walker.forward, walker.first_forward, &mut dice);
+        let climb = Climb::new(walker.upward, &mut dice);
+        let leg = Leg {
+            way: sides.way(0.0),
+            since: 0.0,
+        };
+        Self {
+            walker,
+            movement,
+            rules,
+            dice,
+            view: walker.front(place),
+            body: Body::new(place),
+            sides,
+            ahead,
+            climb,
+            leg,
+            near: Vec::new(),
+            center: [f64::INFINITY; 2],
+            layer: 0,
+            push: Point::default(),
+        }
+    }
+
+    /// Plays all of it.
+    pub(super) fn play(&mut self, tape: &mut Tape) {
+        for frame in 0..FRAMES {
+            let now = frame as f64 * FRAME;
+            if frame.is_multiple_of(SAMPLE) {
+                let seen = self.seen();
+                for (places, way) in tape.places.iter_mut().zip(self.view) {
+                    places.push(dot(seen, way) as f32);
+                }
+            }
+            self.advance(frame);
+            tape.pass(&mut self.leg, now, self.sides.way(now));
+        }
+    }
+
+    /// Plays its start with a first direction to the sides. Returns how far to its right it is after each
+    /// frame, without an end.
+    pub(super) fn begin(mut self, start: Start) -> impl Iterator<Item = f64> {
+        self.sides = Own::new(self.sides.swing, Some(start), &mut self.dice);
+        let from = self.body.place;
+        (0..).map(move |frame| {
+            self.advance(frame);
+            dot(moved(self.body.place, from, -1.0), self.view[1])
+        })
+    }
+
+    /// Plays the frame with a number.
+    fn advance(&mut self, frame: usize) {
+        let now = frame as f64 * FRAME;
+        self.collect();
+        if frame.is_multiple_of(PUSH) && !self.walker.pushers.is_empty() {
+            self.push = self.pushes();
+        }
+        self.pass(now);
+        self.step(now);
+    }
+
+    /// Returns the way from the player to the bot.
+    fn seen(&self) -> [f64; 2] {
+        moved(self.body.place, self.walker.player, -1.0)
+    }
+
+    /// Returns the mean acceleration by the pushes of other bots where it is.
+    fn pushes(&self) -> Point {
+        let [x, y] = self.body.place;
+        let place = Point::new(x, y, self.walker.height + self.climb.height);
+        let Walker {
+            pushers, radius, ..
+        } = self.walker;
+        pushers.push(place, *radius, R::IS_PUSHED)
+    }
+
+    /// Collects the outlines that are near, if the bot has moved far enough for that.
+    fn collect(&mut self) {
+        let [x, y] = moved(self.body.place, self.center, -1.0);
+        let layer = self.walker.layer(self.climb.height);
+        if x.hypot(y) < STRIDE / 2.0 && layer == self.layer {
+            return;
+        }
+        self.center = self.body.place;
+        self.layer = layer;
+        self.body.free = 0.0;
+        self.near.clear();
+        let span = self.walker.radius + self.reach() + STRIDE;
+        let room = &self.walker.room;
+        let outlines = room.get(layer).into_iter().flat_map(|it| &it.outlines);
+        let near = outlines.filter(|outline| distance(outline, self.center).0 < span);
+        self.near.extend(near);
+    }
+
+    /// Returns how far from its surface it looks for walls.
+    fn reach(&self) -> f64 {
+        self.rules.iter().map(Rule::reach).fold(0.0, f64::max)
+    }
+
+    /// Lets it decide about its keys.
+    fn pass(&mut self, now: f64) {
+        let [at_sides, at_ends] = &mut self.rules;
+        end_time(&mut self.sides, at_sides, now, &mut self.dice);
+        end_time(&mut self.ahead, at_ends, now, &mut self.dice);
+        let Walker { jumps, heights, .. } = self.walker;
+        let lift = (!self.walker.pushers.is_empty()).then_some(self.push.z);
+        let rise = self.climb.speed;
+        self.climb
+            .step(self.movement, *jumps, lift, *heights, now, &mut self.dice);
+        let [x, y] = self.body.speed;
+        let front = self.walker.front(self.body.place);
+        let leads_away = self.leads_away(front);
+        let view = |own: &Own, right, leads_away| View {
+            now,
+            side: Side::of(own),
+            speed: x.hypot(y).hypot(rise),
+            leads_away,
+            body: &self.body,
+            right,
+            radius: self.walker.radius,
+            near: &self.near,
+        };
+        let [at_sides, at_ends] = &mut self.rules;
+        let seen = view(&self.sides, front[1], leads_away);
+        obey(&mut self.sides, at_sides, &seen, &mut self.dice);
+        if self.ahead.swing.is_some() {
+            let seen = view(&self.ahead, front[0].map(|part| -part), None);
+            obey(&mut self.ahead, at_ends, &seen, &mut self.dice);
+        }
+    }
+
+    /// Returns how much its keys lead it away from the wall that it touches, if it does. Those for ahead
+    /// and back only count if it moves there by itself.
+    fn leads_away(&self, front: [[f64; 2]; 2]) -> Option<f64> {
+        leads_away(&self.body, [&self.sides, &self.ahead], front)
+    }
+
+    /// Moves it for a frame.
+    fn step(&mut self, now: f64) {
+        let [x, y] = self.seen();
+        let far = x.hypot(y);
+        let Range { min, max } = self.walker.distance;
+        let ahead = if far > max {
+            1.0
+        } else if far < min {
+            -1.0
+        } else {
+            self.ahead.way(now)
+        };
+        let keys = [ahead, -self.sides.way(now)];
+        let front = self.walker.front(self.body.place);
+        let walls = Walls {
+            near: &self.near,
+            others: &[],
+            radius: self.walker.radius,
+            reach: self.reach(),
+        };
+        if R::IS_PUSHED {
+            self.body.push([self.push.x, self.push.y]);
+        }
+        self.body
+            .go(self.movement, keys, front, self.climb.stands, walls);
+    }
+}

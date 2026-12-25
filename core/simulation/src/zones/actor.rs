@@ -3,11 +3,13 @@
 //! This is the run of a bot among the zones of a map with everything else that it does: it turns around at
 //! walls by the rule of its game, others push it, and it dashes, stops and pushes itself up.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 use super::crowd::Blocker;
 use super::growth::Growth;
-use super::{Fate, Run, Traveler};
-use contracts::scenario::BotKind;
-use contracts::scenario::map::{GRAVITY, Map, Path};
+use super::role::Role;
+use super::{Fate, Run};
+use contracts::scenario::map::{GRAVITY, Path};
 use contracts::scenario::profiles::{
     Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Swing,
 };
@@ -17,8 +19,7 @@ use physics::distances::crossing::{Crossing, Sweep};
 use physics::distances::{self, FRAME, SPREAD, Way, draw};
 use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
-use physics::obstacles::{Line, Obstacles};
-use physics::pushing::Pushers;
+use physics::obstacles::Line;
 use physics::walking::{Own, Walls, directions, moved, time_of};
 use physics::walls::{Rule, Side, View, end_time, leads_away, obey};
 
@@ -59,65 +60,6 @@ pub struct Looks {
     pub ranges: [f64; 2],
     /// What slows it down while it moves down, and while it moves up.
     pub braking: [f64; 2],
-}
-
-/// A kind of bot in its room.
-pub struct Role<'a> {
-    /// The bot.
-    pub bot: &'a Bot,
-    /// The bot with what it can meet.
-    traveler: Traveler<'a>,
-    /// The bots that push it.
-    pushers: Pushers,
-    /// The way that it follows, if it does.
-    path: Option<&'a Path>,
-}
-
-impl<'a> Role<'a> {
-    /// Returns one of the bots of a scenario, if there is a place for it and for a player.
-    pub fn new(
-        kind: &'a BotKind,
-        kinds: &[BotKind],
-        map: &'a Map,
-        obstacles: &'a Obstacles,
-    ) -> Option<Self> {
-        let pushers = Pushers::of(&kind.name, kinds, map, obstacles);
-        Self::pushed(kind, pushers, map, obstacles)
-    }
-
-    /// Returns a bot that some others push, if there is a place for it and for a player.
-    pub fn pushed(
-        kind: &'a BotKind,
-        pushers: Pushers,
-        map: &'a Map,
-        obstacles: &'a Obstacles,
-    ) -> Option<Self> {
-        let bot = &kind.profile.as_ref()?.value;
-        let player = map.player_spawns.first()?.position;
-        let starts = map.areas(&kind.name).to_vec();
-        let mut groups = map.spawn_groups.iter();
-        let group = groups.find(|group| {
-            let mut names = group.bots.iter();
-            names.any(|name| name.eq_ignore_ascii_case(&kind.name))
-        });
-        let path = group.and_then(|group| group.path.as_ref());
-        (!starts.is_empty()).then(|| Self {
-            bot,
-            traveler: Traveler {
-                character: &bot.character,
-                patterns: &bot.patterns,
-                pattern_time: bot.pattern_time,
-                starts,
-                player: [player.x, player.y],
-                is_player: false,
-                keeps_view: bot.keeps_view,
-                map,
-                obstacles,
-            },
-            pushers,
-            path: path.map(|path| &path.value).filter(|path| path.speed > 0.0),
-        })
-    }
 }
 
 /// The chance for each thing that a bot decides. They are apart, so that one more decision about something does
@@ -652,7 +594,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             body,
             right,
             radius: self.role.bot.character.hitbox.radius,
-            near,
+            near: near.all(),
         };
         if sides.swing.is_some() {
             obey(
@@ -841,7 +783,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let (keys, front) = (self.keys(now), self.front());
         let run = &mut self.run;
         let walls = Walls {
-            near: &run.near,
+            near: run.near.all(),
             others: &self.crowd,
             radius: self.role.bot.character.hitbox.radius,
             reach: run.reach,

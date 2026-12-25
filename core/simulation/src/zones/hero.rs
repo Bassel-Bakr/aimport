@@ -1,5 +1,7 @@
 //! Lets a player move in the map frame by frame.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
 use super::{Fate, Run, Traveler};
 use contracts::scenario::map::{GRAVITY, Map, Spawn};
 use contracts::scenario::profiles::Character;
@@ -131,7 +133,7 @@ impl<'a> Hero<'a> {
         run.slip(fall);
         let (y, x) = keys.yaw.sin_cos();
         let walls = Walls {
-            near: &run.near,
+            near: run.near.all(),
             others: &[],
             radius: character.hitbox.radius,
             reach: 0.0,

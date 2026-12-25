@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::samples::{map, runner};
+use contracts::scenario::map::{Effect, Harm};
 use contracts::scenario::profiles::{Head, Movement};
 use geometry::space::Rotation;
 

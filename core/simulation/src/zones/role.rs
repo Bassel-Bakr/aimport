@@ -1,0 +1,67 @@
+//! The kinds of bots of a scenario in their room.
+
+use super::Traveler;
+use contracts::scenario::BotKind;
+use contracts::scenario::map::{Map, Path};
+use contracts::scenario::profiles::Bot;
+use physics::obstacles::Obstacles;
+use physics::pushing::Pushers;
+
+/// A kind of bot in its room.
+pub struct Role<'a> {
+    /// The bot.
+    pub bot: &'a Bot,
+    /// The bot with what it can meet.
+    pub(super) traveler: Traveler<'a>,
+    /// The bots that push it.
+    pub(super) pushers: Pushers,
+    /// The way that it follows, if it does.
+    pub(super) path: Option<&'a Path>,
+}
+
+impl<'a> Role<'a> {
+    /// Returns one of the bots of a scenario, if there is a place for it and for a player.
+    pub fn new(
+        kind: &'a BotKind,
+        kinds: &[BotKind],
+        map: &'a Map,
+        obstacles: &'a Obstacles,
+    ) -> Option<Self> {
+        let pushers = Pushers::of(&kind.name, kinds, map, obstacles);
+        Self::pushed(kind, pushers, map, obstacles)
+    }
+
+    /// Returns a bot that some others push, if there is a place for it and for a player.
+    pub fn pushed(
+        kind: &'a BotKind,
+        pushers: Pushers,
+        map: &'a Map,
+        obstacles: &'a Obstacles,
+    ) -> Option<Self> {
+        let bot = &kind.profile.as_ref()?.value;
+        let player = map.player_spawns.first()?.position;
+        let starts = map.areas(&kind.name).to_vec();
+        let mut groups = map.spawn_groups.iter();
+        let group = groups.find(|group| {
+            let mut names = group.bots.iter();
+            names.any(|name| name.eq_ignore_ascii_case(&kind.name))
+        });
+        let path = group.and_then(|group| group.path.as_ref());
+        (!starts.is_empty()).then(|| Self {
+            bot,
+            traveler: Traveler {
+                character: &bot.character,
+                patterns: &bot.patterns,
+                pattern_time: bot.pattern_time,
+                starts,
+                player: [player.x, player.y],
+                is_player: false,
+                keeps_view: bot.keeps_view,
+                map,
+                obstacles,
+            },
+            pushers,
+            path: path.map(|path| &path.value).filter(|path| path.speed > 0.0),
+        })
+    }
+}

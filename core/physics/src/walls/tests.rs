@@ -1,6 +1,7 @@
 //! Tests for walls.
 
 use super::*;
+use crate::walking::{distance, way_to};
 use contracts::scenario::profiles::{Half, Held};
 
 /// Returns a time that is always the same.
