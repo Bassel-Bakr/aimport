@@ -5,7 +5,7 @@ use crate::score::factor::WHOLE_POINTS;
 use crate::score::write::NO_DEBT;
 use contracts::report::Report;
 use contracts::scenario::profiles::Player;
-use contracts::scenario::{BotKind, Losses, Multipliers, Points, Sourced};
+use contracts::scenario::{BotKind, Losses, Multipliers, Points};
 use support::settings::Settings;
 
 /// Reads what gives points, except for events.
@@ -14,28 +14,14 @@ pub(crate) fn points(settings: &Settings) -> Points {
     let key = "DivideByLifetime(ScorePerKill)";
     let by_lifetime = per_kill.value > 0.0 && settings.flag(key);
     Points {
-        per_kill: if by_lifetime {
-            per_kill
-        } else {
-            whole_points(settings, "ScorePerKill")
-        },
+        per_kill,
         by_lifetime: settings.sourced(by_lifetime, &[key][..usize::from(by_lifetime)]),
-        per_body_hit: whole_points(settings, "ScorePerBodyHit"),
-        per_headshot: whole_points(settings, "ScorePerHeadshot"),
+        per_body_hit: settings.sourced_number("ScorePerBodyHit"),
+        per_headshot: settings.sourced_number("ScorePerHeadshot"),
         only_headshots: settings.sourced(settings.flag("OnlyHeadshot?"), &["OnlyHeadshot?"]),
         others: !settings.is_default("ScoringSystem"),
         ..Points::default()
     }
-}
-
-/// Reads points, which Aimbeast rounds each time that it adds them.
-fn whole_points(settings: &Settings, key: &str) -> Sourced<f64> {
-    let mut points = settings.sourced_number(key);
-    if points.value.fract() != 0.0 {
-        points.value = points.value.round();
-        points = points.caveat(WHOLE_POINTS);
-    }
-    points
 }
 
 /// Reads both multipliers, which may be the same. The score has the square root of each
@@ -134,23 +120,27 @@ fn number_field(tags: &[Tag], name: &str) -> f64 {
 }
 
 /// Multiplies the points by the factors of the bots for a kill, a hit on the body
-/// and one on the head, if all bots have the same ones.
+/// and one on the head, if all bots have the same ones. Aimbeast rounds the result each time that it
+/// adds it, but not what is divided by a life time.
 pub(crate) fn multiply(points: &mut Points, factors: &[[f64; 3]]) {
-    let Some(first) = factors.first() else {
-        return;
-    };
-    let is_even = factors.iter().all(|factors| factors == first);
+    let is_even = factors.windows(2).all(|both| both[0] == both[1]);
+    let shared = factors.first().filter(|_| is_even).unwrap_or(&[1.0; 3]);
     let all = [
-        &mut points.per_kill,
-        &mut points.per_body_hit,
-        &mut points.per_headshot,
+        (&mut points.per_kill, !points.by_lifetime.value),
+        (&mut points.per_body_hit, true),
+        (&mut points.per_headshot, true),
     ];
-    for (index, points) in all.into_iter().enumerate() {
+    for ((points, is_whole), factor) in all.into_iter().zip(shared) {
+        if is_whole && points.value.fract() != 0.0 {
+            points.caveats.push(WHOLE_POINTS);
+        }
+        if is_whole || *factor != 1.0 {
+            points.value = (points.value * factor).round();
+        }
         if !is_even {
             let caveat = "the bots have different factors for points, which are not converted yet";
             points.caveats.push(caveat);
-        } else if first[index] != 1.0 {
-            points.value = (points.value * first[index]).round();
+        } else if *factor != 1.0 {
             points
                 .caveats
                 .push("the bots' own factor for these points is included");

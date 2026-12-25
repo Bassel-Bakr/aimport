@@ -4,18 +4,18 @@ use crate::Aimbeast;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::file::schema::{BOT, SCENARIO};
-use crate::recorded::{NAME, Records, file, moving, read_bot, read_weapon, scenario};
+use crate::recorded::{NAME, Records, check_report, file, moving, read_bot, read_weapon, scenario};
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::{Multipliers, Scenario};
 use contracts::trainer::{FileName, Trainer};
-use support::recorded::{Finding, Known, Row, Table, compare};
+use support::recorded::{Finding, Table, compare};
 
 /// Points of a run in the table about scores.
 const POINTS: f64 = 1000.0;
 
-/// Reads a scenario with these records, whose only bot has some others.
-fn read_scenario(records: Vec<NamedValue>, bot: Vec<NamedValue>) -> Scenario {
+/// Reads a scenario with these records, whose only bot has some others, and reports what is lost.
+fn read_scenario(records: Vec<NamedValue>, bot: Vec<NamedValue>) -> (Scenario, Report) {
     let mut all = vec![
         ("CharacterProfile", text(NAME)),
         ("Map", text(NAME)),
@@ -29,7 +29,7 @@ fn read_scenario(records: Vec<NamedValue>, bot: Vec<NamedValue>) -> Scenario {
     let bot = file(&BOT, bot).content;
     let find = |name: &FileName| (name.to_string() == "file.bot").then(|| bot.clone());
     let found = Aimbeast.read(&scenario, NAME, &find);
-    found.expect("the scenario can be read").0
+    found.expect("the scenario can be read")
 }
 
 /// Returns what the neutral scenario multiplies the points of the table's run by: 64 % accuracy, 25 % of
@@ -64,7 +64,7 @@ fn scores_are_the_same() {
             return Finding::NoRule;
         }
         let names = ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"];
-        let scenario = read_scenario(row.records(&SCENARIO, &names), Vec::new());
+        let (scenario, _) = read_scenario(row.records(&SCENARIO, &names), Vec::new());
         let found = POINTS * factor(&scenario.multipliers);
         compare(&[found], &[row.number("final score")])
     });
@@ -119,17 +119,7 @@ fn new_races_rank_runs_by_the_same() {
     }
 }
 
-/// Returns the points of a row and the factor of its bot.
-fn value_and_factor(row: &Row) -> [f64; 2] {
-    ["its value", "multiplier of the bot"].map(|name| row.number(name))
-}
-
-/// Returns the points of a row before they are rounded.
-fn points(row: &Row) -> f64 {
-    value_and_factor(row).into_iter().product()
-}
-
-/// A hit or a kill gives as many points. Points for the life of a bot are no number of the neutral scenario.
+/// A hit or a kill gives as many points. Those below 0 are reported. Points for the life of a bot are no number of the neutral scenario.
 #[test]
 fn hits_and_kills_give_the_same_points() {
     let factors = [
@@ -137,21 +127,7 @@ fn hits_and_kills_give_the_same_points() {
         ("ScorePerHeadshot", "HeadshotScoreMultiplier"),
         ("ScorePerKill", "KillScoreMultiplier"),
     ];
-    let known = [
-        Known {
-            reason: "AimPort gives no points below 0. No known file has them",
-            has: |row| !row.is_on("DivideByLifetime") && points(row) < -0.5,
-        },
-        Known {
-            reason: "AimPort rounds the points before the factor of the bot. It changes no known file",
-            has: |row| {
-                let [value, factor] = value_and_factor(row);
-                let is_counted = !row.is_on("DivideByLifetime") && value > 0.0;
-                is_counted && points(row).round() != (value.round() * factor).round()
-            },
-        },
-    ];
-    Table::read("aimbeast/points").check(&known, 36, |row| {
+    Table::read("aimbeast/points").check(&[], 36, |row| {
         let names = factors.iter().find(|(key, _)| *key == row.text("key"));
         let (key, multiplier) = *names.expect("the key gives points");
         if row.is_on("DivideByLifetime") {
@@ -159,8 +135,13 @@ fn hits_and_kills_give_the_same_points() {
         }
         let records = vec![(key, number(row.number("its value")))];
         let bot = vec![(multiplier, number(row.number("multiplier of the bot")))];
-        let points = read_scenario(records, bot).points;
+        let (scenario, report) = read_scenario(records, bot);
+        let points = scenario.points;
         let found = [&points.per_body_hit, &points.per_headshot, &points.per_kill];
+        if row.number("its value") < 0.0 {
+            let reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
+            return check_report(&Vec::from_iter(reasons.copied()), "not a usable number");
+        }
         let found = found.map(|points| points.value).into_iter().sum();
         compare(&[found], &[row.number("added points")])
     });
