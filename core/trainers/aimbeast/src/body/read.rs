@@ -9,6 +9,9 @@ use crate::common::bodies::{
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Character, Directions, Head, Hitbox, Movement, Shape};
 
+/// Time in seconds after which a bot with a life time of 0 or less is gone.
+const SHORTEST_LIFE: f64 = 0.01;
+
 /// Reads the player's body. All players have the same size.
 pub(crate) fn character(name: &str, profile: &Profile) -> Character {
     Character {
@@ -138,15 +141,20 @@ fn capsule(
 /// Reads how much health a bot gains in a second. One with a life time loses all
 /// of it until then.
 pub(crate) fn regeneration(profile: &Profile, health: f64) -> f64 {
-    let life = profile.number("LifeTime");
-    if profile.flag("LifeTime?") && life > 0.0 {
-        return -health / life;
+    if profile.flag("LifeTime?") {
+        return -health / profile.number("LifeTime").max(SHORTEST_LIFE);
     }
     let interval = profile.number("HealthRegenInterval");
     if profile.flag("EnableHealthRegen?") && interval > 0.0 {
         return profile.number("HealthRegenAmount") / interval;
     }
     0.0
+}
+
+/// Returns the reason for a bot that loses more health once a hit has taken some.
+pub(crate) fn decay_caveat(profile: &Profile) -> Option<&'static str> {
+    let decays = profile.flag("EnableHealthRegen?") && profile.signed("HealthRegenAmount") < 0.0;
+    decays.then_some("it loses more and more health after a hit in Aimbeast, but keeps it here")
 }
 
 /// Reads what moves or stops a bot. Some bots walk like the player. Those whose target stays

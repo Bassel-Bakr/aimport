@@ -5,11 +5,9 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::recorded::{Records, read_bot, read_bots, record};
+use crate::recorded::{Records, check_report, read_bot, read_bots, record};
 use contracts::scenario::profiles::Shape;
-use support::recorded::{
-    Finding, Known, Table, compare, compare_equal, compare_within, drawn, shown,
-};
+use support::recorded::{Finding, Table, compare, compare_equal, compare_within, drawn, shown};
 
 /// Half the width of every part of a body with the scale 1.
 const HALF_PART: f64 = 50.0;
@@ -93,18 +91,10 @@ fn bodies_have_the_same_size() {
 }
 
 /// Hits take the same health away, and it comes back equally fast in the steps of the setting, but
-/// not in the pause after a hit.
+/// not in the pause after a hit. A gain below 0 takes health away after a hit, which is reported.
 #[test]
 fn health_changes_the_same_way() {
-    let known = [Known {
-        reason: "a bot with a negative gain keeps its health in AimPort. No known file has one",
-        has: |row| {
-            row.numbers("HealthRegenAmount")
-                .first()
-                .is_some_and(|gain| *gain < 0.0)
-        },
-    }];
-    Table::read("aimbeast/health").check(&known, 0, |row| {
+    Table::read("aimbeast/health").check(&[], 0, |row| {
         let mut records = row.records(&BOT, &["Health", "Invincible?"]);
         let gain = row.numbers("HealthRegenAmount");
         if let [amount, interval] = gain[..] {
@@ -112,7 +102,11 @@ fn health_changes_the_same_way() {
             records.push(("HealthRegenAmount", number(amount)));
             records.push(("HealthRegenInterval", number(interval)));
         }
-        let bot = read_bot(records, Vec::new()).value.character;
+        let bot = read_bot(records, Vec::new());
+        if gain.first().is_some_and(|gain| *gain < 0.0) {
+            return check_report(&bot.caveats, "loses more and more health");
+        }
+        let bot = bot.value.character;
         let interval = gain.get(1).copied().unwrap_or(END);
         let hits = row.numbers("times of the hits");
         let damage = if bot.invincible {
@@ -153,13 +147,7 @@ fn health_changes_the_same_way() {
 /// then, so that a hit makes it go away earlier, which a row does not say.
 #[test]
 fn life_times_are_the_same() {
-    let known = [Known {
-        reason: "a life time of 0 or less never ends in AimPort. No known file has one",
-        has: |row| {
-            row.is_on("LifeTime?") && row.number("LifeTime") <= 0.0 && !row.is_on("is hit once")
-        },
-    }];
-    Table::read("aimbeast/lifetimes").check(&known, 4, |row| {
+    Table::read("aimbeast/lifetimes").check(&[], 4, |row| {
         let bot = read_bot(row.records(&BOT, &["LifeTime?", "LifeTime"]), Vec::new()).value;
         if row.is_on("LifeTime?") && row.is_on("is hit once") {
             return Finding::NoRule;

@@ -19,7 +19,7 @@ use contracts::scenario::profiles::{Bot, Movement, Pattern, Player, Range, Weapo
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use contracts::trainer::FileName;
 use contracts::{Effort, Part};
-use support::recorded::Row;
+use support::recorded::{Finding, Row, compare_equal};
 
 /// Name of every file.
 pub(crate) const NAME: &str = "file";
@@ -167,6 +167,12 @@ pub(crate) fn written(scenario: &Scenario, class: &'static Class, presets: Prese
         .filter(|file| file.extension == class.extension);
     let name = names.next().expect("there is such a file").name.clone();
     with_files(&files, |files| files.load(class, presets, &name))
+}
+
+/// Checks that AimPort reports something with these words, which it does not convert.
+pub(crate) fn check_report(caveats: &[&'static str], words: &str) -> Finding {
+    let is_there = caveats.iter().any(|caveat| caveat.contains(words));
+    compare_equal(is_there, true)
 }
 
 /// Speed of the bots in the tables.

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::body::read::{hitbox, physics, regeneration};
+use crate::body::read::{decay_caveat, hitbox, physics, regeneration};
 use crate::body::write::HIT_PAUSE;
 use crate::dash;
 use crate::file::files::{Files, Losses};
@@ -149,6 +149,7 @@ pub(crate) fn read_all(entries: &[Entry], rules: &Rules, files: &mut Files) -> R
 fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let profile = files.load(&BOT, &BOT_RECORDS, name);
     let mut caveats = profile.losses(LOSSES);
+    caveats.extend(decay_caveat(&profile));
     let mut movement = physics(&profile, &rules.player, rules.gravity, stays_up(&profile));
     let hitbox = hitbox(&profile, &mut caveats);
     let moves = movement::read(&profile, &hitbox, &mut movement, files, &mut caveats);
