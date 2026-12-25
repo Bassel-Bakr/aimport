@@ -1,6 +1,9 @@
 <summary>
   <span class="icon text-muted-foreground" [class]="kind().icon"></span>
   <span class="min-w-0 wrap-anywhere">{{ group().name }}</span>
+  @if (!group().is_used) {
+  <span class="text-muted-foreground ms-auto text-xs font-normal">{{ kind().name }}</span>
+  }
 </summary>
 @if (isOpen()) {
 <div><app-group [group]="group()" /></div>
