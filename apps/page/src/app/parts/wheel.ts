@@ -90,11 +90,12 @@ export class Wheel {
     return this.box.type === 'number' && !this.box.disabled;
   }
 
-  /** Turns the number with the wheel, or lets the page scroll. */
+  /** Turns the number with the wheel, or lets the page scroll. A browser would turn a number that has the focus itself. */
   protected roll(event: WheelEvent): void {
     if (!this.isArmed()) {
       clearTimeout(this.resting);
       this.from = [event.clientX, event.clientY];
+      if (this.isNumber()) this.box.blur();
       return;
     }
     if (event.ctrlKey) return;

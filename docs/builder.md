@@ -65,7 +65,8 @@ pictures, so it has no width of its own, and closing it leaves its tabs. A phone
 there, and all panels are on the side of the copy.
 
 **The mouse wheel.** It changes a number after the mouse has rested on it for a moment. Then the field has a ring. A field that only came
-under the mouse because the panel scrolls does not count, so scrolling changes nothing.
+under the mouse because the panel scrolls does not count, so scrolling changes nothing. If that field has the focus,
+it loses it, because the browser would change its number otherwise.
 
 - A step is about a hundredth to a tenth of the number, such as 0.1 for 2.2 and 100 for 6600, and stays the same until the mouse leaves. With Shift, it is
   ten times as large, and with Alt a tenth. From 0, it is 100 for speeds, 10 for lengths, 0.1 for seconds and factors, and 1 otherwise.
