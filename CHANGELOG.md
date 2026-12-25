@@ -2,7 +2,7 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
-## 0.1.0-beta.4 – 2026-12-24
+## 0.1.0-beta.4 – 2026-12-25
 
 ### New
 
