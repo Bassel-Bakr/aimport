@@ -27,6 +27,12 @@ const called = ({ kind, unit }: Field, value: string): string => {
   return unit ? `${value} ${unit}` : value;
 };
 
+/** Returns what another value is compared with that of now. */
+const nameOf = ({ kind, value }: Field, other: string): string => {
+  if (kind !== 'number' && kind !== 'whole') return 'Other';
+  return Number(other) > Number(value) ? 'More' : 'Less';
+};
+
 /** Draws a way until a moment: the trail behind it, and the bot itself unless all of it is trail. */
 function draw(
   canvas: HTMLCanvasElement,
@@ -128,11 +134,7 @@ export class Motion {
   private show(field: Field, value: string, ways: Ways): HTMLElement {
     const box = document.createElement('div');
     box.className = 'mt-1.5 mb-1 flex flex-col gap-1.5 font-normal';
-    const isMore = Number(value) > Number(field.value);
-    const names = [
-      'Now',
-      { number: 1, whole: 1 }[field.kind as string] ? (isMore ? 'More' : 'Less') : 'Other',
-    ];
+    const names = ['Now', nameOf(field, value)];
     const canvases = [field.value, value].map((it, i) => {
       const row = document.createElement('div');
       const head = document.createElement('div');

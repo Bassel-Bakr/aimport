@@ -51,7 +51,7 @@ export function othersOf({ key, label, kind, unit, value, options }: Field): str
   return SMALL_FIRST.test(`${label ?? ''} ${key}`) ? both.toReversed() : both;
 }
 
-/** Returns how far a bot is from the same bot in another scene at most, in centimetres. One that is only in one of them counts most. */
+/** Returns how far a bot is from the same bot in another scene at most, in centimetres. One that is only in one of them counts as just enough to be shown. */
 function apart(one: number[], other: number[]): number {
   const count = Math.min(one.length, other.length) / PARTS;
   let most = 0;
