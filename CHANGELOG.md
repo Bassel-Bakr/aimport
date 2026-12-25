@@ -2,6 +2,25 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.1.0-beta.5 – 2026-12-25
+
+### Better
+
+- Converting takes about a quarter less time.
+- A few rare settings now work as in the games. KovaaKs scenarios keep spawn points with a negative size, and a weapon with a
+  negative largest spread while you move spreads as if you stand. Aimbeast bots with a life time of 0 are gone at once, and
+  a push treats bots that appear below their spawn point as in the air.
+- The report tells you when an Aimbeast bot keeps its movement for longer because one of its movement profiles has no
+  weight, and when a bot loses more and more health after a hit.
+
+### Fixed
+
+- The rows in the list of the help no longer spread over the height of the window.
+
+### Convert again
+
+- Nothing. We compared more than 2,000 scenarios, and all of them convert exactly as in the last version.
+
 ## 0.1.0-beta.4 – 2026-12-25
 
 ### New
