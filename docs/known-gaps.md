@@ -130,7 +130,6 @@ In this order. What testers reported was not checked yet, so its cause is not kn
 1. **Possession.** A recording moves the player: `EnablePossession?` and `PossessionMovProfile` in Aimbeast (5 of 323 installed
    characters), `PlaybackOnSpawn` of the player in KovaaKs (2 scenarios, "Revolving Avasive Easier"). Both are left out today (C-094).
 2. **Reports of testers**, all from KovaaKs to Aimbeast:
-   - Blinks have the longest duration 0, and it is not sure whether even and uneven speeds are told apart (C-046).
    - Bots with gravity bounce to clearly wrong heights.
    - The force of jetpacks seems too low.
    - Random jump heights are lost. An event of Aimbeast could vary them.

@@ -45,6 +45,7 @@ pub(crate) fn records(dash: &Dash) -> Vec<NamedValue> {
         ("BlinkDistanceMin", way.clone()),
         ("BlinkDistanceMax", way),
         ("BlinkDuration", number(dash.time)),
+        ("BlinkDurationMax", number(dash.time)),
         ("BlinkInterpolationType", text("LINEAR")),
     ];
     records.extend(way_records(&WAYS, dash.heading));

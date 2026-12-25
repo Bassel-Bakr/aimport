@@ -5077,6 +5077,7 @@ fn dashes_become_blinks() {
             ("BlinkDistanceMin", float(602.0)),
             ("BlinkDistanceMax", float(602.0)),
             ("BlinkDuration", float(0.1)),
+            ("BlinkDurationMax", float(0.1)),
             ("BlinkInterpolationType", text("LINEAR")),
             ("BlinkAngleMin", float(0.0)),
             ("BlinkAngleMax", float(0.0)),
@@ -5325,6 +5326,7 @@ fn dashes_at_hits_become_blinks_at_hits() {
                 ("BlinkChance", float(0.75)),
                 ("BlinkDistanceMax", float(602.0)),
                 ("BlinkDuration", float(0.1)),
+                ("BlinkDurationMax", float(0.1)),
             ],
         );
         assert_eq!(reasons(&files, DASH), "", "{more}");
@@ -5364,6 +5366,7 @@ fn pushes_at_hits_become_blinks_at_hits() {
                 ("BlinkChance", float(1.0)),
                 ("BlinkDistanceMax", float(102.0)),
                 ("BlinkDuration", float(0.5)),
+                ("BlinkDurationMax", float(0.5)),
             ],
         );
         assert!(!loses_abilities(&files), "{}", files.report);

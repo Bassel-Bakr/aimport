@@ -1484,6 +1484,13 @@ it were used. 92 of them blink now, 80 of 87 along the keys and 12 of 31 forward
 16 with one dash forward and one back, which only the distance to the player tells apart, 4 that only
 dash when hurt, 2 whose flying bots can only dash on the ground, and 1 that does not use its bot.
 
+**The longest time of a blink (2026-12-26) [read in the code of the game of 6 December]** (`AB_M_BOT.txt` L3398-3407, L6094-6098).
+A bot whose `GameVersion` is 2.0 or later draws the time of each blink between `BlinkDuration` and `BlinkDurationMax`.
+An older one always takes `BlinkDuration`. New bots from AimPort have version 1.8 and had no `BlinkDurationMax`, so they
+blinked in the right time. But the editor of the game shows a missing value as 0, and saving such a bot there raises its
+version. After that, each blink took a random time between 0 and the right one. Now both times are written, and they are
+the same.
+
 **Lost, and in the report.** The limits for distance, angle and health (64 scenarios), the first dash
 right at the start (64), the speed after a dash (42), dashes after a hit (12), and the vertical part
 (32). LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval

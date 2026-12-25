@@ -877,7 +877,7 @@ field is ever serialized.
 | 98 | `MovementProfile10OverrideSwapTime` | B | — | — | never serialized in corpus | Slot 10: override global profile swap time. |
 | 99 | `MovementProfile10SwapTimeMin` | F | — | 1.0 | never serialized in corpus | Slot 10: min swap time (s) when overriding. |
 | 100 | `MovementProfile10SwapTimeMax` | F | — | 5.0 | never serialized in corpus | Slot 10: max swap time (s) when overriding. |
-| 241 | `BlinkDurationMax` | F | — | — | never serialized in corpus | Max blink duration (never serialized). |
+| 241 | `BlinkDurationMax` | F | — | 0.0 | in 5 files of version 2.1 and later, all 0 | Longest time of a blink (s). Bots of version 2.0 and later draw the time between `BlinkDuration` and this one. |
 | 310 | `JetpackOverrideAirControl` | B | — | — | never serialized in corpus | Override air control during jetpack (never serialized). |
 | 311 | `JetpackAirControl` | F | — | 0.5 | never serialized in corpus | Air control during jetpack (never serialized). |
 | 312 | `Wall Detection Horizontal Force Swap Threshold` | F | — | 0.2 | never serialized in corpus | Horizontal force swap threshold (never serialized; spaced name). |
@@ -887,9 +887,9 @@ field is ever serialized.
 | 316 | `Left Wall Detection Range` | F | — | 300.0 | never serialized in corpus | Legacy left range (never serialized; spaced name). |
 | 317 | `Up Wall Detection Range` | F | — | 50.0 | never serialized in corpus | Legacy up range (never serialized; spaced name). |
 | 318 | `Down Wall Detection Range` | F | — | 50.0 | never serialized in corpus | Legacy down range (never serialized; spaced name). |
-| 319 | `BlinkSpeedMin` | F | — | 200.0 | never serialized in corpus | Blink speed min (never serialized). |
-| 320 | `BlinkSpeedMax` | F | — | 200.0 | never serialized in corpus | Blink speed max (never serialized). |
-| 321 | `BlinkDurationType` | S | — | `TIME` | never serialized in corpus | Blink duration type (never serialized). |
+| 319 | `BlinkSpeedMin` | F | — | 200.0 | in 5 files of version 2.1 and later, all 200 | Lowest speed of a blink (cm/s), with `BlinkDurationType` `SPEED`. |
+| 320 | `BlinkSpeedMax` | F | — | 200.0 | in 5 files of version 2.1 and later, all 200 | Highest speed of a blink (cm/s), with `BlinkDurationType` `SPEED`. |
+| 321 | `BlinkDurationType` | S | — | `TIME` | in 5 files of version 2.1 and later, all `TIME` | Whether a blink has a time (`TIME`) or a speed (`SPEED`). |
 | 322 | `Force Human Ground Animations` | B | — | — | never serialized in corpus | Force humanoid ground animations (never serialized). |
 
 Semantics highlights from decompiled Blueprint (details in `docs/aimbeast-semantics.md`):
