@@ -173,6 +173,11 @@ impl Trainer for Kovaaks {
         })
     }
 
+    /// Returns the tags that the file has for a search.
+    fn tags(&self, file: &[u8]) -> Vec<String> {
+        decode_text(file).map_or_else(|_| Vec::new(), |(_, text)| editing::tags(&text))
+    }
+
     /// Changes the lines of the file. Its recorded movement stays as it is.
     fn edit(
         &self,

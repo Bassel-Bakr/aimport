@@ -100,6 +100,11 @@ pub trait Trainer: Sync {
         order: Order,
     ) -> Result<Draft, Box<dyn Error>>;
 
+    /// Returns the tags that a scenario has for a search.
+    fn tags(&self, _: &[u8]) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Saves the movement of a bot in the files that this game has for that (docs/app.md).
     fn save(&self, take: &Take) -> Result<Saved, Box<dyn Error>>;
 

@@ -75,14 +75,14 @@ fn scenarios_are_compared() {
     let app = app("similar");
     let likes = app.likes();
     assert_eq!((likes.len(), likes[0].id), (1, 0));
-    assert!((likes[0].traits.distance - 9.0).abs() < 0.5);
+    assert!((likes[0].look.traits.distance - 9.0).abs() < 0.5);
     let plan = r#"{"name":"New","changes":[]}"#;
     let built = app.build(&request("time=1&beside=0", plan));
     let built = built.unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(built.pair.names, ["New", "Old"]);
     assert_eq!(built.pair.scenes.len(), 2);
     let traits = app.copy_traits(&request("", plan));
-    assert_eq!(traits, Ok(Some(likes[0].traits)));
+    assert_eq!(traits, Ok(Some(likes[0].look.traits)));
     assert!(app.build(&request("time=1&beside=1", plan)).is_err());
     fs::remove_dir_all(folder("similar")).expect("only this test uses the folder");
 }

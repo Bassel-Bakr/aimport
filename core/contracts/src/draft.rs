@@ -40,6 +40,35 @@ pub struct Sheet {
     pub walkers: Vec<String>,
     /// The settings that decide about the points.
     pub dials: &'static [Dial],
+    /// What it says about itself.
+    pub about: About,
+}
+
+/// What a scenario says about itself in its file, which changes nothing in the game (docs/builder.md, "Description and
+/// tags").
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct About {
+    /// The group with all of these settings.
+    pub group: &'static str,
+    /// The name of the description, and what stands for a new line in it, if the file has one.
+    pub text: Option<[&'static str; 2]>,
+    /// What somebody can choose.
+    pub picks: &'static [Pick],
+    /// The name of the tags for a search, which have commas between them, if the file has any.
+    pub tags: Option<&'static str>,
+    /// Whether a change can add those that a file lacks.
+    pub can_add: bool,
+}
+
+/// Something that a scenario says about itself by one of a few values.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Pick {
+    /// Its name in the file.
+    pub key: &'static str,
+    /// Its plain name.
+    pub label: &'static str,
+    /// Its values, for each value of the one before it, or for all of them if that is empty.
+    pub options: &'static [(&'static str, &'static [&'static str])],
 }
 
 /// A setting that decides about the points (docs/app.md, "Score").

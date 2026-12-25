@@ -98,6 +98,7 @@ impl App {
                 let converts = desk::converts(|name| question.number(name));
                 json(&self.with_plan(&question, |old, plan| old.build(plan, wish, converts)))
             }
+            "/api/traits" => json(&self.with_plan(&question, |old, plan| old.copy_traits(plan))),
             "/api/start" => json(&self.start(&question)),
             "/api/turn" => json(&self.turn(&question)),
             "/api/install" => {

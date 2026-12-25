@@ -1,0 +1,127 @@
+@if (about(); as about) {
+<label class="flex flex-col gap-1.5 font-medium">
+  Description
+  <textarea
+    #box
+    class="input field-sizing-content h-auto max-h-72 min-h-20 resize-y py-1.5 leading-relaxed font-normal"
+    maxlength="5000"
+    [value]="text()"
+    (change)="write(box.value)"
+  ></textarea>
+</label>
+<div class="flex flex-wrap gap-2">
+  <button
+    class="btn btn-outline btn-sm"
+    type="button"
+    [disabled]="isWriting() || !!session.run()"
+    (click)="compose()"
+  >
+    <span class="icon icon-[lucide--refresh-cw]" [class.animate-spin]="isWriting()"></span>Write it
+    from the scenario
+  </button>
+  @if (!about.text) {
+  <button class="btn btn-outline btn-sm" type="button" [disabled]="!text()" (click)="copy()">
+    <span class="icon icon-[lucide--copy]"></span>Copy as text
+  </button>
+  }
+</div>
+@if (!about.text) {
+<p class="text-muted-foreground text-xs leading-relaxed">
+  A scenario of this game has no description in its file. Copy it for the page in the workshop. It
+  is gone after you leave the copy.
+</p>
+}
+<div class="grid grid-cols-2 gap-3 border-t pt-3">
+  @for (pick of picks(); track pick.key + builder.refusals()) { @if (pick.isScale) {
+  <div class="col-span-2 flex flex-col gap-1.5">
+    <span class="font-medium">{{ pick.label }}</span>
+    <div class="segments w-full" role="group" [attr.aria-label]="pick.label">
+      @for (option of pick.options; track option) {
+      <button
+        class="segment"
+        type="button"
+        [attr.aria-pressed]="option === pick.value"
+        (click)="choose(pick.index, option)"
+      >
+        {{ option }}
+      </button>
+      }
+    </div>
+  </div>
+  } @else {
+  <label class="flex min-w-0 flex-col gap-1.5 font-medium">
+    {{ pick.label }}
+    <select
+      #select
+      class="select font-normal"
+      [disabled]="!pick.options.length"
+      (change)="choose(pick.index, select.value)"
+    >
+      @if (pick.value === null) {
+      <option value="" disabled selected>Not set</option>
+      } @for (option of pick.options; track option) {
+      <option [value]="option" [selected]="option === pick.value">{{ option || 'None' }}</option>
+      }
+    </select>
+  </label>
+  } }
+</div>
+@if (about.tags) {
+<div class="flex flex-col gap-1.5">
+  <span class="font-medium">Search tags</span>
+  @if (tags().length) {
+  <ul class="flex flex-wrap gap-1.5" aria-label="Search tags">
+    @for (tag of tags(); track $index) {
+    <li
+      class="bg-muted flex items-center gap-0.5 rounded-full py-0.5 ps-2.5 pe-1 text-sm wrap-anywhere"
+    >
+      {{ tag }}
+      <button
+        class="btn btn-icon btn-xs text-muted-foreground hover:text-foreground rounded-full"
+        type="button"
+        [attr.aria-label]="'Remove ' + tag"
+        (click)="remove($index)"
+      >
+        <span class="icon icon-[lucide--x]"></span>
+      </button>
+    </li>
+    }
+  </ul>
+  }
+  <input
+    #tag
+    class="input"
+    type="text"
+    maxlength="200"
+    placeholder="Add a tag"
+    aria-label="Add a tag"
+    autocomplete="off"
+    (change)="add(tag.value); tag.value = ''"
+  />
+  @if (isWeb) {} @else if (!wantsTags()) {
+  <button class="btn btn-outline btn-sm self-start" type="button" (click)="find()">
+    <span class="icon icon-[lucide--tags]"></span>Suggest tags
+  </button>
+  } @else if (suggested().length) {
+  <span class="text-muted-foreground text-sm">Scenarios like this one also have</span>
+  <div class="flex flex-wrap gap-1.5">
+    @for (word of suggested(); track word) {
+    <button
+      class="btn btn-sm text-muted-foreground hover:text-foreground border-input rounded-full border-dashed"
+      type="button"
+      (click)="add(word)"
+    >
+      <span class="icon icon-[lucide--plus]"></span>{{ word }}
+    </button>
+    }
+  </div>
+  } @else {
+  <p class="text-muted-foreground flex items-center gap-2 text-sm" aria-live="polite">
+    @if (likes.isBusy()) {
+    <span class="icon icon-[lucide--loader-circle] animate-spin"></span>
+    Looking at all of your scenarios. This takes some seconds the first time. } @else { Similar
+    scenarios have no other usual tags. }
+  </p>
+  }
+</div>
+} }

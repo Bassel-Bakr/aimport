@@ -17,6 +17,8 @@ export interface Measures {
   far: Range | null;
   /** Height above the eyes. */
   high: Range | null;
+  /** How wide they are. */
+  wide: Range | null;
 }
 
 /** A box along the axes. */
@@ -27,12 +29,23 @@ export interface Bounds {
   high: Vec3;
 }
 
+/** A target at a moment. */
+interface Target {
+  /** Its kind. */
+  kind: number;
+  /** Where it is, or nothing if there is none. */
+  place: Vec3 | null;
+  /** How wide it is, in centimetres. */
+  wide: number;
+}
+
 /** Returns all places of the targets of a track, with nothing where there is none. */
-function places({ bots }: Scene, track: number[]): { kind: number; place: Vec3 | null }[] {
+function places({ bots }: Scene, track: number[]): Target[] {
   return Array.from({ length: track.length / PARTS }, (_, i) => {
-    const { kind, place } = momentOf(track, i);
+    const { kind, place, size } = momentOf(track, i);
     const isTarget = kind >= 0 && !bots[kind].is_helper;
-    return { kind, place: isTarget ? place : null };
+    const wide = isTarget ? 2 * bots[kind].radius * size[0] : 0;
+    return { kind, place: isTarget ? place : null, wide };
   });
 }
 
@@ -48,15 +61,17 @@ function range(list: number[]): Range | null {
 export function measure(scene: Scene): Measures {
   const far: number[] = [];
   const high: number[] = [];
+  const widths: number[] = [];
   let way = 0;
   let steps = 0;
   for (const track of scene.tracks) {
     const all = places(scene, track);
-    all.forEach(({ kind, place }, i) => {
+    all.forEach(({ kind, place, wide }, i) => {
       if (!place) return;
       const from = minus(place, eyesOf(scene, i));
       far.push(length(from));
       high.push(from[2]);
+      widths.push(wide);
       const next = all[i + 1];
       const step = next?.place && next.kind === kind ? length(minus(next.place, place)) : Infinity;
       if (step * scene.rate >= QUICKEST) return;
@@ -65,7 +80,7 @@ export function measure(scene: Scene): Measures {
     });
   }
   const speed = steps ? (way * scene.rate) / steps / 100 : null;
-  return { speed, far: range(far), high: range(high) };
+  return { speed, far: range(far), high: range(high), wide: range(widths) };
 }
 
 /** Returns the box around the eyes of the player and all places of targets. */

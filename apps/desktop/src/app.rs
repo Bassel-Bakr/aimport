@@ -17,7 +17,7 @@ use contracts::run::Start;
 use contracts::scene::{Traits, Wish};
 use contracts::trainer::Trainer;
 use desk::{self, Built, Choice, Old, Pair, Plan};
-use likes::Likes;
+use likes::{Likes, Look};
 use platform::install::{self, Outcome};
 use platform::library::Library;
 use platform::steam::Steam;
@@ -58,7 +58,8 @@ struct Like {
     /// Its number.
     id: usize,
     /// What it looks like.
-    traits: Traits,
+    #[serde(flatten)]
+    look: Look,
 }
 
 /// A scenario in the list of the page.
@@ -168,14 +169,9 @@ impl App {
     fn likes(&self) -> Vec<Like> {
         let scenarios = self.scenarios.read();
         let scenarios = scenarios.unwrap_or_else(PoisonError::into_inner).clone();
-        let look = |found: &Found| self.open(found, false, |old| old.traits()).ok()?;
+        let look = |found: &Found| self.open(found, false, look).ok()?;
         let looks = self.likes.of(&scenarios, look).into_iter().enumerate();
-        let looks = looks.filter_map(|(id, traits)| {
-            Some(Like {
-                id,
-                traits: traits?,
-            })
-        });
+        let looks = looks.filter_map(|(id, look)| Some(Like { id, look: look? }));
         looks.collect()
     }
 
@@ -284,6 +280,13 @@ impl App {
         let files = building::places(&self.steam, fresh)?;
         install::install(&self.steam, files, request.number("replace") == Some(1.0))
     }
+}
+
+/// Says what a scenario looks like, if somebody sees a target in it.
+fn look(old: &Old) -> Result<Option<Look>, String> {
+    let traits = old.traits()?;
+    let tags = old.tags();
+    Ok(traits.map(|traits| Look { traits, tags }))
 }
 
 /// Answers with what became of an installation.

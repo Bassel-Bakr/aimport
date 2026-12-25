@@ -37,9 +37,10 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - **Events** of the scenario. All ten and their four actions are there. "Events Amount" says how many count, and "Actions that happen"
      how many of the actions of an event.
    - **Recoil pattern** of a weapon, as points to the right and down.
-8. **Undo.** Takes back the last change, as often as there are changes, also with Ctrl+Z. "Throw away" takes back all after a second click. The page remembers the changes to a scenario until they are
+8. **Description and tags.** A card has what the scenario says about itself (see below).
+9. **Undo.** Takes back the last change, as often as there are changes, also with Ctrl+Z. "Throw away" takes back all after a second click. The page remembers the changes to a scenario until they are
    thrown away, also after it was closed.
-9. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game if that is wanted. It never
+10. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game if that is wanted. It never
    writes over the original. Other files that are there already need a second click and are kept in the backup folder.
 
 ## How it works
@@ -193,6 +194,33 @@ A block that stops nothing goes away.
 
 A length in the panel is in centimetres as they are in the pictures. A block grows and turns about its middle, although the game
 has its pivot elsewhere. What both games call a turn is a roll, a pitch and a yaw in degrees.
+
+## Description and tags
+
+The card "Description" has what the file of the copy says about itself. None of it changes how the scenario plays.
+
+| | KovaaKs | Aimbeast |
+|---|---|---|
+| Description | `Description`, with `[nl]` for a new line | none in the file |
+| Type of aim | `AimTypeTag` and `AimSubTypeTag` | `ScenarioType` |
+| Difficulty | `DifficultyTag`, 1 to 5 | `Difficulty` |
+| Search tags | `SearchTags`, with commas between them | none in the file |
+
+- The choices are those that the installed scenarios have (inferred). Another value of a file stays, and is a choice of its own.
+- Old KovaaKs files lack some of these lines. A change adds the line where the game writes it.
+- **Write it from the scenario** puts a new text in place of the description, in a few plain sentences: the kind of aim, how many targets there
+  are, how far away, how wide and how fast, how long hits need, the time, and the points. If points are for neither kills nor hits,
+  the highest possible score stands there instead. It is one change like all others, so "Undo" brings the old text back.
+  The numbers come from the copy as it is played for the pictures, and from what "Similar" knows about it (docs/app.md).
+- **The kind of aim** in that text is worked out: clicking if hits kill within 0.12 s, switching if they kill within 0.5 s or if several targets
+  die within 0.8 s, and tracking otherwise. Clicking is static if the targets move by less than 1° a second. This agreed with the type that
+  the creators chose in 1,291 of 1,357 installed scenarios (95%). The type in the file only changes if somebody chooses another one.
+- **Aimbeast:** the text can be written, changed and copied, for example for the page of the scenario in the workshop. It is not saved, and gone
+  after somebody leaves the copy.
+- **Suggested tags** are those that at least a tenth of the scenarios like the copy has. These are the 40 closest ones with tags, if they are
+  at least 40% alike. They only come on a click, because the program may have to look at all
+  scenarios first. Many tags are names of creators or of their series, so only words about aiming and names of games are suggested. The version for the browser suggests none,
+  because it knows no other scenarios.
 
 ## Limits
 

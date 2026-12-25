@@ -9,9 +9,10 @@ mod trails;
 use crate::editing::path::Course;
 use crate::editing::trails::Trails;
 use crate::file::format::{Document, Line, Map, Section};
+use crate::file::header;
 use crate::map::pieces::Pieces;
 use contracts::NewScenario;
-use contracts::draft::{Change, Dial, Draft, Field, Goal, Group, Order, Sheet, dial};
+use contracts::draft::{About, Change, Dial, Draft, Field, Goal, Group, Order, Pick, Sheet, dial};
 use support::draft::{Usual, check, choice, setting, sort, usual};
 use support::settings::{Key, parse_signed};
 
@@ -56,6 +57,42 @@ const DIALS: &[Dial] = &[
         ..dial(Goal::Accuracy, TOP, "ScoreMultAccuracy")
     },
 ];
+
+/// The setting with the description.
+const DESCRIPTION: &str = "Description";
+
+/// The setting with the tags for a search.
+const TAGS: &str = "SearchTags";
+
+/// What a scenario says about itself.
+const ABOUT: About = About {
+    group: TOP,
+    text: Some([DESCRIPTION, "[nl]"]),
+    picks: &[
+        Pick {
+            key: "AimTypeTag",
+            label: "Type of aim",
+            options: &[("", &["Clicking", "Tracking", "Target Switching", "Other"])],
+        },
+        Pick {
+            key: "AimSubTypeTag",
+            label: "Subtype",
+            options: &[
+                ("Clicking", &["Static", "Dynamic", "Both", "Other"]),
+                ("Tracking", &["Smoothness", "Reactivity", "Both", "Other"]),
+                ("Target Switching", &["Static", "Slow", "Fast", "Other"]),
+                ("Other", &["Other"]),
+            ],
+        },
+        Pick {
+            key: "DifficultyTag",
+            label: "Difficulty",
+            options: &[("", &["1", "2", "3", "4", "5"])],
+        },
+    ],
+    tags: Some(TAGS),
+    can_add: true,
+};
 
 /// The usual settings of a character.
 const CHARACTER: &[Usual] = &[
@@ -187,6 +224,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         has_paths: colours.is_some(),
         walkers: path::walkers(&document.sections),
         dials: DIALS,
+        about: ABOUT,
     };
     rename(&mut document.top, order.name);
     Ok(Draft {
@@ -240,9 +278,28 @@ fn set<'a>(
     let lines = lines
         .filter(|_| Key(key) != Key(NAME))
         .ok_or_else(missing)?;
-    let old = text(lines, key).ok_or_else(missing)?;
-    check(kind(old), value)?;
-    replace(lines, key, value).ok_or_else(missing)
+    let is_free = group == TOP && [DESCRIPTION, TAGS].iter().any(|it| Key(it) == Key(key));
+    let old = text(lines, key).filter(|_| !is_free);
+    check(old.map_or("text", kind), value)?;
+    if replace(lines, key, value).is_some() {
+        return Ok(());
+    }
+    let is_pick = ABOUT.picks.iter().any(|it| Key(it.key) == Key(key));
+    if !is_free && !(group == TOP && is_pick) {
+        return Err(missing());
+    }
+    header::add(lines, key, value);
+    Ok(())
+}
+
+/// Returns the tags of a scenario for a search.
+pub(crate) fn tags(content: &str) -> Vec<String> {
+    let top = content.lines().take_while(|line| !line.starts_with('['));
+    let pairs = top.filter_map(|line| line.split_once('='));
+    let tags = pairs.filter(|(key, _)| Key(key.trim()) == Key(TAGS)).last();
+    let tags = tags.into_iter().flat_map(|(_, tags)| tags.split(','));
+    let tags = tags.map(str::trim).filter(|tag| !tag.is_empty());
+    tags.map(str::to_owned).collect()
 }
 
 /// Returns the value of a setting, which its last line has.

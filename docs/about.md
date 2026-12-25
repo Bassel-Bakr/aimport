@@ -5,7 +5,8 @@ the conversion together in 3D, lets you play both, and lists what the conversion
 the top, it only shows the scenario itself, to watch, play or change it. You can also mark a stretch of a run and export
 how a bot moves there as a recording for either game, once or many times with other seeds. While you edit a copy, you can
 turn a picture, an SVG file or text into a prop, a path or spawn points. The tab "Score" shows how many points a scenario can
-give at most, and helps you to choose the points of a copy. The tab "Similar" lists your scenarios that play most like it.
+give at most, and helps you to choose the points of a copy. AimPort can also write the description of a copy and suggest
+tags for it. The tab "Similar" lists your scenarios that play most like it.
 
 I am not a scenario creator. All I wanted was to play some scenarios in the other aim trainer. The scenarios belong to
 the people who made them, so please ask them before you share a conversion. AimPort is not made or approved by the

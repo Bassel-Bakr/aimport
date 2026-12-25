@@ -64,6 +64,25 @@ fn settings_can_be_changed() {
     }
 }
 
+/// What a scenario says about itself takes any text. Old files lack some of it, so it is added where the game writes it.
+#[test]
+fn descriptions_and_tags_can_be_added() {
+    let changes = [
+        setting("top", "SearchTags", "a, b,"),
+        setting("top", "Description", "Two[nl]lines"),
+        setting("top", "Description", "5"),
+        setting("top", "Description", "= 6"),
+    ];
+    let (sheet, text) = change(&changes).expect("they are allowed");
+    let place = |line: &str| text.find(line).unwrap_or_else(|| panic!("no {line}"));
+    assert!(place("Timelimit=") < place("SearchTags=a, b,"));
+    assert!(place("SearchTags=") < place("Description== 6"));
+    assert!(place("Description=") < place("\n["));
+    assert_eq!(super::tags(&text), ["a", "b"]);
+    assert_eq!(sheet.about.picks[1].key, "AimSubTypeTag");
+    assert!(change(&[setting("0", "Description", "5")]).is_err());
+}
+
 /// The sheet says what each section is about, and whether the scenario uses it.
 #[test]
 fn sections_are_described() {

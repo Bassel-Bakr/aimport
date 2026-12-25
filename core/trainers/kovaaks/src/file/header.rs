@@ -5,7 +5,7 @@ use crate::file::kinds::pairs;
 use crate::file::text::format_number;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
-use support::settings::{Group, Numbers, Settings};
+use support::settings::{Group, Key, Numbers, Settings};
 use support::tables;
 use support::tables::Table;
 
@@ -158,6 +158,22 @@ const HEADER: [(&str, &str); 90] = [
     ("GameVersion", "3.9.10"),
     ("ScenarioVersion", "Initial"),
 ];
+
+/// Adds a setting that a file lacks, where the game writes it.
+pub(crate) fn add(lines: &mut Vec<Line>, key: &str, value: &str) {
+    let rank = |key: &str| HEADER.iter().position(|(own, _)| Key(own) == Key(key));
+    let own = rank(key);
+    let is_before = |line: &Line| match line {
+        Line::Pair { key, .. } => rank(key).is_some_and(|rank| Some(rank) < own),
+        _ => false,
+    };
+    let place = lines.iter().rposition(is_before).map_or(0, |last| last + 1);
+    let line = Line::Pair {
+        key: key.to_owned().into(),
+        value: value.to_owned().into(),
+    };
+    lines.insert(place, line);
+}
 
 /// The settings of a scenario that is being written.
 pub(crate) struct Header<'a> {

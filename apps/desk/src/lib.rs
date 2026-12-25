@@ -301,6 +301,11 @@ impl Old<'_> {
         Ok(others.or(alive))
     }
 
+    /// Returns its tags for a search.
+    pub fn tags(&self) -> Vec<String> {
+        self.game.tags(self.content)
+    }
+
     /// Plays it for somebody who watches.
     fn watch(&self, wish: Wish) -> Result<Scene, String> {
         let scene = finish(self.show(Show::Watch(wish)));

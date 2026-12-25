@@ -2,6 +2,7 @@
 
 use super::catalog::Found;
 use contracts::scene::Traits;
+use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -9,32 +10,41 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 use std::{fs, thread};
 
+/// What a scenario looks like.
+#[derive(Debug, Clone, Serialize)]
+pub struct Look {
+    /// What the player sees.
+    pub traits: Traits,
+    /// Its tags for a search.
+    pub tags: Vec<String>,
+}
+
 /// What a file looked like, and when it was changed before that.
-type Look = (Option<SystemTime>, Option<Traits>);
+type Known = (Option<SystemTime>, Option<Look>);
 
 /// Remembers what all files look like.
 #[derive(Default)]
-pub struct Likes(Mutex<HashMap<PathBuf, Look>>);
+pub struct Likes(Mutex<HashMap<PathBuf, Known>>);
 
 impl Likes {
     /// Returns what each scenario looks like, if that is known. Only new files and those that have changed are looked at.
     pub fn of(
         &self,
         all: &[Arc<Found>],
-        look: impl Fn(&Found) -> Option<Traits> + Sync,
-    ) -> Vec<Option<Traits>> {
+        look: impl Fn(&Found) -> Option<Look> + Sync,
+    ) -> Vec<Option<Look>> {
         let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let times: Vec<_> = all.iter().map(|found| changed(found)).collect();
         let is_new = |(found, time): &(&Arc<Found>, &Option<SystemTime>)| {
             known.get(&found.path).is_none_or(|(old, _)| old != *time)
         };
         let fresh: Vec<_> = all.iter().zip(&times).filter(is_new).collect();
-        for (index, traits) in spread(&fresh, |(found, _)| look(found)) {
+        for (index, look) in spread(&fresh, |(found, _)| look(found)) {
             let (found, time) = fresh[index];
-            known.insert(found.path.clone(), (*time, traits));
+            known.insert(found.path.clone(), (*time, look));
         }
         let looks = all.iter().map(|found| known.get(&found.path));
-        looks.map(|look| look?.1).collect()
+        looks.map(|look| look?.1.clone()).collect()
     }
 }
 

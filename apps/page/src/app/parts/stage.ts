@@ -33,7 +33,7 @@ const PLAYER: Colour = [0.21, 0.95, 0.78, 1];
 /** Tells whether somebody types into something. */
 const isTyping = ({ target }: Event): boolean =>
   target instanceof Element &&
-  target.matches('input:not([type="range"], [type="checkbox"]), select');
+  target.matches('input:not([type="range"], [type="checkbox"]), select, textarea');
 
 /** Tells whether something worked soon. Some browsers never answer. */
 function works(promise: Promise<unknown>): Promise<boolean> {

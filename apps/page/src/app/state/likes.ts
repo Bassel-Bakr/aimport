@@ -2,7 +2,7 @@
 
 import { Service, computed, inject, signal } from '@angular/core';
 
-import type { Line, Traits } from '../core/data';
+import type { Like, Line, Traits } from '../core/data';
 import { type Aspect, type Likeness, USUAL, liken } from '../core/likeness';
 import { Builder } from './builder';
 import { Catalog } from './catalog';
@@ -11,7 +11,11 @@ import { Server } from './server';
 import { Session } from './session';
 
 /** A scenario that is like the open one. */
-export type Match = Line & Likeness;
+export type Match = Line &
+  Likeness & {
+    /** Its tags for a search. */
+    tags: string[];
+  };
 
 /** Returns a name that no scenario of the other game has. */
 const nameOf = ({ game, name }: Line): string => `${game} ${name}`;
@@ -30,7 +34,7 @@ export class Likes {
   /** What says that something went wrong. */
   private readonly notice = inject(Notice);
   /** What each scenario looks like, by its number. */
-  private readonly known = signal<ReadonlyMap<number, Traits>>(new Map());
+  private readonly known = signal<ReadonlyMap<number, Like>>(new Map());
   /** What the copy looks like, if somebody sees a target in it. */
   private readonly copy = signal<Traits | null>(null);
   /** Counts the looks at the copy, so that late answers do not matter. */
@@ -43,7 +47,7 @@ export class Likes {
   readonly aspects = signal<ReadonlySet<Aspect>>(USUAL);
   /** What the open scenario or the copy looks like, if somebody sees a target in it. */
   private readonly mine = computed(() =>
-    this.builder.isOn() ? this.copy() : this.known().get(this.session.id() ?? -1),
+    this.builder.isOn() ? this.copy() : this.known().get(this.session.id() ?? -1)?.traits,
   );
   /** All scenarios with the most alike first, or nothing if the open one cannot be compared. */
   readonly matches = computed((): Match[] | null => {
@@ -54,10 +58,10 @@ export class Likes {
     const names = new Set<string>();
     this.catalog.all().forEach((line) => line.id === open && names.add(nameOf(line)));
     const others = this.catalog.all().flatMap((line) => {
-      const traits = known.get(line.id);
-      if (!traits || names.has(nameOf(line))) return [];
+      const like = known.get(line.id);
+      if (!like || names.has(nameOf(line))) return [];
       names.add(nameOf(line));
-      return [{ ...line, ...liken(mine, traits, this.aspects()) }];
+      return [{ ...line, tags: like.tags, ...liken(mine, like.traits, this.aspects()) }];
     });
     return others.toSorted((a, b) => b.closeness - a.closeness);
   });
@@ -65,16 +69,17 @@ export class Likes {
   /** Has the program look at all scenarios. It remembers those that it has seen. */
   async load(): Promise<void> {
     const likes = await this.wait(this.server.likes());
-    if (likes) this.known.set(new Map(likes.map(({ id, traits }) => [id, traits])));
+    if (likes) this.known.set(new Map(likes.map((like) => [like.id, like])));
   }
 
-  /** Has the program look at the copy, if somebody edits one. */
-  async look(): Promise<void> {
+  /** Has the program look at the copy, if somebody edits one, and returns what it looks like. */
+  async look(): Promise<Traits | null | undefined> {
     const { plan, wish } = this.session;
-    if (!plan) return;
+    if (!plan) return undefined;
     const number = ++this.asked;
     const traits = await this.wait(this.server.look(wish.id, plan));
     if (traits !== undefined && number === this.asked) this.copy.set(traits);
+    return traits;
   }
 
   /** Waits for an answer, and says so if there is none. */

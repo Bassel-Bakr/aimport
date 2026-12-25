@@ -35,6 +35,10 @@ What changed for players and scenario creators in each version of AimPort. The p
   size of the targets, how many there are, how far apart and how far away they are, how they move, and how long they last. You
   choose which of these count. Press the button at a line to see that scenario in the lower picture, also while you
   edit a copy. The version for the browser does not have this tab, because it cannot see your other scenarios.
+- Description and tags: a copy has a card for what the scenario says about itself: its description, the type of aim, the
+  difficulty and the tags for the search. "Write it from the scenario" writes a few plain sentences about the targets, the time
+  and the points, and "Suggest tags" shows what scenarios like it have. Aimbeast has no description or tags in its files, so there
+  you copy the text for the page in the workshop.
 - Replace a wall with a shape: choose the wall and press "Replace with a shape". The wall still stops bots and shots, but
   nobody sees it.
 

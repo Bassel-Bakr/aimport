@@ -18,7 +18,17 @@ function sheet(values: string[]): Sheet {
     states: what === 'accuracy' ? (['NONE', 'ACCURACY'] as [string, string]) : null,
   }));
   const groups = [{ ...top, lists: [] }];
-  return { groups, items: [], kinds: [], colours: null, has_paths: false, walkers: [], dials };
+  const about = { group: 'top', text: null, picks: [], tags: null, can_add: false };
+  return {
+    groups,
+    items: [],
+    kinds: [],
+    colours: null,
+    has_paths: false,
+    walkers: [],
+    dials,
+    about,
+  };
 }
 
 /** Returns a player with these points. */

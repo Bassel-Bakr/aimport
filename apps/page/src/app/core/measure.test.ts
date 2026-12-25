@@ -14,14 +14,15 @@ function scene(isHelper: boolean, player: number[] = []): Scene {
 }
 
 test('the speed and the place of a bot are measured', () => {
-  const { speed, far, high } = measure(scene(false));
+  const { speed, far, high, wide } = measure(scene(false));
   expect(speed).toBeCloseTo(6);
   expect(far?.map((end) => end.toFixed(1))).toEqual(['3.0', '3.0']);
   expect(high).toEqual([0.5, 0.5]);
+  expect(wide).toEqual([0.2, 0.2]);
 });
 
 test('helpers do not count', () => {
-  expect(measure(scene(true))).toEqual({ speed: null, far: null, high: null });
+  expect(measure(scene(true))).toEqual({ speed: null, far: null, high: null, wide: null });
   expect(bounds(scene(true))).toEqual({ low: [0, 0, 0], high: [0, 0, 0] });
 });
 

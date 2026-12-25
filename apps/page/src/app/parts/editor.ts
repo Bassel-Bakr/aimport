@@ -10,6 +10,7 @@ import { type Vec3, each } from '../core/vectors';
 import { Builder, type Root } from '../state/builder';
 import { Panes } from '../state/panes';
 import { Session } from '../state/session';
+import { Details } from './details';
 import { GroupFold } from './group-fold';
 
 const ORDER: GroupKind[] = ['scenario', 'player', 'weapon', 'bot', 'movement', 'other'];
@@ -29,7 +30,7 @@ const NUMBERS = [
 /** Changes a copy: its name, its map and its settings. */
 @Component({
   selector: 'app-editor',
-  imports: [DecimalPipe, GroupFold],
+  imports: [DecimalPipe, Details, GroupFold],
   templateUrl: './editor.html',
 })
 export class Editor {

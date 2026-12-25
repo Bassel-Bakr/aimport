@@ -15,7 +15,7 @@ use crate::file::files::parse;
 use crate::file::format::{Container, FString, Record, SaveObject, Value};
 use crate::file::parts::NamedValue;
 use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
-use contracts::draft::{Change, Dial, Draft, Goal, Group, Order, Sheet, dial};
+use contracts::draft::{About, Change, Dial, Draft, Goal, Group, Order, Pick, Sheet, dial};
 use contracts::trainer::{FileName, FindFile};
 use contracts::{NewScenario, Part};
 use support::draft::{Usual, choice, setting, sort, usual};
@@ -60,6 +60,26 @@ const DIALS: &[Dial] = &[
         ..dial(Goal::Accuracy, TOP, "PrimaryScoreMultiplier")
     },
 ];
+
+/// What a scenario says about itself. Its description is only in the workshop.
+const ABOUT: About = About {
+    group: TOP,
+    text: None,
+    picks: &[
+        Pick {
+            key: "ScenarioType",
+            label: "Type of aim",
+            options: &[("", &["CLICKING", "TRACKING", "SWITCHING"])],
+        },
+        Pick {
+            key: "Difficulty",
+            label: "Difficulty",
+            options: &[("", &["EASY", "MEDIUM", "HARD", "VERY HARD"])],
+        },
+    ],
+    tags: None,
+    can_add: false,
+};
 
 /// The usual settings of a character.
 const CHARACTER_USUAL: &[Usual] = &[
@@ -326,6 +346,7 @@ pub(crate) fn edit(
         colours: None,
         walkers: Vec::new(),
         dials: DIALS,
+        about: ABOUT,
     };
     let files = write(files, name, order.name)?;
     Ok(Draft { sheet, files })
