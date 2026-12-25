@@ -2,7 +2,7 @@
 
 import { Service, computed, inject, signal } from '@angular/core';
 
-import type { Change, Pair, Plan } from '../core/data';
+import type { Change, Line, Pair, Plan } from '../core/data';
 import { advice } from '../core/download';
 import { bounds } from '../core/measure';
 import { type Count, type Mouse, Run } from '../core/run';
@@ -83,6 +83,24 @@ export class Session {
   readonly results = signal<(Count | null)[]>([null, null]);
   /** Whether scenarios are converted. */
   readonly converts = this.server.converts.asReadonly();
+  /** The scenario that is shown in place of the conversion, if somebody compares two. */
+  readonly other = signal<Line | null>(null);
+  /** Whether there are two pictures. */
+  readonly hasTwo = computed(() => this.converts() || this.other() !== null);
+  /** Whether the second one is the conversion. */
+  readonly showsConversion = computed(() => this.converts() && !this.other());
+  /** The game of each picture. */
+  readonly games = computed((): string[] => {
+    const games = this.pair()?.games ?? [];
+    const other = this.other();
+    const second = other ? [other.game] : games.slice(1);
+    return [...games.slice(0, 1), ...(this.hasTwo() ? second : [])];
+  });
+  /** What each picture is called next to its numbers. */
+  readonly names = computed(() => {
+    const other = this.other();
+    return other ? [this.title(), other.name] : this.games();
+  });
   /** Whether the conversion may use recordings. */
   readonly usesRecordings = this.server.usesRecordings.asReadonly();
   /** Whether somebody can play. */
@@ -122,15 +140,16 @@ export class Session {
     if (isNew) {
       this.server.usesRecordings.set(false);
       this.results.set([null, null]);
+      this.other.set(null);
       this.stretch.set(null);
       this.panes.place.set('stage');
     }
     this.isReady.set(false);
     this.isBusy.set(true);
-    const work = this.converts() ? 'Converting and playing' : 'Playing';
+    const work = this.showsConversion() ? 'Converting and playing' : 'Playing';
     this.notice.say(`${work}. Some scenarios take a few seconds.`);
     try {
-      const pair = await this.server.play(this.wish, this.plan);
+      const pair = await this.server.play(this.wish, this.plan, this.other()?.id);
       if (number !== this.asked) return;
       this.isBusy.set(false);
       this.show(pair, isNew);
@@ -163,9 +182,8 @@ export class Session {
     const waits = pair.scenes[0].bots.some((bot) => bot.waits) && !this.life();
     const hint = ' Its bots wait for the first hit, which they get after a second here.';
     const [, name] = pair.names;
-    const text = name
-      ? `The conversion is called “${name}”.`
-      : 'This is how it plays while nobody shoots.';
+    const second = this.other() ? 'The lower picture shows' : 'The conversion is called';
+    const text = name ? `${second} “${name}”.` : 'This is how it plays while nobody shoots.';
     this.notice.say(text + (waits ? hint : ''));
     this.isReady.set(true);
   }
@@ -176,8 +194,17 @@ export class Session {
     if (id !== null) void this.choose(id);
   }
 
+  /** Shows another scenario in place of the conversion, or no longer. */
+  compare(line: Line): void {
+    this.other.set(line.id === this.other()?.id ? null : line);
+    this.results.update(([mine]) => [mine, null]);
+    this.panes.place.set('stage');
+    this.reload();
+  }
+
   /** Converts scenarios from now on, or shows them alone. */
   setConverts(isOn: boolean): void {
+    this.other.set(null);
     this.server.setConverts(isOn);
     this.reload();
   }
@@ -230,6 +257,12 @@ export class Session {
     if (!this.builder.isOn()) this.edit();
     this.builder.add(change);
     this.stretch.set(null);
+  }
+
+  /** Shows a scenario of the list, also from a copy, whose changes the browser keeps. */
+  visit(id: number): void {
+    if (this.builder.isOn()) this.builder.close();
+    void this.choose(id);
   }
 
   /** Goes back from the copy to the list. */
@@ -308,7 +341,10 @@ export class Session {
     this.isBusy.set(true);
     this.notice.say('Getting the run ready.');
     try {
-      const begin = await this.server.start(this.wish, side, this.plan);
+      const other = side ? this.other() : null;
+      const begin = other
+        ? await this.server.start({ ...this.wish, id: other.id }, 0)
+        : await this.server.start(this.wish, side, this.plan);
       const done = (count: Count | null, message?: string) => {
         this.run.set(null);
         over();

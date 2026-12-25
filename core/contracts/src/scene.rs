@@ -69,6 +69,27 @@ pub struct Scene {
     pub keys: Vec<Vec<Option<Press>>>,
 }
 
+/// What a scenario looks like to the player, for comparing it with others (docs/app.md, "Similar"). All angles are in degrees.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Traits {
+    /// The angle that a target covers from side to side.
+    pub size: f64,
+    /// How many targets are there at the same time.
+    pub count: f64,
+    /// The angle around the middle of all targets that most of them stay within.
+    pub area: f64,
+    /// The angle by which targets move in a real second.
+    pub speed: f64,
+    /// How often a target turns around in a real second.
+    pub turns: f64,
+    /// Metres from the player to the targets.
+    pub distance: f64,
+    /// Real seconds of hits until a target dies, if they die and that is known.
+    pub kill_time: Option<f64>,
+    /// The share of the points that is left with 80% accuracy, if that is known.
+    pub kept: Option<f64>,
+}
+
 /// What a bot presses in a frame, as if it was a player.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Press {

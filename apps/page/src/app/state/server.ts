@@ -2,7 +2,19 @@
 
 import { Service, signal } from '@angular/core';
 
-import type { Begin, Course, Line, Moment, Outcome, Pair, Plan, Post, Preview } from '../core/data';
+import type {
+  Begin,
+  Course,
+  Like,
+  Line,
+  Moment,
+  Outcome,
+  Pair,
+  Plan,
+  Post,
+  Preview,
+  Traits,
+} from '../core/data';
 import { type Download, save } from '../core/download';
 import { TIME } from '../core/stretch';
 import { ask } from './link';
@@ -83,10 +95,20 @@ export class Server {
     return this.ask('/api/scenarios');
   }
 
-  /** Plays a scenario, or a copy of it with changes, and its conversion if scenarios are converted. */
-  play({ id, life, seed }: Wish, plan?: Plan): Promise<Pair> {
-    const convert = Number(this.converts());
-    const query = `${this.about(id)}&time=${TIME}&life=${life}&seed=${seed}&convert=${convert}`;
+  /** Says what all scenarios look like. The first time takes some seconds. */
+  likes(): Promise<Like[]> {
+    return this.ask('/api/traits');
+  }
+
+  /** Says what a copy of a scenario looks like, if somebody sees a target in it. */
+  look(id: number, plan: Plan): Promise<Traits | null> {
+    return this.send(`/api/traits?${this.about(id)}`, plan);
+  }
+
+  /** Plays a scenario, or a copy of it with changes, and another one or its conversion if scenarios are converted. */
+  play({ id, life, seed }: Wish, plan?: Plan, other?: number): Promise<Pair> {
+    const second = other === undefined ? `convert=${Number(this.converts())}` : `beside=${other}`;
+    const query = `${this.about(id)}&time=${TIME}&life=${life}&seed=${seed}&${second}`;
     return plan ? this.send(`/api/build?${query}`, plan) : this.ask(`/api/play?${query}`);
   }
 

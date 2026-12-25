@@ -49,10 +49,7 @@ export class Playing {
     { keys: ['Space'], what: 'stop the time, or go on' },
   ];
   /** The game of each version. */
-  protected readonly games = computed(() => {
-    const games = this.session.pair()?.games ?? [];
-    return this.session.converts() ? games : games.slice(0, 1);
-  });
+  protected readonly games = this.session.games;
   /** The rows about the last runs, or nothing before the first one. */
   protected readonly rows = computed(() => {
     const results = this.session.results().slice(0, this.games().length);

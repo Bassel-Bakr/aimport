@@ -190,7 +190,8 @@
       </div>
       <div class="p-3.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
         @switch (tab()) { @case ('report') { <app-report /> } @case ('numbers') { <app-numbers /> }
-        @case ('playing') { <app-playing /> } @case ('score') { <app-score /> } }
+        @case ('playing') { <app-playing /> } @case ('score') { <app-score /> } @case ('similar') {
+        <app-similar /> } }
       </div>
     </aside>
   </div>

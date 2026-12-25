@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::app::catalog;
+use crate::app::likes::Likes;
 use crate::app::runs::Runs;
 use std::fs;
 use std::path::PathBuf;
@@ -42,6 +43,7 @@ fn app(name: &str) -> App {
         steam,
         scenarios: RwLock::new(scenarios),
         runs: Runs::default(),
+        likes: Likes::default(),
     }
 }
 
@@ -65,6 +67,24 @@ fn copies_are_built() {
         assert!(app.build(&request("time=1", &plan)).is_err(), "{name}");
     }
     fs::remove_dir_all(folder("build")).expect("only this test uses the folder");
+}
+
+/// The program knows what a scenario looks like, and a copy can be next to it.
+#[test]
+fn scenarios_are_compared() {
+    let app = app("similar");
+    let likes = app.likes();
+    assert_eq!((likes.len(), likes[0].id), (1, 0));
+    assert!((likes[0].traits.distance - 9.0).abs() < 0.5);
+    let plan = r#"{"name":"New","changes":[]}"#;
+    let built = app.build(&request("time=1&beside=0", plan));
+    let built = built.unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(built.pair.names, ["New", "Old"]);
+    assert_eq!(built.pair.scenes.len(), 2);
+    let traits = app.copy_traits(&request("", plan));
+    assert_eq!(traits, Ok(Some(likes[0].traits)));
+    assert!(app.build(&request("time=1&beside=1", plan)).is_err());
+    fs::remove_dir_all(folder("similar")).expect("only this test uses the folder");
 }
 
 /// Movement goes into the folders of the player, and is replaced only if somebody wants that.

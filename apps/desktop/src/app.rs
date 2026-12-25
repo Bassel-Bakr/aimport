@@ -2,6 +2,7 @@
 
 mod building;
 mod catalog;
+mod likes;
 mod page;
 mod runs;
 mod server;
@@ -13,9 +14,10 @@ use std::sync::{Arc, PoisonError, RwLock};
 use crate::game_file::GameFile;
 use catalog::Found;
 use contracts::run::Start;
-use contracts::scene::Wish;
+use contracts::scene::{Traits, Wish};
 use contracts::trainer::Trainer;
 use desk::{self, Built, Choice, Old, Pair, Plan};
+use likes::Likes;
 use platform::install::{self, Outcome};
 use platform::library::Library;
 use platform::steam::Steam;
@@ -46,6 +48,17 @@ struct App {
     scenarios: RwLock<Vec<Arc<Found>>>,
     /// The run that somebody plays.
     runs: Runs,
+    /// What the scenarios look like.
+    likes: Likes,
+}
+
+/// What a scenario in the list looks like.
+#[derive(Serialize)]
+struct Like {
+    /// Its number.
+    id: usize,
+    /// What it looks like.
+    traits: Traits,
 }
 
 /// A scenario in the list of the page.
@@ -74,6 +87,7 @@ pub fn run(options: Options) -> Result<String, String> {
         steam,
         scenarios: RwLock::new(scenarios.into_iter().map(Arc::new).collect()),
         runs: Runs::default(),
+        likes: Likes::default(),
     });
     let version = env!("CARGO_PKG_VERSION");
     server::serve(
@@ -115,6 +129,8 @@ impl App {
                 Answer::error("only the page of the app can do that").with_status("403 Forbidden")
             }
             ("GET", "/api/scenarios") => Answer::json(&self.lines()),
+            ("GET", "/api/traits") => Answer::json(&self.likes()),
+            ("POST", "/api/traits") => Answer::result(self.copy_traits(request)),
             ("GET", "/api/play") => Answer::result(self.play(request)),
             ("POST", "/api/start") => Answer::result(self.start(request)),
             ("POST", "/api/turn") => Answer::result(self.runs.turn(request)),
@@ -148,9 +164,35 @@ impl App {
         lines
     }
 
+    /// Says what each scenario looks like in which somebody sees a target.
+    fn likes(&self) -> Vec<Like> {
+        let scenarios = self.scenarios.read();
+        let scenarios = scenarios.unwrap_or_else(PoisonError::into_inner).clone();
+        let look = |found: &Found| self.open(found, false, |old| old.traits()).ok()?;
+        let looks = self.likes.of(&scenarios, look).into_iter().enumerate();
+        let looks = looks.filter_map(|(id, traits)| {
+            Some(Like {
+                id,
+                traits: traits?,
+            })
+        });
+        looks.collect()
+    }
+
+    /// Says what a copy looks like, if somebody sees a target in it.
+    fn copy_traits(&self, request: &Request) -> Result<Option<Traits>, String> {
+        let plan = Plan::read(&request.content)?;
+        self.with(request, |old| old.copy_traits(&plan))
+    }
+
     /// Finds the scenario that a request is about.
     fn found(&self, request: &Request) -> Result<Arc<Found>, String> {
-        let id = request.number("id").map(|id| id as usize);
+        self.at(request.number("id"))
+    }
+
+    /// Finds the scenario with this number.
+    fn at(&self, id: Option<f64>) -> Result<Arc<Found>, String> {
+        let id = id.map(|id| id as usize);
         let scenarios = self
             .scenarios
             .read()
@@ -165,7 +207,17 @@ impl App {
         request: &Request,
         work: impl FnOnce(&Old) -> Result<T, String>,
     ) -> Result<T, String> {
-        let found = self.found(request)?;
+        let uses_recordings = desk::uses_recordings(|name| request.number(name));
+        self.open(&*self.found(request)?, uses_recordings, work)
+    }
+
+    /// Does something with a scenario.
+    fn open<T>(
+        &self,
+        found: &Found,
+        uses_recordings: bool,
+        work: impl FnOnce(&Old) -> Result<T, String>,
+    ) -> Result<T, String> {
         let file = GameFile::load(&found.path)?;
         let library = Library::new(found.game, &found.path, None);
         work(&Old {
@@ -174,21 +226,37 @@ impl App {
             content: &file.content,
             find: &|wanted| library.find(wanted),
             installed: &|game, wanted| self.library(game).find(wanted),
-            uses_recordings: desk::uses_recordings(|name| request.number(name)),
+            uses_recordings,
         })
     }
 
     /// Plays a scenario, and its conversion too if the page wants one.
     fn play(&self, request: &Request) -> Result<Pair, String> {
-        self.with(request, |old| old.pair(wish(request), converts(request)))
+        let mut pair = self.with(request, |old| old.pair(wish(request), converts(request)))?;
+        self.add_other(request, &mut pair)?;
+        Ok(pair)
+    }
+
+    /// Plays another scenario too if the page wants to compare it.
+    fn add_other(&self, request: &Request, pair: &mut Pair) -> Result<(), String> {
+        let Some(id) = request.number("beside") else {
+            return Ok(());
+        };
+        let found = self.at(Some(id))?;
+        let other = self.open(&found, false, |old| old.pair(wish(request), false))?;
+        pair.names.extend(other.names);
+        pair.scenes.extend(other.scenes);
+        Ok(())
     }
 
     /// Makes a copy of a scenario and plays it, and its conversion too if the page wants one.
     fn build(&self, request: &Request) -> Result<Built, String> {
         let plan = Plan::read(&request.content)?;
-        self.with(request, |old| {
+        let mut built = self.with(request, |old| {
             old.build(&plan, wish(request), converts(request))
-        })
+        })?;
+        self.add_other(request, &mut built.pair)?;
+        Ok(built)
     }
 
     /// Begins a run of a scenario or of its conversion. If the page changes a copy, that is the scenario.
@@ -232,9 +300,9 @@ fn wish(request: &Request) -> Wish {
     desk::wish(|name| request.number(name))
 }
 
-/// Tells whether the page wants a conversion too.
+/// Tells whether the page wants a conversion too. Another scenario takes its place.
 fn converts(request: &Request) -> bool {
-    desk::converts(|name| request.number(name))
+    request.number("beside").is_none() && desk::converts(|name| request.number(name))
 }
 
 /// Returns the name of a file without its extension.

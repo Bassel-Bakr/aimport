@@ -319,6 +319,34 @@ export interface Pair {
   sheet?: Sheet;
 }
 
+/** What a scenario looks like to the player. All angles are in degrees. */
+export interface Traits {
+  /** The angle that a target covers from side to side. */
+  size: number;
+  /** How many targets are there at the same time. */
+  count: number;
+  /** The angle around the middle of all targets that most of them stay within. */
+  area: number;
+  /** The angle by which targets move in a second. */
+  speed: number;
+  /** How often a target turns around in a second. */
+  turns: number;
+  /** Metres from the player to the targets. */
+  distance: number;
+  /** Seconds of hits until a target dies, if they die and that is known. */
+  kill_time: number | null;
+  /** The share of the points that is left with 80% accuracy, if that is known. */
+  kept: number | null;
+}
+
+/** What a scenario in the list looks like. */
+export interface Like {
+  /** Its number. */
+  id: number;
+  /** What it looks like. */
+  traits: Traits;
+}
+
 /** A change of a copy. */
 export type Change =
   | { do: 'set'; group: string; key: string; value: string }

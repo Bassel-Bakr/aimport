@@ -98,7 +98,8 @@ export class Export {
   /** The versions with their games. */
   protected readonly sides = computed(() => {
     const { games = [], scenes = [] } = this.session.pair() ?? {};
-    return scenes.map((_, side) => ({
+    const own = this.session.other() ? scenes.slice(0, 1) : scenes;
+    return own.map((_, side) => ({
       side,
       name: side ? 'Conversion' : 'Original',
       game: games[side],

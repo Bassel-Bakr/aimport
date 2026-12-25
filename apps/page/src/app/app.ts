@@ -20,6 +20,7 @@ import { Help } from './parts/help';
 import { Import } from './parts/import';
 import { Numbers } from './parts/numbers';
 import { ScorePage } from './parts/score';
+import { Similar } from './parts/similar';
 import { Playing } from './parts/playing';
 import { Report } from './parts/report';
 import { Stage } from './parts/stage';
@@ -46,6 +47,7 @@ import { Theme } from './state/theme';
     Help,
     Numbers,
     ScorePage,
+    Similar,
     Playing,
     Report,
     Stage,
@@ -78,14 +80,15 @@ export class App {
   /** The halves of the page, for phones. */
   protected readonly places = computed((): { place: Place; name: string }[] => [
     { place: 'list', name: this.builder.isOn() ? 'Your copy' : 'Scenarios' },
-    { place: 'stage', name: this.session.converts() ? 'Conversion' : 'Watch' },
+    { place: 'stage', name: this.session.showsConversion() ? 'Conversion' : 'Watch' },
   ]);
-  /** The pages of the panel on the right. Only a conversion has a report. */
+  /** The pages of the panel on the right. Only a conversion has a report, and only the program knows other scenarios. */
   protected readonly tabs = computed((): { tab: Tab; name: string }[] => [
-    ...(this.session.converts() ? [{ tab: 'report', name: 'Report' } as const] : []),
+    ...(this.session.showsConversion() ? [{ tab: 'report', name: 'Report' } as const] : []),
     { tab: 'numbers', name: 'Numbers' },
     { tab: 'playing', name: 'Playing' },
     { tab: 'score', name: 'Score' },
+    ...(isWeb ? [] : [{ tab: 'similar', name: 'Similar' } as const]),
   ]);
   /** The open page of the panel, or the first one if that is not there. */
   protected readonly tab = computed(() => {

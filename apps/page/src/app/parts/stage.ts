@@ -5,6 +5,7 @@ import {
   DestroyRef,
   type ElementRef,
   afterNextRender,
+  afterRenderEffect,
   inject,
   signal,
   viewChildren,
@@ -87,6 +88,10 @@ export class Stage {
   /** Begins to draw as soon as the pictures are there. */
   constructor() {
     this.session.begin = (side) => void this.take(side);
+    afterRenderEffect(() => {
+      const lower = this.session.other() && this.figures()[1];
+      lower?.nativeElement.scrollIntoView({ block: 'nearest' });
+    });
     let next = 0;
     const frame = (now: number) => {
       this.frame(now);
@@ -105,8 +110,10 @@ export class Stage {
 
   /** Returns what a picture shows, before the name of its game. */
   protected caption(side: number): string {
-    if (side) return 'Conversion, ';
+    const other = this.session.other();
+    if (side) return other ? `${other.name}, ` : 'Conversion, ';
     if (this.builder.isOn()) return 'Your copy, ';
+    if (other) return `${this.session.title()}, `;
     return this.session.converts() ? 'Original, ' : '';
   }
 

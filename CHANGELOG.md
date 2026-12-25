@@ -31,6 +31,10 @@ What changed for players and scenario creators in each version of AimPort. The p
   out, and the tab says so where that matters.
 - Scoring helper: while you edit a copy, the same tab changes the points for a kill, a hit and a miss, and shows whether
   they favour a fast or a careful player. One click makes both equal. In Aimbeast, it cannot change what a miss costs yet.
+- The new tab "Similar" finds the scenarios that play most like the open one, among all that you have of both games. It compares the
+  size of the targets, how many there are, how far apart and how far away they are, how they move, and how long they last. You
+  choose which of these count. Press the button at a line to see that scenario in the lower picture, also while you
+  edit a copy. The version for the browser does not have this tab, because it cannot see your other scenarios.
 - Replace a wall with a shape: choose the wall and press "Replace with a shape". The wall still stops bots and shots, but
   nobody sees it.
 

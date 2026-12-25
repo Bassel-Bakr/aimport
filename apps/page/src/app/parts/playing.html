@@ -28,8 +28,8 @@
           <td></td>
           @for (game of games(); track $index) {
           <th scope="col">
-            <span class="flex items-center gap-2">
-              <span class="game" [attr.data-game]="game"></span>{{ game }}
+            <span class="flex items-center gap-2 wrap-anywhere">
+              <span class="game" [attr.data-game]="game"></span>{{ session.names()[$index] }}
             </span>
           </th>
           }

@@ -34,9 +34,14 @@ export class ScorePage {
   private readonly side = signal(0);
   /** The points of each version, if they are known. */
   protected readonly versions = computed(() => {
-    const pair = this.session.pair();
-    const scenes = pair?.scenes ?? [];
-    return scenes.map(({ score }, side) => ({ game: pair?.games[side], score, side }));
+    const scenes = this.session.pair()?.scenes ?? [];
+    const [games, names] = [this.session.games(), this.session.names()];
+    return scenes.map(({ score }, side) => ({
+      game: games[side],
+      name: names[side],
+      score,
+      side,
+    }));
   });
   /** Whether both versions are known and say different things. */
   protected readonly differs = computed(() => {

@@ -1,0 +1,65 @@
+<p class="text-muted-foreground mb-3 text-sm">
+  Of your {{ catalog.all().length | number }} scenarios, these play most like this one.
+</p>
+<div class="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="What is compared">
+  @for (it of aspects; track it.aspect) { @let isOn = likes.aspects().has(it.aspect);
+  <button
+    class="btn btn-sm rounded-full border-input"
+    type="button"
+    [class]="isOn ? 'bg-muted' : 'text-muted-foreground'"
+    [attr.aria-pressed]="isOn"
+    (click)="likes.toggle(it.aspect)"
+  >
+    @if (isOn) { <span class="icon icon-[lucide--check]"></span> }{{ it.name }}
+  </button>
+  }
+</div>
+@if (matches().length) {
+<ul class="divide-y" [attr.aria-busy]="likes.isBusy()">
+  @for (match of matches(); track match.id) {
+  <li class="flex items-start gap-1 py-1.5">
+    <button
+      class="line -ms-2.5"
+      type="button"
+      [disabled]="!!session.run()"
+      (click)="session.visit(match.id)"
+    >
+      <span
+        class="game mt-0.5 self-start"
+        role="img"
+        [attr.data-game]="match.game"
+        [attr.aria-label]="match.game"
+      ></span>
+      <span class="min-w-0 flex-1">
+        <span class="block font-medium wrap-anywhere">{{ match.name }}</span>
+        <span class="text-muted-foreground block">{{ match.text }}</span>
+      </span>
+      <span class="tabular-nums">{{ match.closeness | percent }}</span>
+    </button>
+    <button
+      class="btn btn-ghost btn-icon btn-sm mt-0.5 shrink-0"
+      type="button"
+      data-tip="Show it in the lower picture"
+      [attr.aria-label]="'Show ' + match.name + ' in the lower picture'"
+      [attr.aria-pressed]="session.other()?.id === match.id"
+      [class]="session.other()?.id === match.id ? 'bg-muted' : 'text-muted-foreground'"
+      [disabled]="!!session.run()"
+      (click)="session.compare(match)"
+    >
+      <span class="icon icon-[lucide--rows-2]"></span>
+    </button>
+  </li>
+  }
+</ul>
+@if (hasMore()) {
+<button class="btn btn-outline btn-sm mt-3" type="button" (click)="more()">Show more</button>
+} } @else if (likes.isBusy()) {
+<p class="text-muted-foreground flex items-center gap-2 text-sm" aria-live="polite">
+  <span class="icon icon-[lucide--loader-circle] animate-spin"></span>
+  Looking at all of them. This takes some seconds the first time.
+</p>
+} @else {
+<p class="text-muted-foreground text-sm">
+  Nobody sees a target in this scenario, so it cannot be compared.
+</p>
+}

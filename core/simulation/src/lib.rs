@@ -7,4 +7,5 @@ pub mod scene;
 pub mod score;
 pub mod session;
 pub mod stage;
+pub mod traits;
 pub mod zones;

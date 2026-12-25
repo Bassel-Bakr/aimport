@@ -40,6 +40,7 @@ pub fn score(scenario: &Scenario) -> Option<Score> {
         facts: words::facts(&course),
         table: table::table(&course),
         duel: duel::duel(&course),
+        style: table::style(&course),
     })
 }
 

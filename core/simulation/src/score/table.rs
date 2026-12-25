@@ -5,16 +5,16 @@ use super::perfect::{self, Aim, End, Feat};
 use super::run::{Run, points};
 use super::words::plain;
 use contracts::scenario::Scenario;
-use contracts::score::{Row, Table};
+use contracts::score::{Row, Style, Table};
 
 /// Real seconds of a run that has no end.
 const MINUTE: f64 = 60.0;
 
-/// Real seconds of hits within which a bot dies whose hits are clicks and no tracking.
-const CLICK: f64 = 0.5;
-
 /// How much faster than the best run another one may shoot, because the last shot of a run needs no time.
 const ROOM: f64 = 1.02;
+
+/// The accuracy that tells how much misses cost.
+const LESS: f64 = 0.8;
 
 /// Usual kills in a second.
 const RATES: [f64; 4] = [1.0, 1.5, 2.0, 2.5];
@@ -36,9 +36,54 @@ pub(super) fn table(course: &Course) -> Table {
 
 /// Tells whether somebody clicks on the bots, and does not track them.
 pub(super) fn clicks(course: &Course) -> bool {
+    let kill_time = kill_time(course);
+    Style {
+        kill_time,
+        kept: 1.0,
+    }
+    .is_click()
+}
+
+/// Returns what it takes to get points.
+pub(super) fn style(course: &Course) -> Style {
+    Style {
+        kill_time: kill_time(course),
+        kept: kept(course),
+    }
+}
+
+/// Returns the real seconds from the first hit of a bot to the last one, if bots die.
+fn kill_time(course: &Course) -> Option<f64> {
     let run = &course.feat.run;
     let interval = perfect::interval(course.weapon) / course.speed;
-    run.kills > 0.0 && (run.hits / run.kills - 1.0) * interval < CLICK
+    (run.kills > 0.0).then(|| (run.hits / run.kills - 1.0) * interval)
+}
+
+/// Returns the share of the points that is left with less accuracy.
+fn kept(course: &Course) -> f64 {
+    let aim = if course.feat.run.heads > 0.0 {
+        Aim::Head
+    } else {
+        Aim::Body
+    };
+    let points = |accuracy: f64| {
+        if clicks(course) {
+            let run = steady(course, rates(course)[0], accuracy)?;
+            Some(points(course.scenario, &run))
+        } else {
+            by_aim(course, aim, accuracy)
+        }
+    };
+    let whole = points(1.0).filter(|whole| *whole > 0.0);
+    let part = whole.and_then(|whole| Some(points(LESS)? / whole));
+    part.unwrap_or(1.0).clamp(0.0, 1.0)
+}
+
+/// Returns the points of somebody who tracks and aims like this, unless the run never ends.
+fn by_aim(course: &Course, aim: Aim, accuracy: f64) -> Option<f64> {
+    let end = time(course) * course.speed;
+    let feat = perfect::play(course.scenario, course.weapon, aim, accuracy, end);
+    value(course, &feat)
 }
 
 /// Returns the real seconds of a run, as if one without an end took a minute.
@@ -148,11 +193,7 @@ pub(super) fn steady(course: &Course, rate: f64, accuracy: f64) -> Option<Run> {
 /// Returns what runs give by the accuracy, with all hits on the head or on the body if that matters.
 fn by_accuracy(course: &Course) -> Table {
     let all = [("Head", Aim::Head), ("Body", Aim::Body)];
-    let run = |aim, percent: f64| {
-        let end = time(course) * course.speed;
-        let feat = perfect::play(course.scenario, course.weapon, aim, percent / 100.0, end);
-        value(course, &feat)
-    };
+    let run = |aim, percent: f64| by_aim(course, aim, percent / 100.0);
     let [head, body] = all.map(|(_, aim)| run(aim, 100.0));
     let is_even = head == body;
     let aims = if is_even { &all[1..] } else { &all[..] };

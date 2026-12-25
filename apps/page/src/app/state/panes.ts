@@ -14,7 +14,7 @@ export const KNOWN = byPlace(GROUPS);
 export type Place = 'list' | 'stage';
 
 /** A page of the panel on the right. */
-export type Tab = 'report' | 'numbers' | 'playing' | 'score';
+export type Tab = 'report' | 'numbers' | 'playing' | 'score' | 'similar';
 
 /** Knows which parts of the page somebody looks at. */
 @Service()

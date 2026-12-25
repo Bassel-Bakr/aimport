@@ -37,7 +37,12 @@ export class Numbers {
     ];
     return rows.map(({ name, bars: both, texts }) => ({
       name,
-      lines: texts.map((text, side) => ({ game: pair.games[side], bar: both[side], text })),
+      lines: texts.map((text, side) => ({
+        game: this.session.games()[side],
+        name: this.session.names()[side],
+        bar: both[side],
+        text,
+      })),
     }));
   });
 }

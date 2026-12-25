@@ -19,7 +19,7 @@
           class="text-muted-foreground flex items-center gap-2 text-sm"
           [class.sr-only]="versions().length < 2"
         >
-          <span class="game" [attr.data-game]="it.game"></span>{{ it.game }}
+          <span class="game" [attr.data-game]="it.game"></span>{{ it.name }}
         </dt>
         <dd class="flex items-baseline gap-2">
           @if (it.score?.best; as best) {
@@ -43,7 +43,8 @@
         [attr.aria-pressed]="it.side === shown.side"
         (click)="show(it.side)"
       >
-        <span class="game" [attr.data-game]="it.game"></span>{{ it.game }}
+        <span class="game" [attr.data-game]="it.game"></span
+        ><span class="truncate">{{ it.name }}</span>
       </button>
       }
     </div>

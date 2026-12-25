@@ -61,7 +61,7 @@ A button in the bar at the top switches between dark and light, and the page rem
 - **Places.** The list, the pictures and the report are next to each other, so that nobody has to scroll from one to the
   other. The list, or the settings of a copy, is on the left. The two pictures are in the middle, one above the other,
   because they are as wide as a screen of a game then. The time and the camera are below them. On the right is a panel
-  with "Report", "Numbers", "Playing" and "Score". Without a conversion, there is one picture with all the room and no "Report".
+  with "Report", "Numbers", "Playing", "Score" and "Similar". Without a conversion, there is one picture with all the room and no "Report".
 - **Messages.** One line above the pictures says how things go, and what went wrong.
 - **Narrow windows.** Below 1280 pixels, the panel with the report is below the pictures and scrolls with them. The pictures
   leave room for its first lines, so that everybody sees that it is there, and its tabs stay at the top. After a run, the
@@ -327,6 +327,38 @@ favour. Each change is one of the copy, which "Undo" takes back.
 - **Limits.** Tracking has no such players, because there only the accuracy counts, so only the settings are there. In Aimbeast, an
   event takes the points for a miss, and the helper does not change events yet, so "Speed", "Balanced" and "Accuracy" are missing there. The
   accuracy multiplies an Aimbeast score by its square root, and only if no other multiplier has the first place.
+
+## Similar
+
+The tab "Similar" lists the installed scenarios of both games that play most like the open one, with a percentage and what differs
+most. A click on a name opens that scenario. For a copy, the list goes by the copy.
+
+The button at a line shows that scenario in the lower picture, in place of the conversion, with the same seed, time and camera. Then
+"Numbers", "Playing" and "Score" are about these two and name them, and there is no report. A second click on the button, the switch "Convert to" or
+another scenario ends that. A copy can be changed meanwhile, for example until it looks like the other one.
+
+**What is compared.** The program looks at the first ten seconds of each scenario, always with the seed 1, as the player who touches no key
+sees them. If bots die within half a second of hits, it looks a second time, and lets each bot die after a second then, so that others
+appear in other places. How bots move is only from the first time. From that come:
+
+| | What it is | Closeness |
+|---|---|---|
+| Target size | the angle that a target covers from side to side, in the middle of all moments | the smaller angle divided by the larger one |
+| Number | how many targets are there at the same time. Targets that cover each other's middle count as one | the root of that ratio |
+| Area | how far targets are from the middle of them all, as the angle that most of them stay within (80%) | the root of the ratio, with 2° more for both |
+| Movement | how fast targets move across the view, and how often they turn around | the ratio of the speeds, with 5° a second more for both, times the root of that of the turns, with one a second more for both |
+| Distance | how far away targets are | the fourth root of the ratio, because the size counts already |
+| Scoring | the share of the points that is left with 80% accuracy | one minus the difference |
+
+The percentage is the product of all that are switched on, times the ratio of the time that hits need to kill a target, with 0.3 s more
+for both and at most 10 s. So clicking and tracking never look alike. "Scoring" is off at first.
+
+**When.** The first time, the program looks at all scenarios, which took about 10 seconds for 2,209 of them with 8 threads. It keeps the
+numbers until it is closed, and only looks again at files that have changed.
+
+**Limits.** Colours, maps, sounds, weapons and field of view do not count, and neither does what happens after ten seconds. Scenarios
+that change later are only known by their start. Scenarios without targets, or that cannot be read, are missing. If
+several files of a game have the same name, only the first one is listed. The version for the browser has no such tab, because it only knows the opened files.
 
 ## Exporting movement
 

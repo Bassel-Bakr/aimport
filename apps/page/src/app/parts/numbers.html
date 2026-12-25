@@ -6,8 +6,8 @@
     <h2 class="mb-2 font-semibold">{{ row.name }}</h2>
     <dl class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-sm">
       @for (line of row.lines; track $index) {
-      <dt class="flex items-center gap-2">
-        <span class="game" [attr.data-game]="line.game"></span>{{ line.game }}
+      <dt class="flex max-w-36 items-center gap-2 wrap-anywhere">
+        <span class="game" [attr.data-game]="line.game"></span>{{ line.name }}
       </dt>
       <dd class="bg-muted relative h-2 rounded-full" aria-hidden="true">
         @if (line.bar; as bar) {

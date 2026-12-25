@@ -2,7 +2,7 @@
 <figure
   #figure
   (contextmenu)="$event.preventDefault()"
-  [hidden]="side && !session.converts()"
+  [hidden]="side && !session.hasTwo()"
   class="relative min-h-40 overflow-hidden rounded-xl border bg-black text-foreground scheme-dark max-md:aspect-video md:flex-1"
 >
   <canvas
@@ -14,12 +14,12 @@
     (pointerup)="up(side, $event)"
     (mousedown)="shoot(side, $event)"
   ></canvas>
-  @if (session.pair(); as pair) { @if (session.run()?.side !== side) {
+  @if (session.pair()) { @if (session.run()?.side !== side) {
   <figcaption
     class="pointer-events-none absolute start-2.5 top-2.5 flex h-7 items-center gap-2 rounded-md bg-black/65 px-2.5 text-xs font-medium"
   >
-    <span class="game" [attr.data-game]="pair.games[side]"></span>{{ caption(side) }}{{
-    pair.games[side] }}
+    <span class="game" [attr.data-game]="session.games()[side]"></span>{{ caption(side) }}{{
+    session.games()[side] }}
   </figcaption>
   } } @if (session.canPlay()) {
   <button

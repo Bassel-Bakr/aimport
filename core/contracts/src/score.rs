@@ -13,6 +13,27 @@ pub struct Score {
     pub table: Table,
     /// How the points treat two players, if somebody clicks.
     pub duel: Option<Duel>,
+    /// What it takes to get points.
+    pub style: Style,
+}
+
+/// Real seconds of hits within which a bot dies whose hits are clicks and no tracking.
+const CLICK: f64 = 0.5;
+
+/// What it takes to get points.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Style {
+    /// Real seconds of hits until a bot dies, if bots die.
+    pub kill_time: Option<f64>,
+    /// The share of the points that is left with 80% accuracy.
+    pub kept: f64,
+}
+
+impl Style {
+    /// Tells whether somebody clicks on the bots, and does not track them.
+    pub fn is_click(&self) -> bool {
+        self.kill_time.is_some_and(|time| time < CLICK)
+    }
 }
 
 /// Two players who are good at different things.

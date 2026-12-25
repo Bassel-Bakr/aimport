@@ -10,18 +10,28 @@ pub use movement::{Course, Movement, Preview, Stretch};
 use contracts::draft::{Change, Order, Sheet};
 use contracts::report::Report;
 use contracts::run::Talk;
-use contracts::scene::{Scene, Show, Wish};
+use contracts::scene::{Scene, Show, Traits, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer};
 use contracts::{NewScenario, Options, Part};
 use convert::{Conversion, TRAINERS};
 use serde::{Deserialize, Serialize};
 use simulation::session::finish;
+use simulation::traits::traits;
 
 /// Shortest and longest time in seconds for which a scenario is played.
 const TIMES: [f64; 2] = [1.0, 120.0];
 
 /// Shortest time in seconds after which bots can die.
 const SHORTEST_LIFE: f64 = 0.05;
+
+/// Seconds for which a scenario is played to compare it with others.
+const LOOK: f64 = 10.0;
+
+/// Seconds after which bots die then, if somebody clicks on them.
+const CLICKED: f64 = 1.0;
+
+/// The number from which all chance comes then.
+const SAME: u64 = 1;
 
 /// Most characters of the name of a copy. Its files have even longer ones.
 const LONGEST: usize = 100;
@@ -231,6 +241,12 @@ impl Old<'_> {
         Ok(Built { pair, sheet })
     }
 
+    /// Makes a copy, and says what it looks like if somebody sees a target in it.
+    pub fn copy_traits(&self, plan: &Plan) -> Result<Option<Traits>, String> {
+        let (copy, _) = self.copy(plan)?;
+        copy.with(self, |copy| copy.traits())
+    }
+
     /// Makes a copy, and its conversion too if somebody wants both.
     pub fn save(&self, plan: &Plan, wants_both: bool) -> Result<Vec<Fresh>, String> {
         let (copy, _) = self.copy(plan)?;
@@ -260,6 +276,29 @@ impl Old<'_> {
         };
         let find = |wanted: &FileName| fresh.find(self.installed, wanted);
         fresh.old(&find, self).show(show).await.map(drop)
+    }
+
+    /// Says what it looks like to the player, if somebody sees a target (docs/app.md, "Similar").
+    pub fn traits(&self) -> Result<Option<Traits>, String> {
+        let look = |life| {
+            self.watch(Wish {
+                time: LOOK,
+                life,
+                seed: SAME,
+            })
+        };
+        let scene = look(None)?;
+        let is_click = scene.score.as_ref().is_some_and(|it| it.style.is_click());
+        let alive = traits(&scene);
+        let others = match alive {
+            Some(alive) if is_click => traits(&look(Some(CLICKED))?).map(|others| Traits {
+                speed: alive.speed,
+                turns: alive.turns,
+                ..others
+            }),
+            _ => None,
+        };
+        Ok(others.or(alive))
     }
 
     /// Plays it for somebody who watches.
