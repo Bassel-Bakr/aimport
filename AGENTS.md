@@ -40,8 +40,19 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **Tests are in `tests.rs` beside their module.** Those that cross features or crates are in `core/tests`.
 - **Check rules against the games, not against guesses.** The docs say for each rule whether it was confirmed, read or only
   inferred. Keep that up to date.
-- **Doc comments** on every module, type, function, field and variant, tests included. No comments inside of functions:
-  split the function instead.
+- **Doc comments** on every module, type, function, field and variant, tests included. Inside of functions, only
+  `// SAFETY:` and short reasons for the maths. For anything else, split the function instead.
+- **Comments never excuse a workaround.** Fix the cause, then delete the comment. If the cause is upstream, keep one line
+  with the URL of the issue. No narration, no stale notes and no code that is commented out. Where possible, a type, an
+  assert or a test takes the place of a comment.
+- **Lints are fixed, not silenced.** Denied for the whole workspace: `undocumented_unsafe_blocks`, `allow_attributes`,
+  `allow_attributes_without_reason`, `todo` and `dbg_macro`.
+- **Code that runs in each frame does not allocate:** no `Vec::with_capacity`, `Box::new`, `collect`, `vec!` or `format!`,
+  and no `Vec` that grows through `push`. Its files deny `disallowed_methods` and `disallowed_macros` at the top.
+- **Cleanups** start with a list of findings, and wait for an OK. The output stays the same to the byte and gets no slower,
+  both compared before and after. Each commit has one concern. If the right fix is big, say so instead of taking a shortcut.
+  Tell the progress after each step.
+- **No rule for tools**, here or in `.claude`, that is outdated, written down twice, or checked by a lint or a test.
 - **The smallest correct change.** No changes on the side.
 - **No files of the games, no scenarios by others and no keys** in this repository, not even in tests. Recorded numbers are
   fine.
