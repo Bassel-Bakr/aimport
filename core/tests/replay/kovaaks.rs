@@ -588,8 +588,10 @@ impl Judge<'_> {
         let counts = !is_mate && !flag(bot, "DisableScoring");
         let is_invincible = flag(character, "InvincibleBots") || flag(top, "InvincibleBots");
         let damage = self.damage[usize::from(flag(character, "HeadshotOnly"))];
+        let price = dashes::price_of_hit(self.source, character);
         let hits = |damage: f64| {
-            let hits = (number(character, "MaxHealth") / damage - 1e-3).ceil();
+            let health = number(character, "MaxHealth") - price;
+            let hits = (health / damage - 1e-3).ceil();
             if is_invincible {
                 f64::INFINITY
             } else {

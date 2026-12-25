@@ -258,6 +258,15 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Vec<Dash> 
     dashes.collect()
 }
 
+/// Returns the health that the abilities of a character take from it at its first hit. They are not ready
+/// again at the next one of a player who shoots fast (docs/porting-followup.md, C-061).
+pub(super) fn price_of_hit(source: &Source, character: &Settings) -> f64 {
+    let costly = abilities(source, character).filter(|it| {
+        flag(it, "AIDamageReaction") && number(it, "AIDamageReactionIgnoreChance") < 1.0
+    });
+    costly.map(|it| -number(it, "HealthRestore").min(0.0)).sum()
+}
+
 /// Reads how a bot pushes others up or down with its melee abilities. Each use hits all that a ball
 /// right in front of it touches.
 pub(super) fn shoves(source: &Source, bot: &Settings, character: &Settings) -> Vec<Shove> {

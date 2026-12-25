@@ -364,6 +364,18 @@ fn add_targets(
     }
 }
 
+/// Returns how many bots there are at once. With a threshold, a new one only comes while few are left,
+/// unless all of them come back at once (docs/porting-followup.md, C-069).
+fn count(scenario: &Records) -> f64 {
+    let all = scenario.number("BotNumber", 0.0);
+    let system = scenario.text("SpawningSystem");
+    if scenario.flag("Enable Spawn Bots Threshold?") && !system.eq_ignore_ascii_case("INSTANT") {
+        all.min(scenario.number("Spawn Bots Threshold", 0.0).floor() + 1.0)
+    } else {
+        all
+    }
+}
+
 /// Reads the power of the accuracy. The score has the square root of each multiplier.
 fn accuracy(scenario: &Records) -> f64 {
     let keys = ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"];
@@ -378,7 +390,7 @@ fn accuracy(scenario: &Records) -> f64 {
 pub fn read(file: &[u8], files: FindFile) -> Result<World, String> {
     let scenario = Records::read(file, &SCENARIO)?;
     let mut world = World {
-        count: scenario.number("BotNumber", 0.0),
+        count: count(&scenario),
         accuracy: accuracy(&scenario),
         ..World::default()
     };

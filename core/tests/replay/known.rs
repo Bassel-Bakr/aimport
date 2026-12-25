@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{CLIMB, EYES, FLIGHT, Finding, LINES, PLACES, STARTS, TARGET_COUNT, VIEW};
+use super::rules::{CLIMB, EYES, FLIGHT, Finding, LINES, PLACES, STARTS, VIEW};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -115,16 +115,6 @@ pub static TO_AIMBEAST: Limits = Limits {
                 "iiTzTimmy - Tile Frenzy 180 Strafing 400Prct Track",
             ],
         },
-        Known {
-            cause: "the replay does not know that the push of a hit takes health, which the target does not \
-                    have from the start in Aimbeast (C-061)",
-            findings: &["another number of hits kills"],
-            scenarios: &[
-                "Reactive Clicking Hard",
-                "Reactive Flick",
-                "Reactive Flick v3 Micro",
-            ],
-        },
     ],
     unchecked: &[
         ("start and view", 0.035),
@@ -154,12 +144,6 @@ pub static TO_KOVAAKS: Limits = Limits {
                 "NEVER MISS",
                 "SIXSHOT NEVERMISS",
             ],
-        },
-        Known {
-            cause: "the replay counts BotNumber, but Spawn Bots Threshold keeps all new bots away while one \
-                    is there (C-069)",
-            findings: &[TARGET_COUNT],
-            scenarios: &["143 DOUBLE SPEED"],
         },
     ],
     unchecked: &[("", 0.15)],
