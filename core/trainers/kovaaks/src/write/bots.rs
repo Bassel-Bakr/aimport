@@ -15,6 +15,7 @@ use crate::movement::directions::{
 use crate::movement::pieces::cut;
 use crate::movement::write as movements;
 use crate::movement::write::Dodges;
+use crate::path::aiming::Aim;
 use crate::path::write::{follow, of_bot};
 use crate::session::write::bot_lives;
 use crate::spawn::write as slots;
@@ -146,8 +147,11 @@ pub(crate) fn profiles(
         pairs.push(("DisableCharacterCollision", (!bot.value.blocks).to_string()));
         let abilities = abilities::write(&bot.value, &kind.name, sections, report);
         pairs.extend(abilities.character);
-        let character = sections.add(&CHARACTER, &kind.name, pairs);
         let follows = path.is_some();
+        if follows && character.movement.flight.is_some() {
+            pairs.push(("FlightObeysPitch", true.to_string()));
+        }
+        let character = sections.add(&CHARACTER, &kind.name, pairs);
         let recordings = recordings.as_deref_mut();
         let dodges = movements::write(&bot.value, follows, sections, recordings, report);
         let mut pairs = settings(&bot.value, &character, &dodges);
@@ -160,6 +164,7 @@ pub(crate) fn profiles(
             bot: kind.name.clone(),
             character,
             frame: Frame::of(&bot.value.character),
+            aim: Aim::of(&bot.value.character.hitbox),
         });
     }
     new

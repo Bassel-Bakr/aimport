@@ -227,6 +227,8 @@ export interface Sheet {
   kinds: Kind[];
   /** How many colours of shapes the map still has room for, or nothing if it cannot have shapes. */
   colours: number | null;
+  /** Whether its bots can follow paths. */
+  has_paths: boolean;
   /** The names of the bots that are too high to fly along a path, so that they walk along it. */
   walkers: string[];
 }

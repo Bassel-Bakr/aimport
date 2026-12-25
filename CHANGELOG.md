@@ -18,8 +18,11 @@ What changed for players and scenario creators in each version of AimPort. The p
 - Import a shape: edit a copy and turn a picture, an SVG file or text into a prop with colours, a path for a bot or spawn
   points. If the player never moves, the prop only gets the faces that somebody can see, which keeps the map small. You can give
   each colour another one, and let a bot fly along the edge of the prop, for example around the letters of a word. Nothing is
-  uploaded. Props and paths are for KovaaKs scenarios, except those with maps in the old format of Reflex. Spawn points work
-  for both games, and take the place of the old ones if you do not switch that off.
+  uploaded. Props are for KovaaKs scenarios, except those with maps in the old format of Reflex. Paths and spawn points work
+  for both games. Spawn points take the place of the old ones if you do not switch that off.
+- Aimbeast has no paths, so there the bot follows the shape along invisible launch pads, or hops from one spawn point to the
+  next, 25 times a second. A bot that is alone can follow any shape. With several bots at once, it often does not work, and the
+  page says why.
 - Change imported shapes later: "Edit shape" opens the picture or the text again with all settings, also after you saved the
   copy and opened it again. The list "Shapes" shows all custom meshes of a map, also those of other tools.
 - "Bring here" moves a shape, with its path and its spawn points, to where the picture looks.
@@ -33,6 +36,7 @@ What changed for players and scenario creators in each version of AimPort. The p
 - Many KovaaKs bots go the wrong way for a moment at the start of each life and then turn around, because they are still slow.
   Now they do that in Aimbeast too, instead of starting in their later direction. About 1 in 5 scenarios has such bots.
 - When you edit a copy, the mark of your own start no longer fills the whole picture with green if your eyes are right there.
+- An Aimbeast bot that hops along spawn points follows them up and down in KovaaKs too. It stayed at one height before.
 - Bots that follow a path on launch pads in Aimbeast miss one less often. The scenarios of the workshop that we tried
   convert as before, so this is mostly for paths that you make yourself.
 

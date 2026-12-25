@@ -2,6 +2,7 @@
 
 pub(crate) mod items;
 pub(crate) mod lists;
+pub(crate) mod path;
 #[cfg(test)]
 mod tests;
 
@@ -9,8 +10,10 @@ use std::error::Error;
 
 use crate::editing::items::Items;
 use crate::editing::lists::{BOTS, all, describe, grow, last_bot, shrink};
+use crate::editing::path::Course;
 use crate::file::files::parse;
-use crate::file::format::{Container, FString, SaveObject, Value};
+use crate::file::format::{Container, FString, Record, SaveObject, Value};
+use crate::file::parts::NamedValue;
 use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
 use contracts::draft::{Change, Draft, Group, Order, Sheet};
 use contracts::trainer::{FileName, FindFile};
@@ -216,6 +219,20 @@ impl Stored {
         cell.set(value).map_err(|error| format!("{key}: {error}"))
     }
 
+    /// Gives settings other values, also those that an older file lacks.
+    fn put_all(&mut self, settings: impl IntoIterator<Item = NamedValue>) {
+        for (name, value) in settings {
+            let mut records = self.object.records.iter_mut();
+            match records.find(|record| record.name.to_string() == name) {
+                Some(record) => record.value = value,
+                None => self.object.records.push(Record {
+                    name: name.into(),
+                    value,
+                }),
+            }
+        }
+    }
+
     /// Lists the settings, with the usual ones first.
     fn group(&self) -> Group {
         let (kind, usual): (_, &[Usual]) = match self.class.extension {
@@ -277,14 +294,22 @@ pub(crate) fn edit(
         object: scenario,
     }];
     load(&mut files, find_file);
+    let mut trails = Vec::new();
     for change in order.changes {
-        apply(&mut files, change, find_file)?;
+        if let Change::Path { bot, points, speed } = change {
+            let speed = *speed;
+            let course = Course { bot, points, speed };
+            trails.push(course.apply(&mut files, &trails, name, find_file)?);
+        } else {
+            apply(&mut files, change, find_file)?;
+        }
         load(&mut files, find_file);
     }
     keep_used(&mut files);
     let map = files.iter_mut().find(|file| file.class.extension == "map");
     let items = map.map(|map| Items(&mut map.object.records).all());
     let sheet = Sheet {
+        has_paths: items.is_some(),
         groups: files.iter().map(Stored::group).collect(),
         kinds: items.as_ref().map_or_else(Vec::new, |_| Items::kinds()),
         items: items.unwrap_or_default(),
@@ -295,11 +320,9 @@ pub(crate) fn edit(
     Ok(Draft { sheet, files })
 }
 
-/// Reason for a path.
-const NO_PATHS: &str = "bots of Aimbeast cannot get a path yet";
-
 /// Reason for shapes, which would need meshes.
-const NO_SHAPES: &str = "Aimbeast has no meshes, so a shape can only become spawn points here";
+const NO_SHAPES: &str =
+    "Aimbeast has no meshes, so a shape can only become a path or spawn points here";
 
 /// Makes one change.
 fn apply(files: &mut Vec<Stored>, change: &Change, find_file: FindFile) -> Result<(), String> {
@@ -382,7 +405,6 @@ fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
         Change::Copy { item } => items.copy(item),
         Change::Remove { item } => items.remove(item),
         Change::Add { kind, middle } => items.add(kind, *middle),
-        Change::Path { .. } => Err(NO_PATHS.to_owned()),
         Change::Shape { .. } | Change::Hide { .. } | Change::Drop { .. } => {
             Err(NO_SHAPES.to_owned())
         }
@@ -392,7 +414,9 @@ fn change_map(files: &mut [Stored], change: &Change) -> Result<(), String> {
             }
             places.iter().try_for_each(|it| items.host(*it, group))
         }
-        Change::Set { .. } | Change::Grow { .. } | Change::Shrink { .. } => Ok(()),
+        Change::Set { .. } | Change::Grow { .. } | Change::Shrink { .. } | Change::Path { .. } => {
+            Ok(())
+        }
     }
 }
 

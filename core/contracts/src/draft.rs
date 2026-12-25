@@ -34,6 +34,8 @@ pub struct Sheet {
     pub kinds: Vec<Kind>,
     /// How many colours of shapes its map still has room for, or nothing if it cannot have shapes.
     pub colours: Option<usize>,
+    /// Whether its bots can follow paths.
+    pub has_paths: bool,
     /// The names of the bots that are too high to fly along a path, so that they walk along it.
     pub walkers: Vec<String>,
 }

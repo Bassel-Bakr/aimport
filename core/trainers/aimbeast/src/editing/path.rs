@@ -1,0 +1,315 @@
+//! Lets bots of a copy follow a path (docs/builder.md).
+
+#[cfg(test)]
+mod tests;
+
+use std::sync::{Mutex, PoisonError};
+
+use crate::body::write::health_records;
+use crate::common::pads::TrackPad;
+use crate::editing::items::Items;
+use crate::editing::lists::BOTS;
+use crate::editing::{Stored, is_used_map};
+use crate::file::format::{Container, Tag, Value};
+use crate::file::parts::{NamedValue, number};
+use crate::file::schema::BOT;
+use crate::path::gates::turn;
+use crate::path::{hops, write as tracks};
+use crate::read::read;
+use crate::spawn::waves;
+use contracts::report::Report;
+use contracts::scenario::map::Path;
+use contracts::scenario::{Scenario, Sourced};
+use contracts::trainer::{FileName, FindFile};
+use geometry::space::{Point, bounds, off_line};
+
+/// A scenario with a path, and what a track of launch pads makes of it, if it can have one.
+type Known = (Scenario, Option<(Scenario, Vec<TrackPad>)>);
+
+/// The last tracks. A copy is built again for each change, and the search for a track takes seconds.
+static LAST: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+
+/// How far a track may pass a corner of its path, as a share of the size of the path.
+const MOST_MISSED: f64 = 0.05;
+
+/// Most tracks that are kept.
+const MOST_KNOWN: usize = 4;
+
+/// The list with the group of spawn points of each bot.
+const GROUPS: &str = "BotsGroups";
+
+/// The switch for spawn points that are used in their order.
+const ORDERED: &str = "SpawnInOrderID?";
+
+/// What each event of a bot does, with the setting that says how often.
+const EVENTS: [[&str; 2]; 5] = [
+    ["EventTriggered_1", "EventChance_1"],
+    ["EventTriggered_2", "EventChance_2"],
+    ["EventTriggered_3", "EventChance_3"],
+    ["EventTriggered_4", "EventChance_4"],
+    ["EventTriggered_5", "EventChance_5"],
+];
+
+/// What an event can do without moving its bot.
+const HARMLESS: [&str; 5] = [
+    "POINTS BONUS",
+    "POINTS PENALTY",
+    "TIME BONUS",
+    "TIME PENALTY",
+    "END MATCH",
+];
+
+/// Fewest points of a path. With two of them, it would be a movement to and fro.
+const FEWEST: usize = 3;
+
+/// Reason for a path that leads nowhere.
+const SHORT: &str = "a path needs three points and a speed";
+
+/// Reason for a bot that the scenario does not have.
+const NO_BOT: &str = "the scenario has no such bot, or its file or the map is missing";
+
+/// Reason for several bots that share spawn points in an order.
+const IN_ORDER: &str =
+    "the bots use the spawn points in their order, so only a bot that is alone can get a path";
+
+/// Reason for a path of several bots that does not work.
+const NO_WAY: &str = "with several bots, a path only works in Aimbeast if the player and the other bots stand still and this \
+     bot can take every corner. A slower speed, a larger shape or less detail can help. A bot that is alone can follow any \
+     path, so keep only one in the list and set \"Bots at once\" to 1";
+
+/// A path that a bot should follow.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Course<'a> {
+    /// The name of its file.
+    pub(super) bot: &'a str,
+    /// Where the middle of its body turns.
+    pub(super) points: &'a [[f64; 3]],
+    /// Its speed.
+    pub(super) speed: f64,
+}
+
+/// What a path has put into a copy, so that the next one of the same bot can take its place.
+#[derive(Debug)]
+pub(super) struct Trail {
+    /// The name of the file of its bot.
+    bot: String,
+    /// The group of its spawn points.
+    group: i32,
+    /// Its launch pads.
+    pads: Vec<Vec<Tag>>,
+}
+
+impl Course<'_> {
+    /// Lets all bots with the file follow the path: along launch pads, or by hops along spawn points if that does not
+    /// work. Returns what is new.
+    pub(super) fn apply(
+        self,
+        files: &mut [Stored],
+        trails: &[Trail],
+        name: &str,
+        find_file: FindFile,
+    ) -> Result<Trail, String> {
+        if self.points.len() < FEWEST || self.speed <= 0.0 {
+            return Err(SHORT.to_owned());
+        }
+        let bot = files.iter().position(|file| file.is(&BOT, self.bot));
+        let map = files.iter().position(|file| is_used_map(files, file));
+        let (bot, map) = bot.zip(map).ok_or(NO_BOT)?;
+        for trail in trails.iter().filter(|trail| trail.bot == self.bot) {
+            trail.take_back(&mut Items(&mut files[map].object.records));
+        }
+        let is_alone = names(&files[0]).iter().all(|name| self.is_own(name));
+        if is_alone {
+            let alone = [
+                (ORDERED, Value::Bool(false)),
+                ("DisableSpawnOverlapProtection?", Value::Bool(true)),
+            ];
+            files[0].put_all(alone);
+        } else if files[0].is_on(ORDERED) {
+            return Err(IN_ORDER.to_owned());
+        }
+        still(&mut files[bot]);
+        let group = self.regroup(files, map);
+        let start = Point::from(self.points[0]);
+        Items(&mut files[map].object.records).host(start.axes(), group)?;
+        let (scenario, index) = self.read_back(files, name, find_file).ok_or(NO_BOT)?;
+        let rise = *places(&scenario, index).first().ok_or(NO_BOT)? - start;
+        let (led, pads) = match track(&scenario, index) {
+            Some(tracked) => tracked,
+            None => (hop(&scenario).ok_or(NO_WAY)?, Vec::new()),
+        };
+        let hops = pads.is_empty();
+        if hops {
+            let character = &led.bots.value.kinds[0].profile.as_ref().ok_or(NO_BOT)?;
+            files[bot].put_all(health_records(&character.value.character));
+            files[0].put_all(hopping());
+        }
+        let mut items = Items(&mut files[map].object.records);
+        items.clear((!hops).then_some(group));
+        for place in places(&led, index) {
+            items.host((place - rise).axes(), group)?;
+        }
+        Ok(Trail {
+            bot: self.bot.to_owned(),
+            group,
+            pads: items.lay(&pads),
+        })
+    }
+
+    /// Tells whether a name is that of the file of the bot.
+    fn is_own(self, name: &str) -> bool {
+        name.eq_ignore_ascii_case(self.bot)
+    }
+
+    /// Gives the bot a group of spawn points that nobody else has, and returns its number.
+    fn regroup(self, files: &mut [Stored], map: usize) -> i32 {
+        let names = names(&files[0]);
+        let mut groups = match files[0].value(GROUPS) {
+            Some(Value::Ints(groups)) => groups.clone(),
+            _ => Vec::new(),
+        };
+        groups.resize(names.len(), 1);
+        let used = Items(&mut files[map].object.records).numbers();
+        let last = groups.iter().chain(&used).copied().max();
+        let free = last.unwrap_or_default().max(1).saturating_add(1);
+        let own = groups.iter_mut().zip(&names);
+        for (group, _) in own.filter(|(_, name)| self.is_own(name)) {
+            *group = free;
+        }
+        files[0].put_all([(GROUPS, Value::Ints(groups))]);
+        free
+    }
+
+    /// Reads the copy as it is now, and gives the bot the path there. Returns the number of its spawn group too.
+    fn read_back(
+        self,
+        files: &[Stored],
+        name: &str,
+        find_file: FindFile,
+    ) -> Option<(Scenario, usize)> {
+        let find = |wanted: &FileName| content(files, wanted).or_else(|| find_file(wanted));
+        let (mut scenario, _) = read(&files[0].object, name, &find).ok()?;
+        let groups = &mut scenario.geometry.as_mut()?.value.spawn_groups;
+        let is_own = |name: &String| self.is_own(name);
+        let index = groups.iter().position(|it| it.bots.iter().any(is_own))?;
+        groups[index].path = Some(Sourced::unsourced(Path {
+            points: self.points.iter().copied().map(Point::from).collect(),
+            speed: self.speed,
+        }));
+        Some((scenario, index))
+    }
+}
+
+impl Trail {
+    /// Takes the launch pads and the spawn points away.
+    fn take_back(&self, items: &mut Items) {
+        items.clear(Some(self.group));
+        items.unlay(&self.pads);
+    }
+}
+
+/// Returns the scenario whose bots follow a track instead of the path of their spawn group, and the launch pads, if there
+/// is a way.
+fn track(scenario: &Scenario, index: usize) -> Option<(Scenario, Vec<TrackPad>)> {
+    let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    let known = last().iter().find(|(other, _)| other == scenario).cloned();
+    if let Some((_, found)) = known {
+        return found;
+    }
+    let found = tracks::lay(scenario, &mut Report::default());
+    let found = found.filter(|(_, pads)| is_traced(scenario, index, pads).unwrap_or(false));
+    let mut last = last();
+    last.insert(0, (scenario.clone(), found.clone()));
+    last.truncate(MOST_KNOWN);
+    found
+}
+
+/// Tells whether a track gets to each corner of the path of a spawn group, as the player sees it.
+fn is_traced(scenario: &Scenario, index: usize, pads: &[TrackPad]) -> Option<bool> {
+    let eyes = tracks::player_eyes(scenario)?;
+    let group = &scenario.geometry.as_ref()?.value.spawn_groups[index];
+    let path = &group.path.as_ref()?.value;
+    let radius = tracks::body(scenario, index, path)?;
+    let turns: Vec<_> = pads.iter().map(|pad| turn(pad, radius) - eyes).collect();
+    let (low, high) = bounds(&path.points);
+    let most = MOST_MISSED * (high - low).length();
+    let mut corners = path.points.iter();
+    Some(corners.all(|corner| beside(*corner - eyes, &turns) <= most))
+}
+
+/// Returns how far a corner is beside a closed line through some turns, all of them seen from the eyes. Parts of the
+/// line that are nearer or farther away count as if they were as far away as the corner.
+fn beside(corner: Point, turns: &[Point]) -> f64 {
+    let ahead = corner.unit();
+    let seen = |turn: &Point| *turn * (corner.length() / turn.dot(ahead).max(1.0));
+    let ends = turns.iter().cycle().skip(1);
+    let ways = turns.iter().zip(ends);
+    ways.map(|(start, end)| off_line(corner, seen(start), seen(end)))
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// Returns the scenario whose bot hops along its path, if it is alone.
+fn hop(scenario: &Scenario) -> Option<Scenario> {
+    hops::hop(scenario, &mut Report::default())
+}
+
+/// Returns the names of the files of all bots in the list.
+fn names(scenario: &Stored) -> Vec<String> {
+    match scenario.value(BOTS) {
+        Some(Value::Strs(names)) => names.iter().map(ToString::to_string).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Lets a bot float where its spawn point is, without any movement of its own. It does not die by itself, because each
+/// life starts at the beginning of the path.
+fn still(bot: &mut Stored) {
+    bot.put_all([
+        ("EnableBotMovement?", Value::Bool(false)),
+        ("EnableBlink?", Value::Bool(false)),
+        ("LifeTime?", Value::Bool(false)),
+        ("GravityScale", number(0.0)),
+        ("SpawnInAir?", Value::Bool(true)),
+        ("KeepSpawnHeightFromGround?", Value::Bool(false)),
+        ("RandomHeightFromGround?", Value::Bool(false)),
+        ("HeightFromGroundMin", number(0.0)),
+        ("HeightFromGroundMax", number(0.0)),
+    ]);
+    for [what, chance] in EVENTS {
+        let is_harmless = match bot.value(what) {
+            Some(Value::Str(what)) => HARMLESS.contains(&what.to_string().as_str()),
+            _ => true,
+        };
+        if !is_harmless {
+            bot.put_all([(chance, number(0.0))]);
+        }
+    }
+}
+
+/// Returns the settings of a scenario whose bot hops along its spawn points without any delay. It stays the only one,
+/// also if the scenario only waited until it was gone.
+fn hopping() -> Vec<NamedValue> {
+    let mut records = hops::records();
+    records.extend(waves::records(false));
+    records.push(("CustomSpawnDelay?", Value::Bool(false)));
+    records.push(("BotNumber", Value::Int(1)));
+    records
+}
+
+/// Returns where the bots of a spawn group appear.
+fn places(scenario: &Scenario, index: usize) -> Vec<Point> {
+    let map = scenario.geometry.as_ref().map(|map| &map.value);
+    let group = map.and_then(|map| map.spawn_groups.get(index));
+    let areas = group.map_or(&[][..], |group| &group.areas);
+    areas.iter().map(|area| area.position).collect()
+}
+
+/// Returns what is in a file of the copy, if it has this one.
+fn content(files: &[Stored], wanted: &FileName) -> Option<Vec<u8>> {
+    let mut files = files.iter();
+    let file = files.find(|file| {
+        let name = FileName::new(&file.name, file.class.extension);
+        name.is_some_and(|it| it.to_string().eq_ignore_ascii_case(&wanted.to_string()))
+    })?;
+    Container::from(file.object.encode().ok()?).write().ok()
+}

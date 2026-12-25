@@ -173,6 +173,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         items,
         kinds,
         colours,
+        has_paths: colours.is_some(),
         walkers: path::walkers(&document.sections),
     };
     rename(&mut document.top, order.name);

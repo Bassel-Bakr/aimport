@@ -1,10 +1,12 @@
 //! Changes the lists of a map file (docs/builder.md).
 
 use crate::common::meshes::parts;
+use crate::common::pads::TrackPad;
 use crate::common::places::{find_tag, kind, placement};
 use crate::file::format::{FString, Record, Tag, TagValue, Value};
 use crate::spawn::write::marker;
 use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PORTALS};
+use crate::zone::write::Things;
 use contracts::draft::{Item, Kind};
 use contracts::scenario::map::Spawn;
 use geometry::mesh::Placement;
@@ -305,6 +307,47 @@ impl Items<'_> {
             if group.is_none_or(|group| group == own) {
                 let _ = self.remove(&format!("{list}:{index}"));
             }
+        }
+    }
+
+    /// Returns the groups of all spawn points for bots, which an older map gets now.
+    pub fn numbers(&mut self) -> Vec<i32> {
+        if find(self.0, GROUPS).is_none() {
+            let count = structs(self.0, &places(LISTS[2].0)).len();
+            self.0.push(Record {
+                name: GROUPS.into(),
+                value: Value::Ints(vec![1; count]),
+            });
+        }
+        match find(self.0, GROUPS) {
+            Some(Value::Ints(groups)) => groups.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Adds the launch pads of a track behind all others, and returns their fields.
+    pub fn lay(&mut self, gates: &[TrackPad]) -> Vec<Vec<Tag>> {
+        let mut things = Things::default();
+        things.add_tracks(gates);
+        let [(name, value), _] = things.records();
+        let Value::Structs(new) = &value else {
+            return Vec::new();
+        };
+        let pads = new.elements.clone();
+        match structs_mut(self.0, name) {
+            Some(old) => old.extend(pads.clone()),
+            None => self.0.push(Record {
+                name: name.into(),
+                value,
+            }),
+        }
+        pads
+    }
+
+    /// Takes launch pads with these fields away. Those that somebody has moved stay.
+    pub fn unlay(&mut self, pads: &[Vec<Tag>]) {
+        if let Some(all) = structs_mut(self.0, PADS.name) {
+            all.retain(|pad| !pads.contains(pad));
         }
     }
 

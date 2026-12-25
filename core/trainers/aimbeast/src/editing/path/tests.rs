@@ -1,0 +1,240 @@
+//! Tests for paths in copies, which play the copy.
+
+use crate::Aimbeast;
+use crate::editing::edit;
+use crate::editing::tests::things;
+use crate::file::files::parse;
+use crate::file::format::Value;
+use crate::file::parts::{NamedValue, encode, number, text};
+use crate::file::schema::{BOT, CHARACTER, Class, MAP, SCENARIO};
+use contracts::draft::{Change, Draft, Order};
+use contracts::scene::{Show, Wish};
+use contracts::trainer::{FileName, Trainer};
+use geometry::space::Point;
+use simulation::session::finish;
+
+/// Corners of a square in front of the player.
+const SQUARE: [[f64; 3]; 4] = [
+    [2000.0, -400.0, 300.0],
+    [2000.0, -400.0, 1100.0],
+    [2000.0, 400.0, 1100.0],
+    [2000.0, 400.0, 300.0],
+];
+
+/// Count of numbers for each moment of a bot.
+const PARTS: usize = 6;
+
+/// Returns the content of a file that the scenario names.
+fn part(name: &FileName) -> Option<Vec<u8>> {
+    let (class, records): (&Class, Vec<NamedValue>) = match name.to_string().as_str() {
+        "Me.char" => (&CHARACTER, vec![("MovSpeed", number(500.0))]),
+        "One.bot" | "Two.bot" => (
+            &BOT,
+            vec![
+                ("Health", number(100.0)),
+                ("GravityScale", number(1.0)),
+                ("LifeTime?", Value::Bool(true)),
+                ("LifeTime", number(0.5)),
+                ("EventTriggered_1", text("FLY UP/DOWN")),
+                ("EventChance_1", number(1.0)),
+                ("EventTriggered_2", text("TIME BONUS")),
+                ("EventChance_2", number(1.0)),
+            ],
+        ),
+        "Room.map" => (
+            &MAP,
+            vec![
+                ("Objects", Value::Strs(Vec::new())),
+                things("ObjectsTransform", &[]),
+                ("AISpawnPoints", Value::Strs(vec!["a".into(), "a".into()])),
+                things("AISpawnPointsTransform", &[5000.0, 6000.0]),
+                ("PSpawnPoints", Value::Strs(vec!["p".into()])),
+                things("PSpawnPointsTransform", &[0.0]),
+            ],
+        ),
+        _ => return None,
+    };
+    Some(encode(class, records).expect("the records are small"))
+}
+
+/// Changes a copy of a scenario with some bots and more settings.
+fn change(
+    bots: &[&'static str],
+    settings: &[NamedValue],
+    changes: &[Change],
+) -> Result<Draft, String> {
+    let bots = bots.iter().map(|name| (*name).into());
+    let mut records = vec![
+        ("CharacterProfile", text("Me")),
+        ("Map", text("Room")),
+        ("Bots", Value::Strs(bots.collect())),
+        ("BotNumber", Value::Int(1)),
+        ("TimeLimit", number(60.0)),
+        ("TimeScale", number(1.0)),
+    ];
+    records.extend_from_slice(settings);
+    let scenario = encode(&SCENARIO, records).expect("the records are small");
+    let scenario = parse(&scenario, &SCENARIO).expect("it was written now");
+    let name = "New";
+    edit(scenario, "Old", &part, Order { name, changes }).map_err(|error| error.to_string())
+}
+
+/// Builds a path of a bot along a square that is moved to the side.
+fn path(bot: &str, aside: f64) -> Change {
+    Change::Path {
+        bot: bot.to_owned(),
+        points: SQUARE.map(|[x, y, z]| [x, y + aside, z]).into(),
+        speed: 800.0,
+    }
+}
+
+/// The setting of a player who cannot move.
+fn fixed() -> NamedValue {
+    ("DisablePlayerMovement?", Value::Bool(true))
+}
+
+/// Counts the items of a kind.
+fn count(draft: &Draft, kind: &str) -> usize {
+    let items = draft.sheet.items.iter();
+    items.filter(|item| item.kind == kind).count()
+}
+
+/// Returns the value of a setting in a sheet.
+fn value<'a>(draft: &'a Draft, group: &str, key: &str) -> &'a str {
+    let mut groups = draft.sheet.groups.iter();
+    let group = groups.find(|it| it.id == group).expect("it is there");
+    let mut fields = group.fields.iter();
+    &fields.find(|it| it.key == key).expect("it is there").value
+}
+
+/// Plays a copy for a round, and returns how far from each corner of the square its bots are when they come closest.
+fn nearest(draft: &Draft) -> [f64; 4] {
+    let parts = &draft.files.parts;
+    let find = |wanted: &FileName| {
+        let found = parts
+            .iter()
+            .find(|it| it.file_name() == wanted.to_string())?;
+        Some(found.content.clone())
+    };
+    let wish = Wish {
+        time: 5.0,
+        life: Some(60.0),
+        seed: 1,
+    };
+    let scene = finish(Aimbeast.play(&draft.files.content, "New", &find, Show::Watch(wish)));
+    let scene = scene.expect("it ends").expect("it plays");
+    SQUARE.map(|corner| {
+        let tracks = scene.tracks.iter();
+        let moments = tracks.flat_map(|track| track.as_chunks::<PARTS>().0);
+        let places = moments.map(|&[_, x, y, z, ..]| Point::from([x, y, z].map(f64::from)));
+        let distances = places.map(|place| (place - Point::from(corner)).length());
+        distances.fold(f64::INFINITY, f64::min)
+    })
+}
+
+/// A bot gets to each corner along launch pads if the player cannot move. It does nothing else, but still gives time.
+#[test]
+fn bots_follow_launch_pads() {
+    let draft = change(&["One"], &[fixed()], &[path("One", 0.0)]).expect("there is room");
+    assert!(count(&draft, "zone") >= SQUARE.len());
+    assert_eq!(value(&draft, "One.bot", "LifeTime?"), "false");
+    assert_eq!(value(&draft, "One.bot", "EventChance_1"), "0");
+    assert_eq!(value(&draft, "One.bot", "EventChance_2"), "1");
+    let nearest = nearest(&draft);
+    assert!(nearest.iter().all(|it| *it < 40.0), "{nearest:?}");
+}
+
+/// A bot hops from one spawn point to the next if the player could get into its way.
+#[test]
+fn bots_hop() {
+    let draft = change(&["One"], &[], &[path("One", 0.0)]).expect("it is alone");
+    assert_eq!(count(&draft, "zone"), 0);
+    assert_eq!(value(&draft, "top", "SpawnInOrderID?"), "true");
+    let nearest = nearest(&draft);
+    assert!(nearest.iter().all(|it| *it < 40.0), "{nearest:?}");
+}
+
+/// A track passes corners that are too close together for its pads, so the bot hops there if it is alone. If it is not,
+/// the path is refused.
+#[test]
+fn small_shapes_need_hops() {
+    let points = SQUARE.map(|[x, y, z]| [x, y / 20.0, 700.0 + (z - 700.0) / 20.0]);
+    let small = Change::Path {
+        bot: "One".to_owned(),
+        points: points.into(),
+        speed: 800.0,
+    };
+    let alone = change(&["One"], &[fixed()], std::slice::from_ref(&small)).expect("it is alone");
+    assert_eq!(count(&alone, "zone"), 0);
+    let two = [
+        fixed(),
+        ("BotsGroups", Value::Ints(vec![1, 1])),
+        ("BotsWeight", Value::Floats(vec![1.0, 1.0])),
+    ];
+    assert!(change(&["One", "Two"], &two, &[small]).is_err());
+}
+
+/// A bot that hops stays alone if another one would only have appeared after it was gone.
+#[test]
+fn hopping_bots_stay_alone() {
+    let waits = [
+        ("Enable Spawn Bots Threshold?", Value::Bool(true)),
+        ("Spawn Bots Threshold", number(0.0)),
+    ];
+    let two = Change::Set {
+        group: "top".to_owned(),
+        key: "BotNumber".to_owned(),
+        value: "2".to_owned(),
+    };
+    let draft = change(&["One"], &waits, &[two, path("One", 0.0)]).expect("it is alone");
+    assert_eq!(value(&draft, "top", "BotNumber"), "1");
+}
+
+/// The next path of a bot takes the place of the last one, whatever that was.
+#[test]
+fn paths_replace_each_other() {
+    for settings in [vec![fixed()], Vec::new()] {
+        let once = change(&["One"], &settings, &[path("One", 0.0)]).expect("there is room");
+        let changes = [path("One", 300.0), path("One", 0.0)];
+        let twice = change(&["One"], &settings, &changes).expect("there is room");
+        let kinds = ["zone", "spawn"].map(|kind| [&once, &twice].map(|it| count(it, kind)));
+        assert!(kinds.iter().all(|[one, two]| one == two), "{kinds:?}");
+        assert!(nearest(&twice).iter().all(|it| *it < 40.0));
+    }
+}
+
+/// Another bot keeps its spawn points, but only launch pads can lead one of several bots.
+#[test]
+fn others_keep_their_places() {
+    let still = [
+        fixed(),
+        ("BotsGroups", Value::Ints(vec![1, 1])),
+        ("BotsWeight", Value::Floats(vec![1.0, 1.0])),
+    ];
+    let bots = ["One", "Two"];
+    let draft = change(&bots, &still, &[path("Two", 0.0)]).expect("the other one stands still");
+    let items = draft.sheet.items.iter();
+    let groups: Vec<_> = items
+        .filter(|item| item.kind == "spawn")
+        .map(|item| item.name.as_str())
+        .collect();
+    let old = "Bots of group 1";
+    assert_eq!(groups, [old, old, "Bots of group 2", "Player"]);
+    assert!(change(&bots, &still[1..], &[path("Two", 0.0)]).is_err());
+    let ordered = [still.to_vec(), vec![("SpawnInOrderID?", Value::Bool(true))]].concat();
+    assert!(change(&bots, &ordered, &[path("Two", 0.0)]).is_err());
+}
+
+/// A path needs a bot, three points and a speed.
+#[test]
+fn paths_need_something_to_follow() {
+    let points = SQUARE[..2].to_vec();
+    let short = Change::Path {
+        bot: "One".to_owned(),
+        points,
+        speed: 800.0,
+    };
+    for wrong in [short, path("Three", 0.0)] {
+        assert!(change(&["One"], &[fixed()], &[wrong]).is_err());
+    }
+}

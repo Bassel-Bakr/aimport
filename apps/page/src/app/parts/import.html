@@ -138,7 +138,7 @@
           <button
             class="segment disabled:pointer-events-none disabled:opacity-50"
             type="button"
-            [disabled]="room() === null && it.kind !== 'spawns'"
+            [disabled]="missing().includes(it.kind)"
             [attr.aria-pressed]="it.kind === kind()"
             (click)="kind.set(it.kind)"
           >
@@ -146,9 +146,10 @@
           </button>
           }
         </div>
-        @if (room() === null) {
+        @if (missing().length) {
         <span class="text-muted-foreground text-xs leading-relaxed">
-          Props and paths need a map of KovaaKs in its newer format.
+          {{ isKovaaks() ? 'Props and paths need a map in the newer format of KovaaKs.' : 'Aimbeast
+          has no meshes, so there are no props.' }}
         </span>
         }
       </div>
@@ -372,7 +373,7 @@
           (change)="isRound.set(circle.checked)"
         />
       </label>
-      }
+      } @if (room() !== null) {
       <label class="flex cursor-pointer items-start justify-between gap-3">
         <span>
           Draw the line
@@ -390,7 +391,7 @@
           (change)="isDrawn.set(shown.checked)"
         />
       </label>
-      @if (isDrawn()) {
+      } @if (isDrawn()) {
       <label class="flex items-center justify-between gap-3">
         Colour of the line
         <input #inked class="swatch" type="color" [value]="ink()" (input)="ink.set(inked.value)" />
@@ -411,13 +412,15 @@
             } @case ('path') { {{ round().turns | number }} turns, once round in {{ round().time |
             number: '1.1-1' }} s
             <span class="text-muted-foreground block text-xs leading-relaxed">
-              All bots called {{ bot() }} follow it, at one speed all the way.
+              All bots called {{ bot() }} follow it, at one speed all the way. {{ isKovaaks() ? '' :
+              'Invisible launch pads lead them if there is room. A bot that is alone can also hop
+              from one spawn point to the next, 25 times a second.' }}
             </span>
             } @case ('spawns') { {{ spots().length | number }} spawn {{ spots().length === 1 ?
             'point' : 'points' }}
             <span class="text-muted-foreground block text-xs leading-relaxed">
-              {{ games()[0] === 'KovaaKs' ? 'For the bots of the first spawn point.' : 'For the
-              group of the first bot.' }} A bot that cannot fly falls down from there.
+              {{ isKovaaks() ? 'For the bots of the first spawn point.' : 'For the group of the
+              first bot.' }} A bot that cannot fly falls down from there.
             </span>
             } }
           </span>
@@ -426,11 +429,12 @@
         <li class="flex gap-2.5">
           <span class="game mt-0.5" [attr.data-game]="games()[1]"></span>
           <span class="min-w-0">
-            {{ kind() === 'prop' ? 'Blocks without colours' : 'Launch pads or single places' }}
+            {{ kind() === 'prop' ? 'Blocks without colours' : isKovaaks() ? 'Launch pads or single
+            places' : 'A path if the bot hops' }}
             <span class="text-muted-foreground block text-xs leading-relaxed">
               {{ kind() === 'prop' ? 'It has no meshes, and everything is solid there. What would
-              stop shots at bots is left out.' : 'It has no paths. The report says what became of
-              this one.' }}
+              stop shots at bots is left out.' : isKovaaks() ? 'It has no paths. The report says
+              what became of this one.' : 'What launch pads do to a bot is left out.' }}
             </span>
           </span>
         </li>

@@ -76,6 +76,30 @@ A path in KovaaKs gives the bot a character and a movement of its own, so nothin
   far. In a test with 652 stretches of 368 scenarios, half of the bots stayed within 5 cm, three quarters within 8 cm, and 69 got
   more than 25 cm away, most of them because they have to walk.
 
+Aimbeast has no paths, so a path in one of its scenarios becomes what the conversion makes of one:
+
+- **A track of launch pads** (C-052), if nobody can get into it: the player cannot move, all other bots stand still away from it, and
+  no wall is in the way. The copy is read as it is at that moment, and the same code as in a conversion builds the track, moves parts
+  that cross each other into layers, and plays the bot along it for 60 s. Pads need some distance, so a track cannot follow a shape
+  that is small for the body. If it passes a corner of the shape by more than 5% of its size, as the player sees it, it does not count.
+- **Hops along spawn points** (C-051) otherwise, if the scenario has only this bot, and one at a time.
+- If neither works, the change is refused, and the page says why. That only happens with several bots. A small bot overshoots
+  sharp corners, because it turns up to a frame late, so a slower speed, a larger shape or less detail can help there.
+
+What changes in the files:
+
+- The bot stops moving by itself: `EnableBotMovement?` and `EnableBlink?` are off, and its events only happen (`EventChance_1`
+  to `EventChance_5`) if they give or take points or time or end the run. It floats (`GravityScale` 0) and appears in the air
+  just where its spawn point is (`SpawnInAir?` on, no height above the ground). Along a track, it does not die by itself any
+  more (`LifeTime?`), because each life starts at the beginning of the path. All entries of the list of bots with this file
+  follow the path, and a new path of the same file takes the place of the old one.
+- For a track, these entries get a group of spawn points of their own, with one point at the start, so that the others appear where they did
+  before. The launch pads are new and invisible, at the end of their list.
+- For hops, the spawn points of the path stand for all old ones. They are used in their order, and the bot dies by itself at each
+  of them. "Bots at once" becomes 1, because waves, which may have kept the bot alone until then, are off.
+- With spawn points that are used in their order, only a single bot can get a path, because groups do not count then.
+- If the bot is alone, no spawn point is blocked after a spawn, so that it can always come back to its start.
+
 ## Shapes
 
 The page works out the shape itself, because a browser can read pictures, SVG files and fonts, so it works the same in the
@@ -109,12 +133,12 @@ A third group made the game crash, so none is ever added.
 **Prop in Aimbeast.** It has no meshes and no colours for blocks. The conversion builds a flat shape from thin blocks
 (C-053), and one with a thickness from a box around each of its parts (C-060) or, with at most 32 corners, as one body around
 all of them, which is much coarser. An Aimbeast original
-cannot get a prop yet.
+cannot get a prop yet, but a path and spawn points.
 
 **Path.** The longest outline, or the longest line if an SVG only has lines. Around text, the bot goes along the outer edge of
 one letter after the other, each time to the nearest one that is left. An outline is a round. The bot goes along a line that
 ends somewhere else than it begins and the same way back, or straight back to the start if "Goes round" is on. "Draw the line"
-adds a strip of 6 cm as a prop, which takes a colour. The rules for paths above hold for it.
+adds a strip of 6 cm as a prop, which takes a colour, so only in KovaaKs. The rules for paths above hold for it.
 
 **A path over a prop.** "A bot follows it" adds such a path to a prop. It is in front of the prop by the radius of the largest
 bot, and a prop on the ground is raised by as much, so that the bot does not get stuck. Moving the prop does not move its path, but
@@ -174,11 +198,14 @@ has its pivot elsewhere. What both games call a turn is a roll, a pitch and a ya
 
 - Zones, such as launch pads, teleporters and blocks that hurt, can only be duplicated. In KovaaKs, a new kind of bot needs its own section,
   and a Reflex map only takes cubes, invisible walls and spawn points.
-- Paths: only for KovaaKs so far. A Reflex map has no waypoints, so its bots cannot follow any. If the scenario has the same bot several times, all of them follow
-  the path from the same place.
+- Paths: a Reflex map has no waypoints, so its bots cannot follow any. If the scenario has the same bot several times, all of
+  them follow the path from the same place.
 - A Reflex map has corners and no turns. A block that was turned there shows a turn of 0 again, with the box around its corners.
 - Two settings that must fit together are not checked. The simulation shows what comes out.
 - The limits of the simulation are those of docs/app.md.
+- Aimbeast: a shape cannot be edited or brought somewhere else later, only undone and imported again. A path that became a track of
+  launch pads is not read back as a path, so a conversion to KovaaKs only has what C-041 makes of launch pads. If several bots of a
+  path are there at once, they appear at the same place. A weapon that pushes bots pushes this one off its track.
 - Aimbeast: recorded movements and the size of the box that keeps spawn points free cannot be changed. Settings and lists that a file lacks,
   because an older version of the game wrote it, are not in the panel. Teleporters cannot be deleted, because others count on their numbers.
 - Aimbeast: events name bots by their number in the list, and these numbers stay as they are when a bot before them is removed. Of

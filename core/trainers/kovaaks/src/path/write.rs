@@ -8,8 +8,9 @@
 mod tests;
 
 use crate::file::objects;
+use crate::path::aiming::Aim;
 use contracts::scenario::map::Path;
-use contracts::scenario::profiles::{Bot, Pattern};
+use contracts::scenario::profiles::{Bot, Flight, Pattern};
 use contracts::scenario::{Scenario, Sourced};
 use geometry::space::{Point, Rotation, thin};
 use serde_json::{Value, json};
@@ -20,13 +21,28 @@ const TOLERANCE: f64 = 2.0;
 /// Acceleration of a bot that follows a path, in cm/s², so high that it reaches its speed at once.
 pub(crate) const PATH_ACCELERATION: f64 = 1_000_000.0;
 
+/// Caveat for a bot that is too high to fly along a path that goes up or down.
+const STAYS_LEVEL: &str =
+    "the bot is too high to reach a waypoint in flight, so it stays at the height of the first one";
+
 /// Team of the bots in a new map.
 const BOTS: u32 = 2;
 
-/// Returns the waypoints of a path and the spawn point of its bots, which starts at its first point.
-pub(crate) fn objects(path: &Path, group: usize, characters: &str) -> Vec<Value> {
+/// Returns the waypoints of a path and the spawn point of its bots, which starts at its first point. If the body of the
+/// bots is known, they turn at the points of the path, although they arrive at a waypoint before they are there.
+pub(crate) fn objects(path: &Path, aim: Option<Aim>, group: usize, characters: &str) -> Vec<Value> {
     let points = waypoints(&path.points);
-    course(&points, points[0], group, characters, BOTS)
+    let mut goals = aim.map_or_else(|| points.clone(), |aim| aim.waypoints(&points));
+    goals.rotate_left(1);
+    course(&goals, points[0], group, characters, BOTS)
+}
+
+/// Returns what a path loses with bots of this body.
+pub(crate) fn loss(path: &Path, aim: Option<Aim>) -> Option<&'static str> {
+    let heights = || path.points.iter().map(|point| point.z);
+    let rise = heights().fold(f64::MIN, f64::max) - heights().fold(f64::MAX, f64::min);
+    let walks = aim.is_some_and(|aim| !aim.can_fly());
+    (walks && rise > TOLERANCE).then_some(STAYS_LEVEL)
 }
 
 /// Returns waypoints, and the spawn point of characters of some teams that follow them from a start on again and again.
@@ -80,11 +96,22 @@ pub(crate) fn of_bot<'a>(scenario: &'a Scenario, name: &str) -> Option<&'a Path>
 }
 
 /// Lets a bot with this name follow a path with its speed instead of its own movement. Its
-/// acceleration is so high that its speed stays the same.
+/// acceleration is so high that its speed stays the same. It flies if it can reach a waypoint in flight.
 pub(crate) fn follow(bot: &mut Bot, path: &Path, name: &str) {
     let movement = &mut bot.character.movement;
     movement.speed = path.speed;
     movement.acceleration = PATH_ACCELERATION;
+    if Aim::of(&bot.character.hitbox).can_fly() {
+        movement.gravity = 0.0;
+        movement.friction = 0.0;
+        movement.braking_friction = 0.0;
+        movement.flight = Some(Flight {
+            up_speed: path.speed,
+            down_speed: path.speed,
+            up_acceleration: PATH_ACCELERATION,
+            down_acceleration: PATH_ACCELERATION,
+        });
+    }
     let pattern = Pattern {
         name: format!("{name} Path"),
         weight: 1.0,

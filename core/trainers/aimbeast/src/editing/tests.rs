@@ -6,7 +6,7 @@ use crate::file::parts::{NamedValue, encode, number, text};
 use crate::file::schema;
 
 /// Builds a list of things at some places along the first axis.
-fn things(list: &'static str, places: &[f32]) -> NamedValue {
+pub(super) fn things(list: &'static str, places: &[f32]) -> NamedValue {
     let elements = places.iter().map(|x| {
         vec![Tag {
             name: "Translation".into(),

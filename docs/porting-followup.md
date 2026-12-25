@@ -2600,13 +2600,12 @@ from the spawn point takes at least as long as a run, that first round gives the
   a bot without gravity move up and down as if it flew [later].
 - Waits at waypoints (`BotPauseTimeMin`, `BotPauseTimeMax`) are not read yet, and the report does not mention them [later].
   64 waypoints in 4 maps of the corpus have one.
-- Back to KovaaKs, the points of the path stay the waypoints, thinned as before: a bot that flies heads its middle for
-  them, and one that walks reaches them on the level within half its reach. KovaaKs then cuts the corners by the bot's
-  reach, twice its radius, or six times it while the bot climbs, so tight curves come back flatter. Waypoints that make
-  up for that (below) are [later] for conversions. A bot that flies and is so high that it never reaches a waypoint circles it, and the report
-  does not say so yet [later].
+- Back to KovaaKs, the points of the path are thinned as before, and each gets the waypoint that makes up for the reach
+  (below), so that the bot turns where the path does. The bot flies, without gravity and friction and with
+  `FlightObeysPitch`. One that is too high to reach a waypoint in flight walks along the path at the height of its first
+  point, and the report says so if the path goes up or down.
 
-**Waypoints that make up for the reach.** The builder (docs/builder.md) puts a path into a KovaaKs scenario whose bot should turn at given points. The bot
+**Waypoints that make up for the reach.** The builder (docs/builder.md) and conversions put a path into a KovaaKs scenario whose bot should turn at given points. The bot
 heads straight for its waypoint, so the waypoint of a point lies farther along the same line, by as much as the bot arrives early:
 - For a bot that flies, the way from the middle of the body to the waypoint and the point below the middle, at the distance `b`, have to be the reach `r`
   apart when the middle is at the point. In a direction with the vertical part `z`, that is `sqrt(r² - b² (1 - z²)) - b z` farther.

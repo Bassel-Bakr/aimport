@@ -34,6 +34,12 @@ fn gate(point: Point, before: Point, after: Point, radius: f64, speed: f64) -> T
     }
 }
 
+/// Returns the point of a gate: where the middle of a body with this radius is when it touches it.
+pub(crate) fn turn(gate: &TrackPad, radius: f64) -> Point {
+    let before = gate.rotation.apply(Point::new(1.0, 0.0, 0.0));
+    gate.middle - before * (radius + THICKNESS / 2.0)
+}
+
 /// Builds the gates at the points of a closed path for a body with a radius and a speed on each way, tuned by how
 /// far each one stands before its point and how much it aims to the inside of its bend.
 pub(crate) fn gates(

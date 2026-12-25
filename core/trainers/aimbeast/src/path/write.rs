@@ -205,7 +205,7 @@ fn clear_way(scenario: &mut Scenario, tracks: &[Track]) -> bool {
 
 /// Returns where the eyes of the player are, if the player cannot move, so that it never gets into a
 /// track.
-fn player_eyes(scenario: &Scenario) -> Option<Point> {
+pub(crate) fn player_eyes(scenario: &Scenario) -> Option<Point> {
     let player = &scenario.player.as_ref()?.value.character;
     let spawn = scenario.geometry.as_ref()?.value.player_spawns.first()?;
     let eyes = spawn.position + Point::new(0.0, 0.0, player.eye_height);
@@ -238,7 +238,7 @@ fn run_time(scenario: &Scenario) -> Option<f64> {
 }
 
 /// Returns the radius of the largest bot of a spawn group, if it can follow a track along a path.
-fn body(scenario: &Scenario, index: usize, path: &Path) -> Option<f64> {
+pub(crate) fn body(scenario: &Scenario, index: usize, path: &Path) -> Option<f64> {
     let group = &scenario.geometry.as_ref()?.value.spawn_groups[index];
     let kinds = scenario.bots.value.kinds.iter();
     let radius = kinds

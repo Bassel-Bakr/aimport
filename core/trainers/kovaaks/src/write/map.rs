@@ -4,6 +4,7 @@ use crate::file::header::Header;
 use crate::file::text::clean;
 use crate::map::write::{bot_spawn, complete, player_spawn, show, show_map, solids};
 use crate::movement::slopes::slope_loss;
+use crate::path::aiming::Aim;
 use crate::path::write as paths;
 use crate::write::bots::NewBots;
 use crate::write::plain::NAME_ONLY;
@@ -24,6 +25,8 @@ pub(crate) struct Body {
     pub(crate) character: String,
     /// Its body.
     pub(crate) frame: Frame,
+    /// How it arrives at waypoints.
+    pub(crate) aim: Aim,
 }
 
 /// A map that is ready to be written.
@@ -54,10 +57,11 @@ pub(crate) fn write(
             let target = format!("[Map Data] {}", new.summary);
             header.report.add_value(geometry, Some(target), &reasons);
             let groups = geometry.value.spawn_groups.iter();
-            for path in groups.filter_map(|group| group.path.as_ref()) {
+            for (group, path) in groups.filter_map(|group| Some((group, group.path.as_ref()?))) {
                 let count = paths::waypoints(&path.value.points).len();
                 let target = format!("[Map Data] {count} waypoints of a looping path");
-                header.report.add_value(path, Some(target), &[]);
+                let loss = paths::loss(&path.value, aim(group, &bots.bodies));
+                header.report.add_value(path, Some(target), loss.as_slice());
             }
         }
         None => {
@@ -102,6 +106,13 @@ pub(crate) fn build(
     }
 }
 
+/// Returns how the first bot of a spawn group arrives at waypoints.
+fn aim(group: &SpawnGroup, bots: &[Body]) -> Option<Aim> {
+    let mut bots = bots.iter();
+    let body = bots.find(|body| group.bots.contains(&body.bot))?;
+    Some(body.aim)
+}
+
 /// Adds the spawn points of the bots. If some bots use other ones, each point
 /// names the characters that may appear there.
 fn bot_spawns(
@@ -130,7 +141,8 @@ fn bot_spawns(
             characters.join(",")
         };
         if let Some(path) = &group.path {
-            let found = paths::objects(&path.value, index + 1, &characters);
+            let aim = aim(group, bots);
+            let found = paths::objects(&path.value, aim, index + 1, &characters);
             objects.extend(found.iter().map(show));
             continue;
         }

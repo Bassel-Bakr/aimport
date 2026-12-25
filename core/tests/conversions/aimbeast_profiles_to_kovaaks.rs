@@ -3582,11 +3582,9 @@ fn timer_events_stay_the_same() {
     }
 }
 
-/// A single bot that hops along its spawn points in their order, dying just before every second check
-/// for a spawn, follows a path along them: 16 points around a square of 200 cm, 50 cm apart. Only the
-/// corners get waypoints, and the speed is the distance between two points in 0.04 s.
-#[test]
-fn hops_become_paths() {
+/// Converts a scenario whose single bot hops along its spawn points in their order, and dies just before every second
+/// check for a spawn: 16 points around an upright square of 200 cm, 50 cm apart. The bot has more settings.
+fn convert_hops(settings: &[Named]) -> New {
     let corners = [[0.0, 0.0], [200.0, 0.0], [200.0, 200.0], [0.0, 200.0]];
     let mut places = Vec::new();
     for (index, corner) in corners.iter().enumerate() {
@@ -3597,9 +3595,30 @@ fn hops_become_paths() {
             places.push((1, [500.0, y, 400.0 + z]));
         }
     }
-    let bot = vec![("LifeTime?", flag(true)), ("LifeTime", number(0.039))];
+    let mut bot = vec![("LifeTime?", flag(true)), ("LifeTime", number(0.039))];
+    bot.extend_from_slice(settings);
     let files = [("A.bot", bot), ("Box.map", map(&[], &places))];
-    let new = convert(&[("SpawnInOrderID?", flag(true))], &files);
+    convert(&[("SpawnInOrderID?", flag(true))], &files)
+}
+
+/// A bot that is too high to reach a waypoint in flight walks along its path at one height, and the report says so.
+#[test]
+fn high_bots_walk_along_paths() {
+    let high = [
+        ("BotType", text("CAPSULE")),
+        ("CapsuleHideHead?", flag(false)),
+    ];
+    let new = convert_hops(&high);
+    assert_ne!(new.get("Character", "A", "IsFlyer"), "true");
+    let report = new.report.to_string();
+    assert!(report.contains("too high to reach a waypoint"), "{report}");
+}
+
+/// A bot that hops along a square follows a path along it, and flies for that. Only the corners get waypoints, and the
+/// speed is the distance between two points in 0.04 s.
+#[test]
+fn hops_become_paths() {
+    let new = convert_hops(&[]);
     assert_eq!(new.objects("Waypoint").len(), 4, "{}", new.report);
     let spawns = new.objects("SpawnPoint");
     let mut paths = spawns
@@ -3616,7 +3635,16 @@ fn hops_become_paths() {
         "FollowAimAtWaypoint"
     );
     assert_near(new.get("Character", "A", "MaxSpeed"), "1250.0");
+    for (key, expected) in [
+        ("IsFlyer", "true"),
+        ("FlightObeysPitch", "true"),
+        ("FlightVelocityUp", "1250.0"),
+        ("Gravity", "0.0"),
+    ] {
+        assert_eq!(new.get("Character", "A", key), expected, "{key}");
+    }
     let report = new.report.to_string();
     assert!(!report.contains("spawn points in their order"), "{report}");
+    assert!(!report.contains("too high to reach a waypoint"), "{report}");
     assert!(report.contains("4 waypoints of a looping path"), "{report}");
 }

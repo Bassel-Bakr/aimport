@@ -172,7 +172,9 @@ export class Import {
   });
   /** The names of both games, the one of the copy first. */
   protected readonly games = computed((): string[] => this.session.pair()?.games ?? []);
-  /** How many colours the map has room for, or nothing if it cannot have shapes and paths. */
+  /** Whether the copy is one of KovaaKs. */
+  protected readonly isKovaaks = computed(() => this.games()[0] === 'KovaaKs');
+  /** How many colours the map has room for, or nothing if it cannot have shapes. */
   protected readonly room = computed(() => {
     const free = this.builder.sheet()?.colours ?? null;
     return free === null ? null : free + this.freed();
@@ -181,6 +183,11 @@ export class Import {
   protected readonly kind = linkedSignal((): ShapeKind =>
     this.room() === null ? 'spawns' : (this.last?.kind ?? 'prop'),
   );
+  /** What the shape cannot become here. */
+  protected readonly missing = computed((): ShapeKind[] => [
+    ...(this.room() === null ? (['prop'] as const) : []),
+    ...(this.builder.sheet()?.has_paths ? [] : (['path'] as const)),
+  ]);
   /** The largest number of colours that somebody wants. */
   protected readonly most = linkedSignal(() => {
     const room = this.room() ?? 0;
@@ -196,8 +203,12 @@ export class Import {
   protected readonly thickness = signal(this.last?.thickness ?? 10);
   /** Whether the player always stays at the same place. */
   protected readonly isFixed = computed(() => this.scene()?.is_fixed ?? false);
-  /** The bots that can get a path. */
+  /** The bots that can get a path. In Aimbeast, a change names the file of the original, not the one of the copy. */
   protected readonly bots = computed(() => {
+    if (!this.isKovaaks()) {
+      const groups = this.builder.sheet()?.groups ?? [];
+      return groups.filter(({ kind }) => kind === 'bot').map(({ name }) => name);
+    }
     const bots = this.scene()?.bots.filter((bot) => !bot.is_helper) ?? [];
     return [...new Set(bots.map(({ name }) => name))];
   });
