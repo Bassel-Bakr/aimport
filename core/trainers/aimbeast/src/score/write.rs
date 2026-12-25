@@ -2,7 +2,7 @@
 
 use crate::common::weapons::{first_weapon, merged_bullets};
 use crate::file::format::{StructArray, Value};
-use crate::file::parts::{NamedValue, text};
+use crate::file::parts::{NamedValue, number, text};
 use crate::score::events;
 use crate::score::events::{EVENT_COUNT, EVENT_GUID};
 use crate::score::factor::{convert_factor, event_points};
@@ -19,6 +19,9 @@ pub(crate) const GAINS: usize = 3;
 
 /// Reason for points that nothing takes away.
 const NO_LOSS: &str = "an Aimbeast scenario cannot take points away for this";
+
+/// Name of the record with the points that a reload takes away.
+const RELOAD: &str = "ScorePenaltyPerWeaponReload";
 
 /// Name of the multiplier for the seconds that are left.
 const TIME_LEFT: &str = "TIME REMAINING";
@@ -41,6 +44,8 @@ pub(crate) struct Score {
     per_headshot: f64,
     /// Points that a miss takes away.
     lost_per_miss: f64,
+    /// Points that a reload takes away.
+    lost_per_reload: f64,
     /// Primary and secondary multiplier.
     multipliers: [&'static str; 2],
     /// The scoring system.
@@ -79,13 +84,25 @@ impl Score {
         ];
         let reasons = &reasons[..2 - usize::from(is_whole)];
         report.add_value(&scenario.points.per_second_left, Some(target), reasons);
-        let reason = "Aimbeast cannot take points for misses from the time left";
-        report.add_value(&scenario.losses.per_miss, None, &[reason]);
+        let losses = &scenario.losses;
+        for (loss, reason) in [
+            (
+                &losses.per_miss,
+                "Aimbeast cannot take points for misses from the time left",
+            ),
+            (
+                &losses.per_reload,
+                "Aimbeast cannot take points for reloads from the time left",
+            ),
+        ] {
+            report.add_value(loss, None, &[reason]);
+        }
         Self {
             per_kill: 1.0,
             per_body_hit: 0.0,
             per_headshot: 0.0,
             lost_per_miss: 0.0,
+            lost_per_reload: 0.0,
             multipliers,
             system: System::Normal,
             factor: 1.0,
@@ -109,8 +126,16 @@ impl Score {
         let system = System::new(scenario);
         let factor = convert_factor(&events, system, report);
         system.report(scenario, factor, report);
-        let [per_kill, per_body_hit, per_headshot, per_miss, ..] = &events[..] else {
-            unreachable!("each scenario has these four")
+        let [
+            per_kill,
+            per_body_hit,
+            per_headshot,
+            per_miss,
+            per_reload,
+            ..,
+        ] = &events[..]
+        else {
+            unreachable!("each scenario has these five")
         };
         let mut scale = |name: &str, points: &Sourced<f64>, reasons: &[&'static str]| {
             let scaled = points.value * factor;
@@ -123,17 +148,19 @@ impl Score {
             per_body_hit: scale("ScorePerBodyHit", per_body_hit, &[]),
             per_headshot: scale("ScorePerHeadshot", per_headshot, &[]),
             lost_per_miss: scale("POINTS PENALTY event for each miss", per_miss, &[NO_DEBT]),
+            lost_per_reload: scale(RELOAD, per_reload, &[NO_DEBT]),
             multipliers,
             system,
             factor,
         }
     }
 
-    /// Builds the score records.
+    /// Builds the score records. Only a scenario that takes points for reloads has the record for it,
+    /// which older versions of the game do not know.
     pub(crate) fn records(&self, scenario: &Scenario) -> Vec<NamedValue> {
         let [primary, secondary] = self.multipliers;
         let by_lifetime = scenario.points.by_lifetime.value;
-        vec![
+        let mut records = vec![
             ("ScoringSystem", text(self.system.name())),
             ("ScorePerKill", Value::Float(self.per_kill as f32)),
             ("DivideByLifetime(ScorePerKill)", Value::Bool(by_lifetime)),
@@ -141,7 +168,10 @@ impl Score {
             ("ScorePerHeadshot", Value::Float(self.per_headshot as f32)),
             ("PrimaryScoreMultiplier", text(primary)),
             ("SecondaryScoreMultiplier", text(secondary)),
-        ]
+        ];
+        let penalty = self.lost_per_reload.round();
+        records.extend((penalty > 0.0).then(|| (RELOAD, number(penalty))));
+        records
     }
 
     /// Builds the event records and the version that ends a file. Only a miss
@@ -243,7 +273,6 @@ fn report_missing_rules(scenario: &Scenario, is_race: bool, report: &mut Report)
         &losses.per_death,
         &losses.per_midair_direct_taken,
         &losses.per_any_direct_taken,
-        &losses.per_reload,
     ] {
         report.add_value(loss, None, &[NO_LOSS]);
     }

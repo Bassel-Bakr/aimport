@@ -24,6 +24,19 @@ pub(crate) fn points(settings: &Settings) -> Points {
     }
 }
 
+/// Reads the points that each reload takes, which the game rounds. A value below 0 does nothing.
+pub(crate) fn losses(settings: &Settings) -> Losses {
+    let mut per_reload = settings.sourced_number("ScorePenaltyPerWeaponReload");
+    per_reload.value = per_reload.value.max(0.0).round();
+    let takes_points = per_reload.value > 0.0;
+    per_reload.caveats.extend(takes_points.then_some(NO_DEBT));
+    Losses {
+        per_reload,
+        stops_at_zero: takes_points,
+        ..Losses::default()
+    }
+}
+
 /// Reads both multipliers, which may be the same. The score has the square root of each
 /// (docs/porting-followup.md, C-028).
 pub(crate) fn multipliers(settings: &Settings, report: &mut Report) -> Multipliers {

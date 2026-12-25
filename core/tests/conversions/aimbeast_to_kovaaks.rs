@@ -430,6 +430,18 @@ fn misses_cost_lives() {
     }
 }
 
+/// Points for reloads are copied as the game rounds them, and one below 0 takes nothing.
+#[test]
+fn reloads_take_points() {
+    let key = "ScorePenaltyPerWeaponReload";
+    for (points, expected) in [(25.0, "25.0"), (2.6, "3.0"), (-4.0, "0.0")] {
+        let (document, report) = convert(&[(key, Value::Float(points))]);
+        assert_eq!(value(&document, "ScoreLossPerReload"), expected);
+        let text = report.to_string();
+        assert_eq!(text.contains("below zero"), points > 0.0, "{text}");
+    }
+}
+
 /// Events that always take points for a miss add up.
 #[test]
 fn miss_events_take_points() {

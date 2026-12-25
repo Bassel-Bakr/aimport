@@ -175,7 +175,8 @@ fn least_accuracy(course: &Course) -> Option<String> {
 /// Says that the score is never negative.
 fn floor(scenario: &Scenario) -> Option<String> {
     let losses = &scenario.losses;
-    let is_floor = losses.stops_at_zero && losses.per_miss.value > 0.0;
+    let takes_points = losses.per_miss.value > 0.0 || losses.per_reload.value > 0.0;
+    let is_floor = losses.stops_at_zero && takes_points;
     is_floor.then(|| "The score never falls below 0.".to_owned())
 }
 

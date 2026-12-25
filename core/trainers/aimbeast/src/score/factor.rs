@@ -67,7 +67,7 @@ fn is_whole(value: f64) -> bool {
 }
 
 /// Returns the points that each kind of event gives or takes away: a kill, a hit on the body, one on
-/// the head, a miss, and then for each bot that it dies by itself.
+/// the head, a miss, a reload, and then for each bot that it dies by itself.
 pub(crate) fn event_points(scenario: &Scenario) -> Vec<Sourced<f64>> {
     let points = &scenario.points;
     let per_kill = points.per_kill.clone().with(&points.by_lifetime);
@@ -77,6 +77,7 @@ pub(crate) fn event_points(scenario: &Scenario) -> Vec<Sourced<f64>> {
         per_body_hit,
         per_headshot,
         scenario.losses.per_miss.clone(),
+        scenario.losses.per_reload.clone(),
     ];
     all.extend(blasts(scenario));
     all

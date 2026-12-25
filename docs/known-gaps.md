@@ -106,7 +106,7 @@ Before, it was 38 of only 42 (90%). What the other 72 lose, where a scenario can
 | The order in which the bots appear | 6 |
 | Every run scores 0, because nothing that gives points is converted | 5 |
 | Events that take points or time away | 6 |
-| Factors of the score, spawn points in their order, points for reloads, a setting that is not known | 6 |
+| Factors of the score, spawn points in their order, a setting that is not known | 5 |
 
 - Not built yet: bots that leap or shoot, and scenario events that cycle through bots. Blinks at hits are converted
   (C-046), and so is a single bot that hops along spawn points in their order, which follows a path then (C-051).
@@ -133,7 +133,6 @@ In this order. What testers reported was not checked yet, so its cause is not kn
    - Bots with gravity bounce to clearly wrong heights.
    - The force of jetpacks seems too low.
    - Random jump heights are lost. An event of Aimbeast could vary them.
-   - `ScoreLossPerReload` is left out, but Aimbeast is said to have a setting for it now.
    - The penalty of pressure scenarios does not become an event.
    - Helper bots that keep a target away from walls are left out. Aimbeast's own look for walls could take their place.
 3. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with

@@ -65,6 +65,14 @@ fn points(scenario: &SaveObject) -> [f32; 3] {
     ["ScorePerKill", "ScorePerBodyHit", "ScorePerHeadshot"].map(|name| float(scenario, name))
 }
 
+/// Returns the points that a reload takes away, if the scenario has the record for it.
+fn reload_penalty(scenario: &SaveObject) -> Option<f32> {
+    let mut records = scenario.records.iter();
+    let name = "ScorePenaltyPerWeaponReload";
+    let is_there = records.any(|record| record.name.to_string() == name);
+    is_there.then(|| float(scenario, name))
+}
+
 /// Returns both score multipliers.
 fn multipliers(scenario: &SaveObject) -> [Value; 2] {
     ["PrimaryScoreMultiplier", "SecondaryScoreMultiplier"].map(|name| value(scenario, name).clone())
@@ -463,6 +471,31 @@ fn miss_penalty_becomes_an_event() {
     assert_entry(&report, "ScoreLossPerMiss=1", Outcome::NotConverted, reason);
 }
 
+/// Points for reloads are copied and scaled like the other points, and a race cannot take them.
+#[test]
+fn reloads_take_points() {
+    let (scenario, _) = convert("ScorePerHit=1\nScoreLossPerReload=0.5\n");
+    assert_eq!(points(&scenario), [0.0, 10.0, 10.0]);
+    assert_eq!(reload_penalty(&scenario), Some(5.0));
+    let (scenario, report) = convert("ScorePerHit=1\nScoreLossPerReload=25\n");
+    assert_eq!(reload_penalty(&scenario), Some(25.0));
+    let source = "ScoreLossPerReload=25";
+    let reason = "never lets the score fall below zero";
+    assert_entry(&report, source, Outcome::Approximated, reason);
+    let (scenario, _) = convert("ScorePerHit=1\n");
+    assert_eq!(reload_penalty(&scenario), None);
+    let race = "ScorePerTime=5\nEndChallengeAfterKills=20\nScoreLossPerReload=1\n";
+    let (scenario, report) = convert(race);
+    assert_eq!(reload_penalty(&scenario), None);
+    let reason = "from the time left";
+    assert_entry(
+        &report,
+        "ScoreLossPerReload=1",
+        Outcome::NotConverted,
+        reason,
+    );
+}
+
 /// Settings without an equivalent are reported, and change nothing.
 #[test]
 fn settings_without_equivalent_are_reported() {
@@ -476,7 +509,6 @@ fn settings_without_equivalent_are_reported() {
         ("ScoreLossPerDeath=1", "take points away"),
         ("ScoreLossPerMidairDirected=1", "take points away"),
         ("ScoreLossPerAnyDirected=1", "take points away"),
-        ("ScoreLossPerReload=1", "take points away"),
         (
             "OvershotProtectionTimer=0",
             "does not convert this setting yet",

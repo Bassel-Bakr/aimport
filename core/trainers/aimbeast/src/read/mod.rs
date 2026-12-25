@@ -122,6 +122,7 @@ impl Source<'_> {
             miss_limit: miss_limit(&self.settings),
             player_lives: player_lives(&self.settings),
             points: points(&self.settings),
+            losses: score::read::losses(&self.settings),
             multipliers: multipliers(&self.settings, report),
             character: self.name("CharacterProfile")?,
             field_of_view: field_of_view(&self.settings),

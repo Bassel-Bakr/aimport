@@ -2499,7 +2499,7 @@ the character. They share the step of the tries, of which a whole number fits in
 which the least random pause decides. The charge of each ability is its mean pause less the mean wait and half a step,
 so each keeps its mean time. With only a dash, all values stay as they were. A stop lasts its mean time. Between two
 Aimbeast files, a stop stays a TIMER and FREEZE event with its mean time as the power. The new scenario property
-`ScorePenaltyPerWeaponReload` (a float, 0 by default) is known now, and any other value is reported.
+`ScorePenaltyPerWeaponReload` is converted since C-095.
 
 **Counts.** 2 Aimbeast scenarios change: ODB MFSI, with a push up at 1200 cm/s every 4 to 5 s and a stop of 0.2 to
 0.45 s every 2 to 4 s, and APEX BOT MID NLT, with a stop. Still lost of the events: speed changes at hits (5 bots) and by
@@ -4313,3 +4313,15 @@ Revolving Avasive Easier" and "Smoothsphere Revolving Avasive Easier" use it.
 - To KovaaKs: many random parts in a row become one long recording. It is the same in each run, because a
   character has only one such recording. It does not turn around at walls either, so the parts have to be chosen so that they stay
   away from walls.
+
+## C-095: Points for reloads
+
+**Aimbeast [read in the code of the game of 6 December 2026]** (`AB_C_Trainer.txt` L2424-2430, `T_HUD.txt` L1571-1576). When a
+reload starts, the game rounds `ScorePenaltyPerWeaponReload` and takes that from the score, which never falls below 0. A
+value of 0 or less does nothing. 8 installed scenarios have the setting, and 1 of them uses it, with 25 points.
+
+**KovaaKs [read].** `ScoreLossPerReload` takes its points for each reload. The score can fall below 0. 6 installed scenarios use
+it, with 1, 15 and four times 25 points.
+
+**Conversion.** The points are copied. Those that are not whole are multiplied together with all other points, like those for
+misses. In a race, where only the time left counts, Aimbeast cannot take them, and the report says so.

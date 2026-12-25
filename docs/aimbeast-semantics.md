@@ -90,6 +90,7 @@ copies the scoring fields from the Scenario SGO (T_HUD:161-165) and starts scori
 | `DivideByLifetime(ScorePerKill)` | Bool | Denominator switch in the kill score formula above. | [code] T_HUD:517 |
 | `ScorePerBodyHit` | Float | `UpdateScoreBody(Multiplier)`: `CurrentScore += round(ScorePerBodyHit * Multiplier)` (T_HUD:1470-1474). | [code] |
 | `ScorePerHeadshot` | Float | `UpdateScoreHeadshot(Multiplier)`: `CurrentScore += round(ScorePerHeadshot * Multiplier)` (T_HUD:1479-1482). | [code] |
+| `ScorePenaltyPerWeaponReload` | Float | At the start of each reload: `CurrentScore = max(CurrentScore - round(value), 0)`, if the value is above 0. New in version 2.1. | [code] T_HUD:1571-1576 |
 | `PrimaryScoreMultiplier` | Str | Applied to `FinalScore` in `CalculateScore` after the base sum; see formula below. Matches: `ACCURACY`, `CRITICAL RATE`, `DAMAGE DONE`, `KILLS/DEATHS`, `TIME REMAINING`; `NONE`/unknown = no-op. | [code] T_HUD:812-841 |
 | `SecondaryScoreMultiplier` | Str | Same list and same operations, applied after the primary multiplier (both may be set; they compose). | [code] T_HUD:847-875 |
 | `MB_TimeRange_1..4` | Float (4 records) | Movement-based bonus tiers (seconds). | [code] T_HUD:1291-1318, 1369-1396 |
