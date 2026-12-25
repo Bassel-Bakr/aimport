@@ -1032,7 +1032,8 @@ box, which is scaled and then turned. The offset is added afterwards along the a
 there, the mesh of a cube of the map **[confirmed in the files]**. So the place of a volume is a corner of its
 box, which goes from there 100 cm times the scale along each axis. The installed maps fit to that: in 7 of the
 109 with version 1.0.0, a corner of such a box is more than 5 cm outside of all cubes, and in 65 of them if the
-place was the middle.
+place was the middle. The game takes the middle and half the size of the mesh (`FUN_14315a280`, 50 cm each for this
+one) and scales both. Nobody has compared the box with places of bots in the running game yet.
 
 **Whom a point is for [confirmed]** (`FUN_1412bfd00`, 0x14111aa10 in 3.9.16). An empty
 `PermittedCharacterProfiles` means everyone. Otherwise it is split at commas only, empty parts are
