@@ -55,3 +55,13 @@ fn steps_come_after_what_they_need() {
     assert_eq!(found, expected);
     assert_eq!(finished.into_inner(), steps.len());
 }
+
+/// A step that needs nothing is done too.
+#[test]
+fn steps_may_need_nothing() {
+    let steps = [("one", vec![0]), ("none", vec![])];
+    assert_eq!(
+        in_order(&[()], &steps, |()| (), |step| *step),
+        ["one", "none"]
+    );
+}

@@ -46,7 +46,7 @@ pub fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync)
 
 /// Does some work on all cores that are free, and everything that waits for it in a topological order:
 /// each step as soon as the last work that it needs is done. Every step comes with the places of what
-/// it needs, of which there must be at least one. The results are in the order of the steps.
+/// it needs. Those that need nothing come last. The results are in the order of the steps.
 pub fn in_order<W: Sync, S: Sync, R: Send + Sync>(
     all: &[W],
     steps: &[(S, Vec<usize>)],
@@ -69,8 +69,8 @@ pub fn in_order<W: Sync, S: Sync, R: Send + Sync>(
             results[*step].get_or_init(|| finish(&steps[*step].0));
         });
     });
-    let results = results.into_iter().map(OnceLock::into_inner);
-    let results = results.map(|result| result.expect("each step needs something"));
+    let results = results.into_iter().map(OnceLock::into_inner).zip(steps);
+    let results = results.map(|(result, (step, _))| result.unwrap_or_else(|| finish(step)));
     results.collect()
 }
 
