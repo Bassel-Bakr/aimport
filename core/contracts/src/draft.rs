@@ -38,6 +38,46 @@ pub struct Sheet {
     pub has_paths: bool,
     /// The names of the bots that are too high to fly along a path, so that they walk along it.
     pub walkers: Vec<String>,
+    /// The settings that decide about the points.
+    pub dials: &'static [Dial],
+}
+
+/// A setting that decides about the points (docs/app.md, "Score").
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Dial {
+    /// What it is.
+    pub what: Goal,
+    /// Its group.
+    pub group: &'static str,
+    /// Its name in the file.
+    pub key: &'static str,
+    /// Its values while it does nothing and while it does something, if it is no number.
+    pub states: Option<[&'static str; 2]>,
+}
+
+/// What a setting decides about the points.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Goal {
+    /// The points for a kill.
+    Kill,
+    /// The points for a hit.
+    Hit,
+    /// The points that a miss costs.
+    Miss,
+    /// Whether the accuracy multiplies the score.
+    Accuracy,
+}
+
+/// Returns a setting of the points that is a number.
+pub const fn dial(what: Goal, group: &'static str, key: &'static str) -> Dial {
+    let states = None;
+    Dial {
+        what,
+        group,
+        key,
+        states,
+    }
 }
 
 /// Something that can be added to a map.

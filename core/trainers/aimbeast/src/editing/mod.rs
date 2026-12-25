@@ -15,7 +15,7 @@ use crate::file::files::parse;
 use crate::file::format::{Container, FString, Record, SaveObject, Value};
 use crate::file::parts::NamedValue;
 use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
-use contracts::draft::{Change, Draft, Group, Order, Sheet};
+use contracts::draft::{Change, Dial, Draft, Goal, Group, Order, Sheet, dial};
 use contracts::trainer::{FileName, FindFile};
 use contracts::{NewScenario, Part};
 use support::draft::{Usual, choice, setting, sort, usual};
@@ -49,6 +49,16 @@ const SCENARIO_USUAL: &[Usual] = &[
     usual("KillLimit", "That many kills", ""),
     usual("HFOVRangeMin", "Smallest field of view", "°"),
     usual("HFOVRangeMax", "Largest field of view", "°"),
+];
+
+/// The settings that decide about the points. What a miss costs is an event, which is not among them.
+const DIALS: &[Dial] = &[
+    dial(Goal::Kill, TOP, "ScorePerKill"),
+    dial(Goal::Hit, TOP, "ScorePerBodyHit"),
+    Dial {
+        states: Some(["NONE", "ACCURACY"]),
+        ..dial(Goal::Accuracy, TOP, "PrimaryScoreMultiplier")
+    },
 ];
 
 /// The usual settings of a character.
@@ -315,6 +325,7 @@ pub(crate) fn edit(
         items: items.unwrap_or_default(),
         colours: None,
         walkers: Vec::new(),
+        dials: DIALS,
     };
     let files = write(files, name, order.name)?;
     Ok(Draft { sheet, files })

@@ -19,6 +19,7 @@ import { Files } from './parts/files';
 import { Help } from './parts/help';
 import { Import } from './parts/import';
 import { Numbers } from './parts/numbers';
+import { ScorePage } from './parts/score';
 import { Playing } from './parts/playing';
 import { Report } from './parts/report';
 import { Stage } from './parts/stage';
@@ -44,6 +45,7 @@ import { Theme } from './state/theme';
     Files,
     Help,
     Numbers,
+    ScorePage,
     Playing,
     Report,
     Stage,
@@ -83,6 +85,7 @@ export class App {
     ...(this.session.converts() ? [{ tab: 'report', name: 'Report' } as const] : []),
     { tab: 'numbers', name: 'Numbers' },
     { tab: 'playing', name: 'Playing' },
+    { tab: 'score', name: 'Score' },
   ]);
   /** The open page of the panel, or the first one if that is not there. */
   protected readonly tab = computed(() => {

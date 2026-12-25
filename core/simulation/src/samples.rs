@@ -1,8 +1,11 @@
-//! A bot and a map for tests.
+//! A bot, a map and a weapon for tests.
 
-use contracts::scenario::Sourced;
+use contracts::scenario::aiming::Aiming;
 use contracts::scenario::map::{Area, Effect, Map, Spawn, SpawnGroup, Zone};
-use contracts::scenario::profiles::{Bot, First, Half, Movement, Pattern, Range, Start, Swing};
+use contracts::scenario::profiles::{
+    Bot, First, Half, Movement, Pattern, Range, Spread, Start, Swing, Weapon,
+};
+use contracts::scenario::{HitDamage, Sourced};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::heights::pushed::samples::sphere;
@@ -71,5 +74,29 @@ pub fn map(zones: &[(Point, Effect)]) -> Map {
         }],
         zones: zones.collect(),
         ..Map::default()
+    }
+}
+
+/// Returns a weapon without anything special.
+pub fn weapon() -> Weapon {
+    Weapon {
+        name: "Gun".to_owned(),
+        damage: HitDamage {
+            body: 1.0,
+            head: 1.0,
+        },
+        falloff: None,
+        reach: None,
+        bullets: 1.0,
+        shot_interval: 1.0,
+        is_automatic: true,
+        magazine: None,
+        projectile: None,
+        spread: Spread::default(),
+        recoil: None,
+        knockback: None,
+        stun: None,
+        slowdown: None,
+        aiming: Aiming::default(),
     }
 }

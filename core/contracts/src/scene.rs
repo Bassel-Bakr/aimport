@@ -2,6 +2,7 @@
 
 use super::run::Talk;
 use super::scenario::profiles::Half;
+use super::score::Score;
 use serde::Serialize;
 
 /// What somebody wants to see of a scenario, in real seconds.
@@ -43,6 +44,8 @@ pub struct Scene {
     pub bots: Vec<Cast>,
     /// The weapon in the hand of the player, if it is known.
     pub arms: Option<Arms>,
+    /// What the points of a run come to, if that is known.
+    pub score: Option<Score>,
     /// Real seconds until the run ends, if it does.
     pub time_limit: Option<f64>,
     /// Kills that end the run, if any number does.

@@ -239,6 +239,13 @@ export class Builder {
     this.changed();
   }
 
+  /** Adds changes of settings that are one step. */
+  join(changes: Change[]): void {
+    const steps = changes.map((change, i) => (i ? { ...change, isJoined: true } : change));
+    this.changes.update((old) => [...old, ...steps]);
+    this.changed();
+  }
+
   /** Makes a list longer or shorter. The numbers of its entries change, so the next one has to wait. */
   resize(change: Change): void {
     if (this.isStale) return;

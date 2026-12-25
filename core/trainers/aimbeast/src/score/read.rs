@@ -103,6 +103,7 @@ pub(crate) fn read_events(
             }
         }
     }
+    losses.stops_at_zero = true;
     if losses.per_miss.value > 0.0 {
         losses.per_miss.caveats.push(NO_DEBT);
     }

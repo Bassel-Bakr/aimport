@@ -20,7 +20,7 @@ pub fn numbers(point: Point) -> [f32; 3] {
 }
 
 /// Chooses which bot appears next.
-struct Choice<'a> {
+pub(crate) struct Choice<'a> {
     /// The bots.
     bots: &'a Bots,
     /// The numbers of the kinds, as often as each of them is there.
@@ -31,7 +31,7 @@ struct Choice<'a> {
 
 impl<'a> Choice<'a> {
     /// Begins with the first one.
-    fn new(bots: &'a Bots) -> Self {
+    pub(crate) fn new(bots: &'a Bots) -> Self {
         let kinds = bots.kinds.iter().enumerate();
         let list = kinds.flat_map(|(index, kind)| {
             let copies = kind.weight.round().max(1.0) as usize;
@@ -45,7 +45,7 @@ impl<'a> Choice<'a> {
     }
 
     /// Returns the number of the kind that appears at one of the places of the list.
-    fn next(&mut self, slot: usize, dice: &mut Dice) -> usize {
+    pub(crate) fn next(&mut self, slot: usize, dice: &mut Dice) -> usize {
         match self.bots.order {
             Order::Fixed => self.list[slot % self.list.len()],
             Order::InTurn => {

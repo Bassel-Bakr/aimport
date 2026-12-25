@@ -26,6 +26,11 @@ What changed for players and scenario creators in each version of AimPort. The p
 - Change imported shapes later: "Edit shape" opens the picture or the text again with all settings, also after you saved the
   copy and opened it again. The list "Shapes" shows all custom meshes of a map, also those of other tools.
 - "Bring here" moves a shape, with its path and its spawn points, to where the picture looks.
+- The new tab "Score" shows the highest possible score of a scenario, what limits it, and how many points runs with fewer kills
+  or misses give. With a conversion, you see both versions. Points for moving, direct hits and a few other things are left
+  out, and the tab says so where that matters.
+- Scoring helper: while you edit a copy, the same tab changes the points for a kill, a hit and a miss, and shows whether
+  they favour a fast or a careful player. One click makes both equal. In Aimbeast, it cannot change what a miss costs yet.
 - Replace a wall with a shape: choose the wall and press "Replace with a shape". The wall still stops bots and shots, but
   nobody sees it.
 

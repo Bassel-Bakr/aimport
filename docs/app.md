@@ -49,7 +49,8 @@ start, the window says why and waits for Enter, so that the reason can be read.
    app is only about the scenario itself: one large picture, the numbers and runs of its own game, and no report, "Use
    recordings" or "Install". Nothing is converted then, so a scenario is there sooner, and it also opens if its conversion
    would fail. Copies are saved without a conversion.
-12. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
+12. **Score.** How many points a run can give at most, and what sets that limit (see below).
+13. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
    is replaced without a second click, and files that are replaced are kept in a backup folder, which the page names.
 
 ## How it looks
@@ -60,7 +61,7 @@ A button in the bar at the top switches between dark and light, and the page rem
 - **Places.** The list, the pictures and the report are next to each other, so that nobody has to scroll from one to the
   other. The list, or the settings of a copy, is on the left. The two pictures are in the middle, one above the other,
   because they are as wide as a screen of a game then. The time and the camera are below them. On the right is a panel
-  with "Report", "Numbers" and "Playing". Without a conversion, there is one picture with all the room and no "Report".
+  with "Report", "Numbers", "Playing" and "Score". Without a conversion, there is one picture with all the room and no "Report".
 - **Messages.** One line above the pictures says how things go, and what went wrong.
 - **Narrow windows.** Below 1280 pixels, the panel with the report is below the pictures and scrolls with them. The pictures
   leave room for its first lines, so that everybody sees that it is there, and its tabs stay at the top. After a run, the
@@ -276,6 +277,56 @@ of the scenario.
 
 The page decides what a shot hits, because it knows what you saw. The server is about two frames ahead of the picture,
 so that the bots move smoothly.
+
+## Score
+
+The tab "Score" answers two questions about each version: how many points are possible at all, and what a good run gives. It
+uses the rules of the scoring that a conversion knows too, so the numbers of the original and the conversion can be compared.
+
+**Highest possible score.** Somebody who never misses, needs no time to aim and always has a target if there is one. That
+player is played shot by shot:
+- The first shot is at the start, and the next one after the time that the weapon needs, however short it is: the games shoot several
+  times in a frame if they have to. A weapon that has to be clicked is
+  clicked that fast. An empty magazine is loaded again.
+- Each shot hits the bot that needs the fewest shots until it dies, with all bullets and with the full damage.
+- Bots that are no targets, such as those that only wait for a time or help the player, are skipped as if they were gone at once.
+- A bot that died comes back after the shortest delay. Bots that only come back together wait for the last one.
+- The run ends as the scenario says: with the time, the kills, the damage or the lives of the bots. Kills that add time do that here too.
+- All shots hit the head, or all hit the body, whichever gives more. With several weapons, the best one is used all the time.
+
+Below the number is what sets the limit: the weapon, the targets, which come back too slowly, or the end of the run by kills or damage.
+There is no highest score if a run never ends, or if the weapon is not known.
+
+**What a run gives.** A table with the points of the whole run:
+- **Clicking:** by kills a second and by accuracy, if a bot dies within half a second of hits. The rows are 1 to 2.5 kills a second, or
+  quarters of the highest rate if that is lower than 2.5.
+- **Tracking:** by accuracy alone, if it takes longer or if bots never die. The player shoots all the time then. Hits of the head have their own
+  column if they give more.
+
+If accuracy changes nothing, there is one column. Each run without an end is reckoned for one minute. A dash is where a run is not
+possible, because the weapon does not shoot that fast, or where it would never end.
+
+With a conversion, the highest scores of both versions are next to each other. The rest is about one of them, which somebody can switch,
+unless it is the same for both.
+
+**Worth knowing.** What follows from the rules, such as "A miss costs half a kill", or the accuracy below which a KovaaKs score is
+negative. It also names everything that the numbers leave out.
+
+**Limits.** Left out are points for moving, for shots in the air and for direct hits, the loss of damage with distance, explosions
+that hit several bots, health that bots gain, and damage and deaths of the player. KovaaKs also has a multiplier for the share of possible kills, which counts as 1.
+
+**Scoring helper.** While somebody edits a copy, the tab also has the settings that decide about the points, and shows whom they
+favour. Each change is one of the copy, which "Undo" takes back.
+- **Settings.** Points for a kill or for a hit, whichever the copy uses, points lost by a miss, and whether the accuracy multiplies the score. Each game says
+  which of its settings these are.
+- **Who wins?** Two players who click: a fast one with 2.5 kills a second and 75% accuracy, and a careful one with three fifths of that
+  speed and 98%. If the weapon or the bots do not allow 2.5, the fast one has three quarters of the highest rate. The helper says who gets more points, and what a
+  miss would have to cost so that both get the same, with two digits.
+- **Ready-made.** "Speed": a miss costs nothing. "Balanced": both players get the same. "Accuracy": a miss costs twice as much as that.
+  None of them multiplies by the accuracy. Everything else is "Own".
+- **Limits.** Tracking has no such players, because there only the accuracy counts, so only the settings are there. In Aimbeast, an
+  event takes the points for a miss, and the helper does not change events yet, so "Speed", "Balanced" and "Accuracy" are missing there. The
+  accuracy multiplies an Aimbeast score by its square root, and only if no other multiplier has the first place.
 
 ## Exporting movement
 

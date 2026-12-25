@@ -204,6 +204,8 @@ pub struct Losses {
     pub per_any_direct_taken: Sourced<f64>,
     /// Points that reloading takes away.
     pub per_reload: Sourced<f64>,
+    /// Whether the score never falls below zero.
+    pub stops_at_zero: bool,
 }
 
 /// What the score is multiplied by. Each value is a power: 0 if the score is

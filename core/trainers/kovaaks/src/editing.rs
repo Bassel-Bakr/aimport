@@ -11,7 +11,7 @@ use crate::editing::trails::Trails;
 use crate::file::format::{Document, Line, Map, Section};
 use crate::map::pieces::Pieces;
 use contracts::NewScenario;
-use contracts::draft::{Change, Draft, Field, Group, Order, Sheet};
+use contracts::draft::{Change, Dial, Draft, Field, Goal, Group, Order, Sheet, dial};
 use support::draft::{Usual, check, choice, setting, sort, usual};
 use support::settings::{Key, parse_signed};
 
@@ -44,6 +44,17 @@ const SCENARIO: &[Usual] = &[
     usual("MapScale", "Size of the map", "×"),
     usual("LockedFOVMin", "Smallest field of view", "°"),
     usual("LockedFOVMax", "Largest field of view", "°"),
+];
+
+/// The settings that decide about the points.
+const DIALS: &[Dial] = &[
+    dial(Goal::Kill, TOP, "ScorePerKill"),
+    dial(Goal::Hit, TOP, "ScorePerHit"),
+    dial(Goal::Miss, TOP, "ScoreLossPerMiss"),
+    Dial {
+        states: Some(["false", "true"]),
+        ..dial(Goal::Accuracy, TOP, "ScoreMultAccuracy")
+    },
 ];
 
 /// The usual settings of a character.
@@ -175,6 +186,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         colours,
         has_paths: colours.is_some(),
         walkers: path::walkers(&document.sections),
+        dials: DIALS,
     };
     rename(&mut document.top, order.name);
     Ok(Draft {

@@ -1,14 +1,13 @@
 //! Tests for runs.
 
 use super::*;
-use crate::samples::{map, runner};
+use crate::samples::{map, runner, weapon};
 use crate::scene::perform;
 use crate::zones::actor::{Height, Manner};
 use contracts::run::{Hit, Later, Moment, Seen, Turn};
-use contracts::scenario::aiming::Aiming;
 use contracts::scenario::map::Map;
-use contracts::scenario::profiles::{Gun, Knockback, Player, Range, Spread, Weapon};
-use contracts::scenario::{BotKind, Bots, HitDamage, Scenario, Sourced};
+use contracts::scenario::profiles::{Gun, Knockback, Player, Range};
+use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use contracts::scene::Show;
 use geometry::space::Point;
 use physics::walls::Turning;
@@ -48,30 +47,6 @@ fn scenario() -> Scenario {
 /// Plays some turns, and returns the last moment of each.
 fn play(turns: &[Turn]) -> Vec<Moment> {
     play_in(&scenario(), turns)
-}
-
-/// Returns a weapon without anything special.
-fn weapon() -> Weapon {
-    Weapon {
-        name: "Gun".to_owned(),
-        damage: HitDamage {
-            body: 1.0,
-            head: 1.0,
-        },
-        falloff: None,
-        reach: None,
-        bullets: 1.0,
-        shot_interval: 1.0,
-        is_automatic: true,
-        magazine: None,
-        projectile: None,
-        spread: Spread::default(),
-        recoil: None,
-        knockback: None,
-        stun: None,
-        slowdown: None,
-        aiming: Aiming::default(),
-    }
 }
 
 /// Returns the scenario with bots that hit for 30 health every 0.2 s after they saw the player for 0.5 s, and

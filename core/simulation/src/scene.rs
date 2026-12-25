@@ -3,6 +3,7 @@
 //! The map, the eyes of the player and the places of all bots are written down as plain numbers. Lengths are
 //! in centimetres, x leads ahead, y to the right and z up. All chance comes from a seed.
 
+use crate::score::score;
 use crate::session::{self, Fire};
 use crate::stage::{Stage, numbers};
 use crate::zones::above_floor;
@@ -77,6 +78,7 @@ pub async fn perform<R: Rule>(
         ahead: [ahead.x, ahead.y, ahead.z].map(|part| part as f32),
         bots: bots.kinds.iter().map(cast).collect(),
         arms: player.and_then(|player| arms(player, speed)),
+        score: score(scenario),
         time_limit: (!is_endless).then_some(scenario.time_limit.value),
         kill_limit: scenario.kill_limit.value,
         rate: speed / (EVERY as f64 * FRAME),

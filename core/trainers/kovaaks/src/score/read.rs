@@ -85,6 +85,7 @@ pub(crate) fn losses(top: &Settings) -> Losses {
         per_midair_direct_taken: top.sourced_number("ScoreLossPerMidairDirected"),
         per_any_direct_taken: top.sourced_number("ScoreLossPerAnyDirected"),
         per_reload: top.sourced_number("ScoreLossPerReload"),
+        stops_at_zero: false,
     }
 }
 

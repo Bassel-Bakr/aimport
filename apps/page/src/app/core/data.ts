@@ -112,6 +112,62 @@ export interface Scene {
   player: number[];
   /** Whether the player always stays at the same place. */
   is_fixed: boolean;
+  /** What the points of a run come to, if that is known. */
+  score: Score | null;
+}
+
+/** What the points of a scenario come to. */
+export interface Score {
+  /** The highest possible score and the seconds that it takes, if there is one. */
+  best: { points: number; time: number } | null;
+  /** What sets its limit, and what is worth knowing. */
+  facts: Fact[];
+  /** What runs give. */
+  table: ScoreTable;
+  /** How the points treat two players, if somebody clicks. */
+  duel: Duel | null;
+}
+
+/** Something about the points. */
+export interface Fact {
+  /** Whether it limits the highest score, does not, follows from the rules, or is left out of the numbers. */
+  kind: 'limit' | 'free' | 'rule' | 'missing';
+  /** A sentence about it. */
+  text: string;
+}
+
+/** What runs give. */
+export interface ScoreTable {
+  /** What tells the rows apart. */
+  label: string;
+  /** The names of the columns, or nothing for a single one. */
+  columns: string[];
+  /** The rows, with the points in each column, or nothing where a run is not possible. */
+  rows: { name: string; points: (number | null)[] }[];
+  /** The seconds of such a run. */
+  time: number;
+}
+
+/** Two players who are good at different things. */
+export interface Duel {
+  /** The one with more kills. */
+  fast: Rival;
+  /** The one with fewer misses. */
+  careful: Rival;
+  /** What a miss has to cost so that both get the same, if there is such a number. */
+  level: number | null;
+  /** The same if the accuracy multiplied nothing. */
+  balanced: number | null;
+}
+
+/** One of two players. */
+export interface Rival {
+  /** The kills in a second. */
+  rate: number;
+  /** The accuracy in percent. */
+  accuracy: number;
+  /** The points. */
+  points: number;
 }
 
 /** Something that can be moved in the map of a copy. */
@@ -231,6 +287,20 @@ export interface Sheet {
   has_paths: boolean;
   /** The names of the bots that are too high to fly along a path, so that they walk along it. */
   walkers: string[];
+  /** The settings that decide about the points. */
+  dials: Dial[];
+}
+
+/** A setting that decides about the points. */
+export interface Dial {
+  /** What it is: the points for a kill or for a hit, what a miss costs, or whether the accuracy multiplies the score. */
+  what: 'kill' | 'hit' | 'miss' | 'accuracy';
+  /** Its group. */
+  group: string;
+  /** Its name in the file. */
+  key: string;
+  /** Its values while it does nothing and while it does something, if it is no number. */
+  states: [string, string] | null;
 }
 
 /** A scenario and its conversion. */

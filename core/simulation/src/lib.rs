@@ -4,6 +4,7 @@ pub mod judge;
 #[cfg(any(test, feature = "samples"))]
 pub mod samples;
 pub mod scene;
+pub mod score;
 pub mod session;
 pub mod stage;
 pub mod zones;

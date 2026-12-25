@@ -6,6 +6,7 @@ pub mod report;
 pub mod run;
 pub mod scenario;
 pub mod scene;
+pub mod score;
 pub mod take;
 pub mod trainer;
 
