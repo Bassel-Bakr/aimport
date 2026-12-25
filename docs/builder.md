@@ -82,14 +82,14 @@ moves in it twice: with the value of now, and with a higher or lower one. Both a
 is, so the animation shows what the setting does in this scenario.
 
 - **Which settings.** Those whose prop (docs/app.md) says that they become one of these parts of the neutral scenario: `bot.patterns`,
-  `bot.pattern_time`, `bot.patterns_in_order`, `bot.approach`, `bot.dash`, `bot.boost`, `character.movement` or `time_scale`. These are 303
+  `bot.pattern_time`, `bot.patterns_in_order`, `bot.approach`, `bot.dash`, `bot.boost`, `character.movement` or `time_scale`. These are about 300
   settings of both games: strafes and their pauses, distance, jumps, crouching, reactions, walls, flying, dashes, launches,
   speed, acceleration, friction and gravity. In a group of the player or of a weapon they have none, because no bot has them there.
 - **The other value.** Twice the number, or half of it if that changes nothing. "Shortest …" and "Smallest …" try half of it first, so that they stay below
   their partner. A 0 becomes 1, or 500 for lengths and speeds. A switch is turned around, and a choice takes the next one.
 - **What it shows.** The bot as the player sees it, turned flat: left and right, up and down, larger when it is closer, with a trail of 1.5 s.
   Both pictures have the same scale. They show the bot whose way changes most, for 8 s without any hits.
-- **No animation** if the bot moves the same with all values, for example because another setting turns this one off. The text stays then. The same goes for
+- **No animation** if the bot is never more than 10 cm away from where it was with any of these values, for example because another setting turns this one off. The text stays then. The same goes for
   settings that only matter after a hit, because nobody shoots here.
 - Somebody who asked their system for less motion sees both trails without movement.
 
