@@ -102,6 +102,16 @@ fn sections_are_described() {
     assert_eq!((health.label, health.unit), (Some("Health"), "HP"));
 }
 
+/// A number without a point in the file is a whole one.
+#[test]
+fn whole_numbers_are_known() {
+    let kinds = |value: &str| {
+        let (sheet, _) = change(&[setting("top", "Timelimit", value)]).expect("it is a number");
+        sheet.groups[0].fields[0].kind
+    };
+    assert_eq!([kinds("60.0"), kinds("60")], ["number", "whole"]);
+}
+
 /// Items are where a player sees them, so the scale of the map counts.
 #[test]
 fn items_have_the_scale_of_the_map() {

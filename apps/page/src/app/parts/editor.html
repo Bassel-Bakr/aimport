@@ -225,6 +225,7 @@
         class="input px-2"
         type="number"
         step="any"
+        [appWheel]="{ step: row.step, isSigned: row.key !== 'size' }"
         [attr.aria-label]="row.name + ', ' + row.axes[$index]"
         [attr.data-tip]="row.axes[$index]"
         [value]="value"

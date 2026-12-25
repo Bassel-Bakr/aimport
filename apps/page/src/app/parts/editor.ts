@@ -12,6 +12,7 @@ import { Panes } from '../state/panes';
 import { Session } from '../state/session';
 import { Details } from './details';
 import { GroupFold } from './group-fold';
+import { Wheel } from './wheel';
 
 const ORDER: GroupKind[] = ['scenario', 'player', 'weapon', 'bot', 'movement', 'other'];
 const ICONS: Record<Item['kind'], string> = {
@@ -22,15 +23,15 @@ const ICONS: Record<Item['kind'], string> = {
 };
 const SIDES = ['ahead', 'right', 'up'];
 const NUMBERS = [
-  { key: 'middle', name: 'Middle', unit: 'cm', axes: SIDES },
-  { key: 'size', name: 'Size', unit: 'cm', axes: SIDES },
-  { key: 'turn', name: 'Turn', unit: '°', axes: ['roll', 'pitch', 'yaw'] },
+  { key: 'middle', name: 'Middle', unit: 'cm', step: 10, axes: SIDES },
+  { key: 'size', name: 'Size', unit: 'cm', step: 10, axes: SIDES },
+  { key: 'turn', name: 'Turn', unit: '°', step: 5, axes: ['roll', 'pitch', 'yaw'] },
 ] as const;
 
 /** Changes a copy: its name, its map and its settings. */
 @Component({
   selector: 'app-editor',
-  imports: [DecimalPipe, Details, GroupFold],
+  imports: [DecimalPipe, Details, GroupFold, Wheel],
   templateUrl: './editor.html',
 })
 export class Editor {

@@ -23,7 +23,8 @@
   #input
   class="input"
   step="any"
-  [type]="field().kind"
+  [type]="steps() ? 'number' : 'text'"
+  [appWheel]="steps()"
   [value]="field().value"
   (change)="changeText(input)"
 />

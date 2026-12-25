@@ -134,7 +134,7 @@ impl Cell<'_> {
 pub(crate) fn describe(value: &Value) -> Option<(&'static str, String)> {
     Some(match value {
         Value::Bool(value) => ("switch", value.to_string()),
-        Value::Int(value) => ("number", value.to_string()),
+        Value::Int(value) => ("whole", value.to_string()),
         Value::Float(value) => ("number", value.to_string()),
         Value::Str(value) => ("text", value.to_string()),
         _ => return None,
@@ -145,7 +145,7 @@ pub(crate) fn describe(value: &Value) -> Option<(&'static str, String)> {
 fn describe_tag(value: &TagValue) -> Option<(&'static str, String)> {
     Some(match value {
         TagValue::Bool(value) => ("switch", value.to_string()),
-        TagValue::Int(value) => ("number", value.to_string()),
+        TagValue::Int(value) => ("whole", value.to_string()),
         TagValue::Float(value) => ("number", value.to_string()),
         TagValue::Str(value) => ("text", value.to_string()),
         _ => return None,

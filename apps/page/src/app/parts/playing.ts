@@ -4,6 +4,7 @@ import { Component, computed, inject } from '@angular/core';
 
 import type { Count, Mouse } from '../core/run';
 import { Session } from '../state/session';
+import { Wheel } from './wheel';
 
 const ROWS: [string, (count: Count) => string][] = [
   ['Kills', ({ kills }) => String(kills)],
@@ -30,6 +31,7 @@ interface Setting {
 /** Changes the mouse, compares the last runs, and lists the keys. */
 @Component({
   selector: 'app-playing',
+  imports: [Wheel],
   templateUrl: './playing.html',
 })
 export class Playing {

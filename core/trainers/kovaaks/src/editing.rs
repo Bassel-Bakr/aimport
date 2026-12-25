@@ -425,6 +425,10 @@ fn fields(lines: &[Line], usual: &[Usual]) -> Vec<Field> {
             "switch" => value.to_ascii_lowercase(),
             _ => value.to_string(),
         };
+        let kind = match kind {
+            "number" if !value.contains('.') => "whole",
+            _ => kind,
+        };
         fields.retain(|field| Key(&field.key) != Key(key));
         fields.push(setting(key, value, kind, usual));
     }

@@ -214,8 +214,8 @@ export interface Field {
   key: string;
   /** Its value as text. */
   value: string;
-  /** What it takes. */
-  kind: 'number' | 'switch' | 'text';
+  /** What it takes. A whole number is one that the file has without a point. */
+  kind: 'number' | 'whole' | 'switch' | 'text';
   /** What it means, for the usual ones. */
   label: string | null;
   /** The unit of its value. */

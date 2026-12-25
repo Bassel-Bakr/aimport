@@ -6,11 +6,12 @@ import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { type Knob, gains, knobs, presets, scale, turn, verdict } from '../core/scoring';
 import { Builder } from '../state/builder';
 import { Session } from '../state/session';
+import { Wheel } from './wheel';
 
 /** Changes how a copy gives points, and shows whom that favours. */
 @Component({
   selector: 'app-scoring',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, Wheel],
   templateUrl: './scoring.html',
   host: { class: 'flex flex-col gap-6' },
 })

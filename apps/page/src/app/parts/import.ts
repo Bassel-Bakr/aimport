@@ -52,6 +52,7 @@ import { Panes } from '../state/panes';
 import { Notice } from '../state/notice';
 import { Session } from '../state/session';
 import { Hint } from './hint';
+import { Wheel } from './wheel';
 
 const FONTS = [
   { name: 'Sans', font: '"Geist Variable", sans-serif' },
@@ -104,7 +105,7 @@ const written = (line: Spot[]): string =>
 /** Asks for a picture or text and what it becomes, and shows what somebody gets. */
 @Component({
   selector: 'app-import',
-  imports: [DecimalPipe, Hint],
+  imports: [DecimalPipe, Hint, Wheel],
   templateUrl: './import.html',
 })
 export class Import {

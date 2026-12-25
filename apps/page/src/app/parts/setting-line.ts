@@ -3,14 +3,16 @@
 import { Component, computed, inject, input } from '@angular/core';
 
 import type { Field } from '../core/data';
+import type { Steps } from '../core/steps';
 import { Builder } from '../state/builder';
 import { Session } from '../state/session';
 import { Names } from './names';
+import { Wheel } from './wheel';
 
 /** Shows a setting and changes it. */
 @Component({
   selector: 'label[appSetting]',
-  imports: [Names],
+  imports: [Names, Wheel],
   templateUrl: './setting-line.html',
   host: {
     class: 'grid items-center gap-2 py-0.5 ps-1.5',
@@ -36,6 +38,12 @@ export class SettingLine {
     return !options.length || options.includes(value) ? options : [value, ...options];
   });
 
+  /** How its number changes in steps, if it has one. */
+  protected readonly steps = computed((): Steps | null => {
+    const { kind, unit } = this.field();
+    return ['number', 'whole'].includes(kind) ? { unit, isWhole: kind === 'whole' } : null;
+  });
+
   /** Gives it another value. */
   protected change(value: string): void {
     const { key, value: old } = this.field();
@@ -44,8 +52,7 @@ export class SettingLine {
 
   /** Gives it another number. Nothing at all brings the old one back. */
   protected changeText(box: HTMLInputElement): void {
-    const { kind, value } = this.field();
-    if (kind === 'number' && !box.value) box.value = value;
+    if (this.steps() && !box.value) box.value = this.field().value;
     else this.change(box.value);
   }
 }

@@ -6,6 +6,7 @@ import { Component, inject } from '@angular/core';
 import { TIME, around, moved } from '../core/stretch';
 import { Panes } from '../state/panes';
 import { type Mode, Session } from '../state/session';
+import { Wheel } from './wheel';
 
 /** A button with an icon for a camera. */
 interface Camera {
@@ -23,7 +24,7 @@ const KNOB = 8;
 /** Changes the time, the camera, the bots and the seed. */
 @Component({
   selector: 'app-controls',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, Wheel],
   templateUrl: './controls.html',
 })
 export class Controls {

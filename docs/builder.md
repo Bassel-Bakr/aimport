@@ -68,8 +68,9 @@ there, and all panels are on the side of the copy.
 under the mouse because the panel scrolls does not count, so scrolling changes nothing.
 
 - A step is about a hundredth to a tenth of the number, such as 0.1 for 2.2 and 100 for 6600, and stays the same until the mouse leaves. With Shift, it is
-  ten times as large, and with Alt a tenth. The arrow keys up and down take the same steps.
-- Whole numbers of KovaaKs, which have no point in the file, stay whole. In Aimbeast, numbers from 10 on do.
+  ten times as large, and with Alt a tenth. From 0, it is 100 for speeds, 10 for lengths, 0.1 for seconds and factors, and 1 otherwise.
+  The arrow keys up and down take the same steps.
+- A number that the file has without a point stays whole.
 - Places and sizes in the map take 10 cm, and turns 5°. Alt makes that 1.
 - A setting that is not negative does not become negative by the wheel. Typing it still works.
 - The copy is made again when the wheel has stopped, so all steps together are one change for "Undo".

@@ -20,6 +20,7 @@ import { Notice } from '../state/notice';
 import { Panes } from '../state/panes';
 import { type Movement, Server } from '../state/server';
 import { Session } from '../state/session';
+import { Wheel } from './wheel';
 
 const MOST = 1000;
 
@@ -51,7 +52,7 @@ const FILES: Record<string, { one: string; many: string; text: string }> = {
 /** Asks for the bot, the kind of movement and the game, and shows what somebody gets. */
 @Component({
   selector: 'app-export',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, Wheel],
   templateUrl: './export.html',
 })
 export class Export {

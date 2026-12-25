@@ -166,7 +166,7 @@ pub struct Field {
     pub key: String,
     /// Its value as text.
     pub value: String,
-    /// What it takes: `number`, `switch` or `text`.
+    /// What it takes: `number`, `whole` for a number without a point, `switch` or `text`.
     pub kind: &'static str,
     /// Its plain name, if it is one of the usual settings.
     pub label: Option<&'static str>,

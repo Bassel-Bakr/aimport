@@ -17,6 +17,7 @@
       #box
       class="input w-20"
       type="number"
+      appWheel
       step="any"
       [value]="knob.value"
       (change)="type(knob, box)"
@@ -30,6 +31,7 @@
         #lost
         class="input w-20"
         type="number"
+        appWheel
         min="0"
         step="any"
         [value]="cost()"

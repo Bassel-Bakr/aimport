@@ -161,6 +161,7 @@
             #wide
             class="input w-20"
             type="number"
+            appWheel
             [disabled]="isStretched()"
             min="1"
             step="any"
@@ -208,6 +209,7 @@
             id="import-colours"
             class="input w-14 shrink-0"
             type="number"
+            appWheel
             min="1"
             [max]="room()"
             step="1"
@@ -225,6 +227,7 @@
             #apart
             class="input w-20"
             type="number"
+            appWheel
             min="10"
             step="any"
             [value]="gap()"
@@ -275,6 +278,7 @@
             #fast
             class="input w-20"
             type="number"
+            appWheel
             min="1"
             step="any"
             [value]="speed()"
@@ -349,6 +353,7 @@
             #deep
             class="input w-20"
             type="number"
+            appWheel
             min="0.1"
             step="any"
             [value]="thickness()"
