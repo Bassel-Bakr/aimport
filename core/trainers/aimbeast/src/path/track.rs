@@ -243,24 +243,15 @@ impl Track {
         let mut before = place;
         while clock < time {
             let near = self.near(last);
-            let crossed = Vec::from_iter(
-                near.iter()
-                    .map(|&index| self.touches_on(index, before, place)),
-            );
-            let now = Vec::from_iter(near.iter().map(|&index| self.touches(index, place)));
             let fresh = near
-                .iter()
-                .zip(&crossed)
-                .filter(|(index, is_on)| **is_on && !touched[**index]);
-            let fresh = Vec::from_iter(fresh.map(|(index, _)| *index));
-            touched.iter_mut().for_each(|it| *it = false);
-            for (index, is_on) in near.iter().zip(now) {
-                touched[*index] = is_on;
+                .clone()
+                .filter(|&index| !touched[index] && self.touches_on(index, before, place));
+            let newest = fresh.max_by_key(|index| (index + count - last) % count);
+            touched.fill(false);
+            for index in near {
+                touched[index] = self.touches(index, place);
             }
-            if let Some(&newest) = fresh
-                .iter()
-                .max_by_key(|&&index| (index + count - last) % count)
-            {
+            if let Some(newest) = newest {
                 if (newest + count - last) % count != 1 {
                     return f64::INFINITY;
                 }
@@ -282,11 +273,11 @@ impl Track {
     }
 
     /// Returns the pads near the last one that the bot touched, or all of them if there are not more.
-    fn near(&self, last: usize) -> Vec<usize> {
+    fn near(&self, last: usize) -> impl Iterator<Item = usize> + Clone + use<> {
         let count = self.pads.len();
         let most = count.min(2 * NEAR + 1);
         let first = last + count - most / 2;
-        (0..most).map(|shift| (first + shift) % count).collect()
+        (0..most).map(move |shift| (first + shift) % count)
     }
 
     /// Tells whether the body touches a pad when its middle is at a place.
