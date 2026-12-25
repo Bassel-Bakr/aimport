@@ -304,6 +304,50 @@ pub fn mesh(name: &str) -> Option<&'static [Body]> {
     MESHES.get(name).map(Vec::as_slice)
 }
 
+/// Lowest and highest corners of the boxes that are most like the meshes of the props, in centimetres.
+/// These numbers were measured in the files of the game (docs/porting-followup.md, C-060). A line with
+/// `stops` behind the name of a prop is what stops something, if that is less than what is seen.
+const MEASURED: &str = include_str!("../../trainers/kovaaks/src/map/props.txt");
+
+/// The measured props and those with round sides, with a scale of 1.
+static PROPS: LazyLock<BTreeMap<&str, Shape>> = LazyLock::new(|| {
+    let boxes = MEASURED.lines().filter_map(|line| line.split_once(": "));
+    let boxes = boxes.map(|(name, boxes)| (name, boxes.split(", ").flat_map(measured).collect()));
+    let cone = bodies(&round(&cone(), 115.0, [0.0, 341.0]));
+    let round = [
+        ("Barrel", bodies(&round(&pillar(), 62.2, [0.0, 150.0]))),
+        ("FrostingTreeA", cone.clone()),
+        ("FrostingTreeB", cone),
+    ];
+    boxes.chain(round).collect()
+});
+
+/// Reads the lowest and the highest corner of a measured box.
+fn measured(text: &str) -> Shape {
+    let numbers = text.split(' ').map(|number| number.parse());
+    let numbers: Vec<f64> = numbers.collect::<Result<_, _>>().expect("it is measured");
+    let [x, y, z, right, back, top] = numbers[..] else {
+        panic!("a box has two corners");
+    };
+    let low = [x, y, z];
+    let size = sub([right, back, top], low);
+    let unit = bodies(&cube(UNIT)).into_iter();
+    unit.map(|body| body.placed(size, &Turn::NONE, low))
+        .collect()
+}
+
+/// Returns the bodies of a prop of KovaaKs that are seen, and those that stop something if they are
+/// others.
+pub fn prop(name: &str) -> Option<(&'static [Body], Option<&'static [Body]>)> {
+    let find = |name: &str| PROPS.get(name).map(Vec::as_slice);
+    Some((find(name)?, find(&format!("{name} stops"))))
+}
+
+/// Returns the bodies of water with a scale of 1.
+pub fn water() -> Shape {
+    bodies(&cube([[-100.0; 3], [100.0; 3]]))
+}
+
 /// Share of the width that is empty in the round wall of Aimbeast.
 const HOLE: f64 = 0.75;
 

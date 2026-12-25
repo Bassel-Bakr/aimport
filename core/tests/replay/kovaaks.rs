@@ -4,8 +4,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::shapes::mesh;
-use super::space::{Body, Turn, Vector, add, length, sub, times};
+use super::rules::SAME_PLACE;
+use super::shapes::{mesh, prop, water};
+use super::space::{Body, Turn, Vector, add, dot, length, sub, times};
 use super::world::{Person, Place, Projectile, Solid, Target, Weapon, World};
 use super::{dashes, keys};
 use kovaaks::file::format::decode_text;
@@ -36,8 +37,17 @@ struct Spawn {
     teams: u64,
     /// Names of the characters that use it in lower case. Without a list, all do.
     characters: Option<Vec<String>>,
-    /// Whether it is a leg of a path, along which the middle of a body moves.
-    is_leg: bool,
+    /// The path of the bots that appear here.
+    path: Path,
+}
+
+/// The waypoints that a bot follows.
+#[derive(Default)]
+struct Path {
+    /// Where they are, before the scale of the map.
+    waypoints: Vec<Vector>,
+    /// Whether the first one comes after the last one.
+    loops: bool,
 }
 
 /// What a map contains.
@@ -55,6 +65,15 @@ struct Layout {
 
 /// Length in centimetres of a mesh, and of a volume in which characters appear.
 const LENGTHS: [f64; 2] = [100.0, 200.0];
+
+/// Part of a way that leads up from which a bot that flies climbs, at 30 degrees.
+const STEEP: f64 = 0.5;
+
+/// Frames in a second with which conversions play a path.
+const FRAMES: f64 = 240.0;
+
+/// Factor of the reach of a bot that climbs.
+const CLIMB_REACH: f64 = 3.0;
 
 /// Reads a number, or 0.
 pub(super) fn number(settings: &Settings, key: &str) -> f64 {
@@ -167,14 +186,18 @@ impl Layout {
         layout
     }
 
-    /// Adds the parts of a brush.
-    fn add(&mut self, [name, mesh]: [&str; 2], bodies: impl Iterator<Item = Body>) {
-        let [is_seen, stops_bodies, stops_shots] = surface(name).unwrap_or_default();
+    /// Adds the parts of a block with a name, which is seen, stops bodies and stops shots or not.
+    fn add(
+        &mut self,
+        name: &str,
+        [is_seen, stops_bodies, stops_shots]: [bool; 3],
+        bodies: impl Iterator<Item = Body>,
+    ) {
         let block = self.solids.last().map_or(0, |last| last.block + 1);
         self.solids.extend(bodies.map(|body| Solid {
             body,
             block,
-            name: format!("{name} {mesh}"),
+            name: name.to_owned(),
             is_seen,
             stops_bodies,
             stops_shots,
@@ -194,26 +217,62 @@ impl Layout {
             let name = object["name"].as_str().unwrap_or_default();
             match object["type"].as_str().unwrap_or_default() {
                 "brush" => self.add_brush(object, name, scale),
+                "gameObject" if name == "Water" => {
+                    self.add_look(object, name, &water(), [true, false, false], scale);
+                }
                 "gameObject" => self.add_spawn(object, name, &waypoints),
-                _ => self
-                    .unknown
-                    .push("look of objects such as trees, which may be solid".to_owned()),
+                _ => self.add_prop(object, name, scale),
             }
+        }
+    }
+
+    /// Adds a prop, which only stops something with a switch.
+    fn add_prop(&mut self, object: &Value, name: &str, scale: f64) {
+        let Some((seen, stopping)) = prop(name) else {
+            self.unknown
+                .push("look of objects such as trees, which may be solid".to_owned());
+            return;
+        };
+        let key = "EnableCollision";
+        let is_on = |value: &Value| value.as_bool() == Some(true);
+        let is_solid = is_on(&object[key]) || is_on(property(object, key));
+        let stops_itself = is_solid && stopping.is_none();
+        let surface = [true, stops_itself, stops_itself];
+        self.add_look(object, name, seen, surface, scale);
+        if let Some(bodies) = stopping.filter(|_| is_solid) {
+            self.add_look(object, name, bodies, [false, true, true], scale);
+        }
+    }
+
+    /// Adds an object that is measured in centimetres.
+    fn add_look(
+        &mut self,
+        object: &Value,
+        name: &str,
+        bodies: &[Body],
+        surface: [bool; 3],
+        scale: f64,
+    ) {
+        if let Some([place, angles, size]) = placement(object) {
+            let turn = Turn::rotator(angles);
+            let [size, place] = [size, place].map(|it| times(it, scale));
+            let bodies = bodies.iter().map(|body| body.placed(size, &turn, place));
+            self.add(name, surface, bodies);
         }
     }
 
     /// Adds a brush of such a map.
     fn add_brush(&mut self, object: &Value, name: &str, scale: f64) {
         let shape = object["mesh"].as_str().unwrap_or_default();
-        if surface(name).is_none() {
+        let Some(surface) = surface(name) else {
             self.unknown_shapes.push(format!("brush {name}"));
             return;
-        }
+        };
         let Some([place, angles, size]) = placement(object) else {
             self.unknown_shapes.push("brush without a place".to_owned());
             return;
         };
-        let own = cut_cube(&object["procedural"]);
+        let own = own_mesh(&object["procedural"], scale / LENGTHS[0]);
         let Some(bodies) = own.as_deref().or_else(|| mesh(shape)) else {
             self.unknown_shapes.push(format!("mesh {shape}"));
             return;
@@ -222,11 +281,10 @@ impl Layout {
         let turn = Turn::rotator(angles);
         let bodies = bodies.iter();
         let bodies = bodies.map(|body| body.placed(size, &turn, times(place, scale)));
-        self.add([name, shape], bodies);
+        self.add(&format!("{name} {shape}"), surface, bodies);
     }
 
-    /// Adds a place where characters appear. A bot that follows the path of a spawn point is on each
-    /// leg of it right after it appears, so each leg is a place too.
+    /// Adds a place where characters appear.
     fn add_spawn(&mut self, object: &Value, name: &str, waypoints: &BTreeMap<String, Vector>) {
         let length = match name {
             "SpawnPoint" => 0.0,
@@ -242,23 +300,13 @@ impl Layout {
             names.map(str::to_ascii_lowercase).collect()
         });
         let teams = property(object, "TeamMask").as_u64().unwrap_or_default();
-        for (middle, turn, half) in legs(object, middle, waypoints) {
-            self.spawns.push(Spawn {
-                middle,
-                turn,
-                half,
-                teams,
-                characters: names.clone(),
-                is_leg: true,
-            });
-        }
         self.spawns.push(Spawn {
             middle,
             turn: Turn::rotator(angles),
             half: times(size, length / 2.0),
             teams,
             characters: names,
-            is_leg: false,
+            path: Path::read(object, waypoints).unwrap_or_default(),
         });
     }
 
@@ -291,10 +339,10 @@ impl Layout {
             let corners = corners.iter().filter_map(|words| forward(words));
             let corners: Vec<_> = corners.map(|corner| times(corner, scale)).collect();
             if corners.len() > 3 {
-                self.add(
-                    [brush_name(faces), "Reflex"],
-                    Body::around(&corners).into_iter(),
-                );
+                let name = brush_name(faces);
+                let surface = surface(name).unwrap_or_default();
+                let body = Body::around(&corners).into_iter();
+                self.add(&format!("{name} Reflex"), surface, body);
             }
         } else if block.iter().any(|words| *words == ["type", "PlayerSpawn"]) {
             self.spawns.push(reflex_spawn(block));
@@ -344,7 +392,7 @@ fn reflex_spawn(block: &[Vec<&str>]) -> Spawn {
         half: [0.0; 3],
         teams: 3 & !u64::from(is_off("teamA")) & !(u64::from(is_off("teamB")) << 1),
         characters: None,
-        is_leg: false,
+        path: Path::default(),
     }
 }
 
@@ -372,41 +420,58 @@ fn waypoints<'a>(objects: impl Iterator<Item = &'a Value>) -> BTreeMap<String, V
     found
 }
 
-/// Returns the legs of the path of a spawn point at a place: the middle of each, the turn whose first
-/// axis leads along it, and half its length along that axis.
-fn legs(
-    object: &Value,
-    start: Vector,
-    waypoints: &BTreeMap<String, Vector>,
-) -> Vec<(Vector, Turn, Vector)> {
-    let names = property(object, "Path").as_str().unwrap_or_default();
-    let names = names
-        .split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty());
-    let Some(points) = names
-        .map(|name| waypoints.get(name).copied())
-        .collect::<Option<Vec<_>>>()
-    else {
-        return Vec::new();
-    };
-    let mut corners = vec![start];
-    corners.extend(&points);
-    if property(object, "LoopingPath").as_bool() == Some(true) {
-        corners.extend(points.first());
+impl Path {
+    /// Reads the path of a spawn point, unless one of its waypoints is not there.
+    fn read(object: &Value, waypoints: &BTreeMap<String, Vector>) -> Option<Self> {
+        let names = property(object, "Path").as_str()?.split(',').map(str::trim);
+        let names = names.filter(|name| !name.is_empty());
+        let found = names.map(|name| waypoints.get(name).copied());
+        Some(Self {
+            waypoints: found.collect::<Option<_>>()?,
+            loops: property(object, "LoopingPath").as_bool() == Some(true),
+        })
     }
-    let legs = corners.windows(2).map(|pair| {
-        let way = sub(pair[1], pair[0]);
-        let level = way[0].hypot(way[1]);
-        let angles = [
-            0.0,
-            way[2].atan2(level).to_degrees(),
-            way[1].atan2(way[0]).to_degrees(),
-        ];
-        let middle = add(pair[0], times(way, 0.5));
-        (middle, Turn::rotator(angles), [length(way) / 2.0, 0.0, 0.0])
-    });
-    legs.collect()
+
+    /// Returns the ways of a bot from its first place on, in a map with a scale. It heads for each waypoint, and
+    /// turns to the next one as soon as it is within its reach, while it still slides on. The second round no longer
+    /// starts at the spawn point, so it cuts the first corner, too.
+    fn ways(&self, start: Vector, build: &Build, scale: f64) -> Vec<Place> {
+        let rounds = if self.loops { 2 } else { 1 };
+        let round = self.waypoints.iter().map(|it| times(*it, scale));
+        let all = std::iter::repeat_n(round, rounds).flatten();
+        let ways = all.scan(
+            (start, [0.0; 3], start),
+            |(place, before, last), waypoint| {
+                let from = *place;
+                let slide = build.slide(*before, sub(waypoint, from));
+                let far = slide.max(length(sub(*last, from)));
+                let starts = between(from, add(from, times(*before, far)));
+                let past = add(from, times(*before, slide));
+                *place = build.turning_point(past, waypoint);
+                *before = build.heading(*before, sub(*place, past));
+                *last = waypoint;
+                Some(starts.map(move |from| Place::between([from, waypoint])))
+            },
+        );
+        ways.flatten().collect()
+    }
+}
+
+/// Returns the direction of a way, or nothing for none.
+fn unit(way: Vector) -> Vector {
+    times(way, 1.0 / length(way).max(f64::MIN_POSITIVE))
+}
+
+/// Returns the angle in radians between a direction and a way, or a right angle if there is none.
+fn angle(direction: Vector, way: Vector) -> f64 {
+    dot(direction, unit(way)).clamp(-1.0, 1.0).acos()
+}
+
+/// Returns points from one to another one, so close together that no way starts far from one of them.
+fn between(from: Vector, to: Vector) -> impl Iterator<Item = Vector> {
+    let way = sub(to, from);
+    let count = (length(way) / SAME_PLACE).ceil().max(1.0);
+    (0..=count as usize).map(move |index| add(from, times(way, index as f64 / count)))
 }
 
 /// Returns the value of a property.
@@ -417,22 +482,94 @@ fn property<'a>(object: &'a Value, name: &str) -> &'a Value {
         .map_or(&Value::Null, |property| &property["value"])
 }
 
-/// Reads a cube of which corners are cut off. Its longest side is 1.
-fn cut_cube(sections: &Value) -> Option<Vec<Body>> {
-    let sections = sections.as_array().into_iter().flatten();
-    let vertices =
-        sections.flat_map(|section| section["vertices"].as_array().into_iter().flatten());
-    let mut corners: Vec<Vector> = vertices
-        .filter_map(|vertex| triple(&vertex["location"]))
-        .collect();
-    corners.sort_by(|one, other| one.partial_cmp(other).expect("the corners are numbers"));
-    corners.dedup();
-    let longest = corners.iter().flatten().copied().fold(0.0, f64::max);
-    let corners: Vec<_> = corners
-        .iter()
-        .map(|corner| times(*corner, 1.0 / longest))
-        .collect();
-    (longest > 0.0).then(|| Body::around(&corners).into_iter().collect())
+/// Reads the own mesh of a brush as a convex body around each of its parts, with the factor that makes a side
+/// of a cube 1 (docs/porting-followup.md, C-053). Parts have no corner in common. A flat one becomes a thin body
+/// for each of its triangles.
+fn own_mesh(sections: &Value, factor: f64) -> Option<Vec<Body>> {
+    let mut corners = Corners::default();
+    for section in sections.as_array()? {
+        corners.add(section)?;
+    }
+    let small = |place: &Vector| times(*place, factor);
+    let parts = corners.parts().into_iter();
+    let bodies = parts.flat_map(|(places, triangles)| {
+        let whole = Body::around(&places.iter().map(small).collect::<Vec<_>>());
+        let flat = whole.is_none().then_some(triangles).into_iter().flatten();
+        let thin = flat.filter_map(|triangle| Body::thin(triangle.each_ref().map(small)));
+        whole.into_iter().chain(thin.collect::<Vec<_>>())
+    });
+    let bodies: Vec<_> = bodies.collect();
+    (!bodies.is_empty()).then_some(bodies)
+}
+
+/// The corners and the triangles of a part of a mesh.
+type Part = (Vec<Vector>, Vec<[Vector; 3]>);
+
+/// The corners of a mesh, of which each is there once.
+#[derive(Default)]
+struct Corners {
+    /// The places of the corners, by their rounded place.
+    known: BTreeMap<[i64; 3], usize>,
+    /// The places of the corners.
+    places: Vec<Vector>,
+    /// Another corner of the same part for each one, or itself.
+    links: Vec<usize>,
+    /// The corners of each triangle.
+    triangles: Vec<[usize; 3]>,
+}
+
+impl Corners {
+    /// Adds the triangles of a section.
+    fn add(&mut self, section: &Value) -> Option<()> {
+        let vertices = section["vertices"].as_array()?.iter();
+        let vertices = vertices.map(|vertex| Some(self.corner(triple(&vertex["location"])?)));
+        let vertices: Vec<_> = vertices.collect::<Option<_>>()?;
+        let order = section["indices"].as_array()?.iter();
+        let order = order.map(|index| Some(vertices[usize::try_from(index.as_u64()?).ok()?]));
+        let order: Vec<_> = order.collect::<Option<_>>()?;
+        for triangle in order.as_chunks::<3>().0 {
+            for pair in triangle.array_windows::<2>() {
+                let [one, other] = pair.map(|corner| self.end(corner));
+                self.links[one] = other;
+            }
+            self.triangles.push(*triangle);
+        }
+        Some(())
+    }
+
+    /// Returns the number of the corner at a place.
+    fn corner(&mut self, place: Vector) -> usize {
+        let key = place.map(|part| (part * 1000.0).round() as i64);
+        *self.known.entry(key).or_insert_with(|| {
+            self.places.push(place);
+            self.links.push(self.links.len());
+            self.links.len() - 1
+        })
+    }
+
+    /// Returns the corner that stands for the part of another one, and shortens the way to it.
+    fn end(&mut self, mut corner: usize) -> usize {
+        while self.links[corner] != corner {
+            self.links[corner] = self.links[self.links[corner]];
+            corner = self.links[corner];
+        }
+        corner
+    }
+
+    /// Returns all parts.
+    fn parts(&mut self) -> Vec<Part> {
+        let mut parts = BTreeMap::<_, Part>::new();
+        for corner in 0..self.places.len() {
+            let part = parts.entry(self.end(corner)).or_default();
+            part.0.push(self.places[corner]);
+        }
+        for index in 0..self.triangles.len() {
+            let triangle = self.triangles[index];
+            let part = parts.entry(self.end(triangle[0])).or_default();
+            part.1.push(triangle.map(|corner| self.places[corner]));
+        }
+        parts.into_values().collect()
+    }
 }
 
 /// Returns the radius of a body.
@@ -450,6 +587,16 @@ struct Build {
     step: Vector,
     /// Half the size of that box.
     spread: Vector,
+    /// Distance from a waypoint at which it is reached.
+    reach: f64,
+    /// How far the point that has to get there is below the middle.
+    below: f64,
+    /// Whether the body moves up and down to a waypoint.
+    flies: bool,
+    /// Distance that it slides on while it turns by one radian at its highest speed.
+    slide: f64,
+    /// Its way in a frame at that speed.
+    frame: f64,
 }
 
 impl Build {
@@ -484,7 +631,70 @@ impl Build {
             camera: if has_head { half - head } else { 0.0 },
             step: add(times(add(low, high), 0.5), [0.0, 0.0, height]),
             spread: [0, 1, 2].map(|axis| (high[axis] - low[axis]).abs() / 2.0),
+            reach: 2.0 * radius,
+            below: top + added,
+            flies: floats(character),
+            slide: slide(character),
+            frame: number(character, "MaxSpeed") / FRAMES,
         }
+    }
+
+    /// Returns how far it slides on in a direction while it turns to another one. Its key adds the acceleration `a`
+    /// to its speed `s`, which stays the highest one, so the angle to the new direction falls by `a / s * sin(angle)`
+    /// each second, and `s * sin(angle)` of the speed leads aside: together `s² / a` for each radian. The angle grows
+    /// while it slides past, up to half a turn. It also notices a waypoint up to a frame late.
+    fn slide(&self, before: Vector, way: Vector) -> f64 {
+        let turn = |far: f64| angle(before, sub(way, times(before, far)));
+        let far = |turn: f64| self.frame + self.slide * turn;
+        far(turn(far(turn(0.0))))
+    }
+
+    /// Returns where it moves at the end of a way that began in another direction. The tangent of half the angle
+    /// between them falls by the factor `e` for each `s² / a` of the way.
+    fn heading(&self, before: Vector, way: Vector) -> Vector {
+        let along = unit(way);
+        let aside = unit(sub(before, times(along, dot(before, along))));
+        let left = (-length(way) / self.slide.max(f64::MIN_POSITIVE)).exp();
+        let half = (angle(before, way) / 2.0).tan() * left;
+        let (up, over) = (2.0 * half.atan()).sin_cos();
+        add(times(along, over), times(aside, up))
+    }
+
+    /// Returns where a bot on its way from a place to a waypoint turns to the next one (`FUN_1411cabb0`,
+    /// docs/porting-followup.md, C-051). One that walks stays at its height, and half of the reach on the
+    /// level is enough for it. One that flies up steeply reaches farther. One that never gets within its reach
+    /// circles the waypoint.
+    fn turning_point(&self, from: Vector, waypoint: Vector) -> Vector {
+        let [x, y, up] = sub(waypoint, from);
+        let way = [x, y, if self.flies { up } else { 0.0 }];
+        let far = length(way);
+        let along = times(way, 1.0 / far.max(1.0));
+        let climbs = self.flies && along[2] > STEEP;
+        let reach = self.reach * if climbs { CLIMB_REACH } else { 1.0 };
+        let gap = sub(from, add(waypoint, [0.0, 0.0, self.below]));
+        let nearest = -dot(gap, along);
+        let left = reach.powi(2) + nearest.powi(2) - dot(gap, gap);
+        let reached = if left > 0.0 {
+            nearest - left.sqrt()
+        } else {
+            far
+        };
+        let level = if self.flies {
+            far
+        } else {
+            far - self.reach / 2.0
+        };
+        add(from, times(along, reached.min(level).clamp(0.0, far)))
+    }
+}
+
+/// Returns how far a character slides on while it turns by one radian, or 0 if it cannot turn.
+fn slide(character: &Settings) -> f64 {
+    let [speed, acceleration] = ["MaxSpeed", "Acceleration"].map(|key| number(character, key));
+    if acceleration > 0.0 {
+        speed.powi(2) / acceleration
+    } else {
+        0.0
     }
 }
 
@@ -548,7 +758,6 @@ impl Judge<'_> {
         let starts = self
             .places(self.team, name)
             .into_iter()
-            .filter(|spawn| !spawn.is_leg)
             .map(|spawn| Person {
                 middle: add(times(spawn.middle, self.scale), build.step),
                 yaw: spawn.turn.yaw(),
@@ -600,15 +809,15 @@ impl Judge<'_> {
         };
         let per_damage = number(top, "ScorePerDamage");
         let points = |value: f64| if counts { value } else { 0.0 };
-        let places = self.places(team, body).into_iter().map(|spawn| Place {
-            middle: if spawn.is_leg {
-                times(spawn.middle, self.scale)
-            } else {
-                add(times(spawn.middle, self.scale), build.step)
-            },
-            turn: spawn.turn,
-            half: times(spawn.half, self.scale),
-            spread: build.spread,
+        let places = self.places(team, body).into_iter().flat_map(|spawn| {
+            let place = Place {
+                middle: add(times(spawn.middle, self.scale), build.step),
+                turn: spawn.turn,
+                half: times(spawn.half, self.scale),
+                spread: build.spread,
+            };
+            let ways = spawn.path.ways(place.middle, &build, self.scale);
+            std::iter::once(place).chain(ways)
         });
         let factor = number(character, "DamageKnockbackFactor");
         let push = if floats(character) {

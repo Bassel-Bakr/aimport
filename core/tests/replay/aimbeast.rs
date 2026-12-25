@@ -30,6 +30,9 @@ const PUSH: f64 = 100.0;
 /// behind a hit is also added without one).
 const BLINK_END: f64 = 2.0;
 
+/// Life time in seconds below which a bot seems to move from one spawn point to the next.
+const LONGEST_HOP: f64 = 0.1;
+
 /// Where something is, how it is turned, and its scale.
 struct Transform {
     /// Its place.
@@ -352,16 +355,29 @@ fn add_targets(
         let is_for_it = |point: usize| point_groups.get(point) == groups.get(index);
         let places = points.iter().enumerate();
         let places = places.filter(|(point, _)| is_for_it(*point));
-        let places = places.map(|(_, at)| Place {
-            middle: at.place,
-            turn: at.turn,
-            half: [0.0; 3],
-            spread: [0.0; 3],
-        });
-        let mut target = target(scenario, name, &bot, shot, places.collect());
+        let mut places: Vec<_> = places.map(|(_, at)| Place::point(at.place)).collect();
+        if hops(scenario, &bot) {
+            places.extend(ways(&places));
+        }
+        let mut target = target(scenario, name, &bot, shot, places);
         target.climber = tries::read(&bot, |name| Records::find(name, &MOVEMENT, files));
         world.add_target(target);
     }
+}
+
+/// Tells whether a bot is the only one and dies so soon that it seems to move from one spawn point to the
+/// next (docs/porting-followup.md, C-051).
+fn hops(scenario: &Records, bot: &Records) -> bool {
+    let is_short = bot.flag("LifeTime?") && bot.number("LifeTime", LONGEST_HOP) < LONGEST_HOP;
+    scenario.flag("SpawnInOrderID?") && count(scenario) == 1.0 && is_short
+}
+
+/// Returns the ways from each place to the next one, and from the last one to the first.
+fn ways(places: &[Place]) -> Vec<Place> {
+    let next = places.iter().cycle().skip(1);
+    let pairs = places.iter().zip(next);
+    let ways = pairs.map(|(from, to)| Place::between([from.middle, to.middle]));
+    ways.collect()
 }
 
 /// Returns how many bots there are at once. With a threshold, a new one only comes while few are left,

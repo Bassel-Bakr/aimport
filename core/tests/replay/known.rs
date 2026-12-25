@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{CLIMB, EYES, FLIGHT, Finding, LINES, PLACES, STARTS, VIEW};
+use super::rules::{CLIMB, EYES, FLIGHT, Finding, PLACES, STARTS, VIEW};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -26,8 +26,7 @@ pub struct Known {
     pub scenarios: &'static [&'static str],
 }
 
-/// What is accepted from KovaaKs to Aimbeast. Today, the shares of what is unchecked are 0.030,
-/// 0.066, 0.088, 0.003, 0.011 and 0.005. Launch pads grew with the tracks of paths (C-052).
+/// What is accepted from KovaaKs to Aimbeast.
 pub static TO_AIMBEAST: Limits = Limits {
     known: &[
         Known {
@@ -41,22 +40,6 @@ pub static TO_AIMBEAST: Limits = Limits {
             scenarios: &["Leisphere Angelic"],
         },
         Known {
-            cause: "how a bot that cannot fly follows a path that leads up and down is not read yet",
-            findings: &[PLACES],
-            scenarios: &["TSK - Box Tracking 3D"],
-        },
-        Known {
-            cause: "the replay takes a path along straight legs between its waypoints, but a bot cuts the \
-                    corners within its reach (C-051)",
-            findings: &[PLACES],
-            scenarios: &[
-                "TSK - Box Tracking",
-                "TSK - Box Tracking Close",
-                "TSK - Box Tracking Small",
-                "TSK WHAT THE Tracking",
-            ],
-        },
-        Known {
             cause: "a player in a tunnel starts beside the walls and not in them, because the body is wider (C-041)",
             findings: &[STARTS],
             scenarios: &[
@@ -66,72 +49,40 @@ pub static TO_AIMBEAST: Limits = Limits {
             ],
         },
         Known {
+            cause: "the replay does not know where exactly a bot is that has not finished a turn when the next one \
+                    begins (C-051)",
+            findings: &[PLACES],
+            scenarios: &["TSK WHAT THE Tracking"],
+        },
+        Known {
+            cause: "props that only look good are left out close to the player, because they would stop shots in \
+                    Aimbeast (C-060)",
+            findings: &[VIEW],
+            scenarios: &["Iron - Tracking Warzone", "Night Lantern - @wa11p1per"],
+        },
+        Known {
             cause: "a player who only glides starts in the ring, where launch pads keep the speed, and not \
                     at the top of the slope (C-070)",
             findings: &[STARTS, EYES],
             scenarios: &["Revolving Tracking", "Revolving Tracking Slow"],
         },
-        Known {
-            cause: "the replay does not know the large meshes that stop nothing, which are built from a \
-                    box around each of their parts (C-060)",
-            findings: &[VIEW],
-            scenarios: &[
-                "Flow Fix Check",
-                "Flow Fix Early Braking",
-                "Flow Fix Early Click",
-                "Flow Fix Hesitation",
-                "Flow Fix Lingering",
-                "Flow Fix Micro Adjust",
-                "Flow Fix Overflick",
-                "Flow Fix Pacing Drop",
-                "Flow Fix Pathing",
-                "Flow Fix Recovery",
-                "Flow Fix Slow Start",
-                "Flow Fix Speed Build",
-                "Flow Fix Wide Control",
-            ],
-        },
-        Known {
-            cause: "the replay does not know the shapes of props, of which some stop looks and shots in \
-                    both games (C-060)",
-            findings: &[VIEW, LINES],
-            scenarios: &["1w2ts reload", "Winter 2026"],
-        },
-        Known {
-            cause: "the replay does not know the props and the water that only look good, which the player sees \
-                    in both games (C-060)",
-            findings: &[VIEW],
-            scenarios: &[
-                "360 Tracking OW2",
-                "Control Paradise",
-                "Frog Simulator - @wa11p1per",
-                "Houston Outlaws - Blink Tracking OW2",
-                "Iron - Tracking Warzone",
-                "Night Lantern - @wa11p1per",
-                "Piano Tiles I 50% SLOW",
-                "e1se One Tap EASY",
-                "iiTzTimmy - Ascended Tracking 90",
-                "iiTzTimmy - Tile Frenzy",
-                "iiTzTimmy - Tile Frenzy 180 Strafing 400Prct Track",
-            ],
-        },
     ],
     unchecked: &[
         ("start and view", 0.035),
         ("points", 0.075),
-        ("look of", 0.095),
+        ("look of", 0.015),
         ("pushes up", 0.004),
         ("JumpPads", 0.015),
         ("Teleporters", 0.007),
     ],
 };
 
-/// What is accepted from Aimbeast to KovaaKs. Today, the share of what is unchecked is 0.087.
+/// What is accepted from Aimbeast to KovaaKs.
 pub static TO_KOVAAKS: Limits = Limits {
     known: &[
         Known {
-            cause: "the legs of a path that hops stood for lie between its spawn points, which the replay \
-                    compares one by one",
+            cause: "a path that hops stood for gets waypoints that are closer together than the reach of the bot, \
+                    which then cuts the curves (C-051)",
             findings: &[PLACES],
             scenarios: &["Kov2Beast World Map"],
         },

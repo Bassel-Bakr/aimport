@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use super::flights::Climber;
 use super::growth::Growth;
 use super::habits::Stage;
-use super::space::{Body, Turn, Vector, add, sub};
+use super::space::{Body, Turn, Vector, add, length, sub, times};
 
 /// A scenario as one of the games plays it.
 #[derive(Debug, Default)]
@@ -173,6 +173,28 @@ fn beyond(step: Vector, half: Vector) -> Vector {
 }
 
 impl Place {
+    /// Returns a point.
+    pub fn point(middle: Vector) -> Self {
+        Self {
+            middle,
+            turn: Turn::NONE,
+            half: [0.0; 3],
+            spread: [0.0; 3],
+        }
+    }
+
+    /// Returns all places on the straight way between two points.
+    pub fn between([from, to]: [Vector; 2]) -> Self {
+        let way = sub(to, from);
+        let pitch = way[2].atan2(way[0].hypot(way[1])).to_degrees();
+        let yaw = way[1].atan2(way[0]).to_degrees();
+        Self {
+            turn: Turn::rotator([0.0, pitch, yaw]),
+            half: [length(way) / 2.0, 0.0, 0.0],
+            ..Self::point(add(from, times(way, 0.5)))
+        }
+    }
+
     /// Returns how far a point is away, without looking at the height. The boxes take turns to allow
     /// as much of the step to it as they can.
     pub fn gap(&self, point: Vector) -> f64 {

@@ -31,7 +31,7 @@ impl Finding {
 }
 
 /// Largest distance in centimetres between things that are at the same place.
-const SAME_PLACE: f64 = 5.0;
+pub(super) const SAME_PLACE: f64 = 5.0;
 
 /// Largest angle in degrees between the same directions.
 const SAME_ANGLE: f64 = 1.0;

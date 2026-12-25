@@ -3,9 +3,9 @@
 //! bullets.
 //!
 //! The rules come from the code of both games (docs/porting-followup.md), and the readers here
-//! share nothing with the converter but the text encoding of KovaaKs and the parser of the save
-//! format of Aimbeast. So a wrong reading, formula or constant of the converter is a difference
-//! here. The report of the converter is not looked at, because a mistake does not get better by
+//! share nothing with the converter but the text encoding of KovaaKs, the parser of the save
+//! format of Aimbeast and the measured sizes of props. So a wrong reading, formula or constant of the converter
+//! is a difference here. The report of the converter is not looked at, because a mistake does not get better by
 //! being mentioned.
 
 use std::collections::BTreeSet;

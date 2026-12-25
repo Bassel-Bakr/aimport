@@ -157,6 +157,17 @@ impl Body {
         (sides.len() > 3).then_some(Self { sides })
     }
 
+    /// Builds a body around a triangle that is only so thick that a ray cannot miss it, unless its corners are in a
+    /// line.
+    pub fn thin(corners: [Vector; 3]) -> Option<Self> {
+        /// Half of its thickness as a share of its size.
+        const HALF: f64 = 1e-4;
+        let size = length(sub(corners[1], corners[0])).max(length(sub(corners[2], corners[0])));
+        let step = times(side(corners)?.normal, HALF * size);
+        let both = corners.map(|corner| [add(corner, step), sub(corner, step)]);
+        Self::around(both.as_flattened())
+    }
+
     /// Builds a ball of radius 0.5 around the origin. Its flat sides are as far inside of the real
     /// ball as outside.
     pub fn ball() -> Self {
