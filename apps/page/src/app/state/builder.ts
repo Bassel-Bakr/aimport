@@ -186,6 +186,8 @@ export class Builder {
   private good = 0;
   /** Whether the item that the server adds next is chosen. */
   private wantsNew = false;
+  /** Whether this browser remembers all changes. */
+  private isKept = true;
 
   /** What the server needs to make the copy. */
   get plan(): Plan {
@@ -197,6 +199,7 @@ export class Builder {
     this.scenario = id;
     this.key = `copy:${game}:${name}`;
     this.good = 0;
+    this.isKept = true;
     this.wantsNew = this.isStale = false;
     this.sheet.set(null);
     this.choose(null);
@@ -265,11 +268,19 @@ export class Builder {
         this.key,
         JSON.stringify({ name: this.name(), changes: this.changes().map(kept) }),
       );
+      this.isKept = true;
     } catch {
-      this.notice.complain(
-        'This browser has no room to remember all changes. Save the copy before you close the page.',
-      );
+      this.isKept = false;
+      this.warn();
     }
+  }
+
+  /** Warns if this browser cannot remember all changes. */
+  warn(): void {
+    if (this.isKept) return;
+    this.notice.complain(
+      'This browser has no room to remember all changes. Save the copy before you close the page.',
+    );
   }
 
   /** Lets the user save or throw away from the beginning. */

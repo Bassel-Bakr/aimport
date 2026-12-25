@@ -185,6 +185,7 @@ export class Session {
     const second = this.other() ? 'The lower picture shows' : 'The conversion is called';
     const text = name ? `${second} “${name}”.` : 'This is how it plays while nobody shoots.';
     this.notice.say(text + (waits ? hint : ''));
+    if (isCopy) this.builder.warn();
     this.isReady.set(true);
   }
 

@@ -244,8 +244,8 @@ everything else with soft colours. The page finds the triangles in the backgroun
   is the one that is used, so the search never makes it worse.
 - **Vertices.** Any number, 50,000 at first, with a slider for usual numbers. For a photo of a lake, twice as many made hardly any difference from a normal
   distance. The dialog says how large the file gets, about 80 bytes for each vertex. Meshes with 700,000 vertices ran as fast as
-  the game allows, but a file of 50 MB took long to load **[confirmed in the game]**. The program refuses copies with more than 4 MB of
-  changes, so more than about 100,000 vertices cannot be added yet [later].
+  the game allows, but a file of 50 MB took long to load **[confirmed in the game]**. The program takes at
+  most 64 MB of changes at once, about 1.4 million vertices, and the page says so if there are more.
 - The 3D pictures of the app show one shade for each triangle, so a photo is rougher there than in the game.
 - A photo is one item of the map, always without its background cut out and only with a front, and nothing of it can be moved by accident.
 - If somebody turns it, the light falls on it in another way. "Edit shape" and "Apply" make it right again.

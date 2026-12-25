@@ -12,7 +12,7 @@ use serde::Serialize;
 const LONGEST: u64 = 16_384;
 
 /// Most bytes of the content of a request.
-const LARGEST: u64 = 4 << 20;
+const LARGEST: u64 = 64 << 20;
 
 /// How long the server waits for the next request.
 const PATIENCE: Duration = Duration::from_secs(10);
