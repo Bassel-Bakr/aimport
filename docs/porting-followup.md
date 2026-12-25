@@ -1385,6 +1385,18 @@ more on average. AimPort writes the same steps of 0.1 s, and reports the differe
 health and survive a hit, in 84 scenarios. A bot from Aimbeast gets a delay of 0.2 s, which costs as
 much.
 
+**Rare values [confirmed].** No installed file has the first three:
+
+- A bot with `LifeTime?` and a time of 0 or less is gone after 0.01 s.
+- A negative `HealthRegenAmount` only takes health once a hit has taken some. KovaaKs has nothing like it, so the bot
+  keeps its health, and the report says so.
+- A spawn point below 0 pushes a bot as one in the air does.
+- A random choice among movement profiles ends at the first one with the weight 0, and then the bot keeps its profile.
+  The later ones never follow, and the report says that it keeps its profile more often.
+- Points are multiplied by the factor of the bot first, and rounded then.
+- A direction with the weight 0 can still be taken without `ForcedLR?` or `ForcedFB?`, or if both directions have none.
+  Conversions leave it out so far **[unresolved]**.
+
 **Not covered.** The spawner, the controller of the bots and the blocks of maps are not exported. A
 projectile vanishes without an explosion at anything without the tag `PROJECTILE_BLOCK`, and whether
 walls have it is not known **[unresolved]**. Walking, traces, the jump of the engine and the order within
