@@ -8,8 +8,9 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    its conversion for the other game. Without "Convert to …" (docs/app.md), there is only the copy.
 2. **Change.** Each change plays both versions again and writes the report anew. So the losses for the other game are there
    at once. Everything is allowed that the game of the copy can do, also if the other game cannot.
-3. **Settings.** The panel on the left has the settings of the scenario, the player, the weapons, the bots and their movement. The
-   usual ones come first and have a plain name and a unit. All others follow under "More settings", with the names that the game uses.
+3. **Settings.** The panels on the left (see "The panels") have the settings of the scenario, the player, the weapons, the bots and
+   their movement. The usual ones come first and have a plain name and a unit. All others follow under "More settings", with the names that
+   the game uses. The mouse wheel changes numbers, and settings that change how a bot moves show that (see "What a setting does").
 4. **Map.** A click in the upper picture selects a block, a spawn point, a zone or another mark, such as a waypoint. Spawn points are
    green and the other marks are grey, each with a line to where it looks. A mark less than 50 cm from the camera is not drawn, because it would hide everything. Invisible walls can only be selected while "Invisible walls"
    is on. Then:
@@ -22,7 +23,9 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - Places and sizes snap to 10 cm. With Alt they do not.
 5. **Paths.** "Export" with "Path" (docs/app.md) opens a copy whose bot follows the marked stretch again and again. That is one
    change like all others: the pictures show it at once, and "Undo" takes it back.
-6. **Shapes.** "Import a shape" in the card of the map takes a picture, an SVG or a text and puts it where the
+6. **Points in shapes.** Spawn points or waypoints in a circle, a polygon or another shape, spread evenly, which stay one thing that can
+   be moved, resized and changed later (see "Points in shapes").
+7. **Shapes.** "Import a shape" in the panel of the map takes a picture, an SVG or a text and puts it where the
    middle of the upper picture looks: flat on a wall, or facing the player and standing on what is there. It becomes one of these:
    - **Prop:** a flat body with the colours of the picture, which nothing touches.
    - **Path:** its outline, which a bot follows again and again, like a path from "Export".
@@ -31,17 +34,87 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    Each colour of a prop can be changed to any other. With "A bot follows it", the bot flies along the edge of the prop.
    "Edit shape" opens the same dialog again with everything as it was, also after the copy was saved and opened again. "Replace
    with a shape" at a wall puts a shape in its place. The list "Shapes" has all meshes of the map, also those of other tools.
-7. **Lists of Aimbeast.** Three lists can be changed under the settings:
+8. **Lists of Aimbeast.** Three lists can be changed under the settings:
    - **Bots** of the scenario, each with its file, its group of spawn points and its weight. "Add" makes a copy of the last bot with a
      file of its own, so its settings can differ. Another name in "File" takes a bot that is installed instead.
    - **Events** of the scenario. All ten and their four actions are there. "Events Amount" says how many count, and "Actions that happen"
      how many of the actions of an event.
    - **Recoil pattern** of a weapon, as points to the right and down.
-8. **Description and tags.** A card has what the scenario says about itself (see below).
-9. **Undo.** Takes back the last change, as often as there are changes, also with Ctrl+Z. "Throw away" takes back all after a second click. The page remembers the changes to a scenario until they are
-   thrown away, also after it was closed.
-10. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game if that is wanted. It never
+9. **Description and tags.** A panel has what the scenario says about itself (see below).
+10. **Undo and redo.** "Undo" takes back the last change, as often as there are changes, also with Ctrl+Z. "Redo" makes it again, also with
+    Ctrl+Y or Ctrl+Shift+Z, until there is a new change or somebody leaves the copy. "Throw away" takes back all after a second click. The
+    page remembers the changes to a scenario until they are thrown away, also after it was closed.
+11. **Save.** Writes the copy into the folders of its game under a new name, and its conversion into those of the other game if that is wanted. It never
    writes over the original. Other files that are there already need a second click and are kept in the backup folder.
+
+## The panels
+
+Everything about the copy is in panels: name and save, description, map, points in shapes, the settings of the scenario, the player, the
+weapons, the bots, their movement and others, and what the scenario does not use. A panel is only there if the copy has something for it.
+
+- **Fold.** A click on the heading opens or folds a panel. Each heading has an icon.
+- **Move.** Dragging the handle in front of a heading moves the panel up or down, or to the right side, above the report. With the keyboard,
+  the arrow keys do that while the handle has the focus. "Put the panels back" appears below them as soon as one has moved.
+- **Resize.** Dragging the edge of the left or the right side makes it wider or narrower, and so do the arrow keys. A double click brings the
+  usual width back.
+- **Close.** The button at the top of a side closes it, and dragging its edge far enough does too. What stays is a bar with an icon for each
+  panel or page, which opens the side there. Both sides also close while nobody edits a copy.
+
+The browser remembers the widths, what is closed and where the panels are, for all scenarios together. Below 1280 pixels, the right side is below the
+pictures, so it has no width of its own, and closing it leaves its tabs. A phone shows one side after the other, so nothing closes
+there, and all panels are on the side of the copy.
+
+**The mouse wheel.** It changes a number after the mouse has rested on it for a moment. Then the field has a ring. A field that only came
+under the mouse because the panel scrolls does not count, so scrolling changes nothing.
+
+- A step is about a hundredth to a tenth of the number, such as 0.1 for 2.2 and 100 for 6600, and stays the same until the mouse leaves. With Shift, it is
+  ten times as large, and with Alt a tenth. The arrow keys up and down take the same steps.
+- Whole numbers of KovaaKs, which have no point in the file, stay whole. In Aimbeast, numbers from 10 on do.
+- Places and sizes in the map take 10 cm, and turns 5°. Alt makes that 1.
+- A setting that is not negative does not become negative by the wheel. Typing it still works.
+- The copy is made again when the wheel has stopped, so all steps together are one change for "Undo".
+
+## What a setting does
+
+The tip of a setting that changes how bots move also has an animation. It starts after the mouse has rested there for half a second. The same bot
+moves in it twice: with the value of now, and with a higher or lower one. Both are really played by the simulation, with the copy as it
+is, so the animation shows what the setting does in this scenario.
+
+- **Which settings.** Those whose prop (docs/app.md) says that they become one of these parts of the neutral scenario: `bot.patterns`,
+  `bot.pattern_time`, `bot.patterns_in_order`, `bot.approach`, `bot.dash`, `bot.boost`, `character.movement` or `time_scale`. These are 303
+  settings of both games: strafes and their pauses, distance, jumps, crouching, reactions, walls, flying, dashes, launches,
+  speed, acceleration, friction and gravity. In a group of the player or of a weapon they have none, because no bot has them there.
+- **The other value.** Twice the number, or half of it if that changes nothing. "Shortest …" and "Smallest …" try half of it first, so that they stay below
+  their partner. A 0 becomes 1, or 500 for lengths and speeds. A switch is turned around, and a choice takes the next one.
+- **What it shows.** The bot as the player sees it, turned flat: left and right, up and down, larger when it is closer, with a trail of 1.5 s.
+  Both pictures have the same scale. They show the bot whose way changes most, for 8 s without any hits.
+- **No animation** if the bot moves the same with all values, for example because another setting turns this one off. The text stays then. The same goes for
+  settings that only matter after a hit, because nobody shoots here.
+- Somebody who asked their system for less motion sees both trails without movement.
+
+## Points in shapes
+
+"Add" in the panel "Points in shapes" puts points where the middle of the upper picture looks, flat on a wall or facing the player.
+
+- **Spawn points** for the bots, or **waypoints** which one bot follows round and round, like a path from "Export".
+- **Shape.** A line, a circle, a polygon with 3 to 24 corners, a box, a star with 3 to 24 tips, a wave, a spiral, or one of your own. Your own has up to 40 corners
+  in a small field: dragging moves a corner, a click on an edge adds one, and a double click takes one away. For a picture, an SVG or
+  text there is "Import a shape".
+- **Where the points are.** "Edge" has the same distance along the line from one point to the next, "Corners" one at each corner, and "Filled" an even grid
+  of triangles inside. There can be 1 to 500 points. A grid does not fit every number, so "Filled" takes the closest one that fits, and the panel says
+  how many there are. Waypoints are only on the edge or the corners, and at least three.
+- **One thing.** The shape has one box in the upper picture. Dragging it moves all of its points, and the handles make it wider or
+  higher. The panel has its middle, its size and its turn as numbers. A click on any of its points selects the whole shape, and another click
+  the single point, which can be moved like all others. The next change of the shape puts it back into its row.
+- **More than one.** The list has all shapes of the copy, to select, duplicate or delete them. "Instead of the old ones" takes the spawn points of the same bots out of
+  the map, as for an imported shape (see "Shapes"). It is on for the first shape and off for all others.
+
+A shape keeps its settings in the list of changes, with the points that come out. A new version takes the old points away and puts the new
+ones there as one change for "Undo". If there are more shapes with spawn points, all of them are put back in their order, so that
+"Instead of the old ones" of one never takes away another.
+
+Waypoints stand away from the wall by the radius of the largest bot, so that it does not get stuck. In Aimbeast, they become launch pads or hops, as for other
+paths.
 
 ## How it works
 
@@ -181,8 +254,7 @@ A block that stops nothing goes away.
 **Limits.**
 - Spawn points: a bot that does not fly falls to the ground after it has appeared, so nobody sees the shape in the air. If the player
   and the bots are in the same team, they share their spawn points, and the old ones cannot go.
-- Edit shape: a path that was already in the file when the copy was opened stays, because it cannot be told from others. In an Aimbeast original, spawn points can only be
-  imported anew.
+- Edit shape: a path that was already in the file when the copy was opened stays, because it cannot be told from others.
 - KovaaKs reads no pictures of its own, so a photo becomes a few flat colours.
 - The theme of a player replaces the materials of every map, and so the colours of a shape, unless "Override Scenario Visuals"
   is off **[read in the notes of Flow Fix]**.
@@ -197,7 +269,7 @@ has its pivot elsewhere. What both games call a turn is a roll, a pitch and a ya
 
 ## Description and tags
 
-The card "Description" has what the file of the copy says about itself. None of it changes how the scenario plays.
+The panel "Description" has what the file of the copy says about itself. None of it changes how the scenario plays.
 
 | | KovaaKs | Aimbeast |
 |---|---|---|
@@ -231,7 +303,10 @@ The card "Description" has what the file of the copy says about itself. None of 
 - A Reflex map has corners and no turns. A block that was turned there shows a turn of 0 again, with the box around its corners.
 - Two settings that must fit together are not checked. The simulation shows what comes out.
 - The limits of the simulation are those of docs/app.md.
-- Aimbeast: a shape cannot be edited or brought somewhere else later, only undone and imported again. A path that became a track of
+- Points in shapes: a saved copy only has the points. Their shape is still there after "Edit a copy" of the original, where the changes are
+  remembered, but not after opening the saved copy itself. A Reflex map takes no waypoints. A bot that does not fly falls down from spawn
+  points in the air.
+- Aimbeast: taking a path away also gives the bot and the scenario their old settings back, except those that somebody has changed since then. A path that became a track of
   launch pads is not read back as a path, so a conversion to KovaaKs only has what C-041 makes of launch pads. If several bots of a
   path are there at once, they appear at the same place. A weapon that pushes bots pushes this one off its track.
 - Aimbeast: recorded movements and the size of the box that keeps spawn points free cannot be changed. Settings and lists that a file lacks,

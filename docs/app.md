@@ -62,11 +62,13 @@ A button in the bar at the top switches between dark and light, and the page rem
   other. The list, or the settings of a copy, is on the left. The two pictures are in the middle, one above the other,
   because they are as wide as a screen of a game then. The time and the camera are below them. On the right is a panel
   with "Report", "Numbers", "Playing", "Score" and "Similar". Without a conversion, there is one picture with all the room and no "Report".
+  Both sides can be made wider or narrower at their edge, and closed until only a bar of icons is left (docs/builder.md, "The panels").
 - **Messages.** One line above the pictures says how things go, and what went wrong.
 - **Narrow windows.** Below 1280 pixels, the panel with the report is below the pictures and scrolls with them. The pictures
   leave room for its first lines, so that everybody sees that it is there, and its tabs stay at the top. After a run, the
   page scrolls to its results. Below 768 pixels, a switch shows either the list or the pictures with the report, and "Help"
   and "Edit a copy" are icons.
+- **Headings.** The headings of the panels and the tabs on the right have an icon, so that somebody finds them at a glance.
 - **Sizes.** Texts have at least 13 pixels, and those that somebody reads for long at least 14. Lines of the help have at
   most about 75 letters.
 - **Games.** Each game has its own icon next to its name: an orange target with a dart for KovaaKs, and a dark
@@ -178,7 +180,7 @@ How fast the character runs.
 | Field | What it says |
 |---|---|
 | `label` | what the editor of the game calls it, or `–` |
-| `scenario` | its place in the neutral scenario (`core/contracts/src/scenario.rs`), or `none`. `character` and `bot` begin a path that is the same for each character or bot |
+| `scenario` | its place in the neutral scenario (`core/contracts/src/scenario.rs`), or `none`. `character` and `bot` begin a path that is the same for each character or bot. It also decides which settings have an animation (docs/builder.md, "What a setting does") |
 | `unit` | its unit in the file, or `–` for a switch, a name or a plain number |
 | `depends on` | other settings of the same game that change what it does |
 | `status` | `confirmed` in the running game, `read` in its code or files, or `inferred` |
