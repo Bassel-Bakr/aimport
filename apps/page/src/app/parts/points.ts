@@ -22,6 +22,7 @@ import { Builder } from '../state/builder';
 import { Notice } from '../state/notice';
 import { Session } from '../state/session';
 import { Corners } from './corners';
+import { UpdateMap } from './update-map';
 import { Wheel } from './wheel';
 
 const SHARE = 0.4;
@@ -38,7 +39,7 @@ const short = (value: number): number => Number(value.toFixed(2));
 /** Adds shapes with points, and changes the chosen one. */
 @Component({
   selector: 'app-points',
-  imports: [Corners, Wheel],
+  imports: [Corners, UpdateMap, Wheel],
   templateUrl: './points.html',
   host: { class: 'flex flex-col gap-3' },
 })

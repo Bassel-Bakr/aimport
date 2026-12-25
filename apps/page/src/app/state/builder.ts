@@ -327,6 +327,12 @@ export class Builder {
     this.changed();
   }
 
+  /** Adds changes that are one step and give the items of the map other numbers. */
+  rebuild(changes: Change[]): void {
+    this.append(joined(changes));
+    this.renumber();
+  }
+
   /** Makes a list longer or shorter. The numbers of its entries change, so the next one has to wait. */
   resize(change: Change): void {
     if (this.isStale) return;

@@ -96,3 +96,19 @@ fn broken_brushes_are_left_out() {
     assert_eq!(read(""), Layout::default());
     assert_eq!(read("faces\nvertices\n"), Layout::default());
 }
+
+/// A spawn point has the way along the markers that it names, and none if one of them is missing.
+#[test]
+fn paths_are_read() {
+    let text = "reflex map version 8\nglobal\n\tentity\n\t\ttype PlayerSpawn\n\
+        \t\tString256 path one,two\n\t\tBool8 loopingPath 1\n\
+        \tentity\n\t\ttype Target\n\t\tVector3 position 1.0 2.0 3.0\n\t\tString32 name one\n\
+        \tentity\n\t\ttype Target\n\t\tVector3 position 4.0 5.0 6.0\n\t\tString32 name two\n";
+    let layout = read(text);
+    let path = layout.places[0].path.as_ref().expect("both are there");
+    assert!(path.looping);
+    let expected = [Point::new(3.0, 1.0, 2.0), Point::new(6.0, 4.0, 5.0)];
+    assert_eq!(path.points, expected);
+    let lost = read(&text.replace("name two", "name three"));
+    assert!(lost.places[0].path.is_none());
+}

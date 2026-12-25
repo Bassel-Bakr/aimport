@@ -4250,3 +4250,30 @@ Outlaws - Blink Tracking OW2, Smooth Vertical Tracking, Swing Tracking Easy 80%.
 
 **Limits.** This compares two simulations, not the games themselves. Their rules for the distance are read in the code of both games
 (C-038). The player does nothing, so it says little about scenarios in which the player walks.
+
+## C-093: What KovaaKs makes of old maps
+
+**KovaaKs [read in the code]** (`FUN_1412bd450`, `FUN_1412bc140`, `FUN_1412bdbf0`, `FUN_1412bca80`, `FUN_1412bd180`, `FUN_1412becd0`). The loader of
+the map editor reads an old Reflex map into the same objects as a map of now:
+
+| Old | New |
+|---|---|
+| `brush` | a brush. One that is a box along the axes is a `Cube`, any other one gets its sides as a mesh of its own |
+| `entity` `PlayerSpawn` | `SpawnPoint` with `position`, `angles`, `teamA` and `teamB` as `TeamMask`, `path` and `loopingPath` |
+| `entity` `Target` | `Waypoint` with its `position` and its `name` |
+| `entity` `JumpPad`, `Teleporter` | the same, with `target` |
+| any other `entity` | nothing |
+
+- **Materials.** Only the last word of a face matters, and only for four materials: `editor_clip`, `editor_fullclip`,
+  `editor_weaponclip`, and one that makes the block a `Hurt` zone that kills, which no installed map has. All others,
+  and the number for the colour before them, have no effect.
+- **Surfaces.** The sides of a block that is no box get a surface of the first group by the upward part z of their
+  direction: ground above 0.9, ceiling below −0.9, wall from −0.1 to 0.1, and ramp for all others.
+- `WorldSpawn` with the sky, `Effect` and `CameraPath` are among the entities without any effect.
+
+**AimPort.** The reader follows the paths of old maps as those of new ones (C-051). 242 spawn points in six installed scenarios
+have one: "3D Switching", "e1se Far Angle Smoothness EASY" and four versions of "Fireworks Flick". "Update this map" of the builder writes what the
+table says (docs/builder.md, "Old maps").
+
+**Limits.** Of `angles`, only the yaw is read. Two installed maps have other ones, for bots, which stand upright anyway. Jump pads
+and teleporters are reported and not converted. No installed old map has any.

@@ -88,13 +88,13 @@ fn brushes_have_names() {
             surface,
             ..solid(Shape::Ball)
         };
-        let found = brushes(&ball, &known_meshes());
+        let found = brushes(&ball, &known_meshes(), side);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0]["mesh"], "Sphere");
         assert_eq!(found[0]["name"], name);
         assert_eq!(found[0]["materialSets"].as_array().map(Vec::len), Some(4));
     }
-    let cut = brushes(&solid(Shape::Convex(wedge())), &known_meshes());
+    let cut = brushes(&solid(Shape::Convex(wedge())), &known_meshes(), side);
     assert_eq!(cut.len(), 1);
     assert_eq!(cut[0]["mesh"], "Cube");
     let sides = cut[0]["procedural"].as_array().map(Vec::len);

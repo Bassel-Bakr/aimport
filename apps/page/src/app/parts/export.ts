@@ -180,7 +180,7 @@ export class Export {
     const { bot, points, speed } = path.change;
     const count = this.bots().filter(({ name }) => name.startsWith(`${bot}, place `)).length;
     const beside = path.beside > NOTICED ? path.beside / 100 : 0;
-    return { bot, turns: points.length, speed, count, beside };
+    return { bot, turns: points.length, speed, count, beside, isOld: path.is_old };
   });
   /** The files that somebody gets. */
   protected readonly files = computed(() => {
@@ -236,7 +236,7 @@ export class Export {
   protected follow(): void {
     const path = this.path.value();
     if (!path) return;
-    this.session.change(path.change);
+    this.session.change([...(path.is_old ? [{ do: 'update' } as const] : []), path.change]);
     this.close();
   }
 

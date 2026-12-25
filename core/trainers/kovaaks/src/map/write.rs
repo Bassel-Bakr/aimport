@@ -60,11 +60,17 @@ const PLAYER: u32 = 1;
 /// Number of the bots' team in a spawn point.
 const BOTS: u32 = 2;
 
+/// Decides which surface a side of a cut cube has, by the upward part of its direction.
+pub(crate) type Side = fn(f64) -> char;
+
 /// Least upward part of the direction of a side that counts as level.
 const LEVEL: f64 = 0.7;
 
 /// Least upward part of the direction of a side that is no wall.
 const SLOPE: f64 = 0.1;
+
+/// The same as `LEVEL` for the blocks of an old map.
+const OLD_LEVEL: f64 = 0.9;
 
 /// Returns the map with a ground and with places for everyone. The heights are half of those of the
 /// player and of the highest body.
@@ -150,12 +156,17 @@ pub(crate) fn object_text(object: &Value) -> String {
 pub(crate) fn show_map(objects: &[String]) -> String {
     let objects = objects.iter();
     let objects = objects.map(|object| format!("{OBJECT}{}", indent(object, OBJECT)));
-    format!(
-        "{{\r\n    \"materialSets\": {},\r\n    \"objects\": [\r\n{}\r\n    ],\r\n    \
-         \"version\": \"1.0.0\"\r\n}}",
-        indent(&show(&material_sets()), "    "),
-        objects.collect::<Vec<_>>().join(",\r\n")
-    )
+    let [start, end] = frame();
+    start + &objects.collect::<Vec<_>>().join(",\r\n") + &end
+}
+
+/// Returns the text of a map before and after its objects.
+pub(crate) fn frame() -> [String; 2] {
+    let sets = indent(&show(&material_sets()), "    ");
+    [
+        format!("{{\r\n    \"materialSets\": {sets},\r\n    \"objects\": [\r\n"),
+        "\r\n    ],\r\n    \"version\": \"1.0.0\"\r\n}".to_owned(),
+    ]
 }
 
 /// Returns the three sets of materials that most maps have. Every brush uses the
@@ -203,7 +214,7 @@ fn side_materials(surfaces: &str) -> Value {
 }
 
 /// A mesh that a solid may become.
-struct Mesh {
+pub(crate) struct Mesh {
     /// Name of the mesh.
     name: &'static str,
     /// The surface of each side, as letters.
@@ -224,6 +235,13 @@ fn known_meshes() -> Vec<Mesh> {
     meshes.collect()
 }
 
+/// Returns the only mesh that a block of an old map may become.
+pub(crate) fn old_meshes() -> Vec<Mesh> {
+    let mut meshes = known_meshes();
+    meshes.retain(|mesh| mesh.name == "Cube");
+    meshes
+}
+
 /// Writes the brushes of some solids.
 pub(crate) fn solids(solids: &[Solid], reasons: &mut Vec<&'static str>) -> Vec<String> {
     let mut objects = Vec::new();
@@ -233,14 +251,34 @@ pub(crate) fn solids(solids: &[Solid], reasons: &mut Vec<&'static str>) -> Vec<S
             reasons.push("AimPort writes at most 50000 brushes, so some are missing");
             break;
         }
-        objects.extend(brushes(solid, &meshes).iter().map(show));
+        objects.extend(brushes(solid, &meshes, side).iter().map(show));
     }
     objects
 }
 
+/// Returns the surface of a side of a cut cube.
+fn side(height: f64) -> char {
+    match height {
+        height if height > LEVEL => 'g',
+        height if height > SLOPE => 'r',
+        height if height < -LEVEL => 'c',
+        _ => 'w',
+    }
+}
+
+/// Returns the surface that KovaaKs gives a side of a block of an old map (docs/porting-followup.md, C-093).
+pub(crate) fn old_side(height: f64) -> char {
+    match height {
+        height if height.abs() <= SLOPE => 'w',
+        height if height > OLD_LEVEL => 'g',
+        height if height < -OLD_LEVEL => 'c',
+        _ => 'r',
+    }
+}
+
 /// Builds the brushes that fill a solid: a mesh of the same shape, or else cubes
 /// of which the corners are cut off.
-fn brushes(solid: &Solid, meshes: &[Mesh]) -> Vec<Value> {
+pub(crate) fn brushes(solid: &Solid, meshes: &[Mesh], side: Side) -> Vec<Value> {
     let found = meshes.iter().find_map(|mesh| {
         let placement = mesh.part.find(solid)?;
         Some(brush(solid.surface, mesh.name, &placement, mesh.surfaces))
@@ -249,7 +287,9 @@ fn brushes(solid: &Solid, meshes: &[Mesh]) -> Vec<Value> {
         return vec![brush];
     }
     let bodies = solid.bodies().into_iter();
-    bodies.map(|corners| cut_cube(solid, &corners)).collect()
+    bodies
+        .map(|corners| cut_cube(solid, &corners, side))
+        .collect()
 }
 
 /// Builds a brush. Its name says what it stops.
@@ -274,7 +314,7 @@ fn brush(surface: Surface, mesh: &str, placement: &Placement, surfaces: &str) ->
 
 /// Builds a convex part of a solid from its corners as a cube with other sides.
 /// They are in a cube that is 100 long, which the scale stretches.
-fn cut_cube(solid: &Solid, corners: &[Point]) -> Value {
+fn cut_cube(solid: &Solid, corners: &[Point], surface: Side) -> Value {
     let back = solid.rotation.inverse();
     let corners = corners
         .iter()
@@ -292,12 +332,7 @@ fn cut_cube(solid: &Solid, corners: &[Point]) -> Value {
     let middle = Point::new(0.5, 0.5, 0.5);
     let corners = corners.iter().map(|corner| (*corner + middle) * LENGTH);
     let sides = hull(&corners.collect::<Vec<_>>());
-    let surfaces = sides.iter().map(|side| match side.normal.z {
-        height if height > LEVEL => 'g',
-        height if height > SLOPE => 'r',
-        height if height < -LEVEL => 'c',
-        _ => 'w',
-    });
+    let surfaces = sides.iter().map(|side| surface(side.normal.z));
     let placement = Placement {
         position: body.place(middle * -1.0),
         rotation: body.rotation,
@@ -342,9 +377,14 @@ fn spawn(team: u32, position: Point, rotation: Rotation, size: Point, characters
     objects::game_object(name, position, rotation, scale, &properties)
 }
 
+/// Builds a spawn point of some teams that all characters use.
+pub(crate) fn open_spawn(teams: u32, place: &Spawn) -> Value {
+    spawn(teams, place.position, place.rotation, Point::default(), "")
+}
+
 /// Builds a spawn point of the player.
 pub(crate) fn player_spawn(place: &Spawn) -> Value {
-    spawn(PLAYER, place.position, place.rotation, Point::default(), "")
+    open_spawn(PLAYER, place)
 }
 
 /// Returns where the bots of an area look, and the size of its box with the same turn. KovaaKs turns

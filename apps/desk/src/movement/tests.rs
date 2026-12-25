@@ -132,8 +132,9 @@ fn stretches_become_paths() {
     let Course {
         change: path,
         beside,
+        is_old,
     } = path.expect("the bot moves");
-    assert!(beside < 10.0, "{beside}");
+    assert!(beside < 10.0 && !is_old, "{beside}");
     let Change::Path { bot, points, speed } = &path else {
         panic!("{path:?}");
     };
@@ -170,6 +171,30 @@ fn paths_need_a_way() {
     let stretch = [("from", 1.0), ("to", 4.0)];
     let error = with(&text, &stretch, |old, stretch| old.path(None, stretch)).err();
     assert_eq!(error.as_deref(), Some(STILL));
+}
+
+/// A path in an old map comes with the update that it needs.
+#[test]
+fn old_maps_are_updated_for_paths() {
+    let (settings, _) = TEXT.split_once("[Map Data]").expect("it has a map");
+    let spawn = |x, teams: &str| {
+        format!(
+            "\tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position 0 200 {x}\n\t\tBool8 {teams} 0\n"
+        )
+    };
+    let [player, bots] = [spawn(0, "teamB"), spawn(900, "teamA")];
+    let settings = settings.replace("m.json", "m.map\nPlayerTeam=1\nBotTeams=2");
+    let corners = [-50, 0].map(|y| {
+        [[-9000, -9000], [9000, -9000], [-9000, 9000], [9000, 9000]]
+            .map(|[x, z]| format!("\t\t\t{x} {y} {z}\n"))
+            .concat()
+    });
+    let floor = format!("\tbrush\n\t\tvertices\n{}\t\tfaces\n", corners.concat());
+    let old = format!("{settings}[Map Data]\nreflex map version 8\nglobal\n{floor}{player}{bots}");
+    let numbers = [("from", 1.0), ("to", 4.0), ("back", 1.0)];
+    let path = with(&old, &numbers, |old, stretch| old.path(None, stretch));
+    let path = path.expect("the bot moves");
+    assert!(path.is_old && path.beside < 10.0, "{path:?}");
 }
 
 /// A body that is too high to fly along waypoints stays at one height, and the path says how far that is beside it.

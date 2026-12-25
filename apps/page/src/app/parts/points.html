@@ -84,6 +84,8 @@
       <span class="icon icon-[lucide--route]"></span>Waypoints
     </button>
   </div>
+  } @else if (builder.sheet()?.is_old) {
+  <app-update-map />
   } @if (spreads().length > 1) {
   <div class="segments w-full" role="group" aria-label="Where the points are">
     @for (spread of spreads(); track spread.id) {

@@ -104,19 +104,9 @@ struct Follows {
 /// Reads the path of a spawn point, if it has one whose waypoints are all there.
 pub(crate) fn read(object: &Value, waypoints: &Waypoints) -> Option<Path> {
     let names = property(object, "Path").as_str().unwrap_or_default();
-    let names = names
-        .split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty());
-    let points: Option<Vec<_>> = names
-        .map(|name| waypoints.places.get(name).map(|place| place.position))
-        .collect();
-    let points = points.filter(|points| !points.is_empty())?;
-    Some(Path {
-        points,
-        looping: property(object, "LoopingPath")
-            .as_bool()
-            .unwrap_or_default(),
+    let looping = property(object, "LoopingPath").as_bool();
+    Path::along(names, looping.unwrap_or_default(), |name| {
+        waypoints.places.get(name).map(|place| place.position)
     })
 }
 

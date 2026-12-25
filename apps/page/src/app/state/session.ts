@@ -253,10 +253,10 @@ export class Session {
     this.panes.place.set('list');
   }
 
-  /** Adds a change to the copy that is open, or to a new one, and shows it from its start. */
-  change(change: Change): void {
+  /** Adds changes to the copy that is open, or to a new one, as one step, and shows it from its start. */
+  change(changes: Change[]): void {
     if (!this.builder.isOn()) this.edit();
-    this.builder.add(change);
+    this.builder.rebuild(changes);
     this.stretch.set(null);
   }
 

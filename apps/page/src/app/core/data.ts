@@ -289,6 +289,8 @@ export interface Sheet {
   light: Light | null;
   /** Whether its bots can follow paths. */
   has_paths: boolean;
+  /** Whether its map is in an old format that has no room for shapes and paths, so that somebody can update it. */
+  is_old: boolean;
   /** The names of the bots that are too high to fly along a path, so that they walk along it. */
   walkers: string[];
   /** The settings that decide about the points. */
@@ -407,6 +409,7 @@ export type Change =
   | { do: 'shape'; coats: Coat[]; place?: [Vec3, Vec3, Vec3]; note?: string }
   | { do: 'labels'; writing: Writing; note?: string }
   | { do: 'hide'; item: string }
+  | { do: 'update' }
   | { do: 'drop'; change: number }
   | { do: 'spawns'; places: Vec3[]; is_only: boolean };
 
@@ -482,6 +485,8 @@ export interface Course {
   change: Change;
   /** How far in centimetres the bot of the copy is beside it at most. */
   beside: number;
+  /** Whether the map is in an old format, so that it has to be updated first. */
+  is_old: boolean;
 }
 
 /** The files of a movement that somebody could save. */

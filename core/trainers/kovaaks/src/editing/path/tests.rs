@@ -172,6 +172,38 @@ fn wrong_paths_are_refused() {
     assert!(error.contains("Reflex"), "{error}");
 }
 
+/// An old map says that it is one until somebody updates it. Then it takes a path, and has the name of a map in the format of
+/// now.
+#[test]
+fn updated_maps_take_paths() {
+    let (settings, _) = TEXT.split_once("[Map Data]").expect("it has a map");
+    let settings = settings.replace("m.json", "m.map");
+    let old = format!(
+        "{settings}[Map Data]\r\nreflex map version 8\r\nglobal\r\n\tentity\r\n\t\ttype PlayerSpawn\r\n"
+    );
+    let path = Change::Path {
+        bot: "a".to_owned(),
+        points: POINTS.to_vec(),
+        speed: 500.0,
+    };
+    let made = |changes: &[Change]| {
+        let mut document = Document::parse(&old).expect("the text is valid");
+        let order = Order {
+            name: "New",
+            changes,
+        };
+        edit(&mut document, order).expect("the changes are valid")
+    };
+    let before = made(&[]);
+    assert!(before.sheet.is_old && !before.sheet.has_paths);
+    let after = made(&[Change::Update, path]);
+    assert!(!after.sheet.is_old && after.sheet.has_paths);
+    let text = String::from_utf8(after.files.content).expect("it is text");
+    assert!(text.contains("MapName=m.json"));
+    let groups = map(&text).spawn_groups;
+    assert!(groups.iter().any(|group| group.path.is_some()));
+}
+
 /// A body that is too high to fly walks at the height of its path, although bodies appear above their spawn points.
 #[test]
 fn high_bodies_keep_their_height() {

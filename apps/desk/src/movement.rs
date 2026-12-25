@@ -47,6 +47,8 @@ pub struct Course {
     pub change: Change,
     /// How far in centimetres the bot of the copy is beside it at most.
     pub beside: f64,
+    /// Whether the map is in an old format, so that it has to be updated first.
+    pub is_old: bool,
 }
 
 /// Which movement somebody saves.
@@ -232,13 +234,20 @@ impl Old<'_> {
             Some(fresh) => fresh.with(self, find)?,
             None => find(self)?,
         };
-        let mut changes = plan.map_or_else(Vec::new, |plan| plan.changes.clone());
-        changes.push(change.clone());
-        let name = "Path".to_owned();
-        let copy = self.version(Some(&Plan { name, changes }), false)?;
-        let copy = copy.ok_or(GONE)?;
+        let mut plan = Plan {
+            name: "Path".to_owned(),
+            changes: plan.map_or_else(Vec::new, |plan| plan.changes.clone()),
+        };
+        let is_old = self.copy(&plan)?.1.is_old;
+        plan.changes.extend(is_old.then_some(Change::Update));
+        plan.changes.push(change.clone());
+        let (copy, _) = self.copy(&plan)?;
         let beside = copy.with(self, |copy| strays(copy, &change, stretch.wish.seed))?;
-        Ok(Course { change, beside })
+        Ok(Course {
+            change,
+            beside,
+            is_old,
+        })
     }
 
     /// Plays it with one seed after the other until there are as many different movements as somebody wants. The first

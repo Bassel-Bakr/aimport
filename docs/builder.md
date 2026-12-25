@@ -129,7 +129,7 @@ keeps every other byte. The files of Aimbeast are packed again, so only what the
 | | KovaaKs | Aimbeast |
 |---|---|---|
 | Settings | lines `Key=Value` of the `.sce` | records of the `.scen` and of the files that it names |
-| Blocks | objects of a JSON map, corners of a Reflex map | entries of the `.map` |
+| Blocks | objects of a JSON map, corners of an old one (see "Old maps") | entries of the `.map` |
 | Name | `Name=` and the file name | the file name; all other files get names that start with it |
 
 Something new has the same form as in the maps that the converters write. A new spawn point in KovaaKs is for the team of the player or for that
@@ -339,7 +339,7 @@ A block that stops nothing goes away.
 - A browser has room to remember about 100,000 vertices of a copy that is not saved. The page says so if there are more.
 - The theme of a player replaces the materials of every map, and so the colours of a shape **[confirmed in the game]**. Nothing
   in a scenario can turn it off. Text labels keep their colours.
-- Maps in the old format of Reflex have no meshes, so there it can only be spawn points.
+- Maps in the old format of Reflex have no meshes, so there it can only be spawn points until somebody updates the map (see "Old maps").
 - The pictures show the mesh in its colours, but also from behind, where the game shows nothing if it only has a front.
 - An SVG with scripts or with pictures from elsewhere is drawn without them. Its lines only count as lines if nothing in it is
   filled, and its fills are only known from attributes, not from its style sheets.
@@ -349,6 +349,30 @@ A block that stops nothing goes away.
 
 A length in the panel is in centimetres as they are in the pictures. A block grows and turns about its middle, although the game
 has its pivot elsewhere. What both games call a turn is a roll, a pitch and a yaw in degrees.
+
+## Old maps
+
+About four in ten installed scenarios of KovaaKs have a map in the old text format of Reflex. Such a map only has blocks with
+corners, spawn points and markers, so nobody can add shapes, photos, text labels, waypoints or round blocks to it, or hide a
+block behind a shape. "Update this map" gives the copy a map in the format of now.
+
+- **Where.** The panels "Map" and "Spawns and shapes" and the dialog "Import a shape" have the button as long as the copy has an old map. Until somebody
+  presses it, the map stays as it is, and what an old map can have still works: moving and copying items, and adding cubes, invisible walls and
+  spawn points.
+- **One change.** "Undo" takes it back like all others, and the original never changes. Shapes with spawn points that were
+  there before can still be changed.
+- **What it does.** The same that KovaaKs does each time it loads an old map (C-093, **[read in the code]**). A block that is a box
+  becomes a cube, and any other one a cut cube. Spawn points keep their place, their turn, their teams and their path, and markers become waypoints with
+  the same name. `MapName` ends in `.json` then.
+- **What goes away** are the materials, the colours, the sky, the lights and the cameras for spectators. KovaaKs reads none of them,
+  so the scenario looks the same without them (inferred).
+- **Size.** The file gets larger, because the new format needs more words. All 814 installed old maps together would grow from 114 MB to
+  569 MB, and the largest one to 11 MB.
+- **Checked** with these 814 maps, without the game: all 26,166 blocks are where they were to within 0.3 mm, and all 447,807 spawn points
+  have the same place, direction and teams, and the 242 with a path have the same one. In the game itself it was not tried yet.
+- **A path** from "Export" needs the format of now, so its copy gets the update with it, as one change together with the path. The dialog says so.
+- **Limits.** Jump pads and teleporters of an old map cannot be updated, so the page refuses the update then. No installed map has any.
+  272 spawn points of two maps are tilted up or down, and lose that. Bots stand upright anyway.
 
 ## Description and tags
 
@@ -380,14 +404,14 @@ The panel "Description" has what the file of the copy says about itself. None of
 ## Limits
 
 - Zones, such as launch pads, teleporters and blocks that hurt, can only be duplicated. In KovaaKs, a new kind of bot needs its own section,
-  and a Reflex map only takes cubes, invisible walls and spawn points.
-- Paths: a Reflex map has no waypoints, so its bots cannot follow any. If the scenario has the same bot several times, all of
+  and an old map only takes cubes, invisible walls and spawn points until it is updated.
+- Paths: an old map takes no waypoints before its update. If the scenario has the same bot several times, all of
   them follow the path from the same place.
-- A Reflex map has corners and no turns. A block that was turned there shows a turn of 0 again, with the box around its corners.
+- An old map has corners and no turns. A block that was turned there shows a turn of 0 again, with the box around its corners.
 - Two settings that must fit together are not checked. The simulation shows what comes out.
 - The limits of the simulation are those of docs/app.md.
 - Spawns and shapes: a saved copy only has the points. Their shape is still there after "Edit a copy" of the original, where the changes are
-  remembered, but not after opening the saved copy itself. A Reflex map takes no waypoints. A bot that does not fly falls down from spawn
+  remembered, but not after opening the saved copy itself. A bot that does not fly falls down from spawn
   points in the air.
 - Aimbeast: taking a path away also gives the bot and the scenario their old settings back, except those that somebody has changed since then. A path that became a track of
   launch pads is not read back as a path, so a conversion to KovaaKs only has what C-041 makes of launch pads. If several bots of a

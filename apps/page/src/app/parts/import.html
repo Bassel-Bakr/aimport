@@ -196,10 +196,11 @@
           </button>
           }
         </div>
-        @if (missing().length) {
+        @if (builder.sheet()?.is_old) {
+        <app-update-map class="mt-1" />
+        } @else if (missing().length) {
         <span class="text-muted-foreground text-xs leading-relaxed">
-          {{ isKovaaks() ? 'Props and paths need a map in the newer format of KovaaKs.' : 'Aimbeast
-          has no meshes, so there are no props.' }}
+          Aimbeast has no meshes, so there are no props.
         </span>
         }
       </div>

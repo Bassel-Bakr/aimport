@@ -612,8 +612,8 @@ global
     initialSpawn` (4019), `String32 path` (242), `Bool8 loopingPath` (210). In `.sce` use these are the
     player/bot spawn points (a body appears above it by its `MainBBHeight`, see C-018 in
     `docs/porting-followup.md`; maps are authored for Reflex duel modes).
-  - `Target`: `Vector3 position` (590), `Vector3 angles` (579), `String32 name end` (550 of 590) —
-    Reflex target entities; their role in KovaaK's (ignored vs converted to bot paths) is **unverified**.
+  - `Target`: `Vector3 position` (590), `Vector3 angles` (579), `String32 name` (550 of 590, `end` in 352). KovaaK's makes
+    waypoints of them, whose names the `path` of a `PlayerSpawn` lists (C-093 in `docs/porting-followup.md`).
   - `CameraPath`: `UInt8 posLerp` / `angleLerp` (795 each), optional `UInt32 entityIdAttachedTo` (649).
   - `Effect`: `Vector3 position` (410), `String64 effectName end` (404), optional `Vector3 angles` (7).
 - Entity properties are parsed leniently: a port may ignore unknown property names but should keep all
@@ -670,8 +670,8 @@ suggested porting stance.
 9. **Weapon Profile field list** (250 keys) includes older/duplicated fields (`PBS0..15`, `PSR0..29`,
     `RecoilNegatable`, `FullyAutomatic`, `ADSZoomFactor`, particle keys) whose overlaps are unclear;
     `PBS10..15` appear only in 3 installed files. `ADSScope` mixes `No Scope` with numeric-looking `50`.
-10. **Reflex map semantics**: how `Target` entities and brush face flags (`0x00000000`) are used by
-    the game is unverified; `PlayerSpawn` positions/angles/team bools are the usable spawn data.
+10. **Reflex map semantics**: answered in C-093 of `docs/porting-followup.md`. The colours of faces and all entities
+    besides `PlayerSpawn`, `Target`, `JumpPad` and `Teleporter` have no effect.
 11. **Playback**: answered in `kovaaks-decompiled.md` §10. Only what `PlaybackOptions.OverrideDodgeTime` does is open.
 12. **Missing keys = defaults**: default values for omitted keys are not stored anywhere; a writer
     must emit the full Appendix A set (the 94 top keys + all family keys) to round-trip safely.

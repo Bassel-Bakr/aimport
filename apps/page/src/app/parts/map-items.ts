@@ -10,6 +10,7 @@ import { type Vec3, each } from '../core/vectors';
 import { Builder, type Root } from '../state/builder';
 import { Panes } from '../state/panes';
 import { Session } from '../state/session';
+import { UpdateMap } from './update-map';
 import { Wheel } from './wheel';
 
 const ICONS: Record<Item['kind'], string> = {
@@ -28,7 +29,7 @@ const NUMBERS = [
 /** Adds things to the map, and changes the chosen one. */
 @Component({
   selector: 'app-map',
-  imports: [DecimalPipe, Wheel],
+  imports: [DecimalPipe, UpdateMap, Wheel],
   templateUrl: './map-items.html',
   host: { class: 'flex flex-col gap-3' },
 })

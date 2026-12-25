@@ -8,7 +8,7 @@ mod trails;
 
 use crate::editing::path::Course;
 use crate::editing::trails::Trails;
-use crate::file::format::{Document, Line, Map, Section};
+use crate::file::format::{Document, Line, Section};
 use crate::file::header;
 use crate::map::light::LIGHT;
 use crate::map::pieces::Pieces;
@@ -22,6 +22,9 @@ const TOP: &str = "top";
 
 /// The setting with the name of a scenario or a section, which only the name of the copy changes.
 const NAME: &str = "Name";
+
+/// The setting with the name of the file of the map.
+const MAP_NAME: &str = "MapName";
 
 /// Settings that name sections, besides those that end with `ProfileNames`.
 const NAMING: [&str; 5] = [
@@ -198,6 +201,10 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
             Change::Shape { coats, place, note } => pieces.shape(coats, *place, note.as_deref())?,
             Change::Labels { writing, note } => pieces.write(writing, note.as_deref())?,
             Change::Hide { item } => pieces.hide(item)?,
+            Change::Update => {
+                pieces.update()?;
+                name_new_map(top);
+            }
             Change::Drop { change } => {
                 pieces.take_back(*change);
                 trails.take_back(*change, sections);
@@ -215,12 +222,10 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
     let items = pieces.items();
     let kinds = pieces.kinds();
     let colours = pieces.free_colours();
-    let text = pieces.text();
+    let is_old = pieces.is_old();
+    let map = pieces.map();
     notes::put(sections, &pieces.marks());
-    document.map = match map {
-        Map::Json(_) => Map::Json(text.into()),
-        Map::Reflex(_) => Map::Reflex(text.into()),
-    };
+    document.map = map;
     let sheet = Sheet {
         groups: groups(document),
         items,
@@ -228,6 +233,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         colours,
         light: colours.is_some().then_some(LIGHT),
         has_paths: colours.is_some(),
+        is_old,
         walkers: path::walkers(&document.sections),
         dials: DIALS,
         about: ABOUT,
@@ -250,6 +256,14 @@ fn rename(top: &mut Vec<Line>, name: &str) {
             value: name.to_owned().into(),
         };
         top.insert(0, line);
+    }
+}
+
+/// Gives the map the ending of one in the format of now.
+fn name_new_map(top: &mut [Line]) {
+    let stem = text(top, MAP_NAME).and_then(|name| name.strip_suffix(".map"));
+    if let Some(name) = stem.map(|stem| format!("{stem}.json")) {
+        replace(top, MAP_NAME, &name);
     }
 }
 

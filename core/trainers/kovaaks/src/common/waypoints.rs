@@ -19,6 +19,20 @@ pub(crate) struct Path {
     pub(crate) looping: bool,
 }
 
+impl Path {
+    /// Returns the way along waypoints with these names, which have commas between them, if all of them are there.
+    pub(crate) fn along(
+        names: &str,
+        looping: bool,
+        place: impl Fn(&str) -> Option<Point>,
+    ) -> Option<Self> {
+        let names = names.split(',').map(str::trim);
+        let points: Option<Vec<_>> = names.filter(|name| !name.is_empty()).map(place).collect();
+        let points = points.filter(|points| !points.is_empty())?;
+        Some(Self { points, looping })
+    }
+}
+
 /// The waypoints of a map.
 pub(crate) struct Waypoints<'a> {
     /// Where they are, by their names. Other objects can move characters there.

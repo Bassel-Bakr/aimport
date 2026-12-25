@@ -9,6 +9,7 @@ pub(crate) mod reflex;
 mod shapes;
 #[cfg(test)]
 mod tests;
+mod update;
 
 use std::borrow::Cow;
 use std::iter;
@@ -51,7 +52,7 @@ const fn kind_of(id: &'static str, name: &'static str) -> Kind {
 }
 
 /// Reason for waypoints in a map that cannot have any.
-const OLD: &str = "this map is in the old format of Reflex, which has no waypoints, but you can export places there";
+const OLD: &str = "this map is in the old format of Reflex, which has no waypoints. Update the map first, or export places";
 
 /// Reason for items whose text is too unusual.
 const UNUSUAL: &str = "this item cannot be moved";
@@ -65,7 +66,7 @@ pub(crate) struct Pieces<'a> {
     /// The objects, and in a Reflex map also all other blocks.
     all: Vec<Piece>,
     /// The text after the last object.
-    end: &'a str,
+    end: Cow<'a, str>,
     /// Whether something new has a place between both.
     is_open: bool,
     /// How the objects are written.
@@ -196,7 +197,7 @@ impl<'a> Pieces<'a> {
                 start: "".into(),
                 sets: 0..0,
                 all: reflex::split(text),
-                end: "",
+                end: "".into(),
                 is_open: true,
                 form: Form::Reflex,
                 scale,
@@ -236,7 +237,7 @@ impl<'a> Pieces<'a> {
             start: text[..start].into(),
             sets: sets.filter(|sets| sets.end <= start).unwrap_or(0..0),
             all: labels::joined(all),
-            end: &text[end..],
+            end: text[end..].into(),
             is_open,
             form: Form::Json {
                 origin: objects::origin(&outline.version),
@@ -400,6 +401,20 @@ impl<'a> Pieces<'a> {
             text.push_str(if index > 0 { &piece.gap } else { "" });
             text.push_str(&piece.text);
         }
-        text + self.end
+        text + &self.end
+    }
+
+    /// Returns the whole map.
+    pub(crate) fn map(&self) -> Map<'static> {
+        let text = self.text().into();
+        match self.form {
+            Form::Json { .. } => Map::Json(text),
+            Form::Reflex => Map::Reflex(text),
+        }
+    }
+
+    /// Tells whether the map is in the old format.
+    pub(crate) fn is_old(&self) -> bool {
+        matches!(self.form, Form::Reflex)
     }
 }

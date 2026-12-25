@@ -38,6 +38,8 @@ pub struct Sheet {
     pub light: Option<Light>,
     /// Whether its bots can follow paths.
     pub has_paths: bool,
+    /// Whether its map is in an old format that has no room for shapes and paths, so that somebody can update it.
+    pub is_old: bool,
     /// The names of the bots that are too high to fly along a path, so that they walk along it.
     pub walkers: Vec<String>,
     /// The settings that decide about the points.
@@ -357,6 +359,8 @@ pub enum Change {
         /// Its name.
         item: String,
     },
+    /// Gives an old map the format of now.
+    Update,
     /// Takes away all that an earlier change has put into the map, but no copies of it. What it had replaced is back.
     Drop {
         /// The position of that change.

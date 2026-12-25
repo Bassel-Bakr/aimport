@@ -356,6 +356,7 @@ pub(crate) fn edit(
     let items = map.map(|map| Items(&mut map.object.records, &mut marks).all());
     let sheet = Sheet {
         has_paths: items.is_some(),
+        is_old: false,
         groups: files.iter().map(Stored::group).collect(),
         kinds: items.as_ref().map_or_else(Vec::new, |_| Items::kinds()),
         items: items.unwrap_or_default(),
@@ -394,6 +395,9 @@ fn lasting(changes: &[Change]) -> Vec<bool> {
 /// Reason for shapes, which would need meshes.
 const NO_SHAPES: &str =
     "Aimbeast has no meshes, so a shape can only become a path or spawn points here";
+
+/// Reason for a map that needs no update.
+const NO_OLD_MAPS: &str = "maps of Aimbeast have no old format";
 
 /// Makes one change.
 fn apply(
@@ -484,6 +488,7 @@ fn change_map(files: &mut [Stored], marks: &mut Marks, change: &Change) -> Resul
         Change::Shape { .. } | Change::Labels { .. } | Change::Hide { .. } => {
             Err(NO_SHAPES.to_owned())
         }
+        Change::Update => Err(NO_OLD_MAPS.to_owned()),
         Change::Spawns { places, is_only } => {
             if *is_only {
                 items.clear((!is_ordered).then_some(group));

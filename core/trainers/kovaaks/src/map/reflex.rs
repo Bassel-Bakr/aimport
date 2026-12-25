@@ -4,12 +4,15 @@
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
+
 use crate::common::teams::Teams;
+use crate::common::waypoints::Path;
 use crate::map::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
 use crate::map::read::{Layout, Place};
 use contracts::scenario::map::Area;
 use geometry::mesh::{Part, Placement};
-use geometry::solid::Surface;
+use geometry::solid::{Solid, Surface};
 use geometry::space::{Point, Rotation};
 use support::settings::parse_signed;
 
@@ -18,6 +21,15 @@ const LIGHT: &str = "it only changes the light or the sky";
 
 /// Reason for brushes without enough usable corners.
 const NO_CORNERS: &str = "it does not have between 4 and 32 usable corners";
+
+/// What a place is that paths lead to.
+pub(crate) const MARKER: &str = "Target";
+
+/// What a place is where characters appear.
+pub(crate) const SPAWN: &str = "PlayerSpawn";
+
+/// What moves characters.
+pub(crate) const MOVERS: [&str; 2] = ["Teleporter", "JumpPad"];
 
 /// Most words of a line that matter.
 const MOST_WORDS: usize = 64;
@@ -54,7 +66,13 @@ pub(crate) struct Entity {
     /// How it is turned about the axis up, in degrees.
     pub(crate) yaw: f64,
     /// The teams that may use it.
-    teams: Teams,
+    pub(crate) teams: Teams,
+    /// Its name, by which a path finds it.
+    pub(crate) name: String,
+    /// The names of the markers along which bots from here go, with commas between them.
+    pub(crate) path: String,
+    /// Whether they go back to the first marker after the last one.
+    pub(crate) looping: bool,
 }
 
 /// Reads the blocks of a map. Those that are not in `global` do not count, and unknown lines have no
@@ -79,15 +97,30 @@ pub(crate) fn read(text: &str) -> Layout {
             (_, None) => {}
         }
     }
+    let markers = markers(&blocks);
     let mut layout = Layout::default();
     for block in blocks {
         match block {
             Block::Brush(brush) => brush.add_to(&mut layout),
-            Block::Entity(entity) => entity.add_to(&mut layout),
+            Block::Entity(entity) => entity.add_to(&markers, &mut layout),
             Block::Hidden => {}
         }
     }
     layout
+}
+
+/// Returns where the markers of a map are, by their names. The first one with a name counts.
+fn markers(blocks: &[Block]) -> BTreeMap<String, Point> {
+    let mut markers = BTreeMap::new();
+    for block in blocks {
+        if let Block::Entity(entity) = block
+            && entity.kind == MARKER
+        {
+            let place = markers.entry(entity.name.clone());
+            place.or_insert(entity.position);
+        }
+    }
+    markers
 }
 
 /// Tells whether a line starts with a name, as the game does. A note may follow.
@@ -161,21 +194,24 @@ impl Brush {
 
     /// Adds the solid to a map.
     fn add_to(self, layout: &mut Layout) {
-        let is_usable = (4..=MOST_CORNERS).contains(&self.corners.len());
-        let corners = self.corners.into_iter().collect::<Option<Vec<_>>>();
-        match corners.filter(|_| is_usable) {
-            Some(corners) => {
-                let place = Placement {
-                    position: Point::default(),
-                    rotation: Rotation::default(),
-                    scale: Point::new(1.0, 1.0, 1.0),
-                };
-                let surface = self.surface.unwrap_or(Surface::Wall);
-                let solid = Part::convex(&corners).place(&place, surface);
-                layout.solids.push(solid);
-            }
+        match self.solid() {
+            Some(solid) => layout.solids.push(solid),
             None => layout.leave_out("brush", NO_CORNERS),
         }
+    }
+
+    /// Returns the solid, if it has enough usable corners.
+    pub(crate) fn solid(self) -> Option<Solid> {
+        let is_usable = (4..=MOST_CORNERS).contains(&self.corners.len());
+        let corners = self.corners.into_iter().collect::<Option<Vec<_>>>();
+        let corners = corners.filter(|_| is_usable)?;
+        let place = Placement {
+            position: Point::default(),
+            rotation: Rotation::default(),
+            scale: Point::new(1.0, 1.0, 1.0),
+        };
+        let surface = self.surface.unwrap_or(Surface::Wall);
+        Some(Part::convex(&corners).place(&place, surface))
     }
 }
 
@@ -187,6 +223,9 @@ impl Entity {
             position: Point::default(),
             yaw: 0.0,
             teams: Teams(0b11),
+            name: String::new(),
+            path: String::new(),
+            looping: false,
         }
     }
 
@@ -198,15 +237,21 @@ impl Entity {
             ["Vector3", "angles", yaw, ..] => self.yaw = parse_signed(yaw).unwrap_or_default(),
             ["Bool8", key, "0"] if key.eq_ignore_ascii_case("teamA") => self.teams.0 &= !0b01,
             ["Bool8", key, "0"] if key.eq_ignore_ascii_case("teamB") => self.teams.0 &= !0b10,
+            [_, key, words @ ..] if key.eq_ignore_ascii_case("name") => self.name = words.join(" "),
+            [_, key, words @ ..] if key.eq_ignore_ascii_case("path") => self.path = words.join(" "),
+            [_, key, value] if key.eq_ignore_ascii_case("loopingPath") => {
+                self.looping = *value == "1";
+            }
             _ => {}
         }
     }
 
-    /// Adds the object to a map, if it is a spawn point.
-    fn add_to(self, layout: &mut Layout) {
+    /// Adds the object to a map with these markers, if it is a spawn point.
+    fn add_to(self, markers: &BTreeMap<String, Point>, layout: &mut Layout) {
         let reason = match self.kind.as_str() {
             "WorldSpawn" => return,
-            "PlayerSpawn" => {
+            SPAWN => {
+                let path = Path::along(&self.path, self.looping, |name| markers.get(name).copied());
                 layout.places.push(Place {
                     area: Area {
                         position: self.position,
@@ -215,14 +260,14 @@ impl Entity {
                     },
                     teams: self.teams,
                     characters: String::new(),
-                    path: None,
+                    path,
                 });
                 return;
             }
             "CameraPath" => "it only moves a camera for spectators",
             "Effect" => LIGHT,
-            "Target" => "it only marks where other objects lead to",
-            "Teleporter" | "JumpPad" => TRANSPORT,
+            MARKER => "it only marks where other objects lead to",
+            kind if MOVERS.contains(&kind) => TRANSPORT,
             _ => UNKNOWN,
         };
         layout.leave_out(&self.kind, reason);

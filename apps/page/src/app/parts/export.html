@@ -138,7 +138,12 @@
             course.speed | number: '1.0-0' }} cm/s, again and again. You see it in the pictures
             before you save the copy.
           </span>
-          @if (course.beside) {
+          @if (course.isOld) {
+          <span class="text-muted-foreground mt-1.5 block text-xs leading-relaxed">
+            Paths need a map in the newer format of KovaaKs, so the copy gets one. Blocks and spawn
+            points stay where they are.
+          </span>
+          } @if (course.beside) {
           <span class="mt-1.5 block text-xs leading-relaxed text-close">
             It gets up to {{ course.beside | number: '1.1-1' }} m away from the stretch, because
             tall or very fast bots cannot follow waypoints closely. “Places” keeps it exactly.

@@ -114,15 +114,20 @@ pub(crate) fn end<'a>(pieces: impl Iterator<Item = &'a str>) -> usize {
     last.map_or(0, |(index, _)| index + 1)
 }
 
-/// Reads a block, if it is a solid or a spawn point.
-pub(crate) fn read(text: &str) -> Option<Shown> {
+/// Reads a block, if it is one that counts.
+pub(crate) fn block(text: &str) -> Option<Block> {
     let mut lines = text.lines();
     let first = lines.next().filter(|line| line.starts_with('\t'))?;
     let mut block = Block::new(first);
     for line in lines.filter(|line| !line.trim().is_empty()) {
         block.read(&line.split_whitespace().collect::<Vec<_>>());
     }
-    match block {
+    Some(block)
+}
+
+/// Reads a block, if it is a solid or a spawn point.
+pub(crate) fn read(text: &str) -> Option<Shown> {
+    match block(text)? {
         Block::Brush(brush) => solid(brush),
         Block::Entity(entity) => spawn(&entity),
         Block::Hidden => None,

@@ -57,6 +57,7 @@ import { Notice } from '../state/notice';
 import { Photos, type Step } from '../state/photos';
 import { Session } from '../state/session';
 import { Hint } from './hint';
+import { UpdateMap } from './update-map';
 import { Wheel } from './wheel';
 
 const FONTS = [
@@ -142,7 +143,7 @@ function triangles(area: Area): string {
 /** Asks for a picture or text and what it becomes, and shows what somebody gets. */
 @Component({
   selector: 'app-import',
-  imports: [DecimalPipe, Hint, Wheel],
+  imports: [DecimalPipe, Hint, UpdateMap, Wheel],
   templateUrl: './import.html',
 })
 export class Import {
