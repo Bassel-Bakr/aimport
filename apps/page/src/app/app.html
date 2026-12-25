@@ -95,8 +95,10 @@
 <app-help class="flex min-h-0 flex-1 flex-col md:flex-row" (closed)="closeHelp(help)" />
 }
 <div
-  class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)] md:grid-rows-1 xl:grid-cols-[22rem_minmax(0,1fr)_25rem]"
+  class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[var(--left)_minmax(0,1fr)] md:grid-rows-1 xl:grid-cols-[var(--left)_minmax(0,1fr)_var(--right)]"
   [hidden]="panes.isHelp()"
+  [style.--left]="column('left')"
+  [style.--right]="column('right')"
 >
   <div class="bg-side p-2.5 pb-0 md:hidden">
     <div class="segments flex" role="group" aria-label="What is shown">
@@ -113,13 +115,21 @@
     </div>
   </div>
   <aside
-    class="bg-side min-h-0 flex-col md:flex md:border-e"
+    class="bg-side relative min-h-0 flex-col md:flex md:border-e"
     [class]="panes.place() === 'list' ? 'flex' : 'hidden'"
-    aria-label="Scenarios"
+    [attr.aria-label]="builder.isOn() ? 'Edit a copy' : 'Scenarios'"
   >
-    <app-browse class="flex min-h-0 flex-1 flex-col gap-2.5 p-2.5 pb-0" [hidden]="builder.isOn()" />
+    @if (layout.isClosed('left')) {
+    <app-rail class="flex min-h-0" side="left" />
+    } @else {
+    <app-edge class="max-md:hidden" side="left" />
+    }
+    <app-browse
+      class="flex min-h-0 flex-1 flex-col gap-2.5 p-2.5 pb-0"
+      [hidden]="builder.isOn() || layout.isClosed('left')"
+    />
     @if (builder.isOn()) {
-    <app-editor class="flex min-h-0 flex-1 flex-col text-sm" />
+    <app-editor class="flex min-h-0 flex-1 flex-col text-sm" [hidden]="layout.isClosed('left')" />
     }
   </aside>
   <div
@@ -168,27 +178,51 @@
     </main>
     <aside
       #about
-      class="bg-side flex-col max-xl:shrink-0 max-xl:border-t xl:flex xl:min-h-0 xl:border-s"
+      class="bg-side relative flex-col max-xl:shrink-0 max-xl:border-t xl:flex xl:min-h-0 xl:border-s"
       [class]="session.id() === null ? 'hidden' : 'flex'"
       aria-label="About the scenario"
     >
+      @let isClosed = layout.isClosed('right'); @if (isClosed) {
+      <app-rail class="hidden min-h-0 xl:flex" side="right" [tabs]="tabs()" />
+      } @else {
+      <app-edge class="max-xl:hidden" side="right" />
+      } @if (builder.isOn() && (layout.panels('right').length || layout.drop())) {
+      <app-panels
+        class="min-h-20 border-b p-3 xl:max-h-1/2 xl:overflow-y-auto"
+        side="right"
+        [class.xl:hidden]="isClosed"
+      />
+      }
       <div
-        class="bg-side flex h-11.5 shrink-0 border-b px-2 max-xl:sticky max-xl:top-0 max-xl:z-10"
+        class="bg-side flex h-12 shrink-0 items-stretch border-b px-1.5 max-xl:sticky max-xl:top-0 max-xl:z-10"
         role="group"
         aria-label="Page"
+        [class.xl:hidden]="isClosed"
       >
         @for (it of tabs(); track it.tab) {
         <button
-          class="tab"
+          class="tab flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-xs"
           type="button"
-          [attr.aria-pressed]="it.tab === tab()"
-          (click)="panes.tab.set(it.tab)"
+          [attr.aria-pressed]="it.tab === tab() && !isClosed"
+          (click)="show(it.tab)"
         >
-          {{ it.name }}
+          <span class="icon" [class]="it.icon"></span>{{ it.name }}
         </button>
         }
+        <button
+          class="btn btn-icon btn-sm text-muted-foreground ms-1 self-center max-md:hidden"
+          type="button"
+          data-tip
+          [attr.aria-label]="isClosed ? 'Open this side' : 'Close this side'"
+          (click)="layout.close('right', !isClosed)"
+        >
+          <span
+            class="icon"
+            [class]="isClosed ? 'icon-[lucide--panel-right-open]' : 'icon-[lucide--panel-right-close]'"
+          ></span>
+        </button>
       </div>
-      <div class="p-3.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
+      <div class="p-3.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto" [hidden]="isClosed">
         @switch (tab()) { @case ('report') { <app-report /> } @case ('numbers') { <app-numbers /> }
         @case ('playing') { <app-playing /> } @case ('score') { <app-score /> } @case ('similar') {
         <app-similar /> } }

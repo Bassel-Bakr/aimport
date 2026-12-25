@@ -130,6 +130,23 @@
   .card {
     @apply bg-card ring-foreground/10 rounded-xl shadow-xs ring-1;
   }
+  /* A panel of the editor. A line above it shows that one that is dragged goes there. */
+  .panel {
+    @apply data-before:before:bg-searched relative scroll-mt-3 data-before:before:absolute data-before:before:inset-x-0 data-before:before:-top-2 data-before:before:h-1 data-before:before:rounded-full data-held:opacity-50;
+  }
+  .panel-grip {
+    @apply text-muted-foreground/60 hover:text-foreground focus-visible:ring-ring/50 flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md outline-none focus-visible:ring-3 active:cursor-grabbing;
+  }
+  .panel-head {
+    @apply focus-visible:ring-ring/50 flex h-10 w-full min-w-0 items-center gap-2 rounded-md pe-3 text-start font-medium outline-none focus-visible:ring-3;
+  }
+  /* The edge of a side, which somebody can drag. */
+  .edge::after {
+    @apply absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 transition-colors content-[''];
+  }
+  .edge:is(:hover, [data-held])::after {
+    @apply bg-searched;
+  }
   /* A colour that somebody can change. */
   .swatch {
     @apply border-input size-7 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-md border bg-transparent p-0;

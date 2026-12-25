@@ -1,24 +1,35 @@
 @if (isWeb && catalog.all().length) {
 <app-files look="btn-outline" />
 } @if (catalog.all().length) {
-<label class="group-box shrink-0">
-  <span class="icon icon-[lucide--search]"></span>
-  <input
-    #search
-    class="input"
-    type="search"
-    aria-label="Search scenarios by name"
-    autocomplete="off"
-    [placeholder]="hint()"
-    [value]="catalog.search()"
-    (input)="catalog.search.set(search.value)"
-  />
-  @if (catalog.search()) {
-  <output class="pe-2.5 text-xs tabular-nums" aria-label="Found"
-    >{{ catalog.found().length | number }}</output
+<div class="flex shrink-0 gap-1">
+  <label class="group-box min-w-0 flex-1">
+    <span class="icon icon-[lucide--search]"></span>
+    <input
+      #search
+      class="input"
+      type="search"
+      aria-label="Search scenarios by name"
+      autocomplete="off"
+      [placeholder]="hint()"
+      [value]="catalog.search()"
+      (input)="catalog.search.set(search.value)"
+    />
+    @if (catalog.search()) {
+    <output class="pe-2.5 text-xs tabular-nums" aria-label="Found"
+      >{{ catalog.found().length | number }}</output
+    >
+    }
+  </label>
+  <button
+    class="btn btn-icon btn-sm text-muted-foreground max-md:hidden"
+    type="button"
+    data-tip
+    aria-label="Close this side"
+    (click)="layout.close('left', true)"
   >
-  }
-</label>
+    <span class="icon icon-[lucide--panel-left-close]"></span>
+  </button>
+</div>
 } @if (games().length > 2) {
 <div class="segments shrink-0" role="group" aria-label="Game">
   @for (it of games(); track it.name) {

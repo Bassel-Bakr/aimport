@@ -1,0 +1,35 @@
+<button
+  class="btn btn-icon btn-sm text-foreground"
+  type="button"
+  data-tip
+  [attr.aria-label]="side() === 'left' ? 'Open the left side' : 'Open the right side'"
+  (click)="layout.close(side(), false)"
+>
+  <span
+    class="icon"
+    [class]="side() === 'left' ? 'icon-[lucide--panel-left-open]' : 'icon-[lucide--panel-right-open]'"
+  ></span>
+</button>
+@if (builder.isOn()) { @for (id of layout.panels(side()); track id) {
+<button
+  class="btn btn-icon btn-sm"
+  type="button"
+  data-tip
+  [attr.aria-label]="panels[id].name"
+  (click)="show(id)"
+>
+  <span class="icon" [class]="panels[id].icon"></span>
+</button>
+} } @if (tabs().length) {
+<hr class="my-1 w-6" />
+} @for (it of tabs(); track it.tab) {
+<button
+  class="btn btn-icon btn-sm"
+  type="button"
+  data-tip
+  [attr.aria-label]="it.name"
+  (click)="panes.tab.set(it.tab); layout.close(side(), false)"
+>
+  <span class="icon" [class]="it.icon"></span>
+</button>
+}

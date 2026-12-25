@@ -8,7 +8,12 @@
   >
     <span class="icon icon-[lucide--arrow-left]"></span>
   </button>
-  <h2 class="me-auto text-base font-semibold tracking-tight">Edit a copy</h2>
+  <h2
+    class="me-auto min-w-0 truncate text-base font-semibold tracking-tight"
+    [class.sr-only]="builder.isSure()"
+  >
+    Edit a copy
+  </h2>
   <button
     class="btn btn-sm px-2"
     type="button"
@@ -51,219 +56,25 @@
     <span class="icon icon-[lucide--trash-2]"></span>
   </button>
   }
+  <button
+    class="btn btn-icon btn-sm max-md:hidden"
+    type="button"
+    data-tip
+    aria-label="Close this side"
+    (click)="layout.close('left', true)"
+  >
+    <span class="icon icon-[lucide--panel-left-close]"></span>
+  </button>
 </div>
 <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 *:shrink-0">
-  <section class="card flex flex-col gap-3 p-3">
-    <label class="flex flex-col gap-1.5 font-medium">
-      Name
-      <input
-        #name
-        class="input font-normal"
-        type="text"
-        maxlength="100"
-        autocomplete="off"
-        [value]="builder.name()"
-        (change)="builder.rename(name.value)"
-      />
-    </label>
-    @if (builder.converts()) {
-    <label class="text-muted-foreground flex items-center justify-between gap-3">
-      Also save its conversion for {{ builder.other() }}
-      <input
-        #both
-        class="switch"
-        type="checkbox"
-        role="switch"
-        [checked]="builder.hasBoth()"
-        (change)="builder.hasBoth.set(both.checked)"
-      />
-    </label>
-    }
-    <button
-      class="btn btn-primary"
-      type="button"
-      [disabled]="builder.isSaving()"
-      (click)="builder.save()"
-    >
-      @if (builder.conflicts()) {
-      <span class="icon icon-[lucide--replace]"></span>Replace {{ builder.conflicts() }} files }
-      @else { <span class="icon icon-[lucide--save]"></span>Save }
-    </button>
-  </section>
-  <app-details />
-  <section class="card flex flex-col gap-3 p-3">
-    <h3 class="font-medium">Map</h3>
-    @if (builder.sheet()?.kinds?.length) {
-    <div class="flex gap-2">
-      <select #kind class="select" aria-label="What to add">
-        @for (it of builder.sheet()?.kinds; track it.id) {
-        <option [value]="it.id">{{ it.name }}</option>
-        }
-      </select>
-      <button
-        class="btn btn-outline btn-icon btn-sm"
-        type="button"
-        data-tip
-        aria-label="Add it to the map"
-        (click)="builder.addItem(kind.value, session.showsClips())"
-      >
-        <span class="icon icon-[lucide--plus]"></span>
-      </button>
-    </div>
-    <button class="btn btn-outline btn-sm" type="button" (click)="panes.shape.set('add')">
-      <span class="icon icon-[lucide--shapes]"></span>Import a shape
-    </button>
-    } @if (builder.shapes().length) {
-    <div class="flex flex-col gap-1">
-      <h4 class="text-muted-foreground flex items-center gap-2">
-        Shapes<span class="badge">{{ builder.shapes().length }}</span>
-      </h4>
-      <ul class="-mx-1 flex max-h-56 flex-col overflow-y-auto" aria-label="Shapes">
-        @for (shape of builder.shapes(); track shape.item.id) {
-        <li
-          class="hover:bg-muted/60 has-aria-[current=true]:bg-muted flex items-center rounded-md pe-1"
-        >
-          <button
-            class="line px-2"
-            type="button"
-            [attr.aria-current]="shape.item.id === builder.chosen()?.id"
-            (click)="builder.choose(shape.item.id)"
-          >
-            <span class="flex shrink-0 self-center">
-              @for (colour of shape.item.mesh?.colours?.slice(0, 5); track $index) {
-              <span
-                class="border-side -ms-1 size-3.5 rounded-full border first:ms-0"
-                [style.background]="'#' + colour"
-              ></span>
-              } @empty { <span class="icon icon-[lucide--shapes] text-muted-foreground"></span> }
-            </span>
-            <span class="min-w-0 flex-1 truncate">{{ titled(shape) }}</span>
-            <span class="text-muted-foreground text-xs tabular-nums"
-              >{{ shape.item.mesh?.corners | number }} vertices</span
-            >
-          </button>
-          @if (shape.root) {
-          <button
-            class="btn btn-icon btn-xs text-muted-foreground hover:text-foreground"
-            type="button"
-            data-tip="Edit"
-            [attr.aria-label]="'Edit ' + titled(shape)"
-            (click)="rework(shape.item.id)"
-          >
-            <span class="icon icon-[lucide--pencil]"></span>
-          </button>
-          }
-          <button
-            class="btn btn-icon btn-xs text-muted-foreground hover:text-foreground"
-            type="button"
-            data-tip="Delete"
-            [attr.aria-label]="'Delete ' + titled(shape)"
-            (click)="builder.choose(shape.item.id); builder.act('remove')"
-          >
-            <span class="icon icon-[lucide--trash-2]"></span>
-          </button>
-        </li>
-        }
-      </ul>
-    </div>
-    } @if (builder.chosen(); as chosen) {
-    <div class="flex items-center gap-1 border-t pt-3">
-      <span class="icon me-1" [class]="icon()"></span>
-      <span class="me-auto font-medium wrap-anywhere">{{ chosen.name }}</span>
-      <button
-        class="btn btn-icon btn-sm"
-        type="button"
-        data-tip
-        aria-label="Duplicate"
-        (click)="builder.act('copy')"
-      >
-        <span class="icon icon-[lucide--copy]"></span>
-      </button>
-      <button
-        class="btn btn-icon btn-sm"
-        type="button"
-        data-tip
-        aria-label="Delete"
-        (click)="builder.act('remove')"
-      >
-        <span class="icon icon-[lucide--trash-2]"></span>
-      </button>
-    </div>
-    @if (builder.root() || chosen.mesh) {
-    <div class="flex gap-2">
-      @if (builder.root()) {
-      <button class="btn btn-outline btn-sm flex-1" type="button" (click)="rework(chosen.id)">
-        <span class="icon icon-[lucide--pencil]"></span>Edit shape
-      </button>
-      }
-      <button
-        class="btn btn-outline btn-sm flex-1"
-        type="button"
-        data-tip="Move it to where the upper picture looks"
-        [disabled]="builder.isStale"
-        (click)="bring()"
-      >
-        <span class="icon icon-[lucide--focus]"></span>Bring here
-      </button>
-    </div>
-    } @if (builder.root()) {} @else if (canReplace()) {
-    <button class="btn btn-outline btn-sm" type="button" (click)="panes.shape.set('replace')">
-      <span class="icon icon-[lucide--replace]"></span>Replace with a shape
-    </button>
-    } @else if (chosen.mesh) {
-    <p class="text-muted-foreground text-xs leading-relaxed">
-      {{ chosen.change === null ? 'Another tool has made this mesh, so its picture is not known.' :
-      'This shape is from before shapes could be edited. To change it, delete it and import it
-      again.' }}
-    </p>
-    } @for (row of numbers(); track row.key + builder.refusals()) {
-    <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1.5">
-      <span class="text-muted-foreground">{{ row.name }} {{ row.unit }}</span>
-      @for (value of row.values; track $index) {
-      <input
-        #number
-        class="input px-2"
-        type="number"
-        step="any"
-        [appWheel]="{ step: row.step, isSigned: row.key !== 'size' }"
-        [attr.aria-label]="row.name + ', ' + row.axes[$index]"
-        [attr.data-tip]="row.axes[$index]"
-        [value]="value"
-        (change)="change(row.key, $index, number)"
-      />
-      }
-    </div>
-    }
-    <p class="text-muted-foreground text-xs leading-relaxed">
-      Drag to move, with <kbd class="kbd">Shift</kbd> up and down. Steps are 10 cm, but not with
-      <kbd class="kbd">Alt</kbd>.
-    </p>
-    } @else {
-    <p class="text-muted-foreground">Click something in the picture of your copy to change it.</p>
-    }
-  </section>
-  <section class="card p-2" aria-label="Settings">
-    @for (group of groups().used; track group.id) {
-    <details [appGroup]="group"></details>
-    } @if (groups().unused; as unused) {
-    <details
-      #box
-      class="fold"
-      [open]="builder.open().has('unused')"
-      (toggle)="builder.fold('unused', box.open)"
-    >
-      <summary>
-        <span class="icon icon-[lucide--archive] text-muted-foreground"></span>Not used
-        <span class="badge ms-auto">{{ unused.length }}</span>
-      </summary>
-      @if (builder.open().has('unused')) {
-      <div>
-        @for (group of unused; track group.id) {
-        <details [appGroup]="group"></details>
-        }
-      </div>
-      }
-    </details>
-    }
-  </section>
+  <app-panels side="left" />
+  @if (!layout.isUsual()) {
+  <button
+    class="btn btn-sm text-muted-foreground self-center"
+    type="button"
+    (click)="layout.reset()"
+  >
+    <span class="icon icon-[lucide--rotate-ccw]"></span>Put the panels back
+  </button>
+  }
 </div>

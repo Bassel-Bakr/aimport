@@ -4,6 +4,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
 import { Catalog } from '../state/catalog';
+import { Layout } from '../state/layout';
 import { isWeb } from '../state/link';
 import { Session } from '../state/session';
 import { Files } from './files';
@@ -21,6 +22,8 @@ export class Browse {
   protected readonly catalog = inject(Catalog);
   /** The scenario that is shown. */
   protected readonly session = inject(Session);
+  /** The arrangement of the sides. */
+  protected readonly layout = inject(Layout);
   /** The first scenarios that match. More would only make the page slow. */
   protected readonly lines = computed(() => this.catalog.found().slice(0, MOST_LINES));
   /** Whether files are opened and downloaded. */

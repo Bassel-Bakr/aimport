@@ -1,35 +1,7 @@
 <summary>
   <span class="icon text-muted-foreground" [class]="kind().icon"></span>
-  @if (group().kind === 'scenario') { {{ kind().name }} } @else {
   <span class="min-w-0 wrap-anywhere">{{ group().name }}</span>
-  <span class="text-muted-foreground ms-auto text-xs font-normal">{{ kind().name }}</span>
-  }
 </summary>
 @if (isOpen()) {
-<div>
-  @for (field of usual(); track field.key + builder.refusals()) {
-  <label [appSetting]="field" [group]="group().id"></label>
-  } @for (list of group().lists; track list.key) {
-  <details [appList]="list" [group]="group().id" [path]="group().id"></details>
-  } @if (more().length) {
-  <details
-    #box
-    class="fold"
-    [open]="builder.open().has(rest())"
-    (toggle)="builder.fold(rest(), box.open)"
-  >
-    <summary>
-      <span class="icon icon-[lucide--ellipsis] text-muted-foreground"></span>More settings
-      <span class="badge ms-auto">{{ more().length }}</span>
-    </summary>
-    @if (builder.open().has(rest())) {
-    <div>
-      @for (field of more(); track field.key + builder.refusals()) {
-      <label [appSetting]="field" [group]="group().id"></label>
-      }
-    </div>
-    }
-  </details>
-  }
-</div>
+<div><app-group [group]="group()" /></div>
 }

@@ -83,6 +83,8 @@ export class Builder {
   readonly sheet = signal<Sheet | null>(null);
   /** The game of the conversion. */
   readonly other = signal('the other game');
+  /** The description of a copy whose file has none. */
+  readonly note = signal('');
   /** Whether scenarios are converted. */
   readonly converts = this.server.converts.asReadonly();
   /** Whether the conversion is saved too, if there is one. */
@@ -145,6 +147,7 @@ export class Builder {
     this.name.set(last?.name ?? `${name} copy`);
     this.changes.set(last?.changes ?? []);
     this.undone.set([]);
+    this.note.set('');
     this.isOn.set(true);
     this.forget();
   }

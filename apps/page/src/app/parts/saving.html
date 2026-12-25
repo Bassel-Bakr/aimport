@@ -1,0 +1,33 @@
+<input
+  #name
+  class="input"
+  type="text"
+  aria-label="Name"
+  maxlength="100"
+  autocomplete="off"
+  [value]="builder.name()"
+  (change)="builder.rename(name.value)"
+/>
+@if (builder.converts()) {
+<label class="text-muted-foreground flex items-center justify-between gap-3">
+  Also save its conversion for {{ builder.other() }}
+  <input
+    #both
+    class="switch"
+    type="checkbox"
+    role="switch"
+    [checked]="builder.hasBoth()"
+    (change)="builder.hasBoth.set(both.checked)"
+  />
+</label>
+}
+<button
+  class="btn btn-primary"
+  type="button"
+  [disabled]="builder.isSaving()"
+  (click)="builder.save()"
+>
+  @if (builder.conflicts()) {
+  <span class="icon icon-[lucide--replace]"></span>Replace {{ builder.conflicts() }} files } @else {
+  <span class="icon icon-[lucide--save]"></span>Save }
+</button>

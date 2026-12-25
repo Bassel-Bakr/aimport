@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import type { Side } from './core/panels';
 import { showTips } from './core/tips';
 import { Browse } from './parts/browse';
 import { Controls } from './parts/controls';
@@ -17,21 +18,35 @@ import { Editor } from './parts/editor';
 import { Export } from './parts/export';
 import { Files } from './parts/files';
 import { Help } from './parts/help';
+import { Edge } from './parts/edge';
 import { Import } from './parts/import';
 import { Numbers } from './parts/numbers';
 import { ScorePage } from './parts/score';
+import { Panels } from './parts/panels';
+import { Rail, type TabLook } from './parts/rail';
 import { Similar } from './parts/similar';
 import { Playing } from './parts/playing';
 import { Report } from './parts/report';
 import { Stage } from './parts/stage';
 import { Builder } from './state/builder';
 import { Catalog } from './state/catalog';
+import { Layout } from './state/layout';
 import { isWeb } from './state/link';
 import { News } from './state/news';
 import { Notice } from './state/notice';
 import { Panes, type Place, type Tab } from './state/panes';
 import { Session } from './state/session';
 import { Theme } from './state/theme';
+
+const TABS: TabLook[] = [
+  { tab: 'report', name: 'Report', icon: 'icon-[lucide--clipboard-list]' },
+  { tab: 'numbers', name: 'Numbers', icon: 'icon-[lucide--chart-no-axes-column]' },
+  { tab: 'playing', name: 'Playing', icon: 'icon-[lucide--gamepad-2]' },
+  { tab: 'score', name: 'Score', icon: 'icon-[lucide--trophy]' },
+  { tab: 'similar', name: 'Similar', icon: 'icon-[lucide--scan-search]' },
+];
+const CLOSED = '3rem';
+const MOST: Record<Side, string> = { left: 'max(22rem, 36vw)', right: 'max(25rem, 36vw)' };
 
 /** The list or the copy on the left, the pictures in the middle, and everything about them on the right. */
 @Component({
@@ -40,6 +55,7 @@ import { Theme } from './state/theme';
     Browse,
     Controls,
     DecimalPipe,
+    Edge,
     Editor,
     Export,
     Import,
@@ -48,7 +64,9 @@ import { Theme } from './state/theme';
     Numbers,
     ScorePage,
     Similar,
+    Panels,
     Playing,
+    Rail,
     Report,
     Stage,
   ],
@@ -71,6 +89,8 @@ export class App {
   protected readonly news = inject(News);
   /** What is open. */
   protected readonly panes = inject(Panes);
+  /** The arrangement of the sides. */
+  protected readonly layout = inject(Layout);
   /** The colours. */
   protected readonly theme = inject(Theme);
   /** Whether files are opened and downloaded. */
@@ -83,13 +103,12 @@ export class App {
     { place: 'stage', name: this.session.showsConversion() ? 'Conversion' : 'Watch' },
   ]);
   /** The pages of the panel on the right. Only a conversion has a report, and only the program knows other scenarios. */
-  protected readonly tabs = computed((): { tab: Tab; name: string }[] => [
-    ...(this.session.showsConversion() ? [{ tab: 'report', name: 'Report' } as const] : []),
-    { tab: 'numbers', name: 'Numbers' },
-    { tab: 'playing', name: 'Playing' },
-    { tab: 'score', name: 'Score' },
-    ...(isWeb ? [] : [{ tab: 'similar', name: 'Similar' } as const]),
-  ]);
+  protected readonly tabs = computed((): TabLook[] =>
+    TABS.filter(
+      ({ tab }) =>
+        (tab !== 'report' || this.session.showsConversion()) && (tab !== 'similar' || !isWeb),
+    ),
+  );
   /** The open page of the panel, or the first one if that is not there. */
   protected readonly tab = computed(() => {
     const [first, ...others] = this.tabs().map(({ tab }) => tab);
@@ -104,6 +123,18 @@ export class App {
     afterRenderEffect(() => {
       if (this.panes.runs()) this.about().nativeElement.scrollIntoView();
     });
+  }
+
+  /** Returns the width of a side. The pictures always keep some room. */
+  protected column(side: Side): string {
+    if (this.layout.isClosed(side)) return CLOSED;
+    return `min(${this.layout.widths()[side]}px, ${MOST[side]})`;
+  }
+
+  /** Opens a page of the panel on the right. */
+  protected show(tab: Tab): void {
+    this.panes.tab.set(tab);
+    this.layout.close('right', false);
   }
 
   /** Goes back from the help to the button that opened it. */

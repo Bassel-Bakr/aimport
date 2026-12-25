@@ -1,0 +1,54 @@
+@for (id of layout.panels(side()); track id) { @let panel = panels[id]; @let isOpen =
+layout.isOpen(id);
+<section
+  class="card panel"
+  [attr.data-panel]="id"
+  [attr.aria-label]="panel.name"
+  [attr.data-held]="layout.drop()?.id === id || null"
+  [attr.data-before]="(layout.drop()?.side === side() && layout.drop()?.before === id) || null"
+>
+  <div class="flex items-center">
+    <button
+      class="panel-grip"
+      type="button"
+      data-tip="Drag it, or use the arrow keys"
+      [attr.aria-label]="'Move ' + panel.name"
+      (pointerdown)="hold(id, $event)"
+      (pointermove)="drag($event)"
+      (pointerup)="letGo()"
+      (pointercancel)="layout.drop.set(null)"
+      (keydown)="press(id, $event)"
+    >
+      <span class="icon icon-[lucide--grip-vertical]"></span>
+    </button>
+    <h3 class="min-w-0 flex-1">
+      <button
+        class="panel-head"
+        type="button"
+        [attr.aria-expanded]="isOpen"
+        (click)="layout.fold(id)"
+      >
+        <span class="icon text-muted-foreground" [class]="panel.icon"></span>
+        <span class="shrink-0">{{ panel.name }}</span>
+        <span class="text-muted-foreground ms-auto min-w-0 truncate text-xs font-normal"
+          >{{ aside(id) }}</span
+        >
+        <span
+          class="icon icon-[lucide--chevron-right] text-muted-foreground transition-transform"
+          [class.rotate-90]="isOpen"
+        ></span>
+      </button>
+    </h3>
+  </div>
+  @if (isOpen) {
+  <div class="px-3 pb-3">
+    @switch (id) { @case ('save') { <app-saving /> } @case ('about') { <app-details /> } @case
+    ('map') { <app-map /> } @default {
+    <app-settings [panel]="id" />
+    } }
+  </div>
+  }
+</section>
+} @if (layout.drop()?.side === side() && layout.drop()?.before === null) {
+<div class="bg-searched -my-1 h-1 rounded-full"></div>
+}

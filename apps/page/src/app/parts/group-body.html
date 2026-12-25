@@ -1,0 +1,24 @@
+@for (field of usual(); track field.key + builder.refusals()) {
+<label [appSetting]="field" [group]="group().id"></label>
+} @for (list of group().lists; track list.key) {
+<details [appList]="list" [group]="group().id" [path]="group().id"></details>
+} @if (more().length) {
+<details
+  #box
+  class="fold"
+  [open]="builder.open().has(rest())"
+  (toggle)="builder.fold(rest(), box.open)"
+>
+  <summary>
+    <span class="icon icon-[lucide--ellipsis] text-muted-foreground"></span>More settings
+    <span class="badge ms-auto">{{ more().length }}</span>
+  </summary>
+  @if (builder.open().has(rest())) {
+  <div>
+    @for (field of more(); track field.key + builder.refusals()) {
+    <label [appSetting]="field" [group]="group().id"></label>
+    }
+  </div>
+  }
+</details>
+}

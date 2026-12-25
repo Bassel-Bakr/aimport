@@ -15,7 +15,7 @@ import { Session } from '../state/session';
 @Component({
   selector: 'app-details',
   templateUrl: './details.html',
-  host: { class: 'card flex flex-col gap-3 p-3' },
+  host: { class: 'flex flex-col gap-3' },
 })
 export class Details {
   /** The copy. */
@@ -30,8 +30,6 @@ export class Details {
   protected readonly isWeb = isWeb;
   /** What the file has. */
   protected readonly about = computed(() => this.builder.sheet()?.about ?? null);
-  /** The description of a copy whose file has none. */
-  private readonly own = signal('');
   /** Whether the description is being written. */
   protected readonly isWriting = signal(false);
   /** Whether somebody wants tags of similar scenarios. */
@@ -39,7 +37,7 @@ export class Details {
   /** The description. */
   protected readonly text = computed(() => {
     const names = this.about()?.text;
-    if (!names) return this.own();
+    if (!names) return this.builder.note();
     const [key, line] = names;
     return (this.valueOf(key) ?? '').replaceAll(line, '\n');
   });
@@ -88,7 +86,7 @@ export class Details {
     const names = this.about()?.text;
     if (text === this.text()) return;
     if (!names) {
-      this.own.set(text);
+      this.builder.note.set(text);
       return;
     }
     const [key, line] = names;
