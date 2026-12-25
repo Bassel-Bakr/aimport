@@ -14,6 +14,12 @@ use physics::obstacles::Obstacles;
 /// were on the ground.
 const ON_GROUND: f64 = 0.5;
 
+/// Lowest and highest distance between the target of a bot and its body.
+const HEIGHTS: [&str; 2] = ["HeightFromGroundMin", "HeightFromGroundMax"];
+
+/// Whether that distance is a random one between both. Otherwise it is the first.
+const IS_RANDOM: &str = "RandomHeightFromGround?";
+
 /// How far in centimetres the game looks for the ground below a spawn point.
 const DEEPEST: f64 = 10_000.0;
 
@@ -77,20 +83,16 @@ fn added_height(profile: &Profile) -> Range {
     if profile.flag("KeepSpawnHeightFromGround?") {
         return Range::default();
     }
-    let [switch, min, max] = [
-        "RandomHeightFromGround?",
-        "HeightFromGroundMin",
-        "HeightFromGroundMax",
-    ];
-    profile.switched_range(switch, min, max)
+    profile.switched_range(IS_RANDOM, HEIGHTS[0], HEIGHTS[1])
 }
 
 /// Tells whether hits push a bot as if it were in the air, which only depends on where its
-/// target appears (docs/porting-followup.md, C-005).
+/// target appears, above its body or below it (docs/porting-followup.md, C-005).
 pub(crate) fn is_off_ground(profile: &Profile) -> bool {
-    let Range { min, max } = added_height(profile);
-    let highest = min.abs().max(max.abs());
-    profile.flag("KeepSpawnHeightFromGround?") || highest > ON_GROUND
+    let count = if profile.flag(IS_RANDOM) { 2 } else { 1 };
+    let mut used = HEIGHTS[..count].iter();
+    profile.flag("KeepSpawnHeightFromGround?")
+        || used.any(|key| profile.signed(key).abs() > ON_GROUND)
 }
 
 /// Tells whether the target of a bot stays above the ground on which the bot

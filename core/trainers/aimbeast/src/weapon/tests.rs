@@ -7,9 +7,7 @@ use crate::recorded::{Records, both, read_bot, read_player, read_weapon};
 use crate::weapon::read::split_knockback;
 use contracts::scenario::profiles::{Magazine, Slowdown, Weapon};
 use geometry::space::Point;
-use support::recorded::{
-    Finding, Known, Row, Table, compare, compare_equal, compare_within, drawn,
-};
+use support::recorded::{Finding, Row, Table, compare, compare_equal, compare_within, drawn};
 
 /// Step of the game's time in the tables.
 const STEP: f64 = 0.01;
@@ -226,14 +224,7 @@ fn added_speed(row: &Row) -> Vec<f64> {
 /// A hit pushes a bot equally hard along the shot.
 #[test]
 fn hits_push_bots() {
-    let known = [Known {
-        reason: "a bot below its point is in the air, but AimPort lets it stand. No known file has one",
-        has: |row| {
-            let names = ["GroundKnockback", "AirKnockback"].map(|name| row.number(name));
-            row.number("HeightFromGround of the bot") < -0.5 && names[0] != names[1]
-        },
-    }];
-    Table::read("aimbeast/pushes").check(&known, 0, |row| {
+    Table::read("aimbeast/pushes").check(&[], 0, |row| {
         let mut player =
             read_player(row.records(&WEAPON, &["GroundKnockback", "AirKnockback"])).value;
         let parts = split_knockback(&mut player);
