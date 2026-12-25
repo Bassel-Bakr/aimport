@@ -63,7 +63,9 @@ pub async fn host<R: Rule>(
             frame += 1;
             now = f64::from(frame) * FRAME;
             stage.fill(now);
-            let shots = hero.as_mut().map(|hero| fire.step(&stage, hero, now));
+            let shots = hero
+                .as_mut()
+                .map(|hero| fire.step(&stage, hero, now).collect());
             let shots = shots.unwrap_or_default();
             moments.push(moment(&stage, hero.as_ref(), shots, now / speed));
         }

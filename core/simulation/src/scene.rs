@@ -273,7 +273,7 @@ impl<'a> Guest<'a> {
             ..Keys::default()
         };
         self.hero.step(keys, now);
-        fire.step(stage, &mut self.hero, now);
+        fire.step(stage, &mut self.hero, now).for_each(drop);
         let place = self.hero.middle();
         let way = place - before;
         self.is_moved |= way.x.hypot(way.y).max(way.z) > MOVED * FRAME;
@@ -289,6 +289,12 @@ impl<'a> Guest<'a> {
         }
     }
 }
+
+/// Numbers that are written down of a bot at each look: its kind, its place and its size.
+const SEEN: usize = 6;
+
+/// Numbers that are written down of the eyes at each look.
+const EYES: usize = 3;
 
 /// What happened while somebody watched, like the parts of a [`Scene`] with the same names.
 #[derive(Default)]
@@ -309,11 +315,17 @@ fn watch<R: Rule>(
     wish: &Wish,
     speed: f64,
 ) -> Film {
-    let mut tracks = vec![Vec::new(); stage.slots.len()];
-    let mut keys = vec![Vec::new(); stage.slots.len()];
+    let frames = (wish.time * speed / FRAME).round() as usize;
+    let looks = frames.div_ceil(EVERY);
+    let slots = || stage.slots.iter();
+    let mut tracks: Vec<_> = slots().map(|_| Vec::with_capacity(looks * SEEN)).collect();
+    let mut keys: Vec<_> = slots().map(|_| Vec::with_capacity(frames)).collect();
+    if let Some(guest) = &mut guest {
+        guest.track.reserve(looks * EYES);
+    }
     let mut fire = Fire::new(screens, stage.slots.len());
     let life = wish.life.map(|life| life * speed);
-    for frame in 0..(wish.time * speed / FRAME).round() as usize {
+    for frame in 0..frames {
         let now = frame as f64 * FRAME;
         stage.fill(now);
         if frame.is_multiple_of(EVERY) {

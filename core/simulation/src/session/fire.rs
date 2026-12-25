@@ -50,16 +50,20 @@ impl<'a> Fire<'a> {
     }
 
     /// Lets all bots shoot that can, and returns their shots.
-    pub fn step<R: Rule>(&mut self, stage: &Stage<R>, hero: &mut Hero, now: f64) -> Vec<Shot> {
+    pub fn step<R: Rule>(
+        &mut self,
+        stage: &Stage<R>,
+        hero: &mut Hero,
+        now: f64,
+    ) -> impl Iterator<Item = Shot> {
         let bots = stage.slots.iter().enumerate();
         let bots = bots.filter_map(|(index, slot)| Some((index, slot.bot.as_ref()?)));
         let armed = bots.filter_map(|(index, bot)| Some((index, bot, stage.gun(bot)?)));
-        let shots = armed.filter_map(|(index, bot, gun)| {
+        armed.filter_map(move |(index, bot, gun)| {
             let from = bot.actor.middle();
             self.is_due(index, bot, gun, hero.middle(), now)
                 .then(|| self.shoot(gun, from, hero))
-        });
-        shots.collect()
+        })
     }
 
     /// Tells whether a bot shoots now. It has to see the player for its delay first.

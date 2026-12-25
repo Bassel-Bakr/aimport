@@ -345,6 +345,7 @@ impl Rink {
             });
             body.slide(Walls {
                 near: &self.walls,
+                others: &[],
                 radius: self.radius,
                 reach: 0.0,
             });

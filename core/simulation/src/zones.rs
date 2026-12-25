@@ -23,10 +23,8 @@ use contracts::scenario::profiles::{Bot, Character, Pattern, Range};
 use geometry::space::{Point, bounds};
 use physics::distances::{FRAME, SPREAD, draw};
 use physics::heights::dice::Dice;
-use physics::obstacles::{Capsule, Obstacles, Outline, Walkable};
-use physics::walking::{
-    Body, Climb, LEVEL, Own, STRIDE, Walls, directions, distance, dot, facing, moved,
-};
+use physics::obstacles::{Around, Capsule, Obstacles, Outline, Walkable};
+use physics::walking::{Body, Climb, LEVEL, Own, STRIDE, Walls, directions, dot, facing, moved};
 
 /// Number of runs that are played.
 const RUNS: u64 = 16;
@@ -451,10 +449,14 @@ impl<'a> Run<'a> {
         let ends = [middle.z - half + step, middle.z + half - 1.0];
         let span = character.hitbox.radius + self.reach + STRIDE;
         let slopes = self.traveler.walkable(middle.z);
-        self.near = obstacles.outlines_for(ends, middle.z, slopes);
-        let place = self.body.place;
-        self.near
-            .retain(|outline| distance(outline, place).0 < span);
+        let around = Around {
+            place: self.body.place,
+            span,
+            ends,
+            height: middle.z,
+            walkable: slopes,
+        };
+        obstacles.collect_around(&around, &mut self.near);
         self.body.free = 0.0;
     }
 
@@ -585,6 +587,7 @@ impl<'a> Run<'a> {
             .unwrap_or_else(|| directions(*player, self.body.place));
         let walls = Walls {
             near: &self.near,
+            others: &[],
             radius: character.hitbox.radius,
             reach: 0.0,
         };

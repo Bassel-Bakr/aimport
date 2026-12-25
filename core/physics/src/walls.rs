@@ -6,6 +6,7 @@
 //! written down at fixed times and compared like heights. All chance comes from fixed seeds, so
 //! everything here gives the same result each time and on each computer.
 
+use std::borrow::Borrow;
 use std::f64::consts::{PI, TAU};
 use std::ops;
 
@@ -310,7 +311,7 @@ fn layers([low, high]: [f64; 2], at: impl Fn(f64) -> Vec<Outline>) -> Vec<Layer>
 
 /// What a bot is about to do in a frame.
 #[derive(Debug)]
-pub struct View<'a> {
+pub struct View<'a, O> {
     /// The time.
     pub now: f64,
     /// Where it moves by its keys, or will after a pause.
@@ -326,10 +327,10 @@ pub struct View<'a> {
     /// Its radius.
     pub radius: f64,
     /// What is near.
-    pub near: &'a [&'a Outline],
+    pub near: &'a [O],
 }
 
-impl View<'_> {
+impl<O: Borrow<Outline>> View<'_, O> {
     /// Returns how far its surface is from something solid on one side, if that is less than some
     /// distance.
     pub fn gap(&self, side: Side, most: f64) -> Option<f64> {
@@ -338,7 +339,10 @@ impl View<'_> {
         }
         let way = self.right.map(|part| part * side.sign());
         let edge = moved(self.body.place, way, self.radius);
-        let gaps = self.near.iter().map(|outline| way_to(outline, edge, way));
+        let gaps = self
+            .near
+            .iter()
+            .map(|outline| way_to(outline.borrow(), edge, way));
         let gap = gaps.fold(f64::INFINITY, f64::min);
         (gap < most).then_some(gap)
     }
@@ -362,7 +366,7 @@ pub trait Rule {
     fn allows(&self, side: Side) -> bool;
 
     /// Returns the side to which the bot turns now, if it does.
-    fn turn(&mut self, view: &View, dice: &mut Dice) -> Option<Side>;
+    fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side>;
 }
 
 /// The rule of a bot that turns around some time after it was slow, or after it touched a wall to which
@@ -397,7 +401,7 @@ impl Turning {
     }
 
     /// Tells whether something makes the bot turn around.
-    fn is_stopped(&self, view: &View, dice: &mut Dice) -> bool {
+    fn is_stopped<O>(&self, view: &View<O>, dice: &mut Dice) -> bool {
         let Some(walls) = self.walls else {
             return false;
         };
@@ -431,7 +435,7 @@ impl Rule for Turning {
         true
     }
 
-    fn turn(&mut self, view: &View, dice: &mut Dice) -> Option<Side> {
+    fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side> {
         if view.now >= self.pending {
             self.pending = f64::INFINITY;
             self.grace = view.now + GRACE;
@@ -666,7 +670,11 @@ fn play<R: Rule>(
     runs: ops::Range<u64>,
     rules: impl Fn() -> [R; 2],
 ) -> Tape {
-    let mut tape = Tape::default();
+    let looks = runs.clone().count() * FRAMES.div_ceil(SAMPLE);
+    let mut tape = Tape {
+        places: [(); 2].map(|()| Vec::with_capacity(looks)),
+        ..Tape::default()
+    };
     for run in runs {
         Run::new(walker, movement, sideways, run, rules()).play(&mut tape);
     }
@@ -871,6 +879,7 @@ impl<'a, R: Rule> Run<'a, R> {
         let front = self.walker.front(self.body.place);
         let walls = Walls {
             near: &self.near,
+            others: &[],
             radius: self.walker.radius,
             reach: self.reach(),
         };
@@ -909,7 +918,12 @@ pub fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice)
 }
 
 /// Turns a bot around if its rule wants that for what it sees.
-pub fn obey<R: Rule>(own: &mut Own, rule: &mut R, view: &View, dice: &mut Dice) {
+pub fn obey<R: Rule>(
+    own: &mut Own,
+    rule: &mut R,
+    view: &View<impl Borrow<Outline>>,
+    dice: &mut Dice,
+) {
     let turn = rule.turn(view, dice);
     if let Some(side) = turn.filter(|_| R::DURING_PAUSES || view.now >= own.rests) {
         let is_back = side == Side::Right;

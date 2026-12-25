@@ -16,6 +16,7 @@ fn after_hit(bounces: bool, stands: bool) -> [f64; 2] {
     };
     let walls = Walls {
         near: &near,
+        others: &[],
         radius: 0.0,
         reach: 0.0,
     };
@@ -59,6 +60,7 @@ fn still_bodies_stay_in_blocks() {
         body.speed = [0.0, thrown];
         let walls = Walls {
             near: &near,
+            others: &[],
             radius: 0.0,
             reach: 0.0,
         };
@@ -89,6 +91,7 @@ fn directions_count_in_the_air() {
             for _ in 0..120 {
                 let walls = Walls {
                     near: &near,
+                    others: &[],
                     radius: 0.0,
                     reach: 0.0,
                 };
@@ -119,6 +122,7 @@ fn bodies_slide_over_edges() {
         body.speed[1] = -60.0;
         body.slide(Walls {
             near: &near,
+            others: &[],
             radius: 20.0,
             reach: 0.0,
         });
@@ -183,6 +187,7 @@ fn after_push(speed: f64, key: f64, braking_friction: f64) -> f64 {
     };
     let walls = Walls {
         near: &[] as &[Outline],
+        others: &[],
         radius: 0.0,
         reach: 0.0,
     };

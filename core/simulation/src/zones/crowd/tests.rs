@@ -9,7 +9,7 @@ fn reach(height: f64) -> Option<f64> {
     let hitbox = runner().character.hitbox;
     let other = Blocker::new(&hitbox, Point::new(500.0, 0.0, height));
     let wall = Blocker::new(&hitbox, Point::default()).wall_for(&other)?;
-    Some(500.0 - distance(&wall, [500.0, 0.0]).0 + 50.0)
+    Some(500.0 - distance(&[wall], [500.0, 0.0]).0 + 50.0)
 }
 
 /// Two balls stop each other where they touch, and one that is high enough passes above.

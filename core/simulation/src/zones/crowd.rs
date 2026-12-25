@@ -2,7 +2,7 @@
 
 use contracts::scenario::profiles::Hitbox;
 use geometry::space::Point;
-use physics::obstacles::Outline;
+use physics::obstacles::Line;
 
 /// How far two bodies can be in each other and still block each other. Those that are deeper in each other let each
 /// other out.
@@ -31,7 +31,7 @@ impl Blocker {
 
     /// Returns the wall that this body is for another one, unless that one can pass above or below, or is already
     /// in it.
-    pub fn wall_for(&self, other: &Self) -> Option<Outline> {
+    pub fn wall_for(&self, other: &Self) -> Option<Line> {
         let way = other.middle - self.middle;
         let gap = (way.z.abs() - self.straight - other.straight).max(0.0);
         let both = self.radius + other.radius;
@@ -40,7 +40,7 @@ impl Blocker {
         (reach > 0.0 && far >= reach - OVERLAP).then(|| {
             let out = [way.x / far, way.y / far];
             let middle = self.middle.x * out[0] + self.middle.y * out[1];
-            vec![(out, middle + reach - other.radius)]
+            (out, middle + reach - other.radius)
         })
     }
 }

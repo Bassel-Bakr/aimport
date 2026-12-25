@@ -17,7 +17,7 @@ use physics::distances::crossing::{Crossing, Sweep};
 use physics::distances::{self, FRAME, SPREAD, Way, draw};
 use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
-use physics::obstacles::{Obstacles, Outline};
+use physics::obstacles::{Line, Obstacles};
 use physics::pushing::Pushers;
 use physics::walking::{Own, Walls, directions, moved, time_of};
 use physics::walls::{Rule, Side, View, end_time, leads_away, obey};
@@ -257,7 +257,7 @@ pub struct Actor<'a, R> {
     /// Its way from one end of its distance to the other, if it moves like that.
     crossing: Option<Crossing>,
     /// Other bots that are in its way now.
-    crowd: Vec<Outline>,
+    crowd: Vec<Line>,
 }
 
 impl<'a, R: Rule> Actor<'a, R> {
@@ -377,9 +377,11 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Tells it about the others that it cannot move through.
     pub fn meet(&mut self, others: impl Iterator<Item = Blocker>) {
-        let own = self.blocker();
-        let walls = own.map(|own| others.filter_map(move |other| other.wall_for(&own)));
-        self.crowd = walls.into_iter().flatten().collect();
+        self.crowd.clear();
+        if let Some(own) = self.blocker() {
+            self.crowd
+                .extend(others.filter_map(|other| other.wall_for(&own)));
+        }
         if !self.crowd.is_empty() {
             self.run.body.free = 0.0;
         }
@@ -537,11 +539,11 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Follows a closed way.
     fn follow(&mut self, path: &Path, now: f64) {
         let ends = path.points.iter().skip(1).chain(path.points.first());
-        let legs: Vec<_> = path.points.iter().copied().zip(ends.copied()).collect();
-        let round: f64 = legs.iter().map(|(from, to)| (*to - *from).length()).sum();
+        let mut legs = path.points.iter().zip(ends);
+        let round: f64 = legs.clone().map(|(from, to)| (*to - *from).length()).sum();
         let mut left = (now * path.speed) % round.max(f64::EPSILON);
-        let leg = legs.iter().find(|(from, to)| {
-            let way = (*to - *from).length();
+        let leg = legs.find(|(from, to)| {
+            let way = (**to - **from).length();
             let is_here = left <= way;
             left -= if is_here { 0.0 } else { way };
             is_here
@@ -639,7 +641,6 @@ impl<'a, R: Rule> Actor<'a, R> {
         let is_upright = slope.is_some() && sides.swing.is_none() && ahead.swing.is_none();
         end_time(sides, at_sides, now, &mut chances.sides);
         end_time(ahead, at_ends, now, &mut chances.ahead);
-        let near: Vec<&Outline> = near.iter().collect();
         let away = leads_away(body, [sides, ahead], front);
         let away = if is_stopped { Some(-1.0) } else { away };
         let speed = body.speed[0].hypot(body.speed[1]).hypot(climb.speed);
@@ -651,7 +652,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             body,
             right,
             radius: self.role.bot.character.hitbox.radius,
-            near: &near,
+            near,
         };
         if sides.swing.is_some() {
             obey(
@@ -839,9 +840,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.dash(now);
         let (keys, front) = (self.keys(now), self.front());
         let run = &mut self.run;
-        let near: Vec<&Outline> = run.near.iter().chain(&self.crowd).collect();
         let walls = Walls {
-            near: &near,
+            near: &run.near,
+            others: &self.crowd,
             radius: self.role.bot.character.hitbox.radius,
             reach: run.reach,
         };

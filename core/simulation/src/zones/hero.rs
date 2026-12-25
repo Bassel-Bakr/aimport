@@ -132,6 +132,7 @@ impl<'a> Hero<'a> {
         let (y, x) = keys.yaw.sin_cos();
         let walls = Walls {
             near: &run.near,
+            others: &[],
             radius: character.hitbox.radius,
             reach: 0.0,
         };

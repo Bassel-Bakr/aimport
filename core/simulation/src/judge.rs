@@ -261,8 +261,9 @@ fn distances<R: Rule>(mut actor: Actor<R>) -> Option<Vec<f32>> {
 
 /// Plays a run until the bot dies. Returns the angles in degrees in which the player sees it at each look.
 fn angles<R: Rule>(mut actor: Actor<R>, player: [f64; 2]) -> Vec<f64> {
-    let mut angles = Vec::new();
-    for frame in 0..(TIME / FRAME) as usize {
+    let frames = (TIME / FRAME) as usize;
+    let mut angles = Vec::with_capacity(frames.div_ceil(LOOK));
+    for frame in 0..frames {
         if frame.is_multiple_of(LOOK) {
             let place = actor.middle();
             let angle = (place.y - player[1]).atan2(place.x - player[0]);

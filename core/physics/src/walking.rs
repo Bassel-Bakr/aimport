@@ -4,11 +4,12 @@
 //! of the Unreal Engine has.
 
 use std::borrow::Borrow;
+use std::slice;
 
 use crate::distances::{FRAME, draw};
 use crate::heights::FASTEST_FALL;
 use crate::heights::dice::Dice;
-use crate::obstacles::Outline;
+use crate::obstacles::{Line, Outline};
 use contracts::scenario::map::GRAVITY;
 use contracts::scenario::profiles::{Directions, Half, Held, Jumps, Movement, Range, Start, Swing};
 use geometry::space::{Point, Rotation};
@@ -310,6 +311,8 @@ impl Grip {
 pub struct Walls<'a, O> {
     /// The outlines that are near.
     pub near: &'a [O],
+    /// What others are that nobody can pass, each on the far side of a line.
+    pub others: &'a [Line],
     /// The radius of the body.
     pub radius: f64,
     /// How far from its surface it has to know the walls.
@@ -453,6 +456,7 @@ impl Body {
         &mut self,
         Walls {
             near,
+            others,
             radius,
             reach,
         }: Walls<impl Borrow<Outline>>,
@@ -466,11 +470,13 @@ impl Body {
             return;
         }
         self.free = STRIDE / 2.0;
-        for outline in near.iter().chain(near) {
-            let (far, normal) = distance(outline.borrow(), self.place);
+        let near = near.iter().map(|outline| outline.borrow().as_slice());
+        let all = near.chain(others.iter().map(slice::from_ref));
+        for outline in all.clone().chain(all) {
+            let (far, normal) = distance(outline, self.place);
             self.free = self.free.min((far - radius).max(0.0));
             if far < radius {
-                let (far, normal) = round_corner(outline.borrow(), self.place, (far, normal));
+                let (far, normal) = round_corner(outline, self.place, (far, normal));
                 let into = dot(self.speed, normal);
                 if far >= radius {
                     continue;
@@ -518,7 +524,7 @@ pub fn moved(point: [f64; 2], direction: [f64; 2], way: f64) -> [f64; 2] {
 
 /// Returns how far a point is at least from an outline, and the side of it that says so. It is less
 /// than 0 inside.
-pub fn distance(outline: &Outline, point: [f64; 2]) -> (f64, [f64; 2]) {
+pub fn distance(outline: &[Line], point: [f64; 2]) -> (f64, [f64; 2]) {
     let sides = outline.iter();
     let far = sides.map(|(normal, distance)| (dot(point, *normal) - distance, *normal));
     let farthest = |one: (f64, _), other: (f64, _)| if other.0 > one.0 { other } else { one };
@@ -529,7 +535,7 @@ pub fn distance(outline: &Outline, point: [f64; 2]) -> (f64, [f64; 2]) {
 /// of its farthest side. Next to a corner, the corner is nearer than any side. So a body can slide along a wall
 /// that has several parts.
 fn round_corner(
-    outline: &Outline,
+    outline: &[Line],
     point: [f64; 2],
     (far, normal): (f64, [f64; 2]),
 ) -> (f64, [f64; 2]) {
@@ -548,7 +554,7 @@ fn round_corner(
 }
 
 /// Returns how far an outline is from a point in a direction. It is infinite if the way misses it.
-pub fn way_to(outline: &Outline, from: [f64; 2], way: [f64; 2]) -> f64 {
+pub fn way_to(outline: &[Line], from: [f64; 2], way: [f64; 2]) -> f64 {
     let (mut start, mut end) = (0.0_f64, f64::INFINITY);
     for (normal, distance) in outline {
         let left = distance - dot(from, *normal);

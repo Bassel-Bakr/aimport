@@ -37,6 +37,7 @@ fn kept(solids: &[Solid]) -> f64 {
     for _ in 0..15 {
         body.slide(Walls {
             near: &near,
+            others: &[],
             radius: PLAYER_RADIUS,
             reach: 0.0,
         });

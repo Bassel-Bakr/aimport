@@ -212,6 +212,7 @@ fn beside(point: Point, heights: Range, obstacles: &Obstacles) -> Point {
     let mut body = Body::new([point.x, point.y]);
     body.slide(Walls {
         near: &near,
+        others: &[],
         radius: PLAYER_RADIUS + GAP,
         reach: 0.0,
     });

@@ -4,7 +4,9 @@
 mod tests;
 
 use physics::heights::dice::Dice;
+use physics::obstacles::Outline;
 use physics::walls::{Rule, Side, View};
+use std::borrow::Borrow;
 
 /// Time in seconds from the moment in which the bot sees a wall until it turns around, and from there
 /// until it looks again.
@@ -75,7 +77,7 @@ impl Rule for Looking {
         !self.is_close[side as usize]
     }
 
-    fn turn(&mut self, view: &View, _: &mut Dice) -> Option<Side> {
+    fn turn(&mut self, view: &View<impl Borrow<Outline>>, _: &mut Dice) -> Option<Side> {
         self.is_close = Side::ALL.map(|side| view.gap(side, self.range).is_some());
         self.look(view.now)
     }

@@ -435,7 +435,7 @@ pub mod samples {
         mut steer: impl FnMut(f64, f64, f64, &mut Dice) -> f64,
     ) -> Vec<f32> {
         let [floor, ceiling] = pushed.bounds();
-        let mut pattern = Vec::new();
+        let mut pattern = Vec::with_capacity(runs as usize * LENGTH);
         for run in 0..runs {
             let mut dice = Dice(1000 + run);
             let [mut height, mut speed] = [pushed.start, 0.0];

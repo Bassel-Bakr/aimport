@@ -110,6 +110,15 @@ pub struct Stage<'a, R> {
     count: u64,
     /// The bots that are there at the same time.
     pub slots: Vec<Slot<'a, R>>,
+    /// The body of each of them that others cannot move through, if it has one.
+    blockers: Vec<Option<Blocker>>,
+}
+
+impl<R: Rule> Slot<'_, R> {
+    /// Returns the body of the bot if others cannot move through it.
+    fn blocker(&self) -> Option<Blocker> {
+        self.bot.as_ref()?.actor.blocker()
+    }
 }
 
 impl<'a, R: Rule> Stage<'a, R> {
@@ -143,6 +152,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             seed: next(),
             count: 0,
             slots: slots.collect(),
+            blockers: (0..count).map(|_| None).collect(),
         }
     }
 
@@ -192,17 +202,24 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Lets all bots live for a frame. They may die after a time.
     pub fn step(&mut self, now: f64, life: Option<f64>) {
+        for (blocker, slot) in self.blockers.iter_mut().zip(&self.slots) {
+            *blocker = slot.blocker();
+        }
         for index in 0..self.slots.len() {
-            let others = self.others(index);
             let Some(living) = &mut self.slots[index].bot else {
                 continue;
             };
-            living.actor.meet(others.into_iter());
+            let others = self.blockers.iter().enumerate();
+            let others = others.filter(|(other, _)| *other != index);
+            living
+                .actor
+                .meet(others.filter_map(|(_, blocker)| *blocker));
             let age = now - living.born;
             let is_dead = living.actor.step(age);
             if is_dead || life.is_some_and(|life| age >= life) {
                 self.remove(index, now);
             }
+            self.blockers[index] = self.slots[index].blocker();
         }
     }
 
@@ -210,14 +227,6 @@ impl<'a, R: Rule> Stage<'a, R> {
     pub fn gun(&self, living: &Living<R>) -> Option<&'a Gun> {
         let bot = self.bots.kinds[living.kind].profile.as_ref()?;
         bot.value.gun.as_ref().map(|gun| &gun.value)
-    }
-
-    /// Returns the bodies of all bots that block others, except for one of them.
-    fn others(&self, index: usize) -> Vec<Blocker> {
-        let slots = self.slots.iter().enumerate();
-        let others = slots.filter(|(other, _)| *other != index);
-        let bots = others.filter_map(|(_, slot)| slot.bot.as_ref());
-        bots.filter_map(|bot| bot.actor.blocker()).collect()
     }
 
     /// Lets a shot without damage hit each bot that has been there for some time.

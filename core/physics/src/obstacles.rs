@@ -4,6 +4,7 @@ mod capsules;
 
 pub use capsules::Capsule;
 
+use crate::walking::dot;
 use contracts::scenario::map::{Map, TOUCH};
 use contracts::scenario::profiles::Range;
 use geometry::solid::{Shape, Solid};
@@ -14,7 +15,10 @@ const ROUNDING: f64 = 1e-6;
 
 /// An outline of something solid at some height: the direction out of each of its sides, and how far it
 /// reaches there from the origin.
-pub type Outline = Vec<([f64; 2], f64)>;
+pub type Outline = Vec<Line>;
+
+/// A side of an outline: the direction away from it, and how far it is from the origin in that direction.
+pub type Line = ([f64; 2], f64);
 
 /// Slopes that a character can walk up. They are no walls for it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,6 +27,28 @@ pub struct Walkable {
     pub least: f64,
     /// The height at which slopes begin to stop it.
     pub height: f64,
+}
+
+/// What somebody at a place has around.
+#[derive(Debug, Clone, Copy)]
+pub struct Around {
+    /// The place.
+    pub place: [f64; 2],
+    /// How far something may be away from it.
+    pub span: f64,
+    /// The heights between which something counts.
+    pub ends: [f64; 2],
+    /// The height of the outlines, or the nearest one that something has.
+    pub height: f64,
+    /// Slopes that are no walls.
+    pub walkable: Option<Walkable>,
+}
+
+impl Around {
+    /// Tells whether none of the lines of an outline is too far away.
+    fn is_near(&self, mut outline: impl Iterator<Item = Line>) -> bool {
+        !outline.any(|(normal, distance)| dot(self.place, normal) - distance >= self.span)
+    }
 }
 
 /// Some solids, ready to be searched.
@@ -189,16 +215,19 @@ impl Body {
 
     /// Returns its outline at a height, or at the nearest one that it has. Slopes that somebody can walk up have
     /// their own height.
-    fn outline(&self, height: f64, walkable: Option<Walkable>) -> Outline {
+    fn outline(
+        &self,
+        height: f64,
+        walkable: Option<Walkable>,
+    ) -> impl Iterator<Item = Line> + Clone {
         let level = height.clamp(self.low.z, self.high.z);
-        let sides = self.sides.iter().filter_map(|(normal, distance)| {
+        self.sides.iter().filter_map(move |(normal, distance)| {
             let own = walkable.filter(|slopes| normal.z >= slopes.least);
             let height = own.map_or(level, |slopes| slopes.height);
             let length = normal.x.hypot(normal.y);
             let direction = [normal.x / length, normal.y / length];
             (length > FLAT).then(|| (direction, (distance - normal.z * height) / length))
-        });
-        sides.collect()
+        })
     }
 
     /// Tells whether one flat side has all points in front of it.
@@ -250,19 +279,32 @@ impl Obstacles {
     /// Returns the outlines of everything between two heights, each at some height or the nearest one that
     /// it has.
     pub fn outlines(&self, ends: [f64; 2], height: f64) -> Vec<Outline> {
-        self.outlines_for(ends, height, None)
+        let bodies = self.between(ends);
+        bodies
+            .map(|body| body.outline(height, None).collect())
+            .collect()
     }
 
-    /// Returns the same for somebody who can walk up some slopes.
-    pub fn outlines_for(
-        &self,
-        [low, high]: [f64; 2],
-        height: f64,
-        walkable: Option<Walkable>,
-    ) -> Vec<Outline> {
+    /// Returns everything between two heights.
+    fn between(&self, [low, high]: [f64; 2]) -> impl Iterator<Item = &Body> {
         let bodies = self.bodies.iter();
-        let near = bodies.filter(|body| body.low.z < high && body.high.z > low);
-        near.map(|body| body.outline(height, walkable)).collect()
+        bodies.filter(move |body| body.low.z < high && body.high.z > low)
+    }
+
+    /// Replaces some outlines by those of everything that somebody has around, and uses their memory again.
+    pub fn collect_around(&self, around: &Around, found: &mut Vec<Outline>) {
+        let near = self
+            .between(around.ends)
+            .map(|body| body.outline(around.height, around.walkable));
+        let mut near = near.filter(|outline| around.is_near(outline.clone()));
+        let mut count = 0;
+        for (outline, lines) in found.iter_mut().zip(near.by_ref()) {
+            outline.clear();
+            outline.extend(lines);
+            count += 1;
+        }
+        found.truncate(count);
+        found.extend(near.map(Iterator::collect::<Outline>));
     }
 
     /// Tells whether the upper side of something is steeper than one angle in degrees, but not than another.
