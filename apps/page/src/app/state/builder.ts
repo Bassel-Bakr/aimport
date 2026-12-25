@@ -77,6 +77,8 @@ export class Builder {
   readonly changes = signal<Step[]>([]);
   /** How many steps somebody can take back. */
   readonly count = computed(() => this.changes().filter((step) => !step.isJoined).length);
+  /** The steps that somebody took back, the last one at the end. */
+  readonly undone = signal<Step[][]>([]);
   /** What can be changed. */
   readonly sheet = signal<Sheet | null>(null);
   /** The game of the conversion. */
@@ -142,6 +144,7 @@ export class Builder {
     const last = this.remembered();
     this.name.set(last?.name ?? `${name} copy`);
     this.changes.set(last?.changes ?? []);
+    this.undone.set([]);
     this.isOn.set(true);
     this.forget();
   }
@@ -233,16 +236,21 @@ export class Builder {
     this.changed();
   }
 
+  /** Puts new changes behind the others. What was taken back before is gone then. */
+  private append(steps: Step[]): void {
+    this.changes.update((old) => [...old, ...steps]);
+    this.undone.set([]);
+  }
+
   /** Adds a change. */
   add(change: Change): void {
-    this.changes.update((changes) => [...changes, change]);
+    this.append([change]);
     this.changed();
   }
 
   /** Adds changes of settings that are one step. */
   join(changes: Change[]): void {
-    const steps = changes.map((change, i) => (i ? { ...change, isJoined: true } : change));
-    this.changes.update((old) => [...old, ...steps]);
+    this.append(changes.map((change, i) => (i ? { ...change, isJoined: true } : change)));
     this.changed();
   }
 
@@ -255,9 +263,21 @@ export class Builder {
 
   /** Takes back the last change. */
   undo(): void {
-    if (!this.changes().length) return;
-    this.changes.update(withoutLast);
-    this.good = Math.min(this.good, this.changes().length);
+    const steps = this.changes();
+    if (!steps.length) return;
+    const rest = withoutLast(steps);
+    this.undone.update((undone) => [...undone, steps.slice(rest.length)]);
+    this.changes.set(rest);
+    this.good = Math.min(this.good, rest.length);
+    this.renumber();
+  }
+
+  /** Makes the change again that was taken back last. */
+  redo(): void {
+    const steps = this.undone().at(-1);
+    if (!steps) return;
+    this.undone.update((undone) => undone.slice(0, -1));
+    this.changes.update((old) => [...old, ...steps]);
     this.renumber();
   }
 
@@ -268,6 +288,7 @@ export class Builder {
       return;
     }
     this.changes.set([]);
+    this.undone.set([]);
     this.good = 0;
     this.renumber();
   }
@@ -391,7 +412,7 @@ export class Builder {
       ...change,
       ...(i ? { isJoined: true } : { source }),
     }));
-    this.changes.update((old) => [...old, ...steps]);
+    this.append(steps);
     this.renumber();
   }
 

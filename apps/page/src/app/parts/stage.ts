@@ -223,7 +223,10 @@ export class Stage {
   private edit(event: KeyboardEvent): boolean {
     const { builder } = this;
     if (!builder.isOn()) return false;
-    if (event.code === 'KeyZ' && (event.ctrlKey || event.metaKey)) builder.undo();
+    const isCommand = event.ctrlKey || event.metaKey;
+    if (isCommand && (event.code === 'KeyY' || (event.code === 'KeyZ' && event.shiftKey))) {
+      builder.redo();
+    } else if (isCommand && event.code === 'KeyZ') builder.undo();
     else if (event.code === 'Delete') builder.act('remove');
     else if (event.code === 'Escape') builder.choose(null);
     else return false;

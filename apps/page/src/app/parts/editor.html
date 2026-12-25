@@ -22,6 +22,19 @@
     <span class="badge">{{ builder.count() }}</span>
     }
   </button>
+  <button
+    class="btn btn-sm px-2"
+    type="button"
+    data-tip="Redo (Ctrl+Y)"
+    aria-label="Redo"
+    [disabled]="!builder.undone().length"
+    (click)="builder.redo()"
+  >
+    <span class="icon icon-[lucide--redo-2]"></span>
+    @if (builder.undone().length) {
+    <span class="badge">{{ builder.undone().length }}</span>
+    }
+  </button>
   @if (builder.isSure()) {
   <button class="btn btn-destructive btn-sm" type="button" (click)="builder.discard()">
     <span class="icon icon-[lucide--trash-2]"></span>Throw away all {{ builder.count() }}?
