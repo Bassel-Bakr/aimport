@@ -304,7 +304,7 @@
             type="number"
             appWheel
             [min]="isLabels() ? 1 : isPhoto() ? 100 : 3"
-            [max]="isLabels() ? 10000 : null"
+            [attr.max]="isLabels() ? 10000 : null"
             [step]="isPhoto() ? 1000 : 100"
             aria-describedby="import-vertices"
             [value]="wanted()"
