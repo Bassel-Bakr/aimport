@@ -25,14 +25,18 @@ pub(crate) fn vector(text: &Value) -> Option<Point> {
     Some(Point::new(next()?, next()?, next()?))
 }
 
-/// Reads where an object is. Its rotation has the roll first.
+/// Reads where an object is that must not be mirrored.
 pub(crate) fn placement(object: &Value) -> Option<Placement> {
+    let is_usable = |place: &Placement| place.scale.axes().iter().all(|length| *length >= 0.0);
+    any_placement(object).filter(is_usable)
+}
+
+/// Reads where an object is, whatever its scale. Its rotation has the roll first.
+pub(crate) fn any_placement(object: &Value) -> Option<Placement> {
     let angles = vector(&object["rotation"])?;
-    let scale = vector(&object["scale"])?;
-    let is_usable = scale.axes().iter().all(|length| *length >= 0.0);
-    is_usable.then_some(Placement {
+    Some(Placement {
         position: vector(&object["location"])?,
         rotation: Rotation::from_degrees(angles.x, angles.y, angles.z),
-        scale,
+        scale: vector(&object["scale"])?,
     })
 }

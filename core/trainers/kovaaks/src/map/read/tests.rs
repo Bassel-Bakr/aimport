@@ -5,7 +5,7 @@ use crate::Kovaaks;
 use crate::file::kinds::CHARACTER;
 use crate::map::json;
 use crate::read::map as maps;
-use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within};
+use crate::recorded::{Cells, Finding, Row, Table, compare, compare_within};
 use contracts::scenario::Scenario;
 use contracts::trainer::{Trainer, find_nothing};
 use geometry::space::Rotation;
@@ -193,11 +193,7 @@ fn bodies_appear_where_the_game_puts_them() {
 /// spawn point does.
 #[test]
 fn turned_points_do_not_turn_the_distance() {
-    let negative = Known {
-        reason: "no file has a spawn point with a negative scale, which is left out",
-        has: |row| row.text("scale").starts_with('-'),
-    };
-    Table::read("c018_turned_place").check(&[negative], 0, |row| {
+    Table::read("c018_turned_place").check(&[], 0, |row| {
         let [pitch, yaw, roll] = row.point("pitch,yaw,roll of the spawn point").axes();
         let [location, scale] = ["place of the spawn point", "scale"].map(|key| row.text(key));
         let object = format!(

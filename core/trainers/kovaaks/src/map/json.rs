@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use crate::common::teams::Teams;
 use crate::common::waypoints::Path;
-use crate::file::json::{LENGTH, UNUSABLE, placement, property, vector};
+use crate::file::json::{LENGTH, UNUSABLE, any_placement, placement, property, vector};
 use crate::file::value::Value;
 use crate::map::meshes::{is_simplified, parts};
 use crate::map::read::{Layout, Place};
@@ -284,7 +284,12 @@ pub(crate) fn add_game_object(
         "SmileyPoint" | "SmilePoint" | "Eye" => return Err(MARKER),
         _ => return Err(UNKNOWN),
     };
-    let placement = placement(object).ok_or(UNUSABLE)?;
+    let found = if is_turned {
+        placement(object)
+    } else {
+        any_placement(object)
+    };
+    let placement = found.ok_or(UNUSABLE)?;
     let teams = property(object, "TeamMask").as_u64().unwrap_or_default();
     let names = property(object, "PermittedCharacterProfiles").as_str();
     let weight = property(object, "Weight").as_f64();
