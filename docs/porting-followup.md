@@ -1997,12 +1997,14 @@ same keys, then played 1,500 other bots for 12 minutes each, next to our rule:
 | Bots whose turns per second are off by more than 10% | of 1,500 |
 |---|---|
 | AimPort before | 104 |
-| AimPort now | 43 |
+| AimPort now | 25 |
 | the game with 144 frames per second instead of 480 | 28 |
 | the game with 60 instead of 480 | 71 |
 
-So what is left comes from the 60 steps per second of the simulation. The game depends on its frame rate too: bots whose pauses last
-about as long as the game does not look stop for longer or shorter times on different computers.
+So AimPort is as close to the game as the game is to itself on another computer. Bots whose pauses last about as long as the game does
+not look stop for longer or shorter times with other frame rates. The simulation has 60 steps per second, and a turn is seen at the
+next one. Until 2026-12-26, the time after the turn began there too, so every bot of both games turned around 1 to 2% less often than
+it should. Now it begins at the exact time of the turn.
 
 The second rule does not know about walls. Three things follow from that:
 

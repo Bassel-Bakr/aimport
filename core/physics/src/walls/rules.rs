@@ -104,8 +104,9 @@ pub trait Rule {
     /// Tells whether the bot may turn to a side by its own time.
     fn allows(&self, side: Side) -> bool;
 
-    /// Returns the side to which the bot turns now, if it does. It stays the same if only its pause begins anew.
-    fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side>;
+    /// Returns the side to which the bot turns, if it does, and when it did that since the last frame. The side stays
+    /// the same if only its pause begins anew.
+    fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<(Side, f64)>;
 }
 
 /// The rule of a bot that turns around some time after it was slow, or after it touched a wall to which
@@ -195,7 +196,7 @@ impl Rule for Turning {
         true
     }
 
-    fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side> {
+    fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<(Side, f64)> {
         if self.looks() && self.grace == f64::NEG_INFINITY {
             self.grace = view.now + LOOK * dice.roll();
         }
@@ -209,13 +210,14 @@ impl Rule for Turning {
         if view.now < self.pending {
             return None;
         }
-        let rests = self.pending < view.rests;
-        self.settle(view.now, dice);
-        Some(if rests {
+        let side = if self.pending < view.rests {
             view.side
         } else {
             view.side.opposite()
-        })
+        };
+        let since = self.pending.max(view.now - FRAME);
+        self.settle(since, dice);
+        Some((side, since))
     }
 }
 
@@ -240,13 +242,15 @@ pub fn leads_away(
     Some(side.sign() * dot(right, normal) + ahead * dot(front, normal))
 }
 
-/// Turns a bot around if its own time is over, as far as its rule allows that.
+/// Turns a bot around if its own time is over, as far as its rule allows that. The next time begins at once and not
+/// only at the frame, so that a bot does not turn around less often than it should.
 pub fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice) {
     if now < own.until {
         return;
     }
     let turns = rule.allows(Side::of(own).opposite());
-    own.go(now, own.is_back != turns, turns, dice);
+    let since = own.until.max(now - FRAME);
+    own.go(since, own.is_back != turns, turns, dice);
     rule.turned(now);
 }
 
@@ -258,12 +262,12 @@ pub fn obey<R: Rule>(
     dice: &mut Dice,
 ) {
     let turn = rule.turn(view, dice);
-    if let Some(side) = turn.filter(|_| R::DURING_PAUSES || view.now >= own.rests) {
+    if let Some((side, since)) = turn.filter(|_| R::DURING_PAUSES || view.now >= own.rests) {
         let is_back = side == Side::Right;
         if R::DURING_PAUSES {
-            own.stop(view.now, is_back, dice);
+            own.stop(since, is_back, dice);
         } else {
-            own.go(view.now, is_back, is_back != own.is_back, dice);
+            own.go(since, is_back, is_back != own.is_back, dice);
         }
     }
 }

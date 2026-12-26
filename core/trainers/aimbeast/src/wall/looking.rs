@@ -79,8 +79,8 @@ impl Rule for Looking {
         !self.is_close[side as usize]
     }
 
-    fn turn(&mut self, view: &View<impl Borrow<Outline>>, _: &mut Dice) -> Option<Side> {
+    fn turn(&mut self, view: &View<impl Borrow<Outline>>, _: &mut Dice) -> Option<(Side, f64)> {
         self.is_close = Side::ALL.map(|side| view.gap(side, self.range).is_some());
-        self.look(view.now)
+        self.look(view.now).map(|side| (side, view.now))
     }
 }
