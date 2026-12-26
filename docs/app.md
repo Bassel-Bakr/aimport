@@ -125,8 +125,9 @@ a list of their sections on the left. "Back" above it, "Help" and the Esc key go
 - In a narrow window, each row becomes a block with everything below each other. In a wide one, texts and tables use the
   whole width.
 
-- "What's new" has all versions with their day, the newest one first. The changes are grouped by what is new,
-  better or fixed, and by which scenarios are worth converting again. After an update, "Help" and "What's new" have a blue
+- "What's new" has all versions with their day, the newest one first. It begins with how close conversions are to
+  their originals (C-092), if that was measured. The changes are grouped by what is new, better or fixed, and by which
+  scenarios are worth converting again. After an update, "Help" and "What's new" have a blue
   dot until somebody opens that page. The browser remembers the version for that, and a new visitor sees no dot.
 - "Settings" has all props, by the parts of the editors. Within a part they are sorted by their names in the game, and
   those without one come last. Settings with the same name and text are one row. The search finds a setting by its name in

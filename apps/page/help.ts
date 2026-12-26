@@ -19,6 +19,7 @@ const RESULTS: Record<string, Result | null> = {
   [NOTHING]: null,
 };
 const KINDS: Record<string, Kind> = {
+  'How close': 'close',
   New: 'new',
   Better: 'better',
   Fixed: 'fixed',

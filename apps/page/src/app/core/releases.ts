@@ -1,7 +1,7 @@
 // What each version changed, from CHANGELOG.md.
 
-/** What changes are. "again" says which scenarios are worth another conversion. */
-export type Kind = 'new' | 'better' | 'fixed' | 'again';
+/** What changes are. "close" says how much conversions are like their originals, "again" which are worth another one. */
+export type Kind = 'close' | 'new' | 'better' | 'fixed' | 'again';
 
 /** All changes of one kind in a version. */
 export interface Changes {
@@ -31,6 +31,7 @@ interface Look {
 
 /** The looks of all kinds of changes. */
 export const KINDS: Record<Kind, Look> = {
+  close: { name: 'How close', icon: 'icon-[lucide--gauge]' },
   new: { name: 'New', icon: 'icon-[lucide--plus]' },
   better: { name: 'Better', icon: 'icon-[lucide--trending-up]' },
   fixed: { name: 'Fixed', icon: 'icon-[lucide--wrench]' },
