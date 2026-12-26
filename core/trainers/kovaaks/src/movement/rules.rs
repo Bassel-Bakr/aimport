@@ -9,6 +9,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::engine::BRAKING;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::Movement;
 use support::settings::Settings;
@@ -16,6 +17,9 @@ use support::settings::Settings;
 /// Reason for a character with the movement rules of another game.
 const RULES: &str = "the movement rules of another game become a steady acceleration up to the speed \
                      that it reaches with them";
+
+/// Reason for a character that stops with another friction.
+const STOPS: &str = "KovaaKs has no factor for the friction of a stop, so it stops in another time";
 
 /// How a character speeds up on the ground.
 struct Ground {
@@ -47,7 +51,7 @@ impl Ground {
         Self {
             acceleration: number("Acceleration"),
             friction: number("ContinuousGroundFriction"),
-            braking: number("Friction") * number("BrakingFrictionFactor"),
+            braking: number("Friction") * BRAKING,
             deceleration: number("BrakingDeceleration"),
             is_free: profile.flag("EnableQuakeMovement")
                 && !profile.flag("ClampVelocityToInputSpeed"),
@@ -99,6 +103,12 @@ pub(crate) fn apply(profile: &Settings, movement: Movement) -> Movement {
         friction: turning,
         ..movement
     }
+}
+
+/// Returns the reason for a character that walks and had another factor for the friction while it stops.
+pub(crate) fn stop_reason(movement: &Movement) -> Option<&'static str> {
+    let has_friction = movement.speed > 0.0 && movement.friction > 0.0;
+    (has_friction && movement.braking_friction != BRAKING).then_some(STOPS)
 }
 
 /// Forgets the reason for the movement rules of a character with which they change nothing.

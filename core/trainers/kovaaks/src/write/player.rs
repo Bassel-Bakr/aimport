@@ -7,6 +7,7 @@ use crate::file::recordings::Recording;
 use crate::file::sections::{Sections, show};
 use crate::file::templates::CHARACTER;
 use crate::movement::directions::{both_parts, forward_part, part_reason};
+use crate::movement::rules::stop_reason;
 use crate::movement::write as movements;
 use crate::session::misses::HURT;
 use crate::weapon::write as weapons;
@@ -68,6 +69,7 @@ pub(crate) fn character(
     let name = sections.add(&CHARACTER, &scenario.character.value, pairs);
     let is_hurt = ends_at_miss && character.invincible;
     let mut reasons = Vec::from_iter(part_reason(&parts));
+    reasons.extend(stop_reason(&character.movement));
     reasons.extend(is_hurt.then_some(HURT));
     report.add_value(player, Some(show(&CHARACTER, &name)), &reasons);
     name

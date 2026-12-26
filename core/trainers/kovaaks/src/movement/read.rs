@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::engine::PULL;
+use crate::common::engine::{BRAKING, PULL};
 use crate::movement::rules;
 use crate::movement::slopes::STEEPEST_SLOPE;
 use contracts::scenario::profiles::{AirJumps, Bot, Directions, Flight, Jetpack, Movement, Range};
@@ -35,7 +35,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         crouch_speed: number("MaxCrouchSpeed"),
         acceleration: number("Acceleration"),
         friction: number("Friction"),
-        braking_friction: number("BrakingFrictionFactor"),
+        braking_friction: BRAKING,
         braking_deceleration: number("BrakingDeceleration"),
         air_control: if flies { 1.0 } else { number("AirControl") },
         air_friction: number("AerialFriction"),

@@ -103,7 +103,7 @@ applies a profile to a pawn and its `CharacterMovement`); the executable's `.rda
 `TerminalVelocity` +0x1c8. `FUN_141211f50` receives the pawn in `param_1` (profile copy at
 pawn+0x610, so the runtime offsets are pawn+0x684, +0x76c, +0x770, +0x774, +0x778, +0x7d8) and
 gets its `CharacterMovement` through the virtual call at `*param_1+0x630` (`apply_211f50.txt`
-lines 108-122). It writes only these two air-friction fields from the new keys:
+lines 108-122). It writes only these two air-friction fields from the new keys (for `BrakingFrictionFactor`, see C-096):
 
 | KovaaKs key | CharacterMovement field (byte offset) | Factor | Where the field acts (stock UE4) |
 |---|---|---|---|
@@ -2337,7 +2337,7 @@ walls (C-010). Aimbeast bots cannot push.
   near the floor and the ceiling.
 - A push can make the target faster than its highest speed. With the keys in the same direction, only braking
   slows it down then, and not below that speed (`FUN_1411e1a30`, as in the engine: too fast means more than 1%
-  over the square). Almost all of these targets have `BrakingFrictionFactor=0`, so they keep the speed until
+  over the square). Almost all of these targets have `Friction=0`, so they keep the speed until
   they turn or hit a wall. In Pasu Revosect, the target is faster than its own top speed most of the time.
 - A helper only pushes bots of other teams. Pushes that reach nobody are now left out when the file is read.
 
@@ -2935,7 +2935,7 @@ instead, and nothing is lost. A fixed order keeps its order and a reason in the 
 is an order. In loli prediction cancelling, "SL VSS" comes less often. In AMS Avasive Easier, it is the only profile.
 
 **Movement rules, KovaaKs [read in the code]** (`FUN_1411e1a30`, which replaces `CalcVelocity`). On the ground, with `a` as
-`Acceleration`, `F` as `Friction`, `B` as `BrakingFrictionFactor`, `D` as `BrakingDeceleration` and `c` as
+`Acceleration`, `F` as `Friction`, `B` as the factor for stops, which is always 1 (C-096), `D` as `BrakingDeceleration` and `c` as
 `ContinuousGroundFriction`:
 - `c` always takes away `c * speed` each second, also while a key is pressed. So the speed ends at `a / c` if that is below
   `MaxSpeed`. This does not need `EnableQuakeMovement`.
@@ -4636,3 +4636,42 @@ over, the chance of its jump key becomes r / (1 + r). Bots that die keep their c
 **Limits.** At the start of a run, the target is lower than in KovaaKs, where the jetpack still has all of its fuel. Fuel that only
 comes back on the ground is still taken as endless. Targets like those of 1w2ts Pasu Perfected rise higher the longer they live,
 while KovaaKs lets them sink after about 13 seconds.
+
+**Friction [read in both games].** Both use the movement of the Unreal Engine, and the movement of KovaaKs differs from it only as C-055
+says. What the number 1 means in each game:
+
+| Value | KovaaKs | Aimbeast | The same? |
+|---|---|---|---|
+| friction on the ground, for turns | `Friction` (component +0x16c) | `GroundFriction` | yes |
+| factor for the friction of a stop | always 1, `BrakingFrictionFactor` has no effect | `BrakingFriction` | **no** |
+| deceleration of a stop | `BrakingDeceleration` (+0x1b4) | `BrakingDeceleration` | yes |
+| control in the air | `AirControl` (+0x1c4) | `AirControl` | yes |
+| more control in the air below 25 cm/s | twice, the default of the engine | twice for bots; players have none, below 15 cm/s | yes for bots, not for players |
+| friction in the air | `AerialFriction` (+0x1d0) | none | no (C-037) |
+| highest speed of a fall, friction of fluids | 4000 cm/s, 0.3 | 4000 cm/s, 0.3 | yes |
+
+**The factor for stops.** `BrakingFrictionFactor` goes to `BrakingFriction` (+0x1ac) of the component, not to its
+`BrakingFrictionFactor` (+0x1a8) as C-002 says. The engine only uses the former with `bUseSeparateBrakingFriction` (bit 0 at +0x1f0), and
+each function that applies a profile turns that off (0x14107169f, 0x141071a12, 0x141073d1f). So the braking is `Friction`
+times the value at +0x1a8, and the Blueprint `FPSCharacter` sets that to 1. Nothing else in the program writes it. It is
+the same in the older build. Nothing of this was measured in the game.
+
+**Conversion.** From KovaaKs, the factor is always 1. Before, targets with a factor of 0 did not brake by friction in
+Aimbeast, and those with 2 braked twice as much. That only counts without a key, so in the pauses of bots and when a player stops, or above the
+highest speed after a push. In 449 of the 1692 installed scenarios, a target (383) or the player (172) stops in another time than before.
+The median from full speed is 0.26 s instead of 0.19 s for the targets, and 0.28 s instead of 0.20 s for the players **[computed]**. 34 scenarios have targets
+with pauses among them. To KovaaKs, the factor of Aimbeast is lost, and the report says so if it is not 1.
+
+**Another gravity for what is left? [simulated]** The gravity of single bots was multiplied by 0.4 to 4 in their conversions, to see
+whether height, time in the air and speed get closer together:
+
+- **56 bots that others push:** the gravity of now is the best one. Their median gap (C-032) is 6.0, and 5.9 with the best
+  gravity for each. With 7% more or less, it is about 11.
+- **1w2ts Pasu Perfected:** 1.5 times the gravity gives 252 cm instead of 2744 (KovaaKs: 186) and 4.8 s in the air instead of
+  endless ones (3.0), if they live for minutes. But their first fuel lasts for 13 s and more, and they rarely live that
+  long. Until then, the gravity of now is the right one.
+- **WALLHACK - Rinsphere:** no gravity helps, because its jetpack never lets it fall. Its fuel only comes back on
+  the ground, so it hops. Without the jetpack, a jump with 800 cm/s and the same gravity gives 755 cm and 5.7 s in the air, as in KovaaKs (756 cm, 5.7 s).
+  5 installed scenarios have such fuel.
+
+So a search for the gravity is not worth it.

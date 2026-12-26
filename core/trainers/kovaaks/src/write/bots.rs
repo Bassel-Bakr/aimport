@@ -13,6 +13,7 @@ use crate::movement::directions::{
     TURNS, both_parts, forward_part, part_reason, parts_in_use, turns_in_air,
 };
 use crate::movement::pieces::cut;
+use crate::movement::rules::stop_reason;
 use crate::movement::write as movements;
 use crate::movement::write::Dodges;
 use crate::path::aiming::Aim;
@@ -128,6 +129,7 @@ pub(crate) fn profiles(
         reasons.extend(turns_in_air(&bot.value).then_some(TURNS));
         let mut parts = parts_in_use(&bot.value);
         reasons.extend(part_reason(&parts));
+        reasons.extend(stop_reason(&bot.value.character.movement));
         if parts.is_empty() {
             parts = both_parts(bot.value.character.movement.directions);
         }

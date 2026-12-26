@@ -37,7 +37,7 @@ row in their report. It does not say how much of the difference you will notice.
 
 | KovaaKs | Aimbeast | KovaaKs → Aimbeast | Aimbeast → KovaaKs | How |
 |---|---|---|---|---|
-| Speed, `MaxCrouchSpeed`, acceleration, friction, step height, `Gravity` | `MovSpeed`, `CrouchMovSpeed`, `GravityScale` and similar | Same | Same | The gravity gets another number, because 1 pulls with 800 cm/s² in KovaaKs and with 1350 cm/s² in Aimbeast. So jumps are as high and as long as before. |
+| Speed, `MaxCrouchSpeed`, acceleration, friction, step height, `Gravity` | `MovSpeed`, `CrouchMovSpeed`, `GravityScale` and similar | Same | Close | KovaaKs has no `BrakingFriction`, so players from Aimbeast mostly stop a little later there. The gravity gets another number, because 1 pulls with 800 cm/s² in KovaaKs and with 1350 cm/s² in Aimbeast. So jumps are as high and as long as before. |
 | Player who cannot move | `DisablePlayerMovement?` | Same | Same | The eyes are at the same place. |
 | Size and eye height of a player who can walk | – | Left out | Same | No setting: every Aimbeast player is 170 cm high. (413, with flight, speeds and a second weapon) |
 | `JumpVelocity` | `JumpVelocity` | Close | Same | A random height becomes the highest one. The key must be pressed again for each jump. |
@@ -87,7 +87,7 @@ row in their report. It does not say how much of the difference you will notice.
 |---|---|---|---|---|
 | Strafe times and pauses, such as `MinLRTimeChange` | Times and pauses for left, right, ahead and back | Same | Close | The same away from walls. In KovaaKs, directions always alternate, and there is no pause between ahead and back. Stops by chance, `CanIdle?`, are left out: not built. |
 | First direction, such as `InitialRightMovementState` | Weights of the directions | Close | Close | The first direction of the first life can be random instead of fixed. (447) |
-| Speed, acceleration, friction, `NoAiming` | `MovementSpeed` and similar, `LockRotationOnSpawn?` | Same | Same | |
+| Speed, acceleration, friction, `NoAiming` | `MovementSpeed` and similar, `LockRotationOnSpawn?` | Same | Close | KovaaKs has no `BrakingFriction`, so bots from Aimbeast mostly stop a little later there. (239, with players) |
 | Another speed in each direction | – | Close | – | The bot gets one speed for all directions, so some are faster or slower than before. (72) |
 | `DodgeProfileNames` with weights and times | Movement profiles, at most 10 | Close | Close | In Aimbeast, all profiles of a bot share flight, jumps and distance (130). The cooldown of a profile becomes a lower weight (1). |
 | `AerialFriction` of players and bots | – | Close | – | More control in the air or a stronger acceleration, so that they turn around about as fast. Nothing slows down a character without a key. (338) |

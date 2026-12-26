@@ -223,7 +223,8 @@ fn player_is_converted() {
     ];
     let files = [("Me.char", character)];
     let free = convert(&[("GravityMultiplier", number(0.5))], &files);
-    free.assert_source("Me.char", Outcome::Converted, "");
+    let reason = "KovaaKs has no factor for the friction of a stop";
+    free.assert_source("Me.char", Outcome::Approximated, reason);
     let expected = [
         ("MaxHealth", "150.0"),
         ("WeaponProfileNames", "Gun;;;;;;;"),

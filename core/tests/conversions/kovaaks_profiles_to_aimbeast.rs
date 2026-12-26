@@ -532,6 +532,20 @@ fn movement_numbers_are_kept() {
     files.assert_records("Box - A.bot", &[("JumpVelocity", float(500.0))]);
 }
 
+/// A character of KovaaKs stops with its whole friction, whatever its profile says about that.
+#[test]
+fn the_factor_for_stops_is_ignored() {
+    for factor in ["0", "1", "2"] {
+        let body = format!("MaxSpeed=500\nFriction=4\nBrakingFrictionFactor={factor}");
+        let files = convert("", &PROFILES.replace("MaxSpeed=500", &body));
+        let expected = [
+            ("GroundFriction", float(4.0)),
+            ("BrakingFriction", float(1.0)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+    }
+}
+
 /// A body gets as high and falls as fast as before, although the worlds of both games pull differently: a jump
 /// with the speed v gets v² / (2 g) high, and g is 800 cm/s² times the gravity in KovaaKs, and 1350 in Aimbeast.
 #[test]
@@ -4814,8 +4828,8 @@ fn acceleration_replaces_friction_in_the_air() {
     let body = "MaxSpeed=800\nAcceleration=4000\nFriction=4\nBrakingFrictionFactor=2\n\
                 AerialFriction=1\nGravity=0";
     for (control, expected) in [
-        ("0.5", [4000.0, 4.0, 2.0, 0.6067]),
-        ("1", [4471.9, 2.3066, 8.0 / 2.3066, 1.0]),
+        ("0.5", [4000.0, 4.0, 1.0, 0.6067]),
+        ("1", [4471.9, 2.3066, 4.0 / 2.3066, 1.0]),
     ] {
         let body = format!("{body}\nAirControl={control}");
         let files = convert("", &PROFILES.replace("MaxSpeed=500", &body));
