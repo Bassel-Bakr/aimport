@@ -12,7 +12,7 @@ use contracts::scenario::profiles::Bot;
 use support::settings::Settings;
 
 /// Reason for melee abilities that hurt or push others, unless they are the pushes of a helper.
-const MELEE_HITS: &str = "its melee hits on others are lost";
+pub(crate) const MELEE_HITS: &str = "its melee hits on others are lost";
 
 /// Reason for abilities of a bot that shoot, unless it only kills itself with them.
 pub(crate) const GUN_ABILITIES: &str = "the shots of its abilities are lost";

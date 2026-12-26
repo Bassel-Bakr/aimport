@@ -131,11 +131,12 @@ In this order. What testers reported was not checked yet, so its cause is not kn
    - Bots with gravity bounce to clearly wrong heights.
    - The force of jetpacks seems too low.
    - Random jump heights are lost. An event of Aimbeast could vary them.
-   - The penalty of pressure scenarios does not become an event.
 2. **Flying targets that helper bots push up or down** lose these pushes, in 14 scenarios. In 5 of them, a longer look for floors
    and ceilings would bring the target closer, but only a search finds how long (C-099). In TwisterTrack, the target already leaves
    its dome through the ceiling in some simulated runs.
-3. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with
+3. **Points that a target takes on a path.** In VT Widepulse Entry, a waypoint, a teleporter and a zone make a target hurt the player.
+   Its points stay lost, and the report says so (C-098).
+4. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with
    fewer points come up to 36% too rarely, in 24 of 71 scenarios with several places. The points should be repeated by the exact
    share, and the report should name what is left.
 

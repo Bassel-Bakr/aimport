@@ -2240,12 +2240,12 @@ it shoots explodes next to the target and hurts it too.
 - The damage that the player has taken is counted before the game asks whether the player is invincible
   (`FUN_14120c3a0`). So `ScoreLossPerDamageTaken` takes points away with `InvinciblePlayer` too.
 
-**Aimbeast.** A bot has a `LifeTime`, and an event `TIMER` can take points away (`POINTS PENALTY`).
+**Aimbeast.** A bot has a `LifeTime`, and an event at its end can take points away (`ON DESPAWN`, `POINTS PENALTY`, C-098).
 
 **What the converter does.** `kovaaks/src/weapon/fuses.rs` plays the tries and the shots until the bot has no health left. That is
 its life time in the neutral scenario, as a loss of health for each second. Blows in the first 0.15 s, before anybody
 can hit it, are taken off its health instead, so it needs as many hits as before. If an explosion reaches the player and
-costs points, an event takes them away 0.02 s before the end of the life. All points of a scenario are multiplied by
+costs points, an event takes them away at the end of the life (C-098). All points of a scenario are multiplied by
 the same factor, as always. It only does so if the bot dies like that whatever the player does: it always uses the
 ability, and neither a distance nor its health nor damage decides about it.
 
@@ -4032,9 +4032,10 @@ the air. How far that moves it is not known. The pushes in Inclined Static Track
 setting of Aimbeast does that.
 
 **Targets that fly at the player and stay there** (PulseShot Valorant Adapt). The limit of 2 degrees in C-061 is the angle
-between the view of the target and the player. The target aims at the player, so it flies off right away, like in C-044. It has nothing
-that kills it, so it stays where it touches the player. In Aimbeast, it grows in its place like the others and then keeps its last size. Its
-melee hits on a player within 5 m, which take points away, are lost.
+between the view of the target and the player. The target aims at the player, so it flies off right away, like in C-044. A bot that has
+nothing that kills it stays where it touches the player. In Aimbeast, it grows in its place like the others and then keeps its last size,
+and its melee hits are lost. Until C-098, PulseShot Valorant Adapt was converted like that too, but a teleporter in front of the player
+takes its targets to a zone that kills them.
 
 ## C-088: Looks of guns
 
@@ -4353,6 +4354,62 @@ it, with 1, 15 and four times 25 points.
 
 **Conversion.** The points are copied. Those that are not whole are multiplied together with all other points, like those for
 misses. In a race, where only the time left counts, Aimbeast cannot take them, and the report says so.
+
+## C-098: Points for targets that are not shot in time
+
+In pressure scenarios, a target that nobody shoots in time takes points away. Testers reported that this does not become an event in
+Aimbeast. That is true for 4 of the 33 installed scenarios of this kind. The other 29 had the event already (C-043, C-044).
+
+**KovaaKs [read in the code of version 3.9.10].** The score has no setting for a target that vanishes. Authors let the target hurt the
+player just before it dies, and `ScoreLossPerDamageTaken` takes points for that, also with `InvinciblePlayer`. No setting for points is
+negative in the 1691 installed scenarios, and none uses `ScoreLossPerMidairDirected` or `ScoreLossPerAnyDirected`. 37 use
+`ScoreLossPerDamageTaken`, and 1 uses `ScoreLossPerDeath`:
+
+| How the player loses points | Scenarios | Conversion |
+|---|---|---|
+| The target dies by its own explosion, after a time or when it touches the player, and that also hurts the player | 29 | an event of the target, as before |
+| The target loses its health within 3 s and gets the charge of a melee ability after 2.98 s (REVENGE - 2Click Pressure, also Newcomer) | 2 | new: the same event |
+| The target flies at the player, hits from 5 m on, and gets into a teleporter to a deadly zone 3 m in front of the player (PulseShot Valorant Adapt) | 1 | new: a life time and the same event |
+| The target follows a waypoint through a teleporter to a zone that hurts it, which makes it use an ability that hurts the player (VT Widepulse Entry) | 1 | lost, and reported |
+| Bots shoot or hit the player all the time (D2 SMG Static Pressure Tracking, Close Fast Colosseum Robots) | 2 | lost, and reported. How many hits there are depends on aim and distance, which no event knows. |
+| A missed shot explodes and hurts the player who shot it (VT 1w4ts Novice S5 Diagonal) | 1 | points for a miss, as before |
+| Nothing can hurt the player (SmallFlicks Valorant Adapt), or the death that costs points cannot happen, because the player is invincible (1w2ts NeverMiss) | 2 | none is needed, but the report calls the setting lost |
+
+- A bot looks for a target each 0.5 s, but not with `NoAiming` (`FUN_1411d3520`, `FUN_1411dc050`). Then it only gets one when somebody
+  hurts it. Without a target, `AIUseOutOfCombat`, its own health and the ground decide whether it uses an ability, and the limits for
+  the distance and the angle do not count (`FUN_1411da0c0`).
+- A melee ability hits everybody in a ball of `HurtboxRadius` that touches the bot in the direction of its view (C-010).
+
+**Aimbeast [read in the code]** (`AB_M_BOT.txt`). A bot has five events, each with a trigger and an effect.
+
+- `ON DESPAWN` fires when the `LifeTime` is over (L274-282) or when the bot gets into a deadly block (L2115-2123), and not when it is
+  killed. `TIMER` fires again and again, first after `EventInterval_N`. A bot that is killed stops its timers and its life time, and both
+  start anew when it appears again.
+- `POINTS PENALTY` rounds its power, takes the amount without its sign, and never lets the score fall below 0. `TIME PENALTY` takes time
+  away, which KovaaKs has nothing for.
+- Until now, the converter used a `TIMER` 0.02 s before the end of the life. The engine lets a delay end before it looks at the timers of
+  the same frame **[inferred, not tried in the game]**. So the points were only lost if a frame ended within these 0.02 s. With a
+  `TimeScale` of 2, that needs more than 100 frames per second, and at 60 about 40% of the penalties do not come. 21 of the 29 scenarios
+  have a time scale of 1.8 or more. `ON DESPAWN` does not depend on that.
+
+**Conversion.** The event is now `ON DESPAWN`. It takes the points of all damage that the player gets until the target dies, times the
+common factor of all points. Two kinds of targets are new:
+
+- **A hit at the end of a life** (`kovaaks/src/weapon/strikes.rs`, `kovaaks/src/read/strikes.rs`). A target must die by itself, have
+  `NoAiming`, use its only melee ability whatever happens, and only hit in the last 0.1 s of its life. The hit must reach the player from
+  all places where the target appears, and must not kill the player. In both scenarios, the middle of the ball is 28 m from the player,
+  and its radius is 40 m. Where a target moves until then is not checked, and the report says so. Theirs go up to 11.5 m ahead, which
+  still leaves 0.4 m.
+- **A flight into a deadly zone** (`kovaaks/src/flight/read.rs`, `kovaaks/src/read/flights.rs`). A flight ends where the target gets into
+  a zone that kills it, or into a teleporter without a delay that leads to one. Its melee hits until then count when it dies, and the
+  report says so. In PulseShot Valorant Adapt, the life time is 2.65 s, and the hit comes at most 0.2 s before its end, for 10 points.
+
+**Counts.** 32 of the 1691 installed scenarios change: 29 only have the other trigger, and 3 have the points now. The report of 9
+instead of 12 scenarios still says that melee hits are lost.
+
+**The other direction.** 1 of 452 installed Aimbeast bots has `POINTS PENALTY`, which already becomes a loss of points with the time
+(C-069), and 3 have `TIME PENALTY`. KovaaKs could take points at the end of a life with the melee ability from above, but no installed
+bot needs that, so the reader still reports such events as lost.
 
 ## C-099: Helpers that become a look for walls
 

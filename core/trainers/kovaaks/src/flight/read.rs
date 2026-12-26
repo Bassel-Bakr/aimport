@@ -33,6 +33,19 @@ pub(crate) struct Means<'a> {
     pub(crate) guns: Vec<[Sourced<Settings<'a>>; 2]>,
     /// The weapon in its hands, if it uses it.
     pub(crate) weapon: Option<Sourced<Settings<'a>>>,
+    /// The abilities with which it hits the player up close.
+    pub(crate) strikes: Vec<Sourced<Settings<'a>>>,
+}
+
+/// Where a flight along the line to the player begins and ends, as distances from the player.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Line {
+    /// Where the bot starts.
+    pub(crate) start: f64,
+    /// Where it touches the player.
+    pub(crate) contact: f64,
+    /// Where it gets into a zone that kills it, if one is on its way.
+    pub(crate) grave: Option<f64>,
 }
 
 /// How a bot flies until it dies or stays at the player.
@@ -44,6 +57,8 @@ pub(crate) struct Journey {
     pub(crate) blast: f64,
     /// Whether it dies by the weapon in its hands.
     pub(crate) shoots: bool,
+    /// Whether it has hit the player up close by then.
+    pub(crate) strikes: bool,
 }
 
 /// A bot on its flight.
@@ -52,7 +67,7 @@ struct Course {
     approach: Approach,
     /// Its distance from the player.
     distance: f64,
-    /// The distance at which it touches the player.
+    /// The distance at which it touches the player, or dies before that.
     contact: f64,
     /// Its speed towards the player.
     speed: f64,
@@ -64,6 +79,8 @@ struct Course {
     health: f64,
     /// Damage that it has done to the player.
     blast: f64,
+    /// Whether some of that came from hits up close.
+    strikes: bool,
 }
 
 impl Course {
@@ -81,6 +98,7 @@ impl Course {
             rest: 0.0,
             health,
             blast: 0.0,
+            strikes: false,
         }
     }
 
@@ -120,6 +138,16 @@ impl Course {
         self.rest = self.speed * ability.number("EndVelocityFactor").unwrap_or_default();
     }
 
+    /// Lets an ability hit the player if the bot uses it. It reaches everybody in a ball right in front of the
+    /// bot, which is this far from the player when both touch.
+    fn strike(&mut self, ability: &Settings, contact: f64, is_used: bool) {
+        let number = |key| ability.number(key).unwrap_or_default();
+        if is_used && self.distance <= contact + 2.0 * number("HurtboxRadius") {
+            self.blast += number("HurtboxDamage");
+            self.strikes = true;
+        }
+    }
+
     /// Tells whether an ability works at this distance and with this health.
     fn allows(&self, ability: &Settings, whole: f64) -> bool {
         let health = 100.0 * self.health / whole;
@@ -137,38 +165,38 @@ impl Course {
             approach: self.approach,
             blast: self.blast,
             shoots,
+            strikes: self.strikes,
         }
     }
 }
 
-/// Reads the flight of a bot with this character from a distance to the player, whom it touches at
-/// another one. There is none if the bot does not use all of it whatever the player does, or if it
-/// neither dies nor comes to rest.
+/// Reads the flight of a bot with this character along a line to the player. There is none if the bot does not
+/// use all of its abilities to move and shoot whatever the player does, or if it neither dies nor comes to rest.
 pub(crate) fn read(
-    means: Means,
+    mut means: Means,
     bot: &Settings,
     character: &Character,
-    [start, contact]: [f64; 2],
+    line: Line,
 ) -> Option<Sourced<Journey>> {
     let moves = means.moves.iter().map(|ability| &ability.value);
     let guns = means.guns.iter().map(|[ability, _]| &ability.value);
     let mut abilities = moves.clone().chain(guns);
     let movement = &character.movement;
     let glides = movement.speed == 0.0 && movement.floats() && movement.air_friction == 0.0;
-    let is_steady = bot.signed("UseAbilityFrequency") >= 1.0
+    let is_sure = bot.signed("UseAbilityFrequency") >= 1.0
         && abilities.all(|ability| is_steady(ability, bot))
         && moves.clone().all(leads_to_player);
-    if means.moves.is_empty() || character.invincible || !glides || !is_steady {
+    let mut strikes = means.strikes.iter();
+    if !strikes.all(|ability| is_steady(&ability.value, bot)) {
+        means.strikes.clear();
+    }
+    if means.moves.is_empty() || character.invincible || !glides || !is_sure {
         return None;
     }
-    let (flight, has_steps) = play(
-        &means,
-        step(bot),
-        character,
-        Course::new(start, contact, character.health),
-    )?;
+    let (flight, has_steps) = play(&means, step(bot), character, line)?;
     let weapon = means.weapon.filter(|_| flight.shoots);
     let guns = means.guns.into_iter().flatten();
+    let guns = guns.chain(means.strikes);
     let parts = means.moves.into_iter().chain(guns).chain(weapon);
     Some(Sourced {
         value: flight,
@@ -214,12 +242,11 @@ fn stays(means: &Means, character: &Character) -> bool {
 
 /// Plays the flight with this time between two tries until the bot dies, or stays at the player for good. Also
 /// tells whether it loses some of its health before.
-fn play(
-    means: &Means,
-    step: f64,
-    character: &Character,
-    mut course: Course,
-) -> Option<(Journey, bool)> {
+fn play(means: &Means, step: f64, character: &Character, line: Line) -> Option<(Journey, bool)> {
+    let grave = line.grave;
+    let grave = grave.filter(|grave| (line.contact..line.start).contains(grave));
+    let end = grave.unwrap_or(line.contact);
+    let mut course = Course::new(line.start, end, character.health);
     let weapon = means.weapon.as_ref();
     let contact = weapon.and_then(|weapon| touch(&weapon.value, character.health));
     let moves = means.moves.iter().map(|ability| &ability.value);
@@ -231,11 +258,16 @@ fn play(
     let mut guns: Vec<_> = guns
         .map(|(all, gun)| (all, gun, Charges::new(all)))
         .collect();
+    let strikes = means.strikes.iter().map(|ability| &ability.value);
+    let mut strikes: Vec<_> = strikes.map(|all| (all, Charges::new(all))).collect();
     let mut has_steps = false;
     let mut time = 0.0;
     while time < LONGEST {
         time += step;
         let is_there = course.go(step);
+        if is_there && grave.is_some() {
+            return Some((course.end(false), has_steps));
+        }
         if let Some(hurt) = contact.filter(|_| is_there) {
             course.blast += hurt;
             return Some((course.end(true), has_steps));
@@ -265,6 +297,10 @@ fn play(
                 return Some((course.end(false), has_steps));
             }
             has_steps = true;
+        }
+        for (ability, charges) in &mut strikes {
+            let is_tried = course.allows(ability, character.health) && charges.take(time);
+            course.strike(ability, line.contact, is_tried);
         }
         for (ability, charges) in &mut moves {
             if course.allows(ability, character.health) && charges.take(time) {

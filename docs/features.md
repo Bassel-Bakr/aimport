@@ -17,7 +17,7 @@ row in their report. It does not say how much of the difference you will notice.
 |---|---|---|---|---|
 | `Timelimit`, `Timescale` | `TimeLimit`, `TimeScale`, `InfiniteTime?` | Close | Close | The limit is turned into real seconds, and Aimbeast drops fractions of a second. KovaaKs has no endless run, so it gets a very long limit. |
 | `EndChallengeAfterKills` | `KillLimit` | Same | Same | |
-| `EndChallengeAfterDamage`, `TimeRefilledByKill`, `ScoreLossPerDamageTaken`, `ScoreLossPerDeath` | – | Left out | – | No setting. One case is kept: a target that blows up at the player costs points. (350, with other rules for the score) |
+| `EndChallengeAfterDamage`, `TimeRefilledByKill`, `ScoreLossPerDamageTaken`, `ScoreLossPerDeath` | – | Left out | – | No setting. One case is kept: a target that nobody shoots in time and that hurts the player with its death or just before costs points. (347, with other rules for the score) |
 | `PlayerMaxLives` of 1 | `OnPlayerDeath` ends the session | Same | Same | More than one life is left out, because there is no setting. |
 | `BotMaxLives` | – | Close | – | If all lives together are limited, they become a kill limit. Otherwise the limit is left out. (177, with other ways to end a run) |
 | Shots that explode at a wall and end the run | `EndGameOnMiss?` | Close | Close | In Aimbeast, every miss counts, wherever it goes. In KovaaKs, the weapon shoots very fast projectiles, and a miss kills the player. (11) |
@@ -97,7 +97,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `BounceOffWalls` | – | Searched | – | Walls only stop the bot. AimPort tries wall ranges and more control in the air, so that it leaves walls about as fast. (122) |
 | Helper bots that push a target up or down | Jetpack | Searched | – | The search looks for a jetpack that keeps the target at the same heights and speeds. The helper bots are gone. (211, with other jetpacks) A target that flies has no jetpack and loses these pushes. (14) |
 | Helper bots that push a target to the side | `Wall Detection Range` | Searched | – | The helper bots become a look for walls: AimPort tries wall ranges and higher speeds, so that the target moves about as with the pushes. Some targets move more like before without a look for walls. (53) |
-| Other bots that push bots, melee hits, shots of abilities | – | Left out | – | No setting. (123 with pushes, 13 with melee hits, 10 with shots) |
+| Other bots that push bots, melee hits, shots of abilities | – | Left out | – | No setting. (123 with pushes, 9 with melee hits, 10 with shots) |
 | Jumps, `JumpFrequency` | `JumpTimer`, `JumpChance` | Close | Close | About as many jumps, but at other moments. An Aimbeast bot has either jumps in the air or a jetpack. Several jumps in a row are not built for KovaaKs. (111) |
 | Jetpack, flight up and down, also along a slope | Jetpack, flight up and down | Close | Close | A jetpack is on and off for as long on average, but at other times (211, with pushed targets). In flight, an Aimbeast bot turns around before it reaches the floor or the ceiling. |
 | Crouching, `CrouchOnGroundFrequency` | `CrouchChance` | Close | Close | As often and as long on average. Some bots get the mean of both speeds instead. (489) |

@@ -8,6 +8,7 @@ pub(crate) mod flights;
 pub(crate) mod leftovers;
 pub(crate) mod map;
 pub(crate) mod player;
+pub(crate) mod strikes;
 
 use crate::file::format::Document;
 use crate::file::header;
@@ -37,6 +38,7 @@ pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     scenario.geometry = Some(map);
     paths::follow(&profiles, &paths, &mut scenario);
     flights::add(&profiles, &mut scenario);
+    strikes::add(&profiles, &mut scenario);
     backfire::apply(&profiles, &mut scenario);
     glides::apply(&mut scenario);
     tilts::apply(&profiles, &mut scenario);

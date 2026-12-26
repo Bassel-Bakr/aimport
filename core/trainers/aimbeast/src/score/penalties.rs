@@ -1,29 +1,28 @@
 //! Takes points from the player when a bot dies by itself at the end of its life.
 
-use crate::common::engine::FRAME;
 use crate::common::events::write::NewEvent;
 use crate::score::factor::{chosen_factor, event_points};
 use crate::score::systems::System;
 use crate::score::write::is_race;
-use contracts::scenario::profiles::{Bot, Character, Range};
+use contracts::scenario::profiles::{Bot, Character};
 use contracts::scenario::{Scenario, Sourced};
 
-/// Names of the event that takes points away after a time.
-const LATE: [&str; 2] = ["TIMER", "POINTS PENALTY"];
+/// Names of the event that takes points away when the life time of a bot is over. A timer just before that is
+/// too late if a frame is longer than the time between both, because its bot is already gone then
+/// (docs/porting-followup.md, C-098).
+const LATE: [&str; 2] = ["ON DESPAWN", "POINTS PENALTY"];
 
 /// What takes points away when a bot hurts the player by its own death.
 pub(crate) const BLAST: &str =
     "POINTS PENALTY event of each bot that dies by itself and hurts the player";
 
-/// Returns the event that takes these points away just before the life time of a bot ends.
+/// Returns the event that takes these points away when the life time of a bot ends, if it has one.
 pub(crate) fn event(character: &Character, penalty: f64) -> Option<NewEvent> {
-    let life = character.life()?;
-    let time = (life - FRAME).max(FRAME);
-    (penalty > 0.0).then(|| NewEvent {
+    (character.life().is_some() && penalty > 0.0).then_some(NewEvent {
         names: LATE,
         chance: 1.0,
         power: Some(penalty),
-        interval: Some(Range::new(time, time)),
+        interval: None,
     })
 }
 

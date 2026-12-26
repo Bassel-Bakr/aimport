@@ -720,6 +720,20 @@ fn spawn_point(team: u32, ahead: u32, height: i32) -> String {
     )
 }
 
+/// Returns an object of a map with a property, at a place and with a size in metres.
+fn zone(
+    name: &str,
+    [x, y, z]: [i32; 3],
+    [length, width, height]: [u32; 3],
+    property: &str,
+) -> String {
+    format!(
+        r#"{{"type":"gameObject","name":"{name}","location":"{x}.0, {y}.0, {z}.0",
+        "rotation":"0.0, 0.0, 0.0","scale":"{length}.0, {width}.0, {height}.0",
+        "properties":[{property}]}}"#
+    )
+}
+
 /// Returns a scenario with these sections and objects in its map. The player is in
 /// team 1, and the bots are in team 2.
 fn place_text(sections: &str, objects: &str) -> String {
@@ -6155,10 +6169,9 @@ fn bots_that_hurt_the_player_by_their_death_take_points_away() {
             "Box - A.bot",
             &[
                 ("EventsCount", float(1.0)),
-                ("EventTrigger_1", text("TIMER")),
+                ("EventTrigger_1", text("ON DESPAWN")),
                 ("EventTriggered_1", text("POINTS PENALTY")),
                 ("EventPowerMin_1", float(5.0)),
-                ("EventInterval_1", float(0.43)),
                 ("LifeTime", float(0.45)),
             ],
         );
@@ -6175,6 +6188,65 @@ fn bots_that_hurt_the_player_by_their_death_take_points_away() {
     }
 }
 
+/// A target that loses its health within 3 s gets the only charge of a melee ability after 2.98 s, so a hit takes
+/// points away when nobody kills it in time. That needs a target that uses the ability whatever the player does, a
+/// hit that comes at the end and reaches the player in front of the target, and a player who survives it or is
+/// invincible.
+#[test]
+fn melee_hits_at_the_end_of_a_life_take_points_away() {
+    let weak = "MaxHealth=1";
+    for (top, player, bot, ability, distance, is_kept) in [
+        ("", "", "", "", -1200.0, true),
+        (
+            "",
+            "",
+            "",
+            "AIMaxTargFOV=0.1\nAIMaxTargDist=500",
+            -1200.0,
+            true,
+        ),
+        ("InvinciblePlayer=true", weak, "", "", -1200.0, true),
+        ("", weak, "", "", -1200.0, false),
+        ("", "", "NoAiming=false", "", -1200.0, false),
+        ("", "", "UseAbilityFrequency=0.5", "", -1200.0, false),
+        ("", "", "", "AIUseOutOfCombat=false", -1200.0, false),
+        ("", "", "", "AIMaxSelfHealth=50", -1200.0, false),
+        ("", "", "", "ChargesOnSpawn=1", -1200.0, false),
+        ("", "", "", "ChargeTimer=2.5", -1200.0, false),
+        ("", "", "", "", 1200.0, false),
+        ("", "", "", "", -9000.0, false),
+    ] {
+        let top = format!("ScorePerKill=1\nScoreLossPerDamageTaken=20\n{top}");
+        let bot = format!("NoAiming=true\nAbilityUseTimer=0.00001\n{bot}");
+        let body =
+            "AbilityProfileNames=Hit.abilmelee;;\nMaxHealth=10.485\nHealthRegenPerSec=-3.495";
+        let strike = format!(
+            "[Melee Ability Profile]\nName=Hit\nHurtboxRadius=4000\nHurtboxDamage=1\nMaxCharges=1\n\
+             ChargeTimer=2.98\nChargesOnSpawn=0\nAIReuseTimer=0.00001\nAIUseOutOfCombat=true\n\
+             AIUseOnGround=true\nAIUseInAir=true\nAIMinSelfHealth=0\nAIMaxSelfHealth=100\n{ability}\n"
+        );
+        let files = convert_flight(distance, [&top, player, &bot, body], &strike);
+        let case = format!(
+            "{top} {player} {bot} {ability} {distance}: {}",
+            files.report
+        );
+        let is_lost =
+            reasons(&files, "[Bot Profile] A").contains("its melee hits on others are lost");
+        assert_eq!(is_lost, !is_kept, "{case}");
+        let expected = if is_kept {
+            Vec::from([
+                ("LifeTime", float(3.0)),
+                ("EventTrigger_1", text("ON DESPAWN")),
+                ("EventTriggered_1", text("POINTS PENALTY")),
+                ("EventPowerMin_1", float(20.0)),
+            ])
+        } else {
+            Vec::from([("EnableEvents?", flag(false))])
+        };
+        files.assert_records("Box - A.bot", &expected);
+    }
+}
+
 /// An ability that sends a bot at the player, with most of its settings at what flying bots have.
 const APPROACH: &str = "\
     [Movement Ability Profile]\nName=Go\nMainVelocity=5000\nAbilityDuration=1\nChargeTimer=60\n\
@@ -6187,13 +6259,19 @@ const CONTACT: &str = "\
     ExplodesOnContactWithEnemy=true\nDamageAtCenter=100\nDamageAtEdge=100\n\
     SelfDamageMultiplier=10\n";
 
-/// Converts a bot that has abilities and that starts at a distance from the player. The other
-/// settings are for the scenario, the player, the bot and its character.
-fn convert_flight(distance: f64, [top, player, bot, body]: [&str; 4], others: &str) -> Files {
+/// Returns the sections of a player and a bot that nothing slows down, with settings for the player, the bot and
+/// its character.
+fn flight_sections([player, bot, body]: [&str; 3]) -> String {
     let sections = PROFILES.replace("MaxSpeed=500", "MaxSpeed=0\nGravity=0\nAerialFriction=0");
     let sections = sections.replace("Gun;;\n", &format!("Gun;;\n{player}\n"));
     let sections = with(&sections, "A", &format!("UseAbilityFrequency=1\n{bot}"));
-    let sections = sections.replace("AerialFriction=0\n", &format!("AerialFriction=0\n{body}\n"));
+    sections.replace("AerialFriction=0\n", &format!("AerialFriction=0\n{body}\n"))
+}
+
+/// Converts a bot that has abilities and that starts at a distance from the player. The other
+/// settings are for the scenario, the player, the bot and its character.
+fn convert_flight(distance: f64, [top, player, bot, body]: [&str; 4], others: &str) -> Files {
+    let sections = flight_sections([player, bot, body]);
     let place = |place, team| {
         format!(
             "\tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position 0.0 0.0 {place:.1}\n\
@@ -6235,7 +6313,7 @@ fn bots_that_fly_at_the_player_grow() {
     files.assert_records(
         "Box - A.bot",
         &[
-            ("EventTrigger_1", text("TIMER")),
+            ("EventTrigger_1", text("ON DESPAWN")),
             ("EventTriggered_1", text("POINTS PENALTY")),
             ("EventPowerMin_1", float(50.0)),
         ],
@@ -6267,6 +6345,47 @@ fn bots_that_stay_at_the_player_keep_their_size() {
         assert!(!loses_abilities(&files), "{}", files.report);
         let found = reasons(&files, "[Bot Profile] A").contains("melee hits on others are lost");
         assert_eq!(found, !ability.is_empty(), "{}", files.report);
+    }
+}
+
+/// A bot that gets into a zone that kills it on its way to the player dies there, also behind a teleporter. Its melee
+/// hits on the player until then take points away.
+#[test]
+fn bots_that_fly_into_a_deadly_zone_die_there() {
+    let body = "AbilityProfileNames=Go.abilmov;Hit.abilmelee;";
+    let sections = flight_sections(["", "", body]);
+    let target = r#"{"name":"Target","value":"End"}"#;
+    let objects = [
+        spawn_point(1, 0, 0),
+        spawn_point(2, 10_000, 0),
+        zone("Teleporter", [4846, -500, -500], [1, 10, 10], target),
+        zone(
+            "Waypoint",
+            [-1000, 0, 0],
+            [1; 3],
+            r#"{"name":"Name","value":"End"}"#,
+        ),
+        zone(
+            "Hurt",
+            [-1100, -100, 0],
+            [2, 2, 4],
+            r#"{"name":"Kill","value":true}"#,
+        ),
+    ];
+    for (farthest, events) in [
+        (6000.0, ("EventPowerMin_1", float(10.0))),
+        (100.0, ("EnableEvents?", flag(false))),
+    ] {
+        let sections = format!(
+            "ScorePerKill=5\nScoreLossPerDamageTaken=10\n{sections}{APPROACH}\
+             [Melee Ability Profile]\nName=Hit\nHurtboxRadius=4000\nHurtboxDamage=1\nMaxCharges=1\n\
+             ChargesOnSpawn=1\nChargeTimer=1\nAIReuseTimer=1\nAIUseInCombat=true\nAIUseOnGround=true\n\
+             AIUseInAir=true\nAIMaxSelfHealth=100\nAIMaxTargHealth=100\nAIMaxTargFOV=15\n\
+             AIMaxTargDist={farthest}\n"
+        );
+        let files = convert_text(&place_text(&sections, &objects.join(",")));
+        assert_flight(&files, 1.1);
+        files.assert_records("Box - A.bot", &[events]);
     }
 }
 

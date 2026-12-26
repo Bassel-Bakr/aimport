@@ -9,6 +9,7 @@ pub(crate) mod hits;
 pub(crate) mod misses;
 pub(crate) mod read;
 pub(crate) mod spread;
+pub(crate) mod strikes;
 pub(crate) mod together;
 pub(crate) mod write;
 

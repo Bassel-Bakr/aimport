@@ -4,12 +4,20 @@ use crate::file::kinds::{ABILITIES, BOT, DASH, MELEE, WEAPON};
 use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
 use crate::flight::read as flights;
-use crate::flight::read::{Journey, Means};
-use crate::read::abilities::GUN_ABILITIES;
+use crate::flight::read::{Journey, Line, Means};
+use crate::read::abilities::{GUN_ABILITIES, MELEE_HITS};
 use crate::read::{abilities, characters};
 use crate::weapon::gunfire;
-use contracts::scenario::profiles::Bot;
+use contracts::scenario::map::{Effect, Map};
+use contracts::scenario::profiles::{Bot, Character};
 use contracts::scenario::{Scenario, Sourced};
+use geometry::space::Point;
+
+/// How far apart in centimetres the places on the way are at which a bot may get into a zone.
+const PACE: f64 = 1.0;
+
+/// Reason for hits on the player before the end of a flight.
+const EARLY: &str = "its hits on the player only count when it dies";
 
 /// Lets the bots of a scenario fly that do so until they die. That depends on their distance from
 /// the player, who must stay in one place.
@@ -25,20 +33,50 @@ pub(crate) fn add(profiles: &Profiles, scenario: &mut Scenario) {
         let (Some(distance), Some(bot)) = (distance, &kind.profile) else {
             continue;
         };
-        let contact = bot.value.character.hitbox.radius + player.hitbox.radius;
-        if let Some(flight) = flight(profiles, &kind.name, &bot.value, [distance.mean(), contact]) {
+        let body = &bot.value.character;
+        let line = Line {
+            start: distance.mean(),
+            contact: body.hitbox.radius + player.hitbox.radius,
+            grave: map.and_then(|map| grave(map, &kind.name, body)),
+        };
+        if let Some(flight) = flight(profiles, &kind.name, &bot.value, line) {
             kind.profile = kind.profile.take().map(|bot| fly(bot, flight));
         }
     }
 }
 
-/// Reads the flight of a bot from a distance to the player, whom it touches at another one.
-fn flight(
-    profiles: &Profiles,
-    name: &str,
-    bot: &Bot,
-    distances: [f64; 2],
-) -> Option<Sourced<Journey>> {
+/// Returns the longest distance from the player at which a bot with this body gets into a zone that kills it on
+/// its way from the middle of a place where it appears.
+fn grave(map: &Map, name: &str, body: &Character) -> Option<f64> {
+    let player = map.player_spawns.first()?.position;
+    let graves = map.areas(name).iter().filter_map(|area| {
+        let way = area.position - player;
+        let steps = (way.length() / PACE) as u32;
+        let mut distances = (0..steps).rev().map(|step| f64::from(step) * PACE);
+        distances.find(|distance| is_deadly(map, player + way.unit() * *distance, body))
+    });
+    graves.reduce(f64::max)
+}
+
+/// Tells whether a zone kills a body with its middle at a place, or moves it to one where another zone does.
+fn is_deadly(map: &Map, place: Point, body: &Character) -> bool {
+    let touched = |place| {
+        let half = body.hitbox.height / 2.0;
+        let zones = map.zones.iter();
+        zones.filter(move |zone| zone.side(place, body.hitbox.radius, half).is_some())
+    };
+    let kills = |effect: &Effect| matches!(effect, Effect::Hurt(harm) if harm.damage.is_infinite());
+    touched(place).any(|zone| match zone.effect {
+        Effect::Move(passage) if passage.delay == 0.0 => {
+            let rise = Point::new(0.0, 0.0, passage.rise * body.hitbox.height);
+            touched(passage.place + rise).any(|zone| kills(&zone.effect))
+        }
+        effect => kills(&effect),
+    })
+}
+
+/// Reads the flight of a bot along a line to the player.
+fn flight(profiles: &Profiles, name: &str, bot: &Bot, line: Line) -> Option<Sourced<Journey>> {
     let found = profiles.find(&BOT, name, &[]);
     let body = characters::find(
         profiles,
@@ -47,15 +85,16 @@ fn flight(
     );
     let weapons = split_names(body.value.text("WeaponProfileNames"));
     let weapon = weapons.first().filter(|_| found.value.flag("UseWeapons"));
+    let strikes = abilities::of_kind(profiles, &found, &body.value, &MELEE, "abilmelee");
     let means = Means {
         moves: abilities::of_kind(profiles, &found, &body.value, &DASH, "abilmov"),
         guns: abilities::guns(profiles, &found, &body.value),
         weapon: weapon.map(|name| profiles.find(&WEAPON, name, &body.sources)),
+        strikes,
     };
     let abilities = split_names(body.value.text("AbilityProfileNames")).len();
-    let strikes = abilities::of_kind(profiles, &found, &body.value, &MELEE, "abilmelee");
-    let is_whole = means.moves.len() + means.guns.len() + strikes.len() == abilities;
-    let flight = flights::read(means, &found.value, &bot.character, distances);
+    let is_whole = means.moves.len() + means.guns.len() + means.strikes.len() == abilities;
+    let flight = flights::read(means, &found.value, &bot.character, line);
     flight.filter(|_| is_whole)
 }
 
@@ -66,15 +105,19 @@ fn fly(bot: Sourced<Bot>, flight: Sourced<Journey>) -> Sourced<Bot> {
         approach,
         blast,
         shoots,
+        strikes,
     } = flight.value;
-    let is_done = |caveat| caveat == ABILITIES || caveat == GUN_ABILITIES;
+    let has_hit = strikes && !approach.stays();
+    let is_done =
+        |caveat| caveat == ABILITIES || caveat == GUN_ABILITIES || caveat == MELEE_HITS && has_hit;
+    bot.caveats.extend(has_hit.then_some(EARLY));
     bot.caveats.retain(|caveat| !is_done(*caveat));
     gunfire::disarm(&mut bot, shoots);
     if !approach.stays() {
         bot.value.character.regeneration = -bot.value.character.health / approach.time();
+        bot.value.blast = blast;
     }
     bot.value.approach = Some(approach);
-    bot.value.blast = blast;
     (bot.value.boost, bot.value.dash) = (None, None);
     bot
 }
