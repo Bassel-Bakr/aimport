@@ -1284,7 +1284,12 @@ addresses.
 **Covered:** spread (C-003), recoil (C-005), speed by direction (C-008), knockback (C-009), pushes and
 the jump key (C-010, C-011), the own time of a profile (C-013), reactions to hits (C-014, C-016), where a
 body appears (C-018), the slow-down after a hit (C-017), who scores (C-020), crouching (C-022), damage,
-projectiles, and the choice of a spawn point.
+projectiles, the choice of a spawn point, and the turns and pauses of bots (C-039).
+
+Since 2026-12-26, the functions can also run directly on the processor, in a process of our own into which the program is only
+copied. Nothing of the game starts, and a call to a function of the system without a stand-in ends the run. 300 bots for 12 s took 55 s
+in the emulator and take 0.6 s now, with the same results to the last digit. The emulator is still the one that tells what a
+function needs.
 
 The tables are in `core/tests/recorded`, and the tests compare AimPort's own functions with them. Two are
 left out: pushes that lift a body off the ground, for which AimPort has no rule, and what a projectile
@@ -1967,7 +1972,7 @@ left and right, also if the bot moves ahead and back.
   share of `MaxWalkSpeed`. If so, the bot turns around after the same time (`FUN_1411d3a80`), and the game does not look
   for 0.35 s.
 
-**Pauses and the second rule [read in the code, 2026-12-26].** A turn of any kind first draws the pause between
+**Pauses and both rules [confirmed, run outside of the game, 2026-12-26].** A turn of any kind first draws the pause between
 `StrafeSwapMinPause` and `Max` (`FUN_1411d8710`). Only at the end of that, the bot goes to the other side and draws the time for it
 (`FUN_1411d65d0`), a turn that is still to come because of the speed is dropped, and the game does not look for 0.35 s
 (`FUN_1411cba40`). So:
@@ -1978,10 +1983,26 @@ left and right, also if the bot moves ahead and back.
   of 0.35 to 0.4 s, one in five gets through, and the others make the target stop for up to several seconds.
 - The time to one side goes on while a pause begins because of the speed. If it ends in that pause, that begins anew too.
 - A touch does the same as being slow (`FUN_1411d4330`): it makes a pause begin anew, and the end of a pause drops one that waits. Only
-  the 0.35 s do not follow. That a bot which rests at a wall does not touch it is [inferred], because it does not move into it.
+  the 0.35 s do not follow. A bot that still rolls into a wall after its pause has begun touches it too, with the side from which it
+  comes. That a bot which rests at a wall does not touch it is [inferred], because it does not move into it.
 
 Until 2026-12-26, AimPort let the 0.35 s begin with the pause, and turned the bot around each time that its pause began anew. The
-target of TrackStop Easy stood still for 98% of the time.
+target of TrackStop Easy stood still for 98% of the time. Until later on that day, it also forgot at the second new beginning of a pause
+that the time to the last side was still to end, and did not count touches in pauses.
+
+**How this was checked.** The functions of the game played 300 random bots for 12 s, frame by frame, with timers like those of the Unreal
+Engine. `c039_turns.tsv` has 120 of them, the same in 3.9.10 and 3.9.16, and a test plays them again. A copy of the timers, which gave the
+same keys, then played 1,500 other bots for 12 minutes each, next to our rule:
+
+| Bots whose turns per second are off by more than 10% | of 1,500 |
+|---|---|
+| AimPort before | 104 |
+| AimPort now | 43 |
+| the game with 144 frames per second instead of 480 | 28 |
+| the game with 60 instead of 480 | 71 |
+
+So what is left comes from the 60 steps per second of the simulation. The game depends on its frame rate too: bots whose pauses last
+about as long as the game does not look stop for longer or shorter times on different computers.
 
 The second rule does not know about walls. Three things follow from that:
 
@@ -3768,8 +3789,9 @@ and appear in the air, where they gain speed slowly. The game takes a slow bot f
 after 0.125 to 0.2 s [follows from the code of C-039]. Their time for the other side is 1000 s, so they never turn
 around again, and the names are right. "Bouncesphere Always Left" shows the same rule from the other side: its bot has
 the same 0.5, but a time of 0.01 s for the wrong side, so that this turn is over at once. "TSK - Always Left" only turns
-around at touches, and its bot begins in the direction of its name. Not known is when the game looks for the first time
-after a spawn. The converter takes the start itself, where every bot is slow.
+around at touches, and its bot begins in the direction of its name. The game looks every 0.02 s since it has made the bot, whatever
+its spawns are [read in the code]. So the first look comes up to 0.02 s after a spawn by chance, and a bot that is fast enough by then
+does not turn around. Until 2026-12-26, the converter took the start itself, where every bot is slow.
 
 **Conversion** (`Walker::begins_opposite` in `walls.rs`). For a bot that turns around because it is slow, and always
 begins in the same direction, the converter plays the first 2 s in its room, 16 times with this rule and 16 times
@@ -3805,7 +3827,7 @@ way. The timers of jumps and crouching begin anew at the change, up to 0.2 s lat
 and the own time are about as long, chance decides in KovaaKs, and the conversion always takes the more likely way. Without a
 place for the bot in the map, nothing changes.
 
-**Near ties.** The simulated bot now counts as slow in its first frame, as in the app. For 7 scenarios, that tipped the
+**Near ties.** The simulated bot counted as slow in its first frame since beta 4, as in the app. For 7 scenarios, that tipped the
 choice of C-039 to long own times with a look for walls instead of the times that the bot really has. "VT AngleStrafe
 Intermediate" turned around 0.4 instead of 1.1 times per second. The layers and the turns of C-039 correct that: it is
 0.9 now, and 1.0 instead of 1.15 for "VT AngleStrafe Advanced". The penalty for changed times (`CLEARLY`) stays.

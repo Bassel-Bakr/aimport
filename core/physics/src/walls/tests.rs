@@ -163,13 +163,13 @@ fn own_turns_answer_touches() {
 }
 
 /// A bot that is slow for long at its start turns around there. It is on the other side then, unless its
-/// own time brings it back at once.
+/// own time brings it back at once. One that is fast at once is not slow when the game first looks.
 #[test]
 fn slow_bots_begin_on_the_other_side() {
     for (acceleration, back, is_opposite) in [
         (4000.0, 50.0, true),
         (4000.0, 0.01, false),
-        (100_000.0, 50.0, true),
+        (100_000.0, 50.0, false),
     ] {
         for half in [Half::There, Half::Back] {
             let start = Start {
@@ -196,7 +196,7 @@ fn slow_bots_begin_on_the_other_side() {
 /// A falling bot is slow at its start too, although it falls fast soon.
 #[test]
 fn falling_bots_are_slow_at_their_start() {
-    let mut bot = walker(50.0, at(Some(0.01)));
+    let mut bot = walker(50.0, at(Some(0.2)));
     bot.height = 5000.0;
     bot.heights[0] = -5000.0;
     bot.movement.gravity = 3.0;

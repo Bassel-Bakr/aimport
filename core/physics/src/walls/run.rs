@@ -167,7 +167,7 @@ impl<'a, R: Rule> Run<'a, R> {
             .step(self.movement, *jumps, lift, *heights, now, &mut self.dice);
         let [x, y] = self.body.speed;
         let front = self.walker.front(self.body.place);
-        let leads_away = self.leads_away(front);
+        let leads_away = self.leads_away(front, now);
         let view = |own: &Own, right, leads_away| View {
             now,
             rests: own.rests,
@@ -190,8 +190,8 @@ impl<'a, R: Rule> Run<'a, R> {
 
     /// Returns how much its keys lead it away from the wall that it touches, if it does. Those for ahead
     /// and back only count if it moves there by itself.
-    fn leads_away(&self, front: [[f64; 2]; 2]) -> Option<f64> {
-        leads_away(&self.body, [&self.sides, &self.ahead], front)
+    fn leads_away(&self, front: [[f64; 2]; 2], now: f64) -> Option<f64> {
+        leads_away(&self.body, [&self.sides, &self.ahead], front, now)
     }
 
     /// Moves it for a frame.

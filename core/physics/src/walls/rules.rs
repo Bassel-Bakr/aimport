@@ -116,7 +116,7 @@ pub struct Turning {
     walls: Option<WallTurn>,
     /// Its highest speed.
     speed: f64,
-    /// From when on it cares about being slow.
+    /// From when on it cares about being slow, which comes by chance after its start.
     grace: f64,
     /// When it turns around, if it is about to do that.
     pending: f64,
@@ -136,7 +136,7 @@ impl Turning {
         [walls, None].map(|walls| Self {
             walls,
             speed,
-            grace: 0.0,
+            grace: f64::NEG_INFINITY,
             pending: f64::INFINITY,
             rested: 0.0,
         })
@@ -148,7 +148,7 @@ impl Turning {
             return false;
         };
         let Some(share) = walls.speed else {
-            return view.now >= view.rests && view.leads_away.is_some_and(|away| away < 0.0);
+            return view.leads_away.is_some_and(|away| away < 0.0);
         };
         let limit = share * self.speed;
         let is_whole = share >= 1.0 && view.speed <= limit * (1.0 + ROUNDING);
@@ -196,6 +196,9 @@ impl Rule for Turning {
     }
 
     fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side> {
+        if self.looks() && self.grace == f64::NEG_INFINITY {
+            self.grace = view.now + LOOK * dice.roll();
+        }
         if self.pending == f64::INFINITY && self.is_stopped(view, dice) {
             let delay = self.walls.map_or(Range::default(), |walls| walls.delay);
             let looked = self.grace.max(view.now - FRAME);
@@ -217,11 +220,12 @@ impl Rule for Turning {
 }
 
 /// Returns how much the keys of a body for the sides and for ahead and back lead it away from the wall that
-/// it touches, if it does.
+/// it touches, if it does. In a pause to the side, the way before that one still counts.
 pub fn leads_away(
     body: &Body,
     [sides, ends]: [&Own; 2],
     [front, right]: [[f64; 2]; 2],
+    now: f64,
 ) -> Option<f64> {
     let normal = body.touches?;
     let ahead = match ends.is_back {
@@ -229,7 +233,11 @@ pub fn leads_away(
         false => 1.0,
         true => -1.0,
     };
-    Some(Side::of(sides).sign() * dot(right, normal) + ahead * dot(front, normal))
+    let side = match Side::of(sides) {
+        next if now < sides.rests => next.opposite(),
+        side => side,
+    };
+    Some(side.sign() * dot(right, normal) + ahead * dot(front, normal))
 }
 
 /// Turns a bot around if its own time is over, as far as its rule allows that.

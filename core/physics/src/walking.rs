@@ -40,6 +40,8 @@ pub struct Own {
     pub rests: f64,
     /// When the time for its way is over.
     pub until: f64,
+    /// When the time for the way is over that something else has ended, which goes on in the pause after that.
+    last: f64,
 }
 
 impl Own {
@@ -52,6 +54,7 @@ impl Own {
             is_back,
             rests: 0.0,
             until,
+            last: f64::NEG_INFINITY,
         }
     }
 
@@ -65,6 +68,7 @@ impl Own {
     pub fn go(&mut self, now: f64, is_back: bool, with_pause: bool, dice: &mut Dice) {
         let Some(swing) = self.swing else { return };
         self.is_back = is_back;
+        self.last = f64::NEG_INFINITY;
         self.rests = now;
         if with_pause {
             self.rests += draw(swing.pause, dice);
@@ -74,11 +78,16 @@ impl Own {
 
     /// Takes a direction after a pause, which begins anew if the time for its last way ends in it.
     pub fn stop(&mut self, now: f64, is_back: bool, dice: &mut Dice) {
-        let until = self.until;
+        let last = if now < self.rests {
+            self.last
+        } else {
+            self.until
+        };
         self.go(now, is_back, true, dice);
-        if (now..self.rests).contains(&until) {
-            self.go(until, is_back, true, dice);
+        if (now..self.rests).contains(&last) {
+            self.go(last, is_back, true, dice);
         }
+        self.last = last;
     }
 
     /// Takes a direction or none, whatever its own times are, until something else ends that.

@@ -583,7 +583,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let is_upright = slope.is_some() && sides.swing.is_none() && ahead.swing.is_none();
         end_time(sides, at_sides, now, &mut chances.sides);
         end_time(ahead, at_ends, now, &mut chances.ahead);
-        let away = leads_away(body, [sides, ahead], front);
+        let away = leads_away(body, [sides, ahead], front, now);
         let away = if is_stopped { Some(-1.0) } else { away };
         let speed = body.speed[0].hypot(body.speed[1]).hypot(climb.speed);
         let view = |own: &Own, right, leads_away| View {
