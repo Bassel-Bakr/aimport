@@ -1,6 +1,6 @@
 # Speed up of a character right after a push by a movement ability without a duration, in the air
-# recorded in KovaaKs 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
-# functions: 1411df9f0; 1411debe0
+# recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
+# functions (3.9.16 = 3.9.10): 14103f120 = 1411df9f0; 14103e310 = 1411debe0
 # compare with: core/trainers/kovaaks/src/flight/boosts/tests.rs
 # NegateGravityForDuration	UpVelocity	own speed up	speed up after it
 true	1813	-566	1813
