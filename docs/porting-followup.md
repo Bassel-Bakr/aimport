@@ -4334,6 +4334,14 @@ KovaaKs has no other way to move a player.
 In LG DUEL HARD, the player gets 1,340 to 1,377 cm away from the start in Aimbeast, and 469 cm in KovaaKs, because of the choice of
 the places. Nobody has tried a conversion in either game.
 
+**Not for players whom launch pads throw back and forth** (C-041), as in the five "Anti-Centering" scenarios. A recording there would
+press left and right in turns while the player looks at the bot in the middle. But its directions follow the view, and the launch
+pads do not. In a simulation of 60 s with the speed of Anti-Centering (1,486 cm/s, 29 m from the bot, 3.7 s for each way), a player who
+aims exactly at the bot ends 31 to 37 m away from it. One who always aims 1 degree beside it ends 17 to 23 m or 47 to 51 m away. The
+wall that keeps the player on the round way now is behind the player, and nearer than 300 cm, a recording leads ahead. The launch
+pads keep the arc from 36 to 145 degrees of the source, with 1,503 instead of 1,486 cm/s and 3.63 instead of 3.70 s for each way,
+wherever the player looks.
+
 ## C-095: Points for reloads
 
 **Aimbeast [read in the code of the game of 6 December 2026]** (`AB_C_Trainer.txt` L2424-2430, `T_HUD.txt` L1571-1576). When a
