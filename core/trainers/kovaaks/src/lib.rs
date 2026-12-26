@@ -27,7 +27,7 @@ use std::error::Error;
 use crate::file::format::{Document, Line, Map, decode_text};
 use crate::file::recordings;
 use crate::file::recordings::Recording;
-use crate::movement::recordings::{attach, settle};
+use crate::movement::recordings::{attach, possess, settle};
 use crate::movement::takes;
 use contracts::draft::{Draft, Order};
 use contracts::problem::Problem;
@@ -140,7 +140,8 @@ impl Trainer for Kovaaks {
         let (_, text) = decode_text(file)?;
         let mut document = Document::parse(&text)?;
         let lost = settle(&mut document, name, find_file);
-        let (scenario, mut report) = read::read(&document, name)?;
+        let (mut scenario, mut report) = read::read(&document, name)?;
+        let lost = possess(&mut scenario, &document, name, find_file).or(lost);
         if let Some((file, reason)) = lost {
             report.add(&[file], None, &[reason]);
         }

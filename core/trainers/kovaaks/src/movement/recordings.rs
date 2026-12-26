@@ -9,8 +9,8 @@ use crate::file::kinds::{BOT, DASH, DODGE};
 use crate::file::names::weighted;
 use crate::file::profiles::{Profiles, show};
 use crate::file::recordings::{EXTENSION, Recording, Step, read};
-use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{self, Bot, Half, Heading, Held, Pattern};
+use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FileName, FindFile};
 use support::settings::Settings;
 
@@ -20,6 +20,23 @@ const MISSING: &str =
 
 /// Reason for recordings that cannot be read.
 const DAMAGED: &str = "the file with the recorded movement is damaged";
+
+/// Reason for a character that plays a recording, as its table has it. It goes away for a player who does.
+const RECORDED: &str = "recorded movement is not converted yet";
+
+/// Reason for a recording of the player that has more than directions.
+const ONLY_WAYS: &str = "only the directions of the recording are converted, but not its view, its shots, its abilities, jumping and \
+     crouching";
+
+/// Reason for a recording of the player that ends.
+const ONCE: &str = "the recording plays again and again, but only once in the source";
+
+/// What a recording can take over besides the movement.
+const OTHERS: [&str; 3] = [
+    "PlaybackOptions.OverrideRotation",
+    "PlaybackOptions.OverrideAbilities",
+    "PlaybackOptions.OverrideWeapons",
+];
 
 /// Settings of a movement profile whose recording presses nothing. While it plays, the bot has no direction
 /// of its own, keeps no distance, and neither jumps nor crouches by chance.
@@ -114,6 +131,58 @@ pub(crate) fn attach(
     }
 }
 
+/// Lets a recording move the player, if the character of the player plays one when it appears (docs/porting-followup.md,
+/// C-094). Returns the file if it does not help.
+pub(crate) fn possess(
+    scenario: &mut Scenario,
+    document: &Document,
+    name: &str,
+    find_file: FindFile,
+) -> Option<Lost> {
+    let character = &scenario.character.value;
+    let character = Profiles::new(&document.sections).character(character);
+    let wanted = character.text("PlaybackOnSpawn");
+    let player = scenario.player.as_mut()?;
+    if wanted.is_empty() || !takes_over(&character) {
+        return None;
+    }
+    let file = format!("{name}.{EXTENSION}");
+    let recordings = match find(name, find_file) {
+        Ok(recordings) => recordings,
+        Err(reason) => return Some((file, reason)),
+    };
+    let mut recordings = recordings.iter();
+    let found = recordings.find(|it| it.name.eq_ignore_ascii_case(wanted))?;
+    let steps = directions(found);
+    if steps.is_empty() {
+        return None;
+    }
+    let run = steps.len();
+    let possession = profiles::Possession {
+        name: found.name.clone(),
+        recording: profiles::Recording { steps, run },
+        turns: false,
+    };
+    let keys = |it: &Step| it.jumps || it.crouches;
+    let more = OTHERS.iter().any(|key| character.flag(key)) || found.steps.iter().any(keys);
+    let once = !character.flag("PlaybackOptions.LoopUponCompletion");
+    let caveats = [(more, ONLY_WAYS), (once, ONCE)].into_iter();
+    let caveats = caveats.filter_map(|(is_so, reason)| is_so.then_some(reason));
+    player.caveats.retain(|reason| *reason != RECORDED);
+    player.value.possession = Some(Sourced {
+        value: possession,
+        sources: vec![file],
+        caveats: caveats.collect(),
+    });
+    None
+}
+
+/// Tells whether the recording of a profile presses the keys for the movement.
+fn takes_over(profile: &Settings) -> bool {
+    profile.text("PlaybackOptions.PlaybackMode") == "Input"
+        && profile.flag("PlaybackOptions.OverrideMovement")
+}
+
 /// Gives a pattern its recording, if one of these profiles is its own and plays one.
 fn give(pattern: &mut Pattern, users: &[Settings], recordings: &[Recording]) {
     let own = |user: &&Settings| user.text("Name").eq_ignore_ascii_case(&pattern.name);
@@ -180,11 +249,9 @@ fn half(way: f32) -> Option<Half> {
 /// Returns the recording that takes over the movement of a profile, if one does.
 fn recording_of<'a>(profile: &Settings, recordings: &'a [Recording]) -> Option<&'a Recording> {
     let name = profile.text("PlaybackProfile");
-    let takes_over = profile.text("PlaybackOptions.PlaybackMode") == "Input"
-        && profile.flag("PlaybackOptions.OverrideMovement");
     let mut recordings = recordings.iter();
     let found = recordings.find(|it| it.name.eq_ignore_ascii_case(name));
-    found.filter(|_| takes_over)
+    found.filter(|_| takes_over(profile))
 }
 
 /// Finds and reads the recordings of a scenario, or says why that does not work.

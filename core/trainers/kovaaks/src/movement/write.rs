@@ -5,16 +5,16 @@
 mod tests;
 
 use crate::file::format::Section;
-use crate::file::recordings::Recording;
+use crate::file::recordings::{Recording, Step};
 use crate::file::sections::{Pair, Sections, profile_name, show};
 use crate::file::templates::DODGE;
 use crate::file::text::{SHORTEST_DELAY, format_number};
-use crate::movement::pieces::{Piece, cut};
+use crate::movement::pieces::{Piece, cut, recorded, stay};
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
-    Bot, Change, Crouching, First, Half, Held, Jumps, Movement, Pattern, Range, Reaction, Swing,
-    WallTurn,
+    Bot, Change, Crouching, First, Half, Held, Jumps, Movement, Pattern, Possession, Range,
+    Reaction, Swing, WallTurn,
 };
 
 /// Seconds of fuel, and of new fuel in each second, that never runs out.
@@ -67,6 +67,22 @@ const NO_DETOUR: &str =
 /// Reason for a bot that goes on with other parts of recorded movement in the same way each time.
 const SAME_REST: &str =
     "after the same first part of its recorded movement, it always goes on with the same ones";
+
+/// Reason for a player who begins anywhere in a recording.
+const SAME_START: &str =
+    "the recorded movement of the player is random in the source, but here the same in each run";
+
+/// Reason for a player whom walls turn around.
+const NO_TURNS: &str = "walls do not turn the recorded movement of the player around";
+
+/// Settings of a character that a recording moves for its whole life. Only the movement comes from it.
+const POSSESSED: [(&str, &str); 5] = [
+    ("PlaybackOptions.OverrideRotation", "false"),
+    ("PlaybackOptions.OverrideAbilities", "false"),
+    ("PlaybackOptions.OverrideWeapons", "false"),
+    ("PlaybackOptions.OverrideMovement", "true"),
+    ("PlaybackOptions.LoopUponCompletion", "true"),
+];
 
 /// Settings of a movement profile that plays a recording. Only the movement comes from it, and the profile
 /// ends before it does.
@@ -150,6 +166,34 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
     pairs
 }
 
+/// Adds the recording that moves the player, and returns the settings of its character for that
+/// (docs/porting-followup.md, C-094).
+pub(crate) fn possess(
+    possession: &Sourced<Possession>,
+    recordings: &mut Vec<Recording>,
+    report: &mut Report,
+) -> Vec<Pair> {
+    let Possession {
+        name,
+        recording,
+        turns,
+    } = &possession.value;
+    let is_random = recording.places() > 1;
+    let steps = if is_random {
+        stay(recording)
+    } else {
+        recording.steps.clone()
+    };
+    let name = add_recording(recordings, name, recorded(&steps, 0.0));
+    let reasons = [(is_random, SAME_START), (*turns, NO_TURNS)].into_iter();
+    let reasons = reasons.filter_map(|(is_so, reason)| is_so.then_some(reason));
+    let target = format!("PlaybackOnSpawn = {name}");
+    report.add_value(possession, Some(target), &Vec::from_iter(reasons));
+    let mut pairs = Vec::from(POSSESSED.map(|(key, value)| (key, value.to_owned())));
+    pairs.push(("PlaybackOnSpawn", name));
+    pairs
+}
+
 /// Writes the patterns of a bot, which follows the path of its spawn point if it has one. Those with recorded
 /// movement also add recordings if there may be some.
 pub(crate) fn write(
@@ -191,7 +235,7 @@ fn write_pieces(
         let own = pieces.get(index).into_iter().flatten().enumerate();
         let names = own.map(|(number, piece)| {
             let name = format!("{} {:03}", pattern.value.name, number + 1);
-            let name = add_recording(recordings, &name, piece);
+            let name = add_recording(recordings, &name, piece.recorded());
             let pairs = plays(&pattern.value, piece, &name, &mut reasons);
             dodges.weights.push(piece.weight);
             sections.add(&DODGE, &name, pairs)
@@ -222,10 +266,9 @@ fn losses(pattern: &Pattern, several: bool) -> Vec<&'static str> {
         .collect()
 }
 
-/// Adds a piece to the recordings and returns its name, which no other one has. An equal one with the same name
+/// Adds some steps to the recordings and returns their name, which no other one has. An equal one with the same name
 /// is only added once.
-fn add_recording(recordings: &mut Vec<Recording>, name: &str, piece: &Piece) -> String {
-    let steps = piece.recorded();
+fn add_recording(recordings: &mut Vec<Recording>, name: &str, steps: Vec<Step>) -> String {
     let first = profile_name(name);
     let mut new = Recording {
         name: first.clone(),

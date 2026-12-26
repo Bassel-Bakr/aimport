@@ -19,6 +19,9 @@ const TURNS: f64 = 10.0;
 /// Seconds for which a recording goes on after the end of its piece, so that the bot always has a direction.
 const SPARE: f64 = 1.0;
 
+/// Of how many random places the player takes the best one.
+const HAND: usize = 8;
+
 /// What a bot does from one of the places where it can start.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Piece {
@@ -34,31 +37,65 @@ impl Piece {
         self.steps.iter().map(|step| step.time).sum()
     }
 
-    /// Returns the steps for a file. Those with the same directions in a row become one.
+    /// Returns the steps for a file, which go on for a while after the end.
     pub(crate) fn recorded(&self) -> Vec<recordings::Step> {
-        let mut steps: Vec<recordings::Step> = Vec::new();
-        let mut time = 0.0;
-        for step in &self.steps {
-            let next = recordings::Step {
-                time: time as f32,
-                forward: way(step.forward),
-                right: -way(step.sideways),
-                ..recordings::Step::default()
-            };
-            let is_same =
-                |last: &recordings::Step| last.forward == next.forward && last.right == next.right;
-            if !steps.last().is_some_and(is_same) {
-                steps.push(next);
-            }
-            time += step.time;
-        }
-        let last = steps.last().copied().unwrap_or_default();
-        steps.push(recordings::Step {
-            time: (time + SPARE) as f32,
-            ..last
-        });
-        steps
+        recorded(&self.steps, SPARE)
     }
+}
+
+/// Returns steps for a file, of which the last one goes on for some more seconds. Those with the same directions in a
+/// row become one.
+pub(crate) fn recorded(steps: &[Step], spare: f64) -> Vec<recordings::Step> {
+    let mut all: Vec<recordings::Step> = Vec::new();
+    let mut time = 0.0;
+    for step in steps {
+        let next = recordings::Step {
+            time: time as f32,
+            forward: way(step.forward),
+            right: -way(step.sideways),
+            ..recordings::Step::default()
+        };
+        let is_same =
+            |last: &recordings::Step| last.forward == next.forward && last.right == next.right;
+        if !all.last().is_some_and(is_same) {
+            all.push(next);
+        }
+        time += step.time;
+    }
+    let last = all.last().copied().unwrap_or_default();
+    all.push(recordings::Step {
+        time: (time + spare) as f32,
+        ..last
+    });
+    all
+}
+
+/// Returns the steps that a player takes who goes on at random places of a recording. Each place is used once, and of
+/// some that could be next, the one is taken that ends nearest to the start (docs/porting-followup.md, C-094).
+pub(crate) fn stay(recording: &Recording) -> Vec<Step> {
+    let mut dice = Dice(SEED);
+    let mut left: Vec<_> = (0..recording.places()).collect();
+    let mut steps = Vec::with_capacity(left.len() * recording.run);
+    let mut place = [0.0; 2];
+    while !left.is_empty() {
+        let hand = (0..HAND.min(left.len())).map(|_| dice.pick(left.len()));
+        let ends = hand.map(|index| (index, end(recording.from_place(left[index]), place)));
+        let far = |end: &[f64; 2]| end[0].hypot(end[1]);
+        let nearest = ends.min_by(|(_, one), (_, other)| far(one).total_cmp(&far(other)));
+        let (index, end) = nearest.unwrap_or((0, place));
+        steps.extend_from_slice(recording.from_place(left.swap_remove(index)));
+        place = end;
+    }
+    steps
+}
+
+/// Returns where some steps lead from a place at a speed of 1, ahead and to the left.
+fn end(steps: &[Step], place: [f64; 2]) -> [f64; 2] {
+    steps.iter().fold(place, |[ahead, left], step| {
+        let ways = [step.forward, step.sideways].map(|half| f64::from(way(half)));
+        let time = step.time / ways[0].hypot(ways[1]).max(1.0);
+        [ahead + ways[0] * time, left + ways[1] * time]
+    })
 }
 
 /// Returns 1 for the first half of a movement, -1 for the other one, and 0 for neither.

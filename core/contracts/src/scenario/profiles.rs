@@ -258,6 +258,19 @@ pub struct Player {
     pub weapons: Vec<Sourced<Weapon>>,
     /// What new bots keep away from, if anything.
     pub clear_view: Option<ClearView>,
+    /// The recording that moves the player instead of its own keys, if one does.
+    pub possession: Option<Sourced<Possession>>,
+}
+
+/// Recorded movement that takes the place of the player's own. Its directions are seen from where the player looks.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Possession {
+    /// Name of the recording.
+    pub name: String,
+    /// What it does again and again.
+    pub recording: Recording,
+    /// Whether it leads away from walls that are near.
+    pub turns: bool,
 }
 
 /// The part of the player's view in which no bot appears as long as there is another place.

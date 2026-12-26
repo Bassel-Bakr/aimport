@@ -127,15 +127,13 @@ Before, it was 38 of only 42 (90%). What the other 72 lose, where a scenario can
 
 In this order. What testers reported was not checked yet, so its cause is not known.
 
-1. **Possession.** A recording moves the player: `EnablePossession?` and `PossessionMovProfile` in Aimbeast (5 of 323 installed
-   characters), `PlaybackOnSpawn` of the player in KovaaKs (2 scenarios, "Revolving Avasive Easier"). Both are left out today (C-094).
-2. **Reports of testers**, all from KovaaKs to Aimbeast:
+1. **Reports of testers**, all from KovaaKs to Aimbeast:
    - Bots with gravity bounce to clearly wrong heights.
    - The force of jetpacks seems too low.
    - Random jump heights are lost. An event of Aimbeast could vary them.
    - The penalty of pressure scenarios does not become an event.
    - Helper bots that keep a target away from walls are left out. Aimbeast's own look for walls could take their place.
-3. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with
+2. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with
    fewer points come up to 36% too rarely, in 24 of 71 scenarios with several places. The points should be repeated by the exact
    share, and the report should name what is left.
 

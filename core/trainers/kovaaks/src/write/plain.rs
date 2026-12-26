@@ -66,6 +66,7 @@ fn plain_player(name: &str) -> Player {
         },
         weapons: vec![Sourced::unsourced(weapon)],
         clear_view: None,
+        possession: None,
     }
 }
 

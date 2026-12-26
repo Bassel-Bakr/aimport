@@ -211,6 +211,7 @@ fn scenarios_move_the_player() {
             character,
             weapons: Vec::new(),
             clear_view: None,
+            possession: None,
         }));
         let scene = watch(&scenario, 2.0, None);
         assert_eq!(scene.player.is_empty(), zones.is_empty());

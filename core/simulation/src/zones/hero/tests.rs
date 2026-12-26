@@ -3,6 +3,7 @@
 use super::*;
 use crate::samples::{map, runner};
 use contracts::scenario::map::{Effect, Harm};
+use contracts::scenario::profiles::{Half, Recording, Step};
 
 /// Lets a player hold the same keys for some seconds, and returns the player.
 fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {
@@ -71,4 +72,53 @@ fn players_begin_again() {
         assert_eq!(hero.deaths, 1);
         assert!(hero.middle().x < 3300.0, "{:?}", hero.middle());
     });
+}
+
+/// Lets a recording that only goes to the left move a player who looks along the x axis and holds the key ahead, and
+/// returns how far the player gets in each direction in a second.
+fn lead(map: &Map, turns: bool) -> Point {
+    let mut character = runner().character;
+    character.movement.speed = 400.0;
+    let step = Step {
+        sideways: Some(Half::There),
+        forward: None,
+        time: 0.1,
+    };
+    let possession = Possession {
+        name: String::new(),
+        recording: Recording {
+            steps: vec![step; 6],
+            run: 5,
+        },
+        turns,
+    };
+    let obstacles = Obstacles::of(map);
+    let start = &map.player_spawns[0];
+    let stand = Stand::new(&character, start, map, &obstacles).led_by(Some(&possession), 1);
+    let mut hero = Hero::new(&stand);
+    let keys = Keys {
+        ways: [1.0, 0.0],
+        ..Keys::default()
+    };
+    for frame in 0..(1.0 / FRAME) as usize {
+        hero.step(keys, frame as f64 * FRAME);
+    }
+    hero.middle() - start.position
+}
+
+/// A recording takes the place of the player's keys, and leads away from walls if it does that.
+#[test]
+fn recordings_lead_players() {
+    let free = map(&[]);
+    let way = lead(&free, true);
+    assert!(way.x.abs() < 1.0 && (way.y + 400.0).abs() < 15.0, "{way:?}");
+    let mut narrow = map(&[]);
+    let wall = narrow.player_spawns[0].position + Point::new(0.0, -250.0, 0.0);
+    let mut block = narrow.solids[0].clone();
+    block.position = wall;
+    block.size = Point::new(500.0, 20.0, 500.0);
+    narrow.solids.push(block);
+    assert!(lead(&narrow, false).y < -100.0);
+    let way = lead(&narrow, true);
+    assert!(way.y > 0.0, "{way:?}");
 }

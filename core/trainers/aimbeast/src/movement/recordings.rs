@@ -39,7 +39,7 @@ pub(crate) fn read(profile: &Profile) -> Sourced<Pattern> {
         .into_iter()
         .any(happens)
     {
-        caveats.push("the bot does not jump, crouch or stop by chance yet");
+        caveats.push("it does not jump, crouch or stop by chance yet");
     }
     profile.sourced(pattern, caveats)
 }

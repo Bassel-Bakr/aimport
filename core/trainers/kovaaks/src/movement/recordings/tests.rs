@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::file::recordings::write;
-use contracts::scenario::profiles::{Dash, Range, WallTurn};
+use crate::read;
+use contracts::scenario::profiles::{Dash, Player, Possession, Range, WallTurn};
 use contracts::scenario::{BotKind, Sourced};
 use physics::heights::pushed::samples::sphere;
 
@@ -240,4 +241,80 @@ fn missing_files_are_lost() {
     let plain = text.replace("=Taped", "=");
     let mut document = Document::parse(&plain).expect("the scenario is valid");
     assert_eq!(settle(&mut document, "File", &|_| None), None);
+}
+
+/// Reads the player of a scenario whose character plays a recording when it appears, with some more settings, and returns
+/// the player with what is lost.
+fn possessed(more: &str, steps: &[Step]) -> (Sourced<Player>, Option<Lost>) {
+    let text = format!(
+        "Name=Test\nPlayerProfile=Me\nMapName=Map\nAddedBots=A.bot\n\n[Character Profile]\nName=Me\nPlaybackOnSpawn=taped\n\
+         PlaybackOptions.PlaybackMode=Input\nPlaybackOptions.OverrideRotation=false\n\
+         PlaybackOptions.OverrideAbilities=false\nPlaybackOptions.OverrideWeapons=false\n{more}\n\n[Map Data]\n{{}}"
+    );
+    let file = write(&[Recording {
+        name: "Taped".to_owned(),
+        steps: steps.to_vec(),
+    }]);
+    let document = Document::parse(&text).expect("the scenario is valid");
+    let (mut scenario, _) = read::read(&document, "File").expect("the scenario is valid");
+    let lost = possess(&mut scenario, &document, "File", &|_| Some(file.clone()));
+    (scenario.player.expect("there is a player"), lost)
+}
+
+/// A recording moves the player in its directions and its order, and says what it leaves out.
+#[test]
+fn recordings_move_the_player() {
+    let step = |time, right| Step {
+        time,
+        right,
+        ..Step::default()
+    };
+    let steps = [step(0.0, 1.0), step(0.5, -1.0), step(1.5, -1.0)];
+    let (player, lost) = possessed(LOOPS, &steps);
+    assert_eq!(lost, None);
+    assert_eq!(player.caveats, Vec::<&str>::new());
+    let possession = player
+        .value
+        .possession
+        .expect("a recording moves the player");
+    assert_eq!(possession.sources, ["File.bin"]);
+    assert_eq!(possession.caveats, Vec::<&str>::new());
+    let Possession {
+        name,
+        recording,
+        turns,
+    } = possession.value;
+    assert_eq!((name.as_str(), recording.run, turns), ("Taped", 2, false));
+    let found = recording
+        .steps
+        .iter()
+        .map(|step| (step.sideways, step.time));
+    let expected = [(Some(Half::Back), 0.5), (Some(Half::There), 1.0)];
+    assert_eq!(found.collect::<Vec<_>>(), expected);
+    let once = LOOPS.replace("Completion=true", "Completion=false");
+    let jumping = Step {
+        jumps: true,
+        ..steps[0]
+    };
+    let (player, _) = possessed(&once, &[jumping, steps[1]]);
+    let possession = player
+        .value
+        .possession
+        .expect("a recording moves the player");
+    assert_eq!(possession.caveats, [ONLY_WAYS, ONCE]);
+}
+
+/// A recording that leaves the movement to the player is still lost.
+#[test]
+fn other_recordings_leave_the_player() {
+    let step = Step {
+        forward: 1.0,
+        ..Step::default()
+    };
+    let (player, _) = possessed(
+        "PlaybackOptions.OverrideMovement=false",
+        &[step, Step { time: 1.0, ..step }],
+    );
+    assert_eq!(player.value.possession, None);
+    assert_eq!(player.caveats, [RECORDED]);
 }

@@ -45,7 +45,8 @@ row in their report. It does not say how much of the difference you will notice.
 | Movement rules of older games, such as `EnableQuakeMovement`, and gliding by explosions | – | Close | – | The rules become a steady acceleration (2). Gliding becomes a steady speed that launch pads along the way give (2). |
 | Steepest slope, always 44.8° | `MaxWalkableAngle` | Same | Left out | KovaaKs has no setting for it. |
 | `MaxHealth`, `InvinciblePlayer` | `Health`, `Invincible?` | Same | Same | Health that comes back by itself or for hits and kills is left out: no setting. (1) |
-| – | `EnableLeap?`, `EnablePossession?` | – | Left out | Not built. |
+| Recorded movement of the player, `PlaybackOnSpawn` | Possession, `EnablePossession?` | Close | Close | Aimbeast plays parts of the recording in a random order, and KovaaKs plays it the same way in each run. Walls only turn the player around in Aimbeast. (2 and 5) |
+| – | `EnableLeap?` | – | Left out | Not built. |
 
 ## Weapons
 

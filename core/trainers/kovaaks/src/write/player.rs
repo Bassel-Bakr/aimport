@@ -3,6 +3,7 @@
 use crate::body::write as bodies;
 use crate::body::write::Role;
 use crate::file::header::Header;
+use crate::file::recordings::Recording;
 use crate::file::sections::{Sections, show};
 use crate::file::templates::CHARACTER;
 use crate::movement::directions::{both_parts, forward_part, part_reason};
@@ -21,8 +22,9 @@ pub(crate) fn write(
     scenario: &Scenario,
     player: &Sourced<Player>,
     sections: &mut Sections,
+    recordings: &mut Vec<Recording>,
 ) {
-    let name = character(scenario, player, sections, header.report);
+    let name = character(scenario, player, sections, recordings, header.report);
     let reasons: &[_] = if scenario.player.is_some() {
         &[]
     } else {
@@ -37,6 +39,7 @@ pub(crate) fn character(
     scenario: &Scenario,
     player: &Sourced<Player>,
     sections: &mut Sections,
+    recordings: &mut Vec<Recording>,
     report: &mut Report,
 ) -> String {
     let kinds = scenario.bots.value.kinds.iter();
@@ -57,7 +60,10 @@ pub(crate) fn character(
         can_crouch: character.movement.crouch_speed > 0.0,
         invincible: character.invincible && !ends_at_miss,
     };
-    let movement = movements::character(&character.movement, forward_part(&parts));
+    let mut movement = movements::character(&character.movement, forward_part(&parts));
+    if let Some(possession) = &player.value.possession {
+        movement.extend(movements::possess(possession, recordings, report));
+    }
     let pairs = bodies::character(character, &role, movement);
     let name = sections.add(&CHARACTER, &scenario.character.value, pairs);
     let is_hurt = ends_at_miss && character.invincible;

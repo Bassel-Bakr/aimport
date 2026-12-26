@@ -135,6 +135,7 @@
   ["EnemyGlowUpBodyOnHit", "0.0"],
   ["EnemyGlowUpHeadOnLookAt", "0.0"],
   ["EnemyGlowUpBodyOnLookAt", "0.0"],
+  ["PlaybackOnSpawn", ""],
   ["PlaybackOptions.PlaybackMode", "Input"],
   ["PlaybackOptions.OverrideRotation", "true"],
   ["PlaybackOptions.OverrideAbilities", "true"],

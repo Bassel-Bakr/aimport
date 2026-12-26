@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::file::files::parse;
+use contracts::scenario::profiles::{Recording, Step};
 
 /// Returns what somebody presses who goes in these directions.
 fn press(sideways: Option<Half>, forward: Option<Half>) -> Press {
@@ -102,4 +103,42 @@ fn places_are_refused() {
         moves: Moves::places(&[Default::default(); 2], 1.0, true),
     };
     assert!(save(&take).is_err());
+}
+
+/// Returns a possession whose steps go to the left and to the right in turns, and last 0.5 s.
+fn possession(count: usize, run: usize, turns: bool) -> Possession {
+    let halves = [Half::There, Half::Back].into_iter().cycle();
+    let steps = halves.take(count).map(|half| Step {
+        sideways: Some(half),
+        forward: None,
+        time: 0.5,
+    });
+    Possession {
+        name: "A".to_owned(),
+        recording: Recording {
+            steps: steps.collect(),
+            run,
+        },
+        turns,
+    }
+}
+
+/// A recording of this game stays the same, and any other one says what the game does otherwise.
+#[test]
+fn recordings_of_players_are_written() {
+    let count = |records: &[NamedValue]| {
+        let mut records = records.iter();
+        let actions = records.find(|(name, _)| *name == "A_Idle_Actions");
+        match actions {
+            Some((_, Value::Strs(actions))) => actions.len(),
+            _ => 0,
+        }
+    };
+    let (records, reasons) = super::possession(&possession(9, RUN, true), false);
+    assert_eq!((count(&records), reasons), (11, Vec::new()));
+    let (records, reasons) = super::possession(&possession(9, 9, false), true);
+    assert_eq!(count(&records), 11);
+    assert_eq!(reasons, [MIXED, TURNS, NO_JUMPS]);
+    let (records, reasons) = super::possession(&possession(2, 2, false), false);
+    assert_eq!((count(&records), reasons), (7, vec![TURNS]));
 }

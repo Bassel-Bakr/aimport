@@ -41,6 +41,7 @@ fn players_are_placed() {
             character,
             weapons: Vec::new(),
             clear_view: None,
+            possession: None,
         };
         let mut given = Vec::new();
         let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut given);
@@ -91,6 +92,7 @@ fn invisible_blocks_make_room() {
             character,
             weapons: Vec::new(),
             clear_view: None,
+            possession: None,
         };
         let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut Vec::new());
         let name = format!("{speed} {gravity} {surface:?} {heights:?}");
@@ -129,6 +131,7 @@ fn thrown_players_get_a_tunnel() {
             character,
             weapons: Vec::new(),
             clear_view: None,
+            possession: None,
         };
         let mut reasons = Vec::new();
         let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut reasons);
@@ -164,6 +167,7 @@ fn places_without_room_move_the_eyes() {
             character: character(100.0, gravity),
             weapons: Vec::new(),
             clear_view: None,
+            possession: None,
         };
         let mut reasons = Vec::new();
         place_player(Some(&player), &map, &Obstacles::of(&map), &mut reasons);
@@ -207,6 +211,7 @@ fn heads_decide_the_room() {
         character,
         weapons: Vec::new(),
         clear_view: None,
+        possession: None,
     };
     let mut map = map(900.0, &[-174.0]);
     map.spawn_groups = vec![SpawnGroup {

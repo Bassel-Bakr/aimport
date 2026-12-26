@@ -21,6 +21,9 @@ const ORDER: [&str; 7] = [
     "Movement Ability Profile",
 ];
 
+/// Settings that are only written if they have a value, as in most files of the game.
+const ONLY_IF_SET: [&str; 1] = ["PlaybackOnSpawn"];
+
 /// A kind of profile sections with the values that most files have.
 pub(crate) struct Template {
     /// Name of the sections, without the brackets.
@@ -49,6 +52,7 @@ impl Template {
             let pair = pairs.find(|(known, _)| *known == key);
             pair.expect("the template has every key").1 = value;
         }
+        pairs.retain(|(key, value)| !value.is_empty() || !ONLY_IF_SET.contains(key));
         pairs
     }
 }

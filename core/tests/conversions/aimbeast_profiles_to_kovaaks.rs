@@ -3648,3 +3648,46 @@ fn hops_become_paths() {
     assert!(!report.contains("too high to reach a waypoint"), "{report}");
     assert!(report.contains("4 waypoints of a looping path"), "{report}");
 }
+
+/// A recording moves the player, although the scenario turns the player's own keys off, and those do nothing meanwhile. In
+/// KovaaKs, it is the same in each run.
+#[test]
+fn possessions_are_converted() {
+    let character = vec![
+        ("Weapon", text("Gun")),
+        ("MovSpeed", number(700.0)),
+        ("JumpVelocity", number(900.0)),
+        ("EnablePossession?", flag(true)),
+        ("PossessionMovProfile", text("Tape")),
+    ];
+    let actions = [
+        "Idle", "Left", "Right", "Left", "Back", "Right", "Left", "Idle",
+    ];
+    let actions = actions.map(|action| action.into()).to_vec();
+    let starts = (0..8).map(|index| 0.5 * index as f32).collect();
+    let tape = vec![
+        ("A_Idle_Actions", Value::Strs(actions)),
+        ("A_Idle_Times", Value::Floats(starts)),
+    ];
+    let files = [("Me.char", character), ("Tape.tds", tape)];
+    for is_stopped in [false, true] {
+        let new = convert(&[("DisablePlayerMovement?", flag(is_stopped))], &files);
+        let expected = [
+            ("MaxSpeed", "700.0"),
+            ("CanCrouch", "false"),
+            ("JumpVelocityMax", "0.0"),
+            ("PlaybackOnSpawn", "Tape"),
+            ("PlaybackOptions.PlaybackMode", "Input"),
+            ("PlaybackOptions.OverrideMovement", "true"),
+            ("PlaybackOptions.OverrideRotation", "false"),
+            ("PlaybackOptions.OverrideWeapons", "false"),
+            ("PlaybackOptions.LoopUponCompletion", "true"),
+        ];
+        new.assert_profile("Character", "Me", &expected);
+        for reason in ["the same in each run", "walls do not turn"] {
+            new.assert_source("Tape.tds", Outcome::Approximated, reason);
+        }
+    }
+    let lost = convert(&[], &files[..1]);
+    lost.assert_source("Tape.tds", Outcome::NotConverted, "too few steps");
+}

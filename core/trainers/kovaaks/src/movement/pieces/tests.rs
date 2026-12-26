@@ -165,3 +165,32 @@ fn equal_steps_become_one() {
         [[0.0, 0.0, -1.0], [1.5, -1.0, 0.0], [4.5, -1.0, 0.0]]
     );
 }
+
+/// A player uses each place of a recording once, and stays near the start. The last step of a file only tells where it
+/// ends.
+#[test]
+fn players_stay_near_their_start() {
+    let recording = Recording {
+        steps: (0..200)
+            .map(|index| Step {
+                time: 0.3,
+                ..recording(200).steps[index / 3]
+            })
+            .collect(),
+        run: 5,
+    };
+    let steps = stay(&recording);
+    assert_eq!(steps.len(), 196 * 5);
+    assert_eq!(steps, stay(&recording));
+    let mut place = [0.0; 2];
+    for part in steps.chunks(5) {
+        place = end(part, place);
+        assert!(place[1].abs() < 3.0, "{place:?}");
+    }
+    let file = recorded(&steps, 0.0);
+    let last = file.last().map(|step| f64::from(step.time));
+    assert!(
+        last.is_some_and(|time| (time - 294.0).abs() < 0.01),
+        "{last:?}"
+    );
+}

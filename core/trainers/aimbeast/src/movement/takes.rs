@@ -11,7 +11,7 @@ use crate::file::parts::{NamedValue, encode, number};
 use crate::file::schema::RECORDING;
 use crate::movement::recordings::RUN;
 use contracts::Part;
-use contracts::scenario::profiles::Half;
+use contracts::scenario::profiles::{Half, Possession};
 use contracts::scene::Press;
 use contracts::take::{Moves, Saved, Take};
 use std::error::Error;
@@ -31,6 +31,13 @@ const FREE: &str = "the bot goes in the same directions, but its own speed and t
 
 /// Reason for the order of the steps.
 const MIXED: &str = "the game plays 5 directions in a row from a random place of the recording, and then 5 from another one";
+
+/// Reason for a player whom a recording moves near walls.
+const TURNS: &str =
+    "nearer than 3 m to a wall beside or behind the player, the next direction leads away from it";
+
+/// Reason for a player whom a recording moves, and who could jump.
+const NO_JUMPS: &str = "the player cannot jump or crouch while the recording plays";
 
 /// Reason for places, which no recording has.
 const PLACES: &str = "a recording of this game only has directions, but no places";
@@ -78,6 +85,38 @@ pub(crate) fn save(take: &Take) -> Result<Saved, Box<dyn Error>> {
         parts: vec![part],
         losses: [FREE, MIXED].into_iter().chain(level).collect(),
     })
+}
+
+/// Returns the records of the recording that moves a player, and what the game does otherwise with it. It plays one
+/// of its own just like the source did (docs/porting-followup.md, C-094). The player's own keys do nothing meanwhile, so
+/// a player who can jump no longer does.
+pub(crate) fn possession(
+    possession: &Possession,
+    can_jump: bool,
+) -> (Vec<NamedValue>, Vec<&'static str>) {
+    let Possession {
+        recording, turns, ..
+    } = possession;
+    let holds = recording.steps.iter().map(|step| {
+        let press = Press {
+            forward: step.forward,
+            sideways: step.sideways,
+            ..Press::default()
+        };
+        (press, step.time)
+    });
+    let is_own = recording.run == RUN && recording.places() > 1;
+    let steps = if is_own {
+        holds.map(|(press, time)| (name(&press), time)).collect()
+    } else {
+        enough(steps(&Vec::from_iter(holds)))
+    };
+    let is_mixed = !is_own && steps.len() > RUN;
+    let reasons = [(is_mixed, MIXED), (!turns, TURNS), (can_jump, NO_JUMPS)];
+    let reasons = reasons
+        .into_iter()
+        .filter_map(|(is_so, reason)| is_so.then_some(reason));
+    (records(&steps), reasons.collect())
 }
 
 /// Returns the name of each direction after another one, and for how many seconds it lasts.

@@ -52,7 +52,14 @@ pub async fn perform<R: Rule>(
     let roles: Vec<_> = roles.collect();
     let spawn = first_spawn(scenario, map, &obstacles);
     let stand = player.zip(spawn.as_ref());
-    let stand = stand.map(|(player, spawn)| Stand::new(&player.character, spawn, map, &obstacles));
+    let seed = match &show {
+        Show::Watch(wish) => wish.seed,
+        Show::Play { seed, .. } => *seed,
+    };
+    let stand = stand.map(|(player, spawn)| {
+        let possession = player.possession.as_ref().map(|it| &it.value);
+        Stand::new(&player.character, spawn, map, &obstacles).led_by(possession, seed)
+    });
     let screens = Obstacles::screens(map);
     let Film {
         tracks,

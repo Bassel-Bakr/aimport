@@ -99,7 +99,6 @@ const LEFT_OUT: [(&str, &[&str]); 2] = [
             "Image Planes",
             "JetpackForceActivateWhenGrounded",
             "Override Movement Dir To Blink Dir?",
-            "PossessionMovProfile",
         ],
     ),
 ];

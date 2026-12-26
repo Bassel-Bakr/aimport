@@ -53,6 +53,7 @@ fn settle_last(map: &Map, [player, bot]: [f64; 2]) -> (bool, [usize; 2]) {
         character: shooter,
         weapons: Vec::new(),
         clear_view: None,
+        possession: None,
     };
     let mut kind = kind("Bot", 0.0);
     let target = kind.profile.as_mut().expect("the bot is known");

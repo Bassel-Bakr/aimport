@@ -212,6 +212,7 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 | A distance to the player | outside of it, a bot moves back to it, and its own times go on meanwhile (C-038) | a bot that was outside once moves from one end of it to the other from then on, whatever its times are. It may pause before each turn (C-038) |
 | Other bots | push it (C-010, C-045) | do not |
 | Recorded movement | goes through all steps in their order. Walls and a distance have no effect meanwhile (C-089) | goes on at a random place after some steps. Walls and a distance still count |
+| A player whom a recording moves (C-094) | goes through all steps in their order | goes on at a random place after 5 steps, and turns away from walls. In both, the own keys for moving do nothing |
 | A jetpack | is on while the jump key is held. Keys in turns hold jump, then crouch for as long, each with a pause after it (C-011) | has its own times and chances to start and to stop, and its force grows evenly until it is there in full. It also starts when the floor is closer than its clearance, and stops when the ceiling is (C-010) |
 
 Bots can change their size, and hits count for the size that you see:

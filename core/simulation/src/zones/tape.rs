@@ -26,12 +26,17 @@ impl<'a> Tape<'a> {
     /// Begins the recording of a pattern, if it has one.
     pub(super) fn of(pattern: Option<&'a Pattern>, now: f64) -> Option<Self> {
         let recording = pattern?.recording.as_ref()?;
-        Some(Self {
+        Some(Self::new(recording, now))
+    }
+
+    /// Begins a recording.
+    pub(super) fn new(recording: &'a Recording, now: f64) -> Self {
+        Self {
             recording,
             next: 0,
             left: 0,
             until: now,
-        })
+        }
     }
 
     /// Gives a character its directions to the sides and ahead or back. A wall may turn it around until the next
@@ -46,7 +51,7 @@ impl<'a> Tape<'a> {
     }
 
     /// Returns the last step that has begun by now, if one has since the last time.
-    fn step(&mut self, now: f64, dice: &mut Dice) -> Option<Step> {
+    pub(super) fn step(&mut self, now: f64, dice: &mut Dice) -> Option<Step> {
         let mut begun = None;
         while now >= self.until {
             if self.left == 0 {

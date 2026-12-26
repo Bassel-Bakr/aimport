@@ -4294,25 +4294,45 @@ table says (docs/builder.md, "Old maps").
 **Limits.** Of `angles`, only the yaw is read. Two installed maps have other ones, for bots, which stand upright anyway. Jump pads
 and teleporters are reported and not converted. No installed old map has any.
 
-## C-094: Possession, a player whom a recording moves (planned, not built)
+## C-094: Possession, a player whom a recording moves
 
-**Aimbeast [read in the code]** (`AB_C_Trainer.txt` L1786-2260). With `EnablePossession?`, the player's character moves like a bot
-with the recording `PossessionMovProfile` (`.tds`): 5 steps from a random place, then 5 from another one (C-089). The
-directions are seen from where the player looks. Nearer than 300 cm to a wall, the next direction leads away from it. The
-player also stands still for a random time (`IdleChance`) and jumps (`JumpChance`, asked every 0.2 s). 5 of the 323 installed
-characters have it.
+**Aimbeast [read in the code of the game of 6 December 2026]** (`AB_C_Trainer.txt` L1786-2260). With `EnablePossession?`, the player's
+character moves like a bot with the recording `PossessionMovProfile` (`.tds`): 5 steps from a random place, then 5 from
+another one (C-089). The directions are seen from where the player looks. Meanwhile, the player's own keys for moving, jumping
+and crouching do nothing. `DisablePlayerMovement?` only turns off these keys, so a recording also moves a player who has it. That is
+so in 4 of the 5 installed scenarios.
+
+If a wall is nearer than 300 cm when a step begins, the step leads away from it: to the right if the wall is to the left, else to the
+left if it is to the right, else ahead if it is behind the player. The player also stands still for a random time (`IdleChance`,
+only with `GameVersion` 1.9 or higher), jumps (`JumpChance`) and crouches (`CrouchChance`), each asked every 0.2 s. The installed
+recordings of players have none of the three. 5 of the 323 installed characters have a possession.
 
 **KovaaKs [confirmed for characters, `kovaaks-decompiled.md` §10.2].** `PlaybackOnSpawn` of the player's character plays one recording
-from the `.bin` when the player appears, from its first step on, and repeats it with `LoopUponCompletion`. "AngelClick
-Revolving Avasive Easier" and "Smoothsphere Revolving Avasive Easier" use it.
+from the `.bin` when the player appears, from its first step on, and repeats it with `LoopUponCompletion`. Walls do not turn
+it around. "AngelClick Revolving Avasive Easier" and "Smoothsphere Revolving Avasive Easier" use it, with the settings
+that a conversion writes: only the movement comes from the recording, and it repeats. That the player's keys do nothing
+meanwhile is [inferred], as they go through the same functions as the directions of a bot.
 
-**What a conversion can do.**
+**To Aimbeast.** The directions become a `.tds`, and equal ones in a row become one step. Aimbeast plays its parts in a random
+order, so the player no longer moves the same way in each run, and the report says so. What else a recording has is left
+out: its view, shots, abilities, jumps and places (`AbsolutePosition`). A recording that plays only once repeats.
 
-- To Aimbeast: the pressed keys become a `.tds`. Aimbeast plays its parts in a random order, so the player no longer moves
-  the same way in each run.
-- To KovaaKs: many random parts in a row become one long recording. It is the same in each run, because a
-  character has only one such recording. It does not turn around at walls either, so the parts have to be chosen so that they stay
-  away from walls.
+**To KovaaKs.** Each place of the recording is used once, one after another in one long recording, about 9 minutes for those that
+are installed. Of 8 random places, the next one is the one that ends nearest to the start, because nothing turns the player around at
+walls. The player moves the same way in each run, and the report says so. This does not need the option "Use recordings", because
+KovaaKs has no other way to move a player.
+
+**Checked in the 3D view**, 60 s with three seeds. The mean speed of the player and how often the player turns back:
+
+| Scenario | Source | Conversion |
+|---|---|---|
+| POSSESSION DUELS | 402 to 412 cm/s, 84 to 108 turns | 399 cm/s, 93 turns |
+| HELL TRACK 180, HELL TRACK STATIC SMALL | 545 to 571 cm/s, 47 to 64 turns | 546 cm/s, 41 turns |
+| LG DUEL HARD | 427 to 448 cm/s, 67 to 77 turns | 467 cm/s, 52 turns |
+| Both "Revolving Avasive Easier" | 561 cm/s, 1 turn | 502 to 531 cm/s, 5 to 7 turns |
+
+In LG DUEL HARD, the player gets 1,340 to 1,377 cm away from the start in Aimbeast, and 469 cm in KovaaKs, because of the choice of
+the places. Nobody has tried a conversion in either game.
 
 ## C-095: Points for reloads
 

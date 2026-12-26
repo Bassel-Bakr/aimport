@@ -33,6 +33,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
         character: characters::read(top.text("PlayerProfile"), profile, invincible.value),
         weapons,
         clear_view: clear_view(profile),
+        possession: None,
     };
     let has_inverted = profile.flag("InvertBlockedSpawn") && blocks_view(profile);
     let keeps_away = profile.signed("BlockedSpawnRadius") > 0.0;

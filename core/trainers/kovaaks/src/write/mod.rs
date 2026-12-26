@@ -36,8 +36,14 @@ pub(crate) fn write(
     scores::write(&mut header, scenario, &characters, split);
     sessions::write(&mut header, scenario);
     header.convert(&scenario.name, "Name", clean(&scenario.name.value), &[]);
-    player::write(&mut header, scenario, &player, &mut sections);
     let mut recordings = Vec::new();
+    player::write(
+        &mut header,
+        scenario,
+        &player,
+        &mut sections,
+        &mut recordings,
+    );
     let allowed = options.uses_recordings.then_some(&mut recordings);
     let effort = options.effort;
     let bots = bots::write(

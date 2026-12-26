@@ -197,12 +197,17 @@ impl Source<'_> {
         }
     }
 
-    /// Applies the rules of the scenario to the player's movement.
+    /// Applies the rules of the scenario to the player's movement. A recording moves the player even if the player's own
+    /// keys do nothing, and those do nothing while it plays (docs/porting-followup.md, C-094).
     fn change_player(&self, player: &mut Player, gravity: f64) {
         let movement = &mut player.character.movement;
         movement.gravity *= gravity;
-        if self.settings.flag("DisablePlayerMovement?") {
+        let is_possessed = player.possession.is_some();
+        let is_stopped = self.settings.flag("DisablePlayerMovement?");
+        if is_stopped && !is_possessed {
             movement.speed = 0.0;
+        }
+        if is_stopped || is_possessed {
             movement.crouch_speed = 0.0;
             movement.jump_speed = 0.0;
         }
