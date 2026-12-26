@@ -354,6 +354,7 @@ fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
         down_speed,
         up_acceleration: acceleration,
         down_acceleration: acceleration,
+        ..Flight::default()
     });
     movement.speed *= level;
     movement.acceleration *= if level > 0.0 { level } else { 1.0 };

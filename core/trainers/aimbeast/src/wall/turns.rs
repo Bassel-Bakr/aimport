@@ -5,7 +5,6 @@
 mod tests;
 
 use crate::common::profiles::PROFILES;
-use crate::common::steering::is_in_air;
 use crate::wall::read::{USUAL_RANGE, USUAL_SHARE};
 use crate::wall::search::{Gait, Keeping, Settings, Target};
 use crate::wall::write::Turns;
@@ -183,5 +182,12 @@ fn starts(pattern: &Pattern) -> impl Iterator<Item = Start> + use<> {
 /// Tells whether walls throw a bot back because it is in the air while it moves.
 fn is_thrown_back(bot: &Bot) -> bool {
     let movement = &bot.character.movement;
-    movement.bounces && movement.speed > 0.0 && (movement.flight.is_some() || is_in_air(bot))
+    movement.bounces && movement.speed > 0.0 && is_in_air(bot)
+}
+
+/// Tells whether a bot is ever in the air: if it flies, floats, jumps or is pushed.
+fn is_in_air(bot: &Bot) -> bool {
+    let movement = &bot.character.movement;
+    let jumps = bot.patterns.iter().any(|it| it.value.jumps.is_some());
+    movement.floats() || bot.character.knockback != 0.0 || jumps
 }

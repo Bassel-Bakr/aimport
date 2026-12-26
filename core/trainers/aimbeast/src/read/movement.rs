@@ -107,6 +107,7 @@ pub(crate) fn read(
             down_speed: movement.speed,
             up_acceleration: movement.acceleration,
             down_acceleration: movement.acceleration,
+            ..Flight::default()
         });
     }
     if found.patterns.is_empty() && (vertical.is_some() || jets.is_some()) {

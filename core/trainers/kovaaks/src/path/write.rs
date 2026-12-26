@@ -110,6 +110,7 @@ pub(crate) fn follow(bot: &mut Bot, path: &Path, name: &str) {
             down_speed: path.speed,
             up_acceleration: PATH_ACCELERATION,
             down_acceleration: PATH_ACCELERATION,
+            ..Flight::default()
         });
     }
     let pattern = Pattern {

@@ -14,7 +14,7 @@ use crate::file::profiles::Profiles;
 use crate::flight::{boosts, fuel};
 use crate::movement::patterns::{pattern, vertical_caveat};
 use crate::movement::read::{air_jump_caveat, jetpack_caveats};
-use crate::movement::{cooldowns, patterns};
+use crate::movement::{cooldowns, patterns, read as movements};
 use crate::reaction::{pushes, read as reactions};
 use crate::read::{abilities, characters, player};
 use crate::session::read as sessions;
@@ -76,6 +76,7 @@ fn bot(
     let needs_keys = dashes::needs_keys(&abilities, profile)
         || !character.movement.floats() && boosts::needs_keys(&abilities, profile);
     let mut patterns = patterns(profiles, &found, &body.value, &mut character, needs_keys);
+    let shared = movements::share(&body.value, &mut character.movement, &patterns);
     let run = top.number("Timelimit").unwrap_or_default();
     let limit = invincible
         .value
@@ -121,7 +122,9 @@ fn bot(
     let drift = drifts::read(&abilities, profile, &mut bot);
     bot.dash = drift.or_else(|| dashes::read(abilities, profile, &bot));
     let heals = !invincible.value && heals(&body.value) && shoots(profiles, profile, &body.value);
-    let caveats = jetpack_caveats(&bot, &body.value).chain(air_jump_caveat(&bot, &body.value));
+    let caveats = jetpack_caveats(&bot, &body.value)
+        .chain(air_jump_caveat(&bot, &body.value))
+        .chain(shared);
     let boost = bot.boost.as_ref().map(|it| &it.sources);
     let dash = bot.dash.as_ref().map(|it| &it.sources);
     let fuse_sources = fuse.as_ref().map(|it| &it.sources);

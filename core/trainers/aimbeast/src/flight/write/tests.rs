@@ -1,0 +1,152 @@
+//! Tests for flights, which play how the game turns a bot around at several frame rates.
+
+use super::*;
+
+/// Frame rates, from slow computers to the fastest ones.
+const RATES: [f64; 9] = [30.0, 45.0, 60.0, 90.0, 144.0, 240.0, 480.0, 2000.0, 4000.0];
+
+/// A frame rate that is as good as none.
+const EXACT: f64 = 200_000.0;
+
+/// How long a turn is played in seconds.
+const TIME: f64 = 1.5;
+
+/// Returns the records of a bot with this flight, whose movement up and down has these times.
+fn written(flight: Flight, swing: Swing) -> Vec<NamedValue> {
+    let movement = Movement {
+        flight: Some(flight),
+        ..Movement::default()
+    };
+    let pattern = Pattern {
+        upward: Some(swing),
+        ..Pattern::default()
+    };
+    records(&pattern, &movement, None, &mut Vec::new())
+}
+
+/// Returns a number of some records, or 0 if they don't have it.
+fn found(records: &[NamedValue], name: &str) -> f64 {
+    let record = records.iter().find(|(key, _)| *key == name);
+    match record.map(|(_, value)| value) {
+        Some(Value::Float(number)) => f64::from(*number),
+        _ => 0.0,
+    }
+}
+
+/// Plays how a bot turns around from its full speed up, and returns its height and its speed up after each frame. In
+/// the game, the bot has no direction in at least one frame of a pause (`AB_M_BOT.txt` L2095), and its speed goes to that
+/// of its direction in steps (L8328).
+fn turned(records: &[NamedValue], rate: f64) -> Vec<[f64; 2]> {
+    let frame = 1.0 / rate;
+    let number = |name| found(records, name);
+    let pause = number("FlyPauseTimeMin");
+    let rests = if pause > 0.0 {
+        (pause / frame).ceil().max(1.0) as usize
+    } else {
+        0
+    };
+    let [mut height, mut speed] = [0.0, number("FlyUpSpeed")];
+    let play = |index| {
+        let aim = if index < rests {
+            0.0
+        } else {
+            -number("FlyDownSpeed")
+        };
+        let gain = if speed > 0.0 {
+            number("FlyUpDeceleration")
+        } else {
+            number("FlyDownAcceleration")
+        };
+        speed += (aim - speed).clamp(-gain * frame, gain * frame);
+        height += speed * frame;
+        [height, speed]
+    };
+    (0..(TIME * rate) as usize).map(play).collect()
+}
+
+/// Returns a flight that is the same up and down, and loses this share of its speed in a second while it turns around.
+fn even(speed: f64, acceleration: f64, turning: f64) -> Flight {
+    Flight {
+        up_speed: speed,
+        down_speed: speed,
+        up_acceleration: acceleration,
+        down_acceleration: acceleration,
+        turning,
+        stopping: Some(turning),
+        level_braking: 0.0,
+    }
+}
+
+/// A bot turns around in the same way at each frame rate, whether friction stops it at once, soon or not at all. It is
+/// never more than two frames off, and never faster than its acceleration makes it.
+#[test]
+fn turns_are_the_same_at_each_frame_rate() {
+    let long = Range { min: 1.0, max: 2.0 };
+    let swing = Swing {
+        there: long,
+        back: long,
+        ..Swing::default()
+    };
+    for [speed, acceleration, turning] in [
+        [400.0, 800.0, 100_000.0],
+        [1200.0, 6000.0, 100_000.0],
+        [400.0, 800.0, 20.0],
+        [400.0, 800.0, 2.0],
+        [400.0, 800.0, 0.0],
+    ] {
+        let records = written(even(speed, acceleration, turning), swing);
+        let [exact, _] = turned(&records, EXACT).pop().expect("it has frames");
+        for rate in RATES {
+            let steps = turned(&records, rate);
+            let case = format!("{speed} {acceleration} {turning} at {rate}");
+            for (index, [_, now]) in steps.iter().enumerate() {
+                let most = acceleration * (index + 1) as f64 / rate;
+                assert!(-now <= most + 0.01, "{case}: {now} in frame {index}");
+            }
+            let [height, _] = steps.last().expect("it has frames");
+            let most = speed * (2.0 / rate + 0.002);
+            assert!((height - exact).abs() <= most, "{case}: {height} {exact}");
+        }
+    }
+}
+
+/// A bot whose friction stops it at once starts again from rest.
+#[test]
+fn stops_at_once_are_exact() {
+    let [speed, acceleration] = [400.0, 800.0];
+    let long = Range { min: 1.0, max: 2.0 };
+    let swing = Swing {
+        there: long,
+        back: long,
+        ..Swing::default()
+    };
+    let records = written(even(speed, acceleration, 100_000.0), swing);
+    let gains = speed / acceleration;
+    let wanted = -speed * (TIME - gains / 2.0);
+    let [height, _] = turned(&records, EXACT).pop().expect("it has frames");
+    assert!((height - wanted).abs() < 1.0, "{height} {wanted}");
+    let time = found(&records, "FlyUpMinTime") + found(&records, "FlyPauseTimeMin");
+    assert!((time - 1.0).abs() < 1e-6, "{time}");
+}
+
+/// The pause in which a bot stops never takes all the time of its way, because a timer without a time never ends.
+#[test]
+fn short_ways_keep_some_time() {
+    let short = Range {
+        min: 0.02,
+        max: 0.02,
+    };
+    let swing = Swing {
+        there: short,
+        back: short,
+        ..Swing::default()
+    };
+    let records = written(even(400.0, 800.0, 20.0), swing);
+    assert!((found(&records, "FlyUpMinTime") - SHORTEST).abs() < 1e-6);
+    let still = Swing {
+        there: Range::default(),
+        ..swing
+    };
+    let records = written(even(400.0, 800.0, 20.0), still);
+    assert_eq!(found(&records, "FlyUpMinTime"), 0.0);
+}

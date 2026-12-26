@@ -13,8 +13,9 @@ use crate::file::text::{SHORTEST_DELAY, format_number};
 use crate::movement::pieces::{Piece, cut, recorded, stay};
 use contracts::report::Report;
 use contracts::scenario::Sourced;
+use contracts::scenario::map::GRAVITY;
 use contracts::scenario::profiles::{
-    Bot, Change, Crouching, First, Half, Held, Jumps, Movement, Pattern, Possession, Range,
+    Bot, Change, Crouching, First, Flight, Half, Held, Jumps, Movement, Pattern, Possession, Range,
     Reaction, Start, Swing, WallTurn,
 };
 
@@ -23,6 +24,9 @@ const ENDLESS: f64 = 999.0;
 
 /// Lowest limit for the speed of falling that is written, because 0 means none.
 const SLOWEST_FALL: f64 = 0.001;
+
+/// Lowest speed in cm/s of a flight for which its friction is computed.
+const SLOWEST: f64 = 1.0;
 
 /// Smallest way ahead for each part sideways that is written, because 0 means 1.
 const SMALLEST_PART: f64 = 0.01;
@@ -140,15 +144,12 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         let speed = format_number(speed.max(SLOWEST_FALL));
         pairs.push(("TerminalVelocity", speed));
     }
-    if let Some(flight) = movement.flight {
-        pairs.extend([
-            ("IsFlyer", true.to_string()),
-            ("FlightVelocityUp", format_number(flight.up_speed)),
-            ("FlightVelocityDown", format_number(flight.down_speed)),
-            ("FlightAccelUp", format_number(flight.up_acceleration)),
-            ("FlightAccelDown", format_number(flight.down_acceleration)),
-        ]);
-    }
+    pairs.extend(
+        movement
+            .flight
+            .into_iter()
+            .flat_map(|it| flight(it, movement)),
+    );
     if let Some(jetpack) = movement.jetpack {
         pairs.extend([
             ("HasJetpack", true.to_string()),
@@ -165,6 +166,27 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         ]);
     }
     pairs
+}
+
+/// Returns the settings for how a character flies. Without its own friction up and down, it would stop at once
+/// before it turns around, and with it, gravity counts too (docs/porting-followup.md, C-100).
+fn flight(flight: Flight, movement: &Movement) -> [Pair; 8] {
+    let pull = movement.gravity * GRAVITY;
+    let stopping = flight.stopping.unwrap_or_else(|| {
+        let speed = flight.up_speed.max(SLOWEST);
+        Flight::friction_like(flight.up_acceleration, speed)
+    });
+    let number = format_number;
+    [
+        ("IsFlyer", true.to_string()),
+        ("FlightVelocityUp", number(flight.up_speed)),
+        ("FlightVelocityDown", number(flight.down_speed)),
+        ("FlightAccelUp", number(flight.up_acceleration + pull)),
+        ("FlightAccelDown", number(flight.down_acceleration - pull)),
+        ("UseAerialVerticalFriction", true.to_string()),
+        ("AerialVerticalTurningFriction", number(flight.turning)),
+        ("AerialVerticalBreakingFriction", number(stopping)),
+    ]
 }
 
 /// Adds the recording that moves the player, and returns the settings of its character for that

@@ -7,4 +7,4 @@ status: read
 rules: C-027
 section: Character
 ---
-How fast the character gets to its speed up while it flies.
+How fast the character gets to its speed up while it flies. With FlightObeysPitch, its MaxSpeed and Acceleration count instead.

@@ -19,11 +19,9 @@ const EXACT_LOOKS: f64 = 1.9;
 /// Part of the free height in which a bot has to gain its speed and lose it again.
 const USED: f64 = 0.9;
 
-/// Largest part of the free height that a range takes, so that a bot is never too close to both ends.
-const HALF: f64 = 0.5;
-
-/// Longest time in seconds between two looks.
-const FRAME: f64 = 1.0 / 60.0;
+/// Longest time in seconds between two looks: a single frame of a computer that stutters. A bot that goes through a floor
+/// or a ceiling in it may never come back, whatever the frame rate is otherwise.
+const FRAME: f64 = 0.1;
 
 /// How a bot flies up, or how it flies down.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,15 +35,28 @@ pub(crate) struct Way {
 }
 
 impl Way {
-    /// Returns the same way with a speed that the bot can gain and lose again in a free height.
+    /// Returns the same way with a speed that the bot can gain and lose again in a free height. Beside its range up and
+    /// down, that has a part between them that the bot does not cross in a single frame.
     fn within(self, height: f64) -> Self {
         let share = self.acceleration / (self.acceleration + self.deceleration);
-        let stop = USED * height * share.min(HALF);
-        let most = (2.0 * self.deceleration * stop).sqrt();
+        let gained = (2.0 * self.deceleration * USED * height * share).sqrt();
+        self.up_to(gained)
+            .with_range(height / 2.0, FRAME + FRAME / 2.0)
+    }
+
+    /// Returns the same way with a speed that is not higher than another one.
+    fn up_to(self, most: f64) -> Self {
         Self {
             speed: self.speed.min(most),
             ..self
         }
+    }
+
+    /// Returns the same way with a speed whose range is not longer than some way, if the bot goes on for some time before
+    /// it slows down.
+    fn with_range(self, way: f64, delay: f64) -> Self {
+        let slowed = (delay * delay + 2.0 * way / self.deceleration).sqrt() - delay;
+        self.up_to(self.deceleration * slowed)
     }
 
     /// Returns how far from something the bot has to turn around so that it stops before that.
@@ -62,13 +73,24 @@ impl Way {
     }
 }
 
+/// Returns the longest range of a bot with these ways in a free height, so that it is not close to the floor in one frame and
+/// to the ceiling in the next one. The game would not turn it around then.
+fn longest(ways: [Way; 2], height: f64) -> f64 {
+    let fastest = ways[0].speed.max(ways[1].speed);
+    ((height - fastest * FRAME) / 2.0).max(0.0)
+}
+
 /// Returns the ways up and down that fit in the free height of a bot, if that is known.
 pub(crate) fn fit(ways: [Way; 2], height: Option<f64>) -> [Way; 2] {
     let height = height.filter(|_| ways.iter().all(|way| way.stops()));
     height.map_or(ways, |height| {
-        ways.map(|way| match way.speed {
+        let own = ways.map(|way| match way.speed {
             0.0 => way,
             _ => way.within(height),
+        });
+        own.map(|way| match way.speed {
+            0.0 => way,
+            _ => way.with_range(longest(own, height), FRAME),
         })
     })
 }
@@ -78,7 +100,7 @@ pub(crate) fn records(ways: [Way; 2], height: Option<f64>) -> Vec<NamedValue> {
     if !ways.iter().all(|way| way.stops()) {
         return Vec::new();
     }
-    let most = height.map_or(f64::INFINITY, |height| height * HALF);
+    let most = height.map_or(f64::INFINITY, |height| longest(ways, height));
     let ranges = ways.map(|way| number(way.range().min(most)));
     let mut records: Vec<_> = HEIGHTS.into_iter().zip(ranges).collect();
     records.push(("GameVersion", number(EXACT_LOOKS)));

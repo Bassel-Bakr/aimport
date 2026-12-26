@@ -4,8 +4,14 @@ use super::*;
 use crate::file::format::Value;
 use physics::heights::dice::Dice;
 
-/// Length of a run in frames of 1/60 s.
-const FRAMES: usize = 60 * 60;
+/// Length of a run in seconds.
+const TIME: f64 = 60.0;
+
+/// Frame rates, from slow computers to the fastest ones.
+const RATES: [f64; 5] = [30.0, 60.0, 144.0, 480.0, 2000.0];
+
+/// Time in seconds between two single long frames.
+const BETWEEN: f64 = 1.7;
 
 /// Returns a flight that is the same up and down.
 fn even(speed: f64, acceleration: f64, deceleration: f64) -> [Way; 2] {
@@ -28,14 +34,24 @@ fn ranges(records: &[NamedValue]) -> [f64; 2] {
 }
 
 /// Returns the lowest and the highest place of a bot that starts in a room from 0 to a height, and takes new
-/// directions after random times up to a longest one.
-fn play(ways: [Way; 2], ranges: [f64; 2], height: f64, longest: f64, seed: u64) -> [f64; 2] {
+/// directions after random times up to 1.5 s. Each frame has the usual length, and one now and then may be longer.
+fn play(
+    ways: [Way; 2],
+    ranges: [f64; 2],
+    height: f64,
+    [usual, long]: [f64; 2],
+    seed: u64,
+) -> [f64; 2] {
+    let longest = 1.5;
     let mut dice = Dice(seed);
+    let (mut now, mut hitch) = (0.0, BETWEEN);
     let (mut place, mut speed, mut is_up) = (height * dice.roll(), 0.0, dice.roll() < 0.5);
     let (mut until, mut is_turned) = (longest * dice.roll(), false);
     let mut ends = [place; 2];
-    for frame in 0..FRAMES {
-        let now = frame as f64 * FRAME;
+    while now < TIME {
+        let frame = if now < hitch { usual } else { long };
+        hitch += if now < hitch { 0.0 } else { BETWEEN };
+        now += frame;
         let is_near = [height - place, place].map(|gap| gap >= 0.0);
         let is_near = [
             is_near[0] && height - place < ranges[0],
@@ -57,9 +73,9 @@ fn play(ways: [Way; 2], ranges: [f64; 2], height: f64, longest: f64, seed: u64) 
             old.deceleration
         } else {
             way.acceleration
-        } * FRAME;
+        } * frame;
         speed += (aim - speed).clamp(-step, step);
-        place += speed * FRAME;
+        place += speed * frame;
         ends = [ends[0].min(place), ends[1].max(place)];
     }
     ends
@@ -79,16 +95,38 @@ fn bots_stay_in_their_room() {
         let own = fit(ways, Some(height));
         let ranges = ranges(&records(own, Some(height)));
         let mut leaves = false;
-        for seed in 0..20 {
-            let [low, high] = play(own, ranges, height, 1.5, seed);
+        for (seed, rate) in (0..20).flat_map(|seed| RATES.map(|rate| (seed, rate))) {
+            let frame = [1.0 / rate; 2];
+            let [low, high] = play(own, ranges, height, frame, seed);
             assert!(
                 low > -10.0 && high < height + 10.0,
-                "{ways:?}: {low} {high}"
+                "{ways:?} at {rate}: {low} {high}"
             );
-            let [low, high] = play(ways, [50.0; 2], height, 1.5, seed);
+            let [low, high] = play(ways, [50.0; 2], height, frame, seed);
             leaves |= low < -50.0 || high > height + 50.0;
         }
         assert!(leaves, "{ways:?}");
+    }
+}
+
+/// Single long frames never let a bot pass a floor or a ceiling for good, also if it stops at once.
+#[test]
+fn bots_come_back_after_long_frames() {
+    for (ways, height) in [
+        (even(400.0, 800.0, 400_000.0), 500.0),
+        (even(1200.0, 6000.0, 1_200_000.0), 800.0),
+        (even(600.0, 800.0, 800.0), 500.0),
+    ] {
+        let own = fit(ways, Some(height));
+        let ranges = ranges(&records(own, Some(height)));
+        let most = own[0].speed * FRAME;
+        for (seed, rate) in (0..20).flat_map(|seed| RATES.map(|rate| (seed, rate))) {
+            let [low, high] = play(own, ranges, height, [1.0 / rate, FRAME], seed);
+            assert!(
+                low > -most && high < height + most,
+                "{ways:?} at {rate}: {low} {high}"
+            );
+        }
     }
 }
 

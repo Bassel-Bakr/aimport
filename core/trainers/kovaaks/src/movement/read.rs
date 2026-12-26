@@ -6,7 +6,11 @@ mod tests;
 use crate::common::engine::{BRAKING, PULL};
 use crate::movement::rules;
 use crate::movement::slopes::STEEPEST_SLOPE;
-use contracts::scenario::profiles::{AirJumps, Bot, Directions, Flight, Jetpack, Movement, Range};
+use contracts::scenario::Sourced;
+use contracts::scenario::map::GRAVITY;
+use contracts::scenario::profiles::{
+    AirJumps, Bot, Directions, Flight, Jetpack, Movement, Pattern, Range,
+};
 use support::settings::Settings;
 
 /// Delay in seconds that nobody notices.
@@ -15,12 +19,29 @@ const FRAME: f64 = 0.02;
 /// Seconds of fuel that last for a whole run.
 const ENDLESS: f64 = 100.0;
 
+/// Friction that takes all of a speed away at once. The game has it if a file names none.
+const AT_ONCE: f64 = 100_000.0;
+
+/// Reason for a bot whose speed counts for all its directions together.
+const SHARED: &str = "its speed is the same share in each direction that it uses at once, not one for all of them together";
+
+/// How many cm/s² a character with `FlightObeysPitch` loses for each part of friction in the air while it presses no key.
+const AIR_BRAKING: f64 = 1000.0;
+
 /// Reads how a character moves. One that cannot jump off the ground has no jumps in the air
-/// either, and a flying one has all of its acceleration whatever its control in the air is
-/// (docs/porting-followup.md, C-002).
+/// either (docs/porting-followup.md, C-002).
 pub(crate) fn read(profile: &Settings) -> Movement {
-    let flies = profile.flag("IsFlyer");
     let number = |key| profile.number(key).unwrap_or_default();
+    let speed = number("MaxSpeed");
+    let is_whole = profile.flag("IsFlyer") && profile.flag("FlightObeysPitch");
+    let acceleration = number("Acceleration") + if is_whole { speed } else { 0.0 };
+    let flight = profile.flag("IsFlyer").then(|| {
+        if is_whole {
+            whole_flight(speed, acceleration, AIR_BRAKING * number("AerialFriction"))
+        } else {
+            own_flight(profile)
+        }
+    });
     let jump_speed = profile.number("JumpVelocity").map_or_else(
         || profile.range("JumpVelocityMin", "JumpVelocityMax"),
         |speed| Range::new(speed, speed),
@@ -30,15 +51,19 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         speed: number("AirJumpVelocity"),
     };
     let movement = Movement {
-        speed: number("MaxSpeed"),
+        speed,
         directions: directions(profile),
         crouch_speed: number("MaxCrouchSpeed"),
-        acceleration: number("Acceleration"),
+        acceleration,
         friction: number("Friction"),
         braking_friction: BRAKING,
         braking_deceleration: number("BrakingDeceleration"),
-        air_control: if flies { 1.0 } else { number("AirControl") },
-        air_friction: number("AerialFriction"),
+        air_control: if is_whole { 1.0 } else { number("AirControl") },
+        air_friction: if is_whole {
+            0.0
+        } else {
+            number("AerialFriction")
+        },
         keeps_direction: false,
         gravity: number("Gravity") * PULL,
         jump_speed,
@@ -48,12 +73,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         step_height: number("StepUpHeight"),
         steepest_slope: STEEPEST_SLOPE,
         bounces: profile.flag("BounceOffWalls"),
-        flight: flies.then(|| Flight {
-            up_speed: number("FlightVelocityUp"),
-            down_speed: number("FlightVelocityDown"),
-            up_acceleration: number("FlightAccelUp"),
-            down_acceleration: number("FlightAccelDown"),
-        }),
+        flight,
         jetpack: has_jetpack(profile).then(|| Jetpack {
             acceleration: number("JetpackThrust"),
             speed: number("JetpackMaxZVelocity"),
@@ -62,6 +82,90 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         }),
     };
     rules::apply(profile, movement)
+}
+
+/// Returns the flight of a character with `FlightObeysPitch`, whose highest speed and acceleration count for all
+/// directions together, and which slows down steadily without a key (docs/porting-followup.md, C-100).
+fn whole_flight(speed: f64, acceleration: f64, braking: f64) -> Flight {
+    let is_braked = braking > 0.0 && speed > 0.0;
+    Flight {
+        up_speed: speed,
+        down_speed: speed,
+        up_acceleration: acceleration,
+        down_acceleration: acceleration,
+        stopping: Some(if is_braked {
+            Flight::friction_like(braking, speed)
+        } else {
+            0.0
+        }),
+        level_braking: braking,
+        ..Flight::default()
+    }
+}
+
+/// Divides the speed and the acceleration of a character with `FlightObeysPitch` among the directions that a pattern
+/// uses at once: ahead, sideways and up (docs/porting-followup.md, C-100). Returns what is only approximated by that.
+pub(crate) fn share(
+    profile: &Settings,
+    movement: &mut Movement,
+    patterns: &[Sourced<Pattern>],
+) -> Option<&'static str> {
+    let used = |pattern: &Pattern| {
+        let swings = [pattern.sideways, pattern.forward, pattern.upward];
+        swings.iter().flatten().count()
+    };
+    let most = patterns
+        .iter()
+        .map(|it| used(&it.value))
+        .max()
+        .unwrap_or_default();
+    let is_shared =
+        profile.flag("FlightObeysPitch") && patterns.iter().any(|it| it.value.upward.is_some());
+    let flight = movement.flight.as_mut().filter(|_| is_shared && most > 1)?;
+    let share = 1.0 / (most as f64).sqrt();
+    let parts = [
+        &mut movement.speed,
+        &mut movement.acceleration,
+        &mut flight.up_speed,
+        &mut flight.down_speed,
+        &mut flight.up_acceleration,
+        &mut flight.down_acceleration,
+    ];
+    for part in parts {
+        *part *= share;
+    }
+    Some(SHARED)
+}
+
+/// Returns the flight of another character, which has its own speeds up and down. Without
+/// `UseAerialVerticalFriction`, each way up or down starts from rest, and gravity does nothing to it (docs/porting-followup.md, C-100).
+fn own_flight(profile: &Settings) -> Flight {
+    let number = |key| profile.number(key).unwrap_or_default();
+    let has_friction = profile.flag("UseAerialVerticalFriction");
+    let pull = if has_friction {
+        number("Gravity") * PULL * GRAVITY
+    } else {
+        0.0
+    };
+    Flight {
+        up_speed: number("FlightVelocityUp"),
+        down_speed: number("FlightVelocityDown"),
+        up_acceleration: number("FlightAccelUp") - pull,
+        down_acceleration: number("FlightAccelDown") + pull,
+        turning: if has_friction {
+            profile
+                .number("AerialVerticalTurningFriction")
+                .unwrap_or(AT_ONCE)
+        } else {
+            AT_ONCE
+        },
+        stopping: Some(if has_friction {
+            number("AerialVerticalBreakingFriction")
+        } else {
+            AT_ONCE
+        }),
+        level_braking: 0.0,
+    }
 }
 
 /// Tells whether a character has a jetpack that can lift it. One whose fuel does not even last for a frame, and

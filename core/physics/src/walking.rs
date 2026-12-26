@@ -237,6 +237,15 @@ impl Climb {
         } else {
             [flight.down_speed, flight.down_acceleration]
         };
+        let friction = match flight.stopping {
+            Some(stopping) if way == 0.0 => stopping,
+            _ if way * self.speed < 0.0 => flight.turning,
+            _ => 0.0,
+        };
+        self.speed *= 1.0 - (friction * FRAME).min(1.0);
+        if way == 0.0 && flight.stopping.is_some() {
+            return;
+        }
         let step = gain.abs() * FRAME;
         self.speed += (way * most - self.speed).clamp(-step, step);
     }
@@ -305,6 +314,12 @@ impl Climb {
         }
     }
 }
+
+/// Level speed in cm/s below which a body in the air has more control. It is the one of the Unreal Engine.
+const SLOW: f64 = 25.0;
+
+/// How much more control that is, up to the whole one.
+const BOOST: f64 = 2.0;
 
 /// What changes the speed of a body that uses its keys, or none.
 struct Grip {
@@ -412,19 +427,30 @@ impl Body {
         self.accelerate(&grip, way_of(keys, directions));
     }
 
-    /// Changes its speed by its keys in the air, where only its own control and friction of the air count.
-    /// If it flies, that friction does not turn it.
+    /// Changes its speed by its keys in the air, where only its own control and friction of the air count. The
+    /// friction does nothing to a body that falls, unless it is faster than its keys make it.
     fn glide(&mut self, movement: &Movement, keys: [f64; 2], directions: [[f64; 2]; 2]) {
         let (keys, most) = lead(&movement.directions, keys);
+        let most = most * movement.speed;
+        let speed = self.speed[0].hypot(self.speed[1]);
+        let is_braked = movement.floats() || speed > most;
+        let friction = if is_braked {
+            movement.air_friction
+        } else {
+            0.0
+        };
+        let own = movement.air_control;
+        let control = if speed < SLOW {
+            (own * BOOST).clamp(own, 1.0_f64.max(own))
+        } else {
+            own
+        };
         let grip = Grip {
-            friction: match movement.flight {
-                Some(_) => 0.0,
-                None => movement.air_friction,
-            },
-            braking: movement.air_friction * movement.braking_friction,
-            deceleration: 0.0,
-            acceleration: movement.acceleration * movement.air_control,
-            most: most * movement.speed,
+            friction,
+            braking: friction * movement.braking_friction,
+            deceleration: movement.flight.map_or(0.0, |flight| flight.level_braking),
+            acceleration: movement.acceleration * control,
+            most,
         };
         self.accelerate(&grip, way_of(keys, directions));
     }

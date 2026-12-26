@@ -28,6 +28,7 @@ fn climber(angle: f64, acceleration: f64) -> Bot {
         down_speed: 1800.0 * rise,
         up_acceleration: acceleration * rise,
         down_acceleration: acceleration * rise,
+        ..Flight::default()
     });
     bot.patterns = vec![Sourced::unsourced(Pattern {
         first: First {

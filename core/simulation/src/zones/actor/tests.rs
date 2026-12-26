@@ -72,6 +72,7 @@ fn flier() -> Bot {
         down_speed: 500.0,
         up_acceleration: 5000.0,
         down_acceleration: 5000.0,
+        ..Flight::default()
     });
     bot
 }

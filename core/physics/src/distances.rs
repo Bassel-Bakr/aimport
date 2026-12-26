@@ -119,12 +119,12 @@ impl Body {
         }
     }
 
-    /// Returns the body of a bot that is always in the air. If it flies, the friction there does not turn it.
+    /// Returns the body of a bot that is always in the air.
     fn in_air(movement: &Movement, speeds: [f64; 3], parts: [f64; 2]) -> Self {
         let friction = movement.air_friction;
         Self {
             acceleration: movement.acceleration * movement.air_control,
-            friction: movement.flight.map_or(friction, |_| 0.0),
+            friction,
             braking: friction * movement.braking_friction,
             deceleration: 0.0,
             speeds,

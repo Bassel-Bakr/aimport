@@ -127,6 +127,7 @@ fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
             down_speed,
             up_acceleration: bot.number("FlyUpAcceleration") * part(up_speed),
             down_acceleration: bot.number("FlyDownAcceleration") * part(down_speed),
+            ..Flight::default()
         },
         swing: Swing {
             there: time("Up"),
@@ -167,6 +168,7 @@ fn way(event: &Event, bot: &Profile) -> Option<Vertical> {
             down_speed: speed,
             up_acceleration: EVENT_ACCELERATION,
             down_acceleration: EVENT_ACCELERATION,
+            ..Flight::default()
         },
         swing: Swing {
             there,
@@ -198,6 +200,7 @@ fn push(event: &Event) -> Vertical {
             down_speed: mean(down),
             up_acceleration: AT_ONCE,
             down_acceleration: AT_ONCE,
+            ..Flight::default()
         },
         swing: Swing {
             there: used(up),

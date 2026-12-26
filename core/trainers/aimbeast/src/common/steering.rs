@@ -49,7 +49,7 @@ impl Steering {
     pub fn of_bot(bot: &Bot, strength: f64) -> Self {
         let movement = &bot.character.movement;
         let plain = Self::plain(movement);
-        let wanted = wanted_control(movement).filter(|_| is_in_air(bot));
+        let wanted = wanted_control(movement);
         if wanted.is_none() && strength == 1.0 {
             return plain;
         }
@@ -92,27 +92,16 @@ impl Steering {
 /// Returns what a bot loses of its friction in the air.
 pub(crate) fn losses(bot: &Bot) -> impl Iterator<Item = &'static str> {
     let movement = &bot.character.movement;
-    let is_slowed = movement.air_friction > 0.0 && movement.speed > 0.0;
-    let turns = is_in_air(bot) && wanted_control(movement).is_some();
-    let drifts = if is_in_air(bot) {
-        !turns || pauses(bot)
-    } else {
-        movement.flight.is_some() && pauses(bot)
-    };
+    let is_braked = movement.flight.is_some_and(|it| it.level_braking > 0.0);
+    let has_friction = movement.floats() && movement.air_friction > 0.0;
+    let is_slowed = (has_friction || is_braked) && movement.speed > 0.0;
+    let turns = wanted_control(movement).is_some();
+    let drifts = pauses(bot) || !turns && !is_braked;
     let found = [(turns, STRONGER), (drifts, DRIFTS)];
     let found = found
         .into_iter()
         .filter(move |(is_lost, _)| is_slowed && *is_lost);
     found.map(|(_, reason)| reason)
-}
-
-/// Tells whether friction in the air changes how a bot turns around: if it floats, jumps or is pushed.
-/// One that flies only slows down with it while it stops (docs/porting-followup.md, C-002 and C-012).
-pub(crate) fn is_in_air(bot: &Bot) -> bool {
-    let movement = &bot.character.movement;
-    let jumps = bot.patterns.iter().any(|it| it.value.jumps.is_some());
-    movement.flight.is_none()
-        && (movement.gravity == 0.0 || bot.character.knockback != 0.0 || jumps)
 }
 
 /// Tells whether a bot uses no key for a while with any of its patterns.
@@ -126,11 +115,13 @@ fn pauses(bot: &Bot) -> bool {
 }
 
 /// Returns the control in the air with which a character turns around about as fast as with its friction
-/// there, if it has one and can turn at all.
+/// there, if it has one and can turn at all. One that falls only has friction while it is faster than its highest
+/// speed (docs/porting-followup.md, C-100).
 fn wanted_control(movement: &Movement) -> Option<f64> {
     let control = movement.air_control.min(1.0);
     let acceleration = movement.acceleration * control;
-    let is_turned = movement.air_friction > 0.0 && movement.speed > 0.0 && acceleration > 0.0;
+    let is_slowed = movement.floats() && movement.air_friction > 0.0;
+    let is_turned = is_slowed && movement.speed > 0.0 && acceleration > 0.0;
     is_turned.then(|| control * gain(movement.air_friction * movement.speed / acceleration))
 }
 

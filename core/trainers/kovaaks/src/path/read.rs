@@ -387,6 +387,7 @@ fn change_movement(movement: &mut Movement, found: &Found, up: f64) {
             down_speed: speed,
             up_acceleration: acceleration,
             down_acceleration: acceleration,
+            ..Flight::default()
         });
     }
 }

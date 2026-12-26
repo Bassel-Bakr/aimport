@@ -122,6 +122,9 @@ BrakingFrictionFactor) and L122 (+0x1b4 BrakingDecelerationWalking). The factor 
 **[inferred]** the deceleration unit is cm/s², the usual UE velocity-acceleration unit; no
 explicit unit label exists in the code.
 
+**Corrected on 2026-12-27:** the three vertical frictions do act, through `HandleJump`, on characters that fly (C-100). Only
+`TerminalVelocity` stays unresolved. What follows is the older search.
+
 **[unresolved]** `AerialVerticalTurningFriction` (+0x160), `AerialVerticalBreakingFriction`
 (+0x164), `UseAerialVerticalFriction` (+0x168) and `TerminalVelocity` (+0x1c8) have no consumer
 we could find. Only the reader writes them. `FUN_141211f50` never reads them and does not copy
@@ -867,11 +870,11 @@ direction stays the same is in C-040.
 
 **`AirControl` of flying bots.** `AB_M_BOT` never sets a movement mode, so a bot in the air falls, with a
 gravity of 0 if it floats **[inferred]**, and `AirControl` scales its acceleration. A KovaaKs character with
-`IsFlyer` flies, where `AirControl` has no effect (C-002). 102 scenarios have flying targets with an
+`IsFlyer` flies, where `AirControl` has no effect with `FlightObeysPitch`, but does without it (C-100). 102 scenarios have flying targets with an
 `AirControl` below 1, mostly 0. Of the 73 known Aimbeast bots, the 9 that float with air control and
 without another way to fly have an `AirControl` of 1 and `ForceMaxAirAcceleration?` on.
 
-So a flying bot gets an `AirControl` of 1, and one from Aimbeast whose body floats has its acceleration
+So a bot that flies with `FlightObeysPitch` gets an `AirControl` of 1, and one from Aimbeast whose body floats has its acceleration
 times `AirControl`. Bots of which only the target is raised walk on the ground below it, with their whole
 acceleration, such as PASU RCT AIR BOT 1 with an `AirControl` of 0. A bot that floats with an `AirControl`
 of 1 and one that flies at one height move the same way, so files that go there and back may swap the two.
@@ -883,8 +886,8 @@ friction of up to 0.1, and cannot help the others, because most have an `AirCont
 For targets that fly, it is the deceleration without a key, which only matters for pauses between two directions. Of the
 98 scenarios with such targets and a friction, 6 have these.
 
-This is how it was until C-037, which imitates it. The friction only matters in 338 of 608 scenarios. Like
-`UseAerialVerticalFriction` (C-002), `ContinuousAirFriction` has no reader that we could find.
+This is how it was until C-037, which imitates it, and C-100, which says when the friction acts at all.
+`ContinuousAirFriction` has no reader that we could find.
 
 ## C-013: How long a movement profile lasts
 
@@ -1844,7 +1847,9 @@ of the bots for each pair of them. The files with such code deny lists and texts
 
 **What it does [confirmed, see C-002].** `AerialFriction` turns the speed of a falling character to the
 direction of its keys, so it turns around faster. It does not slow down one that keeps its direction. Without
-a key, it takes the speed away. Aimbeast has nothing like it.
+a key, it takes the speed away. Aimbeast has nothing like it. **This only holds for a character that floats or flies [run].** One that
+jumps or falls has no friction unless it is faster than its highest speed (C-100), so since 2026-12-27 it keeps its acceleration. The
+measurements below are from before that, with the friction in every jump.
 
 **What can stand in for it [simulated].** 112 different bots in 188 scenarios jump and have this friction.
 They were played with the same keys in both games. A genetic search then looked for the best settings, once
@@ -3708,21 +3713,25 @@ never come back. A look is only as long as its range in bots of version 1.9 or l
 point (L8508). So the converter writes:
 
 - `Down Wall Detection Range` and `Up Wall Detection Range`: the way in which the bot slows down from its speed `v`, which is
-  `v² / (2 · deceleration)`, and the way of one frame at 60 frames per second, because the game looks once in a frame.
+  `v² / (2 · deceleration)`, and the way of a frame of 0.1 s, because the game looks once in a frame. Until 2026-12-27, that was one of
+  1/60 s, and a single longer frame could let a bot fall out of the map.
 - `GameVersion` 1.9.
 - A lower speed if the full one does not fit in the room. A bot has to gain its speed and lose it again in the free height
-  `h` between floor and ceiling, of which 9/10 count, so `v² / (2 · acceleration) + v² / (2 · deceleration) <= 0.9 · h`. No
-  range is longer than half of that, so that a bot is never too close to both. `h` is the least one of all places
+  `h` between floor and ceiling, of which 9/10 count, so `v² / (2 · acceleration) + v² / (2 · deceleration) <= 0.9 · h`. Between
+  both ranges, there is still the way of a frame of 0.1 s. Without that, a bot could be close to the ceiling in one frame and to the floor in the
+  next one, and the game would let it fly on through the floor, because it only turns a bot around that was not close to anything
+  before. 26 of 632 bots are slower than before because of that, by 23% in the median. `h` is the least one of all places
   where the bot appears. Without a floor or a ceiling, the speed stays.
 
-**Pauses between up and down.** In KovaaKs, a flying body that presses no key slows down by `AerialFriction * 1000` cm/s² (C-002), and
+**Pauses between up and down.** In KovaaKs, a flying body that presses no key up or down stops at once, slows down by
+`AerialVerticalBreakingFriction` with `UseAerialVerticalFriction`, or by `AerialFriction * 1000` cm/s² with `FlightObeysPitch` (C-100), and
 `BrakingDeceleration` is for walking. A flight in Aimbeast has one deceleration for its pauses and for turning around. Until
 2026-12-22, that was `BrakingDeceleration` for a bot with a pause. With 0, as in "VT Aether", such a bot never turned around and
 flew away. Now it depends on how much of its speed the bot loses in a mean pause:
 
 - Less than half: the pause becomes a part of the time before it, and the bot turns around with the acceleration of its next
-  direction, as without a pause. Without `AerialFriction`, that is the same movement at full speed.
-- Half or more: the pause stays, and the deceleration is `AerialFriction * 1000`.
+  direction, as without a pause. Without any friction, that is the same movement at full speed.
+- Half or more: the pause stays, and the deceleration takes away half of the speed as soon as the friction does.
 - A bot that has no acceleration in one direction ("VT Smoothbot") keeps `BrakingDeceleration`, because it could not turn around with
   the other values.
 
@@ -4778,3 +4787,47 @@ whether height, time in the air and speed get closer together:
   5 installed scenarios have such fuel.
 
 So a search for the gravity is not worth it.
+
+## C-100: How characters of KovaaKs move in the air
+
+**KovaaKs [run]** (`core/tests/recorded/c100_movement.tsv`). The game's own functions moved bots with all 1,080 different movements of the installed targets and 6,000 random
+ones for 6 s each, in 3.9.10 and 3.9.16, which gave the same to the last digit. Before 2026-12-27, AimPort was right on the ground (0.09% of
+the highest speed off, and the game at 144 fps is 0.68% off from itself at 480) but not in the air:
+
+| Way to move | What the game does | AimPort before |
+|---|---|---|
+| falls or jumps | `AerialFriction` only acts above the highest speed. `SetMoveSpeed` (`FUN_1412128d0`, 0x141072160 in 3.9.16) gives it to the movement every 20 ms only if the character floats, flies or is that fast. | always acted, 10.5% off |
+| any, below 25 cm/s | twice the `AirControl`, up to 1 | without that, 0.6% off |
+| flies without `FlightObeysPitch`, to the sides | like a character that floats: `AirControl` counts, and `AerialFriction` turns | all of its acceleration, no friction, 7.6% off |
+| the same, up and down | see below | 21% off |
+| flies with `FlightObeysPitch` | one speed `MaxSpeed` and one acceleration, `Acceleration` + `MaxSpeed` for each second, for ahead, sideways and up together. `FlightVelocityUp`, `FlightAccelUp` and those down do nothing. `AerialFriction` never turns it, and only slows it down by 1000 cm/s² each while no key is used. | 12.8% off |
+
+**Up and down without `FlightObeysPitch`** comes from `HandleJump` (`FUN_1412010e0` and `FUN_1412026b0`; 0x141060b10 and 0x1410620e0):
+
+- Without `UseAerialVerticalFriction`, each way begins from rest at once, the character stops at once without a key, and gravity does nothing.
+- With it, the speed loses `AerialVerticalTurningFriction` of itself in a second while the key leads the other way, and
+  `AerialVerticalBreakingFriction` without a key. Gravity adds to the acceleration.
+
+**In AimPort.** The neutral flight has both frictions. A bot with `FlightObeysPitch` that uses two or three of the directions at once gets `1/√n` of the speed
+and the acceleration in each, which is right on average but not in each moment (43 scenarios, 5.9% off, and 0.6% with one speed for all). With `FlightObeysPitch`, the engine also takes 15% of the
+speed in each second and turns 15% of it to the keys. AimPort leaves that out, which costs up to 5% of the highest speed.
+
+**To Aimbeast.** A flight there has a steady deceleration, so a bot gets the one that stops it as soon as its acceleration `a` and the friction do
+together: `a · x / ln(1 + x)` with `x = friction · speed / a`. If the friction stops it at once, that takes 0.001 s.
+
+**The same at each frame rate [read].** Aimbeast steps a speed straight to its target (`FInterpTo_Constant`, `AB_M_BOT.txt` L8328). The frame in which
+a bot passes 0 still uses the deceleration, so a strong one would throw it far to the other side, up to its full speed, and more so the longer
+the frames are. In a pause, the target is 0, and a speed never goes past its target. So a bot that slows down faster than it speeds up gets
+`FlyPauseSwap` with exactly the time in which it stops, and that much less time for its ways. The game starts such a pause with a timer and ends it
+with a `Delay` (L2095), so it has at least one whole frame without a direction, however short it is. Tests play this rule at 30 to 4000
+frames a second: a turn is never more than two frames off, and never faster than its acceleration.
+
+**To KovaaKs.** Flights get `UseAerialVerticalFriction` with an `AerialVerticalTurningFriction` of 0, so that they turn around by their
+acceleration as in Aimbeast, and an `AerialVerticalBreakingFriction` that halves the speed as soon as the acceleration would. That Aimbeast has a deceleration of its own
+is lost, as before.
+
+**Counts** of installed scenarios with such targets: 250 fall with `AerialFriction`, 129 fly up and down without `FlightObeysPitch`, of
+which 88 turned around more than 0.025 s too late, and 188 fly with it, of which 106 had over 10% too little acceleration.
+
+**Not covered.** `CrouchingAcceleration` replaces `Acceleration` while a bot crouches. `EnableQuakeMovement` has `MaxAirSpeed` in the air (3
+scenarios). At exactly the highest speed, the rounding of the game decides whether `AerialFriction` acts.

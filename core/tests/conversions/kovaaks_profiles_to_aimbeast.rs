@@ -1920,8 +1920,8 @@ fn flight_has_the_acceleration_of_the_game() {
     convert("", &sections).assert_records("Box - A.bot", &expected);
 }
 
-/// A flying bot has no weight, and swings up and down in turns if it does both. Without a pause, it slows
-/// down before it turns around with the acceleration of its new direction, like in KovaaKs.
+/// A flying bot has no weight, and swings up and down in turns if it does both. It stops at once like in KovaaKs, in a
+/// short pause if it has no other one.
 #[test]
 fn flight_is_converted() {
     let body = "IsFlyer=true\nFlightVelocityUp=300\nFlightVelocityDown=400\n\
@@ -1951,8 +1951,8 @@ fn flight_is_converted() {
         ("FlyUpAcceleration", float(1000.0)),
         ("FlyDownAcceleration", float(2000.0)),
         ("FlySpeedScaledAccelerationDeceleration", flag(true)),
-        ("FlyUpDeceleration", float(1000.0)),
-        ("FlyDownDeceleration", float(1000.0)),
+        ("FlyUpDeceleration", float(300_000.0)),
+        ("FlyDownDeceleration", float(400_000.0)),
         ("FlyPauseSwap", flag(true)),
         ("FlyPauseTimeMin", float(0.5)),
         ("FlyPauseTimeMax", float(0.6)),
@@ -1964,10 +1964,13 @@ fn flight_is_converted() {
     let files = convert("", &with(&flyer, "Dodge", both));
     let expected = [
         ("Fly System", text("V2 (LMP)")),
-        ("FlyUpMaxTime", float(2.0)),
-        ("FlyDownMaxTime", float(4.0)),
-        ("FlyUpDeceleration", float(2000.0)),
-        ("FlyDownDeceleration", float(1000.0)),
+        ("FlyUpMaxTime", float(1.999)),
+        ("FlyDownMaxTime", float(3.999)),
+        ("FlyUpDeceleration", float(300_000.0)),
+        ("FlyDownDeceleration", float(400_000.0)),
+        ("FlyPauseSwap", flag(true)),
+        ("FlyPauseTimeMin", float(0.001)),
+        ("FlyPauseTimeMax", float(0.001)),
     ];
     files.assert_records("Box - A.bot", &expected);
     let reason = "in turn instead of by chance";
@@ -1993,16 +1996,18 @@ fn flight_is_converted() {
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
 }
 
-/// With little friction in the air, a flying bot goes on with most of its speed in its pause. So that is a part of the time
+/// With little friction up and down, a flying bot goes on with most of its speed in its pause. So that is a part of the time
 /// before it, and the bot turns around with the acceleration of its next direction.
 #[test]
 fn pauses_of_flights_with_little_friction_are_joined() {
     let swing = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=1\nToggleUpDownMaxTime=2\n\
                  UpDownSwapPauseMinTime=0.5\nUpDownSwapPauseMaxTime=0.6";
-    for (braking, friction) in [(0, 0.0), (3000, 0.0), (0, 0.1)] {
+    for (braking, friction) in [(0, 0.0), (3000, 0.0), (0, 1.0)] {
         let body = format!(
             "IsFlyer=true\nFlightVelocityUp=300\nFlightVelocityDown=400\nFlightAccelUp=1000\n\
-             FlightAccelDown=2000\nAerialFriction={friction}\nBrakingDeceleration={braking}"
+             FlightAccelDown=2000\nGravity=0\nUseAerialVerticalFriction=true\n\
+             AerialVerticalTurningFriction=0\nAerialVerticalBreakingFriction={friction}\n\
+             BrakingDeceleration={braking}"
         );
         let files = convert("", &with(&with(PROFILES, "Body", &body), "Dodge", swing));
         let expected = [
@@ -2033,11 +2038,12 @@ fn plate(height: i32) -> String {
 #[test]
 fn flights_turn_around_in_time() {
     let body = "MainBBType=Spheroid\nMainBBHeight=110\nIsFlyer=true\nFlightVelocityUp=400\nFlightVelocityDown=400\n\
-                FlightAccelUp=800\nFlightAccelDown=800";
+                FlightAccelUp=800\nFlightAccelDown=800\nGravity=0\nUseAerialVerticalFriction=true\n\
+                AerialVerticalTurningFriction=0\nAerialVerticalBreakingFriction=0";
     let sections = with(PROFILES, "Body", body);
     let points = [spawn_point(1, 0, 0), spawn_point(2, 1000, 0)];
-    let full = (400.0, 100.0 + 400.0 / 60.0, false);
-    let slower = (268.328, 45.0 + 268.328 / 60.0, true);
+    let full = (400.0, 100.0 + 40.0, false);
+    let slower = (187.246, 21.913 + 18.725, true);
     for (plates, turns, (speed, range, is_slower)) in [
         (vec![], "", full),
         (vec![-50], "", full),
@@ -2083,21 +2089,23 @@ fn flights_turn_around_in_time() {
     }
 }
 
-/// Every bot takes new directions in the air, and a flying one has all of its acceleration
-/// there. Reading the new files gives bots that move the same way. One that floats with all of
+/// Every bot takes new directions in the air, and one that flies with `FlightObeysPitch` has all of its acceleration
+/// there, and its highest speed on top of that in each second. Reading the new files gives bots that move the same way. One that floats with all of
 /// its acceleration is the same as one that flies at one height.
 #[test]
 fn movement_in_the_air_is_converted() {
     for (body, dodge, control, flies) in [
         ("", "", 0.25, false),
+        ("IsFlyer=true\nAirControl=0.5", "", 0.5, false),
         ("AirControl=0.5", "JumpFrequency=0.5", 0.5, false),
         ("HasJetpack=true", "JumpFrequency=0.5", 0.25, false),
         ("Gravity=0", "", 0.25, false),
         ("Gravity=0\nAirControl=1", "", 1.0, true),
-        ("IsFlyer=true", "", 1.0, true),
-        ("IsFlyer=true\nAirControl=0", "", 1.0, true),
+        ("IsFlyer=true\nAirControl=1", "", 1.0, true),
+        ("IsFlyer=true\nFlightObeysPitch=true", "", 1.0, true),
     ] {
-        let body = format!("Acceleration=3000\n{body}");
+        let own = if body.contains("Pitch") { 2500 } else { 3000 };
+        let body = format!("Acceleration={own}\n{body}");
         let sections = with(&with(PROFILES, "Body", &body), "Dodge", dodge);
         let expected = [
             ("ForceMaxAirAcceleration?", flag(true)),
@@ -3775,7 +3783,13 @@ fn knockback_is_converted() {
         ("Gravity=0", "ToggleLeftRight=false", 0.0, next),
         ("Gravity=0\nAirControl=0", "", 0.0, next),
         ("Gravity=0\nAcceleration=0", "", 0.0, next),
-        ("IsFlyer=true\nAirControl=0", "", 0.32, whole),
+        ("IsFlyer=true\nAirControl=0", "", 0.0, next),
+        (
+            "IsFlyer=true\nFlightObeysPitch=true\nAirControl=0",
+            "",
+            0.32,
+            whole,
+        ),
     ] {
         let body = format!("DamageKnockbackFactor=8\n{body}");
         let files = convert_knockback([PUSHING, &body, dodge]);
@@ -4855,25 +4869,38 @@ fn with_body(settings: &str) -> String {
     PROFILES.replace("MaxSpeed=500", &format!("MaxSpeed=500\n{settings}"))
 }
 
-/// Friction in the air only matters for characters that move there. A stronger acceleration turns bots
-/// around instead. One that flies only slows down with it while it pauses.
+/// Friction in the air only matters for characters that float or fly. A stronger acceleration turns bots
+/// around instead. One that flies with `FlightObeysPitch` only slows down with it while it pauses.
 #[test]
 fn friction_in_the_air_matters_there() {
     let pauses = "ToggleLeftRight=true\nStrafeSwapMaxPause=1";
     let [none, turns, drifts, both] = [[false, false], [true, false], [false, true], [true, true]];
     for (name, body, dodge, expected) in [
         ("Body", "DamageKnockbackFactor=0", "", none),
-        ("Body", "JumpVelocity=800", "JumpFrequency=1", turns),
+        ("Body", "JumpVelocity=800", "JumpFrequency=1", none),
         ("Body", "Gravity=0", "", turns),
         ("Body", "Gravity=0", pauses, both),
         ("Body", "Gravity=0\nAirControl=0", "", drifts),
         ("Body", "Gravity=0\nMaxSpeed=0", "", none),
-        ("Body", "DamageKnockbackFactor=1", "", turns),
-        ("Body", "IsFlyer=true", "ToggleLeftRight=true", none),
-        ("Body", "IsFlyer=true", pauses, drifts),
+        ("Body", "DamageKnockbackFactor=1", "", none),
+        ("Body", "IsFlyer=true", "ToggleLeftRight=true", turns),
+        ("Body", "IsFlyer=true", pauses, both),
+        (
+            "Body",
+            "IsFlyer=true\nFlightObeysPitch=true",
+            "ToggleLeftRight=true",
+            none,
+        ),
+        (
+            "Body",
+            "IsFlyer=true\nFlightObeysPitch=true",
+            pauses,
+            drifts,
+        ),
         ("Me", "", "", none),
         ("Me", "MaxSpeed=600\nJumpVelocity=0", "", none),
-        ("Me", "MaxSpeed=600\nJumpVelocity=800", "", drifts),
+        ("Me", "MaxSpeed=600\nJumpVelocity=800", "", none),
+        ("Me", "MaxSpeed=600\nGravity=0", "", drifts),
     ] {
         let body = format!("AerialFriction=2\nUseAerialVerticalFriction=true\n{body}");
         let sections = match name {
@@ -6847,7 +6874,7 @@ fn convert_path_with(path: &str, looping: bool, waypoints: &[String], player: &s
     let body = with(
         PROFILES,
         "Body",
-        "MaxSpeed=500\nAcceleration=1000\nGravity=0\nIsFlyer=true\nFlightObeysPitch=true\nMainBBType=Spheroid",
+        "MaxSpeed=500\nAcceleration=500\nGravity=0\nIsFlyer=true\nFlightObeysPitch=true\nMainBBType=Spheroid",
     );
     let body = with(&body, "Me", player);
     let sections = with(&body, "Dodge", "WaypointLogic=FollowAimAtWaypoint");
@@ -6931,7 +6958,7 @@ fn tracks_need_a_way_without_other_pads() {
 /// A bot that goes round along more waypoints follows a track of launch pads if nothing else can get
 /// into it: here a player who cannot move, and a loop of twelve waypoints 250 cm around its middle. It
 /// floats, has no movement of its own, and keeps its health. Its body is 110 cm wide, so the gates are
-/// 140 cm apart. At 500 cm/s, its acceleration of 1000 cm/s² cannot turn it on a circle smaller than
+/// 140 cm apart. At 500 cm/s, its acceleration of 500 + 500 cm/s² cannot turn it on a circle smaller than
 /// 250 cm, so it goes round wider than its waypoints in KovaaKs, and gets 16 gates.
 #[test]
 fn paths_round_waypoints_become_tracks() {

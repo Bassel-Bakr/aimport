@@ -71,7 +71,7 @@ pub(crate) fn player_losses(player: &Player) -> Vec<&'static str> {
         reasons.push("all jumps of an Aimbeast player are as high as the highest one");
     }
     let is_in_air = movement.floats() || movement.jump_speed.max > 0.0;
-    if movement.air_friction > 0.0 && is_in_air && !is_still {
+    if movement.air_friction > 0.0 && movement.floats() && !is_still {
         reasons.push(DRIFTS);
     }
     if movement.bounces && is_in_air && !is_still {

@@ -6,6 +6,7 @@
 
 use super::aiming::Aiming;
 use super::{HitDamage, Sourced};
+use std::f64::consts::LN_2;
 
 /// Distance from the player from which on no bot is too far away, because hardly any
 /// map is that wide.
@@ -224,7 +225,7 @@ impl Default for Directions {
 }
 
 /// Vertical movement of a flying character.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Flight {
     /// Highest speed upwards.
     pub up_speed: f64,
@@ -234,6 +235,25 @@ pub struct Flight {
     pub up_acceleration: f64,
     /// Acceleration downwards.
     pub down_acceleration: f64,
+    /// Share of its speed that it loses in a second while its key leads the other way, besides its acceleration.
+    pub turning: f64,
+    /// Share of its speed that it loses in a second without a key. If there is none, it slows down as fast as it
+    /// speeds up.
+    pub stopping: Option<f64>,
+    /// How many cm/s² it loses of its speed to the sides without a key.
+    pub level_braking: f64,
+}
+
+impl Flight {
+    /// Returns the friction that takes away half of a speed as soon as a steady deceleration does.
+    pub fn friction_like(deceleration: f64, speed: f64) -> f64 {
+        2.0 * LN_2 * deceleration / speed
+    }
+
+    /// Returns the steady deceleration that takes away half of a speed as soon as a friction does.
+    pub fn deceleration_like(friction: f64, speed: f64) -> f64 {
+        friction * speed / (2.0 * LN_2)
+    }
 }
 
 /// A jetpack.
