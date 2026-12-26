@@ -3173,6 +3173,7 @@ is a floor of 1,312 cm. Which mesh belongs to which prop is in two tables of the
 | Object | Built from |
 |---|---|
 | `Pipe90`, `Pipe180` | 4 straight pieces for each quarter, each from two crossing slabs |
+| `Dome` | 5 rings and a lid. `SM_Dome` is half of a ball around its place, 100% of its height outside and 90% inside **[confirmed in the files]**. Until 2026-12-26 the lid began at 85%, so the player of "REVENGE - LinearClick", who starts at 88.5%, stood in it and only saw a wall |
 | `Trim90In`, `Trim90Out` | 3 pieces, each from a slab and a narrower one on it instead of the slope |
 | `StairsSpiral` | the pillar and its 22 steps |
 | `Column`, `Barrel`, `FrostingSnowman`, `HellSingleDoorFrame`, `AnimeTilesStraight`, `FrostingTreeA` and `B` | a few pillars, balls, slabs or a cone |

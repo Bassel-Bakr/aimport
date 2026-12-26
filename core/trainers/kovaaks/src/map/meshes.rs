@@ -37,7 +37,7 @@ const SIMPLIFIED: [&str; 8] = [
 
 /// Squares of the heights at which the rings that stand for a dome start, with
 /// the lid at last. They are close enough to leave no gaps.
-const DOME_RINGS: [f64; 5] = [0.0, 0.18, 0.36, 0.54, 0.72];
+const DOME_RINGS: [f64; 6] = [0.0, 0.18, 0.36, 0.54, 0.72, DOME_INSIDE];
 
 /// Square of the radius of a dome's inside.
 const DOME_INSIDE: f64 = 0.81;
