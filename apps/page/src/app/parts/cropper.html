@@ -1,0 +1,91 @@
+<div
+  class="focus-visible:ring-ring/50 relative grid aspect-4/3 place-items-center overflow-hidden rounded-lg border bg-black outline-none [container-type:size] focus-visible:ring-3"
+  role="group"
+  aria-label="Picture in its frame. The arrow keys move it, plus and minus zoom."
+  [class]="isLoose() ? 'cursor-grab touch-none active:cursor-grabbing' : ''"
+  [attr.tabindex]="isLoose() ? 0 : null"
+  (pointerdown)="hold($event)"
+  (pointermove)="drag($event)"
+  (pointerup)="release()"
+  (pointercancel)="release()"
+  (wheel)="roll($event)"
+  (keydown)="press($event)"
+>
+  <div
+    #frame
+    class="relative"
+    [style.width]="'min(88cqw, calc(88cqh * ' + ratio() + '))'"
+    [style.aspect-ratio]="ratio()"
+  >
+    <canvas
+      #canvas
+      class="absolute max-w-none"
+      [class.invisible]="!live() && !isBusy()"
+      [style.left.%]="place().left"
+      [style.top.%]="place().top"
+      [style.width.%]="place().width"
+      [style.height.%]="place().height"
+    ></canvas>
+    <div class="absolute inset-0" [class.invisible]="live() || isBusy()">
+      <ng-content />
+    </div>
+    @if (isLoose()) {
+    <div
+      class="pointer-events-none absolute inset-0 outline outline-white/30"
+      [class]="live() ? 'shadow-[0_0_0_100vmax_rgb(0_0_0/0.65)]' : ''"
+    ></div>
+    }
+  </div>
+  @if (isBusy() && !live()) {
+  <span
+    class="icon icon-[lucide--loader-circle] text-muted-foreground absolute size-6 animate-spin"
+  ></span>
+  }
+  <ng-content select="[corner]" />
+</div>
+@if (isLoose()) {
+<div class="flex items-center gap-2" role="group" aria-label="Zoom">
+  <input
+    #lever
+    class="slider flex-1"
+    type="range"
+    min="0"
+    max="100"
+    step="any"
+    aria-label="Zoom of the picture"
+    [value]="level()"
+    [style.--share]="level() + '%'"
+    (input)="slide(lever.valueAsNumber)"
+    (change)="commit()"
+  />
+  <input
+    #percent
+    class="input w-18"
+    type="number"
+    appWheel
+    min="1"
+    step="5"
+    aria-label="Zoom in percent"
+    [value]="zoom()"
+    (change)="type(percent)"
+  /><span class="text-muted-foreground">%</span>
+  <button
+    class="btn btn-outline btn-icon btn-sm"
+    type="button"
+    aria-label="Whole picture"
+    data-tip="Whole picture"
+    (click)="hug()"
+  >
+    <span class="icon icon-[lucide--shrink]"></span>
+  </button>
+  <button
+    class="btn btn-outline btn-icon btn-sm"
+    type="button"
+    aria-label="Fill the frame"
+    data-tip="Fill the frame"
+    (click)="fill()"
+  >
+    <span class="icon icon-[lucide--expand]"></span>
+  </button>
+</div>
+}

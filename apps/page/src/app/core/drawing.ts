@@ -12,8 +12,11 @@ export interface Drawing {
   isClosed: boolean;
   /** What it can be drawn from again: the address of a picture, or the text of an SVG. */
   picture: string;
-  /** Returns its cells if there are about so many, but not more than the file has. */
-  at(cells: number): Raster;
+  /**
+   * Returns the cells between two corners of `raster`: about so many, but not more than the file has, or as many as
+   * `raster` has on its longer side.
+   */
+  part(corners: [Spot, Spot], cells?: number): Raster;
 }
 
 /** A line of an SVG file. */
@@ -69,18 +72,26 @@ const addressOf = (file: Blob): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
-/** Draws a picture with about so many cells, but not more than it has. */
-function sized(image: HTMLImageElement, cells: number): Raster {
+/** Returns how many times as many cells a part of a picture gets. One that is no whole picture gets as many as those. */
+function growth([width, height]: Spot, isWhole: boolean, cells?: number): number {
+  const least = CELLS / Math.max(width, height);
+  if (!cells) return least;
+  return Math.min(Math.sqrt(cells / (width * height)), isWhole ? 1 : Math.max(1, least));
+}
+
+/** Draws a part of a picture that begins at a corner. All lengths are pixels of the file. */
+function partOf(image: HTMLImageElement, [x, y]: Spot, size: Spot, cells?: number): Raster {
   const { naturalWidth: width, naturalHeight: height } = image;
-  const by = Math.min(1, Math.sqrt(cells / (width * height)));
-  const context = blank(width * by, height * by);
+  const by = growth(size, size[0] >= width && size[1] >= height, cells);
+  const context = blank(size[0] * by, size[1] * by);
+  context.imageSmoothingEnabled = Math.max(width, height) > PIXEL_ART;
   context.imageSmoothingQuality = 'high';
-  context.drawImage(image, 0, 0, context.canvas.width, context.canvas.height);
+  context.drawImage(image, x, y, ...size, 0, 0, context.canvas.width, context.canvas.height);
   return cellsOf(context);
 }
 
 /** Draws a picture into cells. One that was in cells before keeps them. */
-async function drawPicture(address: string): Promise<Pick<Drawing, 'raster' | 'picture' | 'at'>> {
+async function drawPicture(address: string): Promise<Pick<Drawing, 'raster' | 'picture' | 'part'>> {
   const image = await load(address);
   const longest = Math.max(image.naturalWidth, image.naturalHeight, 1);
   const isPixelArt = longest <= PIXEL_ART;
@@ -90,10 +101,15 @@ async function drawPicture(address: string): Promise<Pick<Drawing, 'raster' | 'p
   context.imageSmoothingEnabled = !isPixelArt;
   context.imageSmoothingQuality = 'high';
   context.drawImage(image, 0, 0, context.canvas.width, context.canvas.height);
+  const raster = cellsOf(context);
+  const across = [image.naturalWidth / raster.width, image.naturalHeight / raster.height];
   return {
-    raster: cellsOf(context),
+    raster,
     picture: context.canvas.toDataURL(),
-    at: (cells) => sized(image, cells),
+    part: ([low, high], cells) => {
+      const size: Spot = [(high[0] - low[0]) * across[0], (high[1] - low[1]) * across[1]];
+      return partOf(image, [low[0] * across[0], low[1] * across[1]], size, cells);
+    },
   };
 }
 
@@ -188,11 +204,11 @@ export function pictureOf({ width, height, cells, colours }: Grid): string {
   return context.canvas.toDataURL();
 }
 
-/** Returns the address of a small copy of a picture. */
-export function smallOf({ width, height, pixels }: Raster): string {
+/** Returns the address of a small copy of a picture. One of which only a part is seen can be twice as large. */
+export function smallOf({ width, height, pixels }: Raster, isNear: boolean): string {
   const whole = blank(width, height);
   whole.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
-  const by = Math.min(1, SMALL / Math.max(width, height));
+  const by = Math.min(1, (SMALL * (isNear ? 2 : 1)) / Math.max(width, height));
   const context = blank(width * by, height * by);
   context.imageSmoothingQuality = 'high';
   context.drawImage(whole.canvas, 0, 0, context.canvas.width, context.canvas.height);
@@ -208,15 +224,24 @@ export function drawText(text: string, font: string, colour: string): Drawing {
   const width = Math.max(1, ...rows.map((row) => ruler.measureText(row).width)) + LETTER / 5;
   const height = rows.length * LETTER * ROW + LETTER / 5;
   const by = CELLS / Math.max(width, height);
-  const context = blank(width * by, height * by);
-  context.scale(by, by);
-  context.font = style;
-  context.fillStyle = colour;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  rows.forEach((row, i) => {
-    context.fillText(row, width / 2, LETTER / 10 + (i + 0.5) * LETTER * ROW);
-  });
-  const raster = cellsOf(context);
-  return { raster, picture: '', at: () => raster, ...NO_LINE };
+  const part = ([low, high]: [Spot, Spot]): Raster => {
+    const near = CELLS / Math.max(high[0] - low[0], high[1] - low[1]);
+    const context = blank((high[0] - low[0]) * near, (high[1] - low[1]) * near);
+    context.scale(near, near);
+    context.translate(-low[0], -low[1]);
+    context.scale(by, by);
+    context.font = style;
+    context.fillStyle = colour;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    rows.forEach((row, i) => {
+      context.fillText(row, width / 2, LETTER / 10 + (i + 0.5) * LETTER * ROW);
+    });
+    return cellsOf(context);
+  };
+  const raster = part([
+    [0, 0],
+    [width * by, height * by],
+  ]);
+  return { raster, picture: '', part, ...NO_LINE };
 }

@@ -314,8 +314,7 @@ back before it gets new ones. All of it is one step for "Undo".
 
 **In the file.** A `.sce` keeps the settings of each shape as a line `// AimPort shape …` in the first `[Character Profile]`. KovaaKs
 writes comments of its own there and skips all lines without `=` (docs/kovaaks-sce-format.md), so the line has none. It has the
-picture only with the colours of the shape, which keeps it small. The one of a photo is compressed instead, with at most 1024 pixels
-on its longer side. A shape from before there were numbers of vertices has a
+picture only with the colours of the shape, which keeps it small. The one of a photo is compressed instead (see "The frame"). A shape from before there were numbers of vertices has a
 detail in percent instead, and gets the number that this stood for. It names its mesh by its position and its count of corners. If the
 editor of KovaaKs saves the scenario, the line may get lost, and the mesh is then like one of another tool.
 
@@ -326,8 +325,26 @@ moves and keeps its turn. A path that was already in the file stays, as for "Edi
 **List.** "Shapes" has every mesh of the settings above, and every other one with more corners than a cut cube of the game. A click chooses it. Only
 those with settings can be edited, all others can be moved, duplicated and removed.
 
-**Replace with a shape.** For each visible block of a JSON map with a side that the player sees. The shape faces the same way as this side, with its front where that was,
-and as large as fits on it. "Stretch it over the wall" gives it exactly the size of the side. The
+**The frame.** A shape has a width and a height, and the picture lies in this frame. At first, the frame is as large as the picture, or
+as what is left of it without its background.
+
+- **Zoom and move.** Dragging the picture in the dialog moves it, and the wheel makes it larger or smaller where the mouse is. There is also
+  a slider. With the keyboard, the arrow keys move it, and plus and minus zoom. Meanwhile the picture is shown as it is in the file, darker
+  outside of the frame. What is made of it follows when somebody lets go.
+- **100%** fills the frame. "Whole picture" and "Fill the frame" go there at once. A picture that is larger than the frame always
+  fills it, and a smaller one stays inside.
+- **Width and height** keep their ratio, so that changing one changes the other. The button with the chain lets go of that: then the frame
+  gets another shape, and the picture in it is cut and never stretched.
+- **What is empty** stays empty: if the picture does not fill the frame, nothing is there. A photo gets no edge of another colour.
+- **A wall** that is replaced is the frame, so there are no fields for its size. A picture without holes fills it at first, and all others
+  are shown as a whole.
+- A path that follows the lines of an SVG has no frame, because a cut line is no way. It only has a width.
+- **Later.** "Edit shape" still knows the whole picture and its place. That of a photo then has at most 1024 pixels on its longer
+  side, or 2048 if it is zoomed in. After saving and opening the scenario again, a shape of flat colours only knows what was in its frame.
+  A shape from before there were frames keeps its size. If it was larger than its wall, "Edit shape" cuts it there.
+
+**Replace with a shape.** For each visible block of a JSON map with a side that the player sees. The shape faces the same way as this side, with its front where that was.
+The side is its frame, and "Stretch it over the wall" gives the whole picture exactly the size of the side instead. The
 block becomes invisible: `Clip` stops bodies, and a copy of it as `WeaponClip` stops shots (C-024). So everything plays as before.
 A block that stops nothing goes away.
 

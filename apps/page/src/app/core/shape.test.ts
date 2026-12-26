@@ -1,6 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 
-import { type Grid, type Raster, boundsOf, cleaned, isSoft, sortColours, spread } from './shape';
+import {
+  type Grid,
+  type Raster,
+  type Spot,
+  boundsOf,
+  cleaned,
+  cutOut,
+  cutOutPart,
+  isSoft,
+  silhouette,
+  sortColours,
+  spread,
+} from './shape';
 
 /** Makes a grid from rows of digits. */
 function gridOf(...rows: string[]): Grid {
@@ -16,6 +28,10 @@ function rasterOf(size: number, colour: (x: number, y: number) => number[]): Ras
   );
   return { width: size, height: size, pixels: cells.flat() };
 }
+
+/** Paints a red card on a white picture. */
+const card = (x: number, y: number): number[] =>
+  x > 12 && x < 28 && y > 5 && y < 35 ? [250, 20, 20, 255] : [255, 255, 255, 255];
 
 describe('colours', () => {
   const [red, blue, white] = [
@@ -34,6 +50,27 @@ describe('colours', () => {
     expect(grid.cells[20 * 40 + 20]).toBeGreaterThan(0);
     expect(grid.colours).toHaveLength(2);
     expect(sortColours(ring, 4, false).cells[0]).toBeGreaterThan(0);
+  });
+
+  test('a part has the background of the whole picture', () => {
+    const whole = rasterOf(40, card);
+    const cutting = { whole, bare: cutOut(whole) };
+    const corners: [Spot, Spot] = [
+      [10, 10],
+      [30, 30],
+    ];
+    const part = rasterOf(20, (x, y) => card(x + 10, y + 10));
+    expect(boundsOf(silhouette(cutOutPart(part, { ...cutting, corners })))).toEqual([
+      [3, 0],
+      [18, 20],
+    ]);
+    const inner: [Spot, Spot] = [
+      [15, 10],
+      [25, 20],
+    ];
+    const inside = rasterOf(10, (x, y) => card(x + 15, y + 10));
+    const { cells } = silhouette(cutOutPart(inside, { ...cutting, corners: inner }));
+    expect(cells.includes(0)).toBe(false);
   });
 
   test('a photo has no background, because its border has many colours', () => {

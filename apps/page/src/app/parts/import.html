@@ -43,34 +43,30 @@
         aria-label="Picture or SVG"
         (change)="open(file.files); file.value = ''"
       />
-      <div
-        class="relative grid aspect-4/3 place-items-center overflow-hidden rounded-lg border bg-black"
+      @if (whole(); as raster) {
+      <app-cropper
+        [raster]="raster"
+        [stand]="stand()"
+        [view]="viewed()"
+        [ratio]="preview().ratio"
+        [isLoose]="isLoose()"
+        [isBusy]="isSearched() && !photos.look()"
+        (viewed)="show($event)"
       >
-        @if (drawing() && isSearched()) {
+        @if (isSearched()) {
         <canvas
           #canvas
-          class="size-full object-contain"
+          class="absolute max-w-none"
           role="img"
           aria-label="What becomes of it"
+          [style.left.%]="place().left"
+          [style.top.%]="place().top"
+          [style.width.%]="place().width"
+          [style.height.%]="place().height"
         ></canvas>
-        @if (!photos.look()) {
-        <span
-          class="icon icon-[lucide--loader-circle] text-muted-foreground absolute size-6 animate-spin"
-        ></span>
-        } } @else if (drawing()) { @if (kind() === 'prop') {
-        <button
-          class="btn btn-icon btn-sm bg-background/80 absolute end-2 top-2"
-          type="button"
-          aria-label="Triangles"
-          data-tip="Show the triangles of the mesh"
-          [attr.aria-pressed]="showsTriangles()"
-          (click)="showsTriangles.set(!showsTriangles())"
-        >
-          <span class="icon icon-[lucide--triangle]"></span>
-        </button>
-        }
+        } @else {
         <svg
-          class="size-full"
+          class="absolute inset-0 size-full overflow-visible"
           role="img"
           aria-label="What becomes of it"
           [attr.viewBox]="preview().view"
@@ -112,13 +108,30 @@
             }
           </g>
         </svg>
-        } @else if (!isText()) {
+        } @if (!isSearched() && kind() === 'prop') {
+        <button
+          corner
+          class="btn btn-icon btn-sm bg-background/80 absolute end-2 top-2"
+          type="button"
+          aria-label="Triangles"
+          data-tip="Show the triangles of the mesh"
+          [attr.aria-pressed]="showsTriangles()"
+          (pointerdown)="$event.stopPropagation()"
+          (click)="showsTriangles.set(!showsTriangles())"
+        >
+          <span class="icon icon-[lucide--triangle]"></span>
+        </button>
+        }
+      </app-cropper>
+      } @else {
+      <div class="grid aspect-4/3 place-items-center rounded-lg border bg-black">
+        @if (!isText()) {
         <button class="btn btn-outline" type="button" (click)="file.click()">
           <span class="icon icon-[lucide--image-up]"></span>Choose a file
         </button>
         }
       </div>
-      @if (drawing() && isSearched()) {
+      } @if (drawing() && isSearched()) {
       <div class="flex items-center gap-3">
         <p class="text-muted-foreground min-w-0 flex-1 text-xs leading-relaxed" aria-live="polite">
           {{ photos.problem() || status() }}
@@ -203,24 +216,59 @@
         </span>
         }
       </div>
-      }
-      <label class="flex items-center justify-between gap-3">
-        <span>Width <app-hint name="Width" [text]="widths[kind()]" /></span>
-        <span class="flex items-center gap-2">
-          <input
-            #wide
-            class="input w-20"
-            type="number"
-            appWheel
-            [disabled]="isStretched()"
-            min="1"
-            step="any"
-            [value]="width()"
-            (change)="change('width', wide)"
-          /><span class="text-muted-foreground w-9">cm</span>
-        </span>
-      </label>
-      @if (wall) {
+      } @if (!wall) {
+      <div class="flex flex-col gap-2">
+        <label class="flex items-center justify-between gap-3">
+          <span>Width <app-hint name="Width" [text]="widths[kind()]" /></span>
+          <span class="flex items-center gap-2">
+            <input
+              #wide
+              class="input w-20"
+              type="number"
+              appWheel
+              min="1"
+              step="any"
+              [value]="written(width())"
+              (change)="resize(0, wide)"
+            /><span class="text-muted-foreground w-9">cm</span>
+          </span>
+        </label>
+        @if (isLoose()) {
+        <div class="flex items-center justify-between gap-3">
+          <span class="flex-1">
+            <label for="import-height">Height</label>
+            <app-hint class="ms-1" name="Height" [text]="heights" />
+          </span>
+          <button
+            class="btn btn-icon btn-xs"
+            type="button"
+            aria-label="Keep the ratio"
+            [attr.data-tip]="isFree() ? 'Keep the ratio' : 'Change width and height alone'"
+            [attr.aria-pressed]="!isFree()"
+            (click)="isFree.set(!isFree())"
+          >
+            <span
+              class="icon"
+              [class]="isFree() ? 'icon-[lucide--unlink-2]' : 'icon-[lucide--link-2]'"
+            ></span>
+          </button>
+          <span class="flex items-center gap-2">
+            <input
+              #high
+              id="import-height"
+              class="input w-20"
+              type="number"
+              appWheel
+              min="1"
+              step="any"
+              [value]="written(height())"
+              (change)="resize(1, high)"
+            /><span class="text-muted-foreground w-9">cm</span>
+          </span>
+        </div>
+        }
+      </div>
+      } @if (wall) {
       <label class="flex cursor-pointer items-start justify-between gap-3">
         <span>
           Stretch it over the wall
@@ -526,9 +574,9 @@
               Many labels slow the game down a lot. In tests, 2,400 brought 440 frames a second down
               to 375, and 7,000 or more brought them down to 25.
             </span>
-            } @else { {{ corners() | number }} vertices @if (whole()) {
+            } @else { {{ corners() | number }} vertices @if (complete()) {
             <span id="import-vertices" class="text-muted-foreground block text-xs leading-relaxed">
-              All details would take {{ whole() | number }}.
+              All details would take {{ complete() | number }}.
             </span>
             } @if (isPhoto()) {
             <span id="import-vertices" class="text-muted-foreground block text-xs leading-relaxed">

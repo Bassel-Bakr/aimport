@@ -4,6 +4,7 @@ import { DecimalPipe } from '@angular/common';
 import {
   Component,
   type ElementRef,
+  type WritableSignal,
   afterNextRender,
   computed,
   effect,
@@ -17,6 +18,18 @@ import {
 import type { Change, Item } from '../core/data';
 import { type Drawing, drawAgain, drawFile, drawText, pictureOf, smallOf } from '../core/drawing';
 import { leadable, reachOf } from '../core/figure';
+import {
+  type Stand,
+  type View,
+  cornersOf,
+  filled,
+  refitted,
+  shownOf,
+  spanning,
+  whole,
+  within,
+  zoomOf,
+} from '../core/framing';
 import {
   type Aim,
   type Box,
@@ -38,11 +51,16 @@ import {
 } from '../core/forming';
 import {
   type Area,
+  type Raster,
   type Spot,
   boundsOf,
   boxOf,
   cut,
+  cutOut,
+  cutOutPart,
+  isFull,
   isSoft,
+  silhouette,
   sortColours,
   spread,
   without,
@@ -56,6 +74,7 @@ import { Panes } from '../state/panes';
 import { Notice } from '../state/notice';
 import { Photos, type Step } from '../state/photos';
 import { Session } from '../state/session';
+import { Cropper } from './cropper';
 import { Hint } from './hint';
 import { UpdateMap } from './update-map';
 import { Wheel } from './wheel';
@@ -94,11 +113,13 @@ const WORDS = {
   },
 };
 const WIDTHS: Record<ShapeKind, string> = {
-  prop: 'How wide the whole shape is in the map. Its height follows from that.',
-  path: 'How wide the whole path is in the map. A wider one is longer, so a round takes more time at the same speed.',
+  prop: 'How wide the shape is in the map.',
+  path: 'How wide the path is in the map. A wider one is longer, so a round takes more time at the same speed.',
   spawns:
-    'How wide the whole word or picture is in the map. A wider one has room for more spawn points at the same distance.',
+    'How wide the word or picture is in the map. A wider one has room for more spawn points at the same distance.',
 };
+const HEIGHT =
+  'How high it is in the map. The chain keeps the ratio to the width. Without it, the frame gets another shape and the picture in it is cut, but never stretched.';
 const GAP =
   'How far each spawn point is from its neighbours. With less distance there are more of them, and the shape is easier to recognise. Parts that are much thinner than the distance can stay empty.';
 
@@ -117,6 +138,7 @@ const MOST_TINTS = 7;
 const CELLS_EACH = 13;
 const FEWEST_CELLS = 60_000;
 const MOST_CELLS = 2_500_000;
+const NEAR = 4_000_000;
 const BYTES_EACH = 80;
 const BYTES_OF_LABEL = 695;
 const MANY_LABELS = 600;
@@ -143,7 +165,7 @@ function triangles(area: Area): string {
 /** Asks for a picture or text and what it becomes, and shows what somebody gets. */
 @Component({
   selector: 'app-import',
-  imports: [DecimalPipe, Hint, UpdateMap, Wheel],
+  imports: [Cropper, DecimalPipe, Hint, UpdateMap, Wheel],
   templateUrl: './import.html',
 })
 export class Import {
@@ -159,6 +181,8 @@ export class Import {
   private readonly box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
   /** What the width is. */
   protected readonly widths = WIDTHS;
+  /** What the height is. */
+  protected readonly heights = HEIGHT;
   /** What the distance is. */
   protected readonly gaps = GAP;
   /** What finds the triangles of photos. */
@@ -229,6 +253,16 @@ export class Import {
     const { font } = FONTS.find(({ name }) => name === this.font()) ?? FONTS[0];
     return this.text().trim() ? drawText(this.text(), font, this.colour()) : null;
   });
+  /** What makes it another picture, which begins without zoom. */
+  private readonly subject = computed(() =>
+    this.isText() ? `${this.font()} ${this.text()}` : this.drawn(),
+  );
+  /** Whether width and height change without each other. */
+  protected readonly isFree = signal(false);
+  /** How many times as wide as high somebody wants the frame, or nothing if it follows the picture. */
+  private readonly ratio = this.keptFor(this.last?.ratio ?? null, () => this.isFree());
+  /** Which part of the picture somebody wants in the frame, or nothing if nobody has said that. */
+  private readonly view = this.keptFor(this.last?.view ?? null, () => false);
   /** The names of both games, the one of the copy first. */
   protected readonly games = computed((): string[] => this.session.pair()?.games ?? []);
   /** Whether the copy is one of KovaaKs. */
@@ -289,8 +323,11 @@ export class Import {
   /** The picture of a photo as an address that needs little space, the one from before if it is the same photo. */
   private readonly compact = computed(() => {
     if (!this.isNew() && this.last && isPhoto(this.last)) return this.last.picture;
-    const raster = this.drawn()?.raster;
-    return raster ? smallOf(raster) : '';
+    const drawn = this.drawn();
+    if (!drawn) return '';
+    return this.isNear()
+      ? smallOf(drawn.part(this.edges(), NEAR), true)
+      : smallOf(drawn.raster, false);
   });
   /** The largest number of vertices of a photo. */
   protected readonly fineness = signal(this.last?.fineness ?? FIRST.fineness);
@@ -346,18 +383,80 @@ export class Import {
     : (this.last?.aim ?? this.side?.aim ?? this.seen());
   /** Whether the shape has exactly the size of the wall. */
   protected readonly isStretched = signal(this.last?.isStretched ?? false);
-  /** How wide the shape is in the map. */
-  protected readonly width = linkedSignal(() => this.last?.width ?? this.firstWidth());
+  /** How wide the frame is in the map. */
+  protected readonly width = linkedSignal(
+    () => this.wall?.[0] ?? this.last?.width ?? this.firstWidth(),
+  );
   /** The distance between two spawn points. At first, letters of a short word are easy to read. */
   protected readonly gap = signal(this.last?.gap ?? this.firstGap());
   /** Whether the old spawn points go away. */
   protected readonly isOnly = signal(this.last?.isOnly ?? true);
 
+  /** The whole picture, without its background if that is no part of the shape. */
+  protected readonly whole = computed(() => {
+    const raster = this.drawing()?.raster;
+    return raster && this.isCutOut() && !this.isPhoto() ? cutOut(raster) : raster;
+  });
+  /** The corners of the whole picture in cells. */
+  private readonly edges = computed((): [Spot, Spot] => {
+    const { width, height } = this.drawing()?.raster ?? { width: 1, height: 1 };
+    return [
+      [0, 0],
+      [width, height],
+    ];
+  });
+  /** The corners of what counts in it. */
+  private readonly content = computed((): [Spot, Spot] => {
+    const raster = this.whole();
+    return raster && !this.isPhoto() ? boundsOf(silhouette(raster)) : this.edges();
+  });
+  /** The picture and its frame. */
+  protected readonly stand = computed((): Stand => {
+    const [low, high] = this.content();
+    const own = Math.max(high[0] - low[0], 1) / Math.max(high[1] - low[1], 1);
+    const wall = this.isStretched() ? null : this.wall;
+    const ratio = wall ? wall[0] / wall[1] : (this.ratio() ?? own);
+    return { picture: this.edges()[1], box: [low, high], ratio };
+  });
+  /** Whether the shape is the line of an SVG, which nothing can cut. */
+  private readonly isLine = computed(() => this.kind() === 'path' && !!this.drawing()?.line);
+  /** Whether the picture can be moved in a frame. */
+  protected readonly isLoose = computed(
+    () => !!this.drawing() && !this.isStretched() && !this.isLine(),
+  );
+  /** Which part of the picture is in the frame, or nothing if the frame is just around what counts. */
+  private readonly cropped = computed((): View | null => {
+    if (!this.isLoose()) return null;
+    const isOwn = this.wall || this.ratio() !== null;
+    return this.view() ?? (isOwn ? this.firstView() : null);
+  });
+  /** The same, also if nobody has chosen a part. */
+  protected readonly viewed = computed(() => this.cropped() ?? filled(this.stand()));
+  /** Whether the picture is larger than the frame. */
+  private readonly isNear = computed(() => {
+    const view = this.cropped();
+    return !!view && zoomOf(view, this.stand()) > 1;
+  });
+  /** The corners of the part of the picture from which the shape is made. */
+  private readonly shown = computed((): [Spot, Spot] => {
+    const view = this.cropped();
+    return view ? shownOf(view, this.stand()) : this.edges();
+  });
+  /** The cells of this part. */
+  private readonly raster = computed((): Raster | null => {
+    const [drawing, bare, corners] = [this.drawing(), this.whole(), this.shown()];
+    if (!drawing || !bare) return null;
+    if (!this.cropped()) return bare;
+    const part = drawing.part(corners);
+    return bare === drawing.raster
+      ? part
+      : cutOutPart(part, { whole: drawing.raster, bare, corners });
+  });
   /** The cells, sorted into colours. */
   protected readonly grid = computed(() => {
-    const raster = this.drawing()?.raster;
+    const raster = this.raster();
     const most = this.kind() === 'prop' && !this.isLabels() ? this.most() : 1;
-    return raster ? sortColours(raster, most, this.isCutOut()) : null;
+    return raster ? sortColours(raster, most, false) : null;
   });
   /** The borders of all colours. */
   private readonly tracing = computed(() => {
@@ -376,7 +475,7 @@ export class Import {
   /** Whether the shape is a line that ends somewhere else than it begins. */
   protected readonly isOpen = computed(() => {
     const drawing = this.drawing();
-    return !!drawing?.line && !drawing.isClosed;
+    return !!drawing?.line && !drawing.isClosed && !this.cropped();
   });
   /** Returns the closed line along which the bot goes, if it may be so many cells off. */
   private readonly way = computed((): ((tolerance: number) => Spot[]) => {
@@ -384,7 +483,7 @@ export class Import {
     if (!tracing || !drawing) return () => [];
     const { line, isClosed } = drawing;
     const trace = this.isText() ? tour : outline;
-    if (!line) return (tolerance) => trace(tracing, tolerance);
+    if (!line || this.cropped()) return (tolerance) => trace(tracing, tolerance);
     const thinned = thinner(isClosed ? [...line, line[0]] : line);
     const isRound = this.isRound();
     return (tolerance) =>
@@ -396,8 +495,8 @@ export class Import {
     return grid ? closest(this.turns(), grid, this.way()) : [];
   });
   /** The corners of the box around the shape. */
-  private readonly bounds = computed((): [Spot, Spot] => {
-    const raster = this.drawing()?.raster;
+  private readonly inner = computed((): [Spot, Spot] => {
+    const raster = this.raster();
     if (raster && this.isPhoto()) {
       return [
         [0, 0],
@@ -408,17 +507,43 @@ export class Import {
     if (this.kind() === 'path') return boxOf(this.line());
     return grid ? boundsOf(grid) : boxOf([]);
   });
+  /** The corners of the frame, in the cells of the part that is in it. */
+  private readonly bounds = computed((): [Spot, Spot] => {
+    const [view, raster, [from, to]] = [this.cropped(), this.raster(), this.shown()];
+    if (!view || !raster) return this.inner();
+    const by = [raster.width / (to[0] - from[0]), raster.height / (to[1] - from[1])];
+    return cornersOf(view, this.stand()).map((corner) =>
+      corner.map((value, axis) => (value - from[axis]) * by[axis]),
+    ) as [Spot, Spot];
+  });
   /** Centimetres of a cell. */
   private readonly size = computed(() => {
     const [low, high] = this.bounds();
-    const width = this.wall && this.isStretched() ? this.wall[0] : this.width();
-    return width / Math.max(high[0] - low[0], 1);
+    return this.width() / Math.max(high[0] - low[0], 1);
   });
   /** How many times as high as wide a cell is. */
   private readonly tall = computed(() => {
     const [low, high] = this.bounds();
-    if (!this.wall || !this.isStretched()) return 1;
-    return this.wall[1] / Math.max(high[1] - low[1], 1) / this.size();
+    const isStretched = this.wall && this.isStretched();
+    if (!this.cropped() && !isStretched) return 1;
+    const height = isStretched ? this.wall[1] : this.width() / this.stand().ratio;
+    return height / Math.max(high[1] - low[1], 1) / this.size();
+  });
+  /** How high the frame is in the map. */
+  protected readonly height = computed(() => {
+    const [low, high] = this.bounds();
+    return (high[1] - low[1]) * this.size() * this.tall();
+  });
+  /** Where the part of the picture is, in percent of the frame. */
+  protected readonly place = computed(() => {
+    const [[low, high], raster] = [this.bounds(), this.raster()];
+    const all = [0, 1].map((axis) => 100 / Math.max(high[axis] - low[axis], 1));
+    return {
+      left: -low[0] * all[0],
+      top: -low[1] * all[1],
+      width: (raster?.width ?? 0) * all[0],
+      height: (raster?.height ?? 0) * all[1],
+    };
   });
   /** Where the spawn points are in the picture. */
   protected readonly spots = computed(() => {
@@ -438,12 +563,14 @@ export class Import {
     if (!this.aim) return null;
     const [low, high] = this.bounds();
     const [size, tall] = [this.size(), this.tall()];
+    const centre: Spot = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2];
+    const below = Math.min(this.inner()[1][1], high[1]) - centre[1];
     return {
-      middle: middleOf(this.aim, (high[1] - low[1]) * size * tall, this.space()),
+      middle: middleOf(this.aim, 2 * below * size * tall, this.space()),
       yaw: this.aim.yaw,
       size,
       tall,
-      centre: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2],
+      centre,
     };
   });
   /** The mesh, as it is before somebody moves it. */
@@ -451,7 +578,7 @@ export class Import {
     const frame = this.frame();
     if (!frame || this.kind() === 'spawns' || this.isLabels()) return [];
     if (this.isPhoto()) {
-      const [photo, raster] = [this.photos.photo(), this.drawing()?.raster];
+      const [photo, raster] = [this.photos.photo(), this.raster()];
       return photo && raster ? photoCoats(photo, frame, raster.width / photo.width) : [];
     }
     if (this.kind() === 'prop') return coatsOf(this.painted(), frame, this.depth());
@@ -460,7 +587,7 @@ export class Import {
   });
   /** The text labels, and how many cells of the picture are as long as one of theirs. */
   private readonly signs = computed(() => {
-    const [mosaic, raster] = [this.photos.mosaic(), this.drawing()?.raster];
+    const [mosaic, raster] = [this.photos.mosaic(), this.raster()];
     if (!this.isLabels() || !mosaic || !raster) return null;
     return { all: mosaic.labels, by: raster.width / mosaic.width };
   });
@@ -502,7 +629,7 @@ export class Import {
     return Math.min(100, Math.max(0, share * 100));
   });
   /** Count of the vertices that all details would take, if that is more than somebody wants. */
-  protected readonly whole = computed(() => {
+  protected readonly complete = computed(() => {
     if (this.isSearched()) return 0;
     const count = this.tracing()?.count(FINEST) ?? 0;
     return count > this.vertices() ? count : 0;
@@ -515,15 +642,15 @@ export class Import {
   /** What the picture of the result shows. */
   protected readonly preview = computed(() => {
     const [low, high] = this.bounds();
-    const edge = MARGIN * Math.max(high[0] - low[0], high[1] - low[1], 1);
-    const [left, top] = [low[0] - edge, low[1] - edge];
+    const [width, height] = [Math.max(high[0] - low[0], 1), Math.max(high[1] - low[1], 1)];
+    const edge = MARGIN * Math.max(width, height);
     const tall = this.tall();
-    const height = high[1] - low[1] + 2 * edge;
-    const view = [left, top * tall, high[0] - low[0] + 2 * edge, height * tall];
+    const view = [low[0], low[1] * tall, width, height * tall];
     const isPath = this.kind() === 'path';
     const hasLine = isPath || this.follows();
     return {
       view: view.join(' '),
+      ratio: width / (height * tall),
       stretch: `scale(1 ${tall})`,
       parts: isPath ? [] : this.layers(),
       line: hasLine && this.line().length ? `${written(this.line())}Z` : '',
@@ -596,7 +723,7 @@ export class Import {
   /** Opens the dialog above everything else, and draws the picture of last time. */
   constructor() {
     const picture = this.last?.picture;
-    const isDrawn = (picture ? this.show(drawAgain(picture)) : Promise.resolve(true)).then(() =>
+    const isDrawn = (picture ? this.load(drawAgain(picture)) : Promise.resolve(true)).then(() =>
       this.count(),
     );
     afterNextRender(() => {
@@ -620,9 +747,10 @@ export class Import {
     }
     const [vertices, tints] = [this.fineness(), Math.min(this.most(), MOST_TINTS)];
     const cells = Math.min(MOST_CELLS, Math.max(FEWEST_CELLS, vertices * CELLS_EACH));
+    const shown = this.shown();
     untracked(() =>
-      this.photos.open(`${vertices} ${tints} ${this.compact()}`, () => ({
-        raster: drawing.at(cells),
+      this.photos.open(`${vertices} ${tints} ${shown.join()} ${this.compact()}`, () => ({
+        raster: drawing.part(shown, cells),
         light,
         tints,
         vertices,
@@ -634,9 +762,10 @@ export class Import {
   private lookForLabels(drawing: Drawing): void {
     const [labels, isCutOut, grid] = [this.labels(), this.isCutOut(), this.grid()];
     const cells = labels > MANY_LABELS ? MANY_SIGNS : FEW_SIGNS;
+    const shown = this.shown();
     untracked(() =>
-      this.photos.open(`labels ${labels} ${isCutOut} ${this.compact()}`, () => {
-        const raster = drawing.at(cells);
+      this.photos.open(`labels ${labels} ${isCutOut} ${shown.join()} ${this.compact()}`, () => {
+        const raster = drawing.part(shown, cells);
         return { raster: grid ? without(raster, grid) : raster, labels };
       }),
     );
@@ -685,13 +814,65 @@ export class Import {
     return [...new Set(body?.mesh?.colours)].filter((colour) => !used.has(colour)).length;
   }
 
-  /** Returns a width that fits the wall, or fills a good part of what the player sees. */
-  private firstWidth(): number {
-    if (this.wall && this.drawing()) {
-      const [low, high] = untracked(this.bounds);
-      const share = (high[0] - low[0]) / Math.max(high[1] - low[1], 1);
-      return Math.max(1, Math.round(Math.min(this.wall[0], this.wall[1] * share)));
+  /** Returns something that lasts until there is another picture, or longer if a function says so. */
+  private keptFor<T>(first: T | null, isKept: () => boolean): WritableSignal<T | null> {
+    return linkedSignal<Drawing | string | null, T | null>({
+      source: () => this.subject(),
+      computation: (now, before) => {
+        if (!before) return first;
+        const isSame = !now || !before.source || untracked(isKept);
+        return isSame ? before.value : null;
+      },
+    });
+  }
+
+  /**
+   * Returns what is in a frame at first: all of it if there are holes, and otherwise as much as fills the frame. A shape
+   * from before there were frames is as large as it was.
+   */
+  private firstView(): View {
+    const stand = this.stand();
+    const { last, wall } = this;
+    if (last && wall && !last.view && !last.isStretched && !this.isNew()) {
+      return spanning(stand, wall[0] / last.width);
     }
+    const raster = this.whole();
+    return raster && (this.isPhoto() || isFull(raster)) ? filled(stand) : whole(stand);
+  }
+
+  /** Puts another part of the picture into the frame, which keeps its shape from now on. */
+  protected show(view: View): void {
+    if (!this.wall) this.ratio.set(this.stand().ratio);
+    this.view.set(view);
+  }
+
+  /** Changes the width or the height of the frame, or shows the old one again if the new one makes no sense. */
+  protected resize(axis: 0 | 1, field: HTMLInputElement): void {
+    const size = [this.width(), this.height()];
+    const wanted = field.valueAsNumber;
+    if (wanted >= Number(field.min)) {
+      const by = wanted / size[axis];
+      if (this.isFree()) this.reshape(size.map((it, i) => (i === axis ? wanted : it)) as Spot);
+      else this.width.set(size[0] * by);
+    }
+    field.value = String(this.written([this.width(), this.height()][axis]));
+  }
+
+  /** Gives the frame another shape. The picture stays as it is in it. */
+  private reshape([width, height]: Spot): void {
+    const [before, view] = [this.stand(), this.view()];
+    this.ratio.set(width / height);
+    this.width.set(width);
+    if (view) this.view.set(refitted(view, before, this.stand()));
+  }
+
+  /** Returns a length without more digits than somebody needs. */
+  protected written(value: number): number {
+    return Math.round(value * 10) / 10;
+  }
+
+  /** Returns a width that fills a good part of what the player sees. */
+  private firstWidth(): number {
     const far = this.aim ? length(minus(this.aim.place, this.eyes())) : 0;
     return Math.max(1, Math.round((far * SHARE) / STEP)) * STEP;
   }
@@ -741,13 +922,13 @@ export class Import {
     const file = files?.[0];
     if (!file) return;
     this.isText.set(false);
-    if (!(await this.show(drawFile(file)))) return;
+    if (!(await this.load(drawFile(file)))) return;
     this.isNew.set(true);
     this.name.set(file.name);
   }
 
   /** Shows a picture as soon as it is drawn. */
-  private async show(drawing: Promise<Drawing>): Promise<boolean> {
+  private async load(drawing: Promise<Drawing>): Promise<boolean> {
     this.problem.set('');
     try {
       this.drawn.set(await drawing);
@@ -772,16 +953,7 @@ export class Import {
 
   /** Changes a length, or shows the old one again if the new one makes no sense. */
   protected change(
-    what:
-      | 'width'
-      | 'thickness'
-      | 'speed'
-      | 'gap'
-      | 'most'
-      | 'vertices'
-      | 'fineness'
-      | 'labels'
-      | 'turns',
+    what: 'thickness' | 'speed' | 'gap' | 'most' | 'vertices' | 'fineness' | 'labels' | 'turns',
     input: HTMLInputElement,
   ): void {
     const [low, high] = [Number(input.min), Number(input.max || Infinity)];
@@ -818,6 +990,8 @@ export class Import {
       isFlat: this.isFlat(),
       thickness: this.thickness(),
       width: this.width(),
+      ratio: this.wall ? null : this.ratio(),
+      view: this.cropped(),
       isStretched: this.isStretched(),
       isFollowed: this.isFollowed(),
       bot: this.bot(),
@@ -851,11 +1025,13 @@ export class Import {
     return this.isText() ? '' : (this.drawing()?.picture ?? '');
   }
 
-  /** Returns a picture that needs little space in a file. */
-  private simple(): string {
-    if (this.isSearched()) return this.compact();
-    const grid = this.grid();
-    return grid ? pictureOf(grid) : '';
+  /** Returns the settings with a picture that needs little space in a file. It only has what is in the frame. */
+  private simple(): Partial<Source> {
+    if (this.isSearched()) return { picture: this.compact() };
+    const [grid, view] = [this.grid(), this.cropped()];
+    const picture = grid ? pictureOf(grid) : '';
+    if (!view) return { picture };
+    return { picture, view: within(view, this.stand(), this.shown()), isCutOut: false };
   }
 
   /** Closes the dialog. */

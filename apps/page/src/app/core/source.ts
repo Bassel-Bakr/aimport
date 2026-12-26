@@ -1,6 +1,7 @@
 // How shapes were imported, so that somebody can change them later (docs/builder.md).
 
 import type { Aim, Box } from './forming';
+import type { View } from './framing';
 
 /** What a shape becomes. */
 export type ShapeKind = 'prop' | 'path' | 'spawns';
@@ -48,6 +49,10 @@ export interface Source {
   thickness: number;
   /** How wide it is in centimetres. */
   width: number;
+  /** How many times as wide as high its frame is, if somebody chose that. */
+  ratio: number | null;
+  /** Which part of the picture is in the frame, if that is not simply all of it. */
+  view: View | null;
   /** Whether it has exactly the size of the wall that it replaced. */
   isStretched: boolean;
   /** Whether a bot flies along the edge of a prop. */
@@ -96,6 +101,8 @@ export const FIRST: Omit<Source, 'aim'> = {
   isFlat: false,
   thickness: 10,
   width: 100,
+  ratio: null,
+  view: null,
   isStretched: false,
   isFollowed: false,
   bot: '',
@@ -119,6 +126,15 @@ const isAim = (value: unknown): value is Aim => {
   return isNumbers(place, 3) && Number.isFinite(yaw) && typeof isTop === 'boolean';
 };
 
+/** Tells whether something is a length of more than nothing. */
+const isLength = (value: unknown): value is number => Number.isFinite(value) && Number(value) > 0;
+
+/** Tells whether something is a part of a picture. */
+const isView = (value: unknown): value is View => {
+  const { at, wide } = (value ?? {}) as Partial<View>;
+  return isNumbers(at, 2) && !!at?.every((share) => share >= 0 && share <= 1) && isLength(wide);
+};
+
 /** Tells whether something is a box. */
 const isBox = (value: unknown): value is Box => {
   const { middle, size, axes } = (value ?? {}) as Partial<Box>;
@@ -137,11 +153,9 @@ const coloursOf = (value: unknown): Record<string, string> =>
 /** Tells whether something is a colour with a hash. */
 const isColour = (value: unknown): boolean => /^#[\da-f]{6}$/iu.test(String(value));
 
-/** Writes the settings of a shape for the file of its scenario, with a simpler picture if its own one is long. */
-export function noteOf(source: Source, simple: () => string): string {
-  const { picture } = source;
-  return JSON.stringify({ ...source, picture: picture.length > LONGEST ? simple() : picture });
-}
+/** Writes the settings of a shape for the file of its scenario, with those of a simpler picture if its own one is long. */
+export const noteOf = (source: Source, simple: () => Partial<Source>): string =>
+  JSON.stringify({ ...source, ...(source.picture.length > LONGEST ? simple() : {}) });
 
 /** Reads the settings of a shape. Files can come from anybody, so what is not as it should be gets its usual value. */
 export function sourceOf(note: string): Source | null {
@@ -166,6 +180,8 @@ export function sourceOf(note: string): Source | null {
     ink: isColour(read.ink) ? String(read.ink) : FIRST.ink,
     paints: coloursOf(read.paints),
     detail: typeof read.detail === 'number' ? read.detail : null,
+    ratio: isLength(read.ratio) ? read.ratio : null,
+    view: isView(read.view) ? read.view : null,
     aim: read.aim,
     wall: isNumbers(read.wall, 2) ? (read.wall as [number, number]) : null,
     box: isBox(read.box) ? read.box : null,

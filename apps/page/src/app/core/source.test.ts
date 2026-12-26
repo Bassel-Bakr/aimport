@@ -22,6 +22,8 @@ const SOURCE: Source = {
   isFlat: true,
   thickness: 5,
   width: 640,
+  ratio: 1.5,
+  view: { at: [0.5, 0.25], wide: 0.4 },
   isStretched: false,
   isFollowed: true,
   bot: 'mimic',
@@ -37,10 +39,11 @@ const SOURCE: Source = {
 };
 
 /** Writes and reads a shape with a picture. */
-const written = (picture: string) => sourceOf(noteOf({ ...SOURCE, picture }, () => 'simple'));
+const written = (picture: string) =>
+  sourceOf(noteOf({ ...SOURCE, picture }, () => ({ picture: 'simple' })));
 
 test('settings survive the file', () => {
-  expect(sourceOf(noteOf(SOURCE, () => ''))).toEqual(SOURCE);
+  expect(sourceOf(noteOf(SOURCE, () => ({})))).toEqual(SOURCE);
   expect(titleOf(SOURCE)).toBe('a = b "c"');
 });
 
@@ -68,6 +71,8 @@ test('damaged settings get their usual values', () => {
     width: 'wide',
     colour: 'red; x',
     paints: { ffffff: 'url(x)', '000000': 'ff0000' },
+    ratio: 0,
+    view: { at: [0.5, 2], wide: 1 },
     wall: [1],
     box: {},
   };
@@ -76,6 +81,8 @@ test('damaged settings get their usual values', () => {
     kind: 'prop',
     width: 100,
     colour: '#ffffff',
+    ratio: null,
+    view: null,
     wall: null,
     box: null,
   });

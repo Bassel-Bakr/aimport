@@ -114,25 +114,71 @@ function rim({ width, height }: Raster): number[] {
 }
 
 /** Tells for each cell whether something is there. */
-function present(raster: Raster, dropsBackground: boolean): boolean[] {
-  const { width, height, pixels } = raster;
-  const is = Array.from({ length: width * height }, (_, cell) => pixels[cell * 4 + 3] >= OPAQUE);
-  if (!dropsBackground || is.includes(false)) return is;
+const present = ({ width, height, pixels }: Raster): boolean[] =>
+  Array.from({ length: width * height }, (_, cell) => pixels[cell * 4 + 3] >= OPAQUE);
+
+/** Tells whether something is in every cell of a picture. */
+export const isFull = (raster: Raster): boolean => !present(raster).includes(false);
+
+/** Returns the colour of the background, if a picture has one that is not transparent. */
+function groundOf(raster: Raster): Rgb | null {
+  if (!isFull(raster)) return null;
   const border = rim(raster);
   const key = commonest(border.map((cell) => colourAt(raster, cell).join()));
   const ground = (key ?? '').split(',').map(Number) as Rgb;
   const open = border.filter((cell) => differ(colourAt(raster, cell), ground) < BACKGROUND);
-  if (open.length < border.length * MOST) return is;
+  return open.length < border.length * MOST ? null : ground;
+}
+
+/** Makes the background transparent that begins at some cells of the border. */
+function cleared(raster: Raster, ground: Rgb, isOpen: (cell: number) => boolean): Raster {
+  const { width, height } = raster;
+  const pixels = new Uint8ClampedArray(raster.pixels);
+  const is = present(raster);
+  const isGround = (cell: number): boolean => differ(colourAt(raster, cell), ground) < BACKGROUND;
+  const open = rim(raster).filter((cell) => is[cell] && isGround(cell) && isOpen(cell));
   for (const cell of open) is[cell] = false;
   for (let cell = open.pop(); cell !== undefined; cell = open.pop()) {
     for (const side of SIDES) {
       const next = beside(cell, side, width, is.length);
-      if (!is[next] || differ(colourAt(raster, next), ground) >= BACKGROUND) continue;
+      if (!is[next] || !isGround(next)) continue;
       is[next] = false;
       open.push(next);
     }
   }
-  return is;
+  is.forEach((there, cell) => {
+    if (!there) pixels[cell * 4 + 3] = 0;
+  });
+  return { width, height, pixels };
+}
+
+/** Returns a picture whose background is transparent. */
+export function cutOut(raster: Raster): Raster {
+  const ground = groundOf(raster);
+  return ground ? cleared(raster, ground, () => true) : raster;
+}
+
+/** A picture of which only a part is used. */
+export interface Cutting {
+  /** The whole picture. */
+  whole: Raster;
+  /** The same without its background. */
+  bare: Raster;
+  /** The corners of the part, in cells of the whole picture. */
+  corners: [Spot, Spot];
+}
+
+/** Makes the background of a part transparent. Its own border does not say what that is, but the whole picture does. */
+export function cutOutPart(part: Raster, { whole, bare, corners: [low, high] }: Cutting): Raster {
+  const ground = groundOf(whole);
+  if (!ground) return part;
+  const { width, pixels } = bare;
+  const by = [(high[0] - low[0]) / part.width, (high[1] - low[1]) / part.height];
+  return cleared(part, ground, (cell) => {
+    const x = Math.floor(low[0] + ((cell % part.width) + 0.5) * by[0]);
+    const y = Math.floor(low[1] + (Math.floor(cell / part.width) + 0.5) * by[1]);
+    return pixels[(y * width + x) * 4 + 3] < OPAQUE;
+  });
 }
 
 /** Returns the square of how different the colours of two cells are. */
@@ -418,12 +464,18 @@ const written = (colour: Rgb): string =>
 /** Sorts the cells of a picture into at most so many colours. */
 export function sortColours(raster: Raster, most: number, dropsBackground: boolean): Grid {
   const { width, height } = raster;
-  const is = present(raster, dropsBackground);
+  const is = present(dropsBackground ? cutOut(raster) : raster);
   const colours = is.includes(true) && most > 0 ? palette(raster, is, most) : [];
   const cells = Uint8Array.from(is, (there, cell) =>
     there && colours.length ? nearest(colourAt(raster, cell), colours) + 1 : 0,
   );
   return calmed({ width, height, cells, colours: colours.map(written) });
+}
+
+/** Returns where something is in a picture. */
+export function silhouette(raster: Raster): Grid {
+  const { width, height } = raster;
+  return calmed({ width, height, cells: Uint8Array.from(present(raster), Number), colours: [''] });
 }
 
 /** Returns a grid that only knows where something is. */
