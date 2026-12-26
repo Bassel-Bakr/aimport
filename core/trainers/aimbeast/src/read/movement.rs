@@ -5,7 +5,7 @@ use crate::common::events;
 use crate::common::profiles::PROFILES;
 use crate::crouch::read::read_turns;
 use crate::dash::read::mean_pause;
-use crate::distance::read::{cross, stops_in_its_distance};
+use crate::distance::read::{cross, passage, recorded_passage, stops_in_its_distance};
 use crate::file::files::{Files, Profile};
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::{MOVEMENT, RECORDING};
@@ -250,10 +250,15 @@ fn pattern(
         found.value.forward = None;
     } else {
         found.value.distance = distance::read::distance(bot);
-        let stops = is_recorded || stops_in_its_distance(&profile);
+        let stops = !is_recorded && stops_in_its_distance(&profile);
         if let Some(distance) = found.value.distance.filter(|_| !stops) {
+            let passage = if is_recorded {
+                recorded_passage(&found.value)
+            } else {
+                passage(&profile)
+            };
             let speed = movement.speed * found.value.mean_speed();
-            cross(&mut found.value, &profile, distance, speed, factors);
+            cross(&mut found.value, passage, distance, speed, factors);
         }
     }
     found.value.name = name.to_owned();

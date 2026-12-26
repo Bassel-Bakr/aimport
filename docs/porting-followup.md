@@ -4155,8 +4155,11 @@ pieces of a flying bot are long and use many places each, so it has fewer: 63 or
 
 **Bots that keep a distance.** A recording ignores the distance of its profile, so such a bot could leave it and not come back until
 the next piece. These bots keep the random movement of C-069 for now: CLOSE LONG STRAFES - S 15S and GROUND PLAZA.
-In Aimbeast, such a bot does not move from one end of its distance to the other (C-038). It goes on with its recording, and only at
-an end, the next step gets the direction back into the distance (`AdjustMovementTDS`, `porting-open-questions.md`) [read in the code].
+In Aimbeast, such a bot follows its recording only until it was outside of its distance once. From then on, it moves from one end to
+the other like a bot without a recording (C-038), but without pauses, and its recording only leads it to the sides [run in the
+interpreter]. `EnvironmentCheck` notes at which end the bot was last, never clears that inside of the distance, and
+`AdjustMovementTDS` turns the way ahead or back to the other end after each look. `taped_distances.tsv` has 40 recordings with and
+without a distance, and a test compares them. Until 0.1.0-beta.9, the simulation only pushed such a bot back at the ends.
 
 **When recordings are closer [simulated, 2026-12-24].** 35 scenarios of the Steam Workshop with recorded movement were played for 4
 runs of a minute: how many degrees their bots move to the sides in a second, and how far around their middle, as the player sees

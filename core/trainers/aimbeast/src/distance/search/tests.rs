@@ -2,11 +2,12 @@
 
 use super::*;
 use crate::distance::write::pauses;
-use contracts::scenario::profiles::{Held, Jumps, Movement, Pattern};
+use contracts::scenario::profiles::{Half, Held, Jumps, Movement, Pattern};
 use physics::distances::{Rule, Way};
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 use physics::pushing::Pushers;
+use physics::walking::Own;
 use physics::walls::Room;
 use simulation::samples::{map, runner};
 use support::recorded::{Finding, Table};
@@ -22,6 +23,15 @@ fn always(value: f64) -> Range {
     Range::new(value, value)
 }
 
+/// Returns the half of a movement ahead and back for the name of a direction.
+fn half(name: &str) -> Option<Half> {
+    match name {
+        "Forward" => Some(Half::There),
+        "Back" => Some(Half::Back),
+        _ => None,
+    }
+}
+
 /// Returns the numbers and what belongs to them in a cell such as `0:750 6:760`.
 fn pairs(cell: &str) -> Vec<(f64, &str)> {
     let pairs = cell.split(' ').filter_map(|pair| pair.split_once(':'));
@@ -34,6 +44,52 @@ fn distance_at(now: f64, path: &[(f64, f64)]) -> f64 {
     let part = path.windows(2).find(|pair| now <= pair[1].0);
     let [(start, from), (end, to)] = part.map_or([path[0]; 2], |pair| [pair[0], pair[1]]);
     from + (to - from) * ((now - start) / (end - start).max(STEP))
+}
+
+/// A bot that repeats a recording follows it until it was outside of its distance once, and moves from one end to the other
+/// from then on.
+#[test]
+fn recorded_bots_cross_their_distance_like_in_the_game() {
+    Table::read("aimbeast/taped_distances").check(&[], 0, |row| {
+        let path = pairs(row.text("distances"));
+        let path = path.iter().map(|(time, text)| (*time, text.parse()));
+        let path: Vec<_> = path
+            .map(|(time, distance)| (time, distance.expect("it is a distance")))
+            .collect();
+        let ends = ["DistanceFromPlayerMin", "DistanceFromPlayerMax"].map(|key| row.number(key));
+        let sweep = Sweep {
+            ends: Range::new(ends[0], ends[1]),
+            chance: 0.0,
+            pause: always(0.0),
+        };
+        let mut tape = pairs(row.text("directions of the recording"))
+            .into_iter()
+            .peekable();
+        let mut own = Own::new(None, None, &mut Dice(1));
+        let mut bot = Crossing::new(sweep, Swing::default(), Dice(1));
+        let mut found: Vec<(f64, Option<Half>)> = Vec::new();
+        for step in 0..300 {
+            let now = f64::from(step) * 2.0 * STEP;
+            if let Some((_, name)) = tape.next_if(|(time, _)| *time <= now + STEP) {
+                own.hold(half(name), now);
+            }
+            bot.lead(0, now, distance_at(now, &path), &mut own);
+            let way = own.half(now);
+            if found.last().is_none_or(|(_, last)| *last != way) {
+                found.push((now, way));
+            }
+        }
+        let wanted = pairs(row.text("changes of its way"));
+        let mut both = found.iter().zip(&wanted);
+        let is_close = |(one, other): (&(f64, Option<Half>), &(f64, &str))| {
+            one.1 == half(other.1) && (one.0 - other.0).abs() < LATE
+        };
+        if found.len() == wanted.len() && both.all(is_close) {
+            Finding::Same
+        } else {
+            Finding::Different(format!("{found:?}"))
+        }
+    });
 }
 
 /// A bot takes the same ways at the same times, also while its distance changes.

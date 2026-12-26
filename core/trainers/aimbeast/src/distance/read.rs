@@ -12,7 +12,7 @@ pub(crate) fn distance(bot: &Profile) -> Option<Range> {
 }
 
 /// Returns how a bot moves from one end of its distance to the other with a movement profile.
-fn passage(profile: &Profile) -> Passage {
+pub(crate) fn passage(profile: &Profile) -> Passage {
     let time = |direction: &str| {
         let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
         profile.range(&min, &max)
@@ -26,6 +26,15 @@ fn passage(profile: &Profile) -> Passage {
         },
         chance: profile.number(chance),
         pause: profile.range(min, max),
+    }
+}
+
+/// Returns how a bot moves that repeats a recording. It makes no pauses at the ends of its distance.
+pub(crate) fn recorded_passage(pattern: &Pattern) -> Passage {
+    Passage {
+        own: pattern.forward.unwrap_or_default(),
+        chance: 0.0,
+        pause: Range::default(),
     }
 }
 
@@ -45,12 +54,12 @@ pub(crate) fn stops_in_its_distance(profile: &Profile) -> bool {
 /// (docs/porting-open-questions.md, question 6).
 pub(crate) fn cross(
     found: &mut Pattern,
-    profile: &Profile,
+    passage: Passage,
     distance: Range,
     speed: f64,
     factors: Option<[f64; 2]>,
 ) {
-    found.crossing = Some(passage(profile));
+    found.crossing = Some(passage);
     let way = distance.max - distance.min;
     if way == 0.0 || speed == 0.0 {
         return;

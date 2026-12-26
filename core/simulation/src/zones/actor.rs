@@ -385,8 +385,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.movement.jetpack = None;
             self.movement.air_jumps = None;
         }
-        let sweep = self.manner.sweep.filter(|_| self.run.tape.is_none());
-        self.crossing = sweep.map(|sweep| self.crossing(sweep, now));
+        self.crossing = self.manner.sweep.map(|sweep| self.crossing(sweep, now));
         self.stoop = Stoop {
             until: now,
             ..Stoop::default()
@@ -410,6 +409,10 @@ impl<'a, R: Rule> Actor<'a, R> {
             return;
         };
         let own = &mut self.run.ahead;
+        if self.run.tape.is_some() {
+            crossing.lead(self.frame, now, away, own);
+            return;
+        }
         if own.rests <= now && own.until < f64::INFINITY {
             crossing.go(now, side_of(own));
         }

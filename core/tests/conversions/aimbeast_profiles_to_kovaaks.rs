@@ -1350,8 +1350,8 @@ fn recorded_movement_needs_speed() {
 }
 
 /// A recorded movement of a bot that keeps a distance gets the times between its changes, of which one that
-/// never ends does not count. It only moves ahead or back at the ends of its distance. The option for recordings
-/// changes nothing.
+/// never ends does not count. It moves from one end of its distance to the other, although its recording never leads ahead or
+/// back. The option for recordings changes nothing.
 #[test]
 fn recorded_movement_with_a_distance_becomes_random() {
     let changes = [
@@ -1363,7 +1363,8 @@ fn recorded_movement_with_a_distance_becomes_random() {
     let new = convert_tape(&changes, true);
     let expected = [
         ("PlaybackProfile", ""),
-        ("ToggleForwardBack", "false"),
+        ("ToggleForwardBack", "true"),
+        ("MinFBTimeChange", "0.848528"),
         ("MinTargetDistance", "400.0"),
         ("MinLRTimeChange", "1.0"),
         ("MaxLRTimeChange", "1.0"),

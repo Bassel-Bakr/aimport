@@ -4,7 +4,8 @@
 
 use super::{Rule, Way, draw, first_way, time_of};
 use crate::heights::dice::Dice;
-use contracts::scenario::profiles::{Pattern, Range, Swing};
+use crate::walking::Own;
+use contracts::scenario::profiles::{Half, Pattern, Range, Swing};
 
 /// Number of frames from one look at the distance to the next.
 const CHECK: usize = 3;
@@ -76,6 +77,27 @@ impl Crossing {
         self.until = now + draw(time_of(&self.swing, way), &mut self.dice);
     }
 
+    /// Looks at the distance in some frames, and remembers where the bot has to move if it is outside of it. Returns that then.
+    fn look(&mut self, frame: usize, away: f64) -> Option<Way> {
+        let Range { min, max } = self.sweep.ends;
+        let is_outside = frame.is_multiple_of(CHECK) && (away < min || away > max);
+        let way = is_outside.then_some(if away > max { Way::Ahead } else { Way::Back });
+        self.returns = way.or(self.returns);
+        way
+    }
+
+    /// Leads a bot that repeats a recording. Once it was outside of its distance, it moves from one end to the other without a
+    /// pause, wherever its recording leads.
+    pub fn lead(&mut self, frame: usize, now: f64, away: f64, own: &mut Own) {
+        self.look(frame, away);
+        let half = match self.returns {
+            None | Some(Way::Level) => return,
+            Some(Way::Ahead) => Half::There,
+            Some(Way::Back) => Half::Back,
+        };
+        own.hold(Some(half), now);
+    }
+
     /// Takes a way, maybe after a pause if it is another one. During a pause, it does nothing.
     fn turn(&mut self, now: f64, way: Way) {
         if self.way == Way::Level {
@@ -100,13 +122,8 @@ impl Rule for Crossing {
                 self.turn(now, self.returns.unwrap_or(self.way.opposite()));
             }
         }
-        let Range { min, max } = self.sweep.ends;
-        if frame.is_multiple_of(CHECK) && (away < min || away > max) {
-            let way = if away > max { Way::Ahead } else { Way::Back };
-            self.returns = Some(way);
-            if way != self.way {
-                self.turn(now, way);
-            }
+        if let Some(way) = self.look(frame, away).filter(|way| *way != self.way) {
+            self.turn(now, way);
         }
         self.way
     }
