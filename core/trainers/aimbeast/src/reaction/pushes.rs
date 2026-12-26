@@ -36,6 +36,10 @@ const NO_PUSHES: &str =
 /// Reason for a bot that pushes others to the side.
 const NO_SIDE_PUSHES: &str = "it pushes other bots to the side, which no Aimbeast bot does";
 
+/// Reason for a bot that pushes flying ones up or down, which nothing replaces (docs/porting-followup.md, C-099).
+const NO_FLIGHT_PUSHES: &str =
+    "it pushes flying bots up or down, which no Aimbeast bot does, so they are at other heights";
+
 /// The bots of a scenario that push each other, and their map.
 pub(crate) struct Pushes<'a> {
     /// The scenario.
@@ -108,17 +112,33 @@ impl<'a> Pushes<'a> {
     ) -> impl Iterator<Item = &'static str> + use<> {
         let others = || kept.iter().filter(|kind| kind.name != pusher.name);
         let falls = others().any(|other| self.loses_height(pusher, other));
-        let has_rooms = self.map.is_some() && self.effort != Effort::Quick;
-        let is_lost = |push: &Push| {
-            let has_direction = push.aside.mean() != 0.0;
-            push.aside != Range::default() && !(has_rooms && has_direction)
-        };
+        let is_vertical = pushes(pusher).iter().any(|push| push.up != 0.0);
+        let flies = |kind: &&BotKind| movement(kind).is_some_and(|it| it.flight.is_some());
+        let is_lost = |push: &Push| push.aside != Range::default() && !self.is_imitated(push);
         let is_sideways = pushes(pusher).iter().any(is_lost);
-        let moves = |kind: &&BotKind| movement(kind).is_some_and(|it| it.speed > 0.0);
-        let is_moved = is_sideways && others().any(moves);
-        [(falls, NO_PUSHES), (is_moved, NO_SIDE_PUSHES)]
-            .into_iter()
-            .filter_map(|(is_lost, reason)| is_lost.then_some(reason))
+        let is_moved = is_sideways && others().any(|other| moves(other));
+        let found = [
+            (falls, NO_PUSHES),
+            (is_vertical && others().any(flies), NO_FLIGHT_PUSHES),
+            (is_moved, NO_SIDE_PUSHES),
+        ];
+        let found = found.into_iter();
+        found.filter_map(|(is_lost, reason)| is_lost.then_some(reason))
+    }
+
+    /// Returns those of the kept bots whose look for walls is chosen so that they move about like with the
+    /// pushes to the side that a bot gives them.
+    pub fn pushed_aside<'b>(&self, pusher: &BotKind, kept: &[&'b BotKind]) -> Vec<&'b BotKind> {
+        let is_imitated = pushes(pusher).iter().any(|push| self.is_imitated(push));
+        let others = kept.iter().copied();
+        let pushed = others.filter(|other| other.name != pusher.name && moves(other));
+        pushed.filter(|_| is_imitated).collect()
+    }
+
+    /// Tells whether a look for walls is chosen for a push to the side.
+    fn is_imitated(&self, push: &Push) -> bool {
+        let has_rooms = self.map.is_some() && self.effort != Effort::Quick;
+        has_rooms && push.aside.mean() != 0.0
     }
 
     /// Tells whether nothing replaces the pushes up or down that a bot gives one that
@@ -276,6 +296,11 @@ fn leaves_floor(bot: &Bot, lift: Lift) -> bool {
 fn pushes(kind: &BotKind) -> &[Push] {
     let bot = kind.profile.as_ref();
     bot.map_or(&[], |bot| &bot.value.pushes)
+}
+
+/// Tells whether a bot has a speed to a side, ahead or back.
+fn moves(kind: &BotKind) -> bool {
+    movement(kind).is_some_and(|movement| movement.speed > 0.0)
 }
 
 /// Returns how a bot moves, if that is known.

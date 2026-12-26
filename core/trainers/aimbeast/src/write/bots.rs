@@ -55,6 +55,12 @@ const NEVER: f64 = 100.0;
 const HELPER: &str =
     "it is no target but would take the place of one in Aimbeast, so this helper is left out";
 
+/// Reason for a helper whose pushes to the side a look for walls replaces (docs/porting-followup.md, C-099).
+const LOOKS: &str = "instead of its pushes to the side, the bots that it pushed look for walls and turn away from them";
+
+/// Reason for a helper whose pushes to the side are better replaced by nothing.
+const NO_LOOKS: &str = "the bots that it pushed to the side do not look for walls instead, because they move about more like before without that";
+
 /// The bots of a new scenario.
 pub(crate) struct NewBots<'a> {
     /// The kinds that are kept. The lists below are in the same order.
@@ -82,7 +88,7 @@ pub(crate) struct NewBots<'a> {
 /// Returns the searches that the bots need that are no helpers.
 pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
     let pushes = Pushes::new(scenario, effort, time_in_air);
-    let kinds = without_helpers(&scenario.bots.value.kinds, &pushes, &mut Report::default());
+    let [_, kinds] = without_helpers(&scenario.bots.value.kinds);
     let searches = kinds.iter().flat_map(|kind| {
         let bot = kind.profile.as_ref();
         let kept = bot.and_then(|bot| distance(scenario, &pushes, &kind.name, &bot.value, effort));
@@ -106,7 +112,12 @@ pub(crate) fn write<'a>(
 ) -> Result<NewBots<'a>, Box<dyn Error>> {
     let bots = &scenario.bots.value;
     let pushes = Pushes::new(scenario, effort, time_in_air);
-    let kinds = without_helpers(&bots.kinds, &pushes, report);
+    let [helpers, kinds] = without_helpers(&bots.kinds);
+    for helper in helpers {
+        let looking = looking(scenario, &pushes, helper, &kinds, effort);
+        let losses = pushes.losses(helper, &kinds);
+        report_helper(helper, looking.as_deref(), losses, report);
+    }
     let mut profiles = kinds.iter().filter_map(|kind| kind.profile.as_ref());
     let is_known = profiles.clone().next().is_some();
     let only_headshots = is_known && profiles.all(|bot| bot.value.character.hitbox.only_headshots);
@@ -212,44 +223,74 @@ fn total_weight(kinds: &[&BotKind]) -> f64 {
     kinds.iter().map(|kind| kind.weight).sum()
 }
 
-/// Leaves out the helpers, unless there are no others.
-fn without_helpers<'a>(
-    kinds: &'a [BotKind],
-    pushes: &Pushes,
-    report: &mut Report,
-) -> Vec<&'a BotKind> {
+/// Returns the helpers that are left out, and the bots that are kept. If there are only helpers, all of them
+/// are kept.
+fn without_helpers(kinds: &[BotKind]) -> [Vec<&BotKind>; 2] {
     let is_helper = |kind: &&BotKind| {
         let bot = kind.profile.as_ref();
         bot.is_some_and(|bot| bot.value.is_helper)
     };
     let (helpers, others): (Vec<_>, Vec<_>) = kinds.iter().partition(is_helper);
     if others.is_empty() {
-        return helpers;
+        [others, helpers]
+    } else {
+        [helpers, others]
     }
-    for helper in helpers {
-        let Some(bot) = &helper.profile else {
-            continue;
-        };
-        let mut reasons = vec![HELPER];
-        reasons.extend(pushes.losses(helper, &others));
-        report.add_value(bot, None, &reasons);
-        for pattern in &bot.value.patterns {
-            report.add_value(pattern, None, &[HELPER]);
-        }
-        if let Some(boost) = &bot.value.boost {
-            report.add_value(boost, None, &[HELPER]);
-        }
-        if let Some(dash) = &bot.value.dash {
-            report.add_value(dash, None, &[HELPER]);
-        }
-        if let Some(freeze) = &bot.value.freeze {
-            report.add_value(freeze, None, &[HELPER]);
-        }
-        if let Some(gun) = &bot.value.gun {
-            report.add_value(gun, None, &[HELPER]);
-        }
+}
+
+/// Returns the names of the bots that look for walls instead of the pushes to the side that a helper gives
+/// them. There is nothing if it gives none, or if these are only lost.
+fn looking<'a>(
+    scenario: &Scenario,
+    pushes: &Pushes,
+    helper: &BotKind,
+    kept: &[&'a BotKind],
+    effort: Effort,
+) -> Option<Vec<&'a str>> {
+    let pushed = pushes.pushed_aside(helper, kept);
+    let looks = |kind: &&BotKind| {
+        let bot = kind.profile.as_ref();
+        bot.is_some_and(|bot| {
+            let turns = turns(scenario, pushes, &kind.name, &bot.value, effort);
+            turns.settle().looks()
+        })
+    };
+    let names = pushed.iter().copied().filter(looks);
+    let names = names.map(|kind| kind.name.as_str()).collect();
+    (!pushed.is_empty()).then_some(names)
+}
+
+/// Reports a helper that is left out, with the bots that look for walls instead of its pushes to the side, if
+/// it has such pushes, and with what is lost.
+fn report_helper(
+    helper: &BotKind,
+    looking: Option<&[&str]>,
+    losses: impl Iterator<Item = &'static str>,
+    report: &mut Report,
+) {
+    let Some(bot) = &helper.profile else {
+        return;
+    };
+    let replaced = looking.map(|names| if names.is_empty() { NO_LOOKS } else { LOOKS });
+    let reasons: Vec<_> = [HELPER].into_iter().chain(replaced).chain(losses).collect();
+    let names = looking.filter(|names| !names.is_empty());
+    let target = names.map(|names| format!("Wall Detection Range of {}", names.join(", ")));
+    report.add_value(bot, target, &reasons);
+    for pattern in &bot.value.patterns {
+        report.add_value(pattern, None, &[HELPER]);
     }
-    others
+    if let Some(boost) = &bot.value.boost {
+        report.add_value(boost, None, &[HELPER]);
+    }
+    if let Some(dash) = &bot.value.dash {
+        report.add_value(dash, None, &[HELPER]);
+    }
+    if let Some(freeze) = &bot.value.freeze {
+        report.add_value(freeze, None, &[HELPER]);
+    }
+    if let Some(gun) = &bot.value.gun {
+        report.add_value(gun, None, &[HELPER]);
+    }
 }
 
 /// Returns the time before each spawn, which all bots share. The most common

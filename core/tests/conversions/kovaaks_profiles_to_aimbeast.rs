@@ -2341,8 +2341,8 @@ fn pusher(name: &str, is_helper: bool, ability: &str) -> String {
 
 /// No bot pushes the others anymore, whether it is a helper that is left out or a
 /// bot that is kept. So the others fall if gravity pulls them down and nothing else
-/// than a push up or down keeps them in the air. A push to the side is lost for all
-/// that move.
+/// than a push up or down keeps them in the air. Those that fly are at other heights, and a push to the side is
+/// lost for all that move.
 #[test]
 fn lost_pushes_are_reported() {
     let [down, aside] = ["FlatKnockbackVertical=-40", "FlatKnockbackHorizontal=760"];
@@ -2350,18 +2350,19 @@ fn lost_pushes_are_reported() {
     let both = format!("{down}\n{aside}");
     let knock = "B Knock.abilmelee";
     let cases = [
-        (knock, down, "", true, false),
-        (knock, aside, "", false, true),
-        (knock, random, "", false, true),
-        (knock, &both, "", true, true),
-        (knock, "FlatKnockbackVertical=0", "", false, false),
-        ("B Knock.abilmov", &both, "", false, false),
-        ("Other.abilmelee", &both, "", false, false),
-        (knock, &both, "Gravity=0", false, true),
-        (knock, &both, "IsFlyer=true", false, true),
-        (knock, &both, "MaxSpeed=0", true, false),
+        (knock, down, "", [true, false, false]),
+        (knock, aside, "", [false, false, true]),
+        (knock, random, "", [false, false, true]),
+        (knock, &both, "", [true, false, true]),
+        (knock, "FlatKnockbackVertical=0", "", [false; 3]),
+        ("B Knock.abilmov", &both, "", [false; 3]),
+        ("Other.abilmelee", &both, "", [false; 3]),
+        (knock, &both, "Gravity=0", [false, false, true]),
+        (knock, &both, "IsFlyer=true", [false, true, true]),
+        (knock, aside, "IsFlyer=true", [false, false, true]),
+        (knock, &both, "MaxSpeed=0", [true, false, false]),
     ];
-    for (is_helper, (file, push, body, falls, is_moved)) in [true, false]
+    for (is_helper, (file, push, body, is_lost)) in [true, false]
         .into_iter()
         .flat_map(|is_helper| cases.map(|case| (is_helper, case)))
     {
@@ -2369,10 +2370,14 @@ fn lost_pushes_are_reported() {
         let pusher = pusher("B", is_helper, push).replace(knock, file);
         let files = convert("AddedBots=A.bot;B.bot", &format!("{target}{pusher}"));
         let reasons = reasons(&files, "[Bot Profile] B");
-        let found = ["some of them do not stay at their height", "to the side"];
+        let found = [
+            "some of them do not stay at their height",
+            "they are at other heights",
+            "to the side",
+        ];
         let found = found.map(|reason| reasons.contains(reason));
         let case = format!("{is_helper}, {file}, {push}, {body}: {reasons}");
-        assert_eq!(found, [falls, is_moved], "{case}");
+        assert_eq!(found, is_lost, "{case}");
     }
 }
 
@@ -6426,6 +6431,48 @@ fn pushes_to_the_side_are_imitated() {
             is_faster,
             "{case}: {speed}"
         );
+    }
+}
+
+/// A helper that pushes a target away from a wall becomes a look for walls in the report, if the target has one
+/// instead of the pushes. It is only left out if the target moves more like before without one, if there is no
+/// search, or if the helper pushes nobody.
+#[test]
+fn helpers_become_a_look_for_walls() {
+    let usual = Effort::Usual;
+    for (push, effort, teams, is_replaced) in [
+        (60, usual, "2;3;4", Some(true)),
+        (12, usual, "2;3;4", Some(false)),
+        (60, Effort::Quick, "2;3;4", None),
+        (60, usual, "2;2;2", None),
+    ] {
+        let text = pushed_aside(&format!("FlatKnockbackHorizontal={push}"), teams);
+        let times = "MinLRTimeChange=0.5\nMaxLRTimeChange=1";
+        let text = text.replace("MinLRTimeChange=2\nMaxLRTimeChange=3", times);
+        let files = convert_text_with(&text, effort);
+        let outcome = if is_replaced == Some(true) {
+            Outcome::Approximated
+        } else {
+            Outcome::NotConverted
+        };
+        files.assert_section("[Bot Profile] P3", outcome, "this helper is left out");
+        let reasons = reasons(&files, "[Bot Profile] P3");
+        let case = format!("{push} {effort:?} {teams}: {reasons}");
+        let found = ["instead of its pushes to the side", "do not look for walls"];
+        let found = found.map(|reason| reasons.contains(reason));
+        let expected = [true, false].map(|looks| is_replaced == Some(looks));
+        assert_eq!(found, expected, "{case}");
+        let name = "Wall Detection Range of A";
+        assert_eq!(
+            files.report.to_string().contains(name),
+            expected[0],
+            "{case}"
+        );
+        let bot = files.part("Box - A.bot");
+        let mut records = bot.records.iter();
+        let record = records.find(|record| record.name.to_string() == "DisableWallDetection?");
+        let is_blind = record.is_some_and(|record| record.value == flag(true));
+        assert!(is_replaced.is_none_or(|looks| looks != is_blind), "{case}");
     }
 }
 

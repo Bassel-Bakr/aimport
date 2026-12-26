@@ -4353,3 +4353,73 @@ it, with 1, 15 and four times 25 points.
 
 **Conversion.** The points are copied. Those that are not whole are multiplied together with all other points, like those for
 misses. In a race, where only the time left counts, Aimbeast cannot take them, and the report says so.
+
+## C-099: Helpers that become a look for walls
+
+Testers saw that "Repel X Bot" and "Repel Y Bot" with the movement profile "Seeking" are "left out" in the report, and proposed
+that the target should look for walls instead. It did so since C-045, but only the lines of the target said it. The helper stood under
+"Not converted", so it seemed lost.
+
+**What the helpers do [read in the files, 97 installed scenarios].** All of them push with a melee ability that has a flat push and
+no damage. None does it by shots, blasts or its body. "Seeking" lets the helper fly towards the target until an invisible wall stops it.
+
+| Helpers | Scenarios | What stands in for them |
+|---|---|---|
+| push to the side and follow the target along their wall: 12 to 40 cm/s at each hit, with a ball of 111 to 600 cm | 34 | look for walls (C-045) |
+| push to the side from a fixed place behind a slit: 500 or 760 cm/s, with a ball of 4000 cm | 15 | look for walls (C-045) |
+| only push up or down a target that falls and has a jetpack or jumps in the air | 34 | jetpack (C-010, C-032) |
+| only push up or down a target that flies | 8 | nothing, see below |
+| push up or down where no floor is in reach, or a target without a lift (ControlTrack, TornadoTrack, WALLHACK - VertTrack) | 3 | nothing |
+| are in the team of the target, so they push nobody | 3 | nothing is needed |
+
+8 more scenarios leave out helpers that do not push (C-020).
+
+**How close the look for walls is [simulated].** Both versions were played for 8 runs of 60 s. The table has the mean difference between the
+places of the target in both, in percent of its room. Chance is that between two sets of runs of the original.
+
+| 39 scenarios whose targets look for walls | Around the player | Away from the player | Height | Degrees per second |
+|---|---|---|---|---|
+| chance | 3.0 | 1.5 | 1.4 | 2 |
+| original without its helpers | 11.9 | 8.7 | 14.7 | 22 |
+| conversion without a search, so without a look for walls | 13.1 | 12.7 | 8.2 | 23 |
+| conversion | 4.0 | 5.4 | 4.9 | 8 |
+
+In the other 10 of the 49 scenarios, the search found that the target moves more like before without a look for walls: AmareRawControl,
+cloverRawControl, two versions of VT Pasu Intermediate, Pasu Viscose Entry Small and FlowerRawControl Easier. The ranges still come from the
+search of C-045 and not from the reach of the helpers: balls of the same size became ranges from 60 to 1000 cm. That is likely because
+KovaaKs pushes the target back slowly, and Aimbeast turns it around at once [inferred].
+
+**The report.** A helper whose pushes to the side a look for walls replaces is now "Approximated", with "Wall Detection Range of" and the
+names of the targets, and the reason says so. If the search chose no look for walls, the helper stays under "Not converted" and the
+reason says why. No converted file changed.
+
+**Targets that fly lose pushes up and down.** This was not in the report, and now it is, in 14 scenarios: the 8 of the table, SnowClick
+Revosect Int, MacroTrack and four versions of Flower. The look for floors and ceilings of C-076 is only as long as the target needs to
+slow down.
+
+**Plan for these, not built.** A longer look up and down could stand in for the pushes. It was tried with fixed ranges [simulated]. The
+numbers are the difference of the heights in percent, as above:
+
+| Scenario | Chance | Original without helpers | Now | Best range |
+|---|---|---|---|---|
+| Avasphere Euphoric Basic | 4.8 | 15.0 | 20.5 | 2.4 with 600 cm |
+| TwisterTrack | 1.1 | 5.0 | 25.9 | 5.3 with 500 cm |
+| MacroTrack | 0.7 | 17.4 | 15.8 | 6.1 with 500 cm |
+| SwerveTrack | 2.5 | 4.7 | 12.9 | 3.3 with 300 cm |
+| CozyTrack | 1.5 | 3.5 | 6.2 | 4.8 with 400 cm |
+| SnowClick Revosect Int | 0.3 | 8.8 | 11.5 | 11.5, no range helps |
+| WALLHACK - Silksphere | 2.3 | 0.0 | 7.9 | 7.8, the pushes do nothing |
+| Pasutrack RCT Evo, 3 versions | 20 | 23 | 19 to 25 | the same, chance is as large |
+
+- No rule that uses only the helpers finds these ranges. The reach and the strength of the pushes give 362 cm for TwisterTrack, which is what
+  it has now.
+- A range that is 100 cm too long is much worse than none. If the looks up and down meet, the target never leaves them, and flies through
+  the floor or the ceiling. That happens in SwerveTrack from 400 cm on, in CozyTrack and MacroTrack from 600 cm on, and in TwisterTrack at
+  400 and 600 cm. Under a dome, the room is lower at its edge than where the target appears.
+- So it needs a search that plays the target in its room with some ranges, and compares the heights as `Judge` does for the sides. Only 5
+  scenarios would gain from it.
+
+TwisterTrack already leaves its dome through the ceiling in some runs of the simulation, because C-076 only knows the height of the
+place where the target appears.
+
+**Open.** A helper whose pushes a jetpack replaces still stands under "Not converted". Nothing of it was tried in the game.
