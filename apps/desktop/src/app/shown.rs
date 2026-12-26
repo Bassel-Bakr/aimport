@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::server::{Answer, OWN_HEADER, Request};
-use super::{App, page};
+use super::{App, open, page};
 
 /// The title of the window, with the version.
 const TITLE: &str = concat!("AimPort ", env!("CARGO_PKG_VERSION"));
@@ -12,7 +12,8 @@ const TITLE: &str = concat!("AimPort ", env!("CARGO_PKG_VERSION"));
 /// Shows the app until somebody closes its window. If it cannot start, the page says why.
 pub fn show(steam: Option<&Path>) -> Result<(), String> {
     let app = App::open_steam(steam).map(Arc::new);
-    window::show(TITLE, move |request| respond(answer(&app, &read(request))))
+    let answer = move |request: &window::Request| respond(answer(&app, &read(request)));
+    window::show(TITLE, answer, open)
 }
 
 /// Answers a request. Without the app, there is only the page and the reason.

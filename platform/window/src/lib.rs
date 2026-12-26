@@ -40,10 +40,12 @@ const FILLS: [(&str, bool); 2] = [("/window/full", true), ("/window/usual", fals
 const WATCH: &str = "addEventListener('fullscreenchange', () => \
                      fetch(document.fullscreenElement ? '/window/full' : '/window/usual'));";
 
-/// Shows a page in a window until somebody closes it. Each request gets its answer in a thread of its own.
+/// Shows a page in a window until somebody closes it. Each request gets its answer in a thread of its own, and `open` gets
+/// the links to other pages.
 pub fn show(
     title: &str,
     answer: impl Fn(&Request) -> Response + Send + Sync + 'static,
+    open: impl Fn(&str) + Send + 'static,
 ) -> Result<(), String> {
     let answer = Arc::new(answer);
     let title = title.to_owned();
@@ -67,7 +69,12 @@ pub fn show(
                 .disable_drag_drop_handler()
                 .initialization_script(WATCH)
                 .on_navigation(is_page)
-                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .on_new_window(move |address, _| {
+                    if is_link(&address) {
+                        open(address.as_str());
+                    }
+                    NewWindowResponse::Deny
+                })
                 .build()?;
             Ok(())
         });
@@ -78,6 +85,11 @@ pub fn show(
 /// Tells whether an address is in the page.
 fn is_page(address: &Url) -> bool {
     address.scheme() == SCHEME || address.host_str() == Some(HOST)
+}
+
+/// Tells whether an address is one for the browser of the user.
+fn is_link(address: &Url) -> bool {
+    address.scheme() == "https" && !is_page(address)
 }
 
 /// Lets the window fill the screen or no longer, if a request says so.
