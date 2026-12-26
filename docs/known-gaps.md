@@ -125,19 +125,16 @@ Before, it was 38 of only 42 (90%). What the other 72 lose, where a scenario can
 
 ## Planned next
 
-In this order. What testers reported was not checked yet, so its cause is not known.
+In this order. The reports of testers are done (C-094 to C-099).
 
-1. **Reports of testers**, all from KovaaKs to Aimbeast:
-   - Bots with gravity bounce to clearly wrong heights.
-   - Random jump heights are lost. An event of Aimbeast could vary them.
-2. **Flying targets that helper bots push up or down** lose these pushes, in 14 scenarios. In 5 of them, a longer look for floors
+1. **Flying targets that helper bots push up or down** lose these pushes, in 14 scenarios. In 5 of them, a longer look for floors
    and ceilings would bring the target closer, but only a search finds how long (C-099). In TwisterTrack, the target already leaves
    its dome through the ceiling in some simulated runs.
-3. **Points that a target takes on a path.** In VT Widepulse Entry, a waypoint, a teleporter and a zone make a target hurt the player.
+2. **Points that a target takes on a path.** In VT Widepulse Entry, a waypoint, a teleporter and a zone make a target hurt the player.
    Its points stay lost, and the report says so (C-098).
-4. **Jetpacks whose fuel runs out.** Aimbeast has no fuel, so some targets fly too high, such as in WALLHACK - Rinsphere. This needs the
-   fuel in the neutral scenario, or a search for a weaker jetpack (C-097). TornadoTrack flies too low for a reason that is not known.
-5. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with
+3. **Jetpacks whose fuel only comes back on the ground**, such as in WALLHACK - Rinsphere. Their targets fly too high, because Aimbeast
+   has no fuel (C-096, C-097). So do targets that can be killed, but live longer than their fuel lasts. ClusterXY loses its jetpack and flies too low.
+4. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with
    fewer points come up to 36% too rarely, in 24 of 71 scenarios with several places. The points should be repeated by the exact
    share, and the report should name what is left.
 

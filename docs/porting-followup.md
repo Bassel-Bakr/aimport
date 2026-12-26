@@ -4452,10 +4452,24 @@ it jump. 1 installed scenario had jumps before that the game never makes.
 Over all 87 bots with a jetpack that nobody pushes, the median difference of the mean height falls from 44 % to 20 %. The jetpacks
 of pushed targets (C-032) stay the same: 71 of 75 move as before, and 4 differ by less than 1 point.
 
+All of that was simulated with 980 cm/s² in both games. With the pull of each game and the limits of the fuel (C-096), the median
+difference falls to 14 %, and that of the speed of a take-off from 19 % to 8 %. Now, compared to KovaaKs:
+
+| Scenarios | KovaaKs | Aimbeast |
+|---|---|---|
+| "Leapstrafes Control Medium" and 5 more | 588 cm, 19 with 1100 cm/s | 579 cm, 18 with 1100 cm/s |
+| "Avasive Control Track Easy" and 2 more | 396 cm, 9 with 398 cm/s | 429 cm, 11 with 219 cm/s |
+| "Air Voltaic Easy Invincible 4 25% Slower" | 573 cm, 13 with 799 cm/s | 502 cm, 15 with 495 cm/s |
+| "Smoothbot Switch Robots" | 656 cm, 14 with 1500 cm/s | 396 cm, 19 with 824 cm/s |
+| "ClusterXY" | 1274 cm, 6 with 1100 cm/s | 661 cm, 16 with 1100 cm/s |
+| "WALLHACK - Rinsphere" | 1398 cm | 3790 cm |
+| "1w2ts Pasu Perfected 30% Smaller" | 300 cm | 1855 cm |
+
 **Still different.**
 
-- **Fuel that runs out.** Aimbeast has none, so some targets fly too high, not too low: "1w2ts Pasu Perfected 30% Smaller" 898 cm
-  instead of 152, "Air Voltaic Easy Invincible 2" 747 instead of 380 and "WALLHACK - Rinsphere" 3786 instead of 1234. The report says that the fuel never ends.
+- **Fuel that runs out.** Aimbeast has none. A bot that nothing kills uses its jetpack less often instead, if its fuel comes back in the
+  air (C-096). The fuel of "WALLHACK - Rinsphere" only comes back on the ground, and the target of "1w2ts Pasu Perfected" can be killed,
+  so both still fly as if their fuel never ended. That is too high, but the second one only gets there if nobody shoots it.
 - **Slower jumps.** A jetpack that starts during a jump cuts it to `JetpackMaxSpeed`, and jumps and starts come at different times. The
   report says both.
 - **Jumps in the air.** A bot with a jetpack and 1 to 99 jumps in the air loses those jumps, because Aimbeast has either.
