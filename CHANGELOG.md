@@ -2,6 +2,46 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.1.0-beta.9 – 2026-12-26
+
+### How close
+
+- KovaaKs to Aimbeast: 94%, tested with 1,668 scenarios, as in beta 8. 87% of them are at least 90% like the original.
+- Aimbeast to KovaaKs: 93%, tested with 294 scenarios, as in beta 8.
+- The scenarios with a stopping target got better: TrackStop Easy is 96% like the original instead of 52%, AAAA TrackStop 79% instead of
+  36%, and the ranks of Trackstop 95% to 99% instead of 89% to 92%.
+- 100% is out of reach, because bots move at random. The same original played twice gets 97% for KovaaKs and 96% for Aimbeast.
+- These numbers come from the simulation of AimPort and not from the games. If we misread how a game works, they cannot show it, which is what
+  happened with TrackStop Easy. So please tell us when a conversion feels wrong.
+
+### New
+
+- Bots of KovaaKs that replay a recording from the moment they appear, as in AAAA TrackStop, do so after the conversion too. Aimbeast plays
+  the parts of the recording in a random order, and without its jumps. In the browser, open the `.bin` file together with the `.sce`.
+- "Spawns and shapes" can place any object of the map on a shape, and not only spawn points and waypoints: blocks, scenery, launch
+  pads, imported shapes and more. "Copies in a shape" at a chosen object puts copies of it in a circle.
+- A picture that you import has a frame. Zoom with the mouse wheel, drag the picture to its place, and choose the width and the
+  height. If it replaces a wall, the wall is the frame.
+- A button beside the search reads your folders again, so new scenarios show up without a restart.
+
+### Better
+
+- Spawn volumes are boxes in the pictures now, as large and as turned as they are.
+- What you select while you edit a copy stands out: its card in the panel has the same light blue as its box in the picture.
+- The report names what is left out, such as looks and sounds, instead of "The whole scenario".
+
+### Fixed
+
+- KovaaKs bots that pause between their strafes, and turn around when they are slow or touch a wall, now stop and strafe like in the
+  game. In TrackStop Easy, the target stood still nearly all the time.
+- A player who starts near the top of a dome no longer stands inside of its lid, as in REVENGE - LinearClick.
+
+### Convert again
+
+- From KovaaKs, everything with bots that pause, that turn around when they are slow or touch a wall, or with a player near the top of a
+  dome. About 470 of the 1,928 scenarios that we tried change, most of all those with "TrackStop" in their name.
+- From Aimbeast, nothing.
+
 ## 0.1.0-beta.8 – 2026-12-26
 
 ### New

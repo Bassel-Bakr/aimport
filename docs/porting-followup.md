@@ -4311,6 +4311,13 @@ counts in a row if the original has enough of it: 1 degree for the area, 1 degre
 79% instead of 77%, and 22 instead of 25. Four scenarios were left out, because no target is seen in the original in some of the runs. The two
 tables above are older than C-096 and C-097, and were not measured again.
 
+**The same for beta 9, on 2026-12-26**, after the pauses of C-039, the recordings of C-087 and the domes of C-060. Beta 8 converts like beta 7,
+but its conversions were compared with the corrected movement of the originals. 1,668 scenarios from KovaaKs have a mean of 94% with both, and 294
+from Aimbeast 93%, with the same files as before. 472 of 1,928 conversions from KovaaKs changed. In the 415 of them that were played, the area
+rose from 88.1% to 89.0% and the turns from 86.0% to 86.6%, and nothing else moved by more than 0.3 points. TrackStop Easy rose from 52% to 96% and
+AAAA TrackStop from 36% to 79%. The largest loss, 92% to 66% in odb MFSI, is chance: the bot falls off the map in 2 of 60 runs of the
+original, and in 1 of 60 of the conversion.
+
 **Limits.** This compares two simulations, not the games themselves. Their rules for the distance are read in the code of both games
 (C-038). The player does nothing, so it says little about scenarios in which the player walks.
 
