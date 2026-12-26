@@ -12,7 +12,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from package import LUCIDE, PAGE, PAGE_PARTS, ROOT, crates, join, names_user, private_folders
+from package import ROOT, build_page, licenses, names_user, private_folders
 
 TARGET = ROOT / "target" / "web"
 """The folder for the build of the converter."""
@@ -43,23 +43,6 @@ def build_converter():
     return (TARGET / KIND / "web" / "aimport_web.wasm").read_bytes()
 
 
-def build_page():
-    """Builds the page, and returns its folder and the licenses of its scripts."""
-    run("bun", "install", "--frozen-lockfile", "--silent", folder=PAGE)
-    made = TARGET / "page"
-    options = ["--configuration", "web", "--output-path", str(made)]
-    run("bun", "run", "build", *options, folder=PAGE, stdout=subprocess.DEVNULL)
-    return made / "browser", (made / "3rdpartylicenses.txt").read_text("utf-8")
-
-
-def licenses(scripts):
-    """Returns the text with the licenses of everything by others that is in the page."""
-    texts = {LUCIDE: ["Lucide"], scripts: ["The scripts of the page"]}
-    for name, path in PAGE_PARTS.items():
-        texts.setdefault(path.read_text("utf-8"), []).append(name)
-    return join(texts, crates("aimport-web"))
-
-
 def check(folder):
     """Stops if a file has the name of the user."""
     for path in folder.rglob("*"):
@@ -80,11 +63,12 @@ def main():
     parser.add_argument("--serve", type=int, metavar="PORT", help="show it at this port afterwards")
     port = parser.parse_args().serve
     converter = build_converter()
-    page, scripts = build_page()
+    made = TARGET / "page"
+    scripts = build_page(made, "--configuration", "web")
     shutil.rmtree(SITE, ignore_errors=True)
-    shutil.copytree(page, SITE)
+    shutil.copytree(made / "browser", SITE)
     (SITE / "aimport.wasm").write_bytes(converter)
-    (SITE / "LICENSES.txt").write_text(licenses(scripts), "utf-8")
+    (SITE / "LICENSES.txt").write_text(licenses(scripts, "aimport-web"), "utf-8")
     check(SITE)
     size = sum(path.stat().st_size for path in SITE.rglob("*") if path.is_file())
     print(f"{SITE}: {size / 1e6:.1f} MB", flush=True)

@@ -19,6 +19,7 @@ import { KINDS } from '../core/releases';
 import { seek } from '../core/settings';
 import { News } from '../state/news';
 import { Panes } from '../state/panes';
+import { Licenses } from './licenses';
 import { Names } from './names';
 
 const RESULTS: Result[] = ['same', 'close', 'searched', 'left'];
@@ -29,7 +30,7 @@ type Page = 'about' | 'features' | 'settings' | 'news' | 'credits';
 /** Shows the text about the app, the features, the settings, the versions and the credits in place of everything else. */
 @Component({
   selector: 'app-help',
-  imports: [Names],
+  imports: [Licenses, Names],
   templateUrl: './help.html',
   host: {
     '(document:keydown.escape)': '$event.stopPropagation(); closed.emit()',

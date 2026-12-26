@@ -1,4 +1,4 @@
-"""Builds the zip with the program for other people (docs/app.md, "Handing it to others").
+"""Builds the program for other people (docs/app.md, "Handing it to others").
 
 Usage: python scripts/package.py
 """
@@ -6,9 +6,9 @@ Usage: python scripts/package.py
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,11 +66,20 @@ def private_folders():
     return {home: "home", ROOT: "aimport", cargo: "cargo", rust: "rust"}
 
 
-def build():
-    """Builds the program without private paths, and so that it needs no runtime of Visual C++."""
+def build_page(made, *options):
+    """Builds the page into the folder `made`, and returns the licenses of its scripts."""
+    bun = shutil.which("bun") or sys.exit("bun is missing")
+    subprocess.run([bun, "install", "--frozen-lockfile", "--silent"], cwd=PAGE, check=True)
+    command = [bun, "run", "build", *options, "--output-path", str(made)]
+    subprocess.run(command, cwd=PAGE, check=True, stdout=subprocess.DEVNULL)
+    return (made / "3rdpartylicenses.txt").read_text("utf-8")
+
+
+def build(texts):
+    """Builds the program with the file `texts` inside, without private paths, and so that it needs no runtime of Visual C++."""
     flags = [f"--remap-path-prefix={folder}={name}" for folder, name in private_folders().items()]
     flags += ["-Ctarget-feature=+crt-static"]
-    environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
+    environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags), "AIMPORT_LICENSES": str(texts)}
     run("cargo", "build", "-q", "--release", "-p", "aimport-desktop", "--target-dir", str(TARGET), env=environment)
     return (TARGET / "release" / "aimport-window.exe").read_bytes()
 
@@ -101,13 +110,12 @@ def join(texts, used):
     return "\n".join([own, rust, *parts])
 
 
-def licenses():
-    """Returns the text with all licenses."""
-    scripts = max(TARGET.glob("release/build/aimport-desktop*/**/out/page/3rdpartylicenses.txt"), key=os.path.getmtime)
-    texts = {LUCIDE: ["Lucide"], scripts.read_text("utf-8"): ["The scripts of the page"]}
+def licenses(scripts, own):
+    """Returns the text with the licenses of everything by others in the page and in one of our own programs."""
+    texts = {LUCIDE: ["Lucide"], scripts: ["The scripts of the page"]}
     for name, path in PAGE_PARTS.items():
         texts.setdefault(path.read_text("utf-8"), []).append(name)
-    return join(texts, crates("aimport-desktop"))
+    return join(texts, crates(own))
 
 
 def names_user(content):
@@ -116,30 +124,26 @@ def names_user(content):
     return re.search(rb"(?i)(?<![a-z])" + name + rb"(?![a-z])", content) is not None
 
 
-def check(files):
-    """Stops if a file has the name of the user, or if the program needs the runtime of Visual C++."""
-    for name, content in files.items():
-        if names_user(content):
-            sys.exit(f"{name} has the name of the user")
-        if b"vcruntime" in content.lower():
-            sys.exit(f"{name} needs the runtime of Visual C++")
+def check(program):
+    """Stops if the program has the name of the user, lacks the licenses, or needs the runtime of Visual C++."""
+    if names_user(program):
+        sys.exit("the program has the name of the user")
+    if LUCIDE.encode() not in program:
+        sys.exit("the program lacks the licenses")
+    if b"vcruntime" in program.lower():
+        sys.exit("the program needs the runtime of Visual C++")
 
 
 def main():
-    """Builds, checks and writes the zip."""
-    program = build()
-    files = {
-        "AimPort.exe": program,
-        "README.txt": (ROOT / "README.md").read_bytes(),
-        "LICENSES.txt": licenses().encode(),
-    }
-    check(files)
-    version = re.search(r'^version = "(.+)"', (ROOT / "Cargo.toml").read_text("utf-8"), re.MULTILINE)[1]
-    path = ROOT / "dist" / f"aimport-{version}-windows.zip"
+    """Builds, checks and writes the program."""
+    texts = TARGET / "LICENSES.txt"
+    texts.parent.mkdir(parents=True, exist_ok=True)
+    texts.write_bytes(licenses(build_page(TARGET / "page"), "aimport-desktop").encode())
+    program = build(texts)
+    check(program)
+    path = ROOT / "dist" / "AimPort.exe"
     path.parent.mkdir(exist_ok=True)
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, content in files.items():
-            archive.writestr(f"aimport-{version}/{name}", content)
+    path.write_bytes(program)
     print(f"{path}: {path.stat().st_size / 1e6:.1f} MB")
 
 

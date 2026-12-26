@@ -17,14 +17,23 @@ const SOURCES: [&str; 8] = [
 ];
 
 /// The texts of its help.
-const HELP: [&str; 3] = ["CHANGELOG.md", "docs/about.md", "docs/features.md"];
+const HELP: [&str; 4] = [
+    "CHANGELOG.md",
+    "docs/about.md",
+    "docs/credits.md",
+    "docs/features.md",
+];
+
+/// The variable that names the file with all licenses, which only `scripts/package.py` writes, and its name in the page.
+const LICENSES: [&str; 2] = ["AIMPORT_LICENSES", "LICENSES.txt"];
 
 /// The types of the files that the page can have, by the ends of their names.
-const KINDS: [(&str, &str); 4] = [
+const KINDS: [(&str, &str); 5] = [
     ("html", "text/html"),
     ("js", "text/javascript"),
     ("css", "text/css"),
     ("woff2", "font/woff2"),
+    ("txt", "text/plain; charset=utf-8"),
 ];
 
 /// The icon of the program for players, in the form that the linker of Windows needs.
@@ -71,11 +80,23 @@ fn build() -> Result<(), String> {
     bun(&["install", "--frozen-lockfile", "--silent"])?;
     bun(&["run", "build", "--output-path", &page.to_string_lossy()])?;
     let root = page.join("browser");
+    add_licenses(&root).map_err(describe)?;
     let mut lines = Vec::new();
     list(&root, &root, &mut lines)?;
     lines.sort();
     let text = format!("&[\n{}]\n", lines.concat());
     fs::write(folder.join("page.rs"), text).map_err(describe)
+}
+
+/// Adds the file with all licenses to the page, if there is one.
+fn add_licenses(page: &Path) -> io::Result<()> {
+    let [variable, name] = LICENSES;
+    println!("cargo::rerun-if-env-changed={variable}");
+    if let Some(file) = env::var_os(variable).map(PathBuf::from) {
+        println!("cargo::rerun-if-changed={}", file.display());
+        fs::copy(file, page.join(name))?;
+    }
+    Ok(())
 }
 
 /// Runs Bun in the folder of the page. If npm has installed it on Windows, it has another name.

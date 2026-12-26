@@ -166,6 +166,7 @@
     <div class="prose" [innerHTML]="about"></div>
     } @else if (page() === 'credits') {
     <div class="prose" [innerHTML]="credits"></div>
+    <app-licenses />
     } @else if (page() === 'news') { @for (release of releases; track release.version) {
     <section class="pb-10" [attr.data-part]="release.version">
       <h2 class="flex flex-wrap items-baseline gap-x-3 text-xl font-semibold tracking-tight">
