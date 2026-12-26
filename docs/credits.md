@@ -13,8 +13,8 @@ seeds.
 
 ### [thundah](https://x.com/thundah1337)
 
-Creates scenarios for KovaaKs and founded REVENGE. Tried conversions and reported exactly what was wrong, with pictures.
-That is how we found that bots of spawn volumes appeared outside of the map.
+Tried conversions and reported exactly what was wrong, with pictures. That is how we found that bots of spawn volumes
+appeared outside of the map.
 
 ### [Bazhan](https://x.com/Danya_Bazhan)
 
