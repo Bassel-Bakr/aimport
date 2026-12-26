@@ -177,7 +177,7 @@ fn jumping_bots_are_judged_in_their_room() {
         friction: 0.0,
         air_control: 0.05,
         gravity: 2.0,
-        jump_speed: 2000.0,
+        jump_speed: Range::new(2000.0, 2000.0),
         keeps_jumping: true,
         ..bot.character.movement
     };

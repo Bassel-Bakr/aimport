@@ -1,5 +1,7 @@
 //! Random numbers that are the same on each computer.
 
+use contracts::scenario::profiles::Range;
+
 /// A small generator of random numbers (splitmix64). The same seed always gives the same numbers.
 #[derive(Debug, Clone)]
 pub struct Dice(pub u64);
@@ -16,6 +18,15 @@ impl Dice {
     /// Returns a number between two others.
     pub fn span(&mut self, [low, high]: [f64; 2]) -> f64 {
         low + (high - low) * self.roll()
+    }
+
+    /// Returns a value of a range. One with a single value uses up no number.
+    pub fn within(&mut self, Range { min, max }: Range) -> f64 {
+        if min < max {
+            self.span([min, max])
+        } else {
+            max
+        }
     }
 
     /// Returns one of the first whole numbers, of which there are so many.

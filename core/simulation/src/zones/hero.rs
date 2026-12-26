@@ -164,7 +164,7 @@ impl<'a> Hero<'a> {
         let ways = reins.as_mut().map_or(keys.ways, |reins| {
             reins.ways(age, run.middle(), keys.yaw, obstacles)
         });
-        run.climb.hold(movement, keys.jumps, age);
+        run.climb.hold(movement, keys.jumps, age, &mut run.dice);
         let fall = run.climb.speed - movement.gravity * GRAVITY * FRAME;
         run.climb
             .step(movement, None, None, run.heights, age, &mut run.dice);

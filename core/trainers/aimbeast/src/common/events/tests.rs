@@ -48,7 +48,7 @@ fn events_do_the_same() {
         let bot = read_bot([moving(), records].concat(), profile).value;
         let movement = bot.character.movement;
         if is_jump {
-            return compare(&[movement.jump_speed], &[row.number("pushes up")]);
+            return compare(&[movement.jump_speed.max], &[row.number("pushes up")]);
         }
         let takes = row.is_on("is on the ground") || !movement.keeps_direction;
         let change = bot.patterns[0]

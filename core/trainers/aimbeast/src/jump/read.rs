@@ -76,12 +76,12 @@ pub(crate) fn read(
     if used().any(|tries| tries.air_jumps != most) {
         caveats.push(MOST_JUMPS);
     }
-    let speed = movement.jump_speed;
+    let speed = movement.jump_speed.max;
     movement.air_jumps = (most > 0).then_some(AirJumps { count: most, speed });
     movement.keeps_jumping = most == 0 && used().any(|tries| tries.keeps_jumping());
-    let off_ground = |event: &Event| event.power_of(ON_JUMP).filter(|_| event.chance == 1.0);
-    if let Some(power) = take(events, off_ground) {
-        movement.jump_speed = power;
+    let off_ground = |event: &Event| event.powers_of(ON_JUMP).filter(|_| event.chance == 1.0);
+    if let Some(powers) = take(events, off_ground) {
+        movement.jump_speed = powers;
     }
     let keeps_jumping = movement.keeps_jumping;
     let mut jumps = held_keys(tries, patterns, keeps_jumping);

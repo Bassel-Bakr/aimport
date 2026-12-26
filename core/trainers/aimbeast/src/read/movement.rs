@@ -236,7 +236,7 @@ fn pattern(
     let (mut found, tries) = if is_recorded && !profile.is_plain() {
         (recordings::read(&profile), None)
     } else {
-        let tries = Tries::read(&profile, movement.jump_speed);
+        let tries = Tries::read(&profile, movement.jump_speed.max);
         let crouching = crouch::read::read(&profile, bot, hitbox);
         let caveat = crouch::read::caveat(crouching);
         let found = chosen(&profile, bot, (crouching, caveat));

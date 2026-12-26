@@ -90,7 +90,7 @@ fn write_possession(
     report: &mut Report,
 ) -> Result<Vec<NamedValue>, Box<dyn Error>> {
     let (records, reasons) =
-        takes::possession(&possession.value, character.movement.jump_speed > 0.0);
+        takes::possession(&possession.value, character.movement.jump_speed.max > 0.0);
     let name = parts.add_records(&RECORDING, &possession.value.name, records)?;
     let target = format!("{name}.{}, EnablePossession? = true", RECORDING.extension);
     report.add_value(possession, Some(target), &reasons);

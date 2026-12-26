@@ -75,7 +75,7 @@ pub(crate) fn read(
     }
     let jumps = tries.iter().any(Option::is_some) || bot.flag("JetpackJumpBeforeActivation");
     if !jumps {
-        movement.jump_speed = 0.0;
+        movement.jump_speed = Range::default();
     }
     let force = bot.switched_range(
         "JetpackRandomizeForce",
@@ -208,7 +208,7 @@ pub(crate) fn read_key(
     movement: &mut Movement,
     caveats: &mut Vec<&'static str>,
 ) -> Option<Jumps> {
-    let speed = movement.jump_speed;
+    let speed = movement.jump_speed.max;
     let is_used = speed > 0.0 && tries.iter().all(Option::is_none);
     if !(is_key(bot) && is_used) {
         return None;

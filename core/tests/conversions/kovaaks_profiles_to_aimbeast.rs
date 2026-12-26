@@ -511,7 +511,7 @@ fn real_times_are_converted() {
 fn movement_numbers_are_kept() {
     let numbers = "MaxSpeed=700\nAcceleration=5000\nFriction=4\nBrakingFrictionFactor=1\n\
                    BrakingDeceleration=100\nAirControl=0.5\nGravity=2\nStepUpHeight=30\n";
-    let jump = "JumpVelocityMin=600\nJumpVelocityMax=900";
+    let jump = "JumpVelocityMin=900\nJumpVelocityMax=900";
     let body = PROFILES.replace("MaxSpeed=500", &format!("{numbers}{jump}"));
     let files = convert("", &body);
     let expected = [
@@ -528,8 +528,6 @@ fn movement_numbers_are_kept() {
         ("SpawnInAir?", flag(true)),
     ];
     files.assert_records("Box - A.bot", &expected);
-    let reason = "the height of its jumps varies";
-    files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
     let files = convert_with("Body", "JumpVelocity=500");
     files.assert_records("Box - A.bot", &[("JumpVelocity", float(500.0))]);
 }
@@ -554,6 +552,44 @@ fn jumps_get_as_high() {
         ];
         files.assert_records("Box - A.bot", &expected);
     }
+}
+
+/// Each jump off the ground of a bot has a random speed, with an event that draws it. That does nothing in the air,
+/// where all jumps are equally fast. A bot that never jumps needs none.
+#[test]
+fn random_jumps_stay_random() {
+    let body = "MainBBType=Cuboid\nJumpVelocityMin=600\nJumpVelocityMax=900";
+    let in_air = format!("{body}\nAirJumpCount=3\nAirJumpVelocity=230");
+    for (body, speed) in [(body, 900.0), (&in_air, 230.0)] {
+        let files = convert_jumps(body, 0.2, [0.1, 0.1]);
+        let expected = [
+            ("JumpVelocity", float(speed)),
+            ("EventsCount", float(1.0)),
+            ("EventTrigger_1", text("ON JUMP")),
+            ("EventTriggered_1", text("JUMP")),
+            ("EventChance_1", float(1.0)),
+            ("EventIsRandomized_1?", flag(true)),
+            ("EventPowerMin_1", float(600.0)),
+            ("EventPowerMax_1", float(900.0)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+        files.assert_section("[Character Profile] Body", Outcome::Converted, "");
+    }
+    let files = convert_jumps(body, 0.0, [0.1, 0.1]);
+    files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
+}
+
+/// Reading the event gives both ends of the speed again.
+#[test]
+fn random_jumps_come_back() {
+    let jumps = "JumpFrequency=0.2\nMinJumpTime=0.1\nMaxJumpTime=0.1";
+    let body = "JumpVelocityMin=600\nJumpVelocityMax=900\nAirJumpCount=3\nAirJumpVelocity=230";
+    let sections = with(&with(PROFILES, "Body", body), "Dodge", jumps);
+    let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
+    let bot = read_back(&text).bots.value.kinds.remove(0).profile;
+    let movement = bot.expect("the bot is there").value.character.movement;
+    assert_eq!(movement.jump_speed, Range::new(600.0, 900.0));
+    assert_eq!(movement.air_jumps.map(|air| air.speed), Some(230.0));
 }
 
 /// Returns the reasons in the only entry of a section.
@@ -3134,21 +3170,25 @@ fn speeds_of_the_player_are_reported() {
     }
 }
 
-/// The player only loses the jumps in the air, and those with a held key, if there are any.
+/// The player only loses the jumps in the air, those with a held key and the random heights, if there are any.
 #[test]
 fn jumps_of_the_player_are_reported() {
     let moves = "MaxSpeed=600\nJumpVelocity=800";
     for (settings, expected) in [
-        (format!("{moves}\nAirJumpCount=1"), [true, false]),
-        (format!("{moves}\nCanPogoJump=true"), [false, true]),
-        (moves.to_owned(), [false; 2]),
+        (format!("{moves}\nAirJumpCount=1"), [true, false, false]),
+        (format!("{moves}\nCanPogoJump=true"), [false, true, false]),
+        (
+            "MaxSpeed=600\nJumpVelocityMin=600\nJumpVelocityMax=900".to_owned(),
+            [false, false, true],
+        ),
+        (moves.to_owned(), [false; 3]),
         (
             "JumpVelocity=800\nAirJumpCount=1\nCanPogoJump=true".to_owned(),
-            [false; 2],
+            [false; 3],
         ),
         (
             "MaxSpeed=600\nJumpVelocity=0\nAirJumpCount=1\nCanPogoJump=true".to_owned(),
-            [false; 2],
+            [false; 3],
         ),
     ] {
         let files = convert_with("Me", &settings);
@@ -3156,6 +3196,7 @@ fn jumps_of_the_player_are_reported() {
         let found = [
             "cannot jump in the air",
             "press the key again for each jump",
+            "are as high as the highest one",
         ];
         let found = found.map(|reason| reasons.contains(reason));
         assert_eq!(found, expected, "{settings}: {reasons}");
@@ -4156,7 +4197,7 @@ fn reactions_share_the_events_with_jumps() {
     let text = format!("{TOP}{sections}[Map Data]\nreflex map version 8");
     let bot = read_back(&text).bots.value.kinds.remove(0).profile;
     let bot = bot.expect("the bot is there").value;
-    assert_eq!(bot.character.movement.jump_speed, 300.0);
+    assert_eq!(bot.character.movement.jump_speed, Range::new(300.0, 300.0));
     let pattern = &bot.patterns[0].value;
     assert!(pattern.jumps.is_some());
     let reaction = pattern.reaction.expect("the bot reacts");

@@ -69,7 +69,7 @@ pub(crate) fn events(bot: &Bot) -> Vec<NewEvent> {
     let event = |(speed, time)| NewEvent {
         names: CHANGE,
         chance: 1.0,
-        power: Some(speed),
+        power: Some(Range::new(speed, speed)),
         interval: Some(Range::new(time, time)),
     };
     [(speed, time), (1.0, 2.0 * time + DELAY)].map(event).into()

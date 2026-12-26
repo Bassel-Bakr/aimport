@@ -9,9 +9,9 @@ use crate::jump::air::flight_time;
 use crate::jump::boosts;
 use crate::jump::jetpack::{jetpack_records, key_records};
 use crate::jump::tries::tries;
-use contracts::scenario::profiles::{Bot, Held, Jumps, Pattern};
+use contracts::scenario::profiles::{Bot, Held, Jumps, Pattern, Range};
 
-/// Names of an event that gives a jump off the ground another speed.
+/// Names of an event that gives a jump off the ground another speed, or a random one.
 pub(crate) const ON_JUMP: [&str; 2] = ["ON JUMP", "JUMP"];
 
 /// Reason for a bot that still holds its jump key when it lands after a jump in the air.
@@ -90,7 +90,7 @@ fn losses(way: Way, jumps: Option<Jumps>, bot: &Bot) -> impl Iterator<Item = &'s
     let found = [
         (is_key && movement.jetpack.is_some(), NO_JETPACK),
         (way == Way::Tries && movement.jetpack.is_some(), HELD_DOWN),
-        (is_key && way != Way::Key(movement.jump_speed), ONE_JUMP),
+        (is_key && !is_as_fast(way, movement.jump_speed), ONE_JUMP),
         (is_key && falls, BEFORE_LANDING),
         (
             way == Way::Tries && never_up && falls && !movement.keeps_jumping,
@@ -102,33 +102,38 @@ fn losses(way: Way, jumps: Option<Jumps>, bot: &Bot) -> impl Iterator<Item = &'s
         ),
         (is_jetpack && in_turns, LATE),
         (is_jetpack && has_air_jumps, NO_AIR_JUMPS),
-        (is_jetpack && movement.jump_speed > 0.0, APART),
+        (is_jetpack && movement.jump_speed.max > 0.0, APART),
     ];
     let found = found.into_iter();
     found.filter_map(|(is_lost, reason)| is_lost.then_some(reason))
 }
 
+/// Tells whether a jetpack for the jump key makes all jumps as fast as those off the ground.
+fn is_as_fast(way: Way, Range { min, max }: Range) -> bool {
+    [min, max].iter().all(|speed| way == Way::Key(*speed))
+}
+
 /// Returns the records of a bot that jumps with its movement profile. That one first waits,
-/// and only knows jumps of a single speed, so an event gives those off the ground another one. If they
-/// stand for pushes up, the faster of both decides.
+/// and only knows jumps of a single speed, so an event gives those off the ground another one or draws
+/// one for each (docs/porting-followup.md, C-096). If they stand for pushes up, the faster of both decides.
 fn try_records(bot: &Bot, events: &mut Vec<NewEvent>) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
     let boost = boosts::jumped(bot).map_or(0.0, |boost| boost.speed);
-    let start = movement.jump_speed.max(boost);
-    let air = movement.air_jumps;
-    let speed = air.map_or(movement.jump_speed, |air| air.speed);
-    if speed != start {
+    let Range { min, max } = movement.jump_speed;
+    let start = Range::new(min.max(boost), max.max(boost));
+    let speed = movement.air_jumps.map_or(max, |air| air.speed);
+    if start != Range::new(speed, speed) {
         events.push(jump(ON_JUMP, 1.0, start));
     }
     vec![("JumpVelocity", number(speed))]
 }
 
-/// Builds an event that makes a bot jump by this chance and with this speed.
-fn jump(names: [&'static str; 2], chance: f64, speed: f64) -> NewEvent {
+/// Builds an event that makes a bot jump by this chance and with one of these speeds.
+fn jump(names: [&'static str; 2], chance: f64, speeds: Range) -> NewEvent {
     NewEvent {
         names,
         chance,
-        power: Some(speed),
+        power: Some(speeds),
         interval: None,
     }
 }
@@ -138,7 +143,7 @@ fn jump(names: [&'static str; 2], chance: f64, speed: f64) -> NewEvent {
 pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
     let way = Way::new(bot);
-    let jumps = way == Way::Tries || matches!(way, Way::Jetpack(_)) && movement.jump_speed > 0.0;
+    let jumps = way == Way::Tries || matches!(way, Way::Jetpack(_)) && movement.jump_speed.max > 0.0;
     let Some([timer, chance]) = tries(pattern, bot).filter(|_| jumps) else {
         return Vec::new();
     };

@@ -25,7 +25,7 @@ use crate::spawn::read::{BLOCKED, block_caveats, free_box, free_radius, spawn_de
 use crate::weapon::read::{Stances, split_knockback};
 use crate::{path, score};
 use contracts::report::Report;
-use contracts::scenario::profiles::Player;
+use contracts::scenario::profiles::{Player, Range};
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::FindFile;
 use support::settings::{Group, MissingKey, Numbers, Settings};
@@ -209,7 +209,7 @@ impl Source<'_> {
         }
         if is_stopped || is_possessed {
             movement.crouch_speed = 0.0;
-            movement.jump_speed = 0.0;
+            movement.jump_speed = Range::default();
         }
     }
 

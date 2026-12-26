@@ -175,7 +175,7 @@ impl Climb {
             self.fly(movement, now, dice);
         } else if movement.gravity != 0.0 || pushes.is_some() {
             let is_pressed = self.press(jumps, now, dice);
-            self.jump(movement, is_pressed, now);
+            self.jump(movement, is_pressed, now, dice);
             self.fall(movement, lift, now);
         }
         let height = self.height + self.speed * FRAME;
@@ -223,10 +223,10 @@ impl Climb {
     }
 
     /// Lets a player hold the jump key or not.
-    pub fn hold(&mut self, movement: &Movement, is_held: bool, now: f64) {
+    pub fn hold(&mut self, movement: &Movement, is_held: bool, now: f64, dice: &mut Dice) {
         let is_pressed = is_held && !self.is_held;
         self.is_held = is_held;
-        self.jump(movement, is_pressed, now);
+        self.jump(movement, is_pressed, now, dice);
     }
 
     /// Lets it decide about its jump key, and tells whether it presses the key now.
@@ -256,9 +256,9 @@ impl Climb {
     }
 
     /// Lets it jump from the ground or in the air.
-    fn jump(&mut self, movement: &Movement, is_pressed: bool, now: f64) {
+    fn jump(&mut self, movement: &Movement, is_pressed: bool, now: f64, dice: &mut Dice) {
         if self.stands && (is_pressed || (self.is_held && movement.keeps_jumping)) {
-            self.speed = movement.jump_speed;
+            self.speed = dice.within(movement.jump_speed);
             self.stands = false;
             self.jumped = now;
         } else if let Some(jumps) = movement.air_jumps

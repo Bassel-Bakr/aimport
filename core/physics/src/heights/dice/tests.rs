@@ -1,6 +1,7 @@
 //! Tests for dice.
 
 use super::Dice;
+use contracts::scenario::profiles::Range;
 
 /// The numbers are those of splitmix64, stay in their range, and reach all of it.
 #[test]
@@ -15,4 +16,17 @@ fn dice_are_fair_and_always_the_same() {
     let picks: Vec<_> = (0..100).map(|_| dice.pick(3)).collect();
     assert!((0..3).all(|number| picks.contains(&number)));
     assert!(picks.iter().all(|pick| *pick < 3));
+}
+
+/// A range with a single value uses up no number, so everything else stays the same.
+#[test]
+fn single_values_use_no_dice() {
+    let mut dice = Dice(7);
+    assert_eq!(dice.within(Range::new(3.0, 3.0)), 3.0);
+    assert_eq!(dice.0, 7);
+    let speeds: Vec<_> = (0..100)
+        .map(|_| dice.within(Range::new(3.0, 5.0)))
+        .collect();
+    assert!(speeds.iter().all(|speed| (3.0..5.0).contains(speed)));
+    assert!(speeds.windows(2).all(|pair| pair[0] != pair[1]));
 }

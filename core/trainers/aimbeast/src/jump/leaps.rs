@@ -97,7 +97,7 @@ fn own_speed(heading: Heading, movement: &Movement) -> f64 {
 /// already done a part of that.
 fn speed_up(boost: &Boost, movement: &Movement) -> f64 {
     let gravity = movement.gravity * GRAVITY;
-    let height = movement.jump_speed * DELAY - gravity * DELAY * DELAY / 2.0;
+    let height = movement.jump_speed.max * DELAY - gravity * DELAY * DELAY / 2.0;
     let rest = boost.speed * boost.speed - 2.0 * gravity * height.max(0.0);
     rest.max(0.0).sqrt()
 }
@@ -115,7 +115,7 @@ pub(crate) fn losses(
     };
     let reasons = [
         (!boost.waits && !leaps_once(boost, character), LATE),
-        (character.movement.jump_speed > 0.0, JUMPS),
+        (character.movement.jump_speed.max > 0.0, JUMPS),
         (has(is_diagonal), DIAGONAL),
         (has(Pattern::stands_still), NOT_STILL),
     ];

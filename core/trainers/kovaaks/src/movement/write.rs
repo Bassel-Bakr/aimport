@@ -123,8 +123,8 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         ("AirControl", movement.air_control),
         ("AerialFriction", movement.air_friction),
         ("Gravity", movement.gravity / PULL),
-        ("JumpVelocityMin", movement.jump_speed),
-        ("JumpVelocityMax", movement.jump_speed),
+        ("JumpVelocityMin", movement.jump_speed.min),
+        ("JumpVelocityMax", movement.jump_speed.max),
         ("StepUpHeight", movement.step_height),
     ];
     let mut pairs = numbers

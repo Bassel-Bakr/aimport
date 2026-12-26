@@ -35,10 +35,11 @@ pub(crate) fn freeze(events: &mut Vec<Event>, bot: &Profile) -> Option<Sourced<F
 /// Returns the event that stops a bot again and again, if it does.
 pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
     let freeze = &bot.freeze.as_ref()?.value;
+    let time = freeze.time.mean();
     Some(NewEvent {
         names: FREEZE,
         chance: 1.0,
-        power: Some(freeze.time.mean()),
+        power: Some(Range::new(time, time)),
         interval: Some(freeze.pause),
     })
 }

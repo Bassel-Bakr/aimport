@@ -107,14 +107,14 @@ impl Pushed<'_> {
         ];
         let mut key = Key::new(self.bot, dice);
         let mut legs = Legs::new(self);
-        legs.jump(&mut body, key.is_held, key.is_held);
+        legs.jump(&mut body, [key.is_held; 2], dice);
         while body.time_left() > SOON {
             let drive = self.drive(body.height, edges, key.is_held && legs.wait <= SOON);
             let most = key.time_left().min(legs.time_left()).min(body.time_left());
             let time = body.advance(&drive, edges, most.max(SOON));
             let is_pressed = key.pass(time, dice);
             legs.wait -= time;
-            legs.jump(&mut body, is_pressed, key.is_held);
+            legs.jump(&mut body, [is_pressed, key.is_held], dice);
         }
     }
 
@@ -171,7 +171,7 @@ impl<'a> Legs<'a> {
 
     /// Lets the bot jump if it has just pressed its key, or if it stands on the floor and jumps as long
     /// as it holds the key.
-    fn jump(&mut self, body: &mut Body, is_pressed: bool, is_held: bool) {
+    fn jump(&mut self, body: &mut Body, [is_pressed, is_held]: [bool; 2], dice: &mut Dice) {
         self.has_landed |= body.stands();
         let movement = &self.pushed.bot.character.movement;
         let (own, delay) = match self.pushed.lift {
@@ -180,7 +180,11 @@ impl<'a> Legs<'a> {
         };
         let speed = if body.stands() {
             let jumps = is_pressed || is_held && movement.keeps_jumping;
-            movement.jump_speed * f64::from(jumps)
+            if jumps {
+                dice.within(movement.jump_speed)
+            } else {
+                0.0
+            }
         } else {
             own * f64::from(is_pressed && self.has_landed)
         };

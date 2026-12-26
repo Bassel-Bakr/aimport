@@ -252,7 +252,7 @@ fn reached(
     let in_air = movement
         .air_jumps
         .map_or(0.0, |jumps| f64::from(jumps.count) * rise(jumps.speed));
-    let jump = jumps.map_or(0.0, |_| rise(movement.jump_speed) + in_air);
+    let jump = jumps.map_or(0.0, |_| rise(movement.jump_speed.max) + in_air);
     [low, (low + jump).clamp(0.0, high)]
 }
 

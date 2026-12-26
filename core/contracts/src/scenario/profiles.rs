@@ -150,8 +150,8 @@ pub struct Movement {
     pub keeps_direction: bool,
     /// Gravity, where 1 is a fall with 980 cm/s².
     pub gravity: f64,
-    /// Upward speed at the start of a jump.
-    pub jump_speed: f64,
+    /// Upward speed at the start of a jump off the ground. Each one draws its own.
+    pub jump_speed: Range,
     /// Its jumps in the air, if it can jump again there.
     pub air_jumps: Option<AirJumps>,
     /// Whether it jumps again at each landing while it holds its jump key. Any other jump

@@ -42,7 +42,7 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
             air_friction: 0.0,
             keeps_direction: false,
             gravity: profile.number("GravityScale") * PULL,
-            jump_speed: profile.number("JumpVelocity"),
+            jump_speed: profile.range("JumpVelocity", "JumpVelocity"),
             air_jumps: None,
             keeps_jumping: false,
             fall_speed: None,
@@ -188,7 +188,7 @@ pub(crate) fn physics(
         } else {
             profile.number("GravityScale") * PULL * gravity
         },
-        jump_speed: profile.number("JumpVelocity"),
+        jump_speed: profile.range("JumpVelocity", "JumpVelocity"),
         air_jumps: None,
         keeps_jumping: false,
         fall_speed: profile

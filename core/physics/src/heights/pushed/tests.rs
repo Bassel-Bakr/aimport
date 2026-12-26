@@ -137,7 +137,7 @@ fn jumping_bots_move_as_frame_by_frame() {
         held: Held::ByChance(0.4),
     });
     bot.patterns.truncate(1);
-    bot.character.movement.jump_speed = 700.0;
+    bot.character.movement.jump_speed = Range::new(700.0, 700.0);
     bot.character.movement.keeps_jumping = true;
     let pushed = Pushed {
         lift: JUMPS,

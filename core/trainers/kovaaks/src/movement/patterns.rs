@@ -40,7 +40,7 @@ pub(crate) fn pattern(
     let [min, max] = ["MinTargetDistance", "MaxTargetDistance"].map(|key| profile.signed(key));
     let distance = Range::new(min, max.max(min));
     let keeps_distance = distance.min > 0.0 || distance.max < FARTHEST;
-    let can_jump = movement.jetpack.is_some() || movement.jump_speed > 0.0;
+    let can_jump = movement.jetpack.is_some() || movement.jump_speed.max > 0.0;
     Pattern {
         name: name.to_owned(),
         weight,

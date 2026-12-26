@@ -4,7 +4,7 @@ use crate::common::events::write::NewEvent;
 use crate::score::factor::{chosen_factor, event_points};
 use crate::score::systems::System;
 use crate::score::write::is_race;
-use contracts::scenario::profiles::{Bot, Character};
+use contracts::scenario::profiles::{Bot, Character, Range};
 use contracts::scenario::{Scenario, Sourced};
 
 /// Names of the event that takes points away when the life time of a bot is over. A timer just before that is
@@ -21,7 +21,7 @@ pub(crate) fn event(character: &Character, penalty: f64) -> Option<NewEvent> {
     (character.life().is_some() && penalty > 0.0).then_some(NewEvent {
         names: LATE,
         chance: 1.0,
-        power: Some(penalty),
+        power: Some(Range::new(penalty, penalty)),
         interval: None,
     })
 }

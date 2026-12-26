@@ -6,7 +6,7 @@ mod tests;
 use crate::common::engine::PULL;
 use crate::movement::rules;
 use crate::movement::slopes::STEEPEST_SLOPE;
-use contracts::scenario::profiles::{AirJumps, Bot, Directions, Flight, Jetpack, Movement};
+use contracts::scenario::profiles::{AirJumps, Bot, Directions, Flight, Jetpack, Movement, Range};
 use support::settings::Settings;
 
 /// Delay in seconds that nobody notices.
@@ -21,8 +21,10 @@ const ENDLESS: f64 = 100.0;
 pub(crate) fn read(profile: &Settings) -> Movement {
     let flies = profile.flag("IsFlyer");
     let number = |key| profile.number(key).unwrap_or_default();
-    let old_jump = profile.number("JumpVelocity");
-    let jump_speed = old_jump.unwrap_or_else(|| number("JumpVelocityMax"));
+    let jump_speed = profile.number("JumpVelocity").map_or_else(
+        || profile.range("JumpVelocityMin", "JumpVelocityMax"),
+        |speed| Range::new(speed, speed),
+    );
     let air_jumps = AirJumps {
         count: number("AirJumpCount") as u32,
         speed: number("AirJumpVelocity"),
@@ -40,7 +42,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         keeps_direction: false,
         gravity: number("Gravity") * PULL,
         jump_speed,
-        air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed > 0.0),
+        air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed.max > 0.0),
         keeps_jumping: profile.flag("CanPogoJump"),
         fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
         step_height: number("StepUpHeight"),

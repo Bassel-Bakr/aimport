@@ -448,7 +448,7 @@ fn upright_speeds(bot: &Bot, push: f64) -> [f64; 2] {
     let flight = movement.flight.filter(|_| has(|it| it.upward.is_some()));
     let jump = movement
         .jetpack
-        .map_or(movement.jump_speed, |jetpack| jetpack.speed);
+        .map_or(movement.jump_speed.max, |jetpack| jetpack.speed);
     let jump = if has(|it| it.jumps.is_some()) {
         jump
     } else {

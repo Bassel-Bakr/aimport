@@ -86,7 +86,7 @@ pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
         return (boost.health != 0.0).then_some(NewEvent {
             names: LEAP,
             chance: 1.0,
-            power: Some(boost.health),
+            power: Some(Range::new(boost.health, boost.health)),
             interval: None,
         });
     }
@@ -99,7 +99,7 @@ pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
     jumped(bot).is_none().then(|| NewEvent {
         names: if boost.in_air { AIR_TIMER } else { TIMER },
         chance: 1.0,
-        power: Some(boost.speed),
+        power: Some(Range::new(boost.speed, boost.speed)),
         interval: Some(Range::new(min, max)),
     })
 }
@@ -137,7 +137,10 @@ pub(crate) fn losses(boost: &Boost, bot: &Bot) -> impl Iterator<Item = &'static 
     let limit = movement.jetpack.filter(|_| jumps);
     let found = [
         (!boost.waits && !is_ready_at_landing(boost, movement), LATE),
-        (stands && movement.jump_speed != boost.speed, ONE_SPEED),
+        (
+            stands && movement.jump_speed != Range::new(boost.speed, boost.speed),
+            ONE_SPEED,
+        ),
         (
             is_ready_at_landing(boost, movement) && flight(boost, movement) < boost.pause.mean(),
             EARLY,

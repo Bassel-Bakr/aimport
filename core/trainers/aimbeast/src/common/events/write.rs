@@ -10,8 +10,8 @@ pub(crate) struct NewEvent {
     pub names: [&'static str; 2],
     /// Chance that it does that each time.
     pub chance: f64,
-    /// Its power, if it needs one.
-    pub power: Option<f64>,
+    /// Its lowest and highest power, if it needs one. Each time draws its own.
+    pub power: Option<Range>,
     /// Time from one to the next, if a timer starts it.
     pub interval: Option<Range>,
 }
@@ -59,17 +59,25 @@ pub(crate) fn records(
         ("EventsCount", number(events.len() as f64)),
     ];
     for (slot, event) in SLOTS.iter().zip(&events) {
-        let [trigger, effect, chance, is_random, min, max, times @ ..] = slot;
+        let [
+            trigger,
+            effect,
+            chance,
+            is_random,
+            weakest,
+            strongest,
+            times @ ..,
+        ] = slot;
         records.extend([
             (*trigger, text(event.names[0])),
             (*effect, text(event.names[1])),
             (*chance, number(event.chance)),
         ]);
-        if let Some(power) = event.power {
+        if let Some(Range { min, max }) = event.power {
             records.extend([
-                (*is_random, Value::Bool(false)),
-                (*min, number(power)),
-                (*max, number(power)),
+                (*is_random, Value::Bool(min < max)),
+                (*weakest, number(min)),
+                (*strongest, number(max)),
             ]);
         }
         if let Some(Range { min, max }) = event.interval {

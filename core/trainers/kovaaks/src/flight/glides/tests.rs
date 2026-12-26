@@ -75,7 +75,7 @@ fn only_free_characters_glide() {
         friction: 0.0,
         acceleration: 0.0,
         braking_deceleration: 0.0,
-        jump_speed: 0.0,
+        jump_speed: Range::default(),
         ..Movement::default()
     };
     assert!(glides(&free));

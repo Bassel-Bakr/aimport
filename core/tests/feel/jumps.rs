@@ -95,7 +95,7 @@ pub fn per_minute(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
     let flight = if in_air > 0 {
         0.0
     } else {
-        2.0 * movement.jump_speed / (movement.gravity * GRAVITY)
+        2.0 * movement.jump_speed.mean() / (movement.gravity * GRAVITY)
     };
     60.0 / (flight + rate.recip())
 }

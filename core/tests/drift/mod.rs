@@ -308,7 +308,8 @@ fn body(character: &Character, ways: [bool; 5]) -> Vec<Fact> {
         ("braking", movement.braking_deceleration),
         ("air control", movement.air_control),
         ("gravity", movement.gravity),
-        ("jump speed", movement.jump_speed),
+        ("slowest jump", movement.jump_speed.min),
+        ("jump speed", movement.jump_speed.max),
         ("falling speed", movement.fall_speed.unwrap_or_default()),
         ("step height", movement.step_height),
         ("flying", f64::from(flight.is_some())),
@@ -321,7 +322,7 @@ fn body(character: &Character, ways: [bool; 5]) -> Vec<Fact> {
 
 /// What does not matter for a player who cannot walk, and so cannot crouch or jump either. Where
 /// the eyes are is compared on its own.
-const UNSEEN: [&str; 8] = [
+const UNSEEN: [&str; 9] = [
     "shape",
     "radius",
     "height",
@@ -329,6 +330,7 @@ const UNSEEN: [&str; 8] = [
     "head offset",
     "eye height",
     "crouch speed",
+    "slowest jump",
     "jump speed",
 ];
 

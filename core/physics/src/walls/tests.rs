@@ -176,7 +176,7 @@ fn falling_bots_meet_the_walls_at_their_height() {
 fn bots_reach_some_heights() {
     let mut movement = Movement {
         gravity: 1.0,
-        jump_speed: 980.0,
+        jump_speed: Range::new(980.0, 980.0),
         ..Movement::default()
     };
     let jumps = Some(Jumps {
@@ -196,7 +196,7 @@ fn bots_reach_some_heights() {
 fn jumping_bots_stay_at_walls() {
     let mut bot = walker(50.0, at(Some(0.5)));
     let usual = real_time(&bot);
-    bot.movement.jump_speed = 1200.0;
+    bot.movement.jump_speed = Range::new(1200.0, 1200.0);
     bot.movement.air_control = 1.0;
     bot.movement.keeps_jumping = true;
     bot.heights[1] = OPEN;

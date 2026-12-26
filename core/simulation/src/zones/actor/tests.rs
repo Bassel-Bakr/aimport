@@ -85,7 +85,7 @@ fn longest_ride(jump_speed: f64, gravity: f64) -> f64 {
     let movement = &mut bot.character.movement;
     movement.speed = 1000.0;
     movement.acceleration = 15000.0;
-    movement.jump_speed = jump_speed;
+    movement.jump_speed = Range::new(jump_speed, jump_speed);
     movement.gravity = gravity;
     movement.air_control = 1.0;
     movement.keeps_jumping = true;

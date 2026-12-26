@@ -67,7 +67,7 @@ fn jump_key_must_be_new() {
         let may_jump = is_on_ground || left > 0.0;
         let speed = match movement.air_jumps {
             Some(air) if !is_on_ground => air.speed,
-            _ => movement.jump_speed,
+            _ => movement.jump_speed.max,
         };
         let jumps = is_held && !used && may_jump;
         let up = if jumps { speed } else { 0.0 };

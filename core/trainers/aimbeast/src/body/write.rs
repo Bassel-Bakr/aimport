@@ -60,14 +60,17 @@ pub(crate) fn player_losses(player: &Player) -> Vec<&'static str> {
     if movement.directions != Directions::default() && !is_still {
         reasons.push("an Aimbeast player moves equally fast ahead, back and to the sides");
     }
-    let jumps = movement.jump_speed > 0.0 && !is_still;
+    let jumps = movement.jump_speed.max > 0.0 && !is_still;
     if jumps && movement.air_jumps.is_some() {
         reasons.push("an Aimbeast player cannot jump in the air");
     }
     if jumps && movement.keeps_jumping {
         reasons.push("the player has to press the key again for each jump");
     }
-    let is_in_air = movement.floats() || movement.jump_speed > 0.0;
+    if jumps && movement.jump_speed.min < movement.jump_speed.max {
+        reasons.push("all jumps of an Aimbeast player are as high as the highest one");
+    }
+    let is_in_air = movement.floats() || movement.jump_speed.max > 0.0;
     if movement.air_friction > 0.0 && is_in_air && !is_still {
         reasons.push(DRIFTS);
     }
@@ -95,7 +98,7 @@ pub(crate) fn player_records(
             number(movement.crouch_speed * in_sights),
         ),
         ("MovAcceleration", number(movement.acceleration)),
-        ("JumpVelocity", number(movement.jump_speed)),
+        ("JumpVelocity", number(movement.jump_speed.max)),
         ("AirControl", number(Steering::player_control(movement))),
         ("GroundFriction", number(movement.friction)),
         ("BrakingFriction", number(movement.braking_friction)),
@@ -215,7 +218,7 @@ pub(crate) fn physics_records(movement: &Movement, steering: Steering) -> Vec<Na
     let floats = movement.floats();
     let gravity = if floats { 0.0 } else { movement.gravity / PULL };
     let mut records = vec![
-        ("JumpVelocity", number(movement.jump_speed)),
+        ("JumpVelocity", number(movement.jump_speed.max)),
         ("MovementAcceleration", number(steering.acceleration)),
         ("GroundFriction", number(steering.friction)),
         ("BrakingFriction", number(steering.braking_friction)),

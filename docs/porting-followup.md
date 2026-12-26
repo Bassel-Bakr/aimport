@@ -4585,3 +4585,21 @@ TwisterTrack already leaves its dome through the ceiling in some runs of the sim
 place where the target appears.
 
 **Open.** A helper whose pushes a jetpack replaces still stands under "Not converted". Nothing of it was tried in the game.
+
+**Random heights in KovaaKs [read].** A character draws the speed of each jump off the ground evenly between
+`JumpVelocityMin` and `JumpVelocityMax` (0x141045c40). It does so when it gets its settings, and at each jump for the next one
+(0x14106e972). If an older file has `JumpVelocity`, that is the only speed. Jumps in the air always have `AirJumpVelocity`.
+
+**Random heights in Aimbeast [read]** (`AB_M_BOT.txt` L3448). `JumpVelocity` is a single speed. An event with `ON JUMP`
+comes right after each jump of a bot, while it is still on the ground. Its effect `JUMP` only works there, and replaces the
+speed of that jump with its power. With `EventIsRandomized`, the power is drawn evenly between `EventPowerMin` and
+`EventPowerMax`, so the event draws the same speeds as KovaaKs, one for each jump. It does nothing in the air, and the jumps
+in the air are still counted.
+
+**Conversion.** A bot that jumps gets this event with both speeds, and the way back reads them again. AimPort already used
+it for jumps off the ground that are faster or slower than those in the air. A bot has at most 5 events, and none of the 17
+installed scenarios with such targets needs more than 4: ClockTrack (6), TSK - DVD Tracking (5), VT Poptrack S5 (3),
+Orbitstrafe, inovaTrack and LeapTrack. Before, all their jumps were as high as the highest one.
+
+**Limits.** The player of Aimbeast has no events, so all jumps of a player are as high as the highest one. A jetpack
+that stands for endless jumps in the air has one speed for all (C-011). The report says both.

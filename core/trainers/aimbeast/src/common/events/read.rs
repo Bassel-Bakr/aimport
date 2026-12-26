@@ -66,14 +66,19 @@ impl Event {
 
     /// Tells whether an event does exactly what a new one does.
     pub fn is_same(&self, other: &NewEvent) -> bool {
-        let power = other.power.map(|power| Range::new(power, power));
-        self.is(other.names) && self.chance == other.chance && power == Some(self.power)
+        self.is(other.names) && self.chance == other.chance && other.power == Some(self.power)
     }
 
     /// Returns the strength of an event with these names, if that is upwards and always the same.
     pub fn power_of(&self, names: [&str; 2]) -> Option<f64> {
+        let Range { min, max } = self.powers_of(names)?;
+        (min == max).then_some(min)
+    }
+
+    /// Returns the strengths of an event with these names, if they are upwards.
+    pub fn powers_of(&self, names: [&str; 2]) -> Option<Range> {
         let Range { min, max } = self.power;
-        (self.is(names) && min == max && min > 0.0).then_some(min)
+        (self.is(names) && min >= 0.0 && max > 0.0).then_some(self.power)
     }
 
     /// Returns the time from one event to the next and the power, if a timer brings the event with

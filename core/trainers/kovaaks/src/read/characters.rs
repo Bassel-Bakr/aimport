@@ -16,13 +16,7 @@ pub(crate) fn find<'a>(
 ) -> Sourced<Settings<'a>> {
     let mut found = profiles.find(&CHARACTER, name, named_by);
     rules::forget_unused(&mut found);
-    let jump = found.value.range("JumpVelocityMin", "JumpVelocityMax");
-    let varies = found.value.is_default("JumpVelocity") && jump.min < jump.max;
-    if varies {
-        found.caveat("the height of its jumps varies, so the highest is used")
-    } else {
-        found
-    }
+    found
 }
 
 /// Reads what the player and the bots have in common.

@@ -39,7 +39,7 @@ fn in_jumps(pattern: &Pattern, bot: &Bot) -> f64 {
     time / (timer * (missed + chance.recip()))
 }
 
-/// Returns the time from a jump off the ground to the landing.
+/// Returns the mean time from a jump off the ground to the landing.
 pub(crate) fn flight_time(movement: &Movement) -> f64 {
-    2.0 * movement.jump_speed / (movement.gravity * GRAVITY)
+    2.0 * movement.jump_speed.mean() / (movement.gravity * GRAVITY)
 }

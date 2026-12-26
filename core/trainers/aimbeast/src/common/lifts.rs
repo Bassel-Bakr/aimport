@@ -1,9 +1,9 @@
 //! What lifts a bot again and again: the jumps of its movement profile, or its jetpack, which can also stand for a
 //! jump key.
 
-use crate::common::engine::GRAVITY;
 use crate::common::profiles::longest_used;
 use crate::file::files::Profile;
+use contracts::scenario::map::GRAVITY;
 use contracts::scenario::profiles::{Bot, Held, Jetpack, Jumps, Range};
 use physics::heights::pushed::Lift;
 
@@ -52,7 +52,7 @@ fn holds_down(bot: &Bot, jetpack: Jetpack) -> bool {
     let mut jumps = bot.patterns.iter().map(|pattern| pattern.value.jumps);
     let is_weak = jetpack.acceleration <= movement.gravity * GRAVITY;
     let is_always_on = jumps.all(|jumps| jumps.is_some_and(|it| it.held == Held::ByChance(1.0)));
-    movement.jump_speed > 0.0 && is_weak && is_always_on
+    movement.jump_speed.max > 0.0 && is_weak && is_always_on
 }
 
 /// Returns what lifts a new bot again and again in the air and when it does, if its most common

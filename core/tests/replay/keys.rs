@@ -17,8 +17,8 @@ const DRY: f64 = -0.25;
 /// What lifts a bot.
 #[derive(Debug, Clone)]
 pub struct Keys {
-    /// Speed up of a jump off the ground.
-    jump: f64,
+    /// Lowest and highest speed up of a jump off the ground.
+    jump: [f64; 2],
     /// Speed up of a jump in the air.
     air_jump: f64,
     /// Jumps in the air until it lands.
@@ -202,12 +202,13 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Option<Cli
     if floats(character) {
         return None;
     }
-    let new_jump = number_or(character, "JumpVelocityMax", 800.0);
+    let jumps = ["JumpVelocityMin", "JumpVelocityMax"];
+    let jumps = jumps.map(|key| number_or(character, key, 800.0));
     let wish = Wish::read(bot);
     let pushes = pushes(source, character);
     let pushes_itself = wish.chance > 0.0 && !pushes.is_empty();
     let keys = Keys {
-        jump: number_or(character, "JumpVelocity", new_jump),
+        jump: jumps.map(|speed| number_or(character, "JumpVelocity", speed)),
         air_jump: number_or(character, "AirJumpVelocity", 800.0),
         air_jumps: number(character, "AirJumpCount"),
         keeps_jumping: flag(character, "CanPogoJump"),
@@ -312,7 +313,7 @@ impl Keys {
             ..push.clone()
         });
         Some(Self {
-            jump: 0.0,
+            jump: [0.0; 2],
             jetpack: Some(jetpack),
             pushes: pushes.collect(),
             ..self.clone()
@@ -397,7 +398,7 @@ impl Hand<'_> {
     }
 
     /// Returns the speed of a jump if the key leads to one.
-    fn jump(&mut self, body: &Body) -> Option<f64> {
+    fn jump(&mut self, body: &Body, draws: &mut Draws) -> Option<f64> {
         if body.is_down {
             self.air_jumps = self.keys.air_jumps;
         }
@@ -411,12 +412,12 @@ impl Hand<'_> {
         } else {
             self.used[1] || self.air_jumps < 1.0
         };
-        if is_blocked || self.keys.jump == 0.0 {
+        if is_blocked || self.keys.jump[1] == 0.0 {
             return None;
         }
         self.used = [self.used[0] || !self.keys.keeps_jumping, true];
         if body.is_down {
-            return Some(self.keys.jump);
+            return Some(draws.between(self.keys.jump));
         }
         self.air_jumps -= 1.0;
         Some(self.keys.air_jump)
@@ -477,7 +478,7 @@ impl Hand<'_> {
 impl Pilot for Hand<'_> {
     fn steer(&mut self, now: f64, body: &Body, draws: &mut Draws) -> f64 {
         self.decide(now, draws);
-        let jump = self.jump(body);
+        let jump = self.jump(body, draws);
         if let Some((_, jetpack)) = jump.zip(self.keys.jetpack.as_ref()) {
             self.blocked = now + jetpack.delay;
         }

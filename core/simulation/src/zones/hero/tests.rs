@@ -3,13 +3,13 @@
 use super::*;
 use crate::samples::{map, runner};
 use contracts::scenario::map::{Effect, Harm};
-use contracts::scenario::profiles::{Half, Recording, Step};
+use contracts::scenario::profiles::{Half, Range, Recording, Step};
 
 /// Lets a player hold the same keys for some seconds, and returns the player.
 fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {
     let mut character = runner().character;
     character.movement.gravity = 1.0;
-    character.movement.jump_speed = 500.0;
+    character.movement.jump_speed = Range::new(500.0, 500.0);
     character.movement.keeps_jumping = true;
     character.movement.speed = 400.0;
     character.eye_height = 30.0;

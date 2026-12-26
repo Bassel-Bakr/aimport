@@ -143,7 +143,7 @@ pub(crate) fn apply(scenario: &mut Scenario) {
 /// Tells whether a character keeps its speed on the ground and cannot change it.
 fn glides(movement: &Movement) -> bool {
     let brakes = [movement.friction, movement.braking_deceleration];
-    let own = [movement.acceleration, movement.jump_speed];
+    let own = [movement.acceleration, movement.jump_speed.max];
     let is_free = brakes.iter().chain(&own).all(|value| *value == 0.0);
     is_free && movement.speed > 0.0 && movement.gravity > 0.0
 }

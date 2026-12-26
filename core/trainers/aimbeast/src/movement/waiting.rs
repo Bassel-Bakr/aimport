@@ -12,13 +12,13 @@
 
 use crate::common::events::read::{Event, take};
 use crate::common::events::write::{NewEvent, must_wait};
-use contracts::scenario::profiles::Bot;
+use contracts::scenario::profiles::{Bot, Range};
 
 /// The event that stops a bot when it appears.
 const STOP: NewEvent = NewEvent {
     names: ["ON SPAWN", "SPEED UP/DOWN"],
     chance: 1.0,
-    power: Some(0.0),
+    power: Some(Range { min: 0.0, max: 0.0 }),
     interval: None,
 };
 
@@ -26,7 +26,7 @@ const STOP: NewEvent = NewEvent {
 const START: NewEvent = NewEvent {
     names: ["ON HIT", "SPEED UP/DOWN"],
     chance: 1.0,
-    power: Some(1.0),
+    power: Some(Range { min: 1.0, max: 1.0 }),
     interval: None,
 };
 

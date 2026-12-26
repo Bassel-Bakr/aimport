@@ -288,7 +288,7 @@ impl<'a> Pushes<'a> {
 /// Tells whether something else than the starts of its jetpack and the pushes of others lifts a bot:
 /// its own pushes, or jumps besides a jetpack with a force.
 fn leaves_floor(bot: &Bot, lift: Lift) -> bool {
-    let jumps = matches!(lift, Lift::Jetpack(_)) && bot.character.movement.jump_speed > 0.0;
+    let jumps = matches!(lift, Lift::Jetpack(_)) && bot.character.movement.jump_speed.max > 0.0;
     bot.boost.is_some() || jumps
 }
 
