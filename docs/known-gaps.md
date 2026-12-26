@@ -118,7 +118,8 @@ Before, it was 38 of only 42 (90%). What the other 72 lose, where a scenario can
 - Only close: the way of bots through the distance that they keep. KovaaKs turns them around by their times and not at the
   ends of the distance, so a search chooses both (C-038). In 64 of 959 scenarios from KovaaKs, the bots are clearly nearer or
   farther away than in the original. C-092 names them.
-- No setting for it in KovaaKs, as far as is known: events that take time away, in 2 scenarios.
+- No setting for it in KovaaKs, as far as is known: events that take time away, in 2 scenarios, and a factor for the friction of a
+  stop, which 239 scenarios have (C-096).
 - Only close: recorded movement, of which Aimbeast plays random parts, in 6 scenarios. It becomes random movement with
   similar times. In 4 of them, the option "Use recordings" has KovaaKs play the same parts from a second file (C-089). In CLOSE LONG STRAFES - S 15S and GROUND PLAZA, the bots keep a distance, which a recording would
   ignore, so they move at random with similar times. A recording that keeps the distance itself is planned.

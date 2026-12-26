@@ -4266,6 +4266,28 @@ Whisphere Viscose, VT Plaza Novice, Flicker Plaza no strafes, Centering I 90 no 
 Smoothbot Intermediate, SmoothBot Perfected Easier, VT PGT Novice S5 Bot 2, VT Aether Intermediate S5 Bot 2, Houston
 Outlaws - Blink Tracking OW2, Smooth Vertical Tracking, Swing Tracking Easy 80%.
 
+**Everything together, on 2026-12-26**, for the notes of beta 7. All installed scenarios and their conversions, each in 4 runs of 40 s
+as above, but as the player sees them ("Similar" in docs/app.md): 1,665 from KovaaKs and 294 from Aimbeast. In scenarios for clicking, each
+target dies after 1 s. For each measure, the lower value is a share of the higher one, and "Mean" is the mean of all rows. A scenario only
+counts in a row if the original has enough of it: 1 degree for the area, 1 degree a second for the speed, 0.2 turns a second, and 20 cm or
+20 cm a second for the heights. "By chance" compares the original with itself in four other runs.
+
+| | KovaaKs to Aimbeast, scenarios | Beta 5 | Beta 7 | By chance | Aimbeast to KovaaKs, scenarios | Beta 5 | Beta 7 | By chance |
+|---|---|---|---|---|---|---|---|---|
+| number of targets at once | 1,665 | 100% | 100% | 100% | 294 | 100% | 100% | 100% |
+| size | 1,663 | 96% | 97% | 99% | 294 | 94% | 94% | 98% |
+| distance | 1,665 | 96% | 97% | 99% | 294 | 95% | 95% | 97% |
+| speed across the view | 1,529 | 93% | 95% | 98% | 277 | 91% | 92% | 97% |
+| area | 1,634 | 89% | 93% | 94% | 284 | 90% | 91% | 93% |
+| turns | 1,165 | 86% | 90% | 96% | 243 | 89% | 90% | 95% |
+| height from the lowest to the highest place | 1,372 | 80% | 93% | 96% | 191 | 92% | 95% | 95% |
+| speed up and down | 917 | 79% | 88% | 97% | 116 | 86% | 89% | 95% |
+| Mean | | 90% | 94% | 97% | | 92% | 93% | 96% |
+
+87% of the scenarios from KovaaKs are at least 90% like the original, instead of 66%, and 39 are below 75%, instead of 102. From Aimbeast, it is
+79% instead of 77%, and 22 instead of 25. Four scenarios were left out, because no target is seen in the original in some of the runs. The two
+tables above are older than C-096 and C-097, and were not measured again.
+
 **Limits.** This compares two simulations, not the games themselves. Their rules for the distance are read in the code of both games
 (C-038). The player does nothing, so it says little about scenarios in which the player walks.
 

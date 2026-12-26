@@ -6,7 +6,19 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 ### How close
 
-- To be measured.
+- KovaaKs to Aimbeast: 94%, tested with 1,665 scenarios. It was 90% in beta 5. 87% of the scenarios are at least 90% like the
+  original, instead of 66%.
+- Aimbeast to KovaaKs: 93%, tested with 294 scenarios. It was 92% in beta 5.
+- 100% is out of reach, because bots move at random. The same original played twice gets 97% for KovaaKs and 96% for Aimbeast.
+- KovaaKs to Aimbeast in detail: number of targets 100%, size 97%, distance 97%, speed 95%, the area that they move in 93%, and changes
+  of direction 90% (1,165 scenarios).
+- How far targets go up and down: 93% instead of 80% (1,372 scenarios). How fast they do that: 88% instead of 79% (917 scenarios).
+- Scenarios with a jetpack or endless jumps: 89% instead of 69% for the heights, and 86% instead of 70% for the speed up and down (167
+  scenarios).
+- Aimbeast to KovaaKs in detail: number of targets 100%, size 94%, distance 95%, speed 92%, area 91%, changes of direction 90% (243
+  scenarios), heights 95% (191 scenarios) and speed up and down 89% (116 scenarios).
+- These numbers come from the simulation of AimPort and not from the games. It played each scenario four times for 40 seconds, with a player
+  who does not move. How a conversion feels can still differ, so please tell us when one feels wrong.
 
 ### New
 
@@ -30,10 +42,12 @@ What changed for players and scenario creators in each version of AimPort. The p
 ### Better
 
 - Targets fall as fast as in the original, and jump as high. The games count gravity differently: the same number is 1.69 times as strong
-  in Aimbeast. Until now, jumps only got to 59% of their height, and took 59% of their time.
+  in Aimbeast. Until now, jumps from KovaaKs only got to 59% of their height, and took 59% of their time.
 - Bots with a jetpack jump off the ground, and use the jetpack only as often as its fuel lasts.
 - Pressure scenarios take your points for each target that you don't shoot in time, also at a low frame rate. Three more scenarios
   have these points at all, such as REVENGE - 2Click Pressure and PulseShot Valorant Adapt.
+- Players and bots from KovaaKs stop as fast as there. KovaaKs has a setting `BrakingFrictionFactor`, but never uses it. We copied it to
+  Aimbeast, where it counts, which was wrong in 449 scenarios.
 - The report tells you when an invisible helper of KovaaKs became a setting of the bot, such as the look for walls, instead of
   calling it left out.
 - The detail of an imported shape is a number of vertices now instead of percent.
@@ -48,7 +62,8 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 ### Convert again
 
-- To be counted.
+- From KovaaKs, everything in which targets or players fall, jump, use a jetpack or stop. That is nearly every scenario.
+- From Aimbeast, everything in which something falls or jumps: 239 of the 300 scenarios that we tried change.
 
 ## 0.1.0-beta.6 – 2026-12-25
 
