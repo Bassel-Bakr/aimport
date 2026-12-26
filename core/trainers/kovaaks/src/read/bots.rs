@@ -11,7 +11,7 @@ use crate::dash::{drifts, read as dashes, sprints};
 use crate::file::kinds::{ABILITIES, BOT, DASH, DODGE, SPRINT};
 use crate::file::names::weighted;
 use crate::file::profiles::Profiles;
-use crate::flight::boosts;
+use crate::flight::{boosts, fuel};
 use crate::movement::patterns::{pattern, vertical_caveat};
 use crate::movement::read::{air_jump_caveat, jetpack_caveats};
 use crate::movement::{cooldowns, patterns};
@@ -75,8 +75,11 @@ fn bot(
     let abilities = abilities::of_kind(profiles, &found, &body.value, &DASH, "abilmov");
     let needs_keys = dashes::needs_keys(&abilities, profile)
         || !character.movement.floats() && boosts::needs_keys(&abilities, profile);
-    let patterns = patterns(profiles, &found, &body.value, &mut character, needs_keys);
+    let mut patterns = patterns(profiles, &found, &body.value, &mut character, needs_keys);
     let run = top.number("Timelimit").unwrap_or_default();
+    let limit = invincible
+        .value
+        .then(|| fuel::limit(&mut patterns, &body.value, run));
     let side = patterns::only_side(profiles, &patterns, &found.sources, run);
     let teams = ["PlayerTeam", "BotTeams"];
     let teams = top.sourced((), if is_mate { &teams } else { &[] });
@@ -140,7 +143,9 @@ fn bot(
         }
     }
     let bot = bot.with(&teams);
-    let caveats = caveats.chain(heals.then_some(HEALING));
+    let caveats = caveats
+        .chain(limit.flatten())
+        .chain(heals.then_some(HEALING));
     caveats.fold(bot, Sourced::caveat)
 }
 

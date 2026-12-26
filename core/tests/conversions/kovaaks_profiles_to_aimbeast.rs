@@ -2077,20 +2077,19 @@ fn jetpacks_are_converted() {
 }
 
 /// A bot only gets a jetpack that can lift it. One without fuel does nothing in KovaaKs, unless some
-/// comes back in the air. One that is
-/// never off would keep the bot from jumping in Aimbeast, so it has to be stronger than gravity, which
-/// is 735 here. In both cases the bot still jumps.
+/// comes back in the air. One that is never off would keep the bot from jumping in Aimbeast, so it has to be stronger
+/// than gravity, which is 600 here. In both cases the bot still jumps.
 #[test]
 fn useless_jetpacks_are_left_out() {
     for (jetpack, is_kept, is_reported) in [
         ("JetpackThrust=400\nJetpackFullFuelTime=0", false, false),
         ("JetpackThrust=400\nJetpackFullFuelTime=0.02", false, false),
         ("JetpackThrust=400\nJetpackFullFuelTime=99", false, true),
-        ("JetpackThrust=734\nJetpackFullFuelTime=99", false, true),
-        ("JetpackThrust=736\nJetpackFullFuelTime=99", true, false),
-        ("JetpackThrust=736", true, false),
+        ("JetpackThrust=599\nJetpackFullFuelTime=99", false, true),
+        ("JetpackThrust=601\nJetpackFullFuelTime=99", true, false),
+        ("JetpackThrust=601", true, false),
         (
-            "JetpackThrust=736\nJetpackFullFuelTime=0\nJetpackFuelRegensInAir=true",
+            "JetpackThrust=601\nJetpackFullFuelTime=0\nJetpackFuelRegensInAir=true",
             true,
             false,
         ),
@@ -2109,6 +2108,33 @@ fn useless_jetpacks_are_left_out() {
             found.contains("too weak"),
             is_reported,
             "{jetpack}: {found}"
+        );
+    }
+}
+
+/// The jetpack of a bot that nothing kills is on for half of the time at most if one second of it needs as much fuel as
+/// comes back in another. Other bots die before that matters, and fuel that lasts for half of a run is enough.
+#[test]
+fn fuel_limits_jetpacks() {
+    let body = "HasJetpack=true\nJetpackFuelIncPerSec=1";
+    let in_air = "JetpackFuelRegensInAir=true\nJetpackFullFuelTime=5";
+    let much = "JetpackFuelRegensInAir=true\nJetpackFullFuelTime=10";
+    let on_ground = "JetpackFuelRegensInAir=false\nJetpackFullFuelTime=5";
+    for (lives, fuel, chance) in [
+        (true, in_air, 0.5),
+        (false, in_air, 0.65),
+        (true, much, 0.65),
+        (true, on_ground, 0.65),
+    ] {
+        let top = format!("InvincibleBots={lives}\nTimelimit=60");
+        let body = with(PROFILES, "Body", &format!("{body}\n{fuel}"));
+        let files = convert(&top, &with(&body, "Dodge", "JumpFrequency=0.65"));
+        files.assert_records("Box - A.bot", &[("JetpackActivationChance", float(chance))]);
+        let reasons = reasons(&files, "[Character Profile] Body");
+        assert_eq!(
+            reasons.contains("on less often"),
+            chance < 0.65,
+            "{reasons}"
         );
     }
 }

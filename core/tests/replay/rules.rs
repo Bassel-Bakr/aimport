@@ -493,7 +493,7 @@ fn judge_climb(target: &Target, other: &Target, before: &World) -> Option<Findin
     (!goes_there || !is_same_flight(old, new)).then(|| Finding {
         name: CLIMB,
         reason: plain
-            .is_some_and(|plain| goes_there && is_same_flight(plain, new))
+            .is_some_and(|plain| goes_there && is_as_near([plain, new], old))
             .then_some(PLAIN_JETPACK),
         detail: format!(
             "{}: {new} instead of {old}{}, along {:?}",
@@ -523,6 +523,19 @@ fn is_same_flight(old: Flight, new: Flight) -> bool {
     is_near(old.starts, new.starts)
         && is_near(old.speed, new.speed)
         && (old.on_floor - new.on_floor).abs() <= SAME_SHARE
+}
+
+/// Tells whether a bot leaves the floor as with a plain jetpack, or more like the original one.
+fn is_as_near([plain, new]: [Flight; 2], old: Flight) -> bool {
+    let gaps = |it: Flight| {
+        [
+            it.starts - old.starts,
+            it.speed - old.speed,
+            it.height - old.height,
+        ]
+    };
+    let is_closer = |(new, plain): (f64, f64)| new.abs() <= plain.abs();
+    is_same_flight(plain, new) || gaps(new).into_iter().zip(gaps(plain)).all(is_closer)
 }
 
 /// Tells whether two dashes look the same.

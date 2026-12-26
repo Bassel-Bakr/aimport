@@ -143,7 +143,8 @@ fn jump(names: [&'static str; 2], chance: f64, speeds: Range) -> NewEvent {
 pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
     let way = Way::new(bot);
-    let jumps = way == Way::Tries || matches!(way, Way::Jetpack(_)) && movement.jump_speed.max > 0.0;
+    let jumps =
+        way == Way::Tries || matches!(way, Way::Jetpack(_)) && movement.jump_speed.max > 0.0;
     let Some([timer, chance]) = tries(pattern, bot).filter(|_| jumps) else {
         return Vec::new();
     };

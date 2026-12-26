@@ -1646,7 +1646,7 @@ the floor, played by the replay:
 | VT AirStrafe Advanced (with a jetpack) | 12.5, 5% | 12.7, 3% | 38.6, 12% |
 | 1w2ts Pasu Perfected (with a jetpack) | 0.9, 0% | 0.9, 0% | 27.0, 7% |
 
-**Still different.** 18 targets that also have a jetpack fly much too high, as before. Aimbeast's jetpack
+**Still different.** 18 targets that also have a jetpack fly much too high, as before (closer since C-096). Aimbeast's jetpack
 never runs out of fuel, starts without a jump, and cuts off pushes that are faster than its top speed.
 KovaaKs played with such a jetpack gives the values of Aimbeast, so this is the whole difference.
 
@@ -4603,3 +4603,22 @@ Orbitstrafe, inovaTrack and LeapTrack. Before, all their jumps were as high as t
 
 **Limits.** The player of Aimbeast has no events, so all jumps of a player are as high as the highest one. A jetpack
 that stands for endless jumps in the air has one speed for all (C-011). The report says both.
+
+**Fuel in KovaaKs [read]** (0x14106c440). Each second with the jetpack takes a second of fuel, of which there are
+`JetpackFullFuelTime` at first. Without the jetpack, `JetpackFuelIncPerSec` comes back each second, on the ground and with
+`JetpackFuelRegensInAir` also in the air. An empty jetpack stops for 0.25 s. So with r new fuel per second, it is on
+for r / (1 + r) of the time at most, which is half of the time in all installed scenarios where this matters.
+
+**Conversion.** The jetpack of Aimbeast has no fuel. If the first fuel of a bot that nothing kills ends before half of the run is
+over, the chance of its jump key becomes r / (1 + r). Bots that die keep their chance, because they hardly live for the
+13 seconds and more that the first fuel lasts. That changed 21 scenarios. Mean heights over an endless life **[simulated]**:
+
+| Target | With endless fuel | Now | KovaaKs |
+|---|---|---|---|
+| VT AirStrafe Advanced | 906 cm | 374 cm | 288 cm |
+| AA4V OW | 561 cm | 217 cm | 204 cm |
+| Air Angelic 4 Voltaic | 556 cm | 217 cm | 200 cm |
+
+**Limits.** At the start of a run, the target is lower than in KovaaKs, where the jetpack still has all of its fuel. Fuel that only
+comes back on the ground is still taken as endless. Targets like those of 1w2ts Pasu Perfected rise higher the longer they live,
+while KovaaKs lets them sink after about 13 seconds.
