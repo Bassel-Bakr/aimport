@@ -2,6 +2,14 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.1.0-beta.6 – 2026-12-25
+
+### New
+
+- The program opens in a window of its own instead of a page in your browser. It is called `AimPort.exe` now, has an icon, and
+  has no black console window any more. Choices such as the theme and unsaved copies from the browser are not taken over, so
+  save your copies first.
+
 ## 0.1.0-beta.5 – 2026-12-25
 
 ### Better

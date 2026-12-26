@@ -6,6 +6,7 @@ mod likes;
 mod page;
 mod runs;
 mod server;
+mod shown;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -29,7 +30,9 @@ use simulation::session::finish;
 /// The port that the page usually has.
 const PORT: u16 = 4747;
 
-/// What the user chose for the app.
+pub use shown::show;
+
+/// What the user chose for the server.
 #[derive(Default)]
 pub struct Options {
     /// The folder of Steam or of one of its libraries, unless the app looks for it.
@@ -75,21 +78,9 @@ struct Line {
     is_shared: bool,
 }
 
-/// Runs the app until the user stops it.
+/// Serves the app to a browser on this computer until the user stops it.
 pub fn run(options: Options) -> Result<String, String> {
-    let steam = options.steam.as_deref().map_or_else(Steam::find, Steam::at);
-    let scenarios = catalog::list(&steam);
-    if scenarios.is_empty() {
-        return Err(format!(
-            "{steam}: there are no scenarios of KovaaKs or Aimbeast; name the folder of Steam with aimport app --steam <FOLDER>"
-        ));
-    }
-    let app = Arc::new(App {
-        steam,
-        scenarios: RwLock::new(scenarios.into_iter().map(Arc::new).collect()),
-        runs: Runs::default(),
-        likes: Likes::default(),
-    });
+    let app = Arc::new(App::open_steam(options.steam.as_deref())?);
     let version = env!("CARGO_PKG_VERSION");
     server::serve(
         server::listen(options.port, PORT)?,
@@ -123,6 +114,23 @@ fn open(address: &str) {
 }
 
 impl App {
+    /// Lists the scenarios of a folder of Steam, or of the one that is found.
+    fn open_steam(folder: Option<&Path>) -> Result<Self, String> {
+        let steam = folder.map_or_else(Steam::find, Steam::at);
+        let scenarios = catalog::list(&steam);
+        if scenarios.is_empty() {
+            return Err(format!(
+                "{steam}: there are no scenarios of KovaaKs or Aimbeast; name the folder of Steam with --steam <FOLDER>"
+            ));
+        }
+        Ok(Self {
+            steam,
+            scenarios: RwLock::new(scenarios.into_iter().map(Arc::new).collect()),
+            runs: Runs::default(),
+            likes: Likes::default(),
+        })
+    }
+
     /// Answers a request of the page. Only the page itself can change something.
     fn answer(self: &Arc<Self>, request: &Request) -> Answer {
         match (request.method.as_str(), request.path.as_str()) {

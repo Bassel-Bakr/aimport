@@ -1,4 +1,4 @@
-//! Builds the page of the app with Bun, and lists its files for the program (docs/app.md).
+//! Builds the page of the app with Bun, lists its files for the program, and gives the window its icon (docs/app.md).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -27,7 +27,10 @@ const KINDS: [(&str, &str); 4] = [
     ("woff2", "font/woff2"),
 ];
 
-/// Builds the page, or stops the build with the reason.
+/// The icon of the program for players, in the form that the linker of Windows needs.
+const ICON: &str = "window.rc";
+
+/// Builds the page and the icon, or stops the build with the reason.
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     for source in SOURCES {
@@ -35,6 +38,11 @@ fn main() {
     }
     for text in HELP {
         println!("cargo::rerun-if-changed=../../{text}");
+    }
+    println!("cargo::rerun-if-changed={ICON}");
+    let icon = embed_resource::compile_for(ICON, ["aimport-window"], embed_resource::NONE);
+    if let Err(reason) = icon.manifest_optional() {
+        println!("cargo::error=the icon cannot be built: {reason}");
     }
     if let Err(reason) = watch_props().map_err(describe).and_then(|()| build()) {
         println!("cargo::error=the page cannot be built: {reason}");

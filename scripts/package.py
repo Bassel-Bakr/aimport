@@ -26,6 +26,15 @@ PAGE_PARTS = {
 }
 """The licenses of what is in the page besides its scripts."""
 
+LICENSES = ROOT / "scripts" / "licenses"
+"""The folder with the licenses that crates name, but do not have as a file."""
+
+MISSING = {
+    "webview2-com": ["webview2-com.txt"],
+    "webview2-com-sys": ["webview2-com.txt", "webview2-loader.txt"],
+}
+"""The crates without such a file, and their licenses in that folder. The second one is that of Microsoft."""
+
 LUCIDE = """ISC License
 
 Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2023 as part of Feather (MIT).
@@ -63,12 +72,12 @@ def build():
     flags += ["-Ctarget-feature=+crt-static"]
     environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     run("cargo", "build", "-q", "--release", "-p", "aimport-desktop", "--target-dir", str(TARGET), env=environment)
-    return (TARGET / "release" / "aimport.exe").read_bytes()
+    return (TARGET / "release" / "aimport-window.exe").read_bytes()
 
 
 def crates(own):
-    """Yields the name and the folder of each crate by others that one of our own is built from."""
-    listed = run("cargo", "tree", "-p", own, "-e", "normal", "--prefix", "none", "-f", "{p}")
+    """Yields the name and the folder of each crate by others that is inside one of our own programs."""
+    listed = run("cargo", "tree", "-p", own, "-e", "normal,no-proc-macro", "--prefix", "none", "-f", "{p}")
     used = set(re.findall(r"^(\S+) v(\S+)", listed, re.MULTILINE))
     data = json.loads(run("cargo", "metadata", "--format-version", "1", "--locked"))
     for package in data["packages"]:
@@ -80,6 +89,7 @@ def join(texts, used):
     """Joins the licenses in `texts` and those of crates. The same text is only there once."""
     for name, folder in sorted(used):
         files = [path for path in folder.iterdir() if re.match(r"(?i)(licen[sc]e|copying|unlicense)", path.name)]
+        files = files or [LICENSES / file for file in MISSING.get(name.split()[0], [])]
         if not files:
             sys.exit(f"{name} has no file with its license")
         for path in files:
@@ -119,7 +129,7 @@ def main():
     """Builds, checks and writes the zip."""
     program = build()
     files = {
-        "aimport.exe": program,
+        "AimPort.exe": program,
         "README.txt": (ROOT / "README.md").read_bytes(),
         "LICENSES.txt": licenses().encode(),
     }

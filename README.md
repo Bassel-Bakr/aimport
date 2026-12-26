@@ -8,23 +8,23 @@ This is a beta. Few conversions have been played in the real games so far, so pl
 ## Start
 
 1. Unpack the whole zip into a folder.
-2. Double-click `aimport.exe`. Windows warns you the first time, because the program is not signed.
-3. A window with the version opens, and then a page in your browser. Closing the window stops the program.
+2. Double-click `AimPort.exe`. Windows warns you the first time, because the program is not signed.
+3. The app opens in a window. Closing it stops the program.
 
 The program finds both games by itself, on any drive. If it does not, open a terminal in its folder and name the folder of
 Steam:
 
-    .\aimport.exe app --steam "E:\Steam"
+    .\AimPort.exe --steam "E:\Steam"
 
 ## Convert a scenario
 
 1. Choose a scenario in the list. The upper picture is the original, the lower one is the conversion.
 2. Read the report. It lists what the conversion leaves out or only comes close to.
-3. "Play" lets you try either version in the page. "Edit a copy" changes a copy of the scenario.
+3. "Play" lets you try either version in the app. "Edit a copy" changes a copy of the scenario.
 4. "Install" puts the conversion into the other game, named "Kov2Beast ..." or "Beast2Kov ...". Your original stays as it
    is. If the game is open and does not list it, start it again.
 
-If an older conversion has the same name, the page asks before it replaces it, and keeps the old files in the folder
+If an older conversion has the same name, the app asks before it replaces it, and keeps the old files in the folder
 `aimport-backup` in your user folder. To remove a conversion, delete the files that start with its name from the folders of
 the game.
 
@@ -39,9 +39,9 @@ Please convert your own scenarios, or ask the author before you share a conversi
 - Aimbeast has no setting for some things: another body or speed of the player, a second weapon to choose, damage that falls with
   distance, lives, difficulty that adapts to you, and some rules for points.
 - Bent and round parts of maps are built from simple shapes. Text labels are left out.
-- The pictures in the page are a simulation, not the games. Bots there do not react to your hits.
+- The pictures in the app are a simulation, not the games. Bots there do not react to your hits.
 
-The button "Help" in the page has more: a table of all features with their equivalent in the other game, how AimPort is
+The button "Help" in the app has more: a table of all features with their equivalent in the other game, how AimPort is
 tested, known issues and plans.
 
 The program never starts the games and never touches your scores.
@@ -52,8 +52,8 @@ Please send this to whoever gave you the program:
 
 - the name of the scenario, and which game it comes from
 - what happens in the original, and what happens in the conversion (a short video helps a lot)
-- the report from the page
-- the version, which is in the window of the program
+- the report from the app
+- the version, which is in the title of the window
 
 ## License
 

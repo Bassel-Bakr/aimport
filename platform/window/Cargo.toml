@@ -1,0 +1,18 @@
+[package]
+name = "aimport-window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "window"
+doctest = false
+
+[dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+
+[build-dependencies]
+tauri-build = "2.8.1"

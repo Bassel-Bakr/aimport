@@ -11,6 +11,7 @@ members = [
     "core/convert",
     "apps/desk",
     "platform/desktop",
+    "platform/window",
     "apps/desktop",
     "apps/web",
     "core/tests",
@@ -23,7 +24,7 @@ codegen-units = 1
 strip = true
 
 [workspace.package]
-version = "0.1.0-beta.5"
+version = "0.1.0-beta.6"
 edition = "2024"
 license = "MIT"
 
@@ -47,6 +48,7 @@ aimport-aimbeast = { path = "core/trainers/aimbeast" }
 aimport-convert = { path = "core/convert" }
 aimport-desk = { path = "apps/desk" }
 aimport-platform = { path = "platform/desktop" }
+aimport-window = { path = "platform/window" }
 clap = { version = "4", features = ["derive"] }
 flate2 = "1.1.11"
 serde = { version = "1.0.230", features = ["derive"] }

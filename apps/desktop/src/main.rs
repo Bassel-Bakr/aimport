@@ -1,19 +1,15 @@
 //! The `aimport` command, which converts scenarios, and inspects and validates
 //! the files of all games.
 
-mod app;
-mod convert;
-mod convert_all;
-mod game_file;
-
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use contracts::{Effort, Options};
-use convert_all::{Request, convert_all};
-use game_file::GameFile;
+use desktop::convert_all::{Request, convert_all};
+use desktop::game_file::{self, GameFile};
+use desktop::{app, convert};
 
 /// Command line arguments.
 #[derive(Parser)]
