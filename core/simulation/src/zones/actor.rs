@@ -588,6 +588,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let speed = body.speed[0].hypot(body.speed[1]).hypot(climb.speed);
         let view = |own: &Own, right, leads_away| View {
             now,
+            rests: own.rests,
             side: Side::of(own),
             speed,
             leads_away,

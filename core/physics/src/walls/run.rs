@@ -170,6 +170,7 @@ impl<'a, R: Rule> Run<'a, R> {
         let leads_away = self.leads_away(front);
         let view = |own: &Own, right, leads_away| View {
             now,
+            rests: own.rests,
             side: Side::of(own),
             speed: x.hypot(y).hypot(rise),
             leads_away,

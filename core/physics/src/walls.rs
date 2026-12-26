@@ -56,8 +56,11 @@ const BEGINS: u64 = 16;
 /// Number of ways to one side from which their usual time is known.
 const ENOUGH: usize = 6;
 
-/// How long a bot does not turn around because it is slow after it has turned around.
+/// How long it does not matter whether a bot is slow after it has turned around, or after its pause.
 const GRACE: f64 = 0.35;
+
+/// Time between two looks at whether a bot is slow.
+const LOOK: f64 = 0.02;
 
 /// Shortest time until a bot turns around at a wall.
 const SOONEST: f64 = 0.001;

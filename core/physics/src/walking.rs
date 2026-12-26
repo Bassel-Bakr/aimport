@@ -72,6 +72,15 @@ impl Own {
         self.until = self.rests + draw(time_of(&swing, is_back), dice);
     }
 
+    /// Takes a direction after a pause, which begins anew if the time for its last way ends in it.
+    pub fn stop(&mut self, now: f64, is_back: bool, dice: &mut Dice) {
+        let until = self.until;
+        self.go(now, is_back, true, dice);
+        if (now..self.rests).contains(&until) {
+            self.go(until, is_back, true, dice);
+        }
+    }
+
     /// Takes a direction or none, whatever its own times are, until something else ends that.
     pub fn hold(&mut self, half: Option<Half>, now: f64) {
         self.swing.get_or_insert_default();

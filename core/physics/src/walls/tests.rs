@@ -72,6 +72,96 @@ fn bots_turn_around_at_walls() {
     }
 }
 
+/// Returns the ways of a bot to its sides and its stops one after another, and how long each lasts. A stop has the way 0.
+fn ways(bot: &Walker, time: f64) -> Vec<(f64, f64)> {
+    let start = Start {
+        half: Half::There,
+        returns: true,
+    };
+    let run = Run::new(bot, &bot.movement, &bot.sideways, 0, Turning::both(bot));
+    let places: Vec<_> = run.begin(start).take((time / FRAME) as usize).collect();
+    let mut parts: Vec<(f64, f64)> = Vec::new();
+    for step in places.windows(2).map(|it| it[1] - it[0]) {
+        let way = if step.abs() < 5.0 { 0.0 } else { step.signum() };
+        match parts.last_mut() {
+            Some(last) if last.0 == way => last.1 += FRAME,
+            _ => parts.push((way, FRAME)),
+        }
+    }
+    parts
+}
+
+/// Returns how long the stops and the ways of a bot last that pauses for some time in the open, and how many ways
+/// lead to the same side as the one before.
+fn stops(pause: Range, delay: f64) -> ([Vec<f64>; 2], usize) {
+    let mut bot = walker(
+        0.5,
+        WallTurn {
+            delay: always(delay),
+            ..at(Some(0.5))
+        },
+    );
+    bot.movement.friction = 100.0;
+    bot.movement.braking_friction = 2.0;
+    bot.sideways.pause = pause;
+    bot.room = vec![Layer {
+        top: OPEN,
+        outlines: Vec::new(),
+    }];
+    let parts = ways(&bot, 600.0);
+    let parts = &parts[2..parts.len() - 1];
+    let of = |rests: bool| {
+        let parts = parts.iter().filter(|it| (it.0 == 0.0) == rests);
+        parts.map(|it| it.1).collect::<Vec<_>>()
+    };
+    let ways: Vec<_> = parts
+        .iter()
+        .map(|it| it.0)
+        .filter(|it| *it != 0.0)
+        .collect();
+    let same = ways.windows(2).filter(|it| it[0] == it[1]).count();
+    ([of(true), of(false)], same)
+}
+
+/// Being slow in a pause lets it begin anew once if it is short, and again and again if it is longer than the time in
+/// which nothing looks. The bot still goes to both sides in turns, for its whole times.
+#[test]
+fn pauses_begin_anew() {
+    let mean = |times: &[f64]| times.iter().sum::<f64>() / times.len() as f64;
+    let is_near = |found: f64, wanted: f64| (found - wanted).abs() < 0.05;
+    for (pause, delay, stop) in [
+        (Range::new(0.25, 0.3), 0.0, 0.29),
+        (Range::new(0.25, 0.3), 0.16, 0.45),
+        (Range::new(0.25, 0.3), 0.4, 0.28),
+    ] {
+        let ([rests, ways], same) = stops(pause, delay);
+        assert!(is_near(mean(&rests), stop), "{delay}: {}", mean(&rests));
+        assert!(is_near(mean(&ways), 0.5), "{delay}: {}", mean(&ways));
+        assert_eq!(same, 0);
+    }
+    let ([rests, ways], same) = stops(Range::new(0.35, 0.4), 0.0);
+    let longest = rests.iter().copied().fold(0.0, f64::max);
+    assert!((1.2..2.6).contains(&mean(&rests)), "{}", mean(&rests));
+    assert!(
+        longest > 4.0 && is_near(mean(&ways), 0.5) && same == 0,
+        "{longest}"
+    );
+}
+
+/// A bot that has just touched a wall when it turns around by its own time does not turn back to the wall for that.
+#[test]
+fn own_turns_answer_touches() {
+    let parts = ways(&walker(1.95, at(None)), 60.0);
+    let ways: Vec<_> = parts.iter().filter(|it| it.0 != 0.0).collect();
+    let whole = ways[1..ways.len() - 1].iter().map(|it| it.1);
+    let shortest = whole.fold(f64::INFINITY, f64::min);
+    assert!(
+        ways.len() > 25 && shortest > 1.8,
+        "{} {shortest}",
+        ways.len()
+    );
+}
+
 /// A bot that is slow for long at its start turns around there. It is on the other side then, unless its
 /// own time brings it back at once.
 #[test]

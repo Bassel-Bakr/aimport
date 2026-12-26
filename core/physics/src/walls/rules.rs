@@ -4,8 +4,8 @@
 
 use std::borrow::Borrow;
 
-use super::{GRACE, ROUNDED, ROUNDING, SOONEST, Walker};
-use crate::distances::draw;
+use super::{GRACE, LOOK, ROUNDED, ROUNDING, SOONEST, Walker};
+use crate::distances::{FRAME, draw};
 use crate::heights::dice::Dice;
 use crate::obstacles::Outline;
 use crate::walking::{Body, Own, dot, moved, way_to};
@@ -51,6 +51,8 @@ impl Side {
 pub struct View<'a, O> {
     /// The time.
     pub now: f64,
+    /// When its pause is over, or was.
+    pub rests: f64,
     /// Where it moves by its keys, or will after a pause.
     pub side: Side,
     /// Its whole speed, with that up or down.
@@ -90,7 +92,7 @@ pub trait Rule {
     /// Whether other bots push it to the side. They push it up and down with every rule.
     const IS_PUSHED: bool;
 
-    /// Whether it can also turn the bot around during a pause, which begins anew then.
+    /// Whether it also counts during a pause, which begins anew then.
     const DURING_PAUSES: bool;
 
     /// Returns how far from its surface the bot looks for walls.
@@ -102,7 +104,7 @@ pub trait Rule {
     /// Tells whether the bot may turn to a side by its own time.
     fn allows(&self, side: Side) -> bool;
 
-    /// Returns the side to which the bot turns now, if it does.
+    /// Returns the side to which the bot turns now, if it does. It stays the same if only its pause begins anew.
     fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side>;
 }
 
@@ -114,10 +116,12 @@ pub struct Turning {
     walls: Option<WallTurn>,
     /// Its highest speed.
     speed: f64,
-    /// Until when it does not care about being slow.
+    /// From when on it cares about being slow.
     grace: f64,
     /// When it turns around, if it is about to do that.
     pending: f64,
+    /// When the last pause was over that it knows of.
+    rested: f64,
 }
 
 impl Turning {
@@ -134,6 +138,7 @@ impl Turning {
             speed,
             grace: 0.0,
             pending: f64::INFINITY,
+            rested: 0.0,
         })
     }
 
@@ -143,12 +148,35 @@ impl Turning {
             return false;
         };
         let Some(share) = walls.speed else {
-            return view.leads_away.is_some_and(|away| away < 0.0);
+            return view.now >= view.rests && view.leads_away.is_some_and(|away| away < 0.0);
         };
         let limit = share * self.speed;
         let is_whole = share >= 1.0 && view.speed <= limit * (1.0 + ROUNDING);
         view.now >= self.grace
             && (view.speed < limit * (1.0 - ROUNDING) || (is_whole && dice.roll() < ROUNDED))
+    }
+
+    /// Tells whether being slow makes it turn around, and not only a wall.
+    fn looks(&self) -> bool {
+        self.walls.is_some_and(|walls| walls.speed.is_some())
+    }
+
+    /// Forgets that it is about to turn around, and does not care about being slow for a while from a time on. The first
+    /// look after that comes by chance.
+    fn settle(&mut self, from: f64, dice: &mut Dice) {
+        self.pending = f64::INFINITY;
+        if self.looks() {
+            self.grace = from + GRACE + LOOK * dice.roll();
+        }
+    }
+
+    /// Hears that the pause of a bot is over, if nothing made it begin anew before.
+    fn rest(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) {
+        let is_over = view.rests != self.rested && view.now >= view.rests;
+        if is_over && self.pending >= view.rests {
+            self.rested = view.rests;
+            self.settle(view.rests, dice);
+        }
     }
 }
 
@@ -161,28 +189,30 @@ impl Rule for Turning {
         0.0
     }
 
-    fn turned(&mut self, now: f64) {
-        self.grace = now + GRACE;
-        if self.walls.is_some_and(|walls| walls.speed.is_some()) {
-            self.pending = f64::INFINITY;
-        }
-    }
+    fn turned(&mut self, _: f64) {}
 
     fn allows(&self, _: Side) -> bool {
         true
     }
 
     fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<Side> {
-        if view.now >= self.pending {
-            self.pending = f64::INFINITY;
-            self.grace = view.now + GRACE;
-            return Some(view.side.opposite());
-        }
         if self.pending == f64::INFINITY && self.is_stopped(view, dice) {
             let delay = self.walls.map_or(Range::default(), |walls| walls.delay);
-            self.pending = view.now + draw(delay, dice).max(SOONEST);
+            let looked = self.grace.max(view.now - FRAME);
+            let noticed = if self.looks() { looked } else { view.now };
+            self.pending = noticed + draw(delay, dice).max(SOONEST);
         }
-        None
+        self.rest(view, dice);
+        if view.now < self.pending {
+            return None;
+        }
+        let rests = self.pending < view.rests;
+        self.settle(view.now, dice);
+        Some(if rests {
+            view.side
+        } else {
+            view.side.opposite()
+        })
     }
 }
 
@@ -222,6 +252,10 @@ pub fn obey<R: Rule>(
     let turn = rule.turn(view, dice);
     if let Some(side) = turn.filter(|_| R::DURING_PAUSES || view.now >= own.rests) {
         let is_back = side == Side::Right;
-        own.go(view.now, is_back, is_back != own.is_back, dice);
+        if R::DURING_PAUSES {
+            own.stop(view.now, is_back, dice);
+        } else {
+            own.go(view.now, is_back, is_back != own.is_back, dice);
+        }
     }
 }

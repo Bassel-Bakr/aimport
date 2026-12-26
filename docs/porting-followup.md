@@ -1964,8 +1964,24 @@ left and right, also if the bot moves ahead and back.
   opposite ones. If the opposite ones lead better away from the wall, the bot turns around after a time between
   `BlockedMovementReactionMin` and `Max`.
 - `BlockedMovementPercent` (`FUN_1411d9a20`): every 0.02 s, the game looks whether the speed is below that
-  share of `MaxWalkSpeed`. If so, the bot turns around after the same time, and then nothing happens for
-  0.35 s. An own turn to a side also gives 0.35 s, one ahead or back does not.
+  share of `MaxWalkSpeed`. If so, the bot turns around after the same time (`FUN_1411d3a80`), and the game does not look
+  for 0.35 s.
+
+**Pauses and the second rule [read in the code, 2026-12-26].** A turn of any kind first draws the pause between
+`StrafeSwapMinPause` and `Max` (`FUN_1411d8710`). Only at the end of that, the bot goes to the other side and draws the time for it
+(`FUN_1411d65d0`), a turn that is still to come because of the speed is dropped, and the game does not look for 0.35 s
+(`FUN_1411cba40`). So:
+
+- The game also looks during a pause, in which every bot is slow. The pause then begins anew, but the bot still turns around only
+  once. A pause of 0.25 to 0.3 s with a reaction of 0.125 to 0.2 s lasts about 0.45 s.
+- If a pause is longer than 0.35 s, the game looks again before its end, and it begins anew once more. In TrackStop Easy, with pauses
+  of 0.35 to 0.4 s, one in five gets through, and the others make the target stop for up to several seconds.
+- The time to one side goes on while a pause begins because of the speed. If it ends in that pause, that begins anew too.
+- A touch does the same as being slow (`FUN_1411d4330`): it makes a pause begin anew, and the end of a pause drops one that waits. Only
+  the 0.35 s do not follow. That a bot which rests at a wall does not touch it is [inferred], because it does not move into it.
+
+Until 2026-12-26, AimPort let the 0.35 s begin with the pause, and turned the bot around each time that its pause began anew. The
+target of TrackStop Easy stood still for 98% of the time.
 
 The second rule does not know about walls. Three things follow from that:
 
