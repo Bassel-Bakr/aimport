@@ -8,7 +8,7 @@ use aimbeast::file::schema::CLASSES;
 use contracts::Effort;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Change, Half, Held, Range};
-use contracts::trainer::{FileName, Trainer, find_nothing};
+use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
 use kovaaks::Kovaaks;
 use physics::obstacles::Obstacles;
 
@@ -144,6 +144,11 @@ fn convert_text(text: &str) -> Files {
 
 /// Does the same with an effort.
 fn convert_text_with(text: &str, effort: Effort) -> Files {
+    convert_next_to(text, &find_nothing, effort)
+}
+
+/// Does the same with other files next to the scenario.
+fn convert_next_to(text: &str, find_file: FindFile, effort: Effort) -> Files {
     let text = with_plain(text);
     let result = convert::convert(
         &Kovaaks,
@@ -151,7 +156,7 @@ fn convert_text_with(text: &str, effort: Effort) -> Files {
         text.as_bytes(),
         "File",
         "Box",
-        &find_nothing,
+        find_file,
         effort,
     );
     let (new, report) = result.expect("the needed names are there");
@@ -168,6 +173,34 @@ fn convert_text_with(text: &str, effort: Effort) -> Files {
 /// Converts the common profiles, after adding settings to the one with a name.
 fn convert_with(name: &str, settings: &str) -> Files {
     convert("", &with(PROFILES, name, settings))
+}
+
+/// Returns a file of KovaaKs with one recording, which presses left or right from each of some times on.
+fn recorded(name: &str, steps: &[(f32, f32)]) -> Vec<u8> {
+    let text = [
+        &(name.len() as i32 + 1).to_le_bytes(),
+        name.as_bytes(),
+        &[0],
+    ]
+    .concat();
+    let count = (steps.len() as i32).to_le_bytes();
+    let step = |(time, right): &(f32, f32)| {
+        let numbers = [*time, 0.0, 0.0, 0.0, *right].map(f32::to_le_bytes);
+        [numbers.as_flattened(), &[0; 32 + 4 + 4 + 32 + 36 + 1]].concat()
+    };
+    let steps: Vec<_> = steps.iter().flat_map(step).collect();
+    let one = 1_i32.to_le_bytes();
+    let recording = [
+        &0x54be_a945_u32.to_le_bytes(),
+        &one,
+        &text[..],
+        &count,
+        &steps,
+    ]
+    .concat();
+    let start = 0x4eee_fa5e_u32.to_le_bytes();
+    let end = 0x2bc7_3598_u32.to_le_bytes();
+    [&start, &one, &text[..], &recording, &[0; 8], &end].concat()
 }
 
 /// Adds settings to the section with a name.
@@ -229,6 +262,44 @@ fn files_refer_to_each_other() {
         ("Weapon", text("PISTOL")),
     ];
     files.assert_records("Box - A.bot", &expected);
+}
+
+/// A recording that starts when a bot appears is all that moves it, even if it does not dodge.
+#[test]
+fn recordings_of_bots_are_converted() {
+    let sections = with(PROFILES, "A", "NoDodging=true");
+    let more = "PlaybackOnSpawn=Tape\nPlaybackOptions.PlaybackMode=Input\nPlaybackOptions.OverrideMovement=true\n\
+                PlaybackOptions.LoopUponCompletion=true";
+    let sections = with(&sections, "Body", more);
+    let plain = format!("{TOP}\n{sections}[Map Data]\nreflex map version 8");
+    let steps = [
+        (0.0, 1.0),
+        (0.5, -1.0),
+        (1.5, 0.0),
+        (1.75, 1.0),
+        (2.0, -1.0),
+        (2.5, 1.0),
+        (3.0, 0.0),
+    ];
+    let file = recorded("Tape", &steps);
+    let find_file = |name: &FileName| (name.to_string() == "File.bin").then(|| file.clone());
+    let files = convert_next_to(&plain, &find_file, Effort::Quick);
+    let expected = [
+        ("MovementProfilesType", text("TDS")),
+        ("MovementProfile01", text("Box - Tape")),
+        ("MovementProfilesCount", float(1.0)),
+        ("EnableBotMovement?", flag(true)),
+        ("MovementSpeed", float(500.0)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+    let actions = [
+        "Idle", "Right", "Left", "Idle", "Right", "Left", "Right", "Idle",
+    ];
+    files.assert_records("Box - Tape.tds", &[("A_Idle_Actions", texts(&actions))]);
+    files.assert_section("File.bin", Outcome::Approximated, "random place");
+    let lost = convert_text(&plain);
+    lost.assert_records("Box - A.bot", &[("EnableBotMovement?", flag(false))]);
+    lost.assert_section("File.bin", Outcome::NotConverted, "is missing");
 }
 
 /// A ball with the radius 25 has the size 1, a box is twice that long, and other

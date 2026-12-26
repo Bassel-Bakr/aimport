@@ -4040,10 +4040,16 @@ that use one have it (`kovaaks-decompiled.md` §10).
   Aimbeast's own code does stop such a bot **[run in the interpreter]**: Palace 3 of Plaza Palace Easy stands still for 0.2 s after
   each of its long strafes, 13.7% of 40 s. The times of KovaaKs give 13.3%. Until 2026-12-24, it went ahead or back meanwhile.
 
-The others are not converted yet, and the bots keep their own times:
-- `What the!` (AAAA TrackStop) and `AvasiveStrafes` (both Revolving Avasive Easier): 17 and 18 seconds of keys. A recording of
-  Aimbeast with 7 entries always plays the same 5 steps, and a bot can have 10 movement profiles in order. So about 50
-  steps could be repeated exactly [read in the code, not tried].
+- `What the!` (AAAA TrackStop) moves the bot from the moment it appears, because the character of the bot has it as
+  `PlaybackOnSpawn`. It takes the place of all movement profiles, so it also moves a bot with `NoDodging`. It has 17 seconds of keys with
+  111 changes, and becomes a `.tds` like that of a player (C-094): Aimbeast plays 5 directions in a row from a random place, then 5 from
+  another one, so the strafes last as long as before, but come in another order. The view, the jumps and the crouching of the recording
+  are left out, and the report says both. Until 2026-12-26, this bot stood still. `AvasiveStrafes` (both Revolving Avasive Easier) moves
+  the player (C-094).
+
+A recording of Aimbeast with 7 entries always plays the same 5 steps, and a bot can have 10 movement profiles in order. So about 50 steps
+could be repeated exactly [read in the code, not tried]. No recording with directions in a movement profile is installed. The report says
+that such a one is not converted, and the bot keeps its own times.
 
 **Pushes that stay lost** (C-061). The dash in Flip off Flick Random lasts 0 s, and its character has a highest speed of almost 0 in
 the air. How far that moves it is not known. The pushes in Inclined Static Tracking come by a chance while a target is hurt, and no

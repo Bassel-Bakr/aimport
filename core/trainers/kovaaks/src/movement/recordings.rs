@@ -9,7 +9,7 @@ use crate::file::kinds::{BOT, DASH, DODGE};
 use crate::file::names::weighted;
 use crate::file::profiles::{Profiles, show};
 use crate::file::recordings::{EXTENSION, Recording, Step, read};
-use contracts::scenario::profiles::{self, Bot, Half, Heading, Held, Pattern};
+use contracts::scenario::profiles::{self, Bot, Half, Heading, Held, Pattern, recorded_swing};
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FileName, FindFile};
 use support::settings::Settings;
@@ -21,14 +21,14 @@ const MISSING: &str =
 /// Reason for recordings that cannot be read.
 const DAMAGED: &str = "the file with the recorded movement is damaged";
 
-/// Reason for a character that plays a recording, as its table has it. It goes away for a player who does.
+/// Reason for a character that plays a recording, as its table has it. It goes away if that is converted.
 const RECORDED: &str = "recorded movement is not converted yet";
 
-/// Reason for a recording of the player that has more than directions.
+/// Reason for a recording that starts when a character appears, and has more than directions.
 const ONLY_WAYS: &str = "only the directions of the recording are converted, but not its view, its shots, its abilities, jumping and \
      crouching";
 
-/// Reason for a recording of the player that ends.
+/// Reason for a recording that starts when a character appears, and ends.
 const ONCE: &str = "the recording plays again and again, but only once in the source";
 
 /// What a recording can take over besides the movement.
@@ -131,50 +131,113 @@ pub(crate) fn attach(
     }
 }
 
-/// Lets a recording move the player, if the character of the player plays one when it appears (docs/porting-followup.md,
-/// C-094). Returns the file if it does not help.
+/// A recording that moves a character from the moment it appears.
+struct Played {
+    /// Its name.
+    name: String,
+    /// What it does again and again.
+    recording: profiles::Recording,
+    /// What it has that is not converted.
+    caveats: Vec<&'static str>,
+}
+
+impl Played {
+    /// Returns the recording that a character plays when it appears, if that moves it, or why it does not help.
+    fn find(
+        character: &Settings,
+        name: &str,
+        find_file: FindFile,
+    ) -> Result<Option<Self>, &'static str> {
+        let wanted = character.text("PlaybackOnSpawn");
+        if wanted.is_empty() || !takes_over(character) {
+            return Ok(None);
+        }
+        let recordings = find(name, find_file)?;
+        let mut recordings = recordings.iter();
+        let found = recordings.find(|it| it.name.eq_ignore_ascii_case(wanted));
+        Ok(found.and_then(|found| Self::new(character, found)))
+    }
+
+    /// Returns what a recording does to a character, if it moves it at all.
+    fn new(character: &Settings, found: &Recording) -> Option<Self> {
+        let steps = directions(found);
+        let run = steps.len();
+        let keys = |it: &Step| it.jumps || it.crouches;
+        let more = OTHERS.iter().any(|key| character.flag(key)) || found.steps.iter().any(keys);
+        let once = !character.flag("PlaybackOptions.LoopUponCompletion");
+        let caveats = [(more, ONLY_WAYS), (once, ONCE)].into_iter();
+        let caveats = caveats.filter_map(|(is_so, reason)| is_so.then_some(reason));
+        (run > 0).then(|| Self {
+            name: found.name.clone(),
+            recording: profiles::Recording { steps, run },
+            caveats: caveats.collect(),
+        })
+    }
+
+    /// Returns the movement pattern of a bot that does nothing but play it.
+    fn into_pattern(self, file: String) -> Sourced<Pattern> {
+        let steps = &self.recording.steps;
+        Sourced {
+            value: Pattern {
+                name: self.name,
+                weight: 1.0,
+                sideways: recorded_swing(steps, |step| step.sideways),
+                forward: recorded_swing(steps, |step| step.forward),
+                recording: Some(self.recording),
+                ..Pattern::default()
+            },
+            sources: vec![file],
+            caveats: self.caveats,
+        }
+    }
+
+    /// Returns how it moves the player.
+    fn into_possession(self, file: String) -> Sourced<profiles::Possession> {
+        Sourced {
+            value: profiles::Possession {
+                name: self.name,
+                recording: self.recording,
+                turns: false,
+            },
+            sources: vec![file],
+            caveats: self.caveats,
+        }
+    }
+}
+
+/// Lets recordings move the player and the bots whose characters play one when they appear (docs/porting-followup.md,
+/// C-087 and C-094). Returns the file if it does not help.
 pub(crate) fn possess(
     scenario: &mut Scenario,
     document: &Document,
     name: &str,
     find_file: FindFile,
 ) -> Option<Lost> {
-    let character = &scenario.character.value;
-    let character = Profiles::new(&document.sections).character(character);
-    let wanted = character.text("PlaybackOnSpawn");
-    let player = scenario.player.as_mut()?;
-    if wanted.is_empty() || !takes_over(&character) {
-        return None;
-    }
+    let profiles = Profiles::new(&document.sections);
     let file = format!("{name}.{EXTENSION}");
-    let recordings = match find(name, find_file) {
-        Ok(recordings) => recordings,
-        Err(reason) => return Some((file, reason)),
+    let mut lost = None;
+    let mut played = |character: &str| {
+        let character = profiles.character(character);
+        let found = Played::find(&character, name, find_file);
+        found.unwrap_or_else(|reason| {
+            lost = Some((file.clone(), reason));
+            None
+        })
     };
-    let mut recordings = recordings.iter();
-    let found = recordings.find(|it| it.name.eq_ignore_ascii_case(wanted))?;
-    let steps = directions(found);
-    if steps.is_empty() {
-        return None;
+    if let Some(player) = &mut scenario.player
+        && let Some(found) = played(&scenario.character.value)
+    {
+        player.caveats.retain(|reason| *reason != RECORDED);
+        player.value.possession = Some(found.into_possession(file.clone()));
     }
-    let run = steps.len();
-    let possession = profiles::Possession {
-        name: found.name.clone(),
-        recording: profiles::Recording { steps, run },
-        turns: false,
-    };
-    let keys = |it: &Step| it.jumps || it.crouches;
-    let more = OTHERS.iter().any(|key| character.flag(key)) || found.steps.iter().any(keys);
-    let once = !character.flag("PlaybackOptions.LoopUponCompletion");
-    let caveats = [(more, ONLY_WAYS), (once, ONCE)].into_iter();
-    let caveats = caveats.filter_map(|(is_so, reason)| is_so.then_some(reason));
-    player.caveats.retain(|reason| *reason != RECORDED);
-    player.value.possession = Some(Sourced {
-        value: possession,
-        sources: vec![file],
-        caveats: caveats.collect(),
-    });
-    None
+    let bots = scenario.bots.value.kinds.iter_mut();
+    for bot in bots.filter_map(|kind| kind.profile.as_mut()) {
+        if let Some(found) = played(&bot.value.character.name) {
+            bot.caveats.retain(|reason| *reason != RECORDED);
+            bot.value.patterns = vec![found.into_pattern(file.clone())];
+        }
+    }
+    lost
 }
 
 /// Tells whether the recording of a profile presses the keys for the movement.

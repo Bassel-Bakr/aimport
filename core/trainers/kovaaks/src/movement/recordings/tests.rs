@@ -304,6 +304,50 @@ fn recordings_move_the_player() {
     assert_eq!(possession.caveats, [ONLY_WAYS, ONCE]);
 }
 
+/// A recording that starts when a bot appears is all that moves it, even if it does not dodge. Without the file, the bot
+/// stays as it is.
+#[test]
+fn recordings_move_bots() {
+    let text = format!(
+        "Name=Test\nPlayerProfile=Me\nMapName=Map\nAddedBots=Bot.bot\n\n[Bot Profile]\nName=Bot\nCharacterProfile=Body\n\
+         DodgeProfileNames=Dodge\nNoDodging=true\n\n[Character Profile]\nName=Body\nPlaybackOnSpawn=taped\n\
+         PlaybackOptions.PlaybackMode=Input\nPlaybackOptions.OverrideRotation=true\n{LOOPS}\n\n[Dodge Profile]\n\
+         Name=Dodge\n\n[Map Data]\n{{}}"
+    );
+    let step = |time, right| Step {
+        time,
+        right,
+        ..Step::default()
+    };
+    let file = write(&[Recording {
+        name: "Taped".to_owned(),
+        steps: vec![step(0.0, 1.0), step(0.5, -1.0), step(1.5, -1.0)],
+    }]);
+    let document = Document::parse(&text).expect("the scenario is valid");
+    let bot = |find_file: FindFile| {
+        let (mut scenario, _) = read::read(&document, "File").expect("the scenario is valid");
+        let lost = possess(&mut scenario, &document, "File", find_file);
+        let mut kinds = scenario.bots.value.kinds.into_iter();
+        let bot = kinds.next().and_then(|kind| kind.profile);
+        (bot.expect("there is a bot"), lost)
+    };
+    let (found, lost) = bot(&|_| Some(file.clone()));
+    assert_eq!(lost, None);
+    assert!(!found.caveats.contains(&RECORDED));
+    let [pattern] = &found.value.patterns[..] else {
+        panic!("only the recording moves the bot");
+    };
+    assert_eq!(pattern.sources, ["File.bin"]);
+    assert_eq!(pattern.caveats, [ONLY_WAYS]);
+    let recording = pattern.value.recording.as_ref();
+    assert_eq!(recording.map(|it| (it.steps.len(), it.run)), Some((2, 2)));
+    let sideways = pattern.value.sideways.map(|it| (it.there, it.back));
+    assert_eq!(sideways, Some((Range::new(1.0, 1.0), Range::new(0.5, 0.5))));
+    let (found, lost) = bot(&|_| None);
+    assert_eq!(lost, Some(("File.bin".to_owned(), MISSING)));
+    assert!(found.value.patterns.is_empty() && found.caveats.contains(&RECORDED));
+}
+
 /// A recording that leaves the movement to the player is still lost.
 #[test]
 fn other_recordings_leave_the_player() {

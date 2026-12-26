@@ -19,7 +19,7 @@ nothing there. The last column says how many scenarios really play differently w
 | What | Notes | Play differently |
 |---|---|---|
 | Single pushes of a bot without gravity or at hits: Inclined Static Tracking, Flip off Flick Random, Emotional Damage (C-061), pushes up or down that nothing stands in for | 85 before C-061 | about 6 |
-| Recorded movement of KovaaKs with directions: AAAA TrackStop and two Revolving scenarios. Where a recording only stops the bot for a moment, that is converted (C-087) | 3 | 3 |
+| Recorded movement in a movement profile of KovaaKs, if it has directions. A recording that only stops the bot for a moment is converted, and so is one that starts when a bot or the player appears (C-087, C-094) | 0 | 0 |
 | Adaptive difficulty, put off by the user on 2026-12-23, because Aimbeast has no setting for it (C-086) | 8 | 8 |
 
 A second weapon to choose comes last of all.

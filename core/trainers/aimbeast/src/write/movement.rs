@@ -13,14 +13,14 @@ use crate::distance::write::NewDistance;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, Parts, number, scenario_text};
 use crate::file::presets::MOVEMENT_RECORDS;
-use crate::file::schema::MOVEMENT;
+use crate::file::schema::{MOVEMENT, RECORDING};
 use crate::flight::write::BEFORE_FLOORS;
 use crate::jump::boosts;
 use crate::jump::write::{bot_records, pattern_records};
 use crate::movement::restarts::{OTHER_WAY, is_known};
 use crate::movement::waiting::{early_moves, flights};
 use crate::movement::write::{Life, speeds_in_use, start_losses};
-use crate::movement::{freezes, restarts, waiting};
+use crate::movement::{freezes, restarts, takes, waiting};
 use crate::reaction::hits::Shots;
 use crate::score::penalties;
 use crate::wall::search::Keeping;
@@ -111,6 +111,22 @@ pub(crate) fn write(
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
         records.extend(distance::write::records(keeping));
+    }
+    if let [pattern] = patterns[..]
+        && let Some(recording) = &pattern.value.recording
+    {
+        let (steps, mixed) = takes::profile(recording);
+        let name = parts.add_records(&RECORDING, &pattern.value.name, steps)?;
+        let target = format!("{name}.{}", RECORDING.extension);
+        report.add_value(pattern, Some(target), mixed.as_slice());
+        records.extend([
+            ("MovementProfilesType", scenario_text("TDS")),
+            (PROFILES[0][0], scenario_text(&name)),
+            ("MovementSpeed", number(speed)),
+            ("EnableBotMovement?", Value::Bool(true)),
+            ("MovementProfilesCount", number(1.0)),
+        ]);
+        return Ok(records);
     }
     let share = |pattern: &Pattern| {
         let jumps = pattern.jumps.filter(|_| Way::new(bot) != Way::Tries);

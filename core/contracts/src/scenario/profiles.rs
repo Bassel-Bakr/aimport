@@ -713,6 +713,42 @@ impl Recording {
     }
 }
 
+/// Returns how long recorded steps go in one of two opposite directions, if they do. Steps in the same direction count as
+/// one, and the time in neither is a pause after each change.
+pub fn recorded_swing(steps: &[Step], way: fn(&Step) -> Option<Half>) -> Option<Swing> {
+    let mut times = [Vec::new(), Vec::new()];
+    let mut idle = 0.0;
+    let mut last = None;
+    for step in steps {
+        let direction = way(step);
+        let times = direction.map(|half| &mut times[usize::from(half == Half::Back)]);
+        match times {
+            None => idle += step.time,
+            Some(times) => match times.last_mut().filter(|_| last == direction) {
+                Some(longest) => *longest += step.time,
+                None => times.push(step.time),
+            },
+        }
+        last = direction;
+    }
+    let changes = times[0].len() + times[1].len();
+    let [there, back] = times.map(|times| similar(&times));
+    (changes > 0).then(|| Swing {
+        there,
+        back,
+        pause: Range::new(0.0, 2.0 * idle / changes as f64),
+    })
+}
+
+/// Returns the range with the same mean and deviation as some times.
+fn similar(times: &[f64]) -> Range {
+    let count = times.len().max(1) as f64;
+    let mean = times.iter().sum::<f64>() / count;
+    let squares = times.iter().map(|time| (time - mean).powi(2)).sum::<f64>();
+    let half = (3.0 * squares / count).sqrt().min(mean);
+    Range::new(mean - half, mean + half)
+}
+
 /// A part of a recording in which the directions stay the same.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Step {

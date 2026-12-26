@@ -11,7 +11,7 @@ use crate::file::parts::{NamedValue, encode, number};
 use crate::file::schema::RECORDING;
 use crate::movement::recordings::RUN;
 use contracts::Part;
-use contracts::scenario::profiles::{Half, Possession};
+use contracts::scenario::profiles::{Half, Possession, Recording};
 use contracts::scene::Press;
 use contracts::take::{Moves, Saved, Take};
 use std::error::Error;
@@ -94,9 +94,14 @@ pub(crate) fn possession(
     possession: &Possession,
     can_jump: bool,
 ) -> (Vec<NamedValue>, Vec<&'static str>) {
-    let Possession {
-        recording, turns, ..
-    } = possession;
+    let (records, mixed) = profile(&possession.recording);
+    let reasons = [(!possession.turns, TURNS), (can_jump, NO_JUMPS)].into_iter();
+    let reasons = reasons.filter_map(|(is_so, reason)| is_so.then_some(reason));
+    (records, mixed.into_iter().chain(reasons).collect())
+}
+
+/// Returns the records of a recording that a character repeats, and what the game does otherwise with it.
+pub(crate) fn profile(recording: &Recording) -> (Vec<NamedValue>, Option<&'static str>) {
     let holds = recording.steps.iter().map(|step| {
         let press = Press {
             forward: step.forward,
@@ -112,11 +117,7 @@ pub(crate) fn possession(
         enough(steps(&Vec::from_iter(holds)))
     };
     let is_mixed = !is_own && steps.len() > RUN;
-    let reasons = [(is_mixed, MIXED), (!turns, TURNS), (can_jump, NO_JUMPS)];
-    let reasons = reasons
-        .into_iter()
-        .filter_map(|(is_so, reason)| is_so.then_some(reason));
-    (records(&steps), reasons.collect())
+    (records(&steps), is_mixed.then_some(MIXED))
 }
 
 /// Returns the name of each direction after another one, and for how many seconds it lasts.
