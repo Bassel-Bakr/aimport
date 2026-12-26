@@ -20,6 +20,18 @@
     >
     }
   </label>
+  @if (!isWeb) {
+  <button
+    class="btn btn-icon btn-sm text-muted-foreground"
+    type="button"
+    data-tip="Read the folders again"
+    aria-label="Read the folders again"
+    [disabled]="catalog.isReading()"
+    (click)="catalog.reread()"
+  >
+    <span class="icon icon-[lucide--refresh-cw]" [class.animate-spin]="catalog.isReading()"></span>
+  </button>
+  }
   <button
     class="btn btn-icon btn-sm text-muted-foreground max-md:hidden"
     type="button"

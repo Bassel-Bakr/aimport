@@ -1,12 +1,12 @@
 //! Tests for the copies.
 
 use super::*;
-use crate::app::catalog;
+use crate::app::Line;
 use crate::app::likes::Likes;
 use crate::app::runs::Runs;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 /// A scenario with a bot in front of the player.
 const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nMapName=m.json\n\
@@ -120,4 +120,25 @@ fn copies_are_saved() {
         .clone();
     assert_eq!(fs::read_to_string(old).expect("it is there"), TEXT);
     fs::remove_dir_all(folder("save")).expect("only this test uses the folder");
+}
+
+/// Reading the folders again finds new scenarios and leaves out those that are gone, and all others keep their numbers.
+#[test]
+fn folders_are_read_again() {
+    let app = app("reread");
+    let names = |lines: Vec<Line>| {
+        let lines = lines.into_iter().map(|line| (line.id, line.name));
+        lines.collect::<Vec<_>>()
+    };
+    let named = |id: usize, name: &str| (id, name.to_owned());
+    let old = app.found(&request("", "")).expect("it is there");
+    let new = old.path.with_file_name("New.sce");
+    fs::write(&new, TEXT).expect("the folder is there");
+    assert_eq!(names(app.lines()), [named(0, "Old")]);
+    assert_eq!(names(app.reread()), [named(1, "New"), named(0, "Old")]);
+    fs::remove_file(&old.path).expect("the test has made it");
+    assert_eq!(names(app.reread()), [named(1, "New")]);
+    fs::write(&old.path, TEXT).expect("the folder is there");
+    assert_eq!(names(app.reread()), [named(1, "New"), named(0, "Old")]);
+    fs::remove_dir_all(folder("reread")).expect("only this test uses the folder");
 }

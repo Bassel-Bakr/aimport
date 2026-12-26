@@ -1,10 +1,10 @@
 //! Changes a copy of a scenario for the page (docs/builder.md).
 
 use std::path::PathBuf;
-use std::sync::{Arc, PoisonError};
+use std::sync::PoisonError;
 
 use super::App;
-use super::catalog::Found;
+use super::catalog::{self, Found};
 use super::server::Request;
 use contracts::trainer::Trainer;
 use desk::{Course, Fresh, Movement, Plan, Stretch};
@@ -28,6 +28,7 @@ impl App {
                 name,
                 game,
                 is_shared: false,
+                is_gone: false,
             }));
             files.extend(places);
         }
@@ -62,12 +63,7 @@ impl App {
     /// Adds scenarios to the list, unless they are in it.
     fn remember(&self, new: Vec<Found>) {
         let all = self.scenarios.write();
-        let mut all = all.unwrap_or_else(PoisonError::into_inner);
-        for found in new {
-            if !all.iter().any(|old| old.path == found.path) {
-                all.push(Arc::new(found));
-            }
-        }
+        catalog::merge(&mut all.unwrap_or_else(PoisonError::into_inner), new);
     }
 }
 

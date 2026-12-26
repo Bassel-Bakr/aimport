@@ -96,6 +96,11 @@ export class Server {
     return this.ask('/api/scenarios');
   }
 
+  /** Has the program read its folders again, and lists all scenarios. */
+  reread(): Promise<Line[]> {
+    return this.send('/api/scenarios', {});
+  }
+
   /** Says what all scenarios look like. The first time takes some seconds. */
   likes(): Promise<Like[]> {
     return this.ask('/api/traits');

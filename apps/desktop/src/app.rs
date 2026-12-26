@@ -138,6 +138,7 @@ impl App {
                 Answer::error("only the page of the app can do that").with_status("403 Forbidden")
             }
             ("GET", "/api/scenarios") => Answer::json(&self.lines()),
+            ("POST", "/api/scenarios") => Answer::json(&self.reread()),
             ("GET", "/api/traits") => Answer::json(&self.likes()),
             ("POST", "/api/traits") => Answer::result(self.copy_traits(request)),
             ("GET", "/api/play") => Answer::result(self.play(request)),
@@ -162,7 +163,9 @@ impl App {
             .scenarios
             .read()
             .unwrap_or_else(PoisonError::into_inner);
-        let lines = scenarios.iter().enumerate().map(|(id, found)| Line {
+        let lines = scenarios.iter().enumerate();
+        let lines = lines.filter(|(_, found)| !found.is_gone);
+        let lines = lines.map(|(id, found)| Line {
             id,
             name: found.name.clone(),
             game: found.game.name(),
@@ -171,6 +174,20 @@ impl App {
         let mut lines: Vec<_> = lines.collect();
         lines.sort_by_cached_key(|line| line.name.to_lowercase());
         lines
+    }
+
+    /// Reads the folders again, and lists all scenarios that are there now. The others keep their places in the list, because the
+    /// page and the runs name a scenario by its place.
+    fn reread(&self) -> Vec<Line> {
+        let now = catalog::list(&self.steam);
+        let all = self.scenarios.write();
+        let mut all = all.unwrap_or_else(PoisonError::into_inner);
+        for found in all.iter_mut() {
+            Arc::make_mut(found).is_gone = true;
+        }
+        catalog::merge(&mut all, now);
+        drop(all);
+        self.lines()
     }
 
     /// Says what each scenario looks like in which somebody sees a target.
