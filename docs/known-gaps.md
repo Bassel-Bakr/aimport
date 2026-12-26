@@ -132,8 +132,10 @@ In this order. What testers reported was not checked yet, so its cause is not kn
    - The force of jetpacks seems too low.
    - Random jump heights are lost. An event of Aimbeast could vary them.
    - The penalty of pressure scenarios does not become an event.
-   - Helper bots that keep a target away from walls are left out. Aimbeast's own look for walls could take their place.
-2. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with
+2. **Flying targets that helper bots push up or down** lose these pushes, in 14 scenarios. In 5 of them, a longer look for floors
+   and ceilings would bring the target closer, but only a search finds how long (C-099). In TwisterTrack, the target already leaves
+   its dome through the ceiling in some simulated runs.
+3. **Spawn volumes that are equally likely.** KovaaKs chooses each spawn point or volume equally often. In Aimbeast, volumes with
    fewer points come up to 36% too rarely, in 24 of 71 scenarios with several places. The points should be repeated by the exact
    share, and the report should name what is left.
 
