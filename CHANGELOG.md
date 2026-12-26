@@ -2,6 +2,54 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.1.0-beta.7 – 2026-12-26
+
+### How close
+
+- To be measured.
+
+### New
+
+- Help has a page called "Credits". It shows who contributed to AimPort and what they did, how you can help, and the software in it.
+- The panels for editing a copy fold, move and close. Drag the handle in front of a heading to put a panel somewhere else, or to the
+  right side, and drag the edge of a side to make it wider. The app remembers it.
+- Undo has a "Redo" beside it, and the mouse wheel changes a number while you point at it.
+- Stay on a setting of a bot for a moment, and a small animation shows how the bot moves with the value of now and with another one.
+- "Spawns and shapes" puts spawn points or waypoints on a line, a circle, a polygon, a star, a wave, a spiral or a shape that you draw.
+  The points keep the same distance to each other, and you move and resize the whole shape as one thing.
+- Turn a photo into a prop with soft shades instead of a few flat colours. You choose the number of vertices, and a search spends most
+  of them where the picture has details. "Enhance" lets it go on for as long as you like. This is for KovaaKs.
+- Or make a picture out of text labels, with up to 10,000 of them. Many labels lower the frame rate of KovaaKs a lot, and the page
+  tells you so.
+- "Update this map" brings a KovaaKs map from the old format of Reflex into the one of now, so that props and paths work there too.
+  The copy asks before it does that, and the original stays as it is.
+- Conversions keep a player whom a recording moves ("Possession" in Aimbeast), in both directions.
+- Points that you lose for each reload are converted, in both directions.
+- Aimbeast bots get the random heights of the jumps of KovaaKs.
+
+### Better
+
+- Targets fall as fast as in the original, and jump as high. The games count gravity differently: the same number is 1.69 times as strong
+  in Aimbeast. Until now, jumps only got to 59% of their height, and took 59% of their time.
+- Bots with a jetpack jump off the ground, and use the jetpack only as often as its fuel lasts.
+- Pressure scenarios take your points for each target that you don't shoot in time, also at a low frame rate. Three more scenarios
+  have these points at all, such as REVENGE - 2Click Pressure and PulseShot Valorant Adapt.
+- The report tells you when an invisible helper of KovaaKs became a setting of the bot, such as the look for walls, instead of
+  calling it left out.
+- The detail of an imported shape is a number of vertices now instead of percent.
+- Copies can have up to 64 MB of changes.
+
+### Fixed
+
+- Blinks keep their length when you save a converted bot in the editor of Aimbeast. The editor showed a longest time of 0 there,
+  so that each blink took a random time after saving. This was wrong in 93 of the KovaaKs scenarios that we converted.
+- Bots of a spawn volume no longer appear outside of the map. KovaaKs measures a volume from its corner, and not from its middle.
+- A bot that stands still can follow a path that you give it.
+
+### Convert again
+
+- To be counted.
+
 ## 0.1.0-beta.6 – 2026-12-25
 
 ### New
