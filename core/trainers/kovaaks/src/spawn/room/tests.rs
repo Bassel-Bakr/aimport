@@ -1,13 +1,13 @@
 //! Compares where bots appear with the game.
 
 use super::*;
+use crate::file::kinds::CHARACTER;
 use crate::recorded::{Cells, Finding, Row, Table, bot, compare, scenario};
 use geometry::space::Point;
 use support::settings::parse_signed;
 
 /// A bot appears at a point with no other body near it that the player does not see, if there is
-/// one. The bodies of the table have their middle at their spawn points. Nothing in the neutral scenario
-/// stands for the inverted rule.
+/// one. Nothing in the neutral scenario stands for the inverted rule.
 #[test]
 fn bots_appear_away_from_others() {
     Table::read("spawn_choice").check(&[], 60, |row| {
@@ -19,15 +19,14 @@ fn bots_appear_away_from_others() {
             "InvertBlockedSpawn",
         ];
         let body = keys.map(|key| format!("{key}={}", row.text(key)));
-        let place = "MainBBHasHead=false\nVerticalSpawnOffset=-230";
-        let body = format!("{}\n{place}", body.join("\n"));
-        let scenario = scenario("", "", &body);
+        let scenario = scenario("", "", &body.join("\n"));
         let player = scenario.player.as_ref().expect("the player is there");
         let view = player.value.clear_view;
         if view.is_none() && row.number("BlockSpawnFOV") * row.number("BlockSpawnDistance") > 0.0 {
             return Finding::NoRule;
         }
-        let radius = bot(&scenario).free_radius;
+        let sizes = ["MainBBRadius", "BlockedSpawnRadius"].map(|key| (key, row.text(key)));
+        let radius = point_radius(&row.settings(&CHARACTER, &sizes));
         let points: Vec<_> = row.text("points").split(';').map(numbers).collect();
         let others = row.text("other bodies").split(';').filter(|it| *it != "-");
         let others: Vec<_> = others.map(numbers).collect();
@@ -58,7 +57,7 @@ fn is_seen(row: &Row, view: ClearView, point: &[f64]) -> bool {
 }
 
 /// The game measures from the point to the middle of the other body, so one that is far above its
-/// own point does not block it.
+/// own point does not block it. Two bodies with collisions still keep 2.5 times their radius between their middles.
 #[test]
 fn bodies_above_their_points_block_less() {
     for (body, radius) in [
@@ -71,8 +70,18 @@ fn bodies_above_their_points_block_less() {
             150.0,
         ),
     ] {
-        let scenario = scenario("", "", &format!("MainBBHasHead=false\n{body}"));
-        assert_eq!(bot(&scenario).free_radius, radius, "{body}");
+        let free = |collides: bool| {
+            let rest = format!(
+                "MainBBHasHead=false\nDisableCharacterCollision={}",
+                !collides
+            );
+            let scenario = scenario("", "", &format!("{rest}\n{body}"));
+            let bot = bot(&scenario);
+            (bot.free_radius, bot.character.hitbox.radius)
+        };
+        assert_eq!(free(false).0, radius, "{body}");
+        let (between, width) = free(true);
+        assert_eq!(between, radius.max(2.5 * width), "{body}");
     }
 }
 

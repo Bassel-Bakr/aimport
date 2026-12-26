@@ -3144,7 +3144,8 @@ fn blocked_points(radius: f32, time: f32, looks: bool) -> [(&'static str, Value)
 
 /// A bot never appears near another one, unless the points could run out: two
 /// bots block up to three points each. The ball that marks a point has a radius
-/// of 10 cm. A point that nobody stands on is free again at once.
+/// of 10 cm. A point that nobody stands on is free again at once. Bots that do not say more
+/// keep 2.5 times their radius of 55 cm between their middles.
 #[test]
 fn spawn_points_near_bots_are_blocked() {
     let expected = |radius, looks| blocked_points(radius, 0.02, looks);
@@ -3154,11 +3155,11 @@ fn spawn_points_near_bots_are_blocked() {
     let few = convert_points(6, three, body);
     few.assert_records("", &expected(0.0, true));
     few.assert_section("[Map Data]", Outcome::Approximated, "too few spawn points");
-    convert_points(6, three, "").assert_records("", &expected(0.0, true));
+    convert_points(6, three, "").assert_records("", &expected(127.5, true));
     convert_points(2, three, "").assert_records("", &expected(0.0, false));
     let mixed = "A.bot;B.bot;B.bot";
     let files = convert_points(7, mixed, body);
-    files.assert_records("", &expected(0.0, true));
+    files.assert_records("", &expected(127.5, true));
     let reason = "share one blocked area";
     files.assert_section(&format!("AddedBots={mixed}"), Outcome::Approximated, reason);
     let files = convert_points(7, three, &format!("{body}\nInvertBlockedSpawn=true"));
@@ -3181,10 +3182,10 @@ fn bots_do_not_appear_in_view() {
     for (bots, reach, angle, body, radius, time, reason) in [
         (two, 9999, 20, delay(0.0), 322.0847, 0.1, copied),
         (two, 9999, 20, delay(0.2), 322.0847, 0.3, copied),
-        (two, 9999, 20, delay(0.5), 0.0, 0.02, lost),
+        (two, 9999, 20, delay(0.5), 127.5, 0.02, lost),
         (one, 9999, 20, delay(0.5), 322.0847, 0.6, copied),
-        (two, 9999, 60, delay(0.0), 0.0, 0.02, lost),
-        (two, 60, 20, delay(0.0), 0.0, 0.02, ""),
+        (two, 9999, 60, delay(0.0), 127.5, 0.02, lost),
+        (two, 60, 20, delay(0.0), 127.5, 0.02, ""),
         (
             two,
             9999,

@@ -1303,6 +1303,15 @@ than `BlockSpawnDistance`, or with yaw or pitch beyond `BlockSpawnFOV`. `InvertB
 test around within that distance. These three come from the character of the player, so they mean nothing
 for a bot. Within the best group, the draw goes by `Weight`.
 
+**Room for a new body [run in 3.9.10; 3.9.16 has the same instructions and constants].** After the choice, `FUN_141204b10` looks
+for other bodies in a capsule around the new one, with 1.5 times its radius and its whole height. If there is one, the body
+does not appear, and the game tries again in the next frame with a new choice. So the middles of two bodies of the same size are
+at least 2.5 radii apart at first, wherever the points are, and even farther if one is above the other. A bot with
+`DisableCharacterCollision` does not look. Since 2026-12-27, AimPort keeps this distance too. Until then it only had the rule for points,
+which starts at the point below a body and so allowed less, often nothing at the height of the body. This matters for 71 of 475 installed scenarios
+with JSON maps and several bots, such as Clicking Static 5 and Gridshot 3x3. AimPort does not have the greater distance above
+and below, and if there is no room at all, it lets the bot appear anyway.
+
 **Spawn points in Aimbeast.** A bot blocks the points within a radius for `SpawnOverlapProtectionTime`
 when it dies or appears. The radius is the rule above, made smaller by how far a body is above its point.
 For the player's view, the ball around the bot that just died is as wide as `BlockSpawnFOV` at the mean
@@ -3350,8 +3359,8 @@ that would appear inside something (docs/porting-open-questions.md, question 4):
 always spawns, 3 adjusts it and does not spawn if that does not help, 4 does not spawn. An unknown text is 1. What
 collides is the capsule of the bot, not its target, which can hang above it.
 
-**KovaaKs [read in the code].** It has no such rule. It tries a spawn again later if a trace hits something, which are
-probably other characters and not walls [inferred].
+**KovaaKs [run].** It has no such rule. It tries a spawn again in the next frame if a trace hits another character (C-027),
+but the trace does not ask for walls.
 
 **Conversion.** AimPort knows the map, so it applies the rule itself, once for each spawn point and each bot:
 - The capsule of the bot stands on the ground below the point, or has its middle at the point for a bot with
