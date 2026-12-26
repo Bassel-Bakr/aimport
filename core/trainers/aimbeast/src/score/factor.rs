@@ -3,7 +3,7 @@
 use crate::score::penalties::blasts;
 use crate::score::systems::System;
 use crate::score::write::{GAINS, hit_points};
-use contracts::report::{NO_POINTS, Report};
+use contracts::report::{NO_POINTS, Report, SCORE};
 use contracts::scenario::{Scenario, Sourced};
 
 /// Reason for points with a fraction.
@@ -37,7 +37,7 @@ pub(crate) fn chosen_factor(all: &[Sourced<f64>], system: System) -> (f64, bool)
 pub(crate) fn convert_factor(all: &[Sourced<f64>], system: System, report: &mut Report) -> f64 {
     let no_events = all[..GAINS].iter().all(|points| points.value == 0.0);
     if no_events && !system.gives_points() {
-        report.add(&[], None, &[NO_POINTS]);
+        report.add(&[SCORE.to_owned()], None, &[NO_POINTS]);
     }
     let (factor, exact) = chosen_factor(all, system);
     if factor != 1.0 {

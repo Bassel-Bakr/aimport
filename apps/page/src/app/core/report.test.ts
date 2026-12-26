@@ -35,6 +35,15 @@ test('what is lost comes first, with its reasons as sentences', () => {
   ]);
 });
 
+test('what is always left out has its own name', () => {
+  const details = report('Not converted', '  looks and sounds', '      they are not converted yet');
+  expect(read(details)[0]).toMatchObject({
+    kind: 'Scenario',
+    name: 'Looks and sounds',
+    texts: ['They are not converted yet.'],
+  });
+});
+
 test('an empty report has nothing', () => {
   expect(read('')).toEqual([]);
 });

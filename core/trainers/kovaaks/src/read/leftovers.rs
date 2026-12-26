@@ -2,7 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::file::kinds::{ABILITIES, BOT, CHARACTER, DETAILS, DODGE, ROTATION, WEAPON};
+use crate::file::kinds::{
+    ABILITIES, BOT, CHARACTER, DETAILS, DODGE, ROTATION, UNCONVERTED, WEAPON,
+};
 use crate::file::profiles::{Profiles, show};
 use crate::weapon::gunfire;
 use contracts::report::Report;
@@ -37,7 +39,7 @@ pub(crate) fn report(profiles: &Profiles, scenario: &Scenario, report: &mut Repo
     }
     report.expect(used.into_iter().collect());
     if !profiles.sections.is_empty() {
-        report.add(&[], None, &[DETAILS]);
+        report.add(&[DETAILS.to_owned()], None, &[UNCONVERTED]);
     }
 }
 

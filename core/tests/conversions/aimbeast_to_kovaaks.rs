@@ -679,7 +679,7 @@ fn missing_records_are_errors() {
 fn missing_points_are_reported() {
     let reason = "every run scores 0";
     let (_, report) = convert(&[("ScoringSystem", text("DISTANCE TRAVELED"))]);
-    assert_general(&report, reason);
+    assert_entry(&report, "the score", Outcome::NotConverted, reason);
     let (_, report) = convert(&[("ScorePerKill", Value::Float(1.0))]);
     assert!(!report.to_string().contains(reason), "{report}");
 }

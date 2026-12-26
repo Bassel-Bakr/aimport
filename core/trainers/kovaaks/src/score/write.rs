@@ -6,7 +6,7 @@ mod tests;
 use crate::file::header::Header;
 use crate::file::text::format_number;
 use crate::score::headshots::Split;
-use contracts::report::NO_POINTS;
+use contracts::report::{NO_POINTS, SCORE};
 use contracts::scenario::profiles::Character;
 use contracts::scenario::{Losses, Multipliers, Points, Scenario, Sourced};
 
@@ -54,7 +54,7 @@ pub(crate) fn write(
         kills(header, scenario);
     }
     if only_kills && points.per_kill.value == 0.0 {
-        header.report.add(&[], None, &[NO_POINTS]);
+        header.report.add(&[SCORE.to_owned()], None, &[NO_POINTS]);
     }
 }
 

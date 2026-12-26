@@ -10,6 +10,9 @@ use crate::scenario::Sourced;
 /// nothing for this part of the neutral scenario.
 pub const UNHANDLED: &str = "AimPort does not convert this setting to the new file's game yet";
 
+/// What [`NO_POINTS`] is about.
+pub const SCORE: &str = "the score";
+
 /// Reason for a scenario in which nothing gives points anymore.
 pub const NO_POINTS: &str = "nothing that gives points was converted, so every run scores 0";
 

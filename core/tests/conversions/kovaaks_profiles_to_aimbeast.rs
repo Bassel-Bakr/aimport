@@ -6175,7 +6175,8 @@ fn unused_sections_are_reported() {
     ] {
         files.assert_section(section, Outcome::NotConverted, reason);
     }
-    assert_general(&files.report, "looks, sounds and some details");
+    let details = "looks, sounds and some details of movement and weapons";
+    files.assert_section(details, Outcome::NotConverted, "not converted yet");
 }
 
 /// Converts a bot that has an ability with an exploding weapon. The other settings are for the

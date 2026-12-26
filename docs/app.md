@@ -106,6 +106,8 @@ The report is written for players. What a setting is called in the files comes l
   that is not in this list counts as "Left out", so a new one never hides a loss.
 - Each entry has the kind and the name of what it is about, and then the reasons as sentences. Of more than four, the
   first three are shown. The settings of the files are under "Settings in the files".
+- What a conversion always leaves out, such as looks and sounds, has an entry of its own that names just that. So does a score without
+  points. "The whole scenario" is only the name of an entry about everything, such as the time limit that each scenario gets.
 - Entries of the same kind with the same reasons are one entry with all their names, for example five helper bots.
 - The name of a setting is a link with dots below it, in the report and in the help. While the mouse or the keyboard is
   there, a tip shows its name in the editor of the game and what it does. A click opens it on the page "Settings" of the

@@ -12,9 +12,11 @@ use support::settings::{Group, Numbers, Settings};
 use support::tables;
 use support::tables::Table;
 
-/// Reason for the settings that are not worth a reason for each profile.
-pub(crate) const DETAILS: &str =
-    "looks, sounds and some details of movement and weapons are not converted yet";
+/// The settings that are not worth a reason for each profile.
+pub(crate) const DETAILS: &str = "looks, sounds and some details of movement and weapons";
+
+/// Reason for [`DETAILS`].
+pub(crate) const UNCONVERTED: &str = "they are not converted yet";
 
 /// Reason for the abilities of characters that are lost.
 pub(crate) const ABILITIES: &str = "abilities are not converted yet";
