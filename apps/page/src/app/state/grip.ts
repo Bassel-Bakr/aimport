@@ -34,13 +34,14 @@ const CORNERS: [number, number][] = [
   [1, -1],
   [1, 1],
 ];
-const CHOSEN: Colour = [1, 1, 1, 1];
+const CHOSEN: Colour = [0.5, 0.8, 1, 1];
 const LINE: Colour = [0.35, 1, 0.55, 0.8];
 const AXES: Colour[] = [
   [1, 0.4, 0.35, 1],
   [0.4, 0.9, 0.45, 1],
   [0.45, 0.65, 1, 1],
 ];
+const FAINT = 0.3;
 const COLOURS: Partial<Record<Item['kind'], Colour>> = {
   spawn: [0.35, 1, 0.55, 1],
   mark: [0.75, 0.75, 0.8, 1],
@@ -70,6 +71,19 @@ interface Drag {
   point: Vec3;
   /** How far away that is. */
   far: number;
+}
+
+/** Returns a colour through which somebody sees more. */
+const faded = ([red, green, blue]: Colour): Colour => [red, green, blue, FAINT];
+
+/** Draws the edges of the box around an item, with its size and its turn. */
+function addBox(lines: Marks['lines'], item: Item, paint: Colour): void {
+  for (const axis of [0, 1, 2]) {
+    for (const corner of CORNERS) {
+      const end = (sign: number) => cornerOf(item, insert(axis, sign, corner));
+      addLine(lines, end(-1), end(1), paint);
+    }
+  }
 }
 
 /** Does what the mouse does in the picture of the copy. */
@@ -240,23 +254,22 @@ export class Grip {
     const eye = this.pictures.views[0]?.last?.place;
     const formed = this.builder.formed();
     const isOld = ({ change }: Item): boolean => !!formed && change === formed.change;
-    for (const { kind, middle, axes: own } of sheet.items
+    for (const item of sheet.items
       .filter((it) => COLOURS[it.kind] && !(eye && length(minus(it.middle, eye)) < CLOSE))
       .filter((it) => !isOld(it))
       .slice(0, MOST_MARKS)) {
+      const { kind, middle, axes: own } = item;
       const paint = COLOURS[kind] ?? CHOSEN;
       marks.balls.push({ place: middle, radius: 14, paint });
       addLine(marks.lines, middle, plus(middle, own[0], SHAFT), paint);
+      if (!item.can_size) continue;
+      addBox(marks.lines, item, paint);
+      addBox(marks.top.lines, item, faded(paint));
     }
     if (formed) this.trace(marks, formed.figure);
     const chosen = this.builder.held();
     if (!chosen) return marks;
-    for (const axis of [0, 1, 2]) {
-      for (const corner of CORNERS) {
-        const end = (sign: number) => cornerOf(chosen, insert(axis, sign, corner));
-        addLine(marks.top.lines, end(-1), end(1), CHOSEN);
-      }
-    }
+    addBox(marks.top.lines, chosen, CHOSEN);
     marks.top.balls = this.handles().map(({ place, radius, axis }) => ({
       place,
       radius,

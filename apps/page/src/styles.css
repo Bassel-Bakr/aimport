@@ -134,6 +134,10 @@
   .panel {
     @apply data-before:before:bg-searched relative scroll-mt-3 data-before:before:absolute data-before:before:inset-x-0 data-before:before:-top-2 data-before:before:h-1 data-before:before:rounded-full data-held:opacity-50;
   }
+  /* What somebody has selected in the picture, in the colour of the box around it there. */
+  .chosen {
+    @apply border-searched/50 border-s-searched bg-searched/10 flex flex-col gap-2.5 rounded-lg border border-s-4 p-2.5;
+  }
   .panel-grip {
     @apply text-muted-foreground/60 hover:text-foreground focus-visible:ring-ring/50 flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md outline-none focus-visible:ring-3 active:cursor-grabbing;
   }
