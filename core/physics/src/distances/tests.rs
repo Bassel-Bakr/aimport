@@ -106,6 +106,7 @@ fn sides_take_turns() {
         there: time(1.0),
         back: time(2.0),
         pause: time(0.5),
+        ..Swing::default()
     };
     let found = sides(Some(swing), 3);
     assert_eq!(found.len(), FRAMES);
@@ -127,7 +128,7 @@ fn differences_come_from_the_rule() {
         swing: Swing {
             there: Range::new(time, 2.0 * time),
             back: Range::new(time, 2.0 * time),
-            pause: Range::default(),
+            ..Swing::default()
         },
         sideways: None,
     };

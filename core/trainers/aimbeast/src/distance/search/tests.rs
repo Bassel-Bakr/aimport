@@ -62,6 +62,7 @@ fn bots_cross_their_distance_like_in_the_game() {
             there: always(0.6),
             back: always(0.8),
             pause: always(0.0),
+            ..Swing::default()
         };
         let mut recorded = pairs(row.text("changes of its way"));
         let mut bot = Crossing::new(sweep, swing, Dice(1));
@@ -104,6 +105,7 @@ fn target(time: f64, effort: Effort) -> Target {
         there: time,
         back: time,
         pause: always(0.0),
+        ..Swing::default()
     };
     let body = Body {
         acceleration: 8000.0,
@@ -187,6 +189,7 @@ fn jumping_bots_are_judged_in_their_room() {
             there: time,
             back: time,
             pause: always(0.0),
+            ..Swing::default()
         })
     };
     let pattern = Pattern {

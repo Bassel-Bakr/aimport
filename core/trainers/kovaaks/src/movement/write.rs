@@ -15,7 +15,7 @@ use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
     Bot, Change, Crouching, First, Half, Held, Jumps, Movement, Pattern, Possession, Range,
-    Reaction, Swing, WallTurn,
+    Reaction, Start, Swing, WallTurn,
 };
 
 /// Seconds of fuel, and of new fuel in each second, that never runs out.
@@ -352,14 +352,15 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     if let Some(swing) = &pattern.sideways {
         let times = ["MinLRTimeChange", "MaxLRTimeChange"];
         let factors = ["LeftStrafeTimeMult", "RightStrafeTimeMult"];
-        pairs.extend(changes(swing, times, factors, reasons));
+        pairs.extend(changes(swing, None, times, factors, reasons));
         let pauses = ["StrafeSwapMinPause", "StrafeSwapMaxPause"];
         pairs.extend(range(pauses, swing.pause));
     }
     if let Some(swing) = &pattern.forward {
         let times = ["MinFBTimeChange", "MaxFBTimeChange"];
         let factors = ["ForwardTimeMult", "BackTimeMult"];
-        pairs.extend(changes(swing, times, factors, reasons));
+        let first = swing.first.or(first_time(swing, pattern.first.forward));
+        pairs.extend(changes(swing, first, times, factors, reasons));
         if swing.pause.max > 0.0 {
             reasons.push("KovaaKs has no pause between the movement ahead and back");
         }
@@ -491,6 +492,7 @@ fn turns((interval, held): (Range, Held)) -> Option<Swing> {
             there: interval,
             back: interval,
             pause,
+            ..Swing::default()
         }),
     }
 }
@@ -519,24 +521,35 @@ fn range([min, max]: [&'static str; 2], range: Range) -> [Pair; 2] {
     ]
 }
 
-/// Returns the settings for the times in two directions: those of the longer one
-/// and a factor for each.
+/// Returns how long the first way lasts, if its direction is known and it lasts at all.
+fn first_time(swing: &Swing, first: Option<Start>) -> Option<Range> {
+    let time = first.map(|first| match first.half {
+        Half::There => swing.there,
+        Half::Back => swing.back,
+    });
+    time.filter(|time| time.mean() > 0.0)
+}
+
+/// Returns the settings for the times in two directions: those of the first way or else of the longer one, and a factor for
+/// each.
 fn changes(
     swing: &Swing,
+    first: Option<Range>,
     times: [&'static str; 2],
     factors: [&'static str; 2],
     reasons: &mut Vec<&'static str>,
 ) -> Vec<Pair> {
     let both = [swing.there, swing.back];
     let longest = both[usize::from(both[0].mean() < both[1].mean())];
-    let mut pairs = range(times, longest).to_vec();
+    let base = first.unwrap_or(longest);
+    let mut pairs = range(times, base).to_vec();
     for (key, time) in factors.into_iter().zip(both) {
-        let factor = if longest.mean() > 0.0 {
-            time.mean() / longest.mean()
+        let factor = if base.mean() > 0.0 {
+            time.mean() / base.mean()
         } else {
             1.0
         };
-        let kept = longest.times(factor);
+        let kept = base.times(factor);
         let step = (kept.min - time.min).abs().max((kept.max - time.max).abs());
         if step > NEAR * longest.max {
             reasons.push("KovaaKs has the same spread of times for both directions");

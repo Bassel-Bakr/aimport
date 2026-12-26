@@ -17,6 +17,9 @@ const USUAL_RUN: f64 = 60.0;
 const FIRST_LIFE: &str =
     "the direction in which its first life begins is random instead of always the same";
 
+/// Reason for a bot whose first way ahead or back has a time of its own.
+const FIRST_TIME: &str = "its first way ahead or back lasts as long as later ones in that direction, instead of for a time of its own";
+
 /// What happens to a bot that turns around at its start.
 const AT_ONCE: &str = "it begins in the direction that it took after a short way in the other one, where it \
                        turned around because it was still slow";
@@ -96,6 +99,19 @@ fn lasts(swing: Option<Swing>, half: Half) -> bool {
     time.is_some_and(|time| time >= USUAL_RUN)
 }
 
+/// Tells whether the first way ahead or back can last for another time than later ones in the same direction.
+fn begins_otherwise(pattern: &Pattern) -> bool {
+    let Some(swing) = pattern.forward else {
+        return false;
+    };
+    let half = pattern.first.forward.map(|start| start.half);
+    let ways = [(Half::There, swing.there), (Half::Back, swing.back)];
+    let mut ways = ways
+        .iter()
+        .filter(|(way, _)| half.is_none_or(|half| half == *way));
+    ways.any(|(_, time)| swing.first.is_some_and(|first| first != *time))
+}
+
 /// Returns what is different about the first directions of a bot. It may leave out a short way to the other side.
 pub(crate) fn start_losses(pattern: &Pattern, first: First, is_late: bool) -> Vec<&'static str> {
     let old = pattern.first;
@@ -106,7 +122,11 @@ pub(crate) fn start_losses(pattern: &Pattern, first: First, is_late: bool) -> Ve
     ]
     .iter()
     .any(|(old, new)| old.is_some() && new.is_none());
-    let found = [(is_lost, FIRST_LIFE), (is_late, AT_ONCE)];
+    let found = [
+        (is_lost, FIRST_LIFE),
+        (is_late, AT_ONCE),
+        (begins_otherwise(pattern), FIRST_TIME),
+    ];
     let found = found.into_iter();
     found
         .filter_map(|(is_so, reason)| is_so.then_some(reason))

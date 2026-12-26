@@ -35,7 +35,7 @@ pub(crate) fn turn(
     found.value.forward = Some(Swing {
         there: time,
         back: time,
-        pause: Range::default(),
+        ..Swing::default()
     });
     found.caveat(OTHER_TIMES)
 }

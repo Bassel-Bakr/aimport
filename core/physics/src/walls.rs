@@ -447,7 +447,12 @@ impl<'a> Course<'a> {
             walker,
             runs,
             lines,
-            times: Swing { there, back, pause },
+            times: Swing {
+                there,
+                back,
+                pause,
+                ..Swing::default()
+            },
             turns: tape.turns(),
         })
     }

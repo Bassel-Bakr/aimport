@@ -3,8 +3,8 @@ label: –
 scenario: bot.patterns.forward.back
 unit: –
 depends on: MinFBTimeChange, MaxFBTimeChange
-status: read
+status: confirmed
 rules: C-033, C-038
 section: Dodge profile
 ---
-A factor for the times ahead and back.
+A factor for the times ahead and back. The first way after a spawn is without it.

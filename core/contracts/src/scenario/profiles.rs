@@ -610,7 +610,10 @@ impl Pattern {
         if ahead.min(back) == 0.0 || self.distance.is_some_and(|kept| kept.min == kept.max) {
             return shares;
         }
-        let share = ((life / all).floor() * own + (life % all).min(own)) / life;
+        let start = swing.first.map_or(own, |time| time.mean()).min(life);
+        let rest = life - start;
+        let later = (rest / all).floor() * own + (rest % all + own - all).max(0.0);
+        let share = (start + later) / life;
         match first {
             Half::There => [None, Some(share), Some(1.0 - share)],
             Half::Back => [None, Some(1.0 - share), Some(share)],
@@ -689,6 +692,8 @@ pub struct Swing {
     pub back: Range,
     /// Time without movement after each change.
     pub pause: Range,
+    /// Time of the first way in either direction, if it is not that of later ones.
+    pub first: Option<Range>,
 }
 
 /// Movement that a person recorded, of which a bot repeats short parts in a random order.
@@ -737,6 +742,7 @@ pub fn recorded_swing(steps: &[Step], way: fn(&Step) -> Option<Half>) -> Option<
         there,
         back,
         pause: Range::new(0.0, 2.0 * idle / changes as f64),
+        first: None,
     })
 }
 

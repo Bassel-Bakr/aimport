@@ -137,7 +137,8 @@ impl Target {
             swing: Swing {
                 there,
                 back: there.times(longer),
-                pause: Range::default(),
+                first: Some(there),
+                ..Swing::default()
             },
         }
     }

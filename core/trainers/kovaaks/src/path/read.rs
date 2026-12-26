@@ -339,7 +339,7 @@ fn apply(bot: &mut Bot, found: &Found) {
         (part.abs() >= SHORTEST).then_some(Swing {
             there: time,
             back: time,
-            pause: Range::default(),
+            ..Swing::default()
         })
     };
     let start = |part: f64, there: bool| {

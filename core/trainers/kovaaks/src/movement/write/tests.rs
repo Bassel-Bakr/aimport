@@ -22,6 +22,7 @@ fn directions_have_factors() {
             there: Range::new(0.1, 0.3),
             back: Range::new(0.4, 1.2),
             pause: Range::new(0.0, 0.5),
+            ..Swing::default()
         }),
         distance: Some(Range::new(200.0, 900.0)),
         ..Pattern::default()
@@ -44,6 +45,37 @@ fn directions_have_factors() {
     ];
     assert_eq!(pairs, expected);
     assert_eq!(reasons, Vec::<&str>::new());
+}
+
+/// The first way ahead or back has no factor, so the time without one is its own, that of a known first direction, or that of
+/// the longer one.
+#[test]
+fn first_ways_have_no_factor() {
+    let ahead = Some(Start {
+        half: Half::There,
+        returns: true,
+    });
+    for (time, start, expected) in [
+        (None, None, ["4.0", "0.5", "1.0"]),
+        (None, ahead, ["2.0", "1.0", "2.0"]),
+        (Some(1.0), ahead, ["1.0", "2.0", "4.0"]),
+    ] {
+        let mut pattern = Pattern {
+            forward: Some(Swing {
+                there: Range::new(2.0, 2.0),
+                back: Range::new(4.0, 4.0),
+                first: time.map(|time| Range::new(time, time)),
+                ..Swing::default()
+            }),
+            ..Pattern::default()
+        };
+        pattern.first.forward = start;
+        let (pairs, _) = show_dodge(&pattern);
+        let keys = ["MaxFBTimeChange", "ForwardTimeMult", "BackTimeMult"];
+        for (key, value) in keys.iter().zip(expected) {
+            assert!(pairs.contains(&format!("{key}={value}")), "{key} {pairs:?}");
+        }
+    }
 }
 
 /// A bot reacts to its low speed or to a touch after its time. One that turns around before a wall
@@ -73,6 +105,7 @@ fn other_times_are_approximated() {
         there: Range::new(1.0, 1.0),
         back: Range::new(0.0, 4.0),
         pause: Range::new(0.1, 0.1),
+        ..Swing::default()
     };
     let (pairs, reasons) = show_dodge(&Pattern {
         forward: Some(swing),

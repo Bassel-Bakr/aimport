@@ -22,7 +22,7 @@ fn passage(profile: &Profile) -> Passage {
         own: Swing {
             there: time("Forward"),
             back: time("Back"),
-            pause: Range::default(),
+            ..Swing::default()
         },
         chance: profile.number(chance),
         pause: profile.range(min, max),
@@ -63,7 +63,7 @@ pub(crate) fn cross(
     found.forward = Some(Swing {
         there,
         back,
-        pause: Range::default(),
+        ..Swing::default()
     });
 }
 

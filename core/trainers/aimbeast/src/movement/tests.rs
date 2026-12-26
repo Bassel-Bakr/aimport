@@ -405,7 +405,10 @@ fn recorded_starts(row: &Row) -> Vec<f64> {
 /// Returns when a movement in two directions begins and changes. One that the bot does not have is
 /// nowhere from the start.
 fn turns(swing: Option<Swing>) -> Vec<f64> {
-    let Some(Swing { there, back, pause }) = swing else {
+    let Some(Swing {
+        there, back, pause, ..
+    }) = swing
+    else {
         return vec![0.0];
     };
     let times = [there, back].map(|time| time.mean() + pause.mean());

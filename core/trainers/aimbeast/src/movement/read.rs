@@ -176,6 +176,7 @@ pub(crate) fn chosen(
             there: times[0],
             back: times[1],
             pause,
+            ..Swing::default()
         })
     };
     let sideways = swing("Left", "Right", sure_sides, PAUSES[0]);

@@ -198,7 +198,7 @@ impl Returning {
             distance,
             swing,
             way,
-            until: draw(time_of(&swing, way), &mut dice),
+            until: draw(swing.first.unwrap_or(time_of(&swing, way)), &mut dice),
             dice,
         }
     }

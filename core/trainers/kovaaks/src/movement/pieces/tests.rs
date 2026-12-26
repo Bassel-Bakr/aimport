@@ -90,7 +90,7 @@ fn pieces_of_flying_bots_are_long() {
     bot.patterns[0].value.upward = Some(Swing {
         there: time,
         back: time,
-        pause: Range::default(),
+        ..Swing::default()
     });
     for piece in &pieces(&bot)[0] {
         assert!(piece.time() >= 20.0, "{piece:?}");
@@ -106,7 +106,7 @@ fn places_are_used_equally_often() {
     bot.patterns[0].value.upward = Some(Swing {
         there: time,
         back: time,
-        pause: Range::default(),
+        ..Swing::default()
     });
     let mut counts = [0; 39];
     for piece in &pieces(&bot)[0] {

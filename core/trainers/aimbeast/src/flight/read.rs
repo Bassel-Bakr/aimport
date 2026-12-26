@@ -136,6 +136,7 @@ fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
             } else {
                 Range::default()
             },
+            ..Swing::default()
         },
     }
 }
@@ -171,6 +172,7 @@ fn way(event: &Event, bot: &Profile) -> Option<Vertical> {
             there,
             back,
             pause: Range::new(0.0, event.interval.max / event.chance),
+            ..Swing::default()
         },
     })
 }
@@ -200,7 +202,7 @@ fn push(event: &Event) -> Vertical {
         swing: Swing {
             there: used(up),
             back: used(down),
-            pause: Range::default(),
+            ..Swing::default()
         },
     }
 }

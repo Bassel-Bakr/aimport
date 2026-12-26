@@ -29,13 +29,18 @@ pub(crate) fn pattern(
         profile.flag(toggle).then(|| Swing {
             there: time.times(factor(factors[0])),
             back: time.times(factor(factors[1])),
-            pause: Range::default(),
+            ..Swing::default()
         })
     };
     let sideways = swing(
         "ToggleLeftRight",
         ["MinLRTimeChange", "MaxLRTimeChange"],
         ["LeftStrafeTimeMult", "RightStrafeTimeMult"],
+    );
+    let forward = swing(
+        "ToggleForwardBack",
+        ["MinFBTimeChange", "MaxFBTimeChange"],
+        ["ForwardTimeMult", "BackTimeMult"],
     );
     let [min, max] = ["MinTargetDistance", "MaxTargetDistance"].map(|key| profile.signed(key));
     let distance = Range::new(min, max.max(min));
@@ -49,11 +54,10 @@ pub(crate) fn pattern(
             pause: profile.range("StrafeSwapMinPause", "StrafeSwapMaxPause"),
             ..swing
         }),
-        forward: swing(
-            "ToggleForwardBack",
-            ["MinFBTimeChange", "MaxFBTimeChange"],
-            ["ForwardTimeMult", "BackTimeMult"],
-        ),
+        forward: forward.map(|swing| Swing {
+            first: first_time(profile, &swing),
+            ..swing
+        }),
         upward: movement.flight.and_then(|_| upward(profile)),
         slope: None,
         first: first(profile),
@@ -67,6 +71,12 @@ pub(crate) fn pattern(
         reaction: reaction.filter(|_| movement.speed > 0.0),
         recording: None,
     }
+}
+
+/// Returns the time of the first way ahead or back, which has no factor, if a later one has (docs/porting-followup.md, C-038).
+fn first_time(profile: &Settings, swing: &Swing) -> Option<Range> {
+    let time = profile.range("MinFBTimeChange", "MaxFBTimeChange");
+    (swing.there != time || swing.back != time).then_some(time)
 }
 
 /// Returns how long a bot takes a pattern that has its own time for that. Only its longest time
@@ -145,7 +155,7 @@ fn upward(profile: &Settings) -> Option<Swing> {
     let by_chance = does_both.then(|| Swing {
         there: profile.range("MinJumpTime", "MaxJumpTime"),
         back: profile.range("MinCrouchTime", "MaxCrouchTime"),
-        pause: Range::default(),
+        ..Swing::default()
     });
     turns(profile).or(by_chance)
 }

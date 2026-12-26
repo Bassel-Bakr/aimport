@@ -15,12 +15,12 @@ fn target(acceleration: f64, pause: f64) -> Target {
     let swing = Swing {
         there: way,
         back: way,
-        pause: Range::default(),
+        ..Swing::default()
     };
     let strafes = Swing {
         there: Range::new(0.3, 0.9),
         back: Range::new(0.3, 0.9),
-        pause: Range::default(),
+        ..Swing::default()
     };
     Target {
         keeper: Keeper {

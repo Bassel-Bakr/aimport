@@ -39,7 +39,7 @@ fn joined(swing: &Swing) -> Swing {
     Swing {
         there: with_pause(swing.there),
         back: with_pause(swing.back),
-        pause: Range::default(),
+        ..Swing::default()
     }
 }
 

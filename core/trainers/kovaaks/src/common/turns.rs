@@ -13,5 +13,6 @@ pub(crate) fn turns(profile: &Settings) -> Option<Swing> {
         there: time,
         back: time,
         pause: profile.range("UpDownSwapPauseMinTime", "UpDownSwapPauseMaxTime"),
+        ..Swing::default()
     })
 }

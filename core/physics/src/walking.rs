@@ -48,7 +48,8 @@ impl Own {
     /// Begins a run in the first direction, or in one of the two by chance.
     pub fn new(swing: Option<Swing>, first: Option<Start>, dice: &mut Dice) -> Self {
         let is_back = first.map_or_else(|| dice.roll() >= 0.5, |first| first.half == Half::Back);
-        let until = swing.map_or(f64::INFINITY, |swing| draw(time_of(&swing, is_back), dice));
+        let time = swing.map(|swing| swing.first.unwrap_or(time_of(&swing, is_back)));
+        let until = time.map_or(f64::INFINITY, |time| draw(time, dice));
         Self {
             swing,
             is_back,

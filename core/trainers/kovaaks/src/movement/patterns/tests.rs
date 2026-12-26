@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::recorded::{Cells, Finding, Row, Table, compare, compare_key, drawn};
-use physics::distances::FRAME;
+use physics::distances::{FRAME, Returning, Rule, Way, first_way};
 use physics::heights::dice::Dice;
 use physics::obstacles::Outline;
 use physics::walking::{Body, Own};
@@ -138,4 +138,78 @@ fn bots_turn_and_pause_like_in_the_game() {
         (0.97..1.03).contains(&turns) && (0.97..1.03).contains(&rests),
         "{turns} {rests}"
     );
+}
+
+/// Seconds between two distances in the table of bots that keep one.
+const PACE: f64 = 0.5;
+
+/// Returns the distances of the bot of a row at the times in its table, if a rule says where it moves at a time and a
+/// distance: 1 ahead, and -1 back. Its speed changes evenly toward that.
+fn distances(row: &Row, mut rule: impl FnMut(f64, f64) -> f64) -> Vec<f64> {
+    let [mut away, most, gain] = [
+        "first distance",
+        "highest speed",
+        "speed gained in a second",
+    ]
+    .map(|it| row.number(it));
+    let [mut speed, step] = [0.0_f64, gain * FRAME];
+    let each = (PACE / FRAME).round() as usize;
+    let count = row.text("distance each half a second").split(' ').count();
+    let mut found = Vec::with_capacity(count);
+    for frame in 0..count * each {
+        if frame.is_multiple_of(each) {
+            found.push(away);
+        }
+        let key = rule(frame as f64 * FRAME, away);
+        speed += (-key * most - speed).clamp(-step, step);
+        away += speed * FRAME;
+    }
+    found
+}
+
+/// Bots keep their distance like in the game, also with factors for their times, which their first way does not have. One
+/// that is just inside of its distance when it turns can go on to the other end, in the game too with other frames, so nine
+/// of ten have to be within half a metre all the time.
+#[test]
+fn bots_keep_their_distance_like_in_the_game() {
+    let gaps = RefCell::new([Vec::new(), Vec::new()]);
+    Table::read("c038_returns").check(&[], 0, |row| {
+        let profile = row.settings(&DODGE, &[("ToggleForwardBack", "true")]);
+        let pattern = pattern("Dodge", 1.0, &profile, &Movement::default(), None);
+        let swing = pattern.forward.expect("it moves ahead and back");
+        let kept = pattern.distance.expect("it keeps a distance");
+        let mut own = Own::new(Some(swing), pattern.first.forward, &mut Dice(1));
+        let first = if own.is_back { Way::Back } else { Way::Ahead };
+        let mut seeds = (1..).filter(|seed| first_way(&mut Dice(*seed)) == first);
+        let seed = seeds.next().expect("some run begins like that");
+        let mut returning = Returning::new(kept, swing, Dice(seed));
+        let by_times = distances(row, |now, away| {
+            own.pass(now, &mut Dice(1));
+            match away {
+                _ if away > kept.max => 1.0,
+                _ if away < kept.min => -1.0,
+                _ => own.way(now),
+            }
+        });
+        let by_rule = distances(row, |now, away| match returning.way(0, now, away) {
+            Way::Ahead => 1.0,
+            Way::Level => 0.0,
+            Way::Back => -1.0,
+        });
+        let cell = row.text("distance each half a second");
+        let wanted: Vec<f64> = cell.split(' ').filter_map(|it| it.parse().ok()).collect();
+        for (gaps, found) in gaps.borrow_mut().iter_mut().zip([by_times, by_rule]) {
+            let pairs = found.iter().zip(&wanted);
+            gaps.push(
+                pairs
+                    .map(|(one, other)| (one - other).abs())
+                    .fold(0.0, f64::max),
+            );
+        }
+        Finding::Same
+    });
+    for gaps in gaps.into_inner() {
+        let near = gaps.iter().filter(|gap| **gap < 50.0).count();
+        assert!(near * 10 >= gaps.len() * 9, "{near} of {}", gaps.len());
+    }
 }

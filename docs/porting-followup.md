@@ -1873,11 +1873,20 @@ in the air that uses no key, which the report says. Nothing of it was tried in t
 
 ## C-038: The distance that bots keep
 
-**KovaaKs [read in the code].** A bot with `MinTargetDistance` and `MaxTargetDistance` moves ahead while it is
+**KovaaKs [run].** A bot with `MinTargetDistance` and `MaxTargetDistance` moves ahead while it is
 too far away, back while it is too close, and by its own times in between (`FUN_1411d9b10`). Its times go on
 outside. So it often turns around in the middle, and if its time is longer than the way to an end, it rests
 there. It trembles then, because it turns around in every frame, but nobody sees that. The distance is the one between the
 middles of both bodies, with their heights (`FUN_142b657c0`), as `VSize` measures it in Aimbeast.
+
+The first way ahead or back after a spawn or a change of the movement profile lasts for a time between `MinFBTimeChange` and
+`MaxFBTimeChange` as they are (`FUN_1411d6cd0`). Only later ones count `ForwardTimeMult` or `BackTimeMult` (`FUN_1411d8620`). The
+first way to a side counts its factor (`FUN_1411d6320`). Of 1,728 installed scenarios, 141 have such a factor ahead or back. An
+Aimbeast bot has no time of its own for its first way, so the report names that. In a scenario for KovaaKs, the time without a
+factor is that of the first direction if it is known, and else the longer one. `c038_returns.tsv` has the ways of 60 bots by the
+game's own functions, and a test compares them. The searches below also let the new bot of Aimbeast begin with the first time of
+the old one, which its file cannot have. At a change of the movement profile, the game draws new times [read in the code], but the
+simulation lets those of the old profile go on.
 
 **Aimbeast [run in the interpreter]** (`EnvironmentCheck`, `UpdateNextMovementFB`). A bot that was outside once
 remembers the end, and then moves to the other one whatever its times are. So it sweeps from end to end, and

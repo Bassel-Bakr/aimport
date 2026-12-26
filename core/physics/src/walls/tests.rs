@@ -25,6 +25,7 @@ fn walker(time: f64, walls: WallTurn) -> Walker {
             there: always(time),
             back: always(time),
             pause: always(0.0),
+            ..Swing::default()
         },
         forward: None,
         first_forward: None,
