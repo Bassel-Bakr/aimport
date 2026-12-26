@@ -536,7 +536,7 @@ impl Pilot for Timers<'_> {
             speed = self.happen("ON LANDED", body, draws);
             self.restart(now, draws);
         }
-        let jump = self.jump(now, body, draws);
+        let jump = self.jump(now, body, draws).filter(|_| self.force.is_none());
         let event = self.ring(now, body, draws);
         let leap = self.leap(now, body, draws);
         let speed = leap.or(event).or(jump).or(speed).unwrap_or(body.speed);

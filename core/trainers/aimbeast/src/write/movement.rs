@@ -113,7 +113,7 @@ pub(crate) fn write(
         records.extend(distance::write::records(keeping));
     }
     let share = |pattern: &Pattern| {
-        let jumps = pattern.jumps.filter(|_| Way::new(movement) != Way::Tries);
+        let jumps = pattern.jumps.filter(|_| Way::new(bot) != Way::Tries);
         let turns = pattern.walls.is_some();
         (pattern.upward, pattern.distance, jumps, turns)
     };

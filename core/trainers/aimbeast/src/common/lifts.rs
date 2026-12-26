@@ -1,9 +1,10 @@
 //! What lifts a bot again and again: the jumps of its movement profile, or its jetpack, which can also stand for a
 //! jump key.
 
+use crate::common::engine::GRAVITY;
 use crate::common::profiles::longest_used;
 use crate::file::files::Profile;
-use contracts::scenario::profiles::{Bot, Held, Jetpack, Jumps, Movement, Range};
+use contracts::scenario::profiles::{Bot, Held, Jetpack, Jumps, Range};
 use physics::heights::pushed::Lift;
 
 /// Number of jumps in the air from which on a bot never runs out of them. No known file has
@@ -28,10 +29,15 @@ pub(crate) enum Way {
 }
 
 impl Way {
-    /// Returns the way for a bot that jumps.
-    pub fn new(movement: &Movement) -> Self {
+    /// Returns the way for a bot that jumps. Its own jetpack does not lift it if that would only keep it
+    /// from jumping.
+    pub fn new(bot: &Bot) -> Self {
+        let movement = &bot.character.movement;
         let endless = movement.air_jumps.filter(|air| air.count >= ENDLESS);
-        match (endless, movement.jetpack) {
+        let jetpack = movement
+            .jetpack
+            .filter(|jetpack| !holds_down(bot, *jetpack));
+        match (endless, jetpack) {
             (Some(air), _) => Self::Key(air.speed),
             (None, Some(jetpack)) => Self::Jetpack(jetpack),
             (None, None) => Self::Tries,
@@ -39,12 +45,22 @@ impl Way {
     }
 }
 
+/// Tells whether a jetpack would keep a bot on the ground, because it is weaker than gravity and never off. While it
+/// is on, the game forgets each jump (docs/porting-followup.md, C-097).
+fn holds_down(bot: &Bot, jetpack: Jetpack) -> bool {
+    let movement = &bot.character.movement;
+    let mut jumps = bot.patterns.iter().map(|pattern| pattern.value.jumps);
+    let is_weak = jetpack.acceleration <= movement.gravity * GRAVITY;
+    let is_always_on = jumps.all(|jumps| jumps.is_some_and(|it| it.held == Held::ByChance(1.0)));
+    movement.jump_speed > 0.0 && is_weak && is_always_on
+}
+
 /// Returns what lifts a new bot again and again in the air and when it does, if its most common
 /// movement profile uses that.
 pub(crate) fn used_lift(bot: &Bot) -> Option<(Lift, Jumps)> {
     let main = longest_used(bot, &bot.patterns)?;
     let jumps = main.value.jumps?;
-    match Way::new(&bot.character.movement) {
+    match Way::new(bot) {
         Way::Jetpack(jetpack) if jetpack.acceleration > 0.0 => {
             Some((Lift::Jetpack(jetpack), jumps))
         }

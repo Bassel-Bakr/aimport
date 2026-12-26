@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use super::flights::Climber;
 use super::habits::{Habit, Stage};
 use super::known::{Known, Limits};
 use super::space::{Turn, add};
@@ -604,25 +605,48 @@ fn other_pushes_up_are_noticed() {
 fn jetpacks_jump_like_keys() {
     let body = "JumpVelocity=900\nAirJumpVelocity=900\nAirJumpCount=1000";
     let text = with_boost(0.5, body).replace("AbilityProfileNames=Up.abilmov\n", "");
-    let [source, new] = with_conversion(&text);
-    let files = common::find_in(&new);
-    let worlds = [
-        super::read("sce", &source.content, &find_nothing),
-        super::read("scen", &new.content, &files),
-    ];
     let stage = Stage {
         room: 4000.0,
         start: 0.0,
         reach: [0.0; 2],
         strength: [0.0; 2],
     };
-    let habits = worlds.map(|world| {
-        let world = world.expect("the scenario can be read");
-        let climber = world.targets.iter().find_map(|it| it.climber.as_ref());
-        Habit::new(climber.expect("the bot falls"), &stage)
-    });
+    let habits = climbers(&text).map(|climber| Habit::new(&climber, &stage));
     let gap = habits[0].gap(&habits[1]);
     assert!(gap < 5.0, "{gap:.1}: {} and {}", habits[0], habits[1]);
+}
+
+/// Returns how the bot of a scenario that falls moves up and down, there and in the conversion.
+fn climbers(text: &str) -> [Climber; 2] {
+    let [source, new] = with_conversion(text);
+    let files = common::find_in(&new);
+    let worlds = [
+        super::read("sce", &source.content, &find_nothing),
+        super::read("scen", &new.content, &files),
+    ];
+    worlds.map(|world| {
+        let world = world.expect("the scenario can be read");
+        let climber = world.targets.into_iter().find_map(|it| it.climber);
+        climber.expect("the bot falls")
+    })
+}
+
+/// A bot whose jetpack does nothing, or would hold it down in Aimbeast, still leaves the floor as fast as in
+/// KovaaKs, and not less often.
+#[test]
+fn bots_with_weak_jetpacks_still_jump() {
+    for fuel in ["0", "1000"] {
+        let body = format!(
+            "HasJetpack=true\nJetpackThrust=400\nJetpackMaxZVelocity=600\nJetpackFullFuelTime={fuel}\n\
+             JetpackActivationDelay=0.8\nGravity=0.85\nJumpVelocity=1100\nCanPogoJump=true"
+        );
+        let text = with_boost(1.0, &body).replace("AbilityProfileNames=Up.abilmov\n", "");
+        let text = text.replace("JumpFrequency=0.5", "JumpFrequency=1");
+        let [old, new] = climbers(&text).map(|climber| climber.play(4000.0));
+        let is_as_fast = (old.speed / new.speed - 1.0).abs() < 0.02;
+        assert!(old.starts > 0.0 && is_as_fast, "{fuel}: {old} and {new}");
+        assert!(new.starts > 0.9 * old.starts, "{fuel}: {old} and {new}");
+    }
 }
 
 /// Returns the small scenario with bots that push themselves up and along their keys, also in the

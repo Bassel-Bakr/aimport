@@ -1968,8 +1968,9 @@ fn movement_in_the_air_is_converted() {
 }
 
 /// A bot decides after each interval whether its jetpack is on, so it starts by
-/// this chance, and stops by the opposite one. Its fuel, its delay and a jump from
-/// the ground are lost.
+/// this chance, and stops by the opposite one. Its fuel and its delay are lost. Its jumps off the ground
+/// are tries of their own, as without a jetpack: one stands for 3 decisions, and works if the key was up
+/// before.
 #[test]
 fn jetpacks_are_converted() {
     let body = "HasJetpack=true\nJetpackThrust=5000\nJetpackMaxZVelocity=350\nGravity=2\n\
@@ -1990,14 +1991,17 @@ fn jetpacks_are_converted() {
         ("JetpackForceMin", float(5000.0)),
         ("JetpackForceMax", float(5000.0)),
         ("JetpackMaxSpeed", float(350.0)),
+        ("JumpVelocity", float(800.0)),
     ];
     files.assert_records("Box - A.bot", &expected);
-    files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
-    for reason in [
-        "without a delay",
-        "never ends",
-        "does not jump off the ground",
-    ] {
+    let expected = [
+        ("CanJump?", flag(true)),
+        ("JumpTimer", float(1.35)),
+        ("JumpChance", float(0.48)),
+        ("JumpMaxCount", Value::Int(1)),
+    ];
+    files.assert_records("Box - Dodge.lmp", &expected);
+    for reason in ["without a delay", "never ends", "come at different times"] {
         files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
     }
     let exact = "JetpackActivationDelay=0.01\nJetpackFullFuelTime=999\n\
@@ -2007,6 +2011,43 @@ fn jetpacks_are_converted() {
     files.assert_section("[Character Profile] Body", Outcome::Converted, "");
     let files = convert("", &jetpack);
     files.assert_records("Box - A.bot", &[("Fly System", text("DISABLED"))]);
+}
+
+/// A bot only gets a jetpack that can lift it. One without fuel does nothing in KovaaKs, unless some
+/// comes back in the air. One that is
+/// never off would keep the bot from jumping in Aimbeast, so it has to be stronger than gravity, which
+/// is 735 here. In both cases the bot still jumps.
+#[test]
+fn useless_jetpacks_are_left_out() {
+    for (jetpack, is_kept, is_reported) in [
+        ("JetpackThrust=400\nJetpackFullFuelTime=0", false, false),
+        ("JetpackThrust=400\nJetpackFullFuelTime=0.02", false, false),
+        ("JetpackThrust=400\nJetpackFullFuelTime=99", false, true),
+        ("JetpackThrust=734\nJetpackFullFuelTime=99", false, true),
+        ("JetpackThrust=736\nJetpackFullFuelTime=99", true, false),
+        ("JetpackThrust=736", true, false),
+        (
+            "JetpackThrust=736\nJetpackFullFuelTime=0\nJetpackFuelRegensInAir=true",
+            true,
+            false,
+        ),
+    ] {
+        let body = format!(
+            "HasJetpack=true\nGravity=0.75\nJumpVelocity=1100\nCanPogoJump=true\n{jetpack}"
+        );
+        let sections = with(PROFILES, "Dodge", "JumpFrequency=1");
+        let files = convert("", &with(&sections, "Body", &body));
+        let system = if is_kept { "JETPACK" } else { "DISABLED" };
+        files.assert_records("Box - A.bot", &[("Fly System", text(system))]);
+        let expected = [("CanJump?", flag(true)), ("JumpChance", float(1.0))];
+        files.assert_records("Box - Dodge.lmp", &expected);
+        let found = reasons(&files, "[Character Profile] Body");
+        assert_eq!(
+            found.contains("too weak"),
+            is_reported,
+            "{jetpack}: {found}"
+        );
+    }
 }
 
 /// Several movement profiles keep their weights and their order.

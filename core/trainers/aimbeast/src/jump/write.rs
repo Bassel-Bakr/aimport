@@ -9,7 +9,7 @@ use crate::jump::air::flight_time;
 use crate::jump::boosts;
 use crate::jump::jetpack::{jetpack_records, key_records};
 use crate::jump::tries::tries;
-use contracts::scenario::profiles::{Bot, Held, Jumps, Movement, Pattern};
+use contracts::scenario::profiles::{Bot, Held, Jumps, Pattern};
 
 /// Names of an event that gives a jump off the ground another speed.
 pub(crate) const ON_JUMP: [&str; 2] = ["ON JUMP", "JUMP"];
@@ -20,6 +20,10 @@ const LANDING: &str = "it does not jump at once when it lands with its jump key 
 /// Reason for a bot whose jetpack has to make its jumps in the air.
 const NO_JETPACK: &str =
     "it loses its jetpack, because Aimbeast needs one for this many jumps in the air";
+
+/// Reason for a bot that would never jump with its jetpack.
+const HELD_DOWN: &str =
+    "it loses its jetpack, which is too weak to lift it and would keep it from jumping in Aimbeast";
 
 /// Reason for a bot whose key is never up, so that only one that stands on the ground at once can
 /// jump.
@@ -39,8 +43,9 @@ const NO_AIR_JUMPS: &str =
 /// Reason for a bot whose jetpack is on and off in turns, and on first.
 const LATE: &str = "it waits before it uses its jetpack for the first time";
 
-/// Reason for a bot that only jumps with the help of its jetpack.
-const NO_JUMP: &str = "it does not jump off the ground before its jetpack starts";
+/// Reason for a bot that jumps off the ground and has a jetpack.
+const APART: &str = "its jumps off the ground and the starts of its jetpack come at different times, and its jetpack \
+     slows down a faster jump";
 
 /// Reason for a bot that has to wait after its landing, but jumps again soon in the neutral scenario.
 const RARER: &str = "it jumps less often, because it only tries again some time after it lands";
@@ -61,8 +66,7 @@ pub(crate) fn bot_records(
     events: &mut Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
-    let movement = &bot.character.movement;
-    let way = Way::new(movement);
+    let way = Way::new(bot);
     let air_control = Steering::of_bot(bot, strength).air_control;
     let records = match (way, jumps) {
         (Way::Tries, _) => try_records(bot, events),
@@ -70,16 +74,13 @@ pub(crate) fn bot_records(
         (Way::Jetpack(it), Some(jumps)) => jetpack_records(it, jumps, air_control),
         (_, None) => return Vec::new(),
     };
-    reasons.extend(losses(way, jumps, movement));
+    reasons.extend(losses(way, jumps, bot));
     records
 }
 
 /// Returns what a bot loses of its jumps or of its jetpack.
-fn losses(
-    way: Way,
-    jumps: Option<Jumps>,
-    movement: &Movement,
-) -> impl Iterator<Item = &'static str> + use<> {
+fn losses(way: Way, jumps: Option<Jumps>, bot: &Bot) -> impl Iterator<Item = &'static str> + use<> {
+    let movement = &bot.character.movement;
     let is_key = matches!(way, Way::Key(_));
     let is_jetpack = matches!(way, Way::Jetpack(_));
     let has_air_jumps = movement.air_jumps.is_some();
@@ -88,6 +89,7 @@ fn losses(
     let falls = !movement.floats();
     let found = [
         (is_key && movement.jetpack.is_some(), NO_JETPACK),
+        (way == Way::Tries && movement.jetpack.is_some(), HELD_DOWN),
         (is_key && way != Way::Key(movement.jump_speed), ONE_JUMP),
         (is_key && falls, BEFORE_LANDING),
         (
@@ -100,7 +102,7 @@ fn losses(
         ),
         (is_jetpack && in_turns, LATE),
         (is_jetpack && has_air_jumps, NO_AIR_JUMPS),
-        (is_jetpack && movement.jump_speed > 0.0, NO_JUMP),
+        (is_jetpack && movement.jump_speed > 0.0, APART),
     ];
     let found = found.into_iter();
     found.filter_map(|(is_lost, reason)| is_lost.then_some(reason))
@@ -131,14 +133,17 @@ fn jump(names: [&'static str; 2], chance: f64, speed: f64) -> NewEvent {
     }
 }
 
-/// Returns the records of a movement profile of a bot for its jumps.
+/// Returns the records of a movement profile of a bot for its jumps. One with a jetpack only jumps off the ground, and
+/// while its jetpack is off (docs/porting-followup.md, C-097).
 pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
-    let tries = tries(pattern, bot).filter(|_| Way::new(movement) == Way::Tries);
-    let Some([timer, chance]) = tries else {
+    let way = Way::new(bot);
+    let jumps = way == Way::Tries || matches!(way, Way::Jetpack(_)) && movement.jump_speed > 0.0;
+    let Some([timer, chance]) = tries(pattern, bot).filter(|_| jumps) else {
         return Vec::new();
     };
-    let count = movement.air_jumps.map_or(0, |air| air.count);
+    let air_jumps = movement.air_jumps.filter(|_| way == Way::Tries);
+    let count = air_jumps.map_or(0, |air| air.count);
     let timers = boosts::jumped(bot).map_or_else(
         || vec![("JumpTimer", number(timer))],
         |boost| boosts::timers(boost, timer, chance),
@@ -156,7 +161,7 @@ pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
 /// before its next try. If it already lands before the first one, the time between them is right.
 pub(crate) fn loss(pattern: &Pattern, bot: &Bot) -> Option<&'static str> {
     let movement = &bot.character.movement;
-    let [timer, _] = tries(pattern, bot).filter(|_| Way::new(movement) == Way::Tries)?;
+    let [timer, _] = tries(pattern, bot).filter(|_| Way::new(bot) == Way::Tries)?;
     let flight = flight_time(movement) / timer;
     let is_long_before = flight.ceil() - flight > LONG_BEFORE;
     ((1.0..LONG_FLIGHT).contains(&flight) && is_long_before).then_some(RARER)

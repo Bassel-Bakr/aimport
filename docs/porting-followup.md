@@ -4355,6 +4355,72 @@ it, with 1, 15 and four times 25 points.
 **Conversion.** The points are copied. Those that are not whole are multiplied together with all other points, like those for
 misses. In a race, where only the time left counts, Aimbeast cannot take them, and the report says so.
 
+## C-097: The jetpack of a bot, and its jumps beside it
+
+Testers found the jetpack of converted bots too weak. The number in the editor of Aimbeast is right. Two rules for the
+jumps beside it were wrong, so some targets stayed on the floor or started too slowly.
+
+**The force is an acceleration in both games [read, and recorded in the table `aimbeast/jetpack_force`].** `Jetpack Apply Force`
+(`AB_M_BOT.txt` L4456-4485, called in each frame at L2455) launches the bot with the speed
+`min(Vz + Force * DeltaTime, JetpackMaxSpeed)`. KovaaKs adds `JetpackThrust * DeltaTime` while the speed up is below
+`JetpackMaxZVelocity` (`FUN_14120cbf0`). Neither uses the mass, and gravity still pulls in both. So the values are copied:
+
+| | KovaaKs | Aimbeast |
+|---|---|---|
+| Force, cm/s² | `JetpackThrust` | `JetpackForceMin`, `JetpackForceMax` |
+| Highest speed, cm/s | `JetpackMaxZVelocity` | `JetpackMaxSpeed` |
+| Pull down | `Gravity` | `GravityScale` |
+
+- A new bot of Aimbeast has a force of 4000. KovaaKs scenarios have anything from 100 to 55,200. Those with less than 1000, such as "VT
+  Floating Heads", have as little gravity, so the low number is right.
+- A force of 0 is right for bots with endless jumps in the air, such as those of "VT Pasu". Their jetpack only stands for
+  the jump key (C-011).
+- No check of `GameVersion` changes the jetpack, from 1.8 to 2.2. So a bot that is saved in the editor flies as before.
+- The presets for bots without a jetpack have the values that most files of the game have: 4000, 500 cm/s and 0.25 s until the
+  full force.
+- Players of Aimbeast have no jetpack at all (`AB_C_Trainer.txt`), so that of a KovaaKs player is left out.
+
+**Jumps beside a jetpack [read].** The jumps of a movement profile do not look at `Fly System` (L1067-1075, L3440-3456), so a bot with a
+jetpack can also jump off the ground. While the jetpack is on, its launch in each frame replaces a jump, and it cuts a
+faster speed down to `JetpackMaxSpeed`. KovaaKs does not cut it. `JetpackJumpBeforeActivation` does not help: without
+`JetpackAllowJumpInAir`, a jetpack does not start in the air at all (L4445-4455).
+
+**A jetpack without fuel [read in KovaaKs, simulated].** `JetpackFullFuelTime=0` leaves no fuel for the jump key, so the
+jetpack does nothing, unless `JetpackFuelRegensInAir` fills it up again. 6 installed scenarios have such a jetpack without
+fuel, all with jumps of 1100 cm/s and a thrust below gravity.
+
+**Conversion to Aimbeast.**
+
+- A bot with a jetpack also jumps off the ground, at the times of a bot without one (C-011). Before, it never did.
+- A jetpack whose fuel lasts for 0.02 s at most, and does not come back in the air, is left out.
+- A jetpack that is never off and weaker than gravity is left out if the bot jumps, because it would swallow each jump. The
+  report says so.
+
+**Conversion to KovaaKs.** A bot with a jetpack only gets a `JumpVelocity` if a movement profile or the start of the jetpack makes
+it jump. 1 installed scenario had jumps before that the game never makes.
+
+**Results [simulated, 200 runs of 60 s; not played in the games].** Mean height, and take-offs in a minute with their speed:
+
+| Scenarios | KovaaKs | Before | Now |
+|---|---|---|---|
+| "Leapstrafes Control Medium" and 5 more, without fuel | 482 cm, 23 with 1100 cm/s | never left the floor | 469 cm, 22 with 1100 cm/s |
+| "ClusterXY", jetpack never off | 736 cm, 11 with 1100 cm/s | never left the floor | 538 cm, 20 with 1100 cm/s |
+| "Avasive Control Track Easy" and 2 more | 348 cm, 10 with 398 cm/s | 29 cm, 36 with 63 cm/s | 370 cm, 16 with 206 cm/s |
+| "ddtv xyz far veryslow small" | 134 cm, 4 with 53 cm/s | 28 cm, 4 with 17 cm/s | 138 cm, 8 with 45 cm/s |
+| "Smoothbot Switch Robots" | 514 cm, 17 with 1500 cm/s | 162 cm, 26 with 394 cm/s | 303 cm, 25 with 827 cm/s |
+| "Air Voltaic Easy Invincible 4 25% Slower" and 6 more | 329 cm, 23 with 800 cm/s | 250 cm, 27 with 394 cm/s | 278 cm, 27 with 501 cm/s |
+
+Over all 87 bots with a jetpack that nobody pushes, the median difference of the mean height falls from 44 % to 20 %. The jetpacks
+of pushed targets (C-032) stay the same: 71 of 75 move as before, and 4 differ by less than 1 point.
+
+**Still different.**
+
+- **Fuel that runs out.** Aimbeast has none, so some targets fly too high, not too low: "1w2ts Pasu Perfected 30% Smaller" 898 cm
+  instead of 152, "Air Voltaic Easy Invincible 2" 747 instead of 380 and "WALLHACK - Rinsphere" 3786 instead of 1234. The report says that the fuel never ends.
+- **Slower jumps.** A jetpack that starts during a jump cuts it to `JetpackMaxSpeed`, and jumps and starts come at different times. The
+  report says both.
+- **Jumps in the air.** A bot with a jetpack and 1 to 99 jumps in the air loses those jumps, because Aimbeast has either.
+
 ## C-098: Points for targets that are not shot in time
 
 In pressure scenarios, a target that nobody shoots in time takes points away. Testers reported that this does not become an event in

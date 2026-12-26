@@ -82,7 +82,7 @@ pub(crate) fn read(
     }
     coupled::remove(&mut events, &found.patterns);
     let key = read_key(bot, &tries, &mut events, movement, caveats);
-    let jets = key.or_else(|| jetpack::read(bot, movement, caveats));
+    let jets = key.or_else(|| jetpack::read(bot, &tries, movement, caveats));
     let patterns = (&found.patterns[..], found.time, found.in_order);
     let own_jumps = jump::read::read(&tries, patterns, &mut events, movement, caveats);
     found.waits = waits;

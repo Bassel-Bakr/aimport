@@ -2179,10 +2179,33 @@ fn lost_jumps_are_reported() {
     new.assert_source("A.bot", Outcome::Approximated, reason);
     let jetpack = change(bot, &[("Fly System", text("JETPACK"))]);
     let new = convert(&[], &[("A.bot", jetpack), ("Slow.lmp", pattern(2))]);
-    let expected = [("AirJumpCount", "0"), ("HasJetpack", "true")];
+    let expected = [
+        ("AirJumpCount", "0"),
+        ("HasJetpack", "true"),
+        ("JumpVelocityMax", "230.0"),
+    ];
     new.assert_profile("Character", "A", &expected);
-    let reason = "only uses its jetpack and does not also jump";
+    let reason = "whenever its jetpack starts there";
     new.assert_source("A.bot", Outcome::Approximated, reason);
+}
+
+/// A bot with a jetpack only jumps off the ground if a movement profile or the start of its jetpack does
+/// that. The speed of its jumps alone means nothing.
+#[test]
+fn unused_jumps_stay_unused() {
+    for (first, speed) in [(false, "0.0"), (true, "800.0")] {
+        let bot = [
+            ("Fly System", text("JETPACK")),
+            ("JumpVelocity", number(800.0)),
+            ("JetpackJumpBeforeActivation", flag(first)),
+        ];
+        let files = [
+            ("A.bot", change(moving(&["Slow"]), &bot)),
+            ("Slow.lmp", vec![("CanJump?", flag(false))]),
+        ];
+        let expected = [("HasJetpack", "true"), ("JumpVelocityMax", speed)];
+        convert(&[], &files).assert_profile("Character", "A", &expected);
+    }
 }
 
 /// A bot has the highest speed of falling that it has in Aimbeast, where it may

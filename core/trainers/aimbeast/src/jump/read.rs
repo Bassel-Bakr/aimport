@@ -18,7 +18,8 @@ pub(crate) const ON_SPAWN: [&str; 2] = ["ON SPAWN", "JUMP (IN AIR)"];
 const MOST_JUMPS: &str = "it has as many jumps in the air with each movement profile";
 
 /// Reason for a bot that has a jetpack and also jumps by itself.
-const ONLY_JETPACK: &str = "it only uses its jetpack and does not also jump by itself";
+const WITH_JETPACK: &str =
+    "it jumps off the ground whenever its jetpack starts there, and not at its own times";
 
 /// Returns when a bot holds its jump key with each of its movement profiles, of which those without
 /// an own time have the usual one. It takes them in their order or at random.
@@ -69,7 +70,7 @@ pub(crate) fn read(
         return vec![None; tries.len()];
     };
     if movement.jetpack.is_some() {
-        caveats.push(ONLY_JETPACK);
+        caveats.push(WITH_JETPACK);
         return vec![None; tries.len()];
     }
     if used().any(|tries| tries.air_jumps != most) {

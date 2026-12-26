@@ -51,7 +51,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
             up_acceleration: number("FlightAccelUp"),
             down_acceleration: number("FlightAccelDown"),
         }),
-        jetpack: profile.flag("HasJetpack").then(|| Jetpack {
+        jetpack: has_jetpack(profile).then(|| Jetpack {
             acceleration: number("JetpackThrust"),
             speed: number("JetpackMaxZVelocity"),
             air_control: number("JetpackAirControlWithThrust"),
@@ -59,6 +59,14 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         }),
     };
     rules::apply(profile, movement)
+}
+
+/// Tells whether a character has a jetpack that can lift it. One whose fuel does not even last for a frame, and
+/// does not come back in the air, does nothing (docs/porting-followup.md, C-097).
+fn has_jetpack(profile: &Settings) -> bool {
+    let fuel = profile.number("JetpackFullFuelTime");
+    let has_fuel = fuel.is_none_or(|time| time > FRAME) || profile.flag("JetpackFuelRegensInAir");
+    profile.flag("HasJetpack") && has_fuel
 }
 
 /// Reads how the direction changes the speed and the way of a character. Ahead,

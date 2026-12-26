@@ -62,14 +62,20 @@ const KEY_LOSSES: Losses = &[(
     &["JetpackMinFloorClearance"],
 )];
 
-/// Reads the jetpack of a bot, and returns when it uses it.
+/// Reads the jetpack of a bot, and returns when it uses it. The bot only jumps off the ground besides if one of its
+/// movement profiles or the start of its jetpack does that.
 pub(crate) fn read(
     bot: &Profile,
+    tries: &[Option<Tries>],
     movement: &mut Movement,
     caveats: &mut Vec<&'static str>,
 ) -> Option<Jumps> {
     if !bot.text("Fly System").eq_ignore_ascii_case("JETPACK") {
         return None;
+    }
+    let jumps = tries.iter().any(Option::is_some) || bot.flag("JetpackJumpBeforeActivation");
+    if !jumps {
+        movement.jump_speed = 0.0;
     }
     let force = bot.switched_range(
         "JetpackRandomizeForce",
