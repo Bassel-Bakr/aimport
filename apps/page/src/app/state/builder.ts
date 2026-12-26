@@ -4,7 +4,7 @@ import { Service, computed, inject, signal } from '@angular/core';
 
 import type { Change, Item, Line, Pair, Plan, Sheet } from '../core/data';
 import { advice } from '../core/download';
-import { type Figure, changeOf, itemOf } from '../core/figure';
+import { type Figure, changeOf, itemOf, settled } from '../core/figure';
 import { type Aim, aimAt } from '../core/forming';
 import { type Met, pick } from '../core/picking';
 import { type Source, sourceOf } from '../core/source';
@@ -143,7 +143,7 @@ export class Builder {
     const steps = this.changes();
     const gone = new Set(steps.map((step) => (step.do === 'drop' ? step.change : -1)));
     return steps.flatMap(({ figure }, change) =>
-      figure && !gone.has(change) ? [{ change, figure }] : [],
+      figure && !gone.has(change) ? [{ change, figure: settled(figure, change) }] : [],
     );
   });
   /** The position of the chosen shape among them. */
@@ -166,9 +166,11 @@ export class Builder {
     const formed = this.formed();
     return formed ? itemOf(formed.figure, FIGURE) : this.chosen();
   });
-  /** Everything in the map with a mesh that is not one of the game, and how it was made if that is known. */
+  /** The positions of the changes that have put shapes with points into the map. */
+  private readonly rows = computed(() => new Set(this.figures().map(({ change }) => change)));
+  /** Everything in the map with a mesh that is not one of the game, and how it was made if that is known. Copies in a shape do not count. */
   readonly shapes = computed(() => {
-    const items = this.sheet()?.items.filter(({ mesh }) => mesh) ?? [];
+    const items = this.sheet()?.items.filter((item) => item.mesh && !this.isInRow(item)) ?? [];
     return items.map((item) => ({ item, root: this.rootOf(item) }));
   });
   /** How the chosen item was imported, if that is known. */
@@ -412,6 +414,11 @@ export class Builder {
     if (isOpen) open.add(id);
     else open.delete(id);
     this.open.set(open);
+  }
+
+  /** Tells whether an item belongs to a shape with points. */
+  isInRow({ change }: Item): boolean {
+    return change !== null && this.rows().has(change);
   }
 
   /** Chooses an item, or none. */

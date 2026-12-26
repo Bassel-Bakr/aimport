@@ -4,6 +4,7 @@ use super::*;
 use crate::file::format::{StructArray, Tag, TagValue};
 use crate::file::parts::{NamedValue, encode, number, text};
 use crate::file::schema;
+use contracts::draft::Model;
 
 /// Builds a list of things at some places along the first axis.
 pub(super) fn things(list: &'static str, places: &[f32]) -> NamedValue {
@@ -405,4 +406,37 @@ fn items_change() {
     assert!(change(&[Change::Remove { item }]).is_err());
     let item = "AISpawnPoints:2".to_owned();
     assert!(change(&[Change::Remove { item }]).is_err());
+}
+
+/// Copies of an item stand where they are wanted, know their change, and go away with it. A later change copies the same.
+#[test]
+fn items_are_copied_into_a_shape() {
+    let places: Vec<_> = [0.0, 300.0, 600.0]
+        .map(|y| [[10.0, y, 50.0], [100.0, 100.0, 200.0], [0.0, 0.0, 30.0]])
+        .to_vec();
+    let copies = |of| Change::Copies {
+        of,
+        places: places.clone(),
+    };
+    let made = |changes: &[Change]| {
+        let draft = change(changes).expect("the lists are there");
+        let items = draft.sheet.items.into_iter();
+        let made = items.filter(|item| item.change.is_some());
+        let made = made.map(|item| (item.name, item.middle[1].round(), item.change));
+        made.collect::<Vec<_>>()
+    };
+    let cubes = |by| {
+        [0.0, 300.0, 600.0]
+            .map(|y| ("SM_Cube_1x1".to_owned(), y, Some(by)))
+            .to_vec()
+    };
+    let kind = || copies(Model::Kind("cube".to_owned()));
+    assert_eq!(made(&[kind()]), cubes(0));
+    let drop = |change| Change::Drop { change };
+    assert_eq!(made(&[kind(), drop(0)]), []);
+    assert_eq!(made(&[kind(), drop(0), copies(Model::Change(0))]), cubes(2));
+    let host = copies(Model::Item("AISpawnPoints:0".to_owned()));
+    assert_eq!(made(&[host]).len(), 3);
+    assert!(change(&[copies(Model::Change(0))]).is_err());
+    assert!(change(&[copies(Model::Item("StaticMeshes:999".to_owned()))]).is_err());
 }

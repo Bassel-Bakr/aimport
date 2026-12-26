@@ -10,10 +10,7 @@
     >
       <span class="icon text-muted-foreground self-center" [class]="it.icon"></span>
       <span class="min-w-0 flex-1 truncate">{{ it.name }}</span>
-      <span class="text-muted-foreground text-xs tabular-nums"
-        >{{ it.count }} {{ it.isPath ? 'waypoints' : it.count === 1 ? 'spawn point' : 'spawn points'
-        }}</span
-      >
+      <span class="text-muted-foreground text-xs tabular-nums">{{ it.count }}</span>
     </button>
     <button
       class="btn btn-icon btn-xs text-muted-foreground hover:text-foreground"
@@ -61,31 +58,47 @@
   </div>
 </div>
 @if (figure(); as it) {
-<div class="flex flex-col gap-2.5" [attr.data-version]="builder.refusals()">
+<section
+  class="chosen"
+  [attr.aria-label]="'Selected: ' + named(it)"
+  [attr.data-version]="builder.refusals()"
+>
+  <div class="flex items-center gap-2">
+    <span class="icon text-searched" [class]="icon()"></span>
+    <span class="flex min-w-0 flex-col">
+      <span class="text-searched text-xs">Selected</span>
+      <span class="truncate font-medium">{{ named(it) }}</span>
+    </span>
+  </div>
   @if (it.kind === 'own') {
   <app-corners [corners]="it.own" (changed)="builder.reform({ own: $event })" />
-  } @if (builder.sheet()?.has_paths) {
+  } @if (uses().length > 1) {
   <div class="segments w-full" role="group" aria-label="What the points are">
+    @for (one of uses(); track one.id) {
     <button
       class="segment"
       type="button"
-      [attr.aria-pressed]="it.use === 'spawns'"
-      (click)="use('spawns')"
+      [attr.aria-pressed]="one.id === it.use"
+      [disabled]="one.id === 'path' && !bots().length"
+      (click)="use(one.id)"
     >
-      <span class="icon icon-[lucide--map-pin]"></span>Spawn points
+      {{ one.name }}
     </button>
-    <button
-      class="segment"
-      type="button"
-      [attr.aria-pressed]="it.use === 'path'"
-      [disabled]="!bots().length"
-      (click)="use('path')"
-    >
-      <span class="icon icon-[lucide--route]"></span>Waypoints
-    </button>
+    }
   </div>
-  } @else if (builder.sheet()?.is_old) {
+  } @if (builder.sheet()?.is_old) {
   <app-update-map />
+  } @if (thing(); as thing) {
+  <label class="text-muted-foreground flex min-w-0 flex-col gap-1">
+    Object
+    <select #object class="select text-foreground" (change)="choose(object.value)">
+      @if (!kind()) {
+      <option value="" selected>{{ thing.name }}, from the map</option>
+      } @for (one of kinds(); track one.id) {
+      <option [value]="one.id" [selected]="one.id === kind()">{{ one.name }}</option>
+      }
+    </select>
+  </label>
   } @if (spreads().length > 1) {
   <div class="segments w-full" role="group" aria-label="Where the points are">
     @for (spread of spreads(); track spread.id) {
@@ -137,6 +150,47 @@
     />
     }
   </div>
+  }
+  <button class="btn btn-outline btn-sm" type="button" (click)="tip()">
+    <span
+      class="icon"
+      [class]="isLaid() ? 'icon-[lucide--arrow-up-from-line]' : 'icon-[lucide--arrow-down-to-line]'"
+    ></span
+    >{{ isLaid() ? 'Stand it up' : 'Lay it flat' }}
+  </button>
+  @if (thing(); as thing) {
+  <h4 class="text-muted-foreground border-t pt-2.5">Each object</h4>
+  @for (row of each(); track row.key + builder.refusals()) {
+  <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1.5">
+    <span class="text-muted-foreground">{{ row.name }} {{ row.unit }}</span>
+    @for (value of row.values; track $index) {
+    <input
+      #part
+      class="input px-2"
+      type="number"
+      step="any"
+      [appWheel]="{ step: row.step, isSigned: row.key !== 'size' }"
+      [attr.aria-label]="row.name + ' of each object, ' + row.axes[$index]"
+      [attr.data-tip]="row.axes[$index]"
+      [value]="value"
+      (change)="alter(row.key, $index, part)"
+    />
+    }
+  </div>
+  }
+  <label class="flex items-center justify-between gap-3">
+    <span class="text-muted-foreground"
+      >{{ it.spread === 'filled' ? 'Turn with the shape' : 'Turn along the edge' }}</span
+    >
+    <input
+      #along
+      class="switch"
+      type="checkbox"
+      role="switch"
+      [checked]="thing.isAlong"
+      (change)="follow(along.checked)"
+    />
+  </label>
   } @if (it.use === 'path') {
   <div class="grid grid-cols-2 gap-2">
     <label class="text-muted-foreground flex min-w-0 flex-col gap-1">
@@ -164,7 +218,7 @@
   <p class="text-muted-foreground text-xs leading-relaxed">
     A later shape leads the same bot, so it follows that one.
   </p>
-  } } @else {
+  } } @if (it.use === 'spawns') {
   <label class="flex items-center justify-between gap-3">
     <span class="text-muted-foreground">Instead of the old ones</span>
     <input
@@ -180,5 +234,5 @@
   <button class="btn btn-outline btn-sm" type="button" (click)="builder.chooseFigure(null)">
     <span class="icon icon-[lucide--check]"></span>Done
   </button>
-</div>
+</section>
 }

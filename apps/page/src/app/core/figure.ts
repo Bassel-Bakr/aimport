@@ -1,9 +1,9 @@
-// Points in shapes: spawn points and waypoints that somebody changes as one thing (docs/builder.md).
+// Points in shapes: spawn points, waypoints and objects that somebody changes as one thing (docs/builder.md).
 
-import type { Change, Item, Scene, Sheet } from './data';
+import type { Change, Item, Model, Scene, Sheet } from './data';
 import { ROOM, roundTrip } from './forming';
 import type { Spot } from './shape';
-import { type Vec3, axesOf, clamp, each, plus } from './vectors';
+import { type Vec3, axesOf, clamp, cross, each, plus, scale, turnOf } from './vectors';
 
 /** A shape that somebody can choose. */
 export type FigureKind = 'line' | 'circle' | 'polygon' | 'box' | 'star' | 'wave' | 'spiral' | 'own';
@@ -11,10 +11,24 @@ export type FigureKind = 'line' | 'circle' | 'polygon' | 'box' | 'star' | 'wave'
 /** Where the points of a shape are. */
 export type Spread = 'edge' | 'corners' | 'filled';
 
+/** The object that stands at each point of a shape. */
+export interface Thing {
+  /** What it is a copy of. */
+  of: Model;
+  /** Its name. */
+  name: string;
+  /** Its size in centimetres. */
+  size: Vec3;
+  /** Its turn in degrees: roll, pitch and yaw. */
+  turn: Vec3;
+  /** Whether it is turned as the edge is there. */
+  isAlong: boolean;
+}
+
 /** A shape with points. */
 export interface Figure {
   /** What the points are. */
-  use: 'spawns' | 'path';
+  use: 'spawns' | 'path' | 'objects';
   /** Its shape. */
   kind: FigureKind;
   /** Count of the corners of a polygon, or of the tips of a star. */
@@ -39,6 +53,8 @@ export interface Figure {
   bot: string;
   /** Its speed in centimetres in a second. */
   speed: number;
+  /** What stands at the points, if somebody has chosen an object. */
+  thing?: Thing;
 }
 
 /** A line, and whether its end leads back to its start. */
@@ -96,6 +112,13 @@ const SHIFTS: Spot[] = [
   [0.5, 0.5],
 ];
 const FEWEST_TURNS = 3;
+const NEAR = 1e-3;
+const ROUNDED = Math.cos(Math.PI / 15);
+const AHEAD: Spot = [1, 0];
+const FLAT = Math.SQRT1_2;
+const LAID = -90;
+const NEW = 100;
+const RING = { count: 8, apart: 4, step: 50, least: 200, corners: 6, speed: 800 };
 
 /** Returns points from the first to the last share of a way, both included. */
 const along = (count: number, spot: (share: number) => Spot): Spot[] =>
@@ -176,12 +199,41 @@ export function shareOf(figure: Pick<Figure, 'kind' | 'corners' | 'own'>): numbe
   return high / wide;
 }
 
-/** Returns points on a line with the same way from each one to the next. Those of an open line are also at its ends. */
-export function onEdge({ line, isClosed }: Outline, count: number): Spot[] {
-  const ways = line.slice(isClosed ? 0 : 1).map((end, i): [Spot, Spot, number] => {
+/** Returns the sides of a line, each with its start, its end and its length. */
+const sidesOf = ({ line, isClosed }: Outline): [Spot, Spot, number][] =>
+  line.slice(isClosed ? 0 : 1).map((end, i) => {
     const [from, to] = isClosed ? [end, line[(i + 1) % line.length]] : [line[i], end];
     return [from, to, Math.hypot(to[0] - from[0], to[1] - from[1])];
   });
+
+/** Returns the way along a line at a point of it, which is 1 long. At a corner, it is halfway between those of both sides, and on a round line it changes evenly from side to side. */
+export function wayAt(outline: Outline, [x, y]: Spot): Spot {
+  const sides = sidesOf(outline).filter(([, , long]) => long > 0);
+  const near = sides.map(([from, to, long], i) => {
+    const way: Spot = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    const at = clamp((x - from[0]) * way[0] + (y - from[1]) * way[1], 0, long);
+    const far = Math.hypot(from[0] + way[0] * at - x, from[1] + way[1] * at - y);
+    return { i, way, far, share: at / long };
+  });
+  const [met] = near.toSorted((a, b) => a.far - b.far);
+  if (!met) return AHEAD;
+  const { i, way, share } = met;
+  const next = share < 0.5 ? i - 1 : i + 1;
+  const beside = near.at(outline.isClosed ? next % near.length : next)?.way;
+  if (!beside || (!outline.isClosed && next < 0)) return way;
+  const part = 1 - 2 * Math.min(share, 1 - share);
+  const isRound = way[0] * beside[0] + way[1] * beside[1] > ROUNDED;
+  if (!isRound && part < 1 - NEAR) return way;
+  const [own, other] = [1 - part / 2, part / 2];
+  const sum: Spot = [way[0] * own + beside[0] * other, way[1] * own + beside[1] * other];
+  const long = Math.hypot(...sum);
+  return long > NEAR ? [sum[0] / long, sum[1] / long] : way;
+}
+
+/** Returns points on a line with the same way from each one to the next. Those of an open line are also at its ends. */
+export function onEdge(outline: Outline, count: number): Spot[] {
+  const { isClosed } = outline;
+  const ways = sidesOf(outline);
   const long = ways.reduce((sum, [, , way]) => sum + way, 0);
   const step = isClosed ? long / count : long / Math.max(count - 1, 1);
   const start = !isClosed && count === 1 ? long / 2 : 0;
@@ -278,9 +330,97 @@ export function placedAt({ middle, turn }: Pick<Figure, 'middle' | 'turn'>, spot
   return spots.map(([x, y]) => each(plus(plus(middle, right, x), up, y), rounded));
 }
 
+/** Tells whether a shape with this turn lies on the ground more than it stands. */
+export const isFlat = (turn: Vec3): boolean => Math.abs(axesOf(turn)[0][2]) > FLAT;
+
+/** Returns the axes of something that stands on a shape and has its right side along a way in it. */
+function standAt(turn: Vec3, [u, v]: Spot): [Vec3, Vec3, Vec3] {
+  const [ahead, right, up] = axesOf(turn);
+  const way = plus(scale(right, u), up, v);
+  if (!isFlat(turn)) return [ahead, way, cross(ahead, way)];
+  const top = scale(ahead, Math.sign(ahead[2]));
+  return [cross(way, top), way, top];
+}
+
+/** Returns the turn of an object at a point of a shape. */
+function turnAt(figure: Figure, thing: Thing, spot: Spot): Vec3 {
+  if (!thing.isAlong) return thing.turn;
+  const way = figure.spread === 'filled' ? AHEAD : wayAt(outlineOf(figure), spot);
+  const [ahead, right, up] = standAt(figure.turn, way);
+  const inside = ([x, y, z]: Vec3): Vec3 => plus(plus(scale(ahead, x), right, y), up, z);
+  const [first, second, third] = axesOf(thing.turn);
+  return each(turnOf([inside(first), inside(second), inside(third)]), rounded);
+}
+
+/** Returns an object of a kind as it is when somebody adds it. */
+export const thingOf = ({ id, name }: { id: string; name: string }): Thing => ({
+  of: { kind: id },
+  name,
+  size: [NEW, NEW, NEW],
+  turn: [0, 0, 0],
+  isAlong: false,
+});
+
+/** Returns a circle on the ground around an item, with copies of it that do not touch each other. */
+export function ringOf(item: Item): Figure {
+  const wide = (side: 0 | 1): number =>
+    item.axes.reduce((sum, axis, i) => sum + Math.abs(axis[side]) * item.size[i], 0);
+  const room = Math.ceil((Math.max(wide(0), wide(1)) * RING.apart) / RING.step) * RING.step;
+  const width = clamp(room, RING.least, LIMITS.size[1]);
+  const { count, corners, speed } = RING;
+  return {
+    use: 'objects',
+    kind: 'circle',
+    corners,
+    own: ownOf({ kind: 'circle', corners, own: [] }),
+    spread: 'edge',
+    count,
+    middle: each(item.middle, rounded),
+    width,
+    height: width,
+    turn: [0, LAID, 0],
+    isOnly: false,
+    bot: '',
+    speed,
+    thing: {
+      of: { item: item.id },
+      name: item.name,
+      size: item.size,
+      turn: item.turn,
+      isAlong: false,
+    },
+  };
+}
+
+/** Returns a shape that copies what the change at a position has copied. The number of the item itself changes later. */
+export const settled = (figure: Figure, change: number): Figure =>
+  figure.use === 'objects' && figure.thing && 'item' in figure.thing.of
+    ? { ...figure, thing: { ...figure.thing, of: { change } } }
+    : figure;
+
+/** Returns where a standing shape comes to lie, or a lying one to stand. Its lowest point stays as high as it is. */
+export function tipped({ middle, height, kind, turn }: Figure): Pick<Figure, 'middle' | 'turn'> {
+  const isLaid = isFlat(turn);
+  const lift = kind === 'line' ? 0 : height / 2;
+  return {
+    middle: each(plus(middle, [0, 0, 1], isLaid ? lift : -lift), rounded),
+    turn: [0, isLaid ? 0 : LAID, turn[2]],
+  };
+}
+
 /** Returns the change that puts the points of a shape into the map. */
 export function changeOf(figure: Figure): Change {
-  const places = placedAt(figure, spotsOf(figure));
+  const spots = spotsOf(figure);
+  const places = placedAt(figure, spots);
+  const { thing } = figure;
+  if (figure.use === 'objects' && thing) {
+    const stand = (place: Vec3, i: number): [Vec3, Vec3, Vec3] => [
+      place,
+      thing.size,
+      turnAt(figure, thing, spots[i]),
+    ];
+    return { do: 'copies', of: thing.of, places: places.map(stand) };
+  }
   return figure.use === 'path'
     ? { do: 'path', bot: figure.bot, points: places, speed: figure.speed }
     : { do: 'spawns', places, is_only: figure.isOnly };

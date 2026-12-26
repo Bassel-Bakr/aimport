@@ -4,10 +4,12 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
 import type { Item } from '../core/data';
+import { ringOf } from '../core/figure';
 import { inFrontOf, sideOf } from '../core/forming';
 import { isPhoto, titleOf } from '../core/source';
 import { type Vec3, each } from '../core/vectors';
 import { Builder, type Root } from '../state/builder';
+import { Layout } from '../state/layout';
 import { Panes } from '../state/panes';
 import { Session } from '../state/session';
 import { UpdateMap } from './update-map';
@@ -40,6 +42,8 @@ export class MapItems {
   protected readonly builder = inject(Builder);
   /** What is open. */
   protected readonly panes = inject(Panes);
+  /** Which panels are open. */
+  private readonly layout = inject(Layout);
   /** The icon of the chosen item. */
   protected readonly icon = computed(() => {
     const chosen = this.builder.chosen();
@@ -80,6 +84,14 @@ export class MapItems {
     const eyes = this.session.pair()?.scenes[0].eyes;
     const aim = chosen && eyes && this.builder.aim(eyes, this.session.showsClips(), chosen);
     if (aim) this.builder.place({ ...chosen, middle: inFrontOf(chosen, aim) });
+  }
+
+  /** Puts copies of the chosen item into a circle around it, and shows their settings. */
+  protected surround(): void {
+    const chosen = this.builder.chosen();
+    if (!chosen || this.builder.isStale) return;
+    this.builder.form(ringOf(chosen));
+    this.layout.fold('points', true);
   }
 
   /** Opens the settings of a shape. */

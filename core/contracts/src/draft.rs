@@ -281,6 +281,23 @@ pub struct Label {
     pub middle: [f64; 3],
 }
 
+/// What something is a copy of.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Model {
+    /// An item of the map with this name.
+    Item(String),
+    /// Something new of a kind with this name.
+    Kind(String),
+    /// What an earlier change at this position has copied, as it was then.
+    Change(usize),
+}
+
+/// Tells whether the next change already takes back what the one at a position puts into the map.
+pub fn is_fleeting(changes: &[Change], position: usize) -> bool {
+    matches!(changes.get(position + 1), Some(Change::Drop { change }) if *change == position)
+}
+
 /// A change of a scenario.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "lowercase", deny_unknown_fields)]
@@ -373,6 +390,13 @@ pub enum Change {
         /// Whether the old ones of the same bots go away.
         #[serde(default)]
         is_only: bool,
+    },
+    /// Puts copies of something into the map, at the end of its list.
+    Copies {
+        /// What they are copies of.
+        of: Model,
+        /// The middle of the box around each, its size and its turn.
+        places: Vec<[[f64; 3]; 3]>,
     },
     /// Lets all bots with a name follow a closed path again and again, instead of moving by themselves.
     Path {

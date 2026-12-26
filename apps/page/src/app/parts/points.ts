@@ -1,4 +1,4 @@
-// Spawn points and waypoints in shapes (docs/builder.md).
+// Spawn points, waypoints and objects in shapes (docs/builder.md).
 
 import { Component, computed, inject } from '@angular/core';
 
@@ -8,6 +8,8 @@ import {
   type FigureKind,
   LIMITS,
   type Spread,
+  type Thing,
+  isFlat,
   leadable,
   nameOf,
   ownOf,
@@ -15,6 +17,8 @@ import {
   shareOf,
   spotsOf,
   spreadsOf,
+  thingOf,
+  tipped,
 } from '../core/figure';
 import { middleOf } from '../core/forming';
 import { clamp, each, length, minus } from '../core/vectors';
@@ -32,6 +36,12 @@ const CORNERS = 6;
 const SPEED = 800;
 const SPREADS: Record<Spread, string> = { edge: 'Edge', corners: 'Corners', filled: 'Filled' };
 const SIDES = ['ahead', 'right', 'up'];
+const TURNS = ['roll', 'pitch', 'yaw'];
+const UNITS: Record<Figure['use'], [string, string]> = {
+  spawns: ['spawn point', 'spawn points'],
+  path: ['waypoint', 'waypoints'],
+  objects: ['object', 'objects'],
+};
 
 /** Rounds a number to what the fields show. */
 const short = (value: number): number => Number(value.toFixed(2));
@@ -54,16 +64,66 @@ export class Points {
   protected readonly figures = FIGURES;
   /** The chosen shape. */
   protected readonly figure = computed(() => this.builder.formed()?.figure ?? null);
+  /** Names a shape. */
+  protected readonly named = nameOf;
+  /** The icon of the chosen shape. */
+  protected readonly icon = computed(
+    () => FIGURES.find(({ kind }) => kind === this.figure()?.kind)?.icon ?? '',
+  );
   /** The list of shapes. */
   protected readonly rows = computed(() =>
-    this.builder.figures().map(({ figure }, at) => ({
-      at,
-      name: nameOf(figure),
-      icon: FIGURES.find(({ kind }) => kind === figure.kind)?.icon ?? '',
-      count: spotsOf(figure).length,
-      isPath: figure.use === 'path',
-    })),
+    this.builder.figures().map(({ figure }, at) => {
+      const { length: count } = spotsOf(figure);
+      return {
+        at,
+        name: nameOf(figure),
+        icon: FIGURES.find(({ kind }) => kind === figure.kind)?.icon ?? '',
+        count: `${count} ${UNITS[figure.use][count === 1 ? 0 : 1]}`,
+      };
+    }),
   );
+  /** What the points can be. */
+  protected readonly uses = computed(() => {
+    const sheet = this.builder.sheet();
+    return [
+      { id: 'spawns' as const, name: 'Spawn points' },
+      ...(sheet?.has_paths ? [{ id: 'path' as const, name: 'Waypoints' }] : []),
+      ...(this.kinds().length ? [{ id: 'objects' as const, name: 'Objects' }] : []),
+    ];
+  });
+  /** What can stand at the points. Bots have their own spawn points. */
+  protected readonly kinds = computed(
+    () => this.builder.sheet()?.kinds.filter(({ id }) => id !== 'bots') ?? [],
+  );
+  /** The object of the chosen shape, if it has some. */
+  protected readonly thing = computed(() => {
+    const figure = this.figure();
+    return figure?.use === 'objects' ? (figure.thing ?? null) : null;
+  });
+  /** The kind of that object, or nothing if it is a copy of an item. */
+  protected readonly kind = computed(() => {
+    const { of } = this.thing() ?? {};
+    return of && 'kind' in of ? of.kind : '';
+  });
+  /** The size and the turn of each object. */
+  protected readonly each = computed(() => {
+    const [thing, formed] = [this.thing(), this.builder.formed()];
+    if (!thing) return [];
+    const items = this.builder.sheet()?.items ?? [];
+    const canSize = items.find(({ change }) => change === formed?.change)?.can_size ?? true;
+    const rows = [
+      { key: 'size' as const, name: 'Size', unit: 'cm', step: 10, axes: SIDES, values: thing.size },
+      { key: 'turn' as const, name: 'Turn', unit: '°', step: 5, axes: TURNS, values: thing.turn },
+    ];
+    return rows
+      .filter(({ key }) => canSize || key !== 'size')
+      .map((row) => ({ ...row, values: row.values.map(short) }));
+  });
+  /** Whether the chosen shape lies on the ground. */
+  protected readonly isLaid = computed(() => {
+    const figure = this.figure();
+    return !!figure && isFlat(figure.turn);
+  });
   /** The original of the copy. */
   private readonly scene = computed(() => this.session.pair()?.scenes[0]);
   /** The bots that can follow waypoints. */
@@ -105,7 +165,7 @@ export class Points {
     if (!figure) return '';
     const count = spotsOf(figure).length;
     const isWanted = count === figure.count;
-    if (figure.spread === 'filled' && figure.use === 'spawns' && !isWanted) {
+    if (figure.spread === 'filled' && figure.use !== 'path' && !isWanted) {
       return `${count} points fit evenly.`;
     }
     const isBack = ['line', 'wave', 'spiral'].includes(figure.kind) && figure.use === 'path';
@@ -138,7 +198,7 @@ export class Points {
         name: 'Turn',
         unit: '°',
         step: 5,
-        axes: ['roll', 'pitch', 'yaw'],
+        axes: TURNS,
         values: turn,
       },
     ].map((row) => ({ ...row, values: row.values.map(short) }));
@@ -202,13 +262,51 @@ export class Points {
     return bots.find((bot) => !walkers.includes(bot)) ?? bots.at(0) ?? this.bots().at(0) ?? '';
   }
 
-  /** Makes spawn points or waypoints of the points. */
+  /** Lays the chosen shape on the ground, or stands it up. */
+  protected tip(): void {
+    const figure = this.figure();
+    if (figure) this.builder.reform(tipped(figure));
+  }
+
+  /** Makes spawn points, waypoints or objects of the points. */
   protected use(use: Figure['use']): void {
     const figure = this.figure();
     if (!figure || figure.use === use) return;
     const spreads = spreadsOf({ ...figure, use });
     const spread = spreads.includes(figure.spread) ? figure.spread : spreads[0];
-    this.builder.reform({ use, spread, bot: figure.bot || this.free() });
+    const thing = figure.thing ?? thingOf(this.kinds()[0]);
+    this.builder.reform({
+      use,
+      spread,
+      bot: figure.bot || this.free(),
+      ...(use === 'objects' ? { thing } : {}),
+    });
+  }
+
+  /** Changes something about the objects. */
+  private remake(part: Partial<Thing>): void {
+    const thing = this.thing();
+    if (thing) this.builder.reform({ thing: { ...thing, ...part } });
+  }
+
+  /** Puts objects of another kind at the points. */
+  protected choose(id: string): void {
+    const kind = this.kinds().find((it) => it.id === id);
+    if (kind) this.remake({ ...thingOf(kind), isAlong: this.thing()?.isAlong ?? false });
+  }
+
+  /** Turns the objects as the edge is there, or not. */
+  protected follow(isAlong: boolean): void {
+    this.remake({ isAlong, turn: [0, 0, 0] });
+  }
+
+  /** Changes the size or the turn of each object. */
+  protected alter(key: 'size' | 'turn', axis: number, input: HTMLInputElement): void {
+    const thing = this.thing();
+    const limits = key === 'size' ? [1, LIMITS.size[1]] : [-Infinity, Infinity];
+    const value = thing && this.read(input, thing[key][axis], limits);
+    if (!thing || value === null) return;
+    this.remake({ [key]: each(thing[key], (old, i) => (i === axis ? value : old)) });
   }
 
   /** Reads a number from a field. An empty one gets its old value back. */

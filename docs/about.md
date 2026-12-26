@@ -4,7 +4,7 @@ AimPort converts scenarios between two aim trainers, KovaaKs and Aimbeast, in bo
 the conversion together in 3D, lets you play both, and lists what the conversion lost. Without the switch "Convert to …" at
 the top, it only shows the scenario itself, to watch, play or change it. You can also mark a stretch of a run and export
 how a bot moves there as a recording for either game, once or many times with other seeds. While you edit a copy, you can
-turn a picture, an SVG file or text into a prop, a path or spawn points, and spread spawn points or waypoints evenly over a circle,
+turn a picture, an SVG file or text into a prop, a path or spawn points, and spread spawn points, waypoints or objects evenly over a circle,
 a star or a shape of your own. The tip over a setting shows how it changes the way of a bot. The tab "Score" shows how many points a scenario can
 give at most, and helps you to choose the points of a copy. AimPort can also write the description of a copy and suggest
 tags for it. The tab "Similar" lists your scenarios that play most like it.

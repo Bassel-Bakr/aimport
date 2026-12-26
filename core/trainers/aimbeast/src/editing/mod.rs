@@ -17,7 +17,9 @@ use crate::file::files::parse;
 use crate::file::format::{Container, FString, Record, SaveObject, Value};
 use crate::file::parts::NamedValue;
 use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, RECORDING, SCENARIO, WEAPON};
-use contracts::draft::{About, Change, Dial, Draft, Goal, Group, Order, Pick, Sheet, dial};
+use contracts::draft::{
+    About, Change, Dial, Draft, Goal, Group, Order, Pick, Sheet, dial, is_fleeting,
+};
 use contracts::trainer::{FileName, FindFile};
 use contracts::{NewScenario, Part};
 use support::draft::{Usual, choice, setting, sort, usual};
@@ -347,6 +349,18 @@ pub(crate) fn edit(
             Change::Drop { change } => {
                 path::take_back(&mut files, &mut trails, &mut marks, *change);
             }
+            Change::Copies { of, places } => {
+                let places = if is_fleeting(order.changes, now) {
+                    &[]
+                } else {
+                    places.as_slice()
+                };
+                let map = files.iter().position(|file| is_used_map(&files, file));
+                let map = map.ok_or(NO_MAP)?;
+                let mut items = Items(&mut files[map].object.records, &mut marks);
+                items.learn(of)?;
+                items.multiply(places)?;
+            }
             _ => apply(&mut files, &mut marks, change, find_file)?,
         }
         load(&mut files, find_file);
@@ -395,6 +409,9 @@ fn lasting(changes: &[Change]) -> Vec<bool> {
 /// Reason for shapes, which would need meshes.
 const NO_SHAPES: &str =
     "Aimbeast has no meshes, so a shape can only become a path or spawn points here";
+
+/// Reason for changes of a map that is missing or damaged.
+const NO_MAP: &str = "the map cannot be read";
 
 /// Reason for a map that needs no update.
 const NO_OLD_MAPS: &str = "maps of Aimbeast have no old format";
@@ -468,7 +485,7 @@ fn free_name(files: &[Stored], old: &str, find_file: FindFile) -> String {
 /// Makes a change in the map.
 fn change_map(files: &mut [Stored], marks: &mut Marks, change: &Change) -> Result<(), String> {
     let map = files.iter().position(|file| is_used_map(files, file));
-    let map = map.ok_or("the map cannot be read")?;
+    let map = map.ok_or(NO_MAP)?;
     let is_ordered = matches!(files[0].value("SpawnInOrderID?"), Some(Value::Bool(true)));
     let group = match files[0].value("BotsGroups") {
         Some(Value::Ints(groups)) => groups.first().copied().unwrap_or(1),
@@ -499,6 +516,7 @@ fn change_map(files: &mut [Stored], marks: &mut Marks, change: &Change) -> Resul
         | Change::Grow { .. }
         | Change::Shrink { .. }
         | Change::Path { .. }
+        | Change::Copies { .. }
         | Change::Drop { .. } => Ok(()),
     }
 }

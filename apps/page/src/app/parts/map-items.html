@@ -77,77 +77,92 @@
   </ul>
 </div>
 } @if (builder.chosen(); as chosen) {
-<div class="flex items-center gap-1 border-t pt-3">
-  <span class="icon me-1" [class]="icon()"></span>
-  <span class="me-auto font-medium wrap-anywhere">{{ chosen.name }}</span>
-  <button
-    class="btn btn-icon btn-sm"
-    type="button"
-    data-tip
-    aria-label="Duplicate"
-    (click)="builder.act('copy')"
-  >
-    <span class="icon icon-[lucide--copy]"></span>
+<section class="chosen" [attr.aria-label]="'Selected: ' + chosen.name">
+  <div class="flex items-center gap-1">
+    <span class="icon text-searched me-1" [class]="icon()"></span>
+    <span class="me-auto flex min-w-0 flex-col">
+      <span class="text-searched text-xs">Selected</span>
+      <span class="font-medium wrap-anywhere">{{ chosen.name }}</span>
+    </span>
+    <button
+      class="btn btn-icon btn-sm"
+      type="button"
+      data-tip
+      aria-label="Duplicate"
+      (click)="builder.act('copy')"
+    >
+      <span class="icon icon-[lucide--copy]"></span>
+    </button>
+    <button
+      class="btn btn-icon btn-sm"
+      type="button"
+      data-tip
+      aria-label="Delete"
+      (click)="builder.act('remove')"
+    >
+      <span class="icon icon-[lucide--trash-2]"></span>
+    </button>
+  </div>
+  @if (builder.root() || chosen.mesh) {
+  <div class="flex gap-2">
+    @if (builder.root()) {
+    <button class="btn btn-outline btn-sm flex-1" type="button" (click)="rework(chosen.id)">
+      <span class="icon icon-[lucide--pencil]"></span>Edit shape
+    </button>
+    }
+    <button
+      class="btn btn-outline btn-sm flex-1"
+      type="button"
+      data-tip="Move it to where the upper picture looks"
+      [disabled]="builder.isStale"
+      (click)="bring()"
+    >
+      <span class="icon icon-[lucide--focus]"></span>Bring here
+    </button>
+  </div>
+  } @if (builder.root()) {} @else if (canReplace()) {
+  <button class="btn btn-outline btn-sm" type="button" (click)="panes.shape.set('replace')">
+    <span class="icon icon-[lucide--replace]"></span>Replace with a shape
   </button>
+  } @else if (chosen.mesh) {
+  <p class="text-muted-foreground text-xs leading-relaxed">
+    {{ builder.isInRow(chosen) ? 'This is a copy in a shape. Only the original can be edited.' :
+    chosen.change === null ? 'Another tool has made this mesh, so its picture is not known.' : 'This
+    shape is from before shapes could be edited. To change it, delete it and import it again.' }}
+  </p>
+  } @if (builder.sheet()?.kinds?.length) {
   <button
-    class="btn btn-icon btn-sm"
+    class="btn btn-outline btn-sm"
     type="button"
-    data-tip
-    aria-label="Delete"
-    (click)="builder.act('remove')"
-  >
-    <span class="icon icon-[lucide--trash-2]"></span>
-  </button>
-</div>
-@if (builder.root() || chosen.mesh) {
-<div class="flex gap-2">
-  @if (builder.root()) {
-  <button class="btn btn-outline btn-sm flex-1" type="button" (click)="rework(chosen.id)">
-    <span class="icon icon-[lucide--pencil]"></span>Edit shape
-  </button>
-  }
-  <button
-    class="btn btn-outline btn-sm flex-1"
-    type="button"
-    data-tip="Move it to where the upper picture looks"
+    data-tip="Put copies of it into a circle around it, or into another shape"
     [disabled]="builder.isStale"
-    (click)="bring()"
+    (click)="surround()"
   >
-    <span class="icon icon-[lucide--focus]"></span>Bring here
+    <span class="icon icon-[lucide--circle-dashed]"></span>Copies in a shape
   </button>
-</div>
-} @if (builder.root()) {} @else if (canReplace()) {
-<button class="btn btn-outline btn-sm" type="button" (click)="panes.shape.set('replace')">
-  <span class="icon icon-[lucide--replace]"></span>Replace with a shape
-</button>
-} @else if (chosen.mesh) {
-<p class="text-muted-foreground text-xs leading-relaxed">
-  {{ chosen.change === null ? 'Another tool has made this mesh, so its picture is not known.' :
-  'This shape is from before shapes could be edited. To change it, delete it and import it again.'
-  }}
-</p>
-} @for (row of numbers(); track row.key + builder.refusals()) {
-<div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1.5">
-  <span class="text-muted-foreground">{{ row.name }} {{ row.unit }}</span>
-  @for (value of row.values; track $index) {
-  <input
-    #number
-    class="input px-2"
-    type="number"
-    step="any"
-    [appWheel]="{ step: row.step, isSigned: row.key !== 'size' }"
-    [attr.aria-label]="row.name + ', ' + row.axes[$index]"
-    [attr.data-tip]="row.axes[$index]"
-    [value]="value"
-    (change)="change(row.key, $index, number)"
-  />
+  } @for (row of numbers(); track row.key + builder.refusals()) {
+  <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1.5">
+    <span class="text-muted-foreground">{{ row.name }} {{ row.unit }}</span>
+    @for (value of row.values; track $index) {
+    <input
+      #number
+      class="input px-2"
+      type="number"
+      step="any"
+      [appWheel]="{ step: row.step, isSigned: row.key !== 'size' }"
+      [attr.aria-label]="row.name + ', ' + row.axes[$index]"
+      [attr.data-tip]="row.axes[$index]"
+      [value]="value"
+      (change)="change(row.key, $index, number)"
+    />
+    }
+  </div>
   }
-</div>
-}
-<p class="text-muted-foreground text-xs leading-relaxed">
-  Drag to move, with <kbd class="kbd">Shift</kbd> up and down. Steps are 10 cm, but not with
-  <kbd class="kbd">Alt</kbd>.
-</p>
+  <p class="text-muted-foreground text-xs leading-relaxed">
+    Drag to move, with <kbd class="kbd">Shift</kbd> up and down. Steps are 10 cm, but not with
+    <kbd class="kbd">Alt</kbd>.
+  </p>
+</section>
 } @else {
 <p class="text-muted-foreground">Click something in the picture of your copy to change it.</p>
 }

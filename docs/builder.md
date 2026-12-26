@@ -12,7 +12,8 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    their movement. The usual ones come first and have a plain name and a unit. All others follow under "More settings", with the names that
    the game uses. The mouse wheel changes numbers, and settings that change how a bot moves show that (see "What a setting does").
 4. **Map.** A click in the upper picture selects a block, a spawn point, a zone or another mark, such as a waypoint. Spawn points are
-   green and the other marks are grey, each with a line to where it looks. A mark less than 50 cm from the camera is not drawn, because it would hide everything. Invisible walls can only be selected while "Invisible walls"
+   green and the other marks are grey, each with a line to where it looks. A volume in which bots appear also has the edges of its box, as large and as turned
+   as it is. Behind walls, they are faint. What is selected has a light blue box in the picture, and its part of the panel is a card in the same colour with "Selected" above its name. A mark less than 50 cm from the camera is not drawn, because it would hide everything. Invisible walls can only be selected while "Invisible walls"
    is on. Then:
    - Dragging it moves it on its height. With Shift, it moves up and down.
    - Dragging one of the six handles makes it longer or shorter at that side.
@@ -23,8 +24,8 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - Places and sizes snap to 10 cm. With Alt they do not.
 5. **Paths.** "Export" with "Path" (docs/app.md) opens a copy whose bot follows the marked stretch again and again. That is one
    change like all others: the pictures show it at once, and "Undo" takes it back.
-6. **Spawns and shapes.** Spawn points or waypoints in a circle, a polygon or another shape, spread evenly, which stay one thing that can
-   be moved, resized and changed later (see "Spawns and shapes").
+6. **Spawns and shapes.** Spawn points, waypoints or any object of the map in a circle, a polygon or another shape, spread evenly, which
+   stay one thing that can be moved, resized and changed later (see "Spawns and shapes").
 7. **Shapes.** "Import a shape" in the panel of the map takes a picture, an SVG or a text and puts it where the
    middle of the upper picture looks: flat on a wall, or facing the player and standing on what is there. It becomes one of these:
    - **Prop:** a flat body with the colours of the picture, which nothing touches.
@@ -99,7 +100,7 @@ is, so the animation shows what the setting does in this scenario.
 A click on a shape in the panel "Spawns and shapes" puts it where the middle of the upper picture looks, flat on a wall or facing the
 player. It is selected then, and the same buttons give it another form until "Done".
 
-- **Spawn points** for the bots, or **waypoints** which one bot follows round and round, like a path from "Export".
+- **Spawn points** for the bots, **waypoints** which one bot follows round and round, like a path from "Export", or **objects** (see below).
 - **Shape.** A line, a circle, a polygon with 3 to 24 corners, a box, a star with 3 to 24 tips, a wave, a spiral, or one of your own. Your own has up to 40 corners
   in a small field: dragging moves a corner, a click on an edge adds one, and a double click takes one away. For a picture, an SVG or
   text there is "Import a shape".
@@ -119,6 +120,22 @@ ones there as one change for "Undo". If there are more shapes with spawn points,
 
 Waypoints stand away from the wall by the radius of the largest bot, so that it does not get stuck. In Aimbeast, they become launch pads or hops, as for other
 paths.
+
+**Lay it flat** lets a standing shape lie, with its top away from the player, and "Stand it up" does the opposite. Its lowest point stays as high as it was.
+
+**Objects.** Any object can stand at the points: a cube, a ball, a cylinder, a ramp, an invisible wall or a spawn point for the player, or one that is in
+the map already. For that, "Copies in a shape" at a chosen item puts eight copies in a circle around it. This works for blocks, scenery, zones, launch
+pads, imported shapes and pictures of text labels. The original stays and is no part of the shape.
+
+- **Each** has a size and a turn, which are the same for all of them. They stand as they are, however the shape is turned. With "Turn along the edge",
+  the right side of each one follows the edge, and all of them turn with the shape. On a lying shape they stand upright, and on a standing one they
+  face the same way as the shape. A filled shape has no edge at its points, so they only turn with the shape there. The switch sets the own turn of each
+  back to 0.
+- **The original** counts as it was when somebody copied it. Later changes of it, or deleting it, change no copies.
+- A click on a copy selects the whole shape, and another click the single object. It can be moved and changed until the next change of the shape, which
+  puts it back into its row.
+- An imported shape is copied with all its vertices, so many copies of a large one make a large file. Copies cannot be edited as shapes, only the original.
+- In Aimbeast, teleporters cannot be copied, because others count on their numbers.
 
 ## How it works
 

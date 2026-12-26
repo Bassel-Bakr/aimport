@@ -43,9 +43,11 @@ impl Pieces<'_> {
         let meshes = old_meshes();
         let all = std::mem::take(&mut self.all).into_iter();
         self.all = all.flat_map(|piece| updated(piece, &meshes)).collect();
-        let old = std::mem::take(&mut self.old).into_iter();
-        let old = old.flat_map(|(by, piece)| updated(piece, &meshes).map(move |it| (by, it)));
-        self.old = old.collect();
+        for list in [&mut self.old, &mut self.models] {
+            let old = std::mem::take(list).into_iter();
+            let new = old.flat_map(|(by, piece)| updated(piece, &meshes).map(move |it| (by, it)));
+            *list = new.collect();
+        }
         let [start, end] = frame();
         let start = start + INDENT;
         let sets = start.find('[').zip(start.rfind(']').map(|end| end + 1));

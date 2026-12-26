@@ -3,12 +3,12 @@
 use crate::common::meshes::parts;
 use crate::common::pads::TrackPad;
 use crate::common::places::{find_tag, kind, placement};
-use crate::editing::marks::{Host, Marks};
+use crate::editing::marks::{Copied, Host, Marks};
 use crate::file::format::{FString, Record, Tag, TagValue, Value};
 use crate::spawn::write::marker;
 use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PORTALS};
 use crate::zone::write::Things;
-use contracts::draft::{Item, Kind};
+use contracts::draft::{Item, Kind, Model};
 use contracts::scenario::map::Spawn;
 use geometry::mesh::Placement;
 use support::draft::{Body, fresh};
@@ -69,7 +69,11 @@ const NO_LIST: &str = "the map has no list for this";
 /// Reason to keep teleporters.
 const COUNTED: &str = "a teleporter cannot be deleted, because others count on its number";
 
-/// The records of a map, and what the changes have done with its spawn points.
+/// Reason to have no copies of teleporters in shapes, which could not go away again.
+const NO_COPIES: &str =
+    "teleporters cannot be copied into a shape, because others count on their numbers";
+
+/// The records of a map, and what the changes have done with it.
 pub(crate) struct Items<'a>(pub &'a mut Vec<Record>, pub &'a mut Marks);
 
 /// Finds the value of a record.
@@ -169,6 +173,19 @@ fn block(kind: &str, place: Placement) -> Body {
     }
 }
 
+/// Returns something new and its list.
+fn novelty(kind: &str) -> Result<(&'static str, Host), &'static str> {
+    let mut kinds = KINDS.iter();
+    let found = kinds.find(|(known, ..)| known.id == kind);
+    let (_, list, class) = *found.ok_or("nothing like this can be added")?;
+    let host = Host {
+        class: Some(crate::common::places::class(class)),
+        place: crate::common::places::transform(&marker(class, &Spawn::default())),
+        group: 1,
+    };
+    Ok((list, host))
+}
+
 impl Items<'_> {
     /// Returns what an item of a list is, and where.
     fn read(&self, list: &str, index: usize) -> Option<(Body, &'static str, String)> {
@@ -214,7 +231,7 @@ impl Items<'_> {
                 let (body, kind, name) = self.read(list, index)?;
                 Some(Item {
                     is_hidden: list == LISTS[1].0,
-                    change: (list == LISTS[2].0).then(|| self.1.of(index)).flatten(),
+                    change: self.1.of(list, index),
                     ..body.item(format!("{list}:{index}"), kind, name, 1.0)
                 })
             })
@@ -242,18 +259,46 @@ impl Items<'_> {
     /// Puts a copy of an item next to it, behind all others of its list.
     pub fn copy(&mut self, id: &str) -> Result<(), String> {
         let (list, index, body) = self.find(id)?;
-        let places = structs_mut(self.0, &places(list)).ok_or(NOTHING)?;
-        let count = places.len();
-        let mut tags = places[index].clone();
-        write(&mut tags, &body.beside(), body.can_size);
-        places.push(tags);
-        if let Some(Value::Strs(classes)) = find_mut(self.0, list) {
-            classes.truncate(count);
-            classes.push(classes[index].clone());
+        let mut host = self.host_at(list, index).ok_or(NOTHING)?;
+        write(&mut host.place, &body.beside(), body.can_size);
+        self.bring(list, host, None)?;
+        Ok(())
+    }
+
+    /// Remembers what the change now copies, so that a later one can copy the same.
+    pub fn learn(&mut self, of: &Model) -> Result<(), String> {
+        let (list, host) = match of {
+            Model::Item(id) => {
+                let (list, index, _) = self.find(id)?;
+                (list, self.host_at(list, index).ok_or(NOTHING)?)
+            }
+            Model::Kind(kind) => novelty(kind)?,
+            Model::Change(change) => {
+                let copied = self.model(*change).ok_or(NOTHING)?;
+                (copied.list.as_str(), copied.host.clone())
+            }
+        };
+        if list == PORTALS.name {
+            return Err(NO_COPIES.to_owned());
         }
-        if let Some(Value::Ints(groups)) = self.groups(list) {
-            groups.resize(count, 1);
-            groups.push(groups[index]);
+        let list = list.to_owned();
+        let by = self.1.now;
+        self.1.models.push(Copied { by, list, host });
+        Ok(())
+    }
+
+    /// Returns what a change has copied.
+    fn model(&self, change: usize) -> Option<&Copied> {
+        self.1.models.iter().find(|copied| copied.by == change)
+    }
+
+    /// Puts copies of what the change now copies behind all others, each with its middle, its size and its turn.
+    pub fn multiply(&mut self, places: &[[[f64; 3]; 3]]) -> Result<(), String> {
+        let now = self.1.now;
+        let Copied { list, host, .. } = self.model(now).ok_or(NOTHING)?.clone();
+        for place in places {
+            let index = self.bring(&list, host.clone(), Some(now))?;
+            self.place(&format!("{list}:{index}"), *place)?;
         }
         Ok(())
     }
@@ -265,23 +310,8 @@ impl Items<'_> {
 
     /// Puts something new around a place, behind all others of its list.
     pub fn add(&mut self, kind: &str, middle: [f64; 3]) -> Result<(), String> {
-        let mut kinds = KINDS.iter();
-        let found = kinds.find(|(known, ..)| known.id == kind);
-        let (_, list, class) = *found.ok_or("nothing like this can be added")?;
-        let places = structs_mut(self.0, &places(list)).ok_or(NO_LIST)?;
-        let index = places.len();
-        places.push(crate::common::places::transform(&marker(
-            class,
-            &Spawn::default(),
-        )));
-        let Some(Value::Strs(classes)) = find_mut(self.0, list) else {
-            return Err(NO_LIST.to_owned());
-        };
-        classes.truncate(index);
-        classes.push(crate::common::places::class(class));
-        if let Some(Value::Ints(groups)) = self.groups(list) {
-            groups.resize(index + 1, 1);
-        }
+        let (list, host) = novelty(kind)?;
+        let index = self.bring(list, host, None)?;
         self.place(&format!("{list}:{index}"), fresh(middle))
     }
 
@@ -294,7 +324,7 @@ impl Items<'_> {
             *last = group;
         }
         let now = self.1.now;
-        self.1.make(self.hosts() - 1, Some(now));
+        self.1.make(LISTS[2].0, self.hosts() - 1, Some(now));
         Ok(())
     }
 
@@ -303,15 +333,14 @@ impl Items<'_> {
         structs(self.0, &places(LISTS[2].0)).len()
     }
 
-    /// Returns what a spawn point for bots is.
-    fn host_at(&self, index: usize) -> Option<Host> {
-        let list = LISTS[2].0;
+    /// Returns what an item of a list is.
+    fn host_at(&self, list: &str, index: usize) -> Option<Host> {
         let class = match find(self.0, list) {
             Some(Value::Strs(classes)) => classes.get(index).cloned(),
             _ => None,
         };
         let group = match find(self.0, GROUPS) {
-            Some(Value::Ints(groups)) => groups.get(index).copied(),
+            Some(Value::Ints(groups)) if list == LISTS[2].0 => groups.get(index).copied(),
             _ => None,
         };
         Some(Host {
@@ -321,43 +350,53 @@ impl Items<'_> {
         })
     }
 
-    /// Takes the spawn points away that a change has made, and brings those back that it has replaced.
+    /// Takes away what a change has made, and brings the spawn points back that it has replaced.
     pub fn take_back(&mut self, change: usize) {
-        for index in (0..self.hosts()).rev() {
-            if self.1.of(index) == Some(change) {
-                let _ = self.remove(&format!("{}:{index}", LISTS[2].0));
+        for list in LISTS.map(|(name, _)| name).into_iter().chain([PADS.name]) {
+            let count = structs(self.0, &places(list)).len();
+            for index in (0..count).rev() {
+                if self.1.of(list, index) == Some(change) {
+                    let _ = self.remove(&format!("{list}:{index}"));
+                }
             }
         }
         for (host, made) in self.1.take_back(change) {
-            self.bring(host, made);
+            let _ = self.bring(LISTS[2].0, host, made);
         }
     }
 
-    /// Puts a spawn point for bots behind all others again.
-    fn bring(&mut self, host: Host, made: Option<usize>) {
-        let list = LISTS[2].0;
-        let index = self.hosts();
-        if let Some(places) = structs_mut(self.0, &places(list)) {
-            places.push(host.place);
-        }
-        if let (Some(Value::Strs(classes)), Some(class)) = (find_mut(self.0, list), host.class) {
+    /// Puts an item behind all others of a list, and returns its number. It knows the change that makes it.
+    fn bring(
+        &mut self,
+        list: &str,
+        host: Host,
+        made: Option<usize>,
+    ) -> Result<usize, &'static str> {
+        let index = structs(self.0, &places(list)).len();
+        if let Some(class) = host.class {
+            let Some(Value::Strs(classes)) = find_mut(self.0, list) else {
+                return Err(NO_LIST);
+            };
             classes.truncate(index);
             classes.push(class);
         }
+        let places = structs_mut(self.0, &places(list)).ok_or(NO_LIST)?;
+        places.push(host.place);
         if let Some(Value::Ints(groups)) = self.groups(list) {
             groups.resize(index, 1);
             groups.push(host.group);
         }
-        self.1.make(index, made);
+        self.1.make(list, index, made);
+        Ok(index)
     }
 
     /// Takes away the spawn points for the bots of a group, or of all of them.
     pub fn clear(&mut self, group: Option<i32>) {
         for index in (0..self.hosts()).rev() {
-            let host = self.host_at(index);
+            let host = self.host_at(LISTS[2].0, index);
             let host = host.filter(|host| group.is_none_or(|group| group == host.group));
             if let Some(host) = host {
-                self.1.retire(index, host);
+                self.1.retire(LISTS[2].0, index, host);
                 let _ = self.remove(&format!("{}:{index}", LISTS[2].0));
             }
         }
@@ -402,11 +441,15 @@ impl Items<'_> {
         let Some(all) = structs_mut(self.0, PADS.name) else {
             return Vec::new();
         };
-        let (gone, others) = std::mem::take(all)
+        let (gone, others): (Vec<_>, Vec<_>) = std::mem::take(all)
             .into_iter()
-            .partition(|pad| pads.contains(pad));
-        *all = others;
-        gone
+            .enumerate()
+            .partition(|(_, pad)| pads.contains(pad));
+        *all = others.into_iter().map(|(_, pad)| pad).collect();
+        for (index, _) in gone.iter().rev() {
+            self.1.forget(PADS.name, *index);
+        }
+        gone.into_iter().map(|(_, pad)| pad).collect()
     }
 
     /// Puts launch pads back that a path had taken away.
@@ -432,9 +475,7 @@ impl Items<'_> {
         {
             groups.remove(index);
         }
-        if list == LISTS[2].0 {
-            self.1.forget(index);
-        }
+        self.1.forget(list, index);
         Ok(())
     }
 

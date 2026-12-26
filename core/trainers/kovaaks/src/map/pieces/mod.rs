@@ -1,6 +1,7 @@
 //! The text of a map in pieces, so that one object can change while everything else stays as it is
 //! (docs/builder.md).
 
+mod copies;
 mod labels;
 pub(crate) mod marks;
 pub(crate) mod objects;
@@ -77,6 +78,8 @@ pub(crate) struct Pieces<'a> {
     pub(crate) change: Option<usize>,
     /// What changes have taken out of the map, and the position of each of these changes.
     old: Vec<(Option<usize>, Piece)>,
+    /// What changes have copied, and the position of each of these changes.
+    models: Vec<(Option<usize>, Piece)>,
 }
 
 /// An object of a map.
@@ -203,6 +206,7 @@ impl<'a> Pieces<'a> {
                 scale,
                 change: None,
                 old: Vec::new(),
+                models: Vec::new(),
             },
         }
     }
@@ -245,6 +249,7 @@ impl<'a> Pieces<'a> {
             scale,
             change: None,
             old: Vec::new(),
+            models: Vec::new(),
         }
     }
 
@@ -351,14 +356,20 @@ impl<'a> Pieces<'a> {
         middle: [f64; 3],
         teams: [&str; 2],
     ) -> Result<(), String> {
+        let text = self.novelty(kind, teams)?;
+        let index = self.push(text);
+        self.place(&index.to_string(), fresh(middle))
+    }
+
+    /// Returns the text of something new. It knows the numbers of the teams of the player and of a bot.
+    fn novelty(&self, kind: &str, teams: [&str; 2]) -> Result<String, &'static str> {
         let teams = masks(teams);
         let text = match self.form {
             Form::Json { .. } => objects::new(kind, teams),
             Form::Reflex => reflex::new(kind, teams),
         };
         let text = text.filter(|_| self.is_open);
-        let index = self.push(text.ok_or("nothing like this can be added")?);
-        self.place(&index.to_string(), fresh(middle))
+        text.ok_or("nothing like this can be added")
     }
 
     /// Puts objects behind all others, if the map can have any.

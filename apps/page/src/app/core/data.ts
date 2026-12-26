@@ -396,6 +396,9 @@ export interface Like {
   tags: string[];
 }
 
+/** What something is a copy of: an item, something new of a kind, or what the change at a position has copied. */
+export type Model = { item: string } | { kind: string } | { change: number };
+
 /** A change of a copy. */
 export type Change =
   | { do: 'set'; group: string; key: string; value: string }
@@ -405,6 +408,7 @@ export type Change =
   | { do: 'place'; item: string; middle: Vec3; size: Vec3; turn: Vec3 }
   | { do: 'copy'; item: string }
   | { do: 'remove'; item: string }
+  | { do: 'copies'; of: Model; places: [Vec3, Vec3, Vec3][] }
   | { do: 'path'; bot: string; points: Vec3[]; speed: number }
   | { do: 'shape'; coats: Coat[]; place?: [Vec3, Vec3, Vec3]; note?: string }
   | { do: 'labels'; writing: Writing; note?: string }

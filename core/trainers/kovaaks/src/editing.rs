@@ -13,7 +13,9 @@ use crate::file::header;
 use crate::map::light::LIGHT;
 use crate::map::pieces::Pieces;
 use contracts::NewScenario;
-use contracts::draft::{About, Change, Dial, Draft, Field, Goal, Group, Order, Pick, Sheet, dial};
+use contracts::draft::{
+    About, Change, Dial, Draft, Field, Goal, Group, Order, Pick, Sheet, dial, is_fleeting,
+};
 use support::draft::{Usual, check, choice, setting, sort, usual};
 use support::settings::{Key, parse_signed};
 
@@ -176,6 +178,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
                 | Change::Labels { .. }
                 | Change::Path { .. }
                 | Change::Spawns { .. }
+                | Change::Copies { .. }
         )
         .then_some(position);
         match change {
@@ -213,6 +216,12 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
                 let rise = path::first_rise(top, sections);
                 let places: Vec<_> = places.iter().map(|[x, y, z]| [*x, *y, z - rise]).collect();
                 pieces.spread(&places, teams(top), *is_only)?;
+            }
+            Change::Copies { of, places } => {
+                pieces.learn(of, teams(top))?;
+                if !is_fleeting(order.changes, position) {
+                    pieces.multiply(places)?;
+                }
             }
             Change::Grow { .. } | Change::Shrink { .. } => {
                 return Err("a scenario of KovaaKs has no such list".to_owned());
