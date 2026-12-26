@@ -29,7 +29,7 @@ report of the conversion help the most. If you are named here and don't want to 
 
 ## Software
 
-AimPort is built with open source software. The download has all licenses in `LICENSES.txt`.
+AimPort is built with open source software. All licenses are at the end of this page in the app.
 
 | Software | What it does in AimPort |
 |---|---|

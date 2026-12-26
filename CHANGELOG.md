@@ -2,6 +2,26 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.1.0-beta.8 – 2026-12-26
+
+### New
+
+- The icon of GitHub at the top of the page leads to the code of AimPort. New versions, and a place to report problems, are there too.
+
+### Better
+
+- The program is a single file now, `AimPort.exe`. You no longer unpack anything. The licenses that were beside it are in the
+  help, at the end of "Credits".
+- The buttons in "Import a shape" start at the same height on both sides, without the needless words "It becomes".
+
+### Fixed
+
+- The links on the page "Credits" did nothing in the window of the program. They open in your browser now.
+
+### Convert again
+
+- Nothing. Scenarios convert as in beta 7.
+
 ## 0.1.0-beta.7 – 2026-12-26
 
 ### How close

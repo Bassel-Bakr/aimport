@@ -134,7 +134,10 @@ a list of their sections on the left. "Back" above it, "Help" and the Esc key go
   the files, by its name in the game and by what it does. `#setting/KovaaKs/ScorePerKill` in the address opens it at one
   setting, so a link can be shared, and the Back button of the browser returns to where somebody clicked.
 - "Credits" names the people who helped, with what they did and a public link, how to help, and the software in AimPort. Its links
-  open in a new tab, so that the scenario stays open.
+  open in a new tab, so that the scenario stays open. "All licenses" at its end shows `LICENSES.txt`, which only builds for others
+  have.
+
+The icon of GitHub at the top of the page, beside "Help", leads to the repository.
 
 ## How it is built
 
@@ -419,10 +422,10 @@ the page with it. The server has the same function (`App::answer`), so the page 
 
 - The window opens no port. Its requests go through a protocol of its own (`aimport`), which only this window can use.
 - Each request has a thread, as in the server, so that a long one does not stop the window.
-- The window never leaves the page, and opens no others. The page has no links to other pages.
+- The window never leaves the page, and opens no others. A link to another page (`https`) opens in the browser of the user.
 - When the page fills the screen, the window does the same, because the browser inside it only fills the window.
-- `AimPort.exe` has no console. The commands (`convert`, `inspect` and the others) stay in `aimport.exe`, which is not in the
-  zip for players.
+- `AimPort.exe` has no console. The commands (`convert`, `inspect` and the others) stay in `aimport.exe`, which players don't
+  get.
 - The window needs WebView2, which is a part of Windows 11 and of Windows 10 since version 1803.
 - Choices that the page remembers, such as the theme, are in `%LOCALAPPDATA%\io.github.bassel-bakr.aimport`. They start anew
   once, because the window does not share them with the browser.
@@ -434,13 +437,14 @@ fills the screen and gets its old size back, and refuses other addresses. Not ch
 
 ## Handing it to others
 
-`python scripts/package.py` builds `dist/aimport-<version>-windows.zip` with the program, `README.md` as `README.txt`, and
-`LICENSES.txt` with the license of AimPort (MIT) and those of everything by others that is inside the program. The version
-is the one in `Cargo.toml`.
+`python scripts/package.py` builds `dist/AimPort.exe`. A release on GitHub has this file and nothing else. Its version is the one in
+`Cargo.toml`, which follows [Semantic Versioning](https://semver.org), and the tag is the same with a `v` before it.
 
-- The program in it needs no other files, not even the runtime of Visual C++ that many computers lack.
+- The program needs no other files, not even the runtime of Visual C++ that many computers lack.
+- `LICENSES.txt` is inside of it, with the license of AimPort (MIT) and those of everything by others in the program. The script
+  writes it first and names it to `build.rs` with `AIMPORT_LICENSES`. "Credits" in the help shows it.
 - The compiler writes the paths of source files into programs, and these contain the name of the user. The script replaces
-  their beginnings, and stops if the name is still in one of the files.
+  their beginnings, and stops if the name is still in it.
 - The program is not signed, so Windows warns when it is started for the first time.
 
 ## Limits

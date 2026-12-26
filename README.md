@@ -7,8 +7,8 @@ This is a beta. Few conversions have been played in the real games so far, so pl
 
 ## Start
 
-1. Unpack the whole zip into a folder.
-2. Double-click `AimPort.exe`. Windows warns you the first time, because the program is not signed.
+1. Download `AimPort.exe` from the newest [release](https://github.com/Bassel-Bakr/aimport/releases).
+2. Double-click it. Windows warns you the first time, because the program is not signed.
 3. The app opens in a window. Closing it stops the program.
 
 The program finds both games by itself, on any drive. If it does not, open a terminal in its folder and name the folder of
@@ -57,5 +57,5 @@ Please send this to whoever gave you the program:
 
 ## License
 
-AimPort is free to use, change and pass on under the MIT license. `LICENSES.txt` in the download has it, and the
+AimPort is free to use, change and pass on under the MIT license. "Credits" in its help has it, and the
 licenses of what others wrote. It covers AimPort only, not the games and not the scenarios of others.

@@ -59,8 +59,8 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **Each setting of a game has a prop**, a Markdown file in the folder `props` of its feature (docs/app.md).
 - `docs/about.md`, `docs/features.md` and the texts of the props are also the help of the app. Write them for
   players, and update them when a conversion gets better.
-- **Every release has notes.** Before the program or the page is published, raise the version in `Cargo.toml` and write a
-  section for it in `CHANGELOG.md`, for players: what is new, better or fixed, and which scenarios are worth converting
+- **Every release has notes.** Before the program or the page is published, raise the version in `Cargo.toml` by
+  [SemVer](https://semver.org) and write a section for it in `CHANGELOG.md`, for players: what is new, better or fixed, and which scenarios are worth converting
   again. The page shows it, and does not build without it.
 
 ## Checks before a commit
@@ -83,5 +83,5 @@ before a commit that changes conversions.
 | Command | Result |
 |---|---|
 | `cargo build --release` | the program |
-| `python scripts/package.py` | the ZIP file with the program for Windows, in `dist` |
+| `python scripts/package.py` | `AimPort.exe` for others, in `dist` |
 | `python scripts/web.py --serve 4748` | the browser version in `dist/web`, shown on this computer |
