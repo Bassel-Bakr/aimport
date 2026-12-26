@@ -7,6 +7,7 @@
 use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
+use crate::jump::boosts::REPLACES;
 use contracts::scenario::map::GRAVITY;
 use contracts::scenario::profiles::{
     Along, Boost, Bot, Character, Heading, Movement, Pattern, Range,
@@ -118,6 +119,7 @@ pub(crate) fn losses(
         (character.movement.jump_speed.max > 0.0, JUMPS),
         (has(is_diagonal), DIAGONAL),
         (has(Pattern::stands_still), NOT_STILL),
+        (boost.adds, REPLACES),
     ];
     let reasons = reasons.into_iter().filter(|(is_lost, _)| *is_lost);
     reasons.map(|(_, reason)| reason)

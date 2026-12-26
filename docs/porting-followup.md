@@ -1624,8 +1624,13 @@ the eyes of the player are, and C-012 which way is forward for a bot.
 
 ## C-034: Pushes up of bots
 
-**KovaaKs [read in the code of 3.9.10, not run].** A movement ability whose `AbilityDuration` is 0 is one
-push: `UpVelocity` up, and `MainVelocity` along the keys or the view. The bot tries it like a dash
+**KovaaKs [run].** A movement ability whose `AbilityDuration` is 0 is one
+push: `UpVelocity` up, and `MainVelocity` along the keys or the view. The level part adds to the speed of the bot. With
+`NegateGravityForDuration`, `UpVelocity` takes the place of its speed up. Without it, the new speed is `UpVelocity` and **twice** the
+speed up that the bot has, because the game adds that in `FUN_1411debe0` and once more in `FUN_1411df9f0`. So a push in the air
+throws a bot that rises much higher, and one that falls fast goes on down. On the ground, that speed is 0. The game's own function
+gave this in 5,000 random pushes. Aimbeast only has pushes that replace the speed, and the report says so (since 2026-12-27; until
+then, such a push replaced it in the simulation too). Of 1,728 installed scenarios, this matters for one, Emotional Damage. The bot tries it like a dash
 (C-031), so after `AbilityUseTimer`, with `UseAbilityFrequency`, and when the ability is ready. 45
 installed scenarios have a target that pushes itself up by a timer, 35 of them only up and 10 also along.
 Until now, the conversion left that out.
@@ -2537,7 +2542,8 @@ only on the ground. The timer starts when the bot appears, so the first event ne
 
 **KovaaKs [read in the code of 3.9.10, not run]** (C-031, C-034). A movement ability with a duration sets the speed to
 `MainVelocity` for that time, so 0 keeps the bot in place, and with `NegateGravityForDuration=false` it still falls. One
-without a duration is one push up by `UpVelocity`, which replaces the speed up with `NegateGravityForDuration`. A
+without a duration is one push up by `UpVelocity`, which replaces the speed up with `NegateGravityForDuration` and else counts on
+top of twice that speed [run]. A
 character lists up to four abilities, separated by `;`. The bot tries each of them at every try, and its wish to use
 them, drawn by `UseAbilityFrequency`, is the same for all.
 

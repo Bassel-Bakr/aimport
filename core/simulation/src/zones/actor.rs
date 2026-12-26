@@ -690,7 +690,12 @@ impl<'a, R: Rule> Actor<'a, R> {
         let is_ready = boost.in_air || (run.climb.stands && now >= self.boosts.until);
         if now >= self.boosts.next && is_ready {
             self.boosts.next = now + draw(boost.pause, &mut self.chances.moves).max(FRAME);
-            run.climb.speed = boost.speed;
+            let own = if run.climb.stands {
+                0.0
+            } else {
+                run.climb.speed
+            };
+            run.climb.speed = boost.speed_after(own);
             run.climb.stands = false;
             if let Some((way, speed)) = along {
                 run.body.speed = moved(run.body.speed, way, speed);

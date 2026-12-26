@@ -477,6 +477,7 @@ fn bots_dash_stop_and_rise() {
     boosts.character.movement.gravity = 1.0;
     boosts.boost = Some(Sourced::unsourced(Boost {
         speed: 600.0,
+        adds: false,
         along: None,
         in_air: true,
         health: 0.0,

@@ -65,6 +65,7 @@ fn ability(boost: &Boost) -> Vec<Pair> {
     vec![
         ("AbilityDuration", format_number(0.0)),
         ("UpVelocity", format_number(boost.speed)),
+        ("NegateGravityForDuration", (!boost.adds).to_string()),
         ("MainVelocity", format_number(speed)),
         ("MainVelocitySetToMovementKeys", follows_keys.to_string()),
         ("AIUseInAir", boost.in_air.to_string()),

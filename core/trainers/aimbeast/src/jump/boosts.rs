@@ -47,6 +47,9 @@ const ONE_SPEED: &str =
 /// Reason for a bot that cannot jump in the air after an event.
 const NO_AIR_JUMPS: &str = "it does not jump in the air after it has pushed itself up";
 
+/// Reason for a bot that keeps its speed up or down when it pushes itself up.
+pub(crate) const REPLACES: &str = "a push in the air does not add to the speed up that it has";
+
 /// Reason for a bot that gets or loses health with each push straight up.
 const NO_HEALTH: &str = "its pushes up do not change its health";
 
@@ -146,6 +149,7 @@ pub(crate) fn losses(boost: &Boost, bot: &Bot) -> impl Iterator<Item = &'static 
             EARLY,
         ),
         (boost.health != 0.0, NO_HEALTH),
+        (boost.adds, REPLACES),
         (has_air_jumps && !stands, NO_AIR_JUMPS),
         (limit.is_some_and(|it| it.speed < boost.speed), SLOWED),
     ];
@@ -171,6 +175,7 @@ pub(crate) fn read(
         let (pause, _) = event.timed(names)?;
         let boost = Boost {
             speed,
+            adds: false,
             along: None,
             in_air,
             health: 0.0,

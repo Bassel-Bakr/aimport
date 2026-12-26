@@ -2,6 +2,9 @@
 //! character. An ability without a duration sets the speed up once, and the bot falls as after a
 //! jump. It may also add to the level speed. The bot tries it like a dash (see [`crate::common::ability`]).
 
+#[cfg(test)]
+mod tests;
+
 use crate::common::ability::{
     NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause, step, wait,
 };
@@ -17,9 +20,6 @@ const EXTRA: &str = "it has no extra pushes up at the start";
 
 /// Reason for a bot that hits push up.
 const REACTS: &str = "hits do not push it up";
-
-/// Reason for a bot that keeps its speed up or down when it pushes itself up.
-const REPLACES: &str = "a push in the air does not add to the speed up that it has";
 
 /// Tells whether an ability pushes a bot with these settings up off the ground. One that also leads
 /// along has to follow its keys and work in the air, because no known file has another one.
@@ -71,10 +71,8 @@ pub(crate) fn read(
         },
         ..boost(ability, settings)
     };
-    let adds = boost.in_air && !ability.flag("NegateGravityForDuration");
     let losses = [
         (found.count() > 1, ONLY_ONE),
-        (adds, REPLACES),
         (has_extra_charges(ability, boost), EXTRA),
         (is_limited(ability), NO_LIMITS),
         (hurts(ability) && !bot.character.invincible, REACTS),
@@ -100,6 +98,7 @@ fn boost(ability: &Settings, bot: &Settings) -> Boost {
     let step = step(bot);
     Boost {
         speed: ability.signed("UpVelocity"),
+        adds: ability.flag("AIUseInAir") && !ability.flag("NegateGravityForDuration"),
         along: None,
         in_air: ability.flag("AIUseInAir"),
         health: 0.0,

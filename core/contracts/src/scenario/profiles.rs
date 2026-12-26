@@ -415,6 +415,8 @@ impl Bot {
 pub struct Boost {
     /// Speed up right after it.
     pub speed: f64,
+    /// Whether twice the speed up that the bot has before it counts too.
+    pub adds: bool,
     /// Where it leads besides up, if it does.
     pub along: Option<Along>,
     /// Whether it also comes in the air, and not only while the bot stands on the ground.
@@ -427,6 +429,14 @@ pub struct Boost {
     pub delay: Range,
     /// Whether the bot waits for the pause before its first push, each time that it appears.
     pub waits: bool,
+}
+
+impl Boost {
+    /// Returns the speed up of a bot right after the push, by the one that it had before.
+    pub fn speed_after(&self, own: f64) -> f64 {
+        let kept = if self.adds { 2.0 * own } else { 0.0 };
+        self.speed + kept
+    }
 }
 
 /// The level part of a push that a bot gives itself.
