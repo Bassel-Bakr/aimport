@@ -1,5 +1,6 @@
 //! Reads the weapon of the player from a `.weap` file.
 
+use crate::common::engine::PULL;
 use crate::common::weapons::PUSH;
 use crate::file::files::{Files, Losses, Profile};
 use crate::file::presets::WEAPON_RECORDS;
@@ -95,7 +96,7 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<W
         magazine,
         projectile: is_projectile.then(|| Projectile {
             speed: profile.number("ProjectileVelocity"),
-            gravity: profile.number("ProjectileGravityScale"),
+            gravity: profile.number("ProjectileGravityScale") * PULL,
             radius: PROJECTILE_RADIUS * profile.number("ProjectileBulletRenderScale"),
             explosion_radius: profile.number("ProjectileSplashRange"),
             has_trail: profile.flag("ProjectileShowTrails?"),

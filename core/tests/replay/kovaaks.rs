@@ -12,6 +12,9 @@ use super::{dashes, keys};
 use kovaaks::file::format::decode_text;
 use serde_json::Value;
 
+/// Acceleration in cm/s² of a fall with the gravity 1, which the settings of the game say.
+pub(super) const PULL: f64 = 800.0;
+
 /// Settings of a section by their name.
 pub(super) type Settings = BTreeMap<String, String>;
 
@@ -908,7 +911,7 @@ fn projectile(source: &Source) -> Option<Projectile> {
     Some(Projectile {
         radius: number(weapon, "ProjectileEnemyHitRadius"),
         speed: (speeds[0] + speeds[1]) / 2.0,
-        gravity: number(weapon, "GravityScale"),
+        gravity: number(weapon, "GravityScale") * PULL,
         blast: if explodes && hits { reach } else { 0.0 },
         blast_damage: damage.map(|damage| damage / number(weapon, "DamagePerShot")),
         only_at_walls: explodes && !hits,

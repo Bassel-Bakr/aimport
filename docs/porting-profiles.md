@@ -1345,7 +1345,7 @@ Corpus identity facts: `.sce` has 3275 `[Dodge Profile]` blocks (758 installed /
 | Linear speed | uu/s = cm/s (magnitudes: `MaxSpeed` 1300, 1000 typical; 100000 outliers) | cm/s (`MaxWalkSpeed = MovementSpeed`, AB:L6164-6175 bc 15639) | KovaaKs [inferred], Aimbeast [confirmed] |
 | Acceleration | uu/s² = cm/s² (9000, 16000, 100000 typical) | cm/s² (`MaxAcceleration = MovementAcceleration`, bc 15688) | KovaaKs [inferred], Aimbeast [confirmed] |
 | Jump velocity | uu/s = cm/s (`JumpVelocityMin/Max` 800, 256, 300 typical) | cm/s (`JumpZVelocity = JumpVelocity`, bc 15737) | KovaaKs [inferred], Aimbeast [confirmed] |
-| Gravity | dimensionless multiplier; typical values 3, 1, 4, 0 | `GravityScale` multiplier of UE default gravity (≈980 cm/s² at scale 1); 0 in 45/78 bots, 2.2 in 29/78 | both [inferred] |
+| Gravity | dimensionless multiplier; typical values 3, 1, 4, 0 | `GravityScale`, also a multiplier; 0 in 45/78 bots, 2.2 in 29/78. 1 is 800 cm/s² in KovaaKs and 1350 cm/s² in Aimbeast (C-096 in porting-followup.md) | both [read] |
 | Angles | degrees (`MaxTurnAngleFromPadCenter` etc.) | degrees (`SetWalkableFloorAngle(MaxWalkableFloorAngle)`; 40 typical; always 44.765 in KovaaKs, see C-083 in porting-followup.md) | Aimbeast [confirmed], KovaaKs [inferred] |
 | Hitbox size | cm (`MainBBHeight` full Z extent, `MainBBRadius` half-extent X/Y: Spheroid examples have Height = 2 × Radius, `DOC:SCE` §7.1) | cm (explicit ×100 / ×50 / ×45 / ×90 constants in `LoadBotModel`, AB:L6479 bc 14865) | both [confirmed] |
 
@@ -1665,7 +1665,7 @@ Rows give the target parameter(s). "LMP" = `.lmp`/LEGACY `LMP_C`; "TDS" = `.tds`
 - Time: seconds → seconds, factor 1 [confirmed].
 - Hold times: native LR delay `rand(MinLRTimeChange, MaxLRTimeChange) × mult(side)` ⇒ LMP per-side bounds (see table). Native FB delay `rand(MinFB, MaxFB) × mult(new state)` ⇒ LMP per-side bounds. Equivalent weighted hold time: `Hold(dir) = 0.5·(DirMinTime + DirMaxTime)`. [confirmed]/[inferred]
 - Speed / acceleration / jump velocity: cm/s and cm/s² → identical numeric values (factor 1) [C for Aimbeast side; Kovaaks units I].
-- Gravity: both dimensionless multipliers of the same UE gravity constant ⇒ factor 1 [inferred].
+- Gravity: both are multipliers, but 1 is 800 cm/s² in KovaaKs and 1350 cm/s² in Aimbeast ⇒ factor 800 / 1350 to Aimbeast [read, C-096 in porting-followup.md].
 - Crouch speed multiplier: `CrouchSpeedMultiplier = MaxCrouchSpeed / MaxSpeed` [inferred].
 - Hitbox (Aimbeast is authoritative; constants from `LoadBotModel` [confirmed]):
   - CAPSULE: `radius_cm = 35·CapsuleRadius`, `halfHeight_cm = 50·CapsuleHeight + 35·CapsuleRadius`, `fullHeight_cm = 100·CapsuleHeight + 70·CapsuleRadius`.

@@ -5,10 +5,11 @@ mod tests;
 
 use std::mem;
 
-use crate::common::engine::GRAVITY;
+use crate::common::engine::PULL;
 use crate::common::lifts::Rhythm;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
+use contracts::scenario::map::GRAVITY;
 use physics::heights::body::{Body, Drive};
 use physics::heights::dice::Dice;
 use physics::heights::pushed::{Lift, Pushed, ends};
@@ -116,7 +117,7 @@ impl Settings {
     pub fn fall_records(&self) -> Vec<NamedValue> {
         let is_limited = self.terminal < FASTEST_FALL;
         vec![
-            ("GravityScale", number(self.gravity / GRAVITY)),
+            ("GravityScale", number(self.gravity / GRAVITY / PULL)),
             ("LimitTerminalVelocity?", Value::Bool(is_limited)),
             ("TerminalVelocity", number(self.terminal)),
             ("TerminalVelocityDrag", number(0.0)),

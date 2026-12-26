@@ -9,13 +9,13 @@
 //! first one. So one with jumps in the air jumps itself right after each landing instead. From
 //! [`TWO_TIMERS`] on, a movement profile has another time for that than for the jumps in the air.
 
-use crate::common::engine::GRAVITY;
 use crate::common::events::read::{Event, take};
 use crate::common::events::write::NewEvent;
 use crate::common::lifts::SHORTEST_JUMP;
 use crate::file::files::Profile;
 use crate::file::parts::{NamedValue, number};
 use contracts::scenario::Sourced;
+use contracts::scenario::map::GRAVITY;
 use contracts::scenario::profiles::{Boost, Bot, Movement, Range};
 
 /// Version of a movement profile from which on it has one time between two tries to jump on the

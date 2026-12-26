@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::engine::PULL;
 use crate::file::kinds::WEAPON;
 use crate::file::profiles::Profiles;
 use crate::file::text::parse_vector;
@@ -132,7 +133,7 @@ pub(crate) fn projectile(profile: &Settings) -> Projectile {
     let trails = ["ParticleProjectileTrail", "ProjectileTrail"].map(|key| profile.text(key));
     Projectile {
         speed: Range::new(speeds[0], speeds[1]).mean(),
-        gravity: number("GravityScale"),
+        gravity: number("GravityScale") * PULL,
         radius: number("ProjectileEnemyHitRadius"),
         explosion_radius: if profile.flag("Explosive") && profile.flag("ExplodesOnContactWithEnemy")
         {

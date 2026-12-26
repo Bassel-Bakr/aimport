@@ -148,7 +148,7 @@ pub struct Movement {
     pub air_friction: f64,
     /// Whether it keeps its last direction while it is in the air, whatever its pattern is.
     pub keeps_direction: bool,
-    /// Gravity, where 1 is normal.
+    /// Gravity, where 1 is a fall with 980 cm/s².
     pub gravity: f64,
     /// Upward speed at the start of a jump.
     pub jump_speed: f64,
@@ -1059,7 +1059,7 @@ pub struct Magazine {
 pub struct Projectile {
     /// Speed.
     pub speed: f64,
-    /// Gravity, where 1 is normal.
+    /// Gravity, where 1 is a fall with 980 cm/s².
     pub gravity: f64,
     /// Radius of the bullet.
     pub radius: f64,

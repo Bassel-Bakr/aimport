@@ -2,6 +2,7 @@
 //! sections 6 and 7).
 
 use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS, is_capsule, is_still};
+use crate::common::engine::PULL;
 use crate::common::steering::{DRIFTS, Steering};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, scenario_text, text};
@@ -99,7 +100,7 @@ pub(crate) fn player_records(
         ("GroundFriction", number(movement.friction)),
         ("BrakingFriction", number(movement.braking_friction)),
         ("BrakingDeceleration", number(movement.braking_deceleration)),
-        ("GravityScale", number(movement.gravity)),
+        ("GravityScale", number(movement.gravity / PULL)),
         ("MaxStepHeight", number(movement.step_height)),
         ("MaxWalkableAngle", number(movement.steepest_slope)),
         ("Invincible?", Value::Bool(character.invincible)),
@@ -212,7 +213,7 @@ pub(crate) fn gain_loss(character: &Character, can_hurt: bool) -> Option<&'stati
 /// `ForceMaxAirAcceleration?` is on (docs/porting-followup.md, C-012).
 pub(crate) fn physics_records(movement: &Movement, steering: Steering) -> Vec<NamedValue> {
     let floats = movement.floats();
-    let gravity = if floats { 0.0 } else { movement.gravity };
+    let gravity = if floats { 0.0 } else { movement.gravity / PULL };
     let mut records = vec![
         ("JumpVelocity", number(movement.jump_speed)),
         ("MovementAcceleration", number(steering.acceleration)),

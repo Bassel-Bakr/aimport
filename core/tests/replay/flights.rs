@@ -23,9 +23,6 @@ const LONGEST: f64 = 360_000.0;
 /// Time in seconds after which a bot that has never left the floor does not either later on.
 const QUIET: f64 = 3600.0;
 
-/// Acceleration of a fall with the gravity 1.
-const GRAVITY: f64 = 980.0;
-
 /// Highest speed of a fall without another limit, which is that of the engine.
 pub(super) const FASTEST_FALL: f64 = 4000.0;
 
@@ -99,7 +96,7 @@ pub(super) enum Engine {
 /// What moves a bot up and down.
 #[derive(Debug, Clone)]
 pub struct Climber {
-    /// Its gravity, where 1 is normal.
+    /// Acceleration of its fall in cm/s².
     pub(super) gravity: f64,
     /// Highest speed of its fall.
     pub(super) fall_speed: f64,
@@ -188,7 +185,7 @@ impl Climber {
             if frame % between == 0 {
                 heights.push(body.height);
             }
-            let lift = (stage.lift([body.height, body.gap()]) - self.gravity * GRAVITY) * FRAME;
+            let lift = (stage.lift([body.height, body.gap()]) - self.gravity) * FRAME;
             let speed = pilot.steer(frame as f64 * FRAME, &body, &mut draws) + lift;
             if body.is_down && speed <= 0.0 {
                 body.has_landed = false;
@@ -211,7 +208,7 @@ impl Climber {
         };
         let (mut pilot, mut body) = (self.pilot(), new_body());
         let mut draws = Draws(0);
-        let pull = self.gravity * GRAVITY * FRAME;
+        let pull = self.gravity * FRAME;
         let [mut frames, mut starts, mut speeds, mut down, mut heights] = [0.0; 5];
         let [mut birth, mut highest] = [0.0; 2];
         while starts < ENOUGH && frames * FRAME < if starts > 0.0 { LONGEST } else { QUIET } {

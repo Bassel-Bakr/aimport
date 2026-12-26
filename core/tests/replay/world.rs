@@ -236,7 +236,7 @@ pub struct Projectile {
     pub radius: f64,
     /// Speed in centimetres per second.
     pub speed: f64,
-    /// Part of the normal gravity that pulls it down.
+    /// Acceleration of its fall in cm/s².
     pub gravity: f64,
     /// Distance in centimetres at which it also hurts others when it hits a bot, or 0.
     pub blast: f64,

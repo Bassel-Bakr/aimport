@@ -578,7 +578,7 @@ fn assert_noticed(text: &str, class: &Class, wrong: &[(&str, Value)]) {
 #[test]
 fn other_pushes_up_are_noticed() {
     assert_noticed(
-        &with_boost(1.0, "JumpVelocity=0"),
+        &with_boost(1.225, "JumpVelocity=0"),
         &BOT,
         &[
             ("EnableEvents?", Value::Bool(false)),
@@ -589,7 +589,10 @@ fn other_pushes_up_are_noticed() {
         ],
     );
     assert_noticed(
-        &with_boost(0.2, "JumpVelocity=900\nAirJumpVelocity=900\nAirJumpCount=1"),
+        &with_boost(
+            0.245,
+            "JumpVelocity=900\nAirJumpVelocity=900\nAirJumpCount=1",
+        ),
         &MOVEMENT,
         &[
             ("CanJump?", Value::Bool(false)),
@@ -604,7 +607,7 @@ fn other_pushes_up_are_noticed() {
 #[test]
 fn jetpacks_jump_like_keys() {
     let body = "JumpVelocity=900\nAirJumpVelocity=900\nAirJumpCount=1000";
-    let text = with_boost(0.5, body).replace("AbilityProfileNames=Up.abilmov\n", "");
+    let text = with_boost(0.6125, body).replace("AbilityProfileNames=Up.abilmov\n", "");
     let stage = Stage {
         room: 4000.0,
         start: 0.0,
@@ -657,7 +660,7 @@ fn with_leap(push: &str, time: f64) -> String {
     );
     let sides =
         format!("Name=Ways\nToggleLeftRight=true\nMinLRTimeChange={time}\nMaxLRTimeChange={time}");
-    let text = with_boost(1.0, "JumpVelocity=0").replace("MainVelocity=0", &along);
+    let text = with_boost(1.225, "JumpVelocity=0").replace("MainVelocity=0", &along);
     let text = text.replace("AIUseInAir=false", "AIUseInAir=true");
     text.replace(
         "[Dodge Profile]\nName=Ways",
@@ -701,7 +704,7 @@ fn other_leaps_are_noticed() {
 #[test]
 fn fuel_explains_other_pushes_up() {
     let text = with_boost(
-        1.0,
+        1.225,
         "HasJetpack=true\nJetpackThrust=3000\nJetpackMaxZVelocity=300\nJetpackFullFuelTime=1\n\
          JetpackFuelIncPerSec=0.2\nJetpackFuelRegensInAir=true\nJumpVelocity=400",
     );

@@ -677,10 +677,11 @@ The helpers only push near the floor, the ceiling and the walls.
 | has no lift of its own, and is only pushed sideways | 3 |
 
 Whether a jetpack stays up by itself depends on more than `JumpFrequency * JetpackThrust` and
-`Gravity * 980`, because the speed has two limits: `JetpackMaxZVelocity` up and `TerminalVelocity`
+`Gravity * 800` (C-096), because the speed has two limits: `JetpackMaxZVelocity` up and `TerminalVelocity`
 down. RawControlSphere rises at 200 cm/s at most and falls at up to 800, so it sinks at 294 cm/s in
-the mean, although its jetpack is strong enough (0.30 against 0.27). Without a floor and a ceiling, it
-needs a chance of 0.50 to stay at one height, and the VT scenarios need 0.51 to 0.61 (simulated).
+the mean, although its jetpack is strong enough (0.30 against 0.22). Without a floor and a ceiling, it
+needs a chance of 0.50 to stay at one height, and the VT scenarios need 0.51 to 0.61 (simulated with 980 instead
+of 800 cm/s²).
 
 **When the jetpack is on.** Most of these targets, such as those of VT Controlsphere, VT Raw Control and
 RawControlSphere, press jump and crouch in turns (see C-011). Their jetpack is on for one time and off
@@ -692,10 +693,10 @@ compared by instructions: flat push 0x141063300, knockback 0x141063480, jetpack 
 `FPSCharacter` Blueprint does not change `Mass`.
 
 **Off the ground [confirmed]** (0x141041090, 0x1410410f0, only in 3.9.16, run outside the game with 432
-sets of numbers). Pushes up and down add to a sum that is never below 0. Each frame takes `Gravity * 980
-* dt` from it. A target on the ground starts to rise when the sum is above `Gravity * 980 * max(1/60,
+sets of numbers). Pushes up and down add to a sum that is never below 0. Each frame takes `Gravity * 800
+* dt` from it (C-096). A target on the ground starts to rise when the sum is above `Gravity * 800 * max(1/60,
 dt)`. One push is enough in 63 installed scenarios. In 12, the target never lifts: 11 of voidTrack and VT
-Raw Control (7.2 with a limit of 14.7), and WALLHACK - VertTrack. No installed target has several helpers
+Raw Control (7.2 with a limit of 12.0), and WALLHACK - VertTrack. No installed target has several helpers
 that push it up, so the sum matters for none of them.
 
 **The same in Aimbeast.** A bot cannot push, but the jetpack minds the floor and the ceiling
@@ -4354,6 +4355,44 @@ it, with 1, 15 and four times 25 points.
 
 **Conversion.** The points are copied. Those that are not whole are multiplied together with all other points, like those for
 misses. In a race, where only the time left counts, Aimbeast cannot take them, and the report says so.
+
+## C-096: Gravity, jump heights and fuel
+
+**Gravity [read in the settings of the installed games].** Both games multiply the gravity of a character with the
+pull of their world, `DefaultGravityZ` in `[/Script/Engine.PhysicsSettings]` of `DefaultEngine.ini`:
+
+| Game | Gravity 1 | Built |
+|---|---|---|
+| KovaaKs 3.9.16 | 800 cm/s² | 2026-12-10 |
+| Aimbeast | 1350 cm/s² | 2026-12-06 |
+
+No map of either game sets another pull. KovaaKs copies `Gravity` to the character unchanged (0x1410719c4), and
+Aimbeast multiplies `GravityScale` with the `GravityMultiplier` of the scenario. The gravity of projectiles works in the same way
+**[inferred: both use the projectiles of the Unreal Engine]**.
+
+AimPort took 980 cm/s² for both, the usual value of the engine, and copied the number. So everything fell 1.69 times
+as fast in Aimbeast, and each jump got to 59% of its height in 59% of its time. Now the reader and the writer of each
+game know its pull, and the neutral scenario counts in units of 980 cm/s². The gravity 3 of KovaaKs is 1.778 in
+Aimbeast. A jump with the speed v gets v² / (2 g) high and takes 2 v / g, so its height and its time are exactly the
+same.
+
+| 134 jumping targets of a sample | Height | Time in the air |
+|---|---|---|
+| before | 59% | 59% |
+| now | 100% | 100% |
+
+Only two of them still jump higher than in KovaaKs, WALLHACK - VertTrack and SmoothBot Perfected Easier: one speed stands
+for their jumps and their pushes up (C-034). Bots that push themselves up got better, too. Their mean heights over many lives,
+each played with the pull of its game **[simulated]**:
+
+| Target | Before | Now | KovaaKs |
+|---|---|---|---|
+| Smoothbot Voltaic | 762 cm | about the same as in KovaaKs | 1755 cm |
+| SmoothBot Perfected | 720 cm | 1580 cm | 1523 cm |
+| Skeet Tracking | 46 cm | about the same as in KovaaKs | 133 cm |
+
+685 of the 1692 installed scenarios have targets that fall. Heights and times in older sections of this file were
+simulated with 980 cm/s² in both games.
 
 ## C-097: The jetpack of a bot, and its jumps beside it
 

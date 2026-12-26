@@ -15,7 +15,7 @@ pub const TOUCH: f64 = 0.1;
 /// Size in centimetres of the floor that a map without anything solid gets.
 const FLOOR: Point = Point::new(4000.0, 4000.0, 100.0);
 
-/// Acceleration of a fall with the gravity 1.
+/// Acceleration in cm/s² of a fall with the gravity 1. The worlds of the games have others, which their trainers know.
 pub const GRAVITY: f64 = 980.0;
 
 /// A map. It may be empty if the source's map cannot be read.

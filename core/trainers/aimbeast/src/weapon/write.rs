@@ -1,5 +1,6 @@
 //! Writes the weapon of the player as records of a `.weap` file (docs/aimbeast-sgo-format.md, section 8).
 
+use crate::common::engine::PULL;
 use crate::common::weapons::{SHORTEST_INTERVAL, merged_bullets};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
@@ -55,7 +56,7 @@ pub(crate) fn records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<N
         records.extend([
             ("WeaponType", text("PROJECTILE")),
             ("ProjectileVelocity", number(projectile.speed)),
-            ("ProjectileGravityScale", number(projectile.gravity)),
+            ("ProjectileGravityScale", number(projectile.gravity / PULL)),
             ("ProjectileSplashRange", number(projectile.explosion_radius)),
             ("ProjectileShowTrails?", Value::Bool(projectile.has_trail)),
             (

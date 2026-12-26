@@ -4,10 +4,10 @@
 //! again. A leap is a normal jump at first. [`DELAY`] later, it sets the whole speed of the bot. With
 //! an interval of 0, the bot only leaps once, right after it appears.
 
-use crate::common::engine::GRAVITY;
 use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
+use contracts::scenario::map::GRAVITY;
 use contracts::scenario::profiles::{
     Along, Boost, Bot, Character, Heading, Movement, Pattern, Range,
 };

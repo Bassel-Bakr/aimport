@@ -14,6 +14,9 @@ use aimbeast::file::format::{Container, SaveObject, TagValue, Value};
 use aimbeast::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
 use contracts::trainer::{FileName, FindFile};
 
+/// Acceleration in cm/s² of a fall with the gravity 1, which the settings of the game say.
+pub(super) const PULL: f64 = 1350.0;
+
 /// Half the height of every player.
 pub const HALF: f64 = 85.0;
 
@@ -179,7 +182,7 @@ fn projectile(weapon: &Records) -> Option<Projectile> {
     is_one.then(|| Projectile {
         radius: PROJECTILE * weapon.number("ProjectileBulletRenderScale", 1.0),
         speed: weapon.number("ProjectileVelocity", 0.0),
-        gravity: weapon.number("ProjectileGravityScale", 0.0),
+        gravity: weapon.number("ProjectileGravityScale", 0.0) * PULL,
         blast: weapon.number("ProjectileSplashRange", 0.0),
         blast_damage: [1.0; 2],
         only_at_walls: false,

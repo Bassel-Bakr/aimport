@@ -37,7 +37,7 @@ row in their report. It does not say how much of the difference you will notice.
 
 | KovaaKs | Aimbeast | KovaaKs → Aimbeast | Aimbeast → KovaaKs | How |
 |---|---|---|---|---|
-| Speed, `MaxCrouchSpeed`, acceleration, friction, step height, `Gravity` | `MovSpeed`, `CrouchMovSpeed`, `GravityScale` and similar | Same | Same | |
+| Speed, `MaxCrouchSpeed`, acceleration, friction, step height, `Gravity` | `MovSpeed`, `CrouchMovSpeed`, `GravityScale` and similar | Same | Same | The gravity gets another number, because 1 pulls with 800 cm/s² in KovaaKs and with 1350 cm/s² in Aimbeast. So jumps are as high and as long as before. |
 | Player who cannot move | `DisablePlayerMovement?` | Same | Same | The eyes are at the same place. |
 | Size and eye height of a player who can walk | – | Left out | Same | No setting: every Aimbeast player is 170 cm high. (413, with flight, speeds and a second weapon) |
 | `JumpVelocity` | `JumpVelocity` | Close | Same | A random height becomes the highest one. The key must be pressed again for each jump. |
@@ -61,7 +61,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `UsePerShotRecoil`, `UsePerBulletSpread` | `RecoilType` with a pattern | Close | Left out | The view follows all or half of a pattern, without random recoil. The way back is not built. (8 with recoil patterns, 22 with either) |
 | `CanAimDownSight` | Speed, spread and recoil in the sights | Close | Left out | The spread in the sights can differ. The way back is not built. |
 | Several weapons, `AlsoShoot` | – | Left out | – | No setting: an Aimbeast player has one weapon. Two that always shoot together become one if that changes little. |
-| Projectiles: speed, gravity, size | `ProjectileVelocity`, `ProjectileGravityScale` | Close | Same | A random speed becomes its mean. |
+| Projectiles: speed, gravity, size | `ProjectileVelocity`, `ProjectileGravityScale` | Close | Same | A random speed becomes its mean. The gravity gets another number, like that of players. |
 | Explosions of projectiles | `ProjectileSplashRange` | Close | Close | The same damage at any distance, and none to the player who shoots. (5 lose explosions that matter) |
 | Aim assistance | – | Left out | – | Not built. |
 | Knockback, `TaggingDuration`, `StunDuration` | `GroundKnockback`, `AirKnockback`, `SlowEnemyOnHit?` | Close | Close | Aimbeast pushes along the shot, equally hard for all bots. If a push would do more harm than none, hits do not push. After a slowdown, the speed comes back at once in Aimbeast and evenly in KovaaKs. |

@@ -1,9 +1,9 @@
 //! What a jetpack or jumps need to keep a bot off the floor and the ceiling like the pushes of others.
 
-use crate::common::engine::GRAVITY;
 use crate::common::room::Room;
 use crate::file::parts::{NamedValue, number};
 use crate::reaction::tuning::Wanted;
+use contracts::scenario::map::GRAVITY;
 use contracts::scenario::profiles::Movement;
 use physics::heights::pushed::{Lift, Zone};
 

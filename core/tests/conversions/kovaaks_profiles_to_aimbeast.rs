@@ -14,6 +14,11 @@ use physics::obstacles::Obstacles;
 
 mod weapon_details;
 
+/// Returns the gravity in Aimbeast that is as strong as one in KovaaKs. Their worlds pull with 1350 and 800 cm/s².
+fn pull(gravity: f64) -> Value {
+    float((gravity * 800.0 / 1350.0) as f32)
+}
+
 /// Settings of every scenario here.
 const TOP: &str = "Name=Box\nPlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\n";
 
@@ -516,7 +521,7 @@ fn movement_numbers_are_kept() {
         ("BrakingFriction", float(1.0)),
         ("BrakingDeceleration", float(100.0)),
         ("AirControl", float(0.5)),
-        ("GravityScale", float(2.0)),
+        ("GravityScale", pull(2.0)),
         ("MaxStepHeight", float(30.0)),
         ("MaxWalkableFloorAngle", float(44.765)),
         ("JumpVelocity", float(900.0)),
@@ -527,6 +532,28 @@ fn movement_numbers_are_kept() {
     files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
     let files = convert_with("Body", "JumpVelocity=500");
     files.assert_records("Box - A.bot", &[("JumpVelocity", float(500.0))]);
+}
+
+/// A body gets as high and falls as fast as before, although the worlds of both games pull differently: a jump
+/// with the speed v gets v² / (2 g) high, and g is 800 cm/s² times the gravity in KovaaKs, and 1350 in Aimbeast.
+#[test]
+fn jumps_get_as_high() {
+    for (gravity, speed, height) in [(3.0, 800.0, 133.333_f64), (0.1, 1100.0, 7562.5)] {
+        let scale = gravity * 800.0 / 1350.0;
+        for pull in [800.0 * gravity, 1350.0 * scale] {
+            let found = speed * speed / (2.0 * pull);
+            assert!(
+                (found - height).abs() < 0.001,
+                "{found} instead of {height}"
+            );
+        }
+        let files = convert_with("Body", &format!("Gravity={gravity}\nJumpVelocity={speed}"));
+        let expected = [
+            ("GravityScale", float(scale as f32)),
+            ("JumpVelocity", float(speed as f32)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+    }
 }
 
 /// Returns the reasons in the only entry of a section.
@@ -1459,7 +1486,7 @@ fn rarer_jumps_are_reported() {
         (2.5, "", true),
         (4.0, "", false),
     ] {
-        let body = format!("Gravity=1\nJumpVelocity={}\n{body}", 490.0 * flight);
+        let body = format!("Gravity=1\nJumpVelocity={}\n{body}", 400.0 * flight);
         let report = convert_jumps(&body, 0.5, [0.2, 0.6]).report.to_string();
         assert_eq!(report.contains(reason), is_rarer, "{flight} {body}");
     }
@@ -1980,7 +2007,7 @@ fn jetpacks_are_converted() {
     let files = convert("", &with(&jetpack, "Dodge", "JumpFrequency=0.8"));
     let expected = [
         ("Fly System", text("JETPACK")),
-        ("GravityScale", float(2.0)),
+        ("GravityScale", pull(2.0)),
         ("JetpackActivationIntervalMin", float(0.3)),
         ("JetpackForceDurationMax", float(0.6)),
         ("JetpackActivationChance", float(0.8)),
@@ -2442,7 +2469,7 @@ const TIMERS: &str =
 
 /// A bot with a jetpack that gives it 500 cm/s more in a second.
 fn jetpack_target() -> String {
-    let body = "HasJetpack=true\nJetpackThrust=500\nGravity=0.3";
+    let body = "HasJetpack=true\nJetpackThrust=500\nGravity=0.3675";
     with(&with(PROFILES, "Body", body), "Dodge", "JumpFrequency=0.3")
 }
 
@@ -2644,9 +2671,9 @@ fn jetpacks_replace_pushes() {
 /// from above, if those are stronger than the mean force of the jetpack.
 #[test]
 fn jetpacks_turn_falling_bots() {
-    let body = "JetpackThrust=500\nGravity=0.3";
-    let slow = "JetpackThrust=500\nGravity=0.3\nTerminalVelocity=300";
-    let usual = "JetpackThrust=480\nGravity=0.3\nTerminalVelocity=1350";
+    let body = "JetpackThrust=500\nGravity=0.3675";
+    let slow = "JetpackThrust=500\nGravity=0.3675\nTerminalVelocity=300";
+    let usual = "JetpackThrust=480\nGravity=0.3675\nTerminalVelocity=1350";
     let [rarely, often] = ["JumpFrequency=0.3", "JumpFrequency=0.9"];
     let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=1.5\n\
                  UpDownSwapPauseMinTime=1\nUpDownSwapPauseMaxTime=1";
@@ -2666,7 +2693,7 @@ fn jetpacks_turn_falling_bots() {
         (body, turns, strong(), 1000, [429.690, 170.0]),
         (body, often, vec![(1040, lift(-2.5))], 1000, [0.0, 0.0]),
         (
-            "JetpackThrust=290\nGravity=0.3",
+            "JetpackThrust=290\nGravity=0.3675",
             rarely,
             both(2.5),
             1000,
@@ -2680,7 +2707,7 @@ fn jetpacks_turn_falling_bots() {
             [113.137, 120.208],
         ),
         (
-            "JetpackThrust=300\nGravity=0.3",
+            "JetpackThrust=300\nGravity=0.3675",
             rarely,
             vec![(400, lift(20.0))],
             650,
@@ -2789,9 +2816,9 @@ fn weak_jetpacks_do_not_replace_pushes() {
 #[test]
 fn jumps_replace_pushes() {
     let room = [-100, 1000];
-    let body = "AirJumpCount=1000\nAirJumpVelocity=400\nGravity=0.3";
+    let body = "AirJumpCount=1000\nAirJumpVelocity=400\nGravity=0.3675";
     let target = with(&with(PROFILES, "Body", body), "Dodge", "JumpFrequency=0.3");
-    let gravity = 0.3 * 980.0;
+    let gravity = 0.3675 * 800.0;
     let rise = |pushes: f64| 400.0 * 400.0 / (2.0 * (gravity + pushes));
     for (pushers, slabs, expected, is_lost) in [
         (
@@ -2834,7 +2861,7 @@ fn jumps_replace_pushes() {
 /// The report says that a search changed the jumps of a target, but only if it did.
 #[test]
 fn other_jumps_are_reported() {
-    let body = "AirJumpCount=1000\nAirJumpVelocity=400\nJumpVelocity=400\nGravity=0.3";
+    let body = "AirJumpCount=1000\nAirJumpVelocity=400\nJumpVelocity=400\nGravity=0.3675";
     let target = with(&with(PROFILES, "Body", body), "Dodge", "JumpFrequency=0.3");
     let pushers = [(-50, lift(5.0)), (1040, lift(-5.0))];
     let text = pushed_text(&target, &pushers, &[-100, 1000]);
@@ -3044,7 +3071,7 @@ fn players_are_converted() {
         ("CrouchMovSpeed", float(250.0)),
         ("MovAcceleration", float(7000.0)),
         ("JumpVelocity", float(850.0)),
-        ("GravityScale", float(2.5)),
+        ("GravityScale", pull(2.5)),
         ("Invincible?", flag(false)),
     ];
     files.assert_records("Box - Me.char", &expected);
@@ -3248,7 +3275,7 @@ fn projectiles_are_converted() {
     let expected = [
         ("WeaponType", text("PROJECTILE")),
         ("ProjectileVelocity", float(5000.0)),
-        ("ProjectileGravityScale", float(0.5)),
+        ("ProjectileGravityScale", pull(0.5)),
         ("ProjectileSplashRange", float(200.0)),
         ("ProjectileBulletRenderScale", float(0.04)),
     ];
@@ -5758,10 +5785,10 @@ fn pushes_along_lead_ahead_without_keys() {
 #[test]
 fn leaps_get_as_high_as_pushes() {
     for (body, speed) in [
-        ("Gravity=3\nJumpVelocity=0", 2500.0),
-        ("Gravity=3\nJumpVelocity=100", 2500.0),
-        ("Gravity=3\nJumpVelocity=800", 2378.0127),
-        ("Gravity=1\nJumpVelocity=800", 2444.3438),
+        ("Gravity=3.675\nJumpVelocity=0", 2500.0),
+        ("Gravity=3.675\nJumpVelocity=100", 2500.0),
+        ("Gravity=3.675\nJumpVelocity=800", 2378.0127),
+        ("Gravity=1.225\nJumpVelocity=800", 2444.3438),
     ] {
         let files = convert_boost(["", body, ""], &format!("{LEAP}\nUpVelocity=2500"));
         let speed = float(speed);

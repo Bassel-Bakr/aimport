@@ -7,7 +7,7 @@
 //! ground anew. Events have their own timers, which no profile changes, and so have leaps. All set the
 //! speed up, and a jetpack adds to it.
 
-use super::aimbeast::Records;
+use super::aimbeast::{PULL, Records};
 use super::dashes::Draws;
 use super::flights::{Body, Climber, Engine, FASTEST_FALL, FRAME, Pilot};
 use super::keys::choose;
@@ -198,7 +198,7 @@ fn jetpack(bot: &Records) -> Option<Jetpack> {
 /// Reads what moves a bot up and down with its movement profiles, which come from a function that
 /// finds them by their name. Returns none if nothing pulls the bot down.
 pub(super) fn read(bot: &Records, find: impl Fn(&str) -> Option<Records>) -> Option<Climber> {
-    let gravity = bot.number("GravityScale", 1.0);
+    let gravity = bot.number("GravityScale", 1.0) * PULL;
     if gravity == 0.0 {
         return None;
     }

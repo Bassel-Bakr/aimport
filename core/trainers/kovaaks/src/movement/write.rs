@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::engine::PULL;
 use crate::file::format::Section;
 use crate::file::recordings::{Recording, Step};
 use crate::file::sections::{Pair, Sections, profile_name, show};
@@ -121,7 +122,7 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         ("BrakingDeceleration", braking),
         ("AirControl", movement.air_control),
         ("AerialFriction", movement.air_friction),
-        ("Gravity", movement.gravity),
+        ("Gravity", movement.gravity / PULL),
         ("JumpVelocityMin", movement.jump_speed),
         ("JumpVelocityMax", movement.jump_speed),
         ("StepUpHeight", movement.step_height),

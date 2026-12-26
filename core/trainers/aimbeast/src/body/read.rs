@@ -6,6 +6,7 @@ use crate::body::write::{
 use crate::common::bodies::{
     EYE_HEIGHT, HALF_PLAYER, HUMAN_HEAD, HUMAN_HEIGHT, HUMAN_RADIUS, PLAYER_RADIUS,
 };
+use crate::common::engine::PULL;
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Character, Directions, Head, Hitbox, Movement, Shape};
 
@@ -40,7 +41,7 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
             air_control: profile.number("AirControl"),
             air_friction: 0.0,
             keeps_direction: false,
-            gravity: profile.number("GravityScale"),
+            gravity: profile.number("GravityScale") * PULL,
             jump_speed: profile.number("JumpVelocity"),
             air_jumps: None,
             keeps_jumping: false,
@@ -185,7 +186,7 @@ pub(crate) fn physics(
         gravity: if stays_up {
             0.0
         } else {
-            profile.number("GravityScale") * gravity
+            profile.number("GravityScale") * PULL * gravity
         },
         jump_speed: profile.number("JumpVelocity"),
         air_jumps: None,

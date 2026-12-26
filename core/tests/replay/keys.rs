@@ -8,7 +8,7 @@
 
 use super::dashes::{Ability, Draws, Mood, Stock, Wish, abilities, has_keys, number_or};
 use super::flights::{Body, Climber, Engine, FASTEST_FALL, FRAME, Pilot, Way};
-use super::kovaaks::{Settings, Source, flag, floats, list, number};
+use super::kovaaks::{PULL, Settings, Source, flag, floats, list, number};
 use super::world::Heading;
 
 /// Fuel in seconds of a jetpack right after it has run dry.
@@ -235,7 +235,7 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Option<Cli
     };
     let fall_speed = number(character, "TerminalVelocity");
     Some(Climber {
-        gravity: number_or(character, "Gravity", 3.0),
+        gravity: number_or(character, "Gravity", 3.0) * PULL,
         fall_speed: if fall_speed > 0.0 {
             fall_speed
         } else {

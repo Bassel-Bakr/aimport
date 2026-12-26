@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::engine::PULL;
 use crate::movement::rules;
 use crate::movement::slopes::STEEPEST_SLOPE;
 use contracts::scenario::profiles::{AirJumps, Bot, Directions, Flight, Jetpack, Movement};
@@ -37,7 +38,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         air_control: if flies { 1.0 } else { number("AirControl") },
         air_friction: number("AerialFriction"),
         keeps_direction: false,
-        gravity: number("Gravity"),
+        gravity: number("Gravity") * PULL,
         jump_speed,
         air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed > 0.0),
         keeps_jumping: profile.flag("CanPogoJump"),

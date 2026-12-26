@@ -234,7 +234,7 @@ fn player_is_converted() {
         ("MaxCrouchSpeed", "300.0"),
         ("CanCrouch", "true"),
         ("JumpVelocityMax", "900.0"),
-        ("Gravity", "1.0"),
+        ("Gravity", "1.6875"),
         ("InvinciblePlayer", "false"),
     ];
     free.assert_profile("Character", "Me", &expected);
@@ -243,7 +243,7 @@ fn player_is_converted() {
         ("MaxSpeed", "0.0"),
         ("CanCrouch", "false"),
         ("JumpVelocityMax", "0.0"),
-        ("Gravity", "2.0"),
+        ("Gravity", "3.375"),
     ];
     still.assert_profile("Character", "Me", &expected);
 }
@@ -1447,7 +1447,7 @@ fn jetpacks_are_converted() {
             ("JetpackThrust", "4000.0"),
             ("JetpackMaxZVelocity", "500.0"),
             ("JetpackAirControlWithThrust", "0.5"),
-            ("Gravity", "1.0"),
+            ("Gravity", "1.6875"),
         ];
         new.assert_profile("Character", "A", &expected);
         let expected = [
@@ -3192,7 +3192,7 @@ fn targets_have_their_height() {
     let point = "1.000000, 1.000000, 1.000000";
     let volume = "0.000000, 0.000000, 2.000000";
     for (bot, name, height, scale, gravity) in [
-        (vec![on_ground.clone()], "SpawnPoint", 126, point, "2.0"),
+        (vec![on_ground.clone()], "SpawnPoint", 126, point, "3.375"),
         (
             vec![keeps.clone(), on_ground],
             "SpawnPoint",
@@ -3201,7 +3201,7 @@ fn targets_have_their_height() {
             "0.0",
         ),
         (vec![keeps], "SpawnPoint", 401, point, "0.0"),
-        (heights.to_vec(), "SpawnPoint", 500, point, "2.0"),
+        (heights.to_vec(), "SpawnPoint", 500, point, "3.375"),
         (random, "SpawnVolume", 226, volume, "0.0"),
     ] {
         let map = map(&[], &[(1, [500.0, 10.0, 400.0])]);
