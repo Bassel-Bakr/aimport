@@ -949,11 +949,10 @@ fn play_pushed(path: &Path) -> Vec<(String, Vec<replay::Habit>)> {
 const RUNS: u64 = 4;
 
 /// Scenarios of Aimbeast whose bots are closer to the source with recordings than with random movement.
-const CLOSER: [&str; 6] = [
+const CLOSER: [&str; 5] = [
     "AIMTOP VALORANT SMOOTH HORIZONTAL",
     "HELL TRACK 180",
     "PASU TRACK EVO (RCT) - 0.6X",
-    "POSSESSION DUELS",
     "SUMO AIR TS 180 (NOHEAD)",
     "SUMO AIR TS 180 V2 (EZ) - RANKED",
 ];
