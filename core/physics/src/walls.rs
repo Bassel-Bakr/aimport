@@ -22,7 +22,7 @@ use geometry::space::Point;
 mod rules;
 mod run;
 
-pub use rules::{Rule, Side, Turning, View, end_time, leads_away, obey};
+pub use rules::{Rule, Side, Timers, Turning, View, end_time, leads_away, obey};
 use run::Run;
 
 /// Number of differences that a look has.

@@ -6878,7 +6878,7 @@ fn helpers_become_a_look_for_walls() {
     let usual = Effort::Usual;
     for (push, effort, teams, is_replaced) in [
         (60, usual, "2;3;4", Some(true)),
-        (12, usual, "2;3;4", Some(false)),
+        (4, usual, "2;3;4", Some(false)),
         (60, Effort::Quick, "2;3;4", None),
         (60, usual, "2;2;2", None),
     ] {

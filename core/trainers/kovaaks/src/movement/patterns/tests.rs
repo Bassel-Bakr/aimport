@@ -7,7 +7,7 @@ use physics::distances::{Returning, Rule, Way, first_way};
 use physics::heights::dice::Dice;
 use physics::obstacles::Outline;
 use physics::walking::{Body, Own};
-use physics::walls::{Side, Turning, View, end_time, leads_away, obey};
+use physics::walls::{self, Side, Turning, View, end_time, leads_away, obey};
 use std::cell::RefCell;
 
 /// A bot holds its jump key by a chance, on the ground and in the air.
@@ -79,13 +79,15 @@ fn play(row: &Row) -> Keys {
     let mut keys = Keys::new();
     for frame in 0..(RUN / PHYSICS.clock.frame) as usize {
         let now = frame as f64 * PHYSICS.clock.frame;
+        let before = now - PHYSICS.clock.frame;
+        let away = leads_away(&body, [&own, &ends], front, before);
+        walls::Rule::feel(&mut rule, away, before, &mut dice);
         end_time(&mut own, &mut rule, now, &mut dice);
         let view = View::<Outline> {
             now,
             rests: own.rests,
             side: Side::of(&own),
             speed: body.speed[0].abs(),
-            leads_away: leads_away(&body, [&own, &ends], front, now),
             body: &body,
             right: front[1],
             radius: 0.0,

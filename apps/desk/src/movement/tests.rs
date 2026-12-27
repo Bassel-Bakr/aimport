@@ -124,6 +124,9 @@ fn stretches_need_a_bot() {
     }
 }
 
+/// How far a bot may be beside its path, in cm. In 40 stretches, that was 16 to 49, and 29 in the middle.
+const BESIDE: f64 = 40.0;
+
 /// A stretch becomes a path with the turns of the bot, and the bot of the copy follows it, about as well as the ten looks of
 /// the game each second let it.
 #[test]
@@ -135,7 +138,7 @@ fn stretches_become_paths() {
         beside,
         is_old,
     } = path.expect("the bot moves");
-    assert!(beside < 30.0 && !is_old, "{beside}");
+    assert!(beside < BESIDE && !is_old, "{beside}");
     let Change::Path { bot, points, speed } = &path else {
         panic!("{path:?}");
     };
@@ -195,7 +198,7 @@ fn old_maps_are_updated_for_paths() {
     let numbers = [("from", 1.0), ("to", 4.0), ("back", 1.0)];
     let path = with(&old, &numbers, |old, stretch| old.path(None, stretch));
     let path = path.expect("the bot moves");
-    assert!(path.is_old && path.beside < 30.0, "{path:?}");
+    assert!(path.is_old && path.beside < BESIDE, "{path:?}");
 }
 
 /// A fast bot goes far past its waypoints before the game notices, and the path says how far that is beside it.

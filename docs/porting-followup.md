@@ -933,10 +933,12 @@ pause is over. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 5 
   are less than a frame apart, the frame rate can decide which one comes first, in the game too: 3 of the 90 recorded bots differ for that reason.
 - **Playback [run]** (3.9.10 and 3.9.16). The functions of the game and `Actor` got the same settings and the same random numbers: turns, pauses, the
   choice of profiles, their times, deaths and spawns of 12,000 random bots of 20 s, the game with 4,800 frames per second. 11,939 pressed the same
-  keys at the same times in all 473,000 changes. Most others are ties: two things happen in the same frame of the game, and with four times as many frames
-  4 of 4,000 bots differ instead of 14. At least one of these 4 is a real difference: if a profile without a pause begins in the pause of the last one, and
-  the time for the last way ends in that pause too, the game has two times to turn at once and `Own` only one of them.
-  This found that a turn right before the end of a profile or before a death got lost. Bots without walls and without a distance only.
+  keys at the same times in all 473,000 changes. This found that a turn right before the end of a profile or before a death got lost, and that the game
+  has two times to turn at once if a profile without a pause begins in the pause of the last one. With both, 7,969 of 8,000 bots are the same.
+  Of the other 31, 6 still differ with four times as many frames, and one with 16 times as many: its profile ends 0.05 ms after a spawn.
+  C-038 and C-039 have the same for bots with distances and walls.
+- **Not done.** If the random number that chooses the next profile is the highest of all 32,768, the game chooses none and sets no new time, so the bot
+  keeps its profile from then on. The simulation takes the last one of the list.
 
 Both directions are converted. How much of its time a bot takes a profile is its weight times how long
 the profile lasts, and this now decides which profiles count most, for example for the only speed of an
@@ -2056,7 +2058,10 @@ left and right, also if the bot moves ahead and back.
   `BlockedMovementReactionMin` and `Max`.
 - `BlockedMovementPercent` (`FUN_1411d9a20`): every 0.02 s, the game looks whether the speed is below that
   share of `MaxWalkSpeed`. If so, the bot turns around after the same time (`FUN_1411d3a80`), and the game does not look
-  for 0.35 s.
+  for 0.35 s. The 0.02 s are a beat that begins once with the bot (`FUN_1411c9d30`) and goes on through all of its lives. So the
+  first look after the 0.35 s comes at the next beat. Until 0.1.0-beta.9, the simulation drew it by chance. `MaxWalkSpeed` has the
+  factor of the keys that the bot uses (C-008), such as `StrafeSpeedMult`, and none in a pause. The simulation did not know that
+  until then, which matters for 57 installed scenarios.
 
 **Pauses and both rules [confirmed, run outside of the game, 2026-12-26].** A turn of any kind first draws the pause between
 `StrafeSwapMinPause` and `Max` (`FUN_1411d8710`). Only at the end of that, the bot goes to the other side and draws the time for it
@@ -2091,6 +2096,31 @@ So AimPort is as close to the game as the game is to itself on another computer.
 not look stop for longer or shorter times with other frame rates. The simulation has 60 steps per second, and a turn is seen at the
 next one. Until 2026-12-26, the time after the turn began there too, so every bot of both games turned around 1 to 2% less often than
 it should. Now it begins at the exact time of the turn.
+
+**What goes on and what ends [run, 2026-12-27].** Until 0.1.0-beta.9, the simulation had none of these:
+
+- A bot that is about to turn around because it was slow, and because it touched a wall, does both, each at its own time. A profile change
+  ends neither, and the time that was drawn stays that of the old profile.
+- A touch counts for the profile in which it happens, and at once.
+- A dead bot stands still, so it counts as slow. The game goes on looking and drawing times, but does not turn it around. The 0.35 s go on
+  too, also into the next life. A bot that appears looks at the next beat all the same, and forgets a turn that was still to come because
+  of the speed.
+- If a look and the end of the 0.35 s fall on the same time, the look comes first and finds nothing to do. That is the usual case for times such
+  as 0.23 s, because 0.23 + 0.35 is a multiple of 0.02.
+- A turn of a profile without pauses does not end a pause of the profile before it. The bot turns around at once, and once more when that is over.
+- A pause that would have begun anew in the old profile does not do that if the profile changes before.
+
+**The same numbers [run, 2026-12-27].** Like in C-038, 4,000 random bots with walls, touches, deaths and up to three profiles played for 20 s. 3,455 pressed
+the same keys all the time while the game had 2,400 frames per second. The others were played again with 19,200 and 76,800, and 24 still differed.
+Each was looked at, and none of them shows a rule that is missing:
+
+| Bots | Why they differ |
+|---|---|
+| 10 | two events less than 0.04 ms apart, a speed just at the limit, or many turns in a row that each come a frame later in the game |
+| 8 | they react within 0.01 s and draw a new pause in each frame, so the game is not like itself either with other frame rates |
+| 6 | the test hands the touches of our bot to the game, one frame before the game changes the profile that led to it |
+
+One thing is left out: the game sets the highest speed for the keys every 0.02 s, and the simulation does it at once.
 
 The second rule does not know about walls. Three things follow from that:
 

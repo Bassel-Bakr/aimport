@@ -35,6 +35,10 @@ pub struct Own {
     draws: Option<Draws>,
     /// When the time for the way is over that something else has ended, which goes on in the pause after that.
     last: f64,
+    /// When a pause ends that began before it turned around without one, after which it turns around once more.
+    again: f64,
+    /// When its pause would be over if it did not begin anew later in it.
+    ends: f64,
 }
 
 impl Own {
@@ -50,6 +54,8 @@ impl Own {
             until,
             draws: None,
             last: f64::NEG_INFINITY,
+            again: f64::NEG_INFINITY,
+            ends: f64::NEG_INFINITY,
         }
     }
 
@@ -61,6 +67,8 @@ impl Own {
             rests: f64::NEG_INFINITY,
             until: f64::INFINITY,
             last: f64::NEG_INFINITY,
+            again: f64::NEG_INFINITY,
+            ends: f64::NEG_INFINITY,
             draws: None,
         }
     }
@@ -85,16 +93,23 @@ impl Own {
         self.until = draw(time, dice);
     }
 
-    /// Takes a direction, after a pause if one is wanted.
+    /// Takes a direction, after a pause if one is wanted. If that takes no time, a pause that it makes now still ends later.
     pub fn go(&mut self, now: f64, is_back: bool, with_pause: bool, dice: &mut Dice) {
         let Some(swing) = self.swing else { return };
+        let ends = self.again.max(self.rests);
         self.is_back = is_back;
         self.last = f64::NEG_INFINITY;
+        self.again = f64::NEG_INFINITY;
+        self.ends = f64::NEG_INFINITY;
         self.rests = now;
         if with_pause {
             self.rests += draw(swing.pause, dice);
         }
         self.until = self.rests + draw(time_of(&swing, is_back), dice);
+        if with_pause && self.rests <= now && now < ends {
+            self.again = ends;
+            self.until = self.until.min(ends);
+        }
     }
 
     /// Takes one of the two directions at once, or after the pause that it makes now, which leads to the opposite one.
@@ -106,27 +121,44 @@ impl Own {
     /// it. Without a pause it moves then, and turns around again when the old pause is over.
     pub fn renew(&mut self, now: f64, dice: &mut Dice) {
         let Some(swing) = self.swing else { return };
+        self.rewind(now);
         let rests = now < self.rests;
         let own = time_of(&swing, self.is_back != rests);
         let until = now + draw(swing.first.unwrap_or(own), dice);
         if !rests {
-            self.until = until;
+            self.until = if now < self.again {
+                until.min(self.again)
+            } else {
+                until
+            };
             return;
         }
         if until < self.rests {
-            let last = self.rests;
-            self.go(until, self.is_back, true, dice);
-            if self.rests <= until {
-                self.until = self.until.min(last);
-            }
+            self.pause_anew(until, dice);
         } else {
             self.until = self.rests + draw(time_of(&swing, self.is_back), dice);
+            self.last = until;
         }
-        self.last = until;
+    }
+
+    /// Lets its pause begin anew at a later time in it.
+    fn pause_anew(&mut self, time: f64, dice: &mut Dice) {
+        let ends = self.rests;
+        self.go(time, self.is_back, true, dice);
+        (self.last, self.ends) = (time, ends);
+    }
+
+    /// Forgets that its pause will begin anew if that is still to come.
+    fn rewind(&mut self, now: f64) {
+        if now < self.last && self.ends > f64::NEG_INFINITY {
+            self.rests = self.ends;
+        }
+        self.ends = f64::NEG_INFINITY;
     }
 
     /// Takes a direction after a pause, which begins anew if the time for its last way ends in it.
     pub fn stop(&mut self, now: f64, is_back: bool, dice: &mut Dice) {
+        self.rewind(now);
         let last = if now < self.rests {
             self.last
         } else {
@@ -134,9 +166,10 @@ impl Own {
         };
         self.go(now, is_back, true, dice);
         if (now..self.rests).contains(&last) {
-            self.go(last, is_back, true, dice);
+            self.pause_anew(last, dice);
+        } else {
+            self.last = last;
         }
-        self.last = last;
     }
 
     /// Takes a direction or none, whatever its own times are, until something else ends that.
@@ -171,7 +204,7 @@ impl Own {
     pub fn next(&mut self, now: f64, dice: &mut Dice) {
         match self.draws {
             Some(draws) => self.draw(now, &draws, dice),
-            None => self.go(now, !self.is_back, true, dice),
+            None => self.go(now, !self.is_back, now != self.again, dice),
         }
     }
 
@@ -444,6 +477,10 @@ pub struct Body {
     pub speed: [f64; 2],
     /// The direction away from the wall that it has just moved against, if any.
     pub touches: Option<[f64; 2]>,
+    /// How long ago it began to touch that, up to a frame.
+    pub ago: f64,
+    /// Which share of its highest speed its last keys allow.
+    pub share: f64,
     /// Shortest way that its surface can have to anything solid. It is never longer than what is known
     /// about what is near.
     pub free: f64,
@@ -456,6 +493,8 @@ impl Body {
             place,
             speed: [0.0; 2],
             touches: None,
+            ago: 0.0,
+            share: 1.0,
             free: 0.0,
         }
     }
@@ -475,6 +514,7 @@ impl Body {
         stands: bool,
         walls: Walls<impl Borrow<Outline>>,
     ) {
+        self.share = lead(&movement.directions, keys).1;
         let before = self.speed;
         if !movement.is_mobile() && before == [0.0; 2] {
             return;
@@ -615,6 +655,7 @@ impl Body {
         let way = self.speed[0].hypot(self.speed[1]) * time;
         self.place = moved(self.place, self.speed, time);
         self.free -= way;
+        self.ago += time;
         self.touches = None;
         if self.free > reach {
             return;
@@ -638,6 +679,7 @@ impl Body {
                         None => moved(self.speed, normal, -into),
                     };
                     self.touches = Some(normal);
+                    self.ago = ((radius - far) / -into).min(time);
                 }
             }
         }
@@ -653,8 +695,10 @@ fn lead(factors: &Directions, [ahead, right]: [f64; 2]) -> ([f64; 2], f64) {
         (factors.back_part, factors.back_sideways)
     } else if ahead < 0.0 {
         (1.0, factors.back)
-    } else {
+    } else if right != 0.0 {
         (1.0, factors.sideways)
+    } else {
+        (1.0, 1.0)
     };
     let ahead = if right == 0.0 { ahead } else { ahead * part };
     ([ahead, right], most)

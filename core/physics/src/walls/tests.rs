@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::PHYSICS;
-use crate::walking::{distance, way_to};
+use crate::heights::dice::Dice;
+use crate::walking::{Body, distance, way_to};
 use contracts::scenario::profiles::{Half, Held};
 
 /// Returns a time that is always the same.
@@ -237,6 +238,66 @@ fn bots_begin_ahead() {
 fn bots_at_their_whole_speed_turn_around() {
     let time = real_time(&walker(50.0, at(Some(1.0))));
     assert!((0.4..0.6).contains(&time), "{time}");
+}
+
+/// A bot that is slower to its sides than ahead is only slow there below a share of that lower speed.
+#[test]
+fn slow_ways_have_their_own_speed() {
+    let mut bot = walker(50.0, at(Some(0.8)));
+    let real = real_time(&bot);
+    bot.movement.directions.sideways = 0.5;
+    assert!(real_time(&bot) > 1.5 * real, "{real}");
+}
+
+/// Returns what a bot that is slow below a share of its speed, or that touches walls, is about to do after a time in
+/// which it is dead, if it did nothing before.
+fn dead(speed: Option<f64>, looked: f64, time: f64) -> Timers {
+    let [rule, _] = Turning::pair(Some(at(speed)), 1000.0);
+    let mut timers = rule.timers().expect("it goes on");
+    timers.look = looked;
+    rule.idle(&mut timers, [0.0, time], &mut Dice(1));
+    timers
+}
+
+/// A dead bot stands still, so it turns around 0.1 s after a look and then does not look for 0.35 s, again and again. One
+/// that only turns around when it touches a wall does nothing.
+#[test]
+fn dead_bots_go_on_looking() {
+    let is_near = |found: f64, wanted: f64| (found - wanted).abs() < 1e-6;
+    let timers = dead(Some(0.5), 0.01, 0.05);
+    assert!(is_near(timers.slowed, 0.11), "{timers:?}");
+    let timers = dead(Some(0.5), 0.01, 0.2);
+    assert!(is_near(timers.ready, 0.46) && is_near(timers.look, 0.47));
+    let timers = dead(Some(0.5), 0.01, 0.5);
+    assert!(is_near(timers.slowed, 0.57), "{timers:?}");
+    let timers = dead(None, 0.01, 0.5);
+    assert!(is_near(timers.look, 0.01) && timers.slowed == f64::INFINITY);
+}
+
+/// A bot that appears looks at the next beat, although the time in which it does not look goes on. When that is over, it
+/// forgets that it was slow.
+#[test]
+fn time_without_looks_goes_on_after_a_death() {
+    let [mut rule, _] = Turning::pair(Some(at(Some(0.5))), 1000.0);
+    rule.recall(dead(Some(0.5), 0.01, 0.2).since(0.2));
+    let body = Body::new([0.0; 2]);
+    let mut dice = Dice(1);
+    let mut turns = (0..60).filter_map(|frame| {
+        let now = f64::from(frame) * PHYSICS.clock.frame;
+        let view = View::<Outline> {
+            now,
+            rests: 0.0,
+            side: Side::Left,
+            speed: if now < 0.2 { 1000.0 } else { 0.0 },
+            body: &body,
+            right: [1.0, 0.0],
+            radius: 50.0,
+            near: &[],
+        };
+        rule.turn(&view, &mut dice).map(|_| now)
+    });
+    let first = turns.next().expect("it turns around");
+    assert!((0.37..0.42).contains(&first), "{first}");
 }
 
 /// A bot that falls into a niche has the walls of the niche only at the end.

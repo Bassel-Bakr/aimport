@@ -160,7 +160,9 @@ impl<'a, R: Rule> Run<'a, R> {
 
     /// Lets it decide about its keys.
     fn pass(&mut self, now: f64) {
+        let leads_away = self.leads_away(self.walker.front(self.body.place), now);
         let [at_sides, at_ends] = &mut self.rules;
+        at_sides.feel(leads_away, now - self.body.ago, &mut self.dice);
         end_time(&mut self.sides, at_sides, now, &mut self.dice);
         end_time(&mut self.ahead, at_ends, now, &mut self.dice);
         let Walker { jumps, heights, .. } = self.walker;
@@ -170,31 +172,30 @@ impl<'a, R: Rule> Run<'a, R> {
             .step(self.movement, *jumps, lift, *heights, now, &mut self.dice);
         let [x, y] = self.body.speed;
         let front = self.walker.front(self.body.place);
-        let leads_away = self.leads_away(front, now);
-        let view = |own: &Own, right, leads_away| View {
+        let view = |own: &Own, right| View {
             now,
             rests: own.rests,
             side: Side::of(own),
             speed: x.hypot(y).hypot(rise),
-            leads_away,
             body: &self.body,
             right,
             radius: self.walker.radius,
             near: &self.near,
         };
         let [at_sides, at_ends] = &mut self.rules;
-        let seen = view(&self.sides, front[1], leads_away);
+        let seen = view(&self.sides, front[1]);
         obey(&mut self.sides, at_sides, &seen, &mut self.dice);
         if self.ahead.swing.is_some() {
-            let seen = view(&self.ahead, front[0].map(|part| -part), None);
+            let seen = view(&self.ahead, front[0].map(|part| -part));
             obey(&mut self.ahead, at_ends, &seen, &mut self.dice);
         }
     }
 
-    /// Returns how much its keys lead it away from the wall that it touches, if it does. Those for ahead
+    /// Returns how much its last keys lead it away from the wall that it touches, if it does. Those for ahead
     /// and back only count if it moves there by itself.
     fn leads_away(&self, front: [[f64; 2]; 2], now: f64) -> Option<f64> {
-        leads_away(&self.body, [&self.sides, &self.ahead], front, now)
+        let before = now - PHYSICS.clock.frame;
+        leads_away(&self.body, [&self.sides, &self.ahead], front, before)
     }
 
     /// Moves it for a frame.

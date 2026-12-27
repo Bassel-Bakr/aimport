@@ -26,7 +26,8 @@ use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
 use physics::obstacles::Line;
 use physics::walking::{Own, Walls, directions, moved, time_of};
-use physics::walls::{Rule, Side, View, end_time, leads_away, obey};
+use physics::walls::{Rule, Side, Timers, View, end_time, leads_away, obey};
+use std::mem;
 use std::ptr;
 
 /// What a game does with a bot in its own way.
@@ -168,6 +169,8 @@ pub struct Past {
     is_back: [bool; 2],
     /// When it turns around between ahead and back.
     turns: f64,
+    /// What its rule for walls is about to do.
+    timers: Option<Timers>,
 }
 
 /// Gives a bot the manner of its game for one of its patterns.
@@ -423,6 +426,9 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Takes its first times, and its first directions if this is its first life or they come back in each.
     fn enter(&mut self, renewal: Renewal, now: f64) {
         let past = self.past.take();
+        if let Some(timers) = past.and_then(|past| past.timers) {
+            self.manner.turns[0].recall(timers);
+        }
         let Self { run, chances, .. } = self;
         let mut patterns = self.role.traveler.patterns.iter();
         let is_now = |it: &Sourced<Pattern>| run.pattern.is_some_and(|now| ptr::eq(now, &it.value));
@@ -470,7 +476,13 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.choose(now);
         self.finish(now);
         let renewal = self.run.pattern?.renewal?;
-        let Self { run, chances, .. } = self;
+        let Self {
+            run,
+            chances,
+            manner,
+            ..
+        } = self;
+        let mut last = 0.0;
         let mut past = Past {
             turn: self.turn,
             came: run.came,
@@ -480,6 +492,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 run.ahead.is_back,
             ],
             turns: run.ahead.until - now,
+            timers: manner.turns[0].timers().map(|it| it.since(now)),
         };
         if renewal.at_spawn {
             past.until = f64::INFINITY;
@@ -495,9 +508,14 @@ impl<'a, R: Rule> Actor<'a, R> {
                 past.turns += time.max(PHYSICS.clock.frame);
                 continue;
             }
+            if let Some(timers) = &mut past.timers {
+                manner.turns[0].idle(timers, [last, past.until], &mut chances.sides);
+            }
+            last = past.until;
             let dice = &mut chances.patterns;
             past.turn = self.role.next(past.turn, &mut past.came, dice);
             pattern = &traveler.patterns[past.turn].value;
+            *manner = (self.manners)(self.role.bot, Some(pattern));
             let renewal = pattern.renewal?;
             let [mut sides, mut ahead] = past.is_back.map(Own::still);
             (sides.swing, ahead.swing) = (pattern.sideways, pattern.forward);
@@ -527,13 +545,21 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         past.until -= time;
         past.turns -= time;
+        if let Some(timers) = &mut past.timers {
+            manner.turns[0].idle(timers, [last, time], &mut chances.sides);
+            *timers = timers.since(time);
+        }
         Some(past)
     }
 
     /// Moves like its pattern wants.
     fn adapt(&mut self, now: f64) {
         self.run.rewind(now);
-        self.manner = (self.manners)(self.role.bot, self.run.pattern);
+        let manner = (self.manners)(self.role.bot, self.run.pattern);
+        let last = mem::replace(&mut self.manner, manner);
+        for (own, last) in self.manner.turns.iter_mut().zip(last.turns) {
+            own.resume(last);
+        }
         let reach = self.manner.turns.iter().map(Rule::reach);
         self.run.reach = reach.fold(0.0, f64::max);
         self.run.center = None;
@@ -625,6 +651,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.look();
         let is_mortal = self.role.bot.character.health > 0.0;
         let is_dead = self.run.suffer(now, &mut self.fate) && is_mortal;
+        self.feel(now);
         self.choose(now);
         self.replay(now);
         self.stoop(now);
@@ -762,6 +789,26 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.view.unwrap_or_else(|| directions(player, place))
     }
 
+    /// Lets its rule hear about the wall that it touches, or the floor or ceiling that stops a bot on a slope.
+    fn feel(&mut self, now: f64) {
+        let front = self.front();
+        let Run {
+            sides,
+            ahead,
+            body,
+            climb,
+            pattern,
+            heights,
+            ..
+        } = &self.run;
+        let is_stopped =
+            pattern.is_some_and(|it| it.slope.is_some()) && climb.is_stopped(*heights, now);
+        let before = now - PHYSICS.clock.frame;
+        let away = leads_away(body, [sides, ahead], front, before);
+        let away = if is_stopped { Some(-1.0) } else { away };
+        self.manner.turns[0].feel(away, now - body.ago, &mut self.chances.sides);
+    }
+
     /// Turns around by its own times and at walls.
     fn turn(&mut self, now: f64) {
         let front = self.front();
@@ -772,45 +819,35 @@ impl<'a, R: Rule> Actor<'a, R> {
             climb,
             near,
             pattern,
-            heights,
             ..
         } = &mut self.run;
         let chances = &mut self.chances;
         let [at_sides, at_ends] = &mut self.manner.turns;
         let slope = pattern.and_then(|it| it.slope);
-        let is_stopped = slope.is_some() && climb.is_stopped(*heights, now);
         let is_upright = slope.is_some() && sides.swing.is_none() && ahead.swing.is_none();
         end_time(sides, at_sides, now, &mut chances.sides);
         end_time(ahead, at_ends, now, &mut chances.ahead);
-        let away = leads_away(body, [sides, ahead], front, now);
-        let away = if is_stopped { Some(-1.0) } else { away };
         let speed = body.speed[0].hypot(body.speed[1]).hypot(climb.speed);
-        let view = |own: &Own, right, leads_away| View {
+        let view = |own: &Own, right| View {
             now,
             rests: own.rests,
             side: Side::of(own),
             speed,
-            leads_away,
             body,
             right,
             radius: self.role.bot.character.hitbox.radius,
             near: near.all(),
         };
         if sides.swing.is_some() {
-            obey(
-                sides,
-                at_sides,
-                &view(sides, front[1], away),
-                &mut chances.sides,
-            );
+            obey(sides, at_sides, &view(sides, front[1]), &mut chances.sides);
         }
         if ahead.swing.is_some() {
             let back = front[0].map(|part| -part);
-            obey(ahead, at_ends, &view(ahead, back, None), &mut chances.ahead);
+            obey(ahead, at_ends, &view(ahead, back), &mut chances.ahead);
         }
         if is_upright {
             end_time(&mut climb.upward, at_sides, now, &mut chances.sides);
-            let seen = view(&climb.upward, front[1], away);
+            let seen = view(&climb.upward, front[1]);
             obey(&mut climb.upward, at_sides, &seen, &mut chances.sides);
         } else if let Some(half) = slope {
             let level = if sides.swing.is_some() { sides } else { ahead };

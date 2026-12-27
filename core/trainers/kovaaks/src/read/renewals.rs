@@ -30,7 +30,7 @@ fn scenario(row: &Row) -> Scenario {
     let dodges = names.iter().zip(&profiles);
     let dodges = dodges.map(|(name, settings)| {
         let settings = settings.replace(';', "\n");
-        format!("[Dodge Profile]\nName={name}\n{settings}\n")
+        format!("[Dodge Profile]\nName={name}\nBlockedMovementPercent=0\n{settings}\n")
     });
     let point = |x: f64, team: u8| {
         format!(
