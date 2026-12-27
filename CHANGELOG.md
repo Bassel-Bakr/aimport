@@ -2,6 +2,54 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.1.0-beta.10 – 2026-12-27
+
+### How close
+
+- KovaaKs to Aimbeast: 94%, tested with 1,786 scenarios. Beta 9 gets 92% in the same test. 82% of the scenarios are at least 90% like the original,
+  instead of 72%.
+- Aimbeast to KovaaKs: 91%, tested with 383 scenarios. Beta 9 gets 88% in the same test. 69% of the scenarios are at least 90% like the original,
+  instead of 58%.
+- 328 scenarios got better by more than 5 points. 23 got worse by that much, and they are listed at the end.
+- 100% is out of reach, because bots move at random. The same original played twice gets 98% for KovaaKs and 97% for Aimbeast.
+- Beta 9 has lower numbers here than in its own notes, because the simulation is stricter now. We play parts of the games' own code outside of
+  the games, with the same random numbers as our simulation, and compare where the bots go. That found most of the mistakes below.
+- These numbers still come from a simulation. We did not play the new conversions in the games, so please tell us when one feels wrong.
+- Blinks of Aimbeast bots in the pictures are less exact than the rest. The game only looks every third frame where its bot goes, and we do so in each one.
+
+### Better
+
+- **"Keep distance" in Aimbeast:** a converted bot stops in the distance that it keeps, unless it slides without friction. Until now that was a matter of chance, and many bots walked on,
+  up to the player.
+- **Bots of KovaaKs** pause, turn around, dash, fly, fall and jump by the rules of the game now, and follow waypoints like in the game, at every
+  frame rate from 30 to over 2,000.
+- **Bots of Aimbeast** walk, fly, jump, leap and blink by the rules of the game in the pictures, and all of their events happen there.
+- Bots of Aimbeast that bounce by events do so in KovaaKs too.
+- Flying bots of Aimbeast get the times and the speed in KovaaKs that they really have in their rooms.
+- Bots of Aimbeast rest in the distance that they keep in KovaaKs too, and turn around before walls ahead and behind.
+- KovaaKs bots that crouch have their own acceleration then, and those with a short respawn time come back at the right moment.
+
+### Fixed
+
+- Domes are round in Aimbeast, and no longer stacks of rings that bots got caught at.
+- Flying bots no longer leave the map through round ceilings in the simulation.
+- Converted bots turn away from walls at once, so they get caught there less often.
+- Bots of Aimbeast no longer stand still when a movement profile gives them no direction, or when none of their directions has a weight.
+- KovaaKs bots without a spawn point of their own never appear in the game, so they are left out now. The report says so.
+- In the pictures, a scenario with several places drew its bots from one common list, so sometimes nobody or one bot too many appeared.
+
+### Convert again
+
+- From KovaaKs, nearly everything with moving bots: 1,585 of the 1,786 scenarios that we tried convert differently. The largest gains are in
+  Close Mid Strafes Dodge Mirror (97% like the original instead of 41%), ben Post-Flick Corrections X (100% instead of 52%), Close LS Dodge (95% instead of
+  45%), Hewchy's VAI 90 (100% instead of 57%) and Geometry Dash Lvl 1 (81% instead of 40%).
+- From Aimbeast, nearly everything: 382 of 387. The largest gains are in REVENGE - PASUTRACK (98% instead of 50%), REVENGE - BOUNCETRACK (96%
+  instead of 58%) and RAINBOW TRACK (95% instead of 61%).
+- Keep your old conversion of these, which got worse by 5 to 13 points: VT psalmTS Novice, Intermediate and Advanced, psalmTS Voltaic and its Easy version,
+  Pasu Revosect Entry and Int, Smooth Your Vertical Close, Smooth Your Vertical Altered POV v2 and its Easy version, SYV Altered POV Slow,
+  Vertical Smoothing 120 Altered, Star Clicking Ultra LG56 AIMGOD and MadBadMan's Edition, Hewchy's VAI 30 and 65, Skisphere, MuscleMemoryBuilder 2,
+  tamAngleSmoothness Extra Small & Slow Horizontal, e1se Braking Reflex Flick, REVENGE - DIAGTRACK, VERTICAL RECOIL and VERTICAL SMOOTHNESS TRAINING.
+
 ## 0.1.0-beta.9 – 2026-12-26
 
 ### How close

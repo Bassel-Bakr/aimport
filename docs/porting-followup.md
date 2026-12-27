@@ -4709,6 +4709,17 @@ rose from 88.1% to 89.0% and the turns from 86.0% to 86.6%, and nothing else mov
 AAAA TrackStop from 36% to 79%. The largest loss, 92% to 66% in odb MFSI, is chance: the bot falls off the map in 2 of 60 runs of the
 original, and in 1 of 60 of the conversion.
 
+**The same for beta 10, on 2026-12-27**, after the whole simulation was compared with the code of both games. All numbers are from the corrected
+simulation, so those of beta 9 are lower than the ones above. Each scenario ran 4 times for 40 s.
+
+| | Scenarios | The original with itself | Beta 9 | Beta 10 | At least 90%, beta 9 | Beta 10 | Below 75%, beta 9 | Beta 10 |
+|---|---|---|---|---|---|---|---|---|
+| KovaaKs to Aimbeast | 1,786 | 97.6% | 91.9% | 94.0% | 71.7% | 81.7% | 101 | 37 |
+| Aimbeast to KovaaKs | 383 | 96.6% | 88.3% | 91.2% | 58.2% | 68.7% | 67 | 41 |
+
+328 scenarios are better by more than 5 points and 44 worse. Those 44 ran 40 more times: 23 stayed worse by that much, and the others were mostly chance. Of the
+gains, the 28 largest ran 40 more times as well, and all of them stayed, with 27 to 56 points.
+
 **Limits.** This compares two simulations, not the games themselves. Their rules for the distance are read in the code of both games
 (C-038). The player does nothing, so it says little about scenarios in which the player walks.
 

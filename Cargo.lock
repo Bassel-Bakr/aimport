@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-aimbeast"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
  "aimport-contracts",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-constants"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-contracts"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
  "aimport-geometry",
@@ -50,7 +50,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-convert"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-aimbeast",
  "aimport-constants",
@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-desk"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
  "aimport-contracts",
@@ -77,7 +77,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-desktop"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-aimbeast",
  "aimport-constants",
@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-geometry"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
  "serde",
@@ -104,7 +104,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-kovaaks"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
  "aimport-contracts",
@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-logic"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-physics"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
  "aimport-contracts",
@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-platform"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-contracts",
  "aimport-convert",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-simulation"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
  "aimport-contracts",
@@ -160,7 +160,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-support"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
  "aimport-contracts",
@@ -171,7 +171,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-tests"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-aimbeast",
  "aimport-constants",
@@ -187,7 +187,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-web"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "aimport-contracts",
  "aimport-convert",
@@ -199,7 +199,7 @@ dependencies = [
 
 [[package]]
 name = "aimport-window"
-version = "0.1.0-beta.9"
+version = "0.1.0-beta.10"
 dependencies = [
  "tauri",
  "tauri-build",
