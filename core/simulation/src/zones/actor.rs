@@ -1207,11 +1207,21 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Moves up or down, and notices that it jumps or lands.
+    /// Moves up or down, and notices that it jumps, lands or touches the ceiling.
     fn climb(&mut self, now: f64) {
-        let Climb { jumped, stands, .. } = self.run.climb;
+        let Climb {
+            jumped,
+            stands,
+            height,
+            speed,
+            ..
+        } = self.run.climb;
         self.rise(now);
         let climb = &self.run.climb;
+        let ceiling = self.run.heights[1];
+        if climb.height >= ceiling && (height < ceiling || speed > 0.0) {
+            self.acts.hear(Cue::Touch, now);
+        }
         if climb.jumped > jumped {
             self.acts.hear(Cue::Jump, now);
         }

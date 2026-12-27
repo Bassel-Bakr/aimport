@@ -1046,3 +1046,41 @@ fn bodies_stay_behind_flying_targets() {
     assert!((first - 450.0).abs() < 1.0, "{first}");
     assert!(places.iter().all(|it| it.1 == first));
 }
+
+/// A bot that is pushed up against a ceiling notices that once, and what it does then takes it down again.
+#[test]
+fn bots_notice_a_ceiling() {
+    let speeds = |cue| {
+        let mut bot = strafer();
+        bot.character.movement.gravity = 0.0;
+        let push = |speed| Deed::Push {
+            speed: always(speed),
+            in_air: true,
+        };
+        let act = |cue, speed| Act {
+            cue,
+            chance: 1.0,
+            deed: push(speed),
+        };
+        let acts: Arc<[Act]> = Arc::new([act(Cue::Spawn, 1000.0), act(cue, -200.0)]);
+        let ceiling = Solid {
+            shape: Shape::Box,
+            position: Point::new(0.0, 0.0, 700.0),
+            rotation: Rotation::default(),
+            size: Point::new(9000.0, 9000.0, 200.0),
+            surface: Surface::Wall,
+        };
+        let mut map = map(&[]);
+        map.solids.push(ceiling);
+        let change = |manner: &mut Manner<Turning>| manner.acts = Arc::clone(&acts);
+        let heights = observe(bot, &map, change, 1.5, |actor| actor.middle().z);
+        (
+            heights.iter().copied().fold(0.0, f64::max),
+            heights[heights.len() - 1],
+        )
+    };
+    let (highest, last) = speeds(Cue::Land);
+    assert!(highest < 600.0 && last == highest, "{highest} {last}");
+    let (same, last) = speeds(Cue::Touch);
+    assert!(same == highest && last < highest - 150.0, "{same} {last}");
+}

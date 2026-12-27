@@ -34,7 +34,7 @@ pub enum Cue {
     Land,
     /// One of its dashes ends.
     Dash,
-    /// It touches a wall.
+    /// It touches a wall or a ceiling.
     Touch,
     /// It changes between left, right and neither.
     Aside,

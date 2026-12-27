@@ -285,9 +285,9 @@ In the pictures, each of them comes like in the game **[read in the code]**. A c
 - **When.** A timer ends for the first time after a whole interval, and then after a new interval each time, whether the chance
   let the event happen or not. The new interval begins in the frame that notices the end, so timers run late by half a frame of the game
   on average each time. The pictures count 960 frames in a second for that. In each frame, the
-  body moves first, and an event changes how it moves from the next one on. Other events come when the bot appears, is hit, jumps, lands, has blinked, touches a wall, or changes between
-  left, right and neither, between ahead, back and neither, or between up, down and neither. After an event by a wall, the next one
-  by a wall comes 0.2 s later at the earliest. The event of a change comes before the bot takes its new direction, so a switch
+  body moves first, and an event changes how it moves from the next one on. Other events come when the bot appears, is hit, jumps, lands, has blinked, touches a wall or a ceiling, or changes between
+  left, right and neither, between ahead, back and neither, or between up, down and neither. After an event by such a touch, the next one
+  by a touch comes 0.2 s later at the earliest, whether the chance let the first one happen or not. The event of a change comes before the bot takes its new direction, so a switch
   that answers a change only undoes it, and is no change itself.
 - **`JUMP` and `JUMP (IN AIR)`** give the bot a new speed up or down instead of its own. The first one only works on the ground. Without gravity,
   the bot keeps that speed until a floor, a ceiling or the next event. On a floor, it walks. A speed down on the ground takes the bot off it
