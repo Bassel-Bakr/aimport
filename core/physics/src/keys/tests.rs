@@ -111,3 +111,21 @@ fn dead_bots_go_on() {
         [true, true, false, true]
     );
 }
+
+/// A key that a bot lets go and presses again at the same moment was never up.
+#[test]
+fn keys_stay_down_at_a_new_start() {
+    for (chance, was_up) in [(1.0, false), (0.0, true)] {
+        let (mut key, mut dice) = (Key::default(), Dice(1));
+        key.step(
+            Place::First,
+            (fixed(1.0), Held::ByChance(1.0)),
+            0.0,
+            &mut dice,
+        );
+        key.restart(0.5);
+        let how = (fixed(1.0), Held::ByChance(chance));
+        assert_eq!(key.step(Place::First, how, 0.5, &mut dice), was_up);
+        assert_eq!(key.is_down, !was_up);
+    }
+}

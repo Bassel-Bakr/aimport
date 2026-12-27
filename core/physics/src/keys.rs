@@ -24,6 +24,8 @@ pub enum Place {
 pub struct Key {
     /// Whether the bot holds it.
     pub is_down: bool,
+    /// Whether it was down when the bot began anew with it, until the bot decides again.
+    was_down: bool,
     /// When the bot decides about it again.
     until: f64,
     /// How many intervals and pauses began, if the bot holds two keys in turns.
@@ -39,7 +41,7 @@ impl Key {
         now: f64,
         dice: &mut Dice,
     ) -> bool {
-        let mut was_up = !self.is_down;
+        let mut was_up = !(self.is_down || std::mem::take(&mut self.was_down));
         if now >= self.until {
             self.until = self.until.max(now - PHYSICS.clock.frame);
         }
@@ -68,9 +70,10 @@ impl Key {
         }
     }
 
-    /// Lets it go, and decides anew at once. A bot that holds two keys in turns goes on with the other one.
+    /// Lets it go, and decides anew at once. If the bot then holds it again, it was never up. A bot that holds two keys in
+    /// turns goes on with the other one.
     pub fn restart(&mut self, now: f64) {
-        self.is_down = false;
+        self.was_down = std::mem::take(&mut self.is_down);
         self.until = now;
         self.turns = self.turns.next_multiple_of(2);
     }
