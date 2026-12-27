@@ -268,10 +268,11 @@ impl Climb {
         now: f64,
         dice: &mut Dice,
     ) {
+        let frame = PHYSICS.clock.frame;
         let lift = pushes.unwrap_or_default();
         let mut before = None;
         if movement.flight.is_some() {
-            self.speed += lift * PHYSICS.clock.frame;
+            self.speed += lift * frame;
             self.fly(movement, now, dice);
         } else if movement.gravity != 0.0 || pushes.is_some() {
             let is_pressed = self.press(jumps, now, dice);
@@ -280,7 +281,7 @@ impl Climb {
             self.fall(movement, lift, now);
         }
         let speed = before.map_or(self.speed, |before| before.midpoint(self.speed));
-        let height = self.height + speed * PHYSICS.clock.frame;
+        let height = self.height + speed * frame;
         self.height = height.clamp(low, high);
         if height <= low {
             self.speed = 0.0;
@@ -325,11 +326,12 @@ impl Climb {
             _ if way * self.speed < 0.0 => flight.turning,
             _ => 0.0,
         };
-        self.speed *= 1.0 - (friction * PHYSICS.clock.frame).min(1.0);
+        let frame = PHYSICS.clock.frame;
+        self.speed *= 1.0 - (friction * frame).min(1.0);
         if way == 0.0 && flight.stopping.is_some() {
             return;
         }
-        let step = gain.abs() * PHYSICS.clock.frame;
+        let step = gain.abs() * frame;
         self.speed += (way * most - self.speed).clamp(-step, step);
     }
 
@@ -391,9 +393,10 @@ impl Climb {
         let pull = movement.gravity * SCENARIO.map.gravity;
         self.stands &= up <= pull;
         if !self.stands {
-            let fastest = movement.fall_speed.unwrap_or(PHYSICS.heights.fastest_fall);
+            let most = PHYSICS.heights.fastest_fall;
+            let fastest = movement.fall_speed.unwrap_or(most);
             let speed = self.speed + (up - pull) * PHYSICS.clock.frame;
-            self.speed = speed.max(-fastest.min(PHYSICS.heights.fastest_fall));
+            self.speed = speed.max(-fastest.min(most));
         }
     }
 }
@@ -541,11 +544,12 @@ impl Body {
             self.brake(grip, speed, 0.0);
             return;
         };
+        let frame = PHYSICS.clock.frame;
         if is_too_fast {
             let leads_on = dot(way, self.speed) > 0.0;
             self.brake(grip, speed, if leads_on { grip.most } else { 0.0 });
         } else {
-            let turned = (grip.friction * PHYSICS.clock.frame).min(1.0);
+            let turned = (grip.friction * frame).min(1.0);
             for (own, way) in self.speed.iter_mut().zip(way) {
                 *own += (way * speed - *own) * turned;
             }
@@ -556,7 +560,7 @@ impl Body {
         } else {
             grip.most
         };
-        self.speed = moved(self.speed, way, grip.acceleration * PHYSICS.clock.frame);
+        self.speed = moved(self.speed, way, grip.acceleration * frame);
         let total = self.speed[0].hypot(self.speed[1]);
         if total > most {
             self.speed = self.speed.map(|part| part * most / total);

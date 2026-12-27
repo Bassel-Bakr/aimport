@@ -248,13 +248,14 @@ fn adapt(
 
 /// Plays a long run. Returns how far from the player the bot is at fixed times, unless it dies before the end.
 fn distances<R: Rule>(mut actor: Actor<R>) -> Option<Vec<f32>> {
-    let mut distances = Vec::with_capacity(PHYSICS.clock.frames / PHYSICS.clock.sample);
-    for frame in 0..PHYSICS.clock.frames {
-        if frame.is_multiple_of(PHYSICS.clock.sample) {
-            distances.push(actor.away() as f32);
-        }
-        if actor.step(frame as f64 * PHYSICS.clock.frame) {
-            return None;
+    let clock = &PHYSICS.clock;
+    let mut distances = Vec::with_capacity(clock.frames / clock.sample);
+    for start in (0..clock.frames).step_by(clock.sample) {
+        distances.push(actor.away() as f32);
+        for frame in start..clock.frames.min(start + clock.sample) {
+            if actor.step(frame as f64 * clock.frame) {
+                return None;
+            }
         }
     }
     Some(distances)
@@ -262,16 +263,17 @@ fn distances<R: Rule>(mut actor: Actor<R>) -> Option<Vec<f32>> {
 
 /// Plays a run until the bot dies. Returns the angles in degrees in which the player sees it at each look.
 fn angles<R: Rule>(mut actor: Actor<R>, player: [f64; 2]) -> Vec<f64> {
-    let frames = (SIMULATION.judge.time / PHYSICS.clock.frame) as usize;
-    let mut angles = Vec::with_capacity(frames.div_ceil(SIMULATION.judge.look));
-    for frame in 0..frames {
-        if frame.is_multiple_of(SIMULATION.judge.look) {
-            let place = actor.middle();
-            let angle = (place.y - player[1]).atan2(place.x - player[0]);
-            angles.push(angle.to_degrees());
-        }
-        if actor.step(frame as f64 * PHYSICS.clock.frame) {
-            break;
+    let (time, look) = (PHYSICS.clock.frame, SIMULATION.judge.look);
+    let frames = (SIMULATION.judge.time / time) as usize;
+    let mut angles = Vec::with_capacity(frames.div_ceil(look));
+    for start in (0..frames).step_by(look) {
+        let place = actor.middle();
+        let angle = (place.y - player[1]).atan2(place.x - player[0]);
+        angles.push(angle.to_degrees());
+        for frame in start..frames.min(start + look) {
+            if actor.step(frame as f64 * time) {
+                return angles;
+            }
         }
     }
     angles

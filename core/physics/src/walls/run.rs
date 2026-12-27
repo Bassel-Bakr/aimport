@@ -83,16 +83,17 @@ impl<'a, R: Rule> Run<'a, R> {
 
     /// Plays all of it.
     pub(super) fn play(&mut self, tape: &mut Tape) {
-        for frame in 0..PHYSICS.clock.frames {
-            let now = frame as f64 * PHYSICS.clock.frame;
-            if frame.is_multiple_of(PHYSICS.clock.sample) {
-                let seen = self.seen();
-                for (places, way) in tape.places.iter_mut().zip(self.view) {
-                    places.push(dot(seen, way) as f32);
-                }
+        let clock = &PHYSICS.clock;
+        for start in (0..clock.frames).step_by(clock.sample) {
+            let seen = self.seen();
+            for (places, way) in tape.places.iter_mut().zip(self.view) {
+                places.push(dot(seen, way) as f32);
             }
-            self.advance(frame);
-            tape.pass(&mut self.leg, now, self.sides.way(now));
+            for frame in start..clock.frames.min(start + clock.sample) {
+                let now = frame as f64 * clock.frame;
+                self.advance(frame);
+                tape.pass(&mut self.leg, now, self.sides.way(now));
+            }
         }
     }
 
@@ -111,7 +112,7 @@ impl<'a, R: Rule> Run<'a, R> {
     fn advance(&mut self, frame: usize) {
         let now = frame as f64 * PHYSICS.clock.frame;
         self.collect();
-        if frame.is_multiple_of(PHYSICS.walls.push) && !self.walker.pushers.is_empty() {
+        if !self.walker.pushers.is_empty() && frame.is_multiple_of(PHYSICS.walls.push) {
             self.push = self.pushes();
         }
         self.pass(now);
@@ -137,14 +138,15 @@ impl<'a, R: Rule> Run<'a, R> {
     fn collect(&mut self) {
         let [x, y] = moved(self.body.place, self.center, -1.0);
         let layer = self.walker.layer(self.climb.height);
-        if x.hypot(y) < PHYSICS.walking.stride / 2.0 && layer == self.layer {
+        let stride = PHYSICS.walking.stride;
+        if x.hypot(y) < stride / 2.0 && layer == self.layer {
             return;
         }
         self.center = self.body.place;
         self.layer = layer;
         self.body.free = 0.0;
         self.near.clear();
-        let span = self.walker.radius + self.reach() + PHYSICS.walking.stride;
+        let span = self.walker.radius + self.reach() + stride;
         let room = &self.walker.room;
         let outlines = room.get(layer).into_iter().flat_map(|it| &it.outlines);
         let near = outlines.filter(|outline| distance(outline, self.center).0 < span);

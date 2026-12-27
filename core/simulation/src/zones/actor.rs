@@ -821,7 +821,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Moves up or down.
     fn rise(&mut self, now: f64) {
         self.boost(now);
-        if self.frame.is_multiple_of(SIMULATION.zones_actor.push) && !self.role.pushers.is_empty() {
+        if !self.role.pushers.is_empty() && self.frame.is_multiple_of(SIMULATION.zones_actor.push) {
             let radius = self.role.bot.character.hitbox.radius;
             let place = self.middle();
             self.push = self.role.pushers.push(place, radius, R::IS_PUSHED);
