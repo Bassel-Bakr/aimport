@@ -624,9 +624,9 @@ pub struct Body {
     pub speed: [f64; 2],
     /// What its keys did to its speed in the last frame.
     pub drive: Drive<[f64; 2]>,
-    /// The direction away from the wall that it has just moved against, if any.
-    pub touches: Option<[f64; 2]>,
-    /// How long ago it began to touch that, up to a frame.
+    /// The directions away from the last two walls that it has just moved against, which are two in a corner.
+    pub touches: [Option<[f64; 2]>; 2],
+    /// How long ago it began to touch the last one, up to a frame.
     pub ago: f64,
     /// Which share of its highest speed its last keys allow.
     pub share: f64,
@@ -642,7 +642,7 @@ impl Body {
             place,
             speed: [0.0; 2],
             drive: Drive::default(),
-            touches: None,
+            touches: [None; 2],
             ago: 0.0,
             share: 1.0,
             free: 0.0,
@@ -784,15 +784,13 @@ impl Body {
         let steps = (way / walls.radius.max(PHYSICS.walking.smallest))
             .ceil()
             .max(1.0);
-        let mut touches = None;
+        self.touches = [None; 2];
         for _ in 0..steps as usize {
             self.advance(&walls, mirrored, frame / steps);
-            if self.touches.is_some() {
-                touches = self.touches;
+            if self.touches[0].is_some() {
                 mirrored = mirrored.and(Some(self.speed));
             }
         }
-        self.touches = touches;
     }
 
     /// Moves it for some time. What is solid stops the part of its speed that leads there. If there is a
@@ -813,7 +811,6 @@ impl Body {
         self.place = moved(self.place, self.speed, time);
         self.free -= way;
         self.ago += time;
-        self.touches = None;
         if self.free > reach {
             return;
         }
@@ -835,7 +832,9 @@ impl Body {
                         Some(speed) => moved(speed, normal, -2.0 * dot(speed, normal)),
                         None => moved(self.speed, normal, -into),
                     };
-                    self.touches = Some(normal);
+                    if self.touches[0] != Some(normal) {
+                        self.touches = [Some(normal), self.touches[0]];
+                    }
                     self.ago = ((radius - far) / -into).min(time);
                 }
             }

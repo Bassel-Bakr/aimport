@@ -19,7 +19,7 @@ pub fn brake(movement: &Movement, body: &mut Body, climb: &mut Climb) {
     } else {
         1.0
     };
-    let level = body.touches.map_or(level, |out| {
+    let level = body.touches.iter().flatten().fold(level, |level, &out| {
         moved(level, out, -bounce * dot(level, out).min(0.0))
     });
     let frame = PHYSICS.clock.frame;

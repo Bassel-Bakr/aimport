@@ -115,7 +115,7 @@ pub trait Rule {
     /// Goes on with it at the beginning of the next life.
     fn recall(&mut self, _: Timers) {}
 
-    /// Hears how much the last keys of the bot lead it away from the wall that it touches, if it does, and since when.
+    /// Hears how much the last keys of the bot lead it away from the walls that it touches, if it does, and since when.
     fn feel(&mut self, _leads_away: Option<f64>, _since: f64, _: &mut Dice) {}
 
     /// Hears that the bot turns around by its own time.
@@ -412,14 +412,14 @@ impl Rule for Turning {
 }
 
 /// Returns how much the keys of a body for the sides and for ahead and back lead it away from the wall that
-/// it touches, if it does. In a pause to the side, the way before that one still counts.
+/// it touches, if it does. In a corner, that is the one to which they lead it most. In a pause to the side, the way before
+/// that one still counts.
 pub fn leads_away(
     body: &Body,
     [sides, ends]: [&Own; 2],
     [front, right]: [[f64; 2]; 2],
     now: f64,
 ) -> Option<f64> {
-    let normal = body.touches?;
     let ahead = match ends.is_back {
         _ if ends.swing.is_none() => 0.0,
         false => 1.0,
@@ -429,7 +429,10 @@ pub fn leads_away(
         next if now < sides.rests => next.opposite(),
         side => side,
     };
-    Some(side.sign() * dot(right, normal) + ahead * dot(front, normal))
+    let walls = body.touches.iter().flatten();
+    walls
+        .map(|normal| side.sign() * dot(right, *normal) + ahead * dot(front, *normal))
+        .reduce(f64::min)
 }
 
 /// Lets a bot take its next direction if its own time is over, as far as its rule allows that. The next time begins at

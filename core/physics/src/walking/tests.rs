@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::PHYSICS;
+use crate::walls::leads_away;
 use contracts::scenario::profiles::{Held, Jetpack, JumpKey};
 
 /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
@@ -152,7 +153,34 @@ fn fast_bodies_do_not_pass_thin_walls() {
         body.step(walls, mirrored);
         assert!(body.place[0] <= 80.0, "{:?}", body.place);
         assert_eq!(body.speed[0], expected);
-        assert!(body.touches.is_some());
+        assert!(body.touches[0].is_some());
+    }
+}
+
+/// A body in a corner touches both walls, whatever their order, and knows the one to which its keys lead (docs/porting-followup.md,
+/// C-014).
+#[test]
+fn corners_have_two_walls() {
+    let right: Outline = vec![([-1.0, 0.0], -100.0)];
+    let ahead: Outline = vec![([0.0, -1.0], -100.0)];
+    let front = [[0.0, 1.0], [1.0, 0.0]];
+    let mut dice = Dice(1);
+    let mut own = Own::new(Some(Swing::default()), None, &mut dice);
+    (own.is_back, own.rests) = (true, 0.0);
+    let still = Own::new(None, None, &mut dice);
+    for near in [[right.clone(), ahead.clone()], [ahead, right]] {
+        let mut body = Body::new([70.0, 70.0]);
+        body.speed = [5000.0, 5000.0];
+        let walls = Walls {
+            near: &near,
+            others: &[],
+            radius: 20.0,
+            reach: 0.0,
+        };
+        body.step(walls, None);
+        assert_eq!((body.place, body.speed), ([80.0; 2], [0.0; 2]));
+        assert!(body.touches.iter().all(Option::is_some));
+        assert_eq!(leads_away(&body, [&own, &still], front, 1.0), Some(-1.0));
     }
 }
 

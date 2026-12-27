@@ -103,7 +103,7 @@ fn play(row: &Row) -> Keys {
         body.place[0] += body.speed[0] * PHYSICS.clock.frame;
         let side = body.place[0].signum();
         let hit = wall.filter(|wall| body.place[0] * side >= *wall && body.speed[0] * side > 0.0);
-        body.touches = hit.map(|wall| {
+        body.touches[0] = hit.map(|wall| {
             body.place[0] = side * wall;
             body.speed[0] = 0.0;
             [-side, 0.0]
