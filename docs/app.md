@@ -330,6 +330,19 @@ with 309 leaps, blinks and ends of blinks, and a test compares them. In short:
   from `GameVersion` 1.2 on.
 - **Limits.** A body stops a little too early at the edges of solids, because it meets their sides moved out by its size. The game
   still pulls it back to an older place in some frames, which depends on the frame rate.
+- **How close it is [run in the interpreter, 2026-12-27].** Bots of the pictures and of the game's own code got the same random
+  numbers, and played 8 s with 960 frames each. The table has those that stayed within 20 cm of each other all the time, or within 8 cm for walks.
+  The game only looks every third frame where its bot goes, and the pictures look in each one. "Every frame" is the game's code without that delay,
+  so it compares the rules, and "every third" is the game as it is.
+
+  | Bots with | Every frame | Every third |
+  |---|---|---|
+  | events by hits | 56 of 56 | 28 of 28 |
+  | events by walls and ceilings | 54 of 56 | 18 of 28 |
+  | other events | 56 of 56 | 30 of 30 |
+  | leaps | 38 of 38 | 32 of 38 |
+  | blinks | 80 of 88 | 14 of 24 |
+  | walks and their directions | 39 of 40 | 32 of 40 |
 
 **Jumps of a bot (Aimbeast) [read in the code]** (`AB_M_BOT.txt` 24791–25141, 85732–86070, 96764, 105935). A movement profile with `CanJump?`
 has a timer for its jumps. The pictures play it like the game, and only a conversion needs keys for it (C-011, C-023).
