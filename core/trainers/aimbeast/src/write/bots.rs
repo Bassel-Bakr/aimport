@@ -178,7 +178,7 @@ pub(crate) fn write<'a>(
     let mut reasons = Vec::new();
     if !is_known {
         reasons.push("bots are not converted yet, so Aimbeast needs ones with these names");
-    } else if kinds.len() > 1 && count > 1 && bots.order != Order::Random {
+    } else if kinds.len() > 1 && count > 1 && (bots.order != Order::Random || differ(&kinds)) {
         reasons.push("Aimbeast chooses a bot for every spawn, so the number of each bot varies");
     }
     let delay = if bots.together {
@@ -217,6 +217,16 @@ pub(crate) fn write<'a>(
 fn moves(kind: &BotKind) -> bool {
     let bot = kind.profile.as_ref();
     bot.is_some_and(|bot| bot.value.moves_level())
+}
+
+/// Tells whether some places have other bots than the rest, or have them more often.
+fn differ(kinds: &[&BotKind]) -> bool {
+    let places = kinds.iter().map(|kind| kind.places.len()).max();
+    let weights = |place| kinds.iter().map(move |kind| kind.weight_at(place));
+    let mut used =
+        (0..places.unwrap_or_default()).filter(|place| weights(*place).any(|it| it > 0.0));
+    let first = used.next();
+    first.is_some_and(|first| used.any(|place| !weights(place).eq(weights(first))))
 }
 
 /// Adds up how often some bots appear.

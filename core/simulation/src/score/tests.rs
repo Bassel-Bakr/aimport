@@ -22,6 +22,7 @@ fn scenario(bots: &[Bot]) -> Scenario {
     let kinds = names.map(|(bot, index)| BotKind {
         name: format!("Bot {index}"),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot.clone())),
     });
     let gun = Weapon {

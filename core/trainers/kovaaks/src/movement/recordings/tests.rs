@@ -161,6 +161,7 @@ fn played_patterns_have_their_recordings() {
     scenario.bots.value.kinds = vec![BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     }];
     attach(&mut scenario, &document, "File", &|_| Some(file.clone()));
@@ -218,6 +219,7 @@ fn dashes_follow_recordings() {
         scenario.bots.value.kinds = vec![BotKind {
             name: "Bot".to_owned(),
             weight: 1.0,
+            places: Vec::new(),
             profile: Some(Sourced::unsourced(bot)),
         }];
         attach(&mut scenario, &document, "File", &|_| Some(file.clone()));

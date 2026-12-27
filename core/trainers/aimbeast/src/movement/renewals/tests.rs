@@ -31,6 +31,7 @@ fn scenario(change: impl Fn(&mut Pattern)) -> Scenario {
     scenario.bots.value.kinds = vec![BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     }];
     scenario

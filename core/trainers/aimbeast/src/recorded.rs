@@ -143,6 +143,7 @@ pub(crate) fn scenario(bot: Bot, weapon: Weapon) -> Scenario {
     let kind = BotKind {
         name: NAME.to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     };
     Scenario {

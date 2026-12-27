@@ -29,6 +29,7 @@ fn settled_bot(change: impl Fn(&mut Bot)) -> (Movement, bool) {
     scenario.bots.value.kinds = vec![BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     }];
     let settled = settle(&scenario).expect("something brakes it");

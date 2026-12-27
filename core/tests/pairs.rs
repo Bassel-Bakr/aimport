@@ -22,8 +22,8 @@ mod common;
 /// Builds a scenario that every game can have.
 fn basic() -> Scenario {
     let mut bots = Bots::default();
-    bots.add("Bot", 2.0);
-    bots.add("Other bot", 1.0);
+    bots.add("Bot", 2.0, 0);
+    bots.add("Other bot", 1.0, 0);
     bots.count = 3;
     Scenario {
         name: Sourced::unsourced("Scenario".to_owned()),

@@ -146,6 +146,7 @@ fn helpers_push_the_judged_bot() {
         BotKind {
             name,
             weight: 1.0,
+            places: Vec::new(),
             profile: Some(Sourced::unsourced(helper)),
         }
     });

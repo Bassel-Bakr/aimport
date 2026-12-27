@@ -25,6 +25,7 @@ fn scenario(count: i32, names: &[&str], order: Order) -> Scenario {
     let kinds = names.iter().map(|name| BotKind {
         name: (*name).to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot.clone())),
     });
     Scenario {

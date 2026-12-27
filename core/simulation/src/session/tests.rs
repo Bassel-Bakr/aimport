@@ -38,6 +38,7 @@ fn scenario() -> Scenario {
             kinds: vec![BotKind {
                 name: "Bot".to_owned(),
                 weight: 1.0,
+                places: Vec::new(),
                 profile: Some(Sourced::unsourced(bot)),
             }],
             ..Bots::default()

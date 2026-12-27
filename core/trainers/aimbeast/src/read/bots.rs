@@ -142,6 +142,7 @@ pub(crate) fn read_all(entries: &[Entry], rules: &Rules, files: &mut Files) -> R
         all.kinds.push(BotKind {
             name,
             weight: *weight,
+            places: Vec::new(),
             profile: Some(found.bot.clone()),
         });
     }

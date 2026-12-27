@@ -13,6 +13,7 @@ fn walls_are_there_for_bots_that_bounce() {
         let kind = BotKind {
             name: "Bot".to_owned(),
             weight: 1.0,
+            places: Vec::new(),
             profile: Some(Sourced::unsourced(bot)),
         };
         let scenario = Scenario {

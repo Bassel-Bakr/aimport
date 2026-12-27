@@ -38,6 +38,7 @@ fn bots_turn_around_at_their_range() {
     let kind = BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(runner())),
     };
     let obstacles = Obstacles::of(&room);

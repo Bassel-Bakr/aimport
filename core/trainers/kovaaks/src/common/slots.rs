@@ -31,6 +31,7 @@ pub(crate) fn rotation(profiles: &Profiles, name: &str) -> Option<Sourced<Bots>>
     let kinds = entries.iter().map(|(name, weight)| BotKind {
         name: (*name).to_owned(),
         weight: weight / total,
+        places: Vec::new(),
         profile: None,
     });
     let bots = Bots {

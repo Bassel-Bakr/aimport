@@ -107,6 +107,7 @@ fn divided(is_random: bool, rolls: &[f64]) -> Option<(Vec<BotKind>, Vec<SpawnGro
     let kind = BotKind {
         name: "Bot".to_owned(),
         weight: 4.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot.clone())),
     };
     Slopes::of(&bot, &areas).map(|slopes| slopes.divide(&kind))

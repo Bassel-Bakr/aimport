@@ -14,7 +14,7 @@ fn fill_slots(count: i32, weights: &[f64], order: Order) -> (Slots, Vec<String>)
         ..Bots::default()
     };
     for (name, weight) in names.iter().zip(weights) {
-        bots.add(name, *weight);
+        bots.add(name, *weight, 0);
     }
     let mut sections = Sections::default();
     let slots = fill(&bots, names, &mut sections);

@@ -222,9 +222,15 @@ impl Slopes {
     /// Divides a bot into one kind for each slope, and returns them with their spawn points.
     fn divide(&self, kind: &BotKind) -> (Vec<BotKind>, Vec<SpawnGroup>) {
         let places: usize = self.all.iter().map(|slope| slope.areas.len()).sum();
+        let share = |weight: f64, slope: &Slope| weight * slope.areas.len() as f64 / places as f64;
         let kinds = self.all.iter().map(|slope| BotKind {
             name: self.name(&kind.name, slope.angle),
-            weight: kind.weight * slope.areas.len() as f64 / places as f64,
+            weight: share(kind.weight, slope),
+            places: kind
+                .places
+                .iter()
+                .map(|weight| share(*weight, slope))
+                .collect(),
             profile: kind.profile.as_ref().map(|bot| self.bot(bot, slope.angle)),
         });
         let kinds: Vec<_> = kinds.collect();

@@ -174,7 +174,7 @@ fn assert_room(map: &SaveObject) {
 /// Writes a map with one solid, and returns its blocks.
 fn build(solid: Solid) -> Vec<Block> {
     let mut bots = Bots::default();
-    bots.add("Bot", 1.0);
+    bots.add("Bot", 1.0, 0);
     let far = Point::new(0.0, 0.0, 9000.0);
     let map = Map {
         solids: vec![solid],

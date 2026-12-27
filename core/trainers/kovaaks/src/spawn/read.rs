@@ -10,17 +10,14 @@ use support::settings::{MissingKey, Settings};
 const ONE_ORDER: &str =
     "the bots of all slots follow each other in one order, which differs if some live longer";
 
-/// Reason for slots with different bots of which some come from a rotation.
-const MIXED: &str = "every slot can have any of the bots, so the number of each bot varies";
-
 /// Reads the bots of all slots, without their profiles. The weight of a bot is its number of slots,
-/// and the bots of a rotation share theirs.
+/// and the bots of a rotation share theirs. Each slot only has its own bots.
 pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>, MissingKey> {
     let key = "AddedBots";
     let slots = split_names(top.text(key));
     let mut bots = top.sourced(Bots::default(), &[key]);
     let are_ordered = one_order(profiles, &slots).is_some();
-    for slot in &slots {
+    for (place, slot) in slots.iter().enumerate() {
         let (name, extension) = split_extension(slot, &["bot", "rot"]);
         let is_rotation = extension.eq_ignore_ascii_case("rot");
         let rotation = is_rotation.then(|| rotation(profiles, name)).flatten();
@@ -31,7 +28,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
             }
             Some(rotation) => {
                 for kind in &rotation.value.kinds {
-                    bots.value.add(&kind.name, kind.weight);
+                    bots.value.add(&kind.name, kind.weight, place);
                 }
                 bots = bots.with(&rotation);
                 bots.value.order = Order::Random;
@@ -39,18 +36,12 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
                     bots = bots.caveat("bots of a rotation appear at random, not in turn");
                 }
             }
-            None => bots.value.add(name, 1.0),
+            None => bots.value.add(name, 1.0, place),
         }
         bots.value.count += 1;
     }
     if bots.value.kinds.is_empty() {
         return Err(MissingKey(key));
-    }
-    let is_mixed = slots
-        .iter()
-        .any(|slot| !slot.eq_ignore_ascii_case(slots[0]));
-    if is_mixed && !are_ordered && bots.value.order == Order::Random {
-        bots = bots.caveat(MIXED);
     }
     if let Some(kinds) = one_order(profiles, &slots) {
         bots.value.kinds = kinds;

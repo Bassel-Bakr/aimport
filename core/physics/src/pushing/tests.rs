@@ -44,6 +44,7 @@ fn push(surface: Surface, [speed, count]: [f64; 2], places: &[f64], target: [f64
     let kinds = [BotKind {
         name: "Pusher".to_owned(),
         weight: count,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     }];
     let pushers = Pushers::of("Target", &kinds, &map, &Obstacles::of(&map));

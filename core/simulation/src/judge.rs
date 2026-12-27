@@ -134,6 +134,7 @@ impl Judge {
             kind: BotKind {
                 name: name.to_owned(),
                 weight: 1.0,
+                places: Vec::new(),
                 profile: Some(Sourced::unsourced(Bot {
                     patterns: vec![Sourced::unsourced((*pattern).clone())],
                     ..bot.clone()

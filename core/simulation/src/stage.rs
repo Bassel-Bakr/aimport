@@ -1,6 +1,8 @@
 //! The bots that are there at the same time, which appear, live and die (docs/app.md).
 
 mod play;
+#[cfg(test)]
+mod tests;
 
 use crate::zones::actor::{Actor, Manners, Past};
 use crate::zones::crowd::Blocker;
@@ -54,10 +56,10 @@ impl<'a> Choice<'a> {
             }
             Order::Random => {
                 let kinds = &self.bots.kinds;
-                let total: f64 = kinds.iter().map(|kind| kind.weight).sum();
+                let total: f64 = kinds.iter().map(|kind| kind.weight_at(slot)).sum();
                 let mut left = dice.roll() * total;
                 let chosen = kinds.iter().position(|kind| {
-                    left -= kind.weight;
+                    left -= kind.weight_at(slot);
                     left < 0.0
                 });
                 chosen.unwrap_or_default()

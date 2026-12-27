@@ -255,18 +255,26 @@ pub enum Order {
 }
 
 impl Bots {
-    /// Adds a bot, or raises its weight if it is there already. Names that only
-    /// differ in case are the same bot.
-    pub fn add(&mut self, name: &str, weight: f64) {
-        let mut kinds = self.kinds.iter_mut();
-        match kinds.find(|kind| kind.name.eq_ignore_ascii_case(name)) {
-            Some(kind) => kind.weight += weight,
-            None => self.kinds.push(BotKind {
+    /// Adds a bot that can be at one of the places, or raises its weight there if it is in the list already.
+    /// Names that only differ in case are the same bot.
+    pub fn add(&mut self, name: &str, weight: f64, place: usize) {
+        let is_same = |kind: &BotKind| kind.name.eq_ignore_ascii_case(name);
+        let index = self.kinds.iter().position(is_same);
+        let index = index.unwrap_or_else(|| {
+            self.kinds.push(BotKind {
                 name: name.to_owned(),
-                weight,
+                weight: 0.0,
+                places: Vec::new(),
                 profile: None,
-            }),
+            });
+            self.kinds.len() - 1
+        });
+        let kind = &mut self.kinds[index];
+        kind.weight += weight;
+        if kind.places.len() <= place {
+            kind.places.resize(place + 1, 0.0);
         }
+        kind.places[place] += weight;
     }
 }
 
@@ -277,6 +285,20 @@ pub struct BotKind {
     pub name: String,
     /// How often it appears compared to the others, more than 0.
     pub weight: f64,
+    /// How often it appears at each of the places compared to the others there. It never does at those that are
+    /// missing. This is empty if all places are alike.
+    pub places: Vec<f64>,
     /// The bot itself, if the reader knows more than the name.
     pub profile: Option<Sourced<Bot>>,
+}
+
+impl BotKind {
+    /// Returns how often it appears at one of the places compared to the others there.
+    pub fn weight_at(&self, place: usize) -> f64 {
+        if self.places.is_empty() {
+            self.weight
+        } else {
+            self.places.get(place).copied().unwrap_or_default()
+        }
+    }
 }

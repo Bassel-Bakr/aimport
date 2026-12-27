@@ -51,6 +51,7 @@ fn observe<T>(
     let kind = BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     };
     let obstacles = Obstacles::of(map);
@@ -167,6 +168,7 @@ fn turns_come_before_a_death() {
     let kind = BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     };
     let map = map(&[]);
@@ -735,6 +737,7 @@ fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
     let kind = BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     };
     let map = map(&[]);
@@ -803,6 +806,7 @@ fn sweeping(chance: f64) -> Vec<f64> {
     let kind = BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
+        places: Vec::new(),
         profile: Some(Sourced::unsourced(bot)),
     };
     let map = map(&[]);
