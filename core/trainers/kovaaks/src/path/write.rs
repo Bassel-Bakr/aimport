@@ -21,9 +21,9 @@ const TOLERANCE: f64 = 2.0;
 /// Acceleration of a bot that follows a path, in cm/s², so high that it reaches its speed at once.
 pub(crate) const PATH_ACCELERATION: f64 = 1_000_000.0;
 
-/// Caveat for a bot that is too high to fly along a path that goes up or down.
-const STAYS_LEVEL: &str =
-    "the bot is too high to reach a waypoint in flight, so it stays at the height of the first one";
+/// Caveat for a bot that follows waypoints.
+const ROUGH: &str = "KovaaKs looks ten times a second whether the bot has reached a waypoint, so it turns up to a twentieth \
+                     of a second too early or too late";
 
 /// Team of the bots in a new map.
 const BOTS: u32 = 2;
@@ -31,18 +31,22 @@ const BOTS: u32 = 2;
 /// Returns the waypoints of a path and the spawn point of its bots, which starts at its first point. If the body of the
 /// bots is known, they turn at the points of the path, although they arrive at a waypoint before they are there.
 pub(crate) fn objects(path: &Path, aim: Option<Aim>, group: usize, characters: &str) -> Vec<Value> {
-    let points = waypoints(&path.points);
-    let mut goals = aim.map_or_else(|| points.clone(), |aim| aim.waypoints(&points));
+    let mut goals = goals(path, aim);
     goals.rotate_left(1);
-    course(&goals, points[0], group, characters, BOTS)
+    course(&goals, path.points[0], group, characters, BOTS)
 }
 
-/// Returns what a path loses with bots of this body.
-pub(crate) fn loss(path: &Path, aim: Option<Aim>) -> Option<&'static str> {
-    let heights = || path.points.iter().map(|point| point.z);
-    let rise = heights().fold(f64::MIN, f64::max) - heights().fold(f64::MAX, f64::min);
-    let walks = aim.is_some_and(|aim| !aim.can_fly());
-    (walks && rise > TOLERANCE).then_some(STAYS_LEVEL)
+/// Returns the waypoints of a path, from that of its first point on.
+fn goals(path: &Path, aim: Option<Aim>) -> Vec<Point> {
+    let points = waypoints(&path.points);
+    aim.map_or_else(|| points.clone(), |aim| aim.waypoints(&points, path.speed))
+}
+
+/// Returns what becomes of a path, and what it loses.
+pub(crate) fn summary(path: &Path, aim: Option<Aim>) -> (String, &'static str) {
+    let count = goals(path, aim).len();
+    let text = format!("[Map Data] {count} waypoints of a looping path");
+    (text, ROUGH)
 }
 
 /// Returns waypoints, and the spawn point of characters of some teams that follow them from a start on again and again.
@@ -96,23 +100,21 @@ pub(crate) fn of_bot<'a>(scenario: &'a Scenario, name: &str) -> Option<&'a Path>
 }
 
 /// Lets a bot with this name follow a path with its speed instead of its own movement. Its
-/// acceleration is so high that its speed stays the same. It flies if it can reach a waypoint in flight.
+/// acceleration is so high that its speed stays the same. It flies, so that it also goes up and down.
 pub(crate) fn follow(bot: &mut Bot, path: &Path, name: &str) {
     let movement = &mut bot.character.movement;
     movement.speed = path.speed;
     movement.acceleration = PATH_ACCELERATION;
-    if Aim::of(&bot.character.hitbox).can_fly() {
-        movement.gravity = 0.0;
-        movement.friction = 0.0;
-        movement.braking_friction = 0.0;
-        movement.flight = Some(Flight {
-            up_speed: path.speed,
-            down_speed: path.speed,
-            up_acceleration: PATH_ACCELERATION,
-            down_acceleration: PATH_ACCELERATION,
-            ..Flight::default()
-        });
-    }
+    movement.gravity = 0.0;
+    movement.friction = 0.0;
+    movement.braking_friction = 0.0;
+    movement.flight = Some(Flight {
+        up_speed: path.speed,
+        down_speed: path.speed,
+        up_acceleration: PATH_ACCELERATION,
+        down_acceleration: PATH_ACCELERATION,
+        ..Flight::default()
+    });
     let pattern = Pattern {
         name: format!("{name} Path"),
         weight: 1.0,

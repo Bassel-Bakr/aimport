@@ -27,7 +27,6 @@ function sheet(values: string[]): Sheet {
     light: null,
     has_paths: false,
     is_old: false,
-    walkers: [],
     dials,
     about,
   };

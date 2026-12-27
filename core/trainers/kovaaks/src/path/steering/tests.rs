@@ -12,6 +12,7 @@ fn ball(radius: f64, speed: f64, acceleration: f64) -> Steering {
         below: radius,
         reach: 2.0 * radius,
         flies: true,
+        climbs: false,
         faces: Facing::Waypoint(100_000.0),
     }
 }
@@ -48,14 +49,19 @@ fn play(steering: Steering, waypoints: &[Point]) -> Round {
     steering.play(waypoints, waypoints[0], None).unwrap()
 }
 
-/// A bot that flies heads the middle of its body for each waypoint, so that the middle stays on a
-/// level way.
+/// A bot that flies heads for each waypoint with the point below its middle, so that the middle stays above a level
+/// way.
 #[test]
-fn flyers_keep_their_middle_on_the_way() {
+fn flyers_keep_their_middle_above_the_way() {
     let waypoints = along(&square(1000.0), 50.0);
     let round = play(ball(30.0, 500.0, 1e6), &waypoints);
-    assert!(nearest(&round, Point::new(500.0, 0.0, 0.0)) < 5.0);
-    assert!(round.points.iter().all(|point| point.z.abs() < 1.0));
+    assert!(nearest(&round, Point::new(500.0, 0.0, 30.0)) < 5.0);
+    assert!(
+        round
+            .points
+            .iter()
+            .all(|point| (point.z - 30.0).abs() < 1.0)
+    );
 }
 
 /// A bot heads for the first waypoint beyond its reach, so that a larger one cuts corners more.
@@ -68,19 +74,24 @@ fn bigger_bots_cut_corners_more() {
     assert!(cut(50.0) > 20.0, "{}", cut(50.0));
 }
 
-/// A bot that flies up steeply reaches three times as far, so that it cuts the corner at the top
+/// A bot that climbs with its jump key reaches three times as far, so that it cuts the corner at the top
 /// of a climb more than one after a descent.
 #[test]
 fn climbs_cut_corners_more() {
     let corners = [
         Point::new(0.0, 0.0, 0.0),
-        Point::new(1000.0, 0.0, 0.0),
         Point::new(1000.0, 0.0, 1000.0),
-        Point::new(0.0, 0.0, 1000.0),
+        Point::new(2000.0, 0.0, 0.0),
+        Point::new(1000.0, 0.0, -1000.0),
     ];
-    let round = play(ball(20.0, 500.0, 1e6), &along(&corners, 20.0));
-    let (top, bottom) = (nearest(&round, corners[2]), nearest(&round, corners[0]));
-    assert!(top > 1.5 * bottom, "{top} {bottom}");
+    let climber = Steering {
+        climbs: true,
+        ..ball(20.0, 200.0, 1e6)
+    };
+    let round = play(climber, &corners);
+    let middle = |corner: Point| corner + Point::new(0.0, 0.0, 20.0);
+    let [top, side] = [1, 2].map(|index| nearest(&round, middle(corners[index])));
+    assert!(top > 1.5 * side, "{top} {side}");
 }
 
 /// A bot that walks stays at its height, and reaches a waypoint far below once it is within half
@@ -99,16 +110,16 @@ fn walkers_reach_waypoints_on_the_level() {
     assert!(nearest(&round, Point::new(500.0, 0.0, 0.0)) < 5.0);
 }
 
-/// A bot that flies and whose point below lies as far below its middle as its reach never reaches
-/// a waypoint at its own height.
+/// Half of its reach on the level is enough for a bot that flies, so a high one also comes round.
 #[test]
-fn high_flyers_never_come_round() {
+fn high_flyers_come_round() {
     let waypoints = along(&square(1000.0), 50.0);
     let high = Steering {
         below: 100.0,
         ..ball(30.0, 500.0, 1e6)
     };
-    assert!(high.play(&waypoints, waypoints[0], None).is_none());
+    let round = high.play(&waypoints, waypoints[0], None).unwrap();
+    assert!(nearest(&round, Point::new(500.0, 0.0, 100.0)) < 5.0);
 }
 
 /// A bot keeps its speed through gentle turns, and loses it in a turn back.

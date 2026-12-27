@@ -68,12 +68,12 @@ impl Course<'_> {
         let profile = Profiles::new(sections).character(old);
         let aim = Aim::of(&hitbox(&profile));
         let points: Vec<_> = self.points.iter().copied().map(Point::from).collect();
-        let mut waypoints = aim.waypoints(&points);
+        let mut waypoints = aim.waypoints(&points, self.speed);
         if waypoints.len() < FEWEST || self.speed <= 0.0 {
             return Err(SHORT.to_owned());
         }
         waypoints.rotate_left(1);
-        let settings = self.settings(&profile, aim.can_fly());
+        let settings = self.settings(&profile);
         let all = names(sections);
         let [character, movement] =
             [CHARACTER, DODGE].map(|kind| free_name(sections, trails, kind, own));
@@ -101,35 +101,28 @@ impl Course<'_> {
         Ok(trail)
     }
 
-    /// Returns the settings of a character with a profile that follows the path with its speed, and flies if it can. It
-    /// appears with the middle of its body at the spawn point. If it flew before, it does not fall.
-    fn settings(self, old: &Settings, flies: bool) -> Vec<(&'static str, String)> {
+    /// Returns the settings of a character with a profile that flies along the path with its speed. It appears with the
+    /// middle of its body at the spawn point.
+    fn settings(self, old: &Settings) -> Vec<(&'static str, String)> {
         let speed = format_number(self.speed);
         let acceleration = format_number(PATH_ACCELERATION);
         let offset = format_vector([0.0, 0.0, -Rise::read(old).body()]);
-        let mut settings = vec![
+        vec![
             ("SpawnOffsetMin", offset.clone()),
             ("SpawnOffsetMax", offset),
             ("MaxSpeed", speed.clone()),
             ("Acceleration", acceleration.clone()),
             ("ForwardSpeedBias", format_number(1.0)),
-            ("IsFlyer", flies.to_string()),
-        ];
-        if flies || old.flag("IsFlyer") {
-            settings.push(("Gravity", format_number(0.0)));
-        }
-        if flies {
-            let none = ["Friction", "BrakingFrictionFactor"];
-            settings.extend(none.map(|key| (key, format_number(0.0))));
-            settings.extend([
-                ("FlightObeysPitch", true.to_string()),
-                ("FlightVelocityUp", speed.clone()),
-                ("FlightVelocityDown", speed),
-                ("FlightAccelUp", acceleration.clone()),
-                ("FlightAccelDown", acceleration),
-            ]);
-        }
-        settings
+            ("IsFlyer", true.to_string()),
+            ("Gravity", format_number(0.0)),
+            ("Friction", format_number(0.0)),
+            ("BrakingFrictionFactor", format_number(0.0)),
+            ("FlightObeysPitch", true.to_string()),
+            ("FlightVelocityUp", speed.clone()),
+            ("FlightVelocityDown", speed),
+            ("FlightAccelUp", acceleration.clone()),
+            ("FlightAccelDown", acceleration),
+        ]
     }
 }
 
@@ -148,18 +141,6 @@ pub(super) fn first_rise(top: &[Line], sections: &[Section]) -> f64 {
     let ends = ["SpawnOffsetMin", "SpawnOffsetMax"].map(|key| profile.get(key).map(parse_vector));
     let ends = ends.map(|end| end.map_or(0.0, |end| end.z));
     Rise::read(&profile).body() + f64::midpoint(ends[0], ends[1])
-}
-
-/// Returns the names of all bots that are too high to fly along a path.
-pub(super) fn walkers(sections: &[Section]) -> Vec<String> {
-    let profiles = Profiles::new(sections);
-    let bots = sections.iter().filter(|section| section.name == BOT);
-    let bots = bots.filter(|bot| {
-        let character = text(&bot.lines, "CharacterProfile").unwrap_or_default();
-        !Aim::of(&hitbox(&profiles.character(character))).can_fly()
-    });
-    let names = bots.filter_map(|bot| text(&bot.lines, NAME));
-    names.map(ToOwned::to_owned).collect()
 }
 
 /// Returns the waypoints of a map and the spawn point of a character of some teams that follows them from a start on.

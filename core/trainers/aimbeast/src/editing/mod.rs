@@ -376,7 +376,6 @@ pub(crate) fn edit(
         items: items.unwrap_or_default(),
         colours: None,
         light: None,
-        walkers: Vec::new(),
         dials: DIALS,
         about: ABOUT,
     };

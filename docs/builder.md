@@ -161,16 +161,16 @@ again, so undo only means a shorter list. An item is named by its position in th
 A path in KovaaKs gives the bot a character and a movement of its own, so nothing else that used the old ones changes:
 
 - The character is a copy with the speed of the path and an acceleration that gives it that speed at once. It flies, so that it follows the path up and
-  down too. A body that is too high for its radius would circle its waypoints if it flew (C-051), so it walks instead, and stays at one height.
-  The dialog says so, and chooses a bot that can fly if there is one.
+  down too.
 - The movement only follows the waypoints and faces them. `NoDodging` is switched off, because a bot with it never uses its movement. A bot that
   waits for the first hit still does.
 - The waypoints and one spawn point for the bot are new objects at the end of the map. A bot heads for the next waypoint before it is there, so each waypoint
   lies as much farther along the way (C-051), and the bot turns where the path does.
 - Spawn points that were for everybody of the team name all old characters now, so that the bot only appears at its path.
+- KovaaKs looks ten times a second whether a bot is at its waypoint, so a bot turns up to a twentieth of a second too early or too late: 25 cm beside
+  the path at 500 cm/s, and 50 cm at 1,000 cm/s.
 - The copy is played once for a round of the path. If its bot gets more than 25 cm away from the stretch, the dialog says how
-  far. In a test with 652 stretches of 368 scenarios, half of the bots stayed within 5 cm, three quarters within 8 cm, and 69 got
-  more than 25 cm away, most of them because they have to walk.
+  far.
 
 Aimbeast has no paths, so a path in one of its scenarios becomes what the conversion makes of one:
 

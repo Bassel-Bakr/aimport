@@ -1,10 +1,10 @@
 //! Plays how a bot steers along the waypoints of its path, frame by frame (docs/porting-followup.md,
 //! C-051).
 //!
-//! A bot heads for its waypoint from the middle of its body and reaches it with a point below that,
-//! within twice its radius, or three times that while it climbs. Each frame it presses one key, ahead,
-//! right, left or back, by the angle of its waypoint from where it faces, and the key adds its
-//! acceleration to its speed.
+//! A bot faces its waypoint from a point below the middle of its body and reaches it with that point,
+//! within twice its radius, or three times that while it climbs. It only looks ten times a second whether
+//! it has reached it. Each frame it presses one key, ahead, right, left or back, by the angle of its
+//! waypoint from where it faces, and the key adds its acceleration to its speed.
 
 #[cfg(test)]
 mod tests;
@@ -18,6 +18,18 @@ const FRAME: f64 = 1.0 / 240.0;
 
 /// Frames from one kept point to the next, so that a point is kept each 1/60 s.
 const KEPT: usize = 4;
+
+/// Seconds from one look whether a bot has reached its waypoint to the next.
+pub(crate) const CHECK: f64 = 0.1;
+
+/// Frames from one of these looks to the next.
+const CHECKED: usize = 24;
+
+/// Rounds after which a bot goes the same one again and again.
+const SETTLED: usize = 10;
+
+/// Share of its speed that a bot which flies loses in a second, and that turns toward its key in a second.
+const DRAG: f64 = 0.15;
 
 /// Angle in degrees above the level from which a bot that flies climbs.
 pub(crate) const CLIMB: f64 = 30.0;
@@ -52,6 +64,9 @@ pub(crate) struct Steering {
     pub(crate) reach: f64,
     /// Whether the bot flies, so that it moves up and down along where it faces.
     pub(crate) flies: bool,
+    /// Whether the bot rises with its jump key to a waypoint high above it, because its flight does not obey its
+    /// pitch.
+    pub(crate) climbs: bool,
     /// Where the bot faces.
     pub(crate) faces: Facing,
 }
@@ -87,6 +102,8 @@ struct Mover {
     target: usize,
     /// Whether it climbs.
     climbs: bool,
+    /// Frames since it appeared.
+    frame: usize,
     /// Whether it has had nine tenths of its highest speed.
     sped: bool,
 }
@@ -104,9 +121,9 @@ struct Lap {
 }
 
 impl Steering {
-    /// Lets a bot go from its spawn point along waypoints that it follows in a loop. Returns its round
-    /// after the first one, or the first one if a run ends before that is over, and nothing if it does
-    /// not come round within a few rounds of time.
+    /// Lets a bot go from its spawn point along waypoints that it follows in a loop. Returns the round that it goes
+    /// once it has settled, or the one in which a run ends before that, and nothing if it does not come round
+    /// within a few rounds of time.
     pub(crate) fn play(
         &self,
         waypoints: &[Point],
@@ -120,11 +137,16 @@ impl Steering {
         let moves = self.speed > 0.0 && self.acceleration > 0.0;
         let limit = moves.then_some((time / FRAME).ceil() as usize)?;
         let mut mover = Mover::new(spawn, first);
-        let lap = self.lap(&mut mover, waypoints, limit)?;
-        if run.is_some_and(|run| lap.time >= run) {
-            return Some(lap.round());
+        let mut lap = self.lap(&mut mover, waypoints, limit)?;
+        let mut played = lap.time;
+        for _ in 1..SETTLED {
+            if run.is_some_and(|run| played >= run) {
+                break;
+            }
+            lap = self.lap(&mut mover, waypoints, limit)?;
+            played += lap.time;
         }
-        Some(self.lap(&mut mover, waypoints, limit)?.round())
+        Some(lap.round())
     }
 
     /// Lets a bot go until it heads for the first waypoint again, within a number of frames.
@@ -135,7 +157,12 @@ impl Steering {
                 lap.points.push(mover.position);
             }
             lap.watch(mover, self.speed);
-            if self.step(mover, waypoints) {
+            self.step(mover, waypoints[mover.target]);
+            mover.frame += 1;
+            if mover.frame.is_multiple_of(CHECKED)
+                && self.arrives(mover, waypoints[mover.target])
+                && mover.move_on(waypoints.len())
+            {
                 lap.time = (frame + 1) as f64 * FRAME;
                 return Some(lap);
             }
@@ -143,17 +170,15 @@ impl Steering {
         None
     }
 
-    /// Moves a bot on by a frame, and tells whether it has just come round to the first waypoint.
-    fn step(&self, mover: &mut Mover, waypoints: &[Point]) -> bool {
-        let came_round =
-            self.arrives(mover, waypoints[mover.target]) && mover.move_on(waypoints.len());
-        let way = waypoints[mover.target] - mover.position;
-        mover.climbs = self.flies && pitch(way) > CLIMB;
-        mover.facing = self.turn(mover.facing, way, mover.position);
+    /// Moves a bot on by a frame toward its waypoint. It turns after its key has moved it.
+    fn step(&self, mover: &mut Mover, target: Point) {
+        let way = target - mover.position;
+        mover.climbs = self.climbs && pitch(way) > CLIMB;
         let key = self.key(mover.facing, way);
+        let below = way + Point::new(0.0, 0.0, self.below);
+        mover.facing = self.turn(mover.facing, below, mover.position);
         mover.velocity = self.accelerate(mover.velocity, key);
         mover.position = mover.position + mover.velocity * FRAME;
-        came_round
     }
 
     /// Tells whether a bot reaches its waypoint.
@@ -164,7 +189,7 @@ impl Steering {
         } else {
             self.reach
         };
-        gap.length() < reach || (!self.flies && level(gap).length() < reach / 2.0)
+        gap.length() <= reach || level(gap).length() <= reach / 2.0
     }
 
     /// Returns where a bot faces after a frame, from where it faced, the way to its waypoint and its
@@ -195,13 +220,14 @@ impl Steering {
 
     /// Returns the speed of a bot after a frame in which it presses a key.
     fn accelerate(&self, velocity: Point, key: Point) -> Point {
-        let turned = if self.flies {
-            velocity
+        let (friction, drag) = if self.flies {
+            (DRAG, DRAG)
         } else {
-            let share = (FRAME * self.friction).min(1.0);
-            velocity - (velocity - key * velocity.length()) * share
+            (self.friction, 0.0)
         };
-        let sped = turned + key * (self.acceleration * FRAME);
+        let share = (FRAME * friction).min(1.0);
+        let turned = velocity - (velocity - key * velocity.length()) * share;
+        let sped = turned * (1.0 - drag * FRAME) + key * (self.acceleration * FRAME);
         let sped = if self.flies { sped } else { level(sped) };
         if sped.length() > self.speed {
             sped.unit() * self.speed
@@ -225,6 +251,7 @@ impl Mover {
             },
             target: 0,
             climbs: false,
+            frame: 0,
             sped: false,
         }
     }

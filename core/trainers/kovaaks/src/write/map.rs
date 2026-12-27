@@ -58,10 +58,8 @@ pub(crate) fn write(
             header.report.add_value(geometry, Some(target), &reasons);
             let groups = geometry.value.spawn_groups.iter();
             for (group, path) in groups.filter_map(|group| Some((group, group.path.as_ref()?))) {
-                let count = paths::waypoints(&path.value.points).len();
-                let target = format!("[Map Data] {count} waypoints of a looping path");
-                let loss = paths::loss(&path.value, aim(group, &bots.bodies));
-                header.report.add_value(path, Some(target), loss.as_slice());
+                let (target, loss) = paths::summary(&path.value, aim(group, &bots.bodies));
+                header.report.add_value(path, Some(target), &[loss]);
             }
         }
         None => {

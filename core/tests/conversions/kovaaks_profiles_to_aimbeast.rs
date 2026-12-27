@@ -6912,10 +6912,9 @@ fn convert_path_with(path: &str, looping: bool, waypoints: &[String], player: &s
     convert_text(&place_text(&sections, &objects.join(",")))
 }
 
-/// A bot that goes to and fro between two waypoints moves sideways and up and down at once, each
-/// way for the time from one to the other: the way at its speed, and twice the time to reach its
-/// speed when it turns around. Each part of its speed and acceleration is as big as that part of the
-/// way. It starts at the lower waypoint.
+/// A bot that goes to and fro between two waypoints moves sideways and up and down at once, each way for the time that it
+/// takes in KovaaKs. That is less than the 2 s for the whole way, because its reach of 110 cm lets it turn before it is there.
+/// Each part of its speed and acceleration is as big as that part of the way. It starts at the lower waypoint.
 #[test]
 fn paths_between_two_waypoints_become_swings() {
     let waypoints = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
@@ -6923,20 +6922,20 @@ fn paths_between_two_waypoints_become_swings() {
     let expected = [
         ("MovementSpeed", float(300.0)),
         ("Fly System", text("V2 (LMP)")),
-        ("FlyUpMinTime", float(3.0)),
-        ("FlyUpMaxTime", float(3.0)),
-        ("FlyDownMinTime", float(3.0)),
-        ("FlyDownMaxTime", float(3.0)),
+        ("FlyUpMinTime", float(1.95)),
+        ("FlyUpMaxTime", float(1.95)),
+        ("FlyDownMinTime", float(1.95)),
+        ("FlyDownMaxTime", float(1.95)),
         ("FlyUpSpeed", float(400.0)),
         ("FlyDownSpeed", float(400.0)),
         ("FlyUpAcceleration", float(800.0)),
     ];
     files.assert_records("Box - A.bot", &expected);
     let expected = [
-        ("LeftMinTime", float(3.0)),
-        ("LeftMaxTime", float(3.0)),
-        ("RightMinTime", float(3.0)),
-        ("RightMaxTime", float(3.0)),
+        ("LeftMinTime", float(1.95)),
+        ("LeftMaxTime", float(1.95)),
+        ("RightMinTime", float(1.95)),
+        ("RightMaxTime", float(1.95)),
     ];
     files.assert_records("Box - Dodge.lmp", &expected);
     let report = files.report.to_string();
@@ -6993,8 +6992,7 @@ fn tracks_need_a_way_without_teleporters() {
 /// A bot that goes round along more waypoints follows a track of launch pads if nothing else can get
 /// into it: here a player who cannot move, and a loop of twelve waypoints 250 cm around its middle. It
 /// floats, has no movement of its own, and keeps its health. Its body is 110 cm wide, so the gates are
-/// 140 cm apart. At 500 cm/s, its acceleration of 500 + 500 cm/s² cannot turn it on a circle smaller than
-/// 250 cm, so it goes round wider than its waypoints in KovaaKs, and gets 16 gates.
+/// 140 cm apart, and it gets 15 of them.
 #[test]
 fn paths_round_waypoints_become_tracks() {
     let (names, waypoints) = circle();
@@ -7021,14 +7019,13 @@ fn paths_round_waypoints_become_tracks() {
         panic!("the map has launch pads");
     };
     assert_eq!(pads.elements.len(), count, "{report}");
-    assert_eq!(count, 16, "{report}");
+    assert_eq!(count, 15, "{report}");
 }
 
 /// A bot that goes round along more waypoints hops along spawn points that are as far apart as it
 /// moves in 0.04 s, which are used in their order. It stands still and dies just before every second
 /// check for a spawn, so it appears again at once at the next one. Its waypoints lie on a line, and it
-/// turns back at each end under its acceleration and goes past it, so its round of 2,860 cm gets 143
-/// spawn points, and it slows down there.
+/// turns back within its reach of each end, so its round gets 100 spawn points.
 #[test]
 fn paths_around_waypoints_become_hops() {
     let waypoints = [
@@ -7051,10 +7048,9 @@ fn paths_around_waypoints_become_hops() {
     files.assert_records("Box - A.bot", &expected);
     let report = files.report.to_string();
     assert!(
-        report.contains("143 spawn points used in order"),
+        report.contains("100 spawn points used in order"),
         "{report}"
     );
-    assert!(report.contains("it slows down in sharp turns"), "{report}");
     assert!(report.contains("the bot hops along its path"), "{report}");
     assert!(!report.contains("[Dodge Profile] 1 not used"), "{report}");
 }

@@ -253,13 +253,12 @@ export class Points {
     });
   }
 
-  /** Returns a bot that no shape leads yet and that can fly, if there is one. */
+  /** Returns a bot that no shape leads yet, if there is one. */
   private free(): string {
-    const walkers = this.builder.sheet()?.walkers ?? [];
     const paths = this.builder.figures().filter(({ figure }) => figure.use === 'path');
     const led = new Set(paths.map(({ figure }) => figure.bot));
     const bots = this.bots().filter((bot) => !led.has(bot));
-    return bots.find((bot) => !walkers.includes(bot)) ?? bots.at(0) ?? this.bots().at(0) ?? '';
+    return bots.at(0) ?? this.bots().at(0) ?? '';
   }
 
   /** Lays the chosen shape on the ground, or stands it up. */

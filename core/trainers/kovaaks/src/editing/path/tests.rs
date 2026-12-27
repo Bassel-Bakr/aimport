@@ -72,23 +72,9 @@ fn bots_appear_in_a_shape() {
     assert_eq!(middles, [[0.0, 0.0, 200.0], [900.0, 0.0, 440.0]]);
 }
 
-/// A bot that is too high for its radius cannot fly along a path.
-#[test]
-fn high_bots_walk() {
-    let high = TEXT.replace("MainBBType=Spheroid", "MainBBType=Cylindrical");
-    let high = high.replace("MainBBHeight=60.0", "MainBBHeight=200.0");
-    for (text, walkers) in [(TEXT, 0), (high.as_str(), 2)] {
-        let mut document = Document::parse(text).expect("the text is valid");
-        let order = Order {
-            name: "New",
-            changes: &[],
-        };
-        let draft = edit(&mut document, order).expect("nothing changes");
-        assert_eq!(draft.sheet.walkers.len(), walkers);
-    }
-}
-
-/// The bot follows the path in the scenario that comes out, and the other one stays where it was.
+/// The bot follows the path in the scenario that comes out, and the other one stays where it was. The game looks ten times a
+/// second whether it is at a waypoint, so at 512.5 cm/s it turns about 26 cm too early or too late at most. The upright side leans
+/// by 10 degrees, which are 53 cm at its top.
 #[test]
 fn bots_follow_a_path() {
     let text = follow(TEXT, "a", &POINTS).expect("the bot is there");
@@ -103,11 +89,11 @@ fn bots_follow_a_path() {
         let ends = corners.iter().zip(corners.iter().cycle().skip(1));
         let off = ends.map(|(one, other)| off_line(*place, *one, *other));
         let off = off.fold(f64::INFINITY, f64::min);
-        assert!(off < 3.0, "{place:?} is {off} cm beside the path");
+        assert!(off < 53.0, "{place:?} is {off} cm beside the path");
     }
     let start = group.areas[0].position;
     assert!((start - corners[0]).length() < 0.1, "{start:?}");
-    assert!((path.points[0] - corners[0]).length() < 10.0);
+    assert!((path.points[0] - corners[0]).length() < 30.0);
     let mut others = map.spawn_groups.iter().filter(|group| group.path.is_none());
     assert!(others.all(|group| !group.bots.contains(&"a".to_owned())));
 }
@@ -204,7 +190,7 @@ fn updated_maps_take_paths() {
     assert!(groups.iter().any(|group| group.path.is_some()));
 }
 
-/// A body that is too high to fly walks at the height of its path, although bodies appear above their spawn points.
+/// A high body flies at the height of its path, although bodies appear above their spawn points.
 #[test]
 fn high_bodies_keep_their_height() {
     let text = TEXT.replace("Type=Spheroid", "Type=Cylindrical");
@@ -216,7 +202,7 @@ fn high_bodies_keep_their_height() {
         .iter()
         .filter_map(|group| group.path.as_ref());
     let path = &paths.next().expect("a bot follows a path").value;
-    let is_level = |point: &Point| (point.z - 150.0).abs() < 0.1;
+    let is_level = |point: &Point| (point.z - 150.0).abs() < 1.0;
     assert!(path.points.iter().all(is_level), "{:?}", path.points);
 }
 

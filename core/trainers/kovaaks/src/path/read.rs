@@ -99,6 +99,8 @@ struct Follows {
     at_player: bool,
     /// Turn rate toward the waypoint of its first pattern, in degrees a second.
     turn_rate: f64,
+    /// Whether it flies without obeying its pitch, so that it rises with its jump key.
+    climbs: bool,
 }
 
 /// Reads the path of a spawn point, if it has one whose waypoints are all there.
@@ -155,7 +157,8 @@ fn follow_bot(profiles: &Profiles, path: &Path, scene: Scene, bot: &mut Sourced<
         Following::Follows(follows) => follows,
     };
     let until_combat = follows.until_combat;
-    if let Some(found) = swing(path, scene.player, &bot.value) {
+    if let Some(mut found) = swing(path, scene.player, &bot.value) {
+        found.play(steering(&bot.value, follows, scene.player), path, scene);
         apply(&mut bot.value, &found);
         let caveats = [
             (true, SWING),
@@ -216,6 +219,7 @@ fn steering(bot: &Bot, follows: Follows, player: Point) -> Steering {
         below: aim.below,
         reach: aim.reach,
         flies: movement.flight.is_some(),
+        climbs: follows.climbs,
         faces: if follows.at_player {
             Facing::Player(player)
         } else {
@@ -266,6 +270,10 @@ fn following(profiles: &Profiles, bot: &Bot) -> Following {
                 .value
                 .number("WaypointTurnRate")
                 .unwrap_or(TURN_RATE),
+            climbs: bot.character.movement.flight.is_some()
+                && !profiles
+                    .character(&bot.character.name)
+                    .flag("FlightObeysPitch"),
         }),
     }
 }
@@ -283,6 +291,24 @@ struct Found {
     time: f64,
     /// Whether the bot falls, so that it cannot move up and down.
     falls: bool,
+}
+
+impl Found {
+    /// Takes the time and the lower end of the movement from a round that the bot goes as it steers, if it comes
+    /// round.
+    fn play(&mut self, steering: Steering, path: &Path, scene: Scene) {
+        let Some(round) = steering.play(&path.points, scene.spawn, None) else {
+            return;
+        };
+        self.time = round.points.len() as f64 / 60.0 / 2.0;
+        let ends = path.points.iter().find(|point| **point != self.start);
+        let way = ends.map_or(Point::default(), |end| (*end - self.start).unit());
+        let along = round
+            .points
+            .iter()
+            .map(|point| (*point - self.start).dot(way));
+        self.start = self.start + way * along.fold(f64::INFINITY, f64::min);
+    }
 }
 
 /// Finds the movement to and fro of a bot along a path that goes to and fro between two waypoints.

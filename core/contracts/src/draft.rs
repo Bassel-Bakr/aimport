@@ -40,8 +40,6 @@ pub struct Sheet {
     pub has_paths: bool,
     /// Whether its map is in an old format that has no room for shapes and paths, so that somebody can update it.
     pub is_old: bool,
-    /// The names of the bots that are too high to fly along a path, so that they walk along it.
-    pub walkers: Vec<String>,
     /// The settings that decide about the points.
     pub dials: &'static [Dial],
     /// What it says about itself.

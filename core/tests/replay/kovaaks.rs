@@ -69,14 +69,8 @@ struct Layout {
 /// Length in centimetres of a mesh, also of the one of a volume in which characters appear.
 const LENGTH: f64 = 100.0;
 
-/// Part of a way that leads up from which a bot that flies climbs, at 30 degrees.
-const STEEP: f64 = 0.5;
-
-/// Frames in a second with which conversions play a path.
-const FRAMES: f64 = 240.0;
-
-/// Factor of the reach of a bot that climbs.
-const CLIMB_REACH: f64 = 3.0;
+/// Seconds from one look of the game whether a bot has reached its waypoint to the next.
+const LOOKS: f64 = 0.1;
 
 /// Reads a number, or 0.
 pub(super) fn number(settings: &Settings, key: &str) -> f64 {
@@ -600,8 +594,8 @@ struct Build {
     flies: bool,
     /// Distance that it slides on while it turns by one radian at its highest speed.
     slide: f64,
-    /// Its way in a frame at that speed.
-    frame: f64,
+    /// Its way at that speed until the game notices on average that it has reached a waypoint.
+    late: f64,
 }
 
 impl Build {
@@ -640,17 +634,17 @@ impl Build {
             below: top + added,
             flies: floats(character),
             slide: slide(character),
-            frame: number(character, "MaxSpeed") / FRAMES,
+            late: number(character, "MaxSpeed") * LOOKS / 2.0,
         }
     }
 
     /// Returns how far it slides on in a direction while it turns to another one. Its key adds the acceleration `a`
     /// to its speed `s`, which stays the highest one, so the angle to the new direction falls by `a / s * sin(angle)`
     /// each second, and `s * sin(angle)` of the speed leads aside: together `s² / a` for each radian. The angle grows
-    /// while it slides past, up to half a turn. It also notices a waypoint up to a frame late.
+    /// while it slides past, up to half a turn. It also notices a waypoint late.
     fn slide(&self, before: Vector, way: Vector) -> f64 {
         let turn = |far: f64| angle(before, sub(way, times(before, far)));
-        let far = |turn: f64| self.frame + self.slide * turn;
+        let far = |turn: f64| self.late + self.slide * turn;
         far(turn(far(turn(0.0))))
     }
 
@@ -666,30 +660,19 @@ impl Build {
     }
 
     /// Returns where a bot on its way from a place to a waypoint turns to the next one (`FUN_1411cabb0`,
-    /// docs/porting-followup.md, C-051). One that walks stays at its height, and half of the reach on the
-    /// level is enough for it. One that flies up steeply reaches farther. One that never gets within its reach
+    /// docs/porting-followup.md, C-051). One that flies moves the point below its middle straight to the waypoint, and one
+    /// that walks stays at its height. Half of the reach on the level is enough. One that never gets within its reach
     /// circles the waypoint.
     fn turning_point(&self, from: Vector, waypoint: Vector) -> Vector {
-        let [x, y, up] = sub(waypoint, from);
-        let way = [x, y, if self.flies { up } else { 0.0 }];
+        let [x, y, up] = sub(add(waypoint, [0.0, 0.0, self.below]), from);
+        let (up, beside) = if self.flies { (up, 0.0) } else { (0.0, up) };
+        let way = [x, y, up];
         let far = length(way);
-        let along = times(way, 1.0 / far.max(1.0));
-        let climbs = self.flies && along[2] > STEEP;
-        let reach = self.reach * if climbs { CLIMB_REACH } else { 1.0 };
-        let gap = sub(from, add(waypoint, [0.0, 0.0, self.below]));
-        let nearest = -dot(gap, along);
-        let left = reach.powi(2) + nearest.powi(2) - dot(gap, gap);
-        let reached = if left > 0.0 {
-            nearest - left.sqrt()
-        } else {
-            far
-        };
-        let level = if self.flies {
-            far
-        } else {
-            far - self.reach / 2.0
-        };
-        add(from, times(along, reached.min(level).clamp(0.0, far)))
+        let left = self.reach.powi(2) - beside.powi(2);
+        let reached = if left > 0.0 { far - left.sqrt() } else { far };
+        let level = far * (1.0 - self.reach / 2.0 / x.hypot(y).max(f64::MIN_POSITIVE));
+        let turn = reached.min(level).clamp(0.0, far);
+        add(from, times(way, turn / far.max(1.0)))
     }
 }
 

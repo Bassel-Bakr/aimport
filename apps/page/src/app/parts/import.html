@@ -448,12 +448,7 @@
           }
         </select>
       </label>
-      @if (isWalking()) {
-      <p class="text-muted-foreground -mt-2 text-xs leading-relaxed">
-        This bot is too tall for its width to fly in KovaaKs. It walks along the path at one height
-        instead, so it does not trace the shape.
-      </p>
-      } } @if (kind() === 'path' || (kind() === 'prop' && !isSearched() && isFollowed() &&
+      } @if (kind() === 'path' || (kind() === 'prop' && !isSearched() && isFollowed() &&
       bots().length)) {
       <label class="flex items-center justify-between gap-3">
         <span>Turns <app-hint name="Turns" [text]="bends" /></span>

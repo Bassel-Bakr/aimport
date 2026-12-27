@@ -1,18 +1,22 @@
 //! Places waypoints so that a bot turns where its path does (docs/porting-followup.md, C-051).
 //!
-//! A bot heads straight for its waypoint and arrives before it is there. So the waypoint of a point lies
-//! farther along the same line, by as much as the bot arrives early.
+//! A bot flies with a point below the middle of its body straight to its waypoint, and arrives before it is there. So the
+//! waypoint of a point lies as far below it, and farther along the same line. The game only looks ten times a second whether
+//! the bot has arrived, so it turns up to that much later, and only takes one waypoint each time.
 
 #[cfg(test)]
 mod tests;
 
-use crate::path::steering::{CLIMB, CLIMB_REACH, level, pitch};
+use crate::path::steering::{CHECK, level, pitch};
 use contracts::scenario::profiles::Hitbox;
 use geometry::space::Point;
 
-/// Angle in degrees by which a way stays away from the limit above which a bot climbs, because its reach
-/// depends on that.
-const MARGIN: f64 = 1.0;
+/// Angle in degrees above or below the level of the steepest way. Half of its reach on the level is enough for a bot to arrive,
+/// so along a steeper one it would do that much too early or too late.
+const STEEPEST: f64 = 80.0;
+
+/// Fewest checks of the game from one point of a path to the next.
+const CHECKS: f64 = 1.2;
 
 /// How a bot arrives at its waypoints.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -33,70 +37,66 @@ impl Aim {
         }
     }
 
-    /// Tells whether the bot reaches a waypoint at its own height while it flies.
-    pub(crate) fn can_fly(self) -> bool {
-        self.below < self.reach
-    }
-
-    /// Returns the waypoints of a bot that turns at the points of a closed path. One that can fly along it does,
-    /// and any other walks at the height of the first point.
-    pub(crate) fn waypoints(self, points: &[Point]) -> Vec<Point> {
-        let turns = if self.can_fly() {
-            clear(points)
-        } else {
-            flat(points)
-        };
+    /// Returns the waypoints of a bot that flies with a speed and turns at the points of a closed path.
+    pub(crate) fn waypoints(self, points: &[Point], speed: f64) -> Vec<Point> {
+        let turns = tilted(&apart(points, CHECKS * CHECK * speed));
         let before = turns.iter().cycle().skip(turns.len().saturating_sub(1));
         let ways = turns.iter().zip(before);
-        ways.map(|(&turn, &before)| self.beyond(turn, (turn - before).unit()))
+        let late = speed * CHECK / 2.0;
+        ways.map(|(&turn, &before)| self.beyond(turn, (turn - before).unit(), late))
             .collect()
     }
 
-    /// Returns the waypoint of a point to which a direction leads.
-    fn beyond(self, turn: Point, way: Point) -> Point {
-        if !self.can_fly() {
-            return turn + way * self.reach - Point::new(0.0, 0.0, self.below);
+    /// Returns the waypoint of a point to which a direction leads, for a bot that turns so much later on average than it
+    /// arrives.
+    fn beyond(self, turn: Point, way: Point, late: f64) -> Point {
+        let below = Point::new(0.0, 0.0, self.below);
+        let share = level(way).length().max(f64::MIN_POSITIVE);
+        let early = self.reach * f64::max(1.0, 0.5 / share);
+        turn - below + way * (early - late)
+    }
+}
+
+/// Returns the points of a closed path without those that are too close to the last one that stays.
+fn apart(points: &[Point], least: f64) -> Vec<Point> {
+    let mut kept: Vec<Point> = Vec::new();
+    for point in points {
+        let last = kept.last();
+        if last.is_none_or(|last| (*point - *last).length() >= least) {
+            kept.push(*point);
         }
-        let reach = if pitch(way) > CLIMB {
-            self.reach * CLIMB_REACH
-        } else {
-            self.reach
-        };
-        let aside = self.below * self.below * (1.0 - way.z * way.z);
-        turn + way * ((reach * reach - aside).sqrt() - self.below * way.z)
     }
+    let closes = |kept: &[Point]| match kept {
+        [first, .., last] => (*last - *first).length() < least,
+        _ => false,
+    };
+    if closes(&kept) {
+        kept.pop();
+    }
+    kept
 }
 
-/// Returns points at the height of the first one, without those at the same place as the one before.
-fn flat(points: &[Point]) -> Vec<Point> {
-    let height = points.first().map_or(0.0, |first| first.z);
-    let points = points.iter();
-    let mut points: Vec<_> = points
-        .map(|point| level(*point) + Point::new(0.0, 0.0, height))
-        .collect();
-    points.dedup();
-    points
-}
-
-/// Moves the points of a closed path up or down until no way between two of them is near the limit above which a
-/// bot climbs.
-fn clear(points: &[Point]) -> Vec<Point> {
+/// Moves the points of a closed path to the side until no way between two of them is too steep.
+fn tilted(points: &[Point]) -> Vec<Point> {
     let mut points = points.to_vec();
-    for index in 1..=points.len() {
-        let next = index % points.len();
-        points[next] = away(points[index - 1], points[next]);
+    let count = points.len();
+    for index in 1..=count {
+        let [before, next, after] = [index - 1, index, index + 1].map(|index| index % count);
+        points[next] = aside(points[before], points[next], points[after]);
     }
     points
 }
 
-/// Moves a point up or down until the way to it is not near the limit above which a bot climbs.
-fn away(before: Point, point: Point) -> Point {
+/// Moves a point to the side until the way to it is not too steep. If that leads straight up or down, it moves to
+/// where the path goes on.
+fn aside(before: Point, point: Point, after: Point) -> Point {
     let way = point - before;
-    let above = pitch(way) - CLIMB;
-    if above.abs() >= MARGIN {
+    if pitch(way).abs() <= STEEPEST {
         return point;
     }
-    let angle = CLIMB + MARGIN.copysign(above);
-    let height = level(way).length() * angle.to_radians().tan();
-    Point::new(point.x, point.y, before.z + height)
+    let sides = [level(way), level(after - point), Point::new(1.0, 0.0, 0.0)];
+    let side = sides.into_iter().find(|side| side.length() > 0.0);
+    let far = way.z.abs() / STEEPEST.to_radians().tan();
+    let place = level(before) + side.unwrap_or_default().unit() * far;
+    Point::new(place.x, place.y, point.z)
 }

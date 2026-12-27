@@ -3671,17 +3671,15 @@ fn convert_hops(settings: &[Named]) -> New {
     convert(&[("SpawnInOrderID?", flag(true))], &files)
 }
 
-/// A bot that is too high to reach a waypoint in flight walks along its path at one height, and the report says so.
+/// A high bot flies along its path too.
 #[test]
-fn high_bots_walk_along_paths() {
+fn high_bots_fly_along_paths() {
     let high = [
         ("BotType", text("CAPSULE")),
         ("CapsuleHideHead?", flag(false)),
     ];
     let new = convert_hops(&high);
-    assert_ne!(new.get("Character", "A", "IsFlyer"), "true");
-    let report = new.report.to_string();
-    assert!(report.contains("too high to reach a waypoint"), "{report}");
+    assert_eq!(new.get("Character", "A", "IsFlyer"), "true");
 }
 
 /// A bot that hops along a square follows a path along it, and flies for that. Only the corners get waypoints, and the
@@ -3715,7 +3713,7 @@ fn hops_become_paths() {
     }
     let report = new.report.to_string();
     assert!(!report.contains("spawn points in their order"), "{report}");
-    assert!(!report.contains("too high to reach a waypoint"), "{report}");
+    assert!(report.contains("ten times a second"), "{report}");
     assert!(report.contains("4 waypoints of a looping path"), "{report}");
 }
 

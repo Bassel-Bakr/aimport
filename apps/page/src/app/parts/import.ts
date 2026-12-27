@@ -353,15 +353,10 @@ export class Import {
   protected readonly bots = computed(() =>
     leadable(this.builder.sheet(), this.scene(), this.isKovaaks()),
   );
-  /** The bots that cannot fly along it. */
-  private readonly walkers = computed(() => this.builder.sheet()?.walkers ?? []);
-  /** Whether the bot of the path is one of them. */
-  protected readonly isWalking = computed(() => this.walkers().includes(this.bot()));
   /** The bot that gets the path. */
   protected readonly bot = linkedSignal(() => {
     const bots = this.bots();
-    const best = bots.find((bot) => !this.walkers().includes(bot)) ?? bots.at(0);
-    return bots.find((bot) => bot === this.last?.bot) ?? best ?? '';
+    return bots.find((bot) => bot === this.last?.bot) ?? bots.at(0) ?? '';
   });
   /** Whether a bot flies along the edge of a prop. */
   protected readonly isFollowed = signal(this.last?.isFollowed ?? false);

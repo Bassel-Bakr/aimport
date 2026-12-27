@@ -2715,62 +2715,61 @@ follows the path starts at the first one and then moves along all of them, which
 134 s, one run. Along its waypoints, before the curves below, that was 3,359 spawn points 32 cm apart in Aimbeast, and
 974 waypoints at 806.8 cm/s back in KovaaKs.
 
-**Reaching a waypoint [read in the code of 3.9.10, not run].** `FUN_1411cabb0` decides when a bot has reached its
-waypoint: when the waypoint is nearer than its reach to a point below the middle of its body. That point is lower by
-half of `MainBBHeight` (`FUN_141206790`, `+0x6f4`; half of `MainBBRadius` in a case that was not read), and by twice the
-head radius and the head offset if the body has a head (field names after porting-open-questions.md). In the neutral
-scenario, that is half the height and the radius and the offset of the head. The reach is twice `MainBBRadius` (`+0xd48`
-is 2, set only by the constructor), and three times that while the bot climbs (below). A bot that cannot fly also
-arrives once it is within half its reach on the level ("Arrived horizontally"). Then it waits for a random time between
-`BotPauseTimeMin` and `BotPauseTimeMax` of that waypoint (`+0x238`, `+0x23c`, `FUN_1411d1fa0`; no wait if the least is 0
-or the most is smaller), and heads for the next one, or the first one again with `LoopingPath`, or stops. Each frame
-it moves on by one waypoint at most.
+**Reaching a waypoint [confirmed: the functions of 3.9.10 and 3.9.16 were run along the 45 paths of 21 scenarios].** Ten times a second
+(a timer of 0.1 s, `FUN_1411d0050`), `FUN_1411cabb0` decides whether a bot has reached its waypoint: when the waypoint is nearer than its
+reach to a point below the middle of its body. That point is lower by half of `MainBBHeight` (`FUN_141206790`, `+0x6f4`; half of
+`MainBBRadius` in a case that was not read), and by twice the head radius and the head offset if the body has a head (field names after
+porting-open-questions.md). In the neutral scenario, that is half the height and the radius and the offset of the head. The reach is twice
+`MainBBRadius` (`+0xd48` is 2, set only by the constructor), and three times that while the bot climbs (below). Any bot, flying or not, also
+arrives once it is within half its reach on the level, however high the waypoint is ("Arrived horizontally"). Then it waits for a random time
+between `BotPauseTimeMin` and `BotPauseTimeMax` of that waypoint (`+0x238`, `+0x23c`, `FUN_1411d1fa0`; no wait if the least is 0
+or the most is smaller), and heads for the next one, or the first one again with `LoopingPath`, or stops. Each time it looks, it moves on
+by one waypoint at most. So a bot turns up to 0.1 s after it arrived, at every frame rate.
 
-**Steering [read in the code of 3.9.10, not run].** `FUN_1411da570` takes the direction from the middle of the body to
+**Steering [confirmed in the same runs; climbing only read].** `FUN_1411da570` takes the direction from the middle of the body to
 the waypoint, and its angle on the level from where the bot faces. It presses one key: ahead within 45°, right or left
-from 45° to 135°, and back beyond that (`+0x750`, `+0x754`). If the direction is more than 30° above the level and the
-bot can fly, it climbs (`+0x7ec`), which ends at the next waypoint or below 30°. What the climbing does besides the reach
-(`FUN_14156dea0`) was not read. Where a bot faces is up to its `WaypointLogic`: at its waypoint, at most
-`WaypointTurnRate` degrees a second, with `FollowAimAtWaypoint` and `FollowUntilCombat`, and at the player with
-`FollowAimAtTarget` [inferred from the names; the turning itself was not found]. So a bot that flies heads the middle of
-its body for a waypoint, and only reaches it with the point below. One that walks cannot move up, so its feet go to a
-waypoint on the ground. A bot that flies and whose point below lies as far below its middle as its reach, such as an
-upright cylinder twice as high as it is wide, never reaches a waypoint at its own height, and circles it.
+from 45° to 135°, and back beyond that (`+0x750`, `+0x754`). With `FollowAimAtWaypoint` and `FollowUntilCombat`, `FUN_1411c95f0` turns the
+bot by at most `WaypointTurnRate` degrees a second, from the point below its middle to the waypoint. So a bot that flies moves that point
+along the waypoints, and its middle above them. With `FollowAimAtTarget` it faces the player [inferred from the name]. If the direction is more
+than 30° above the level and the bot flies without `FlightObeysPitch` or has a jetpack, it climbs with its jump key (`+0x7ec`,
+`FUN_14156dea0`), which ends at the next waypoint or below 30°. No installed bot with a path does.
 
 **Curves at waypoints.** AimPort plays a round of the path step by step, in frames of 1/240 s, with the rules above and
 the movement of the bot: its key adds its acceleration to its speed, up to its highest speed, and its friction on the
 ground turns its speed toward the key while it walks [inferred, as in the Unreal Engine]. One that flies moves along
 where it faces, up and down too [inferred for one without `FlightObeysPitch`]. One that walks stays at the height of its
-spawn point, and the report says so if its waypoints are higher or lower. The round after the first one, when the bot
-has come round from its spawn point, gives the points of the path, one each 1/60 s of the middle of its body. If a round
+spawn point, and the report says so if its waypoints are higher or lower. The tenth round, when the bot
+has settled, or the one in which the run ends, gives the points of the path, one each 1/60 s of the middle of its body. If a round
 from the spawn point takes at least as long as a run, that first round gives them instead, as before.
 - So the bot in Aimbeast follows the curves that it takes in KovaaKs: a bot heads for the first waypoint beyond its reach,
   so it cuts each corner, and its acceleration rounds the corners further.
+- Compared with the runs of the game's functions, 17 of the 21 scenarios differ no more than the game at 144 frames a second differs from itself at
+  480. The others are Flow Fix Osu Sliders, Flow Fix Osu Finger Sliders, TSK - Box Tracking 3D and ZigZag Tracking, some of whose paths never settle
+  in the game either. How a body moves between two looks is the flight of C-055, not a run of the game.
 - World Map: its tracer is a ball of radius 64.9 cm that flies with `FlightObeysPitch`, at 810.9 cm/s and 9,731.1 cm/s²,
   with `WaypointTurnRate` 100,000, so it faces each waypoint at once. Its outline lies upright, with waypoints 101 cm apart.
-  It heads for a waypoint 129.8 cm away, and 389.4 cm away while it climbs steeply, so it cuts the corners of its outline,
-  and those on the way up much more.
+  It heads for a waypoint 129.8 cm away, so it cuts the corners of its outline. A round takes 130.8 s, as in the runs.
 - The report says so if the bot slows below 90% of its speed in a sharp turn, which the path loses, because it has one
   speed. A bot that does not come round within four times the time of a round, such as one that circles a waypoint that
   it cannot reach, follows its waypoints instead, and the report says so.
-- A movement to and fro between two waypoints keeps its own conversion above, which does not count the reach, and lets
+- A movement to and fro between two waypoints takes its time and its lower end from such a round, too. It lets
   a bot without gravity move up and down as if it flew [later].
 - Waits at waypoints (`BotPauseTimeMin`, `BotPauseTimeMax`) are not read yet, and the report does not mention them [later].
   64 waypoints in 4 maps of the corpus have one.
 - Back to KovaaKs, the points of the path are thinned as before, and each gets the waypoint that makes up for the reach
   (below), so that the bot turns where the path does. The bot flies, without gravity and friction and with
-  `FlightObeysPitch`. One that is too high to reach a waypoint in flight walks along the path at the height of its first
-  point, and the report says so if the path goes up or down.
+  `FlightObeysPitch`.
 
 **Waypoints that make up for the reach.** The builder (docs/builder.md) and conversions put a path into a KovaaKs scenario whose bot should turn at given points. The bot
-heads straight for its waypoint, so the waypoint of a point lies farther along the same line, by as much as the bot arrives early:
-- For a bot that flies, the way from the middle of the body to the waypoint and the point below the middle, at the distance `b`, have to be the reach `r`
-  apart when the middle is at the point. In a direction with the vertical part `z`, that is `sqrt(r² - b² (1 - z²)) - b z` farther.
-  The reach is three times as long if the direction is more than 30° above the level.
-- Within 1° of these 30°, the bot could be on either side of the limit, so the point moves up or down until its way is 1° away from it.
-- If `b` is not below `r`, the bot could never arrive on a level way. Then it walks, and its waypoints lie the reach farther on the level and
-  `b` lower.
-- With an acceleration of 1,000,000 cm/s², it turns within a frame. In the simulation, the bots of 48 paths from 12 scenarios stay within 3 cm of the wanted ones, and that of World Map within 5 cm.
+moves the point below its middle straight to its waypoint, so the waypoint of a point lies as much lower, and farther along the same line by as
+much as the bot arrives early:
+- That is the reach, or half of it on the level for a way steeper than 60°. The bot turns up to 0.1 s after it arrived, so the waypoint
+  lies the way of 0.05 s nearer. It turns too early as often as too late then, by up to a twentieth of a second at any frame rate, and the report says so.
+- A bot that moves straight up or down would arrive at once, because it is within half its reach on the level. So no way is steeper than 80°: its end
+  moves to the side to which the path goes on.
+- The bot takes one waypoint at each look, so waypoints are at least 1.2 times as far apart as it moves in 0.1 s. Points in between are left out.
+- With an acceleration of 1,000,000 cm/s², it turns within a frame. In the simulation, balls with a radius of 15 to 55 cm stay within 60% of their way in 0.1 s
+  of circles with a radius of 200 and 500 cm, at 200 to 800 cm/s: 9 to 48 cm.
 - The body appears above its spawn point (C-018), so the character of the path has the same negative spawn offset as in conversions.
 
 **Courses of bots in turn, such as the Flow Fix Osu sliders.** A rotation brings a hit circle, then a slider, then the

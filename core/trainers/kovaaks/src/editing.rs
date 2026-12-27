@@ -243,7 +243,6 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         light: colours.is_some().then_some(LIGHT),
         has_paths: colours.is_some(),
         is_old,
-        walkers: path::walkers(&document.sections),
         dials: DIALS,
         about: ABOUT,
     };
