@@ -1551,6 +1551,11 @@ uneven speed become their means, and dashes stay level. Until 2026-12-27, `AIReu
 once, and never dashed if it had to wait for its first charge. Now it is 0.001 s. A bot that only blinks when it is hit does not
 dash. All of this is in the report. Nothing of it was tried in the game.
 
+**Dashes end at walls [read].** Before a blink, Aimbeast moves the capsule of the bot along the whole way (`CapsuleTraceSingle`, `AB_M_BOT.txt` L3382).
+The blink ends at the first thing that is solid, with as much less time. KovaaKs moves its characters with the check of the engine for this. The
+simulation only looked at the end of each frame, so until 2026-12-27 a dash of 377 cm in 0.025 s could get through a wall of 96 cm, and the bot
+fell out of the map there (LDDH Slow and LDDH Fixed). Now no step between two looks is longer than the radius of the body.
+
 ## C-032: Searching the best jetpack for each target
 
 **State.** Since 2026-12-20, each conversion does this search for each target that pushes keep between

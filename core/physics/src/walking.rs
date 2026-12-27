@@ -24,6 +24,9 @@ const EDGE: f64 = 1e-6;
 /// How far a bot moves until what is near it is collected again.
 pub const STRIDE: f64 = 300.0;
 
+/// Shortest steps in cm in which a fast body looks for walls.
+const SMALLEST: f64 = 1.0;
+
 /// Way up or down after which the walls around a body can be other ones.
 pub const LEVEL: f64 = 25.0;
 
@@ -587,20 +590,38 @@ impl Body {
         self.speed = self.speed.map(|part| part * factor);
     }
 
-    /// Moves it for a frame. What is solid stops the part of its speed that leads there. If there is a
+    /// Moves it for a frame. The games look for what is solid along the whole way, so a fast body takes several steps
+    /// that are no longer than its radius, and cannot get to the other side of a thin wall between two of them.
+    fn step(&mut self, walls: Walls<impl Borrow<Outline>>, mut mirrored: Option<[f64; 2]>) {
+        let way = self.speed[0].hypot(self.speed[1]) * FRAME;
+        let steps = (way / walls.radius.max(SMALLEST)).ceil().max(1.0);
+        let mut touches = None;
+        for _ in 0..steps as usize {
+            self.advance(&walls, mirrored, FRAME / steps);
+            if self.touches.is_some() {
+                touches = self.touches;
+                mirrored = mirrored.and(Some(self.speed));
+            }
+        }
+        self.touches = touches;
+    }
+
+    /// Moves it for some time. What is solid stops the part of its speed that leads there. If there is a
     /// speed to be mirrored, the last wall that it hits gives it that one, seen in a mirror.
-    fn step(
+    fn advance(
         &mut self,
-        Walls {
+        walls: &Walls<impl Borrow<Outline>>,
+        mirrored: Option<[f64; 2]>,
+        time: f64,
+    ) {
+        let Walls {
             near,
             others,
             radius,
             reach,
-        }: Walls<impl Borrow<Outline>>,
-        mirrored: Option<[f64; 2]>,
-    ) {
-        let way = self.speed[0].hypot(self.speed[1]) * FRAME;
-        self.place = moved(self.place, self.speed, FRAME);
+        } = *walls;
+        let way = self.speed[0].hypot(self.speed[1]) * time;
+        self.place = moved(self.place, self.speed, time);
         self.free -= way;
         self.touches = None;
         if self.free > reach {

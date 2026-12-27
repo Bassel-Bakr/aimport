@@ -135,6 +135,26 @@ fn bodies_slide_over_edges() {
     assert!(body.place[1] < 20.0, "{:?}", body.place);
 }
 
+/// A wall stops a body that is so fast that it would be on the other side of it after a frame, or throws it back.
+#[test]
+fn fast_bodies_do_not_pass_thin_walls() {
+    let near: [Outline; 1] = [vec![([1.0, 0.0], 110.0), ([-1.0, 0.0], -100.0)]];
+    for (mirrored, expected) in [(None, 0.0), (Some([50_000.0, 0.0]), -50_000.0)] {
+        let mut body = Body::new([0.0; 2]);
+        body.speed[0] = 50_000.0;
+        let walls = Walls {
+            near: &near,
+            others: &[],
+            radius: 20.0,
+            reach: 0.0,
+        };
+        body.step(walls, mirrored);
+        assert!(body.place[0] <= 80.0, "{:?}", body.place);
+        assert_eq!(body.speed[0], expected);
+        assert!(body.touches.is_some());
+    }
+}
+
 /// A ceiling throws a bot down at once if it bounces, and only stops any other.
 #[test]
 fn bots_bounce_at_ceilings() {
