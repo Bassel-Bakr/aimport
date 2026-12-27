@@ -5,4 +5,5 @@
 //! gives them, so they are searched for (docs/porting-followup.md, C-038).
 
 pub(crate) mod search;
+pub(crate) mod walls;
 pub(crate) mod write;

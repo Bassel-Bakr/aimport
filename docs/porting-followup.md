@@ -2279,6 +2279,23 @@ which fits the profile that it uses most. The player stands still. Nothing of it
 **Back to KovaaKs,** a bot that looks for walls gets `CounterStrafeOnCollision` without a delay, because it turns
 before it touches the wall in Aimbeast.
 
+That only turns it around to the sides. Nothing turns a bot of KovaaKs around ahead of a wall or behind it, so it runs on into that wall and rests there until its time is over. A bot of Aimbeast
+that looks for walls there turns around 1 to 3 m before. So a bot without a distance of its own gets one (`kovaaks/src/distance/walls.rs`), whose ends turn it around instead of the walls:
+
+- The reader of Aimbeast plays the bot in its map just like the app does, with the rules of the game for walking and flying, 4 runs of a minute. The neutral scenario keeps how far from the player it was
+  (`Pattern::trail`). If the bot dies meanwhile, its next life follows. The neutral scenario alone would not do: in it, a bot only turns around by its times ahead and back.
+- The writer first writes all bots without such ends, reads that file again with the reader of KovaaKs, and plays what it finds there. So the search knows what the format cannot say: a bot of SMOOTHTRACK
+  MAIN moves ahead with 0.7 of its speed while it strafes and back with 0.1, and KovaaKs has one number for both, 0.4. So its time back has to be shorter.
+- It tries four settings one after the other (`distance_walls` in `constants/kovaaks.json`): how much closer the far end is than the 5% farthest distances of the old bot, how many times longer its time
+  back is, the share of its times, and how much farther the near end is than the 5% nearest distances. A bot goes on for a while behind an end, because it has to slow down, so the best end is often closer
+  than the wall. A search with more values in two rounds, 37 settings instead of 12, was not better: 95.65% instead of 95.58% for the 116 REVENGE scenarios, with 95.10% before.
+- The best settings are written if their difference (C-038) is at least 10% smaller than without.
+- Only for a player who stays in place, because the ends move with the player and the walls do not.
+
+**How much it helps.** 77 of 419 installed scenarios of Aimbeast change. They match with 89.9% instead of 87.9% on average. 16 gain more than 5 points, such as REACTIVE STRAFER 3 with 14, and one loses 6 (AVOID SWITCH EZ).
+
+**Limits.** The distance is measured from the player, so its ends are arcs and not lines. The report says that ends take the place of walls.
+
 The conversion of the workshop scenarios takes 7.7 s instead of 5.2 s, and 28 s instead of 23 s with
 `--thorough`.
 

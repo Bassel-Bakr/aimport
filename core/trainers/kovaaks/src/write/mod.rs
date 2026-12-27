@@ -10,6 +10,7 @@ pub(crate) mod bots;
 pub(crate) mod map;
 pub(crate) mod plain;
 pub(crate) mod player;
+pub(crate) mod rooms;
 
 use crate::file::format::{Document, Map};
 use crate::file::header::Header;

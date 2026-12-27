@@ -1,5 +1,6 @@
 //! The numbers of this crate, which are in `constants/kovaaks.json` (docs/constants.md).
 
+use crate::common::ends::Setting;
 use constants::Numbers;
 use serde::Deserialize;
 
@@ -30,6 +31,8 @@ pub struct All {
     pub dash_sprints: DashSprints,
     /// Those of `distance::search`.
     pub distance_search: DistanceSearch,
+    /// Those of `distance::walls`.
+    pub distance_walls: DistanceWalls,
     /// Those of `editing::path`.
     pub editing_path: EditingPath,
     /// Those of `file::json`.
@@ -243,6 +246,18 @@ pub struct DistanceSearch {
     pub last: u64,
     /// Number of settings, of generations and of runs of a usual and of a thorough search.
     pub sizes: [[usize; 3]; 2],
+}
+
+/// The numbers of `distance::walls`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DistanceWalls {
+    /// Share of the nearest and of the farthest distances of a bot that do not count to the room that it uses.
+    pub unused: f64,
+    /// What is tried one after the other, with the values for it. All others stay as they were best until then.
+    pub tries: Vec<(Setting, Vec<f64>)>,
+    /// How far from the source a bot with other settings may be compared to one without, to be better.
+    pub clearly: f64,
 }
 
 /// The numbers of `editing::path`.

@@ -5,6 +5,7 @@ use crate::body::write as bodies;
 use crate::body::write::Role;
 use crate::crouch::write as crouching;
 use crate::distance;
+use crate::distance::walls::Walled;
 use crate::file::header::Header;
 use crate::file::recordings::Recording;
 use crate::file::sections::{Pair, Sections, show};
@@ -25,6 +26,7 @@ use crate::weapon::write as weapons;
 use crate::write::abilities;
 use crate::write::map::Body;
 use crate::write::plain::{NAME_ONLY, bot};
+use crate::write::rooms::walled;
 use crate::zone::write::Frame;
 use contracts::Effort;
 use contracts::report::Report;
@@ -92,7 +94,8 @@ pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
     let kinds = scenario.bots.value.kinds.iter();
     let bots = kinds.filter_map(|kind| kind.profile.as_ref());
     let searches = bots.flat_map(|bot| distance::write::searches(&bot.value, effort));
-    searches.collect()
+    let walled = walled(scenario, effort).into_iter().flatten().flatten();
+    searches.chain(walled.map(Walled::search)).collect()
 }
 
 /// Writes all bots with their movement, which is only recorded if there may be recordings.
@@ -113,13 +116,15 @@ pub(crate) fn profiles(
         bodies: Vec::new(),
         invincible,
     };
+    let mut walled = walled(scenario, effort).into_iter();
     for kind in kinds {
         let mut bot = bot(kind);
         let path = of_bot(scenario, &kind.name);
         if let Some(path) = path {
             follow(&mut bot.value, path, &kind.name);
         }
-        distance::write::fit(&mut bot.value, effort);
+        let walled = walled.next().filter(|_| path.is_none());
+        distance::write::fit(&mut bot.value, walled.unwrap_or_default(), effort);
         let mut reasons = Vec::new();
         crouching::fit(&mut bot.value, &mut reasons);
         let only_headshots = ignores_body_hits(scenario, player, &bot.value);

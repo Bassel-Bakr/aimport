@@ -3025,6 +3025,62 @@ fn turns_at_walls_are_converted() {
     }
 }
 
+/// A wall behind a bot turns it around. KovaaKs needs an end of its distance from the player for that, which only fits if the
+/// player stays in place and there is time to search for it.
+#[test]
+fn walls_behind_bots_become_ends() {
+    let wall = (
+        "SM_Cube_1x1",
+        [300.0, 1000.0, 100.0],
+        STRAIGHT,
+        [1.0, 20.0, 5.0],
+    );
+    let there = [
+        ("ForwardWeight", number(1.0)),
+        ("ForwardMinTime", number(0.6)),
+        ("ForwardMaxTime", number(0.6)),
+        ("BackWeight", number(1.0)),
+        ("BackMinTime", number(2.0)),
+        ("BackMaxTime", number(2.0)),
+        ("LeftWeight", number(0.0)),
+        ("RightWeight", number(0.0)),
+        ("ForcedLR?", flag(false)),
+        ("ForcedFB?", flag(true)),
+    ];
+    let bot = |is_blind| {
+        change(
+            steering(1.0, 1.0, true),
+            &[("DisableWallDetection?", flag(is_blind))],
+        )
+    };
+    let reason = "only walls at its sides turn a bot around in KovaaKs";
+    for (stays, is_blind, effort, has_ends) in [
+        (true, false, Effort::Usual, true),
+        (true, false, Effort::Quick, false),
+        (true, true, Effort::Usual, false),
+        (false, false, Effort::Usual, false),
+    ] {
+        let files = [
+            ("Box.map", map(&[wall], &[(1, [0.0, 0.0, 150.0])])),
+            ("A.bot", bot(is_blind)),
+            ("Slow.lmp", change(strafes([1.0; 2], [1.0; 2]), &there)),
+            ("Me.char", vec![("MovSpeed", number(700.0))]),
+        ];
+        let rules = [("DisablePlayerMovement?", flag(stays))];
+        let find_file = |name: &FileName| find_file(&files, name);
+        let (document, report) = convert_by(&rules, &find_file, effort.into());
+        let new = New { document, report };
+        let far: f64 = new
+            .get("Dodge", "Slow", "MaxTargetDistance")
+            .parse()
+            .expect("it is a number");
+        assert_eq!((500.0..800.0).contains(&far), has_ends, "{far}");
+        let found = entries(&new.report, "Slow.lmp");
+        let is_reported = found.iter().any(|(_, found)| found.contains(reason));
+        assert_eq!(is_reported, has_ends, "{found:?}");
+    }
+}
+
 /// Points include the factor that all bots have, and have a reason if the bots
 /// differ.
 #[test]

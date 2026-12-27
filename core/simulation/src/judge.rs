@@ -10,7 +10,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 use std::{fmt, ops};
 
-use crate::zones::actor::{Actor, Height, Manner};
+use crate::zones::actor::{Actor, Height, Manner, Manners};
 use crate::zones::role::Role;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{Bot, Pattern, Swing};
@@ -149,18 +149,15 @@ impl Judge {
         let bot = &self.kind.profile.as_ref()?.value;
         let walls = bot.patterns.first()?.value.walls;
         let speed = bot.character.movement.speed;
-        let rules = || Turning::pair(walls, speed);
-        Habit::new(&self.watch(
-            &self.kind,
-            SIMULATION.judge.runs.clone(),
-            rules,
-            None,
-            angles,
-        )?)
+        let manners = |_: &Bot, _: Option<&Pattern>| plain(Turning::pair(walls, speed), None);
+        let runs = SIMULATION.judge.runs.clone();
+        let angles = self.watch(&self.kind, runs, &manners, |player, begin, run| {
+            angles(begin(run), player)
+        });
+        Habit::new(&angles?)
     }
 
-    /// Returns how far from the player the bot is by itself at fixed times of some runs, one after the other. There
-    /// is nothing if a run ends early.
+    /// Returns how far from the player the bot is by itself at fixed times of some runs, one after the other.
     pub fn distances(&self) -> Option<Vec<f32>> {
         self.changed_distances(|_| (), None)
     }
@@ -176,16 +173,23 @@ impl Judge {
         let bot = &kind.profile.as_ref()?.value;
         let walls = bot.patterns.first()?.value.walls;
         let speed = bot.character.movement.speed;
-        let rules = || Turning::pair(walls, speed);
-        let runs = self.watch(
-            &kind,
-            SIMULATION.judge.long_runs.clone(),
-            rules,
-            sweep,
-            |actor, _| distances(actor),
-        )?;
-        let runs: Option<Vec<_>> = runs.into_iter().collect();
-        Some(runs?.concat())
+        let manners = |_: &Bot, _: Option<&Pattern>| plain(Turning::pair(walls, speed), sweep);
+        self.long_distances(&kind, &manners)
+    }
+
+    /// Returns the same for the target of the bot, which moves in the manner of its game.
+    pub fn played_distances<R: Rule>(&self, manners: Manners<R>) -> Option<Vec<f32>> {
+        self.long_distances(&self.kind, manners)
+    }
+
+    /// Returns how far from the player the target of a bot is at fixed times of some long runs.
+    fn long_distances<R: Rule>(&self, kind: &BotKind, manners: Manners<R>) -> Option<Vec<f32>> {
+        let runs = &SIMULATION.judge.long_runs;
+        let count = runs.end - runs.start;
+        let runs = self.watch(kind, runs.clone(), manners, |_, begin, run| {
+            distances(|life| begin(run + life * count))
+        })?;
+        Some(runs.concat())
     }
 
     /// Returns how it looks with some changes, other rules by which it turns around, and another way to keep its
@@ -198,17 +202,22 @@ impl Judge {
     ) -> Option<Habit> {
         let mut kind = self.kind.clone();
         let sweep = adapt(&mut kind, change, sweep)?;
-        Habit::new(&self.watch(&kind, SIMULATION.judge.runs.clone(), rules, sweep, angles)?)
+        let manners = |_: &Bot, _: Option<&Pattern>| plain(rules(), sweep);
+        let runs = SIMULATION.judge.runs.clone();
+        let angles = self.watch(&kind, runs, &manners, |player, begin, run| {
+            angles(begin(run), player)
+        });
+        Habit::new(&angles?)
     }
 
-    /// Plays some runs of a bot, and returns what is seen in each.
+    /// Plays some runs of a bot, and returns what is seen in each: from the place of the player, with something that begins a life
+    /// for a seed, and the seed of the run.
     fn watch<R: Rule, T>(
         &self,
         kind: &BotKind,
         runs: ops::Range<u64>,
-        rules: impl Fn() -> [R; 2],
-        sweep: Option<(Sweep, Swing)>,
-        see: impl Fn(Actor<R>, [f64; 2]) -> T,
+        manners: Manners<R>,
+        see: impl for<'a> Fn([f64; 2], &dyn Fn(u64) -> Actor<'a, R>, u64) -> T,
     ) -> Option<Vec<T>> {
         let Place {
             map,
@@ -218,23 +227,25 @@ impl Judge {
         } = &*self.place;
         let role = Role::pushed(kind, pushers.clone(), map, obstacles)?;
         let player = map.player_spawns.first()?.position;
-        let manners = |_: &Bot, _: Option<&Pattern>| Manner {
-            turns: rules(),
-            height: Height::Stopped,
-            wings: None,
-            legs: None,
-            sweep,
-            growth: None,
-            acts: Arc::default(),
-            glider: None,
-            hops: None,
-            is_raised: false,
-        };
-        let runs = runs.map(|run| {
-            let actor = Actor::new(&role, run, &manners, false, None);
-            see(actor, [player.x, player.y])
-        });
+        let begin = |seed: u64| Actor::new(&role, seed, manners, false, None);
+        let runs = runs.map(|run| see([player.x, player.y], &begin, run));
         Some(runs.collect())
+    }
+}
+
+/// Returns the manner of a bot with rules for turns, and with a way to keep its distance.
+fn plain<R>(turns: [R; 2], sweep: Option<(Sweep, Swing)>) -> Manner<R> {
+    Manner {
+        turns,
+        height: Height::Stopped,
+        wings: None,
+        legs: None,
+        sweep,
+        growth: None,
+        acts: Arc::default(),
+        glider: None,
+        hops: None,
+        is_raised: false,
     }
 }
 
@@ -252,19 +263,23 @@ fn adapt(
     Some(sweep.zip(pattern.forward))
 }
 
-/// Plays a long run. Returns how far from the player the bot is at fixed times, unless it dies before the end.
-fn distances<R: Rule>(mut actor: Actor<R>) -> Option<Vec<f32>> {
+/// Plays a long run, in which another life follows if the bot dies. Returns how far from the player it is at fixed times.
+fn distances<'a, R: Rule + 'a>(begin: impl Fn(u64) -> Actor<'a, R>) -> Vec<f32> {
     let clock = &PHYSICS.clock;
     let mut distances = Vec::with_capacity(clock.frames / clock.sample);
-    for start in (0..clock.frames).step_by(clock.sample) {
-        distances.push(actor.away() as f32);
-        for frame in start..clock.frames.min(start + clock.sample) {
-            if actor.step(frame as f64 * clock.frame) {
-                return None;
-            }
+    let (mut life, mut age) = (0, 0);
+    let mut actor = begin(life);
+    for frame in 0..clock.frames {
+        if frame % clock.sample == 0 {
+            distances.push(actor.target_away() as f32);
+        }
+        age += 1;
+        if actor.step((age - 1) as f64 * clock.frame) {
+            (life, age) = (life + 1, 0);
+            actor = begin(life);
         }
     }
-    Some(distances)
+    distances
 }
 
 /// Plays a run until the bot dies. Returns the angles in degrees in which the player sees it at each look.

@@ -321,7 +321,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         actor.begin(0.0);
         actor.run.settle();
         actor.lower();
-        actor.walk(0.0, 0.0);
+        actor.walk(actor.middle(), 0.0, 0.0);
         actor.resize(0.0);
         actor
     }
@@ -675,12 +675,12 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Walks for a frame of the game by the rules of that, some time after its body was last moved. The game moves the body in
-    /// each of its own frames, so this goes on with its speed.
-    fn walk(&mut self, now: f64, since: f64) {
+    /// each of its own frames, so this goes on with its speed. The walls are looked for from where its target was then.
+    fn walk(&mut self, middle: Point, now: f64, since: f64) {
         let moved = self.run.body.speed.map(|part| part * since);
         let place = self.run.middle() + Point::new(moved[0], moved[1], 0.0);
         let stand = Stand {
-            middle: self.middle(),
+            middle,
             moved,
             front: self.front(),
             player: (self.player - place).length(),
@@ -762,6 +762,11 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Returns how far the middle of its body is from that of the player.
     pub fn away(&self) -> f64 {
         (self.player - self.run.middle()).length()
+    }
+
+    /// Returns how far the middle of its target is from the middle of the player's body.
+    pub fn target_away(&self) -> f64 {
+        (self.player - self.middle()).length()
     }
 
     /// Takes the size that it has after a time.
@@ -864,7 +869,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         if self.acts.is_empty() && self.manner.hops.is_none() && !has_rules {
             return;
         }
-        let body = self.run.middle();
+        let [body, middle] = [self.run.middle(), self.middle()];
         for step in 1..=SIMULATION.zones_glide.steps {
             let since = step as f64 * glide::frame();
             let now = now + since;
@@ -874,7 +879,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 perch.raised += self.glide.step(glider, room, self.movement.speed, dice);
             }
             self.fly(now);
-            self.walk(now, since);
+            self.walk(middle, now, since);
             let stands = self.run.climb.stands;
             self.hop(now);
             self.finish_acts(now, stands);

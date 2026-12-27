@@ -1,6 +1,7 @@
 //! Plays the bots of a scenario by the rules of the game (docs/app.md).
 
 pub(crate) mod legs;
+pub(crate) mod trails;
 
 use crate::AIMBEAST;
 use std::collections::BTreeMap;
@@ -20,7 +21,7 @@ use crate::wall::looking::Looking;
 use crate::wall::read::ranges;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Shape};
+use contracts::scenario::profiles::{Bot, Pattern, Shape};
 use contracts::scene::{Scene, Show};
 use contracts::trainer::FindFile;
 use physics::distances::crossing::Sweep;
@@ -60,61 +61,71 @@ struct Own {
 /// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, when their
 /// jetpacks are on, how they keep their distance, and how they change their size.
 pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Show<'_>) -> Scene {
+    let owns = owns(scenario, find_file);
+    scene::perform(scenario, show, |bot, pattern| manner(&owns, bot, pattern)).await
+}
+
+/// Reads what only the files of the bots tell, by the names of their characters.
+fn owns(scenario: &Scenario, find_file: FindFile) -> BTreeMap<String, Own> {
     let mut unused = Report::default();
     let mut files = Files::new(find_file, &mut unused);
     let bots = scenario.bots.value.kinds.iter();
     let bots = bots.filter_map(|kind| Some(&kind.profile.as_ref()?.value));
-    let own: BTreeMap<_, _> = bots
-        .map(|bot| {
-            let name = bot.character.name.clone();
-            let file = files.load(&BOT, &BOT_RECORDS, &name);
-            let flies = bot.character.movement.flight.is_some();
-            let acts = acts(&file, bot.character.movement.speed);
-            let has_wings = flies && has_times(&file);
-            let wings = has_wings.then(|| Arc::new(wings::wings(&file, &bot.character.hitbox)));
-            let glides = acts.iter().any(|act| matches!(act.deed, Deed::Glide(_)));
-            let height = jet(&file).filter(|_| !has_wings).map(Height::Lifted);
-            let own = Own {
-                ranges: ranges(&file),
-                height,
-                wings,
-                growth: growth(&file),
-                acts,
-                glider: (glides && !has_wings).then(|| glider(&file)),
-                hops: by_profile(bot, &file, &mut files, |profile| {
-                    hops::hops(profile, &file, top(bot))
-                }),
-                legs: by_profile(bot, &file, &mut files, |profile| {
-                    legs::legs(profile, &file, &bot.character.hitbox).map(Arc::new)
-                }),
-                is_raised: stands_below(&file),
-            };
-            (name, own)
-        })
-        .collect();
+    let owns = bots.map(|bot| {
+        let name = bot.character.name.clone();
+        let file = files.load(&BOT, &BOT_RECORDS, &name);
+        (name, own(bot, &file, &mut files))
+    });
+    owns.collect()
+}
+
+/// Reads what only the file of a bot tells.
+fn own(bot: &Bot, file: &Profile, files: &mut Files) -> Own {
+    let flies = bot.character.movement.flight.is_some();
+    let acts = acts(file, bot.character.movement.speed);
+    let has_wings = flies && has_times(file);
+    let wings = has_wings.then(|| Arc::new(wings::wings(file, &bot.character.hitbox)));
+    let glides = acts.iter().any(|act| matches!(act.deed, Deed::Glide(_)));
+    let height = jet(file).filter(|_| !has_wings).map(Height::Lifted);
+    Own {
+        ranges: ranges(file),
+        height,
+        wings,
+        growth: growth(file),
+        acts,
+        glider: (glides && !has_wings).then(|| glider(file)),
+        hops: by_profile(bot, file, files, |profile| {
+            hops::hops(profile, file, top(bot))
+        }),
+        legs: by_profile(bot, file, files, |profile| {
+            legs::legs(profile, file, &bot.character.hitbox).map(Arc::new)
+        }),
+        is_raised: stands_below(file),
+    }
+}
+
+/// Returns how a bot moves with a pattern.
+fn manner(owns: &BTreeMap<String, Own>, bot: &Bot, pattern: Option<&Pattern>) -> Manner<Looking> {
     let unknown = Own::default();
-    scene::perform(scenario, show, |bot, pattern| {
-        let own = own.get(&bot.character.name).unwrap_or(&unknown);
-        let looks = pattern.is_some_and(|pattern| pattern.walls.is_some());
-        let legs = pattern.and_then(|pattern| own.legs.get(&pattern.name).cloned());
-        let rises = pattern.is_some_and(|pattern| pattern.upward.is_some());
-        let usual = if rises { Height::Stopped } else { Height::Kept };
-        Manner {
-            turns: own
-                .ranges
-                .map(|range| Looking::new(if looks { range } else { 0.0 })),
-            height: own.height.unwrap_or(usual),
-            wings: own.wings.clone(),
-            legs,
-            sweep: pattern.and_then(Sweep::of),
-            growth: own.growth,
-            acts: Arc::clone(&own.acts),
-            glider: own.glider,
-            hops: pattern.and_then(|pattern| own.hops.get(&pattern.name).copied()),
-            is_raised: own.is_raised,
-        }
-    })
-    .await
+    let own = owns.get(&bot.character.name).unwrap_or(&unknown);
+    let looks = pattern.is_some_and(|pattern| pattern.walls.is_some());
+    let legs = pattern.and_then(|pattern| own.legs.get(&pattern.name).cloned());
+    let rises = pattern.is_some_and(|pattern| pattern.upward.is_some());
+    let usual = if rises { Height::Stopped } else { Height::Kept };
+    Manner {
+        turns: own
+            .ranges
+            .map(|range| Looking::new(if looks { range } else { 0.0 })),
+        height: own.height.unwrap_or(usual),
+        wings: own.wings.clone(),
+        legs,
+        sweep: pattern.and_then(Sweep::of),
+        growth: own.growth,
+        acts: Arc::clone(&own.acts),
+        glider: own.glider,
+        hops: pattern.and_then(|pattern| own.hops.get(&pattern.name).copied()),
+        is_raised: own.is_raised,
+    }
 }
 
 /// Reads what the events of a bot with a speed let it do.

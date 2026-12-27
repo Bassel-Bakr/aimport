@@ -1,6 +1,7 @@
 //! Writes the distance of bots that move from one end of it to the other.
 
 use crate::distance::search::{Plan, Target, Times};
+use crate::distance::walls::Walled;
 use contracts::Effort;
 use contracts::scenario::profiles::{Bot, Movement, Pattern};
 use contracts::trainer::Search;
@@ -13,9 +14,20 @@ const CROSSES: &str = "KovaaKs turns it around by its times and not at the ends 
 /// Reason for a bot with other settings.
 const ADAPTED: &str = "KovaaKs turns it around by its times and not at the ends of its distance, so it has other ends and times, with which it moves about like before";
 
-/// Lets a bot move through its distance like in the source with each of its patterns, as well as its times can do that.
-pub(crate) fn fit(bot: &mut Bot, effort: Effort) {
+/// Reason for a bot that ends of a distance turn around.
+const WALLED: &str = "only walls at its sides turn a bot around in KovaaKs, so ends of its distance from the player do that instead of the walls ahead of it and behind it";
+
+/// Lets a bot move through its distance like in the source with each of its patterns, as well as its times can do that. One
+/// that walls turn around ahead of it and behind it gets a distance for that.
+pub(crate) fn fit(bot: &mut Bot, walled: Vec<Option<Walled>>, effort: Effort) {
     let movement = &bot.character.movement;
+    for (pattern, walled) in bot.patterns.iter_mut().zip(walled) {
+        if let Some(Times { ends, swing }) = walled.and_then(|walled| walled.find()) {
+            pattern.caveats.push(WALLED);
+            pattern.value.distance = Some(ends);
+            pattern.value.forward = Some(swing);
+        }
+    }
     for pattern in &mut bot.patterns {
         let Some(target) = target(&pattern.value, movement, effort) else {
             continue;

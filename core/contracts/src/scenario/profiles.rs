@@ -8,6 +8,9 @@ use super::aiming::Aiming;
 use super::{HitDamage, Sourced};
 use crate::SCENARIO;
 use std::f64::consts::LN_2;
+use std::fmt;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::Arc;
 
 /// The lowest and highest of some values, of which a game picks one at random.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -601,6 +604,9 @@ pub struct Pattern {
     pub walls: Option<WallTurn>,
     /// What hits make the bot do, if it reacts to them in a way that can show.
     pub reaction: Option<Reaction>,
+    /// How far from the player the bot is in its map, if a wall ahead of it or behind it turns it around. Its movement above
+    /// does not tell that.
+    pub trail: Option<Trail>,
     /// Movement that a person recorded and that the bot repeats, if it does. Its movement to the sides, ahead
     /// and back is then only similar to that.
     pub recording: Option<Recording>,
@@ -787,6 +793,21 @@ impl Half {
             Self::There => Self::Back,
             Self::Back => Self::There,
         }
+    }
+}
+
+/// Distances from the player at fixed times of some runs, one run after the other.
+#[derive(Clone, PartialEq)]
+pub struct Trail(pub Arc<[f32]>);
+
+impl fmt::Debug for Trail {
+    /// Writes a number that differs between trails instead of all distances.
+    fn fmt(&self, out: &mut fmt::Formatter) -> fmt::Result {
+        let mut hasher = DefaultHasher::new();
+        self.0
+            .iter()
+            .for_each(|away| away.to_bits().hash(&mut hasher));
+        write!(out, "Trail({})", hasher.finish())
     }
 }
 

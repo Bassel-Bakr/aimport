@@ -79,6 +79,7 @@ pub(crate) fn pattern(
         }),
         walls: at_walls(profile),
         reaction: reaction.filter(|_| movement.speed > 0.0),
+        trail: None,
         recording: None,
     }
 }

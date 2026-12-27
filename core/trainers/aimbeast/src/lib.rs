@@ -34,6 +34,7 @@ use crate::file::files::{Purpose, parse};
 use crate::file::format::{FString, StructArray, Tag, TagValue, Value};
 use crate::file::schema::{CLASSES, Class, SCENARIO};
 use crate::movement::takes;
+use crate::play::trails;
 use crate::write::bots::searches;
 use contracts::draft::{Draft, Order};
 use contracts::problem::{Location, Problem};
@@ -164,7 +165,12 @@ impl Trainer for Aimbeast {
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
         let file = parse(file, &SCENARIO)?;
-        Ok(read::read(&file, name, find_file, Purpose::Conversion)?)
+        let (mut scenario, report) = read::read(&file, name, find_file, Purpose::Conversion)?;
+        if trails::are_needed(&scenario) {
+            let (played, _) = read::read(&file, name, find_file, Purpose::Play)?;
+            trails::settle(&mut scenario, &played, find_file);
+        }
+        Ok((scenario, report))
     }
 
     /// Plays a scenario in which bots turn around at walls that are close to them.
