@@ -2697,9 +2697,13 @@ appear, and spawns it at once without a custom delay. The end of a `LifeTime` hi
   the path starts at the spawn point, so that the bot first moves to the first waypoint as in KovaaKs, and only comes
   back to the spawn point after the run. Otherwise it starts at the first waypoint, and the report says so. Aimbeast
   gets spawn points along it, as far apart as the bot moves in 0.04 s and used in their order, and a bot that stands
-  still and dies after 0.039 s. So it appears again at the next point at the next check, 25 times a second. A path that
+  still and dies after 0.033 s. So it appears again at the next point at every second check, 25 times a second. A path that
   would need more than 5,000 points gets longer hops, each a whole number of checks. This only works if the bot is the
   only one, because the order covers all spawn points.
+- The life ends 0.007 s before its check, because the game counts it in whole frames (`Delay`, `AB_M_BOT.txt` offset 62699), and the check is a timer. A
+  life that ends in a frame after that of the check costs another 0.02 s. With the 0.039 s until 0.1.0-beta.9, a hop took 50 ms at
+  240 frames a second. With 0.033 s it takes 40 ms from 144 to 4,000 frames a second, 41 at 100 and 43 at 60 [simulated, with the order
+  of the Unreal Engine: first the bot, then the timers]. The bot is there for 83 to 98% of the time.
 
 **Conversion back to KovaaKs.** The Aimbeast reader reads a scenario with `SpawnInOrderID?`, a single bot, at most one
 at a time, at least three spawn points, and a `LifeTime` below 0.1 s, as such a path. Its points are the spawn points in

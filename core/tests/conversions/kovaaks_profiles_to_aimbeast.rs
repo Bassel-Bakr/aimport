@@ -7081,7 +7081,7 @@ fn paths_around_waypoints_become_hops() {
     files.assert_records("", &expected);
     let expected = [
         ("LifeTime?", flag(true)),
-        ("LifeTime", float(0.039)),
+        ("LifeTime", float(0.033)),
         ("EnableBotMovement?", flag(false)),
     ];
     files.assert_records("Box - A.bot", &expected);

@@ -23,8 +23,9 @@ pub(crate) const CHECK: f64 = 0.02;
 /// next one.
 const FEWEST_CHECKS: f64 = 2.0;
 
-/// Time in seconds by which a life ends before its check.
-const EARLY: f64 = 0.001;
+/// Time in seconds by which a life ends before its check. The game counts a life in whole frames, so with less, it would
+/// often end after its check at 60 to 360 frames a second, and the hop would last for another one.
+const EARLY: f64 = 0.007;
 
 /// Most points along a path.
 const MOST: usize = 5000;
