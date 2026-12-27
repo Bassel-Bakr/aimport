@@ -11,7 +11,7 @@ const REPLACED: [&str; 3] = ["BackSpeedMult", "ForwardSpeedBias", "StrafeSpeedMu
 #[test]
 fn missing_keys_have_the_defaults_of_the_game() {
     Table::read("reader_defaults").check(&[], 3, |row| {
-        let kinds = [&CHARACTER, &DODGE].into_iter();
+        let kinds = [&BOT, &CHARACTER, &DODGE].into_iter();
         let mut kinds = kinds.filter(|kind| kind.name == row.text("section"));
         let settings = kinds.next().expect("the kind is known").read(None);
         let key = row.text("key");
@@ -22,6 +22,8 @@ fn missing_keys_have_the_defaults_of_the_game() {
                 &parse_vector(settings.text(key)).axes(),
                 &row.numbers("value"),
             )
+        } else if ["true", "false"].contains(&row.text("value")) {
+            compare_equal(settings.text(key), row.text("value"))
         } else {
             compare_equal(settings.number(key), Some(row.number("value")))
         }

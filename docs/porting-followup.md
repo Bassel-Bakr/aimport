@@ -3105,8 +3105,7 @@ movement profile ends, its `CooldownTime` starts.
 - With `RandomizeDodgeProfiles` alone, the cooldown does not count, and each profile comes once before any comes again [confirmed: the
   function was run]. It takes the weight of the drawn one away, and gives all of them theirs back when none is left. So the weights only
   decide about the order, and all profiles come equally often. A death changes nothing about which ones are left. The playback does the
-  same. What the game does if a file does not have the setting is not known, so the
-  weights count then (18 scenarios). In a fixed order, a profile with a cooldown is skipped.
+  same. A file without the setting has repeats (18 scenarios, C-102), so the weights and the cooldowns count then. In a fixed order, a profile with a cooldown is skipped.
 - With a single profile, nothing changes.
 
 **Conversion.** Aimbeast has no cooldown. AimPort plays 20,000 changes with fixed dice and gives each profile the weight
@@ -3454,7 +3453,7 @@ diagonally. A target that nobody has killed stops after its drift and does not d
 **KovaaKs [read in the code].** A bot profile has a `SpawnGroup`, 0 by default. If a bot with another one dies, the game
 does not bring it back. It looks at all other bots of the same group (`CheckForSpawnGroups`, 0x141204630, called at
 0x141205adb): as long as one of them has health left, nothing happens. Once all are dead, each bot of the group comes
-back, after a time between the shortest and the longest respawn delay of the last one. A group does not choose spawn
+back, after the respawn delay of the last one (C-102). A group does not choose spawn
 points.
 
 **Aimbeast [read in the code, not tried in the game]** (docs/aimbeast-decompiled-gaps.md, section 2.5 and L230-232).
@@ -5015,3 +5014,18 @@ without a time once and keeps it until its profile changes, such as "head click 
 10,000 s. Until 0.1.0-beta.9, these bots stood still. 16 own scenarios have some.
 
 **Limits.** If one of the two directions has the weight 0, only the other one is used. In the game, a forced bot also takes a direction with the weight 0 now and then.
+
+## C-102: How long a bot stays away, and the settings that it leaves out
+
+**KovaaKs [confirmed in the machine code of 3.9.10 and 3.9.16]** (`FUN_141205860`, `FUN_141204630` and `FUN_141214b90` of 3.9.10). A dead bot comes back after
+`MinRespawnDelay` of its character. Only if its bot profile has `UseMinimumRespawnTime=false`, the game draws a time between `MinRespawnDelay` and
+`MaxRespawnDelay`. The setting is on in 3,127 of 3,238 installed bot profiles that have it, and also for those without it.
+
+**Settings that a bot leaves out [confirmed: the functions of the game were run]** (constructor `0x140eb0870` and reader `0x141345b00` of 3.9.10). The asset
+`ProfileDefaults` (C-027) has none for bots, so the constructor decides. `RandomizeDodgeProfiles`, `RepeatDodgeProfileEntries` and `UseMinimumRespawnTime` are on, and
+all other switches are off. The rows `Bot Profile` of `reader_defaults.tsv` have them, and a test compares them with those of the reader.
+
+**Conversion.** To Aimbeast, the delay is `MinRespawnDelay` twice, unless the setting is off. To KovaaKs, the setting is off if the two delays of Aimbeast differ.
+
+**Until 0.1.0-beta.9**, AimPort drew the time in every case. 197 installed scenarios have such bots with two different delays, such as Ascended Tracking 90 (0.5 s, not
+0.5 to 5 s) and Midair Mix (1 s, not 1 to 5 s). In the other direction, bots always came back after the shorter delay of Aimbeast.

@@ -1,8 +1,27 @@
 # Values of keys that a file leaves out, as the constructor makes them; the game's object ProfileDefaults may replace those of characters and weapons
 # recorded in KovaaKs 3.9.16 (sha256 272222f07cc6e74a698f7df0b8fd93c1cdc8e497b06d3bec1ad53127d85d473a), same in 3.9.10 (sha256 d63c7267424ac5fda9d9f545c95be615b7be399e6d59df998785f4d18f06b2ca)
-# functions: 3.9.16 140d08460 = 3.9.10 140eb0ab0; 3.9.16 140d08950 = 3.9.10 140eb0fa0; 3.9.16 1411a9180 = 3.9.10 141347780; 3.9.16 1411af040 = 3.9.10 14134d640
+# functions: 3.9.16 140d08460 = 3.9.10 140eb0ab0; 3.9.16 140d08950 = 3.9.10 140eb0fa0; 3.9.16 1411a9180 = 3.9.10 141347780; 3.9.16 1411af040 = 3.9.10 14134d640; 3.9.16 140d08220 = 3.9.10 140eb0870; 3.9.16 1411a7500 = 3.9.10 141345b00
 # compare with: core/trainers/kovaaks/src/file/kinds/tests.rs
 # section	key	value
+Bot Profile	DodgeProfileMinChangeTime	1
+Bot Profile	DodgeProfileMaxChangeTime	5
+Bot Profile	UseWeapons	false
+Bot Profile	SeeThroughWalls	false
+Bot Profile	NoDodging	false
+Bot Profile	StandStillUntilHurt	false
+Bot Profile	NoAiming	false
+Bot Profile	SpawnGroup	0
+Bot Profile	AbilityUseTimer	0.1
+Bot Profile	UseAbilityFrequency	1
+Bot Profile	UseAbilityFreqMinTime	0.3
+Bot Profile	UseAbilityFreqMaxTime	0.6
+Bot Profile	ShowLaser	false
+Bot Profile	RandomizeDodgeProfiles	true
+Bot Profile	RepeatDodgeProfileEntries	true
+Bot Profile	UseMinimumRespawnTime	true
+Bot Profile	DisableScoring	false
+Bot Profile	RestartDodgeProfileTimerOnRespawn	false
+Bot Profile	Untargetable	false
 Character Profile	BackSpeedMult	0
 Character Profile	DamageKnockbackFactor	4
 Character Profile	ForwardSpeedBias	0

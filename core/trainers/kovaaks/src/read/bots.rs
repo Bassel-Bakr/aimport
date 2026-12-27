@@ -20,7 +20,7 @@ use crate::read::{abilities, characters, player};
 use crate::session::read as sessions;
 use crate::session::teams::{has_enemies, is_mate};
 use crate::spawn::room::free_radius;
-use crate::spawn::{groups, read as slots};
+use crate::spawn::{groups, read as slots, respawns};
 use crate::weapon::{fuses, gunfire, hits};
 use contracts::scenario::profiles::{Bot, Change, Character, Pattern, Renewal, Weapon};
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
@@ -99,7 +99,7 @@ fn bot(
         keeps_view: profile.flag("NoAiming"),
         finds_late,
         blocks: !body.value.flag("DisableCharacterCollision"),
-        respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
+        respawn_delay: respawns::read(profile, &body.value),
         free_radius: free_radius(&body.value),
         free_box: None,
         is_helper: is_mate || (!scores && invincible.value),

@@ -136,6 +136,11 @@ const BOT: &[Usual] = &[
         "Longest time of a movement",
         "s",
     ),
+    usual(
+        "UseMinimumRespawnTime",
+        "Always back after the shortest time",
+        "",
+    ),
 ];
 
 /// The usual settings of a weapon.

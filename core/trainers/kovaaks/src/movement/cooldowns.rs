@@ -48,9 +48,7 @@ pub(crate) fn apply(bot: &mut Bot, profile: &Settings, dodges: &[Settings]) {
     }
     if !profile.flag(REPEAT) {
         forget(bot);
-        if profile.get(REPEAT).is_some() {
-            take_turns(bot);
-        }
+        take_turns(bot);
         return;
     }
     let usual = bot.pattern_time;

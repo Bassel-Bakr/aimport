@@ -20,7 +20,7 @@ use crate::movement::write::Dodges;
 use crate::path::aiming::Aim;
 use crate::path::write::{follow, of_bot};
 use crate::session::write::bot_lives;
-use crate::spawn::write as slots;
+use crate::spawn::{respawns, write as slots};
 use crate::weapon::write as weapons;
 use crate::write::abilities;
 use crate::write::map::Body;
@@ -187,6 +187,7 @@ fn settings(bot: &Bot, character: &str, dodges: &Dodges) -> Vec<Pair> {
         ("StandStillUntilHurt", bot.waits.to_string()),
         ("NoAiming", bot.keeps_view.to_string()),
         ("DisableScoring", (!bot.scores).to_string()),
+        respawns::write(bot.respawn_delay),
     ];
     let time = match dodges.names.len() {
         0 | 1 => Range::new(KOVAAKS.write_bots.endless, KOVAAKS.write_bots.endless),

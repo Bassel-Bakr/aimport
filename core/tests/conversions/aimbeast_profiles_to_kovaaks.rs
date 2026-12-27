@@ -2899,10 +2899,12 @@ fn spawn_delay_is_the_bots_own() {
             ("CustomSpawnDelayMax", number(0.75)),
         ];
         let new = convert(&rules, &[("A.bot", Vec::new())]);
-        ["MinRespawnDelay", "MaxRespawnDelay"].map(|key| new.get("Character", "A", key).to_owned())
+        let [min, max] =
+            ["MinRespawnDelay", "MaxRespawnDelay"].map(|key| new.get("Character", "A", key));
+        [min, max, new.get("Bot", "A", "UseMinimumRespawnTime")].map(str::to_owned)
     };
-    assert_eq!(delay("NORMAL"), ["0.5", "0.75"]);
-    assert_eq!(delay("INSTANT"), ["0.001", "0.001"]);
+    assert_eq!(delay("NORMAL"), ["0.5", "0.75", "false"]);
+    assert_eq!(delay("INSTANT"), ["0.001", "0.001", "true"]);
 }
 
 /// A bot does not appear within the blocked area around another one, which

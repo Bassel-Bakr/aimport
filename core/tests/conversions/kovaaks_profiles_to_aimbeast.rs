@@ -2397,12 +2397,14 @@ fn cooldowns_decide_how_often_profiles_come() {
     let repeats = "RepeatDodgeProfileEntries=true";
     let several =
         |cooldowns: [&str; 2], bot| convert("", &with(&two_movement_profiles(cooldowns), "A", bot));
+    let unsaid = several(["CooldownTime=1", "CooldownTime=1"], "NoDodging=false");
+    unsaid.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(true))]);
     let turns = several(["CooldownTime=1", "CooldownTime=1"], repeats);
     turns.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(true))]);
     let rare = several(["", "CooldownTime=2"], repeats);
     rare.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(false))]);
-    let once = several(["", "CooldownTime=2"], "NoDodging=false");
-    let usual = ("MovementProfileWeight02", float(3.0));
+    let once = several(["", "CooldownTime=2"], "RepeatDodgeProfileEntries=false");
+    let usual = ("MovementProfileWeight02", float(1.0));
     once.assert_records("Box - A.bot", &[usual]);
     for (files, has_reason) in [(&turns, false), (&rare, true), (&once, false)] {
         let found = reasons(files, "[Dodge Profile] Other");
@@ -3147,7 +3149,8 @@ fn respawn_delays_are_converted() {
         "[Bot Profile]\nName=B\nCharacterProfile=C\n[Character Profile]\nName=C\n{}\n",
         delay(3.0, 3.0)
     );
-    let sections = with(PROFILES, "Body", &delay(0.5, 2.0));
+    let always_shortest = with(PROFILES, "Body", &delay(0.5, 2.0));
+    let sections = with(&always_shortest, "A", "UseMinimumRespawnTime=false");
     let expected = |on, min, max| {
         [
             ("CustomSpawnDelay?", flag(on)),
@@ -3158,6 +3161,7 @@ fn respawn_delays_are_converted() {
     };
     let files = convert("", &sections);
     files.assert_records("", &expected(true, 0.5, 2.0));
+    convert("", &always_shortest).assert_records("", &expected(true, 0.5, 0.5));
     files.assert_section("[Bot Profile] A", Outcome::Approximated, "");
     let files = convert("AddedBots=A.bot;B.bot;B.bot", &format!("{sections}{other}"));
     files.assert_records("", &expected(true, 3.0, 3.0));

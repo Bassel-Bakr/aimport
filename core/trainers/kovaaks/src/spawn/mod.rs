@@ -2,5 +2,6 @@
 
 pub(crate) mod groups;
 pub(crate) mod read;
+pub(crate) mod respawns;
 pub(crate) mod room;
 pub(crate) mod write;
