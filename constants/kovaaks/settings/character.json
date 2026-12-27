@@ -132,7 +132,7 @@
       ["AerialVerticalBreakingFriction", ""],
       ["RespawnInvulnTime", ""],
       ["RespawnAnimationDuration", ""],
-      ["AllowBufferedJumps", ""],
+      ["AllowBufferedJumps", "true"],
       ["LeanAngle", ""],
       ["LeanDisplacement", ""],
       ["AirJumpExtraControl", ""],

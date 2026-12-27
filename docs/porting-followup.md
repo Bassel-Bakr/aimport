@@ -848,6 +848,19 @@ jump also moves the speed to the side toward the direction times `MaxSpeed` by `
 air jumps are filled by the Blueprint in every frame on the ground. A new body has none, so it cannot
 jump in the air before it first lands.
 
+**The key of a jump [confirmed: the function was run in all its states]** (`FUN_14120cfc0`, `c011_jumps.tsv`). A held key makes a character jump in the first frame in which it
+may: on the ground, or in the air with a jump left. It was then used for both. In the air, it counts again once it was up. On the ground, it counts again once it was up there,
+or anywhere with `AllowBufferedJumps`. With `CanPogoJump`, a jump does not use it up on the ground. So with `AllowBufferedJumps`, a bot that
+presses its key in the air and still holds it when it lands jumps at once. 129 scenarios have such bots that only jump from the ground and by
+chance. Since 2026-12-27, the simulation plays all of that. Before, only the moment counted in which a bot presses the key.
+
+**After it appears [read in the code and in the Blueprint `FPSCharacter`].** The key counts as used on the ground (`SetStuffToMax`, `FUN_141214080`), until it was up or
+`UnblockJump` frees it after 0.2 s, even if a bot holds it all the time or has just used it for a jump. And nobody jumps before
+`UnblockSpawnJump`. That comes 0.11 s after the first appearance. After each respawn, `RespawnAnimationDuration` comes on top, and 0.01 s: the body is there and
+moves, but its jumps are blocked that long. 49 scenarios have jumping bots that die, with such a time, mostly 0.5 s. The simulation plays that too. Flyers and
+jetpacks are not blocked. Also at the end of that time, the game sets the health to the highest one again and turns on flights with `FlightObeysPitch` (4 scenarios); the
+simulation does neither. Aimbeast has nothing like it, so a converted bot may jump at once.
+
 A key that is still held at a landing makes jumps about 2.5% rarer in the middle of 63 scenarios, and 23%
 in Smooth Thin Strafes Raspberry. This depends on the whole flight and is not converted. Neither is
 `AirJumpExtraControl`, which matters for 5 scenarios: the three Pasu Revosect, Pasu Viscose Entry Small

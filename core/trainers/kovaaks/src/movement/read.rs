@@ -11,7 +11,7 @@ use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 
 use contracts::scenario::profiles::{
-    AirJumps, Bot, Directions, Flight, Jetpack, Movement, Pattern, Range,
+    AirJumps, Bot, Directions, Flight, Jetpack, JumpKey, Movement, Pattern, Range,
 };
 use support::settings::Settings;
 
@@ -63,6 +63,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         jump_speed,
         air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed.max > 0.0),
         keeps_jumping: profile.flag("CanPogoJump"),
+        jump_key: Some(jump_key(profile)),
         fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
         step_height: number("StepUpHeight"),
         steepest_slope: KOVAAKS.movement_slopes.steepest_slope,
@@ -76,6 +77,21 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         }),
     };
     rules::apply(profile, movement)
+}
+
+/// Reads how a held jump key counts, and from when on (docs/porting-followup.md, C-011).
+fn jump_key(profile: &Settings) -> JumpKey {
+    let numbers = &KOVAAKS.movement_read;
+    let appears = numbers.settling + numbers.unblocking;
+    let animation = profile.number("RespawnAnimationDuration");
+    let animation = animation
+        .unwrap_or_default()
+        .max(numbers.shortest_animation);
+    JumpKey {
+        remembers: profile.flag("AllowBufferedJumps"),
+        blocked: [appears, numbers.settling + animation + appears],
+        counts: numbers.jump_counts,
+    }
 }
 
 /// Returns the flight of a character with `FlightObeysPitch`, whose highest speed and acceleration count for all

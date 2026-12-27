@@ -88,6 +88,8 @@ pub struct Slot<'a, R> {
     next: f64,
     /// The number of its last kind, and what a bot of that takes from its last life.
     past: Option<(usize, Past)>,
+    /// Whether a bot has already been there.
+    was_used: bool,
 }
 
 /// Lets bots appear, live and die. All times are those of the game.
@@ -143,6 +145,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             bot: None,
             next: 0.0,
             past: None,
+            was_used: false,
         });
         Self {
             bots,

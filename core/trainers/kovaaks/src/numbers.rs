@@ -548,6 +548,14 @@ pub struct MovementRead {
     pub frame: f64,
     /// Seconds of fuel that last for a whole run.
     pub endless: f64,
+    /// Seconds after which the game goes on with a character that it has put somewhere (docs/porting-followup.md, C-011).
+    pub settling: f64,
+    /// Seconds after that until it may jump.
+    pub unblocking: f64,
+    /// Shortest time in seconds for the animation of a character that comes back.
+    pub shortest_animation: f64,
+    /// Seconds after which the jump key of a new character counts, even if it was held all the time.
+    pub jump_counts: f64,
     /// Friction that takes all of a speed away at once. The game has it if a file names none.
     pub at_once: f64,
     /// How many cm/s² a character with `FlightObeysPitch` loses for each part of friction in the air while it presses no key.

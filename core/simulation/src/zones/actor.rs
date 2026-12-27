@@ -307,6 +307,11 @@ impl<'a, R: Rule> Actor<'a, R> {
         actor
     }
 
+    /// Tells it that another bot has lived in its place before.
+    pub fn come_back(&mut self) {
+        self.run.climb.come_back();
+    }
+
     /// Returns where the middle of its body is.
     pub fn middle(&self) -> Point {
         self.run.middle()

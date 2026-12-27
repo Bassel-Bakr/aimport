@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::PHYSICS;
-use contracts::scenario::profiles::Jetpack;
+use contracts::scenario::profiles::{Jetpack, JumpKey};
 
 /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
 /// before. It uses no keys.
@@ -277,6 +277,68 @@ fn bots_are_lifted() {
         let is_near = (climb.speed - expected).abs() < 10.0;
         assert!(is_near, "{pushes:?} {jetpack:?}: {}", climb.speed);
     }
+}
+
+/// Returns when a body jumps in three seconds that holds its jump key at some times, in its first or a later life. Each of
+/// its jumps takes about a second.
+fn jumps(remembers: bool, life: usize, is_held: impl Fn(f64) -> bool) -> Vec<f64> {
+    let gravity = 1.0;
+    let speed = gravity * SCENARIO.map.gravity / 2.0;
+    let movement = Movement {
+        gravity,
+        jump_speed: Range::new(speed, speed),
+        jump_key: Some(JumpKey {
+            remembers,
+            blocked: [0.1, 0.6],
+            counts: 0.2,
+        }),
+        ..Movement::default()
+    };
+    let mut dice = Dice(1);
+    let mut climb = Climb::new(None, &mut dice);
+    if life > 0 {
+        climb.come_back();
+    }
+    let mut found = Vec::new();
+    for frame in 0..180 {
+        let now = f64::from(frame) * PHYSICS.clock.frame;
+        climb.hold(&movement, is_held(now), now, &mut dice);
+        if climb.jumped == now {
+            found.push(now);
+        }
+        let room = [0.0, 10_000.0];
+        climb.step(&movement, None, None, room, now, &mut dice);
+    }
+    found
+}
+
+/// Tells whether two lists of times are the same, but for two frames.
+fn are_close(found: &[f64], expected: &[f64]) -> bool {
+    let is_near = |(one, other): (&f64, &f64)| (one - other).abs() < 2.0 * PHYSICS.clock.frame;
+    found.len() == expected.len() && found.iter().zip(expected).all(is_near)
+}
+
+/// A key that a body presses in the air and still holds when it lands makes it jump at once, but only if its game remembers
+/// that it was up.
+#[test]
+fn keys_from_the_air_count_at_the_landing() {
+    let is_held = |now: f64| !(0.8..1.0).contains(&now) && now >= 0.5;
+    let found = jumps(true, 0, is_held);
+    assert!(are_close(&found, &[0.5, 1.5]), "{found:?}");
+    let found = jumps(false, 0, is_held);
+    assert!(are_close(&found, &[0.5]), "{found:?}");
+}
+
+/// A key that is held from the start on counts later, and a body that has come back waits even longer. The time after which
+/// the key counts also frees one that a jump has just used, so a very early jump has another one at its landing.
+#[test]
+fn bodies_wait_for_their_first_jump() {
+    let found = jumps(true, 0, |_| true);
+    assert!(are_close(&found, &[0.2]), "{found:?}");
+    let found = jumps(true, 1, |_| true);
+    assert!(are_close(&found, &[0.6]), "{found:?}");
+    let found = jumps(true, 0, |now| now >= 0.12);
+    assert!(are_close(&found, &[0.12, 1.15]), "{found:?}");
 }
 
 /// A bot draws each next direction and each rest with their chances, and never the same direction twice in a row if it may not.

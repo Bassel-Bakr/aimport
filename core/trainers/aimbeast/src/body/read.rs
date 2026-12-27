@@ -39,6 +39,7 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
             jump_speed: profile.range("JumpVelocity", "JumpVelocity"),
             air_jumps: None,
             keeps_jumping: false,
+            jump_key: None,
             fall_speed: None,
             step_height: profile.number("MaxStepHeight"),
             steepest_slope: profile.number("MaxWalkableAngle"),
@@ -196,6 +197,7 @@ pub(crate) fn physics(
         jump_speed: profile.range("JumpVelocity", "JumpVelocity"),
         air_jumps: None,
         keeps_jumping: false,
+        jump_key: None,
         fall_speed: profile
             .flag("LimitTerminalVelocity?")
             .then(|| profile.number("TerminalVelocity")),

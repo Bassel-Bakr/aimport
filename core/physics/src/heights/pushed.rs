@@ -5,6 +5,7 @@ use super::body::{Body, Drive};
 use super::bounds;
 use super::dice::Dice;
 use crate::PHYSICS;
+use crate::walking::Used;
 use contracts::scenario::profiles::{Bot, Held, Jetpack, Pattern, Range};
 
 /// The zone in which a bot is pushed away from the floor or from the ceiling.
@@ -121,6 +122,7 @@ impl Pushed<'_> {
             let time = body.advance(&drive, edges, most.max(PHYSICS.heights.soon));
             let is_pressed = key.pass(time, dice);
             legs.wait -= time;
+            legs.age += time;
             legs.jump(&mut body, [is_pressed, key.is_held], dice);
         }
     }
@@ -155,6 +157,10 @@ struct Legs<'a> {
     has_landed: bool,
     /// Time until its jetpack works again after a jump.
     wait: f64,
+    /// Time since it appeared.
+    age: f64,
+    /// What its jump key was used for.
+    used: Used,
 }
 
 impl<'a> Legs<'a> {
@@ -164,40 +170,44 @@ impl<'a> Legs<'a> {
             pushed,
             has_landed: false,
             wait: 0.0,
+            age: 0.0,
+            used: Used::default(),
         }
     }
 
-    /// Returns the time until its jetpack works again, if it does not now.
+    /// Returns the time until its jetpack works again or its jump key counts, if they do not now.
     fn time_left(&self) -> f64 {
+        let key = self
+            .used
+            .time_left(&self.pushed.bot.character.movement, self.age);
         if self.wait > PHYSICS.heights.soon {
-            self.wait
+            self.wait.min(key)
         } else {
-            f64::INFINITY
+            key
         }
     }
 
-    /// Lets the bot jump if it has just pressed its key, or if it stands on the floor and jumps as long
-    /// as it holds the key.
-    fn jump(&mut self, body: &mut Body, [is_pressed, is_held]: [bool; 2], dice: &mut Dice) {
+    /// Lets the bot jump if its key, which it may just have pressed or hold, makes it jump.
+    fn jump(&mut self, body: &mut Body, key: [bool; 2], dice: &mut Dice) {
         self.has_landed |= body.stands();
         let movement = &self.pushed.bot.character.movement;
         let (own, delay) = match self.pushed.lift {
             Lift::Jetpack(_) => (0.0, 0.0),
             Lift::Jumps { speed, jetpack } => (speed, jetpack.map_or(0.0, |it| it.delay)),
         };
+        let now = self.age + PHYSICS.heights.soon;
+        if !self.used.works(movement, key, body.stands(), now) {
+            return;
+        }
         let speed = if body.stands() {
-            let jumps = is_pressed || is_held && movement.keeps_jumping;
-            if jumps {
-                dice.within(movement.jump_speed)
-            } else {
-                0.0
-            }
+            dice.within(movement.jump_speed)
         } else {
-            own * f64::from(is_pressed && self.has_landed)
+            own * f64::from(self.has_landed)
         };
         if speed > 0.0 {
             body.jump(speed);
             self.wait = delay;
+            self.used.jump(movement);
         }
     }
 }

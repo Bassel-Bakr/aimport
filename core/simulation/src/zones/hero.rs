@@ -157,6 +157,7 @@ impl<'a> Hero<'a> {
             self.deaths += 1;
             self.born = now + PHYSICS.clock.frame;
             self.run = stand.life();
+            self.run.climb.come_back();
             self.reins = stand.reins(self.deaths);
             return;
         }

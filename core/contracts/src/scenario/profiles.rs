@@ -151,6 +151,9 @@ pub struct Movement {
     /// Whether it jumps again at each landing while it holds its jump key. Any other jump
     /// needs a new press of the key.
     pub keeps_jumping: bool,
+    /// What its jump key does while it holds it. Without this, the key only counts in the moment in which it is
+    /// pressed.
+    pub jump_key: Option<JumpKey>,
     /// Highest speed of falling, if it is limited.
     pub fall_speed: Option<f64>,
     /// Highest step that it walks up.
@@ -176,6 +179,17 @@ impl Movement {
     pub fn floats(&self) -> bool {
         self.flight.is_some() || self.gravity == 0.0
     }
+}
+
+/// How a held jump key counts. It makes a character jump as soon as it may, if the key was up since the last jump.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct JumpKey {
+    /// Whether it also counts on the ground if it was only up in the air. Otherwise, it must have been up on the ground.
+    pub remembers: bool,
+    /// How long nobody jumps after it appeared: in its first life, and in all others.
+    pub blocked: [f64; 2],
+    /// From when on the key counts after it appeared, even if it was not up until then.
+    pub counts: f64,
 }
 
 /// Jumps of a character in the air.

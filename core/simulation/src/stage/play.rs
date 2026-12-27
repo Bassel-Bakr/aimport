@@ -44,6 +44,9 @@ impl<'a, R: Rule> Stage<'a, R> {
             };
             last = next;
         }
+        if self.slots[index].was_used {
+            last.come_back();
+        }
         Some(Living {
             number: self.count,
             kind,
@@ -121,6 +124,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let past = living.actor.past(now - living.born, delay);
         slot.past = past.map(|past| (living.kind, past));
         slot.next = now + delay;
+        slot.was_used = true;
     }
 }
 

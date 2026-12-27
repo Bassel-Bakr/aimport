@@ -2,13 +2,13 @@
 
 use super::*;
 use crate::file::kinds::CHARACTER;
-use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within};
+use crate::recorded::{Cells, Finding, Row, Table, compare, compare_within};
 use contracts::scenario::profiles::Half;
 use physics::PHYSICS;
 
 use physics::heights::dice::Dice;
 use physics::obstacles::Outline;
-use physics::walking::{Body, Climb, Walls};
+use physics::walking::{Body, Climb, Used, Walls};
 use support::settings::parse_signed;
 
 /// The speed depends on the direction, and the way on the bias.
@@ -39,72 +39,78 @@ fn speed_depends_on_the_direction() {
     });
 }
 
-/// What a press of the jump key does depends on where the body is and on what it did before.
+/// What the jump key does depends on where the body is, and on what the key was used for since it was last up.
 #[test]
-fn jump_key_must_be_new() {
-    let ground = Known {
-        reason: "a key that is still held at the landing does not count there, which makes the \
-                 jumps of most bots a few percent rarer and depends on the whole flight",
-        has: |row| {
-            let keys = ["AllowBufferedJumps", "place", "jump key", "crouch key"];
-            let is_released = keys.map(|key| row.text(key)) == ["false", "air", "up", "up"];
-            is_released && row.number("ground key used") == 1.0
-        },
-    };
-    Table::read("c011_jumps").check(&[ground], 160, |row| {
+fn held_keys_make_jumps() {
+    Table::read("c011_jumps").check(&[], 160, |row| {
         let keys = [
             ("JumpVelocity", "800"),
             ("AirJumpVelocity", "700"),
             ("AirJumpCount", "2"),
         ];
-        let movement = read(&row.settings(&CHARACTER, &keys));
-        let is_on_ground = row.text("place") == "ground";
-        let is_held = row.text("jump key") == "held";
-        let used = row.number(if is_on_ground {
-            "ground key used"
-        } else {
-            "air key used"
-        }) == 1.0;
-        let left = row.number("air jumps left");
-        let has_rule = row.text("crouch key") == "up" && row.number("AirJumpExtraControl") == 0.0;
-        if !has_rule {
+        if row.text("crouch key") == "held" || row.number("AirJumpExtraControl") != 0.0 {
             return Finding::NoRule;
         }
-        let may_jump = is_on_ground || left > 0.0;
+        let movement = read(&row.settings(&CHARACTER, &keys));
+        let stands = row.text("place") == "ground";
+        let is_held = row.text("jump key") == "held";
+        let left = row.number("air jumps left");
+        let mut used = Used {
+            ground: row.number("ground key used") == 1.0,
+            air: row.number("air key used") == 1.0,
+            counts: true,
+            life: 0,
+        };
+        let works = used.works(&movement, [false, is_held], stands, 1.0);
+        let jumps = works && (stands || left > 0.0);
+        if jumps {
+            used.jump(&movement);
+        }
         let speed = match movement.air_jumps {
-            Some(air) if !is_on_ground => air.speed,
+            Some(air) if !stands => air.speed,
             _ => movement.jump_speed.max,
         };
-        let jumps = is_held && !used && may_jump;
         let up = if jumps { speed } else { 0.0 };
-        let left = if jumps && !is_on_ground {
-            left - 1.0
-        } else {
-            left
-        };
-        let key = key_after(row, jumps && !movement.keeps_jumping);
-        let velocity = row
-            .text("jump (velocity)")
-            .split(' ')
-            .next()
-            .unwrap_or_default();
-        let velocity = velocity.rsplit(',').next().and_then(parse_signed);
+        let left = if jumps && !stands { left - 1.0 } else { left };
+        let velocity = row.text("jump (velocity)").split(' ').next();
+        let velocity = velocity.unwrap_or_default().rsplit(',').next();
         compare(
-            &[up, left, key],
+            &[up, left, flag(used.ground), flag(used.air)],
             &[
-                velocity.unwrap_or_default(),
+                velocity.and_then(parse_signed).unwrap_or_default(),
                 row.number("air jumps left after"),
                 row.number("ground key used after"),
+                row.number("air key used after"),
             ],
         )
     });
 }
 
-/// Returns 1 if the jump key has no effect on the ground until it is released, and else 0. A jump
-/// may have used it up. The neutral scenario only asks whether it was released.
-fn key_after(row: &Row, uses_up: bool) -> f64 {
-    let is_used = row.text("jump key") == "held" && row.number("ground key used") == 1.0;
-    f64::from(u8::from(is_used || uses_up))
+/// Returns a flag as the tables write it.
+fn flag(is_set: bool) -> f64 {
+    f64::from(u8::from(is_set))
+}
+
+/// Returns after how many seconds a character jumps for the first time that holds its jump key from its appearance on.
+fn first_jump(settings: &[(&'static str, &'static str)], life: usize) -> f64 {
+    let movement = read(&CHARACTER.settings(settings.iter().copied()));
+    let mut used = Used {
+        life,
+        ..Used::default()
+    };
+    let times = (0_u32..1000).map(|step| f64::from(step) / 1000.0);
+    let mut times = times.filter(|now| used.works(&movement, [false, true], true, *now));
+    times.next().expect("it jumps")
+}
+
+/// A character does not jump right after it appeared: the first time not for 0.2 s, and later not before its animation is
+/// over.
+#[test]
+fn nobody_jumps_at_once() {
+    let slow = [("RespawnAnimationDuration", "0.5")];
+    assert_eq!(first_jump(&slow, 0), 0.2);
+    assert_eq!(first_jump(&[], 1), 0.2);
+    assert_eq!(first_jump(&slow, 1), 0.62);
 }
 
 /// A hit multiplies the speed in each direction.

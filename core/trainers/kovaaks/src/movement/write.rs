@@ -17,8 +17,8 @@ use contracts::report::Report;
 use contracts::scenario::Sourced;
 
 use contracts::scenario::profiles::{
-    Bot, Change, Crouching, First, Flight, Half, Held, Jumps, Movement, Pattern, Possession, Range,
-    Reaction, Start, Swing, WallTurn,
+    Bot, Change, Crouching, First, Flight, Half, Held, JumpKey, Jumps, Movement, Pattern,
+    Possession, Range, Reaction, Start, Swing, WallTurn,
 };
 
 /// Reason for a bot whose times go on when its movement profile changes.
@@ -95,6 +95,16 @@ pub(crate) struct Dodges {
     pub(crate) in_order: bool,
 }
 
+/// Returns the settings for how a held jump key counts, and from when on.
+fn jump_key(key: JumpKey) -> [Pair; 2] {
+    let [first, later] = key.blocked;
+    let animation = later - first - KOVAAKS.movement_read.settling;
+    [
+        ("AllowBufferedJumps", key.remembers.to_string()),
+        ("RespawnAnimationDuration", format_number(animation)),
+    ]
+}
+
 /// Returns the settings for how a character moves, and how far it does ahead or back for
 /// each part sideways.
 pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
@@ -124,6 +134,7 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         .map(|(key, value)| (key, format_number(value)))
         .to_vec();
     pairs.push(("CanPogoJump", movement.keeps_jumping.to_string()));
+    pairs.extend(movement.jump_key.into_iter().flat_map(jump_key));
     pairs.push(("BounceOffWalls", movement.bounces.to_string()));
     if let Some(air) = movement.air_jumps {
         pairs.push(("AirJumpCount", air.count.to_string()));

@@ -254,6 +254,74 @@ pub fn time_of(swing: &Swing, is_back: bool) -> Range {
     if is_back { swing.back } else { swing.there }
 }
 
+/// What a jump key was used for since it was last up. The key of a new body counts as used on the ground.
+#[derive(Debug, Clone, Copy)]
+pub struct Used {
+    /// Whether it does nothing on the ground.
+    pub ground: bool,
+    /// Whether it does nothing in the air.
+    pub air: bool,
+    /// Whether the time is over after which it counts in any case.
+    pub counts: bool,
+    /// Whether it is the first life of the body, as 0, or a later one, as 1.
+    pub life: usize,
+}
+
+impl Default for Used {
+    fn default() -> Self {
+        Self {
+            ground: true,
+            air: false,
+            counts: false,
+            life: 0,
+        }
+    }
+}
+
+impl Used {
+    /// Tells whether the key makes a character jump, if it can jump where it is. The key may just have been pressed, or
+    /// be held. The time is that since the character appeared.
+    pub fn works(
+        &mut self,
+        movement: &Movement,
+        [is_pressed, is_held]: [bool; 2],
+        stands: bool,
+        now: f64,
+    ) -> bool {
+        let Some(key) = movement.jump_key else {
+            return is_pressed || (stands && is_held && movement.keeps_jumping);
+        };
+        if !self.counts && now >= key.counts {
+            (self.counts, self.ground) = (true, false);
+        }
+        if now < key.blocked[self.life] {
+            return false;
+        }
+        if !is_held {
+            self.air = false;
+            self.ground &= !(stands || key.remembers);
+        }
+        is_held && !(if stands { self.ground } else { self.air })
+    }
+
+    /// Uses the key for a jump.
+    pub fn jump(&mut self, movement: &Movement) {
+        self.ground |= !movement.keeps_jumping;
+        self.air = true;
+    }
+
+    /// Returns the time until the key counts, if that is still to come.
+    pub fn time_left(&self, movement: &Movement, now: f64) -> f64 {
+        let times = movement
+            .jump_key
+            .map(|key| [key.blocked[self.life], key.counts]);
+        let left = times.unwrap_or_default().map(|time| time - now);
+        left.into_iter()
+            .filter(|left| *left > PHYSICS.heights.soon)
+            .fold(f64::INFINITY, f64::min)
+    }
+}
+
 /// How high a bot is, and how it moves up and down.
 #[derive(Debug)]
 pub struct Climb {
@@ -267,6 +335,8 @@ pub struct Climb {
     left: u32,
     /// Whether it holds its jump key.
     is_held: bool,
+    /// What its jump key was used for.
+    used: Used,
     /// When it decides about the key again.
     until: f64,
     /// When it last jumped.
@@ -284,10 +354,16 @@ impl Climb {
             stands: false,
             left: 0,
             is_held: false,
+            used: Used::default(),
             until: 0.0,
             jumped: f64::NEG_INFINITY,
             upward: Own::new(upward, None, dice),
         }
+    }
+
+    /// Tells it that it has lived before.
+    pub fn come_back(&mut self) {
+        self.used.life = 1;
     }
 
     /// Moves it for a frame, as far down and up as it can get. Others may push it up or down, with a mean
@@ -403,18 +479,23 @@ impl Climb {
 
     /// Lets it jump from the ground or in the air.
     fn jump(&mut self, movement: &Movement, is_pressed: bool, now: f64, dice: &mut Dice) {
-        if self.stands && (is_pressed || (self.is_held && movement.keeps_jumping)) {
+        let key = [is_pressed, self.is_held];
+        if !self.used.works(movement, key, self.stands, now) {
+            return;
+        }
+        if self.stands {
             self.speed = dice.within(movement.jump_speed);
             self.stands = false;
-            self.jumped = now;
         } else if let Some(jumps) = movement.air_jumps
-            && is_pressed
             && self.left > 0
         {
             self.speed = jumps.speed;
             self.left -= 1;
-            self.jumped = now;
+        } else {
+            return;
         }
+        self.jumped = now;
+        self.used.jump(movement);
     }
 
     /// Lets it fall. The pushes of others and its own jetpack can lift it.
