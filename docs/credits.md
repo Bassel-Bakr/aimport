@@ -5,16 +5,16 @@ made it better.
 
 ## People
 
+### [thundah](https://x.com/thundah1337)
+
+Tried conversions and reported exactly what was wrong, with pictures. That is how we found that bots of spawn volumes
+appeared outside of the map, and that fast bots could fly through a floor or a ceiling in Aimbeast.
+
 ### Jude
 
 Suggested recordings for movement that the other game has no settings for, and many different ones, so that a bot does not
 always repeat the same way. Both are in AimPort now: the option "Use recordings", and the export of a stretch with several
 seeds.
-
-### [thundah](https://x.com/thundah1337)
-
-Tried conversions and reported exactly what was wrong, with pictures. That is how we found that bots of spawn volumes
-appeared outside of the map.
 
 ### [Bazhan](https://x.com/Danya_Bazhan)
 
