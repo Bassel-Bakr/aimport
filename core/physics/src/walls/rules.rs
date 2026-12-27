@@ -242,15 +242,19 @@ pub fn leads_away(
     Some(side.sign() * dot(right, normal) + ahead * dot(front, normal))
 }
 
-/// Turns a bot around if its own time is over, as far as its rule allows that. The next time begins at once and not
-/// only at the frame, so that a bot does not turn around less often than it should.
+/// Lets a bot take its next direction if its own time is over, as far as its rule allows that. The next time begins at
+/// once and not only at the frame, so that a bot does not turn around less often than it should.
 pub fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice) {
     if now < own.until {
         return;
     }
     let turns = rule.allows(Side::of(own).opposite());
     let since = own.until.max(now - FRAME);
-    own.go(since, own.is_back != turns, turns, dice);
+    if turns {
+        own.next(since, dice);
+    } else {
+        own.go(since, own.is_back, false, dice);
+    }
     rule.turned(now);
 }
 

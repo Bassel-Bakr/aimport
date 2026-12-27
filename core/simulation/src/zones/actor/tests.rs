@@ -7,7 +7,7 @@ use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{
-    Boost, Dash, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn,
+    Boost, Dash, Draws, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn,
 };
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
@@ -54,6 +54,44 @@ fn watch<T>(
         places.push(look(&actor));
     }
     places
+}
+
+/// Lets a bot live for some seconds in an empty map, and returns the ways to the sides that it takes, each with the time
+/// at which it begins. The way is 0 while it rests.
+fn ways(bot: Bot, time: f64) -> Vec<(f64, f64)> {
+    let height = Height::Stopped;
+    let ways = watch(bot, &map(&[]), (height, None), time, |actor| {
+        let now = actor.frame as f64 * FRAME;
+        actor.run.sides.way(now)
+    });
+    let mut changes: Vec<(f64, f64)> = Vec::new();
+    for (frame, way) in ways.into_iter().enumerate() {
+        if changes.last().is_none_or(|last| last.1 != way) {
+            changes.push((frame as f64 * FRAME, way));
+        }
+    }
+    changes
+}
+
+/// A bot that draws each next direction does that for its whole life, and also takes the same one again.
+#[test]
+fn bots_go_on_drawing_directions() {
+    let second = Range::new(1.0, 1.0);
+    let mut bot = runner();
+    let pattern = &mut bot.patterns[0].value;
+    pattern.sideways = Some(Swing {
+        there: second,
+        back: second,
+        ..Swing::default()
+    });
+    pattern.draws[0] = Some(Draws {
+        chances: [0.5; 2],
+        turns: None,
+        times: [second; 2],
+        rest: second,
+    });
+    let turns = ways(bot, 400.0).len();
+    assert!((160..240).contains(&turns), "{turns}");
 }
 
 /// Returns a bot that flies down for 100 s, then up.
