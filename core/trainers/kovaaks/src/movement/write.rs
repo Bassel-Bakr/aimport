@@ -418,7 +418,10 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     }
     let jumps = pattern.jumps.map(|it| (it.interval, it.held));
     let keys = jumps.or(pattern.crouching.map(|it| (it.interval, it.held)));
-    if let Some(swing) = pattern.upward.or(keys.and_then(turns)) {
+    let is_by_chance = |key: &Jumps| matches!(key.held, Held::ByChance(_));
+    let [up, down] = pattern.lifts.map(|key| key.filter(is_by_chance));
+    let upward_turns = pattern.upward.filter(|_| up.or(down).is_none());
+    if let Some(swing) = upward_turns.or(keys.and_then(turns)) {
         pairs.extend(upward(&swing, reasons));
     }
     if let Some(Crouching {
@@ -434,7 +437,15 @@ fn dodge(pattern: &Pattern, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
     if let Some(Jumps {
         interval,
         held: Held::ByChance(chance),
-    }) = pattern.jumps
+    }) = down.filter(|_| pattern.crouching.is_none())
+    {
+        pairs.push(("CrouchInAirFrequency", format_number(chance)));
+        pairs.extend(range(["MinCrouchTime", "MaxCrouchTime"], interval));
+    }
+    if let Some(Jumps {
+        interval,
+        held: Held::ByChance(chance),
+    }) = pattern.jumps.or(up)
     {
         pairs.push(("JumpFrequency", format_number(chance)));
         pairs.extend(range(["MinJumpTime", "MaxJumpTime"], interval));

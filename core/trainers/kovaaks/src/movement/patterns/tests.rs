@@ -30,6 +30,30 @@ fn bots_hold_their_jump_key_by_chance() {
     });
 }
 
+/// The keys for up and down of a flying bot go by chance or in turns, in which it begins with up.
+#[test]
+fn fliers_have_two_keys() {
+    let (rising, sinking) = (("JumpFrequency", "0.5"), ("CrouchInAirFrequency", "0.25"));
+    let turns = ("AlterateJumpCrouchInput", "true");
+    for (pairs, expected) in [
+        (vec![rising, sinking], [Some(0.5), Some(0.25)]),
+        (vec![rising], [Some(0.5), None]),
+        (vec![rising, sinking, turns], [None; 2]),
+    ] {
+        let in_turns = pairs.contains(&turns);
+        let settings = DODGE.settings(pairs.into_iter());
+        let lifts = lifts(&settings);
+        let chances = lifts.map(|key| match key?.held {
+            Held::ByChance(chance) => Some(chance),
+            Held::InTurns { .. } => None,
+        });
+        assert_eq!(chances, expected);
+        assert_eq!(lifts[1].is_some(), in_turns || expected[1].is_some());
+        let first = first_height(&settings).map(|first| first.half);
+        assert_eq!(first, in_turns.then_some(Half::There));
+    }
+}
+
 /// A movement profile lasts for its own time if its longest one is not 0, and else for that of
 /// the bot.
 #[test]

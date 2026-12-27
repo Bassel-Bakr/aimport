@@ -368,9 +368,9 @@ impl<'a, R: Rule> Actor<'a, R> {
     fn begin(&mut self, now: f64) {
         let Self { run, chances, .. } = self;
         let first = run.pattern.map(|it| it.first).unwrap_or_default();
-        let swings = run
-            .pattern
-            .map_or([None; 3], |it| [it.sideways, it.forward, it.upward]);
+        let swings = run.pattern.map_or([None; 3], |it| {
+            [it.sideways, it.forward, it.steady_upward()]
+        });
         run.until = self
             .role
             .traveler
@@ -608,7 +608,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             let pair = [&mut self.chances.height, &mut self.chances.stoops];
             keys.restart(pattern, now, pair);
         } else if pattern.upright().is_none() {
-            keys.upward.change(pattern.upward, None);
+            keys.upward.change(pattern.steady_upward(), None);
         }
         self.hold(keys);
     }
@@ -665,19 +665,42 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Crouches or stands up if it is time for that, and changes its speed and its acceleration.
     fn stoop(&mut self, now: f64) {
         let own = &self.role.bot.character.movement;
-        let crouching = self.run.pattern.and_then(|pattern| pattern.crouching);
-        let [speed, acceleration] = crouching.map_or([1.0; 2], |crouching| {
-            let how = (crouching.interval, crouching.held);
+        let pattern = self.run.pattern;
+        let [_, how] = pattern.map_or([None; 2], Pattern::keys);
+        if let Some(how) = how {
             let dice = &mut self.chances.stoops;
             self.stoop.step(Place::Second, how, now, dice);
-            if self.stoop.is_down {
-                [crouching.speed, crouching.acceleration]
-            } else {
-                [1.0; 2]
-            }
+        }
+        self.press_lifts(now);
+        let crouching = pattern.and_then(|pattern| pattern.crouching);
+        let crouching = crouching.filter(|_| self.stoop.is_down);
+        let [speed, acceleration] = crouching.map_or([1.0; 2], |crouching| {
+            [crouching.speed, crouching.acceleration]
         });
         self.movement.speed = own.speed * speed;
         self.movement.acceleration = own.acceleration * acceleration;
+    }
+
+    /// Lets a flying bot use its keys for up and down (docs/porting-followup.md, C-100). The one for down is that for crouching.
+    fn press_lifts(&mut self, now: f64) {
+        let pattern = self.run.pattern;
+        let lifts = pattern.map_or([None; 2], |pattern| pattern.lifts);
+        let climb = &mut self.run.climb;
+        climb.lifts = None;
+        if pattern.is_some_and(Pattern::flies_in_turns) {
+            climb.upward.pass(now, &mut self.chances.height);
+            self.stoop.is_down = climb.upward.way(now) < 0.0;
+            return;
+        }
+        if let Some(up) = lifts[0] {
+            let how = (up.interval, up.held);
+            climb
+                .key
+                .step(Place::First, how, now, &mut self.chances.height);
+        }
+        let [up, down] = lifts.map(|key| key.is_some());
+        let held = [up && climb.key.is_down, down && self.stoop.is_down];
+        climb.lifts = (up || down).then_some(held);
     }
 
     /// Lives for a frame, and tells whether it is dead then.

@@ -376,6 +376,8 @@ pub struct Climb {
     jumped: f64,
     /// Its own movement up and down.
     pub upward: Own,
+    /// Whether it holds its keys for up and for down, if each of them goes by chance.
+    pub lifts: Option<[bool; 2]>,
 }
 
 impl Climb {
@@ -391,6 +393,7 @@ impl Climb {
             used: Used::default(),
             jumped: f64::NEG_INFINITY,
             upward: Own::new(upward, None, dice),
+            lifts: None,
         }
     }
 
@@ -429,7 +432,9 @@ impl Climb {
         if height <= low {
             self.speed = 0.0;
             self.drive = Drive::none(self.speed);
-            self.stands = !movement.floats();
+            self.stands = movement
+                .flight
+                .map_or(!movement.floats(), |flight| flight.lands);
             self.left = movement.air_jumps.map_or(0, |jumps| jumps.count);
         } else if height >= high {
             let back = if movement.bounces { -self.speed } else { 0.0 };
@@ -438,9 +443,17 @@ impl Climb {
         }
     }
 
+    /// Returns where it flies, as 1 for up, -1 for down and 0 for neither. Both keys at once cancel each other out.
+    fn way(&self, now: f64) -> f64 {
+        self.lifts.map_or_else(
+            || self.upward.way(now),
+            |[up, down]| f64::from(up) - f64::from(down),
+        )
+    }
+
     /// Tells whether it holds its keys for up and for down. Who flies moves there, and others only jump.
     pub fn holds(&self, movement: &Movement, now: f64) -> [bool; 2] {
-        let way = self.upward.way(now);
+        let way = self.way(now);
         if movement.flight.is_some() {
             [way > 0.0, way < 0.0]
         } else {
@@ -450,7 +463,7 @@ impl Climb {
 
     /// Tells whether a floor or a ceiling stops its own way up or down.
     pub fn is_stopped(&self, [low, high]: [f64; 2], now: f64) -> bool {
-        let way = self.upward.way(now);
+        let way = self.way(now);
         (way > 0.0 && self.height >= high) || (way < 0.0 && self.height <= low)
     }
 
@@ -460,7 +473,8 @@ impl Climb {
             return;
         };
         self.upward.pass(now, dice);
-        let way = self.upward.way(now);
+        let way = self.way(now);
+        self.stands &= way <= 0.0;
         let [most, gain] = if way >= 0.0 {
             [flight.up_speed, flight.up_acceleration]
         } else {

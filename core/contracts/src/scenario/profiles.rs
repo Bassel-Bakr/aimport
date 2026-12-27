@@ -260,6 +260,8 @@ pub struct Flight {
     pub stopping: Option<f64>,
     /// How many cm/s² it loses of its speed to the sides without a key.
     pub level_braking: f64,
+    /// Whether it walks on a floor that it reaches, until it flies up again.
+    pub lands: bool,
 }
 
 impl Flight {
@@ -569,6 +571,9 @@ pub struct Pattern {
     pub draws: [Option<Draws>; 2],
     /// Movement up, then down. Only a flying bot has it.
     pub upward: Option<Swing>,
+    /// When a flying bot holds its keys for up and for down, if it flies with keys. In turns, that is its movement above. If each
+    /// key goes by chance, that movement is one in turns that is similar, or there is none.
+    pub lifts: [Option<Jumps>; 2],
     /// Half of its movement up and down that comes with the first half of its level one, if both are parts of
     /// one movement along a slope. Then they always turn around together, also at a floor or a ceiling.
     pub slope: Option<Half>,
@@ -630,10 +635,31 @@ impl Pattern {
         self.sideways.is_some() || self.forward.is_some()
     }
 
+    /// Returns when the bot holds its key for jumping or flying up, and the one for crouching or flying down.
+    pub fn keys(&self) -> [Option<(Range, Held)>; 2] {
+        let crouching = self.crouching.map(|it| (it.interval, it.held));
+        let [up, down] = self.lifts.map(|it| it.map(|it| (it.interval, it.held)));
+        let jumps = self.jumps.map(|it| (it.interval, it.held));
+        [jumps.or(up), crouching.or(down)]
+    }
+
     /// Returns its movement up and down if that is all of a movement along a slope that is upright.
     pub fn upright(&self) -> Option<Swing> {
+        let has_keys = self.lifts != [None; 2];
         self.upward
-            .filter(|_| self.renewal.is_some() && !self.has_direction())
+            .filter(|_| self.renewal.is_some() && !self.has_direction() && !has_keys)
+    }
+
+    /// Returns its movement up and down, unless each of its two keys for that goes by chance.
+    pub fn steady_upward(&self) -> Option<Swing> {
+        let is_steady = self.lifts == [None; 2] || self.flies_in_turns();
+        self.upward.filter(|_| is_steady)
+    }
+
+    /// Tells whether the bot flies up and down with its two keys in turns.
+    pub fn flies_in_turns(&self) -> bool {
+        let mut keys = self.lifts.iter().flatten();
+        keys.any(|key| matches!(key.held, Held::InTurns { .. }))
     }
 
     /// Tells whether the bot sometimes moves in no direction.

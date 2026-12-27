@@ -2165,7 +2165,7 @@ the time, also between two runs of the game itself. 800 random bots with turns, 
 With 960 on both sides, it is 3.4 cm for the simulation, and 3.3 cm for the game between 480 and 960. So the simulation is as close to the game as the game is to
 itself with other frame rates, and closer than that at 60. The bots that part first were looked at one by one. Two showed a mistake, the corners and the jump key at a
 change of the profile (C-023), and the others decide in the same instant as another event or one frame later. Not in these runs: dashes,
-flights, ramps and edges, other bots, and hits. They were only run on their own (C-008, C-011, C-014 to C-017, C-027).
+ramps and edges, other bots, and hits. They were only run on their own (C-008, C-011, C-014 to C-017, C-027).
 
 The second rule does not know about walls. Three things follow from that:
 
@@ -4997,6 +4997,21 @@ the highest speed off, and the game at 144 fps is 0.68% off from itself at 480) 
 - Without `UseAerialVerticalFriction`, each way begins from rest at once, the character stops at once without a key, and gravity does nothing.
 - With it, the speed loses `AerialVerticalTurningFriction` of itself in a second while the key leads the other way, and
   `AerialVerticalBreakingFriction` without a key. Gravity adds to the acceleration.
+
+**The keys of a flight [run, 2026-12-27].** Up is the jump key and down the crouch key, and both at once cancel each other out:
+
+- With `AlterateJumpCrouchInput`, the first way is always up. A later life goes on with the other key than the last one (C-023).
+- Without it, each key goes by its own chance and times (`JumpFrequency`, `CrouchInAirFrequency`). 25 of 1,928 installed scenarios have bots with both, such as VT
+  psalmTS and Star Clicking, and 13 have ones with only the first. These rise for good.
+- A bot that can crouch in the air crouches while it flies down, so it has the speed for that then (about 19 scenarios).
+- A bot that comes down to a floor lands and walks there with the friction of the ground, also with no key or the one for down. The next key for up lifts it again.
+
+Until then, the simulation began by chance with up or down, let the two keys by chance go in turns, kept a bot with only one of them at its height, crouched at other times than it
+flew down, and let nobody land. With all of that, whole flights were compared like in C-039, 800 bots for 20 s: half of all moments of the simulation are within 11 cm of the game at 240 frames per second,
+and 18 cm of the game at 60. With a floor and 960 frames per second, 373 of 400 bots are never over 1 m apart in 12 s, and 371 of the game at 480.
+
+**Conversion.** It still turns keys by chance into ways in turns, and leaves out the only key of a bot that has one, which the report says. Aimbeast has no landing of a flying bot. The
+first way up counts for bots that never die, because Aimbeast takes it again in each life.
 
 **In AimPort.** The neutral flight has both frictions. A bot with `FlightObeysPitch` that uses two or three of the directions at once gets `1/√n` of the speed
 and the acceleration in each, which is right on average but not in each moment (43 scenarios, 5.9% off, and 0.6% with one speed for all). With `FlightObeysPitch`, the engine also takes 15% of the

@@ -388,6 +388,87 @@ fn floors_stop_or_turn_flying_bots() {
     assert!(turned.last().expect("it lives").z > low + 500.0);
 }
 
+/// Returns when a bot holds a key by a chance in each second.
+fn by_chance(chance: f64) -> Option<Jumps> {
+    Some(Jumps {
+        interval: Range::new(1.0, 1.0),
+        held: Held::ByChance(chance),
+    })
+}
+
+/// A flying bot can hold each of its keys for up and down by chance. Both at once cancel each other out.
+#[test]
+fn fliers_hold_their_keys_by_chance() {
+    let mut room = map(&[]);
+    room.spawn_groups[0].areas[0].position.z = 2000.0;
+    let way = |lifts| {
+        let mut bot = flier();
+        bot.patterns[0].value.lifts = lifts;
+        let places = live(bot, &room, Height::Stopped, 1.0);
+        places[places.len() - 1].z - places[0].z
+    };
+    assert!(way([by_chance(1.0), None]) > 400.0);
+    assert!(way([None, by_chance(1.0)]) < -400.0);
+    assert_eq!(way([by_chance(1.0); 2]), 0.0);
+    assert_eq!(way([by_chance(0.0); 2]), 0.0);
+}
+
+/// The key for down is that for crouching, so a bot that flies with its keys in turns has its other speed while it flies
+/// down. It stops at once without a key.
+#[test]
+fn fliers_crouch_while_they_fly_down() {
+    let mut room = map(&[]);
+    room.spawn_groups[0].areas[0].position.z = 2000.0;
+    let mut bot = flier();
+    let held = Held::InTurns {
+        pause: Range::new(0.25, 0.25),
+    };
+    let interval = Range::new(0.5, 0.5);
+    let flight = bot.character.movement.flight.as_mut().expect("it flies");
+    (flight.turning, flight.stopping) = (1000.0, Some(1000.0));
+    let pattern = &mut bot.patterns[0].value;
+    pattern.upward = Some(Swing {
+        there: interval,
+        back: interval,
+        pause: Range::new(0.25, 0.25),
+        ..Swing::default()
+    });
+    pattern.lifts = [Some(Jumps { interval, held }); 2];
+    pattern.crouching = Some(Crouching {
+        interval,
+        held,
+        speed: 0.5,
+        acceleration: 1.0,
+        height: 1.0,
+    });
+    let usual = bot.character.movement.speed;
+    let seen = watch(bot, &room, (Height::Stopped, None), 5.0, |actor| {
+        let is_slow = actor.movement.speed < usual;
+        [is_slow, actor.run.climb.speed < 0.0]
+    });
+    assert!(seen.iter().all(|[is_slow, sinks]| is_slow == sinks));
+    assert!(seen.contains(&[true, true]) && seen.contains(&[false, false]));
+}
+
+/// A flying bot of a game in which it lands walks on the floor until it flies up again.
+#[test]
+fn fliers_can_land() {
+    for lands in [false, true] {
+        let mut bot = flier();
+        let movement = &mut bot.character.movement;
+        let flight = movement.flight.as_mut().expect("it flies");
+        flight.lands = lands;
+        let time = Range::new(1.0, 1.0);
+        let pattern = &mut bot.patterns[0].value;
+        pattern.first.upward.as_mut().expect("it has one").half = Half::Back;
+        let swing = pattern.upward.as_mut().expect("it flies");
+        (swing.there, swing.back) = (time, time);
+        let look = |actor: &Actor<Turning>| actor.run.climb.stands;
+        let seen = watch(bot, &map(&[]), (Height::Stopped, None), 1.5, look);
+        assert_eq!([seen[30], seen[80]], [lands, false]);
+    }
+}
+
 /// Returns the room with a slope of some degrees that begins 1000 cm before the bot, and a bot that runs there.
 fn hill(angle: f64) -> (Bot, Map) {
     let mut room = map(&[]);

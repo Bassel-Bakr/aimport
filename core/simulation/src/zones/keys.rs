@@ -30,12 +30,11 @@ impl Keys {
 
     /// Goes on with them until a time without a body.
     pub fn idle(&mut self, pattern: &Pattern, time: f64, [height, stoops]: Pair) {
-        if let Some(jumps) = pattern.jumps {
-            let how = (jumps.interval, jumps.held);
+        let [jump, crouch] = pattern.keys();
+        if let Some(how) = jump {
             self.jump.idle(Place::First, how, time, height);
         }
-        if let Some(crouching) = pattern.crouching {
-            let how = (crouching.interval, crouching.held);
+        if let Some(how) = crouch {
             self.crouch.idle(Place::Second, how, time, stoops);
         }
         if pattern.upright().is_none() {
@@ -63,6 +62,6 @@ pub(super) fn restart(
 ) {
     jump.restart(now);
     if pattern.upright().is_none() {
-        upward.restart(pattern.upward, now, dice);
+        upward.restart(pattern.steady_upward(), now, dice);
     }
 }

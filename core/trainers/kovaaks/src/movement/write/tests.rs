@@ -132,6 +132,32 @@ fn other_times_are_approximated() {
     assert_eq!(reasons.len(), 3, "{reasons:?}");
 }
 
+/// The two keys of a flying bot are written with their chances, and not in turns.
+#[test]
+fn flights_by_chance_are_written() {
+    let key = |chance, time| {
+        Some(Jumps {
+            interval: Range::new(time, time),
+            held: Held::ByChance(chance),
+        })
+    };
+    let (pairs, reasons) = show_dodge(&Pattern {
+        upward: Some(Swing::default()),
+        lifts: [key(0.5, 1.0), key(0.25, 2.0)],
+        ..Pattern::default()
+    });
+    for pair in [
+        "JumpFrequency=0.5",
+        "MaxJumpTime=1.0",
+        "CrouchInAirFrequency=0.25",
+        "MaxCrouchTime=2.0",
+    ] {
+        assert!(pairs.contains(&pair.to_owned()), "{pair} {pairs:?}");
+    }
+    assert!(!pairs.contains(&"AlterateJumpCrouchInput=true".to_owned()));
+    assert!(reasons.is_empty(), "{reasons:?}");
+}
+
 /// Reading and writing a file keeps how the speed of the player and of a bot
 /// depends on the direction.
 #[test]

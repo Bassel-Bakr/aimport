@@ -75,6 +75,7 @@ fn even(speed: f64, acceleration: f64, turning: f64) -> Flight {
         turning,
         stopping: Some(turning),
         level_braking: 0.0,
+        lands: false,
     }
 }
 

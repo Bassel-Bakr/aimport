@@ -319,7 +319,9 @@ impl<'a> Run<'a> {
         let pattern = traveler.pattern(&mut came, &mut dice);
         let until = traveler.pattern_end(0.0, pattern, &mut dice);
         let first = pattern.map(|it| it.first).unwrap_or_default();
-        let swings = pattern.map_or([None; 3], |it| [it.sideways, it.forward, it.upward]);
+        let swings = pattern.map_or([None; 3], |it| {
+            [it.sideways, it.forward, it.steady_upward()]
+        });
         let zones = traveler.map.zones.len();
         Self {
             traveler,

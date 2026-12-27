@@ -183,6 +183,7 @@ fn own_flight(profile: &Settings) -> Flight {
             KOVAAKS.movement_read.at_once
         }),
         level_braking: 0.0,
+        lands: true,
     }
 }
 

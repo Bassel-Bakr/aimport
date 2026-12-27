@@ -61,8 +61,12 @@ pub(crate) fn pattern(
             ..swing
         }),
         upward: movement.flight.and_then(|_| upward(profile)),
+        lifts: movement.flight.map_or([None; 2], |_| lifts(profile)),
         slope: None,
-        first: first(profile),
+        first: First {
+            upward: movement.flight.and_then(|_| first_height(profile)),
+            ..first(profile)
+        },
         detour: None,
         jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
         crouching: None,
@@ -129,6 +133,15 @@ fn first(profile: &Settings) -> First {
     }
 }
 
+/// Returns the first direction of a bot that flies up and down with its keys in turns, which is up. It goes on with the other
+/// key in its next life.
+fn first_height(profile: &Settings) -> Option<Start> {
+    turns(profile).map(|_| Start {
+        half: Half::There,
+        returns: false,
+    })
+}
+
 /// Tells whether a bot never takes the first direction of its settings to the sides, or ahead and back.
 fn never_begins(profile: &Settings, sideways: bool) -> bool {
     !returns(profile, sideways) && !matches!(profile.text(resets(sideways)), "" | "InitialSpawn")
@@ -152,17 +165,40 @@ fn returns(profile: &Settings, sideways: bool) -> bool {
 /// Reads how a bot that does not fly uses its jump key, if it does. If it takes turns with the
 /// key for crouching, its chances do not matter (docs/porting-followup.md).
 fn jumps(profile: &Settings) -> Option<Jumps> {
-    if let Some(Swing { there, pause, .. }) = turns(profile) {
-        return Some(Jumps {
-            interval: there,
-            held: Held::InTurns { pause },
-        });
-    }
-    let chance = profile.number("JumpFrequency")?.min(1.0);
-    (chance > 0.0).then(|| Jumps {
-        interval: profile.range("MinJumpTime", "MaxJumpTime"),
-        held: Held::ByChance(chance),
+    in_turns(profile).or_else(|| rising(profile))
+}
+
+/// Reads when a bot holds one of its keys for jumping and crouching, or for flying up and down, if it takes turns with them.
+fn in_turns(profile: &Settings) -> Option<Jumps> {
+    turns(profile).map(|Swing { there, pause, .. }| Jumps {
+        interval: there,
+        held: Held::InTurns { pause },
     })
+}
+
+/// Reads when a bot holds its key for jumping or flying up by chance, if it does.
+fn rising(profile: &Settings) -> Option<Jumps> {
+    let interval = profile.range("MinJumpTime", "MaxJumpTime");
+    by_chance(profile.number("JumpFrequency")?, interval)
+}
+
+/// Returns when a bot holds a key with this chance in each interval, if it ever does.
+fn by_chance(chance: f64, interval: Range) -> Option<Jumps> {
+    let held = Held::ByChance(chance.min(1.0));
+    (chance > 0.0).then_some(Jumps { interval, held })
+}
+
+/// Reads when a flying bot holds its keys for up and for down.
+fn lifts(profile: &Settings) -> [Option<Jumps>; 2] {
+    if let Some(in_turns) = in_turns(profile) {
+        return [Some(in_turns); 2];
+    }
+    let interval = profile.range("MinCrouchTime", "MaxCrouchTime");
+    let sinking = profile.number("CrouchInAirFrequency");
+    [
+        rising(profile),
+        sinking.and_then(|chance| by_chance(chance, interval)),
+    ]
 }
 
 /// Reads how a flying bot moves up and down, if it does both.
