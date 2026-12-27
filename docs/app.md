@@ -272,7 +272,7 @@ direction in all, and a test compares them. In short:
   at the other end.
 - **Changes of the profile** come at the times of the game, not at those that a conversion gets. With `FinishDodgeBeforeSwap?`, the bot first ends the time of its
   direction, and with `ChooseOppositeDirectionOnSwap…` it then takes the opposite one.
-- **Between two of our frames**, these rules see the body go on with its speed, because the game moves it in each of its own frames. If it stood still for 1/60 s, bots that keep a distance would stay at the
+- **Between two of our frames**, these rules see the body where it is at that moment, because the game moves it in each of its own frames. If it stood still for 1/60 s, bots that keep a distance would stay at the
   far end like in the game at 60 frames per second (docs/porting-followup.md, C-038).
 - **Limits.** The game rounds each time up to its next frame, and only looks every third frame where the bot goes, both of which depend on the frame rate.
   The pictures do neither. Each life begins with new counters for the choice, while the game keeps them (C-078). Recorded movement has rules of its own

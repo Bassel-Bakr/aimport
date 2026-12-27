@@ -6,6 +6,7 @@ use crate::zones::acts::Deed;
 use crate::zones::bursts::Bursting;
 use crate::zones::growth::End;
 use crate::zones::hops::Hops;
+use crate::zones::legs::{PROFILE, Walking};
 use crate::zones::wings::Flying;
 use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
@@ -1088,6 +1089,63 @@ fn bots_notice_a_ceiling() {
     assert!(highest < 600.0 && last == highest, "{highest} {last}");
     let (same, last) = speeds(Cue::Touch);
     assert!(same == highest && last < highest - 150.0, "{same} {last}");
+}
+
+/// Rules of a bot that walks ahead until it is close to the player, and back from then on.
+static WALKING: LazyLock<Walking> = LazyLock::new(|| {
+    let names = [
+        "frame",
+        "mark",
+        "is_blind",
+        "keeps_distance",
+        "player.way",
+        "left.way",
+        "right.way",
+        "ahead.way",
+        "back.way",
+        "steer.sides",
+        "steer.ends",
+        "limit",
+    ];
+    let inputs = [&names[..], &PROFILE[..]].concat();
+    let rules = json!({
+        "early": 1e-6,
+        "inputs": inputs,
+        "values": {},
+        "state": {
+            "sides": 0.0, "ends": 0.0,
+            "left.is_close": 0.0, "right.is_close": 0.0, "ahead.is_close": 0.0, "back.is_close": 0.0
+        },
+        "rules": {
+            "begin": ["ends = 1"],
+            "frame": [{ "if": "player.way < limit", "then": ["ends = -1"] }],
+            "turn": [], "change": [], "switch_sides": [], "switch_ends": [], "steer": []
+        }
+    });
+    from_value(rules).expect("they are right")
+});
+
+/// A bot looks from where its body is at that moment, so it turns around in the frame in which it gets too close, and not in the
+/// one before.
+#[test]
+fn bots_look_from_where_they_are() {
+    let walk = |limit: f64| {
+        let change = move |manner: &mut Manner<Turning>| {
+            manner.legs = Some(Arc::new(WALKING.legs(&[("limit", limit)])));
+        };
+        observe(resting(), &map(&[]), change, 1.0, |actor| {
+            (actor.away(), actor.leads(0.0)[1])
+        })
+    };
+    let start = walk(0.0)[0].0;
+    for more in 0..10 {
+        let limit = start - 100.0 - f64::from(more) / 2.0;
+        let places = walk(limit);
+        let turn = places.iter().position(|(_, ahead)| *ahead < 0.0);
+        let turn = turn.expect("it turns around");
+        let [before, after] = [turn - 1, turn].map(|frame| places[frame].0);
+        assert!(before >= limit && after < limit, "{before} {limit} {after}");
+    }
 }
 
 /// Rules of a bot that jumps after half a second and leaps to its right 0.2 s later, or that blinks ahead then, for 0.1 s.

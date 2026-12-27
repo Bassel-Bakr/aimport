@@ -695,10 +695,12 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.ahead.hold(ends, 0.0);
     }
 
-    /// Looks around at the end of a frame of the game, some time after its body was last moved. The game moves the body in
-    /// each of its own frames, so this goes on with its speed. The walls are looked for from where its target was then.
+    /// Looks around at the end of a frame of the game, some time after a frame of the simulation began. Its body is already where
+    /// it is at the end of that, but the game moves it in each of its own frames, so this goes back by its speed. The walls are
+    /// looked for from where its target is at the end.
     fn walk(&mut self, middle: Point, now: f64, since: f64) {
-        let moved = self.run.body.speed.map(|part| part * since);
+        let left = PHYSICS.clock.frame - since;
+        let moved = self.run.body.speed.map(|part| -part * left);
         let place = self.run.middle() + Point::new(moved[0], moved[1], 0.0);
         let stand = Stand {
             middle,

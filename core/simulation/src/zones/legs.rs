@@ -151,7 +151,7 @@ impl Walking {
 pub struct Stand {
     /// The middle of the part of its body that looks, when its body was last moved.
     pub middle: Point,
-    /// How far it has come since then.
+    /// How far away from there it is now.
     pub moved: [f64; 2],
     /// The directions ahead and to the right.
     pub front: [[f64; 2]; 2],
