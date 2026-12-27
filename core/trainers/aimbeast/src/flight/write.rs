@@ -39,14 +39,20 @@ fn slowed(deceleration: f64, speed: f64, acceleration: f64) -> f64 {
     deceleration.min(acceleration.max(speed / AIMBEAST.flight_write.shortest))
 }
 
-/// Returns a movement up and down that pauses at each turn until the bot has stopped, if it slows down faster than it
+/// Returns a movement up and down that pauses at each turn until the bot has stopped, if it slows down much faster than it
 /// speeds up. In a pause, the game takes a speed to 0 but never past it, whether its frames are long or short
-/// (docs/porting-followup.md, C-100).
+/// (docs/porting-followup.md, C-100). Nothing holds a bot in a pause below a sloped ceiling, so all others have none (C-076).
 fn rested(swing: Swing, flight: Flight, slows: [f64; 2]) -> Swing {
     let ways = [
         (flight.up_speed, slows[0], flight.down_acceleration),
         (flight.down_speed, slows[1], flight.up_acceleration),
     ];
+    let numbers = &AIMBEAST.flight_write;
+    let jumps =
+        |(speed, slow, gain)| (slow - gain) * numbers.long_frame > numbers.most_jump * speed;
+    if !ways.into_iter().any(jumps) {
+        return swing;
+    }
     let stops = ways.into_iter().filter(|(_, slow, gain)| slow > gain);
     let rest = stops
         .map(|(speed, slow, _)| speed / slow)
@@ -86,18 +92,75 @@ fn drifts(swing: &Swing, movement: &Movement, flight: Flight) -> bool {
     swing.pause.max > 0.0 && turns(flight) && lost < speed / 2.0
 }
 
-/// Returns a flight whose highest speeds are not above those that the bot reaches within its longest ways up and down. Some
-/// bots have such a high one in their file that only their acceleration limits them.
-fn reached(flight: Flight, swing: &Swing) -> Flight {
-    let least = |speed: f64, acceleration: f64, time: f64| {
-        let most = acceleration * time;
-        if most > 0.0 { speed.min(most) } else { speed }
-    };
-    Flight {
-        up_speed: least(flight.up_speed, flight.up_acceleration, swing.there.max),
-        down_speed: least(flight.down_speed, flight.down_acceleration, swing.back.max),
-        ..flight
+/// A way up or down in turns with another one.
+#[derive(Debug, Clone, Copy)]
+struct Turn {
+    /// How fast the bot gains speed.
+    gain: f64,
+    /// How fast it slows down at the end of it.
+    slow: f64,
+    /// How long it goes on.
+    time: Range,
+}
+
+impl Turn {
+    /// Returns the highest speed that the bot reaches on this way. If it begins with the speed of the last one, it first has
+    /// to brake that, so the longest way after the shortest one is the fastest (docs/porting-followup.md, C-076).
+    fn fastest(self, last: Self) -> f64 {
+        let from_rest = self.gain * self.time.max;
+        let left = 1.0 - self.gain * last.gain / (self.slow * last.slow);
+        let fastest = self.gain * (self.time.max - last.gain * last.time.min / last.slow) / left;
+        let before = last.gain * (last.time.min - fastest / self.slow);
+        if left > 0.0 && before > 0.0 {
+            fastest.min(from_rest)
+        } else {
+            from_rest
+        }
     }
+}
+
+/// Returns how fast a bot slows down before it turns around without a pause.
+fn brakes(flight: Flight) -> [f64; 2] {
+    [
+        braking(flight.up_speed, flight.down_acceleration, flight.turning),
+        braking(flight.down_speed, flight.up_acceleration, flight.turning),
+    ]
+}
+
+/// Returns a flight whose highest speeds are not above those that the bot reaches on its ways up and down. Some bots have
+/// such a high one in their file that only their acceleration limits them.
+fn reached(flight: Flight, swing: &Swing) -> Flight {
+    let least = |speed: f64, most: f64| if most > 0.0 { speed.min(most) } else { speed };
+    let up = Turn {
+        gain: flight.up_acceleration,
+        slow: f64::INFINITY,
+        time: swing.there,
+    };
+    let down = Turn {
+        gain: flight.down_acceleration,
+        slow: f64::INFINITY,
+        time: swing.back,
+    };
+    let limited = |[up, down]: [Turn; 2]| Flight {
+        up_speed: least(flight.up_speed, up.fastest(down)),
+        down_speed: least(flight.down_speed, down.fastest(up)),
+        ..flight
+    };
+    let from_rest = limited([up, down]);
+    if swing.pause.max > 0.0 || !turns(flight) {
+        return from_rest;
+    }
+    let slows = brakes(from_rest);
+    limited([
+        Turn {
+            slow: slows[0],
+            ..up
+        },
+        Turn {
+            slow: slows[1],
+            ..down
+        },
+    ])
 }
 
 /// Returns a movement up and down whose pauses are a part of the times before them.
@@ -137,10 +200,7 @@ pub(crate) fn records(
     } else if stops {
         [movement.braking_deceleration; 2]
     } else {
-        [
-            braking(flight.up_speed, flight.down_acceleration, flight.turning),
-            braking(flight.down_speed, flight.up_acceleration, flight.turning),
-        ]
+        brakes(flight)
     };
     let swing = if turns(flight) {
         rested(swing, flight, slows)

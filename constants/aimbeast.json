@@ -134,7 +134,9 @@
   },
   "flight_write": {
     "air_braking": 1000.0,
-    "shortest": 0.001
+    "shortest": 0.001,
+    "long_frame": 0.0333,
+    "most_jump": 0.1
   },
   "jump_air": {
     "with_jetpack": 0.95

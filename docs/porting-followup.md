@@ -3905,6 +3905,11 @@ surface than 2 cm. That limit holds for all bodies, and only for a surface that 
 than the whole range in a single frame, or if it moves level under a ceiling that comes down faster. `DisableWallDetection?` switches the look off,
 and then the bot flies through floors and ceilings. Until 2026-12-27, this said that nothing but the turn stops a bot.
 
+**Sloped surfaces [run in the interpreter].** When a round ceiling has come down to the target, the limit pushes the target down by 2 cm in each frame. That is
+120 cm/s with 60 frames per second and 600 with 300. A bot that goes 1620 cm/s to the side under a slope of 20° needs 570, so it gets through that slope with 60 frames, and not
+with 300. In a pause between up and down, the limit only holds until the target stays at the same height for one frame. From then on, nothing moves it until the pause is
+over, and it gets through at every frame rate.
+
 What moves is only the component that everybody sees and hits: `c_middle_c`, `sphere_c`, `box_c` or `Mesh`, by the type of the bot (offsets 78277,
 78658 and 79038). The capsule of the bot, which walks and bumps into things, stays at the height where the bot began. So nothing solid stops the
 visible bot when it moves to the side at another height. A round ceiling just comes closer, for which the range and the 2 cm are enough. An edge
@@ -3948,6 +3953,19 @@ flew away. Now it depends on how much of its speed the bot loses in a mean pause
 - Half or more: the pause stays, and the deceleration takes away half of the speed as soon as the friction does.
 - A bot that has no acceleration in one direction ("VT Smoothbot") keeps `BrakingDeceleration`, because it could not turn around with
   the other values.
+
+**Few pauses.** Until 2026-12-27, each bot that slows down faster than it speeds up had a pause of its own in each turn, so that turns are the same at every
+frame rate (C-100). Under a round ceiling, bots went through it in these pauses. Now only those with much stronger brakes have one. In the 120 REVENGE scenarios of KovaaKs, bots went through a
+surface in so many of them, in three runs of 60 s [simulated]:
+
+| Frames per second | 0.1.0-beta.9 | with domes as balls (C-060) | and with few pauses |
+|---|---|---|---|
+| 60 | 15 | 7 | 9 |
+| 120 | 21 | 4 | 6 |
+| 240 | 16 | 3 | 1 |
+| 960 | 14 | 2 | 0 |
+
+These scenarios are also more like the original: 94.4% instead of 93.6%, and 95% instead of 86% for the speed up and down (docs/app.md).
 
 **Checked** with a playback of all 275 bots of the installed KovaaKs scenarios that fly up and down (207 scenarios). It takes the
 numbers from the written files, the rule of the game, and the column of the real map in which the bot appears, and plays 8 runs of
@@ -5060,13 +5078,17 @@ speed in each second and turns 15% of it to the keys. AimPort leaves that out, w
 
 **To Aimbeast.** A flight there has a steady deceleration, so a bot gets the one that stops it as soon as its acceleration `a` and the friction do
 together: `a · x / ln(1 + x)` with `x = friction · speed / a`. If the friction stops it at once, that takes 0.001 s. The speed is the highest one that the
-bot reaches in its longest way, `a · time`, if that is below the one in its file: some have 100,000 cm/s there, such as the bot of SteadyTrack, and would
-brake for longer than their whole way.
+bot reaches, if that is below the one in its file: some have 100,000 cm/s there, such as the bot of SteadyTrack, and would
+brake for longer than their whole way. With a pause before each way, that is `a · time` for the longest way. Without one, a way begins with the speed of the last one, which the bot has to brake first.
+So the fastest way is the longest one after the shortest one, over and over: `v = a · (longest − w / b)` with `w = a · (shortest − v / b)` for the way before and `b` for the
+brakes. In SteadyTrack, that is 627 cm/s instead of 810. Only the very first way, which begins from rest, is faster in KovaaKs. Until 2026-12-27, the converter always
+took `a · time`, so the bot looked further ahead for floors and ceilings than it had to.
 
 **The same at each frame rate [read].** Aimbeast steps a speed straight to its target (`FInterpTo_Constant`, `AB_M_BOT.txt` L8328). The frame in which
 a bot passes 0 still uses the deceleration, so a strong one would throw it far to the other side, up to its full speed, and more so the longer
-the frames are. In a pause, the target is 0, and a speed never goes past its target. So a bot that slows down faster than it speeds up gets
-`FlyPauseSwap` with exactly the time in which it stops, and that much less time for its ways. The game starts such a pause with a timer and ends it
+the frames are. In a pause, the target is 0, and a speed never goes past its target. So a bot that slows down much faster than it speeds up gets
+`FlyPauseSwap` with exactly the time in which it stops, and that much less time for its ways. "Much" is more than a tenth of its speed in a frame of 1/30 s.
+Below that, it gets no pause, because pauses have a price at sloped surfaces (C-076). The game starts such a pause with a timer and ends it
 with a `Delay` (L2095), so it has at least one whole frame without a direction, however short it is. Tests play this rule at 30 to 4000
 frames a second: a turn is never more than two frames off, and never faster than its acceleration.
 

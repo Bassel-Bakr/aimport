@@ -112,6 +112,24 @@ fn turns_are_the_same_at_each_frame_rate() {
     }
 }
 
+/// Only a bot that slows down much faster than it speeds up pauses in its turns.
+#[test]
+fn only_strong_brakes_need_a_pause() {
+    let long = Range { min: 1.0, max: 2.0 };
+    let swing = Swing {
+        there: long,
+        back: long,
+        ..Swing::default()
+    };
+    for (turning, pauses) in [(0.0, false), (2.0, false), (20.0, true)] {
+        let records = written(even(400.0, 800.0, turning), swing);
+        let pause = found(&records, "FlyPauseTimeMin");
+        let time = found(&records, "FlyUpMinTime");
+        assert_eq!(pause > 0.0, pauses, "{turning}: {pause}");
+        assert!((time + pause - 1.0).abs() < 1e-6, "{turning}: {time}");
+    }
+}
+
 /// A bot whose friction stops it at once starts again from rest.
 #[test]
 fn stops_at_once_are_exact() {
@@ -131,8 +149,8 @@ fn stops_at_once_are_exact() {
     assert!((time - 1.0).abs() < 1e-6, "{time}");
 }
 
-/// A bot whose highest speed is far beyond what it reaches brakes from the speed that it has, so most of its time is left
-/// for its way.
+/// A bot whose highest speed is far beyond what it reaches gets the one that it has at the end of a long way after a short
+/// one, a part of which it needs to brake.
 #[test]
 fn speeds_out_of_reach_do_not_count() {
     let time = Range { min: 0.8, max: 0.9 };
@@ -142,9 +160,15 @@ fn speeds_out_of_reach_do_not_count() {
         ..Swing::default()
     };
     let records = written(even(100_000.0, 900.0, 5.0), swing);
-    assert!((found(&records, "FlyUpSpeed") - 810.0).abs() < 0.1);
-    let [way, pause] = ["FlyUpMinTime", "FlyPauseTimeMin"].map(|name| found(&records, name));
-    assert!(way > 0.4 && pause < 0.4, "{way} {pause}");
+    let slow = found(&records, "FlyUpDeceleration");
+    let way = |before: f64, index: usize| {
+        let time = [time.min, time.max][index % 2];
+        900.0 * (time - before / slow)
+    };
+    let reached = (0..100).fold(0.0, way);
+    let speed = found(&records, "FlyUpSpeed");
+    assert!((speed / reached - 1.0).abs() < 0.03, "{speed} {reached}");
+    assert_eq!(found(&records, "FlyPauseTimeMin"), 0.0);
 }
 
 /// The pause in which a bot stops never takes all the time of its way, because a timer without a time never ends.

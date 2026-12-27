@@ -503,6 +503,10 @@ pub struct FlightWrite {
     pub shortest: f64,
 }
 
+    /// How long a frame of the game may be in seconds until its length may change how a flying bot turns around.
+    pub long_frame: f64,
+    /// Which share of its speed a flying bot may gain in such a frame because its brakes are stronger than its engine.
+    pub most_jump: f64,
 /// The numbers of `jump::air`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
