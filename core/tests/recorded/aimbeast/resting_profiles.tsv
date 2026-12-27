@@ -1,0 +1,37 @@
+# How much a bot moves whose movement profiles follow each other, one that moves it (0.5 to 0.7 s in each direction) and one in which it rests; it has FinishDodgeBeforeSwap?
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: LoadMovementProfile (from 8450); UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971)
+# compare with: core/trainers/aimbeast/src/movement/tests.rs, docs/porting-followup.md C-077
+# its ways	KeepDistanceFromPlayer?	seconds of each profile	MinTime and MaxTime of both ways in the profile in which it rests	time with a direction, in percent of the time with the other profile after the first rest
+left and right	no	1	0	0
+left and right	no	1	0.01	97
+left and right	no	1	0.05	97
+left and right	no	1	0.1	92
+left and right	no	2.5	0	0
+left and right	no	2.5	0.01	99
+left and right	no	2.5	0.05	99
+left and right	no	2.5	0.1	98
+left and right	yes	1	0	0
+left and right	yes	1	0.01	97
+left and right	yes	1	0.05	97
+left and right	yes	1	0.1	97
+left and right	yes	2.5	0	0
+left and right	yes	2.5	0.01	99
+left and right	yes	2.5	0.05	99
+left and right	yes	2.5	0.1	99
+ahead and back	no	1	0	0
+ahead and back	no	1	0.01	97
+ahead and back	no	1	0.05	97
+ahead and back	no	1	0.1	94
+ahead and back	no	2.5	0	0
+ahead and back	no	2.5	0.01	99
+ahead and back	no	2.5	0.05	99
+ahead and back	no	2.5	0.1	99
+ahead and back	yes	1	0	0
+ahead and back	yes	1	0.01	97
+ahead and back	yes	1	0.05	97
+ahead and back	yes	1	0.1	94
+ahead and back	yes	2.5	0	0
+ahead and back	yes	2.5	0.01	99
+ahead and back	yes	2.5	0.05	99
+ahead and back	yes	2.5	0.1	98

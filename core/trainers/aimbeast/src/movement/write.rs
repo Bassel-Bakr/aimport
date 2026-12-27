@@ -4,6 +4,7 @@ use crate::common::profiles::{PAUSES, weights};
 use crate::common::steering::back_factor;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
+use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Change, First, Half, Movement, Pattern, Range, Start, Swing};
 
 /// Weight of left and right if the first direction ahead or back is known. The game divides the weights
@@ -12,6 +13,9 @@ const LIGHT: f64 = 1e-3;
 
 /// Seconds that a run usually lasts.
 const USUAL_RUN: f64 = 60.0;
+
+/// Seconds after which a bot that rests chooses its next direction.
+const REST: f64 = 0.05;
 
 /// Reason for a bot that only starts its first life in the same direction each time.
 const FIRST_LIFE: &str =
@@ -31,6 +35,34 @@ pub(crate) struct Life {
     pub time: f64,
     /// Whether it can end within a run.
     pub can_end: bool,
+}
+
+/// Returns the times of the directions that a bot does not take with a movement profile, but with another one. The game
+/// chooses the next direction when the time of the last one is over, and a time of 0 never ends. Then the bot would no longer
+/// move with the other profiles either (docs/porting-followup.md, C-077).
+pub(crate) fn rests(pattern: &Pattern, all: &[&Sourced<Pattern>]) -> Vec<NamedValue> {
+    let rests = |swing: fn(&Pattern) -> Option<Swing>| {
+        swing(pattern).is_none() && all.iter().any(|other| swing(&other.value).is_some())
+    };
+    let times = [
+        (
+            rests(|it| it.sideways),
+            ["LeftMinTime", "LeftMaxTime", "RightMinTime", "RightMaxTime"],
+        ),
+        (
+            rests(|it| it.forward),
+            [
+                "ForwardMinTime",
+                "ForwardMaxTime",
+                "BackMinTime",
+                "BackMaxTime",
+            ],
+        ),
+    ];
+    let times = times.into_iter().filter(|(rests, _)| *rests);
+    times
+        .flat_map(|(_, keys)| keys.map(|key| (key, number(REST))))
+        .collect()
 }
 
 /// Returns the speed in each direction that a bot takes with a movement profile, with how long

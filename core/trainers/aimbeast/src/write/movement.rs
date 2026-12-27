@@ -184,7 +184,10 @@ pub(crate) fn write(
         reasons.extend((is_risky(first) && !looks_first).then_some(OTHER_WAY));
         reasons.extend(jump::write::loss(&pattern.value, bot));
         let keeping = keeping.as_ref().filter(|_| ptr::eq(&pattern.value, main));
-        let changes = changes(&pattern.value, sideways, first, keeping, bot, &mut reasons);
+        let mut changes = changes(&pattern.value, sideways, first, keeping, bot, &mut reasons);
+        if !main.turns {
+            changes.extend(movement::write::rests(&pattern.value, &patterns));
+        }
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
         reasons.extend(reaction::write::loss(&pattern.value, shots));

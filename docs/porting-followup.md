@@ -3764,6 +3764,16 @@ the same ahead and back. With `FinishDodgeBeforeSwap?`, the time of the current 
 changes at least once in the shortest time of a direction, the bot always takes both in turns. 5 bots have the
 switch, all with a change each 0.1 s. For 4 of them, the report said that the directions are random.
 
+**Resting with one profile [run in the interpreter]** (`LoadMovementProfile`, offsets 8450 to 8491). With `FinishDodgeBeforeSwap?`, a change of the
+profile chooses no direction. Only the end of the time of the last one does. In a profile without a direction, that time was 0, and the game
+never ends a time of 0. So the bot stood still for the rest of its life, also with the profiles that move it. Left and right, and ahead and
+back, have times of their own, so each can stop alone. Now a conversion has 0.05 s there if the bot moves that way with another profile.
+`resting_profiles.tsv` has both, and a test compares them. This changes 26 conversions of KovaaKs scenarios: in six, a bot
+stopped for good (such as "e1se Braking Reflex Flick" and "Vertical Nirvana"), and in the others, it did not move ahead and back
+again until it was outside of its distance (such as "LDDH Fixed" and "Flicker Plaza"). **Limit:** a bot that keeps a distance and was
+outside of it moves ahead or back for about half of the time while it should rest, because the game leads it to the other end
+then (C-038). Pauses do not change that.
+
 **Up and down [confirmed]** (L4213-4231). `FlyAvoidRepeatingDodgeDirections` with `FlyForcedUD?` lets the bot take up and
 down in turns, and then a weight of 0 only means that the first direction is the other one. The reader gave such a
 direction no time. Without the switch, the bot chooses at random each time, which is in the report now. 1 of the 2

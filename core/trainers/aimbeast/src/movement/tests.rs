@@ -2,7 +2,7 @@
 
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
-use crate::file::presets::BOT_RECORDS;
+use crate::file::presets::{BOT_RECORDS, MOVEMENT_RECORDS};
 use crate::file::schema::{BOT, MOVEMENT};
 use crate::recorded::{
     NAME, Records, SPEED, STEP, both, changes, check_report, moving, read_bot, read_pattern,
@@ -356,6 +356,39 @@ fn pauses_are_the_same() {
         let profile = [ways(ahead), row.records(&MOVEMENT, &on_the_ground)].concat();
         let pattern = read_pattern(bot, profile).value;
         compare_within(2.0 * STEP, &starts(&pattern), &recorded_starts(row))
+    });
+}
+
+/// A bot that rests with one of its movement profiles moves again with the other one, by the times that AimPort writes.
+#[test]
+fn resting_bots_move_again() {
+    let mut bot = read_bot(moving(), ways(0.7)).value;
+    let mut rest = bot.patterns[0].clone();
+    rest.value.name = "Rest".to_owned();
+    (rest.value.sideways, rest.value.forward) = (None, None);
+    bot.patterns.insert(0, rest);
+    let weapon = read_weapon(Vec::new()).value;
+    let scenario = scenario(bot, weapon);
+    assert!(written(&scenario, &BOT, &BOT_RECORDS).flag("FinishDodgeBeforeSwap?"));
+    let profile = written(&scenario, &MOVEMENT, &MOVEMENT_RECORDS);
+    Table::read("aimbeast/resting_profiles").check(&[], 24, |row| {
+        let keys = match row.text("its ways") {
+            "left and right" => ["LeftMinTime", "LeftMaxTime", "RightMinTime", "RightMaxTime"],
+            _ => [
+                "ForwardMinTime",
+                "ForwardMaxTime",
+                "BackMinTime",
+                "BackMaxTime",
+            ],
+        };
+        let time = row.number("MinTime and MaxTime");
+        if keys
+            .iter()
+            .any(|key| (profile.number(key) - time).abs() > 1e-6)
+        {
+            return Finding::NoRule;
+        }
+        compare_within(5.0, &[100.0], &[row.number("time with a direction")])
     });
 }
 
