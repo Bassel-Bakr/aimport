@@ -465,7 +465,7 @@ impl Hand<'_> {
         let mut speed = None;
         for (stock, push) in pushes {
             let works = push.places[usize::from(!body.is_down)];
-            if wants && works && stock.is_used(&push.ability, now) {
+            if wants && works && stock.is_used(&push.ability, now, draws) {
                 self.health = (self.health - push.cost).min(self.keys.health);
                 let own = if push.stops { 0.0 } else { 2.0 * body.speed };
                 speed = Some(own + push.speed);

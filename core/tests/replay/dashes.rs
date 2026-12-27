@@ -101,22 +101,27 @@ impl Stock {
         }
     }
 
-    /// Brings the charges back that come in some time.
+    /// Brings the charges back that come in some time. A little more than all of them are there one try after the last one
+    /// came back.
     pub(super) fn fill(&mut self, ability: &Ability, time: f64) {
-        self.charges = (self.charges + time / ability.charge.max(TINY)).min(ability.charges);
+        let most = ability.charges + 3.0 * TINY;
+        self.charges = (self.charges + time / ability.charge.max(TINY)).min(most);
     }
 
-    /// Tries to use the ability, and tells whether that worked.
-    pub(super) fn is_used(&mut self, ability: &Ability, now: f64) -> bool {
+    /// Tries to use the ability, and tells whether that worked. If the only charge comes back exactly at a try, the
+    /// lengths of the frames decide whether that is in time (docs/porting-followup.md, C-031).
+    pub(super) fn is_used(&mut self, ability: &Ability, now: f64, draws: &mut Draws) -> bool {
         if now <= self.next_try + TINY {
             return false;
         }
         self.next_try = now + ability.block;
-        if self.charges < 1.0 - TINY || now <= self.next_use + TINY {
+        let is_tied = ability.charges <= 1.0 && (self.charges - 1.0).abs() <= TINY;
+        let is_late = is_tied && self.next_use >= 0.0 && draws.next() < 0.5;
+        if self.charges < 1.0 - TINY || now <= self.next_use + TINY || is_late {
             return false;
         }
         self.next_use = now + ability.delay;
-        self.charges -= 1.0;
+        self.charges = self.charges.min(ability.charges) - 1.0;
         true
     }
 }
@@ -170,7 +175,7 @@ impl Ability {
         for index in 0..TRIES {
             let now = index as f64 * wish.step;
             stock.fill(self, wish.step);
-            if !mood.wants(now, wish, &mut draws) || !stock.is_used(self, now) {
+            if !mood.wants(now, wish, &mut draws) || !stock.is_used(self, now, &mut draws) {
                 continue;
             }
             uses.push(now);
@@ -292,7 +297,8 @@ pub(super) fn shoves(source: &Source, bot: &Settings, character: &Settings) -> V
 #[test]
 fn tries_are_played() {
     for ([step, chance], [charges, charge, delay, block], expected) in [
-        ([0.1, 1.0], [1.0, 3.0, 0.0, 0.1], 3.0),
+        ([0.1, 1.0], [1.0, 3.0, 0.0, 0.1], 3.05),
+        ([0.3, 1.0], [1.0, 3.0, 0.0, 0.0], 3.15),
         ([0.1, 1.0], [1.0, 2.5, 0.0, 1.0], 3.3),
         ([0.1, 1.0], [2.0, 2.5, 0.0, 1.0], 2.5),
         ([0.1, 1.0], [1.0, 0.5, 2.0, 0.1], 2.2),

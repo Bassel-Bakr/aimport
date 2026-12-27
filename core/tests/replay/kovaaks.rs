@@ -719,6 +719,16 @@ impl Judge<'_> {
     /// Returns the places of a character of a team. If it has none, all places are possible. What the
     /// game does without a team is not known, so then only the places of the player's team are not.
     fn places(&self, teams: u64, character: &str) -> Vec<&Spawn> {
+        let found = self.own_places(teams, character);
+        if found.is_empty() {
+            self.spawns.iter().collect()
+        } else {
+            found
+        }
+    }
+
+    /// Returns the places that are for a character of a team.
+    fn own_places(&self, teams: u64, character: &str) -> Vec<&Spawn> {
         let name = character.to_ascii_lowercase();
         let is_for = |spawn: &&Spawn| {
             let names = spawn.characters.as_ref();
@@ -726,12 +736,7 @@ impl Judge<'_> {
             let is_free = teams == 0 && spawn.teams != self.team;
             is_open && (is_free || spawn.teams == 0 || spawn.teams & teams != 0)
         };
-        let found: Vec<_> = self.spawns.iter().filter(is_for).collect();
-        if found.is_empty() {
-            self.spawns.iter().collect()
-        } else {
-            found
-        }
+        self.spawns.iter().filter(is_for).collect()
     }
 
     /// Reads the player at each of its places.
@@ -757,12 +762,33 @@ impl Judge<'_> {
         starts.collect()
     }
 
-    /// Reads the bots of a slot. A slot with several bots has a rotation.
-    fn slot(&self, entry: &str, team: u64) -> Vec<Target> {
+    /// Returns the names of the bots of a slot. A slot with several bots has a rotation.
+    fn names<'a>(&'a self, entry: &'a str) -> Vec<&'a str> {
         let rotation = entry.strip_suffix(".rot");
         let rotation = rotation.and_then(|name| self.source.find("Bot Rotation Profile", name));
-        let names = rotation.map_or_else(|| vec![entry], |it| list(it, "ProfileNames"));
-        let names = names.iter().filter(|name| !name.is_empty());
+        let mut names = rotation.map_or_else(|| vec![entry], |it| list(it, "ProfileNames"));
+        names.retain(|name| !name.is_empty());
+        names
+    }
+
+    /// Tells whether one of the bots of a slot has a spawn point. Without one, none of them ever appears
+    /// (docs/porting-followup.md, C-082).
+    fn appears(&self, entry: &str, team: u64) -> bool {
+        let names = self.names(entry);
+        names.is_empty() || names.iter().any(|name| self.has_place(name, team))
+    }
+
+    /// Tells whether there is a spawn point for a bot of a team.
+    fn has_place(&self, name: &str, team: u64) -> bool {
+        let name = name.strip_suffix(".bot").unwrap_or(name);
+        let bot = self.source.find("Bot Profile", name);
+        let body = bot.and_then(|bot| bot.get("CharacterProfile"));
+        body.is_some_and(|body| !self.own_places(team, body).is_empty())
+    }
+
+    /// Reads the bots of a slot.
+    fn slot(&self, entry: &str, team: u64) -> Vec<Target> {
+        let names = self.names(entry).into_iter();
         names.filter_map(|name| self.target(name, team)).collect()
     }
 
@@ -834,11 +860,14 @@ impl Judge<'_> {
         })
     }
 
-    /// Reads all bots. If all are helpers, they are targets.
+    /// Reads all bots that appear, or all if none does. If all are helpers, they are targets.
     fn targets(&self) -> (Vec<Target>, f64) {
         let teams = list(&self.source.top, "BotTeams").into_iter();
         let teams = teams.map(team).chain(std::iter::repeat(0));
         let slots = list(&self.source.top, "AddedBots").into_iter().zip(teams);
+        let (there, absent): (Vec<_>, Vec<_>) =
+            slots.partition(|(slot, team)| self.appears(slot, *team));
+        let slots = if there.is_empty() { absent } else { there }.into_iter();
         let mut slots: Vec<_> = slots.map(|(slot, team)| self.slot(slot, team)).collect();
         if slots.iter().flatten().all(|bot| bot.is_helper) {
             for bot in slots.iter_mut().flatten() {

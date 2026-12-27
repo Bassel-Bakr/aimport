@@ -55,6 +55,17 @@ pub static TO_AIMBEAST: Limits = Limits {
             scenarios: &["TSK WHAT THE Tracking"],
         },
         Known {
+            cause: "the replay takes the mean time until the game notices a waypoint, and a fast bot flies up to 180 cm \
+                    in between (C-051)",
+            findings: &[PLACES],
+            scenarios: &[
+                "TSK - Box Tracking",
+                "TSK - Box Tracking 3D",
+                "TSK - Box Tracking Close",
+                "TSK - Box Tracking Small",
+            ],
+        },
+        Known {
             cause: "props that only look good are left out close to the player, because they would stop shots in \
                     Aimbeast (C-060)",
             findings: &[VIEW],
