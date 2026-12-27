@@ -143,8 +143,10 @@ impl<'a> Run<'a> {
             };
             fate.touched.entry(index).or_insert(side);
             match zone.effect {
-                Effect::Hurt(harm) => fate.is_hurt |= self.hurt(index, harm, now),
-                Effect::Move(passage) if !was_inside => {
+                Effect::Hurt(harm) => {
+                    fate.is_hurt |= self.hurt(index, harm, now, was_inside);
+                }
+                Effect::Move(passage) if !was_inside && self.passages.is_empty() => {
                     self.passages.push((now + passage.delay, passage));
                 }
                 effect if !was_inside => {
@@ -165,8 +167,9 @@ impl<'a> Run<'a> {
     }
 
     /// Lets a zone take away health, if it can by now, and tells whether it does. One around a character
-    /// that appears does so after its pause, because it hurt the character before the life began.
-    fn hurt(&mut self, index: usize, harm: Harm, now: f64) -> bool {
+    /// that appears does so after its pause, because it hurt the character before the life began. As long as the character
+    /// stays, the pauses follow each other without the rest of a frame between them.
+    fn hurt(&mut self, index: usize, harm: Harm, now: f64, was_inside: bool) -> bool {
         let Traveler {
             character,
             is_player,
@@ -179,7 +182,8 @@ impl<'a> Run<'a> {
         if now < self.ready[index] || is_safe || (*is_player && harm.spares_player) {
             return false;
         }
-        self.ready[index] = now + harm.pause;
+        let last = if was_inside { self.ready[index] } else { now };
+        self.ready[index] = last + harm.pause;
         self.health -= harm.damage;
         true
     }

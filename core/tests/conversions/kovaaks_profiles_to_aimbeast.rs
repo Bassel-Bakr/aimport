@@ -6930,8 +6930,8 @@ fn open_paths_are_reported() {
     assert!(report.contains(reason), "{report}");
 }
 
-/// A jump pad of 3 m around the highest waypoint of [`circle`], which throws up everybody who gets into it.
-const JUMP_PAD: &str = r#"{"type":"gameObject","name":"JumpPad","location":"850.0, -150.0, 600.0",
+/// A teleporter of 3 m around the highest waypoint of [`circle`], which moves everybody who gets into it.
+const TELEPORTER: &str = r#"{"type":"gameObject","name":"Teleporter","location":"850.0, -150.0, 600.0",
     "rotation":"0.0, 0.0, 0.0","scale":"3.0, 3.0, 3.0","properties":[{"name":"Target","value":"up"}]}"#;
 
 /// Returns the names and the objects of twelve waypoints on a circle of 250 cm.
@@ -6945,15 +6945,21 @@ fn circle() -> (String, Vec<String>) {
     (names.join(","), waypoints.collect())
 }
 
-/// A jump pad of the map in the way of a track would throw the bot off it, so the bot hops along its path instead.
+/// A teleporter of the map in the way of a track would take the bot off it, so the bot hops along its path instead. A jump pad
+/// does nothing to a bot that floats.
 #[test]
-fn tracks_need_a_way_without_other_pads() {
+fn tracks_need_a_way_without_teleporters() {
     let (names, mut waypoints) = circle();
     waypoints.push(waypoint("up", 0, 3000));
-    waypoints.push(JUMP_PAD.to_owned());
-    let report = convert_path(&names, true, &waypoints).report.to_string();
+    let convert = |zone: String| {
+        let objects = [waypoints.as_slice(), &[zone]].concat();
+        convert_path(&names, true, &objects).report.to_string()
+    };
+    let report = convert(TELEPORTER.to_owned());
     assert!(!report.contains("track of "), "{report}");
     assert!(report.contains("spawn points used in order"), "{report}");
+    let report = convert(TELEPORTER.replace("Teleporter", "JumpPad"));
+    assert!(report.contains("track of "), "{report}");
 }
 
 /// A bot that goes round along more waypoints follows a track of launch pads if nothing else can get

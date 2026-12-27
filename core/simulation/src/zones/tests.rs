@@ -144,11 +144,11 @@ fn bots_are_thrown_to_a_point() {
     assert!((1313.0..1330.0).contains(&speed.z), "{speed:?}");
 }
 
-/// A bot without gravity falls asleep in a zone that should throw it.
+/// A bot without gravity keeps its speed in a zone that should throw it.
 #[test]
 fn nothing_throws_floating_characters() {
     let peak = Effect::Throw(Point::new(100.0, 0.0, 540.0));
-    assert_eq!(peak.speed(Point::default(), 0.0), Some(Point::default()));
+    assert_eq!(peak.speed(Point::default(), 0.0), None);
     assert_eq!(peak.speed(Point::new(0.0, 0.0, 600.0), 1.0), None);
 }
 

@@ -113,7 +113,7 @@ pub struct Launch {
 
 impl Effect {
     /// Returns the speed that a character gets whose middle is at a point, if it gets one on its own.
-    /// Nothing can throw a character without gravity, which stands still then.
+    /// Nothing can throw a character without gravity, which keeps its speed.
     pub fn speed(&self, middle: Point, gravity: f64) -> Option<Point> {
         match self {
             Self::Launch(launch) => Some(launch.way * launch.speed.mean()),
@@ -122,7 +122,8 @@ impl Effect {
                 let up = (2.0 * GRAVITY * gravity * way.z).sqrt();
                 let time = up / (GRAVITY * gravity);
                 let level = if time > 0.0 { 1.0 / time } else { 0.0 };
-                (way.z >= 0.0).then(|| Point::new(way.x * level, way.y * level, up))
+                let is_thrown = way.z >= 0.0 && gravity > 0.0;
+                is_thrown.then(|| Point::new(way.x * level, way.y * level, up))
             }
             Self::Hurt(_) | Self::Move(_) => None,
         }
