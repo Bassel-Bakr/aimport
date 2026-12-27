@@ -1,10 +1,10 @@
 ---
-label: Terminal Velocity
-scenario: character.movement.fall_speed
+label: –
+scenario: character.movement.drag
 unit: cm/s
-depends on:
-status: inferred
-rules: C-002, C-006, C-010
+depends on: DragCoefficient
+status: confirmed
+rules: C-103
 section: Character
 ---
-The highest speed of the character, also while it falls.
+The speed above which the character is braked, in any direction. With 0, nothing brakes it.

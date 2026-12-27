@@ -11,7 +11,7 @@ use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 
 use contracts::scenario::profiles::{
-    AirJumps, Bot, Directions, Flight, Jetpack, JumpKey, Movement, Pattern, Range,
+    AirJumps, Bot, Directions, Drag, Flight, Jetpack, JumpKey, Movement, Pattern, Range,
 };
 use support::settings::Settings;
 
@@ -64,7 +64,8 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed.max > 0.0),
         keeps_jumping: profile.flag("CanPogoJump"),
         jump_key: Some(jump_key(profile)),
-        fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
+        fall_speed: None,
+        drag: drag(profile),
         step_height: number("StepUpHeight"),
         steepest_slope: KOVAAKS.movement_slopes.steepest_slope,
         bounces: profile.flag("BounceOffWalls"),
@@ -77,6 +78,13 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         }),
     };
     rules::apply(profile, movement)
+}
+
+/// Reads what brakes a character that is too fast, if something does (docs/porting-followup.md, C-103).
+fn drag(profile: &Settings) -> Option<Drag> {
+    let speed = profile.number("TerminalVelocity")?;
+    let rate = profile.number("DragCoefficient")?;
+    (speed > 0.0 && rate > 0.0).then_some(Drag { speed, rate })
 }
 
 /// Reads how a held jump key counts, and from when on (docs/porting-followup.md, C-011).

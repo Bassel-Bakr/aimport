@@ -10,6 +10,7 @@ use contracts::scenario::map::{Map, Spawn};
 use contracts::scenario::profiles::{Character, Possession};
 use geometry::space::Point;
 use physics::PHYSICS;
+use physics::drag::brake;
 
 use physics::obstacles::Obstacles;
 use physics::walking::Walls;
@@ -179,6 +180,7 @@ impl<'a> Hero<'a> {
         };
         let front = [[x, y], [-y, x]];
         run.body.go(movement, ways, front, run.climb.stands, walls);
+        brake(movement, &mut run.body, &mut run.climb);
     }
 }
 

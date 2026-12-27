@@ -41,6 +41,7 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
             keeps_jumping: false,
             jump_key: None,
             fall_speed: None,
+            drag: None,
             step_height: profile.number("MaxStepHeight"),
             steepest_slope: profile.number("MaxWalkableAngle"),
             bounces: false,
@@ -201,6 +202,7 @@ pub(crate) fn physics(
         fall_speed: profile
             .flag("LimitTerminalVelocity?")
             .then(|| profile.number("TerminalVelocity")),
+        drag: None,
         step_height: profile.number("MaxStepHeight"),
         steepest_slope: profile.number("MaxWalkableFloorAngle"),
         bounces: false,

@@ -122,8 +122,8 @@ BrakingFrictionFactor) and L122 (+0x1b4 BrakingDecelerationWalking). The factor 
 **[inferred]** the deceleration unit is cm/s², the usual UE velocity-acceleration unit; no
 explicit unit label exists in the code.
 
-**Corrected on 2026-12-27:** the three vertical frictions do act, through `HandleJump`, on characters that fly (C-100). Only
-`TerminalVelocity` stays unresolved. What follows is the older search.
+**Corrected on 2026-12-27:** the three vertical frictions do act, through `HandleJump`, on characters that fly (C-100), and
+`TerminalVelocity` brakes everybody (C-103). What follows is the older search.
 
 **[unresolved]** `AerialVerticalTurningFriction` (+0x160), `AerialVerticalBreakingFriction`
 (+0x164), `UseAerialVerticalFriction` (+0x168) and `TerminalVelocity` (+0x1c8) have no consumer
@@ -194,8 +194,7 @@ terminal limit is the separate `Check & Limit Terminal Velocity` in `AB_M_BOT.Re
 (not jetpack-only; see above): every tick, for any bot with `LimitTerminalVelocity?` true
 and downward speed above `TerminalVelocity`, it clamps or interpolates `Velocity.Z` to
 `-TerminalVelocity` using `TerminalVelocityDrag` (0 = hard clamp). KovaaKs also has a
-`TerminalVelocity` key; its native consumer was not located (see section 1), but the
-developer patch notes describe it as a falling-character maximum with 0 = no limit.
+`TerminalVelocity` key, which works differently: it brakes the whole speed (C-103).
 
 ## C-003: Spread, in both games
 
@@ -5042,3 +5041,28 @@ all other switches are off. The rows `Bot Profile` of `reader_defaults.tsv` have
 
 **Until 0.1.0-beta.9**, AimPort drew the time in every case. 197 installed scenarios have such bots with two different delays, such as Ascended Tracking 90 (0.5 s, not
 0.5 to 5 s) and Midair Mix (1 s, not 1 to 5 s). In the other direction, bots always came back after the shorter delay of Aimbeast.
+
+## C-103: What brakes a character that is too fast
+
+**KovaaKs [confirmed: the function was run]** (`ApplyTerminalVelocityToCharacter`, `FUN_141203be0` of 3.9.10 and 0x141063610 of 3.9.16, which the Blueprint `FPSCharacter`
+calls in each frame before the character moves). If `TerminalVelocity` is above 0 and the whole speed is higher, in any direction, on the ground and in the air, the
+character loses the share `DragCoefficient` of it per second, but never gets slower than `TerminalVelocity` that way. So it is no limit for falls only,
+as AimPort played it until 0.1.0-beta.9:
+
+- A bot with `MaxSpeed` 1040, `TerminalVelocity` 900 and `DragCoefficient` 18, as in VT Raw Control Novice S5, moves at 900 cm/s and not at 1040.
+- One that also goes up or down has these 900 cm/s for all its directions together, so it is slower to the sides meanwhile.
+- A jump or a push that is faster dies down to that speed.
+- If something accelerates it by more than `DragCoefficient * TerminalVelocity`, it gets faster than that, up to the acceleration divided by `DragCoefficient`. This
+  is so for 35 scenarios with bots that fall, such as VT Air Novice, and for the bots that fly at others to push them.
+
+Without the setting in the file, `DragCoefficient` is 10 [read in the constructor]. `c103_drag.tsv` has the function's answers. 337 of 1,474 installed scenarios have bots with a
+`TerminalVelocity`.
+
+**Simulation.** It plays the frames as if they were endlessly short, so nothing depends on the frame rate: over a time t, a speed v that grows by a per second and is braked
+by the share D becomes `v e^(-D t) + a (1 - e^(-D t)) / D`. The game itself takes `D t` of it in each frame. With a `DragCoefficient` of 100 (16 bots) and fewer than 100 frames
+per second, that turns the character around, which nobody can want and AimPort does not play.
+
+**Conversion.** Nothing brakes a bot of Aimbeast to the sides. So it gets the speeds that the drag leaves it there and in flights, both together if it uses both, and slower
+jumps that get as high. Its falls are limited to `TerminalVelocity`, or to its gravity divided by `DragCoefficient` if that is more. The report says if
+the bot is also slower to the sides in KovaaKs while it jumps or falls fast. To KovaaKs, a limit of falls becomes a `TerminalVelocity` that leaves the bot its level speed and its
+jumps, and a `DragCoefficient` from 10 to 30 that holds its gravity if possible.

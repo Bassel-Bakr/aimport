@@ -2255,8 +2255,8 @@ fn unused_jumps_stay_unused() {
     }
 }
 
-/// A bot has the highest speed of falling that it has in Aimbeast, where it may
-/// slow down to it after a while. KovaaKs has no limit if it is 0.
+/// A bot has the highest speed of falling that it has in Aimbeast, where it may slow down to it after a while. In KovaaKs, the limit
+/// counts for its whole speed, and there is none if it is 0.
 #[test]
 fn falling_speeds_are_converted() {
     let gradually = Err("slows down gradually");

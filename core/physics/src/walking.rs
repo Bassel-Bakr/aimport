@@ -329,6 +329,8 @@ pub struct Climb {
     pub height: f64,
     /// Its speed upwards.
     pub speed: f64,
+    /// What drove it up or down in the last frame.
+    pub drive: Drive<f64>,
     /// Whether it stands.
     pub stands: bool,
     /// How many jumps it has left in the air. It has none before it first lands.
@@ -351,6 +353,7 @@ impl Climb {
         Self {
             height: 0.0,
             speed: 0.0,
+            drive: Drive::default(),
             stands: false,
             left: 0,
             is_held: false,
@@ -380,6 +383,7 @@ impl Climb {
         let frame = PHYSICS.clock.frame;
         let lift = pushes.unwrap_or_default();
         let mut before = None;
+        self.drive = Drive::none(self.speed);
         if movement.flight.is_some() {
             self.speed += lift * frame;
             self.fly(movement, now, dice);
@@ -394,11 +398,13 @@ impl Climb {
         self.height = height.clamp(low, high);
         if height <= low {
             self.speed = 0.0;
+            self.drive = Drive::none(self.speed);
             self.stands = !movement.floats();
             self.left = movement.air_jumps.map_or(0, |jumps| jumps.count);
         } else if height >= high {
             let back = if movement.bounces { -self.speed } else { 0.0 };
             self.speed = self.speed.min(back);
+            self.drive = Drive::none(self.speed);
         }
     }
 
@@ -437,11 +443,15 @@ impl Climb {
         };
         let frame = PHYSICS.clock.frame;
         self.speed *= 1.0 - (friction * frame).min(1.0);
+        self.drive = Drive::none(self.speed);
         if way == 0.0 && flight.stopping.is_some() {
             return;
         }
         let step = gain.abs() * frame;
-        self.speed += (way * most - self.speed).clamp(-step, step);
+        let missing = way * most - self.speed;
+        self.drive.gain = step * missing.signum();
+        self.drive.most = most.max(self.speed.abs());
+        self.speed += missing.clamp(-step, step);
     }
 
     /// Lets a player hold the jump key or not.
@@ -509,8 +519,35 @@ impl Climb {
         if !self.stands {
             let most = PHYSICS.heights.fastest_fall;
             let fastest = movement.fall_speed.unwrap_or(most);
-            let speed = self.speed + (up - pull) * PHYSICS.clock.frame;
+            self.drive = Drive {
+                from: self.speed,
+                gain: (up - pull) * PHYSICS.clock.frame,
+                most: fastest.min(most).max(self.speed),
+            };
+            let speed = self.speed + self.drive.gain;
             self.speed = speed.max(-fastest.min(most));
+        }
+    }
+}
+
+/// What made something faster over a frame.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Drive<T> {
+    /// The speed before that.
+    pub from: T,
+    /// The speed that it would gain over the whole frame if nothing stopped that.
+    pub gain: T,
+    /// The highest speed that it gains.
+    pub most: f64,
+}
+
+impl<T: Default> Drive<T> {
+    /// Returns what does not change a speed.
+    pub fn none(from: T) -> Self {
+        Self {
+            from,
+            gain: T::default(),
+            most: f64::INFINITY,
         }
     }
 }
@@ -556,6 +593,8 @@ pub struct Body {
     pub place: [f64; 2],
     /// Its speed.
     pub speed: [f64; 2],
+    /// What its keys did to its speed in the last frame.
+    pub drive: Drive<[f64; 2]>,
     /// The direction away from the wall that it has just moved against, if any.
     pub touches: Option<[f64; 2]>,
     /// How long ago it began to touch that, up to a frame.
@@ -573,6 +612,7 @@ impl Body {
         Self {
             place,
             speed: [0.0; 2],
+            drive: Drive::default(),
             touches: None,
             ago: 0.0,
             share: 1.0,
@@ -597,6 +637,7 @@ impl Body {
     ) {
         self.share = lead(&movement.directions, keys).1;
         let before = self.speed;
+        self.drive = Drive::none(before);
         if !movement.is_mobile() && before == [0.0; 2] {
             return;
         }
@@ -663,6 +704,7 @@ impl Body {
         let is_too_fast = grip.is_too_fast(speed);
         let Some(way) = way else {
             self.brake(grip, speed, 0.0);
+            self.drive = Drive::none(self.speed);
             return;
         };
         let frame = PHYSICS.clock.frame;
@@ -680,6 +722,11 @@ impl Body {
             speed
         } else {
             grip.most
+        };
+        self.drive = Drive {
+            from: self.speed,
+            gain: way.map(|part| part * grip.acceleration * frame),
+            most,
         };
         self.speed = moved(self.speed, way, grip.acceleration * frame);
         let total = self.speed[0].hypot(self.speed[1]);

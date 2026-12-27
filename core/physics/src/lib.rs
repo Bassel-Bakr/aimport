@@ -1,6 +1,7 @@
 //! How a body walks, jumps, falls, is pushed and meets walls, whatever the game.
 
 pub mod distances;
+pub mod drag;
 pub mod heights;
 pub mod jet;
 pub mod numbers;

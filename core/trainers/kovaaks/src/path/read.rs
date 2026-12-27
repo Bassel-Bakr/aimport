@@ -24,6 +24,7 @@ use contracts::scenario::profiles::{
 };
 use contracts::scenario::{Scenario, Sourced};
 use geometry::space::Point;
+use physics::drag::top_speed;
 
 /// Caveat for a path that becomes a movement to and fro.
 const SWING: &str = "its path becomes a movement to and fro, as seen from where the player appears";
@@ -216,7 +217,7 @@ fn steering(bot: &Bot, follows: Follows, player: Point) -> Steering {
     let movement = &bot.character.movement;
     let aim = Aim::of(&bot.character.hitbox);
     Steering {
-        speed: movement.speed,
+        speed: top_speed(movement),
         acceleration: movement.acceleration,
         friction: movement.friction,
         below: aim.below,
@@ -320,7 +321,7 @@ fn swing(path: &Path, player: Point, bot: &Bot) -> Option<Found> {
         return None;
     };
     let movement = &bot.character.movement;
-    let (speed, acceleration) = (movement.speed, movement.acceleration);
+    let (speed, acceleration) = (top_speed(movement), movement.acceleration);
     let length = (other - one).length();
     if !path.looping || speed <= 0.0 || length < KOVAAKS.path_read.shortest {
         return None;
@@ -400,7 +401,8 @@ fn change_movement(movement: &mut Movement, found: &Found, up: f64) {
     let [side, ahead, _] = found.parts.map(f64::abs);
     let share = |part: f64| part / found.length;
     let level = side.hypot(ahead);
-    let (speed, acceleration) = (movement.speed, movement.acceleration);
+    let (speed, acceleration) = (top_speed(movement), movement.acceleration);
+    movement.drag = None;
     movement.speed = speed * share(level);
     movement.acceleration = acceleration * share(level);
     let part = if side >= KOVAAKS.path_read.shortest {

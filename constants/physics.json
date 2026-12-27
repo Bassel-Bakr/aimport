@@ -16,6 +16,9 @@
   "distances_crossing": {
     "delay": 0.05
   },
+  "drag": {
+    "steps": 16
+  },
   "heights_body": {
     "past": 1e-6,
     "same": 1e-10,

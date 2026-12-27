@@ -771,7 +771,7 @@ fn visible_blocks_that_stop_nothing_are_reported() {
 /// for one that can walk off something and fall.
 #[test]
 fn falling_speeds_are_converted() {
-    let limit = "TerminalVelocity=750";
+    let limit = "TerminalVelocity=750\nDragCoefficient=10";
     let files = convert_with("Body", &format!("{limit}\nMainBBType=Cuboid"));
     let expected = [
         ("LimitTerminalVelocity?", flag(true)),

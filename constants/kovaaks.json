@@ -219,6 +219,7 @@
   "movement_write": {
     "endless": 999.0,
     "slowest_fall": 0.001,
+    "drag": [10.0, 30.0],
     "slowest": 1.0,
     "smallest_part": 0.01,
     "near": 0.01,

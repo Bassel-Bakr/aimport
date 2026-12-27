@@ -5,10 +5,11 @@ use crate::file::kinds::CHARACTER;
 use crate::recorded::{Cells, Finding, Row, Table, compare, compare_within};
 use contracts::scenario::profiles::Half;
 use physics::PHYSICS;
+use physics::drag::brake;
 
 use physics::heights::dice::Dice;
 use physics::obstacles::Outline;
-use physics::walking::{Body, Climb, Used, Walls};
+use physics::walking::{Body, Climb, Drive, Used, Walls};
 use support::settings::parse_signed;
 
 /// The speed depends on the direction, and the way on the bias.
@@ -211,5 +212,35 @@ fn keys_change_the_speed_in_the_air_like_in_the_game() {
         let has_drag = row.text("FlightObeysPitch") == "true";
         let limit = if has_drag { GAP_WITH_DRAG } else { GAP };
         compare_within(limit, &[level, rise.unwrap_or_default()], &[0.0; 2])
+    });
+}
+
+/// A character that is too fast slows down in all directions together. A hundredth of its speed may differ if it gets too fast in
+/// the middle of a frame.
+#[test]
+fn drags_brake_in_all_directions() {
+    Table::read("c103_drag").check(&[], 0, |row| {
+        let movement = read(&row.settings(&CHARACTER, &[]));
+        let [before, gains, expected] =
+            ["speed before", "acceleration", "speed after"].map(|column| row.numbers(column));
+        let gains: Vec<_> = gains
+            .iter()
+            .map(|gain| gain * PHYSICS.clock.frame)
+            .collect();
+        let mut body = Body::new([0.0; 2]);
+        let mut climb = Climb::new(None, &mut Dice(1));
+        body.speed = [before[0] + gains[0], before[1] + gains[1]];
+        climb.speed = before[2] + gains[2];
+        body.drive = Drive::none([before[0], before[1]]);
+        body.drive.gain = [gains[0], gains[1]];
+        climb.drive = Drive::none(before[2]);
+        climb.drive.gain = gains[2];
+        brake(&movement, &mut body, &mut climb);
+        let limit = 1.0 + 0.01 * expected[0].hypot(expected[1]).hypot(expected[2]);
+        compare_within(
+            limit,
+            &[body.speed[0], body.speed[1], climb.speed],
+            &expected,
+        )
     });
 }

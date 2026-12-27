@@ -594,6 +594,9 @@ pub struct MovementWrite {
     pub endless: f64,
     /// Lowest limit for the speed of falling that is written, because 0 means none.
     pub slowest_fall: f64,
+    /// Lowest and highest share of a speed per second that something takes that is written for a limit of falls. The game has the
+    /// lowest one without a setting, and higher ones do harm at few frames per second.
+    pub drag: [f64; 2],
     /// Lowest speed in cm/s of a flight for which its friction is computed.
     pub slowest: f64,
     /// Smallest way ahead for each part sideways that is written, because 0 means 1.

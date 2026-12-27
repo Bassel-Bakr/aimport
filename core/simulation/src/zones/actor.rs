@@ -21,6 +21,7 @@ use geometry::space::Point;
 use physics::PHYSICS;
 use physics::distances::crossing::{Crossing, Sweep};
 use physics::distances::{self, Way, draw};
+use physics::drag::brake;
 
 use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
@@ -1045,6 +1046,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         body.push([self.push.x, self.push.y]);
         body.go(&self.movement, keys, front, run.climb.stands, walls);
+        brake(&self.movement, body, &mut run.climb);
     }
 
     /// Stops moving by itself for a while when it is time for that.

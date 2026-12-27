@@ -156,6 +156,8 @@ pub struct Movement {
     pub jump_key: Option<JumpKey>,
     /// Highest speed of falling, if it is limited.
     pub fall_speed: Option<f64>,
+    /// What brakes it when it is too fast in any direction, if something does.
+    pub drag: Option<Drag>,
     /// Highest step that it walks up.
     pub step_height: f64,
     /// Steepest slope that it walks up, as an angle in degrees.
@@ -179,6 +181,15 @@ impl Movement {
     pub fn floats(&self) -> bool {
         self.flight.is_some() || self.gravity == 0.0
     }
+}
+
+/// What brakes a character that is too fast, whatever its direction is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Drag {
+    /// The speed above which it brakes, and below which it never brings the character.
+    pub speed: f64,
+    /// Share of the speed that it takes in a second.
+    pub rate: f64,
 }
 
 /// How a held jump key counts. It makes a character jump as soon as it may, if the key was up since the last jump.

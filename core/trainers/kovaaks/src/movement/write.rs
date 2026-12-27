@@ -17,7 +17,7 @@ use contracts::report::Report;
 use contracts::scenario::Sourced;
 
 use contracts::scenario::profiles::{
-    Bot, Change, Crouching, First, Flight, Half, Held, JumpKey, Jumps, Movement, Pattern,
+    Bot, Change, Crouching, Drag, First, Flight, Half, Held, JumpKey, Jumps, Movement, Pattern,
     Possession, Range, Reaction, Start, Swing, WallTurn,
 };
 
@@ -105,6 +105,18 @@ fn jump_key(key: JumpKey) -> [Pair; 2] {
     ]
 }
 
+/// Returns what brakes a character in all directions that something else only limits while it falls. It leaves the character its
+/// speed on the ground and that of its jumps (docs/porting-followup.md, C-103).
+fn fall_drag(movement: &Movement) -> Option<Drag> {
+    let numbers = &KOVAAKS.movement_write;
+    let fall = movement.fall_speed?.max(numbers.slowest_fall);
+    let [least, most] = numbers.drag;
+    Some(Drag {
+        speed: fall.hypot(movement.speed).max(movement.jump_speed.max),
+        rate: (movement.gravity / fall).clamp(least, most),
+    })
+}
+
 /// Returns the settings for how a character moves, and how far it does ahead or back for
 /// each part sideways.
 pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
@@ -140,9 +152,9 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         pairs.push(("AirJumpCount", air.count.to_string()));
         pairs.push(("AirJumpVelocity", format_number(air.speed)));
     }
-    if let Some(speed) = movement.fall_speed {
-        let speed = format_number(speed.max(KOVAAKS.movement_write.slowest_fall));
-        pairs.push(("TerminalVelocity", speed));
+    if let Some(drag) = movement.drag.or_else(|| fall_drag(movement)) {
+        pairs.push(("TerminalVelocity", format_number(drag.speed)));
+        pairs.push(("DragCoefficient", format_number(drag.rate)));
     }
     pairs.extend(
         movement

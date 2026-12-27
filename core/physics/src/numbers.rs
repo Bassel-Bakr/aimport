@@ -16,6 +16,8 @@ pub struct Physics {
     pub distances: Distances,
     /// Those of `distances::crossing`.
     pub distances_crossing: DistancesCrossing,
+    /// Those of `drag`.
+    pub drag: Dragging,
     /// Those of `heights::body`.
     pub heights_body: HeightsBody,
     /// Those of `heights::look`.
@@ -34,6 +36,14 @@ pub struct Physics {
     pub walking: Walking,
     /// Those of `walls`.
     pub walls: Walls,
+}
+
+/// Those of `drag`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dragging {
+    /// Number of steps in a frame in which a character may be too fast.
+    pub steps: u32,
 }
 
 /// The times of a run that the file has.

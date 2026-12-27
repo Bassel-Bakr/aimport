@@ -10,7 +10,7 @@ use geometry::space::Point;
 use physics::PHYSICS;
 
 use physics::obstacles::Around;
-use physics::walking::{Body, Walls, directions, dot, moved};
+use physics::walking::{Body, Drive, Walls, directions, dot, moved};
 
 impl<'a> Run<'a> {
     /// Plays it, and returns when the character died.
@@ -109,6 +109,7 @@ impl<'a> Run<'a> {
         let gain = (-along).max(0.0) - into * level;
         self.body.speed = moved(self.body.speed, down, gain);
         self.climb.speed = speed - into * out.z;
+        self.climb.drive = Drive::none(self.climb.speed);
         self.climb.stands = false;
     }
 

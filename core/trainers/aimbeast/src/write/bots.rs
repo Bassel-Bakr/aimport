@@ -25,6 +25,7 @@ use crate::file::schema::BOT;
 use crate::jump::air::time_in_air;
 use crate::jump::{boosts, leaps};
 use crate::movement::freezes;
+use crate::movement::limits;
 use crate::movement::write::Life;
 use crate::reaction::hits::Hits;
 use crate::reaction::knockback::bot_records;
@@ -85,6 +86,8 @@ pub(crate) struct NewBots<'a> {
 
 /// Returns the searches that the bots need that are no helpers.
 pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
+    let limited = limits::settle(scenario);
+    let scenario = limited.as_ref().unwrap_or(scenario);
     let pushes = Pushes::new(scenario, effort, time_in_air);
     let [_, kinds] = without_helpers(&scenario.bots.value.kinds);
     let searches = kinds.iter().flat_map(|kind| {
