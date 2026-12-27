@@ -411,6 +411,8 @@ pub struct DistanceSearch {
 pub struct DistanceWrite {
     /// Time in seconds after which a bot that left its distance decides again.
     pub notice: f64,
+    /// Time in seconds of each way of a bot that has none of its own, so that it stops once it is back in its distance.
+    pub last_way: f64,
 }
 
 /// The numbers of `editing`.

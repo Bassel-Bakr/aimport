@@ -2054,8 +2054,25 @@ found tiny distances in which a bot trembles as often. The numbers looked good (
 wrong. The spectrum of the speed showed it. It is not part of the search, so it is a good check: it differs by
 2.7% in the middle now and by 5.3% with the whole distance.
 
-**Bots without times of their own ahead and back** stop in both games as soon as they are back in their distance, so they
-keep all of it. They do not sweep. Until 0.1.0-beta.2, they got the short part of it that they reach in 0.1 s, as if they
+**Bots without times of their own ahead and back** stop as soon as they are back in their distance, so they
+keep all of it. They do not sweep. Aimbeast only does that by chance [run in the interpreter, 2026-12-27]: while such a bot is too far away, it goes ahead
+and rests by turns, 0.05 s each. If it rests in the moment in which it comes back, it then goes ahead for good, up to the player. In
+the game's own code, 6 of 9 such bots did that, and 33 of 60 in ours. So a conversion gives them a time of 0.03 s ahead and none back. After it, the bot rests,
+half of the time for good, and else it goes on for another 0.03 s. All 9 and all 60 stopped then. How far inside of their distance that was, and when they came
+there:
+
+| Time ahead | Go on to the player | Come back after | Stop inside by (middle, most) |
+|---|---|---|---|
+| none | 33 of 60 | 1.04 s | |
+| 0.01 s | 0 | 1.70 s | 17 cm, 121 cm |
+| 0.03 s | 0 | 0.91 s | 35 cm, 248 cm |
+| 0.05 s | 0 | 0.96 s | 64 cm, 258 cm |
+| 0.08 s | 2 of 60 | 1.04 s | 86 cm, 796 cm |
+
+A bot that starts too close gets that time for its way back instead. Limit: if it leaves its distance at the other end later, which needs a player who
+moves, it can still go on from there to the other one.
+
+Until 0.1.0-beta.2, they got the short part of it that they reach in 0.1 s, as if they
 swept, and stayed at its far end: "Air Voltaic Bot 7 Only" was 2096 to 2701 cm away instead of 894 to 2587 cm. Now it is
 1048 to 2570 cm away.
 

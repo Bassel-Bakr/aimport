@@ -32,6 +32,8 @@ pub(crate) struct NewDistance {
     reason: Option<&'static str>,
     /// The bot, if something better can be searched for.
     target: Option<Target>,
+    /// Whether it starts closer to the player than that.
+    is_too_close: bool,
 }
 
 impl NewDistance {
@@ -72,7 +74,19 @@ impl NewDistance {
             formula,
             reason: (distance.min < distance.max).then_some(reason),
             target,
+            is_too_close: start.is_some_and(|start| start.max < distance.min),
         })
+    }
+
+    /// Returns the records of a movement profile without a movement of its own ahead and back, with which the bot stops as
+    /// soon as it is back in its distance (docs/porting-followup.md, C-038).
+    pub fn stop(&self) -> [NamedValue; 2] {
+        let keys = if self.is_too_close {
+            ["BackMinTime", "BackMaxTime"]
+        } else {
+            ["ForwardMinTime", "ForwardMaxTime"]
+        };
+        keys.map(|key| (key, number(AIMBEAST.distance_write.last_way)))
     }
 
     /// Returns the search for something better, if there is one.

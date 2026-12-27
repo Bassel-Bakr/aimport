@@ -1,5 +1,6 @@
 //! Reads the distance that a bot keeps from the player, and how it moves through it.
 
+use crate::AIMBEAST;
 use crate::common::profiles::{PAUSES, avoids_repeating};
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Passage, Pattern, Range, Rests, Swing};
@@ -65,9 +66,14 @@ fn has_any(profile: &Profile, keys: [&str; 2]) -> bool {
 }
 
 /// Tells whether a bot that comes back to its distance stops there. It then
-/// chooses to go nowhere, which never ends because it takes no time.
+/// chooses to go nowhere, which never ends if it takes no time. Without a weight for ahead and back, it rests as long as one of
+/// both ways takes, so it soon stops too if one of them takes none and the other one hardly any.
 pub(crate) fn stops_in_its_distance(profile: &Profile) -> bool {
-    may_rest(profile) && !has_any(profile, ["ForwardMaxTime", "BackMaxTime"])
+    let times = ["ForwardMaxTime", "BackMaxTime"].map(|key| profile.number(key));
+    let [short, long] = [times[0].min(times[1]), times[0].max(times[1])];
+    let turns = has_any(profile, ["ForwardWeight", "BackWeight"]);
+    let is_short = !turns && long <= AIMBEAST.distance_write.notice;
+    may_rest(profile) && short <= 0.0 && (long <= 0.0 || is_short)
 }
 
 /// Lets a bot move from one end of its distance to the other and back, which it

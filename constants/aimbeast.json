@@ -97,7 +97,8 @@
     "sizes": [[25, 8, 8], [32, 12, 16]]
   },
   "distance_write": {
-    "notice": 0.1
+    "notice": 0.1,
+    "last_way": 0.03
   },
   "editing": {
     "most_files": 1000,

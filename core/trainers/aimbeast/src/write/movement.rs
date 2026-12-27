@@ -112,6 +112,10 @@ pub(crate) fn write(
     reasons.extend(early_moves(bot).filter(|_| is_early));
     events.extend(reaction::write::events(&patterns, bot, shots, reasons));
     records.extend(events::write::records(events, reasons));
+    let is_forced = |pattern: &&Sourced<Pattern>| movement::write::is_forced(&pattern.value);
+    let can_stop = !patterns.iter().any(is_forced);
+    let stop = distance.as_ref().filter(|_| can_stop);
+    let stop = stop.map(NewDistance::stop);
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
         records.extend(distance::write::records(keeping));
@@ -193,6 +197,8 @@ pub(crate) fn write(
         if !main.turns {
             changes.extend(movement::write::rests(&pattern.value, &patterns));
         }
+        let stop = stop.iter().flatten().filter(|_| first.forward.is_none());
+        changes.extend(stop.cloned());
         let name = parts.add(&MOVEMENT, &pattern.value.name, &MOVEMENT_RECORDS, changes)?;
         let target = format!("{name}.{}", MOVEMENT.extension);
         reasons.extend(reaction::write::loss(&pattern.value, shots));

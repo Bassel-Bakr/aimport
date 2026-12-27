@@ -955,6 +955,30 @@ fn distances_are_converted() {
     }
 }
 
+/// A bot without a movement of its own ahead and back gets a very short way back to its distance. Without a time for it, Aimbeast
+/// only lets it stop there by chance, and else it walks on, up to the player.
+#[test]
+fn bots_stop_in_their_distance() {
+    let own = "ToggleForwardBack=true\nMinFBTimeChange=1\nMaxFBTimeChange=1";
+    for (start, pattern, [min, max], ahead, back) in [
+        (3000, "", [0, 2000], 0.03, 0.0),
+        (1500, "", [0, 2000], 0.03, 0.0),
+        (500, "", [1000, 2000], 0.0, 0.03),
+        (3000, "", [2000, 2000], 0.0, 0.0),
+        (3000, own, [0, 2000], 1.0, 1.0),
+    ] {
+        let band = format!("MinTargetDistance={min}\nMaxTargetDistance={max}\n{pattern}");
+        let files = convert_start(&with(PROFILES, "Dodge", &band), start);
+        let expected = [
+            ("ForwardMinTime", float(ahead)),
+            ("ForwardMaxTime", float(ahead)),
+            ("BackMinTime", float(back)),
+            ("BackMaxTime", float(back)),
+        ];
+        files.assert_records("Box - Dodge.lmp", &expected);
+    }
+}
+
 /// A bot that does not aim only finds the player once a hit hurts it. If that hit kills it, it never keeps a distance.
 /// Otherwise it does, and the report says that it begins with that at once.
 #[test]

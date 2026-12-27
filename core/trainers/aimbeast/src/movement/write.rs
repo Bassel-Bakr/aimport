@@ -85,7 +85,7 @@ pub(crate) fn speeds_in_use(
 
 /// Tells whether a bot moves ahead and back without a pause when it left its
 /// distance: by its own pattern, or because it never reaches a single distance.
-fn is_forced(pattern: &Pattern) -> bool {
+pub(crate) fn is_forced(pattern: &Pattern) -> bool {
     let is_single = |distance: Range| distance.min == distance.max;
     pattern.forward.is_some() || pattern.distance.is_some_and(is_single)
 }
