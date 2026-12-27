@@ -1,7 +1,7 @@
 {
  "about": [
   "When and where bots leap and blink that stand still and have nothing in their way. Their direction and what is close to them change at the times of `senses`.",
-  "Recorded from the bytecode of AB_M_BOT of the game, played outside of the game with its own functions, the random numbers of core/physics/src/heights/dice.rs and 960 steps in a second.",
+  "Recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc), played outside of the game with its own functions, the random numbers of core/physics/src/heights/dice.rs and 960 steps in a second.",
   "Functions: InitializeBot (72674), Leap (62548, 13929), Leap ATimer (86930), Blink (83316, 13370), Blink ATimer, ReceiveAnyDamage, GetDirectionFromMap, Blink Direction To Vector, Get Blink End Location. Only the move itself is a rule of the engine.",
   "Each line of `expected`: the time, what happens, and for a leap its speed and for a blink its way, both to the right, ahead and up."
  ],

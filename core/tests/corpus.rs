@@ -1156,12 +1156,10 @@ fn check_tables(game: &str, folder: &str, files: &[&str], most_older: usize) {
     );
 }
 
-/// Returns the SHA-256 of the file that a table was recorded from, if its header has one. The
+/// Returns the SHA-256 of the file that a table or a JSON file was recorded from, if it names one. The
 /// newest is the first.
 fn recorded_in(table: &str) -> Option<&str> {
-    let mut lines = table.lines();
-    let header = lines.find(|line| line.starts_with("# recorded "))?;
-    let (_, rest) = header.split_once("(sha256 ")?;
+    let (_, rest) = table.split_once("(sha256 ")?;
     Some(rest.split_once(')')?.0)
 }
 
