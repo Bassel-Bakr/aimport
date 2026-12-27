@@ -1081,9 +1081,10 @@ pub struct SpawnWrite {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WallLooking {
-    /// Time in seconds from the moment in which the bot sees a wall until it turns around, and from there
-    /// until it looks again.
-    pub delay: f64,
+    /// Time in seconds from the moment in which the bot sees a wall until it turns around, unless its whole range does that.
+    pub before_turn: f64,
+    /// Time in seconds from there until it looks again.
+    pub after_turn: f64,
 }
 
 /// The numbers of `wall::read`.
@@ -1155,7 +1156,7 @@ pub struct WallTurns {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WallWrite {
-    /// A share with which the whole range turns the bot around after a delay. With 1, there is no delay.
+    /// The share with which the whole range turns the bot around at once. All others have a delay.
     pub whole: f64,
 }
 

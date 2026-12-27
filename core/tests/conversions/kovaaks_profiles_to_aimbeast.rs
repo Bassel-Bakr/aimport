@@ -475,7 +475,7 @@ fn turns_at_walls_are_converted() {
         ("Right Wall Detection Range", float(27.5)),
         ("Forward Wall Detection Range", float(0.0)),
         ("Back Wall Detection Range", float(0.0)),
-        ("Wall Detection Horizontal Force Swap Threshold", float(2.0)),
+        ("Wall Detection Horizontal Force Swap Threshold", float(1.0)),
     ];
     files.assert_records("Box - A.bot", &records);
     let reason = "close to its side";
@@ -1003,7 +1003,7 @@ fn overlapping_distances_are_joined() {
 }
 
 /// A bot that rests at the ends of its distance gets other ends and pauses before it turns around, if a
-/// search is allowed. So does one with a single distance, because it would move past it on both sides.
+/// search is allowed. One with a single distance needs neither, because it turns around at once on both sides of it.
 #[test]
 fn searched_distances_have_pauses() {
     let times = "ToggleForwardBack=true\nMinFBTimeChange=3\nMaxFBTimeChange=5";
@@ -1028,7 +1028,7 @@ fn searched_distances_have_pauses() {
         "{found}"
     );
     let (is_paused, found) = convert([1200, 1200], Effort::Usual);
-    assert!(is_paused && found.contains("other ends"), "{found}");
+    assert!(!is_paused && !found.contains("other ends"), "{found}");
 }
 
 /// A bot that a wall keeps from the far end of its distance rests there, like at an end. In Aimbeast, it only

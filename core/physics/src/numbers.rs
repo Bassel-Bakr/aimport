@@ -128,9 +128,8 @@ pub struct Distances {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DistancesCrossing {
-    /// Seconds from the look that finds a bot beyond an end of its distance until it chooses its way, and from then until it
-    /// looks at that end again.
-    pub delay: f64,
+    /// Seconds from the moment in which a bot turns around at an end of its distance until it looks at that end again.
+    pub after_turn: f64,
     /// How many seconds early a time counts as over, so that it does not take another frame because of rounding.
     pub early: f64,
 }

@@ -52,6 +52,7 @@ impl NewDistance {
             chance: 0.0,
             pause: Range::default(),
             rests: None,
+            delay: 0.0,
         };
         let reason = if pattern.forward.is_some() {
             CROSSES

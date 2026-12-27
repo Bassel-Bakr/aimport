@@ -20,7 +20,7 @@ pub(crate) const ENDS: [&str; 2] = ["Forward Wall Detection Range", "Back Wall D
 /// The share of these ranges in which a wall turns the bot around even if its time is not over.
 pub(crate) const SHARE: &str = "Wall Detection Horizontal Force Swap Threshold";
 
-/// The rule of a bot in Aimbeast that turns around each time that a wall is close.
+/// The rule of a bot in Aimbeast that turns around at once each time that a wall is in its range.
 #[derive(Debug)]
 pub(crate) struct Looking {
     /// How close a wall has to be.
@@ -29,8 +29,6 @@ pub(crate) struct Looking {
     is_close: [bool; 2],
     /// When the bot looks again on each side.
     gates: [f64; 2],
-    /// When the bot turns away from each side, if it is about to do that.
-    pending: [f64; 2],
 }
 
 impl Looking {
@@ -40,7 +38,6 @@ impl Looking {
             range,
             is_close: [false; 2],
             gates: [0.0; 2],
-            pending: [f64::INFINITY; 2],
         }
     }
 
@@ -49,11 +46,7 @@ impl Looking {
         let mut turn = None;
         for (index, side) in Side::ALL.into_iter().enumerate() {
             if self.is_close[index] && now >= self.gates[index] {
-                self.pending[index] = now + AIMBEAST.wall_looking.delay;
-                self.gates[index] = now + 2.0 * AIMBEAST.wall_looking.delay;
-            }
-            if now >= self.pending[index] {
-                self.pending[index] = f64::INFINITY;
+                self.gates[index] = now + AIMBEAST.wall_looking.after_turn;
                 turn = Some(side.opposite());
             }
         }

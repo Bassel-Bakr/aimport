@@ -267,7 +267,7 @@ direction in all, and a test compares them. In short:
 - **Choice.** Both pairs of directions have their own times and choose like a flight does. Left and right are drawn by their own two weights, ahead and back by
   the sum of all four. After an end of its time, a bot can pause before it goes on (`LR Swap Pause …`, `FB Swap Pause …`).
 - **Walls.** In each frame, the bot looks for a wall in the four directions, each as far as its range says. It does not turn to a side that is closed. If it goes
-  to one, it takes the other one 0.05 s later. Below the share `Wall Detection Horizontal Force Swap Threshold` of the range, it does so again every 0.1 s.
+  to one, it takes the other one 0.05 s later, or at once if the share is exactly 1. Below the share `Wall Detection Horizontal Force Swap Threshold` of the range, it does so again every 0.1 s.
 - **Distance.** A bot that keeps its distance to the player only looks for walls on its sides. Outside of its distance, it goes ahead or back until it is
   at the other end.
 - **Changes of the profile** come at the times of the game, not at those that a conversion gets. With `FinishDodgeBeforeSwap?`, the bot first ends the time of its

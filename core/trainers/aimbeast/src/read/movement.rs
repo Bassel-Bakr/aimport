@@ -309,7 +309,7 @@ fn pattern(
             let passage = if is_recorded {
                 recorded_passage(&found.value)
             } else {
-                passage(&profile, goes_on())
+                passage(&profile, goes_on(), wall::read::delay(bot))
             };
             let speed = movement.speed * found.value.mean_speed();
             cross(&mut found.value, passage, distance, speed, factors);

@@ -110,7 +110,7 @@ fn turns(range: f64, wall: Side, path: &[(f64, f64)]) -> Vec<(f64, Side)> {
 /// A bot in Aimbeast turns around at the same times near a wall.
 #[test]
 fn bots_turn_at_walls_like_in_the_game() {
-    Table::read("aimbeast/walls").check(&[], 24, |row| {
+    Table::read("aimbeast/walls").check(&[], 32, |row| {
         let [range, share] = SETTINGS.map(|column| row.number(column));
         if share != AIMBEAST.wall_write.whole {
             return Finding::NoRule;

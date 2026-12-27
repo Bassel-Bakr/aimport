@@ -24,14 +24,15 @@ impl Notice {
         chooses: f64::INFINITY,
     };
 
-    /// Tells whether the bot chooses its way now, and whether it is beyond the end decides when it does later.
-    fn chooses(&mut self, now: f64, is_beyond: bool) -> bool {
+    /// Tells whether the bot chooses its way now. If it is beyond the end, it does so after a delay.
+    fn chooses(&mut self, now: f64, is_beyond: bool, delay: f64) -> bool {
         if is_beyond && is_over(now, self.looks) {
-            (self.looks, self.chooses) = (f64::INFINITY, now + PHYSICS.distances_crossing.delay);
+            (self.looks, self.chooses) = (f64::INFINITY, now + delay);
         }
         let chooses = is_over(now, self.chooses);
         if chooses {
-            (self.looks, self.chooses) = (now + PHYSICS.distances_crossing.delay, f64::INFINITY);
+            (self.looks, self.chooses) =
+                (now + PHYSICS.distances_crossing.after_turn, f64::INFINITY);
         }
         chooses
     }
@@ -53,6 +54,8 @@ pub struct Sweep {
     pub pause: Range,
     /// How it rests on its way, if it does.
     pub rests: Option<Rests>,
+    /// Seconds from the moment in which it is beyond an end until it turns around.
+    pub delay: f64,
 }
 
 impl Sweep {
@@ -66,6 +69,7 @@ impl Sweep {
             chance: passage.chance,
             pause: passage.pause,
             rests: passage.rests,
+            delay: passage.delay,
         };
         Some((sweep, passage.own))
     }
@@ -167,8 +171,8 @@ impl Crossing {
         let is_back = self.is_outside && way.is_none();
         self.is_outside = way.is_some();
         let [near, far] = &mut self.notices;
-        let near = near.chooses(now, way == Some(Way::Back));
-        let far = far.chooses(now, way == Some(Way::Ahead));
+        let near = near.chooses(now, way == Some(Way::Back), self.sweep.delay);
+        let far = far.chooses(now, way == Some(Way::Ahead), self.sweep.delay);
         [is_back, near, far].into_iter().filter(|it| *it).count()
     }
 

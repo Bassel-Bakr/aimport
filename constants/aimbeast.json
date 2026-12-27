@@ -384,7 +384,8 @@
     "notices": 0.1
   },
   "wall_looking": {
-    "delay": 0.05
+    "before_turn": 0.05,
+    "after_turn": 0.05
   },
   "wall_read": {
     "usual_range": 300.0,
@@ -413,7 +414,7 @@
     "runs": [8, 16]
   },
   "wall_write": {
-    "whole": 2.0
+    "whole": 1.0
   },
   "weapon_aiming_write": {
     "place": 500.0,

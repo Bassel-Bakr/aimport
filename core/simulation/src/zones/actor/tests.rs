@@ -797,6 +797,7 @@ fn sweeping(chance: f64) -> Vec<f64> {
         chance,
         pause: Range::new(1.0, 1.0),
         rests: None,
+        delay: 0.0,
     };
     let sweep = pattern.forward.map(|swing| (sweep, swing));
     let kind = BotKind {

@@ -12,8 +12,8 @@ pub(crate) fn distance(bot: &Profile) -> Option<Range> {
 }
 
 /// Returns how a bot moves from one end of its distance to the other with a movement profile. These are its chances to go
-/// ahead and back after a rest.
-pub(crate) fn passage(profile: &Profile, goes: [f64; 2]) -> Passage {
+/// ahead and back after a rest, and the seconds until it turns around at an end.
+pub(crate) fn passage(profile: &Profile, goes: [f64; 2], delay: f64) -> Passage {
     let time = |direction: &str| {
         let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
         profile.range(&min, &max)
@@ -28,6 +28,7 @@ pub(crate) fn passage(profile: &Profile, goes: [f64; 2]) -> Passage {
         chance: profile.number(chance),
         pause: profile.range(min, max),
         rests: may_rest(profile).then(|| rests(profile, goes)),
+        delay,
     }
 }
 
@@ -38,6 +39,7 @@ pub(crate) fn recorded_passage(pattern: &Pattern) -> Passage {
         chance: 0.0,
         pause: Range::default(),
         rests: None,
+        delay: 0.0,
     }
 }
 

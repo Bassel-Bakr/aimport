@@ -62,12 +62,16 @@ impl Turns {
     /// because nothing else stops it there (docs/porting-followup.md, C-076).
     pub fn records(&self, has_to_look: bool) -> Vec<NamedValue> {
         let ([range, ahead], share) = match self.walls {
-            Some(WallTurn { gap, ahead, .. }) if gap > 0.0 => {
-                let range = gap / AIMBEAST.wall_read.usual_share;
-                (
-                    [range, if ahead { range } else { 0.0 }],
-                    AIMBEAST.wall_read.usual_share,
-                )
+            Some(WallTurn {
+                gap, ahead, delay, ..
+            }) if gap > 0.0 => {
+                let share = if delay.max > 0.0 {
+                    AIMBEAST.wall_read.usual_share
+                } else {
+                    AIMBEAST.wall_write.whole
+                };
+                let range = gap / share;
+                ([range, if ahead { range } else { 0.0 }], share)
             }
             _ => (self.settings.ranges, AIMBEAST.wall_write.whole),
         };

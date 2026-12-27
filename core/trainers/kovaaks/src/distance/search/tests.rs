@@ -4,6 +4,9 @@ use super::*;
 use crate::KOVAAKS;
 use physics::distances::Body;
 
+/// Seconds until the bot of the source turns around at an end of its distance.
+const DELAY: f64 = 0.05;
+
 /// Returns a time or a distance that is always the same.
 fn always(value: f64) -> Range {
     Range::new(value, value)
@@ -42,6 +45,7 @@ fn target(acceleration: f64, pause: f64) -> Target {
             chance: 0.33,
             pause: always(pause),
             rests: None,
+            delay: DELAY,
         },
         own: strafes,
         formula: Times { ends, swing },

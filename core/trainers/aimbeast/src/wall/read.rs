@@ -22,11 +22,21 @@ pub(crate) fn ranges(bot: &Profile) -> [f64; 2] {
     })
 }
 
+/// Returns the seconds from the moment in which a wall or an end of its distance is close until a bot turns away from it.
+pub(crate) fn delay(bot: &Profile) -> f64 {
+    if bot.value(SHARE).is_some() && bot.number(SHARE) == AIMBEAST.wall_write.whole {
+        0.0
+    } else {
+        AIMBEAST.wall_looking.before_turn
+    }
+}
+
 /// Returns when a bot turns around at walls, if it does.
 pub(crate) fn read(bot: &Profile) -> Option<WallTurn> {
     let [sides, ends] = ranges(bot);
+    let delay = delay(bot);
     (sides.max(ends) > 0.0).then(|| WallTurn {
-        delay: Range::new(AIMBEAST.wall_looking.delay, AIMBEAST.wall_looking.delay),
+        delay: Range::new(delay, delay),
         speed: None,
         gap: sides.max(ends),
         ahead: ends > 0.0,

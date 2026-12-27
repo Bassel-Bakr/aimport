@@ -14,7 +14,7 @@
     "shortest": 0.001
   },
   "distances_crossing": {
-    "delay": 0.05,
+    "after_turn": 0.05,
     "early": 1e-6
   },
   "drag": {

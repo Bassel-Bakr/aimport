@@ -635,6 +635,8 @@ pub struct Passage {
     pub pause: Range,
     /// How it rests on its way, if it does.
     pub rests: Option<Rests>,
+    /// Seconds from the moment in which it is beyond an end until it turns around.
+    pub delay: f64,
 }
 
 /// How a bot rests between its ways ahead or back. Each time that it chooses, it rests if it moves, and moves on if it rests.

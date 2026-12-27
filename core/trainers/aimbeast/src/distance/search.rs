@@ -206,6 +206,7 @@ impl Target {
             chance,
             pause: Range::new(short * mean, long * mean),
             rests: None,
+            delay: 0.0,
         }
     }
 

@@ -17,6 +17,9 @@ use support::recorded::{Finding, Table, cases};
 /// Seconds between two looks at the distance in the recorded table.
 const STEP: f64 = 0.01;
 
+/// Seconds until a bot of the recordings turns around at an end of its distance.
+const DELAY: f64 = 0.05;
+
 /// How much later a change can be in the table, because nothing looks at the distance at once.
 const LATE: f64 = 0.065;
 
@@ -64,6 +67,7 @@ impl Resters {
                 again: [0.0; 2],
                 turns,
             }),
+            delay: DELAY,
         };
         let swing = Swing {
             there: always(self.time),
@@ -134,6 +138,7 @@ fn recorded_bots_cross_their_distance_like_in_the_game() {
             chance: 0.0,
             pause: always(0.0),
             rests: None,
+            delay: DELAY,
         };
         let mut tape = pairs(row.text("directions of the recording"))
             .into_iter()
@@ -187,6 +192,7 @@ fn bots_cross_their_distance_like_in_the_game() {
                 0.0
             }),
             rests: None,
+            delay: DELAY,
         };
         let swing = Swing {
             there: always(0.6),
@@ -245,6 +251,7 @@ fn bots_turn_around_as_late_as_in_the_game() {
             chance: f64::from(u8::from(pause > 0.0)),
             pause: always(pause),
             rests: None,
+            delay: DELAY,
         };
         let swing = Swing {
             there: always(0.6),
@@ -336,6 +343,7 @@ fn target(time: f64, effort: Effort) -> Target {
             chance: 0.0,
             pause: always(0.0),
             rests: None,
+            delay: DELAY,
         },
         plan: Plan::new(effort).expect("the effort allows a search"),
     }
@@ -425,6 +433,7 @@ fn jumping_bots_are_judged_in_their_room() {
             chance: 0.0,
             pause: always(0.0),
             rests: None,
+            delay: DELAY,
         },
         ..target(1.0, Effort::Usual)
     };
