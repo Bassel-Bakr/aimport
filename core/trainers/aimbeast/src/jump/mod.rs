@@ -18,6 +18,7 @@
 
 pub(crate) mod air;
 pub(crate) mod boosts;
+pub(crate) mod bounces;
 pub(crate) mod hops;
 pub(crate) mod jetpack;
 pub(crate) mod leaps;

@@ -13,7 +13,7 @@ use crate::file::schema::{MOVEMENT, RECORDING};
 use crate::flight::read::{flies_level, fly};
 use crate::jump::jetpack::read_key;
 use crate::jump::tries::Tries;
-use crate::jump::{boosts, jetpack};
+use crate::jump::{boosts, bounces, jetpack};
 use crate::movement::read::{
     TURNS, chosen, factors, finish, finishes, first_profile_caveat, reachable, turns_around,
 };
@@ -120,6 +120,10 @@ pub(crate) fn read(
     let jets = key.or_else(|| jetpack::read(bot, &tries, movement, caveats));
     let patterns = (&found.patterns[..], found.time, found.in_order);
     let own_jumps = jump::read::read(&tries, patterns, &mut events, movement, caveats);
+    let is_calm = jets.is_none() && own_jumps.iter().all(Option::is_none);
+    let bounces = is_calm
+        .then(|| bounces::read(&mut events, movement))
+        .flatten();
     found.waits = waits;
     found.hovers = hovers;
     reaction::read::read(&mut events, &mut found.patterns);
@@ -145,7 +149,8 @@ pub(crate) fn read(
             ..Flight::default()
         });
     }
-    if found.patterns.is_empty() && (vertical.is_some() || jets.is_some()) {
+    let is_lifted = vertical.is_some() || jets.is_some() || bounces.is_some();
+    if found.patterns.is_empty() && is_lifted {
         let pattern = Pattern {
             name: "Flight".to_owned(),
             weight: 1.0,
@@ -168,7 +173,7 @@ pub(crate) fn read(
         let pattern = &mut found.value;
         pattern.upward = vertical.as_ref().map(|vertical| vertical.swing);
         pattern.first.upward = vertical.as_ref().and_then(|vertical| vertical.first);
-        pattern.jumps = jets.or(own_jumps.filter(|_| !floats));
+        pattern.jumps = jets.or(bounces).or(own_jumps.filter(|_| !floats));
         if floats && is_raised && own_jumps.is_some() {
             found.caveats.push(LOW_JUMPS);
         }

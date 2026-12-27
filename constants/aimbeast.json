@@ -141,6 +141,10 @@
   "jump_air": {
     "with_jetpack": 0.95
   },
+  "jump_bounces": {
+    "soon": 0.05,
+    "held": 1.0
+  },
   "jump_boosts": {
     "two_timers": 2.2,
     "drawn_timer": 2.1

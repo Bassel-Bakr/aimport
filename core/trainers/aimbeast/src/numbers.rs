@@ -67,6 +67,8 @@ pub struct All {
     pub jump_air: JumpAir,
     /// Those of `jump::boosts`.
     pub jump_boosts: JumpBoosts,
+    /// Those of `jump::bounces`.
+    pub jump_bounces: JumpBounces,
     /// Those of `jump::jetpack`.
     pub jump_jetpack: JumpJetpack,
     /// Those of `jump::leaps`.
@@ -501,12 +503,12 @@ pub struct FlightWrite {
     pub air_braking: f64,
     /// Shortest time in seconds in which a flying bot stops, and which it flies up or down.
     pub shortest: f64,
-}
-
     /// How long a frame of the game may be in seconds until its length may change how a flying bot turns around.
     pub long_frame: f64,
     /// Which share of its speed a flying bot may gain in such a frame because its brakes are stronger than its engine.
     pub most_jump: f64,
+}
+
 /// The numbers of `jump::air`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -543,6 +545,16 @@ pub struct JumpJetpack {
 pub struct JumpLeaps {
     /// Time in seconds from the jump at the start of a leap until it sets the speed.
     pub delay: f64,
+}
+
+/// The numbers of `jump::bounces`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JumpBounces {
+    /// Longest time in seconds of a timer that throws a bot up as soon as it lands.
+    pub soon: f64,
+    /// For how many seconds such a bot holds its jump key until it holds it again.
+    pub held: f64,
 }
 
 /// The numbers of `jump::read`.
