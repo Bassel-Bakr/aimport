@@ -2050,6 +2050,21 @@ fn pauses_of_flights_with_little_friction_are_joined() {
     }
 }
 
+/// A bot that flies along its view brakes by its friction in the air while it presses no key, at 1,000 cm/s² for each part.
+#[test]
+fn flights_along_the_view_brake_by_their_friction() {
+    let body = "IsFlyer=true\nFlightObeysPitch=true\nMaxSpeed=400\nAerialFriction=2";
+    let swing = "ToggleLeftRight=false\nAlterateJumpCrouchInput=true\nToggleUpDownMinTime=1\nToggleUpDownMaxTime=2\n\
+                 UpDownSwapPauseMinTime=0.5\nUpDownSwapPauseMaxTime=0.5";
+    let files = convert("", &with(&with(PROFILES, "Body", body), "Dodge", swing));
+    let expected = [
+        ("FlyUpDeceleration", float(2000.0)),
+        ("FlyDownDeceleration", float(2000.0)),
+        ("FlyPauseSwap", flag(true)),
+    ];
+    files.assert_records("Box - A.bot", &expected);
+}
+
 /// Returns a level brush of a map whose middle is so many centimetres above 0.
 fn plate(height: i32) -> String {
     format!(
@@ -2335,6 +2350,30 @@ fn movement_profiles_keep_their_own_times() {
     assert_eq!(bot.pattern_time, Range::new(1.0, 3.0));
 }
 
+/// Movement profiles that each come once before any comes again come equally often, except for one without a weight.
+#[test]
+fn profiles_without_repeats_come_equally_often() {
+    let sections = with(
+        &two_movement_profiles(["", ""]),
+        "A",
+        "RepeatDodgeProfileEntries=false",
+    );
+    let files = convert("", &sections);
+    let equal = [
+        ("CycleMovementProfiles?", flag(false)),
+        ("MovementProfileWeight01", float(1.0)),
+        ("MovementProfileWeight02", float(1.0)),
+    ];
+    files.assert_records("Box - A.bot", &equal);
+    let found = reasons(&files, "[Dodge Profile] Other");
+    assert!(
+        found.contains("may come again before all others came"),
+        "{found}"
+    );
+    let files = convert("", &sections.replace("Weights=1;3", "Weights=1;0"));
+    files.assert_records("Box - A.bot", &[("MovementProfilesCount", float(1.0))]);
+}
+
 /// The own time of a movement profile is no loss, whether it is the only one or not. The cooldown of
 /// the only one is none either.
 #[test]
@@ -2362,7 +2401,7 @@ fn cooldowns_decide_how_often_profiles_come() {
     turns.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(true))]);
     let rare = several(["", "CooldownTime=2"], repeats);
     rare.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(false))]);
-    let once = several(["", "CooldownTime=2"], "");
+    let once = several(["", "CooldownTime=2"], "NoDodging=false");
     let usual = ("MovementProfileWeight02", float(3.0));
     once.assert_records("Box - A.bot", &[usual]);
     for (files, has_reason) in [(&turns, false), (&rare, true), (&once, false)] {

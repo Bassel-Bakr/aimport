@@ -4,6 +4,8 @@
 //! wait too. The neutral scenario only knows weights and a fixed order, so the changes are played, and the
 //! weights become the shares of them. Profiles that always follow each other in the same way become a
 //! fixed order (docs/porting-followup.md, C-055).
+//!
+//! Without repeats, each profile comes once before any comes again, so all of them come equally often.
 
 #[cfg(test)]
 mod tests;
@@ -14,6 +16,12 @@ use support::settings::Settings;
 
 /// Reason for a movement profile with a cooldown.
 const EARLY: &str = "it may come back before the end of its cooldown";
+
+/// Reason for movement profiles that each come once before any comes again.
+const REPEATS: &str = "it may come again before all others came";
+
+/// Setting for whether a movement profile can come again before the others came.
+const REPEAT: &str = "RepeatDodgeProfileEntries";
 
 /// Number of changes that are played.
 const CHANGES: usize = 20_000;
@@ -38,10 +46,16 @@ pub(crate) fn apply(bot: &mut Bot, profile: &Settings, dodges: &[Settings]) {
     if bot.patterns_in_order && bot.patterns.len() > 1 {
         return;
     }
-    let counts = profile.flag("RepeatDodgeProfileEntries") && bot.patterns.len() > 1;
     let weights: f64 = bot.patterns.iter().map(|it| it.value.weight).sum();
-    if !counts || weights <= 0.0 {
+    if bot.patterns.len() < 2 || weights <= 0.0 {
         forget(bot);
+        return;
+    }
+    if !profile.flag(REPEAT) {
+        forget(bot);
+        if profile.get(REPEAT).is_some() {
+            take_turns(bot);
+        }
         return;
     }
     let usual = bot.pattern_time;
@@ -69,6 +83,16 @@ pub(crate) fn apply(bot: &mut Bot, profile: &Settings, dodges: &[Settings]) {
     for (index, pattern) in bot.patterns.iter_mut().enumerate() {
         let count = changes.iter().filter(|change| **change == index).count();
         pattern.value.weight = weights * count as f64 / changes.len() as f64;
+    }
+}
+
+/// Lets all movement profiles of a bot that have a weight come equally often.
+fn take_turns(bot: &mut Bot) {
+    for pattern in &mut bot.patterns {
+        if pattern.value.weight > 0.0 {
+            pattern.value.weight = 1.0;
+            pattern.caveats.push(REPEATS);
+        }
     }
 }
 

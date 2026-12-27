@@ -2997,7 +2997,8 @@ wide that the player sees from 97 m. Each of these scenarios converts in less th
 
 **Following the strafes, KovaaKs [read in the code]** (`TargetStrafeOverride`, `FUN_1411c7920`, `FUN_1411d8710`,
 `FUN_1411d9b10`). The bot remembers the key for left or right of its target, the player. After a change of that key, it
-takes over the new one after a time between `TargetStrafeMinDelay` and `TargetStrafeMaxDelay`.
+takes over the new one after a time between `TargetStrafeMinDelay` and `TargetStrafeMaxDelay`. The pause of its movement profile
+(`StrafeSwapMinPause` to `StrafeSwapMaxPause`, `FUN_1411d68b0`) comes on top of that [confirmed: the functions were run], and the bot stands still in it.
 - While the remembered key is left or right, `Mimic` presses the opposite key each frame and `Oppose` the same one. The
   bot faces the player, so `Mimic` moves to the same side of the room **[inferred]**. Its own strafes run on unseen.
 - While the player presses neither key, the bot strafes by its own times and pauses, like one with `Ignore`.
@@ -3045,12 +3046,17 @@ Nothing of it was tried in the games.
 movement profile ends, its `CooldownTime` starts.
 - With `RandomizeDodgeProfiles` and `RepeatDodgeProfileEntries`, the next one is drawn by weight from those without a
   cooldown, or from all if every one has one.
-- With `RandomizeDodgeProfiles` alone, the cooldown does not count. In a fixed order, a profile with one is skipped.
+- With `RandomizeDodgeProfiles` alone, the cooldown does not count, and each profile comes once before any comes again [confirmed: the
+  function was run]. It takes the weight of the drawn one away, and gives all of them theirs back when none is left. So the weights only
+  decide about the order, and all profiles come equally often. What the game does if a file does not have the setting is not known, so the
+  weights count then (18 scenarios). In a fixed order, a profile with a cooldown is skipped.
 - With a single profile, nothing changes.
 
 **Conversion.** Aimbeast has no cooldown. AimPort plays 20,000 changes with fixed dice and gives each profile the weight
 with which it comes as often as there. If each profile always follows the same other one, the bot takes them in order
-instead, and nothing is lost. A fixed order keeps its order and a reason in the report.
+instead, and nothing is lost. A fixed order keeps its order and a reason in the report. Profiles that each come once get equal weights, and the
+report says that they come by chance in Aimbeast. 79 scenarios have such bots, and the weights in 8 of them are not equal: raspTS Click had
+53, 30, 9 and 9%, and has 25% each now.
 
 3 scenarios have one that counts. Bouncesphere Smoothness has two profiles of 10 to 14 s with a cooldown of 10 s, which
 is an order. In loli prediction cancelling, "SL VSS" comes less often. In AMS Avasive Easier, it is the only profile.
