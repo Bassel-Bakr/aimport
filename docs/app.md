@@ -461,7 +461,8 @@ fills the screen and gets its old size back, and refuses other addresses. Not ch
 - Only bots of KovaaKs scenarios shoot. AimPort does not read the guns of Aimbeast bots yet, so the conversion of such a
   scenario has bots that shoot in Aimbeast, but not in the app.
 - It is a simulation from the rules that were found in the code of the games. It is not the games, and a wrong rule is
-  wrong here too.
+  wrong here too. For KovaaKs, the turns, pauses, distances, reactions to walls, jumps and crouches of bots were compared with the functions of the game itself:
+  a bot differs less from the game at 240 frames per second than the game does at 60 (C-039).
 - The maps have plain greys without textures, and blocks of another size are a little lighter or darker. Decorations
   look like the simple shapes that the converter reads.
 - In the two pictures, the player touches no key and does not shoot. So nothing shows that depends on hits: pushes of

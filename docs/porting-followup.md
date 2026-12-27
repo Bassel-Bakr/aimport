@@ -1237,7 +1237,7 @@ A death releases the keys and draws again too, whatever the order of the profile
 (`FUN_1411d0050`) **[confirmed: the functions were run]**. So the intervals begin with the death and go on while the bot is dead, changes of its profile included, and a bot may
 come back with its jump key down. The crouch key does the same, and so do the keys of a bot that holds both in turns or flies up and down with them. Such a bot
 goes on with the other key than the last one (`+0x7d8`). A time of 0 is no time for the engine, so a bot with it decides only once for each profile and life.
-Since 2026-12-27, the simulation plays all of that. Before, only crouching began anew at a change of the profile, a flyer kept the times of its first
+Since 2026-12-27, the simulation plays all of that, also that a jump key was never up if the new draw holds it again. Before, only crouching began anew at a change of the profile, a flyer kept the times of its first
 profile, and each life began with new keys. 134 installed scenarios have bots with several profiles that use these keys, and 249 have ones that come back
 after a pause. With the same random numbers, 798 of 800 random bots with up to three profiles, deaths and both keys pressed them in the simulation as in the
 game's functions for 20 s, and the other two decided in the very frame of another event. A bot with its profiles in order also stays with keys in turns
@@ -2145,7 +2145,27 @@ Each was looked at, and none of them shows a rule that is missing:
 | 8 | they react within 0.01 s and draw a new pause in each frame, so the game is not like itself either with other frame rates |
 | 6 | the test hands the touches of our bot to the game, one frame before the game changes the profile that led to it |
 
-One thing is left out: the game sets the highest speed for the keys every 0.02 s, and the simulation does it at once.
+One thing is left out: the game sets the highest speed for the keys every 0.02 s, and the simulation does it at once. It only matters with
+`StrafeSpeedMult` or `BackSpeedMult`, so in 153 of 1,928 installed scenarios, and very little: in the runs below with 4,800 frames per second,
+half of all moments are 0.41 cm apart instead of 0.27.
+
+**Corners [run, 2026-12-27].** The game tells a bot about each wall that it touches, so a bot in a corner reacts to both. Until then, the
+simulation only knew the last one. If that was the wall behind the bot, it missed the one that it ran against and stayed there for longer.
+
+**Whole runs [run, 2026-12-27].** In the tests above, both sides got the same places. Here the functions of the game also moved the body, with the
+ground, the falls and the jumps, and only the room with its four walls and its floor was ours. So each small difference grows with
+the time, also between two runs of the game itself. 800 random bots with turns, pauses, up to three profiles, distances, walls, jumps and crouches played for
+20 s, with the same numbers on both sides:
+
+| Compared with the game at 240 frames per second | half of all moments | bots that are never over 1 m apart | other height |
+|---|---|---|---|
+| the simulation with its 60 steps | within 17 cm | 271 of 800 | 9% of the time |
+| the game at 60 frames per second | within 25 cm | 194 of 800 | 19% of the time |
+
+With 960 on both sides, it is 3.4 cm for the simulation, and 3.3 cm for the game between 480 and 960. So the simulation is as close to the game as the game is to
+itself with other frame rates, and closer than that at 60. The bots that part first were looked at one by one. Two showed a mistake, the corners and the jump key at a
+change of the profile (C-023), and the others decide in the same instant as another event or one frame later. Not in these runs: dashes,
+flights, ramps and edges, other bots, and hits. They were only run on their own (C-008, C-011, C-014 to C-017, C-027).
 
 The second rule does not know about walls. Three things follow from that:
 
