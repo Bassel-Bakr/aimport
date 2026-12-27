@@ -86,8 +86,9 @@ pub(crate) fn apply(bot: &mut Bot, profile: &Settings, dodges: &[Settings]) {
     }
 }
 
-/// Lets all movement profiles of a bot that have a weight come equally often.
+/// Lets all movement profiles of a bot that have a weight come once before any comes again, and so equally often.
 fn take_turns(bot: &mut Bot) {
+    bot.patterns_once = bot.patterns.iter().map(|it| it.value.weight).collect();
     for pattern in &mut bot.patterns {
         if pattern.value.weight > 0.0 {
             pattern.value.weight = 1.0;

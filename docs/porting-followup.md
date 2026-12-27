@@ -3066,7 +3066,8 @@ movement profile ends, its `CooldownTime` starts.
   cooldown, or from all if every one has one.
 - With `RandomizeDodgeProfiles` alone, the cooldown does not count, and each profile comes once before any comes again [confirmed: the
   function was run]. It takes the weight of the drawn one away, and gives all of them theirs back when none is left. So the weights only
-  decide about the order, and all profiles come equally often. What the game does if a file does not have the setting is not known, so the
+  decide about the order, and all profiles come equally often. A death changes nothing about which ones are left. The playback does the
+  same. What the game does if a file does not have the setting is not known, so the
   weights count then (18 scenarios). In a fixed order, a profile with a cooldown is skipped.
 - With a single profile, nothing changes.
 

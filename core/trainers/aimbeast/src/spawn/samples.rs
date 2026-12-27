@@ -53,6 +53,7 @@ pub(crate) fn kind(name: &str, gravity: f64) -> BotKind {
         character: character(100.0, gravity),
         patterns: Vec::new(),
         patterns_in_order: false,
+        patterns_once: Vec::new(),
         pattern_time: Range::default(),
         waits: false,
         keeps_view: false,

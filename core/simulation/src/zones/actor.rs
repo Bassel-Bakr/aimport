@@ -160,6 +160,8 @@ struct Rush {
 pub struct Past {
     /// The number of its pattern.
     turn: usize,
+    /// Which of its patterns already came, as bits, if each comes once before any comes again.
+    came: u64,
     /// When it takes the next one.
     until: f64,
     /// Whether it last moved to the right, and back.
@@ -235,6 +237,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         let mut run = Run::new(&role.traveler, seed);
         let sleeps = can_wait && role.bot.waits;
         let last = past.and_then(|past| role.traveler.patterns.get(past.turn));
+        if sleeps || last.is_some() {
+            run.came = past.map_or(0, |past| past.came);
+        }
         if sleeps {
             run.pattern = None;
         } else if let Some(last) = last {
@@ -369,7 +374,8 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.run.pattern = if self.role.bot.patterns_in_order {
                 self.role.traveler.patterns.first().map(|it| &it.value)
             } else {
-                self.role.traveler.pattern(&mut self.chances.patterns)
+                let dice = &mut self.chances.patterns;
+                self.role.traveler.pattern(&mut self.run.came, dice)
             };
             self.begin(now);
         }
@@ -467,6 +473,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let Self { run, chances, .. } = self;
         let mut past = Past {
             turn: self.turn,
+            came: run.came,
             until: run.until - now,
             is_back: [
                 run.sides.is_back != (now < run.sides.rests),
@@ -488,7 +495,8 @@ impl<'a, R: Rule> Actor<'a, R> {
                 past.turns += time.max(FRAME);
                 continue;
             }
-            past.turn = self.role.next(past.turn, &mut chances.patterns);
+            let dice = &mut chances.patterns;
+            past.turn = self.role.next(past.turn, &mut past.came, dice);
             pattern = &traveler.patterns[past.turn].value;
             let renewal = pattern.renewal?;
             let [mut sides, mut ahead] = past.is_back.map(Own::still);
@@ -687,7 +695,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let Self { run, chances, .. } = self;
         let traveler = &self.role.traveler;
         let last = self.turn;
-        self.turn = self.role.next(last, &mut chances.patterns);
+        self.turn = self.role.next(last, &mut run.came, &mut chances.patterns);
         run.pattern = traveler.patterns.get(self.turn).map(|it| &it.value);
         let pattern = run.pattern;
         run.until = traveler.pattern_end(since, pattern, &mut chances.patterns);

@@ -183,6 +183,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         },
         patterns: moves.patterns,
         patterns_in_order: moves.in_order,
+        patterns_once: Vec::new(),
         pattern_time: moves.time,
         waits: moves.waits,
         keeps_view: profile.flag("LockRotationOnSpawn?"),

@@ -93,6 +93,7 @@ fn bot(
         patterns,
         character,
         patterns_in_order: !profile.flag("RandomizeDodgeProfiles"),
+        patterns_once: Vec::new(),
         pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
         waits: profile.flag("StandStillUntilHurt"),
         keeps_view: profile.flag("NoAiming"),

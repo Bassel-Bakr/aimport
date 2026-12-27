@@ -215,7 +215,7 @@ impl<'a> Run<'a> {
     /// Lets it take another pattern, and decide about its keys.
     pub(super) fn decide(&mut self, now: f64) {
         if now >= self.until {
-            self.pattern = self.traveler.pattern(&mut self.dice);
+            self.pattern = self.traveler.pattern(&mut self.came, &mut self.dice);
             let pattern = self.pattern;
             self.until = self.traveler.pattern_end(now, pattern, &mut self.dice);
             self.sides.swing = pattern.and_then(|it| it.sideways);

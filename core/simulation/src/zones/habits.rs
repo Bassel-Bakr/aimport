@@ -46,6 +46,7 @@ pub fn play(name: &str, bot: &Bot, map: &Map, obstacles: &Obstacles, set: u64) -
     let traveler = Traveler {
         character: &bot.character,
         patterns: if bot.waits { &[] } else { &bot.patterns },
+        once: &bot.patterns_once,
         pattern_time: bot.pattern_time,
         starts: map.areas(name).to_vec(),
         player: [player.x, player.y],

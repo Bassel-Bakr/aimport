@@ -76,6 +76,7 @@ fn plain_bot(name: &str) -> Bot {
         character: plain_character(name, Shape::Sphere, [25.0, 50.0]),
         patterns: Vec::new(),
         patterns_in_order: false,
+        patterns_once: Vec::new(),
         pattern_time: Range::default(),
         waits: false,
         keeps_view: false,

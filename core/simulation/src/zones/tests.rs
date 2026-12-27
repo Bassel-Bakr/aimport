@@ -6,6 +6,21 @@ use contracts::scenario::map::{Effect, Harm};
 use contracts::scenario::profiles::{Head, Movement};
 use geometry::space::Rotation;
 
+/// Each pattern comes once before any comes again, and those with a higher chance come earlier. One without a chance never
+/// comes.
+#[test]
+fn patterns_come_once() {
+    let chances = [1.0, 3.0, 0.0];
+    let mut dice = Dice(1);
+    let (mut came, mut firsts) = (0, 0);
+    for _ in 0..1000 {
+        let round = [0; 2].map(|_| drawn_once(&chances, &mut came, dice.roll()));
+        assert!(round == [0, 1] || round == [1, 0], "{round:?}");
+        firsts += round[0];
+    }
+    assert!((700..800).contains(&firsts), "{firsts}");
+}
+
 /// A tiny body below a floor is on top of it if its head is above, and stays where it is without that.
 #[test]
 fn heads_decide_about_the_floor() {

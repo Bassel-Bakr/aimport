@@ -358,6 +358,9 @@ pub struct Bot {
     pub patterns: Vec<Sourced<Pattern>>,
     /// Whether the patterns follow each other in their order.
     pub patterns_in_order: bool,
+    /// How likely each pattern is the next one among those that are left, if each comes once before any comes again. Empty
+    /// if they come in another way.
+    pub patterns_once: Vec<f64>,
     /// Time until the bot takes another pattern, unless the pattern has its own time.
     pub pattern_time: Range,
     /// Whether the bot does not move by itself until a hit hurts it, each time that it appears.

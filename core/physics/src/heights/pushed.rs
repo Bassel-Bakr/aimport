@@ -376,6 +376,7 @@ pub mod samples {
             },
             patterns: patterns.into(),
             patterns_in_order: false,
+            patterns_once: Vec::new(),
             pattern_time: Range::new(3.0, 5.0),
             waits: false,
             respawn_delay: Range::default(),

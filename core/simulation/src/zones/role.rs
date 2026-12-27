@@ -22,11 +22,11 @@ pub struct Role<'a> {
 
 impl<'a> Role<'a> {
     /// Returns the number of the pattern that the bot takes after the one with a number.
-    pub(super) fn next(&self, last: usize, dice: &mut Dice) -> usize {
+    pub(super) fn next(&self, last: usize, came: &mut u64, dice: &mut Dice) -> usize {
         if self.bot.patterns_in_order {
             (last + 1) % self.traveler.patterns.len().max(1)
         } else {
-            self.traveler.drawn(dice)
+            self.traveler.drawn(came, dice)
         }
     }
 
@@ -62,6 +62,7 @@ impl<'a> Role<'a> {
             traveler: Traveler {
                 character: &bot.character,
                 patterns: &bot.patterns,
+                once: &bot.patterns_once,
                 pattern_time: bot.pattern_time,
                 starts,
                 player: [player.x, player.y],

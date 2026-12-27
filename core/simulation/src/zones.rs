@@ -92,6 +92,7 @@ impl Fate {
         let traveler = Traveler {
             character: &bot.character,
             patterns: if bot.waits { &[] } else { &bot.patterns },
+            once: &bot.patterns_once,
             pattern_time: bot.pattern_time,
             starts: map.areas(name).to_vec(),
             player: [player.x, player.y],
@@ -142,6 +143,8 @@ struct Traveler<'a> {
     character: &'a Character,
     /// How it moves.
     patterns: &'a [Sourced<Pattern>],
+    /// How likely each of them is the next one among those that are left, if each comes once before any comes again.
+    once: &'a [f64],
     /// Time until it takes another pattern, unless the pattern has its own time.
     pattern_time: Range,
     /// Where it can start.
@@ -170,6 +173,7 @@ impl<'a> Traveler<'a> {
         Self {
             character,
             patterns: &[],
+            once: &[],
             pattern_time: Range::default(),
             starts: vec![Area {
                 position: spawn.position,
@@ -207,14 +211,20 @@ impl<'a> Traveler<'a> {
         (place, self.keeps_view.then(|| facing(area.rotation)))
     }
 
-    /// Chooses a pattern by chance.
-    fn pattern(&self, dice: &mut Dice) -> Option<&Pattern> {
-        self.patterns.get(self.drawn(dice)).map(|it| &it.value)
+    /// Chooses a pattern by chance. The bits of a number tell which ones already came.
+    fn pattern(&self, came: &mut u64, dice: &mut Dice) -> Option<&Pattern> {
+        self.patterns
+            .get(self.drawn(came, dice))
+            .map(|it| &it.value)
     }
 
-    /// Returns the number of a pattern that it draws.
-    fn drawn(&self, dice: &mut Dice) -> usize {
-        drawn(self.patterns, dice)
+    /// Returns the number of a pattern that it draws. The bits of a number tell which ones already came.
+    fn drawn(&self, came: &mut u64, dice: &mut Dice) -> usize {
+        if self.once.is_empty() {
+            drawn(self.patterns, dice)
+        } else {
+            drawn_once(self.once, came, dice.roll())
+        }
     }
 
     /// Returns for how long it keeps a pattern that it takes now.
@@ -272,6 +282,8 @@ struct Run<'a> {
     dice: Dice,
     /// How it moves now.
     pattern: Option<&'a Pattern>,
+    /// Which of its patterns already came, as bits, if each comes once before any comes again.
+    came: u64,
     /// Until when it does that.
     until: f64,
     /// Its directions ahead and to the right, if they never change.
@@ -315,7 +327,8 @@ impl<'a> Run<'a> {
     fn new(traveler: &'a Traveler<'a>, run: u64) -> Self {
         let mut dice = Dice(run.wrapping_mul(SPREAD));
         let (start, view) = traveler.start(&mut dice);
-        let pattern = traveler.pattern(&mut dice);
+        let mut came = 0;
+        let pattern = traveler.pattern(&mut came, &mut dice);
         let until = traveler.pattern_end(0.0, pattern, &mut dice);
         let first = pattern.map(|it| it.first).unwrap_or_default();
         let swings = pattern.map_or([None; 3], |it| [it.sideways, it.forward, it.upward]);
@@ -323,6 +336,7 @@ impl<'a> Run<'a> {
         Self {
             traveler,
             pattern,
+            came,
             until,
             view,
             sides: Own::new(swings[0], first.sideways, &mut dice),
@@ -355,6 +369,34 @@ pub(crate) fn drawn(patterns: &[Sourced<Pattern>], dice: &mut Dice) -> usize {
         left < 0.0
     });
     chosen.unwrap_or(patterns.len().saturating_sub(1))
+}
+
+/// Returns the number of a pattern that a bot draws among those that did not come yet, and remembers it as a bit. If all
+/// came, it draws among all again.
+fn drawn_once(chances: &[f64], came: &mut u64, roll: f64) -> usize {
+    let bit = |index: usize| 1_u64.checked_shl(index as u32).unwrap_or_default();
+    let sum = |came: u64| -> f64 {
+        let left = chances.iter().enumerate();
+        left.map(|(index, chance)| if came & bit(index) == 0 { *chance } else { 0.0 })
+            .sum()
+    };
+    if sum(*came) <= 0.0 {
+        *came = 0;
+    }
+    let mut left = roll * sum(*came);
+    let mut last = 0;
+    for (index, chance) in chances.iter().enumerate() {
+        if *chance <= 0.0 || *came & bit(index) != 0 {
+            continue;
+        }
+        last = index;
+        left -= chance;
+        if left <= 0.0 {
+            break;
+        }
+    }
+    *came |= bit(last);
+    last
 }
 
 /// Lets a movement go on with a pattern that a bot takes now and that begins its times anew, and in its first direction
