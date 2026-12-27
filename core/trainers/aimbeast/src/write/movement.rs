@@ -115,7 +115,7 @@ pub(crate) fn write(
     let is_forced = |pattern: &&Sourced<Pattern>| movement::write::is_forced(&pattern.value);
     let can_stop = !patterns.iter().any(is_forced);
     let stop = distance.as_ref().filter(|_| can_stop);
-    let stop = stop.map(NewDistance::stop);
+    let stop = stop.and_then(NewDistance::stop);
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
         records.extend(distance::write::records(keeping));

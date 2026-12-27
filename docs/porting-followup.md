@@ -2057,8 +2057,8 @@ wrong. The spectrum of the speed showed it. It is not part of the search, so it 
 **Bots without times of their own ahead and back** stop as soon as they are back in their distance, so they
 keep all of it. They do not sweep. Aimbeast only does that by chance [run in the interpreter, 2026-12-27]: while such a bot is too far away, it goes ahead
 and rests by turns, 0.05 s each. If it rests in the moment in which it comes back, it then goes ahead for good, up to the player. In
-the game's own code, 6 of 9 such bots did that, and 33 of 60 in ours. So a conversion gives them a time of 0.03 s ahead and none back. After it, the bot rests,
-half of the time for good, and else it goes on for another 0.03 s. All 9 and all 60 stopped then. How far inside of their distance that was, and when they came
+the game's own code, 6 of 9 such bots did that, and 33 of 60 in ours. So a conversion gives them a time of 0.05 s ahead and none back. After it, the bot rests,
+half of the time for good, and else it goes on for another 0.05 s. All 9 and all 60 stopped then. How far inside of their distance that was, and when they came
 there:
 
 | Time ahead | Go on to the player | Come back after | Stop inside by (middle, most) |
@@ -2069,7 +2069,13 @@ there:
 | 0.05 s | 0 | 0.96 s | 64 cm, 258 cm |
 | 0.08 s | 2 of 60 | 1.04 s | 86 cm, 796 cm |
 
-A bot that starts too close gets that time for its way back instead. Limit: if it leaves its distance at the other end later, which needs a player who
+Bots in the air never stop, so for them it counts how often they push ahead. That is why 0.05 s is better than 0.03 s over all: the 364 installed
+scenarios with such bots and enough friction have a mean of 90.8% without a time, 94.1% with 0.03 s, 94.2% with 0.05 s, 94.0% with 0.08 s and 93.8%
+with 0.15 s, and the 18 of VT Air among them 85.3%, 88.3%, 91.4%, 91.1% and 91.0%.
+
+A bot that starts too close gets that time for its way back instead. One with a friction below 1 gets none, because it slides on
+whatever its keys are: in the 122 installed scenarios with such bots, the time made 8 worse and 4 better, and VT Snake Track Entry S5 fell from
+75% to 55%. Limit: if it leaves its distance at the other end later, which needs a player who
 moves, it can still go on from there to the other one.
 
 Until 0.1.0-beta.2, they got the short part of it that they reach in 0.1 s, as if they
@@ -4603,7 +4609,7 @@ way, and that distance, speed and changes of direction are the hardest to copy. 
 | | KovaaKs | Aimbeast | What the converter does |
 |---|---|---|---|
 | Outside of the distance | moves back evenly, while its own times go on | moves back, and then on to the other end, whatever its times are | searches for other ends and pauses, or for other ends and times on the way back (C-038) |
-| The same without times ahead and back | moves back evenly, then stops | moves back in short pushes, then stops | keeps both ends |
+| The same without times ahead and back | moves back evenly, then stops | moves back in short pushes, and only stops by chance | keeps both ends, and gives it a very short way back (C-038) |
 | Distances of movement profiles | each has its own | one for all | takes the mean of those that overlap with the one in use most (C-038) |
 | Walls before an end | the bot rests there until its time is over | the same, but it only turns around behind the end | chooses ends before the wall (C-038) |
 | Speeds ahead, back and to the sides | one each (C-008) | one for all | the mean of those in use (C-085) |

@@ -961,14 +961,15 @@ fn distances_are_converted() {
 fn bots_stop_in_their_distance() {
     let own = "ToggleForwardBack=true\nMinFBTimeChange=1\nMaxFBTimeChange=1";
     for (start, pattern, [min, max], ahead, back) in [
-        (3000, "", [0, 2000], 0.03, 0.0),
-        (1500, "", [0, 2000], 0.03, 0.0),
-        (500, "", [1000, 2000], 0.0, 0.03),
+        (3000, "", [0, 2000], 0.05, 0.0),
+        (1500, "", [0, 2000], 0.05, 0.0),
+        (500, "", [1000, 2000], 0.0, 0.05),
         (3000, "", [2000, 2000], 0.0, 0.0),
         (3000, own, [0, 2000], 1.0, 1.0),
     ] {
         let band = format!("MinTargetDistance={min}\nMaxTargetDistance={max}\n{pattern}");
-        let files = convert_start(&with(PROFILES, "Dodge", &band), start);
+        let grip = with(PROFILES, "Body", "Friction=8");
+        let files = convert_start(&with(&grip, "Dodge", &band), start);
         let expected = [
             ("ForwardMinTime", float(ahead)),
             ("ForwardMaxTime", float(ahead)),
@@ -977,6 +978,15 @@ fn bots_stop_in_their_distance() {
         ];
         files.assert_records("Box - Dodge.lmp", &expected);
     }
+}
+
+/// A bot without friction slides on whatever its keys are, so it gets no way back to its distance.
+#[test]
+fn bots_without_friction_get_no_way_back() {
+    let ice = with(PROFILES, "Body", "Friction=0");
+    let band = "MinTargetDistance=0\nMaxTargetDistance=2000";
+    let files = convert_start(&with(&ice, "Dodge", band), 3000);
+    files.assert_records("Box - Dodge.lmp", &[("ForwardMaxTime", float(0.0))]);
 }
 
 /// A bot that does not aim only finds the player once a hit hurts it. If that hit kills it, it never keeps a distance.

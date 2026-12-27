@@ -98,7 +98,8 @@
   },
   "distance_write": {
     "notice": 0.1,
-    "last_way": 0.03
+    "last_way": 0.05,
+    "least_friction": 1.0
   },
   "editing": {
     "most_files": 1000,

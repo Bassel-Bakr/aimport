@@ -34,6 +34,8 @@ pub(crate) struct NewDistance {
     target: Option<Target>,
     /// Whether it starts closer to the player than that.
     is_too_close: bool,
+    /// Whether it has the friction to stop.
+    can_brake: bool,
 }
 
 impl NewDistance {
@@ -75,18 +77,20 @@ impl NewDistance {
             reason: (distance.min < distance.max).then_some(reason),
             target,
             is_too_close: start.is_some_and(|start| start.max < distance.min),
+            can_brake: movement.friction >= AIMBEAST.distance_write.least_friction,
         })
     }
 
     /// Returns the records of a movement profile without a movement of its own ahead and back, with which the bot stops as
-    /// soon as it is back in its distance (docs/porting-followup.md, C-038).
-    pub fn stop(&self) -> [NamedValue; 2] {
+    /// soon as it is back in its distance (docs/porting-followup.md, C-038). One that slides on without friction has none.
+    pub fn stop(&self) -> Option<[NamedValue; 2]> {
         let keys = if self.is_too_close {
             ["BackMinTime", "BackMaxTime"]
         } else {
             ["ForwardMinTime", "ForwardMaxTime"]
         };
-        keys.map(|key| (key, number(AIMBEAST.distance_write.last_way)))
+        let time = number(AIMBEAST.distance_write.last_way);
+        self.can_brake.then(|| keys.map(|key| (key, time.clone())))
     }
 
     /// Returns the search for something better, if there is one.
