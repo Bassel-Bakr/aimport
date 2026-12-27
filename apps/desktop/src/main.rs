@@ -116,7 +116,7 @@ enum Command {
 /// Runs the chosen subcommand. Any error is printed and gives a failing exit
 /// code.
 fn main() -> ExitCode {
-    ::convert::load(desktop::CONSTANTS);
+    desktop::load();
     let Some(command) = Cli::parse().command else {
         return start();
     };

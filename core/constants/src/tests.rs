@@ -10,7 +10,7 @@ const ALL: &str = r#"{"one": {"size": 1.5}, "two": {"size": 2}}"#;
 fn files_have_names() {
     let size = |name| {
         let content = from_all(ALL, name)?;
-        let numbers: HashMap<String, f64> = parsed(&content)?;
+        let numbers: HashMap<String, f64> = parsed(content)?;
         Ok::<_, String>(numbers["size"])
     };
     assert_eq!([size("one"), size("two")], [Ok(1.5), Ok(2.0)]);

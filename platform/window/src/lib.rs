@@ -30,9 +30,6 @@ const DARK: Color = Color(10, 10, 10, 255);
 /// The name of the window for Tauri.
 const LABEL: &str = "main";
 
-/// Width and height of the window at first, and the smallest ones.
-const SIZES: [[f64; 2]; 2] = [[1440.0, 900.0], [640.0, 480.0]];
-
 /// The requests with which the page says that something in it fills the screen, or no longer.
 const FILLS: [(&str, bool); 2] = [("/window/full", true), ("/window/usual", false)];
 
@@ -41,9 +38,10 @@ const WATCH: &str = "addEventListener('fullscreenchange', () => \
                      fetch(document.fullscreenElement ? '/window/full' : '/window/usual'));";
 
 /// Shows a page in a window until somebody closes it. Each request gets its answer in a thread of its own, and `open` gets
-/// the links to other pages.
+/// the links to other pages. The sizes are the width and height at first, and the smallest ones.
 pub fn show(
     title: &str,
+    sizes: [[f64; 2]; 2],
     answer: impl Fn(&Request) -> Response + Send + Sync + 'static,
     open: impl Fn(&str) + Send + 'static,
 ) -> Result<(), String> {
@@ -59,7 +57,7 @@ pub fn show(
             });
         })
         .setup(move |app| {
-            let [[width, height], [least_width, least_height]] = SIZES;
+            let [[width, height], [least_width, least_height]] = sizes;
             WebviewWindowBuilder::new(app, LABEL, WebviewUrl::CustomProtocol(page))
                 .title(title)
                 .inner_size(width, height)

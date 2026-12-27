@@ -43,6 +43,7 @@ pub extern "C" fn load() {
     let content = DESK.with_borrow_mut(|desk| std::mem::take(&mut desk.question));
     let content = String::from_utf8(content).expect("the numbers are text");
     convert::load(content.leak());
+    desk::DESK.load();
 }
 
 /// Answers the question, and returns the number of bytes of the answer.

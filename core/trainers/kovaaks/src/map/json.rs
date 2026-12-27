@@ -150,7 +150,7 @@ fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
     let mut corners: Vec<Point> = Vec::new();
     for vertex in vertices {
         let corner = vector(&vertex["location"]).ok_or(UNUSABLE)?;
-        let is_near = |other: &Point| (*other - corner).length() < 0.01;
+        let is_near = |other: &Point| (*other - corner).length() < KOVAAKS.map_json.same_corner;
         if !corners.iter().any(is_near) {
             corners.push(corner);
         }
@@ -278,7 +278,9 @@ fn mesh(sections: &Value, placement: &Placement, scale: f64) -> Option<Mesh> {
     for section in sections.items() {
         let mut index = |vertex: &Value| {
             let point = vector(&vertex["location"])?;
-            let key = point.axes().map(|it| (it * 1000.0).round() as i64);
+            let key = point
+                .axes()
+                .map(|it| (it * KOVAAKS.map_json.parts).round() as i64);
             let place = |point: Point| {
                 let offset = point.scaled(placement.scale) * (scale / KOVAAKS.file_json.length);
                 placement.position + placement.rotation.apply(offset)

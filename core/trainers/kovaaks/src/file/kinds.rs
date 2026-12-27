@@ -7,10 +7,10 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::LazyLock;
+
 use crate::file::format::{Line, Section};
 use support::settings::{Group, Numbers, Settings};
-use support::tables;
-use support::tables::Table;
 
 /// The settings that are not worth a reason for each profile.
 pub(crate) const DETAILS: &str = "looks, sounds and some details of movement and weapons";
@@ -51,9 +51,9 @@ pub(crate) struct Kind {
 }
 
 impl Kind {
-    /// Builds a kind with the content of its table.
-    fn new(name: &'static str, table: &'static str) -> Self {
-        let groups: Vec<Group> = tables::read(table);
+    /// Builds a kind from the file of its table.
+    fn new(name: &'static str, table: &str) -> Self {
+        let groups: Vec<Group> = constants::read(table);
         let numbers = groups.iter().flat_map(Group::numbers);
         let numbers = Numbers::new(numbers.map(|key| (key, lowest(key))));
         Self {
@@ -104,57 +104,51 @@ fn is_numbered(key: &str) -> bool {
 }
 
 /// Bots.
-pub(crate) static BOT: Table<Kind> =
-    Table::new(|| Kind::new("Bot Profile", include_str!("settings/bot.json")));
+pub(crate) static BOT: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Bot Profile", "kovaaks/settings/bot"));
 
 /// Bots that take turns in one slot.
-pub(crate) static ROTATION: Table<Kind> = Table::new(|| {
-    Kind::new(
-        "Bot Rotation Profile",
-        include_str!("settings/rotation.json"),
-    )
-});
+pub(crate) static ROTATION: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Bot Rotation Profile", "kovaaks/settings/rotation"));
 
 /// Bodies of the player and the bots.
-pub(crate) static CHARACTER: Table<Kind> =
-    Table::new(|| Kind::new("Character Profile", include_str!("settings/character.json")));
+pub(crate) static CHARACTER: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Character Profile", "kovaaks/settings/character"));
 
 /// Melee abilities, of which only the pushes matter.
-pub(crate) static MELEE: Table<Kind> =
-    Table::new(|| Kind::new("Melee Ability Profile", include_str!("settings/melee.json")));
+pub(crate) static MELEE: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Melee Ability Profile", "kovaaks/settings/melee"));
 
 /// Movement abilities, of which dashes, pushes up and those that take health are converted.
-pub(crate) static DASH: Table<Kind> = Table::new(|| {
-    Kind::new(
-        "Movement Ability Profile",
-        include_str!("settings/dash.json"),
-    )
-});
+pub(crate) static DASH: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Movement Ability Profile", "kovaaks/settings/dash"));
 
 /// Abilities that change the speed of a bot for a time.
-pub(crate) static SPRINT: Table<Kind> = Table::new(|| {
-    Kind::new(
-        "Sprint Ability Profile",
-        include_str!("settings/sprint.json"),
-    )
-});
+pub(crate) static SPRINT: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Sprint Ability Profile", "kovaaks/settings/sprint"));
 
 /// Abilities that shoot a weapon, of which only those count with which a bot kills itself.
-pub(crate) static GUN: Table<Kind> = Table::new(|| {
-    Kind::new(
-        "Weapon Ability Profile",
-        include_str!("settings/weapon_ability.json"),
-    )
-});
+pub(crate) static GUN: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Weapon Ability Profile", "kovaaks/settings/weapon_ability"));
 
 /// The ways in which bots aim. They only count for whether a bot shoots.
-pub(crate) static AIM: Table<Kind> =
-    Table::new(|| Kind::new("Aim Profile", include_str!("settings/aim.json")));
+pub(crate) static AIM: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Aim Profile", "kovaaks/settings/aim"));
 
 /// Movement of bots.
-pub(crate) static DODGE: Table<Kind> =
-    Table::new(|| Kind::new("Dodge Profile", include_str!("settings/dodge.json")));
+pub(crate) static DODGE: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Dodge Profile", "kovaaks/settings/dodge"));
 
 /// Weapons.
-pub(crate) static WEAPON: Table<Kind> =
-    Table::new(|| Kind::new("Weapon Profile", include_str!("settings/weapon.json")));
+pub(crate) static WEAPON: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Weapon Profile", "kovaaks/settings/weapon"));
+
+/// Reads the tables of all kinds.
+pub(crate) fn load() {
+    let kinds = [
+        &BOT, &ROTATION, &CHARACTER, &MELEE, &DASH, &SPRINT, &GUN, &AIM, &DODGE, &WEAPON,
+    ];
+    kinds.into_iter().for_each(|kind| {
+        LazyLock::force(kind);
+    });
+}

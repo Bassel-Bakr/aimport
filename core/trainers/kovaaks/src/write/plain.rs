@@ -42,7 +42,7 @@ fn plain_player(name: &str) -> Player {
         falloff: None,
         reach: None,
         bullets: 1.0,
-        shot_interval: KOVAAKS.write_plain.plain_time / 10.0,
+        shot_interval: KOVAAKS.write_plain.plain_time / KOVAAKS.write_plain.shots,
         is_automatic: false,
         magazine: None,
         projectile: None,
@@ -55,8 +55,8 @@ fn plain_player(name: &str) -> Player {
     };
     Player {
         character: Character {
-            eye_height: 75.0,
-            ..plain_character(name, Shape::Cylinder, [25.0, 170.0])
+            eye_height: KOVAAKS.write_plain.eye_height,
+            ..plain_character(name, Shape::Cylinder, KOVAAKS.write_plain.player)
         },
         weapons: vec![Sourced::unsourced(weapon)],
         clear_view: None,
@@ -67,7 +67,7 @@ fn plain_player(name: &str) -> Player {
 /// Builds a bot that is a ball and stands still.
 fn plain_bot(name: &str) -> Bot {
     Bot {
-        character: plain_character(name, Shape::Sphere, [25.0, 50.0]),
+        character: plain_character(name, Shape::Sphere, KOVAAKS.write_plain.bot),
         patterns: Vec::new(),
         patterns_in_order: false,
         patterns_once: Vec::new(),

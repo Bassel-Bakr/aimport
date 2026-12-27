@@ -124,7 +124,7 @@ fn wanted_control(movement: &Movement) -> Option<f64> {
 /// friction. The friction is given as its deceleration at full speed compared to the acceleration. The
 /// result is the geometric middle between a turn that takes as long and one that ends at the same place.
 fn gain(friction: f64) -> f64 {
-    if friction < 1e-6 {
+    if friction < AIMBEAST.common_steering.noticed {
         return 1.0;
     }
     let double = 2.0 * friction;

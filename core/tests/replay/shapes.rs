@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::sync::LazyLock;
 
+use constants::Numbers;
+use geometry::forms::{Form, Forms};
+
 use super::space::{Body, Turn, Vector, add, sub, times};
 
 /// Number of the flat sides of a circle.
@@ -305,14 +308,16 @@ pub fn mesh(name: &str) -> Option<&'static [Body]> {
 }
 
 /// Lowest and highest corners of the boxes that are most like the meshes of the props, in centimetres.
-/// These numbers were measured in the files of the game (docs/porting-followup.md, C-060). A line with
-/// `stops` behind the name of a prop is what stops something, if that is less than what is seen.
-const MEASURED: &str = include_str!("../../trainers/kovaaks/src/map/props.txt");
+/// These numbers were measured in the files of the game (docs/porting-followup.md, C-060). A name with
+/// `stops` behind that of a prop is what stops something, if that is less than what is seen.
+static MEASURED: Numbers<Forms> = Numbers::new("kovaaks/props");
 
 /// The measured props and those with round sides, with a scale of 1.
 static PROPS: LazyLock<BTreeMap<&str, Shape>> = LazyLock::new(|| {
-    let boxes = MEASURED.lines().filter_map(|line| line.split_once(": "));
-    let boxes = boxes.map(|(name, boxes)| (name, boxes.split(", ").flat_map(measured).collect()));
+    let boxes = MEASURED.iter().filter_map(|(name, forms)| {
+        let boxes = forms.iter().map(measured);
+        Some((name.as_str(), boxes.collect::<Option<Vec<_>>>()?.concat()))
+    });
     let cone = bodies(&round(&cone(), 115.0, [0.0, 341.0]));
     let round = [
         ("Barrel", bodies(&round(&pillar(), 62.2, [0.0, 150.0]))),
@@ -322,18 +327,15 @@ static PROPS: LazyLock<BTreeMap<&str, Shape>> = LazyLock::new(|| {
     boxes.chain(round).collect()
 });
 
-/// Reads the lowest and the highest corner of a measured box.
-fn measured(text: &str) -> Shape {
-    let numbers = text.split(' ').map(|number| number.parse());
-    let numbers: Vec<f64> = numbers.collect::<Result<_, _>>().expect("it is measured");
-    let [x, y, z, right, back, top] = numbers[..] else {
-        panic!("a box has two corners");
+/// Returns the bodies of a measured box, or nothing for another shape.
+fn measured(form: &Form) -> Option<Shape> {
+    let Form::Box([low, high]) = form else {
+        return None;
     };
-    let low = [x, y, z];
-    let size = sub([right, back, top], low);
+    let size = sub(*high, *low);
     let unit = bodies(&cube(UNIT)).into_iter();
-    unit.map(|body| body.placed(size, &Turn::NONE, low))
-        .collect()
+    let placed = unit.map(|body| body.placed(size, &Turn::NONE, *low));
+    Some(placed.collect())
 }
 
 /// Returns the bodies of a prop of KovaaKs that are seen, and those that stop something if they are

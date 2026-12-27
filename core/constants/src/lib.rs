@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::{env, fs};
 
-use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use serde_json::value::RawValue;
 
 /// The folder with the files.
@@ -24,7 +24,7 @@ pub struct Numbers<T> {
     all: OnceLock<T>,
 }
 
-impl<T: DeserializeOwned> Numbers<T> {
+impl<T: Deserialize<'static>> Numbers<T> {
     /// Returns those in the file with a name, which is not read yet.
     pub const fn new(name: &'static str) -> Self {
         Self {
@@ -40,7 +40,7 @@ impl<T: DeserializeOwned> Numbers<T> {
     }
 }
 
-impl<T: DeserializeOwned> Deref for Numbers<T> {
+impl<T: Deserialize<'static>> Deref for Numbers<T> {
     type Target = T;
 
     #[inline(always)]
@@ -60,17 +60,17 @@ pub fn carry(content: &'static str) {
     }
 }
 
-/// Reads the file with a name.
-fn read<T: DeserializeOwned>(name: &str) -> T {
-    let numbers = CARRIED.get().map_or_else(
-        || from_folder(name),
-        |content| from_all(content, name).and_then(|content| parsed(&content)),
-    );
+/// Reads the file with a name, whose text stays there until the program ends.
+pub fn read<T: Deserialize<'static>>(name: &str) -> T {
+    let content = CARRIED
+        .get()
+        .map_or_else(|| from_folder(name), |all| from_all(all, name));
+    let numbers = content.and_then(parsed);
     numbers.unwrap_or_else(|error| panic!("{FOLDER}/{name}.json: {error}"))
 }
 
-/// Reads the file with a name out of the folder.
-fn from_folder<T: DeserializeOwned>(name: &str) -> Result<T, String> {
+/// Returns the content of the file with a name in the folder.
+fn from_folder(name: &str) -> Result<&'static str, String> {
     let file = format!("{FOLDER}/{name}.json");
     let starts = [
         env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from),
@@ -79,7 +79,8 @@ fn from_folder<T: DeserializeOwned>(name: &str) -> Result<T, String> {
     let mut starts = starts.iter().flatten();
     let found = starts.find_map(|start| above(start, &file));
     let path = found.ok_or("the file is neither beside nor above the program")?;
-    parsed(&fs::read_to_string(path).map_err(|error| error.to_string())?)
+    let content = fs::read_to_string(path).map_err(|error| error.to_string())?;
+    Ok(content.leak())
 }
 
 /// Returns a file that is in a folder or in one above it.
@@ -89,14 +90,14 @@ fn above(start: &Path, file: &str) -> Option<PathBuf> {
 }
 
 /// Returns the content of the file with a name out of all files.
-fn from_all(content: &str, name: &str) -> Result<String, String> {
-    let mut files: HashMap<String, Box<RawValue>> = parsed(content)?;
-    let file = files.remove(name).ok_or("the file is missing")?;
-    Ok(file.get().to_owned())
+fn from_all<'a>(content: &'a str, name: &str) -> Result<&'a str, String> {
+    let files: HashMap<&str, &RawValue> = parsed(content)?;
+    let file = files.get(name).ok_or("the file is missing")?;
+    Ok(file.get())
 }
 
 /// Reads numbers out of the content of a file.
-fn parsed<T: DeserializeOwned>(content: &str) -> Result<T, String> {
+fn parsed<'a, T: Deserialize<'a>>(content: &'a str) -> Result<T, String> {
     serde_json::from_str(content).map_err(|error| error.to_string())
 }
 

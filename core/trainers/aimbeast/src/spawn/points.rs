@@ -98,7 +98,7 @@ impl Row {
 
     /// Tells whether more than a number of them are within a radius around a center.
     fn has_more(&self, number: usize, center: Point, radius: f64) -> bool {
-        let reach = radius * (1.0 + 1e-9);
+        let reach = radius * (1.0 + AIMBEAST.spawn_points.rim);
         let step = |point: &Point| point.axes()[self.axis] - center.axes()[self.axis];
         let start = self.points.partition_point(|point| step(point) < -reach);
         let near = self.points[start..].iter();

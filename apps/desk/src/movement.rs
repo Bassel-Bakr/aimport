@@ -3,7 +3,8 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Old, Plan, TIMES, place, wish};
+use crate::DESK;
+use crate::{Old, Plan, place, wish};
 use contracts::Part;
 use contracts::draft::Change;
 use contracts::scene::{Press, Scene, Wish};
@@ -13,23 +14,8 @@ use geometry::space::{Point, off_line, thin};
 use serde::Serialize;
 use simulation::SIMULATION;
 
-/// How many runs are played for each movement that is wanted, because some have no new one.
-const TRIES: usize = 4;
-
-/// Most movements that are saved together, so that no request runs for hours.
-const MOST: f64 = 1000.0;
-
 /// How many numbers a track has for each moment.
 const PARTS: usize = 6;
-
-/// A way in centimetres from one moment to the next that is a jump to another place.
-const JUMP: f64 = 400.0;
-
-/// Distance in centimetres from a straight way within which a path has no turn.
-const BESIDE: f64 = 2.0;
-
-/// Slowest mean speed of a path in centimetres a second.
-const SLOWEST: f64 = 1.0;
 
 /// Reason for a stretch in which the bot stays where it is.
 const STILL: &str = "this bot does not move here, so there is no path";
@@ -95,7 +81,7 @@ impl Stretch {
     /// Reads which movement somebody wants, by the numbers that the page sent.
     pub fn read(number: impl Fn(&str) -> Option<f64>) -> Result<Self, String> {
         let start = number("from").unwrap_or_default().max(0.0);
-        let end = number("to").map(|end| end.min(TIMES[1]));
+        let end = number("to").map(|end| end.min(DESK.general.times[1]));
         let end = end.filter(|end| *end > start);
         let end = end.ok_or("the stretch has no length")?;
         let is_on = |key| number(key) == Some(1.0);
@@ -106,7 +92,9 @@ impl Stretch {
             turns_back: is_on("back"),
             slot: number("slot").unwrap_or_default().max(0.0) as usize,
             start,
-            count: number("count").unwrap_or(1.0).clamp(1.0, MOST) as usize,
+            count: number("count")
+                .unwrap_or(1.0)
+                .clamp(1.0, DESK.movement.most) as usize,
             wish: Wish {
                 time: end,
                 ..wish(&number)
@@ -143,7 +131,7 @@ impl Stretch {
         let [kind, ..] = self.moments(scene).ok_or(GONE)?[0];
         let time = (points.len() - 1) as f64 * scene.frame * SIMULATION.scene.every as f64;
         let speed = way(&points) / time;
-        if speed.is_nan() || speed < SLOWEST {
+        if speed.is_nan() || speed < DESK.movement.slowest {
             return Err(STILL);
         }
         if self.turns_back {
@@ -151,7 +139,7 @@ impl Stretch {
             let turn = points.len() / 2 + 1;
             points[turn..].reverse();
         }
-        let mut turns = thin(&points, BESIDE);
+        let mut turns = thin(&points, DESK.movement.beside);
         if let [one, other] = turns[..] {
             turns.insert(1, (one + other) * 0.5);
         }
@@ -176,7 +164,8 @@ impl Stretch {
         });
         let points: Vec<_> = points.collect();
         let mut steps = points.windows(2);
-        (is_same && steps.all(|pair| (pair[1] - pair[0]).length() <= JUMP)).then_some(points)
+        (is_same && steps.all(|pair| (pair[1] - pair[0]).length() <= DESK.movement.jump))
+            .then_some(points)
     }
 
     /// Returns what the bot pressed, if it always had keys and used them.
@@ -254,7 +243,7 @@ impl Old<'_> {
     /// one has to be there, because it is the one that somebody saw.
     fn takes(&self, stretch: &Stretch) -> Result<Vec<Take>, String> {
         let mut all: Vec<Moves> = Vec::new();
-        for seed in (stretch.wish.seed..).take(stretch.count * TRIES) {
+        for seed in (stretch.wish.seed..).take(stretch.count * DESK.movement.tries) {
             let scene = self.watch(Wish {
                 seed,
                 ..stretch.wish
@@ -305,7 +294,7 @@ fn strays(copy: &Old, change: &Change, seed: u64) -> Result<f64, String> {
     };
     let mut corners: Vec<_> = points.iter().copied().map(Point::from).collect();
     corners.extend_from_within(..1);
-    let time = (way(&corners) / speed).clamp(TIMES[0], TIMES[1]);
+    let time = (way(&corners) / speed).clamp(DESK.general.times[0], DESK.general.times[1]);
     let life = Some(time);
     let scene = copy.watch(Wish { time, life, seed })?;
     let is_own = |kind: f32| {

@@ -5,7 +5,7 @@ use crate::AIMBEAST;
 use crate::map::build::build;
 use contracts::scenario::map::Map;
 use geometry::mesh::Placement;
-use geometry::solid::{Solid, Surface};
+use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Rotation, bounds};
 use physics::obstacles::Obstacles;
 

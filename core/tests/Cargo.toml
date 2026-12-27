@@ -25,6 +25,10 @@ name = "features"
 path = "features.rs"
 
 [[test]]
+name = "constants"
+path = "constants.rs"
+
+[[test]]
 name = "props"
 path = "props.rs"
 
@@ -38,6 +42,7 @@ path = "conversions/main.rs"
 
 [dev-dependencies]
 aimport-aimbeast.workspace = true
+aimport-constants.workspace = true
 aimport-contracts.workspace = true
 aimport-convert.workspace = true
 aimport-geometry.workspace = true

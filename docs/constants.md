@@ -12,6 +12,17 @@ of the program:
 | `simulation.json` | playing whole scenarios, their score and what is compared of them | `SIMULATION` |
 | `kovaaks.json` | the rules of KovaaKs, and reading and writing its files | `KOVAAKS` |
 | `aimbeast.json` | the rules of Aimbeast, and reading and writing its files | `AIMBEAST` |
+| `desk.json` | what the app does with a scenario | `DESK` |
+| `desktop.json` | the window and the small server on a computer | `DESKTOP` |
+
+The folders `kovaaks` and `aimbeast` have the tables of each game:
+
+| File | What it is for |
+|---|---|
+| `kovaaks/meshes.json`, `kovaaks/props.json`, `aimbeast/blocks.json` | the shapes of brushes, props and blocks, as parts (`Form` in `core/geometry/src/forms.rs`) |
+| `kovaaks/settings/…`, `aimbeast/scenario.json` | the settings that a file can have, with their usual values |
+| `kovaaks/templates/…`, `aimbeast/presets/…` | what new files say if the scenario does not decide it |
+| `aimbeast/distances.json`, `aimbeast/solved.json` | where the searches for the settings of a bot begin |
 
 ## How they get into the program
 
@@ -28,5 +39,7 @@ of the program:
 
 - Maths: a whole turn has 360 degrees, a percentage goes up to 100, and a mean of two values divides by 2.
 - What the code itself decides: how many values are in a list whose type has a fixed length, such as the 4 runs that a processor plays at once.
-- How a file of a game is built, such as its first bytes, and the names of its settings.
+- How a file of a game is built, such as its first bytes, the names of its settings and what each file says without any effect.
+- The lists of the editor, which mostly are texts, with the lowest and highest value of each setting beside them.
+- Shapes that are worked out, such as a dome, a bent pipe or a staircase. Their sizes are in the files.
 - Numbers of tests.

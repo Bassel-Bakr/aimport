@@ -29,8 +29,6 @@ use contracts::scenario::profiles::{Player, Range};
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::FindFile;
 use support::settings::{Group, MissingKey, Numbers, Settings};
-use support::tables;
-use support::tables::Table;
 
 /// Records that must be numbers, with the lowest usable value of each.
 const NUMBERS: [(&str, f64); 10] = [
@@ -50,7 +48,12 @@ const NUMBERS: [(&str, f64); 10] = [
 const PLAYER_MOVEMENT: [&str; 2] = ["GravityMultiplier", "DisablePlayerMovement?"];
 
 /// Every known record.
-static GROUPS: Table<Vec<Group>> = Table::new(|| tables::read(include_str!("scenario.json")));
+static GROUPS: constants::Numbers<Vec<Group>> = constants::Numbers::new("aimbeast/scenario");
+
+/// Reads the table of the records.
+pub(crate) fn load() {
+    GROUPS.load();
+}
 
 /// Joins the items of a list like a report shows them.
 fn join<T: ToString>(items: &[T]) -> String {

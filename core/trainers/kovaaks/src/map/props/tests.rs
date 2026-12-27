@@ -47,19 +47,17 @@ fn props_have_the_right_shape() {
     assert_eq!(parts("SomethingElse"), None);
 }
 
-/// Each line of the table is a prop with boxes that have a size.
+/// Each prop of the table has parts with a size.
 #[test]
-fn all_props_have_boxes() {
-    assert_eq!(BOXES.lines().count(), 201);
-    for line in BOXES.lines() {
-        let (name, _) = line.split_once(": ").expect("a line has a name");
-        let boxes = boxes(name).unwrap_or_else(|| panic!("{name} has boxes"));
+fn all_props_have_a_size() {
+    assert_eq!(PROPS.len(), 208);
+    for (name, forms) in PROPS.iter() {
         let prop = Placement {
             position: Point::default(),
             rotation: Rotation::default(),
             scale: Point::new(1.0, 1.0, 1.0),
         };
-        for part in boxes {
+        for part in forms::parts(forms) {
             let size = part.place(&prop, Surface::Wall).size;
             assert!(size.axes().into_iter().all(|side| side > 0.0), "{name}");
         }

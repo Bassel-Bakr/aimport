@@ -8,6 +8,7 @@ mod runs;
 mod server;
 mod shown;
 
+use crate::DESKTOP;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -26,9 +27,6 @@ use runs::Runs;
 use serde::Serialize;
 use server::{Answer, Request};
 use simulation::session::finish;
-
-/// The port that the page usually has.
-const PORT: u16 = 4747;
 
 pub use shown::show;
 
@@ -83,7 +81,7 @@ pub fn run(options: Options) -> Result<String, String> {
     let app = Arc::new(App::open_steam(options.steam.as_deref())?);
     let version = env!("CARGO_PKG_VERSION");
     server::serve(
-        server::listen(options.port, PORT)?,
+        server::listen(options.port, DESKTOP.app.port)?,
         |address| {
             println!("AimPort {version} runs at {address}\nClose this window to stop it.");
             if !options.is_quiet {

@@ -399,7 +399,7 @@ fn known(game: &str) -> BTreeSet<String> {
         .filter(|path| is_schema(path));
     let mut names: BTreeSet<_> = schemas.flat_map(|path| strings(&read(path))).collect();
     names.retain(|name| name.starts_with(char::is_uppercase));
-    for path in sources(game, "json") {
+    for path in files(&place("constants").join(game)) {
         let table = serde_json::from_str(&read(path)).expect("the table is JSON");
         add_names(&table, &mut names);
     }

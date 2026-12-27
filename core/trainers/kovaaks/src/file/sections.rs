@@ -5,7 +5,6 @@ mod tests;
 
 use crate::file::format::{Line, Section};
 use crate::file::text::clean;
-use support::tables;
 
 /// A setting and its value.
 pub(crate) type Pair = (&'static str, String);
@@ -33,11 +32,11 @@ pub(crate) struct Template {
 }
 
 impl Template {
-    /// Builds a template with the content of its table.
-    pub(crate) fn new(name: &'static str, table: &'static str) -> Self {
+    /// Builds a template from the file of its table.
+    pub(crate) fn new(name: &'static str, table: &str) -> Self {
         Self {
             name,
-            pairs: tables::read(table),
+            pairs: constants::read(table),
         }
     }
 

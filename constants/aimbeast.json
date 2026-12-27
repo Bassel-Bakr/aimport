@@ -41,9 +41,6 @@
     "rounding": 0.0001
   },
   "common_meshes": {
-    "rim": 25.0,
-    "inside": 0.875,
-    "ring_hole": 0.6,
     "sides": 8
   },
   "common_room": {
@@ -59,7 +56,8 @@
   },
   "common_steering": {
     "least": 0.01,
-    "halvings": 40
+    "halvings": 40,
+    "noticed": 1e-06
   },
   "common_weapons": {
     "shortest_interval": 0.001,
@@ -95,13 +93,15 @@
     "closer": [0.0, 0.05, 0.15, 0.3],
     "fits": 0.08,
     "clearly": 0.9,
-    "last": 1000000
+    "last": 1000000,
+    "sizes": [[25, 8, 8], [32, 12, 16]]
   },
   "distance_write": {
     "notice": 0.1
   },
   "editing": {
-    "most_files": 1000
+    "most_files": 1000,
+    "most_profiles": 10.0
   },
   "editing_path": {
     "most_missed": 0.05,
@@ -171,7 +171,10 @@
     "tiny": 0.5,
     "tiny_share": 0.002,
     "strip": 50.0,
-    "strips": [3.0, 40.0]
+    "strips": [3.0, 40.0],
+    "opposite": -0.99999,
+    "rim": 1e-09,
+    "block": 0.01
   },
   "movement_draws": {
     "lasting": 10000.0
@@ -200,7 +203,8 @@
     "thickness": 20.0,
     "spacing": 40.0,
     "slowest_frames": 60.0,
-    "jitter": 0.1
+    "jitter": 0.1,
+    "wave": 1.7
   },
   "path_hops": {
     "check": 0.02,
@@ -283,7 +287,9 @@
       [0.5, 3.5],
       [0.1, 1.5],
       [0.0, 12.0]
-    ]
+    ],
+    "sizes": [[48, 100, 150], [96, 200, 300]],
+    "patience": [300.0, 1200.0]
   },
   "reaction_write": {
     "delays": 20,
@@ -301,7 +307,8 @@
   },
   "score_systems": {
     "per_second": 20.0,
-    "check": 0.05
+    "check": 0.05,
+    "whole": 1e-06
   },
   "session_write": {
     "rounding_error": 0.001
@@ -315,7 +322,8 @@
     "most_single": 5000,
     "fewest": 8,
     "closest": 25.0,
-    "in_front": 1000.0
+    "in_front": 1000.0,
+    "wider": 1.1
   },
   "spawn_heights": {
     "on_ground": 0.5,
@@ -327,7 +335,8 @@
     "highest_fall": 5.0
   },
   "spawn_points": {
-    "looks_on": 0.25
+    "looks_on": 0.25,
+    "rim": 1e-09
   },
   "spawn_read": {
     "frame": 0.02
@@ -416,5 +425,8 @@
     "out_scale": 0.01,
     "short": 0.1,
     "most_pads": 96.0
+  },
+  "common_places": {
+    "shortest": 1e-06
   }
 }

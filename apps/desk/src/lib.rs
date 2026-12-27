@@ -4,6 +4,9 @@
 //! where new ones go.
 
 mod movement;
+pub mod numbers;
+
+pub use numbers::DESK;
 
 pub use movement::{Course, Movement, Preview, Stretch};
 
@@ -17,24 +20,6 @@ use convert::{Conversion, TRAINERS};
 use serde::{Deserialize, Serialize};
 use simulation::session::finish;
 use simulation::traits::traits;
-
-/// Shortest and longest time in seconds for which a scenario is played.
-const TIMES: [f64; 2] = [1.0, 120.0];
-
-/// Shortest time in seconds after which bots can die.
-const SHORTEST_LIFE: f64 = 0.05;
-
-/// Seconds for which a scenario is played to compare it with others.
-const LOOK: f64 = 10.0;
-
-/// Seconds after which bots die then, if somebody clicks on them.
-const CLICKED: f64 = 1.0;
-
-/// The number from which all chance comes then.
-const SAME: u64 = 1;
-
-/// Most characters of the name of a copy. Its files have even longer ones.
-const LONGEST: usize = 100;
 
 /// Finds a file of a game that a new scenario names, but that is not one of its own.
 pub type FindInstalled<'a> = &'a dyn Fn(&'static dyn Trainer, &FileName) -> Option<Vec<u8>>;
@@ -187,7 +172,7 @@ impl Old<'_> {
     /// Makes a copy, and says what else somebody can change about it.
     pub fn copy(&self, plan: &Plan) -> Result<(Fresh, Sheet), String> {
         let name = plan.name.trim();
-        let is_short = name.chars().count() <= LONGEST;
+        let is_short = name.chars().count() <= DESK.general.longest;
         if !is_short || FileName::new(name, self.game.extension()).is_none() {
             return Err("a file cannot have this name".to_owned());
         }
@@ -282,20 +267,22 @@ impl Old<'_> {
     pub fn traits(&self) -> Result<Option<Traits>, String> {
         let look = |life| {
             self.watch(Wish {
-                time: LOOK,
+                time: DESK.general.look,
                 life,
-                seed: SAME,
+                seed: DESK.general.same,
             })
         };
         let scene = look(None)?;
         let is_click = scene.score.as_ref().is_some_and(|it| it.style.is_click());
         let alive = traits(&scene);
         let others = match alive {
-            Some(alive) if is_click => traits(&look(Some(CLICKED))?).map(|others| Traits {
-                speed: alive.speed,
-                turns: alive.turns,
-                ..others
-            }),
+            Some(alive) if is_click => {
+                traits(&look(Some(DESK.general.clicked))?).map(|others| Traits {
+                    speed: alive.speed,
+                    turns: alive.turns,
+                    ..others
+                })
+            }
             _ => None,
         };
         Ok(others.or(alive))
@@ -370,11 +357,11 @@ fn place(game: &dyn Trainer, part: Part) -> Result<(String, Vec<u8>), String> {
 
 /// Returns how a scenario should be played for somebody who watches, by the numbers that the page sent.
 pub fn wish(number: impl Fn(&str) -> Option<f64>) -> Wish {
-    let time = number("time").unwrap_or(TIMES[1] / 2.0);
+    let time = number("time").unwrap_or(DESK.general.times[1] / 2.0);
     let life = number("life").filter(|life| *life > 0.0);
     Wish {
-        time: time.clamp(TIMES[0], TIMES[1]),
-        life: life.map(|life| life.max(SHORTEST_LIFE)),
+        time: time.clamp(DESK.general.times[0], DESK.general.times[1]),
+        life: life.map(|life| life.max(DESK.general.shortest_life)),
         seed: seed(number),
     }
 }

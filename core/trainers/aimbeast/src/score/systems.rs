@@ -202,7 +202,7 @@ fn strafe_losses(strafes: &Strafes, rates: [f64; 3], factor: f64) -> Vec<&'stati
     });
     let is_whole = |rate: f64| {
         let points = rate * AIMBEAST.score_systems.check * factor;
-        (points - points.round()).abs() < 1e-6
+        (points - points.round()).abs() < AIMBEAST.score_systems.whole
     };
     let losses = [
         (true, WHILE_IT_LASTS),

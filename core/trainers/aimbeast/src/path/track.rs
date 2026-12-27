@@ -251,7 +251,10 @@ impl Track {
                 return f64::INFINITY;
             }
             most = most.max(off);
-            let length = frame * (1.0 + AIMBEAST.path_gates.jitter * (f64::from(step) * 1.7).sin());
+            let length = frame
+                * (1.0
+                    + AIMBEAST.path_gates.jitter
+                        * (f64::from(step) * AIMBEAST.path_gates.wave).sin());
             before = place;
             place = place + speed * length;
             clock += length;

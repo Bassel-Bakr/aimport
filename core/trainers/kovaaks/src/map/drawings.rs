@@ -143,7 +143,8 @@ fn is_in([a, b, c]: [[f64; 2]; 3], place: [f64; 2]) -> bool {
         (to[0] - from[0]) * (place[1] - from[1]) - (to[1] - from[1]) * (place[0] - from[0])
     };
     let sides = [side(a, b), side(b, c), side(c, a)];
-    sides.iter().all(|it| *it >= -1e-9) || sides.iter().all(|it| *it <= 1e-9)
+    let rim = KOVAAKS.map_drawings.rim;
+    sides.iter().all(|it| *it >= -rim) || sides.iter().all(|it| *it <= rim)
 }
 
 /// Pairs each triangle in turn with a free one across its longest side, else across its next longest

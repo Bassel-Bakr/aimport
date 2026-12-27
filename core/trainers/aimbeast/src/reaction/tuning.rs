@@ -21,9 +21,8 @@ use physics::heights::memory::Memory;
 use physics::heights::pushed::{Lift, Pushed};
 use physics::heights::search::{Genes, Size, search};
 
+use constants::Numbers;
 use support::parallel::in_parallel;
-use support::tables;
-use support::tables::Table;
 
 /// Number of settings that the search changes.
 const GENES: usize = 14;
@@ -50,15 +49,16 @@ struct Plan {
 impl Plan {
     /// Returns the search for an effort, if it allows any.
     fn new(effort: Effort) -> Option<Self> {
-        let ([people, generations, runs], patience) = match effort {
+        let level = match effort {
             Effort::Quick => return None,
-            Effort::Usual => ([48, 100, 150], 300.0),
-            Effort::Thorough => ([96, 200, 300], 1200.0),
+            Effort::Usual => 0,
+            Effort::Thorough => 1,
         };
+        let [people, generations, runs] = AIMBEAST.reaction_tuning.sizes[level];
         let size = Size {
             people,
             generations,
-            patience,
+            patience: AIMBEAST.reaction_tuning.patience[level],
             reachable: AIMBEAST.reaction_tuning.reachable,
         };
         Some(Self { size, runs })
@@ -67,8 +67,12 @@ impl Plan {
 
 /// The best known genes for some targets, in the order of [`Target::genes`]. Similar targets need
 /// similar ones, so each search begins with them.
-static SOLVED: Table<BTreeMap<&'static str, Genes<GENES>>> =
-    Table::new(|| tables::read(include_str!("solved.json")));
+static SOLVED: Numbers<BTreeMap<&'static str, Genes<GENES>>> = Numbers::new("aimbeast/solved");
+
+/// Reads the best known genes.
+pub(crate) fn load() {
+    SOLVED.load();
+}
 
 /// What the searches have found so far.
 static FOUND: Memory<Option<Settings>> = Memory::new();

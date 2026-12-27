@@ -77,8 +77,9 @@ def build_page(made, *options):
 
 def constants():
     """Returns all numbers of the program as one object, with the names of their files (docs/constants.md)."""
-    files = sorted((ROOT / "constants").glob("*.json"))
-    return "{%s}" % ",".join(f'"{file.stem}":{file.read_text("utf-8")}' for file in files)
+    folder = ROOT / "constants"
+    names = {file.relative_to(folder).with_suffix("").as_posix(): file for file in sorted(folder.rglob("*.json"))}
+    return "{%s}" % ",".join(f'"{name}":{file.read_text("utf-8")}' for name, file in names.items())
 
 
 def build(texts, numbers):

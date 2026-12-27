@@ -1,0 +1,15 @@
+{
+  "app": {
+    "port": 4747
+  },
+  "app_server": {
+    "longest": 16384,
+    "largest": 67108864
+  },
+  "convert_all": {
+    "writers": 4
+  },
+  "app_shown": {
+    "sizes": [[1440.0, 900.0], [640.0, 480.0]]
+  }
+}

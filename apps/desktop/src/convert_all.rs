@@ -1,5 +1,6 @@
 //! The `convert-all` subcommand.
 
+use crate::DESKTOP;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -11,9 +12,6 @@ use crate::game_file::{extension_of, scenario_game};
 use contracts::Options;
 use contracts::trainer::Search;
 use support::parallel::{in_order, in_parallel};
-
-/// Number of threads that write files. More are not faster in one folder.
-const WRITERS: usize = 4;
 
 /// What to convert, and how.
 pub struct Request<'a> {
@@ -80,10 +78,12 @@ fn run(jobs: &[Job], request: &Request) -> Vec<Result<String, String>> {
     let (sender, receiver) = mpsc::channel();
     let receiver = Mutex::new(receiver);
     let mut saved = thread::scope(|scope| {
-        let writers = [(); WRITERS].map(|()| scope.spawn(|| save_all(&receiver)));
+        let writers = (0..DESKTOP.convert_all.writers).map(|_| scope.spawn(|| save_all(&receiver)));
+        let writers = writers.collect::<Vec<_>>();
         make_all(jobs, request, sender);
-        let saved = writers.map(|writer| writer.join().expect("nothing here panics"));
-        saved.into_iter().flatten().collect::<Vec<_>>()
+        let saved = writers.into_iter();
+        let saved = saved.map(|writer| writer.join().expect("nothing here panics"));
+        saved.flatten().collect::<Vec<_>>()
     });
     saved.sort_by_key(|(place, _)| *place);
     let results = saved.into_iter().zip(jobs);

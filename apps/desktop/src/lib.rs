@@ -5,6 +5,17 @@ pub mod app;
 pub mod convert;
 pub mod convert_all;
 pub mod game_file;
+pub mod numbers;
+
+use desk::DESK;
+pub use numbers::DESKTOP;
 
 /// The numbers that a finished program carries. It is empty in others, which look for the folder (docs/constants.md).
-pub const CONSTANTS: &str = include_str!(concat!(env!("OUT_DIR"), "/constants.json"));
+const CONSTANTS: &str = include_str!(concat!(env!("OUT_DIR"), "/constants.json"));
+
+/// Reads all numbers once, which every program does before anything else (docs/constants.md).
+pub fn load() {
+    ::convert::load(CONSTANTS);
+    DESK.load();
+    DESKTOP.load();
+}

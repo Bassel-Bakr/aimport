@@ -7,12 +7,10 @@ pub(crate) mod dash;
 pub(crate) mod distance;
 pub(crate) mod editing;
 pub mod file;
-pub mod numbers;
-
-pub use numbers::KOVAAKS;
 pub(crate) mod flight;
 pub(crate) mod map;
 pub(crate) mod movement;
+pub mod numbers;
 pub(crate) mod path;
 pub(crate) mod reaction;
 pub(crate) mod read;
@@ -45,8 +43,20 @@ use physics::walls::Turning;
 use simulation::scene;
 use simulation::zones::actor::{Height, Manner};
 
+pub use numbers::KOVAAKS;
+
 /// Name of the folder with the own scenarios of the user.
 const SCENARIOS: &str = "Scenarios";
+
+/// Reads all numbers and tables about the game (docs/constants.md).
+pub fn load() {
+    KOVAAKS.load();
+    file::header::load();
+    file::kinds::load();
+    file::templates::load();
+    map::meshes::load();
+    map::props::load();
+}
 
 /// The game KovaaKs.
 pub struct Kovaaks;

@@ -8,13 +8,11 @@ pub(crate) mod dash;
 pub(crate) mod distance;
 pub(crate) mod editing;
 pub mod file;
-pub mod numbers;
-
-pub use numbers::AIMBEAST;
 pub(crate) mod flight;
 pub(crate) mod jump;
 pub(crate) mod map;
 pub(crate) mod movement;
+pub mod numbers;
 pub(crate) mod path;
 pub(crate) mod play;
 pub(crate) mod reaction;
@@ -45,6 +43,18 @@ use contracts::scene::Show;
 use contracts::take::{Saved, Take};
 use contracts::trainer::{FindFile, Playing, Search, Trainer};
 use contracts::{Effort, NewScenario, Options};
+
+pub use numbers::AIMBEAST;
+
+/// Reads all numbers and tables about the game (docs/constants.md).
+pub fn load() {
+    AIMBEAST.load();
+    common::meshes::load();
+    distance::search::load();
+    file::presets::load();
+    reaction::tuning::load();
+    read::load();
+}
 
 /// The game Aimbeast.
 pub struct Aimbeast;

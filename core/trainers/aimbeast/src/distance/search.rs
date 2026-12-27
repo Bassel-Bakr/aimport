@@ -4,6 +4,7 @@
 mod tests;
 
 use crate::AIMBEAST;
+use constants::Numbers;
 use contracts::Effort;
 use contracts::scenario::profiles::{Bot, Directions, Range, Swing};
 use physics::distances::crossing::{Crossing, Sweep};
@@ -12,16 +13,18 @@ use physics::heights::memory::Memory;
 use physics::heights::search::{Genes, Size, search};
 use simulation::judge::Judge;
 use support::parallel::in_parallel;
-use support::tables;
-use support::tables::Table;
 
 /// Number of numbers that are searched: both ends of the distance as shares of its size, the chance of a
 /// pause, and the ends of its time as shares of the mean time of a way.
 const GENES: usize = 5;
 
 /// Numbers with which each search begins. Most bots need similar ones.
-static TYPICAL: Table<Vec<Genes<GENES>>> =
-    Table::new(|| tables::read(include_str!("distances.json")));
+static TYPICAL: Numbers<Vec<Genes<GENES>>> = Numbers::new("aimbeast/distances");
+
+/// Reads the numbers with which each search begins.
+pub(crate) fn load() {
+    TYPICAL.load();
+}
 
 /// What the searches have found so far.
 static FOUND: Memory<Option<Sweep>> = Memory::new();
@@ -38,18 +41,22 @@ pub(crate) struct Plan {
 impl Plan {
     /// Returns the search for an effort, if it allows any.
     pub(crate) fn new(effort: Effort) -> Option<Self> {
-        let ([people, generations], patience, runs) = match effort {
+        let [usual, thorough] = AIMBEAST.distance_search.sizes;
+        let [people, generations, runs] = match effort {
             Effort::Quick => return None,
-            Effort::Usual => ([25, 8], 0.0, 8),
-            Effort::Thorough => ([32, 12], 0.0, 16),
+            Effort::Usual => usual,
+            Effort::Thorough => thorough,
         };
         let size = Size {
             people,
             generations,
-            patience,
+            patience: 0.0,
             reachable: 0.0,
         };
-        Some(Self { size, runs })
+        Some(Self {
+            size,
+            runs: runs as u64,
+        })
     }
 }
 

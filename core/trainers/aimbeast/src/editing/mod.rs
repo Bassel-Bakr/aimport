@@ -216,7 +216,10 @@ impl Stored {
         };
         let class = if is_recorded { &RECORDING } else { &MOVEMENT };
         let count = match self.value("MovementProfilesCount") {
-            Some(Value::Float(count)) => count.round().clamp(1.0, 10.0) as usize,
+            Some(Value::Float(count)) => count
+                .round()
+                .clamp(1.0, AIMBEAST.editing.most_profiles as f32)
+                as usize,
             _ => 1,
         };
         let movements = (1..=count).map(|number| (format!("MovementProfile{number:02}"), class));

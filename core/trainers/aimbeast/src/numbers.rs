@@ -176,6 +176,8 @@ pub struct All {
     pub zone_users: ZoneUsers,
     /// Those of `zone::write`.
     pub zone_write: ZoneWrite,
+    /// Those of `common::places`.
+    pub common_places: CommonPlaces,
 }
 
 /// The numbers of `body::growth`.
@@ -284,12 +286,6 @@ pub struct CommonLifts {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CommonMeshes {
-    /// Width in centimetres of every rim.
-    pub rim: f64,
-    /// Share of the width of a large round block that is inside its rim.
-    pub inside: f64,
-    /// Share of the width of a ring that is empty.
-    pub ring_hole: f64,
     /// Number of flat sides that stand for a quarter of a circle.
     pub sides: u32,
 }
@@ -315,6 +311,8 @@ pub struct CommonSteering {
     pub least: f64,
     /// How often the interval with the friction on the ground is cut in half.
     pub halvings: usize,
+    /// Lowest friction that slows somebody, compared to the acceleration.
+    pub noticed: f64,
 }
 
 /// The numbers of `common::weapons`.
@@ -392,6 +390,8 @@ pub struct DistanceSearch {
     pub clearly: f64,
     /// The first run of that comparison, which the search has not seen.
     pub last: u64,
+    /// Number of settings, of generations and of runs of a usual and of a thorough search.
+    pub sizes: [[usize; 3]; 2],
 }
 
 /// The numbers of `distance::write`.
@@ -408,6 +408,8 @@ pub struct DistanceWrite {
 pub struct Editing {
     /// Most files that a scenario may need.
     pub most_files: usize,
+    /// Most movement profiles of a bot.
+    pub most_profiles: f64,
 }
 
 /// The numbers of `editing::path`.
@@ -588,6 +590,12 @@ pub struct MapShells {
     pub strip: f64,
     /// Fewest and most strips of a shell's side.
     pub strips: [f64; 2],
+    /// Highest cosine between the directions of two sides that are opposite to each other.
+    pub opposite: f64,
+    /// How far beside an edge a line still crosses it, as a share of its length.
+    pub rim: f64,
+    /// Scale of a wedge that is 1 cm long.
+    pub block: f64,
 }
 
 /// The numbers of `movement::draws`.
@@ -662,6 +670,8 @@ pub struct PathGates {
     pub slowest_frames: f64,
     /// Share by which the time of a frame varies in the check.
     pub jitter: f64,
+    /// How far the wave of the uneven frames goes on with each one, in radians.
+    pub wave: f64,
 }
 
 /// The numbers of `path::hops`.
@@ -829,6 +839,10 @@ pub struct ReactionTuning {
     pub no_braking: f64,
     /// Lowest and highest genes, in the order of `Target::genes`.
     pub limits: [[f64; 2]; 14],
+    /// Number of settings, of generations and of runs of a usual and of a thorough search.
+    pub sizes: [[usize; 3]; 2],
+    /// What such searches wait for something better. See `Size::patience`.
+    pub patience: [f64; 2],
 }
 
 /// The numbers of `reaction::write`.
@@ -876,6 +890,8 @@ pub struct ScoreSystems {
     pub per_second: f64,
     /// Time in seconds between two checks of a movement system, as all known files have it.
     pub check: f64,
+    /// How far points are from a whole number at most to count as one.
+    pub whole: f64,
 }
 
 /// The numbers of `session::write`.
@@ -912,6 +928,8 @@ pub struct SpawnCrowds {
     /// Distance in centimetres between the player and the bots in a map that has no
     /// place for them.
     pub in_front: f64,
+    /// How much wider the next grid is if one has too many places.
+    pub wider: f64,
 }
 
 /// The numbers of `spawn::heights`.
@@ -945,6 +963,8 @@ pub struct SpawnPoints {
     /// Longest time in seconds for which the player still looks at the place of the last bot if there
     /// are others.
     pub looks_on: f64,
+    /// How far outside of a radius a point still counts, as a share of it.
+    pub rim: f64,
 }
 
 /// The numbers of `spawn::read`.
@@ -1172,4 +1192,12 @@ pub struct ZoneWrite {
     pub short: f64,
     /// Most launch pads that stand for others of the source.
     pub most_pads: f64,
+}
+
+/// The numbers of `common::places`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommonPlaces {
+    /// Shortest quaternion that is a turn.
+    pub shortest: f64,
 }

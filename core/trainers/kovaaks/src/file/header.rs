@@ -6,8 +6,6 @@ use crate::file::text::format_number;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 use support::settings::{Group, Key, Numbers, Settings};
-use support::tables;
-use support::tables::Table;
 
 /// Lowest value of settings that must be more than 0.
 const POSITIVE: f64 = f32::MIN_POSITIVE as f64;
@@ -47,8 +45,13 @@ const NUMBERS: [(&str, f64); 30] = [
 ];
 
 /// Every known top-level setting.
-static GROUPS: Table<Vec<Group>> =
-    Table::new(|| tables::read(include_str!("settings/scenario.json")));
+static GROUPS: constants::Numbers<Vec<Group>> =
+    constants::Numbers::new("kovaaks/settings/scenario");
+
+/// Reads the table of the settings.
+pub(crate) fn load() {
+    GROUPS.load();
+}
 
 /// Reads the settings of a file.
 pub(crate) fn read<'a>(document: &'a Document) -> Settings<'a> {

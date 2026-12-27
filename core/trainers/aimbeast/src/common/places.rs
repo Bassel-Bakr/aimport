@@ -1,5 +1,6 @@
 //! The things in a map file: where each of them is, and the lists of them.
 
+use crate::AIMBEAST;
 use crate::common::blocks::Block;
 use crate::file::files::Profile;
 use crate::file::format::{FString, StructArray, Tag, TagValue, Value};
@@ -52,7 +53,7 @@ pub(crate) fn placement(transform: &[Tag]) -> Placement {
 /// Builds a turn from a quaternion of any length.
 fn rotation(parts: [f64; 4]) -> Rotation {
     let length = parts.iter().map(|part| part * part).sum::<f64>().sqrt();
-    if !(length.is_finite() && length > 1e-6) {
+    if !(length.is_finite() && length > AIMBEAST.common_places.shortest) {
         return Rotation::default();
     }
     let [x, y, z, w] = parts.map(|part| part / length);

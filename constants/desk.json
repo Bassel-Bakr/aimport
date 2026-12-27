@@ -1,0 +1,17 @@
+{
+  "general": {
+    "times": [1.0, 120.0],
+    "shortest_life": 0.05,
+    "look": 10.0,
+    "clicked": 1.0,
+    "same": 1,
+    "longest": 100
+  },
+  "movement": {
+    "tries": 4,
+    "most": 1000.0,
+    "jump": 400.0,
+    "beside": 2.0,
+    "slowest": 1.0
+  }
+}

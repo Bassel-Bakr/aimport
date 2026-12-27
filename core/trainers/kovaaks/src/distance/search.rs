@@ -39,10 +39,11 @@ pub(crate) struct Plan {
 impl Plan {
     /// Returns the search for an effort, if it allows any.
     pub(crate) fn new(effort: Effort) -> Option<Self> {
-        let ([people, generations], runs) = match effort {
+        let [usual, thorough] = KOVAAKS.distance_search.sizes;
+        let [people, generations, runs] = match effort {
             Effort::Quick => return None,
-            Effort::Usual => ([25, 8], 8),
-            Effort::Thorough => ([32, 12], 16),
+            Effort::Usual => usual,
+            Effort::Thorough => thorough,
         };
         let size = Size {
             people,
@@ -50,7 +51,10 @@ impl Plan {
             patience: 0.0,
             reachable: 0.0,
         };
-        Some(Self { size, runs })
+        Some(Self {
+            size,
+            runs: runs as u64,
+        })
     }
 }
 

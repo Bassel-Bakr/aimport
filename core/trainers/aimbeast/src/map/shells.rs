@@ -50,7 +50,8 @@ fn length_behind(face: &Face, faces: &[Face]) -> Option<f64> {
         return None;
     }
     let is_opposite = |other: &&Face| {
-        other.normal.dot(face.normal) < -0.999_99 && other.corners.len() == face.corners.len()
+        other.normal.dot(face.normal) < AIMBEAST.map_shells.opposite
+            && other.corners.len() == face.corners.len()
     };
     let end = faces.iter().find(is_opposite)?;
     let depth = face.distance + end.distance;
@@ -139,7 +140,7 @@ fn wedge(corner: Point, one: Point, other: Point, normal: Point, depth: f64) -> 
         kind: WEDGE.name,
         position: corner - normal * start,
         rotation: Rotation::lying(x, y),
-        scale: size * 0.01,
+        scale: size * AIMBEAST.map_shells.block,
     }
 }
 
@@ -187,7 +188,8 @@ fn chord(outline: &[[f64; 2]], y: f64) -> (f64, f64) {
     let next = outline.iter().cycle().skip(1);
     let crossings = outline.iter().zip(next).filter_map(|(from, to)| {
         let share = (y - from[1]) / (to[1] - from[1]);
-        let is_crossed = (-1e-9..=1.0 + 1e-9).contains(&share);
+        let is_crossed =
+            (-AIMBEAST.map_shells.rim..=1.0 + AIMBEAST.map_shells.rim).contains(&share);
         is_crossed.then(|| from[0] + (to[0] - from[0]) * share)
     });
     let nothing = (f64::INFINITY, f64::NEG_INFINITY);

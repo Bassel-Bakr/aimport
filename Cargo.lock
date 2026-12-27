@@ -66,6 +66,7 @@ dependencies = [
 name = "aimport-desk"
 version = "0.1.0-beta.9"
 dependencies = [
+ "aimport-constants",
  "aimport-contracts",
  "aimport-convert",
  "aimport-geometry",
@@ -79,6 +80,7 @@ name = "aimport-desktop"
 version = "0.1.0-beta.9"
 dependencies = [
  "aimport-aimbeast",
+ "aimport-constants",
  "aimport-contracts",
  "aimport-convert",
  "aimport-desk",
@@ -162,6 +164,7 @@ name = "aimport-tests"
 version = "0.1.0-beta.9"
 dependencies = [
  "aimport-aimbeast",
+ "aimport-constants",
  "aimport-contracts",
  "aimport-convert",
  "aimport-geometry",

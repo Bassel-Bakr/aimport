@@ -1799,7 +1799,7 @@ all cores but two. All 1,887 installed scenarios of KovaaKs, 13,388 new files, o
 The files and reports are the same as from single conversions. This was checked by comparing all of them
 for the first version, and the files and lines of the report of each later version with the one before.
 
-**Solved targets.** Similar targets need similar settings. `solved.json` has the best known settings of 40
+**Solved targets.** Similar targets need similar settings. `constants/aimbeast/solved.json` has the best known settings of 40
 different targets, and each search starts with all of them, with the formula, with relatives of that and
 with random ones. To find out what the table is worth for new targets, the same 40 were searched with
 their own row left out, and with all rows of their family left out. Distance to KovaaKs times 100, judged
@@ -1963,7 +1963,7 @@ Horizontal Force Swap Threshold` of exactly 1, the game does not wait either [re
 **What the converter does.** Other ends and pauses let the bot move about like in the source. It plays both games
 (`core/physics/src/distances.rs`, 60 frames per second, with the acceleration and friction of the engine), and
 searches for five numbers: both ends, the chance of a pause, and its shortest and longest time. Each search
-begins with 24 sets that are good for many bots (`aimbeast/src/distance/distances.json`). With `--thorough` it is larger.
+begins with 24 sets that are good for many bots (`constants/aimbeast/distances.json`). With `--thorough` it is larger.
 The result is compared with the old formula in runs that the search has not seen, and the better one is
 written.
 
@@ -3323,7 +3323,7 @@ is a floor of 1,312 cm. Which mesh belongs to which prop is in two tables of the
 | `Trim90In`, `Trim90Out` | 3 pieces, each from a slab and a narrower one on it instead of the slope |
 | `StairsSpiral` | the pillar and its 22 steps |
 | `Column`, `Barrel`, `FrostingSnowman`, `HellSingleDoorFrame`, `AnimeTilesStraight`, `FrostingTreeA` and `B` | a few pillars, balls, slabs or a cone |
-| The other 200 props | 1 to 22 boxes in their mesh (`props.txt`) |
+| The other 200 props | 1 to 22 boxes in their mesh (`constants/kovaaks/props.json`) |
 | `Water` | a box as scenery, 200 cm times its scale around its place |
 | `TextLabel` | nothing, because letters without a known size are no shape |
 | `SmileyPoint`, `SmilePoint`, `Eye` | nothing: the program of the game does not contain these names, unlike `TextLabel` and `JumpPad`, so they are marks of the program that made the map **[inferred]** |

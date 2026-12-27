@@ -44,7 +44,8 @@
     "hopeless": 1.5,
     "finalists": 4,
     "last_runs": 64,
-    "last": 1000000
+    "last": 1000000,
+    "sizes": [[25, 8, 8], [32, 12, 16]]
   },
   "editing_path": {
     "fewest": 3
@@ -133,12 +134,15 @@
     "flat": 0.001,
     "filled": 1.5,
     "places": 100,
-    "rounding": 0.001
+    "rounding": 0.001,
+    "rim": 1e-09
   },
   "map_json": {
     "most_corners": 32,
     "water": 100.0,
-    "shade": 1.5
+    "shade": 1.5,
+    "same_corner": 0.01,
+    "parts": 1000.0
   },
   "map_labels": {
     "advance": 0.23076923076923078,
@@ -153,8 +157,6 @@
   },
   "map_meshes": {
     "steps": 6,
-    "tube_hole": 0.6,
-    "torus_hole": 0.5,
     "dome_rings": [0.0, 0.18, 0.36, 0.54, 0.72, 0.81]
   },
   "map_pieces_objects": {
@@ -165,15 +167,6 @@
   },
   "map_pieces_update": {
     "near": 0.0001
-  },
-  "map_props": {
-    "roof": [
-      [0.0, 200.0],
-      [33.6, 153.0],
-      [144.0, 71.0],
-      [332.8, 0.0]
-    ],
-    "tiles": 18.0
   },
   "map_read": {
     "most_places": 200000,
@@ -233,7 +226,8 @@
   },
   "path_read": {
     "shortest": 1.0,
-    "turn_rate": 200.0
+    "turn_rate": 200.0,
+    "frames": 60.0
   },
   "path_steering": {
     "frame": 0.004166666666666667,
@@ -323,7 +317,11 @@
   },
   "write_plain": {
     "plain_health": 100.0,
-    "plain_time": 1.0
+    "plain_time": 1.0,
+    "shots": 10.0,
+    "eye_height": 75.0,
+    "player": [25.0, 170.0],
+    "bot": [25.0, 50.0]
   },
   "zone_write": {
     "weightless": 0.001,

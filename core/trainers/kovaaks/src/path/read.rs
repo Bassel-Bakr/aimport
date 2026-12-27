@@ -303,7 +303,7 @@ impl Found {
         let Some(round) = steering.play(&path.points, scene.spawn, None) else {
             return;
         };
-        self.time = round.points.len() as f64 / 60.0 / 2.0;
+        self.time = round.points.len() as f64 / KOVAAKS.path_read.frames / 2.0;
         let ends = path.points.iter().find(|point| **point != self.start);
         let way = ends.map_or(Point::default(), |end| (*end - self.start).unit());
         let along = round

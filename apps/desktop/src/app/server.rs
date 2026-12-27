@@ -1,5 +1,6 @@
 //! A small web server for the page of the app. It only answers this computer.
 
+use crate::DESKTOP;
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
@@ -7,12 +8,6 @@ use std::thread;
 use std::time::Duration;
 
 use serde::Serialize;
-
-/// Most bytes of a request that are read before its content.
-const LONGEST: u64 = 16_384;
-
-/// Most bytes of the content of a request.
-const LARGEST: u64 = 64 << 20;
 
 /// How long the server waits for the next request.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -42,7 +37,7 @@ pub struct Request {
 impl Request {
     /// Reads a request, unless it is damaged or for another host.
     fn read(stream: &mut impl BufRead, port: u16) -> Option<Self> {
-        let mut lines = stream.take(LONGEST).lines();
+        let mut lines = stream.take(DESKTOP.app_server.longest).lines();
         let first = lines.next()?.ok()?;
         let mut words = first.split(' ');
         let (method, target) = (words.next()?, words.next()?);
@@ -57,7 +52,8 @@ impl Request {
         }
         let length = headers.get("content-length");
         let length: u64 = length.map_or(Some(0), |length| length.parse().ok())?;
-        let is_short = length <= LARGEST && !headers.contains_key("transfer-encoding");
+        let is_short =
+            length <= DESKTOP.app_server.largest && !headers.contains_key("transfer-encoding");
         let mut content = vec![0; if is_short { length as usize } else { 0 }];
         stream.read_exact(&mut content).ok()?;
         let hosts = ["127.0.0.1", "localhost"].map(|host| format!("{host}:{port}"));

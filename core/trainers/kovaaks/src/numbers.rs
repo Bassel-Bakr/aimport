@@ -66,8 +66,6 @@ pub struct All {
     pub map_pieces_shapes: MapPiecesShapes,
     /// Those of `map::pieces::update`.
     pub map_pieces_update: MapPiecesUpdate,
-    /// Those of `map::props`.
-    pub map_props: MapProps,
     /// Those of `map::read`.
     pub map_read: MapRead,
     /// Those of `map::reflex`.
@@ -243,6 +241,8 @@ pub struct DistanceSearch {
     pub last_runs: u64,
     /// The first run of that comparison, which the search has not seen.
     pub last: u64,
+    /// Number of settings, of generations and of runs of a usual and of a thorough search.
+    pub sizes: [[usize; 3]; 2],
 }
 
 /// The numbers of `editing::path`.
@@ -389,6 +389,8 @@ pub struct MapDrawings {
     pub places: usize,
     /// Largest error of a right angle and of a place in a rectangle, as a share of its sides.
     pub rounding: f64,
+    /// How far outside of a triangle a place is still at its rim.
+    pub rim: f64,
 }
 
 /// The numbers of `map::json`.
@@ -402,6 +404,10 @@ pub struct MapJson {
     pub water: f64,
     /// Degrees between two shades that are shown as one.
     pub shade: f64,
+    /// Distance below which two corners of a cut cube are one.
+    pub same_corner: f64,
+    /// Parts of a unit that tell two corners of a mesh apart.
+    pub parts: f64,
 }
 
 /// The numbers of `map::labels`.
@@ -436,10 +442,6 @@ pub struct MapLight {
 pub struct MapMeshes {
     /// Number of steps of every staircase.
     pub steps: u32,
-    /// Share of a tube's width that is empty.
-    pub tube_hole: f64,
-    /// Share of a ring's width that is empty.
-    pub torus_hole: f64,
     /// Squares of the heights at which the rings that stand for a dome start, with
     /// the lid at last. They are close enough to leave no gaps.
     pub dome_rings: [f64; 6],
@@ -467,16 +469,6 @@ pub struct MapPiecesShapes {
 pub struct MapPiecesUpdate {
     /// Largest difference between a corner and that of a box, as a share of its size.
     pub near: f64,
-}
-
-/// The numbers of `map::props`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MapProps {
-    /// The top of a tiled roof from its ridge down to the right side: how far to the right and how high.
-    pub roof: [[f64; 2]; 4],
-    /// Thickness of a tiled roof.
-    pub tiles: f64,
 }
 
 /// The numbers of `map::read`.
@@ -626,6 +618,8 @@ pub struct PathRead {
     /// Turn rate in degrees a second of a movement pattern that gives none, as in the template of
     /// KovaaKs.
     pub turn_rate: f64,
+    /// Frames in a second of a round that a bot is steered around.
+    pub frames: f64,
 }
 
 /// The numbers of `path::steering`.
@@ -856,6 +850,14 @@ pub struct WritePlain {
     /// Time in seconds between two shots, or before a spawn, if the source only has
     /// names.
     pub plain_time: f64,
+    /// Shots of the plain weapon in this time.
+    pub shots: f64,
+    /// Height of the eyes of the plain player in centimetres.
+    pub eye_height: f64,
+    /// Radius and height of the plain player in centimetres.
+    pub player: [f64; 2],
+    /// Radius and height of the plain bot in centimetres.
+    pub bot: [f64; 2],
 }
 
 /// The numbers of `zone::write`.

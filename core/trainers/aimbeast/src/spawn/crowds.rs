@@ -160,7 +160,7 @@ fn grid(area: &Area, floats: bool, most: usize) -> [usize; 3] {
         if counts.iter().product::<f64>() <= most.max(1) as f64 {
             return counts.map(|count| count as usize);
         }
-        distance *= 1.1;
+        distance *= AIMBEAST.spawn_crowds.wider;
     }
 }
 

@@ -1,5 +1,6 @@
 //! Shows the app in a window of its own (docs/app.md).
 
+use crate::DESKTOP;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -13,7 +14,7 @@ const TITLE: &str = concat!("AimPort ", env!("CARGO_PKG_VERSION"));
 pub fn show(steam: Option<&Path>) -> Result<(), String> {
     let app = App::open_steam(steam).map(Arc::new);
     let answer = move |request: &window::Request| respond(answer(&app, &read(request)));
-    window::show(TITLE, answer, open)
+    window::show(TITLE, DESKTOP.app_shown.sizes, answer, open)
 }
 
 /// Answers a request. Without the app, there is only the page and the reason.
