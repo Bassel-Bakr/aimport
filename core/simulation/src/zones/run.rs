@@ -3,7 +3,9 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::tape::Tape;
-use super::{ENDLESS, Fate, LONGEST, PACE, Run, Thrown, Traveler, above_floor, rise};
+use super::{
+    ENDLESS, Fate, LONGEST, PACE, Run, Thrown, Traveler, above_floor, renew, renew_upright, rise,
+};
 use contracts::scenario::map::{Effect, Harm};
 use geometry::space::Point;
 use physics::distances::FRAME;
@@ -218,6 +220,13 @@ impl<'a> Run<'a> {
             self.until = self.traveler.pattern_end(now, pattern, &mut self.dice);
             self.sides.swing = pattern.and_then(|it| it.sideways);
             self.ahead.swing = pattern.and_then(|it| it.forward);
+            if let Some((pattern, renewal)) = pattern.and_then(|it| Some((it, it.renewal?))) {
+                let [aside, along] = renewal.returns;
+                let (first, dice) = (pattern.first, &mut self.dice);
+                renew(&mut self.sides, first.sideways, aside, true, now, dice);
+                renew(&mut self.ahead, first.forward, along, false, now, dice);
+                renew_upright(&mut self.climb.upward, pattern, now, dice);
+            }
             self.rewind(now);
         }
         if let Some(tape) = &mut self.tape {

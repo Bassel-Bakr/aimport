@@ -59,6 +59,17 @@ impl Own {
         }
     }
 
+    /// Returns one that does not move, but would do that in one of the two directions.
+    pub fn still(is_back: bool) -> Self {
+        Self {
+            swing: None,
+            is_back,
+            rests: f64::NEG_INFINITY,
+            until: f64::INFINITY,
+            last: f64::NEG_INFINITY,
+        }
+    }
+
     /// Lets it go in the opposite direction for some time before its first one.
     pub fn detour(&mut self, time: Range, dice: &mut Dice) {
         self.is_back = !self.is_back;
@@ -75,6 +86,30 @@ impl Own {
             self.rests += draw(swing.pause, dice);
         }
         self.until = self.rests + draw(time_of(&swing, is_back), dice);
+    }
+
+    /// Takes one of the two directions at once, or after the pause that it makes now, which leads to the opposite one.
+    pub fn face(&mut self, now: f64, is_back: bool) {
+        self.is_back = is_back != (now < self.rests);
+    }
+
+    /// Begins the time for its way anew, like that of a first way. A pause goes on, and begins anew if that time ends in
+    /// it.
+    pub fn renew(&mut self, now: f64, dice: &mut Dice) {
+        let Some(swing) = self.swing else { return };
+        let rests = now < self.rests;
+        let own = time_of(&swing, self.is_back != rests);
+        let until = now + draw(swing.first.unwrap_or(own), dice);
+        if !rests {
+            self.until = until;
+            return;
+        }
+        if until < self.rests {
+            self.go(until, self.is_back, true, dice);
+        } else {
+            self.until = self.rests + draw(time_of(&swing, self.is_back), dice);
+        }
+        self.last = until;
     }
 
     /// Takes a direction after a pause, which begins anew if the time for its last way ends in it.

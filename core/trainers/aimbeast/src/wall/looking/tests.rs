@@ -46,7 +46,7 @@ fn bots_turn_around_at_their_range() {
             sweep: None,
             growth: None,
         };
-        let mut actor = Actor::new(&role, 1, &manners, false);
+        let mut actor = Actor::new(&role, 1, &manners, false, None);
         let places = (0..240).map(|frame| {
             actor.step(f64::from(frame) * FRAME);
             actor.middle().x

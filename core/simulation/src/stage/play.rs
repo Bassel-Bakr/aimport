@@ -26,11 +26,13 @@ impl<'a, R: Rule> Stage<'a, R> {
     fn cast(&mut self, index: usize, now: f64) -> Option<Living<'a, R>> {
         let kind = self.choice.next(index, &mut self.dice);
         let role = self.roles[kind].as_ref()?;
+        let past = self.slots[index].past;
+        let past = past.filter(|(last, _)| *last == kind).map(|(_, past)| past);
         self.count += 1;
         let first = self.seed.wrapping_add(self.count.wrapping_mul(TRIES));
         let mut actors = (0..TRIES).map(|number| {
             let seed = first.wrapping_add(number);
-            Actor::new(role, seed, self.manners, self.can_wait)
+            Actor::new(role, seed, self.manners, self.can_wait, past)
         });
         let mut last = actors.next()?;
         while !is_free(role.bot, &last, &self.slots) {
@@ -107,12 +109,15 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Takes a bot away that died, and decides when the next one appears.
     fn remove(&mut self, index: usize, now: f64) {
         let slot = &mut self.slots[index];
-        let Some(living) = slot.bot.take() else {
+        let Some(mut living) = slot.bot.take() else {
             return;
         };
         let bot = self.bots.kinds[living.kind].profile.as_ref();
         let delay = bot.map(|bot| bot.value.respawn_delay).unwrap_or_default();
-        slot.next = now + draw(delay, &mut self.delays);
+        let delay = draw(delay, &mut self.delays);
+        let past = living.actor.past(now - living.born, delay);
+        slot.past = past.map(|past| (living.kind, past));
+        slot.next = now + delay;
     }
 }
 

@@ -9,6 +9,8 @@ pub(crate) mod flights;
 pub(crate) mod leftovers;
 pub(crate) mod map;
 pub(crate) mod player;
+#[cfg(test)]
+mod renewals;
 pub(crate) mod strikes;
 
 use crate::file::format::Document;

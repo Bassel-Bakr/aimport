@@ -19,6 +19,10 @@ use contracts::scenario::profiles::{
     Reaction, Start, Swing, WallTurn,
 };
 
+/// Reason for a bot whose times go on when its movement profile changes.
+const ANEW: &str = "KovaaKs begins the time of a way anew when the movement profile changes, so the way at each change \
+                    takes another time";
+
 /// Seconds of fuel, and of new fuel in each second, that never runs out.
 const ENDLESS: f64 = 999.0;
 
@@ -236,6 +240,14 @@ pub(crate) fn write(
             in_order: bot.patterns_in_order,
         },
     }
+}
+
+/// Returns what is different about a bot whose times go on when its movement profile changes.
+pub(crate) fn renewal_loss(bot: &Bot) -> Option<&'static str> {
+    let goes_on = |pattern: &Pattern| pattern.has_direction() && !pattern.turns;
+    let mut patterns = bot.patterns.iter().map(|it| &it.value);
+    let is_lost = patterns.len() > 1 && patterns.any(|it| goes_on(it) && it.renewal.is_none());
+    is_lost.then_some(ANEW)
 }
 
 /// Writes the pieces of recorded movement that start in each pattern of a bot. A pattern without any is a part of

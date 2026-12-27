@@ -22,7 +22,7 @@ use tape::Tape;
 
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Map, Passage, Spawn};
-use contracts::scenario::profiles::{Bot, Character, Pattern, Range};
+use contracts::scenario::profiles::{Bot, Character, Half, Pattern, Range, Start};
 use geometry::space::{Point, bounds};
 use physics::distances::{SPREAD, draw};
 use physics::heights::dice::Dice;
@@ -209,19 +209,18 @@ impl<'a> Traveler<'a> {
 
     /// Chooses a pattern by chance.
     fn pattern(&self, dice: &mut Dice) -> Option<&Pattern> {
-        let total: f64 = self.patterns.iter().map(|it| it.value.weight).sum();
-        let mut left = dice.roll() * total;
-        let mut patterns = self.patterns.iter().map(|it| &it.value);
-        let chosen = patterns.find(|pattern| {
-            left -= pattern.weight;
-            left < 0.0
-        });
-        chosen.or(self.patterns.last().map(|it| &it.value))
+        self.patterns.get(self.drawn(dice)).map(|it| &it.value)
+    }
+
+    /// Returns the number of a pattern that it draws.
+    fn drawn(&self, dice: &mut Dice) -> usize {
+        drawn(self.patterns, dice)
     }
 
     /// Returns for how long it keeps a pattern that it takes now.
     fn pattern_end(&self, now: f64, pattern: Option<&Pattern>, dice: &mut Dice) -> f64 {
-        if self.patterns.len() < 2 {
+        let renews = pattern.is_some_and(|pattern| pattern.renewal.is_some());
+        if self.patterns.len() < 2 && !renews {
             return f64::INFINITY;
         }
         let own = pattern.and_then(|pattern| pattern.time);
@@ -344,6 +343,59 @@ impl<'a> Run<'a> {
             ready: vec![0.0; zones],
             passages: Vec::with_capacity(zones),
         }
+    }
+}
+
+/// Returns the number of a pattern that a bot draws by how often it uses each.
+pub(crate) fn drawn(patterns: &[Sourced<Pattern>], dice: &mut Dice) -> usize {
+    let total: f64 = patterns.iter().map(|it| it.value.weight).sum();
+    let mut left = dice.roll() * total;
+    let chosen = patterns.iter().position(|pattern| {
+        left -= pattern.value.weight;
+        left < 0.0
+    });
+    chosen.unwrap_or(patterns.len().saturating_sub(1))
+}
+
+/// Lets a movement go on with a pattern that a bot takes now and that begins its times anew, and in its first direction
+/// if that comes back. A pattern that does not move there leads to one of the two halves.
+pub(crate) fn renew(
+    own: &mut Own,
+    first: Option<Start>,
+    returns: bool,
+    usual: bool,
+    now: f64,
+    dice: &mut Dice,
+) {
+    if returns {
+        own.face(now, begins_back(own, first, usual, dice));
+    }
+    own.renew(now, dice);
+}
+
+/// Does the same for a movement that is upright, which stands for one on the level.
+pub(crate) fn renew_upright(own: &mut Own, pattern: &Pattern, now: f64, dice: &mut Dice) {
+    let (Some(swing), Some(renewal)) = (pattern.upright(), pattern.renewal) else {
+        return;
+    };
+    own.swing = Some(swing);
+    renew(
+        own,
+        pattern.first.upward,
+        renewal.returns[0],
+        true,
+        now,
+        dice,
+    );
+}
+
+/// Tells whether the first direction of a movement is its second half. It is by chance if the pattern has none, and one
+/// of the two halves if it does not move there.
+fn begins_back(own: &Own, first: Option<Start>, usual: bool, dice: &mut Dice) -> bool {
+    match first {
+        _ if own.swing.is_none() => usual,
+        Some(first) => first.half == Half::Back,
+        None => dice.roll() < 0.5,
     }
 }
 

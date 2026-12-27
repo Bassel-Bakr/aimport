@@ -45,7 +45,7 @@ fn watch<T>(
         sweep: None,
         growth,
     };
-    let mut actor = Actor::new(&role, 1, &manners, true);
+    let mut actor = Actor::new(&role, 1, &manners, true, None);
     let mut places = Vec::new();
     for frame in 0..(time / FRAME).round() as usize {
         if actor.step(frame as f64 * FRAME) {
@@ -519,7 +519,7 @@ fn sweeping(chance: f64) -> Vec<f64> {
         height: Height::Stopped,
         sweep,
     };
-    let mut actor = Actor::new(&role, 1, &manners, false);
+    let mut actor = Actor::new(&role, 1, &manners, false, None);
     let frames = 0..(20.0 / FRAME) as usize;
     let away = frames.map(|frame| {
         actor.step(frame as f64 * FRAME);

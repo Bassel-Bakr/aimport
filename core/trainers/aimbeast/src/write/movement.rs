@@ -204,14 +204,6 @@ pub(crate) fn write(
         }
     }
     let several = patterns.len() > 1;
-    if patterns.iter().any(|other| other.value.turns != main.turns) {
-        reasons.push("it turns around at every change of its movement profile or at none");
-    } else if several && main.turns && speed > 0.0 && main.has_direction() {
-        reasons.push(
-            "it turns around at every change of its movement profile, not back to its first \
-             direction",
-        );
-    }
     let turns_itself = main.slope.is_some() && main.walls.is_some();
     reasons.extend((is_flying && !turns_itself).then_some(BEFORE_FLOORS));
     records.extend(turns.records(keeping.is_some() || is_flying));

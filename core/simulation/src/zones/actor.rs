@@ -8,10 +8,11 @@
 use super::crowd::Blocker;
 use super::growth::Growth;
 use super::role::Role;
-use super::{Fate, Run};
+use super::{Fate, Run, begins_back, renew, renew_upright};
+use contracts::scenario::Sourced;
 use contracts::scenario::map::{GRAVITY, Path};
 use contracts::scenario::profiles::{
-    Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Swing,
+    Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Renewal, Swing,
 };
 use contracts::scene::Press;
 use geometry::space::Point;
@@ -22,6 +23,7 @@ use physics::jet::{Burner, Jet};
 use physics::obstacles::Line;
 use physics::walking::{Own, Walls, directions, moved, time_of};
 use physics::walls::{Rule, Side, View, end_time, leads_away, obey};
+use std::ptr;
 
 /// Number of frames after which the pushes of others are looked at again.
 const PUSH: usize = 3;
@@ -151,6 +153,20 @@ struct Rush {
     before: [f64; 2],
 }
 
+/// What a bot takes from one of its lives to the next, if the times of its patterns begin anew. All times are from its
+/// death on.
+#[derive(Debug, Clone, Copy)]
+pub struct Past {
+    /// The number of its pattern.
+    turn: usize,
+    /// When it takes the next one.
+    until: f64,
+    /// Whether it last moved to the right, and back.
+    is_back: [bool; 2],
+    /// When it turns around between ahead and back.
+    turns: f64,
+}
+
 /// Gives a bot the manner of its game for one of its patterns.
 pub type Manners<'a, R> = &'a dyn Fn(&Bot, Option<&Pattern>) -> Manner<R>;
 
@@ -200,15 +216,26 @@ pub struct Actor<'a, R> {
     crossing: Option<Crossing>,
     /// Other bots that are in its way now.
     crowd: Vec<Line>,
+    /// What it takes from its last life, if it had one and does that.
+    past: Option<Past>,
 }
 
 impl<'a, R: Rule> Actor<'a, R> {
     /// Begins the life with a number. The bot may have to wait for the first hit until it moves.
-    pub fn new(role: &'a Role<'a>, seed: u64, manners: Manners<'a, R>, can_wait: bool) -> Self {
+    pub fn new(
+        role: &'a Role<'a>,
+        seed: u64,
+        manners: Manners<'a, R>,
+        can_wait: bool,
+        past: Option<Past>,
+    ) -> Self {
         let mut run = Run::new(&role.traveler, seed);
         let sleeps = can_wait && role.bot.waits;
+        let last = past.and_then(|past| role.traveler.patterns.get(past.turn));
         if sleeps {
             run.pattern = None;
+        } else if let Some(last) = last {
+            run.pattern = Some(&last.value);
         } else if role.bot.patterns_in_order {
             run.pattern = role.traveler.patterns.first().map(|it| &it.value);
         }
@@ -247,7 +274,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             player: role.traveler.map.player_spawns[0].position,
             sleeps,
             fate: Fate::default(),
-            turn: 0,
+            turn: past.map_or(0, |past| past.turn),
             frame: 0,
             push: Point::default(),
             is_locked: false,
@@ -260,6 +287,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             burner: None,
             crossing: None,
             crowd: Vec::new(),
+            past,
         };
         actor.begin(0.0);
         actor.run.settle();
@@ -368,10 +396,119 @@ impl<'a, R: Rule> Actor<'a, R> {
             own.rests += now;
             own.until += now;
         }
+        if let Some(renewal) = run.pattern.and_then(|it| it.renewal) {
+            self.enter(renewal, now);
+        }
+        let Self { run, .. } = self;
         if self.sleeps {
             run.until = f64::INFINITY;
         }
         self.adapt(now);
+    }
+
+    /// Takes its first times, and its first directions if this is its first life or they come back in each.
+    fn enter(&mut self, renewal: Renewal, now: f64) {
+        let past = self.past.take();
+        let Self { run, chances, .. } = self;
+        let mut patterns = self.role.traveler.patterns.iter();
+        let is_now = |it: &Sourced<Pattern>| run.pattern.is_some_and(|now| ptr::eq(now, &it.value));
+        self.turn = patterns.position(is_now).unwrap_or_default();
+        let Some(first) = run.pattern.map(|it| it.first) else {
+            return;
+        };
+        let [aside, along] = renewal.returns;
+        let [right, back] = past.map_or([true, false], |past| past.is_back);
+        [run.sides.is_back, run.ahead.is_back] = [right, back];
+        let dice = &mut chances.sides;
+        renew(
+            &mut run.sides,
+            first.sideways,
+            aside && past.is_none(),
+            true,
+            now,
+            dice,
+        );
+        if aside || past.is_none() {
+            run.sides
+                .face(now, begins_back(&run.sides, first.sideways, true, dice));
+        }
+        if renewal.at_spawn {
+            run.sides.renew(now, dice);
+        }
+        let begins = along || past.is_none();
+        renew(
+            &mut run.ahead,
+            first.forward,
+            begins,
+            false,
+            now,
+            &mut chances.ahead,
+        );
+        if let Some(past) = past.filter(|_| !renewal.at_spawn) {
+            run.until = now + past.until;
+            run.ahead.until = now + past.turns;
+        }
+    }
+
+    /// Returns what it takes to its next life if it dies now and appears again after a time.
+    pub fn past(&mut self, now: f64, time: f64) -> Option<Past> {
+        let renewal = self.run.pattern?.renewal?;
+        let Self { run, chances, .. } = self;
+        let mut past = Past {
+            turn: self.turn,
+            until: run.until - now,
+            is_back: [
+                run.sides.is_back != (now < run.sides.rests),
+                run.ahead.is_back,
+            ],
+            turns: run.ahead.until - now,
+        };
+        if renewal.at_spawn {
+            past.until = f64::INFINITY;
+        }
+        let traveler = &self.role.traveler;
+        let mut pattern = run.pattern?;
+        while past.until.min(past.turns) < time {
+            if past.turns <= past.until {
+                let time = pattern
+                    .forward
+                    .map(|swing| time_of(&swing, past.is_back[1]));
+                let time = time.map_or(f64::INFINITY, |time| draw(time, &mut chances.ahead));
+                past.turns += time.max(FRAME);
+                continue;
+            }
+            past.turn = self.role.next(past.turn, &mut chances.patterns);
+            pattern = &traveler.patterns[past.turn].value;
+            let renewal = pattern.renewal?;
+            let [mut sides, mut ahead] = past.is_back.map(Own::still);
+            (sides.swing, ahead.swing) = (pattern.sideways, pattern.forward);
+            let [aside, along] = renewal.returns;
+            let since = past.until;
+            renew(
+                &mut sides,
+                pattern.first.sideways,
+                aside,
+                true,
+                since,
+                &mut chances.sides,
+            );
+            renew(
+                &mut ahead,
+                pattern.first.forward,
+                along,
+                false,
+                since,
+                &mut chances.ahead,
+            );
+            past.is_back = [sides.is_back, ahead.is_back];
+            past.turns = ahead.until;
+            past.until = traveler
+                .pattern_end(past.until, Some(pattern), &mut chances.patterns)
+                .max(past.until + FRAME);
+        }
+        past.until -= time;
+        past.turns -= time;
+        Some(past)
     }
 
     /// Moves like its pattern wants.
@@ -527,17 +664,40 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let Self { run, chances, .. } = self;
         let traveler = &self.role.traveler;
-        run.pattern = if self.role.bot.patterns_in_order {
-            self.turn = (self.turn + 1) % traveler.patterns.len().max(1);
-            traveler.patterns.get(self.turn).map(|it| &it.value)
-        } else {
-            traveler.pattern(&mut chances.patterns)
-        };
+        let last = self.turn;
+        let since = run.until.max(now - FRAME);
+        self.turn = self.role.next(last, &mut chances.patterns);
+        run.pattern = traveler.patterns.get(self.turn).map(|it| &it.value);
         let pattern = run.pattern;
-        run.until = traveler.pattern_end(now, pattern, &mut chances.patterns);
+        run.until = traveler.pattern_end(since, pattern, &mut chances.patterns);
         run.sides.swing = pattern.and_then(|it| it.sideways);
         run.ahead.swing = pattern.and_then(|it| it.forward);
-        if pattern.is_some_and(|it| it.turns) {
+        if let Some(renewal) = pattern.and_then(|it| it.renewal) {
+            let [aside, along] = renewal.returns;
+            let first = pattern.map(|it| it.first).unwrap_or_default();
+            renew(
+                &mut run.sides,
+                first.sideways,
+                aside,
+                true,
+                since,
+                &mut chances.sides,
+            );
+            renew(
+                &mut run.ahead,
+                first.forward,
+                along,
+                false,
+                since,
+                &mut chances.ahead,
+            );
+            if let Some(pattern) = pattern {
+                renew_upright(&mut run.climb.upward, pattern, since, &mut chances.sides);
+            }
+            if self.turn == last {
+                return;
+            }
+        } else if pattern.is_some_and(|it| it.turns) {
             let both = [
                 (&mut run.sides, &mut chances.sides),
                 (&mut run.ahead, &mut chances.ahead),

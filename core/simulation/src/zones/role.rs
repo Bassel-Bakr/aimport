@@ -4,6 +4,7 @@ use super::Traveler;
 use contracts::scenario::BotKind;
 use contracts::scenario::map::{Map, Path};
 use contracts::scenario::profiles::Bot;
+use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 use physics::pushing::Pushers;
 
@@ -20,6 +21,15 @@ pub struct Role<'a> {
 }
 
 impl<'a> Role<'a> {
+    /// Returns the number of the pattern that the bot takes after the one with a number.
+    pub(super) fn next(&self, last: usize, dice: &mut Dice) -> usize {
+        if self.bot.patterns_in_order {
+            (last + 1) % self.traveler.patterns.len().max(1)
+        } else {
+            self.traveler.drawn(dice)
+        }
+    }
+
     /// Returns one of the bots of a scenario, if there is a place for it and for a player.
     pub fn new(
         kind: &'a BotKind,

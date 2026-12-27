@@ -19,8 +19,10 @@ const EXACT_LOOKS: f64 = 1.9;
 /// Part of the free height in which a bot has to gain its speed and lose it again.
 const USED: f64 = 0.9;
 
-/// Longest time in seconds between two looks: a single frame of a computer that stutters. A bot that goes through a floor
-/// or a ceiling in it may never come back, whatever the frame rate is otherwise.
+/// Longest time in seconds between two looks: a single frame of a computer that stutters, whatever its frame rate is
+/// otherwise. The game looks for a floor and a ceiling once in a frame. A bot that passes its whole range in one frame flies out
+/// of the map and never comes back, which cannot happen to that of the source. So this is no copy of a stutter, but room
+/// for one (docs/porting-followup.md, C-076).
 const FRAME: f64 = 0.1;
 
 /// How a bot flies up, or how it flies down.

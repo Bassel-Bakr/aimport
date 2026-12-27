@@ -15,6 +15,7 @@ use std::error::Error;
 use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, Parts, encode};
 use crate::file::schema::SCENARIO;
+use crate::movement::renewals;
 use crate::path::{hops, write as tracks};
 use crate::score::write::Score;
 use crate::session::write::{end_records, ends_by_kills, player_records};
@@ -31,6 +32,8 @@ pub(crate) fn write(
     effort: Effort,
     report: &mut Report,
 ) -> Result<NewScenario, Box<dyn Error>> {
+    let settled = renewals::settle(scenario);
+    let scenario = settled.as_ref().unwrap_or(scenario);
     let (tracked, gates) = tracks::lay(scenario, report).unzip();
     let hopped = tracked
         .is_none()

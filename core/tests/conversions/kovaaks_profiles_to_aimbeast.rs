@@ -32,7 +32,7 @@ const PROFILES: &str = "\
 
 /// What most tests expect of each kind of section: something simple that does nothing by itself. It
 /// comes first in each section, so that a setting of the test replaces it.
-const PLAIN: [(&str, &str); 4] = [
+const PLAIN: [(&str, &str); 5] = [
     (
         "[Character Profile]\n",
         "MainBBRadius=55\nMainBBHasHead=false\nMaxHealth=100\nDamageKnockbackFactor=0\n\
@@ -44,6 +44,10 @@ const PLAIN: [(&str, &str); 4] = [
         "DamagePerShot=1\nHeadshotCapable=false\nTimeBetweenShots=0.05\nMagazineMax=0\n\
          ReloadTimeFromEmpty=0.5\nRadius=0\nCircularSpread=true\nKnockbackFactor=0\n\
          KnockbackFactorAir=0\n",
+    ),
+    (
+        "[Bot Profile]\n",
+        "DodgeProfileMinChangeTime=10000\nDodgeProfileMaxChangeTime=10000\n",
     ),
     (
         "[Dodge Profile]\n",
@@ -2260,17 +2264,7 @@ fn movement_profiles_are_swapped() {
     files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
     let turning = format!("{other}InitialLeftRightStrafeResetBehavior=EverySpawn\n");
     let files = convert("", &format!("{bot}{turning}"));
-    files.assert_records("Box - A.bot", &[("FinishDodgeBeforeSwap?", flag(false))]);
-    let reason = "turns around at every change of its movement profile or at none";
-    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
-    let both = with(
-        &format!("{bot}{turning}"),
-        "Dodge",
-        "InitialLeftRightStrafeResetBehavior=EverySpawn",
-    );
-    let reason = "turns around at every change of its movement profile, not back to its first";
-    let files = convert("", &both);
-    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
+    files.assert_records("Box - A.bot", &[("FinishDodgeBeforeSwap?", flag(true))]);
     let other_reset = turning.replace("EverySpawn", "SwapDodgeProfile");
     let files = convert("", &format!("{bot}{other_reset}"));
     files.assert_records("Box - A.bot", &[("FinishDodgeBeforeSwap?", flag(true))]);

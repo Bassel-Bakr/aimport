@@ -22,7 +22,7 @@ use crate::session::teams::{has_enemies, is_mate};
 use crate::spawn::room::free_radius;
 use crate::spawn::{groups, read as slots};
 use crate::weapon::{fuses, gunfire};
-use contracts::scenario::profiles::{Bot, Change, Character, Pattern, Weapon};
+use contracts::scenario::profiles::{Bot, Change, Character, Pattern, Renewal, Weapon};
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use support::settings::{MissingKey, Settings};
 
@@ -222,7 +222,10 @@ fn patterns(
         let (crouching, losses) = crouching::read(&found.value, body, character, jumps);
         let pattern = Pattern {
             crouching,
-            time: pattern.time.filter(|_| changes),
+            renewal: pattern.renewal.map(|renewal| Renewal {
+                at_spawn: bot.value.flag("RestartDodgeProfileTimerOnRespawn"),
+                ..renewal
+            }),
             reaction: pattern
                 .reaction
                 .filter(|it| changes || it.change != Change::Pattern),

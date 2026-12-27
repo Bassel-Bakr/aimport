@@ -903,7 +903,22 @@ the slot NN lasts between `MovementProfileNNSwapTimeMin` and `...Max`, and other
 L8472-8486). No known file uses the override.
 
 128 of 1,888 scenarios have a target with several profiles of which one has its own time that differs from
-the one of the bot. With only one profile, the time does not matter.
+the one of the bot.
+
+**Times begin anew [run]** (`c013_renewals.tsv`, 3.9.10 and 3.9.16). At each end of this time, `FUN_1411d8060` begins the profile, also if it is the
+only one of the bot. It draws the time of the way ahead or back (`FUN_1411d6cd0`, without its factor) and to the side (`FUN_1411d6320`, with
+the factor of the way that the bot goes) again. The bot keeps its direction, unless `EverySpawn` returns it to the first one (C-040), and
+a pause goes on. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 5 s ("voxTargetSwitch") turns around 1.8 times in 30 s, not
+6.9 times. Without `RestartDodgeProfileTimerOnRespawn`, the profile, its time and the way ahead or back go on from life to life. Until
+2026-12-27, AimPort did none of that. Of 1,148 installed scenarios with bots that turn around, 516 had a bot that was more than 10% off in how often it does.
+
+- **To Aimbeast.** A way goes on there when the profile changes, and only its end asks for a new time. So the keys of the bot are played with
+  all of its profiles (`core/simulation/src/renewals.rs`), and each profile gets the times that ways really have that begin in it: the same mean, and as
+  far as possible the same spread. If that differs by up to 5% from the settings, they stay. The report names it.
+- **To KovaaKs.** A bot with one profile gets a time of 10 hours, because the times of its ways must not begin anew. Before, it had the 1 to 60 s of the
+  template. With several profiles, the way at each change takes another time, which the report says.
+- **Limits.** Long and short ways follow each other by chance, not in the order that the profiles lead to. If a turn and the end of a profile
+  are only some milliseconds apart, the frame rate decides which one comes first, in the game too: 8 of the 90 recorded bots differ for that reason.
 
 Both directions are converted. How much of its time a bot takes a profile is its weight times how long
 the profile lasts, and this now decides which profiles count most, for example for the only speed of an
@@ -2125,8 +2140,10 @@ movement profile. What it does with `InitialRightMovementState` and `InitialForw
 | Setting | The first direction comes back |
 |---|---|
 | `InitialSpawn` | only in the first life; later, the bot goes on in the direction in which it died, for a new time |
-| `EverySpawn` | at each spawn |
-| `SwapDodgeProfile` | never |
+| `EverySpawn` | at each spawn, and at each end of the time of a movement profile (C-013) |
+| `SwapDodgeProfile` | never. The first life always begins to the right and ahead, whatever the settings say |
+
+**[run]** in 3.9.10 and 3.9.16 for the 90 bots of `c013_renewals.tsv`.
 
 **Aimbeast [run in the interpreter].** After a spawn, `NextMovementLR` and `NextMovementFB` are "None", and only
 then the weights decide. With both `ForcedLR?` (or `ForcedFB?`) and `AvoidRepeatingDodgeDirections`, each later
@@ -3728,6 +3745,12 @@ point (L8508). So the converter writes:
 - `Down Wall Detection Range` and `Up Wall Detection Range`: the way in which the bot slows down from its speed `v`, which is
   `v² / (2 · deceleration)`, and the way of a frame of 0.1 s, because the game looks once in a frame. Until 2026-12-27, that was one of
   1/60 s, and a single longer frame could let a bot fall out of the map.
+
+  **Why 0.1 s.** Both games stutter at times, and this does not copy that. The bot of the source turns around by a rule of its own game,
+  which a long frame cannot skip. The two ranges only exist because Aimbeast has no such rule, and it looks at them once in a frame. If a single
+  frame takes so long that a fast bot passes a range in it, the bot is gone for the rest of its life. So the ranges have room for the longest
+  frame that a computer that stutters has now and then, whatever its frame rate is otherwise. That costs little: with 1/30 s, only 2 of 247
+  scenarios with flying bots would be different.
 - `GameVersion` 1.9.
 - A lower speed if the full one does not fit in the room. A bot has to gain its speed and lose it again in the free height
   `h` between floor and ceiling, of which 9/10 count, so `v² / (2 · acceleration) + v² / (2 · deceleration) <= 0.9 · h`. Between

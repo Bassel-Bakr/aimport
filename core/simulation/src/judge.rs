@@ -225,7 +225,7 @@ impl Judge {
             growth: None,
         };
         let runs = runs.map(|run| {
-            let actor = Actor::new(&role, run, &manners, false);
+            let actor = Actor::new(&role, run, &manners, false, None);
             see(actor, [player.x, player.y])
         });
         Some(runs.collect())

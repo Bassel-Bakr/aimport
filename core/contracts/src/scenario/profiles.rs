@@ -533,7 +533,7 @@ pub struct Pattern {
     /// How often it is used compared to the others of the bot.
     pub weight: f64,
     /// Time until the bot takes another pattern, if it is not the one that the bot has for all.
-    /// It is only there if the bot has several patterns.
+    /// It only counts if the bot has several patterns, or if its times begin anew with each.
     pub time: Option<Range>,
     /// Movement to the left, then to the right.
     pub sideways: Option<Swing>,
@@ -561,6 +561,9 @@ pub struct Pattern {
     /// Whether the bot chooses a new direction as soon as it changes to this
     /// pattern. If not, it first goes on as before.
     pub turns: bool,
+    /// How the times of the bot begin anew each time that it takes this pattern, even if it had it already. Without
+    /// it, they go on.
+    pub renewal: Option<Renewal>,
     /// When the bot turns around because of a wall. Without it, a wall changes nothing.
     pub walls: Option<WallTurn>,
     /// What hits make the bot do, if it reacts to them in a way that can show.
@@ -568,6 +571,17 @@ pub struct Pattern {
     /// Movement that a person recorded and that the bot repeats, if it does. Its movement to the sides, ahead
     /// and back is then only similar to that.
     pub recording: Option<Recording>,
+}
+
+/// How the times of a bot begin anew each time that it takes a pattern.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Renewal {
+    /// Whether it also takes a first direction again: to the sides, and ahead or back. If its movement is upright, both
+    /// are what counts for that.
+    pub returns: [bool; 2],
+    /// Whether each life begins them anew. If not, the time of the pattern and the one between ahead and back go on
+    /// from life to life.
+    pub at_spawn: bool,
 }
 
 /// Movement of a bot that goes from one end of its distance to the other, and only turns around there, once it has left
@@ -586,6 +600,12 @@ impl Pattern {
     /// Tells whether the bot moves to the sides, or ahead and back.
     pub fn has_direction(&self) -> bool {
         self.sideways.is_some() || self.forward.is_some()
+    }
+
+    /// Returns its movement up and down if that is all of a movement along a slope that is upright.
+    pub fn upright(&self) -> Option<Swing> {
+        self.upward
+            .filter(|_| self.renewal.is_some() && !self.has_direction())
     }
 
     /// Tells whether the bot sometimes moves in no direction.

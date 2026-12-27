@@ -5,6 +5,7 @@ pub(crate) mod coupled;
 pub(crate) mod freezes;
 pub(crate) mod read;
 pub(crate) mod recordings;
+pub(crate) mod renewals;
 pub(crate) mod restarts;
 pub(crate) mod speeds;
 pub(crate) mod stops;

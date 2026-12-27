@@ -8,8 +8,8 @@ use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
-    FARTHEST, First, Half, Heading, Held, Jumps, Movement, Pattern, Range, Reaction, Start, Swing,
-    WallTurn,
+    FARTHEST, First, Half, Heading, Held, Jumps, Movement, Pattern, Range, Reaction, Renewal,
+    Start, Swing, WallTurn,
 };
 use support::settings::Settings;
 
@@ -66,7 +66,11 @@ pub(crate) fn pattern(
         crouching: None,
         distance: keeps_distance.then_some(distance),
         crossing: None,
-        turns: returns(profile, profile.flag("ToggleLeftRight")),
+        turns: false,
+        renewal: Some(Renewal {
+            returns: [true, false].map(|sideways| returns(profile, sideways)),
+            at_spawn: false,
+        }),
         walls: at_walls(profile),
         reaction: reaction.filter(|_| movement.speed > 0.0),
         recording: None,
@@ -105,6 +109,7 @@ fn at_walls(profile: &Settings) -> Option<WallTurn> {
 fn first(profile: &Settings) -> First {
     let start = |toggle, key, there, back, usual| {
         let half = match profile.text(key) {
+            _ if never_begins(profile, toggle == "ToggleLeftRight") => usual,
             "Random" => return None,
             text if text == there => Half::There,
             text if text == back => Half::Back,
@@ -122,14 +127,24 @@ fn first(profile: &Settings) -> First {
     }
 }
 
-/// Tells whether a bot takes its first direction to the sides, or ahead and back, again in each life
-/// and with each change of its profile.
-fn returns(profile: &Settings, sideways: bool) -> bool {
-    profile.text(if sideways {
+/// Tells whether a bot never takes the first direction of its settings to the sides, or ahead and back.
+fn never_begins(profile: &Settings, sideways: bool) -> bool {
+    !returns(profile, sideways) && !matches!(profile.text(resets(sideways)), "" | "InitialSpawn")
+}
+
+/// Returns the name of the setting for when a bot takes its first direction to the sides, or ahead and back.
+fn resets(sideways: bool) -> &'static str {
+    if sideways {
         "InitialLeftRightStrafeResetBehavior"
     } else {
         "InitialForwardBackStrafeResetBehavior"
-    }) == "EverySpawn"
+    }
+}
+
+/// Tells whether a bot takes its first direction to the sides, or ahead and back, again in each life
+/// and with each change of its profile.
+fn returns(profile: &Settings, sideways: bool) -> bool {
+    profile.text(resets(sideways)) == "EverySpawn"
 }
 
 /// Reads how a bot that does not fly uses its jump key, if it does. If it takes turns with the

@@ -370,6 +370,9 @@ fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
         let start = *first;
         if level == 0.0 {
             (*swing, *first) = (None, None);
+            if let Some(renewal) = &mut pattern.value.renewal {
+                renewal.returns = [renewal.returns[axis as usize]; 2];
+            }
         } else {
             let varies = own.there.min < own.there.max || own.back.min < own.back.max;
             caveats.extend(varies.then_some(APART));

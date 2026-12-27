@@ -28,11 +28,14 @@ use crate::zone::write::Frame;
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Character, Player};
+use contracts::scenario::profiles::{Bot, Character, Player, Range};
 use contracts::trainer::Search;
 
 /// Name of the profile for how bots aim, which all bots share.
 const AIMING: &str = "Default";
+
+/// Time in seconds that no run lasts.
+const ENDLESS: f64 = 36_000.0;
 
 /// Reason for a bot without a head that only takes headshots in the source.
 const NO_HEAD: &str = "only hits on the head count in the source, but this bot has none, so all \
@@ -127,6 +130,7 @@ pub(crate) fn profiles(
             reasons.push(NO_HEAD);
         }
         reasons.extend(turns_in_air(&bot.value).then_some(TURNS));
+        reasons.extend(movements::renewal_loss(&bot.value));
         let mut parts = parts_in_use(&bot.value);
         reasons.extend(part_reason(&parts));
         reasons.extend(stop_reason(&bot.value.character.movement));
@@ -172,8 +176,8 @@ pub(crate) fn profiles(
     new
 }
 
-/// Returns the settings of a bot that differ from the template. The time that a
-/// single pattern takes does not matter.
+/// Returns the settings of a bot that differ from the template. The time of a single pattern never ends, because the bot would
+/// begin the time of its way anew then.
 fn settings(bot: &Bot, character: &str, dodges: &Dodges) -> Vec<Pair> {
     let weights = dodges.weights.iter().copied().map(format_number);
     let mut pairs = vec![
@@ -186,13 +190,14 @@ fn settings(bot: &Bot, character: &str, dodges: &Dodges) -> Vec<Pair> {
         ("NoAiming", bot.keeps_view.to_string()),
         ("DisableScoring", (!bot.scores).to_string()),
     ];
-    if dodges.names.len() > 1 {
-        let time = bot.pattern_time;
-        pairs.extend([
-            ("DodgeProfileMinChangeTime", format_number(time.min)),
-            ("DodgeProfileMaxChangeTime", format_number(time.max)),
-        ]);
-    }
+    let time = match dodges.names.len() {
+        0 | 1 => Range::new(ENDLESS, ENDLESS),
+        _ => bot.pattern_time,
+    };
+    pairs.extend([
+        ("DodgeProfileMinChangeTime", format_number(time.min)),
+        ("DodgeProfileMaxChangeTime", format_number(time.max)),
+    ]);
     pairs
 }
 
