@@ -1020,7 +1020,11 @@ fn keeper(changes: &[Named], pattern: &[Named]) -> [File<'static>; 2] {
 /// at the speed that is left while it also moves sideways.
 #[test]
 fn distances_are_crossed() {
-    let no_sides = ["LeftWeight", "RightWeight"].map(|key| (key, number(0.0)));
+    let no_sides = [
+        ("LeftWeight", number(0.0)),
+        ("RightWeight", number(0.0)),
+        ("ForcedLR?", flag(false)),
+    ];
     let angles = [
         ("ForwardAngleMultiplier", number(0.75)),
         ("BackAngleMultiplier", number(0.0)),

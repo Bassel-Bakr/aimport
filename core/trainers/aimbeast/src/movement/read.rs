@@ -143,22 +143,10 @@ pub(crate) fn chosen(
     (crouching, crouching_caveat): (Option<Crouching>, Option<&'static str>),
 ) -> Sourced<Pattern> {
     let mut caveats = profile.losses(PATTERN_LOSSES);
-    let has_weight = |direction: &str| profile.number(&format!("{direction}Weight")) > 0.0;
     let sure_sides = takes_turns(profile, bot, ["Left", "Right"], "LR");
     let sure_ends = takes_turns(profile, bot, ["Forward", "Back"], "FB");
-    let mut swing = |there: &str, back: &str, is_sure: bool, pause: [&str; 3]| {
-        let takes_both = is_sure && (has_weight(there) || has_weight(back));
-        let time = |direction: &str| {
-            let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
-            let time = profile.range(&min, &max);
-            let is_used = takes_both || has_weight(direction);
-            if is_used {
-                draws::lasting(time)
-            } else {
-                Range::default()
-            }
-        };
-        let times = [time(there), time(back)];
+    let mut swing = |way: draws::Way, is_sure: bool, pause: [&str; 3]| {
+        let times = way.times(profile, is_sure);
         if times.iter().all(|time| time.max > 0.0) && !is_sure {
             caveats.push(RANDOM_DIRECTION);
         }
@@ -178,8 +166,8 @@ pub(crate) fn chosen(
             ..Swing::default()
         })
     };
-    let mut sideways = swing("Left", "Right", sure_sides, PAUSES[0]);
-    let mut forward = swing("Forward", "Back", sure_ends, PAUSES[1]);
+    let mut sideways = swing(SIDES, sure_sides, PAUSES[0]);
+    let mut forward = swing(ENDS, sure_ends, PAUSES[1]);
     let draw = |swing: &mut Option<Swing>, is_sure: bool, way: draws::Way| {
         let own = swing.filter(|it| !is_sure && it.there.max > 0.0 && it.back.max > 0.0)?;
         let draws = way.draws(profile);

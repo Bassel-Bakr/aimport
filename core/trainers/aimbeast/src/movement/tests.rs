@@ -9,7 +9,7 @@ use crate::recorded::{
     read_weapon, scenario, written,
 };
 use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{First, Half, Pattern, Slowdown, Swing};
+use contracts::scenario::profiles::{Half, Pattern, Slowdown, Swing};
 use support::recorded::{Finding, Known, Row, Table, compare, compare_equal, compare_within};
 
 /// Highest damage of a hit that the table about lives has.
@@ -146,12 +146,12 @@ fn pick(weights: &[f64], dice: f64) -> usize {
 #[test]
 fn directions_follow_each_other() {
     let known = [Known {
-        reason: "the game also takes directions with the weight 0, which are left out in conversions so far",
+        reason: "a bot that is not forced and only has a weight for one direction rests between its ways, which conversions leave out so far",
         has: |row| {
             let weights = row.numbers("their weights");
-            let is_sure = row.is_on("Forced?") && row.is_on("AvoidRepeatingDodgeDirections");
+            let has_one = weights.iter().filter(|weight| **weight > 0.0).count() == 1;
             let is_next = chance(row, next(row, &weights)) == 1.0;
-            has_rule(row) && has_no_weight(row) && !is_next && (!is_sure || weights == [0.0; 2])
+            has_rule(row) && has_one && !row.is_on("Forced?") && !is_next
         },
     }];
     Table::read("aimbeast/directions").check(&known, 100, |row| {
@@ -192,12 +192,7 @@ fn first_directions_are_the_same() {
         records.extend(times.map(|name| (name, number(1.0))));
         let flags = ["ForcedLR?", "ForcedFB?", "AvoidRepeatingDodgeDirections"];
         records.extend(flags.map(|name| (name, Value::Bool(true))));
-        let is_moving = weights.iter().any(|weight| *weight > 0.0);
-        let first = if is_moving {
-            read_pattern(Vec::new(), records).value.first
-        } else {
-            First::default()
-        };
+        let first = read_pattern(Vec::new(), records).value.first;
         let found = [first.sideways, first.forward].map(|start| start.map(|start| start.half));
         let chances = row.numbers("chances");
         let expected = [0, 2].map(|way| match chances[way..way + 2] {
@@ -235,12 +230,8 @@ fn chance(row: &Row, number: usize) -> f64 {
     )
 }
 
-/// Tells whether one of the two directions of a row has no weight.
-fn has_no_weight(row: &Row) -> bool {
-    row.numbers("their weights").contains(&0.0)
-}
-
-/// Reads the movement of a row about directions. The bot does not move any other way.
+/// Reads the movement of a row about directions. All weights of its other way are for one direction, because the game had 2 in
+/// all there.
 fn read_directions(row: &Row) -> Sourced<Pattern> {
     let is_sideways = row.text("way") == "LR";
     let names = if is_sideways {
@@ -256,12 +247,13 @@ fn read_directions(row: &Row) -> Sourced<Pattern> {
     };
     let times = [[0.5, 1.0], [2.0, 4.0]];
     let mut records = row.records(&MOVEMENT, &["AvoidRepeatingDodgeDirections"]);
-    let (forced, others) = if is_sideways {
-        ("ForcedLR?", ["ForwardWeight", "BackWeight"])
+    let (forced, still, others) = if is_sideways {
+        ("ForcedLR?", "ForcedFB?", ["ForwardWeight", "BackWeight"])
     } else {
-        ("ForcedFB?", ["LeftWeight", "RightWeight"])
+        ("ForcedFB?", "ForcedLR?", ["LeftWeight", "RightWeight"])
     };
-    records.extend(others.map(|weight| (weight, number(0.0))));
+    records.push((still, Value::Bool(false)));
+    records.extend(others.into_iter().zip([2.0, 0.0].map(number)));
     records.push((forced, Value::Bool(row.is_on("Forced?"))));
     let weights = row.numbers("their weights");
     for (([weight, min, max], own), times) in names.into_iter().zip(weights).zip(times) {

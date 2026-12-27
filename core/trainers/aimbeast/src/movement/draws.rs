@@ -38,6 +38,19 @@ pub(crate) const ENDS: Way = Way {
 };
 
 impl Way {
+    /// Returns how long each direction lasts that a bot can take, and no time for others. A bot that surely takes both in
+    /// turns can take them without any weight.
+    pub fn times(&self, profile: &Profile, takes_turns: bool) -> [Range; 2] {
+        let draws = self.draws(profile);
+        [0, 1].map(|index| {
+            if takes_turns || draws.chances[index] > 0.0 {
+                draws.times[index]
+            } else {
+                Range::default()
+            }
+        })
+    }
+
     /// Returns how a bot draws its next direction on this way, if it does not take both in turns.
     pub fn draws(&self, profile: &Profile) -> Draws {
         let weight = |name: &&str| profile.number(&format!("{name}Weight")).max(0.0);

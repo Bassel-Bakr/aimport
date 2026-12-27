@@ -1479,8 +1479,7 @@ much.
 - A random choice among movement profiles ends at the first one with the weight 0, and then the bot keeps its profile.
   The later ones never follow, and the report says that it keeps its profile more often.
 - Points are multiplied by the factor of the bot first, and rounded then.
-- A direction with the weight 0 can still be taken without `ForcedLR?` or `ForcedFB?`, or if both directions have none.
-  Conversions leave it out so far **[unresolved]**.
+- A direction with the weight 0 can still be taken by a forced bot (C-101).
 
 **Not covered.** The spawner, the controller of the bots and the blocks of maps are not exported. A
 projectile vanishes without an explosion at anything without the tag `PROJECTILE_BLOCK`, and whether
@@ -5197,7 +5196,12 @@ took the time of a single way, so these bots turned around almost twice as often
 without a time once and keeps it until its profile changes, such as "head click 1", which always goes to one side (`lasting_directions.tsv`). AimPort gives such a direction
 10,000 s. Until 0.1.0-beta.9, these bots stood still. 16 own scenarios have some.
 
-**Limits.** If one of the two directions has the weight 0, only the other one is used. In the game, a forced bot also takes a direction with the weight 0 now and then.
+**Weights of 0 [run in the interpreter].** A forced bot moves even if both of its directions have the weight 0, and then each has the same chance. It also takes a single direction with the weight 0 now and
+then, if the game may miss the other one. A bot that is not forced never takes a direction with the weight 0 by itself. Conversions use each direction that has a chance above 0. Until 0.1.0-beta.9, they
+left out all with the weight 0, so some bots stood still. 18 installed conversions to KovaaKs changed. "SHARINGAN AWAKENING" matches its original by 71% instead of 45%, "FMSS RENOVATED - FAT - WCL" by 85% instead of
+90%, and targets that stand still in the game also do so in KovaaKs.
+
+**Limits.** A bot that is not forced and only has a weight for one of two directions rests between its ways in the game. Conversions leave these rests out.
 
 ## C-102: How long a bot stays away, and the settings that it leaves out
 
