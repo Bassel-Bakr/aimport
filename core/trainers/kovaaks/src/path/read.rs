@@ -45,6 +45,9 @@ const LATE_START: &str = "it starts at the first waypoint of its path, not at it
 /// Caveat for a bot that follows its path only until it fights.
 const UNTIL_COMBAT: &str = "it follows its path even while it fights the player";
 
+/// Caveat for a bot that only follows its path as long as it does not see the player.
+const FIGHTS: &str = "it would follow its path while it does not see the player";
+
 /// Caveat for a bot that slows down in sharp turns of its path.
 const SLOWS: &str = "it slows down in sharp turns of its path, but here it keeps its speed";
 
@@ -79,6 +82,8 @@ enum Outcome {
 enum Following {
     /// Nothing.
     Ignores,
+    /// Nothing, because it sees the player and then only strafes.
+    Fights,
     /// It follows it with all its patterns.
     Follows(Follows),
     /// It follows it with only some of its patterns.
@@ -145,6 +150,10 @@ pub(crate) fn follow(profiles: &Profiles, paths: &[Option<Path>], scenario: &mut
 fn follow_bot(profiles: &Profiles, path: &Path, scene: Scene, bot: &mut Sourced<Bot>) -> Outcome {
     let follows = match following(profiles, &bot.value) {
         Following::Ignores => return Outcome::Ignored,
+        Following::Fights => {
+            add_caveats(bot, &[Some(FIGHTS)]);
+            return Outcome::Ignored;
+        }
         Following::Partly => {
             add_caveats(bot, &[Some(SOME)]);
             return Outcome::Ignored;
@@ -250,7 +259,8 @@ fn add_caveats(bot: &mut Sourced<Bot>, caveats: &[Option<&'static str>]) {
     }
 }
 
-/// Tells what a bot does with a path, by the waypoint logic of its movement patterns.
+/// Tells what a bot does with a path, by the waypoint logic of its movement patterns. One that looks for the player finds it
+/// where it appears, and fights from then on.
 fn following(profiles: &Profiles, bot: &Bot) -> Following {
     let profile = |pattern: &Sourced<Pattern>| profiles.find(&DODGE, &pattern.value.name, &[]);
     let logic = |pattern| {
@@ -260,11 +270,10 @@ fn following(profiles: &Profiles, bot: &Bot) -> Following {
             .to_ascii_lowercase()
     };
     let logics = Vec::from_iter(bot.patterns.iter().map(logic));
-    match logics
-        .iter()
-        .filter(|logic| logic.starts_with("follow"))
-        .count()
-    {
+    let fights = |logic: &String| logic == "followuntilcombat" && !bot.finds_late;
+    let follows = |logic: &&String| logic.starts_with("follow") && !fights(logic);
+    match logics.iter().filter(follows).count() {
+        0 if logics.iter().any(fights) => Following::Fights,
         0 => Following::Ignores,
         count if count < logics.len() => Following::Partly,
         _ => Following::Follows(Follows {
