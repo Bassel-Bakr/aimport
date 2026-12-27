@@ -10,6 +10,7 @@ New logic starts there. Logic that is still in the code moves there when it is c
 |---|---|
 | `aimbeast/flight.json` | how a bot of Aimbeast flies up and down by its own times (`Fly System` = `V2 (LMP)`) |
 | `aimbeast/walk.json` | where a bot of Aimbeast goes by its movement profiles, its walls and its distance |
+| `aimbeast/bursts.json` | when and where to a bot of Aimbeast leaps and blinks |
 
 ## A file
 
@@ -68,6 +69,7 @@ There are two kinds, so that rules can be tried without compiling:
 | File | What it tests |
 |---|---|
 | `aimbeast/walks.json` | `aimbeast/walk.json`, with 48 walks of the game's own code |
+| `aimbeast/bursts.json` | `aimbeast/bursts.json`, with 40 bots of the game's own code that leap and blink |
 | `aimbeast/rests.json` | the rests of bots that keep a distance, with 16 bots of the game's own code (`docs/porting-followup.md`, C-038) |
 
 ## Limits

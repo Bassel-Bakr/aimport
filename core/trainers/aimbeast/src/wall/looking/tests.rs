@@ -49,6 +49,7 @@ fn bots_turn_around_at_their_range() {
             height: Height::Stopped,
             wings: None,
             legs: None,
+            bursts: None,
             sweep: None,
             growth: None,
             acts: Arc::default(),

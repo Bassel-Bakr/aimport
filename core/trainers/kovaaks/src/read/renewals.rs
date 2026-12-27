@@ -73,6 +73,7 @@ fn play(row: &Row) -> Keys {
         height: Height::Stopped,
         wings: None,
         legs: None,
+        bursts: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),

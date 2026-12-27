@@ -124,6 +124,14 @@
     "capsule": 9.0,
     "other": 19.0
   },
+  "play_bursts": {
+    "keeps_own_way": 1.5,
+    "usual_part": 1.0,
+    "tilts_first": 1.2,
+    "is_shortened": 1.3,
+    "is_even": 1.7,
+    "drawn_time": 2.0
+  },
   "play_legs": {
     "draws_from_rest": 1.8
   },

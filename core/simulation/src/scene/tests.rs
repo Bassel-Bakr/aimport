@@ -53,6 +53,7 @@ fn watch(scenario: &Scenario, time: f64, life: Option<f64>) -> Scene {
         height: Height::Stopped,
         wings: None,
         legs: None,
+        bursts: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),

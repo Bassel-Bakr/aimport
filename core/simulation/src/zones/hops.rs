@@ -65,6 +65,15 @@ impl Hopper {
         }
     }
 
+    /// Tells whether the bot can jump before a leap, which needs no room and no timer. It has so many jumps until it lands, and
+    /// one of them is lost if it is in the air without any.
+    pub fn leap(&mut self, most: u32, stands: bool) -> bool {
+        self.count = self.count.max(u32::from(!stands));
+        let jumps = self.count < most;
+        self.count += u32::from(jumps);
+        jumps
+    }
+
     /// Tells whether the bot jumps now. It may stand on a floor, and has some room above its body.
     pub fn step(
         &mut self,

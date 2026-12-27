@@ -1,6 +1,7 @@
 {
   "early": 1e-6,
   "inputs": [
+    "steer.sides", "steer.ends",
     "frame", "mark", "player.way", "left.way", "right.way", "ahead.way", "back.way",
     "is_blind", "threshold", "left.range", "right.range", "ahead.range", "back.range",
     "left.sight", "right.sight", "ahead.sight", "back.sight",
@@ -97,7 +98,9 @@
     ],
     "frame": [
       "delay.start = now - frame",
-      "go look",
+      "go look"
+    ],
+    "turn": [
       "delay.start = now",
       "wake turn_from_left free_left turn_from_right free_right turn_from_back free_back turn_from_ahead free_ahead",
       "wake free_switch_left free_switch_right free_switch_ahead free_switch_back",
@@ -373,6 +376,12 @@
       { "if": "ends.time > 0", "then": [{ "wait": "ends.time", "then": "ends_time_is_over" }] }
     ],
 
+    "steer": [
+      "stop sides_pause_is_over",
+      "stop ends_pause_is_over",
+      { "if": "steer.sides != 0", "then": ["sides.next = steer.sides", "go go_to_side"], "else": ["go rest_sides"] },
+      { "if": "steer.ends != 0", "then": ["ends.next = steer.ends", "go go_to_end"], "else": ["go rest_at_ends"] }
+    ],
     "switch_sides": [
       { "if": "sides > 0", "then": [
         "right.factor = 0",

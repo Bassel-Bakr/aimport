@@ -125,6 +125,7 @@ fn play_in(scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
         height: Height::Stopped,
         wings: None,
         legs: None,
+        bursts: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),

@@ -285,7 +285,7 @@ In the pictures, each of them comes like in the game **[read in the code]**. A c
 - **When.** A timer ends for the first time after a whole interval, and then after a new interval each time, whether the chance
   let the event happen or not. The new interval begins in the frame that notices the end, so timers run late by half a frame of the game
   on average each time. The pictures count 960 frames in a second for that. In each frame, the
-  body moves first, and an event changes how it moves from the next one on. Other events come when the bot appears, is hit, jumps, lands, has blinked, touches a wall or a ceiling, or changes between
+  body moves first, and an event changes how it moves from the next one on. Other events come when the bot appears, is hit, jumps, lands, leaps, has blinked, touches a wall or a ceiling, or changes between
   left, right and neither, between ahead, back and neither, or between up, down and neither. After an event by such a touch, the next one
   by a touch comes 0.2 s later at the earliest, whether the chance let the first one happen or not. The event of a change comes before the bot takes its new direction, so a switch
   that answers a change only undoes it, and is no change itself.
@@ -304,6 +304,32 @@ In the pictures, each of them comes like in the game **[read in the code]**. A c
   for its flight by its own times. **`FREEZE`** takes the speed away for a time, and then the bot has its own speed again.
 - **`SWITCH DIRECTION (L/R)` and `(F/B)`** let the bot take the opposite direction at once, with a new time for it. With movement
   profiles, a switch away from a direction does nothing within 0.05 s after the last one away from the same direction.
+
+**Leaps and blinks of a bot (Aimbeast) [run in the interpreter]** (`AB_M_BOT.txt` 13370, 13929, 62548, 72835, 83316). They are in
+`constants/aimbeast/bursts.json` (docs/logic.md), step by step as in the game. `bursts.json` of the tests has 40 bots of the game's own code
+with 309 leaps, blinks and ends of blinks, and a test compares them. In short:
+
+- **When.** A timer ends for the first time after a whole interval, and then after a new one each time, whether the chance let the
+  bot leap or blink or not. With `LeapOnHit?` or `BlinkOnHit?`, hits do that instead of the timer, and the blink comes before the
+  leap. Nothing begins before the last one of its kind is over, but a blink with `OverrideActiveBlink?` lets the next one be drawn
+  meanwhile.
+- **Order.** In each frame, the body moves first, and then the bot turns to the player and looks for walls. After that, a blink takes
+  it further, a leap that waited gets its speed, the bot turns away from walls, and new leaps and blinks begin last. So a bot that
+  leaps while it blinks past the player still leaps to where it faced before.
+- **Where to.** Along the way of the bot, or in one of eight directions by their weights. With the wall detection of its kind, a bot
+  turns away from walls that are close to it (see above). Until `GameVersion` 1.5, it then loses the other part of a direction
+  between two sides.
+- **A leap** begins as a jump. 0.2 s later, the bot gets a new speed instead of its own: a random one along the direction and a
+  random one up. The event `ON LEAP` comes then.
+- **A blink** moves the body along a line in a time, or with a speed, whatever else moves it. The bot has no keys meanwhile, except
+  in the frame in which a hit lets it blink. `BlinkInterpolationType` says whether it begins or ends slowly. It ends 2 cm before
+  anything that the body would meet, in less time from `GameVersion` 1.3 on. The event `ON BLINK` comes at its end. With `Override
+  Movement Dir To Blink Dir?`, the bot then goes on in that direction.
+- **Up and down.** The angle turns the way around the first axis of the map, whatever the direction is, so blinks along that axis
+  stay level. Only bots with `Fly System` = `V1` or `V2 (LMP)` look for a ceiling and a floor, and turn their blinks away from these
+  from `GameVersion` 1.2 on.
+- **Limits.** A body stops a little too early at the edges of solids, because it meets their sides moved out by its size. The game
+  still pulls it back to an older place in some frames, which depends on the frame rate.
 
 **Jumps of a bot (Aimbeast) [read in the code]** (`AB_M_BOT.txt` 24791–25141, 85732–86070, 96764, 105935). A movement profile with `CanJump?`
 has a timer for its jumps. The pictures play it like the game, and only a conversion needs keys for it (C-011, C-023).

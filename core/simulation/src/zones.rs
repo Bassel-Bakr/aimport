@@ -7,6 +7,7 @@
 
 pub mod actor;
 pub mod acts;
+pub mod bursts;
 pub mod crowd;
 pub mod glide;
 pub mod growth;

@@ -103,12 +103,16 @@ impl<'a> Run<'a> {
             .map(|(_, out)| out)
             .filter(|out| self.traveler.is_steep(middle, *out));
         self.heights = [low, high.max(low)];
-        let step = self.traveler.character.movement.step_height.max(1.0);
-        if self.climb.stands && height - low <= step {
+        self.stay();
+        if self.climb.stands {
             self.climb.height = low;
-        } else {
-            self.climb.stands = false;
         }
+    }
+
+    /// Lets it fall if the floor is further below it than a step.
+    pub(super) fn stay(&mut self) {
+        let step = self.traveler.character.movement.step_height.max(1.0);
+        self.climb.stands &= self.climb.height - self.heights[0] <= step;
     }
 
     /// Lets it slide down if it stands on a floor that is too steep. It had a speed up when it met that. Its own

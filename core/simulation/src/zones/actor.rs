@@ -6,6 +6,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::acts::{Act, Acts, Axis, Cue, Done};
+use super::bursts::{Aim, Bursts, Moment, Sense};
 use super::crowd::Blocker;
 use super::glide::{self, Glide, Glider};
 use super::growth::Growth;
@@ -15,7 +16,7 @@ use super::legs::{Legs, Stand};
 use super::perch::Perch;
 use super::role::Role;
 use super::wings::Wings;
-use super::{Fate, Run, begins_back, renew, renew_upright};
+use super::{Fate, Run, begins_back, capsule, renew, renew_upright};
 use crate::SIMULATION;
 use contracts::SCENARIO;
 use contracts::scenario::Sourced;
@@ -51,6 +52,8 @@ pub struct Manner<R> {
     pub wings: Option<Arc<Wings>>,
     /// How it walks by the rules of its game with its pattern, if it does.
     pub legs: Option<Arc<Legs>>,
+    /// How it leaps and blinks by the rules of its game, if it does.
+    pub bursts: Option<Arc<Bursts>>,
     /// How it keeps its distance with these times ahead and back, if it moves from one end of it to the other.
     pub sweep: Option<(Sweep, Swing)>,
     /// How it changes its size by itself, if it does.
@@ -99,6 +102,8 @@ struct Chances {
     flight: Dice,
     /// For its way to the sides, ahead and back by the rules of its game.
     walk: Dice,
+    /// For its leaps and blinks by the rules of its game.
+    bursts: Dice,
 }
 
 impl Chances {
@@ -116,6 +121,7 @@ impl Chances {
             acts: next(),
             flight: next(),
             walk: next(),
+            bursts: next(),
         }
     }
 }
@@ -195,6 +201,14 @@ pub struct Actor<'a, R> {
     wings: Option<Wings>,
     /// How it walks by the rules of its game, if it does.
     legs: Option<Legs>,
+    /// How it leaps and blinks by the rules of its game, if it does.
+    bursts: Option<Bursts>,
+    /// Where its blink begins and ends, if it is on its way.
+    blink: Option<[Point; 2]>,
+    /// Whether it was on such a way when the last frame ended, so that it has no keys.
+    is_adrift: bool,
+    /// The whole speed that a leap is about to give it: to the sides, ahead and up.
+    thrown: Option<([f64; 2], f64)>,
     /// When it pushes itself up.
     boosts: Clock,
     /// When it dashes.
@@ -300,6 +314,10 @@ impl<'a, R: Rule> Actor<'a, R> {
             push: Point::default(),
             wings,
             legs: None,
+            bursts: None,
+            blink: None,
+            is_adrift: false,
+            thrown: None,
             boosts,
             dashes,
             stops,
@@ -322,6 +340,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         actor.run.settle();
         actor.lower();
         actor.walk(actor.middle(), 0.0, 0.0);
+        actor.bursts = actor.manner.bursts.as_deref().cloned();
+        actor.burst(Moment::Spawn, actor.front(), 0.0);
         actor.resize(0.0);
         actor
     }
@@ -422,6 +442,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             };
             self.begin(now);
         }
+        self.burst(Moment::Hit, self.front(), now);
         if self.role.bot.character.invincible {
             return false;
         }
@@ -674,7 +695,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.ahead.hold(ends, 0.0);
     }
 
-    /// Walks for a frame of the game by the rules of that, some time after its body was last moved. The game moves the body in
+    /// Looks around at the end of a frame of the game, some time after its body was last moved. The game moves the body in
     /// each of its own frames, so this goes on with its speed. The walls are looked for from where its target was then.
     fn walk(&mut self, middle: Point, now: f64, since: f64) {
         let moved = self.run.body.speed.map(|part| part * since);
@@ -689,6 +710,14 @@ impl<'a, R: Rule> Actor<'a, R> {
         let obstacles = self.run.traveler.obstacles;
         legs.step(stand, obstacles, now, &mut self.chances.walk);
         self.tread();
+    }
+
+    /// Turns away from the walls that it saw, and takes the directions that it is time for.
+    fn turn_away(&mut self, now: f64) {
+        if let Some(legs) = &mut self.legs {
+            legs.turn(now, &mut self.chances.walk);
+            self.tread();
+        }
     }
 
     /// Returns what it does with its keys.
@@ -865,7 +894,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does what it is time for until the end of a frame, and lets its target fly meanwhile. The game moves the body before that,
     /// so all this only changes how the body moves in the next frame.
     fn act(&mut self, now: f64) {
-        let has_rules = self.wings.is_some() || self.legs.is_some();
+        let has_rules = self.wings.is_some() || self.legs.is_some() || self.bursts.is_some();
         if self.acts.is_empty() && self.manner.hops.is_none() && !has_rules {
             return;
         }
@@ -879,11 +908,15 @@ impl<'a, R: Rule> Actor<'a, R> {
                 perch.raised += self.glide.step(glider, room, self.movement.speed, dice);
             }
             self.fly(now);
+            let (front, stands) = (self.front(), self.run.climb.stands);
             self.walk(middle, now, since);
-            let stands = self.run.climb.stands;
+            self.burst(Moment::Frame, front, now);
+            self.turn_away(now);
+            self.burst(Moment::Timers, front, now);
             self.hop(now);
             self.finish_acts(now, stands);
         }
+        self.is_adrift = self.blink.is_some();
     }
 
     /// Jumps if it is time for that.
@@ -898,6 +931,86 @@ impl<'a, R: Rule> Actor<'a, R> {
             climb.speed = hops.speed;
             climb.stands = false;
             self.acts.hear(Cue::Jump, now);
+        }
+    }
+
+    /// Jumps, leaps or blinks if its game lets it do that at a moment. Its game turns it before a blink moves it, so it still
+    /// faces where it did before.
+    fn burst(&mut self, moment: Moment, front: [[f64; 2]; 2], now: f64) {
+        let [aside, along, _] = self.leads(now);
+        let sense = Sense {
+            ways: [-aside, along].map(|way| if way == 0.0 { 0.0 } else { way.signum() }),
+            close: self.legs.as_ref().map_or([false; 4], Legs::close),
+        };
+        let Some(bursts) = &mut self.bursts else {
+            return;
+        };
+        let speed = bursts.jump;
+        let burst = bursts.step(moment, sense, now, &mut self.chances.bursts);
+        if let Some(part) = burst.part {
+            self.travel(part);
+        }
+        if burst.arrives {
+            self.blink = None;
+            self.acts.hear(Cue::Dash, now);
+            self.finish_acts(now, self.run.climb.stands);
+        }
+        if let (Some(ways), Some(legs)) = (burst.steer, &mut self.legs) {
+            legs.steer(ways, now, &mut self.chances.walk);
+        }
+        if let Some(aim) = burst.aim {
+            self.aim(aim, front, now);
+        }
+        let most = self.manner.hops.map_or(1, |hops| hops.most);
+        if burst.jumps && self.hopper.leap(most, self.run.climb.stands) {
+            self.run.climb.speed = speed;
+            self.run.climb.stands = false;
+        }
+        if let Some(leap) = burst.leap {
+            self.leap(leap, front, now);
+        }
+    }
+
+    /// Begins a blink, which ends before anything that its body meets.
+    fn aim(&mut self, aim: Aim, [front, right]: [[f64; 2]; 2], now: f64) {
+        let [start, target] = [self.run.middle(), self.middle()];
+        let Some(bursts) = &mut self.bursts else {
+            return;
+        };
+        let [aside, along] = aim.level;
+        let mut way = aim.turned(moved(front.map(|part| part * along), right, aside));
+        let obstacles = self.run.traveler.obstacles;
+        let dice = &mut self.chances.bursts;
+        way.z = bursts.turn(way.z, target, obstacles, dice);
+        let part = obstacles.free_part(&capsule(&self.role.bot.character, start), way);
+        if let Some(reach) = bursts.blink(part, way.length(), now, dice) {
+            self.blink = Some([start, start + way.unit() * reach]);
+        }
+    }
+
+    /// Moves its body to a part of the way of its blink, whatever else moved it meanwhile. It stays on its feet as long as the
+    /// floor is not further below it than a step.
+    fn travel(&mut self, part: f64) {
+        let Some([start, end]) = self.blink else {
+            return;
+        };
+        let place = start + (end - start) * part;
+        let run = &mut self.run;
+        run.body.place = [place.x, place.y];
+        run.climb.height = place.z - run.base;
+        run.stay();
+    }
+
+    /// Gets the speed of a leap instead of its own: to the right, ahead and up. A push by one of its acts at the same moment takes
+    /// the place of the leap.
+    fn leap(&mut self, [aside, along, up]: [f64; 3], [front, right]: [[f64; 2]; 2], now: f64) {
+        let level = moved(front.map(|part| part * along), right, aside);
+        self.thrown = Some((level, up));
+        self.acts.hear(Cue::Leap, now);
+        self.finish_acts(now, self.run.climb.stands);
+        if let Some((level, up)) = self.thrown.take() {
+            self.perform(Done::Push(up), now);
+            self.run.body.speed = level;
         }
     }
 
@@ -946,6 +1059,9 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Does something that one of its acts wants.
     fn perform(&mut self, done: Done, now: f64) {
+        if matches!(done, Done::Push(_)) {
+            self.thrown = None;
+        }
         let climb = &mut self.run.climb;
         match done {
             Done::Push(speed) if speed > 0.0 || !climb.stands => {
@@ -1363,7 +1479,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Returns where its keys lead: ahead and to the right.
     fn keys(&self, now: f64) -> [f64; 2] {
-        if now < self.stops.until {
+        if now < self.stops.until || self.is_adrift {
             return [0.0; 2];
         }
         let run = &self.run;
@@ -1421,6 +1537,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.acts.hear(Cue::Dash, now);
         }
         let dash = self.role.bot.dash.as_ref().map(|dash| dash.value);
+        let dash = dash.filter(|_| self.bursts.is_none());
         if let Some(dash) = dash.filter(|_| now >= self.dashes.next) {
             self.dashes.next = now + draw(dash.pause, &mut self.chances.moves).max(dash.time);
             let way = self.heading(dash.heading, self.front(), now);

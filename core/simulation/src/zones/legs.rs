@@ -22,8 +22,10 @@ pub struct Walking {
     begin: Rule,
     /// What a bot does that takes another movement profile.
     change: Rule,
-    /// What a bot does in each frame.
+    /// What a bot does first in each frame, which is to look around.
     each_frame: Rule,
+    /// What a bot does then, once a blink has moved it.
+    turn: Rule,
     /// What a bot does that an event turns around between the two sides, and between ahead and back.
     switches: [Rule; 2],
     /// Where the length of a frame is.
@@ -38,6 +40,12 @@ pub struct Walking {
     player: usize,
     /// Where the ways to walls are: to the left, to the right, ahead and back.
     ways: [usize; 4],
+    /// How it takes the direction of a blink.
+    steer: Rule,
+    /// Where that direction is: to the right and ahead.
+    steered: [usize; 2],
+    /// Where it says whether walls are close: to the left, to the right, ahead and back.
+    close: [usize; 4],
     /// Where its next directions are: to the sides, which is less than 0 for left, and to the ends, which is less than 0 for
     /// back.
     directions: [usize; 2],
@@ -58,6 +66,7 @@ impl TryFrom<Program> for Walking {
             begin: program.rule("begin")?,
             change: program.rule("change")?,
             each_frame: program.rule("frame")?,
+            turn: program.rule("turn")?,
             switches: [program.rule("switch_sides")?, program.rule("switch_ends")?],
             frame: place("frame")?,
             is_blind: place("is_blind")?,
@@ -69,6 +78,14 @@ impl TryFrom<Program> for Walking {
                 place("right.way")?,
                 place("ahead.way")?,
                 place("back.way")?,
+            ],
+            steer: program.rule("steer")?,
+            steered: [place("steer.sides")?, place("steer.ends")?],
+            close: [
+                place("left.is_close")?,
+                place("right.is_close")?,
+                place("ahead.is_close")?,
+                place("back.is_close")?,
             ],
             directions: [place("sides")?, place("ends")?],
             profile,
@@ -166,7 +183,7 @@ impl Legs {
         self.run(self.walking.change, now, dice);
     }
 
-    /// Walks for a frame of the game that ends at a moment. A new bot takes its first directions instead.
+    /// Looks around at the end of a frame of the game. A new bot takes its first directions instead.
     pub fn step(&mut self, stand: Stand, obstacles: &Obstacles, now: f64, dice: &mut Dice) {
         self.look(stand, obstacles);
         if self.has_begun {
@@ -177,9 +194,22 @@ impl Legs {
         }
     }
 
+    /// Turns away from what it saw, and takes the directions that it is time for.
+    pub fn turn(&mut self, now: f64, dice: &mut Dice) {
+        self.run(self.walking.turn, now, dice);
+    }
+
     /// Turns around because an event wants that.
     pub fn switch(&mut self, axis: Axis, now: f64, dice: &mut Dice) {
         self.run(self.walking.switches[axis as usize], now, dice);
+    }
+
+    /// Takes the direction of a blink: to the right and ahead.
+    pub fn steer(&mut self, ways: [f64; 2], now: f64, dice: &mut Dice) {
+        for (place, way) in self.walking.steered.iter().zip(ways) {
+            self.memory.set(*place, way);
+        }
+        self.run(self.walking.steer, now, dice);
     }
 
     /// Returns where it goes: to the left or back to the right, and ahead or back.
@@ -190,6 +220,13 @@ impl Legs {
             (way != 0.0).then_some(half)
         };
         [half(-sides), half(ends)]
+    }
+
+    /// Tells whether a wall is close to the left, to the right, ahead and back.
+    pub fn close(&self) -> [bool; 4] {
+        self.walking
+            .close
+            .map(|place| self.memory.get(place) != 0.0)
     }
 
     /// Tells its rules how far the player and the walls are.

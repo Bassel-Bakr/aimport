@@ -55,6 +55,7 @@ pub fn load() {
     file::presets::load();
     flight::wings::load();
     play::legs::load();
+    play::bursts::load();
     reaction::tuning::load();
     read::load();
 }

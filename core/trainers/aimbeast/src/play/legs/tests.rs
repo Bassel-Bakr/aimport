@@ -199,6 +199,7 @@ impl Walk {
                 player: (self.player - place[0]).hypot(place[1]),
             };
             legs.step(stand, &obstacles, now, &mut dice);
+            legs.turn(now, &mut dice);
             for _ in self.changes.iter().filter(|time| is_time(step, **time)) {
                 number = (number + 1) % all.len();
                 legs.change(&all[number], now, &mut dice);

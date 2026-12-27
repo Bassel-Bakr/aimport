@@ -18,6 +18,7 @@ pub(crate) fn act(event: &Event) -> Option<Act> {
         "ON JUMP" => Cue::Jump,
         "ON LANDED" => Cue::Land,
         "ON BLINK" => Cue::Dash,
+        "ON LEAP" => Cue::Leap,
         "ON COLLISION" => Cue::Touch,
         "ON DIRECTION CHANGED (L/R)" => Cue::Aside,
         "ON DIRECTION CHANGED (F/B)" => Cue::Along,

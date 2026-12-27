@@ -1,5 +1,6 @@
 //! Plays the bots of a scenario by the rules of the game (docs/app.md).
 
+pub(crate) mod bursts;
 pub(crate) mod legs;
 pub(crate) mod trails;
 
@@ -29,6 +30,7 @@ use physics::jet::{Hop, Jet};
 use simulation::scene;
 use simulation::zones::actor::{Height, Manner};
 use simulation::zones::acts::{Act, Deed};
+use simulation::zones::bursts::Bursts;
 use simulation::zones::glide::Glider;
 use simulation::zones::growth::{End, Growth};
 use simulation::zones::hops::Hops;
@@ -44,6 +46,8 @@ struct Own {
     height: Option<Height>,
     /// How its target flies by its own times, if it does.
     wings: Option<Arc<Wings>>,
+    /// How it leaps, if it does.
+    bursts: Option<Arc<Bursts>>,
     /// How it changes its size by itself, if it does.
     growth: Option<Growth>,
     /// What its events let it do.
@@ -91,6 +95,7 @@ fn own(bot: &Bot, file: &Profile, files: &mut Files) -> Own {
         ranges: ranges(file),
         height,
         wings,
+        bursts: bursts::bursts(file, &bot.character.hitbox).map(Arc::new),
         growth: growth(file),
         acts,
         glider: (glides && !has_wings).then(|| glider(file)),
@@ -119,6 +124,7 @@ fn manner(owns: &BTreeMap<String, Own>, bot: &Bot, pattern: Option<&Pattern>) ->
         height: own.height.unwrap_or(usual),
         wings: own.wings.clone(),
         legs,
+        bursts: own.bursts.clone(),
         sweep: pattern.and_then(Sweep::of),
         growth: own.growth,
         acts: Arc::clone(&own.acts),

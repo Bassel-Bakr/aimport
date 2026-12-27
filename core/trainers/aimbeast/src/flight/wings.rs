@@ -47,6 +47,14 @@ pub(crate) fn wings(bot: &Profile, hitbox: &Hitbox) -> Wings {
         let own = way(bot, direction);
         named.extend(own.map(|(part, value)| (format!("{name}.{part}"), value)));
     }
+    named.extend(looks(bot, hitbox));
+    settings.extend(named.iter().map(|(name, value)| (name.as_str(), *value)));
+    FLIGHT.wings(&settings)
+}
+
+/// Returns from where and how far a bot looks for a floor and a ceiling, each with its name in the rules.
+pub(crate) fn looks(bot: &Profile, hitbox: &Hitbox) -> Vec<(String, f64)> {
+    let mut named = Vec::new();
     let is_exact = bot.number("GameVersion") + AIMBEAST.common_lifts.rounding
         >= AIMBEAST.flight_floors.exact_looks;
     let parts = [
@@ -65,8 +73,7 @@ pub(crate) fn wings(bot: &Profile, hitbox: &Hitbox) -> Wings {
         ));
         named.push((format!("{name}.mark"), part.mark));
     }
-    settings.extend(named.iter().map(|(name, value)| (name.as_str(), *value)));
-    FLIGHT.wings(&settings)
+    named
 }
 
 /// Reads one direction of a flight.

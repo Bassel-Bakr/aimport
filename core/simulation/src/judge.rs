@@ -241,6 +241,7 @@ fn plain<R>(turns: [R; 2], sweep: Option<(Sweep, Swing)>) -> Manner<R> {
         height: Height::Stopped,
         wings: None,
         legs: None,
+        bursts: None,
         sweep,
         growth: None,
         acts: Arc::default(),

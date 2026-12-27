@@ -59,6 +59,8 @@ pub struct All {
     pub flight_wings: FlightWings,
     /// Those of `play::legs`.
     pub play_legs: PlayLegs,
+    /// Those of `play::bursts`.
+    pub play_bursts: PlayBursts,
     /// Those of `flight::read`.
     pub flight_read: FlightRead,
     /// Those of `flight::times`.
@@ -468,6 +470,24 @@ pub struct FlightWings {
 pub struct PlayLegs {
     /// The version from which on a bot that must take another direction after a rest draws it with one try.
     pub draws_from_rest: f64,
+}
+
+/// The numbers of `play::bursts`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayBursts {
+    /// The version from which on a bot that leaps or blinks away from a wall keeps the other part of its direction.
+    pub keeps_own_way: f64,
+    /// How much a blink in two directions at once leads ahead or back in a file that does not say it.
+    pub usual_part: f64,
+    /// The version from which on the direction of a blink is turned up or down before its length is drawn.
+    pub tilts_first: f64,
+    /// The version from which on a blink that a wall ends takes less time.
+    pub is_shortened: f64,
+    /// The version from which on blinks in two directions at once are as long as others.
+    pub is_even: f64,
+    /// The version from which on the time of a blink can be drawn.
+    pub drawn_time: f64,
 }
 
 /// The numbers of `flight::floors`.

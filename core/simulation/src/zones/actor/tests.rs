@@ -3,6 +3,7 @@
 use super::*;
 use crate::samples::{map, runner};
 use crate::zones::acts::Deed;
+use crate::zones::bursts::Bursting;
 use crate::zones::growth::End;
 use crate::zones::hops::Hops;
 use crate::zones::wings::Flying;
@@ -66,6 +67,7 @@ fn observe<T>(
             height: Height::Stopped,
             wings: None,
             legs: None,
+            bursts: None,
             sweep: None,
             growth: None,
             acts: Arc::default(),
@@ -180,6 +182,7 @@ fn turns_come_before_a_death() {
         height: Height::Stopped,
         wings: None,
         legs: None,
+        bursts: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),
@@ -753,6 +756,7 @@ fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
         height: Height::Stopped,
         wings: None,
         legs: None,
+        bursts: None,
         sweep: None,
     };
     let mut actor = Actor::new(&role, 1, &manners, true, None);
@@ -822,6 +826,7 @@ fn sweeping(chance: f64) -> Vec<f64> {
         height: Height::Stopped,
         wings: None,
         legs: None,
+        bursts: None,
         sweep,
     };
     let mut actor = Actor::new(&role, 1, &manners, false, None);
@@ -1083,4 +1088,103 @@ fn bots_notice_a_ceiling() {
     assert!(highest < 600.0 && last == highest, "{highest} {last}");
     let (same, last) = speeds(Cue::Touch);
     assert!(same == highest && last < highest - 150.0, "{same} {last}");
+}
+
+/// Rules of a bot that jumps after half a second and leaps to its right 0.2 s later, or that blinks ahead then, for 0.1 s.
+static BURSTING: LazyLock<Bursting> = LazyLock::new(|| {
+    let rules = json!({
+        "early": 1e-6,
+        "inputs": [
+            "frame", "sides", "ends", "left.is_close", "right.is_close", "ahead.is_close", "back.is_close",
+            "down.mark", "up.mark", "floor.way", "ceiling.way", "aim.up", "trace.part", "trace.way", "blinks"
+        ],
+        "values": { "aim.ahead": 1.0, "aim.way": 1000.0, "speed.right": 700.0, "speed.up": 600.0 },
+        "state": {
+            "aim.right": 0.0, "aim.tilt": 0.0, "aim.lift": 0.0, "speed.ahead": 0.0, "steer.sides": 0.0, "steer.ends": 0.0,
+            "blink.up": 0.0, "blink.reach": 0.0, "blink.part": 1.0, "start": 1e9
+        },
+        "tells": ["jump", "leap", "aim", "blink", "move", "arrive", "steer"],
+        "rules": {
+            "begin": [{ "wait": "0.5", "then": "go_on" }],
+            "frame": [
+                { "if": "now > start", "then": [
+                    "blink.part = min((now - start) / 0.1, 1)",
+                    "tell move",
+                    { "if": "blink.part >= 1", "then": ["start = 1e9", "tell arrive"] }
+                ] },
+                "wake go_on leaps"
+            ],
+            "hit": [],
+            "timers": [],
+            "go_on": [{ "if": "blinks", "then": ["tell aim"], "else": ["tell jump", { "wait": "0.2", "then": "leaps" }] }],
+            "leaps": ["tell leap"],
+            "turn": ["blink.up = aim.up"],
+            "blink": ["blink.reach = trace.part * trace.way", "start = now", "tell blink"]
+        }
+    });
+    from_value(rules).expect("they are right")
+});
+
+/// Returns where such a bot is after each frame, and whether it stands. A wall is 400 cm ahead of it.
+fn burst(blinks: bool, cue: Cue) -> Vec<(Point, bool)> {
+    let mut map = map(&[]);
+    let front = LazyLock::new(|| {
+        let still = |_: &mut Manner<Turning>| ();
+        observe(resting(), &map, still, 0.1, |actor| {
+            (actor.middle(), actor.front()[0])
+        })[0]
+    });
+    let (start, [x, y]) = *front;
+    let wall = Solid {
+        shape: Shape::Box,
+        position: start + Point::new(x, y, 0.0) * 450.0,
+        rotation: Rotation::default(),
+        size: Point::new(100.0, 100.0, 1000.0),
+        surface: Surface::Wall,
+    };
+    drop(front);
+    map.solids.push(wall);
+    let change = |manner: &mut Manner<Turning>| {
+        let settings = [("blinks", f64::from(u8::from(blinks)))];
+        manner.bursts = Some(Arc::new(BURSTING.bursts(&settings, 300.0)));
+        manner.acts = act(cue, Deed::Pace(always(0.0)));
+    };
+    observe(resting(), &map, change, 1.5, |actor| {
+        (actor.middle(), actor.run.climb.stands)
+    })
+}
+
+/// Returns a bot that falls and does not walk.
+fn resting() -> Bot {
+    let mut bot = strafer();
+    bot.patterns[0].value.sideways = None;
+    bot.patterns[0].value.first.sideways = None;
+    bot
+}
+
+/// A bot jumps before it leaps, and then has the whole speed of its leap.
+#[test]
+fn bots_leap() {
+    let places = burst(false, Cue::Hit);
+    let place = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize];
+    let [(before, stands), (jumped, _), (leapt, _)] = [0.45, 0.65, 0.95].map(place);
+    let level = |from: Point, to: Point| (to.x - from.x).hypot(to.y - from.y);
+    assert!(stands && jumped.z > before.z + 20.0, "{jumped:?}");
+    assert!(level(before, jumped) < 1e-6, "{jumped:?}");
+    assert!(leapt.z > jumped.z + 50.0, "{leapt:?}");
+    let far = level(before, leapt);
+    assert!((150.0..200.0).contains(&far), "{far}");
+}
+
+/// A bot blinks until its body meets a wall, stays there, and stands on the floor all the time.
+#[test]
+fn bots_blink_to_walls() {
+    let places = burst(true, Cue::Dash);
+    let place = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize].0;
+    let start = place(0.4);
+    let [half, end, later] = [0.55, 0.65, 1.4].map(|time| (place(time) - start).length());
+    let way = 400.0 - resting().character.hitbox.radius;
+    assert!((half / way - 0.55).abs() < 0.2, "{half} of {way}");
+    assert!((end - way).abs() < 20.0 && end == later, "{end} of {way}");
+    assert!(places[10..].iter().all(|(_, stands)| *stands));
 }
