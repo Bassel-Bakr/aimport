@@ -4907,7 +4907,9 @@ and the acceleration in each, which is right on average but not in each moment (
 speed in each second and turns 15% of it to the keys. AimPort leaves that out, which costs up to 5% of the highest speed.
 
 **To Aimbeast.** A flight there has a steady deceleration, so a bot gets the one that stops it as soon as its acceleration `a` and the friction do
-together: `a · x / ln(1 + x)` with `x = friction · speed / a`. If the friction stops it at once, that takes 0.001 s.
+together: `a · x / ln(1 + x)` with `x = friction · speed / a`. If the friction stops it at once, that takes 0.001 s. The speed is the highest one that the
+bot reaches in its longest way, `a · time`, if that is below the one in its file: some have 100,000 cm/s there, such as the bot of SteadyTrack, and would
+brake for longer than their whole way.
 
 **The same at each frame rate [read].** Aimbeast steps a speed straight to its target (`FInterpTo_Constant`, `AB_M_BOT.txt` L8328). The frame in which
 a bot passes 0 still uses the deceleration, so a strong one would throw it far to the other side, up to its full speed, and more so the longer

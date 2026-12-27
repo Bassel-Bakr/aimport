@@ -90,6 +90,20 @@ fn drifts(swing: &Swing, movement: &Movement, flight: Flight) -> bool {
     swing.pause.max > 0.0 && turns(flight) && lost < speed / 2.0
 }
 
+/// Returns a flight whose highest speeds are not above those that the bot reaches within its longest ways up and down. Some
+/// bots have such a high one in their file that only their acceleration limits them.
+fn reached(flight: Flight, swing: &Swing) -> Flight {
+    let least = |speed: f64, acceleration: f64, time: f64| {
+        let most = acceleration * time;
+        if most > 0.0 { speed.min(most) } else { speed }
+    };
+    Flight {
+        up_speed: least(flight.up_speed, flight.up_acceleration, swing.there.max),
+        down_speed: least(flight.down_speed, flight.down_acceleration, swing.back.max),
+        ..flight
+    }
+}
+
 /// Returns a movement up and down whose pauses are a part of the times before them.
 fn joined(swing: &Swing) -> Swing {
     let with_pause = |time: Range| Range {
@@ -119,6 +133,7 @@ pub(crate) fn records(
     let drifts = drifts(&swing, movement, flight);
     reasons.extend(drifts.then_some(DRIFTS));
     let swing = if drifts { joined(&swing) } else { swing };
+    let flight = reached(flight, &swing);
     let stops = swing.pause.max > 0.0;
     let slows = if stops && turns(flight) {
         [flight.up_speed, flight.down_speed]

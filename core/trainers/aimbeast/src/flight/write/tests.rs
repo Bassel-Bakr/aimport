@@ -129,12 +129,28 @@ fn stops_at_once_are_exact() {
     assert!((time - 1.0).abs() < 1e-6, "{time}");
 }
 
+/// A bot whose highest speed is far beyond what it reaches brakes from the speed that it has, so most of its time is left
+/// for its way.
+#[test]
+fn speeds_out_of_reach_do_not_count() {
+    let time = Range { min: 0.8, max: 0.9 };
+    let swing = Swing {
+        there: time,
+        back: time,
+        ..Swing::default()
+    };
+    let records = written(even(100_000.0, 900.0, 5.0), swing);
+    assert!((found(&records, "FlyUpSpeed") - 810.0).abs() < 0.1);
+    let [way, pause] = ["FlyUpMinTime", "FlyPauseTimeMin"].map(|name| found(&records, name));
+    assert!(way > 0.4 && pause < 0.4, "{way} {pause}");
+}
+
 /// The pause in which a bot stops never takes all the time of its way, because a timer without a time never ends.
 #[test]
 fn short_ways_keep_some_time() {
     let short = Range {
         min: 0.02,
-        max: 0.02,
+        max: 1.0,
     };
     let swing = Swing {
         there: short,
