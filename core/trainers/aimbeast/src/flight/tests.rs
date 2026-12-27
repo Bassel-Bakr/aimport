@@ -1,6 +1,7 @@
 //! Compares how bots fly with a recording of the game.
 
-use crate::file::parts::text;
+use crate::file::format::Value;
+use crate::file::parts::{number, text};
 use crate::file::schema::BOT;
 use crate::recorded::{Records, STEP, moving, read_bot};
 use contracts::scenario::profiles::Flight;
@@ -39,6 +40,30 @@ fn bots_fly_as_fast() {
         }
         compare_within(1.0, &speeds(flight, braking), &expected)
     });
+}
+
+/// A bot whose events let it fly does so with its own speed if it says that, and else with the one for its flights.
+#[test]
+fn events_fly_with_the_right_speed() {
+    let speed = |is_own| {
+        let records = vec![
+            ("Fly System", text("V1")),
+            ("MovementSpeed", number(600.0)),
+            ("FlyMovementSpeed", number(200.0)),
+            ("FlyIndipendedSpeed?", Value::Bool(is_own)),
+            ("EnableEvents?", Value::Bool(true)),
+            ("EventsCount", number(1.0)),
+            ("EventTrigger_1", text("TIMER")),
+            ("EventTriggered_1", text("FLY UP/DOWN")),
+            ("EventChance_1", number(1.0)),
+            ("EventInterval_1", number(1.0)),
+            ("EventPowerMin_1", number(300.0)),
+        ];
+        let bot = read_bot(records, Vec::new()).value;
+        let flight = bot.character.movement.flight.expect("the bot flies");
+        flight.up_speed
+    };
+    assert_eq!([speed(false), speed(true)], [200.0, 600.0]);
 }
 
 /// Returns the speed up of a bot after each 0.1 s, which flies up for 0.6 s and then down. It slows

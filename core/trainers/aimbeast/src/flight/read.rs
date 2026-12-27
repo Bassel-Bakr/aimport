@@ -138,16 +138,20 @@ fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
 fn moved(event: &Event, bot: &Profile, movement: &Movement) -> Option<Vertical> {
     let moves = event.trigger == "TIMER" && event.chance > 0.0 && event.reach() != [0.0; 2];
     match event.effect.as_str() {
-        "FLY UP/DOWN" if moves => way(event, bot),
+        "FLY UP/DOWN" if moves => way(event, bot, movement),
         "JUMP (IN AIR)" if moves && movement.gravity == 0.0 => Some(push(event)),
         _ => None,
     }
 }
 
 /// Returns the movement of a bot that flies a way up or down at each event.
-/// The next event waits until it is done.
-fn way(event: &Event, bot: &Profile) -> Option<Vertical> {
-    let speed = bot.number("FlyMovementSpeed");
+/// The next event waits until it is done. The speed may be that at which the bot walks.
+fn way(event: &Event, bot: &Profile, movement: &Movement) -> Option<Vertical> {
+    let speed = if bot.flag("FlyIndipendedSpeed?") {
+        movement.speed
+    } else {
+        bot.number("FlyMovementSpeed")
+    };
     let shortest = bot.number("MinimumDistanceThreshold");
     let [there, back] = event.reach().map(|reach| {
         let way = Range::new(shortest.min(reach), reach);
