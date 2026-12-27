@@ -2772,9 +2772,9 @@ while it lasts. A condition for the distance is not converted. Nothing of it was
 **KovaaKs [read in the files; how a bot follows confirmed by runs, see below].** A spawn point of a JSON map can have `Path`, a list of
 waypoint names, and `LoopingPath`. A bot whose movement pattern has a `WaypointLogic` other than `Ignore`
 (`FollowAimAtWaypoint`, `FollowAimAtTarget`, `FollowUntilCombat`) heads for the first waypoint, then for the next one,
-with its own speed and acceleration, and with `LoopingPath` back to the first one after the last. That the path takes
-the place of the strafes of its pattern, that the middle of the body goes to the waypoint, and what `FollowUntilCombat`
-stops were not read in the code. Every path in the corpus has `BotPauseTimeMin` and `BotPauseTimeMax` at 0. 38
+with its own speed and acceleration, and with `LoopingPath` back to the first one after the last. With `FollowUntilCombat`, it only does that
+while it has no target [run, 2026-12-27]. A bot that looks for the player has one as soon as it sees them, so AimPort leaves its path out, and the report says so. One with `NoAiming` has none until the first hit that hurts it
+(C-071) and keeps its path. All other paths in the corpus have `BotPauseTimeMin` and `BotPauseTimeMax` at 0. 38
 scenarios have such bots: 17 go to and fro between two waypoints (the VAI scenarios, 4BK AD Strafing), 4 go round four
 (TSK Box Tracking), World Map goes round 1,089 and the Flow Fix Osu sliders 10 to 19, and 2 go once to a single one
 (the Fireworks scenarios). In 5, no spawn point has a path, so the bots follow nothing.
@@ -2855,7 +2855,7 @@ from the spawn point takes at least as long as a run, that first round gives the
 - A movement to and fro between two waypoints takes its time and its lower end from such a round, too. It lets
   a bot without gravity move up and down as if it flew [later].
 - Waits at waypoints (`BotPauseTimeMin`, `BotPauseTimeMax`) are not read yet, and the report does not mention them [later].
-  64 waypoints in 4 maps of the corpus have one.
+  Only 1wXts Enhanced has one, of 100 s, and its bot sees the player, so it follows nothing.
 - Back to KovaaKs, the points of the path are thinned as before, and each gets the waypoint that makes up for the reach
   (below), so that the bot turns where the path does. The bot flies, without gravity and friction and with
   `FlightObeysPitch`.
@@ -3142,24 +3142,29 @@ Nothing of it was tried in the games.
 
 ## C-055: Cooldown of a movement profile, and movement rules of other games
 
-**Cooldown, KovaaKs [read in the code]** (`FUN_1411d8060`, `FUN_1411d4ee0`, `FUN_1411d5480`, `FUN_1411db000`). When a
+**Cooldown, KovaaKs [run, 2026-12-27]** (`FUN_1411d8060`, `FUN_1411d4ee0`, `FUN_1411d5480`, `FUN_1411db000`). When a
 movement profile ends, its `CooldownTime` starts.
-- With `RandomizeDodgeProfiles` and `RepeatDodgeProfileEntries`, the next one is drawn by weight from those without a
-  cooldown, or from all if every one has one.
+- With `RandomizeDodgeProfiles` and `RepeatDodgeProfileEntries`, the next one is drawn by weight from the list of those without a
+  cooldown, or from all if every one has one. But the game then takes the profile at that place in the list of all, so it may be one with a
+  cooldown or without a weight. With two profiles that both have one, the first repeats for good once it came. If only
+  those without a weight are left, the bot keeps its profile, and its time begins again.
 - With `RandomizeDodgeProfiles` alone, the cooldown does not count, and each profile comes once before any comes again [confirmed: the
   function was run]. It takes the weight of the drawn one away, and gives all of them theirs back when none is left. So the weights only
   decide about the order, and all profiles come equally often. A death changes nothing about which ones are left. The playback does the
-  same. A file without the setting has repeats (18 scenarios, C-102), so the weights and the cooldowns count then. In a fixed order, a profile with a cooldown is skipped.
+  same. A file without the setting has repeats (18 scenarios, C-102), so the weights and the cooldowns count then. In a fixed order, a cooldown does nothing: the game
+  looks at the same next profile again and again, and then takes it.
 - With a single profile, nothing changes.
 
+The functions of the game started the cooldowns, counted them down and chose in 80,000 changes of 200 bots with two to four profiles, in 3.9.16. All of them follow these rules.
+
 **Conversion.** Aimbeast has no cooldown. AimPort plays 20,000 changes with fixed dice and gives each profile the weight
-with which it comes as often as there. If each profile always follows the same other one, the bot takes them in order
-instead, and nothing is lost. A fixed order keeps its order and a reason in the report. Profiles that each come once get equal weights, and the
+with which it comes as often as there. A fixed order loses nothing. Profiles that each come once get equal weights, and the
 report says that they come by chance in Aimbeast. 79 scenarios have such bots, and the weights in 8 of them are not equal: raspTS Click had
 53, 30, 9 and 9%, and has 25% each now.
 
-3 scenarios have one that counts. Bouncesphere Smoothness has two profiles of 10 to 14 s with a cooldown of 10 s, which
-is an order. In loli prediction cancelling, "SL VSS" comes less often. In AMS Avasive Easier, it is the only profile.
+3 scenarios have one. Bouncesphere Smoothness has two profiles of 10 to 14 s with a cooldown of 10 s, so its bot repeats the first one, "Long Strafes Jumping Left". Until 2026-12-27,
+AimPort made an order of the two. It still leaves out that the first 10 to 14 s can have the other one. In loli prediction cancelling, "SL VSS" is the last one and comes less often. In
+AMS Avasive Easier, it is the only profile.
 
 **Movement rules, KovaaKs [read in the code]** (`FUN_1411e1a30`, which replaces `CalcVelocity`). On the ground, with `a` as
 `Acceleration`, `F` as `Friction`, `B` as the factor for stops, which is always 1 (C-096), `D` as `BrakingDeceleration` and `c` as

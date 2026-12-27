@@ -2390,23 +2390,25 @@ fn own_times_are_not_lost() {
     );
 }
 
-/// A movement profile with a cooldown comes less often if the bot draws it again and again. Two that
-/// never come twice in a row are a fixed order, which loses nothing.
+/// A movement profile with a cooldown comes less often if the bot draws it again and again. If both of two have one, the first
+/// comes again and again, as in KovaaKs. A file that does not say whether movements repeat lets them.
 #[test]
 fn cooldowns_decide_how_often_profiles_come() {
     let repeats = "RepeatDodgeProfileEntries=true";
     let several =
         |cooldowns: [&str; 2], bot| convert("", &with(&two_movement_profiles(cooldowns), "A", bot));
-    let unsaid = several(["CooldownTime=1", "CooldownTime=1"], "NoDodging=false");
-    unsaid.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(true))]);
-    let turns = several(["CooldownTime=1", "CooldownTime=1"], repeats);
-    turns.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(true))]);
+    let both = ["CooldownTime=4", "CooldownTime=4"];
+    let first = [("CycleMovementProfiles?", flag(false))];
+    several(both, "NoDodging=false").assert_records("Box - A.bot", &first);
+    several(both, repeats).assert_records("Box - A.bot", &first);
+    let ordered = several(both, "RandomizeDodgeProfiles=false");
+    ordered.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(true))]);
     let rare = several(["", "CooldownTime=2"], repeats);
     rare.assert_records("Box - A.bot", &[("CycleMovementProfiles?", flag(false))]);
     let once = several(["", "CooldownTime=2"], "RepeatDodgeProfileEntries=false");
     let usual = ("MovementProfileWeight02", float(1.0));
     once.assert_records("Box - A.bot", &[usual]);
-    for (files, has_reason) in [(&turns, false), (&rare, true), (&once, false)] {
+    for (files, has_reason) in [(&ordered, false), (&rare, true), (&once, false)] {
         let found = reasons(files, "[Dodge Profile] Other");
         assert_eq!(found.contains("cooldown"), has_reason, "{found}");
     }
@@ -6953,6 +6955,33 @@ fn convert_path_with(path: &str, looping: bool, waypoints: &[String], player: &s
     let mut objects = vec![spawn_point(1, 0, 100), path_start(path, looping)];
     objects.extend_from_slice(waypoints);
     convert_text(&place_text(&sections, &objects.join(",")))
+}
+
+/// A bot that follows its path until it fights strafes from the start if it looks for the player, and keeps its path if not.
+#[test]
+fn paths_until_a_fight_need_a_bot_that_looks_away() {
+    let sections = with(PROFILES, "Dodge", "WaypointLogic=FollowUntilCombat");
+    let objects = [
+        spawn_point(1, 0, 100),
+        path_start("a,b", true),
+        waypoint("a", 300, 100),
+        waypoint("b", -300, 900),
+    ];
+    for (looks_away, reason) in [
+        (
+            "false",
+            "it would follow its path while it does not see the player",
+        ),
+        (
+            "true",
+            "it follows its path even while it fights the player",
+        ),
+    ] {
+        let sections = with(&sections, "A", &format!("NoAiming={looks_away}"));
+        let files = convert_text(&place_text(&sections, &objects.join(",")));
+        let report = files.report.to_string();
+        assert!(report.contains(reason), "{report}");
+    }
 }
 
 /// A bot that goes to and fro between two waypoints moves sideways and up and down at once, each way for the time that it

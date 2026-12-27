@@ -77,7 +77,7 @@
     ]
   },
   {
-    "reason": "it may come back before the end of its cooldown",
+    "reason": "its cooldown only changes how often it comes",
     "keys": [
       ["CooldownTime", "0"]
     ]
