@@ -2163,6 +2163,11 @@ object in the middle of the box (`kovaaks-sce-format.md`, 4.8).
 A jump pad gives nothing if the waypoint is lower than the character, or to one without gravity. Whoever stands in
 a zone that takes away health when it appears gets the first damage only after one `Cooldown`.
 
+**Checked with the game's own functions [run]**, in 3.9.10, whose code is the same in 3.9.16: 3,000 throws are the same. Three things were not, until 2026-12-27:
+a jump pad stopped a body without gravity, which keeps its speed in the game. A teleporter that waits for its delay blocks all others. And the pauses of a
+`Hurt` follow each other without the rest of a frame between them, as long as the body stays. Our shape of a zone is a bit larger at its edges, so 3.9% more ways get
+in, 3.3 cm earlier on average.
+
 **Aimbeast [run in the interpreter].** `record_zones.py` made `launch_pads.tsv` and `teleporters.tsv`.
 
 - A launch pad gives a fixed speed: the up direction, turned by `DirectionX` (roll), `DirectionY` (pitch) and
@@ -3549,7 +3554,8 @@ frames a second for a minute, keep the player at 872 to 983 cm/s, 965 on average
 A round takes 6.06 s with these zones, and 6.12 s in the simulation of KovaaKs, so the player goes around the bots equally
 fast. The speed itself is 2% lower, because the wider body of Aimbeast glides 19 cm nearer to the bots, on a shorter way.
 The push of an explosion was read in the code (`FUN_14122b330`, `FUN_1412038d0`): 45 cm/s away from it at any distance
-up to its radius.
+up to its radius. **[run]** Its level part always has that whole length, straight away from the explosion as seen from above, also if that is higher or
+lower: 5,000 random pushes by the game's function in 3.9.10 and as many in 3.9.16. Until 2026-12-27, such a push was too weak.
 
 **Limits.** The speed changes less than in KovaaKs. The
 user also fell off the map a few times before this change, probably at the slope at the start [inferred].
@@ -3945,8 +3951,13 @@ in the `TeamMask` of the point, or if the character has team 0. So nobody with a
 0. The reader took such a point for one that all use. In "33 - Smooth Thin Strafe Always Left s2ena order", the only one
 is 27 m above the player. The bot often appeared there, fell down next to the player, and stayed there.
 
-**Reader.** A point with the mask 0 is only for characters of team 0. If a bot or the player has no point then, the old
-rules apply: a bot takes those of other bots, or else those of the player.
+**Bots without a point [run].** The game looks for a point again in each frame, and such a bot never appears (55 of 55 runs). The rules for the team and for
+`PermittedCharacterProfiles` are the same as ours in 65,536 and 3,000 cases, in 3.9.10 and 3.9.16. In the "ClickTrack" scenarios for 2 and 3 targets, that is on purpose:
+they have 6 slots for bots, but points for only 2 or 3 of them.
+
+**Reader.** A point with the mask 0 is only for characters of team 0. A slot whose bots have no point is left out, with a line in the report
+(`read/absent.rs`, 17 scenarios). Until 2026-12-27, these bots took the points of others. They still do if no bot of the scenario has a point (2 scenarios),
+and then those of the player if there are no others. A player without a point takes any.
 
 **Limits.** By the code, a character of team 0 can also appear at the points of the player. The converter leaves them out,
 because the player blocks the one at the own place.
