@@ -7,6 +7,7 @@ use contracts::scenario::profiles::{Half, Range};
 use contracts::scenario::{Bots, Order, Sourced};
 use contracts::scene::{Scene, Show, Wish};
 use physics::walls::Turning;
+use std::sync::Arc;
 
 /// Count of the numbers of a track for each moment.
 const NUMBERS: usize = 6;
@@ -51,6 +52,9 @@ fn watch(scenario: &Scenario, time: f64, life: Option<f64>) -> Scene {
         height: Height::Stopped,
         sweep: None,
         growth: None,
+        acts: Arc::default(),
+        glider: None,
+        is_raised: false,
     });
     session::finish(run).expect("nobody plays it")
 }

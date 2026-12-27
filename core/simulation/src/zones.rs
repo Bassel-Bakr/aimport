@@ -6,12 +6,15 @@
 //! here gives the same result each time and on each computer.
 
 pub mod actor;
+pub mod acts;
 pub mod crowd;
+pub mod glide;
 pub mod growth;
 #[cfg(any(test, feature = "samples"))]
 pub mod habits;
 pub mod hero;
 mod keys;
+mod perch;
 mod reins;
 pub mod role;
 mod run;
@@ -29,7 +32,7 @@ use contracts::scenario::profiles::{Bot, Character, Half, Movement, Pattern, Ran
 use geometry::space::{Point, bounds};
 use physics::distances::draw;
 use physics::heights::dice::Dice;
-use physics::obstacles::{Capsule, Footing, Near, Obstacles, Walkable};
+use physics::obstacles::{Around, Capsule, Footing, Near, Obstacles, Walkable};
 use physics::walking::{Body, Climb, Own, facing};
 
 /// What happens to a character.
@@ -260,6 +263,18 @@ impl<'a> Traveler<'a> {
     fn floor(&self, middle: Point) -> Option<(f64, Point)> {
         let body = capsule(self.character, middle);
         self.obstacles.floor(&body, footing(self.character))
+    }
+
+    /// Collects the outlines that are near a place, between two heights. It looks as far as it needs to from its surface.
+    fn collect(&self, middle: Point, ends: [f64; 2], reach: f64, near: &mut Near) {
+        let around = Around {
+            place: [middle.x, middle.y],
+            span: self.character.hitbox.radius + reach + PHYSICS.walking.stride,
+            ends,
+            height: middle.z,
+            walkable: self.walkable(middle.z),
+        };
+        self.obstacles.collect_around(&around, near);
     }
 
     /// Returns half the height of its body.

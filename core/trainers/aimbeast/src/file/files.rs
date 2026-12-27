@@ -36,12 +36,32 @@ pub(crate) struct Files<'a> {
     find_file: FindFile<'a>,
     /// Says what is lost.
     pub report: &'a mut Report,
+    /// What they are read for.
+    pub purpose: Purpose,
+}
+
+/// What a scenario is read for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    /// Another file.
+    Conversion,
+    /// A run of it, in which events come like in the game. So the bots are without them.
+    Play,
 }
 
 impl<'a> Files<'a> {
     /// Starts without any file.
     pub fn new(find_file: FindFile<'a>, report: &'a mut Report) -> Self {
-        Self { find_file, report }
+        Self {
+            find_file,
+            report,
+            purpose: Purpose::Conversion,
+        }
+    }
+
+    /// Reads them for something else.
+    pub fn with(self, purpose: Purpose) -> Self {
+        Self { purpose, ..self }
     }
 
     /// Reads a file of a class by its name without the extension. The records that

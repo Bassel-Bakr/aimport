@@ -24,6 +24,7 @@ pub(crate) mod write;
 pub(crate) mod zone;
 
 use std::error::Error;
+use std::sync::Arc;
 
 use crate::file::format::{Document, Line, Map, decode_text};
 use crate::file::recordings;
@@ -177,6 +178,9 @@ impl Trainer for Kovaaks {
                 height: Height::Stopped,
                 sweep: None,
                 growth: None,
+                acts: Arc::default(),
+                glider: None,
+                is_raised: false,
             }
         };
         Box::pin(async move {

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use crate::body::read::{decay_caveat, hitbox, physics, regeneration};
 
 use crate::dash;
-use crate::file::files::{Files, Losses};
+use crate::file::files::{Files, Losses, Purpose};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::movement::waiting::early_moves;
@@ -14,7 +14,9 @@ use crate::reaction::slowing;
 use crate::read::movement;
 use crate::score::write::SCORE_MULTIPLIERS;
 use crate::spawn::blocked::{Body, Rule};
-use crate::spawn::heights::{Height, Need, body, height, is_off_ground, rest_caveat, stays_up};
+use crate::spawn::heights::{
+    Height, Need, body, height, is_off_ground, rest_caveat, stands_below, stays_up,
+};
 use contracts::scenario::profiles::{Bot, Character, Hitbox, Movement, Range};
 use contracts::scenario::{BotKind, Sourced};
 
@@ -151,7 +153,9 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let profile = files.load(&BOT, &BOT_RECORDS, name);
     let mut caveats = profile.losses(LOSSES);
     caveats.extend(decay_caveat(&profile));
-    let mut movement = physics(&profile, &rules.player, rules.gravity, stays_up(&profile));
+    let walks = files.purpose == Purpose::Play && stands_below(&profile);
+    let floats = stays_up(&profile) && !walks;
+    let mut movement = physics(&profile, &rules.player, rules.gravity, floats);
     let hitbox = hitbox(&profile, &mut caveats);
     let moves = movement::read(&profile, &hitbox, &mut movement, files, &mut caveats);
     if !moves.patterns.is_empty() {

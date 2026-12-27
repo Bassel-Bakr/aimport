@@ -5,9 +5,12 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use super::acts::{Act, Acts, Axis, Cue, Done};
 use super::crowd::Blocker;
+use super::glide::{self, Glide, Glider};
 use super::growth::Growth;
 use super::keys::Keys;
+use super::perch::Perch;
 use super::role::Role;
 use super::{Fate, Run, begins_back, renew, renew_upright};
 use crate::SIMULATION;
@@ -28,10 +31,11 @@ use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
 use physics::keys::{Key, Place};
 use physics::obstacles::Line;
-use physics::walking::{Own, Walls, directions, moved, time_of};
+use physics::walking::{Climb, Own, Walls, directions, moved, time_of};
 use physics::walls::{Rule, Side, Timers, View, end_time, leads_away, obey};
 use std::mem;
 use std::ptr;
+use std::sync::Arc;
 
 /// What a game does with a bot in its own way.
 #[derive(Debug)]
@@ -44,6 +48,12 @@ pub struct Manner<R> {
     pub sweep: Option<(Sweep, Swing)>,
     /// How it changes its size by itself, if it does.
     pub growth: Option<Growth>,
+    /// What it does by itself at certain moments.
+    pub acts: Arc<[Act]>,
+    /// How its target flies one way up or down at a time, if it does.
+    pub glider: Option<Glider>,
+    /// Whether it begins on the ground below its target, which stays as far above it.
+    pub is_raised: bool,
 }
 
 /// How the height of a bot changes.
@@ -85,6 +95,8 @@ struct Chances {
     moves: Dice,
     /// For when it crouches.
     stoops: Dice,
+    /// For what it does at certain moments, and for the ways of its target.
+    acts: Dice,
 }
 
 impl Chances {
@@ -99,6 +111,7 @@ impl Chances {
             patterns: next(),
             moves: next(),
             stoops: next(),
+            acts: next(),
         }
     }
 }
@@ -192,6 +205,18 @@ pub struct Actor<'a, R> {
     burner: Option<Burner>,
     /// Its way from one end of its distance to the other, if it moves like that.
     crossing: Option<Crossing>,
+    /// What it does by itself at certain moments.
+    acts: Acts,
+    /// The way of its target, if that flies one at a time.
+    glide: Glide,
+    /// Where its target is, if that is not always where its body is.
+    perch: Option<Perch>,
+    /// Where it moved in the last frame: to the sides, ahead or back, and up or down.
+    ways: [f64; 3],
+    /// When its acts wanted it to take the opposite directions, to the sides and ahead, if it has not yet.
+    turned: [Option<f64>; 2],
+    /// Until when its acts cannot turn it away from the two directions to the sides, and from those ahead and back.
+    locked: [[f64; 2]; 2],
     /// Other bots that are in its way now.
     crowd: Vec<Line>,
     /// What it takes from its last life, if it had one and does that.
@@ -245,9 +270,11 @@ impl<'a, R: Rule> Actor<'a, R> {
                 .as_ref()
                 .map(|it| (it.value.pause, it.value.waits)),
         );
+        let manner = manners(bot, run.pattern);
+        let acts = Acts::new(&manner.acts, &mut chances.acts);
         let mut actor = Self {
             role,
-            manner: manners(bot, run.pattern),
+            manner,
             movement: bot.character.movement.clone(),
             run,
             manners,
@@ -268,11 +295,18 @@ impl<'a, R: Rule> Actor<'a, R> {
             size: [1.0; 2],
             burner: None,
             crossing: None,
+            acts,
+            glide: Glide::default(),
+            perch: None,
+            ways: [0.0; 3],
+            turned: [None; 2],
+            locked: [[0.0; 2]; 2],
             crowd: Vec::new(),
             past,
         };
         actor.begin(0.0);
         actor.run.settle();
+        actor.lower();
         actor.resize(0.0);
         actor
     }
@@ -282,9 +316,25 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.climb.come_back();
     }
 
-    /// Returns where the middle of its body is.
+    /// Puts its body on the ground below its target if it begins there.
+    fn lower(&mut self) {
+        let Manner {
+            glider, is_raised, ..
+        } = &self.manner;
+        if glider.is_none() && !is_raised {
+            return;
+        }
+        let raised = if *is_raised { self.run.sink() } else { 0.0 };
+        self.perch = Some(Perch::new(raised));
+    }
+
+    /// Returns where the middle of its target is, which is that of its body for most bots.
     pub fn middle(&self) -> Point {
-        self.run.middle()
+        let body = self.run.middle();
+        match &self.perch {
+            Some(perch) => perch.middle(body),
+            None => body,
+        }
     }
 
     /// Returns where the middle of its body is with its size now, and that size: how wide and how high it is, as
@@ -328,7 +378,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Returns its body if others cannot move through it.
     pub fn blocker(&self) -> Option<Blocker> {
         let bot = self.role.bot;
-        let body = || Blocker::new(&bot.character.hitbox, self.middle());
+        let body = || Blocker::new(&bot.character.hitbox, self.run.middle());
         bot.blocks.then(body)
     }
 
@@ -347,6 +397,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Lets a shot hit it, and tells whether that kills it. The first hit wakes it.
     pub fn hit(&mut self, damage: f64, now: f64) -> bool {
         self.is_lost = false;
+        self.acts.hear(Cue::Hit, now);
         if self.sleeps {
             self.sleeps = false;
             self.run.pattern = if self.role.bot.patterns_in_order {
@@ -651,7 +702,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Returns how far the middle of its body is from that of the player.
     pub fn away(&self) -> f64 {
-        (self.player - self.middle()).length()
+        (self.player - self.run.middle()).length()
     }
 
     /// Takes the size that it has after a time.
@@ -664,20 +715,29 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Crouches or stands up if it is time for that, and changes its speed and its acceleration.
     fn stoop(&mut self, now: f64) {
-        let own = &self.role.bot.character.movement;
         let pattern = self.run.pattern;
         let [_, how] = pattern.map_or([None; 2], Pattern::keys);
         if let Some(how) = how {
             let dice = &mut self.chances.stoops;
+            let was_down = self.stoop.is_down;
             self.stoop.step(Place::Second, how, now, dice);
+            if self.stoop.is_down != was_down {
+                self.acts.recover();
+            }
         }
         self.press_lifts(now);
-        let crouching = pattern.and_then(|pattern| pattern.crouching);
+        self.hurry();
+    }
+
+    /// Takes the speed and the acceleration that it has now, which depend on whether it crouches and on what it did by itself.
+    fn hurry(&mut self) {
+        let own = &self.role.bot.character.movement;
+        let crouching = self.run.pattern.and_then(|pattern| pattern.crouching);
         let crouching = crouching.filter(|_| self.stoop.is_down);
         let [speed, acceleration] = crouching.map_or([1.0; 2], |crouching| {
             [crouching.speed, crouching.acceleration]
         });
-        self.movement.speed = own.speed * speed;
+        self.movement.speed = own.speed * speed * self.acts.pace.max(0.0);
         self.movement.acceleration = own.acceleration * acceleration;
     }
 
@@ -713,19 +773,138 @@ impl<'a, R: Rule> Actor<'a, R> {
             return self.approach(approach, now);
         }
         self.run.look();
+        if let Some(perch) = &mut self.perch {
+            let Run {
+                traveler, reach, ..
+            } = self.run;
+            perch.look(traveler, self.run.middle(), reach);
+        }
         let is_mortal = self.role.bot.character.health > 0.0;
         let is_dead = self.run.suffer(now, &mut self.fate) && is_mortal;
         self.feel(now);
         self.choose(now);
         self.replay(now);
+        self.turn_over(now);
         self.stoop(now);
         self.cross(now);
         self.turn(now);
-        self.rise(now);
+        self.listen(now);
+        self.climb(now);
+        self.answer(now);
         self.go(now);
+        self.act(now);
         self.resize(now + PHYSICS.clock.frame);
         self.frame += 1;
         is_dead
+    }
+
+    /// Does what it is time for until the end of a frame, and lets its target fly meanwhile. The game moves the body before that,
+    /// so all this only changes how the body moves in the next frame.
+    fn act(&mut self, now: f64) {
+        if self.acts.is_empty() {
+            return;
+        }
+        let body = self.run.middle();
+        for step in 1..=SIMULATION.zones_glide.steps {
+            let now = now + step as f64 * glide::frame();
+            if let (Some(glider), Some(perch)) = (&self.manner.glider, &mut self.perch) {
+                let dice = &mut self.chances.acts;
+                let room = perch.room(body);
+                perch.raised += self.glide.step(glider, room, self.movement.speed, dice);
+            }
+            self.finish_acts(now);
+        }
+    }
+
+    /// Does what it is time for at a moment.
+    fn finish_acts(&mut self, now: f64) {
+        while let Some(done) = self.acts.next(now, self.run.climb.stands) {
+            self.perform(done, now);
+        }
+    }
+
+    /// Does at once what something in this frame let it do.
+    fn answer(&mut self, now: f64) {
+        if !self.acts.is_empty() {
+            self.finish_acts(now);
+            self.hurry();
+        }
+    }
+
+    /// Notices that it is about to move in other directions than before, and does what it does then. So if that takes it back
+    /// to its old direction, there is no change. A bot that keeps its direction in the air only takes new ones on the ground.
+    fn listen(&mut self, now: f64) {
+        let keeps = self.movement.keeps_direction && !self.run.climb.stands;
+        if keeps || self.acts.is_empty() {
+            return;
+        }
+        let cues = [Cue::Aside, Cue::Along, Cue::Upright];
+        for ((cue, way), last) in cues.into_iter().zip(self.leads(now)).zip(self.ways) {
+            if way != last && self.frame > 0 {
+                self.acts.hear(cue, now);
+            }
+        }
+        let later = mem::take(&mut self.turned);
+        self.answer(now);
+        self.turn_over(now);
+        self.turned = later;
+        self.ways = self.leads(now);
+    }
+
+    /// Returns where its movements lead: to the sides, ahead and up.
+    fn leads(&self, now: f64) -> [f64; 3] {
+        let run = &self.run;
+        [&run.sides, &run.ahead, &run.climb.upward].map(|own| own.way(now))
+    }
+
+    /// Does something that one of its acts wants.
+    fn perform(&mut self, done: Done, now: f64) {
+        let climb = &mut self.run.climb;
+        match done {
+            Done::Push(speed) if speed > 0.0 || !climb.stands => {
+                climb.speed = speed;
+                climb.stands = false;
+            }
+            Done::Glide(way) => {
+                if let Some(glider) = &self.manner.glider {
+                    let speed = self.movement.speed;
+                    self.glide.begin(glider, way, speed);
+                }
+            }
+            Done::Turn(axis) => self.turned[axis as usize] = Some(now),
+            _ => {}
+        }
+    }
+
+    /// Takes the opposite directions that its acts wanted since the last frame, as all other directions begin with a frame.
+    fn turn_over(&mut self, now: f64) {
+        for axis in [Axis::Aside, Axis::Along] {
+            if let Some(time) = self.turned[axis as usize].take() {
+                self.reverse(axis, time.min(now));
+            }
+        }
+    }
+
+    /// Takes the opposite direction at a moment if it moves. A recorded movement only changes until its next step, and any other
+    /// one does nothing if it has just turned away from the same direction.
+    fn reverse(&mut self, axis: Axis, now: f64) {
+        let Run {
+            sides, ahead, tape, ..
+        } = &mut self.run;
+        let (own, dice) = match axis {
+            Axis::Aside => (sides, &mut self.chances.sides),
+            Axis::Along => (ahead, &mut self.chances.ahead),
+        };
+        if own.way(now) == 0.0 {
+            return;
+        }
+        let locked = &mut self.locked[axis as usize][usize::from(own.is_back)];
+        if tape.is_some() {
+            own.is_back = !own.is_back;
+        } else if now >= *locked {
+            *locked = now + SIMULATION.zones_acts.turn_pause;
+            own.go(now, !own.is_back, false, dice);
+        }
     }
 
     /// Follows a closed way.
@@ -893,6 +1072,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         end_time(sides, at_sides, now, &mut chances.sides);
         end_time(ahead, at_ends, now, &mut chances.ahead);
         let speed = body.speed[0].hypot(body.speed[1]).hypot(climb.speed);
+        let seen = self.perch.as_ref().map_or(&*near, |perch| &perch.near);
+        let seen = seen.all();
         let view = |own: &Own, right| View {
             now,
             rests: own.rests,
@@ -901,7 +1082,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             body,
             right,
             radius: self.role.bot.character.hitbox.radius,
-            near: near.all(),
+            near: seen,
         };
         if sides.swing.is_some() {
             obey(sides, at_sides, &view(sides, front[1]), &mut chances.sides);
@@ -920,6 +1101,19 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
+    /// Moves up or down, and notices that it jumps or lands.
+    fn climb(&mut self, now: f64) {
+        let Climb { jumped, stands, .. } = self.run.climb;
+        self.rise(now);
+        let climb = &self.run.climb;
+        if climb.jumped > jumped {
+            self.acts.hear(Cue::Jump, now);
+        }
+        if climb.stands && !stands && self.frame > 0 {
+            self.acts.hear(Cue::Land, now);
+        }
+    }
+
     /// Moves up or down.
     fn rise(&mut self, now: f64) {
         self.boost(now);
@@ -930,10 +1124,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         match (self.manner.height, self.movement.flight) {
             (Height::Turned(looks), Some(flight)) => return self.fly(looks, flight, now),
-            (Height::Kept, Some(_)) => {
-                let climb = &mut self.run.climb;
-                climb.height += climb.speed * PHYSICS.clock.frame;
-                return;
+            (Height::Kept, flight) if flight.is_some() || self.is_pushed() => {
+                return self.run.drift();
             }
             _ => {}
         }
@@ -957,6 +1149,11 @@ impl<'a, R: Rule> Actor<'a, R> {
             &mut self.chances.height,
         );
         run.slip(fall);
+    }
+
+    /// Tells whether nothing but its own acts moves it up or down.
+    fn is_pushed(&self) -> bool {
+        self.movement.gravity == 0.0 && !self.acts.is_empty()
     }
 
     /// Lets its jetpack change its speed.
@@ -1034,7 +1231,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         } else {
             flight.down_speed
         };
-        let goal = way * most;
+        let goal = way * most * self.acts.lift;
         let speed = climb.speed;
         let is_braking = speed * (speed - goal) > 0.0;
         let gain = match (is_braking, speed > 0.0, way > 0.0) {
@@ -1104,6 +1301,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         body.push([self.push.x, self.push.y]);
         body.go(&self.movement, keys, front, run.climb.stands, walls);
+        if body.touches[0].is_some() {
+            self.acts.hear(Cue::Touch, now);
+        }
         brake(&self.movement, body, &mut run.climb);
     }
 
@@ -1122,6 +1322,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         if let Some(rush) = self.rush.filter(|rush| now >= rush.until) {
             self.run.body.speed = rush.before;
             self.rush = None;
+            self.acts.hear(Cue::Dash, now);
         }
         let dash = self.role.bot.dash.as_ref().map(|dash| dash.value);
         if let Some(dash) = dash.filter(|_| now >= self.dashes.next) {

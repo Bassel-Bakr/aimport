@@ -12,6 +12,7 @@ use contracts::scene::Show;
 use geometry::space::Point;
 use physics::walls::Turning;
 use std::future::ready;
+use std::sync::Arc;
 
 /// Returns a scenario with a bot of 100 health that waits for the first hit, and half a second between
 /// two bots.
@@ -123,6 +124,9 @@ fn play_in(scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
         height: Height::Stopped,
         sweep: None,
         growth: None,
+        acts: Arc::default(),
+        glider: None,
+        is_raised: false,
     });
     finish(run).expect("no turn has to wait");
     last

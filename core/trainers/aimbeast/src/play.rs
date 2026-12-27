@@ -2,12 +2,16 @@
 
 use crate::AIMBEAST;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
+use crate::common::events::acts::{act, has_times};
 use crate::common::lifts::Rhythm;
 use crate::common::looks::HEIGHTS;
 use crate::file::files::{Files, Profile};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
+use crate::read::movement::started;
+use crate::spawn::heights::stands_below;
 use crate::wall::looking::Looking;
 use crate::wall::read::ranges;
 use contracts::report::Report;
@@ -18,7 +22,26 @@ use physics::distances::crossing::Sweep;
 use physics::jet::{Hop, Jet};
 use simulation::scene;
 use simulation::zones::actor::{Height, Looks, Manner};
+use simulation::zones::acts::{Act, Deed};
+use simulation::zones::glide::Glider;
 use simulation::zones::growth::{End, Growth};
+
+/// What only the file of a bot tells about it.
+#[derive(Default)]
+struct Own {
+    /// How close a wall has to be until it turns away from it: at its sides, and ahead and back.
+    ranges: [f64; 2],
+    /// How its height changes, if it says so.
+    height: Option<Height>,
+    /// How it changes its size by itself, if it does.
+    growth: Option<Growth>,
+    /// What its events let it do.
+    acts: Arc<[Act]>,
+    /// How its target flies the ways that these give it.
+    glider: Option<Glider>,
+    /// Whether it stands on the ground below its target.
+    is_raised: bool,
+}
 
 /// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, when their
 /// jetpacks are on, how they keep their distance, and how they change their size.
@@ -32,45 +55,82 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
             let name = bot.character.name.clone();
             let file = files.load(&BOT, &BOT_RECORDS, &name);
             let flies = bot.character.movement.flight.is_some();
-            let looks = || looks(&file).map(Height::Turned);
-            let height = if flies {
-                looks()
+            let acts = acts(&file, bot.character.movement.speed);
+            let glides = acts.iter().any(|act| matches!(act.deed, Deed::Glide(_)));
+            let height = if flies && has_times(&file) {
+                Some(Height::Turned(looks(&file)))
             } else {
                 jet(&file).map(Height::Lifted)
             };
-            (name, (ranges(&file), height, growth(&file)))
+            let own = Own {
+                ranges: ranges(&file),
+                height,
+                growth: growth(&file),
+                acts,
+                glider: glides.then(|| glider(&file)),
+                is_raised: stands_below(&file),
+            };
+            (name, own)
         })
         .collect();
-    let unknown = Default::default();
+    let unknown = Own::default();
     scene::perform(scenario, show, |bot, pattern| {
-        let (ranges, height, growth) = own.get(&bot.character.name).unwrap_or(&unknown);
+        let own = own.get(&bot.character.name).unwrap_or(&unknown);
         let looks = pattern.is_some_and(|pattern| pattern.walls.is_some());
         let rises = pattern.is_some_and(|pattern| pattern.upward.is_some());
         let usual = if rises { Height::Stopped } else { Height::Kept };
         Manner {
-            turns: ranges.map(|range| Looking::new(if looks { range } else { 0.0 })),
-            height: height.unwrap_or(usual),
+            turns: own
+                .ranges
+                .map(|range| Looking::new(if looks { range } else { 0.0 })),
+            height: own.height.unwrap_or(usual),
             sweep: pattern.and_then(Sweep::of),
-            growth: *growth,
+            growth: own.growth,
+            acts: Arc::clone(&own.acts),
+            glider: own.glider,
+            is_raised: own.is_raised,
         }
     })
     .await
 }
 
-/// Reads how a bot turns around at floors and ceilings, if it flies up and down by its own times.
-fn looks(bot: &Profile) -> Option<Looks> {
-    let flies = bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)");
+/// Reads what the events of a bot with a speed let it do.
+fn acts(bot: &Profile, speed: f64) -> Arc<[Act]> {
+    let events = started(bot, speed).events;
+    events.iter().filter_map(|event| act(event, bot)).collect()
+}
+
+/// Reads how the target of a bot flies the ways that its events give it.
+fn glider(bot: &Profile) -> Glider {
+    let speed = bot.number("FlyMovementSpeed");
+    let curves = &AIMBEAST.play.curves;
+    let curve = curves.get(bot.text("FlyInterpType").to_ascii_uppercase().as_str());
     let is_blind = bot.flag("DisableWallDetection?");
-    let range = |key: &str| match bot.value(key) {
-        _ if is_blind => 0.0,
+    Glider {
+        speed: (!bot.flag("FlyIndipendedSpeed?")).then_some(speed),
+        shortest: bot.number("MinimumDistanceThreshold"),
+        ends: curve.copied().unwrap_or(AIMBEAST.play.usual_curve),
+        is_whole: bot.flag("ForceFullMovement?"),
+        ranges: heights(bot).map(|range| if is_blind { f64::NEG_INFINITY } else { range }),
+    }
+}
+
+/// Reads how far a bot looks down and up.
+fn heights(bot: &Profile) -> [f64; 2] {
+    let [up, down] = HEIGHTS.map(|key| match bot.value(key) {
         Some(_) => bot.number(key),
         None => AIMBEAST.play.usual_height,
-    };
-    let [up, down] = HEIGHTS.map(range);
-    flies.then(|| Looks {
-        ranges: [down, up],
+    });
+    [down, up]
+}
+
+/// Reads how a bot turns around at floors and ceilings that flies up and down by its own times.
+fn looks(bot: &Profile) -> Looks {
+    let is_blind = bot.flag("DisableWallDetection?");
+    Looks {
+        ranges: heights(bot).map(|range| if is_blind { 0.0 } else { range }),
         braking: ["FlyDownDeceleration", "FlyUpDeceleration"].map(|key| bot.number(key)),
-    })
+    }
 }
 
 /// Reads how a bot goes through its three sizes, if it does.

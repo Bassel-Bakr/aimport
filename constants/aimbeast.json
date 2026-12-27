@@ -241,7 +241,13 @@
     "most_pads": 5000
   },
   "play": {
-    "usual_height": 50.0
+    "usual_height": 50.0,
+    "curves": {
+      "": [0.0, -0.034956],
+      "SMOOTH 1": [0.426435, 0.454197],
+      "SMOOTH 2": [0.0, -0.034956]
+    },
+    "usual_curve": [1.0, 1.0]
   },
   "reaction_hits": {
     "aiming": 1.0

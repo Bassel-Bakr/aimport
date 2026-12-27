@@ -8,6 +8,7 @@ use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Half, Pattern};
 use contracts::trainer::{Trainer, find_nothing};
 use physics::PHYSICS;
+use std::sync::Arc;
 
 use physics::obstacles::Obstacles;
 use physics::walls::Turning;
@@ -72,6 +73,9 @@ fn play(row: &Row) -> Keys {
         height: Height::Stopped,
         sweep: None,
         growth: None,
+        acts: Arc::default(),
+        glider: None,
+        is_raised: false,
     };
     let life = row.text("life").parse().unwrap_or(f64::INFINITY);
     let pause = row.number("pause");

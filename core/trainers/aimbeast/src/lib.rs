@@ -30,7 +30,7 @@ pub(crate) mod zone;
 use std::error::Error;
 
 use crate::editing::edit;
-use crate::file::files::parse;
+use crate::file::files::{Purpose, parse};
 use crate::file::format::{FString, StructArray, Tag, TagValue, Value};
 use crate::file::schema::{CLASSES, Class, SCENARIO};
 use crate::movement::takes;
@@ -161,7 +161,8 @@ impl Trainer for Aimbeast {
         name: &str,
         find_file: FindFile,
     ) -> Result<(Scenario, Report), Box<dyn Error>> {
-        Ok(read::read(&parse(file, &SCENARIO)?, name, find_file)?)
+        let file = parse(file, &SCENARIO)?;
+        Ok(read::read(&file, name, find_file, Purpose::Conversion)?)
     }
 
     /// Plays a scenario in which bots turn around at walls that are close to them.
@@ -173,7 +174,8 @@ impl Trainer for Aimbeast {
         show: Show<'a>,
     ) -> Playing<'a> {
         Box::pin(async move {
-            let (scenario, _) = self.read(file, name, find_file)?;
+            let file = parse(file, &SCENARIO)?;
+            let (scenario, _) = read::read(&file, name, find_file, Purpose::Play)?;
             Ok(play::play(&scenario, find_file, show).await)
         })
     }

@@ -11,7 +11,7 @@ pub(crate) mod map;
 pub(crate) mod movement;
 pub(crate) mod player;
 
-use crate::file::files::Files;
+use crate::file::files::{Files, Purpose};
 use crate::file::format;
 use crate::file::format::Value;
 use crate::read::bots::{ReadBots, Rules, read_all};
@@ -83,6 +83,7 @@ pub(crate) fn read(
     scenario: &format::SaveObject,
     file_name: &str,
     find_file: FindFile,
+    purpose: Purpose,
 ) -> Result<(Scenario, Report), MissingKey> {
     let records = scenario.records.iter();
     let texts = records.map(|record| (record.name.to_string(), text_of(&record.value)));
@@ -94,7 +95,8 @@ pub(crate) fn read(
     };
     let mut report = Report::default();
     source.settings.account_for_all(&mut report);
-    Ok((source.read(file_name, find_file, &mut report)?, report))
+    let files = Files::new(find_file, &mut report).with(purpose);
+    Ok((source.read(file_name, files)?, report))
 }
 
 /// An Aimbeast scenario that is being read.
@@ -107,12 +109,7 @@ pub(crate) struct Source<'a> {
 
 impl Source<'_> {
     /// Reads the records that the neutral scenario has, and the files that they name.
-    fn read(
-        &self,
-        file_name: &str,
-        find_file: FindFile,
-        report: &mut Report,
-    ) -> Result<Scenario, MissingKey> {
+    fn read(&self, file_name: &str, mut files: Files) -> Result<Scenario, MissingKey> {
         for key in ["TimeLimit", "TimeScale"] {
             self.value(key).ok_or(MissingKey(key))?;
         }
@@ -126,7 +123,7 @@ impl Source<'_> {
             player_lives: player_lives(&self.settings),
             points: points(&self.settings),
             losses: score::read::losses(&self.settings),
-            multipliers: multipliers(&self.settings, report),
+            multipliers: multipliers(&self.settings, files.report),
             character: self.name("CharacterProfile")?,
             field_of_view: field_of_view(&self.settings),
             map: self.name("Map")?,
@@ -138,10 +135,10 @@ impl Source<'_> {
             self.value("Events"),
             &mut scenario.points,
             &mut scenario.losses,
-            report,
+            files.report,
         );
-        self.read_files(&mut scenario, &mut Files::new(find_file, report));
-        path::read::read(&self.settings, &mut scenario, report);
+        self.read_files(&mut scenario, &mut files);
+        path::read::read(&self.settings, &mut scenario, files.report);
         Ok(scenario)
     }
 

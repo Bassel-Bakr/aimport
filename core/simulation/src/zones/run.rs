@@ -10,7 +10,6 @@ use contracts::scenario::map::{Effect, Harm};
 use geometry::space::Point;
 use physics::PHYSICS;
 
-use physics::obstacles::Around;
 use physics::walking::{Body, Drive, Walls, directions, dot, moved};
 use std::ptr;
 
@@ -53,6 +52,20 @@ impl<'a> Run<'a> {
         self.base += self.climb.height.clamp(low, high) - self.climb.height;
         self.looked = None;
         self.center = None;
+    }
+
+    /// Puts it on the ground below it, if there is one, and returns how far down that was.
+    pub(super) fn sink(&mut self) -> f64 {
+        let Some((below, _)) = self.traveler.floor(self.middle()) else {
+            return 0.0;
+        };
+        let way = below - self.traveler.half();
+        self.climb.height -= way;
+        self.climb.stands = true;
+        self.looked = None;
+        self.center = None;
+        self.look();
+        way
     }
 
     /// Looks for the floor, the ceiling and the walls if it has moved far enough.
@@ -117,24 +130,11 @@ impl<'a> Run<'a> {
 
     /// Collects the outlines that are near.
     fn collect(&mut self, middle: Point) {
-        let Traveler {
-            character,
-            obstacles,
-            ..
-        } = self.traveler;
         let half = self.traveler.half();
-        let step = footing(character).step;
+        let step = footing(self.traveler.character).step;
         let ends = [middle.z - half + step, middle.z + half - 1.0];
-        let span = character.hitbox.radius + self.reach + PHYSICS.walking.stride;
-        let slopes = self.traveler.walkable(middle.z);
-        let around = Around {
-            place: self.body.place,
-            span,
-            ends,
-            height: middle.z,
-            walkable: slopes,
-        };
-        obstacles.collect_around(&around, &mut self.near);
+        self.traveler
+            .collect(middle, ends, self.reach, &mut self.near);
         self.body.free = 0.0;
     }
 
@@ -196,6 +196,18 @@ impl<'a> Run<'a> {
         self.ready[index] = last + harm.pause;
         self.health -= harm.damage;
         true
+    }
+
+    /// Moves it up or down by a speed that nothing takes away until a floor or a ceiling stops it. It walks on the floor then.
+    pub(super) fn drift(&mut self) {
+        let [low, high] = self.heights;
+        let climb = &mut self.climb;
+        let height = climb.height + climb.speed * PHYSICS.clock.frame;
+        climb.height = height.clamp(low.min(climb.height), high.max(climb.height));
+        if climb.height != height {
+            climb.stands = climb.speed < 0.0;
+            climb.speed = 0.0;
+        }
     }
 
     /// Gives it a speed.

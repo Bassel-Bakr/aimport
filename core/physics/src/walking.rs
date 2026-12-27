@@ -373,7 +373,7 @@ pub struct Climb {
     /// What its jump key was used for.
     used: Used,
     /// When it last jumped.
-    jumped: f64,
+    pub jumped: f64,
     /// Its own movement up and down.
     pub upward: Own,
     /// Whether it holds its keys for up and for down, if each of them goes by chance.

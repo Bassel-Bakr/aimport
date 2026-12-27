@@ -2,6 +2,7 @@
 
 use constants::Numbers;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
 /// All numbers of this crate.
 pub static AIMBEAST: Numbers<All> = Numbers::new("aimbeast");
@@ -764,6 +765,11 @@ pub struct PathWrite {
 pub struct Play {
     /// How far a bot looks up and down that says nothing about it.
     pub usual_height: f64,
+    /// How fast targets are at the start and at the end of a way, as parts of their mean speed, by the names of the
+    /// ways that the game has for that.
+    pub curves: BTreeMap<String, [f64; 2]>,
+    /// The same for a bot without such a name.
+    pub usual_curve: [f64; 2],
 }
 
 /// The numbers of `reaction::hits`.

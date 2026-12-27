@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::samples::{map, runner};
+use crate::zones::acts::Deed;
 use crate::zones::growth::End;
 use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
@@ -29,6 +30,19 @@ fn watch<T>(
     time: f64,
     look: impl Fn(&Actor<Turning>) -> T,
 ) -> Vec<T> {
+    let change = |manner: &mut Manner<Turning>| (manner.height, manner.growth) = (height, growth);
+    observe(bot, map, change, time, look)
+}
+
+/// Lets a bot live for some seconds in a map with a change of how it behaves, and returns what is to see of it after each
+/// frame, until it dies.
+fn observe<T>(
+    bot: Bot,
+    map: &Map,
+    change: impl Fn(&mut Manner<Turning>),
+    time: f64,
+    look: impl Fn(&Actor<Turning>) -> T,
+) -> Vec<T> {
     let kind = BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
@@ -37,14 +51,21 @@ fn watch<T>(
     let obstacles = Obstacles::of(map);
     let kinds = std::slice::from_ref(&kind);
     let role = Role::new(&kind, kinds, map, &obstacles).expect("there is a place for it");
-    let manners = |bot: &Bot, pattern: Option<&Pattern>| Manner {
-        turns: Turning::pair(
-            pattern.and_then(|it| it.walls),
-            bot.character.movement.speed,
-        ),
-        height,
-        sweep: None,
-        growth,
+    let manners = |bot: &Bot, pattern: Option<&Pattern>| {
+        let mut manner = Manner {
+            turns: Turning::pair(
+                pattern.and_then(|it| it.walls),
+                bot.character.movement.speed,
+            ),
+            height: Height::Stopped,
+            sweep: None,
+            growth: None,
+            acts: Arc::default(),
+            glider: None,
+            is_raised: false,
+        };
+        change(&mut manner);
+        manner
     };
     let mut actor = Actor::new(&role, 1, &manners, true, None);
     let mut places = Vec::new();
@@ -149,6 +170,9 @@ fn turns_come_before_a_death() {
         height: Height::Stopped,
         sweep: None,
         growth: None,
+        acts: Arc::default(),
+        glider: None,
+        is_raised: false,
     };
     let mut actor = Actor::new(&role, 1, &manners, false, None);
     let mut life = |time: f64| {
@@ -719,6 +743,9 @@ fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
     let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
     let manners = |_: &Bot, _: Option<&Pattern>| Manner {
         growth: None,
+        acts: Arc::default(),
+        glider: None,
+        is_raised: false,
         turns: Turning::pair(None, 1000.0),
         height: Height::Stopped,
         sweep: None,
@@ -779,6 +806,9 @@ fn sweeping(chance: f64) -> Vec<f64> {
     let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
     let manners = |_: &Bot, _: Option<&Pattern>| Manner {
         growth: None,
+        acts: Arc::default(),
+        glider: None,
+        is_raised: false,
         turns: Turning::pair(None, 1000.0),
         height: Height::Stopped,
         sweep,
@@ -812,4 +842,135 @@ fn bots_sweep_through_their_distance() {
         "{}",
         still(&paused)
     );
+}
+
+/// Returns something that a bot does at each end of a timer, or when something else happens.
+fn act(cue: Cue, deed: Deed) -> Arc<[Act]> {
+    let chance = 1.0;
+    Arc::new([Act { cue, chance, deed }])
+}
+
+/// Returns a range with one value.
+fn always(value: f64) -> Range {
+    Range::new(value, value)
+}
+
+/// Returns a bot that goes to its left and its right by turns, one second each, and falls.
+fn strafer() -> Bot {
+    let mut bot = runner();
+    bot.character.movement.speed = 300.0;
+    bot.character.movement.gravity = 1.0;
+    bot.character.movement.braking_friction = 8.0;
+    bot.character.movement.braking_deceleration = 2000.0;
+    let pattern = &mut bot.patterns[0].value;
+    pattern.sideways = Some(Swing {
+        there: always(1.0),
+        back: always(1.0),
+        ..Swing::default()
+    });
+    pattern.first.sideways = pattern.first.forward.take();
+    pattern.forward = None;
+    bot
+}
+
+/// Returns how fast such a bot goes to the side after each frame of three seconds, if it does something by itself.
+fn sideways(cue: Cue, deed: Deed) -> Vec<f64> {
+    let change = |manner: &mut Manner<Turning>| manner.acts = act(cue, deed);
+    observe(strafer(), &map(&[]), change, 3.0, |actor| {
+        actor.run.body.speed[1]
+    })
+}
+
+/// Returns the speeds at some moments, in whole tens.
+fn at<const N: usize>(speeds: &[f64], times: [f64; N]) -> [f64; N] {
+    times.map(|time| (speeds[(time / PHYSICS.clock.frame).round() as usize] / 10.0).round() * 10.0)
+}
+
+/// A bot can stop, and change its speed.
+#[test]
+fn bots_change_their_speed_by_themselves() {
+    let stops = sideways(Cue::Timer(always(1.5)), Deed::Stop(always(0.3)));
+    let [before, stopped, after] = at(&stops, [1.4, 1.7, 1.95]);
+    assert_eq!(stopped, 0.0);
+    assert_eq!((before.abs(), after), (300.0, before));
+    let slows = sideways(Cue::Timer(always(1.5)), Deed::Pace(always(0.5)));
+    let [before, after] = at(&slows, [1.4, 1.9]);
+    assert_eq!(after, before / 2.0);
+}
+
+/// A bot can turn around by itself, with a new time for its new direction. If it does that when it changes its direction, it
+/// stays with the old one.
+#[test]
+fn bots_turn_around_by_themselves() {
+    let usual = sideways(Cue::Hit, Deed::Turn(Axis::Aside));
+    let turned = sideways(Cue::Timer(always(1.5)), Deed::Turn(Axis::Aside));
+    let times = [0.9, 1.4, 1.9, 2.4];
+    let ways = |speeds: &[f64]| at(speeds, times).map(f64::signum);
+    let [first, ..] = ways(&usual);
+    assert_eq!(ways(&usual), [first, -first, -first, first]);
+    assert_eq!(ways(&turned), [first, -first, first, first]);
+    let kept = sideways(Cue::Aside, Deed::Turn(Axis::Aside));
+    assert_eq!(ways(&kept), [first; 4]);
+}
+
+/// Something that wants a bot to turn around in each moment only lets it do so again after a pause for each direction.
+#[test]
+fn bots_do_not_turn_around_in_each_moment() {
+    let speeds = sideways(Cue::Timer(always(0.001)), Deed::Turn(Axis::Aside));
+    let is_new = |pair: &&[f64]| pair[0].signum() != pair[1].signum();
+    let count = speeds.windows(2).filter(is_new).count() as f64;
+    let time = speeds.len() as f64 * PHYSICS.clock.frame;
+    assert!(count <= 2.0 * time / SIMULATION.zones_acts.turn_pause);
+    assert!(count > 1.0, "{count}");
+}
+
+/// A bot that is pushed up falls down again. Without gravity, it goes on until the ceiling, and a push down brings it back to
+/// the floor.
+#[test]
+fn pushed_bots_fall_or_go_on() {
+    let height = |gravity, speed: f64| {
+        let mut bot = strafer();
+        bot.character.movement.gravity = gravity;
+        let push = Deed::Push {
+            speed: always(speed),
+            in_air: true,
+        };
+        let change = |manner: &mut Manner<Turning>| manner.acts = act(Cue::Spawn, push);
+        let places = observe(bot, &map(&[]), change, 2.0, |actor| actor.middle().z);
+        places[places.len() - 1]
+    };
+    assert!((height(1.0, 300.0) - 50.0).abs() < 1.0);
+    let free = height(0.0, 300.0);
+    assert!((free - 650.0).abs() < 10.0, "{free}");
+    assert!((height(0.0, -300.0) - 50.0).abs() < 1.0);
+}
+
+/// The body of a raised target stands on the ground, and only the target flies. Its distance to the player is that of the
+/// body.
+#[test]
+fn only_the_targets_of_raised_bots_fly() {
+    let mut map = map(&[]);
+    map.spawn_groups[0].areas[0].position.z = 450.0;
+    let change = |manner: &mut Manner<Turning>| {
+        manner.is_raised = true;
+        manner.acts = act(Cue::Timer(always(1.0)), Deed::Glide(always(200.0)));
+        manner.glider = Some(Glider {
+            speed: Some(400.0),
+            shortest: 0.0,
+            ends: [1.0; 2],
+            is_whole: false,
+            ranges: [0.0; 2],
+        });
+    };
+    let places = observe(strafer(), &map, change, 1.9, |actor| {
+        (
+            actor.middle().z,
+            actor.run.middle().z,
+            actor.run.climb.stands,
+        )
+    });
+    let (last, bodies) = (places[places.len() - 1].0, &places);
+    assert!((places[30].0 - 450.0).abs() < 1.0, "{}", places[30].0);
+    assert!((last - 650.0).abs() < 1.0, "{last}");
+    assert!(bodies.iter().all(|it| (it.1 - 50.0).abs() < 1.0 && it.2));
 }

@@ -93,6 +93,11 @@ pub(crate) fn stays_up(profile: &Profile) -> bool {
     profile.flag("KeepSpawnHeightFromGround?") || is_raised
 }
 
+/// Tells whether a bot stands on the ground below its target.
+pub(crate) fn stands_below(profile: &Profile) -> bool {
+    stays_up(profile) && profile.number("GravityScale") > 0.0
+}
+
 /// What a bot needs to appear.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Need {

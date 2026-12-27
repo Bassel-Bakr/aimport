@@ -42,8 +42,12 @@ pub struct Simulation {
     pub zones: Zones,
     /// Those of `zones::actor`.
     pub zones_actor: ZonesActor,
+    /// Those of `zones::acts`.
+    pub zones_acts: ZonesActs,
     /// Those of `zones::crowd`.
     pub zones_crowd: ZonesCrowd,
+    /// Those of `zones::glide`.
+    pub zones_glide: ZonesGlide,
     /// Those of `zones::habits`.
     pub zones_habits: ZonesHabits,
     /// Those of `zones::hero`.
@@ -242,6 +246,16 @@ pub struct ZonesActor {
     pub push: usize,
 }
 
+/// The numbers of `zones::acts`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZonesActs {
+    /// How long nothing more comes from a wall that a bot touches after something did, in seconds.
+    pub touch_pause: f64,
+    /// How long a bot cannot turn away from a direction by itself after it did so, in seconds.
+    pub turn_pause: f64,
+}
+
 /// The numbers of `zones::crowd`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -249,6 +263,17 @@ pub struct ZonesCrowd {
     /// How far two bodies can be in each other and still block each other. Those that are deeper in each other let each
     /// other out.
     pub overlap: f64,
+}
+
+/// The numbers of `zones::glide`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZonesGlide {
+    /// Number of frames of the game in each one of the simulation. How long a target stays close to a ceiling depends
+    /// on them.
+    pub steps: usize,
+    /// Smallest and largest factor for a way that begins anew because a floor or a ceiling is too close.
+    pub renewed: [f64; 2],
 }
 
 /// The numbers of `zones::habits`.

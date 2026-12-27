@@ -2,11 +2,12 @@
 //! its jetpack.
 
 use crate::common::events;
+use crate::common::events::read::Event;
 use crate::common::profiles::PROFILES;
 use crate::crouch::read::read_turns;
 use crate::dash::read::mean_pause;
 use crate::distance::read::{cross, passage, recorded_passage, stops_in_its_distance};
-use crate::file::files::{Files, Profile};
+use crate::file::files::{Files, Profile, Purpose};
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::{MOVEMENT, RECORDING};
 use crate::flight::read::{flies_level, fly};
@@ -24,7 +25,7 @@ use crate::wall::read::WALLS;
 use crate::{crouch, distance, flight, jump, reaction, wall};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
-    Boost, Directions, Flight, Freeze, Hitbox, Movement, Pattern, Range,
+    Boost, Crouching, Directions, Flight, Freeze, Hitbox, Movement, Pattern, Range,
 };
 
 /// Reason for a bot that waits with changes.
@@ -59,6 +60,32 @@ pub(crate) struct Read {
     pub worth: Option<Sourced<f64>>,
 }
 
+/// The events of a bot without those that say how it starts and how it crouches.
+pub(crate) struct Started {
+    /// All others.
+    pub events: Vec<Event>,
+    /// Whether it does nothing before the first hit.
+    waits: bool,
+    /// Whether it does not fly up and down before that.
+    hovers: bool,
+    /// How it crouches, if a pair of events says that.
+    turns: Option<Crouching>,
+}
+
+/// Reads the events of a bot with a speed.
+pub(crate) fn started(bot: &Profile, speed: f64) -> Started {
+    let mut events = events::read::events(bot);
+    let waits = waiting::read(&mut events);
+    let can_hover = waits || speed == 0.0;
+    let hovers = can_hover && waiting::read_flight(&mut events);
+    Started {
+        waits: waits || hovers,
+        hovers,
+        turns: read_turns(&mut events),
+        events,
+    }
+}
+
 /// Reads the movement of a bot with this body, and adds its directions, its flight, its jumps and
 /// its jetpack to what it can do.
 pub(crate) fn read(
@@ -74,12 +101,15 @@ pub(crate) fn read(
         back_part,
         ..Directions::default()
     };
-    let mut events = events::read::events(bot);
-    let waits = waiting::read(&mut events);
-    let can_hover = waits || movement.speed == 0.0;
-    let hovers = can_hover && waiting::read_flight(&mut events);
-    let waits = waits || hovers;
-    let turns = read_turns(&mut events);
+    let Started {
+        mut events,
+        waits,
+        hovers,
+        turns,
+    } = started(bot, movement.speed);
+    if files.purpose == Purpose::Play {
+        events.retain(|event| events::acts::act(event, bot).is_none());
+    }
     speeds::read(&mut events, movement, caveats);
     let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
     for pattern in &mut found.patterns {
@@ -251,10 +281,11 @@ fn pattern(
         let crouching = crouch::read::read(&profile, bot, hitbox);
         let caveat = crouch::read::caveat(crouching);
         let found = chosen(&profile, bot, (crouching, caveat));
-        (
-            coupled::turn(found, &profile, &events::read::events(bot)),
-            tries,
-        )
+        let found = match files.purpose {
+            Purpose::Play => found,
+            Purpose::Conversion => coupled::turn(found, &profile, &events::read::events(bot)),
+        };
+        (found, tries)
     };
     let factors = found.value.sideways.map(|_| factors(bot));
     if factors == Some([0.0; 2]) {

@@ -2702,7 +2702,8 @@ scenarios. Nothing of it was tried in the game.
 An event with the trigger TIMER and the effect FREEZE sets the speed of the bot to 0, waits for its power in seconds,
 drawn between both powers with `EventIsRandomized_i?`, and then sets the speed back to `MovementSpeed`. JUMP (IN AIR)
 sets the speed up to its power (`LaunchCharacter` that only replaces Z) if there is room above the bot, and JUMP does so
-only on the ground. The timer starts when the bot appears, so the first event needs a whole interval.
+only on the ground. The timer starts when the bot appears, so the first event needs a whole interval. The pictures of the app
+play each event as the game does (docs/app.md), and what follows is about the conversion.
 
 **KovaaKs [read in the code of 3.9.10, not run]** (C-031, C-034). A movement ability with a duration sets the speed to
 `MainVelocity` for that time, so 0 keeps the bot in place, and with `NegateGravityForDuration=false` it still falls. One

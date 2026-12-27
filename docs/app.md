@@ -239,6 +239,35 @@ Bots can change their size, and hits count for the size that you see:
 - **Crouching.** The body gets lower and keeps its width. On the ground its feet stay where they are, and in the air it
   shrinks around its middle (C-022). It does so at once, because the time that it takes in KovaaKs is not known.
 
+**Events of a bot (Aimbeast).** A bot has up to five events, each with what starts it, a chance, a strength and, for a timer, a time.
+In the pictures, each of them comes like in the game **[read in the code]**. A conversion can only have the mean of most of them
+(C-049, C-065 to C-068), so the bots of both pictures differ there, and the comparison counts that.
+
+- **When.** A timer ends for the first time after a whole interval, and then after a new interval each time, whether the chance
+  let the event happen or not. The new interval begins in the frame that notices the end, so timers run late by half a frame of the game
+  on average each time. The pictures count 960 frames in a second for that. In each frame, the
+  body moves first, and an event changes how it moves from the next one on. Other events come when the bot appears, is hit, jumps, lands, has blinked, touches a wall, or changes between
+  left, right and neither, between ahead, back and neither, or between up, down and neither. After an event by a wall, the next one
+  by a wall comes 0.2 s later at the earliest. The event of a change comes before the bot takes its new direction, so a switch
+  that answers a change only undoes it, and is no change itself.
+- **`JUMP` and `JUMP (IN AIR)`** give the bot a new speed up or down instead of its own. The first one only works on the ground. Without gravity,
+  the bot keeps that speed until a floor, a ceiling or the next event. On a floor, it walks.
+- **`FLY UP/DOWN`** (`Fly System` = `V1`) moves the target of the bot by a way, while its body stays below. The way takes as long as
+  `FlyMovementSpeed` needs for it, or the own speed of the bot with `FlyIndipendedSpeed?`, and `FlyInterpType` says how evenly it goes:
+  `SMOOTH 1` and `SMOOTH 2`, which also stands for an empty name, begin and end slowly, and all others are `LINEAR`. A way shorter than
+  `MinimumDistanceThreshold` is as long as that. With `ForceFullMovement?`, an event does nothing while the target is on its way.
+  If the target comes closer to a floor or a ceiling than its range, the game turns the way around, multiplies it by 0.5 to 1.5
+  and begins it anew in each frame until the target is out of the range again. So the rest of a flight that begins slowly gets lost
+  there. How long that takes depends on the frame rate of the game (0.05 to 0.3 s), and the pictures count 960 frames in a second for it.
+- **`SPEED UP/DOWN`** gives the bot a multiple of its own speed until something else changes that, and `SPEED UP/DOWN (FLY)` does the same
+  for its flight by its own times. **`FREEZE`** takes the speed away for a time, and then the bot has its own speed again.
+- **`SWITCH DIRECTION (L/R)` and `(F/B)`** let the bot take the opposite direction at once, with a new time for it. With movement
+  profiles, a switch away from a direction does nothing within 0.05 s after the last one away from the same direction.
+
+- **Raised targets.** The body of a bot whose target is above the ground (`KeepSpawnHeightFromGround?` or a height without
+  `SpawnInAir?`) falls and walks like any other one if it has gravity. Its distance to the player and the bots that it blocks count from the
+  body. The walls, the floor and the ceiling that it looks for are those around the target.
+
 Two more rules are the same in both games:
 
 - **Bots block each other (C-074)** if both of them allow it. The one that moves stops at the other one or slides along it,

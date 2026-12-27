@@ -223,6 +223,9 @@ impl Judge {
             height: Height::Stopped,
             sweep,
             growth: None,
+            acts: Arc::default(),
+            glider: None,
+            is_raised: false,
         };
         let runs = runs.map(|run| {
             let actor = Actor::new(&role, run, &manners, false, None);

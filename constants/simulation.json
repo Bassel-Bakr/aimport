@@ -84,8 +84,16 @@
   "zones_actor": {
     "push": 3
   },
+  "zones_acts": {
+    "touch_pause": 0.2,
+    "turn_pause": 0.05
+  },
   "zones_crowd": {
     "overlap": 1.0
+  },
+  "zones_glide": {
+    "steps": 16,
+    "renewed": [0.5, 1.5]
   },
   "zones_habits": {
     "played": 24,

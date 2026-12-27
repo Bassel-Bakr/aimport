@@ -14,6 +14,7 @@ use physics::walls::Rule;
 use simulation::samples::{map, runner};
 use simulation::zones::actor::{Actor, Height, Manner};
 use simulation::zones::role::Role;
+use std::sync::Arc;
 use support::recorded::{Finding, Table};
 
 /// Seconds between two looks in the recorded table.
@@ -47,6 +48,9 @@ fn bots_turn_around_at_their_range() {
             height: Height::Stopped,
             sweep: None,
             growth: None,
+            acts: Arc::default(),
+            glider: None,
+            is_raised: false,
         };
         let mut actor = Actor::new(&role, 1, &manners, false, None);
         let places = (0..240).map(|frame| {

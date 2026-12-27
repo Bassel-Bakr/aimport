@@ -12,6 +12,7 @@ use crate::editing::items::Items;
 use crate::editing::lists::BOTS;
 use crate::editing::marks::Marks;
 use crate::editing::{Stored, is_used_map};
+use crate::file::files::Purpose;
 use crate::file::format::{Container, Record, Tag, Value};
 use crate::file::parts::{NamedValue, number};
 use crate::file::schema::BOT;
@@ -214,7 +215,7 @@ impl Course<'_> {
         find_file: FindFile,
     ) -> Option<(Scenario, usize)> {
         let find = |wanted: &FileName| content(files, wanted).or_else(|| find_file(wanted));
-        let (mut scenario, _) = read(&files[0].object, name, &find).ok()?;
+        let (mut scenario, _) = read(&files[0].object, name, &find, Purpose::Conversion).ok()?;
         let groups = &mut scenario.geometry.as_mut()?.value.spawn_groups;
         let is_own = |name: &String| self.is_own(name);
         let index = groups.iter().position(|it| it.bots.iter().any(is_own))?;
