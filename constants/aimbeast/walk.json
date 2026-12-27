@@ -1,0 +1,419 @@
+{
+  "early": 1e-6,
+  "inputs": [
+    "frame", "mark", "player.way", "left.way", "right.way", "ahead.way", "back.way",
+    "is_blind", "threshold", "left.range", "right.range", "ahead.range", "back.range",
+    "left.sight", "right.sight", "ahead.sight", "back.sight",
+    "keeps_distance", "distance.min", "distance.max",
+    "alternates", "finishes", "draws_from_rest",
+    "sides.is_forced", "sides.changes", "sides.pause.chance", "sides.pause.min", "sides.pause.max",
+    "ends.is_forced", "ends.changes", "ends.pause.chance", "ends.pause.min", "ends.pause.max",
+    "left.weight", "left.time.min", "left.time.max", "right.weight", "right.time.min", "right.time.max",
+    "ahead.weight", "ahead.time.min", "ahead.time.max", "back.weight", "back.time.min", "back.time.max"
+  ],
+  "values": {
+    "nothing": 10000.0,
+    "whole": 1.0,
+    "sure.left": 1000.0,
+    "sure.right": 1000.0,
+    "sure.ahead": 1000.0,
+    "sure.back": 1000.0,
+    "delay.left.before_turn": 0.05,
+    "delay.left.after_turn": 0.05,
+    "delay.right.before_turn": 0.05,
+    "delay.right.after_turn": 0.05,
+    "delay.ahead.before_turn": 0.05,
+    "delay.ahead.after_turn": 0.05,
+    "delay.back.before_turn": 0.05,
+    "delay.back.after_turn": 0.05,
+    "delay.left.after_switch": 0.05,
+    "delay.right.after_switch": 0.05,
+    "delay.ahead.after_switch": 0.05,
+    "delay.back.after_switch": 0.05,
+    "pause.sides.shortest": 0.001,
+    "pause.ends.shortest": 0.001,
+    "rest.left_first": 0.5,
+    "rest.ahead_first": 0.5,
+    "last_try.left": 0.5,
+    "last_try.back": 0.5,
+    "rest.times_of_back": 0.5,
+    "safe.goes_ahead": 0.75,
+    "safe.goes_back": 0.75
+  },
+  "state": {
+    "sides": 0.0,
+    "ends": 0.0,
+    "sides.must_change": 0.0,
+    "ends.must_change": 0.0,
+    "sides.is_pausing": 0.0,
+    "ends.is_pausing": 0.0,
+    "sides.asked": 0.0,
+    "ends.asked": 0.0,
+    "sides.next": 0.0,
+    "ends.next": 0.0,
+    "sides.time": 0.0,
+    "ends.time": 0.0,
+    "sides.first_try": 0.0,
+    "sides.second_try": 0.0,
+    "ends.first_try": 0.0,
+    "delay.start": 0.0,
+    "left.share": 0.0,
+    "right.share": 0.0,
+    "ahead.share": 0.0,
+    "back.share": 0.0,
+    "left.gap": 0.0,
+    "right.gap": 0.0,
+    "ahead.gap": 0.0,
+    "back.gap": 0.0,
+    "left.factor": 1.0,
+    "right.factor": 1.0,
+    "ahead.factor": 1.0,
+    "back.factor": 1.0,
+    "left.is_close": 0.0,
+    "right.is_close": 0.0,
+    "ahead.is_close": 0.0,
+    "back.is_close": 0.0,
+    "is_safe": 0.0,
+    "left.has_turned": 0.0,
+    "right.has_turned": 0.0,
+    "ahead.has_turned": 0.0,
+    "back.has_turned": 0.0,
+    "safe.has_turned": 0.0,
+    "switch.left.is_locked": 0.0,
+    "switch.right.is_locked": 0.0,
+    "switch.ahead.is_locked": 0.0,
+    "switch.back.is_locked": 0.0
+  },
+  "tells": [],
+  "rules": {
+    "begin": ["delay.start = now", "go find_shares", "go choose_ends", "go choose_sides", "go look"],
+    "change": [
+      "delay.start = now",
+      "go find_shares",
+      { "if": "sides.changes", "then": ["sides.must_change = true"] },
+      { "if": "ends.changes", "then": ["ends.must_change = true"] },
+      { "if": "not finishes", "then": ["go choose_ends", "go choose_sides"] },
+      "go look"
+    ],
+    "frame": [
+      "delay.start = now - frame",
+      "go look",
+      "delay.start = now",
+      "wake turn_from_left free_left turn_from_right free_right turn_from_back free_back turn_from_ahead free_ahead",
+      "wake free_switch_left free_switch_right free_switch_ahead free_switch_back",
+      "wake sides_time_is_over ends_time_is_over sides_pause_is_over ends_pause_is_over"
+    ],
+    "find_shares": [
+      "left.share = either(left.weight + right.weight != 0, left.weight / (left.weight + right.weight), 0)",
+      "right.share = either(left.weight + right.weight != 0, right.weight / (left.weight + right.weight), 0)",
+      "ahead.share = either(ahead.weight + back.weight + left.weight + right.weight != 0, ahead.weight / (ahead.weight + back.weight + left.weight + right.weight), 0)",
+      "back.share = either(ahead.weight + back.weight + left.weight + right.weight != 0, back.weight / (ahead.weight + back.weight + left.weight + right.weight), 0)"
+    ],
+
+    "look": [
+      { "if": "not is_blind", "then": [
+        "go look_left",
+        "go look_right",
+        { "if": "keeps_distance", "then": ["go look_at_player"], "else": ["go look_back", "go look_ahead"] }
+      ] }
+    ],
+    "look_left": [
+      "left.gap = either(left.way <= left.sight, left.way, nothing)",
+      { "if": "left.gap < left.range", "then": [
+        "left.is_close = true",
+        "left.factor = left.gap / left.range",
+        { "if": "left.gap / left.range < threshold", "then": [
+          "left.factor = 0",
+          "right.factor = sure.right",
+          { "if": "not left.has_turned", "then": [
+            "left.has_turned = true",
+            { "if": "threshold == whole", "then": ["go turn_from_left"], "else": [
+              { "wait": "delay.start - now + delay.left.before_turn", "then": "turn_from_left" }
+            ] }
+          ] }
+        ] }
+      ], "else": ["left.is_close = false", "left.factor = whole"] }
+    ],
+    "turn_from_left": ["go choose_sides", { "wait": "delay.start - now + delay.left.after_turn", "then": "free_left" }],
+    "free_left": ["left.has_turned = false"],
+    "look_right": [
+      "right.gap = either(right.way <= right.sight, right.way, nothing)",
+      { "if": "right.gap < right.range", "then": [
+        "right.is_close = true",
+        "right.factor = right.gap / right.range",
+        { "if": "right.gap / right.range < threshold", "then": [
+          "right.factor = 0",
+          "left.factor = sure.left",
+          { "if": "not right.has_turned", "then": [
+            "right.has_turned = true",
+            { "if": "threshold == whole", "then": ["go turn_from_right"], "else": [
+              { "wait": "delay.start - now + delay.right.before_turn", "then": "turn_from_right" }
+            ] }
+          ] }
+        ] }
+      ], "else": ["right.is_close = false", "right.factor = whole"] }
+    ],
+    "turn_from_right": ["go choose_sides", { "wait": "delay.start - now + delay.right.after_turn", "then": "free_right" }],
+    "free_right": ["right.has_turned = false"],
+    "look_back": [
+      "back.gap = either(back.way <= back.sight, back.way, nothing)",
+      { "if": "back.gap < back.range", "then": [
+        "back.is_close = true",
+        "back.factor = back.gap / back.range",
+        { "if": "back.gap / back.range < threshold", "then": ["go leave_back"] }
+      ], "else": ["back.is_close = false", "back.factor = whole"] }
+    ],
+    "look_ahead": [
+      "ahead.gap = either(ahead.way <= ahead.sight, ahead.way, nothing)",
+      { "if": "ahead.gap < ahead.range", "then": [
+        "ahead.is_close = true",
+        "ahead.factor = ahead.gap / ahead.range",
+        { "if": "ahead.gap / ahead.range < threshold", "then": ["go leave_ahead"] }
+      ], "else": ["ahead.is_close = false", "ahead.factor = whole"] }
+    ],
+    "look_at_player": [
+      { "if": "player.way >= distance.min and player.way <= distance.max", "then": [
+        "is_safe = true",
+        { "if": "not safe.has_turned", "then": ["safe.has_turned = true", "go choose_ends"] }
+      ], "else": [
+        "is_safe = false",
+        "safe.has_turned = false",
+        { "if": "player.way > distance.max", "then": ["back.is_close = true", "go leave_back"], "else": [
+          "back.is_close = false",
+          "back.factor = whole"
+        ] },
+        { "if": "player.way < distance.min", "then": ["ahead.is_close = true", "go leave_ahead"], "else": [
+          "ahead.is_close = false",
+          "ahead.factor = whole"
+        ] }
+      ] }
+    ],
+    "leave_back": [
+      "back.factor = 0",
+      "ahead.factor = sure.ahead",
+      { "if": "not back.has_turned", "then": [
+        "back.has_turned = true",
+        { "if": "threshold == whole", "then": ["go turn_from_back"], "else": [
+          { "wait": "delay.start - now + delay.back.before_turn", "then": "turn_from_back" }
+        ] }
+      ] }
+    ],
+    "turn_from_back": ["go choose_ends", { "wait": "delay.start - now + delay.back.after_turn", "then": "free_back" }],
+    "free_back": ["back.has_turned = false"],
+    "leave_ahead": [
+      "ahead.factor = 0",
+      "back.factor = sure.back",
+      { "if": "not ahead.has_turned", "then": [
+        "ahead.has_turned = true",
+        { "if": "threshold == whole", "then": ["go turn_from_ahead"], "else": [
+          { "wait": "delay.start - now + delay.ahead.before_turn", "then": "turn_from_ahead" }
+        ] }
+      ] }
+    ],
+    "turn_from_ahead": ["go choose_ends", { "wait": "delay.start - now + delay.ahead.after_turn", "then": "free_ahead" }],
+    "free_ahead": ["ahead.has_turned = false"],
+
+    "sides_time_is_over": ["go choose_sides"],
+    "choose_sides": [
+      { "if": "alternates and sides != 0 or sides.must_change", "then": [
+        { "if": "sides > 0", "then": [
+          { "if": "sides.is_forced or chance(left.share * left.factor)", "then": ["go want_left"], "else": ["go rest_sides"] }
+        ], "else": [
+          { "if": "sides < 0", "then": [
+            { "if": "sides.is_forced or chance(right.share * right.factor)", "then": ["go want_right"], "else": ["go rest_sides"] }
+          ], "else": [
+            { "if": "draws_from_rest", "then": ["go leave_rest_to_sides"], "else": ["go try_sides"] }
+          ] }
+        ] }
+      ], "else": ["go try_sides"] }
+    ],
+    "leave_rest_to_sides": [
+      { "if": "chance(rest.left_first)", "then": [
+        { "if": "chance(left.share * left.factor)", "then": ["go want_left"], "else": ["go want_right"] }
+      ], "else": [
+        { "if": "chance(right.share * right.factor)", "then": ["go want_right"], "else": ["go want_left"] }
+      ] }
+    ],
+    "try_sides": [
+      "sides.first_try = not sides.first_try",
+      { "if": "sides.first_try", "then": [
+        { "if": "chance(left.share * left.factor)", "then": ["go want_left"], "else": [
+          { "if": "chance(right.share * right.factor)", "then": ["go want_right"], "else": ["go try_sides_again"] }
+        ] }
+      ], "else": [
+        { "if": "chance(right.share * right.factor)", "then": ["go want_right"], "else": [
+          { "if": "chance(left.share * left.factor)", "then": ["go want_left"], "else": ["go try_sides_again"] }
+        ] }
+      ] }
+    ],
+    "try_sides_again": [
+      "sides.second_try = not sides.second_try",
+      { "if": "sides.second_try", "then": [
+        { "if": "chance(left.share * left.factor)", "then": ["go want_left"], "else": [
+          { "if": "chance(right.share * right.factor)", "then": ["go want_right"], "else": ["go take_any_side"] }
+        ] }
+      ], "else": [
+        { "if": "chance(right.share * right.factor)", "then": ["go want_right"], "else": [
+          { "if": "chance(left.share * left.factor)", "then": ["go want_left"], "else": ["go take_any_side"] }
+        ] }
+      ] }
+    ],
+    "take_any_side": [
+      { "if": "not sides.is_forced", "then": ["go rest_sides"], "else": [
+        { "if": "chance(last_try.left)", "then": ["go want_left"], "else": ["go want_right"] }
+      ] }
+    ],
+    "want_left": ["sides.asked = either(left.is_close, 1, -1)", "go take_side"],
+    "want_right": ["sides.asked = either(right.is_close, -1, 1)", "go take_side"],
+    "take_side": [
+      { "if": "not sides.is_pausing", "then": [
+        { "if": "sides != 0 and sides != sides.asked and chance(sides.pause.chance)", "then": [
+          "sides = 0",
+          "sides.next = sides.asked",
+          "sides.is_pausing = true",
+          { "wait": "max(random(sides.pause.min, sides.pause.max), pause.sides.shortest)", "then": "sides_pause_is_over" }
+        ], "else": ["sides.next = sides.asked", "go go_to_side"] }
+      ] }
+    ],
+    "sides_pause_is_over": ["sides.is_pausing = false", "go go_to_side"],
+    "go_to_side": [
+      "sides = sides.next",
+      { "if": "sides < 0", "then": ["sides.time = random(left.time.min, left.time.max)"], "else": ["sides.time = random(right.time.min, right.time.max)"] },
+      "go start_time_for_sides"
+    ],
+    "rest_sides": [
+      "sides = 0",
+      "sides.time = random((left.time.min + right.time.min) / 2, (left.time.max + right.time.max) / 2)",
+      "go start_time_for_sides"
+    ],
+    "start_time_for_sides": [
+      "sides.must_change = false",
+      "stop sides_time_is_over",
+      { "if": "sides.time > 0", "then": [{ "wait": "sides.time", "then": "sides_time_is_over" }] }
+    ],
+
+    "ends_time_is_over": ["go choose_ends"],
+    "choose_ends": [
+      { "if": "alternates and ends != 0 or ends.must_change", "then": [
+        { "if": "ends < 0", "then": [
+          { "if": "ends.is_forced or chance(ahead.share * ahead.factor)", "then": ["go want_ahead"], "else": ["go rest_at_ends"] }
+        ], "else": [
+          { "if": "ends > 0", "then": [
+            { "if": "ends.is_forced or chance(back.share * back.factor)", "then": ["go want_back"], "else": ["go rest_at_ends"] }
+          ], "else": [
+            { "if": "draws_from_rest", "then": ["go leave_rest_to_ends"], "else": ["go try_ends"] }
+          ] }
+        ] }
+      ], "else": ["go try_ends"] }
+    ],
+    "leave_rest_to_ends": [
+      { "if": "chance(rest.ahead_first)", "then": [
+        { "if": "chance(ahead.share * ahead.factor)", "then": ["go want_ahead"], "else": ["go want_back"] }
+      ], "else": [
+        { "if": "chance(back.share * back.factor)", "then": ["go want_back"], "else": ["go want_ahead"] }
+      ] }
+    ],
+    "try_ends": [
+      "ends.first_try = not ends.first_try",
+      { "if": "ends.first_try", "then": [
+        { "if": "chance(back.share * back.factor)", "then": ["go want_back"], "else": [
+          { "if": "chance(ahead.share * ahead.factor)", "then": ["go want_ahead"], "else": ["go take_any_end"] }
+        ] }
+      ], "else": [
+        { "if": "chance(ahead.share * ahead.factor)", "then": ["go want_ahead"], "else": [
+          { "if": "chance(back.share * back.factor)", "then": ["go want_back"], "else": ["go take_any_end"] }
+        ] }
+      ] }
+    ],
+    "take_any_end": [
+      { "if": "back.is_close", "then": ["ends.asked = 1", "go take_end"], "else": [
+        { "if": "ahead.is_close", "then": ["ends.asked = -1", "go take_end"], "else": [
+          { "if": "not ends.is_forced", "then": ["go rest_at_ends"], "else": [
+            { "if": "chance(last_try.back)", "then": ["go turn_to_back"], "else": ["go turn_to_ahead"] }
+          ] }
+        ] }
+      ] }
+    ],
+    "want_ahead": [
+      { "if": "keeps_distance and not ahead.is_close and is_safe", "then": [
+        { "if": "chance(safe.goes_ahead) or ends.is_forced", "then": ["ends.asked = 1", "go take_end"], "else": ["go rest_like_ahead"] }
+      ], "else": ["go turn_to_ahead"] }
+    ],
+    "want_back": [
+      { "if": "keeps_distance and not back.is_close and is_safe", "then": [
+        { "if": "chance(safe.goes_back) or ends.is_forced", "then": ["ends.asked = -1", "go take_end"], "else": ["go rest_like_back"] }
+      ], "else": ["go turn_to_back"] }
+    ],
+    "turn_to_ahead": ["ends.asked = either(ahead.is_close, -1, 1)", "go take_end"],
+    "turn_to_back": ["ends.asked = either(back.is_close, 1, -1)", "go take_end"],
+    "take_end": [
+      { "if": "not ends.is_pausing", "then": [
+        { "if": "ends != 0 and ends != ends.asked and chance(ends.pause.chance)", "then": [
+          "ends = 0",
+          "ends.next = ends.asked",
+          "ends.is_pausing = true",
+          { "wait": "max(random(ends.pause.min, ends.pause.max), pause.ends.shortest)", "then": "ends_pause_is_over" }
+        ], "else": ["ends.next = ends.asked", "go go_to_end"] }
+      ] }
+    ],
+    "ends_pause_is_over": ["ends.is_pausing = false", "go go_to_end"],
+    "go_to_end": [
+      "ends = ends.next",
+      { "if": "ends > 0", "then": ["ends.time = random(ahead.time.min, ahead.time.max)"], "else": ["ends.time = random(back.time.min, back.time.max)"] },
+      "go start_time_for_ends"
+    ],
+    "rest_at_ends": [
+      { "if": "chance(rest.times_of_back)", "then": ["go rest_like_back"], "else": ["go rest_like_ahead"] }
+    ],
+    "rest_like_ahead": ["ends = 0", "ends.time = random(ahead.time.min, ahead.time.max)", "go start_time_for_ends"],
+    "rest_like_back": ["ends = 0", "ends.time = random(back.time.min, back.time.max)", "go start_time_for_ends"],
+    "start_time_for_ends": [
+      "ends.must_change = false",
+      "stop ends_time_is_over",
+      { "if": "ends.time > 0", "then": [{ "wait": "ends.time", "then": "ends_time_is_over" }] }
+    ],
+
+    "switch_sides": [
+      { "if": "sides > 0", "then": [
+        "right.factor = 0",
+        "left.factor = sure.left",
+        { "if": "not switch.right.is_locked", "then": [
+          "switch.right.is_locked = true",
+          "go choose_sides",
+          { "wait": "delay.start - now + delay.right.after_switch", "then": "free_switch_right" }
+        ] }
+      ], "else": [{ "if": "sides < 0", "then": [
+        "left.factor = 0",
+        "right.factor = sure.right",
+        { "if": "not switch.left.is_locked", "then": [
+          "switch.left.is_locked = true",
+          "go choose_sides",
+          { "wait": "delay.start - now + delay.left.after_switch", "then": "free_switch_left" }
+        ] }
+      ] }] }
+    ],
+    "switch_ends": [
+      { "if": "ends > 0", "then": [
+        "ahead.factor = 0",
+        "back.factor = sure.back",
+        { "if": "not switch.ahead.is_locked", "then": [
+          "switch.ahead.is_locked = true",
+          "go choose_ends",
+          { "wait": "delay.start - now + delay.ahead.after_switch", "then": "free_switch_ahead" }
+        ] }
+      ], "else": [{ "if": "ends < 0", "then": [
+        "back.factor = 0",
+        "ahead.factor = sure.ahead",
+        { "if": "not switch.back.is_locked", "then": [
+          "switch.back.is_locked = true",
+          "go choose_ends",
+          { "wait": "delay.start - now + delay.back.after_switch", "then": "free_switch_back" }
+        ] }
+      ] }] }
+    ],
+    "free_switch_left": ["switch.left.is_locked = false"],
+    "free_switch_right": ["switch.right.is_locked = false"],
+    "free_switch_ahead": ["switch.ahead.is_locked = false"],
+    "free_switch_back": ["switch.back.is_locked = false"]
+  }
+}

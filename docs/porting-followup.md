@@ -2186,6 +2186,19 @@ makes the whole range do that, and a range of 0 switches a direction off. No kno
 bot reads them. A bot with ranges of 0 still keeps its distance to the player. The table `walls.tsv` has 40
 cases, and a test compares them with the rule of the converter.
 
+**The whole rule [run with the same random numbers, 2026-12-27].** The 3D view plays all of that together with the choices, pauses, distances, changes of the
+profile and events (`constants/aimbeast/walk.json`, docs/app.md). Random bots walked for 8 s in the game's own code and in ours, both with
+960 steps per second, and with the same numbers:
+
+| Bots | Always within 8 cm |
+|---|---|
+| with walls, distances and pauses | 58 of 60 |
+| the same, with changes of the movement profile | 54 of 60 |
+| the same, with events that switch the direction or change the speed | 59 of 60 |
+
+In the others, a time of the game ends in its next frame, up to 1 ms later, and that close to a wall it draws another random number. So they differ like the game
+does from itself at another frame rate.
+
 **What the converter does.** Ahead and back, the ranges are 0, because KovaaKs never turns there. For the sides, it
 plays both games in the room of the bot (`core/physics/src/walls.rs`), and tries three ranges: half of the radius, which
 is where a round body touches a wall that it meets at an angle, 0, and 60 cm, which is what each bot had

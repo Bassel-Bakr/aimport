@@ -51,6 +51,7 @@ fn watch(scenario: &Scenario, time: f64, life: Option<f64>) -> Scene {
         turns: Turning::pair(None, bot.character.movement.speed),
         height: Height::Stopped,
         wings: None,
+        legs: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),

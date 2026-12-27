@@ -100,6 +100,28 @@ fn rules_wait_for_each_other() {
     assert_eq!(seen("frame", 9.0), (4.0, false));
 }
 
+/// Rules whose time has come run in the order of their times, and those with the same time in the order of the file.
+#[test]
+fn earlier_rules_wake_first() {
+    let rules = json!({
+        "start": [
+            { "wait": "1", "then": "one" },
+            { "wait": "0.5", "then": "two" },
+            { "wait": "1", "then": "three" },
+        ],
+        "one": ["out = out * 10 + 1"],
+        "two": ["out = out * 10 + 2"],
+        "three": ["out = out * 10 + 3"],
+        "frame": ["wake three one two"],
+    });
+    let program = read(json!([]), json!({ "out": 0.0 }), rules).expect("it is right");
+    let out = program.place("out").expect("it is there");
+    let mut memory = program.memory();
+    run(&program, "start", &mut memory, 0.0, &mut Vec::new());
+    run(&program, "frame", &mut memory, 2.0, &mut Vec::new());
+    assert_eq!(memory.get(out), 231.0);
+}
+
 /// One of two lists runs.
 #[test]
 fn tests_choose_the_steps() {

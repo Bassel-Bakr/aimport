@@ -15,6 +15,7 @@ pub mod habits;
 pub mod hero;
 pub mod hops;
 mod keys;
+pub mod legs;
 mod perch;
 mod reins;
 pub mod role;

@@ -9,6 +9,7 @@ New logic starts there. Logic that is still in the code moves there when it is c
 | File | What it decides |
 |---|---|
 | `aimbeast/flight.json` | how a bot of Aimbeast flies up and down by its own times (`Fly System` = `V2 (LMP)`) |
+| `aimbeast/walk.json` | where a bot of Aimbeast goes by its movement profiles, its walls and its distance |
 
 ## A file
 
@@ -32,7 +33,7 @@ New logic starts there. Logic that is still in the code moves there when it is c
 | `{ "if": "…", "then": [ … ], "else": [ … ] }` | runs one of two lists. `else` can be missing |
 | `{ "wait": "0.05", "then": "turn" }` | runs a rule later. Each rule can wait once, so a new time replaces the old one |
 | `"stop turn"` | a rule does not wait any more |
-| `"wake turn look"` | runs those of these rules whose time has come, in this order. Nothing else does that, so the order in a frame is in the file as well |
+| `"wake turn look"` | runs those of these rules whose time has come: first the one that has waited for the earliest moment, and for equal moments in this order. Nothing else does that, so the order in a frame is in the file as well |
 | `"tell turned"` | tells the program something, which it handles after the run |
 
 ## Values
@@ -54,6 +55,19 @@ The right side of `and` and `or` is only worked out if it matters, so a `chance`
 
 A wrong file stops the program at the start and says in which rule the mistake is: a name that nobody knows, a value that a rule tries to
 change, a word that is no step, or rules that run each other in a circle without waiting. The program also stops if a name is missing that it sets or reads.
+
+## Tests
+
+There are two kinds, so that rules can be tried without compiling:
+
+- **How the program applies such files** is tested in the code, with small rules in the test itself (`core/logic/src/tests.rs`).
+- **The rules and numbers themselves** are tested with JSON files in `core/tests/recorded`. Such a file has the settings of each case, what happens
+  meanwhile, the seed of the random numbers, and what is expected. The test reads it once when it starts. Whoever changes a rule, a number or a case
+  only changes these files.
+
+| File | What it tests |
+|---|---|
+| `aimbeast/walks.json` | `aimbeast/walk.json`, with 48 walks of the game's own code |
 
 ## Limits
 

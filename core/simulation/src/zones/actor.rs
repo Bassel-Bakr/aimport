@@ -11,6 +11,7 @@ use super::glide::{self, Glide, Glider};
 use super::growth::Growth;
 use super::hops::{Hopper, Hops};
 use super::keys::Keys;
+use super::legs::{Legs, Stand};
 use super::perch::Perch;
 use super::role::Role;
 use super::wings::Wings;
@@ -48,6 +49,8 @@ pub struct Manner<R> {
     pub height: Height,
     /// How its target flies up and down by the rules of its game, if it does.
     pub wings: Option<Arc<Wings>>,
+    /// How it walks by the rules of its game with its pattern, if it does.
+    pub legs: Option<Arc<Legs>>,
     /// How it keeps its distance with these times ahead and back, if it moves from one end of it to the other.
     pub sweep: Option<(Sweep, Swing)>,
     /// How it changes its size by itself, if it does.
@@ -94,6 +97,8 @@ struct Chances {
     acts: Dice,
     /// For a flight by the rules of its game.
     flight: Dice,
+    /// For its way to the sides, ahead and back by the rules of its game.
+    walk: Dice,
 }
 
 impl Chances {
@@ -110,6 +115,7 @@ impl Chances {
             stoops: next(),
             acts: next(),
             flight: next(),
+            walk: next(),
         }
     }
 }
@@ -187,6 +193,8 @@ pub struct Actor<'a, R> {
     push: Point,
     /// How its target flies by the rules of its game, if it does.
     wings: Option<Wings>,
+    /// How it walks by the rules of its game, if it does.
+    legs: Option<Legs>,
     /// When it pushes itself up.
     boosts: Clock,
     /// When it dashes.
@@ -291,6 +299,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             frame: 0,
             push: Point::default(),
             wings,
+            legs: None,
             boosts,
             dashes,
             stops,
@@ -312,6 +321,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         actor.begin(0.0);
         actor.run.settle();
         actor.lower();
+        actor.walk(0.0);
         actor.resize(0.0);
         actor
     }
@@ -631,7 +641,9 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.movement.jetpack = None;
             self.movement.air_jumps = None;
         }
-        self.crossing = self.manner.sweep.map(|sweep| self.crossing(sweep, now));
+        self.change_legs(now);
+        let sweep = self.manner.sweep.filter(|_| self.legs.is_none());
+        self.crossing = sweep.map(|sweep| self.crossing(sweep, now));
         if self
             .run
             .pattern
@@ -641,6 +653,38 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.stoop.restart(now);
         }
         self.stoop(now);
+    }
+
+    /// Walks by the rules of its game with its pattern from now on, if it does that.
+    fn change_legs(&mut self, now: f64) {
+        let next = self.manner.legs.as_deref();
+        if let (Some(legs), Some(next)) = (&mut self.legs, next) {
+            legs.change(next, now, &mut self.chances.walk);
+            self.tread();
+        } else {
+            self.legs = next.cloned();
+        }
+    }
+
+    /// Goes at once where the rules of its game want it to.
+    fn tread(&mut self) {
+        let Some(legs) = &self.legs else { return };
+        let [sides, ends] = legs.halves();
+        self.run.sides.hold(sides, 0.0);
+        self.run.ahead.hold(ends, 0.0);
+    }
+
+    /// Walks for a frame of the game by the rules of that.
+    fn walk(&mut self, now: f64) {
+        let stand = Stand {
+            middle: self.middle(),
+            front: self.front(),
+            player: self.away(),
+        };
+        let Some(legs) = &mut self.legs else { return };
+        let obstacles = self.run.traveler.obstacles;
+        legs.step(stand, obstacles, now, &mut self.chances.walk);
+        self.tread();
     }
 
     /// Returns what it does with its keys.
@@ -812,7 +856,8 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does what it is time for until the end of a frame, and lets its target fly meanwhile. The game moves the body before that,
     /// so all this only changes how the body moves in the next frame.
     fn act(&mut self, now: f64) {
-        if self.acts.is_empty() && self.manner.hops.is_none() && self.wings.is_none() {
+        let has_rules = self.wings.is_some() || self.legs.is_some();
+        if self.acts.is_empty() && self.manner.hops.is_none() && !has_rules {
             return;
         }
         let body = self.run.middle();
@@ -824,6 +869,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 perch.raised += self.glide.step(glider, room, self.movement.speed, dice);
             }
             self.fly(now);
+            self.walk(now);
             let stands = self.run.climb.stands;
             self.hop(now);
             self.finish_acts(now, stands);
@@ -907,7 +953,14 @@ impl<'a, R: Rule> Actor<'a, R> {
                     self.glide.begin(glider, way, speed);
                 }
             }
-            Done::Turn(axis) => self.turned[axis as usize] = Some(now),
+            Done::Turn(axis) => {
+                if let Some(legs) = &mut self.legs {
+                    legs.switch(axis, now, &mut self.chances.walk);
+                    self.tread();
+                } else {
+                    self.turned[axis as usize] = Some(now);
+                }
+            }
             _ => {}
         }
     }
@@ -984,6 +1037,9 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Turns around for each time that was over before a moment.
     fn finish(&mut self, moment: f64) {
+        if self.legs.is_some() {
+            return;
+        }
         let Self { run, chances, .. } = self;
         let [at_sides, at_ends] = &mut self.manner.turns;
         let before = moment - PHYSICS.heights.soon;
@@ -1036,7 +1092,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 return;
             }
             self.regrip(since);
-        } else if pattern.is_some_and(|it| it.turns) {
+        } else if pattern.is_some_and(|it| it.turns) && self.legs.is_none() {
             let both = [
                 (&mut run.sides, &mut chances.sides),
                 (&mut run.ahead, &mut chances.ahead),
@@ -1092,6 +1148,9 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Turns around by its own times and at walls.
     fn turn(&mut self, now: f64) {
+        if self.legs.is_some() {
+            return;
+        }
         let front = self.front();
         let Run {
             sides,
@@ -1289,8 +1348,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let run = &self.run;
         let far = self.away();
+        let keeps = self.crossing.is_none() && self.legs.is_none() && !self.is_lost;
         let kept = run.pattern.and_then(|it| it.distance);
-        let ahead = match kept.filter(|_| self.crossing.is_none() && !self.is_lost) {
+        let ahead = match kept.filter(|_| keeps) {
             Some(kept) if far < kept.min => -1.0,
             Some(kept) if far > kept.max => 1.0,
             _ => run.ahead.way(now),

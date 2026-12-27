@@ -191,10 +191,16 @@ fn profiles(
 ) -> (Read, Vec<Option<Tries>>) {
     let count = bot.number("MovementProfilesCount").round() as usize;
     let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
-    let beginning = restarts::beginning(bot, |index| {
+    let is_played = files.purpose == Purpose::Play;
+    let mut read = |index: usize| {
         let name = bot.text(PROFILES[index][0]);
         pattern(&name, 1.0, is_recorded, bot, hitbox, movement, files).0
-    });
+    };
+    let beginning = if is_played && !is_recorded {
+        None
+    } else {
+        restarts::beginning(bot, &mut read)
+    };
     let is_fresh = beginning.is_some();
     let is_random = bot.flag("SwapMovementProfiles?") && !bot.flag("CycleMovementProfiles?");
     let (count, caveat) = if is_random && !is_fresh {
@@ -245,7 +251,7 @@ fn profiles(
         }
     }
     let found = Read {
-        time: if turns {
+        time: if turns || is_played {
             time
         } else {
             finish(time, &mut patterns)

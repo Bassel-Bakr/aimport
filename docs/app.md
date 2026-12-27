@@ -222,7 +222,7 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 
 | | KovaaKs | Aimbeast |
 |---|---|---|
-| Walls | turn a bot around after they have stopped it (C-039) | turn it around when they are close, with one range for its sides and one for ahead and back |
+| Walls | turn a bot around after they have stopped it (C-039) | turn it around when they are close, with a range for each of the four directions (see below) |
 | Floor and ceiling | stop a flying bot, or turn it around if it flies along a slope (C-073) | turn it around when they are close, and stop it 2 cm before them if it does not turn in time. Only its target flies, so nothing else holds that back (C-076) |
 | A speed up or down from a launch pad | a flying bot without times of its own brakes | it keeps the speed (C-037, C-052) |
 | A distance to the player | outside of it, a bot moves back to it, and its own times go on meanwhile (C-038) | a bot that was outside once moves from one end of it to the other from then on, whatever its times are. It may pause before each turn (C-038) |
@@ -258,6 +258,22 @@ game's own code with the random numbers of ours, and a test compares them. In sh
   of the full speed changes by 2/1000 of them in a second. Random speeds are drawn at a change of the direction, and with `ON TIMER` also when the bot
   goes on in the same one.
 - **Pauses.** With `FlyPauseSwap`, the bot rests for a random time before each change, except for one after a rest.
+
+**Walks by movement profiles (Aimbeast).** Where a bot goes to its sides, and ahead and back, is in `constants/aimbeast/walk.json` (docs/logic.md), step by
+step as in the game **[run in the interpreter]**. `walks.json` has 48 walks of the game's own code with the random numbers of ours, 1,168 changes of
+direction in all, and a test compares them. In short:
+
+- **Choice.** Both pairs of directions have their own times and choose like a flight does. Left and right are drawn by their own two weights, ahead and back by
+  the sum of all four. After an end of its time, a bot can pause before it goes on (`LR Swap Pause …`, `FB Swap Pause …`).
+- **Walls.** In each frame, the bot looks for a wall in the four directions, each as far as its range says. It does not turn to a side that is closed. If it goes
+  to one, it takes the other one 0.05 s later. Below the share `Wall Detection Horizontal Force Swap Threshold` of the range, it does so again every 0.1 s.
+- **Distance.** A bot that keeps its distance to the player only looks for walls on its sides. Outside of its distance, it goes ahead or back until it is
+  at the other end.
+- **Changes of the profile** come at the times of the game, not at those that a conversion gets. With `FinishDodgeBeforeSwap?`, the bot first ends the time of its
+  direction, and with `ChooseOppositeDirectionOnSwap…` it then takes the opposite one.
+- **Limits.** The game rounds each time up to its next frame, and only looks every third frame where the bot goes, both of which depend on the frame rate.
+  The pictures do neither. Each life begins with new counters for the choice, while the game keeps them (C-078). Recorded movement has rules of its own
+  (C-089), and the search of the converter still uses its own simpler rule for walls (C-039).
 
 **Events of a bot (Aimbeast).** A bot has up to five events, each with what starts it, a chance, a strength and, for a timer, a time.
 In the pictures, each of them comes like in the game **[read in the code]**. A conversion can only have the mean of most of them

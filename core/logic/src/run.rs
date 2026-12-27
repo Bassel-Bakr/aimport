@@ -49,13 +49,19 @@ impl Program {
         }
     }
 
-    /// Runs those rules whose time has come.
+    /// Runs those rules whose time has come, the one that has waited for the earliest moment first.
     fn wake(&self, rules: &[Rule], memory: &mut Memory, roll: &mut impl FnMut() -> f64) {
-        for rule in rules {
-            if memory.places[0] + self.early >= memory.waits[rule.0] {
-                memory.waits[rule.0] = f64::INFINITY;
-                self.go(*rule, memory, roll);
+        for _ in rules {
+            let waits = &memory.waits;
+            let earlier = |a: &&Rule, b: &&Rule| waits[a.0].total_cmp(&waits[b.0]);
+            let Some(rule) = rules.iter().min_by(earlier) else {
+                return;
+            };
+            if memory.places[0] + self.early < waits[rule.0] {
+                return;
             }
+            memory.waits[rule.0] = f64::INFINITY;
+            self.go(*rule, memory, roll);
         }
     }
 }

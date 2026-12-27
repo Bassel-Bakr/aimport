@@ -222,6 +222,7 @@ impl Judge {
             turns: rules(),
             height: Height::Stopped,
             wings: None,
+            legs: None,
             sweep,
             growth: None,
             acts: Arc::default(),

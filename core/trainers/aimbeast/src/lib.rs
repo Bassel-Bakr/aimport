@@ -53,6 +53,7 @@ pub fn load() {
     distance::search::load();
     file::presets::load();
     flight::wings::load();
+    play::legs::load();
     reaction::tuning::load();
     read::load();
 }

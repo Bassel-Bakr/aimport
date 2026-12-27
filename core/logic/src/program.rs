@@ -46,7 +46,7 @@ pub(crate) enum Step {
     Wait(Rule, Expression),
     /// Lets a rule wait no more.
     Stop(Rule),
-    /// Runs those rules whose time has come.
+    /// Runs those rules whose time has come, the earliest first.
     Wake(Box<[Rule]>),
     /// Tells the program something.
     Tell(usize),

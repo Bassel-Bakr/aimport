@@ -124,6 +124,9 @@
     "capsule": 9.0,
     "other": 19.0
   },
+  "play_legs": {
+    "draws_from_rest": 1.8
+  },
   "flight_read": {
     "event_acceleration": 4096.0,
     "at_once": 10000.0,

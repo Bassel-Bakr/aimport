@@ -123,6 +123,7 @@ fn play_in(scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
         turns: Turning::pair(None, bot.character.movement.speed),
         height: Height::Stopped,
         wings: None,
+        legs: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),

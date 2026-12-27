@@ -1,5 +1,7 @@
 //! Plays the bots of a scenario by the rules of the game (docs/app.md).
 
+pub(crate) mod legs;
+
 use crate::AIMBEAST;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -29,6 +31,7 @@ use simulation::zones::acts::{Act, Deed};
 use simulation::zones::glide::Glider;
 use simulation::zones::growth::{End, Growth};
 use simulation::zones::hops::Hops;
+use simulation::zones::legs::Legs;
 use simulation::zones::wings::Wings;
 
 /// What only the file of a bot tells about it.
@@ -48,6 +51,8 @@ struct Own {
     glider: Option<Glider>,
     /// How it tries to jump with each of its movement profiles.
     hops: BTreeMap<String, Hops>,
+    /// How it walks with each of its movement profiles.
+    legs: BTreeMap<String, Arc<Legs>>,
     /// Whether it stands on the ground below its target.
     is_raised: bool,
 }
@@ -76,7 +81,12 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
                 growth: growth(&file),
                 acts,
                 glider: (glides && !has_wings).then(|| glider(&file)),
-                hops: hops(bot, &file, &mut files),
+                hops: by_profile(bot, &file, &mut files, |profile| {
+                    hops::hops(profile, &file, top(bot))
+                }),
+                legs: by_profile(bot, &file, &mut files, |profile| {
+                    legs::legs(profile, &file, &bot.character.hitbox).map(Arc::new)
+                }),
                 is_raised: stands_below(&file),
             };
             (name, own)
@@ -86,6 +96,7 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
     scene::perform(scenario, show, |bot, pattern| {
         let own = own.get(&bot.character.name).unwrap_or(&unknown);
         let looks = pattern.is_some_and(|pattern| pattern.walls.is_some());
+        let legs = pattern.and_then(|pattern| own.legs.get(&pattern.name).cloned());
         let rises = pattern.is_some_and(|pattern| pattern.upward.is_some());
         let usual = if rises { Height::Stopped } else { Height::Kept };
         Manner {
@@ -94,6 +105,7 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
                 .map(|range| Looking::new(if looks { range } else { 0.0 })),
             height: own.height.unwrap_or(usual),
             wings: own.wings.clone(),
+            legs,
             sweep: pattern.and_then(Sweep::of),
             growth: own.growth,
             acts: Arc::clone(&own.acts),
@@ -111,23 +123,32 @@ fn acts(bot: &Profile, speed: f64) -> Arc<[Act]> {
     events.iter().filter_map(act).collect()
 }
 
-/// Reads how a bot tries to jump with each of its movement profiles. One with recorded movement does not.
-fn hops(bot: &Bot, file: &Profile, files: &mut Files) -> BTreeMap<String, Hops> {
+/// Reads something about a bot with each of its movement profiles. One with recorded movement has none of them.
+fn by_profile<T>(
+    bot: &Bot,
+    file: &Profile,
+    files: &mut Files,
+    read: impl Fn(&Profile) -> Option<T>,
+) -> BTreeMap<String, T> {
     if file
         .text("MovementProfilesType")
         .eq_ignore_ascii_case("TDS")
     {
         return BTreeMap::new();
     }
+    let names = bot.patterns.iter().map(|pattern| &pattern.value.name);
+    let all = names.filter_map(|name| {
+        let profile = files.load(&MOVEMENT, &MOVEMENT_RECORDS, name);
+        Some((name.clone(), read(&profile)?))
+    });
+    all.collect()
+}
+
+/// Returns how far the middle of a bot is below the point from which it looks for a ceiling before it jumps.
+fn top(bot: &Bot) -> f64 {
     let hitbox = &bot.character.hitbox;
     let is_ball = hitbox.shape == Shape::Sphere;
-    let top = if is_ball { hitbox.radius } else { 0.0 };
-    let names = bot.patterns.iter().map(|pattern| &pattern.value.name);
-    let mut read = |name: &String| {
-        let profile = files.load(&MOVEMENT, &MOVEMENT_RECORDS, name);
-        Some((name.clone(), hops::hops(&profile, file, top)?))
-    };
-    names.filter_map(&mut read).collect()
+    if is_ball { hitbox.radius } else { 0.0 }
 }
 
 /// Reads how the target of a bot flies the ways that its events give it.

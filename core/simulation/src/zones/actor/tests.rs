@@ -64,6 +64,7 @@ fn observe<T>(
             ),
             height: Height::Stopped,
             wings: None,
+            legs: None,
             sweep: None,
             growth: None,
             acts: Arc::default(),
@@ -176,6 +177,7 @@ fn turns_come_before_a_death() {
         turns: Turning::pair(None, bot.character.movement.speed),
         height: Height::Stopped,
         wings: None,
+        legs: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),
@@ -747,6 +749,7 @@ fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
         turns: Turning::pair(None, 1000.0),
         height: Height::Stopped,
         wings: None,
+        legs: None,
         sweep: None,
     };
     let mut actor = Actor::new(&role, 1, &manners, true, None);
@@ -812,6 +815,7 @@ fn sweeping(chance: f64) -> Vec<f64> {
         turns: Turning::pair(None, 1000.0),
         height: Height::Stopped,
         wings: None,
+        legs: None,
         sweep,
     };
     let mut actor = Actor::new(&role, 1, &manners, false, None);

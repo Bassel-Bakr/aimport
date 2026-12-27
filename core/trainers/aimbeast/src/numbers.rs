@@ -57,6 +57,8 @@ pub struct All {
     pub flight_floors: FlightFloors,
     /// Those of `flight::wings`.
     pub flight_wings: FlightWings,
+    /// Those of `play::legs`.
+    pub play_legs: PlayLegs,
     /// Those of `flight::read`.
     pub flight_read: FlightRead,
     /// Those of `flight::write`.
@@ -454,6 +456,14 @@ pub struct FlightWings {
     pub capsule: f64,
     /// From a ball or a box.
     pub other: f64,
+}
+
+/// The numbers of `play::legs`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayLegs {
+    /// The version from which on a bot that must take another direction after a rest draws it with one try.
+    pub draws_from_rest: f64,
 }
 
 /// The numbers of `flight::floors`.

@@ -2,6 +2,7 @@
 //! `core/tests/recorded`, and a new recording can replace them. Tests compare each row with what
 //! AimPort makes of it.
 
+use serde::de::DeserializeOwned;
 use std::fs;
 
 use crate::settings::parse_signed;
@@ -56,12 +57,24 @@ pub struct Known {
     pub has: fn(&Row) -> bool,
 }
 
+/// Returns the text of a file with recorded results.
+fn text(name: &str) -> String {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/recorded");
+    let text = fs::read_to_string(format!("{folder}/{name}"));
+    text.unwrap_or_else(|error| panic!("{name}: {error}"))
+}
+
+/// Reads the cases of a test from a JSON file: what goes in, and what is expected to come out (docs/logic.md).
+pub fn cases<T: DeserializeOwned>(name: &str) -> T {
+    let file = format!("{name}.json");
+    let cases = serde_json::from_str(&text(&file));
+    cases.unwrap_or_else(|error| panic!("{file}: {error}"))
+}
+
 impl Table {
     /// Reads a table.
     pub fn read(name: &'static str) -> Self {
-        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/recorded");
-        let text = fs::read_to_string(format!("{folder}/{name}.tsv"));
-        let text = text.expect("the table is there");
+        let text = text(&format!("{name}.tsv"));
         let cells = |line: &str| line.split('\t').map(str::to_owned).collect();
         let mut columns = Vec::new();
         let mut rows = Vec::new();
