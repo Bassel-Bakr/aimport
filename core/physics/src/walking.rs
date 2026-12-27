@@ -276,15 +276,18 @@ impl Climb {
         dice: &mut Dice,
     ) {
         let lift = pushes.unwrap_or_default();
+        let mut before = None;
         if movement.flight.is_some() {
             self.speed += lift * FRAME;
             self.fly(movement, now, dice);
         } else if movement.gravity != 0.0 || pushes.is_some() {
             let is_pressed = self.press(jumps, now, dice);
             self.jump(movement, is_pressed, now, dice);
+            before = Some(self.speed);
             self.fall(movement, lift, now);
         }
-        let height = self.height + self.speed * FRAME;
+        let speed = before.map_or(self.speed, |before| before.midpoint(self.speed));
+        let height = self.height + speed * FRAME;
         self.height = height.clamp(low, high);
         if height <= low {
             self.speed = 0.0;

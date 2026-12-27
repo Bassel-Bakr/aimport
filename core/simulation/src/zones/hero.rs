@@ -130,17 +130,17 @@ impl<'a> Hero<'a> {
         self.stand.traveler.character.knockback
     }
 
-    /// Takes health away unless nothing can do that, and adds a speed.
+    /// Takes health away unless nothing can do that, and adds a speed. That only lifts it off the ground if it is faster than
+    /// what gravity takes away in a frame (docs/porting-followup.md, C-009).
     pub fn suffer(&mut self, damage: f64, speed: Point) {
         if !self.stand.traveler.character.invincible {
             self.run.health -= damage;
         }
         let own = &mut self.run.body.speed;
         *own = [own[0] + speed.x, own[1] + speed.y];
-        if speed.z > 0.0 || !self.stands() {
-            self.run.climb.speed += speed.z;
-            self.run.climb.stands = false;
-        }
+        let movement = &self.stand.traveler.character.movement;
+        let climb = &mut self.run.climb;
+        climb.lift(movement, climb.speed + speed.z);
     }
 
     /// Lives for a frame.

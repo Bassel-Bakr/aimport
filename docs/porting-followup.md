@@ -623,6 +623,13 @@ Addresses in this and the next section are from the analysed exe (built 2026-09-
 - Example: damage 25, factor 4 and `DamageKnockbackFactor` 8 give 800 cm/s.
 - `FlatKnockbackHorizontal` and `FlatKnockbackVertical` of the weapon come on top, as in C-010.
 
+**Off the ground, and through the air [run]** (3.9.10 and 3.9.16, 1,500 random hits of 5 s each, which both gave the same to the last digit).
+A push up only lifts a body off the ground if it is faster than what gravity takes in one frame. In the air, a body moves by the
+mean of its speeds before and after the gravity of the frame, so it takes the same way at each frame rate: `½ · g · t²`. Until 2026-12-27,
+AimPort lifted a player with any push, and moved bodies by the speed after gravity, so each jump was
+`JumpVelocity / 120` too low, 5% for 800 cm/s with a `Gravity` of 3. 555 installed scenarios have targets that jump. Now the speed of a
+body that was hit is at most 0.05% of its `MaxSpeed` off from the game at 60 frames a second, and the game at 144 is 0.7 to 2% off from itself at 480.
+
 **The same in Aimbeast.** `ApplyKnockback` (C-005) calls `LaunchCharacter` for any push but 0
 **[confirmed]**. In Unreal, that also lets the target fall until it lands again, for about 0.04 s with a
 gravity of 3 **[inferred]**. On the ground, this matters more than the push: the target only steers with

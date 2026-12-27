@@ -259,6 +259,13 @@ fn low_ways_get_a_tunnel() {
     assert!(is_same, "{new_heights:?} {heights:?}");
 }
 
+/// Returns how often a body is thrown. Two pads that throw it in the same frame, because it lands on both, count once.
+fn bounces(fate: &Fate) -> f64 {
+    let mut places: Vec<_> = fate.throws.iter().map(|thrown| thrown.place).collect();
+    places.dedup();
+    places.len() as f64
+}
+
 /// A wide jump pad throws to its point from everywhere. Many launch pads do about the same, and no bot
 /// falls between them.
 #[test]
@@ -294,7 +301,7 @@ fn wide_pads_throw_to_their_point() {
         let miss = thrown.place + way - peak;
         assert!(miss.x.hypot(miss.y) < 300.0, "{thrown:?} {miss:?}");
     }
-    let [before, after] = fates.map(|fate| fate.throws.len() as f64);
+    let [before, after] = fates.each_ref().map(bounces);
     assert!((after / before - 1.0).abs() < 0.1, "{after} {before}");
 }
 

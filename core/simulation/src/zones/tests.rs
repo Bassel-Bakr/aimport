@@ -177,7 +177,8 @@ fn players_fall_into_zones() {
     });
     let fate = play(&map);
     assert!((life(&fate) - 1.35).abs() < 0.05, "{fate:?}");
-    assert!((895.0..915.0).contains(&fate.drop), "{fate:?}");
+    let falls = 0.5 * 980.0 * life(&fate).powi(2);
+    assert!((fate.drop - falls).abs() < 0.1, "{fate:?}");
 }
 
 /// Lives that take different times have a mean one. Those that last longer than the run make it
