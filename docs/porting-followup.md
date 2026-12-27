@@ -3491,6 +3491,9 @@ is a floor of 1,312 cm. Which mesh belongs to which prop is in two tables of the
   the 85 installed maps that have some are such bumps on a floor or a ceiling.
 - **plates** otherwise, one for each flat piece. They follow the round outline.
 
+In AimPort itself, a ball has as many flat sides as two domes: 12 rings of 16. Until 2026-12-27 it had 4 rings of 8, so the hills of "REVENGE - AIRTRACK" looked like pyramids, and
+bots touched them up to 1.5 m too late. The games always had round balls, in their own maps and in conversions.
+
 An invisible dome in the same place as a visible one is left out, because everything visible is solid in Aimbeast.
 
 Until 2026-12-27, a dome became 5 upright rings of 16 boxes and a lid, which looked like stacked pillars. The lowest ring was as high as 42% of the dome. A bot
@@ -5266,3 +5269,17 @@ can learn its rhythm, although a few bots would be even more like the original w
 ReactiveTrack (83% to 92%), DeceptiveTrack Newcomer (88% to 96%) and SmoothTrack Main (79% to 84%), and none loses more than 3 points.
 
 **Limits, and in the report.** The room is that above and below the first three spawn points, not that of the places to which the bot moves. The bot of KovaaKs always begins with a way up.
+
+## C-105: Which bots a place of KovaaKs can have
+
+**KovaaKs [confirmed in the code]** (docs/kovaaks-decompiled.md, 9.3). `AddedBots` has one entry for each place. A `.bot` always comes back to its place, and a `.rot` only brings the bots of
+its own rotation there. 86 of 2,044 installed scenarios have places with different entries of which some are rotations, such as "REVENGE - AirTrack", which has a rotation of three targets
+and two helpers that push them up and down.
+
+**Until 0.1.0-beta.9**, AimPort put the bots of all places into one list and drew every bot from it. In its 3D view and its numbers, 28 of 100 runs of four such scenarios had no target
+at all, 12 had two, and the helpers were missing or there twice. Conversions already had the right number of targets, because they leave the helpers out.
+
+**Now** each bot has a weight for each place in the neutral scenario, and a place only draws from its own bots.
+
+**Limits, and in the report.** Aimbeast has one list for all places. If their targets differ, the number of each of them varies there. The bots of a rotation without a chance appear at random in AimPort,
+unless there is only one place or all places have rotations of the same length.

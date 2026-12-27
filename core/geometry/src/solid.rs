@@ -1,7 +1,7 @@
 //! Something solid or visible, and its shape.
 
 use crate::GEOMETRY;
-use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
+use std::f64::consts::{FRAC_PI_2, TAU};
 
 use super::space::{Point, Rotation};
 
@@ -110,7 +110,7 @@ impl Shape {
                 let base = base.map(|(x, y)| Point::new(x, y, -0.5));
                 vec![base.chain([Point::new(0.0, 0.0, 0.5)]).collect()]
             }
-            Self::Ball => vec![ball()],
+            Self::Ball => ball(),
             Self::Quarter => {
                 let arc = (0..=GEOMETRY.solid.quarter_sides).map(arc);
                 let arc = arc.map(|(x, y)| (x - 0.5, y - 0.5));
@@ -183,19 +183,24 @@ fn prism(outline: &[(f64, f64)]) -> Vec<Point> {
         .collect()
 }
 
-/// Returns points on a ball: both poles, the equator and a circle between it
-/// and each pole.
-fn ball() -> Vec<Point> {
-    let mut points = vec![Point::new(0.0, 0.0, -0.5), Point::new(0.0, 0.0, 0.5)];
-    for height in [-FRAC_PI_4, 0.0, FRAC_PI_4] {
-        for side in 0..8 {
-            let (sin, cos) = (FRAC_PI_4 * f64::from(side)).sin_cos();
-            let radius = height.cos() / 2.0;
-            let up = height.sin() / 2.0;
-            points.push(Point::new(radius * cos, radius * sin, up));
-        }
-    }
-    points
+/// Returns the corners of the slices of a ball from the lowest to the uppermost. Their sides outside are those of two domes.
+fn ball() -> Vec<Vec<Point>> {
+    let [rings, sides] = [GEOMETRY.solid.dome_rings, GEOMETRY.solid.circle_sides];
+    let level = |ring: usize| {
+        let (up, out) = (FRAC_PI_2 * (ring as f64 / rings as f64 - 1.0)).sin_cos();
+        let is_pole = ring.is_multiple_of(2 * rings);
+        let (count, out) = if is_pole {
+            (1, 0.0)
+        } else {
+            (sides, out / 2.0)
+        };
+        (0..count).map(move |side| {
+            let (sin, cos) = (TAU * side as f64 / sides as f64).sin_cos();
+            Point::new(out * cos, out * sin, up / 2.0)
+        })
+    };
+    let slices = (0..2 * rings).map(|ring| level(ring).chain(level(ring + 1)).collect());
+    slices.collect()
 }
 
 impl Solid {
