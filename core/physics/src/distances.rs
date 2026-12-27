@@ -181,10 +181,10 @@ impl Rule for Returning {
             self.way = self.way.opposite();
             self.until = now + draw(time_of(&self.swing, self.way), &mut self.dice);
         }
-        if away > self.distance.max {
-            Way::Ahead
-        } else if away < self.distance.min {
+        if away < self.distance.min {
             Way::Back
+        } else if away > self.distance.max {
+            Way::Ahead
         } else {
             self.way
         }

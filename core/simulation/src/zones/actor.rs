@@ -976,8 +976,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         let far = self.away();
         let kept = run.pattern.and_then(|it| it.distance);
         let ahead = match kept.filter(|_| self.crossing.is_none() && !self.is_lost) {
-            Some(kept) if far > kept.max => 1.0,
             Some(kept) if far < kept.min => -1.0,
+            Some(kept) if far > kept.max => 1.0,
             _ => run.ahead.way(now),
         };
         [ahead, -run.sides.way(now)]

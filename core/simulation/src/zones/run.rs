@@ -263,8 +263,8 @@ impl<'a> Run<'a> {
         let [x, y] = moved(self.body.place, *player, -1.0);
         let kept = self.pattern.and_then(|it| it.distance);
         let ahead = match kept {
-            Some(kept) if x.hypot(y) > kept.max => 1.0,
             Some(kept) if x.hypot(y) < kept.min => -1.0,
+            Some(kept) if x.hypot(y) > kept.max => 1.0,
             _ => self.ahead.way(now),
         };
         let keys = [ahead, -self.sides.way(now)];

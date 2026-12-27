@@ -1935,7 +1935,8 @@ in the air that uses no key, which the report says. Nothing of it was tried in t
 ## C-038: The distance that bots keep
 
 **KovaaKs [run].** A bot with `MinTargetDistance` and `MaxTargetDistance` moves ahead while it is
-too far away, back while it is too close, and by its own times in between (`FUN_1411d9b10`). Its times go on
+too far away, back while it is too close, and by its own times in between (`FUN_1411d9b10`). If the shortest distance is longer than
+the longest one, the shortest one counts. Its times go on
 outside. So it often turns around in the middle, and if its time is longer than the way to an end, it rests
 there. It trembles then, because it turns around in every frame, but nobody sees that. The distance is the one between the
 middles of both bodies, with their heights (`FUN_142b657c0`), as `VSize` measures it in Aimbeast.
@@ -1946,8 +1947,12 @@ first way to a side counts its factor (`FUN_1411d6320`). Of 1,728 installed scen
 Aimbeast bot has no time of its own for its first way, so the report names that. In a scenario for KovaaKs, the time without a
 factor is that of the first direction if it is known, and else the longer one. `c038_returns.tsv` has the ways of 60 bots by the
 game's own functions, and a test compares them. The searches below also let the new bot of Aimbeast begin with the first time of
-the old one, which its file cannot have. At a change of the movement profile, the game draws new times [read in the code], but the
-simulation lets those of the old profile go on.
+the old one, which its file cannot have. At a change of the movement profile, the game draws new times (C-013).
+
+**The same numbers [run, 2026-12-27].** The simulation and the functions of the game got the same scenario and the same random numbers, 4,000
+random bots that keep a distance for 20 s. 3,954 pressed the same keys all the time while the game had 2,400 frames per second, and 3,999 with
+more frames. The last one is in C-013. With the 60 steps per second of the app, the mean distance of a bot is off by 1.8 cm in the middle and by
+14.65 cm at most.
 
 **Aimbeast [run in the interpreter]** (`EnvironmentCheck`, `UpdateNextMovementFB`). A bot that was outside once
 remembers the end, and then moves to the other one whatever its times are. So it sweeps from end to end, and

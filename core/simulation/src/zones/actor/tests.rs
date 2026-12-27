@@ -596,14 +596,13 @@ fn bots_dash_stop_and_rise() {
     assert!(top > 150.0, "{top}");
 }
 
-/// A bot that only finds the player once it is hurt keeps no distance before that.
-#[test]
-fn bots_that_find_the_player_late_keep_no_distance() {
+/// Returns how far from the player a bot is after a second, and after another one in which it was hurt.
+fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
     let mut bot = runner();
-    bot.finds_late = true;
+    bot.finds_late = finds_late;
     let pattern = &mut bot.patterns[0].value;
     (pattern.sideways, pattern.forward) = (None, None);
-    pattern.distance = Some(Range::new(100.0, 200.0));
+    pattern.distance = Some(distance);
     let kind = BotKind {
         name: "Bot".to_owned(),
         weight: 1.0,
@@ -627,8 +626,27 @@ fn bots_that_find_the_player_late_keep_no_distance() {
         actor.hit(0.0, from as f64 + 1.0);
         away
     };
-    let [lost, found] = [0, 1].map(&mut second);
+    [0, 1].map(&mut second)
+}
+
+/// A bot that only finds the player once it is hurt keeps no distance before that.
+#[test]
+fn bots_that_find_the_player_late_keep_no_distance() {
+    let [lost, found] = kept(true, Range::new(100.0, 200.0));
     assert!(lost > 200.0 && found < lost - 100.0, "{lost} {found}");
+}
+
+/// A bot whose shortest distance is longer than its longest one goes back while it is between them.
+#[test]
+fn shortest_distances_come_first() {
+    let [first, then] = kept(
+        false,
+        Range {
+            min: 9e4,
+            max: 10.0,
+        },
+    );
+    assert!(then > first + 100.0, "{first} {then}");
 }
 
 /// Returns how far from the player a bot is in each frame of 20 s that sweeps through its distance.
