@@ -120,6 +120,10 @@
     "used": 0.9,
     "frame": 0.1
   },
+  "flight_wings": {
+    "capsule": 9.0,
+    "other": 19.0
+  },
   "flight_read": {
     "event_acceleration": 4096.0,
     "at_once": 10000.0,

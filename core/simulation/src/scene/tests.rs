@@ -50,6 +50,7 @@ fn watch(scenario: &Scenario, time: f64, life: Option<f64>) -> Scene {
     let run = perform(scenario, Show::Watch(wish), |bot, _| Manner {
         turns: Turning::pair(None, bot.character.movement.speed),
         height: Height::Stopped,
+        wings: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),

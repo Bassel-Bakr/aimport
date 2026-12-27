@@ -108,7 +108,7 @@ pub(crate) fn read(
         turns,
     } = started(bot, movement.speed);
     if files.purpose == Purpose::Play {
-        events.retain(|event| events::acts::act(event, bot).is_none());
+        events.retain(|event| events::acts::act(event).is_none());
     }
     speeds::read(&mut events, movement, caveats);
     let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);

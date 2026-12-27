@@ -52,6 +52,7 @@ pub fn load() {
     common::meshes::load();
     distance::search::load();
     file::presets::load();
+    flight::wings::load();
     reaction::tuning::load();
     read::load();
 }

@@ -13,13 +13,14 @@ use super::hops::{Hopper, Hops};
 use super::keys::Keys;
 use super::perch::Perch;
 use super::role::Role;
+use super::wings::Wings;
 use super::{Fate, Run, begins_back, renew, renew_upright};
 use crate::SIMULATION;
 use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Path;
 use contracts::scenario::profiles::{
-    Approach, Bot, Flight, Heading, Movement, Pattern, Range, Renewal, Swing,
+    Approach, Bot, Heading, Movement, Pattern, Range, Renewal, Swing,
 };
 use contracts::scene::Press;
 use geometry::space::Point;
@@ -45,6 +46,8 @@ pub struct Manner<R> {
     pub turns: [R; 2],
     /// How its height changes besides its jumps.
     pub height: Height,
+    /// How its target flies up and down by the rules of its game, if it does.
+    pub wings: Option<Arc<Wings>>,
     /// How it keeps its distance with these times ahead and back, if it moves from one end of it to the other.
     pub sweep: Option<(Sweep, Swing)>,
     /// How it changes its size by itself, if it does.
@@ -65,21 +68,10 @@ pub enum Height {
     /// By its own times, until a floor or a ceiling stops it.
     #[default]
     Stopped,
-    /// By its own times, through every floor and ceiling, but it turns around when they are close.
-    Turned(Looks),
     /// It has no times, and nothing takes away a speed that something else gave it.
     Kept,
     /// By a jetpack with its own times.
     Lifted(Jet),
-}
-
-/// How a floor and a ceiling turn a flying bot around that they do not stop.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Looks {
-    /// How close the floor and the ceiling have to be.
-    pub ranges: [f64; 2],
-    /// What slows it down while it moves down, and while it moves up.
-    pub braking: [f64; 2],
 }
 
 /// The chance for each thing that a bot decides. They are apart, so that one more decision about something does
@@ -100,6 +92,8 @@ struct Chances {
     stoops: Dice,
     /// For what it does at certain moments, and for the ways of its target.
     acts: Dice,
+    /// For a flight by the rules of its game.
+    flight: Dice,
 }
 
 impl Chances {
@@ -115,6 +109,7 @@ impl Chances {
             moves: next(),
             stoops: next(),
             acts: next(),
+            flight: next(),
         }
     }
 }
@@ -190,8 +185,8 @@ pub struct Actor<'a, R> {
     frame: usize,
     /// The mean acceleration by the pushes of other bots.
     push: Point,
-    /// Whether it has turned away from a floor or a ceiling that is still close.
-    is_locked: bool,
+    /// How its target flies by the rules of its game, if it does.
+    wings: Option<Wings>,
     /// When it pushes itself up.
     boosts: Clock,
     /// When it dashes.
@@ -277,6 +272,10 @@ impl<'a, R: Rule> Actor<'a, R> {
         );
         let manner = manners(bot, run.pattern);
         let acts = Acts::new(&manner.acts, &mut chances.acts);
+        let mut wings = manner.wings.as_deref().cloned();
+        if let Some(wings) = &mut wings {
+            wings.begin(0.0, &mut chances.flight);
+        }
         let mut actor = Self {
             role,
             manner,
@@ -291,7 +290,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             turn: past.map_or(0, |past| past.turn),
             frame: 0,
             push: Point::default(),
-            is_locked: false,
+            wings,
             boosts,
             dashes,
             stops,
@@ -322,15 +321,14 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.climb.come_back();
     }
 
-    /// Puts its body on the ground below its target if it begins there.
+    /// Parts its target from its body if only that flies, and puts the body on the ground below it if it begins there.
     fn lower(&mut self) {
-        let Manner {
-            glider, is_raised, ..
-        } = &self.manner;
-        if glider.is_none() && !is_raised {
+        let flies = self.manner.glider.is_some() || self.wings.is_some();
+        let is_raised = self.manner.is_raised;
+        if !flies && !is_raised {
             return;
         }
-        let raised = if *is_raised { self.run.sink() } else { 0.0 };
+        let raised = if is_raised { self.run.sink() } else { 0.0 };
         self.perch = Some(Perch::new(raised));
     }
 
@@ -814,7 +812,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does what it is time for until the end of a frame, and lets its target fly meanwhile. The game moves the body before that,
     /// so all this only changes how the body moves in the next frame.
     fn act(&mut self, now: f64) {
-        if self.acts.is_empty() && self.manner.hops.is_none() {
+        if self.acts.is_empty() && self.manner.hops.is_none() && self.wings.is_none() {
             return;
         }
         let body = self.run.middle();
@@ -825,6 +823,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 let room = perch.room(body);
                 perch.raised += self.glide.step(glider, room, self.movement.speed, dice);
             }
+            self.fly(now);
             let stands = self.run.climb.stands;
             self.hop(now);
             self.finish_acts(now, stands);
@@ -881,10 +880,12 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.ways = self.leads(now);
     }
 
-    /// Returns where its movements lead: to the sides, ahead and up.
+    /// Returns where its movements lead: to the sides, ahead and up. The rules of a flight tell by themselves when it turns.
     fn leads(&self, now: f64) -> [f64; 3] {
         let run = &self.run;
-        [&run.sides, &run.ahead, &run.climb.upward].map(|own| own.way(now))
+        let [aside, along, up] =
+            [&run.sides, &run.ahead, &run.climb.upward].map(|own| own.way(now));
+        [aside, along, if self.wings.is_some() { 0.0 } else { up }]
     }
 
     /// Does something that one of its acts wants.
@@ -897,7 +898,11 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
             Done::Push(_) => self.land(now + glide::frame(), now + glide::frame()),
             Done::Glide(way) => {
-                if let Some(glider) = &self.manner.glider {
+                if let Some(wings) = &mut self.wings {
+                    if wings.send(way, now, &mut self.chances.flight) {
+                        self.acts.hear(Cue::Upright, now);
+                    }
+                } else if let Some(glider) = &self.manner.glider {
                     let speed = self.movement.speed;
                     self.glide.begin(glider, way, speed);
                 }
@@ -1161,8 +1166,10 @@ impl<'a, R: Rule> Actor<'a, R> {
             let place = self.middle();
             self.push = self.role.pushers.push(place, radius, R::IS_PUSHED);
         }
+        if self.wings.is_some() {
+            return self.run.drift();
+        }
         match (self.manner.height, self.movement.flight) {
-            (Height::Turned(looks), Some(flight)) => return self.fly(looks, flight, now),
             (Height::Kept, flight) if flight.is_some() || self.is_pushed() => {
                 return self.run.drift();
             }
@@ -1240,49 +1247,18 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Flies up and down through everything, and turns away from a floor and a ceiling that are close.
-    fn fly(&mut self, looks: Looks, flight: Flight, now: f64) {
-        let Run {
-            climb,
-            heights: [low, high],
-            ..
-        } = &mut self.run;
-        let dice = &mut self.chances.height;
-        let own = &mut climb.upward;
-        let Some(swing) = own.swing else {
+    /// Lets its target fly for a frame of the game by the rules of that. Nothing solid holds it back.
+    fn fly(&mut self, now: f64) {
+        let (Some(wings), Some(perch)) = (&mut self.wings, &mut self.perch) else {
             return;
         };
-        let floor = climb.height - *low < looks.ranges[0];
-        let ceiling = *high - climb.height < looks.ranges[1];
-        let is_close = floor || ceiling;
-        if self.is_locked && !is_close {
-            self.is_locked = false;
-            own.until = now + draw(time_of(&swing, own.is_back), dice);
-        } else if !self.is_locked && is_close {
-            self.is_locked = true;
-            own.is_back = if own.is_back { !floor } else { ceiling };
-            own.until = f64::INFINITY;
-            own.rests = now;
+        let middle = perch.middle(self.run.middle());
+        wings.look(self.run.traveler.obstacles, middle);
+        let flown = wings.step(middle.z, self.acts.lift, now, &mut self.chances.flight);
+        perch.raised += flown.height - middle.z;
+        if flown.has_turned {
+            self.acts.hear(Cue::Upright, now);
         }
-        own.pass(now, dice);
-        let way = own.way(now);
-        let most = if way > 0.0 {
-            flight.up_speed
-        } else {
-            flight.down_speed
-        };
-        let goal = way * most * self.acts.lift;
-        let speed = climb.speed;
-        let is_braking = speed * (speed - goal) > 0.0;
-        let gain = match (is_braking, speed > 0.0, way > 0.0) {
-            (true, false, _) => looks.braking[0],
-            (true, true, _) => looks.braking[1],
-            (false, _, true) => flight.up_acceleration,
-            (false, _, false) => flight.down_acceleration,
-        };
-        let step = gain.abs() * PHYSICS.clock.frame;
-        climb.speed += (goal - speed).clamp(-step, step);
-        climb.height += climb.speed * PHYSICS.clock.frame;
     }
 
     /// Returns the direction of a dash or a push.

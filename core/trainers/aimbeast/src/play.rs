@@ -10,6 +10,7 @@ use crate::common::looks::HEIGHTS;
 use crate::file::files::{Files, Profile};
 use crate::file::presets::{BOT_RECORDS, MOVEMENT_RECORDS};
 use crate::file::schema::{BOT, MOVEMENT};
+use crate::flight::wings;
 use crate::jump::hops;
 use crate::read::movement::started;
 use crate::spawn::heights::stands_below;
@@ -23,11 +24,12 @@ use contracts::trainer::FindFile;
 use physics::distances::crossing::Sweep;
 use physics::jet::{Hop, Jet};
 use simulation::scene;
-use simulation::zones::actor::{Height, Looks, Manner};
+use simulation::zones::actor::{Height, Manner};
 use simulation::zones::acts::{Act, Deed};
 use simulation::zones::glide::Glider;
 use simulation::zones::growth::{End, Growth};
 use simulation::zones::hops::Hops;
+use simulation::zones::wings::Wings;
 
 /// What only the file of a bot tells about it.
 #[derive(Default)]
@@ -36,6 +38,8 @@ struct Own {
     ranges: [f64; 2],
     /// How its height changes, if it says so.
     height: Option<Height>,
+    /// How its target flies by its own times, if it does.
+    wings: Option<Arc<Wings>>,
     /// How it changes its size by itself, if it does.
     growth: Option<Growth>,
     /// What its events let it do.
@@ -61,18 +65,17 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
             let file = files.load(&BOT, &BOT_RECORDS, &name);
             let flies = bot.character.movement.flight.is_some();
             let acts = acts(&file, bot.character.movement.speed);
+            let has_wings = flies && has_times(&file);
+            let wings = has_wings.then(|| Arc::new(wings::wings(&file, &bot.character.hitbox)));
             let glides = acts.iter().any(|act| matches!(act.deed, Deed::Glide(_)));
-            let height = if flies && has_times(&file) {
-                Some(Height::Turned(looks(&file)))
-            } else {
-                jet(&file).map(Height::Lifted)
-            };
+            let height = jet(&file).filter(|_| !has_wings).map(Height::Lifted);
             let own = Own {
                 ranges: ranges(&file),
                 height,
+                wings,
                 growth: growth(&file),
                 acts,
-                glider: glides.then(|| glider(&file)),
+                glider: (glides && !has_wings).then(|| glider(&file)),
                 hops: hops(bot, &file, &mut files),
                 is_raised: stands_below(&file),
             };
@@ -90,6 +93,7 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
                 .ranges
                 .map(|range| Looking::new(if looks { range } else { 0.0 })),
             height: own.height.unwrap_or(usual),
+            wings: own.wings.clone(),
             sweep: pattern.and_then(Sweep::of),
             growth: own.growth,
             acts: Arc::clone(&own.acts),
@@ -104,7 +108,7 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
 /// Reads what the events of a bot with a speed let it do.
 fn acts(bot: &Profile, speed: f64) -> Arc<[Act]> {
     let events = started(bot, speed).events;
-    events.iter().filter_map(|event| act(event, bot)).collect()
+    events.iter().filter_map(act).collect()
 }
 
 /// Reads how a bot tries to jump with each of its movement profiles. One with recorded movement does not.
@@ -148,15 +152,6 @@ fn heights(bot: &Profile) -> [f64; 2] {
         None => AIMBEAST.play.usual_height,
     });
     [down, up]
-}
-
-/// Reads how a bot turns around at floors and ceilings that flies up and down by its own times.
-fn looks(bot: &Profile) -> Looks {
-    let is_blind = bot.flag("DisableWallDetection?");
-    Looks {
-        ranges: heights(bot).map(|range| if is_blind { 0.0 } else { range }),
-        braking: ["FlyDownDeceleration", "FlyUpDeceleration"].map(|key| bot.number(key)),
-    }
 }
 
 /// Reads how a bot goes through its three sizes, if it does.

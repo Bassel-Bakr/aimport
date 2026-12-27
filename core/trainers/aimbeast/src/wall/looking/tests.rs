@@ -46,6 +46,7 @@ fn bots_turn_around_at_their_range() {
         let manners = |_: &Bot, _: Option<&Pattern>| Manner {
             turns: [0.0, range].map(Looking::new),
             height: Height::Stopped,
+            wings: None,
             sweep: None,
             growth: None,
             acts: Arc::default(),

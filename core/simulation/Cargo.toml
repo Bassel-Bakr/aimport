@@ -19,8 +19,10 @@ samples = ["aimport-physics/samples"]
 aimport-constants.workspace = true
 aimport-contracts.workspace = true
 aimport-geometry.workspace = true
+aimport-logic.workspace = true
 aimport-physics.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
 aimport-physics = { workspace = true, features = ["samples"] }
+serde_json.workspace = true

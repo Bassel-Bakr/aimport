@@ -122,6 +122,7 @@ fn play_in(scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
     let run = perform(scenario, show, |bot, _| Manner {
         turns: Turning::pair(None, bot.character.movement.speed),
         height: Height::Stopped,
+        wings: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),

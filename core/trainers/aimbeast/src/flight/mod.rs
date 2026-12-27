@@ -5,4 +5,5 @@ pub(crate) mod lost;
 pub(crate) mod read;
 #[cfg(test)]
 mod tests;
+pub(crate) mod wings;
 pub(crate) mod write;

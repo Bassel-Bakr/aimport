@@ -71,6 +71,7 @@ fn play(row: &Row) -> Keys {
             bot.character.movement.speed,
         ),
         height: Height::Stopped,
+        wings: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),

@@ -5,17 +5,21 @@ use crate::samples::{map, runner};
 use crate::zones::acts::Deed;
 use crate::zones::growth::End;
 use crate::zones::hops::Hops;
+use crate::zones::wings::Flying;
 use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{
-    Boost, Crouching, Dash, Draws, Freeze, Half, Held, Jumps, Leg, Renewal, Start, Swing, WallTurn,
+    Boost, Crouching, Dash, Draws, Flight, Freeze, Half, Held, Jumps, Leg, Renewal, Start, Swing,
+    WallTurn,
 };
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 use physics::PHYSICS;
 use physics::obstacles::Obstacles;
 use physics::walls::Turning;
+use serde_json::{from_value, json};
+use std::sync::LazyLock;
 
 /// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.
 fn live(bot: Bot, map: &Map, height: Height, time: f64) -> Vec<Point> {
@@ -59,6 +63,7 @@ fn observe<T>(
                 bot.character.movement.speed,
             ),
             height: Height::Stopped,
+            wings: None,
             sweep: None,
             growth: None,
             acts: Arc::default(),
@@ -170,6 +175,7 @@ fn turns_come_before_a_death() {
     let manners = |bot: &Bot, _: Option<&Pattern>| Manner {
         turns: Turning::pair(None, bot.character.movement.speed),
         height: Height::Stopped,
+        wings: None,
         sweep: None,
         growth: None,
         acts: Arc::default(),
@@ -390,29 +396,17 @@ fn bots_change_their_size() {
     assert!((middle.z - 25.0).abs() < 1.0, "{middle:?}");
 }
 
-/// A floor stops a flying bot in one game, and turns it around in the other one.
+/// A floor stops a flying bot.
 #[test]
-fn floors_stop_or_turn_flying_bots() {
+fn floors_stop_flying_bots() {
     let mut room = map(&[]);
     room.spawn_groups[0].areas[0].position.z = 1000.0;
-    let lowest = |places: &[Point]| places.iter().map(|it| it.z).fold(f64::INFINITY, f64::min);
-    let mut bots = [flier(), flier()];
-    for bot in &mut bots {
-        let first = &mut bot.patterns[0].value.first.upward;
-        first.as_mut().expect("it has one").half = Half::Back;
-    }
-    let [stopped, turned] = bots;
-    let stopped = live(stopped, &room, Height::Stopped, 6.0);
+    let mut bot = flier();
+    let first = &mut bot.patterns[0].value.first.upward;
+    first.as_mut().expect("it has one").half = Half::Back;
+    let stopped = live(bot, &room, Height::Stopped, 6.0);
     let end = stopped.last().expect("it lives").z;
     assert!((end - 50.0).abs() < 5.0, "{end}");
-    let looks = Looks {
-        ranges: [200.0, 200.0],
-        braking: [5000.0, 5000.0],
-    };
-    let turned = live(turned, &room, Height::Turned(looks), 6.0);
-    let low = lowest(&turned);
-    assert!((200.0..260.0).contains(&low), "{low}");
-    assert!(turned.last().expect("it lives").z > low + 500.0);
 }
 
 /// Returns when a bot holds a key by a chance in each second.
@@ -752,6 +746,7 @@ fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
         is_raised: false,
         turns: Turning::pair(None, 1000.0),
         height: Height::Stopped,
+        wings: None,
         sweep: None,
     };
     let mut actor = Actor::new(&role, 1, &manners, true, None);
@@ -816,6 +811,7 @@ fn sweeping(chance: f64) -> Vec<f64> {
         is_raised: false,
         turns: Turning::pair(None, 1000.0),
         height: Height::Stopped,
+        wings: None,
         sweep,
     };
     let mut actor = Actor::new(&role, 1, &manners, false, None);
@@ -1009,4 +1005,34 @@ fn only_the_targets_of_raised_bots_fly() {
     assert!((places[30].0 - 450.0).abs() < 1.0, "{}", places[30].0);
     assert!((last - 650.0).abs() < 1.0, "{last}");
     assert!(bodies.iter().all(|it| (it.1 - 50.0).abs() < 1.0 && it.2));
+}
+
+/// Rules of a target that sinks for good.
+static SINKING: LazyLock<Flying> = LazyLock::new(|| {
+    let rules = json!({
+        "inputs": ["frame", "height", "floor.height", "ceiling.height", "lift", "asked", "up.mark", "down.mark"],
+        "values": { "fast": 300.0 },
+        "state": { "place": 0.0 },
+        "tells": ["turned"],
+        "rules": { "begin": [], "frame": ["place = height - fast * frame"], "send": [] }
+    });
+    from_value(rules).expect("they are right")
+});
+
+/// Only the target flies by rules. The body stays where it is, so not even the floor stops the target.
+#[test]
+fn bodies_stay_behind_flying_targets() {
+    let mut map = map(&[]);
+    map.spawn_groups[0].areas[0].position.z = 450.0;
+    let change = |manner: &mut Manner<Turning>| {
+        manner.wings = Some(Arc::new(SINKING.wings(&[])));
+    };
+    let places = observe(strafer(), &map, change, 1.9, |actor| {
+        (actor.middle().z, actor.run.middle().z)
+    });
+    let last = places[places.len() - 1].0;
+    assert!((last + 120.0).abs() < 10.0, "{last}");
+    let first = places[0].1;
+    assert!((first - 450.0).abs() < 1.0, "{first}");
+    assert!(places.iter().all(|it| it.1 == first));
 }

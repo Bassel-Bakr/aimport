@@ -20,6 +20,7 @@ mod reins;
 pub mod role;
 mod run;
 mod tape;
+pub mod wings;
 
 use crate::SIMULATION;
 use physics::PHYSICS;

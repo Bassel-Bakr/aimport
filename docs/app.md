@@ -223,7 +223,7 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 | | KovaaKs | Aimbeast |
 |---|---|---|
 | Walls | turn a bot around after they have stopped it (C-039) | turn it around when they are close, with one range for its sides and one for ahead and back |
-| Floor and ceiling | stop a flying bot, or turn it around if it flies along a slope (C-073) | do not stop it, but turn it around when they are close (C-076) |
+| Floor and ceiling | stop a flying bot, or turn it around if it flies along a slope (C-073) | turn it around when they are close, and stop it 2 cm before them if it does not turn in time. Only its target flies, so nothing else holds that back (C-076) |
 | A speed up or down from a launch pad | a flying bot without times of its own brakes | it keeps the speed (C-037, C-052) |
 | A distance to the player | outside of it, a bot moves back to it, and its own times go on meanwhile (C-038) | a bot that was outside once moves from one end of it to the other from then on, whatever its times are. It may pause before each turn (C-038) |
 | Other bots | push it (C-010, C-045) | do not |
@@ -239,6 +239,26 @@ Bots can change their size, and hits count for the size that you see:
 - **Crouching.** The body gets lower and keeps its width. On the ground its feet stay where they are, and in the air it
   shrinks around its middle (C-022). It does so at once, because the time that it takes in KovaaKs is not known.
 
+**Flights by own times (Aimbeast).** A bot with `Fly System` = `V2 (LMP)` flies up and down by its own times. The rules for that are in
+`constants/aimbeast/flight.json` (docs/logic.md), step by step as in the game **[run in the interpreter]**. `flights.tsv` has 21 flights of the
+game's own code with the random numbers of ours, and a test compares them. In short:
+
+- **Choice.** When its time is over, the bot takes down with the chance of its weight, then up, then down again. The next time, it asks for up
+  first. If nothing comes of that twice, it rests, or takes one of both with `FlyForcedUD?` or close to a surface. With
+  `FlyAvoidRepeatingDodgeDirections`, it takes the other direction or rests. The time is random between the two ends for its direction.
+- **Surfaces.** In each frame, the game looks up from the top of the body and down from its lowest point, as far as the ranges say. When something is
+  closer, the bot chooses again at once, and a direction towards that becomes the other one. The new time only begins when nothing is close any more.
+  Until then, the bot can choose again in every frame. So how it leaves a surface depends on the frame rate, for which the pictures count 960 frames in
+  a second. `FlyIgnoreWallDetection` keeps the direction and the time.
+- **What flies.** Only the target of the bot, which is what everybody sees and hits. The body that bumps into walls stays at its height and moves
+  below or above it. So on its way to the side, nothing solid holds the target back, and it can get into a slope, a step or a round ceiling.
+- **Limit.** A surface within a range also stops the middle of the body 2 cm before the place where the body would touch it, whatever its direction and its speed
+  are. One that is further away than the range at one look and passed at the next one does not.
+- **Speed.** With `FlySpeedScaledAccelerationDeceleration`, the speed changes by the accelerations and decelerations in cm/s². Without it, a share from -1 to 1
+  of the full speed changes by 2/1000 of them in a second. Random speeds are drawn at a change of the direction, and with `ON TIMER` also when the bot
+  goes on in the same one.
+- **Pauses.** With `FlyPauseSwap`, the bot rests for a random time before each change, except for one after a rest.
+
 **Events of a bot (Aimbeast).** A bot has up to five events, each with what starts it, a chance, a strength and, for a timer, a time.
 In the pictures, each of them comes like in the game **[read in the code]**. A conversion can only have the mean of most of them
 (C-049, C-065 to C-068), so the bots of both pictures differ there, and the comparison counts that.
@@ -253,7 +273,8 @@ In the pictures, each of them comes like in the game **[read in the code]**. A c
 - **`JUMP` and `JUMP (IN AIR)`** give the bot a new speed up or down instead of its own. The first one only works on the ground. Without gravity,
   the bot keeps that speed until a floor, a ceiling or the next event. On a floor, it walks. A speed down on the ground takes the bot off it
   for a single frame, so it lands again: that starts `ON LANDED`, and the timer of its jumps begins anew.
-- **`FLY UP/DOWN`** (`Fly System` = `V1`) moves the target of the bot by a way, while its body stays below. The way takes as long as
+- **`FLY UP/DOWN`** with `Fly System` = `V2 (LMP)` sends the bot on a way up or down that comes before its own times (see below), and
+  with `V1` it moves the target of the bot by a way, while its body stays below. The way takes as long as
   `FlyMovementSpeed` needs for it, or the own speed of the bot with `FlyIndipendedSpeed?`, and `FlyInterpType` says how evenly it goes:
   `SMOOTH 1` and `SMOOTH 2`, which also stands for an empty name, begin and end slowly, and all others are `LINEAR`. A way shorter than
   `MinimumDistanceThreshold` is as long as that. With `ForceFullMovement?`, an event does nothing while the target is on its way.

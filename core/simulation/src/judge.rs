@@ -221,6 +221,7 @@ impl Judge {
         let manners = |_: &Bot, _: Option<&Pattern>| Manner {
             turns: rules(),
             height: Height::Stopped,
+            wings: None,
             sweep,
             growth: None,
             acts: Arc::default(),

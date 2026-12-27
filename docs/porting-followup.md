@@ -3872,10 +3872,17 @@ whatever the switch says. It reads the switch since C-077.
 **KovaaKs.** Only left and right change at walls (C-039). A flying bot that reaches a floor or a ceiling is stopped by it,
 and stays there until its time up or down is over.
 
-**Aimbeast [confirmed]** (`AB_M_BOT.txt` L3205-3230, L2168-2212, L1990-2010). A flight up or down moves the body of the bot with
-`K2_SetWorldLocation` and without a sweep, so nothing solid stops it. Only the look for walls does: within `Up Wall Detection
-Range` or `Down Wall Detection Range` (50 cm in a bot that says nothing), the bot flies the other way.
-`DisableWallDetection?` switches that off too, and then the bot flies through floors and ceilings.
+**Aimbeast [run in the interpreter]** (`AB_M_BOT.txt` L3205-3230, L2168-2212, L1990-2010, `Resolve Next Fly Location`). A flight up or down moves the body of
+the bot with `K2_SetWorldLocation` and without a sweep, so nothing solid stops it. Only the look for walls does, once in a frame: within `Up Wall
+Detection Range` or `Down Wall Detection Range` (50 cm in a bot that says nothing), the bot flies the other way, and it gets no closer to the
+surface than 2 cm. That limit holds for all bodies, and only for a surface that the last look has met. So a bot only gets through one if it flies further
+than the whole range in a single frame, or if it moves level under a ceiling that comes down faster. `DisableWallDetection?` switches the look off,
+and then the bot flies through floors and ceilings. Until 2026-12-27, this said that nothing but the turn stops a bot.
+
+What moves is only the component that everybody sees and hits: `c_middle_c`, `sphere_c`, `box_c` or `Mesh`, by the type of the bot (offsets 78277,
+78658 and 79038). The capsule of the bot, which walks and bumps into things, stays at the height where the bot began. So nothing solid stops the
+visible bot when it moves to the side at another height. A round ceiling just comes closer, for which the range and the 2 cm are enough. An edge
+that is higher than the way to the floor or the ceiling is around the middle of the bot at once, and then the bot can come out on the other side.
 
 **Conversion.** A bot that flies up and down always looks for walls. If walls at its sides should not count, their
 ranges are 0. Until 2026-12-22, 21 bots in 15 scenarios did not look at all.
@@ -3888,6 +3895,8 @@ point (L8508). So the converter writes:
 - `Down Wall Detection Range` and `Up Wall Detection Range`: the way in which the bot slows down from its speed `v`, which is
   `v² / (2 · deceleration)`, and the way of a frame of 0.1 s, because the game looks once in a frame. Until 2026-12-27, that was one of
   1/60 s, and a single longer frame could let a bot fall out of the map.
+  With 60 or 30 frames in a second, the 120 REVENGE scenarios of KovaaKs play the same with both. With 15, the bots of five fly through a floor or a
+  ceiling with the way of 1/60 s, and none with that of 0.1 s.
 
   **Why 0.1 s.** Both games stutter at times, and this does not copy that. The bot of the source turns around by a rule of its own game,
   which a long frame cannot skip. The two ranges only exist because Aimbeast has no such rule, and it looks at them once in a frame. If a single

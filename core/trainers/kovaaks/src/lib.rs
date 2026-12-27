@@ -176,6 +176,7 @@ impl Trainer for Kovaaks {
             Manner {
                 turns: Turning::pair(walls, whole_speed(bot, pattern)),
                 height: Height::Stopped,
+                wings: None,
                 sweep: None,
                 growth: None,
                 acts: Arc::default(),

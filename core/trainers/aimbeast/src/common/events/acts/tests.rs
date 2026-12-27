@@ -9,8 +9,8 @@ use crate::file::schema::BOT;
 use crate::recorded::{NAME, file, with_files};
 use contracts::scenario::profiles::Range;
 
-/// Returns what an event of a bot with a flight system lets it do. The event has a chance, 2 to 4 s and strengths from 1 to 3.
-fn played([trigger, effect]: [&'static str; 2], system: &'static str, chance: f64) -> Option<Act> {
+/// Returns what an event of a bot lets it do. The event has a chance, 2 to 4 s and strengths from 1 to 3.
+fn played([trigger, effect]: [&'static str; 2], chance: f64) -> Option<Act> {
     let records = vec![
         ("EnableEvents?", Value::Bool(true)),
         ("EventsCount", number(1.0)),
@@ -23,11 +23,10 @@ fn played([trigger, effect]: [&'static str; 2], system: &'static str, chance: f6
         ("EventIsRandomized_1?", Value::Bool(true)),
         ("EventPowerMin_1", number(1.0)),
         ("EventPowerMax_1", number(3.0)),
-        ("Fly System", text(system)),
     ];
     with_files(&[file(&BOT, records)], |files| {
         let bot = files.load(&BOT, &BOT_RECORDS, NAME);
-        act(&events(&bot)[0], &bot)
+        act(&events(&bot)[0])
     })
 }
 
@@ -47,10 +46,10 @@ fn events_start_at_their_moments() {
         ("ON DIRECTION CHANGED (U/D)", Cue::Upright),
     ];
     for (name, cue) in starts {
-        let act = played([name, "FREEZE"], "V1", 0.5).expect("the event is played");
+        let act = played([name, "FREEZE"], 0.5).expect("the event is played");
         assert_eq!((act.cue, act.chance), (cue, 0.5), "{name}");
     }
-    assert_eq!(played(["ON DESTROY", "FREEZE"], "V1", 0.5), None);
+    assert_eq!(played(["ON DESTROY", "FREEZE"], 0.5), None);
 }
 
 /// Each effect does what its name says with its strengths. Those that do not move a bot are not played.
@@ -74,10 +73,9 @@ fn events_do_what_their_names_say() {
         ("POINTS BONUS", None),
     ];
     for (name, deed) in effects {
-        let act = played(["TIMER", name], "V1", 1.0);
+        let act = played(["TIMER", name], 1.0);
         assert_eq!(act.map(|act| act.deed), deed, "{name}");
     }
-    assert_eq!(played(["TIMER", "FLY UP/DOWN"], "V2 (LMP)", 1.0), None);
 }
 
 /// A new speed for each jump only replaces that of a jump from the ground, whatever its chance is.
@@ -88,7 +86,7 @@ fn speeds_of_jumps_need_the_ground() {
         in_air: false,
     };
     for chance in [0.5, 1.0] {
-        let jump = played(["ON JUMP", "JUMP"], "V1", chance);
+        let jump = played(["ON JUMP", "JUMP"], chance);
         assert_eq!(jump.map(|act| act.deed), Some(deed));
     }
 }

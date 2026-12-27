@@ -10,7 +10,7 @@ pub(crate) fn has_times(bot: &Profile) -> bool {
 }
 
 /// Returns what an event of a bot lets it do, if that is played like in the game.
-pub(crate) fn act(event: &Event, bot: &Profile) -> Option<Act> {
+pub(crate) fn act(event: &Event) -> Option<Act> {
     let cue = match event.trigger.as_str() {
         "TIMER" => Cue::Timer(event.interval),
         "ON SPAWN" => Cue::Spawn,
@@ -34,7 +34,7 @@ pub(crate) fn act(event: &Event, bot: &Profile) -> Option<Act> {
             speed: power,
             in_air: true,
         },
-        "FLY UP/DOWN" if !has_times(bot) => Deed::Glide(power),
+        "FLY UP/DOWN" => Deed::Glide(power),
         "SPEED UP/DOWN" => Deed::Pace(power),
         "SPEED UP/DOWN (FLY)" => Deed::Lift(power),
         "FREEZE" => Deed::Stop(power),

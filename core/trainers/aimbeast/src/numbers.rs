@@ -55,6 +55,8 @@ pub struct All {
     pub file_parts: FileParts,
     /// Those of `flight::floors`.
     pub flight_floors: FlightFloors,
+    /// Those of `flight::wings`.
+    pub flight_wings: FlightWings,
     /// Those of `flight::read`.
     pub flight_read: FlightRead,
     /// Those of `flight::write`.
@@ -441,6 +443,17 @@ pub struct FileParts {
     pub scenario_characters: usize,
     /// Longest part of a profile's name in the name of its file.
     pub profile_characters: usize,
+}
+
+/// The numbers of `flight::wings`: how far the bots of old versions of the game look for a floor and a ceiling, as multiples
+/// of the size of the part of the body from which they look.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FlightWings {
+    /// From a capsule.
+    pub capsule: f64,
+    /// From a ball or a box.
+    pub other: f64,
 }
 
 /// The numbers of `flight::floors`.
