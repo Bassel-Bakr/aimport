@@ -2,6 +2,7 @@
 //! them or changes their speed meanwhile, and how they wait for a hit before they move.
 
 pub(crate) mod coupled;
+pub(crate) mod draws;
 pub(crate) mod freezes;
 pub(crate) mod read;
 pub(crate) mod recordings;

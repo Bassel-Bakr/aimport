@@ -388,6 +388,9 @@ impl<'a, R: Rule> Actor<'a, R> {
             .pattern_end(now, run.pattern, &mut chances.patterns);
         run.sides = Own::new(swings[0], first.sideways, &mut chances.sides);
         run.ahead = Own::new(swings[1], first.forward, &mut chances.ahead);
+        let draws = run.pattern.map_or([None; 2], |it| it.draws);
+        run.sides.begin(draws[0], &mut chances.sides);
+        run.ahead.begin(draws[1], &mut chances.ahead);
         run.climb.upward = Own::new(swings[2], first.upward, &mut chances.height);
         if let Some(time) = run.pattern.and_then(|it| it.detour) {
             run.sides.detour(time, &mut chances.sides);
@@ -670,8 +673,11 @@ impl<'a, R: Rule> Actor<'a, R> {
         run.pattern = traveler.patterns.get(self.turn).map(|it| &it.value);
         let pattern = run.pattern;
         run.until = traveler.pattern_end(since, pattern, &mut chances.patterns);
-        run.sides.swing = pattern.and_then(|it| it.sideways);
-        run.ahead.swing = pattern.and_then(|it| it.forward);
+        let draws = pattern.map_or([None; 2], |it| it.draws);
+        run.sides
+            .change(pattern.and_then(|it| it.sideways), draws[0]);
+        run.ahead
+            .change(pattern.and_then(|it| it.forward), draws[1]);
         if let Some(renewal) = pattern.and_then(|it| it.renewal) {
             let [aside, along] = renewal.returns;
             let first = pattern.map(|it| it.first).unwrap_or_default();
@@ -702,9 +708,13 @@ impl<'a, R: Rule> Actor<'a, R> {
                 (&mut run.sides, &mut chances.sides),
                 (&mut run.ahead, &mut chances.ahead),
             ];
-            for (own, dice) in both {
-                let is_back = dice.roll() < 0.5;
-                own.go(now, is_back, false, dice);
+            for ((own, dice), draws) in both.into_iter().zip(draws) {
+                if draws.is_some() {
+                    own.next(now, dice);
+                } else {
+                    let is_back = dice.roll() < 0.5;
+                    own.go(now, is_back, false, dice);
+                }
             }
         }
         self.adapt(now);

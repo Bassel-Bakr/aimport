@@ -50,6 +50,7 @@ pub(crate) fn pattern(
         name: name.to_owned(),
         weight,
         time: own_time(profile),
+        draws: [None; 2],
         sideways: sideways.map(|swing| Swing {
             pause: profile.range("StrafeSwapMinPause", "StrafeSwapMaxPause"),
             ..swing

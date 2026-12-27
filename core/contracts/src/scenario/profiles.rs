@@ -539,6 +539,9 @@ pub struct Pattern {
     pub sideways: Option<Swing>,
     /// Movement forward, then back.
     pub forward: Option<Swing>,
+    /// How the bot draws each next direction to the sides, and ahead or back, if it does not take both in turns. Its
+    /// movement above is then one in turns that is similar.
+    pub draws: [Option<Draws>; 2],
     /// Movement up, then down. Only a flying bot has it.
     pub upward: Option<Swing>,
     /// Half of its movement up and down that comes with the first half of its level one, if both are parts of
@@ -731,6 +734,30 @@ pub struct WallTurn {
     pub gap: f64,
     /// Whether it also turns around between ahead and back, not only to the sides.
     pub ahead: bool,
+}
+
+/// How a bot draws its next direction each time that the last one or a rest is over.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Draws {
+    /// Chances of the first and of the second half. Without either, the bot rests.
+    pub chances: [f64; 2],
+    /// Chances of both halves right after the other one, if the bot never takes the same one twice in a row.
+    pub turns: Option<[f64; 2]>,
+    /// How long each half lasts.
+    pub times: [Range; 2],
+    /// How long a rest lasts.
+    pub rest: Range,
+}
+
+impl Draws {
+    /// Returns the chances of both halves after one of them, or after a rest.
+    pub fn after(&self, last: Option<Half>) -> [f64; 2] {
+        match (self.turns, last) {
+            (Some([_, back]), Some(Half::There)) => [0.0, back],
+            (Some([there, _]), Some(Half::Back)) => [there, 0.0],
+            _ => self.chances,
+        }
+    }
 }
 
 /// Movement in one direction and then in the opposite one.

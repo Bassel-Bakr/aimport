@@ -13,7 +13,9 @@ use crate::heights::FASTEST_FALL;
 use crate::heights::dice::Dice;
 use crate::obstacles::{Line, Outline};
 use contracts::scenario::map::GRAVITY;
-use contracts::scenario::profiles::{Directions, Half, Held, Jumps, Movement, Range, Start, Swing};
+use contracts::scenario::profiles::{
+    Directions, Draws, Half, Held, Jumps, Movement, Range, Start, Swing,
+};
 use geometry::space::{Point, Rotation};
 
 /// Centimetres that are nothing but a rounding error.
@@ -40,6 +42,8 @@ pub struct Own {
     pub rests: f64,
     /// When the time for its way is over.
     pub until: f64,
+    /// How it draws each next direction, if it does not take both in turns.
+    draws: Option<Draws>,
     /// When the time for the way is over that something else has ended, which goes on in the pause after that.
     last: f64,
 }
@@ -55,6 +59,7 @@ impl Own {
             is_back,
             rests: 0.0,
             until,
+            draws: None,
             last: f64::NEG_INFINITY,
         }
     }
@@ -67,7 +72,22 @@ impl Own {
             rests: f64::NEG_INFINITY,
             until: f64::INFINITY,
             last: f64::NEG_INFINITY,
+            draws: None,
         }
+    }
+
+    /// Draws its first direction, and each later one, if it does not take both in turns.
+    pub fn begin(&mut self, draws: Option<Draws>, dice: &mut Dice) {
+        self.draws = draws;
+        if draws.is_some() {
+            self.until = self.rests;
+            self.pass(self.rests, dice);
+        }
+    }
+
+    /// Takes another movement, which begins when the time for its way is over.
+    pub fn change(&mut self, swing: Option<Swing>, draws: Option<Draws>) {
+        (self.swing, self.draws) = (swing, draws);
     }
 
     /// Lets it go in the opposite direction for some time before its first one.
@@ -150,8 +170,40 @@ impl Own {
     /// Turns around if it is time for that.
     pub fn pass(&mut self, now: f64, dice: &mut Dice) {
         if now >= self.until {
-            self.go(now, !self.is_back, true, dice);
+            self.next(now, dice);
         }
+    }
+
+    /// Takes its next direction, whatever the time is.
+    pub fn next(&mut self, now: f64, dice: &mut Dice) {
+        match self.draws {
+            Some(draws) => self.draw(now, &draws, dice),
+            None => self.go(now, !self.is_back, true, dice),
+        }
+    }
+
+    /// Takes a direction by chance, with a pause if it comes right after the other one, or rests.
+    fn draw(&mut self, now: f64, draws: &Draws, dice: &mut Dice) {
+        let half = if self.is_back {
+            Half::Back
+        } else {
+            Half::There
+        };
+        let last = (self.rests < self.until).then_some(half);
+        let [there, back] = draws.after(last);
+        let roll = dice.roll();
+        if roll >= there + back {
+            self.rests = now + draw(draws.rest, dice);
+            self.until = self.rests;
+            return;
+        }
+        let is_back = roll >= there;
+        let pause = self
+            .swing
+            .filter(|_| last.is_some() && is_back != self.is_back);
+        self.is_back = is_back;
+        self.rests = now + pause.map_or(0.0, |swing| draw(swing.pause, dice));
+        self.until = self.rests + draw(draws.times[usize::from(is_back)], dice);
     }
 
     /// Returns the half of its way on which it is, or nothing during a pause.

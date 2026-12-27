@@ -59,6 +59,7 @@ pub(crate) fn cross(
     speed: f64,
     factors: Option<[f64; 2]>,
 ) {
+    found.draws[1] = None;
     found.crossing = Some(passage);
     let way = distance.max - distance.min;
     if way == 0.0 || speed == 0.0 {

@@ -403,10 +403,11 @@ fn flying(flies: bool) -> Vec<NamedValue> {
     records
 }
 
-/// Returns the records of a movement profile that goes left and right for a second each, and ahead
+/// Returns the records of a movement profile that goes left and right in turns for a second each, and ahead
 /// and back for some time each.
 fn ways(ahead: f64) -> Vec<NamedValue> {
-    let mut records = Vec::new();
+    let flags = ["ForcedLR?", "ForcedFB?", "AvoidRepeatingDodgeDirections"];
+    let mut records = Vec::from(flags.map(|name| (name, Value::Bool(true))));
     records.extend(both(["LeftMinTime", "LeftMaxTime"], 1.0));
     records.extend(both(["RightMinTime", "RightMaxTime"], 1.0));
     records.extend(both(["ForwardMinTime", "ForwardMaxTime"], ahead));

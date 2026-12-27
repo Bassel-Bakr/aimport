@@ -3,6 +3,7 @@
 use crate::common::profiles::{PAUSES, PROFILES, avoids_repeating};
 use crate::file::files::{Losses, Profile};
 use crate::file::format::Value;
+use crate::movement::draws::{self, ENDS, SIDES, similar};
 use crate::movement::recordings::RECORDED;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Crouching, First, Half, Pattern, Range, Start, Swing};
@@ -24,8 +25,7 @@ pub(crate) const TURNS: &str = "it always turns around when its movement profile
 const SOME_PAUSES: &str = "it only stops at some changes of its direction in Aimbeast, but here it always does for less time";
 
 /// Reason for directions that are chosen at random.
-const RANDOM_DIRECTION: &str =
-    "Aimbeast chooses the next direction at random, but here the directions alternate";
+const RANDOM_DIRECTION: &str = "Aimbeast chooses the next direction at random, but here the directions alternate, for as long on average as all in a row";
 
 /// Reason for a bot with a movement profile that has no weight.
 const KEEPS_PROFILE: &str = "it keeps its movement profile more often in Aimbeast, where the random choice ends at \
@@ -179,8 +179,18 @@ pub(crate) fn chosen(
             ..Swing::default()
         })
     };
-    let sideways = swing("Left", "Right", sure_sides, PAUSES[0]);
-    let forward = swing("Forward", "Back", sure_ends, PAUSES[1]);
+    let mut sideways = swing("Left", "Right", sure_sides, PAUSES[0]);
+    let mut forward = swing("Forward", "Back", sure_ends, PAUSES[1]);
+    let draw = |swing: &mut Option<Swing>, is_sure: bool, way: draws::Way| {
+        let own = swing.filter(|it| !is_sure && it.there.max > 0.0 && it.back.max > 0.0)?;
+        let draws = way.draws(profile);
+        *swing = Some(similar(&draws, own.pause));
+        Some(draws)
+    };
+    let draws = [
+        draw(&mut sideways, sure_sides, SIDES),
+        draw(&mut forward, sure_ends, ENDS),
+    ];
     caveats.extend(crouching_caveat);
     let weights = |directions: [&str; 2]| {
         directions.map(|direction| profile.number(&format!("{direction}Weight")).max(0.0))
@@ -205,6 +215,7 @@ pub(crate) fn chosen(
     let pattern = Pattern {
         sideways,
         forward,
+        draws,
         first,
         crouching,
         ..Pattern::default()

@@ -1,0 +1,102 @@
+//! Reads how a bot draws its next direction if it does not take two of them in turns (docs/porting-followup.md, C-101).
+
+#[cfg(test)]
+mod tests;
+
+use crate::common::profiles::avoids_repeating;
+use crate::file::files::Profile;
+use contracts::scenario::profiles::{Draws, Range, Swing};
+
+/// One way of a bot: to the sides, or ahead and back.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Way {
+    /// The names of its two directions.
+    pub directions: [&'static str; 2],
+    /// The names of the directions whose weights also count, though they lead another way.
+    others: &'static [&'static str],
+    /// How often the game asks for both directions until it rests.
+    tries: i32,
+    /// The switch with which the bot never rests.
+    forced: &'static str,
+}
+
+/// To the left and to the right.
+pub(crate) const SIDES: Way = Way {
+    directions: ["Left", "Right"],
+    others: &[],
+    tries: 2,
+    forced: "ForcedLR?",
+};
+
+/// Ahead and back.
+pub(crate) const ENDS: Way = Way {
+    directions: ["Forward", "Back"],
+    others: &["Left", "Right"],
+    tries: 1,
+    forced: "ForcedFB?",
+};
+
+impl Way {
+    /// Returns how a bot draws its next direction on this way, if it does not take both in turns.
+    pub fn draws(&self, profile: &Profile) -> Draws {
+        let weight = |name: &&str| profile.number(&format!("{name}Weight")).max(0.0);
+        let own = self.directions.each_ref().map(weight);
+        let all = own.iter().sum::<f64>() + self.others.iter().map(weight).sum::<f64>();
+        let shares = own.map(|own| if all > 0.0 { own / all } else { 0.0 });
+        let times = self
+            .directions
+            .map(|name| profile.range(&format!("{name}MinTime"), &format!("{name}MaxTime")));
+        let [there, back] = times;
+        Draws {
+            chances: chances(shares, self.tries, profile.flag(self.forced)),
+            turns: avoids_repeating(profile).then_some(shares),
+            times,
+            rest: if self.others.is_empty() {
+                Range::new(
+                    f64::midpoint(there.min, back.min),
+                    f64::midpoint(there.max, back.max),
+                )
+            } else {
+                back
+            },
+        }
+    }
+}
+
+/// Returns the chances of two directions with these shares of the weights. The game asks for one after the other some
+/// times, in either order, and then takes any of them if the bot must not rest.
+fn chances([there, back]: [f64; 2], tries: i32, is_forced: bool) -> [f64; 2] {
+    let missed = (1.0 - there) * (1.0 - back);
+    let all_missed = missed.powi(tries);
+    let rounds = if missed < 1.0 {
+        (1.0 - all_missed) / (1.0 - missed)
+    } else {
+        0.0
+    };
+    let any = if is_forced { all_missed / 2.0 } else { 0.0 };
+    let one = |own: f64, other: f64| own * (1.0 - other / 2.0) * rounds + any;
+    [one(there, back), one(back, there)]
+}
+
+/// Returns a movement in turns that is similar to such draws: each way lasts as long as all in a row in one direction, and each
+/// pause as long as the rests between them.
+pub(crate) fn similar(draws: &Draws, pause: Range) -> Swing {
+    use contracts::scenario::profiles::Half::{Back, There};
+    let rests = |chances: [f64; 2]| (1.0 - chances[0] - chances[1]).max(0.0);
+    let all_rests = draws.rest.mean() / (1.0 - rests(draws.chances));
+    let halves = [There, Back].map(|half| {
+        let index = usize::from(half == Back);
+        let next = draws.after(Some(half));
+        let others = 1.0 - next[index];
+        let time = draws.times[index];
+        let way = Range::new(time.min, 2.0 * time.mean() / others - time.min);
+        (way, rests(next) / others * all_rests)
+    });
+    let [(there, one), (back, other)] = halves;
+    Swing {
+        there,
+        back,
+        pause: Range::new(pause.min, pause.max + one + other),
+        ..Swing::default()
+    }
+}

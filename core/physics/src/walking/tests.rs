@@ -257,3 +257,42 @@ fn bots_are_lifted() {
         assert!(is_near, "{pushes:?} {jetpack:?}: {}", climb.speed);
     }
 }
+
+/// A bot draws each next direction and each rest with their chances, and never the same direction twice in a row if it may not.
+#[test]
+fn bots_draw_their_next_direction() {
+    let second = Range::new(1.0, 1.0);
+    let swing = Swing {
+        there: second,
+        back: second,
+        ..Swing::default()
+    };
+    for (turns, wanted) in [(None, [0.5, 0.3]), (Some([0.6, 0.4]), [0.3505, 0.2577])] {
+        let draws = Draws {
+            chances: [0.5, 0.3],
+            turns,
+            times: [second; 2],
+            rest: second,
+        };
+        let mut dice = Dice(1);
+        let mut own = Own::new(Some(swing), None, &mut dice);
+        own.begin(Some(draws), &mut dice);
+        let (mut counts, mut repeats, mut last) = ([0.0_f64; 2], 0, None);
+        for step in 0..100_000 {
+            let now = f64::from(step);
+            own.pass(now, &mut dice);
+            let half = own.half(now);
+            if let Some(half) = half {
+                counts[usize::from(half == Half::Back)] += 1e-5;
+            }
+            repeats += usize::from(half.is_some() && half == last);
+            last = half;
+        }
+        let mut pairs = counts.iter().zip(wanted);
+        assert!(
+            pairs.all(|(found, wanted)| (found - wanted).abs() < 0.01),
+            "{counts:?}"
+        );
+        assert_eq!(repeats == 0, turns.is_some());
+    }
+}

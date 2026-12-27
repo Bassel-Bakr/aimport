@@ -4884,3 +4884,35 @@ which 88 turned around more than 0.025 s too late, and 188 fly with it, of which
 
 **Not covered.** `CrouchingAcceleration` replaces `Acceleration` while a bot crouches. `EnableQuakeMovement` has `MaxAirSpeed` in the air (3
 scenarios). At exactly the highest speed, the rounding of the game decides whether `AerialFriction` acts.
+
+## C-101: Directions that a bot draws anew each time
+
+**Aimbeast [run in the interpreter]** (`UpdateNextMovementLR`, offsets 62758 to 65410, and `UpdateNextMovementFB`, 69971 to 72455). With `ForcedLR?` (or
+`ForcedFB?`) and `AvoidRepeatingDodgeDirections`, a bot takes both directions in turns (C-040). Without one of them, it draws the next one each time
+that the last one is over, and can get the same one again, or rest:
+
+- The game asks for both directions, one after the other in a random order. The chance of each is its share of the weights: for left and
+  right, of those two, and for ahead and back, of all four. So with four equal weights, a bot goes ahead with 22%, back with 22%, and rests with 56%.
+- Left and right are asked for twice. If both miss each time, a forced bot takes any of them, and others rest: for the mean time of both sides, or for the time of the way back.
+- A bot that avoids repeating but is not forced is only asked for the other direction, once. After a rest, it can take both.
+
+`directions.tsv` has the chances of the game, and a test compares them with those of the reader.
+
+**How many.** Left and right: 114 own scenarios of Aimbeast with forced bots that can repeat, and 5 with others. Ahead and back without a distance: 37 and 33.
+Conversions from KovaaKs always avoid repeating.
+
+**AimPort.** The simulation of Aimbeast draws like the game. KovaaKs only knows directions in turns, so a conversion gets times that are as long
+on average as all in a row in one direction, and pauses for the rests (`draws.rs`). The order stays different, and the report says that. Until 0.1.0-beta.9, both
+took the time of a single way, so these bots turned around almost twice as often as in the game.
+
+93 installed bots, 60 s with three seeds, turns per second:
+
+| | Game | Until 0.1.0-beta.9 | Simulation now | Movement in turns |
+|---|---|---|---|---|
+| left and right, forced (50 bots) | 1.18 | 2.09 | 1.23 | 1.17 |
+| ahead and back, forced (14) | 0.58 | 1.02 | 0.55 | 0.54 |
+| ahead and back, not forced (27) | 0.26 | 4.47 | 0.31 | 0.44 |
+| share of rest there | 91% | 30% | 92% | 91% |
+
+**Limits.** If one of the two directions has the weight 0 or no time, the bot stays as it was: only the other one is used. In the game, a forced bot also takes a
+direction with the weight 0 now and then, and a time of 0 never ends.
