@@ -1233,6 +1233,16 @@ changes nothing. Bots that take their profiles in order do not release the key a
 because `FUN_1411d8060` stores the new place in `bot+0x738` before it calls `FUN_1411d5eb0`, which
 compares with it **[confirmed]** (version 3.9.10). See "Profiles in their order" below.
 
+A death releases the keys and draws again too, whatever the order of the profiles is (`FUN_1411caa70`), and a new body changes nothing about them
+(`FUN_1411d0050`) **[confirmed: the functions were run]**. So the intervals begin with the death and go on while the bot is dead, changes of its profile included, and a bot may
+come back with its jump key down. The crouch key does the same, and so do the keys of a bot that holds both in turns or flies up and down with them. Such a bot
+goes on with the other key than the last one (`+0x7d8`). A time of 0 is no time for the engine, so a bot with it decides only once for each profile and life.
+Since 2026-12-27, the simulation plays all of that. Before, only crouching began anew at a change of the profile, a flyer kept the times of its first
+profile, and each life began with new keys. 134 installed scenarios have bots with several profiles that use these keys, and 249 have ones that come back
+after a pause. With the same random numbers, 798 of 800 random bots with up to three profiles, deaths and both keys pressed them in the simulation as in the
+game's functions for 20 s, and the other two decided in the very frame of another event. A bot with its profiles in order also stays with keys in turns
+or by chance until its next death, whatever its next profile says, which the simulation does not play: only DotTS has such a bot. The conversion already counted the draws at a change (below), and Aimbeast has nothing like the keys of a dead bot.
+
 **Aimbeast [confirmed].** Each swap starts the jump timer anew (`LoadMovementProfile`, `InitLMP`,
 `JumpATimer`), also with `FinishDodgeBeforeSwap?`, where only the direction waits. The first try comes after
 the whole `JumpTimer`, so a bot never jumps if its profiles are shorter. From `GameVersion` 2.2 of the
@@ -1527,6 +1537,8 @@ blocked for `AIReuseTimer`, even if it was not ready. It is ready with a charge 
 over since its last use. One charge comes back each `ChargeTimer`. With `AIReuseTimer=0`, the ability stays blocked after
 its first try, because the timer of the engine ignores a time of 0 (`FUN_1431b3f30`). `core/tests/recorded/c031_tries.tsv` has the
 times between two uses for the settings of all 152 installed scenarios whose bots use a movement ability by themselves.
+`AbilityGlobalCooldown` does nothing to a bot [run]: the pause that all abilities share only stops those that a player starts with a key (`FUN_1411f44c0`), and a bot
+starts its abilities without that (`FUN_1411f4da0`). 14 scenarios set it for a bot.
 
 A movement ability with an `AbilityDuration` sets the speed to `MainVelocity` for that time, along the
 pressed keys, or where the bot looks if it presses none or without `MainVelocitySetToMovementKeys`
@@ -2342,7 +2354,7 @@ Nothing of it was tried in the game. No installed map in the Reflex format has t
 
 ## C-042: Walls that throw bots back
 
-**KovaaKs [read in the code].** With `BounceOffWalls`, whatever a character hits while it does not stand mirrors
+**KovaaKs [read in the code and in the Blueprint `FPSCharacter`].** With `BounceOffWalls`, whatever a character hits while it does not stand mirrors
 the speed that it had at the start of the frame (`FUN_1412104e0`). Nothing of the speed is lost, and ceilings do it
 too. A character on the ground never bounces, and landing on a floor counts as standing.
 
@@ -2737,7 +2749,7 @@ while it lasts. A condition for the distance is not converted. Nothing of it was
 
 ## C-051: Paths along waypoints
 
-**KovaaKs [read in the files; how a bot follows inferred].** A spawn point of a JSON map can have `Path`, a list of
+**KovaaKs [read in the files; how a bot follows confirmed by runs, see below].** A spawn point of a JSON map can have `Path`, a list of
 waypoint names, and `LoopingPath`. A bot whose movement pattern has a `WaypointLogic` other than `Ignore`
 (`FollowAimAtWaypoint`, `FollowAimAtTarget`, `FollowUntilCombat`) heads for the first waypoint, then for the next one,
 with its own speed and acceleration, and with `LoopingPath` back to the first one after the last. That the path takes

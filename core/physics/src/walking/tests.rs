@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::PHYSICS;
-use contracts::scenario::profiles::{Jetpack, JumpKey};
+use contracts::scenario::profiles::{Held, Jetpack, JumpKey};
 
 /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
 /// before. It uses no keys.
@@ -185,8 +185,9 @@ fn keys_in_turns_leave_time_for_the_other_one() {
     let mut dice = Dice(1);
     let mut climb = Climb::new(None, &mut dice);
     let held = (0..12).map(|half| {
-        climb.press(Some(jumps), f64::from(half) * 0.5, &mut dice);
-        climb.is_held
+        let now = f64::from(half) * 0.5;
+        climb.press(&Movement::default(), Some(jumps), now, &mut dice);
+        climb.key.is_down
     });
     let held: Vec<_> = held.collect();
     let round = [true, true, false, false, false, false];

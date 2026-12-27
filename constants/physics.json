@@ -42,6 +42,9 @@
     "strength": [0.4, 0.9],
     "changes": [0.4, 1.0]
   },
+  "keys": {
+    "shortest": 0.001
+  },
   "obstacles": {
     "rounding": 1e-6,
     "projections": 40,

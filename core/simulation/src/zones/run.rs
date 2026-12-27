@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use super::keys::restart;
 use super::tape::Tape;
 use super::{Fate, Run, Thrown, Traveler, above_floor, renew, renew_upright, rise};
 use crate::SIMULATION;
@@ -11,6 +12,7 @@ use physics::PHYSICS;
 
 use physics::obstacles::Around;
 use physics::walking::{Body, Drive, Walls, directions, dot, moved};
+use std::ptr;
 
 impl<'a> Run<'a> {
     /// Plays it, and returns when the character died.
@@ -221,6 +223,7 @@ impl<'a> Run<'a> {
     /// Lets it take another pattern, and decide about its keys.
     pub(super) fn decide(&mut self, now: f64) {
         if now >= self.until {
+            let last = self.pattern;
             self.pattern = self.traveler.pattern(&mut self.came, &mut self.dice);
             let pattern = self.pattern;
             self.until = self.traveler.pattern_end(now, pattern, &mut self.dice);
@@ -232,6 +235,10 @@ impl<'a> Run<'a> {
                 renew(&mut self.sides, first.sideways, aside, true, now, dice);
                 renew(&mut self.ahead, first.forward, along, false, now, dice);
                 renew_upright(&mut self.climb.upward, pattern, now, dice);
+                if last.is_none_or(|last| !ptr::eq(pattern, last)) {
+                    let climb = &mut self.climb;
+                    restart(&mut climb.key, &mut climb.upward, pattern, now, dice);
+                }
             }
             self.rewind(now);
         }

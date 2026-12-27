@@ -7,6 +7,7 @@
 
 use super::crowd::Blocker;
 use super::growth::Growth;
+use super::keys::Keys;
 use super::role::Role;
 use super::{Fate, Run, begins_back, renew, renew_upright};
 use crate::SIMULATION;
@@ -14,7 +15,7 @@ use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Path;
 use contracts::scenario::profiles::{
-    Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Renewal, Swing,
+    Approach, Bot, Flight, Heading, Movement, Pattern, Range, Renewal, Swing,
 };
 use contracts::scene::Press;
 use geometry::space::Point;
@@ -25,6 +26,7 @@ use physics::drag::brake;
 
 use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
+use physics::keys::{Key, Place};
 use physics::obstacles::Line;
 use physics::walking::{Own, Walls, directions, moved, time_of};
 use physics::walls::{Rule, Side, Timers, View, end_time, leads_away, obey};
@@ -85,41 +87,6 @@ struct Chances {
     stoops: Dice,
 }
 
-/// Whether a bot crouches.
-#[derive(Debug, Default)]
-struct Stoop {
-    /// How many times and pauses are over, if it crouches in turns.
-    count: usize,
-    /// Whether it crouches now.
-    is_down: bool,
-    /// Until when that stays.
-    until: f64,
-}
-
-impl Stoop {
-    /// Decides again if it is time for that. A bot that crouches in turns holds the other key first.
-    fn step(&mut self, crouching: &Crouching, now: f64, dice: &mut Dice) {
-        while now >= self.until {
-            let time = match crouching.held {
-                Held::ByChance(chance) => {
-                    self.is_down = dice.roll() < chance;
-                    draw(crouching.interval, dice).max(PHYSICS.clock.frame)
-                }
-                Held::InTurns { pause } if self.count % 2 == 1 => {
-                    self.is_down = false;
-                    draw(pause, dice)
-                }
-                Held::InTurns { .. } => {
-                    self.is_down = self.count % 4 == 2;
-                    draw(crouching.interval, dice).max(PHYSICS.clock.frame)
-                }
-            };
-            self.count += 1;
-            self.until += time;
-        }
-    }
-}
-
 impl Chances {
     /// Returns those of the bot with a number.
     fn new(seed: u64) -> Self {
@@ -172,6 +139,8 @@ pub struct Past {
     turns: f64,
     /// What its rule for walls is about to do.
     timers: Option<Timers>,
+    /// What it does with its keys.
+    keys: Keys,
 }
 
 /// Gives a bot the manner of its game for one of its patterns.
@@ -216,7 +185,7 @@ pub struct Actor<'a, R> {
     /// Its dash, if it makes one.
     rush: Option<Rush>,
     /// Whether it crouches.
-    stoop: Stoop,
+    stoop: Key,
     /// How wide and how high it is, as multiples of what it is at first.
     size: [f64; 2],
     /// Its jetpack with its own times, once it uses one.
@@ -295,7 +264,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             dashes,
             stops,
             rush: None,
-            stoop: Stoop::default(),
+            stoop: Key::default(),
             size: [1.0; 2],
             burner: None,
             crossing: None,
@@ -429,12 +398,25 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.adapt(now);
     }
 
+    /// Goes on with the keys of its last life. In its first one, the first key is that for up.
+    fn recall(&mut self, keys: Option<Keys>) {
+        let upright = self.run.pattern.and_then(Pattern::upright);
+        let upward = self.run.climb.upward;
+        match keys {
+            Some(keys) if upright.is_none() => self.hold(keys),
+            Some(keys) => self.hold(Keys { upward, ..keys }),
+            None if upward.swing.is_none() => self.run.climb.upward.is_back = true,
+            None => {}
+        }
+    }
+
     /// Takes its first times, and its first directions if this is its first life or they come back in each.
     fn enter(&mut self, renewal: Renewal, now: f64) {
         let past = self.past.take();
         if let Some(timers) = past.and_then(|past| past.timers) {
             self.manner.turns[0].recall(timers);
         }
+        self.recall(past.map(|past| past.keys));
         let Self { run, chances, .. } = self;
         let mut patterns = self.role.traveler.patterns.iter();
         let is_now = |it: &Sourced<Pattern>| run.pattern.is_some_and(|now| ptr::eq(now, &it.value));
@@ -482,6 +464,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.choose(now);
         self.finish(now);
         let renewal = self.run.pattern?.renewal?;
+        let keys = self.grip();
         let Self {
             run,
             chances,
@@ -499,12 +482,15 @@ impl<'a, R: Rule> Actor<'a, R> {
             ],
             turns: run.ahead.until - now,
             timers: manner.turns[0].timers().map(|it| it.since(now)),
+            keys: keys.since(now),
         };
         if renewal.at_spawn {
             past.until = f64::INFINITY;
         }
         let traveler = &self.role.traveler;
         let mut pattern = run.pattern?;
+        let pair = [&mut chances.height, &mut chances.stoops];
+        past.keys.restart(pattern, 0.0, pair);
         while past.until.min(past.turns) < time {
             if past.turns <= past.until {
                 let time = pattern
@@ -518,9 +504,16 @@ impl<'a, R: Rule> Actor<'a, R> {
                 manner.turns[0].idle(timers, [last, past.until], &mut chances.sides);
             }
             last = past.until;
+            let pair = [&mut chances.height, &mut chances.stoops];
+            past.keys.idle(pattern, past.until, pair);
             let dice = &mut chances.patterns;
-            past.turn = self.role.next(past.turn, &mut past.came, dice);
+            let before = past.turn;
+            past.turn = self.role.next(before, &mut past.came, dice);
             pattern = &traveler.patterns[past.turn].value;
+            if past.turn != before && !self.role.bot.patterns_in_order {
+                let pair = [&mut chances.height, &mut chances.stoops];
+                past.keys.restart(pattern, past.until, pair);
+            }
             *manner = (self.manners)(self.role.bot, Some(pattern));
             let renewal = pattern.renewal?;
             let [mut sides, mut ahead] = past.is_back.map(Own::still);
@@ -549,6 +542,9 @@ impl<'a, R: Rule> Actor<'a, R> {
                 .pattern_end(past.until, Some(pattern), &mut chances.patterns)
                 .max(past.until + PHYSICS.clock.frame);
         }
+        let pair = [&mut chances.height, &mut chances.stoops];
+        past.keys.idle(pattern, time, pair);
+        past.keys = past.keys.since(time);
         past.until -= time;
         past.turns -= time;
         if let Some(timers) = &mut past.timers {
@@ -574,11 +570,47 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.movement.air_jumps = None;
         }
         self.crossing = self.manner.sweep.map(|sweep| self.crossing(sweep, now));
-        self.stoop = Stoop {
-            until: now,
-            ..Stoop::default()
-        };
+        if self
+            .run
+            .pattern
+            .is_none_or(|pattern| pattern.renewal.is_none())
+        {
+            self.stoop = Key::default();
+            self.stoop.restart(now);
+        }
         self.stoop(now);
+    }
+
+    /// Returns what it does with its keys.
+    fn grip(&self) -> Keys {
+        let climb = &self.run.climb;
+        Keys {
+            jump: climb.key,
+            crouch: self.stoop,
+            upward: climb.upward,
+        }
+    }
+
+    /// Does something else with its keys.
+    fn hold(&mut self, keys: Keys) {
+        self.stoop = keys.crouch;
+        self.run.climb.key = keys.jump;
+        self.run.climb.upward = keys.upward;
+    }
+
+    /// Goes on with its keys in another pattern. It only lets them go if its patterns come by chance.
+    fn regrip(&mut self, now: f64) {
+        let Some(pattern) = self.run.pattern else {
+            return;
+        };
+        let mut keys = self.grip();
+        if !self.role.bot.patterns_in_order {
+            let pair = [&mut self.chances.height, &mut self.chances.stoops];
+            keys.restart(pattern, now, pair);
+        } else if pattern.upright().is_none() {
+            keys.upward.change(pattern.upward, None);
+        }
+        self.hold(keys);
     }
 
     /// Returns its way through its distance from now on, in the direction in which it moves.
@@ -635,7 +667,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         let own = &self.role.bot.character.movement;
         let crouching = self.run.pattern.and_then(|pattern| pattern.crouching);
         let [speed, acceleration] = crouching.map_or([1.0; 2], |crouching| {
-            self.stoop.step(&crouching, now, &mut self.chances.stoops);
+            let how = (crouching.interval, crouching.held);
+            let dice = &mut self.chances.stoops;
+            self.stoop.step(Place::Second, how, now, dice);
             if self.stoop.is_down {
                 [crouching.speed, crouching.acceleration]
             } else {
@@ -763,6 +797,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             if self.turn == last {
                 return;
             }
+            self.regrip(since);
         } else if pattern.is_some_and(|it| it.turns) {
             let both = [
                 (&mut run.sides, &mut chances.sides),

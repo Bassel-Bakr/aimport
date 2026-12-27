@@ -7,7 +7,7 @@ use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{
-    Boost, Dash, Draws, Freeze, Half, Jumps, Leg, Renewal, Start, Swing, WallTurn,
+    Boost, Crouching, Dash, Draws, Freeze, Half, Held, Jumps, Leg, Renewal, Start, Swing, WallTurn,
 };
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;

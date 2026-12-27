@@ -18,6 +18,8 @@ pub struct Physics {
     pub distances_crossing: DistancesCrossing,
     /// Those of `drag`.
     pub drag: Dragging,
+    /// Those of `keys`.
+    pub keys: Keys,
     /// Those of `heights::body`.
     pub heights_body: HeightsBody,
     /// Those of `heights::look`.
@@ -36,6 +38,14 @@ pub struct Physics {
     pub walking: Walking,
     /// Those of `walls`.
     pub walls: Walls,
+}
+
+/// Those of `keys`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Keys {
+    /// Shortest interval in which a bot holds a key or not. A game decides once in each of its frames at most.
+    pub shortest: f64,
 }
 
 /// Those of `drag`.

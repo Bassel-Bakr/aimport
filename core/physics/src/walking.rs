@@ -13,15 +13,16 @@ use std::slice;
 use crate::distances::draw;
 
 use crate::heights::dice::Dice;
+use crate::keys::{Key, Place};
 use crate::obstacles::{Line, Outline};
 
 use contracts::scenario::profiles::{
-    Directions, Draws, Half, Held, Jumps, Movement, Range, Start, Swing,
+    Directions, Draws, Half, Jumps, Movement, Range, Start, Swing,
 };
 use geometry::space::{Point, Rotation};
 
 /// A movement to and fro with its times.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Own {
     /// The times, if it moves there.
     pub swing: Option<Swing>,
@@ -115,6 +116,33 @@ impl Own {
     /// Takes one of the two directions at once, or after the pause that it makes now, which leads to the opposite one.
     pub fn face(&mut self, now: f64, is_back: bool) {
         self.is_back = is_back != (now < self.rests);
+    }
+
+    /// Lets it take another movement at once, and go in the direction that comes after its last one.
+    pub fn restart(&mut self, swing: Option<Swing>, now: f64, dice: &mut Dice) {
+        self.swing = swing;
+        self.go(now, self.is_back == (now < self.rests), false, dice);
+    }
+
+    /// Turns around until a time without anybody who moves.
+    pub fn idle(&mut self, time: f64, dice: &mut Dice) {
+        while self.until < time {
+            let since = self.until;
+            self.next(since, dice);
+            self.until = self.until.max(since + PHYSICS.keys.shortest);
+        }
+    }
+
+    /// Returns it with times that count from another moment on.
+    pub fn since(self, now: f64) -> Self {
+        Self {
+            rests: self.rests - now,
+            until: self.until - now,
+            last: self.last - now,
+            again: self.again - now,
+            ends: self.ends - now,
+            ..self
+        }
     }
 
     /// Begins the time for its way anew, like that of a first way. A pause goes on, and begins anew if that time ends in
@@ -298,10 +326,15 @@ impl Used {
             return false;
         }
         if !is_held {
-            self.air = false;
-            self.ground &= !(stands || key.remembers);
+            self.release(movement, stands);
         }
         is_held && !(if stands { self.ground } else { self.air })
+    }
+
+    /// Notes that the key is up.
+    pub fn release(&mut self, movement: &Movement, stands: bool) {
+        self.air = false;
+        self.ground &= !(stands || movement.jump_key.is_some_and(|key| key.remembers));
     }
 
     /// Uses the key for a jump.
@@ -335,12 +368,10 @@ pub struct Climb {
     pub stands: bool,
     /// How many jumps it has left in the air. It has none before it first lands.
     left: u32,
-    /// Whether it holds its jump key.
-    is_held: bool,
+    /// Its jump key.
+    pub key: Key,
     /// What its jump key was used for.
     used: Used,
-    /// When it decides about the key again.
-    until: f64,
     /// When it last jumped.
     jumped: f64,
     /// Its own movement up and down.
@@ -356,9 +387,8 @@ impl Climb {
             drive: Drive::default(),
             stands: false,
             left: 0,
-            is_held: false,
+            key: Key::default(),
             used: Used::default(),
-            until: 0.0,
             jumped: f64::NEG_INFINITY,
             upward: Own::new(upward, None, dice),
         }
@@ -388,7 +418,7 @@ impl Climb {
             self.speed += lift * frame;
             self.fly(movement, now, dice);
         } else if movement.gravity != 0.0 || pushes.is_some() {
-            let is_pressed = self.press(jumps, now, dice);
+            let is_pressed = self.press(movement, jumps, now, dice);
             self.jump(movement, is_pressed, now, dice);
             before = Some(self.speed);
             self.fall(movement, lift, now);
@@ -414,7 +444,7 @@ impl Climb {
         if movement.flight.is_some() {
             [way > 0.0, way < 0.0]
         } else {
-            [self.is_held, false]
+            [self.key.is_down, false]
         }
     }
 
@@ -456,29 +486,28 @@ impl Climb {
 
     /// Lets a player hold the jump key or not.
     pub fn hold(&mut self, movement: &Movement, is_held: bool, now: f64, dice: &mut Dice) {
-        let is_pressed = is_held && !self.is_held;
-        self.is_held = is_held;
+        let is_pressed = is_held && !self.key.is_down;
+        self.key.is_down = is_held;
         self.jump(movement, is_pressed, now, dice);
     }
 
     /// Lets it decide about its jump key, and tells whether it presses the key now.
-    fn press(&mut self, jumps: Option<Jumps>, now: f64, dice: &mut Dice) -> bool {
-        let Some(jumps) = jumps.filter(|_| now >= self.until) else {
+    fn press(
+        &mut self,
+        movement: &Movement,
+        jumps: Option<Jumps>,
+        now: f64,
+        dice: &mut Dice,
+    ) -> bool {
+        let Some(jumps) = jumps else {
             return false;
         };
-        let was_held = self.is_held;
-        let is_other = was_held && matches!(jumps.held, Held::InTurns { .. });
-        self.is_held = match jumps.held {
-            Held::ByChance(share) => dice.roll() < share,
-            Held::InTurns { .. } => !was_held,
-        };
-        self.until = now + draw(jumps.interval, dice);
-        if let Held::InTurns { pause } = jumps.held
-            && is_other
-        {
-            self.until += draw(pause, dice) + draw(pause, dice);
+        let how = (jumps.interval, jumps.held);
+        let was_up = self.key.step(Place::First, how, now, dice);
+        if was_up {
+            self.used.release(movement, self.stands);
         }
-        self.is_held && !was_held
+        self.key.is_down && was_up
     }
 
     /// Gives it a speed up from something that lifts it. It stays on the floor if gravity is stronger.
@@ -489,7 +518,7 @@ impl Climb {
 
     /// Lets it jump from the ground or in the air.
     fn jump(&mut self, movement: &Movement, is_pressed: bool, now: f64, dice: &mut Dice) {
-        let key = [is_pressed, self.is_held];
+        let key = [is_pressed, self.key.is_down];
         if !self.used.works(movement, key, self.stands, now) {
             return;
         }
@@ -511,7 +540,7 @@ impl Climb {
     /// Lets it fall. The pushes of others and its own jetpack can lift it.
     fn fall(&mut self, movement: &Movement, lift: f64, now: f64) {
         let jetpack = movement.jetpack.filter(|jetpack| {
-            self.is_held && self.speed < jetpack.speed && now >= self.jumped + jetpack.delay
+            self.key.is_down && self.speed < jetpack.speed && now >= self.jumped + jetpack.delay
         });
         let up = lift + jetpack.map_or(0.0, |jetpack| jetpack.acceleration);
         let pull = movement.gravity * SCENARIO.map.gravity;
