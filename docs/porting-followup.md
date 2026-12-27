@@ -919,7 +919,8 @@ the one of the bot.
 **Times begin anew [run]** (`c013_renewals.tsv`, 3.9.10 and 3.9.16). At each end of this time, `FUN_1411d8060` begins the profile, also if it is the
 only one of the bot. It draws the time of the way ahead or back (`FUN_1411d6cd0`, without its factor) and to the side (`FUN_1411d6320`, with
 the factor of the way that the bot goes) again. The bot keeps its direction, unless `EverySpawn` returns it to the first one (C-040), and
-a pause goes on. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 5 s ("voxTargetSwitch") turns around 1.8 times in 30 s, not
+a pause goes on. If the new time ends in that pause and the profile has no pause, the bot turns around then, and once more when the old
+pause is over. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 5 s ("voxTargetSwitch") turns around 1.8 times in 30 s, not
 6.9 times. Without `RestartDodgeProfileTimerOnRespawn`, the profile, its time and the way ahead or back go on from life to life. Until
 2026-12-27, AimPort did none of that. Of 1,148 installed scenarios with bots that turn around, 516 had a bot that was more than 10% off in how often it does.
 
@@ -929,7 +930,11 @@ a pause goes on. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 
 - **To KovaaKs.** A bot with one profile gets a time of 10 hours, because the times of its ways must not begin anew. Before, it had the 1 to 60 s of the
   template. With several profiles, the way at each change takes another time, which the report says.
 - **Limits.** Long and short ways follow each other by chance, not in the order that the profiles lead to. If a turn and the end of a profile
-  are only some milliseconds apart, the frame rate decides which one comes first, in the game too: 8 of the 90 recorded bots differ for that reason.
+  are less than a frame apart, the frame rate can decide which one comes first, in the game too: 3 of the 90 recorded bots differ for that reason.
+- **Playback [run]** (3.9.10 and 3.9.16). The functions of the game and `Actor` got the same settings and the same random numbers: turns, pauses, the
+  choice of profiles, their times, deaths and spawns of 12,000 random bots of 20 s, the game with 4,800 frames per second. 11,939 pressed the same
+  keys at the same times in all 473,000 changes. The others are ties of less than a millisecond, and with twice as many frames only half of them are left.
+  This found that a turn right before the end of a profile or before a death got lost. Bots without walls and without a distance only.
 
 Both directions are converted. How much of its time a bot takes a profile is its weight times how long
 the profile lasts, and this now decides which profiles count most, for example for the only speed of an

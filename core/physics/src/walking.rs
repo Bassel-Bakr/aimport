@@ -117,7 +117,7 @@ impl Own {
     }
 
     /// Begins the time for its way anew, like that of a first way. A pause goes on, and begins anew if that time ends in
-    /// it.
+    /// it. Without a pause it moves then, and turns around again when the old pause is over.
     pub fn renew(&mut self, now: f64, dice: &mut Dice) {
         let Some(swing) = self.swing else { return };
         let rests = now < self.rests;
@@ -128,7 +128,11 @@ impl Own {
             return;
         }
         if until < self.rests {
+            let last = self.rests;
             self.go(until, self.is_back, true, dice);
+            if self.rests <= until {
+                self.until = self.until.min(last);
+            }
         } else {
             self.until = self.rests + draw(time_of(&swing, self.is_back), dice);
         }

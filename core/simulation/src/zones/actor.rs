@@ -18,6 +18,7 @@ use contracts::scene::Press;
 use geometry::space::Point;
 use physics::distances::crossing::{Crossing, Sweep};
 use physics::distances::{self, FRAME, SPREAD, Way, draw};
+use physics::heights::SOON;
 use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
 use physics::obstacles::Line;
@@ -459,6 +460,9 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Returns what it takes to its next life if it dies now and appears again after a time.
     pub fn past(&mut self, now: f64, time: f64) -> Option<Past> {
+        self.run.pattern?.renewal?;
+        self.choose(now);
+        self.finish(now);
         let renewal = self.run.pattern?.renewal?;
         let Self { run, chances, .. } = self;
         let mut past = Past {
@@ -664,15 +668,25 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.climb.height = 0.0;
     }
 
+    /// Turns around for each time that was over before a moment.
+    fn finish(&mut self, moment: f64) {
+        let Self { run, chances, .. } = self;
+        let [at_sides, at_ends] = &mut self.manner.turns;
+        let before = moment - SOON;
+        end_time(&mut run.sides, at_sides, before, &mut chances.sides);
+        end_time(&mut run.ahead, at_ends, before, &mut chances.ahead);
+    }
+
     /// Takes another pattern when it is time for that.
     fn choose(&mut self, now: f64) {
         if now < self.run.until {
             return;
         }
+        let since = self.run.until.max(now - FRAME);
+        self.finish(since);
         let Self { run, chances, .. } = self;
         let traveler = &self.role.traveler;
         let last = self.turn;
-        let since = run.until.max(now - FRAME);
         self.turn = self.role.next(last, &mut chances.patterns);
         run.pattern = traveler.patterns.get(self.turn).map(|it| &it.value);
         let pattern = run.pattern;

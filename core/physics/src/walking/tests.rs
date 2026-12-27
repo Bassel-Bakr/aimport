@@ -316,3 +316,30 @@ fn bots_draw_their_next_direction() {
         assert_eq!(repeats == 0, turns.is_some());
     }
 }
+
+/// A movement without a pause that begins in one turns around as soon as the time for its way is over, and once more when the
+/// old pause is.
+#[test]
+fn old_pauses_end_with_a_turn() {
+    let always = |time| Range::new(time, time);
+    let swing = |time, pause| Swing {
+        there: always(time),
+        back: always(time),
+        pause: always(pause),
+        ..Swing::default()
+    };
+    let first = Start {
+        half: Half::There,
+        returns: true,
+    };
+    let mut dice = Dice(1);
+    let mut own = Own::new(Some(swing(1.0, 0.6)), Some(first), &mut dice);
+    own.next(1.0, &mut dice);
+    own.change(Some(swing(0.4, 0.0)), None);
+    own.renew(1.1, &mut dice);
+    let ways = [1.45, 1.55, 1.65, 1.95, 2.05].map(|now| {
+        own.pass(now, &mut dice);
+        own.way(now)
+    });
+    assert_eq!(ways, [0.0, -1.0, 1.0, 1.0, -1.0]);
+}

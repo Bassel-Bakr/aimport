@@ -7,7 +7,7 @@ use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{
-    Boost, Dash, Draws, Freeze, Half, Jumps, Leg, Start, Swing, WallTurn,
+    Boost, Dash, Draws, Freeze, Half, Jumps, Leg, Renewal, Start, Swing, WallTurn,
 };
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
@@ -92,6 +92,72 @@ fn bots_go_on_drawing_directions() {
     });
     let turns = ways(bot, 400.0).len();
     assert!((160..240).contains(&turns), "{turns}");
+}
+
+/// A turn that is due right before the time of a pattern ends counts, even if both are in the same frame.
+#[test]
+fn turns_come_before_the_end_of_a_pattern() {
+    let always = |time| Range::new(time, time);
+    let mut bot = runner();
+    let pattern = &mut bot.patterns[0].value;
+    pattern.sideways = Some(Swing {
+        there: always(1.001),
+        back: always(1.001),
+        ..Swing::default()
+    });
+    pattern.time = Some(always(1.005));
+    pattern.renewal = Some(Renewal {
+        returns: [false; 2],
+        at_spawn: true,
+    });
+    let ways = ways(bot, 10.0);
+    assert_eq!(ways.len(), 10, "{ways:?}");
+}
+
+/// A turn that is due right before a death counts for the next life, even if no frame is between them.
+#[test]
+fn turns_come_before_a_death() {
+    let always = |time| Range::new(time, time);
+    let mut bot = runner();
+    let pattern = &mut bot.patterns[0].value;
+    pattern.sideways = Some(Swing {
+        there: always(1.001),
+        back: always(1.001),
+        ..Swing::default()
+    });
+    pattern.first.sideways = Some(Start {
+        half: Half::There,
+        returns: false,
+    });
+    pattern.time = Some(always(100.0));
+    pattern.renewal = Some(Renewal {
+        returns: [false; 2],
+        at_spawn: true,
+    });
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let map = map(&[]);
+    let obstacles = Obstacles::of(&map);
+    let kinds = std::slice::from_ref(&kind);
+    let role = Role::new(&kind, kinds, &map, &obstacles).expect("there is a place for it");
+    let manners = |bot: &Bot, _: Option<&Pattern>| Manner {
+        turns: Turning::pair(None, bot.character.movement.speed),
+        height: Height::Stopped,
+        sweep: None,
+        growth: None,
+    };
+    let mut actor = Actor::new(&role, 1, &manners, false, None);
+    let mut life = |time: f64| {
+        for frame in 0..=60 {
+            actor.step(f64::from(frame) * FRAME);
+        }
+        let past = actor.past(time, 0.5).expect("its times begin anew");
+        past.is_back[0]
+    };
+    assert_eq!([1.0005, 1.0015].map(&mut life), [false, true]);
 }
 
 /// Returns a bot that flies down for 100 s, then up.

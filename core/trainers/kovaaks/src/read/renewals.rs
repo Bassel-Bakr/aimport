@@ -143,8 +143,8 @@ fn is_same(found: &Keys, wanted: &Keys) -> bool {
 }
 
 /// The times and the first directions of bots begin anew like in the game at each end of the time of a movement profile, and
-/// go on from life to life. If a turn and such an end are only some milliseconds apart, the frame rate decides which one comes
-/// first, in the game too, and the bot does something else from then on. So nine of ten have to be the same.
+/// go on from life to life. If a turn and such an end are less than a frame apart, the frame rate can decide which one comes
+/// first, in the game too, and the bot does something else from then on. So 29 of 30 have to be the same.
 #[test]
 fn times_begin_anew_like_in_the_game() {
     let [all, same] = [Cell::new(0), Cell::new(0)];
@@ -159,5 +159,5 @@ fn times_begin_anew_like_in_the_game() {
         Finding::Same
     });
     let [all, same] = [all.get(), same.get()];
-    assert!(same * 10 >= all * 9, "{same} of {all}");
+    assert!(same * 30 >= all * 29, "{same} of {all}");
 }
