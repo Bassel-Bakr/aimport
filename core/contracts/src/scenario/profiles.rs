@@ -365,6 +365,8 @@ pub struct Bot {
     /// Whether the bot always looks the way of its spawn point, so that its directions do not follow the
     /// player.
     pub keeps_view: bool,
+    /// Whether the bot only finds the player, and keeps its distance, once a hit of the player hurts it.
+    pub finds_late: bool,
     /// Whether the bot and other characters block each other.
     pub blocks: bool,
     /// Time between the death and the next spawn.

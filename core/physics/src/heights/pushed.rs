@@ -389,6 +389,7 @@ pub mod samples {
             approach: None,
             gun: None,
             keeps_view: false,
+            finds_late: false,
             blocks: false,
             blast: 0.0,
             scores: true,

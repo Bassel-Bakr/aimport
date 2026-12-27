@@ -79,6 +79,7 @@ fn plain_bot(name: &str) -> Bot {
         pattern_time: Range::default(),
         waits: false,
         keeps_view: false,
+        finds_late: false,
         blocks: false,
         respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
         free_radius: 0.0,

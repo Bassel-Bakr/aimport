@@ -39,6 +39,10 @@ use simulation::judge::Judge;
 const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the same for all its \
                      movement profiles";
 
+/// Reason for a bot that only finds the player once it is hurt.
+const EARLY: &str =
+    "it keeps its distance to the player from the start, and not only once a hit has hurt it";
+
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
@@ -111,6 +115,7 @@ pub(crate) fn write(
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
         records.extend(distance::write::records(keeping));
+        reasons.extend(bot.finds_late.then_some(EARLY));
     }
     if let [pattern] = patterns[..]
         && let Some(recording) = &pattern.value.recording

@@ -186,6 +186,8 @@ pub struct Actor<'a, R> {
     chances: Chances,
     /// Where the middle of the player is.
     player: Point,
+    /// Whether it has not found the player yet, so that it keeps no distance.
+    is_lost: bool,
     /// Whether it waits for the first hit.
     sleeps: bool,
     /// What zones have done to it.
@@ -272,6 +274,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             manners,
             chances,
             player: role.traveler.map.player_spawns[0].position,
+            is_lost: can_wait && role.bot.finds_late,
             sleeps,
             fate: Fate::default(),
             turn: past.map_or(0, |past| past.turn),
@@ -359,6 +362,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Lets a shot hit it, and tells whether that kills it. The first hit wakes it.
     pub fn hit(&mut self, damage: f64, now: f64) -> bool {
+        self.is_lost = false;
         if self.sleeps {
             self.sleeps = false;
             self.run.pattern = if self.role.bot.patterns_in_order {
@@ -947,7 +951,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let run = &self.run;
         let far = self.away();
         let kept = run.pattern.and_then(|it| it.distance);
-        let ahead = match kept.filter(|_| self.crossing.is_none()) {
+        let ahead = match kept.filter(|_| self.crossing.is_none() && !self.is_lost) {
             Some(kept) if far > kept.max => 1.0,
             Some(kept) if far < kept.min => -1.0,
             _ => run.ahead.way(now),

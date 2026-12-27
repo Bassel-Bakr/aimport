@@ -491,6 +491,41 @@ fn bots_dash_stop_and_rise() {
     assert!(top > 150.0, "{top}");
 }
 
+/// A bot that only finds the player once it is hurt keeps no distance before that.
+#[test]
+fn bots_that_find_the_player_late_keep_no_distance() {
+    let mut bot = runner();
+    bot.finds_late = true;
+    let pattern = &mut bot.patterns[0].value;
+    (pattern.sideways, pattern.forward) = (None, None);
+    pattern.distance = Some(Range::new(100.0, 200.0));
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let map = map(&[]);
+    let obstacles = Obstacles::of(&map);
+    let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
+    let manners = |_: &Bot, _: Option<&Pattern>| Manner {
+        growth: None,
+        turns: Turning::pair(None, 1000.0),
+        height: Height::Stopped,
+        sweep: None,
+    };
+    let mut actor = Actor::new(&role, 1, &manners, true, None);
+    let mut second = |from: usize| {
+        for frame in from * 60..(from + 1) * 60 {
+            actor.step(frame as f64 * FRAME);
+        }
+        let away = actor.away();
+        actor.hit(0.0, from as f64 + 1.0);
+        away
+    };
+    let [lost, found] = [0, 1].map(&mut second);
+    assert!(lost > 200.0 && found < lost - 100.0, "{lost} {found}");
+}
+
 /// Returns how far from the player a bot is in each frame of 20 s that sweeps through its distance.
 fn sweeping(chance: f64) -> Vec<f64> {
     let mut bot = runner();

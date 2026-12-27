@@ -186,6 +186,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         pattern_time: moves.time,
         waits: moves.waits,
         keeps_view: profile.flag("LockRotationOnSpawn?"),
+        finds_late: false,
         blocks: profile.flag("EnableBotCollisions?"),
         respawn_delay: rules.delay,
         free_radius: rules.free_radius,

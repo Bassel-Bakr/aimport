@@ -955,6 +955,26 @@ fn distances_are_converted() {
     }
 }
 
+/// A bot that does not aim only finds the player once a hit hurts it. If that hit kills it, it never keeps a distance.
+/// Otherwise it does, and the report says that it begins with that at once.
+#[test]
+fn bots_without_aim_find_the_player_late() {
+    let band = "ToggleForwardBack=true\nMinTargetDistance=300\nMaxTargetDistance=800";
+    let early = "from the start, and not only once a hit has hurt it";
+    for (aim, damage, keeps, is_early) in [
+        ("NoAiming=true", 1, true, true),
+        ("NoAiming=true", 100, false, false),
+        ("NoAiming=false", 100, true, false),
+    ] {
+        let sections = with(&with(PROFILES, "Dodge", band), "A", aim);
+        let gun = format!("DamagePerShot={damage}\nDamageAtMaxRange={damage}");
+        let files = convert("", &with(&sections, "Gun", &gun));
+        files.assert_records("Box - A.bot", &[("KeepDistanceFromPlayer?", flag(keeps))]);
+        let found = reasons(&files, "[Bot Profile] A");
+        assert_eq!(found.contains(early), is_early, "{aim}, {damage}: {found}");
+    }
+}
+
 /// A bot with two profiles gets the mean of their distances by how often it uses them, if these overlap.
 /// Otherwise, it keeps that of the profile in use most.
 #[test]

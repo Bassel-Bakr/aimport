@@ -86,6 +86,11 @@ pub(crate) fn stream(profiles: &Profiles, top: &Settings) -> Option<Stream> {
     })
 }
 
+/// Tells whether the first hit of the player always kills a target with so much health.
+pub(crate) fn kills_at_once(profiles: &Profiles, top: &Settings, health: f64) -> bool {
+    hit_damage(profiles, top).is_some_and(|damage| damage.body >= health)
+}
+
 /// Returns the damage of the player's hits, if it is always the same: one
 /// weapon, no abilities, no explosions, no charging and no damage lost to
 /// distance.

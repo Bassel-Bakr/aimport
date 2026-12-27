@@ -886,6 +886,10 @@ times `AirControl`. Bots of which only the target is raised walk on the ground b
 acceleration, such as PASU RCT AIR BOT 1 with an `AirControl` of 0. A bot that floats with an `AirControl`
 of 1 and one that flies at one height move the same way, so files that go there and back may swap the two.
 
+**Jumps of floating bots.** A body without gravity never lands, so it never jumps, whatever `JumpChance` is. If only the target floats, its body
+does jump on the ground, and the target goes up and down with it. AimPort leaves that out and reports it. Until 2026-12-27, such a bot pressed the
+keys for jumping and crouching in KovaaKs, where they make a flying character go up and down ("VERTICAL RECOIL").
+
 **`AerialFriction` hardly matters for targets that fall [simulated].** Aimbeast has no friction in the air
 (C-002). It would only make a target turn a bit faster. Without it, the speed to the side is 0 to 4% off in
 the median and 10 to 17% in the worst tenth, in 258 scenarios. A higher `AirControl` would halve that for a
@@ -3605,6 +3609,11 @@ turns that, and the tick of the bot leaves it out with `NoAiming` (C-056). So su
 point for its whole life, and strafes along a straight line. Any other bot looks at the player, so it strafes around the
 player on an arc.
 
+**It does not know the player either [run]** (3.9.10 and 3.9.16, 3,000 random bots). A bot looks for the player with its eyes, which
+`NoAiming` turns off (`FUN_1411d3520`). Without a target, `MinTargetDistance` and `MaxTargetDistance` do not count (`FUN_1411d9b10`): it only
+moves ahead and back by its own times, or not at all. The first hit that hurts it gives it the player as its target. 178
+installed scenarios have such bots with a distance, and in 21 they visibly move in another way than with the distance from the start.
+
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L2458-2460). With `LockRotationOnSpawn?`, each frame turns the bot back to the
 rotation of `InitialSpawnTransform`, and its goals to the left, right, ahead and back turn with it. 23 of 78 installed
 bots have it. It is the rotation of the spawn block without its roll (`AI_Spawner_Manager`, `GetNextSpawnPoint` 1178-1957).
@@ -3613,14 +3622,16 @@ of the bot instead (`SetTargetFocus` 730-816).
 
 **Conversion.** `NoAiming` and `LockRotationOnSpawn?` are the same flag of a bot in the neutral scenario, in both
 directions. The simulations of turns at walls (C-039) and of zones (C-041) take the direction of the spawn point for
-such a bot.
+such a bot. If each hit of the player kills it, it loses its distance. Otherwise it keeps it, and in Aimbeast it does that from
+the start, which the report says.
 
 **Why it matters.** 279 KovaaKs scenarios have bots with `NoAiming` that move. Until now, all of them went around the
 player. In "KovaaKs Sandbox Intro Scenario", the bot came down the front of the stairs on the right that way, which the
 user saw on 2026-12-21, and in KovaaKs it never leaves its line.
 A simulation of its strafes over the stairs came down the front in 8 of 32 runs before, and in none now.
 
-**Limits.** Searches for the distance that a bot keeps (C-038) still take the way ahead for the way to the player.
+**Limits.** Searches for the distance that a bot keeps (C-038) still take the way ahead for the way to the player. In KovaaKs, a bot without a
+target takes a random other one of its team in the next frame and keeps its distance to that (`FUN_1411d9410`). AimPort leaves that out.
 
 ## C-072: Check of how bots move
 

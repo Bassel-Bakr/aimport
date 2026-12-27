@@ -76,6 +76,10 @@ fn bot(
     let needs_keys = dashes::needs_keys(&abilities, profile)
         || !character.movement.floats() && boosts::needs_keys(&abilities, profile);
     let mut patterns = patterns(profiles, &found, &body.value, &mut character, needs_keys);
+    let finds_late = profile.flag("NoAiming");
+    if finds_late && !invincible.value && hits::kills_at_once(profiles, top, character.health) {
+        forget_distances(&mut patterns);
+    }
     let shared = movements::share(&body.value, &mut character.movement, &patterns);
     let run = top.number("Timelimit").unwrap_or_default();
     let limit = invincible
@@ -92,6 +96,7 @@ fn bot(
         pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
         waits: profile.flag("StandStillUntilHurt"),
         keeps_view: profile.flag("NoAiming"),
+        finds_late,
         blocks: !body.value.flag("DisableCharacterCollision"),
         respawn_delay: body.value.range("MinRespawnDelay", "MaxRespawnDelay"),
         free_radius: free_radius(&body.value),
@@ -187,6 +192,14 @@ fn arm(
         costs_points,
         foes,
     );
+}
+
+/// Takes the distances away from a bot that only finds the player once a hit hurts it, and dies by that hit
+/// (docs/porting-followup.md, C-071).
+fn forget_distances(patterns: &mut [Sourced<Pattern>]) {
+    for pattern in patterns {
+        pattern.value.distance = None;
+    }
 }
 
 /// Reads the movement patterns of a bot, or none if it neither moves nor crouches, unless
