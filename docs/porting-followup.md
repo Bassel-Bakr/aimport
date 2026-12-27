@@ -1967,6 +1967,10 @@ workshop, in percent:
 | mean | 18.5 | 11.9 | 7.9 |
 | nine of ten are below | 39.8 | 30.1 | 14.3 |
 
+These numbers are from before the late turns above. With them, 1,737 bots of all installed scenarios are 9.4% off on average. The 24 sets were
+chosen anew then: of the best sets of all these bots, those that come closest for all together before the search goes on. That makes it
+9.1%, and 7.8% instead of 8.3% for half of the bots.
+
 Longer own times help by another 0.1 to 0.3, so they stay as they are. What the best settings have in common:
 
 - If the way in the mean time is below half of the distance, the bot only covers a part of it. The new ends are
