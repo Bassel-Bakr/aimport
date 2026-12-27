@@ -7,6 +7,7 @@ use crate::common::places::{List, block_records, structs};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, text};
 use crate::map::build::{build, tip};
+use crate::map::domes::Domes;
 use crate::map::scenery::Changes;
 use contracts::report::Report;
 use contracts::scenario::map::Map;
@@ -89,8 +90,13 @@ pub(crate) fn obstacles(map: &Map, invisible: &[Block]) -> Obstacles {
 }
 
 /// Reports the solids that the game has nothing equal for, with what became of those that stop
-/// nothing.
-pub(crate) fn report_surfaces(geometry: &Sourced<Map>, changes: &Changes, report: &mut Report) {
+/// nothing and of the domes.
+pub(crate) fn report_surfaces(
+    geometry: &Sourced<Map>,
+    changes: &Changes,
+    domes: &Domes,
+    report: &mut Report,
+) {
     let solids = geometry.value.solids.iter();
     let count = |surface| solids.clone().filter(|s| s.surface == surface).count();
     let glass = count(Surface::Glass);
@@ -120,6 +126,22 @@ pub(crate) fn report_surfaces(geometry: &Sourced<Map>, changes: &Changes, report
         if count > 0 {
             let target = format!("{count} visible blocks that stop nothing {change}");
             report.add_value(geometry, Some(target), &[reason]);
+        }
+    }
+    for (count, change, reason) in [
+        (
+            domes.balls,
+            "are whole balls",
+            "Aimbeast has no half balls, and nobody sees the other half or gets to it",
+        ),
+        (
+            domes.plates,
+            "are built from flat plates",
+            "Aimbeast has no hollow half balls, and a whole one would be in the way",
+        ),
+    ] {
+        if count > 0 {
+            report.add_value(geometry, Some(format!("{count} domes {change}")), &[reason]);
         }
     }
     let is_rebuilt = |solid: &&Solid| {

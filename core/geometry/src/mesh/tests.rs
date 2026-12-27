@@ -64,7 +64,7 @@ fn even_parts_can_be_mirrored() {
         let expected = Point::new(-10.0, 10.0, 60.0);
         assert!((solid.position - expected).length() < 1e-9, "{solid:?}");
     }
-    for shape in [Shape::Cone, Shape::Quarter, Shape::Cove] {
+    for shape in [Shape::Cone, Shape::Dome(0.9), Shape::Quarter, Shape::Cove] {
         assert!(!Part::new(shape, [0.0; 3], [1.0; 3]).is_even());
     }
 }

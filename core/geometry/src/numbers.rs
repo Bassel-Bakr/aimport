@@ -37,6 +37,8 @@ pub struct Solid {
     pub circle_sides: usize,
     /// Number of flat sides that stand for a quarter of a large circle.
     pub quarter_sides: usize,
+    /// Number of flat rings that stand for a half ball.
+    pub dome_rings: usize,
 }
 
 /// The numbers of `space`.

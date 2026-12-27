@@ -442,9 +442,8 @@ pub struct MapLight {
 pub struct MapMeshes {
     /// Number of steps of every staircase.
     pub steps: u32,
-    /// Squares of the heights at which the rings that stand for a dome start, with
-    /// the lid at last. They are close enough to leave no gaps.
-    pub dome_rings: [f64; 6],
+    /// Share of the width of a dome that is empty.
+    pub dome_hole: f64,
 }
 
 /// The numbers of `map::pieces::objects`.

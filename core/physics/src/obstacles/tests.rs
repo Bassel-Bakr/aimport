@@ -148,3 +148,20 @@ fn columns_are_merged() {
     }
     assert_column(&tower, [1000.0, 0.0], &[[0.0, 80.0], [180.0, 220.0]]);
 }
+
+/// Somebody exactly below the middle of a dome sees its top, whatever its turn is. It is as thick as its hole says.
+#[test]
+fn domes_are_closed_at_the_top() {
+    for (roll, way) in [(0.0, 1.0), (180.0, -1.0)] {
+        let dome = map(Shape::Dome(0.9), Rotation::from_degrees(roll, 0.0, 0.0));
+        let solid = &dome.solids[0];
+        let obstacles = Obstacles::of(&dome);
+        let height = solid.size.z;
+        let foot = solid.position - Point::new(0.0, 0.0, way * height / 2.0);
+        let up = Point::new(0.0, 0.0, way);
+        let far = obstacles.way(foot, up).expect("there is a top");
+        assert!((far - 0.9 * height).abs() < 1e-6, "{far} of {height}");
+        let ranges = obstacles.column(foot.x, foot.y);
+        assert!((ranges[0].max - ranges[0].min - 0.1 * height).abs() < 1e-6);
+    }
+}

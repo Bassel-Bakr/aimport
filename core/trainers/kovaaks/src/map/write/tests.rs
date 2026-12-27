@@ -44,6 +44,7 @@ fn shapes_are_kept() {
         Shape::Cylinder,
         Shape::Tube(0.75),
         Shape::Tube(0.3),
+        Shape::Dome(0.9),
         Shape::Cone,
         Shape::Ball,
         Shape::Quarter,

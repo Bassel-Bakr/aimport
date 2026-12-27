@@ -13,6 +13,7 @@ use crate::common::pads::TrackPad;
 use crate::file::parts::Parts;
 use crate::file::schema::MAP;
 use crate::map::build::build;
+use crate::map::domes::{Domes, round};
 use crate::map::scenery::{Changes, Starts, settle};
 use crate::map::write::{obstacles, report_surfaces, with_ground, with_tips};
 use crate::spawn::crowds::{place_bots, places};
@@ -65,7 +66,7 @@ pub(crate) fn write(
     let mut reasons = Vec::new();
     let player = scenario.player.as_ref().map(|player| &player.value);
     let view = player.and_then(|player| player.clear_view);
-    let (map, changes) = settled(&geometry.value, player, &bots.kinds);
+    let (map, changes, domes) = settled(&geometry.value, player, &bots.kinds);
     let map = with_ground(map, &bots.kinds, &mut reasons);
     let map = with_ends(map, &bots.kinds, &mut reasons);
     let (mut walls, invisible) = map::write::blocks(&map);
@@ -122,7 +123,7 @@ pub(crate) fn write(
         target += &format!(", lifted by {lift} cm");
     }
     report.add_value(geometry, Some(target), &reasons);
-    report_surfaces(geometry, &changes, report);
+    report_surfaces(geometry, &changes, &domes, report);
     Ok(NewMap {
         name,
         groups,
@@ -130,9 +131,13 @@ pub(crate) fn write(
     })
 }
 
-/// Returns the map without solids that stop nothing, and how many of them are walls now or gone.
-pub(crate) fn settled(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) -> (Map, Changes) {
-    settle(map, |obstacles| {
+/// Returns the map without solids that stop nothing and with balls for its domes, and what became of both.
+pub(crate) fn settled(
+    map: &Map,
+    player: Option<&Player>,
+    kinds: &[&BotKind],
+) -> (Map, Changes, Domes) {
+    let starts = |obstacles: &Obstacles| {
         let start = place_player(player, map, obstacles, &mut Vec::new()).spawn;
         let [movers, others] = places(map, kinds, obstacles, start);
         Starts {
@@ -141,7 +146,10 @@ pub(crate) fn settled(map: &Map, player: Option<&Player>, kinds: &[&BotKind]) ->
             movers,
             others,
         }
-    })
+    };
+    let (settled, changes) = settle(map, starts);
+    let (rounded, domes) = round(settled, starts);
+    (rounded, changes, domes)
 }
 
 /// Moves everything in a map up by the same whole number of centimetres, so that no body at its spawn

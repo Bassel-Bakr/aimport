@@ -3406,7 +3406,7 @@ is a floor of 1,312 cm. Which mesh belongs to which prop is in two tables of the
 | Object | Built from |
 |---|---|
 | `Pipe90`, `Pipe180` | 4 straight pieces for each quarter, each from two crossing slabs |
-| `Dome` | 5 rings and a lid. `SM_Dome` is half of a ball around its place, 100% of its height outside and 90% inside **[confirmed in the files]**. Until 2026-12-26 the lid began at 85%, so the player of "REVENGE - LinearClick", who starts at 88.5%, stood in it and only saw a wall |
+| `Dome` | a dome of the same size with 6 rings of 16 flat pieces (see below). `SM_Dome` is half of a ball around its place, 100% of its height outside and 90% inside **[confirmed in the files]**. Until 2026-12-26 the lid began at 85%, so the player of "REVENGE - LinearClick", who starts at 88.5%, stood in it and only saw a wall |
 | `Trim90In`, `Trim90Out` | 3 pieces, each from a slab and a narrower one on it instead of the slope |
 | `StairsSpiral` | the pillar and its 22 steps |
 | `Column`, `Barrel`, `FrostingSnowman`, `HellSingleDoorFrame`, `AnimeTilesStraight`, `FrostingTreeA` and `B` | a few pillars, balls, slabs or a cone |
@@ -3414,6 +3414,19 @@ is a floor of 1,312 cm. Which mesh belongs to which prop is in two tables of the
 | `Water` | a box as scenery, 200 cm times its scale around its place |
 | `TextLabel` | nothing, because letters without a known size are no shape |
 | `SmileyPoint`, `SmilePoint`, `Eye` | nothing: the program of the game does not contain these names, unlike `TextLabel` and `JumpPad`, so they are marks of the program that made the map **[inferred]** |
+
+**Domes in Aimbeast.** Its editor has balls, but no half balls, and nothing round that is hollow except for a tube. So a dome becomes:
+
+- **a ball**, whose lower half is on the other side of the flat side of the dome. That looks and feels the same, unless somebody gets to the
+  other half, sees it, or starts inside. AimPort looks for that along straight ways with one turn, like for scenery (C-024). Nearly all of the 310 domes in
+  the 85 installed maps that have some are such bumps on a floor or a ceiling.
+- **plates** otherwise, one for each flat piece. They follow the round outline.
+
+An invisible dome in the same place as a visible one is left out, because everything visible is solid in Aimbeast.
+
+Until 2026-12-27, a dome became 5 upright rings of 16 boxes and a lid, which looked like stacked pillars. The lowest ring was as high as 42% of the dome. A bot
+that flies over it in Aimbeast is not held back by anything on its way to the side (C-076), so it got into these steps, and out of the map on their
+other side. That happened in 12 of 120 REVENGE scenarios in 3 minutes of the simulation.
 
 **How the boxes were found.** A script outside this repository fills the mesh with up to 44 small cells along its
 longest side. It then adds the box that covers the most empty places of the mesh and the least air, again and again. It

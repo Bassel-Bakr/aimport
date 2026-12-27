@@ -58,7 +58,7 @@ fn settle_last(map: &Map, [player, bot]: [f64; 2]) -> (bool, [usize; 2]) {
     let mut kind = kind("Bot", 0.0);
     let target = kind.profile.as_mut().expect("the bot is known");
     target.value.character.movement.speed = bot;
-    let (new, changes) = settled(map, Some(&player), &[&kind]);
+    let (new, changes, _) = settled(map, Some(&player), &[&kind]);
     let is_wall = new.solids.len() == map.solids.len();
     if is_wall {
         let last = new.solids.last().expect("the map has solids");

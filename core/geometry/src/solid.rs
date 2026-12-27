@@ -33,6 +33,8 @@ pub enum Shape {
     /// A round wall that stands upright, with the share of its width that is
     /// empty.
     Tube(f64),
+    /// The upper half of a hollow ball, with the share of its width that is empty.
+    Dome(f64),
     /// A cone that stands on its base.
     Cone,
     /// A ball.
@@ -97,6 +99,12 @@ impl Shape {
                     ])
                 })
                 .collect(),
+            Self::Dome(inner) => {
+                let mut pieces = dome(*inner);
+                pieces.truncate(pieces.len() - GEOMETRY.solid.circle_sides);
+                pieces.push(lid(*inner));
+                pieces
+            }
             Self::Cone => {
                 let base = (0..GEOMETRY.solid.circle_sides).map(|side| circle(0.5, side));
                 let base = base.map(|(x, y)| Point::new(x, y, -0.5));
@@ -125,6 +133,47 @@ impl Shape {
 fn arc(side: usize) -> (f64, f64) {
     let (sin, cos) = (FRAC_PI_2 * side as f64 / GEOMETRY.solid.quarter_sides as f64).sin_cos();
     (cos, sin)
+}
+
+/// Returns a corner of a hollow half ball with a radius from 0 to 1. The rings are counted from the flat side to the top.
+fn on_dome(radius: f64, ring: usize, side: usize) -> Point {
+    let [rings, sides] = [GEOMETRY.solid.dome_rings, GEOMETRY.solid.circle_sides];
+    let (up, out) = (FRAC_PI_2 * ring as f64 / rings as f64).sin_cos();
+    let (sin, cos) = (TAU * side as f64 / sides as f64).sin_cos();
+    let out = radius * out / 2.0;
+    Point::new(out * cos, out * sin, radius * up - 0.5)
+}
+
+/// Returns the corners of the pieces of a hollow half ball, ring by ring. Each is flat outside and inside. Those of the uppermost
+/// ring meet at the top.
+fn dome(inner: f64) -> Vec<Vec<Point>> {
+    let [rings, sides] = [GEOMETRY.solid.dome_rings, GEOMETRY.solid.circle_sides];
+    let piece = |ring: usize, side: usize| {
+        let ends = if ring + 1 == rings { 1 } else { 2 };
+        let shell = |radius: f64| {
+            let lower = [side, side + 1].map(|side| on_dome(radius, ring, side));
+            let upper = (side..side + ends).map(move |side| on_dome(radius, ring + 1, side));
+            lower.into_iter().chain(upper)
+        };
+        shell(inner).chain(shell(1.0)).collect()
+    };
+    let all = (0..rings).flat_map(|ring| (0..sides).map(move |side| (ring, side)));
+    all.map(|(ring, side)| piece(ring, side)).collect()
+}
+
+/// Returns the corners of the uppermost ring of a hollow half ball as a single body, which is flat inside, so that it has no
+/// seam in its middle.
+fn lid(inner: f64) -> Vec<Point> {
+    let ring = GEOMETRY.solid.dome_rings - 1;
+    let sides = 0..GEOMETRY.solid.circle_sides;
+    let corners = sides.flat_map(|side| {
+        let below = Point {
+            z: inner - 0.5,
+            ..on_dome(inner, ring, side)
+        };
+        [below, on_dome(1.0, ring, side)]
+    });
+    corners.chain([Point::new(0.0, 0.0, 0.5)]).collect()
 }
 
 /// Returns the corners of an upright body with the same outline everywhere.
@@ -160,6 +209,17 @@ impl Solid {
     pub fn bodies(&self) -> Vec<Vec<Point>> {
         let bodies = self.shape.bodies().into_iter();
         bodies
+            .map(|corners| corners.into_iter().map(|c| self.place(c)).collect())
+            .collect()
+    }
+
+    /// Returns the same for a round wall or a dome, but only with bodies that have four corners or less on each side.
+    pub fn plates(&self) -> Vec<Vec<Point>> {
+        let Shape::Dome(inner) = self.shape else {
+            return self.bodies();
+        };
+        let plates = dome(inner).into_iter();
+        plates
             .map(|corners| corners.into_iter().map(|c| self.place(c)).collect())
             .collect()
     }

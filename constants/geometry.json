@@ -5,7 +5,8 @@
   },
   "solid": {
     "circle_sides": 16,
-    "quarter_sides": 8
+    "quarter_sides": 8,
+    "dome_rings": 6
   },
   "space": {
     "flatness": 0.001,

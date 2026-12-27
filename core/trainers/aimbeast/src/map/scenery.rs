@@ -121,7 +121,7 @@ impl Scene {
 }
 
 /// Returns at most some of the points, evenly spread.
-fn thinned(points: &[Point], most: usize) -> impl Iterator<Item = Point> + use<> {
+pub(crate) fn thinned(points: &[Point], most: usize) -> impl Iterator<Item = Point> + use<> {
     let step = points.len().div_ceil(most).max(1);
     let points: Vec<_> = points.iter().copied().step_by(step).collect();
     points.into_iter()
@@ -139,7 +139,7 @@ fn directions() -> impl Iterator<Item = Point> {
 }
 
 /// Returns points around the space that somebody can get to from some places.
-fn reach(starts: Vec<Point>, obstacles: &Obstacles) -> Vec<Point> {
+pub(crate) fn reach(starts: Vec<Point>, obstacles: &Obstacles) -> Vec<Point> {
     let mut turns = Vec::new();
     let mut found = Vec::new();
     for start in thinned(&starts, AIMBEAST.map_scenery.most_starts) {
@@ -157,7 +157,7 @@ fn reach(starts: Vec<Point>, obstacles: &Obstacles) -> Vec<Point> {
 }
 
 /// Returns the ends of all ways from a place, and those of them that are at an obstacle.
-fn leave(start: Point, obstacles: &Obstacles) -> (Vec<Point>, Vec<Point>) {
+pub(crate) fn leave(start: Point, obstacles: &Obstacles) -> (Vec<Point>, Vec<Point>) {
     let mut ends = Vec::new();
     let mut hits = Vec::new();
     for direction in directions() {

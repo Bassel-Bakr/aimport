@@ -30,7 +30,7 @@ pub(crate) fn build(solid: &Solid) -> Vec<Block> {
         Shape::Cylinder => vec![CYLINDER.fill(position, rotation, size)],
         Shape::Ball => vec![BALL.fill(position, rotation, size)],
         Shape::Tube(hole) if hole <= AIMBEAST.common_blocks.hole => rings(solid, hole),
-        Shape::Tube(_) => slabs(solid, CUBE),
+        Shape::Tube(_) | Shape::Dome(_) => slabs(solid, CUBE),
         Shape::Cone => (0..4).map(|turn| quarter_cone(solid, turn)).collect(),
         Shape::Quarter => vec![turned(solid, QUARTER)],
         Shape::Cove => vec![turned(solid, COVE)],
@@ -45,7 +45,7 @@ pub(crate) fn build(solid: &Solid) -> Vec<Block> {
 fn build_invisible(solid: &Solid) -> Vec<Block> {
     match solid.shape {
         Shape::Box => vec![INVISIBLE.fill(solid.position, solid.rotation, solid.size)],
-        Shape::Tube(_) => slabs(solid, INVISIBLE),
+        Shape::Tube(_) | Shape::Dome(_) => slabs(solid, INVISIBLE),
         _ => {
             let bodies = solid.bodies().into_iter();
             bodies.flat_map(|corners| boxed(&hull(&corners))).collect()
@@ -87,10 +87,10 @@ fn rings(solid: &Solid, hole: f64) -> Vec<Block> {
     widths.collect()
 }
 
-/// Builds a round wall from a flat box for each part of the circle. They overlap
+/// Builds a round wall or a dome from a flat box for each part of it. They overlap
 /// at the outside.
 fn slabs(solid: &Solid, kind: Kind) -> Vec<Block> {
-    let bodies = solid.bodies().into_iter();
+    let bodies = solid.plates().into_iter();
     let boxes = bodies.filter_map(|corners| smallest_box(&hull(&corners), &corners));
     let boxes = boxes.map(|(middle, rotation, size)| kind.fill(middle, rotation, size));
     boxes.collect()

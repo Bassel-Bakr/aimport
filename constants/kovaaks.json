@@ -157,7 +157,7 @@
   },
   "map_meshes": {
     "steps": 6,
-    "dome_rings": [0.0, 0.18, 0.36, 0.54, 0.72, 0.81]
+    "dome_hole": 0.9
   },
   "map_pieces_objects": {
     "same": 0.01

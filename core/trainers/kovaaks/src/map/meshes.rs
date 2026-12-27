@@ -18,9 +18,8 @@ use geometry::solid::Shape;
 use geometry::space::Point;
 
 /// Meshes that are built from simpler shapes which are not quite the same.
-const SIMPLIFIED: [&str; 8] = [
+const SIMPLIFIED: [&str; 7] = [
     "Torus",
-    "Dome",
     "Hemisphere",
     "QuarterHemisphere",
     "Pipe90",
@@ -45,7 +44,10 @@ pub(crate) fn load() {
 /// Returns the parts of a mesh, or nothing if its shape is not known.
 pub(crate) fn parts(mesh: &str) -> Option<Vec<Part>> {
     Some(match mesh {
-        "Dome" => dome(),
+        "Dome" => {
+            let shape = Shape::Dome(KOVAAKS.map_meshes.dome_hole);
+            vec![Part::round(shape, 1.0, 0.0, 1.0)]
+        }
         "Hemisphere" => vec![half_ball(8)],
         "QuarterHemisphere" => vec![half_ball(2)],
         "StairsA" => steps(|low, high| Part::new(Shape::Box, [0.0, low, low], [1.0, 1.0, high])),
@@ -73,26 +75,6 @@ fn steps(step: impl Fn(f64, f64) -> Part) -> Vec<Part> {
     (0..KOVAAKS.map_meshes.steps)
         .map(|count| step(height(count), height(count + 1)))
         .collect()
-}
-
-/// Builds a hollow half ball from rings with a lid on top. They leave its inside
-/// free up to the lid.
-fn dome() -> Vec<Part> {
-    let lid = KOVAAKS.map_meshes.dome_rings[KOVAAKS.map_meshes.dome_rings.len() - 1];
-    let mut parts: Vec<_> = KOVAAKS
-        .map_meshes
-        .dome_rings
-        .windows(2)
-        .map(|ring| {
-            let radius = (1.0 - ring[0]).sqrt();
-            let hole = (lid - ring[0]).sqrt();
-            let shape = Shape::Tube(hole / radius);
-            Part::round(shape, radius, ring[0].sqrt(), ring[1].sqrt())
-        })
-        .collect();
-    let radius = (1.0 - lid).sqrt();
-    parts.push(Part::round(Shape::Cylinder, radius, lid.sqrt(), 1.0));
-    parts
 }
 
 /// Builds some eighths of a half ball that lies on its flat side.

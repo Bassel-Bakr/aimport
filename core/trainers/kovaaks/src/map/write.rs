@@ -17,12 +17,13 @@ use serde_json::{Value, json};
 
 /// Meshes that a solid may become, with the surface of each of their sides: the
 /// first letters of wall, ground, ceiling and ramp.
-const MESHES: [(&str, &str); 20] = [
+const MESHES: [(&str, &str); 21] = [
     ("Cube", "cwgwww"),
     ("Cylinder", "wgcw"),
     ("Tube", "cwgwww"),
     ("Cone", "wwc"),
     ("Sphere", "wwww"),
+    ("Dome", "wwwwww"),
     ("Torus", "wwww"),
     ("Concave", "wgcww"),
     ("RampConvex", "wrcww"),
