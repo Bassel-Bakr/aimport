@@ -88,8 +88,49 @@ impl Body {
         is_near(middle.x, self.low.x, self.high.x) && is_near(middle.y, self.low.y, self.high.y)
     }
 
-    /// Returns how high the lower end of a capsule is that rests on it, if it is flat enough there.
-    fn rest(&self, capsule: &Capsule, least: f64) -> Option<f64> {
+    /// Returns between which heights the lower end of a capsule is that rests on it, and the side that decides about the highest
+    /// one. It never rests on it if one of the sides is too far away.
+    fn reach(&self, capsule: &Capsule) -> Option<(Range, Point)> {
+        let Capsule { middle, radius, .. } = *capsule;
+        let (mut ends, mut out) = (Range::new(f64::INFINITY, f64::INFINITY), Point::default());
+        for (normal, distance) in &self.sides {
+            let left = distance - normal.x * middle.x - normal.y * middle.y;
+            if normal.z < PHYSICS.obstacles.rounding {
+                if normal.z > -PHYSICS.obstacles.rounding && left < -radius {
+                    return None;
+                }
+                continue;
+            }
+            let height = left / normal.z;
+            let high = height + radius / normal.z - radius;
+            let low = height - radius * normal.x.hypot(normal.y) / normal.z - radius;
+            ends.min = ends.min.min(low);
+            if high < ends.max {
+                (ends.max, out) = (high, *normal);
+            }
+        }
+        Some((ends, out))
+    }
+
+    /// Returns how high the lower end of a capsule is that rests on it, if that is between two heights and it is flat enough there.
+    /// The capsule touches the side that is in its way first, or else an edge.
+    fn rest(&self, capsule: &Capsule, least: f64, wanted: Range) -> Option<f64> {
+        let (ends, out) = self.reach(capsule)?;
+        if ends.max <= wanted.min || ends.min > wanted.max {
+            return None;
+        }
+        let touched = capsule.middle - out * capsule.radius;
+        let round = capsule.radius * out.z;
+        let is_side = self.top(touched.x, touched.y).height + round - capsule.radius
+            >= ends.max - PHYSICS.obstacles.rounding;
+        if is_side {
+            return (out.z >= least).then_some(ends.max);
+        }
+        self.edge(capsule, least)
+    }
+
+    /// Returns how high the lower end of a capsule is that rests on an edge of it, if it is flat enough there.
+    fn edge(&self, capsule: &Capsule, least: f64) -> Option<f64> {
         let Capsule { middle, radius, .. } = *capsule;
         let around = |at: f64, reach: f64| Range::new(at - reach, at + reach);
         let along = |x: f64| {
@@ -114,10 +155,12 @@ impl Obstacles {
         let start = below.map_or(f64::NEG_INFINITY, |(way, _)| capsule.middle.z - way);
         let most = capsule.middle.z - capsule.half + footing.step;
         let bodies = self.bodies.iter();
-        let near = bodies.filter(|body| body.low.z < most && body.is_beside(capsule));
+        let near = bodies
+            .filter(|body| body.high.z > start && body.low.z < most && body.is_beside(capsule));
         let highest = near.fold(start, |highest, body| {
-            let is_higher = body.high.z > highest + PHYSICS.obstacles.rounding;
-            let rest = is_higher.then(|| body.rest(capsule, footing.least));
+            let wanted = Range::new(highest + PHYSICS.obstacles.rounding, most);
+            let is_higher = body.high.z > wanted.min;
+            let rest = is_higher.then(|| body.rest(capsule, footing.least, wanted));
             let rest = rest.flatten().filter(|rest| *rest <= most);
             rest.map_or(highest, |rest| rest.max(highest))
         });
