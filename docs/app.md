@@ -287,11 +287,11 @@ In the pictures, each of them comes like in the game **[read in the code]**. A c
   on average each time. The pictures count 960 frames in a second for that. In each frame, the
   body moves first, and an event changes how it moves from the next one on. Other events come when the bot appears, is hit, jumps, lands, leaps, has blinked, touches a wall or a ceiling, or changes between
   left, right and neither, between ahead, back and neither, or between up, down and neither. After an event by such a touch, the next one
-  by a touch comes 0.2 s later at the earliest, whether the chance let the first one happen or not. The event of a change comes before the bot takes its new direction, so a switch
+  by a touch comes 0.2 s later at the earliest, whether the chance let the first one happen or not. The event of a change comes at once, before the bot moves in its new direction, so a switch
   that answers a change only undoes it, and is no change itself.
 - **`JUMP` and `JUMP (IN AIR)`** give the bot a new speed up or down instead of its own. The first one only works on the ground. Without gravity,
   the bot keeps that speed until a floor, a ceiling or the next event. On a floor, it walks. A speed down on the ground takes the bot off it
-  for a single frame, so it lands again: that starts `ON LANDED`, and the timer of its jumps begins anew.
+  for a single frame, so it lands again: that starts each `ON LANDED`, and the timer of its jumps begins anew.
 - **`FLY UP/DOWN`** with `Fly System` = `V2 (LMP)` sends the bot on a way up or down that comes before its own times (see below), and
   with `V1` it moves the target of the bot by a way, while its body stays below. The way takes as long as
   `FlyMovementSpeed` needs for it, or the own speed of the bot with `FlyIndipendedSpeed?`, and `FlyInterpType` says how evenly it goes:

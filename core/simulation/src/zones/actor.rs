@@ -209,6 +209,8 @@ pub struct Actor<'a, R> {
     is_adrift: bool,
     /// The whole speed that a leap is about to give it: to the sides, ahead and up.
     thrown: Option<([f64; 2], f64)>,
+    /// When it lands again, because one of its acts has just pushed it down on the floor.
+    lands: Option<f64>,
     /// When it pushes itself up.
     boosts: Clock,
     /// When it dashes.
@@ -318,6 +320,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             blink: None,
             is_adrift: false,
             thrown: None,
+            lands: None,
             boosts,
             dashes,
             stops,
@@ -883,7 +886,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.stoop(now);
         self.cross(now);
         self.turn(now);
-        self.listen(now);
+        self.listen(now, self.run.climb.stands);
         self.climb(now);
         self.answer(now);
         self.go(now);
@@ -917,6 +920,9 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.burst(Moment::Timers, front, now);
             self.hop(now);
             self.finish_acts(now, stands);
+            if self.legs.is_some() && self.frame > 0 {
+                self.listen(now, stands);
+            }
         }
         self.is_adrift = self.blink.is_some();
     }
@@ -1013,13 +1019,23 @@ impl<'a, R: Rule> Actor<'a, R> {
         if let Some((level, up)) = self.thrown.take() {
             self.perform(Done::Push(up), now);
             self.run.body.speed = level;
+            self.land_again();
         }
     }
 
-    /// Does what it is time for at a moment at which it stands or not.
+    /// Does what it is time for at a moment at which it stands or not. It only notices then that it lands again, so each of its
+    /// acts answers each time that it lands.
     fn finish_acts(&mut self, now: f64, stands: bool) {
         while let Some(done) = self.acts.next(now, stands) {
             self.perform(done, now);
+        }
+        self.land_again();
+    }
+
+    /// Notices that it lands a frame of the game after it was pushed down on the floor.
+    fn land_again(&mut self) {
+        if let Some(lands) = self.lands.take() {
+            self.land(lands, lands);
         }
     }
 
@@ -1032,9 +1048,10 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Notices that it is about to move in other directions than before, and does what it does then. So if that takes it back
-    /// to its old direction, there is no change. A bot that keeps its direction in the air only takes new ones on the ground.
-    fn listen(&mut self, now: f64) {
-        let keeps = self.movement.keeps_direction && !self.run.climb.stands;
+    /// to its old direction, there is no change. A bot that keeps its direction in the air only takes new ones on the ground. It
+    /// may stand at that moment, also if it has just begun to jump.
+    fn listen(&mut self, now: f64, stands: bool) {
+        let keeps = self.movement.keeps_direction && !stands;
         if keeps || self.acts.is_empty() {
             return;
         }
@@ -1045,7 +1062,8 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
         }
         let later = mem::take(&mut self.turned);
-        self.answer(now);
+        self.finish_acts(now, stands);
+        self.hurry();
         self.turn_over(now);
         self.turned = later;
         self.ways = self.leads(now);
@@ -1062,7 +1080,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does something that one of its acts wants.
     fn perform(&mut self, done: Done, now: f64) {
         if matches!(done, Done::Push(_)) {
-            self.thrown = None;
+            (self.thrown, self.lands) = (None, None);
         }
         let climb = &mut self.run.climb;
         match done {
@@ -1070,7 +1088,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 climb.speed = speed;
                 climb.stands = false;
             }
-            Done::Push(_) => self.land(now + glide::frame(), now + glide::frame()),
+            Done::Push(_) => self.lands = Some(now + glide::frame()),
             Done::Glide(way) => {
                 if let Some(wings) = &mut self.wings {
                     if wings.send(way, now, &mut self.chances.flight) {

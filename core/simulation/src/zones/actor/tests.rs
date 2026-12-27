@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::samples::{map, runner};
-use crate::zones::acts::Deed;
+use crate::zones::acts::{Axis, Deed};
 use crate::zones::bursts::Bursting;
 use crate::zones::growth::End;
 use crate::zones::hops::Hops;
@@ -1091,6 +1091,26 @@ fn bots_notice_a_ceiling() {
     assert!(same == highest && last < highest - 150.0, "{same} {last}");
 }
 
+/// A bot that is pushed down on the floor lands again in the next frame of its game, and each of its acts answers each of
+/// these landings, also those after the one that pushes it. So a stop that is shorter than such a frame never ends here.
+#[test]
+fn acts_answer_each_landing() {
+    let down = Deed::Push {
+        speed: always(-100.0),
+        in_air: true,
+    };
+    let stop = Deed::Stop(always(glide::frame() / 2.0));
+    let acts = [(Cue::Spawn, down), (Cue::Land, down), (Cue::Land, stop)];
+    let acts: Arc<[Act]> = Arc::new(acts.map(|(cue, deed)| Act {
+        cue,
+        chance: 1.0,
+        deed,
+    }));
+    let change = |manner: &mut Manner<Turning>| manner.acts = Arc::clone(&acts);
+    let paces = observe(strafer(), &map(&[]), change, 0.5, |actor| actor.acts.pace);
+    assert!(paces[1..].iter().all(|pace| *pace == 0.0), "{paces:?}");
+}
+
 /// Rules of a bot that walks ahead until it is close to the player, and back from then on.
 static WALKING: LazyLock<Walking> = LazyLock::new(|| {
     let names = [
@@ -1119,11 +1139,49 @@ static WALKING: LazyLock<Walking> = LazyLock::new(|| {
         "rules": {
             "begin": ["ends = 1"],
             "frame": [{ "if": "player.way < limit", "then": ["ends = -1"] }],
-            "turn": [], "change": [], "switch_sides": [], "switch_ends": [], "steer": []
+            "turn": [], "change": [], "switch_sides": [], "switch_ends": ["ends = 0 - ends"], "steer": []
         }
     });
     from_value(rules).expect("they are right")
 });
+
+/// A bot answers a change of its direction at once. So if it turns around as it jumps, it still stands then, and the event of the
+/// change lets it jump with another speed.
+#[test]
+fn bots_answer_a_change_at_once() {
+    let act = |cue, deed| Act {
+        cue,
+        chance: 1.0,
+        deed,
+    };
+    let push = Deed::Push {
+        speed: always(900.0),
+        in_air: false,
+    };
+    let acts: Arc<[Act]> = Arc::new([
+        act(Cue::Jump, Deed::Turn(Axis::Along)),
+        act(Cue::Along, push),
+    ]);
+    let change = |manner: &mut Manner<Turning>| {
+        manner.acts = Arc::clone(&acts);
+        manner.legs = Some(Arc::new(WALKING.legs(&[("limit", 0.0)])));
+        manner.hops = Some(Hops {
+            pause: always(0.5),
+            air_pause: always(0.5),
+            chance: 1.0,
+            speed: 300.0,
+            most: 1,
+            room: f64::NEG_INFINITY,
+            restarts: true,
+        });
+    };
+    let speeds = observe(strafer(), &map(&[]), change, 1.0, |actor| {
+        (actor.leads(0.0)[1], actor.run.climb.speed)
+    });
+    let highest = speeds.iter().map(|(_, speed)| *speed).fold(0.0, f64::max);
+    assert!(speeds[0].0 > 0.0 && speeds.iter().any(|(ahead, _)| *ahead < 0.0));
+    assert!((850.0..=900.0).contains(&highest), "{highest}");
+}
 
 /// A bot looks from where its body is at that moment, so it turns around in the frame in which it gets too close, and not in the
 /// one before.
