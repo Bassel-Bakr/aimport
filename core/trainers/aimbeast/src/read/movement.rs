@@ -19,6 +19,7 @@ use crate::movement::read::{
 use crate::movement::recordings::RECORDED;
 use crate::movement::{coupled, freezes, recordings, restarts, speeds, stops, waiting};
 use crate::score::health;
+use crate::spawn::heights::stays_up;
 use crate::wall::read::WALLS;
 use crate::{crouch, distance, flight, jump, reaction, wall};
 use contracts::scenario::Sourced;
@@ -29,6 +30,10 @@ use contracts::scenario::profiles::{
 /// Reason for a bot that waits with changes.
 const COOLDOWN: &str =
     "in Aimbeast, it changes a direction a bit later if it has just changed another one";
+
+/// Reason for a bot whose body jumps far below its target.
+const LOW_JUMPS: &str =
+    "its target floats above its body, so it does not go up and down with the jumps of the body";
 
 /// Reason for a bot that brings changes forward.
 const JOINED: &str = "in Aimbeast, it changes a direction at once with another one if that would come \
@@ -126,12 +131,17 @@ pub(crate) fn read(
     }
     let waits = bot.flag("EnableMovement/FlyDodgeCooldown");
     let joins = bot.flag("EnableJoinDirectionsBelowCooldown");
+    let floats = movement.gravity == 0.0 && vertical.is_none();
+    let is_raised = stays_up(bot);
     let own_jumps = own_jumps.into_iter().chain([None]);
     for (found, own_jumps) in found.patterns.iter_mut().zip(own_jumps) {
         let pattern = &mut found.value;
         pattern.upward = vertical.as_ref().map(|vertical| vertical.swing);
         pattern.first.upward = vertical.as_ref().and_then(|vertical| vertical.first);
-        pattern.jumps = jets.or(own_jumps);
+        pattern.jumps = jets.or(own_jumps.filter(|_| !floats));
+        if floats && is_raised && own_jumps.is_some() {
+            found.caveats.push(LOW_JUMPS);
+        }
         let swings = [pattern.sideways, pattern.forward, pattern.upward];
         if waits && swings.into_iter().flatten().count() > 1 {
             found.caveats.push(if joins { JOINED } else { COOLDOWN });

@@ -46,6 +46,7 @@ A second weapon to choose comes last of all.
 | Water is a block without waves (C-060) | 4 |
 | Text labels are left out (C-060) | 1 |
 | Pushes of floating bots at hits: they drift to the sides, but not up or down (C-061) | 3 |
+| Jumps of bots of Aimbeast whose target floats above their body: the target stays at its height (C-012) | 2 |
 | Bots of one spawn group come back together, if all bots share the group (C-062) | 3 |
 | Points for distance only count the time at full speed (C-050) | 27 |
 | Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |

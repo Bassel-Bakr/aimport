@@ -15,7 +15,8 @@ const LATE: f64 = 0.011;
 fn jumping(bot: Vec<NamedValue>, mut profile: Vec<NamedValue>) -> (Option<f64>, u32) {
     profile.push(("CanJump?", Value::Bool(true)));
     profile.push(("JumpChance", number(1.0)));
-    let mut bot = read_bot([moving(), bot].concat(), profile).value;
+    let falls = vec![("GravityScale", number(1.0))];
+    let mut bot = read_bot([moving(), falls, bot].concat(), profile).value;
     let jumps = bot.patterns.remove(0).value.jumps;
     let interval = jumps.map(|Jumps { interval, held }| match held {
         Held::InTurns { pause } => 2.0 * (interval.mean() + pause.mean()),

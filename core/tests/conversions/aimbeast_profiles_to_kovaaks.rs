@@ -1651,6 +1651,7 @@ fn jumps_with_short_profiles_are_converted() {
     };
     let convert_both = |slow, fast, [least, most]: [f32; 2], in_order| {
         let bot = [
+            ("GravityScale", number(1.0)),
             ("JumpVelocity", number(230.0)),
             ("CycleMovementProfiles?", flag(in_order)),
             ("MovementProfileWeight01", number(1.0)),
@@ -1707,6 +1708,7 @@ fn jumps_with_short_profiles_are_converted() {
 #[test]
 fn jumps_of_bots_that_finish_their_way_are_converted() {
     let bot = [
+        ("GravityScale", number(1.0)),
         ("JumpVelocity", number(230.0)),
         ("SwapProfileTimeMin", number(1.0)),
         ("SwapProfileTimeMax", number(3.0)),
@@ -2212,6 +2214,26 @@ fn lost_jumps_are_reported() {
     new.assert_profile("Character", "A", &expected);
     let reason = "whenever its jetpack starts there";
     new.assert_source("A.bot", Outcome::Approximated, reason);
+}
+
+/// A bot without gravity does not press the keys for jumping, with which it would fly up and down in KovaaKs. If only its
+/// target floats, the jumps of its body are reported.
+#[test]
+fn floating_bots_do_not_jump() {
+    let raised = ("KeepSpawnHeightFromGround?", flag(true));
+    let floating = ("GravityScale", number(0.0));
+    let moves = ("ForceMaxAirAcceleration?", flag(true));
+    for (bot, is_lost) in [(raised, true), (floating, false)] {
+        let new = convert_jumper(&[bot, moves.clone()], &[("JumpChance", number(1.0))]);
+        assert_eq!(new.get("Dodge", "Slow", "AlterateJumpCrouchInput"), "false");
+        assert_eq!(new.get("Dodge", "Slow", "JumpFrequency"), "0.0");
+        let reason = "with the jumps of the body";
+        if is_lost {
+            new.assert_source("Slow.lmp", Outcome::Approximated, reason);
+        } else {
+            new.assert_source("Slow.lmp", Outcome::Converted, "");
+        }
+    }
 }
 
 /// A bot with a jetpack only jumps off the ground if a movement profile or the start of its jetpack does
