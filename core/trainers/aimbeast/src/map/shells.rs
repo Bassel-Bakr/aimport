@@ -1,24 +1,9 @@
 //! Builds bodies with flat sides: from full blocks, or as a shell with a thin plate for each side.
 
+use crate::AIMBEAST;
 use crate::common::blocks::{Block, CUBE, INVISIBLE, Kind, WEDGE};
 use crate::map::build::along;
 use geometry::space::{Face, Point, Rotation};
-
-/// Thickness in centimetres of the sides of a shell.
-const PLATE: f64 = 2.0;
-
-/// Difference in centimetres that does not matter.
-pub(crate) const TINY: f64 = 0.5;
-
-/// Share of a length that does not matter.
-pub(crate) const TINY_SHARE: f64 = 2e-3;
-
-/// Highest strip in centimetres of a shell's side. No character fits through
-/// the gaps that are left where strips meet a slope.
-const STRIP: f64 = 50.0;
-
-/// Fewest and most strips of a shell's side.
-const STRIPS: [f64; 2] = [3.0, 40.0];
 
 /// Builds a visible body. One with the same outline everywhere gets full blocks,
 /// and others are a shell.
@@ -49,7 +34,10 @@ fn shell(faces: &[Face], plate: impl Fn(&Face, f64) -> Vec<Block>) -> Vec<Block>
         let corners = faces.iter().flat_map(|other| &other.corners);
         let depths = corners.map(|corner| face.distance - corner.dot(face.normal));
         let depth = depths.fold(0.0, f64::max);
-        plate(face, depth.clamp(TINY, PLATE))
+        plate(
+            face,
+            depth.clamp(AIMBEAST.map_shells.tiny, AIMBEAST.map_shells.plate),
+        )
     });
     plates.collect()
 }
@@ -72,13 +60,13 @@ fn length_behind(face: &Face, faces: &[Face]) -> Option<f64> {
             .iter()
             .any(|corner| is_near(*corner, other, depth))
     };
-    (depth > TINY && face.corners.iter().all(has_end)).then_some(depth)
+    (depth > AIMBEAST.map_shells.tiny && face.corners.iter().all(has_end)).then_some(depth)
 }
 
 /// Tells whether two points are so near that the difference does not matter for
 /// something of a length.
 fn is_near(one: Point, other: Point, length: f64) -> bool {
-    (one - other).length() <= TINY + length * TINY_SHARE
+    (one - other).length() <= AIMBEAST.map_shells.tiny + length * AIMBEAST.map_shells.tiny_share
 }
 
 /// Builds one block behind a side, if that is a rectangle.
@@ -87,7 +75,8 @@ fn rectangle(face: &Face, depth: f64, kind: Kind) -> Option<Block> {
     let [length, width] = [b - a, d - a].map(Point::length);
     let diagonals = [c - a, d - b].map(Point::length);
     let is_square = is_near(a + c, b + d, length + width)
-        && (diagonals[0] - diagonals[1]).abs() <= TINY + (length + width) * TINY_SHARE;
+        && (diagonals[0] - diagonals[1]).abs()
+            <= AIMBEAST.map_shells.tiny + (length + width) * AIMBEAST.map_shells.tiny_share;
     let middle = (a + b + c + d) * 0.25 - face.normal * (depth / 2.0);
     let size = Point::new(length, width, depth);
     is_square.then(|| kind.fill(middle, along(b - a, face.normal), size))
@@ -116,15 +105,19 @@ fn triangle(corners: [Point; 3], normal: Point, depth: f64) -> Vec<Block> {
     });
     let [tip, from, to] = longest.unwrap_or(corners);
     let base = to - from;
-    if [tip - from, tip - to].iter().any(|leg| leg.length() < TINY) {
+    if [tip - from, tip - to]
+        .iter()
+        .any(|leg| leg.length() < AIMBEAST.map_shells.tiny)
+    {
         return Vec::new();
     }
-    let has_right_angle = (from - tip).unit().dot((to - tip).unit()).abs() < TINY_SHARE;
+    let has_right_angle =
+        (from - tip).unit().dot((to - tip).unit()).abs() < AIMBEAST.map_shells.tiny_share;
     if has_right_angle {
         return vec![wedge(tip, from - tip, to - tip, normal, depth)];
     }
     let foot = from + base * ((tip - from).dot(base) / base.dot(base));
-    if (tip - foot).length() < TINY {
+    if (tip - foot).length() < AIMBEAST.map_shells.tiny {
         return Vec::new();
     }
     vec![
@@ -172,7 +165,9 @@ fn strips(face: &Face, depth: f64) -> Vec<Block> {
     let sides = outline.iter().map(|[_, y]| *y);
     let low = sides.clone().fold(f64::INFINITY, f64::min);
     let high = sides.fold(f64::NEG_INFINITY, f64::max);
-    let count = ((high - low) / STRIP).ceil().clamp(STRIPS[0], STRIPS[1]);
+    let count = ((high - low) / AIMBEAST.map_shells.strip)
+        .ceil()
+        .clamp(AIMBEAST.map_shells.strips[0], AIMBEAST.map_shells.strips[1]);
     let height = (high - low) / count;
     let strips = (0..count as u32).filter_map(|index| {
         let bottom = low + height * f64::from(index);
@@ -182,7 +177,7 @@ fn strips(face: &Face, depth: f64) -> Vec<Block> {
             + y * (bottom + height / 2.0)
             + face.normal * (face.distance - depth / 2.0);
         let size = Point::new(to - from, height, depth);
-        (to - from > TINY).then(|| INVISIBLE.fill(middle, rotation, size))
+        (to - from > AIMBEAST.map_shells.tiny).then(|| INVISIBLE.fill(middle, rotation, size))
     });
     strips.collect()
 }

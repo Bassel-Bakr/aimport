@@ -1,9 +1,10 @@
 //! Reads the bots from their `.bot` files.
 
+use crate::AIMBEAST;
 use std::collections::BTreeMap;
 
 use crate::body::read::{decay_caveat, hitbox, physics, regeneration};
-use crate::body::write::HIT_PAUSE;
+
 use crate::dash;
 use crate::file::files::{Files, Losses};
 use crate::file::presets::BOT_RECORDS;
@@ -176,7 +177,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
             eye_height: 0.0,
             health,
             regeneration: regeneration(&profile, health),
-            hit_pause: HIT_PAUSE,
+            hit_pause: AIMBEAST.body_write.hit_pause,
             invincible: profile.flag("Invincible?"),
             knockback: rules.knockback[usize::from(is_off_ground(&profile))],
             movement,

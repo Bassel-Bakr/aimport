@@ -4,11 +4,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::collections::BTreeMap;
 
 use crate::common::teams::Teams;
 use crate::common::waypoints::Path;
-use crate::file::json::{LENGTH, UNUSABLE, any_placement, placement, property, vector};
+use crate::file::json::{UNUSABLE, any_placement, placement, property, vector};
 use crate::file::value::Value;
 use crate::map::colours::Tint;
 use crate::map::labels::LABEL;
@@ -19,10 +20,6 @@ use contracts::scenario::map::{Area, Look, Patch};
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Surface};
 use geometry::space::{Point, Rotation, bounds};
-
-/// Most corners of a convex body. Finding its sides takes too long if it has
-/// more, and real ones have at most eight.
-pub(crate) const MOST_CORNERS: usize = 32;
 
 /// Reason for meshes with more corners than a convex body may have and no triangles.
 const TOO_MANY: &str = "its shape has too many corners";
@@ -38,12 +35,6 @@ const MARKER: &str = "it is only a mark, because the game has no such object";
 
 /// Reason for what moves characters in a map of another kind.
 pub(crate) const TRANSPORT: &str = "teleporters and jump pads are not converted yet";
-
-/// Half of the length in centimetres of the cube of water in each direction.
-pub(crate) const WATER: f64 = 100.0;
-
-/// Degrees between two shades that are shown as one.
-const SHADE: f64 = 1.5;
 
 /// The corners of a mesh, and the triangles of each of its sections.
 type Mesh = (Vec<Point>, Vec<Vec<[usize; 3]>>);
@@ -72,7 +63,7 @@ pub(crate) fn add_brush(
         _ => return Err(UNKNOWN),
     };
     let mut placement = placement(object).ok_or(UNUSABLE)?;
-    placement.scale = placement.scale * LENGTH;
+    placement.scale = placement.scale * KOVAAKS.file_json.length;
     let first = layout.solids.len();
     add_body(object, &placement, scale, surface, layout)?;
     if surface == Surface::Scenery {
@@ -141,7 +132,11 @@ fn add_scenery(parts: &[Part], placement: &Placement, layout: &mut Layout) {
 /// Adds water, whose cube has the pivot in its middle.
 fn add_water(object: &Value, layout: &mut Layout) -> Result<(), &'static str> {
     let placement = placement(object).ok_or(UNUSABLE)?;
-    let cube = Part::new(Shape::Box, [-WATER; 3], [WATER; 3]);
+    let cube = Part::new(
+        Shape::Box,
+        [-KOVAAKS.map_json.water; 3],
+        [KOVAAKS.map_json.water; 3],
+    );
     add_scenery(&[cube], &placement, layout);
     layout.add_caveat("water is a block without waves");
     Ok(())
@@ -159,7 +154,7 @@ fn cut_cube(sections: &Value) -> Result<Part, &'static str> {
         if !corners.iter().any(is_near) {
             corners.push(corner);
         }
-        if corners.len() > MOST_CORNERS {
+        if corners.len() > KOVAAKS.map_json.most_corners {
             return Err(TOO_MANY);
         }
     }
@@ -211,7 +206,10 @@ fn patches(
         parts.entry(step).or_default().push(triangle);
     }
     let parts = parts.into_iter().map(|(step, triangles)| Patch {
-        colour: Some(light::seen(tint.colour, step as f64 * SHADE)),
+        colour: Some(light::seen(
+            tint.colour,
+            step as f64 * KOVAAKS.map_json.shade,
+        )),
         triangles,
     });
     parts.collect()
@@ -228,7 +226,7 @@ fn shades(section: &Value, turn: Rotation) -> Option<Vec<i64>> {
         let corners = triangle.iter();
         let own = corners.map(|index| angles.get(usize::try_from(index.as_u64()?).ok()?));
         let sum: f64 = own.sum::<Option<f64>>()?;
-        Some((sum / 3.0 / SHADE).round() as i64)
+        Some((sum / 3.0 / KOVAAKS.map_json.shade).round() as i64)
     });
     steps.collect()
 }
@@ -240,7 +238,7 @@ fn is_flat(sections: &Value) -> bool {
         rotation: Rotation::default(),
         scale: Point::new(1.0, 1.0, 1.0),
     };
-    let mesh = mesh(sections, &place, LENGTH);
+    let mesh = mesh(sections, &place, KOVAAKS.file_json.length);
     mesh.is_some_and(|(corners, triangles)| drawings::is_flat(&corners, &triangles.concat()))
 }
 
@@ -282,7 +280,7 @@ fn mesh(sections: &Value, placement: &Placement, scale: f64) -> Option<Mesh> {
             let point = vector(&vertex["location"])?;
             let key = point.axes().map(|it| (it * 1000.0).round() as i64);
             let place = |point: Point| {
-                let offset = point.scaled(placement.scale) * (scale / LENGTH);
+                let offset = point.scaled(placement.scale) * (scale / KOVAAKS.file_json.length);
                 placement.position + placement.rotation.apply(offset)
             };
             Some(*known.entry(key).or_insert_with(|| {
@@ -316,7 +314,7 @@ pub(crate) fn add_game_object(
 ) -> Result<(), &'static str> {
     let (size, is_turned) = match name {
         "SpawnPoint" => (0.0, false),
-        "SpawnVolume" => (LENGTH, true),
+        "SpawnVolume" => (KOVAAKS.file_json.length, true),
         "Waypoint" => return Ok(()),
         "Water" => return add_water(object, layout),
         LABEL => {

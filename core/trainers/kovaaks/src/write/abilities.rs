@@ -5,7 +5,7 @@
 //! last use. The least random times between two uses decide the chance, and the charge of each ability
 //! keeps its mean time (docs/porting-followup.md, C-031 and C-049).
 
-use crate::common::ability::SHORTEST_TRY;
+use crate::KOVAAKS;
 use crate::common::tries::{Timing, Tries};
 use crate::dash::write as dashes;
 use crate::file::sections::{Pair, Sections};
@@ -14,9 +14,6 @@ use crate::flight::write as boosts;
 use crate::reaction::freezes;
 use contracts::report::Report;
 use contracts::scenario::profiles::Bot;
-
-/// Time in seconds between two tries of a bot, as most files have it.
-const STEP: f64 = 0.1;
 
 /// Places in the list of abilities of a character.
 const PLACES: usize = 4;
@@ -68,10 +65,10 @@ fn tries(timings: impl Iterator<Item = Timing> + Clone) -> Option<Tries> {
         .clone()
         .map(|it| it.pause.min)
         .min_by(f64::total_cmp)?;
-    let count = (shortest / STEP).round().max(1.0);
+    let count = (shortest / KOVAAKS.write_abilities.step).round().max(1.0);
     let spread = |timing: Timing| (timing.pause.max - timing.pause.min) / 2.0;
     Some(Tries {
-        step: (shortest / count).max(SHORTEST_TRY),
+        step: (shortest / count).max(KOVAAKS.common_ability.shortest_try),
         wait: timings.map(spread).min_by(f64::total_cmp)?,
     })
 }

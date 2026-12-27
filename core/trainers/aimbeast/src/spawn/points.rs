@@ -3,9 +3,10 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use std::collections::BTreeSet;
 
-use crate::spawn::write::MARKER;
+use crate::spawn::write::mark;
 use contracts::scenario::map::Spawn;
 use contracts::scenario::profiles::{ClearView, Range};
 use geometry::space::{Point, bounds};
@@ -20,10 +21,6 @@ const AWAY_FROM_LAST: &str =
 
 /// Reason for a player whose view does not stay clear.
 const IN_VIEW: &str = "new bots may appear where the player looks";
-
-/// Longest time in seconds for which the player still looks at the place of the last bot if there
-/// are others.
-const LOOKS_ON: f64 = 0.25;
 
 /// Which spawn points the bots block.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -46,11 +43,11 @@ pub(crate) fn blocked(
     reasons: &mut Vec<&'static str>,
 ) -> Blocked {
     let lasting = |count: i32, radius: f64| {
-        let lasts = points.last(count, radius.max(MARKER));
+        let lasts = points.last(count, radius.max(mark()));
         lasts.then_some(radius)
     };
     if seen > 0.0 {
-        let looks_on = delay.is_none_or(|delay| delay.max <= LOOKS_ON);
+        let looks_on = delay.is_none_or(|delay| delay.max <= AIMBEAST.spawn_points.looks_on);
         let radius = lasting(count.max(2), seen.max(free_radius));
         let radius = radius.filter(|_| looks_on || count == 1);
         reasons.push(if radius.is_some() {

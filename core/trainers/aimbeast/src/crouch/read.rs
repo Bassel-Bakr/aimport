@@ -1,8 +1,9 @@
 //! Reads how a bot crouches from its movement profiles and its events.
 
+use crate::AIMBEAST;
 use crate::common::events::read::Event;
 use crate::crouch::tries::Tries;
-use crate::crouch::write::{CHANGE, DELAY, TIMES, straight};
+use crate::crouch::write::{CHANGE, TIMES, straight};
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Crouching, Held, Hitbox, Range};
 
@@ -19,7 +20,7 @@ pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
     let [(time, speed), (round, own)] = pair[..] else {
         return None;
     };
-    let is_round = (0.0..=2.0 * DELAY).contains(&(round - 2.0 * time));
+    let is_round = (0.0..=2.0 * AIMBEAST.crouch_write.delay).contains(&(round - 2.0 * time));
     if !is_round || own != 1.0 || speed < 0.0 {
         return None;
     }

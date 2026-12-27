@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use contracts::Effort;
 use contracts::scenario::profiles::{Bot, Directions, Range, Swing};
 use physics::distances::crossing::{Crossing, Sweep};
@@ -17,32 +18,6 @@ use support::tables::Table;
 /// Number of numbers that are searched: both ends of the distance as shares of its size, the chance of a
 /// pause, and the ends of its time as shares of the mean time of a way.
 const GENES: usize = 5;
-
-/// Limits of these numbers.
-const LIMITS: [[f64; 2]; GENES] = [[-0.3, 1.3], [-0.3, 1.3], [0.0, 1.0], [0.0, 1.5], [0.0, 1.5]];
-
-/// How much worse than its parent a child may be in the first part of the test.
-const HOPELESS: f64 = 1.5;
-
-/// Number of the best settings that are compared again.
-const FINALISTS: usize = 4;
-
-/// Number of runs of that comparison.
-const LAST_RUNS: u64 = 64;
-
-/// How much closer to the player the far end of the distance may be in a room, as shares of the way that the bot
-/// has there. At a wall, it only turns around if it gets beyond that end.
-const CLOSER: [f64; 4] = [0.0, 0.05, 0.15, 0.3];
-
-/// Gap to the source in the room up to which the settings without walls stay. Chance alone gives up to half of it.
-const FITS: f64 = 0.08;
-
-/// Share of the gap in the room that other settings may have at most to replace those of the search where no wall is in
-/// the way.
-const CLEARLY: f64 = 0.9;
-
-/// The first run of that comparison, which the search has not seen.
-const LAST: u64 = 1_000_000;
 
 /// Numbers with which each search begins. Most bots need similar ones.
 static TYPICAL: Table<Vec<Genes<GENES>>> =
@@ -120,14 +95,27 @@ impl Target {
         let Plan { size, runs } = self.plan;
         let course = Course::new(keeper, self.start, 0..runs)?;
         let Range { min, max } = self.formula.ends;
-        let [min, max] = [min, max].map(|end| course.share(end).clamp(LIMITS[0][0], LIMITS[0][1]));
+        let [min, max] = [min, max].map(|end| {
+            course.share(end).clamp(
+                AIMBEAST.distance_search.limits[0][0],
+                AIMBEAST.distance_search.limits[0][1],
+            )
+        });
         let first = [min, max, 0.0, 0.0, 0.0];
         let starts = [&[first], TYPICAL.as_slice()].concat();
-        let found = search(&starts, &LIMITS, size, |genes, highest| {
-            self.race(&course, &self.express(&course, genes), highest)
-        });
-        let last = Course::new(keeper, self.start, LAST..LAST + LAST_RUNS)?;
-        let best = found.iter().take(FINALISTS);
+        let found = search(
+            &starts,
+            &AIMBEAST.distance_search.limits,
+            size,
+            |genes, highest| self.race(&course, &self.express(&course, genes), highest),
+        );
+        let last = Course::new(
+            keeper,
+            self.start,
+            AIMBEAST.distance_search.last
+                ..AIMBEAST.distance_search.last + AIMBEAST.distance_search.last_runs,
+        )?;
+        let best = found.iter().take(AIMBEAST.distance_search.finalists);
         let best = best.map(|genes| self.express(&course, genes));
         let finalists = [self.formula].into_iter().chain(best).collect();
         Some(sorted(finalists, |settings| self.gap(&last, settings)))
@@ -145,7 +133,7 @@ impl Target {
             distances.map_or(f64::INFINITY, |distances| yardstick.gap(&distances))
         };
         let now = gap(open.first()?);
-        if now <= FITS {
+        if now <= AIMBEAST.distance_search.fits {
             return None;
         }
         let steady = open.iter().map(|sweep| Sweep {
@@ -158,7 +146,7 @@ impl Target {
             choices.extend(self.before_walls(open, reached)?);
         }
         let best = sorted(choices, gap).first().copied()?;
-        (reached.is_some() || gap(&best) < CLEARLY * now).then_some(best)
+        (reached.is_some() || gap(&best) < AIMBEAST.distance_search.clearly * now).then_some(best)
     }
 
     /// Returns settings for a bot that only reaches a part of its distance: those of the first search and of one for that
@@ -171,7 +159,7 @@ impl Target {
         let found = self.ranked(&limited)?;
         let size = reached.max - reached.min;
         let choices = open.iter().chain(&found).flat_map(|sweep| {
-            CLOSER.map(|share| {
+            AIMBEAST.distance_search.closer.map(|share| {
                 let far = sweep.ends.max.min(reached.max - share * size);
                 let ends = Range::new(sweep.ends.min.min(far), far);
                 Sweep { ends, ..*sweep }
@@ -229,7 +217,7 @@ impl Target {
         let rule = |dice| Crossing::new(*settings, self.keeper.swing, dice);
         course.play(&mut tape, &body, 0..1, rule);
         let first = course.gap(&tape);
-        if first > highest * HOPELESS {
+        if first > highest * AIMBEAST.distance_search.hopeless {
             return [first, f64::INFINITY];
         }
         course.play(&mut tape, &body, 1..course.groups(), rule);

@@ -7,23 +7,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::looks::HEIGHTS;
 use crate::file::parts::{NamedValue, number};
 
 /// Reason for a bot whose full speed does not fit in its room.
 pub(crate) const SLOWER: &str = "it flies up and down more slowly, because Aimbeast does not stop it at a floor or a ceiling, and it could not turn around in time";
-
-/// The first version of the game whose bots look as far as their ranges say.
-const EXACT_LOOKS: f64 = 1.9;
-
-/// Part of the free height in which a bot has to gain its speed and lose it again.
-const USED: f64 = 0.9;
-
-/// Longest time in seconds between two looks: a single frame of a computer that stutters, whatever its frame rate is
-/// otherwise. The game looks for a floor and a ceiling once in a frame. A bot that passes its whole range in one frame flies out
-/// of the map and never comes back, which cannot happen to that of the source. So this is no copy of a stutter, but room
-/// for one (docs/porting-followup.md, C-076).
-const FRAME: f64 = 0.1;
 
 /// How a bot flies up, or how it flies down.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,9 +30,12 @@ impl Way {
     /// down, that has a part between them that the bot does not cross in a single frame.
     fn within(self, height: f64) -> Self {
         let share = self.acceleration / (self.acceleration + self.deceleration);
-        let gained = (2.0 * self.deceleration * USED * height * share).sqrt();
-        self.up_to(gained)
-            .with_range(height / 2.0, FRAME + FRAME / 2.0)
+        let gained =
+            (2.0 * self.deceleration * AIMBEAST.flight_floors.used * height * share).sqrt();
+        self.up_to(gained).with_range(
+            height / 2.0,
+            AIMBEAST.flight_floors.frame + AIMBEAST.flight_floors.frame / 2.0,
+        )
     }
 
     /// Returns the same way with a speed that is not higher than another one.
@@ -66,7 +58,8 @@ impl Way {
         if self.speed == 0.0 {
             return 0.0;
         }
-        self.speed * self.speed / (2.0 * self.deceleration) + self.speed * FRAME
+        self.speed * self.speed / (2.0 * self.deceleration)
+            + self.speed * AIMBEAST.flight_floors.frame
     }
 
     /// Tells whether the bot can stop.
@@ -79,7 +72,7 @@ impl Way {
 /// to the ceiling in the next one. The game would not turn it around then.
 fn longest(ways: [Way; 2], height: f64) -> f64 {
     let fastest = ways[0].speed.max(ways[1].speed);
-    ((height - fastest * FRAME) / 2.0).max(0.0)
+    ((height - fastest * AIMBEAST.flight_floors.frame) / 2.0).max(0.0)
 }
 
 /// Returns the ways up and down that fit in the free height of a bot, if that is known.
@@ -92,7 +85,7 @@ pub(crate) fn fit(ways: [Way; 2], height: Option<f64>) -> [Way; 2] {
         });
         own.map(|way| match way.speed {
             0.0 => way,
-            _ => way.with_range(longest(own, height), FRAME),
+            _ => way.with_range(longest(own, height), AIMBEAST.flight_floors.frame),
         })
     })
 }
@@ -105,6 +98,6 @@ pub(crate) fn records(ways: [Way; 2], height: Option<f64>) -> Vec<NamedValue> {
     let most = height.map_or(f64::INFINITY, |height| longest(ways, height));
     let ranges = ways.map(|way| number(way.range().min(most)));
     let mut records: Vec<_> = HEIGHTS.into_iter().zip(ranges).collect();
-    records.push(("GameVersion", number(EXACT_LOOKS)));
+    records.push(("GameVersion", number(AIMBEAST.flight_floors.exact_looks)));
     records
 }

@@ -1,6 +1,7 @@
 //! Tests for the bodies.
 
 use super::*;
+use crate::KOVAAKS;
 
 /// Returns the corners of a box from 0 that is turned around the upright axis, and its triangles
 /// after this many other corners.
@@ -57,7 +58,7 @@ fn large_parts_are_cut() {
         [[a, a + 1, a + 3], [a, a + 3, a + 2]]
     });
     let solids = build(&corners, &quads.collect::<Vec<_>>(), 1.0, Surface::Scenery);
-    assert_eq!(solids.len(), SLICES);
+    assert_eq!(solids.len(), KOVAAKS.map_bodies.slices);
     let height = |solid: &Solid| {
         let (low, high) = bounds(&solid.bodies().concat());
         (high - low).z.round()

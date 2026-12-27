@@ -1,5 +1,6 @@
 //! Writes the distance that a bot keeps from the player.
 
+use crate::AIMBEAST;
 use crate::common::profiles::PAUSES;
 use crate::common::steering::back_factor;
 use crate::distance::read::speed_ahead;
@@ -12,9 +13,6 @@ use contracts::trainer::Search;
 use physics::distances::Keeper;
 use physics::distances::crossing::Sweep;
 use simulation::judge::Judge;
-
-/// Time in seconds after which a bot that left its distance decides again.
-const NOTICE: f64 = 0.1;
 
 /// Reason for a bot that only leaves its distance for a moment.
 const PUSHED: &str = "Aimbeast moves it back to its distance in short pushes, which takes longer";
@@ -110,7 +108,7 @@ fn reached(
     let reach = |time: Range, factor: f64, part: f64| {
         let part = is_diagonal.then_some(part);
         let own = speed_ahead(speed * factor, part) * time.mean();
-        own.max(speed_ahead(new_speed, part) * NOTICE)
+        own.max(speed_ahead(new_speed, part) * AIMBEAST.distance_write.notice)
     };
     let ahead = reach(swing.there, 1.0, movement.directions.ahead_part);
     let back = reach(

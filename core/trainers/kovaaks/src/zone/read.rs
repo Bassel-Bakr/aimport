@@ -3,8 +3,9 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::common::waypoints::Waypoints;
-use crate::file::json::{LENGTH, UNUSABLE, placement, property};
+use crate::file::json::{UNUSABLE, placement, property};
 use crate::file::value::Value;
 use contracts::scenario::map::{Effect, Harm, Passage, Zone};
 use geometry::mesh::Placement;
@@ -23,7 +24,7 @@ pub(crate) fn read(object: &Value, origin: f64, effect: Effect) -> Result<Zone, 
         rotation,
         scale,
     } = placement(object).ok_or(UNUSABLE)?;
-    let size = scale * LENGTH;
+    let size = scale * KOVAAKS.file_json.length;
     Ok(Zone {
         position: position - rotation.apply(size * origin),
         rotation,

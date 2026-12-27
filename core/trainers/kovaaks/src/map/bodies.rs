@@ -5,15 +5,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::collections::BTreeMap;
 
-use crate::map::drawings::{THICKNESS, doubled_area, sides};
-use crate::map::json::MOST_CORNERS;
+use crate::map::drawings::{doubled_area, sides};
+
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation, bounds};
-
-/// Number of slices of a part with more corners than a convex body may have.
-const SLICES: usize = 8;
 
 /// Triangles of a mesh, each with the indices of its corners.
 type Triangles = Vec<[usize; 3]>;
@@ -28,7 +26,7 @@ pub(crate) fn build(
 ) -> Vec<Solid> {
     let parts = parts(corners.len(), triangles).into_iter();
     let pieces = parts.flat_map(|part| slices(corners, part));
-    let thinnest = THICKNESS / scale;
+    let thinnest = KOVAAKS.map_drawings.thickness / scale;
     pieces
         .filter_map(|piece| smallest_box(corners, &piece, thinnest, surface))
         .collect()
@@ -73,7 +71,7 @@ fn corners_of(corners: &[Point], triangles: &[[usize; 3]]) -> Vec<Point> {
 /// triangles. Another part stays whole.
 fn slices(corners: &[Point], part: Triangles) -> Vec<Triangles> {
     let own = corners_of(corners, &part);
-    if own.len() <= MOST_CORNERS {
+    if own.len() <= KOVAAKS.map_json.most_corners {
         return vec![part];
     }
     let (low, high) = bounds(&own);
@@ -85,12 +83,12 @@ fn slices(corners: &[Point], part: Triangles) -> Vec<Triangles> {
             most
         }
     });
-    let mut slices = vec![Vec::new(); SLICES];
+    let mut slices = vec![Vec::new(); KOVAAKS.map_bodies.slices];
     for triangle in part {
         let middle: f64 = triangle.iter().map(|it| corners[*it].axes()[along]).sum();
         let share = (middle / 3.0 - low.axes()[along]) / lengths[along];
-        let slice = (share * SLICES as f64) as usize;
-        slices[slice.min(SLICES - 1)].push(triangle);
+        let slice = (share * KOVAAKS.map_bodies.slices as f64) as usize;
+        slices[slice.min(KOVAAKS.map_bodies.slices - 1)].push(triangle);
     }
     slices.retain(|slice| !slice.is_empty());
     slices

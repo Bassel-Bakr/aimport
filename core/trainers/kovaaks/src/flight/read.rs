@@ -5,6 +5,7 @@
 //! weapon explodes as soon as it touches the player. All of that only depends on the distance, so it
 //! is played along the line to the player.
 
+use crate::KOVAAKS;
 use crate::common::ability::{hurts, is_along, is_used, step};
 use crate::common::charges::Charges;
 use crate::common::explosion::{damage, own_damage};
@@ -12,12 +13,6 @@ use crate::common::fuse::AT_ONCE;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Approach, Character, Leg};
 use support::settings::Settings;
-
-/// Time in seconds after which a bot counts as one that never kills itself.
-const LONGEST: f64 = 60.0;
-
-/// Share of the health that only comes from rounded numbers, in percent.
-const ROUNDING: f64 = 1e-6;
 
 /// Last part of the flight of a bot that stays at the player.
 const REST: Leg = Leg {
@@ -153,7 +148,8 @@ impl Course {
         let health = 100.0 * self.health / whole;
         let is_within = |value: f64, [min, max]: [&str; 2]| {
             let range = ability.range(min, max);
-            (range.min - ROUNDING..=range.max + ROUNDING).contains(&value)
+            (range.min - KOVAAKS.flight_read.rounding..=range.max + KOVAAKS.flight_read.rounding)
+                .contains(&value)
         };
         is_within(health, ["AIMinSelfHealth", "AIMaxSelfHealth"])
             && is_within(self.distance, ["AIMinTargDist", "AIMaxTargDist"])
@@ -262,7 +258,7 @@ fn play(means: &Means, step: f64, character: &Character, line: Line) -> Option<(
     let mut strikes: Vec<_> = strikes.map(|all| (all, Charges::new(all))).collect();
     let mut has_steps = false;
     let mut time = 0.0;
-    while time < LONGEST {
+    while time < KOVAAKS.flight_read.longest {
         time += step;
         let is_there = course.go(step);
         if is_there && grave.is_some() {

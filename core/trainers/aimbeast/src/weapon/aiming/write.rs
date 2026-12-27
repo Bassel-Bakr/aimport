@@ -1,42 +1,13 @@
 //! Writes the recoil pattern of a weapon and the places of its bullets.
 
-use crate::common::weapons::SHORTEST_INTERVAL;
+use crate::AIMBEAST;
 use crate::file::format::{StructArray, Tag, Value};
 use crate::file::parts::{NamedValue, number, text};
 use contracts::scenario::aiming::{Aiming, Pattern, Turn};
 use contracts::scenario::profiles::{Spread, Weapon};
 
-/// Number of a point for a place whose angle has a tangent of 1.
-pub(crate) const PLACE: f64 = 500.0;
-
 /// Kind of recoil with a point for each bullet of one shot.
 pub(crate) const MULTISHOT: &str = "PREDICTIVE (MULTISHOT)";
-
-/// Largest angle of a bullet off the crosshair, which keeps its tangent small.
-const WIDEST: f64 = 80.0;
-
-/// Units of a point of a recoil pattern for each degree.
-pub(crate) const PER_DEGREE: f64 = 40.0;
-
-/// Time that a turn or the way back takes at a speed of 1.
-pub(crate) const TURN: f64 = 0.2;
-
-/// Shortest time that a turn or the way back gets.
-const SHORTEST_TURN: f64 = 0.005;
-
-/// Largest part of the time between two shots that a turn takes, so that the next shot never cuts it
-/// off.
-const PART_OF_INTERVAL: f64 = 0.9;
-
-/// Factor of the time between two shots until the way back starts, if it must not start while the
-/// player goes on shooting.
-const AFTER_INTERVAL: f64 = 1.1;
-
-/// Part of the recoil from which on the view follows all of it.
-const MOST: f64 = 0.75;
-
-/// Part of the recoil that the view follows if bullets fly by more than the view turns.
-pub(crate) const HALF: f64 = 0.5;
 
 /// Returns the records for where the shots of a weapon go, and adds the reasons for what is not the
 /// same.
@@ -72,7 +43,11 @@ pub(crate) fn records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<N
 
 /// Returns the part of a recoil pattern that the view follows: all of it or half.
 fn followed(pattern: &Pattern) -> f64 {
-    if pattern.tracking >= MOST { 1.0 } else { HALF }
+    if pattern.tracking >= AIMBEAST.weapon_aiming_write.most {
+        1.0
+    } else {
+        AIMBEAST.weapon_aiming_write.half
+    }
 }
 
 /// Tells whether the view goes back before the next shot of a player who holds the button.
@@ -103,8 +78,12 @@ fn pattern_reasons(pattern: &Pattern, weapon: &Weapon) -> impl Iterator<Item = &
 
 /// Returns the time of a turn that ends before the next shot.
 fn turn_time(pattern: &Pattern, interval: f64) -> f64 {
-    let longest = PART_OF_INTERVAL * interval.max(SHORTEST_INTERVAL);
-    pattern.time.min(longest).max(SHORTEST_TURN)
+    let longest = AIMBEAST.weapon_aiming_write.part_of_interval
+        * interval.max(AIMBEAST.common_weapons.shortest_interval);
+    pattern
+        .time
+        .min(longest)
+        .max(AIMBEAST.weapon_aiming_write.shortest_turn)
 }
 
 /// Returns the records for the turns of a recoil pattern.
@@ -115,7 +94,7 @@ fn pattern_records(pattern: &Pattern, interval: f64) -> Vec<NamedValue> {
     } else {
         "PREDICTIVE (CSGO)"
     };
-    let speed = TURN / turn_time(pattern, interval);
+    let speed = AIMBEAST.weapon_aiming_write.turn / turn_time(pattern, interval);
     let end = pattern.kicks.len() as i32 + 1;
     vec![
         ("EnableRecoil?", Value::Bool(true)),
@@ -139,15 +118,19 @@ fn return_records(pattern: &Pattern, interval: f64) -> Vec<NamedValue> {
     let (angle, delay) = if is_back(pattern, interval) {
         (largest(pattern.kicks.iter().copied()), 0.0)
     } else {
-        let end = AFTER_INTERVAL * interval.max(SHORTEST_INTERVAL);
+        let end = AIMBEAST.weapon_aiming_write.after_interval
+            * interval.max(AIMBEAST.common_weapons.shortest_interval);
         (
             largest(sums(&pattern.kicks)),
             (end - turn_time(pattern, interval)).max(0.0),
         )
     };
-    let time = (angle / speed).max(SHORTEST_TURN);
+    let time = (angle / speed).max(AIMBEAST.weapon_aiming_write.shortest_turn);
     vec![
-        ("RecoilResetSpeed", number(TURN / time)),
+        (
+            "RecoilResetSpeed",
+            number(AIMBEAST.weapon_aiming_write.turn / time),
+        ),
         ("RecoilResetDelay", number(delay)),
     ]
 }
@@ -169,7 +152,7 @@ fn sums(kicks: &[Turn]) -> impl Iterator<Item = Turn> {
 
 /// Returns the points for the view after each shot, which follows a share of the turns. Y goes down.
 fn views(kicks: &[Turn], share: f64) -> impl Iterator<Item = [f64; 2]> {
-    let scale = PER_DEGREE * share;
+    let scale = AIMBEAST.weapon_aiming_write.per_degree * share;
     sums(kicks).map(move |sum| [scale * sum.right, -scale * sum.up])
 }
 
@@ -182,7 +165,16 @@ fn place_records(places: &[Turn], reasons: &mut Vec<&'static str>) -> Vec<NamedV
         reasons.push("the first bullet of an Aimbeast shot always flies to the crosshair");
         places[0] = Turn::default();
     }
-    let place = |angle: f64| PLACE * angle.clamp(-WIDEST, WIDEST).to_radians().tan();
+    let place = |angle: f64| {
+        AIMBEAST.weapon_aiming_write.place
+            * angle
+                .clamp(
+                    -AIMBEAST.weapon_aiming_write.widest,
+                    AIMBEAST.weapon_aiming_write.widest,
+                )
+                .to_radians()
+                .tan()
+    };
     let places = places
         .iter()
         .map(|turn| [place(turn.right), place(turn.up)]);

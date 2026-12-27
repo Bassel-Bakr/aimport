@@ -1,7 +1,7 @@
 //! Tests for the jetpack.
 
 use super::*;
-use crate::reaction::samples::{FORMULA, JUMPING, TUNED};
+use crate::reaction::samples::{FORMULA, TUNED, jumping};
 use physics::heights::look::assert_alike;
 use physics::heights::pushed::samples::{gain, play_frames, pushed, sphere};
 
@@ -61,7 +61,7 @@ fn play_slowly(settings: &Settings, runs: u64) -> Vec<f32> {
 fn jetpacks_move_bots_as_frame_by_frame() {
     let bot = sphere();
     let pushed = pushed(&bot);
-    for settings in [FORMULA, TUNED, JUMPING] {
+    for settings in [FORMULA, TUNED, jumping()] {
         let (mut dice, mut pattern) = (Dice(1), Vec::new());
         for _ in 0..600 {
             settings.play(pushed.bounds(), pushed.start, &mut dice, &mut pattern);

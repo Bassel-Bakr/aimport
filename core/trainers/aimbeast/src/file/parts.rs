@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use std::error::Error;
 
 use crate::file::format::{Container, FString, Record, SaveHeader, SaveObject, StructArray, Value};
@@ -10,12 +11,6 @@ use crate::file::presets::Preset;
 use crate::file::schema::Class;
 use contracts::Part;
 use contracts::trainer::{is_allowed, is_device};
-
-/// Longest part of a scenario's name in the name of another file.
-const SCENARIO_CHARACTERS: usize = 100;
-
-/// Longest part of a profile's name in the name of its file.
-const PROFILE_CHARACTERS: usize = 80;
 
 /// A record's name and value.
 pub(crate) type NamedValue = (&'static str, Value);
@@ -154,8 +149,8 @@ impl Parts {
 /// Builds a file name that Windows allows from the names of the scenario and
 /// the profile.
 fn file_name(scenario: &str, profile: &str) -> String {
-    let scenario = shorten(scenario, SCENARIO_CHARACTERS);
-    let profile = shorten(profile, PROFILE_CHARACTERS);
+    let scenario = shorten(scenario, AIMBEAST.file_parts.scenario_characters);
+    let profile = shorten(profile, AIMBEAST.file_parts.profile_characters);
     let name = format!("{scenario} - {profile}");
     let name = name.trim_matches([' ', '.']);
     if is_device(name) {

@@ -1,5 +1,6 @@
 //! Reads the times and the directions of a movement profile, and how a bot changes between several.
 
+use crate::AIMBEAST;
 use crate::common::profiles::{PAUSES, PROFILES, avoids_repeating};
 use crate::file::files::{Losses, Profile};
 use crate::file::format::Value;
@@ -8,14 +9,8 @@ use crate::movement::recordings::RECORDED;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Crouching, First, Half, Pattern, Range, Start, Swing};
 
-/// Share of all weights from which on that of a direction makes it the first one.
-const SURE: f64 = 0.99;
-
 /// Records of a movement profile that the neutral scenario has no place for.
 const PATTERN_LOSSES: Losses = &[("the bot does not stop by chance yet", &["CanIdle?"])];
-
-/// Version of the game from which bots have their own factor for the way back.
-const TWO_FACTORS: f64 = 1.6;
 
 /// Reason for a bot that always turns around when its movement profile changes.
 pub(crate) const TURNS: &str = "it always turns around when its movement profile changes in Aimbeast, but here \
@@ -99,7 +94,7 @@ fn at_least(time: Range, ways: &[Range]) -> Range {
 /// moves sideways at the same time. Old bots have one number for both.
 pub(crate) fn factors(bot: &Profile) -> [f64; 2] {
     let ahead = bot.number("ForwardAngleMultiplier");
-    if bot.number("GameVersion") < TWO_FACTORS {
+    if bot.number("GameVersion") < AIMBEAST.movement_read.two_factors {
         [ahead; 2]
     } else {
         [ahead, bot.number("BackAngleMultiplier")]
@@ -202,7 +197,7 @@ pub(crate) fn chosen(
     let [sides, ends] = [["Left", "Right"], ["Forward", "Back"]].map(weights);
     let start = |[there, back]: [f64; 2], others: f64, is_sure: bool| {
         let all = there + back + others;
-        let is_first = |weight: f64| weight > SURE * all;
+        let is_first = |weight: f64| weight > AIMBEAST.movement_read.sure * all;
         let half = match [there, back].map(is_first) {
             [true, _] => Half::There,
             [_, true] => Half::Back,

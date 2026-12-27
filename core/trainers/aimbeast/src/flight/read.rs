@@ -1,15 +1,10 @@
 //! Reads how a bot flies: by its own times for up and down, or because events move it.
 
+use crate::AIMBEAST;
 use crate::common::events::read::Event;
 use crate::file::files::{Files, Profile};
 use crate::flight::lost;
 use contracts::scenario::profiles::{Flight, Half, Movement, Range, Start, Swing};
-
-/// Acceleration of bots that events move up and down.
-const EVENT_ACCELERATION: f64 = 4096.0;
-
-/// Acceleration of bots that get their whole speed at once.
-const AT_ONCE: f64 = 10_000.0;
 
 /// Reason for a bot that events move up and down.
 const BY_EVENTS: &str = "events move it up and down at random in Aimbeast, but here in turn";
@@ -17,9 +12,6 @@ const BY_EVENTS: &str = "events move it up and down at random in Aimbeast, but h
 /// Reason for a bot that flies up and down by its own times, but not in turns.
 const RANDOM_FLIGHT: &str =
     "it chooses between up and down at random in Aimbeast, but here it takes both in turn";
-
-/// Speed at which a flying bot has its whole acceleration if that depends on the speed.
-const SPEED_OF_WHOLE: f64 = 500.0;
 
 /// What happens to a bot up and down, whatever its movement profile is.
 pub(crate) struct Vertical {
@@ -108,7 +100,7 @@ fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
         if is_fixed {
             1.0
         } else {
-            speed / SPEED_OF_WHOLE
+            speed / AIMBEAST.flight_read.speed_of_whole
         }
     };
     let pause = bot.flag("FlyPauseSwap");
@@ -166,8 +158,8 @@ fn way(event: &Event, bot: &Profile) -> Option<Vertical> {
         flight: Flight {
             up_speed: speed,
             down_speed: speed,
-            up_acceleration: EVENT_ACCELERATION,
-            down_acceleration: EVENT_ACCELERATION,
+            up_acceleration: AIMBEAST.flight_read.event_acceleration,
+            down_acceleration: AIMBEAST.flight_read.event_acceleration,
             ..Flight::default()
         },
         swing: Swing {
@@ -198,8 +190,8 @@ fn push(event: &Event) -> Vertical {
         flight: Flight {
             up_speed: mean(up),
             down_speed: mean(down),
-            up_acceleration: AT_ONCE,
-            down_acceleration: AT_ONCE,
+            up_acceleration: AIMBEAST.flight_read.at_once,
+            down_acceleration: AIMBEAST.flight_read.at_once,
             ..Flight::default()
         },
         swing: Swing {

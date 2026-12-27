@@ -1,22 +1,13 @@
 //! What lifts a bot again and again: the jumps of its movement profile, or its jetpack, which can also stand for a
 //! jump key.
 
+use crate::AIMBEAST;
 use crate::common::profiles::longest_used;
 use crate::file::files::Profile;
 use contracts::SCENARIO;
 
 use contracts::scenario::profiles::{Bot, Held, Jetpack, Jumps, Range};
 use physics::heights::pushed::Lift;
-
-/// Number of jumps in the air from which on a bot never runs out of them. No known file has
-/// a number between 10 and 1000.
-const ENDLESS: u32 = 100;
-
-/// Shortest time in seconds between two decisions to jump that a known file has.
-pub(crate) const SHORTEST_JUMP: f64 = 0.05;
-
-/// Largest difference between equal chances or times.
-pub(crate) const ROUNDING: f64 = 1e-4;
 
 /// What lets a bot jump in the game.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,7 +25,9 @@ impl Way {
     /// from jumping.
     pub fn new(bot: &Bot) -> Self {
         let movement = &bot.character.movement;
-        let endless = movement.air_jumps.filter(|air| air.count >= ENDLESS);
+        let endless = movement
+            .air_jumps
+            .filter(|air| air.count >= AIMBEAST.common_lifts.endless);
         let jetpack = movement
             .jetpack
             .filter(|jetpack| !holds_down(bot, *jetpack));
@@ -93,7 +86,7 @@ impl Rhythm {
     /// always stops, and the pauses before and after the other key also pass until it starts.
     pub fn new(Jumps { interval, held }: Jumps) -> Self {
         let duration = Range {
-            max: interval.max.max(SHORTEST_JUMP),
+            max: interval.max.max(AIMBEAST.common_lifts.shortest_jump),
             ..interval
         };
         let (pause, [starts, stops]) = match held {
@@ -138,7 +131,7 @@ impl Rhythm {
             let pause = Range::new(min, max);
             (pause.min >= 0.0).then_some(Held::InTurns { pause })
         } else {
-            let is_single = (self.starts + self.stops - 1.0).abs() < ROUNDING;
+            let is_single = (self.starts + self.stops - 1.0).abs() < AIMBEAST.common_lifts.rounding;
             (is_same && is_single && self.starts > 0.0).then_some(Held::ByChance(self.starts))
         };
         held.map(|held| Jumps {

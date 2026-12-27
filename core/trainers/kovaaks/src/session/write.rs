@@ -1,8 +1,9 @@
 //! Writes how a run goes and what ends it.
 
+use crate::KOVAAKS;
 use crate::file::header::Header;
 use crate::file::text::format_number;
-use crate::session::{INFINITE_TIME, misses};
+use crate::session::misses;
 use contracts::scenario::profiles::Range;
 use contracts::scenario::{Scenario, Sourced};
 
@@ -45,7 +46,7 @@ fn time_limit(header: &mut Header, scenario: &Scenario) {
     let key = "Timelimit";
     let limit = scenario.time_limit.value * scenario.time_scale.value;
     if scenario.infinite_time.value {
-        let text = format_number(limit.max(INFINITE_TIME));
+        let text = format_number(limit.max(KOVAAKS.session.infinite_time));
         header.convert(&scenario.infinite_time, key, text, &[]);
     } else {
         let sources = scenario.time_limit.clone().with(&scenario.time_scale);

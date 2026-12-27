@@ -1,6 +1,7 @@
 //! Reads the points that a bot gives when it appears and takes away while it lives, as points for the
 //! health that it has left (docs/porting-followup.md, C-069).
 
+use crate::AIMBEAST;
 use crate::common::events::read::Event;
 use crate::file::files::Profile;
 use contracts::report::Report;
@@ -11,9 +12,6 @@ const BONUS: [&str; 2] = ["ON SPAWN", "POINTS BONUS"];
 
 /// Names of the event that takes points away while a bot lives.
 const PENALTY: [&str; 2] = ["TIMER", "POINTS PENALTY"];
-
-/// Largest part of the bonus by which the penalties of a whole life may differ from it.
-const NEARLY: f64 = 0.05;
 
 /// Reason for points that depend on the health of a bot.
 const BY_HEALTH: &str = "a kill gives points for the health that the bot has left, which it loses evenly, and \
@@ -35,7 +33,7 @@ pub(crate) fn read(events: &mut Vec<Event>, bot: &Profile) -> Option<Sourced<f64
         let (pause, _) = event.timed(PENALTY)?;
         Some(event.power_of(PENALTY)? / pause.mean())
     })?;
-    let is_used_up = (rate * life - bonus).abs() <= NEARLY * bonus;
+    let is_used_up = (rate * life - bonus).abs() <= AIMBEAST.score_health.nearly * bonus;
     if !is_used_up || health <= 0.0 {
         return None;
     }

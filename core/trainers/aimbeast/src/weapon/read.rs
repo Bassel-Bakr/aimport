@@ -1,25 +1,17 @@
 //! Reads the weapon of the player from a `.weap` file.
 
+use crate::AIMBEAST;
 use crate::common::engine::pull;
-use crate::common::weapons::PUSH;
+
 use crate::file::files::{Files, Losses, Profile};
 use crate::file::presets::WEAPON_RECORDS;
 use crate::file::schema::WEAPON;
 use crate::weapon::aiming;
-use crate::weapon::write::{MINUTE, REFILLS, SPREAD_PER_DEGREE};
+use crate::weapon::write::{MINUTE, REFILLS};
 use contracts::scenario::profiles::{
     Knockback, Magazine, Player, Projectile, Range, Recoil, Slowdown, Spread, Weapon,
 };
 use contracts::scenario::{HitDamage, Sourced};
-
-/// Radius of a projectile with a scale of 1. Its ball looks as big as it is.
-pub(crate) const PROJECTILE_RADIUS: f64 = 50.0;
-
-/// Damage of a weapon without a file, which is the health of a new bot.
-const PLAIN_DAMAGE: f64 = 100.0;
-
-/// Version of a weapon from which it takes another time to reload each time, as files store it.
-const RELOAD_RANGE: f64 = 2.1_f32 as f64;
 
 /// Records of a weapon that the neutral scenario has no place for.
 const LOSSES: Losses = &[(
@@ -41,7 +33,7 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<W
     let profile = &files.load(&WEAPON, &WEAPON_RECORDS, name);
     let damage = |key| {
         if profile.is_plain() {
-            PLAIN_DAMAGE
+            AIMBEAST.weapon_read.plain_damage
         } else {
             profile.number(key)
         }
@@ -68,8 +60,8 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<W
         caveats.push("it takes another time to reload each time in Aimbeast");
     }
     let spread = Spread {
-        standing: profile.number("Spread") / SPREAD_PER_DEGREE,
-        moving: profile.number("SpreadMoving") / SPREAD_PER_DEGREE,
+        standing: profile.number("Spread") / AIMBEAST.weapon_write.spread_per_degree,
+        moving: profile.number("SpreadMoving") / AIMBEAST.weapon_write.spread_per_degree,
     };
     caveats.extend(spread_caveat(profile, stances));
     let has_recoil = profile.flag("EnableRecoil?") && aiming.pattern.is_none();
@@ -97,7 +89,8 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<W
         projectile: is_projectile.then(|| Projectile {
             speed: profile.number("ProjectileVelocity"),
             gravity: profile.number("ProjectileGravityScale") * pull(),
-            radius: PROJECTILE_RADIUS * profile.number("ProjectileBulletRenderScale"),
+            radius: AIMBEAST.weapon_read.projectile_radius
+                * profile.number("ProjectileBulletRenderScale"),
             explosion_radius: profile.number("ProjectileSplashRange"),
             has_trail: profile.flag("ProjectileShowTrails?"),
         }),
@@ -114,8 +107,8 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<W
 /// Reads how a hit pushes a bot, which does not depend on the damage.
 fn knockback(profile: &Profile) -> Option<Knockback> {
     let knockback = Knockback {
-        ground: PUSH * profile.signed("GroundKnockback"),
-        air: PUSH * profile.signed("AirKnockback"),
+        ground: AIMBEAST.common_weapons.push * profile.signed("GroundKnockback"),
+        air: AIMBEAST.common_weapons.push * profile.signed("AirKnockback"),
         head_factor: 1.0,
         ..Knockback::default()
     };
@@ -189,7 +182,7 @@ fn magazine(profile: &Profile, rounds: f64) -> Magazine {
 
 /// Reads how long it takes to reload. Older weapons always take the shortest time.
 fn reload_time(profile: &Profile) -> Range {
-    let is_range = profile.number("GameVersion") >= RELOAD_RANGE;
+    let is_range = profile.number("GameVersion") >= AIMBEAST.weapon_read.reload_range;
     let max = if is_range {
         "ReloadTimeMax"
     } else {

@@ -6,10 +6,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, encode, number};
 use crate::file::schema::RECORDING;
-use crate::movement::recordings::RUN;
+
 use contracts::Part;
 use contracts::scenario::profiles::{Half, Possession, Recording};
 use contracts::scene::Press;
@@ -107,13 +108,13 @@ pub(crate) fn profile(recording: &Recording) -> (Vec<NamedValue>, Option<&'stati
         };
         (press, step.time)
     });
-    let is_own = recording.run == RUN && recording.places() > 1;
+    let is_own = recording.run == AIMBEAST.movement_recordings.run && recording.places() > 1;
     let steps = if is_own {
         holds.map(|(press, time)| (name(&press), time)).collect()
     } else {
         enough(steps(&Vec::from_iter(holds)))
     };
-    let is_mixed = !is_own && steps.len() > RUN;
+    let is_mixed = !is_own && steps.len() > AIMBEAST.movement_recordings.run;
     (records(&steps), is_mixed.then_some(MIXED))
 }
 
@@ -133,7 +134,7 @@ fn steps(holds: &[(Press, f64)]) -> Vec<(&'static str, f64)> {
 /// Splits the longest steps until there are as many as the game plays in a row. The bot goes on in the same
 /// direction, so nobody sees that.
 fn enough(mut steps: Vec<(&'static str, f64)>) -> Vec<(&'static str, f64)> {
-    while !steps.is_empty() && steps.len() < RUN {
+    while !steps.is_empty() && steps.len() < AIMBEAST.movement_recordings.run {
         let each = steps.iter().enumerate();
         let longest = each.max_by(|(_, one), (_, other)| one.1.total_cmp(&other.1));
         let index = longest.map_or(0, |(index, _)| index);

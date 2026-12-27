@@ -1,9 +1,10 @@
 //! Reads when bots appear, and which spawn points are blocked for them.
 
+use crate::AIMBEAST;
 use crate::common::places;
 use crate::file::files::Profile;
 use crate::file::format::Value;
-use crate::spawn::write::MARKER;
+use crate::spawn::write::mark;
 use contracts::scenario::map::Spawn;
 use contracts::scenario::profiles::Range;
 use geometry::mesh::Placement;
@@ -22,10 +23,6 @@ pub(crate) const BLOCKING: [&str; 7] = [
 
 /// Record that says what happens to a bot that would appear inside a block.
 pub(crate) const BLOCKED: &str = "SpawnCollisionHandling";
-
-/// Time in seconds that nobody notices. A spawn point that is blocked for no
-/// longer is always free.
-const FRAME: f64 = 0.02;
 
 /// Records that keep new bots away until few are left.
 pub(crate) const THRESHOLD: [&str; 2] = ["Enable Spawn Bots Threshold?", "Spawn Bots Threshold"];
@@ -66,7 +63,7 @@ fn blocking(settings: &Settings) -> Blocking {
         Blocking::Lifetime
     } else if settings.flag(BLOCKING[6]) {
         Blocking::Near
-    } else if time.is_some_and(|time| time > FRAME) {
+    } else if time.is_some_and(|time| time > AIMBEAST.spawn_read.frame) {
         Blocking::Timed
     } else {
         Blocking::Nothing
@@ -79,9 +76,9 @@ pub(crate) fn free_radius(settings: &Settings, size: Option<&Value>) -> f64 {
     let radius = settings.number("SpawnOverlapProtectionRadius");
     match blocking(settings) {
         Blocking::Nothing => 0.0,
-        Blocking::Occupied => MARKER,
-        _ if blocks_a_box(settings) => narrowest_side(size) + MARKER,
-        _ => radius.unwrap_or_default() + MARKER,
+        Blocking::Occupied => mark(),
+        _ if blocks_a_box(settings) => narrowest_side(size) + mark(),
+        _ => radius.unwrap_or_default() + mark(),
     }
 }
 
@@ -90,7 +87,7 @@ pub(crate) fn free_radius(settings: &Settings, size: Option<&Value>) -> f64 {
 pub(crate) fn free_box(settings: &Settings, size: Option<&Value>) -> Option<[f64; 3]> {
     let is_box = blocks_a_box(settings)
         && !matches!(blocking(settings), Blocking::Occupied | Blocking::Nothing);
-    is_box.then(|| sides(size).map(|side| side + MARKER))
+    is_box.then(|| sides(size).map(|side| side + mark()))
 }
 
 /// Tells whether the blocked area around a bot is a box.

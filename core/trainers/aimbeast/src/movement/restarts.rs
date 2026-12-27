@@ -8,6 +8,7 @@
 //! A bot that soon turns around in the source gets a short movement profile, too. It goes in its first direction with
 //! that, and the change of the profile turns it around (C-079).
 
+use crate::AIMBEAST;
 use crate::common::profiles::PROFILES;
 use crate::file::files::Profile;
 use crate::file::format::Value;
@@ -18,12 +19,6 @@ use contracts::scenario::profiles::{First, Half, Pattern, Range};
 
 /// How long the short movement profile lasts. The bot looks for walls in each frame.
 pub(crate) const SHORT: Range = Range { min: 0.1, max: 0.1 };
-
-/// How long the real one lasts, which is longer than any run.
-const ENDLESS: f64 = 99_999.0;
-
-/// Largest share by which a time of a file may be off, because its numbers are less exact.
-const INEXACT: f64 = 1e-3;
 
 /// Reason for a bot that has no time for a short movement profile.
 pub(crate) const OTHER_WAY: &str =
@@ -53,7 +48,10 @@ pub(crate) fn records(name: &str, time: Range) -> Vec<NamedValue> {
 
 /// Returns the time of the movement profile after the short one.
 pub(crate) fn endless() -> Range {
-    Range::new(ENDLESS, ENDLESS)
+    Range::new(
+        AIMBEAST.movement_restarts.endless,
+        AIMBEAST.movement_restarts.endless,
+    )
 }
 
 /// What a bot does with a short movement profile before its real one.
@@ -74,7 +72,7 @@ pub(crate) fn beginning(
     let time = first_time(bot)?;
     let [first, main] = [0, 1].map(&mut read);
     if !first.value.has_direction() {
-        let is_short = time.max <= SHORT.max * (1.0 + INEXACT);
+        let is_short = time.max <= SHORT.max * (1.0 + AIMBEAST.movement_restarts.inexact);
         return is_short.then_some(Beginning {
             detour: None,
             sources: first.sources,
@@ -101,6 +99,9 @@ fn first_time(bot: &Profile) -> Option<Range> {
         && bot.flag("SwapMovementProfiles?")
         && bot.flag("CycleMovementProfiles?")
         && !bot.flag("RandomizeProfileOnSpawn?")
-        && endless.is_some_and(|time| time.min >= ENDLESS * (1.0 - INEXACT));
+        && endless.is_some_and(|time| {
+            time.min
+                >= AIMBEAST.movement_restarts.endless * (1.0 - AIMBEAST.movement_restarts.inexact)
+        });
     short.filter(|_| is_once)
 }

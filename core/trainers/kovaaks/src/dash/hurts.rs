@@ -9,19 +9,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::common::ability::{Stream, reaction_delay};
 use contracts::scenario::profiles::Range;
 use physics::heights::dice::Dice;
 use support::settings::Settings;
-
-/// Number of shots that are played.
-const SHOTS: usize = 200_000;
-
-/// Seed of the dice.
-const SEED: u64 = 46;
-
-/// Share of the shots that hit.
-const ACCURACY: f64 = 0.6;
 
 /// An ability that hits make a bot use.
 #[derive(Debug, Clone, Copy)]
@@ -62,11 +54,11 @@ pub(crate) fn chance(ability: &Settings, stream: Stream) -> f64 {
 
 /// Plays the shots, and returns the share of the hits with a dash. Hits during a dash do not count.
 fn play(reaction: &Reaction, stream: Stream) -> f64 {
-    let mut dice = Dice(SEED);
+    let mut dice = Dice(KOVAAKS.dash_hurts.seed);
     let (mut sum, mut last, mut due) = (0.0, f64::NEG_INFINITY, None);
     let (mut charges, mut before, mut ready, mut end) = (reaction.charges, 0.0, 0.0, 0.0);
     let [mut dashes, mut hits] = [0.0; 2];
-    for shot in 0..SHOTS {
+    for shot in 0..KOVAAKS.dash_hurts.shots {
         let now = shot as f64 * stream.interval;
         if let Some(time) = due.filter(|time| *time <= now) {
             due = None;
@@ -82,7 +74,7 @@ fn play(reaction: &Reaction, stream: Stream) -> f64 {
                 dashes += 1.0;
             }
         }
-        if dice.roll() >= ACCURACY {
+        if dice.roll() >= KOVAAKS.dash_hurts.accuracy {
             continue;
         }
         hits += f64::from(u8::from(now >= end));

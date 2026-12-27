@@ -4,10 +4,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use std::error::Error;
 
 use crate::common::blocks::Block;
-use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, is_still};
+use crate::common::bodies::is_still;
 use crate::common::pads::TrackPad;
 use crate::file::parts::Parts;
 use crate::file::schema::MAP;
@@ -29,13 +30,6 @@ use contracts::scenario::profiles::Player;
 use contracts::scenario::{BotKind, Scenario};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
-
-/// Depth in centimetres below the lowest body from which on a block does not count. Some maps have
-/// walls that go down for kilometres, and only what is near the bodies can be in the way of a shot.
-const DEEPEST: f64 = 50_000.0;
-
-/// Depth in centimetres below 0 that does not matter, because numbers are rounded.
-const ROUNDING: f64 = 0.01;
 
 /// What a scenario must say about its map.
 pub(crate) struct NewMap {
@@ -103,7 +97,7 @@ pub(crate) fn write(
     things.add_tracks(gates);
     let mut player = start.spawn;
     let (mut points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
-    let eyes = player.position + Point::new(0.0, 0.0, EYE_HEIGHT);
+    let eyes = player.position + Point::new(0.0, 0.0, AIMBEAST.common_bodies.eye_height);
     let seen = view.map_or(0.0, |view| points.seen_radius(view, eyes));
     let NewBots {
         count,
@@ -162,10 +156,15 @@ fn lift(
 ) -> f64 {
     let bots = points.all.iter().zip(&points.halves);
     let bots = bots.map(|(spawn, half)| spawn.position.z - half);
-    let body = bots.fold(player.position.z - HALF_PLAYER, f64::min);
+    let body = bots.fold(
+        player.position.z - AIMBEAST.common_bodies.half_player,
+        f64::min,
+    );
     let blocks = walls.iter().chain(&*invisible).map(Block::lowest);
-    let lowest = blocks.fold(body, f64::min).max(body - DEEPEST);
-    let lift = (-lowest - ROUNDING).ceil().max(0.0);
+    let lowest = blocks
+        .fold(body, f64::min)
+        .max(body - AIMBEAST.write_map.deepest);
+    let lift = (-lowest - AIMBEAST.write_map.rounding).ceil().max(0.0);
     for block in walls.iter_mut().chain(invisible) {
         block.position.z += lift;
     }

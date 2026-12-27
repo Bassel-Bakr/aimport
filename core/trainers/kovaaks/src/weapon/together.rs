@@ -1,19 +1,14 @@
 //! Makes one weapon of those that shoot together, or picks the one that counts.
 
+use crate::KOVAAKS;
 use crate::file::kinds::WEAPON;
 use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
 use crate::weapon::hits::{damage, falloff, knockback};
 use crate::weapon::read::{is_projectile, projectile};
-use crate::weapon::spread::{Growth, PLAYED_FRAME};
+use crate::weapon::spread::Growth;
 use contracts::scenario::profiles::Weapon;
 use support::settings::{Settings, parse_number};
-
-/// Distance in cm that a projectile must be able to fly, so that it can hit anybody.
-const NEAREST: f64 = 100.0;
-
-/// Part of the time between two shots that the time of another weapon may differ by without being a loss.
-const SAME_PAUSE: f64 = 0.2;
 
 /// Reason for a weapon that only shoots in the sights.
 pub(crate) const NO_SIGHTS: &str = "it also shoots without aiming down the sights";
@@ -74,13 +69,15 @@ pub(crate) fn second_weapons<'a>(
 fn vanishes(profile: &Settings) -> bool {
     let time = profile.get("MaxTravelTime").and_then(parse_number);
     let reach = time.map(|time| projectile(profile).speed * time);
-    is_projectile(profile) && reach.is_some_and(|reach| reach < NEAREST)
+    is_projectile(profile) && reach.is_some_and(|reach| reach < KOVAAKS.weapon_together.nearest)
 }
 
 /// Tells whether a second weapon hits the same as another one with each of its shots, so that both can become one.
 fn shoot_as_one(first: &Settings, second: &Settings) -> bool {
     let pause = |profile: &Settings| profile.number("TimeBetweenShots").unwrap_or_default();
-    let is_straight = |key| Growth::read(second.text(key)).last(pause(first), PLAYED_FRAME) == 0.0;
+    let is_straight = |key| {
+        Growth::read(second.text(key)).last(pause(first), KOVAAKS.weapon_spread.played_frame) == 0.0
+    };
     let are_plain = [first, second].into_iter().all(|profile| {
         !is_projectile(profile)
             && !profile.flag("Explosive")
@@ -101,7 +98,8 @@ fn do_the_same(first: &Settings, second: &Settings) -> bool {
     let are_plain = [first, second]
         .into_iter()
         .all(|profile| !is_projectile(profile) && !profile.flag("Explosive"));
-    let is_as_fast = (pause(second) - pause(first)).abs() <= pause(first) * SAME_PAUSE;
+    let is_as_fast =
+        (pause(second) - pause(first)).abs() <= pause(first) * KOVAAKS.weapon_together.same_pause;
     are_plain && is_as_fast && hits(first) == hits(second)
 }
 

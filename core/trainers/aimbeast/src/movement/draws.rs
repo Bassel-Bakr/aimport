@@ -3,12 +3,10 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::profiles::avoids_repeating;
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Draws, Range, Swing};
-
-/// How long a direction without a time lasts, in seconds. The timer of the game never ends it, so this is longer than any run.
-const LASTING: f64 = 10_000.0;
 
 /// One way of a bot: to the sides, or ahead and back.
 #[derive(Debug, Clone, Copy)]
@@ -71,7 +69,10 @@ pub(crate) fn lasting(time: Range) -> Range {
     if time.max > 0.0 {
         time
     } else {
-        Range::new(LASTING, LASTING)
+        Range::new(
+            AIMBEAST.movement_draws.lasting,
+            AIMBEAST.movement_draws.lasting,
+        )
     }
 }
 

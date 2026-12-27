@@ -1,6 +1,6 @@
 //! Reads the body of a character: its size, its eyes and its health.
 
-use crate::body::HEALTH_STEP;
+use crate::KOVAAKS;
 use crate::common::rise::Rise;
 use crate::file::text::parse_vector;
 use contracts::scenario::profiles::{Character, Head, Hitbox, Movement, Shape};
@@ -40,7 +40,7 @@ pub(crate) fn heals(profile: &Settings) -> bool {
 fn hit_pause(profile: &Settings) -> f64 {
     let delay = profile.number("HealthRegenDelay").unwrap_or_default();
     if delay > 0.0 {
-        delay + HEALTH_STEP / 2.0
+        delay + KOVAAKS.body.health_step / 2.0
     } else {
         0.0
     }

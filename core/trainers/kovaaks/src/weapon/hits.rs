@@ -3,11 +3,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::common::ability::Stream;
 use crate::file::kinds::{CHARACTER, WEAPON};
 use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
-use crate::weapon::OUT_OF_REACH;
+
 use contracts::scenario::HitDamage;
 use contracts::scenario::profiles::{Falloff, Knockback, Slowdown};
 use support::settings::{Settings, parse_number};
@@ -34,7 +35,8 @@ pub(crate) fn falloff(profile: &Settings) -> Option<Falloff> {
         end: number("DamageFalloffStopDistance"),
         damage: profile.number("DamageAtMaxRange")?,
     };
-    let matters = falloff.start < OUT_OF_REACH && falloff.damage != number("DamagePerShot");
+    let matters =
+        falloff.start < KOVAAKS.weapon.out_of_reach && falloff.damage != number("DamagePerShot");
     matters.then_some(falloff)
 }
 
@@ -107,7 +109,8 @@ pub(crate) fn hit_damage(profiles: &Profiles, top: &Settings) -> Option<HitDamag
         && split_names(weapon.text("AlsoShoot")).is_empty()
         && split_names(weapon.text("ADSShoot")).is_empty();
     let loses_damage = number("DamageAtMaxRange") != Some(body)
-        && number("DamageFalloffStartDistance").is_none_or(|start| start < OUT_OF_REACH);
+        && number("DamageFalloffStartDistance")
+            .is_none_or(|start| start < KOVAAKS.weapon.out_of_reach);
     let varies = weapon.flag("Explosive") || weapon.text("Category") == "Charge";
     let head = if weapon.flag("HeadshotCapable") {
         body * number("HeadshotMultiplier")?

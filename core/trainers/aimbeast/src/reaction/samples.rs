@@ -1,6 +1,7 @@
 //! Settings of jetpacks for tests.
 
-use crate::reaction::jetpack::{Jump, NO_LIMIT, Settings};
+use crate::AIMBEAST;
+use crate::reaction::jetpack::{Jump, Settings};
 
 /// What the formula gives for the sphere.
 pub(crate) const FORMULA: Settings = Settings {
@@ -34,15 +35,17 @@ pub(crate) const TUNED: Settings = Settings {
     jump: None,
 };
 
-/// Settings of a bot that jumps at each start of its jetpack, but not close to the ceiling.
-pub(crate) const JUMPING: Settings = Settings {
-    floor: 100.0,
-    ceiling: 0.0,
-    force: [0.0; 2],
-    fastest: NO_LIMIT,
-    jump: Some(Jump {
-        speed: 850.0,
-        ceiling: 600.0,
-    }),
-    ..FORMULA
-};
+/// Returns the settings of a bot that jumps at each start of its jetpack, but not close to the ceiling.
+pub(crate) fn jumping() -> Settings {
+    Settings {
+        floor: 100.0,
+        ceiling: 0.0,
+        force: [0.0; 2],
+        fastest: AIMBEAST.reaction_jetpack.no_limit,
+        jump: Some(Jump {
+            speed: 850.0,
+            ceiling: 600.0,
+        }),
+        ..FORMULA
+    }
+}

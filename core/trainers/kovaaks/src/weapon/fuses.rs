@@ -6,22 +6,14 @@
 //! a movement ability instead, which only takes some health away at each use
 //! (docs/porting-followup.md, C-048).
 
-use crate::common::ability::{ROUNDING, hurts, is_limited, is_used, pause, step, wait};
+use crate::KOVAAKS;
+use crate::common::ability::{hurts, is_limited, is_used, pause, step, wait};
 use crate::common::charges::Charges;
-use crate::common::explosion::{ROOM, damage, own_damage};
+use crate::common::explosion::{damage, own_damage};
 use crate::common::fuse::{AT_ONCE, Fuse};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::Character;
 use support::settings::Settings;
-
-/// Time in seconds for which a use pulls the trigger.
-const HELD: f64 = 0.1;
-
-/// Time in seconds after a spawn in which nobody hits a bot.
-const UNSEEN: f64 = 0.15;
-
-/// Tries after which a bot counts as one that never kills itself.
-const TRIES: u32 = 100_000;
 
 /// Reason for a bot that only uses an ability by a chance.
 const MEAN_LIFE: &str = "it dies after its mean life time, not after a random one";
@@ -52,7 +44,7 @@ impl Gun {
             return None;
         }
         let shot = self.loaded.max(time);
-        (shot <= time + HELD + ROUNDING).then(|| {
+        (shot <= time + KOVAAKS.weapon_fuses.held + KOVAAKS.common_ability.rounding).then(|| {
             self.loaded = shot + self.pause;
             shot
         })
@@ -133,7 +125,7 @@ fn is_drain(ability: &Settings, bot: &Settings) -> bool {
 fn steady_uses(ability: &Settings, bot: &Settings, count: usize) -> Vec<f64> {
     let mut charges = Charges::new(ability);
     let step = step(bot);
-    let tries = (1..=TRIES).map(|number| f64::from(number) * step);
+    let tries = (1..=KOVAAKS.weapon_fuses.tries).map(|number| f64::from(number) * step);
     tries
         .filter(|time| charges.take(*time))
         .take(count)
@@ -161,7 +153,7 @@ fn fuse(ends: &[f64], count: usize, health: f64, hurt: f64, blast: f64) -> Optio
     let life = *ends.last().filter(|_| ends.len() == count)?;
     let early = ends[..count - 1]
         .iter()
-        .filter(|end| **end <= UNSEEN)
+        .filter(|end| **end <= KOVAAKS.weapon_fuses.unseen)
         .count();
     let fuse = Fuse {
         life,
@@ -183,8 +175,9 @@ fn burn(
     let count = (health / hurt).ceil().max(1.0) as usize;
     let mut gun = Gun::new(ability, weapon);
     let step = step(bot);
-    let shots = (1..=TRIES).filter_map(|number| gun.shoot(f64::from(number) * step));
+    let shots =
+        (1..=KOVAAKS.weapon_fuses.tries).filter_map(|number| gun.shoot(f64::from(number) * step));
     let ends: Vec<_> = shots.take(count).map(|shot| shot + delay).collect();
-    let blast = damage(weapon, ROOM).unwrap_or_default();
+    let blast = damage(weapon, KOVAAKS.common_explosion.room).unwrap_or_default();
     fuse(&ends, count, health, hurt, blast)
 }

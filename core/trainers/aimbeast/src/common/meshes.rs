@@ -5,24 +5,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use std::f64::consts::FRAC_PI_2;
 
-use crate::common::blocks::HOLE;
 use geometry::mesh::{Axis, Part};
 use geometry::solid::Shape;
 use geometry::space::Point;
-
-/// Width in centimetres of every rim.
-const RIM: f64 = 25.0;
-
-/// Share of the width of a large round block that is inside its rim.
-const INSIDE: f64 = 0.875;
-
-/// Share of the width of a ring that is empty.
-const RING_HOLE: f64 = 0.6;
-
-/// Number of flat sides that stand for a quarter of a circle.
-const SIDES: u32 = 8;
 
 /// Start of the names of blocks with uneven ground.
 const TERRAIN: &str = "SM_Terrain_4x4_";
@@ -67,9 +55,14 @@ pub(crate) fn parts(kind: &str) -> Option<Vec<Part>> {
         "SM_Platform_8x8_R_In" => quarter(Shape::Cove, 800.0),
         "SM_Cylinder_2x2" => Part::round(Shape::Cylinder, 100.0, 0.0, 100.0),
         "SM_Cylinder_4x4_A" => Part::round(Shape::Cylinder, 200.0, 0.0, 100.0),
-        "SM_Tube_2x2" => Part::round(Shape::Tube(HOLE), 100.0, 0.0, 100.0),
+        "SM_Tube_2x2" => Part::round(Shape::Tube(AIMBEAST.common_blocks.hole), 100.0, 0.0, 100.0),
         "SM_Sphere_2x2" => Part::round(Shape::Ball, 100.0, -100.0, 100.0),
-        RING => Part::round(Shape::Tube(RING_HOLE), 125.0, -25.0, 25.0),
+        RING => Part::round(
+            Shape::Tube(AIMBEAST.common_meshes.ring_hole),
+            125.0,
+            -25.0,
+            25.0,
+        ),
         _ if is_simplified(kind) => cuboid([400.0, 400.0, 100.0]),
         _ => return composed(kind),
     };
@@ -78,7 +71,14 @@ pub(crate) fn parts(kind: &str) -> Option<Vec<Part>> {
 
 /// Returns the parts of a block that is no single shape.
 fn composed(kind: &str) -> Option<Vec<Part>> {
-    let rim = |bottom| Part::round(Shape::Tube(INSIDE), 200.0, bottom, 125.0);
+    let rim = |bottom| {
+        Part::round(
+            Shape::Tube(AIMBEAST.common_meshes.inside),
+            200.0,
+            bottom,
+            125.0,
+        )
+    };
     let floor = |top| Part::round(Shape::Cylinder, 200.0, 0.0, top);
     Some(match kind {
         "SM_Platform_2x2_H" => frame(200.0, 0.0, 100.0),
@@ -117,8 +117,9 @@ fn ramp() -> Part {
 
 /// Builds a quarter of a cone, with its axis at the origin.
 fn quarter_cone() -> Part {
-    let arc = (0..=SIDES).map(|side| {
-        let (sin, cos) = (FRAC_PI_2 * f64::from(side) / f64::from(SIDES)).sin_cos();
+    let arc = (0..=AIMBEAST.common_meshes.sides).map(|side| {
+        let (sin, cos) =
+            (FRAC_PI_2 * f64::from(side) / f64::from(AIMBEAST.common_meshes.sides)).sin_cos();
         Point::new(100.0 * cos, -100.0 * sin, 0.0)
     });
     let axis = [0.0, 100.0].map(|height| Point::new(0.0, 0.0, height));
@@ -158,8 +159,14 @@ fn quarter(shape: Shape, length: f64) -> Part {
 fn frame(length: f64, bottom: f64, top: f64) -> Vec<Part> {
     let side =
         |x: [f64; 2], y: [f64; 2]| Part::new(Shape::Box, [x[0], -y[1], bottom], [x[1], -y[0], top]);
-    let ends = [[0.0, RIM], [length - RIM, length]];
-    let inside = [RIM, length - RIM];
+    let ends = [
+        [0.0, AIMBEAST.common_meshes.rim],
+        [length - AIMBEAST.common_meshes.rim, length],
+    ];
+    let inside = [
+        AIMBEAST.common_meshes.rim,
+        length - AIMBEAST.common_meshes.rim,
+    ];
     vec![
         side(ends[0], [0.0, length]),
         side(ends[1], [0.0, length]),

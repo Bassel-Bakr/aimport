@@ -4,6 +4,7 @@
 //! again. A leap is a normal jump at first. [`DELAY`] later, it sets the whole speed of the bot. With
 //! an interval of 0, the bot only leaps once, right after it appears.
 
+use crate::AIMBEAST;
 use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
@@ -13,9 +14,6 @@ use contracts::SCENARIO;
 use contracts::scenario::profiles::{
     Along, Boost, Bot, Character, Heading, Movement, Pattern, Range,
 };
-
-/// Time in seconds from the jump at the start of a leap until it sets the speed.
-const DELAY: f64 = 0.2;
 
 /// Reason for a bot that can push itself as soon as it appears.
 const LATE: &str = "its first push comes after a whole pause, not at once";
@@ -99,7 +97,8 @@ fn own_speed(heading: Heading, movement: &Movement) -> f64 {
 /// already done a part of that.
 fn speed_up(boost: &Boost, movement: &Movement) -> f64 {
     let gravity = movement.gravity * SCENARIO.map.gravity;
-    let height = movement.jump_speed.max * DELAY - gravity * DELAY * DELAY / 2.0;
+    let height = movement.jump_speed.max * AIMBEAST.jump_leaps.delay
+        - gravity * AIMBEAST.jump_leaps.delay * AIMBEAST.jump_leaps.delay / 2.0;
     let rest = boost.speed * boost.speed - 2.0 * gravity * height.max(0.0);
     rest.max(0.0).sqrt()
 }

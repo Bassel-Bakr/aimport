@@ -1,6 +1,7 @@
 //! Tests for flights, which play how the game turns a bot around at several frame rates.
 
 use super::*;
+use crate::AIMBEAST;
 
 /// Frame rates, from slow computers to the fastest ones.
 const RATES: [f64; 9] = [30.0, 45.0, 60.0, 90.0, 144.0, 240.0, 480.0, 2000.0, 4000.0];
@@ -158,7 +159,7 @@ fn short_ways_keep_some_time() {
         ..Swing::default()
     };
     let records = written(even(400.0, 800.0, 20.0), swing);
-    assert!((found(&records, "FlyUpMinTime") - SHORTEST).abs() < 1e-6);
+    assert!((found(&records, "FlyUpMinTime") - AIMBEAST.flight_write.shortest).abs() < 1e-6);
     let still = Swing {
         there: Range::default(),
         ..swing

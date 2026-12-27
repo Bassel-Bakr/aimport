@@ -11,9 +11,6 @@ use geometry::mesh::Placement;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
 
-/// Share of the width that is empty in the game's round wall.
-pub(crate) const HOLE: f64 = 0.75;
-
 /// A kind of blocks, with the box around its mesh in centimetres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Kind {

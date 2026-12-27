@@ -6,16 +6,11 @@
 //! the current strafe again and again, and add the points of its range of times each time. So the
 //! points of a strafe grow while it lasts, and are right at the end of each range.
 
+use crate::AIMBEAST;
 use crate::file::parts::{NamedValue, number, text};
 use crate::score::factor::WHOLE_POINTS;
 use contracts::report::Report;
 use contracts::scenario::{Scenario, Strafes};
-
-/// Points for each second in which the player moves at full speed, in the distance system.
-const PER_SECOND: f64 = 20.0;
-
-/// Time in seconds between two checks of a movement system, as all known files have it.
-const CHECK: f64 = 0.05;
 
 /// Reason for the distance, which only counts at full speed.
 const FULL_SPEED: &str = "Aimbeast only counts the time in which the player moves at full speed, as \
@@ -64,7 +59,7 @@ impl System {
         let speed = speed.map_or(0.0, |player| player.value.character.movement.speed);
         let per_second = points.per_distance.value * speed;
         if per_second > 0.0 {
-            return Self::Distance(PER_SECOND / per_second);
+            return Self::Distance(AIMBEAST.score_systems.per_second / per_second);
         }
         match &points.strafes {
             Some(strafes) => Self::Strafes(strafes.value, rates(&strafes.value)),
@@ -84,7 +79,10 @@ impl System {
     /// whole after it.
     pub fn checks(&self) -> Vec<f64> {
         match self {
-            Self::Strafes(_, rates) => rates.iter().map(|rate| rate * CHECK).collect(),
+            Self::Strafes(_, rates) => rates
+                .iter()
+                .map(|rate| rate * AIMBEAST.score_systems.check)
+                .collect(),
             _ => Vec::new(),
         }
     }
@@ -120,7 +118,7 @@ impl System {
         let (ends, points, limit) = match self {
             Self::Strafes(strafes, rates) => (
                 strafes.tiers.map(|tier| tier.end),
-                rates.map(|rate| (rate * CHECK * factor).round()),
+                rates.map(|rate| (rate * AIMBEAST.score_systems.check * factor).round()),
                 strafes.tiers[2].end,
             ),
             _ => ([0.2, 0.4, 0.8], [2.0, 2.0, 0.5], 1.0),
@@ -138,7 +136,7 @@ impl System {
             ("MB_MinValidTime", number(if is_on { 0.0 } else { 0.1 })),
             ("MB_ValidTimeLimit", number(limit)),
             ("MB_BonusPoints", number(if is_on { 1.0 } else { 10.0 })),
-            ("MB_CheckInterval", number(CHECK)),
+            ("MB_CheckInterval", number(AIMBEAST.score_systems.check)),
             ("CS_BotLeftMov", text("RIGHT")),
             ("CS_BotRightMov", text("LEFT")),
             ("CS_BotForwardMov", text("ANY IS VALID")),
@@ -148,7 +146,7 @@ impl System {
             ("CS_BotBackLeftMov", text("RIGHT")),
             ("CS_BotBackRightMov", text("LEFT")),
             ("CS_BonusPoints", number(10.0)),
-            ("CS_CheckInterval", number(CHECK)),
+            ("CS_CheckInterval", number(AIMBEAST.score_systems.check)),
         ]
     }
 
@@ -203,7 +201,7 @@ fn strafe_losses(strafes: &Strafes, rates: [f64; 3], factor: f64) -> Vec<&'stati
         other < one
     });
     let is_whole = |rate: f64| {
-        let points = rate * CHECK * factor;
+        let points = rate * AIMBEAST.score_systems.check * factor;
         (points - points.round()).abs() < 1e-6
     };
     let losses = [

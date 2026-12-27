@@ -10,6 +10,8 @@ of the program:
 | `support.json` | drafts, messages and threads | `SUPPORT` |
 | `physics.json` | how bots move, meet walls and are compared | `PHYSICS` |
 | `simulation.json` | playing whole scenarios, their score and what is compared of them | `SIMULATION` |
+| `kovaaks.json` | the rules of KovaaKs, and reading and writing its files | `KOVAAKS` |
+| `aimbeast.json` | the rules of Aimbeast, and reading and writing its files | `AIMBEAST` |
 
 ## How they get into the program
 

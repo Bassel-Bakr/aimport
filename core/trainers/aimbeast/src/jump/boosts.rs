@@ -9,19 +9,16 @@
 //! first one. So one with jumps in the air jumps itself right after each landing instead. From
 //! [`TWO_TIMERS`] on, a movement profile has another time for that than for the jumps in the air.
 
+use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
 use crate::common::events::write::NewEvent;
-use crate::common::lifts::SHORTEST_JUMP;
+
 use crate::file::files::Profile;
 use crate::file::parts::{NamedValue, number};
 use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 
 use contracts::scenario::profiles::{Boost, Bot, Movement, Range};
-
-/// Version of a movement profile from which on it has one time between two tries to jump on the
-/// ground, which starts at each landing, and another one in the air.
-pub(crate) const TWO_TIMERS: f64 = 2.2;
 
 /// Names of an event that makes a bot jump on the ground when its timer ends.
 const TIMER: [&str; 2] = ["TIMER", "JUMP"];
@@ -99,7 +96,8 @@ pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
     } else {
         boost.pause
     };
-    let [min, max] = [interval.min, interval.max].map(|time| time.max(SHORTEST_JUMP));
+    let [min, max] =
+        [interval.min, interval.max].map(|time| time.max(AIMBEAST.common_lifts.shortest_jump));
     jumped(bot).is_none().then(|| NewEvent {
         names: if boost.in_air { AIR_TIMER } else { TIMER },
         chance: 1.0,
@@ -111,9 +109,9 @@ pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
 /// Returns the records of a movement profile whose jumps stand for the pushes of a bot: the time
 /// between two tries on the ground and in the air. Each works by the same chance.
 pub(crate) fn timers(boost: &Boost, air_time: f64, chance: f64) -> Vec<NamedValue> {
-    let ground_time = (boost.delay.mean() * chance).max(SHORTEST_JUMP);
+    let ground_time = (boost.delay.mean() * chance).max(AIMBEAST.common_lifts.shortest_jump);
     vec![
-        ("GameVersion", number(TWO_TIMERS)),
+        ("GameVersion", number(AIMBEAST.jump_boosts.two_timers)),
         ("JumpTimer", number(ground_time)),
         ("JumpTimerMax", number(ground_time)),
         ("InAirJumpTimer", number(air_time)),

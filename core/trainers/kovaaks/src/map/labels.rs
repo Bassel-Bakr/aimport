@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::collections::BTreeMap;
 
 use crate::file::json::{placement, property};
@@ -16,18 +17,6 @@ pub(crate) const LABEL: &str = "TextLabel";
 
 /// The sign that stands for a cell.
 const SIGN: char = '|';
-
-/// The distance between the middles of two such signs, as a share of the size of the letters.
-const ADVANCE: f64 = 6.0 / 26.0;
-
-/// The width of such a sign, as a share of this distance.
-const WIDE: f64 = 0.4;
-
-/// The height of such a sign, as a share of a line, which is as high as the size of the letters.
-const HIGH: f64 = 0.69;
-
-/// Parts of a unit that tell two places apart.
-const PARTS: f64 = 1024.0;
 
 /// A text label, in the unit of its map.
 #[derive(Debug, Clone, PartialEq)]
@@ -98,7 +87,10 @@ impl Label {
     /// Returns the distance between two signs and between two lines.
     fn steps(&self) -> [f64; 2] {
         let scale = self.place.scale;
-        [self.size * ADVANCE * scale.y, self.size * scale.z]
+        [
+            self.size * KOVAAKS.map_labels.advance * scale.y,
+            self.size * scale.z,
+        ]
     }
 
     /// Returns what its signs fill, seen from its middle.
@@ -112,7 +104,10 @@ impl Label {
             let signs = line.chars().enumerate().filter(|(_, sign)| *sign == SIGN);
             signs.map(move |(column, _)| {
                 let right = (column as f64 + 0.5 - half) * wide;
-                let [x, y] = [wide * WIDE / 2.0, high * HIGH / 2.0];
+                let [x, y] = [
+                    wide * KOVAAKS.map_labels.wide / 2.0,
+                    high * KOVAAKS.map_labels.high / 2.0,
+                ];
                 [right - x, right + x, up - y, up + y]
             })
         });
@@ -142,7 +137,7 @@ impl Label {
     /// Returns the corners of what it fills in the same way. Those of labels in one plane have the same depth.
     pub(crate) fn corners(&self, other: &Placement) -> Vec<Point> {
         let middle = self.seen_from(other);
-        let depth = (middle.x * PARTS).round() / PARTS;
+        let depth = (middle.x * KOVAAKS.map_labels.parts).round() / KOVAAKS.map_labels.parts;
         let middle = Point { x: depth, ..middle };
         let bars = self.filled().into_iter();
         let corners = bars.flat_map(|[left, right, low, high]| {
@@ -158,19 +153,21 @@ impl Label {
             && self.size == other.size
             && self.place.scale == other.place.scale
             && self.place.rotation == other.place.rotation;
-        is_same && other.seen_from(&self.place).x.abs() * PARTS < 1.0
+        is_same && other.seen_from(&self.place).x.abs() * KOVAAKS.map_labels.parts < 1.0
     }
 }
 
 /// Joins rectangles that have the same ends in one direction and touch each other in the other one.
 fn merge(mut bars: Vec<Bar>, [from, to, low, high]: [usize; 4]) -> Vec<Bar> {
-    let key = |bar: &Bar| [from, to, low].map(|end| (bar[end] * PARTS).round() as i64);
+    let key =
+        |bar: &Bar| [from, to, low].map(|end| (bar[end] * KOVAAKS.map_labels.parts).round() as i64);
     bars.sort_by_key(key);
     let mut joined: Vec<Bar> = Vec::with_capacity(bars.len());
     for bar in bars {
         match joined.last_mut() {
             Some(last)
-                if key(last)[..2] == key(&bar)[..2] && bar[low] <= last[high] + 1.0 / PARTS =>
+                if key(last)[..2] == key(&bar)[..2]
+                    && bar[low] <= last[high] + 1.0 / KOVAAKS.map_labels.parts =>
             {
                 last[high] = last[high].max(bar[high]);
             }

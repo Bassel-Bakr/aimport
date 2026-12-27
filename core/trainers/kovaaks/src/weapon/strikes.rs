@@ -3,21 +3,21 @@
 //! Some targets lose their health evenly, and get the charge of a melee ability just before they die. So each one
 //! that nobody kills in time hits the player once, which takes points away (docs/porting-followup.md, C-098).
 
-use crate::common::ability::{ROUNDING, hurts, step};
+use crate::KOVAAKS;
+use crate::common::ability::{hurts, step};
 use crate::common::charges::Charges;
 use support::settings::Settings;
-
-/// Longest time in seconds from such a hit to the death, in which nobody shoots the bot any more.
-const LAST: f64 = 0.1;
 
 /// Returns the damage that a bot does with a melee ability at the end of a life of this length, if it does
 /// none before that, whatever the player does.
 pub(crate) fn at_the_end(ability: &Settings, bot: &Settings, life: f64) -> Option<f64> {
     let mut charges = Charges::new(ability);
     let step = step(bot);
-    let tries = (1..=(life / step + ROUNDING) as u32).map(|number| f64::from(number) * step);
+    let tries = (1..=(life / step + KOVAAKS.common_ability.rounding) as u32)
+        .map(|number| f64::from(number) * step);
     let hits: Vec<_> = tries.filter(|time| charges.take(*time)).collect();
-    let is_late = hits.first()? + LAST + ROUNDING >= life;
+    let is_late =
+        hits.first()? + KOVAAKS.weapon_strikes.last + KOVAAKS.common_ability.rounding >= life;
     let damage = ability.signed("HurtboxDamage") * hits.len() as f64;
     (is_steady(ability, bot) && is_late && damage > 0.0).then_some(damage)
 }

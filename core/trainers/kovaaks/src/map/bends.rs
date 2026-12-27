@@ -4,66 +4,19 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use geometry::mesh::{Axis, Part};
 use geometry::solid::Shape;
-
-/// Number of the straight pieces of a pipe for each quarter of a circle.
-const PIECES: u32 = 4;
-
-/// Radius of the circle that the middle of a bent pipe follows, which is also how far to the right
-/// its centre is.
-const BEND: f64 = 0.5;
-
-/// Half of the widths and half of the heights of the two slabs that cross in a pipe of radius 0.125.
-const CROSS: [[f64; 2]; 2] = [[0.125, 0.06], [0.08, 0.11]];
-
-/// Where the corners of the outline of a bent trim are along it, as the points forward and to the right
-/// at its inside and at its outside.
-const TRIM: [[[f64; 2]; 2]; 4] = [
-    [[0.0, 0.0], [0.0, 0.5]],
-    [[0.596, 0.0], [0.097, 0.5]],
-    [[1.0, 0.404], [0.5, 0.903]],
-    [[1.0, 1.0], [0.5, 1.0]],
-];
-
-/// Share of a trim's width that its upper half has, which is the mean of its slope.
-const UPPER: f64 = 0.75;
-
-/// Number of the steps of the spiral staircase, which goes around once.
-const STEPS: u32 = 22;
-
-/// Outline of the first step, forward and to the right.
-const STEP: [[f64; 2]; 7] = [
-    [0.0, -0.068],
-    [-0.473, -0.095],
-    [-0.485, -0.052],
-    [-0.491, 0.0],
-    [-0.485, 0.052],
-    [-0.473, 0.095],
-    [0.0, 0.068],
-];
-
-/// Height of the first step's bottom.
-const FIRST: f64 = 0.002;
-
-/// Height from the bottom of a step to that of the next one.
-const RISE: f64 = 0.0452;
-
-/// Thickness of a step.
-const THICKNESS: f64 = 0.0444;
-
-/// Radius of the pillar in the middle of the staircase.
-const PILLAR: f64 = 0.088;
 
 /// Returns the parts of a mesh, or nothing if its shape is not known.
 pub(crate) fn parts(mesh: &str) -> Option<Vec<Part>> {
     Some(match mesh {
         "Pipe90" => pipe(1),
         "Pipe180" => pipe(2),
-        "Trim90In" => trim([0.0, UPPER]),
-        "Trim90Out" => trim([1.0 - UPPER, 1.0]),
+        "Trim90In" => trim([0.0, KOVAAKS.map_bends.upper]),
+        "Trim90Out" => trim([1.0 - KOVAAKS.map_bends.upper, 1.0]),
         "StairsSpiral" => spiral(),
         _ => return None,
     })
@@ -73,12 +26,16 @@ pub(crate) fn parts(mesh: &str) -> Option<Vec<Part>> {
 /// straight pieces.
 fn pipe(quarters: u32) -> Vec<Part> {
     let around = |piece: u32, radius: f64| {
-        let (sin, cos) = (FRAC_PI_2 * f64::from(piece) / f64::from(PIECES)).sin_cos();
-        [radius * sin, BEND - radius * cos]
+        let (sin, cos) =
+            (FRAC_PI_2 * f64::from(piece) / f64::from(KOVAAKS.map_bends.pieces)).sin_cos();
+        [radius * sin, KOVAAKS.map_bends.bend - radius * cos]
     };
-    let pieces = (0..quarters * PIECES).flat_map(|piece| {
-        CROSS.map(|[width, height]| {
-            let [inner, outer] = [BEND - width, BEND + width];
+    let pieces = (0..quarters * KOVAAKS.map_bends.pieces).flat_map(|piece| {
+        KOVAAKS.map_bends.cross.map(|[width, height]| {
+            let [inner, outer] = [
+                KOVAAKS.map_bends.bend - width,
+                KOVAAKS.map_bends.bend + width,
+            ];
             let next = piece + 1;
             let outline = [
                 around(piece, inner),
@@ -98,7 +55,7 @@ fn trim(upper: [f64; 2]) -> Vec<Part> {
     let between = |[inside, outside]: [[f64; 2]; 2], share: f64| {
         [0, 1].map(|axis| inside[axis] + (outside[axis] - inside[axis]) * share)
     };
-    let pieces = TRIM.windows(2).flat_map(|ends| {
+    let pieces = KOVAAKS.map_bends.trim.windows(2).flat_map(|ends| {
         [([0.0, 1.0], [0.0, 0.25]), (upper, [0.25, 0.5])].map(|([from, to], heights)| {
             let outline = [
                 between(ends[0], from),
@@ -114,12 +71,19 @@ fn trim(upper: [f64; 2]) -> Vec<Part> {
 
 /// Builds the spiral staircase.
 fn spiral() -> Vec<Part> {
-    let pillar = Part::round(Shape::Cylinder, PILLAR, 0.0, 1.0);
-    let steps = (0..STEPS).map(|step| {
-        let (sin, cos) = (-TAU * f64::from(step) / f64::from(STEPS)).sin_cos();
-        let outline = STEP.map(|[x, y]| [x * cos - y * sin, x * sin + y * cos]);
-        let bottom = FIRST + RISE * f64::from(step);
-        Part::extruded(Axis::Z, [bottom, bottom + THICKNESS], &outline)
+    let pillar = Part::round(Shape::Cylinder, KOVAAKS.map_bends.pillar, 0.0, 1.0);
+    let steps = (0..KOVAAKS.map_bends.steps).map(|step| {
+        let (sin, cos) = (-TAU * f64::from(step) / f64::from(KOVAAKS.map_bends.steps)).sin_cos();
+        let outline = KOVAAKS
+            .map_bends
+            .step
+            .map(|[x, y]| [x * cos - y * sin, x * sin + y * cos]);
+        let bottom = KOVAAKS.map_bends.first + KOVAAKS.map_bends.rise * f64::from(step);
+        Part::extruded(
+            Axis::Z,
+            [bottom, bottom + KOVAAKS.map_bends.thickness],
+            &outline,
+        )
     });
     [pillar].into_iter().chain(steps).collect()
 }

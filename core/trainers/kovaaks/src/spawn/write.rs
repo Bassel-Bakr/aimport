@@ -5,16 +5,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::file::sections::Sections;
 use crate::file::templates::ROTATION;
 use crate::file::text::format_number;
 use contracts::scenario::{Bots, Order};
-
-/// Most slots for bots that are written.
-const MOST_SLOTS: i32 = 1000;
-
-/// Most entries that the rotations may have together.
-const MOST_TURNS: usize = 20_000;
 
 /// Name of the rotations.
 const NAME: &str = "Bots";
@@ -34,10 +29,10 @@ pub(crate) struct Slots {
 /// they need.
 pub(crate) fn fill(bots: &Bots, names: &[String], sections: &mut Sections) -> Slots {
     let mut slots = Slots::default();
-    if bots.count > MOST_SLOTS {
+    if bots.count > KOVAAKS.spawn_write.most_slots {
         slots.reasons.push("AimPort writes at most 1000 bots");
     }
-    let count = bots.count.clamp(0, MOST_SLOTS) as usize;
+    let count = bots.count.clamp(0, KOVAAKS.spawn_write.most_slots) as usize;
     let differ = names.iter().any(|name| *name != names[0]);
     let (added, has_rotation) = match bots.order {
         Order::Random if differ => (vec![random(bots, names, sections); count], true),
@@ -110,7 +105,7 @@ fn in_turn(
     }
     let turns = names.len() / greatest_divisor(names.len(), count);
     let weights = vec![format_number(1.0); turns.max(names.len())];
-    if count * turns > MOST_TURNS {
+    if count * turns > KOVAAKS.spawn_write.most_turns {
         let weights = &weights[..names.len()];
         return vec![add(names, weights, false, sections); count];
     }

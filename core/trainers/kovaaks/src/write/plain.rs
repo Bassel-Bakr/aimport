@@ -1,17 +1,11 @@
 //! Builds plain characters for what the source only has a name of.
 
+use crate::KOVAAKS;
 use contracts::scenario::aiming::Aiming;
 use contracts::scenario::profiles::{
     Bot, Character, Hitbox, Movement, Player, Range, Shape, Spread, Weapon,
 };
 use contracts::scenario::{BotKind, HitDamage, Scenario, Sourced};
-
-/// Health, and damage of a shot, if the source only has names.
-const PLAIN_HEALTH: f64 = 100.0;
-
-/// Time in seconds between two shots, or before a spawn, if the source only has
-/// names.
-const PLAIN_TIME: f64 = 1.0;
 
 /// Reason for what the source only has a name of.
 pub(crate) const NAME_ONLY: &str = "the source has only a name for it, so a plain one is used";
@@ -28,7 +22,7 @@ fn plain_character(name: &str, shape: Shape, [radius, height]: [f64; 2]) -> Char
             only_headshots: false,
         },
         eye_height: 0.0,
-        health: PLAIN_HEALTH,
+        health: KOVAAKS.write_plain.plain_health,
         regeneration: 0.0,
         hit_pause: 0.0,
         invincible: false,
@@ -42,13 +36,13 @@ fn plain_player(name: &str) -> Player {
     let weapon = Weapon {
         name: "Plain".to_owned(),
         damage: HitDamage {
-            body: PLAIN_HEALTH,
-            head: PLAIN_HEALTH,
+            body: KOVAAKS.write_plain.plain_health,
+            head: KOVAAKS.write_plain.plain_health,
         },
         falloff: None,
         reach: None,
         bullets: 1.0,
-        shot_interval: PLAIN_TIME / 10.0,
+        shot_interval: KOVAAKS.write_plain.plain_time / 10.0,
         is_automatic: false,
         magazine: None,
         projectile: None,
@@ -82,7 +76,10 @@ fn plain_bot(name: &str) -> Bot {
         keeps_view: false,
         finds_late: false,
         blocks: false,
-        respawn_delay: Range::new(PLAIN_TIME, PLAIN_TIME),
+        respawn_delay: Range::new(
+            KOVAAKS.write_plain.plain_time,
+            KOVAAKS.write_plain.plain_time,
+        ),
         free_radius: 0.0,
         free_box: None,
         is_helper: false,

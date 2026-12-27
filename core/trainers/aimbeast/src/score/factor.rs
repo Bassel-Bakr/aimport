@@ -1,5 +1,6 @@
 //! Chooses the factor that makes the points of a scenario whole numbers, as the game stores them.
 
+use crate::AIMBEAST;
 use crate::score::penalties::blasts;
 use crate::score::systems::System;
 use crate::score::write::{GAINS, hit_points};
@@ -9,12 +10,6 @@ use contracts::scenario::{Scenario, Sourced};
 /// Reason for points with a fraction.
 pub(crate) const WHOLE_POINTS: &str =
     "Aimbeast rounds the points for each hit, kill and miss to whole numbers";
-
-/// Factors that can make points whole, smallest first.
-const FACTORS: [f64; 4] = [1.0, 10.0, 100.0, 1000.0];
-
-/// Factor that is used if none of those makes all points whole.
-const MOST: f64 = 1000.0;
 
 /// Returns the factor of all points for this scoring system, and whether it makes all points whole.
 /// A system for the distance decides the factor. Otherwise it is the smallest one that makes the
@@ -28,7 +23,7 @@ pub(crate) fn chosen_factor(all: &[Sourced<f64>], system: System) -> (f64, bool)
     values.extend(system.checks());
     match whole_factor(&values) {
         Some(factor) => (factor, true),
-        None => (MOST, false),
+        None => (AIMBEAST.score_factor.most, false),
     }
 }
 
@@ -57,7 +52,7 @@ pub(crate) fn convert_factor(all: &[Sourced<f64>], system: System, report: &mut 
 
 /// Finds the smallest factor that makes all values whole.
 fn whole_factor(values: &[f64]) -> Option<f64> {
-    let mut factors = FACTORS.into_iter();
+    let mut factors = AIMBEAST.score_factor.factors.into_iter();
     factors.find(|factor| values.iter().all(|value| is_whole(value * factor)))
 }
 

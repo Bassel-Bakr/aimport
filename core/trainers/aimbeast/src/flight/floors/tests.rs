@@ -1,6 +1,7 @@
 //! Tests for flights, which play the rule of the game from the head of this file.
 
 use super::*;
+use crate::AIMBEAST;
 use crate::file::format::Value;
 use physics::heights::dice::Dice;
 
@@ -119,9 +120,15 @@ fn bots_come_back_after_long_frames() {
     ] {
         let own = fit(ways, Some(height));
         let ranges = ranges(&records(own, Some(height)));
-        let most = own[0].speed * FRAME;
+        let most = own[0].speed * AIMBEAST.flight_floors.frame;
         for (seed, rate) in (0..20).flat_map(|seed| RATES.map(|rate| (seed, rate))) {
-            let [low, high] = play(own, ranges, height, [1.0 / rate, FRAME], seed);
+            let [low, high] = play(
+                own,
+                ranges,
+                height,
+                [1.0 / rate, AIMBEAST.flight_floors.frame],
+                seed,
+            );
             assert!(
                 low > -most && high < height + most,
                 "{ways:?} at {rate}: {low} {high}"

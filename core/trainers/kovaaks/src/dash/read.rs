@@ -6,6 +6,7 @@
 //! which comes back later. All these times start in the moment of a try, so another try at their end
 //! comes too early. A bot that never tries a dash may still make it when a hit hurts it.
 
+use crate::KOVAAKS;
 use crate::common::ability::{
     NO_LIMITS, Stream, heading, hurts, is_along, is_limited, is_used, pause,
 };
@@ -29,9 +30,6 @@ const THRESHOLD: &str = "every hit makes it dash, whatever its damage";
 
 /// Reason for a bot that dashes at some of many hits.
 const AT_RANDOM: &str = "it dashes as often as before, but at random hits";
-
-/// Delay in seconds that nobody notices.
-const FRAME: f64 = 0.02;
 
 /// Returns the length of the dash of an ability.
 fn way(ability: &Settings) -> f64 {
@@ -231,10 +229,13 @@ fn reaction_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 4] 
     [
         (is_rare, AT_RANDOM),
         (
-            number("AIDamageReactionMaxDelay") > FRAME && !is_rare,
+            number("AIDamageReactionMaxDelay") > KOVAAKS.dash_read.frame && !is_rare,
             DELAYED,
         ),
-        (ready > dash.time + FRAME && !is_rare, AGAIN),
+        (
+            ready > dash.time + KOVAAKS.dash_read.frame && !is_rare,
+            AGAIN,
+        ),
         (
             number("AIDamageReactionThreshold") > 0.0 && !is_rare,
             THRESHOLD,

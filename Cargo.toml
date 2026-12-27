@@ -54,4 +54,4 @@ aimport-window = { path = "platform/window" }
 clap = { version = "4", features = ["derive"] }
 flate2 = "1.1.11"
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = { version = "1.0.157", features = ["raw_value"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "raw_value"] }

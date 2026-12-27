@@ -7,6 +7,7 @@ pub(crate) mod path;
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use std::error::Error;
 
 use crate::editing::items::Items;
@@ -29,9 +30,6 @@ const TOP: &str = "top";
 
 /// The setting with the version of the game that wrote a file.
 const VERSION: &str = "GameVersion";
-
-/// Most files that a scenario may need.
-const MOST_FILES: usize = 1000;
 
 /// The usual settings of a scenario.
 const SCENARIO_USUAL: &[Usual] = &[
@@ -297,7 +295,7 @@ impl Stored {
 /// Adds all files that the ones in the list use, if they are there.
 fn load(files: &mut Vec<Stored>, find_file: FindFile) {
     let mut index = 0;
-    while index < files.len() && files.len() < MOST_FILES {
+    while index < files.len() && files.len() < AIMBEAST.editing.most_files {
         let names = files[index].names().into_iter();
         let names: Vec<_> = names.map(|(class, it)| (class, it.to_string())).collect();
         for (class, name) in names {

@@ -1,5 +1,6 @@
 //! Reads the list of the bots of a scenario, without the bots themselves.
 
+use crate::AIMBEAST;
 use crate::file::format;
 use crate::file::format::Value;
 use crate::read::Source;
@@ -14,10 +15,6 @@ const DELAY: [&str; 3] = [
     "CustomSpawnDelayMax",
     "SkipFirstSpawnDelay?",
 ];
-
-/// Most entries in the list of bots that are read. The longest known one has
-/// 188.
-const MOST_BOTS: usize = 1000;
 
 /// Reason for bots that come back together.
 const ALL_AT_ONCE: &str = "Aimbeast waits until few bots are left and then brings back all of them at once, but \
@@ -74,7 +71,7 @@ impl Source<'_> {
         if self.settings.flag(THRESHOLD[0]) && spawns_at_once(&self.settings) {
             bots = bots.caveat(ALL_AT_ONCE);
         }
-        if names.len() > MOST_BOTS {
+        if names.len() > AIMBEAST.read_list.most_bots {
             bots = bots.caveat("AimPort reads at most 1000 bots");
         }
         if is_delayed && spawns_at_once(&self.settings) {
@@ -105,7 +102,11 @@ impl Source<'_> {
             Some(Value::Ints(groups)) => groups.as_slice(),
             _ => &[],
         };
-        let names = self.bot_names().into_iter().take(MOST_BOTS).enumerate();
+        let names = self
+            .bot_names()
+            .into_iter()
+            .take(AIMBEAST.read_list.most_bots)
+            .enumerate();
         let entries = names.map(|(index, name)| Entry {
             name,
             weight: if in_turn {

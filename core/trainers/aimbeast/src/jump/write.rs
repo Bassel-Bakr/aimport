@@ -1,5 +1,6 @@
 //! Writes how a bot jumps.
 
+use crate::AIMBEAST;
 use crate::common::events::write::NewEvent;
 use crate::common::lifts::Way;
 use crate::common::steering::Steering;
@@ -49,12 +50,6 @@ const APART: &str = "its jumps off the ground and the starts of its jetpack come
 
 /// Reason for a bot that has to wait after its landing, but jumps again soon in the neutral scenario.
 const RARER: &str = "it jumps less often, because it only tries again some time after it lands";
-
-/// Part of the time between two tries from which on a landing comes long before the next one.
-const LONG_BEFORE: f64 = 1.0 / 3.0;
-
-/// Times between two tries from which on a flight is so long that the wait after it hardly matters.
-const LONG_FLIGHT: f64 = 3.0;
 
 /// Returns the records of a bot that jumps with any of its movement profiles, and adds the events
 /// that it needs for that. The jumps are those of its most common one, if that has some. Its control in
@@ -169,6 +164,6 @@ pub(crate) fn loss(pattern: &Pattern, bot: &Bot) -> Option<&'static str> {
     let movement = &bot.character.movement;
     let [timer, _] = tries(pattern, bot).filter(|_| Way::new(bot) == Way::Tries)?;
     let flight = flight_time(movement) / timer;
-    let is_long_before = flight.ceil() - flight > LONG_BEFORE;
-    ((1.0..LONG_FLIGHT).contains(&flight) && is_long_before).then_some(RARER)
+    let is_long_before = flight.ceil() - flight > AIMBEAST.jump_write.long_before;
+    ((1.0..AIMBEAST.jump_write.long_flight).contains(&flight) && is_long_before).then_some(RARER)
 }

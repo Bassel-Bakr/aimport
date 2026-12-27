@@ -1,17 +1,11 @@
 //! Reads the body of the player or of a bot from its file.
 
-use crate::body::write::{
-    BODY_RADIUS, CAPSULE_RADIUS, HEAD_RADIUS, HEAD_STEP, SHORTEST, capsule_height,
-};
-use crate::common::bodies::{
-    EYE_HEIGHT, HALF_PLAYER, HUMAN_HEAD, HUMAN_HEIGHT, HUMAN_RADIUS, PLAYER_RADIUS,
-};
+use crate::AIMBEAST;
+use crate::body::write::capsule_height;
+use crate::common::bodies::HUMAN_HEAD;
 use crate::common::engine::pull;
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Character, Directions, Head, Hitbox, Movement, Shape};
-
-/// Time in seconds after which a bot with a life time of 0 or less is gone.
-const SHORTEST_LIFE: f64 = 0.01;
 
 /// Reads the player's body. All players have the same size.
 pub(crate) fn character(name: &str, profile: &Profile) -> Character {
@@ -19,12 +13,12 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
         name: name.to_owned(),
         hitbox: Hitbox {
             shape: Shape::Cylinder,
-            radius: PLAYER_RADIUS,
-            height: 2.0 * HALF_PLAYER,
+            radius: AIMBEAST.common_bodies.player_radius,
+            height: 2.0 * AIMBEAST.common_bodies.half_player,
             head: None,
             only_headshots: false,
         },
-        eye_height: EYE_HEIGHT,
+        eye_height: AIMBEAST.common_bodies.eye_height,
         health: profile.number("Health"),
         regeneration: 0.0,
         hit_pause: 0.0,
@@ -80,7 +74,7 @@ pub(crate) fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitb
     };
     match kind.as_str() {
         "SPHERE" => {
-            let radius = BODY_RADIUS * size("SphereRadius");
+            let radius = AIMBEAST.body_write.body_radius * size("SphereRadius");
             body(Shape::Sphere, radius, 2.0 * radius)
         }
         "BOX" => {
@@ -88,8 +82,12 @@ pub(crate) fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitb
             if width != length {
                 caveats.push("its body gets the same length and width");
             }
-            let radius = BODY_RADIUS * f64::midpoint(width, length);
-            body(Shape::Box, radius, 2.0 * BODY_RADIUS * size("BoxHeight"))
+            let radius = AIMBEAST.body_write.body_radius * f64::midpoint(width, length);
+            body(
+                Shape::Box,
+                radius,
+                2.0 * AIMBEAST.body_write.body_radius * size("BoxHeight"),
+            )
         }
         "HUMAN" => {
             caveats.push("its human body becomes a cylinder with a ball as its head, which look about as large");
@@ -99,7 +97,11 @@ pub(crate) fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitb
                     radius: HUMAN_HEAD.radius * scale,
                     offset: HUMAN_HEAD.offset * scale,
                 }),
-                ..body(Shape::Cylinder, HUMAN_RADIUS * scale, HUMAN_HEIGHT * scale)
+                ..body(
+                    Shape::Cylinder,
+                    AIMBEAST.common_bodies.human_radius * scale,
+                    AIMBEAST.common_bodies.human_height * scale,
+                )
             }
         }
         _ => capsule(profile, size, caveats),
@@ -113,20 +115,20 @@ fn capsule(
     caveats: &mut Vec<&'static str>,
 ) -> Hitbox {
     let width = size("CapsuleRadius");
-    let radius = CAPSULE_RADIUS * width;
+    let radius = AIMBEAST.body_write.capsule_radius * width;
     let length = size("CapsuleHeight");
-    let is_ball = length as f32 <= SHORTEST as f32;
+    let is_ball = length as f32 <= AIMBEAST.body_write.shortest as f32;
     if !is_ball {
         caveats.push("its body has round ends in Aimbeast");
     }
-    let head_radius = HEAD_RADIUS * size("CapsuleHeadRadius");
+    let head_radius = AIMBEAST.body_write.head_radius * size("CapsuleHeadRadius");
     let full = capsule_height(radius, length);
     let (shape, height) = if is_ball {
         (Shape::Sphere, 2.0 * radius)
     } else {
         (Shape::Cylinder, full)
     };
-    let gap = profile.signed("CapsuleHeadVerticalOffset") * HEAD_STEP * width;
+    let gap = profile.signed("CapsuleHeadVerticalOffset") * AIMBEAST.body_write.head_step * width;
     Hitbox {
         shape,
         radius,
@@ -143,7 +145,10 @@ fn capsule(
 /// of it until then.
 pub(crate) fn regeneration(profile: &Profile, health: f64) -> f64 {
     if profile.flag("LifeTime?") {
-        return -health / profile.number("LifeTime").max(SHORTEST_LIFE);
+        return -health
+            / profile
+                .number("LifeTime")
+                .max(AIMBEAST.body_read.shortest_life);
     }
     let interval = profile.number("HealthRegenInterval");
     if profile.flag("EnableHealthRegen?") && interval > 0.0 {

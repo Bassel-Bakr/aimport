@@ -1,6 +1,7 @@
 //! Tests for the imitation of friction in the air.
 
 use super::*;
+use crate::AIMBEAST;
 use physics::heights::pushed::samples::sphere;
 
 /// Time of a step in seconds.
@@ -69,7 +70,10 @@ fn turns_on_the_ground_stay_the_same() {
         assert!(after < 0.6 * before, "{goal:?} {same:?} {other:?}");
     }
     let least = matching_friction(&movement, 90_000.0);
-    assert!((least - 4.0 * LEAST).abs() < 1e-9, "{least}");
+    assert!(
+        (least - 4.0 * AIMBEAST.common_steering.least).abs() < 1e-9,
+        "{least}"
+    );
     let smooth = Movement {
         friction: 0.0,
         ..movement

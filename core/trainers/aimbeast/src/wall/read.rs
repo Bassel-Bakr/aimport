@@ -1,14 +1,9 @@
 //! Reads when a bot turns around at walls.
 
+use crate::AIMBEAST;
 use crate::file::files::Profile;
-use crate::wall::looking::{DELAY, ENDS, SHARE, SIDES};
+use crate::wall::looking::{ENDS, SHARE, SIDES};
 use contracts::scenario::profiles::{Range, WallTurn};
-
-/// The ranges of a bot that says nothing about them.
-pub(crate) const USUAL_RANGE: f64 = 300.0;
-
-/// Its share.
-pub(crate) const USUAL_SHARE: f64 = 0.2;
 
 /// Reason for bots that look for walls.
 pub(crate) const WALLS: &str = "it turns around shortly before a wall in Aimbeast, not at the wall";
@@ -19,10 +14,10 @@ pub(crate) fn ranges(bot: &Profile) -> [f64; 2] {
     let share = if bot.flag("DisableWallDetection?") {
         0.0
     } else {
-        get(SHARE, USUAL_SHARE).min(1.0)
+        get(SHARE, AIMBEAST.wall_read.usual_share).min(1.0)
     };
     [SIDES, ENDS].map(|keys| {
-        let ranges = keys.map(|key| get(key, USUAL_RANGE));
+        let ranges = keys.map(|key| get(key, AIMBEAST.wall_read.usual_range));
         ranges[0].max(ranges[1]) * share
     })
 }
@@ -31,7 +26,7 @@ pub(crate) fn ranges(bot: &Profile) -> [f64; 2] {
 pub(crate) fn read(bot: &Profile) -> Option<WallTurn> {
     let [sides, ends] = ranges(bot);
     (sides.max(ends) > 0.0).then(|| WallTurn {
-        delay: Range::new(DELAY, DELAY),
+        delay: Range::new(AIMBEAST.wall_looking.delay, AIMBEAST.wall_looking.delay),
         speed: None,
         gap: sides.max(ends),
         ahead: ends > 0.0,

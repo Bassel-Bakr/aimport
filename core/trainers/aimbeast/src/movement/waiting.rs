@@ -10,6 +10,7 @@
 //! the speed again. So an event gives a bot its whole speed each time that it appears. This rests on
 //! two assumptions about parts of the game that nobody has read (docs/porting-followup.md, C-028).
 
+use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
 use crate::common::events::write::{NewEvent, must_wait};
 use contracts::scenario::profiles::{Bot, Range};
@@ -48,9 +49,6 @@ const RISE: NewEvent = NewEvent {
     ..START
 };
 
-/// Most events that a bot can have.
-const MOST: usize = 5;
-
 /// Reason for a bot that waits, but not with everything that it does.
 const EARLY: &str = "it also jumps or flies up and down before the first hit in Aimbeast";
 
@@ -79,7 +77,7 @@ pub(crate) fn flights(bot: &Bot, can_hurt: bool, others: usize) -> Vec<NewEvent>
         && bot.boost.is_none()
         && patterns.all(|pattern| pattern.upward.is_some() && pattern.jumps.is_none());
     let level = if must_wait(bot) { 2 } else { 0 };
-    if !bot.waits || !flies || others + level + 2 > MOST {
+    if !bot.waits || !flies || others + level + 2 > AIMBEAST.movement_waiting.most {
         return Vec::new();
     }
     let rise = can_hurt.then_some(RISE);

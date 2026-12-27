@@ -4,11 +4,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::collections::BTreeMap;
 
 use crate::common::teams::Teams;
 use crate::common::waypoints::Path;
-use crate::map::json::{MOST_CORNERS, TRANSPORT, UNKNOWN};
+use crate::map::json::{TRANSPORT, UNKNOWN};
 use crate::map::read::{Layout, Place};
 use contracts::scenario::map::Area;
 use geometry::mesh::{Part, Placement};
@@ -30,9 +31,6 @@ pub(crate) const SPAWN: &str = "PlayerSpawn";
 
 /// What moves characters.
 pub(crate) const MOVERS: [&str; 2] = ["Teleporter", "JumpPad"];
-
-/// Most words of a line that matter.
-const MOST_WORDS: usize = 64;
 
 /// A part of a Reflex map.
 #[derive(Debug)]
@@ -91,7 +89,7 @@ pub(crate) fn read(text: &str) -> Layout {
             (1, _) if is_global => blocks.push(Block::new(line)),
             (_, Some(block)) => {
                 words.clear();
-                words.extend(line.split_whitespace().take(MOST_WORDS));
+                words.extend(line.split_whitespace().take(KOVAAKS.map_reflex.most_words));
                 block.read(&words);
             }
             (_, None) => {}
@@ -187,7 +185,9 @@ impl Brush {
                 let is_same = self.surface.is_none_or(|surface| surface == next);
                 self.surface = Some(if is_same { next } else { Surface::Wall });
             }
-            words if self.corners.len() <= MOST_CORNERS => self.corners.push(point(words)),
+            words if self.corners.len() <= KOVAAKS.map_json.most_corners => {
+                self.corners.push(point(words))
+            }
             _ => {}
         }
     }
@@ -202,7 +202,7 @@ impl Brush {
 
     /// Returns the solid, if it has enough usable corners.
     pub(crate) fn solid(self) -> Option<Solid> {
-        let is_usable = (4..=MOST_CORNERS).contains(&self.corners.len());
+        let is_usable = (4..=KOVAAKS.map_json.most_corners).contains(&self.corners.len());
         let corners = self.corners.into_iter().collect::<Option<Vec<_>>>();
         let corners = corners.filter(|_| is_usable)?;
         let place = Placement {

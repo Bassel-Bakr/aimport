@@ -1,5 +1,6 @@
 //! Writes how a bot crouches, also as a change between two speeds.
 
+use crate::AIMBEAST;
 use crate::common::bodies::is_capsule;
 use crate::common::events::write::{NewEvent, must_wait};
 use crate::crouch::tries::Tries;
@@ -24,13 +25,6 @@ const LATER: &str = "it changes back to its own speed 0.05 s later each time";
 /// Names of the event by which a timer changes the speed of a bot.
 pub(crate) const CHANGE: [&str; 2] = ["TIMER", "SPEED UP/DOWN"];
 
-/// Seconds by which the event that brings the own speed back comes later than the one before it, which its
-/// timer may delay by a frame twice as often.
-pub(crate) const DELAY: f64 = 0.05;
-
-/// Shortest time for which a bot can keep each of two speeds by events.
-const SHORTEST_TURN: f64 = 1.0;
-
 /// Returns how a bot crouches with a movement profile, if it does that in the game. Crouching
 /// changes the speed, so it would start a bot that waits for a hit.
 fn possible(pattern: &Pattern, bot: &Bot) -> Option<(Crouching, f64)> {
@@ -51,7 +45,8 @@ fn turns(pattern: &Pattern, bot: &Bot) -> Option<(f64, f64)> {
         speed,
         height,
     } = pattern.crouching?;
-    let is_even = interval.min == interval.max && interval.min >= SHORTEST_TURN;
+    let is_even =
+        interval.min == interval.max && interval.min >= AIMBEAST.crouch_write.shortest_turn;
     let is_in_turns = matches!(held, Held::InTurns { pause } if pause.max == 0.0);
     let is_free = bot.patterns.len() == 1
         && bot.freeze.is_none()
@@ -72,7 +67,12 @@ pub(crate) fn events(bot: &Bot) -> Vec<NewEvent> {
         power: Some(Range::new(speed, speed)),
         interval: Some(Range::new(time, time)),
     };
-    [(speed, time), (1.0, 2.0 * time + DELAY)].map(event).into()
+    [
+        (speed, time),
+        (1.0, 2.0 * time + AIMBEAST.crouch_write.delay),
+    ]
+    .map(event)
+    .into()
 }
 
 /// Returns the part of its speed that a bot always has with a movement profile, because it does

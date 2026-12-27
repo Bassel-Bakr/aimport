@@ -8,6 +8,9 @@ pub(crate) mod dash;
 pub(crate) mod distance;
 pub(crate) mod editing;
 pub mod file;
+pub mod numbers;
+
+pub use numbers::AIMBEAST;
 pub(crate) mod flight;
 pub(crate) mod jump;
 pub(crate) mod map;

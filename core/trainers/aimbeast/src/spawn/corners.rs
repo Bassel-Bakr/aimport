@@ -4,16 +4,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::spawn::hole::Hole;
 use contracts::scenario::map::Map;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation, bounds};
-
-/// Way in centimetres from a corner to where the new side begins.
-const CUT: f64 = 50.0;
-
-/// Thickness in centimetres of a new side.
-const PLATE: f64 = 10.0;
 
 /// An upright edge of a wall, from its lowest to its highest point.
 type Edge = [Point; 2];
@@ -46,16 +41,17 @@ fn inner_corners(wall: &Solid) -> Vec<[Edge; 3]> {
 fn side([before, corner, after]: [Edge; 3]) -> Option<Solid> {
     let [low, high] = corner;
     let level = |to: Point| Point::new(to.x, to.y, 0.0);
-    let ends = [before, after].map(|edge| level(edge[0] - low).unit() * CUT);
+    let ends = [before, after].map(|edge| level(edge[0] - low).unit() * AIMBEAST.spawn_corners.cut);
     let inward = (ends[0] + ends[1]).unit();
     let width = ends[1] - ends[0];
     let is_upright = level(high - low) == Point::default();
     let yaw = inward.y.atan2(inward.x).to_degrees();
     is_upright.then(|| Solid {
         shape: Shape::Box,
-        position: (low + high) * 0.5 + (ends[0] + ends[1]) * 0.5 - inward * (PLATE / 2.0),
+        position: (low + high) * 0.5 + (ends[0] + ends[1]) * 0.5
+            - inward * (AIMBEAST.spawn_corners.plate / 2.0),
         rotation: Rotation::from_degrees(0.0, 0.0, yaw),
-        size: Point::new(PLATE, width.length(), high.z - low.z),
+        size: Point::new(AIMBEAST.spawn_corners.plate, width.length(), high.z - low.z),
         surface: Surface::CharacterClip,
     })
 }

@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use std::{fmt, iter, ops, ptr};
 
 use crate::common::profiles::PROFILES;
@@ -14,29 +15,6 @@ use physics::heights::memory::Memory;
 use physics::walls::{Course, Walker};
 use simulation::judge::Judge;
 use support::parallel::in_parallel;
-
-/// How many of the last gaits, which are the fastest, only the judge tries.
-const FASTEST: usize = 2;
-
-/// How many choices are compared again if there are more of them, so that chance does not decide.
-const FINALISTS: usize = 10;
-
-/// How many of the best choices are judged at the end as the player sees them.
-const JUDGED: usize = 4;
-
-/// How much smaller the gap to the original has to be for the judge with other times or with a stronger control
-/// in the air, each.
-const CLEARLY_SEEN: f64 = 0.1;
-
-/// How much closer to the original another choice has to look than the first one, so that it is taken instead.
-const OVERRULED: f64 = 0.2;
-
-/// How many times more runs there are up to the end of the second comparison.
-const LONGER: u64 = 5;
-
-/// How much smaller the gap has to be with other times, a stronger control in the air or a higher speed than
-/// with the own ones of the bot, so that chance does not decide about them.
-const CLEARLY: f64 = 0.02;
 
 /// What has been found so far.
 static FOUND: Memory<Settings> = Memory::new();
@@ -180,12 +158,12 @@ impl Target {
     ) -> Option<Choice> {
         let course = Course::new(walker, 0..self.runs)?;
         let mut ranked = self.ranked(walker, &course, choices(&course, gaits, ranges));
-        if ranked.len() > FINALISTS {
-            ranked.truncate(FINALISTS);
-            let longer = Course::new(walker, self.runs..self.runs * LONGER)?;
+        if ranked.len() > AIMBEAST.wall_search.finalists {
+            ranked.truncate(AIMBEAST.wall_search.finalists);
+            let longer = Course::new(walker, self.runs..self.runs * AIMBEAST.wall_search.longer)?;
             ranked = self.ranked(walker, &longer, ranked);
         }
-        ranked.truncate(JUDGED);
+        ranked.truncate(AIMBEAST.wall_search.judged);
         let judged = judge.and_then(|judge| self.judged(judge, &ranked));
         judged.or(ranked.first().copied())
     }
@@ -199,7 +177,7 @@ impl Target {
             let change = |bot: &mut Bot| self.apply(choice, bot);
             let habit = judge.changed(change, || choice.ranges.map(Looking::new), sweep);
             habit.map_or(f64::INFINITY, |habit| {
-                habit.gap(&own) + choice.changes() * CLEARLY_SEEN
+                habit.gap(&own) + choice.changes() * AIMBEAST.wall_search.clearly_seen
             })
         });
         choices.get(closest(&gaps)).copied()
@@ -255,7 +233,7 @@ impl Target {
             first(gaits, [&[side], &self.ends])
         };
         let [side, end] = both(0, self.ends[0])?.ranges;
-        let gaits = 0..self.gaits.len() - FASTEST;
+        let gaits = 0..self.gaits.len() - AIMBEAST.wall_search.fastest;
         let found = first(gaits, [&[side], &[end]])?;
         both(found.gait, end)
     }
@@ -266,7 +244,7 @@ impl Target {
             let times = choice.sideways.unwrap_or(*walker.sideways());
             let movement = &self.gaits[choice.gait].movement;
             let gap = course.gap(movement, &times, || choice.ranges.map(Looking::new));
-            gap + choice.changes() * CLEARLY
+            gap + choice.changes() * AIMBEAST.wall_search.clearly
         });
         let mut pairs: Vec<_> = choices.into_iter().zip(gaps).collect();
         pairs.sort_by(|(_, one), (_, other)| one.total_cmp(other));
@@ -278,7 +256,7 @@ impl Target {
 fn closest(gaps: &[f64]) -> usize {
     let places = 0..gaps.len();
     let best = places.min_by(|one, other| gaps[*one].total_cmp(&gaps[*other]));
-    let better = best.filter(|best| gaps[0] - gaps[*best] >= OVERRULED);
+    let better = best.filter(|best| gaps[0] - gaps[*best] >= AIMBEAST.wall_search.overruled);
     better.unwrap_or(0)
 }
 

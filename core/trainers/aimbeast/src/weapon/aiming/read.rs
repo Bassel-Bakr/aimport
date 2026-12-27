@@ -1,8 +1,9 @@
 //! Reads the recoil pattern of a weapon and the places of its bullets.
 
+use crate::AIMBEAST;
 use crate::file::files::Profile;
 use crate::file::format::{TagValue, Value};
-use crate::weapon::aiming::write::{HALF, MULTISHOT, PER_DEGREE, PLACE, TURN};
+use crate::weapon::aiming::write::MULTISHOT;
 use contracts::scenario::aiming::{Aiming, Pattern, Sights, Turn};
 
 /// Reads where the shots of a weapon go. Each point has this number of bullets if every one has its
@@ -18,7 +19,7 @@ pub(crate) fn read(profile: &Profile, bullets: f64) -> Aiming {
     };
     let tracking = match kind.as_str() {
         "PREDICTIVE" => Some(1.0),
-        "PREDICTIVE (CSGO)" => Some(HALF),
+        "PREDICTIVE (CSGO)" => Some(AIMBEAST.weapon_aiming_write.half),
         _ => None,
     };
     let tracking = tracking.filter(|_| is_on && points.len() > 1);
@@ -45,7 +46,11 @@ fn points(profile: &Profile) -> Vec<[f64; 2]> {
 /// Reads the places of the bullets of one shot, with this number of them at each point.
 fn places(points: &[[f64; 2]], scale: f64, bullets: usize) -> Vec<Turn> {
     let [x, y] = points.first().copied().unwrap_or_default();
-    let angle = |length: f64| (length * scale / PLACE).atan().to_degrees();
+    let angle = |length: f64| {
+        (length * scale / AIMBEAST.weapon_aiming_write.place)
+            .atan()
+            .to_degrees()
+    };
     let places = points.iter().map(|point| Turn {
         up: angle(point[1] - y),
         right: angle(point[0] - x),
@@ -58,7 +63,7 @@ fn places(points: &[[f64; 2]], scale: f64, bullets: usize) -> Vec<Turn> {
 /// Reads a recoil pattern of at least two points, of which the view follows a part.
 fn pattern(profile: &Profile, points: &[[f64; 2]], tracking: f64) -> Pattern {
     let scale = profile.number("RecoilScale");
-    let each = scale / PER_DEGREE / tracking;
+    let each = scale / AIMBEAST.weapon_aiming_write.per_degree / tracking;
     let mut kicks: Vec<_> = points
         .windows(2)
         .map(|ends| Turn {
@@ -68,7 +73,7 @@ fn pattern(profile: &Profile, points: &[[f64; 2]], tracking: f64) -> Pattern {
         .collect();
     let restart = repeat(&mut kicks, loop_range(profile));
     let speed = profile.number("RecoilResetSpeed");
-    let time = |speed: f64| TURN / speed.max(f64::MIN_POSITIVE);
+    let time = |speed: f64| AIMBEAST.weapon_aiming_write.turn / speed.max(f64::MIN_POSITIVE);
     let largest = kicks.iter().map(|kick| kick.size()).fold(0.0, f64::max);
     let returns = profile.flag("ResetRecoil?") && speed > 0.0;
     Pattern {

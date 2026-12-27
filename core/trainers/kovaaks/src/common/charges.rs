@@ -1,6 +1,6 @@
 //! Counts the charges of an ability while a bot tries to use it.
 
-use crate::common::ability::{ROUNDING, SHORTEST_TRY};
+use crate::KOVAAKS;
 use support::settings::Settings;
 
 /// The charges of an ability, while a bot tries to use it.
@@ -28,7 +28,7 @@ impl Charges {
         Self {
             block: number("AIReuseTimer"),
             rest: number("DelayAfterUse"),
-            recharge: number("ChargeTimer").max(SHORTEST_TRY),
+            recharge: number("ChargeTimer").max(KOVAAKS.common_ability.shortest_try),
             most: number("MaxCharges"),
             charges: number("ChargesOnSpawn"),
             tried: f64::NEG_INFINITY,
@@ -38,11 +38,12 @@ impl Charges {
 
     /// Tries to use the ability at a time, and tells whether that works.
     pub(crate) fn take(&mut self, time: f64) -> bool {
-        let is_over = |start: f64, length: f64| time > start + length + ROUNDING;
+        let is_over =
+            |start: f64, length: f64| time > start + length + KOVAAKS.common_ability.rounding;
         if !is_over(self.tried, self.block) {
             return false;
         }
-        let gain = (time - self.tried.max(0.0) - ROUNDING) / self.recharge;
+        let gain = (time - self.tried.max(0.0) - KOVAAKS.common_ability.rounding) / self.recharge;
         self.charges = (self.charges + gain).min(self.most);
         self.tried = time;
         let is_ready = self.charges >= 1.0 && is_over(self.used, self.rest);

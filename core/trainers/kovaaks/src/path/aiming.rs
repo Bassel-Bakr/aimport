@@ -7,16 +7,10 @@
 #[cfg(test)]
 mod tests;
 
-use crate::path::steering::{CHECK, level, pitch};
+use crate::KOVAAKS;
+use crate::path::steering::{level, pitch};
 use contracts::scenario::profiles::Hitbox;
 use geometry::space::Point;
-
-/// Angle in degrees above or below the level of the steepest way. Half of its reach on the level is enough for a bot to arrive,
-/// so along a steeper one it would do that much too early or too late.
-const STEEPEST: f64 = 80.0;
-
-/// Fewest checks of the game from one point of a path to the next.
-const CHECKS: f64 = 1.2;
 
 /// How a bot arrives at its waypoints.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -39,10 +33,13 @@ impl Aim {
 
     /// Returns the waypoints of a bot that flies with a speed and turns at the points of a closed path.
     pub(crate) fn waypoints(self, points: &[Point], speed: f64) -> Vec<Point> {
-        let turns = tilted(&apart(points, CHECKS * CHECK * speed));
+        let turns = tilted(&apart(
+            points,
+            KOVAAKS.path_aiming.checks * KOVAAKS.path_steering.check * speed,
+        ));
         let before = turns.iter().cycle().skip(turns.len().saturating_sub(1));
         let ways = turns.iter().zip(before);
-        let late = speed * CHECK / 2.0;
+        let late = speed * KOVAAKS.path_steering.check / 2.0;
         ways.map(|(&turn, &before)| self.beyond(turn, (turn - before).unit(), late))
             .collect()
     }
@@ -91,12 +88,12 @@ fn tilted(points: &[Point]) -> Vec<Point> {
 /// where the path goes on.
 fn aside(before: Point, point: Point, after: Point) -> Point {
     let way = point - before;
-    if pitch(way).abs() <= STEEPEST {
+    if pitch(way).abs() <= KOVAAKS.path_aiming.steepest {
         return point;
     }
     let sides = [level(way), level(after - point), Point::new(1.0, 0.0, 0.0)];
     let side = sides.into_iter().find(|side| side.length() > 0.0);
-    let far = way.z.abs() / STEEPEST.to_radians().tan();
+    let far = way.z.abs() / KOVAAKS.path_aiming.steepest.to_radians().tan();
     let place = level(before) + side.unwrap_or_default().unit() * far;
     Point::new(place.x, place.y, point.z)
 }

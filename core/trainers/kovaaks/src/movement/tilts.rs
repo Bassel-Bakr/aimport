@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::file::profiles::Profiles;
 use contracts::scenario::map::{Area, SpawnGroup};
 use contracts::scenario::profiles::{Bot, Directions, Flight, Half, Pattern, Start, Swing};
@@ -32,21 +33,6 @@ pub(crate) fn own_name(name: &str) -> &str {
 /// Reason for a bot with so many slopes that they are rounded.
 const ROUNDED: &str =
     "it flies along slopes that are up to some degrees off, because each needs a bot of its own";
-
-/// Steps in degrees to which the angles of slopes are rounded. The last one always leaves few enough.
-const STEPS: [f64; 4] = [1.0, 2.0, 5.0, 10.0];
-
-/// Longest step in degrees that nobody notices.
-const FINE: f64 = 2.0;
-
-/// Highest number of kinds into which a bot is divided.
-const MOST_KINDS: usize = 40;
-
-/// Smallest part of a direction that counts.
-const PART: f64 = 0.02;
-
-/// Time in seconds after which a bot that keeps its direction does so for its whole life.
-const LONG: f64 = 60.0;
 
 /// The movement that a bot makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -222,13 +208,13 @@ impl Slopes {
         let ways = areas.iter().map(|area| (*area, axis.there(area.rotation)));
         let ways = ways.collect::<Vec<_>>();
         let sorted = |step: &f64| (*step, sort(axis, &ways, is_random, *step));
-        let mut sorted = STEPS.iter().map(sorted);
-        let (step, all) = sorted.find(|(_, all)| all.len() <= MOST_KINDS)?;
+        let mut sorted = KOVAAKS.movement_tilts.steps.iter().map(sorted);
+        let (step, all) = sorted.find(|(_, all)| all.len() <= KOVAAKS.movement_tilts.most_kinds)?;
         (all.len() > 1).then_some(Self {
             axis,
             is_random,
             is_reversed: starts == [Some(Half::Back)],
-            is_rough: step > FINE,
+            is_rough: step > KOVAAKS.movement_tilts.fine,
             all,
         })
     }
@@ -321,11 +307,14 @@ fn split(bot: &mut Sourced<Bot>, areas: &mut [Area]) {
     let ways = areas.iter().map(|area| axis.there(area.rotation));
     let ways: Vec<_> = ways.collect();
     let rise = ways[0].z;
-    if ways.iter().any(|way| (way.z - rise).abs() > PART) {
+    if ways
+        .iter()
+        .any(|way| (way.z - rise).abs() > KOVAAKS.movement_tilts.part)
+    {
         bot.caveats.push(DIFFERENT);
         return;
     }
-    if rise.abs() < PART {
+    if rise.abs() < KOVAAKS.movement_tilts.part {
         return;
     }
     let caveats = tilt(&mut bot.value, axis, rise);
@@ -339,7 +328,11 @@ fn split(bot: &mut Sourced<Bot>, areas: &mut [Area]) {
 /// centimetre. Returns what is not the same.
 fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
     let level = (1.0 - rise * rise).max(0.0).sqrt();
-    let level = if level < PART { 0.0 } else { level };
+    let level = if level < KOVAAKS.movement_tilts.part {
+        0.0
+    } else {
+        level
+    };
     let movement = &mut bot.character.movement;
     let acceleration = movement.acceleration * rise.abs();
     let factors = axis.factors(&movement.directions);
@@ -365,7 +358,7 @@ fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
             continue;
         };
         if let Some(first) = first.as_mut() {
-            first.returns |= own.there.min.min(own.back.min) >= LONG;
+            first.returns |= own.there.min.min(own.back.min) >= KOVAAKS.movement_tilts.long;
         }
         let start = *first;
         if level == 0.0 {

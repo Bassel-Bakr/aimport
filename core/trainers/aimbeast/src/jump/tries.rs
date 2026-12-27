@@ -1,18 +1,8 @@
 //! The tries of a bot to jump, which the game makes with each movement profile.
 
-use crate::common::lifts::{ROUNDING, SHORTEST_JUMP};
+use crate::AIMBEAST;
 use crate::file::files::Profile;
-use crate::jump::boosts;
 use contracts::scenario::profiles::{Bot, Held, Jumps, Movement, Pattern, Range, Stay, stay};
-
-/// Intervals of the neutral scenario that one try to jump stands for if the key must be released.
-const INTERVALS: f64 = 3.0;
-
-/// Highest chance of a try to jump if the key must be released.
-const MOST: f64 = 0.75;
-
-/// Highest chance of several tries in one. Only a key that is never up has the chance 1.
-const ALMOST_SURE: f64 = 1.0 - ROUNDING;
 
 /// Tells whether a bot must let go of its jump key before it can jump again.
 fn must_release(movement: &Movement) -> bool {
@@ -48,15 +38,20 @@ pub(crate) fn tries(pattern: &Pattern, bot: &Bot) -> Option<[f64; 2]> {
 fn tries_in(stay: Stay, jumps: Jumps, must_release: bool) -> [f64; 2] {
     let Stay { changes, left, .. } = stay;
     let time = stay.time.mean();
-    let decisions = (left / jumps.round().max(ROUNDING) + changes / 2.0).max(changes);
+    let decisions =
+        (left / jumps.round().max(AIMBEAST.common_lifts.rounding) + changes / 2.0).max(changes);
     let [tries, jumps] = match jumps.held {
         Held::InTurns { .. } => {
-            return [(time / (decisions + 0.5)).max(SHORTEST_JUMP), 1.0];
+            return [
+                (time / (decisions + 0.5)).max(AIMBEAST.common_lifts.shortest_jump),
+                1.0,
+            ];
         }
         Held::ByChance(chance) if must_release => {
             let is_up = changes * (1.0 - stay.held) + (decisions - changes) * (1.0 - chance);
             [
-                (decisions / INTERVALS).max(chance * is_up / MOST),
+                (decisions / AIMBEAST.jump_tries.intervals)
+                    .max(chance * is_up / AIMBEAST.jump_tries.most),
                 chance * is_up,
             ]
         }
@@ -65,9 +60,15 @@ fn tries_in(stay: Stay, jumps: Jumps, must_release: bool) -> [f64; 2] {
             [tries, tries * chance]
         }
     };
-    let most = time / SHORTEST_JUMP - 0.5;
-    let tries = (tries - ROUNDING).ceil().min(most).max(1.0);
-    [time / (tries + 0.5), (jumps / tries).min(ALMOST_SURE)]
+    let most = time / AIMBEAST.common_lifts.shortest_jump - 0.5;
+    let tries = (tries - AIMBEAST.common_lifts.rounding)
+        .ceil()
+        .min(most)
+        .max(1.0);
+    [
+        time / (tries + 0.5),
+        (jumps / tries).min(1.0 - AIMBEAST.common_lifts.rounding),
+    ]
 }
 
 /// Returns the time between two tries to jump, and the chance of each, for a bot that keeps its
@@ -77,16 +78,20 @@ fn endless_tries(Jumps { interval, held }: Jumps, must_release: bool) -> [f64; 2
     let time = interval.mean();
     let [time, chance] = match held {
         Held::InTurns { pause } => [2.0 * (time + pause.mean()), 1.0],
-        Held::ByChance(chance) if must_release => {
-            [INTERVALS * time, INTERVALS * chance * (1.0 - chance)]
-        }
+        Held::ByChance(chance) if must_release => [
+            AIMBEAST.jump_tries.intervals * time,
+            AIMBEAST.jump_tries.intervals * chance * (1.0 - chance),
+        ],
         Held::ByChance(chance) => [time * (1.0 - chance), chance],
     };
-    if time >= SHORTEST_JUMP || chance == 1.0 {
-        return [time.max(SHORTEST_JUMP), chance];
+    if time >= AIMBEAST.common_lifts.shortest_jump || chance == 1.0 {
+        return [time.max(AIMBEAST.common_lifts.shortest_jump), chance];
     }
-    let all = 1.0 - (1.0 - chance).powf(SHORTEST_JUMP / time);
-    [SHORTEST_JUMP, all.min(ALMOST_SURE)]
+    let all = 1.0 - (1.0 - chance).powf(AIMBEAST.common_lifts.shortest_jump / time);
+    [
+        AIMBEAST.common_lifts.shortest_jump,
+        all.min(1.0 - AIMBEAST.common_lifts.rounding),
+    ]
 }
 
 /// How a movement profile lets a bot try to jump.
@@ -108,7 +113,8 @@ impl Tries {
     /// time for those in the air, that one counts for a bot that has some.
     pub fn read(profile: &Profile, speed: f64) -> Option<Self> {
         let air_jumps = (profile.number("JumpMaxCount") as u32).saturating_sub(1);
-        let has_two = profile.number("GameVersion") >= boosts::TWO_TIMERS - ROUNDING;
+        let has_two = profile.number("GameVersion")
+            >= AIMBEAST.jump_boosts.two_timers - AIMBEAST.common_lifts.rounding;
         let timer = if has_two && air_jumps > 0 {
             profile.range("InAirJumpTimer", "InAirJumpTimerMax").mean()
         } else {
@@ -124,14 +130,16 @@ impl Tries {
 
     /// Tells whether there is no shorter time between two tries.
     fn is_shortest(self) -> bool {
-        self.timer <= SHORTEST_JUMP + ROUNDING
+        self.timer <= AIMBEAST.common_lifts.shortest_jump + AIMBEAST.common_lifts.rounding
     }
 
     /// Tells whether only a bot that jumps at each landing can have this chance. In the
     /// shortest time, only a key that is never up is sure to make it jump, and in a longer one
     /// only a key that is held in turns.
     pub(crate) fn keeps_jumping(self) -> bool {
-        self.air_jumps == 0 && self.chance > MOST && self.is_shortest() == (self.chance == 1.0)
+        self.air_jumps == 0
+            && self.chance > AIMBEAST.jump_tries.most
+            && self.is_shortest() == (self.chance == 1.0)
     }
 
     /// Returns when a bot that jumps as often holds its key, if it keeps its movement profile like
@@ -165,12 +173,15 @@ impl Tries {
     /// Returns the interval and the chance of a bot that must release its key before it jumps
     /// again. A chance and its opposite lead to the same jumps, and this is the lower one.
     fn presses(self) -> [f64; 2] {
-        if self.chance <= MOST {
-            let root = (1.0 - self.chance / MOST).sqrt();
-            [self.timer / INTERVALS, 0.5 * (1.0 - root)]
+        if self.chance <= AIMBEAST.jump_tries.most {
+            let root = (1.0 - self.chance / AIMBEAST.jump_tries.most).sqrt();
+            [
+                self.timer / AIMBEAST.jump_tries.intervals,
+                0.5 * (1.0 - root),
+            ]
         } else if self.is_shortest() {
-            let tries = (1.0 - self.chance).ln() / (1.0 - MOST).ln();
-            [self.timer / tries / INTERVALS, 0.5]
+            let tries = (1.0 - self.chance).ln() / (1.0 - AIMBEAST.jump_tries.most).ln();
+            [self.timer / tries / AIMBEAST.jump_tries.intervals, 0.5]
         } else {
             [self.timer / (4.0 * self.chance), 0.5]
         }
@@ -215,7 +226,7 @@ fn whole_times(range: Range, time: f64) -> f64 {
         let count = (end / time).floor();
         count * (end - time * (count + 1.0) / 2.0)
     };
-    if range.max - range.min > ROUNDING {
+    if range.max - range.min > AIMBEAST.common_lifts.rounding {
         (sum(range.max) - sum(range.min)) / (range.max - range.min)
     } else {
         (range.max / time).floor()

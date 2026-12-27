@@ -1,6 +1,7 @@
 //! Tests for the codec of save files.
 
 use super::*;
+use crate::AIMBEAST;
 use crate::file::schema::{CLASSES, MAP, MOVEMENT, WEAPON};
 
 /// Builds a property.
@@ -280,13 +281,16 @@ fn damaged_fields_give_their_offset() {
 #[test]
 fn deep_nesting_is_a_problem() {
     let deep = |depth| scenario(vec![record("Events", Value::Structs(nested(depth)))]);
-    let allowed = deep(MAX_DEPTH);
+    let allowed = deep(AIMBEAST.file_format.max_depth);
     assert_eq!(
         SaveObject::decode(&encode(&allowed), &SCENARIO),
         Ok(allowed)
     );
-    let problem =
-        SaveObject::decode(&encode(&deep(MAX_DEPTH + 1)), &SCENARIO).expect_err("it is too deep");
+    let problem = SaveObject::decode(
+        &encode(&deep(AIMBEAST.file_format.max_depth + 1)),
+        &SCENARIO,
+    )
+    .expect_err("it is too deep");
     assert!(problem.message.contains("too many nested"), "{problem}");
 }
 
@@ -301,9 +305,9 @@ fn deep_transforms_are_a_problem() {
         scenario(vec![record("Events", Value::Structs(events))])
     };
     let decode = |object: &SaveObject| SaveObject::decode(&encode(object), &SCENARIO);
-    let allowed = deep(MAX_DEPTH);
+    let allowed = deep(AIMBEAST.file_format.max_depth);
     assert_eq!(decode(&allowed), Ok(allowed));
-    assert!(decode(&deep(MAX_DEPTH + 1)).is_err());
+    assert!(decode(&deep(AIMBEAST.file_format.max_depth + 1)).is_err());
 }
 
 /// Structs of maps have the layout in the spec, and their sizes.

@@ -1,9 +1,10 @@
 //! Changes the objects of a JSON map.
 
-use crate::file::json::{LENGTH, placement, property, vector};
+use crate::KOVAAKS;
+use crate::file::json::{placement, property, vector};
 use crate::file::value::Value;
 use crate::map::colours::Colours;
-use crate::map::json::{MOST_CORNERS, WATER};
+
 use crate::map::meshes::parts;
 use crate::map::pieces::{Shown, span};
 use crate::map::props;
@@ -24,9 +25,6 @@ const CHARACTERS: &str = "PermittedCharacterProfiles";
 
 /// The property of a spawn point with the bits of the teams that it is for.
 const TEAM_MASK: &str = "TeamMask";
-
-/// Longest distance between two corners of a mesh that count as one.
-const SAME: f64 = 0.01;
 
 /// The texts that say where an object is.
 #[derive(Deserialize)]
@@ -84,11 +82,14 @@ pub(crate) fn read(object: &Value, origin: f64, scale: f64) -> Option<Shown> {
     let (kind, body) = match (object["type"].as_str()?, name) {
         ("brush", _) => ("block", brush(object, place, scale)),
         ("prop", _) => ("block", prop(name, place)),
-        (_, "Water") => ("block", cube(-WATER, WATER)),
+        (_, "Water") => (
+            "block",
+            cube(-KOVAAKS.map_json.water, KOVAAKS.map_json.water),
+        ),
         (_, "SpawnPoint") => ("spawn", Body::mark(place)),
-        (_, "SpawnVolume") => ("spawn", cube(0.0, LENGTH)),
+        (_, "SpawnVolume") => ("spawn", cube(0.0, KOVAAKS.file_json.length)),
         (_, "Hurt" | "Teleporter" | "JumpPad") => {
-            let [low, high] = [-0.5, 0.5].map(|end| (end - origin) * LENGTH);
+            let [low, high] = [-0.5, 0.5].map(|end| (end - origin) * KOVAAKS.file_json.length);
             ("zone", cube(low, high))
         }
         _ => ("mark", Body::mark(place)),
@@ -128,7 +129,7 @@ fn brush(object: &Value, place: Placement, scale: f64) -> Body {
     }
     let mesh = object["mesh"].as_str().unwrap_or_default();
     match parts(mesh).or_else(|| parts("Cube")) {
-        Some(parts) => Body::of_parts(place, &parts, LENGTH),
+        Some(parts) => Body::of_parts(place, &parts, KOVAAKS.file_json.length),
         None => Body::mark(place),
     }
 }
@@ -143,7 +144,11 @@ fn corners(sections: &Value, scale: f64) -> Vec<Point> {
     let (_, high) = bounds(&corners);
     let longest = high.axes().into_iter().fold(0.0, f64::max);
     let is_cube = longest > 0.0 && !has_many(&corners);
-    let unit = if is_cube { LENGTH / longest } else { scale };
+    let unit = if is_cube {
+        KOVAAKS.file_json.length / longest
+    } else {
+        scale
+    };
     corners.into_iter().map(|corner| corner * unit).collect()
 }
 
@@ -151,10 +156,13 @@ fn corners(sections: &Value, scale: f64) -> Vec<Point> {
 fn has_many(corners: &[Point]) -> bool {
     let mut found: Vec<Point> = Vec::new();
     for corner in corners {
-        if !found.iter().any(|it| (*it - *corner).length() < SAME) {
+        if !found
+            .iter()
+            .any(|it| (*it - *corner).length() < KOVAAKS.map_pieces_objects.same)
+        {
             found.push(*corner);
         }
-        if found.len() > MOST_CORNERS {
+        if found.len() > KOVAAKS.map_json.most_corners {
             return true;
         }
     }

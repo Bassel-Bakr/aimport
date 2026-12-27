@@ -10,6 +10,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use contracts::scenario::profiles::{Bot, Range};
 use physics::heights::dice::Dice;
 use support::settings::Settings;
@@ -22,12 +23,6 @@ const REPEATS: &str = "it may come again before all others came";
 
 /// Setting for whether a movement profile can come again before the others came.
 const REPEAT: &str = "RepeatDodgeProfileEntries";
-
-/// Number of changes that are played.
-const CHANGES: usize = 20_000;
-
-/// Seed of the dice.
-const SEED: u64 = 55;
 
 /// A movement profile while the changes are played.
 #[derive(Debug, Clone, Copy)]
@@ -106,10 +101,10 @@ fn forget(bot: &mut Bot) {
 
 /// Plays the changes of a bot, and returns which movement profile it takes at each.
 fn play(entries: &[Entry]) -> Vec<usize> {
-    let mut dice = Dice(SEED);
+    let mut dice = Dice(KOVAAKS.movement_cooldowns.seed);
     let mut waits = vec![0.0_f64; entries.len()];
-    let mut changes = Vec::with_capacity(CHANGES);
-    for _ in 0..CHANGES {
+    let mut changes = Vec::with_capacity(KOVAAKS.movement_cooldowns.changes);
+    for _ in 0..KOVAAKS.movement_cooldowns.changes {
         let index = draw(entries, &waits, &mut dice);
         let Entry { time, cooldown, .. } = entries[index];
         let time = dice.span([time.min, time.max]);

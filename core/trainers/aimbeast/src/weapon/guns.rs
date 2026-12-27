@@ -1,9 +1,8 @@
 //! Writes what a bot shoots at the player as a weapon of its own (docs/porting-followup.md, C-056).
 
+use crate::AIMBEAST;
 use std::error::Error;
 
-use crate::common::engine::FRAME;
-use crate::common::weapons::PUSH;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, Parts, number, scenario_text};
 use crate::file::presets::WEAPON_RECORDS;
@@ -12,9 +11,6 @@ use crate::weapon::write::records;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Gun, Knockback, Range};
-
-/// Chance of a shot to hit in every known file, for a bot whose chance is not known.
-const USUAL_CHANCE: f64 = 0.35;
 
 /// Reason for a bot that first reacts to the sight of the player.
 const AT_ONCE: &str =
@@ -50,7 +46,7 @@ pub(crate) fn write(
         ("Weapon", scenario_text(&name)),
         (
             "AverageAccuracy",
-            number(100.0 * chance.unwrap_or(USUAL_CHANCE)),
+            number(100.0 * chance.unwrap_or(AIMBEAST.weapon_guns.usual_chance)),
         ),
         ("AverageCritRate", number(0.0)),
     ])
@@ -60,8 +56,14 @@ pub(crate) fn write(
 fn pushes(knockback: &Knockback) -> [NamedValue; 2] {
     let level = knockback.level.mean();
     [
-        ("GroundKnockback", number((knockback.ground + level) / PUSH)),
-        ("AirKnockback", number((knockback.air + level) / PUSH)),
+        (
+            "GroundKnockback",
+            number((knockback.ground + level) / AIMBEAST.common_weapons.push),
+        ),
+        (
+            "AirKnockback",
+            number((knockback.air + level) / AIMBEAST.common_weapons.push),
+        ),
     ]
 }
 
@@ -74,7 +76,7 @@ fn losses(gun: &Gun) -> Vec<&'static str> {
         .any(|it| *it != Range::default());
     let bullet = weapon.projectile;
     let losses = [
-        (gun.delay.max > FRAME, AT_ONCE),
+        (gun.delay.max > AIMBEAST.common_engine.frame, AT_ONCE),
         (gun.chance.is_some(), NO_MISS),
         (gun.chance.is_none(), GUESS),
         (has_other_way, ALONG),

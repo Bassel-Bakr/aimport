@@ -9,6 +9,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use std::cell::RefCell;
 use std::io::Read;
 use std::num::NonZeroUsize;
@@ -38,9 +39,6 @@ const BARE_STRUCTS: [&str; 3] = ["Vector", "Rotator", "Quat"];
 /// The only one of these structs that this codec has lists of. They stand for
 /// points.
 const POINT: &str = "Vector2D";
-
-/// Most structs that may be nested in each other. Known files nest two.
-const MAX_DEPTH: usize = 16;
 
 /// Payload bytes in each compressed record of every known file.
 const CHUNK_SIZE: NonZeroUsize = NonZeroUsize::new(0x2_0000).unwrap();
@@ -684,7 +682,9 @@ impl<'a> Reader<'a> {
             Some(Kind::Ints) => self.list(Self::i32).map(Value::Ints),
             Some(Kind::Floats) => self.list(Self::f32).map(Value::Floats),
             Some(Kind::Strs) => self.list(Self::string).map(Value::Strs),
-            Some(Kind::Structs) => self.struct_array(MAX_DEPTH).map(Value::Structs),
+            Some(Kind::Structs) => self
+                .struct_array(AIMBEAST.file_format.max_depth)
+                .map(Value::Structs),
             None => Ok(Value::Raw(self.take_rest())),
         }
     }

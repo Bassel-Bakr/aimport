@@ -1,6 +1,7 @@
 //! Tests for the places of waypoints.
 
 use super::*;
+use crate::KOVAAKS;
 use crate::path::steering::{Facing, Steering};
 use geometry::space::off_line;
 
@@ -47,7 +48,7 @@ fn balls_follow_their_path() {
         reach: 60.0,
     };
     for speed in [200.0, 300.0, 500.0, 800.0] {
-        let step = speed * CHECK;
+        let step = speed * KOVAAKS.path_steering.check;
         for (count, radius) in [(12, 200.0), (60, 200.0), (24, 500.0)] {
             let off = farthest(aim, &circle(count, radius), speed);
             assert!(off < 5.0 + 0.6 * step, "{count}, {radius}, {speed}: {off}");
@@ -73,7 +74,10 @@ fn ways_are_not_too_steep() {
     let [low, high] = [0.0, 300.0].map(|z| Point::new(0.0, 0.0, z));
     let next = Point::new(0.0, 200.0, 300.0);
     let moved = aside(low, high, next);
-    assert!((pitch(moved) - STEEPEST).abs() < 1e-9, "{moved:?}");
+    assert!(
+        (pitch(moved) - KOVAAKS.path_aiming.steepest).abs() < 1e-9,
+        "{moved:?}"
+    );
     assert!(moved.y > 0.0 && moved.x.abs() < 1e-9, "{moved:?}");
     assert_eq!(aside(low, next, high), next);
 }

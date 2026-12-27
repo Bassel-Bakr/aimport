@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use std::sync::{Mutex, PoisonError};
 
 use crate::body::write::health_records;
@@ -30,12 +31,6 @@ type Known = (Scenario, Option<(Scenario, Vec<TrackPad>)>);
 /// The last tracks. A copy is built again for each change, and the search for a track takes seconds.
 static LAST: Mutex<Vec<Known>> = Mutex::new(Vec::new());
 
-/// How far a track may pass a corner of its path, as a share of the size of the path.
-const MOST_MISSED: f64 = 0.05;
-
-/// Most tracks that are kept.
-const MOST_KNOWN: usize = 16;
-
 /// The list with the group of spawn points of each bot.
 const GROUPS: &str = "BotsGroups";
 
@@ -59,9 +54,6 @@ const HARMLESS: [&str; 5] = [
     "TIME PENALTY",
     "END MATCH",
 ];
-
-/// Fewest points of a path. With two of them, it would be a movement to and fro.
-const FEWEST: usize = 3;
 
 /// Reason for a path that leads nowhere.
 const SHORT: &str = "a path needs three points and a speed";
@@ -130,7 +122,7 @@ impl Course<'_> {
         name: &str,
         find_file: FindFile,
     ) -> Result<Trail, String> {
-        if self.points.len() < FEWEST || self.speed <= 0.0 {
+        if self.points.len() < AIMBEAST.editing_path.fewest || self.speed <= 0.0 {
             return Err(SHORT.to_owned());
         }
         let bot = files.iter().position(|file| file.is(&BOT, self.bot));
@@ -305,7 +297,7 @@ fn track(scenario: &Scenario, index: usize) -> Option<(Scenario, Vec<TrackPad>)>
     let found = found.filter(|(_, pads)| is_traced(scenario, index, pads).unwrap_or(false));
     let mut last = last();
     last.insert(0, (scenario.clone(), found.clone()));
-    last.truncate(MOST_KNOWN);
+    last.truncate(AIMBEAST.editing_path.most_known);
     found
 }
 
@@ -317,7 +309,7 @@ fn is_traced(scenario: &Scenario, index: usize, pads: &[TrackPad]) -> Option<boo
     let radius = tracks::body(scenario, index, path)?;
     let turns: Vec<_> = pads.iter().map(|pad| turn(pad, radius) - eyes).collect();
     let (low, high) = bounds(&path.points);
-    let most = MOST_MISSED * (high - low).length();
+    let most = AIMBEAST.editing_path.most_missed * (high - low).length();
     let mut corners = path.points.iter();
     Some(corners.all(|corner| beside(*corner - eyes, &turns) <= most))
 }

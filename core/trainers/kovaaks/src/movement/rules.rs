@@ -9,7 +9,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::engine::BRAKING;
+use crate::KOVAAKS;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::Movement;
 use support::settings::Settings;
@@ -51,7 +51,7 @@ impl Ground {
         Self {
             acceleration: number("Acceleration"),
             friction: number("ContinuousGroundFriction"),
-            braking: number("Friction") * BRAKING,
+            braking: number("Friction") * KOVAAKS.common_engine.braking,
             deceleration: number("BrakingDeceleration"),
             is_free: profile.flag("EnableQuakeMovement")
                 && !profile.flag("ClampVelocityToInputSpeed"),
@@ -108,7 +108,7 @@ pub(crate) fn apply(profile: &Settings, movement: Movement) -> Movement {
 /// Returns the reason for a character that walks and had another factor for the friction while it stops.
 pub(crate) fn stop_reason(movement: &Movement) -> Option<&'static str> {
     let has_friction = movement.speed > 0.0 && movement.friction > 0.0;
-    (has_friction && movement.braking_friction != BRAKING).then_some(STOPS)
+    (has_friction && movement.braking_friction != KOVAAKS.common_engine.braking).then_some(STOPS)
 }
 
 /// Forgets the reason for the movement rules of a character with which they change nothing.

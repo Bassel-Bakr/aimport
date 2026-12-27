@@ -1,6 +1,7 @@
 //! Tests for saved movement.
 
 use super::*;
+use crate::AIMBEAST;
 use crate::file::files::parse;
 use contracts::scenario::profiles::{Recording, Step};
 
@@ -76,11 +77,11 @@ fn few_steps_are_split() {
     let right = press(Some(Half::Back), None);
     let take = take(&[left, left, left, right], 1.0);
     let steps = read(&save(&take).expect("it can be written"));
-    assert_eq!(steps.len(), RUN + 1);
+    assert_eq!(steps.len(), AIMBEAST.movement_recordings.run + 1);
     let turn = steps.iter().find(|(name, _)| name == "Right");
     let turn = turn.expect("it goes there").1;
     assert!((turn - 3.0).abs() < 1e-5, "{turn}");
-    assert!((steps[RUN].1 - 4.0).abs() < 1e-5);
+    assert!((steps[AIMBEAST.movement_recordings.run].1 - 4.0).abs() < 1e-5);
 }
 
 /// Jumps are left out and reported, and do not cut a direction in two.
@@ -135,7 +136,10 @@ fn recordings_of_players_are_written() {
             _ => 0,
         }
     };
-    let (records, reasons) = super::possession(&possession(9, RUN, true), false);
+    let (records, reasons) = super::possession(
+        &possession(9, AIMBEAST.movement_recordings.run, true),
+        false,
+    );
     assert_eq!((count(&records), reasons), (10, Vec::new()));
     let (records, reasons) = super::possession(&possession(9, 9, false), true);
     assert_eq!(count(&records), 10);

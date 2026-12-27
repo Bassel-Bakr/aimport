@@ -1,6 +1,7 @@
 //! Reads how high a bot is where it appears, and finds that place in a map.
 
-use crate::common::bodies::{HALF_PLAYER, mover};
+use crate::AIMBEAST;
+use crate::common::bodies::mover;
 use crate::common::room::Room;
 use crate::file::files::Profile;
 use crate::spawn::blocked;
@@ -10,24 +11,14 @@ use contracts::scenario::profiles::{Hitbox, Range};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 
-/// Highest distance between the target of a bot and its body for which hits push it as if it
-/// were on the ground.
-const ON_GROUND: f64 = 0.5;
-
 /// Lowest and highest distance between the target of a bot and its body.
 const HEIGHTS: [&str; 2] = ["HeightFromGroundMin", "HeightFromGroundMax"];
 
 /// Whether that distance is a random one between both. Otherwise it is the first.
 const IS_RANDOM: &str = "RandomHeightFromGround?";
 
-/// How far in centimetres the game looks for the ground below a spawn point.
-const DEEPEST: f64 = 10_000.0;
-
 /// Reason for a player who would be partly in the ground.
 const RAISED: &str = "the spawn point is so low that the player is put on top of the ground";
-
-/// Most places that the bots may have together.
-const MOST_PLACES: usize = 100_000;
 
 /// Says how a bot that falls rests lower on the ground than in Aimbeast, if it does.
 pub(crate) fn rest_caveat(profile: &Profile) -> Option<&'static str> {
@@ -92,7 +83,7 @@ pub(crate) fn is_off_ground(profile: &Profile) -> bool {
     let count = if profile.flag(IS_RANDOM) { 2 } else { 1 };
     let mut used = HEIGHTS[..count].iter();
     profile.flag("KeepSpawnHeightFromGround?")
-        || used.any(|key| profile.signed(key).abs() > ON_GROUND)
+        || used.any(|key| profile.signed(key).abs() > AIMBEAST.spawn_heights.on_ground)
 }
 
 /// Tells whether the target of a bot stays above the ground on which the bot
@@ -133,8 +124,12 @@ fn find(points: &[(Spawn, i32)], is_wanted: impl Fn(i32) -> bool) -> Vec<Spawn> 
 /// room.
 fn raise(mut spawn: Spawn, obstacles: &Obstacles) -> Spawn {
     let Point { x, y, z } = spawn.position;
-    let room = Room::find(&obstacles.column(x, y), z, HALF_PLAYER);
-    if let Some((height, true)) = room.map(|room| room.fit(z, HALF_PLAYER)) {
+    let room = Room::find(
+        &obstacles.column(x, y),
+        z,
+        AIMBEAST.common_bodies.half_player,
+    );
+    if let Some((height, true)) = room.map(|room| room.fit(z, AIMBEAST.common_bodies.half_player)) {
         spawn.position.z = height;
     }
     spawn
@@ -196,7 +191,7 @@ pub(crate) fn ground(point: Point, obstacles: &Obstacles) -> f64 {
     let column = obstacles.column(point.x, point.y);
     let below = column.iter().rev().find(|solid| solid.min <= point.z);
     let ground = below.map(|solid| solid.max.min(point.z));
-    let near = ground.filter(|ground| point.z - ground <= DEEPEST);
+    let near = ground.filter(|ground| point.z - ground <= AIMBEAST.spawn_heights.deepest);
     near.unwrap_or(point.z)
 }
 
@@ -224,7 +219,7 @@ pub(crate) fn groups(
     caveats: &mut Vec<&'static str>,
 ) -> Vec<SpawnGroup> {
     let mut needs: Vec<(Need, SpawnGroup)> = Vec::new();
-    let mut left = MOST_PLACES;
+    let mut left = AIMBEAST.spawn_heights.most_places;
     for (name, need) in bots {
         if let Some((_, group)) = needs.iter_mut().find(|(other, _)| other == need) {
             if !group.bots.contains(name) {

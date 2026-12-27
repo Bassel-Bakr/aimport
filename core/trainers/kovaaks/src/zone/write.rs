@@ -4,19 +4,13 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::json::LENGTH;
+use crate::KOVAAKS;
 use crate::file::objects::{game_object, waypoint};
 use contracts::SCENARIO;
 use contracts::scenario::map::{Effect, Harm, Launch, Passage, Zone};
 use contracts::scenario::profiles::Character;
 use geometry::space::{Point, Rotation};
 use serde_json::{Value, json};
-
-/// Gravity below which nothing in KovaaKs throws a character.
-const WEIGHTLESS: f64 = 1e-3;
-
-/// Share of a number by which others may differ from it.
-const SAME: f64 = 0.01;
 
 /// Reason for launch pads that nobody can use.
 const NO_THROW: &str =
@@ -129,11 +123,15 @@ fn peak(zone: &Zone, frames: &[Frame], reasons: &mut Vec<&'static str>) -> Optio
         Effect::Launch(launch) => launch,
         Effect::Hurt(_) | Effect::Move(_) => return None,
     };
-    let frame = frames.iter().find(|frame| frame.gravity > WEIGHTLESS)?;
+    let frame = frames
+        .iter()
+        .find(|frame| frame.gravity > KOVAAKS.zone_write.weightless)?;
     let velocity = way * speed.mean();
-    let differs = |other: &Frame| (other.gravity - frame.gravity).abs() > SAME * frame.gravity;
+    let differs = |other: &Frame| {
+        (other.gravity - frame.gravity).abs() > KOVAAKS.zone_write.same * frame.gravity
+    };
     reasons.extend(frames.iter().any(differs).then_some(OTHERS));
-    reasons.extend((speed.max - speed.min > SAME * speed.max).then_some(RANDOM));
+    reasons.extend((speed.max - speed.min > KOVAAKS.zone_write.same * speed.max).then_some(RANDOM));
     let time = velocity.z / (SCENARIO.map.gravity * frame.gravity);
     let middle = zone.position + Point::new(0.0, 0.0, frame.half - zone.height() / 2.0);
     let way = Point::new(velocity.x, velocity.y, velocity.z / 2.0) * time;
@@ -147,7 +145,7 @@ fn object(name: &str, zone: &Zone, properties: &Value) -> Value {
         name,
         corner,
         zone.rotation,
-        zone.size * (1.0 / LENGTH),
+        zone.size * (1.0 / KOVAAKS.file_json.length),
         properties,
     )
 }

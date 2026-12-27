@@ -1,5 +1,6 @@
 //! Reads how bots shoot at the player (docs/porting-followup.md, C-056).
 
+use crate::KOVAAKS;
 use crate::file::kinds::{AIM, WEAPON};
 use crate::file::profiles::Profiles;
 use crate::weapon::read as weapons;
@@ -19,9 +20,6 @@ const NEAR: &str = "its shots hardly leave it, so they only hurt whom it touches
 
 /// All reasons for shots that are lost.
 const LOST: [&str; 3] = [OTHERS, BESIDE, NEAR];
-
-/// Speed in centimetres per second up to which a projectile hardly leaves the bot.
-const SLOWEST: f64 = 100.0;
 
 /// Settings of an aim profile for its errors.
 const ERRORS: [&str; 3] = ["TrackError", "FlickError", "MaxError"];
@@ -70,7 +68,7 @@ pub(crate) fn arm(
         return;
     }
     let bullet = weapon.projectile;
-    if bullet.is_some_and(|it| it.speed <= SLOWEST) {
+    if bullet.is_some_and(|it| it.speed <= KOVAAKS.weapon_gunfire.slowest) {
         bot.caveats.push(NEAR);
     } else if above.abs() > player.character.hitbox.height / 2.0 {
         bot.caveats.push(BESIDE);

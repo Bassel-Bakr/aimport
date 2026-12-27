@@ -1,7 +1,8 @@
 //! Writes the blocks of a map as records of a `.map` file (docs/aimbeast-sgo-format.md, section 9).
 
+use crate::AIMBEAST;
 use crate::common::blocks::{Block, INVISIBLE};
-use crate::common::bodies::{HALF_PLAYER, half_body};
+use crate::common::bodies::half_body;
 use crate::common::places::{List, block_records, structs};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, text};
@@ -29,7 +30,9 @@ pub(crate) fn with_ground(
 ) -> Map {
     let bodies = kinds.iter().filter_map(|kind| kind.profile.as_ref());
     let bodies = bodies.map(|bot| half_body(&bot.value.character.hitbox));
-    if let Some(floor) = map.missing_floor(bodies.fold(2.0 * HALF_PLAYER, f64::max)) {
+    if let Some(floor) =
+        map.missing_floor(bodies.fold(2.0 * AIMBEAST.common_bodies.half_player, f64::max))
+    {
         reasons.push("there is nothing solid in the map, so it gets a plain floor");
         map.solids.push(floor);
     }

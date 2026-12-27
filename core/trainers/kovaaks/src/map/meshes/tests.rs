@@ -1,7 +1,8 @@
 //! Tests for the shapes of the meshes.
 
 use super::*;
-use crate::file::json::LENGTH;
+use crate::KOVAAKS;
+
 use contracts::scenario::map::Map;
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
@@ -127,7 +128,7 @@ fn place(mesh: &str, rotation: Rotation) -> Map {
     let brush = Placement {
         position: Point::new(1000.0, 2000.0, 300.0),
         rotation,
-        scale: Point::new(2.0, 4.0, 1.0) * LENGTH,
+        scale: Point::new(2.0, 4.0, 1.0) * KOVAAKS.file_json.length,
     };
     let parts = parts(mesh).expect("the mesh is known");
     let solids = parts.iter().map(|part| part.place(&brush, Surface::Wall));
@@ -185,7 +186,7 @@ fn flat_brushes_are_solid() {
     let brush = Placement {
         position: Point::default(),
         rotation: Rotation::default(),
-        scale: Point::new(1.0, 0.0, 2.0) * LENGTH,
+        scale: Point::new(1.0, 0.0, 2.0) * KOVAAKS.file_json.length,
     };
     let solid = parts("Cube").expect("a cube is known")[0].place(&brush, Surface::Wall);
     assert_eq!(solid.size, Point::new(100.0, 1.0, 200.0));

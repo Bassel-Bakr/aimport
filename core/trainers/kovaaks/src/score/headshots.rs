@@ -3,11 +3,9 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use contracts::scenario::profiles::{Character, Player, Weapon};
 use contracts::scenario::{HitDamage, Points, Sourced};
-
-/// Smallest difference between two numbers that counts.
-const CLOSE: f64 = 1e-9;
 
 /// What hits give in KovaaKs, so that headshots give other points than hits on the body.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -60,7 +58,8 @@ fn is_steady(weapon: &Weapon, damage: HitDamage) -> bool {
 fn by_damage([body, head]: [f64; 2], damage: HitDamage) -> Option<Split> {
     let per_damage = (head - body) / (damage.head - damage.body);
     let per_hit = body - per_damage * damage.body;
-    let is_possible = per_damage.is_finite() && per_damage > 0.0 && per_hit > -CLOSE;
+    let is_possible =
+        per_damage.is_finite() && per_damage > 0.0 && per_hit > -KOVAAKS.score_headshots.close;
     is_possible.then_some(Split {
         per_hit: per_hit.max(0.0),
         per_damage,

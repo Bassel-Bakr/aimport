@@ -5,9 +5,6 @@ use geometry::mesh::Placement;
 use geometry::space::{Point, Rotation};
 use support::settings::parse_signed;
 
-/// Length in centimetres of most meshes, which the parts are measured in.
-pub(crate) const LENGTH: f64 = 100.0;
-
 /// Reason for objects without a place or size.
 pub(crate) const UNUSABLE: &str = "it has no usable position, rotation or size";
 

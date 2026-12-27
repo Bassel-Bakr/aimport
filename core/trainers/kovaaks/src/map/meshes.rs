@@ -7,21 +7,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::f64::consts::TAU;
 
 use crate::map::bends;
 use geometry::mesh::{Axis, Part};
 use geometry::solid::Shape;
 use geometry::space::Point;
-
-/// Number of steps of every staircase.
-const STEPS: u32 = 6;
-
-/// Share of a tube's width that is empty.
-const TUBE_HOLE: f64 = 0.6;
-
-/// Share of a ring's width that is empty.
-const TORUS_HOLE: f64 = 0.5;
 
 /// Meshes that are built from simpler shapes which are not quite the same.
 const SIMPLIFIED: [&str; 8] = [
@@ -35,13 +27,6 @@ const SIMPLIFIED: [&str; 8] = [
     "Trim90Out",
 ];
 
-/// Squares of the heights at which the rings that stand for a dome start, with
-/// the lid at last. They are close enough to leave no gaps.
-const DOME_RINGS: [f64; 6] = [0.0, 0.18, 0.36, 0.54, 0.72, DOME_INSIDE];
-
-/// Square of the radius of a dome's inside.
-const DOME_INSIDE: f64 = 0.81;
-
 /// Tells whether the parts of a mesh are not quite the same as the mesh.
 pub(crate) fn is_simplified(mesh: &str) -> bool {
     SIMPLIFIED.contains(&mesh)
@@ -54,10 +39,15 @@ pub(crate) fn parts(mesh: &str) -> Option<Vec<Part>> {
     Some(match mesh {
         "Cube" => vec![full(Shape::Box)],
         "Cylinder" => vec![pillar(Shape::Cylinder)],
-        "Tube" => vec![pillar(Shape::Tube(TUBE_HOLE))],
+        "Tube" => vec![pillar(Shape::Tube(KOVAAKS.map_meshes.tube_hole))],
         "Cone" => vec![pillar(Shape::Cone)],
         "Sphere" => vec![Part::round(Shape::Ball, 0.5, -0.5, 0.5)],
-        "Torus" => vec![Part::round(Shape::Tube(TORUS_HOLE), 0.5, -0.125, 0.125)],
+        "Torus" => vec![Part::round(
+            Shape::Tube(KOVAAKS.map_meshes.torus_hole),
+            0.5,
+            -0.125,
+            0.125,
+        )],
         "Pipe" => {
             let (low, high) = ([-0.125, 0.0, -0.125], [0.125, 0.5, 0.125]);
             vec![Part::new(Shape::Cylinder, low, high).turned([Axis::Z, Axis::X, Axis::Y])]
@@ -179,8 +169,8 @@ fn corner(mesh: &str) -> Option<Part> {
 
 /// Builds a staircase that is 1 high from the bottom and top of each step.
 fn steps(step: impl Fn(f64, f64) -> Part) -> Vec<Part> {
-    let height = |count| f64::from(count) / f64::from(STEPS);
-    (0..STEPS)
+    let height = |count| f64::from(count) / f64::from(KOVAAKS.map_meshes.steps);
+    (0..KOVAAKS.map_meshes.steps)
         .map(|count| step(height(count), height(count + 1)))
         .collect()
 }
@@ -197,16 +187,18 @@ fn capsule(radius: f64) -> Vec<Part> {
 /// Builds a hollow half ball from rings with a lid on top. They leave its inside
 /// free up to the lid.
 fn dome() -> Vec<Part> {
-    let mut parts: Vec<_> = DOME_RINGS
+    let lid = KOVAAKS.map_meshes.dome_rings[KOVAAKS.map_meshes.dome_rings.len() - 1];
+    let mut parts: Vec<_> = KOVAAKS
+        .map_meshes
+        .dome_rings
         .windows(2)
         .map(|ring| {
             let radius = (1.0 - ring[0]).sqrt();
-            let hole = (DOME_INSIDE - ring[0]).sqrt();
+            let hole = (lid - ring[0]).sqrt();
             let shape = Shape::Tube(hole / radius);
             Part::round(shape, radius, ring[0].sqrt(), ring[1].sqrt())
         })
         .collect();
-    let lid = DOME_RINGS[DOME_RINGS.len() - 1];
     let radius = (1.0 - lid).sqrt();
     parts.push(Part::round(Shape::Cylinder, radius, lid.sqrt(), 1.0));
     parts

@@ -1,14 +1,8 @@
 //! Divides a zone into smaller ones for several launch pads.
 
+use crate::AIMBEAST;
 use contracts::scenario::map::Zone;
 use geometry::space::Point;
-
-/// How fast the parts of a zone grow until there are not too many.
-const GROWTH: f64 = 1.05;
-
-/// Share of the radius of a body by which the parts of a zone end before their neighbours begin. Then a
-/// body always touches one of them, and seldom another one.
-const APART: f64 = 0.7;
 
 /// Returns the point of a zone that is nearest to a place.
 pub(crate) fn nearest(zone: &Zone, place: Point) -> Point {
@@ -33,11 +27,11 @@ pub(crate) fn divided(zone: &Zone, radius: f64, most: f64) -> Vec<Zone> {
     };
     let mut side = 2.0 * radius.max(1.0);
     while counts(side).iter().product::<f64>() > most {
-        side *= GROWTH;
+        side *= AIMBEAST.zone_parts.growth;
     }
     let mut parts = vec![(zone.position, Vec::new())];
     for ((axis, size), count) in axes.iter().zip(sizes).zip(counts(side)) {
-        let spans = spans(size, count as usize, radius * APART);
+        let spans = spans(size, count as usize, radius * AIMBEAST.zone_parts.apart);
         let longer = parts.iter().flat_map(|(place, lengths)| {
             spans.iter().map(|[middle, length]| {
                 let lengths = lengths.iter().copied().chain([*length]).collect();

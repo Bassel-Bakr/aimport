@@ -1,14 +1,11 @@
 //! How much of its time a bot is in the air.
 
+use crate::AIMBEAST;
 use crate::jump::boosts;
 use crate::jump::tries::tries;
 use contracts::SCENARIO;
 
 use contracts::scenario::profiles::{Bot, Movement, Pattern, weighted_mean};
-
-/// Share of its time that a bot with a jetpack is taken to be in the air, because it only
-/// comes down to the ground now and then.
-const WITH_JETPACK: f64 = 0.95;
 
 /// Returns how much of its time a bot is in the air, with all its movement profiles.
 pub(crate) fn time_in_air(bot: &Bot) -> f64 {
@@ -33,7 +30,7 @@ fn in_jumps(pattern: &Pattern, bot: &Bot) -> f64 {
         return 0.0;
     };
     if movement.jetpack.is_some() {
-        return WITH_JETPACK;
+        return AIMBEAST.jump_air.with_jetpack;
     }
     let time = flight_time(movement);
     let missed = (time / timer).ceil().max(1.0) - 1.0;

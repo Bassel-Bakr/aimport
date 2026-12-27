@@ -1,12 +1,10 @@
 //! Writes the dash of a bot as a blink.
 
+use crate::AIMBEAST;
 use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use contracts::scenario::profiles::{Bot, Dash, Heading, Pattern};
-
-/// Distance in centimetres before the end of its way at which the game stops a blink.
-pub(crate) const GAP: f64 = 2.0;
 
 /// Reason for a bot that can dash as soon as it appears.
 const LATE: &str = "its first dash comes after a whole pause, not at once";
@@ -31,7 +29,7 @@ pub(crate) const WAYS: Ways = Ways {
 
 /// Returns the records of a bot for its dash.
 pub(crate) fn records(dash: &Dash) -> Vec<NamedValue> {
-    let way = number(dash.way + GAP);
+    let way = number(dash.way + AIMBEAST.dash_write.gap);
     let mut records = vec![
         ("EnableBlink?", Value::Bool(true)),
         ("BlinkOnHit?", Value::Bool(dash.hits.is_some())),

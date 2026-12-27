@@ -1,7 +1,8 @@
 //! Reads and writes the jetpack of a bot, which may only stand for its jump key.
 
+use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
-use crate::common::lifts::{Rhythm, SHORTEST_JUMP};
+use crate::common::lifts::Rhythm;
 use crate::file::files::{Losses, Profile};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
@@ -39,12 +40,6 @@ const LOSSES: Losses = &[
         &["JetpackJumpBeforeActivation"],
     ),
 ];
-
-/// Number of jumps in the air of a bot that never runs out of them, as files have it.
-const ALWAYS: u32 = 1000;
-
-/// Highest speed that stands for none.
-const NO_LIMIT: f64 = 1_000_000.0;
 
 /// Records that are 0 if a jetpack only stands for the jump key.
 const NOTHING: [&str; 6] = [
@@ -171,11 +166,12 @@ pub(crate) fn jetpack_records(jetpack: Jetpack, jumps: Jumps, air_control: f64) 
 /// Returns the records of a jetpack without force that stands for the jump key. The bot
 /// jumps each time it starts, and the key is held for as long as it is on.
 pub(crate) fn key_records(speed: f64, jumps: Jumps, air_control: f64) -> Vec<NamedValue> {
-    let [min, max] = [jumps.interval.min, jumps.interval.max].map(|it| it.max(SHORTEST_JUMP));
+    let [min, max] = [jumps.interval.min, jumps.interval.max]
+        .map(|it| it.max(AIMBEAST.common_lifts.shortest_jump));
     let interval = Range::new(min, max);
     let jetpack = Jetpack {
         acceleration: 0.0,
-        speed: NO_LIMIT,
+        speed: AIMBEAST.jump_jetpack.no_limit,
         air_control,
         delay: 0.0,
     };
@@ -215,7 +211,7 @@ pub(crate) fn read_key(
     }
     let jumps = uses(bot, caveats)?;
     caveats.extend(bot.losses(KEY_LOSSES));
-    let count = ALWAYS;
+    let count = AIMBEAST.jump_jetpack.always;
     movement.air_jumps = Some(AirJumps { count, speed });
     let chance = first_chance(jumps.held);
     take(events, |event| {
@@ -236,5 +232,5 @@ fn is_key(bot: &Profile) -> bool {
         && bot.flag("JetpackAllowJumpInAir")
         && !others.iter().any(|key| bot.flag(key))
         && NOTHING.iter().all(|key| bot.number(key) == 0.0)
-        && bot.number("JetpackMaxSpeed") >= NO_LIMIT
+        && bot.number("JetpackMaxSpeed") >= AIMBEAST.jump_jetpack.no_limit
 }

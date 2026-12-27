@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::common::fuse::Fuse;
 use contracts::scenario::profiles::{Change, Character, Pattern, Reaction};
 use contracts::scenario::{Scenario, Sourced};
@@ -19,9 +20,6 @@ const FOLLOWS: &str = "it goes on with its own strafes while the player strafes,
 
 /// Reason for a bot that goes back when it sees the player.
 const RETURNS: &str = "it does not go back to its spawn point when it sees the player";
-
-/// Shortest time in seconds of a way back that shows.
-const FRAME: f64 = 1.0 / 60.0;
 
 /// Reads after which time a bot kills itself because it sees the player, if it does that with one of its
 /// movement profiles. It counts as seen at once.
@@ -42,7 +40,7 @@ pub(crate) fn fuse(profiles: &[Settings], character: &Character) -> Option<Sourc
 /// Forgets the reason for a movement profile with which a bot goes back to its spawn point for less than
 /// a frame.
 pub(crate) fn forget_short_ways(profile: &mut Sourced<Settings>) {
-    if profile.value.signed("LOSReactDurationMax") < FRAME {
+    if profile.value.signed("LOSReactDurationMax") < KOVAAKS.reaction_read.frame {
         profile.caveats.retain(|caveat| *caveat != RETURNS);
     }
 }

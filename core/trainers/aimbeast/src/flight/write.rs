@@ -3,18 +3,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::profiles::weights;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::flight::floors;
 use crate::flight::floors::{SLOWER, Way, fit};
 use contracts::scenario::profiles::{Flight, Movement, Pattern, Range, Swing};
-
-/// How many cm/s² a flying body loses for each part of friction in the air while it presses no key.
-const AIR_BRAKING: f64 = 1000.0;
-
-/// Shortest time in seconds in which a flying bot stops, and which it flies up or down.
-const SHORTEST: f64 = 0.001;
 
 /// Reason for a bot that flies up and down (docs/porting-followup.md, C-076).
 pub(crate) const BEFORE_FLOORS: &str =
@@ -41,7 +36,7 @@ fn braking(speed: f64, acceleration: f64, friction: f64) -> f64 {
 
 /// Returns a deceleration that does not stop a speed sooner than in the shortest time.
 fn slowed(deceleration: f64, speed: f64, acceleration: f64) -> f64 {
-    deceleration.min(acceleration.max(speed / SHORTEST))
+    deceleration.min(acceleration.max(speed / AIMBEAST.flight_write.shortest))
 }
 
 /// Returns a movement up and down that pauses at each turn until the bot has stopped, if it slows down faster than it
@@ -61,7 +56,7 @@ fn rested(swing: Swing, flight: Flight, slows: [f64; 2]) -> Swing {
         max: swing.pause.max.max(rest),
     };
     let more = pause.mean() - swing.pause.mean();
-    let less = |time: f64| (time - more).max(time.min(SHORTEST));
+    let less = |time: f64| (time - more).max(time.min(AIMBEAST.flight_write.shortest));
     let shorter = |time: Range| Range {
         min: less(time.min),
         max: less(time.max),
@@ -77,9 +72,10 @@ fn rested(swing: Swing, flight: Flight, slows: [f64; 2]) -> Swing {
 /// Returns how fast a flying body slows down while it presses no key.
 fn drag(speed: f64, movement: &Movement, flight: Flight) -> f64 {
     let friction = flight.stopping;
-    friction.map_or(AIR_BRAKING * movement.air_friction, |friction| {
-        Flight::deceleration_like(friction, speed)
-    })
+    friction.map_or(
+        AIMBEAST.flight_write.air_braking * movement.air_friction,
+        |friction| Flight::deceleration_like(friction, speed),
+    )
 }
 
 /// Tells whether a flying bot goes on with most of its speed in its pauses between up and down, because only friction

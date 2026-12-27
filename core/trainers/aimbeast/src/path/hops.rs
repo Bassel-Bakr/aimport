@@ -9,26 +9,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::{Area, Path};
 use geometry::space::Point;
-
-/// Time in seconds between two checks for a spawn.
-pub(crate) const CHECK: f64 = 0.02;
-
-/// Fewest checks from one hop to the next. After one check, the bot would appear again before the
-/// next one.
-const FEWEST_CHECKS: f64 = 2.0;
-
-/// Time in seconds by which a life ends before its check. The game counts a life in whole frames, so with less, it would
-/// often end after its check at 60 to 360 frames a second, and the hop would last for another one.
-const EARLY: f64 = 0.007;
-
-/// Most points along a path.
-const MOST: usize = 5000;
 
 /// Reason for the hops.
 const HOPS: &str =
@@ -66,7 +53,7 @@ pub(crate) fn hop(scenario: &Scenario, report: &mut Report) -> Option<Scenario> 
     let bot = new.bots.value.kinds.first_mut()?.profile.as_mut()?;
     let character = &mut bot.value.character;
     character.health = character.health.max(1.0);
-    character.regeneration = -character.health / (hop - EARLY);
+    character.regeneration = -character.health / (hop - AIMBEAST.path_hops.early);
     bot.value.respawn_delay = Default::default();
     bot.value.patterns.clear();
     let target = format!("{} spawn points used in order", points.len());
@@ -118,8 +105,9 @@ pub(crate) fn length(points: &[Point]) -> f64 {
 /// Returns the time from one hop to the next along a path: two checks for a spawn, or more if the path
 /// would need too many points.
 fn hop_time(path: &Path) -> f64 {
-    let checks = length(&path.points) / (path.speed * CHECK * MOST as f64);
-    checks.ceil().max(FEWEST_CHECKS) * CHECK
+    let checks = length(&path.points)
+        / (path.speed * AIMBEAST.path_hops.check * AIMBEAST.path_hops.most as f64);
+    checks.ceil().max(AIMBEAST.path_hops.fewest_checks) * AIMBEAST.path_hops.check
 }
 
 /// Returns points along a closed path, as far apart as the bot moves in a hop of this time, from its
@@ -129,7 +117,7 @@ fn points(path: &Path, hop: f64) -> Vec<Point> {
     corners.extend(path.points.first().copied());
     let lengths = Vec::from_iter(corners.windows(2).map(|pair| (pair[1] - pair[0]).length()));
     let total: f64 = lengths.iter().sum();
-    let count = ((total / (path.speed * hop)).round() as usize).clamp(1, MOST);
+    let count = ((total / (path.speed * hop)).round() as usize).clamp(1, AIMBEAST.path_hops.most);
     let step = total / count as f64;
     let mut found = Vec::with_capacity(count);
     let (mut leg, mut start) = (0, 0.0);

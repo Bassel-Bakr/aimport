@@ -6,6 +6,7 @@
 //! acceleration limits how much faster or slower it gets. The neutral scenario has no sprints, so the bot gets
 //! the mean speed in each direction for good (docs/porting-followup.md, C-047).
 
+use crate::KOVAAKS;
 use crate::common::ability::{NO_LIMITS, hurts, is_limited, is_used, pause};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Character, Movement};
@@ -16,9 +17,6 @@ const STEADY: &str = "its sprints become a steady speed that is as fast on avera
 
 /// Reason for a bot that hits make sprint more often.
 const HITS: &str = "hits do not make it sprint";
-
-/// Smallest factor of the speed, so that slow sprints never stop a bot for good.
-const LEAST: f64 = 0.01;
 
 /// Keys that allow a sprint sideways, back and sideways at once, and back.
 const SIDES: [&str; 3] = ["90DegreeSprint", "135DegreeSprint", "180DegreeSprint"];
@@ -102,8 +100,10 @@ fn gain(ability: &Settings, bot: &Settings, movement: &Movement) -> (f64, f64) {
 
 /// Changes a speed and its factors for the directions by what sprints add to them.
 fn change(movement: &mut Movement, gains: Gains) {
-    let ahead = (1.0 + gains.ahead).max(LEAST);
-    let [sideways, back_sideways, back] = gains.sides.map(|gain| (1.0 + gain).max(LEAST) / ahead);
+    let ahead = (1.0 + gains.ahead).max(KOVAAKS.dash_sprints.least);
+    let [sideways, back_sideways, back] = gains
+        .sides
+        .map(|gain| (1.0 + gain).max(KOVAAKS.dash_sprints.least) / ahead);
     movement.speed *= ahead;
     let directions = &mut movement.directions;
     directions.sideways *= sideways;

@@ -1,6 +1,7 @@
 //! Reads the melee abilities of helpers, which push others again and again (docs/porting-followup.md, C-010).
 
-use crate::common::ability::{ROUNDING, SHORTEST_TRY, tries_after};
+use crate::KOVAAKS;
+use crate::common::ability::tries_after;
 use crate::file::kinds::MELEE;
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
@@ -38,9 +39,9 @@ pub(crate) fn push(ability: &Settings, bot: &Settings, body: &Settings) -> Optio
 fn push_interval(ability: &Settings, bot: &Settings) -> f64 {
     let number = |key| ability.number(key).unwrap_or_default();
     let step = bot.number("AbilityUseTimer").unwrap_or_default();
-    let step = step.max(SHORTEST_TRY);
+    let step = step.max(KOVAAKS.common_ability.shortest_try);
     let timers = ["AIReuseTimer", "DelayAfterUse", "AbilityDuration"].map(number);
     let blocked = timers.into_iter().fold(0.0, f64::max);
-    let charge = (number("ChargeTimer") / step - ROUNDING).ceil();
+    let charge = (number("ChargeTimer") / step - KOVAAKS.common_ability.rounding).ceil();
     step * tries_after(blocked, step).max(charge)
 }

@@ -3,17 +3,9 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use contracts::draft::Light;
 use geometry::space::Point;
-
-/// The way from a wall to the sun over the ground, forward and to the right.
-const SUN: [f64; 2] = [-0.866, -0.501];
-
-/// The angle of a corner that faces straight down.
-const DOWN: f64 = -90.0;
-
-/// Most that a direction may be beside the one to the sun.
-const BESIDE: f64 = 0.02;
 
 /// What was measured in pictures of the game.
 pub(crate) const LIGHT: Light = Light {
@@ -59,15 +51,20 @@ pub(crate) const LIGHT: Light = Light {
 
 /// Returns the direction in which a corner has to face so that the light has this angle.
 pub(crate) fn way(angle: f64) -> Point {
-    let (up, along) = (angle + DOWN).to_radians().sin_cos();
-    Point::new(SUN[0] * along, SUN[1] * along, up)
+    let (up, along) = (angle + KOVAAKS.map_light.down).to_radians().sin_cos();
+    Point::new(
+        KOVAAKS.map_light.sun[0] * along,
+        KOVAAKS.map_light.sun[1] * along,
+        up,
+    )
 }
 
 /// Returns the angle of the light at a corner that faces in a direction, if that is one towards the sun.
 pub(crate) fn angle(way: Point) -> Option<f64> {
-    let along = way.x * SUN[0] + way.y * SUN[1];
-    let beside = way.x * SUN[1] - way.y * SUN[0];
-    (beside.abs() < BESIDE && along > -BESIDE).then(|| way.z.atan2(along).to_degrees() - DOWN)
+    let along = way.x * KOVAAKS.map_light.sun[0] + way.y * KOVAAKS.map_light.sun[1];
+    let beside = way.x * KOVAAKS.map_light.sun[1] - way.y * KOVAAKS.map_light.sun[0];
+    (beside.abs() < KOVAAKS.map_light.beside && along > -KOVAAKS.map_light.beside)
+        .then(|| way.z.atan2(along).to_degrees() - KOVAAKS.map_light.down)
 }
 
 /// Returns what somebody sees of a tint if the light has this angle.

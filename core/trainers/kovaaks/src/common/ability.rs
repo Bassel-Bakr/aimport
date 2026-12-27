@@ -7,25 +7,10 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use contracts::SCENARIO;
 use contracts::scenario::profiles::{Heading, Range};
 use support::settings::Settings;
-
-/// Shortest time in seconds between two tries of a bot to use an ability, because it only
-/// tries once in a frame.
-pub(crate) const SHORTEST_TRY: f64 = 0.01;
-
-/// Share of the time between two tries that only comes from rounded numbers.
-pub(crate) const ROUNDING: f64 = 1e-6;
-
-/// Largest angle in degrees between the view of a bot and its target.
-const BEHIND: f64 = 180.0;
-
-/// Health of a character that nothing has hurt, in percent.
-const UNHURT: f64 = 100.0;
-
-/// Shortest and longest time in seconds from a hit to the use of an ability, if it has none of its own.
-const USUAL_DELAY: [f64; 2] = [0.125, 0.25];
 
 /// Reason for the limits of an ability.
 pub(crate) const NO_LIMITS: &str =
@@ -57,9 +42,11 @@ pub(crate) fn is_limited(ability: &Settings) -> bool {
     let lowest = ["AIMinTargDist", "AIMinSelfHealth", "AIMinTargHealth"];
     let health = ["AIMaxSelfHealth", "AIMaxTargHealth"];
     number("AIMaxTargDist") < SCENARIO.profiles.farthest
-        || number("AIMaxTargFOV") < BEHIND
+        || number("AIMaxTargFOV") < KOVAAKS.common_ability.behind
         || lowest.iter().any(|key| number(key) > 0.0)
-        || health.iter().any(|key| number(key) < UNHURT)
+        || health
+            .iter()
+            .any(|key| number(key) < KOVAAKS.common_ability.unhurt)
 }
 
 /// Tells whether hits make a bot use an ability. Without any delay they do not, because the timer of the game ignores a
@@ -73,7 +60,7 @@ pub(crate) fn hurts(ability: &Settings) -> bool {
 /// Returns the time from a hit to the use of an ability.
 pub(crate) fn reaction_delay(ability: &Settings) -> Range {
     let delay = |key, usual| ability.number(key).unwrap_or(usual);
-    let [least, most] = USUAL_DELAY;
+    let [least, most] = KOVAAKS.common_ability.usual_delay;
     Range::new(
         delay("AIDamageReactionMinDelay", least),
         delay("AIDamageReactionMaxDelay", most),
@@ -103,7 +90,7 @@ pub(crate) fn pause(ability: &Settings, bot: &Settings) -> Range {
     let charge = if number("MaxCharges") > 1.0 {
         charge
     } else {
-        block * (charge / block - ROUNDING).ceil()
+        block * (charge / block - KOVAAKS.common_ability.rounding).ceil()
     };
     let shortest = ready.max(charge);
     let is_tied = number("MaxCharges") <= 1.0 && is_multiple(number("ChargeTimer"), block);
@@ -118,13 +105,13 @@ pub(crate) fn pause(ability: &Settings, bot: &Settings) -> Range {
 /// Tells whether a time is a multiple of a block, and not 0.
 fn is_multiple(time: f64, block: f64) -> bool {
     let blocks = time / block;
-    blocks > 0.5 && (blocks - blocks.round()).abs() < ROUNDING
+    blocks > 0.5 && (blocks - blocks.round()).abs() < KOVAAKS.common_ability.rounding
 }
 
 /// Returns the time between two tries of a bot to use its abilities.
 pub(crate) fn step(bot: &Settings) -> f64 {
     let step = bot.number("AbilityUseTimer").unwrap_or_default();
-    step.max(SHORTEST_TRY)
+    step.max(KOVAAKS.common_ability.shortest_try)
 }
 
 /// Returns the mean time that a bot with this time between two tries does not want to use an ability
@@ -141,5 +128,5 @@ pub(crate) fn wait(bot: &Settings, step: f64) -> f64 {
 /// Returns which try is the first one after a time that started at a try, with this time between two
 /// tries. One at the end of the time comes too early.
 pub(crate) fn tries_after(time: f64, step: f64) -> f64 {
-    (time / step + ROUNDING).floor() + 1.0
+    (time / step + KOVAAKS.common_ability.rounding).floor() + 1.0
 }

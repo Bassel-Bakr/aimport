@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::file::files::Profile;
 use crate::file::format::{FString, Value};
 use contracts::scenario::Sourced;
@@ -10,9 +11,6 @@ use contracts::scenario::profiles::{Half, Pattern, Recording, Step, recorded_swi
 
 /// Reason for a bot that repeats the movement of a player.
 pub(crate) const RECORDED: &str = "the game plays short parts of the recorded movement in a random order, so it becomes a random one with similar times";
-
-/// Number of steps that the game plays in a row from a random place.
-pub(crate) const RUN: usize = 6;
 
 /// Reads a movement profile that repeats what a person did, and how long each direction lasts in it, unless
 /// that is no usable time.
@@ -56,10 +54,11 @@ pub(crate) fn read(profile: &Profile) -> Sourced<Pattern> {
 /// (docs/porting-followup.md, C-069).
 fn recording(steps: &[Step], count: usize) -> Option<Recording> {
     let steps = steps.get(..count.saturating_sub(1))?;
-    let is_usable = steps.len() >= RUN && steps.iter().all(|step| step.time > 0.0);
+    let is_usable =
+        steps.len() >= AIMBEAST.movement_recordings.run && steps.iter().all(|step| step.time > 0.0);
     is_usable.then(|| Recording {
         steps: steps.to_vec(),
-        run: RUN,
+        run: AIMBEAST.movement_recordings.run,
     })
 }
 

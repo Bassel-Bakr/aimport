@@ -1,7 +1,8 @@
 //! Tests for the corners along which a player is thrown.
 
 use super::*;
-use crate::common::bodies::PLAYER_RADIUS;
+use crate::AIMBEAST;
+
 use crate::spawn::hole::box_solid;
 use contracts::scenario::profiles::Range;
 use physics::obstacles::Obstacles;
@@ -38,7 +39,7 @@ fn kept(solids: &[Solid]) -> f64 {
         body.slide(Walls {
             near: &near,
             others: &[],
-            radius: PLAYER_RADIUS,
+            radius: AIMBEAST.common_bodies.player_radius,
             reach: 0.0,
         });
     }

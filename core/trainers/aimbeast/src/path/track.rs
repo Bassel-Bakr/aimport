@@ -3,42 +3,15 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::pads::TrackPad;
-use crate::path::gates::{
-    ALLOWED, JITTER, SLOWEST_FRAMES, UNTUNED, direction, gates, reach, spacing,
-};
+use crate::path::gates::{UNTUNED, direction, gates, reach, spacing};
 use crate::path::ways::{closed, length};
 use contracts::scenario::map::Path;
 use geometry::space::{Point, bounds, off_line};
 use physics::heights::search::{Genes, Size, search};
 use physics::obstacles::Obstacles;
 use simulation::zones::{Fate, Thrown};
-
-/// Frames a second that the check plays.
-const FRAMES: [f64; 3] = [60.0, 144.0, 240.0];
-
-/// Most rounds that the check plays.
-const MOST_ROUNDS: f64 = 10.0;
-
-/// Pads before and after the last one that the bot touched, which the check looks at. Others are too far
-/// away to touch, because no track comes close to itself.
-const NEAR: usize = 6;
-
-/// Gates before and after one that may come close to it, because they lead to it and away from it.
-pub(crate) const NEIGHBOURS: usize = 1;
-
-/// Steps of the search for the nearest point of a way to a pad. The distance along a straight way is
-/// convex, so each step keeps two thirds.
-const SEARCH: usize = 20;
-
-/// Way in centimetres past the first point of a path at which the bot appears.
-const START: f64 = 1.0;
-
-/// Depth in centimetres to which a body may be in something solid because of rounding.
-const ROUNDING: f64 = 0.5;
-
-/// Largest share of the turn at a gate by which a tuned gate aims to the inside of the bend.
-const MOST_BEND: f64 = 0.5;
 
 /// How large the search for tuned gates is.
 const TUNING: Size = Size {
@@ -68,7 +41,8 @@ pub(crate) struct Track {
 impl Track {
     /// Returns a track along points with untuned gates for a body of a radius that follows a path.
     pub(crate) fn new(points: Vec<Point>, radius: f64, path: &Path) -> Self {
-        let share = length(&points) / length(&closed(path.points.clone())).max(ROUNDING);
+        let share = length(&points)
+            / length(&closed(path.points.clone())).max(AIMBEAST.path_track.rounding);
         let paces = vec![path.speed * share; points.len() - 1];
         let mut track = Self {
             pads: gates(&points, radius, &paces, UNTUNED),
@@ -96,7 +70,7 @@ impl Track {
 
     /// Tells whether the body touches some things at a place.
     pub(crate) fn meets(&self, things: &Obstacles, place: Point) -> bool {
-        things.touch(place, self.radius - ROUNDING)
+        things.touch(place, self.radius - AIMBEAST.path_track.rounding)
     }
 
     /// Tells whether the body touches nothing solid on the track.
@@ -121,7 +95,7 @@ impl Track {
     /// Returns where the bot appears: a little past the first point, along the way to it.
     pub(crate) fn start(&self) -> Point {
         let before = self.pads[0].rotation.apply(Point::new(1.0, 0.0, 0.0));
-        self.points[0] + before * START
+        self.points[0] + before * AIMBEAST.path_track.start
     }
 
     /// Tells whether no part of the track comes so close to a part farther along that the bot could touch
@@ -132,7 +106,8 @@ impl Track {
         (0..count).all(|one| {
             let far = (0..count).filter(|other| {
                 let apart = (other + count - one) % count;
-                apart > NEIGHBOURS && apart < count - NEIGHBOURS
+                apart > AIMBEAST.path_track.neighbours
+                    && apart < count - AIMBEAST.path_track.neighbours
             });
             far.into_iter()
                 .all(|other| (self.points[one] - self.points[other]).length() > gap)
@@ -148,7 +123,7 @@ impl Track {
         let is_blocked = |&index: &usize| {
             let before = (index + count - 1) % count;
             let pad = &self.pads[index];
-            let gap = self.radius + ALLOWED + pad.size.length() / 2.0;
+            let gap = self.radius + AIMBEAST.path_gates.allowed + pad.size.length() / 2.0;
             let mut others = (0..count).filter(|&way| way != index && way != before);
             is_short(index)
                 || is_short(before)
@@ -175,11 +150,13 @@ impl Track {
         let count = pads.len();
         let follows = |[one, next]: &[Thrown; 2]| {
             let ahead = (next.zone + count - one.zone) % count;
-            next.place == first.place || ahead <= NEIGHBOURS || ahead >= count - NEIGHBOURS
+            next.place == first.place
+                || ahead <= AIMBEAST.path_track.neighbours
+                || ahead >= count - AIMBEAST.path_track.neighbours
         };
         let is_own = fate.throws.iter().all(|it| pads.contains(&it.zone));
         let (low, high) = bounds(&self.points);
-        let room = ALLOWED + self.radius;
+        let room = AIMBEAST.path_gates.allowed + self.radius;
         let is_near = |[from, to]: [Point; 2]| {
             let ends = low.axes().into_iter().zip(from.axes());
             let others = to.axes().into_iter().zip(high.axes());
@@ -194,7 +171,8 @@ impl Track {
         if self.holds(run) {
             return true;
         }
-        let lead = self.speed * (1.0 + JITTER) / SLOWEST_FRAMES;
+        let lead =
+            self.speed * (1.0 + AIMBEAST.path_gates.jitter) / AIMBEAST.path_gates.slowest_frames;
         let judge = |genes: &Genes<2>, _: f64| {
             let tuned = Track {
                 pads: gates(&self.points, self.radius, &self.paces, *genes),
@@ -202,10 +180,18 @@ impl Track {
                 paces: self.paces.clone(),
                 ..*self
             };
-            let slowest = tuned.drift(run, &FRAMES[..1]);
-            [slowest, slowest.max(tuned.drift(run, &FRAMES))]
+            let slowest = tuned.drift(run, &AIMBEAST.path_track.frames[..1]);
+            [
+                slowest,
+                slowest.max(tuned.drift(run, &AIMBEAST.path_track.frames)),
+            ]
         };
-        let found = search(&[UNTUNED], &[[0.0, lead], [0.0, MOST_BEND]], TUNING, judge);
+        let found = search(
+            &[UNTUNED],
+            &[[0.0, lead], [0.0, AIMBEAST.path_track.most_bend]],
+            TUNING,
+            judge,
+        );
         let best = found.first().copied().unwrap_or(UNTUNED);
         self.pads = gates(&self.points, self.radius, &self.paces, best);
         self.holds(run)
@@ -214,7 +200,7 @@ impl Track {
     /// Tells whether the bot stays on the track for a run, or a few rounds if a run has no end, at every
     /// frame rate of the check.
     fn holds(&self, run: Option<f64>) -> bool {
-        self.drift(run, &FRAMES) <= 1.0
+        self.drift(run, &AIMBEAST.path_track.frames) <= 1.0
     }
 
     /// Returns the largest drift of the bot at some frame rates, as a share of the most that lets it touch
@@ -224,9 +210,11 @@ impl Track {
         let round = ways
             .map(|(pair, pace)| (pair[1] - pair[0]).length() / pace)
             .sum::<f64>();
-        let time = run.unwrap_or(2.0 * round).min(MOST_ROUNDS * round);
+        let time = run
+            .unwrap_or(2.0 * round)
+            .min(AIMBEAST.path_track.most_rounds * round);
         let drifts = frames.iter().map(|frames| self.plays(time, 1.0 / frames));
-        drifts.fold(0.0, f64::max) / (ALLOWED + self.radius)
+        drifts.fold(0.0, f64::max) / (AIMBEAST.path_gates.allowed + self.radius)
     }
 
     /// Plays the bot along the track for a time with frames of about this length, and returns its largest
@@ -259,11 +247,11 @@ impl Track {
                 speed = self.pads[newest].speed;
             }
             let off = self.off_path(place, last);
-            if off > ALLOWED + self.radius {
+            if off > AIMBEAST.path_gates.allowed + self.radius {
                 return f64::INFINITY;
             }
             most = most.max(off);
-            let length = frame * (1.0 + JITTER * (f64::from(step) * 1.7).sin());
+            let length = frame * (1.0 + AIMBEAST.path_gates.jitter * (f64::from(step) * 1.7).sin());
             before = place;
             place = place + speed * length;
             clock += length;
@@ -275,7 +263,7 @@ impl Track {
     /// Returns the pads near the last one that the bot touched, or all of them if there are not more.
     fn near(&self, last: usize) -> impl Iterator<Item = usize> + Clone + use<> {
         let count = self.pads.len();
-        let most = count.min(2 * NEAR + 1);
+        let most = count.min(2 * AIMBEAST.path_track.near + 1);
         let first = last + count - most / 2;
         (0..most).map(move |shift| (first + shift) % count)
     }
@@ -295,7 +283,7 @@ impl Track {
         }
         let at = |share: f64| self.gap(index, from + (to - from) * share);
         let (mut low, mut high) = (0.0, 1.0);
-        for _ in 0..SEARCH {
+        for _ in 0..AIMBEAST.path_track.search {
             let [one, other] = [(2.0 * low + high) / 3.0, (low + 2.0 * high) / 3.0];
             if at(one) <= at(other) {
                 high = other;

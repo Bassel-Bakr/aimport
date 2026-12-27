@@ -7,6 +7,7 @@
 //!
 //! `chance of a reaction * part that still happens * time between shots / time between reactions`
 
+use crate::AIMBEAST;
 use crate::common::events::write::NewEvent;
 use crate::reaction::hits::Shots;
 use contracts::scenario::Sourced;
@@ -20,12 +21,6 @@ pub(crate) const TURNS: [(Change, &str); 2] = [
     (Change::Sideways, "SWITCH DIRECTION (L/R)"),
     (Change::Forward, "SWITCH DIRECTION (F/B)"),
 ];
-
-/// Number of delays that stand for all between the lowest and the highest one.
-const DELAYS: u32 = 20;
-
-/// Part of a quotient that only comes from rounded numbers.
-const ROUNDING: f64 = 1e-9;
 
 /// Reason for a bot whose reactions are not those of the source.
 const RANDOM: &str = "it changes direction at random hits, without a delay";
@@ -128,18 +123,19 @@ fn hit_chance(reaction: Reaction, swing: Swing, shots: Shots) -> f64 {
 fn part_that_happens(reaction: Reaction, swing: Swing, time: f64) -> f64 {
     let usual = f64::midpoint(swing.there.mean(), swing.back.mean()) + swing.pause.mean();
     let Range { min, max } = reaction.delay;
-    let parts = (0..DELAYS).map(|step| {
-        let delay = min + (max - min) * (f64::from(step) + 0.5) / f64::from(DELAYS);
-        let others = (delay / time + ROUNDING).floor();
+    let parts = (0..AIMBEAST.reaction_write.delays).map(|step| {
+        let delay =
+            min + (max - min) * (f64::from(step) + 0.5) / f64::from(AIMBEAST.reaction_write.delays);
+        let others = (delay / time + AIMBEAST.reaction_write.rounding).floor();
         (1.0 - delay / usual).max(0.0) * (1.0 - reaction.chance).powf(others)
     });
-    parts.sum::<f64>() / f64::from(DELAYS)
+    parts.sum::<f64>() / f64::from(AIMBEAST.reaction_write.delays)
 }
 
 /// Returns the time from one hit to which a bot may react to the next one while all shots hit
 /// it. There is none if they never do enough damage.
 fn time_between(reaction: Reaction, shots: Shots) -> Option<f64> {
-    let count = |shots: f64| (shots - ROUNDING).ceil().max(1.0);
+    let count = |shots: f64| (shots - AIMBEAST.reaction_write.rounding).ceil().max(1.0);
     let needed = count(reaction.damage / shots.damage);
     let ignored = count(reaction.cooldown / shots.interval);
     let is_enough = needed == 1.0 || (needed.is_finite() && reaction.memory > shots.interval);

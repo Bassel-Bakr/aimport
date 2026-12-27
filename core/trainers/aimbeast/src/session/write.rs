@@ -1,5 +1,6 @@
 //! Writes what limits and ends a run, and what the player sees and may do in it.
 
+use crate::AIMBEAST;
 use crate::common::bodies::is_still;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, scenario_text, text};
@@ -17,10 +18,6 @@ pub(crate) const WHOLE_SECONDS: &str = "Aimbeast only counts whole seconds";
 pub(crate) const NO_HOURS: &str =
     "Aimbeast leaves whole hours out of a time limit, so its runs end too early";
 
-/// Distance from a whole second up to which a time limit only has a fraction
-/// because numbers are rounded. The game keeps about six digits.
-const ROUNDING_ERROR: f64 = 0.001;
-
 /// Reason for a kill limit that stands for the lives of the bots.
 const BOT_LIVES: &str = "each kill takes one of the bots' lives, so this many kills end a run, but \
                          in Aimbeast all bots come back until then";
@@ -30,7 +27,7 @@ const BOT_LIVES: &str = "each kill takes one of the bots' lives, so this many ki
 fn time_limit(scenario: &Scenario) -> f32 {
     let limit = scenario.time_limit.value.min(f64::from(f32::MAX));
     let whole = limit.round();
-    let is_whole = (limit - whole).abs() < ROUNDING_ERROR;
+    let is_whole = (limit - whole).abs() < AIMBEAST.session_write.rounding_error;
     (if is_whole { whole } else { limit }) as f32
 }
 

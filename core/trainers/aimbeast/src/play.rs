@@ -1,5 +1,6 @@
 //! Plays the bots of a scenario by the rules of the game (docs/app.md).
 
+use crate::AIMBEAST;
 use std::collections::BTreeMap;
 
 use crate::common::lifts::Rhythm;
@@ -18,9 +19,6 @@ use physics::jet::{Hop, Jet};
 use simulation::scene;
 use simulation::zones::actor::{Height, Looks, Manner};
 use simulation::zones::growth::{End, Growth};
-
-/// How far a bot looks up and down that says nothing about it.
-const USUAL_HEIGHT: f64 = 50.0;
 
 /// Plays a scenario. The files of its bots tell how those turn around at walls, floors and ceilings, when their
 /// jetpacks are on, how they keep their distance, and how they change their size.
@@ -66,7 +64,7 @@ fn looks(bot: &Profile) -> Option<Looks> {
     let range = |key: &str| match bot.value(key) {
         _ if is_blind => 0.0,
         Some(_) => bot.number(key),
-        None => USUAL_HEIGHT,
+        None => AIMBEAST.play.usual_height,
     };
     let [up, down] = HEIGHTS.map(range);
     flies.then(|| Looks {

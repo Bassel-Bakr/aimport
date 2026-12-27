@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::body::read::hitbox;
 use crate::common::rise::Rise;
 use crate::common::slots::slot_bots;
@@ -17,7 +18,7 @@ use crate::map::pieces::Pieces;
 use crate::movement::tilts::own_name;
 use crate::movement::write::follower;
 use crate::path::aiming::Aim;
-use crate::path::write::{PATH_ACCELERATION, course};
+use crate::path::write::course;
 use geometry::space::Point;
 use support::settings::Settings;
 
@@ -29,9 +30,6 @@ pub(super) const CHARACTER: &str = "Character Profile";
 
 /// The sections of movements.
 pub(super) const DODGE: &str = "Dodge Profile";
-
-/// Fewest points of a path. With two of them, it would be a movement to and fro.
-const FEWEST: usize = 3;
 
 /// Reason for a path that leads nowhere.
 const SHORT: &str = "a path needs three points and a speed";
@@ -69,7 +67,7 @@ impl Course<'_> {
         let aim = Aim::of(&hitbox(&profile));
         let points: Vec<_> = self.points.iter().copied().map(Point::from).collect();
         let mut waypoints = aim.waypoints(&points, self.speed);
-        if waypoints.len() < FEWEST || self.speed <= 0.0 {
+        if waypoints.len() < KOVAAKS.editing_path.fewest || self.speed <= 0.0 {
             return Err(SHORT.to_owned());
         }
         waypoints.rotate_left(1);
@@ -105,7 +103,7 @@ impl Course<'_> {
     /// middle of its body at the spawn point.
     fn settings(self, old: &Settings) -> Vec<(&'static str, String)> {
         let speed = format_number(self.speed);
-        let acceleration = format_number(PATH_ACCELERATION);
+        let acceleration = format_number(KOVAAKS.path_write.path_acceleration);
         let offset = format_vector([0.0, 0.0, -Rise::read(old).body()]);
         vec![
             ("SpawnOffsetMin", offset.clone()),

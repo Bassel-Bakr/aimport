@@ -5,12 +5,13 @@
 //! way where it lies and with the speed of the path, let the bot follow the path smoothly as one bot
 //! with one spawn. A step by step check makes sure that it stays on the track.
 
+use crate::AIMBEAST;
 use crate::common::pads::TrackPad;
 use crate::common::steering::Steering;
 use crate::path::gates::{reach, spacing};
 use crate::path::layers::layer;
 use crate::path::track::{Track, are_apart, are_pairs_apart};
-use crate::path::ways::{STRAIGHT, bent, blunt, even_points};
+use crate::path::ways::{bent, blunt, even_points};
 use contracts::report::Report;
 use contracts::scenario::map::{Area, Effect, Launch, Path, Zone};
 use contracts::scenario::profiles::{Bot, Movement, Range};
@@ -19,9 +20,6 @@ use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 use simulation::zones::Fate;
-
-/// Most launch pads of all tracks.
-const MOST_PADS: usize = 5000;
 
 /// Reason for the turns at the pads.
 const LATE: &str = "the bot turns where it touches a launch pad, at most a frame late";
@@ -186,7 +184,7 @@ fn in_layers(
 fn are_held(scenario: &Scenario, tracks: &mut [Track]) -> bool {
     let run = run_time(scenario);
     let pads = tracks.iter().map(|track| track.pads.len()).sum::<usize>();
-    pads <= MOST_PADS && tracks.iter_mut().all(|track| track.tune(run))
+    pads <= AIMBEAST.path_write.most_pads && tracks.iter_mut().all(|track| track.tune(run))
 }
 
 /// Leaves out the scenery that tracks lead through, because it becomes solid. Tells whether there was any.
@@ -321,7 +319,7 @@ fn report_track(
     report: &mut Report,
 ) {
     let mut target = format!("track of {} launch pads", track.pads.len());
-    if track.beside > STRAIGHT {
+    if track.beside > AIMBEAST.path_ways.straight {
         target += &format!(", up to {} cm beside the path", track.beside.round());
     }
     if deeper != 0.0 {

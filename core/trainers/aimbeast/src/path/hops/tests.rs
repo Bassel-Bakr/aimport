@@ -1,6 +1,7 @@
 //! Tests for the hops.
 
 use super::*;
+use crate::AIMBEAST;
 
 /// Points lie along the way at the distance of a hop, also around corners and back to the start.
 #[test]
@@ -29,18 +30,18 @@ fn long_paths_hop_farther() {
         speed: 1000.0,
     };
     assert_eq!(hop_time(&path), 0.06);
-    assert!(points(&path, hop_time(&path)).len() <= MOST);
+    assert!(points(&path, hop_time(&path)).len() <= AIMBEAST.path_hops.most);
 }
 
 /// Returns the mean time from one hop to the next at a frame rate. The game takes the time of each frame from a life and
 /// ends it once nothing is left, before it looks whether its timer for the spawns is due.
 fn played(hop: f64, rate: f64) -> f64 {
-    let (frame, life) = (1.0 / rate, hop - EARLY);
+    let (frame, life) = (1.0 / rate, hop - AIMBEAST.path_hops.early);
     let (mut left, mut checks) = (0.0, 0.0);
     let mut spawns = Vec::new();
     for time in (1..(20.0 * rate) as usize).map(|count| count as f64 * frame) {
         left -= frame;
-        let due = (time / CHECK).floor();
+        let due = (time / AIMBEAST.path_hops.check).floor();
         if due > checks && left <= 0.0 {
             left = life;
             spawns.push(time);

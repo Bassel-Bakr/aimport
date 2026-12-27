@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::json::LENGTH;
+use crate::KOVAAKS;
 use crate::file::objects;
 use crate::file::objects::vector_text;
 use crate::map::meshes::parts;
@@ -40,16 +40,6 @@ const MESHES: [(&str, &str); 20] = [
     ("Trim", "wwwwwww"),
 ];
 
-/// Most brushes that are written. The largest known map has far fewer.
-const MOST_BRUSHES: usize = 50_000;
-
-/// Distance in centimetres between the player and the bots in a map that has no
-/// place for them.
-const IN_FRONT: f64 = 1000.0;
-
-/// Gap in centimetres between the ground and a player who has no spawn point.
-const GAP: f64 = 2.0;
-
 /// The spaces before an object of a map.
 const OBJECT: &str = "        ";
 
@@ -61,15 +51,6 @@ const BOTS: u32 = 2;
 
 /// Decides which surface a side of a cut cube has, by the upward part of its direction.
 pub(crate) type Side = fn(f64) -> char;
-
-/// Least upward part of the direction of a side that counts as level.
-const LEVEL: f64 = 0.7;
-
-/// Least upward part of the direction of a side that is no wall.
-const SLOPE: f64 = 0.1;
-
-/// The same as `LEVEL` for the blocks of an old map.
-const OLD_LEVEL: f64 = 0.9;
 
 /// Returns the map with a ground and with places for everyone. The heights are half of those of the
 /// player and of the highest body.
@@ -88,7 +69,7 @@ pub(crate) fn complete(
         let obstacles = Obstacles::of(&map);
         let top = obstacles.column(0.0, 0.0).last().map_or(0.0, |top| top.max);
         map.player_spawns.push(Spawn {
-            position: Point::new(0.0, 0.0, top + half_player + GAP),
+            position: Point::new(0.0, 0.0, top + half_player + KOVAAKS.map_write.gap),
             ..Spawn::default()
         });
     }
@@ -99,7 +80,8 @@ pub(crate) fn complete(
             bots: Vec::new(),
             path: None,
             areas: vec![Area {
-                position: position + rotation.apply(Point::new(IN_FRONT, 0.0, 0.0)),
+                position: position
+                    + rotation.apply(Point::new(KOVAAKS.map_write.in_front, 0.0, 0.0)),
                 ..Area::default()
             }],
         }];
@@ -246,7 +228,7 @@ pub(crate) fn solids(solids: &[Solid], reasons: &mut Vec<&'static str>) -> Vec<S
     let mut objects = Vec::new();
     let meshes = known_meshes();
     for solid in solids {
-        if objects.len() >= MOST_BRUSHES {
+        if objects.len() >= KOVAAKS.map_write.most_brushes {
             reasons.push("AimPort writes at most 50000 brushes, so some are missing");
             break;
         }
@@ -258,9 +240,9 @@ pub(crate) fn solids(solids: &[Solid], reasons: &mut Vec<&'static str>) -> Vec<S
 /// Returns the surface of a side of a cut cube.
 fn side(height: f64) -> char {
     match height {
-        height if height > LEVEL => 'g',
-        height if height > SLOPE => 'r',
-        height if height < -LEVEL => 'c',
+        height if height > KOVAAKS.map_write.level => 'g',
+        height if height > KOVAAKS.map_write.slope => 'r',
+        height if height < -KOVAAKS.map_write.level => 'c',
         _ => 'w',
     }
 }
@@ -268,9 +250,9 @@ fn side(height: f64) -> char {
 /// Returns the surface that KovaaKs gives a side of a block of an old map (docs/porting-followup.md, C-093).
 pub(crate) fn old_side(height: f64) -> char {
     match height {
-        height if height.abs() <= SLOPE => 'w',
-        height if height > OLD_LEVEL => 'g',
-        height if height < -OLD_LEVEL => 'c',
+        height if height.abs() <= KOVAAKS.map_write.slope => 'w',
+        height if height > KOVAAKS.map_write.old_level => 'g',
+        height if height < -KOVAAKS.map_write.old_level => 'c',
         _ => 'r',
     }
 }
@@ -306,7 +288,7 @@ fn brush(surface: Surface, mesh: &str, placement: &Placement, surfaces: &str) ->
         "mesh": mesh,
         "name": name,
         "rotation": vector_text(Point::from(placement.rotation.degrees())),
-        "scale": vector_text(placement.scale * (1.0 / LENGTH)),
+        "scale": vector_text(placement.scale * (1.0 / KOVAAKS.file_json.length)),
         "type": "brush",
     })
 }
@@ -329,7 +311,9 @@ fn cut_cube(solid: &Solid, corners: &[Point], surface: Side) -> Value {
         return Value::Null;
     };
     let middle = Point::new(0.5, 0.5, 0.5);
-    let corners = corners.iter().map(|corner| (*corner + middle) * LENGTH);
+    let corners = corners
+        .iter()
+        .map(|corner| (*corner + middle) * KOVAAKS.file_json.length);
     let sides = hull(&corners.collect::<Vec<_>>());
     let surfaces = sides.iter().map(|side| surface(side.normal.z));
     let placement = Placement {
@@ -364,7 +348,7 @@ fn spawn(team: u32, middle: Point, rotation: Rotation, size: Point, characters: 
     let (name, scale) = if size == Point::default() {
         ("SpawnPoint", Point::new(1.0, 1.0, 1.0))
     } else {
-        ("SpawnVolume", size * (1.0 / LENGTH))
+        ("SpawnVolume", size * (1.0 / KOVAAKS.file_json.length))
     };
     let position = middle - rotation.apply(size * 0.5);
     let properties = json!([

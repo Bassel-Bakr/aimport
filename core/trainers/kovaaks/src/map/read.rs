@@ -7,6 +7,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::collections::BTreeMap;
 
 use crate::common::step::Step;
@@ -26,24 +27,8 @@ use support::settings::{Settings, shorten};
 /// The map's section, as a report shows it.
 const MAP_DATA: &str = "[Map Data]";
 
-/// Most places that the bots may have together. A file can repeat the same ones
-/// for many bots.
-const MOST_PLACES: usize = 200_000;
-
 /// Reason for props that are not built.
 const TOO_NEAR: &str = "props that only look good are left out at the player and where they are close in front of bots";
-
-/// Gap in centimetres between the middle of the player and a prop that only looks good.
-const PROP_GAP: f64 = 60.0;
-
-/// Distance in centimetres from which a small prop may be in front of bots.
-const PROP_DISTANCE: f64 = 500.0;
-
-/// Largest size of such a small prop, as a share of its distance.
-const PROP_SHARE: f64 = 0.5;
-
-/// Angle in degrees by which bots may move to the side without getting behind what is near the player.
-const PROP_ANGLE: f64 = 15.0;
 
 /// What is in a map, before anything is known about the characters.
 #[derive(Debug, Default, PartialEq)]
@@ -99,9 +84,11 @@ fn is_in_the_way(prop: &[Solid], spawns: &[Spawn], bots: &[Point]) -> bool {
         eyes.any(|eyes| {
             let gap = gap(low, high, eyes);
             let half = (high - low).length() / 2.0;
-            let is_large = half > PROP_SHARE * ((low + high) * 0.5 - eyes).length();
-            let is_near = gap < PROP_DISTANCE;
-            gap < PROP_GAP || (is_near || is_large) && is_in_front(part, eyes, bots, is_near)
+            let is_large =
+                half > KOVAAKS.map_read.prop_share * ((low + high) * 0.5 - eyes).length();
+            let is_near = gap < KOVAAKS.map_read.prop_distance;
+            gap < KOVAAKS.map_read.prop_gap
+                || (is_near || is_large) && is_in_front(part, eyes, bots, is_near)
         })
     })
 }
@@ -121,7 +108,7 @@ fn is_in_front(part: &Solid, eyes: Point, bots: &[Point], is_near: bool) -> bool
         let near = body.way(eyes, way.unit());
         near.is_some_and(|near| near < way.length())
     };
-    let (sin, cos) = PROP_ANGLE.to_radians().sin_cos();
+    let (sin, cos) = KOVAAKS.map_read.prop_angle.to_radians().sin_cos();
     let mut turned = bots.iter().flat_map(|bot| {
         let way = *bot - eyes;
         [sin, -sin].map(|sin| {
@@ -269,7 +256,7 @@ impl Layout {
                 continue;
             }
             count += rule.places.len();
-            if count > MOST_PLACES {
+            if count > KOVAAKS.map_read.most_places {
                 return (rules, false);
             }
             if !rule.places.is_empty() {

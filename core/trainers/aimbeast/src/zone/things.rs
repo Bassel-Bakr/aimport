@@ -25,9 +25,6 @@ pub(crate) const PAD: Kind = Kind::new("LaunchPad", [-48.0, -48.0, 3.4], [48.0, 
 /// Size of the box of a launch pad at scale 1.
 pub(crate) const PAD_SIZE: Point = Point::new(96.0, 96.0, 13.2);
 
-/// Height of the middle of the box of a launch pad above its place, at scale 1.
-pub(crate) const PAD_MIDDLE: f64 = 10.0;
-
 /// The box of a teleporter that characters touch.
 pub(crate) const PORTAL: Kind = Kind::new("Teleporter", [-7.5, -50.0, 0.0], [7.5, 50.0, 200.0]);
 

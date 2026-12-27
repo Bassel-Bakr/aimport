@@ -4,18 +4,15 @@
 //! shapes become hollow shells of thin boxes. Visible shapes without a block of their own are tiled with triangular ones,
 //! which is exact.
 
+use crate::AIMBEAST;
 use std::f64::consts::SQRT_2;
 
 use crate::common::blocks::{
-    BALL, Block, COVE, CUBE, CYLINDER, HOLE, INVISIBLE, Kind, QUARTER, QUARTER_CONE, TUBE,
+    BALL, Block, COVE, CUBE, CYLINDER, INVISIBLE, Kind, QUARTER, QUARTER_CONE, TUBE,
 };
-use crate::map::shells::{TINY, TINY_SHARE, boxed, tiled};
+use crate::map::shells::{boxed, tiled};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Face, Point, Rotation, hull};
-
-/// Widths of the boxes that fill the tip of an invisible cone, as shares of its own. The sides leave
-/// a hole there that is smaller than the first one.
-const TIP: [f64; 7] = [0.32, 0.16, 0.08, 0.04, 0.02, 0.01, 0.005];
 
 /// Builds a solid. What nobody sees gets invisible blocks.
 pub(crate) fn build(solid: &Solid) -> Vec<Block> {
@@ -32,7 +29,7 @@ pub(crate) fn build(solid: &Solid) -> Vec<Block> {
         Shape::Box => vec![CUBE.fill(position, rotation, size)],
         Shape::Cylinder => vec![CYLINDER.fill(position, rotation, size)],
         Shape::Ball => vec![BALL.fill(position, rotation, size)],
-        Shape::Tube(hole) if hole <= HOLE => rings(solid, hole),
+        Shape::Tube(hole) if hole <= AIMBEAST.common_blocks.hole => rings(solid, hole),
         Shape::Tube(_) => slabs(solid, CUBE),
         Shape::Cone => (0..4).map(|turn| quarter_cone(solid, turn)).collect(),
         Shape::Quarter => vec![turned(solid, QUARTER)],
@@ -59,9 +56,11 @@ fn build_invisible(solid: &Solid) -> Vec<Block> {
 /// Fills the tip of an invisible cone, where its sides leave a hole, with boxes from its base up to
 /// its sides. Other solids have none.
 pub(crate) fn tip(solid: &Solid) -> impl Iterator<Item = Block> {
-    let widths = TIP.into_iter().filter(|width| {
+    let widths = AIMBEAST.map_build.tip.into_iter().filter(|width| {
         let is_hollow = matches!(solid.surface, Surface::Glass | Surface::CharacterClip);
-        is_hollow && solid.shape == Shape::Cone && width * solid.size.x.min(solid.size.y) > TINY
+        is_hollow
+            && solid.shape == Shape::Cone
+            && width * solid.size.x.min(solid.size.y) > AIMBEAST.map_shells.tiny
     });
     widths.map(|width| {
         let height = 1.0 - SQRT_2 * width;
@@ -76,11 +75,10 @@ pub(crate) fn tip(solid: &Solid) -> impl Iterator<Item = Block> {
 fn rings(solid: &Solid, hole: f64) -> Vec<Block> {
     let hole = hole.max(0.05);
     let mut widths = vec![1.0];
-    while let Some(width) = widths
-        .last()
-        .filter(|width| *width * HOLE > hole + TINY_SHARE)
-    {
-        widths.push((width * HOLE).max(hole / HOLE));
+    while let Some(width) = widths.last().filter(|width| {
+        *width * AIMBEAST.common_blocks.hole > hole + AIMBEAST.map_shells.tiny_share
+    }) {
+        widths.push((width * AIMBEAST.common_blocks.hole).max(hole / AIMBEAST.common_blocks.hole));
     }
     let widths = widths.into_iter().map(|width| {
         let size = solid.size.scaled(Point::new(width, width, 1.0));

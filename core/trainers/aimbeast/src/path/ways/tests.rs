@@ -1,6 +1,7 @@
 //! Tests for the points where gates stand.
 
 use super::*;
+use crate::AIMBEAST;
 use crate::path::samples::along;
 
 /// Points are equally far apart, and the last one is the first again.
@@ -36,7 +37,7 @@ fn narrow_corners_need_few_gates() {
     let mut track = bent(&path, 8.0).expect("the gates have room");
     assert_eq!(track.pads.len(), corners.len());
     assert!(
-        (STRAIGHT..BESIDE).contains(&track.beside),
+        (AIMBEAST.path_ways.straight..AIMBEAST.path_ways.beside).contains(&track.beside),
         "{}",
         track.beside
     );

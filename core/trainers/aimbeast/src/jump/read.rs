@@ -1,15 +1,12 @@
 //! Reads how a bot jumps with its movement profiles and by events.
 
+use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
-use crate::common::lifts::ROUNDING;
+
 use crate::jump::tries::Tries;
 use crate::jump::write::ON_JUMP;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{AirJumps, Held, Jumps, Movement, Pattern, Range, stay};
-
-/// How often the intervals and the chances to hold the key are found anew, because each movement
-/// profile needs those of the others. They hardly change any more after a few times.
-const ROUNDS: usize = 30;
 
 /// Names of an event that makes a new bot jump, wherever it is.
 pub(crate) const ON_SPAWN: [&str; 2] = ["ON SPAWN", "JUMP (IN AIR)"];
@@ -29,7 +26,7 @@ fn held_keys(
     keeps_jumping: bool,
 ) -> Vec<Option<Jumps>> {
     let mut patterns = patterns.to_vec();
-    for _ in 0..ROUNDS {
+    for _ in 0..AIMBEAST.jump_read.rounds {
         let jumps = tries.iter().zip(&patterns).map(|(tries, pattern)| {
             let stay = stay(&patterns, usual, in_order, &pattern.value);
             let jumps = (*tries)?.jumps(keeps_jumping, stay);
@@ -107,7 +104,8 @@ fn read_start(
         Held::InTurns { .. } => has_air_jumps && chance == 1.0,
         Held::ByChance(own) => {
             let mut chances = [chance, 1.0 - chance].into_iter();
-            let is_same = chances.any(|chance| (chance - own).abs() < ROUNDING);
+            let is_same =
+                chances.any(|chance| (chance - own).abs() < AIMBEAST.common_lifts.rounding);
             is_same && (has_air_jumps || chance == 1.0)
         }
     };

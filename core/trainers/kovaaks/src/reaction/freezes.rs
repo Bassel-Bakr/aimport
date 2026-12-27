@@ -2,7 +2,7 @@
 //! keeps the bot in place for that time, while gravity still pulls it down (docs/porting-followup.md,
 //! C-031 and C-049). The bot tries it like its other abilities (see [`crate::common::tries`]).
 
-use crate::common::ability::SHORTEST_TRY;
+use crate::KOVAAKS;
 use crate::common::tries::{Timing, Tries};
 use crate::file::sections::{Sections, show};
 use crate::file::templates::DASH;
@@ -39,7 +39,11 @@ pub(crate) fn write(
 ) -> Option<String> {
     let freeze = bot.freeze.as_ref()?;
     let mut settings = tries?.charge(timing(bot)?);
-    let time = freeze.value.time.mean().max(SHORTEST_TRY);
+    let time = freeze
+        .value
+        .time
+        .mean()
+        .max(KOVAAKS.common_ability.shortest_try);
     settings.extend([
         ("AbilityDuration", format_number(time)),
         ("NegateGravityForDuration", false.to_string()),

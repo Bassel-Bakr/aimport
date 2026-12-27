@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::io::Write;
 
 use contracts::problem::{Location, Problem};
@@ -50,9 +51,6 @@ const ON_GROUND: u8 = 1;
 
 /// Way of moving of somebody in the air.
 const IN_AIR: u8 = 3;
-
-/// Lowest speed up or down in cm/s of somebody in the air.
-const RISING: f32 = 1.0;
 
 /// What somebody did for a while.
 #[derive(Debug, Clone, PartialEq)]
@@ -201,7 +199,7 @@ fn step_bytes(step: &Step) -> Vec<u8> {
     bytes.extend(keys.concat());
     let places = [step.place, [0.0; 3], step.speed].concat();
     bytes.extend(places.into_iter().flat_map(f32::to_le_bytes));
-    let rises = step.speed[2].abs() >= RISING;
+    let rises = step.speed[2].abs() >= KOVAAKS.file_recordings.rising;
     bytes.push(if rises { IN_AIR } else { ON_GROUND });
     bytes
 }

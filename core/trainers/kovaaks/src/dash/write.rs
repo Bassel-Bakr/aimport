@@ -5,7 +5,7 @@
 //! dash that hits make is a reaction to damage at once, and the bot never tries it
 //! (docs/porting-followup.md, C-046).
 
-use crate::common::ability::SHORTEST_TRY;
+use crate::KOVAAKS;
 use crate::common::heading::{is_along, is_side};
 use crate::common::tries::{Timing, Tries};
 use crate::file::sections::{Pair, Sections, show};
@@ -74,7 +74,7 @@ pub(crate) fn write(
 /// Returns the settings of the ability without its charge, for a bot with this speed. After a dash
 /// along its movement, the bot goes on with its own speed.
 fn ability(dash: &Dash, speed: f64) -> Vec<Pair> {
-    let time = dash.time.max(SHORTEST_TRY);
+    let time = dash.time.max(KOVAAKS.common_ability.shortest_try);
     let dash_speed = dash.way / time;
     let rest = if is_along(dash.heading) {
         (speed / dash_speed).min(1.0)
@@ -100,7 +100,7 @@ fn ability(dash: &Dash, speed: f64) -> Vec<Pair> {
 /// Returns the settings of an ability that only hits use, with a chance that each one does. Its charge
 /// is back by the end of the dash, and so is the reaction. Without a delay, the game would never use it.
 fn reaction(dash: &Dash, chance: f64) -> Vec<Pair> {
-    let ready = format_number(dash.time.max(SHORTEST_TRY));
+    let ready = format_number(dash.time.max(KOVAAKS.common_ability.shortest_try));
     vec![
         ("AIUseInCombat", false.to_string()),
         ("AIUseOutOfCombat", false.to_string()),
@@ -108,8 +108,14 @@ fn reaction(dash: &Dash, chance: f64) -> Vec<Pair> {
         ("ChargeTimer", ready.clone()),
         ("AIDamageReaction", true.to_string()),
         ("AIDamageReactionIgnoreChance", format_number(1.0 - chance)),
-        ("AIDamageReactionMinDelay", format_number(SHORTEST_TRY)),
-        ("AIDamageReactionMaxDelay", format_number(SHORTEST_TRY)),
+        (
+            "AIDamageReactionMinDelay",
+            format_number(KOVAAKS.common_ability.shortest_try),
+        ),
+        (
+            "AIDamageReactionMaxDelay",
+            format_number(KOVAAKS.common_ability.shortest_try),
+        ),
         ("AIDamageReactionCooldown", ready),
         ("AIDamageReactionThreshold", format_number(0.0)),
     ]

@@ -1,11 +1,9 @@
 //! Writes how bots crouch (docs/porting-followup.md, C-022).
 
+use crate::KOVAAKS;
 use crate::file::sections::Pair;
 use crate::file::text::format_number;
 use contracts::scenario::profiles::{Bot, Crouching, Held, Pattern, Shape, weighted_mean};
-
-/// How fast a bot goes down and up, as files have it for one that does so at once.
-const AT_ONCE: f64 = 100.0;
 
 /// Reason for a bot that does not crouch here.
 const LOST: &str =
@@ -76,7 +74,10 @@ pub(crate) fn character(bot: &Bot, reasons: &mut Vec<&'static str>) -> Vec<Pair>
     pairs.extend([
         ("MaxCrouchSpeed", format_number(speed)),
         ("CrouchHeightModifier", format_number(mean(|it| it.height))),
-        ("CrouchAnimationSpeed", format_number(AT_ONCE)),
+        (
+            "CrouchAnimationSpeed",
+            format_number(KOVAAKS.crouch_write.at_once),
+        ),
     ]);
     pairs
 }

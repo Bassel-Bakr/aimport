@@ -1,6 +1,7 @@
 //! Reads where the shots of a weapon go besides its random spread and recoil
 //! (docs/porting-followup.md, C-058).
 
+use crate::KOVAAKS;
 use std::collections::HashMap;
 
 use crate::file::format::Section;
@@ -8,12 +9,6 @@ use crate::file::kinds::pairs;
 use contracts::scenario::aiming::{Aiming, Pattern, Sights, Turn};
 use contracts::scenario::profiles::Spread;
 use support::settings::{Settings, parse_number, parse_signed};
-
-/// Most bullets of one shot that get a place, so that a damaged file does not need much memory.
-const MOST_BULLETS: usize = 1000;
-
-/// Largest difference in degrees between two spreads that nobody notices.
-const SAME_SPREAD: f64 = 0.01;
 
 /// Reads where the shots of a weapon with these settings go, which come from this section. The
 /// spreads are those from the hip and in the sights.
@@ -67,7 +62,9 @@ pub(crate) fn losses(
     loses_other: bool,
 ) -> Vec<&'static str> {
     let has_sights = profile.flag("CanAimDownSight");
-    let is_off = |own: f64, other: f64| (own * aiming.sights.spread - other).abs() > SAME_SPREAD;
+    let is_off = |own: f64, other: f64| {
+        (own * aiming.sights.spread - other).abs() > KOVAAKS.weapon_aiming.same_spread
+    };
     let has_other_spread =
         has_sights && (is_off(hip.standing, sights.standing) || is_off(hip.moving, sights.moving));
     let losses = [
@@ -122,7 +119,7 @@ fn places(profile: &Settings, section: Option<&Section>) -> Vec<Turn> {
     }
     let bullets = profile.number("ShotsPerClick").unwrap_or_default().max(1.0) as usize;
     let entries = numbered(section, "PBS");
-    let places = (0..bullets.min(MOST_BULLETS)).map(|index| {
+    let places = (0..bullets.min(KOVAAKS.weapon_aiming.most_bullets)).map(|index| {
         let [radius, angle] = entries.get(&index).copied().unwrap_or_default();
         let (sine, cosine) = angle.to_radians().sin_cos();
         Turn {

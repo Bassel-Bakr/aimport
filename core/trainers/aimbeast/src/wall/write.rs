@@ -1,14 +1,12 @@
 //! Writes how a bot turns around at walls, and says what is different.
 
+use crate::AIMBEAST;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use crate::wall::looking::{ENDS, SHARE, SIDES};
-use crate::wall::read::{USUAL_RANGE, USUAL_SHARE};
+
 use crate::wall::search::Settings;
 use contracts::scenario::profiles::{First, Pattern, Range, Start, Swing, WallTurn};
-
-/// A share with which the whole range turns the bot around after a delay. With 1, there is no delay.
-pub(crate) const WHOLE: f64 = 2.0;
 
 /// Reason for a bot that looks for walls.
 const CLOSE: &str = "it turns around when a wall is close to its side in Aimbeast, not when the wall has stopped it";
@@ -65,14 +63,23 @@ impl Turns {
     pub fn records(&self, has_to_look: bool) -> Vec<NamedValue> {
         let ([range, ahead], share) = match self.walls {
             Some(WallTurn { gap, ahead, .. }) if gap > 0.0 => {
-                let range = gap / USUAL_SHARE;
-                ([range, if ahead { range } else { 0.0 }], USUAL_SHARE)
+                let range = gap / AIMBEAST.wall_read.usual_share;
+                (
+                    [range, if ahead { range } else { 0.0 }],
+                    AIMBEAST.wall_read.usual_share,
+                )
             }
-            _ => (self.settings.ranges, WHOLE),
+            _ => (self.settings.ranges, AIMBEAST.wall_write.whole),
         };
         let looks = has_to_look || range.max(ahead) > 0.0;
         let mut records = vec![("DisableWallDetection?", Value::Bool(!looks))];
-        if looks && (range, ahead) != (USUAL_RANGE, USUAL_RANGE) {
+        if looks
+            && (range, ahead)
+                != (
+                    AIMBEAST.wall_read.usual_range,
+                    AIMBEAST.wall_read.usual_range,
+                )
+        {
             records.extend(SIDES.map(|key| (key, number(range))));
             records.extend(ENDS.map(|key| (key, number(ahead))));
             records.push((SHARE, number(share)));

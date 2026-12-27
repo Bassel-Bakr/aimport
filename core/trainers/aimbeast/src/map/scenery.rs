@@ -9,35 +9,11 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::bodies::EYE_HEIGHT;
+use crate::AIMBEAST;
 use contracts::scenario::map::Map;
 use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
-
-/// Number of directions in which somebody leaves a place.
-const DIRECTIONS: usize = 150;
-
-/// Most places from which somebody goes on in all directions.
-const MOST_STARTS: usize = 40;
-
-/// Number of places on the ways from a place where somebody turns.
-const TURNS: usize = 3;
-
-/// Share of the way to an obstacle after which somebody turns.
-const TURN: f64 = 0.9;
-
-/// Distance in centimetres that stands for a way without an end.
-const FAR: f64 = 1e6;
-
-/// Room in centimetres that a bot needs behind its middle.
-const BEHIND: f64 = 60.0;
-
-/// Gap in centimetres that still counts as no gap.
-const ROUNDING: f64 = 1.0;
-
-/// Most places at which the player may aim if they are not spawn points.
-const MOST_AIMS: usize = 200;
 
 /// What became of the solids that stop nothing, apart from those that nobody can get to.
 #[derive(Debug, Default, PartialEq)]
@@ -111,7 +87,7 @@ impl Scene {
             mut movers,
             others,
         } = starts(&obstacles);
-        let eyes = player + Point::new(0.0, 0.0, EYE_HEIGHT);
+        let eyes = player + Point::new(0.0, 0.0, AIMBEAST.common_bodies.eye_height);
         let spawns = [&movers[..], &others[..]].concat();
         if walks {
             movers.push(player);
@@ -124,11 +100,11 @@ impl Scene {
         let is_in_sight = |aim: &Point| {
             let way = *aim - eyes;
             let end = cover.way(eyes, way.unit());
-            end.is_none_or(|end| end >= way.length() - ROUNDING)
+            end.is_none_or(|end| end >= way.length() - AIMBEAST.map_scenery.rounding)
         };
         let mut aims: Vec<_> = spawns.into_iter().filter(is_in_sight).collect();
         if walks || aims.is_empty() {
-            aims.extend(thinned(&places, MOST_AIMS).filter(is_in_sight));
+            aims.extend(thinned(&places, AIMBEAST.map_scenery.most_aims).filter(is_in_sight));
         }
         Self { places, eyes, aims }
     }
@@ -138,7 +114,7 @@ impl Scene {
         let is_hit = |aim: &Point| {
             let way = *aim - self.eyes;
             let near = shape.way(self.eyes, way.unit());
-            near.is_some_and(|near| near < way.length() + BEHIND)
+            near.is_some_and(|near| near < way.length() + AIMBEAST.map_scenery.behind)
         };
         shape.contains(self.eyes) || self.aims.iter().any(is_hit)
     }
@@ -154,8 +130,8 @@ fn thinned(points: &[Point], most: usize) -> impl Iterator<Item = Point> + use<>
 /// Returns directions that are spread evenly.
 fn directions() -> impl Iterator<Item = Point> {
     let turn = std::f64::consts::PI * (3.0 - 5.0_f64.sqrt());
-    (0..DIRECTIONS).map(move |index| {
-        let up = 1.0 - (2.0 * index as f64 + 1.0) / DIRECTIONS as f64;
+    (0..AIMBEAST.map_scenery.directions).map(move |index| {
+        let up = 1.0 - (2.0 * index as f64 + 1.0) / AIMBEAST.map_scenery.directions as f64;
         let (sin, cos) = (turn * index as f64).sin_cos();
         let width = (1.0 - up * up).sqrt();
         Point::new(width * cos, width * sin, up)
@@ -166,14 +142,14 @@ fn directions() -> impl Iterator<Item = Point> {
 fn reach(starts: Vec<Point>, obstacles: &Obstacles) -> Vec<Point> {
     let mut turns = Vec::new();
     let mut found = Vec::new();
-    for start in thinned(&starts, MOST_STARTS) {
+    for start in thinned(&starts, AIMBEAST.map_scenery.most_starts) {
         let (ends, hits) = leave(start, obstacles);
-        let step = hits.len().div_ceil(TURNS).max(1);
+        let step = hits.len().div_ceil(AIMBEAST.map_scenery.turns).max(1);
         let hits = hits.into_iter().step_by(step);
-        turns.extend(hits.map(|hit| start + (hit - start) * TURN));
+        turns.extend(hits.map(|hit| start + (hit - start) * AIMBEAST.map_scenery.turn));
         found.extend(ends);
     }
-    for start in thinned(&turns, MOST_STARTS) {
+    for start in thinned(&turns, AIMBEAST.map_scenery.most_starts) {
         found.extend(leave(start, obstacles).0);
     }
     found.extend(starts);
@@ -186,7 +162,7 @@ fn leave(start: Point, obstacles: &Obstacles) -> (Vec<Point>, Vec<Point>) {
     let mut hits = Vec::new();
     for direction in directions() {
         let way = obstacles.way(start, direction);
-        let end = start + direction * way.unwrap_or(FAR);
+        let end = start + direction * way.unwrap_or(AIMBEAST.map_scenery.far);
         ends.push(end);
         if way.is_some() {
             hits.push(end);

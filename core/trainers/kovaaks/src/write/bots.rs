@@ -1,5 +1,6 @@
 //! Writes the bots with everything that they need.
 
+use crate::KOVAAKS;
 use crate::body::write as bodies;
 use crate::body::write::Role;
 use crate::crouch::write as crouching;
@@ -33,9 +34,6 @@ use contracts::trainer::Search;
 
 /// Name of the profile for how bots aim, which all bots share.
 const AIMING: &str = "Default";
-
-/// Time in seconds that no run lasts.
-const ENDLESS: f64 = 36_000.0;
 
 /// Reason for a bot without a head that only takes headshots in the source.
 const NO_HEAD: &str = "only hits on the head count in the source, but this bot has none, so all \
@@ -191,7 +189,7 @@ fn settings(bot: &Bot, character: &str, dodges: &Dodges) -> Vec<Pair> {
         ("DisableScoring", (!bot.scores).to_string()),
     ];
     let time = match dodges.names.len() {
-        0 | 1 => Range::new(ENDLESS, ENDLESS),
+        0 | 1 => Range::new(KOVAAKS.write_bots.endless, KOVAAKS.write_bots.endless),
         _ => bot.pattern_time,
     };
     pairs.extend([

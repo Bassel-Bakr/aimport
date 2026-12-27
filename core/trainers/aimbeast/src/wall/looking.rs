@@ -5,14 +5,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use physics::heights::dice::Dice;
 use physics::obstacles::Outline;
 use physics::walls::{Rule, Side, View};
 use std::borrow::Borrow;
-
-/// Time in seconds from the moment in which the bot sees a wall until it turns around, and from there
-/// until it looks again.
-pub(crate) const DELAY: f64 = 0.05;
 
 /// How far a bot looks to its left and its right.
 pub(crate) const SIDES: [&str; 2] = ["Left Wall Detection Range", "Right Wall Detection Range"];
@@ -52,8 +49,8 @@ impl Looking {
         let mut turn = None;
         for (index, side) in Side::ALL.into_iter().enumerate() {
             if self.is_close[index] && now >= self.gates[index] {
-                self.pending[index] = now + DELAY;
-                self.gates[index] = now + 2.0 * DELAY;
+                self.pending[index] = now + AIMBEAST.wall_looking.delay;
+                self.gates[index] = now + 2.0 * AIMBEAST.wall_looking.delay;
             }
             if now >= self.pending[index] {
                 self.pending[index] = f64::INFINITY;

@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use contracts::Effort;
 use contracts::scenario::profiles::{Range, Swing};
 use physics::distances::crossing::{Crossing, Sweep};
@@ -15,9 +16,6 @@ use support::parallel::in_parallel;
 /// shares of the time that the way between the ends takes, and how many times longer the time back is.
 const GENES: usize = 5;
 
-/// Limits of these numbers.
-const LIMITS: [[f64; 2]; GENES] = [[-0.3, 1.3], [-0.3, 1.3], [0.2, 4.0], [0.2, 4.0], [0.4, 2.5]];
-
 /// Numbers with which each search begins.
 const STARTS: [Genes<GENES>; 4] = [
     [0.0, 1.0, 1.0, 1.0, 1.0],
@@ -25,18 +23,6 @@ const STARTS: [Genes<GENES>; 4] = [
     [0.0, 1.0, 1.2, 2.0, 1.0],
     [0.1, 0.9, 1.6, 1.6, 1.0],
 ];
-
-/// How much worse than its parent a child may be in the first part of the test.
-const HOPELESS: f64 = 1.5;
-
-/// Number of the best settings that are compared again.
-const FINALISTS: usize = 4;
-
-/// Number of runs of that comparison.
-const LAST_RUNS: u64 = 64;
-
-/// The first run of that comparison, which the search has not seen.
-const LAST: u64 = 1_000_000;
 
 /// What the searches have found so far.
 static FOUND: Memory<Option<Times>> = Memory::new();
@@ -107,11 +93,17 @@ impl Target {
     fn tune(&self) -> Option<Times> {
         let Plan { size, runs } = self.plan;
         let course = self.course(0..runs)?;
-        let found = search(&STARTS, &LIMITS, size, |genes, highest| {
-            self.race(&course, &self.express(&course, genes), highest)
-        });
-        let last = self.course(LAST..LAST + LAST_RUNS)?;
-        let best = found.iter().take(FINALISTS);
+        let found = search(
+            &STARTS,
+            &KOVAAKS.distance_search.limits,
+            size,
+            |genes, highest| self.race(&course, &self.express(&course, genes), highest),
+        );
+        let last = self.course(
+            KOVAAKS.distance_search.last
+                ..KOVAAKS.distance_search.last + KOVAAKS.distance_search.last_runs,
+        )?;
+        let best = found.iter().take(KOVAAKS.distance_search.finalists);
         let best = best.map(|genes| self.express(&course, genes));
         let finalists: Vec<_> = [self.formula].into_iter().chain(best).collect();
         let gaps = in_parallel(&finalists, |times| self.gap(&last, times));
@@ -155,7 +147,7 @@ impl Target {
         let rule = |dice| Returning::new(times.ends, times.swing, dice);
         course.play(&mut tape, &self.keeper.body, 0..1, rule);
         let first = course.gap(&tape);
-        if first > highest * HOPELESS {
+        if first > highest * KOVAAKS.distance_search.hopeless {
             return [first, f64::INFINITY];
         }
         course.play(&mut tape, &self.keeper.body, 1..course.groups(), rule);

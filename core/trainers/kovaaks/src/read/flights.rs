@@ -1,5 +1,6 @@
 //! Lets bots fly at the player, whatever their abilities do alone.
 
+use crate::KOVAAKS;
 use crate::file::kinds::{ABILITIES, BOT, DASH, MELEE, WEAPON};
 use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
@@ -12,9 +13,6 @@ use contracts::scenario::map::{Effect, Map};
 use contracts::scenario::profiles::{Bot, Character};
 use contracts::scenario::{Scenario, Sourced};
 use geometry::space::Point;
-
-/// How far apart in centimetres the places on the way are at which a bot may get into a zone.
-const PACE: f64 = 1.0;
 
 /// Reason for hits on the player before the end of a flight.
 const EARLY: &str = "its hits on the player only count when it dies";
@@ -51,8 +49,10 @@ fn grave(map: &Map, name: &str, body: &Character) -> Option<f64> {
     let player = map.player_spawns.first()?.position;
     let graves = map.areas(name).iter().filter_map(|area| {
         let way = area.position - player;
-        let steps = (way.length() / PACE) as u32;
-        let mut distances = (0..steps).rev().map(|step| f64::from(step) * PACE);
+        let steps = (way.length() / KOVAAKS.read_flights.pace) as u32;
+        let mut distances = (0..steps)
+            .rev()
+            .map(|step| f64::from(step) * KOVAAKS.read_flights.pace);
         distances.find(|distance| is_deadly(map, player + way.unit() * *distance, body))
     });
     graves.reduce(f64::max)

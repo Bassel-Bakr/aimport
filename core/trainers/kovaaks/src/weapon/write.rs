@@ -1,18 +1,16 @@
 //! Writes the weapons (docs/kovaaks-sce-format.md, section 4.6).
 
+use crate::KOVAAKS;
 use crate::common::engine::pull;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::WEAPON;
 use crate::file::text::{format_number, format_vector};
-use crate::weapon::{OUT_OF_REACH, misses};
+use crate::weapon::misses;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
     Bot, Falloff, Knockback, Magazine, Projectile, Slowdown, Weapon,
 };
-
-/// Shortest time in seconds between two shots that is written.
-const SHORTEST_INTERVAL: f64 = 0.001;
 
 /// Reason for a weapon whose pushes do not grow with the damage on the head.
 const BY_DAMAGE: &str =
@@ -20,10 +18,6 @@ const BY_DAMAGE: &str =
 
 /// Reason for a weapon that pushes without any damage.
 const NO_DAMAGE: &str = "a hit without damage does not push its target in KovaaKs";
-
-/// Time in which a speed comes back evenly, for each second of one that comes back at once. Both
-/// lose about as much.
-const EVENLY: f64 = 2.0;
 
 /// Reason for a weapon whose targets get their speed back in another way.
 const NOT_AT_ONCE: &str =
@@ -77,8 +71,10 @@ fn settings(weapon: &Weapon, only_headshots: bool) -> Vec<Pair> {
     } else {
         "SemiAuto"
     };
-    let interval = weapon.shot_interval.max(SHORTEST_INTERVAL);
-    let reach = weapon.reach.unwrap_or(OUT_OF_REACH);
+    let interval = weapon
+        .shot_interval
+        .max(KOVAAKS.weapon_write.shortest_interval);
+    let reach = weapon.reach.unwrap_or(KOVAAKS.weapon.out_of_reach);
     let mut pairs = vec![
         ("Category", category.to_owned()),
         ("ShotsPerClick", whole(weapon.bullets.max(1.0))),
@@ -139,7 +135,9 @@ fn slowdown(weapon: &Weapon) -> [Pair; 4] {
     let [stun, time, factor, least] = match weapon.slowdown {
         None => [stun, 0.0, 1.0, 1.0],
         Some(Slowdown::Steady { part: 0.0, time }) => [stun.max(time), 0.0, 1.0, 1.0],
-        Some(Slowdown::Steady { part, time }) => [stun, EVENLY * time, part, part],
+        Some(Slowdown::Steady { part, time }) => {
+            [stun, KOVAAKS.weapon_write.evenly * time, part, part]
+        }
         Some(Slowdown::Gradual {
             factor,
             least,
@@ -270,8 +268,8 @@ fn damage(weapon: &Weapon, only_headshots: bool) -> Vec<Pair> {
         1.0
     };
     let falloff = weapon.falloff.unwrap_or(Falloff {
-        start: OUT_OF_REACH,
-        end: OUT_OF_REACH,
+        start: KOVAAKS.weapon.out_of_reach,
+        end: KOVAAKS.weapon.out_of_reach,
         damage: body,
     });
     let hits_heads = only_headshots || factor != 1.0;

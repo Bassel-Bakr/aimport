@@ -4,6 +4,7 @@
 //! The game looks every 0.02 s whether bots are missing. With a threshold of 0, it only adds some if
 //! there are none, and with instant spawns it then adds all of them at once.
 
+use crate::AIMBEAST;
 use crate::file::format::Value;
 use crate::file::parts::NamedValue;
 use contracts::scenario::BotKind;
@@ -11,9 +12,6 @@ use contracts::scenario::BotKind;
 /// The records for bots that appear together, as a report shows them.
 pub(crate) const TARGET: &str =
     ", SpawningSystem = INSTANT, Enable Spawn Bots Threshold? = true, Spawn Bots Threshold = 0";
-
-/// Longest delay in seconds that nobody notices.
-const NOTICED: f64 = 0.1;
 
 /// Reason for bots that should come back later.
 const AT_ONCE: &str =
@@ -32,5 +30,7 @@ pub(crate) fn records(together: bool) -> [NamedValue; 2] {
 pub(crate) fn loss(kinds: &[&BotKind]) -> Option<&'static str> {
     let bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
     let mut delays = bots.map(|bot| bot.value.respawn_delay.max);
-    delays.any(|delay| delay > NOTICED).then_some(AT_ONCE)
+    delays
+        .any(|delay| delay > AIMBEAST.spawn_waves.noticed)
+        .then_some(AT_ONCE)
 }

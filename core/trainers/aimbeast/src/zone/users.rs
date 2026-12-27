@@ -1,15 +1,12 @@
 //! The characters that get into a zone, and what the new map needs to do the same to them.
 
-use crate::common::bodies::{HALF_PLAYER, PLAYER_RADIUS};
+use crate::AIMBEAST;
 use crate::zone::parts::{divided, nearest};
 use crate::zone::things::{PAD, Pad};
 use contracts::scenario::map::{Passage, Zone, reach};
 use contracts::scenario::profiles::Character;
 use geometry::space::Point;
 use simulation::zones::{Fate, Thrown};
-
-/// Share of a speed by which those of different characters may differ from it.
-pub(crate) const SAME: f64 = 0.1;
 
 /// The player of the source with what zones do to it.
 pub(crate) struct Visitor<'a> {
@@ -27,8 +24,11 @@ impl Visitor<'_> {
     /// Moves a zone so that the new body touches it from a side when the old one does.
     fn fitted(&self, zone: &Zone, side: Point) -> Zone {
         let body = &self.character.hitbox;
-        let wider =
-            reach(side, PLAYER_RADIUS, HALF_PLAYER) - reach(side, body.radius, body.height / 2.0);
+        let wider = reach(
+            side,
+            AIMBEAST.common_bodies.player_radius,
+            AIMBEAST.common_bodies.half_player,
+        ) - reach(side, body.radius, body.height / 2.0);
         Zone {
             position: zone.position + side * wider + Point::new(0.0, 0.0, self.rise),
             ..zone.clone()
@@ -94,7 +94,9 @@ impl Users<'_> {
             block: PAD.fill(zone.position, zone.rotation, zone.size),
             speed,
         };
-        let differs = |thrown: &Thrown| (thrown.speed - speed).length() > SAME * speed.length();
+        let differs = |thrown: &Thrown| {
+            (thrown.speed - speed).length() > AIMBEAST.zone_users.same * speed.length()
+        };
         if !throws.iter().any(differs) {
             return vec![pad(zone, speed)];
         }
@@ -107,7 +109,11 @@ impl Users<'_> {
         let height = mean(throws.iter().map(|thrown| thrown.place))
             .unwrap_or_default()
             .z;
-        let parts = divided(zone, radius.unwrap_or(PLAYER_RADIUS), most);
+        let parts = divided(
+            zone,
+            radius.unwrap_or(AIMBEAST.common_bodies.player_radius),
+            most,
+        );
         let parts = parts.iter().map(|part| {
             let place = part.position + step;
             let place = Point::new(place.x, place.y, height);

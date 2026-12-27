@@ -1,10 +1,10 @@
 //! Writes the bodies of the player and the bots as character profiles
 //! (docs/kovaaks-sce-format.md, section 4.4).
 
-use crate::body::HEALTH_STEP;
+use crate::KOVAAKS;
 use crate::common::rise::Rise;
 use crate::file::sections::Pair;
-use crate::file::text::{SHORTEST_DELAY, format_number, format_vector};
+use crate::file::text::{format_number, format_vector};
 use contracts::scenario::profiles::{Character, ClearView, Hitbox, Range, Shape};
 
 /// Number of weapons that a character can carry.
@@ -32,7 +32,7 @@ pub(crate) struct Role<'a> {
 pub(crate) fn character(character: &Character, role: &Role, movement: Vec<Pair>) -> Vec<Pair> {
     let mut weapons = role.weapons.to_vec();
     weapons.resize(WEAPONS, String::new());
-    let delay = |time: f64| format_number(time.max(SHORTEST_DELAY));
+    let delay = |time: f64| format_number(time.max(KOVAAKS.file_text.shortest_delay));
     let invincible = role.invincible.to_string();
     let rise = Rise::of(&character.hitbox);
     let offset = format_vector([0.0, 0.0, -rise.body()]);
@@ -69,7 +69,7 @@ pub(crate) fn character(character: &Character, role: &Role, movement: Vec<Pair>)
 /// counts for a gain, because hits never stop a loss in the neutral scenario.
 fn regain_delay(character: &Character) -> f64 {
     if character.regeneration > 0.0 {
-        (character.hit_pause - HEALTH_STEP / 2.0).max(0.0)
+        (character.hit_pause - KOVAAKS.body.health_step / 2.0).max(0.0)
     } else {
         0.0
     }

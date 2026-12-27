@@ -5,26 +5,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::collections::BTreeMap;
 
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation, bounds};
-
-/// Thickness of a drawing in centimetres.
-pub(crate) const THICKNESS: f64 = 1.0;
-
-/// Largest distance of a corner from the plane of a drawing, as a share of the size of the drawing.
-const FLAT: f64 = 1e-3;
-
-/// Largest area of the box around a pair of triangles, as a share of the area of the pair.
-const FILLED: f64 = 1.5;
-
-/// Count of the places along each side of a rectangle at which a drawing that fills it has no hole.
-const PLACES: usize = 100;
-
-/// Largest error of a right angle and of a place in a rectangle, as a share of its sides.
-const ROUNDING: f64 = 1e-3;
 
 /// A piece of a drawing, with the indices of the corners of its triangles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,7 +48,7 @@ pub(crate) fn build(
     surface: Surface,
 ) -> Option<Vec<Solid>> {
     let normal = plane(corners, triangles)?;
-    let thickness = THICKNESS / scale;
+    let thickness = KOVAAKS.map_drawings.thickness / scale;
     if let Some(rectangle) = filled(corners, triangles, normal) {
         return Some(vec![box_solid(&rectangle, thickness, surface)]);
     }
@@ -84,7 +70,7 @@ fn plane(corners: &[Point], triangles: &[[usize; 3]]) -> Option<Point> {
     let sum = sum.fold(Point::default(), |sum, area| sum + area);
     let normal = sum.unit();
     let (low, high) = bounds(corners);
-    let reach = FLAT * (high - low).length();
+    let reach = KOVAAKS.map_drawings.flat * (high - low).length();
     let first = *corners.first()?;
     let is_flat = corners
         .iter()
@@ -108,11 +94,11 @@ fn filled(corners: &[Point], triangles: &[[usize; 3]], normal: Point) -> Option<
     let line = (across - one).unit();
     let corner = furthest(corners, |it| (it - one).cross(line).length())?;
     let sides = [one - corner, across - corner];
-    let is_right = sides[0].unit().dot(sides[1].unit()).abs() < ROUNDING;
+    let is_right = sides[0].unit().dot(sides[1].unit()).abs() < KOVAAKS.map_drawings.rounding;
     let along = |side: Point, it: &Point| (*it - corner).dot(side) / side.dot(side);
     let places = corners.iter().map(|it| sides.map(|side| along(side, it)));
     let places: Vec<_> = places.collect();
-    let within = -ROUNDING..=1.0 + ROUNDING;
+    let within = -KOVAAKS.map_drawings.rounding..=1.0 + KOVAAKS.map_drawings.rounding;
     let is_inside = places.as_flattened().iter().all(|it| within.contains(it));
     let axis = sides[0].unit();
     (is_right && is_inside && is_covered(&places, triangles)).then(|| Rectangle {
@@ -130,20 +116,20 @@ fn furthest(corners: &[Point], number: impl Fn(Point) -> f64) -> Option<Point> {
 
 /// Tells whether triangles cover all places of a grid. Their corners are between 0 and 1 in both directions.
 fn is_covered(corners: &[[f64; 2]], triangles: &[[usize; 3]]) -> bool {
-    let mut is_free = vec![true; PLACES * PLACES];
-    let middle = |step: usize| (step as f64 + 0.5) / PLACES as f64;
+    let mut is_free = vec![true; KOVAAKS.map_drawings.places * KOVAAKS.map_drawings.places];
+    let middle = |step: usize| (step as f64 + 0.5) / KOVAAKS.map_drawings.places as f64;
     for triangle in triangles {
         let own = triangle.map(|it| corners[it]);
         let [columns, rows] = [0, 1].map(|axis| {
-            let ends = own.map(|it| it[axis] * PLACES as f64);
+            let ends = own.map(|it| it[axis] * KOVAAKS.map_drawings.places as f64);
             let low = ends.into_iter().fold(f64::INFINITY, f64::min);
             let high = ends.into_iter().fold(0.0, f64::max);
-            low.max(0.0) as usize..(high.ceil() as usize).min(PLACES)
+            low.max(0.0) as usize..(high.ceil() as usize).min(KOVAAKS.map_drawings.places)
         });
         for row in rows {
             for column in columns.clone() {
                 if is_in(own, [middle(column), middle(row)]) {
-                    is_free[row * PLACES + column] = false;
+                    is_free[row * KOVAAKS.map_drawings.places + column] = false;
                 }
             }
         }
@@ -221,7 +207,7 @@ fn piece_solids(
         let outline = outline.map(|index| corners[index]);
         let rectangle = rectangle(&outline, normal)?;
         let area = triangles.map(|it| doubled_area(corners, it).length() / 2.0);
-        (rectangle.area() <= FILLED * (area[0] + area[1])).then_some(rectangle)
+        (rectangle.area() <= KOVAAKS.map_drawings.filled * (area[0] + area[1])).then_some(rectangle)
     });
     match filled {
         Some(rectangle) => vec![box_solid(&rectangle, thickness, surface)],

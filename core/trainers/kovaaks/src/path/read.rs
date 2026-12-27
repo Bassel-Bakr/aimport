@@ -10,22 +10,20 @@
 //! goes round along more waypoints stays a path of the spawn group, along the places where the bot
 //! goes as it steers, and the bot does nothing else.
 
+use crate::KOVAAKS;
 use crate::common::waypoints::{Path, Waypoints};
 use crate::file::json::property;
 use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
 use crate::file::value::Value;
 use crate::path::aiming::Aim;
-use crate::path::steering::{FULL, Facing, Steering, round_length};
+use crate::path::steering::{Facing, Steering, round_length};
 use contracts::scenario::map::{Map, Path as Route};
 use contracts::scenario::profiles::{
     Bot, Directions, First, Flight, Half, Movement, Pattern, Range, Start, Swing,
 };
 use contracts::scenario::{Scenario, Sourced};
 use geometry::space::Point;
-
-/// Shortest part of a way in centimetres that counts as a movement in that direction.
-const SHORTEST: f64 = 1.0;
 
 /// Caveat for a path that becomes a movement to and fro.
 const SWING: &str = "its path becomes a movement to and fro, as seen from where the player appears";
@@ -54,10 +52,6 @@ const NOT_ROUND: &str = "it would not come round its path, but here it follows i
 
 /// Caveat for a bot that does not fly along waypoints at different heights.
 const STAYS_LEVEL: &str = "it stays at one height along its path, because it does not fly";
-
-/// Turn rate in degrees a second of a movement pattern that gives none, as in the template of
-/// KovaaKs.
-const TURN_RATE: f64 = 200.0;
 
 /// Where a bot and the player appear, and how long a run lasts.
 #[derive(Debug, Clone, Copy)]
@@ -182,12 +176,18 @@ fn route(path: &Path, scene: Scene, bot: &mut Sourced<Bot>, follows: Follows) ->
     let patterns = std::mem::take(&mut bot.value.patterns);
     let steering = steering(&bot.value, follows, scene.player);
     let (points, caveats) = match steering.play(&path.points, scene.spawn, scene.run) {
-        Some(round) => (round.points, [round.slowest < FULL * steering.speed, false]),
+        Some(round) => (
+            round.points,
+            [
+                round.slowest < KOVAAKS.path_steering.full * steering.speed,
+                false,
+            ],
+        ),
         None => (waypoints(path, scene, steering.speed), [false, true]),
     };
     let heights = path.points.iter().map(|point| point.z);
     let rises = heights.clone().fold(f64::MIN, f64::max) - heights.fold(f64::MAX, f64::min);
-    let late = (points[0] - scene.spawn).length() >= SHORTEST;
+    let late = (points[0] - scene.spawn).length() >= KOVAAKS.path_read.shortest;
     let route = Route {
         points,
         speed: steering.speed,
@@ -202,7 +202,10 @@ fn route(path: &Path, scene: Scene, bot: &mut Sourced<Bot>, follows: Follows) ->
         (late, LATE_START),
         (caveats[0], SLOWS),
         (caveats[1], NOT_ROUND),
-        (!steering.flies && rises >= SHORTEST, STAYS_LEVEL),
+        (
+            !steering.flies && rises >= KOVAAKS.path_read.shortest,
+            STAYS_LEVEL,
+        ),
     ];
     let caveats = caveats.into_iter().filter(|(is_on, _)| *is_on);
     caveats.fold(sourced, |route, (_, caveat)| route.caveat(caveat))
@@ -269,7 +272,7 @@ fn following(profiles: &Profiles, bot: &Bot) -> Following {
             turn_rate: profile(&bot.patterns[0])
                 .value
                 .number("WaypointTurnRate")
-                .unwrap_or(TURN_RATE),
+                .unwrap_or(KOVAAKS.path_read.turn_rate),
             climbs: bot.character.movement.flight.is_some()
                 && !profiles
                     .character(&bot.character.name)
@@ -319,7 +322,7 @@ fn swing(path: &Path, player: Point, bot: &Bot) -> Option<Found> {
     let movement = &bot.character.movement;
     let (speed, acceleration) = (movement.speed, movement.acceleration);
     let length = (other - one).length();
-    if !path.looping || speed <= 0.0 || length < SHORTEST {
+    if !path.looping || speed <= 0.0 || length < KOVAAKS.path_read.shortest {
         return None;
     }
     let (start, end) = if other.z < one.z {
@@ -341,7 +344,7 @@ fn swing(path: &Path, player: Point, bot: &Bot) -> Option<Found> {
         parts: [way.dot(side), way.dot(ahead), way.z],
         length,
         time: length / speed + turn,
-        falls: movement.gravity > 0.0 && way.z.abs() >= SHORTEST,
+        falls: movement.gravity > 0.0 && way.z.abs() >= KOVAAKS.path_read.shortest,
     })
 }
 
@@ -362,14 +365,14 @@ fn apply(bot: &mut Bot, found: &Found) {
     let up = if found.falls { 0.0 } else { up };
     let time = Range::new(found.time, found.time);
     let swing = |part: f64| {
-        (part.abs() >= SHORTEST).then_some(Swing {
+        (part.abs() >= KOVAAKS.path_read.shortest).then_some(Swing {
             there: time,
             back: time,
             ..Swing::default()
         })
     };
     let start = |part: f64, there: bool| {
-        (part.abs() >= SHORTEST).then_some(Start {
+        (part.abs() >= KOVAAKS.path_read.shortest).then_some(Start {
             half: if there { Half::There } else { Half::Back },
             returns: true,
         })
@@ -400,13 +403,17 @@ fn change_movement(movement: &mut Movement, found: &Found, up: f64) {
     let (speed, acceleration) = (movement.speed, movement.acceleration);
     movement.speed = speed * share(level);
     movement.acceleration = acceleration * share(level);
-    let part = if side >= SHORTEST { ahead / side } else { 1.0 };
+    let part = if side >= KOVAAKS.path_read.shortest {
+        ahead / side
+    } else {
+        1.0
+    };
     movement.directions = Directions {
         ahead_part: part,
         back_part: part,
         ..Directions::default()
     };
-    if up.abs() >= SHORTEST {
+    if up.abs() >= KOVAAKS.path_read.shortest {
         let [speed, acceleration] = [speed, acceleration].map(|it| it * share(up.abs()));
         movement.flight = Some(Flight {
             up_speed: speed,

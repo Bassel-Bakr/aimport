@@ -1,12 +1,10 @@
 //! Reads the dash of a bot from its records for blinks.
 
-use crate::dash::write::{GAP, WAYS};
+use crate::AIMBEAST;
+use crate::dash::write::WAYS;
 use crate::file::files::{Losses, Profile};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Bot, Dash, Heading, Range};
-
-/// First version of a bot that draws the time of each blink.
-const DRAWN_TIME: f64 = 2.0;
 
 /// Records of a blink that the neutral scenario has no place for.
 const LOSSES: Losses = &[
@@ -52,7 +50,7 @@ pub(crate) fn read(
 ) -> Option<Sourced<Dash>> {
     let chance = profile.number("BlinkChance");
     let ways = profile.range("BlinkDistanceMin", "BlinkDistanceMax");
-    let way = ways.mean() - GAP;
+    let way = ways.mean() - AIMBEAST.dash_write.gap;
     if !profile.flag("EnableBlink?") || chance == 0.0 || way <= 0.0 {
         return None;
     }
@@ -104,7 +102,7 @@ fn heading(profile: &Profile, moves: bool) -> Option<(Heading, bool)> {
 /// draw that, or have a speed instead.
 fn time(profile: &Profile, way: f64) -> (f64, bool) {
     let has_speed = profile.text("BlinkDurationType") == "SPEED";
-    let is_drawn = profile.number("GameVersion") >= DRAWN_TIME;
+    let is_drawn = profile.number("GameVersion") >= AIMBEAST.dash_read.drawn_time;
     let range = match (has_speed, is_drawn) {
         (true, _) => profile.range("BlinkSpeedMin", "BlinkSpeedMax"),
         (false, true) => profile.range("BlinkDuration", "BlinkDurationMax"),

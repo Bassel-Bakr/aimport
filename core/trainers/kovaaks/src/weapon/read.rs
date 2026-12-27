@@ -3,20 +3,18 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::common::engine::pull;
 use crate::file::kinds::WEAPON;
 use crate::file::profiles::Profiles;
 use crate::file::text::parse_vector;
+use crate::weapon::aiming;
 use crate::weapon::hits::{damage, falloff, knockback, slowdown};
-use crate::weapon::spread::{Growth, PLAYED_FRAME};
+use crate::weapon::spread::Growth;
 use crate::weapon::together::{NO_SIGHTS, TOGETHER, add_weapon, only_in_sights, second_weapons};
-use crate::weapon::{OUT_OF_REACH, aiming};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Magazine, Projectile, Range, Recoil, Spread, Weapon};
 use support::settings::Settings;
-
-/// Distance in centimetres that a shot without a flight must reach to hit anybody.
-const NO_REACH: f64 = 1.0;
 
 /// Reads a weapon of a character with these settings.
 pub(crate) fn read(
@@ -42,7 +40,11 @@ pub(crate) fn read(
         let [standing, moving] = keys.map(|key| Growth::read(profile.text(key)));
         [standing, moving.or_standing(standing)]
     };
-    let angles = |growths: &[Growth; 2]| growths.each_ref().map(|it| it.last(pause, PLAYED_FRAME));
+    let angles = |growths: &[Growth; 2]| {
+        growths
+            .each_ref()
+            .map(|it| it.last(pause, KOVAAKS.weapon_spread.played_frame))
+    };
     let upright = growths(["SpreadSSH", "SpreadMSH"]);
     let [standing, moving] = angles(&upright);
     let crouched = angles(&growths(["SpreadSCH", "SpreadMCH"]));
@@ -56,7 +58,7 @@ pub(crate) fn read(
         name: name.to_owned(),
         damage: damage(profile),
         falloff: falloff(profile),
-        reach: (!is_projectile && reach < OUT_OF_REACH).then_some(reach),
+        reach: (!is_projectile && reach < KOVAAKS.weapon.out_of_reach).then_some(reach),
         bullets: number("ShotsPerClick").max(1.0),
         shot_interval: pause,
         is_automatic: profile.text("Category").eq_ignore_ascii_case("FullyAuto"),
@@ -80,7 +82,7 @@ pub(crate) fn read(
     let is_charged = profile.text("Category") == "Charge";
     let grows = upright
         .iter()
-        .any(|it| it.last(pause, PLAYED_FRAME) > it.first());
+        .any(|it| it.last(pause, KOVAAKS.weapon_spread.played_frame) > it.first());
     let has_spread = weapon.spread != Spread::default();
     let is_square = has_spread && !profile.flag("CircularSpread");
     let can_walk = player.number("MaxSpeed") != Some(0.0);
@@ -157,5 +159,5 @@ pub(crate) fn is_projectile(profile: &Settings) -> bool {
 pub(crate) fn reaches_nobody(weapon: &Settings) -> bool {
     let flies = weapon.text("Type").eq_ignore_ascii_case("Projectile");
     let reach = weapon.number("MaxHitscanRange").unwrap_or_default();
-    !flies && !weapon.flag("Explosive") && reach < NO_REACH
+    !flies && !weapon.flag("Explosive") && reach < KOVAAKS.weapon_read.no_reach
 }

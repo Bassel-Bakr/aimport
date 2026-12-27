@@ -1,5 +1,6 @@
 //! Writes the spawn points into a map, and the records of a scenario about when its bots appear.
 
+use crate::AIMBEAST;
 use crate::common::blocks::Block;
 use crate::common::places::block_records;
 use crate::file::format::Value;
@@ -10,20 +11,11 @@ use contracts::scenario::map::Spawn;
 use contracts::scenario::profiles::Range;
 use geometry::space::Point;
 
-/// Scale of every spawn point in a known file.
-const MARKER_SCALE: f64 = 0.2;
-
-/// Radius in centimetres of the ball that marks a spawn point. A blocked area
+/// Returns the radius in centimetres of the ball that marks a spawn point. A blocked area
 /// that touches it blocks the point.
-pub(crate) const MARKER: f64 = 50.0 * MARKER_SCALE;
-
-/// Time in seconds for which spawn points near a bot are blocked. The game looks
-/// for a free one every 0.02 seconds, and 0 would block a point for ever.
-const BLOCKED: f64 = 0.02;
-
-/// Time in seconds in which the game notices that a bot died and looks for a free point, with some
-/// to spare.
-const NOTICES: f64 = 0.1;
+pub(crate) fn mark() -> f64 {
+    AIMBEAST.spawn_write.marker_radius * AIMBEAST.spawn_write.marker_scale
+}
 
 /// Builds the records of a map with the spawn points of the bots and of the player.
 pub(crate) fn point_records(points: &Points, player: Spawn) -> Vec<NamedValue> {
@@ -49,7 +41,11 @@ pub(crate) fn marker(kind: &'static str, spawn: &Spawn) -> Block {
         kind,
         position: spawn.position,
         rotation: spawn.rotation,
-        scale: Point::new(MARKER_SCALE, MARKER_SCALE, MARKER_SCALE),
+        scale: Point::new(
+            AIMBEAST.spawn_write.marker_scale,
+            AIMBEAST.spawn_write.marker_scale,
+            AIMBEAST.spawn_write.marker_scale,
+        ),
     }
 }
 
@@ -63,11 +59,11 @@ pub(crate) fn records(
 ) -> Vec<NamedValue> {
     let is_delayed = Value::Bool(delay.is_some());
     let own = delay.unwrap_or(Range::new(0.25, 0.25));
-    let radius = (points.radius.unwrap_or_default() - MARKER).max(0.0);
+    let radius = (points.radius.unwrap_or_default() - mark()).max(0.0);
     let blocked = if points.outlasts {
-        delay.map_or(0.0, |delay| delay.max) + NOTICES
+        delay.map_or(0.0, |delay| delay.max) + AIMBEAST.spawn_write.notices
     } else {
-        BLOCKED
+        AIMBEAST.spawn_write.blocked
     };
     let [system, waits] = waves::records(together);
     vec![

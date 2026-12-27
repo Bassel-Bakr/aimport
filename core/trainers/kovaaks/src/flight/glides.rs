@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::{Effect, Launch, Map, Spawn, Zone};
 use contracts::scenario::profiles::{Bot, Character, Movement, Range};
@@ -21,50 +22,8 @@ const STEADY: &str = "its explosions keep the player gliding, which zones along 
 /// Reason for a player who starts elsewhere.
 const LOWER: &str = "the player starts to glide at once, not after falling down a slope";
 
-/// Speed in centimetres per second with which the played glide starts.
-const FIRST: f64 = 900.0;
-
-/// Time in seconds after which the glide does not depend on its start any more.
-const SETTLED: f64 = 10.0;
-
-/// Longest time in seconds that is played.
-const LONGEST: f64 = 60.0;
-
-/// Shortest time in seconds of a round.
-const SHORTEST: f64 = 1.0;
-
-/// Distance in centimetres from its start at which a round is over.
-const CLOSE: f64 = 15.0;
-
-/// Least cosine of the angle between two directions that count as the same.
-const SAME: f64 = 0.99;
-
-/// Distance in centimetres between the player and a wall that still counts as gliding along it.
-const TOUCH: f64 = 3.0;
-
-/// Way in centimetres from one zone to the next.
-const SPACING: f64 = 100.0;
-
 /// Size in centimetres of a zone along the way, across it and upwards.
 const ZONE: Point = Point::new(20.0, 130.0, 80.0);
-
-/// Distance in centimetres that a zone keeps from other parts of the way.
-const APART: f64 = 170.0;
-
-/// Way in centimetres along the round within which parts belong together.
-const TOGETHER: f64 = 400.0;
-
-/// Angle in radians by which a zone turns the player to the wall.
-const OUTWARD: f64 = 0.14;
-
-/// Distance in centimetres of the player from the wall at the start.
-const START: f64 = 50.0;
-
-/// Height in centimetres of the player's feet above the floor at the start.
-const DROP: f64 = 100.0;
-
-/// Step in centimetres to measure a slope, and least difference that counts.
-const STEP: f64 = 1.0;
 
 /// A bot that shoots at the player and pushes with explosions.
 struct Pusher {
@@ -190,8 +149,8 @@ fn lay(map: &mut Map, player: &Character, bots: &[(&str, &Bot)]) -> bool {
     let speed = mean_speed(&round);
     map.zones
         .extend(gates.iter().map(|gate| rink.zone(gate, speed)));
-    let [x, y] = first.place_from_wall(START - rink.radius);
-    let height = rink.floor + DROP + player.hitbox.height / 2.0;
+    let [x, y] = first.place_from_wall(KOVAAKS.flight_glides.start - rink.radius);
+    let height = rink.floor + KOVAAKS.flight_glides.drop + player.hitbox.height / 2.0;
     map.player_spawns = vec![Spawn {
         position: Point::new(x, y, height),
         ..spawn
@@ -223,14 +182,15 @@ fn gates(round: &[Moment]) -> Vec<Moment> {
             far
         })
         .collect();
-    let count = (far / SPACING).floor().max(1.0);
+    let count = (far / KOVAAKS.flight_glides.spacing).floor().max(1.0);
     let places = (0..count as usize).map(|index| far * index as f64 / count);
     let found = places.map(|place| along.partition_point(|it| *it < place));
     let is_alone = |index: &usize| {
         let others = round.iter().zip(&along);
         others.into_iter().all(|(other, place)| {
             let between = (place - along[*index]).abs();
-            between.min(far - between) < TOGETHER || gap(other.place, round[*index].place) > APART
+            between.min(far - between) < KOVAAKS.flight_glides.together
+                || gap(other.place, round[*index].place) > KOVAAKS.flight_glides.apart
         })
     };
     found.filter(is_alone).map(|index| round[index]).collect()
@@ -240,10 +200,10 @@ fn gates(round: &[Moment]) -> Vec<Moment> {
 fn downhill(obstacles: &Obstacles, from: Point) -> Option<[f64; 2]> {
     let depth = |step: Point| obstacles.way(from + step, Point::new(0.0, 0.0, -1.0));
     let here = depth(Point::default())?;
-    let ahead = depth(Point::new(STEP, 0.0, 0.0))? - here;
-    let right = depth(Point::new(0.0, STEP, 0.0))? - here;
+    let ahead = depth(Point::new(KOVAAKS.flight_glides.step, 0.0, 0.0))? - here;
+    let right = depth(Point::new(0.0, KOVAAKS.flight_glides.step, 0.0))? - here;
     let length = ahead.hypot(right);
-    (length > STEP / 100.0).then(|| [ahead / length, right / length])
+    (length > KOVAAKS.flight_glides.step / 100.0).then(|| [ahead / length, right / length])
 }
 
 impl Moment {
@@ -300,7 +260,13 @@ impl Rink {
             })
         });
         let rink = Self {
-            walls: bodies.outlines([middle - STEP, middle + STEP], middle),
+            walls: bodies.outlines(
+                [
+                    middle - KOVAAKS.flight_glides.step,
+                    middle + KOVAAKS.flight_glides.step,
+                ],
+                middle,
+            ),
             screens: Obstacles::new(solids().filter(|it| it.surface.stops_shots())),
             pushers: places.collect(),
             floor,
@@ -312,18 +278,19 @@ impl Rink {
     /// Returns one round of the way that the player glides at last, or nothing if there is none.
     fn round(&self, from: [f64; 2], way: [f64; 2]) -> Option<Vec<Moment>> {
         let moments = self.play(from, way);
-        let settled = (SETTLED / PHYSICS.clock.frame) as usize;
+        let settled = (KOVAAKS.flight_glides.settled / PHYSICS.clock.frame) as usize;
         let start = settled
             + moments
                 .get(settled..)?
                 .iter()
                 .position(|it| it.wall.is_some())?;
-        let least = start + (SHORTEST / PHYSICS.clock.frame) as usize;
+        let least = start + (KOVAAKS.flight_glides.shortest / PHYSICS.clock.frame) as usize;
         let first = moments[start];
         let is_back = |moment: &Moment| {
             let speeds = [first.speed, moment.speed].map(|it| it[0].hypot(it[1]));
             let turned = dot(first.speed, moment.speed) / (speeds[0] * speeds[1]);
-            gap(first.place, moment.place) < CLOSE && turned > SAME
+            gap(first.place, moment.place) < KOVAAKS.flight_glides.close
+                && turned > KOVAAKS.flight_glides.same
         };
         let length = moments.get(least..)?.iter().position(is_back)?;
         Some(moments[start..least + length].to_vec())
@@ -332,9 +299,9 @@ impl Rink {
     /// Plays how the player glides from a place in a direction.
     fn play(&self, from: [f64; 2], way: [f64; 2]) -> Vec<Moment> {
         let mut body = Body::new(from);
-        body.speed = way.map(|part| part * FIRST);
+        body.speed = way.map(|part| part * KOVAAKS.flight_glides.first);
         let mut shots = Vec::new();
-        let frames = 0..(LONGEST / PHYSICS.clock.frame) as usize;
+        let frames = 0..(KOVAAKS.flight_glides.longest / PHYSICS.clock.frame) as usize;
         let moments = frames.map(|frame| {
             let player = Point::new(body.place[0], body.place[1], self.floor);
             shots.extend(self.shoot(frame, player));
@@ -364,7 +331,7 @@ impl Rink {
         let walls = self.walls.iter();
         let walls = walls.map(|outline| walking::distance(outline, place));
         let nearest = walls.min_by(|one, other| one.0.total_cmp(&other.0));
-        let nearest = nearest.filter(|(far, _)| *far < self.radius + TOUCH);
+        let nearest = nearest.filter(|(far, _)| *far < self.radius + KOVAAKS.flight_glides.touch);
         nearest.map(|(_, away)| away)
     }
 
@@ -401,7 +368,9 @@ impl Rink {
             rotation: Rotation::standing(along, up),
             size: ZONE,
             effect: Effect::Launch(Launch {
-                way: (along * OUTWARD.cos() + to_wall * OUTWARD.sin()).unit(),
+                way: (along * KOVAAKS.flight_glides.outward.cos()
+                    + to_wall * KOVAAKS.flight_glides.outward.sin())
+                .unit(),
                 speed: Range::new(speed, speed),
             }),
         }

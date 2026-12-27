@@ -1,0 +1,420 @@
+{
+  "body_growth": {
+    "moments": 120,
+    "shortest": 0.01,
+    "starts": [0.5, 0.7, 0.9],
+    "first_step": 0.4,
+    "for_good": 1000000.0,
+    "last_step": 0.002
+  },
+  "body_read": {
+    "shortest_life": 0.01
+  },
+  "body_write": {
+    "body_radius": 25.0,
+    "capsule_radius": 35.0,
+    "capsule_length": 100.0,
+    "head_radius": 17.5,
+    "head_step": 0.35,
+    "shortest": 0.02,
+    "health_interval": 0.1,
+    "hit_pause": 0.25
+  },
+  "common_blocks": {
+    "hole": 0.75
+  },
+  "common_bodies": {
+    "player_radius": 26.0,
+    "half_player": 85.0,
+    "eye_height": 75.0,
+    "human_radius": 23.0,
+    "human_height": 162.0,
+    "human_mover": [45.0, 90.0]
+  },
+  "common_engine": {
+    "world": 1350.0,
+    "frame": 0.02
+  },
+  "common_lifts": {
+    "endless": 100,
+    "shortest_jump": 0.05,
+    "rounding": 0.0001
+  },
+  "common_meshes": {
+    "rim": 25.0,
+    "inside": 0.875,
+    "ring_hole": 0.6,
+    "sides": 8
+  },
+  "common_room": {
+    "gap": 2.0,
+    "deepest": 200.0,
+    "beside": [
+      [0.0, 0.0],
+      [0.1, 0.0],
+      [-0.1, 0.0],
+      [0.0, 0.1],
+      [0.0, -0.1]
+    ]
+  },
+  "common_steering": {
+    "least": 0.01,
+    "halvings": 40
+  },
+  "common_weapons": {
+    "shortest_interval": 0.001,
+    "push": 100.0
+  },
+  "crouch_tries": {
+    "shortest": 0.05,
+    "rest": 0.02,
+    "parts": 100,
+    "rounding": 0.0001
+  },
+  "crouch_write": {
+    "delay": 0.05,
+    "shortest_turn": 1.0
+  },
+  "dash_read": {
+    "drawn_time": 2.0
+  },
+  "dash_write": {
+    "gap": 2.0
+  },
+  "distance_search": {
+    "limits": [
+      [-0.3, 1.3],
+      [-0.3, 1.3],
+      [0.0, 1.0],
+      [0.0, 1.5],
+      [0.0, 1.5]
+    ],
+    "hopeless": 1.5,
+    "finalists": 4,
+    "last_runs": 64,
+    "closer": [0.0, 0.05, 0.15, 0.3],
+    "fits": 0.08,
+    "clearly": 0.9,
+    "last": 1000000
+  },
+  "distance_write": {
+    "notice": 0.1
+  },
+  "editing": {
+    "most_files": 1000
+  },
+  "editing_path": {
+    "most_missed": 0.05,
+    "most_known": 16,
+    "fewest": 3
+  },
+  "file_format": {
+    "max_depth": 16
+  },
+  "file_parts": {
+    "scenario_characters": 100,
+    "profile_characters": 80
+  },
+  "flight_floors": {
+    "exact_looks": 1.9,
+    "used": 0.9,
+    "frame": 0.1
+  },
+  "flight_read": {
+    "event_acceleration": 4096.0,
+    "at_once": 10000.0,
+    "speed_of_whole": 500.0
+  },
+  "flight_write": {
+    "air_braking": 1000.0,
+    "shortest": 0.001
+  },
+  "jump_air": {
+    "with_jetpack": 0.95
+  },
+  "jump_boosts": {
+    "two_timers": 2.2
+  },
+  "jump_jetpack": {
+    "always": 1000,
+    "no_limit": 1000000.0
+  },
+  "jump_leaps": {
+    "delay": 0.2
+  },
+  "jump_read": {
+    "rounds": 30
+  },
+  "jump_tries": {
+    "intervals": 3.0,
+    "most": 0.75
+  },
+  "jump_write": {
+    "long_before": 0.3333333333333333,
+    "long_flight": 3.0
+  },
+  "map_build": {
+    "tip": [0.32, 0.16, 0.08, 0.04, 0.02, 0.01, 0.005]
+  },
+  "map_scenery": {
+    "directions": 150,
+    "most_starts": 40,
+    "turns": 3,
+    "turn": 0.9,
+    "far": 1000000.0,
+    "behind": 60.0,
+    "rounding": 1.0,
+    "most_aims": 200
+  },
+  "map_shells": {
+    "plate": 2.0,
+    "tiny": 0.5,
+    "tiny_share": 0.002,
+    "strip": 50.0,
+    "strips": [3.0, 40.0]
+  },
+  "movement_draws": {
+    "lasting": 10000.0
+  },
+  "movement_read": {
+    "sure": 0.99,
+    "two_factors": 1.6
+  },
+  "movement_recordings": {
+    "run": 6
+  },
+  "movement_restarts": {
+    "endless": 99999.0,
+    "inexact": 0.001
+  },
+  "movement_waiting": {
+    "most": 5
+  },
+  "movement_write": {
+    "light": 0.001,
+    "usual_run": 60.0,
+    "rest": 0.05
+  },
+  "path_gates": {
+    "allowed": 10.0,
+    "thickness": 20.0,
+    "spacing": 40.0,
+    "slowest_frames": 60.0,
+    "jitter": 0.1
+  },
+  "path_hops": {
+    "check": 0.02,
+    "fewest_checks": 2.0,
+    "early": 0.007,
+    "most": 5000
+  },
+  "path_layers": {
+    "most_layers": 4,
+    "nearest": 0.5
+  },
+  "path_read": {
+    "longest_hop": 0.1,
+    "fewest_points": 3
+  },
+  "path_track": {
+    "frames": [60.0, 144.0, 240.0],
+    "most_rounds": 10.0,
+    "near": 6,
+    "neighbours": 1,
+    "search": 20,
+    "start": 1.0,
+    "rounding": 0.5,
+    "most_bend": 0.5
+  },
+  "path_ways": {
+    "sharpest": 135.0,
+    "reversal": 170.0,
+    "most_cuts": 20,
+    "straight": 2.0,
+    "beside": 20.0
+  },
+  "path_write": {
+    "most_pads": 5000
+  },
+  "play": {
+    "usual_height": 50.0
+  },
+  "reaction_hits": {
+    "aiming": 1.0
+  },
+  "reaction_jetpack": {
+    "no_limit": 100000.0
+  },
+  "reaction_knockback": {
+    "nearly_always": 0.9,
+    "lifted": 0.5,
+    "full_control": 1.0
+  },
+  "reaction_replacement": {
+    "correction": 0.75
+  },
+  "reaction_tuning": {
+    "source_runs": 2000,
+    "last_runs": 1500,
+    "finalists": 4,
+    "reachable": 0.07,
+    "first_part": 4,
+    "hopeless": 1.25,
+    "source_seed": 9,
+    "search_seed": 77,
+    "last_seed": 9000000,
+    "spread": 1311768467463790321,
+    "first_scales": [3000.0, 60.0],
+    "scales": [4.0, 5.0],
+    "endless": 1.45,
+    "no_braking": 0.5,
+    "limits": [
+      [0.0, 0.7],
+      [0.0, 0.6],
+      [0.5, 3.5],
+      [0.0, 0.9],
+      [0.1, 5.0],
+      [0.0, 0.95],
+      [0.05, 5.0],
+      [0.0, 0.95],
+      [0.2, 1.0],
+      [0.2, 1.0],
+      [0.1, 1.5],
+      [0.5, 3.5],
+      [0.1, 1.5],
+      [0.0, 12.0]
+    ]
+  },
+  "reaction_write": {
+    "delays": 20,
+    "rounding": 1e-9
+  },
+  "read_list": {
+    "most_bots": 1000
+  },
+  "score_factor": {
+    "factors": [1.0, 10.0, 100.0, 1000.0],
+    "most": 1000.0
+  },
+  "score_health": {
+    "nearly": 0.05
+  },
+  "score_systems": {
+    "per_second": 20.0,
+    "check": 0.05
+  },
+  "session_write": {
+    "rounding_error": 0.001
+  },
+  "spawn_corners": {
+    "cut": 50.0,
+    "plate": 10.0
+  },
+  "spawn_crowds": {
+    "most_points": 2000,
+    "most_single": 5000,
+    "fewest": 8,
+    "closest": 25.0,
+    "in_front": 1000.0
+  },
+  "spawn_heights": {
+    "on_ground": 0.5,
+    "deepest": 10000.0,
+    "most_places": 100000
+  },
+  "spawn_player": {
+    "aside": 100.0,
+    "highest_fall": 5.0
+  },
+  "spawn_points": {
+    "looks_on": 0.25
+  },
+  "spawn_read": {
+    "frame": 0.02
+  },
+  "spawn_waves": {
+    "noticed": 0.1
+  },
+  "spawn_write": {
+    "marker_scale": 0.2,
+    "marker_radius": 50.0,
+    "blocked": 0.02,
+    "notices": 0.1
+  },
+  "wall_looking": {
+    "delay": 0.05
+  },
+  "wall_read": {
+    "usual_range": 300.0,
+    "usual_share": 0.2
+  },
+  "wall_search": {
+    "fastest": 2,
+    "finalists": 10,
+    "judged": 4,
+    "clearly_seen": 0.1,
+    "overruled": 0.2,
+    "longer": 5,
+    "clearly": 0.02
+  },
+  "wall_slopes": {
+    "same": 0.9999,
+    "exact_looks": 1.9,
+    "longest_stop": 600.0
+  },
+  "wall_turns": {
+    "range": 0.5,
+    "wide": [120.0, 200.0, 350.0],
+    "pushed": [0.0, 60.0, 120.0, 200.0, 350.0, 500.0, 750.0, 1000.0],
+    "strengths": [1.0, 2.0, 4.0, 12.0],
+    "speeds": [1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0],
+    "runs": [8, 16]
+  },
+  "wall_write": {
+    "whole": 2.0
+  },
+  "weapon_aiming_write": {
+    "place": 500.0,
+    "widest": 80.0,
+    "per_degree": 40.0,
+    "turn": 0.2,
+    "shortest_turn": 0.005,
+    "part_of_interval": 0.9,
+    "after_interval": 1.1,
+    "most": 0.75,
+    "half": 0.5
+  },
+  "weapon_guns": {
+    "usual_chance": 0.35
+  },
+  "weapon_read": {
+    "projectile_radius": 50.0,
+    "plain_damage": 100.0,
+    "reload_range": 2.0999999046325684
+  },
+  "weapon_write": {
+    "spread_per_degree": 20.0
+  },
+  "write_bots": {
+    "never": 100.0
+  },
+  "write_map": {
+    "deepest": 50000.0,
+    "rounding": 0.01
+  },
+  "zone_parts": {
+    "growth": 1.05,
+    "apart": 0.7
+  },
+  "zone_things": {
+    "pad_middle": 10.0
+  },
+  "zone_users": {
+    "same": 0.1
+  },
+  "zone_write": {
+    "out_scale": 0.01,
+    "short": 0.1,
+    "most_pads": 96.0
+  }
+}

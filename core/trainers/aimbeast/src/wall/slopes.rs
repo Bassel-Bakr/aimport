@@ -16,6 +16,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::bodies::half_body;
 use crate::common::looks::HEIGHTS;
 use crate::file::format::Value;
@@ -30,16 +31,6 @@ use geometry::space::Point;
 /// Reason for a bot that may leave its slope.
 const LEAVES: &str = "a bot that flies along a slope leaves it at walls that are not across it, \
                                  because Aimbeast looks for walls to the side and above by itself";
-
-/// Smallest part of a direction in another one that is the same.
-const SAME: f64 = 0.9999;
-
-/// The first version of the game whose bots look as far for walls as their ranges say. Older ones have a
-/// fixed end of their look.
-const EXACT_LOOKS: f64 = 1.9;
-
-/// Longest way in centimetres that a bot gets to slow down before a wall.
-const LONGEST_STOP: f64 = 600.0;
 
 /// The movement of a bot along a slope.
 #[derive(Debug, Clone, Copy)]
@@ -69,7 +60,7 @@ impl Slope {
             && movement.speed > 0.0
             && flight.up_speed > 0.0
             && first.sideways.is_none() != first.forward.is_none();
-        let stop = (speed * speed / (2.0 * force)).min(LONGEST_STOP);
+        let stop = (speed * speed / (2.0 * force)).min(AIMBEAST.wall_slopes.longest_stop);
         let is_first = |start: Start| start.half == Half::There;
         is_slope.then_some(Self {
             level: movement.speed / speed,
@@ -107,7 +98,7 @@ impl Slope {
         let size = [solid.size.x, solid.size.y, solid.size.z];
         let needed = [0, 1, 2].map(|index| {
             let axis = axes[index];
-            if axis.dot(way).abs() > SAME {
+            if axis.dot(way).abs() > AIMBEAST.wall_slopes.same {
                 return size[index];
             }
             let looks = looks.map(|(look, part)| axis.dot(look).abs() * self.gap / part);
@@ -122,7 +113,7 @@ impl Slope {
 fn across(solid: &Solid, from: Point, way: Point) -> Option<f64> {
     let is_box = solid.shape == Shape::Box && solid.surface == Surface::CharacterClip;
     let mut axes = solid.rotation.axes().into_iter();
-    let is_across = is_box && axes.any(|axis| axis.dot(way).abs() > SAME);
+    let is_across = is_box && axes.any(|axis| axis.dot(way).abs() > AIMBEAST.wall_slopes.same);
     is_across.then(|| (solid.position - from).dot(way))
 }
 
@@ -184,7 +175,7 @@ pub(crate) fn records(map: Option<&Map>, name: &str, bot: &Bot) -> Vec<NamedValu
     records.extend(ENDS.map(|key| (key, number(sides[1]))));
     records.extend(HEIGHTS.map(|key| (key, number(height.max(0.0)))));
     records.push((SHARE, number(1.0)));
-    records.push(("GameVersion", number(EXACT_LOOKS)));
+    records.push(("GameVersion", number(AIMBEAST.wall_slopes.exact_looks)));
     records
 }
 

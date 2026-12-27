@@ -4,23 +4,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::file::recordings;
 use contracts::scenario::profiles::{Bot, Half, Pattern, Range, Recording, Step};
 use physics::distances::draw;
 use physics::heights::dice::Dice;
-
-/// Seed of all choices, so that a scenario always becomes the same one.
-const SEED: u64 = 89;
-
-/// How many of its mean times up or down a piece of a flying bot lasts at least. Each new piece turns the bot
-/// around, so short ones would do that too often.
-const TURNS: f64 = 10.0;
-
-/// Seconds for which a recording goes on after the end of its piece, so that the bot always has a direction.
-const SPARE: f64 = 1.0;
-
-/// Of how many random places the player takes the best one.
-const HAND: usize = 8;
 
 /// What a bot does from one of the places where it can start.
 #[derive(Debug, Clone, PartialEq)]
@@ -39,7 +27,7 @@ impl Piece {
 
     /// Returns the steps for a file, which go on for a while after the end.
     pub(crate) fn recorded(&self) -> Vec<recordings::Step> {
-        recorded(&self.steps, SPARE)
+        recorded(&self.steps, KOVAAKS.movement_pieces.spare)
     }
 }
 
@@ -73,12 +61,12 @@ pub(crate) fn recorded(steps: &[Step], spare: f64) -> Vec<recordings::Step> {
 /// Returns the steps that a player takes who goes on at random places of a recording. Each place is used once, and of
 /// some that could be next, the one is taken that ends nearest to the start (docs/porting-followup.md, C-094).
 pub(crate) fn stay(recording: &Recording) -> Vec<Step> {
-    let mut dice = Dice(SEED);
+    let mut dice = Dice(KOVAAKS.movement_pieces.seed);
     let mut left: Vec<_> = (0..recording.places()).collect();
     let mut steps = Vec::with_capacity(left.len() * recording.run);
     let mut place = [0.0; 2];
     while !left.is_empty() {
-        let hand = (0..HAND.min(left.len())).map(|_| dice.pick(left.len()));
+        let hand = (0..KOVAAKS.movement_pieces.hand.min(left.len())).map(|_| dice.pick(left.len()));
         let ends = hand.map(|index| (index, end(recording.from_place(left[index]), place)));
         let far = |end: &[f64; 2]| end[0].hypot(end[1]);
         let nearest = ends.min_by(|(_, one), (_, other)| far(one).total_cmp(&far(other)));
@@ -145,7 +133,7 @@ fn shortest(bot: &Bot) -> f64 {
     let patterns = bot.patterns.iter();
     let swings = patterns.filter_map(|pattern| pattern.value.upward);
     let times = swings.map(|swing| f64::midpoint(swing.there.mean(), swing.back.mean()));
-    TURNS * times.fold(0.0, f64::max)
+    KOVAAKS.movement_pieces.turns * times.fold(0.0, f64::max)
 }
 
 /// The places where a recording can start, in a random order like shuffled cards. So each is used as often as
@@ -197,7 +185,7 @@ impl Tapes<'_> {
     /// Returns the pieces that start in each of the patterns. There are just as many as it takes until each place
     /// of each recording was used.
     fn pieces(&self) -> Vec<Vec<Piece>> {
-        let mut dice = Dice(SEED);
+        let mut dice = Dice(KOVAAKS.movement_pieces.seed);
         let recordings = self.all.iter().map(|(_, recording)| recording);
         let mut decks: Vec<_> = recordings.map(|it| Deck::new(it.places())).collect();
         let count = if self.in_order { 1 } else { self.all.len() };

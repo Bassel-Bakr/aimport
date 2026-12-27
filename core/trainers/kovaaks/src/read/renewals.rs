@@ -1,6 +1,7 @@
 //! Compares the keys of bots over several lives with those that the game presses, while their movement profiles end and
 //! begin (docs/porting-followup.md, C-013).
 
+use crate::KOVAAKS;
 use crate::Kovaaks;
 use crate::recorded::{Finding, Row, Table};
 use contracts::scenario::Scenario;
@@ -13,15 +14,6 @@ use physics::walls::Turning;
 use simulation::zones::actor::{Actor, Height, Manner};
 use simulation::zones::role::Role;
 use std::cell::Cell;
-
-/// Seconds of a run in the table.
-const RUN: f64 = 15.0;
-
-/// Seconds that a key may come earlier or later on average.
-const LATE: f64 = 0.02;
-
-/// Seconds between two looks at the keys.
-const LOOK: f64 = 0.002;
 
 /// The keys of a dead bot.
 const DEAD: [i8; 2] = [9, 9];
@@ -85,7 +77,7 @@ fn play(row: &Row) -> Keys {
     let pause = row.number("pause");
     let (mut actor, mut born) = (Actor::new(&role, 1, &manner, false, None), 0.0);
     let mut keys = Keys::new();
-    for frame in 0..(RUN / PHYSICS.clock.frame) as usize {
+    for frame in 0..(KOVAAKS.read_renewals.run / PHYSICS.clock.frame) as usize {
         let now = frame as f64 * PHYSICS.clock.frame;
         if now - born >= life + pause {
             let past = actor.past(life, pause);
@@ -138,9 +130,11 @@ fn at(keys: &Keys, now: f64) -> Option<[i8; 2]> {
 
 /// Tells whether two runs have the same keys, except for some moments at each change.
 fn is_same(found: &Keys, wanted: &Keys) -> bool {
-    let looks = (0..(RUN / LOOK) as usize).map(|look| look as f64 * LOOK);
+    let looks = (0..(KOVAAKS.read_renewals.run / KOVAAKS.read_renewals.look) as usize)
+        .map(|look| look as f64 * KOVAAKS.read_renewals.look);
     let others = looks.filter(|now| at(found, *now) != at(wanted, *now));
-    others.count() as f64 * LOOK <= LATE * wanted.len() as f64
+    others.count() as f64 * KOVAAKS.read_renewals.look
+        <= KOVAAKS.read_renewals.late * wanted.len() as f64
 }
 
 /// The times and the first directions of bots begin anew like in the game at each end of the time of a movement profile, and

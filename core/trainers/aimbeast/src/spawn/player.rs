@@ -6,8 +6,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS, is_still};
-use crate::common::room::{GAP, Room};
+use crate::AIMBEAST;
+use crate::common::bodies::is_still;
+use crate::common::room::Room;
 use crate::spawn::corners::cut_corners;
 use crate::spawn::hole::{Hole, body, box_solid};
 use contracts::scenario::map::{Effect, Map, Spawn};
@@ -28,15 +29,8 @@ const GUIDED: &str = "walls do not throw an Aimbeast player back, so zones move 
 /// Why a player starts at another place, seen from above.
 const ASIDE_OF_WALLS: &str = "the player starts beside a wall that the smaller body was in, because every player is 52 cm wide";
 
-/// Room in centimetres to each side of the way on which zones throw the player. The new body is wider, so it
-/// turns around a bit elsewhere than the old one.
-const ASIDE: f64 = 100.0;
-
 /// Size of the invisible block below a player.
 const GROUND_BLOCK: Point = Point::new(100.0, 100.0, 20.0);
-
-/// Distance in centimetres that a player may fall who cannot walk.
-const HIGHEST_FALL: f64 = 5.0;
 
 /// Where the player starts, and what the map needs for it.
 #[derive(Debug)]
@@ -89,7 +83,7 @@ impl Place {
         let half = match character {
             _ if floats => 0.0,
             Some(character) => character.hitbox.height / 2.0,
-            None => HALF_PLAYER,
+            None => AIMBEAST.common_bodies.half_player,
         };
         let lift = character.map_or(0.0, |character| character.hitbox.lift());
         let room = Room::find(&obstacles.column(x, y), z + lift, half + lift);
@@ -104,18 +98,20 @@ impl Place {
         let rest = ground.filter(|_| !floats && !is_caught);
         let rest = rest.map_or(z, |ground| ground + half);
         let watcher = player.filter(|player| floats || is_still(player));
-        let rise = watcher.map_or(HALF_PLAYER - half, |player| {
-            player.character.eye_height - EYE_HEIGHT
+        let rise = watcher.map_or(AIMBEAST.common_bodies.half_player - half, |player| {
+            player.character.eye_height - AIMBEAST.common_bodies.eye_height
         });
         let wanted = if watcher.is_some() {
             rest + rise
         } else {
-            feet + HALF_PLAYER
+            feet + AIMBEAST.common_bodies.half_player
         };
         let lowest = catch.zip(ground).map_or(wanted, |(fate, ground)| {
-            wanted.max(ground + HALF_PLAYER + fate.drop)
+            wanted.max(ground + AIMBEAST.common_bodies.half_player + fate.drop)
         });
-        let (height, has_room) = room.map_or((lowest, false), |room| room.fit(lowest, HALF_PLAYER));
+        let (height, has_room) = room.map_or((lowest, false), |room| {
+            room.fit(lowest, AIMBEAST.common_bodies.half_player)
+        });
         Self {
             rise: rise + height - wanted,
             is_caught,
@@ -138,15 +134,19 @@ impl Place {
         let wanted = z - self.step;
         let walls = map.solids.iter();
         let walls = walls.filter(|solid| solid.surface == Surface::Wall);
-        let room = Room::find(&Obstacles::new(walls).column(x, y), wanted, HALF_PLAYER)?;
-        let bottom = wanted - HALF_PLAYER - GAP;
+        let room = Room::find(
+            &Obstacles::new(walls).column(x, y),
+            wanted,
+            AIMBEAST.common_bodies.half_player,
+        )?;
+        let bottom = wanted - AIMBEAST.common_bodies.half_player - AIMBEAST.common_room.gap;
         let column = obstacles.column(x, y);
         let below = column.iter().rfind(|solid| solid.min < bottom);
         let spawn = Spawn {
             position: Point::new(x, y, wanted),
             ..self.spawn
         };
-        (room.fit(wanted, HALF_PLAYER) == (wanted, true)).then(|| Self {
+        (room.fit(wanted, AIMBEAST.common_bodies.half_player) == (wanted, true)).then(|| Self {
             spawn,
             step: 0.0,
             ground: below.map(|solid| solid.max.min(bottom)),
@@ -164,7 +164,7 @@ impl Place {
     fn is_aside(&self, spawns: &[Spawn]) -> bool {
         spawns.iter().all(|spawn| {
             let step = self.spawn.position - spawn.position;
-            step.x.hypot(step.y) > 2.0 * GAP
+            step.x.hypot(step.y) > 2.0 * AIMBEAST.common_room.gap
         })
     }
 
@@ -177,9 +177,9 @@ impl Place {
         let half = player.character.hitbox.height / 2.0;
         let guided = Range::new(low.z - half, high.z + half);
         let reach = Point::new(
-            PLAYER_RADIUS + ASIDE,
-            PLAYER_RADIUS + ASIDE,
-            HALF_PLAYER + GAP,
+            AIMBEAST.common_bodies.player_radius + AIMBEAST.spawn_player.aside,
+            AIMBEAST.common_bodies.player_radius + AIMBEAST.spawn_player.aside,
+            AIMBEAST.common_bodies.half_player + AIMBEAST.common_room.gap,
         );
         let up = Point::new(0.0, 0.0, rise);
         let [from, to] = [low + up - reach, high + up + reach];
@@ -208,12 +208,18 @@ impl Place {
 /// Returns the place nearest to a point where the player's body is beside everything that reaches between
 /// some heights.
 fn beside(point: Point, heights: Range, obstacles: &Obstacles) -> Point {
-    let near = obstacles.outlines([heights.min + GAP, heights.max - GAP], point.z);
+    let near = obstacles.outlines(
+        [
+            heights.min + AIMBEAST.common_room.gap,
+            heights.max - AIMBEAST.common_room.gap,
+        ],
+        point.z,
+    );
     let mut body = Body::new([point.x, point.y]);
     body.slide(Walls {
         near: &near,
         others: &[],
-        radius: PLAYER_RADIUS + GAP,
+        radius: AIMBEAST.common_bodies.player_radius + AIMBEAST.common_room.gap,
         reach: 0.0,
     });
     let [x, y] = body.place;
@@ -257,7 +263,7 @@ pub(crate) fn place_player(
 ) -> Start {
     let top = obstacles.column(0.0, 0.0).last().map_or(0.0, |top| top.max);
     let default = [Spawn {
-        position: Point::new(0.0, 0.0, top + HALF_PLAYER),
+        position: Point::new(0.0, 0.0, top + AIMBEAST.common_bodies.half_player),
         ..Spawn::default()
     }];
     let spawns = match map.player_spawns.as_slice() {
@@ -278,7 +284,7 @@ pub(crate) fn place_player(
     let best = places.min_by_key(rank);
     let place = best.unwrap_or_else(|| Place::new(&default[0], player, map, obstacles));
     let is_still = player.is_some_and(is_still);
-    let is_moved = !place.has_room || place.step.abs() > 2.0 * GAP;
+    let is_moved = !place.has_room || place.step.abs() > 2.0 * AIMBEAST.common_room.gap;
     let better = match player.filter(|_| is_still && is_moved) {
         Some(player) if place.is_caught && !place.has_room => {
             place.with_tunnel(player, map, obstacles)
@@ -302,11 +308,11 @@ pub(crate) fn place_player(
     }
     let falls = player.is_none_or(|player| player.character.movement.gravity > 0.0);
     let gets_away = falls && !place.has_room;
-    if gets_away || place.step.abs() > 2.0 * GAP {
+    if gets_away || place.step.abs() > 2.0 * AIMBEAST.common_room.gap {
         reasons.push("the player's eyes are higher or lower, because every player is 170 cm high");
     }
-    let feet = place.spawn.position.z - HALF_PLAYER;
-    let is_too_high = |ground: f64| is_still && feet - ground > HIGHEST_FALL;
+    let feet = place.spawn.position.z - AIMBEAST.common_bodies.half_player;
+    let is_too_high = |ground: f64| is_still && feet - ground > AIMBEAST.spawn_player.highest_fall;
     let needs_block = falls && !place.is_caught && place.ground.is_none_or(is_too_high);
     let mut start = Start {
         spawn: place.spawn,
@@ -320,7 +326,11 @@ pub(crate) fn place_player(
         return start;
     }
     reasons.push("the player would fall, so there is an invisible block to stand on");
-    let below = Point::new(0.0, 0.0, HALF_PLAYER + GAP + GROUND_BLOCK.z / 2.0);
+    let below = Point::new(
+        0.0,
+        0.0,
+        AIMBEAST.common_bodies.half_player + AIMBEAST.common_room.gap + GROUND_BLOCK.z / 2.0,
+    );
     start.ground = Some(box_solid(
         place.spawn.position - below,
         GROUND_BLOCK,

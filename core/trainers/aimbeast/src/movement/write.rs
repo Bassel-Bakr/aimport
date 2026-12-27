@@ -1,21 +1,12 @@
 //! Writes the times and the directions of a movement profile.
 
+use crate::AIMBEAST;
 use crate::common::profiles::{PAUSES, weights};
 use crate::common::steering::back_factor;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Change, First, Half, Movement, Pattern, Range, Start, Swing};
-
-/// Weight of left and right if the first direction ahead or back is known. The game divides the weights
-/// of ahead and back by the sum of all four, and those of left and right only by their own.
-const LIGHT: f64 = 1e-3;
-
-/// Seconds that a run usually lasts.
-const USUAL_RUN: f64 = 60.0;
-
-/// Seconds after which a bot that rests chooses its next direction.
-const REST: f64 = 0.05;
 
 /// Reason for a bot that only starts its first life in the same direction each time.
 const FIRST_LIFE: &str =
@@ -61,7 +52,7 @@ pub(crate) fn rests(pattern: &Pattern, all: &[&Sourced<Pattern>]) -> Vec<NamedVa
     ];
     let times = times.into_iter().filter(|(rests, _)| *rests);
     times
-        .flat_map(|(_, keys)| keys.map(|key| (key, number(REST))))
+        .flat_map(|(_, keys)| keys.map(|key| (key, number(AIMBEAST.movement_write.rest))))
         .collect()
 }
 
@@ -128,7 +119,7 @@ fn lasts(swing: Option<Swing>, half: Half) -> bool {
         Half::There => swing.there.min,
         Half::Back => swing.back.min,
     });
-    time.is_some_and(|time| time >= USUAL_RUN)
+    time.is_some_and(|time| time >= AIMBEAST.movement_write.usual_run)
 }
 
 /// Tells whether the first way ahead or back can last for another time than later ones in the same direction.
@@ -169,7 +160,11 @@ pub(crate) fn start_losses(pattern: &Pattern, first: First, is_late: bool) -> Ve
 pub(crate) fn records(pattern: &Pattern, sideways: Option<Swing>, first: First) -> Vec<NamedValue> {
     let [left, right] = weights(pattern.sideways, first.sideways);
     let [ahead, back] = weights(pattern.forward, first.forward);
-    let scale = if first.forward.is_some() { LIGHT } else { 1.0 };
+    let scale = if first.forward.is_some() {
+        AIMBEAST.movement_write.light
+    } else {
+        1.0
+    };
     let sideways = sideways.unwrap_or_default();
     let forward = pattern.forward.unwrap_or_default();
     let mut records = vec![

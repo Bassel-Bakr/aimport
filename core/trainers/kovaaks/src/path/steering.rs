@@ -9,45 +9,10 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use std::f64::consts::PI;
 
 use geometry::space::Point;
-
-/// Time of a frame in seconds.
-const FRAME: f64 = 1.0 / 240.0;
-
-/// Frames from one kept point to the next, so that a point is kept each 1/60 s.
-const KEPT: usize = 4;
-
-/// Seconds from one look whether a bot has reached its waypoint to the next.
-pub(crate) const CHECK: f64 = 0.1;
-
-/// Frames from one of these looks to the next.
-const CHECKED: usize = 24;
-
-/// Rounds after which a bot goes the same one again and again.
-const SETTLED: usize = 10;
-
-/// Share of its speed that a bot which flies loses in a second, and that turns toward its key in a second.
-const DRAG: f64 = 0.15;
-
-/// Angle in degrees above the level from which a bot that flies climbs.
-pub(crate) const CLIMB: f64 = 30.0;
-
-/// Factor of the reach while a bot climbs.
-pub(crate) const CLIMB_REACH: f64 = 3.0;
-
-/// Widest angle in degrees between a waypoint and where a bot faces at which it presses ahead.
-const AHEAD: f64 = 45.0;
-
-/// Widest angle in degrees at which it presses right or left. Beyond that it presses back.
-const SIDEWAYS: f64 = 135.0;
-
-/// Rounds of time within which a bot has to come round.
-const ROUNDS_OF_TIME: f64 = 4.0;
-
-/// Share of its highest speed from which the slowest speed of a bot counts.
-pub(crate) const FULL: f64 = 0.9;
 
 /// How a bot moves along a path.
 #[derive(Debug, Clone, Copy)]
@@ -133,13 +98,13 @@ impl Steering {
         let first = *waypoints.first()?;
         let mut through = waypoints.to_vec();
         through.insert(0, spawn);
-        let time = ROUNDS_OF_TIME * round_length(&through) / self.speed;
+        let time = KOVAAKS.path_steering.rounds_of_time * round_length(&through) / self.speed;
         let moves = self.speed > 0.0 && self.acceleration > 0.0;
-        let limit = moves.then_some((time / FRAME).ceil() as usize)?;
+        let limit = moves.then_some((time / KOVAAKS.path_steering.frame).ceil() as usize)?;
         let mut mover = Mover::new(spawn, first);
         let mut lap = self.lap(&mut mover, waypoints, limit)?;
         let mut played = lap.time;
-        for _ in 1..SETTLED {
+        for _ in 1..KOVAAKS.path_steering.settled {
             if run.is_some_and(|run| played >= run) {
                 break;
             }
@@ -153,17 +118,17 @@ impl Steering {
     fn lap(&self, mover: &mut Mover, waypoints: &[Point], limit: usize) -> Option<Lap> {
         let mut lap = Lap::new();
         for frame in 0..limit {
-            if frame % KEPT == 0 {
+            if frame % KOVAAKS.path_steering.kept == 0 {
                 lap.points.push(mover.position);
             }
             lap.watch(mover, self.speed);
             self.step(mover, waypoints[mover.target]);
             mover.frame += 1;
-            if mover.frame.is_multiple_of(CHECKED)
+            if mover.frame.is_multiple_of(KOVAAKS.path_steering.checked)
                 && self.arrives(mover, waypoints[mover.target])
                 && mover.move_on(waypoints.len())
             {
-                lap.time = (frame + 1) as f64 * FRAME;
+                lap.time = (frame + 1) as f64 * KOVAAKS.path_steering.frame;
                 return Some(lap);
             }
         }
@@ -173,19 +138,19 @@ impl Steering {
     /// Moves a bot on by a frame toward its waypoint. It turns after its key has moved it.
     fn step(&self, mover: &mut Mover, target: Point) {
         let way = target - mover.position;
-        mover.climbs = self.climbs && pitch(way) > CLIMB;
+        mover.climbs = self.climbs && pitch(way) > KOVAAKS.path_steering.climb;
         let key = self.key(mover.facing, way);
         let below = way + Point::new(0.0, 0.0, self.below);
         mover.facing = self.turn(mover.facing, below, mover.position);
         mover.velocity = self.accelerate(mover.velocity, key);
-        mover.position = mover.position + mover.velocity * FRAME;
+        mover.position = mover.position + mover.velocity * KOVAAKS.path_steering.frame;
     }
 
     /// Tells whether a bot reaches its waypoint.
     fn arrives(&self, mover: &Mover, target: Point) -> bool {
         let gap = target - mover.position + Point::new(0.0, 0.0, self.below);
         let reach = if mover.climbs {
-            self.reach * CLIMB_REACH
+            self.reach * KOVAAKS.path_steering.climb_reach
         } else {
             self.reach
         };
@@ -196,7 +161,11 @@ impl Steering {
     /// place.
     fn turn(&self, facing: Point, way: Point, position: Point) -> Point {
         match self.faces {
-            Facing::Waypoint(rate) => turn_toward(facing, way.unit(), (rate * FRAME).to_radians()),
+            Facing::Waypoint(rate) => turn_toward(
+                facing,
+                way.unit(),
+                (rate * KOVAAKS.path_steering.frame).to_radians(),
+            ),
             Facing::Player(player) => turn_toward(facing, (player - position).unit(), PI),
         }
     }
@@ -212,8 +181,8 @@ impl Steering {
             .atan2(level(way).dot(ahead))
             .to_degrees();
         match angle.abs() {
-            magnitude if magnitude <= AHEAD => along,
-            magnitude if magnitude <= SIDEWAYS => right * angle.signum(),
+            magnitude if magnitude <= KOVAAKS.path_steering.ahead => along,
+            magnitude if magnitude <= KOVAAKS.path_steering.sideways => right * angle.signum(),
             _ => along * -1.0,
         }
     }
@@ -221,13 +190,14 @@ impl Steering {
     /// Returns the speed of a bot after a frame in which it presses a key.
     fn accelerate(&self, velocity: Point, key: Point) -> Point {
         let (friction, drag) = if self.flies {
-            (DRAG, DRAG)
+            (KOVAAKS.path_steering.drag, KOVAAKS.path_steering.drag)
         } else {
             (self.friction, 0.0)
         };
-        let share = (FRAME * friction).min(1.0);
+        let share = (KOVAAKS.path_steering.frame * friction).min(1.0);
         let turned = velocity - (velocity - key * velocity.length()) * share;
-        let sped = turned * (1.0 - drag * FRAME) + key * (self.acceleration * FRAME);
+        let sped = turned * (1.0 - drag * KOVAAKS.path_steering.frame)
+            + key * (self.acceleration * KOVAAKS.path_steering.frame);
         let sped = if self.flies { sped } else { level(sped) };
         if sped.length() > self.speed {
             sped.unit() * self.speed
@@ -277,7 +247,7 @@ impl Lap {
     /// Takes note of the speed of a bot.
     fn watch(&mut self, mover: &mut Mover, highest: f64) {
         let speed = mover.velocity.length();
-        mover.sped |= speed >= FULL * highest;
+        mover.sped |= speed >= KOVAAKS.path_steering.full * highest;
         self.fastest = self.fastest.max(speed);
         if mover.sped {
             self.slowest = self.slowest.min(speed);

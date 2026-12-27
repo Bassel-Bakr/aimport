@@ -7,6 +7,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::file::objects;
 use crate::path::aiming::Aim;
 use contracts::scenario::map::Path;
@@ -14,12 +15,6 @@ use contracts::scenario::profiles::{Bot, Flight, Pattern};
 use contracts::scenario::{Scenario, Sourced};
 use geometry::space::{Point, Rotation, thin};
 use serde_json::{Value, json};
-
-/// Distance in centimetres from the line between two kept points within which a point is left out.
-const TOLERANCE: f64 = 2.0;
-
-/// Acceleration of a bot that follows a path, in cm/s², so high that it reaches its speed at once.
-pub(crate) const PATH_ACCELERATION: f64 = 1_000_000.0;
 
 /// Caveat for a bot that follows waypoints.
 const ROUGH: &str = "KovaaKs looks ten times a second whether the bot has reached a waypoint, so it turns up to a twentieth \
@@ -68,7 +63,7 @@ pub(crate) fn course(
 
 /// Returns the points of a closed path that its waypoints need: the first one, and those where it bends.
 pub(crate) fn waypoints(points: &[Point]) -> Vec<Point> {
-    thin(points, TOLERANCE)
+    thin(points, KOVAAKS.path_write.tolerance)
 }
 
 /// Builds the spawn point of bots of some teams that follow a path along waypoints with these names again and again.
@@ -104,15 +99,15 @@ pub(crate) fn of_bot<'a>(scenario: &'a Scenario, name: &str) -> Option<&'a Path>
 pub(crate) fn follow(bot: &mut Bot, path: &Path, name: &str) {
     let movement = &mut bot.character.movement;
     movement.speed = path.speed;
-    movement.acceleration = PATH_ACCELERATION;
+    movement.acceleration = KOVAAKS.path_write.path_acceleration;
     movement.gravity = 0.0;
     movement.friction = 0.0;
     movement.braking_friction = 0.0;
     movement.flight = Some(Flight {
         up_speed: path.speed,
         down_speed: path.speed,
-        up_acceleration: PATH_ACCELERATION,
-        down_acceleration: PATH_ACCELERATION,
+        up_acceleration: KOVAAKS.path_write.path_acceleration,
+        down_acceleration: KOVAAKS.path_write.path_acceleration,
         ..Flight::default()
     });
     let pattern = Pattern {

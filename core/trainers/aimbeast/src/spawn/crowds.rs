@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::bodies::half_body;
 use crate::common::room::Room;
 use crate::spawn::points::Points;
@@ -10,22 +11,6 @@ use contracts::scenario::BotKind;
 use contracts::scenario::map::{Area, Map, Spawn};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
-
-/// Most spawn points for bots. The largest known map has 1,887.
-const MOST_POINTS: usize = 2000;
-
-/// Most spawn points for bots if each place is a single point, which no grid divides.
-const MOST_SINGLE: usize = 5000;
-
-/// Points that an area gets at least if there are not too many then.
-const FEWEST: usize = 8;
-
-/// Smallest distance in centimetres between the points that stand for an area.
-const CLOSEST: f64 = 25.0;
-
-/// Distance in centimetres between the player and the bots in a map that has no
-/// place for them.
-const IN_FRONT: f64 = 1000.0;
 
 /// Bots that share spawn points.
 struct Crowd<'a> {
@@ -45,7 +30,7 @@ impl Crowd<'_> {
         let grids = self
             .areas
             .iter()
-            .map(|area| grid(area, self.floats, MOST_POINTS));
+            .map(|area| grid(area, self.floats, AIMBEAST.spawn_crowds.most_points));
         grids.map(|grid| grid.iter().product::<usize>()).sum()
     }
 }
@@ -119,7 +104,7 @@ pub(crate) fn place_bots(
 fn default_area(player: Spawn) -> Area {
     let [front, ..] = player.rotation.axes();
     Area {
-        position: player.position + front * IN_FRONT,
+        position: player.position + front * AIMBEAST.spawn_crowds.in_front,
         rotation: player.rotation,
         ..Area::default()
     }
@@ -131,13 +116,14 @@ fn shares(crowds: &[Crowd], most: usize) -> Vec<usize> {
     let needs: Vec<_> = crowds.iter().map(Crowd::need).collect();
     let shares = share(&needs, most);
     let least = needs.iter().zip(crowds);
-    let least = least.map(|(need, crowd)| (crowd.areas.len() * FEWEST).min(*need));
+    let least =
+        least.map(|(need, crowd)| (crowd.areas.len() * AIMBEAST.spawn_crowds.fewest).min(*need));
     let raised = shares
         .iter()
         .zip(least)
         .map(|(share, least)| least.max(*share));
     let raised: Vec<_> = raised.collect();
-    if raised.iter().sum::<usize>() <= MOST_SINGLE {
+    if raised.iter().sum::<usize>() <= AIMBEAST.spawn_crowds.most_single {
         raised
     } else {
         shares
@@ -166,7 +152,7 @@ fn grid(area: &Area, floats: bool, most: usize) -> [usize; 3] {
     if !floats {
         size.z = 0.0;
     }
-    let mut distance = CLOSEST;
+    let mut distance = AIMBEAST.spawn_crowds.closest;
     loop {
         let counts = size
             .axes()
@@ -184,9 +170,12 @@ fn most_points(map: &Map) -> usize {
     let mut areas = map.spawn_groups.iter().flat_map(|group| &group.areas);
     let places = areas.clone().count();
     if areas.all(|area| area.size == Point::default()) {
-        MOST_SINGLE
+        AIMBEAST.spawn_crowds.most_single
     } else {
-        places.clamp(MOST_POINTS, MOST_SINGLE)
+        places.clamp(
+            AIMBEAST.spawn_crowds.most_points,
+            AIMBEAST.spawn_crowds.most_single,
+        )
     }
 }
 

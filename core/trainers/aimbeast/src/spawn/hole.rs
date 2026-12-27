@@ -3,9 +3,9 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::blocks::{Block, INVISIBLE};
-use crate::common::bodies::{HALF_PLAYER, PLAYER_RADIUS};
-use crate::common::room::GAP;
+
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::Range;
 use geometry::solid::{Shape, Solid, Surface};
@@ -38,7 +38,10 @@ impl Hole {
     /// Tells whether something stays because it guides the player.
     pub(crate) fn keeps(&self, solid: &Solid) -> bool {
         let (low, high) = bounds(&solid.bodies().concat());
-        let guides = |heights: Range| low.z < heights.max - GAP && high.z > heights.min + GAP;
+        let guides = |heights: Range| {
+            low.z < heights.max - AIMBEAST.common_room.gap
+                && high.z > heights.min + AIMBEAST.common_room.gap
+        };
         self.guided.is_some_and(guides)
     }
 
@@ -56,8 +59,12 @@ impl Hole {
 
 /// Returns the space of the player's body at a point with a gap around it.
 pub(crate) fn body(middle: Point) -> Solid {
-    let width = 2.0 * (PLAYER_RADIUS + GAP);
-    let size = Point::new(width, width, 2.0 * (HALF_PLAYER + GAP));
+    let width = 2.0 * (AIMBEAST.common_bodies.player_radius + AIMBEAST.common_room.gap);
+    let size = Point::new(
+        width,
+        width,
+        2.0 * (AIMBEAST.common_bodies.half_player + AIMBEAST.common_room.gap),
+    );
     box_solid(middle, size, Surface::CharacterClip)
 }
 

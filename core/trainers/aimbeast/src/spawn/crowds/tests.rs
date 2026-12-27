@@ -1,6 +1,7 @@
 //! Tests for the places of the bots.
 
 use super::*;
+use crate::AIMBEAST;
 use crate::spawn::samples::{area, kind, map};
 use contracts::scenario::map::SpawnGroup;
 use contracts::scenario::profiles::Shape;
@@ -21,12 +22,15 @@ fn corners_out_of_reach_have_no_points() {
             spread,
             ..Area::default()
         };
-        let points = fill(&area, grid(&area, true, MOST_POINTS));
+        let points = fill(&area, grid(&area, true, AIMBEAST.spawn_crowds.most_points));
         let ahead = points.iter().map(|point| point.position.x);
         let farthest = ahead.fold(0.0, f64::max);
         let end = own / 2.0_f64.sqrt() + step / 2.0;
         assert!(farthest <= end + 0.1, "{own} {step}: {farthest}");
-        assert!(farthest > end - CLOSEST, "{own} {step}: {farthest}");
+        assert!(
+            farthest > end - AIMBEAST.spawn_crowds.closest,
+            "{own} {step}: {farthest}"
+        );
     }
     let line = Area {
         turn: Rotation::from_degrees(0.0, 0.0, 1.0),

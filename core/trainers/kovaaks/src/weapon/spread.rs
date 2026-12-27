@@ -5,10 +5,6 @@ mod tests;
 
 use support::settings::parse_signed;
 
-/// Time in seconds of one frame in the game. Players decide about it, and many who train to aim have
-/// a screen for 240 frames in a second.
-pub(crate) const PLAYED_FRAME: f64 = 1.0 / 240.0;
-
 /// How the angle of a spread changes, in degrees (docs/porting-followup.md, C-003).
 #[derive(Default, Clone, Copy)]
 pub(crate) struct Growth {

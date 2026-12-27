@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use geometry::mesh::{Axis, Part};
 use geometry::solid::Shape;
 
@@ -26,12 +27,6 @@ const DOOR_FRAME: [([f64; 3], [f64; 3]); 3] = [
     ([111.3, -29.4, 0.0], [160.7, 30.2, 399.4]),
     ([-111.3, -29.4, 350.1], [111.3, 30.2, 407.6]),
 ];
-
-/// The top of a tiled roof from its ridge down to the right side: how far to the right and how high.
-const ROOF: [[f64; 2]; 4] = [[0.0, 200.0], [33.6, 153.0], [144.0, 71.0], [332.8, 0.0]];
-
-/// Thickness of a tiled roof.
-const TILES: f64 = 18.0;
 
 /// Returns the outline of a pillar with eight sides from half of its width and half of the length of
 /// its sides.
@@ -95,13 +90,13 @@ fn read_box(text: &str) -> Option<Part> {
 fn roof() -> Vec<Part> {
     let sides = [1.0, -1.0].into_iter();
     let pieces = sides.flat_map(|side| {
-        ROOF.windows(2).map(move |ends| {
+        KOVAAKS.map_props.roof.windows(2).map(move |ends| {
             let [[from, high], [to, low]] = [ends[0], ends[1]];
             let outline = [
                 [side * from, high],
                 [side * to, low],
-                [side * to, low - TILES],
-                [side * from, high - TILES],
+                [side * to, low - KOVAAKS.map_props.tiles],
+                [side * from, high - KOVAAKS.map_props.tiles],
             ];
             Part::extruded(Axis::X, [-512.0, 0.0], &outline)
         })

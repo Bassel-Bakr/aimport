@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::file::json::LENGTH;
+use crate::KOVAAKS;
 use crate::file::objects::vector_text;
 use crate::map::light;
 use crate::map::pieces::{Form, Piece, Pieces, Shown, masks};
@@ -23,9 +23,6 @@ const NO_SPAWNS: &str = "the spawn points of this map are too unusual to repeat"
 
 /// Reason to keep the old spawn points.
 const SHARED: &str = "the player and the bots are in the same team here and share their spawn points, so the old ones have to stay";
-
-/// Most indices in a line of the file.
-const LINE: usize = 60;
 
 /// What stands for the mesh until the rest of its object is written.
 const MESH: &str = "@mesh";
@@ -79,10 +76,10 @@ impl Pieces<'_> {
             "name": "DefaultNoCollision",
             "procedural": MESH,
             "rotation": vector_text(Point::default()),
-            "scale": vector_text(Point::new(1.0, 1.0, 1.0) * (longest / self.scale / LENGTH)),
+            "scale": vector_text(Point::new(1.0, 1.0, 1.0) * (longest / self.scale / KOVAAKS.file_json.length)),
             "type": "brush",
         });
-        let shrink = LENGTH / (self.scale * longest);
+        let shrink = KOVAAKS.file_json.length / (self.scale * longest);
         let sections = coats.iter().map(|coat| section(coat, low, shrink, turn));
         let mesh = format!("[\r\n{}\r\n]", sections.collect::<Vec<_>>().join(",\r\n"));
         self.push(object_text(&object).replace(&format!("\"{MESH}\""), &mesh));
@@ -161,7 +158,9 @@ fn section(coat: &Coat, low: Point, shrink: f64, turn: Rotation) -> String {
         .flatten()
         .map(usize::to_string)
         .collect();
-    let indices = indices.chunks(LINE).map(|line| line.join(","));
+    let indices = indices
+        .chunks(KOVAAKS.map_pieces_shapes.line)
+        .map(|line| line.join(","));
     let normals = if coat.light.is_empty() {
         normals(coat)
     } else {

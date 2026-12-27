@@ -5,12 +5,13 @@
 //! are factors of shapes whose real size comes from the game's own bot and its
 //! meshes.
 
+use crate::AIMBEAST;
 use std::error::Error;
 
 use crate::body::growth;
 use crate::body::growth::IN_PLACE;
 use crate::body::write::{body_records, gain_loss, health_records, physics_records};
-use crate::common::engine::FRAME;
+
 use crate::common::kinds::shared;
 use crate::common::steering as drag;
 use crate::common::steering::Steering;
@@ -47,9 +48,6 @@ use contracts::scenario::profiles::{Bot, Range};
 use contracts::scenario::{BotKind, Order, Scenario, Sourced};
 use contracts::trainer::Search;
 use simulation::zones::Fate;
-
-/// Delay in seconds from which a bot never comes back within a run.
-const NEVER: f64 = 100.0;
 
 /// Reason for bots that only help others.
 const HELPER: &str =
@@ -300,14 +298,14 @@ fn spawn_delay(kinds: &[&BotKind], count: i32, reasons: &mut Vec<&'static str>) 
     if differs {
         reasons.push("all Aimbeast bots share one spawn delay, so the most common one is used");
     }
-    if delay.max >= NEVER {
+    if delay.max >= AIMBEAST.write_bots.never {
         reasons.push("Aimbeast bots always come back, but these never do");
         return None;
     }
     if delay.max == 0.0 {
         return None;
     }
-    if count > 1 && delay.max > FRAME {
+    if count > 1 && delay.max > AIMBEAST.common_engine.frame {
         reasons.push("Aimbeast waits for the delay before every spawn, one bot after the other");
     }
     Some(delay)

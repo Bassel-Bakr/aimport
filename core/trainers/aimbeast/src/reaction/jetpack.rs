@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use contracts::SCENARIO;
 use physics::PHYSICS;
 use std::mem;
@@ -15,9 +16,6 @@ use crate::file::parts::{NamedValue, number};
 use physics::heights::body::{Body, Drive};
 use physics::heights::dice::Dice;
 use physics::heights::pushed::{Lift, Pushed, ends};
-
-/// Top speed of a jetpack without a limit.
-pub(crate) const NO_LIMIT: f64 = 100_000.0;
 
 /// A jump at each start of a jetpack that has no force.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -68,7 +66,7 @@ impl Settings {
             off: ends(rhythm.interval),
             starts: rhythm.starts,
             stops: rhythm.stops,
-            fastest: NO_LIMIT,
+            fastest: AIMBEAST.reaction_jetpack.no_limit,
             gravity: target.gravity,
             terminal: target.terminal(),
             braking: 0.0,

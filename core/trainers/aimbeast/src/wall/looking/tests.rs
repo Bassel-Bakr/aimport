@@ -1,7 +1,8 @@
 //! Tests for bots that look for walls.
 
 use super::*;
-use crate::wall::write::WHOLE;
+use crate::AIMBEAST;
+
 use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scenario::{BotKind, Sourced};
 use geometry::solid::{Shape, Solid, Surface};
@@ -104,7 +105,7 @@ fn turns(range: f64, wall: Side, path: &[(f64, f64)]) -> Vec<(f64, Side)> {
 fn bots_turn_at_walls_like_in_the_game() {
     Table::read("aimbeast/walls").check(&[], 24, |row| {
         let [range, share] = SETTINGS.map(|column| row.number(column));
-        if share != WHOLE {
+        if share != AIMBEAST.wall_write.whole {
             return Finding::NoRule;
         }
         let side = |name| match name {

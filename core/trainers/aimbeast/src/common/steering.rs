@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use contracts::scenario::profiles::{Bot, Movement, Pattern};
 
 /// Reason for a bot that turns around in the air without the help of friction.
@@ -12,12 +13,6 @@ const STRONGER: &str =
 
 /// Reason for a character that keeps more of its speed in the air.
 pub(crate) const DRIFTS: &str = "friction in the air does not slow it down";
-
-/// Smallest share of its friction on the ground that a bot keeps, so that it still stops there.
-const LEAST: f64 = 0.01;
-
-/// How often the interval with the friction on the ground is cut in half.
-const HALVINGS: usize = 40;
 
 /// What turns a character around and stops it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,8 +139,11 @@ fn matching_friction(movement: &Movement, acceleration: f64) -> f64 {
     let strength =
         |friction: f64, acceleration| acceleration * gain(friction * movement.speed / acceleration);
     let goal = strength(movement.friction, movement.acceleration);
-    let mut limits = [movement.friction * LEAST, movement.friction];
-    for _ in 0..HALVINGS {
+    let mut limits = [
+        movement.friction * AIMBEAST.common_steering.least,
+        movement.friction,
+    ];
+    for _ in 0..AIMBEAST.common_steering.halvings {
         let middle = (limits[0] + limits[1]) / 2.0;
         limits[usize::from(strength(middle, acceleration) >= goal)] = middle;
     }

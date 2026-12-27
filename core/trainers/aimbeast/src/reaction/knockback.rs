@@ -15,23 +15,14 @@
 //! starts with it. One that moves by itself or touches the ground soon loses that speed. One that
 //! floats and stands still keeps it for good, so no bot is pushed if there is one of these.
 
+use crate::AIMBEAST;
 use crate::common::kinds::shared;
-use crate::common::weapons::{PUSH, first_weapon, merged_bullets};
+use crate::common::weapons::{first_weapon, merged_bullets};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use crate::reaction::hits::Hits;
 use contracts::scenario::profiles::{Bot, Knockback, Range, Weapon};
 use contracts::scenario::{BotKind, Scenario};
-
-/// Share of its time in the air from which a bot is hardly ever on the ground.
-const NEARLY_ALWAYS: f64 = 0.9;
-
-/// Part of its push that a bot gets if it only walks. In simulations, it then goes about as
-/// far as one that stays on the ground.
-const LIFTED: f64 = 0.5;
-
-/// Control in the air of a bot that moves there as it does on the ground.
-const FULL_CONTROL: f64 = 1.0;
 
 /// Reason for bots that hits push differently.
 const SHARED: &str = "all bots are pushed equally hard, so the most common one decides how hard";
@@ -108,7 +99,7 @@ pub(crate) fn records(
     ];
     let losses = losses.into_iter().filter(|(is_lost, _)| *is_lost);
     reasons.extend(losses.map(|(_, reason)| reason));
-    let speed = number(speed * merged_bullets(weapon) / PUSH);
+    let speed = number(speed * merged_bullets(weapon) / AIMBEAST.common_weapons.push);
     vec![("GroundKnockback", speed.clone()), ("AirKnockback", speed)]
 }
 
@@ -127,7 +118,10 @@ pub(crate) fn bot_records(
     }
     reasons.push(FREE);
     vec![
-        ("AirControl", number(FULL_CONTROL)),
+        (
+            "AirControl",
+            number(AIMBEAST.reaction_knockback.full_control),
+        ),
         ("ForceMaxAirAcceleration?", Value::Bool(true)),
     ]
 }
@@ -216,9 +210,10 @@ impl<'a> PushingHits<'a> {
         let [ground, air] = self.speeds(bot).map(|speed| speed + level);
         let time_in_air = (self.time_in_air)(bot);
         if self.only_walks(bot) || (time_in_air == 0.0 && ground == 0.0) {
-            return Some(LIFTED * ground);
+            return Some(AIMBEAST.reaction_knockback.lifted * ground);
         }
-        let is_kept = time_in_air >= NEARLY_ALWAYS || [ground, air] == [0.0; 2];
+        let is_kept =
+            time_in_air >= AIMBEAST.reaction_knockback.nearly_always || [ground, air] == [0.0; 2];
         is_kept.then_some(air)
     }
 

@@ -4,15 +4,16 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::file::header::limit;
-use crate::session::INFINITE_TIME;
+
 use contracts::scenario::profiles::Range;
 use contracts::scenario::{Scenario, Sourced};
 use support::settings::{Settings, parse_number};
 
 /// Reads what a scenario says about the run. Everything else of it is empty.
 pub(crate) fn read(top: &Settings) -> Scenario {
-    let infinite = top.number("Timelimit").unwrap_or_default() >= INFINITE_TIME;
+    let infinite = top.number("Timelimit").unwrap_or_default() >= KOVAAKS.session.infinite_time;
     Scenario {
         time_limit: time_limit(top),
         infinite_time: top.sourced(infinite, &["Timelimit"]),

@@ -4,8 +4,9 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::profiles::PROFILES;
-use crate::wall::read::{USUAL_RANGE, USUAL_SHARE};
+
 use crate::wall::search::{Gait, Keeping, Settings, Target};
 use crate::wall::write::Turns;
 use contracts::Effort;
@@ -13,29 +14,6 @@ use contracts::scenario::profiles::{Bot, Half, Pattern, Start, WallTurn};
 use contracts::trainer::Search;
 use physics::walls::{Room, Walker};
 use simulation::judge::Judge;
-
-/// Range in which a bot looks for walls, as a share of its radius. A round body that moves ahead and to
-/// the side at once is 0.41 of its radius from a wall when it touches the wall.
-const RANGE: f64 = 0.5;
-
-/// Other ranges that are tried, of which the last one is that of a bot by itself.
-const OTHERS: [f64; 2] = [0.0, USUAL_RANGE * USUAL_SHARE];
-
-/// More ranges for a bot that walls throw back in the source, and for a thorough search. They hardly help
-/// any other bot and take three times as long.
-const WIDE: [f64; 3] = [120.0, 200.0, 350.0];
-
-/// The ranges to the sides, and those ahead and back, for a bot that others push away from walls.
-const PUSHED: [f64; 8] = [0.0, 60.0, 120.0, 200.0, 350.0, 500.0, 750.0, 1000.0];
-
-/// How many times stronger its control in the air can be.
-const STRENGTHS: [f64; 4] = [1.0, 2.0, 4.0, 12.0];
-
-/// How many times faster it can be if others push it.
-const SPEEDS: [f64; 8] = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0];
-
-/// Number of runs with which settings are compared, and with which a thorough search does it.
-const RUNS: [u64; 2] = [8, 16];
 
 /// How a new bot turns around.
 #[derive(Debug)]
@@ -73,34 +51,46 @@ impl NewTurns {
             walker.filter(|_| is_late)
         };
         let radius = bot.character.hitbox.radius;
-        let range = walls.map_or(0.0, |_| RANGE * radius);
+        let range = walls.map_or(0.0, |_| AIMBEAST.wall_turns.range * radius);
         let is_thrown = is_thrown_back(bot);
         let strengths = if is_thrown {
-            &STRENGTHS[..]
+            &AIMBEAST.wall_turns.strengths[..]
         } else {
-            &STRENGTHS[..1]
+            &AIMBEAST.wall_turns.strengths[..1]
         };
         let is_wide = is_thrown || effort == Effort::Thorough;
-        let wider = if is_wide { &WIDE[..] } else { &[] };
+        let wider = if is_wide {
+            &AIMBEAST.wall_turns.wide[..]
+        } else {
+            &[]
+        };
         let is_pushed = room.is_some_and(|room| room.pushers.push_aside());
-        let usual = [RANGE * radius];
-        let usual = usual.iter().chain(&OTHERS).chain(wider);
+        let usual = [AIMBEAST.wall_turns.range * radius];
+        let others = [
+            0.0,
+            AIMBEAST.wall_read.usual_range * AIMBEAST.wall_read.usual_share,
+        ];
+        let usual = usual.iter().chain(&others).chain(wider);
         let sides = match walls {
-            _ if is_pushed => PUSHED.to_vec(),
+            _ if is_pushed => AIMBEAST.wall_turns.pushed.to_vec(),
             None if !is_thrown => vec![0.0],
             _ => usual.copied().collect(),
         };
         let moves_ahead = patterns.get(main).is_some_and(|it| it.forward.is_some());
         let ends = if is_pushed && moves_ahead {
-            &PUSHED[..]
+            &AIMBEAST.wall_turns.pushed[..]
         } else {
-            &PUSHED[..1]
+            &AIMBEAST.wall_turns.pushed[..1]
         };
-        let speeds = if is_pushed { &SPEEDS[1..] } else { &[] };
+        let speeds = if is_pushed {
+            &AIMBEAST.wall_turns.speeds[1..]
+        } else {
+            &[]
+        };
         let strengths = strengths.iter().map(|strength| (*strength, 1.0));
         let gaits = strengths.chain(speeds.iter().map(|speed| (1.0, *speed)));
         let gaits = gaits.map(|(strength, speed)| Gait::new(bot, strength, speed));
-        let runs = RUNS[usize::from(effort == Effort::Thorough)];
+        let runs = AIMBEAST.wall_turns.runs[usize::from(effort == Effort::Thorough)];
         let walkers: Vec<_> = patterns.iter().map(walker).collect();
         let pairs = patterns.iter().zip(&walkers);
         let begins = pairs.map(|(pattern, walker)| {

@@ -3,6 +3,7 @@
 //! other abilities (see [`crate::common::tries`]), and only on the ground unless the push also comes in
 //! the air (docs/porting-followup.md, C-034 and C-049).
 
+use crate::KOVAAKS;
 use crate::common::heading::{is_along, is_side};
 use crate::common::tries::{Timing, Tries};
 use crate::file::sections::{Pair, Sections, show};
@@ -10,9 +11,6 @@ use crate::file::templates::DASH;
 use crate::file::text::format_number;
 use contracts::report::Report;
 use contracts::scenario::profiles::{Boost, Bot, Heading};
-
-/// Time in seconds that nobody notices.
-const UNNOTICED: f64 = 0.02;
 
 /// Reason for random times between two pushes.
 const SPREAD: &str =
@@ -75,7 +73,7 @@ fn ability(boost: &Boost) -> Vec<Pair> {
 
 /// Says what the ability cannot do like the push up of a bot that tries its abilities like this.
 fn losses(boost: &Boost, tries: Tries) -> impl Iterator<Item = &'static str> + use<> {
-    let soon = tries.step + 2.0 * tries.wait + UNNOTICED;
+    let soon = tries.step + 2.0 * tries.wait + KOVAAKS.flight_write.unnoticed;
     let to_side = boost.along.is_some_and(|along| is_side(along.heading));
     let reasons = [
         (boost.pause.min < boost.pause.max, SPREAD),

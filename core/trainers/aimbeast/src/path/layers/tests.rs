@@ -1,6 +1,7 @@
 //! Tests for the layers of tracks.
 
 use super::*;
+use crate::AIMBEAST;
 use crate::path::samples::along;
 use crate::path::ways::bent;
 use contracts::scenario::map::Path;
@@ -22,7 +23,7 @@ fn ways_back_along_corners_get_one_layer() {
     assert!(!tracks[0].blocked().is_empty());
     let walls = Obstacles::default();
     let deeper = layer(&mut tracks, Point::default(), &[], &walls, true);
-    assert_eq!(deeper, Some(vec![reach(8.0) + ALLOWED]));
+    assert_eq!(deeper, Some(vec![reach(8.0) + AIMBEAST.path_gates.allowed]));
     let nearer = tracks[0].paces.iter().filter(|pace| **pace > 280.0);
     assert!(nearer.count() >= 5, "{:?}", tracks[0].paces);
     assert!(tracks[0].blocked().is_empty());

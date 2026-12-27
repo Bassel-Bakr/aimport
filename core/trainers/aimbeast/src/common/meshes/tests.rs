@@ -1,6 +1,7 @@
 //! Tests for the shapes of the blocks.
 
 use super::*;
+use crate::AIMBEAST;
 use crate::map::build::build;
 use contracts::scenario::map::Map;
 use geometry::mesh::Placement;
@@ -141,7 +142,7 @@ fn written_solids_are_read_again() {
         Shape::Cone,
         Shape::Quarter,
         Shape::Cove,
-        Shape::Tube(HOLE),
+        Shape::Tube(AIMBEAST.common_blocks.hole),
         Shape::Convex(wedge.concat()),
     ] {
         let solid = Solid {

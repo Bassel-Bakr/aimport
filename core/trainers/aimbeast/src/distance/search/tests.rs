@@ -1,6 +1,7 @@
 //! Tests for distances.
 
 use super::*;
+use crate::AIMBEAST;
 use crate::distance::write::pauses;
 use contracts::scenario::profiles::{Half, Held, Jumps, Movement, Pattern};
 use physics::distances::{Rule, Way};
@@ -257,7 +258,8 @@ fn target(time: f64, effort: Effort) -> Target {
 /// those of the formula, in runs that the search has not seen.
 fn gaps(target: &Target) -> [f64; 2] {
     let found = target.tune().expect("the formula is not the best");
-    let runs = LAST + LAST_RUNS..LAST + 2 * LAST_RUNS;
+    let runs = AIMBEAST.distance_search.last + AIMBEAST.distance_search.last_runs
+        ..AIMBEAST.distance_search.last + 2 * AIMBEAST.distance_search.last_runs;
     let course = Course::new(&target.keeper, target.start, runs);
     let course = course.expect("the bot turns around");
     [found, target.formula].map(|settings| target.gap(&course, &settings))
@@ -348,7 +350,10 @@ fn jumping_bots_are_judged_in_their_room() {
         let found = judge.changed_distances(|bot| target.apply(bot), Some(sweep));
         yardstick.gap(&found.expect("the bot lives"))
     });
-    assert!(judged < CLEARLY * alone, "{judged} {alone}");
+    assert!(
+        judged < AIMBEAST.distance_search.clearly * alone,
+        "{judged} {alone}"
+    );
 }
 
 /// A bot without pauses gets no records for them.

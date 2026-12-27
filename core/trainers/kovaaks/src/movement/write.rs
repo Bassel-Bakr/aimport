@@ -4,12 +4,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::common::engine::pull;
 use crate::file::format::Section;
 use crate::file::recordings::{Recording, Step};
 use crate::file::sections::{Pair, Sections, profile_name, show};
 use crate::file::templates::DODGE;
-use crate::file::text::{SHORTEST_DELAY, format_number};
+use crate::file::text::format_number;
 use crate::movement::pieces::{Piece, cut, recorded, stay};
 use contracts::SCENARIO;
 use contracts::report::Report;
@@ -23,26 +24,6 @@ use contracts::scenario::profiles::{
 /// Reason for a bot whose times go on when its movement profile changes.
 const ANEW: &str = "KovaaKs begins the time of a way anew when the movement profile changes, so the way at each change \
                     takes another time";
-
-/// Seconds of fuel, and of new fuel in each second, that never runs out.
-const ENDLESS: f64 = 999.0;
-
-/// Lowest limit for the speed of falling that is written, because 0 means none.
-const SLOWEST_FALL: f64 = 0.001;
-
-/// Lowest speed in cm/s of a flight for which its friction is computed.
-const SLOWEST: f64 = 1.0;
-
-/// Smallest way ahead for each part sideways that is written, because 0 means 1.
-const SMALLEST_PART: f64 = 0.01;
-
-/// Largest difference between two times that count as the same, as a share of the
-/// longest one.
-const NEAR: f64 = 0.01;
-
-/// Shortest time in seconds in which a bot ignores hits after a reaction, as files have it. With
-/// 0, it would ignore them forever.
-const SHORTEST_COOLDOWN: f64 = 0.01;
 
 /// Settings of a pattern that follows the path of the spawn point, and turns to the next waypoint at
 /// once.
@@ -122,7 +103,10 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         ("MaxSpeed", movement.speed),
         ("StrafeSpeedMult", movement.directions.sideways),
         ("BackSpeedMult", movement.directions.back),
-        ("ForwardSpeedBias", forward_part.max(SMALLEST_PART)),
+        (
+            "ForwardSpeedBias",
+            forward_part.max(KOVAAKS.movement_write.smallest_part),
+        ),
         ("MaxCrouchSpeed", movement.crouch_speed),
         ("Acceleration", movement.acceleration),
         ("CrouchingAcceleration", movement.acceleration),
@@ -146,7 +130,7 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         pairs.push(("AirJumpVelocity", format_number(air.speed)));
     }
     if let Some(speed) = movement.fall_speed {
-        let speed = format_number(speed.max(SLOWEST_FALL));
+        let speed = format_number(speed.max(KOVAAKS.movement_write.slowest_fall));
         pairs.push(("TerminalVelocity", speed));
     }
     pairs.extend(
@@ -164,9 +148,18 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
                 "JetpackAirControlWithThrust",
                 format_number(jetpack.air_control),
             ),
-            ("JetpackActivationDelay", format_number(SHORTEST_DELAY)),
-            ("JetpackFullFuelTime", format_number(ENDLESS)),
-            ("JetpackFuelIncPerSec", format_number(ENDLESS)),
+            (
+                "JetpackActivationDelay",
+                format_number(KOVAAKS.file_text.shortest_delay),
+            ),
+            (
+                "JetpackFullFuelTime",
+                format_number(KOVAAKS.movement_write.endless),
+            ),
+            (
+                "JetpackFuelIncPerSec",
+                format_number(KOVAAKS.movement_write.endless),
+            ),
             ("JetpackFuelRegensInAir", true.to_string()),
         ]);
     }
@@ -178,7 +171,7 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
 fn flight(flight: Flight, movement: &Movement) -> [Pair; 8] {
     let pull = movement.gravity * SCENARIO.map.gravity;
     let stopping = flight.stopping.unwrap_or_else(|| {
-        let speed = flight.up_speed.max(SLOWEST);
+        let speed = flight.up_speed.max(KOVAAKS.movement_write.slowest);
         Flight::friction_like(flight.up_acceleration, speed)
     });
     let number = format_number;
@@ -506,7 +499,9 @@ fn at_hits(reaction: Reaction, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
         .iter()
         .map(|key| (*key, true.to_string()))
         .collect();
-    let cooldown = reaction.cooldown.max(SHORTEST_COOLDOWN);
+    let cooldown = reaction
+        .cooldown
+        .max(KOVAAKS.movement_write.shortest_cooldown);
     let numbers = [
         ("DamageReactionChanceToIgnore", 1.0 - reaction.chance),
         ("DamageReactionCooldown", cooldown),
@@ -586,7 +581,7 @@ fn changes(
         };
         let kept = base.times(factor);
         let step = (kept.min - time.min).abs().max((kept.max - time.max).abs());
-        if step > NEAR * longest.max {
+        if step > KOVAAKS.movement_write.near * longest.max {
             reasons.push("KovaaKs has the same spread of times for both directions");
         }
         pairs.push((key, format_number(factor)));

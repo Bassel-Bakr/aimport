@@ -7,11 +7,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use physics::PHYSICS;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::reaction::jetpack::{Jump, NO_LIMIT, Settings};
+use crate::reaction::jetpack::{Jump, Settings};
 use contracts::Effort;
 use contracts::trainer::Search;
 use physics::heights::dice::Dice;
@@ -23,48 +24,6 @@ use physics::heights::search::{Genes, Size, search};
 use support::parallel::in_parallel;
 use support::tables;
 use support::tables::Table;
-
-/// Number of runs that show how the bot moves with its pushes.
-const SOURCE_RUNS: usize = 2000;
-
-/// Number of runs that decide between the best settings in the end.
-const LAST_RUNS: usize = 1500;
-
-/// Number of the best settings that take part in that.
-const FINALISTS: usize = 4;
-
-/// How far the best known settings of most targets still are from them.
-const REACHABLE: f64 = 0.07;
-
-/// The first runs of a search are so much fewer than all of them.
-const FIRST_PART: usize = 4;
-
-/// Settings whose cost in the first runs is higher than another one times this are hopeless.
-const HOPELESS: f64 = 1.25;
-
-/// Seed of the runs with the pushes.
-const SOURCE_SEED: u64 = 9;
-
-/// Seed of the runs of the search.
-const SEARCH_SEED: u64 = 77;
-
-/// Seed of the last runs, of which the search has seen none.
-const LAST_SEED: u64 = 9_000_000;
-
-/// Makes the seeds of two runs that follow each other very different.
-const SPREAD: u64 = 0x1234_5678_9ABC_DEF1;
-
-/// Highest values that a first look at a bot tells apart: its speed and the time of a move.
-const FIRST_SCALES: [f64; 2] = [3000.0, 60.0];
-
-/// The same for all others, as multiples of the means in the first one.
-const SCALES: [f64; 2] = [4.0, 5.0];
-
-/// A speed with a gene from here on has no limit.
-const ENDLESS: f64 = 1.45;
-
-/// The gene of the braking is that much higher than the braking, so that the lowest ones mean none.
-const NO_BRAKING: f64 = 0.5;
 
 /// Number of settings that the search changes.
 const GENES: usize = 14;
@@ -78,24 +37,6 @@ const TERMINAL_GENE: usize = 12;
 /// Places of the distance to the ceiling, of the top speed and of the braking, which only matter for a
 /// jetpack with a force.
 const FORCE_GENES: [usize; 3] = [1, 10, 13];
-
-/// Lowest and highest genes, in the order of [`Target::genes`].
-const LIMITS: [[f64; 2]; GENES] = [
-    [0.0, 0.7],
-    [0.0, 0.6],
-    [0.5, 3.5],
-    [0.0, 0.9],
-    [0.1, 5.0],
-    [0.0, 0.95],
-    [0.05, 5.0],
-    [0.0, 0.95],
-    [0.2, 1.0],
-    [0.2, 1.0],
-    [0.1, 1.5],
-    [0.5, 3.5],
-    [0.1, 1.5],
-    [0.0, 12.0],
-];
 
 /// How large a search is, with the number of runs for each settings.
 #[derive(Debug, Clone, Copy)]
@@ -118,7 +59,7 @@ impl Plan {
             people,
             generations,
             patience,
-            reachable: REACHABLE,
+            reachable: AIMBEAST.reaction_tuning.reachable,
         };
         Some(Self { size, runs })
     }
@@ -158,12 +99,13 @@ struct Target {
 impl Target {
     /// Plays a bot with its pushes. There is nothing to compare if it does not move.
     fn new(pushed: &Pushed, formula: Settings, keeps_fall: bool) -> Option<Self> {
-        let mut dice = Dice(SOURCE_SEED);
-        let mut pattern = Vec::with_capacity(SOURCE_RUNS * PHYSICS.clock.length);
-        for _ in 0..SOURCE_RUNS {
+        let mut dice = Dice(AIMBEAST.reaction_tuning.source_seed);
+        let mut pattern =
+            Vec::with_capacity(AIMBEAST.reaction_tuning.source_runs * PHYSICS.clock.length);
+        for _ in 0..AIMBEAST.reaction_tuning.source_runs {
             pushed.play(&mut dice, &mut pattern);
         }
-        let [speed, time] = FIRST_SCALES;
+        let [speed, time] = AIMBEAST.reaction_tuning.first_scales;
         let room = pushed.room;
         let first = Look::new(&pattern, pushed.bounds(), &Scales { room, speed, time });
         let [speed, way, time] = first.means;
@@ -172,8 +114,8 @@ impl Target {
         }
         let scales = Scales {
             room,
-            speed: SCALES[0] * speed,
-            time: SCALES[1] * time,
+            speed: AIMBEAST.reaction_tuning.scales[0] * speed,
+            time: AIMBEAST.reaction_tuning.scales[1] * time,
         };
         Some(Self {
             bounds: pushed.bounds(),
@@ -200,7 +142,7 @@ impl Target {
     fn count(&self, counts: &mut Counts, settings: &Settings, runs: Range<usize>, seed: u64) {
         let mut pattern = Vec::with_capacity(runs.len() * PHYSICS.clock.length);
         for run in runs {
-            let mut dice = Dice((seed + run as u64).wrapping_mul(SPREAD));
+            let mut dice = Dice((seed + run as u64).wrapping_mul(AIMBEAST.reaction_tuning.spread));
             settings.play(self.bounds, self.start, &mut dice, &mut pattern);
         }
         counts.add(&pattern, self.bounds, &self.scales);
@@ -214,14 +156,24 @@ impl Target {
     /// Returns the cost of some settings in the first runs of the search and in all of them. Those
     /// that are hopeless after the first runs do not play the others.
     fn race(&self, settings: &Settings, runs: usize, highest: f64) -> [f64; 2] {
-        let part = runs / FIRST_PART;
+        let part = runs / AIMBEAST.reaction_tuning.first_part;
         let mut counts = Counts::new();
-        self.count(&mut counts, settings, 0..part, SEARCH_SEED);
+        self.count(
+            &mut counts,
+            settings,
+            0..part,
+            AIMBEAST.reaction_tuning.search_seed,
+        );
         let first = self.gap(&counts);
-        if first > highest * HOPELESS {
+        if first > highest * AIMBEAST.reaction_tuning.hopeless {
             return [first, f64::INFINITY];
         }
-        self.count(&mut counts, settings, part..runs, SEARCH_SEED);
+        self.count(
+            &mut counts,
+            settings,
+            part..runs,
+            AIMBEAST.reaction_tuning.search_seed,
+        );
         [first, self.gap(&counts)]
     }
 
@@ -273,14 +225,19 @@ impl Target {
             settings.terminal / self.speed(),
             settings.braking,
         ];
-        std::array::from_fn(|gene| genes[gene].clamp(LIMITS[gene][0], LIMITS[gene][1]))
+        std::array::from_fn(|gene| {
+            genes[gene].clamp(
+                AIMBEAST.reaction_tuning.limits[gene][0],
+                AIMBEAST.reaction_tuning.limits[gene][1],
+            )
+        })
     }
 
     /// Turns genes into settings.
     fn express(&self, genes: &Genes<GENES>) -> Settings {
         let range = |middle: f64, spread: f64| [middle * (1.0 - spread), middle * (1.0 + spread)];
         let speed = |gene: f64, highest| {
-            if gene < ENDLESS {
+            if gene < AIMBEAST.reaction_tuning.endless {
                 gene * self.speed()
             } else {
                 highest
@@ -313,10 +270,10 @@ impl Target {
             off: range(genes[6], genes[7]),
             starts: genes[8],
             stops: genes[9],
-            fastest: speed(genes[10], NO_LIMIT),
+            fastest: speed(genes[10], AIMBEAST.reaction_jetpack.no_limit),
             gravity,
             terminal,
-            braking: (genes[13] - NO_BRAKING).max(0.0),
+            braking: (genes[13] - AIMBEAST.reaction_tuning.no_braking).max(0.0),
             jump,
         }
     }
@@ -329,7 +286,7 @@ impl Target {
     /// Returns the limits of all genes. Those of the fall are fixed if it has to stay as it is, and
     /// those that belong to a force if there is none.
     fn limits(&self, start: &Genes<GENES>) -> [[f64; 2]; GENES] {
-        let mut limits = LIMITS;
+        let mut limits = AIMBEAST.reaction_tuning.limits;
         let fall = [GRAVITY_GENE, TERMINAL_GENE].into_iter();
         let force = FORCE_GENES.into_iter().filter(|_| self.jumps());
         for gene in fall.filter(|_| self.keeps_fall).chain(force) {
@@ -348,11 +305,15 @@ impl Target {
         });
         let best = found
             .iter()
-            .take(FINALISTS)
+            .take(AIMBEAST.reaction_tuning.finalists)
             .map(|genes| self.express(genes));
         let finalists: Vec<_> = [self.formula].into_iter().chain(best).collect();
         let costs = in_parallel(&finalists, |settings| {
-            self.cost(settings, LAST_RUNS, LAST_SEED)
+            self.cost(
+                settings,
+                AIMBEAST.reaction_tuning.last_runs,
+                AIMBEAST.reaction_tuning.last_seed,
+            )
         });
         let results = finalists.into_iter().zip(costs);
         let (best, _) = results.min_by(|(_, one), (_, other)| one.total_cmp(other))?;

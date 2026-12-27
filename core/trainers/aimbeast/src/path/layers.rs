@@ -3,16 +3,11 @@
 #[cfg(test)]
 mod tests;
 
-use crate::path::gates::{ALLOWED, direction, reach};
-use crate::path::track::{NEIGHBOURS, Track};
+use crate::AIMBEAST;
+use crate::path::gates::{direction, reach};
+use crate::path::track::Track;
 use geometry::space::{Point, off_line};
 use physics::obstacles::Obstacles;
-
-/// Most layers in depth of all tracks.
-const MOST_LAYERS: usize = 4;
-
-/// Least distance of a layer to the player, as a share of that of the path.
-const NEAREST: f64 = 0.5;
 
 /// A point of a track in its layer.
 struct Placed {
@@ -46,8 +41,9 @@ impl Placed {
             off_line(other.place, before, one.place) <= gap
         };
         let is_close = (self.place - other.place).length() <= gap;
-        let has_ways = with_ways && apart > NEIGHBOURS + 1;
-        apart > NEIGHBOURS && is_close || has_ways && (is_on(self, other) || is_on(other, self))
+        let has_ways = with_ways && apart > AIMBEAST.path_track.neighbours + 1;
+        apart > AIMBEAST.path_track.neighbours && is_close
+            || has_ways && (is_on(self, other) || is_on(other, self))
     }
 }
 
@@ -87,7 +83,7 @@ fn stack(
         let count = track.points.len() - 1;
         let mut layers = Vec::with_capacity(count);
         let mut current = 0;
-        let step = side * (reach(track.radius) + ALLOWED);
+        let step = side * (reach(track.radius) + AIMBEAST.path_gates.allowed);
         for index in 0..count {
             let point = track.points[index];
             let moved = |layer: usize| point + direction(point - eyes) * (layer as f64 * step);
@@ -107,11 +103,12 @@ fn stack(
                 let near_obstacle = fixed.any(|&(other_place, radius)| {
                     (other_place - place).length() <= reach(track.radius) / 2.0 + radius
                 });
-                let is_far = (place - eyes).length() >= NEAREST * (point - eyes).length();
+                let is_far = (place - eyes).length()
+                    >= AIMBEAST.path_layers.nearest * (point - eyes).length();
                 !near_points && !near_obstacle && is_far
             };
             if !is_free(current) {
-                current = (0..MOST_LAYERS).find(|&layer| is_free(layer))?;
+                current = (0..AIMBEAST.path_layers.most_layers).find(|&layer| is_free(layer))?;
             }
             placed.push(Placed {
                 track: number,

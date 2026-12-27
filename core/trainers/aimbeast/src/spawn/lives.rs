@@ -1,6 +1,6 @@
 //! Gives bots a life time that zones kill, because nothing in Aimbeast hurts a bot.
 
-use crate::common::engine::FRAME;
+use crate::AIMBEAST;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use simulation::zones::Fate;
@@ -21,6 +21,9 @@ pub(crate) fn add(fate: &Fate, records: &mut Vec<NamedValue>, reasons: &mut Vec<
     reasons.extend((!life.is_fixed).then_some(VARIES));
     records.extend([
         ("LifeTime?", Value::Bool(true)),
-        ("LifeTime", number(life.time.max(FRAME))),
+        (
+            "LifeTime",
+            number(life.time.max(AIMBEAST.common_engine.frame)),
+        ),
     ]);
 }

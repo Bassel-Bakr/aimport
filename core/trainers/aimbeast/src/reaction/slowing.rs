@@ -11,7 +11,8 @@
 //! The new weapon has this part for half of the time, because that loses as much of the way as a
 //! speed that comes back evenly in all of it.
 
-use crate::common::weapons::{SHORTEST_INTERVAL, first_weapon};
+use crate::AIMBEAST;
+use crate::common::weapons::first_weapon;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use crate::reaction::hits::Hits;
@@ -96,7 +97,11 @@ fn part_and_time(weapon: &Weapon) -> Option<[f64; 2]> {
             least,
             time,
         } => {
-            let returned = (weapon.shot_interval.max(SHORTEST_INTERVAL) / time).min(1.0);
+            let returned = (weapon
+                .shot_interval
+                .max(AIMBEAST.common_weapons.shortest_interval)
+                / time)
+                .min(1.0);
             let part = factor * returned / (1.0 - factor * (1.0 - returned));
             [part.max(least), time / 2.0]
         }

@@ -3,15 +3,10 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::common::step::distance_to_body;
 use contracts::scenario::profiles::ClearView;
 use support::settings::Settings;
-
-/// Share of its radius that a body keeps away from others in any case.
-const OWN_ROOM: f64 = 1.5;
-
-/// Share of its radius that a body with collisions keeps between its middle and that of another one as wide.
-const ROOM_BETWEEN: f64 = OWN_ROOM + 1.0;
 
 /// Reason for a player with the inverted rule for what is in view.
 pub(crate) const INVERTED: &str =
@@ -43,11 +38,12 @@ pub(crate) fn free_radius(body: &Settings) -> f64 {
     if body.flag("DisableCharacterCollision") {
         return around;
     }
-    around.max(ROOM_BETWEEN * body.number("MainBBRadius").unwrap_or_default())
+    around
+        .max((KOVAAKS.spawn_room.own_room + 1.0) * body.number("MainBBRadius").unwrap_or_default())
 }
 
 /// Returns the radius around a spawn point in which no other body may be.
 fn point_radius(body: &Settings) -> f64 {
-    let own = OWN_ROOM * body.number("MainBBRadius").unwrap_or_default();
+    let own = KOVAAKS.spawn_room.own_room * body.number("MainBBRadius").unwrap_or_default();
     body.signed("BlockedSpawnRadius").max(own)
 }

@@ -1,11 +1,12 @@
 //! Writes the weapon of the player as records of a `.weap` file (docs/aimbeast-sgo-format.md, section 8).
 
+use crate::AIMBEAST;
 use crate::common::engine::pull;
-use crate::common::weapons::{SHORTEST_INTERVAL, merged_bullets};
+use crate::common::weapons::merged_bullets;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::weapon::aiming;
-use crate::weapon::read::PROJECTILE_RADIUS;
+
 use contracts::scenario::profiles::{Magazine, Weapon};
 
 /// Records of a weapon for the bullets that a hit and a kill put back: the switch for all of them,
@@ -14,9 +15,6 @@ pub(crate) const REFILLS: [[&str; 2]; 2] = [
     ["RefillAmmoOnHit?", "RefillAmmoOnHitAmount"],
     ["RefillAmmoOnKill?", "RefillAmmoOnKillAmount"],
 ];
-
-/// Number that Aimbeast divides a spread by to get degrees.
-pub(crate) const SPREAD_PER_DEGREE: f64 = 20.0;
 
 /// Seconds in a minute, for which a fire rate counts the shots.
 pub(crate) const MINUTE: f64 = 60.0;
@@ -41,7 +39,9 @@ pub(crate) fn records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<N
     } else {
         "SEMI AUTO"
     };
-    let interval = weapon.shot_interval.max(SHORTEST_INTERVAL);
+    let interval = weapon
+        .shot_interval
+        .max(AIMBEAST.common_weapons.shortest_interval);
     let mut records = vec![
         ("WeaponCategory", text(category)),
         ("FireRate", number(MINUTE / interval)),
@@ -64,7 +64,7 @@ pub(crate) fn records(weapon: &Weapon, reasons: &mut Vec<&'static str>) -> Vec<N
             ("ProjectileShowTrails?", Value::Bool(projectile.has_trail)),
             (
                 "ProjectileBulletRenderScale",
-                number(projectile.radius / PROJECTILE_RADIUS),
+                number(projectile.radius / AIMBEAST.weapon_read.projectile_radius),
             ),
         ]);
     }
@@ -106,7 +106,7 @@ fn magazine_records(
 fn aim_records(weapon: &Weapon) -> Vec<NamedValue> {
     let mut records = Vec::new();
     if weapon.spread.standing > 0.0 || weapon.spread.moving > 0.0 {
-        let spread = |degrees: f64| number(degrees * SPREAD_PER_DEGREE);
+        let spread = |degrees: f64| number(degrees * AIMBEAST.weapon_write.spread_per_degree);
         records.extend([
             ("Spread", spread(weapon.spread.standing)),
             ("SpreadMoving", spread(weapon.spread.moving)),

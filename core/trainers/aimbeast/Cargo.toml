@@ -12,6 +12,7 @@ name = "aimbeast"
 doctest = false
 
 [dependencies]
+aimport-constants.workspace = true
 aimport-contracts.workspace = true
 aimport-geometry.workspace = true
 aimport-physics.workspace = true

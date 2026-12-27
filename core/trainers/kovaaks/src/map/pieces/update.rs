@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::file::objects::waypoint;
 use crate::map::pieces::objects::{origin, with_property};
 use crate::map::pieces::{Form, Piece, Pieces, reflex};
@@ -26,9 +27,6 @@ const VERSION: &str = "1.0.0";
 
 /// Count of the corners of a box.
 const CORNERS: usize = 8;
-
-/// Largest difference between a corner and that of a box, as a share of its size.
-const NEAR: f64 = 1e-4;
 
 impl Pieces<'_> {
     /// Writes an old map anew with everything that KovaaKs reads of it. What earlier changes have put there or taken out can
@@ -108,7 +106,7 @@ fn ends() -> impl Iterator<Item = Point> {
 fn is_in(point: Point, corners: &[Point]) -> bool {
     corners
         .iter()
-        .any(|corner| (*corner - point).length() < NEAR)
+        .any(|corner| (*corner - point).length() < KOVAAKS.map_pieces_update.near)
 }
 
 /// Returns the text of the object that one of an old map becomes, if KovaaKs reads it.

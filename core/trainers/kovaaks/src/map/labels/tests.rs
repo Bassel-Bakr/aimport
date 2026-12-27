@@ -1,6 +1,7 @@
 //! Checks what somebody sees of text labels.
 
 use super::*;
+use crate::KOVAAKS;
 use geometry::space::Rotation;
 
 /// Builds a label with letters of 26, whose signs are 6 apart, for somebody who looks along the axis forward.
@@ -64,7 +65,7 @@ fn signs_are_where_somebody_reads_them() {
     let corners = corners.map(|corner| other.rotation.apply(corner));
     let leftmost = corners.fold(0.0, |least: f64, corner| least.min(corner.y));
     assert!(
-        (leftmost + 3.0 + 6.0 * WIDE / 2.0).abs() < 1e-9,
+        (leftmost + 3.0 + 6.0 * KOVAAKS.map_labels.wide / 2.0).abs() < 1e-9,
         "{leftmost}"
     );
 }

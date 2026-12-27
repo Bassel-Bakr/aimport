@@ -1,45 +1,23 @@
 //! Writes the body of the player or of a bot as records of its file (docs/aimbeast-sgo-format.md,
 //! sections 6 and 7).
 
-use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS, is_capsule, is_still};
+use crate::AIMBEAST;
+use crate::common::bodies::{is_capsule, is_still};
 use crate::common::engine::pull;
 use crate::common::steering::{DRIFTS, Steering};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, scenario_text, text};
 use contracts::scenario::profiles::{Character, Directions, Hitbox, Movement, Player, Shape};
 
-/// Radius in centimetres of a ball with the size 1, and half the length of such a
-/// box.
-pub(crate) const BODY_RADIUS: f64 = 25.0;
-
-/// Radius of the body of a capsule with the size 1.
-pub(crate) const CAPSULE_RADIUS: f64 = 35.0;
-
-/// Height of the straight part of a capsule with the size 1.
-const CAPSULE_LENGTH: f64 = 100.0;
-
-/// Radius of a head with the size 1.
-pub(crate) const HEAD_RADIUS: f64 = 17.5;
-
-/// Distance between the top of a capsule and the bottom of its head for each size 1
-/// of the body, if the offset of the head is 1 (docs/porting-open-questions.md,
-/// question 7).
-pub(crate) const HEAD_STEP: f64 = 0.35;
-
-/// Smallest size of a capsule's straight part that a known file has.
-pub(crate) const SHORTEST: f64 = 0.02;
-
-/// Time in seconds after which a bot regains health again. It is so short that the health changes
-/// evenly.
-const HEALTH_INTERVAL: f64 = 0.1;
-
-/// Time in seconds after a hit in which a bot gains no health.
-pub(crate) const HIT_PAUSE: f64 = 0.25;
-
 /// Tells whether a character is as big as every player, with the eyes as high.
 pub(crate) fn is_as_big(character: &Character) -> bool {
     let Hitbox { radius, height, .. } = character.hitbox;
-    [radius, height, character.eye_height] == [PLAYER_RADIUS, 2.0 * HALF_PLAYER, EYE_HEIGHT]
+    [radius, height, character.eye_height]
+        == [
+            AIMBEAST.common_bodies.player_radius,
+            2.0 * AIMBEAST.common_bodies.half_player,
+            AIMBEAST.common_bodies.eye_height,
+        ]
 }
 
 /// Returns what a player loses because those of the game cannot do it.
@@ -113,7 +91,7 @@ pub(crate) fn player_records(
 
 /// Returns the records for the shape and size of a bot.
 pub(crate) fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
-    let radius = number(hitbox.radius / BODY_RADIUS);
+    let radius = number(hitbox.radius / AIMBEAST.body_write.body_radius);
     match hitbox.shape {
         Shape::Sphere if !is_capsule(hitbox) => vec![
             ("BotType", text("SPHERE")),
@@ -121,7 +99,7 @@ pub(crate) fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> 
             ("SphereRadiusMax", radius),
         ],
         Shape::Box if !is_capsule(hitbox) => {
-            let height = number(hitbox.height / 2.0 / BODY_RADIUS);
+            let height = number(hitbox.height / 2.0 / AIMBEAST.body_write.body_radius);
             vec![
                 ("BotType", text("BOX")),
                 ("BoxWidthMin", radius.clone()),
@@ -139,17 +117,17 @@ pub(crate) fn body_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> 
 /// Returns the records for a capsule. One that stands for a ball has no straight
 /// part.
 fn capsule_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
-    let radius = number(hitbox.radius / CAPSULE_RADIUS);
+    let radius = number(hitbox.radius / AIMBEAST.body_write.capsule_radius);
     match hitbox.shape {
         Shape::Sphere => {}
         Shape::Cylinder => reasons.push("a cylinder gets round ends"),
         Shape::Box => reasons.push("a box becomes a capsule"),
     }
-    let length = (hitbox.height - 2.0 * hitbox.radius) / CAPSULE_LENGTH;
+    let length = (hitbox.height - 2.0 * hitbox.radius) / AIMBEAST.body_write.capsule_length;
     if length < 0.0 {
         reasons.push("a body that is wider than high becomes a ball");
     }
-    let length = length.max(SHORTEST);
+    let length = length.max(AIMBEAST.body_write.shortest);
     let mut records = vec![
         ("BotType", text("CAPSULE")),
         ("CapsuleRadiusMin", radius.clone()),
@@ -160,9 +138,9 @@ fn capsule_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<Name
     if let Some(head) = hitbox.head {
         let longer = capsule_height(hitbox.radius, length) - hitbox.height;
         let gap = head.offset - head.radius - longer / 2.0;
-        let size = hitbox.radius.max(f64::EPSILON) / CAPSULE_RADIUS;
-        let offset = gap / (size * HEAD_STEP);
-        let radius = number(head.radius / HEAD_RADIUS);
+        let size = hitbox.radius.max(f64::EPSILON) / AIMBEAST.body_write.capsule_radius;
+        let offset = gap / (size * AIMBEAST.body_write.head_step);
+        let radius = number(head.radius / AIMBEAST.body_write.head_radius);
         records.extend([
             ("CapsuleHideHead?", Value::Bool(false)),
             ("CapsuleHeadRadiusMin", radius.clone()),
@@ -175,7 +153,7 @@ fn capsule_records(hitbox: &Hitbox, reasons: &mut Vec<&'static str>) -> Vec<Name
 
 /// Returns the height of a capsule with this radius and size of its straight part.
 pub(crate) fn capsule_height(radius: f64, length: f64) -> f64 {
-    2.0 * radius + CAPSULE_LENGTH * length
+    2.0 * radius + AIMBEAST.body_write.capsule_length * length
 }
 
 /// Returns the records for the health of a bot. One that loses its health by
@@ -192,8 +170,14 @@ pub(crate) fn health_records(character: &Character) -> Vec<NamedValue> {
     if gain > 0.0 {
         records.extend([
             ("EnableHealthRegen?", Value::Bool(true)),
-            ("HealthRegenAmount", number(gain * HEALTH_INTERVAL)),
-            ("HealthRegenInterval", number(HEALTH_INTERVAL)),
+            (
+                "HealthRegenAmount",
+                number(gain * AIMBEAST.body_write.health_interval),
+            ),
+            (
+                "HealthRegenInterval",
+                number(AIMBEAST.body_write.health_interval),
+            ),
         ]);
     }
     records
@@ -203,7 +187,8 @@ pub(crate) fn health_records(character: &Character) -> Vec<NamedValue> {
 /// survive one. Less than a step of the gain makes no difference.
 pub(crate) fn gain_loss(character: &Character, can_hurt: bool) -> Option<&'static str> {
     let gains = character.regeneration > 0.0 && !character.invincible && can_hurt;
-    let is_same = (character.hit_pause - HIT_PAUSE).abs() < HEALTH_INTERVAL;
+    let is_same = (character.hit_pause - AIMBEAST.body_write.hit_pause).abs()
+        < AIMBEAST.body_write.health_interval;
     (gains && !is_same).then_some(if character.hit_pause > 0.0 {
         "each hit stops its gain of health for 0.25 s instead of the time in its profile"
     } else {

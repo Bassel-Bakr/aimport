@@ -1,13 +1,12 @@
 //! Builds the launch pads, the teleporters and the deadly blocks of a new map.
 
+use crate::AIMBEAST;
 use crate::common::blocks::{Block, Kind};
 use crate::common::pads::TrackPad;
 use crate::common::places::structs;
 use crate::file::parts::NamedValue;
-use crate::zone::things::{
-    EXIT, PAD, PAD_MIDDLE, PAD_SIZE, PADS, PORTAL, PORTALS, Pad, SOCKET, portal,
-};
-use crate::zone::users::{SAME, Users, Visitor};
+use crate::zone::things::{EXIT, PAD, PAD_SIZE, PADS, PORTAL, PORTALS, Pad, SOCKET, portal};
+use crate::zone::users::{Users, Visitor};
 use contracts::scenario::map::{Effect, Map, Zone};
 use contracts::scenario::profiles::Character;
 use geometry::space::Point;
@@ -15,15 +14,6 @@ use simulation::zones::{Fate, Thrown};
 
 /// A box that kills the player.
 const DEADLY: Kind = Kind::corner("Kill_Block", 100.0);
-
-/// Scale of a teleporter that is only a way out.
-const OUT_SCALE: f64 = 0.01;
-
-/// Longest delay in seconds of a teleporter that nobody notices.
-const SHORT: f64 = 0.1;
-
-/// Most launch pads that stand for others of the source.
-const MOST_PADS: f64 = 96.0;
 
 /// Reason for blocks that kill the player.
 const VISIBLE: &str = "what kills the player is visible in Aimbeast";
@@ -66,7 +56,7 @@ pub(crate) fn build(
     let mut things = Things::default();
     let throwing = map.zones.iter();
     let throwing = throwing.filter(|zone| matches!(zone.effect, Effect::Throw(_)));
-    let most = MOST_PADS / throwing.count().max(1) as f64;
+    let most = AIMBEAST.zone_write.most_pads / throwing.count().max(1) as f64;
     for (index, zone) in map.zones.iter().enumerate() {
         let bots = bots.iter().copied();
         let users = Users {
@@ -108,15 +98,22 @@ impl Things {
                 }
                 return reasons;
             }
-            Effect::Move(passage) if passage.delay > SHORT => return vec![DELAYED],
+            Effect::Move(passage) if passage.delay > AIMBEAST.zone_write.short => {
+                return vec![DELAYED];
+            }
             Effect::Move(passage) => {
                 let into = PORTAL.fill(position, rotation, size);
                 let turn = passage.rotation.upright();
                 let out = Block {
                     kind: into.kind,
-                    position: users.exit(&passage) - turn.apply(SOCKET * OUT_SCALE + EXIT),
+                    position: users.exit(&passage)
+                        - turn.apply(SOCKET * AIMBEAST.zone_write.out_scale + EXIT),
                     rotation: turn,
-                    scale: Point::new(OUT_SCALE, OUT_SCALE, OUT_SCALE),
+                    scale: Point::new(
+                        AIMBEAST.zone_write.out_scale,
+                        AIMBEAST.zone_write.out_scale,
+                        AIMBEAST.zone_write.out_scale,
+                    ),
                 };
                 if !self.portals.contains(&[into, out]) {
                     self.portals.push([into, out]);
@@ -128,7 +125,8 @@ impl Things {
                 let differs = |thrown: &Thrown| {
                     let pads = pads.iter();
                     let speeds = pads.map(|pad| (pad.speed - thrown.speed).length());
-                    speeds.fold(f64::INFINITY, f64::min) > SAME * thrown.speed.length()
+                    speeds.fold(f64::INFINITY, f64::min)
+                        > AIMBEAST.zone_users.same * thrown.speed.length()
                 };
                 reasons.extend((pads.len() > 1).then_some(SHARED));
                 reasons.extend(throws.iter().any(differs).then_some(SPEEDS));
@@ -152,9 +150,11 @@ impl Things {
                 gate.size.y / PAD_SIZE.y,
                 gate.size.z / PAD_SIZE.z,
             );
-            let middle = gate
-                .rotation
-                .apply(Point::new(0.0, 0.0, PAD_MIDDLE * scale.z));
+            let middle = gate.rotation.apply(Point::new(
+                0.0,
+                0.0,
+                AIMBEAST.zone_things.pad_middle * scale.z,
+            ));
             Pad {
                 block: Block {
                     kind: PAD.name,

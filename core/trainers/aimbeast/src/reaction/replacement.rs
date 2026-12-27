@@ -1,5 +1,6 @@
 //! What a jetpack or jumps need to keep a bot off the floor and the ceiling like the pushes of others.
 
+use crate::AIMBEAST;
 use crate::common::room::Room;
 use crate::file::parts::{NamedValue, number};
 use crate::reaction::tuning::Wanted;
@@ -20,11 +21,6 @@ const OTHER_FALL: &str = "its gravity and the highest speed of its fall are chos
 /// Reason for a bot whose jumps also change so that it moves more like with the pushes.
 const OTHER_JUMPS: &str =
     "the speed and the times of its jumps are chosen so that it moves like with those pushes";
-
-/// How far the jetpack starts from [`Zone::middle`] towards the place where a falling bot turns around
-/// as with the pushes. In simulations, going all the way is worse, and so is half of it
-/// (docs/porting-followup.md, C-010).
-const CORRECTION: f64 = 0.75;
 
 /// What the pushes of all bots mean for one that is kept.
 #[derive(Default)]
@@ -128,7 +124,8 @@ impl Fall {
         };
         let turn = below.height + depth * (braking / (self.thrust - self.gravity) - 1.0);
         let middle = below.middle(self.thrust);
-        (middle + CORRECTION * (turn - middle).max(0.0)).min(self.room)
+        (middle + AIMBEAST.reaction_replacement.correction * (turn - middle).max(0.0))
+            .min(self.room)
     }
 
     /// Returns half of the squared speed of a bot that falls through half of a gap.

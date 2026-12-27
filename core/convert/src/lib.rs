@@ -2,11 +2,14 @@
 
 use std::error::Error;
 
+use aimbeast::AIMBEAST;
+
 use contracts::report::Report;
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FindFile, Search, Trainer, extensions};
 use contracts::{NewScenario, Options, SCENARIO};
 use geometry::GEOMETRY;
+use kovaaks::KOVAAKS;
 use physics::PHYSICS;
 use simulation::SIMULATION;
 use support::SUPPORT;
@@ -23,6 +26,8 @@ pub fn load(carried: &'static str) {
     SUPPORT.load();
     PHYSICS.load();
     SIMULATION.load();
+    KOVAAKS.load();
+    AIMBEAST.load();
 }
 
 /// Converts a file called `name` (without its extension) to the files of another

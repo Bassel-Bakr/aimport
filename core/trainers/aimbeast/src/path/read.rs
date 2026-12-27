@@ -1,16 +1,11 @@
 //! Reads a single bot that hops along its spawn points as one that follows a path.
 
-use crate::path::hops::{CHECK, length};
+use crate::AIMBEAST;
+use crate::path::hops::length;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::Path;
 use support::settings::Settings;
-
-/// Longest life time in seconds that stands for hops along a path.
-const LONGEST_HOP: f64 = 0.1;
-
-/// Fewest spawn points of a path.
-const FEWEST_POINTS: usize = 3;
 
 /// Caveat for a path along spawn points, which the bot starts at the first one.
 const FROM_FIRST: &str =
@@ -47,7 +42,10 @@ fn hopped(scenario: &Scenario) -> Option<(usize, Path)> {
         return None;
     };
     let bot = &kind.profile.as_ref()?.value;
-    let life = bot.character.life().filter(|life| *life < LONGEST_HOP)?;
+    let life = bot
+        .character
+        .life()
+        .filter(|life| *life < AIMBEAST.path_read.longest_hop)?;
     let map = &scenario.geometry.as_ref()?.value;
     let groups = map.spawn_groups.iter();
     let index = groups
@@ -55,10 +53,10 @@ fn hopped(scenario: &Scenario) -> Option<(usize, Path)> {
         .position(|group| group.bots.contains(&kind.name))?;
     let areas = map.spawn_groups[index].areas.iter();
     let points = Vec::from_iter(areas.map(|area| area.position));
-    if points.len() < FEWEST_POINTS {
+    if points.len() < AIMBEAST.path_read.fewest_points {
         return None;
     }
-    let hop = (life / CHECK).ceil().max(1.0) * CHECK;
+    let hop = (life / AIMBEAST.path_hops.check).ceil().max(1.0) * AIMBEAST.path_hops.check;
     let speed = length(&points) / points.len() as f64 / hop;
     Some((index, Path { points, speed }))
 }

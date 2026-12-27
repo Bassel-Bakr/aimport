@@ -1,5 +1,6 @@
 //! Puts the map of a new scenario together, with its zones and the paths of its bots.
 
+use crate::KOVAAKS;
 use crate::file::header::Header;
 use crate::file::text::clean;
 use crate::map::write::{bot_spawn, complete, player_spawn, show, show_map, solids};
@@ -13,9 +14,6 @@ use crate::zone::write::Frame;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::{Map, SpawnGroup};
 use contracts::scenario::profiles::Player;
-
-/// Most letters in the lists of characters of all spawn points together.
-const MOST_LETTERS: usize = 20_000_000;
 
 /// The bots of a new scenario, as far as a map must know them.
 pub(crate) struct Body {
@@ -146,7 +144,7 @@ fn bot_spawns(
         }
         for area in &group.areas {
             letters += characters.len();
-            if letters > MOST_LETTERS {
+            if letters > KOVAAKS.write_map.most_letters {
                 reasons.push("there are too many spawn points for different bots");
                 return;
             }

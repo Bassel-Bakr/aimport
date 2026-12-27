@@ -3,25 +3,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::path::gates::direction;
 use crate::path::track::Track;
 use contracts::scenario::map::Path;
 use geometry::space::{Point, bends, off_line};
-
-/// Sharpest bend in degrees at a gate. At a sharper one, the bot would touch the gate before it again.
-const SHARPEST: f64 = 135.0;
-
-/// Bend in degrees from which on a way turns back, which the layers resolve instead.
-const REVERSAL: f64 = 170.0;
-
-/// Most rounds of leaving out the points at sharper bends.
-const MOST_CUTS: usize = 20;
-
-/// Distance in centimetres from a straight way within which a point gets no gate.
-pub(crate) const STRAIGHT: f64 = 2.0;
-
-/// Farthest that a track with gates only at bends may lie beside its path, in centimetres.
-const BESIDE: f64 = 20.0;
 
 /// Returns points along a closed path, all equally far apart and at most so far, from its first point on
 /// and back to it.
@@ -54,12 +40,13 @@ pub(crate) fn even_points(corners: &[Point], spacing: f64) -> Vec<Point> {
 /// Leaves out the points of a closed path at bends of more than the sharpest, and spreads the others
 /// evenly again with a spacing, until no bend is that sharp.
 pub(crate) fn blunt(mut points: Vec<Point>, spacing: f64) -> Vec<Point> {
-    for _ in 0..MOST_CUTS {
+    for _ in 0..AIMBEAST.path_ways.most_cuts {
         let count = points.len() - 1;
         let way = |index: usize| direction(points[(index + 1) % count] - points[index % count]);
         let is_sharp = |index: usize| {
             let turn = way(index + count - 1).dot(way(index));
-            turn < SHARPEST.to_radians().cos() && turn > REVERSAL.to_radians().cos()
+            turn < AIMBEAST.path_ways.sharpest.to_radians().cos()
+                && turn > AIMBEAST.path_ways.reversal.to_radians().cos()
         };
         let kept = Vec::from_iter(
             (0..count)
@@ -90,13 +77,13 @@ pub(crate) fn length(points: &[Point]) -> f64 {
 /// long as the track stays close to the path, so some of them may remain.
 pub(crate) fn bent(path: &Path, radius: f64) -> Option<Track> {
     let way = closed(path.points.clone());
-    let mut kept = bends(&path.points, STRAIGHT);
+    let mut kept = bends(&path.points, AIMBEAST.path_ways.straight);
     loop {
         let points = closed(kept.iter().map(|&index| way[index]).collect());
         let track = Track::new(points, radius, path);
         let blocked = track.blocked().into_iter().filter(|&gate| gate > 0);
         let detours = blocked.map(|gate| (gate, detour(&way, &kept, gate)));
-        let small = detours.filter(|(_, beside)| *beside <= BESIDE);
+        let small = detours.filter(|(_, beside)| *beside <= AIMBEAST.path_ways.beside);
         let Some((gate, _)) = small.min_by(|one, other| one.1.total_cmp(&other.1)) else {
             return (kept.len() > 1).then_some(track);
         };

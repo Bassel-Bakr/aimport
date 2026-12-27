@@ -3,9 +3,10 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::engine::{BRAKING, pull};
+use crate::KOVAAKS;
+use crate::common::engine::pull;
 use crate::movement::rules;
-use crate::movement::slopes::STEEPEST_SLOPE;
+
 use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 
@@ -14,20 +15,8 @@ use contracts::scenario::profiles::{
 };
 use support::settings::Settings;
 
-/// Delay in seconds that nobody notices.
-const FRAME: f64 = 0.02;
-
-/// Seconds of fuel that last for a whole run.
-const ENDLESS: f64 = 100.0;
-
-/// Friction that takes all of a speed away at once. The game has it if a file names none.
-const AT_ONCE: f64 = 100_000.0;
-
 /// Reason for a bot whose speed counts for all its directions together.
 const SHARED: &str = "its speed is the same share in each direction that it uses at once, not one for all of them together";
-
-/// How many cm/s² a character with `FlightObeysPitch` loses for each part of friction in the air while it presses no key.
-const AIR_BRAKING: f64 = 1000.0;
 
 /// Reads how a character moves. One that cannot jump off the ground has no jumps in the air
 /// either (docs/porting-followup.md, C-002).
@@ -38,7 +27,11 @@ pub(crate) fn read(profile: &Settings) -> Movement {
     let acceleration = number("Acceleration") + if is_whole { speed } else { 0.0 };
     let flight = profile.flag("IsFlyer").then(|| {
         if is_whole {
-            whole_flight(speed, acceleration, AIR_BRAKING * number("AerialFriction"))
+            whole_flight(
+                speed,
+                acceleration,
+                KOVAAKS.movement_read.air_braking * number("AerialFriction"),
+            )
         } else {
             own_flight(profile)
         }
@@ -57,7 +50,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         crouch_speed: number("MaxCrouchSpeed"),
         acceleration,
         friction: number("Friction"),
-        braking_friction: BRAKING,
+        braking_friction: KOVAAKS.common_engine.braking,
         braking_deceleration: number("BrakingDeceleration"),
         air_control: if is_whole { 1.0 } else { number("AirControl") },
         air_friction: if is_whole {
@@ -72,7 +65,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         keeps_jumping: profile.flag("CanPogoJump"),
         fall_speed: Some(number("TerminalVelocity")).filter(|speed| *speed > 0.0),
         step_height: number("StepUpHeight"),
-        steepest_slope: STEEPEST_SLOPE,
+        steepest_slope: KOVAAKS.movement_slopes.steepest_slope,
         bounces: profile.flag("BounceOffWalls"),
         flight,
         jetpack: has_jetpack(profile).then(|| Jetpack {
@@ -156,14 +149,14 @@ fn own_flight(profile: &Settings) -> Flight {
         turning: if has_friction {
             profile
                 .number("AerialVerticalTurningFriction")
-                .unwrap_or(AT_ONCE)
+                .unwrap_or(KOVAAKS.movement_read.at_once)
         } else {
-            AT_ONCE
+            KOVAAKS.movement_read.at_once
         },
         stopping: Some(if has_friction {
             number("AerialVerticalBreakingFriction")
         } else {
-            AT_ONCE
+            KOVAAKS.movement_read.at_once
         }),
         level_braking: 0.0,
     }
@@ -173,7 +166,8 @@ fn own_flight(profile: &Settings) -> Flight {
 /// does not come back in the air, does nothing (docs/porting-followup.md, C-097).
 fn has_jetpack(profile: &Settings) -> bool {
     let fuel = profile.number("JetpackFullFuelTime");
-    let has_fuel = fuel.is_none_or(|time| time > FRAME) || profile.flag("JetpackFuelRegensInAir");
+    let has_fuel = fuel.is_none_or(|time| time > KOVAAKS.movement_read.frame)
+        || profile.flag("JetpackFuelRegensInAir");
     profile.flag("HasJetpack") && has_fuel
 }
 
@@ -214,8 +208,8 @@ pub(crate) fn jetpack_caveats(
     let is_used = bot.character.movement.jetpack.is_some()
         && patterns.any(|pattern| pattern.value.jumps.is_some());
     let number = |key| body.number(key).unwrap_or_default();
-    let starts_late = number("JetpackActivationDelay") > FRAME;
-    let ends = number("JetpackFullFuelTime") < ENDLESS;
+    let starts_late = number("JetpackActivationDelay") > KOVAAKS.movement_read.frame;
+    let ends = number("JetpackFullFuelTime") < KOVAAKS.movement_read.endless;
     [
         (starts_late, "its jetpack starts without a delay"),
         (ends, "the fuel of its jetpack never ends"),

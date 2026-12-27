@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 /// Parts of a trainer that all of its features may use, from the lowest on. Each may only use those before it.
 const BELOW: [&str; 2] = ["file", "common"];
 
+/// The numbers of the trainers, which all of their parts may use (docs/constants.md).
+const NUMBERS: [&str; 2] = ["AIMBEAST", "KOVAAKS"];
+
 /// Parts of a trainer that put its features together, so no feature may use them.
 const ABOVE: [&str; 6] = ["lib", "editing", "play", "read", "recorded", "write"];
 
@@ -71,7 +74,8 @@ fn wrong_uses(sources: &Path, path: &Path) -> Vec<String> {
         .filter(|line| !line.trim_start().starts_with("//"));
     let code = lines.collect::<Vec<_>>().join("\n");
     let uses = code.split("crate::").skip(1).flat_map(first_names);
-    let wrong = uses.filter(|name| *name != part && !below.contains(name));
+    let may_use = |name: &&str| *name == part || below.contains(name) || NUMBERS.contains(name);
+    let wrong = uses.filter(|name| !may_use(name));
     let wrong = wrong.map(|name| format!("{} uses crate::{name}", place.display()));
     let leaves = code.contains(&"super::".repeat(depth_of(place) + 1));
     let leaves = leaves.then(|| format!("{} leaves its folder with super", place.display()));

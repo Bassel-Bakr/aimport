@@ -1,7 +1,8 @@
 //! Tests for tuning.
 
 use super::*;
-use crate::reaction::samples::{FORMULA, JUMPING};
+use crate::AIMBEAST;
+use crate::reaction::samples::{FORMULA, jumping};
 use physics::heights::pushed::samples::{JUMPS, pushed, sphere};
 
 /// Seed of runs that nothing else uses.
@@ -26,7 +27,10 @@ fn genes_stand_for_settings() {
     let pushed = pushed(&bot);
     let target = Target::new(&pushed, FORMULA, false).expect("it moves");
     let genes = target.genes();
-    assert!((0..GENES).all(|gene| (LIMITS[gene][0]..=LIMITS[gene][1]).contains(&genes[gene])));
+    assert!((0..GENES).all(|gene| {
+        (AIMBEAST.reaction_tuning.limits[gene][0]..=AIMBEAST.reaction_tuning.limits[gene][1])
+            .contains(&genes[gene])
+    }));
     let found = target.express(&genes);
     let pairs = [
         (found.floor, FORMULA.floor),
@@ -50,14 +54,14 @@ fn jumps_have_genes() {
         lift: JUMPS,
         ..pushed(&bot)
     };
-    let target = Target::new(&pushed, JUMPING, false).expect("it moves");
+    let target = Target::new(&pushed, jumping(), false).expect("it moves");
     let found = target.express(&target.genes());
     let jump = found.jump.expect("it jumps");
     assert!((jump.speed - 850.0).abs() < 1e-9, "{jump:?}");
     assert!((jump.ceiling - 600.0).abs() < 1e-9, "{jump:?}");
     let found = target.tune(PLAN).expect("there is something better");
     assert_eq!([found.force[1], found.braking], [0.0; 2], "{found:?}");
-    let costs = [found, JUMPING].map(|it| target.cost(&it, 600, OTHER_SEED));
+    let costs = [found, jumping()].map(|it| target.cost(&it, 600, OTHER_SEED));
     assert!(costs[0] < 0.9 * costs[1], "{costs:?} {found:?}");
 }
 
@@ -88,7 +92,7 @@ fn thorough_searches_are_not_worse() {
     let target = Target::new(&pushed, FORMULA, false).expect("it moves");
     let cost = |settings: &Settings| target.cost(settings, 3000, OTHER_SEED);
     let same = {
-        let (mut dice, mut pattern) = (Dice(SOURCE_SEED + 1), Vec::new());
+        let (mut dice, mut pattern) = (Dice(AIMBEAST.reaction_tuning.source_seed + 1), Vec::new());
         (0..3000).for_each(|_| pushed.play(&mut dice, &mut pattern));
         let look = Look::new(&pattern, pushed.bounds(), &target.scales);
         look.gap(&target.look, &target.scales)

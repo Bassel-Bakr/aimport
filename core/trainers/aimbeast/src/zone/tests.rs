@@ -1,6 +1,6 @@
 //! Compares launch pads and teleporters of maps with recordings of the game.
 
-use crate::common::bodies::{EYE_HEIGHT, HALF_PLAYER, PLAYER_RADIUS};
+use crate::AIMBEAST;
 use crate::file::files::Profile;
 use crate::file::parts::NamedValue;
 use crate::file::schema::{BOT, Class, MAP};
@@ -171,8 +171,8 @@ fn players_are_thrown_as_before() {
     };
     let before = play(&character, map);
     let (new, _) = converted(&scenario);
-    character.hitbox.height = 2.0 * HALF_PLAYER;
-    character.hitbox.radius = PLAYER_RADIUS;
+    character.hitbox.height = 2.0 * AIMBEAST.common_bodies.half_player;
+    character.hitbox.radius = AIMBEAST.common_bodies.player_radius;
     let after = play(&character, &new);
     let [before, after] = [before, after].map(|fate| fate.throws[0].speed);
     assert!(
@@ -245,9 +245,9 @@ fn low_ways_get_a_tunnel() {
     };
     let (count, heights) = play(&character, map);
     let (new, _) = converted(&scenario);
-    character.hitbox.height = 2.0 * HALF_PLAYER;
-    character.hitbox.radius = PLAYER_RADIUS;
-    character.eye_height = EYE_HEIGHT;
+    character.hitbox.height = 2.0 * AIMBEAST.common_bodies.half_player;
+    character.hitbox.radius = AIMBEAST.common_bodies.player_radius;
+    character.eye_height = AIMBEAST.common_bodies.eye_height;
     let (new_count, new_heights) = play(&character, &new);
     assert!(count > 500.0, "{count}");
     assert!(

@@ -1,11 +1,9 @@
 //! Tells which bots survive the hits of the new weapon.
 
-use crate::common::weapons::{SHORTEST_INTERVAL, merged_bullets};
+use crate::AIMBEAST;
+use crate::common::weapons::merged_bullets;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Character, Weapon};
-
-/// Real seconds that a player usually needs to aim at a new target.
-const AIMING: f64 = 1.0;
 
 /// The hits of a weapon on the bots of a scenario.
 pub(crate) struct Hits<'a> {
@@ -60,7 +58,7 @@ impl<'a> Hits<'a> {
         let shots = (bot.character.health / damage).ceil().max(1.0);
         if self.may_kill(bot, run) {
             let own = bot.character.life().unwrap_or(run);
-            (AIMING * time_scale + (shots - 1.0) * interval)
+            (AIMBEAST.reaction_hits.aiming * time_scale + (shots - 1.0) * interval)
                 .min(own)
                 .min(run)
         } else {
@@ -99,7 +97,7 @@ impl<'a> Hits<'a> {
             ..
         } = *self.weapon;
         Shots {
-            interval: shot_interval.max(SHORTEST_INTERVAL),
+            interval: shot_interval.max(AIMBEAST.common_weapons.shortest_interval),
             damage: self.damage(self.only_heads_count(bot)) * bullets,
             hits: bullets / merged_bullets(self.weapon),
         }

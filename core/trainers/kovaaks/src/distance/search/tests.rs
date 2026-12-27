@@ -1,6 +1,7 @@
 //! Tests for distances.
 
 use super::*;
+use crate::KOVAAKS;
 use physics::distances::Body;
 
 /// Returns a time or a distance that is always the same.
@@ -55,7 +56,10 @@ fn searches_find_better_times() {
         let target = target(acceleration, pause);
         let found = target.tune().expect("the formula is not the best");
         assert_eq!(target.tune(), Some(found));
-        let course = target.course(LAST + LAST_RUNS..LAST + 2 * LAST_RUNS);
+        let course = target.course(
+            KOVAAKS.distance_search.last + KOVAAKS.distance_search.last_runs
+                ..KOVAAKS.distance_search.last + 2 * KOVAAKS.distance_search.last_runs,
+        );
         let course = course.expect("the bot turns around");
         let [found, formula] = [found, target.formula].map(|times| target.gap(&course, &times));
         assert!(
