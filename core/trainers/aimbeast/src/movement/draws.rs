@@ -7,6 +7,9 @@ use crate::common::profiles::avoids_repeating;
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Draws, Range, Swing};
 
+/// How long a direction without a time lasts, in seconds. The timer of the game never ends it, so this is longer than any run.
+const LASTING: f64 = 10_000.0;
+
 /// One way of a bot: to the sides, or ahead and back.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Way {
@@ -43,9 +46,9 @@ impl Way {
         let own = self.directions.each_ref().map(weight);
         let all = own.iter().sum::<f64>() + self.others.iter().map(weight).sum::<f64>();
         let shares = own.map(|own| if all > 0.0 { own / all } else { 0.0 });
-        let times = self
-            .directions
-            .map(|name| profile.range(&format!("{name}MinTime"), &format!("{name}MaxTime")));
+        let times = self.directions.map(|name| {
+            lasting(profile.range(&format!("{name}MinTime"), &format!("{name}MaxTime")))
+        });
         let [there, back] = times;
         Draws {
             chances: chances(shares, self.tries, profile.flag(self.forced)),
@@ -60,6 +63,15 @@ impl Way {
                 back
             },
         }
+    }
+}
+
+/// Returns how long a direction that a bot takes lasts with such a time.
+pub(crate) fn lasting(time: Range) -> Range {
+    if time.max > 0.0 {
+        time
+    } else {
+        Range::new(LASTING, LASTING)
     }
 }
 

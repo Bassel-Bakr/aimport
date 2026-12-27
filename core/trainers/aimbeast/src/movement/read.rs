@@ -157,7 +157,11 @@ pub(crate) fn chosen(
             let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
             let time = profile.range(&min, &max);
             let is_used = takes_both || has_weight(direction);
-            if is_used { time } else { Range::default() }
+            if is_used {
+                draws::lasting(time)
+            } else {
+                Range::default()
+            }
         };
         let times = [time(there), time(back)];
         if times.iter().all(|time| time.max > 0.0) && !is_sure {

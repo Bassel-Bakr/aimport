@@ -256,12 +256,12 @@ fn read_directions(row: &Row) -> Sourced<Pattern> {
     };
     let times = [[0.5, 1.0], [2.0, 4.0]];
     let mut records = row.records(&MOVEMENT, &["AvoidRepeatingDodgeDirections"]);
-    let forced = if is_sideways {
-        "ForcedLR?"
+    let (forced, others) = if is_sideways {
+        ("ForcedLR?", ["ForwardWeight", "BackWeight"])
     } else {
-        records.extend(["LeftWeight", "RightWeight"].map(|weight| (weight, number(0.0))));
-        "ForcedFB?"
+        ("ForcedFB?", ["LeftWeight", "RightWeight"])
     };
+    records.extend(others.map(|weight| (weight, number(0.0))));
     records.push((forced, Value::Bool(row.is_on("Forced?"))));
     let weights = row.numbers("their weights");
     for (([weight, min, max], own), times) in names.into_iter().zip(weights).zip(times) {
@@ -451,4 +451,39 @@ fn turns(swing: Option<Swing>) -> Vec<f64> {
     starts
         .take_while(|start| *start < END + STEP / 2.0)
         .collect()
+}
+
+/// A direction without a time lasts for good, and any other one ends within the run.
+#[test]
+fn directions_without_a_time_last() {
+    Table::read("aimbeast/lasting_directions").check(&[], 0, |row| {
+        let is_sideways = row.text("way") == "LR";
+        let (forced, names) = if is_sideways {
+            ("ForcedLR?", ["Left", "Right"])
+        } else {
+            ("ForcedFB?", ["Forward", "Back"])
+        };
+        let mut records = row.records(&MOVEMENT, &["AvoidRepeatingDodgeDirections"]);
+        records.push((forced, Value::Bool(row.is_on("Forced?"))));
+        let all = ["LeftWeight", "RightWeight", "ForwardWeight", "BackWeight"];
+        let weight = |name: &str| f64::from(names.iter().any(|own| name.starts_with(own)));
+        records.extend(all.map(|name| (name, number(weight(name)))));
+        for keys in [
+            ["LeftMinTime", "LeftMaxTime"],
+            ["RightMinTime", "RightMaxTime"],
+            ["ForwardMinTime", "ForwardMaxTime"],
+            ["BackMinTime", "BackMaxTime"],
+        ] {
+            records.extend(both(keys, row.number("time")));
+        }
+        let pattern = read_pattern(Vec::new(), records).value;
+        let swing = if is_sideways {
+            pattern.sideways
+        } else {
+            pattern.forward
+        };
+        let swing = swing.expect("the bot moves");
+        let ends = [swing.there, swing.back].map(|time| time.min < 20.0);
+        compare_equal(ends, [row.is_on("changes"); 2])
+    });
 }

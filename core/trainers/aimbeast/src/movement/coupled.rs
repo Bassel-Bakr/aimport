@@ -26,12 +26,14 @@ pub(crate) fn turn(
     let (Some(event), Some(sideways)) = (turns.next(), found.value.sideways) else {
         return found;
     };
-    if found.value.forward.is_some() || !starts.contains(&true) {
+    let has_times = ["ForwardMaxTime", "BackMaxTime"].map(|key| profile.number(key) > 0.0);
+    if has_times.contains(&true) || !starts.contains(&true) {
         return found;
     }
     let shortest = sideways.there.min.min(sideways.back.min);
     let run = f64::midpoint(sideways.there.mean(), sideways.back.mean()) + sideways.pause.mean();
     let time = Range::new(shortest, 2.0 * run / event.chance - shortest);
+    found.value.draws[1] = None;
     found.value.forward = Some(Swing {
         there: time,
         back: time,

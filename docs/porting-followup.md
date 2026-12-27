@@ -4914,5 +4914,8 @@ took the time of a single way, so these bots turned around almost twice as often
 | ahead and back, not forced (27) | 0.26 | 4.47 | 0.31 | 0.44 |
 | share of rest there | 91% | 30% | 92% | 91% |
 
-**Limits.** If one of the two directions has the weight 0 or no time, the bot stays as it was: only the other one is used. In the game, a forced bot also takes a
-direction with the weight 0 now and then, and a time of 0 never ends.
+**A time of 0 never ends [run in the interpreter].** The game starts a timer with the time of a direction, and a timer with 0 never fires. So a bot takes a direction
+without a time once and keeps it until its profile changes, such as "head click 1", which always goes to one side (`lasting_directions.tsv`). AimPort gives such a direction
+10,000 s. Until 0.1.0-beta.9, these bots stood still. 16 own scenarios have some.
+
+**Limits.** If one of the two directions has the weight 0, only the other one is used. In the game, a forced bot also takes a direction with the weight 0 now and then.

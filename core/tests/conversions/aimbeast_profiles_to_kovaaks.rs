@@ -167,7 +167,7 @@ fn moving(profiles: &[&'static str]) -> Vec<Named> {
 }
 
 /// Returns the records of a movement profile with these times to the left and to
-/// the right, which follow each other.
+/// the right, which follow each other, and without a way ahead or back.
 fn strafes(left: [f32; 2], right: [f32; 2]) -> Vec<Named> {
     vec![
         ("LeftMinTime", number(left[0])),
@@ -175,6 +175,8 @@ fn strafes(left: [f32; 2], right: [f32; 2]) -> Vec<Named> {
         ("RightMinTime", number(right[0])),
         ("RightMaxTime", number(right[1])),
         ("AvoidRepeatingDodgeDirections", flag(true)),
+        ("ForwardWeight", number(0.0)),
+        ("BackWeight", number(0.0)),
     ]
 }
 
@@ -742,6 +744,8 @@ fn movement_profiles_are_converted() {
     let fast = change(
         strafes([0.2, 0.4], [0.2, 0.4]),
         &[
+            ("ForwardWeight", number(1.0)),
+            ("BackWeight", number(1.0)),
             ("ForwardMaxTime", number(0.5)),
             ("BackMaxTime", number(0.5)),
             ("ForcedLR?", flag(false)),
@@ -966,8 +970,11 @@ fn own_times_of_movement_profiles_are_converted() {
 /// profile by its time: here, the way ahead lasts twice as long as the way back.
 #[test]
 fn diagonals_count_by_their_time() {
-    let ahead = [("ForwardMaxTime", number(0.5)), ("ForcedFB?", flag(true))];
-    let back = [("BackMaxTime", number(0.5)), ("ForcedFB?", flag(true))];
+    let ahead = [
+        ("ForwardMaxTime", number(0.5)),
+        ("ForwardWeight", number(1.0)),
+    ];
+    let back = [("BackMaxTime", number(0.5)), ("BackWeight", number(1.0))];
     let changes = [
         ("ForwardAngleMultiplier", number(0.75)),
         ("BackAngleMultiplier", number(0.0)),
@@ -1091,12 +1098,16 @@ fn diagonals_are_converted() {
             ("BackAngleMultiplier", number(back)),
             ("GameVersion", number(version)),
         ];
+        let weights = times.map(|time| number(f32::from(time > 0.0)));
+        let takes_both = times.iter().all(|time| *time > 0.0);
         let pattern = [
+            ("ForwardWeight", weights[0].clone()),
+            ("BackWeight", weights[1].clone()),
             ("ForwardMinTime", number(times[0])),
             ("ForwardMaxTime", number(times[0])),
             ("BackMinTime", number(times[1])),
             ("BackMaxTime", number(times[1])),
-            ("ForcedFB?", flag(true)),
+            ("ForcedFB?", flag(takes_both)),
         ];
         let files = [
             ("A.bot", change(moving(&["Slow"]), &angles)),
@@ -1238,7 +1249,12 @@ fn pauses_are_converted() {
     ];
     let mut joins = cooldown.to_vec();
     joins.push(("EnableJoinDirectionsBelowCooldown", flag(true)));
-    let ahead = [("ForwardMaxTime", 1.0), ("BackMaxTime", 1.0)];
+    let ahead = [
+        ("ForwardWeight", 1.0),
+        ("BackWeight", 1.0),
+        ("ForwardMaxTime", 1.0),
+        ("BackMaxTime", 1.0),
+    ];
     let ahead = ahead.map(|(key, time)| (key, number(time)));
     let stops = |chance: f32| {
         vec![
@@ -1477,6 +1493,10 @@ fn convert_jumper(bot: &[Named], pattern: &[Named]) -> New {
     let jumps = vec![
         ("CanJump?", flag(true)),
         ("AvoidRepeatingDodgeDirections", flag(true)),
+        ("LeftWeight", number(0.0)),
+        ("RightWeight", number(0.0)),
+        ("ForwardWeight", number(0.0)),
+        ("BackWeight", number(0.0)),
     ];
     convert(&[], &[("A.bot", bot), ("Slow.lmp", change(jumps, pattern))])
 }
@@ -1792,12 +1812,15 @@ fn turns_at_hits_are_converted() {
     let sideways = ("DamageReactionChangesDirection", TURNS_SIDEWAYS);
     let ahead = ("DamageReactionChangesFB", TURNS_AHEAD);
     let walks = vec![
+        ("ForwardWeight", number(1.0)),
+        ("BackWeight", number(1.0)),
         ("ForwardMaxTime", number(1.0)),
         ("BackMaxTime", number(1.0)),
     ];
+    let stays = vec![("ForwardWeight", number(0.0)), ("BackWeight", number(0.0))];
     let freezes = ["ON HIT", "FREEZE"];
     for (events, pattern, expected, lost) in [
-        (vec![TURNS_SIDEWAYS], Vec::new(), Some(sideways), None),
+        (vec![TURNS_SIDEWAYS], stays.clone(), Some(sideways), None),
         (vec![TURNS_AHEAD], walks.clone(), Some(ahead), None),
         (
             vec![TURNS_SIDEWAYS, TURNS_AHEAD],
@@ -1807,11 +1830,11 @@ fn turns_at_hits_are_converted() {
         ),
         (
             vec![TURNS_AHEAD, TURNS_SIDEWAYS],
-            Vec::new(),
+            stays.clone(),
             Some(sideways),
             Some(TURNS_AHEAD),
         ),
-        (vec![freezes], Vec::new(), None, Some(freezes)),
+        (vec![freezes], stays, None, Some(freezes)),
     ] {
         let case = format!("{events:?}");
         let events: Vec<_> = events.into_iter().map(|names| (names, 0.3, 1.0)).collect();

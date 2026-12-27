@@ -1,0 +1,21 @@
+# Whether a bot takes another direction or a rest within 20 s, if both of its directions have the weight 1 and the same time, in seconds. The same at 144 and at 480 fps
+# recorded from the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc)
+# functions: UpdateNextMovementLR (from 62758); UpdateNextMovementFB (from 69971)
+# compare with: core/trainers/aimbeast/src/movement/draws.rs, docs/porting-followup.md C-101
+# way	time	Forced?	AvoidRepeatingDodgeDirections	changes
+LR	0	yes	yes	no
+LR	0	yes	no	no
+LR	0	no	yes	no
+LR	0	no	no	no
+LR	1	yes	yes	yes
+LR	1	yes	no	yes
+LR	1	no	yes	yes
+LR	1	no	no	yes
+FB	0	yes	yes	no
+FB	0	yes	no	no
+FB	0	no	yes	no
+FB	0	no	no	no
+FB	1	yes	yes	yes
+FB	1	yes	no	yes
+FB	1	no	yes	yes
+FB	1	no	no	yes
