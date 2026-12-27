@@ -39,6 +39,17 @@ fn heads_decide_about_the_floor() {
     }
 }
 
+/// A tiny body with a high step does not get through a block above it.
+#[test]
+fn steps_end_at_the_middle() {
+    let mut character = runner().character;
+    character.hitbox.height = 8.0;
+    character.movement.step_height = 200.0;
+    let below = Point::new(0.0, 0.0, -108.0);
+    let found = Obstacles::of(&map(&[])).floor(&capsule(&character, below), footing(&character));
+    assert_eq!(found, None);
+}
+
 /// A body whose middle is in a block gets out of it up or down if that is shorter than to a side, unless it never moves.
 #[test]
 fn bodies_leave_blocks_by_the_shortest_way() {

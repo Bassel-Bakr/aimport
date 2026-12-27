@@ -25,11 +25,11 @@ use tape::Tape;
 
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Map, Passage, Spawn};
-use contracts::scenario::profiles::{Bot, Character, Half, Pattern, Range, Start};
+use contracts::scenario::profiles::{Bot, Character, Half, Movement, Pattern, Range, Start};
 use geometry::space::{Point, bounds};
 use physics::distances::draw;
 use physics::heights::dice::Dice;
-use physics::obstacles::{Capsule, Near, Obstacles, Walkable};
+use physics::obstacles::{Capsule, Footing, Near, Obstacles, Walkable};
 use physics::walking::{Body, Climb, Own, facing};
 
 /// What happens to a character.
@@ -256,6 +256,12 @@ impl<'a> Traveler<'a> {
         below - above > movement.step_height
     }
 
+    /// Returns how far below its middle the floor is that carries it, and the direction out of it.
+    fn floor(&self, middle: Point) -> Option<(f64, Point)> {
+        let body = capsule(self.character, middle);
+        self.obstacles.floor(&body, footing(self.character))
+    }
+
     /// Returns half the height of its body.
     fn half(&self) -> f64 {
         self.character.hitbox.height / 2.0
@@ -431,13 +437,42 @@ fn begins_back(own: &Own, first: Option<Start>, usual: bool, dice: &mut Dice) ->
     }
 }
 
+/// Returns the body of a character with its middle at a point.
+pub fn capsule(character: &Character, middle: Point) -> Capsule {
+    Capsule {
+        middle,
+        radius: character.hitbox.radius,
+        half: character.hitbox.height / 2.0,
+    }
+}
+
+/// Returns what a character can stand on. A step ends at its middle, because something higher is above it.
+pub fn footing(character: &Character) -> Footing {
+    let Movement {
+        step_height,
+        steepest_slope,
+        ..
+    } = character.movement;
+    Footing {
+        step: step_height.clamp(1.0, (character.hitbox.height / 2.0).max(1.0)),
+        least: steepest_slope.to_radians().cos() - SIMULATION.zones.rounding,
+    }
+}
+
 /// Returns where the middle of a character is that appears at a point. A floor between its body and its head is
 /// below it.
 pub fn above_floor(character: &Character, point: Point, obstacles: &Obstacles) -> Point {
     let hitbox = &character.hitbox;
     let head = Point::new(point.x, point.y, point.z + hitbox.lift());
-    let below = obstacles.way(head, Point::new(0.0, 0.0, -1.0));
-    let floor = below.map(|below| head.z - below);
+    let end = Capsule {
+        half: hitbox.radius,
+        ..capsule(character, head)
+    };
+    let step = Footing {
+        step: hitbox.radius,
+        ..footing(character)
+    };
+    let floor = obstacles.floor(&end, step).map(|(below, _)| head.z - below);
     let floor = floor.filter(|floor| *floor > point.z);
     Point {
         z: floor.map_or(point.z, |floor| floor + hitbox.height / 2.0),
@@ -448,17 +483,10 @@ pub fn above_floor(character: &Character, point: Point, obstacles: &Obstacles) -
 /// Returns how far up a character moves to get out of the solid around its middle, or down if that is less than 0. It
 /// is 0 if the way to a side is shorter, or if the character never moves.
 fn rise(character: &Character, middle: Point, obstacles: &Obstacles) -> f64 {
-    let Character {
-        hitbox, movement, ..
-    } = character;
-    if !movement.is_mobile() || !obstacles.contains(middle) {
+    if !character.movement.is_mobile() || !obstacles.contains(middle) {
         return 0.0;
     }
-    let ways = obstacles.ways_out(&Capsule {
-        middle,
-        radius: hitbox.radius,
-        half: hitbox.height / 2.0,
-    });
+    let ways = obstacles.ways_out(&capsule(character, middle));
     let longest = ways
         .into_iter()
         .max_by(|one, other| one.dot(*one).total_cmp(&other.dot(*other)));

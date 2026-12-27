@@ -1,11 +1,13 @@
 //! What is in the way of characters and shots in a map.
 
 mod capsules;
+mod floors;
 mod near;
 
 use crate::PHYSICS;
 pub use capsules::Capsule;
 use contracts::SCENARIO;
+pub use floors::Footing;
 pub use near::{Around, Near};
 
 use contracts::scenario::map::Map;

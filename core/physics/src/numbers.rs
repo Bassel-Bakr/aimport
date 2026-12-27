@@ -32,6 +32,8 @@ pub struct Physics {
     pub obstacles: Obstacles,
     /// Those of `obstacles::capsules`.
     pub obstacles_capsules: ObstaclesCapsules,
+    /// Those of `obstacles::floors`.
+    pub obstacles_floors: ObstaclesFloors,
     /// Those of `pushing`.
     pub pushing: Pushing,
     /// Those of `walking`.
@@ -207,6 +209,18 @@ pub struct ObstaclesCapsules {
     pub allowed: f64,
     /// Highest cosine of the angle between two directions that count as at right angles.
     pub right_angle: f64,
+}
+
+/// The numbers of `obstacles::floors`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObstaclesFloors {
+    /// Steps in which the place is found where a body touches an edge, for each of the two directions.
+    pub searches: usize,
+    /// Part of a range that is left after each step.
+    pub golden: f64,
+    /// How much lower a place beside a solid counts with each centimetre between them.
+    pub outside: f64,
 }
 
 /// The numbers of `pushing`.

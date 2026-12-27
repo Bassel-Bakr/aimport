@@ -7,10 +7,10 @@ use crate::SIMULATION;
 use crate::score::score;
 use crate::session::{self, Fire};
 use crate::stage::{Stage, numbers};
-use crate::zones::above_floor;
 use crate::zones::actor::Manner;
 use crate::zones::hero::{Hero, Keys, Stand};
 use crate::zones::role::Role;
+use crate::zones::{above_floor, capsule, footing};
 use contracts::SCENARIO;
 use contracts::scenario::map::{Effect, Map, Patch, Spawn};
 use contracts::scenario::profiles::{Bot, Pattern, Player, Shape};
@@ -130,9 +130,10 @@ fn view(scenario: &Scenario, map: &Map, obstacles: &Obstacles) -> [Point; 2] {
     let mut eyes = spawn.position;
     if let Some(player) = &scenario.player {
         let character = &player.value.character;
-        let below = obstacles.way(spawn.position, Point::new(0.0, 0.0, -1.0));
+        let body = capsule(character, spawn.position);
+        let below = obstacles.floor(&body, footing(character));
         let falls = !character.movement.floats();
-        if let Some(below) = below.filter(|_| falls) {
+        if let Some((below, _)) = below.filter(|_| falls) {
             eyes.z += character.hitbox.height / 2.0 - below;
         }
         eyes.z += character.eye_height;

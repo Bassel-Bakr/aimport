@@ -4,7 +4,7 @@
 
 use super::keys::restart;
 use super::tape::Tape;
-use super::{Fate, Run, Thrown, Traveler, above_floor, renew, renew_upright, rise};
+use super::{Fate, Run, Thrown, Traveler, above_floor, footing, renew, renew_upright, rise};
 use crate::SIMULATION;
 use contracts::scenario::map::{Effect, Harm};
 use geometry::space::Point;
@@ -82,7 +82,7 @@ impl<'a> Run<'a> {
         let Traveler { obstacles, .. } = self.traveler;
         let half = self.traveler.half();
         let above = obstacles.way(middle, Point::new(0.0, 0.0, 1.0));
-        let below = obstacles.meet(middle, Point::new(0.0, 0.0, -1.0));
+        let below = self.traveler.floor(middle);
         let height = self.climb.height;
         let low = height + half - below.map_or(SIMULATION.zones.endless, |(way, _)| way);
         let high = height - half + above.unwrap_or(SIMULATION.zones.endless);
@@ -123,7 +123,7 @@ impl<'a> Run<'a> {
             ..
         } = self.traveler;
         let half = self.traveler.half();
-        let step = character.movement.step_height.clamp(1.0, half.max(1.0));
+        let step = footing(character).step;
         let ends = [middle.z - half + step, middle.z + half - 1.0];
         let span = character.hitbox.radius + self.reach + PHYSICS.walking.stride;
         let slopes = self.traveler.walkable(middle.z);

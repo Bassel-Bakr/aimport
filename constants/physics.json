@@ -54,6 +54,11 @@
     "allowed": 1.0,
     "right_angle": 1e-6
   },
+  "obstacles_floors": {
+    "searches": 30,
+    "golden": 0.6180339887498949,
+    "outside": 1000.0
+  },
   "pushing": {
     "behind": 1.0,
     "far": 100000.0

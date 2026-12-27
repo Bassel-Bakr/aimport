@@ -257,8 +257,12 @@ engine only looks for walls when a body moves. The players of all "VT Floating H
 inside a block like that. Until 2026-12-24, the walls pushed them 10 m to the side in the pictures, and the bots kept their distance
 to that place.
 
-**Open.** A floor only counts if it is below the middle of a body. So a body falls through a gap that is narrower than itself. The
-players of the three "Auto Balanced Strafes" scenarios stand on one of 8 cm, and fall in the pictures. The conversion is not affected.
+**The round lower end of a body.** Both games move characters as capsules, so the round lower end finds the floor, not just the
+middle **[inferred]** from the engine. A body stands above a gap that is narrower than itself, a little lower than its edges. It stands
+on the edge of a block until its middle is a radius away from that, and gets lower on the way. On a slope, it stands a bit higher
+than the floor below its middle. An edge carries it if the floor there is not too steep and at most a step higher than its lower end.
+Until 2026-12-27, a floor only counted below the middle, so the players of the three "Auto Balanced Strafes" scenarios fell through a gap
+of 8 cm in the pictures, and their bots walked up to them. The conversion was not affected.
 
 The rest comes from the neutral scenario that both readers share: directions and their times, distance, speed and
 acceleration, jumps, jetpacks, dashes, pushes of a bot by itself, stops, other speeds while it crouches, launch pads,
@@ -468,7 +472,7 @@ fills the screen and gets its old size back, and refuses other addresses. Not ch
 - In the two pictures, the player touches no key and does not shoot. So nothing shows that depends on hits: pushes of
   bots, and bots that react to hits. Only waiting bots get their first hit. A fall straight down at the start is left out.
 - Bots do not block the player, and none of them can stand on another one.
-- A body only looks at the floor below its middle. So it can get a few centimetres onto a steep slope before it slides back.
+- A body only looks for steep floors below its middle. So it can get a few centimetres onto a steep slope before it slides back.
 - The size of a bot only changes how it looks and what hits it. Walls and floors still meet the body that it had at first.
 - Sizes that depend on the health or on the time left (`SizeShiftingType`) do not change. The same goes for what a size
   sequence does at its end besides `LOOP` and `REVERSE`. No installed bot that others made has any of these.
