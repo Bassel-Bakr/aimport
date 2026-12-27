@@ -3492,7 +3492,7 @@ this for some of them: a bot that shares its group with a bot of another slot, w
 once, and the report says so. A group whose bots are never there at the same time does nothing, and is no loss.
 
 **Counts.** 8 scenarios have spawn groups. In Scattershot 45 Pokeball (5 bots), Amare JaguarTS (2) and StrawberryClick
-Revosect Entry (6), all bots come back together now. In shimtracking, LineClick and TSK - Varied Centering 90 Trio, the
+Revosect Entry (6), all bots come back together now. The simulation plays every group since 2026-12-27. In shimtracking, LineClick and TSK - Varied Centering 90 Trio, the
 group does nothing. In shimcluster (4 clusters of 4 to 8 balls) and VT Miniphase Valorant, some bots still come back too
 early.
 

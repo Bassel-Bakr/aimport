@@ -392,6 +392,8 @@ pub struct Bot {
     pub blocks: bool,
     /// Time between the death and the next spawn.
     pub respawn_delay: Range,
+    /// The number of its group, if it only comes back when all bots of that are dead.
+    pub group: Option<i32>,
     /// Radius around the other bots in which this one does not appear.
     pub free_radius: f64,
     /// How far the sides of the box around the others are from their middle in which it does not appear, if that

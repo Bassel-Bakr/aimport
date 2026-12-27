@@ -17,7 +17,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         for index in 0..self.slots.len() {
             let slot = &self.slots[index];
             let is_due = slot.bot.is_none() && now >= slot.next;
-            if is_due && (!self.bots.together || is_empty) {
+            if is_due && (!self.bots.together || slot.group.is_some() || is_empty) {
                 self.slots[index].bot = self.cast(index, now);
             }
         }
@@ -119,12 +119,32 @@ impl<'a, R: Rule> Stage<'a, R> {
             return;
         };
         let bot = self.bots.kinds[living.kind].profile.as_ref();
+        let group = bot.and_then(|bot| bot.value.group);
         let delay = bot.map(|bot| bot.value.respawn_delay).unwrap_or_default();
         let delay = draw(delay, &mut self.delays);
         let past = living.actor.past(now - living.born, delay);
         slot.past = past.map(|past| (living.kind, past));
         slot.next = now + delay;
         slot.was_used = true;
+        slot.group = group.map(|group| (group, delay));
+        if let Some(group) = group {
+            self.gather(group, now);
+        }
+    }
+
+    /// Lets the dead bots of a group wait until all of them are dead, and then come back after their own delays
+    /// (docs/porting-followup.md, C-062).
+    fn gather(&mut self, group: i32, now: f64) {
+        let bots = self.slots.iter().filter_map(|slot| slot.bot.as_ref());
+        let mut kinds = bots.filter_map(|bot| self.bots.kinds[bot.kind].profile.as_ref());
+        let is_alone = !kinds.any(|bot| bot.value.group == Some(group));
+        for slot in self.slots.iter_mut().filter(|slot| slot.bot.is_none()) {
+            if let Some((own, delay)) = slot.group
+                && own == group
+            {
+                slot.next = if is_alone { now + delay } else { f64::INFINITY };
+            }
+        }
     }
 }
 

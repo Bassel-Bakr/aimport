@@ -191,6 +191,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         finds_late: false,
         blocks: profile.flag("EnableBotCollisions?"),
         respawn_delay: rules.delay,
+        group: None,
         free_radius: rules.free_radius,
         free_box: rules.free_box,
         is_helper: false,

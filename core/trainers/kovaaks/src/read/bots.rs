@@ -100,6 +100,7 @@ fn bot(
         finds_late,
         blocks: !body.value.flag("DisableCharacterCollision"),
         respawn_delay: respawns::read(profile, &body.value),
+        group: Some(profile.signed("SpawnGroup") as i32).filter(|group| *group != 0),
         free_radius: free_radius(&body.value),
         free_box: None,
         is_helper: is_mate || (!scores && invincible.value),

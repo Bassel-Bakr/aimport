@@ -398,6 +398,7 @@ pub mod samples {
             pattern_time: Range::new(3.0, 5.0),
             waits: false,
             respawn_delay: Range::default(),
+            group: None,
             free_radius: 0.0,
             free_box: None,
             is_helper: false,

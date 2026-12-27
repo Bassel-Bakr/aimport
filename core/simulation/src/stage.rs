@@ -90,6 +90,8 @@ pub struct Slot<'a, R> {
     past: Option<(usize, Past)>,
     /// Whether a bot has already been there.
     was_used: bool,
+    /// The group of its last bot, and the time that this one waits once all bots of the group are dead.
+    group: Option<(i32, f64)>,
 }
 
 /// Lets bots appear, live and die. All times are those of the game.
@@ -146,6 +148,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             next: 0.0,
             past: None,
             was_used: false,
+            group: None,
         });
         Self {
             bots,

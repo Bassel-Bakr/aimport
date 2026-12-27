@@ -165,6 +165,52 @@ fn hits_wake_and_kill() {
     assert_eq!((next.number, next.health), (2, 100.0));
 }
 
+/// A dead bot waits until all others of its group are dead, and then all of them come back after their own delays. One
+/// without a group does not wait.
+#[test]
+fn groups_come_back_at_once() {
+    let mut scenario = scenario();
+    let bots = &mut scenario.bots.value;
+    let (count, kind) = (3, bots.kinds[0].clone());
+    bots.count = count;
+    bots.kinds = [(Some(4), 0.5), (Some(4), 1.0), (None, 0.5)]
+        .into_iter()
+        .map(|(group, delay)| {
+            let mut kind = kind.clone();
+            let bot = &mut kind.profile.as_mut().expect("the bot is known").value;
+            (bot.group, bot.respawn_delay) = (group, Range::new(delay, delay));
+            kind
+        })
+        .collect();
+    let kill = |slot: usize, number: u64, until: f64| {
+        let mut turn = turn(until, Some((number, 200.0)));
+        turn.hits[0].slot = slot;
+        turn
+    };
+    let turns = [
+        kill(0, 1, 0.5),
+        kill(2, 3, 0.6),
+        turn(1.5, None),
+        kill(1, 2, 1.6),
+        turn(2.2, None),
+        turn(2.7, None),
+    ];
+    let moments = play_in(&scenario, &turns);
+    let there = moments
+        .iter()
+        .map(|it| [0, 1, 2].map(|slot| it.bots[slot].is_some()));
+    let expected = [
+        [true; 3],
+        [false, true, true],
+        [false, true, false],
+        [false, true, true],
+        [false, false, true],
+        [true, false, true],
+        [true; 3],
+    ];
+    assert_eq!(there.collect::<Vec<_>>(), expected);
+}
+
 /// The player moves by the keys, and bots look where the player is.
 #[test]
 fn players_move() {
