@@ -5,7 +5,7 @@ import { Glob } from 'bun';
 
 import { HARMLESS, read } from './report';
 
-const CORE = `${import.meta.dir}/../../../../../core`;
+const ROOT = `${import.meta.dir}/../../../../..`;
 
 /** Returns a report with one part. */
 const report = (part: string, ...lines: string[]): string => [`${part}:`, ...lines, ''].join('\n');
@@ -100,8 +100,9 @@ test('the same settings of both games stay apart', () => {
 });
 
 test('the converter still gives all reasons that count as harmless', async () => {
-  const files = [...new Glob('**/src/**/*.{rs,json}').scanSync(CORE)];
-  const texts = await Promise.all(files.map((file) => Bun.file(`${CORE}/${file}`).text()));
+  const places = ['core/**/src/**/*.rs', 'constants/**/*.json'];
+  const files = places.flatMap((place) => [...new Glob(place).scanSync(ROOT)]);
+  const texts = await Promise.all(files.map((file) => Bun.file(`${ROOT}/${file}`).text()));
   const all = texts.join('\n');
   expect(HARMLESS.filter((part) => !all.includes(part))).toEqual([]);
 });
